@@ -257,7 +257,7 @@ export function EmrA4Container({
       style={{
         width: '210mm',
         minHeight: '297mm',
-        padding: '20mm 25mm',
+        padding: '20mm',
       }}
     >
       {children}

@@ -32,7 +32,7 @@ import {
 import { NurseSelect } from '@client/src/components/selectors';
 import type { NurseItem } from '@client/src/components/selectors';
 import { useIcuStorage } from './hooks/useIcuStorage';
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
@@ -132,8 +132,8 @@ export default function IcuHandoverPage() {
     const hName = hospitalName || HOSPITAL_CN_NAME;
     const hEn = hospitalEnName || HOSPITAL_EN_NAME;
     const emblemUrl = typeof window !== 'undefined'
-      ? new URL(nailongEmblem, window.location.href).href
-      : nailongEmblem;
+      ? new URL(hospitalEmblem, window.location.href).href
+      : hospitalEmblem;
 
     const handoverSig = getSignatureByName(record.handoverNurse, 'nurse');
     const takeoverSig = getSignatureByName(record.takeoverNurse, 'nurse');

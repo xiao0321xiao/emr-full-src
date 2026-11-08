@@ -22,7 +22,9 @@ import { lookupFallbackIcd } from '@client/src/utils/diagnosis-icd';
 import { getDiagnosisIcd10, getDiagnosisIcd11 } from '@client/src/data/clinic';
 import { getGeneralDiagnosis } from '@client/src/data/general-diagnoses';
 import { getDepartmentDisplayName } from './department-map';
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
+import { buildPrintHeaderHtml } from '@client/src/utils/print-header';
+import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
 import { getDrugDisplayName } from './drug-name-map';
 import { formatAge } from './format-age';
 import { extractScaleKeysFromText, convertScaleDetailsToChinese, getAssessmentScaleDisplayName, decodeAuxExamScalesFromText, stripSelfClinicianSuffix, cleanPendingMarkers, normalizeAuxExamText } from '@client/src/data/clinic';
@@ -695,10 +697,10 @@ export function buildPrintHtml(
   <style>
       @page {
          size: A4 portrait;
-         margin: 8mm 15mm 15mm 15mm;
+         margin: 20mm;
        }
-       @page :first {
-         margin: 8mm 15mm 15mm 15mm;
+        @page :first {
+         margin: 20mm;
        }
      * {
        box-sizing: border-box;
@@ -711,9 +713,9 @@ export function buildPrintHtml(
      }
      body {
        font-family: "SimSun", "宋体", "PingFang SC", "Microsoft YaHei", sans-serif;
-       font-size: 10.5pt;
-       line-height: 1.6;
-       color: #1a202c;
+       font-size: 14px;
+       line-height: 1.8;
+       color: #000;
        -webkit-print-color-adjust: exact;
        print-color-adjust: exact;
        background: #fff;
@@ -742,28 +744,15 @@ export function buildPrintHtml(
       flex-direction: column;
       justify-content: center;
     }
-    .hospital-name {
-      font-size: 24pt;
-      font-weight: bold;
-      color: #1a202c;
-      line-height: 1.2;
-      margin: 0;
-    }
-    .hospital-en {
-      font-size: 11pt;
-      color: #4a5568;
-      letter-spacing: 0.18em;
-      font-family: Georgia, serif;
-      margin-top: 4px;
-      line-height: 1.2;
-    }
     .record-title {
       text-align: center;
-      font-size: 18pt;
+      font-size: 22px;
       font-weight: bold;
-      letter-spacing: 0.3em;
-      color: #1a202c;
+      font-family: "SimHei", "黑体", sans-serif;
+      letter-spacing: 6px;
+      color: #000;
       margin-top: 8px;
+      margin-bottom: 8px;
     }
     .patient-row {
       display: flex;
@@ -1004,13 +993,17 @@ export function buildPrintHtml(
 </head>
  <body style="visibility: visible !important; display: block !important;">
    <div class="record-header">
-    <div class="hospital-row">
-      <img src="${nailongEmblem}" class="hospital-logo" alt="医院院徽" />
-      <div class="hospital-text">
-        <div class="hospital-name">乐康医院</div>
-        <div class="hospital-en">乐康医院</div>
-      </div>
-    </div>
+    ${buildPrintHeaderHtml({
+      emblemUrl: typeof window !== 'undefined' ? new URL(hospitalEmblem, window.location.href).href : hospitalEmblem as unknown as string,
+      hospitalName: HOSPITAL_CN_NAME,
+      hospitalEn: HOSPITAL_EN_NAME,
+      title: '',
+      cnFontSize: 22,
+      enFontSize: 11,
+      cnLetterSpacing: '2px',
+      showDivider: false,
+      centered: true,
+    })}
     <div class="record-title">门（急）诊病历</div>
   </div>
 

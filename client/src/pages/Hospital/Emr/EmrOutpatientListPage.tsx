@@ -21,8 +21,8 @@ import {
   DialogTitle,
   DialogDescription,
   DialogFooter,
-  DialogClose,
 } from '@client/src/components/ui/dialog';
+import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
 import { X, Printer, Download } from 'lucide-react';
 import DepartmentSelect from '@client/src/components/selectors/DepartmentSelect';
 import {
@@ -506,60 +506,50 @@ export default function EmrOutpatientListPage() {
       </Card>
 
       {/* 查看病历 A4 弹窗 */}
-      <Dialog open={viewOpen} onOpenChange={setViewOpen}>
-        <DialogContent className="max-w-[900px] max-h-[92vh] p-0 overflow-hidden flex flex-col">
-          <DialogHeader className="px-5 pt-4 pb-3 border-b border-slate-200 flex-shrink-0">
-            <DialogTitle className="text-base font-medium flex items-center gap-2">
-              <FileText className="w-4 h-4 text-blue-600" />
-              门诊病历详情
-              {currentViewRecord && (
-                <Badge variant="outline" className="ml-2 text-xs">
-                  {currentViewRecord.patientName} · {currentViewRecord.recordNo || currentViewRecord.id}
-                </Badge>
-              )}
-            </DialogTitle>
-            <DialogDescription className="sr-only">门诊病历 A4 查看</DialogDescription>
-          </DialogHeader>
-          <div
-            className="overflow-y-auto flex-1 min-h-0"
-            style={{ backgroundColor: '#f1f5f9', padding: '24px' }}
-          >
-            {viewLoading ? (
-              <div className="h-96 flex items-center justify-center">
-                <div className="animate-spin w-6 h-6 border-2 border-slate-200 border-t-blue-600 rounded-full" />
-              </div>
-            ) : (
-              <div style={{ width: '210mm', maxWidth: '100%', margin: '0 auto' }}>
-                <iframe
-                  id="emr-view-iframe"
-                  title="门诊病历预览"
-                  srcDoc={viewHtml}
-                  style={{
-                    width: '100%',
-                    minHeight: '297mm',
-                    height: '297mm',
-                    border: '1px solid #cbd5e1',
-                    borderRadius: '4px',
-                    background: '#fff',
-                    boxShadow: '0 2px 12px rgba(0,0,0,0.08)',
-                  }}
-                />
-              </div>
-            )}
+      {/* 病历详情查看 - A4DocumentDialog 统一容器 */}
+      <A4DocumentDialog
+        open={viewOpen}
+        onOpenChange={(open) => {
+          setViewOpen(open);
+          if (!open) {
+            setCurrentViewRecord(null);
+            setViewHtml('');
+          }
+        }}
+        title="门诊病历详情"
+        titleBadge={currentViewRecord ? (
+          <Badge variant="outline" className="text-blue-600 border-blue-400 h-5 text-[10px]">
+            {currentViewRecord.patientName} · {currentViewRecord.recordNo || currentViewRecord.id}
+          </Badge>
+        ) : undefined}
+        showToolbar={true}
+        iframeA4Mode={true}
+        paperPadding="20mm"
+        printTitle="门诊病历"
+        onPrint={handlePrintDialog}
+        onExportImage={handleExportDialog}
+        showCloseButton={true}
+      >
+        {viewLoading ? (
+          <div style={{ padding: '80px 0', textAlign: 'center', color: '#94a3b8' }}>
+            <div className="inline-block animate-spin w-6 h-6 border-2 border-slate-200 border-t-blue-600 rounded-full" />
           </div>
-          <DialogFooter className="px-5 py-3 border-t border-slate-200 gap-2 flex-shrink-0">
-            <Button variant="outline" onClick={handlePrintDialog} disabled={viewLoading}>
-              <Printer className="w-4 h-4 mr-1" /> 打印
-            </Button>
-            <Button variant="outline" onClick={handleExportDialog} disabled={viewLoading}>
-              <Download className="w-4 h-4 mr-1" /> 导出图片
-            </Button>
-            <Button variant="outline" onClick={() => setViewOpen(false)}>
-              <X className="w-4 h-4 mr-1" /> 关闭
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        ) : viewHtml ? (
+          <iframe
+            title="门诊病历预览"
+            srcDoc={viewHtml}
+            style={{
+              width: '100%',
+              height: '1123px',
+              border: 'none',
+              background: '#fff',
+              display: 'block',
+            }}
+          />
+        ) : (
+          <div style={{ padding: '80px 0', textAlign: 'center', color: '#94a3b8' }}>暂无内容</div>
+        )}
+      </A4DocumentDialog>
 
       {/* 删除确认 Dialog */}
       <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>

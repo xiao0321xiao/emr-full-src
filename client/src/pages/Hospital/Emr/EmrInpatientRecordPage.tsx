@@ -35,7 +35,8 @@ import {
 } from './components/EmrDocumentHeader';
 import { useEmrPatient } from './EmrPatientContext';
 import { logger } from '@lark-apaas/client-toolkit/logger';
-import { SECTION_EN_MAP } from './utils/section-titles';
+import A4Stack from '@client/src/components/A4Stack';
+import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
 
 const BLANK_INPATIENT_RECORD_TEMPLATE = `【一般情况】
 姓名：    性别：   年龄：   民族：   婚况：
@@ -236,7 +237,7 @@ export default function EmrInpatientRecordPage() {
 <title>住院病历首页</title>
 <style>
   @page { size: A4 portrait; margin: 0; }
-  body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
+  body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 20mm; box-sizing: border-box; }
   ${PRINT_HEADER_CSS}
   .print-letterhead { position: relative; margin-bottom: 4px; }
   .print-title { color: #1e293b; }
@@ -540,52 +541,42 @@ export default function EmrInpatientRecordPage() {
       </div>
 
 
-      {/* 查看模式：全屏 A4 iframe */}
-      {viewMode && (
-        <div className="fixed inset-0 z-50 bg-slate-100 flex flex-col">
-          <div className="flex items-center justify-between px-4 py-2 bg-white border-b border-slate-200 shadow-sm">
-            <div className="text-sm text-slate-600">A4 文档预览</div>
-            <div className="flex items-center gap-2">
-              <Button
-                size="sm"
-                variant="default"
-                onClick={() => setViewMode(false)}
-                style={{ backgroundColor: '#2b6cb0' }}
-              >
-                <Edit3 className="w-4 h-4 mr-1" />
-                重新编辑
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => setViewMode(false)}
-                aria-label="关闭查看"
-              >
-                <X className="w-4 h-4 mr-1" />
-                关闭
-              </Button>
-            </div>
-          </div>
-          <div className="a4-canvas flex-1 min-h-0">
-            <div
-              className="a4-paper"
-              style={{ padding: 0, overflow: 'hidden' }}
-            >
-              <iframe
-                title="住院病历预览"
-                srcDoc={buildPrintHtml()}
-                style={{
-                  width: '100%',
-                  height: '1123px',
-                  border: 'none',
-                  background: '#fff',
-                  display: 'block',
-                }}
-              />
-            </div>
-          </div>
-        </div>
-      )}
+      {/* 查看模式 - A4DocumentDialog 统一容器 */}
+      <A4DocumentDialog
+        open={viewMode}
+        onOpenChange={setViewMode}
+        title="住院记录首页"
+        showToolbar={true}
+        iframeA4Mode={true}
+        paperPadding="20mm"
+        printTitle="住院记录首页"
+        onPrint={handlePrint}
+        onExportImage={handleExportImage}
+        showCloseButton={true}
+        footerActions={
+          <Button
+            size="sm"
+            onClick={() => setViewMode(false)}
+            className="gap-1 h-8 text-xs"
+            style={{ backgroundColor: '#2b6cb0' }}
+          >
+            <Edit3 className="w-3.5 h-3.5" />
+            重新编辑
+          </Button>
+        }
+      >
+        <iframe
+          title="住院病历预览"
+          srcDoc={buildPrintHtml()}
+          style={{
+            width: '100%',
+            height: '1123px',
+            border: 'none',
+            background: '#fff',
+            display: 'block',
+          }}
+        />
+      </A4DocumentDialog>
     </div>
   );
 }

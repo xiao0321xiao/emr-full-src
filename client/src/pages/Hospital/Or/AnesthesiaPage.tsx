@@ -28,7 +28,7 @@ import { Badge } from '@client/src/components/ui/badge';
 import { Button } from '@client/src/components/ui/button';
 import { A4DocumentDialog } from '@client/src/components/A4DocumentDialog';
 import { AnesthesiaPrint } from '@client/src/components/AnesthesiaPrint';
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
@@ -369,8 +369,8 @@ export default function AnesthesiaPage() {
     const hName = hospitalName || HOSPITAL_CN_NAME;
     const hEn = hospitalEnName || HOSPITAL_EN_NAME;
     const emblemUrl = typeof window !== 'undefined'
-      ? new URL(nailongEmblem, window.location.href).href
-      : nailongEmblem;
+      ? new URL(hospitalEmblem, window.location.href).href
+      : hospitalEmblem;
 
     const surgeriesText = patient.surgeries.length > 0
       ? patient.surgeries.map((s, i) =>

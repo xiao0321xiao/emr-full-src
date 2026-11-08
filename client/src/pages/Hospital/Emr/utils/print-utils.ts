@@ -57,7 +57,7 @@ function writeAndPrint(
   // 给 body 加显式可见性保证，防止继承宿主页面样式导致打印空白
   const htmlWithBodyGuarantee = fullHtml.replace(
     /<body([^>]*)>/i,
-    (_, attrs: string) => `<body${attrs} style="visibility: visible !important; display: block !important; margin: 0; padding: 0; background: #fff;">`
+    (_, attrs: string) => `<body${attrs} style="visibility: visible !important; display: block !important; margin: 0; background: #fff;">`
   );
 
   printWindow.document.open();

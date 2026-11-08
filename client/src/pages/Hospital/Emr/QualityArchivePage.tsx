@@ -25,6 +25,7 @@ import {
   SelectItem,
 } from '@client/src/components/ui/select';
 import { Image } from '@client/src/components/ui/image';
+import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
 import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 import { printDocument } from './utils/print-utils';
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
@@ -118,15 +119,15 @@ export default function QualityArchivePage() {
 <title>归档质控检查</title>
 <style>
   @page { size: A4 portrait; margin: 0; }
-  body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
+  body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 20mm; box-sizing: border-box; }
   ${PRINT_HEADER_CSS}
   .print-right-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
   .print-title { font-size: 22px; margin: 10px 0 16px 0; letter-spacing: 0.15em; }
   .print-summary { display: flex; gap: 24px; justify-content: center; margin-bottom: 16px; font-size: 13px; color: #475569; }
   .print-summary span strong { color: #1e293b; font-weight: bold; margin: 0 4px; }
   .print-table { width: 100%; border-collapse: collapse; font-size: 12px; }
-  .print-table th, .print-table td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; vertical-align: top; }
-  .print-table th { background: #f1f5f9; font-weight: bold; color: #334155; text-align: center; }
+  .print-table th, .print-table td { border: 1px solid #64748b; padding: 5px 7px; text-align: left; vertical-align: middle; }
+  .print-table th { background: #f1f5f9; font-weight: bold; color: #1e293b; text-align: center; }
   .print-table td { color: #334155; }
   .print-empty-cell { text-align: center; color: #94a3b8; padding: 30px 0 !important; }
   .print-signature-block { margin-top: 40px; padding-top: 16px; display: flex; justify-content: flex-end; gap: 60px; }
@@ -435,41 +436,31 @@ export default function QualityArchivePage() {
         </Card>
       </div>
 
-      {/* 查看模式：全屏 A4 iframe */}
-      {viewMode && (
-        <div className="fixed inset-0 z-50 bg-slate-100 flex flex-col">
-          <div className="flex items-center justify-between px-4 py-2 bg-white border-b border-slate-200 shadow-sm">
-            <div className="text-sm text-slate-600">A4 文档预览</div>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => setViewMode(false)}
-              aria-label="关闭查看"
-            >
-              <X className="w-4 h-4 mr-1" />
-              关闭
-            </Button>
-          </div>
-          <div className="a4-canvas flex-1 min-h-0">
-            <div
-              className="a4-paper"
-              style={{ padding: 0, overflow: 'hidden' }}
-            >
-              <iframe
-                title="归档质控预览"
-                srcDoc={buildPrintHtml()}
-                style={{
-                  width: '100%',
-                  height: '1123px',
-                  border: 'none',
-                  background: '#fff',
-                  display: 'block',
-                }}
-              />
-            </div>
-          </div>
-        </div>
-      )}
+      {/* 查看模式 - A4DocumentDialog 统一容器 */}
+      <A4DocumentDialog
+        open={viewMode}
+        onOpenChange={setViewMode}
+        title="病历归档质量评价"
+        showToolbar={true}
+        iframeA4Mode={true}
+        paperPadding="20mm"
+        printTitle="病历归档质量评价"
+        onPrint={handlePrint}
+        onExportImage={handleExportImage}
+        showCloseButton={true}
+      >
+        <iframe
+          title="归档质控预览"
+          srcDoc={buildPrintHtml()}
+          style={{
+            width: '100%',
+            height: '1123px',
+            border: 'none',
+            background: '#fff',
+            display: 'block',
+          }}
+        />
+      </A4DocumentDialog>
     </div>
   );
 }

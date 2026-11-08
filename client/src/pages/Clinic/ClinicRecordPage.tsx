@@ -25,7 +25,8 @@ import { logger } from '@lark-apaas/client-toolkit/logger';
 import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
 import { getClinicRecord } from '@client/src/api/clinic';
 import { getAssessmentsByClinicRecordId } from '@client/src/api';
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
+import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
 import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import { getDoctorSignature, hasDoctorSignature } from '@client/src/utils/doctor-signature';
 import { Image } from '@client/src/components/ui/image';
@@ -1736,10 +1737,10 @@ const ClinicRecordPage = () => {
  <body style="visibility: visible !important; display: block !important;">
    <div class="record-header">
      <div class="hospital-row">
-       <img src="${new URL(nailongEmblem, window.location.href).href}" class="hospital-logo" alt="医院院徽" />
+       <img src="${new URL(hospitalEmblem, window.location.href).href}" class="hospital-logo" alt="医院院徽" />
       <div class="hospital-text">
-        <div class="hospital-name">乐康医院</div>
-        <div class="hospital-en">NAILONG FIRST PEOPLE'S HOSPITAL</div>
+        <div class="hospital-name">${HOSPITAL_CN_NAME}</div>
+        <div class="hospital-en">${HOSPITAL_EN_NAME}</div>
       </div>
     </div>
      <div class="record-title">门（急）诊病历</div>
@@ -1998,7 +1999,7 @@ const ClinicRecordPage = () => {
         <div className="flex items-center justify-center">
           <div className="flex items-center gap-3">
              <Image
-               src={nailongEmblem}
+               src={hospitalEmblem}
                alt="医院院徽"
                className="rounded-full object-cover"
                style={{ height: '70px', width: '70px' }}
@@ -2011,7 +2012,7 @@ const ClinicRecordPage = () => {
                   color: '#1a202c',
                 }}
               >
-                乐康医院
+                {HOSPITAL_CN_NAME}
               </h1>
               <p
                 className="leading-tight mt-1 whitespace-nowrap"
@@ -2023,7 +2024,7 @@ const ClinicRecordPage = () => {
                   textAlign: 'center',
                 }}
               >
-                NAILONG FIRST PEOPLE'S HOSPITAL
+                {HOSPITAL_EN_NAME}
               </p>
             </div>
           </div>

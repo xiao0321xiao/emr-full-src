@@ -1,6 +1,6 @@
 import { useState, useMemo, useRef, useEffect } from 'react';
 import { useCurrentUserProfile } from '@lark-apaas/client-toolkit/hooks/useCurrentUserProfile';
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 import { Spinner } from '@client/src/components/ui/spinner';
 import {
   useQuery,
@@ -488,7 +488,7 @@ export default function BloodRequestPage() {
     const componentText = BLOOD_COMPONENTS.find((c) => c.value === r.bloodComponent)?.label || '';
     const requestDate = r.createdAt ? new Date(r.createdAt).toLocaleDateString('zh-CN') : '';
     const issueDate = r.issuedAt ? new Date(r.issuedAt).toLocaleDateString('zh-CN') : '';
-    const emblemUrl = new URL(nailongEmblem, window.location.href).href;
+    const emblemUrl = new URL(hospitalEmblem, window.location.href).href;
     const title = mode === 'issue' ? '发 血 单' : '临床输血申请单';
     const titleEn = mode === 'issue' ? 'BLOOD ISSUE FORM' : 'BLOOD TRANSFUSION REQUEST FORM';
 

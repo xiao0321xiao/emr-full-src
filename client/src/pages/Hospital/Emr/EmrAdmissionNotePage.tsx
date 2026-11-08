@@ -191,7 +191,7 @@ export default function EmrAdmissionNotePage() {
 <title>入院记录</title>
 <style>
   @page { size: A4 portrait; margin: 0; }
-  body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
+  body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 20mm; box-sizing: border-box; }
   ${PRINT_HEADER_CSS}
   .print-letterhead { position: relative; padding-bottom: 4px; margin-bottom: 14px; border-bottom: 1.5px solid #334155; }
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; word-break: normal; overflow-wrap: normal; }
@@ -504,7 +504,7 @@ export default function EmrAdmissionNotePage() {
         showToolbar={true}
         printTitle="入院记录"
         onSave={handleSave}
-        paperPadding="20mm 25mm"
+        paperPadding="20mm"
         showPageNumber={false}
         showCloseButton={false}
         footerActions={

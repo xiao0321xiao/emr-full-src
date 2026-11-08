@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from 'react';
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 import hospitalSeal from '@client/src/assets/hospital/hospital-seal-new.gif';
 import { Spinner } from '@client/src/components/ui/spinner';
 import {
@@ -1091,7 +1091,7 @@ export default function SurgeryRequestPage() {
     const typeText = SURGERY_TYPES.find((t) => t.value === r.surgeryType)?.label || '';
     const requestDate = formatDateTime(r.createdAt);
     const scheduledDateStr = r.scheduledDate ? formatDateTime(r.scheduledDate) : '';
-    const emblemUrl = new URL(nailongEmblem, window.location.href).href;
+    const emblemUrl = new URL(hospitalEmblem, window.location.href).href;
     const sealUrl = new URL(hospitalSeal, window.location.href).href;
 
     const surgeonSigUrl = getSignatureByName(r.surgeonName || '', 'doctor');

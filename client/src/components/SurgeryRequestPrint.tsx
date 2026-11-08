@@ -6,6 +6,7 @@ import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentH
 import { PrintSignatureColumn } from '@client/src/components/print/PrintSignatureColumn';
 import { lookupIcd11ByName, formatDiagnosisDualCode } from '@client/src/data/icd-search';
 import { Image } from '@client/src/components/ui/image';
+import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
 
 
 interface DiagnosisItem {
@@ -355,8 +356,8 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
     <div className={className} style={{ fontFamily: FONT }}>
       <div style={outerStyle}>
         <PrintDocumentHeader
-          hospitalName="乐康医院"
-          hospitalEnName="LEKANG HOSPITAL"
+          hospitalName={HOSPITAL_CN_NAME}
+          hospitalEnName={HOSPITAL_EN_NAME}
           title="手术申请单"
           cnFontSize={24}
           cnLetterSpacing="2px"

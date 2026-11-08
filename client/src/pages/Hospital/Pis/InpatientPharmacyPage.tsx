@@ -40,7 +40,7 @@ import {
 } from '@client/src/components/ui/dialog';
 import { listOrders, dispenseOrder } from '@client/src/api/his';
 import type { HisOrder } from '@shared/api.interface';
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
@@ -505,8 +505,8 @@ export default function InpatientPharmacyPage() {
     const hEn = hospitalEnName || HOSPITAL_EN_NAME;
     const emblemUrl =
       typeof window !== 'undefined'
-        ? new URL(nailongEmblem, window.location.href).href
-        : nailongEmblem;
+        ? new URL(hospitalEmblem, window.location.href).href
+        : hospitalEmblem;
 
     const pharmacistSig = getSignatureByName(
       viewDetail.doctorName || '',

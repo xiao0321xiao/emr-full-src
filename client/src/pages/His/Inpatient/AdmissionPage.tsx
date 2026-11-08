@@ -68,7 +68,7 @@ import { generateWardName } from '@client/src/utils/ward-name';
 import { exportHospitalCertificateToDocx } from '@client/src/utils/export-hospital-certificate-docx';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import stampImg from '@client/src/assets/hospital-stamp.gif';
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import {
   printFromDom,
@@ -1355,7 +1355,7 @@ export default function AdmissionPage() {
 </style></head><body>
   <div class="hc-body">
     ${buildPrintHeaderHtml({
-      emblemUrl: new URL(nailongEmblem, window.location.href).href,
+      emblemUrl: new URL(hospitalEmblem, window.location.href).href,
       hospitalName: '乐康医院',
       hospitalEn: "LEKANG HOSPITAL",
       title: '住　　院　　证',

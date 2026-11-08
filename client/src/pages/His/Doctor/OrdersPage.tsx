@@ -7,7 +7,7 @@ import type { HisInpatient, HisOrder } from '@shared/api.interface';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 import { DrugSelect, ExamItemSelect } from '@client/src/components/selectors';
 import { DoctorSignature } from '@client/src/components/DoctorSignature';
 import {
@@ -899,8 +899,8 @@ export default function OrdersPage() {
     const hName = hospitalName || HOSPITAL_CN_NAME;
     const hEn = hospitalEnName || HOSPITAL_EN_NAME;
     const emblemUrl = typeof window !== 'undefined'
-      ? new URL(nailongEmblem, window.location.href).href
-      : nailongEmblem;
+      ? new URL(hospitalEmblem, window.location.href).href
+      : hospitalEmblem;
 
     const patient = selectedPatient;
     const printDate = new Date().toLocaleDateString('zh-CN');

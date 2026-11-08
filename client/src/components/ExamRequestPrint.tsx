@@ -4,6 +4,7 @@ import {
   exportImageFromDom,
 } from '@client/src/utils/print-pipeline';
 import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentHeader';
+import { HOSPITAL_CN_NAME } from '@client/src/utils/hospital-constants';
 
 export interface ExamRequestData {
   id: string;
@@ -81,7 +82,7 @@ export interface ExamRequestPrintHandle {
 export const ExamRequestPrint = forwardRef<
   ExamRequestPrintHandle,
   ExamRequestPrintProps
->(({ request, hospitalName = '乐康医院' }, ref) => {
+>(({ request, hospitalName = HOSPITAL_CN_NAME }, ref) => {
   const printRef = useRef<HTMLDivElement>(null);
 
   const requestTypeName =

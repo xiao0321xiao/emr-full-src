@@ -28,6 +28,7 @@ import {
   DialogTitle,
   DialogFooter,
 } from '@client/src/components/ui/dialog';
+import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
 import {
   Select,
   SelectTrigger,
@@ -740,44 +741,31 @@ export default function EmrTemporaryOrdersPage() {
         onConfirm={editingOrder ? handleOrderEditConfirm : handleOrderConfirm}
       />
 
-      {/* 查看模式 */}
-      {viewMode && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
-          <div className="relative bg-white rounded-lg shadow-2xl max-w-4xl w-full max-h-[95vh] flex flex-col">
-            <div className="flex items-center justify-between px-4 py-3 border-b bg-slate-50 rounded-t-lg">
-              <div className="flex items-center gap-2">
-                <FileText className="w-4 h-4 text-slate-500" />
-                <span className="font-medium text-slate-700">临时医嘱单 - A4 预览</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <Button size="sm" variant="outline" onClick={handlePrint}>
-                  <Printer className="w-3.5 h-3.5 mr-1" />打印
-                </Button>
-                <Button size="sm" variant="outline" onClick={handleExportImage}>
-                  <ImageIcon className="w-3.5 h-3.5 mr-1" />导出图片
-                </Button>
-                <Button size="sm" variant="ghost" onClick={() => setViewMode(false)} aria-label="关闭">
-                  <XIcon className="w-4 h-4" />
-                </Button>
-              </div>
-            </div>
-            <div className="flex-1 overflow-auto p-6 bg-slate-100 flex justify-center">
-              <iframe
-                title="临时医嘱单预览"
-                srcDoc={buildPrintHtml()}
-                style={{
-                  width: '595px',
-                  minHeight: '842px',
-                  height: '842px',
-                  border: '1px solid #cbd5e1',
-                  boxShadow: '0 4px 20px rgba(0,0,0,0.1)',
-                  background: '#fff',
-                }}
-              />
-            </div>
-          </div>
-        </div>
-      )}
+      {/* 查看模式 - A4DocumentDialog 统一容器 */}
+      <A4DocumentDialog
+        open={viewMode}
+        onOpenChange={setViewMode}
+        title="临时医嘱单"
+        showToolbar={true}
+        iframeA4Mode={true}
+        paperPadding="20mm"
+        printTitle="临时医嘱单"
+        onPrint={handlePrint}
+        onExportImage={handleExportImage}
+        showCloseButton={true}
+      >
+        <iframe
+          title="临时医嘱单预览"
+          srcDoc={buildPrintHtml()}
+          style={{
+            width: '100%',
+            height: '1123px',
+            border: 'none',
+            background: '#fff',
+            display: 'block',
+          }}
+        />
+      </A4DocumentDialog>
     </div>
   );
 }

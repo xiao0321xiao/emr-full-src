@@ -15,6 +15,7 @@ import {
   DialogTrigger,
   DialogClose,
 } from '@client/src/components/ui/dialog';
+import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { Label } from '@client/src/components/ui/label';
 import {
@@ -1379,44 +1380,34 @@ export default function QualityListPage() {
         </DialogContent>
       </Dialog>
 
-      {/* 查看模式：全屏 A4 iframe */}
-      {viewMode && (
-        <div className="fixed inset-0 z-50 bg-slate-100 flex flex-col">
-          <div className="flex items-center justify-between px-4 py-2 bg-white border-b border-slate-200 shadow-sm">
-            <div className="text-sm text-slate-600">A4 文档预览</div>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => setViewMode(false)}
-              aria-label="关闭查看"
-            >
-              <X className="w-4 h-4 mr-1" />
-              关闭
-            </Button>
-          </div>
-          <div className="a4-canvas flex-1 min-h-0">
-            <div
-              className="a4-paper"
-              style={{ padding: 0, overflow: 'hidden' }}
-            >
-              <iframe
-                title="质控记录预览"
-                srcDoc={buildPrintHtml(currentViewRecord || null)}
-                style={{
-                  width: '100%',
-                  height: '1123px',
-                  border: 'none',
-                  background: '#fff',
-                  display: 'block',
-                }}
-              />
-            </div>
-          </div>
-        </div>
-      )}
+      {/* 查看模式 - A4DocumentDialog 统一容器 */}
+      <A4DocumentDialog
+        open={viewMode}
+        onOpenChange={setViewMode}
+        title="质控评分表"
+        showToolbar={true}
+        iframeA4Mode={true}
+        paperPadding="20mm"
+        printTitle="质控评分表"
+        onPrint={() => currentViewRecord && handlePrint(currentViewRecord.id ?? '')}
+        onExportImage={handleExportImage}
+        showCloseButton={true}
+      >
+        <iframe
+          title="质控记录预览"
+          srcDoc={buildPrintHtml(currentViewRecord || null)}
+          style={{
+            width: '100%',
+            height: '1123px',
+            border: 'none',
+            background: '#fff',
+            display: 'block',
+          }}
+        />
+      </A4DocumentDialog>
 
-      {/* 查看文书全文 Dialog（A4 版式） */}
-      <Dialog
+      {/* 查看文书全文 - A4DocumentDialog 统一容器 */}
+      <A4DocumentDialog
         open={docViewOpen}
         onOpenChange={(open) => {
           setDocViewOpen(open);
@@ -1425,51 +1416,36 @@ export default function QualityListPage() {
             setDocViewHtml('');
           }
         }}
+        title="文书全文预览"
+        titleBadge={docViewId ? (
+          <Badge variant="outline" className="text-indigo-600 border-indigo-400 h-5 text-[10px]">
+            病历号：{docViewId}
+          </Badge>
+        ) : undefined}
+        showToolbar={false}
+        iframeA4Mode={true}
+        paperPadding="20mm"
+        printTitle="文书全文预览"
+        showCloseButton={true}
       >
-        <DialogContent className="max-w-4xl max-h-[90vh] flex flex-col p-0">
-          <DialogHeader className="px-5 py-3 border-b border-slate-200 flex-shrink-0">
-            <DialogTitle className="text-base flex items-center gap-2">
-              <BookOpen className="w-4 h-4 text-indigo-500" />
-              文书全文预览
-              {docViewId && (
-                <span className="text-xs font-normal text-slate-400 ml-2">
-                  病历号：{docViewId}
-                </span>
-              )}
-            </DialogTitle>
-          </DialogHeader>
-          {docViewLoading ? (
-            <div className="flex-1 flex items-center justify-center py-20">
-              <div className="text-slate-400 text-sm">加载中...</div>
-            </div>
-          ) : (
-            <div className="a4-canvas flex-1 min-h-0 overflow-auto bg-slate-100">
-              <div
-                className="a4-paper med-document"
-                style={{ padding: 0, overflow: 'hidden' }}
-              >
-                <iframe
-                  title="文书全文预览"
-                  srcDoc={docViewHtml}
-                  style={{
-                    width: '100%',
-                    height: '1123px',
-                    border: 'none',
-                    background: '#fff',
-                    display: 'block',
-                  }}
-                />
-              </div>
-            </div>
-          )}
-          <div className="px-5 py-3 border-t border-slate-200 flex justify-end flex-shrink-0 bg-white">
-            <Button variant="outline" size="sm" onClick={() => setDocViewOpen(false)}>
-              <X className="w-4 h-4 mr-1" />
-              关闭
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+        {docViewLoading ? (
+          <div style={{ padding: '80px 0', textAlign: 'center', color: '#94a3b8' }}>加载中...</div>
+        ) : docViewHtml ? (
+          <iframe
+            title="文书全文预览"
+            srcDoc={docViewHtml}
+            style={{
+              width: '100%',
+              height: '1123px',
+              border: 'none',
+              background: '#fff',
+              display: 'block',
+            }}
+          />
+        ) : (
+          <div style={{ padding: '80px 0', textAlign: 'center', color: '#94a3b8' }}>暂无内容</div>
+        )}
+      </A4DocumentDialog>
     </div>
   );
 }

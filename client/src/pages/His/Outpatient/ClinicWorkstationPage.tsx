@@ -123,8 +123,8 @@ import {
 } from '@client/src/data/clinic';
 import * as hisApi from '@client/src/api/his';
 import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
-// 蓝色圆形奶龙院徽
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+// 蓝色圆形院徽
+import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 // 医院业务专用章（红色圆形）
 import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import { Image } from '@client/src/components/ui/image';
@@ -2162,7 +2162,7 @@ export default function ClinicWorkstationPage() {
     const lineStyle = 'border-bottom: 1px solid #000; min-height: 1.8em; display: inline-block;';
     const sectionLineStyle = 'border-bottom: 1px solid #000; min-height: 2.4em; width: 100%; display: block;';
     const templateHeaderHtml = buildPrintHeaderHtml({
-      emblemUrl: new URL(nailongEmblem, window.location.href).href,
+      emblemUrl: new URL(hospitalEmblem, window.location.href).href,
       hospitalName: HOSPITAL_CN_NAME,
       hospitalEn: HOSPITAL_EN_NAME,
       title: '门诊病历',
@@ -2339,7 +2339,7 @@ export default function ClinicWorkstationPage() {
       return div.innerHTML;
     };
 
-    const emblemUrl = new URL(nailongEmblem, window.location.href).href;
+    const emblemUrl = new URL(hospitalEmblem, window.location.href).href;
     const stampUrl = new URL(hospitalStampImg, window.location.href).href;
 
     const diagnosisHtml = diagnosisLines.length > 0
@@ -4392,14 +4392,14 @@ export default function ClinicWorkstationPage() {
              <div className="print-header flex items-center justify-between pb-3 border-b-2 border-slate-700 mb-1">
                 <div className="flex items-center gap-3">
                   <Image
-                    src={nailongEmblem}
+                    src={hospitalEmblem}
                     alt="医院院徽"
                     className="rounded-full object-cover print:h-10 h-12"
                      style={{ height: '48px', width: '48px', borderRadius: '50%' }}
                   />
                   <div>
                    <div className="text-2xl font-bold text-slate-800 tracking-wide print:text-2xl">
-                       乐康医院
+                       {HOSPITAL_CN_NAME}
                      </div>
                      <div className="text-[10px] text-slate-500 mt-0.5" style={{ fontFamily: 'Palatino, "Palatino Linotype", Georgia, "Times New Roman", serif', fontStyle: 'italic', letterSpacing: '0.08em' }}>
                        LEKANG HOSPITAL

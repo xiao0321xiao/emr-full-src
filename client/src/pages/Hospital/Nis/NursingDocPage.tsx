@@ -46,7 +46,7 @@ import {
   DialogTitle,
   DialogFooter,
 } from '@client/src/components/ui/dialog';
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
@@ -577,8 +577,8 @@ export default function NursingDocPage() {
     const hEn = hospitalEnName || HOSPITAL_EN_NAME;
     const emblemUrl =
       typeof window !== 'undefined'
-        ? new URL(nailongEmblem, window.location.href).href
-        : nailongEmblem;
+        ? new URL(hospitalEmblem, window.location.href).href
+        : hospitalEmblem;
     const docType = escapeHtml(viewDoc.type || '护理记录单');
     const patient = escapeHtml(viewDoc.patient || '—');
     const bed = escapeHtml(viewDoc.bed || '—');

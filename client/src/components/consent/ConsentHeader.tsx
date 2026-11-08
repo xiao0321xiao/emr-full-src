@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 import { Image } from '@client/src/components/ui/image';
 import { HOSPITAL_EMBLEM_SIZE_RATIO } from '@client/src/utils/hospital-constants';
 
@@ -191,7 +191,7 @@ export function ConsentHeader({
         }}
       >
         <Image
-          src={nailongEmblem}
+          src={hospitalEmblem}
           alt="院徽"
           style={{
             width: emblemSize,

@@ -510,7 +510,7 @@ const SurgeryBillPrint: React.FC<SurgeryBillPrintProps> = ({
                 letterSpacing: '0.05em',
               }}
             >
-              奶龙国第一
+              乐康
             </div>
             <div
               style={{

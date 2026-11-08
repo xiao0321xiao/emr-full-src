@@ -50,7 +50,8 @@ const DEFAULT_SMTP_HOST = 'smtp.163.com';
 const DEFAULT_SMTP_PORT = '465';
 const DEFAULT_SMTP_USER = 'nailongguodyrmyy@163.com';
 const DEFAULT_SMTP_PASS = 'RW86bvui7P2TYTya';
-const DEFAULT_FROM_NAME = '奶龙国第一人民医院';
+const HOSPITAL_NAME = '乐康医院';
+const DEFAULT_FROM_NAME = HOSPITAL_NAME;
 
 // app_settings 中的配置 key
 const SETTING_SMTP_HOST = 'smtp_host';
@@ -413,14 +414,14 @@ export class EmailService implements OnModuleInit {
 
   async sendTestEmail(to: string): Promise<SendEmailResponse> {
     const recipient = to || 'nailongguodyrmyy@163.com';
-    const subject = '【奶龙国第一人民医院】邮件系统连通性测试';
+    const subject = `【${HOSPITAL_NAME}】邮件系统连通性测试`;
     const html = `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px;">
         <h2 style="color: #2b6cb0; border-bottom: 2px solid #bee3f8; padding-bottom: 8px;">
           邮件系统连通性测试
         </h2>
         <p>您好，</p>
-        <p>这是一封来自 <strong>奶龙国第一人民医院</strong> 信息系统的测试邮件。</p>
+        <p>这是一封来自 <strong>${HOSPITAL_NAME}</strong> 信息系统的测试邮件。</p>
         <p>如果您收到了这封邮件，说明 SMTP 邮件服务已成功配置并正常工作。</p>
         <div style="background: #f0fff4; border-left: 4px solid #38a169; padding: 16px; margin: 20px 0; border-radius: 4px;">
           <p style="margin: 0; color: #22543d; font-weight: bold;">✓ 连通性测试通过</p>
@@ -432,7 +433,7 @@ export class EmailService implements OnModuleInit {
           此邮件由系统自动发送，请勿直接回复。
         </p>
         <p style="color: #a0aec0; font-size: 12px;">
-          — 奶龙国第一人民医院 信息科
+          — ${HOSPITAL_NAME} 信息科
         </p>
       </div>
     `;
@@ -854,7 +855,7 @@ export class EmailService implements OnModuleInit {
       '{{bedNo}}': '12床',
       '{{docName}}': docName,
       '{{docDate}}': new Date().toLocaleDateString('zh-CN'),
-      '{{hospitalName}}': '奶龙国第一人民医院',
+      '{{hospitalName}}': HOSPITAL_NAME,
       '{{viewLink}}': 'https://example.com/view/xxx',
     };
 
