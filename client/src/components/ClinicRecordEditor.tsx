@@ -585,9 +585,10 @@ const ClinicRecordEditor: React.FC<ClinicRecordEditorProps> = ({
                 {value.doctorName ? (
                   <div className="flex flex-col items-end">
                     {(() => {
-                      const sigUrl = getDoctorSignature(value.doctorName);
+                      const firstDoctor = value.doctorName.split(/[,，、]/)[0]?.trim() || '';
+                      const sigUrl = firstDoctor ? getDoctorSignature(firstDoctor) : '';
                       const hasSig = Boolean(sigUrl);
-                      const sigHidden = (value.signatureHidden || []).includes(value.doctorName);
+                      const sigHidden = (value.signatureHidden || []).includes(firstDoctor);
                       if (hasSig && !sigHidden) {
                         return (
                           <DoctorSignatureImage src={sigUrl} height={40} />
@@ -689,23 +690,35 @@ const ClinicRecordEditor: React.FC<ClinicRecordEditorProps> = ({
 export default ClinicRecordEditor;
 
 function DoctorSignatureImage({ src, height = 40 }: { src: string; height?: number }) {
-  const [loaded, setLoaded] = useState(false);
+  const [visible, setVisible] = useState(false);
   const [errored, setErrored] = useState(false);
   if (!src || errored) return null;
   return (
-    <Image
-      src={src}
-      alt=""
-      onLoad={() => setLoaded(true)}
-      onError={() => setErrored(true)}
+    <span
       style={{
+        display: 'inline-block',
         height: `${height}px`,
-        width: 'auto',
-        objectFit: 'contain',
-        display: loaded ? 'inline-block' : 'none',
+        minWidth: '40px',
         verticalAlign: 'middle',
-        background: 'transparent',
+        visibility: visible ? 'visible' : 'hidden',
       }}
-    />
+    >
+      <Image
+        src={src}
+        alt=""
+        onLoad={() => setVisible(true)}
+        onError={() => {
+          setErrored(true);
+          setVisible(false);
+        }}
+        style={{
+          height: `${height}px`,
+          width: 'auto',
+          objectFit: 'contain',
+          verticalAlign: 'middle',
+          background: 'transparent',
+        }}
+      />
+    </span>
   );
 }
