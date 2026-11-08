@@ -12,6 +12,8 @@ import type {
   CreateAdminUserRequest,
   UpdateAdminPasswordRequest,
   UpdateAdminStatusRequest,
+  BusinessUserAccountListResponse,
+  CreateBusinessUserRequest,
 } from '@shared/api.interface';
 
 function getAdminHeaders(): Record<string, string> | undefined {
@@ -231,6 +233,82 @@ export async function updateAdminStatus(
     return response.data;
   } catch (error) {
     logger.error('更新管理员状态失败', error);
+    throw error;
+  }
+}
+
+export async function listBusinessUsers(
+  page: number,
+  pageSize: number,
+  role?: string
+): Promise<BusinessUserAccountListResponse> {
+  try {
+    const params = new URLSearchParams({
+      page: String(page),
+      pageSize: String(pageSize),
+    });
+    if (role) params.append('role', role);
+    const response = await axiosForBackend({
+      url: `/api/admin/business-users?${params.toString()}`,
+      method: 'GET',
+      headers: getAdminHeaders(),
+    });
+    return response.data;
+  } catch (error) {
+    logger.error('获取业务账号列表失败', error);
+    throw error;
+  }
+}
+
+export async function createBusinessUser(
+  data: CreateBusinessUserRequest
+): Promise<{ id: string }> {
+  try {
+    const response = await axiosForBackend({
+      url: '/api/admin/business-users',
+      method: 'POST',
+      data,
+      headers: getAdminHeaders(),
+    });
+    return response.data;
+  } catch (error) {
+    logger.error('创建业务账号失败', error);
+    throw error;
+  }
+}
+
+export async function updateBusinessUserPassword(
+  id: string,
+  data: UpdateAdminPasswordRequest
+): Promise<{ success: boolean }> {
+  try {
+    const response = await axiosForBackend({
+      url: `/api/admin/business-users/${id}/password`,
+      method: 'PATCH',
+      data,
+      headers: getAdminHeaders(),
+    });
+    return response.data;
+  } catch (error) {
+    logger.error('修改业务账号密码失败', error);
+    throw error;
+  }
+}
+
+export async function updateBusinessUserStatus(
+  id: string,
+  data: UpdateAdminStatusRequest
+): Promise<{ success: boolean }> {
+  try {
+    const response = await axiosForBackend({
+      url: `/api/admin/business-users/${id}/status`,
+      method: 'PATCH',
+      data,
+      headers: getAdminHeaders(),
+    });
+    return response.data;
+  } catch (error) {
+    logger.error('更新业务账号状态失败', error);
     throw error;
   }
 }

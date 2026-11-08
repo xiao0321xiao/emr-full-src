@@ -55,7 +55,7 @@ const AppHeader = () => {
               to="/user/login"
               className="text-sm md:text-base font-medium text-white bg-[#3182ce] hover:bg-[#2c5282] px-4 py-2 rounded-lg transition-colors"
             >
-              登录/注册
+              登 录
             </Link>
           )}
         </div>

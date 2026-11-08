@@ -369,6 +369,35 @@ export interface UpdateAdminStatusRequest {
   isActive: boolean;
 }
 
+export interface BusinessUserAccountItem {
+  id: string;
+  username: string;
+  realName?: string;
+  role: string[];
+  department?: string;
+  title?: string;
+  empNo?: string;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface BusinessUserAccountListResponse {
+  items: BusinessUserAccountItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface CreateBusinessUserRequest {
+  username: string;
+  password: string;
+  realName?: string;
+  role: string[];
+  department?: string;
+  title?: string;
+  empNo?: string;
+}
+
 export interface AdminListUsersResponse {
   items: AdminUserItem[];
   total: number;
