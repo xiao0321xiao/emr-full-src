@@ -14,13 +14,12 @@ import {
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
-import { Textarea } from '@client/src/components/ui/textarea';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
+import RichTextEditor from '@client/src/components/rich-text-editor/RichTextEditor';
 import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
 import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 import { printDocument } from './utils/print-utils';
 import {
-  renderEmrSectionsHtml,
   EMR_SECTION_TITLE_CSS,
   buildBilingualTitleHtml,
   SECTION_EN_MAP,
@@ -79,12 +78,20 @@ ASA 分级：
 【手术者术前查看患者情况】
 `;
 
+function plainTextToHtml(text: string): string {
+  if (!text) return '<p><br></p>';
+  return text.split('\n').map((line: string) => `<p>${line || '&nbsp;'}</p>`).join('');
+}
+
+function isHtml(text: string): boolean {
+  return /^<p[> ]/i.test(text.trim());
+}
 
 
 export default function EmrPreopSummaryPage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
   const [isEditing, setIsEditing] = useState(false);
-  const [content, setContent] = useState('');
+  const [contentHtml, setContentHtml] = useState('<p><br></p>');
   const [status, setStatus] = useState<'draft' | 'pending-review' | 'completed'>('draft');
   const [signingDoctor, setSigningDoctor] = useState('');
   const [patient, setPatient] = useEmrPatientSafe();
@@ -94,7 +101,7 @@ export default function EmrPreopSummaryPage() {
   // 切换患者时从 localStorage 加载
   useEffect(() => {
     if (!patient) {
-      setContent('');
+      setContentHtml('<p><br></p>');
       setSigningDoctor('');
       setIsEditing(false);
       return;
@@ -104,17 +111,18 @@ export default function EmrPreopSummaryPage() {
       const saved = localStorage.getItem(key);
       if (saved) {
         const data = JSON.parse(saved);
-        setContent(data.content || BLANK_PREOP_SUMMARY_TEMPLATE);
+        const raw = data.content || BLANK_PREOP_SUMMARY_TEMPLATE;
+        setContentHtml(isHtml(raw) ? raw : plainTextToHtml(raw));
         setSigningDoctor(data.signingDoctor || '');
         setStatus(data.status || 'draft');
       } else {
-        setContent(BLANK_PREOP_SUMMARY_TEMPLATE);
+        setContentHtml(plainTextToHtml(BLANK_PREOP_SUMMARY_TEMPLATE));
         setSigningDoctor('');
         setStatus('draft');
       }
       setIsEditing(false);
     } catch {
-      setContent(BLANK_PREOP_SUMMARY_TEMPLATE);
+      setContentHtml(plainTextToHtml(BLANK_PREOP_SUMMARY_TEMPLATE));
       setSigningDoctor('');
       setStatus('draft');
     }
@@ -127,7 +135,7 @@ export default function EmrPreopSummaryPage() {
     }
     try {
       const key = `${STORAGE_KEY}_${patient.id}`;
-      localStorage.setItem(key, JSON.stringify({ content, signingDoctor, status }));
+      localStorage.setItem(key, JSON.stringify({ content: contentHtml, signingDoctor, status }));
       setIsEditing(false);
       toast.success('术前小结已保存');
     } catch {
@@ -161,7 +169,7 @@ export default function EmrPreopSummaryPage() {
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
   ${PRINT_HEADER_CSS}
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
-  .print-pre { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; }
+  .print-body p { margin: 0 0 0.5em 0; }
   ${EMR_SECTION_TITLE_CSS}
   .print-signature-block { margin-top: 40px; padding-top: 16px; display: flex; justify-content: flex-end; gap: 40px; }
   .print-signature-row { display: flex; align-items: flex-end; gap: 10px; margin-bottom: 8px; }
@@ -198,9 +206,7 @@ export default function EmrPreopSummaryPage() {
       <span style="display:inline-flex;align-items:flex-end;gap:2px;"><span style="display:inline-block;width:5em;text-align:justify;text-align-last:justify;font-size:12px;">入院日期</span><span style="display:inline-block;min-width:100px;border-bottom:1px solid #475569;padding:0 4px;font-size:12px;text-align:center;color:#1e293b;">${formatDateTime(patient?.admissionDate) || ''}</span></span>
     </div>
   </div>
-  <div class="print-body">
-    <div class="print-pre">${renderEmrSectionsHtml(content)}</div>
-  </div>
+  <div class="print-body">${contentHtml}</div>
   <div class="print-signature-block">
     <div>
       <div class="print-signature-row">
@@ -348,7 +354,7 @@ export default function EmrPreopSummaryPage() {
               lineHeight: 1.8,
               color: '#1a202c',
             }}
-            dangerouslySetInnerHTML={{ __html: renderEmrSectionsHtml(content) }}
+            dangerouslySetInnerHTML={{ __html: contentHtml }}
           />
           <div className="flex justify-end mt-8 pt-4 border-t border-slate-100">
             <div className="text-right relative pr-4 pb-[30mm]">
@@ -419,25 +425,11 @@ export default function EmrPreopSummaryPage() {
 
           {/* 正文编辑区 */}
           <div style={{ marginTop: '8px' }}>
-            <Textarea
-              value={content}
-              onChange={(e) => setContent(e.target.value)}
-              placeholder="请输入术前小结内容..."
-              style={{
-                width: '100%',
-                minHeight: '520px',
-                fontFamily: 'SimSun, 宋体, serif',
-                fontSize: '14px',
-                lineHeight: 1.8,
-                color: '#000',
-                border: '1px solid #e2e8f0',
-                borderRadius: '4px',
-                padding: '8px 10px',
-                resize: 'vertical',
-                background: '#fff',
-                whiteSpace: 'pre-wrap',
-                boxSizing: 'border-box',
-              }}
+            <RichTextEditor
+              value={contentHtml}
+              onChange={setContentHtml}
+              minHeight="520px"
+              showTitleBar={false}
             />
           </div>
 

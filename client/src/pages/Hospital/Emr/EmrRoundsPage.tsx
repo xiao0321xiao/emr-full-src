@@ -16,7 +16,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
-import { Textarea } from '@client/src/components/ui/textarea';
+import RichTextEditor from '@client/src/components/rich-text-editor/RichTextEditor';
 import { Input } from '@client/src/components/ui/input';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
 import { DateTimePicker } from '@client/src/components/ui/date-time-picker';
@@ -36,7 +36,6 @@ import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 import { useEmrPatient } from './EmrPatientContext';
 import { printDocument, exportEmrPdf } from './utils/print-utils';
 import {
-  renderEmrSectionsHtml,
   EMR_SECTION_TITLE_CSS,
   SECTION_EN_MAP,
 } from './utils/section-titles';
@@ -59,7 +58,19 @@ interface RoundsRecord {
   signatureTime?: string;
 }
 
+function plainTextToHtml(text: string): string {
+  if (!text) return '<p><br></p>';
+  return text.split('\n').map((line: string) => `<p>${line || '&nbsp;'}</p>`).join('');
+}
 
+function isHtml(text: string): boolean {
+  return /^<p[> ]/i.test(text.trim());
+}
+
+function htmlToPlainText(html: string): string {
+  if (!html) return '';
+  return html.replace(/<\/p>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').trim();
+}
 
 const INITIAL_RECORDS: RoundsRecord[] = [];
 
@@ -93,7 +104,7 @@ export default function EmrRoundsPage() {
   const [showEditor, setShowEditor] = useState(false);
   const [editingRecord, setEditingRecord] = useState<RoundsRecord | null>(null);
   const [editorLevel, setEditorLevel] = useState<RoundsRecord['level']>('主治医师');
-  const [editorContent, setEditorContent] = useState('');
+  const [editorContentHtml, setEditorContentHtml] = useState('<p><br></p>');
   const [editorDoctor, setEditorDoctor] = useState('');
   const [editorDate, setEditorDate] = useState('');
   const [patient, setPatient] = useEmrPatient();
@@ -106,7 +117,7 @@ export default function EmrRoundsPage() {
       setSigningDoctor('');
       setShowEditor(false);
       setEditingRecord(null);
-      setEditorContent('');
+      setEditorContentHtml('<p><br></p>');
       return;
     }
 
@@ -134,9 +145,12 @@ export default function EmrRoundsPage() {
 
       if (!cancelled) {
         // 按时间正序排列（最早在上）
-        const sorted = [...localRecords].sort(
-          (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
-        );
+        const sorted = [...localRecords]
+          .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
+          .map((r: RoundsRecord) => ({
+            ...r,
+            content: isHtml(r.content) ? r.content : plainTextToHtml(r.content),
+          }));
         setRecords(sorted);
         setSigningDoctor(localSigningDoctor);
       }
@@ -158,7 +172,13 @@ export default function EmrRoundsPage() {
             }));
           // 按时间正序展示（最早在前）
           roundsRecords.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-          if (!cancelled) setRecords(roundsRecords);
+          if (!cancelled) {
+            const converted = roundsRecords.map((r: RoundsRecord) => ({
+              ...r,
+              content: isHtml(r.content) ? r.content : plainTextToHtml(r.content),
+            }));
+            setRecords(converted);
+          }
         } catch (err) {
           logger.warn('从后端加载查房记录失败', err);
         } finally {
@@ -168,7 +188,7 @@ export default function EmrRoundsPage() {
 
       if (!cancelled) {
         setShowEditor(false);
-        setEditorContent('');
+        setEditorContentHtml('<p><br></p>');
         setEditorDoctor('');
       }
     };
@@ -191,7 +211,7 @@ export default function EmrRoundsPage() {
   const handleOpenEditorNew = () => {
     setEditingRecord(null);
     setEditorLevel('主治医师');
-    setEditorContent('');
+    setEditorContentHtml('<p><br></p>');
     setEditorDoctor(signingDoctor || '');
     setEditorDate(formatDateTime(new Date().toISOString()));
     setShowEditor(true);
@@ -200,7 +220,7 @@ export default function EmrRoundsPage() {
   const handleOpenEditorEdit = (record: RoundsRecord) => {
     setEditingRecord(record);
     setEditorLevel(record.level);
-    setEditorContent(record.content);
+    setEditorContentHtml(record.content);
     setEditorDoctor(record.doctor);
     setEditorDate(record.date);
     setShowEditor(true);
@@ -222,7 +242,7 @@ export default function EmrRoundsPage() {
   };
 
   const handleSaveEditor = () => {
-    if (!editorContent.trim()) {
+    if (!htmlToPlainText(editorContentHtml).trim()) {
       toast.error('请输入查房记录内容');
       return;
     }
@@ -247,7 +267,7 @@ export default function EmrRoundsPage() {
         date: editorDate,
         doctor: editorDoctor,
         level: editorLevel,
-        content: editorContent,
+        content: editorContentHtml,
         signed: true,
         signatureTime: sigTime,
       };
@@ -263,7 +283,7 @@ export default function EmrRoundsPage() {
             inpatientId: patient.id,
             noteType: backendType,
             title,
-            content: editorContent,
+            content: editorContentHtml,
             doctorName: editorDoctor,
             noteTime: editorDate,
           })
@@ -278,7 +298,7 @@ export default function EmrRoundsPage() {
             ? {
                 ...r,
                 level: editorLevel,
-                content: editorContent,
+                content: editorContentHtml,
                 doctor: editorDoctor,
                 date: editorDate,
                 signatureTime: sigTime,
@@ -295,7 +315,7 @@ export default function EmrRoundsPage() {
             inpatientId: patient.id,
             noteType: backendType,
             title,
-            content: editorContent,
+            content: editorContentHtml,
             doctorName: editorDoctor,
             noteTime: editorDate,
           })
@@ -340,7 +360,7 @@ export default function EmrRoundsPage() {
                 <span>${record.level}查房</span>
                 <span>${formatDateTime(record.date)}</span>
               </div>
-              <div class="print-pre">${renderEmrSectionsHtml(record.content)}</div>
+              <div class="print-note-content">${record.content}</div>
               <div class="print-note-sign-block">
                 <div class="print-note-sign-inner">
                   <div class="print-note-sign-row">
@@ -378,7 +398,8 @@ export default function EmrRoundsPage() {
   .emr-patient-bar { margin-top: 8px !important; margin-bottom: 8px !important; }
   .emr-patient-bar .emr-patient-row + .emr-patient-row { margin-top: 8px !important; }
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
-  .print-pre { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 6px 0; }
+  .print-note-content { font-size: 14px; line-height: 1.8; color: #1a202c; margin: 6px 0; }
+  .print-note-content p { margin: 0 0 0.5em 0; }
   ${EMR_SECTION_TITLE_CSS}
   .print-note-item { margin-bottom: 20px; padding-bottom: 14px; border-bottom: 1px dashed #cbd5e1; page-break-inside: auto; }
   .print-note-meta { display: flex; gap: 20px; font-size: 13px; color: #475569; margin-bottom: 6px; padding-bottom: 3px; border-bottom: 1px solid #e2e8f0; }
@@ -597,7 +618,7 @@ export default function EmrRoundsPage() {
                   <div
                     className="m-0 my-1"
                     style={{ fontFamily: 'SimSun, 宋体, serif', fontSize: '13px', lineHeight: 1.7, color: '#1a202c' }}
-                    dangerouslySetInnerHTML={{ __html: renderEmrSectionsHtml(record.content) }}
+                    dangerouslySetInnerHTML={{ __html: record.content }}
                   />
                   <EmrSignatureBlock
                     signingDoctor={record.doctor}
@@ -648,7 +669,7 @@ export default function EmrRoundsPage() {
                       <div
                         className="text-sm text-slate-600 leading-relaxed"
                         style={{ fontFamily: 'SimSun, 宋体, serif' }}
-                        dangerouslySetInnerHTML={{ __html: renderEmrSectionsHtml(record.content) }}
+                        dangerouslySetInnerHTML={{ __html: record.content }}
                       />
                       <EmrSignatureBlock
                         signingDoctor={record.doctor}
@@ -738,25 +759,11 @@ export default function EmrRoundsPage() {
 
           {/* 正文编辑区 */}
           <div style={{ marginTop: '8px' }}>
-            <Textarea
-              value={editorContent}
-              onChange={(e) => setEditorContent(e.target.value)}
-              placeholder="请输入查房记录内容..."
-              style={{
-                width: '100%',
-                minHeight: '420px',
-                fontFamily: 'SimSun, 宋体, serif',
-                fontSize: '14px',
-                lineHeight: 1.8,
-                color: '#000',
-                border: '1px solid #e2e8f0',
-                borderRadius: '4px',
-                padding: '8px 10px',
-                resize: 'vertical',
-                background: '#fff',
-                whiteSpace: 'pre-wrap',
-                boxSizing: 'border-box',
-              }}
+            <RichTextEditor
+              value={editorContentHtml}
+              onChange={setEditorContentHtml}
+              minHeight="420px"
+              showTitleBar={false}
             />
           </div>
 

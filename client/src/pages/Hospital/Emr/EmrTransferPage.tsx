@@ -16,8 +16,8 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
-import { Textarea } from '@client/src/components/ui/textarea';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
+import RichTextEditor from '@client/src/components/rich-text-editor/RichTextEditor';
 import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
 import PatientSearchBar from '@client/src/components/PatientSearchBar';
 import type { PatientInfo } from '@client/src/services/patient-service';
@@ -120,11 +120,11 @@ export default function EmrTransferPage() {
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) {
-          setRecords(parsed);
+          setRecords(parsed.map(migrateRecordToHtml));
           setSigningFromDoctor('');
           setSigningToDoctor('');
         } else {
-          setRecords(parsed.records || []);
+          setRecords((parsed.records || []).map(migrateRecordToHtml));
           setSigningFromDoctor(parsed.signingFromDoctor || '');
           setSigningToDoctor(parsed.signingToDoctor || '');
         }
@@ -166,6 +166,25 @@ export default function EmrTransferPage() {
   const [admissionDiagnosis, setAdmissionDiagnosis] = useState('');
   const [reason, setReason] = useState('');
   const [conditionSummary, setConditionSummary] = useState('');
+
+  // 纯文本与 HTML 互转（富文本编辑器兼容）
+  const plainTextToHtml = (text: string): string => {
+    if (!text) return '<p><br></p>';
+    return text.split('\n').map((line) => `<p>${line || '&nbsp;'}</p>`).join('');
+  };
+  const isHtml = (text: string): boolean => {
+    return /^<p[> ]/i.test(text?.trim() || '');
+  };
+  const htmlToPlainText = (html: string): string => {
+    if (!html) return '';
+    return html.replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').trim();
+  };
+  // 将旧数据（纯文本）转换为富文本 HTML
+  const migrateRecordToHtml = (record: TransferRecord): TransferRecord => ({
+    ...record,
+    reason: isHtml(record.reason) ? record.reason : plainTextToHtml(record.reason),
+    conditionSummary: isHtml(record.conditionSummary) ? record.conditionSummary : plainTextToHtml(record.conditionSummary),
+  });
 
   const handleSave = () => {
     if (!fromDept || !toDept) {
@@ -233,15 +252,15 @@ export default function EmrTransferPage() {
                   <div>${record.admissionDiagnosis.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>
                 </div>
               ` : ''}
-              ${record.reason ? `
+              ${record.reason && record.reason !== '<p><br></p>' ? `
                 <div class="print-section">
                   <div style="font-weight:bold;margin-bottom:6px;">转科原因</div>
-                  <pre class="print-pre">${record.reason.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>
+                  <div class="print-content-html">${record.reason}</div>
                 </div>
               ` : ''}
               <div class="print-section">
                 <div style="font-weight:bold;margin-bottom:6px;">病情摘要</div>
-                <pre class="print-pre">${record.conditionSummary.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>
+                <div class="print-content-html">${record.conditionSummary}</div>
               </div>
               <div style="display:flex;justify-content:space-between;margin-top:14px;">
                 <div style="font-size:13px;color:#64748b;">转出医师：${record.fromDoctor.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>
@@ -262,6 +281,8 @@ export default function EmrTransferPage() {
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
   ${EMR_SECTION_TITLE_CSS}
   .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 8px 0; }
+  .print-content-html { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 8px 0; word-break: break-word; }
+  .print-content-html p { margin: 0 0 8px 0; }
   .print-note-item { margin-bottom: 28px; padding-bottom: 20px; border-bottom: 1px dashed #cbd5e1; }
   .print-section { margin-bottom: 12px; }
   .print-signature-block { margin-top: 40px; padding-top: 16px; display: flex; justify-content: flex-end; gap: 40px; flex-wrap: wrap; }
@@ -508,21 +529,21 @@ export default function EmrTransferPage() {
 
           <div style={{ marginBottom: '12px' }}>
             <div style={{ fontWeight: 'bold', marginBottom: '4px' }}>转科原因</div>
-            <Textarea
+            <RichTextEditor
               value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              placeholder="请输入转科原因..."
-              style={{ minHeight: '60px', width: '100%' }}
+              onChange={setReason}
+              minHeight="80px"
+              showTitleBar={false}
             />
           </div>
 
           <div style={{ marginBottom: '12px' }}>
             <div style={{ fontWeight: 'bold', marginBottom: '4px' }}>病情摘要</div>
-            <Textarea
+            <RichTextEditor
               value={conditionSummary}
-              onChange={(e) => setConditionSummary(e.target.value)}
-              placeholder="请输入病情摘要..."
-              style={{ minHeight: '120px', width: '100%' }}
+              onChange={setConditionSummary}
+              minHeight="160px"
+              showTitleBar={false}
             />
           </div>
         </div>
@@ -565,12 +586,13 @@ export default function EmrTransferPage() {
                   <span className="text-slate-700">{record.admissionDiagnosis}</span>
                 </div>
               )}
-              {record.reason && (
+              {record.reason && record.reason !== '<p><br></p>' && (
                 <div>
                   <h4 className="text-sm font-medium text-slate-700 mb-1">转科原因</h4>
-                  <p className="text-sm text-slate-600 leading-relaxed whitespace-pre-wrap bg-amber-50 p-3 rounded">
-                    {record.reason}
-                  </p>
+                  <div
+                    className="text-sm text-slate-600 leading-relaxed bg-amber-50 p-3 rounded [&_p]:mb-2 [&_p:last-child]:mb-0"
+                    dangerouslySetInnerHTML={{ __html: record.reason }}
+                  />
                 </div>
               )}
               <div>
@@ -578,9 +600,10 @@ export default function EmrTransferPage() {
                   <FileText className="w-4 h-4 text-indigo-500" />
                   病情摘要
                 </h4>
-                <p className="text-sm text-slate-600 leading-relaxed whitespace-pre-wrap bg-slate-50 p-3 rounded">
-                  {record.conditionSummary}
-                </p>
+                <div
+                  className="text-sm text-slate-600 leading-relaxed bg-slate-50 p-3 rounded [&_p]:mb-2 [&_p:last-child]:mb-0"
+                  dangerouslySetInnerHTML={{ __html: record.conditionSummary }}
+                />
               </div>
               <div className="flex justify-between mt-4 pt-3 border-t border-slate-100">
                 <div className="flex items-center gap-2">
@@ -698,19 +721,21 @@ export default function EmrTransferPage() {
                           <div>{record.admissionDiagnosis}</div>
                         </div>
                       )}
-                      {record.reason && (
+                      {record.reason && record.reason !== '<p><br></p>' && (
                         <div style={{ marginBottom: '12px' }}>
                           <div style={{ fontWeight: 'bold', marginBottom: '6px' }}>转科原因</div>
-                          <pre style={{ whiteSpace: 'pre-wrap', wordWrap: 'break-word', fontFamily: 'SimSun, 宋体, serif', fontSize: '14px', lineHeight: 1.8, color: '#1a202c', margin: '8px 0' }}>
-                            {record.reason}
-                          </pre>
+                          <div
+                            style={{ fontFamily: 'SimSun, 宋体, serif', fontSize: '14px', lineHeight: 1.8, color: '#1a202c', margin: '8px 0', wordBreak: 'break-word' }}
+                            dangerouslySetInnerHTML={{ __html: record.reason }}
+                          />
                         </div>
                       )}
                       <div style={{ marginBottom: '12px' }}>
                         <div style={{ fontWeight: 'bold', marginBottom: '6px' }}>病情摘要</div>
-                        <pre style={{ whiteSpace: 'pre-wrap', wordWrap: 'break-word', fontFamily: 'SimSun, 宋体, serif', fontSize: '14px', lineHeight: 1.8, color: '#1a202c', margin: '8px 0' }}>
-                          {record.conditionSummary}
-                        </pre>
+                        <div
+                          style={{ fontFamily: 'SimSun, 宋体, serif', fontSize: '14px', lineHeight: 1.8, color: '#1a202c', margin: '8px 0', wordBreak: 'break-word' }}
+                          dangerouslySetInnerHTML={{ __html: record.conditionSummary }}
+                        />
                       </div>
                       <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '14px', fontSize: '13px', color: '#64748b' }}>
                         <div>转出医师：{record.fromDoctor}</div>

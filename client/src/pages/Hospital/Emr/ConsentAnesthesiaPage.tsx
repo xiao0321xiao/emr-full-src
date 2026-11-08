@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getPatientNoLabel, formatPatientLine } from '@client/src/utils/patient-info';
 import { toast } from 'sonner';
+import RichTextEditor from '@client/src/components/rich-text-editor/RichTextEditor';
 import {
   buildBilingualTitleHtml,
   buildSectionTitleCnHtml,
@@ -83,6 +84,32 @@ const ANESTHESIA_RISKS = [
 
 const FULL_WIDTH_SPACES = '\u3000\u3000\u3000\u3000\u3000';
 const STORAGE_KEY = 'consent_anesthesia_data';
+
+function plainTextToHtml(text: string): string {
+  if (!text) return '<p><br></p>';
+  return text.split('\n').map((line: string) => `<p>${line || '&nbsp;'}</p>`).join('');
+}
+
+const DEFAULT_BODY_TEXT = `术前诊断：
+拟行手术：
+拟施麻醉方式：
+
+麻醉风险及可能发生的并发症：
+1. 药物过敏反应、高敏反应、局麻药中毒
+2. 恶心、呕吐、反流误吸
+3. 呼吸道梗阻、喉痉挛、支气管痉挛
+4. 呼吸抑制、低氧血症
+5. 低血压、高血压、心律失常
+6. 心肌缺血、心肌梗死、心力衰竭
+7. 脑血管意外（脑梗塞、脑出血）
+8. 脊髓神经损伤（椎管内麻醉）
+9. 穿刺部位血肿、感染、疼痛
+10. 术后苏醒延迟、谵妄、认知功能障碍
+11. 恶性高热（罕见，但可危及生命）
+12. 其他不可预见的麻醉意外和并发症
+
+患者家属意见：
+我已详细阅读并理解以上内容，自愿同意麻醉。`;
 
 interface DiagnosisOption {
   key: string;
@@ -225,6 +252,58 @@ export default function ConsentAnesthesiaPage() {
     return initialState;
   });
 
+  const [bodyHtml, setBodyHtml] = useState<string>(() => {
+    if (typeof window === 'undefined') return plainTextToHtml(DEFAULT_BODY_TEXT);
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed.bodyHtml) return parsed.bodyHtml;
+        // 从旧数据拼接默认正文
+        if (parsed.otherRisks || parsed.preDiagnosis || parsed.surgeries) {
+          const lines: string[] = [];
+          if (parsed.preDiagnosis) lines.push(`术前诊断：${parsed.preDiagnosis}`);
+          else lines.push('术前诊断：');
+          if (parsed.surgeries?.length) {
+            const surgeryNames = Array.isArray(parsed.surgeries)
+              ? parsed.surgeries.filter((s: string) => s).join('、')
+              : '';
+            lines.push(`拟行手术：${surgeryNames}`);
+          } else {
+            lines.push('拟行手术：');
+          }
+          lines.push(`拟施麻醉方式：${parsed.anesthesia || ''}`);
+          lines.push('');
+          lines.push('麻醉风险及可能发生的并发症：');
+          if (parsed.selectedRisks?.length) {
+            const risks = (parsed.selectedRisks as string[])
+              .map((id: string) => ANESTHESIA_RISKS.find((r) => r.id === id)?.name)
+              .filter(Boolean) as string[];
+            risks.forEach((r: string, i: number) => {
+              lines.push(`${i + 1}. ${r}`);
+            });
+          } else {
+            ANESTHESIA_RISKS.forEach((r, i) => {
+              lines.push(`${i + 1}. ${r.name}`);
+            });
+          }
+          if (parsed.otherRisks) {
+            lines.push(`${(parsed.selectedRisks?.length || ANESTHESIA_RISKS.length) + 1}. ${parsed.otherRisks}`);
+          }
+          lines.push('');
+          lines.push('患者家属意见：');
+          lines.push(parsed.consentOpinion === 'disagree'
+            ? '我已详细阅读并理解以上内容，不同意麻醉。'
+            : '我已详细阅读并理解以上内容，自愿同意麻醉。');
+          return plainTextToHtml(lines.join('\n'));
+        }
+      }
+    } catch {
+      // ignore
+    }
+    return plainTextToHtml(DEFAULT_BODY_TEXT);
+  });
+
   const printContentRef = useRef<HTMLDivElement>(null);
 
   const [surgeryPickerOpen, setSurgeryPickerOpen] = useState(false);
@@ -260,11 +339,11 @@ export default function ConsentAnesthesiaPage() {
 
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(form));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...form, bodyHtml }));
     } catch {
       // ignore
     }
-  }, [form]);
+  }, [form, bodyHtml]);
 
 
   const updateField = <K extends keyof AnesthesiaData>(key: K, value: AnesthesiaData[K]) => {
@@ -325,27 +404,12 @@ export default function ConsentAnesthesiaPage() {
     });
   };
 
-  const buildPrintHtml = (data?: AnesthesiaData): string => {
+  const buildPrintHtml = (data?: AnesthesiaData, printBodyHtml?: string): string => {
     const d = data ?? form;
-    const selectedRiskNames = d.selectedRisks
-      .map((id: string) => ANESTHESIA_RISKS.find((o) => o.id === id)?.name)
-      .filter(Boolean) as string[];
-    const mergedDiagnosis = mergeDiagnosisSubcategories(d.preDiagnosisItems);
-    const diagnosisItemsHtml = mergedDiagnosis.length > 0
-      ? mergedDiagnosis.map((di: DiagnosisOption, i: number) =>
-          `<div style="flex:1 1 calc(50% - 12px);min-width:0;font-family:'SimSun','宋体',serif;line-height:1.9;">${i + 1}. ${formatDiagnosisDualCode(di.name, di.code, lookupIcd11ByName(di.name))}</div>`
-        ).join('')
-      : '<div style="font-family:\'SimSun\',\'宋体\',serif;">—</div>';
+    const bodyContent = printBodyHtml ?? bodyHtml;
     const familyDateText = formatDateChinese(d.familySignDate);
     const doctorDateText = formatDateChinese(d.signatureDate);
     const doctorSigUrl = d.doctorSigned ? getSignatureByName(d.doctorName, 'doctor') : '';
-
-    const riskItemsHtml = selectedRiskNames.length > 0
-      ? selectedRiskNames.map((r: string) => `<li style="margin:4px 0;break-inside:avoid;">${r}</li>`).join('')
-      : '<li>暂无</li>';
-    const otherRiskHtml = d.otherRisks
-      ? `<li style="margin:4px 0;break-inside:avoid;">${d.otherRisks}</li>`
-      : '';
 
     const familyCol = d.familyRelation !== '本人'
       ? `
@@ -371,27 +435,8 @@ export default function ConsentAnesthesiaPage() {
         bedNo: d.bedNo,
       })}
 
-      ${buildSectionTitleCnHtml('术前诊断', 2)}
-      <div style="display:flex;flex-wrap:wrap;gap:4px 24px;margin-bottom:10px;">${diagnosisItemsHtml}</div>
-
-      <div style="margin:6px 0;font-family:'SimSun','宋体',serif;">
-        <span style="font-family:'SimHei','黑体',sans-serif;font-weight:bold;">拟行手术：</span>${formatSurgeriesList(d.surgeries) || '—'}
-      </div>
-      <div style="margin:6px 0;font-family:'SimSun','宋体',serif;">
-        <span style="font-family:'SimHei','黑体',sans-serif;font-weight:bold;">拟施麻醉方式：</span>${d.anesthesia || '—'}
-      </div>
-
-      ${buildSectionTitleCnHtml('麻醉风险及可能发生的并发症', 2)}
-      <ul style="margin:8px 0;padding-left:20px;column-count:2;column-gap:24px;font-family:'SimSun','宋体',serif;line-height:1.9;">
-        ${riskItemsHtml}
-        ${otherRiskHtml}
-      </ul>
-
-      ${buildSectionTitleCnHtml('患者家属意见', 2)}
-      <div style="font-family:'SimSun','宋体',serif;line-height:1.9;">
-        ${d.consentOpinion === 'agree'
-          ? '我已详细阅读并理解以上内容，自愿同意麻醉。'
-          : '我已详细阅读并理解以上内容，不同意麻醉。'}
+      <div style="font-family:'SimSun','宋体',serif;font-size:14px;line-height:1.9;color:#000;">
+        ${bodyContent}
       </div>
 
       <div class="xy-signature-block print-signature-block">
@@ -441,7 +486,7 @@ export default function ConsentAnesthesiaPage() {
       doctorSigned: false,
       signatureDate: '',
     };
-    exportXiangyaImage(buildPrintHtml(emptyData), '麻醉知情同意书-模板')
+    exportXiangyaImage(buildPrintHtml(emptyData, '<p><br></p>'), '麻醉知情同意书-模板')
       .then(() => toast.success('模板导出成功'))
       .catch(() => toast.error('导出失败'));
   };
@@ -452,7 +497,7 @@ export default function ConsentAnesthesiaPage() {
   };
   const handleSave = () => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(form));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...form, bodyHtml }));
       toast.success('麻醉同意书已保存至本地');
     } catch {
       toast.error('保存失败');
@@ -714,67 +759,13 @@ export default function ConsentAnesthesiaPage() {
               </Select>
             </div>
 
-            <div className="mb-4">
-              <BilingualTitle cn="麻醉风险及并发症" level={2} />
-              <div className="border border-slate-200 rounded-lg p-4 bg-purple-50/20 space-y-2">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                  {ANESTHESIA_RISKS.map((risk) => (
-                    <div key={risk.id} className="flex items-start gap-2">
-                      <Checkbox
-                        id={risk.id}
-                        checked={form.selectedRisks.includes(risk.id)}
-                        onCheckedChange={() => toggleRisk(risk.id)}
-                        className="mt-0.5"
-                      />
-                      <label htmlFor={risk.id} className="text-sm text-slate-700 cursor-pointer leading-tight">
-                        {risk.name}
-                      </label>
-                    </div>
-                  ))}
-                </div>
-                <div className="pt-2 border-t border-purple-200/50">
-                  <label className="text-sm text-slate-600 mb-1 block">其他风险</label>
-                  <div
-                    contentEditable
-                    suppressContentEditableWarning
-                    onBlur={(e) => updateField('otherRisks', e.currentTarget.innerText)}
-                    className="consent-editable min-h-[32px] text-sm text-slate-800 leading-relaxed focus:outline-none"
-                    style={{
-                      borderBottom: '1px dashed #cbd5e1',
-                      padding: '2px 0',
-                    }}
-                    data-placeholder="请补充..."
-                  >
-                    {form.otherRisks}
-                  </div>
-                </div>
-              </div>
-            </div>
-
             <div className="mb-5">
-              <div className="border border-slate-200 rounded-lg p-4 bg-blue-50/30">
-                 <p className="text-sm text-slate-700 mb-3 leading-relaxed">
-                   麻醉医师已向我详细告知以上麻醉风险和注意事项。我理解麻醉过程中可能出现各种意外和并发症，
-                   我<span className="font-bold text-blue-600">（同意 / 不同意）</span>接受上述麻醉方式。
-                   我授权麻醉医师根据术中情况调整麻醉方案，并承担相应风险。
-                 </p>
-                 <RadioGroup
-                   value={form.consentOpinion}
-                   onValueChange={(v) => updateField('consentOpinion', v as 'agree' | 'disagree')}
-                  className="flex gap-6"
-                >
-                  <div className="flex items-center gap-2">
-                    <RadioGroupItem value="agree" id="an-agree" />
-                    <Label htmlFor="an-agree" className="text-sm font-medium text-emerald-600">
-                      <CheckCircle className="w-4 h-4 inline mr-1" />同意麻醉
-                    </Label>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <RadioGroupItem value="disagree" id="an-disagree" />
-                    <Label htmlFor="an-disagree" className="text-sm font-medium text-red-600">不同意麻醉</Label>
-                  </div>
-                 </RadioGroup>
-              </div>
+              <RichTextEditor
+                value={bodyHtml}
+                onChange={setBodyHtml}
+                minHeight="400px"
+                showTitleBar={false}
+              />
             </div>
 
              <div className="border-t-2 border-slate-300 pt-4 mt-2">

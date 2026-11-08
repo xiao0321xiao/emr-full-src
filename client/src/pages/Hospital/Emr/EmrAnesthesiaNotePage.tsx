@@ -19,8 +19,8 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
-import { Textarea } from '@client/src/components/ui/textarea';
 import SignatureSelect from '@client/src/components/SignatureSelect';
+import RichTextEditor from '@client/src/components/rich-text-editor/RichTextEditor';
 import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
 import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
@@ -51,11 +51,20 @@ import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-
 const escapeHtml = (s: string): string =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
+function plainTextToHtml(text: string): string {
+  if (!text) return '<p><br></p>';
+  return text.split('\n').map((line: string) => `<p>${line || '&nbsp;'}</p>`).join('');
+}
+
+function isHtml(text: string): boolean {
+  return /^<p[> ]/i.test(text.trim());
+}
+
 export default function EmrAnesthesiaNotePage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
 
   const [isEditing, setIsEditing] = useState(false);
-  const [content, setContent] = useState('');
+  const [contentHtml, setContentHtml] = useState('<p><br></p>');
   const [surgeries, setSurgeries] = useState<string[]>(['']);
   const [status, setStatus] = useState<'draft' | 'pending-review' | 'completed'>('draft');
   const [signingDoctor, setSigningDoctor] = useState('');
@@ -97,7 +106,7 @@ export default function EmrAnesthesiaNotePage() {
   // 与 HIS 手术麻醉系统共用同一份麻醉记录数据
   useEffect(() => {
     if (!patient) {
-      setContent('');
+      setContentHtml('<p><br></p>');
       setSigningDoctor('');
       setStatus('draft');
       setIsEditing(false);
@@ -116,7 +125,8 @@ export default function EmrAnesthesiaNotePage() {
       const all = getAnesthesiaRecordsByPatient(patient.id, patient.name);
       const found = all.find((r) => r.id === first.id);
       if (found) {
-        setContent(found.content || '');
+        const raw = found.content || '';
+        setContentHtml(isHtml(raw) ? raw : plainTextToHtml(raw));
         setSigningDoctor(found.signingDoctor || found.anesthetist || '');
         const s = (found.status || 'draft') as 'draft' | 'pending-review' | 'completed';
         setStatus(s);
@@ -138,7 +148,8 @@ export default function EmrAnesthesiaNotePage() {
       const oldRaw = window.localStorage.getItem(oldKey);
       if (oldRaw) {
         const data = JSON.parse(oldRaw);
-        setContent(data.content || '');
+        const raw = data.content || '';
+        setContentHtml(isHtml(raw) ? raw : plainTextToHtml(raw));
         setSigningDoctor(data.signingDoctor || '');
         setStatus(data.status || 'draft');
         if (data.surgeries && Array.isArray(data.surgeries)) {
@@ -151,13 +162,13 @@ export default function EmrAnesthesiaNotePage() {
           setSurgeries(['']);
         }
       } else {
-        setContent('');
+        setContentHtml('<p><br></p>');
         setSigningDoctor('');
         setStatus('draft');
         setSurgeries(['']);
       }
     } catch {
-      setContent('');
+      setContentHtml('<p><br></p>');
       setSigningDoctor('');
       setStatus('draft');
       setSurgeries(['']);
@@ -187,7 +198,7 @@ export default function EmrAnesthesiaNotePage() {
         anesthesiaType: '',
         room: '',
         date: new Date().toISOString().slice(0, 10),
-        content,
+        content: contentHtml,
         status,
         signingDoctor,
         vitalRecords: [],
@@ -252,7 +263,7 @@ export default function EmrAnesthesiaNotePage() {
     const signImg = signingDoctor
       ? getSignatureByName(signingDoctor, 'anesthesia')
       : '';
-    const contentHtml = escapeHtml(content);
+    const contentHtmlPrint = contentHtml;
 
     return `<!DOCTYPE html><html><head><meta charset="utf-8">
 <title>麻醉记录</title>
@@ -260,9 +271,9 @@ export default function EmrAnesthesiaNotePage() {
 @page { size: A4 portrait; margin: 0; }
 body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; margin: 0; padding: 0; }
 ${PRINT_HEADER_CSS}
-.print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
 ${EMR_SECTION_TITLE_CSS}
-.print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; }
+.print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
+.print-body p { margin: 0 0 0.5em 0; }
 .print-signature-block { margin-top: 40px; padding-top: 16px; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
 .print-signature-row { display: flex; align-items: flex-end; gap: 10px; }
 .print-signature-label { font-size: 14px; color: #475569; white-space: nowrap; }
@@ -297,7 +308,7 @@ img { max-width: 100%; }
     `,
   })}
   <div class="print-body">
-    <pre class="print-pre">${contentHtml}</pre>
+    <div class="print-body">${contentHtmlPrint}</div>
   </div>
   <div class="print-signature-block">
     <div class="print-signature-row">
@@ -494,7 +505,7 @@ img { max-width: 100%; }
           </div>
           <div dangerouslySetInnerHTML={{ __html: buildBilingualTitleHtml('麻醉记录', SECTION_EN_MAP['麻醉记录'] || '', 1) }} />
           <div className="print-body">
-            <pre className="print-pre">{content}</pre>
+          <div className="print-body" dangerouslySetInnerHTML={{ __html: contentHtml }} />
           </div>
           <div className="print-signature-block">
             <div className="print-signature-row">
@@ -586,15 +597,12 @@ img { max-width: 100%; }
           .emr-patient-bar .emr-patient-row + .emr-patient-row { margin-top: 8px !important; }
           .emr-patient-bar .emr-patient-label { white-space: nowrap !important; }
           .emr-patient-bar .emr-patient-value { white-space: normal !important; word-break: break-all !important; overflow-wrap: break-word !important; }
-          .print-pre {
-            white-space: pre-wrap !important;
-            word-wrap: break-word !important;
-            font-family: "SimSun", "宋体", "SimHei", Georgia, serif !important;
+          .print-body {
             font-size: 14px !important;
             line-height: 1.8 !important;
             color: #1a202c !important;
-            margin: 0 !important;
           }
+          .print-body p { margin: 0 0 0.5em 0 !important; }
           .print-signature-block {
             margin-top: 40px !important;
             padding-top: 16px !important;
@@ -781,25 +789,11 @@ img { max-width: 100%; }
 
           {/* 正文编辑区 */}
           <div style={{ marginTop: '8px' }}>
-            <Textarea
-              value={content}
-              onChange={(e) => setContent(e.target.value)}
-              placeholder="请输入麻醉记录内容..."
-              style={{
-                width: '100%',
-                minHeight: '480px',
-                fontFamily: 'SimSun, 宋体, serif',
-                fontSize: '14px',
-                lineHeight: 1.8,
-                color: '#000',
-                border: '1px solid #e2e8f0',
-                borderRadius: '4px',
-                padding: '8px 10px',
-                resize: 'vertical',
-                background: '#fff',
-                whiteSpace: 'pre-wrap',
-                boxSizing: 'border-box',
-              }}
+            <RichTextEditor
+              value={contentHtml}
+              onChange={setContentHtml}
+              minHeight="480px"
+              showTitleBar={false}
             />
           </div>
 

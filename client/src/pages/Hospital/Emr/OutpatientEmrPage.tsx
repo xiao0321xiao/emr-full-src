@@ -21,6 +21,7 @@ import { Textarea } from '@client/src/components/ui/textarea';
 import { Checkbox } from '@client/src/components/ui/checkbox';
 import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
 import PatientSearchBar from '@client/src/components/PatientSearchBar';
+import RichTextEditor from '@client/src/components/rich-text-editor/RichTextEditor';
 import type { PatientInfo } from '@client/src/services/patient-service';
 import {
   Select,
@@ -194,6 +195,28 @@ const EMPTY_NEW_FORM: NewEmrFormData = {
 };
 
 // 将 ClinicRecord 转换为 EMR 列表展示用的精简格式
+function plainTextToHtml(text: string): string {
+  if (!text) return '<p><br></p>';
+  return text.split('\n').map((line) => `<p>${line || '&nbsp;'}</p>`).join('');
+}
+
+function buildRecordHtmlFromForm(form: EmrFormData): string {
+  const sections = [
+    { title: '主诉', content: form.chiefComplaint },
+    { title: '现病史', content: form.presentIllness },
+    { title: '既往史', content: form.pastHistory },
+    { title: '个人史', content: form.personalHistory },
+    { title: '家族史', content: form.familyHistory },
+    { title: '体格检查', content: form.physicalExam },
+    { title: '处置计划', content: form.treatmentPlan },
+  ];
+  const hasAny = sections.some((s) => s.content && s.content.trim());
+  if (!hasAny) return '<p><br></p>';
+  return sections
+    .map((s) => `<p><strong>【${s.title}】</strong></p>${plainTextToHtml(s.content || '')}`)
+    .join('');
+}
+
 function clinicRecordToEmrItem(record: ClinicRecord): OutpatientEmrRecord {
   const diagnosisText =
     record.diagnoses && record.diagnoses.length > 0
@@ -294,6 +317,7 @@ export default function OutpatientEmrPage() {
 
   const [showNewDialog, setShowNewDialog] = useState(false);
   const [newFormData, setNewFormData] = useState<NewEmrFormData>(EMPTY_NEW_FORM);
+  const [newRecordHtml, setNewRecordHtml] = useState('<p><br></p>');
 
   // 列表级患者筛选（PatientSearchBar）
   const [pagePatient, setPagePatient] = useState<PatientInfo | null>(null);
@@ -319,6 +343,8 @@ export default function OutpatientEmrPage() {
     diagnosis: '',
     treatmentPlan: '',
   });
+
+  const [recordHtml, setRecordHtml] = useState('<p><br></p>');
 
   const [auxChecks, setAuxChecks] = useState<AuxCheckItem[]>(buildInitialAuxChecks());
   const [customName, setCustomName] = useState('');
@@ -363,7 +389,9 @@ export default function OutpatientEmrPage() {
         const record = await clinicApi.getClinicRecord(selectedId);
         if (cancelled) return;
         if (record) {
-          setFormData(fillFormFromRecord(record));
+          const filled = fillFormFromRecord(record);
+          setFormData(filled);
+          setRecordHtml(buildRecordHtmlFromForm(filled));
         }
       } catch (err) {
         logger.error('加载病历详情失败', err);
@@ -603,13 +631,42 @@ export default function OutpatientEmrPage() {
       toast.error('请输入患者姓名');
       return;
     }
-    if (!newFormData.chiefComplaint.trim()) {
-      toast.error('请填写主诉');
+    // 从富文本 HTML 中提取纯文本，回填到各字段（兼容后端结构化存储）
+    const tempDiv = document.createElement('div');
+    tempDiv.innerHTML = newRecordHtml;
+    const plainText = tempDiv.textContent || tempDiv.innerText || '';
+    if (!plainText.trim()) {
+      toast.error('请填写病历正文（主诉）');
       return;
     }
     if (!newFormData.diagnosis.trim()) {
       toast.error('请填写诊断');
       return;
+    }
+    // 简单解析：按【xxx】标题分段回写
+    const sections: Record<string, string> = {};
+    const sectionRegex = /【([^】]+)】/g;
+    const lines = plainText.split('\n').map((l) => l.trim()).filter(Boolean);
+    let currentKey = '';
+    let currentContent: string[] = [];
+    for (const line of lines) {
+      const match = line.match(/^【([^】]+)】$/);
+      if (match) {
+        if (currentKey && currentContent.length > 0) {
+          sections[currentKey] = currentContent.join('\n');
+        }
+        currentKey = match[1];
+        currentContent = [];
+      } else if (currentKey) {
+        currentContent.push(line);
+      }
+    }
+    if (currentKey && currentContent.length > 0) {
+      sections[currentKey] = currentContent.join('\n');
+    }
+    // 如果没有解析出标题，整个内容当作主诉+现病史
+    if (Object.keys(sections).length === 0 && plainText.trim()) {
+      sections['主诉'] = plainText.trim();
     }
     const ageNum = parseInt(newFormData.age, 10);
     if (Number.isNaN(ageNum) || ageNum <= 0 || ageNum > 150) {
@@ -622,7 +679,7 @@ export default function OutpatientEmrPage() {
       const visitDate = new Date(visitDateStr).toISOString();
 
       // 构造诊断项
-      const diagnosisLines = newFormData.diagnosis
+      const diagnosisLines = (sections['诊断'] || newFormData.diagnosis)
         .split('\n')
         .map((l) => l.trim())
         .filter((l) => l);
@@ -632,7 +689,7 @@ export default function OutpatientEmrPage() {
         return { diseaseKey: clean, displayName: clean, isSuspected: false };
       });
 
-      const preliminaryLines = newFormData.preliminaryDiagnosis
+      const preliminaryLines = (sections['初步印象'] || sections['初步诊断'] || newFormData.preliminaryDiagnosis)
         .split('\n')
         .map((l) => l.trim())
         .filter((l) => l);
@@ -641,8 +698,8 @@ export default function OutpatientEmrPage() {
         return { diseaseKey: clean, diseaseName: clean, suspected: true };
       });
 
-      const treatmentPlan = newFormData.treatmentPlan
-        ? newFormData.treatmentPlan
+      const treatmentPlan = (sections['处置计划'] || sections['诊疗意见'] || sections['治疗方案'] || newFormData.treatmentPlan)
+        ? (sections['处置计划'] || sections['诊疗意见'] || sections['治疗方案'] || newFormData.treatmentPlan)
             .split('\n')
             .map((l) => l.trim())
             .filter((l) => l)
@@ -658,9 +715,9 @@ export default function OutpatientEmrPage() {
         department: newFormData.dept,
         departments: [newFormData.dept],
         visitDate,
-        chiefComplaint: newFormData.chiefComplaint,
-        presentIllness: newFormData.presentIllness,
-        pastHistory: newFormData.pastHistory,
+        chiefComplaint: sections['主诉'] || newFormData.chiefComplaint,
+        presentIllness: sections['现病史'] || newFormData.presentIllness,
+        pastHistory: sections['既往史'] || newFormData.pastHistory,
         personalHistory: '',
         familyHistory: '',
         physicalExam: {
@@ -691,6 +748,7 @@ export default function OutpatientEmrPage() {
       setSelectedId(result.id);
       setShowNewDialog(false);
       setNewFormData(EMPTY_NEW_FORM);
+      setNewRecordHtml('<p><br></p>');
       setPatientSearchKw('');
       toast.success('新建门诊病历成功');
     } catch (err) {
@@ -849,76 +907,16 @@ export default function OutpatientEmrPage() {
                   pageHeader={<EmrDocumentHeader title="门诊病历" patient={headerPatient} admissionDateLabel="就诊日期" admissionDateValue={selectedPatient?.visitDate} />}
                 >
                   <div className="space-y-5">
+                  {/* 病历正文富文本编辑器 */}
                   <div>
                     <h3 className="text-sm font-bold text-slate-700 mb-2 flex items-center gap-2 border-l-4 border-blue-500 pl-2">
-                      主诉
+                      病历正文
                     </h3>
-                    <Textarea
-                      value={formData.chiefComplaint}
-                      onChange={(e) => handleInputChange('chiefComplaint', e.target.value)}
-                      className="min-h-[60px] text-sm doc-emr-textarea doc-body-text"
-                      placeholder="请输入主诉..."
-                    />
-                  </div>
-
-                  <div>
-                    <h3 className="text-sm font-bold text-slate-700 mb-2 flex items-center gap-2 border-l-4 border-blue-500 pl-2">
-                      现病史
-                    </h3>
-                    <Textarea
-                      value={formData.presentIllness}
-                      onChange={(e) => handleInputChange('presentIllness', e.target.value)}
-                      className="min-h-[120px] text-sm doc-emr-textarea doc-body-text"
-                      placeholder="请输入现病史..."
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                      <h3 className="text-sm font-bold text-slate-700 mb-2 flex items-center gap-2 border-l-4 border-blue-500 pl-2">
-                        既往史
-                      </h3>
-                      <Textarea
-                        value={formData.pastHistory}
-                        onChange={(e) => handleInputChange('pastHistory', e.target.value)}
-                        className="min-h-[100px] text-sm doc-emr-textarea"
-                        placeholder="请输入既往史..."
-                      />
-                    </div>
-                    <div>
-                      <h3 className="text-sm font-bold text-slate-700 mb-2 flex items-center gap-2 border-l-4 border-blue-500 pl-2">
-                        个人史
-                      </h3>
-                      <Textarea
-                        value={formData.personalHistory}
-                        onChange={(e) => handleInputChange('personalHistory', e.target.value)}
-                        className="min-h-[100px] text-sm doc-emr-textarea"
-                        placeholder="请输入个人史..."
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <h3 className="text-sm font-bold text-slate-700 mb-2 flex items-center gap-2 border-l-4 border-blue-500 pl-2">
-                      家族史
-                    </h3>
-                    <Textarea
-                      value={formData.familyHistory}
-                      onChange={(e) => handleInputChange('familyHistory', e.target.value)}
-                      className="min-h-[80px] text-sm doc-emr-textarea"
-                      placeholder="请输入家族史..."
-                    />
-                  </div>
-
-                  <div>
-                    <h3 className="text-sm font-bold text-slate-700 mb-2 flex items-center gap-2 border-l-4 border-blue-500 pl-2">
-                      体格检查
-                    </h3>
-                    <Textarea
-                      value={formData.physicalExam}
-                      onChange={(e) => handleInputChange('physicalExam', e.target.value)}
-                      className="min-h-[160px] text-sm whitespace-pre-wrap doc-emr-textarea doc-body-text"
-                      placeholder="请输入体格检查..."
+                    <RichTextEditor
+                      value={recordHtml}
+                      onChange={setRecordHtml}
+                      minHeight="500px"
+                      showTitleBar={false}
                     />
                   </div>
 
@@ -1060,11 +1058,11 @@ export default function OutpatientEmrPage() {
                     <h3 className="text-sm font-bold text-slate-700 mb-2 flex items-center gap-2 border-l-4 border-emerald-500 pl-2">
                       处置计划
                     </h3>
-                    <Textarea
-                      value={formData.treatmentPlan}
-                      onChange={(e) => handleInputChange('treatmentPlan', e.target.value)}
-                      className="min-h-[120px] text-sm whitespace-pre-wrap doc-emr-textarea doc-body-text"
-                      placeholder="请输入处置计划..."
+                    <RichTextEditor
+                      value={formData.treatmentPlan || '<p><br></p>'}
+                      onChange={(html) => handleInputChange('treatmentPlan', html)}
+                      minHeight="120px"
+                      showTitleBar={false}
                     />
                   </div>
                   </div>
@@ -1171,43 +1169,20 @@ export default function OutpatientEmrPage() {
             </div>
           </div>
 
-          {/* 主诉 */}
+          {/* 病历正文（富文本） */}
           <div>
             <h3 className="text-sm font-bold text-slate-700 mb-2 flex items-center gap-2 border-l-4 border-blue-500 pl-2">
-              主诉 <span className="text-red-500 font-normal">*</span>
+              病历正文 <span className="text-red-500 font-normal">*</span>
             </h3>
-            <Textarea
-              value={newFormData.chiefComplaint}
-              onChange={(e) => handleNewFieldChange('chiefComplaint', e.target.value)}
-              className="min-h-[60px] text-sm"
-              placeholder="请输入主诉..."
+            <RichTextEditor
+              value={newRecordHtml}
+              onChange={setNewRecordHtml}
+              minHeight="300px"
+              showTitleBar={false}
             />
-          </div>
-
-          {/* 现病史 */}
-          <div>
-            <h3 className="text-sm font-bold text-slate-700 mb-2 flex items-center gap-2 border-l-4 border-blue-500 pl-2">
-              现病史
-            </h3>
-            <Textarea
-              value={newFormData.presentIllness}
-              onChange={(e) => handleNewFieldChange('presentIllness', e.target.value)}
-              className="min-h-[100px] text-sm"
-              placeholder="请输入现病史..."
-            />
-          </div>
-
-          {/* 既往史 */}
-          <div>
-            <h3 className="text-sm font-bold text-slate-700 mb-2 flex items-center gap-2 border-l-4 border-blue-500 pl-2">
-              既往史
-            </h3>
-            <Textarea
-              value={newFormData.pastHistory}
-              onChange={(e) => handleNewFieldChange('pastHistory', e.target.value)}
-              className="min-h-[80px] text-sm"
-              placeholder="请输入既往史..."
-            />
+            <p className="text-xs text-slate-400 mt-1">
+              提示：可使用【主诉】【现病史】【既往史】【诊疗意见】等章节标题组织内容
+            </p>
           </div>
 
           {/* 初步印象 */}
@@ -1239,18 +1214,7 @@ export default function OutpatientEmrPage() {
             />
           </div>
 
-          {/* 诊疗意见 */}
-          <div>
-            <h3 className="text-sm font-bold text-slate-700 mb-2 flex items-center gap-2 border-l-4 border-emerald-500 pl-2">
-              诊疗意见
-            </h3>
-            <Textarea
-              value={newFormData.treatmentPlan}
-              onChange={(e) => handleNewFieldChange('treatmentPlan', e.target.value)}
-              className="min-h-[100px] text-sm whitespace-pre-wrap doc-emr-textarea doc-body-text"
-              placeholder="请输入诊疗意见..."
-            />
-          </div>
+          {/* 诊疗意见已合并到病历正文中 */}
 
           {/* 处方 */}
           <div>
@@ -1261,9 +1225,7 @@ export default function OutpatientEmrPage() {
               value={newFormData.prescription}
               onChange={(e) => handleNewFieldChange('prescription', e.target.value)}
               className="min-h-[80px] text-sm whitespace-pre-wrap"
-              placeholder="请输入处方内容，如：
-苯磺酸氨氯地平片 5mg qd po
-阿托伐他汀钙片 20mg qn po"
+              placeholder={"请输入处方内容，如：\n苯磺酸氨氯地平片 5mg qd po\n阿托伐他汀钙片 20mg qn po"}
             />
           </div>
         </div>

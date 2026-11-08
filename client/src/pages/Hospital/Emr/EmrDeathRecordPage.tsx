@@ -18,7 +18,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components
 import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
 import { Input } from '@client/src/components/ui/input';
-import { Textarea } from '@client/src/components/ui/textarea';
+import RichTextEditor from '@client/src/components/rich-text-editor/RichTextEditor';
 import { Tabs, TabsList, TabsTrigger } from '@client/src/components/ui/tabs';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
 import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
@@ -33,14 +33,18 @@ import { useEmrPatientSafe } from './EmrPatientContext';
 
 import { printDocument } from './utils/print-utils';
 import {
-  renderEmrSectionsHtml,
   EMR_SECTION_TITLE_CSS,
-  buildBilingualTitleHtml,
-  SECTION_EN_MAP,
 } from './utils/section-titles';
 import { EmrDocumentHeader, EmrA4Container, formatDateTime } from './components/EmrDocumentHeader';
 
 
+
+const STORAGE_KEY = 'emr_death_record';
+
+function plainTextToHtml(text: string): string {
+  if (!text) return '<p><br></p>';
+  return text.split('\n').map((line: string) => `<p>${line || '&nbsp;'}</p>`).join('');
+}
 
 export default function EmrDeathRecordPage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
@@ -56,18 +60,16 @@ export default function EmrDeathRecordPage() {
   const [activeTab, setActiveTab] = useState('record');
   const [isEditing, setIsEditing] = useState(false);
   const [viewMode, setViewMode] = useState(false);
-  const [recordContent, setRecordContent] = useState('');
-  const [discussionContent, setDiscussionContent] = useState('');
+  const [recordHtml, setRecordHtml] = useState('<p><br></p>');
+  const [discussionHtml, setDiscussionHtml] = useState('<p><br></p>');
   const [signingDoctor, setSigningDoctor] = useState('');
   const [hostDoctorName, setHostDoctorName] = useState('');
-
-  const STORAGE_KEY = 'emr_death_record';
 
   // 切换患者时加载对应数据
   useEffect(() => {
     if (!patient) {
-      setRecordContent('');
-      setDiscussionContent('');
+      setRecordHtml('<p><br></p>');
+      setDiscussionHtml('<p><br></p>');
       setSigningDoctor('');
       setHostDoctorName('');
       setDeathTime('');
@@ -92,22 +94,34 @@ export default function EmrDeathRecordPage() {
       const saved = localStorage.getItem(key);
       if (saved) {
         const data = JSON.parse(saved);
-        setRecordContent(data.recordContent || '');
-        setDiscussionContent(data.discussionContent || '');
+        if (data.recordHtml) {
+          setRecordHtml(data.recordHtml);
+        } else if (data.recordContent) {
+          setRecordHtml(plainTextToHtml(data.recordContent));
+        } else {
+          setRecordHtml('<p><br></p>');
+        }
+        if (data.discussionHtml) {
+          setDiscussionHtml(data.discussionHtml);
+        } else if (data.discussionContent) {
+          setDiscussionHtml(plainTextToHtml(data.discussionContent));
+        } else {
+          setDiscussionHtml('<p><br></p>');
+        }
         setSigningDoctor(data.signingDoctor || '');
         setHostDoctorName(data.hostDoctorName || '');
         setDeathTime(data.deathTime || '');
       } else {
-        setRecordContent('');
-        setDiscussionContent('');
+        setRecordHtml('<p><br></p>');
+        setDiscussionHtml('<p><br></p>');
         setSigningDoctor('');
         setHostDoctorName('');
         setDeathTime('');
       }
       setIsEditing(false);
     } catch {
-      setRecordContent('');
-      setDiscussionContent('');
+      setRecordHtml('<p><br></p>');
+      setDiscussionHtml('<p><br></p>');
       setSigningDoctor('');
       setHostDoctorName('');
       setDeathTime('');
@@ -145,8 +159,8 @@ export default function EmrDeathRecordPage() {
     try {
       const key = `${STORAGE_KEY}_${patient.id}`;
       localStorage.setItem(key, JSON.stringify({
-        recordContent,
-        discussionContent,
+        recordHtml,
+        discussionHtml,
         signingDoctor,
         hostDoctorName,
         deathTime,
@@ -166,20 +180,20 @@ export default function EmrDeathRecordPage() {
       : hospitalEmblem;
     const printDate = new Date().toLocaleDateString('zh-CN');
 
-    const showRecord = activeTab === 'record' || recordContent;
-    const showDiscussion = activeTab === 'discussion' || discussionContent;
+    const showRecord = activeTab === 'record' || recordHtml !== '<p><br></p>';
+    const showDiscussion = activeTab === 'discussion' || discussionHtml !== '<p><br></p>';
 
-    let bodyHtml = '';
+    let bodyContent = '';
 
-    if (showRecord && recordContent) {
+    if (showRecord && recordHtml && recordHtml !== '<p><br></p>') {
       const sigUrl = getSignatureByName(signingDoctor, 'doctor');
-      bodyHtml += `
+      bodyContent += `
         <div class="print-section-block">
           <h2 class="print-section-title">死 亡 记 录</h2>
           <div class="print-meta-line">
             <span>死亡时间：${deathTime || ''}</span>
           </div>
-          <div class="print-pre">${renderEmrSectionsHtml(recordContent)}</div>
+          <div class="print-body">${recordHtml}</div>
           <div class="print-note-sign">
             <span style="font-size:13px;color:#64748b;margin-right:12px;">${printDate}</span>
             <div class="print-note-sign-row">
@@ -191,12 +205,12 @@ export default function EmrDeathRecordPage() {
       `;
     }
 
-    if (showDiscussion && discussionContent) {
+    if (showDiscussion && discussionHtml && discussionHtml !== '<p><br></p>') {
       const sigUrl = getSignatureByName(hostDoctorName, 'doctor');
-      bodyHtml += `
+      bodyContent += `
         <div class="print-section-block">
           <h2 class="print-section-title">死亡病例讨论记录</h2>
-          <div class="print-pre">${renderEmrSectionsHtml(discussionContent)}</div>
+          <div class="print-body">${discussionHtml}</div>
           <div class="print-note-sign">
             <span style="font-size:13px;color:#64748b;margin-right:12px;">${printDate}</span>
             <div class="print-note-sign-row">
@@ -208,8 +222,8 @@ export default function EmrDeathRecordPage() {
       `;
     }
 
-    if (!bodyHtml) {
-      bodyHtml = '<p class="print-empty">暂无记录内容</p>';
+    if (!bodyContent) {
+      bodyContent = '<p class="print-empty">暂无记录内容</p>';
     }
 
     return `
@@ -256,7 +270,7 @@ export default function EmrDeathRecordPage() {
       <span>${formatPatientLine({ department, bedNo, patientNo })}</span>
     </div>
   </div>
-  <div class="print-body">${bodyHtml}</div>
+  <div class="print-body">${bodyContent}</div>
 </body></html>
     `;
   };
@@ -456,7 +470,7 @@ export default function EmrDeathRecordPage() {
         <EmrA4Container
           pageHeader={<EmrDocumentHeader title="死亡记录" patient={patient} />}
         >
-          {recordContent ? (
+          {recordHtml && recordHtml !== '<p><br></p>' ? (
             <div
               style={{
                 fontFamily: 'SimSun, 宋体, serif',
@@ -464,7 +478,7 @@ export default function EmrDeathRecordPage() {
                 lineHeight: 1.8,
                 color: '#1a202c',
               }}
-              dangerouslySetInnerHTML={{ __html: renderEmrSectionsHtml(recordContent) }}
+              dangerouslySetInnerHTML={{ __html: recordHtml }}
             />
           ) : (
             <div className="min-h-[400px] flex items-center justify-center text-slate-400 text-sm">
@@ -497,7 +511,7 @@ export default function EmrDeathRecordPage() {
         <EmrA4Container
           pageHeader={<EmrDocumentHeader title="死亡病例讨论记录" patient={patient} />}
         >
-          {discussionContent ? (
+          {discussionHtml && discussionHtml !== '<p><br></p>' ? (
             <div
               style={{
                 fontFamily: 'SimSun, 宋体, serif',
@@ -505,7 +519,7 @@ export default function EmrDeathRecordPage() {
                 lineHeight: 1.8,
                 color: '#1a202c',
               }}
-              dangerouslySetInnerHTML={{ __html: renderEmrSectionsHtml(discussionContent) }}
+              dangerouslySetInnerHTML={{ __html: discussionHtml }}
             />
           ) : (
             <div className="min-h-[400px] flex items-center justify-center text-slate-400 text-sm">
@@ -606,31 +620,17 @@ export default function EmrDeathRecordPage() {
 
           {/* 正文编辑区 */}
           <div style={{ marginTop: '8px' }}>
-            <Textarea
-              value={activeTab === 'record' ? recordContent : discussionContent}
-              onChange={(e) => {
+            <RichTextEditor
+              value={activeTab === 'record' ? recordHtml : discussionHtml}
+              onChange={(html: string) => {
                 if (activeTab === 'record') {
-                  setRecordContent(e.target.value);
+                  setRecordHtml(html);
                 } else {
-                  setDiscussionContent(e.target.value);
+                  setDiscussionHtml(html);
                 }
               }}
-              placeholder={activeTab === 'record' ? '请填写死亡记录内容...' : '请填写死亡病例讨论记录...'}
-              style={{
-                width: '100%',
-                minHeight: '480px',
-                fontFamily: 'SimSun, 宋体, serif',
-                fontSize: '14px',
-                lineHeight: 1.8,
-                color: '#000',
-                border: '1px solid #e2e8f0',
-                borderRadius: '4px',
-                padding: '8px 10px',
-                resize: 'vertical',
-                background: '#fff',
-                whiteSpace: 'pre-wrap',
-                boxSizing: 'border-box',
-              }}
+              minHeight="480px"
+              showTitleBar={false}
             />
           </div>
 

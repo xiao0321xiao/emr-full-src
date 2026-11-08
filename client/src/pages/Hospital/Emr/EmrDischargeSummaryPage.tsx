@@ -15,13 +15,12 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
-import { Textarea } from '@client/src/components/ui/textarea';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
+import RichTextEditor from '@client/src/components/rich-text-editor/RichTextEditor';
 import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
 import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 import { printDocument } from './utils/print-utils';
 import {
-  renderEmrSectionsHtml,
   EMR_SECTION_TITLE_CSS,
   buildBilingualTitleHtml,
   SECTION_EN_MAP,
@@ -46,10 +45,19 @@ import {
 
 
 
+function plainTextToHtml(text: string): string {
+  if (!text) return '<p><br></p>';
+  return text.split('\n').map((line: string) => `<p>${line || '&nbsp;'}</p>`).join('');
+}
+
+function isHtml(text: string): boolean {
+  return /^<p[> ]/i.test(text.trim());
+}
+
 export default function EmrDischargeSummaryPage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
   const [isEditing, setIsEditing] = useState(false);
-  const [content, setContent] = useState('');
+  const [contentHtml, setContentHtml] = useState('<p><br></p>');
   const [status, setStatus] = useState<'draft' | 'pending-review' | 'completed'>('draft');
   const [signingDoctor, setSigningDoctor] = useState('');
   const [patient, setPatient] = useEmrPatientSafe();
@@ -59,7 +67,7 @@ export default function EmrDischargeSummaryPage() {
   // 切换患者时加载对应数据
   useEffect(() => {
     if (!patient) {
-      setContent('');
+      setContentHtml('<p><br></p>');
       setSigningDoctor('');
       setStatus('draft');
       setIsEditing(false);
@@ -70,17 +78,18 @@ export default function EmrDischargeSummaryPage() {
       const saved = localStorage.getItem(key);
       if (saved) {
         const data = JSON.parse(saved);
-        setContent(data.content || '');
+        const raw = data.content || '';
+        setContentHtml(isHtml(raw) ? raw : plainTextToHtml(raw));
         setSigningDoctor(data.signingDoctor || '');
         setStatus(data.status || 'draft');
       } else {
-        setContent('');
+        setContentHtml('<p><br></p>');
         setSigningDoctor('');
         setStatus('draft');
       }
       setIsEditing(false);
     } catch {
-      setContent('');
+      setContentHtml('<p><br></p>');
       setSigningDoctor('');
       setStatus('draft');
     }
@@ -93,7 +102,7 @@ export default function EmrDischargeSummaryPage() {
     }
     try {
       const key = `${STORAGE_KEY}_${patient.id}`;
-      localStorage.setItem(key, JSON.stringify({ content, signingDoctor, status }));
+      localStorage.setItem(key, JSON.stringify({ content: contentHtml, signingDoctor, status }));
       setIsEditing(false);
       toast.success('出院小结已保存');
     } catch {
@@ -127,7 +136,7 @@ export default function EmrDischargeSummaryPage() {
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
   ${PRINT_HEADER_CSS}
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
-  .print-pre { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; }
+  .print-body p { margin: 0 0 0.5em 0; }
   ${EMR_SECTION_TITLE_CSS}
   .print-signature-block { margin-top: 40px; padding-top: 16px; display: flex; justify-content: flex-end; }
   .print-signature-inner { display: inline-flex; flex-direction: column; align-items: stretch; min-width: 280px; }
@@ -163,9 +172,7 @@ export default function EmrDischargeSummaryPage() {
       <span>${formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo })}</span>
     </div>
   </div>
-  <div class="print-body">
-    <div class="print-pre">${renderEmrSectionsHtml(content)}</div>
-  </div>
+  <div class="print-body">${contentHtml}</div>
   <div class="print-signature-block">
     <div class="print-signature-inner">
       <div class="print-signature-row">
@@ -328,7 +335,7 @@ export default function EmrDischargeSummaryPage() {
               lineHeight: 1.8,
               color: '#1a202c',
             }}
-            dangerouslySetInnerHTML={{ __html: renderEmrSectionsHtml(content) }}
+            dangerouslySetInnerHTML={{ __html: contentHtml }}
           />
           <EmrSignatureBlock
             signingDoctor={signingDoctor}
@@ -389,25 +396,11 @@ export default function EmrDischargeSummaryPage() {
 
           {/* 正文编辑区 */}
           <div style={{ marginTop: '8px' }}>
-            <Textarea
-              value={content}
-              onChange={(e) => setContent(e.target.value)}
-              placeholder="请输入出院小结内容..."
-              style={{
-                width: '100%',
-                minHeight: '520px',
-                fontFamily: 'SimSun, 宋体, serif',
-                fontSize: '14px',
-                lineHeight: 1.8,
-                color: '#000',
-                border: '1px solid #e2e8f0',
-                borderRadius: '4px',
-                padding: '8px 10px',
-                resize: 'vertical',
-                background: '#fff',
-                whiteSpace: 'pre-wrap',
-                boxSizing: 'border-box',
-              }}
+            <RichTextEditor
+              value={contentHtml}
+              onChange={setContentHtml}
+              minHeight="520px"
+              showTitleBar={false}
             />
           </div>
 

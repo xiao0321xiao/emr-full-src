@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
   FileText,
   StickyNote,
@@ -46,6 +46,7 @@ import PatientSelect from '@client/src/components/selectors/PatientSelect';
 import type { NurseItem } from '@client/src/components/selectors';
 import { useIcuStorage } from './hooks/useIcuStorage';
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
+import RichTextEditor from '@client/src/components/rich-text-editor/RichTextEditor';
 
 interface NursingRecord {
   id: string;
@@ -128,8 +129,8 @@ export default function IcuNursingPage() {
   const [nursingRecords, setNursingRecords] = useIcuStorage<NursingRecord[]>('icu_nursing_records', []);
   const [newRecord, setNewRecord] = useState({
     problem: '',
-    measure: '',
-    effect: '',
+    measure: '<p><br></p>',
+    effect: '<p><br></p>',
     nurseId: '',
     nurseName: '',
   });
@@ -192,8 +193,55 @@ export default function IcuNursingPage() {
   });
   const [nutritionAssessNurse, setNutritionAssessNurse] = useIcuStorage<{ id: string; name: string }>('icu_nutrition_assess_nurse', { id: '', name: '' });
 
+  function plainTextToHtml(text: string): string {
+    if (!text) return '<p><br></p>';
+    return text.split('\n').map((line: string) => `<p>${line || '&nbsp;'}</p>`).join('');
+  }
+
+  function isHtml(text: string): boolean {
+    return /^<p[> ]/i.test(text?.trim() || '');
+  }
+
+  function isEmptyHtml(html: string): boolean {
+    if (!html) return true;
+    const stripped = html.replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').trim();
+    return stripped.length === 0;
+  }
+
+  // 迁移：将 localStorage 中旧的纯文本记录转为 HTML
+  useEffect(() => {
+    let changed = false;
+    const migrated = nursingRecords.map((r) => {
+      let nm = r.measure;
+      let ne = r.effect;
+      if (r.measure && !isHtml(r.measure)) {
+        nm = plainTextToHtml(r.measure);
+        changed = true;
+      }
+      if (r.effect && !isHtml(r.effect)) {
+        ne = plainTextToHtml(r.effect);
+        changed = true;
+      }
+      if (nm !== r.measure || ne !== r.effect) return { ...r, measure: nm, effect: ne };
+      return r;
+    });
+    if (changed) setNursingRecords(migrated);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // 迁移：营养支持方案纯文本转 HTML
+  useEffect(() => {
+    if (nutritionAssess.supportPlan && !isHtml(nutritionAssess.supportPlan)) {
+      setNutritionAssess({
+        ...nutritionAssess,
+        supportPlan: plainTextToHtml(nutritionAssess.supportPlan),
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const handleAddRecord = () => {
-    if (!newRecord.problem || !newRecord.measure) {
+    if (!newRecord.problem || isEmptyHtml(newRecord.measure)) {
       toast.error('请填写护理问题和措施');
       return;
     }
@@ -219,7 +267,7 @@ export default function IcuNursingPage() {
       nurseName: newRecord.nurseName,
     };
     setNursingRecords((prev) => [record, ...prev]);
-    setNewRecord({ problem: '', measure: '', effect: '', nurseId: '', nurseName: '' });
+    setNewRecord({ problem: '', measure: '<p><br></p>', effect: '<p><br></p>', nurseId: '', nurseName: '' });
     toast.success('护理记录已添加');
   };
 
@@ -297,8 +345,8 @@ export default function IcuNursingPage() {
           <tr>
             <td class="text-center" style="width:140px;">${escapeHtml(r.time)}</td>
             <td style="width:100px;">${escapeHtml(r.problem)}</td>
-            <td>${escapeHtml(r.measure)}</td>
-            <td>${escapeHtml(r.effect || '—')}</td>
+            <td>${r.measure}</td>
+            <td>${r.effect || '—'}</td>
             <td class="text-center" style="width:70px;">${escapeHtml(r.nurseName)}</td>
           </tr>
         `).join('');
@@ -505,8 +553,8 @@ export default function IcuNursingPage() {
           <tbody>${rowsHtml}</tbody>
         </table>
         <div class="print-section-title">营养支持方案</div>
-        <div style="border:1px solid #cbd5e1;padding:10px;border-radius:4px;min-height:60px;font-size:12px;white-space:pre-wrap;">
-          ${escapeHtml(nutritionAssess.supportPlan || '—')}
+        <div style="border:1px solid #cbd5e1;padding:10px;border-radius:4px;min-height:60px;font-size:12px;">
+          ${nutritionAssess.supportPlan || '—'}
         </div>
       `;
     }
@@ -750,20 +798,20 @@ export default function IcuNursingPage() {
                     </div>
                     <div className="space-y-1">
                       <Label className="text-xs">护理措施</Label>
-                      <textarea
-                        className="w-full min-h-[60px] px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
-                        placeholder="请输入护理措施..."
+                      <RichTextEditor
                         value={newRecord.measure}
-                        onChange={(e) => setNewRecord({ ...newRecord, measure: e.target.value })}
+                        onChange={(val: string) => setNewRecord({ ...newRecord, measure: val })}
+                        minHeight="100px"
+                        showTitleBar={false}
                       />
                     </div>
                     <div className="space-y-1">
                       <Label className="text-xs">效果评价</Label>
-                      <textarea
-                        className="w-full min-h-[50px] px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
-                        placeholder="请输入效果评价..."
+                      <RichTextEditor
                         value={newRecord.effect}
-                        onChange={(e) => setNewRecord({ ...newRecord, effect: e.target.value })}
+                        onChange={(val: string) => setNewRecord({ ...newRecord, effect: val })}
+                        minHeight="80px"
+                        showTitleBar={false}
                       />
                     </div>
                     <div className="flex justify-end">
@@ -804,8 +852,8 @@ export default function IcuNursingPage() {
                             <tr key={record.id} className="hover:bg-slate-50">
                               <td className="px-3 py-2 text-xs text-slate-500 font-mono">{record.time}</td>
                               <td className="px-3 py-2 text-slate-700">{record.problem}</td>
-                              <td className="px-3 py-2 text-slate-600">{record.measure}</td>
-                              <td className="px-3 py-2 text-slate-600">{record.effect}</td>
+                              <td className="px-3 py-2 text-slate-600" dangerouslySetInnerHTML={{ __html: record.measure }} />
+                              <td className="px-3 py-2 text-slate-600" dangerouslySetInnerHTML={{ __html: record.effect || '—' }} />
                               <td className="px-3 py-2 text-center">
                                 <span className="text-xs text-slate-500">{record.nurseName}</span>
                               </td>
@@ -1217,16 +1265,14 @@ export default function IcuNursingPage() {
                 <div>
                   <div className="text-sm font-medium text-slate-700 mb-2">营养支持方案</div>
                   {isEditing ? (
-                    <textarea
-                      className="w-full min-h-[80px] px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
-                      placeholder="请输入营养支持方案..."
+                    <RichTextEditor
                       value={nutritionAssess.supportPlan}
-                      onChange={(e) => setNutritionAssess({ ...nutritionAssess, supportPlan: e.target.value })}
+                      onChange={(val: string) => setNutritionAssess({ ...nutritionAssess, supportPlan: val })}
+                      minHeight="120px"
+                      showTitleBar={false}
                     />
                   ) : (
-                    <div className="bg-slate-50 rounded-lg p-3 space-y-2 text-sm text-slate-700 whitespace-pre-wrap min-h-[60px]">
-                      {nutritionAssess.supportPlan || '— 暂无方案 —'}
-                    </div>
+                    <div className="bg-slate-50 rounded-lg p-3 space-y-2 text-sm text-slate-700 min-h-[60px]" dangerouslySetInnerHTML={{ __html: nutritionAssess.supportPlan || '— 暂无方案 —' }} />
                   )}
                 </div>
                 <div className="pt-4 border-t border-slate-200 flex justify-end">

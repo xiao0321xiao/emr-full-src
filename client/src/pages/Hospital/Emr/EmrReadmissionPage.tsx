@@ -18,8 +18,8 @@ import {
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
-import { Textarea } from '@client/src/components/ui/textarea';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
+import RichTextEditor from '@client/src/components/rich-text-editor/RichTextEditor';
 import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
@@ -55,6 +55,15 @@ const BLANK_READMISSION_TEMPLATE = `【主诉】
 
 【诊疗计划】
 `;
+
+function plainTextToHtml(text: string): string {
+  if (!text) return '<p><br></p>';
+  return text.split('\n').map((line: string) => `<p>${line || '&nbsp;'}</p>`).join('');
+}
+
+function isHtml(text: string): boolean {
+  return /^<p[> ]/i.test(text.trim());
+}
 
 interface PastAdmissionItem {
   id: string;
@@ -110,7 +119,7 @@ async function getAdmissionHistoryFromBackend(patientId: string): Promise<PastAd
 export default function EmrReadmissionPage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
   const [isEditing, setIsEditing] = useState(false);
-  const [content, setContent] = useState('');
+  const [contentHtml, setContentHtml] = useState('<p><br></p>');
   const [status, setStatus] = useState<'draft' | 'pending-review' | 'completed'>('draft');
   const [signingDoctor, setSigningDoctor] = useState('');
   const [loadingBackend, setLoadingBackend] = useState(false);
@@ -175,7 +184,7 @@ export default function EmrReadmissionPage() {
   // 切换患者时从 localStorage 加载
   useEffect(() => {
     if (!patient) {
-      setContent('');
+      setContentHtml('<p><br></p>');
       setSigningDoctor('');
       setIsEditing(false);
       return;
@@ -194,19 +203,20 @@ export default function EmrReadmissionPage() {
         const saved = localStorage.getItem(key);
         if (saved) {
           const data = JSON.parse(saved);
-          loadedContent = data.content || BLANK_READMISSION_TEMPLATE;
+          const raw = data.content || BLANK_READMISSION_TEMPLATE;
+          loadedContent = isHtml(raw) ? raw : plainTextToHtml(raw);
           loadedSigningDoctor = data.signingDoctor || '';
           loadedStatus = data.status || 'draft';
           hasLocal = true;
         }
       } catch {
-        loadedContent = BLANK_READMISSION_TEMPLATE;
+        loadedContent = plainTextToHtml(BLANK_READMISSION_TEMPLATE);
         loadedSigningDoctor = '';
         loadedStatus = 'draft';
       }
 
       if (!cancelled) {
-        setContent(loadedContent || BLANK_READMISSION_TEMPLATE);
+        setContentHtml(loadedContent || plainTextToHtml(BLANK_READMISSION_TEMPLATE));
         setSigningDoctor(loadedSigningDoctor);
         setStatus(loadedStatus);
         setIsEditing(false);
@@ -214,7 +224,7 @@ export default function EmrReadmissionPage() {
 
       // localStorage 为空时使用空白模板
       if (!hasLocal && !cancelled) {
-        setContent(BLANK_READMISSION_TEMPLATE);
+        setContentHtml(plainTextToHtml(BLANK_READMISSION_TEMPLATE));
       }
     };
 
@@ -270,7 +280,7 @@ export default function EmrReadmissionPage() {
     try {
       const key = `${STORAGE_KEY}_${patient.id}`;
       localStorage.setItem(key, JSON.stringify({
-        content,
+        content: contentHtml,
         signingDoctor,
         status,
         savedAt: new Date().toISOString(),
@@ -293,10 +303,10 @@ export default function EmrReadmissionPage() {
       toast.info('请先选择患者');
       return;
     }
-    if (content && content !== BLANK_READMISSION_TEMPLATE && !await showConfirm('当前记录内容将被清空，确定要新建空白记录吗？')) {
+    if (contentHtml && contentHtml !== plainTextToHtml(BLANK_READMISSION_TEMPLATE) && !await showConfirm('当前记录内容将被清空，确定要新建空白记录吗？')) {
       return;
     }
-    setContent(BLANK_READMISSION_TEMPLATE);
+    setContentHtml(plainTextToHtml(BLANK_READMISSION_TEMPLATE));
     setSigningDoctor('');
     setStatus('draft');
     setIsEditing(true);
@@ -333,7 +343,7 @@ export default function EmrReadmissionPage() {
   .print-patient-bar { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; color: #1e293b; padding: 2px 0; line-height: 1.6; }
   .print-patient-bar span { white-space: nowrap; font-size: 12px; }
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
-  .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; }
+  .print-body p { margin: 0 0 0.5em 0; }
   .print-past-history { margin-bottom: 14px; }
   .print-past-history-title { font-weight: bold; margin-bottom: 6px; color: #1e293b; font-size: 14px; font-family: SimHei, 微软雅黑, sans-serif; }
   .print-past-table { width: 100%; border-collapse: collapse; font-size: 12.5px; border: 1px solid #334155; }
@@ -395,7 +405,7 @@ export default function EmrReadmissionPage() {
         </table>
       </div>
     ` : ''}
-    <pre class="print-pre">${content.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>
+    <div class="print-body">${contentHtml}</div>
   </div>
   <div class="print-signature-block">
     <div class="print-signature-inner">
@@ -679,15 +689,17 @@ export default function EmrReadmissionPage() {
             )}
 
             {isEditing ? (
-              <Textarea
-                value={content}
-                onChange={(e) => setContent(e.target.value)}
-                className="min-h-[500px] text-sm whitespace-pre-wrap font-sans leading-relaxed"
+              <RichTextEditor
+                value={contentHtml}
+                onChange={setContentHtml}
+                minHeight="500px"
+                showTitleBar={false}
               />
             ) : (
-              <pre className="whitespace-pre-wrap text-sm text-slate-700 leading-relaxed font-sans">
-                {content}
-              </pre>
+              <div
+                style={{ fontFamily: 'SimSun, 宋体, serif', fontSize: '14px', lineHeight: 1.8, color: '#1a202c' }}
+                dangerouslySetInnerHTML={{ __html: contentHtml }}
+              />
             )}
 
             {/* 签名区 */}

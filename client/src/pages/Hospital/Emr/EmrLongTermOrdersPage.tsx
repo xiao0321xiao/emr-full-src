@@ -63,6 +63,7 @@ import {
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import type { HisOrder, CreateHisOrderRequest } from '@shared/api.interface';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
+import RichTextEditor from '@client/src/components/rich-text-editor/RichTextEditor';
 
 const USAGE_OPTIONS = ['口服', '静脉滴注', '静脉注射', '肌肉注射', '皮下注射', '外用', '吸入', '舌下含服', '直肠给药'];
 const FREQUENCY_OPTIONS = ['每日一次', '每日二次', '每日三次', '每日四次', '每6小时一次', '每8小时一次', '每12小时一次', '隔日一次', '每周一次', '必要时'];
@@ -148,6 +149,17 @@ export default function EmrLongTermOrdersPage() {
     nhsaLimit: 20,
   });
   const [dialogOpen, setDialogOpen] = useState(false);
+  // 医嘱说明/备注（富文本）
+  const [orderNotes, setOrderNotes] = useState('<p><br></p>');
+
+  // 纯文本与 HTML 互转（富文本编辑器兼容）
+  const plainTextToHtml = (text: string): string => {
+    if (!text) return '<p><br></p>';
+    return text.split('\n').map((line) => `<p>${line || '&nbsp;'}</p>`).join('');
+  };
+  const isHtml = (text: string): boolean => {
+    return /^<p[> ]/i.test(text?.trim() || '');
+  };
 
   // 加载医嘱列表
   const loadOrders = async () => {
@@ -821,6 +833,24 @@ export default function EmrLongTermOrdersPage() {
             </div>
           </div>
         )}
+
+        {/* 医嘱说明 / 备注 */}
+        <Card className="mt-4 print:hidden">
+          <CardHeader className="py-3 px-4 border-b border-slate-200">
+            <CardTitle className="text-base flex items-center gap-2">
+              <FileText className="w-4 h-4 text-blue-600" />
+              医嘱说明 / 备注
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="pt-4">
+            <RichTextEditor
+              value={orderNotes}
+              onChange={setOrderNotes}
+              minHeight="160px"
+              showTitleBar={false}
+            />
+          </CardContent>
+        </Card>
       </div>
 
       {/* 新增/编辑医嘱弹窗 */}

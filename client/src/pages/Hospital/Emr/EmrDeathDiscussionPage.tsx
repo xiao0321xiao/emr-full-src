@@ -20,8 +20,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components
 import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
 import { Input } from '@client/src/components/ui/input';
-import { Textarea } from '@client/src/components/ui/textarea';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
+import RichTextEditor from '@client/src/components/rich-text-editor/RichTextEditor';
 import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
@@ -91,10 +91,10 @@ export default function EmrDeathDiscussionPage() {
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) {
-          setRecords(parsed);
+          setRecords(parsed.map(migrateRecordToHtml));
           setSigningDoctor('');
         } else {
-          setRecords(parsed.records || []);
+          setRecords((parsed.records || []).map(migrateRecordToHtml));
           setSigningDoctor(parsed.signingDoctor || '');
         }
       } else {
@@ -129,6 +129,27 @@ export default function EmrDeathDiscussionPage() {
   const [deathCause, setDeathCause] = useState('');
   const [conclusion, setConclusion] = useState('');
 
+  // 纯文本与 HTML 互转（富文本编辑器兼容）
+  const plainTextToHtml = (text: string): string => {
+    if (!text) return '<p><br></p>';
+    return text.split('\n').map((line) => `<p>${line || '&nbsp;'}</p>`).join('');
+  };
+  const isHtml = (text: string): boolean => {
+    return /^<p[> ]/i.test(text?.trim() || '');
+  };
+  const htmlToPlainText = (html: string): string => {
+    if (!html) return '';
+    return html.replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').trim();
+  };
+  // 将旧数据（纯文本）转换为富文本 HTML
+  const migrateRecordToHtml = (record: DiscussionRecord): DiscussionRecord => ({
+    ...record,
+    caseSummary: isHtml(record.caseSummary) ? record.caseSummary : plainTextToHtml(record.caseSummary),
+    opinions: isHtml(record.opinions) ? record.opinions : plainTextToHtml(record.opinions),
+    deathCause: isHtml(record.deathCause) ? record.deathCause : plainTextToHtml(record.deathCause),
+    conclusion: isHtml(record.conclusion) ? record.conclusion : plainTextToHtml(record.conclusion),
+  });
+
   const resetForm = () => {
     setDate('');
     setLocation('');
@@ -160,10 +181,10 @@ export default function EmrDeathDiscussionPage() {
     setLocation(record.location);
     setChairman(record.chairman);
     setAttendees(record.attendees);
-    setCaseSummary(record.caseSummary);
-    setOpinions(record.opinions);
-    setDeathCause(record.deathCause);
-    setConclusion(record.conclusion);
+    setCaseSummary(isHtml(record.caseSummary) ? record.caseSummary : plainTextToHtml(record.caseSummary));
+    setOpinions(isHtml(record.opinions) ? record.opinions : plainTextToHtml(record.opinions));
+    setDeathCause(isHtml(record.deathCause) ? record.deathCause : plainTextToHtml(record.deathCause));
+    setConclusion(isHtml(record.conclusion) ? record.conclusion : plainTextToHtml(record.conclusion));
     setEditingId(record.id);
     setShowNew(true);
   };
@@ -232,19 +253,19 @@ export default function EmrDeathDiscussionPage() {
             </div>
             <div style="margin-bottom:16px;">
               <div style="font-weight:bold;color:#1e293b;margin-bottom:8px;font-size:15px;">病例摘要</div>
-              <pre style="white-space:pre-wrap;word-wrap:break-word;font-family:'SimSun','宋体',serif;font-size:14px;line-height:1.8;color:#1a202c;margin:0;">${escapeHtml(record.caseSummary)}</pre>
+              <div style="font-family:'SimSun','宋体',serif;font-size:14px;line-height:1.8;color:#1a202c;margin:0;word-break:break-word;">${record.caseSummary}</div>
             </div>
             <div style="margin-bottom:16px;">
               <div style="font-weight:bold;color:#1e293b;margin-bottom:8px;font-size:15px;">讨论意见</div>
-              <pre style="white-space:pre-wrap;word-wrap:break-word;font-family:'SimSun','宋体',serif;font-size:14px;line-height:1.8;color:#1a202c;margin:0;">${escapeHtml(record.opinions)}</pre>
+              <div style="font-family:'SimSun','宋体',serif;font-size:14px;line-height:1.8;color:#1a202c;margin:0;word-break:break-word;">${record.opinions}</div>
             </div>
             <div style="margin-bottom:16px;">
               <div style="font-weight:bold;color:#1e293b;margin-bottom:8px;font-size:15px;">死亡原因</div>
-              <pre style="white-space:pre-wrap;word-wrap:break-word;font-family:'SimSun','宋体',serif;font-size:14px;line-height:1.8;color:#991b1b;margin:0;">${escapeHtml(record.deathCause)}</pre>
+              <div style="font-family:'SimSun','宋体',serif;font-size:14px;line-height:1.8;color:#991b1b;margin:0;word-break:break-word;">${record.deathCause}</div>
             </div>
             <div style="margin-bottom:16px;">
               <div style="font-weight:bold;color:#1e293b;margin-bottom:8px;font-size:15px;">总结</div>
-              <pre style="white-space:pre-wrap;word-wrap:break-word;font-family:'SimSun','宋体',serif;font-size:14px;line-height:1.8;color:#1a202c;margin:0;">${escapeHtml(record.conclusion)}</pre>
+              <div style="font-family:'SimSun','宋体',serif;font-size:14px;line-height:1.8;color:#1a202c;margin:0;word-break:break-word;">${record.conclusion}</div>
             </div>
             <div style="display:flex;justify-content:flex-end;margin-top:12px;">
               <span style="font-size:13px;color:#64748b">主持人：${escapeHtml(record.chairman)}</span>
@@ -442,41 +463,41 @@ img { max-width: 100%; }
 
           <div style={{ marginBottom: '12px' }}>
             <div style={{ fontWeight: 'bold', marginBottom: '4px' }}>病例摘要</div>
-            <Textarea
+            <RichTextEditor
               value={caseSummary}
-              onChange={(e) => setCaseSummary(e.target.value)}
-              placeholder="请填写病例摘要，包括病史、诊疗经过、死亡时间等"
-              style={{ minHeight: '80px', width: '100%' }}
+              onChange={setCaseSummary}
+              minHeight="100px"
+              showTitleBar={false}
             />
           </div>
 
           <div style={{ marginBottom: '12px' }}>
             <div style={{ fontWeight: 'bold', marginBottom: '4px' }}>讨论意见</div>
-            <Textarea
+            <RichTextEditor
               value={opinions}
-              onChange={(e) => setOpinions(e.target.value)}
-              placeholder="请填写各位医师的讨论意见"
-              style={{ minHeight: '100px', width: '100%' }}
+              onChange={setOpinions}
+              minHeight="140px"
+              showTitleBar={false}
             />
           </div>
 
           <div style={{ marginBottom: '12px' }}>
             <div style={{ fontWeight: 'bold', marginBottom: '4px', color: '#b91c1c' }}>死亡原因分析</div>
-            <Textarea
+            <RichTextEditor
               value={deathCause}
-              onChange={(e) => setDeathCause(e.target.value)}
-              placeholder="请填写直接死因、主要死因、辅助死因"
-              style={{ minHeight: '70px', width: '100%' }}
+              onChange={setDeathCause}
+              minHeight="90px"
+              showTitleBar={false}
             />
           </div>
 
           <div style={{ marginBottom: '12px' }}>
             <div style={{ fontWeight: 'bold', marginBottom: '4px' }}>总结</div>
-            <Textarea
+            <RichTextEditor
               value={conclusion}
-              onChange={(e) => setConclusion(e.target.value)}
-              placeholder="请填写讨论总结与改进措施"
-              style={{ minHeight: '80px', width: '100%' }}
+              onChange={setConclusion}
+              minHeight="100px"
+              showTitleBar={false}
             />
           </div>
 
@@ -556,27 +577,31 @@ img { max-width: 100%; }
                       </div>
                       <div style={{ marginBottom: '16px' }}>
                         <div style={{ fontWeight: 'bold', color: '#1e293b', marginBottom: '8px', fontSize: '15px' }}>病例摘要</div>
-                        <pre style={{ whiteSpace: 'pre-wrap', wordWrap: 'break-word', fontFamily: 'SimSun, 宋体, serif', fontSize: '14px', lineHeight: 1.8, color: '#1a202c', margin: 0 }}>
-                          {record.caseSummary}
-                        </pre>
+                        <div
+                          style={{ fontFamily: 'SimSun, 宋体, serif', fontSize: '14px', lineHeight: 1.8, color: '#1a202c', margin: 0, wordBreak: 'break-word' }}
+                          dangerouslySetInnerHTML={{ __html: record.caseSummary }}
+                        />
                       </div>
                       <div style={{ marginBottom: '16px' }}>
                         <div style={{ fontWeight: 'bold', color: '#1e293b', marginBottom: '8px', fontSize: '15px' }}>讨论意见</div>
-                        <pre style={{ whiteSpace: 'pre-wrap', wordWrap: 'break-word', fontFamily: 'SimSun, 宋体, serif', fontSize: '14px', lineHeight: 1.8, color: '#1a202c', margin: 0 }}>
-                          {record.opinions}
-                        </pre>
+                        <div
+                          style={{ fontFamily: 'SimSun, 宋体, serif', fontSize: '14px', lineHeight: 1.8, color: '#1a202c', margin: 0, wordBreak: 'break-word' }}
+                          dangerouslySetInnerHTML={{ __html: record.opinions }}
+                        />
                       </div>
                       <div style={{ marginBottom: '16px' }}>
                         <div style={{ fontWeight: 'bold', color: '#1e293b', marginBottom: '8px', fontSize: '15px' }}>死亡原因</div>
-                        <pre style={{ whiteSpace: 'pre-wrap', wordWrap: 'break-word', fontFamily: 'SimSun, 宋体, serif', fontSize: '14px', lineHeight: 1.8, color: '#991b1b', margin: 0 }}>
-                          {record.deathCause}
-                        </pre>
+                        <div
+                          style={{ fontFamily: 'SimSun, 宋体, serif', fontSize: '14px', lineHeight: 1.8, color: '#991b1b', margin: 0, wordBreak: 'break-word' }}
+                          dangerouslySetInnerHTML={{ __html: record.deathCause }}
+                        />
                       </div>
                       <div style={{ marginBottom: '16px' }}>
                         <div style={{ fontWeight: 'bold', color: '#1e293b', marginBottom: '8px', fontSize: '15px' }}>总结</div>
-                        <pre style={{ whiteSpace: 'pre-wrap', wordWrap: 'break-word', fontFamily: 'SimSun, 宋体, serif', fontSize: '14px', lineHeight: 1.8, color: '#1a202c', margin: 0 }}>
-                          {record.conclusion}
-                        </pre>
+                        <div
+                          style={{ fontFamily: 'SimSun, 宋体, serif', fontSize: '14px', lineHeight: 1.8, color: '#1a202c', margin: 0, wordBreak: 'break-word' }}
+                          dangerouslySetInnerHTML={{ __html: record.conclusion }}
+                        />
                       </div>
                       <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '12px' }}>
                         <span style={{ fontSize: '13px', color: '#64748b' }}>主持人：{record.chairman}</span>
@@ -660,31 +685,35 @@ img { max-width: 100%; }
                 <h4 className="text-sm font-bold text-slate-700 mb-1 flex items-center gap-1">
                   <Users className="w-3.5 h-3.5" />病例摘要
                 </h4>
-                <pre className="text-sm text-slate-600 whitespace-pre-wrap font-sans leading-relaxed bg-slate-50 p-3 rounded">
-                  {record.caseSummary}
-                </pre>
+                <div
+                  className="text-sm text-slate-600 leading-relaxed bg-slate-50 p-3 rounded [&_p]:mb-2 [&_p:last-child]:mb-0"
+                  dangerouslySetInnerHTML={{ __html: record.caseSummary }}
+                />
               </div>
               <div>
                 <h4 className="text-sm font-bold text-slate-700 mb-1 flex items-center gap-1">
                   <MessageSquare className="w-3.5 h-3.5" />讨论意见
                 </h4>
-                <pre className="text-sm text-slate-600 whitespace-pre-wrap font-sans leading-relaxed bg-slate-50 p-3 rounded">
-                  {record.opinions}
-                </pre>
+                <div
+                  className="text-sm text-slate-600 leading-relaxed bg-slate-50 p-3 rounded [&_p]:mb-2 [&_p:last-child]:mb-0"
+                  dangerouslySetInnerHTML={{ __html: record.opinions }}
+                />
               </div>
               <div>
                 <h4 className="text-sm font-bold text-red-600 mb-1">死亡原因</h4>
-                <pre className="text-sm text-red-700 whitespace-pre-wrap font-sans leading-relaxed bg-red-50 p-3 rounded">
-                  {record.deathCause}
-                </pre>
+                <div
+                  className="text-sm text-red-700 leading-relaxed bg-red-50 p-3 rounded [&_p]:mb-2 [&_p:last-child]:mb-0"
+                  dangerouslySetInnerHTML={{ __html: record.deathCause }}
+                />
               </div>
               <div>
                 <h4 className="text-sm font-bold text-slate-700 mb-1 flex items-center gap-1">
                   <CheckCircle className="w-3.5 h-3.5" />总结
                 </h4>
-                <pre className="text-sm text-slate-600 whitespace-pre-wrap font-sans leading-relaxed bg-blue-50/30 p-3 rounded">
-                  {record.conclusion}
-                </pre>
+                <div
+                  className="text-sm text-slate-600 leading-relaxed bg-blue-50/30 p-3 rounded [&_p]:mb-2 [&_p:last-child]:mb-0"
+                  dangerouslySetInnerHTML={{ __html: record.conclusion }}
+                />
               </div>
               <div className="flex justify-end pt-2 border-t border-slate-100">
                 <span className="text-xs text-slate-400">主持人：{record.chairman}</span>
@@ -753,19 +782,19 @@ img { max-width: 100%; }
                   </div>
                   <div className="print-section">
                     <div className="print-section-title">病例摘要</div>
-                    <pre className="print-pre">{record.caseSummary}</pre>
+                    <div className="print-content-html">${record.caseSummary}</div>
                   </div>
                   <div className="print-section">
                     <div className="print-section-title">讨论意见</div>
-                    <pre className="print-pre">{record.opinions}</pre>
+                    <div className="print-content-html">${record.opinions}</div>
                   </div>
                   <div className="print-section">
                     <div className="print-section-title">死亡原因</div>
-                    <pre className="print-pre">{record.deathCause}</pre>
+                    <div className="print-content-html" style="color:#991b1b;">${record.deathCause}</div>
                   </div>
                   <div className="print-section">
                     <div className="print-section-title">总结</div>
-                    <pre className="print-pre">{record.conclusion}</pre>
+                    <div className="print-content-html">${record.conclusion}</div>
                   </div>
                    <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '12px' }}>
                      <span style={{ fontSize: '13px', color: '#64748b' }}>主持人：{record.chairman}</span>
@@ -825,6 +854,13 @@ img { max-width: 100%; }
             white-space: pre-wrap !important; word-wrap: break-word !important;
             font-family: "SimSun", "宋体", "SimHei", Georgia, serif !important;
             font-size: 14px !important; line-height: 1.8 !important; color: #1a202c !important; margin: 0 !important;
+          }
+          .print-content-html {
+            font-family: "SimSun", "宋体", "SimHei", Georgia, serif;
+            font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0;
+            word-break: break-word;
+          }
+          .print-content-html p { margin: 0 0 8px 0; }
           }
           .print-meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 20px; margin-bottom: 20px; font-size: 13px; }
           .print-empty { text-align: center; color: #94a3b8; padding: 40px 0; }

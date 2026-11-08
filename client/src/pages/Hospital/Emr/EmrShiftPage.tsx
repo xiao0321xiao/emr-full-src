@@ -16,8 +16,8 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
-import { Textarea } from '@client/src/components/ui/textarea';
 import { Input } from '@client/src/components/ui/input';
+import RichTextEditor from '@client/src/components/rich-text-editor/RichTextEditor';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
 import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
 import PatientSelect from '@client/src/components/PatientSelect';
@@ -80,11 +80,11 @@ export default function EmrShiftPage() {
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) {
-          setRecords(parsed);
+          setRecords(parsed.map(migrateRecordToHtml));
           setOutgoingSigningDoctor('');
           setIncomingSigningDoctor('');
         } else {
-          setRecords(parsed.records || []);
+          setRecords((parsed.records || []).map(migrateRecordToHtml));
           setOutgoingSigningDoctor(parsed.outgoingSigningDoctor || '');
           setIncomingSigningDoctor(parsed.incomingSigningDoctor || '');
         }
@@ -118,6 +118,25 @@ export default function EmrShiftPage() {
   const [admissionDiagnosis, setAdmissionDiagnosis] = useState('');
   const [conditionSummary, setConditionSummary] = useState('');
   const [notes, setNotes] = useState('');
+
+  // 纯文本与 HTML 互转（富文本编辑器兼容）
+  const plainTextToHtml = (text: string): string => {
+    if (!text) return '<p><br></p>';
+    return text.split('\n').map((line) => `<p>${line || '&nbsp;'}</p>`).join('');
+  };
+  const isHtml = (text: string): boolean => {
+    return /^<p[> ]/i.test(text?.trim() || '');
+  };
+  const htmlToPlainText = (html: string): string => {
+    if (!html) return '';
+    return html.replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').trim();
+  };
+  // 将旧数据（纯文本）转换为富文本 HTML
+  const migrateRecordToHtml = (record: ShiftRecord): ShiftRecord => ({
+    ...record,
+    conditionSummary: isHtml(record.conditionSummary) ? record.conditionSummary : plainTextToHtml(record.conditionSummary),
+    notes: isHtml(record.notes) ? record.notes : plainTextToHtml(record.notes),
+  });
 
   const handleSave = () => {
     if (!conditionSummary.trim()) {
@@ -180,12 +199,12 @@ export default function EmrShiftPage() {
               ` : ''}
               <div class="print-section">
                 <div style="font-weight:bold;margin-bottom:6px;">病情摘要</div>
-                <pre class="print-pre">${record.conditionSummary.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>
-              </div>
-              ${record.notes ? `
-                <div class="print-section">
+                <div class="print-content-html">${record.conditionSummary}</div>
+            </div>
+              ${record.notes && record.notes !== '<p><br></p>' ? `
+                <div style="margin-top:10px;">
                   <div style="font-weight:bold;margin-bottom:6px;">交班注意事项</div>
-                  <pre class="print-pre">${record.notes.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>
+                  <div class="print-content-html">${record.notes}</div>
                 </div>
               ` : ''}
               <div style="display:flex;justify-content:space-between;margin-top:14px;">
@@ -207,6 +226,8 @@ export default function EmrShiftPage() {
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
   ${EMR_SECTION_TITLE_CSS}
   .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 8px 0; }
+  .print-content-html { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 8px 0; word-break: break-word; }
+  .print-content-html p { margin: 0 0 8px 0; }
   .print-note-item { margin-bottom: 28px; padding-bottom: 20px; border-bottom: 1px dashed #cbd5e1; }
   .print-section { margin-bottom: 12px; }
   .print-signature-block { margin-top: 40px; padding-top: 16px; display: flex; justify-content: flex-end; gap: 40px; flex-wrap: wrap; }
@@ -447,21 +468,21 @@ export default function EmrShiftPage() {
 
           <div style={{ marginBottom: '12px' }}>
             <div style={{ fontWeight: 'bold', marginBottom: '4px' }}>病情摘要</div>
-            <Textarea
+            <RichTextEditor
               value={conditionSummary}
-              onChange={(e) => setConditionSummary(e.target.value)}
-              placeholder="请输入病情摘要..."
-              style={{ minHeight: '100px', width: '100%' }}
+              onChange={setConditionSummary}
+              minHeight="150px"
+              showTitleBar={false}
             />
           </div>
 
           <div style={{ marginBottom: '12px' }}>
             <div style={{ fontWeight: 'bold', marginBottom: '4px' }}>交班注意事项</div>
-            <Textarea
+            <RichTextEditor
               value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="请输入交班注意事项..."
-              style={{ minHeight: '80px', width: '100%' }}
+              onChange={setNotes}
+              minHeight="100px"
+              showTitleBar={false}
             />
           </div>
         </div>
@@ -505,16 +526,18 @@ export default function EmrShiftPage() {
               )}
               <div>
                 <h4 className="text-sm font-medium text-slate-700 mb-1">病情摘要</h4>
-                <p className="text-sm text-slate-600 leading-relaxed whitespace-pre-wrap bg-slate-50 p-3 rounded">
-                  {record.conditionSummary}
-                </p>
+                <div
+                  className="text-sm text-slate-600 leading-relaxed bg-slate-50 p-3 rounded [&_p]:mb-2 [&_p:last-child]:mb-0"
+                  dangerouslySetInnerHTML={{ __html: record.conditionSummary }}
+                />
               </div>
-              {record.notes && (
+              {record.notes && record.notes !== '<p><br></p>' && (
                 <div>
                   <h4 className="text-sm font-medium text-slate-700 mb-1">交班注意事项</h4>
-                  <p className="text-sm text-cyan-700 leading-relaxed whitespace-pre-wrap bg-cyan-50 p-3 rounded">
-                    {record.notes}
-                  </p>
+                  <div
+                    className="text-sm text-cyan-700 leading-relaxed bg-cyan-50 p-3 rounded [&_p]:mb-2 [&_p:last-child]:mb-0"
+                    dangerouslySetInnerHTML={{ __html: record.notes }}
+                  />
                 </div>
               )}
               <div className="flex justify-between mt-4 pt-3 border-t border-slate-100">
@@ -635,16 +658,18 @@ export default function EmrShiftPage() {
                       )}
                       <div style={{ marginBottom: '12px' }}>
                         <div style={{ fontWeight: 'bold', marginBottom: '6px' }}>病情摘要</div>
-                        <pre style={{ whiteSpace: 'pre-wrap', wordWrap: 'break-word', fontFamily: 'SimSun, 宋体, serif', fontSize: '14px', lineHeight: 1.8, color: '#1a202c', margin: '8px 0' }}>
-                          {record.conditionSummary}
-                        </pre>
+                        <div
+                          style={{ fontFamily: 'SimSun, 宋体, serif', fontSize: '14px', lineHeight: 1.8, color: '#1a202c', margin: '8px 0', wordBreak: 'break-word' }}
+                          dangerouslySetInnerHTML={{ __html: record.conditionSummary }}
+                        />
                       </div>
-                      {record.notes && (
+                      {record.notes && record.notes !== '<p><br></p>' && (
                         <div style={{ marginBottom: '12px' }}>
                           <div style={{ fontWeight: 'bold', marginBottom: '6px' }}>交班注意事项</div>
-                          <pre style={{ whiteSpace: 'pre-wrap', wordWrap: 'break-word', fontFamily: 'SimSun, 宋体, serif', fontSize: '14px', lineHeight: 1.8, color: '#1a202c', margin: '8px 0' }}>
-                            {record.notes}
-                          </pre>
+                          <div
+                            style={{ fontFamily: 'SimSun, 宋体, serif', fontSize: '14px', lineHeight: 1.8, color: '#1a202c', margin: '8px 0', wordBreak: 'break-word' }}
+                            dangerouslySetInnerHTML={{ __html: record.notes }}
+                          />
                         </div>
                       )}
                       <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '14px', fontSize: '13px', color: '#64748b' }}>

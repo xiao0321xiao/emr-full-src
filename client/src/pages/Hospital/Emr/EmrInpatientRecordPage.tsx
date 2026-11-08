@@ -15,8 +15,8 @@ import {
 } from 'lucide-react';
 import { Card, CardContent, CardHeader } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
-import { Textarea } from '@client/src/components/ui/textarea';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
+import RichTextEditor from '@client/src/components/rich-text-editor/RichTextEditor';
 import { DateTimePicker, getNowDateTime, formatDateTimeDisplay } from '@client/src/components/ui/date-time-picker';
 import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 import { printDocument } from './utils/print-utils';
@@ -142,10 +142,24 @@ class RecordPageErrorBoundary extends Component<{ children: ReactNode; fallback:
   }
 }
 
+function plainTextToHtml(text: string): string {
+  if (!text) return '<p><br></p>';
+  return text.split('\n').map((line: string) => `<p>${line || '&nbsp;'}</p>`).join('');
+}
+
+function isHtml(text: string): boolean {
+  return /^<p[> ]/i.test(text.trim());
+}
+
+function htmlToPlainText(html: string): string {
+  if (!html) return '';
+  return html.replace(/<\/p>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').trim();
+}
+
 export default function EmrInpatientRecordPage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
   const [isEditing, setIsEditing] = useState(false);
-  const [content, setContent] = useState('');
+  const [contentHtml, setContentHtml] = useState('<p><br></p>');
   const [status, setStatus] = useState<'draft' | 'pending-review' | 'completed'>('draft');
   const [signingDoctor, setSigningDoctor] = useState('');
   const [recordDate, setRecordDate] = useState('');
@@ -157,7 +171,7 @@ export default function EmrInpatientRecordPage() {
   // 切换患者时从 localStorage 加载
   useEffect(() => {
     if (!patient) {
-      setContent('');
+      setContentHtml('<p><br></p>');
       setSigningDoctor('');
       setIsEditing(false);
       return;
@@ -167,31 +181,35 @@ export default function EmrInpatientRecordPage() {
       const saved = localStorage.getItem(key);
       if (saved) {
         const data = JSON.parse(saved);
-        setContent(data.content || BLANK_INPATIENT_RECORD_TEMPLATE);
+        const raw = data.content || BLANK_INPATIENT_RECORD_TEMPLATE;
+        const html = isHtml(raw) ? raw : plainTextToHtml(raw);
+        setContentHtml(html);
         setSigningDoctor(data.signingDoctor || '');
-        setRecordDate(data.recordDate || extractRecordDate(data.content) || getNowDateTime());
+        setRecordDate(data.recordDate || extractRecordDate(htmlToPlainText(html)) || getNowDateTime());
         setStatus(data.status || 'draft');
       } else {
-        setContent(BLANK_INPATIENT_RECORD_TEMPLATE);
+        setContentHtml(plainTextToHtml(BLANK_INPATIENT_RECORD_TEMPLATE));
         setSigningDoctor('');
         setRecordDate(getNowDateTime());
         setStatus('draft');
       }
       setIsEditing(false);
     } catch {
-      setContent(BLANK_INPATIENT_RECORD_TEMPLATE);
+      setContentHtml(plainTextToHtml(BLANK_INPATIENT_RECORD_TEMPLATE));
       setSigningDoctor('');
       setRecordDate('');
       setStatus('draft');
     }
   }, [patient]);
 
-  const replaceRecordDateInContent = (content: string, date: string): string => {
-    if (!date) return content;
-    return content.replace(
+  const replaceRecordDateInContent = (html: string, date: string): string => {
+    if (!date) return html;
+    const plain = htmlToPlainText(html);
+    const replaced = plain.replace(
       /^(记录日期：)(?:\s*年\s*月\s*日\s*时\s*分|\d{4}[-/]\d{1,2}[-/]\d{1,2}[\sT]*\d{0,2}:?\d{0,2}.*)$/m,
       (_, prefix) => `${prefix}${date}`,
     );
+    return plainTextToHtml(replaced);
   };
 
   const extractRecordDate = (content: string): string => {
@@ -203,8 +221,8 @@ export default function EmrInpatientRecordPage() {
 
   const handleRecordDateChange = (date: string): void => {
     setRecordDate(date);
-    if (content) {
-      setContent(replaceRecordDateInContent(content, date));
+    if (contentHtml) {
+      setContentHtml(replaceRecordDateInContent(contentHtml, date));
     }
   };
 
@@ -215,7 +233,7 @@ export default function EmrInpatientRecordPage() {
     }
     try {
       const key = `${STORAGE_KEY}_${patient.id}`;
-      localStorage.setItem(key, JSON.stringify({ content, signingDoctor, status, recordDate }));
+      localStorage.setItem(key, JSON.stringify({ content: contentHtml, signingDoctor, status, recordDate }));
       setIsEditing(false);
       toast.success('住院病历已保存');
     } catch {
@@ -244,11 +262,9 @@ export default function EmrInpatientRecordPage() {
     const patientNoLabel = getPatientNoLabel(patientNo);
     const admitDateStr = patient?.admissionDate || '';
     const ward = patient?.ward || deriveWardFromDept(patient?.department || '');
-    const esc = (s: string): string =>
-      s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-    const contentHtml = content
-      ? `<pre class="print-pre">${esc(content)}</pre>`
+    const printContent = contentHtml
+      ? `<div class="print-body">${contentHtml}</div>`
       : '<p class="print-empty">暂无住院病历内容</p>';
 
     return `
@@ -265,7 +281,7 @@ export default function EmrInpatientRecordPage() {
   .print-patient-row { display: flex; justify-content: space-between; align-items: center; width: 100%; gap: 12px; }
   .print-patient-row span { white-space: nowrap; font-size: 12.5px; font-family: "SimSun", "宋体", serif; }
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
-  .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; }
+  .print-body p { margin: 0 0 0.5em 0; }
   .print-empty { text-align: center; color: #94a3b8; padding: 40px 0; }
   .print-signature-block { margin-top: 24px; display: flex; justify-content: flex-end; }
   .print-signature-inner { display: inline-flex; flex-direction: column; align-items: stretch; min-width: 280px; }
@@ -308,7 +324,7 @@ export default function EmrInpatientRecordPage() {
       <span>入院日期：${admitDateStr || '—'}</span>
     </div>
   </div>
-  <div class="print-body">${contentHtml}</div>
+  ${printContent}
   <div class="print-signature-block">
     <div class="print-signature-inner">
       <div class="print-sign-row">
@@ -508,16 +524,18 @@ export default function EmrInpatientRecordPage() {
                   />
                   <span className="text-xs text-slate-400">选择后自动同步到正文「记录日期」行</span>
                 </div>
-              <Textarea
-                value={content}
-                onChange={(e) => setContent(e.target.value)}
-                className="min-h-[600px] text-sm whitespace-pre-wrap font-sans leading-relaxed"
+              <RichTextEditor
+                value={contentHtml}
+                onChange={setContentHtml}
+                minHeight="600px"
+                showTitleBar={false}
               />
               </div>
             ) : (
-              <pre style={{ whiteSpace: 'pre-wrap', wordWrap: 'break-word', fontFamily: 'SimSun, 宋体, serif', fontSize: '14px', lineHeight: 1.8, color: '#1a202c', margin: 0 }}>
-                {content}
-              </pre>
+              <div
+                style={{ whiteSpace: 'pre-wrap', wordWrap: 'break-word', fontFamily: 'SimSun, 宋体, serif', fontSize: '14px', lineHeight: 1.8, color: '#1a202c', margin: 0 }}
+                dangerouslySetInnerHTML={{ __html: contentHtml }}
+              />
             )}
             <EmrSignatureBlock
               signingDoctor={signingDoctor}
@@ -556,9 +574,7 @@ export default function EmrInpatientRecordPage() {
           <h1 className="print-title">住 院 病 历</h1>
 
           {/* 正文内容 */}
-          <div className="print-body">
-            <pre className="print-pre">{content}</pre>
-          </div>
+          <div className="print-body" dangerouslySetInnerHTML={{ __html: contentHtml }} />
 
           {/* 签名区 */}
           <div className="print-signature-block">

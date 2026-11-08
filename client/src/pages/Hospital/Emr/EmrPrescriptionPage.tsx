@@ -55,6 +55,7 @@ import { type Patient } from '@client/src/data/patients';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import DoctorSignature from '@client/src/components/DoctorSignature';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
+import RichTextEditor from '@client/src/components/rich-text-editor/RichTextEditor';
 
 
 interface PrescriptionDrug {
@@ -90,12 +91,14 @@ export default function EmrPrescriptionPage() {
   const [patient, setPatient] = useState<Patient | null>(null);
 
   const STORAGE_KEY = 'emr_prescription';
+  const [medicalAdvice, setMedicalAdvice] = useState('<p>以上药品请按说明书或医嘱服用，如有不适请及时就诊。</p>');
 
   // 切换患者时加载对应处方
   useEffect(() => {
     if (!patient) {
       setDrugs([]);
       setDoctorSigned(false);
+      setMedicalAdvice('<p>以上药品请按说明书或医嘱服用，如有不适请及时就诊。</p>');
       return;
     }
     try {
@@ -105,13 +108,16 @@ export default function EmrPrescriptionPage() {
         const data = JSON.parse(saved);
         setDrugs(data.drugs || []);
         setDoctorSigned(!!data.doctorSigned);
+        setMedicalAdvice(data.medicalAdvice || '<p>以上药品请按说明书或医嘱服用，如有不适请及时就诊。</p>');
       } else {
         setDrugs([]);
         setDoctorSigned(false);
+        setMedicalAdvice('<p>以上药品请按说明书或医嘱服用，如有不适请及时就诊。</p>');
       }
     } catch {
       setDrugs([]);
       setDoctorSigned(false);
+      setMedicalAdvice('<p>以上药品请按说明书或医嘱服用，如有不适请及时就诊。</p>');
     }
   }, [patient]);
 
@@ -120,9 +126,9 @@ export default function EmrPrescriptionPage() {
     if (!patient) return;
     try {
       const key = `${STORAGE_KEY}_${patient.id}`;
-      localStorage.setItem(key, JSON.stringify({ drugs, doctorSigned }));
+      localStorage.setItem(key, JSON.stringify({ drugs, doctorSigned, medicalAdvice }));
     } catch { /* ignore */ }
-  }, [drugs, doctorSigned, patient]);
+  }, [drugs, doctorSigned, medicalAdvice, patient]);
 
   // 规格厂家选择弹窗
   const [specDialogOpen, setSpecDialogOpen] = useState(false);
@@ -333,7 +339,7 @@ export default function EmrPrescriptionPage() {
     </tbody>
   </table>
   <div class="print-remark">
-    <strong>医嘱：</strong>以上药品请按说明书或医嘱服用，如有不适请及时就诊。
+    <strong>医嘱：</strong>${medicalAdvice || '以上药品请按说明书或医嘱服用，如有不适请及时就诊。'}
   </div>
   <div class="print-remark" style="text-align:right;">
     药品费用：<strong>¥${totalPrice.toFixed(2)}</strong>
@@ -815,8 +821,22 @@ export default function EmrPrescriptionPage() {
           </DialogContent>
         </Dialog>
 
-        {/* 右侧：处方信息 + 合计 */}
+          {/* 右侧：医嘱说明 + 处方信息 + 合计 */}
         <div className="space-y-4">
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-base">医嘱说明</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <RichTextEditor
+                value={medicalAdvice}
+                onChange={setMedicalAdvice}
+                minHeight="120px"
+                showTitleBar={false}
+              />
+            </CardContent>
+          </Card>
+
           <Card>
             <CardHeader className="pb-2">
               <CardTitle className="text-base">处方信息</CardTitle>
@@ -961,9 +981,7 @@ export default function EmrPrescriptionPage() {
           </table>
 
           {/* 医嘱说明 */}
-          <div className="print-remark">
-            <strong>医嘱：</strong>以上药品请按说明书或医嘱服用，如有不适请及时就诊。
-          </div>
+          <div className="print-remark" dangerouslySetInnerHTML={{ __html: `<strong>医嘱：</strong>${medicalAdvice}` }} />
 
           {/* 签名区 */}
           <div className="print-signature-row-bottom">

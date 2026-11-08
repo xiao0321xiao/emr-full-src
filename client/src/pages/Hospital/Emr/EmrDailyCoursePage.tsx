@@ -15,7 +15,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
-import { Textarea } from '@client/src/components/ui/textarea';
+import RichTextEditor from '@client/src/components/rich-text-editor/RichTextEditor';
 import { Input } from '@client/src/components/ui/input';
 import {
   Dialog,
@@ -42,7 +42,6 @@ import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 import { useEmrPatient } from './EmrPatientContext';
 import { printDocument, exportEmrPdf } from './utils/print-utils';
 import {
-  renderEmrSectionsHtml,
   EMR_SECTION_TITLE_CSS,
   BilingualTitle,
   SECTION_EN_MAP,
@@ -65,7 +64,19 @@ interface DailyCourseNote {
   signatureTime?: string;
 }
 
+function plainTextToHtml(text: string): string {
+  if (!text) return '<p><br></p>';
+  return text.split('\n').map((line: string) => `<p>${line || '&nbsp;'}</p>`).join('');
+}
 
+function isHtml(text: string): boolean {
+  return /^<p[> ]/i.test(text.trim());
+}
+
+function htmlToPlainText(html: string): string {
+  if (!html) return '';
+  return html.replace(/<\/p>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').trim();
+}
 
 const INITIAL_NOTES: DailyCourseNote[] = [];
 
@@ -110,7 +121,7 @@ export default function EmrDailyCoursePage() {
   const [showEditor, setShowEditor] = useState(false);
   const [editingNote, setEditingNote] = useState<DailyCourseNote | null>(null);
   const [editorType, setEditorType] = useState<DailyCourseNote['type']>('病程记录');
-  const [editorContent, setEditorContent] = useState('');
+  const [editorContentHtml, setEditorContentHtml] = useState('<p><br></p>');
   const [editorDoctor, setEditorDoctor] = useState('');
   const [editorDate, setEditorDate] = useState('');
   const [patient, setPatient] = useEmrPatient();
@@ -123,7 +134,7 @@ export default function EmrDailyCoursePage() {
       setNotes([]);
       setShowEditor(false);
       setEditingNote(null);
-      setEditorContent('');
+      setEditorContentHtml('<p><br></p>');
       return;
     }
 
@@ -152,9 +163,12 @@ export default function EmrDailyCoursePage() {
 
       if (!cancelled) {
         // 按时间正序排列（最早在上）
-        const sorted = [...localNotes].sort(
-          (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
-        );
+        const sorted = [...localNotes]
+          .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
+          .map((n: DailyCourseNote) => ({
+            ...n,
+            content: isHtml(n.content) ? n.content : plainTextToHtml(n.content),
+          }));
         setNotes(sorted);
         setSigningDoctor(localSigningDoctor);
       }
@@ -183,7 +197,11 @@ export default function EmrDailyCoursePage() {
           // 按时间正序展示（最早在前）
           dailyNotes.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
           if (!cancelled) {
-            setNotes(dailyNotes);
+            const converted = dailyNotes.map((n: DailyCourseNote) => ({
+              ...n,
+              content: isHtml(n.content) ? n.content : plainTextToHtml(n.content),
+            }));
+            setNotes(converted);
           }
         } catch (err) {
           logger.warn('从后端加载日常病程记录失败', err);
@@ -195,7 +213,7 @@ export default function EmrDailyCoursePage() {
       if (!cancelled) {
         setShowEditor(false);
         setEditingNote(null);
-        setEditorContent('');
+        setEditorContentHtml('<p><br></p>');
         setEditorDoctor('');
       }
     };
@@ -221,7 +239,7 @@ export default function EmrDailyCoursePage() {
   const handleOpenEditorNew = () => {
     setEditingNote(null);
     setEditorType('病程记录');
-    setEditorContent('');
+    setEditorContentHtml('<p><br></p>');
     setEditorDoctor(signingDoctor || '');
     setEditorDate(formatDateTime(new Date().toISOString()));
     setShowEditor(true);
@@ -230,7 +248,7 @@ export default function EmrDailyCoursePage() {
   const handleOpenEditorEdit = (note: DailyCourseNote) => {
     setEditingNote(note);
     setEditorType(note.type);
-    setEditorContent(note.content);
+    setEditorContentHtml(isHtml(note.content) ? note.content : plainTextToHtml(note.content));
     setEditorDoctor(note.doctor);
     setEditorDate(note.date);
     setShowEditor(true);
@@ -253,7 +271,7 @@ export default function EmrDailyCoursePage() {
   };
 
   const handleSaveEditor = () => {
-    if (!editorContent.trim()) {
+    if (!htmlToPlainText(editorContentHtml).trim()) {
       toast.error('请输入病程内容');
       return;
     }
@@ -278,7 +296,7 @@ export default function EmrDailyCoursePage() {
         date: editorDate,
         doctor: editorDoctor,
         type: editorType,
-        content: editorContent,
+        content: editorContentHtml,
         signatureTime: sigTime,
       };
       setNotes((prev) => {
@@ -293,7 +311,7 @@ export default function EmrDailyCoursePage() {
             inpatientId: patient.id,
             noteType: backendType,
             title,
-            content: editorContent,
+            content: editorContentHtml,
             doctorName: editorDoctor,
             noteTime: editorDate,
           })
@@ -308,7 +326,7 @@ export default function EmrDailyCoursePage() {
             ? {
                 ...n,
                 type: editorType,
-                content: editorContent,
+                content: editorContentHtml,
                 doctor: editorDoctor,
                 date: editorDate,
                 signatureTime: sigTime,
@@ -326,7 +344,7 @@ export default function EmrDailyCoursePage() {
             inpatientId: patient.id,
             noteType: backendType,
             title,
-            content: editorContent,
+            content: editorContentHtml,
             doctorName: editorDoctor,
             noteTime: editorDate,
           })
@@ -373,7 +391,7 @@ export default function EmrDailyCoursePage() {
                 <span>${note.type}</span>
                 <span>${formatDateTime(note.date)}</span>
               </div>
-              <div class="print-pre">${renderEmrSectionsHtml(note.content)}</div>
+              <div class="print-note-content">${note.content}</div>
               <div class="print-note-sign-block">
                 <div class="print-note-sign-inner">
                   <div class="print-note-sign-row">
@@ -411,7 +429,8 @@ export default function EmrDailyCoursePage() {
   .emr-patient-bar { margin-top: 8px !important; margin-bottom: 8px !important; }
   .emr-patient-bar .emr-patient-row + .emr-patient-row { margin-top: 8px !important; }
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
-  .print-pre { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 6px 0; }
+  .print-note-content { font-size: 14px; line-height: 1.8; color: #1a202c; margin: 6px 0; }
+  .print-note-content p { margin: 0 0 0.5em 0; }
   ${EMR_SECTION_TITLE_CSS}
   .print-note-item { margin-bottom: 20px; padding-bottom: 14px; border-bottom: 1px dashed #cbd5e1; page-break-inside: auto; }
   .print-note-meta { display: flex; gap: 20px; font-size: 13px; color: #475569; margin-bottom: 6px; padding-bottom: 3px; border-bottom: 1px solid #e2e8f0; }
@@ -642,7 +661,7 @@ export default function EmrDailyCoursePage() {
                   <div
                     className="m-0 my-1"
                     style={{ fontFamily: 'SimSun, 宋体, serif', fontSize: '13px', lineHeight: 1.7, color: '#1a202c' }}
-                    dangerouslySetInnerHTML={{ __html: renderEmrSectionsHtml(note.content) }}
+                    dangerouslySetInnerHTML={{ __html: note.content }}
                   />
                   <EmrSignatureBlock
                     signingDoctor={note.doctor}
@@ -696,7 +715,7 @@ export default function EmrDailyCoursePage() {
                       <div
                         className="text-sm text-slate-600 leading-relaxed"
                         style={{ fontFamily: 'SimSun, 宋体, serif' }}
-                        dangerouslySetInnerHTML={{ __html: renderEmrSectionsHtml(note.content) }}
+                        dangerouslySetInnerHTML={{ __html: note.content }}
                       />
                       <EmrSignatureBlock
                         signingDoctor={note.doctor}
@@ -773,25 +792,11 @@ export default function EmrDailyCoursePage() {
 
           {/* 正文编辑区 */}
           <div style={{ marginTop: '8px' }}>
-            <Textarea
-              value={editorContent}
-              onChange={(e) => setEditorContent(e.target.value)}
-              placeholder="请输入病程记录内容..."
-              style={{
-                width: '100%',
-                minHeight: '420px',
-                fontFamily: 'SimSun, 宋体, serif',
-                fontSize: '14px',
-                lineHeight: 1.8,
-                color: '#000',
-                border: '1px solid #e2e8f0',
-                borderRadius: '4px',
-                padding: '8px 10px',
-                resize: 'vertical',
-                background: '#fff',
-                whiteSpace: 'pre-wrap',
-                boxSizing: 'border-box',
-              }}
+            <RichTextEditor
+              value={editorContentHtml}
+              onChange={setEditorContentHtml}
+              minHeight="420px"
+              showTitleBar={false}
             />
           </div>
 

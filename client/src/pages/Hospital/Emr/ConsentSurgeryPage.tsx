@@ -9,6 +9,7 @@ import { useNavigate } from 'react-router-dom';
 import { getPatientNoLabel, formatPatientLine } from '@client/src/utils/patient-info';
 import { isMockName } from '@client/src/utils/patient-sanitize';
 import { toast } from 'sonner';
+import RichTextEditor from '@client/src/components/rich-text-editor/RichTextEditor';
 import {
   printFromDom,
   exportImageFromDom,
@@ -92,6 +93,41 @@ const SURGERY_RISKS = [
 ];
 
 const FULL_WIDTH_SPACES = '\u3000\u3000\u3000\u3000\u3000';
+
+function plainTextToHtml(text: string): string {
+  if (!text) return '<p><br></p>';
+  return text.split('\n').map((line: string) => `<p>${line || '&nbsp;'}</p>`).join('');
+}
+
+const DEFAULT_BODY_TEXT = `术前诊断：
+
+拟行手术：
+
+手术分级：
+
+拟行麻醉方式：
+
+一、手术风险及可能发生的并发症
+1. 麻醉意外（药物过敏、呼吸心跳骤停等）
+2. 术中出血、大出血，必要时需输血
+3. 损伤周围组织、器官（血管、神经、脏器等）
+4. 术后感染（切口感染、肺部感染、败血症等）
+5. 心脑血管意外（心肌梗死、脑梗塞、脑出血等）
+6. 深静脉血栓形成、肺栓塞
+7. 手术失败、效果不理想，需二次手术
+8. 术后疼痛、恶心呕吐等不适反应
+9. 切口愈合不良、疤痕增生
+10. 重要脏器功能衰竭（心、肺、肝、肾等）
+11. 术中及术后病情突变，危及生命
+12. 其他不可预见的并发症和意外
+
+二、替代治疗方案
+
+  除手术治疗外，还存在保守治疗、药物治疗等其他替代方案。医师已向我充分告知各种治疗方案的优缺点及风险。
+
+三、患者/家属意见
+
+  我已详细了解上述病情、手术方案、麻醉方式、手术风险及替代治疗方案。经慎重考虑，我同意接受手术治疗。我理解手术过程中可能出现各种情况，如遇紧急情况或术前未预料到的情况，我授权医生根据具体情况调整手术方案。我愿意承担相应的风险和后果。`;
 
 interface DiagnosisOption {
   key: string;
@@ -268,6 +304,70 @@ export default function ConsentSurgeryPage() {
   const [seniorDoctorName, setSeniorDoctorName] = useState('乐清');
   const [seniorDoctorSigned, setSeniorDoctorSigned] = useState(false);
 
+  const [bodyHtml, setBodyHtml] = useState<string>(() => {
+    if (typeof window === 'undefined') return plainTextToHtml(DEFAULT_BODY_TEXT);
+    try {
+      const saved = localStorage.getItem('consent_surgery_data');
+      if (saved) {
+        const data = JSON.parse(saved);
+        if (data.bodyHtml) return data.bodyHtml;
+        // 从旧数据拼接正文
+        if (data.otherRisks || data.alternative || data.surgeries?.length || data.preDiagnosisItems?.length) {
+          const lines: string[] = [];
+          if (data.preDiagnosisItems?.length) {
+            const diagNames = (data.preDiagnosisItems as DiagnosisOption[])
+              .map((d: DiagnosisOption) => d.name)
+              .join('、');
+            lines.push('术前诊断：');
+            lines.push(diagNames);
+          } else {
+            lines.push('术前诊断：');
+          }
+          lines.push('');
+          if (data.surgeries?.length) {
+            const surgeryNames = (data.surgeries as string[]).filter((s: string) => s).join('、');
+            lines.push(`拟行手术：${surgeryNames}`);
+          } else {
+            lines.push('拟行手术：');
+          }
+          lines.push('');
+          lines.push(`手术分级：${data.surgeryGrade || ''}`);
+          lines.push('');
+          lines.push(`拟行麻醉方式：${data.anesthesia || ''}`);
+          lines.push('');
+          lines.push('一、手术风险及可能发生的并发症');
+          if (data.selectedRisks?.length) {
+            const risks = (data.selectedRisks as string[])
+              .map((id: string) => SURGERY_RISKS.find((r) => r.id === id)?.name)
+              .filter(Boolean) as string[];
+            risks.forEach((r: string, i: number) => {
+              lines.push(`${i + 1}. ${r}`);
+            });
+          } else {
+            SURGERY_RISKS.forEach((r, i) => {
+              lines.push(`${i + 1}. ${r.name}`);
+            });
+          }
+          if (data.otherRisks) {
+            lines.push(`${(data.selectedRisks?.length || SURGERY_RISKS.length) + 1}. ${data.otherRisks}`);
+          }
+          lines.push('');
+          lines.push('二、替代治疗方案');
+          lines.push(data.alternative || '除手术治疗外，还存在保守治疗、药物治疗等其他替代方案。');
+          lines.push('');
+          lines.push('三、患者/家属意见');
+          lines.push(data.consentOpinion === 'disagree'
+            ? '我已详细了解上述病情、手术方案、麻醉方式、手术风险及替代治疗方案。经慎重考虑，我不同意接受手术治疗。'
+            : '我已详细了解上述病情、手术方案、麻醉方式、手术风险及替代治疗方案。经慎重考虑，我同意接受手术治疗。我理解手术过程中可能出现各种情况，如遇紧急情况或术前未预料到的情况，我授权医生根据具体情况调整手术方案。我愿意承担相应的风险和后果。');
+          return plainTextToHtml(lines.join('\n'));
+        }
+      }
+    } catch {
+      // ignore
+    }
+    return plainTextToHtml(DEFAULT_BODY_TEXT);
+  });
+
   const SIGNATURE_RELATIONS = [
     '本人', '配偶', '父母', '子女', '兄弟姐妹',
     '祖父母', '外祖父母', '孙辈', '其他亲属',
@@ -327,12 +427,13 @@ export default function ConsentSurgeryPage() {
         familyRelation,
         familySignDate,
         consentDate,
-      surgeonName,
+        surgeonName,
       doctorSigned,
       seniorDoctorName,
       seniorDoctorSigned,
       preDiagnosisItems,
       customDiagnoses,
+      bodyHtml,
     };
     try {
       localStorage.setItem('consent_surgery_data', JSON.stringify(data));
@@ -344,7 +445,7 @@ export default function ConsentSurgeryPage() {
     surgeries, surgeryGrade, surgeryIcd9, anesthesia, selectedRisks, otherRisks,
     alternative, consentOpinion, patientSignature, familySignature, familyRelation,
     familySignDate, consentDate, surgeonName, doctorSigned, seniorDoctorName, seniorDoctorSigned,
-    preDiagnosisItems, customDiagnoses,
+    preDiagnosisItems, customDiagnoses, bodyHtml,
   ]);
 
   const surgeryDisplayText = formatSurgeriesList(surgeries);
@@ -738,7 +839,7 @@ export default function ConsentSurgeryPage() {
         alternative, consentOpinion, patientSignature, patientSigUrl, familySignature, familySigUrl, familyRelation,
         familySignDate,
         consentDate, surgeonName, doctorSigned, seniorDoctorName, seniorDoctorSigned,
-        preDiagnosisItems, customDiagnoses,
+        preDiagnosisItems, customDiagnoses, bodyHtml,
       };
       localStorage.setItem('consent_surgery_data', JSON.stringify(data));
       toast.success('手术同意书已保存至本地');
@@ -913,227 +1014,14 @@ export default function ConsentSurgeryPage() {
           </div>
         </div>
 
-              {/* 术前诊断 */}
+              {/* 正文富文本编辑区 */}
               <div className="mb-5">
-                <BilingualTitle cn="术前诊断" level={2} align="left" />
-                <div className="print:hidden">
-                  <SearchableSelect<DiagnosisOption>
-                    items={allDiagnosisOptions}
-                    value={preDiagnosisItems.map((it: DiagnosisOption) => it.key)}
-                    onChange={(items: DiagnosisOption | DiagnosisOption[]) => {
-                      setPreDiagnosisItems(Array.isArray(items) ? items : [items]);
-                    }}
-                    searchKeys={['name', 'code']}
-                    labelKey="name"
-                    valueKey="key"
-                    subLabelKey="code"
-                    placeholder="搜索诊断名称或ICD编码，如：高血压、糖尿病、I10、E11"
-                    multiple
-                    showChips
-                    allowCreate
-                    onCreate={(keyword: string) => {
-                      const newItem: DiagnosisOption = {
-                        key: `custom-${Date.now()}-${keyword}`,
-                        name: keyword,
-                        code: '',
-                      };
-                      setCustomDiagnoses((prev: DiagnosisOption[]) => [...prev, newItem]);
-                      setPreDiagnosisItems((prev: DiagnosisOption[]) => [...prev, newItem]);
-                    }}
-                    renderItem={(item: DiagnosisOption, _selected: boolean) => (
-                      <span className="text-sm font-medium text-slate-800 line-clamp-2 leading-snug">
-                        {item.name}
-                      </span>
-                    )}
-                  />
-                </div>
-                <div className="hidden print:block text-sm text-slate-800 min-h-[24px] leading-relaxed">
-                  {preDiagnosisItems.length > 0 ? (
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 24px', lineHeight: '1.8' }}>
-                      {mergeDiagnosisSubcategories(preDiagnosisItems).map((d: DiagnosisOption, i: number) => (
-                        <div key={d.key} style={{ flex: '1 1 calc(50% - 12px)', minWidth: 0 }}>
-                          {i + 1}. {formatDiagnosisDualCode(d.name, d.code, lookupIcd11ByName(d.name))}
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    FULL_WIDTH_SPACES
-                  )}
-                </div>
-              </div>
-
-              {/* 拟施手术 */}
-              <div className="mb-5">
-                <BilingualTitle cn="拟施手术名称" level={2} align="left" />
-                <div className="space-y-2">
-                  {surgeries.map((surgery: string, index: number) => (
-                    <div key={index} className="flex items-center gap-2">
-                      <Input
-                        value={surgery}
-                        onChange={(e) => handleSurgeryChange(index, e.target.value)}
-                        onFocus={() => {
-                          setSurgeryPickerTargetIndex(index);
-                          setSurgeryPickerOpen(true);
-                        }}
-                        onClick={() => {
-                          setSurgeryPickerTargetIndex(index);
-                          setSurgeryPickerOpen(true);
-                        }}
-                        className="text-sm cursor-pointer flex-1"
-                        placeholder="点击选择手术名称"
-                        readOnly
-                      />
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => handleRemoveSurgery(index)}
-                        disabled={surgeries.length <= 1}
-                        className="h-9 w-9 flex-shrink-0"
-                        aria-label="删除手术"
-                      >
-                        <X className="w-4 h-4" />
-                      </Button>
-                    </div>
-                  ))}
-                </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={handleAddSurgery}
-                  className="mt-2 text-xs"
-                >
-                  <Plus className="w-3.5 h-3.5 mr-1" />
-                  添加手术
-                </Button>
-
-              </div>
-              <div className="hidden print:block text-sm text-slate-800 p-2 border-b border-slate-200 mb-5">
-                {surgeryDisplayText || '__________'}
-              </div>
-
-              {/* 手术分级 */}
-              <div className="mb-5">
-                <BilingualTitle cn="手术分级" level={2} align="left" />
-                <Select value={surgeryGrade} onValueChange={setSurgeryGrade}>
-                  <SelectTrigger className="text-sm">
-                    <SelectValue placeholder="请选择手术分级" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="一级手术">一级手术</SelectItem>
-                    <SelectItem value="二级手术">二级手术</SelectItem>
-                    <SelectItem value="三级手术">三级手术</SelectItem>
-                    <SelectItem value="四级手术">四级手术</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              {/* 麻醉方式 */}
-              <div className="mb-5">
-                <BilingualTitle cn="麻醉方式" level={2} align="left" />
-                <Select value={anesthesia} onValueChange={setAnesthesia}>
-                  <SelectTrigger className="text-sm">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="全身麻醉">全身麻醉</SelectItem>
-                    <SelectItem value="椎管内麻醉">椎管内麻醉</SelectItem>
-                    <SelectItem value="神经阻滞麻醉">神经阻滞麻醉</SelectItem>
-                    <SelectItem value="局部麻醉">局部麻醉</SelectItem>
-                    <SelectItem value="MAC 麻醉">MAC 麻醉</SelectItem>
-                    <SelectItem value="腰麻">腰麻</SelectItem>
-                    <SelectItem value="硬膜外麻醉">硬膜外麻醉</SelectItem>
-                    <SelectItem value="腰硬联合麻醉">腰硬联合麻醉</SelectItem>
-                    <SelectItem value="其他">其他</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              {/* 手术风险 */}
-              <div className="mb-5">
-                <BilingualTitle cn="手术风险及可能发生的并发症" level={2} align="left" />
-                <p className="text-xs text-slate-500 mb-3 text-left">
-                  医生已向我详细告知以下手术风险，我已充分理解：
-                </p>
-                <div className="border border-slate-200 rounded-lg p-4 bg-amber-50/30 space-y-2">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    {SURGERY_RISKS.map((risk) => (
-                      <div key={risk.id} className="flex items-start gap-2">
-                        <Checkbox
-                          id={risk.id}
-                          checked={selectedRisks.includes(risk.id)}
-                          onCheckedChange={() => toggleRisk(risk.id)}
-                          className="mt-0.5"
-                        />
-                        <label
-                          htmlFor={risk.id}
-                          className="text-sm text-slate-700 cursor-pointer leading-tight"
-                        >
-                          {risk.name}
-                        </label>
-                      </div>
-                    ))}
-                  </div>
-                  <div className="pt-2 border-t border-amber-200/50">
-                    <label className="text-sm text-slate-600 mb-1 block">其他风险（请补充）</label>
-                    <div
-                      contentEditable
-                      suppressContentEditableWarning
-                      onBlur={(e) => setOtherRisks(e.currentTarget.innerText)}
-                      className="min-h-[60px] p-2 rounded border border-dashed border-slate-300 focus:border-blue-500 focus:outline-none text-sm text-slate-800"
-                      style={{ whiteSpace: 'pre-wrap', lineHeight: 1.8 }}
-                    >
-                      {otherRisks}
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* 替代治疗方案 */}
-              <div className="mb-5">
-                <BilingualTitle cn="替代治疗方案" level={2} align="left" />
-                <div
-                  contentEditable
-                  suppressContentEditableWarning
-                  onBlur={(e) => setAlternative(e.currentTarget.innerText)}
-                  className="min-h-[80px] p-2 rounded border border-dashed border-slate-300 focus:border-blue-500 focus:outline-none text-sm text-slate-800"
-                  style={{ whiteSpace: 'pre-wrap', lineHeight: 1.8 }}
-                >
-                  {alternative}
-                </div>
-              </div>
-
-              {/* 患者/家属意见 */}
-              <div className="mb-5">
-                <BilingualTitle cn="患者/家属意见" level={2} align="left" />
-                <div className="border border-slate-200 rounded-lg p-4 bg-blue-50/30">
-                  <p className="text-sm text-slate-700 mb-3 leading-relaxed text-left">
-                    我已详细了解上述病情、手术方案、麻醉方式、手术风险及替代治疗方案。
-                    经慎重考虑，我<span className="font-bold text-blue-600">（同意 / 不同意）</span>接受手术治疗。
-                    我理解手术过程中可能出现各种情况，如遇紧急情况或术前未预料到的情况，
-                    我授权医生根据具体情况调整手术方案。我愿意承担相应的风险和后果。
-                  </p>
-                  <RadioGroup
-                    value={consentOpinion}
-                    onValueChange={(v) => setConsentOpinion(v as typeof consentOpinion)}
-                    className="flex gap-4 sm:gap-6 flex-wrap"
-                  >
-                    <div className="flex items-center gap-2">
-                      <RadioGroupItem value="agree" id="agree" />
-                      <Label htmlFor="agree" className="text-sm font-medium text-emerald-600 cursor-pointer">
-                        <CheckCircle className="w-4 h-4 inline mr-1" />
-                        同意手术
-                      </Label>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <RadioGroupItem value="disagree" id="disagree" />
-                      <Label htmlFor="disagree" className="text-sm font-medium text-red-600 cursor-pointer">
-                        不同意手术
-                      </Label>
-                    </div>
-                  </RadioGroup>
-                </div>
+                <RichTextEditor
+                  value={bodyHtml}
+                  onChange={setBodyHtml}
+                  minHeight="400px"
+                  showTitleBar={false}
+                />
               </div>
 
                {/* 签字区 */}
@@ -1357,104 +1245,18 @@ export default function ConsentSurgeryPage() {
           </div>
         </div>
 
-        {/* 术前诊断 */}
-        <div style={{ margin: '6px 0' }}>
-          <span style={{ fontWeight: 'bold' }}>术前诊断：</span>
-        </div>
-        {mergeDiagnosisSubcategories(preDiagnosisItems).length > 0 ? (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 24px', lineHeight: 1.8, marginBottom: '12px' }}>
-            {mergeDiagnosisSubcategories(preDiagnosisItems).map((d: DiagnosisOption, i: number) => (
-              <div key={d.key} style={{ flex: '1 1 calc(50% - 12px)', minWidth: 0 }}>
-                {i + 1}. {formatDiagnosisDualCode(d.name, d.code, lookupIcd11ByName(d.name))}
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div style={{ marginBottom: '12px' }}>—</div>
-        )}
-
-        <div style={{ margin: '6px 0' }}>
-          <span style={{ fontWeight: 'bold' }}>拟行手术：</span>
-          {surgeryDisplayText || '—'}
-        </div>
-        <div style={{ margin: '6px 0' }}>
-          <span style={{ fontWeight: 'bold' }}>手术分级：</span>
-          {surgeryGrade || '—'}
-        </div>
-        <div style={{ margin: '6px 0' }}>
-          <span style={{ fontWeight: 'bold' }}>麻醉方式：</span>
-          {anesthesia || '—'}
-        </div>
-
-        {/* 风险 */}
+        {/* 正文 */}
         <div
           style={{
-            fontWeight: 'bold',
-            fontSize: '16px',
-            margin: '16px 0 8px',
-            borderBottom: '1px solid #ccc',
-            paddingBottom: '4px',
-          }}
-        >
-          手术风险及可能发生的并发症
-        </div>
-        <ul
-          style={{
-            margin: '8px 0',
-            paddingLeft: '20px',
-            columnCount: 2,
-            columnGap: '24px',
+            fontFamily: '"SimSun", "宋体", serif',
+            fontSize: '14px',
+            lineHeight: 1.9,
+            color: '#000',
+            margin: '12px 0',
             textAlign: 'left',
           }}
-        >
-          {selectedRisks.length > 0
-            ? selectedRisks.map((id: string) => {
-                const risk = SURGERY_RISKS.find((o) => o.id === id);
-                return risk ? (
-                  <li key={id} style={{ margin: '4px 0', breakInside: 'avoid' }}>
-                    {risk.name}
-                  </li>
-                ) : null;
-              })
-            : null}
-          {otherRisks && (
-            <li style={{ margin: '4px 0', breakInside: 'avoid' }}>{otherRisks}</li>
-          )}
-        </ul>
-
-        {/* 替代方案 */}
-        <div
-          style={{
-            fontWeight: 'bold',
-            fontSize: '16px',
-            margin: '16px 0 8px',
-            borderBottom: '1px solid #ccc',
-            paddingBottom: '4px',
-          }}
-        >
-          替代治疗方案
-        </div>
-        <div style={{ whiteSpace: 'pre-wrap', textAlign: 'left' }}>
-          {alternative || '药物保守治疗、介入治疗等，具体根据病情选择'}
-        </div>
-
-        {/* 意见 */}
-        <div
-          style={{
-            fontWeight: 'bold',
-            fontSize: '16px',
-            margin: '16px 0 8px',
-            borderBottom: '1px solid #ccc',
-            paddingBottom: '4px',
-          }}
-        >
-          患者/家属意见
-        </div>
-        <div style={{ textAlign: 'left' }}>
-          {consentOpinion === 'agree'
-            ? '我已详细阅读并理解以上内容，自愿同意手术。'
-            : '我已详细阅读并理解以上内容，不同意手术。'}
-        </div>
+          dangerouslySetInnerHTML={{ __html: bodyHtml }}
+        />
 
         {/* 签字区 */}
         <div

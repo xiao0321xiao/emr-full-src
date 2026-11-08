@@ -37,7 +37,6 @@ import {
   SelectItem,
 } from '@client/src/components/ui/select';
 import { PatientSelect } from '@client/src/components/selectors';
-import { Textarea } from '@client/src/components/ui/textarea';
 import { Label } from '@client/src/components/ui/label';
 import {
   Dialog,
@@ -52,6 +51,7 @@ import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import { A4DocumentDialog } from '@client/src/components/A4DocumentDialog';
+import RichTextEditor from '@client/src/components/rich-text-editor/RichTextEditor';
 
 interface DocItem {
   id: string;
@@ -85,6 +85,21 @@ const MOCK_TEMPLATES: TemplateItem[] = [
   { id: 'T008', name: '导管滑脱风险评估', category: '评估单' },
   { id: 'T009', name: '健康教育记录单', category: '健康教育' },
 ];
+
+function plainTextToHtml(text: string): string {
+  if (!text) return '<p><br></p>';
+  return text.split('\n').map((line: string) => `<p>${line || '&nbsp;'}</p>`).join('');
+}
+
+function isHtml(text: string): boolean {
+  return /^<p[> ]/i.test(text?.trim() || '');
+}
+
+function isEmptyHtml(html: string): boolean {
+  if (!html) return true;
+  const stripped = html.replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').trim();
+  return stripped.length === 0;
+}
 
 export default function NursingDocPage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
@@ -121,7 +136,7 @@ export default function NursingDocPage() {
   const openNewEditor = (typeName?: string) => {
     setEditingDoc(null);
     setSelectedType(typeName || '一般护理记录单');
-    setDocContent('');
+    setDocContent('<p><br></p>');
     setSelectedPatient('');
     setShowEditor(true);
   };
@@ -134,7 +149,7 @@ export default function NursingDocPage() {
   const openEditDialog = (doc: DocItem) => {
     setEditingDoc(doc);
     setSelectedType(doc.type);
-    setDocContent(doc.content);
+    setDocContent(isHtml(doc.content) ? doc.content : plainTextToHtml(doc.content));
     setSelectedPatient(doc.patient);
     setShowEditor(true);
   };
@@ -168,7 +183,7 @@ export default function NursingDocPage() {
   };
 
   const handleSubmit = () => {
-    if (!docContent.trim()) {
+    if (isEmptyHtml(docContent)) {
       toast.error('请填写护理记录内容');
       return;
     }
@@ -465,11 +480,11 @@ export default function NursingDocPage() {
               <h4 className="text-sm font-bold text-slate-700 mb-2 border-l-4 border-amber-500 pl-2">
                 护理记录内容
               </h4>
-              <Textarea
-                className="min-h-[150px] text-sm leading-relaxed resize-y"
-                placeholder="请书写护理记录..."
+              <RichTextEditor
                 value={docContent}
-                onChange={(e) => setDocContent(e.target.value)}
+                onChange={setDocContent}
+                minHeight="200px"
+                showTitleBar={false}
               />
             </div>
 
@@ -584,11 +599,8 @@ export default function NursingDocPage() {
     const bed = escapeHtml(viewDoc.bed || '—');
     const nurse = escapeHtml(viewDoc.nurse || '—');
     const time = escapeHtml(viewDoc.time || '—');
-    const content = viewDoc.content
-      ? escapeHtml(viewDoc.content)
-          .split('\n')
-          .map((line: string) => `<p style="margin:0 0 8px 0;text-indent:2em;">${line || '&nbsp;'}</p>`)
-          .join('')
+    const content = viewDoc.content && !isEmptyHtml(viewDoc.content)
+      ? viewDoc.content
       : '<p style="color:#94a3b8;text-indent:2em;">暂无记录内容</p>';
     const nurseSig = getSignatureByName(viewDoc.nurse || '', 'nurse');
     const showNurseSig = Boolean(viewDoc.nurse && nurseSig);
