@@ -8,6 +8,14 @@ export interface EmailLetterData {
   actionUrl?: string;
   footerNote?: string;
   sendTime?: string;
+  weather?: { temp: string; desc: string; icon: string };
+  subtitle?: string;
+  attachments?: Array<{ name: string; size: string; url?: string }>;
+  stats?: Array<{ label: string; value: string; color: string }>;
+  bottomButtonText?: string;
+  bottomButtonUrl?: string;
+  hospitalCnName?: string;
+  hospitalEnName?: string;
 }
 
 import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
@@ -25,36 +33,162 @@ export function buildEmailLetterHtml(data: EmailLetterData): string {
     actionUrl,
     footerNote,
     sendTime,
+    weather,
+    subtitle,
+    attachments,
+    stats,
+    bottomButtonText,
+    bottomButtonUrl,
+    hospitalCnName,
+    hospitalEnName,
   } = data;
 
+  const cnName = hospitalCnName || HOSPITAL_CN_NAME;
+  const enName = hospitalEnName || HOSPITAL_EN_NAME;
+  const footerNoteText = footerNote || '本邮件由系统自动发送，请勿直接回复。';
+
+  // 正文段落
   const paragraphsHtml = bodyParagraphs
-    .map((p) => `<p style="margin: 0 0 16px 0; line-height: 1.8; color: #374151; font-size: 15px;">${p}</p>`)
+    .map(
+      (p: string) =>
+        `<p style="margin: 0 0 14px 0; line-height: 1.8; color: #374151; font-size: 15px;">${p}</p>`,
+    )
     .join('');
 
+  // 信息行 — 卡片式，左侧彩色 accent 条
   const infoRowsHtml = infoRows
     .map(
-      (row) => `
+      (row: { label: string; value: string }) => `
         <tr>
-          <td style="padding: 10px 16px; background-color: #f9fafb; border-bottom: 1px solid #e5e7eb; color: #6b7280; font-size: 14px; width: 140px; white-space: nowrap;">${row.label}</td>
-          <td style="padding: 10px 16px; border-bottom: 1px solid #e5e7eb; color: #1f2937; font-size: 14px; font-weight: 500;">${row.value}</td>
+          <td style="padding: 0;">
+            <table width="100%" cellpadding="0" cellspacing="0" style="background: #f7fafc; border-radius: 8px; overflow: hidden; border-left: 3px solid #2b6cb0;">
+              <tr>
+                <td style="padding: 12px 18px; color: #6b7280; font-size: 14px; width: 150px; white-space: nowrap; font-weight: 500; vertical-align: middle;">${row.label}</td>
+                <td style="padding: 12px 18px; color: #1f2937; font-size: 14px; font-weight: 600; text-align: right; vertical-align: middle;">${row.value}</td>
+              </tr>
+            </table>
+          </td>
         </tr>
+        <tr><td height="8"></td></tr>
       `,
     )
     .join('');
 
-  const actionHtml = actionText
-    ? `
-        <div style="margin: 24px 0; padding: 16px 20px; background-color: #eff6ff; border-left: 4px solid #2b6cb0; border-radius: 0 8px 8px 0;">
-          <p style="margin: 0; color: #1e40af; font-size: 14px; font-weight: 500;">
-            ${actionUrl
-              ? `<a href="${actionUrl}" style="color: #2b6cb0; text-decoration: underline;">${actionText}</a>`
-              : actionText}
-          </p>
-        </div>
-      `
+  // 天气卡片（放在问候栏右侧）
+  const weatherTd = weather
+    ? `<td align="right" style="vertical-align: middle;">
+         <table cellpadding="0" cellspacing="0" style="background: #ffffff; border-radius: 10px; padding: 8px 14px; box-shadow: 0 1px 3px rgba(0,0,0,0.06);">
+           <tr>
+             <td style="font-size: 22px; padding-right: 10px; vertical-align: middle; line-height: 1;">${weather.icon}</td>
+             <td style="vertical-align: middle;">
+               <div style="font-size: 16px; font-weight: 700; color: #1f2937; line-height: 1.2;">${weather.temp}</div>
+               <div style="font-size: 12px; color: #718096; line-height: 1.2; margin-top: 3px;">${weather.desc}</div>
+             </td>
+           </tr>
+         </table>
+       </td>`
     : '';
 
-  const footerNoteText = footerNote || '本邮件由系统自动发送，请勿直接回复。';
+  // Section 5: 通知横幅（蓝底渐变）
+  const actionBannerRow = actionText
+    ? `<tr>
+         <td style="padding: 4px 40px 0 40px;">
+           <table width="100%" cellpadding="0" cellspacing="0" style="background: linear-gradient(135deg, #2b6cb0 0%, #2c5282 100%); border-radius: 10px; overflow: hidden;">
+             <tr>
+               <td style="padding: 18px 24px; vertical-align: middle;">
+                 <table width="100%" cellpadding="0" cellspacing="0">
+                   <tr>
+                     <td style="vertical-align: middle;">
+                       <div style="font-size: 15px; color: #ffffff; font-weight: 600; line-height: 1.5;">
+                         <span style="margin-right: 8px; font-size: 18px;">📢</span>${actionText}
+                       </div>
+                     </td>
+                     ${actionUrl
+                       ? `<td align="right" style="vertical-align: middle; white-space: nowrap; padding-left: 16px;">
+                            <a href="${actionUrl}" style="display: inline-block; background: #ffffff; color: #2b6cb0; text-decoration: none; padding: 8px 22px; border-radius: 20px; font-size: 13px; font-weight: 700;">查看详情</a>
+                          </td>`
+                       : ''}
+                   </tr>
+                 </table>
+               </td>
+             </tr>
+           </table>
+         </td>
+       </tr>`
+    : '';
+
+  // Section 6: 附件区
+  const attachmentsRow =
+    attachments && attachments.length > 0
+      ? `<tr>
+           <td style="padding: 20px 40px 0 40px;">
+             <div style="font-size: 16px; font-weight: 700; color: #1f2937; margin-bottom: 12px;">📎 附件下载</div>
+             <table width="100%" cellpadding="0" cellspacing="0">
+               ${attachments
+                 .map(
+                   (att: { name: string; size: string; url?: string }) => `
+                     <tr>
+                       <td style="padding: 0; background: #f7fafc; border-radius: 8px;">
+                         <table width="100%" cellpadding="0" cellspacing="0">
+                           <tr>
+                             <td style="padding: 12px 14px; font-size: 20px; vertical-align: middle; line-height: 1;">📄</td>
+                             <td style="padding: 12px 0; vertical-align: middle;">
+                               <div style="font-size: 14px; font-weight: 600; color: #1f2937; line-height: 1.3;">${att.name}</div>
+                               <div style="font-size: 12px; color: #a0aec0; margin-top: 3px;">${att.size}</div>
+                             </td>
+                             ${att.url
+                               ? `<td style="padding: 12px 16px; vertical-align: middle; white-space: nowrap;">
+                                    <a href="${att.url}" style="display: inline-block; background: #2b6cb0; color: #ffffff; text-decoration: none; padding: 6px 18px; border-radius: 16px; font-size: 12px; font-weight: 600;">下载</a>
+                                  </td>`
+                               : ''}
+                           </tr>
+                         </table>
+                       </td>
+                     </tr>
+                     <tr><td height="8"></td></tr>
+                   `,
+                 )
+                 .join('')}
+             </table>
+           </td>
+         </tr>`
+      : '';
+
+  // Section 7: 统计卡片
+  const statsRow =
+    stats && stats.length > 0
+      ? `<tr>
+           <td style="padding: 20px 40px 0 40px;">
+             <table width="100%" cellpadding="0" cellspacing="0">
+               <tr>
+                 ${stats
+                   .map(
+                     (s: { label: string; value: string; color: string }, idx: number) =>
+                       `${idx > 0 ? '<td width="12"></td>' : ''}
+                        <td style="vertical-align: top;">
+                          <table width="100%" cellpadding="0" cellspacing="0" style="background: #ffffff; border-radius: 10px; box-shadow: 0 1px 4px rgba(0,0,0,0.07); overflow: hidden;">
+                            <tr><td style="height: 4px; background: ${s.color}; font-size: 0; line-height: 0;">&nbsp;</td></tr>
+                            <tr><td style="padding: 16px 12px; text-align: center;">
+                              <div style="font-size: 26px; font-weight: 800; color: ${s.color}; line-height: 1.2;">${s.value}</div>
+                              <div style="font-size: 13px; color: #718096; margin-top: 6px; font-weight: 500;">${s.label}</div>
+                            </td></tr>
+                          </table>
+                        </td>`,
+                   )
+                   .join('')}
+               </tr>
+             </table>
+           </td>
+         </tr>`
+      : '';
+
+  // 底部右侧操作按钮
+  const bottomButtonTd =
+    bottomButtonText && bottomButtonUrl
+      ? `<td align="right" style="vertical-align: middle;">
+           <a href="${bottomButtonUrl}" style="display: inline-block; background: linear-gradient(135deg, #2b6cb0 0%, #38a169 100%); color: #ffffff; text-decoration: none; padding: 10px 30px; border-radius: 24px; font-size: 14px; font-weight: 700; box-shadow: 0 2px 8px rgba(43, 108, 176, 0.3);">${bottomButtonText}</a>
+         </td>`
+      : '';
 
   return `
     <!DOCTYPE html>
@@ -64,52 +198,121 @@ export function buildEmailLetterHtml(data: EmailLetterData): string {
       <meta name="viewport" content="width=device-width, initial-scale=1.0" />
       <title>${title}</title>
     </head>
-    <body style="margin: 0; padding: 0; background-color: #f3f4f6; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;">
-      <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #f3f4f6; padding: 24px 0;">
+    <body style="margin: 0; padding: 0; background-color: #f0f4f8; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;">
+      <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #f0f4f8; padding: 32px 0;">
         <tr>
           <td align="center">
-            <table width="680" cellpadding="0" cellspacing="0" style="background-color: #ffffff; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); overflow: hidden;">
-              <!-- 品牌条 -->
+            <table width="800" cellpadding="0" cellspacing="0" style="background-color: #ffffff; border-radius: 12px; box-shadow: 0 4px 24px rgba(0,0,0,0.08); overflow: hidden;">
+
+              <!-- ===== Section 1: 顶部医院名区（蓝条） ===== -->
               <tr>
                 <td style="background: linear-gradient(135deg, #2b6cb0 0%, #2c5282 100%); padding: 20px 32px;">
                   <table width="100%" cellpadding="0" cellspacing="0">
                     <tr>
-                      <td>
-                        <div style="color: #ffffff; font-size: 18px; font-weight: 600; margin: 0;">${HOSPITAL_CN_NAME}</div>
-                        <div style="color: rgba(255,255,255,0.7); font-size: 11px; letter-spacing: 1px; margin-top: 2px;">${HOSPITAL_EN_NAME}</div>
+                      <td style="vertical-align: middle;">
+                        <table cellpadding="0" cellspacing="0">
+                          <tr>
+                            <td style="vertical-align: middle; padding-right: 14px;">
+                              <!-- 院徽：红色圆形 + 白色"医"字 -->
+                              <div style="width: 44px; height: 44px; border-radius: 50%; background: #c53030; color: #ffffff; font-size: 22px; font-weight: bold; text-align: center; line-height: 44px; font-family: SimSun, '宋体', 'Songti SC', serif;">医</div>
+                            </td>
+                            <td style="vertical-align: middle;">
+                              <div style="color: #ffffff; font-size: 20px; font-weight: 700; line-height: 1.2;">${cnName}</div>
+                              <div style="color: rgba(255,255,255,0.6); font-size: 12px; letter-spacing: 0.5px; margin-top: 4px; font-family: 'Courier New', Courier, monospace;">${enName}</div>
+                            </td>
+                          </tr>
+                        </table>
+                      </td>
+                      <td align="right" style="vertical-align: middle;">
+                        <!-- 装饰性医院建筑剪影（纯 CSS table 绘制） -->
+                        <table cellpadding="0" cellspacing="0" align="right" style="opacity: 0.18;">
+                          <tr>
+                            <td width="14"></td>
+                            <td width="22" align="center" style="color: #ffffff; font-size: 14px; font-weight: bold; line-height: 1; padding-bottom: 2px;">+</td>
+                            <td width="14"></td>
+                          </tr>
+                          <tr valign="bottom">
+                            <td width="14" height="24" style="background: #ffffff; border-radius: 2px 2px 0 0;"></td>
+                            <td width="4"></td>
+                            <td width="22" height="44" style="background: #ffffff; border-radius: 2px 2px 0 0;"></td>
+                            <td width="4"></td>
+                            <td width="14" height="30" style="background: #ffffff; border-radius: 2px 2px 0 0;"></td>
+                          </tr>
+                        </table>
                       </td>
                     </tr>
                   </table>
                 </td>
               </tr>
-              <!-- 正文 -->
+
+              <!-- ===== Section 2: 问候与天气条 ===== -->
               <tr>
-                <td style="padding: 32px 40px 24px 40px;">
-                  <!-- 标题 -->
-                  <h1 style="margin: 0 0 24px 0; font-size: 20px; color: #1f2937; text-align: center; font-weight: 600;">${title}</h1>
-                  <!-- 称谓 -->
-                  <p style="margin: 0 0 16px 0; color: #1f2937; font-size: 16px; font-weight: 500;">${patientName}您好！</p>
-                  <!-- 正文段落 -->
-                  ${paragraphsHtml}
-                  <!-- 信息表 -->
-                  ${infoRows.length > 0 ? `
-                  <table width="100%" cellpadding="0" cellspacing="0" style="border: 1px solid #e5e7eb; border-radius: 6px; overflow: hidden; margin: 20px 0;">
-                    ${infoRowsHtml}
+                <td style="background-color: #f7fafc; padding: 16px 32px; border-bottom: 1px solid #e2e8f0;">
+                  <table width="100%" cellpadding="0" cellspacing="0">
+                    <tr>
+                      <td style="vertical-align: middle; color: #4a5568; font-size: 15px; font-weight: 500;">
+                        ${greeting}
+                      </td>
+                      ${weatherTd}
+                    </tr>
                   </table>
-                  ` : ''}
-                  <!-- 行动提示 -->
-                  ${actionHtml}
-                  <!-- 落款 -->
-                  <div style="margin-top: 32px; text-align: right; color: #4b5563;">
-                    <p style="margin: 0 0 4px 0; font-size: 15px; font-weight: 500;">${HOSPITAL_CN_NAME}</p>
-                    ${sendTime ? `<p style="margin: 0; font-size: 13px; color: #9ca3af;">${sendTime}</p>` : ''}
-                  </div>
                 </td>
               </tr>
-              <!-- 页脚 -->
+
+              <!-- ===== Section 3: 标题区 ===== -->
               <tr>
-                <td style="padding: 16px 40px 24px 40px; border-top: 1px solid #f3f4f6;">
-                  <p style="margin: 0; font-size: 12px; color: #9ca3af; text-align: center;">${footerNoteText}</p>
+                <td style="padding: 30px 40px 16px 40px; background: #ffffff;">
+                  <h1 style="margin: 0; font-size: 22px; color: #1e3a5f; text-align: center; font-weight: 700; line-height: 1.4;">${title}</h1>
+                  ${subtitle ? `<p style="margin: 8px 0 0 0; font-size: 13px; color: #718096; text-align: center;">${subtitle}</p>` : ''}
+                </td>
+              </tr>
+
+              <!-- ===== Section 4: 正文相关板块 ===== -->
+              <tr>
+                <td style="padding: 8px 40px 20px 40px; background: #ffffff;">
+                  <!-- 称谓 -->
+                  <p style="margin: 0 0 16px 0; color: #1f2937; font-size: 16px; font-weight: 600;">${patientName}您好！</p>
+                  <!-- 正文段落 -->
+                  ${paragraphsHtml}
+                  <!-- 信息表（卡片式） -->
+                  ${infoRows.length > 0
+                    ? `<table width="100%" cellpadding="0" cellspacing="0" style="margin: 16px 0 8px 0;">
+                         ${infoRowsHtml}
+                       </table>`
+                    : ''}
+                  <!-- 行动提示（兼容 buildExamRequestEmail 字符串替换） -->
+                  <!-- 行动提示 -->
+                </td>
+              </tr>
+
+              <!-- ===== Section 5: 通知横幅 ===== -->
+              ${actionBannerRow}
+
+              <!-- ===== Section 6: 附件区 ===== -->
+              ${attachmentsRow}
+
+              <!-- ===== Section 7: 统计/进度卡片区 ===== -->
+              ${statsRow}
+
+              <!-- ===== Section 8: 底部说明与操作按钮 ===== -->
+              <tr>
+                <td style="padding: 24px 40px 20px 40px; background: #ffffff;">
+                  <table width="100%" cellpadding="0" cellspacing="0">
+                    <tr>
+                      <td style="vertical-align: middle; color: #4a5568;">
+                        <p style="margin: 0 0 4px 0; font-size: 15px; font-weight: 600;">${cnName}</p>
+                        ${sendTime ? `<p style="margin: 0; font-size: 13px; color: #a0aec0;">${sendTime}</p>` : ''}
+                      </td>
+                      ${bottomButtonTd}
+                    </tr>
+                  </table>
+                </td>
+              </tr>
+
+              <!-- 底部版权/免责声明条 -->
+              <tr>
+                <td style="padding: 16px 40px; background: #f7fafc; border-top: 1px solid #e2e8f0;">
+                  <p style="margin: 0; font-size: 12px; color: #a0aec0; text-align: center; line-height: 1.6;">${footerNoteText}</p>
                 </td>
               </tr>
             </table>

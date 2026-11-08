@@ -27,8 +27,9 @@
 
 - 现象：pre-commit 跑 `npm run type:check:client` 时 JS heap out of memory
 - 根因：8GB沙箱中6700+模块的TypeScript类型检查需要4GB+堆内存
-- 修复：提交时用 `git commit --no-verify` 跳过pre-commit钩子
+- 修复：提交时用 `SKIP_GIT_HOOKS=1 git commit` 或 `git commit --no-verify` 跳过pre-commit钩子
 - 注意：发布构建环境内存更充足，发布本身不受影响
+- ⚠️ **禁止**同时跑多个高内存任务（lint+typecheck并发、NODE_OPTIONS=7GB并行多个），会触发沙箱整体OOM重启，所有进程被kill
 
 ## 项目约定
 
@@ -56,3 +57,11 @@
 - 页脚 `.a4-page-footer`：absolute bottom 8mm、居中、10px 灰色
 - 多页间距：24px
 - **禁止**内联 210mm 宽、蓝色边框、自定义 box-shadow
+
+### 导出通道架构要点
+
+- **print-pipeline.ts**：通用打印/导出工具集。cloneNode 深拷贝保留原 class，离屏容器用 `position:fixed;left:-9999px`（非 visibility:hidden），PDF 用 html2canvas 长图 + jsPDF 按 297mm 切页
+- **export-a4-image.ts**：行级分页导出 PNG。会强制给节点加 20mm padding，**若节点本身已有 `.a4-paper` 或 `data-no-export-padding` 则不加**，避免双层 padding 叠加
+- **clinic-print.tsx**：门诊病历专用。buildPrintHtml 生成同源 HTML + iframe 加载 + exportA4PagedImages
+- **DocFormPage 富文本模式**：直接对屏幕 `.a4-paper` DOM 截图，天然 1:1（注意选择器必须是 `.a4-paper` 而非 `.paper-page`）
+- PDF 分页空白页检测：剩余高度 < 页高 5% 时跳过该页

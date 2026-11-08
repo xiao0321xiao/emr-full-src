@@ -263,11 +263,11 @@ const AdminDashboardPage: React.FC = () => {
               <span className="hidden md:inline">患者管理</span>
             </button>
             <button
-              onClick={() => throttledNavigate('/admin/email/config')}
+              onClick={() => throttledNavigate('/hospital/email/config')}
                className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-xl hover:border-[#3182ce] transition-all whitespace-nowrap"
             >
               <Mail className="w-4 h-4" />
-              <span className="hidden md:inline">邮箱管理</span>
+              <span className="hidden md:inline">医院邮箱管理</span>
             </button>
             <button
               onClick={() => throttledNavigate('/admin/settings')}
