@@ -140,6 +140,7 @@ import { buildAdmissionCertEmail, buildExamRequestEmail, buildExamRequestPdfHtml
 import { generatePdfBase64FromHtml, formatFileSize } from '@client/src/utils/email-pdf';
 import { buildHospitalCertHtml } from '@client/src/components/HospitalCertificatePrint';
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
+import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
 import { sendEmail } from '@client/src/api/email';
 import type { SendEmailRequest, HospitalCertificate } from '@shared/api.interface';
 
@@ -2162,8 +2163,8 @@ export default function ClinicWorkstationPage() {
     const sectionLineStyle = 'border-bottom: 1px solid #000; min-height: 2.4em; width: 100%; display: block;';
     const templateHeaderHtml = buildPrintHeaderHtml({
       emblemUrl: new URL(nailongEmblem, window.location.href).href,
-      hospitalName: '乐康医院',
-      hospitalEn: 'NAILONGGUO FIRST PEOPLE\'S HOSPITAL',
+      hospitalName: HOSPITAL_CN_NAME,
+      hospitalEn: HOSPITAL_EN_NAME,
       title: '门诊病历',
       titleLetterSpacing: '0.3em',
     });
@@ -2502,8 +2503,8 @@ export default function ClinicWorkstationPage() {
 <body>
   ${buildPrintHeaderHtml({
     emblemUrl,
-    hospitalName: '乐康医院',
-    hospitalEn: 'NAILONGGUO FIRST PEOPLE\'S HOSPITAL',
+    hospitalName: HOSPITAL_CN_NAME,
+    hospitalEn: HOSPITAL_EN_NAME,
     title: '门诊病历',
     titleLetterSpacing: '0.3em',
     showDivider: true,

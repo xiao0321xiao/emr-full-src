@@ -558,13 +558,13 @@ export default function EmrTemporaryOrdersPage() {
             />
             <div>
              <div className="text-3xl font-bold text-slate-800 tracking-wide">
-                 乐康医院
+                 {HOSPITAL_CN_NAME}
                </div>
                <div
                  className="text-xs text-slate-500 mt-0.5"
                  style={{ letterSpacing: '0.22em', textAlign: 'justify', textAlignLast: 'justify' }}
                >
-                 THE FIRST PEOPLE&apos;S HOSPITAL OF NAILONG
+                 {HOSPITAL_EN_NAME}
                </div>
             </div>
           </div>

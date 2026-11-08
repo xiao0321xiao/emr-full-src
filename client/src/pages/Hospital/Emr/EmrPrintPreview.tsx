@@ -153,7 +153,7 @@ function MedicalRecordCover({
                   letterSpacing: '2px',
                 }}
               >
-                乐康医院
+                {HOSPITAL_CN_NAME}
               </div>
               <div
                 style={{
@@ -164,7 +164,7 @@ function MedicalRecordCover({
                   marginTop: 2,
                 }}
               >
-                LEKANG HOSPITAL
+                  {HOSPITAL_EN_NAME}
               </div>
             </div>
           </div>

@@ -499,8 +499,8 @@ export default function EmrInpatientRecordPage() {
             <div className="flex items-center justify-center gap-3">
               <Image src={hospitalEmblem} alt="医院院徽" className="print-logo rounded-full object-cover" />
               <div className="text-center">
-                 <div className="print-hospital-name">乐康医院</div>
-                 <div className="print-hospital-en">LEKANG HOSPITAL</div>
+                 <div className="print-hospital-name">{HOSPITAL_CN_NAME}</div>
+                 <div className="print-hospital-en">{HOSPITAL_EN_NAME}</div>
               </div>
             </div>
             <div className="print-patient-info">

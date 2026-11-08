@@ -67,15 +67,14 @@ export function getDoctorHandwrittenSignature(
 }
 
 /**
- * 生成楷体姓名兜底 HTML 片段（字符串形式，用于 document.write 等场景）
- * - 字体：Ma Shan Zheng → STKaiti → KaiTi → 楷体 → serif 降级
- * - 颜色：#1a202c（主文字色）
+ * 签名兜底 HTML（已弃用文字兜底）
+ * 找不到真实签名图时返回空占位，不显示姓名文字（横线由父容器 border-bottom 提供）
  */
 export function getSignatureFallbackHtml(
-  name: string,
-  heightPx = 28,
+  _name: string,
+  _heightPx = 28,
 ): string {
-  return `<span style="font-family:'Ma Shan Zheng','STKaiti','KaiTi','楷体',serif;color:#1a202c;font-size:${heightPx}px;line-height:1;display:inline-block;vertical-align:middle;">${name}</span>`;
+  return `<span style="display:inline-block;min-width:40px;">&nbsp;</span>`;
 }
 
 /**

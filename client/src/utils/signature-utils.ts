@@ -40,73 +40,12 @@ function hasTechSignature(name: string): boolean {
   return name in TECH_SIGNATURE_MAP;
 }
 
-function generateHandwrittenSigSvg(name: string, seed: number): string {
-  const chars = name.split('');
-  const width = Math.max(100, chars.length * 50);
-  const height = 32;
-  const charWidth = width / chars.length;
-
-  const randomFromSeed = (offset: number): number => {
-    const x = Math.sin(seed * 9999 + offset * 137) * 10000;
-    return x - Math.floor(x);
-  };
-
-  let paths = '';
-  let currentX = 5;
-  const baseY = height * 0.7;
-
-  for (let i = 0; i < chars.length; i += 1) {
-    const char = chars[i];
-    const r1 = randomFromSeed(i * 3 + 1);
-    const r2 = randomFromSeed(i * 3 + 2);
-    const r3 = randomFromSeed(i * 3 + 3);
-
-    const charHeight = 20 + r1 * 12;
-    const tilt = (r2 - 0.5) * 8;
-    const startY = baseY - charHeight * 0.3 + tilt;
-
-    const cp1x = currentX + charWidth * 0.2;
-    const cp1y = startY - charHeight * 0.6 + r3 * 6;
-    const cp2x = currentX + charWidth * 0.6;
-    const cp2y = startY + charHeight * 0.3 - r1 * 5;
-    const endX = currentX + charWidth * 0.85;
-    const endY = startY + charHeight * 0.1 + r2 * 4;
-
-    paths += ` M ${currentX} ${startY} C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${endX} ${endY}`;
-
-    if (i < chars.length - 1) {
-      const nextStartX = endX + charWidth * 0.1;
-      const nextStartY = endY + (randomFromSeed(i * 5 + 10) - 0.5) * 6;
-      paths += ` Q ${(endX + nextStartX) / 2} ${(endY + nextStartY) / 2 + 3}, ${nextStartX} ${nextStartY}`;
-      currentX = nextStartX;
-    }
-
-    if (char.length > 0) {
-      const dotR = 1.5 + r1;
-      const dotX = currentX + charWidth * 0.4 + r2 * 6;
-      const dotY = startY - charHeight * 0.15 - r3 * 3;
-      paths += ` M ${dotX} ${dotY} m -${dotR} 0 a ${dotR} ${dotR} 0 1 0 ${dotR * 2} 0 a ${dotR} ${dotR} 0 1 0 -${dotR * 2} 0`;
-    }
-  }
-
-  const svg = `<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
-  <style>
-    .sig-path {
-      fill: none;
-      stroke: #1a202c;
-      stroke-width: 1.8;
-      stroke-linecap: round;
-      stroke-linejoin: round;
-      opacity: 0.85;
-    }
-  </style>
-  <g class="sig-path">
-    <path d="${paths.trim()}" />
-  </g>
-</svg>`;
-
-  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+/**
+ * 已弃用：不再生成 SVG 伪签名，找不到真实签名时返回空串。
+ * 保留函数签名以避免外部调用报错，但始终返回空字符串。
+ */
+function generateHandwrittenSigSvg(_name: string, _seed: number): string {
+  return '';
 }
 
 function nameToSeed(name: string): number {
@@ -135,10 +74,8 @@ export function getSignatureByName(name: string, role: SignatureRole = 'doctor')
     if (techSig) return techSig;
   }
 
-  const seedOffset =
-    role === 'nurse' ? 1000 : role === 'anesthesia' ? 2000 : role === 'technician' ? 3000 : 0;
-  const seed = nameToSeed(trimmed) + seedOffset;
-  return generateHandwrittenSigSvg(trimmed, seed);
+  // 找不到真实签名时返回空串，不生成 SVG 伪签名
+  return '';
 }
 
 export function hasRealSignature(name: string, role: SignatureRole = 'doctor'): boolean {
@@ -163,7 +100,8 @@ export function buildSignatureImgHtml(
   const { className = '', alt = '', heightPx = 28 } = options;
   const altText = alt || `${name}签名`;
   if (!sigUrl) {
-    return `<span style="font-family:cursive;font-style:italic;color:#666;font-size:${heightPx}px;line-height:1;">${name}</span>`;
+    // 无签名图时返回空占位，不显示姓名文字（横线由父容器 border-bottom 提供）
+    return `<span style="display:inline-block;min-width:40px;">&nbsp;</span>`;
   }
   return `<img src="${sigUrl}" alt="${altText}" class="${className}" style="height:${heightPx}px;width:auto;object-fit:contain;background:transparent;display:inline-block;vertical-align:middle;" onerror="this.style.display='none';var fb=this.nextElementSibling;if(fb){fb.style.display='inline';}"/><span class="sig-fallback-text" style="display:none;font-family:cursive;font-style:italic;color:#666;font-size:${heightPx}px;line-height:1;vertical-align:middle;">${name}</span>`;
 }

@@ -158,7 +158,7 @@ export const PRINT_HEADER_CSS = `
     font-size: 26px;
     font-weight: bold;
     text-align: center;
-    letter-spacing: 0.3em;
+    letter-spacing: 0.1em;
     font-family: ${DEFAULT_TITLE_FONT};
     color: #000;
     margin-top: 6px;
@@ -177,7 +177,6 @@ export const PRINT_HEADER_CSS = `
     line-height: 1.3;
     white-space: nowrap;
     display: block;
-    transform-origin: center top;
   }
   .print-title-right { position: absolute; right: 0; top: 50%; transform: translateY(-50%); font-size: 13px; color: #333; text-align: right; white-space: nowrap; }
   .print-header-divider {
@@ -275,7 +274,7 @@ export function buildPrintHeaderHtml(opts: BuildPrintHeaderOptions): string {
   const blockWidth = hospitalBlockWidth;
 
   const STD_CN_LS = HEADER_CN_LETTER_SPACING;
-  const STD_TITLE_LS = '0.3em';
+  const STD_TITLE_LS = '0.1em';
   const finalCnSize = cnFontSize;
   const finalEnSize = enFontSize;
   const finalTitleSize = titleFontSize;
@@ -290,81 +289,17 @@ export function buildPrintHeaderHtml(opts: BuildPrintHeaderOptions): string {
   const emblemMarginTop = 0;
 
   const titleEnHtml = titleEn
-    ? `<div class="print-title-en" data-print-title-en style="font-size:${finalTitleEnSize}px;letter-spacing:${titleEnLetterSpacing};font-family:${titleEnFontFamily};margin-bottom:${titleMarginBottom}px;">${titleEn}</div>`
+    ? `<div class="print-title-en" data-print-title-en style="font-size:${finalTitleEnSize}px;letter-spacing:0;font-family:${titleEnFontFamily};margin-bottom:${titleMarginBottom}px;text-align:center;">${titleEn}</div>`
     : '';
 
   const dividerHtml = showDivider
     ? `<div class="print-header-divider" style="border-bottom-width: ${dividerWidth};"></div>`
     : '';
 
-  // 真等长脚本：测量中文宽度，英文用 letter-spacing 补足（上限 2.4px），
-  // 超出上限则不再拉伸（保持自然字距），英文比中文宽时 scaleX 压缩。
-  // 两端严格对齐，误差 ±2px 内。禁止 scaleX > 1 拉伸。
-  const autoLsScript = autoLetterSpacing
-    ? `<script>
-(function() {
-  var MAX_LETTER_SPACING_PX = 2.4;
-  function matchWidth(cnSelector, enSelector, align) {
-    var cn = document.querySelector(cnSelector);
-    var en = document.querySelector(enSelector);
-    matchWidthEl(cn, en, align);
-  }
-  function matchWidthEl(cn, en, align) {
-    if (!cn || !en) return;
-    var targetW = cn.getBoundingClientRect().width;
-    en.style.letterSpacing = '0';
-    en.style.transform = 'none';
-    var enW = en.getBoundingClientRect().width;
-    var text = en.textContent || '';
-    var gaps = text.length - 1;
-    var fontSize = parseFloat(window.getComputedStyle(en).fontSize) || 11;
-    var origin = align === 'center' ? 'center top' : 'left center';
-    en.style.transformOrigin = origin;
-    if (gaps <= 0 || enW <= 0 || targetW <= 0) return;
-    var diff = targetW - enW;
-    if (diff > 0) {
-      // 英文比中文窄 → 用 letter-spacing 补足，上限 2.4px
-      var ls = diff / gaps;
-      if (ls > MAX_LETTER_SPACING_PX) ls = MAX_LETTER_SPACING_PX;
-      en.style.letterSpacing = ls + 'px';
-      var afterLs = en.getBoundingClientRect().width;
-      if (afterLs > targetW) {
-        // letter-spacing 后超了 → scaleX 压缩到中文宽度
-        en.style.transform = 'scaleX(' + (targetW / afterLs) + ')';
-      }
-      // 注意：letter-spacing 到上限仍不够宽时，**禁止** scaleX 拉伸，保持自然宽度
-    } else if (diff < 0) {
-      // 英文比中文宽 → scaleX 压缩
-      en.style.transform = 'scaleX(' + (targetW / enW) + ')';
-    }
-  }
-  function adjustAll() {
-    try {
-      matchWidth('.hospital-cn', '.hospital-en', 'left');
-      matchWidth('.print-title', '.print-title-en', 'center');
-      // 二级/三级/四级 section 标题：英文比中文宽时压缩，窄时保持自然宽度，不拉伸
-      var sectionTitles = document.querySelectorAll('.section-title, .doc-section-title');
-      for (var i = 0; i < sectionTitles.length; i++) {
-        var cnEl = sectionTitles[i];
-        var enEl = cnEl.nextElementSibling;
-        while (enEl && !enEl.classList.contains('section-title-en') && !enEl.classList.contains('doc-section-title-en')) {
-          enEl = enEl.nextElementSibling;
-        }
-        if (enEl) {
-          matchWidthEl(cnEl, enEl, 'left');
-        }
-      }
-    } catch (e) { /* 静默失败 */ }
-  }
-  // 立即执行一次 + 字体加载完成后重新对齐 + 窗口变化重新对齐
-  adjustAll();
-  if (document.fonts && document.fonts.ready && document.fonts.ready.then) {
-    document.fonts.ready.then(function() { adjustAll(); });
-  }
-  window.addEventListener('load', function() { adjustAll(); });
-})();
-<\/script>`
-    : '';
+  // 已禁用 matchWidth 动态等宽：中英文标题各自居中，保持自然字距，
+  // 不再用 letter-spacing / scaleX 强行凑等宽。autoLsScript 固定为空串。
+  const autoLsScript = '';
+
 
   return `
 <div class="print-header"${centered ? ' style="text-align:center;"' : ''}>

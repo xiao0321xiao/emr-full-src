@@ -28,6 +28,8 @@ import {
 import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 import { printDocument } from './utils/print-utils';
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
+import { buildViewDocumentHtml } from './utils/doc-view-html';
+import type { DocTemplate, DocField } from '@client/src/data/doc-templates';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
@@ -719,7 +721,112 @@ export default function QualityListPage() {
     setViewOpen(true);
   };
 
-  /** 打开文书全文预览（A4 版式） */
+  /** 将 QualityRecord 适配为 buildViewDocumentHtml 所需的 template + formData */
+  const buildQcViewDocParams = (record: QualityRecord): {
+    template: DocTemplate;
+    formData: Record<string, string | string[]>;
+    doctorName: string;
+  } => {
+    const docTitle = record.source === 'emr' ? '电子病历文书' : '门诊病历';
+    const fields: DocField[] = [];
+    const formData: Record<string, string | string[]> = {};
+
+    // 基本信息 section：患者信息字段
+    const basicFields: { key: string; label: string; value: string }[] = [
+      { key: 'patientName', label: '姓名', value: record.patientName },
+      { key: 'gender', label: '性别', value: record.gender || '' },
+      { key: 'age', label: '年龄', value: record.age ? String(record.age) : '' },
+      { key: 'department', label: '科别', value: record.department },
+      { key: 'doctorName', label: '经治医师', value: record.doctor },
+      { key: 'visitDate', label: '日期', value: record.time },
+      { key: 'recordNo', label: '病历号', value: record.recordNo || record.id },
+    ];
+    for (const f of basicFields) {
+      fields.push({ key: f.key, label: f.label, type: 'text', section: '基本信息' });
+      formData[f.key] = f.value;
+    }
+
+    // 病历内容 section
+    fields.push({
+      key: 'content',
+      label: '主诉/病历内容',
+      type: 'textarea',
+      section: docTitle,
+      fullWidth: true,
+      span: 2,
+    });
+    formData.content = record.content || '';
+
+    if (record.diagnosis) {
+      fields.push({
+        key: 'diagnosis',
+        label: '诊断',
+        type: 'textarea',
+        section: docTitle,
+        fullWidth: true,
+        span: 2,
+      });
+      formData.diagnosis = String(record.diagnosis);
+    }
+
+    // 质控信息 section（如有）
+    if (record.issues || record.suggestions || record.qcOpinion) {
+      if (record.qcOpinion) {
+        fields.push({
+          key: 'qcOpinion',
+          label: '质控意见',
+          type: 'textarea',
+          section: '质控信息',
+          fullWidth: true,
+          span: 2,
+        });
+        formData.qcOpinion = record.qcOpinion;
+      }
+      if (record.issues) {
+        fields.push({
+          key: 'qcIssues',
+          label: '存在问题',
+          type: 'textarea',
+          section: '质控信息',
+          fullWidth: true,
+          span: 2,
+        });
+        formData.qcIssues = record.issues;
+      }
+      if (record.suggestions) {
+        fields.push({
+          key: 'qcSuggestions',
+          label: '改进建议',
+          type: 'textarea',
+          section: '质控信息',
+          fullWidth: true,
+          span: 2,
+        });
+        formData.qcSuggestions = record.suggestions;
+      }
+    }
+
+    // 签名字段
+    fields.push({
+      key: 'doctorSign',
+      label: '医师签名',
+      type: 'doctor',
+      section: docTitle,
+    });
+    formData.doctorSign = record.doctor || '';
+
+    const template: DocTemplate = {
+      id: -1,
+      cat: record.source === 'emr' ? '住院病案' : '门急诊病历',
+      name: docTitle,
+      desc: '',
+      fields,
+    };
+
+    return { template, formData, doctorName: record.doctor };
+  };
+
+  /** 打开文书全文预览（A4 版式）—— 复用正式渲染器 buildViewDocumentHtml */
   const openDocView = (record: QualityRecord) => {
     setDocViewId(record.id);
     setDocViewLoading(true);
@@ -729,57 +836,15 @@ export default function QualityListPage() {
     // 异步生成文书 HTML
     void Promise.resolve().then(() => {
       try {
-
-        // 用 record 已有字段构造 A4 版式文书预览（带医院抬头 + 患者信息 + 病历内容）
-        const esc = (s: string): string =>
-          s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-        const emblemUrl = typeof window !== 'undefined'
-          ? new URL(hospitalEmblem, window.location.href).href
-          : hospitalEmblem;
-
-        // 尝试用 record 已有字段构造 A4 版式文书预览
-        const html = `
-<!DOCTYPE html>
-<html><head><meta charset="utf-8">
-<title>病历文书预览</title>
-<style>
-  @page { size: A4 portrait; margin: 0; }
-  body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 20mm; }
-  ${PRINT_HEADER_CSS}
-  .doc-title { text-align: center; font-size: 22px; font-weight: bold; margin: 20px 0 24px 0; letter-spacing: 0.15em; }
-  .doc-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 20px; background: #f8fafc; padding: 12px 16px; border-radius: 4px; margin-bottom: 24px; font-size: 13px; }
-  .doc-meta-item { color: #475569; }
-  .doc-meta-item strong { color: #1e293b; margin-right: 4px; font-weight: normal; }
-  .doc-section-title { font-size: 15px; font-weight: bold; color: #1e293b; margin: 18px 0 8px 0; padding-left: 8px; border-left: 3px solid #2563eb; }
-  .doc-section-body { font-size: 14px; line-height: 2; color: #334155; white-space: pre-wrap; word-wrap: break-word; padding: 14px 18px; background: #fff; border: 1px solid #e2e8f0; border-radius: 4px; min-height: 60px; }
-  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-</style></head><body>
-  ${buildPrintHeaderHtml({
-    emblemUrl,
-    title: '病历文书',
-    titleLetterSpacing: '0.15em',
-    showDivider: true,
-    dividerWidth: '1px',
-    rightContentHtml: `<div style="text-align:right;font-size:12px;color:#475569;line-height:1.8;"><div>病历号：${record.id}</div></div>`,
-  })}
-  <div class="doc-title">${record.source === 'emr' ? '电子病历文书' : '门诊病历'}</div>
-  <div class="doc-meta">
-    <div class="doc-meta-item"><strong>患者姓名：</strong>${esc(record.patientName)}</div>
-    <div class="doc-meta-item"><strong>科室：</strong>${esc(record.department)}</div>
-    <div class="doc-meta-item"><strong>经治医师：</strong>${esc(record.doctor)}</div>
-    <div class="doc-meta-item"><strong>日期：</strong>${esc(record.time)}</div>
-    ${record.gender ? `<div class="doc-meta-item"><strong>性别：</strong>${esc(String(record.gender))}</div>` : ''}
-    ${record.age ? `<div class="doc-meta-item"><strong>年龄：</strong>${esc(String(record.age))}</div>` : ''}
-    ${record.recordNo ? `<div class="doc-meta-item"><strong>病历号：</strong>${esc(record.recordNo)}</div>` : ''}
-  </div>
-  <div class="doc-section-title">主诉 / 病历内容</div>
-  <div class="doc-section-body">${esc(record.content || '（暂无文书内容）')}</div>
-  ${record.diagnosis ? `<div class="doc-section-title">诊断</div><div class="doc-section-body">${esc(String(record.diagnosis))}</div>` : ''}
-  ${record.issues ? `<div class="doc-section-title">质控 - 存在问题</div><div class="doc-section-body" style="background:#fffbeb;border-color:#fcd34d;color:#92400e;">${esc(record.issues)}</div>` : ''}
-  ${record.suggestions ? `<div class="doc-section-title">质控 - 改进建议</div><div class="doc-section-body" style="background:#ecfdf5;border-color:#6ee7b7;color:#065f46;">${esc(record.suggestions)}</div>` : ''}
-</body></html>`;
-
+        const { template, formData, doctorName } = buildQcViewDocParams(record);
+        const html = buildViewDocumentHtml(
+          template,
+          formData,
+          doctorName,
+          !!doctorName,
+          hospitalName || HOSPITAL_CN_NAME,
+          hospitalEnName || HOSPITAL_EN_NAME,
+        );
         setDocViewHtml(html);
         setDocViewLoading(false);
       } catch (e) {

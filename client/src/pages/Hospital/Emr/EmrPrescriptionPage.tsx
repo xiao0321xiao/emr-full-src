@@ -471,12 +471,12 @@ export default function EmrPrescriptionPage() {
           <div className="flex items-center gap-3">
             <Image src={hospitalEmblem} alt="医院院徽" style={{ width: '48px', height: '48px', borderRadius: '50%', objectFit: 'cover' }} />
             <div>
-              <div className="text-3xl font-bold text-slate-900">乐康医院</div>
+              <div className="text-3xl font-bold text-slate-900">{HOSPITAL_CN_NAME}</div>
                <div
                  className="text-xs text-slate-600 mt-0.5"
                  style={{ letterSpacing: '0.22em', textAlign: 'justify', textAlignLast: 'justify', width: 'fit-content' }}
                >
-                 THE FIRST PEOPLE&apos;S HOSPITAL OF NAILONG
+                 {HOSPITAL_EN_NAME}
                </div>
             </div>
           </div>
@@ -902,8 +902,8 @@ export default function EmrPrescriptionPage() {
             <div className="flex items-center gap-3">
               <Image src={hospitalEmblem} alt="医院院徽" className="print-logo rounded-full object-cover" />
               <div>
-                 <div className="print-hospital-name">乐康医院</div>
-                 <div className="print-hospital-en">LEKANG HOSPITAL</div>
+                 <div className="print-hospital-name">{HOSPITAL_CN_NAME}</div>
+                 <div className="print-hospital-en">{HOSPITAL_EN_NAME}</div>
               </div>
             </div>
             <div className="print-prescription-no">

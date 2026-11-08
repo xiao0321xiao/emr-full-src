@@ -27,6 +27,7 @@ import { useEmrPatient } from './EmrPatientContext';
 import { printDocument } from './utils/print-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
+import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
 import {
   EmrDocumentHeader,
   EmrA4Container,
@@ -303,8 +304,8 @@ export default function EmrReadmissionPage() {
   };
 
   const buildPrintHtml = (): string => {
-    const hName = hospitalName || '乐康医院';
-    const hEn = hospitalEnName || "LEKANG HOSPITAL";
+    const hName = hospitalName || HOSPITAL_CN_NAME;
+    const hEn = hospitalEnName || HOSPITAL_EN_NAME;
     const emblemUrl = typeof window !== 'undefined'
       ? new URL(hospitalEmblem, window.location.href).href
       : hospitalEmblem;

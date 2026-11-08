@@ -41,6 +41,7 @@ import {
 import SendEmailDialog, { type EmailAttachmentItem } from './SendEmailDialog';
 import { buildEmailSubject } from '@client/src/utils/email-templates';
 import { generatePdfBase64FromHtml, formatFileSize } from '@client/src/utils/email-pdf';
+import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
 
 // ===== 类型定义 =====
 
@@ -736,8 +737,8 @@ function buildGenericEmailHtml(patientName: string, docName: string, recordNo: s
     year: 'numeric', month: '2-digit', day: '2-digit',
     hour: '2-digit', minute: '2-digit',
   });
-  const hospitalName = '乐康医院';
-  const hospitalEn = 'NAILONGGUO FIRST PEOPLE\'S HOSPITAL';
+  const hospitalName = HOSPITAL_CN_NAME;
+  const hospitalEn = HOSPITAL_EN_NAME;
 
   return `
     <!DOCTYPE html>

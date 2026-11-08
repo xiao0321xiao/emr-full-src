@@ -21,6 +21,7 @@ import { Textarea } from '@client/src/components/ui/textarea';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
 import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
 import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
+import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
 import { printDocument } from './utils/print-utils';
 import {
   renderEmrSectionsHtml,
@@ -557,8 +558,8 @@ img { max-width: 100%; }
             <div className="flex items-center gap-3">
               <Image src={hospitalEmblem} alt="医院院徽" className="print-logo rounded-full object-cover" />
               <div>
-                 <div className="print-hospital-name">乐康医院</div>
-                 <div className="print-hospital-en">LEKANG HOSPITAL</div>
+                  <div className="print-hospital-name">{HOSPITAL_CN_NAME}</div>
+                 <div className="print-hospital-en">{HOSPITAL_EN_NAME}</div>
               </div>
             </div>
             <div className="emr-patient-bar text-right">

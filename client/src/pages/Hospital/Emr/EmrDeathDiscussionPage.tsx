@@ -30,6 +30,7 @@ import { printDocument } from './utils/print-utils';
 import { Image } from '@client/src/components/ui/image';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { HOSPITAL_CN_NAME } from '@client/src/utils/hospital-constants';
 import { useEmrPatientSafe } from './EmrPatientContext';
 import {
   BilingualTitle,
@@ -722,7 +723,7 @@ img { max-width: 100%; }
           <div dangerouslySetInnerHTML={{
             __html: buildPrintHeaderHtml({
               emblemUrl: typeof window !== 'undefined' ? new URL(hospitalEmblem, window.location.href).href : hospitalEmblem,
-              hospitalName: hospitalName || '乐康医院',
+              hospitalName: hospitalName || HOSPITAL_CN_NAME,
               hospitalEn: hospitalEnName,
               title: '死亡病例讨论记录',
               titleEn: SECTION_EN_MAP['死亡病例讨论记录'] || '',

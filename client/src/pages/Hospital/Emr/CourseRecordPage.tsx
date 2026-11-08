@@ -19,6 +19,7 @@ import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
 import { useEmrPatient } from './EmrPatientContext';
 import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
+import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
 import { printDocument } from './utils/print-utils';
 import { EmrDocumentHeader, EmrA4Container } from './components/EmrDocumentHeader';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
@@ -590,8 +591,8 @@ function buildCourseRecordInnerHtml(params: BuildCourseRecordHtmlParams): string
 
 // ============== 页面组件 ==============
 
-const HOSPITAL_NAME_DEFAULT = '乐康医院';
-const HOSPITAL_EN_DEFAULT = "LEKANG HOSPITAL";
+const HOSPITAL_NAME_DEFAULT = HOSPITAL_CN_NAME;
+const HOSPITAL_EN_DEFAULT = HOSPITAL_EN_NAME;
 
 export default function CourseRecordPage() {
   const navigate = useNavigate();
