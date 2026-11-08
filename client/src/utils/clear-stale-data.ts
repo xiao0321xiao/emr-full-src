@@ -1,43 +1,43 @@
 const DATA_VERSION_KEY = 'his_data_version';
 const CURRENT_VERSION = 2;
 
-const BUSINESS_KEY_PREFIXES = [
-  'his_',
-  'emr_',
-  'lis_',
-  'pacs_',
-  'ris_',
-  'hrp_',
-  'nis_',
-  'or_',
-  'icu_',
-  'pis_',
-  'clinic_',
-  'oa_',
-  'insurance_',
-  'bed_',
-  'patient_',
-];
-
 export function checkAndClearOldData(): void {
   if (typeof window === 'undefined') return;
   try {
     const storedVersion = localStorage.getItem(DATA_VERSION_KEY);
     if (storedVersion === String(CURRENT_VERSION)) return;
-
-    const keysToRemove: string[] = [];
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i);
-      if (!key) continue;
-      if (key === DATA_VERSION_KEY) continue;
-      const lower = key.toLowerCase();
-      if (BUSINESS_KEY_PREFIXES.some((prefix) => lower.startsWith(prefix))) {
-        keysToRemove.push(key);
-      }
-    }
-    keysToRemove.forEach((k) => localStorage.removeItem(k));
     localStorage.setItem(DATA_VERSION_KEY, String(CURRENT_VERSION));
   } catch {
     // ignore
   }
+}
+
+const PRESERVED_PREFIXES = [
+  'his_outpatient_records',
+  'his_inpatient_records',
+  'emr_admission_note_',
+  'emr_inpatient_record_',
+  'emr_rounds_',
+  'emr_daily_course_',
+  'emr_consent_',
+  'emr_shift_',
+  'emr_readmission_note_',
+  'emr_discharge_note_',
+  'emr_operation_record_',
+  'emr_first_course_',
+  'clinic_records',
+  'doc_center_record_',
+];
+
+export function getPreservedKeys(): string[] {
+  if (typeof window === 'undefined') return [];
+  const result: string[] = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    if (!key) continue;
+    if (PRESERVED_PREFIXES.some((p) => key.startsWith(p))) {
+      result.push(key);
+    }
+  }
+  return result;
 }

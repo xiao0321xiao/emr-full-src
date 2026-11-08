@@ -295,12 +295,24 @@ export function buildArrayBodyHtml(
   if (items.length === 0) {
     return '<p class="print-empty">暂无内容</p>';
   }
+
+  // 识别文书类型，采用不同的旧版打印格式
+  // 首次病程记录：单条记录，无序号，无类型标签，正文段落直接展开
+  // 日常病程记录：多条记录，meta 仅显示日期时间，无序号，无类型标签
+  const isFirstCourse = /首次病程/.test(docName || '');
+  const isDailyCourse = /日常病程|病程记录/.test(docName || '');
+  const hideNumbering = isFirstCourse || isDailyCourse;
+  const hideTypeTag = isFirstCourse || isDailyCourse;
+  const hideDashedDivider = isFirstCourse; // 首次病程记录只有一条，不需要分隔线
+
   return items
     .map((item, idx) => {
       const sigUrl = item.doctor ? getSignatureByName(item.doctor, 'doctor') : '';
       const sigDate = formatDateTime(item.signatureTime || item.date);
       const itemDate = formatDateTime(item.date);
-      const typeTag = item.type ? `<span>${item.type}</span>` : '';
+      const typeTag =
+        hideTypeTag || !item.type ? '' : `<span>${item.type}</span>`;
+      const numberTag = hideNumbering ? '' : `<span>第 ${idx + 1} 次</span>`;
       const contentClean = stripBracePlaceholders(item.content || '');
       // 第一条内容如果首行标题与文书主标题同名，跳过该标题（避免与页眉重复）
       const contentHtml = (idx === 0 && docName)
@@ -315,13 +327,26 @@ export function buildArrayBodyHtml(
             signatureImg: sigUrl || '',
             date: formatSignatureDateTime(sigDate),
           });
-      return `
-        <div class="print-note-item">
+
+      const itemClasses = ['print-note-item'];
+      if (hideDashedDivider) itemClasses.push('note-no-divider');
+      if (isDailyCourse) itemClasses.push('note-daily-course');
+      if (isFirstCourse) itemClasses.push('note-first-course');
+
+      const hasMeta = !hideNumbering || !hideTypeTag || !!item.type;
+      const metaHtml = hasMeta
+        ? `
           <div class="print-note-meta">
-            <span>第 ${idx + 1} 次</span>
+            ${numberTag}
             ${typeTag}
             <span>${itemDate}</span>
-          </div>
+          </div>`
+        : `
+          <div class="print-note-date">${itemDate}</div>`;
+
+      return `
+        <div class="${itemClasses.join(' ')}">
+          ${isFirstCourse ? '' : metaHtml}
           <div class="print-pre">${contentHtml}</div>
           ${signatureBlock}
         </div>
@@ -2090,6 +2115,26 @@ export function buildMultiDocPrintHtml(opts: BuildMultiDocOptions): string {
     padding-bottom: 0;
     border-bottom: none;
   }
+  .print-note-item.note-no-divider {
+    margin-bottom: 0;
+    padding-bottom: 0;
+    border-bottom: none;
+  }
+  /* 首次病程记录：无序号 meta，正文直接衔接页眉 */
+  .print-note-item.note-first-course .print-pre {
+    margin-top: 0;
+  }
+  /* 日常病程记录：日期行靠左，字号略小，下方直接接正文 */
+  .print-note-item.note-daily-course .print-note-date {
+    font-size: 14px;
+    font-weight: 600;
+    color: #1a202c;
+    font-family: "SimSun", "宋体", "Songti SC", serif;
+    margin-bottom: 6px;
+    padding-bottom: 2px;
+    border-bottom: none;
+    line-height: 1.6;
+  }
   .print-note-meta {
     display: flex;
     gap: 20px;
@@ -2098,6 +2143,9 @@ export function buildMultiDocPrintHtml(opts: BuildMultiDocOptions): string {
     margin-bottom: 6px;
     padding-bottom: 3px;
     border-bottom: 1px solid #e2e8f0;
+  }
+  .print-note-date {
+    display: block;
   }
 
   /* ===== 医嘱单样式 ===== */

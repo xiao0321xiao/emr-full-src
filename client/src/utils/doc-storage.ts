@@ -1170,3 +1170,36 @@ export async function generateMrNoSafe(
     return '';
   }
 }
+
+/**
+ * 从云端 doc_records 恢复数据到 localStorage 缓存（只加不减）
+ * - 拉取全部云端文书记录
+ * - 逐条用 saveLocal 写入 localStorage
+ * - 返回恢复的记录数量
+ * - 失败时静默降级，返回 0，不抛异常
+ */
+export async function restoreFromCloud(): Promise<number> {
+  if (typeof window === 'undefined') return 0;
+  try {
+    const res = await listDocRecords({});
+    const items: DocRecord[] = res.items || [];
+    let restoredCount = 0;
+    for (const item of items) {
+      try {
+        // 只在本地不存在时才写入，避免覆盖本地已有新数据
+        const key = STORAGE_PREFIX + item.id;
+        if (!localStorage.getItem(key)) {
+          saveLocal(item);
+          restoredCount += 1;
+        }
+      } catch {
+        // 单条失败不影响整体
+      }
+    }
+    logger.info(`云端数据恢复完成，新增缓存 ${restoredCount} 条，云端共 ${items.length} 条`);
+    return restoredCount;
+  } catch (err) {
+    logger.warn('从云端恢复数据失败', err);
+    return 0;
+  }
+}

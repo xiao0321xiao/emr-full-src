@@ -410,7 +410,7 @@ export function buildPrintSections(
       const isFirstSameName = si === 0 && titleText === stripTitlePrefix(template.name);
       const sectionBodyClass = isScaleSection ? 'scale-print-section' : '';
       return `
-        ${isFirstSameName ? '' : `<div class="section-title ${sectionBodyClass}">${titleText}</div>${getSectionEnglish(titleText) ? `<div class="section-title-en">${getSectionEnglish(titleText)}</div>` : ''}`}
+        ${isFirstSameName ? '' : `<div class="section-title ${sectionBodyClass}">${titleText}</div>${getSectionEnglish(titleText) ? `<div class="section-title-en-wrap"><div class="section-title-en">${getSectionEnglish(titleText)}</div></div>` : ''}`}
         <div class="section-body ${sectionBodyClass}">
           ${shortRows.join('')}
           ${rows.join('')}

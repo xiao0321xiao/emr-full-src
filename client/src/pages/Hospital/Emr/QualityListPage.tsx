@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { toast } from 'sonner';
-import { Eye, Printer, CheckCircle, Undo2, Pencil, Trash2, Send, Download, X, Save, Image as ImageIcon, ShieldCheck, ChevronLeft, ChevronRight, Search, BookOpen } from 'lucide-react';
+import { Eye, Printer, CheckCircle, Undo2, Pencil, Trash2, Send, Download, X, Save, Image as ImageIcon, ShieldCheck, ChevronLeft, ChevronRight, Search, BookOpen, FileText, Plus } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Badge } from '@client/src/components/ui/badge';
 import { Button } from '@client/src/components/ui/button';
@@ -901,7 +901,10 @@ export default function QualityListPage() {
   return (
     <div className="space-y-4">
        <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 md:gap-0">
-         <h2 className="text-xl font-bold text-slate-800">病历质控评分</h2>
+         <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2">
+           <FileText size={20} className="text-blue-600 flex-shrink-0" />
+           病历质控评分
+         </h2>
          <div className="flex items-center gap-2">
            {dataSource === 'local' && (
              <Badge variant="outline" className="text-amber-600 border-amber-300 bg-amber-50">

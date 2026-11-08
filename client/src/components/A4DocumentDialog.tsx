@@ -160,7 +160,6 @@ const A4DocumentDialog = forwardRef<A4DocumentDialogRef, A4DocumentDialogProps>(
     const [innerShowReference, setInnerShowReference] = useState(false);
     const previewRef = useRef<HTMLDivElement>(null);
     const paperRef = useRef<HTMLDivElement>(null);
-    const resizeRef = useRef<HTMLDivElement>(null);
 
     // 弹窗拖动状态
     const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
@@ -175,74 +174,9 @@ const A4DocumentDialog = forwardRef<A4DocumentDialogRef, A4DocumentDialogProps>(
     const dialogContentRef = useRef<HTMLDivElement | null>(null);
     const [isDragging, setIsDragging] = useState(false);
 
-    // 抽屉宽度（带 localStorage 持久化）
-    const WIDTH_STORAGE_KEY = 'emr-history-panel-width';
-    const [drawerWidth, setDrawerWidth] = useState<number>(() => {
-      try {
-        const saved = localStorage.getItem(WIDTH_STORAGE_KEY);
-        if (saved) {
-          const n = Number(saved);
-          if (n >= 300 && n <= 600) return n;
-        }
-      } catch {
-        // ignore
-      }
-      return 320;
-    });
-
     const effectiveShowReference = onShowReferenceChange
       ? showReference
       : innerShowReference;
-
-    // 拖拽调整宽度
-    useEffect(() => {
-      if (!effectiveShowReference) return;
-      const handle = resizeRef.current;
-      if (!handle) return;
-
-      let isResizing = false;
-      let startX = 0;
-      let startWidth = 0;
-
-      const onMouseDown = (e: MouseEvent) => {
-        isResizing = true;
-        startX = e.clientX;
-        startWidth = drawerWidth;
-        document.body.style.cursor = 'col-resize';
-        document.body.style.userSelect = 'none';
-        e.preventDefault();
-      };
-
-      const onMouseMove = (e: MouseEvent) => {
-        if (!isResizing) return;
-        // 注意：抽屉在右侧，向左拖动增加宽度。但是对于弹窗内抽屉，
-        // 位置是右侧，向左拖动 = 宽度变大 = clientX 减小
-        const delta = startX - e.clientX;
-        const next = Math.min(600, Math.max(300, startWidth + delta));
-        setDrawerWidth(next);
-      };
-
-      const onMouseUp = () => {
-        if (!isResizing) return;
-        isResizing = false;
-        document.body.style.cursor = '';
-        document.body.style.userSelect = '';
-        try {
-          localStorage.setItem(WIDTH_STORAGE_KEY, String(drawerWidth));
-        } catch {
-          // ignore
-        }
-      };
-
-      handle.addEventListener('mousedown', onMouseDown);
-      window.addEventListener('mousemove', onMouseMove);
-      window.addEventListener('mouseup', onMouseUp);
-      return () => {
-        handle.removeEventListener('mousedown', onMouseDown);
-        window.removeEventListener('mousemove', onMouseMove);
-        window.removeEventListener('mouseup', onMouseUp);
-      };
-    }, [effectiveShowReference, drawerWidth]);
 
     useImperativeHandle(ref, () => ({
       insertText: (text: string) => {
@@ -617,10 +551,13 @@ const A4DocumentDialog = forwardRef<A4DocumentDialogRef, A4DocumentDialogProps>(
           </DialogHeader>
 
           {/* ===== 中部主体 ===== */}
-          <div className="flex-1 min-h-0 overflow-auto">
-            <div className="flex items-start gap-6 p-4" style={{ minWidth: 'min-content' }}>
+          <div className="flex-1 min-h-0 overflow-auto a4-canvas" style={{ overflowX: 'auto' }}>
+            <div
+              className={`flex items-start gap-6 p-4 ${effectiveShowReference ? 'justify-start' : 'justify-center'}`}
+              style={{ minWidth: 'min-content' }}
+            >
               {/* —— 左侧 A4 纸张画布 —— */}
-              <div className="flex-shrink-0">
+              <div className="flex-shrink-0" style={{ width: '794px' }}>
                 <A4SinglePaper
                   paperPadding={paperPadding}
                   showPageNumber={showPageNumber}
@@ -634,97 +571,104 @@ const A4DocumentDialog = forwardRef<A4DocumentDialogRef, A4DocumentDialogProps>(
                 </A4SinglePaper>
               </div>
 
-              {/* —— 右侧参考资料 A4 并排版 —— */}
+              {/* —— 右侧参考资料：独立 A4 纸，与主 A4 并排等宽等高 —— */}
               {effectiveShowReference && (
-                <div className="flex-shrink-0 flex flex-col" style={{ width: '794px' }}>
-                  {/* 参考资料头部工具栏 */}
-                  <div className="flex items-center justify-between px-3 py-2 mb-2 bg-white rounded border border-slate-200">
-                    <div className="flex items-center gap-2 text-sm font-medium text-slate-700">
-                      <BookOpen className="w-4 h-4" />
-                      参考资料 / 历史文书
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <div className="relative w-48">
-                        <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
-                        <Input
-                          value={searchKeyword}
-                          onChange={(e) => setSearchKeyword(e.target.value)}
-                          placeholder="搜索文书名..."
-                          className="h-7 pl-8 text-xs"
-                        />
-                      </div>
-                      <select
-                        value={activeType}
-                        onChange={(e) => setActiveType(e.target.value)}
-                        className="h-7 px-2 text-xs border border-slate-200 rounded bg-white text-slate-600"
-                      >
-                        {TYPE_TABS.map((tab) => (
-                          <option key={tab.key} value={tab.key}>{tab.label}</option>
-                        ))}
-                      </select>
-                      <button
-                        type="button"
-                        onClick={handleToggleReference}
-                        className="p-1 rounded hover:bg-slate-100"
-                        aria-label="收起参考资料"
-                      >
-                        <X className="w-4 h-4 text-slate-500" />
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* 文书列表（横向紧凑排列） */}
-                  <div className="mb-2 bg-white rounded border border-slate-200 max-h-28 overflow-y-auto">
-                    {filteredDocs.length === 0 ? (
-                      <div className="flex items-center justify-center py-4 text-slate-400 text-xs">
-                        {referenceList.length === 0
-                          ? '暂无该患者的历史文书记录'
-                          : '未找到匹配的文书'}
-                      </div>
-                    ) : (
-                      <div className="flex flex-wrap gap-1 p-1.5">
-                        {filteredDocs.map((doc: ReferenceDoc) => (
-                          <button
-                            key={doc.id}
-                            type="button"
-                            onClick={() => setSelectedDocId(doc.id)}
-                            className={
-                              'px-2 py-1 text-xs rounded border transition-colors whitespace-nowrap ' +
-                              (selectedDocId === doc.id
-                                ? 'bg-blue-50 border-blue-300 text-blue-700 font-medium'
-                                : 'bg-white border-slate-200 text-slate-600 hover:border-blue-300 hover:text-blue-600')
-                            }
-                          >
-                            {doc.title}
-                            <span className="ml-1 text-[10px] text-slate-400">{doc.date}</span>
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* 右侧 A4 纸张展示选中文书 */}
-                  <div className="a4-canvas a4-canvas-inner-bare flex-shrink-0">
+                <div className="flex-shrink-0" style={{ width: '794px' }}>
+                  <div
+                    className="a4-paper"
+                    style={{
+                      width: '794px',
+                      height: '1123px',
+                      padding: 0,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      overflow: 'hidden',
+                    }}
+                  >
+                    {/* 参考资料顶部标题栏 */}
                     <div
-                      className="a4-paper"
-                      style={{
-                        width: '794px',
-                        minHeight: '1123px',
-                        padding: '20mm',
-                        boxSizing: 'border-box',
-                      }}
+                      className="flex items-center justify-between px-5 py-3 border-b border-slate-200 flex-shrink-0"
+                      style={{ backgroundColor: '#f8fafc' }}
                     >
+                      <div className="flex items-center gap-2 text-sm font-medium text-slate-700">
+                        <BookOpen className="w-4 h-4" />
+                        参考资料 / 历史文书
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <div className="relative w-44">
+                          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
+                          <Input
+                            value={searchKeyword}
+                            onChange={(e) => setSearchKeyword(e.target.value)}
+                            placeholder="搜索文书名..."
+                            className="h-7 pl-8 text-xs"
+                          />
+                        </div>
+                        <select
+                          value={activeType}
+                          onChange={(e) => setActiveType(e.target.value)}
+                          className="h-7 px-2 text-xs border border-slate-200 rounded bg-white text-slate-600"
+                        >
+                          {TYPE_TABS.map((tab) => (
+                            <option key={tab.key} value={tab.key}>{tab.label}</option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          onClick={handleToggleReference}
+                          className="p-1 rounded hover:bg-slate-200 transition-colors"
+                          aria-label="收起参考资料"
+                        >
+                          <X className="w-4 h-4 text-slate-500" />
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* 文书列表 */}
+                    <div className="px-5 pt-3 pb-2 border-b border-slate-200 flex-shrink-0">
+                      {filteredDocs.length === 0 ? (
+                        <div className="flex items-center justify-center py-3 text-slate-400 text-xs">
+                          {referenceList.length === 0
+                            ? '暂无该患者的历史文书记录'
+                            : '未找到匹配的文书'}
+                        </div>
+                      ) : (
+                        <div className="flex flex-wrap gap-1.5">
+                          {filteredDocs.map((doc: ReferenceDoc) => (
+                            <button
+                              key={doc.id}
+                              type="button"
+                              onClick={() => setSelectedDocId(doc.id)}
+                              className={
+                                'px-2 py-1 text-xs rounded border transition-colors whitespace-nowrap ' +
+                                (selectedDocId === doc.id
+                                  ? 'bg-blue-50 border-blue-300 text-blue-700 font-medium'
+                                  : 'bg-white border-slate-200 text-slate-600 hover:border-blue-300 hover:text-blue-600')
+                              }
+                            >
+                              {doc.title}
+                              <span className="ml-1 text-[10px] text-slate-400">{doc.date}</span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* 选中文书内容预览（A4 纸内滚动区） */}
+                    <div className="flex-1 overflow-y-auto px-5 py-4">
                       {selectedDoc ? (
                         <div className="h-full flex flex-col">
                           <div className="text-center mb-4 pb-2 border-b border-slate-200">
-                            <h3 className="text-base font-bold tracking-wider">{selectedDoc.title}</h3>
+                            <h3 className="text-base font-bold tracking-wider text-slate-800">
+                              {selectedDoc.title}
+                            </h3>
                             <div className="text-xs text-slate-400 mt-1">{selectedDoc.date}</div>
                           </div>
-                          <div className="flex-1 text-sm leading-relaxed text-slate-700 whitespace-pre-wrap overflow-auto">
+                          <div className="flex-1 text-sm leading-relaxed text-slate-700 whitespace-pre-wrap">
                             {selectedDoc.content ?? '（暂无内容）'}
                           </div>
                           {onInsertToCursor && (
-                            <div className="mt-3 pt-2 border-t border-slate-200 flex justify-end">
+                            <div className="mt-3 pt-2 border-t border-slate-200 flex justify-end flex-shrink-0">
                               <Button
                                 size="sm"
                                 className="h-7 text-xs"
@@ -740,7 +684,7 @@ const A4DocumentDialog = forwardRef<A4DocumentDialogRef, A4DocumentDialogProps>(
                       ) : (
                         <div className="h-full flex flex-col items-center justify-center text-slate-400">
                           <BookOpen className="w-10 h-10 mb-2 opacity-30" />
-                          <div className="text-sm">选择左侧文书以查看内容</div>
+                          <div className="text-sm">选择上方文书以查看内容</div>
                         </div>
                       )}
                     </div>
@@ -856,30 +800,11 @@ const A4SinglePaper = forwardRef<HTMLDivElement, A4SinglePaperProps>(
     },
     ref,
   ) {
-    const containerRef = useRef<HTMLDivElement>(null);
-    const [scale, setScale] = useState(1);
     const PAPER_WIDTH = 794;
     const PAPER_HEIGHT = 1123;
 
-    useEffect(() => {
-      if (!containerRef.current) return;
-      const container = containerRef.current;
-
-      const updateScale = () => {
-        const containerWidth = container.clientWidth;
-        const available = Math.max(containerWidth - 32, 100);
-        setScale(available / PAPER_WIDTH);
-      };
-
-      updateScale();
-      const ro = new ResizeObserver(updateScale);
-      ro.observe(container);
-      return () => ro.disconnect();
-    }, []);
-
     return (
       <div
-        ref={containerRef}
         className={
           iframeA4Mode || bareCanvas
             ? 'a4-canvas a4-canvas-inner-bare'
@@ -891,14 +816,10 @@ const A4SinglePaper = forwardRef<HTMLDivElement, A4SinglePaperProps>(
           className={iframeA4Mode ? 'a4-paper iframe-a4-mode' : 'a4-paper'}
           style={iframeA4Mode ? {
             width: `${PAPER_WIDTH}px`,
-            transform: `scale(${scale})`,
-            transformOrigin: 'top center',
           } : {
             width: `${PAPER_WIDTH}px`,
             minHeight: `${PAPER_HEIGHT}px`,
             padding: paperPadding,
-            transform: `scale(${scale})`,
-            transformOrigin: 'top center',
           }}
         >
           <div style={{ width: '100%', position: 'relative' }}>

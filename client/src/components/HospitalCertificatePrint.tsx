@@ -65,6 +65,81 @@ const getDisplayRegistrationNo = (data: HospitalCertificate): string => {
   return `ZY${ymd}0000`;
 };
 
+/**
+ * 住院证数据格式归一化
+ * 系统中存在两种字段命名体系：
+ *   1. HospitalCertificate（后端 API / 打印组件标准格式）：
+ *      patientName / patientGender / patientAge / preliminaryDiagnosis /
+ *      appointmentDepartment / appointmentWard / outpatientDate / prescribingDoctorName
+ *   2. AdmissionCertificate（localStorage / 旧版入院登记格式）：
+ *      patientName / gender / age / diagnosis /
+ *      targetDepartment / targetWard / admissionDate / doctorName
+ * 本函数检测输入格式并统一转换为 HospitalCertificate 格式，避免字段名不匹配导致预览空白。
+ */
+function normalizeHospitalCertData(
+  data: HospitalCertificate | Record<string, unknown>,
+): HospitalCertificate {
+  if (!data || typeof data !== 'object') {
+    return {
+      id: '',
+      patientName: '',
+      registrationNo: '',
+      createdAt: '',
+      updatedAt: '',
+    };
+  }
+
+  const d = data as Record<string, unknown>;
+
+  // 检测是否为 AdmissionCertificate 格式（含 diagnosis / targetDepartment / gender 等旧字段，且不含 preliminaryDiagnosis）
+  const isOldFormat =
+    (d.diagnosis !== undefined && d.preliminaryDiagnosis === undefined) ||
+    (d.targetDepartment !== undefined && d.appointmentDepartment === undefined) ||
+    (d.gender !== undefined && d.patientGender === undefined) ||
+    (d.age !== undefined && d.patientAge === undefined);
+
+  if (!isOldFormat) {
+    return data as HospitalCertificate;
+  }
+
+  return {
+    id: String(d.id ?? ''),
+    clinicRecordId: d.clinicRecordId ? String(d.clinicRecordId) : undefined,
+    patientName: String(d.patientName ?? ''),
+    patientGender: d.gender !== undefined ? String(d.gender) : undefined,
+    patientAge: d.age !== undefined ? String(d.age) : undefined,
+    contactPhone: d.contactPhone !== undefined ? String(d.contactPhone) : undefined,
+    contactPerson: d.contactPerson !== undefined ? String(d.contactPerson) : undefined,
+    contactPersonPhone:
+      d.contactPersonPhone !== undefined ? String(d.contactPersonPhone) : undefined,
+    preliminaryDiagnosis:
+      d.diagnosis !== undefined ? String(d.diagnosis) : undefined,
+    appointmentDepartment:
+      d.targetDepartment !== undefined ? String(d.targetDepartment) : undefined,
+    appointmentWard:
+      d.targetWard !== undefined ? String(d.targetWard) : undefined,
+    appointmentBed:
+      d.targetBed !== undefined ? String(d.targetBed) : undefined,
+    outpatientDate:
+      d.admissionDate !== undefined ? String(d.admissionDate) : undefined,
+    condition: (d.condition as 'normal' | 'urgent') ?? 'normal',
+    isDaycare: Boolean(d.isDaycare ?? false),
+    depositAmount:
+      d.depositAmount !== undefined ? Number(d.depositAmount) : undefined,
+    applyDepartment:
+      d.targetDepartment !== undefined ? String(d.targetDepartment) : undefined,
+    prescribingDoctorId:
+      d.doctorId !== undefined ? String(d.doctorId) : undefined,
+    prescribingDoctorName:
+      d.doctorName !== undefined ? String(d.doctorName) : undefined,
+    doctorSignature:
+      d.doctorSignature !== undefined ? String(d.doctorSignature) : undefined,
+    registrationNo: String(d.registrationNo ?? ''),
+    createdAt: d.createdAt ? String(d.createdAt) : '',
+    updatedAt: d.updatedAt ? String(d.updatedAt) : '',
+  };
+}
+
 export interface BuildHospitalCertHtmlOptions {
   stamped?: boolean;
   forPrint?: boolean;
@@ -79,30 +154,32 @@ export function buildHospitalCertHtml(
   options: BuildHospitalCertHtmlOptions = {},
 ): string {
   const { stamped = false, forPrint = false } = options;
+  // 归一化字段格式，兼容 AdmissionCertificate 旧格式，避免字段名不匹配导致正文空白
+  const cert = normalizeHospitalCertData(data);
 
   const emblemUrl = forPrint ? toAbsoluteUrl(hospitalEmblem) : hospitalEmblem;
   const stampUrl = forPrint ? toAbsoluteUrl(stampImg) : stampImg;
-  const sigUrl = resolveDoctorSig(data);
+  const sigUrl = resolveDoctorSig(cert);
   const sigAbsUrl = forPrint ? toAbsoluteUrl(sigUrl) : sigUrl;
 
-  const patientName = data.patientName || '';
-  const patientGender = data.patientGender || '';
-  const patientAge = data.patientAge ? `${data.patientAge}岁` : '';
-  const contactPhone = data.contactPhone || '';
-  const contactPerson = data.contactPerson || '';
-  const contactPersonPhone = data.contactPersonPhone || '';
-  const diagnosis = formatDiagnosis(data.preliminaryDiagnosis);
-  const appointmentDepartment = data.appointmentDepartment || '';
-  const appointmentWard = data.appointmentWard
-    ? `${data.appointmentWard}${data.appointmentBed ? ` ${data.appointmentBed}床` : ''}`
+  const patientName = cert.patientName || '';
+  const patientGender = cert.patientGender || '';
+  const patientAge = cert.patientAge ? `${cert.patientAge}岁` : '';
+  const contactPhone = cert.contactPhone || '';
+  const contactPerson = cert.contactPerson || '';
+  const contactPersonPhone = cert.contactPersonPhone || '';
+  const diagnosis = formatDiagnosis(cert.preliminaryDiagnosis);
+  const appointmentDepartment = cert.appointmentDepartment || '';
+  const appointmentWard = cert.appointmentWard
+    ? `${cert.appointmentWard}${cert.appointmentBed ? ` ${cert.appointmentBed}床` : ''}`
     : '';
-  const outpatientDate = formatDate(data.outpatientDate);
-  const condition = conditionLabel(data.condition);
-  const isDaycare = data.isDaycare ? '是' : '否';
-  const depositAmount = data.depositAmount != null ? String(data.depositAmount) : '';
-  const applyDepartment = data.applyDepartment || '';
-  const prescribingDoctorName = data.prescribingDoctorName || '';
-  const registrationNo = getDisplayRegistrationNo(data);
+  const outpatientDate = formatDate(cert.outpatientDate);
+  const condition = conditionLabel(cert.condition);
+  const isDaycare = cert.isDaycare ? '是' : '否';
+  const depositAmount = cert.depositAmount != null ? String(cert.depositAmount) : '';
+  const applyDepartment = cert.applyDepartment || '';
+  const prescribingDoctorName = cert.prescribingDoctorName || '';
+  const registrationNo = getDisplayRegistrationNo(cert);
 
   const diagnosisHtml = diagnosis
     ? diagnosis.replace(/\n/g, '<br/>')
@@ -366,8 +443,10 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
   onFieldChange,
 }) => {
   const isEdit = mode === 'edit';
-  const sigUrl = resolveDoctorSig(data);
-  const registrationNo = getDisplayRegistrationNo(data);
+  // 归一化数据：兼容 AdmissionCertificate 旧格式，避免字段名不匹配导致空白
+  const normalizedData = normalizeHospitalCertData(data);
+  const sigUrl = resolveDoctorSig(normalizedData);
+  const registrationNo = getDisplayRegistrationNo(normalizedData);
 
   const change = (field: keyof HospitalCertificate, value: string | number | boolean) => {
     onFieldChange?.(field, value);
@@ -378,7 +457,7 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
       <div
         className={className}
         dangerouslySetInnerHTML={{
-          __html: buildHospitalCertHtml(data, { stamped }),
+          __html: buildHospitalCertHtml(normalizedData, { stamped }),
         }}
       />
     );
@@ -499,7 +578,7 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
             <span style={labelStyle}>姓名：</span>
             <input
               type="text"
-              value={data.patientName}
+              value={normalizedData.patientName}
               onChange={(e) => change('patientName', e.target.value)}
               style={{ ...editInputStyle, width: '6em' }}
             />
@@ -507,7 +586,7 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
           <div style={{ display: 'flex', alignItems: 'baseline' }}>
             <span style={labelStyle}>性别：</span>
             <select
-              value={data.patientGender || ''}
+              value={normalizedData.patientGender || ''}
               onChange={(e) => change('patientGender', e.target.value)}
               style={{ ...editSelectStyle, width: '4em' }}
             >
@@ -520,7 +599,7 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
             <span style={labelStyle}>年龄：</span>
             <input
               type="text"
-              value={data.patientAge || ''}
+              value={normalizedData.patientAge || ''}
               onChange={(e) => change('patientAge', e.target.value)}
               style={{ ...editInputStyle, width: '4em' }}
             />
@@ -533,7 +612,7 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
           <span style={labelStyle}>联系电话：</span>
           <input
             type="text"
-            value={data.contactPhone || ''}
+            value={normalizedData.contactPhone || ''}
             onChange={(e) => change('contactPhone', e.target.value)}
             style={{ ...editInputStyle, width: '10em' }}
           />
@@ -545,7 +624,7 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
             <span style={labelStyle}>联系人：</span>
             <input
               type="text"
-              value={data.contactPerson || ''}
+              value={normalizedData.contactPerson || ''}
               onChange={(e) => change('contactPerson', e.target.value)}
               style={{ ...editInputStyle, width: '6em' }}
             />
@@ -554,7 +633,7 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
             <span style={labelStyle}>联系人电话：</span>
             <input
               type="text"
-              value={data.contactPersonPhone || ''}
+              value={normalizedData.contactPersonPhone || ''}
               onChange={(e) => change('contactPersonPhone', e.target.value)}
               style={{ ...editInputStyle, width: '10em' }}
             />
@@ -565,7 +644,7 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
         <div style={{ display: 'flex', alignItems: 'flex-start' }}>
           <span style={{ ...labelStyle, alignSelf: 'flex-start' }}>初步诊断：</span>
           <textarea
-            value={formatDiagnosis(data.preliminaryDiagnosis)}
+            value={formatDiagnosis(normalizedData.preliminaryDiagnosis)}
             onChange={(e) => change('preliminaryDiagnosis', e.target.value)}
             style={{
               ...editTextareaStyle,
@@ -581,7 +660,7 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
           <span style={labelStyle}>预约科室：</span>
           <input
             type="text"
-            value={data.appointmentDepartment || ''}
+            value={normalizedData.appointmentDepartment || ''}
             onChange={(e) => change('appointmentDepartment', e.target.value)}
             style={{ ...editInputStyle, width: '12em' }}
           />
@@ -593,8 +672,8 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
           <input
             type="text"
             value={
-              data.appointmentWard
-                ? `${data.appointmentWard}${data.appointmentBed ? ` ${data.appointmentBed}床` : ''}`
+              normalizedData.appointmentWard
+                ? `${normalizedData.appointmentWard}${normalizedData.appointmentBed ? ` ${normalizedData.appointmentBed}床` : ''}`
                 : ''
             }
             onChange={(e) => change('appointmentWard', e.target.value)}
@@ -608,7 +687,7 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
             <span style={labelStyle}>门诊日期：</span>
             <input
               type="date"
-              value={data.outpatientDate ? data.outpatientDate.split(' ')[0] : ''}
+              value={normalizedData.outpatientDate ? normalizedData.outpatientDate.split(' ')[0] : ''}
               onChange={(e) => change('outpatientDate', e.target.value)}
               style={{ ...editInputStyle, width: '10em', whiteSpace: 'nowrap' }}
             />
@@ -616,7 +695,7 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
           <div style={{ display: 'flex', alignItems: 'baseline' }}>
             <span style={labelStyle}>病情：</span>
             <select
-              value={data.condition || 'normal'}
+              value={normalizedData.condition || 'normal'}
               onChange={(e) => change('condition', e.target.value as 'normal' | 'urgent')}
               style={{ ...editSelectStyle, width: '5em' }}
             >
@@ -627,7 +706,7 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
           <div style={{ display: 'flex', alignItems: 'baseline' }}>
             <span style={labelStyle}>是否日间：</span>
             <select
-              value={data.isDaycare ? 'yes' : 'no'}
+              value={normalizedData.isDaycare ? 'yes' : 'no'}
               onChange={(e) => change('isDaycare', e.target.value === 'yes')}
               style={{ ...editSelectStyle, width: '4em' }}
             >
@@ -642,7 +721,7 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
           <span style={labelStyle}>住院押金：</span>
           <input
             type="number"
-            value={data.depositAmount != null ? String(data.depositAmount) : ''}
+            value={normalizedData.depositAmount != null ? String(normalizedData.depositAmount) : ''}
             onChange={(e) => change('depositAmount', e.target.value ? Number(e.target.value) : 0)}
             style={{
               ...editInputStyle,
@@ -659,7 +738,7 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
             <span style={labelStyle}>申请科室：</span>
             <input
               type="text"
-              value={data.applyDepartment || ''}
+              value={normalizedData.applyDepartment || ''}
               onChange={(e) => change('applyDepartment', e.target.value)}
               style={{ ...editInputStyle, width: '10em' }}
             />
@@ -668,7 +747,7 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
             <span style={labelStyle}>开证医师：</span>
             <input
               type="text"
-              value={data.prescribingDoctorName || ''}
+              value={normalizedData.prescribingDoctorName || ''}
               onChange={(e) => change('prescribingDoctorName', e.target.value)}
               style={{ ...editInputStyle, width: '8em' }}
             />
@@ -694,7 +773,7 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
                     background: 'transparent',
                   }}
                 />
-              ) : data.prescribingDoctorName ? (
+              ) : normalizedData.prescribingDoctorName ? (
                 <span
                   style={{
                     fontFamily: '"KaiTi", "STKaiti", "楷体", serif',
@@ -704,7 +783,7 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
                     whiteSpace: 'nowrap',
                   }}
                 >
-                  {data.prescribingDoctorName}
+                  {normalizedData.prescribingDoctorName}
                 </span>
               ) : null}
             </div>

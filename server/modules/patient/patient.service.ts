@@ -532,10 +532,13 @@ export class PatientService implements OnModuleInit {
       .where(
         or(
           ilike(patientMaster.name, pattern),
+          ilike(patientMaster.patientKey, pattern),
           ilike(patientMaster.phone, pattern),
           ilike(patientMaster.idCard, pattern),
           sql`array_to_string(${patientMaster.outpatientNos}, ',') ilike ${pattern}`,
           sql`array_to_string(${patientMaster.inpatientNos}, ',') ilike ${pattern}`,
+          sql`${patientMaster.extra}->>'diagnosis' ilike ${pattern}`,
+          sql`${patientMaster.extra}->>'department' ilike ${pattern}`,
         ),
       )
       .orderBy(desc(patientMaster.updatedAt))

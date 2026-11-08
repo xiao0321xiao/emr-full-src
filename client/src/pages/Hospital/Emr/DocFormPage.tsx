@@ -1836,25 +1836,38 @@ export default function DocFormPage() {
           formData: { ...prev.formData, patientName: '', idCard: '', patientNo: '' },
         };
       }
-      const baseFormData: Record<string, string> = {
-        ...prev.formData,
-        patientName: patient.name,
-        idCard: patient.idCard || '',
-        patientNo: patient.patientNo || '',
-        gender: patient.gender || '',
-        age: patient.age ? String(patient.age) : '',
-        phone: patient.phone || '',
-        address: patient.address || '',
-        department: patient.department || '',
-        bedNo: patient.bedNo || '',
-        ward: (patient as { ward?: string })?.ward || '',
-        inpatientNo: (patient as { inpatientNo?: string })?.inpatientNo || '',
+      const fd = { ...prev.formData };
+      // 只填空字段（不覆盖用户已手动填写的内容）
+      const fillIfEmpty = (key: string, value: string) => {
+        if (!value) return;
+        const current = fd[key];
+        if (current === undefined || current === null || current === '') {
+          fd[key] = value;
+        } else if (Array.isArray(current) && current.length === 0) {
+          fd[key] = value;
+        }
       };
+      fillIfEmpty('patientName', patient.name);
+      fillIfEmpty('idCard', patient.idCard || '');
+      fillIfEmpty('patientNo', patient.patientNo || '');
+      fillIfEmpty('gender', patient.gender || '');
+      fillIfEmpty('age', patient.age ? String(patient.age) : '');
+      fillIfEmpty('phone', patient.phone || '');
+      fillIfEmpty('address', patient.address || '');
+      fillIfEmpty('department', patient.department || '');
+      fillIfEmpty('bedNo', patient.bedNo || '');
+      fillIfEmpty('ward', (patient as { ward?: string })?.ward || '');
+      fillIfEmpty('inpatientNo', (patient as { inpatientNo?: string })?.inpatientNo || '');
+      fillIfEmpty('outpatientNo', (patient as { outpatientNo?: string })?.outpatientNo || '');
+      fillIfEmpty('diagnosis', (patient as { diagnosis?: string })?.diagnosis || '');
+      fillIfEmpty('preliminaryDiagnosis', (patient as { diagnosis?: string })?.diagnosis || '');
+      fillIfEmpty('admissionDiagnosis', (patient as { diagnosis?: string })?.diagnosis || '');
+      const nextPatientName = (fd.patientName as string) || patient.name;
       return {
         ...prev,
         patientId: patient.id,
-        patientName: patient.name,
-        formData: baseFormData,
+        patientName: nextPatientName,
+        formData: fd,
       };
     });
     if (useRichMode && richHtml) {
@@ -1868,10 +1881,12 @@ export default function DocFormPage() {
           bedNo: patient.bedNo || '',
           ward: (patient as { ward?: string })?.ward || '',
           inpatientNo: (patient as { inpatientNo?: string })?.inpatientNo || '',
+          outpatientNo: (patient as { outpatientNo?: string })?.outpatientNo || '',
           patientNo: patient.patientNo || '',
           phone: patient.phone || '',
           idCard: patient.idCard || '',
           address: patient.address || '',
+          diagnosis: (patient as { diagnosis?: string })?.diagnosis || '',
         };
         for (const [k, v] of Object.entries(updates)) {
           if (v) {

@@ -268,17 +268,17 @@ export default function CategoryDocList({
       )}
 
       <div className="flex-1 flex flex-col min-w-0">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 mb-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
           {(!showCategoryTabs || visibleCats.length <= 1) && (
-            <h2 className="text-base font-semibold text-slate-800 flex items-center gap-2">
-              <FileText size={18} className="text-blue-600" />
-              {title}
-              <Badge variant="secondary" className="text-xs font-normal">
+            <h2 className="text-base font-semibold text-slate-800 flex items-center gap-2 flex-shrink-0">
+              <FileText size={18} className="text-blue-600 flex-shrink-0" />
+              <span className="truncate">{title}</span>
+              <Badge variant="secondary" className="text-xs font-normal flex-shrink-0">
                 {visibleDocs.length} 份
               </Badge>
             </h2>
           )}
-          <div className="relative flex-1 max-w-md ml-auto w-full sm:w-auto">
+          <div className="relative flex-1 max-w-md w-full sm:w-auto sm:ml-0">
             <Search
               size={16}
               className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"

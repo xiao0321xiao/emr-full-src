@@ -229,9 +229,9 @@ const categories: CategorySection[] = [
         iconBg: 'bg-slate-500/20',
       },
       {
-        name: '邮箱管理',
+        name: '邮件管理',
         description: '邮件配置、通知规则、模板、发送记录、收件人管理',
-        path: '/his/email/config',
+        path: '/hospital/email/config',
         icon: <Mail size={28} />,
         color: 'from-[#6d28d9] to-[#7c3aed]',
         iconBg: 'bg-violet-500/20',

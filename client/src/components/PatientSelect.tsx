@@ -66,6 +66,11 @@ function patientMasterToPatient(
   pm: PatientMaster,
   type: 'inpatient' | 'outpatient',
 ): Patient {
+  const extra = pm.extra || {};
+  const department = (extra.department as string) || '';
+  const ward = (extra.ward as string) || '';
+  const bedNo = (extra.bedNo as string) || '';
+  const diagnosis = (extra.diagnosis as string) || '';
   return {
     id: pm.patientKey,
     patientNo: type === 'inpatient' ? pm.inpatientNos[0] : pm.outpatientNos[0],
@@ -77,10 +82,11 @@ function patientMasterToPatient(
     phone: pm.phone || '',
     idCard: pm.idCard || '',
     address: '',
-    department: (pm.extra?.department as string) || '',
-    bedNo: (pm.extra?.bedNo as string) || '',
+    department,
+    ward,
+    bedNo,
     patientType: type === 'inpatient' ? '住院' : '门诊',
-    diagnosis: '',
+    diagnosis,
     admissionDate: '',
   };
 }
