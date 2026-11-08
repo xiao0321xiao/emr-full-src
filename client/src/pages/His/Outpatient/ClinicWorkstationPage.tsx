@@ -2166,7 +2166,6 @@ export default function ClinicWorkstationPage() {
           <div style="font-size: 11px; color: #333; margin-top: 2px; font-family: 'Palatino, Palatino Linotype, Georgia, Times New Roman, serif'; font-style: italic; letter-spacing: 0.04em; text-align: justify; text-align-last: justify; width: 230px; display: block;">NAILONGGUO FIRST PEOPLE'S HOSPITAL</div>
         </div>
         <div style="font-size: 26px; font-weight: bold; letter-spacing: 8px; margin-top: 16px; font-family: SimHei, 黑体, sans-serif;">门 诊 病 历</div>
-        <div style="font-size: 10px; color: #666; margin-top: 4px; letter-spacing: 2px;">OUTPATIENT MEDICAL RECORD</div>
       </div>
       <div style="border-top: 2px solid #000; border-bottom: 1px solid #000; padding: 8px 0; font-size: 14px; display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 12px 20px;">
         <div>姓名：<span style="${lineStyle} width: 80px;">&nbsp;</span></div>
@@ -2518,7 +2517,6 @@ export default function ClinicWorkstationPage() {
       </div>
       <div class="record-title-block">
         <div class="record-title-cn">门 诊 病 历</div>
-        <div class="record-title-en">OUTPATIENT MEDICAL RECORD</div>
       </div>
     </div>
     <div class="header-divider"></div>
@@ -4422,9 +4420,6 @@ export default function ClinicWorkstationPage() {
                 <div className="text-right">
                   <div className="text-2xl font-bold text-slate-800 tracking-widest print:text-xl">
                     门 诊 病 历
-                  </div>
-                  <div className="text-xs text-slate-500 mt-1">
-                    OUTPATIENT MEDICAL RECORD
                   </div>
                 </div>
               </div>

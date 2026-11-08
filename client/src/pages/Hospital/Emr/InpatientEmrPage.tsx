@@ -412,7 +412,7 @@ export default function InpatientEmrPage() {
               {activeTab === 'admission' && (
                 <div className="max-w-4xl mx-auto">
                   <div className="bg-white rounded-lg border border-slate-200 p-6">
-                    <h2 className="text-lg font-bold text-center text-slate-800 mb-4">入 院 记 录</h2>
+                    <h2 className="text-lg font-medium text-slate-800 mb-4">入 院 记 录</h2>
                     <div className="flex justify-end mb-3">
                       {isAdmissionEditing ? (
                         <div className="flex gap-2">
@@ -597,7 +597,7 @@ export default function InpatientEmrPage() {
               {activeTab === 'operation' && (
                 <div className="max-w-4xl mx-auto">
                   <div className="bg-white rounded-lg border border-slate-200 p-6">
-                    <h2 className="text-lg font-bold text-center text-slate-800 mb-4">手 术 记 录</h2>
+                    <h2 className="text-lg font-medium text-slate-800 mb-4">手 术 记 录</h2>
                     <pre className="whitespace-pre-wrap text-sm text-slate-700 leading-relaxed font-sans">
                       {MOCK_OPERATION_NOTE}
                     </pre>
@@ -645,7 +645,7 @@ export default function InpatientEmrPage() {
                     <span className="text-sm text-amber-700">患者出院日期未定，请及时完成出院小结</span>
                   </div>
                   <div className="bg-white rounded-lg border border-slate-200 p-6">
-                    <h2 className="text-lg font-bold text-center text-slate-800 mb-4">出 院 小 结</h2>
+                    <h2 className="text-lg font-medium text-slate-800 mb-4">出 院 小 结</h2>
                     <pre className="whitespace-pre-wrap text-sm text-slate-700 leading-relaxed font-sans">
                       {MOCK_DISCHARGE_SUMMARY}
                     </pre>
