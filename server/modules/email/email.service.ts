@@ -493,6 +493,8 @@ export class EmailService implements OnModuleInit {
     return {
       items,
       total: Number(total),
+      page,
+      pageSize,
     };
   }
 

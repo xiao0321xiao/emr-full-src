@@ -38,6 +38,8 @@ import {
   exportImageFromDom,
   exportPdfFromDom,
 } from '@client/src/utils/print-pipeline';
+import { exportDocxFromHtml, exportDocxFromDom } from '@client/src/utils/export-docx-from-html';
+import { buildExportFileName } from '@client/src/utils/export-filename';
 import SendEmailDialog, { type EmailAttachmentItem } from './SendEmailDialog';
 import { buildEmailSubject } from '@client/src/utils/email-templates';
 import { generatePdfBase64FromHtml, formatFileSize } from '@client/src/utils/email-pdf';
@@ -69,6 +71,8 @@ export interface A4DocumentDialogProps {
   onPrint?: () => void;
   onExportImage?: () => void;
   onExportPdf?: () => void;
+  onExportDocx?: () => void;
+  onExportTemplate?: () => void;
   onSave?: () => void;
   printTitle?: string;
   showPageNumber?: boolean;
@@ -118,6 +122,8 @@ const A4DocumentDialog = forwardRef<A4DocumentDialogRef, A4DocumentDialogProps>(
       onPrint,
       onExportImage,
       onExportPdf,
+      onExportDocx,
+      onExportTemplate,
       onSave,
       printTitle = title,
       showPageNumber = true,

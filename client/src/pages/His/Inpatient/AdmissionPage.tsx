@@ -19,6 +19,7 @@ import {
   Image as ImageIcon,
   X,
   Pencil,
+  Mail,
 } from 'lucide-react';
 import * as api from '@client/src/api';
 import * as hisApi from '@client/src/api/his';
@@ -56,7 +57,9 @@ import {
   DialogTitle,
   DialogFooter,
 } from '@client/src/components/ui/dialog';
-import HospitalCertificatePrint from '@client/src/components/HospitalCertificatePrint';
+import HospitalCertificatePrint, { buildHospitalCertHtml } from '@client/src/components/HospitalCertificatePrint';
+import SendEmailDialog, { type EmailAttachmentItem } from '@client/src/components/SendEmailDialog';
+import { buildAdmissionCertEmailData } from '@client/src/hooks/useSendEmail';
 import '@client/src/components/a4-stacking.css';
 import { Input } from '@client/src/components/ui/input';
 import { Button } from '@client/src/components/ui/button';
@@ -290,6 +293,15 @@ export default function AdmissionPage() {
   // 住院证预览数据
   const [printCertData, setPrintCertData] = useState<HospitalCertificate | null>(null);
   const [certStamped, setCertStamped] = useState(false);
+  // 邮件对话框
+  const [emailDialogOpen, setEmailDialogOpen] = useState(false);
+  const [emailPreparing, setEmailPreparing] = useState(false);
+  const [emailSubject, setEmailSubject] = useState('');
+  const [emailHtml, setEmailHtml] = useState('');
+  const [emailDocPreviewHtml, setEmailDocPreviewHtml] = useState('');
+  const [emailAttachments, setEmailAttachments] = useState<EmailAttachmentItem[]>([]);
+  const [emailPatientName, setEmailPatientName] = useState('');
+  const [emailRecordNo, setEmailRecordNo] = useState('');
   // 住院证编辑弹窗
   const [certEditOpen, setCertEditOpen] = useState(false);
   const [editingCert, setEditingCert] = useState<AdmissionCertificate | null>(null);
@@ -1074,7 +1086,7 @@ export default function AdmissionPage() {
       applyDepartment: cert.targetDepartment,
       prescribingDoctorName: cert.doctorName,
       prescribingDoctorId: cert.doctorId,
-      registrationNo: `ZZ${cert.id.slice(-8).toUpperCase()}`,
+      registrationNo: (cert as AdmissionCertificate & { registrationNo?: string }).registrationNo || '',
       createdAt: cert.createdAt,
       updatedAt: cert.createdAt,
       condition: 'normal',
@@ -1159,7 +1171,7 @@ export default function AdmissionPage() {
         applyDepartment: updated.targetDepartment,
         prescribingDoctorName: updated.doctorName,
         prescribingDoctorId: updated.doctorId,
-        registrationNo: `ZZ${updated.id.slice(-8).toUpperCase()}`,
+        registrationNo: (updated as AdmissionCertificate & { registrationNo?: string }).registrationNo || '',
         createdAt: updated.createdAt,
         updatedAt: new Date().toISOString(),
         condition: 'normal',
@@ -1486,6 +1498,52 @@ export default function AdmissionPage() {
     void exportImageFromDom(certPrintRef.current, fileName);
   };
 
+  const handleSendCertEmail = async (): Promise<void> => {
+    if (!printCertData) return;
+    setEmailPreparing(true);
+    setEmailDialogOpen(true);
+    try {
+      const cert = printCertData;
+      const docHtml = buildHospitalCertHtml(cert, { stamped: certStamped, forPrint: true });
+      const issueTime = new Date().toLocaleString('zh-CN', {
+        timeZone: 'Asia/Shanghai',
+        year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit',
+      });
+      const pdfFilename = `住院证_${cert.patientName}_${cert.registrationNo || '001'}.pdf`;
+      const result = await buildAdmissionCertEmailData(
+        {
+          name: cert.patientName,
+          email: '',
+          patientKey: '',
+        },
+        {
+          inpatientNo: cert.registrationNo,
+          department: cert.appointmentDepartment,
+          ward: cert.appointmentWard,
+          bedNo: cert.appointmentBed,
+          deposit: cert.depositAmount ? String(cert.depositAmount) : undefined,
+          doctorName: cert.prescribingDoctorName,
+          issueTime,
+          admissionDate: cert.outpatientDate,
+        },
+        docHtml,
+        pdfFilename,
+      );
+      setEmailPatientName(cert.patientName);
+      setEmailRecordNo(cert.registrationNo || '');
+      setEmailSubject(result.subject);
+      setEmailHtml(result.emailHtml);
+      setEmailDocPreviewHtml(result.docPreviewHtml);
+      setEmailAttachments(result.attachments);
+    } catch (e: unknown) {
+      logger.error('准备住院证邮件失败', e);
+      toast.error('准备邮件内容失败');
+    } finally {
+      setEmailPreparing(false);
+    }
+  };
+
   const handleExportCertFromList = async (cert: AdmissionCertificate): Promise<void> => {
     try {
       const printData: HospitalCertificate = {
@@ -1500,7 +1558,7 @@ export default function AdmissionPage() {
         applyDepartment: cert.targetDepartment,
         prescribingDoctorName: cert.doctorName,
         prescribingDoctorId: cert.doctorId,
-        registrationNo: `ZZ${cert.id.slice(-8).toUpperCase()}`,
+        registrationNo: (cert as AdmissionCertificate & { registrationNo?: string }).registrationNo || '',
         createdAt: cert.createdAt,
         updatedAt: cert.createdAt,
         condition: 'normal',
@@ -2469,6 +2527,15 @@ export default function AdmissionPage() {
                </button>
                <button
                  type="button"
+                 onClick={handleSendCertEmail}
+                 disabled={emailPreparing}
+                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+               >
+                 <Mail size={16} />
+                 {emailPreparing ? '准备中...' : '发送邮件'}
+               </button>
+               <button
+                 type="button"
                  onClick={handleExportCertImage}
                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm bg-white border border-slate-300 text-slate-600 rounded hover:bg-slate-50 transition-colors"
                >
@@ -2507,6 +2574,26 @@ export default function AdmissionPage() {
            </div>
          </div>
        )}
+
+       <SendEmailDialog
+         open={emailDialogOpen}
+         onOpenChange={setEmailDialogOpen}
+         patientName={emailPatientName}
+         patientEmail=""
+         documentType="住院证"
+         recordNo={emailRecordNo}
+         defaultSubject={emailSubject}
+         emailHtml={emailHtml}
+         attachments={emailAttachments}
+         docPreviewHtml={emailDocPreviewHtml}
+         recipientEditable
+         recipientOptions={[
+           { label: 'zhangsan@example.com', value: 'zhangsan@example.com' },
+           { label: 'lisi@example.com', value: 'lisi@example.com' },
+           { label: 'wangwu@hospital.com', value: 'wangwu@hospital.com' },
+           { label: 'zhaoliu@hospital.com', value: 'zhaoliu@hospital.com' },
+         ]}
+       />
 
         {/* 住院证编辑弹窗 */}
         <Dialog open={certEditOpen} onOpenChange={setCertEditOpen}>

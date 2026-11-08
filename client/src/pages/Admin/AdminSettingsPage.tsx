@@ -24,6 +24,7 @@ import {
   BarChart3,
   FileText,
   ListTodo,
+  Mail,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -39,6 +40,7 @@ const AdminSettingsPage: React.FC = () => {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [hisRole, setHisRole] = useState('admin');
+  const [autoSendAdmissionCert, setAutoSendAdmissionCert] = useState(false);
 
   // 读取 HIS 系统角色设置
   useEffect(() => {
@@ -50,11 +52,30 @@ const AdminSettingsPage: React.FC = () => {
     }
   }, []);
 
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('auto_send_admission_cert');
+      setAutoSendAdmissionCert(saved === '1');
+    } catch {
+      // ignore
+    }
+  }, []);
+
   const handleRoleChange = (value: string) => {
     setHisRole(value);
     try {
       localStorage.setItem('his_role', value);
       toast.success(`已切换为${value === 'cashier' ? '收费员' : value === 'doctor' ? '医生' : value === 'nurse' ? '护士' : '管理员'}角色，HIS 系统菜单将按角色显示`);
+    } catch {
+      toast.error('设置失败');
+    }
+  };
+
+  const handleAutoSendAdmissionCertChange = (checked: boolean) => {
+    setAutoSendAdmissionCert(checked);
+    try {
+      localStorage.setItem('auto_send_admission_cert', checked ? '1' : '0');
+      toast.success(checked ? '已开启住院证自动发送' : '已关闭住院证自动发送');
     } catch {
       toast.error('设置失败');
     }
@@ -258,6 +279,26 @@ const AdminSettingsPage: React.FC = () => {
                 <Switch
                   checked={requireLogin}
                   onCheckedChange={setRequireLogin}
+                  className="flex-shrink-0"
+                />
+              </div>
+
+              {/* 开具住院证后自动发送邮件 */}
+              <div className="flex items-start justify-between gap-4 py-4 border-b border-gray-100">
+                <div className="flex-1">
+                  <div className="flex items-center gap-2">
+                    <Mail className="w-4 h-4 text-[#3182ce]" />
+                    <h3 className="text-[15px] font-medium text-gray-800">
+                      开具住院证后自动发送邮件
+                    </h3>
+                  </div>
+                  <p className="text-[13px] text-gray-500 mt-1 leading-relaxed">
+                    患者有邮箱时自动将住院证发送至患者邮箱
+                  </p>
+                </div>
+                <Switch
+                  checked={autoSendAdmissionCert}
+                  onCheckedChange={handleAutoSendAdmissionCertChange}
                   className="flex-shrink-0"
                 />
               </div>

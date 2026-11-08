@@ -9,6 +9,13 @@ import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { Textarea } from '@client/src/components/ui/textarea';
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@client/src/components/ui/select';
+import {
   AlertTriangle,
   Mail,
   Paperclip,
@@ -47,6 +54,8 @@ export interface SendEmailDialogProps {
   onEditPatient?: () => void;
   onPreviewFull?: () => void;
   onSent?: () => void;
+  recipientOptions?: { label: string; value: string }[];
+  recipientEditable?: boolean;
 }
 
 export const SendEmailDialog: React.FC<SendEmailDialogProps> = ({
@@ -65,7 +74,10 @@ export const SendEmailDialog: React.FC<SendEmailDialogProps> = ({
   onEditPatient,
   onPreviewFull,
   onSent,
+  recipientOptions = [],
+  recipientEditable = false,
 }) => {
+  const [recipientEmail, setRecipientEmail] = useState(patientEmail);
   const [subject, setSubject] = useState(defaultSubject);
   const [sending, setSending] = useState(false);
   const [sendResult, setSendResult] = useState<'idle' | 'success' | 'error'>('idle');
@@ -76,12 +88,13 @@ export const SendEmailDialog: React.FC<SendEmailDialogProps> = ({
 
   useEffect(() => {
     if (open) {
+      setRecipientEmail(patientEmail);
       setSubject(defaultSubject);
       setSendResult('idle');
       setErrorMsg('');
       setAttList(attachments);
     }
-  }, [open, defaultSubject, attachments]);
+  }, [open, defaultSubject, attachments, patientEmail]);
 
   useEffect(() => {
     if (open && iframeRef.current && emailHtml) {
@@ -110,8 +123,9 @@ export const SendEmailDialog: React.FC<SendEmailDialogProps> = ({
   };
 
   const handleSend = async () => {
-    if (!patientEmail) {
-      toast.error('该患者未设置邮箱，请先填写邮箱');
+    const toEmail = recipientEmail?.trim();
+    if (!toEmail) {
+      toast.error('请填写收件人邮箱');
       return;
     }
     if (!subject.trim()) {
@@ -130,7 +144,7 @@ export const SendEmailDialog: React.FC<SendEmailDialogProps> = ({
       }));
 
       const payload: SendEmailRequest = {
-        to: patientEmail,
+        to: toEmail,
         subject: subject.trim(),
         html: emailHtml,
         attachments: emailAttachments,
@@ -145,7 +159,7 @@ export const SendEmailDialog: React.FC<SendEmailDialogProps> = ({
       const result = await sendEmail(payload);
       if (result.ok) {
         setSendResult('success');
-        toast.success(`已发送至 ${patientEmail}`);
+        toast.success(`已发送至 ${toEmail}`);
         onSent?.();
         setTimeout(() => {
           onOpenChange(false);
@@ -166,7 +180,8 @@ export const SendEmailDialog: React.FC<SendEmailDialogProps> = ({
     }
   };
 
-  const hasEmail = !!patientEmail && patientEmail.trim() !== '';
+  const hasEmail = !!recipientEmail && recipientEmail.trim() !== '';
+  const showRecipientSelect = recipientEditable && recipientOptions.length > 0;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -186,15 +201,37 @@ export const SendEmailDialog: React.FC<SendEmailDialogProps> = ({
           <div className="flex items-center gap-3">
             <label className="text-sm text-slate-500 w-16 flex-shrink-0">收件人</label>
             <div className="flex-1 flex items-center gap-2">
-              <Input
-                value={patientEmail || ''}
-                readOnly
-                className={`bg-slate-50 text-slate-600 ${!hasEmail ? 'border-amber-300 text-amber-600' : ''}`}
-                placeholder={hasEmail ? undefined : '该患者未设置邮箱'}
-              />
+              {showRecipientSelect ? (
+                <Select value={recipientEmail} onValueChange={setRecipientEmail}>
+                  <SelectTrigger className={`${!hasEmail ? 'border-amber-300' : ''}`}>
+                    <SelectValue placeholder="请选择收件人邮箱" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {recipientOptions.map((opt) => (
+                      <SelectItem key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              ) : recipientEditable ? (
+                <Input
+                  value={recipientEmail || ''}
+                  onChange={(e) => setRecipientEmail(e.target.value)}
+                  className={!hasEmail ? 'border-amber-300 text-amber-600' : ''}
+                  placeholder="请输入收件人邮箱"
+                />
+              ) : (
+                <Input
+                  value={patientEmail || ''}
+                  readOnly
+                  className={`bg-slate-50 text-slate-600 ${!hasEmail ? 'border-amber-300 text-amber-600' : ''}`}
+                  placeholder={hasEmail ? undefined : '该患者未设置邮箱'}
+                />
+              )}
             </div>
           </div>
-          {!hasEmail && (
+          {!hasEmail && !recipientEditable && (
             <div className="flex items-center gap-2 px-3 py-2 bg-amber-50 border border-amber-200 rounded text-sm text-amber-700">
               <AlertTriangle className="w-4 h-4 flex-shrink-0" />
               <span className="flex-1">该患者未设置邮箱，无法发送邮件通知。</span>
@@ -203,6 +240,12 @@ export const SendEmailDialog: React.FC<SendEmailDialogProps> = ({
                   去填写
                 </Button>
               )}
+            </div>
+          )}
+          {!hasEmail && recipientEditable && (
+            <div className="flex items-center gap-2 px-3 py-2 bg-amber-50 border border-amber-200 rounded text-sm text-amber-700">
+              <AlertTriangle className="w-4 h-4 flex-shrink-0" />
+              <span className="flex-1">未设置收件人邮箱，请选择或输入收件人邮箱后再发送。</span>
             </div>
           )}
           <div className="flex items-center gap-3">
@@ -316,7 +359,7 @@ export const SendEmailDialog: React.FC<SendEmailDialogProps> = ({
         {/* 底部操作栏 */}
         <div className="px-5 py-3 border-t border-slate-200 bg-slate-50 flex items-center justify-between flex-shrink-0">
           <div className="text-xs text-slate-400">
-            收件人：<span className="text-slate-600">{patientEmail || '未设置'}</span>
+            收件人：<span className="text-slate-600">{recipientEmail || '未设置'}</span>
           </div>
           <div className="flex items-center gap-2">
             <Button variant="outline" onClick={() => onOpenChange(false)} disabled={sending}>
