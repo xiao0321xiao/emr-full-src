@@ -9,6 +9,7 @@ import {
 import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 import stampImg from '@client/src/assets/hospital-stamp.gif';
 import { Image } from '@client/src/components/ui/image';
+import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 
 const LABEL_FONT = '"SimHei", "微软雅黑", "黑体", sans-serif';
 const VALUE_FONT = '"SimSun", "宋体", serif';
@@ -22,17 +23,6 @@ const formatDate = (dateStr?: string): string => {
   const d = new Date(dateStr);
   if (isNaN(d.getTime())) return dateStr;
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
-
-const parseDateParts = (dateStr?: string): { year: string; month: string; day: string } => {
-  if (!dateStr) return { year: '', month: '', day: '' };
-  const d = new Date(dateStr);
-  if (isNaN(d.getTime())) return { year: '', month: '', day: '' };
-  return {
-    year: String(d.getFullYear()),
-    month: String(d.getMonth() + 1).padStart(2, '0'),
-    day: String(d.getDate()).padStart(2, '0'),
-  };
 };
 
 const conditionLabel = (condition?: string): string => {
@@ -75,17 +65,15 @@ const getDisplayRegistrationNo = (data: HospitalCertificate): string => {
   return `ZY${ymd}0000`;
 };
 
-const getCertDateParts = (data: HospitalCertificate): { year: string; month: string; day: string } => {
-  if (data.outpatientDate) return parseDateParts(data.outpatientDate);
-  if (data.createdAt) return parseDateParts(data.createdAt);
-  return parseDateParts(new Date().toISOString());
-};
-
 export interface BuildHospitalCertHtmlOptions {
   stamped?: boolean;
   forPrint?: boolean;
 }
 
+/**
+ * 构建住院证完整 HTML 模板（单页 A4，四边 20mm）
+ * 同一份 HTML 用于：屏幕预览、打印、导出图片、导出 PDF、A4堆叠预览
+ */
 export function buildHospitalCertHtml(
   data: HospitalCertificate,
   options: BuildHospitalCertHtmlOptions = {},
@@ -115,106 +103,131 @@ export function buildHospitalCertHtml(
   const applyDepartment = data.applyDepartment || '';
   const prescribingDoctorName = data.prescribingDoctorName || '';
   const registrationNo = getDisplayRegistrationNo(data);
-  const dateParts = getCertDateParts(data);
 
   const diagnosisHtml = diagnosis
     ? diagnosis.replace(/\n/g, '<br/>')
     : '&nbsp;';
 
+  // 签名：手写体风格（优先图片签名，否则楷体）
   let signatureHtml = '';
   if (sigAbsUrl) {
-    signatureHtml = `<img src="${sigAbsUrl}" alt="医生签字" style="max-width:80%;max-height:34px;width:auto;height:auto;object-fit:contain;background:transparent;" onerror="this.style.display='none';var fb=this.nextElementSibling;if(fb){fb.style.display='inline';}" /><span class="sig-kai-fallback" style="display:none;font-family:'KaiTi','STKaiti','楷体',serif;font-size:18px;color:#000;line-height:1;white-space:nowrap;">${prescribingDoctorName}</span>`;
+    signatureHtml = `<img src="${sigAbsUrl}" alt="医生签字" style="max-width:100%;max-height:36px;width:auto;height:auto;object-fit:contain;background:transparent;" onerror="this.style.display='none';var fb=this.nextElementSibling;if(fb){fb.style.display='inline';}" /><span class="sig-kai-fallback" style="display:none;font-family:'KaiTi','STKaiti','楷体',serif;font-size:20px;color:#000;line-height:1;white-space:nowrap;">${prescribingDoctorName}</span>`;
   } else if (prescribingDoctorName) {
-    signatureHtml = `<span style="font-family:'KaiTi','STKaiti','楷体',serif;font-size:18px;color:#000;line-height:1;white-space:nowrap;">${prescribingDoctorName}</span>`;
+    signatureHtml = `<span style="font-family:'KaiTi','STKaiti','楷体',serif;font-size:20px;color:#000;line-height:1;white-space:nowrap;">${prescribingDoctorName}</span>`;
+  } else {
+    signatureHtml = '&nbsp;';
   }
 
   const stampHtml = stamped
-    ? `<img src="${stampUrl}" alt="医院业务专用章" style="position:absolute;right:10mm;bottom:30mm;width:42mm;height:42mm;z-index:0;opacity:0.9;pointer-events:none;object-fit:contain;" />`
+    ? `<img src="${stampUrl}" alt="医院业务专用章" style="position:absolute;right:15mm;bottom:25mm;width:42mm;height:42mm;z-index:0;opacity:0.9;pointer-events:none;object-fit:contain;" />`
     : '';
 
-  const fieldRow = (label: string, valueHtml: string, extraWrapperStyle = ''): string => `
-    <div style="display:flex;align-items:baseline;${extraWrapperStyle}">
-      <span style="font-family:${LABEL_FONT};white-space:nowrap;flex-shrink:0;">${label}</span>
-      <span style="font-family:${VALUE_FONT};">${valueHtml}</span>
+  // ===== 页眉：使用 buildPrintHeaderHtml，院徽+中英文院名，整体居中，约80%宽度 =====
+  // hospitalBlockWidth 设为合适值使中英文块撑开到匹配中文宽度（英文用 justify 两端对齐）
+  const headerHtml = buildPrintHeaderHtml({
+    emblemUrl,
+    hospitalName: HOSPITAL_CN_NAME,
+    hospitalEn: HOSPITAL_EN_NAME,
+    title: '住院证',
+    titleFontSize: 32,
+    titleLetterSpacing: '1.2em',
+    cnFontSize: 36,
+    enFontSize: 14,
+    cnLetterSpacing: '0.25em',
+    showDivider: true,
+    dividerWidth: '1px',
+    centered: true,
+    hospitalBlockWidth: 420,
+    titleMarginTop: 12,
+    titleMarginBottom: 4,
+    cnEnGap: 3,
+    titleRightHtml: `<span style="font-family:'SimSun','宋体',serif;font-size:13px;color:#000;">登记号：${registrationNo}</span>`,
+    autoLetterSpacing: true,
+  });
+
+  // 字段行工具函数
+  const fieldRow = (label: string, valueHtml: string, extraLabelStyle = ''): string => `
+    <div style="display:flex;align-items:baseline;">
+      <span style="font-family:${LABEL_FONT};white-space:nowrap;flex-shrink:0;${extraLabelStyle}">${label}</span>
+      <span style="font-family:${VALUE_FONT};flex:1;min-width:0;border-bottom:1px solid #000;padding:0 2px 1px;text-align:left;line-height:${LINE_HEIGHT};">${valueHtml}</span>
     </div>
   `;
 
   return `
-<div class="hospital-cert-page" style="
+<style>
+${PRINT_HEADER_CSS}
+.hospital-cert-page {
   width: 100%;
   font-family: ${VALUE_FONT};
   font-size: ${FONT_SIZE}px;
   line-height: ${LINE_HEIGHT};
   color: ${COLOR};
   position: relative;
-">
+  box-sizing: border-box;
+}
+.hospital-cert-page * { box-sizing: border-box; }
+.hospital-cert-page .print-header { margin-bottom: 6px; }
+.hospital-cert-page .print-header-divider { margin-bottom: 14px; }
+.hospital-cert-page .cert-body { font-size: ${FONT_SIZE}px; line-height: ${LINE_HEIGHT}; color: ${COLOR}; }
+.hospital-cert-page .cert-field-row { display: flex; align-items: baseline; margin: 4px 0; }
+.hospital-cert-page .cert-label { font-family: ${LABEL_FONT}; white-space: nowrap; flex-shrink: 0; color: #000; }
+.hospital-cert-page .cert-value { font-family: ${VALUE_FONT}; flex: 1; min-width: 0; border-bottom: 1px solid #000; padding: 0 2px 1px; line-height: ${LINE_HEIGHT}; color: #000; word-break: break-all; }
+.hospital-cert-page .cert-value-blank { border-bottom: 1px solid #000; }
+.hospital-cert-page .cert-deposit-input { display: inline-block; width: 120px; text-align: center; border-bottom: 1px solid #000; padding-bottom: 1px; line-height: ${LINE_HEIGHT}; font-family: ${VALUE_FONT}; vertical-align: baseline; color: #000; }
+.hospital-cert-page .cert-diagnosis { font-family: ${VALUE_FONT}; line-height: ${LINE_HEIGHT}; white-space: pre-wrap; word-break: normal; overflow-wrap: normal; color: #000; padding-bottom: 2px; border-bottom: 1px solid #000; min-height: ${FONT_SIZE * LINE_HEIGHT * 2}px; }
+.hospital-cert-page .cert-signature-block { margin-top: 60px; display: flex; justify-content: flex-end; align-items: flex-end; }
+.hospital-cert-page .cert-signature-label { font-family: ${LABEL_FONT}; white-space: nowrap; flex-shrink: 0; padding-bottom: 2px; color: #000; }
+.hospital-cert-page .cert-signature-line { position: relative; width: 180px; }
+.hospital-cert-page .cert-signature-content { height: 44px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 2px; }
+.hospital-cert-page .cert-signature-underline { border-bottom: 1px solid #000; width: 180px; }
+.hospital-cert-page .cert-bottom-divider { border-top: 1px solid #000; margin-top: 8px; }
+</style>
+<div class="hospital-cert-page">
   ${stampHtml}
 
-  <!-- 页眉：院徽 + 中文院名 + 英文院名，三行整体居中 -->
-  <div style="text-align:center;margin-bottom:12px;">
-    <div style="margin-bottom:6px;">
-      <img src="${emblemUrl}" alt="院徽" style="width:50px;height:50px;border-radius:50%;object-fit:contain;display:inline-block;vertical-align:middle;background:transparent;" />
-    </div>
-    <div style="font-family:${LABEL_FONT};font-size:28px;letter-spacing:0.3em;color:#000;line-height:1.2;">${HOSPITAL_CN_NAME}</div>
-    <div style="font-family:${EN_FONT};font-size:11px;letter-spacing:0.25em;color:#000;line-height:1.2;margin-top:2px;">${HOSPITAL_EN_NAME}</div>
-  </div>
+  <!-- 页眉 + 标题（使用 buildPrintHeaderHtml 统一构建） -->
+  ${headerHtml}
 
-  <!-- 页眉底部通栏横线 -->
-  <div style="border-bottom:1px solid #000;margin-bottom:12px;"></div>
+  <!-- 正文字段区 -->
+  <div class="cert-body">
 
-  <!-- 标题行：住院证（左） + 登记号（右） -->
-  <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:16px;">
-    <div style="font-family:${LABEL_FONT};font-size:26px;font-weight:bold;letter-spacing:0.5em;color:#000;line-height:1.3;">住院证</div>
-    <div style="font-family:${VALUE_FONT};font-size:14px;color:#000;white-space:nowrap;">登记号：${registrationNo}</div>
-  </div>
-
-  <!-- 正文字段区（自然流排列） -->
-  <div style="font-size:${FONT_SIZE}px;line-height:${LINE_HEIGHT};color:${COLOR};">
-
-    <!-- 第1行：姓名 / 性别 / 年龄 -->
-    <div style="display:flex;align-items:baseline;gap:2em;">
-      <div style="display:flex;align-items:baseline;">
-        <span style="font-family:${LABEL_FONT};white-space:nowrap;flex-shrink:0;">姓名：</span>
-        <span style="font-family:${VALUE_FONT};">${patientName || '&nbsp;'}</span>
+    <!-- 第1行：姓名 / 性别 / 年龄（三列均分） -->
+    <div style="display:flex;align-items:baseline;gap:24px;">
+      <div class="cert-field-row" style="flex:1;min-width:0;">
+        <span class="cert-label">姓名：</span>
+        <span class="cert-value">${patientName || '&nbsp;'}</span>
       </div>
-      <div style="display:flex;align-items:baseline;">
-        <span style="font-family:${LABEL_FONT};white-space:nowrap;flex-shrink:0;">性别：</span>
-        <span style="font-family:${VALUE_FONT};">${patientGender || '&nbsp;'}</span>
+      <div class="cert-field-row" style="flex:1;min-width:0;">
+        <span class="cert-label">性别：</span>
+        <span class="cert-value">${patientGender || '&nbsp;'}</span>
       </div>
-      <div style="display:flex;align-items:baseline;">
-        <span style="font-family:${LABEL_FONT};white-space:nowrap;flex-shrink:0;">年龄：</span>
-        <span style="font-family:${VALUE_FONT};">${patientAge || '&nbsp;'}</span>
+      <div class="cert-field-row" style="flex:1;min-width:0;">
+        <span class="cert-label">年龄：</span>
+        <span class="cert-value">${patientAge || '&nbsp;'}</span>
       </div>
     </div>
 
-    <!-- 第2行：联系电话 -->
+    <!-- 第2行：联系电话（整行） -->
     ${fieldRow('联系电话：', contactPhone || '&nbsp;')}
 
-    <!-- 第3行：联系人 / 联系人电话 -->
-    <div style="display:flex;align-items:baseline;gap:3em;">
-      <div style="display:flex;align-items:baseline;">
-        <span style="font-family:${LABEL_FONT};white-space:nowrap;flex-shrink:0;">联系人：</span>
-        <span style="font-family:${VALUE_FONT};">${contactPerson || '&nbsp;'}</span>
+    <!-- 第3行：联系人 / 联系人电话（两列） -->
+    <div style="display:flex;align-items:baseline;gap:24px;">
+      <div class="cert-field-row" style="flex:1;min-width:0;">
+        <span class="cert-label">联系人：</span>
+        <span class="cert-value">${contactPerson || '&nbsp;'}</span>
       </div>
-      <div style="display:flex;align-items:baseline;">
-        <span style="font-family:${LABEL_FONT};white-space:nowrap;flex-shrink:0;">联系人电话：</span>
-        <span style="font-family:${VALUE_FONT};">${contactPersonPhone || '&nbsp;'}</span>
+      <div class="cert-field-row" style="flex:1;min-width:0;">
+        <span class="cert-label">联系人电话：</span>
+        <span class="cert-value">${contactPersonPhone || '&nbsp;'}</span>
       </div>
     </div>
 
-    <!-- 第4行：初步诊断（多行，第二行起悬挂缩进 4 个汉字宽度） -->
-    <div style="display:flex;align-items:flex-start;">
-      <span style="font-family:${LABEL_FONT};white-space:nowrap;flex-shrink:0;align-self:flex-start;">初步诊断：</span>
-      <div style="
-        flex:1;min-width:0;
-        font-family:${VALUE_FONT};
-        padding-left:4em;
-        text-indent:-4em;
-        line-height:${LINE_HEIGHT};
-        white-space:pre-wrap;
-        word-break:normal;
-        overflow-wrap:normal;
-      ">${diagnosisHtml}</div>
+    <!-- 第4行：初步诊断（多行文本） -->
+    <div style="display:flex;align-items:flex-start;margin:4px 0;">
+      <span class="cert-label" style="align-self:flex-start;padding-top:2px;">初步诊断：</span>
+      <div style="flex:1;min-width:0;margin-left:0;">
+        <div class="cert-diagnosis">${diagnosisHtml}</div>
+      </div>
     </div>
 
     <!-- 第5行：预约科室 -->
@@ -224,77 +237,53 @@ export function buildHospitalCertHtml(
     ${fieldRow('预约病区：', appointmentWard || '&nbsp;')}
 
     <!-- 第7行：门诊日期 / 病情 / 是否日间 -->
-    <div style="display:flex;align-items:baseline;gap:2em;white-space:nowrap;flex-wrap:nowrap;">
-      <div style="display:flex;align-items:baseline;">
-        <span style="font-family:${LABEL_FONT};white-space:nowrap;flex-shrink:0;">门诊日期：</span>
-        <span style="font-family:${VALUE_FONT};white-space:nowrap;">${outpatientDate || '&nbsp;'}</span>
+    <div style="display:flex;align-items:baseline;gap:24px;">
+      <div class="cert-field-row" style="flex:1;min-width:0;">
+        <span class="cert-label">门诊日期：</span>
+        <span class="cert-value">${outpatientDate || '&nbsp;'}</span>
       </div>
-      <div style="display:flex;align-items:baseline;">
-        <span style="font-family:${LABEL_FONT};white-space:nowrap;flex-shrink:0;">病情：</span>
-        <span style="font-family:${VALUE_FONT};">${condition || '&nbsp;'}</span>
+      <div class="cert-field-row" style="flex:1;min-width:0;">
+        <span class="cert-label">病情：</span>
+        <span class="cert-value">${condition || '&nbsp;'}</span>
       </div>
-      <div style="display:flex;align-items:baseline;">
-        <span style="font-family:${LABEL_FONT};white-space:nowrap;flex-shrink:0;">是否日间：</span>
-        <span style="font-family:${VALUE_FONT};">${isDaycare}</span>
+      <div class="cert-field-row" style="flex:1;min-width:0;">
+        <span class="cert-label">是否日间：</span>
+        <span class="cert-value">${isDaycare}</span>
       </div>
     </div>
 
-    <!-- 第8行：住院押金（数字下划线） -->
-    <div style="display:flex;align-items:baseline;">
-      <span style="font-family:${LABEL_FONT};white-space:nowrap;flex-shrink:0;">住院押金：</span>
-      <span style="
-        display:inline-block;
-        width:120px;
-        text-align:center;
-        border-bottom:1px solid #000;
-        padding-bottom:2px;
-        line-height:${LINE_HEIGHT};
-        font-family:${VALUE_FONT};
-        vertical-align:baseline;
-      ">${depositAmount || '&nbsp;'}</span>
-      <span style="margin-left:6px;white-space:nowrap;font-family:${VALUE_FONT};">元</span>
+    <!-- 第8行：住院押金（数字下划线输入框风格） -->
+    <div style="display:flex;align-items:baseline;margin:4px 0;">
+      <span class="cert-label">住院押金：</span>
+      <span class="cert-deposit-input">${depositAmount || '&nbsp;'}</span>
+      <span style="margin-left:6px;white-space:nowrap;font-family:${VALUE_FONT};color:#000;">元</span>
     </div>
 
     <!-- 第9行：申请科室 / 开证医师 -->
-    <div style="display:flex;align-items:baseline;gap:3em;">
-      <div style="display:flex;align-items:baseline;">
-        <span style="font-family:${LABEL_FONT};white-space:nowrap;flex-shrink:0;">申请科室：</span>
-        <span style="font-family:${VALUE_FONT};">${applyDepartment || '&nbsp;'}</span>
+    <div style="display:flex;align-items:baseline;gap:24px;">
+      <div class="cert-field-row" style="flex:1;min-width:0;">
+        <span class="cert-label">申请科室：</span>
+        <span class="cert-value">${applyDepartment || '&nbsp;'}</span>
       </div>
-      <div style="display:flex;align-items:baseline;">
-        <span style="font-family:${LABEL_FONT};white-space:nowrap;flex-shrink:0;">开证医师：</span>
-        <span style="font-family:${VALUE_FONT};">${prescribingDoctorName || '&nbsp;'}</span>
+      <div class="cert-field-row" style="flex:1;min-width:0;">
+        <span class="cert-label">开证医师：</span>
+        <span class="cert-value">${prescribingDoctorName || '&nbsp;'}</span>
       </div>
     </div>
 
-    <!-- 底部签字区：医生签字（左） + 日期（右），两条横线等长、底部对齐 -->
-    <div style="margin-top:40px;display:flex;justify-content:space-between;align-items:flex-end;">
-      <!-- 左侧：医生签字 -->
-      <div style="display:flex;align-items:flex-end;">
-        <span style="font-family:${LABEL_FONT};white-space:nowrap;flex-shrink:0;padding-bottom:2px;">医生签字：</span>
-        <div style="position:relative;width:180px;">
-          <div style="height:42px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:2px;">
-            ${signatureHtml}
-          </div>
-          <div style="border-bottom:1px solid #000;width:180px;"></div>
+    <!-- 底部签字区：右下角医生签字（手写体） -->
+    <div class="cert-signature-block">
+      <span class="cert-signature-label">医生签字：</span>
+      <div class="cert-signature-line">
+        <div class="cert-signature-content">
+          ${signatureHtml}
         </div>
-      </div>
-      <!-- 右侧：日期 -->
-      <div style="display:flex;align-items:flex-end;">
-        <span style="font-family:${LABEL_FONT};white-space:nowrap;flex-shrink:0;padding-bottom:2px;">日期：</span>
-        <div style="position:relative;width:180px;">
-          <div style="height:42px;display:flex;align-items:center;justify-content:space-around;padding-bottom:2px;font-family:${VALUE_FONT};font-size:${FONT_SIZE}px;">
-            <span style="display:inline-block;text-align:center;">${dateParts.year || '&nbsp;'}</span>
-            <span style="display:inline-block;white-space:nowrap;">年</span>
-            <span style="display:inline-block;text-align:center;">${dateParts.month || '&nbsp;'}</span>
-            <span style="display:inline-block;white-space:nowrap;">月</span>
-            <span style="display:inline-block;text-align:center;">${dateParts.day || '&nbsp;'}</span>
-            <span style="display:inline-block;white-space:nowrap;">日</span>
-          </div>
-          <div style="border-bottom:1px solid #000;width:180px;"></div>
-        </div>
+        <div class="cert-signature-underline"></div>
       </div>
     </div>
+
+    <!-- 底部分隔横线 -->
+    <div class="cert-bottom-divider"></div>
   </div>
 </div>
 `;
@@ -379,7 +368,6 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
   const isEdit = mode === 'edit';
   const sigUrl = resolveDoctorSig(data);
   const registrationNo = getDisplayRegistrationNo(data);
-  const dateParts = getCertDateParts(data);
 
   const change = (field: keyof HospitalCertificate, value: string | number | boolean) => {
     onFieldChange?.(field, value);
@@ -415,8 +403,8 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
           placeholder="empty"
           style={{
             position: 'absolute',
-            right: '10mm',
-            bottom: '30mm',
+            right: '15mm',
+            bottom: '25mm',
             width: '42mm',
             height: '42mm',
             zIndex: 0,
@@ -427,41 +415,77 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
         />
       )}
 
-      {/* 页眉：院徽 + 中文院名 + 英文院名 */}
-      <div style={{ textAlign: 'center', marginBottom: 12 }}>
-        <div style={{ marginBottom: 6 }}>
-          <Image
-            src={hospitalEmblem}
-            alt="院徽"
-            placeholder="empty"
-            style={{
-              width: 50,
-              height: 50,
-              borderRadius: '50%',
-              objectFit: 'contain',
-              display: 'inline-block',
-              verticalAlign: 'middle',
-              background: 'transparent',
-            }}
-          />
-        </div>
-        <div style={{ fontFamily: LABEL_FONT, fontSize: 28, letterSpacing: '0.3em', color: '#000', lineHeight: 1.2 }}>
-          {HOSPITAL_CN_NAME}
-        </div>
-        <div style={{ fontFamily: EN_FONT, fontSize: 11, letterSpacing: '0.25em', color: '#000', lineHeight: 1.2, marginTop: 2 }}>
-          {HOSPITAL_EN_NAME}
+      {/* 页眉：院徽（左） + 中英文院名（右），整体居中 */}
+      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', marginBottom: 6, gap: 16 }}>
+        <Image
+          src={hospitalEmblem}
+          alt="院徽"
+          placeholder="empty"
+          style={{
+            width: 72,
+            height: 72,
+            borderRadius: '50%',
+            objectFit: 'contain',
+            display: 'block',
+            background: 'transparent',
+          }}
+        />
+        <div style={{ width: 420, minWidth: 420 }}>
+          <div style={{
+            fontFamily: LABEL_FONT,
+            fontSize: 36,
+            letterSpacing: '0.25em',
+            color: '#000',
+            lineHeight: 1.2,
+            textAlign: 'justify',
+            textJustify: 'inter-character',
+            textAlignLast: 'justify',
+            width: '100%',
+          }}>
+            {HOSPITAL_CN_NAME}
+          </div>
+          <div style={{
+            fontFamily: EN_FONT,
+            fontSize: 14,
+            color: '#000',
+            lineHeight: 1.2,
+            marginTop: 3,
+            textAlign: 'justify',
+            textAlignLast: 'justify',
+            width: '100%',
+          }}>
+            {HOSPITAL_EN_NAME}
+          </div>
         </div>
       </div>
 
       {/* 页眉底部通栏横线 */}
-      <div style={{ borderBottom: '1px solid #000', marginBottom: 12 }} />
+      <div style={{ borderBottom: '1px solid #000', marginBottom: 14 }} />
 
-      {/* 标题行：住院证（左） + 登记号（右） */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 16 }}>
-        <div style={{ fontFamily: LABEL_FONT, fontSize: 26, fontWeight: 'bold', letterSpacing: '0.5em', color: '#000', lineHeight: 1.3 }}>
+      {/* 标题行：住院证（居中大字） + 登记号（右） */}
+      <div style={{ position: 'relative', width: '100%', marginBottom: 16 }}>
+        <div style={{
+          fontFamily: LABEL_FONT,
+          fontSize: 32,
+          fontWeight: 'bold',
+          letterSpacing: '1.2em',
+          color: '#000',
+          lineHeight: 1.3,
+          textAlign: 'center',
+          paddingLeft: '1.2em',
+        }}>
           住院证
         </div>
-        <div style={{ fontFamily: VALUE_FONT, fontSize: 14, color: '#000', whiteSpace: 'nowrap' }}>
+        <div style={{
+          position: 'absolute',
+          right: 0,
+          top: '50%',
+          transform: 'translateY(-50%)',
+          fontFamily: VALUE_FONT,
+          fontSize: 13,
+          color: '#000',
+          whiteSpace: 'nowrap',
+        }}>
           登记号：{registrationNo}
         </div>
       </div>
@@ -651,60 +675,45 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
           </div>
         </div>
 
-        {/* 底部签字区：医生签字（左） + 日期（右） */}
-        <div style={{ marginTop: 40, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
-          {/* 左侧：医生签字 */}
-          <div style={{ display: 'flex', alignItems: 'flex-end' }}>
-            <span style={{ ...labelStyle, paddingBottom: 2 }}>医生签字：</span>
-            <div style={{ position: 'relative', width: 180 }}>
-              <div style={{ height: 42, display: 'flex', alignItems: 'flex-end', justifyContent: 'center', paddingBottom: 2 }}>
-                {sigUrl ? (
-                  <Image
-                    src={sigUrl}
-                    alt="医生签字"
-                    placeholder="empty"
-                    style={{
-                      maxWidth: '80%',
-                      maxHeight: 34,
-                      width: 'auto',
-                      height: 'auto',
-                      objectFit: 'contain',
-                      background: 'transparent',
-                    }}
-                  />
-                ) : data.prescribingDoctorName ? (
-                  <span
-                    style={{
-                      fontFamily: '"KaiTi", "STKaiti", "楷体", serif',
-                      fontSize: 18,
-                      color: '#000',
-                      lineHeight: 1,
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    {data.prescribingDoctorName}
-                  </span>
-                ) : null}
-              </div>
-              <div style={{ borderBottom: '1px solid #000', width: 180 }} />
+        {/* 底部签字区：右下角医生签字 */}
+        <div style={{ marginTop: 60, display: 'flex', justifyContent: 'flex-end', alignItems: 'flex-end' }}>
+          <span style={{ ...labelStyle, paddingBottom: 2, color: '#000' }}>医生签字：</span>
+          <div style={{ position: 'relative', width: 180 }}>
+            <div style={{ height: 44, display: 'flex', alignItems: 'flex-end', justifyContent: 'center', paddingBottom: 2 }}>
+              {sigUrl ? (
+                <Image
+                  src={sigUrl}
+                  alt="医生签字"
+                  placeholder="empty"
+                  style={{
+                    maxWidth: '100%',
+                    maxHeight: 36,
+                    width: 'auto',
+                    height: 'auto',
+                    objectFit: 'contain',
+                    background: 'transparent',
+                  }}
+                />
+              ) : data.prescribingDoctorName ? (
+                <span
+                  style={{
+                    fontFamily: '"KaiTi", "STKaiti", "楷体", serif',
+                    fontSize: 20,
+                    color: '#000',
+                    lineHeight: 1,
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {data.prescribingDoctorName}
+                </span>
+              ) : null}
             </div>
-          </div>
-          {/* 右侧：日期 */}
-          <div style={{ display: 'flex', alignItems: 'flex-end' }}>
-            <span style={{ ...labelStyle, paddingBottom: 2 }}>日期：</span>
-            <div style={{ position: 'relative', width: 180 }}>
-              <div style={{ height: 42, display: 'flex', alignItems: 'center', justifyContent: 'space-around', paddingBottom: 2, fontFamily: VALUE_FONT, fontSize: FONT_SIZE }}>
-                <span style={{ display: 'inline-block', textAlign: 'center' }}>{dateParts.year || '\u00a0'}</span>
-                <span style={{ display: 'inline-block', whiteSpace: 'nowrap' }}>年</span>
-                <span style={{ display: 'inline-block', textAlign: 'center' }}>{dateParts.month || '\u00a0'}</span>
-                <span style={{ display: 'inline-block', whiteSpace: 'nowrap' }}>月</span>
-                <span style={{ display: 'inline-block', textAlign: 'center' }}>{dateParts.day || '\u00a0'}</span>
-                <span style={{ display: 'inline-block', whiteSpace: 'nowrap' }}>日</span>
-              </div>
-              <div style={{ borderBottom: '1px solid #000', width: 180 }} />
-            </div>
+            <div style={{ borderBottom: '1px solid #000', width: 180 }} />
           </div>
         </div>
+
+        {/* 底部横线分隔 */}
+        <div style={{ borderTop: '1px solid #000', marginTop: 8 }} />
       </div>
     </div>
   );

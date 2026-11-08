@@ -10,6 +10,8 @@ import {
   AlertCircle,
   ChevronRight,
   Trash2,
+  Eye,
+  Pencil,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
@@ -48,6 +50,14 @@ import {
   type GlobalPatient,
 } from '@client/src/utils/patient-store';
 import { EmrA4Container, EmrDocumentHeader } from './components/EmrDocumentHeader';
+import {
+  buildOutpatientEmrPrintHtml,
+  OUTPATIENT_EMR_CSS,
+  type OutpatientEmrPrintData,
+} from './utils/print-templates';
+import { PRINT_HEADER_CSS } from '@client/src/utils/print-header';
+import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
+import { HOSPITAL_CN_NAME } from '@client/src/utils/hospital-constants';
 
 interface OutpatientEmrRecord {
   id: string;
@@ -345,6 +355,7 @@ export default function OutpatientEmrPage() {
   });
 
   const [recordHtml, setRecordHtml] = useState('<p><br></p>');
+  const [viewMode, setViewMode] = useState(false);
 
   const [auxChecks, setAuxChecks] = useState<AuxCheckItem[]>(buildInitialAuxChecks());
   const [customName, setCustomName] = useState('');
@@ -626,6 +637,112 @@ export default function OutpatientEmrPage() {
     setNewFormData((prev) => ({ ...prev, [field]: value }));
   };
 
+  // 从当前表单数据构造门诊病历打印数据
+  const buildOutpatientPrintData = (): OutpatientEmrPrintData => {
+    const visitDateStr = selectedPatient?.visitDate || '';
+    let visitDateFormatted = visitDateStr;
+    if (visitDateStr) {
+      const d = new Date(visitDateStr);
+      if (!isNaN(d.getTime())) {
+        const pad = (n: number) => String(n).padStart(2, '0');
+        visitDateFormatted = `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 ${pad(d.getHours())}时${pad(d.getMinutes())}分`;
+      }
+    }
+
+    // 从富文本中提取各章节
+    const tempDiv = document.createElement('div');
+    tempDiv.innerHTML = recordHtml;
+    const plainText = tempDiv.textContent || tempDiv.innerText || '';
+    const sections: Record<string, string> = {};
+    const sectionRegex = /【([^】]+)】/g;
+    const lines = plainText.split('\n').map((l) => l.trim()).filter(Boolean);
+    let currentKey = '';
+    let currentContent: string[] = [];
+    for (const line of lines) {
+      const match = line.match(/^【([^】]+)】$/);
+      if (match) {
+        if (currentKey && currentContent.length > 0) {
+          sections[currentKey] = currentContent.join('\n');
+        }
+        currentKey = match[1];
+        currentContent = [];
+      } else if (currentKey) {
+        currentContent.push(line);
+      }
+    }
+    if (currentKey && currentContent.length > 0) {
+      sections[currentKey] = currentContent.join('\n');
+    }
+
+    // 诊断项
+    const diagnosisArr = formData.diagnosis
+      .split('\n')
+      .map((l) => l.replace(/^\d+[.、\s]+/, '').trim())
+      .filter(Boolean);
+
+    // 辅助检查：已勾选的项目
+    const auxExamItems = auxChecks
+      .filter((item) => item.checked)
+      .map((item) => {
+        const status = item.result ? item.result : '待查';
+        return `【${status}】${item.name}`;
+      });
+
+    // 诊疗意见：从处置计划提取
+    const treatmentLines = (() => {
+      const tmp = document.createElement('div');
+      tmp.innerHTML = formData.treatmentPlan || '';
+      return (tmp.textContent || tmp.innerText || '')
+        .split('\n')
+        .map((l) => l.trim())
+        .filter(Boolean);
+    })();
+
+    return {
+      patientName: selectedPatient?.patientName || '',
+      age: selectedPatient ? String(selectedPatient.age) : '',
+      gender: selectedPatient?.gender || '',
+      registerNo: selectedPatient?.patientId || 'MZ0000000000000',
+      visitType: '门诊',
+      examCooperation: '合作',
+      occupation: '—',
+      ethnicity: '—',
+      nativePlace: '—',
+      address: '—',
+      department: selectedPatient?.dept || '',
+      visitDate: visitDateFormatted,
+      chiefComplaint: sections['主诉'] || formData.chiefComplaint || '',
+      presentIllness: sections['现病史'] || formData.presentIllness || '',
+      pastHistory: sections['既往史'] || formData.pastHistory || '',
+      personalHistory: sections['个人史'] || formData.personalHistory || '',
+      familyHistory: sections['家族史'] || formData.familyHistory || '',
+      physicalExam: {
+        generalCondition: '体温36.4℃，脉搏82次/分，呼吸18次/分，血压120/80mmHg',
+        neuropsychiatric: {
+          consciousness: '意识清晰、清醒',
+          orientation: '时间定向完整、地点定向完整、人物定向完整',
+          perception: '未查及幻听、幻视',
+          thinking: '思维联想速度可',
+          emotion: '情绪不稳、易激惹',
+          cognition: '自知力部分存在、正常',
+          willBehavior: '接触可、正常',
+        },
+        supplement: '',
+      },
+      auxiliaryExams: auxExamItems,
+      diagnoses: diagnosisArr.length > 0 ? diagnosisArr : ['—'],
+      treatmentAdvice: {
+        treatmentPlan: '',
+        surgery: '',
+        psychologicalAssessment: '',
+        items: treatmentLines,
+        qrCodeText: '',
+      },
+      prescriptions: [],
+      doctorName: selectedPatient?.doctor || '',
+    };
+  };
+
   const handleCreateEmr = async () => {
     if (!newFormData.patientName.trim()) {
       toast.error('请输入患者姓名');
@@ -879,6 +996,17 @@ export default function OutpatientEmrPage() {
                 </div>
               </div>
               <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto justify-end">
+                <Button
+                  size="sm"
+                  variant={viewMode ? 'default' : 'outline'}
+                  onClick={() => setViewMode(!viewMode)}
+                >
+                  {viewMode ? (
+                    <><Pencil className="w-4 h-4 mr-1" />编辑</>
+                  ) : (
+                    <><Eye className="w-4 h-4 mr-1" />预览</>
+                  )}
+                </Button>
                 <Button size="sm" variant="outline" onClick={handleSaveDraft}>
                   <Save className="w-4 h-4 mr-1" />
                   保存草稿
@@ -902,6 +1030,26 @@ export default function OutpatientEmrPage() {
                   <Clock className="w-8 h-8 mx-auto mb-2 animate-spin" />
                   加载病历详情中...
                 </div>
+              ) : viewMode ? (
+                /* 查看/预览模式：用打印模板 HTML 渲染 */
+                <div
+                  className="a4-paper padding-tight mx-auto print-mode-view"
+                  style={{
+                    width: '210mm',
+                    minHeight: '297mm',
+                    padding: '20mm',
+                    boxSizing: 'border-box',
+                    background: '#fff',
+                    boxShadow: '0 1px 3px rgba(0,0,0,0.12), 0 8px 24px rgba(0,0,0,0.08)',
+                  }}
+                  dangerouslySetInnerHTML={{
+                    __html: `<style>${PRINT_HEADER_CSS}\n${OUTPATIENT_EMR_CSS}</style>${buildOutpatientEmrPrintHtml(buildOutpatientPrintData(), {
+                      emblemUrl: typeof window !== 'undefined' ? new URL(hospitalEmblem, window.location.href).href : hospitalEmblem,
+                      hospitalName: HOSPITAL_CN_NAME,
+                      hospitalEn: "NAILONG FIRST PEOPLE'S HOSPITAL",
+                    })}`,
+                  }}
+                />
               ) : (
                 <EmrA4Container
                   pageHeader={<EmrDocumentHeader title="门诊病历" patient={headerPatient} admissionDateLabel="就诊日期" admissionDateValue={selectedPatient?.visitDate} />}
