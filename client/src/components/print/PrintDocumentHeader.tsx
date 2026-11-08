@@ -83,6 +83,8 @@ export function PrintDocumentHeader({
   const cnHeight = Math.round(cnFontSize * 1.25);
   const enHeight = Math.round(enFontSize * 1.4);
 
+  const MAX_EN_LETTER_SPACING_PX = 2.4;
+
   // Refs for width measurement
   const cnHospitalRef = useRef<HTMLDivElement>(null);
   const enHospitalRef = useRef<HTMLDivElement>(null);
@@ -92,6 +94,8 @@ export function PrintDocumentHeader({
   // Dynamically calculated letter-spacing for English lines
   const [hospitalEnLs, setHospitalEnLs] = useState<string | null>(null);
   const [titleEnLs, setTitleEnLs] = useState<string | null>(null);
+  const [hospitalEnScale, setHospitalEnScale] = useState<number>(1);
+  const [titleEnScale, setTitleEnScale] = useState<number>(1);
 
   // Measure Chinese line width, then calculate English letter-spacing to match
   useLayoutEffect(() => {
@@ -99,15 +103,26 @@ export function PrintDocumentHeader({
     if (cnHospitalRef.current && enHospitalRef.current) {
       const cnWidth = cnHospitalRef.current.getBoundingClientRect().width;
       const el = enHospitalRef.current;
-      const savedLs = el.style.letterSpacing;
       el.style.letterSpacing = '0';
+      el.style.transform = 'none';
       const enNaturalWidth = el.getBoundingClientRect().width;
       const chars = resolvedHospitalEn.length;
-      if (chars > 1 && enNaturalWidth > 0 && cnWidth > enNaturalWidth) {
-        const ls = (cnWidth - enNaturalWidth) / (chars - 1);
-        setHospitalEnLs(`${ls}px`);
+      if (chars > 1 && enNaturalWidth > 0 && cnWidth > 0) {
+        const diff = cnWidth - enNaturalWidth;
+        if (diff > 0) {
+          const ls = diff / (chars - 1);
+          const finalLs = Math.min(ls, MAX_EN_LETTER_SPACING_PX);
+          setHospitalEnLs(`${finalLs}px`);
+          // 字距到上限仍不够宽 → 保持自然宽度，禁止拉伸
+          setHospitalEnScale(1);
+        } else {
+          // 英文比中文宽 → 压缩
+          setHospitalEnLs('0px');
+          setHospitalEnScale(cnWidth / enNaturalWidth);
+        }
       } else {
-        setHospitalEnLs(savedLs || enLetterSpacing);
+        setHospitalEnLs(enLetterSpacing);
+        setHospitalEnScale(1);
       }
     }
 
@@ -115,15 +130,24 @@ export function PrintDocumentHeader({
     if (title && titleEn && cnTitleRef.current && enTitleRef.current) {
       const cnWidth = cnTitleRef.current.getBoundingClientRect().width;
       const el = enTitleRef.current;
-      const savedLs = el.style.letterSpacing;
       el.style.letterSpacing = '0';
+      el.style.transform = 'none';
       const enNaturalWidth = el.getBoundingClientRect().width;
       const chars = titleEn.length;
-      if (chars > 1 && enNaturalWidth > 0 && cnWidth > enNaturalWidth) {
-        const ls = (cnWidth - enNaturalWidth) / (chars - 1);
-        setTitleEnLs(`${ls}px`);
+      if (chars > 1 && enNaturalWidth > 0 && cnWidth > 0) {
+        const diff = cnWidth - enNaturalWidth;
+        if (diff > 0) {
+          const ls = diff / (chars - 1);
+          const finalLs = Math.min(ls, MAX_EN_LETTER_SPACING_PX);
+          setTitleEnLs(`${finalLs}px`);
+          setTitleEnScale(1);
+        } else {
+          setTitleEnLs('0px');
+          setTitleEnScale(cnWidth / enNaturalWidth);
+        }
       } else {
-        setTitleEnLs(savedLs || titleEnLetterSpacing);
+        setTitleEnLs(titleEnLetterSpacing);
+        setTitleEnScale(1);
       }
     }
   }, [
@@ -171,6 +195,8 @@ export function PrintDocumentHeader({
     height: enHeight,
     whiteSpace: 'nowrap',
     flexShrink: 0,
+    transform: `scaleX(${hospitalEnScale})`,
+    transformOrigin: 'left center',
   };
 
   return (
@@ -198,11 +224,11 @@ export function PrintDocumentHeader({
               maxHeight: emblemSize,
               minWidth: emblemSize,
               minHeight: emblemSize,
-              borderRadius: '50%',
-              objectFit: 'cover',
+              objectFit: 'contain',
               flexShrink: 0,
               display: 'block',
               backgroundColor: 'transparent',
+              overflow: 'visible',
             }}
           />
         )}
@@ -273,6 +299,8 @@ export function PrintDocumentHeader({
                   display: 'block',
                   width: '100%',
                   letterSpacing: effectiveTitleEnLetterSpacing,
+                  transform: `scaleX(${titleEnScale})`,
+                  transformOrigin: 'center top',
                 }}
               >
                 {titleEn}

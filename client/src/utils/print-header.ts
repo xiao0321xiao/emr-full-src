@@ -98,6 +98,8 @@ export const PRINT_HEADER_CSS = `
     display: block;
     background: transparent;
     max-width: 100%;
+    max-height: 100%;
+    overflow: visible;
   }
   .hospital-block {
     display: flex;
@@ -291,11 +293,13 @@ export function buildPrintHeaderHtml(opts: BuildPrintHeaderOptions): string {
     ? `<div class="print-header-divider" style="border-bottom-width: ${dividerWidth};"></div>`
     : '';
 
-  // 真等长脚本：测量中文宽度，英文先用 letter-spacing 补足（上限 0.25em），
-  // 不够再用 scaleX 横向拉伸/压缩。两端严格对齐，误差 ±2px 内。
+  // 真等长脚本：测量中文宽度，英文用 letter-spacing 补足（上限 2.4px），
+  // 超出上限则不再拉伸（保持自然字距），英文比中文宽时 scaleX 压缩。
+  // 两端严格对齐，误差 ±2px 内。禁止 scaleX > 1 拉伸。
   const autoLsScript = autoLetterSpacing
     ? `<script>
 (function() {
+  var MAX_LETTER_SPACING_PX = 2.4;
   function matchWidth(cnSelector, enSelector, align) {
     var cn = document.querySelector(cnSelector);
     var en = document.querySelector(enSelector);
@@ -310,37 +314,34 @@ export function buildPrintHeaderHtml(opts: BuildPrintHeaderOptions): string {
     var text = en.textContent || '';
     var gaps = text.length - 1;
     var fontSize = parseFloat(window.getComputedStyle(en).fontSize) || 11;
-    var maxLsEm = ${enMaxLsEm};
-    var maxLsPx = maxLsEm * fontSize;
     var origin = align === 'center' ? 'center top' : 'left center';
     en.style.transformOrigin = origin;
-    if (gaps > 0 && enW > 0 && targetW > 0) {
-      var diff = targetW - enW;
-      if (diff > 0) {
-        var ls = diff / gaps;
-        if (ls <= maxLsPx) {
-          en.style.letterSpacing = ls + 'px';
-        } else {
-          en.style.letterSpacing = maxLsPx + 'px';
-        }
-        var afterLs = en.getBoundingClientRect().width;
-        if (Math.abs(afterLs - targetW) > 0.5) {
-          en.style.transform = 'scaleX(' + (targetW / afterLs) + ')';
-        }
-      } else if (diff < 0) {
-        en.style.transform = 'scaleX(' + (targetW / enW) + ')';
+    if (gaps <= 0 || enW <= 0 || targetW <= 0) return;
+    var diff = targetW - enW;
+    if (diff > 0) {
+      // 英文比中文窄 → 用 letter-spacing 补足，上限 2.4px
+      var ls = diff / gaps;
+      if (ls > MAX_LETTER_SPACING_PX) ls = MAX_LETTER_SPACING_PX;
+      en.style.letterSpacing = ls + 'px';
+      var afterLs = en.getBoundingClientRect().width;
+      if (afterLs > targetW) {
+        // letter-spacing 后超了 → scaleX 压缩到中文宽度
+        en.style.transform = 'scaleX(' + (targetW / afterLs) + ')';
       }
+      // 注意：letter-spacing 到上限仍不够宽时，**禁止** scaleX 拉伸，保持自然宽度
+    } else if (diff < 0) {
+      // 英文比中文宽 → scaleX 压缩
+      en.style.transform = 'scaleX(' + (targetW / enW) + ')';
     }
   }
   function adjustAll() {
     try {
       matchWidth('.hospital-cn', '.hospital-en', 'left');
       matchWidth('.print-title', '.print-title-en', 'center');
-      // 二级/三级/四级 section 标题：逐个匹配 .section-title 与其下一个 .section-title-en 兄弟
+      // 二级/三级/四级 section 标题：英文比中文宽时压缩，窄时保持自然宽度，不拉伸
       var sectionTitles = document.querySelectorAll('.section-title, .doc-section-title');
       for (var i = 0; i < sectionTitles.length; i++) {
         var cnEl = sectionTitles[i];
-        // 找下一个兄弟 .section-title-en / .doc-section-title-en
         var enEl = cnEl.nextElementSibling;
         while (enEl && !enEl.classList.contains('section-title-en') && !enEl.classList.contains('doc-section-title-en')) {
           enEl = enEl.nextElementSibling;
@@ -364,7 +365,7 @@ export function buildPrintHeaderHtml(opts: BuildPrintHeaderOptions): string {
   return `
 <div class="print-header"${centered ? ' style="text-align:center;"' : ''}>
   <div class="print-header-row"${centered ? ' style="justify-content:center;"' : ''}>
-    <img src="${emblemUrl}" class="print-emblem" alt="院徽" style="width:${finalEmblemSize}px;height:${finalEmblemSize}px;margin-top:${emblemMarginTop}px;" />
+    <img src="${emblemUrl}" class="print-emblem" alt="院徽" style="width:${finalEmblemSize}px;height:${finalEmblemSize}px;margin-top:${emblemMarginTop}px;object-fit:contain;overflow:visible;display:block;" />
     <div class="hospital-block"${blockWidth > 0 ? ` style="width:${blockWidth}px;min-width:${blockWidth}px;"` : ''}>
       <div class="hospital-cn" style="font-size:${finalCnSize}px;letter-spacing:${finalCnLetterSpacing};font-family:${cnFontFamily};height:${cnHeight}px;${blockWidth > 0 ? `min-width:${blockWidth}px;` : ''}">${hospitalName}</div>
       <div class="hospital-en" style="font-size:${finalEnSize}px;letter-spacing:${enLetterSpacing};font-family:${enFontFamily};font-style:normal;margin-top:${cnEnGap}px;height:${enHeight}px;${blockWidth > 0 ? `min-width:${blockWidth}px;` : ''}">${hospitalEn}</div>

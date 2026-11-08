@@ -245,14 +245,16 @@ export function BilingualTitle({
   const style = TITLE_LEVEL_STYLES[level] || TITLE_LEVEL_STYLES[2];
   const resolvedEn = enProp ?? SECTION_EN_MAP[cn] ?? '';
   const cnRef = useRef<HTMLDivElement>(null);
+  const [enLs, setEnLs] = useState<number>(0);
   const [enScaleX, setEnScaleX] = useState<number>(1);
   const [ready, setReady] = useState(false);
+  const MAX_EN_LS_PX = 2.4;
 
-  // 英文宽度 ≤ 中文宽度：
-  // - 英文自然宽度 > 中文宽度 → scaleX 压缩到中文宽度
-  // - 英文自然宽度 ≤ 中文宽度 → 保持自然宽度，不拉伸
+  // level === 1：用 letter-spacing + 不超过 2.4px 上限，英文比中文窄时保持自然字距不拉伸
+  // level >= 2：英文比中文宽时压缩，窄时保持自然宽度
   useEffect(() => {
     if (!resolvedEn) {
+      setEnLs(0);
       setEnScaleX(1);
       setReady(true);
       return;
@@ -277,11 +279,21 @@ export function BilingualTitle({
         return;
       }
 
+      const gapCount = resolvedEn.length - 1;
+
       if (enNativeWidth > cnWidth) {
-        // 英文太宽 → 压缩到中文宽度
+        // 英文太宽 → scaleX 压缩到中文宽度
+        setEnLs(0);
         setEnScaleX(cnWidth / enNativeWidth);
+      } else if (level === 1 && gapCount > 0) {
+        // level 1：英文比中文窄 → letter-spacing 补足，上限 2.4px
+        const neededLs = (cnWidth - enNativeWidth) / gapCount;
+        const finalLs = Math.min(neededLs, MAX_EN_LS_PX);
+        setEnLs(finalLs);
+        setEnScaleX(1); // 到上限仍不够宽也不拉伸
       } else {
-        // 英文比中文窄 → 保持自然宽度，不拉伸
+        // 非 level 1 且英文比中文窄 → 保持自然宽度
+        setEnLs(0);
         setEnScaleX(1);
       }
       setReady(true);
@@ -292,7 +304,7 @@ export function BilingualTitle({
     if (document.fonts?.ready) {
       document.fonts.ready.then(compute).catch(() => {});
     }
-  }, [resolvedEn, style.enFontSize, style.fontFamily, style.enFontWeight]);
+  }, [resolvedEn, style.enFontSize, style.fontFamily, style.enFontWeight, level]);
 
   const textAlign = align ?? style.align;
   const isSectionTitle = level === 2 && textAlign === 'left';
@@ -328,7 +340,7 @@ export function BilingualTitle({
     fontSize: style.enFontSize,
     fontWeight: style.enFontWeight,
     fontFamily: style.fontFamily,
-    letterSpacing: level === 2 ? '0' : '0.05em',
+    letterSpacing: `${enLs}px`,
     lineHeight: style.enLineHeight,
     color: '#64748b',
     whiteSpace: 'nowrap',
@@ -422,7 +434,7 @@ export function buildBilingualTitleHtml(
   return `
 <div class="emr-bilingual-title level-${level}" style="margin-top:${style.marginTop}px;margin-bottom:${style.marginBottom}px;text-align:${textAlign};">
   <div class="emr-bilingual-title-cn" style="font-size:${cnPx}px;font-weight:${style.cnFontWeight};font-family:${style.fontFamily};letter-spacing:${style.cnLetterSpacing};line-height:${style.cnLineHeight};color:#1a202c;white-space:nowrap;display:inline-block;font-style:normal;">${escapeHtml(cn)}</div>
-  ${en ? `<div style="display:flex;justify-content:center;line-height:0;overflow:hidden;"><div class="emr-bilingual-title-en" style="font-size:${enPx}px;font-weight:${style.enFontWeight};font-family:${style.fontFamily};letter-spacing:0.05em;line-height:${style.enLineHeight};color:#64748b;white-space:nowrap;margin-top:2px;display:inline-block;font-style:normal;text-transform:uppercase;">${escapeHtml(en)}</div></div>` : ''}
+  ${en ? `<div style="display:flex;justify-content:center;line-height:0;overflow:visible;"><div class="emr-bilingual-title-en" style="font-size:${enPx}px;font-weight:${style.enFontWeight};font-family:${style.fontFamily};letter-spacing:0;line-height:${style.enLineHeight};color:#64748b;white-space:nowrap;margin-top:2px;display:inline-block;font-style:normal;text-transform:uppercase;">${escapeHtml(en)}</div></div>` : ''}
 </div>`;
 }
 
@@ -655,7 +667,7 @@ export function fitEnTitleWidth(
     const en = title.nextElementSibling as HTMLElement | null;
     if (!en || !en.classList.contains('section-title-en')) return;
     const targetW = title.offsetWidth;
-    en.style.letterSpacing = '0.05em';
+    en.style.letterSpacing = '0';
     en.style.transform = 'none';
     const enW = en.offsetWidth;
     if (enW > 0 && targetW > 0 && enW > targetW) {

@@ -1,10 +1,14 @@
 import { Injectable, Logger, OnModuleInit, BadRequestException } from '@nestjs/common';
 import { Inject } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
-import { eq, and, desc, count } from 'drizzle-orm';
+import { eq, and, desc, count, ilike, gte, lt, inArray, asc, sql, isNotNull, ne } from 'drizzle-orm';
 import * as nodemailer from 'nodemailer';
 import type { Transporter, SendMailOptions } from 'nodemailer';
-import { emailSendLogs, appSettings } from '@server/database/schema';
+import { emailSendLogs, appSettings, emailRules, emailTemplates, patientMaster } from '@server/database/schema';
+import {
+  EMAIL_DOC_TYPE_LABELS,
+  EMAIL_TEMPLATE_VARIABLES,
+} from '@shared/api.interface';
 import type {
   SendEmailRequest,
   SendEmailResponse,
@@ -12,6 +16,25 @@ import type {
   EmailAttachment,
   EmailConfigResponse,
   UpdateEmailConfigRequest,
+  EmailConfigFullResponse,
+  UpdateEmailConfigFullRequest,
+  EmailConnectionTestResponse,
+  EmailLogStatsResponse,
+  EmailRuleListResponse,
+  EmailRule,
+  UpdateEmailRuleRequest,
+  EmailTemplateListResponse,
+  EmailTemplate,
+  UpdateEmailTemplateRequest,
+  EmailLogListResponseV2,
+  EmailLogResendResponse,
+  EmailLogBatchResendResponse,
+  EmailRecipientListResponse,
+  EmailRecipientItem,
+  UpdateEmailRecipientRequest,
+  EmailRecipientImportItem,
+  EmailRecipientImportResponse,
+  EmailDocType,
 } from '@shared/api.interface';
 
 const ENV_SMTP_HOST = 'SMTP_HOST';
