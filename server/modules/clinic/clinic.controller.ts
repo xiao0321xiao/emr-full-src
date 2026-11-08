@@ -53,6 +53,10 @@ class CreateClinicRecordDto implements CreateClinicRecordRequest {
 
   @IsOptional()
   @IsString()
+  email!: string;
+
+  @IsOptional()
+  @IsString()
   visitMethod?: string;
 
   @IsOptional()
@@ -175,6 +179,10 @@ class UpdateClinicRecordDto implements UpdateClinicRecordRequest {
   @IsOptional()
   @IsString()
   phone?: string;
+
+  @IsOptional()
+  @IsString()
+  email?: string;
 
   @IsOptional()
   @IsString()

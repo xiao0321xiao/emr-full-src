@@ -7,10 +7,80 @@ import {
 } from '@client/src/components/ui/popover';
 import { Input } from '@client/src/components/ui/input';
 import { Search, PenLine, RotateCcw, X } from 'lucide-react';
-import { Image } from '@client/src/components/ui/image';
 
 import type { Doctor } from '@client/src/data/doctors';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
+
+// ========== 签名展示组件（统一入口，带 onError 楷体姓名兜底） ==========
+export interface DoctorSignatureDisplayProps {
+  doctorName: string;
+  doctorId?: string;
+  /** 高度（px），默认 28 */
+  height?: number;
+  className?: string;
+  /** 兜底文字，默认 doctorName */
+  fallbackText?: string;
+}
+
+/**
+ * 医生签名统一渲染组件
+ * - 有签名图时渲染原生 img（保证 onError 可靠）
+ * - 加载失败 / 无签名图时自动回退为楷体姓名
+ * - 任何情况不会出现破图图标
+ */
+export const DoctorSignatureDisplay: React.FC<DoctorSignatureDisplayProps> = ({
+  doctorName,
+  doctorId,
+  height = 28,
+  className = '',
+  fallbackText,
+}) => {
+  const sigUrl = getDoctorSignature(doctorName, doctorId);
+  const [imgError, setImgError] = useState(false);
+
+  // 切换医生时重置错误状态
+  useEffect(() => {
+    setImgError(false);
+  }, [sigUrl]);
+
+  const displayText = fallbackText ?? doctorName ?? '';
+
+  // 无 URL 或加载失败 → 楷体姓名兜底
+  if (!sigUrl || imgError) {
+    return (
+      <span
+        className={className}
+        style={{
+          fontFamily: "'Ma Shan Zheng','STKaiti','KaiTi','楷体',serif",
+          color: '#1a202c',
+          fontSize: `${height}px`,
+          lineHeight: 1,
+          display: 'inline-block',
+          verticalAlign: 'middle',
+        }}
+      >
+        {displayText}
+      </span>
+    );
+  }
+
+  return (
+    <img
+      src={sigUrl}
+      alt={`${doctorName}签名`}
+      className={className}
+      style={{
+        height: `${height}px`,
+        width: 'auto',
+        objectFit: 'contain',
+        verticalAlign: 'middle',
+        display: 'inline-block',
+        background: 'transparent',
+      }}
+      onError={() => setImgError(true)}
+    />
+  );
+};
 
 export interface DoctorSignaturePerson {
   id: string;
@@ -64,14 +134,14 @@ const SignatureContent: React.FC<{
     setImgError(true);
   }, []);
 
-  // 有有效 URL 且未加载失败时，显示签名图（用原生 img 保证透明背景、不拉伸、不裁剪）
+  // 有有效 URL 且未加载失败时，显示签名图（用原生 img 保证透明背景、onError 可靠）
   if (url && !imgError) {
     return (
       <span
         className="inline-flex items-center justify-center overflow-hidden"
         style={{ minWidth: '40px', minHeight: maxHeight, width: 'auto', maxWidth: '100%' }}
       >
-        <Image
+        <img
           src={url}
           alt={`${name}签名`}
           onError={handleError}
@@ -100,6 +170,47 @@ const SignatureContent: React.FC<{
     >
       {name}
     </span>
+  );
+};
+
+// 极简签名图 + 楷体兜底（用于列表项等紧凑场景，加载失败时直接显示楷体姓名，无破图）
+const SigImgWithFallback: React.FC<{ url: string; name: string; height: number }> = ({
+  url,
+  name,
+  height,
+}) => {
+  const [error, setError] = useState(false);
+  useEffect(() => setError(false), [url]);
+  if (error) {
+    return (
+      <span
+        className="text-slate-600"
+        style={{
+          fontFamily: "'Ma Shan Zheng','STKaiti','KaiTi','楷体',serif",
+          fontSize: `${height}px`,
+          lineHeight: 1,
+        }}
+      >
+        {name}
+      </span>
+    );
+  }
+  return (
+    <img
+      src={url}
+      alt={`${name}签名`}
+      onError={() => setError(true)}
+      style={{
+        maxWidth: '100%',
+        maxHeight: '100%',
+        width: 'auto',
+        height: 'auto',
+        objectFit: 'contain',
+        display: 'block',
+        background: 'transparent',
+        opacity: 0.85,
+      }}
+    />
   );
 };
 
@@ -432,21 +543,7 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
                           overflow: 'visible',
                         }}
                       >
-                        <Image
-                          src={url}
-                          alt={`${doc.name}签名`}
-                          style={{
-                            maxWidth: '100%',
-                            maxHeight: '100%',
-                            width: 'auto',
-                            height: 'auto',
-                            objectFit: 'contain',
-                            display: 'block',
-                            backgroundColor: 'transparent',
-                            backgroundImage: 'none',
-                            opacity: 0.85,
-                          }}
-                        />
+                        <SigImgWithFallback url={url} name={doc.name} height={20} />
                       </div>
                     ) : (
                       <span className="text-[10px] text-slate-300 flex-shrink-0">
@@ -592,12 +689,7 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
                 </div>
                 {url ? (
                 <div className="w-16 h-6 flex items-center justify-center flex-shrink-0">
-                  <Image
-                    src={url}
-                    alt={`${doctor.name}签名`}
-                    className="max-w-full max-h-full w-auto h-auto object-contain opacity-80"
-                    style={{ backgroundColor: 'transparent', backgroundImage: 'none' }}
-                  />
+                  <SigImgWithFallback url={url} name={doctor.name} height={18} />
                 </div>
                 ) : (
                   <span className="text-xs text-slate-300 flex-shrink-0">

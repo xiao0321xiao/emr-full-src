@@ -1,7 +1,8 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { eq, desc, and, or, ilike, count, inArray, sql } from 'drizzle-orm';
 import { clinicRecords, hisPatients } from '@server/database/schema';
+import { PatientService } from '@server/modules/patient/patient.service';
 import type {
   CreateClinicRecordRequest,
   UpdateClinicRecordRequest,
@@ -13,8 +14,11 @@ import type {
 
 @Injectable()
 export class ClinicService {
+  private readonly logger = new Logger(ClinicService.name);
+
   constructor(
     @Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase,
+    private readonly patientService: PatientService,
   ) {}
 
   async onModuleInit(): Promise<void> {
@@ -523,7 +527,30 @@ export class ClinicService {
       // 列不存在时静默忽略
     }
 
+    // 同步写入 patient_master 主索引
+    await this.syncToPatientMaster(dto);
+
     return { id: result.id };
+  }
+
+  /**
+   * 新建门诊病历时同步写入 patient_master 主索引
+   * 匹配规则：同门诊号 或 同名+同性别+同电话 → 更新，否则创建
+   */
+  private async syncToPatientMaster(dto: CreateClinicRecordRequest): Promise<void> {
+    try {
+      await this.patientService.createPatient({
+        name: dto.patientName,
+        gender: dto.gender,
+        age: dto.age,
+        phone: dto.phone,
+        email: dto.email,
+        outpatientNo: dto.recordNo,
+      });
+    } catch (err) {
+      // 同步失败不影响门诊病历创建，仅记录日志
+      this.logger.warn('同步患者主索引失败', err instanceof Error ? err.message : String(err));
+    }
   }
 
   async getById(id: string): Promise<ClinicRecord> {

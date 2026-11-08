@@ -56,7 +56,7 @@ import { Textarea } from '@client/src/components/ui/textarea';
 import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
 import { Label } from '@client/src/components/ui/label';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
-import { getDoctorSignature } from '@client/src/utils/doctor-signature';
+import { getDoctorSignature, buildSignatureImgHtml } from '@client/src/utils/doctor-signature';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import OrderDialog, { type OrderFormData } from '@client/src/components/OrderDialog';
@@ -532,11 +532,11 @@ export default function OutpatientPrescriptionPage() {
   <div class="print-sign-row">
     <div class="print-sign-item">
       <div class="print-sign-label">医师签名</div>
-      <div class="print-sign-line">${docSigUrl ? `<img src="${docSigUrl}" alt="医师签名" style="height:28px;width:auto;object-fit:contain;background:transparent;" />` : ''}</div>
+      <div class="print-sign-line">${buildSignatureImgHtml(docSigUrl, doctorName, { heightPx: 28 })}</div>
     </div>
     <div class="print-sign-item">
       <div class="print-sign-label">审核</div>
-      <div class="print-sign-line">${pharmacistSigUrl ? `<img src="${pharmacistSigUrl}" alt="药师签名" style="height:28px;width:auto;object-fit:contain;background:transparent;" />` : ''}</div>
+      <div class="print-sign-line">${buildSignatureImgHtml(pharmacistSigUrl, '张药师', { heightPx: 28 })}</div>
     </div>
     <div class="print-sign-item">
       <div class="print-sign-label">调配</div>

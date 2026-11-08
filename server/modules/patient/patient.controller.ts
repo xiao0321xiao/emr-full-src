@@ -2,10 +2,13 @@ import {
   Controller,
   Get,
   Post,
+  Patch,
   Body,
   Param,
   Query,
+  BadRequestException,
 } from '@nestjs/common';
+import { IsString, IsNotEmpty } from 'class-validator';
 import { PatientService } from './patient.service';
 import type {
   PatientMaster,
@@ -17,7 +20,14 @@ import type {
   PatientReassignLog,
   MrNoGenerateResponse,
   ProgressNoteDetail,
+  UpdatePatientEmailRequest,
 } from '@shared/api.interface';
+
+class UpdatePatientEmailDto implements UpdatePatientEmailRequest {
+  @IsString()
+  @IsNotEmpty()
+  email!: string;
+}
 
 @Controller('api/patients')
 export class PatientController {
@@ -43,6 +53,18 @@ export class PatientController {
   @Get(':patientKey')
   async findOne(@Param('patientKey') patientKey: string): Promise<PatientMaster> {
     return this.patientService.getPatient(patientKey);
+  }
+
+  @Patch(':patientKey/email')
+  async updateEmail(
+    @Param('patientKey') patientKey: string,
+    @Body() dto: UpdatePatientEmailDto,
+  ): Promise<PatientMaster> {
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(dto.email)) {
+      throw new BadRequestException('邮箱格式不正确');
+    }
+    return this.patientService.updatePatientEmail(patientKey, dto.email);
   }
 
   @Get()

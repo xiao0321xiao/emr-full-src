@@ -1,14 +1,8 @@
 import { useState, useEffect, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { formatPatientLine, getPatientNoLabel } from '@client/src/utils/patient-info';
 import ListLoader from '@client/src/components/ListLoader';
-import {
-  Search,
-  UserRound,
-  Plus,
-  Edit2,
-  Trash2,
-  Eye,
-} from 'lucide-react';
+import { Search, UserRound, Plus, Edit2, Trash2, Eye, FileText, ExternalLink } from 'lucide-react';
 import dayjs from 'dayjs';
 import { Card, CardContent } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -32,7 +26,7 @@ import {
 import { Label } from '@client/src/components/ui/label';
 import { Badge } from '@client/src/components/ui/badge';
 import * as api from '@client/src/api';
-import type { PatientItem, HisInpatient, HisDepartment } from '@shared/api.interface';
+import type { PatientItem, HisInpatient, HisDepartment, PatientDocCountResponse } from '@shared/api.interface';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
 import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
@@ -102,6 +96,10 @@ export default function PatientManagementPage() {
   // 查看详情弹窗
   const [viewOpen, setViewOpen] = useState(false);
   const [viewingPatient, setViewingPatient] = useState<PatientItem | null>(null);
+  const [docCount, setDocCount] = useState<PatientDocCountResponse | null>(null);
+  const [docCountLoading, setDocCountLoading] = useState(false);
+
+  const navigate = useNavigate();
 
   // 由出生日期自动计算年龄
   const computedAge = useMemo(() => {
@@ -216,7 +214,7 @@ export default function PatientManagementPage() {
       age: patient.age,
       birthDate: patient.birthDate,
       phone: patient.phone,
-      email: (patient as unknown as { email?: string }).email || '',
+      email: patient.email || '',
       idCard: patient.idCard,
       address: patient.address,
       departmentName: patient.department,
@@ -311,10 +309,31 @@ export default function PatientManagementPage() {
     }
   };
 
+  // 加载患者文书数量
+  const loadDocCount = async (patientId: string) => {
+    try {
+      setDocCountLoading(true);
+      const result = await api.his.getPatientDocCount(patientId);
+      setDocCount(result);
+    } catch (e: unknown) {
+      logger.error('加载患者文书数量失败', e);
+      setDocCount(null);
+    } finally {
+      setDocCountLoading(false);
+    }
+  };
+
   // 查看详情
   const handleView = (patient: PatientItem) => {
     setViewingPatient(patient);
     setViewOpen(true);
+    setDocCount(null);
+    void loadDocCount(patient.id);
+  };
+
+  // 跳转到门诊病历列表
+  const goToClinicRecords = (patientName: string) => {
+    navigate('/his/outpatient/clinic-records', { state: { patientName } });
   };
 
   // 搜索
@@ -583,6 +602,28 @@ export default function PatientManagementPage() {
               </div>
             </div>
             <div className="grid grid-cols-2 gap-4">
+              {/* 门诊号 */}
+              <div className="space-y-2">
+                <Label htmlFor="fm-outpatient-no">门诊号</Label>
+                <Input
+                  id="fm-outpatient-no"
+                  value={formData.outpatientNo || ''}
+                  onChange={(e) => updateForm('outpatientNo', e.target.value)}
+                  placeholder="请输入门诊号"
+                />
+              </div>
+              {/* 住院号 */}
+              <div className="space-y-2">
+                <Label htmlFor="fm-inpatient-no">住院号</Label>
+                <Input
+                  id="fm-inpatient-no"
+                  value={formData.inpatientNo || ''}
+                  onChange={(e) => updateForm('inpatientNo', e.target.value)}
+                  placeholder="请输入住院号"
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
               {/* 出生日期 */}
               <div className="space-y-2">
                 <Label htmlFor="fm-birth-date">出生日期</Label>
@@ -805,9 +846,11 @@ export default function PatientManagementPage() {
                   <DetailItem label="联系电话" value={viewingPatient.phone} />
                   <DetailItem
                     label="电子邮箱"
-                    value={(viewingPatient as unknown as { email?: string }).email}
+                    value={viewingPatient.email}
                   />
                   <DetailItem label="患者类型" value={viewingPatient.patientType} />
+                  <DetailItem label="门诊号" value={viewingPatient.outpatientNo} />
+                  <DetailItem label="住院号" value={viewingPatient.inpatientNo} />
                   <DetailItem label="住址" value={viewingPatient.address} full />
                 </div>
               </div>
@@ -826,6 +869,61 @@ export default function PatientManagementPage() {
                     value={viewingPatient.patientNo || '-'}
                   />
                   <DetailItem label="诊断" value={viewingPatient.diagnosis} full />
+                </div>
+              </div>
+
+              {/* 名下文书 */}
+              <div className="space-y-2">
+                <h4 className="text-sm font-medium text-slate-700 flex items-center gap-2">
+                  <span className="w-1 h-4 bg-amber-500 rounded-full" />
+                  名下文书
+                </h4>
+                <div className="pl-3">
+                  {docCountLoading ? (
+                    <div className="text-sm text-slate-400">加载中...</div>
+                  ) : docCount ? (
+                    <div className="grid grid-cols-3 gap-3">
+                      <button
+                        type="button"
+                        onClick={() => goToClinicRecords(viewingPatient.name)}
+                        className="text-left bg-slate-50 hover:bg-slate-100 rounded-md p-3 transition-colors"
+                      >
+                        <div className="flex items-center gap-1.5 text-slate-500 text-xs mb-1">
+                          <FileText className="w-3.5 h-3.5" />
+                          门诊病历
+                        </div>
+                        <div className="text-xl font-semibold text-slate-800">
+                          {docCount.clinicCount}
+                          <span className="text-xs font-normal text-slate-400 ml-1">份</span>
+                        </div>
+                        <div className="text-xs text-blue-500 mt-1 flex items-center gap-1">
+                          查看列表 <ExternalLink className="w-3 h-3" />
+                        </div>
+                      </button>
+                      <div className="bg-slate-50 rounded-md p-3">
+                        <div className="flex items-center gap-1.5 text-slate-500 text-xs mb-1">
+                          <FileText className="w-3.5 h-3.5" />
+                          住院文书
+                        </div>
+                        <div className="text-xl font-semibold text-slate-800">
+                          {docCount.hospitalCount}
+                          <span className="text-xs font-normal text-slate-400 ml-1">份</span>
+                        </div>
+                      </div>
+                      <div className="bg-amber-50 rounded-md p-3">
+                        <div className="flex items-center gap-1.5 text-amber-600 text-xs mb-1">
+                          <FileText className="w-3.5 h-3.5" />
+                          文书总计
+                        </div>
+                        <div className="text-xl font-semibold text-amber-700">
+                          {docCount.totalCount}
+                          <span className="text-xs font-normal text-amber-500 ml-1">份</span>
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="text-sm text-slate-400">暂无文书数据</div>
+                  )}
                 </div>
               </div>
             </div>

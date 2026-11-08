@@ -2,6 +2,7 @@ import React, { useRef, useEffect, useState, useCallback } from 'react';
 import type { ClinicRecord } from '@client/src/data/clinic';
 import { Image } from '@client/src/components/ui/image';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
+import PagedA4Container from '@client/src/components/PagedA4Container';
 import './a4-stacking.css';
 
 /**
@@ -18,6 +19,11 @@ export interface ClinicRecordEditorProps {
   /** 只读模式 */
   readOnly?: boolean;
   className?: string;
+  /**
+   * 裸画布模式：不包外层 a4-canvas（灰底 + 滚动条），由父容器（如 A4DocumentDialog）接管滚动。
+   * 用于嵌套在已有 a4-canvas / a4-editor-dialog 的场景，避免双滚动条。
+   */
+  bareCanvas?: boolean;
 }
 
 // ========== 纸面样式常量 ==========
@@ -66,6 +72,7 @@ const ClinicRecordEditor: React.FC<ClinicRecordEditorProps> = ({
   showPatientHeader = true,
   readOnly = false,
   className = '',
+  bareCanvas = false,
 }) => {
   const contentRef = useRef<HTMLDivElement>(null);
   const [pageCount, setPageCount] = useState(1);
@@ -73,7 +80,7 @@ const ClinicRecordEditor: React.FC<ClinicRecordEditorProps> = ({
   const PAGE_GAP = 24;
   const PADDING_TOP_BOTTOM = 20 * 3.78 * 2; // 20mm * 2 ≈ 151px
 
-  // 根据内容高度计算需要多少张纸
+  // 根据内容高度计算需要多少张纸（编辑模式 a4-stack 用）
   const recalcPages = useCallback(() => {
     const el = contentRef.current;
     if (!el) return;
@@ -83,13 +90,14 @@ const ClinicRecordEditor: React.FC<ClinicRecordEditorProps> = ({
     setPageCount(pages);
   }, [PAGE_HEIGHT, PADDING_TOP_BOTTOM]);
 
-  // textarea 自动撑高 + 重算页数
+  // textarea 自动撑高 + 重算页数（编辑模式）
   useEffect(() => {
+    if (readOnly) return;
     const root = contentRef.current;
     if (!root) return;
     const resizeAll = () => {
       const textareas = root.querySelectorAll<HTMLTextAreaElement>('textarea');
-      textareas.forEach((ta) => {
+      textareas.forEach((ta: HTMLTextAreaElement) => {
         ta.style.height = 'auto';
         ta.style.height = `${ta.scrollHeight}px`;
       });
@@ -98,7 +106,7 @@ const ClinicRecordEditor: React.FC<ClinicRecordEditorProps> = ({
     resizeAll();
     const timer = window.setTimeout(resizeAll, 50);
     return () => window.clearTimeout(timer);
-  }, [value, recalcPages]);
+  }, [value, readOnly, recalcPages]);
 
   const handleInput = (e: React.FormEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement;
@@ -106,6 +114,8 @@ const ClinicRecordEditor: React.FC<ClinicRecordEditorProps> = ({
       const ta = target as HTMLTextAreaElement;
       ta.style.height = 'auto';
       ta.style.height = `${ta.scrollHeight}px`;
+      // 编辑时 textarea 撑高后重算页数（防抖避免频繁重算）
+      window.requestAnimationFrame(() => recalcPages());
     }
   };
 
@@ -130,28 +140,9 @@ const ClinicRecordEditor: React.FC<ClinicRecordEditorProps> = ({
     return val || <span className="text-slate-300">{placeholder}</span>;
   };
 
-  // 生成背景纸数组
-  const papers = Array.from({ length: pageCount }, (_, i) => (
-    <div
-      key={i}
-      className="a4-stack-paper"
-      style={{ top: `${i * (PAGE_HEIGHT + PAGE_GAP)}px` }}
-    />
-  ));
-
-  return (
-    <div className={`a4-canvas ${className}`}>
-      <div
-        className="a4-stack"
-        style={{ height: `${pageCount * PAGE_HEIGHT + (pageCount - 1) * PAGE_GAP}px` }}
-      >
-        {papers}
-        <div
-          ref={contentRef}
-          className="a4-stack-content"
-          style={PAPER_FONT}
-          onInput={handleInput}
-        >
+  // ========== 病历内容 JSX（编辑/只读共用同一结构） ==========
+  const recordContent = (
+    <div style={PAPER_FONT}>
         {/* ====== 病历标题 ====== */}
         <div className="text-center mb-4">
           <h1 className="text-xl font-bold tracking-widest" style={PAPER_FONT}>
@@ -584,12 +575,12 @@ const ClinicRecordEditor: React.FC<ClinicRecordEditorProps> = ({
           )}
         </div>
 
-        {/* ====== 医生签名区 ====== */}
-        <div className="mt-auto pt-4 border-t border-slate-200">
-          <div className="flex items-end justify-between gap-6">
-            <div className="flex items-baseline gap-1">
-              <span className="text-slate-600 flex-shrink-0">医生签名：</span>
-              <div className="flex-1 min-w-[120px] text-right">
+      {/* ====== 医生签名区 ====== */}
+      <div className="pt-4 border-t border-slate-200">
+        <div className="flex items-end justify-between gap-6">
+          <div className="flex items-baseline gap-1">
+            <span className="text-slate-600 flex-shrink-0">医生签名：</span>
+            <div className="flex-1 min-w-[120px] text-right">
                 {value.doctorName ? (
                   <div className="flex flex-col items-end">
                     {(() => {
@@ -613,21 +604,78 @@ const ClinicRecordEditor: React.FC<ClinicRecordEditorProps> = ({
                     })()}
                   </div>
                 ) : (
-                  <span className="text-slate-300">_______________</span>
-                )}
-              </div>
+                <span className="text-slate-300">_______________</span>
+              )}
             </div>
-            <div className="flex items-baseline gap-1">
-              <span className="text-slate-600 flex-shrink-0">日期：</span>
-              <span className="text-slate-800" style={PAPER_FONT}>
-                {value.visitDate || '_______________'}
-              </span>
-            </div>
+          </div>
+          <div className="flex items-baseline gap-1">
+            <span className="text-slate-600 flex-shrink-0">日期：</span>
+            <span className="text-slate-800" style={PAPER_FONT}>
+              {value.visitDate || '_______________'}
+            </span>
           </div>
         </div>
       </div>
     </div>
-    </div>
+  );
+
+  // ========== 编辑模式：a4-stack（连续内容 + 背景纸视觉） ==========
+  if (!readOnly) {
+    const papers = Array.from({ length: pageCount }, (_, i) => (
+      <div
+        key={i}
+        className="a4-stack-paper"
+        style={{ top: `${i * (PAGE_HEIGHT + PAGE_GAP)}px` }}
+      />
+    ));
+
+    const stackInner = (
+      <div
+        className="a4-stack"
+        style={{ height: `${pageCount * PAGE_HEIGHT + (pageCount - 1) * PAGE_GAP}px` }}
+      >
+        {papers}
+        <div
+          ref={contentRef}
+          className="a4-stack-content"
+          onInput={handleInput}
+        >
+          {recordContent}
+        </div>
+      </div>
+    );
+
+    if (bareCanvas) {
+      return (
+        <div className={className} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+          {stackInner}
+        </div>
+      );
+    }
+    return (
+      <div className={`a4-canvas ${className}`}>
+        {stackInner}
+      </div>
+    );
+  }
+
+  // ========== 只读模式：PagedA4Container 真分页 ==========
+  if (bareCanvas) {
+    return (
+      <PagedA4Container
+        className={className}
+        bareMode
+        showPageNumbers
+      >
+        {recordContent}
+      </PagedA4Container>
+    );
+  }
+
+  return (
+    <PagedA4Container className={className} showPageNumbers>
+      {recordContent}
+    </PagedA4Container>
   );
 };
 

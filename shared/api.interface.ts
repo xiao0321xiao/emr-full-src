@@ -254,6 +254,10 @@ export interface PatientCreateRequest {
   inpatientNo?: string;
 }
 
+export interface UpdatePatientEmailRequest {
+  email: string;
+}
+
 export interface PatientHistoryItem {
   id: string;
   docId: string;
@@ -726,6 +730,7 @@ export interface CreateClinicRecordRequest {
   gender: string;
   age: string;
   phone: string;
+  email?: string;
   visitMethod?: string;
   cooperation?: string;
   occupation?: string;
@@ -761,6 +766,7 @@ export interface UpdateClinicRecordRequest {
   gender?: string;
   age?: string;
   phone?: string;
+  email?: string;
   visitMethod?: string;
   cooperation?: string;
   occupation?: string;
@@ -1979,6 +1985,34 @@ export interface PatientDocCountResponse {
 
 // ========== 邮件配置 ==========
 
+export interface SmtpConfigResponse {
+  smtpHost: string;
+  smtpPort: number;
+  smtpUser: string;
+  smtpFrom: string;
+  smtpFromName: string;
+  smtpSecure: boolean;
+  /** 授权码是否已设置（不返回明文） */
+  passwordSet: boolean;
+}
+
+export interface UpdateSmtpConfigRequest {
+  smtpHost: string;
+  smtpPort: number;
+  smtpUser: string;
+  /** 为空字符串表示不修改密码 */
+  smtpPass: string;
+  smtpFrom: string;
+  smtpFromName: string;
+  smtpSecure: boolean;
+}
+
+export interface TestEmailResponse {
+  success: boolean;
+  message: string;
+}
+
+// 旧版邮件配置类型（保留兼容）
 export interface EmailConfigResponse {
   host: string;
   port: number;

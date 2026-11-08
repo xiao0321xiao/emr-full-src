@@ -311,6 +311,29 @@ export class PatientService {
     }
   }
 
+  async updatePatientEmail(patientKey: string, email: string): Promise<PatientMaster> {
+    // 校验患者存在
+    const patient = await this.getPatient(patientKey);
+
+    // 简单邮箱格式校验
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email)) {
+      throw new BadRequestException('邮箱格式不正确');
+    }
+
+    const [updated] = await this.db
+      .update(patientMaster)
+      .set({ email, updatedAt: new Date() })
+      .where(eq(patientMaster.patientKey, patientKey))
+      .returning();
+
+    if (!updated) {
+      throw new NotFoundException('患者不存在');
+    }
+
+    return this.toPatientMaster(updated);
+  }
+
   async getPatient(patientKey: string): Promise<PatientMaster> {
     const [row] = await this.db
       .select()

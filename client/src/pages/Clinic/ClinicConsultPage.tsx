@@ -7,6 +7,7 @@ import { createClinicRecord, updateClinicRecord, getClinicRecord, createHospital
 import type { CreateClinicRecordRequest, ClinicDiagnosisItem, ClinicPrescriptionItem } from '@shared/api.interface';
 import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
 import { getDoctorSignature, hasDoctorSignature } from '@client/src/utils/doctor-signature';
+import { DoctorSignatureDisplay } from '@client/src/components/DoctorSignature';
 import { Image } from '@client/src/components/ui/image';
 import ClinicRecordEditor from '@client/src/components/ClinicRecordEditor';
 import {
@@ -6353,15 +6354,12 @@ const ClinicConsultPage = () => {
                       allowCreate
                     />
                   </div>
-                   {getDoctorSignature(hospitalCertForm.prescribingDoctorName || displayDoctors[0] || profile.name || '') && (
-                     <div style={{ minHeight: '36px', display: 'flex', alignItems: 'flex-end', overflow: 'visible' }}>
-                       <Image
-                         src={getDoctorSignature(hospitalCertForm.prescribingDoctorName || displayDoctors[0] || profile.name || '')}
-                         alt="签名"
-                         style={{ maxWidth: '100%', maxHeight: '36px', width: 'auto', height: 'auto', objectFit: 'contain', opacity: 0.85, backgroundColor: 'transparent' }}
-                       />
-                     </div>
-                   )}
+                   <div style={{ minHeight: '36px', display: 'flex', alignItems: 'flex-end', overflow: 'visible' }}>
+                     <DoctorSignatureDisplay
+                       doctorName={hospitalCertForm.prescribingDoctorName || displayDoctors[0] || profile.name || ''}
+                       height={36}
+                     />
+                   </div>
                 </div>
               </div>
             </div>
@@ -6645,12 +6643,24 @@ const ClinicConsultPage = () => {
                        </span>
                        {showSig ? (
                          <div className="relative">
-                           <Image
-                             src={sigUrl}
-                             alt={`${name} 签名`}
-                             className="h-6 w-auto object-contain"
-                             style={{ filter: 'brightness(0) invert(1)' }}
-                           />
+                           {doctor?.signatureData ? (
+                             <img
+                               src={sigUrl}
+                               alt={`${name} 签名`}
+                               className="h-6 w-auto object-contain"
+                               style={{ filter: 'brightness(0) invert(1)' }}
+                               onError={(e) => {
+                                 (e.target as HTMLImageElement).style.display = 'none';
+                               }}
+                             />
+                           ) : (
+                             <DoctorSignatureDisplay
+                               doctorName={name}
+                               height={24}
+                               className="h-6 w-auto object-contain"
+                               fallbackText=""
+                             />
+                           )}
                          </div>
                        ) : (
                          <span

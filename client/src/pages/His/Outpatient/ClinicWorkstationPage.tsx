@@ -81,7 +81,7 @@ import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
 import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
 import { useHisAuth } from '@client/src/contexts/HisAuthContext';
 import { EXAM_ITEMS, EXAM_CATEGORIES } from '@client/src/data/exam-items';
-import { getDoctorSignature } from '@client/src/utils/doctor-signature';
+
 import {
   USAGE_OPTIONS,
   FREQUENCY_OPTIONS,
@@ -104,6 +104,7 @@ import { usePatients } from '@client/src/hooks/usePatients';
 import { SURGERY_LIBRARY } from '@client/src/data/surgery-library';
 import { SurgeryPicker } from '@client/src/components/SurgeryPicker';
 import type { SurgeryEntry } from '@client/src/data/surgery-loader';
+import { DoctorSignatureDisplay } from '@client/src/components/DoctorSignature';
 import { scales, SCALE_LIST_FOR_EXAM, SCALE_CATEGORIES } from '@client/src/data/scales';
 import {
   ANESTHESIA_OPTIONS,
@@ -6300,12 +6301,12 @@ export default function ClinicWorkstationPage() {
                                >
                                  {doc.name}
                                 </span>
-                               <Image
-                                 src={getDoctorSignature(doc.name)}
-                                 alt={`${doc.name}签名`}
+                               <DoctorSignatureDisplay
+                                 doctorName={doc.name}
+                                 height={24}
                                  className="opacity-85 absolute right-0 bottom-0"
-                                 style={{ maxHeight: '24px', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent', zIndex: 1 }}
-                                />
+                                 fallbackText=""
+                               />
                              </span>
                            ))}
                          <Button

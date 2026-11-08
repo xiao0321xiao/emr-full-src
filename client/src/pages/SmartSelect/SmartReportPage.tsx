@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState, useRef } from 'react';
-import { getDoctorSignature } from '@client/src/utils/doctor-signature';
+
 import { useNavigate } from 'react-router-dom';
 import {
   Home,
@@ -17,7 +17,7 @@ import { scales, type ScaleConfig } from '@client/src/data/scales';
 import ReportContent from '@client/src/components/ReportContent';
 import type { GetAssessmentResponse } from '@shared/api.interface';
 import type { SmartScaleResult } from './SmartAssessPage';
-import { Image } from '@client/src/components/ui/image';
+import { DoctorSignatureDisplay } from '@client/src/components/DoctorSignature';
 
 const RESULTS_KEY = 'smart_assessment_results';
 
@@ -99,7 +99,6 @@ const SmartReportPage: React.FC = () => {
   const [results, setResults] = useState<SmartScaleResult[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState(false);
-  const [sigError, setSigError] = useState(false);
 
   const now = useMemo(() => new Date(), []);
   const testDateTime = formatDateTime(now);
@@ -990,16 +989,7 @@ const SmartReportPage: React.FC = () => {
               <span style={{ lineHeight: 1.2, marginBottom: '4px', whiteSpace: 'nowrap' }}>心理咨询师：</span>
               <span style={{ flex: 1, minHeight: '40px' }} />
                <div style={{ height: '44px', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', overflow: 'hidden' }}>
-                 {sigError ? (
-                   <span style={{ fontFamily: "'Ma Shan Zheng', 'KaiTi', '楷体', cursive", fontSize: '22px', fontWeight: 'bold', color: '#1a202c' }}>乐可</span>
-                 ) : (
-                   <Image
-                     src={getDoctorSignature('乐可')}
-                     alt="签名"
-                     style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent' }}
-                     onError={() => setSigError(true)}
-                   />
-                 )}
+                 <DoctorSignatureDisplay doctorName="乐可" height={32} />
                </div>
              </span>
            </p>
@@ -1016,18 +1006,9 @@ const SmartReportPage: React.FC = () => {
               <span style={{ lineHeight: 1.2, marginBottom: '4px', whiteSpace: 'nowrap' }}>评定者：</span>
               <span style={{ flex: 1, minHeight: '40px' }} />
                <div style={{ height: '44px', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', overflow: 'hidden' }}>
-                 {sigError ? (
-                   <span style={{ fontFamily: "'Ma Shan Zheng', 'KaiTi', '楷体', cursive", fontSize: '22px', fontWeight: 'bold', color: '#1a202c' }}>乐可</span>
-                 ) : (
-                   <Image
-                     src={getDoctorSignature('乐可')}
-                     alt="签名"
-                     style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent' }}
-                     onError={() => setSigError(true)}
-                   />
-                 )}
-               </div>
-             </span>
+                 <DoctorSignatureDisplay doctorName="乐可" height={32} />
+                </div>
+              </span>
            </p>
            <p style={{ marginTop: '12px' }}>报告日期：{reportDate}</p>
         </div>

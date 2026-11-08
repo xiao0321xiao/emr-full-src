@@ -22,6 +22,7 @@ import AdminLoginPage from './pages/Admin/AdminLoginPage';
 import AdminRecordsPage from './pages/Admin/AdminRecordsPage';
 import AdminReportPage from './pages/Admin/AdminReportPage';
 import AdminSettingsPage from './pages/Admin/AdminSettingsPage';
+import AdminEmailSettingsPage from './pages/Admin/AdminEmailSettingsPage';
 import AdminAnnouncementsPage from './pages/Admin/AdminAnnouncementsPage';
 import AdminDashboardPage from './pages/Admin/AdminDashboardPage';
 import AdminTasksPage from './pages/Admin/AdminTasksPage';
@@ -366,6 +367,7 @@ const PAGE_TITLE_MAP: Array<{ pattern: RegExp; title: string }> = [
   { pattern: /^\/admin\/records\//, title: '测评记录详情' },
   { pattern: /^\/admin\/tasks$/, title: '任务管理' },
   { pattern: /^\/admin\/settings$/, title: '系统设置' },
+  { pattern: /^\/admin\/email-settings$/, title: '邮件配置' },
   { pattern: /^\/admin\/announcements$/, title: '公告管理' },
   { pattern: /^\/admin\/patients$/, title: '患者管理' },
   { pattern: /^\/admin\/clinic\/records$/, title: '门诊病历管理' },
@@ -582,6 +584,7 @@ const RoutesComponent = () => {
         <Route path="records" element={<AdminRecordsPage />} />
         <Route path="records/:id" element={<AdminReportPage />} />
         <Route path="settings" element={<AdminSettingsPage />} />
+        <Route path="email-settings" element={<AdminEmailSettingsPage />} />
         <Route path="announcements" element={<AdminAnnouncementsPage />} />
         <Route path="dashboard" element={<AdminDashboardPage />} />
         <Route path="tasks" element={<AdminTasksPage />} />

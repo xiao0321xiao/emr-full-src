@@ -2,26 +2,32 @@ import {
   Controller,
   Post,
   Get,
+  Put,
   Body,
   Query,
   BadRequestException,
 } from '@nestjs/common';
+import { NeedLogin } from '@lark-apaas/fullstack-nestjs-core';
 import { EmailService } from './email.service';
-import type {
-  SendEmailRequest,
-  SendEmailResponse,
-  EmailLogListResponse,
-} from '@shared/api.interface';
 import {
   IsString,
   IsOptional,
   IsArray,
   IsObject,
   IsInt,
+  IsBoolean,
   Min,
   Max,
+  IsNotEmpty,
 } from 'class-validator';
-import { Type } from 'class-transformer';
+import { Type, Transform } from 'class-transformer';
+import type {
+  SendEmailRequest,
+  SendEmailResponse,
+  EmailLogListResponse,
+  EmailConfigResponse,
+  UpdateEmailConfigRequest,
+} from '@shared/api.interface';
 
 class SendEmailDto implements SendEmailRequest {
   @IsString()
@@ -91,6 +97,48 @@ class EmailLogQueryDto {
   pageSize?: number;
 }
 
+class UpdateEmailConfigDto implements UpdateEmailConfigRequest {
+  @IsOptional()
+  @IsString()
+  host?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(65535)
+  port?: number;
+
+  @IsOptional()
+  @IsString()
+  user?: string;
+
+  @IsOptional()
+  @IsString()
+  /** 为空表示不修改密码 */
+  password?: string;
+
+  @IsOptional()
+  @IsString()
+  fromName?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  @Transform(({ obj, key }) => {
+    const val = obj[key];
+    if (val === 'true') return true;
+    if (val === 'false') return false;
+    return val;
+  })
+  secure?: boolean;
+}
+
+class TestEmailDto {
+  @IsString()
+  @IsNotEmpty()
+  to!: string;
+}
+
 @Controller('api/email')
 export class EmailController {
   constructor(private readonly emailService: EmailService) {}
@@ -103,9 +151,24 @@ export class EmailController {
     return this.emailService.sendEmail(dto);
   }
 
+  @NeedLogin()
+  @Get('config')
+  async getConfig(): Promise<EmailConfigResponse> {
+    return this.emailService.getEmailConfig();
+  }
+
+  @NeedLogin()
+  @Put('config')
+  async updateConfig(
+    @Body() dto: UpdateEmailConfigDto,
+  ): Promise<EmailConfigResponse> {
+    return this.emailService.updateEmailConfig(dto);
+  }
+
+  @NeedLogin()
   @Post('test')
-  async test(@Body() body: { to?: string }): Promise<SendEmailResponse> {
-    return this.emailService.sendTestEmail(body.to || '');
+  async test(@Body() dto: TestEmailDto): Promise<SendEmailResponse> {
+    return this.emailService.sendTestEmailWithConfig(dto.to);
   }
 
   @Get('logs')

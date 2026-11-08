@@ -801,7 +801,7 @@ const A4SinglePaper = forwardRef<HTMLDivElement, A4SinglePaperProps>(
     return (
       <div
         ref={containerRef}
-        className="a4-canvas"
+        className={iframeA4Mode ? 'a4-canvas a4-canvas-inner-bare' : 'a4-canvas'}
       >
         <div
           ref={ref}

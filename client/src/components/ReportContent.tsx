@@ -6,10 +6,10 @@ import type { GetAssessmentResponse } from '@shared/api.interface';
 import type { ScaleConfig, ScaleFactor } from '@client/src/data/scales';
 import { calculateScore } from '@client/src/utils/scoring';
 import { generateReportNo } from '@client/src/utils/reportExport';
-import { getDoctorSignature } from '@client/src/utils/doctor-signature';
+
 import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
 import { formatAge } from '@client/src/utils/format-age';
-import { Image } from '@client/src/components/ui/image';
+import { DoctorSignatureDisplay } from '@client/src/components/DoctorSignature';
 import DoctorSignature from './DoctorSignature';
 import type { Doctor } from '@client/src/data/doctors';
 import { BilingualTitle, EMR_SECTION_TITLE_CSS } from '@client/src/pages/Hospital/Emr/utils/section-titles';
@@ -2897,18 +2897,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
               </div>
             ) : (
               <div style={{ height: '48px', width: '140px', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', overflow: 'hidden', position: 'relative' }}>
-                <Image
-                  src={getDoctorSignature('乐可')}
-                  alt="签名"
-                  onError={(e) => {
-                    const target = e.currentTarget;
-                    target.style.display = 'none';
-                    const fb = target.nextElementSibling as HTMLElement | null;
-                    if (fb) fb.style.display = 'inline';
-                  }}
-                  style={{ maxWidth: '120px', maxHeight: '32px', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent', backgroundImage: 'none', display: 'block' }}
-                />
-                <span style={{ display: 'none', fontFamily: 'cursive', fontStyle: 'italic', color: '#666', fontSize: '20px', lineHeight: 1 }}>乐可</span>
+                <DoctorSignatureDisplay doctorName="乐可" height={32} />
               </div>
             )}
           </div>
@@ -2932,18 +2921,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
               </div>
             ) : (
               <div style={{ height: '48px', width: '140px', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', overflow: 'hidden', position: 'relative' }}>
-                <Image
-                  src={getDoctorSignature('乐可')}
-                  alt="签名"
-                  onError={(e) => {
-                    const target = e.currentTarget;
-                    target.style.display = 'none';
-                    const fb = target.nextElementSibling as HTMLElement | null;
-                    if (fb) fb.style.display = 'inline';
-                  }}
-                  style={{ maxWidth: '120px', maxHeight: '32px', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent', backgroundImage: 'none', display: 'block' }}
-                />
-                <span style={{ display: 'none', fontFamily: 'cursive', fontStyle: 'italic', color: '#666', fontSize: '24px', lineHeight: 1 }}>乐可</span>
+                <DoctorSignatureDisplay doctorName="乐可" height={32} />
               </div>
             )}
           </div>

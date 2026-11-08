@@ -244,6 +244,12 @@
   border-top: 1px solid #cbd5e1;
 }
 
+/* ===== 内层裸画布：嵌套在已有 a4-canvas（如弹窗外层）中时使用，去掉自身滚动与内边距，避免双滚动条与双内边距 ===== */
+.a4-canvas-inner-bare {
+  overflow: visible !important;
+  padding: 0 !important;
+}
+
 /* ===== 弹窗编辑模式下的 A4 容器高度 ===== */
 .a4-editor-dialog {
   max-height: calc(100vh - 140px);
