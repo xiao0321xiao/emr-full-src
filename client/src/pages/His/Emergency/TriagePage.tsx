@@ -90,9 +90,17 @@ function nowTimeStr(): string {
   return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+function getInitialTab(): TriageTab {
+  if (typeof window === 'undefined') return 'triage';
+  const path = window.location.pathname;
+  if (path.includes('/green-channel')) return 'green';
+  if (path.includes('/observation')) return 'observation';
+  return 'triage';
+}
+
 export default function EmergencyTriagePage() {
   const [patients, setPatients] = useState<EmergencyPatient[]>([]);
-  const [activeTab, setActiveTab] = useState<TriageTab>('triage');
+  const [activeTab, setActiveTab] = useState<TriageTab>(() => getInitialTab());
   const [levelFilter, setLevelFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [searchText, setSearchText] = useState('');
