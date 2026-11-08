@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
 import AdminEmailSidebar from '@client/src/components/AdminEmailSidebar';
-import { useAdminAuth } from '@client/src/hooks/useAdminAuth';
+import { useHisAuth } from '@client/src/hooks/useHisAuth';
 import {
   getEmailTemplates,
   getEmailTemplate,
@@ -47,7 +47,7 @@ import { showConfirm } from '@lark-apaas/client-toolkit';
 
 const AdminEmailTemplatesPage: React.FC = () => {
   const navigate = useNavigate();
-  const { isAdmin } = useAdminAuth();
+  const { isAuthenticated, loading: authLoading } = useHisAuth();
 
   const [templates, setTemplates] = useState<EmailTemplate[]>([]);
   const [loading, setLoading] = useState(false);
@@ -86,7 +86,7 @@ const AdminEmailTemplatesPage: React.FC = () => {
         response?: { status?: number; data?: { error?: { message?: string } } };
       };
       if (axiosErr.response?.status === 401) {
-        navigate('/admin/login', { replace: true });
+        navigate('/his/login', { replace: true });
         return;
       }
       setError(
@@ -98,12 +98,13 @@ const AdminEmailTemplatesPage: React.FC = () => {
   }, [navigate]);
 
   useEffect(() => {
-    if (!isAdmin) {
-      navigate('/admin/login', { replace: true });
+    if (authLoading) return;
+    if (!isAuthenticated) {
+      navigate('/his/login', { replace: true });
       return;
     }
     void fetchTemplates();
-  }, [isAdmin, navigate, fetchTemplates]);
+  }, [isAuthenticated, authLoading, navigate, fetchTemplates]);
 
   const handleEdit = async (tpl: EmailTemplate) => {
     setEditingId(tpl.id);
@@ -225,7 +226,7 @@ const AdminEmailTemplatesPage: React.FC = () => {
     toast.success(`已插入变量 ${key}`);
   };
 
-  if (!isAdmin) return null;
+  if (!isAuthenticated) return null;
 
   const filtered = templates.filter(
     (t: EmailTemplate) =>

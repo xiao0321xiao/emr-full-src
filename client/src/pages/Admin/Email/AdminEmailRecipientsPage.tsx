@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
 import AdminEmailSidebar from '@client/src/components/AdminEmailSidebar';
-import { useAdminAuth } from '@client/src/hooks/useAdminAuth';
+import { useHisAuth } from '@client/src/hooks/useHisAuth';
 import {
   getEmailRecipients,
   updateEmailRecipient,
@@ -45,7 +45,7 @@ import type { EmailRecipientItem } from '@shared/api.interface';
 
 const AdminEmailRecipientsPage: React.FC = () => {
   const navigate = useNavigate();
-  const { isAdmin } = useAdminAuth();
+  const { isAuthenticated, loading: authLoading } = useHisAuth();
 
   const [recipients, setRecipients] = useState<EmailRecipientItem[]>([]);
   const [total, setTotal] = useState(0);
@@ -116,7 +116,7 @@ const AdminEmailRecipientsPage: React.FC = () => {
         response?: { status?: number; data?: { error?: { message?: string } } };
       };
       if (axiosErr.response?.status === 401) {
-        navigate('/admin/login', { replace: true });
+        navigate('/his/login', { replace: true });
         return;
       }
       setError(
@@ -128,12 +128,13 @@ const AdminEmailRecipientsPage: React.FC = () => {
   }, [navigate, page, pageSize, keyword, hasEmail]);
 
   useEffect(() => {
-    if (!isAdmin) {
-      navigate('/admin/login', { replace: true });
+    if (authLoading) return;
+    if (!isAuthenticated) {
+      navigate('/his/login', { replace: true });
       return;
     }
     void fetchRecipients();
-  }, [isAdmin, navigate, fetchRecipients]);
+  }, [isAuthenticated, authLoading, navigate, fetchRecipients]);
 
   const handleSearch = () => {
     setPage(1);
@@ -411,7 +412,7 @@ const AdminEmailRecipientsPage: React.FC = () => {
 
   const totalPages = Math.ceil(total / pageSize);
 
-  if (!isAdmin) return null;
+  if (!isAuthenticated) return null;
 
   // 统计
   const withEmailCount = recipients.filter((r) => r.email).length;
