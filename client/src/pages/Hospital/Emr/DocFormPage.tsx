@@ -3564,7 +3564,7 @@ export default function DocFormPage() {
 
         {/* 选中文书的预览区 */}
         {selectedHistoryItem && (
-          <div className="border-t border-slate-200 flex flex-col flex-1 min-h-0 bg-slate-100">
+          <div className="border-t border-slate-200 flex flex-col bg-slate-100 flex-shrink-0">
             {/* 预览头部 */}
             <div className="flex items-center justify-between px-3 py-2 bg-white border-b border-slate-200 flex-shrink-0">
               <div className="flex-1 min-w-0">
@@ -3581,7 +3581,7 @@ export default function DocFormPage() {
               </button>
             </div>
             {/* 预览内容区 */}
-            <div className="flex-1 min-h-0 overflow-y-auto p-3">
+            <div className="overflow-visible p-3">
               {historyPreviewLoading ? (
                 <div className="text-xs text-slate-400 text-center py-10">加载中...</div>
               ) : historyPreviewError ? (

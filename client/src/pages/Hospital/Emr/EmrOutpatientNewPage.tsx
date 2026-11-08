@@ -932,7 +932,7 @@ export default function EmrOutpatientNewPage() {
 
             {auxExamSearch.trim() ? (
               // 搜索模式：跨分类平铺
-              <div className="flex-1 overflow-y-auto">
+              <div className="flex-1 overflow-visible">
                 {(() => {
                   const q = auxExamSearch.trim().toLowerCase();
                   const matches: { item: AuxExamItem; categoryName: string }[] = [];
@@ -1002,9 +1002,9 @@ export default function EmrOutpatientNewPage() {
                     </TabsTrigger>
                   ))}
                 </TabsList>
-                <div className="flex-1 overflow-y-auto">
+                <div className="flex-1 overflow-visible">
                   {AUXILIARY_EXAM_CATEGORIES.map((cat) => (
-                    <TabsContent key={cat.key} value={cat.key} className="mt-0 h-full">
+                    <TabsContent key={cat.key} value={cat.key} className="mt-0">
                       <div className="space-y-1.5">
                         {cat.items.map((item: AuxExamItem) => {
                           const checked = auxExamDraft[item.key]?.checked ?? false;

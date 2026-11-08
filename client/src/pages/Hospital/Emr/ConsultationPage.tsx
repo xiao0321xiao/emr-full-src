@@ -6,7 +6,8 @@ import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-
 import { SECTION_EN_MAP, BilingualTitle, buildBilingualTitleHtml, buildSectionTitleCnHtml, EMR_SECTION_TITLE_CSS } from './utils/section-titles';
 import { Image } from '@client/src/components/ui/image';
 import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
-import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentHeader';
+import { EmrDocumentHeader, EmrA4Container } from './components/EmrDocumentHeader';
+import type { Patient } from '@client/src/data/patients';
 import { Spinner } from '@client/src/components/ui/spinner';
 import {
   useQuery,
@@ -38,7 +39,6 @@ import { EXTRA_DEPARTMENTS } from '@client/src/data/departments-extra';
 import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
 import { Badge } from '@client/src/components/ui/badge';
 import DoctorSelect from '@client/src/components/DoctorSelect';
-import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import type { Doctor } from '@client/src/data/doctors';
 import {
@@ -145,7 +145,6 @@ const consContentBoxStyle: CSSProperties = {
 };
 
 function ConsultationPrintContent({ record }: { record: HisConsultation }) {
-  const { hospitalName, hospitalEnName } = useHospitalName();
   const genderText = record.patientGender === 'male' ? '男' : record.patientGender === 'female' ? '女' : '';
   const typeText = CONSULTATION_TYPES.find((t) => t.value === record.consultationType)?.label || '';
   const formatDate = (iso: string | undefined): string => {
@@ -163,23 +162,24 @@ function ConsultationPrintContent({ record }: { record: HisConsultation }) {
     ? getSignatureByName(record.consultantDoctor, 'doctor')
     : '';
 
-  return (
-    <div style={{ position: 'relative' }}>
-      <PrintDocumentHeader
-        hospitalName={hospitalName}
-        hospitalEn={hospitalEnName}
-        title="会 诊 单"
-        cnFontSize={22}
-        cnLetterSpacing="2px"
-        enFontSize={11}
-        enLetterSpacing="1.5px"
-        titleFontSize={20}
-        titleLetterSpacing="0.15em"
-        hospitalBlockWidth={340}
-        subtitleContent={null}
-        rightContent={null}
-      />
+  const patient: Patient = {
+    id: record.id,
+    patientNo: record.inpatientId || record.clinicRecordId || '',
+    name: record.patientName,
+    gender: genderText,
+    age: record.patientAge || '',
+    phone: '',
+    idCard: '',
+    address: '',
+    department: record.fromDepartment || '',
+    patientType: record.inpatientId ? '住院' : '门诊',
+    diagnosis: record.diagnosis || '',
+  };
 
+  return (
+    <EmrA4Container
+      pageHeader={<EmrDocumentHeader title="会 诊 单" patient={patient} />}
+    >
       {/* 会诊单号 + 类型：横排 */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '10px 0 8px', fontSize: 14, fontFamily: '"SimSun", "宋体", serif', color: '#000' }}>
         <span style={{ whiteSpace: 'nowrap' }}>会诊单号：{record.requestNo || ''}</span>
@@ -324,13 +324,12 @@ function ConsultationPrintContent({ record }: { record: HisConsultation }) {
           </div>
         ))}
       </div>
-    </div>
+    </EmrA4Container>
   );
 }
 
 export default function ConsultationPage() {
   const currentUser = useCurrentUserProfile();
-  const { hospitalName, hospitalEnName } = useHospitalName();
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<ConsultationTab>('mine');
   const [search, setSearch] = useState('');

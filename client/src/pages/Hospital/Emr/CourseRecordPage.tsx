@@ -20,6 +20,7 @@ import { type Patient } from '@client/src/data/patients';
 import { useEmrPatient } from './EmrPatientContext';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { printDocument } from './utils/print-utils';
+import { EmrDocumentHeader, EmrA4Container } from './components/EmrDocumentHeader';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import * as hisApi from '@client/src/api/his';
@@ -880,18 +881,23 @@ export default function CourseRecordPage() {
         </div>
       )}
 
-      {/* A4 预览区 — 使用同一套 buildCourseRecordHtml 渲染 */}
-      <div className="a4-canvas">
+      {/* A4 预览区 — 使用 EmrA4Container 堆叠 + 统一居中页眉 */}
+      <EmrA4Container
+        pageHeader={<EmrDocumentHeader title="病程记录" patient={patient} />}
+      >
         <div
           ref={viewContainerRef}
-          className="a4-paper cr-view-container"
-          style={{
-            padding: 0,
-            overflow: 'hidden',
-          }}
+          className="cr-view-container cr-hide-header"
+          style={{ width: '100%' }}
           dangerouslySetInnerHTML={{ __html: viewHtml }}
         />
-      </div>
+      </EmrA4Container>
+
+      <style>{`
+        .cr-hide-header .cr-header { display: none !important; }
+        .cr-hide-header .cr-page { padding: 0 !important; width: auto !important; min-height: auto !important; }
+        .cr-hide-header .cr-body { font-family: SimSun, 宋体, serif; font-size: 14px; line-height: 1.8; color: #1a202c; }
+      `}</style>
 
       {/* 编辑病程记录对话框 */}
       <Dialog open={editOpen} onOpenChange={(o) => !o && setEditOpen(false)}>

@@ -62,6 +62,8 @@ import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-
 import OrderDialog, { type OrderFormData } from '@client/src/components/OrderDialog';
 import { DRUG_SPEC_LIST } from '@client/src/data/drugs';
 import { printDocument } from './utils/print-utils';
+import { EmrDocumentHeader, EmrA4Container } from './components/EmrDocumentHeader';
+import type { Patient } from '@client/src/data/patients';
 import {
   BilingualTitle,
   buildBilingualTitleHtml,
@@ -261,6 +263,24 @@ export default function OutpatientPrescriptionPage() {
       return sum + qty * price;
     }, 0);
   }, [draft.items]);
+
+  const rxPatient: Patient | null = useMemo(() => {
+    const source = isCreating ? draft : detail;
+    if (!source) return null;
+    return {
+      id: '',
+      patientNo: '',
+      name: source.patientName || '',
+      gender: source.patientGender || '',
+      age: source.patientAge || '',
+      phone: '',
+      idCard: '',
+      address: '',
+      department: source.department || '',
+      patientType: 'outpatient',
+      diagnosis: source.diagnosis || '',
+    };
+  }, [isCreating, draft, detail]);
 
   const handleNew = () => {
     setIsCreating(true);
@@ -767,16 +787,19 @@ export default function OutpatientPrescriptionPage() {
             </CardTitle>
           </CardHeader>
 
-          <div className="flex-1 overflow-y-auto p-4">
-            {!isCreating && !selectedId && (
-              <div className="h-full flex flex-col items-center justify-center text-slate-400">
-                <Pill className="w-12 h-12 mb-3 opacity-30" />
-                <p className="text-sm">请在左侧选择一张处方，或点击右上角「新建处方」</p>
-              </div>
-            )}
+          <div className="flex-1 overflow-y-auto p-0">
+            <EmrA4Container
+              pageHeader={<EmrDocumentHeader title="门诊处方" patient={rxPatient} />}
+            >
+              {!isCreating && !selectedId && (
+                <div className="h-full flex flex-col items-center justify-center text-slate-400 py-20">
+                  <Pill className="w-12 h-12 mb-3 opacity-30" />
+                  <p className="text-sm">请在左侧选择一张处方，或点击右上角「新建处方」</p>
+                </div>
+              )}
 
-            {(isCreating || (detail && isDetailDraft) || (detail && !isDetailDraft)) && (
-              <div className="space-y-4">
+              {(isCreating || (detail && isDetailDraft) || (detail && !isDetailDraft)) && (
+                <div className="space-y-4">
                 {/* 患者信息 */}
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                   <div>
@@ -1009,6 +1032,7 @@ export default function OutpatientPrescriptionPage() {
                 )}
               </div>
             )}
+            </EmrA4Container>
           </div>
         </Card>
       </div>

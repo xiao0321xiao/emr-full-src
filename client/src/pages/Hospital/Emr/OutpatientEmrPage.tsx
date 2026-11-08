@@ -45,6 +45,8 @@ import {
   upsertGlobalPatient,
   type GlobalPatient,
 } from '@client/src/utils/patient-store';
+import { EmrA4Container, EmrDocumentHeader } from './components/EmrDocumentHeader';
+import type { Patient } from '@client/src/data/patients';
 
 interface OutpatientEmrRecord {
   id: string;
@@ -492,6 +494,25 @@ export default function OutpatientEmrPage() {
 
   const selectedPatient = emrList.find((item) => item.id === selectedId);
 
+  // 构造 Patient 对象传给 EmrDocumentHeader
+  const headerPatient: Patient | null = selectedPatient
+    ? {
+        id: selectedPatient.id,
+        patientNo: selectedPatient.patientId,
+        outpatientNo: selectedPatient.patientId,
+        name: selectedPatient.patientName,
+        gender: selectedPatient.gender,
+        age: selectedPatient.age,
+        phone: '',
+        idCard: '',
+        address: '',
+        department: selectedPatient.dept,
+        patientType: '门诊',
+        diagnosis: selectedPatient.diagnosis,
+        status: selectedPatient.status,
+      }
+    : null;
+
   const getStatusBadge = (status: string) => {
     switch (status) {
       case 'completed':
@@ -805,14 +826,17 @@ export default function OutpatientEmrPage() {
             </CardHeader>
 
             {/* 病历内容区 */}
-            <CardContent className="flex-1 overflow-y-auto p-4">
+            <CardContent className="flex-1 overflow-y-auto p-0">
               {detailLoading ? (
                 <div className="py-20 text-center text-slate-400">
                   <Clock className="w-8 h-8 mx-auto mb-2 animate-spin" />
                   加载病历详情中...
                 </div>
               ) : (
-                <div className="max-w-4xl mx-auto space-y-5">
+                <EmrA4Container
+                  pageHeader={<EmrDocumentHeader title="门诊病历" patient={headerPatient} admissionDateLabel="就诊日期" admissionDateValue={selectedPatient?.visitDate} />}
+                >
+                  <div className="space-y-5">
                   <div>
                     <h3 className="text-sm font-bold text-slate-700 mb-2 flex items-center gap-2 border-l-4 border-blue-500 pl-2">
                       主诉
@@ -1031,7 +1055,8 @@ export default function OutpatientEmrPage() {
                       placeholder="请输入处置计划..."
                     />
                   </div>
-                </div>
+                  </div>
+                </EmrA4Container>
               )}
             </CardContent>
           </>
