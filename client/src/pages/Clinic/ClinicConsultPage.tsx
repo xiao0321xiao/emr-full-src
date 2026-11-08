@@ -117,6 +117,7 @@ import { SearchableDeptSelect } from '@client/src/components/SearchableDeptSelec
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
 import HospitalCertificatePrint from '@client/src/components/HospitalCertificatePrint';
 import type { HospitalCertificate } from '@shared/api.interface';
+import ClinicConsultEditor from '@client/src/components/ClinicConsultEditor/ClinicConsultEditor';
 import {
   Dialog,
   DialogContent,
@@ -3068,7 +3069,17 @@ const ClinicConsultPage = () => {
         </div>
 
 
-       <main className="max-w-[960px] mx-auto px-4 md:px-6 py-5 pb-24">
+       {/* 门诊病历编辑器（新组件） */}
+       <div className="max-w-[960px] mx-auto px-4 md:px-6 py-5 pb-24">
+         <ClinicConsultEditor
+           value={record}
+           onChange={setRecord}
+           showPatientHeader={false}
+         />
+       </div>
+
+       {/* 原表单代码（已由 ClinicConsultEditor 替代，保留用于参考） */}
+       <main className="max-w-[960px] mx-auto px-4 md:px-6 py-5 pb-24" style={{ display: 'none' }}>
          <div
            className="bg-white border border-[#bee3f8] rounded-[2px] overflow-hidden"
            style={{
@@ -6343,10 +6354,8 @@ const ClinicConsultPage = () => {
                   </div>
                    {getDoctorSignature(hospitalCertForm.prescribingDoctorName || displayDoctors[0] || profile.name || '') && (
                      <div style={{ minHeight: '36px', display: 'flex', alignItems: 'flex-end', overflow: 'visible' }}>
-                       <Image
+                       <CertSignatureImage
                          src={getDoctorSignature(hospitalCertForm.prescribingDoctorName || displayDoctors[0] || profile.name || '')}
-                         alt="签名"
-                         style={{ maxWidth: '100%', maxHeight: '36px', width: 'auto', height: 'auto', objectFit: 'contain', opacity: 0.85, backgroundColor: 'transparent' }}
                        />
                      </div>
                    )}
@@ -6632,14 +6641,7 @@ const ClinicConsultPage = () => {
                          {name}
                        </span>
                        {showSig ? (
-                         <div className="relative">
-                           <Image
-                             src={sigUrl}
-                             alt={`${name} 签名`}
-                             className="h-6 w-auto object-contain"
-                             style={{ filter: 'brightness(0) invert(1)' }}
-                           />
-                         </div>
+                         <DoctorSigBottomBar src={sigUrl} />
                        ) : (
                          <span
                            className="text-white/40 text-xs border border-dashed border-white/30 px-2 py-0.5 rounded hover:border-white/60 hover:text-white/60 transition-colors"
@@ -6850,3 +6852,52 @@ const ClinicConsultPage = () => {
 };
 
 export default ClinicConsultPage;
+
+function DoctorSigBottomBar({ src }: { src: string }) {
+  const [loaded, setLoaded] = useState(false);
+  const [errored, setErrored] = useState(false);
+  if (!src || errored) return null;
+  return (
+    <div className="relative">
+      <Image
+        src={src}
+        alt=""
+        onLoad={() => setLoaded(true)}
+        onError={() => setErrored(true)}
+        style={{
+          height: '24px',
+          width: 'auto',
+          objectFit: 'contain',
+          display: loaded ? 'inline-block' : 'none',
+          verticalAlign: 'middle',
+          filter: 'brightness(0) invert(1)',
+          background: 'transparent',
+        }}
+      />
+    </div>
+  );
+}
+
+function CertSignatureImage({ src }: { src: string }) {
+  const [loaded, setLoaded] = useState(false);
+  const [errored, setErrored] = useState(false);
+  if (!src || errored) return null;
+  return (
+    <Image
+      src={src}
+      alt=""
+      onLoad={() => setLoaded(true)}
+      onError={() => setErrored(true)}
+      style={{
+        maxWidth: '100%',
+        maxHeight: '36px',
+        width: 'auto',
+        height: 'auto',
+        objectFit: 'contain',
+        opacity: 0.85,
+        display: loaded ? 'inline-block' : 'none',
+        background: 'transparent',
+      }}
+    />
+  );
+}

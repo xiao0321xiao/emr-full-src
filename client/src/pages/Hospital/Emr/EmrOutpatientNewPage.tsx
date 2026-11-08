@@ -25,8 +25,6 @@ import {
   User,
   Save,
   CheckCircle,
-  Search,
-  X,
   Stamp,
   Pencil,
   QrCode,
@@ -38,7 +36,6 @@ import {
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { Badge } from '@client/src/components/ui/badge';
-import { Textarea } from '@client/src/components/ui/textarea';
 import { IcdSearchInput } from '@client/src/components/IcdSearchInput'; // 保留导入（ICD 搜索功能待后续接入编辑器）
 import {
   Select,
@@ -55,12 +52,6 @@ import {
   DialogTitle,
   DialogFooter,
 } from '@client/src/components/ui/dialog';
-import {
-  Tabs,
-  TabsList,
-  TabsTrigger,
-  TabsContent,
-} from '@client/src/components/ui/tabs';
 import { DoctorSignature } from '@client/src/components/DoctorSignature';
 import { Switch } from '@client/src/components/ui/switch';
 import { Image } from '@client/src/components/ui/image';
@@ -73,11 +64,8 @@ import {
 } from '@client/src/utils/clinic-print';
 import type { ClinicRecord } from '@client/src/data/clinic';
 import { createEmptyRecord } from '@client/src/data/clinic';
-import ClinicRecordEditor from '@client/src/components/ClinicRecordEditor';
-import {
-  AUXILIARY_EXAM_CATEGORIES,
-  type AuxExamItem,
-} from '@client/src/data/auxiliary-exam';
+import ClinicConsultEditor from '@client/src/components/ClinicConsultEditor/ClinicConsultEditor';
+
 import {
   CLINIC_DEPARTMENTS,
   getClinicDepartmentName,
@@ -173,12 +161,6 @@ export default function EmrOutpatientNewPage() {
     }));
   }, [selectedPatient, dept]);
 
-  // 开具辅助检查弹窗
-  const [auxExamDialogOpen, setAuxExamDialogOpen] = useState(false);
-  const [auxExamDraft, setAuxExamDraft] = useState<Record<string, { checked: boolean }>>({});
-  const [auxExamDraftCustomNames, setAuxExamDraftCustomNames] = useState<Record<string, string>>({});
-  const [auxExamSearch, setAuxExamSearch] = useState('');
-  const [auxExamCustomName, setAuxExamCustomName] = useState('');
   const [showSeal, setShowSeal] = useState(false);
   const [exporting, setExporting] = useState(false);
 
@@ -331,90 +313,6 @@ export default function EmrOutpatientNewPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const toggleDraftAuxExamItem = (itemKey: string) => {
-    setAuxExamDraft((prev) => {
-      const existing = prev[itemKey];
-      const next = { ...prev };
-      next[itemKey] = { checked: !existing?.checked };
-      return next;
-    });
-  };
-
-  const addCustomExamItem = () => {
-    if (!auxExamCustomName.trim()) return;
-    const rand = Math.random().toString(36).slice(2, 8);
-    const customKey = `custom-exam-${rand}`;
-    const customName = auxExamCustomName.trim();
-    setAuxExamDraft((prev) => ({
-      ...prev,
-      [customKey]: { checked: true },
-    }));
-    setAuxExamDraftCustomNames((prev) => ({
-      ...prev,
-      [customKey]: customName,
-    }));
-    setAuxExamCustomName('');
-  };
-
-  const removeCustomExamItem = (key: string) => {
-    setAuxExamDraft((prev) => {
-      const next = { ...prev };
-      delete next[key];
-      return next;
-    });
-    setAuxExamDraftCustomNames((prev) => {
-      const next = { ...prev };
-      delete next[key];
-      return next;
-    });
-  };
-
-  const selectedAuxDraftItems = useMemo(() => {
-    const items: { key: string; name: string; isCustom: boolean }[] = [];
-    for (const cat of AUXILIARY_EXAM_CATEGORIES) {
-      for (const item of cat.items) {
-        if (auxExamDraft[item.key]?.checked) {
-          items.push({ key: item.key, name: item.name, isCustom: false });
-        }
-      }
-    }
-    for (const [key, name] of Object.entries(auxExamDraftCustomNames)) {
-      if (auxExamDraft[key]?.checked) {
-        items.push({ key, name, isCustom: true });
-      }
-    }
-    return items;
-  }, [auxExamDraft, auxExamDraftCustomNames]);
-
-  const openAuxExamDialog = () => {
-    setAuxExamSearch('');
-    setAuxExamCustomName('');
-    setAuxExamDialogOpen(true);
-  };
-
-  const confirmAuxExamDialog = () => {
-    const lines: string[] = [];
-    for (const cat of AUXILIARY_EXAM_CATEGORIES) {
-      for (const item of cat.items) {
-        if (auxExamDraft[item.key]?.checked) {
-          lines.push(`【待查】${item.name}`);
-        }
-      }
-    }
-    for (const name of Object.values(auxExamDraftCustomNames)) {
-      lines.push(`其他：${name}`);
-    }
-    if (lines.length > 0) {
-      const newText = lines.join('\n');
-      setRecord((prev) => ({
-        ...prev,
-        auxiliaryExam: prev.auxiliaryExam
-          ? prev.auxiliaryExam + (prev.auxiliaryExam.endsWith('\n') ? '' : '\n') + newText
-          : newText,
-      }));
-    }
-    setAuxExamDialogOpen(false);
-  };
 
   const handleSelectPatient = (patient: EmrPatient | null) => {
     setSelectedPatient(patient);
@@ -873,7 +771,7 @@ export default function EmrOutpatientNewPage() {
           </div>
 
           {/* A4 纸面病历编辑器 */}
-          <ClinicRecordEditor
+          <ClinicConsultEditor
             value={record}
             onChange={setRecord}
             showPatientHeader={false}
@@ -893,210 +791,6 @@ export default function EmrOutpatientNewPage() {
           </div>
         </div>
       </div>
-
-      {/* 开具辅助检查弹窗 */}
-      <Dialog open={auxExamDialogOpen} onOpenChange={setAuxExamDialogOpen}>
-        <DialogContent
-          className="max-w-3xl max-h-[80vh] flex flex-col p-0 overflow-hidden"
-          showCloseButton={false}
-        >
-          <DialogHeader className="px-5 py-3 border-b border-blue-200 bg-blue-600 text-white">
-            <DialogTitle className="text-base text-white">
-              开具辅助检查
-            </DialogTitle>
-          </DialogHeader>
-          <div className="flex-1 overflow-y-auto px-5 py-3 flex flex-col">
-            {/* 搜索框 */}
-            <div className="mb-3 flex-shrink-0">
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                <Input
-                  type="text"
-                  value={auxExamSearch}
-                  onChange={(e) => setAuxExamSearch(e.target.value)}
-                  placeholder="搜索检查项目（如血常规、心电图、头颅MRI）"
-                  className="pl-9"
-                />
-              </div>
-            </div>
-
-            {/* 已选项目 */}
-            {selectedAuxDraftItems.length > 0 && (
-              <div className="mb-3 px-3 py-2 bg-blue-50 border border-blue-200 rounded text-xs flex-shrink-0">
-                <span className="text-blue-700 font-medium">已选 {selectedAuxDraftItems.length} 项：</span>
-                <span className="text-slate-700">
-                  {selectedAuxDraftItems.map((s) => s.name).join('、')}
-                </span>
-              </div>
-            )}
-
-            {auxExamSearch.trim() ? (
-              // 搜索模式：跨分类平铺
-              <div className="flex-1 overflow-visible">
-                {(() => {
-                  const q = auxExamSearch.trim().toLowerCase();
-                  const matches: { item: AuxExamItem; categoryName: string }[] = [];
-                  for (const cat of AUXILIARY_EXAM_CATEGORIES) {
-                    for (const item of cat.items) {
-                      const matchName = item.name.toLowerCase().includes(q);
-                      const matchKey = item.key.toLowerCase().includes(q);
-                      const matchCat = cat.name.toLowerCase().includes(q);
-                      const matchAlias = (item.aliases || []).some((alias) =>
-                        alias.toLowerCase().includes(q),
-                      );
-                      if (matchName || matchKey || matchCat || matchAlias) {
-                        matches.push({ item, categoryName: cat.name });
-                      }
-                    }
-                  }
-                  if (matches.length === 0) {
-                    return (
-                      <p className="text-center text-slate-500 text-sm py-6">
-                        未找到匹配的检查项目
-                      </p>
-                    );
-                  }
-                  return (
-                    <div className="space-y-1.5">
-                      {matches.map(({ item, categoryName }) => {
-                        const checked = auxExamDraft[item.key]?.checked ?? false;
-                        return (
-                          <div
-                            key={item.key}
-                            className="flex items-center gap-2 px-3 py-2 border border-slate-200 rounded hover:bg-slate-50 cursor-pointer"
-                            onClick={() => toggleDraftAuxExamItem(item.key)}
-                          >
-                            <input
-                              type="checkbox"
-                              checked={checked}
-                              onChange={() => toggleDraftAuxExamItem(item.key)}
-                              onClick={(e) => e.stopPropagation()}
-                              className="w-4 h-4 accent-blue-600 flex-shrink-0 cursor-pointer"
-                            />
-                            <div className="flex-1 min-w-0">
-                              <div className="text-sm text-slate-800 truncate" title={item.name}>
-                                {item.name}
-                              </div>
-                              <div className="text-xs text-slate-400">
-                                {categoryName}
-                              </div>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  );
-                })()}
-              </div>
-            ) : (
-              // 分类 tab 模式
-              <Tabs defaultValue={AUXILIARY_EXAM_CATEGORIES[0]?.key ?? 'lab'} className="flex-1 flex flex-col">
-                <TabsList className="mb-3 bg-slate-100 p-0 rounded-md border border-slate-200 flex-shrink-0 w-auto">
-                  {AUXILIARY_EXAM_CATEGORIES.map((cat) => (
-                    <TabsTrigger
-                      key={cat.key}
-                      value={cat.key}
-                      className="data-[state=active]:bg-blue-600 data-[state=active]:text-white data-[state=active]:border-blue-600 px-3 py-1 text-xs rounded-none border-0"
-                    >
-                      {cat.name}
-                    </TabsTrigger>
-                  ))}
-                </TabsList>
-                <div className="flex-1 overflow-visible">
-                  {AUXILIARY_EXAM_CATEGORIES.map((cat) => (
-                    <TabsContent key={cat.key} value={cat.key} className="mt-0">
-                      <div className="space-y-1.5">
-                        {cat.items.map((item: AuxExamItem) => {
-                          const checked = auxExamDraft[item.key]?.checked ?? false;
-                          return (
-                            <div
-                              key={item.key}
-                              className={`px-3 py-2 border border-slate-200 rounded hover:bg-slate-50 cursor-pointer ${checked ? 'bg-blue-50 border-blue-200' : ''}`}
-                              onClick={() => toggleDraftAuxExamItem(item.key)}
-                            >
-                              <div className="flex items-center gap-2">
-                                <input
-                                  type="checkbox"
-                                  checked={checked}
-                                  onChange={() => toggleDraftAuxExamItem(item.key)}
-                                  onClick={(e) => e.stopPropagation()}
-                                  className="w-4 h-4 accent-blue-600 flex-shrink-0 cursor-pointer"
-                                />
-                                <span
-                                  className={`text-sm flex-1 truncate ${checked ? 'text-slate-800 font-medium' : 'text-slate-600'}`}
-                                  title={item.name}
-                                >
-                                  {item.name}
-                                </span>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </TabsContent>
-                  ))}
-                </div>
-              </Tabs>
-            )}
-
-            {/* 自定义检查项 */}
-            <div className="mt-4 border-t border-dashed border-slate-200 pt-3">
-              <label className="text-xs text-slate-500 block mb-1.5">
-                自定义检查项：
-              </label>
-              <div className="flex gap-2">
-                <Input
-                  type="text"
-                  value={auxExamCustomName}
-                  onChange={(e) => setAuxExamCustomName(e.target.value)}
-                  placeholder="检查项目名"
-                  className="flex-1"
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      addCustomExamItem();
-                    }
-                  }}
-                />
-                <Button onClick={addCustomExamItem}>
-                  添加
-                </Button>
-              </div>
-              {Object.keys(auxExamDraftCustomNames).length > 0 && (
-                <div className="flex flex-wrap gap-1.5 mt-2">
-                  {Object.entries(auxExamDraftCustomNames).map(([key, name]) => (
-                    <span
-                      key={key}
-                      className="px-2 py-0.5 text-xs bg-emerald-50 text-emerald-700 border border-emerald-200 rounded inline-flex items-center gap-1"
-                    >
-                      <span>其他：{name}</span>
-                      <button
-                        type="button"
-                        onClick={() => removeCustomExamItem(key)}
-                        className="text-emerald-600/60 hover:text-red-500 flex-shrink-0"
-                        aria-label="删除自定义检查项"
-                      >
-                        <X className="w-3 h-3" />
-                      </button>
-                    </span>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-          <DialogFooter className="px-5 py-3 border-t border-slate-200 bg-slate-50">
-            <Button
-              variant="outline"
-              onClick={() => setAuxExamDialogOpen(false)}
-            >
-              取消
-            </Button>
-            <Button onClick={confirmAuxExamDialog}>
-              确认开具
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
 
       {/* 患者信息编辑弹窗 */}
       <Dialog open={patientEditOpen} onOpenChange={setPatientEditOpen}>
