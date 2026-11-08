@@ -111,10 +111,12 @@ export const PRINT_HEADER_CSS = `
     font-family: ${DEFAULT_CN_FONT};
     font-size: 36px;
     font-weight: bold;
-    color: ${XIANGYA_CN_COLOR};
+    color: #000;
     letter-spacing: 0.35em;
     line-height: 1.2;
-    text-align: left;
+    text-align: justify;
+    text-align-last: justify;
+    text-justify: inter-character;
     width: 100%;
     min-width: 100%;
     display: block;
@@ -127,18 +129,18 @@ export const PRINT_HEADER_CSS = `
     font-size: 12px;
     font-weight: normal;
     font-style: normal;
-    color: ${XIANGYA_EN_COLOR};
+    color: #000;
     letter-spacing: 0;
     line-height: 1.2;
     margin-top: 2px;
-    text-align: left;
-    width: auto;
-    display: inline-block;
+    text-align: justify;
+    text-align-last: justify;
+    width: 100%;
+    display: block;
     height: 15px;
     white-space: nowrap !important;
     overflow: visible !important;
     flex-shrink: 0;
-    transform-origin: left center;
   }
   .print-header-right {
     position: absolute;
@@ -306,30 +308,13 @@ export function buildPrintHeaderHtml(opts: BuildPrintHeaderOptions): string {
     ? `<div class="print-header-divider" style="border-bottom-width: ${dividerWidth};"></div>`
     : '';
 
-  // 动态等宽脚本：测量每个 .hospital-en 与其上方的 .hospital-cn 宽度，
-  // 以及 .print-title-en 与其上方的 .print-title 宽度，
+  // 动态等宽脚本：测量 .print-title-en 与其上方的 .print-title 宽度，
   // 英文宽→scaleX 压缩，英文窄→scaleX 拉伸，差≤2px视为一致。
   // 多触发源去重 + 双 rAF 确保布局稳定，兼容 iframe / 打印预览 / 导出场景。
+  // 院名中英文等宽已改用纯 CSS justify 实现，不再依赖 JS。
   const autoLsScript = autoLetterSpacing ? `<script>
 (function() {
   var scheduled = false;
-  function fitHospitalEn() {
-    var blocks = document.querySelectorAll('.hospital-block');
-    for (var i = 0; i < blocks.length; i++) {
-      var cn = blocks[i].querySelector('.hospital-cn');
-      var en = blocks[i].querySelector('.hospital-en');
-      if (!cn || !en) continue;
-      en.style.transform = 'none';
-      en.style.display = 'inline-block';
-      var cnW = cn.getBoundingClientRect().width;
-      var enW = en.getBoundingClientRect().width;
-      if (enW <= 0 || cnW <= 0) continue;
-      if (Math.abs(enW - cnW) > 2) {
-        en.style.transform = 'scaleX(' + (cnW / enW) + ')';
-        en.style.transformOrigin = 'left center';
-      }
-    }
-  }
   function fitTitleEn() {
     var rows = document.querySelectorAll('.print-title-row');
     for (var i = 0; i < rows.length; i++) {
@@ -350,7 +335,6 @@ export function buildPrintHeaderHtml(opts: BuildPrintHeaderOptions): string {
     }
   }
   function fitAll() {
-    fitHospitalEn();
     fitTitleEn();
   }
   function schedule() {
@@ -394,8 +378,8 @@ export function buildPrintHeaderHtml(opts: BuildPrintHeaderOptions): string {
   <div class="print-header-row"${centered ? ' style="justify-content:center;"' : ''}>
     <img src="${emblemUrl}" class="print-emblem" alt="院徽" style="width:${finalEmblemSize}px;height:${finalEmblemSize}px;margin-top:${emblemMarginTop}px;object-fit:contain;overflow:visible;display:block;" />
     <div class="hospital-block"${blockWidth > 0 ? ` style="width:${blockWidth}px;min-width:${blockWidth}px;"` : ''}>
-      <div class="hospital-cn" style="font-size:${finalCnSize}px;letter-spacing:${finalCnLetterSpacing};font-family:${cnFontFamily};height:${cnHeight}px;${blockWidth > 0 ? `min-width:${blockWidth}px;` : ''}">${hospitalName}</div>
-      <div class="hospital-en" style="font-size:${finalEnSize}px;letter-spacing:${enLetterSpacing};font-family:${enFontFamily};font-style:normal;margin-top:${cnEnGap}px;height:${enHeight}px;${blockWidth > 0 ? `min-width:${blockWidth}px;` : ''}">${hospitalEn}</div>
+      <div class="hospital-cn" style="font-size:${finalCnSize}px;letter-spacing:${finalCnLetterSpacing};font-family:${cnFontFamily};height:${cnHeight}px;text-align:justify;text-align-last:justify;text-justify:inter-character;width:100%;${blockWidth > 0 ? `min-width:${blockWidth}px;` : ''}">${hospitalName}</div>
+      <div class="hospital-en" style="font-size:${finalEnSize}px;letter-spacing:${enLetterSpacing};font-family:${enFontFamily};font-style:normal;color:#000;margin-top:${cnEnGap}px;height:${enHeight}px;text-align:justify;text-align-last:justify;width:100%;${blockWidth > 0 ? `min-width:${blockWidth}px;` : ''}">${hospitalEn}</div>
     </div>
     ${rightContentHtml ? `<div class="print-header-right">${rightContentHtml}</div>` : ''}
   </div>

@@ -30,6 +30,7 @@ import {
   TrendingUp,
   ListTodo,
   Mail,
+  Inbox,
 } from 'lucide-react';
 
 const formatDateTime = (dateStr: string): string => {
@@ -51,6 +52,29 @@ const AdminDashboardPage: React.FC = () => {
   const [error, setError] = useState('');
   const [data, setData] = useState<AdminDashboardResponse | null>(null);
 
+  const getEmptyData = (): AdminDashboardResponse => {
+    const today = new Date();
+    const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    const trend: AdminDashboardTrendItem[] = [];
+    for (let i = 0; i < 7; i += 1) {
+      const d = new Date(todayStart.getTime() - (6 - i) * 24 * 60 * 60 * 1000);
+      const dateStr = d.toISOString().split('T')[0];
+      trend.push({ date: dateStr, count: 0 });
+    }
+    return {
+      stats: {
+        totalUsers: 0,
+        todayNewUsers: 0,
+        totalAssessments: 0,
+        todayAssessments: 0,
+        anonymousAssessments: 0,
+      },
+      trend,
+      scaleRank: [],
+      recentAssessments: [],
+    };
+  };
+
   const fetchDashboard = useCallback(async () => {
     setLoading(true);
     setError('');
@@ -60,6 +84,7 @@ const AdminDashboardPage: React.FC = () => {
     } catch (err) {
       logger.error('加载看板数据失败', err);
       setError('加载看板数据失败，请稍后重试');
+      setData(getEmptyData());
     } finally {
       setLoading(false);
     }
@@ -77,6 +102,11 @@ const AdminDashboardPage: React.FC = () => {
     logout();
     navigate('/admin/login', { replace: true });
   };
+
+  const trendIsEmpty = useMemo(() => {
+    if (!data) return true;
+    return data.trend.every((item: AdminDashboardTrendItem) => item.count === 0);
+  }, [data]);
 
   const trendOption = useMemo<EChartsOption>(() => {
     if (!data) return {};
@@ -206,49 +236,49 @@ const AdminDashboardPage: React.FC = () => {
           <div className="flex items-center gap-2">
             <button
               onClick={() => throttledNavigate('/admin/records')}
-               className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-xl hover:border-[#3182ce] transition-all"
-            >
+               className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-xl hover:border-[#3182ce] transition-all whitespace-nowrap"
+             >
               <FileText className="w-4 h-4" />
               <span className="hidden md:inline">测评记录</span>
             </button>
             <button
               onClick={() => throttledNavigate('/admin/announcements')}
-               className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-xl hover:border-[#3182ce] transition-all"
+               className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-xl hover:border-[#3182ce] transition-all whitespace-nowrap"
             >
               <Megaphone className="w-4 h-4" />
               <span className="hidden md:inline">公告管理</span>
             </button>
             <button
               onClick={() => throttledNavigate('/admin/tasks')}
-               className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-xl hover:border-[#3182ce] transition-all"
+               className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-xl hover:border-[#3182ce] transition-all whitespace-nowrap"
             >
               <ListTodo className="w-4 h-4" />
               <span className="hidden md:inline">测评任务</span>
             </button>
             <button
               onClick={() => throttledNavigate('/admin/patients')}
-               className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-xl hover:border-[#3182ce] transition-all"
+               className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-xl hover:border-[#3182ce] transition-all whitespace-nowrap"
             >
               <Users className="w-4 h-4" />
               <span className="hidden md:inline">患者管理</span>
             </button>
             <button
               onClick={() => throttledNavigate('/admin/email/config')}
-               className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-xl hover:border-[#3182ce] transition-all"
+               className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-xl hover:border-[#3182ce] transition-all whitespace-nowrap"
             >
               <Mail className="w-4 h-4" />
               <span className="hidden md:inline">邮箱管理</span>
             </button>
             <button
               onClick={() => throttledNavigate('/admin/settings')}
-               className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-xl hover:border-[#3182ce] transition-all"
+               className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-xl hover:border-[#3182ce] transition-all whitespace-nowrap"
             >
               <Settings className="w-4 h-4" />
               <span className="hidden md:inline">全局设置</span>
             </button>
             <button
               onClick={handleLogout}
-              className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#c53030] border border-gray-300 rounded-xl hover:border-[#c53030] transition-all"
+              className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#c53030] border border-gray-300 rounded-xl hover:border-[#c53030] transition-all whitespace-nowrap"
             >
               <LogOut className="w-4 h-4" />
               <span className="hidden md:inline">退出登录</span>
@@ -330,14 +360,24 @@ const AdminDashboardPage: React.FC = () => {
                    <TrendingUp className="w-4 h-4" style={{ color: '#3182ce' }} />
                    <h3 className="text-[15px] font-semibold text-gray-800">近7天测评数量趋势</h3>
                  </div>
-                <ReactECharts
-                  option={trendOption}
-                  style={{ height: 280, width: '100%' }}
-                  opts={{ renderer: 'canvas' }}
-                />
+                {trendIsEmpty ? (
+                  <div
+                    className="flex flex-col items-center justify-center text-gray-400"
+                    style={{ height: 280 }}
+                  >
+                    <Inbox className="w-10 h-10 mb-2 text-gray-300" />
+                    <span className="text-[13px]">暂无数据</span>
+                  </div>
+                ) : (
+                  <ReactECharts
+                    option={trendOption}
+                    style={{ height: 280, width: '100%' }}
+                    opts={{ renderer: 'canvas' }}
+                  />
+                )}
               </div>
 
-               <div
+                <div
                  className="bg-white rounded-xl p-5"
                  style={{ boxShadow: '0 2px 8px rgba(0,0,0,0.06)' }}
                >
@@ -345,11 +385,21 @@ const AdminDashboardPage: React.FC = () => {
                    <BarChart3 className="w-4 h-4" style={{ color: '#3182ce' }} />
                    <h3 className="text-[15px] font-semibold text-gray-800">各量表使用排行</h3>
                  </div>
-                <ReactECharts
-                  option={rankOption}
-                  style={{ height: 280, width: '100%' }}
-                  opts={{ renderer: 'canvas' }}
-                />
+                {!data || data.scaleRank.length === 0 ? (
+                  <div
+                    className="flex flex-col items-center justify-center text-gray-400"
+                    style={{ height: 280 }}
+                  >
+                    <Inbox className="w-10 h-10 mb-2 text-gray-300" />
+                    <span className="text-[13px]">暂无数据</span>
+                  </div>
+                ) : (
+                  <ReactECharts
+                    option={rankOption}
+                    style={{ height: 280, width: '100%' }}
+                    opts={{ renderer: 'canvas' }}
+                  />
+                )}
               </div>
             </div>
 

@@ -174,7 +174,12 @@ const ClinicAssessmentTaskPage: React.FC = () => {
     clinicRecordId || nameParam || genderParam || ageParam || departmentParam || educationParam,
   );
 
-  type TaskScaleItem = { scale: ScaleConfig; hasQuestions: boolean };
+  type TaskScaleItem = {
+    rawKey: string;
+    scale: ScaleConfig | null;
+    displayName: string;
+    hasQuestions: boolean;
+  };
 
   const scaleItems: TaskScaleItem[] = useMemo(() => {
     const result: TaskScaleItem[] = [];
@@ -186,27 +191,78 @@ const ClinicAssessmentTaskPage: React.FC = () => {
         seenKeys.add(s.key);
         // 用通用模板补全：确保每个量表都有题目和计分规则
         const enhanced = ensureScaleWithQuestions(s);
-        result.push({ scale: enhanced, hasQuestions: true });
+        result.push({
+          rawKey: key,
+          scale: enhanced,
+          displayName: enhanced.name,
+          hasQuestions: true,
+        });
       } else {
         logger.warn(`[ClinicAssessmentTask] 未找到量表："${key}"`);
+        // 未知量表也保留，显示占位名，保证列表长度与 URL scales 一致
+        result.push({
+          rawKey: key,
+          scale: null,
+          displayName: '未知量表',
+          hasQuestions: false,
+        });
       }
     }
     return result;
   }, [scaleKeyList]);
 
-  const validScales = scaleItems.map((it) => it.scale);
+  // 有效可做的量表（排除未知量表），供答题流程使用
+  const validScaleItems = scaleItems.filter((it) => it.scale && it.hasQuestions);
+  const validScales = validScaleItems.map((it) => it.scale!);
+
   const questionIndexMap = useMemo(() => {
     const map = new Map<number, number>();
-    for (let i = 0; i < scaleItems.length; i++) {
+    for (let i = 0; i < validScaleItems.length; i++) {
       map.set(i, i);
     }
     return map;
-  }, [scaleItems]);
+  }, [validScaleItems]);
 
   const [phase, setPhase] = useState<Phase>('intro');
   const [currentIndex, setCurrentIndex] = useState(0);
   const [completedIds, setCompletedIds] = useState<string[]>([]);
   const [submitError, setSubmitError] = useState<string | null>(null);
+
+  // 各量表完成状态：基于当前 session 已提交的量表判断
+  const scaleStatuses = useMemo(() => {
+    const statuses: ('completed' | 'in-progress' | 'pending')[] = scaleItems.map(() => 'pending');
+    let validIdx = -1;
+    for (let i = 0; i < scaleItems.length; i++) {
+      const item = scaleItems[i];
+      if (!item.scale || !item.hasQuestions) {
+        statuses[i] = 'pending';
+        continue;
+      }
+      validIdx += 1;
+      // 已提交的量表：已完成
+      if (validIdx < completedIds.length && completedIds[validIdx]) {
+        statuses[i] = 'completed';
+      } else if (phase !== 'intro' && phase !== 'all-done' && validIdx === currentIndex) {
+        // 当前正在做的量表：进行中
+        statuses[i] = 'in-progress';
+      } else {
+        statuses[i] = 'pending';
+      }
+    }
+    return statuses;
+  }, [scaleItems, completedIds, currentIndex, phase]);
+
+  const statusLabel: Record<'completed' | 'in-progress' | 'pending', string> = {
+    completed: '已完成',
+    'in-progress': '进行中',
+    pending: '未开始',
+  };
+
+  const statusColor: Record<'completed' | 'in-progress' | 'pending', string> = {
+    completed: 'text-[#38a169]',
+    'in-progress': 'text-[#2b6cb0]',
+    pending: 'text-[#718096]',
+  };
 
   // 当前量表的答案与时间戳（关键：必须由父组件维护并传入 QuizView）
   const [answers, setAnswers] = useState<number[]>([]);
@@ -367,8 +423,8 @@ const ClinicAssessmentTaskPage: React.FC = () => {
     );
   }
 
-  const totalQuestions = scaleItems.reduce(
-    (sum, it) => sum + (it.scale.total ?? 0),
+  const totalQuestions = validScaleItems.reduce(
+    (sum, it) => sum + (it.scale?.total ?? 0),
     0,
   );
 
@@ -385,7 +441,7 @@ const ClinicAssessmentTaskPage: React.FC = () => {
              <div className="space-y-2 mb-6">
                {scaleItems.map((item, i) => (
                  <div
-                   key={item.scale.key}
+                   key={`${item.rawKey}-${i}`}
                    className="flex items-center gap-3 p-3 bg-[#f7fafc] rounded text-sm"
                  >
                    <span
@@ -394,10 +450,13 @@ const ClinicAssessmentTaskPage: React.FC = () => {
                      {i + 1}
                    </span>
                    <div className="flex-1 min-w-0">
-                     <div className="text-[#1a202c] font-medium">{item.scale.name}</div>
+                     <div className="text-[#1a202c] font-medium">{item.displayName}</div>
                    </div>
+                   <span className={`text-xs font-medium flex-shrink-0 ${statusColor[scaleStatuses[i]]}`}>
+                     {statusLabel[scaleStatuses[i]]}
+                   </span>
                  </div>
-               ))}
+                ))}
              </div>
             <p className="text-xs text-[#718096] mb-5">
               请在安静环境下完成，所有题目均为必答。测评完成后将生成综合报告。
@@ -423,7 +482,7 @@ const ClinicAssessmentTaskPage: React.FC = () => {
           <div>
             <div className="bg-white rounded-lg shadow-sm mb-3 p-3 flex items-center justify-between text-sm">
               <span className="text-[#4a5568]">
-                 第 {totalDisplayIndex + 1} / {scaleItems.length} 个量表
+                 第 {totalDisplayIndex + 1} / {validScaleItems.length} 个量表
                </span>
               <span className="text-[#2c5282] font-medium">{currentScale.name}</span>
             </div>
@@ -457,7 +516,7 @@ const ClinicAssessmentTaskPage: React.FC = () => {
               {currentScale.name} 已完成
             </h2>
              <p className="text-sm text-[#4a5568] mb-6">
-                  还剩 {validScales.length - currentIndex - 1} 个量表
+                   还剩 {validScales.length - currentIndex - 1} 个量表
                 </p>
             <Button onClick={handleNextScale}>
               继续下一个

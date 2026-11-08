@@ -179,6 +179,14 @@ export interface AuxExamCheckedItem {
   examSite: string;
   clinicalPurpose: string;
   clinicalDiagnosis: string;
+  /** 检查所见（组合项目详细录入时使用） */
+  findings?: string;
+  /** 检查结论（组合项目详细录入时使用） */
+  conclusion?: string;
+  /** 所属组合 ID（同一组合的项目共用） */
+  comboId?: string;
+  /** 组合名称（展示用） */
+  comboName?: string;
 }
 
 export interface AuxExamChecked {
@@ -189,6 +197,165 @@ export interface ParsedAuxExamResult {
   checked: AuxExamChecked;
   customNames: Record<string, string>;
   other: string;
+  /** 组合综合结论：comboId → 综合结论文本 */
+  comboConclusions?: Record<string, string>;
+  /** 临时组合名称映射：comboId → comboName（用户手动合并的组合） */
+  comboNames?: Record<string, string>;
+}
+
+// ============ 组合信息编解码（兼容旧数据） ============
+
+const COMBO_MARKER_PREFIX = '【组合】';
+const COMBO_CONCLUSION_PREFIX = '  综合结论：';
+const COMBO_ITEM_PREFIX = '  - ';
+const COMBO_FINDINGS_PREFIX = '    所见：';
+const COMBO_CONCLUSION_ITEM_PREFIX = '    结论：';
+
+/**
+ * 将组合信息编码到 auxiliaryExam 文本末尾。
+ * 格式（每组）：
+ *   【组合】组合ID|组合名称
+ *     - 项目名1
+ *       所见：xxx
+ *       结论：xxx
+ *     - 项目名2
+ *       结论：xxx
+ *     综合结论：xxx
+ * 解码时从文本末尾向上扫描，遇到【组合】行起始即解析。
+ */
+export function encodeAuxExamCombosIntoText(
+  baseText: string,
+  state: ParsedAuxExamResult,
+  itemNameMap: Map<string, string>,
+): string {
+  const combos = collectCombosFromState(state);
+  if (combos.length === 0) {
+    return removeAuxExamCombosFromText(baseText);
+  }
+  const cleaned = removeAuxExamCombosFromText(baseText);
+  const comboLines: string[] = [];
+  for (const combo of combos) {
+    comboLines.push(`${COMBO_MARKER_PREFIX}${combo.id}|${combo.name}`);
+    for (const it of combo.items) {
+      const itemName = itemNameMap.get(it.key) || it.key;
+      comboLines.push(`${COMBO_ITEM_PREFIX}${itemName}`);
+      if (it.findings?.trim()) {
+        comboLines.push(`${COMBO_FINDINGS_PREFIX}${it.findings.trim()}`);
+      }
+      if (it.conclusion?.trim()) {
+        comboLines.push(`${COMBO_CONCLUSION_ITEM_PREFIX}${it.conclusion.trim()}`);
+      }
+    }
+    const conclusion = state.comboConclusions?.[combo.id];
+    if (conclusion?.trim()) {
+      comboLines.push(`${COMBO_CONCLUSION_PREFIX}${conclusion.trim()}`);
+    }
+  }
+  if (!cleaned.trim()) return comboLines.join('\n');
+  return `${cleaned}\n${comboLines.join('\n')}`;
+}
+
+function collectCombosFromState(state: ParsedAuxExamResult): Array<{
+  id: string;
+  name: string;
+  items: Array<{ key: string; findings?: string; conclusion?: string }>;
+}> {
+  const byId = new Map<string, { id: string; name: string; items: Array<{ key: string; findings?: string; conclusion?: string }> }>();
+  for (const [key, item] of Object.entries(state.checked)) {
+    if (!item.checked || !item.comboId) continue;
+    if (!byId.has(item.comboId)) {
+      byId.set(item.comboId, {
+        id: item.comboId,
+        name: item.comboName || state.comboNames?.[item.comboId] || item.comboId,
+        items: [],
+      });
+    }
+    byId.get(item.comboId)!.items.push({ key, findings: item.findings, conclusion: item.conclusion });
+  }
+  return Array.from(byId.values());
+}
+
+/**
+ * 从文本中移除组合标记段（用于重新生成 / 兼容读取）。
+ * 返回清理后的文本和解析出的组合信息。
+ */
+export function decodeAuxExamCombosFromText(
+  text: string,
+  itemNameToKey: Map<string, string>,
+): { cleanedText: string; combos: Array<{ id: string; name: string; itemKeys: string[]; findings: Record<string, string>; conclusions: Record<string, string>; comboConclusion: string }> } {
+  if (!text || !text.includes(COMBO_MARKER_PREFIX)) {
+    return { cleanedText: text || '', combos: [] };
+  }
+  const lines = text.split('\n');
+  const keptLines: string[] = [];
+  const combos: Array<{
+    id: string;
+    name: string;
+    itemKeys: string[];
+    findings: Record<string, string>;
+    conclusions: Record<string, string>;
+    comboConclusion: string;
+  }> = [];
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i];
+    if (line.startsWith(COMBO_MARKER_PREFIX)) {
+      const content = line.slice(COMBO_MARKER_PREFIX.length);
+      const sep = content.indexOf('|');
+      const id = sep > 0 ? content.slice(0, sep) : content;
+      const name = sep > 0 ? content.slice(sep + 1) : content;
+      const combo = {
+        id,
+        name,
+        itemKeys: [] as string[],
+        findings: {} as Record<string, string>,
+        conclusions: {} as Record<string, string>,
+        comboConclusion: '',
+      };
+      i += 1;
+      let currentItemName = '';
+      while (i < lines.length && !lines[i].startsWith(COMBO_MARKER_PREFIX) && !isNonComboLine(lines[i])) {
+        const l = lines[i];
+        if (l.startsWith(COMBO_ITEM_PREFIX)) {
+          currentItemName = l.slice(COMBO_ITEM_PREFIX.length).trim();
+          const key = itemNameToKey.get(currentItemName) || currentItemName;
+          combo.itemKeys.push(key);
+        } else if (l.startsWith(COMBO_FINDINGS_PREFIX) && currentItemName) {
+          const key = itemNameToKey.get(currentItemName) || currentItemName;
+          combo.findings[key] = l.slice(COMBO_FINDINGS_PREFIX.length).trim();
+        } else if (l.startsWith(COMBO_CONCLUSION_ITEM_PREFIX) && currentItemName) {
+          const key = itemNameToKey.get(currentItemName) || currentItemName;
+          combo.conclusions[key] = l.slice(COMBO_CONCLUSION_ITEM_PREFIX.length).trim();
+        } else if (l.startsWith(COMBO_CONCLUSION_PREFIX)) {
+          combo.comboConclusion = l.slice(COMBO_CONCLUSION_PREFIX.length).trim();
+        }
+        i += 1;
+      }
+      combos.push(combo);
+    } else {
+      keptLines.push(line);
+      i += 1;
+    }
+  }
+  return { cleanedText: keptLines.join('\n').trim(), combos };
+}
+
+function removeAuxExamCombosFromText(text: string): string {
+  if (!text || !text.includes(COMBO_MARKER_PREFIX)) return text || '';
+  const { cleanedText } = decodeAuxExamCombosFromText(text, new Map());
+  return cleanedText;
+}
+
+function isNonComboLine(line: string): boolean {
+  // 普通的项目行（如「项目名：结果」或分类头）不是组合子行
+  const trimmed = line.trim();
+  if (!trimmed) return false;
+  // 组合子行前缀
+  if (trimmed.startsWith('- ')) return false;
+  if (trimmed.startsWith('所见：') || trimmed.startsWith('结论：')) return false;
+  if (trimmed.startsWith('综合结论：')) return false;
+  // 其他非空且非组合子行的是业务行
+  return true;
 }
 
 const SCALE_SUFFIX = '（扫码测评）';
@@ -852,7 +1019,7 @@ export function extractScaleKeysFromText(text: string): string[] {
   const found: string[] = [];
   const seen = new Set<string>();
 
-  // 1. 全量量表库（SCALE_LIST_FOR_EXAM，393 个）：名称精确匹配
+  // 1. 全量量表库（SCALE_LIST_FOR_EXAM，393 个）：原始名称匹配
   //    不依赖 AUXILIARY_EXAM_CATEGORIES 的动态注入，从根源避免匹配遗漏
   for (const s of SCALE_LIST_FOR_EXAM) {
     if (text.includes(s.name)) {
@@ -863,27 +1030,37 @@ export function extractScaleKeysFromText(text: string): string[] {
     }
   }
 
+  // 1b. 补充：去掉「（自评）/（他评）」后缀后再匹配一次
+  //    编码（getAssessmentScaleDisplayName）会去掉后缀，解码时需要双向对齐
+  //    只追加未命中的，保持原始名匹配优先（避免子集误匹配覆盖）
+  for (const s of SCALE_LIST_FOR_EXAM) {
+    if (seen.has(s.key)) continue;
+    const strippedName = stripSelfClinicianSuffix(s.name);
+    if (strippedName !== s.name && text.includes(strippedName)) {
+      seen.add(s.key);
+      found.push(s.key);
+    }
+  }
+
   // 2. AUXILIARY_EXAM_CATEGORIES 中 isScale 项（兼容辅助检查文本格式）
   for (const cat of AUXILIARY_EXAM_CATEGORIES) {
     for (const item of cat.items) {
       if (!item.isScale || !item.scaleKey) continue;
+      if (seen.has(item.scaleKey)) continue;
       if (text.includes(item.name)) {
-        if (!seen.has(item.scaleKey)) {
-          seen.add(item.scaleKey);
-          found.push(item.scaleKey);
-        }
+        seen.add(item.scaleKey);
+        found.push(item.scaleKey);
       }
     }
   }
 
   // 3. 旧版量表兼容（28 个）：英文缩写等额外匹配，避免漏匹配
   for (const s of PSYCHOLOGICAL_ASSESSMENT_SCALES) {
+    const urlKey = getScaleUrlKey(s.key);
+    if (!urlKey || seen.has(urlKey)) continue;
     if (text.includes(s.name) || text.includes(s.key) || (s.englishAbbr && text.includes(s.englishAbbr))) {
-      const urlKey = getScaleUrlKey(s.key);
-      if (urlKey && !seen.has(urlKey)) {
-        seen.add(urlKey);
-        found.push(urlKey);
-      }
+      seen.add(urlKey);
+      found.push(urlKey);
     }
   }
 

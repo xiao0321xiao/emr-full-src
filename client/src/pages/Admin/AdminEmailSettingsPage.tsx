@@ -193,14 +193,14 @@ const AdminEmailSettingsPage: React.FC = () => {
           <div className="flex items-center gap-2">
             <button
               onClick={() => navigate('/admin/dashboard')}
-              className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-lg hover:border-[#3182ce] transition-all"
+              className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-lg hover:border-[#3182ce] transition-all whitespace-nowrap"
             >
               <BarChart3 className="w-4 h-4" />
               <span className="hidden md:inline">数据看板</span>
             </button>
             <button
               onClick={() => navigate('/admin/settings')}
-              className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-lg hover:border-[#3182ce] transition-all"
+              className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-lg hover:border-[#3182ce] transition-all whitespace-nowrap"
             >
               <Settings className="w-4 h-4" />
               <span className="hidden md:inline">全局设置</span>

@@ -90,11 +90,8 @@ export function buildSignatureImgHtml(
 ): string {
   const { className = '', alt = '', heightPx = 28 } = options;
   const altText = alt || `${name}签名`;
-  const fallbackSpan = getSignatureFallbackHtml(name, heightPx);
   if (!sigUrl) {
-    return fallbackSpan;
+    return getSignatureFallbackHtml(name, heightPx);
   }
-  // 注意：onerror 内联字符串需转义引号，且 fallback 样式与 getSignatureFallbackHtml 保持一致
-  const onErrorFallback = `<span style='font-family:"Ma Shan Zheng","STKaiti","KaiTi","楷体",serif;color:#1a202c;font-size:${heightPx}px;line-height:1;display:inline-block;vertical-align:middle;'>${name}</span>`;
-  return `<img src="${sigUrl}" alt="${altText}" class="${className}" style="height:${heightPx}px;width:auto;object-fit:contain;background:transparent;display:inline-block;vertical-align:middle;" onerror="this.style.display='none';this.insertAdjacentHTML('afterend',${JSON.stringify(onErrorFallback)});" />`;
+  return `<img src="${sigUrl}" alt="${altText}" class="${className}" style="height:${heightPx}px;width:auto;object-fit:contain;background:transparent;display:inline-block;vertical-align:middle;" onerror="this.style.display='none';" />`;
 }

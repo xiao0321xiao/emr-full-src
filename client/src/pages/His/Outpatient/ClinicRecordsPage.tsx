@@ -18,6 +18,10 @@ import {
    Image as ImageIcon,
    Stamp,
    Edit3,
+   ChevronDown,
+   ChevronUp,
+   Layers,
+   Merge,
   } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
@@ -79,12 +83,15 @@ import {
   getAssessmentScaleDisplayName,
   cleanPendingMarkers,
   normalizeAuxExamText,
+  encodeAuxExamCombosIntoText,
+  decodeAuxExamCombosFromText,
   type AuxExamCheckedItem,
   type ParsedAuxExamResult,
   TREATMENT_PLAN_TABS,
   type TreatmentPlanType,
   type TreatmentPlanItem,
 } from '@client/src/data/clinic';
+import { AUX_EXAM_COMBOS } from '@client/src/data/auxiliary-exam';
 import { SCALE_LIST_FOR_EXAM, SCALE_CATEGORIES } from '@client/src/data/scales';
 import { TREATMENT_ITEMS, type TreatmentItem } from '@client/src/data/treatment-items';
 
@@ -373,6 +380,13 @@ export default function ClinicRecordsPage() {
   const [examDialogCategory, setExamDialogCategory] = useState<string>('');
   const [examDialogKeyword, setExamDialogKeyword] = useState('');
   const [examDialogChecked, setExamDialogChecked] = useState<Set<string>>(new Set());
+  /** 弹窗中临时组合信息：comboId → { name, itemIds } */
+  const [examDialogCombos, setExamDialogCombos] = useState<Map<string, { name: string; itemIds: string[] }>>(new Map());
+  /** 合并为组合弹窗 */
+  const [mergeComboDialogOpen, setMergeComboDialogOpen] = useState(false);
+  const [mergeComboName, setMergeComboName] = useState('');
+  /** 结果录入区已展开的组合 */
+  const [expandedCombos, setExpandedCombos] = useState<Set<string>>(new Set());
   const [scaleDialogOpen, setScaleDialogOpen] = useState(false);
   const [scaleDialogCategory, setScaleDialogCategory] = useState<string>('all');
   const [scaleDialogKeyword, setScaleDialogKeyword] = useState('');
@@ -1151,6 +1165,8 @@ export default function ClinicRecordsPage() {
     const lines: string[] = [];
     for (const [key, item] of Object.entries(state.checked)) {
       if (!item.checked) continue;
+      // 组合中的项目不单独输出（由组合编码段统一输出）
+      if (item.comboId) continue;
       const info = getAuxExamItemInfo(key);
       if (item.result && item.result.trim()) {
         lines.push(`${info.itemName}：${item.result.trim()}`);
@@ -1161,7 +1177,15 @@ export default function ClinicRecordsPage() {
     if (state.other && state.other.trim()) {
       lines.push(`其他：${state.other.trim()}`);
     }
-    return lines.join('\n');
+    // 编码组合信息（附加到文本末尾，用特殊标记）
+    const nameMap = new Map<string, string>();
+    for (const [key, item] of Object.entries(state.checked)) {
+      if (!item.checked) continue;
+      const info = getAuxExamItemInfo(key);
+      nameMap.set(key, info.itemName);
+    }
+    const base = lines.join('\n');
+    return encodeAuxExamCombosIntoText(base, state, nameMap);
   };
 
   // 从 auxExamState 提取心理测评量表 key
@@ -1188,7 +1212,14 @@ export default function ClinicRecordsPage() {
 
     const nameToItem = examItemByNameMap;
 
-    const lines = text.split('\n');
+    // 先解码组合信息（清理文本中的组合段）
+    const nameToKey = new Map<string, string>();
+    for (const item of EXAM_ITEMS) {
+      nameToKey.set(item.name, `exam-${item.id}`);
+    }
+    const { cleanedText, combos } = decodeAuxExamCombosFromText(text, nameToKey);
+
+    const lines = cleanedText.split('\n');
     for (const rawLine of lines) {
       const line = rawLine.trim();
       if (!line) continue;
@@ -1242,7 +1273,68 @@ export default function ClinicRecordsPage() {
       }
     }
 
-    return { checked: result, customNames, other };
+    // 应用组合信息：给组合内项目设置 comboId / comboName / findings / conclusion
+    const comboConclusions: Record<string, string> = {};
+    const comboNamesMap: Record<string, string> = {};
+    for (const combo of combos) {
+      let hasAnyItem = false;
+      comboNamesMap[combo.id] = combo.name;
+      if (combo.comboConclusion) {
+        comboConclusions[combo.id] = combo.comboConclusion;
+      }
+      for (const itemKey of combo.itemKeys) {
+        // itemKey 可能是完整 key（如 exam-xxx）或名称
+        let fullKey = itemKey;
+        if (!itemKey.startsWith('exam-') && !itemKey.startsWith('custom-exam-') && !itemKey.startsWith('scale-')) {
+          // 按名称查
+          const matchedByName = nameToItem.get(itemKey);
+          if (matchedByName) {
+            fullKey = `exam-${matchedByName.id}`;
+          }
+        }
+        if (!result[fullKey]) {
+          // 如果项目不存在，补充创建（组合内的项目文本单独编码，不再普通行里输出）
+          result[fullKey] = {
+            checked: true,
+            result: '',
+            examSite: '',
+            clinicalPurpose: '',
+            clinicalDiagnosis: '',
+            comboId: combo.id,
+            comboName: combo.name,
+          };
+        } else {
+          result[fullKey] = {
+            ...result[fullKey],
+            comboId: combo.id,
+            comboName: combo.name,
+          };
+        }
+        // 回填 findings / conclusion
+        const findings = combo.findings[itemKey];
+        const conclusion = combo.conclusions[itemKey];
+        if (findings) result[fullKey].findings = findings;
+        if (conclusion) {
+          result[fullKey].conclusion = conclusion;
+          if (!result[fullKey].result) {
+            result[fullKey].result = conclusion;
+          }
+        }
+        hasAnyItem = true;
+      }
+      if (!hasAnyItem) {
+        delete comboConclusions[combo.id];
+        delete comboNamesMap[combo.id];
+      }
+    }
+
+    return {
+      checked: result,
+      customNames,
+      other,
+      comboConclusions: Object.keys(comboConclusions).length > 0 ? comboConclusions : undefined,
+      comboNames: Object.keys(comboNamesMap).length > 0 ? comboNamesMap : undefined,
+    };
   };
 
   // 初始化辅助检查状态（进入编辑时调用）
@@ -1488,7 +1580,7 @@ export default function ClinicRecordsPage() {
 <meta charset="UTF-8" />
 <title>住院证 - ${cert.registrationNo || ''}</title>
 <style>
-  @page { size: A4; margin: 0; }
+  @page { size: A4; margin: 20mm; }
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; }
   body {
@@ -1567,7 +1659,7 @@ ${printScript}
   const handlePrintHospitalCert = async (certId: string): Promise<void> => {
     try {
       const cert = await getHospitalCertificate(certId);
-      const html = await buildHospitalCertHtml(cert, { showPrintScript: true });
+      const html = await buildHospitalCertHtml(cert, { stamped: true, showPrintScript: true });
       const printWin = window.open('', '_blank', 'width=900,height=700');
       if (printWin) {
         printWin.document.open();
@@ -1607,7 +1699,7 @@ ${printScript}
   const handleExportHospitalCert = async (certId: string): Promise<void> => {
     try {
       const cert = await getHospitalCertificate(certId);
-      const html = await buildHospitalCertHtml(cert, { stamped: false });
+      const html = await buildHospitalCertHtml(cert, { stamped: true });
       const iframe = document.createElement('iframe');
       iframe.style.cssText =
         'position:fixed;left:-9999px;top:0;width:794px;height:0;opacity:0;pointer-events:none;';
@@ -2326,7 +2418,9 @@ ${printScript}
                             letterSpacing: '2px',
                             textAlign: 'justify',
                             textAlignLast: 'justify',
+                            textJustify: 'inter-character',
                             width: '100%',
+                            whiteSpace: 'nowrap',
                           }}
                         >
                           {HOSPITAL_CN_NAME}
@@ -2334,7 +2428,7 @@ ${printScript}
                         <div
                           style={{
                             fontSize: '10pt',
-                            color: '#333',
+                            color: '#000',
                             letterSpacing: '0.04em',
                             fontFamily: 'Palatino, Palatino Linotype, Georgia, serif',
                             fontStyle: 'italic',
@@ -2343,6 +2437,7 @@ ${printScript}
                             textAlign: 'justify',
                             textAlignLast: 'justify',
                             width: '100%',
+                            whiteSpace: 'nowrap',
                           }}
                         >
                            {HOSPITAL_EN_NAME}
@@ -2554,117 +2649,263 @@ ${printScript}
                   </h3>
                   {editing ? (
                     <div className="space-y-3">
-                      {/* 已选项目表格 */}
-                      <div className="border border-slate-200 rounded-lg overflow-hidden">
-                        <div className="flex items-center bg-slate-50 border-b border-slate-200 text-xs font-medium text-slate-500">
-                          <div className="w-24 px-3 py-2 flex-shrink-0">类型</div>
-                          <div className="flex-1 px-3 py-2 min-w-0">项目名称</div>
-                          <div className="w-48 px-3 py-2 flex-shrink-0">结果</div>
-                          <div className="w-16 px-3 py-2 text-center flex-shrink-0">操作</div>
-                        </div>
-                        {!auxExamState || Object.keys(auxExamState.checked).filter((k) => auxExamState.checked[k].checked).length === 0 ? (
-                          <div className="px-3 py-6 text-center text-sm text-slate-400">
-                            暂无检查项目，点击下方按钮添加
-                          </div>
-                        ) : (
-                          <div className="max-h-64 overflow-y-auto">
-                            {Object.entries(auxExamState.checked)
-                              .filter(([, item]) => item.checked)
-                              .map(([key, item]) => {
-                                const info = getAuxExamItemInfo(key);
-                                const resultOptions = info.presetResults.map((r: string) => ({
-                                  value: r,
-                                  label: r || '待查',
-                                }));
-                                return (
+                      {/* 已选项目（组合 + 单项） */}
+                      {(() => {
+                        const checkedEntries = Object.entries(auxExamState?.checked || {})
+                          .filter(([, item]) => item.checked);
+                        if (checkedEntries.length === 0) {
+                          return (
+                            <div className="border border-slate-200 rounded-lg px-3 py-6 text-center text-sm text-slate-400">
+                              暂无检查项目，点击下方按钮添加
+                            </div>
+                          );
+                        }
+                        // 按 comboId 分组
+                        const comboGroups = new Map<string, Array<{ key: string; item: AuxExamCheckedItem }>>();
+                        const soloItems: Array<{ key: string; item: AuxExamCheckedItem }> = [];
+                        for (const [key, item] of checkedEntries) {
+                          if (item.comboId) {
+                            if (!comboGroups.has(item.comboId)) comboGroups.set(item.comboId, []);
+                            comboGroups.get(item.comboId)!.push({ key, item });
+                          } else {
+                            soloItems.push({ key, item });
+                          }
+                        }
+
+                        const updateItemField = (k: string, field: keyof AuxExamCheckedItem, val: string) => {
+                          setAuxExamState((prev) => {
+                            if (!prev) return prev;
+                            return {
+                              ...prev,
+                              checked: {
+                                ...prev.checked,
+                                [k]: { ...prev.checked[k], [field]: val },
+                              },
+                            };
+                          });
+                        };
+
+                        const removeItem = (k: string) => {
+                          setAuxExamState((prev) => {
+                            if (!prev) return prev;
+                            const next = { ...prev, checked: { ...prev.checked } };
+                            delete next.checked[k];
+                            return next;
+                          });
+                        };
+
+                        return (
+                          <div className="space-y-3">
+                            {/* 组合卡片 */}
+                            {Array.from(comboGroups.entries()).map(([comboId, items]) => {
+                              const comboName = items[0].item.comboName
+                                || auxExamState?.comboNames?.[comboId]
+                                || '组合检查';
+                              const expanded = expandedCombos.has(comboId);
+                              const conclusion = auxExamState?.comboConclusions?.[comboId] || '';
+                              return (
+                                <Card key={comboId} className="border-slate-200 shadow-none overflow-hidden">
                                   <div
-                                    key={key}
-                                    className="flex items-center border-b border-slate-100 last:border-b-0 text-sm hover:bg-slate-50/50"
+                                    className="flex items-center justify-between px-3 py-2 bg-blue-50/60 border-b border-blue-100 cursor-pointer"
+                                    onClick={() => {
+                                      setExpandedCombos((prev) => {
+                                        const next = new Set(prev);
+                                        if (next.has(comboId)) next.delete(comboId);
+                                        else next.add(comboId);
+                                        return next;
+                                      });
+                                    }}
+                                    role="button"
+                                    tabIndex={0}
+                                    onKeyDown={(e) => {
+                                      if (e.key === 'Enter' || e.key === ' ') {
+                                        e.preventDefault();
+                                        setExpandedCombos((prev) => {
+                                          const next = new Set(prev);
+                                          if (next.has(comboId)) next.delete(comboId);
+                                          else next.add(comboId);
+                                          return next;
+                                        });
+                                      }
+                                    }}
                                   >
-                                    <div className="w-24 px-3 py-2 flex-shrink-0">
-                                      <span className="text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-600 whitespace-nowrap">
-                                        {info.categoryName}
+                                    <div className="flex items-center gap-2 min-w-0">
+                                      <Layers className="w-4 h-4 text-blue-600 flex-shrink-0" />
+                                      <span className="text-sm font-medium text-slate-800 truncate">
+                                        {comboName}
                                       </span>
+                                      <Badge variant="outline" className="text-xs border-blue-200 text-blue-600 bg-white">
+                                        {items.length}项
+                                      </Badge>
                                     </div>
-                                    <div className="flex-1 px-3 py-2 min-w-0 whitespace-normal break-words text-slate-800">
-                                      {info.itemName}
-                                    </div>
-                                    <div className="w-48 px-3 py-2 flex-shrink-0">
-                                      {key.startsWith('scale-') ? (
-                                        <Input
-                                          value={item.result || ''}
-                                          onChange={(e) => {
-                                            const val = e.target.value;
-                                            setAuxExamState((prev) => {
-                                              if (!prev) return prev;
-                                              return {
-                                                ...prev,
-                                                checked: {
-                                                  ...prev.checked,
-                                                  [key]: {
-                                                    ...prev.checked[key],
-                                                    result: val,
-                                                  },
-                                                },
-                                              };
-                                            });
-                                          }}
-                                          placeholder="待测评"
-                                          className="text-sm h-8"
-                                          aria-label={`${info.itemName}结果`}
-                                        />
-                                      ) : (
-                                        <ComboboxSelect
-                                          value={item.result || ''}
-                                          onChange={(val: string) => {
-                                            setAuxExamState((prev) => {
-                                              if (!prev) return prev;
-                                              return {
-                                                ...prev,
-                                                checked: {
-                                                  ...prev.checked,
-                                                  [key]: {
-                                                    ...prev.checked[key],
-                                                    result: val,
-                                                  },
-                                                },
-                                              };
-                                            });
-                                          }}
-                                          options={resultOptions}
-                                          placeholder="待查"
-                                          searchPlaceholder="搜索或输入结果..."
-                                          allowCustom
-                                          allowClear
-                                          clearLabel="清除（恢复待查）"
-                                          size="sm"
-                                          ariaLabel={`${info.itemName}结果`}
-                                        />
-                                      )}
-                                    </div>
-                                    <div className="w-16 px-3 py-2 text-center flex-shrink-0">
-                                      <button
-                                        type="button"
-                                        className="text-slate-400 hover:text-red-500 text-lg leading-none"
-                                        onClick={() => {
-                                          setAuxExamState((prev) => {
-                                            if (!prev) return prev;
-                                            const next = { ...prev, checked: { ...prev.checked } };
-                                            delete next.checked[key];
-                                            return next;
-                                          });
-                                        }}
-                                        aria-label={`删除${info.itemName}`}
-                                      >
-                                        ×
-                                      </button>
-                                    </div>
+                                    {expanded
+                                      ? <ChevronUp className="w-4 h-4 text-slate-500 flex-shrink-0" />
+                                      : <ChevronDown className="w-4 h-4 text-slate-500 flex-shrink-0" />}
                                   </div>
-                                );
-                              })}
+                                  {expanded && (
+                                    <div className="divide-y divide-slate-100">
+                                      {items.map(({ key, item }) => {
+                                        const info = getAuxExamItemInfo(key);
+                                        return (
+                                          <div key={key} className="px-3 py-2.5 space-y-2">
+                                            <div className="flex items-center justify-between gap-2">
+                                              <div className="flex items-center gap-2 min-w-0">
+                                                <span className="text-xs px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 whitespace-nowrap flex-shrink-0">
+                                                  {info.categoryName}
+                                                </span>
+                                                <span className="text-sm text-slate-800 font-medium truncate">
+                                                  {info.itemName}
+                                                </span>
+                                              </div>
+                                              <button
+                                                type="button"
+                                                className="text-slate-400 hover:text-red-500 text-lg leading-none flex-shrink-0"
+                                                onClick={() => removeItem(key)}
+                                                aria-label={`删除${info.itemName}`}
+                                              >
+                                                ×
+                                              </button>
+                                            </div>
+                                            <div className="space-y-1.5">
+                                              <div>
+                                                <Label className="text-xs text-slate-500 block mb-1">检查所见</Label>
+                                                <Textarea
+                                                  value={item.findings || ''}
+                                                  onChange={(e) => updateItemField(key, 'findings', e.target.value)}
+                                                  placeholder="所见描述..."
+                                                  rows={2}
+                                                  className="text-sm"
+                                                />
+                                              </div>
+                                              <div>
+                                                <Label className="text-xs text-slate-500 block mb-1">检查结论</Label>
+                                                <ComboboxSelect
+                                                  value={item.conclusion || ''}
+                                                  onChange={(val: string) => updateItemField(key, 'conclusion', val)}
+                                                  options={info.presetResults.map((r: string) => ({
+                                                    value: r,
+                                                    label: r || '待查',
+                                                  }))}
+                                                  placeholder="结论..."
+                                                  searchPlaceholder="搜索或输入结论..."
+                                                  allowCustom
+                                                  allowClear
+                                                  clearLabel="清除结论"
+                                                  size="sm"
+                                                  ariaLabel={`${info.itemName}结论`}
+                                                />
+                                              </div>
+                                            </div>
+                                          </div>
+                                        );
+                                      })}
+                                      {/* 组合综合结论 */}
+                                      <div className="px-3 py-2.5 bg-slate-50/50">
+                                        <Label className="text-xs text-slate-500 block mb-1">
+                                          综合结论（可选）
+                                        </Label>
+                                        <Textarea
+                                          value={conclusion}
+                                          onChange={(e) => {
+                                            setAuxExamState((prev) => {
+                                              if (!prev) return prev;
+                                              const nextConclusions = { ...(prev.comboConclusions || {}) };
+                                              if (e.target.value) {
+                                                nextConclusions[comboId] = e.target.value;
+                                              } else {
+                                                delete nextConclusions[comboId];
+                                              }
+                                              return {
+                                                ...prev,
+                                                comboConclusions: Object.keys(nextConclusions).length > 0
+                                                  ? nextConclusions
+                                                  : undefined,
+                                              };
+                                            });
+                                          }}
+                                          placeholder="综合结论..."
+                                          rows={2}
+                                          className="text-sm"
+                                        />
+                                      </div>
+                                    </div>
+                                  )}
+                                </Card>
+                              );
+                            })}
+
+                            {/* 普通单项列表 */}
+                            {soloItems.length > 0 && (
+                              <div className="border border-slate-200 rounded-lg overflow-hidden">
+                                <div className="flex items-center bg-slate-50 border-b border-slate-200 text-xs font-medium text-slate-500">
+                                  <div className="w-24 px-3 py-2 flex-shrink-0">类型</div>
+                                  <div className="flex-1 px-3 py-2 min-w-0">项目名称</div>
+                                  <div className="w-48 px-3 py-2 flex-shrink-0">结果</div>
+                                  <div className="w-16 px-3 py-2 text-center flex-shrink-0">操作</div>
+                                </div>
+                                <div className="max-h-64 overflow-y-auto">
+                                  {soloItems.map(({ key, item }) => {
+                                    const info = getAuxExamItemInfo(key);
+                                    const resultOptions = info.presetResults.map((r: string) => ({
+                                      value: r,
+                                      label: r || '待查',
+                                    }));
+                                    return (
+                                      <div
+                                        key={key}
+                                        className="flex items-center border-b border-slate-100 last:border-b-0 text-sm hover:bg-slate-50/50"
+                                      >
+                                        <div className="w-24 px-3 py-2 flex-shrink-0">
+                                          <span className="text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-600 whitespace-nowrap">
+                                            {info.categoryName}
+                                          </span>
+                                        </div>
+                                        <div className="flex-1 px-3 py-2 min-w-0 whitespace-normal break-words text-slate-800">
+                                          {info.itemName}
+                                        </div>
+                                        <div className="w-48 px-3 py-2 flex-shrink-0">
+                                          {key.startsWith('scale-') ? (
+                                            <Input
+                                              value={item.result || ''}
+                                              onChange={(e) => updateItemField(key, 'result', e.target.value)}
+                                              placeholder="待测评"
+                                              className="text-sm h-8"
+                                              aria-label={`${info.itemName}结果`}
+                                            />
+                                          ) : (
+                                            <ComboboxSelect
+                                              value={item.result || ''}
+                                              onChange={(val: string) => updateItemField(key, 'result', val)}
+                                              options={resultOptions}
+                                              placeholder="待查"
+                                              searchPlaceholder="搜索或输入结果..."
+                                              allowCustom
+                                              allowClear
+                                              clearLabel="清除（恢复待查）"
+                                              size="sm"
+                                              ariaLabel={`${info.itemName}结果`}
+                                            />
+                                          )}
+                                        </div>
+                                        <div className="w-16 px-3 py-2 text-center flex-shrink-0">
+                                          <button
+                                            type="button"
+                                            className="text-slate-400 hover:text-red-500 text-lg leading-none"
+                                            onClick={() => removeItem(key)}
+                                            aria-label={`删除${info.itemName}`}
+                                          >
+                                            ×
+                                          </button>
+                                        </div>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            )}
                           </div>
-                        )}
-                      </div>
+                        );
+                      })()}
 
                       {/* 添加按钮 */}
                       <div className="flex gap-2">
@@ -2680,14 +2921,38 @@ ${printScript}
                             setExamDialogCategory(firstCat);
                             setExamDialogKeyword('');
                             const checked = new Set<string>();
+                            const combos = new Map<string, { name: string; itemIds: string[] }>();
                             if (auxExamState) {
+                              const comboItems = new Map<string, string[]>();
                               for (const [k, v] of Object.entries(auxExamState.checked)) {
                                 if (v.checked && k.startsWith('exam-')) {
-                                  checked.add(k.slice('exam-'.length));
+                                  const id = k.slice('exam-'.length);
+                                  checked.add(id);
+                                  if (v.comboId) {
+                                    if (!comboItems.has(v.comboId)) comboItems.set(v.comboId, []);
+                                    comboItems.get(v.comboId)!.push(id);
+                                  }
                                 }
+                              }
+                              // 组装 combo 信息
+                              for (const [cid, itemIds] of comboItems) {
+                                // 找 comboName
+                                let name = auxExamState.comboNames?.[cid] || '';
+                                if (!name) {
+                                  // 从第一个有 comboName 的项目中取
+                                  for (const [k, v] of Object.entries(auxExamState.checked)) {
+                                    if (v.comboId === cid && v.comboName) {
+                                      name = v.comboName;
+                                      break;
+                                    }
+                                  }
+                                }
+                                if (!name) name = cid;
+                                combos.set(cid, { name, itemIds });
                               }
                             }
                             setExamDialogChecked(checked);
+                            setExamDialogCombos(combos);
                             setExamDialogOpen(true);
                           }}
                           className="gap-1"
@@ -3877,8 +4142,18 @@ ${printScript}
            <DialogHeader>
              <DialogTitle className="text-base">添加检查项目</DialogTitle>
            </DialogHeader>
-           {/* 分类 tab */}
+           {/* 分类 tab（常用组合排在最前） */}
            <div className="flex items-center gap-1 flex-wrap border-b border-slate-200 pb-2 mb-2">
+             <button
+               type="button"
+               onClick={() => setExamDialogCategory('__combos__')}
+               className={`text-xs px-2.5 py-1 rounded transition-colors ${examDialogCategory === '__combos__'
+                 ? 'bg-blue-50 text-blue-600 font-medium'
+                 : 'text-slate-500 hover:bg-slate-100'
+               }`}
+             >
+               常用组合
+             </button>
              {EXAM_CATEGORIES.filter(
                (c: string) => c !== '心理测评科',
              ).map((cat: string) => (
@@ -3886,10 +4161,9 @@ ${printScript}
                  key={cat}
                  type="button"
                  onClick={() => setExamDialogCategory(cat)}
-                 className={`text-xs px-2.5 py-1 rounded transition-colors ${
-                   examDialogCategory === cat
-                     ? 'bg-blue-50 text-blue-600 font-medium'
-                     : 'text-slate-500 hover:bg-slate-100'
+                 className={`text-xs px-2.5 py-1 rounded transition-colors ${examDialogCategory === cat
+                   ? 'bg-blue-50 text-blue-600 font-medium'
+                   : 'text-slate-500 hover:bg-slate-100'
                  }`}
                >
                  {cat}
@@ -3901,81 +4175,198 @@ ${printScript}
              <div className="relative">
                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                <Input
-                 placeholder="搜索检查项目名称..."
+                 placeholder={examDialogCategory === '__combos__' ? '搜索组合名称...' : '搜索检查项目名称...'}
                  value={examDialogKeyword}
                  onChange={(e) => setExamDialogKeyword(e.target.value)}
                  className="pl-9 text-sm"
                />
              </div>
            </div>
-           {/* 项目列表 */}
+           {/* 列表区域 */}
            <div className="flex-1 overflow-y-auto border border-slate-200 rounded-lg">
-             {(() => {
-               const kw = examDialogKeyword.trim();
-               const items = kw
-                 ? EXAM_ITEMS
-                 : EXAM_ITEMS.filter(
-                     (it: ExamItem) => it.category === examDialogCategory,
+             {examDialogCategory === '__combos__' ? (
+               // 常用组合列表
+               (() => {
+                 const kw = examDialogKeyword.trim().toLowerCase();
+                 const combos = kw
+                   ? AUX_EXAM_COMBOS.filter((c) => c.name.toLowerCase().includes(kw))
+                   : AUX_EXAM_COMBOS;
+                 if (combos.length === 0) {
+                   return (
+                     <div className="px-3 py-8 text-center text-sm text-slate-400">
+                       无匹配组合
+                     </div>
                    );
-               const filtered = kw
-                 ? EXAM_ITEMS.filter((item: ExamItem) => {
-                     const lower = kw.toLowerCase();
-                     if (item.name.toLowerCase().includes(lower)) return true;
-                     if (item.code?.toLowerCase().includes(lower)) return true;
-                     if (item.aliases?.some((a: string) => a.toLowerCase().includes(lower))) return true;
-                     return false;
-                   })
-                 : items;
-               if (filtered.length === 0) {
-                 return (
-                   <div className="px-3 py-8 text-center text-sm text-slate-400">
-                     无匹配项目
-                   </div>
-                 );
-               }
-               return filtered.map((item: ExamItem) => {
-                 const isChecked = examDialogChecked.has(item.id);
-                 return (
-                   <div
-                     key={item.id}
-                     role="button"
-                     tabIndex={0}
-                     className="flex items-center gap-2 px-3 py-2 text-sm border-b border-slate-100 last:border-b-0 hover:bg-slate-50 cursor-pointer"
-                     onClick={() => {
-                       setExamDialogChecked((prev) => {
-                         const next = new Set(prev);
-                         if (next.has(item.id)) next.delete(item.id);
-                         else next.add(item.id);
-                         return next;
-                       });
-                     }}
-                     onKeyDown={(e) => {
-                       if (e.key === 'Enter' || e.key === ' ') {
-                         e.preventDefault();
+                 }
+                 return combos.map((combo) => {
+                   const allIn = combo.itemIds.every((id) => examDialogChecked.has(id));
+                   const someIn = combo.itemIds.some((id) => examDialogChecked.has(id));
+                   const itemNames = combo.itemIds
+                     .map((id) => EXAM_ITEMS.find((it: ExamItem) => it.id === id)?.name || id)
+                     .filter(Boolean)
+                     .join('、');
+                   return (
+                     <div
+                       key={combo.id}
+                       role="button"
+                       tabIndex={0}
+                       className="px-3 py-2.5 text-sm border-b border-slate-100 last:border-b-0 hover:bg-slate-50 cursor-pointer"
+                       onClick={() => {
                          setExamDialogChecked((prev) => {
                            const next = new Set(prev);
-                           if (next.has(item.id)) next.delete(item.id);
-                           else next.add(item.id);
+                           if (allIn) {
+                             // 全选 → 取消全部
+                             for (const id of combo.itemIds) next.delete(id);
+                           } else {
+                             // 未全选 → 全部勾选
+                             for (const id of combo.itemIds) next.add(id);
+                           }
                            return next;
                          });
-                       }
-                     }}
-                   >
-                     {isChecked ? (
-                       <CheckSquare className="w-4 h-4 text-blue-600 fill-blue-100 flex-shrink-0" />
-                     ) : (
-                       <Square className="w-4 h-4 text-slate-300 flex-shrink-0" />
-                     )}
-                     <span className="text-slate-800">{item.name}</span>
-                     {item.code ? (
-                       <span className="text-xs text-slate-400 ml-1">{item.code}</span>
-                     ) : null}
-                   </div>
-                 );
-               });
-             })()}
+                         setExamDialogCombos((prev) => {
+                           const next = new Map(prev);
+                           if (allIn) {
+                             // 取消勾选时清理该组合的临时记录（保留用户手动合并的）
+                             // 预置组合只在勾选时写入，取消时移除
+                             for (const id of combo.itemIds) {/* noop */}
+                             next.delete(combo.id);
+                           } else {
+                             next.set(combo.id, { name: combo.name, itemIds: combo.itemIds });
+                           }
+                           return next;
+                         });
+                       }}
+                       onKeyDown={(e) => {
+                         if (e.key === 'Enter' || e.key === ' ') {
+                           e.preventDefault();
+                           // 复用 click 逻辑
+                         }
+                       }}
+                     >
+                       <div className="flex items-center gap-2">
+                         {allIn ? (
+                           <CheckSquare className="w-4 h-4 text-blue-600 fill-blue-100 flex-shrink-0" />
+                         ) : someIn ? (
+                           <CheckSquare className="w-4 h-4 text-blue-400 fill-blue-50 flex-shrink-0 opacity-60" />
+                         ) : (
+                           <Square className="w-4 h-4 text-slate-300 flex-shrink-0" />
+                         )}
+                         <span className="text-slate-800 font-medium">{combo.name}</span>
+                         <Badge variant="outline" className="text-xs border-slate-200 text-slate-500">
+                           {combo.itemIds.length}项
+                         </Badge>
+                       </div>
+                       <div className="text-xs text-slate-500 mt-1 ml-6">
+                         包含：{itemNames}
+                       </div>
+                     </div>
+                   );
+                 });
+               })()
+             ) : (
+               // 普通项目列表
+               (() => {
+                 const kw = examDialogKeyword.trim();
+                 const items = kw
+                   ? EXAM_ITEMS
+                   : EXAM_ITEMS.filter(
+                       (it: ExamItem) => it.category === examDialogCategory,
+                     );
+                 const filtered = kw
+                   ? EXAM_ITEMS.filter((item: ExamItem) => {
+                       const lower = kw.toLowerCase();
+                       if (item.name.toLowerCase().includes(lower)) return true;
+                       if (item.code?.toLowerCase().includes(lower)) return true;
+                       if (item.aliases?.some((a: string) => a.toLowerCase().includes(lower))) return true;
+                       return false;
+                     })
+                   : items;
+                 if (filtered.length === 0) {
+                   return (
+                     <div className="px-3 py-8 text-center text-sm text-slate-400">
+                       无匹配项目
+                     </div>
+                   );
+                 }
+                 return filtered.map((item: ExamItem) => {
+                   const isChecked = examDialogChecked.has(item.id);
+                   return (
+                     <div
+                       key={item.id}
+                       role="button"
+                       tabIndex={0}
+                       className="flex items-center gap-2 px-3 py-2 text-sm border-b border-slate-100 last:border-b-0 hover:bg-slate-50 cursor-pointer"
+                       onClick={() => {
+                         setExamDialogChecked((prev) => {
+                           const next = new Set(prev);
+                           if (next.has(item.id)) {
+                             next.delete(item.id);
+                             // 取消任一项目：从其所属组合中退出（如有）
+                             setExamDialogCombos((prevCombos) => {
+                               const nextCombos = new Map(prevCombos);
+                               for (const [cid, cinfo] of nextCombos) {
+                                 if (cinfo.itemIds.includes(item.id)) {
+                                   nextCombos.set(cid, {
+                                     ...cinfo,
+                                     itemIds: cinfo.itemIds.filter((x) => x !== item.id),
+                                   });
+                                   if (nextCombos.get(cid)!.itemIds.length < 2) {
+                                     nextCombos.delete(cid);
+                                   }
+                                 }
+                               }
+                               return nextCombos;
+                             });
+                           } else {
+                             next.add(item.id);
+                           }
+                           return next;
+                         });
+                       }}
+                       onKeyDown={(e) => {
+                         if (e.key === 'Enter' || e.key === ' ') {
+                           e.preventDefault();
+                         }
+                       }}
+                     >
+                       {isChecked ? (
+                         <CheckSquare className="w-4 h-4 text-blue-600 fill-blue-100 flex-shrink-0" />
+                       ) : (
+                         <Square className="w-4 h-4 text-slate-300 flex-shrink-0" />
+                       )}
+                       <span className="text-slate-800">{item.name}</span>
+                       {item.code ? (
+                         <span className="text-xs text-slate-400 ml-1">{item.code}</span>
+                       ) : null}
+                     </div>
+                   );
+                 });
+               })()
+             )}
            </div>
-           <DialogFooter className="pt-3">
+
+           {/* 底部操作栏：在普通分类下，勾选≥2项且非组合时显示「合并为组合」按钮 */}
+           {examDialogCategory !== '__combos__' && examDialogChecked.size >= 2 && (
+             <div className="pt-2 pb-1 flex items-center justify-between">
+               <span className="text-xs text-slate-500">
+                 已选 {examDialogChecked.size} 项
+               </span>
+               <Button
+                 variant="outline"
+                 size="sm"
+                 onClick={() => {
+                   setMergeComboName('');
+                   setMergeComboDialogOpen(true);
+                 }}
+                 className="gap-1"
+               >
+                 <Merge className="w-3.5 h-3.5" />
+                 合并为组合
+               </Button>
+             </div>
+           )}
+
+           <DialogFooter className="pt-2">
              <Button variant="outline" onClick={() => setExamDialogOpen(false)}>
                取消
              </Button>
@@ -3984,16 +4375,32 @@ ${printScript}
                  setAuxExamState((prev) => {
                    if (!prev) return prev;
                    const nextChecked = { ...prev.checked };
+                   const nextComboConclusions = { ...(prev.comboConclusions || {}) };
+                   const nextComboNames = { ...(prev.comboNames || {}) };
+
                    // 移除之前所有 exam- 前缀的检查项（不含 scale- / custom-exam-）
                    for (const k of Object.keys(nextChecked)) {
                      if (k.startsWith('exam-')) {
                        const id = k.slice('exam-'.length);
                        if (!examDialogChecked.has(id)) {
                          delete nextChecked[k];
+                         // 同步清理该项目可能影响的组合信息
+                         const comboId = nextChecked[k]?.comboId;
+                         if (comboId) {
+                           // 检查组合是否还有其他项目
+                           const hasOther = Object.values(nextChecked).some(
+                             (it) => it.checked && it.comboId === comboId,
+                           );
+                           if (!hasOther) {
+                             delete nextComboConclusions[comboId];
+                             delete nextComboNames[comboId];
+                           }
+                         }
                        }
                      }
                    }
-                   // 添加新勾选的
+
+                   // 添加新勾选的 + 写入组合信息
                    for (const id of examDialogChecked) {
                      const fullKey = `exam-${id}`;
                      if (!nextChecked[fullKey]) {
@@ -4006,12 +4413,85 @@ ${printScript}
                        };
                      }
                    }
-                   return { ...prev, checked: nextChecked };
+
+                   // 写入 comboId / comboName
+                   for (const [cid, cinfo] of examDialogCombos) {
+                     nextComboNames[cid] = cinfo.name;
+                     for (const id of cinfo.itemIds) {
+                       const fullKey = `exam-${id}`;
+                       if (nextChecked[fullKey]) {
+                         nextChecked[fullKey] = {
+                           ...nextChecked[fullKey],
+                           comboId: cid,
+                           comboName: cinfo.name,
+                         };
+                       }
+                     }
+                   }
+
+                   return {
+                     ...prev,
+                     checked: nextChecked,
+                     comboConclusions: Object.keys(nextComboConclusions).length > 0
+                       ? nextComboConclusions
+                       : undefined,
+                     comboNames: Object.keys(nextComboNames).length > 0
+                       ? nextComboNames
+                       : undefined,
+                   };
                  });
                  setExamDialogOpen(false);
                }}
              >
                确定（{examDialogChecked.size}项）
+             </Button>
+           </DialogFooter>
+         </DialogContent>
+       </Dialog>
+
+       {/* 合并为组合弹窗 */}
+       <Dialog open={mergeComboDialogOpen} onOpenChange={setMergeComboDialogOpen}>
+         <DialogContent className="sm:max-w-md">
+           <DialogHeader>
+             <DialogTitle className="text-base">合并为组合</DialogTitle>
+           </DialogHeader>
+           <div className="space-y-3 py-2">
+             <p className="text-sm text-slate-600">
+               将已勾选的 {examDialogChecked.size} 项合并为一个组合，方便统一录入结果。
+             </p>
+             <div className="space-y-1">
+               <Label className="text-xs text-slate-500">组合名称</Label>
+               <Input
+                 value={mergeComboName}
+                 onChange={(e) => setMergeComboName(e.target.value)}
+                 placeholder="请输入组合名称，如「自定义检查组合」"
+                 autoFocus
+               />
+             </div>
+           </div>
+           <DialogFooter>
+             <Button variant="outline" onClick={() => setMergeComboDialogOpen(false)}>
+               取消
+             </Button>
+             <Button
+               onClick={() => {
+                 const name = mergeComboName.trim();
+                 if (!name) return;
+                 const comboId = `custom-combo-${Date.now()}`;
+                 const itemIds = Array.from(examDialogChecked);
+                 setExamDialogCombos((prev) => {
+                   const next = new Map(prev);
+                   next.set(comboId, { name, itemIds });
+                   return next;
+                 });
+                 setMergeComboDialogOpen(false);
+                 // 切回常用组合 tab 方便查看
+                 setExamDialogCategory('__combos__');
+                 setExamDialogKeyword('');
+               }}
+               disabled={!mergeComboName.trim()}
+             >
+               确认合并
              </Button>
            </DialogFooter>
          </DialogContent>

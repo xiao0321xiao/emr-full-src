@@ -27,7 +27,7 @@ import { buildPrintHeaderHtml } from '@client/src/utils/print-header';
 import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
 import { getDrugDisplayName } from './drug-name-map';
 import { formatAge } from './format-age';
-import { extractScaleKeysFromText, convertScaleDetailsToChinese, getAssessmentScaleDisplayName, decodeAuxExamScalesFromText, stripSelfClinicianSuffix, cleanPendingMarkers, normalizeAuxExamText } from '@client/src/data/clinic';
+import { extractScaleKeysFromText, convertScaleDetailsToChinese, getAssessmentScaleDisplayName, decodeAuxExamScalesFromText, stripSelfClinicianSuffix, cleanPendingMarkers, normalizeAuxExamText, decodeAuxExamCombosFromText } from '@client/src/data/clinic';
 
 const formatVisitDate = (dateStr: string): string => {
   const now = new Date();
@@ -392,11 +392,16 @@ export function buildPrintHtml(
 
   // 辅助检查 + 心理测评量表 + 二维码
   const auxExamRawBase = normalizeAuxExamText(dedupAuxExam(effectiveRecord.auxiliaryExam) || '');
-  const auxExamRaw = auxExamRawBase
+  // 先解码组合信息，组合部分单独格式化
+  const { cleanedText: auxExamNoCombo, combos } = decodeAuxExamCombosFromText(
+    auxExamRawBase,
+    new Map(), // 打印时用名称即可，不反查 key
+  );
+  const auxExamRaw = auxExamNoCombo
     .split('\n')
     .filter((l) => l.trim() && !l.startsWith('【心理测评】'))
     .join('\n');
-  const auxExamLines = auxExamRaw
+  const auxExamLines: string[] = auxExamRaw
     .split('\n')
     .filter((l) => l.trim())
     .map((line: string) => {
@@ -433,13 +438,43 @@ export function buildPrintHtml(
       return `${prefix}${strippedName}${rest}（扫码测评）`;
     })
     .filter((l) => l);
-  // 从辅助检查文本中提取所有心理测评量表keys（用于二维码判断）
+
+  // 组合打印：组合名 + 各项目（名称：结论/所见） + 综合结论
+  const comboLines: string[] = [];
+  for (const combo of combos) {
+    comboLines.push(`【${combo.name}】`);
+    let idx = 1;
+    for (const itemKey of combo.itemKeys) {
+      const conclusion = combo.conclusions[itemKey] || '';
+      const findings = combo.findings[itemKey] || '';
+      const displayParts: string[] = [];
+      if (findings) displayParts.push(`所见：${findings}`);
+      if (conclusion) displayParts.push(`结论：${conclusion}`);
+      const detail = displayParts.length > 0
+        ? `（${displayParts.join('；')}）`
+        : '';
+      if (conclusion) {
+        comboLines.push(`${idx}. ${itemKey}：${conclusion}`);
+      } else {
+        comboLines.push(`${idx}. 【待查】${itemKey}`);
+      }
+      idx += 1;
+    }
+    if (combo.comboConclusion) {
+      comboLines.push(`综合结论：${combo.comboConclusion}`);
+    }
+  }
+  // 从辅助检查文本中提取所有心理测评量表keys（仅用于判断是否已有量表行，不用于二维码）
   const auxExamScaleKeys = extractScaleKeysFromText(auxExamRaw || '');
   // 合并：只有当辅助检查文本中没有量表行时，才添加psychAuxExamLines（兼容旧数据）
   const extraPsychLines = auxExamScaleKeys.length > 0 ? [] : psychAuxExamLines;
-  const allAuxExamLines = [...auxExamLines, ...extraPsychLines];
+  const allAuxExamLines = [...comboLines, ...auxExamLines, ...extraPsychLines];
   const auxExamPrintText = allAuxExamLines.join('\n');
-  const allScaleKeys = Array.from(new Set([...auxExamScaleKeys, ...psychScaleKeys]));
+  // 二维码 scales 优先用 psychScaleKeys（来自 auxiliaryExamScales 原始数组，保证顺序和数量）
+  // 只有 psychScaleKeys 为空时才 fallback 到文本反解析，兼容旧病历
+  const allScaleKeys = psychScaleKeys.length > 0
+    ? psychScaleKeys
+    : auxExamScaleKeys;
   const allScalesCompleted =
     allScaleKeys.length > 0 &&
     allScaleKeys.filter((k: string) =>
@@ -1172,7 +1207,7 @@ export async function exportClinicRecordImage(
   const bodyHtml = bodyMatch ? bodyMatch[1] : '';
 
   const container = document.createElement('div');
-  container.style.cssText = 'position:absolute;left:-9999px;top:0;width:210mm;padding:18mm 20mm;box-sizing:border-box;background:#fff;';
+  container.style.cssText = 'position:absolute;left:-9999px;top:0;width:210mm;padding:20mm;box-sizing:border-box;background:#fff;';
 
   if (styleContent) {
     const styleEl = document.createElement('style');
