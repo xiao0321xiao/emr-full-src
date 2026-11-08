@@ -559,14 +559,15 @@ export class PatientService implements OnModuleInit {
 
     if (allPatientNos.length > 0) {
       for (const no of allPatientNos) {
+        const noPattern = `%${no}%`;
         identityOrs.push(
-          sql`${docRecords.formData}->>'outpatientNo' = ${no}`,
+          sql`${docRecords.formData}->>'outpatientNo' ILIKE ${noPattern}`,
         );
         identityOrs.push(
-          sql`${docRecords.formData}->>'inpatientNo' = ${no}`,
+          sql`${docRecords.formData}->>'inpatientNo' ILIKE ${noPattern}`,
         );
         identityOrs.push(
-          sql`${docRecords.formData}->>'recordNo' = ${no}`,
+          sql`${docRecords.formData}->>'recordNo' ILIKE ${noPattern}`,
         );
       }
     }

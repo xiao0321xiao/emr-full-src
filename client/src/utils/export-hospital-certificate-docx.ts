@@ -17,6 +17,7 @@ import {
 import type { HospitalCertificate } from '@shared/api.interface';
 import { stripIcdCodeFromText } from '@client/src/utils/icd-diagnosis-map';
 import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
+import { formatAge } from '@client/src/utils/format-age';
 
 const FONT_SONG = 'SimSun';
 const BODY_SIZE = 24; // 12pt ≈ 16px visual
@@ -210,7 +211,7 @@ export async function exportHospitalCertificateToDocx(data: HospitalCertificate)
         new TextRun({ text: '\u3000\u3000性别：', size: BODY_SIZE, font: FONT_SONG }),
         new TextRun({ text: data.patientGender || '', size: BODY_SIZE, font: FONT_SONG }),
         new TextRun({ text: '\u3000\u3000年龄：', size: BODY_SIZE, font: FONT_SONG }),
-        new TextRun({ text: `${data.patientAge || ''}岁`, size: BODY_SIZE, font: FONT_SONG }),
+        new TextRun({ text: formatAge(data.patientAge, ''), size: BODY_SIZE, font: FONT_SONG }),
       ],
       spacing: LINE_SPACING,
     }),
