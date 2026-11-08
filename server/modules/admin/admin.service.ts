@@ -48,6 +48,8 @@ import type {
    TaskParticipantListResponse,
    AdminUserAccountListResponse,
    CreateAdminUserRequest,
+   BusinessUserAccountListResponse,
+   CreateBusinessUserRequest,
  } from '@shared/api.interface';
 
 const ADMIN_USERNAME = 'XYH';
@@ -413,6 +415,144 @@ export class AdminService implements OnModuleInit {
     }
 
     this.logger.log(`管理员账号状态更新: ${id} -> ${isActive ? '启用' : '停用'}`);
+  }
+
+  async listBusinessUsers(
+    page: number,
+    pageSize: number,
+    roleFilter?: string,
+  ): Promise<BusinessUserAccountListResponse> {
+    const offset = (page - 1) * pageSize;
+
+    const roleCondition = roleFilter
+      ? sql`${appUsers.role} @> ARRAY[${roleFilter}]::text[]`
+      : sql`NOT (${appUsers.role} @> ARRAY['admin']::text[])`;
+
+    const [rows, countResult] = await Promise.all([
+      this.db
+        .select({
+          id: appUsers.id,
+          username: appUsers.username,
+          realName: appUsers.realName,
+          role: appUsers.role,
+          department: appUsers.departmentId,
+          title: appUsers.title,
+          empNo: appUsers.empNo,
+          isActive: appUsers.isActive,
+          createdAt: appUsers.createdAt,
+        })
+        .from(appUsers)
+        .where(roleCondition)
+        .orderBy(desc(appUsers.createdAt))
+        .limit(pageSize)
+        .offset(offset),
+      this.db
+        .select({ count: count() })
+        .from(appUsers)
+        .where(roleCondition),
+    ]);
+
+    const total = Number(countResult[0]?.count ?? 0);
+
+    return {
+      items: rows.map((row) => ({
+        id: row.id,
+        username: row.username,
+        realName: row.realName ?? undefined,
+        role: row.role ?? [],
+        department: row.department ?? undefined,
+        title: row.title ?? undefined,
+        empNo: row.empNo ?? undefined,
+        isActive: row.isActive ?? true,
+        createdAt: row.createdAt.toISOString(),
+      })),
+      total,
+      page,
+      pageSize,
+    };
+  }
+
+  async createBusinessUser(dto: CreateBusinessUserRequest): Promise<{ id: string }> {
+    if (!dto.username || !dto.password) {
+      throw new BadRequestException('用户名和密码不能为空');
+    }
+    if (!dto.role || dto.role.length === 0) {
+      throw new BadRequestException('请至少指定一个角色');
+    }
+    if (dto.role.includes('admin')) {
+      throw new BadRequestException('业务账号不得包含 admin 角色');
+    }
+
+    const existing = await this.db
+      .select({ id: appUsers.id })
+      .from(appUsers)
+      .where(eq(appUsers.username, dto.username))
+      .limit(1);
+
+    if (existing.length > 0) {
+      throw new ConflictException('用户名已存在');
+    }
+
+    const passwordHash = hashPassword(dto.password);
+
+    const [inserted] = await this.db
+      .insert(appUsers)
+      .values({
+        username: dto.username,
+        passwordHash,
+        realName: dto.realName,
+        role: dto.role,
+        title: dto.title,
+        empNo: dto.empNo,
+        isActive: true,
+      })
+      .returning({ id: appUsers.id });
+
+    this.logger.log(`创建业务账号: ${dto.username}, role=${dto.role.join(',')}`);
+    return { id: inserted.id };
+  }
+
+  async updateBusinessUserPassword(id: string, newPassword: string): Promise<void> {
+    if (!newPassword || newPassword.length < 6) {
+      throw new BadRequestException('密码长度至少 6 位');
+    }
+
+    const passwordHash = hashPassword(newPassword);
+    const updated = await this.db
+      .update(appUsers)
+      .set({ passwordHash })
+      .where(eq(appUsers.id, id))
+      .returning({ id: appUsers.id });
+
+    if (updated.length === 0) {
+      throw new NotFoundException('业务账号不存在');
+    }
+
+    this.logger.log(`修改业务账号密码: ${id}`);
+  }
+
+  async updateBusinessUserStatus(id: string, isActive: boolean): Promise<void> {
+    const [target] = await this.db
+      .select({ username: appUsers.username, role: appUsers.role })
+      .from(appUsers)
+      .where(eq(appUsers.id, id))
+      .limit(1);
+
+    if (!target) {
+      throw new NotFoundException('业务账号不存在');
+    }
+
+    const updated = await this.db
+      .update(appUsers)
+      .set({ isActive })
+      .where(eq(appUsers.id, id))
+      .returning({ id: appUsers.id });
+
+    if (updated.length === 0) {
+      throw new NotFoundException('业务账号不存在');
+    }
+
+    this.logger.log(`业务账号状态更新: ${id} -> ${isActive ? '启用' : '停用'}`);
   }
 
   async listUsers(

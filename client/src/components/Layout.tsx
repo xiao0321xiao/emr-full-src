@@ -135,7 +135,7 @@ const Layout = () => {
                 className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-[#3182ce] font-medium rounded-lg hover:bg-[#ebf8ff] transition-colors"
               >
                 <User size={16} strokeWidth={2} />
-                <span>登录/注册</span>
+                <span>登 录</span>
               </Link>
             )}
 

@@ -309,22 +309,15 @@ export default function LoginPage() {
                 ))}
               </div>
 
-              <div className="flex items-center gap-3 pt-1">
+              <div className="pt-1">
                 <Button
                   type="submit"
                   disabled={loading}
-                  className="flex-1 h-11 text-white font-medium"
+                  className="w-full h-11 text-white font-medium"
                   style={{ backgroundColor: '#38a169' }}
                 >
                   {loading ? '登录中...' : '登 录'}
                   <ChevronRight className="w-4 h-4 ml-1" />
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="h-11 px-5 text-slate-500 border-slate-300"
-                >
-                  注册
                 </Button>
               </div>
 
