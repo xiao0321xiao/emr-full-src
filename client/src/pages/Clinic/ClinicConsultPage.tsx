@@ -6522,7 +6522,7 @@ const ClinicConsultPage = () => {
                   data-no-export-padding
                   style={{
                     width: '210mm',
-                    padding: '18mm 20mm',
+                    padding: '20mm',
                     margin: '0 auto',
                     boxSizing: 'border-box',
                     background: '#fff',

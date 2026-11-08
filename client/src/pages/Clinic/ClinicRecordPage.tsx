@@ -2424,7 +2424,7 @@ const ClinicRecordPage = () => {
              top: 0,
              left: 0,
              width: '210mm',
-               padding: '17mm 18mm',
+               padding: '20mm',
              boxSizing: 'border-box',
              backgroundColor: '#ffffff',
              visibility: 'hidden',

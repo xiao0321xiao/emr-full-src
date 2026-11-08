@@ -538,7 +538,7 @@ img { max-width: 100%; }
             width: 100%;
             min-height: 100vh;
             background: #fff !important;
-            padding: 20mm 18mm;
+            padding: 20mm;
             box-sizing: border-box;
             font-family: "SimSun", "宋体", "SimHei", Georgia, serif;
             color: #1a202c;

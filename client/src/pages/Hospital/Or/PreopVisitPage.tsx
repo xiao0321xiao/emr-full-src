@@ -716,7 +716,7 @@ export default function PreopVisitPage() {
   .page {
     width: 210mm;
     min-height: 297mm;
-    padding: 12mm 15mm;
+    padding: 20mm;
     margin: 0 auto;
     background: #fff;
     position: relative;

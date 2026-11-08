@@ -774,7 +774,7 @@ export default function ConsultationPage() {
   body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; margin: 0; padding: 0; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
-  .print-page { position: relative; width: 210mm; padding: 20mm 18mm; box-sizing: border-box; background: #fff; page-break-after: always; }
+  .print-page { position: relative; width: 210mm; padding: 20mm; box-sizing: border-box; background: #fff; page-break-after: always; }
   .info-table { width: 100%; border-collapse: collapse; margin-bottom: 12px; table-layout: fixed; }
   .info-table th, .info-table td { border: 1px solid #000; padding: 6px 8px; font-size: 14px; text-align: center; vertical-align: middle; min-height: 36px; font-family: "SimSun", "宋体", serif; word-break: break-word; overflow-wrap: anywhere; }
   .info-table td.info-label { font-weight: bold; background: transparent; white-space: nowrap; }
@@ -1109,7 +1109,7 @@ export default function ConsultationPage() {
         open={formOpen}
         onOpenChange={(o) => { if (!o) { setFormOpen(false); resetForm(); } }}
         title={isEditMode ? '编辑会诊申请' : '新建会诊申请'}
-        paperPadding="15mm 18mm"
+        paperPadding="20mm"
         footerActions={
           <>
             <Button variant="outline" onClick={() => { setFormOpen(false); resetForm(); }}>
@@ -1332,7 +1332,7 @@ export default function ConsultationPage() {
             </Badge>
           )
         }
-        paperPadding="15mm 18mm"
+        paperPadding="20mm"
         showToolbar
         printTitle="会诊单"
         footerActions={

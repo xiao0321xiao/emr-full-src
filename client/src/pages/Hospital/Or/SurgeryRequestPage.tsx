@@ -1842,7 +1842,7 @@ export default function SurgeryRequestPage() {
         open={formOpen}
         onOpenChange={(o) => { if (!o) { setFormOpen(false); resetForm(); } }}
         title={editingRecordId ? '编辑手术申请' : '新建手术申请'}
-        paperPadding="15mm 18mm"
+        paperPadding="20mm"
         footerActions={
           <>
             <Button variant="outline" onClick={() => { setFormOpen(false); resetForm(); }}>

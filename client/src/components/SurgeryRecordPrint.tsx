@@ -45,7 +45,7 @@ export const SurgeryRecordPrint: React.FC<SurgeryRecordPrintProps> = ({
   const pageStyle: React.CSSProperties = {
     width: '210mm',
     minHeight: '297mm',
-    padding: embedded ? 0 : '15mm 15mm 12mm 15mm',
+    padding: embedded ? 0 : '20mm',
     boxSizing: 'border-box',
     background: '#fff',
     color: '#000',

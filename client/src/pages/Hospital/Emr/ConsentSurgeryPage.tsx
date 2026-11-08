@@ -1310,7 +1310,7 @@ export default function ConsentSurgeryPage() {
           fontSize: '14px',
           lineHeight: 1.8,
           color: '#000',
-          padding: '17mm 18mm 15mm',
+          padding: '20mm',
           boxSizing: 'border-box',
         }}
       >

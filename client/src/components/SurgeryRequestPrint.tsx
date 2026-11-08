@@ -109,7 +109,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
     ? {
         width: '210mm',
         minHeight: '297mm',
-        padding: '15mm 18mm',
+        padding: '20mm',
         background: '#fff',
         color: '#000',
         margin: '0 auto',
@@ -119,7 +119,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
     : {
         width: '210mm',
         minHeight: '297mm',
-        padding: '15mm 18mm',
+        padding: '20mm',
         background: '#fff',
         color: '#000',
         margin: '0 auto',
