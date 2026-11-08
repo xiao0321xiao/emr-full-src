@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
 import AdminEmailSidebar from '@client/src/components/AdminEmailSidebar';
-import { useAdminAuth } from '@client/src/hooks/useAdminAuth';
+import { useHisAuth } from '@client/src/hooks/useHisAuth';
 import {
   getEmailRules,
   updateEmailRule,
@@ -46,7 +46,7 @@ const RECIPIENT_SOURCE_OPTIONS: {
 
 const AdminEmailRulesPage: React.FC = () => {
   const navigate = useNavigate();
-  const { isAdmin } = useAdminAuth();
+  const { isAuthenticated, loading: authLoading } = useHisAuth();
 
   const [rules, setRules] = useState<EmailRule[]>([]);
   const [loading, setLoading] = useState(false);
@@ -67,7 +67,7 @@ const AdminEmailRulesPage: React.FC = () => {
         response?: { status?: number; data?: { error?: { message?: string } } };
       };
       if (axiosErr.response?.status === 401) {
-        navigate('/admin/login', { replace: true });
+        navigate('/his/login', { replace: true });
         return;
       }
       setError(
@@ -79,12 +79,13 @@ const AdminEmailRulesPage: React.FC = () => {
   }, [navigate]);
 
   useEffect(() => {
-    if (!isAdmin) {
-      navigate('/admin/login', { replace: true });
+    if (authLoading) return;
+    if (!isAuthenticated) {
+      navigate('/his/login', { replace: true });
       return;
     }
     void fetchRules();
-  }, [isAdmin, navigate, fetchRules]);
+  }, [isAuthenticated, authLoading, navigate, fetchRules]);
 
   const scheduleSave = useCallback(
     (ruleId: string, patch: Partial<EmailRule>) => {
@@ -150,7 +151,7 @@ const AdminEmailRulesPage: React.FC = () => {
     scheduleSave(ruleId, { [field]: value });
   };
 
-  if (!isAdmin) return null;
+  if (!isAuthenticated) return null;
 
   return (
     <div className="flex min-h-screen" style={{ backgroundColor: '#f7fafc' }}>

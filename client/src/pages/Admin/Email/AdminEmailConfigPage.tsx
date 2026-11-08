@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
 import AdminEmailSidebar from '@client/src/components/AdminEmailSidebar';
-import { useAdminAuth } from '@client/src/hooks/useAdminAuth';
+import { useHisAuth } from '@client/src/hooks/useHisAuth';
 import {
   getEmailConfigFull,
   updateEmailConfigFull,
@@ -45,7 +45,7 @@ import type {
 
 const AdminEmailConfigPage: React.FC = () => {
   const navigate = useNavigate();
-  const { isAdmin } = useAdminAuth();
+  const { isAuthenticated, loading: authLoading } = useHisAuth();
 
   // 配置状态
   const [config, setConfig] = useState<EmailConfigFullResponse | null>(null);
@@ -85,7 +85,7 @@ const AdminEmailConfigPage: React.FC = () => {
         response?: { status?: number; data?: { error?: { message?: string } } };
       };
       if (axiosErr.response?.status === 401) {
-        navigate('/admin/login', { replace: true });
+        navigate('/his/login', { replace: true });
         return;
       }
       setError(
@@ -97,12 +97,13 @@ const AdminEmailConfigPage: React.FC = () => {
   }, [navigate]);
 
   useEffect(() => {
-    if (!isAdmin) {
-      navigate('/admin/login', { replace: true });
+    if (authLoading) return;
+    if (!isAuthenticated) {
+      navigate('/his/login', { replace: true });
       return;
     }
     void fetchData();
-  }, [isAdmin, navigate, fetchData]);
+  }, [isAuthenticated, authLoading, navigate, fetchData]);
 
   const handleSave = async () => {
     if (!config) return;
@@ -221,8 +222,8 @@ const AdminEmailConfigPage: React.FC = () => {
     }
   };
 
-  if (!isAdmin || !config) {
-    if (!isAdmin) return null;
+  if (!isAuthenticated || !config) {
+    if (!isAuthenticated) return null;
   }
 
   const formatDate = (dateStr: string | null): string => {

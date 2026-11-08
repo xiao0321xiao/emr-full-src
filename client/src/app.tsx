@@ -386,6 +386,11 @@ const PAGE_TITLE_MAP: Array<{ pattern: RegExp; title: string }> = [
   { pattern: /^\/hospital\/email\/templates$/, title: '邮箱管理 - 邮件模板' },
   { pattern: /^\/hospital\/email\/logs$/, title: '邮箱管理 - 发送记录' },
   { pattern: /^\/hospital\/email\/recipients$/, title: '邮箱管理 - 收件人管理' },
+  { pattern: /^\/his\/email\/config$/, title: '邮箱管理 - 邮件配置' },
+  { pattern: /^\/his\/email\/rules$/, title: '邮箱管理 - 通知规则' },
+  { pattern: /^\/his\/email\/templates$/, title: '邮箱管理 - 邮件模板' },
+  { pattern: /^\/his\/email\/logs$/, title: '邮箱管理 - 发送记录' },
+  { pattern: /^\/his\/email\/recipients$/, title: '邮箱管理 - 收件人管理' },
   { pattern: /^\/admin\/announcements$/, title: '公告管理' },
   { pattern: /^\/admin\/patients$/, title: '患者管理' },
   { pattern: /^\/admin\/clinic\/records$/, title: '门诊病历管理' },
@@ -728,6 +733,12 @@ const RoutesComponent = () => {
           <Route path="emr-entry" element={<HisEmrEntryPage />} />
           {/* 手术管理 */}
           <Route path="surgery-management" element={<SurgeryManagementPage />} />
+          {/* 邮箱管理 */}
+          <Route path="email/config" element={<AdminEmailConfigPage />} />
+          <Route path="email/rules" element={<AdminEmailRulesPage />} />
+          <Route path="email/templates" element={<AdminEmailTemplatesPage />} />
+          <Route path="email/logs" element={<AdminEmailLogsPage />} />
+          <Route path="email/recipients" element={<AdminEmailRecipientsPage />} />
           {/* 接口运维 */}
           <Route path="integration" element={<IntegrationHomePage />} />
           <Route path="integration/api-doc" element={<ApiDocPage />} />
