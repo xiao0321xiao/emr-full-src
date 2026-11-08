@@ -455,7 +455,8 @@ const A4DocumentDialog = forwardRef<A4DocumentDialogRef, A4DocumentDialogProps>(
             maxHeight: 'calc(100vh - 80px)',
             height: 'auto',
             borderRadius: '8px',
-            transform: `translate(calc(-50% + ${dragOffset.x}px), calc(-50% + ${dragOffset.y}px))`,
+            marginLeft: `${dragOffset.x}px`,
+            marginTop: `${dragOffset.y}px`,
             transition: isDragging ? 'none' : undefined,
           }}
         >

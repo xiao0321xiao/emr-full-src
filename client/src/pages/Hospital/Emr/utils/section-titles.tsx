@@ -375,7 +375,7 @@ export function BilingualTitle({
     fontFamily: style.fontFamily,
     letterSpacing: `${enLs}px`,
     lineHeight: style.enLineHeight,
-    color: '#64748b',
+    color: '#1a202c',
     whiteSpace: 'nowrap',
     marginTop: 2,
     display: 'inline-block',
@@ -646,7 +646,6 @@ export const EMR_SECTION_TITLE_CSS = `
     font-style: normal !important;
     text-transform: uppercase;
     font-weight: 400;
-    opacity: 0.75;
   }
   .emr-paragraph {
     margin: 0;

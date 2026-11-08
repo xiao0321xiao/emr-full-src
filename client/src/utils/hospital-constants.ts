@@ -10,10 +10,10 @@ export const HOSPITAL_EN_NAME = 'NAILONGGUO FIRST PEOPLE\'S HOSPITAL';
 // ===== 页眉字号常量（DocHeader 等组件统一引用） =====
 
 /** 页眉中文院名字号（px） */
-export const HEADER_CN_FONT_SIZE = 36;
+export const HEADER_CN_FONT_SIZE = 40;
 
 /** 页眉英文院名字号（px） */
-export const HEADER_EN_FONT_SIZE = 12;
+export const HEADER_EN_FONT_SIZE = 17;
 
 /** 页眉主标题中文本字号（px） */
 export const HEADER_TITLE_FONT_SIZE = 26;

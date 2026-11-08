@@ -406,13 +406,13 @@ export default function EmrRoundsPage() {
       title: '上级医师查房记录',
       titleEn: SECTION_EN_MAP['上级医师查房记录'],
       showDivider: false,
-      cnFontSize: 22,
-      enFontSize: 11,
+      cnFontSize: 40,
+      enFontSize: 17,
       titleFontSize: 22,
       cnLetterSpacing: '2px',
       enLetterSpacing: '0.5px',
       titleLetterSpacing: '0.15em',
-      hospitalBlockWidth: 380,
+      hospitalBlockWidth: 430,
     })}
     <div class="emr-patient-bar">
       <div class="emr-patient-row">

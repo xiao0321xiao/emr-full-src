@@ -100,8 +100,8 @@ export function EmrDocumentHeader({
   // 院徽大小 = 中文院名+英文院名两行整体高度的 90%
   // 中文行高 ≈ 22 × 1.2 = 26.4，英文行高 ≈ 11 × 1.2 = 13.2，gap 2 → 整体 ≈ 41.6
   // 取 38px 约为整体的 91%
-  const CN_FONT_SIZE = 22;
-  const EMBLEM_SIZE = 38;
+  const CN_FONT_SIZE = 40;
+  const EMBLEM_SIZE = 80;
 
   const cnRef = useRef<HTMLSpanElement>(null);
   const enRef = useRef<HTMLSpanElement>(null);
@@ -139,7 +139,7 @@ export function EmrDocumentHeader({
         display: 'flex',
         justifyContent: centered ? 'center' : 'flex-start',
         alignItems: 'center',
-        gap: '16px',
+        gap: '22px',
         width: '100%',
       }}>
         <Image
@@ -184,7 +184,7 @@ export function EmrDocumentHeader({
               ref={enRef}
               style={{
                 fontFamily: "'Times New Roman', Times, 'SimSun', serif",
-                fontSize: '11px',
+                fontSize: '17px',
                 fontWeight: 'normal',
                 color: '#4a5568',
                 lineHeight: 1.2,
