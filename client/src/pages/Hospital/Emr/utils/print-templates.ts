@@ -3,6 +3,7 @@ import type { BuildPrintHeaderOptions } from '@client/src/utils/print-header';
 import {
   renderEmrSectionsHtml,
   EMR_SECTION_TITLE_CSS,
+  BILINGUAL_TITLE_FIT_JS,
   SECTION_EN_MAP,
 } from './section-titles';
 import { buildSignatureBlockHtml, SIGNATURE_BLOCK_CSS, formatSignatureDateTime } from '@client/src/components/signature-block/SignatureBlock';
@@ -1775,6 +1776,7 @@ export function buildMultiDocPrintHtml(opts: BuildMultiDocOptions): string {
   }
 </style></head><body class="a4-canvas">
   ${papersHtml}
+  <script>${BILINGUAL_TITLE_FIT_JS}</script>
 </body></html>
   `.trim();
 }

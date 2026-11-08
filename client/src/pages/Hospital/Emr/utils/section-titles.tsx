@@ -683,11 +683,28 @@ export const EMR_SECTION_TITLE_CSS = `
   .emr-patient-bar .emr-patient-row {
     display: flex;
     justify-content: space-between;
-    align-items: center;
+    align-items: baseline;
     width: 100%;
     line-height: 1.7;
     gap: 12px;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
+  }
+  .emr-patient-bar .emr-patient-field {
+    display: flex;
+    align-items: baseline;
+    min-width: 0;
+    flex: 1;
+    overflow: hidden;
+  }
+  .emr-patient-bar .emr-patient-field .emr-patient-value {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    border-bottom: 1px solid #000;
+    padding: 0 4px 1px;
+    text-align: center;
   }
   .emr-patient-bar .emr-patient-row + .emr-patient-row {
     margin-top: 8px;
@@ -696,6 +713,42 @@ export const EMR_SECTION_TITLE_CSS = `
     white-space: nowrap;
   }
 `
+
+// ============================================================
+// 打印 HTML 端：中英文标题等宽适配脚本
+// 英文比中文宽 → scaleX 压缩到中文宽度（差值≤2px内不处理）
+// 英文比中文窄 → 保持自然宽度，不拉伸字距
+// 在 iframe onload 或 DOMContentLoaded 时执行一次
+// ============================================================
+export const BILINGUAL_TITLE_FIT_JS = `
+(function() {
+  function fitAll() {
+    var titles = document.querySelectorAll('.emr-bilingual-title');
+    for (var i = 0; i < titles.length; i++) {
+      var wrap = titles[i];
+      var cn = wrap.querySelector('.emr-bilingual-title-cn');
+      var en = wrap.querySelector('.emr-bilingual-title-en');
+      if (!cn || !en) continue;
+      en.style.transform = 'none';
+      var cnW = cn.getBoundingClientRect().width;
+      var enW = en.getBoundingClientRect().width;
+      if (enW <= 0 || cnW <= 0) continue;
+      if (enW - cnW > 2) {
+        var scale = cnW / enW;
+        var align = window.getComputedStyle(wrap).textAlign;
+        var origin = align === 'center' ? 'center' : 'left';
+        en.style.transform = 'scaleX(' + scale + ')';
+        en.style.transformOrigin = origin;
+      }
+    }
+  }
+  if (document.readyState === 'complete') {
+    fitAll();
+  } else {
+    window.addEventListener('load', fitAll);
+  }
+})();
+`;
 
 // ============================================================
 // 中英文标题等宽适配（编辑态复用）
