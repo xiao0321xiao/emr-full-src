@@ -42,7 +42,7 @@ import { SignatureSelect } from '@client/src/components/SignatureSelect';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { printDocument } from './utils/print-utils';
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
-import { Image } from '@client/src/components/ui/image';
+import { DoctorSignatureDisplay } from '@client/src/components/DoctorSignature';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import { DRUG_SPEC_LIST, type DrugSpecItem } from '@client/src/data/drugs';
 import { showConfirm } from '@lark-apaas/client-toolkit';
@@ -51,7 +51,7 @@ import { PatientSelect } from '@client/src/components/selectors';
 import { type Patient } from '@client/src/data/patients';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import DoctorSignature from '@client/src/components/DoctorSignature';
-import { getDoctorSignature } from '@client/src/utils/doctor-signature';
+
 
 interface PrescriptionDrug {
   id: string;
@@ -967,21 +967,13 @@ export default function EmrPrescriptionPage() {
             <div className="print-sig-item">
               <div className="print-sig-label">医师签名</div>
               <div className="print-sig-line">
-                 <Image
-                   src={getDoctorSignature('乐可')}
-                   alt="医师签名"
-                   style={{ maxWidth: '100%', maxHeight: '32px', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent' }}
-                 />
+                <DoctorSignatureDisplay doctorName="乐可" height={32} />
               </div>
             </div>
             <div className="print-sig-item">
               <div className="print-sig-label">药师审核</div>
               <div className="print-sig-line">
-                 <Image
-                   src={getDoctorSignature('张药师')}
-                   alt="药师签名"
-                   style={{ maxWidth: '100%', maxHeight: '32px', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent' }}
-                 />
+                <DoctorSignatureDisplay doctorName="张药师" height={32} />
               </div>
             </div>
             <div className="print-sig-item">

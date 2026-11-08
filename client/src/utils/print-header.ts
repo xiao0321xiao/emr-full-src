@@ -51,6 +51,8 @@ export interface BuildPrintHeaderOptions {
   titleRightHtml?: string;
   /** 英文院名字母间距上限，单位 em，默认 0.2 */
   enMaxLsEm?: number;
+  /** 页眉整体是否居中（院徽+院名+标题一起居中），默认 false */
+  centered?: boolean;
 }
 
 import {
@@ -261,6 +263,7 @@ export function buildPrintHeaderHtml(opts: BuildPrintHeaderOptions): string {
     titleEnLetterSpacing = '0',
     autoLetterSpacing = true,
     titleRightHtml = '',
+    centered = false,
   } = opts;
 
   const blockWidth = hospitalBlockWidth;
@@ -359,8 +362,8 @@ export function buildPrintHeaderHtml(opts: BuildPrintHeaderOptions): string {
     : '';
 
   return `
-<div class="print-header">
-  <div class="print-header-row">
+<div class="print-header"${centered ? ' style="text-align:center;"' : ''}>
+  <div class="print-header-row"${centered ? ' style="justify-content:center;"' : ''}>
     <img src="${emblemUrl}" class="print-emblem" alt="院徽" style="width:${finalEmblemSize}px;height:${finalEmblemSize}px;margin-top:${emblemMarginTop}px;" />
     <div class="hospital-block"${blockWidth > 0 ? ` style="width:${blockWidth}px;min-width:${blockWidth}px;"` : ''}>
       <div class="hospital-cn" style="font-size:${finalCnSize}px;letter-spacing:${finalCnLetterSpacing};font-family:${cnFontFamily};height:${cnHeight}px;${blockWidth > 0 ? `min-width:${blockWidth}px;` : ''}">${hospitalName}</div>

@@ -81,7 +81,7 @@ import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
 import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
 import { useHisAuth } from '@client/src/contexts/HisAuthContext';
 import { EXAM_ITEMS, EXAM_CATEGORIES } from '@client/src/data/exam-items';
-import { getDoctorSignature } from '@client/src/utils/doctor-signature';
+
 import {
   USAGE_OPTIONS,
   FREQUENCY_OPTIONS,
@@ -104,6 +104,7 @@ import { usePatients } from '@client/src/hooks/usePatients';
 import { SURGERY_LIBRARY } from '@client/src/data/surgery-library';
 import { SurgeryPicker } from '@client/src/components/SurgeryPicker';
 import type { SurgeryEntry } from '@client/src/data/surgery-loader';
+import { DoctorSignatureDisplay } from '@client/src/components/DoctorSignature';
 import { scales, SCALE_LIST_FOR_EXAM, SCALE_CATEGORIES } from '@client/src/data/scales';
 import {
   ANESTHESIA_OPTIONS,
@@ -135,9 +136,10 @@ import {
 import { showConfirm } from '@lark-apaas/client-toolkit';
 import { numberToChinese } from '@client/src/utils/ward-name';
 import SendEmailDialog, { type EmailAttachmentItem } from '@client/src/components/SendEmailDialog';
-import { buildAdmissionCertEmail } from '@client/src/utils/email-templates';
+import { buildAdmissionCertEmail, buildExamRequestEmail, buildExamRequestPdfHtml, type ExamRequestPdfItem } from '@client/src/utils/email-templates';
 import { generatePdfBase64FromHtml, formatFileSize } from '@client/src/utils/email-pdf';
 import { buildHospitalCertHtml } from '@client/src/components/HospitalCertificatePrint';
+import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import { sendEmail } from '@client/src/api/email';
 import type { SendEmailRequest, HospitalCertificate } from '@shared/api.interface';
 
@@ -1688,6 +1690,96 @@ export default function ClinicWorkstationPage() {
     }
   }, [selectedPatient, diagnosis, admissionDept, admissionWard, admissionDate, admissionReason, doctorSuggestion, admissionSignDoctor, currentDoctorName]);
 
+  const autoSendExamRequestEmail = useCallback(async (record: {
+    id: string;
+    requestNo: string;
+    patientName: string;
+    items: Array<{ item: { name: string; category: string; price?: number; specimen?: string }; price?: number }>;
+    totalPrice: number;
+    doctorName: string;
+    createdAt: string;
+    clinicalIndication?: string;
+  }) => {
+    if (!selectedPatient) return;
+    const patientEmail = (selectedPatient as unknown as Record<string, unknown>).email as string;
+    if (!patientEmail) {
+      logger.info('患者未设置邮箱，跳过自动发送检查申请单通知');
+      return;
+    }
+    try {
+      const pdfItems: ExamRequestPdfItem[] = record.items.map((it) => ({
+        name: it.item.name,
+        category: it.item.category,
+        price: it.price ?? it.item.price,
+        specimen: it.item.specimen || '',
+      }));
+
+      const issueTime = new Date(record.createdAt).toLocaleString('zh-CN', {
+        timeZone: 'Asia/Shanghai',
+        year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit',
+      });
+      const issueDate = new Date(record.createdAt).toLocaleDateString('zh-CN', {
+        timeZone: 'Asia/Shanghai',
+        year: 'numeric', month: '2-digit', day: '2-digit',
+      });
+
+      const emailItems = pdfItems.map((it) => ({
+        examName: it.name,
+        examDept: it.category,
+        notes: it.specimen ? `标本类型：${it.specimen}` : undefined,
+      }));
+
+      const { subject, html } = buildExamRequestEmail({
+        patientName: record.patientName,
+        examItems: emailItems,
+        doctorName: record.doctorName,
+        issueTime,
+        requestNo: record.requestNo,
+      });
+
+      const pdfHtml = buildExamRequestPdfHtml({
+        requestNo: record.requestNo,
+        patientName: record.patientName,
+        gender: selectedPatient.gender,
+        age: selectedPatient.age ? String(selectedPatient.age) : '',
+        department: selectedPatient.department,
+        doctorName: record.doctorName,
+        items: pdfItems,
+        totalPrice: record.totalPrice,
+        issueDate,
+        clinicalIndication: record.clinicalIndication,
+      });
+
+      let attachments: Array<{ filename: string; contentBase64: string }> = [];
+      try {
+        const pdfFilename = `检查申请单_${record.patientName}_${record.requestNo}.pdf`;
+        const pdfResult = await generatePdfBase64FromHtml({ html: pdfHtml, filename: pdfFilename });
+        attachments = [{ filename: pdfResult.filename, contentBase64: pdfResult.base64 }];
+      } catch {
+        // PDF生成失败也发送正文
+      }
+
+      const payload: SendEmailRequest = {
+        to: patientEmail,
+        subject,
+        html,
+        attachments,
+        patientKey: selectedPatient.id,
+        patientName: record.patientName,
+        documentType: '检查申请单',
+        recordNo: record.requestNo,
+        sendMode: 'auto',
+        trigger: 'auto',
+      };
+
+      await sendEmail(payload);
+      logger.info('检查申请单通知邮件自动发送成功', patientEmail);
+    } catch (err) {
+      logger.error('检查申请单通知邮件自动发送失败', err);
+    }
+  }, [selectedPatient]);
+
   const handleTransferSubmit = () => {
     if (!selectedPatient) return;
 
@@ -2068,15 +2160,16 @@ export default function ClinicWorkstationPage() {
     // 空白模板 HTML：表头 + 标题 + 各字段横线 + 签名区
     const lineStyle = 'border-bottom: 1px solid #000; min-height: 1.8em; display: inline-block;';
     const sectionLineStyle = 'border-bottom: 1px solid #000; min-height: 2.4em; width: 100%; display: block;';
+    const templateHeaderHtml = buildPrintHeaderHtml({
+      emblemUrl: new URL(nailongEmblem, window.location.href).href,
+      hospitalName: '奶龙国第一人民医院',
+      hospitalEn: 'NAILONGGUO FIRST PEOPLE\'S HOSPITAL',
+      title: '门诊病历',
+      titleLetterSpacing: '0.3em',
+    });
     exportContainer.innerHTML = `
-      <div style="text-align: center; margin-bottom: 20px;">
-        <div style="display: inline-block; text-align: center;">
-          <div style="font-size: 22px; font-weight: bold; letter-spacing: 2px; font-family: SimHei, 黑体, sans-serif; text-align: justify; text-align-last: justify; width: 230px;">奶龙国第一人民医院</div>
-          <div style="font-size: 11px; color: #333; margin-top: 2px; font-family: 'Palatino, Palatino Linotype, Georgia, Times New Roman, serif'; font-style: italic; letter-spacing: 0.04em; text-align: justify; text-align-last: justify; width: 230px; display: block;">NAILONGGUO FIRST PEOPLE'S HOSPITAL</div>
-        </div>
-        <div style="font-size: 26px; font-weight: bold; letter-spacing: 8px; margin-top: 16px; font-family: SimHei, 黑体, sans-serif;">门 诊 病 历</div>
-        <div style="font-size: 10px; color: #666; margin-top: 4px; letter-spacing: 2px;">OUTPATIENT MEDICAL RECORD</div>
-      </div>
+      <style>${PRINT_HEADER_CSS}</style>
+      ${templateHeaderHtml}
       <div style="border-top: 2px solid #000; border-bottom: 1px solid #000; padding: 8px 0; font-size: 14px; display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 12px 20px;">
         <div>姓名：<span style="${lineStyle} width: 80px;">&nbsp;</span></div>
         <div>性别：<span style="${lineStyle} width: 50px;">&nbsp;</span></div>
@@ -2392,18 +2485,9 @@ export default function ClinicWorkstationPage() {
     }
     p { margin: 0; padding: 0; }
     p { orphans: 3; widows: 2; }
-    /* 页眉 */
-    .record-header { page-break-after: avoid; margin-bottom: 3mm; text-align: center; }
-    .header-top { display: flex; align-items: center; justify-content: center; gap: 3mm; margin-bottom: 2mm; }
-    .emblem-block { display: flex; align-items: center; gap: 3mm; }
-    .hospital-emblem { width: 18mm; height: 18mm; border-radius: 50%; object-fit: cover; }
-    .hospital-names { display: flex; flex-direction: column; justify-content: center; width: 62mm; }
-    .hospital-name-cn { font-family: "SimHei", "黑体", "STHeiti", sans-serif; font-size: 18pt; font-weight: bold; line-height: 1.2; letter-spacing: 2px; text-align: justify; text-align-last: justify; width: 100%; }
-    .hospital-name-en { font-family: "Palatino", "Palatino Linotype", Georgia, "Times New Roman", serif; font-style: italic; font-size: 8pt; color: #333; line-height: 1.2; margin-top: 1.5mm; letter-spacing: 0.06em; text-align: justify; text-align-last: justify; width: 100%; display: block; }
-    .record-title-block { text-align: center; margin-top: 1mm; }
-    .record-title-cn { font-family: "SimHei", "黑体", "STHeiti", sans-serif; font-size: 16pt; font-weight: bold; letter-spacing: 0.4em; text-indent: 0.4em; line-height: 1.2; }
-    .record-title-en { font-size: 8pt; color: #666; letter-spacing: 1px; margin-top: 2px; line-height: 1.2; font-family: "Palatino", "Palatino Linotype", Georgia, "Times New Roman", serif; font-style: italic; }
-    .header-divider { height: 1.5px; background: #2d3748; margin-top: 2mm; margin-bottom: 2mm; }
+    ${PRINT_HEADER_CSS}
+    /* 页眉统一使用 print-header 样式，以下覆写页边距适配本模板 */
+    .print-header { page-break-after: avoid; margin-bottom: 3mm; }
     /* 患者信息表 */
     .patient-info-table { width: 100%; border-collapse: collapse; border: 1px solid #2d3748; margin-bottom: 3mm; page-break-inside: avoid; font-size: 10.5pt; }
     .patient-info-table td { border: 1px solid #2d3748; padding: 1.5mm 3mm; vertical-align: middle; }
@@ -2416,21 +2500,14 @@ export default function ClinicWorkstationPage() {
   </style>
 </head>
 <body>
-  <div class="record-header">
-    <div class="header-top">
-      <div class="emblem-block">
-        <img src="${emblemUrl}" class="hospital-emblem" alt="医院院徽" />
-        <div class="hospital-names">
-          <div class="hospital-name-cn">奶龙国第一人民医院</div>
-          <div class="hospital-name-en">NAILONGGUO FIRST PEOPLE'S HOSPITAL</div>
-        </div>
-      </div>
-      <div class="record-title-block">
-        <div class="record-title-cn">门 诊 病 历</div>
-        <div class="record-title-en">OUTPATIENT MEDICAL RECORD</div>
-      </div>
-    </div>
-    <div class="header-divider"></div>
+  ${buildPrintHeaderHtml({
+    emblemUrl,
+    hospitalName: '奶龙国第一人民医院',
+    hospitalEn: 'NAILONGGUO FIRST PEOPLE\'S HOSPITAL',
+    title: '门诊病历',
+    titleLetterSpacing: '0.3em',
+    showDivider: true,
+  })}
     <table class="patient-info-table">
       <tbody>
         <tr>
@@ -3762,8 +3839,8 @@ export default function ClinicWorkstationPage() {
                     }
                     setAddPatient(patient);
                   }}
-                  allowCreate
-                  items={combinedPatientItems}
+                  allowCreate={true}
+                  patientType="all"
                   onSearch={handlePatientSearch}
                   onCreate={(kw) => {
                     const newPt = addPatientToList({ name: kw, gender: '男', age: 0 });
@@ -4080,10 +4157,17 @@ export default function ClinicWorkstationPage() {
         }}
         patientName={selectedPatient?.name}
         patientId={selectedPatient?.id}
+        patientEmail={(selectedPatient as unknown as Record<string, unknown>)?.email as string}
+        patientKey={selectedPatient?.id}
+        recordId={selectedPatient?.clinicRecordId}
+        recordNo={selectedPatient?.visitNo}
         doctorName={currentDoctorName}
         department={currentDept}
         initialRecordId={editingExamRecordId}
         mode={editingExamRecordId ? 'edit' : 'create'}
+        onSuccess={(record) => {
+          void autoSendExamRequestEmail(record);
+        }}
       />
 
       {/* 住院证弹窗 */}
@@ -4324,9 +4408,6 @@ export default function ClinicWorkstationPage() {
                 <div className="text-right">
                   <div className="text-2xl font-bold text-slate-800 tracking-widest print:text-xl">
                     门 诊 病 历
-                  </div>
-                  <div className="text-xs text-slate-500 mt-1">
-                    OUTPATIENT MEDICAL RECORD
                   </div>
                 </div>
               </div>
@@ -6203,12 +6284,12 @@ export default function ClinicWorkstationPage() {
                                >
                                  {doc.name}
                                 </span>
-                               <Image
-                                 src={getDoctorSignature(doc.name)}
-                                 alt={`${doc.name}签名`}
+                               <DoctorSignatureDisplay
+                                 doctorName={doc.name}
+                                 height={24}
                                  className="opacity-85 absolute right-0 bottom-0"
-                                 style={{ maxHeight: '24px', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent', zIndex: 1 }}
-                                />
+                                 fallbackText=""
+                               />
                              </span>
                            ))}
                          <Button

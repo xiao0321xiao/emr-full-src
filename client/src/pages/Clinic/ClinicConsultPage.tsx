@@ -3,14 +3,11 @@ import { useNavigate, useParams, Link } from 'react-router-dom';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
 import { exportA4PagedImages } from '@client/src/utils/export-a4-image';
-import {
-  printFromDom,
-  exportImageFromDom,
-} from '@client/src/utils/print-pipeline';
 import { createClinicRecord, updateClinicRecord, getClinicRecord, createHospitalCertificate, listHospitalCertificatesByClinic } from '@client/src/api/clinic';
 import type { CreateClinicRecordRequest, ClinicDiagnosisItem, ClinicPrescriptionItem } from '@shared/api.interface';
 import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
 import { getDoctorSignature, hasDoctorSignature } from '@client/src/utils/doctor-signature';
+import { DoctorSignatureDisplay } from '@client/src/components/DoctorSignature';
 import { Image } from '@client/src/components/ui/image';
 import {
   Popover,
@@ -275,6 +272,50 @@ type FieldKey =
   | 'auxiliaryExam'
   | 'nonDrugTreatment'
   | 'healthEducation';
+
+const SigImgWithWhiteFallback: React.FC<{ url: string; name: string; height: number }> = ({
+  url,
+  name,
+  height,
+}) => {
+  const [error, setError] = React.useState(false);
+  React.useEffect(() => {
+    setError(false);
+  }, [url]);
+  if (error || !url) {
+    return (
+      <span
+        style={{
+          fontFamily: "'Ma Shan Zheng','STKaiti','KaiTi','楷体',serif",
+          color: '#fff',
+          fontSize: `${height}px`,
+          lineHeight: 1,
+          display: 'inline-block',
+          verticalAlign: 'middle',
+          opacity: 0.9,
+        }}
+      >
+        {name}
+      </span>
+    );
+  }
+  return (
+    <img
+      src={url}
+      alt={`${name} 签名`}
+      style={{
+        height: `${height}px`,
+        width: 'auto',
+        objectFit: 'contain',
+        verticalAlign: 'middle',
+        display: 'inline-block',
+        filter: 'brightness(0) invert(1)',
+        background: 'transparent',
+      }}
+      onError={() => setError(true)}
+    />
+  );
+};
 
 const ClinicConsultPage = () => {
   const { doctors, refresh: refreshDoctors } = useDoctors();
@@ -601,7 +642,7 @@ const ClinicConsultPage = () => {
   const [isHistoryCertView, setIsHistoryCertView] = useState(false);
   const certPrintRef = useRef<HTMLDivElement>(null);
 
-   // 住院证导出图片：使用统一 print-pipeline
+   // 住院证导出图片：基于 html-to-image 生成高清 A4 图片并下载
   const handleExportCertImage = async (): Promise<void> => {
     const node = certPrintRef.current;
     if (!node) return;
@@ -610,14 +651,15 @@ const ClinicConsultPage = () => {
     try {
       const regNo = lastHospitalCert?.registrationNo || '';
       const baseName = regNo ? `住院证_${regNo}` : '住院证';
-      await exportImageFromDom(node, baseName);
+      await exportA4PagedImages(node, { fileName: baseName });
+      toast.success('图片已导出');
     } catch (e: unknown) {
       logger.error('住院证导出图片失败', e);
       toast.error('导出图片失败，请稍后重试');
     } finally {
       setCertExporting(false);
     }
-  };
+  };;
 
   const handleExportCertDocx = async (): Promise<void> => {
     if (!lastHospitalCert) return;
@@ -630,17 +672,96 @@ const ClinicConsultPage = () => {
     }
   };
 
-  // 打印住院证：使用统一 print-pipeline
-  const handlePrintCert = (): void => {
-    if (!certPrintRef.current) {
-      toast.error('住院证内容未加载，无法打印');
-      return;
-    }
-    const regNo = lastHospitalCert?.registrationNo || '';
-    const title = regNo ? `住院证-${regNo}` : '住院证';
-    printFromDom(certPrintRef.current, title);
-  };
+  // 新窗口打印住院证
+  const handlePrintCert = async (): Promise<void> => {
+    if (!lastHospitalCert) return;
+    try {
+      const HospitalCertificatePrintMod = await import('@client/src/components/HospitalCertificatePrint');
+      const { renderToStaticMarkup } = await import('react-dom/server');
+      // 将签名 URL 转为绝对路径（about:blank 新窗口中相对路径无法加载）
+      const printData: HospitalCertificate = { ...lastHospitalCert };
+      if (printData.doctorSignature && !printData.doctorSignature.startsWith('data:') && !printData.doctorSignature.startsWith('http')) {
+        printData.doctorSignature = new URL(printData.doctorSignature, window.location.href).href;
+      }
+      const html = renderToStaticMarkup(
+        <html>
+          <head>
+            <meta charSet="UTF-8" />
+            <title>住院证 - {lastHospitalCert.registrationNo}</title>
+            <style>{`
+              @page { size: A4; margin: 0; }
+              body { margin: 0; padding: 0; }
+              * { box-sizing: border-box; }
+            `}</style>
+          </head>
+          <body>
+            <HospitalCertificatePrintMod.default data={printData} stamped={certStamped} />
+          </body>
+        </html>
+      );
+      const printWin = window.open('', '_blank', 'width=900,height=700');
+      if (printWin) {
+        printWin.document.open();
+        printWin.document.write(`<!DOCTYPE html>${html}`);
+        printWin.document.close();
 
+        let hasPrinted = false;
+        const tryPrint = (): void => {
+          if (printWin.closed || hasPrinted) return;
+          try {
+            if (!printWin.document.body) return;
+          } catch (_e) {
+            return;
+          }
+          try {
+            printWin.focus();
+            printWin.print();
+            hasPrinted = true;
+          } catch (e) {
+            logger.warn('住院证打印窗口打印失败', e);
+          }
+        };
+
+        // 等所有图片加载完成再打印，避免签名图未加载就打印
+        const waitForImagesAndPrint = (): void => {
+          try {
+            const imgs = printWin.document.querySelectorAll('img');
+            let pending = imgs.length;
+            if (pending === 0) {
+              tryPrint();
+              return;
+            }
+            const done = (): void => {
+              pending -= 1;
+              if (pending <= 0) tryPrint();
+            };
+            imgs.forEach((img: HTMLImageElement) => {
+              if (img.complete) {
+                done();
+              } else {
+                img.addEventListener('load', done);
+                img.addEventListener('error', done);
+              }
+            });
+          } catch (_e) {
+            tryPrint();
+          }
+        };
+
+        printWin.onload = () => {
+          // 先等 100ms 让 CSS 排版稳定，再等图片
+          setTimeout(waitForImagesAndPrint, 100);
+        };
+        // 兜底：2 秒后强制打印
+        setTimeout(tryPrint, 2000);
+      } else {
+        toast.error('请允许弹出窗口以打印住院证');
+      }
+    } catch (err: unknown) {
+      logger.error('打印住院证失败', err);
+      toast.error('打印住院证失败');
+    }
+  };
   // 住院证预约科室ID（SearchableDeptSelect 选中时保存，用于科室名称回显）
   const [appointmentDeptId, setAppointmentDeptId] = useState('');
   const [applyDeptId, setApplyDeptId] = useState('');
@@ -3497,7 +3618,7 @@ const ClinicConsultPage = () => {
 
                   {auxExamSearch.trim() ? (
                     // 搜索模式：跨大类平铺结果
-                    <div className="flex-1 overflow-y-auto -mx-1 px-1">
+                    <div className="-mx-1 px-1">
                       {(() => {
                          const q = auxExamSearch.trim().toLowerCase();
                          const matches: { item: AuxExamItem; categoryName: string }[] = [];
@@ -3554,8 +3675,8 @@ const ClinicConsultPage = () => {
                     </div>
                   ) : (
                     // 普通模式：分类 tab
-                    <Tabs defaultValue={AUXILIARY_EXAM_CATEGORIES[0]?.key ?? 'lab'} className="flex-1 flex flex-col">
-                      <TabsList className="mb-3 bg-[#f7fafc] p-0 rounded-[2px] border border-[#e2e8f0] flex-shrink-0">
+                    <Tabs defaultValue={AUXILIARY_EXAM_CATEGORIES[0]?.key ?? 'lab'}>
+                      <TabsList className="mb-3 bg-[#f7fafc] p-0 rounded-[2px] border border-[#e2e8f0]">
                         {AUXILIARY_EXAM_CATEGORIES.map((cat) => (
                           <TabsTrigger
                             key={cat.key}
@@ -3567,9 +3688,9 @@ const ClinicConsultPage = () => {
                           </TabsTrigger>
                         ))}
                       </TabsList>
-                      <div className="flex-1 overflow-y-auto">
+                      <div>
                         {AUXILIARY_EXAM_CATEGORIES.map((cat) => (
-                          <TabsContent key={cat.key} value={cat.key} className="mt-0 h-full">
+                          <TabsContent key={cat.key} value={cat.key} className="mt-0">
                            <div className="space-y-1.5">
                               {cat.items.map((item: AuxExamItem) => {
                                 const state = auxExamDraft[item.key];
@@ -3875,7 +3996,7 @@ const ClinicConsultPage = () => {
                 />
 
                 {diagnosisQuery.trim() && diseaseResults.length > 0 ? (
-                   <div className="space-y-1 max-h-[58vh] overflow-y-auto border border-[#e2e8f0] rounded-[2px]">
+                   <div className="space-y-1 border border-[#e2e8f0] rounded-[2px]">
                     {diseaseResults.map((d) => {
                       const isIcd = d.source === 'icd10' || d.source === 'icd11';
                       const isCustom = d.source === 'custom';
@@ -3974,7 +4095,7 @@ const ClinicConsultPage = () => {
                       </TabsTrigger>
                     </TabsList>
 
-                    <TabsContent value="psych" className="mt-0 max-h-[58vh] overflow-y-auto">
+                    <TabsContent value="psych" className="mt-0">
                       <div className="space-y-0.5">
                         {DIAGNOSIS_CATEGORIES.map((cat) => {
                           const isExpanded = expandedDiagnosisCatKey === cat.key;
@@ -4035,7 +4156,7 @@ const ClinicConsultPage = () => {
                       </div>
                     </TabsContent>
 
-                    <TabsContent value="general" className="mt-0 max-h-[58vh] overflow-y-auto">
+                    <TabsContent value="general" className="mt-0">
                       <div className="space-y-0.5">
                         {generalDepartments.map((dept) => {
                           const isExpanded = expandedDiagnosisCatKey === dept.key;
@@ -4207,7 +4328,7 @@ const ClinicConsultPage = () => {
                 />
 
                 {drugQuery.trim() && drugResults.length > 0 ? (
-                  <div className="space-y-1 max-h-[58vh] overflow-y-auto border border-[#e2e8f0] rounded-[2px]">
+                  <div className="space-y-1 border border-[#e2e8f0] rounded-[2px]">
                     {drugResults.map((m) => (
                       <button
                         key={m.key}
@@ -4270,7 +4391,7 @@ const ClinicConsultPage = () => {
                       </TabsTrigger>
                     </TabsList>
 
-                    <TabsContent value="psych" className="mt-0 max-h-[58vh] overflow-y-auto">
+                    <TabsContent value="psych" className="mt-0">
                       <div className="space-y-0.5">
                         {medicationCategories.map((cat) => {
                           const isExpanded = expandedPsychDrugCatKey === cat.key;
@@ -4329,7 +4450,7 @@ const ClinicConsultPage = () => {
                       </div>
                     </TabsContent>
 
-                    <TabsContent value="general" className="mt-0 max-h-[58vh] overflow-y-auto">
+                    <TabsContent value="general" className="mt-0">
                       <div className="space-y-0.5">
                         {GENERAL_MED_CATEGORIES.map((catName) => {
                           const catMeds = GENERAL_MEDS_BY_CATEGORY[catName] ?? [];
@@ -5714,44 +5835,23 @@ const ClinicConsultPage = () => {
                       );
                     })}
                   </div>
-                  <div
-                    ref={virtualScrollRef}
-                    className="flex-1 overflow-y-auto px-5 py-3"
-                    onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
-                  >
-                    <div style={{ height: totalHeight, position: 'relative' }}>
-                      <div
-                        style={{
-                          position: 'absolute',
-                          top: topOffset,
-                          left: 0,
-                          right: 0,
-                        }}
-                      >
-                        {visibleRows.map((row, rowIdx) => (
-                          <div
-                            key={startIndex + rowIdx}
-                            className="flex flex-wrap gap-1.5"
-                            style={{ height: ROW_HEIGHT - ROW_GAP }}
+                  <div className="px-5 py-3">
+                    <div className="flex flex-wrap gap-1.5">
+                      {filtered.map((scale) => {
+                        const active = assessmentDraft.includes(scale.key);
+                        return (
+                          <button
+                            key={scale.key}
+                            type="button"
+                            onClick={() => toggleAssessmentScale(scale.key)}
+                            className={`${chipClassBase} ${active ? chipActive : chipInactive}`}
+                            style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                            title={scale.name}
                           >
-                            {row.scales.map((scale) => {
-                              const active = assessmentDraft.includes(scale.key);
-                              return (
-                                <button
-                                  key={scale.key}
-                                  type="button"
-                                  onClick={() => toggleAssessmentScale(scale.key)}
-                                  className={`${chipClassBase} ${active ? chipActive : chipInactive}`}
-                                  style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                                  title={scale.name}
-                                >
-                                  {scale.name}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        ))}
-                      </div>
+                            {scale.name}
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
                 </>
@@ -6265,14 +6365,13 @@ const ClinicConsultPage = () => {
                       allowCreate
                     />
                   </div>
-                   {getDoctorSignature(hospitalCertForm.prescribingDoctorName || displayDoctors[0] || profile.name || '') && (
+                   {(hospitalCertForm.prescribingDoctorName || displayDoctors[0] || profile.name || '') && (
                      <div style={{ minHeight: '36px', display: 'flex', alignItems: 'flex-end', overflow: 'visible' }}>
-                       <Image
-                         src={getDoctorSignature(hospitalCertForm.prescribingDoctorName || displayDoctors[0] || profile.name || '')}
-                         alt="签名"
-                         style={{ maxWidth: '100%', maxHeight: '36px', width: 'auto', height: 'auto', objectFit: 'contain', opacity: 0.85, backgroundColor: 'transparent' }}
+                       <DoctorSignatureDisplay
+                         doctorName={hospitalCertForm.prescribingDoctorName || displayDoctors[0] || profile.name || ''}
+                         height={28}
                        />
-                     </div>
+                      </div>
                    )}
                 </div>
               </div>
@@ -6423,7 +6522,7 @@ const ClinicConsultPage = () => {
                   data-no-export-padding
                   style={{
                     width: '210mm',
-                    padding: '18mm 20mm',
+                    padding: '20mm',
                     margin: '0 auto',
                     boxSizing: 'border-box',
                     background: '#fff',
@@ -6556,14 +6655,7 @@ const ClinicConsultPage = () => {
                          {name}
                        </span>
                        {showSig ? (
-                         <div className="relative">
-                           <Image
-                             src={sigUrl}
-                             alt={`${name} 签名`}
-                             className="h-6 w-auto object-contain"
-                             style={{ filter: 'brightness(0) invert(1)' }}
-                           />
-                         </div>
+                         <SigImgWithWhiteFallback url={sigUrl} name={name} height={24} />
                        ) : (
                          <span
                            className="text-white/40 text-xs border border-dashed border-white/30 px-2 py-0.5 rounded hover:border-white/60 hover:text-white/60 transition-colors"

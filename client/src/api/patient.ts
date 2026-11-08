@@ -9,6 +9,7 @@ import type {
   PatientReassignRequest,
   PatientReassignLog,
   MrNoGenerateResponse,
+  ProgressNoteDetail,
 } from '@shared/api.interface';
 
 export async function matchPatient(
@@ -127,6 +128,21 @@ export async function listReassignLogs(
     return response.data;
   } catch (error) {
     logger.error(`获取改绑日志失败 recordId=${recordId}`, error);
+    throw error;
+  }
+}
+
+export async function getProgressNoteDetail(
+  progressId: string
+): Promise<ProgressNoteDetail> {
+  try {
+    const response = await axiosForBackend({
+      url: `/api/patients/progress-note/${progressId}`,
+      method: 'GET',
+    });
+    return response.data;
+  } catch (error) {
+    logger.error(`获取病程记录详情失败 id=${progressId}`, error);
     throw error;
   }
 }

@@ -254,6 +254,10 @@ export interface PatientCreateRequest {
   inpatientNo?: string;
 }
 
+export interface UpdatePatientEmailRequest {
+  email: string;
+}
+
 export interface PatientHistoryItem {
   id: string;
   docId: string;
@@ -680,6 +684,7 @@ export interface ClinicPrescriptionItem {
 export interface ClinicRecord {
   id: string;
   recordNo: string;
+  patientKey?: string;
   patientName: string;
   gender: string;
   age: string;
@@ -722,10 +727,12 @@ export interface ClinicRecord {
 
 export interface CreateClinicRecordRequest {
   recordNo: string;
+  patientKey?: string;
   patientName: string;
   gender: string;
   age: string;
   phone: string;
+  email?: string;
   visitMethod?: string;
   cooperation?: string;
   occupation?: string;
@@ -757,10 +764,12 @@ export interface CreateClinicRecordRequest {
 }
 
 export interface UpdateClinicRecordRequest {
+  patientKey?: string;
   patientName?: string;
   gender?: string;
   age?: string;
   phone?: string;
+  email?: string;
   visitMethod?: string;
   cooperation?: string;
   occupation?: string;
@@ -825,6 +834,7 @@ export interface ClinicRecordListParams {
   page: number;
   pageSize: number;
   patientName?: string;
+  patientKey?: string;
   department?: string;
 }
 
@@ -986,6 +996,25 @@ export interface HisInpatientListResponse {
   total: number;
   page: number;
   pageSize: number;
+}
+
+export interface ProgressNoteDetail {
+  id: string;
+  noteType: string;
+  title: string;
+  content: string;
+  doctorName?: string;
+  noteTime: string;
+  createdAt: string;
+  updatedAt: string;
+  patientName: string;
+  gender?: string;
+  age?: string;
+  inpatientNo: string;
+  department?: string;
+  ward?: string;
+  bedNo?: string;
+  admissionDate?: string;
 }
 
 export interface UpdateHisInpatientDiagnosisRequest {
@@ -1900,6 +1929,8 @@ export interface PatientItem {
   status?: string;
   admissionDate?: string;
   createdAt?: string;
+  /** 关联文书数量 */
+  documentCount?: number;
 }
 
 export interface PatientListResponse {
@@ -1947,6 +1978,67 @@ export interface UpdatePatientRequest {
   patientType?: string;
   status?: string;
   admissionDate?: string;
+}
+
+/** 患者文书统计 */
+export interface PatientDocCountResponse {
+  clinicCount: number;
+  hospitalCount: number;
+  totalCount: number;
+}
+
+// ========== 邮件配置 ==========
+
+export interface SmtpConfigResponse {
+  smtpHost: string;
+  smtpPort: number;
+  smtpUser: string;
+  smtpFrom: string;
+  smtpFromName: string;
+  smtpSecure: boolean;
+  /** 授权码是否已设置（不返回明文） */
+  passwordSet: boolean;
+}
+
+export interface UpdateSmtpConfigRequest {
+  smtpHost: string;
+  smtpPort: number;
+  smtpUser: string;
+  /** 为空字符串表示不修改密码 */
+  smtpPass: string;
+  smtpFrom: string;
+  smtpFromName: string;
+  smtpSecure: boolean;
+}
+
+export interface TestEmailResponse {
+  success: boolean;
+  message: string;
+}
+
+// 旧版邮件配置类型（保留兼容）
+export interface EmailConfigResponse {
+  host: string;
+  port: number;
+  user: string;
+  fromName: string;
+  secure: boolean;
+  /** 授权码是否已设置（不返回明文） */
+  passwordSet: boolean;
+}
+
+export interface UpdateEmailConfigRequest {
+  host?: string;
+  port?: number;
+  user?: string;
+  /** 为空表示不修改密码 */
+  password?: string;
+  fromName?: string;
+  secure?: boolean;
+}
+
+export interface TestEmailRequest {
+  toEmail: string;
 }
 
 // ========== 邮件发送 ==========

@@ -1,5 +1,4 @@
 import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
-import type { Patient } from '@client/src/data/patients';
 import type {
   CreateClinicRecordRequest,
   UpdateClinicRecordRequest,
@@ -135,17 +134,4 @@ export async function getHospitalCertificate(
 ): Promise<import('@shared/api.interface').HospitalCertificate> {
   const res = await axiosForBackend.get(`/api/his/hospital-certificates/${id}`);
   return res.data;
-}
-
-export async function searchPatients(params: {
-  keyword: string;
-  page?: number;
-  pageSize?: number;
-}): Promise<Patient[]> {
-  try {
-    const res = await axiosForBackend.get('/api/clinic/patients/search', { params });
-    return (res.data?.items || []) as Patient[];
-  } catch {
-    return [];
-  }
 }

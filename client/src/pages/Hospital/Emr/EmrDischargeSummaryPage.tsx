@@ -10,7 +10,6 @@ import {
   Eye,
   User,
   Calendar,
-  FileText,
   Image as ImageIcon,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
@@ -24,7 +23,6 @@ import { printDocument } from './utils/print-utils';
 import {
   renderEmrSectionsHtml,
   EMR_SECTION_TITLE_CSS,
-  BilingualTitle,
   buildBilingualTitleHtml,
   SECTION_EN_MAP,
 } from './utils/section-titles';
@@ -39,6 +37,8 @@ import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { useEmrPatientSafe } from './EmrPatientContext';
 import {
   EmrSignatureBlock,
+  EmrDocumentHeader,
+  EmrA4Container,
   formatDateTime,
   getNowDateTimeString,
 } from './components/EmrDocumentHeader';
@@ -316,62 +316,32 @@ export default function EmrDischargeSummaryPage() {
         </CardHeader>
       </Card>
 
-      <Card>
-        <CardHeader className="pb-2 print:hidden">
-          <CardTitle className="text-base flex items-center gap-2">
-            <FileText className="w-4 h-4 text-emerald-600" />
-            出 院 小 结
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div data-print-content className="max-w-4xl mx-auto bg-white border border-slate-200 rounded-lg p-8 print:border-0 print:shadow-none">
-            {/* 打印抬头 */}
-            <div className="hidden print:block pb-3 mb-3 border-b-2 border-slate-800">
-              <div className="flex items-center justify-center gap-3 mb-3">
-                <Image src={nailongEmblem} alt="医院院徽" style={{ width: 56, height: 56, borderRadius: '50%', objectFit: 'cover', backgroundColor: 'transparent' }} />
-                <div style={{ width: 216 }}>
-                  <div style={{ fontSize: 26, fontWeight: 'bold', color: '#000', fontFamily: 'SimHei, 黑体, sans-serif', letterSpacing: '2px', lineHeight: 1.25, textAlign: 'justify', textAlignLast: 'justify', width: '100%' }}>奶龙国第一人民医院</div>
-                  <div
-                    style={{ fontSize: 12, color: '#333', marginTop: 3, fontFamily: 'Palatino, Palatino Linotype, Georgia, serif', fontStyle: 'italic', letterSpacing: '0.06em', lineHeight: 1.25, textAlign: 'justify', textAlignLast: 'justify', width: '100%' }}
-                  >
-                      THE FIRST PEOPLE&apos;S HOSPITAL OF NAILONG
-                   </div>
-                </div>
-              </div>
-                <div className="emr-patient-bar text-xs text-slate-700">
-                  <div className="emr-patient-row" style={{ gap: '12px' }}>
-                    <span>姓名：{patient?.name || ''}</span>
-                    <span>性别：{patient?.gender || ''}</span>
-                    <span>年龄：{patient?.age || ''}岁</span>
-                    <span>科室：{patient?.department || ''}</span>
-                    <span>入院：{formatDateTime(patient?.admissionDate)}</span>
-                    <span>出院：-</span>
-                  </div>
-                  <div className="emr-patient-row" style={{ justifyContent: 'flex-end', gap: '12px' }}>
-                    <span>{getPatientNoLabel(patient?.patientNo || '')}：{patient?.patientNo || ''}</span>
-                    <span>住院天数：-天</span>
-                  </div>
-                </div>
-            </div>
-            <BilingualTitle level={1} cn="出院小结" />
-            <div
-              className="text-sm text-slate-700 leading-relaxed font-sans"
-              style={{ fontFamily: 'SimSun, 宋体, serif' }}
-              dangerouslySetInnerHTML={{ __html: renderEmrSectionsHtml(content) }}
-            />
-            <EmrSignatureBlock
-              signingDoctor={signingDoctor}
-              signatureImgSrc={
-                signingDoctor
-                  ? getSignatureByName(signingDoctor, 'doctor')
-                  : undefined
-              }
-              dateValue={getNowDateTimeString()}
-              editable={!signingDoctor}
-            />
-          </div>
-        </CardContent>
-      </Card>
+      {/* 出院小结内容（A4 分页堆叠） */}
+      <EmrA4Container
+        pageHeader={<EmrDocumentHeader title="出院小结" patient={patient} />}
+      >
+        <div data-print-content>
+          <div
+            style={{
+              fontFamily: 'SimSun, 宋体, serif',
+              fontSize: '14px',
+              lineHeight: 1.8,
+              color: '#1a202c',
+            }}
+            dangerouslySetInnerHTML={{ __html: renderEmrSectionsHtml(content) }}
+          />
+          <EmrSignatureBlock
+            signingDoctor={signingDoctor}
+            signatureImgSrc={
+              signingDoctor
+                ? getSignatureByName(signingDoctor, 'doctor')
+                : undefined
+            }
+            dateValue={getNowDateTimeString()}
+            editable={!signingDoctor}
+          />
+        </div>
+      </EmrA4Container>
 
       {/* 编辑弹窗（A4 纸张样式） */}
       <A4DocumentDialog

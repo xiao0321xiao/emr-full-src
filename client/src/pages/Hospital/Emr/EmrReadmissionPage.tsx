@@ -642,8 +642,7 @@ export default function EmrReadmissionPage() {
         </CardHeader>
         <CardContent>
           <div data-print-content>
-            <EmrA4Container>
-              <EmrDocumentHeader title={pageTitle} patient={patient} />
+            <EmrA4Container pageHeader={<EmrDocumentHeader title={pageTitle} patient={patient} centered />}>
 
             {/* A4 预览中的既往入院史表格（预览/打印一致） */}
             {pastAdmissions.length > 0 && (

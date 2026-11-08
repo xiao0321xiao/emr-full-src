@@ -75,6 +75,7 @@ const formatDate = (dateStr?: string): string => {
 export interface ExamRequestPrintHandle {
   handlePrint: () => void;
   handleExportImage: () => Promise<void>;
+  getPrintElement: () => HTMLDivElement | null;
 }
 
 export const ExamRequestPrint = forwardRef<
@@ -101,6 +102,8 @@ export const ExamRequestPrint = forwardRef<
       const fileName = `${requestTypeName}-${request.patientName || request.id.slice(0, 8)}`;
       await exportImageFromDom(printRef.current, fileName);
     },
+
+    getPrintElement: () => printRef.current,
   }));
 
   return (
@@ -110,7 +113,7 @@ export const ExamRequestPrint = forwardRef<
       style={{
         width: '210mm',
         minHeight: '297mm',
-        padding: '20mm 18mm',
+        padding: '20mm',
         boxSizing: 'border-box',
         background: '#ffffff',
         color: '#000',
@@ -421,7 +424,7 @@ function buildPrintHtml(
     .exam-request-print {
       width: 210mm;
       min-height: 297mm;
-      padding: 20mm 18mm;
+      padding: 20mm;
       box-sizing: border-box;
       background: #fff;
     }

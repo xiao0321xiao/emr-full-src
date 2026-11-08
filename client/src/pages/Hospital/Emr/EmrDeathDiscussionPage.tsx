@@ -38,6 +38,7 @@ import {
   SECTION_EN_MAP,
 } from './utils/section-titles';
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
+import { EmrDocumentHeader, EmrA4Container } from './components/EmrDocumentHeader';
 
 interface DiscussionRecord {
   id: string;
@@ -501,11 +502,109 @@ img { max-width: 100%; }
       </A4DocumentDialog>
 
       {viewMode === 'view' ? (
-        <Card>
-          <CardContent className="p-8" style={{ minHeight: '800px' }}>
-            <div dangerouslySetInnerHTML={{ __html: buildPrintHtml().replace(/<!DOCTYPE html><html><head>[\s\S]*?<\/head><body>/, '').replace(/<\/body><\/html>$/, '') }} />
-          </CardContent>
-        </Card>
+        <div className="space-y-4">
+          {/* 顶部操作栏 */}
+          <div className="flex items-center justify-between bg-white border border-slate-200 rounded-lg px-4 py-3 shadow-sm print:hidden">
+            <div className="flex items-center gap-3">
+              <Button variant="outline" size="sm" onClick={() => setViewMode('edit')}>
+                <ArrowLeft className="w-4 h-4 mr-1" />
+                返回编辑
+              </Button>
+              <span className="text-sm text-slate-600">
+                死亡病例讨论记录 · 共 {records.length} 条
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button variant="outline" size="sm" onClick={handlePrint}>
+                <Printer className="w-4 h-4 mr-1" />
+                打印
+              </Button>
+              <Button variant="outline" size="sm" onClick={handleExportImage}>
+                <ImageIcon className="w-4 h-4 mr-1" />
+                导出图片
+              </Button>
+            </div>
+          </div>
+
+          {/* A4 分页堆叠内容 */}
+          <EmrA4Container
+            pageHeader={<EmrDocumentHeader title="死亡病例讨论记录" patient={patient} extraRightInfo={`共 ${records.length} 条死亡讨论记录`} />}
+          >
+            <div style={{ fontFamily: 'SimSun, 宋体, serif', fontSize: '14px', lineHeight: 1.8, color: '#1a202c' }}>
+              {records.length === 0 ? (
+                <div className="min-h-[300px] flex items-center justify-center text-slate-400 text-sm">
+                  暂无死亡病例讨论记录
+                </div>
+              ) : (
+                records.map((record: DiscussionRecord, idx: number) => {
+                  const isLast = idx === records.length - 1;
+                  return (
+                    <div
+                      key={record.id}
+                      style={{
+                        marginBottom: isLast ? '0' : '28px',
+                        paddingBottom: isLast ? '0' : '20px',
+                        borderBottom: isLast ? 'none' : '1px dashed #cbd5e1',
+                      }}
+                    >
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px 20px', marginBottom: '20px', fontSize: '13px', color: '#475569' }}>
+                        <div><span style={{ color: '#64748b' }}>讨论时间：</span>{record.date}</div>
+                        <div><span style={{ color: '#64748b' }}>讨论地点：</span>{record.location}</div>
+                        <div><span style={{ color: '#64748b' }}>主持人：</span>{record.chairman}</div>
+                        <div><span style={{ color: '#64748b' }}>参加人员：</span>{record.attendees}</div>
+                      </div>
+                      <div style={{ marginBottom: '16px' }}>
+                        <div style={{ fontWeight: 'bold', color: '#1e293b', marginBottom: '8px', fontSize: '15px' }}>病例摘要</div>
+                        <pre style={{ whiteSpace: 'pre-wrap', wordWrap: 'break-word', fontFamily: 'SimSun, 宋体, serif', fontSize: '14px', lineHeight: 1.8, color: '#1a202c', margin: 0 }}>
+                          {record.caseSummary}
+                        </pre>
+                      </div>
+                      <div style={{ marginBottom: '16px' }}>
+                        <div style={{ fontWeight: 'bold', color: '#1e293b', marginBottom: '8px', fontSize: '15px' }}>讨论意见</div>
+                        <pre style={{ whiteSpace: 'pre-wrap', wordWrap: 'break-word', fontFamily: 'SimSun, 宋体, serif', fontSize: '14px', lineHeight: 1.8, color: '#1a202c', margin: 0 }}>
+                          {record.opinions}
+                        </pre>
+                      </div>
+                      <div style={{ marginBottom: '16px' }}>
+                        <div style={{ fontWeight: 'bold', color: '#1e293b', marginBottom: '8px', fontSize: '15px' }}>死亡原因</div>
+                        <pre style={{ whiteSpace: 'pre-wrap', wordWrap: 'break-word', fontFamily: 'SimSun, 宋体, serif', fontSize: '14px', lineHeight: 1.8, color: '#991b1b', margin: 0 }}>
+                          {record.deathCause}
+                        </pre>
+                      </div>
+                      <div style={{ marginBottom: '16px' }}>
+                        <div style={{ fontWeight: 'bold', color: '#1e293b', marginBottom: '8px', fontSize: '15px' }}>总结</div>
+                        <pre style={{ whiteSpace: 'pre-wrap', wordWrap: 'break-word', fontFamily: 'SimSun, 宋体, serif', fontSize: '14px', lineHeight: 1.8, color: '#1a202c', margin: 0 }}>
+                          {record.conclusion}
+                        </pre>
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '12px' }}>
+                        <span style={{ fontSize: '13px', color: '#64748b' }}>主持人：{record.chairman}</span>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+              {signingDoctor && (
+                <div style={{ marginTop: '40px', paddingTop: '16px', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '10px' }}>
+                  <div style={{ display: 'flex', alignItems: 'flex-end', gap: '10px' }}>
+                    <span style={{ fontSize: '14px', color: '#475569', whiteSpace: 'nowrap' }}>主持人签名：</span>
+                    <span style={{ minWidth: '120px', paddingBottom: '4px', height: '44px', display: 'flex', justifyContent: 'flex-end', alignItems: 'flex-end', overflow: 'hidden' }}>
+                      <Image
+                        src={getSignatureByName(signingDoctor, 'doctor')}
+                        alt="主持人签名"
+                        style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent' }}
+                      />
+                    </span>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'flex-end', gap: '10px' }}>
+                    <span style={{ fontSize: '14px', color: '#475569', whiteSpace: 'nowrap' }}>日　　期：</span>
+                    <span style={{ minWidth: '120px', paddingBottom: '4px', fontSize: '14px', textAlign: 'right' }}>{new Date().toLocaleDateString('zh-CN')}</span>
+                  </div>
+                </div>
+              )}
+            </div>
+          </EmrA4Container>
+        </div>
       ) : (
         <>
       {records.length === 0 ? (

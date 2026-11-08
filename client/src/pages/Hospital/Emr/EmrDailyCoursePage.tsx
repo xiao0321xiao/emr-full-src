@@ -608,8 +608,10 @@ export default function EmrDailyCoursePage() {
 
       {/* A4 文档视图：表头 + 内容 */}
       {viewMode === 'a4' && (
-      <EmrA4Container className="print:hidden">
-        <EmrDocumentHeader title="日常病程记录" patient={patient} />
+      <EmrA4Container
+        className="print:hidden"
+        pageHeader={<EmrDocumentHeader title="日常病程记录" patient={patient} centered />}
+      >
         <div className="text-sm text-slate-800" style={{ fontFamily: 'SimSun, 宋体, serif', lineHeight: 1.7 }}>
           {notes.length === 0 ? (
             <p className="text-center text-slate-400 py-4">暂无病程记录</p>

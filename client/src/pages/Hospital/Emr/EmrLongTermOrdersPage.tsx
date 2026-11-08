@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { getDoctorSignature } from '@client/src/utils/doctor-signature';
+
 import { formatPatientLine, deriveWardFromDept } from '@client/src/utils/patient-info';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { toast } from 'sonner';
@@ -44,7 +44,7 @@ import { Label } from '@client/src/components/ui/label';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
 import { DRUG_SPEC_LIST } from '@client/src/data/drugs';
-import { Image } from '@client/src/components/ui/image';
+import { DoctorSignatureDisplay } from '@client/src/components/DoctorSignature';
 import { useMixedDrugSearch } from '@client/src/utils/drug-mixed-search';
 import OrderDialog, { type OrderFormData } from '@client/src/components/OrderDialog';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
@@ -730,13 +730,9 @@ export default function EmrLongTermOrdersPage() {
                         <td className="py-2 px-2 text-center align-top">
                           {order.doctorName ? (
                             <div>
-                              <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'flex-end', minHeight: '22px', overflow: 'hidden' }}>
-                                <Image
-                                  src={getDoctorSignature(order.doctorName)}
-                                  alt="医师签名"
-                                  style={{ height: '20px', width: 'auto', objectFit: 'contain', backgroundColor: 'transparent' }}
-                                />
-                              </div>
+                                <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'flex-end', minHeight: '22px', overflow: 'hidden' }}>
+                                  <DoctorSignatureDisplay doctorName={order.doctorName} height={20} />
+                                </div>
                               <div className="text-xs text-slate-600 mt-0.5">{order.doctorName}</div>
                             </div>
                           ) : '-'}
@@ -814,11 +810,7 @@ export default function EmrLongTermOrdersPage() {
             <div className="text-right">
               <div className="text-sm text-slate-600 mb-1">医师签名：</div>
                <div style={{ height: '40px', display: 'flex', justifyContent: 'center', alignItems: 'flex-end', overflow: 'hidden' }}>
-                 <Image
-                   src={getDoctorSignature('乐可')}
-                   alt="医师签名"
-                   style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent' }}
-                 />
+                 <DoctorSignatureDisplay doctorName="乐可" height={40} />
                </div>
               <div className="text-xs text-slate-500 mt-1">
                 {new Date().toLocaleDateString('zh-CN')}

@@ -20,8 +20,10 @@ import { type Patient } from '@client/src/data/patients';
 import { useEmrPatient } from './EmrPatientContext';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { printDocument } from './utils/print-utils';
+import { EmrDocumentHeader, EmrA4Container } from './components/EmrDocumentHeader';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import * as hisApi from '@client/src/api/his';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import '@client/src/components/a4-stacking.css';
@@ -374,77 +376,9 @@ const COURSE_RECORD_STYLES = `
     break-after: auto;
   }
 
-  /* ===== 页眉（湘雅二范本：左侧竖排院名+院徽，中间标题，右侧患者信息+页码） ===== */
+  /* ===== 页眉：使用统一 print-header 样式 ===== */
   .cr-header {
-    position: relative;
-    padding-left: 38px;
     margin-bottom: 14px;
-    padding-bottom: 10px;
-    border-bottom: 1.5px solid #334155;
-    min-height: 72px;
-  }
-  .cr-hospital-vertical {
-    position: absolute;
-    left: 0;
-    top: 0;
-    height: 100%;
-    display: flex;
-    align-items: flex-start;
-    gap: 4px;
-  }
-  .cr-emblem {
-    width: 56px;
-    height: 56px;
-    border-radius: 50%;
-    object-fit: cover;
-    flex-shrink: 0;
-    margin-top: 2px;
-  }
-  .cr-hospital-v-text {
-    display: flex;
-    flex-direction: row;
-    align-items: flex-start;
-    gap: 3px;
-  }
-  .cr-hv-cn {
-    writing-mode: vertical-rl;
-    -webkit-writing-mode: vertical-rl;
-    font-family: "SimHei", "微软雅黑", "Microsoft YaHei", sans-serif;
-    font-size: 15px;
-    font-weight: bold;
-    color: #1a365d;
-    letter-spacing: 3px;
-    line-height: 1.1;
-    text-orientation: upright;
-  }
-  .cr-hv-en {
-    writing-mode: vertical-rl;
-    -webkit-writing-mode: vertical-rl;
-    font-family: Georgia, "Times New Roman", serif;
-    font-size: 7.5px;
-    color: #475569;
-    letter-spacing: 1.5px;
-    text-orientation: upright;
-    line-height: 1.2;
-    white-space: nowrap;
-  }
-  .cr-doc-title {
-    font-family: "SimHei", "微软雅黑", "Microsoft YaHei", sans-serif;
-    font-size: 22px;
-    font-weight: bold;
-    color: #1e293b;
-    text-align: center;
-    letter-spacing: 0.15em;
-    margin: 4px 0 6px 0;
-    line-height: 1.3;
-  }
-  .cr-page-no {
-    position: absolute;
-    top: 0;
-    right: 0;
-    font-size: 12px;
-    color: #475569;
-    font-family: "SimSun", "宋体", serif;
   }
   .cr-patient-bar {
     display: flex;
@@ -456,7 +390,7 @@ const COURSE_RECORD_STYLES = `
     padding: 6px 8px;
     border-top: 1px solid #94a3b8;
     border-bottom: 1px solid #94a3b8;
-    margin-top: 10px;
+    margin-top: 6px;
     line-height: 1.6;
   }
   .cr-patient-bar span { white-space: nowrap; }
@@ -579,6 +513,9 @@ const COURSE_RECORD_STYLES = `
   }
 
   img { max-width: 100%; }
+
+  /* ===== 统一打印页眉样式 ===== */
+  ${PRINT_HEADER_CSS}
 `;
 
 /**
@@ -612,20 +549,20 @@ export function buildCourseRecordHtml(params: BuildCourseRecordHtmlParams): stri
 </head><body>
   <div class="cr-page">
     <!-- 页眉 -->
-    <div class="cr-header">
-      <div class="cr-hospital-vertical">
-        <img src="${emblemUrl}" class="cr-emblem" alt="院徽" />
-        <div class="cr-hospital-v-text">
-          <div class="cr-hv-cn">${escapeHtml(hospitalName)}</div>
-          <div class="cr-hv-en">${escapeHtml(hospitalEnName)}</div>
+    ${buildPrintHeaderHtml({
+      emblemUrl,
+      hospitalName,
+      hospitalEn: hospitalEnName,
+      title: '病程记录',
+      centered: true,
+      showDivider: false,
+      bottomInfoHtml: `
+        <div class="cr-patient-bar">
+          <span>${patientLineLeft}</span>
+          <span>${patientLineRight}</span>
         </div>
-      </div>
-      <div class="cr-doc-title">病程记录</div>
-      <div class="cr-patient-bar">
-        <span>${patientLineLeft}</span>
-        <span>${patientLineRight}</span>
-      </div>
-    </div>
+      `,
+    })}
 
     <!-- 正文 -->
     <div class="cr-body">
@@ -880,18 +817,23 @@ export default function CourseRecordPage() {
         </div>
       )}
 
-      {/* A4 预览区 — 使用同一套 buildCourseRecordHtml 渲染 */}
-      <div className="a4-canvas">
+      {/* A4 预览区 — 使用 EmrA4Container 堆叠 + 统一居中页眉 */}
+      <EmrA4Container
+        pageHeader={<EmrDocumentHeader title="病程记录" patient={patient} />}
+      >
         <div
           ref={viewContainerRef}
-          className="a4-paper cr-view-container"
-          style={{
-            padding: 0,
-            overflow: 'hidden',
-          }}
+          className="cr-view-container cr-hide-header"
+          style={{ width: '100%' }}
           dangerouslySetInnerHTML={{ __html: viewHtml }}
         />
-      </div>
+      </EmrA4Container>
+
+      <style>{`
+        .cr-hide-header .cr-header { display: none !important; }
+        .cr-hide-header .cr-page { padding: 0 !important; width: auto !important; min-height: auto !important; }
+        .cr-hide-header .cr-body { font-family: SimSun, 宋体, serif; font-size: 14px; line-height: 1.8; color: #1a202c; }
+      `}</style>
 
       {/* 编辑病程记录对话框 */}
       <Dialog open={editOpen} onOpenChange={(o) => !o && setEditOpen(false)}>

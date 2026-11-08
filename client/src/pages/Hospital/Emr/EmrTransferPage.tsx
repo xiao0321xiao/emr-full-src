@@ -9,9 +9,9 @@ import {
   User,
   FileText,
   Image as ImageIcon,
-  X,
   Eye,
   Edit3,
+  ArrowLeft,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -37,6 +37,7 @@ import {
   EMR_SECTION_TITLE_CSS,
   SECTION_EN_MAP,
 } from './utils/section-titles';
+import { EmrDocumentHeader, EmrA4Container } from './components/EmrDocumentHeader';
 
 interface TransferRecord {
   id: string;
@@ -63,6 +64,7 @@ export default function EmrTransferPage() {
   const [signingToDoctor, setSigningToDoctor] = useState('');
   const [patient, setPatient] = useEmrPatientSafe();
   const [viewMode, setViewMode] = useState(false);
+  const [selectedRecordId, setSelectedRecordId] = useState<string | null>(null);
 
   const patientInfoToPatient = (info: PatientInfo): Patient => ({
     id: info.id,
@@ -318,6 +320,25 @@ export default function EmrTransferPage() {
     `;
   };
 
+  const viewedRecords = selectedRecordId
+    ? records.filter((r) => r.id === selectedRecordId)
+    : records;
+
+  const handleViewAll = () => {
+    setSelectedRecordId(null);
+    setViewMode(true);
+  };
+
+  const handleViewRecord = (recordId: string) => {
+    setSelectedRecordId(recordId);
+    setViewMode(true);
+  };
+
+  const handleBackToList = () => {
+    setViewMode(false);
+    setSelectedRecordId(null);
+  };
+
   const handlePrint = () => {
     if (!patient) {
       toast.info('请先选择患者');
@@ -386,7 +407,7 @@ export default function EmrTransferPage() {
               placeholder="选择患者"
             />
           </div>
-          <Button variant="outline" onClick={() => setViewMode(true)}>
+          <Button variant="outline" onClick={handleViewAll}>
             <Eye className="w-4 h-4 mr-1" />
             查看
           </Button>
@@ -490,6 +511,8 @@ export default function EmrTransferPage() {
         </div>
       </A4DocumentDialog>
 
+      {!viewMode && (
+        <>
       {records.map((record) => (
         <Card key={record.id} className="overflow-hidden">
           <CardHeader className="py-3 px-4 bg-indigo-50/50 border-b border-slate-200">
@@ -543,8 +566,16 @@ export default function EmrTransferPage() {
                 </p>
               </div>
               <div className="flex justify-between mt-4 pt-3 border-t border-slate-100">
-                <div className="text-xs text-slate-400">转出医师：{record.fromDoctor}</div>
-                <div className="text-xs text-slate-400">转入医师：{record.toDoctor}</div>
+                <div className="flex items-center gap-2">
+                  <Button variant="ghost" size="sm" onClick={() => handleViewRecord(record.id)}>
+                    <Eye className="w-3.5 h-3.5 mr-1" />
+                    查看
+                  </Button>
+                </div>
+                <div className="flex gap-6">
+                  <div className="text-xs text-slate-400">转出医师：{record.fromDoctor}</div>
+                  <div className="text-xs text-slate-400">转入医师：{record.toDoctor}</div>
+                </div>
               </div>
             </div>
           </CardContent>
@@ -586,31 +617,95 @@ export default function EmrTransferPage() {
           />
         </CardContent>
       </Card>
+        </>
+      )}
 
-      {/* 查看模式 A4 弹窗 */}
+      {/* 查看模式：A4 分页堆叠 */}
       {viewMode && (
-        <A4DocumentDialog
-          open={viewMode}
-          onOpenChange={setViewMode}
-          title="转科记录 - 预览"
-          showToolbar={true}
-          printTitle="转科记录"
-          paperPadding="20mm 25mm"
-          showPageNumber={false}
-          showCloseButton={true}
-          footerActions={
-            <Button variant="default" onClick={() => setViewMode(false)}>
-              <X className="w-4 h-4 mr-1" />
-              关闭
-            </Button>
-          }
-        >
-          <div dangerouslySetInnerHTML={{
-            __html: buildPrintHtml()
-              .replace(/<!DOCTYPE html><html><head>[\s\S]*?<style>[\s\S]*?<\/style><\/head><body>/, '')
-              .replace(/<\/body><\/html>$/, '')
-          }} />
-        </A4DocumentDialog>
+        <div className="space-y-4">
+          {/* 顶部操作栏 */}
+          <div className="flex items-center justify-between bg-white border border-slate-200 rounded-lg px-4 py-3 shadow-sm">
+            <div className="flex items-center gap-3">
+              <Button variant="outline" size="sm" onClick={handleBackToList}>
+                <ArrowLeft className="w-4 h-4 mr-1" />
+                返回列表
+              </Button>
+              <span className="text-sm text-slate-600">
+                转科记录 · {selectedRecordId ? '单条查看' : `共 ${viewedRecords.length} 条`}
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button variant="outline" size="sm" onClick={handlePrint}>
+                <Printer className="w-4 h-4 mr-1" />
+                打印
+              </Button>
+              <Button variant="outline" size="sm" onClick={handleExportImage}>
+                <ImageIcon className="w-4 h-4 mr-1" />
+                导出图片
+              </Button>
+            </div>
+          </div>
+
+          {/* A4 分页堆叠内容 */}
+          <EmrA4Container
+            pageHeader={<EmrDocumentHeader title="转科记录" patient={patient} />}
+          >
+            <div style={{ fontFamily: 'SimSun, 宋体, serif', fontSize: '14px', lineHeight: 1.8, color: '#1a202c' }}>
+              {viewedRecords.length === 0 ? (
+                <div className="min-h-[300px] flex items-center justify-center text-slate-400 text-sm">
+                  暂无转科记录
+                </div>
+              ) : (
+                viewedRecords.map((record: TransferRecord, idx: number) => {
+                  const isLast = idx === viewedRecords.length - 1;
+                  return (
+                    <div
+                      key={record.id}
+                      style={{
+                        marginBottom: isLast ? '0' : '28px',
+                        paddingBottom: isLast ? '0' : '20px',
+                        borderBottom: isLast ? 'none' : '1px dashed #cbd5e1',
+                      }}
+                    >
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px 20px', fontSize: '13px', color: '#475569', marginBottom: '12px' }}>
+                        <div>第 {idx + 1} 次转科</div>
+                        <div>日期：{record.date}</div>
+                        <div>转出科室：{record.fromDept}</div>
+                        <div>转入科室：{record.toDept}</div>
+                        <div>转出医师：{record.fromDoctor}</div>
+                        <div>转入医师：{record.toDoctor}</div>
+                      </div>
+                      {record.admissionDiagnosis && (
+                        <div style={{ marginBottom: '12px' }}>
+                          <div style={{ fontWeight: 'bold', marginBottom: '4px' }}>入院诊断：</div>
+                          <div>{record.admissionDiagnosis}</div>
+                        </div>
+                      )}
+                      {record.reason && (
+                        <div style={{ marginBottom: '12px' }}>
+                          <div style={{ fontWeight: 'bold', marginBottom: '6px' }}>转科原因</div>
+                          <pre style={{ whiteSpace: 'pre-wrap', wordWrap: 'break-word', fontFamily: 'SimSun, 宋体, serif', fontSize: '14px', lineHeight: 1.8, color: '#1a202c', margin: '8px 0' }}>
+                            {record.reason}
+                          </pre>
+                        </div>
+                      )}
+                      <div style={{ marginBottom: '12px' }}>
+                        <div style={{ fontWeight: 'bold', marginBottom: '6px' }}>病情摘要</div>
+                        <pre style={{ whiteSpace: 'pre-wrap', wordWrap: 'break-word', fontFamily: 'SimSun, 宋体, serif', fontSize: '14px', lineHeight: 1.8, color: '#1a202c', margin: '8px 0' }}>
+                          {record.conditionSummary}
+                        </pre>
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '14px', fontSize: '13px', color: '#64748b' }}>
+                        <div>转出医师：{record.fromDoctor}</div>
+                        <div>转入医师：{record.toDoctor}</div>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </EmrA4Container>
+        </div>
       )}
     </div>
   );

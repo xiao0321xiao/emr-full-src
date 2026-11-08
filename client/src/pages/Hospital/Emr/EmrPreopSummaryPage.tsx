@@ -2,7 +2,6 @@ import { useState, useEffect } from 'react';
 import { formatPatientLine, getPatientNoLabel, deriveWardFromDept } from '@client/src/utils/patient-info';
 import { toast } from 'sonner';
 import {
-  FileText,
   User,
   BedDouble,
   Calendar,
@@ -23,11 +22,11 @@ import { printDocument } from './utils/print-utils';
 import {
   renderEmrSectionsHtml,
   EMR_SECTION_TITLE_CSS,
-  BilingualTitle,
   buildBilingualTitleHtml,
   SECTION_EN_MAP,
 } from './utils/section-titles';
 import { Image } from '@client/src/components/ui/image';
+import { EmrDocumentHeader, EmrA4Container } from './components/EmrDocumentHeader';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
@@ -337,74 +336,42 @@ export default function EmrPreopSummaryPage() {
         </CardHeader>
       </Card>
 
-      {/* 术前小结内容（A4 预览） */}
-      <Card>
-        <CardHeader className="pb-2 print:hidden">
-          <CardTitle className="text-base flex items-center gap-2">
-            <FileText className="w-4 h-4 text-blue-600" />
-            术 前 小 结
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div data-print-content className="max-w-4xl mx-auto bg-white border border-slate-200 rounded-lg p-8 print:border-0 print:shadow-none">
-            {/* 打印抬头 */}
-            <div className="hidden print:flex items-center justify-between pb-4 mb-4">
-              <div className="flex items-center gap-3">
-                <Image src={nailongEmblem} alt="医院院徽" style={{ width: '48px', height: '48px', borderRadius: '50%', objectFit: 'cover' }} />
-                <div>
-              <div className="text-3xl font-bold text-slate-900">奶龙国第一人民医院</div>
-                   <div
-                     className="text-xs text-slate-600 mt-0.5"
-                     style={{ letterSpacing: '0.22em', textAlign: 'justify', textAlignLast: 'justify', width: 'fit-content' }}
-                   >
-                      THE FIRST PEOPLE&apos;S HOSPITAL OF NAILONG
-                   </div>
-                </div>
-              </div>
-                <div className="emr-patient-bar text-left text-xs text-slate-600">
-                  <div className="emr-patient-row" style={{ justifyContent: 'flex-end', flexWrap: 'wrap', gap: '10px 18px' }}>
-                    <span className="inline-flex items-end gap-0.5"><span className="inline-block" style={{ width: '5em', textAlign: 'justify', textAlignLast: 'justify' }}>姓名</span><span className="inline-block border-b border-slate-500 px-1 text-slate-700 text-center" style={{ minWidth: 60 }}>{patient?.name || ''}</span></span>
-                    <span className="inline-flex items-end gap-0.5"><span className="inline-block" style={{ width: '5em', textAlign: 'justify', textAlignLast: 'justify' }}>性别</span><span className="inline-block border-b border-slate-500 px-1 text-slate-700 text-center" style={{ minWidth: 40 }}>{patient?.gender || ''}</span></span>
-                    <span className="inline-flex items-end gap-0.5"><span className="inline-block" style={{ width: '5em', textAlign: 'justify', textAlignLast: 'justify' }}>年龄</span><span className="inline-block border-b border-slate-500 px-1 text-slate-700 text-center" style={{ minWidth: 40 }}>{patient?.age || ''}岁</span></span>
-                    <span className="inline-flex items-end gap-0.5"><span className="inline-block" style={{ width: '5em', textAlign: 'justify', textAlignLast: 'justify' }}>科别</span><span className="inline-block border-b border-slate-500 px-1 text-slate-700 text-center" style={{ minWidth: 80 }}>{patient?.department || ''}</span></span>
-                  </div>
-                  <div className="emr-patient-row" style={{ justifyContent: 'flex-end', flexWrap: 'wrap', gap: '10px 18px' }}>
-                    <span className="inline-flex items-end gap-0.5"><span className="inline-block" style={{ width: '5em', textAlign: 'justify', textAlignLast: 'justify' }}>病区</span><span className="inline-block border-b border-slate-500 px-1 text-slate-700 text-center" style={{ minWidth: 80 }}>{patient?.ward || deriveWardFromDept(patient?.department || '') || ''}</span></span>
-                    <span className="inline-flex items-end gap-0.5"><span className="inline-block" style={{ width: '5em', textAlign: 'justify', textAlignLast: 'justify' }}>床号</span><span className="inline-block border-b border-slate-500 px-1 text-slate-700 text-center" style={{ minWidth: 40 }}>{patient?.bedNo || ''}</span></span>
-                    <span className="inline-flex items-end gap-0.5"><span className="inline-block" style={{ width: '5em', textAlign: 'justify', textAlignLast: 'justify' }}>{getPatientNoLabel(patient?.patientNo || '')}</span><span className="inline-block border-b border-slate-500 px-1 text-slate-700 text-center" style={{ minWidth: 100 }}>{patient?.patientNo || ''}</span></span>
-                    <span className="inline-flex items-end gap-0.5"><span className="inline-block" style={{ width: '5em', textAlign: 'justify', textAlignLast: 'justify' }}>入院日期</span><span className="inline-block border-b border-slate-500 px-1 text-slate-700 text-center" style={{ minWidth: 100 }}>{formatDateTime(patient?.admissionDate) || ''}</span></span>
-                  </div>
-                </div>
-            </div>
-            <BilingualTitle level={1} cn="术前小结" />
-            <div
-              className="text-sm text-slate-700 leading-relaxed font-sans"
-              style={{ fontFamily: 'SimSun, 宋体, serif' }}
-              dangerouslySetInnerHTML={{ __html: renderEmrSectionsHtml(content) }}
-            />
-            <div className="flex justify-end mt-8 pt-4 border-t border-slate-100">
-              <div className="text-right relative pr-4 pb-[30mm]">
-                <SignatureSelect
-                  role="doctor"
-                  value={signingDoctor || undefined}
-                  label="医师签名"
-                  editable
-                  variant="text"
-                  onSelect={(doc) => {
-                    setSigningDoctor(doc.name);
-                    toast.success('医师签名成功');
-                  }}
-                  onRevoke={() => {
-                    setSigningDoctor('');
-                    toast.info('已撤销医师签名');
-                  }}
-                />
-                <div className="text-sm text-slate-600 mt-2 relative z-10">2024-01-10 11:30</div>
-              </div>
+      {/* 术前小结内容（A4 分页堆叠） */}
+      <EmrA4Container
+        pageHeader={<EmrDocumentHeader title="术前小结" patient={patient} />}
+      >
+        <div data-print-content>
+          <div
+            style={{
+              fontFamily: 'SimSun, 宋体, serif',
+              fontSize: '14px',
+              lineHeight: 1.8,
+              color: '#1a202c',
+            }}
+            dangerouslySetInnerHTML={{ __html: renderEmrSectionsHtml(content) }}
+          />
+          <div className="flex justify-end mt-8 pt-4 border-t border-slate-100">
+            <div className="text-right relative pr-4 pb-[30mm]">
+              <SignatureSelect
+                role="doctor"
+                value={signingDoctor || undefined}
+                label="医师签名"
+                editable
+                variant="text"
+                onSelect={(doc) => {
+                  setSigningDoctor(doc.name);
+                  toast.success('医师签名成功');
+                }}
+                onRevoke={() => {
+                  setSigningDoctor('');
+                  toast.info('已撤销医师签名');
+                }}
+              />
+              <div className="text-sm text-slate-600 mt-2 relative z-10">2024-01-10 11:30</div>
             </div>
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </EmrA4Container>
 
       {/* 编辑弹窗（A4 纸张样式） */}
       <A4DocumentDialog

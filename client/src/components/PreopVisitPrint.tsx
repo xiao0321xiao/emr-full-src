@@ -102,7 +102,7 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
   const outerStyle: React.CSSProperties = {
     width: '210mm',
     minHeight: '297mm',
-    padding: '12mm 15mm',
+    padding: '20mm',
     background: '#fff',
     color: '#000',
     margin: '0 auto',

@@ -56,7 +56,8 @@ import { deleteHospitalCertificate } from '@client/src/api/his';
 import HospitalCertificatePrint from '@client/src/components/HospitalCertificatePrint';
 import { getAssessmentsByClinicRecordId } from '@client/src/api/index';
 import { useHisAuth } from '@client/src/contexts/HisAuthContext';
-import { getDoctorSignature, hasDoctorSignature } from '@client/src/utils/doctor-signature';
+import { hasDoctorSignature } from '@client/src/utils/doctor-signature';
+import { DoctorSignatureDisplay } from '@client/src/components/DoctorSignature';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import {
@@ -100,6 +101,7 @@ import type { PatientInfo } from '@client/src/services/patient-service';
 import { buildPrintHtml, printClinicRecord, exportClinicRecordImage } from '@client/src/utils/clinic-print';
 import '@client/src/components/a4-stacking.css';
 import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
+import ClinicRecordEditor from '@client/src/components/ClinicRecordEditor';
 import {
   DoctorSelect,
   DiagnosisSelect,
@@ -3601,25 +3603,7 @@ ${printScript}
                                             overflow: 'hidden',
                                           }}
                                         >
-                                           <Image
-                                             src={getDoctorSignature(name)}
-                                             alt={`${name} 签名`}
-                                             onError={(e) => {
-                                               (e.target as HTMLImageElement).style.display = 'none';
-                                             }}
-                                             style={{
-                                               maxHeight: '24px',
-                                               maxWidth: '120px',
-                                               width: 'auto',
-                                               height: 'auto',
-                                               objectFit: 'contain',
-                                               verticalAlign: 'middle',
-                                               backgroundColor: 'transparent',
-                                               border: 'none',
-                                               borderBottom: 'none',
-                                               pointerEvents: 'none',
-                                             }}
-                                           />
+                                           <DoctorSignatureDisplay doctorName={name} height={24} />
                                         </div>
                                       ) : (
                                         <span
@@ -4262,6 +4246,8 @@ ${printScript}
         paperPadding="20mm 20mm"
         showToolbar={true}
         printTitle={a4ViewType === 'cert' ? '住院证' : '门诊病历'}
+        showPageNumber={a4ViewType !== 'record'}
+        iframeA4Mode={a4ViewType === 'record' && !!detailRecord}
         onExportImage={
           a4ViewType === 'record' && detailRecord
             ? () => void handleExportImage(detailRecord)
@@ -4276,15 +4262,12 @@ ${printScript}
         ) : a4ViewType === 'cert' && viewingCert ? (
           <HospitalCertificatePrint data={viewingCert} embedded stamped={certViewStamped} />
         ) : detailRecord ? (
-          <iframe
-            title="门诊病历预览"
-            srcDoc={buildPrintHtml(detailRecord as unknown as Parameters<typeof buildPrintHtml>[0], detailAssessmentResults, signatureVisible)}
-            style={{
-              width: '100%',
-              minHeight: '1200px',
-              border: 'none',
-              display: 'block',
-            }}
+          <ClinicRecordEditor
+            value={detailRecord}
+            onChange={() => { /* 只读模式无操作 */ }}
+            showPatientHeader
+            readOnly
+            bareCanvas
           />
         ) : null}
       </A4DocumentDialog>

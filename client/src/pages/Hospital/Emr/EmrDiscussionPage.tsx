@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { formatPatientLine } from '@client/src/utils/patient-info';
 import { toast } from 'sonner';
 import {
@@ -12,6 +12,7 @@ import {
   X,
   Image as ImageIcon,
   Eye,
+  ArrowLeft,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -37,6 +38,7 @@ import {
   SECTION_EN_MAP,
 } from './utils/section-titles';
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
+import { EmrDocumentHeader, EmrA4Container } from './components/EmrDocumentHeader';
 
 interface DiscussionRecord {
   id: string;
@@ -63,7 +65,7 @@ export default function EmrDiscussionPage() {
   const [signingDoctor, setSigningDoctor] = useState('');
   const [patient, setPatient] = useEmrPatientSafe();
   const [viewMode, setViewMode] = useState(false);
-  const viewIframeRef = useRef<HTMLIFrameElement>(null);
+  const [selectedRecordId, setSelectedRecordId] = useState<string | null>(null);
 
   const STORAGE_KEY = 'emr_discussion';
 
@@ -333,15 +335,24 @@ export default function EmrDiscussionPage() {
     }, 1000);
   };
 
-  useEffect(() => {
-    if (!viewMode || !viewIframeRef.current) return;
-    const iframe = viewIframeRef.current;
-    const doc = iframe.contentDocument;
-    if (!doc) return;
-    doc.open();
-    doc.write(buildPrintHtml());
-    doc.close();
-  }, [viewMode, records, patient, hospitalName, hospitalEnName]);
+  const viewedRecords = selectedRecordId
+    ? records.filter((r) => r.id === selectedRecordId)
+    : records;
+
+  const handleViewAll = () => {
+    setSelectedRecordId(null);
+    setViewMode(true);
+  };
+
+  const handleViewRecord = (recordId: string) => {
+    setSelectedRecordId(recordId);
+    setViewMode(true);
+  };
+
+  const handleBackToList = () => {
+    setViewMode(false);
+    setSelectedRecordId(null);
+  };
 
   return (
     <div className="space-y-4">
@@ -363,7 +374,7 @@ export default function EmrDiscussionPage() {
               placeholder="选择患者"
             />
           </div>
-          <Button variant="outline" onClick={() => setViewMode(true)}>
+          <Button variant="outline" onClick={handleViewAll}>
             <Eye className="w-4 h-4 mr-1" />
             查看
           </Button>
@@ -587,6 +598,8 @@ export default function EmrDiscussionPage() {
         </div>
       </A4DocumentDialog>
 
+      {!viewMode && (
+        <>
       {records.map((record) => (
         <Card key={record.id} className="overflow-hidden">
           <CardHeader className="py-3 px-4 bg-amber-50/50 border-b border-slate-200">
@@ -647,7 +660,11 @@ export default function EmrDiscussionPage() {
                 </p>
               </div>
             </div>
-            <div className="flex justify-end items-end gap-3 mt-4 pt-3 border-t border-slate-100">
+            <div className="flex justify-end items-center gap-3 mt-4 pt-3 border-t border-slate-100">
+              <Button variant="ghost" size="sm" onClick={() => handleViewRecord(record.id)}>
+                <Eye className="w-3.5 h-3.5 mr-1" />
+                查看
+              </Button>
               <span className="text-xs text-slate-400">{record.signatureTime || record.date}</span>
               <div className="flex items-center gap-3 border-b border-slate-500 pb-0.5" style={{ minWidth: '200px' }}>
                 <span className="text-sm font-medium text-slate-700 flex-shrink-0">主持人：{record.chairman}</span>
@@ -686,36 +703,109 @@ export default function EmrDiscussionPage() {
           />
         </CardContent>
       </Card>
+        </>
+      )}
 
-      {/* 查看模式全屏 A4 文档 */}
+      {/* 查看模式：A4 分页堆叠 */}
       {viewMode && (
-        <div className="fixed inset-0 z-50 bg-slate-900/70 flex items-center justify-center p-6 overflow-auto">
-          <div className="relative w-full max-w-[840px]">
-            <div className="flex justify-between items-center mb-4">
-              <h3 className="text-white text-lg font-medium">A4 文档预览</h3>
-              <div className="flex items-center gap-2">
-                <Button variant="outline" size="sm" onClick={handlePrint}>
-                  <Printer className="w-4 h-4 mr-1" />
-                  打印
-                </Button>
-                <Button variant="outline" size="sm" onClick={handleExportImage}>
-                  <ImageIcon className="w-4 h-4 mr-1" />
-                  导出图片
-                </Button>
-                <Button variant="default" size="sm" onClick={() => setViewMode(false)}>
-                  <X className="w-4 h-4 mr-1" />
-                  关闭
-                </Button>
-              </div>
+        <div className="space-y-4">
+          {/* 顶部操作栏 */}
+          <div className="flex items-center justify-between bg-white border border-slate-200 rounded-lg px-4 py-3 shadow-sm">
+            <div className="flex items-center gap-3">
+              <Button variant="outline" size="sm" onClick={handleBackToList}>
+                <ArrowLeft className="w-4 h-4 mr-1" />
+                返回列表
+              </Button>
+              <span className="text-sm text-slate-600">
+                疑难病例讨论记录 · {selectedRecordId ? '单条查看' : `共 ${viewedRecords.length} 条`}
+              </span>
             </div>
-            <div className="bg-white rounded-lg shadow-2xl overflow-hidden" style={{ width: '794px', margin: '0 auto' }}>
-              <iframe
-                ref={viewIframeRef}
-                title="A4预览"
-                style={{ width: '100%', minHeight: '1123px', border: 'none', display: 'block' }}
-              />
+            <div className="flex items-center gap-2">
+              <Button variant="outline" size="sm" onClick={handlePrint}>
+                <Printer className="w-4 h-4 mr-1" />
+                打印
+              </Button>
+              <Button variant="outline" size="sm" onClick={handleExportImage}>
+                <ImageIcon className="w-4 h-4 mr-1" />
+                导出图片
+              </Button>
             </div>
           </div>
+
+          {/* A4 分页堆叠内容 */}
+          <EmrA4Container
+            pageHeader={<EmrDocumentHeader title="疑难病例讨论记录" patient={patient} />}
+          >
+            <div style={{ fontFamily: 'SimSun, 宋体, serif', fontSize: '14px', lineHeight: 1.8, color: '#1a202c' }}>
+              {viewedRecords.length === 0 ? (
+                <div className="min-h-[300px] flex items-center justify-center text-slate-400 text-sm">
+                  暂无疑难病例讨论记录
+                </div>
+              ) : (
+                viewedRecords.map((record: DiscussionRecord, idx: number) => {
+                  const sigUrl = getSignatureByName(record.chairman, 'doctor');
+                  const isLast = idx === viewedRecords.length - 1;
+                  return (
+                    <div
+                      key={record.id}
+                      style={{
+                        marginBottom: isLast ? '0' : '28px',
+                        paddingBottom: isLast ? '0' : '20px',
+                        borderBottom: isLast ? 'none' : '1px dashed #cbd5e1',
+                      }}
+                    >
+                      <div style={{ fontWeight: 'bold', marginBottom: '8px', fontSize: '15px', color: '#1e293b' }}>
+                        第 {idx + 1} 次讨论：{record.topic}
+                      </div>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px 20px', fontSize: '13px', color: '#475569', marginBottom: '12px' }}>
+                        <div>讨论时间：{record.date}</div>
+                        <div>讨论地点：{record.location}</div>
+                        <div>主持人：{record.chairman}</div>
+                        <div>参加人员：{record.attendees.join('、')}</div>
+                      </div>
+                      <div style={{ marginBottom: '14px' }}>
+                        <div style={{ fontWeight: 'bold', marginBottom: '6px' }}>病例摘要</div>
+                        <pre style={{ whiteSpace: 'pre-wrap', wordWrap: 'break-word', fontFamily: 'SimSun, 宋体, serif', fontSize: '14px', lineHeight: 1.8, color: '#1a202c', margin: '8px 0' }}>
+                          {record.caseSummary}
+                        </pre>
+                      </div>
+                      <div style={{ marginBottom: '14px' }}>
+                        <div style={{ fontWeight: 'bold', marginBottom: '6px' }}>讨论意见</div>
+                        <pre style={{ whiteSpace: 'pre-wrap', wordWrap: 'break-word', fontFamily: 'SimSun, 宋体, serif', fontSize: '14px', lineHeight: 1.8, color: '#1a202c', margin: '8px 0' }}>
+                          {record.opinions}
+                        </pre>
+                      </div>
+                      <div style={{ marginBottom: '14px' }}>
+                        <div style={{ fontWeight: 'bold', marginBottom: '6px' }}>总结意见</div>
+                        <pre style={{ whiteSpace: 'pre-wrap', wordWrap: 'break-word', fontFamily: 'SimSun, 宋体, serif', fontSize: '14px', lineHeight: 1.8, color: '#1a202c', margin: '8px 0' }}>
+                          {record.conclusion}
+                        </pre>
+                      </div>
+                      <div style={{ marginTop: '14px', display: 'flex', justifyContent: 'flex-end' }}>
+                        <div style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'stretch', minWidth: '240px' }}>
+                          <div style={{ display: 'flex', alignItems: 'flex-end', gap: '4px', minHeight: '28px' }}>
+                            <span style={{ width: '84px', flexShrink: 0, whiteSpace: 'nowrap', fontSize: '14px', color: '#1e293b', paddingBottom: '2px', textAlign: 'left' }}>主持人：</span>
+                            <span style={{ flex: 1, minWidth: '140px', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', gap: '6px', height: '28px', borderBottom: '1px solid #334155', paddingBottom: '2px' }}>
+                              <span style={{ fontSize: '13px', color: '#334155', paddingLeft: '4px', flexShrink: 0, whiteSpace: 'nowrap' }}>{record.chairman}</span>
+                              <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '90px', height: '28px', overflow: 'hidden', flexShrink: 0 }}>
+                                <Image src={sigUrl} alt="签名" className="w-full h-full object-contain" style={{ backgroundColor: 'transparent' }} />
+                              </span>
+                            </span>
+                          </div>
+                          <div style={{ display: 'flex', alignItems: 'flex-end', gap: '4px', marginTop: '6px' }}>
+                            <span style={{ width: '84px', flexShrink: 0, whiteSpace: 'nowrap', fontSize: '14px', color: '#1e293b', paddingBottom: '2px', textAlign: 'left' }}>日　　期：</span>
+                            <span style={{ flex: 1, minWidth: '140px', borderBottom: '1px solid #334155', padding: '0 4px', paddingBottom: '2px', fontSize: '14px', color: '#475569', textAlign: 'center' }}>
+                              {record.signatureTime || record.date}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </EmrA4Container>
         </div>
       )}
     </div>

@@ -1,20 +1,11 @@
 /**
  * localStorage 患者数据清洗工具
  *
- * 当 localStorage 里存的是旧 mock 数据（学习歌/ZY2206104954 等）时，
- * 加载时做一次校验——命中黑名单就清掉，确保页面不显示假患者。
+ * 基于通用规则检测 mock / 种子数据（id/编号含 mock/sample/test 等关键词），
+ * 不硬编码任何具体姓名。
  */
 
 import type { Patient } from '@client/src/data/patients';
-
-/** 已知 mock 患者姓名黑名单 */
-export const MOCK_NAME_BLOCKLIST = [
-  '学习歌',
-  '雷琪媛',
-  '李仁杰',
-  '学习哥',
-  '张某某',
-] as const;
 
 /** mock id / patientNo 关键词（含这些字样视为假数据） */
 const MOCK_ID_KEYWORDS = [
@@ -34,13 +25,7 @@ const MOCK_ID_KEYWORDS = [
 export function isMockPatient(p: Record<string, unknown> | null | undefined): boolean {
   if (!p) return false;
 
-  // 姓名命中黑名单
-  const name = String(p.name ?? '').trim();
-  if (name && (MOCK_NAME_BLOCKLIST as readonly string[]).includes(name)) {
-    return true;
-  }
-
-  // id 含 mock/sample/seed 等关键词
+  // id / 编号含 mock/sample/seed 等关键词
   const id = String(p.id ?? '').toLowerCase();
   const patientNo = String(p.patientNo ?? '').toLowerCase();
   const inpatientNo = String(p.inpatientNo ?? '').toLowerCase();
@@ -51,20 +36,6 @@ export function isMockPatient(p: Record<string, unknown> | null | undefined): bo
     if (patientNo.includes(kw)) return true;
     if (inpatientNo.includes(kw)) return true;
     if (outpatientNo.includes(kw)) return true;
-  }
-
-  // 已知种子住院号
-  const seedInpatientNos = ['ZY0978545449', 'ZY2206104954'];
-  if (inpatientNo && seedInpatientNos.includes(String(p.inpatientNo))) {
-    return true;
-  }
-  // 已知种子门诊号
-  const seedOutpatientNos = ['MZ20261025018', 'MZ202610242199'];
-  if (patientNo && seedOutpatientNos.includes(String(p.patientNo))) {
-    return true;
-  }
-  if (outpatientNo && seedOutpatientNos.includes(String(p.outpatientNo))) {
-    return true;
   }
 
   return false;
@@ -103,11 +74,11 @@ export function sanitizeStoredPatient(
 }
 
 /**
- * 只判断一个姓名是不是 mock（用于表单内单独校验姓名字段）
+ * 判断一个姓名是不是 mock
+ * 纯通用逻辑：空姓名视为非 mock，不硬编码任何具体姓名。
  */
-export function isMockName(name: string | undefined | null): boolean {
-  if (!name) return false;
-  return (MOCK_NAME_BLOCKLIST as readonly string[]).includes(name.trim());
+export function isMockName(_name: string | undefined | null): boolean {
+  return false;
 }
 
 /**
@@ -129,33 +100,11 @@ export function sanitizeConsentFormPatient<T extends Record<string, unknown>>(fo
 
   let isMock = false;
 
-  if (name && (MOCK_NAME_BLOCKLIST as readonly string[]).includes(name)) {
-    isMock = true;
-  }
-
-  if (!isMock) {
-    for (const kw of MOCK_ID_KEYWORDS) {
-      if (id.includes(kw) || patientNo.toLowerCase().includes(kw) ||
-          inpatientNo.includes(kw) || outpatientNo.includes(kw)) {
-        isMock = true;
-        break;
-      }
-    }
-  }
-
-  if (!isMock) {
-    const seedInpatientNos = ['ZY0978545449', 'ZY2206104954'];
-    const seedOutpatientNos = ['MZ20261025018', 'MZ202610242199'];
-    if (inpatientNo && seedInpatientNos.some((no) => patientNo === no || inpatientNo === no.toLowerCase())) {
+  for (const kw of MOCK_ID_KEYWORDS) {
+    if (id.includes(kw) || patientNo.toLowerCase().includes(kw) ||
+        inpatientNo.includes(kw) || outpatientNo.includes(kw)) {
       isMock = true;
-    }
-    if (!isMock && (outpatientNo || patientNo)) {
-      for (const no of seedOutpatientNos) {
-        if (patientNo === no || outpatientNo === no.toLowerCase()) {
-          isMock = true;
-          break;
-        }
-      }
+      break;
     }
   }
 

@@ -2093,7 +2093,8 @@ export default function AdmissionPage() {
             <PatientSelect
               value={patientSearchValue}
               onChange={handlePatientSelectChange}
-              items={allPatients}
+              allowCreate={true}
+              patientType="all"
               placeholder="搜索患者姓名/病历号"
             />
           </div>

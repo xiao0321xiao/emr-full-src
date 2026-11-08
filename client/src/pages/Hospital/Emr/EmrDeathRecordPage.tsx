@@ -19,7 +19,7 @@ import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
 import { Input } from '@client/src/components/ui/input';
 import { Textarea } from '@client/src/components/ui/textarea';
-import { Tabs, TabsList, TabsTrigger, TabsContent } from '@client/src/components/ui/tabs';
+import { Tabs, TabsList, TabsTrigger } from '@client/src/components/ui/tabs';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
 import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
 import PatientSelect from '@client/src/components/PatientSelect';
@@ -29,15 +29,15 @@ import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import { useEmrPatientSafe } from './EmrPatientContext';
-import { formatDateTime } from './components/EmrDocumentHeader';
+
 import { printDocument } from './utils/print-utils';
 import {
   renderEmrSectionsHtml,
   EMR_SECTION_TITLE_CSS,
-  BilingualTitle,
   buildBilingualTitleHtml,
   SECTION_EN_MAP,
 } from './utils/section-titles';
+import { EmrDocumentHeader, EmrA4Container, formatDateTime } from './components/EmrDocumentHeader';
 
 const HOSPITAL_NAME = '奶龙国第一人民医院';
 const HOSPITAL_EN = "NAILONGGUO FIRST PEOPLE'S HOSPITAL";
@@ -429,101 +429,110 @@ export default function EmrDeathRecordPage() {
         </CardHeader>
       </Card>
 
-      <Card className="overflow-hidden">
-        <div className="border-b border-slate-200 bg-white">
-          <Tabs value={activeTab} onValueChange={setActiveTab}>
-            <TabsList className="gap-1 bg-transparent h-auto py-0 px-4">
-              <TabsTrigger
-                value="record"
-                className="data-[state=active]:bg-transparent data-[state=active]:text-blue-600 data-[state=active]:border-b-2 data-[state=active]:border-blue-600 data-[state=active]:shadow-none rounded-none h-10"
-              >
-                <FileText className="w-4 h-4 mr-1" />
-                死亡记录
-              </TabsTrigger>
-              <TabsTrigger
-                value="discussion"
-                className="data-[state=active]:bg-transparent data-[state=active]:text-blue-600 data-[state=active]:border-b-2 data-[state=active]:border-blue-600 data-[state=active]:shadow-none rounded-none h-10"
-              >
-                <MessageSquare className="w-4 h-4 mr-1" />
-                死亡讨论
-              </TabsTrigger>
-            </TabsList>
-          </Tabs>
-        </div>
-        <CardContent className="py-5">
-          {activeTab === 'record' && (
-            <div className="max-w-4xl mx-auto bg-white border border-slate-200 rounded-lg p-8">
-              <BilingualTitle level={1} cn="死亡记录" />
-              {recordContent ? (
-                <div
-                  className="text-sm text-slate-700 leading-relaxed font-sans"
-                  style={{ fontFamily: 'SimSun, 宋体, serif' }}
-                  dangerouslySetInnerHTML={{ __html: renderEmrSectionsHtml(recordContent) }}
-                />
-              ) : (
-                <div className="min-h-[400px] flex items-center justify-center text-slate-400 text-sm">
-                  暂无死亡记录，请点击"编辑"填写
-                </div>
-              )}
-              <div className="flex justify-end mt-8 pt-4 border-t border-slate-100">
-                <div>
-                   <SignatureSelect
-                     role="doctor"
-                     value={signingDoctor || undefined}
-                     label="医师签名"
-                     editable
-                     variant="text"
-                     onSelect={(doc) => {
-                       setSigningDoctor(doc.name);
-                       toast.success('签名成功');
-                     }}
-                     onRevoke={() => {
-                       setSigningDoctor('');
-                       toast.info('已撤销签名');
-                     }}
-                   />
-                </div>
-              </div>
-            </div>
-          )}
+      {/* Tabs 导航条（放在 A4 纸外上方灰底区域） */}
+      <div className="bg-white border border-slate-200 rounded-lg">
+        <Tabs value={activeTab} onValueChange={setActiveTab}>
+          <TabsList className="gap-1 bg-transparent h-auto py-0 px-4">
+            <TabsTrigger
+              value="record"
+              className="data-[state=active]:bg-transparent data-[state=active]:text-blue-600 data-[state=active]:border-b-2 data-[state=active]:border-blue-600 data-[state=active]:shadow-none rounded-none h-10"
+            >
+              <FileText className="w-4 h-4 mr-1" />
+              死亡记录
+            </TabsTrigger>
+            <TabsTrigger
+              value="discussion"
+              className="data-[state=active]:bg-transparent data-[state=active]:text-blue-600 data-[state=active]:border-b-2 data-[state=active]:border-blue-600 data-[state=active]:shadow-none rounded-none h-10"
+            >
+              <MessageSquare className="w-4 h-4 mr-1" />
+              死亡讨论
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
+      </div>
 
-          {activeTab === 'discussion' && (
-            <div className="max-w-4xl mx-auto bg-white border border-slate-200 rounded-lg p-8">
-              <BilingualTitle level={1} cn="死亡病例讨论记录" />
-              {discussionContent ? (
-                <div
-                  className="text-sm text-slate-700 leading-relaxed font-sans"
-                  style={{ fontFamily: 'SimSun, 宋体, serif' }}
-                  dangerouslySetInnerHTML={{ __html: renderEmrSectionsHtml(discussionContent) }}
-                />
-              ) : (
-                <div className="min-h-[400px] flex items-center justify-center text-slate-400 text-sm">
-                  暂无死亡讨论记录，请点击"编辑"填写
-                </div>
-              )}
-              <div className="flex justify-end mt-8 pt-4 border-t border-slate-100">
-                <div>
-                   <SignatureSelect
-                     role="doctor"
-                     value={hostDoctorName || undefined}
-                     label="主持人签名"
-                     editable
-                     variant="text"
-                     onSelect={(doc) => {
-                       setHostDoctorName(doc.name);
-                       toast.success('签名成功');
-                     }}
-                     onRevoke={() => {
-                       setHostDoctorName('');
-                       toast.info('已撤销签名');
-                     }}
-                   />
-                </div>
-              </div>
+      {/* Tab 内容（A4 分页堆叠） */}
+      {activeTab === 'record' && (
+        <EmrA4Container
+          pageHeader={<EmrDocumentHeader title="死亡记录" patient={patient} />}
+        >
+          {recordContent ? (
+            <div
+              style={{
+                fontFamily: 'SimSun, 宋体, serif',
+                fontSize: '14px',
+                lineHeight: 1.8,
+                color: '#1a202c',
+              }}
+              dangerouslySetInnerHTML={{ __html: renderEmrSectionsHtml(recordContent) }}
+            />
+          ) : (
+            <div className="min-h-[400px] flex items-center justify-center text-slate-400 text-sm">
+              暂无死亡记录，请点击"编辑"填写
             </div>
           )}
-        </CardContent>
-      </Card>
+          <div className="flex justify-end mt-8 pt-4 border-t border-slate-100">
+            <div>
+               <SignatureSelect
+                 role="doctor"
+                 value={signingDoctor || undefined}
+                 label="医师签名"
+                 editable
+                 variant="text"
+                 onSelect={(doc) => {
+                   setSigningDoctor(doc.name);
+                   toast.success('签名成功');
+                 }}
+                 onRevoke={() => {
+                   setSigningDoctor('');
+                   toast.info('已撤销签名');
+                 }}
+               />
+            </div>
+          </div>
+        </EmrA4Container>
+      )}
+
+      {activeTab === 'discussion' && (
+        <EmrA4Container
+          pageHeader={<EmrDocumentHeader title="死亡病例讨论记录" patient={patient} />}
+        >
+          {discussionContent ? (
+            <div
+              style={{
+                fontFamily: 'SimSun, 宋体, serif',
+                fontSize: '14px',
+                lineHeight: 1.8,
+                color: '#1a202c',
+              }}
+              dangerouslySetInnerHTML={{ __html: renderEmrSectionsHtml(discussionContent) }}
+            />
+          ) : (
+            <div className="min-h-[400px] flex items-center justify-center text-slate-400 text-sm">
+              暂无死亡讨论记录，请点击"编辑"填写
+            </div>
+          )}
+          <div className="flex justify-end mt-8 pt-4 border-t border-slate-100">
+            <div>
+               <SignatureSelect
+                 role="doctor"
+                 value={hostDoctorName || undefined}
+                 label="主持人签名"
+                 editable
+                 variant="text"
+                 onSelect={(doc) => {
+                   setHostDoctorName(doc.name);
+                   toast.success('签名成功');
+                 }}
+                 onRevoke={() => {
+                   setHostDoctorName('');
+                   toast.info('已撤销签名');
+                 }}
+               />
+            </div>
+          </div>
+        </EmrA4Container>
+      )}
 
       {/* A4 查看弹窗 */}
       {viewMode && (

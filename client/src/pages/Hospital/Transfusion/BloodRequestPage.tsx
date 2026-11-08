@@ -31,6 +31,7 @@ import type { PatientInfo } from '@client/src/services/patient-service';
 import type { Doctor } from '@client/src/data/doctors';
 import { EXTRA_DEPARTMENTS } from '@client/src/data/departments-extra';
 import { Badge } from '@client/src/components/ui/badge';
+import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import {
   Table,
   TableHeader,
@@ -498,14 +499,8 @@ export default function BloodRequestPage() {
 <style>
   @page { size: A4; margin: 0; }
   body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; margin: 0; padding: 0; }
-  .print-page { width: 210mm; padding: 20mm 18mm; box-sizing: border-box; background: #fff; page-break-after: always; }
-  .print-header { display: flex; align-items: center; justify-content: space-between; border-bottom: 2px solid #000; padding-bottom: 10px; margin-bottom: 16px; }
-  .header-left { display: flex; align-items: center; gap: 10px; }
-  .print-emblem { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; }
-  .hospital-name { font-size: 16px; font-weight: bold; letter-spacing: 2px; }
-  .header-right { font-size: 12px; color: #333; text-align: right; }
-  .print-title { font-size: 22px; font-weight: bold; text-align: center; letter-spacing: 6px; margin: 12px 0 4px; }
-  .print-subtitle { text-align: justify; text-align-last: justify; font-size: 11px; color: #555; letter-spacing: 1.5px; margin-bottom: 18px; font-family: "Palatino", "Palatino Linotype", Georgia, "Times New Roman", serif; font-style: italic; width: 100%; display: block; padding-left: 2px; }
+  .print-page { width: 210mm; padding: 20mm; box-sizing: border-box; background: #fff; page-break-after: always; }
+  ${PRINT_HEADER_CSS}
   .info-table { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
   .info-table td { border: 1px solid #cbd5e1; padding: 6px 8px; font-size: 14px; }
   .info-label { width: 90px; background: #fafafa; text-align: center; font-weight: bold; }
@@ -519,17 +514,14 @@ export default function BloodRequestPage() {
   .footer-date { margin-top: 20px; text-align: right; font-size: 14px; }
 </style></head><body>
   <div class="print-page">
-    <div class="print-header">
-      <div class="header-left">
-        <img src="${emblemUrl}" class="print-emblem" alt="院徽" />
-        <div class="hospital-name">奶龙国第一人民医院</div>
-      </div>
-      <div class="header-right">
-        <div>申请单号：${r.requestNo || ''}</div>
-      </div>
-    </div>
-    <div class="print-title">${title}</div>
-    <div class="print-subtitle">${titleEn}</div>
+    ${buildPrintHeaderHtml({
+      emblemUrl,
+      hospitalName: '奶龙国第一人民医院',
+      hospitalEn: "NAILONGGUO FIRST PEOPLE'S HOSPITAL",
+      title,
+      titleEn,
+      rightContentHtml: `<div>申请单号：${r.requestNo || ''}</div>`,
+    })}
 
     <table class="info-table">
       <tr>

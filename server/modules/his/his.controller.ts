@@ -366,6 +366,16 @@ class CreateClinicRecordDto implements CreateClinicRecordRequest {
     @IsString()
     @IsOptional()
     @MaxLength(20)
+    patientNo!: string;
+
+    @IsString()
+    @IsOptional()
+    @MaxLength(100)
+    email!: string;
+
+    @IsString()
+    @IsOptional()
+     @MaxLength(20)
     status!: string;
   }
 
@@ -2645,6 +2655,16 @@ export class HisController {
     await this.hisService.getCurrentUser(token);
     await this.hisService.deletePatient(id);
     return { success: true };
+  }
+
+  @Get('patients/:id/document-count')
+  async getPatientDocCount(
+    @Req() req: Request,
+    @Param('id') id: string,
+  ): Promise<import('@shared/api.interface').PatientDocCountResponse> {
+    const token = req.headers['x-his-token'] as string || req.headers['authorization']?.replace('Bearer ', '') || '';
+    await this.hisService.getCurrentUser(token);
+    return this.hisService.getPatientDocCount(id);
   }
 
   // ========== 入院申请 ==========

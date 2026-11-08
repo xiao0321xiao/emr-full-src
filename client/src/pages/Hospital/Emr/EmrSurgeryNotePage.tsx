@@ -38,11 +38,12 @@ import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { useEmrPatientSafe } from './EmrPatientContext';
 import {
   EmrSignatureBlock,
+  EmrDocumentHeader,
+  EmrA4Container,
   formatDateTime,
   getNowDateTimeString,
 } from './components/EmrDocumentHeader';
 import {
-  BilingualTitle,
   buildBilingualTitleHtml,
   EMR_SECTION_TITLE_CSS,
   SECTION_EN_MAP,
@@ -456,20 +457,33 @@ ${EMR_SECTION_TITLE_CSS}
         </CardHeader>
       </Card>
 
-      {/* 手术记录内容 */}
-      <Card>
-        <CardHeader className="pb-2 print:hidden">
-          <CardTitle className="text-base flex items-center gap-2">
-            <Scissors className="w-4 h-4 text-red-600" />
-            手 术 记 录
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="max-w-4xl mx-auto bg-white border border-slate-200 rounded-lg p-8" style={{ minHeight: '800px' }}>
-            <div dangerouslySetInnerHTML={{ __html: buildPrintHtml().replace(/<!DOCTYPE html><html><head>[\s\S]*?<\/head><body>/, '').replace(/<\/body><\/html>$/, '') }} />
-          </div>
-        </CardContent>
-      </Card>
+      {/* 手术记录内容（A4 分页堆叠） */}
+      <EmrA4Container
+        pageHeader={<EmrDocumentHeader title="手术记录" patient={patient} />}
+      >
+        <pre
+          style={{
+            whiteSpace: 'pre-wrap',
+            wordWrap: 'break-word',
+            fontFamily: 'SimSun, 宋体, serif',
+            fontSize: '14px',
+            lineHeight: 1.8,
+            color: '#1a202c',
+            margin: 0,
+          }}
+        >{content}</pre>
+        <EmrSignatureBlock
+          signingDoctor={signingDoctor}
+          signatureImgSrc={
+            signingDoctor
+              ? getSignatureByName(signingDoctor, 'doctor')
+              : undefined
+          }
+          signLabel="术者签名"
+          dateValue={getNowDateTimeString()}
+          editable={false}
+        />
+      </EmrA4Container>
 
       {/* 打印专用DOM */}
       <div id="print-content" className="hidden">
@@ -546,7 +560,7 @@ ${EMR_SECTION_TITLE_CSS}
             width: 100%;
             min-height: 100vh;
             background: #fff !important;
-            padding: 20mm 18mm;
+            padding: 20mm;
             box-sizing: border-box;
             font-family: "SimSun", "宋体", "SimHei", Georgia, serif;
             color: #1a202c;

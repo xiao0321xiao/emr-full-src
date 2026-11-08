@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { getDoctorSignature } from '@client/src/utils/doctor-signature';
+
 import {
   useParams,
   useSearchParams,
@@ -28,7 +28,7 @@ import type {
   GetAssessmentResponse,
   PublicSettingsResponse,
 } from '@shared/api.interface';
-import { Image } from '@client/src/components/ui/image';
+import { DoctorSignatureDisplay } from '@client/src/components/DoctorSignature';
 
 const formatDate = (dateStr: string): string => {
   const d = new Date(dateStr);
@@ -542,7 +542,6 @@ const TaskReportPage: React.FC = () => {
   }, [userName, testDateTime]);
 
   const [viewMode, setViewMode] = useState(false);
-  const [sigError, setSigError] = useState(false);
 
   // 设置加载中：显示 loading 而非报告内容
   if (settingsLoading) {
@@ -1437,16 +1436,7 @@ const TaskReportPage: React.FC = () => {
                 <span style={{ fontSize: '14px', lineHeight: 1.2, whiteSpace: 'nowrap', flexShrink: 0, alignSelf: 'flex-end', marginBottom: '4px' }}>主试人：</span>
                 <span style={{ flex: 1, minWidth: 0 }} />
                  <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', minWidth: 0 }}>
-                   {sigError ? (
-                     <span style={{ fontFamily: "'Ma Shan Zheng', 'KaiTi', '楷体', cursive", fontSize: '22px', fontWeight: 'bold', color: '#1a202c' }}>乐可</span>
-                   ) : (
-                     <Image
-                       src={getDoctorSignature('乐可')}
-                       alt="签名"
-                       style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent', display: 'block' }}
-                       onError={() => setSigError(true)}
-                     />
-                   )}
+                   <DoctorSignatureDisplay doctorName="乐可" height={32} />
                  </div>
               </div>
               <div style={{ marginTop: '12px' }}>报告日期：{formatDateTime(new Date().toISOString())}</div>

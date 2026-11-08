@@ -71,6 +71,8 @@ import { useDocTabsSafe } from './DocTabsContext';
 import '@client/src/components/a4-stacking.css';
 import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { EmrDocumentHeader } from './components/EmrDocumentHeader';
+import { PagedA4Container } from '@client/src/components/PagedA4Container';
 import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
@@ -89,6 +91,7 @@ import {
   getPatientHistoryByKey,
   getDocTypeCodeByDocName,
   generateMrNoSafe,
+  getProgressNoteDetail,
   type DocRecord,
   type PatientHistoryItem,
   type PatientHistoryGroups,
@@ -96,7 +99,10 @@ import {
 } from '@client/src/utils/doc-storage';
 import type { PatientHistoryItem as PatientHistoryItemShared } from '@shared/api.interface';
 import { QC_DOC_STATUS_LABELS } from '@shared/api.interface';
-import { SECTION_EN_MAP, fitEnTitleWidth } from './utils/section-titles';
+import { SECTION_EN_MAP, fitEnTitleWidth, EMR_SECTION_TITLE_CSS } from './utils/section-titles';
+import { buildEmrDocPrintHtml } from './utils/print-templates';
+import { SIGNATURE_BLOCK_CSS } from '@client/src/components/signature-block/SignatureBlock';
+import { getPatientNoLabel } from '@client/src/utils/patient-info';
 import { buildViewDocumentHtml } from './utils/doc-view-html';
 
 const STATUS_LABELS: Record<DocRecord['status'], string> = {
@@ -779,13 +785,14 @@ export default function DocFormPage() {
     leke: false,
     past: false,
   });
-  // patientKey 模式下的 5 个大分组折叠状态
-  const [collapsedBigGroups, setCollapsedBigGroups] = useState<Record<string, boolean>>({
-    inpatient: false,
-    outpatient: false,
-    consent: false,
-    application: false,
-    report: false,
+  // patientKey 模式下按 docCategory 分组的折叠状态
+  const [collapsedCategoryGroups, setCollapsedCategoryGroups] = useState<Record<string, boolean>>({
+    '住院文书': false,
+    '门诊文书': false,
+    '知情同意书': false,
+    '申请单据': false,
+    '量表报告': false,
+    '其他': false,
   });
   // 历史面板：选中文书 id（用于右侧 A4 预览）
   const [selectedHistoryId, setSelectedHistoryId] = useState<string | null>(null);
@@ -1906,43 +1913,58 @@ export default function DocFormPage() {
     past: '既往住院',
   };
 
-  // patientKey 模式下的 5 个大分组
-  const BIG_GROUP_ORDER = ['inpatient', 'outpatient', 'consent', 'application', 'report'] as const;
-  type BigGroupKey = (typeof BIG_GROUP_ORDER)[number];
-  const BIG_GROUP_LABELS: Record<BigGroupKey, string> = {
-    inpatient: '住院文书',
-    outpatient: '门诊/急诊',
-    consent: '知情同意',
-    application: '申请单',
-    report: '报告/记录',
+  // patientKey 模式下按 docCategory 分组，分组顺序固定
+  const CATEGORY_ORDER = [
+    '住院文书',
+    '门诊文书',
+    '知情同意书',
+    '申请单据',
+    '量表报告',
+    '其他',
+  ] as const;
+  type CategoryKey = (typeof CATEGORY_ORDER)[number];
+  const CATEGORY_LABELS: Record<CategoryKey, string> = {
+    '住院文书': '住院文书',
+    '门诊文书': '门诊文书',
+    '知情同意书': '知情同意书',
+    '申请单据': '申请单据',
+    '量表报告': '量表报告',
+    '其他': '其他',
   };
 
   // 判断是否为 patientKey 模式（后端聚合数据）
   const isPatientKeyMode = patientKeyHistory.length > 0;
 
   // 当前使用的分组键和标签（根据模式动态切换）
-  const activeGroupOrder = isPatientKeyMode ? BIG_GROUP_ORDER : GROUP_ORDER;
+  const activeGroupOrder = isPatientKeyMode
+    ? CATEGORY_ORDER.map((c) => c as string)
+    : GROUP_ORDER.map((t) => t as string);
   const activeGroupLabels = isPatientKeyMode
-    ? (BIG_GROUP_LABELS as Record<string, string>)
+    ? (CATEGORY_LABELS as Record<string, string>)
     : (GROUP_LABELS as Record<string, string>);
 
   /**
-   * 根据 docCategory 映射到 5 个大分组之一
+   * 根据 docCategory 归一化到固定分组
    */
-  function mapCategoryToBigGroup(docCategory: string, docName: string): BigGroupKey {
-    const cat = docCategory || '';
-    const name = docName || '';
-    const combined = cat + name;
-    // 含"同意" → consent（优先级最高）
-    if (/同意/.test(combined)) return 'consent';
-    // 含"门诊"或"急诊" → outpatient
-    if (/门诊|急诊/.test(combined)) return 'outpatient';
-    // 含"申请"或"手术"或"麻醉"或"会诊" → application
-    if (/申请|手术|麻醉|会诊/.test(combined)) return 'application';
-    // 含"住院"且不含"住院证" → inpatient
-    if (/住院/.test(combined) && !/住院证/.test(combined)) return 'inpatient';
-    // 其余 → report
-    return 'report';
+  function normalizeCategory(docCategory: string, docName: string): string {
+    const cat = docCategory?.trim() || '';
+    const name = docName?.trim() || '';
+    if (!cat && !name) return '其他';
+    // 精确匹配优先级最高
+    if (CATEGORY_ORDER.includes(cat as CategoryKey)) return cat;
+    // 模糊匹配
+    if (/住院/.test(cat) && !/住院证/.test(cat)) return '住院文书';
+    if (/门诊|急诊/.test(cat)) return '门诊文书';
+    if (/同意/.test(cat)) return '知情同意书';
+    if (/申请|手术|麻醉|会诊/.test(cat)) return '申请单据';
+    if (/量表|评估|报告/.test(cat)) return '量表报告';
+    // 从名称推断
+    if (/同意书|知情同意/.test(name)) return '知情同意书';
+    if (/申请单/.test(name)) return '申请单据';
+    if (/门诊|急诊/.test(name)) return '门诊文书';
+    if (/量表|评估/.test(name)) return '量表报告';
+    if (/住院/.test(name) && !/住院证/.test(name)) return '住院文书';
+    return '其他';
   }
 
   // 扩展的历史项类型（带 groupKey）
@@ -1994,7 +2016,7 @@ export default function DocFormPage() {
           // keep original
         }
 
-        const groupKey = mapCategoryToBigGroup(item.docCategory, item.docName);
+        const groupKey = normalizeCategory(item.docCategory, item.docName);
 
         all.push({
           id: item.id,
@@ -2095,9 +2117,9 @@ export default function DocFormPage() {
   useEffect(() => {
     if (historySearch.trim()) {
       if (isPatientKeyMode) {
-        setCollapsedBigGroups((prev) => {
+        setCollapsedCategoryGroups((prev) => {
           const next = { ...prev };
-          for (const key of BIG_GROUP_ORDER) {
+          for (const key of CATEGORY_ORDER) {
             if (groupedHistory[key] && groupedHistory[key].length > 0) {
               next[key] = false;
             }
@@ -2129,7 +2151,89 @@ export default function DocFormPage() {
     const item = allHistoryFlat.find((h) => h.id === selectedHistoryId);
     if (!item) return;
 
-    // patientKey 模式下的项：异步加载详情并渲染 A4
+    // 病程记录：id 以 progress- 开头，调用病程详情并渲染 A4
+    if (item.id.startsWith('progress-')) {
+      let cancelled = false;
+      setHistoryPreviewLoading(true);
+      setHistoryPreviewError('');
+      setHistoryPreviewHtml('');
+      setHistoryPreviewDoc(null);
+      setHistoryIframeHeight(1123);
+
+      getProgressNoteDetail(item.id)
+        .then((detail) => {
+          if (cancelled || !detail) {
+            if (!cancelled) setHistoryPreviewError('加载失败，暂无病程详情');
+            return;
+          }
+          const emblemUrl = new URL(nailongEmblem, window.location.href).href;
+          const titleEn: string = SECTION_EN_MAP[detail.title] || '';
+          const patientNoLabel: string = getPatientNoLabel(detail.inpatientNo);
+          const bodyHtml: string = `<div style="white-space:pre-wrap;font-family:SimSun,'宋体',serif;line-height:1.9;font-size:14px;">${detail.content || ''}</div>`;
+
+          const bodyInner = buildEmrDocPrintHtml({
+            emblemUrl,
+            hospitalName: '乐康医院',
+            hospitalEn: 'LEKANG HOSPITAL',
+            title: detail.title || '病程记录',
+            titleEn,
+            patientName: detail.patientName || '',
+            gender: detail.gender || '',
+            age: detail.age || '',
+            department: detail.department || '',
+            ward: detail.ward || '',
+            bedNo: detail.bedNo || '',
+            patientNo: detail.inpatientNo || '',
+            patientNoLabel,
+            admissionDate: detail.admissionDate || '',
+            bodyHtml,
+            doctorName: detail.doctorName || '',
+            signDate: detail.noteTime || '',
+          });
+          const html: string = `
+            <!DOCTYPE html>
+            <html><head><meta charset="utf-8"/>
+            <style>
+              ${PRINT_HEADER_CSS}
+              ${EMR_SECTION_TITLE_CSS}
+              ${SIGNATURE_BLOCK_CSS}
+              * { box-sizing: border-box; margin: 0; padding: 0; }
+              html, body { background: #fff; }
+              body { padding: 20mm; font-family: SimSun, '宋体', serif; font-size: 14px; color: #1a202c; line-height: 1.8; }
+              .print-letterhead {
+                position: relative;
+                padding-bottom: 0 !important;
+                margin-bottom: 0 !important;
+                border-bottom: 1.5px solid #334155;
+              }
+              .print-header { margin-bottom: 0 !important; }
+              .print-header-divider { margin-bottom: 0 !important; }
+              .print-body { font-size: 14px; line-height: 1.9; color: #1a202c; margin-top: 14px; }
+              .print-pre {
+                font-family: "SimSun", "宋体", "SimHei", Georgia, serif;
+                font-size: 14px;
+                line-height: 1.9;
+                color: #1a202c;
+                margin: 6px 0;
+              }
+            </style>
+            </head><body>${bodyInner}</body></html>
+          `;
+          setHistoryPreviewHtml(html);
+        })
+        .catch((err) => {
+          if (cancelled) return;
+          logger.error('加载病程记录详情失败', err);
+          setHistoryPreviewError('加载失败，请稍后重试');
+        })
+        .finally(() => {
+          if (!cancelled) setHistoryPreviewLoading(false);
+        });
+
+      return () => { cancelled = true; };
+    }
+
+    // patientKey 模式下的 doc_records 类文书：异步加载详情并渲染 A4
     if (item.isPatientKeyMode && item.docId) {
       let cancelled = false;
       setHistoryPreviewLoading(true);
@@ -3041,20 +3145,17 @@ export default function DocFormPage() {
           </div>
         ) : (
         <div className="a4-canvas flex-1 min-h-0 print:overflow-visible print:p-0">
-        <div
-          ref={printRef}
-          data-print-content
-          className="a4-paper paper-page mx-auto"
-          style={{
-            fontFamily: '"SimSun", "宋体", serif',
-            width: '210mm',
-            minHeight: '297mm',
-            padding: '48px 52px',
-            fontSize: '14px',
-            lineHeight: '1.8',
-            color: '#000',
-          }}
-        >
+        <div ref={printRef} data-print-content>
+          <PagedA4Container
+            bareMode
+            pageHeader={
+              <EmrDocumentHeader
+                title={template.name}
+                patient={contextPatient}
+              />
+            }
+          >
+            <div style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '14px', lineHeight: '1.8', color: '#000' }}>
           {template.id === 54 && (
             <Badge variant="destructive" className="absolute top-6 right-6 text-base px-3 py-1 font-bold">麻</Badge>
           )}
@@ -3067,23 +3168,6 @@ export default function DocFormPage() {
               {record.formData.psychotropicCategory?.includes('第一类') ? '精一' : '精二'}
             </Badge>
           )}
-          <HospitalHeader
-            hospitalName={hospitalName}
-            hospitalEnName={hospitalEnName}
-            title={template.name}
-            titleColor={template.id === 54 ? '#b91c1c' : template.id === 55 ? '#be185d' : '#000'}
-            showPatientInfo={template.id !== 9}
-            patientInfo={{
-              department: String(record.formData.department || record.formData.dept || ''),
-              ward: String(record.formData.ward || ''),
-              bedNo: String(record.formData.bedNo || ''),
-              inpatientNo: String(record.formData.inpatientNo || record.formData.patientNo || ''),
-              patientName: record.patientName || String(record.formData.patientName || ''),
-              gender: String(record.formData.gender || ''),
-              age: String(record.formData.age || ''),
-              admissionDate: String(record.formData.admissionDate || record.formData.visitDate || ''),
-            }}
-          />
               {template.id === 54 && (
                 <div className="text-red-600 font-medium text-center" style={{ fontSize: '12px', marginTop: '4px' }}>
                   麻醉药品专用处方 处方编号：{record.formData.prescriptionNo || '____________'}
@@ -3203,6 +3287,8 @@ export default function DocFormPage() {
                 </span>
               </div>
             </div>
+            </div>
+          </PagedA4Container>
         </div>
         </div>
         )}
@@ -3333,12 +3419,12 @@ export default function DocFormPage() {
             type="button"
             onClick={() => {
               if (isPatientKeyMode) {
-                const allCollapsed = BIG_GROUP_ORDER.every((k) => collapsedBigGroups[k]);
-                const next: Record<string, boolean> = { ...collapsedBigGroups };
-                for (const k of BIG_GROUP_ORDER) {
+                const allCollapsed = CATEGORY_ORDER.every((k) => collapsedCategoryGroups[k]);
+                const next: Record<string, boolean> = { ...collapsedCategoryGroups };
+                for (const k of CATEGORY_ORDER) {
                   next[k] = !allCollapsed;
                 }
-                setCollapsedBigGroups(next);
+                setCollapsedCategoryGroups(next);
               } else {
                 const allCollapsed = GROUP_ORDER.every((t) => collapsedGroups[t]);
                 const next: Record<HistoryDocType, boolean> = { ...collapsedGroups };
@@ -3351,12 +3437,12 @@ export default function DocFormPage() {
             className="h-8 px-2 text-xs text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded flex-shrink-0"
             title={
               isPatientKeyMode
-                ? BIG_GROUP_ORDER.every((k) => collapsedBigGroups[k]) ? '全部展开' : '全部折叠'
+                ? CATEGORY_ORDER.every((k) => collapsedCategoryGroups[k]) ? '全部展开' : '全部折叠'
                 : GROUP_ORDER.every((t) => collapsedGroups[t]) ? '全部展开' : '全部折叠'
             }
           >
             {isPatientKeyMode
-              ? BIG_GROUP_ORDER.every((k) => collapsedBigGroups[k]) ? '全部展开' : '全部折叠'
+              ? CATEGORY_ORDER.every((k) => collapsedCategoryGroups[k]) ? '全部展开' : '全部折叠'
               : GROUP_ORDER.every((t) => collapsedGroups[t]) ? '全部展开' : '全部折叠'
             }
           </button>
@@ -3381,11 +3467,11 @@ export default function DocFormPage() {
                 const groupItems = groupedHistory[gKey] || [];
                 if (groupItems.length === 0) return null;
                 const isCollapsed = isPatientKeyMode
-                  ? collapsedBigGroups[gKey] ?? false
+                  ? collapsedCategoryGroups[gKey] ?? false
                   : collapsedGroups[gKey as HistoryDocType] ?? false;
                 const toggleCollapsed = (): void => {
                   if (isPatientKeyMode) {
-                    setCollapsedBigGroups((prev) => ({
+                    setCollapsedCategoryGroups((prev) => ({
                       ...prev,
                       [gKey]: !prev[gKey],
                     }));
@@ -3478,7 +3564,7 @@ export default function DocFormPage() {
 
         {/* 选中文书的预览区 */}
         {selectedHistoryItem && (
-          <div className="border-t border-slate-200 flex flex-col flex-1 min-h-0 bg-slate-100">
+          <div className="border-t border-slate-200 flex flex-col bg-slate-100 flex-shrink-0">
             {/* 预览头部 */}
             <div className="flex items-center justify-between px-3 py-2 bg-white border-b border-slate-200 flex-shrink-0">
               <div className="flex-1 min-w-0">
@@ -3495,7 +3581,7 @@ export default function DocFormPage() {
               </button>
             </div>
             {/* 预览内容区 */}
-            <div className="flex-1 min-h-0 overflow-y-auto p-3">
+            <div className="overflow-visible p-3">
               {historyPreviewLoading ? (
                 <div className="text-xs text-slate-400 text-center py-10">加载中...</div>
               ) : historyPreviewError ? (

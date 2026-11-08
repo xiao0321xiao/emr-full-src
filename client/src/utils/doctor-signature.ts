@@ -67,9 +67,22 @@ export function getDoctorHandwrittenSignature(
 }
 
 /**
+ * 生成楷体姓名兜底 HTML 片段（字符串形式，用于 document.write 等场景）
+ * - 字体：Ma Shan Zheng → STKaiti → KaiTi → 楷体 → serif 降级
+ * - 颜色：#1a202c（主文字色）
+ */
+export function getSignatureFallbackHtml(
+  name: string,
+  heightPx = 28,
+): string {
+  return `<span style="font-family:'Ma Shan Zheng','STKaiti','KaiTi','楷体',serif;color:#1a202c;font-size:${heightPx}px;line-height:1;display:inline-block;vertical-align:middle;">${name}</span>`;
+}
+
+/**
  * 构建签名图 HTML 片段（用于打印 document.write 的场景）
  * - 样式：height: 28px; width: auto; 保持原始比例
  * - 无签名图时返回手写体姓名兜底 span
+ * - onerror 时隐藏图片并插入楷体姓名兜底（不出现破图）
  */
 export function buildSignatureImgHtml(
   sigUrl: string,
@@ -78,8 +91,11 @@ export function buildSignatureImgHtml(
 ): string {
   const { className = '', alt = '', heightPx = 28 } = options;
   const altText = alt || `${name}签名`;
+  const fallbackSpan = getSignatureFallbackHtml(name, heightPx);
   if (!sigUrl) {
-    return `<span style="font-family:cursive;font-style:italic;color:#666;font-size:${heightPx}px;line-height:1;">${name}</span>`;
+    return fallbackSpan;
   }
-  return `<img src="${sigUrl}" alt="${altText}" class="${className}" style="height:${heightPx}px;width:auto;object-fit:contain;background:transparent;display:inline-block;vertical-align:middle;" />`;
+  // 注意：onerror 内联字符串需转义引号，且 fallback 样式与 getSignatureFallbackHtml 保持一致
+  const onErrorFallback = `<span style='font-family:"Ma Shan Zheng","STKaiti","KaiTi","楷体",serif;color:#1a202c;font-size:${heightPx}px;line-height:1;display:inline-block;vertical-align:middle;'>${name}</span>`;
+  return `<img src="${sigUrl}" alt="${altText}" class="${className}" style="height:${heightPx}px;width:auto;object-fit:contain;background:transparent;display:inline-block;vertical-align:middle;" onerror="this.style.display='none';this.insertAdjacentHTML('afterend',${JSON.stringify(onErrorFallback)});" />`;
 }

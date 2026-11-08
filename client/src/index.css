@@ -23,7 +23,7 @@
   background: #fff;
   width: 210mm;
   min-height: 297mm;
-  padding: 20mm 15mm;
+  padding: 20mm;
   margin: 0 auto;
   box-shadow: 0 2px 10px rgba(0,0,0,0.1);
   box-sizing: border-box;
@@ -343,6 +343,13 @@ textarea {
   /* 5. 标题栏裁掉可能溢出的角标 */
   .report-scale-header {
     overflow: hidden !important;
+  }
+
+  /* 6. 虚线、装饰分割线统一转为实线 */
+  [class*="dashed-border"],
+  [class*="dotted-border"],
+  [style*="dashed"] {
+    border-style: solid !important;
   }
 
   /* ========== JS物理分页打印样式 ========== */

@@ -41,6 +41,7 @@ import {
 } from '@client/src/components/signature-stamp-block';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { A4DocumentDialog } from '@client/src/components/A4DocumentDialog';
+import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import { formatDateTime } from '@client/src/utils/date-time';
 
 import { Badge } from '@client/src/components/ui/badge';
@@ -1093,12 +1094,6 @@ export default function SurgeryRequestPage() {
     const emblemUrl = new URL(nailongEmblem, window.location.href).href;
     const sealUrl = new URL(hospitalSeal, window.location.href).href;
 
-    const CN_FONT_SIZE = 36;
-    const EN_FONT_SIZE = 12;
-    const EMBLEM_SIZE = Math.round(CN_FONT_SIZE * 1.28);
-    const HOSPITAL_CN = '奶龙国第一人民医院';
-    const HOSPITAL_EN = "NAILONGGUO FIRST PEOPLE'S HOSPITAL";
-
     const surgeonSigUrl = getSignatureByName(r.surgeonName || '', 'doctor');
     const anesSigUrl = getSignatureByName(r.anesthesiologistName || '', 'anesthesia');
     const deptApproverSigUrl = getSignatureByName(r.deptApprover || '', 'doctor');
@@ -1149,70 +1144,7 @@ export default function SurgeryRequestPage() {
   }
   .sr-page:last-child { page-break-after: auto; }
 
-  /* ========== 页眉 ========== */
-  .sr-header { text-align: center; margin-bottom: 6px; }
-  .sr-header-row {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 16px;
-  }
-  .sr-emblem {
-    width: ${EMBLEM_SIZE}px;
-    height: ${EMBLEM_SIZE}px;
-    border-radius: 50%;
-    object-fit: cover;
-    flex-shrink: 0;
-  }
-  .sr-hospital-block {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 2px;
-  }
-  .sr-hospital-cn {
-    font-family: "SimHei", "微软雅黑", "黑体", sans-serif;
-    font-size: ${CN_FONT_SIZE}px;
-    font-weight: bold;
-    line-height: 1.2;
-    color: #000;
-    white-space: nowrap;
-    letter-spacing: 0;
-  }
-  .sr-hospital-en {
-    font-family: Georgia, "Times New Roman", serif;
-    font-size: ${EN_FONT_SIZE}px;
-    line-height: 1.2;
-    color: #333;
-    white-space: nowrap;
-    letter-spacing: 0;
-    transform-origin: center center;
-    display: inline-block;
-  }
-
-  /* ========== 主标题 ========== */
-  .sr-main-title {
-    text-align: center;
-    font-family: "SimHei", "微软雅黑", "黑体", sans-serif;
-    font-size: 24px;
-    font-weight: bold;
-    letter-spacing: 0.3em;
-    margin: 10px 0 4px;
-    color: #000;
-  }
-  .sr-sub-info-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    font-size: 14px;
-    margin-bottom: 6px;
-    white-space: nowrap;
-  }
-  .sr-divider {
-    border-bottom: 1px solid #000;
-    margin-bottom: 12px;
-  }
+  ${PRINT_HEADER_CSS}
 
   /* ========== 信息表格 ========== */
   .sr-table {
@@ -1370,28 +1302,17 @@ export default function SurgeryRequestPage() {
   }
 </style></head><body>
   <div class="sr-page">
-    <!-- 页眉：院徽 + 院名中英文 -->
-    <div class="sr-header">
-      <div class="sr-header-row">
-        <img src="${emblemUrl}" class="sr-emblem" alt="院徽" />
-        <div class="sr-hospital-block">
-          <div class="sr-hospital-cn" id="srHospCn">${HOSPITAL_CN}</div>
-          <div class="sr-hospital-en" id="srHospEn">${HOSPITAL_EN}</div>
-        </div>
-      </div>
-    </div>
-
-    <!-- 主标题 -->
-    <div class="sr-main-title">手 术 申 请 单</div>
-
-    <!-- 单号 / 类型行 -->
-    <div class="sr-sub-info-row">
-      <span>申请单号：${r.requestNo || ''}</span>
-      <span>类型：${typeText}</span>
-    </div>
-
-    <!-- 标题下横线 -->
-    <div class="sr-divider"></div>
+    ${buildPrintHeaderHtml({
+      emblemUrl,
+      hospitalName: '奶龙国第一人民医院',
+      hospitalEn: "NAILONGGUO FIRST PEOPLE'S HOSPITAL",
+      title: '手 术 申 请 单',
+      titleEn: 'SURGERY REQUEST FORM',
+      rightContentHtml: `<div>申请单号：${r.requestNo || ''}</div>`,
+      bottomInfoHtml: `<div style="display:flex;justify-content:space-between;align-items:center;font-size:14px;margin-top:2px;margin-bottom:8px;white-space:nowrap;"><span>申请单号：${r.requestNo || ''}</span><span>类型：${typeText}</span></div>`,
+      showDivider: true,
+      centered: true,
+    })}
 
     <!-- 患者信息表 -->
     <table class="sr-table">
@@ -1479,48 +1400,6 @@ export default function SurgeryRequestPage() {
 
   <script>
   (function() {
-    // 英文院名与中文等宽：letter-spacing（上限0.2em）+ scaleX 补足
-    function matchEnWidth() {
-      var cn = document.getElementById('srHospCn');
-      var en = document.getElementById('srHospEn');
-      if (!cn || !en) return;
-      en.style.letterSpacing = '0';
-      en.style.transform = 'none';
-      var cnWidth = cn.getBoundingClientRect().width;
-      var enWidth = en.getBoundingClientRect().width;
-      if (cnWidth === 0 || enWidth === 0) return;
-      var text = en.textContent || '';
-      var gaps = text.length - 1;
-      var enSize = ${EN_FONT_SIZE};
-      var maxLs = 0.2 * enSize;
-      en.style.transformOrigin = 'center center';
-      if (gaps > 0 && enWidth < cnWidth) {
-        var diff = cnWidth - enWidth;
-        var ls = diff / gaps;
-        if (ls <= maxLs) {
-          en.style.letterSpacing = ls + 'px';
-        } else {
-          en.style.letterSpacing = maxLs + 'px';
-        }
-        var afterLsW = en.getBoundingClientRect().width;
-        if (Math.abs(afterLsW - cnWidth) > 0.5) {
-          var scale = cnWidth / afterLsW;
-          en.style.transform = 'scaleX(' + scale + ')';
-        } else {
-          en.style.transform = 'none';
-        }
-      } else if (enWidth > cnWidth) {
-        var scale2 = cnWidth / enWidth;
-        en.style.letterSpacing = '0';
-        en.style.transform = 'scaleX(' + scale2 + ')';
-      }
-    }
-    if (document.fonts && document.fonts.ready) {
-      document.fonts.ready.then(matchEnWidth).catch(function() { matchEnWidth(); });
-    }
-    if (document.readyState === 'complete') { matchEnWidth(); }
-    else { window.addEventListener('load', matchEnWidth); }
-
     ${autoPrint ? `
     function doPrint() { try { window.focus(); window.print(); } catch(e) {} }
     if (document.readyState === 'complete') { setTimeout(doPrint, 300); }
@@ -1842,7 +1721,7 @@ export default function SurgeryRequestPage() {
         open={formOpen}
         onOpenChange={(o) => { if (!o) { setFormOpen(false); resetForm(); } }}
         title={editingRecordId ? '编辑手术申请' : '新建手术申请'}
-        paperPadding="15mm 18mm"
+        paperPadding="20mm"
         footerActions={
           <>
             <Button variant="outline" onClick={() => { setFormOpen(false); resetForm(); }}>

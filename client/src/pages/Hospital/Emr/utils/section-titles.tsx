@@ -115,11 +115,11 @@ export const TITLE_LEVEL_STYLES: Record<number, TitleLevelStyle> = {
     fontFamily: 'SimSun, "宋体", "Songti SC", serif',
   },
   2: {
-    cnFontSize: 16,
+    cnFontSize: 15,
     enFontSize: 10,
-    cnFontWeight: 700,
+    cnFontWeight: 600,
     enFontWeight: 400,
-    cnLetterSpacing: '0.05em',
+    cnLetterSpacing: '0',
     marginTop: 14,
     marginBottom: 6,
     align: 'left',
@@ -302,10 +302,7 @@ export function BilingualTitle({
     marginBottom: style.marginBottom,
     textAlign: textAlign as React.CSSProperties['textAlign'],
     ...(isSectionTitle
-      ? {
-          borderLeft: '3px solid #2b6cb0',
-          paddingLeft: 8,
-        }
+      ? {}
       : {}),
   };
 
@@ -317,15 +314,21 @@ export function BilingualTitle({
     lineHeight: style.cnLineHeight,
     color: '#1a202c',
     whiteSpace: 'nowrap',
-    display: textAlign === 'center' ? 'inline-block' : 'block',
+    display: 'inline-block',
     fontStyle: 'normal',
+    ...(isSectionTitle
+      ? {
+          borderBottom: '2px solid #2b6cb0',
+          paddingBottom: 2,
+        }
+      : {}),
   };
 
   const enStyle: React.CSSProperties = {
     fontSize: style.enFontSize,
     fontWeight: style.enFontWeight,
     fontFamily: style.fontFamily,
-    letterSpacing: '0.05em',
+    letterSpacing: level === 2 ? '0' : '0.05em',
     lineHeight: style.enLineHeight,
     color: '#64748b',
     whiteSpace: 'nowrap',
@@ -438,13 +441,13 @@ export function buildSectionTitleCnHtml(
   const display = textAlign === 'center' ? 'inline-block' : 'block';
   const isSectionTitle = level === 2 && textAlign === 'left';
 
-  const containerExtra = isSectionTitle
-    ? 'border-left:3px solid #2b6cb0;padding-left:8px;'
+  const textExtra = isSectionTitle
+    ? 'border-bottom:2px solid #2b6cb0;padding-bottom:2px;'
     : '';
 
   return `
-<div class="emr-section-title-cn level-${level}" style="margin-top:${style.marginTop}px;margin-bottom:${style.marginBottom}px;text-align:${textAlign};${containerExtra}">
-  <div class="emr-section-title-cn-text" style="font-size:${cnPx}px;font-weight:${style.cnFontWeight};font-family:${style.fontFamily};letter-spacing:${style.cnLetterSpacing};line-height:${style.cnLineHeight};color:#1a202c;white-space:nowrap;display:${display};font-style:normal;">${escapeHtml(cn)}</div>
+<div class="emr-section-title-cn level-${level}" style="margin-top:${style.marginTop}px;margin-bottom:${style.marginBottom}px;text-align:${textAlign};">
+  <div class="emr-section-title-cn-text" style="font-size:${cnPx}px;font-weight:${style.cnFontWeight};font-family:${style.fontFamily};letter-spacing:${style.cnLetterSpacing};line-height:${style.cnLineHeight};color:#1a202c;white-space:nowrap;display:inline-block;font-style:normal;${textExtra}">${escapeHtml(cn)}</div>
 </div>`;
 }
 
@@ -506,12 +509,6 @@ export function SectionTitleCn({
     marginTop: style.marginTop,
     marginBottom: style.marginBottom,
     textAlign: textAlign as React.CSSProperties['textAlign'],
-    ...(isSectionTitle
-      ? {
-          borderLeft: '3px solid #2b6cb0',
-          paddingLeft: 8,
-        }
-      : {}),
   };
 
   const cnStyle: React.CSSProperties = {
@@ -522,8 +519,14 @@ export function SectionTitleCn({
     lineHeight: style.cnLineHeight,
     color: '#1a202c',
     whiteSpace: 'nowrap',
-    display: textAlign === 'center' ? 'inline-block' : 'block',
+    display: 'inline-block',
     fontStyle: 'normal',
+    ...(isSectionTitle
+      ? {
+          borderBottom: '2px solid #2b6cb0',
+          paddingBottom: 2,
+        }
+      : {}),
   };
 
   return (
