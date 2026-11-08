@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { ShieldCheck, Calculator, Search, CreditCard, FileText, Plus, Trash2, Edit, Eye, X, Check, Settings, Pill, Stethoscope } from 'lucide-react';
+import { ShieldCheck, Calculator, CreditCard, FileText, Plus, Trash2, Edit, Eye, X, Check, Settings, Pill, Stethoscope } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
@@ -28,6 +28,8 @@ import {
 } from '@client/src/components/ui/table';
 import { toast } from 'sonner';
 import { showConfirm } from '@lark-apaas/client-toolkit';
+import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
+import type { Patient } from '@client/src/data/patients';
 
 const SETTLEMENTS_KEY = 'his_insurance_settlements';
 const CATALOG_KEY = 'his_insurance_catalog';
@@ -156,6 +158,7 @@ function genSettleNo(): string {
 export default function InsuranceSettlePage() {
   const [tab, setTab] = useState('simulate');
   const [patientId, setPatientId] = useState('');
+  const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
   const [totalAmount, setTotalAmount] = useState('');
   const [insuranceType, setInsuranceType] = useState('urban');
   const [result, setResult] = useState<{
@@ -196,6 +199,11 @@ export default function InsuranceSettlePage() {
     setCatalog(loadCatalog());
     setPolicy(loadPolicy());
   }, []);
+
+  const handlePatientSelect = (p: Patient) => {
+    setPatientId(p.id);
+    setSelectedPatient(p);
+  };
 
   const handleSimulate = () => {
     const total = parseFloat(totalAmount) || 0;
@@ -247,7 +255,7 @@ export default function InsuranceSettlePage() {
     const record: SettlementRecord = {
       id: `set_${Date.now()}`,
       no: genSettleNo(),
-      patientName: patientId || '未命名患者',
+      patientName: selectedPatient?.name || '未命名患者',
       insuranceType,
       insuranceTypeLabel: INSURANCE_TYPES.find((t) => t.value === insuranceType)?.label || '',
       totalAmount: result.total,
@@ -406,13 +414,18 @@ export default function InsuranceSettlePage() {
                   </CardHeader>
                   <CardContent className="pt-0 space-y-4">
                     <div className="space-y-2">
-                      <Label htmlFor="patient-id">患者姓名/ID</Label>
-                      <Input
-                        id="patient-id"
-                        placeholder="请输入患者姓名或ID"
+                      <Label htmlFor="patient-id">患者</Label>
+                      <PatientSelect
+                        patientType="all"
                         value={patientId}
-                        onChange={(e) => setPatientId(e.target.value)}
+                        onChange={handlePatientSelect}
+                        placeholder="搜索患者姓名/住院号/门诊号"
                       />
+                      {selectedPatient && (
+                        <div className="text-xs text-slate-500 mt-1">
+                          {selectedPatient.gender} · {selectedPatient.age}岁 · {selectedPatient.department || '-'}
+                        </div>
+                      )}
                     </div>
                     <div className="space-y-2">
                       <Label>医保类型</Label>

@@ -16,7 +16,6 @@ import {
   Eye,
   Edit,
   XCircle,
-  Search,
   FileX,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -24,6 +23,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { Badge } from '@client/src/components/ui/badge';
+import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
+import type { Patient } from '@client/src/data/patients';
 import {
   Tabs,
   TabsList,
@@ -85,7 +86,6 @@ const INITIAL_WAITING: WaitingRecord[] = [];
 
 export default function RegistrationPage() {
   const [activeTab, setActiveTab] = useState('rooms');
-  const [scanCode, setScanCode] = useState('');
   const [callQueue, setCallQueue] = useState<string | null>(null);
   const [waitingList, setWaitingList] = useState<WaitingRecord[]>(INITIAL_WAITING);
   const [rooms, setRooms] = useState<RoomState[]>(INITIAL_ROOMS);
@@ -93,10 +93,20 @@ export default function RegistrationPage() {
   const [showEditDialog, setShowEditDialog] = useState(false);
   const [showCancelDialog, setShowCancelDialog] = useState(false);
   const [showScanDialog, setShowScanDialog] = useState(false);
-  const [scanInput, setScanInput] = useState('');
+  const [scanPatient, setScanPatient] = useState<Patient | null>(null);
   const [currentRecord, setCurrentRecord] = useState<WaitingRecord | null>(null);
   const [editForm, setEditForm] = useState<Partial<WaitingRecord>>({});
-  const [searchKeyword, setSearchKeyword] = useState('');
+  const [filterPatientId, setFilterPatientId] = useState('');
+  const [filterPatient, setFilterPatient] = useState<Patient | null>(null);
+
+  const handleSignInPatientSelect = (p: Patient) => {
+    setScanPatient(p);
+  };
+
+  const handleFilterPatientSelect = (p: Patient) => {
+    setFilterPatientId(p.id);
+    setFilterPatient(p);
+  };
 
   const todayRegistered = waitingList.length;
   const checkingCount = waitingList.filter((w) => w.status === 'checking').length;
@@ -105,69 +115,66 @@ export default function RegistrationPage() {
   const filteredWaiting = waitingList.filter(
     (p) => p.status === 'waiting' || p.status === 'checking'
   ).filter((p) => {
-    if (!searchKeyword) return true;
-    return p.name.includes(searchKeyword) || p.waitNo.includes(searchKeyword);
+    if (!filterPatientId) return true;
+    return p.name === filterPatient?.name;
   });
 
   const handleScanSignIn = () => {
-    setScanInput('');
+    setScanPatient(null);
     setShowScanDialog(true);
   };
 
   const handleConfirmScan = () => {
-    const nameOrCode = scanInput.trim();
-    if (!nameOrCode) {
-      toast.error('请输入患者姓名或条码号');
+    if (!scanPatient) {
+      toast.error('请选择患者');
       return;
     }
     const newWaitNo = `A${String(todayRegistered + 1).padStart(3, '0')}`;
     const newRecord: WaitingRecord = {
       id: `W${Date.now().toString().slice(-8)}`,
-      name: nameOrCode,
-      gender: '男',
-      age: 35,
+      name: scanPatient.name,
+      gender: scanPatient.gender || '男',
+      age: Number(scanPatient.age) || 35,
       type: 'CT',
       item: 'CT平扫',
       waitNo: newWaitNo,
       room: 'CT 1号机',
       waitTime: '0',
       urgent: false,
-      patientId: `P${Math.floor(Math.random() * 9000 + 1000)}`,
+      patientId: scanPatient.id,
       status: 'waiting',
-      phone: '',
+      phone: scanPatient.phone || '',
     };
     setWaitingList((prev) => [...prev, newRecord]);
     setShowScanDialog(false);
-    setScanInput('');
-    setScanCode('');
-    toast.success(`${nameOrCode} 签到成功，叫号 ${newWaitNo}`);
+    setScanPatient(null);
+    toast.success(`${scanPatient.name} 签到成功，叫号 ${newWaitNo}`);
   };
 
   const handleConfirmSignIn = () => {
-    const nameOrCode = scanCode.trim();
-    if (!nameOrCode) {
-      toast.error('请输入条码号或扫描条码');
+    if (!scanPatient) {
+      toast.error('请选择患者');
       return;
     }
     const newWaitNo = `A${String(todayRegistered + 1).padStart(3, '0')}`;
     const newRecord: WaitingRecord = {
       id: `W${Date.now().toString().slice(-8)}`,
-      name: nameOrCode,
-      gender: '男',
-      age: 35,
+      name: scanPatient.name,
+      gender: scanPatient.gender || '男',
+      age: Number(scanPatient.age) || 35,
       type: 'CT',
       item: 'CT平扫',
       waitNo: newWaitNo,
       room: 'CT 1号机',
       waitTime: '0',
       urgent: false,
-      patientId: `P${Math.floor(Math.random() * 9000 + 1000)}`,
+      patientId: scanPatient.id,
       status: 'waiting',
-      phone: '',
+      phone: scanPatient.phone || '',
     };
     setWaitingList((prev) => [...prev, newRecord]);
-    setScanCode('');
-    toast.success(`${nameOrCode} 签到成功，叫号 ${newWaitNo}`);
+    setScanPatient(null);
+    toast.success(`${scanPatient.name} 签到成功，叫号 ${newWaitNo}`);
   };
 
   const handleRoomCall = (roomId: string) => {
@@ -323,21 +330,19 @@ export default function RegistrationPage() {
             快速签到
           </CardTitle>
         </CardHeader>
-        <CardContent className="p-4 flex items-center gap-4">
+        <CardContent className="p-4 flex items-center gap-4 flex-wrap">
           <div className="flex-1 max-w-md">
-            <div className="relative">
-              <Input
-                placeholder="请输入条码号或扫描条码签到"
-                className="h-12 text-lg"
-                value={scanCode}
-                onChange={(e) => setScanCode(e.target.value)}
-              />
-            </div>
-            <p className="text-xs text-slate-400 mt-1">支持条码扫描枪扫码、手输条码号</p>
+            <PatientSelect
+              patientType="all"
+              value={scanPatient?.id || ''}
+              onChange={(p: Patient) => handleSignInPatientSelect(p)}
+              placeholder="搜索并选择患者签到"
+            />
+            <p className="text-xs text-slate-400 mt-1">输入姓名/住院号/门诊号搜索患者</p>
           </div>
            <Button size="lg" onClick={handleConfirmSignIn}>
              <UserCheck className="w-5 h-5 mr-2" />
-             确认签到
+              确认签到
            </Button>
            <div className="text-sm text-slate-500 pl-4 border-l border-slate-200">
              <div>今日已签到：<span className="font-bold text-blue-600">{todayRegistered}</span> 人</div>
@@ -415,13 +420,12 @@ export default function RegistrationPage() {
         <TabsContent value="waiting" className="mt-4">
           <Card className="overflow-hidden">
             <div className="p-3 border-b border-slate-200 flex items-center justify-between">
-              <div className="relative w-64">
-                <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                <Input
-                  className="pl-8 h-9 text-sm"
-                  placeholder="搜索姓名/叫号"
-                  value={searchKeyword}
-                  onChange={(e) => setSearchKeyword(e.target.value)}
+              <div className="w-56">
+                <PatientSelect
+                  patientType="all"
+                  value={filterPatientId}
+                  onChange={(p: Patient) => handleFilterPatientSelect(p)}
+                  placeholder="搜索患者"
                 />
               </div>
               <Badge variant="secondary" className="text-xs">
@@ -704,21 +708,17 @@ export default function RegistrationPage() {
              </DialogDescription>
            </DialogHeader>
            <div className="py-2 space-y-2">
-             <Label htmlFor="scan-input">患者姓名 / 条码号</Label>
-             <Input
-               id="scan-input"
-               value={scanInput}
-               onChange={(e) => setScanInput(e.target.value)}
-               placeholder="请输入患者姓名或扫描条码"
-               className="h-10 text-base"
-               onKeyDown={(e) => {
-                 if (e.key === 'Enter') handleConfirmScan();
-               }}
+             <Label htmlFor="scan-patient-select">选择患者</Label>
+             <PatientSelect
+               patientType="all"
+               value={scanPatient?.id || ''}
+               onChange={(p: Patient) => handleSignInPatientSelect(p)}
+               placeholder="搜索并选择患者"
              />
-             <p className="text-xs text-slate-400">支持条码扫描枪扫码、手输条码号或患者姓名</p>
+             <p className="text-xs text-slate-400">输入姓名/住院号/门诊号搜索患者</p>
            </div>
            <DialogFooter>
-             <Button variant="outline" onClick={() => { setShowScanDialog(false); setScanInput(''); }}>取消</Button>
+             <Button variant="outline" onClick={() => { setShowScanDialog(false); setScanPatient(null); }}>取消</Button>
              <Button onClick={handleConfirmScan}>
                <UserCheck className="w-4 h-4 mr-1" />
                确认签到

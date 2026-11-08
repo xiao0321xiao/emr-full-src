@@ -2,7 +2,6 @@ import { useState } from 'react';
 import {
   FileText,
   ExternalLink,
-  Search,
   UserRound,
   CalendarDays,
   AlertCircle,
@@ -11,41 +10,22 @@ import {
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
-import { Input } from '@client/src/components/ui/input';
 import { Badge } from '@client/src/components/ui/badge';
-import {
-  Table,
-  TableHeader,
-  TableBody,
-  TableRow,
-  TableHead,
-  TableCell,
-} from '@client/src/components/ui/table';
 import { useNavigate } from 'react-router-dom';
 import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
-
-interface EmrPatient {
-  id: string;
-  name: string;
-  gender: '男' | '女';
-  age: number;
-  patientNo: string;
-  department: string;
-  doctor: string;
-  admissionDate: string;
-  diagnosis: string;
-  status: '在院' | '出院';
-}
-
-const mockPatients: EmrPatient[] = [];
+import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
+import type { Patient } from '@client/src/data/patients';
+import { getPatientNoLabel } from '@client/src/utils/patient-info';
 
 export default function EmrEntryPage() {
   const navigate = useNavigate();
-  const [searchText, setSearchText] = useState('');
+  const [patientId, setPatientId] = useState('');
+  const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
 
-  const filtered = mockPatients.filter((p) =>
-    !searchText || p.name.includes(searchText) || p.patientNo.includes(searchText)
-  );
+  const handlePatientSelect = (p: Patient) => {
+    setPatientId(p.id);
+    setSelectedPatient(p);
+  };
 
   const openEmr = (patientId?: string) => {
     const url = resolveAppUrl('/hospital/emr');
@@ -88,7 +68,7 @@ export default function EmrEntryPage() {
                 </div>
                 <div className="flex items-center gap-1.5 text-sm text-slate-600">
                   <CalendarDays className="w-4 h-4 text-blue-500" />
-                  <span>在院患者 {mockPatients.filter((p) => p.status === '在院').length} 人</span>
+                  <span>搜索患者后点击查看病历</span>
                 </div>
               </div>
             </div>
@@ -119,78 +99,69 @@ export default function EmrEntryPage() {
         ))}
       </div>
 
-      {/* 在院患者列表 */}
+      {/* 患者选择 */}
       <Card>
         <CardHeader className="pb-3">
           <CardTitle className="text-base font-medium flex items-center gap-2">
             <UserRound className="w-4 h-4 text-blue-600" />
-            在院患者（点击打开病历）
+            选择患者查看病历
           </CardTitle>
         </CardHeader>
         <CardContent className="pt-0 space-y-4">
           <div className="flex items-center gap-3">
-            <div className="relative flex-1 max-w-md">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-              <Input
-                value={searchText}
-                onChange={(e) => setSearchText(e.target.value)}
-                placeholder="搜索患者姓名/住院号"
-                className="pl-9"
+            <div className="flex-1 max-w-xl">
+              <PatientSelect
+                patientType="all"
+                value={patientId}
+                onChange={handlePatientSelect}
+                placeholder="搜索患者姓名/住院号/门诊号"
               />
             </div>
+            <Button
+              onClick={() => openEmr(selectedPatient?.id)}
+              disabled={!selectedPatient}
+              className="gap-2"
+            >
+              查看病历
+              <ChevronRight className="w-4 h-4" />
+            </Button>
           </div>
 
-          <div className="overflow-x-auto -mx-6 px-6">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>住院号</TableHead>
-                  <TableHead>姓名</TableHead>
-                  <TableHead>性别</TableHead>
-                  <TableHead>年龄</TableHead>
-                  <TableHead>科室</TableHead>
-                  <TableHead>主治医生</TableHead>
-                  <TableHead>入院日期</TableHead>
-                  <TableHead>诊断</TableHead>
-                  <TableHead>状态</TableHead>
-                  <TableHead className="text-right">操作</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filtered.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={10} className="text-center py-8 text-slate-400">
-                      未找到患者
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  filtered.map((p) => (
-                    <TableRow key={p.id} className="cursor-pointer hover:bg-slate-50" onClick={() => openEmr(p.id)}>
-                      <TableCell className="font-mono text-xs">{p.patientNo}</TableCell>
-                      <TableCell className="font-medium">{p.name}</TableCell>
-                      <TableCell>{p.gender}</TableCell>
-                      <TableCell>{p.age}岁</TableCell>
-                      <TableCell>{p.department}</TableCell>
-                      <TableCell>{p.doctor}</TableCell>
-                      <TableCell className="text-sm text-slate-500">{p.admissionDate}</TableCell>
-                      <TableCell className="max-w-[180px] truncate">{p.diagnosis}</TableCell>
-                      <TableCell>
-                        <Badge className={p.status === '在院' ? 'bg-green-100 text-green-700' : 'bg-slate-100 text-slate-500'}>
-                          {p.status}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <Button variant="ghost" size="sm">
-                          查看病历
-                          <ChevronRight className="w-4 h-4 ml-1" />
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
-          </div>
+          {selectedPatient && (
+            <div className="p-4 bg-blue-50/50 border border-blue-200 rounded-lg">
+              <div className="flex items-center gap-4">
+                <div className="w-12 h-12 rounded-full bg-blue-100 flex items-center justify-center flex-shrink-0">
+                  <UserRound className="w-6 h-6 text-blue-600" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="font-semibold text-slate-800 text-lg flex items-center gap-2">
+                    {selectedPatient.name}
+                    <Badge className="bg-blue-600 text-white border-0 text-[10px]">
+                      {selectedPatient.patientType}
+                    </Badge>
+                  </div>
+                  <div className="text-sm text-slate-600 mt-1 flex flex-wrap gap-x-4 gap-y-1">
+                    <span>{selectedPatient.gender} · {selectedPatient.age}岁</span>
+                    <span>
+                      {getPatientNoLabel(selectedPatient.inpatientNo || selectedPatient.outpatientNo || selectedPatient.patientNo)}：
+                      {selectedPatient.inpatientNo || selectedPatient.outpatientNo || selectedPatient.patientNo || '-'}
+                    </span>
+                    {selectedPatient.department && <span>科室：{selectedPatient.department}</span>}
+                    {selectedPatient.bedNo && <span>床号：{selectedPatient.bedNo}</span>}
+                  </div>
+                  {selectedPatient.diagnosis && (
+                    <div className="text-sm text-slate-500 mt-1">
+                      诊断：{selectedPatient.diagnosis}
+                    </div>
+                  )}
+                </div>
+                <Button onClick={() => openEmr(selectedPatient.id)} className="gap-2">
+                  打开病历
+                  <ExternalLink className="w-4 h-4" />
+                </Button>
+              </div>
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>

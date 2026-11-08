@@ -18,7 +18,6 @@ import {
  } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
-import { Input } from '@client/src/components/ui/input';
 import {
   Select,
   SelectContent,
@@ -43,6 +42,8 @@ import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
 import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
 import { DoctorSelect, DepartmentSelect, BedSelect } from '@client/src/components/selectors';
+import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
+import type { Patient } from '@client/src/data/patients';
 import type { Doctor } from '@client/src/data/doctors';
 import { enrichDiagnosisText } from '@client/src/data/icd-search';
 import { generateWardName } from '@client/src/utils/ward-name';
@@ -75,9 +76,15 @@ export default function InpatientListPage() {
   const [total, setTotal] = useState(0);
   const pageSize = 10;
 
+  const [patientId, setPatientId] = useState('');
   const [patientName, setPatientName] = useState('');
   const [deptId, setDeptId] = useState('');
   const [status, setStatus] = useState('');
+
+  const handleSearchPatientSelect = (p: Patient) => {
+    setPatientId(p.id);
+    setPatientName(p.name);
+  };
 
   // 选中行状态
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -102,9 +109,8 @@ export default function InpatientListPage() {
 
   // 添加患者弹窗
   const [addDialogOpen, setAddDialogOpen] = useState(false);
-  const [newName, setNewName] = useState('');
-  const [newGender, setNewGender] = useState<'男' | '女'>('男');
-  const [newAge, setNewAge] = useState('');
+  const [newPatientId, setNewPatientId] = useState('');
+  const [newPatient, setNewPatient] = useState<Patient | null>(null);
   const [newDeptId, setNewDeptId] = useState('');
   const [newBedId, setNewBedId] = useState('');
   const [newBeds, setNewBeds] = useState<HisBed[]>([]);
@@ -112,6 +118,14 @@ export default function InpatientListPage() {
   const [newInpatientNo, setNewInpatientNo] = useState('');
   const [newDoctor, setNewDoctor] = useState<Doctor | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  const handleNewPatientSelect = (p: Patient) => {
+    setNewPatientId(p.id);
+    setNewPatient(p);
+    if (p.diagnosis && !newDiagnosis) {
+      setNewDiagnosis(p.diagnosis);
+    }
+  };
 
   // 编排床位弹窗
   const [bedAssignDialogOpen, setBedAssignDialogOpen] = useState(false);
@@ -217,12 +231,8 @@ export default function InpatientListPage() {
 
   // 添加患者 - 写入后端
   const handleAddPatient = async () => {
-    if (!newName.trim()) {
-      toast.error('请输入患者姓名');
-      return;
-    }
-    if (!newAge || Number(newAge) <= 0) {
-      toast.error('请输入有效年龄');
+    if (!newPatientId || !newPatient) {
+      toast.error('请选择患者');
       return;
     }
     if (!newDeptId) {
@@ -234,20 +244,20 @@ export default function InpatientListPage() {
       const dept = departments.find((d) => d.id === newDeptId);
       const bed = newBeds.find((b) => b.id === newBedId);
       const result = await api.his.admitInpatient({
-        patientName: newName.trim(),
-        gender: normalizeGenderForSubmit(newGender),
-        age: newAge,
+        patientName: newPatient.name,
+        gender: newPatient.gender || 'male',
+        age: String(newPatient.age),
+        patientKey: newPatient.id,
         deptId: newDeptId,
         admittingDeptId: newDeptId,
         bedId: newBedId || undefined,
-        diagnosis: newDiagnosis.trim() || undefined,
+        diagnosis: newDiagnosis.trim() || newPatient.diagnosis || undefined,
         attendingDoctor: newDoctor?.name,
       });
-      toast.success(`已添加患者：${newName.trim()}（住院号：${result.inpatientNo}）`);
+      toast.success(`已添加患者：${newPatient.name}（住院号：${result.inpatientNo}）`);
       // 重置表单
-      setNewName('');
-      setNewGender('男');
-      setNewAge('');
+      setNewPatientId('');
+      setNewPatient(null);
       setNewDeptId('');
       setNewBedId('');
       setNewBeds([]);
@@ -368,6 +378,7 @@ export default function InpatientListPage() {
   };
 
   const handleReset = () => {
+    setPatientId('');
     setPatientName('');
     setDeptId('');
     setStatus('');
@@ -513,18 +524,14 @@ export default function InpatientListPage() {
       <Card>
         <CardContent className="p-4">
           <div className="flex flex-wrap items-end gap-3">
-            <div className="flex-1 min-w-[200px]">
-              <label className="text-sm text-slate-600 mb-1 block">患者姓名</label>
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                <Input
-                  className="pl-9"
-                  placeholder="输入姓名搜索"
-                  value={patientName}
-                  onChange={(e) => setPatientName(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
-                />
-              </div>
+            <div className="flex-1 min-w-[240px] max-w-md">
+              <label className="text-sm text-slate-600 mb-1 block">患者</label>
+              <PatientSelect
+                patientType="all"
+                value={patientId}
+                onChange={handleSearchPatientSelect}
+                placeholder="搜索患者姓名/住院号/门诊号"
+              />
             </div>
             <div className="w-full md:w-48">
               <label className="text-sm text-slate-600 mb-1 block">科室</label>
@@ -1039,60 +1046,27 @@ export default function InpatientListPage() {
             <DialogTitle>添加在院患者</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-2">
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="new-patient-name">姓名 <span className="text-red-500">*</span></Label>
-                <Input
-                  id="new-patient-name"
-                  value={newName}
-                  onChange={(e) => setNewName(e.target.value)}
-                  placeholder="请输入姓名"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>性别</Label>
-                <div className="flex gap-4 h-9 items-center">
-                  <label className="inline-flex items-center gap-1.5 cursor-pointer text-sm">
-                    <input
-                      type="radio"
-                      name="new-gender"
-                      checked={newGender === '男'}
-                      onChange={() => setNewGender('男')}
-                      className="text-blue-600"
-                    />
-                    男
-                  </label>
-                  <label className="inline-flex items-center gap-1.5 cursor-pointer text-sm">
-                    <input
-                      type="radio"
-                      name="new-gender"
-                      checked={newGender === '女'}
-                      onChange={() => setNewGender('女')}
-                      className="text-blue-600"
-                    />
-                    女
-                  </label>
+            <div className="space-y-2">
+              <Label>选择患者 <span className="text-red-500">*</span></Label>
+              <PatientSelect
+                patientType="all"
+                value={newPatientId}
+                onChange={handleNewPatientSelect}
+                placeholder="搜索患者姓名/住院号/门诊号"
+              />
+            </div>
+            {newPatient && (
+              <div className="p-3 bg-blue-50/50 border border-blue-100 rounded-lg">
+                <div className="text-sm font-medium text-slate-800">{newPatient.name}</div>
+                <div className="text-xs text-slate-500 mt-1 flex flex-wrap gap-x-4 gap-y-0.5">
+                  <span>{newPatient.gender} · {newPatient.age}岁</span>
+                  {newPatient.inpatientNo && <span>住院号：{newPatient.inpatientNo}</span>}
+                  {newPatient.outpatientNo && <span>门诊号：{newPatient.outpatientNo}</span>}
+                  {newPatient.department && <span>科室：{newPatient.department}</span>}
                 </div>
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="new-patient-age">年龄 <span className="text-red-500">*</span></Label>
-                <Input
-                  id="new-patient-age"
-                  type="number"
-                  value={newAge}
-                  onChange={(e) => setNewAge(e.target.value)}
-                  placeholder="请输入年龄"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="new-patient-no">住院号</Label>
-                <Input
-                  id="new-patient-no"
-                  value={newInpatientNo}
-                  onChange={(e) => setNewInpatientNo(e.target.value)}
-                  placeholder="自动生成或手动输入"
-                />
-              </div>
+            )}
+            <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="new-patient-dept">科室 <span className="text-red-500">*</span></Label>
                 <DepartmentSelect

@@ -42,13 +42,14 @@ import { Textarea } from '@client/src/components/ui/textarea';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
 import { DepartmentSelect } from '@client/src/components/selectors/DepartmentSelect';
+import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
+import type { Patient } from '@client/src/data/patients';
 import { ANESTHESIA_TYPES } from '@client/src/data/surgery-library';
 import { exportToCsv } from '@client/src/utils/csv-export';
 import { SurgeryPicker } from '@client/src/components/SurgeryPicker';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
 import type { SurgeryEntry } from '@client/src/data/surgery-loader';
 import { searchIcd, searchIcdGrouped, type IcdEntry, type GroupedIcdEntry, lookupIcd11ByName, formatDiagnosisDualCode } from '@client/src/data/icd-search';
-import { User } from 'lucide-react';
 import SignatureSelect from '@client/src/components/SignatureSelect';
 import SurgeryRecordPrint from '@client/src/components/SurgeryRecordPrint';
 import '@client/src/components/a4-stacking.css';
@@ -67,26 +68,10 @@ interface DiagnosisItem {
   code: string;
 }
 
-interface SurgeryRequestSource {
-  id: string;
-  patient: string;
-  gender: string;
-  age: number;
-  dept: string;
-  depts: string[];
-  bedNo: string;
-  patientNo: string;
-  surgeries: string[];
-  level: string;
-  diagnosis: DiagnosisItem[];
-  anesthesiaType: string;
-  doctor: string;
-  status: string;
-}
-
 interface SurgeryRecord {
   id: string;
   patient: string;
+  patientId?: string;
   depts: string[];
   surgeries: string[];
   surgeon: string;
@@ -178,8 +163,7 @@ export default function SurgeryRecordPage() {
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [deletingRecord, setDeletingRecord] = useState<SurgeryRecord | null>(null);
   const [formData, setFormData] = useState<FormData>(emptyForm);
-  const [approvedRequests, setApprovedRequests] = useState<SurgeryRequestSource[]>([]);
-  const [patientSearch, setPatientSearch] = useState('');
+  const [selectedPatientId, setSelectedPatientId] = useState('');
   const [preDiagnosisSearch, setPreDiagnosisSearch] = useState('');
   const [preDiagnosisCandidates, setPreDiagnosisCandidates] = useState<GroupedIcdEntry[]>([]);
   const [postDiagnosisSearch, setPostDiagnosisSearch] = useState('');
@@ -233,42 +217,15 @@ export default function SurgeryRecordPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // 读取已批准手术申请
-  useEffect(() => {
-    if (!showAddDialog) return;
-    try {
-      const raw = window.localStorage.getItem('or_surgery_requests');
-      if (raw) {
-        const all = JSON.parse(raw) as (SurgeryRequestSource & { surgery?: string; patientName?: string })[];
-        const migrated: SurgeryRequestSource[] = all.map((r) => ({
-          ...r,
-          patient: r.patient || r.patientName || '',
-          surgeries: r.surgeries ?? (typeof r.surgery === 'string' && r.surgery ? [r.surgery] : []),
-        }));
-        setApprovedRequests(migrated);
-      } else {
-        setApprovedRequests([]);
-      }
-    } catch {
-      setApprovedRequests([]);
-    }
-  }, [showAddDialog]);
-
-  const handleSelectRequestPatient = (item: SurgeryRequestSource) => {
-    setFormData({
-      ...formData,
-      patient: item.patient,
-      depts: item.depts && item.depts.length > 0 ? [...item.depts] : (item.dept ? [item.dept] : formData.depts),
-      surgeries: item.surgeries && item.surgeries.length > 0 ? [...item.surgeries] : formData.surgeries,
-      surgeon: item.doctor || formData.surgeon,
-      anesthesiaType: item.anesthesiaType || formData.anesthesiaType,
-      preDiagnosis: Array.isArray(item.diagnosis) ? [...item.diagnosis] : formData.preDiagnosis,
-    });
-  };
-
-  const handleCreateCustomPatient = (keyword: string) => {
-    setFormData({ ...formData, patient: keyword });
-    setPatientSearch('');
+  // 读取已批准手术申请（已废弃，改用PatientSelect直接选患者）
+  const handlePatientSelect = (p: Patient) => {
+    setSelectedPatientId(p.id);
+    const deptFromPatient = p.department ? [p.department] : formData.depts;
+    setFormData((prev) => ({
+      ...prev,
+      patient: p.name,
+      depts: deptFromPatient,
+    }));
   };
 
   // ===== 术前诊断 =====
@@ -366,7 +323,10 @@ export default function SurgeryRecordPage() {
     return <Badge className={`text-xs ${cfg.className}`}>{cfg.label}</Badge>;
   };
 
-  const resetForm = () => setFormData(emptyForm);
+  const resetForm = () => {
+    setFormData(emptyForm);
+    setSelectedPatientId('');
+  };
 
   // ===== 查看态签名选择 =====
   const handleViewSignSelect = (
@@ -453,6 +413,7 @@ export default function SurgeryRecordPage() {
       anesthetistSign: r.anesthetistSign || '',
       scrubNurseSign: r.scrubNurseSign || '',
     });
+    setSelectedPatientId(r.patientId || r.id);
     setShowEditDialog(true);
   };
 
@@ -798,45 +759,12 @@ export default function SurgeryRecordPage() {
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-1 col-span-2">
-          <Label className="text-xs">选择患者（从手术申请中选择）</Label>
-          <SearchableSelect<SurgeryRequestSource>
-            items={approvedRequests}
-            value={formData.patient}
-            onChange={(v) => {
-              const item = Array.isArray(v) ? v[0] : v;
-              if (item) handleSelectRequestPatient(item);
-            }}
-            searchKeys={['patient', 'patientNo', 'dept', 'surgeries']}
-            labelKey="patient"
-            valueKey="id"
-            subLabelKey="patientNo"
-            placeholder="搜索患者姓名/住院号/科室/手术名称"
-            emptyText={approvedRequests.length === 0 ? '暂无手术申请记录' : '无匹配患者'}
-            allowCreate
-            onCreate={handleCreateCustomPatient}
-            createText={(kw) => `手动输入患者：${kw}`}
-            onSearch={setPatientSearch}
-            renderItem={(item) => (
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-full bg-purple-100 flex items-center justify-center flex-shrink-0">
-                  <User className="w-4 h-4 text-purple-600" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="text-sm font-medium">
-                    {item.patient}
-                    <span className="text-xs text-slate-400 ml-2">
-                      {item.level || ''}
-                    </span>
-                  </div>
-                  <div className="text-xs text-slate-500 truncate">
-                    {item.dept} · 术者：{item.doctor || '-'}
-                  </div>
-                  <div className="text-xs text-purple-600 truncate mt-0.5">
-                    拟施：{(item.surgeries && item.surgeries.length > 0) ? item.surgeries.join('、') : '未填写'} · {item.anesthesiaType || ''}
-                  </div>
-                </div>
-              </div>
-            )}
+          <Label className="text-xs">选择患者</Label>
+          <PatientSelect
+            patientType="all"
+            value={selectedPatientId}
+            onChange={(p: Patient) => handlePatientSelect(p)}
+            placeholder="搜索并选择患者"
           />
         </div>
         <div className="space-y-1 col-span-2">

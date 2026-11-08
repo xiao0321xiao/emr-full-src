@@ -154,6 +154,7 @@ import type {
    MedicalRecordsStatisticsResponse,
    ListDocumentRecordsResponse,
    DocumentRecordType,
+   HisWardListResponse,
  } from '@shared/api.interface';
 
 // ========== DTO ==========
@@ -1598,6 +1599,12 @@ export class HisController {
   @Get('departments')
   async listDepartments(@Query('deptType') deptType?: string) {
     return this.hisService.listDepartments(deptType);
+  }
+
+  // 获取病区列表（从床位聚合，支持按科室过滤）
+  @Get('wards')
+  async listWards(@Query('deptId') deptId?: string): Promise<HisWardListResponse> {
+    return this.hisService.listWards(deptId);
   }
 
   // 分页查询床位列表，支持科室、状态、关键词筛选

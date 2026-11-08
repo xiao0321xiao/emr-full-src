@@ -1,7 +1,6 @@
 import { useState, useMemo } from 'react';
 import {
   ClipboardList,
-  Search,
   Filter,
   Eye,
   User,
@@ -13,8 +12,9 @@ import {
   CheckCircle,
 } from 'lucide-react';
 import { Button } from '@client/src/components/ui/button';
-import { Input } from '@client/src/components/ui/input';
 import { Badge } from '@client/src/components/ui/badge';
+import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
+import type { Patient } from '@client/src/data/patients';
 import {
   Select,
   SelectTrigger,
@@ -44,7 +44,8 @@ export default function RecordsPage() {
   const { appointments, cancelAppointment, markNoShow, markVisited } = useAppointments();
   const [status, setStatus] = useState('全部');
   const [dept, setDept] = useState('全部');
-  const [keyword, setKeyword] = useState('');
+  const [patientId, setPatientId] = useState('');
+  const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
   const [selected, setSelected] = useState<AppointmentRecord | null>(null);
 
   const deptList = useMemo(() => {
@@ -55,9 +56,14 @@ export default function RecordsPage() {
   const filtered = appointments.filter((r) => {
     if (status !== '全部' && r.status !== status) return false;
     if (dept !== '全部' && r.dept !== dept) return false;
-    if (keyword && !r.patientName.includes(keyword) && !r.id.includes(keyword)) return false;
+    if (selectedPatient && r.patientName !== selectedPatient.name) return false;
     return true;
   });
+
+  const handlePatientSelect = (p: Patient) => {
+    setPatientId(p.id);
+    setSelectedPatient(p);
+  };
 
   const counts = {
     total: appointments.length,
@@ -111,15 +117,19 @@ export default function RecordsPage() {
 
       {/* 筛选栏 */}
       <div className="bg-white rounded-lg p-3 shadow-sm border border-slate-100 flex items-center gap-3 flex-wrap">
-        <div className="relative flex-1 min-w-[200px]">
-          <Search size={16} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
-          <Input
-            placeholder="搜索预约号/患者姓名..."
-            className="pl-8 h-8 text-sm"
-            value={keyword}
-            onChange={(e) => setKeyword(e.target.value)}
+        <div className="flex-1 min-w-[240px]">
+          <PatientSelect
+            patientType="all"
+            value={patientId}
+            onChange={(p: Patient) => handlePatientSelect(p)}
+            placeholder="搜索患者..."
           />
         </div>
+        {selectedPatient && (
+          <Button variant="ghost" size="sm" onClick={() => { setPatientId(''); setSelectedPatient(null); }}>
+            清除筛选
+          </Button>
+        )}
         <Filter size={16} className="text-slate-400" />
         <div className="flex items-center gap-2 text-sm text-slate-500">
           <Calendar size={14} />

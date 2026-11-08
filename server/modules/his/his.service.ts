@@ -54,6 +54,8 @@ import type {
   ListDocumentRecordsRequest,
   ListDocumentRecordsResponse,
   DocumentRecordType,
+  HisWard,
+  HisWardListResponse,
 } from '@shared/api.interface';
 import { DRUG_SEEDS } from '@server/data/drug-seeds';
 import { EXAM_ITEM_SEEDS, EXAM_CATEGORIES } from '@server/data/exam-item-seeds';
@@ -1148,6 +1150,46 @@ export class HisService implements OnModuleInit {
       ? await this.db.select().from(hisDepartments).where(eq(hisDepartments.deptType, deptType))
       : await this.db.select().from(hisDepartments);
     return rows as unknown as HisDepartment[];
+  }
+
+  async listWards(deptId?: string): Promise<HisWardListResponse> {
+    const conditions = [];
+    if (deptId) {
+      const safeDeptId = safeUuid(deptId);
+      if (safeDeptId) {
+        const [{ cnt }] = await this.db
+          .select({ cnt: count() })
+          .from(hisBeds)
+          .where(eq(hisBeds.deptId, safeDeptId));
+        if (Number(cnt) < 500) {
+          await this.ensureBedsForDepartment(safeDeptId);
+        }
+        conditions.push(eq(hisBeds.deptId, safeDeptId));
+      }
+    }
+    const where = conditions.length > 0 ? and(...conditions) : undefined;
+
+    const rows = await this.db
+      .select({
+        deptId: hisBeds.deptId,
+        deptName: hisDepartments.name,
+        ward: hisBeds.ward,
+        bedCount: count(),
+      })
+      .from(hisBeds)
+      .leftJoin(hisDepartments, eq(hisBeds.deptId, hisDepartments.id))
+      .where(where)
+      .groupBy(hisBeds.deptId, hisDepartments.name, hisBeds.ward)
+      .orderBy(hisBeds.ward);
+
+    const items: HisWard[] = rows.map((r) => ({
+      deptId: r.deptId,
+      deptName: r.deptName || '',
+      ward: r.ward || '',
+      bedCount: Number(r.bedCount),
+    })).filter((r) => r.ward);
+
+    return { items, total: items.length };
   }
 
   // 分页查询床位列表，支持科室、状态、关键词筛选

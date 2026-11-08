@@ -41,6 +41,8 @@ import {
 } from '@client/src/components/ui/table';
 import { toast } from 'sonner';
 import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
+import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
+import type { Patient } from '@client/src/data/patients';
 
 type SurgeryStatus = '待审批' | '已审批' | '已安排' | '手术中' | '已完成' | '已取消';
 
@@ -82,13 +84,22 @@ export default function SurgeryManagementPage() {
   const [dialogOpen, setDialogOpen] = useState(false);
 
   // 表单
-  const [formPatient, setFormPatient] = useState('');
+  const [formPatientId, setFormPatientId] = useState('');
+  const [formPatient, setFormPatient] = useState<Patient | null>(null);
   const [formSurgery, setFormSurgery] = useState('');
   const [formDept, setFormDept] = useState('');
   const [formSurgeon, setFormSurgeon] = useState('');
   const [formDate, setFormDate] = useState('');
   const [formLevel, setFormLevel] = useState('');
   const [formAnesthesia, setFormAnesthesia] = useState('');
+
+  const handleFormPatientSelect = (p: Patient) => {
+    setFormPatientId(p.id);
+    setFormPatient(p);
+    if (p.department && !formDept) {
+      setFormDept(p.department);
+    }
+  };
 
   const filtered = useMemo(() => {
     return records.filter((r) => {
@@ -103,7 +114,8 @@ export default function SurgeryManagementPage() {
   const todayCount = records.filter((r) => r.surgeryDate.startsWith('2026-11-04')).length;
 
   const resetForm = () => {
-    setFormPatient('');
+    setFormPatientId('');
+    setFormPatient(null);
     setFormSurgery('');
     setFormDept('');
     setFormSurgeon('');
@@ -113,8 +125,8 @@ export default function SurgeryManagementPage() {
   };
 
   const handleSubmit = () => {
-    if (!formPatient.trim()) {
-      toast.error('请输入患者姓名');
+    if (!formPatientId || !formPatient) {
+      toast.error('请选择患者');
       return;
     }
     if (!formSurgery) {
@@ -137,7 +149,7 @@ export default function SurgeryManagementPage() {
     const newRequest: SurgeryRequest = {
       id: `surg_${Date.now()}`,
       requestNo: `SS${now.toISOString().slice(0, 10).replace(/-/g, '')}${String(records.length + 1).padStart(3, '0')}`,
-      patientName: formPatient.trim(),
+      patientName: formPatient.name,
       surgeryName: formSurgery,
       department: formDept,
       chiefSurgeon: formSurgeon.trim(),
@@ -378,13 +390,18 @@ export default function SurgeryManagementPage() {
           <div className="space-y-4 py-2">
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="surg-patient">患者姓名 *</Label>
-                <Input
-                  id="surg-patient"
-                  value={formPatient}
-                  onChange={(e) => setFormPatient(e.target.value)}
-                  placeholder="请输入患者姓名"
+                <Label htmlFor="surg-patient">患者 *</Label>
+                <PatientSelect
+                  patientType="all"
+                  value={formPatientId}
+                  onChange={handleFormPatientSelect}
+                  placeholder="搜索患者姓名/住院号/门诊号"
                 />
+                {formPatient && (
+                  <div className="text-xs text-slate-500">
+                    {formPatient.gender} · {formPatient.age}岁 · {formPatient.department || '-'}
+                  </div>
+                )}
               </div>
               <div className="space-y-2">
                 <Label htmlFor="surg-dept">申请科室 *</Label>

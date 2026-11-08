@@ -941,6 +941,18 @@ export interface HisDepartment {
   campusId?: string;
 }
 
+export interface HisWard {
+  deptId: string;
+  deptName: string;
+  ward: string;
+  bedCount: number;
+}
+
+export interface HisWardListResponse {
+  items: HisWard[];
+  total: number;
+}
+
 export interface HisBed {
   id: string;
   deptId: string;

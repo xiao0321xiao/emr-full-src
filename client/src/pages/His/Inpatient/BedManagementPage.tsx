@@ -38,6 +38,8 @@ import {
   DialogFooter,
 } from '@client/src/components/ui/dialog';
 import { toast } from 'sonner';
+import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
+import type { Patient } from '@client/src/data/patients';
 
 type BedStatus = '空床' | '占床' | '入院中' | '出院待结算' | '维修中';
 
@@ -103,7 +105,36 @@ export default function BedManagementPage() {
   const occupancyRate = totalBeds > 0 ? Math.round((occupiedBeds / totalBeds) * 100) : 0;
 
   const handleBedAssign = (bedId: string) => {
-    toast.success('跳转至床位分配');
+    setAssignBedId(bedId);
+    setAssignPatientId('');
+    setAssignPatient(null);
+    setAssignDiagnosis('');
+    setAssignDialogOpen(true);
+  };
+
+  const handleAssignPatientSelect = (p: Patient) => {
+    setAssignPatientId(p.id);
+    setAssignPatient(p);
+    if (p.diagnosis) setAssignDiagnosis(p.diagnosis);
+  };
+
+  const handleAssignSubmit = () => {
+    if (!assignPatientId) {
+      toast.error('请选择患者');
+      return;
+    }
+    // 更新床位数据（mock 方式）
+    const bed = mockBeds.find((b) => b.id === assignBedId);
+    if (bed && assignPatient) {
+      bed.patientName = assignPatient.name;
+      bed.patientAge = Number(assignPatient.age) || null;
+      bed.patientGender = assignPatient.gender || null;
+      bed.diagnosis = assignDiagnosis || assignPatient.diagnosis || null;
+      bed.admissionDate = new Date().toISOString().slice(0, 10);
+      bed.status = '占床';
+    }
+    toast.success('床位分配成功');
+    setAssignDialogOpen(false);
   };
 
   const handleBedRelease = (bedId: string) => {
@@ -115,6 +146,13 @@ export default function BedManagementPage() {
   const [newBedRoom, setNewBedRoom] = useState('');
   const [newBedNo, setNewBedNo] = useState('');
   const [newBedType, setNewBedType] = useState('普通床');
+
+  // 分配床位弹窗
+  const [assignDialogOpen, setAssignDialogOpen] = useState(false);
+  const [assignBedId, setAssignBedId] = useState('');
+  const [assignPatientId, setAssignPatientId] = useState('');
+  const [assignPatient, setAssignPatient] = useState<Patient | null>(null);
+  const [assignDiagnosis, setAssignDiagnosis] = useState('');
 
   const handleAddBed = () => {
     if (!newBedWard || !newBedNo) {
@@ -362,6 +400,55 @@ export default function BedManagementPage() {
           </div>
         </CardContent>
       </Card>
+
+      {/* 分配床位弹窗 */}
+      <Dialog open={assignDialogOpen} onOpenChange={setAssignDialogOpen}>
+        <DialogContent className="sm:max-w-[520px]">
+          <DialogHeader>
+            <DialogTitle>分配床位</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-1.5">
+              <Label className="text-xs">床位</Label>
+              <div className="h-10 px-3 flex items-center text-sm bg-slate-50 border border-slate-200 rounded-md font-medium">
+                {mockBeds.find((b) => b.id === assignBedId)?.bedNo || '-'}
+                <span className="text-slate-400 font-normal ml-2">
+                  {mockBeds.find((b) => b.id === assignBedId)?.ward || ''}
+                </span>
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs">选择患者 <span className="text-red-500">*</span></Label>
+              <PatientSelect
+                patientType="all"
+                value={assignPatientId}
+                onChange={handleAssignPatientSelect}
+                placeholder="搜索患者姓名/住院号/门诊号"
+              />
+            </div>
+            {assignPatient && (
+              <div className="p-3 bg-blue-50/50 border border-blue-100 rounded-lg">
+                <div className="text-sm font-medium text-slate-800">{assignPatient.name}</div>
+                <div className="text-xs text-slate-500 mt-1">
+                  {assignPatient.gender} · {assignPatient.age}岁 · {assignPatient.department || '-'}
+                </div>
+              </div>
+            )}
+            <div className="space-y-1.5">
+              <Label className="text-xs">入院诊断</Label>
+              <Input
+                value={assignDiagnosis}
+                onChange={(e) => setAssignDiagnosis(e.target.value)}
+                placeholder="请输入入院诊断"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setAssignDialogOpen(false)}>取消</Button>
+            <Button onClick={handleAssignSubmit}>确认分配</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={addBedOpen} onOpenChange={setAddBedOpen}>
         <DialogContent className="sm:max-w-[480px]">

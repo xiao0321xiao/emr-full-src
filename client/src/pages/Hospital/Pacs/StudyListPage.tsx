@@ -2,7 +2,6 @@ import { useState } from 'react';
 import React from 'react';
 import {
   ImageIcon,
-  Search,
   User,
   Filter,
   Calendar,
@@ -16,8 +15,9 @@ import {
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
-import { Input } from '@client/src/components/ui/input';
 import { Badge } from '@client/src/components/ui/badge';
+import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
+import type { Patient } from '@client/src/data/patients';
 import {
   Table,
   TableHeader,
@@ -141,7 +141,8 @@ const INITIAL_STUDIES: Study[] = [];
 
 export default function StudyListPage() {
   const [studies, setStudies] = useState<Study[]>(INITIAL_STUDIES);
-  const [searchKeyword, setSearchKeyword] = useState('');
+  const [patientId, setPatientId] = useState('');
+  const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
   const [modalityFilter, setModalityFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
   const [dateRange, setDateRange] = useState('today');
@@ -151,6 +152,11 @@ export default function StudyListPage() {
   const [currentStudy, setCurrentStudy] = useState<Study | null>(null);
   const [editForm, setEditForm] = useState<Partial<Study>>({});
   const [customBodyParts, setCustomBodyParts] = useState<BodyPartItem[]>([]);
+
+  const handlePatientSelect = (p: Patient) => {
+    setPatientId(p.id);
+    setSelectedPatient(p);
+  };
 
   const handleCreateBodyPart = (keyword: string) => {
     const name = keyword.trim();
@@ -188,11 +194,11 @@ export default function StudyListPage() {
   };
 
   const filtered = studies.filter((s) => {
-    const matchKw = s.patientName.includes(searchKeyword) || s.accessionNo.includes(searchKeyword);
+    const matchPatient = !patientId || s.patientName === selectedPatient?.name;
     const matchModality = modalityFilter === 'all' || s.modality === modalityFilter;
     const matchStatus = statusFilter === 'all' || s.status === statusFilter;
     const matchDate = isWithinDateRange(s.examDate, dateRange);
-    return matchKw && matchModality && matchStatus && matchDate;
+    return matchPatient && matchModality && matchStatus && matchDate;
   });
 
   const handleExportCSV = () => {
@@ -306,13 +312,12 @@ export default function StudyListPage() {
       {/* 筛选栏 */}
       <Card className="overflow-hidden">
         <CardContent className="p-3 flex items-center gap-3 flex-wrap">
-          <div className="relative flex-1 min-w-[200px] max-w-md">
-            <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-            <Input
-              placeholder="搜索患者姓名/检查号/ID"
-              className="pl-8 text-sm h-9"
-              value={searchKeyword}
-              onChange={(e) => setSearchKeyword(e.target.value)}
+          <div className="w-64">
+            <PatientSelect
+              patientType="all"
+              value={patientId}
+              onChange={(p: Patient) => handlePatientSelect(p)}
+              placeholder="搜索患者"
             />
           </div>
 

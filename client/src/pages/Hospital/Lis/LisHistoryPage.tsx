@@ -1,12 +1,12 @@
 import { useState, useMemo } from 'react';
 import {
   History,
-  Search,
   Filter,
   FileText,
   Download,
   Calendar,
   Eye,
+  X,
   Image as ImageIcon,
   Printer,
   ChevronLeft,
@@ -40,6 +40,8 @@ import {
   DialogFooter,
 } from '@client/src/components/ui/dialog';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
+import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
+import type { Patient } from '@client/src/data/patients';
 
 interface HistoryRecord {
   id: string;
@@ -151,14 +153,29 @@ const PAGE_SIZE = 5;
 
 export default function LisHistoryPage() {
   const [searchKeyword, setSearchKeyword] = useState('');
+  const [selectedPatientId, setSelectedPatientId] = useState('');
+  const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
   const [filterDept, setFilterDept] = useState('全部');
   const [dateRange, setDateRange] = useState('近7天');
   const [showViewDialog, setShowViewDialog] = useState(false);
   const [selectedRecord, setSelectedRecord] = useState<HistoryRecord | null>(null);
   const [page, setPage] = useState(1);
 
+  const handlePatientSelect = (p: Patient) => {
+    setSelectedPatientId(p.id);
+    setSelectedPatient(p);
+    setPage(1);
+  };
+
+  const handleClearPatient = () => {
+    setSelectedPatientId('');
+    setSelectedPatient(null);
+    setPage(1);
+  };
+
   const filtered = useMemo(() => {
     return HISTORY_RECORDS.filter((r) => {
+      if (selectedPatient && r.patientId !== selectedPatient.id && r.patientName !== selectedPatient.name) return false;
       if (searchKeyword && !r.patientName.includes(searchKeyword) && !r.id.includes(searchKeyword)) return false;
       if (filterDept !== '全部' && r.dept !== filterDept) return false;
       // 时间范围过滤（这里简化处理，因为初始为空数组）
@@ -167,7 +184,7 @@ export default function LisHistoryPage() {
       }
       return true;
     });
-  }, [searchKeyword, filterDept, dateRange]);
+  }, [searchKeyword, filterDept, dateRange, selectedPatient]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
@@ -247,15 +264,21 @@ export default function LisHistoryPage() {
       <Card className="overflow-hidden">
         <CardContent className="p-4">
           <div className="flex flex-wrap gap-3 items-center">
-            <div className="flex items-center gap-2">
-              <Search className="w-4 h-4 text-slate-400" />
-              <Input
-                className="h-9 w-56 text-sm"
-                placeholder="搜索患者姓名/报告编号"
-                value={searchKeyword}
-                onChange={(e) => { setSearchKeyword(e.target.value); setPage(1); }}
+            <div className="space-y-1 w-72">
+              <span className="text-xs text-slate-500">选择患者</span>
+              <PatientSelect
+                patientType="all"
+                value={selectedPatientId}
+                onChange={(p: Patient) => handlePatientSelect(p)}
+                placeholder="搜索并选择患者查询报告"
               />
             </div>
+            {selectedPatient && (
+              <Button variant="outline" size="sm" onClick={handleClearPatient}>
+                <X className="w-3 h-3 mr-1" />
+                清除患者
+              </Button>
+            )}
             <div className="flex items-center gap-2">
               <Calendar className="w-4 h-4 text-slate-400" />
               <Select value={dateRange} onValueChange={(v) => { setDateRange(v); setPage(1); }}>
