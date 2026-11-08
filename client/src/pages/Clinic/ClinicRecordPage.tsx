@@ -1799,7 +1799,7 @@ const ClinicRecordPage = () => {
         <div class="hospital-text" style="text-align: center;">
         <div class="hospital-name">奶龙国第一人民医院</div>
         <div>
-          <span class="hospital-en" id="printHospitalEn">NAILONG FIRST PEOPLE'S HOSPITAL</span>
+          <span class="hospital-en" id="printHospitalEn">NAILONGGUO FIRST PEOPLE'S HOSPITAL</span>
         </div>
       </div>
     </div>
@@ -2141,7 +2141,7 @@ const ClinicRecordPage = () => {
                   display: 'inline-block',
                 }}
               >
-                NAILONG FIRST PEOPLE'S HOSPITAL
+                NAILONGGUO FIRST PEOPLE'S HOSPITAL
               </p>
             </div>
           </div>

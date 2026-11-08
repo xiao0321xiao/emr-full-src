@@ -1046,7 +1046,7 @@ export default function OutpatientEmrPage() {
                     __html: `<style>${PRINT_HEADER_CSS}\n${OUTPATIENT_EMR_CSS}</style>${buildOutpatientEmrPrintHtml(buildOutpatientPrintData(), {
                       emblemUrl: typeof window !== 'undefined' ? new URL(hospitalEmblem, window.location.href).href : hospitalEmblem,
                       hospitalName: HOSPITAL_CN_NAME,
-                      hospitalEn: "NAILONG FIRST PEOPLE'S HOSPITAL",
+                      hospitalEn: "NAILONGGUO FIRST PEOPLE'S HOSPITAL",
                     })}`,
                   }}
                 />
