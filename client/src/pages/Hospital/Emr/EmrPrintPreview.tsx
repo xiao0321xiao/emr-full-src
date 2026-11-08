@@ -826,6 +826,7 @@ export default function EmrPrintPreview({
                 margin: 0 !important;
                 page-break-after: always;
                 break-after: page;
+                padding: 20mm !important;
               }
               .a4-paper:last-child {
                 page-break-after: auto;
@@ -853,12 +854,10 @@ export default function EmrPrintPreview({
                 min-height: auto !important;
                 padding: 20mm !important;
               }
-              /* 表单类文书内容容器自带 20mm padding，外层清零 */
-              .a4-paper:has(.a4-doc-content) {
-                padding: 0 !important;
-              }
             }
             @page blank {
+              size: A4 portrait;
+              margin: 0;
               @bottom-center {
                 content: none;
               }
@@ -869,6 +868,21 @@ export default function EmrPrintPreview({
             }
             .blank-page {
               background: #fff;
+              page: blank;
+              counter-increment: none;
+            }
+            /* 页眉/标题/患者信息栏：首屏保持在同一页 */
+            .print-header, .print-title {
+              page-break-after: avoid !important;
+              break-after: avoid !important;
+            }
+            .emr-patient-bar {
+              page-break-inside: avoid !important;
+              break-inside: avoid !important;
+            }
+            .emr-bilingual-title {
+              page-break-after: avoid !important;
+              break-after: avoid !important;
             }
             /* 页眉底边 + 患者信息栏（与 iframe 内打印样式对齐） */
             .a4-paper .print-letterhead {

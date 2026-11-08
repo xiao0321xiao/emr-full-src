@@ -706,7 +706,6 @@ export function buildViewDocumentHtml(
       min-width: 180px;
       overflow: hidden;
       position: relative;
-      border-bottom: 1px solid #000;
       padding-bottom: 2px;
       box-sizing: border-box;
     }

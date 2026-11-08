@@ -1158,11 +1158,11 @@ export interface BuildMultiDocOptions {
 
 export function buildMultiDocPrintHtml(opts: BuildMultiDocOptions): string {
   // 验收点：单份打印 vs 一键打印内同一份文书，DOM 与样式一致，唯一差异是页脚页码。
-  // - 表单类文书（buildViewDocumentHtml 产物）：内容容器 .a4-doc-content 自带 20mm padding，
-  //   外层 .a4-paper:has(.a4-doc-content) 清零 padding，避免双重边距。
-  // - 数组/旧格式文书（buildEmrDocPrintHtml 产物）：内容无 padding，由 .a4-paper 的 20mm 控制。
+  // - 所有 .a4-paper 四边统一 20mm padding（屏幕预览 + 打印一致）。
+  // - 表单类 / 数组类 / 旧格式文书：内容由 .a4-paper 的 20mm padding 控制留白。
   // - 医嘱单（buildLongTermOrdersHtml / buildTemporaryOrdersHtml 产物）：横版，20mm padding。
   // - 每页 A4 堆叠：灰底画布（a4-canvas）、794×1123 纸张、纸间 24px、双层阴影、四边 20mm、全册连续页码。
+  // - 页眉/标题/患者信息栏首屏不拆页；空白补页纯白、无页码、不计入总页数。
   const {
     patient,
     inpatient,
@@ -1270,13 +1270,6 @@ export function buildMultiDocPrintHtml(opts: BuildMultiDocOptions): string {
     padding: 20mm;
   }
 
-  /* 表单类文书（buildViewDocumentHtml 产物）：内容容器自带20mm padding，
-     外层 .a4-paper 清零 padding，避免双重边距导致签名位置跑偏。
-     验收点：单份打印 vs 一键打印内同一份，DOM 与样式一致，唯一差异是页脚页码。 */
-  .a4-paper:has(.a4-doc-content) {
-    padding: 0 !important;
-  }
-
   /* 页间距 */
   .a4-canvas > .a4-paper + .a4-paper { margin-top: 24px; }
 
@@ -1298,6 +1291,20 @@ export function buildMultiDocPrintHtml(opts: BuildMultiDocOptions): string {
   .a4-paper h1, .a4-paper h2, .a4-paper h3, .a4-paper .section-title {
     page-break-after: avoid;
     break-after: avoid;
+  }
+
+  /* 页眉 / 主标题 / 患者信息栏：首屏必须在同一页，避免被拆 */
+  .print-header, .print-title {
+    page-break-after: avoid !important;
+    break-after: avoid !important;
+  }
+  .emr-patient-bar {
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+  .emr-bilingual-title {
+    page-break-after: avoid !important;
+    break-after: avoid !important;
   }
 
   /* ===== 打印清理：隐藏装饰横线、花括号、图标、单选圆圈等 ===== */
@@ -1335,6 +1342,8 @@ export function buildMultiDocPrintHtml(opts: BuildMultiDocOptions): string {
   @page { size: A4 portrait; margin: 0; }
   @page landscape-page { size: A4 landscape; margin: 0; }
   @page blank {
+    size: A4 portrait;
+    margin: 0;
     @bottom-center {
       content: none;
     }
@@ -1350,8 +1359,10 @@ export function buildMultiDocPrintHtml(opts: BuildMultiDocOptions): string {
   }
   .blank-page {
     page: blank;
+    background: #fff;
     visibility: hidden;
     height: 297mm;
+    counter-increment: none;
   }
   .blank-page::before,
   .blank-page::after {
@@ -1386,13 +1397,12 @@ export function buildMultiDocPrintHtml(opts: BuildMultiDocOptions): string {
       page: landscape-page;
       padding: 20mm !important;
     }
-    /* 表单类文书：内容容器自带20mm padding，外层清零避免双重边距 */
-    .a4-paper:has(.a4-doc-content) {
-      padding: 0 !important;
-    }
     .a4-page-break-before {
       page-break-before: always !important;
       break-before: page !important;
+    }
+    .a4-paper {
+      padding: 20mm !important;
     }
     .blank-page {
       visibility: hidden;
@@ -1400,6 +1410,8 @@ export function buildMultiDocPrintHtml(opts: BuildMultiDocOptions): string {
       border: none !important;
       page-break-after: always;
       break-after: page;
+      padding: 20mm !important;
+      background: #fff !important;
     }
   }
 

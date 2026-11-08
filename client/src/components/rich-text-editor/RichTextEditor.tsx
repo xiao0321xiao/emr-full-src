@@ -2915,7 +2915,7 @@ export default function RichTextEditor({
         .rich-editor-wrapper [contenteditable] img { max-width: 100%; height: auto; }
         .rich-editor-wrapper [contenteditable] {
           word-break: break-word;
-          overflow-wrap: anywhere;
+          overflow-wrap: break-word;
           box-sizing: border-box;
         }
         .rich-editor-wrapper .show-marks > p::after,
@@ -3056,6 +3056,14 @@ export default function RichTextEditor({
             width: 210mm !important;
           }
 
+          /* 修复打印空白：flex 容器在子元素隐藏后高度塌陷，改为 block 布局 */
+          .rich-editor-wrapper {
+            display: block !important;
+            height: auto !important;
+            width: auto !important;
+            overflow: visible !important;
+          }
+
           /* 隐藏所有顶层子元素，只保留打印主区域 */
           .rich-editor-wrapper > * { display: none !important; }
           .rich-editor-wrapper > .print-main {
@@ -3098,7 +3106,7 @@ export default function RichTextEditor({
             page-break-after: always;
             break-after: page;
             margin: 0 !important;
-            padding: 0 !important;
+            padding: 20mm !important;
             background: #ffffff !important;
             color: #000000 !important;
             box-sizing: border-box !important;

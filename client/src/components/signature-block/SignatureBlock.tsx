@@ -145,10 +145,12 @@ export const SIGNATURE_BLOCK_CSS = `
     display: flex;
     align-items: center;
     justify-content: center;
-    border-bottom: 1px solid #1e293b;
     padding-bottom: 2px;
     height: 48px;
     box-sizing: border-box;
+  }
+  .sig-date-row .sig-value {
+    border-bottom: 1px solid #1e293b;
   }
   .sig-text {
     line-height: 1.2;
