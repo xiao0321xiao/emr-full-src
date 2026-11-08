@@ -2,7 +2,7 @@ import { useState, useMemo } from 'react';
 import { Plus, X, Trash2, Star } from 'lucide-react';
 import { Button } from '@client/src/components/ui/button';
 import { cn } from '@/lib/utils';
-import DiagnosisDialog from './DiagnosisDialog';
+import { DiagnosisDialog } from './DiagnosisDialog';
 
 export interface DiagnosisDialogItem {
   id: string;
