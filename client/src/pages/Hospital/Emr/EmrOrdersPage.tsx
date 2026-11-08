@@ -34,6 +34,7 @@ import {
 } from '@client/src/components/ui/table';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
+import RichTextEditor from '@client/src/components/rich-text-editor/RichTextEditor';
 import { Checkbox } from '@client/src/components/ui/checkbox';
 import {
   Dialog,
@@ -299,6 +300,18 @@ export default function EmrOrdersPage() {
   const [templateSearch, setTemplateSearch] = useState<string>('');
   const [templateCategory, setTemplateCategory] = useState<TemplateCategoryKey>('all');
   const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
+  // 医嘱说明/备注（富文本）
+  const [orderNotes, setOrderNotes] = useState('<p><br></p>');
+  const NOTES_STORAGE_KEY = 'emr_orders_notes';
+
+  // 纯文本与 HTML 互转（富文本编辑器兼容）
+  const plainTextToHtml = (text: string): string => {
+    if (!text) return '<p><br></p>';
+    return text.split('\n').map((line) => `<p>${line || '&nbsp;'}</p>`).join('');
+  };
+  const isHtml = (text: string): boolean => {
+    return /^<p[> ]/i.test(text?.trim() || '');
+  };
 
   const currentOrders = activeTab === 'long-term' ? longTermOrders : tempOrders;
   const setCurrentOrders = activeTab === 'long-term' ? setLongTermOrders : setTempOrders;
@@ -820,6 +833,24 @@ export default function EmrOrdersPage() {
                 </Table>
               </div>
             )}
+          </CardContent>
+        </Card>
+
+        {/* 医嘱说明 / 备注 */}
+        <Card className="mt-4 print:hidden">
+          <CardHeader className="py-3 px-4 border-b border-slate-200">
+            <CardTitle className="text-base flex items-center gap-2">
+              <FileText className="w-4 h-4 text-blue-600" />
+              医嘱说明 / 备注
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="pt-4">
+            <RichTextEditor
+              value={orderNotes}
+              onChange={setOrderNotes}
+              minHeight="160px"
+              showTitleBar={false}
+            />
           </CardContent>
         </Card>
       </div>

@@ -63,6 +63,7 @@ import { Image } from '@client/src/components/ui/image';
 import '@client/src/components/a4-stacking.css';
 import ConsentPageHeader from '@client/src/components/consent/ConsentPageHeader';
 import A4Stack from '@client/src/components/A4Stack';
+import RichTextEditor from '@client/src/components/rich-text-editor/RichTextEditor';
 
 const FULL_WIDTH_SPACES = '\u3000\u3000\u3000\u3000\u3000';
 
@@ -103,6 +104,15 @@ function parseDiagnosisItems(str: string): DiagnosisOption[] {
 function formatDiagnosisStr(items: DiagnosisOption[]): string {
   if (!items || items.length === 0) return '';
   return items.map((it: DiagnosisOption, i: number) => `${i + 1}. ${it.name}`).join('\n');
+}
+
+function plainTextToHtml(text: string): string {
+  if (!text) return '<p><br></p>';
+  return text.split('\n').map((line: string) => `<p>${line || '&nbsp;'}</p>`).join('');
+}
+
+function isHtml(text: string): boolean {
+  return /^<p[> ]/i.test(text?.trim() || '');
 }
 
 export default function ConsentInvoluntaryPage() {
@@ -167,8 +177,12 @@ export default function ConsentInvoluntaryPage() {
             setDiagnosisItems(parseDiagnosisItems(data.diagnosisText));
           }
           if (Array.isArray(data.selectedBases)) setSelectedBases(data.selectedBases);
-          if (data.customBasisDetail !== undefined) setCustomBasisDetail(data.customBasisDetail);
-          if (data.medicalOpinion !== undefined) setMedicalOpinion(data.medicalOpinion);
+          if (data.customBasisDetail !== undefined) {
+            setCustomBasisDetail(isHtml(data.customBasisDetail) ? data.customBasisDetail : plainTextToHtml(data.customBasisDetail));
+          }
+          if (data.medicalOpinion !== undefined) {
+            setMedicalOpinion(isHtml(data.medicalOpinion) ? data.medicalOpinion : plainTextToHtml(data.medicalOpinion));
+          }
           if (data.guardianName !== undefined) setGuardianName(data.guardianName);
           if (data.guardianRelation !== undefined) setGuardianRelation(data.guardianRelation);
           if (data.guardianSignDate !== undefined) setGuardianSignDate(data.guardianSignDate);
@@ -199,8 +213,12 @@ export default function ConsentInvoluntaryPage() {
           setDiagnosisItems(parseDiagnosisItems(data.diagnosisText));
         }
         if (Array.isArray(data.selectedBases)) setSelectedBases(data.selectedBases);
-        if (data.customBasisDetail !== undefined) setCustomBasisDetail(data.customBasisDetail);
-        if (data.medicalOpinion !== undefined) setMedicalOpinion(data.medicalOpinion);
+        if (data.customBasisDetail !== undefined) {
+          setCustomBasisDetail(isHtml(data.customBasisDetail) ? data.customBasisDetail : plainTextToHtml(data.customBasisDetail));
+        }
+        if (data.medicalOpinion !== undefined) {
+          setMedicalOpinion(isHtml(data.medicalOpinion) ? data.medicalOpinion : plainTextToHtml(data.medicalOpinion));
+        }
         if (data.guardianName !== undefined) setGuardianName(data.guardianName);
         if (data.guardianRelation !== undefined) setGuardianRelation(data.guardianRelation);
         if (data.guardianSignDate !== undefined) setGuardianSignDate(data.guardianSignDate);
@@ -404,10 +422,10 @@ export default function ConsentInvoluntaryPage() {
       <div style="white-space:pre-wrap;font-family:'SimSun','宋体',serif;line-height:1.9;">${diagnosisStr || d.diagnosisText || '—'}</div>
 
       ${buildSectionTitleCnHtml('非自愿住院依据', 2)}
-      <div style="white-space:pre-wrap;font-family:'SimSun','宋体',serif;line-height:1.9;">${baseLabels || '—'}${d.customBasisDetail ? `\n${d.customBasisDetail}` : ''}</div>
+      <div style="font-family:'SimSun','宋体',serif;line-height:1.9;">${baseLabels || '—'}${d.customBasisDetail ? `<div style="margin-top:4px;">${d.customBasisDetail}</div>` : ''}</div>
 
       ${buildSectionTitleCnHtml('医学诊断意见', 2)}
-      <div style="white-space:pre-wrap;font-family:'SimSun','宋体',serif;line-height:1.9;">${d.medicalOpinion || '根据《中华人民共和国精神卫生法》第三十条规定，建议对患者实施非自愿住院治疗。'}</div>
+      <div style="font-family:'SimSun','宋体',serif;line-height:1.9;">${d.medicalOpinion || '<p>根据《中华人民共和国精神卫生法》第三十条规定，建议对患者实施非自愿住院治疗。</p>'}</div>
 
       ${buildSectionTitleCnHtml('法律告知', 2)}
       <div class="xy-legal-notice">
@@ -649,19 +667,17 @@ export default function ConsentInvoluntaryPage() {
                 ))}
                 <div className="pt-2 border-t border-red-200/50 print:hidden">
                   <label className="text-sm text-slate-600 mb-1 block">具体情况说明</label>
-                  <div
-                    contentEditable
-                    suppressContentEditableWarning
-                    onBlur={(e) => setCustomBasisDetail(e.currentTarget.innerText)}
-                    className="min-h-[60px] p-2 rounded border border-dashed border-slate-300 focus:border-blue-500 focus:outline-none bg-white text-sm"
-                    style={{ whiteSpace: 'pre-wrap', lineHeight: 1.8 }}
-                  >
-                    {customBasisDetail}
-                  </div>
+                  <RichTextEditor
+                    value={customBasisDetail}
+                    onChange={setCustomBasisDetail}
+                    minHeight="80px"
+                    showTitleBar={false}
+                  />
                 </div>
-                <div className="hidden print:block whitespace-pre-wrap text-sm text-slate-800 mt-2">
-                  {customBasisDetail || ''}
-                </div>
+                <div
+                  className="hidden print:block text-sm text-slate-800 mt-2"
+                  dangerouslySetInnerHTML={{ __html: customBasisDetail || '' }}
+                />
               </div>
             </div>
 
@@ -669,19 +685,19 @@ export default function ConsentInvoluntaryPage() {
             <div className="mb-4">
               <BilingualTitle cn="医学诊断意见" level={2} align="left" />
               <div className="print:hidden">
-                <div
-                  contentEditable
-                  suppressContentEditableWarning
-                  onBlur={(e) => setMedicalOpinion(e.currentTarget.innerText)}
-                  className="min-h-[80px] p-2 rounded border border-dashed border-slate-300 focus:border-blue-500 focus:outline-none text-sm"
-                  style={{ whiteSpace: 'pre-wrap', lineHeight: 1.8 }}
-                >
-                  {medicalOpinion}
-                </div>
+                <RichTextEditor
+                  value={medicalOpinion}
+                  onChange={setMedicalOpinion}
+                  minHeight="120px"
+                  showTitleBar={false}
+                />
               </div>
-              <div className="hidden print:block whitespace-pre-wrap text-sm text-slate-800 min-h-[60px]">
-                {medicalOpinion || '根据《中华人民共和国精神卫生法》第三十条规定，建议对患者实施非自愿住院治疗。'}
-              </div>
+              <div
+                className="hidden print:block text-sm text-slate-800 min-h-[60px]"
+                dangerouslySetInnerHTML={{
+                  __html: medicalOpinion || '<p>根据《中华人民共和国精神卫生法》第三十条规定，建议对患者实施非自愿住院治疗。</p>',
+                }}
+              />
             </div>
 
             {/* 法律告知 */}

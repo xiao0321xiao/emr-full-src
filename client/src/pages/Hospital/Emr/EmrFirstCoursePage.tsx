@@ -12,7 +12,7 @@ import {
   Download,
 } from 'lucide-react';
 import { Button } from '@client/src/components/ui/button';
-import { Textarea } from '@client/src/components/ui/textarea';
+import RichTextEditor from '@client/src/components/rich-text-editor/RichTextEditor';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
 import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
 import PatientSelect from '@client/src/components/PatientSelect';
@@ -24,7 +24,6 @@ import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 import { useEmrPatient } from './EmrPatientContext';
 import { printDocument, exportEmrPdf } from './utils/print-utils';
 import {
-  renderEmrSectionsHtml,
   EMR_SECTION_TITLE_CSS,
   BilingualTitle,
   SECTION_EN_MAP,
@@ -47,6 +46,20 @@ interface CourseNote {
   signatureTime?: string;
 }
 
+function plainTextToHtml(text: string): string {
+  if (!text) return '<p><br></p>';
+  return text.split('\n').map((line: string) => `<p>${line || '&nbsp;'}</p>`).join('');
+}
+
+function isHtml(text: string): boolean {
+  return /^<p[> ]/i.test(text.trim());
+}
+
+function htmlToPlainText(html: string): string {
+  if (!html) return '';
+  return html.replace(/<\/p>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').trim();
+}
+
 
 
 export default function EmrFirstCoursePage() {
@@ -54,7 +67,7 @@ export default function EmrFirstCoursePage() {
   const [notes, setNotes] = useState<CourseNote[]>([]);
   const [signingDoctor, setSigningDoctor] = useState('');
 
-  const [newContent, setNewContent] = useState('');
+  const [newContentHtml, setNewContentHtml] = useState('<p><br></p>');
   const [newNoteDoctor, setNewNoteDoctor] = useState('');
   const [status, setStatus] = useState<'draft' | 'pending-review' | 'completed'>('draft');
   const [showEditDialog, setShowEditDialog] = useState(false);
@@ -68,7 +81,7 @@ export default function EmrFirstCoursePage() {
     if (!patient) {
       setNotes([]);
       setSigningDoctor('');
-      setNewContent('');
+      setNewContentHtml('<p><br></p>');
       return;
     }
 
@@ -97,7 +110,11 @@ export default function EmrFirstCoursePage() {
       }
 
       if (!cancelled) {
-        setNotes(localNotes);
+        const converted = localNotes.map((n: CourseNote) => ({
+          ...n,
+          content: isHtml(n.content) ? n.content : plainTextToHtml(n.content),
+        }));
+        setNotes(converted);
         setSigningDoctor(localSigningDoctor);
         setStatus(localStatus);
       }
@@ -119,7 +136,11 @@ export default function EmrFirstCoursePage() {
             }));
           fcNotes.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
           if (!cancelled) {
-            setNotes(fcNotes);
+            const converted = fcNotes.map((n: CourseNote) => ({
+              ...n,
+              content: isHtml(n.content) ? n.content : plainTextToHtml(n.content),
+            }));
+            setNotes(converted);
             setStatus(fcNotes.length > 0 ? 'completed' : 'draft');
           }
         } catch (err) {
@@ -131,7 +152,7 @@ export default function EmrFirstCoursePage() {
 
       if (!cancelled) {
         setShowEditDialog(false);
-        setNewContent('');
+        setNewContentHtml('<p><br></p>');
         setNewNoteDoctor('');
       }
     };
@@ -153,17 +174,17 @@ export default function EmrFirstCoursePage() {
 
   const openEditDialog = () => {
     if (notes.length > 0) {
-      setNewContent(notes[0].content);
+      setNewContentHtml(isHtml(notes[0].content) ? notes[0].content : plainTextToHtml(notes[0].content));
       setNewNoteDoctor(notes[0].doctor || signingDoctor || '');
     } else {
-      setNewContent('');
+      setNewContentHtml('<p><br></p>');
       setNewNoteDoctor(signingDoctor || '');
     }
     setShowEditDialog(true);
   };
 
   const handleSaveEdit = () => {
-    if (!newContent.trim()) {
+    if (!htmlToPlainText(newContentHtml).trim()) {
       toast.error('请输入病程内容');
       return;
     }
@@ -182,7 +203,7 @@ export default function EmrFirstCoursePage() {
         const updated = [...prev];
         updated[0] = {
           ...updated[0],
-          content: newContent,
+          content: newContentHtml,
           doctor: newNoteDoctor,
           signatureTime: sigTime,
         };
@@ -195,7 +216,7 @@ export default function EmrFirstCoursePage() {
         date: sigTime,
         doctor: newNoteDoctor,
         type: '首次病程记录',
-        content: newContent,
+        content: newContentHtml,
         signatureTime: sigTime,
       };
       setNotes([newNote]);
@@ -234,7 +255,7 @@ export default function EmrFirstCoursePage() {
                 <span>第 ${idx + 1} 次</span>
                 <span>${formatDateTime(note.date)}</span>
               </div>
-              <div class="print-pre">${renderEmrSectionsHtml(note.content)}</div>
+              <div class="print-note-content">${note.content}</div>
               <div class="print-note-sign-block">
                 <div class="print-note-sign-inner">
                   <div class="print-note-sign-row">
@@ -267,7 +288,8 @@ export default function EmrFirstCoursePage() {
   .emr-patient-bar { margin-top: 8px !important; margin-bottom: 8px !important; }
   .emr-patient-bar .emr-patient-row + .emr-patient-row { margin-top: 8px !important; }
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
-  .print-pre { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 6px 0; }
+  .print-note-content { font-size: 14px; line-height: 1.8; color: #1a202c; margin: 6px 0; }
+  .print-note-content p { margin: 0 0 0.5em 0; }
   ${EMR_SECTION_TITLE_CSS}
   .print-note-item { margin-bottom: 20px; padding-bottom: 14px; border-bottom: 1px dashed #cbd5e1; page-break-inside: auto; }
   .print-note-meta { display: flex; gap: 20px; font-size: 13px; color: #475569; margin-bottom: 6px; padding-bottom: 3px; border-bottom: 1px solid #e2e8f0; }
@@ -471,7 +493,7 @@ export default function EmrFirstCoursePage() {
                     <div
                       className="m-0 my-1"
                       style={{ fontFamily: 'SimSun, 宋体, serif', fontSize: '13px', lineHeight: 1.7, color: '#1a202c' }}
-                      dangerouslySetInnerHTML={{ __html: renderEmrSectionsHtml(note.content) }}
+                      dangerouslySetInnerHTML={{ __html: note.content }}
                     />
                     <EmrSignatureBlock
                       signingDoctor={note.doctor}
@@ -531,25 +553,11 @@ export default function EmrFirstCoursePage() {
 
           {/* 正文编辑区 */}
           <div style={{ marginTop: '8px' }}>
-            <Textarea
-              value={newContent}
-              onChange={(e) => setNewContent(e.target.value)}
-              placeholder="请输入首次病程记录内容..."
-              style={{
-                width: '100%',
-                minHeight: '420px',
-                fontFamily: 'SimSun, 宋体, serif',
-                fontSize: '14px',
-                lineHeight: 1.8,
-                color: '#000',
-                border: '1px solid #e2e8f0',
-                borderRadius: '4px',
-                padding: '8px 10px',
-                resize: 'vertical',
-                background: '#fff',
-                whiteSpace: 'pre-wrap',
-                boxSizing: 'border-box',
-              }}
+            <RichTextEditor
+              value={newContentHtml}
+              onChange={setNewContentHtml}
+              minHeight="420px"
+              showTitleBar={false}
             />
           </div>
 

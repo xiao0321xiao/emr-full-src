@@ -35,6 +35,7 @@ import { BilingualTitle } from './utils/section-titles';
 import { DocHeader } from '@client/src/components/print/DocHeader';
 import ConsentPageHeader from '@client/src/components/consent/ConsentPageHeader';
 import A4Stack from '@client/src/components/A4Stack';
+import RichTextEditor from '@client/src/components/rich-text-editor/RichTextEditor';
 
 const STORAGE_KEY = 'consent_selfpay_data';
 
@@ -45,6 +46,15 @@ interface SelfPayItem {
   unitPrice: string;
   quantity: string;
   amount: string;
+}
+
+function plainTextToHtml(text: string): string {
+  if (!text) return '<p><br></p>';
+  return text.split('\n').map((line: string) => `<p>${line || '&nbsp;'}</p>`).join('');
+}
+
+function isHtml(text: string): boolean {
+  return /^<p[> ]/i.test(text?.trim() || '');
 }
 
 interface SelfPayData {
@@ -102,6 +112,9 @@ export default function ConsentSelfPayPage() {
       if (saved) {
         let parsed = JSON.parse(saved);
         parsed = sanitizeConsentFormPatient(parsed);
+        if (parsed.noticeContent && !isHtml(parsed.noticeContent)) {
+          parsed.noticeContent = plainTextToHtml(parsed.noticeContent);
+        }
         return { ...initialState, ...parsed };
       }
     } catch {
@@ -350,15 +363,12 @@ export default function ConsentSelfPayPage() {
         {/* 告知内容 */}
         <div className="mb-5">
           <BilingualTitle cn="费用告知" level={2} align="left" />
-          <div
-            contentEditable
-            suppressContentEditableWarning
-            onBlur={(e) => updateField('noticeContent', e.currentTarget.innerText)}
-            className="min-h-[80px] p-2 rounded border border-dashed border-slate-300 focus:border-blue-500 focus:outline-none"
-            style={{ whiteSpace: 'pre-wrap', lineHeight: 1.8, fontSize: 15 }}
-          >
-            {form.noticeContent}
-          </div>
+          <RichTextEditor
+            value={form.noticeContent}
+            onChange={(val: string) => updateField('noticeContent', val)}
+            minHeight="120px"
+            showTitleBar={false}
+          />
         </div>
 
         {/* 自费项目清单 */}

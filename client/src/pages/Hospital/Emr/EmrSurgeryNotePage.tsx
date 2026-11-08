@@ -21,8 +21,8 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
-import { Textarea } from '@client/src/components/ui/textarea';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
+import RichTextEditor from '@client/src/components/rich-text-editor/RichTextEditor';
 import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
 import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
@@ -46,7 +46,6 @@ import {
 } from './components/EmrDocumentHeader';
 import {
   buildBilingualTitleHtml,
-  EMR_SECTION_TITLE_CSS,
   SECTION_EN_MAP,
 } from './utils/section-titles';
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
@@ -54,12 +53,26 @@ import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-
 const escapeHtml = (s: string): string =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
+function plainTextToHtml(text: string): string {
+  if (!text) return '<p><br></p>';
+  return text.split('\n').map((line: string) => `<p>${line || '&nbsp;'}</p>`).join('');
+}
+
+function isHtml(text: string): boolean {
+  return /^<p[> ]/i.test(text.trim());
+}
+
+function htmlToPlainText(html: string): string {
+  if (!html) return '';
+  return html.replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').trim();
+}
+
 export default function EmrSurgeryNotePage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
 
   const [currentRecordId, setCurrentRecordId] = useState<string | null>(null);
   const [isEditing, setIsEditing] = useState(false);
-  const [content, setContent] = useState('');
+  const [contentHtml, setContentHtml] = useState('<p><br></p>');
   const [surgeries, setSurgeries] = useState<string[]>(['']);
   const [status, setStatus] = useState<'draft' | 'pending-review' | 'completed'>('draft');
   const [signingDoctor, setSigningDoctor] = useState('');
@@ -95,7 +108,7 @@ export default function EmrSurgeryNotePage() {
   // TODO: 后续接入后端 his_surgery_requests API 实现真正跨系统共享
   useEffect(() => {
     if (!patient) {
-      setContent('');
+      setContentHtml('<p><br></p>');
       setSigningDoctor('');
       setStatus('draft');
       setIsEditing(false);
@@ -114,8 +127,9 @@ export default function EmrSurgeryNotePage() {
       const found = allShared.find((r) => r.id === first.id);
       if (found) {
         // 优先用 process 字段，其次用 content 字段（EMR 旧格式兼容）
-        const text = found.process || found.content || '';
-        setContent(text);
+        const rawText = found.process || found.content || '';
+        const html = isHtml(rawText) ? rawText : plainTextToHtml(rawText);
+        setContentHtml(html);
         setSigningDoctor(found.signingDoctor || found.surgeonSign || '');
         const s = (found.status || 'draft') as
           | 'draft'
@@ -124,8 +138,8 @@ export default function EmrSurgeryNotePage() {
         setStatus(s);
         if (found.surgeries && found.surgeries.length > 0) {
           setSurgeries(found.surgeries);
-        } else if (text) {
-          setSurgeries(parseSurgeriesFromContent(text));
+        } else if (rawText) {
+          setSurgeries(parseSurgeriesFromContent(rawText));
         } else {
           setSurgeries(['']);
         }
@@ -140,7 +154,8 @@ export default function EmrSurgeryNotePage() {
       const oldRaw = window.localStorage.getItem(oldKey);
       if (oldRaw) {
         const data = JSON.parse(oldRaw);
-        setContent(data.content || '');
+        const raw = data.content || '';
+        setContentHtml(isHtml(raw) ? raw : plainTextToHtml(raw));
         setSigningDoctor(data.signingDoctor || '');
         setStatus(data.status || 'draft');
         if (data.surgeries && Array.isArray(data.surgeries)) {
@@ -155,13 +170,13 @@ export default function EmrSurgeryNotePage() {
           setSurgeries(['']);
         }
       } else {
-        setContent('');
+        setContentHtml('<p><br></p>');
         setSigningDoctor('');
         setStatus('draft');
         setSurgeries(['']);
       }
     } catch {
-      setContent('');
+      setContentHtml('<p><br></p>');
       setSigningDoctor('');
       setStatus('draft');
       setSurgeries(['']);
@@ -205,13 +220,13 @@ export default function EmrSurgeryNotePage() {
         duration: existing?.duration || '',
         status,
         anesthesiaType: existing?.anesthesiaType || '',
-        process: content,
+        process: contentHtml,
         preDiagnosis: existing?.preDiagnosis || [],
         postDiagnosis: existing?.postDiagnosis || [],
         surgeonSign: signingDoctor || '',
         anesthetistSign: existing?.anesthetistSign || '',
         scrubNurseSign: existing?.scrubNurseSign || '',
-        content,
+        content: contentHtml,
         signingDoctor,
         requestId: existing?.requestId,
         requestNo: existing?.requestNo,
@@ -242,8 +257,8 @@ export default function EmrSurgeryNotePage() {
           saveSurgeryRecord({
             ...found,
             status: 'pending-review',
-            process: content,
-            content,
+            process: contentHtml,
+            content: contentHtml,
             signingDoctor,
             surgeonSign: signingDoctor,
             surgeries: surgeries.filter((s: string) => s.trim()),
@@ -274,8 +289,7 @@ body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8
 img { max-width: 100%; }
 ${PRINT_HEADER_CSS}
 .print-body { font-size: 14px; line-height: 1.8; color: #000; }
-${EMR_SECTION_TITLE_CSS}
-.print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; margin: 0; }
+.print-body p { margin: 0 0 0.5em 0; }
 .print-signature-block { margin-top: 40px; display: flex; justify-content: flex-end; page-break-inside: avoid; }
 .print-signature-col { display: inline-flex; flex-direction: column; align-items: stretch; min-width: 280px; }
 .print-sig-row { display: flex; align-items: flex-end; gap: 4px; }
@@ -309,9 +323,7 @@ ${EMR_SECTION_TITLE_CSS}
       <span>${getPatientNoLabel(patient?.patientNo || '')}：${patient?.patientNo || ''}</span>
     </div>
   </div>
-  <div class="print-body">
-    <pre class="print-pre">${contentHtml}</pre>
-  </div>
+  <div class="print-body">${contentHtml}</div>
   <div class="print-signature-block">
     <div class="print-signature-col">
       <div class="print-sig-row">
@@ -512,9 +524,7 @@ ${EMR_SECTION_TITLE_CSS}
           </div>
           <div dangerouslySetInnerHTML={{ __html: buildBilingualTitleHtml('手术记录', SECTION_EN_MAP['手术记录'] || '', 1) }} />
           <div className="print-header-divider"></div>
-          <div className="print-body">
-            <pre className="print-pre">{content}</pre>
-          </div>
+          <div className="print-body" dangerouslySetInnerHTML={{ __html: contentHtml }} />
           <div className="print-signature-block">
             <div className="print-signature-col">
               <div className="print-sig-row">
@@ -654,15 +664,7 @@ ${EMR_SECTION_TITLE_CSS}
             line-height: 1.8 !important;
             color: #1a202c !important;
           }
-          .print-pre {
-            white-space: pre-wrap !important;
-            word-wrap: break-word !important;
-            font-family: "SimSun", "宋体", "SimHei", Georgia, serif !important;
-            font-size: 14px !important;
-            line-height: 1.8 !important;
-            color: #1a202c !important;
-            margin: 0 !important;
-          }
+          .print-body p { margin: 0 0 0.5em 0 !important; }
           .print-signature-block {
             margin-top: 40px !important;
             display: flex !important;
@@ -890,25 +892,11 @@ ${EMR_SECTION_TITLE_CSS}
 
           {/* 正文编辑区 */}
           <div style={{ marginTop: '8px' }}>
-            <Textarea
-              value={content}
-              onChange={(e) => setContent(e.target.value)}
-              placeholder="请输入手术记录内容..."
-              style={{
-                width: '100%',
-                minHeight: '480px',
-                fontFamily: 'SimSun, 宋体, serif',
-                fontSize: '14px',
-                lineHeight: 1.8,
-                color: '#000',
-                border: '1px solid #e2e8f0',
-                borderRadius: '4px',
-                padding: '8px 10px',
-                resize: 'vertical',
-                background: '#fff',
-                whiteSpace: 'pre-wrap',
-                boxSizing: 'border-box',
-              }}
+            <RichTextEditor
+              value={contentHtml}
+              onChange={setContentHtml}
+              minHeight="480px"
+              showTitleBar={false}
             />
           </div>
 

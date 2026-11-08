@@ -49,6 +49,7 @@ import { printFromDom, exportImageFromDom } from '@client/src/utils/print-pipeli
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 import { Image } from '@client/src/components/ui/image';
+import RichTextEditor from '@client/src/components/rich-text-editor/RichTextEditor';
 
 
 interface TempOrder {
@@ -114,6 +115,17 @@ export default function EmrTemporaryOrdersPage() {
     nhsaLimit: 20,
   });
   const [dialogOpen, setDialogOpen] = useState(false);
+  // 医嘱说明/备注（富文本）
+  const [orderNotes, setOrderNotes] = useState('<p><br></p>');
+
+  // 纯文本与 HTML 互转（富文本编辑器兼容）
+  const plainTextToHtml = (text: string): string => {
+    if (!text) return '<p><br></p>';
+    return text.split('\n').map((line) => `<p>${line || '&nbsp;'}</p>`).join('');
+  };
+  const isHtml = (text: string): boolean => {
+    return /^<p[> ]/i.test(text?.trim() || '');
+  };
 
   // 切换患者时加载对应医嘱
   useEffect(() => {
@@ -717,7 +729,7 @@ export default function EmrTemporaryOrdersPage() {
             <div className="text-right">
               <div className="text-sm text-slate-600 mb-1">医师签名：</div>
                <div style={{ height: '40px', display: 'flex', justifyContent: 'center', alignItems: 'flex-end', overflow: 'hidden' }}>
-                 <DoctorSignatureDisplay doctorName="乐可" height={40} />
+                  <DoctorSignatureDisplay doctorName="乐可" height={40} />
                </div>
               <div className="text-xs text-slate-500 mt-1">
                 {new Date().toLocaleDateString('zh-CN')}
@@ -725,6 +737,24 @@ export default function EmrTemporaryOrdersPage() {
             </div>
           </div>
         )}
+
+        {/* 医嘱说明 / 备注 */}
+        <Card className="mt-4 print:hidden">
+          <CardHeader className="py-3 px-4 border-b border-slate-200">
+            <CardTitle className="text-base flex items-center gap-2">
+              <FileText className="w-4 h-4 text-purple-600" />
+              医嘱说明 / 备注
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="pt-4">
+            <RichTextEditor
+              value={orderNotes}
+              onChange={setOrderNotes}
+              minHeight="160px"
+              showTitleBar={false}
+            />
+          </CardContent>
+        </Card>
       </div>
 
       <OrderDialog

@@ -64,12 +64,112 @@ import {
 } from '@client/src/utils/clinic-print';
 import type { ClinicRecord } from '@client/src/data/clinic';
 import { createEmptyRecord } from '@client/src/data/clinic';
-import ClinicConsultEditor from '@client/src/components/ClinicConsultEditor/ClinicConsultEditor';
+import RichTextEditor from '@client/src/components/rich-text-editor/RichTextEditor';
 
 import {
   CLINIC_DEPARTMENTS,
   getClinicDepartmentName,
 } from '@client/src/data/departments-extra';
+
+function plainTextToHtml(text: string): string {
+  if (!text) return '<p><br></p>';
+  return text.split('\n').map((line) => `<p>${line || '&nbsp;'}</p>`).join('');
+}
+
+function buildRecordHtmlFromClinicRecord(record: ClinicRecord): string {
+  const physicalExamStr = typeof record.physicalExam === 'string'
+    ? record.physicalExam
+    : record.physicalExam
+      ? JSON.stringify(record.physicalExam)
+      : '';
+  const sections = [
+    { title: '主诉', content: record.chiefComplaint },
+    { title: '现病史', content: record.presentIllness },
+    { title: '既往史', content: record.pastHistory },
+    { title: '个人史', content: record.personalHistory },
+    { title: '家族史', content: record.familyHistory },
+    { title: '体格检查', content: physicalExamStr },
+    { title: '辅助检查', content: record.auxiliaryExam },
+    { title: '治疗方案', content: Array.isArray(record.treatmentPlan) && record.treatmentPlan.length > 0
+      ? record.treatmentPlan.map((t) => {
+        const ext = t as { type?: string; dosage?: string; usage?: string; frequency?: string };
+        const usage = [ext.dosage, ext.usage, ext.frequency].filter(Boolean).join('，');
+        return usage ? `${t.name}（${usage}）` : t.name;
+      }).join('\n')
+      : record.nonDrugTreatment || '' },
+  ];
+  const hasAny = sections.some((s) => s.content && String(s.content).trim());
+  if (!hasAny) return '<p><br></p>';
+    return sections
+    .map((s) => `<p><strong>【${s.title}】</strong></p>${plainTextToHtml(s.content ? String(s.content) : '')}`)
+    .join('');
+}
+
+/** 从富文本 HTML 中解析出各章节内容，回填到 ClinicRecord 对应字段 */
+function extractRecordFromHtml(html: string, baseRecord: ClinicRecord): ClinicRecord {
+  const tempDiv = document.createElement('div');
+  tempDiv.innerHTML = html;
+  const plainText = tempDiv.textContent || tempDiv.innerText || '';
+  
+  // 按【章节名】分段解析
+  const sectionMap: Record<string, string> = {};
+  const lines = plainText.split('\n').map((l) => l.trim());
+  let currentKey = '';
+  let currentContent: string[] = [];
+  
+  for (const line of lines) {
+    const match = line.match(/^【([^】]+)】$/);
+    if (match) {
+      if (currentKey && currentContent.length > 0) {
+        sectionMap[currentKey] = currentContent.join('\n').trim();
+      }
+      currentKey = match[1];
+      currentContent = [];
+    } else if (line) {
+      currentContent.push(line);
+    }
+  }
+  if (currentKey && currentContent.length > 0) {
+    sectionMap[currentKey] = currentContent.join('\n').trim();
+  }
+  
+  // 如果完全没有章节标记，全部当作主诉
+  const allText = plainText.trim();
+  const hasSections = Object.keys(sectionMap).length > 0;
+  
+  const chiefComplaint = hasSections
+    ? sectionMap['主诉'] || baseRecord.chiefComplaint
+    : allText || baseRecord.chiefComplaint;
+  
+  const result: ClinicRecord = {
+    ...baseRecord,
+    chiefComplaint,
+    presentIllness: sectionMap['现病史'] || baseRecord.presentIllness || '',
+    pastHistory: sectionMap['既往史'] || baseRecord.pastHistory || '',
+    personalHistory: sectionMap['个人史'] || baseRecord.personalHistory || '',
+    familyHistory: sectionMap['家族史'] || baseRecord.familyHistory || '',
+    auxiliaryExam: sectionMap['辅助检查'] || sectionMap['辅检'] || baseRecord.auxiliaryExam || '',
+    nonDrugTreatment: sectionMap['治疗方案'] || sectionMap['处置计划'] || sectionMap['诊疗意见'] || baseRecord.nonDrugTreatment || '',
+  };
+  
+  // 体格检查：如果有内容则存为字符串
+  const pe = sectionMap['体格检查'] || sectionMap['查体'] || '';
+  if (pe) {
+    result.physicalExam = pe;
+  }
+  
+  // 治疗方案：如果有内容则解析为数组
+  const treatText = sectionMap['治疗方案'] || sectionMap['处置计划'] || sectionMap['诊疗意见'] || '';
+  if (treatText && !result.treatmentPlan?.length) {
+    result.treatmentPlan = treatText
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean)
+      .map((name) => ({ key: 'general', name, type: 'general' }));
+  }
+  
+  return result;
+}
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -102,6 +202,7 @@ export default function EmrOutpatientNewPage() {
       } as EmrPatient);
       // 回填病历数据
       setRecord(record);
+      setRecordHtml(buildRecordHtmlFromClinicRecord(record));
       // 回填科室
       if (record.department) {
         const matched = CLINIC_DEPARTMENTS.find(
@@ -141,6 +242,7 @@ export default function EmrOutpatientNewPage() {
     departments: [],
     chiefComplaint: '',
   }));
+  const [recordHtml, setRecordHtml] = useState('<p><br></p>');
 
   // 根据 selectedPatient / dept 同步 record 中的患者信息
   useEffect(() => {
@@ -167,8 +269,9 @@ export default function EmrOutpatientNewPage() {
   // ========== 当前病历记录（预览/打印/导出同源） ==========
   const previewHtml = useMemo(() => {
     if (!selectedPatient) return '';
-    return buildPrintHtml(record);
-  }, [selectedPatient, record]);
+    const synced = extractRecordFromHtml(recordHtml, record);
+    return buildPrintHtml(synced);
+  }, [selectedPatient, record, recordHtml]);
 
   // ========== 打印病历 ==========
   const handlePrint = () => {
@@ -176,7 +279,8 @@ export default function EmrOutpatientNewPage() {
       toast.info('请先选择患者');
       return;
     }
-    printClinicRecord(record);
+    const synced = extractRecordFromHtml(recordHtml, record);
+    printClinicRecord(synced);
   };
 
   // ========== 导出图片 ==========
@@ -187,7 +291,7 @@ export default function EmrOutpatientNewPage() {
     }
     setExporting(true);
     try {
-      await exportClinicRecordImage(record);
+      await exportClinicRecordImage(extractRecordFromHtml(recordHtml, record));
       toast.success('图片已导出');
     } catch (e: unknown) {
       logger.error('导出图片失败', e);
@@ -299,9 +403,12 @@ export default function EmrOutpatientNewPage() {
         }
       }
 
-      if (Object.keys(patch).length > 0) {
-        setRecord((prev) => ({ ...prev, ...patch }));
-      }
+    if (Object.keys(patch).length > 0) {
+      setRecord((prev) => ({ ...prev, ...patch }));
+      // 同步更新富文本内容
+      const updated = { ...record, ...patch };
+      setRecordHtml(buildRecordHtmlFromClinicRecord(updated));
+    }
 
       if (quote.templateName) {
         toast.success(`已引用模板：${quote.templateName}（${appliedCount} 个字段）`);
@@ -435,8 +542,8 @@ export default function EmrOutpatientNewPage() {
   };
 
   // ====== 将本地 ClinicRecord 转换为后端 API 请求体 ======
-  const buildApiPayload = (patientKey?: string): CreateClinicRecordRequest => {
-    const apiDiagnoses: ClinicDiagnosisItem[] = record.diagnoses?.map((d) => ({
+  const buildApiPayload = (patientKey: string | undefined, srcRecord: ClinicRecord = record): CreateClinicRecordRequest => {
+    const apiDiagnoses: ClinicDiagnosisItem[] = srcRecord.diagnoses?.map((d) => ({
       diseaseKey: d.diseaseKey,
       displayName: d.customName || d.diseaseKey,
       episodeType: d.episodeType,
@@ -447,7 +554,7 @@ export default function EmrOutpatientNewPage() {
       isSuspected: d.isSuspected,
     })) || [];
 
-    const apiPrescriptions: ClinicPrescriptionItem[] = record.prescriptions?.map((p) => {
+    const apiPrescriptions: ClinicPrescriptionItem[] = srcRecord.prescriptions?.map((p) => {
       let durationDaysNum: number | undefined;
       if (p.durationDays) {
         const n = Number(p.durationDays);
@@ -480,41 +587,41 @@ export default function EmrOutpatientNewPage() {
       };
     }) || [];
 
-    const depts = record.departments?.length ? record.departments : (record.department ? [record.department] : []);
+    const depts = srcRecord.departments?.length ? srcRecord.departments : (srcRecord.department ? [srcRecord.department] : []);
 
     return {
-      recordNo: record.recordNo,
+      recordNo: srcRecord.recordNo,
       patientKey,
-      patientName: record.patientName,
-      gender: record.gender,
-      age: record.age,
-      phone: record.phone,
-      visitMethod: record.visitMethod,
-      cooperation: record.cooperation,
-      occupation: record.occupation,
-      education: record.education,
-      ethnicity: record.ethnicity,
-      nativePlace: record.nativePlace,
-      address: record.address,
-      department: record.department,
+      patientName: srcRecord.patientName,
+      gender: srcRecord.gender,
+      age: srcRecord.age,
+      phone: srcRecord.phone,
+      visitMethod: srcRecord.visitMethod,
+      cooperation: srcRecord.cooperation,
+      occupation: srcRecord.occupation,
+      education: srcRecord.education,
+      ethnicity: srcRecord.ethnicity,
+      nativePlace: srcRecord.nativePlace,
+      address: srcRecord.address,
+      department: srcRecord.department,
       departments: depts,
-      visitDate: record.visitDate,
-      chiefComplaint: record.chiefComplaint,
-      presentIllness: record.presentIllness,
-      pastHistory: record.pastHistory,
-      personalHistory: record.personalHistory,
-      familyHistory: record.familyHistory,
-      physicalExam: record.physicalExam,
-      auxiliaryExam: record.auxiliaryExam || '',
-      auxiliaryExamScales: record.auxiliaryExamScales,
+      visitDate: srcRecord.visitDate,
+      chiefComplaint: srcRecord.chiefComplaint,
+      presentIllness: srcRecord.presentIllness,
+      pastHistory: srcRecord.pastHistory,
+      personalHistory: srcRecord.personalHistory,
+      familyHistory: srcRecord.familyHistory,
+      physicalExam: srcRecord.physicalExam,
+      auxiliaryExam: srcRecord.auxiliaryExam || '',
+      auxiliaryExamScales: srcRecord.auxiliaryExamScales,
       diagnoses: apiDiagnoses,
-      preliminaryImpressions: record.preliminaryImpressions,
-      treatmentPlan: record.treatmentPlan,
-      nonDrugTreatment: record.nonDrugTreatment,
-      healthEducation: record.healthEducation,
+      preliminaryImpressions: srcRecord.preliminaryImpressions,
+      treatmentPlan: srcRecord.treatmentPlan,
+      nonDrugTreatment: srcRecord.nonDrugTreatment,
+      healthEducation: srcRecord.healthEducation,
       prescriptions: apiPrescriptions,
-      doctorName: record.doctorName || '乐可',
-      signatureHidden: record.signatureHidden ?? [],
+      doctorName: srcRecord.doctorName || '乐可',
+      signatureHidden: srcRecord.signatureHidden ?? [],
     };
   };
 
@@ -523,13 +630,17 @@ export default function EmrOutpatientNewPage() {
       toast.error('请先选择患者');
       return;
     }
+    // 保存前从富文本提取结构化字段
+    const syncedRecord = extractRecordFromHtml(recordHtml, record);
+    setRecord(syncedRecord);
+    
     const today = new Date().toISOString().slice(0, 10);
     const savedRecord: ClinicRecord = {
-      ...record,
-      id: editingId || record.id || `emr_${Date.now()}`,
-      recordNo: record.recordNo || `MZ${today.replace(/-/g, '')}`,
-      visitDate: record.visitDate || today,
-      doctorName: record.doctorName || '乐可',
+      ...syncedRecord,
+      id: editingId || syncedRecord.id || `emr_${Date.now()}`,
+      recordNo: syncedRecord.recordNo || `MZ${today.replace(/-/g, '')}`,
+      visitDate: syncedRecord.visitDate || today,
+      doctorName: syncedRecord.doctorName || '乐可',
       qcStatus: 'pending',
       status: '草稿',
       updatedAt: Date.now(),
@@ -542,14 +653,13 @@ export default function EmrOutpatientNewPage() {
     // 2. 优先走后端保存
     try {
       const isEditMode = editingId && UUID_REGEX.test(editingId);
-      const payload = buildApiPayload(patientKey);
 
       if (isEditMode) {
-        await updateClinicRecord(editingId!, payload);
+        await updateClinicRecord(editingId!, buildApiPayload(patientKey, savedRecord));
         saveRecord(savedRecord);
         toast.success('门诊病历草稿已保存（已同步）');
       } else {
-        const result = await createClinicRecord(payload);
+        const result = await createClinicRecord(buildApiPayload(patientKey, savedRecord));
         const oldLocalId = savedRecord.id;
         const updatedRecord: ClinicRecord = { ...savedRecord, id: result.id };
         saveRecord(updatedRecord);
@@ -573,17 +683,21 @@ export default function EmrOutpatientNewPage() {
       toast.error('请先选择患者');
       return;
     }
-    if (!record.chiefComplaint || !record.diagnoses?.length) {
+    // 提交前从富文本提取结构化字段
+    const syncedRecord = extractRecordFromHtml(recordHtml, record);
+    setRecord(syncedRecord);
+    
+    if (!syncedRecord.chiefComplaint || !syncedRecord.diagnoses?.length) {
       toast.error('请填写主诉和诊断');
       return;
     }
     const today = new Date().toISOString().slice(0, 10);
     const savedRecord: ClinicRecord = {
-      ...record,
-      id: editingId || record.id || `emr_${Date.now()}`,
-      recordNo: record.recordNo || `MZ${today.replace(/-/g, '')}`,
-      visitDate: record.visitDate || today,
-      doctorName: record.doctorName || '乐可',
+      ...syncedRecord,
+      id: editingId || syncedRecord.id || `emr_${Date.now()}`,
+      recordNo: syncedRecord.recordNo || `MZ${today.replace(/-/g, '')}`,
+      visitDate: syncedRecord.visitDate || today,
+      doctorName: syncedRecord.doctorName || '乐可',
       qcStatus: 'pending',
       status: '待质控',
       updatedAt: Date.now(),
@@ -596,14 +710,13 @@ export default function EmrOutpatientNewPage() {
     // 2. 优先走后端保存
     try {
       const isEditMode = editingId && UUID_REGEX.test(editingId);
-      const payload = buildApiPayload(patientKey);
 
       if (isEditMode) {
-        await updateClinicRecord(editingId!, payload);
+        await updateClinicRecord(editingId!, buildApiPayload(patientKey, savedRecord));
         saveRecord(savedRecord);
         toast.success('门诊病历已提交审核（已同步）');
       } else {
-        const result = await createClinicRecord(payload);
+        const result = await createClinicRecord(buildApiPayload(patientKey, savedRecord));
         const oldLocalId = savedRecord.id;
         const updatedRecord: ClinicRecord = { ...savedRecord, id: result.id };
         saveRecord(updatedRecord);
@@ -771,12 +884,72 @@ export default function EmrOutpatientNewPage() {
           </div>
 
           {/* A4 纸面病历编辑器 */}
-          <ClinicConsultEditor
-            value={record}
-            onChange={setRecord}
-            showPatientHeader={false}
-            className="rounded-lg overflow-hidden shadow-sm"
-          />
+          <div className="bg-white rounded-lg shadow-sm border border-slate-200 overflow-hidden">
+            {/* 诊断区 */}
+            <div className="p-4 border-b border-slate-200 space-y-3">
+              <div>
+                <label className="text-sm font-medium text-slate-700 mb-1.5 block">初步印象</label>
+                <IcdSearchInput
+                  value={
+                    record.preliminaryImpressions?.length
+                      ? record.preliminaryImpressions.map((p) => {
+                        const ext = p as { displayName?: string; diseaseName?: string; suspected?: boolean };
+                        const name = ext.displayName || ext.diseaseName || p.diseaseKey;
+                        return `${name}${ext.suspected ? '（疑似）' : ''}`;
+                      }).join('\n')
+                      : ''
+                  }
+                  onChange={(val) => {
+                    const lines = val.split('\n').map((l) => l.trim()).filter(Boolean);
+                    const impressions = lines.map((line) => {
+                      const clean = line.replace(/^\d+[.、\s]+/, '').replace(/（疑似）$/, '');
+                      const suspected = line.includes('疑似') || line.includes('?') || line.includes('？');
+                      return { diseaseKey: clean, diseaseName: clean, displayName: clean, suspected };
+                    });
+                    setRecord((prev) => ({ ...prev, preliminaryImpressions: impressions }));
+                  }}
+                  rows={2}
+                  icdVersion="all"
+                  placeholder="搜索诊断名称或ICD编码，支持疑似标记"
+                  className="doc-emr-icd"
+                />
+              </div>
+              <div>
+                <label className="text-sm font-medium text-slate-700 mb-1.5 block">诊断 <span className="text-red-500">*</span></label>
+                <IcdSearchInput
+                  value={
+                    record.diagnoses?.length
+                      ? record.diagnoses.map((d, idx) => {
+                        const ext = d as { displayName?: string; customName?: string; icd10?: string };
+                        const name = ext.customName || ext.displayName || d.diseaseKey;
+                        const icd = ext.icd10 ? `（${ext.icd10}）` : '';
+                        return `${idx + 1}. ${name}${icd}`;
+                      }).join('\n')
+                      : ''
+                  }
+                  onChange={(val) => {
+                    const lines = val.split('\n').map((l) => l.trim()).filter(Boolean);
+                    const diagnoses = lines.map((line) => {
+                      const clean = line.replace(/^\d+[.、\s]+/, '');
+                      return { diseaseKey: clean, displayName: clean, customName: clean, isSuspected: false };
+                    });
+                    setRecord((prev) => ({ ...prev, diagnoses }));
+                  }}
+                  rows={3}
+                  icdVersion="all"
+                  placeholder="搜索诊断名称或ICD编码，如：高血压、糖尿病、I10、E11"
+                  className="doc-emr-icd"
+                />
+              </div>
+            </div>
+            {/* 富文本正文 */}
+            <RichTextEditor
+              value={recordHtml}
+              onChange={setRecordHtml}
+              minHeight="600px"
+              showTitleBar={false}
+            />
+          </div>
 
           {/* 底部操作区 */}
           <div className="flex justify-end gap-3 pb-6">

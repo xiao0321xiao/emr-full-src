@@ -53,8 +53,8 @@ import {
   DialogDescription,
 } from '@client/src/components/ui/dialog';
 import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
-import { Textarea } from '@client/src/components/ui/textarea';
 import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
+import RichTextEditor from '@client/src/components/rich-text-editor/RichTextEditor';
 import { Label } from '@client/src/components/ui/label';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
@@ -561,7 +561,7 @@ export default function OutpatientPrescriptionPage() {
     </tbody>
   </table>
   <div class="print-remark">
-    <strong>医嘱：</strong>以上药品请按说明书或医嘱服用，如有不适请及时就诊。
+    <strong>医嘱：</strong>${source.remark || '以上药品请按说明书或医嘱服用，如有不适请及时就诊。'}
   </div>
   <div class="print-remark" style="text-align:right;">
     药品费用：<strong>¥${Number(source.totalAmount || 0).toFixed(2)}</strong>
@@ -1020,6 +1020,32 @@ export default function OutpatientPrescriptionPage() {
                     </div>
                   </div>
                 </div>
+
+                {/* 医嘱说明（富文本） */}
+                {(isCreating || isDetailDraft) && (
+                  <div>
+                    <Label className="text-sm font-medium text-slate-700 mb-2 block">
+                      医嘱说明
+                    </Label>
+                    <RichTextEditor
+                      value={draft.remark || '<p><br></p>'}
+                      onChange={(html) => setDraft((d) => ({ ...d, remark: html }))}
+                      minHeight="120px"
+                      showTitleBar={false}
+                    />
+                  </div>
+                )}
+                {!isCreating && !isDetailDraft && detail?.remark && (
+                  <div>
+                    <Label className="text-sm font-medium text-slate-700 mb-2 block">
+                      医嘱说明
+                    </Label>
+                    <div
+                      className="border border-slate-200 rounded-lg p-3 text-sm text-slate-700 bg-white min-h-[80px]"
+                      dangerouslySetInnerHTML={{ __html: detail.remark }}
+                    />
+                  </div>
+                )}
 
                 {/* 底部操作区 */}
                 {isDetailDraft && detail && (

@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getPatientNoLabel } from '@client/src/utils/patient-info';
 import { toast } from 'sonner';
+import RichTextEditor from '@client/src/components/rich-text-editor/RichTextEditor';
 import {
   AlertOctagon,
   Printer,
@@ -67,6 +68,26 @@ import {
 import '@client/src/components/a4-stacking.css';
 
 const STORAGE_KEY = 'consent_critical_data';
+
+function plainTextToHtml(text: string): string {
+  if (!text) return '<p><br></p>';
+  return text.split('\n').map((line: string) => `<p>${line || '&nbsp;'}</p>`).join('');
+}
+
+const DEFAULT_BODY_TEXT = `病情告知：
+患者目前病情危重，随时可能出现生命体征变化，甚至危及生命。医护人员将密切观察病情变化，采取积极救治措施。
+
+主要治疗措施：
+1. 持续心电监护、生命体征监测
+2. 吸氧、保持呼吸道通畅
+3. 建立静脉通道，维持循环稳定
+4. 完善相关检查，明确诊断
+5. 针对性药物治疗
+6. 必要时行心肺复苏、气管插管、机械通气等抢救措施
+7. 请相关科室会诊协助诊治
+
+家属知情意见：
+我已了解患者病情，同意医院采取的救治措施，愿意配合治疗。`;
 
 interface VitalSigns {
   temperature: string;
@@ -190,6 +211,39 @@ export default function ConsentCriticalPage() {
     return initialState;
   });
 
+  const [bodyHtml, setBodyHtml] = useState<string>(() => {
+    if (typeof window === 'undefined') return plainTextToHtml(DEFAULT_BODY_TEXT);
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed.bodyHtml) return parsed.bodyHtml;
+        // 从旧数据拼接正文
+        if (parsed.condition || parsed.measures || parsed.known) {
+          const lines: string[] = [];
+          lines.push('病情告知：');
+          lines.push(parsed.condition || '患者目前病情危重，随时可能出现生命体征变化，甚至危及生命。');
+          lines.push('');
+          lines.push('主要治疗措施：');
+          lines.push(parsed.measures || '积极抢救治疗，包括但不限于心肺复苏、气管插管、机械通气、心电监护、血管活性药物等。');
+          lines.push('');
+          lines.push('家属知情意见：');
+          if (parsed.known === 'refuse') {
+            lines.push('拒绝治疗，后果自负。');
+          } else if (parsed.known === 'yes') {
+            lines.push('我已了解患者病情，同意医院采取的救治措施，愿意配合治疗。');
+          } else {
+            lines.push('我已了解患者病情，同意医院采取的救治措施，愿意配合治疗。');
+          }
+          return plainTextToHtml(lines.join('\n'));
+        }
+      }
+    } catch {
+      // ignore
+    }
+    return plainTextToHtml(DEFAULT_BODY_TEXT);
+  });
+
   const handleDiagnosisChange = (items: DiagnosisDialogItem[]) => {
     updateField('diagnosis', items);
   };
@@ -205,11 +259,11 @@ export default function ConsentCriticalPage() {
 
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(form));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...form, bodyHtml }));
     } catch {
       // ignore
     }
-  }, [form]);
+  }, [form, bodyHtml]);
 
   const updateField = <K extends keyof CriticalData>(key: K, value: CriticalData[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -256,8 +310,9 @@ export default function ConsentCriticalPage() {
     critical: '病危',
   };
 
-  const buildPrintHtml = (data?: CriticalData): string => {
+  const buildPrintHtml = (data?: CriticalData, printBodyHtml?: string): string => {
     const d = data ?? form;
+    const bodyContent = printBodyHtml ?? bodyHtml;
     const titleMap: Record<CriticalData['severity'], { cn: string; en: string }> = {
       critical: { cn: '病危通知书', en: 'CRITICAL NOTICE' },
       serious: { cn: '病重通知书', en: 'SERIOUS CONDITION NOTICE' },
@@ -315,14 +370,8 @@ export default function ConsentCriticalPage() {
         ${vitalSignsHtml}
       </div>
 
-      ${buildSectionTitleCnHtml('病情告知', 2)}
-      <div class="xy-warning-box" style="white-space:pre-wrap;font-family:'SimSun','宋体',serif;">
-        ${d.condition || '患者目前病情危重，随时可能出现生命体征变化，甚至危及生命。'}
-      </div>
-
-      ${buildSectionTitleCnHtml('主要治疗措施', 2)}
-      <div style="white-space:pre-wrap;font-family:'SimSun','宋体',serif;line-height:1.9;">
-        ${d.measures || '积极抢救治疗，包括但不限于心肺复苏、气管插管、机械通气、心电监护、血管活性药物等。'}
+      <div style="font-family:'SimSun','宋体',serif;font-size:14px;line-height:1.9;color:#000;margin:12px 0;">
+        ${bodyContent}
       </div>
 
       ${buildSectionTitleCnHtml('家属知情意见', 2)}
@@ -409,7 +458,7 @@ export default function ConsentCriticalPage() {
       noticeTime: '',
     };
     const dateStr = new Date().toISOString().slice(0, 10);
-    exportXiangyaImage(buildPrintHtml(emptyData), `病危病重通知书-模板_${dateStr}`)
+    exportXiangyaImage(buildPrintHtml(emptyData, '<p><br></p>'), `病危病重通知书-模板_${dateStr}`)
       .then(() => toast.success('模板导出成功'))
       .catch((err: unknown) => {
         logger.error('导出模板失败', err);
@@ -436,7 +485,7 @@ export default function ConsentCriticalPage() {
 
   const handleSave = () => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(form));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...form, bodyHtml }));
       toast.success('通知书已保存至本地');
     } catch {
       toast.error('保存失败');
@@ -716,46 +765,14 @@ export default function ConsentCriticalPage() {
           </div>
         </div>
 
-        {/* 病情告知 section */}
-        <div className="mb-4 text-left">
-          <BilingualTitle level={2} cn="病情告知" en={getSectionEn('病情告知')} />
-          <div className="border border-red-200 rounded-lg p-4 bg-red-50/30 print:border-0 print:bg-transparent print:p-0">
-            <div
-              contentEditable
-              suppressContentEditableWarning
-              onBlur={handleConditionBlur}
-              className="consent-editable min-h-[100px] text-sm whitespace-pre-wrap text-red-700 outline-none"
-              style={{
-                fontFamily: '"SimSun", "宋体", serif',
-                fontSize: '14px',
-                lineHeight: '1.8',
-                borderBottom: '1px dashed #cbd5e0',
-              }}
-              data-placeholder="请描述患者病情..."
-            >
-              {form.condition}
-            </div>
-          </div>
-        </div>
-
-        {/* 主要治疗措施 section */}
+        {/* 正文富文本编辑区 */}
         <div className="mb-5 text-left">
-          <BilingualTitle level={2} cn="主要治疗措施" en={getSectionEn('主要治疗措施')} />
-          <div
-            contentEditable
-            suppressContentEditableWarning
-            onBlur={handleMeasuresBlur}
-            className="consent-editable min-h-[100px] text-sm whitespace-pre-wrap outline-none"
-            style={{
-              fontFamily: '"SimSun", "宋体", serif',
-              fontSize: '14px',
-              lineHeight: '1.8',
-              borderBottom: '1px dashed #cbd5e0',
-            }}
-            data-placeholder="请输入抢救治疗措施..."
-          >
-            {form.measures}
-          </div>
+          <RichTextEditor
+            value={bodyHtml}
+            onChange={setBodyHtml}
+            minHeight="400px"
+            showTitleBar={false}
+          />
         </div>
 
         {/* 告知说明 */}

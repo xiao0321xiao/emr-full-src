@@ -18,8 +18,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components
 import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
 import { Input } from '@client/src/components/ui/input';
-import { Textarea } from '@client/src/components/ui/textarea';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
+import RichTextEditor from '@client/src/components/rich-text-editor/RichTextEditor';
 import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
@@ -83,10 +83,10 @@ export default function EmrDiscussionPage() {
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) {
-          setRecords(parsed);
+          setRecords(parsed.map(migrateRecordToHtml));
           setSigningDoctor('');
         } else {
-          setRecords(parsed.records || []);
+          setRecords((parsed.records || []).map(migrateRecordToHtml));
           setSigningDoctor(parsed.signingDoctor || '');
         }
       } else {
@@ -120,6 +120,26 @@ export default function EmrDiscussionPage() {
   const [opinions, setOpinions] = useState('');
   const [conclusion, setConclusion] = useState('');
   const [newSigningDoctor, setNewSigningDoctor] = useState('');
+
+  // 纯文本与 HTML 互转（富文本编辑器兼容）
+  const plainTextToHtml = (text: string): string => {
+    if (!text) return '<p><br></p>';
+    return text.split('\n').map((line) => `<p>${line || '&nbsp;'}</p>`).join('');
+  };
+  const isHtml = (text: string): boolean => {
+    return /^<p[> ]/i.test(text?.trim() || '');
+  };
+  const htmlToPlainText = (html: string): string => {
+    if (!html) return '';
+    return html.replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').trim();
+  };
+  // 将旧数据（纯文本）转换为富文本 HTML
+  const migrateRecordToHtml = (record: DiscussionRecord): DiscussionRecord => ({
+    ...record,
+    caseSummary: isHtml(record.caseSummary) ? record.caseSummary : plainTextToHtml(record.caseSummary),
+    opinions: isHtml(record.opinions) ? record.opinions : plainTextToHtml(record.opinions),
+    conclusion: isHtml(record.conclusion) ? record.conclusion : plainTextToHtml(record.conclusion),
+  });
 
   const addAttendee = (name: string) => {
     const trimmed = name.trim();
@@ -200,15 +220,15 @@ export default function EmrDiscussionPage() {
               </div>
               <div class="print-section">
                 <div style="font-weight:bold;margin-bottom:6px;">病例摘要</div>
-                <pre class="print-pre">${record.caseSummary.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>
+                <div class="print-content-html">${record.caseSummary}</div>
               </div>
               <div class="print-section">
                 <div style="font-weight:bold;margin-bottom:6px;">讨论意见</div>
-                <pre class="print-pre">${record.opinions.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>
+                <div class="print-content-html">${record.opinions}</div>
               </div>
               <div class="print-section">
                 <div style="font-weight:bold;margin-bottom:6px;">总结意见</div>
-                <pre class="print-pre">${record.conclusion.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>
+                <div class="print-content-html">${record.conclusion}</div>
               </div>
               <div class="print-note-sign">
                 <div class="print-note-sign-inner" style="margin-left: auto;">
@@ -240,6 +260,8 @@ export default function EmrDiscussionPage() {
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
   ${EMR_SECTION_TITLE_CSS}
   .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 8px 0; }
+  .print-content-html { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 8px 0; word-break: break-word; }
+  .print-content-html p { margin: 0 0 8px 0; }
   .print-note-item { margin-bottom: 28px; padding-bottom: 20px; border-bottom: 1px dashed #cbd5e1; }
   .print-section { margin-bottom: 14px; }
   .print-note-sign { margin-top: 14px; }
@@ -505,75 +527,33 @@ export default function EmrDiscussionPage() {
           {/* 病例摘要 */}
           <div style={{ marginBottom: '12px' }}>
             <label style={{ display: 'block', fontSize: '13px', marginBottom: '4px', fontWeight: 'bold' }}>病例摘要：</label>
-            <Textarea
+            <RichTextEditor
               value={caseSummary}
-              onChange={(e) => setCaseSummary(e.target.value)}
-              placeholder="请输入病例摘要..."
-              style={{
-                width: '100%',
-                minHeight: '100px',
-                fontFamily: 'SimSun, 宋体, serif',
-                fontSize: '13px',
-                lineHeight: 1.6,
-                color: '#000',
-                border: '1px solid #e2e8f0',
-                borderRadius: '4px',
-                padding: '6px 10px',
-                resize: 'vertical',
-                background: '#fff',
-                whiteSpace: 'pre-wrap',
-                boxSizing: 'border-box',
-              }}
+              onChange={setCaseSummary}
+              minHeight="120px"
+              showTitleBar={false}
             />
           </div>
 
           {/* 讨论意见 */}
           <div style={{ marginBottom: '12px' }}>
             <label style={{ display: 'block', fontSize: '13px', marginBottom: '4px', fontWeight: 'bold' }}>讨论意见：</label>
-            <Textarea
+            <RichTextEditor
               value={opinions}
-              onChange={(e) => setOpinions(e.target.value)}
-              placeholder="请输入讨论过程与各位医师意见..."
-              style={{
-                width: '100%',
-                minHeight: '150px',
-                fontFamily: 'SimSun, 宋体, serif',
-                fontSize: '13px',
-                lineHeight: 1.6,
-                color: '#000',
-                border: '1px solid #e2e8f0',
-                borderRadius: '4px',
-                padding: '6px 10px',
-                resize: 'vertical',
-                background: '#fff',
-                whiteSpace: 'pre-wrap',
-                boxSizing: 'border-box',
-              }}
+              onChange={setOpinions}
+              minHeight="180px"
+              showTitleBar={false}
             />
           </div>
 
           {/* 总结意见 */}
           <div style={{ marginBottom: '12px' }}>
             <label style={{ display: 'block', fontSize: '13px', marginBottom: '4px', fontWeight: 'bold' }}>总结意见：</label>
-            <Textarea
+            <RichTextEditor
               value={conclusion}
-              onChange={(e) => setConclusion(e.target.value)}
-              placeholder="请输入讨论结论与诊疗方案..."
-              style={{
-                width: '100%',
-                minHeight: '100px',
-                fontFamily: 'SimSun, 宋体, serif',
-                fontSize: '13px',
-                lineHeight: 1.6,
-                color: '#000',
-                border: '1px solid #e2e8f0',
-                borderRadius: '4px',
-                padding: '6px 10px',
-                resize: 'vertical',
-                background: '#fff',
-                whiteSpace: 'pre-wrap',
-                boxSizing: 'border-box',
-              }}
+              onChange={setConclusion}
+              minHeight="120px"
+              showTitleBar={false}
             />
           </div>
 
@@ -634,9 +614,10 @@ export default function EmrDiscussionPage() {
                 病例摘要
               </h4>
               <div className="bg-slate-50 rounded-lg p-4">
-                <p className="text-sm text-slate-600 leading-relaxed whitespace-pre-wrap">
-                  {record.caseSummary}
-                </p>
+                <div
+                  className="text-sm text-slate-600 leading-relaxed [&_p]:mb-2 [&_p:last-child]:mb-0"
+                  dangerouslySetInnerHTML={{ __html: record.caseSummary }}
+                />
               </div>
             </div>
             <div className="mb-4">
@@ -645,9 +626,10 @@ export default function EmrDiscussionPage() {
                 讨论意见
               </h4>
               <div className="bg-slate-50 rounded-lg p-4">
-                <p className="text-sm text-slate-600 leading-relaxed whitespace-pre-wrap">
-                  {record.opinions}
-                </p>
+                <div
+                  className="text-sm text-slate-600 leading-relaxed [&_p]:mb-2 [&_p:last-child]:mb-0"
+                  dangerouslySetInnerHTML={{ __html: record.opinions }}
+                />
               </div>
             </div>
             <div>
@@ -656,9 +638,10 @@ export default function EmrDiscussionPage() {
                 总结意见
               </h4>
               <div className="bg-amber-50 rounded-lg p-4 border border-amber-200">
-                <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-wrap font-medium">
-                  {record.conclusion}
-                </p>
+                <div
+                  className="text-sm text-slate-700 leading-relaxed font-medium [&_p]:mb-2 [&_p:last-child]:mb-0"
+                  dangerouslySetInnerHTML={{ __html: record.conclusion }}
+                />
               </div>
             </div>
             <div className="flex justify-end items-center gap-3 mt-4 pt-3 border-t border-slate-100">
@@ -766,21 +749,24 @@ export default function EmrDiscussionPage() {
                       </div>
                       <div style={{ marginBottom: '14px' }}>
                         <div style={{ fontWeight: 'bold', marginBottom: '6px' }}>病例摘要</div>
-                        <pre style={{ whiteSpace: 'pre-wrap', wordWrap: 'break-word', fontFamily: 'SimSun, 宋体, serif', fontSize: '14px', lineHeight: 1.8, color: '#1a202c', margin: '8px 0' }}>
-                          {record.caseSummary}
-                        </pre>
+                        <div
+                          style={{ fontFamily: 'SimSun, 宋体, serif', fontSize: '14px', lineHeight: 1.8, color: '#1a202c', margin: '8px 0', wordBreak: 'break-word' }}
+                          dangerouslySetInnerHTML={{ __html: record.caseSummary }}
+                        />
                       </div>
                       <div style={{ marginBottom: '14px' }}>
                         <div style={{ fontWeight: 'bold', marginBottom: '6px' }}>讨论意见</div>
-                        <pre style={{ whiteSpace: 'pre-wrap', wordWrap: 'break-word', fontFamily: 'SimSun, 宋体, serif', fontSize: '14px', lineHeight: 1.8, color: '#1a202c', margin: '8px 0' }}>
-                          {record.opinions}
-                        </pre>
+                        <div
+                          style={{ fontFamily: 'SimSun, 宋体, serif', fontSize: '14px', lineHeight: 1.8, color: '#1a202c', margin: '8px 0', wordBreak: 'break-word' }}
+                          dangerouslySetInnerHTML={{ __html: record.opinions }}
+                        />
                       </div>
                       <div style={{ marginBottom: '14px' }}>
                         <div style={{ fontWeight: 'bold', marginBottom: '6px' }}>总结意见</div>
-                        <pre style={{ whiteSpace: 'pre-wrap', wordWrap: 'break-word', fontFamily: 'SimSun, 宋体, serif', fontSize: '14px', lineHeight: 1.8, color: '#1a202c', margin: '8px 0' }}>
-                          {record.conclusion}
-                        </pre>
+                        <div
+                          style={{ fontFamily: 'SimSun, 宋体, serif', fontSize: '14px', lineHeight: 1.8, color: '#1a202c', margin: '8px 0', wordBreak: 'break-word' }}
+                          dangerouslySetInnerHTML={{ __html: record.conclusion }}
+                        />
                       </div>
                       <div style={{ marginTop: '14px', display: 'flex', justifyContent: 'flex-end' }}>
                         <div style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'stretch', minWidth: '240px' }}>

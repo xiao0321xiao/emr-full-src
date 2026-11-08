@@ -17,14 +17,13 @@ import {
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
-import { Textarea } from '@client/src/components/ui/textarea';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
+import RichTextEditor from '@client/src/components/rich-text-editor/RichTextEditor';
 import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
 import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
 import { printDocument } from './utils/print-utils';
 import {
-  renderEmrSectionsHtml,
   EMR_SECTION_TITLE_CSS,
   buildBilingualTitleHtml,
   SECTION_EN_MAP,
@@ -86,12 +85,21 @@ const BLANK_POSTOP_COURSE_TEMPLATE = `【一般项目】
 6. 复查项目：
 `;
 
+function plainTextToHtml(text: string): string {
+  if (!text) return '<p><br></p>';
+  return text.split('\n').map((line: string) => `<p>${line || '&nbsp;'}</p>`).join('');
+}
+
+function isHtml(text: string): boolean {
+  return /^<p[> ]/i.test(text.trim());
+}
+
 export default function EmrPostopCoursePage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
 
   const [isEditing, setIsEditing] = useState(false);
   const [viewMode, setViewMode] = useState<'edit' | 'view'>('edit');
-  const [content, setContent] = useState('');
+  const [contentHtml, setContentHtml] = useState('<p><br></p>');
   const [status, setStatus] = useState<DocRecordStatus>('draft');
   const [signingDoctor, setSigningDoctor] = useState('');
   const [patient, setPatient] = useEmrPatientSafe();
@@ -113,7 +121,7 @@ export default function EmrPostopCoursePage() {
   useEffect(() => {
     isMountedRef.current = true;
     if (!patient) {
-      setContent('');
+      setContentHtml('<p><br></p>');
       setSigningDoctor('');
       setIsEditing(false);
       setStatus('draft');
@@ -129,23 +137,22 @@ export default function EmrPostopCoursePage() {
           const latest = history[0];
           setRecord(latest);
           const contentVal = latest.formData.content;
-          setContent(
-            Array.isArray(contentVal)
-              ? contentVal.join('\n') || BLANK_POSTOP_COURSE_TEMPLATE
-              : contentVal || BLANK_POSTOP_COURSE_TEMPLATE
-          );
+          const raw = Array.isArray(contentVal)
+            ? contentVal.join('\n') || BLANK_POSTOP_COURSE_TEMPLATE
+            : contentVal || BLANK_POSTOP_COURSE_TEMPLATE;
+          setContentHtml(isHtml(raw) ? raw : plainTextToHtml(raw));
           setSigningDoctor(latest.doctorName || '');
           setStatus(latest.status);
         } else {
           setRecord(null);
-          setContent(BLANK_POSTOP_COURSE_TEMPLATE);
+          setContentHtml(plainTextToHtml(BLANK_POSTOP_COURSE_TEMPLATE));
           setSigningDoctor('');
           setStatus('draft');
         }
         setIsEditing(false);
       } catch {
         if (cancelled || !isMountedRef.current) return;
-        setContent(BLANK_POSTOP_COURSE_TEMPLATE);
+        setContentHtml(plainTextToHtml(BLANK_POSTOP_COURSE_TEMPLATE));
         setSigningDoctor('');
         setStatus('draft');
         setRecord(null);
@@ -176,7 +183,7 @@ export default function EmrPostopCoursePage() {
       patientName: patient?.name ?? '',
       formData: {
         ...base.formData,
-        content,
+        content: contentHtml,
       },
       doctorName: signingDoctor || undefined,
       doctorSigned: !!signingDoctor,
@@ -239,7 +246,7 @@ export default function EmrPostopCoursePage() {
 body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; margin: 0; padding: 0; }
 ${PRINT_HEADER_CSS}
 .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
-.print-pre { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; }
+.print-body p { margin: 0 0 0.5em 0; }
 ${EMR_SECTION_TITLE_CSS}
 .print-signature-block { margin-top: 40px; padding-top: 16px; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; position: relative; padding-right: 10mm; padding-bottom: 30mm; }
 .print-signature-row { display: flex; align-items: flex-end; gap: 10px; position: relative; z-index: 1; }
@@ -272,7 +279,7 @@ img { max-width: 100%; }
     </div>
   </div>
   <div class="print-body">
-    <div class="print-pre">${renderEmrSectionsHtml(content)}</div>
+    <div class="print-body">${contentHtml}</div>
   </div>
   <div class="print-signature-block">
     <div class="print-signature-row">
@@ -407,7 +414,7 @@ img { max-width: 100%; }
               lineHeight: 1.8,
               color: '#1a202c',
             }}
-            dangerouslySetInnerHTML={{ __html: renderEmrSectionsHtml(content) }}
+            dangerouslySetInnerHTML={{ __html: contentHtml }}
           />
           <div className="flex justify-end mt-8 pt-4 border-t border-slate-100">
             <div className="text-right relative">
@@ -434,7 +441,7 @@ img { max-width: 100%; }
                 lineHeight: 1.8,
                 color: '#1a202c',
               }}
-              dangerouslySetInnerHTML={{ __html: renderEmrSectionsHtml(content) }}
+              dangerouslySetInnerHTML={{ __html: contentHtml }}
             />
             <div className="flex justify-end mt-8 pt-4 border-t border-slate-100">
               <div className="text-right relative">
@@ -506,25 +513,11 @@ img { max-width: 100%; }
 
           {/* 正文编辑区 */}
           <div style={{ marginTop: '8px' }}>
-            <Textarea
-              value={content}
-              onChange={(e) => setContent(e.target.value)}
-              placeholder="请输入术后首次病程记录内容..."
-              style={{
-                width: '100%',
-                minHeight: '520px',
-                fontFamily: 'SimSun, 宋体, serif',
-                fontSize: '14px',
-                lineHeight: 1.8,
-                color: '#000',
-                border: '1px solid #e2e8f0',
-                borderRadius: '4px',
-                padding: '8px 10px',
-                resize: 'vertical',
-                background: '#fff',
-                whiteSpace: 'pre-wrap',
-                boxSizing: 'border-box',
-              }}
+            <RichTextEditor
+              value={contentHtml}
+              onChange={setContentHtml}
+              minHeight="520px"
+              showTitleBar={false}
             />
           </div>
 
@@ -578,12 +571,7 @@ img { max-width: 100%; }
           <div dangerouslySetInnerHTML={{ __html: buildBilingualTitleHtml('术后首次病程记录', SECTION_EN_MAP['术后首次病程记录'] || '', 1) }} />
 
           {/* 正文内容 */}
-          <div className="print-body">
-            <div
-              className="print-pre"
-              dangerouslySetInnerHTML={{ __html: renderEmrSectionsHtml(content) }}
-            />
-          </div>
+          <div className="print-body" dangerouslySetInnerHTML={{ __html: contentHtml }} />
 
           {/* 签名区 */}
           <div className="print-signature-block">
@@ -668,13 +656,12 @@ img { max-width: 100%; }
             line-height: 1.8 !important;
             color: #1a202c !important;
           }
-          .print-pre {
-            font-family: "SimSun", "宋体", "SimHei", Georgia, serif !important;
+          .print-body {
             font-size: 14px !important;
             line-height: 1.8 !important;
             color: #1a202c !important;
-            margin: 0 !important;
           }
+          .print-body p { margin: 0 0 0.5em 0 !important; }
           .emr-section-title { margin: 12px 0 6px !important; }
           .emr-section-title-cn { font-size: 15.4px !important; font-weight: bold !important; color: #1a202c !important; line-height: 1.4 !important; }
           .emr-section-title-en { font-size: 11.5px !important; font-weight: 500 !important; color: #475569 !important; letter-spacing: 0.12em !important; line-height: 1.4 !important; margin-top: 1px !important; text-transform: uppercase !important; }

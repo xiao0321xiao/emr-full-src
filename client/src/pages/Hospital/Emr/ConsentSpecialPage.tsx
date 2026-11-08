@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
+import RichTextEditor from '@client/src/components/rich-text-editor/RichTextEditor';
 import {
   Stethoscope,
   Save,
@@ -84,6 +85,27 @@ const TREATMENT_OPTIONS = [
 ];
 
 const STORAGE_KEY = 'consent_special_data';
+
+function plainTextToHtml(text: string): string {
+  if (!text) return '<p><br></p>';
+  return text.split('\n').map((line: string) => `<p>${line || '&nbsp;'}</p>`).join('');
+}
+
+const DEFAULT_BODY_TEXT = `临床诊断：
+
+可能存在的风险及并发症：
+1. 造影剂过敏反应（皮疹、瘙痒、过敏性休克等）
+2. 造影剂肾病、肾功能损害
+3. 出血、血肿形成
+4. 感染（局部感染、败血症等）
+5. 损伤周围组织、器官、神经血管
+6. 心律失常、血压波动
+7. 疼痛、恶心、呕吐等不适
+8. 检查/治疗效果不理想，需重复或更换方案
+9. 其他不可预见的并发症和意外
+
+患者/家属意见：
+医师已向我详细告知上述特殊检查/治疗的目的、过程、风险及替代方案。我已充分了解并理解上述内容，同意接受。`;
 
 interface DiagnosisOption {
   key: string;
@@ -232,6 +254,55 @@ export default function ConsentSpecialPage() {
     return initialState;
   });
 
+  const [bodyHtml, setBodyHtml] = useState<string>(() => {
+    if (typeof window === 'undefined') return plainTextToHtml(DEFAULT_BODY_TEXT);
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed.bodyHtml) return parsed.bodyHtml;
+        // 从旧数据拼接默认正文
+        if (parsed.otherRisks || parsed.diagnosis || parsed.refuseReason) {
+          const lines: string[] = [];
+          lines.push(`临床诊断：${parsed.diagnosis || ''}`);
+          lines.push('');
+          lines.push('可能存在的风险及并发症：');
+          if (parsed.selectedRisks?.length) {
+            const risks = (parsed.selectedRisks as string[])
+              .map((id: string) => SPECIAL_RISKS.find((r) => r.id === id)?.name)
+              .filter(Boolean) as string[];
+            risks.forEach((r: string, i: number) => {
+              lines.push(`${i + 1}. ${r}`);
+            });
+          } else {
+            SPECIAL_RISKS.forEach((r, i) => {
+              lines.push(`${i + 1}. ${r.name}`);
+            });
+          }
+          if (parsed.otherRisks) {
+            lines.push(`${(parsed.selectedRisks?.length || SPECIAL_RISKS.length) + 1}. ${parsed.otherRisks}`);
+          }
+          lines.push('');
+          lines.push('患者/家属意见：');
+          if (parsed.consentOpinion === 'disagree') {
+            lines.push('医师已向我详细告知上述特殊检查/治疗的目的、过程、风险及替代方案。我已充分了解但不同意接受。');
+          } else if (parsed.consentOpinion === 'refuse') {
+            lines.push('不同意接受（家属/监护人拒绝）。');
+            if (parsed.refuseReason) {
+              lines.push(`拒绝原因：${parsed.refuseReason}`);
+            }
+          } else {
+            lines.push('医师已向我详细告知上述特殊检查/治疗的目的、过程、风险及替代方案。我已充分了解并理解上述内容，同意接受。');
+          }
+          return plainTextToHtml(lines.join('\n'));
+        }
+      }
+    } catch {
+      // ignore
+    }
+    return plainTextToHtml(DEFAULT_BODY_TEXT);
+  });
+
   const [treatmentSearch, setTreatmentSearch] = useState('');
   const [showTreatmentDropdown, setShowTreatmentDropdown] = useState(false);
   const [customDiagnoses, setCustomDiagnoses] = useState<DiagnosisOption[]>([]);
@@ -252,11 +323,11 @@ export default function ConsentSpecialPage() {
 
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(form));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...form, bodyHtml }));
     } catch {
       // ignore
     }
-  }, [form]);
+  }, [form, bodyHtml]);
 
 
   const updateField = <K extends keyof SpecialData>(key: K, value: SpecialData[K]) => {
@@ -330,7 +401,7 @@ export default function ConsentSpecialPage() {
 
   const handleSave = () => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(form));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...form, bodyHtml }));
       toast.success('同意书已保存至本地');
     } catch {
       toast.error('保存失败');
@@ -598,145 +669,13 @@ export default function ConsentSpecialPage() {
         </div>
 
         {/* 风险及并发症 */}
-        <div className="mb-4">
-          <BilingualTitle cn="可能存在的风险及并发症" level={2} />
-          <div className="border border-slate-200 rounded-lg p-4 bg-teal-50/20 space-y-2">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-              {SPECIAL_RISKS.map((risk) => (
-                <div key={risk.id} className="flex items-start gap-2">
-                  <Checkbox
-                    id={risk.id}
-                    checked={form.selectedRisks.includes(risk.id)}
-                    onCheckedChange={() => toggleRisk(risk.id)}
-                    className="mt-0.5"
-                  />
-                  <label
-                    htmlFor={risk.id}
-                    className="text-sm text-slate-700 cursor-pointer leading-tight"
-                  >
-                    {risk.name}
-                  </label>
-                </div>
-              ))}
-            </div>
-            <div className="pt-2 border-t border-teal-200/50">
-              <label className="text-sm text-slate-600 mb-1 block">其他</label>
-              <div
-                contentEditable
-                suppressContentEditableWarning
-                onBlur={(e) => updateField('otherRisks', e.currentTarget.innerText)}
-                className="consent-editable min-h-[32px] text-sm text-slate-800 leading-relaxed focus:outline-none"
-                style={{
-                  borderBottom: '1px dashed #cbd5e1',
-                  padding: '2px 0',
-                }}
-                data-placeholder="请补充..."
-              >
-                {form.otherRisks}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* 患者拒绝治疗声明 */}
-        {form.patientRefusesTreatment && (
-          <div className="mb-4 p-3 border border-red-300 rounded-lg bg-red-50">
-            <p className="text-sm font-bold text-red-700 mb-1 flex items-center gap-2">
-              <XCircle className="w-4 h-4" />
-              患者拒绝治疗声明
-            </p>
-            <p className="text-sm text-red-700 leading-relaxed">
-              患者明确表示拒绝接受 <span className="font-bold">{form.itemName || '上述'}</span>{typeText}。
-              {form.refusedTreatmentDetail && (
-                <>拒绝原因/补充说明：<span className="font-medium">{form.refusedTreatmentDetail}</span></>
-              )}
-              医师已充分告知拒绝治疗可能导致的病情加重、并发症甚至危及生命等不良后果，
-              患者仍坚持拒绝，一切后果由患者本人/家属自行承担。
-            </p>
-          </div>
-        )}
-
-        {/* 患者/家属意见 */}
         <div className="mb-5">
-          <div className="border border-slate-200 rounded-lg p-4 bg-blue-50/30">
-            <p className="text-sm text-slate-700 mb-3 leading-relaxed">
-              医师已向我详细告知上述{typeText}的目的、过程、风险及替代方案。
-              我已充分了解并理解上述内容。
-            </p>
-            <RadioGroup
-              value={form.consentOpinion}
-              onValueChange={(v) => updateField('consentOpinion', v as SpecialData['consentOpinion'])}
-              className="flex flex-wrap gap-6"
-            >
-              <div className="flex items-center gap-2">
-                <RadioGroupItem value="agree" id="sp-agree" />
-                <Label htmlFor="sp-agree" className="text-sm font-medium text-emerald-600">
-                  <CheckCircle className="w-4 h-4 inline mr-1" />同意接受
-                </Label>
-              </div>
-              <div className="flex items-center gap-2">
-                <RadioGroupItem value="disagree" id="sp-disagree" />
-                <Label htmlFor="sp-disagree" className="text-sm font-medium text-amber-600">
-                  不同意接受
-                </Label>
-              </div>
-              <div className="flex items-center gap-2">
-                <RadioGroupItem value="refuse" id="sp-refuse" />
-                <Label htmlFor="sp-refuse" className="text-sm font-medium text-red-600">
-                  不同意接受（家属/监护人拒绝）
-                </Label>
-              </div>
-            </RadioGroup>
-
-            <div className="mt-3 pt-3 border-t border-blue-200/60">
-              <div className="flex items-start gap-2">
-                <Checkbox
-                  id="patient-refuse-cb"
-                  checked={form.patientRefusesTreatment}
-                  onCheckedChange={(checked) =>
-                    updateField('patientRefusesTreatment', Boolean(checked))
-                  }
-                  className="mt-0.5"
-                />
-                <Label htmlFor="patient-refuse-cb" className="text-sm font-medium text-red-600 cursor-pointer">
-                  患者拒绝手术/药物/其他治疗（患者本人明确表示拒绝）
-                </Label>
-              </div>
-              {form.patientRefusesTreatment && (
-                <div className="mt-2 ml-6">
-                  <label className="text-xs text-slate-600 mb-1 block">
-                    患者拒绝的具体治疗内容/原因
-                  </label>
-                  <Input
-                    value={form.refusedTreatmentDetail}
-                    onChange={(e) => updateField('refusedTreatmentDetail', e.target.value)}
-                    className="text-sm"
-                    placeholder="如：拒绝口服药物、拒绝输液治疗等"
-                  />
-                </div>
-              )}
-            </div>
-          </div>
-
-          {form.consentOpinion === 'refuse' && (
-            <div className="mt-3 p-3 border border-red-200 rounded-lg bg-red-50/50">
-              <label className="text-sm font-medium text-red-700 mb-1 block">
-                患者拒绝原因：
-              </label>
-              <div
-                contentEditable
-                suppressContentEditableWarning
-                onBlur={(e) => updateField('refuseReason', e.currentTarget.innerText)}
-                className="consent-editable min-h-[48px] text-sm text-slate-800 leading-relaxed focus:outline-none bg-white rounded px-2 py-1"
-                style={{
-                  borderBottom: '1px dashed #cbd5e1',
-                }}
-                data-placeholder="请记录患者拒绝治疗的原因..."
-              >
-                {form.refuseReason}
-              </div>
-            </div>
-          )}
+          <RichTextEditor
+            value={bodyHtml}
+            onChange={setBodyHtml}
+            minHeight="400px"
+            showTitleBar={false}
+          />
         </div>
 
         {/* 签字区 */}

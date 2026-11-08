@@ -11,8 +11,8 @@ import {
 } from 'lucide-react';
 import { Button } from '@client/src/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@client/src/components/ui/dialog';
-import { Textarea } from '@client/src/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@client/src/components/ui/select';
+import RichTextEditor from '@client/src/components/rich-text-editor/RichTextEditor';
 import { Label } from '@client/src/components/ui/label';
 import { Input } from '@client/src/components/ui/input';
 import PatientSelect from '@client/src/components/PatientSelect';
@@ -269,9 +269,27 @@ function formatContentLines(content: string): string {
     .join('');
 }
 
+// 富文本兼容工具函数
+function isHtml(text: string): boolean {
+  return /^<p[> ]/i.test(text?.trim() || '');
+}
+function htmlToPlainText(html: string): string {
+  if (!html) return '';
+  return html.replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').trim();
+}
+function plainTextToHtml(text: string): string {
+  if (!text) return '<p><br></p>';
+  return text.split('\n').map((line) => `<p>${line || '&nbsp;'}</p>`).join('');
+}
+// 为打印视图准备内容 HTML：已是 HTML 则直接用，纯文本则用 formatContentLines 格式化
+function prepareContentHtml(content: string): string {
+  if (isHtml(content)) return content;
+  return formatContentLines(content);
+}
+
 function buildFirstCourseStructureHtml(note: UnifiedCourseNote): string {
   if (!note.firstCourseStructure) {
-    return formatContentLines(note.content);
+    return prepareContentHtml(note.content);
   }
   const s = note.firstCourseStructure;
   const sections: Array<{ title: string; body: string }> = [
@@ -320,7 +338,7 @@ function buildNoteItemHtml(note: UnifiedCourseNote, index: number): string {
   const bodyHtml =
     note.type === 'first-course' && note.firstCourseStructure
       ? buildFirstCourseStructureHtml(note)
-      : formatContentLines(note.content);
+      : prepareContentHtml(note.content);
 
   return `
     <div class="cr-note-item" data-note-index="${index}">
@@ -603,6 +621,8 @@ export default function CourseRecordPage() {
   const [editOpen, setEditOpen] = useState(false);
   const [editingNoteId, setEditingNoteId] = useState('');
   const [editingContent, setEditingContent] = useState('');
+
+  // 富文本兼容工具函数定义在模块级别（isHtml / plainTextToHtml / htmlToPlainText）
   const [editingType, setEditingType] = useState<UnifiedCourseNote['type']>('daily');
   const [editingDatetime, setEditingDatetime] = useState('');
   const [editingDoctor, setEditingDoctor] = useState('');
@@ -632,7 +652,8 @@ export default function CourseRecordPage() {
 
   const handleEditNote = (note: UnifiedCourseNote) => {
     setEditingNoteId(note.id);
-    setEditingContent(note.content || '');
+    // 载入时：纯文本转 HTML，已是 HTML 则直接使用
+    setEditingContent(isHtml(note.content) ? note.content : plainTextToHtml(note.content || ''));
     setEditingType(note.type);
     setEditingDatetime(note.datetime || '');
     setEditingDoctor(note.signers?.[0]?.name || '');
@@ -808,9 +829,9 @@ export default function CourseRecordPage() {
                   </Button>
                 </div>
                 <div className="px-4 py-3">
-                  <p className="text-sm text-slate-600 leading-relaxed whitespace-pre-wrap line-clamp-3">
-                    {note.content || '（无内容）'}
-                  </p>
+                  <div className="text-sm text-slate-600 leading-relaxed line-clamp-3 [&_p]:mb-1 [&_p:last-child]:mb-0">
+                    <div dangerouslySetInnerHTML={{ __html: isHtml(note.content) ? note.content : plainTextToHtml(note.content || '（无内容）') }} />
+                  </div>
                 </div>
               </div>
             ))}
@@ -885,12 +906,11 @@ export default function CourseRecordPage() {
             </div>
             <div>
               <Label className="text-sm text-slate-600 mb-1 block">记录内容</Label>
-              <Textarea
+              <RichTextEditor
                 value={editingContent}
-                onChange={(e) => setEditingContent(e.target.value)}
-                rows={14}
-                className="font-mono text-sm leading-relaxed"
-                placeholder="请输入病程记录内容..."
+                onChange={setEditingContent}
+                minHeight="300px"
+                showTitleBar={false}
               />
             </div>
           </div>

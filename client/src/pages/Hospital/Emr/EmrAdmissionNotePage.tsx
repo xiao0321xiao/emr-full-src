@@ -13,8 +13,8 @@ import {
   CheckCircle,
 } from 'lucide-react';
 import { Button } from '@client/src/components/ui/button';
-import { Textarea } from '@client/src/components/ui/textarea';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
+import RichTextEditor from '@client/src/components/rich-text-editor/RichTextEditor';
 import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
 import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 import { printDocument } from './utils/print-utils';
@@ -34,7 +34,6 @@ import { SignatureBlock } from '@client/src/components/SignatureBlock';
 import * as hisApi from '@client/src/api/his';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import {
-  renderEmrSectionsHtml,
   EMR_SECTION_TITLE_CSS,
   SECTION_EN_MAP,
 } from './utils/section-titles';
@@ -62,13 +61,20 @@ const BLANK_ADMISSION_TEMPLATE = `【主诉】
 【诊疗计划】
 `;
 
+function plainTextToHtml(text: string): string {
+  if (!text) return '<p><br></p>';
+  return text.split('\n').map((line: string) => `<p>${line || '&nbsp;'}</p>`).join('');
+}
 
+function isHtml(text: string): boolean {
+  return /^<p[> ]/i.test(text.trim());
+}
 
 export default function EmrAdmissionNotePage() {
   const navigate = useNavigate();
   const { hospitalName, hospitalEnName } = useHospitalName();
   const [isEditing, setIsEditing] = useState(false);
-  const [content, setContent] = useState('');
+  const [contentHtml, setContentHtml] = useState('<p><br></p>');
   const [status, setStatus] = useState<'draft' | 'pending-review' | 'completed'>('draft');
   const [signingDoctor, setSigningDoctor] = useState('');
   const [loadingBackend, setLoadingBackend] = useState(false);
@@ -79,7 +85,7 @@ export default function EmrAdmissionNotePage() {
   // 切换患者时从 localStorage 加载，为空时从后端加载 admission 类型
   useEffect(() => {
     if (!patient) {
-      setContent('');
+      setContentHtml('<p><br></p>');
       setSigningDoctor('');
       setIsEditing(false);
       return;
@@ -98,19 +104,20 @@ export default function EmrAdmissionNotePage() {
         const saved = localStorage.getItem(key);
         if (saved) {
           const data = JSON.parse(saved);
-          loadedContent = data.content || BLANK_ADMISSION_TEMPLATE;
+          const rawContent = data.content || BLANK_ADMISSION_TEMPLATE;
+          loadedContent = isHtml(rawContent) ? rawContent : plainTextToHtml(rawContent);
           loadedSigningDoctor = data.signingDoctor || '';
           loadedStatus = data.status || 'draft';
           hasLocal = true;
         }
       } catch {
-        loadedContent = BLANK_ADMISSION_TEMPLATE;
+        loadedContent = plainTextToHtml(BLANK_ADMISSION_TEMPLATE);
         loadedSigningDoctor = '';
         loadedStatus = 'draft';
       }
 
       if (!cancelled) {
-        setContent(loadedContent);
+        setContentHtml(loadedContent);
         setSigningDoctor(loadedSigningDoctor);
         setStatus(loadedStatus);
         setIsEditing(false);
@@ -123,7 +130,8 @@ export default function EmrAdmissionNotePage() {
           const allNotes = await hisApi.listProgressNotes(patient.id);
           const admissionNote = allNotes.find((n) => n.noteType === 'admission');
           if (admissionNote && !cancelled) {
-            setContent(admissionNote.content);
+            const raw = admissionNote.content || '';
+            setContentHtml(isHtml(raw) ? raw : plainTextToHtml(raw));
             setSigningDoctor(admissionNote.doctorName || '乐可');
             setStatus('completed');
             setIsEditing(false);
@@ -137,7 +145,7 @@ export default function EmrAdmissionNotePage() {
       } else if (!hasLocal) {
         // 无本地记录且后端无数据时，使用空白模板
         if (!cancelled) {
-          setContent(BLANK_ADMISSION_TEMPLATE);
+          setContentHtml(plainTextToHtml(BLANK_ADMISSION_TEMPLATE));
           setSigningDoctor('');
           setStatus('draft');
         }
@@ -155,7 +163,7 @@ export default function EmrAdmissionNotePage() {
     }
     try {
       const key = `${STORAGE_KEY}_${patient.id}`;
-      localStorage.setItem(key, JSON.stringify({ content, signingDoctor, status }));
+      localStorage.setItem(key, JSON.stringify({ content: contentHtml, signingDoctor, status }));
       setIsEditing(false);
       toast.success('入院记录已保存');
     } catch {
@@ -195,7 +203,7 @@ export default function EmrAdmissionNotePage() {
   ${PRINT_HEADER_CSS}
   .print-letterhead { position: relative; padding-bottom: 4px; margin-bottom: 14px; border-bottom: 1.5px solid #334155; }
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; word-break: normal; overflow-wrap: normal; }
-  .print-pre { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; white-space: pre-wrap; word-break: normal; overflow-wrap: normal; }
+  .print-body p { margin: 0 0 0.5em 0; }
   ${EMR_SECTION_TITLE_CSS}
   .print-signature-block { margin-top: 28px; display: flex; justify-content: flex-end; }
   .print-signature-inner { display: inline-flex; flex-direction: column; gap: 14px; }
@@ -234,9 +242,7 @@ export default function EmrAdmissionNotePage() {
       </div>
     </div>
   </div>
-  <div class="print-body">
-    <div class="print-pre">${renderEmrSectionsHtml(content)}</div>
-  </div>
+  <div class="print-body">${contentHtml}</div>
   <div class="print-signature-block">
     <div class="print-signature-inner">
       <div class="print-sign-row">
@@ -406,7 +412,7 @@ export default function EmrAdmissionNotePage() {
               wordBreak: 'normal',
               overflowWrap: 'normal',
             }}
-            dangerouslySetInnerHTML={{ __html: renderEmrSectionsHtml(content) }}
+            dangerouslySetInnerHTML={{ __html: contentHtml }}
           />
           {/* 右下角签名 */}
           <div className="flex justify-end mt-8">
@@ -465,7 +471,7 @@ export default function EmrAdmissionNotePage() {
               wordBreak: 'normal',
               overflowWrap: 'normal',
             }}
-            dangerouslySetInnerHTML={{ __html: renderEmrSectionsHtml(content) }}
+            dangerouslySetInnerHTML={{ __html: contentHtml }}
           />
           {/* 右下角签名 */}
           <div className="flex justify-end mt-8">
@@ -542,25 +548,11 @@ export default function EmrAdmissionNotePage() {
 
           {/* 正文编辑区 */}
           <div style={{ marginTop: '8px' }}>
-            <Textarea
-              value={content}
-              onChange={(e) => setContent(e.target.value)}
-              placeholder="请输入入院记录内容..."
-              style={{
-                width: '100%',
-                minHeight: '520px',
-                fontFamily: 'SimSun, 宋体, serif',
-                fontSize: '14px',
-                lineHeight: 1.8,
-                color: '#000',
-                border: '1px solid #e2e8f0',
-                borderRadius: '4px',
-                padding: '8px 10px',
-                resize: 'vertical',
-                background: '#fff',
-                whiteSpace: 'pre-wrap',
-                boxSizing: 'border-box',
-              }}
+            <RichTextEditor
+              value={contentHtml}
+              onChange={setContentHtml}
+              minHeight="520px"
+              showTitleBar={false}
             />
           </div>
 
