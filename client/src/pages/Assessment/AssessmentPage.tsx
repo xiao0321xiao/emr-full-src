@@ -27,6 +27,7 @@ const INITIAL_USER_INFO: UserInfo = {
   gender: '',
   age: '',
   department: '',
+  ward: '',
   education: '初中',
   maritalStatus: '未婚',
   inpatientNo: '',
@@ -99,7 +100,7 @@ export const AssessmentPage: React.FC = () => {
   const [settingsLoading, setSettingsLoading] = useState(true);
   const [profileLoaded, setProfileLoaded] = useState(false);
   const [clinicRecordLoaded, setClinicRecordLoaded] = useState(!clinicRecordId);
-  const [infoReadOnly, setInfoReadOnly] = useState(false);
+
 
   // scaleKey 变化（切换量表）时，重置所有 state 到初始状态
   // 避免做完一个量表再进另一个，旧答案 / 旧信息残留
@@ -127,7 +128,6 @@ export const AssessmentPage: React.FC = () => {
     setAnswerTimestamps([]);
     setShowConfirmDialog(false);
     setSubmitError(null);
-    setInfoReadOnly(isFromEmr && !!urlPatientName);
     // 重置加载标志，让病历/用户资料重新拉取
     setProfileLoaded(isFromEmr); // EMR 来源跳过 profile 加载
     setClinicRecordLoaded(!clinicRecordId || isFromEmr);
@@ -149,7 +149,6 @@ export const AssessmentPage: React.FC = () => {
       patientId: urlPatientId || prev.patientId,
       isAnonymous: false,
     }));
-    setInfoReadOnly(true);
     setProfileLoaded(true);
     setClinicRecordLoaded(true);
   }, [isFromEmr, urlPatientName, urlGender, urlAge, urlDept, urlInpatientNo, urlOutpatientNo, urlBedNo, urlDiagnosis, urlPatientId]);
@@ -186,7 +185,6 @@ export const AssessmentPage: React.FC = () => {
             patientId: record.patientKey || prev.patientId,
             isAnonymous: false,
           }));
-          setInfoReadOnly(true);
         }
       })
       .catch((err: unknown) => {
@@ -218,22 +216,15 @@ export const AssessmentPage: React.FC = () => {
     getUserProfile()
       .then((profile) => {
         if (cancelled) return;
-        setUserInfo((prev) => {
-          // 病历模式下，不覆盖病历数据
-          if (infoReadOnly) {
-            return { ...prev };
-          }
-          // 登录用户自动填充个人资料中的信息（已有值的不覆盖）
-          return {
-            ...prev,
-            userName: prev.userName || profile.realName || profile.username,
-            gender: prev.gender || profile.gender || '',
-            age: prev.age || profile.age || '',
-            education: prev.education || '',
-            maritalStatus: prev.maritalStatus || '',
-            isAnonymous: false,
-          };
-        });
+        setUserInfo((prev) => ({
+          ...prev,
+          userName: prev.userName || profile.realName || profile.username,
+          gender: prev.gender || profile.gender || '',
+          age: prev.age || profile.age || '',
+          education: prev.education || '',
+          maritalStatus: prev.maritalStatus || '',
+          isAnonymous: false,
+        }));
       })
       .catch((err: unknown) => {
         if (cancelled) return;
@@ -247,7 +238,7 @@ export const AssessmentPage: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [clinicRecordLoaded, infoReadOnly]);
+  }, [clinicRecordLoaded]);
 
   // 加载全局设置
   useEffect(() => {
@@ -443,7 +434,6 @@ export const AssessmentPage: React.FC = () => {
           onStart={handleStart}
           onBack={handleBackHome}
           settings={settings ?? undefined}
-          readOnly={infoReadOnly}
         />
       )}
 
