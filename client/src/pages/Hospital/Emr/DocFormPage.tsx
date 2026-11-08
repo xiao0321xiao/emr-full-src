@@ -1739,6 +1739,15 @@ export default function DocFormPage() {
       const label = f.label;
       const kl = key.toLowerCase();
 
+      if (f.type === 'textarea') {
+        types[key] = { type: 'textarea', label, placeholder: f.placeholder || `请输入${label}内容...` };
+        continue;
+      }
+      if (f.type === 'select') {
+        types[key] = { type: 'select', label, options: f.options };
+        continue;
+      }
+
       if (datetimeKeys.test(key) || datetimeKeys.test(label)) {
         types[key] = { type: 'datetime', label };
       } else if (dateKeys.test(key) || dateKeys.test(label)) {

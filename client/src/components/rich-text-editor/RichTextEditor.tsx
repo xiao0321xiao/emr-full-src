@@ -2092,9 +2092,30 @@ export default function RichTextEditor({
     }
   };
 
+  const handleDragStart = (e: React.DragEvent): void => {
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0) return;
+    const range = sel.getRangeAt(0);
+    if (selectionContainsAnchorTitle(range)) {
+      e.preventDefault();
+      return;
+    }
+    const target = e.target as HTMLElement;
+    if (target.closest?.('[data-anchor-title="true"]')) {
+      e.preventDefault();
+    }
+  };
+
   const handlePaste = (e: React.ClipboardEvent) => {
-    // 粘贴后需要重新扫描锚定标题（保留已有的 data-anchor-title 属性）
-    // 浏览器默认粘贴 HTML 会保留属性，我们只需要在粘贴后调用 processAnchorTitles
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount > 0 && !sel.isCollapsed) {
+      const range = sel.getRangeAt(0);
+      if (selectionContainsAnchorTitle(range)) {
+        e.preventDefault();
+        return;
+      }
+    }
+    // 粘贴后重新扫描锚定标题
     // 使用 setTimeout 确保粘贴已完成
     setTimeout(() => {
       if (editorRef.current) {
@@ -4385,6 +4406,7 @@ export default function RichTextEditor({
                     onKeyDown={handleEditorKeyDown}
                     onPaste={handlePaste}
                     onCut={handleCut}
+                    onDragStart={handleDragStart}
                     onMouseDown={handleTableColResizeMouseDown}
                     data-placeholder={placeholder}
                     className={`outline-none flex-1 ${showEditorMarks ? 'show-marks' : ''}`}
