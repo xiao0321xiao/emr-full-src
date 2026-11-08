@@ -149,6 +149,10 @@ export const PRINT_HEADER_CSS = `
     font-size: 13px;
     color: #333;
     text-align: right;
+    max-width: 280px;
+    white-space: nowrap;
+    overflow: visible;
+    line-height: 1.6;
   }
   .print-title {
     font-size: 26px;

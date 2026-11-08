@@ -10,8 +10,9 @@ export interface EmailLetterData {
   sendTime?: string;
 }
 
-const HOSPITAL_NAME = '奶龙国第一人民医院';
-const HOSPITAL_NAME_EN = 'NAILONGGUO FIRST PEOPLE\'S HOSPITAL';
+import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
+
+
 
 export function buildEmailLetterHtml(data: EmailLetterData): string {
   const {
@@ -74,8 +75,8 @@ export function buildEmailLetterHtml(data: EmailLetterData): string {
                   <table width="100%" cellpadding="0" cellspacing="0">
                     <tr>
                       <td>
-                        <div style="color: #ffffff; font-size: 18px; font-weight: 600; margin: 0;">${HOSPITAL_NAME}</div>
-                        <div style="color: rgba(255,255,255,0.7); font-size: 11px; letter-spacing: 1px; margin-top: 2px;">${HOSPITAL_NAME_EN}</div>
+                        <div style="color: #ffffff; font-size: 18px; font-weight: 600; margin: 0;">${HOSPITAL_CN_NAME}</div>
+                        <div style="color: rgba(255,255,255,0.7); font-size: 11px; letter-spacing: 1px; margin-top: 2px;">${HOSPITAL_EN_NAME}</div>
                       </td>
                     </tr>
                   </table>
@@ -100,7 +101,7 @@ export function buildEmailLetterHtml(data: EmailLetterData): string {
                   ${actionHtml}
                   <!-- 落款 -->
                   <div style="margin-top: 32px; text-align: right; color: #4b5563;">
-                    <p style="margin: 0 0 4px 0; font-size: 15px; font-weight: 500;">${HOSPITAL_NAME}</p>
+                    <p style="margin: 0 0 4px 0; font-size: 15px; font-weight: 500;">${HOSPITAL_CN_NAME}</p>
                     ${sendTime ? `<p style="margin: 0; font-size: 13px; color: #9ca3af;">${sendTime}</p>` : ''}
                   </div>
                 </td>
@@ -136,7 +137,7 @@ export function buildAdmissionCertEmail(data: AdmissionCertEmailData): {
   subject: string;
   html: string;
 } {
-  const subject = '【奶龙国第一人民医院】住院证已开具通知';
+  const subject = `【${HOSPITAL_CN_NAME}】住院证已开具通知`;
   const now = new Date().toLocaleString('zh-CN', {
     timeZone: 'Asia/Shanghai',
     year: 'numeric',
@@ -191,7 +192,7 @@ export function buildExamRequestEmail(data: ExamRequestEmailData): {
   subject: string;
   html: string;
 } {
-  const subject = '【奶龙国第一人民医院】检查申请单已开具通知';
+  const subject = `【${HOSPITAL_CN_NAME}】检查申请单已开具通知`;
   const now = new Date().toLocaleString('zh-CN', {
     timeZone: 'Asia/Shanghai',
     year: 'numeric',
@@ -257,7 +258,7 @@ export function buildExamRequestEmail(data: ExamRequestEmailData): {
 }
 
 export function buildEmailSubject(docName: string, patientName: string): string {
-  return `【奶龙国第一人民医院】${patientName} - ${docName}`;
+  return `【${HOSPITAL_CN_NAME}】${patientName} - ${docName}`;
 }
 
 export function formatSendTime(date?: Date): string {
@@ -322,7 +323,7 @@ const formatPdfDate = (dateStr?: string): string => {
 };
 
 export function buildExamRequestPdfHtml(data: ExamRequestPdfData): string {
-  const hospital = data.hospitalName || HOSPITAL_NAME;
+  const hospital = data.hospitalName || HOSPITAL_CN_NAME;
   const patientNoLabel = getPatientNoLabel(data.patientNo);
   const applyTime = data.createdAt
     ? formatPdfDate(data.createdAt)
@@ -562,7 +563,7 @@ export function buildExamRequestPdfHtml(data: ExamRequestPdfData): string {
         <div class="emblem">医</div>
         <div class="hospital-block">
           <div class="hospital-cn">${hospital}</div>
-          <div class="hospital-en">${HOSPITAL_NAME_EN}</div>
+          <div class="hospital-en">${HOSPITAL_EN_NAME}</div>
         </div>
       </div>
       <div class="doc-title">

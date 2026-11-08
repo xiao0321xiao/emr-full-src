@@ -19,6 +19,7 @@ import { toast } from 'sonner';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
@@ -74,8 +75,7 @@ interface Equipment {
 
 const EQUIPMENT_CATEGORIES = ['呼吸机', '监护仪', '输液泵', '注射泵', 'CRRT机', '除颤仪', '血气分析仪', '其他'];
 
-const HOSPITAL_NAME = '奶龙国第一人民医院';
-const HOSPITAL_EN = "NAILONGGUO FIRST PEOPLE'S HOSPITAL";
+
 const STATUS_LABELS: Record<string, string> = {
   in_use: '使用中',
   standby: '备用',
@@ -356,8 +356,8 @@ export default function IcuEquipmentPage() {
     s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
   const buildPrintHtml = (): string => {
-    const hName = hospitalName || HOSPITAL_NAME;
-    const hEn = hospitalEnName || HOSPITAL_EN;
+    const hName = hospitalName || HOSPITAL_CN_NAME;
+    const hEn = hospitalEnName || HOSPITAL_EN_NAME;
     const emblemUrl = typeof window !== 'undefined'
       ? new URL(nailongEmblem, window.location.href).href
       : nailongEmblem;

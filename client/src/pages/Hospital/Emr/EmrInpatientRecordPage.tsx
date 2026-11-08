@@ -24,6 +24,7 @@ import { Image } from '@client/src/components/ui/image';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import {
   EmrSignatureBlock,
@@ -118,8 +119,7 @@ const BLANK_INPATIENT_RECORD_TEMPLATE = `【一般情况】
 3.
 `;
 
-const HOSPITAL_NAME = '奶龙国第一人民医院';
-const HOSPITAL_EN = "NAILONGGUO FIRST PEOPLE'S HOSPITAL";
+
 
 export default function EmrInpatientRecordPage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
@@ -209,8 +209,8 @@ export default function EmrInpatientRecordPage() {
   };
 
   const buildPrintHtml = (): string => {
-    const hName = hospitalName || HOSPITAL_NAME;
-    const hEn = hospitalEnName || HOSPITAL_EN;
+    const hName = hospitalName || HOSPITAL_CN_NAME;
+    const hEn = hospitalEnName || HOSPITAL_EN_NAME;
     const emblemUrl = typeof window !== 'undefined'
       ? new URL(nailongEmblem, window.location.href).href
       : nailongEmblem;

@@ -10,6 +10,7 @@ import { Badge } from '@client/src/components/ui/badge';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
 import { formatPatientLine } from '@client/src/utils/patient-info';
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import { PacuPrint } from '@client/src/components/PacuPrint';
@@ -250,16 +251,15 @@ export default function PacuPage() {
   };
 
   const { hospitalName, hospitalEnName } = useHospitalName();
-  const HOSPITAL_NAME = '奶龙国第一人民医院';
-  const HOSPITAL_EN = "NAILONGGUO FIRST PEOPLE'S HOSPITAL";
+
 
   const escapeHtml = (str: string): string => {
     return str.replace(/</g, '&lt;').replace(/>/g, '&gt;');
   };
 
   const buildPrintHtml = (r: PacuRecord): string => {
-    const hName = hospitalName || HOSPITAL_NAME;
-    const hEn = hospitalEnName || HOSPITAL_EN;
+    const hName = hospitalName || HOSPITAL_CN_NAME;
+    const hEn = hospitalEnName || HOSPITAL_EN_NAME;
     const emblemUrl = typeof window !== 'undefined'
       ? new URL(nailongEmblem, window.location.href).href
       : nailongEmblem;

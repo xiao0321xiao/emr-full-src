@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 
 import { formatPatientLine, deriveWardFromDept } from '@client/src/utils/patient-info';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
 import { toast } from 'sonner';
 import {
   Pill,
@@ -21,6 +22,7 @@ import {
   X as XIcon,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
+import { Image } from '@client/src/components/ui/image';
 import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
 import { Input } from '@client/src/components/ui/input';
@@ -59,14 +61,14 @@ import {
 } from '@client/src/api/his';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import type { HisOrder, CreateHisOrderRequest } from '@shared/api.interface';
+import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 
 const USAGE_OPTIONS = ['口服', '静脉滴注', '静脉注射', '肌肉注射', '皮下注射', '外用', '吸入', '舌下含服', '直肠给药'];
 const FREQUENCY_OPTIONS = ['每日一次', '每日二次', '每日三次', '每日四次', '每6小时一次', '每8小时一次', '每12小时一次', '隔日一次', '每周一次', '必要时'];
 const CATEGORY_OPTIONS = ['护理常规', '饮食', '药物治疗', '检查化验', '手术相关', '其他'];
 const REFUSE_TYPES = ['拒绝手术', '拒绝药物', '拒绝治疗', '拒绝检查'];
 
-const HOSPITAL_NAME = '奶龙国第一人民医院';
-const HOSPITAL_EN = "NAILONGGUO FIRST PEOPLE'S HOSPITAL";
+
 
 // 中文类别 → orderCategory 映射
 const CATEGORY_TO_ORDER_CATEGORY: Record<string, CreateHisOrderRequest['orderCategory']> = {

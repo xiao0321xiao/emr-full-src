@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { formatPatientLine, deriveWardFromDept } from '@client/src/utils/patient-info';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
 import { toast } from 'sonner';
 import {
   Syringe,
@@ -45,6 +46,7 @@ import OrderDialog, { type OrderFormData } from '@client/src/components/OrderDia
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { printFromDom, exportImageFromDom } from '@client/src/utils/print-pipeline';
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
+import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 
 
 interface TempOrder {
@@ -70,8 +72,7 @@ const USAGE_OPTIONS = ['口服', '静脉滴注', '静脉注射', '肌肉注射',
 const CATEGORY_OPTIONS = ['药物治疗', '检查化验', '术前准备', '对症处理', '其他'];
 const REFUSE_TYPES = ['拒绝手术', '拒绝药物', '拒绝治疗', '拒绝检查'];
 
-const HOSPITAL_NAME = '奶龙国第一人民医院';
-const HOSPITAL_EN = "NAILONGGUO FIRST PEOPLE'S HOSPITAL";
+
 
 export default function EmrTemporaryOrdersPage() {
   const { hospitalName, hospitalEnName } = useHospitalName();

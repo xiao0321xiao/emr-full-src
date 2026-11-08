@@ -49,6 +49,7 @@ import {
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import { A4DocumentDialog } from '@client/src/components/A4DocumentDialog';
 
@@ -69,8 +70,7 @@ interface TemplateItem {
   category: string;
 }
 
-const HOSPITAL_NAME = '奶龙国第一人民医院';
-const HOSPITAL_EN = "NAILONGGUO FIRST PEOPLE'S HOSPITAL";
+
 
 const INITIAL_DOCS: DocItem[] = [];
 
@@ -573,8 +573,8 @@ export default function NursingDocPage() {
 
   function buildPrintHtml(): string {
     if (!viewDoc) return '';
-    const hName = hospitalName || HOSPITAL_NAME;
-    const hEn = hospitalEnName || HOSPITAL_EN;
+    const hName = hospitalName || HOSPITAL_CN_NAME;
+    const hEn = hospitalEnName || HOSPITAL_EN_NAME;
     const emblemUrl =
       typeof window !== 'undefined'
         ? new URL(nailongEmblem, window.location.href).href

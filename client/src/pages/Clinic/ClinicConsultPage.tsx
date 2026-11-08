@@ -300,7 +300,7 @@ const SigImgWithWhiteFallback: React.FC<{ url: string; name: string; height: num
     );
   }
   return (
-    <img
+    <Image
       src={url}
       alt={`${name} 签名`}
       style={{

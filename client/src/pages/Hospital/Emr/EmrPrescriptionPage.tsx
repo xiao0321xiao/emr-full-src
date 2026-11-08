@@ -1,6 +1,7 @@
 import { useState, useMemo, useEffect } from 'react';
 import { getPatientNoLabel, formatPatientLine, deriveWardFromDept } from '@client/src/utils/patient-info';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
 import { toast } from 'sonner';
 import {
   Pill,
@@ -21,6 +22,7 @@ import {
   X as XIcon,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
+import { Image } from '@client/src/components/ui/image';
 import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
 import { Input } from '@client/src/components/ui/input';
@@ -51,6 +53,7 @@ import { PatientSelect } from '@client/src/components/selectors';
 import { type Patient } from '@client/src/data/patients';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import DoctorSignature from '@client/src/components/DoctorSignature';
+import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 
 
 interface PrescriptionDrug {
@@ -69,8 +72,7 @@ interface PrescriptionDrug {
   price: number;
 }
 
-const HOSPITAL_NAME = '奶龙国第一人民医院';
-const HOSPITAL_EN = "NAILONGGUO FIRST PEOPLE'S HOSPITAL";
+
 
 export default function EmrPrescriptionPage() {
   const { hospitalName, hospitalEnName } = useHospitalName();

@@ -121,7 +121,7 @@ export function EmrDocumentHeader({
         gap: '16px',
         width: '100%',
       }}>
-        <img
+        <Image
           src={emblemUrl}
           alt="院徽"
           style={{

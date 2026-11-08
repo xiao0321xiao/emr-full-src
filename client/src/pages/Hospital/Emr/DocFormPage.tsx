@@ -2173,8 +2173,8 @@ export default function DocFormPage() {
 
           const bodyInner = buildEmrDocPrintHtml({
             emblemUrl,
-            hospitalName: '乐康医院',
-            hospitalEn: 'LEKANG HOSPITAL',
+            hospitalName,
+            hospitalEn: hospitalEnName,
             title: detail.title || '病程记录',
             titleEn,
             patientName: detail.patientName || '',
@@ -2256,8 +2256,8 @@ export default function DocFormPage() {
             doc.formData,
             doc.doctorName || '',
             doc.doctorSigned || false,
-            '乐康医院',
-            'LEKANG HOSPITAL',
+            hospitalName,
+            hospitalEnName,
           );
           setHistoryPreviewHtml(html);
         })
@@ -2273,11 +2273,188 @@ export default function DocFormPage() {
       return () => { cancelled = true; };
     }
 
-    // 旧模式：无 A4 预览，清空
+    // 旧模式：有 templateId 的文书，从 localStorage 加载并结构化渲染
+    if (!item.isPatientKeyMode && item.templateId && item.templateId > 0) {
+      let cancelled = false;
+      setHistoryPreviewLoading(true);
+      setHistoryPreviewError('');
+      setHistoryPreviewHtml('');
+      setHistoryPreviewDoc(null);
+      setHistoryIframeHeight(1123);
+
+      getDocRecord(item.id)
+        .then((doc) => {
+          if (cancelled) return;
+          const tpl = docTemplates.find((t) => t.id === Number(item.templateId));
+          if (doc && tpl && doc.formData) {
+            setHistoryPreviewDoc(doc);
+            const html = buildViewDocumentHtml(
+              tpl,
+              doc.formData,
+              doc.doctorName || '',
+              doc.doctorSigned || false,
+              hospitalName,
+              hospitalEnName,
+            );
+            setHistoryPreviewHtml(html);
+          } else if (item.content) {
+            const emblemUrl = new URL(nailongEmblem, window.location.href).href;
+            const titleEn: string = '';
+            const patientNoLabel: string = '病历号';
+            const bodyHtml: string = `<div style="white-space:pre-wrap;font-family:SimSun,'宋体',serif;line-height:1.9;font-size:14px;">${item.content}</div>`;
+            const bodyInner = buildEmrDocPrintHtml({
+              emblemUrl,
+              hospitalName,
+              hospitalEn: hospitalEnName,
+              title: item.name,
+              titleEn,
+              patientName: '',
+              gender: '',
+              age: '',
+              department: '',
+              ward: '',
+              bedNo: '',
+              patientNo: '',
+              patientNoLabel,
+              admissionDate: '',
+              bodyHtml,
+            });
+            const html: string = `
+              <!DOCTYPE html>
+              <html><head><meta charset="utf-8"/>
+              <style>
+                ${PRINT_HEADER_CSS}
+                ${EMR_SECTION_TITLE_CSS}
+                ${SIGNATURE_BLOCK_CSS}
+                * { box-sizing: border-box; margin: 0; padding: 0; }
+                html, body { background: #fff; }
+                body { padding: 20mm; font-family: SimSun, '宋体', serif; font-size: 14px; color: #1a202c; line-height: 1.8; }
+                .print-letterhead {
+                  position: relative;
+                  padding-bottom: 0 !important;
+                  margin-bottom: 0 !important;
+                  border-bottom: 1.5px solid #334155;
+                }
+                .print-header { margin-bottom: 0 !important; }
+                .print-header-divider { margin-bottom: 0 !important; }
+                .print-body { font-size: 14px; line-height: 1.9; color: #1a202c; margin-top: 14px; }
+                .print-pre {
+                  font-family: "SimSun", "宋体", "SimHei", Georgia, serif;
+                  font-size: 14px;
+                  line-height: 1.9;
+                  color: #1a202c;
+                  margin: 6px 0;
+                }
+              </style>
+              </head><body>${bodyInner}</body></html>
+            `;
+            setHistoryPreviewHtml(html);
+          } else {
+            setHistoryPreviewError('暂不支持该文书类型预览');
+          }
+        })
+        .catch((err) => {
+          if (cancelled) return;
+          logger.warn('旧模式文书加载失败，降级为文本展示', err);
+          if (item.content) {
+            const emblemUrl = new URL(nailongEmblem, window.location.href).href;
+            const bodyHtml: string = `<div style="white-space:pre-wrap;font-family:SimSun,'宋体',serif;line-height:1.9;font-size:14px;">${item.content}</div>`;
+            const bodyInner = buildEmrDocPrintHtml({
+              emblemUrl,
+              hospitalName,
+              hospitalEn: hospitalEnName,
+              title: item.name,
+              titleEn: '',
+              patientName: '',
+              gender: '',
+              age: '',
+              department: '',
+              ward: '',
+              bedNo: '',
+              patientNo: '',
+              patientNoLabel: '病历号',
+              admissionDate: '',
+              bodyHtml,
+            });
+            const html: string = `
+              <!DOCTYPE html>
+              <html><head><meta charset="utf-8"/>
+              <style>
+                ${PRINT_HEADER_CSS}
+                * { box-sizing: border-box; margin: 0; padding: 0; }
+                html, body { background: #fff; }
+                body { padding: 20mm; font-family: SimSun, '宋体', serif; font-size: 14px; color: #1a202c; line-height: 1.8; }
+                .print-letterhead {
+                  position: relative;
+                  padding-bottom: 0 !important;
+                  margin-bottom: 0 !important;
+                  border-bottom: 1.5px solid #334155;
+                }
+                .print-body { font-size: 14px; line-height: 1.9; color: #1a202c; margin-top: 14px; }
+              </style>
+              </head><body>${bodyInner}</body></html>
+            `;
+            setHistoryPreviewHtml(html);
+          } else {
+            setHistoryPreviewError('暂不支持该文书类型预览');
+          }
+        })
+        .finally(() => {
+          if (!cancelled) setHistoryPreviewLoading(false);
+        });
+
+      return () => { cancelled = true; };
+    }
+
+    // 旧模式纯文本（无 templateId）：用页眉+标题包装
+    if (!item.isPatientKeyMode && item.content) {
+      const emblemUrl = new URL(nailongEmblem, window.location.href).href;
+      const bodyHtml: string = `<div style="white-space:pre-wrap;font-family:SimSun,'宋体',serif;line-height:1.9;font-size:14px;">${item.content}</div>`;
+      const bodyInner = buildEmrDocPrintHtml({
+        emblemUrl,
+        hospitalName,
+        hospitalEn: hospitalEnName,
+        title: item.name,
+        titleEn: '',
+        patientName: '',
+        gender: '',
+        age: '',
+        department: '',
+        ward: '',
+        bedNo: '',
+        patientNo: '',
+        patientNoLabel: '病历号',
+        admissionDate: '',
+        bodyHtml,
+      });
+      const html: string = `
+        <!DOCTYPE html>
+        <html><head><meta charset="utf-8"/>
+        <style>
+          ${PRINT_HEADER_CSS}
+          * { box-sizing: border-box; margin: 0; padding: 0; }
+          html, body { background: #fff; }
+          body { padding: 20mm; font-family: SimSun, '宋体', serif; font-size: 14px; color: #1a202c; line-height: 1.8; }
+          .print-letterhead {
+            position: relative;
+            padding-bottom: 0 !important;
+            margin-bottom: 0 !important;
+            border-bottom: 1.5px solid #334155;
+          }
+          .print-body { font-size: 14px; line-height: 1.9; color: #1a202c; margin-top: 14px; }
+        </style>
+        </head><body>${bodyInner}</body></html>
+      `;
+      setHistoryPreviewHtml(html);
+      setHistoryPreviewError('');
+      return;
+    }
+
+    // 其他情况：无预览数据
     setHistoryPreviewDoc(null);
     setHistoryPreviewHtml('');
     setHistoryPreviewError('');
-  }, [selectedHistoryId, allHistoryFlat]);
+  }, [selectedHistoryId, allHistoryFlat, hospitalName, hospitalEnName, nailongEmblem]);
 
   // 全量历史转换为 A4DocumentDialog 需要的 ReferenceDoc 格式
   const referenceDocList: ReferenceDoc[] = useMemo(() => {
@@ -3449,7 +3626,7 @@ export default function DocFormPage() {
         </div>
 
         {/* 分组折叠的文书列表 */}
-        <div className="flex-1 overflow-y-auto px-2">
+        <div className="flex-1 min-h-0 overflow-y-auto px-2">
           {historyLoading ? (
             <div className="text-xs text-slate-400 text-center py-10">加载中...</div>
           ) : filteredHistory.length === 0 ? (
@@ -3548,7 +3725,9 @@ export default function DocFormPage() {
                               </div>
                               <div className="text-[10px] text-slate-400">{item.date}</div>
                               <div className="text-[10px] text-slate-500 mt-1 line-clamp-2">
-                                {item.content?.slice(0, 60) || '（暂无内容）'}
+                                {item.isPatientKeyMode
+                                  ? STATUS_LABELS[(item.status as DocRecord['status']) || 'saved'] || '已记录'
+                                  : item.content?.slice(0, 60) || '（暂无内容）'}
                               </div>
                             </button>
                           ))}
@@ -3581,7 +3760,7 @@ export default function DocFormPage() {
               </button>
             </div>
             {/* 预览内容区 */}
-            <div className="overflow-visible p-3">
+            <div className="flex-1 min-h-0 overflow-y-auto p-3">
               {historyPreviewLoading ? (
                 <div className="text-xs text-slate-400 text-center py-10">加载中...</div>
               ) : historyPreviewError ? (
@@ -3632,22 +3811,8 @@ export default function DocFormPage() {
                   />
                 </div>
               ) : (
-                // 旧模式纯文本预览
-                <div
-                  className="mx-auto bg-white shadow-sm"
-                  style={{
-                    width: '100%',
-                    maxWidth: `${historyDrawerWidth - 32}px`,
-                    aspectRatio: '1 / 1.414',
-                    padding: '12mm',
-                    fontSize: '9px',
-                    lineHeight: 1.6,
-                    color: '#1a202c',
-                  }}
-                >
-                  <div className="whitespace-pre-wrap break-words select-text">
-                    {selectedHistoryItem.content || '（暂无内容）'}
-                  </div>
+                <div className="text-xs text-slate-400 text-center py-10">
+                  暂不支持该类型预览
                 </div>
               )}
             </div>
@@ -3694,6 +3859,12 @@ export default function DocFormPage() {
         onShowReferenceChange={setShowViewReference}
         referenceList={referenceDocList}
         onInsertToCursor={handleInsertToCursor}
+        onViewReference={(doc) => {
+          setShowViewDialog(false);
+          setShowHistory(true);
+          setHistoryCollapsed(false);
+          setSelectedHistoryId(doc.id);
+        }}
         paperWidthMm={210}
         paperHeightMm={297}
         showSendToPatient={true}

@@ -56,6 +56,7 @@ import { Textarea } from '@client/src/components/ui/textarea';
 import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
 import { Label } from '@client/src/components/ui/label';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
 import { getDoctorSignature, buildSignatureImgHtml } from '@client/src/utils/doctor-signature';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
@@ -169,8 +170,7 @@ export default function OutpatientPrescriptionPage() {
   const [editingItemKey, setEditingItemKey] = useState<string | null>(null);
   const { hospitalName, hospitalEnName } = useHospitalName();
 
-  const HOSPITAL_NAME = '奶龙国第一人民医院';
-  const HOSPITAL_EN = "NAILONGGUO FIRST PEOPLE'S HOSPITAL";
+
 
   const { data, isLoading } = useQuery({
     queryKey: ['his-prescriptions', statusTab, search],

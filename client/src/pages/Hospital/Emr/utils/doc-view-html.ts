@@ -1,47 +1,9 @@
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
+import { fmtDate, fmtDateTime, fmtDateTimeFull, fmtAuto } from '@client/src/utils/date-format';
 import type { DocTemplate, DocField } from '@client/src/data/doc-templates';
 import type { DocRecord } from '@client/src/utils/doc-storage';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
-
-// ============================================================
-// 日期格式化工具函数
-// ============================================================
-
-const formatDate = (d: Date): string => {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-};
-
-const formatDateTime = (d: Date): string => {
-  const datePart = formatDate(d);
-  const h = String(d.getHours()).padStart(2, '0');
-  const min = String(d.getMinutes()).padStart(2, '0');
-  const s = String(d.getSeconds()).padStart(2, '0');
-  return `${datePart} ${h}:${min}:${s}`;
-};
-
-export const formatDateTimeFull = (dtStr: string): string => {
-  if (!dtStr) return '';
-  const d = new Date(dtStr);
-  if (isNaN(d.getTime())) {
-    // 尝试直接解析 yyyy-MM-dd HH:mm:ss 格式
-    const m = dtStr.match(/^(\d{4})-(\d{1,2})-(\d{1,2})\s+(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?/);
-    if (m) {
-      const y = m[1];
-      const mo = String(m[2]).padStart(2, '0');
-      const day = String(m[3]).padStart(2, '0');
-      const h = String(m[4]).padStart(2, '0');
-      const mi = String(m[5]).padStart(2, '0');
-      const se = m[6] !== undefined ? String(m[6]).padStart(2, '0') : '00';
-      return `${y}-${mo}-${day} ${h}:${mi}:${se}`;
-    }
-    return dtStr;
-  }
-  return formatDateTime(d);
-};
 
 // ============================================================
 // 中英文 section 名称映射（view 版：混合大小写标题风格）
@@ -157,10 +119,7 @@ export function buildPatientInfoRowHtml(opts: PatientInfoRowOptions): string {
   } = opts;
   const dash = '—';
 
-  // 入院日期格式化：ISO 字符串 → YYYY-MM-DD HH:mm（去掉秒）
-  const formattedAdmissionDate = patientAdmissionDate && patientAdmissionDate.includes('T')
-    ? formatDateTimeFull(patientAdmissionDate).replace(/:\d{2}$/, '')
-    : patientAdmissionDate;
+  const formattedAdmissionDate = fmtAuto(patientAdmissionDate);
 
   const fields: { label: string; value: string; isDate: boolean }[] = [
     { label: '姓名', value: patientName, isDate: false },
@@ -327,18 +286,14 @@ export function buildPrintSections(
     const raw = formData[field.key];
     const val = Array.isArray(raw) ? raw.join('、') : (raw || '');
     if (field.type === 'date' && val) {
-      // 纯日期字段按 yyyy-MM-dd 展示
       const d = new Date(val);
       if (!isNaN(d.getTime()) && !/\d+:\d+/.test(val)) {
-        return formatDate(d);
+        return fmtDate(d);
       }
-      return formatDateTimeFull(val).replace(/:\d{2}$/, '');
+      return fmtDateTime(val);
     }
-    // 字段 key 含 Date/Time/date/time 且值是 ISO 日期格式，格式化为 YYYY-MM-DD HH:mm
     if (val && /Date|Time|date|time/.test(field.key) && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(val)) {
-      const formatted = formatDateTimeFull(val);
-      // 去掉秒
-      return formatted.replace(/:\d{2}$/, '');
+      return fmtDateTime(val);
     }
     return val;
   };
@@ -422,9 +377,9 @@ export function buildPrintSections(
       }
       }
 
-      const isFirstSameName = si === 0 && section.name === template.name;
-      // 去掉序号前缀（一、二、1. 2、等）
+      // 去掉序号前缀（一、二、1. 2、等）后再比较，避免"一、住院知情同意书"匹配不上
       const titleText = section.name.replace(/^[一二三四五六七八九十百]+、|^\d+\.\s+|^\d+、/, '').trim();
+      const isFirstSameName = si === 0 && titleText === template.name.trim();
       const sectionBodyClass = isScaleSection ? 'scale-print-section' : '';
       return `
         ${isFirstSameName ? '' : `<div class="section-title ${sectionBodyClass}">${titleText}</div>`}
@@ -456,7 +411,7 @@ export function buildViewDocumentHtml(
     (f) => f.key === 'issueDate' || f.key === 'visitDate' || f.key === 'admissionDate' || f.key === 'startTime' || f.key === 'noticeDateTime'
   );
   const dateVal = dateField ? String(formData[dateField.key] || '') : '';
-  const signDateStr = formatDateTimeFull(dateVal || formatDateTime(new Date())).replace(/:\d{2}$/, '');
+  const signDateStr = fmtDateTime(dateVal || new Date());
 
   const isNarcotic = template.id === 54;
   const isPsychotropic = template.id === 55;

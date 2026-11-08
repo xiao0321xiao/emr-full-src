@@ -30,6 +30,8 @@ import { printDocument } from './utils/print-utils';
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
+import { fmtDate, fmtDateTime } from '@client/src/utils/date-format';
 import '@client/src/components/a4-stacking.css';
 import { getAllRecords, saveRecord } from '@client/src/data/clinic';
 import type { ClinicRecord } from '@client/src/data/clinic';
@@ -189,8 +191,7 @@ function mapDocRecordToQuality(doc: DocRecord): QualityRecord {
   };
 }
 
-const HOSPITAL_NAME = '奶龙国第一人民医院';
-const HOSPITAL_EN = "NAILONGGUO FIRST PEOPLE'S HOSPITAL";
+
 
 const statusVariant: Record<QualityRecord['status'], 'default' | 'secondary' | 'outline' | 'destructive'> = {
   '已完成': 'default',
@@ -343,7 +344,7 @@ export default function QualityListPage() {
 
   const handleQcSubmit = async () => {
     if (!currentQcId) return;
-    const now = new Date().toISOString().slice(0, 10);
+    const now = fmtDate(new Date());
     const score = qcLevel === '甲级' ? (qcScore >= 90 ? qcScore : 92)
       : qcLevel === '乙级' ? (qcScore >= 75 && qcScore < 90 ? qcScore : 82)
       : (qcScore < 75 ? qcScore : 70);
@@ -515,8 +516,8 @@ export default function QualityListPage() {
     title: '病历质控记录',
     titleLetterSpacing: '0.15em',
     showDivider: true,
-    dividerWidth: '2px',
-    rightContentHtml: `<div class="print-patient-info"><div>病历号：${record.id}</div><div>质控时间：${record.time}</div></div>`,
+    dividerWidth: '1px',
+    rightContentHtml: `<div class="print-patient-info"><div>病历号：${record.id}</div><div>质控时间：${fmtDateTime(record.time)}</div></div>`,
   })}
   <div class="print-info-grid">
     <div class="print-info-item"><strong>患者姓名：</strong>${esc(record.patientName)}</div>
@@ -550,7 +551,7 @@ export default function QualityListPage() {
       </div>
       <div class="print-signature-row">
         <span class="print-signature-label">日　　期：</span>
-        <span class="print-signature-value">${record.time}</span>
+        <span class="print-signature-value">${fmtDate(record.time)}</span>
       </div>
     </div>
   </div>
@@ -612,7 +613,7 @@ export default function QualityListPage() {
     lines.push(`科室：${record.department}`);
     lines.push(`质控分数：${record.score} 分`);
     lines.push(`质控医师：${record.doctor}`);
-    lines.push(`质控时间：${record.time}`);
+    lines.push(`质控时间：${fmtDateTime(record.time)}`);
     lines.push(`状态：${record.status}`);
     lines.push('');
     lines.push('【质控内容】');
@@ -776,7 +777,7 @@ export default function QualityListPage() {
                     <TableCell>{row.department}</TableCell>
                     <TableCell className={scoreColor(row.score)}>{row.score} 分</TableCell>
                     <TableCell>{row.doctor}</TableCell>
-                    <TableCell className="text-slate-500 text-sm">{row.time}</TableCell>
+                    <TableCell className="text-slate-500 text-sm">{fmtDateTime(row.time)}</TableCell>
                     <TableCell>
                       <Badge variant={statusVariant[row.status]}>{row.status}</Badge>
                     </TableCell>
@@ -926,7 +927,7 @@ export default function QualityListPage() {
                 <div><span className="text-slate-400">患者姓名：</span><span className="font-medium text-slate-800">{currentViewRecord.patientName}</span></div>
                 <div><span className="text-slate-400">科室：</span>{currentViewRecord.department}</div>
                 <div><span className="text-slate-400">质控医师：</span>{currentViewRecord.doctor}</div>
-                <div><span className="text-slate-400">质控时间：</span>{currentViewRecord.time}</div>
+                <div><span className="text-slate-400">质控时间：</span>{fmtDateTime(currentViewRecord.time)}</div>
                 <div><span className="text-slate-400">状态：</span><Badge variant={statusVariant[currentViewRecord.status]}>{currentViewRecord.status}</Badge></div>
               </div>
 
@@ -940,7 +941,7 @@ export default function QualityListPage() {
               {currentViewRecord.source === 'emr' && currentViewRecord.qcDoctor && (
                 <div className="flex gap-6 text-sm text-slate-500">
                   <div>质控审核人：{currentViewRecord.qcDoctor}</div>
-                  {currentViewRecord.qcTime && <div>审核时间：{currentViewRecord.qcTime}</div>}
+                  {currentViewRecord.qcTime && <div>审核时间：{fmtDateTime(currentViewRecord.qcTime)}</div>}
                 </div>
               )}
 

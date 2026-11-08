@@ -38,6 +38,7 @@ import { Switch } from '@client/src/components/ui/switch';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import {
   getDispenseQueue,
@@ -67,8 +68,7 @@ const dispenseTypeLabel: Record<string, string> = {
   inpatient: '住院',
 };
 
-const HOSPITAL_NAME = '奶龙国第一人民医院';
-const HOSPITAL_EN = "NAILONGGUO FIRST PEOPLE'S HOSPITAL";
+
 
 export default function DispensePage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
@@ -132,8 +132,8 @@ export default function DispensePage() {
     (s || '').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
   const buildPrintHtml = (data: DispenseFormData, stamped: boolean): string => {
-    const hName = hospitalName || HOSPITAL_NAME;
-    const hEn = hospitalEnName || HOSPITAL_EN;
+    const hName = hospitalName || HOSPITAL_CN_NAME;
+    const hEn = hospitalEnName || HOSPITAL_EN_NAME;
     const emblemUrl = typeof window !== 'undefined'
       ? new URL(nailongEmblem, window.location.href).href
       : nailongEmblem;

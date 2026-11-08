@@ -93,8 +93,10 @@ import type {
      ReplyConsultationRequest,
      ListDocumentRecordsResponse,
      ListDocumentRecordsRequest,
-     PatientDocCountResponse,
-   } from '@shared/api.interface';
+  PatientDocCountResponse,
+  HisProgressNote,
+  CreateHisProgressNoteRequest,
+} from '@shared/api.interface';
 
 export async function listCampuses(): Promise<HisCampus[]> {
   const res = await axiosForBackend.get('/api/his/campuses');

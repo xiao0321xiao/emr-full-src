@@ -11,6 +11,7 @@ import type { HisOrder } from '@shared/api.interface';
 
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
 import { useBlankPagePadding } from './utils/print-utils';
@@ -40,8 +41,7 @@ interface EmrPrintPreviewProps {
   onClose: () => void;
 }
 
-const HOSPITAL_NAME = '奶龙国第一人民医院';
-const HOSPITAL_EN = "NAILONGGUO FIRST PEOPLE'S HOSPITAL";
+
 
 // 计算住院天数
 function calcHospitalDays(admissionDate?: string, dischargeDate?: string): string {
@@ -538,8 +538,8 @@ export default function EmrPrintPreview({
   onClose,
 }: EmrPrintPreviewProps) {
   const { hospitalName, hospitalEnName } = useHospitalName();
-  const hName = hospitalName || HOSPITAL_NAME;
-  const hEn = hospitalEnName || HOSPITAL_EN;
+  const hName = hospitalName || HOSPITAL_CN_NAME;
+  const hEn = hospitalEnName || HOSPITAL_EN_NAME;
   const previewContainerRef = useRef<HTMLDivElement>(null);
 
   // 补白开关：默认开启，状态存 localStorage（使用共享 hook）
