@@ -8,6 +8,10 @@ import type {
   AdminUpdateSettingsRequest,
   GetAssessmentResponse,
   PublicSettingsResponse,
+  AdminUserAccountListResponse,
+  CreateAdminUserRequest,
+  UpdateAdminPasswordRequest,
+  UpdateAdminStatusRequest,
 } from '@shared/api.interface';
 
 function getAdminHeaders(): Record<string, string> | undefined {
@@ -153,6 +157,80 @@ export async function updateSettings(
     return response.data;
   } catch (error) {
     logger.error('更新管理员设置失败', error);
+    throw error;
+  }
+}
+
+export async function listAdminUsers(
+  page: number,
+  pageSize: number
+): Promise<AdminUserAccountListResponse> {
+  try {
+    const params = new URLSearchParams({
+      page: String(page),
+      pageSize: String(pageSize),
+    });
+    const response = await axiosForBackend({
+      url: `/api/admin/admin-users?${params.toString()}`,
+      method: 'GET',
+      headers: getAdminHeaders(),
+    });
+    return response.data;
+  } catch (error) {
+    logger.error('获取管理员账号列表失败', error);
+    throw error;
+  }
+}
+
+export async function createAdminUser(
+  data: CreateAdminUserRequest
+): Promise<{ id: string }> {
+  try {
+    const response = await axiosForBackend({
+      url: '/api/admin/admin-users',
+      method: 'POST',
+      data,
+      headers: getAdminHeaders(),
+    });
+    return response.data;
+  } catch (error) {
+    logger.error('创建管理员账号失败', error);
+    throw error;
+  }
+}
+
+export async function updateAdminPassword(
+  id: string,
+  data: UpdateAdminPasswordRequest
+): Promise<{ success: boolean }> {
+  try {
+    const response = await axiosForBackend({
+      url: `/api/admin/admin-users/${id}/password`,
+      method: 'PATCH',
+      data,
+      headers: getAdminHeaders(),
+    });
+    return response.data;
+  } catch (error) {
+    logger.error('修改管理员密码失败', error);
+    throw error;
+  }
+}
+
+export async function updateAdminStatus(
+  id: string,
+  data: UpdateAdminStatusRequest
+): Promise<{ success: boolean }> {
+  try {
+    const response = await axiosForBackend({
+      url: `/api/admin/admin-users/${id}/status`,
+      method: 'PATCH',
+      data,
+      headers: getAdminHeaders(),
+    });
+    return response.data;
+  } catch (error) {
+    logger.error('更新管理员状态失败', error);
     throw error;
   }
 }

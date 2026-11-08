@@ -29,6 +29,10 @@ import type {
   ForgotPasswordVerifyResponse,
   ForgotPasswordResetRequest,
   ForgotPasswordResetResponse,
+  AdminUserAccountListResponse,
+  CreateAdminUserRequest,
+  UpdateAdminPasswordRequest,
+  UpdateAdminStatusRequest,
 } from '@shared/api.interface';
 
 export async function createAssessment(
@@ -342,6 +346,86 @@ export async function adminUpdateSettings(
     return response.data;
   } catch (error) {
     logger.error('更新管理员设置失败', error);
+    throw error;
+  }
+}
+
+/* 管理员账号管理 */
+
+export async function adminListAdminUsers(
+  page: number,
+  pageSize: number
+): Promise<AdminUserAccountListResponse> {
+  try {
+    const params = new URLSearchParams({
+      page: String(page),
+      pageSize: String(pageSize),
+    });
+    const token = localStorage.getItem('admin_token');
+    const response = await axiosForBackend({
+      url: `/api/admin/admin-users?${params.toString()}`,
+      method: 'GET',
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    });
+    return response.data;
+  } catch (error) {
+    logger.error('获取管理员账号列表失败', error);
+    throw error;
+  }
+}
+
+export async function adminCreateAdminUser(
+  data: CreateAdminUserRequest
+): Promise<{ id: string }> {
+  try {
+    const token = localStorage.getItem('admin_token');
+    const response = await axiosForBackend({
+      url: '/api/admin/admin-users',
+      method: 'POST',
+      data,
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    });
+    return response.data;
+  } catch (error) {
+    logger.error('创建管理员账号失败', error);
+    throw error;
+  }
+}
+
+export async function adminUpdateAdminPassword(
+  id: string,
+  data: UpdateAdminPasswordRequest
+): Promise<{ success: boolean }> {
+  try {
+    const token = localStorage.getItem('admin_token');
+    const response = await axiosForBackend({
+      url: `/api/admin/admin-users/${id}/password`,
+      method: 'PATCH',
+      data,
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    });
+    return response.data;
+  } catch (error) {
+    logger.error('修改管理员密码失败', error);
+    throw error;
+  }
+}
+
+export async function adminUpdateAdminStatus(
+  id: string,
+  data: UpdateAdminStatusRequest
+): Promise<{ success: boolean }> {
+  try {
+    const token = localStorage.getItem('admin_token');
+    const response = await axiosForBackend({
+      url: `/api/admin/admin-users/${id}/status`,
+      method: 'PATCH',
+      data,
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    });
+    return response.data;
+  } catch (error) {
+    logger.error('更新管理员状态失败', error);
     throw error;
   }
 }

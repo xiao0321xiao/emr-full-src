@@ -338,6 +338,37 @@ export interface AdminUserItem {
   assessmentCount: number;
 }
 
+export interface AdminUserAccountItem {
+  id: string;
+  username: string;
+  realName?: string;
+  role: string[];
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface AdminUserAccountListResponse {
+  items: AdminUserAccountItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface CreateAdminUserRequest {
+  username: string;
+  password: string;
+  realName?: string;
+  role?: string[];
+}
+
+export interface UpdateAdminPasswordRequest {
+  newPassword: string;
+}
+
+export interface UpdateAdminStatusRequest {
+  isActive: boolean;
+}
+
 export interface AdminListUsersResponse {
   items: AdminUserItem[];
   total: number;

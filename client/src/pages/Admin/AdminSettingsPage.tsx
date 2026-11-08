@@ -1,7 +1,18 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { logger } from '@lark-apaas/client-toolkit/logger';
-import { adminGetSettings, adminUpdateSettings } from '@client/src/api';
+import {
+  adminGetSettings,
+  adminUpdateSettings,
+  adminListAdminUsers,
+  adminCreateAdminUser,
+  adminUpdateAdminPassword,
+  adminUpdateAdminStatus,
+} from '@client/src/api';
+import type {
+  AdminUserAccountItem,
+  CreateAdminUserRequest,
+} from '@shared/api.interface';
 import { useAdminAuth } from '@client/src/hooks/useAdminAuth';
 import { Switch } from '@client/src/components/ui/switch';
 import { Button } from '@client/src/components/ui/button';
@@ -25,8 +36,22 @@ import {
   FileText,
   ListTodo,
   Mail,
+  Plus,
+  Users,
+  KeyRound,
+  Power,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+  DialogDescription,
+} from '@client/src/components/ui/dialog';
+import { Input } from '@client/src/components/ui/input';
+import { Badge } from '@client/src/components/ui/badge';
 
 const AdminSettingsPage: React.FC = () => {
   const navigate = useNavigate();
@@ -41,6 +66,30 @@ const AdminSettingsPage: React.FC = () => {
   const [error, setError] = useState('');
   const [hisRole, setHisRole] = useState('admin');
   const [autoSendAdmissionCert, setAutoSendAdmissionCert] = useState(false);
+
+  const [adminUsers, setAdminUsers] = useState<AdminUserAccountItem[]>([]);
+  const [adminUsersTotal, setAdminUsersTotal] = useState(0);
+  const [adminUsersPage, setAdminUsersPage] = useState(1);
+  const [adminUsersLoading, setAdminUsersLoading] = useState(false);
+  const [currentAdminUsername, setCurrentAdminUsername] = useState('');
+
+  const [createDialogOpen, setCreateDialogOpen] = useState(false);
+  const [createForm, setCreateForm] = useState<CreateAdminUserRequest>({
+    username: '',
+    password: '',
+    realName: '',
+    role: ['admin'],
+  });
+  const [createSaving, setCreateSaving] = useState(false);
+
+  const [passwordDialogOpen, setPasswordDialogOpen] = useState(false);
+  const [passwordTarget, setPasswordTarget] = useState<AdminUserAccountItem | null>(null);
+  const [newPassword, setNewPassword] = useState('');
+  const [passwordSaving, setPasswordSaving] = useState(false);
+
+  const [statusConfirmOpen, setStatusConfirmOpen] = useState(false);
+  const [statusTarget, setStatusTarget] = useState<AdminUserAccountItem | null>(null);
+  const [statusSaving, setStatusSaving] = useState(false);
 
   // 读取 HIS 系统角色设置
   useEffect(() => {
@@ -111,7 +160,8 @@ const AdminSettingsPage: React.FC = () => {
       return;
     }
     void fetchSettings();
-  }, [isAdmin, navigate, fetchSettings]);
+    void fetchAdminUsers();
+  }, [isAdmin, navigate, fetchSettings, fetchAdminUsers]);
 
   const handleSave = async () => {
     setSaving(true);
@@ -133,6 +183,112 @@ const AdminSettingsPage: React.FC = () => {
       toast.error('保存失败');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const fetchAdminUsers = useCallback(async () => {
+    setAdminUsersLoading(true);
+    try {
+      const result = await adminListAdminUsers(adminUsersPage, 20);
+      setAdminUsers(result.items);
+      setAdminUsersTotal(result.total);
+    } catch (err: unknown) {
+      logger.error('加载管理员账号列表失败', err);
+      const axiosErr = err as {
+        response?: { status?: number; data?: { error?: { message?: string } } };
+      };
+      if (axiosErr.response?.status === 401) {
+        navigate('/admin/login', { replace: true });
+        return;
+      }
+      toast.error(axiosErr.response?.data?.error?.message || '加载失败');
+    } finally {
+      setAdminUsersLoading(false);
+    }
+  }, [adminUsersPage, navigate]);
+
+  useEffect(() => {
+    try {
+      const uname = localStorage.getItem('admin_username');
+      if (uname) setCurrentAdminUsername(uname);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const handleCreateAdmin = async () => {
+    if (!createForm.username.trim()) {
+      toast.error('请输入用户名');
+      return;
+    }
+    if (!createForm.password || createForm.password.length < 6) {
+      toast.error('密码至少 6 位');
+      return;
+    }
+    setCreateSaving(true);
+    try {
+      await adminCreateAdminUser({
+        username: createForm.username.trim(),
+        password: createForm.password,
+        realName: createForm.realName?.trim() || undefined,
+        role: ['admin'],
+      });
+      toast.success('创建成功');
+      setCreateDialogOpen(false);
+      setCreateForm({ username: '', password: '', realName: '', role: ['admin'] });
+      void fetchAdminUsers();
+    } catch (err: unknown) {
+      logger.error('创建管理员失败', err);
+      const axiosErr = err as {
+        response?: { data?: { error?: { message?: string } } };
+      };
+      toast.error(axiosErr.response?.data?.error?.message || '创建失败');
+    } finally {
+      setCreateSaving(false);
+    }
+  };
+
+  const handleUpdatePassword = async () => {
+    if (!passwordTarget) return;
+    if (!newPassword || newPassword.length < 6) {
+      toast.error('新密码至少 6 位');
+      return;
+    }
+    setPasswordSaving(true);
+    try {
+      await adminUpdateAdminPassword(passwordTarget.id, { newPassword });
+      toast.success('密码修改成功');
+      setPasswordDialogOpen(false);
+      setPasswordTarget(null);
+      setNewPassword('');
+    } catch (err: unknown) {
+      logger.error('修改密码失败', err);
+      const axiosErr = err as {
+        response?: { data?: { error?: { message?: string } } };
+      };
+      toast.error(axiosErr.response?.data?.error?.message || '修改失败');
+    } finally {
+      setPasswordSaving(false);
+    }
+  };
+
+  const handleToggleStatus = async () => {
+    if (!statusTarget) return;
+    setStatusSaving(true);
+    try {
+      await adminUpdateAdminStatus(statusTarget.id, { isActive: !statusTarget.isActive });
+      toast.success(statusTarget.isActive ? '已停用' : '已启用');
+      setStatusConfirmOpen(false);
+      setStatusTarget(null);
+      void fetchAdminUsers();
+    } catch (err: unknown) {
+      logger.error('更新状态失败', err);
+      const axiosErr = err as {
+        response?: { data?: { error?: { message?: string } } };
+      };
+      toast.error(axiosErr.response?.data?.error?.message || '操作失败');
+    } finally {
+      setStatusSaving(false);
     }
   };
 
@@ -334,6 +490,141 @@ const AdminSettingsPage: React.FC = () => {
           )}
         </div>
 
+        {/* 管理员账号 */}
+        {!loading && (
+          <div
+            className="bg-white rounded-lg mt-4"
+            style={{ boxShadow: '0 1px 3px rgba(0,0,0,0.08)' }}
+            data-ai-section-type="card-list"
+          >
+            <div className="p-5 md:p-6">
+              <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center gap-2">
+                  <Users className="w-5 h-5 text-[#3182ce]" />
+                  <h2 className="text-lg font-bold text-gray-800">管理员账号</h2>
+                  <span className="text-[13px] text-gray-500">
+                    共 {adminUsersTotal} 个
+                  </span>
+                </div>
+                <Button
+                  onClick={() => setCreateDialogOpen(true)}
+                  size="sm"
+                  className="bg-[#3182ce] hover:bg-[#2c5282]"
+                >
+                  <Plus className="w-4 h-4 mr-1" />
+                  新增管理员
+                </Button>
+              </div>
+
+              {adminUsersLoading ? (
+                <div className="flex items-center justify-center py-12">
+                  <Loader2 className="w-6 h-6 animate-spin" style={{ color: '#3182ce' }} />
+                  <span className="ml-2 text-gray-500 text-[14px]">加载中...</span>
+                </div>
+              ) : adminUsers.length === 0 ? (
+                <div className="text-center py-12 text-gray-500 text-[14px]">
+                  暂无管理员账号
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-[14px]">
+                    <thead>
+                      <tr className="text-left text-gray-500 border-b border-gray-100">
+                        <th className="pb-3 font-medium">用户名</th>
+                        <th className="pb-3 font-medium">姓名</th>
+                        <th className="pb-3 font-medium">角色</th>
+                        <th className="pb-3 font-medium">状态</th>
+                        <th className="pb-3 font-medium text-right">操作</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {adminUsers.map((item) => {
+                        const isSelf = item.username === currentAdminUsername;
+                        return (
+                          <tr
+                            key={item.id}
+                            className="border-b border-gray-50 last:border-b-0"
+                          >
+                            <td className="py-3 text-gray-800">
+                              {item.username}
+                              {isSelf && (
+                                <Badge variant="secondary" className="ml-2 text-[11px] h-5">
+                                  当前登录
+                                </Badge>
+                              )}
+                            </td>
+                            <td className="py-3 text-gray-600">
+                              {item.realName || '-'}
+                            </td>
+                            <td className="py-3">
+                              <div className="flex flex-wrap gap-1">
+                                {item.role.map((r) => (
+                                  <Badge
+                                    key={r}
+                                    variant={r === 'admin' ? 'default' : 'secondary'}
+                                    className="text-[11px] h-5"
+                                  >
+                                    {r === 'admin' ? '管理员' : r}
+                                  </Badge>
+                                ))}
+                              </div>
+                            </td>
+                            <td className="py-3">
+                              {item.isActive ? (
+                                <span className="inline-flex items-center gap-1 text-[#38a169]">
+                                  <CheckCircle2 className="w-4 h-4" />
+                                  启用
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 text-gray-400">
+                                  <Power className="w-4 h-4" />
+                                  停用
+                                </span>
+                              )}
+                            </td>
+                            <td className="py-3 text-right">
+                              <div className="flex items-center justify-end gap-2">
+                                <button
+                                  onClick={() => {
+                                    setPasswordTarget(item);
+                                    setNewPassword('');
+                                    setPasswordDialogOpen(true);
+                                  }}
+                                  className="text-[13px] text-[#3182ce] hover:text-[#2c5282] inline-flex items-center gap-1"
+                                >
+                                  <KeyRound className="w-3.5 h-3.5" />
+                                  修改密码
+                                </button>
+                                <button
+                                  onClick={() => {
+                                    setStatusTarget(item);
+                                    setStatusConfirmOpen(true);
+                                  }}
+                                  disabled={isSelf && item.isActive}
+                                  className={`text-[13px] inline-flex items-center gap-1 ${
+                                    isSelf && item.isActive
+                                      ? 'text-gray-300 cursor-not-allowed'
+                                      : item.isActive
+                                      ? 'text-[#dd6b20] hover:text-[#c05621]'
+                                      : 'text-[#38a169] hover:text-[#2f855a]'
+                                  }`}
+                                >
+                                  <Power className="w-3.5 h-3.5" />
+                                  {item.isActive ? '停用' : '启用'}
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* 保存按钮 */}
         {!loading && (
           <div className="mt-6 flex justify-end">
@@ -348,6 +639,154 @@ const AdminSettingsPage: React.FC = () => {
           </div>
         )}
       </div>
+
+      {/* 新增管理员对话框 */}
+      <Dialog open={createDialogOpen} onOpenChange={setCreateDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>新增管理员账号</DialogTitle>
+            <DialogDescription>
+              创建后用户可使用该账号登录管理后台
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div>
+              <label className="block text-[14px] text-gray-700 mb-1.5">
+                用户名 <span className="text-red-500">*</span>
+              </label>
+              <Input
+                value={createForm.username}
+                onChange={(e) => setCreateForm({ ...createForm, username: e.target.value })}
+                placeholder="请输入用户名"
+              />
+            </div>
+            <div>
+              <label className="block text-[14px] text-gray-700 mb-1.5">
+                密码 <span className="text-red-500">*</span>
+              </label>
+              <Input
+                type="password"
+                value={createForm.password}
+                onChange={(e) => setCreateForm({ ...createForm, password: e.target.value })}
+                placeholder="至少 6 位"
+              />
+            </div>
+            <div>
+              <label className="block text-[14px] text-gray-700 mb-1.5">
+                姓名
+              </label>
+              <Input
+                value={createForm.realName || ''}
+                onChange={(e) => setCreateForm({ ...createForm, realName: e.target.value })}
+                placeholder="请输入真实姓名（可选）"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setCreateDialogOpen(false)}
+              disabled={createSaving}
+            >
+              取消
+            </Button>
+            <Button
+              onClick={handleCreateAdmin}
+              disabled={createSaving}
+              className="bg-[#3182ce] hover:bg-[#2c5282]"
+            >
+              {createSaving && <Loader2 className="w-4 h-4 animate-spin mr-2" />}
+              {createSaving ? '创建中...' : '创建'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 修改密码对话框 */}
+      <Dialog open={passwordDialogOpen} onOpenChange={setPasswordDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>修改密码</DialogTitle>
+            <DialogDescription>
+              为账号 <span className="font-medium text-gray-800">{passwordTarget?.username}</span> 设置新密码
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div>
+              <label className="block text-[14px] text-gray-700 mb-1.5">
+                新密码 <span className="text-red-500">*</span>
+              </label>
+              <Input
+                type="password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="至少 6 位"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setPasswordDialogOpen(false);
+                setPasswordTarget(null);
+                setNewPassword('');
+              }}
+              disabled={passwordSaving}
+            >
+              取消
+            </Button>
+            <Button
+              onClick={handleUpdatePassword}
+              disabled={passwordSaving}
+              className="bg-[#3182ce] hover:bg-[#2c5282]"
+            >
+              {passwordSaving && <Loader2 className="w-4 h-4 animate-spin mr-2" />}
+              {passwordSaving ? '保存中...' : '确认修改'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 启用/停用确认对话框 */}
+      <Dialog open={statusConfirmOpen} onOpenChange={setStatusConfirmOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>
+              {statusTarget?.isActive ? '确认停用' : '确认启用'}
+            </DialogTitle>
+            <DialogDescription>
+              {statusTarget?.isActive
+                ? `停用后，账号「${statusTarget.username}」将无法登录管理后台。`
+                : `启用后，账号「${statusTarget?.username}」将恢复登录权限。`}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setStatusConfirmOpen(false);
+                setStatusTarget(null);
+              }}
+              disabled={statusSaving}
+            >
+              取消
+            </Button>
+            <Button
+              onClick={handleToggleStatus}
+              disabled={statusSaving}
+              className={
+                statusTarget?.isActive
+                  ? 'bg-[#dd6b20] hover:bg-[#c05621]'
+                  : 'bg-[#38a169] hover:bg-[#2f855a]'
+              }
+            >
+              {statusSaving && <Loader2 className="w-4 h-4 animate-spin mr-2" />}
+              {statusSaving ? '处理中...' : statusTarget?.isActive ? '确认停用' : '确认启用'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

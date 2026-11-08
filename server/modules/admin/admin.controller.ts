@@ -52,6 +52,8 @@ import type {
   UpdateClinicRecordRequest,
   BatchDeleteClinicRecordsRequest,
   BatchDeleteClinicRecordsResponse,
+  AdminUserAccountListResponse,
+  CreateAdminUserRequest,
 } from '@shared/api.interface';
 
 class LoginDto {
@@ -109,6 +111,40 @@ class UpdateTaskDto implements UpdateAssessmentTaskRequest {
   @IsOptional()
   @IsBoolean()
   isActive?: boolean;
+}
+
+class CreateAdminUserDto implements CreateAdminUserRequest {
+  @IsString()
+  @IsNotEmpty({ message: '用户名不能为空' })
+  @MaxLength(50)
+  username!: string;
+
+  @IsString()
+  @IsNotEmpty({ message: '密码不能为空' })
+  @MaxLength(100)
+  password!: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  realName?: string;
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  role?: string[];
+}
+
+class UpdateAdminPasswordDto {
+  @IsString()
+  @IsNotEmpty({ message: '新密码不能为空' })
+  @MaxLength(100)
+  newPassword!: string;
+}
+
+class UpdateAdminStatusDto {
+  @IsBoolean()
+  isActive!: boolean;
 }
 
 @Controller('api/admin')
@@ -209,6 +245,52 @@ export class AdminController {
   ): Promise<AdminSettingsResponse> {
     await this.validateToken(req);
     return this.adminService.updateSettings(dto);
+  }
+
+  // ===== Admin Users =====
+
+  @Get('admin-users')
+  async listAdminUsers(
+    @Req() req: Request,
+    @Query('page') page: string,
+    @Query('pageSize') pageSize: string,
+  ): Promise<AdminUserAccountListResponse> {
+    await this.validateToken(req);
+    const pageNum = parseInt(page, 10) || 1;
+    const pageSizeNum = parseInt(pageSize, 10) || 20;
+    return this.adminService.listAdminUsers(pageNum, pageSizeNum);
+  }
+
+  @Post('admin-users')
+  async createAdminUser(
+    @Req() req: Request,
+    @Body() dto: CreateAdminUserDto,
+  ): Promise<{ id: string }> {
+    await this.validateToken(req);
+    return this.adminService.createAdminUser(dto);
+  }
+
+  @Patch('admin-users/:id/password')
+  async updateAdminPassword(
+    @Req() req: Request,
+    @Param('id') id: string,
+    @Body() dto: UpdateAdminPasswordDto,
+  ): Promise<{ success: boolean }> {
+    await this.validateToken(req);
+    await this.adminService.updateAdminPassword(id, dto.newPassword);
+    return { success: true };
+  }
+
+  @Patch('admin-users/:id/status')
+  async updateAdminStatus(
+    @Req() req: Request,
+    @Param('id') id: string,
+    @Body() dto: UpdateAdminStatusDto,
+  ): Promise<{ success: boolean }> {
+    await this.validateToken(req);
+    const currentUsername = await this.getCurrentAdminUsername(req);
+    await this.adminService.updateAdminStatus(id, dto.isActive, currentUsername);
+    return { success: true };
   }
 
   // ===== Announcements =====
@@ -425,5 +507,10 @@ export class AdminController {
     if (!valid) {
       throw new UnauthorizedException('认证令牌无效或已过期');
     }
+  }
+
+  private async getCurrentAdminUsername(req: Request): Promise<string> {
+    const token = req.headers.authorization?.slice(7) ?? '';
+    return this.adminService.getAdminUsernameByToken(token);
   }
 }
