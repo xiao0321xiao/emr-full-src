@@ -46,6 +46,8 @@ import {
   Save,
   ZoomIn,
   ZoomOut,
+  Maximize,
+  Minimize2,
 } from 'lucide-react';
 import { Button } from '@client/src/components/ui/button';
 import {
@@ -966,6 +968,8 @@ export default function RichTextEditor({
   const [fieldPanelOpen, setFieldPanelOpen] = useState(false);
   const [imageDialogOpen, setImageDialogOpen] = useState(false);
   const [imageUrl, setImageUrl] = useState('');
+  const [linkDialogOpen, setLinkDialogOpen] = useState(false);
+  const [linkUrl, setLinkUrl] = useState('');
   const [imageTab, setImageTab] = useState<'url' | 'upload'>('url');
 
   const [pageSetupOpen, setPageSetupOpen] = useState(false);
@@ -1771,6 +1775,38 @@ export default function RichTextEditor({
   };
 
   const handleRemoveFormat = () => { focusEditor(); execCommand('removeFormat'); handleInput(); };
+
+  const handleInsertLink = () => {
+    const selection = window.getSelection();
+    const selectedText = selection?.toString() || '';
+    if (!selectedText) {
+      toast.info('请先选择要添加链接的文字');
+      return;
+    }
+    setLinkUrl('');
+    setLinkDialogOpen(true);
+  };
+
+  const handleConfirmLink = () => {
+    if (!linkUrl.trim()) {
+      toast.error('请输入链接地址');
+      return;
+    }
+    let url = linkUrl.trim();
+    if (!/^https?:\/\//i.test(url) && !url.startsWith('/')) {
+      url = 'https://' + url;
+    }
+    focusEditor();
+    execCommand('createLink', url);
+    handleInput();
+    setLinkDialogOpen(false);
+  };
+
+  const handleUnlink = () => {
+    focusEditor();
+    execCommand('unlink');
+    handleInput();
+  };
   const handleSelectAll = () => { focusEditor(); execCommand('selectAll'); };
 
   /* ==== 格式刷 ==== */
@@ -3928,6 +3964,30 @@ export default function RichTextEditor({
               )}
             </div>
 
+            {/* 组 4.5：背景色 */}
+            <div className="relative">
+              <ToolbarButton
+                onClick={() => setOpenMenu(openMenu === 'backColor' ? null : 'backColor')}
+                title="背景色"
+                className="h-7 w-7 rounded-sm p-0"
+              >
+                <div className="flex flex-col items-center justify-center gap-0.5">
+                  <Highlighter size={14} className="text-slate-700" />
+                  <div
+                    className="w-4 h-1 rounded-sm"
+                    style={{ backgroundColor: currentBackColor }}
+                  />
+                </div>
+              </ToolbarButton>
+              {openMenu === 'backColor' && (
+                <ColorPickerPanel
+                  onSelect={(color: string) => { handleBackColor(color); setOpenMenu(null); }}
+                  onClose={() => setOpenMenu(null)}
+                  currentColor={currentBackColor}
+                />
+              )}
+            </div>
+
             <div className="w-px h-5 bg-slate-200 mx-1.5 flex-shrink-0" />
 
             {/* 组 5：对齐 */}
@@ -4007,6 +4067,24 @@ export default function RichTextEditor({
               <span className="text-xs text-slate-700">插入字段</span>
             </ToolbarButton>
 
+            <ToolbarButton
+              onClick={() => setImageDialogOpen(true)}
+              title="插入图片"
+              className="h-7 w-7 rounded-sm"
+            >
+              <Image size={15} />
+            </ToolbarButton>
+
+            <div className="relative">
+              <ToolbarButton
+                onClick={handleInsertLink}
+                title="插入链接"
+                className="h-7 w-7 rounded-sm"
+              >
+                <Link size={15} />
+              </ToolbarButton>
+            </div>
+
             <div className="w-px h-5 bg-slate-200 mx-1.5 flex-shrink-0" />
 
             {/* 组 9：撤销重做格式刷 */}
@@ -4026,6 +4104,14 @@ export default function RichTextEditor({
                 <Paintbrush size={15} />
               </ToolbarButton>
             </span>
+
+            <ToolbarButton
+              onClick={handleRemoveFormat}
+              title="清除格式"
+              className="h-7 w-7 rounded-sm"
+            >
+              <RemoveFormatting size={15} />
+            </ToolbarButton>
 
             <div className="w-px h-5 bg-slate-200 mx-1.5 flex-shrink-0" />
 
@@ -4069,6 +4155,14 @@ export default function RichTextEditor({
               className="h-7 w-7 rounded-sm"
             >
               <span className="text-sm font-serif" style={{ lineHeight: 1 }}>¶</span>
+            </ToolbarButton>
+
+            <ToolbarButton
+              onClick={toggleFullscreen}
+              title={isFullscreen ? '退出全屏' : '全屏显示'}
+              className="h-7 w-7 rounded-sm"
+            >
+              {isFullscreen ? <Minimize2 size={15} /> : <Maximize size={15} />}
             </ToolbarButton>
 
             <div className="w-px h-5 bg-slate-200 mx-1.5 flex-shrink-0" />
@@ -4765,6 +4859,32 @@ export default function RichTextEditor({
             ) : (
               <Button onClick={() => fileInputRef.current?.click()}>选择图片</Button>
             )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 插入链接对话框 */}
+      <Dialog open={linkDialogOpen} onOpenChange={setLinkDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>插入链接</DialogTitle>
+          </DialogHeader>
+          <div className="py-3 space-y-3">
+            <Label>链接地址</Label>
+            <Input
+              placeholder="请输入链接 URL，如 https://example.com"
+              value={linkUrl}
+              onChange={(e) => setLinkUrl(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter') handleConfirmLink(); }}
+            />
+            <p className="text-xs text-slate-500">
+              支持 http(s):// 开头的链接地址，未填写协议将自动补充 https://。
+            </p>
+          </div>
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setLinkDialogOpen(false)}>取消</Button>
+            <Button variant="outline" onClick={handleUnlink}>取消链接</Button>
+            <Button onClick={handleConfirmLink}>确定</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

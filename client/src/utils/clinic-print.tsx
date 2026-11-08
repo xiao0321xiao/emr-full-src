@@ -718,6 +718,12 @@ export function buildPrintHtml(
        -webkit-print-color-adjust: exact;
        print-color-adjust: exact;
        background: #fff;
+       text-shadow: none !important;
+       -webkit-text-stroke: 0 !important;
+       paint-order: normal !important;
+     }
+     *::before, *::after {
+       content: none !important;
      }
     .record-header {
       margin-bottom: 4px;

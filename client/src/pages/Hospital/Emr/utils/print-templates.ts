@@ -1999,7 +1999,8 @@ export function buildMultiDocPrintHtml(opts: BuildMultiDocOptions): string {
   }
 
   @media print {
-    html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; }
+    html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; text-shadow: none !important; -webkit-text-stroke: 0 !important; paint-order: normal !important; }
+    *::before, *::after { content: none !important; }
     .a4-canvas {
       background: transparent !important;
       padding: 0 !important;

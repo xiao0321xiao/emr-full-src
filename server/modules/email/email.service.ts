@@ -372,6 +372,7 @@ export class EmailService implements OnModuleInit {
         status: 'skipped',
         errorMessage: errorMsg,
         trigger,
+        attachments,
       });
       return { ok: false, error: errorMsg };
     }
@@ -392,6 +393,7 @@ export class EmailService implements OnModuleInit {
         status: 'success',
         messageId,
         trigger,
+        attachments,
       });
       return { ok: true, messageId };
     } catch (err) {
@@ -409,6 +411,7 @@ export class EmailService implements OnModuleInit {
         status: 'failed',
         errorMessage: errorMsg,
         trigger,
+        attachments,
       });
       return { ok: false, error: errorMsg };
     }
@@ -487,6 +490,7 @@ export class EmailService implements OnModuleInit {
       errorMessage: row.errorMessage ? String(row.errorMessage) : undefined,
       messageId: row.messageId ? String(row.messageId) : undefined,
       trigger: row.trigger ? String(row.trigger) as 'auto' | 'manual' : undefined,
+      attachments: row.attachments ? (row.attachments as unknown as EmailAttachment[]) : undefined,
       createdAt: row.createdAt instanceof Date ? row.createdAt.toISOString() : String(row.createdAt),
     }));
 
@@ -511,6 +515,7 @@ export class EmailService implements OnModuleInit {
     errorMessage?: string;
     messageId?: string;
     trigger: 'auto' | 'manual';
+    attachments?: EmailAttachment[];
   }): Promise<void> {
     try {
       const insertData: typeof emailSendLogs.$inferInsert = {
@@ -526,6 +531,9 @@ export class EmailService implements OnModuleInit {
         subject: params.subject ?? undefined,
         errorMessage: params.errorMessage ?? undefined,
         messageId: params.messageId ?? undefined,
+        attachments: params.attachments && params.attachments.length > 0
+          ? (params.attachments as unknown as never)
+          : undefined,
       };
 
       await this.db.insert(emailSendLogs).values(insertData);

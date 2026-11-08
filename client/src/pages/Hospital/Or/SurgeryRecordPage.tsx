@@ -468,6 +468,7 @@ export default function SurgeryRecordPage() {
   .info-item { flex-shrink: 0; display: flex; align-items: baseline; color: #000; }
   .info-label { flex-shrink: 0; white-space: nowrap; font-weight: bold; }
   .info-value { border-bottom: 1px solid #94a3b8; display: inline-block; text-align: center; min-width: 60px; flex: 1; word-break: break-all; }
+  .info-value.date-value { white-space: nowrap; word-break: normal; min-width: 120px; }
   .info-sep { flex-shrink: 0; }
   .surgery-item { display: flex; align-items: baseline; gap: 4px; line-height: 1.6; }
   .surgery-num { flex-shrink: 0; min-width: 20px; text-align: right; display: inline-block; }
@@ -518,7 +519,7 @@ export default function SurgeryRecordPage() {
     <span class="info-sep">　</span>
     <span class="info-item"><span class="info-label">手术间：</span><span class="info-value" style="min-width:40px;">${r.room || '—'}</span></span>
     <span class="info-sep">　</span>
-    <span class="info-item"><span class="info-label">手术日期：</span><span class="info-value" style="min-width:80px;">${r.date || '—'}</span></span>
+    <span class="info-item"><span class="info-label">手术日期：</span><span class="info-value date-value" style="min-width:120px;">${r.date || '—'}</span></span>
     <span class="info-sep">　</span>
     <span class="info-item"><span class="info-label">手术时长：</span><span class="info-value" style="min-width:60px;">${r.duration || '—'}</span></span>
   </div>
@@ -753,6 +754,7 @@ export default function SurgeryRecordPage() {
     textAlign: 'left',
     overflow: 'hidden',
     textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
   };
 
   const renderForm = () => (
@@ -1432,6 +1434,9 @@ export default function SurgeryRecordPage() {
                               fontFamily: '"SimSun", "宋体", serif',
                               fontSize: 12.5,
                               color: '#000',
+                              whiteSpace: 'nowrap',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
                             }}>
                               {item.date || ''}
                             </span>
