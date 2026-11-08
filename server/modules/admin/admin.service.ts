@@ -5,10 +5,12 @@ import {
   BadRequestException,
   NotFoundException,
   UnauthorizedException,
+  ConflictException,
+  OnModuleInit,
 } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { eq, desc, and, count, isNull, gte, lt, sql, inArray } from 'drizzle-orm';
-import { randomBytes } from 'crypto';
+import { randomBytes, pbkdf2Sync } from 'crypto';
 import {
   assessments,
   adminSessions,
@@ -43,21 +45,90 @@ import type {
    TaskParticipantAssessmentsResponse,
    TaskParticipantItem,
    TaskParticipantListResponse,
+   AdminUserAccountListResponse,
+   CreateAdminUserRequest,
  } from '@shared/api.interface';
 
 const ADMIN_USERNAME = 'XYH';
 const ADMIN_PASSWORD = '010321';
 const SESSION_TTL_MS = 24 * 60 * 60 * 1000; // 24 小时
 
+const PBKDF2_ITERATIONS = 100000;
+const PBKDF2_KEY_LEN = 64;
+const PBKDF2_DIGEST = 'sha256';
+
+function hashPassword(password: string): string {
+  const salt = randomBytes(16).toString('hex');
+  const hash = pbkdf2Sync(password, salt, PBKDF2_ITERATIONS, PBKDF2_KEY_LEN, PBKDF2_DIGEST).toString('hex');
+  return `pbkdf2$${PBKDF2_ITERATIONS}$${salt}$${hash}`;
+}
+
+function verifyPassword(password: string, storedHash: string): boolean {
+  const parts = storedHash.split('$');
+  if (parts.length !== 4 || parts[0] !== 'pbkdf2') {
+    return false;
+  }
+  const iterations = parseInt(parts[1], 10);
+  const salt = parts[2];
+  const expectedHash = parts[3];
+  const actualHash = pbkdf2Sync(password, salt, iterations, PBKDF2_KEY_LEN, PBKDF2_DIGEST).toString('hex');
+  return actualHash === expectedHash;
+}
+
 @Injectable()
-export class AdminService {
+export class AdminService implements OnModuleInit {
   private readonly logger = new Logger(AdminService.name);
 
   constructor(@Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase) {}
 
+  async onModuleInit(): Promise<void> {
+    try {
+      const existing = await this.db
+        .select({ id: appUsers.id })
+        .from(appUsers)
+        .where(and(
+          eq(appUsers.username, ADMIN_USERNAME),
+          sql`${appUsers.role} @> ARRAY['admin']::text[]`,
+        ))
+        .limit(1);
+
+      if (existing.length > 0) {
+        return;
+      }
+
+      const passwordHash = hashPassword(ADMIN_PASSWORD);
+      await this.db.insert(appUsers).values({
+        username: ADMIN_USERNAME,
+        passwordHash,
+        realName: '系统管理员',
+        role: ['admin'],
+        isActive: true,
+      });
+      this.logger.log(`已创建初始管理员账号: ${ADMIN_USERNAME}`);
+    } catch (err: unknown) {
+      this.logger.warn('初始化管理员账号失败', err instanceof Error ? err.message : String(err));
+    }
+  }
+
   async login(username: string, password: string): Promise<AdminLoginResponse> {
-    if (username !== ADMIN_USERNAME || password !== ADMIN_PASSWORD) {
-      throw new UnauthorizedException('用户名或密码错误');
+    const [dbUser] = await this.db
+      .select()
+      .from(appUsers)
+      .where(and(
+        eq(appUsers.username, username),
+        eq(appUsers.isActive, true),
+        sql`${appUsers.role} @> ARRAY['admin']::text[]`,
+      ))
+      .limit(1);
+
+    if (dbUser) {
+      if (!verifyPassword(password, dbUser.passwordHash)) {
+        throw new UnauthorizedException('用户名或密码错误');
+      }
+    } else {
+      if (username !== ADMIN_USERNAME || password !== ADMIN_PASSWORD) {
+        throw new UnauthorizedException('用户名或密码错误');
+      }
     }
 
     const token = this.generateToken();
@@ -89,6 +160,147 @@ export class AdminService {
     }
 
     return true;
+  }
+
+  async getAdminUsernameByToken(token: string): Promise<string> {
+    const [row] = await this.db
+      .select({ adminUsername: adminSessions.adminUsername })
+      .from(adminSessions)
+      .where(eq(adminSessions.sessionToken, token))
+      .limit(1);
+
+    return row?.adminUsername ?? '';
+  }
+
+  async listAdminUsers(
+    page: number,
+    pageSize: number,
+  ): Promise<AdminUserAccountListResponse> {
+    const offset = (page - 1) * pageSize;
+
+    const [rows, countResult] = await Promise.all([
+      this.db
+        .select({
+          id: appUsers.id,
+          username: appUsers.username,
+          realName: appUsers.realName,
+          role: appUsers.role,
+          isActive: appUsers.isActive,
+          createdAt: appUsers.createdAt,
+        })
+        .from(appUsers)
+        .where(sql`${appUsers.role} @> ARRAY['admin']::text[]`)
+        .orderBy(desc(appUsers.createdAt))
+        .limit(pageSize)
+        .offset(offset),
+      this.db
+        .select({ count: count() })
+        .from(appUsers)
+        .where(sql`${appUsers.role} @> ARRAY['admin']::text[]`),
+    ]);
+
+    const total = Number(countResult[0]?.count ?? 0);
+
+    return {
+      items: rows.map((row) => ({
+        id: row.id,
+        username: row.username,
+        realName: row.realName ?? undefined,
+        role: row.role ?? [],
+        isActive: row.isActive ?? true,
+        createdAt: row.createdAt.toISOString(),
+      })),
+      total,
+      page,
+      pageSize,
+    };
+  }
+
+  async createAdminUser(dto: CreateAdminUserRequest): Promise<{ id: string }> {
+    if (!dto.username || !dto.password) {
+      throw new BadRequestException('用户名和密码不能为空');
+    }
+
+    const existing = await this.db
+      .select({ id: appUsers.id })
+      .from(appUsers)
+      .where(eq(appUsers.username, dto.username))
+      .limit(1);
+
+    if (existing.length > 0) {
+      throw new ConflictException('用户名已存在');
+    }
+
+    const passwordHash = hashPassword(dto.password);
+    const role = dto.role && dto.role.length > 0 ? dto.role : ['admin'];
+    if (!role.includes('admin')) {
+      role.push('admin');
+    }
+
+    const [inserted] = await this.db
+      .insert(appUsers)
+      .values({
+        username: dto.username,
+        passwordHash,
+        realName: dto.realName,
+        role,
+        isActive: true,
+      })
+      .returning({ id: appUsers.id });
+
+    this.logger.log(`创建管理员账号: ${dto.username}`);
+    return { id: inserted.id };
+  }
+
+  async updateAdminPassword(id: string, newPassword: string): Promise<void> {
+    if (!newPassword || newPassword.length < 6) {
+      throw new BadRequestException('密码长度至少 6 位');
+    }
+
+    const passwordHash = hashPassword(newPassword);
+    const updated = await this.db
+      .update(appUsers)
+      .set({ passwordHash })
+      .where(eq(appUsers.id, id))
+      .returning({ id: appUsers.id });
+
+    if (updated.length === 0) {
+      throw new NotFoundException('管理员账号不存在');
+    }
+
+    this.logger.log(`修改管理员密码: ${id}`);
+  }
+
+  async updateAdminStatus(
+    id: string,
+    isActive: boolean,
+    currentUsername: string,
+  ): Promise<void> {
+    const [target] = await this.db
+      .select({ username: appUsers.username })
+      .from(appUsers)
+      .where(eq(appUsers.id, id))
+      .limit(1);
+
+    if (!target) {
+      throw new NotFoundException('管理员账号不存在');
+    }
+
+    if (target.username === currentUsername && !isActive) {
+      throw new BadRequestException('不能停用当前登录的账号');
+    }
+
+    const updated = await this.db
+      .update(appUsers)
+      .set({ isActive })
+      .where(eq(appUsers.id, id))
+      .returning({ id: appUsers.id });
+
+    if (updated.length === 0) {
+      throw new NotFoundException('管理员账号不存在');
+    }
+
+    this.logger.log(`管理员账号状态更新: ${id} -> ${isActive ? '启用' : '停用'}`);
   }
 
   async listUsers(

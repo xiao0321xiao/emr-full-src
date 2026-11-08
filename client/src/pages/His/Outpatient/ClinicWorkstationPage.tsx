@@ -1619,77 +1619,21 @@ export default function ClinicWorkstationPage() {
   };
 
   const autoSendAdmissionEmail = useCallback(async () => {
+    try {
+      const flag = localStorage.getItem('auto_send_admission_cert');
+      if (flag !== '1') return;
+    } catch {
+      return;
+    }
     if (!selectedPatient) return;
     const patientEmail = (selectedPatient as unknown as Record<string, unknown>).email as string;
     if (!patientEmail) {
-      logger.info('患者未设置邮箱，跳过自动发送住院证通知');
+      logger.info('患者未设置邮箱，跳过自动弹出发送住院证邮件对话框');
       return;
     }
-    try {
-      const certData: HospitalCertificate = {
-        id: `cert_${Date.now()}`,
-        patientName: selectedPatient.name,
-        patientGender: selectedPatient.gender,
-        patientAge: selectedPatient.age ? String(selectedPatient.age) : '',
-        contactPhone: (selectedPatient as unknown as Record<string, string>)?.phone || '',
-        preliminaryDiagnosis: diagnosis,
-        appointmentDepartment: admissionDept,
-        appointmentWard: admissionWard,
-        outpatientDate: admissionDate || new Date().toISOString().split('T')[0],
-        applyDepartment: admissionDept,
-        prescribingDoctorName: admissionSignDoctor || currentDoctorName,
-        depositAmount: 0,
-        registrationNo: `ZYZ${Date.now()}`,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      };
-
-      const docHtml = buildHospitalCertHtml(certData, { stamped: true, forPrint: true });
-      const issueTime = new Date().toLocaleString('zh-CN', {
-        timeZone: 'Asia/Shanghai',
-        year: 'numeric', month: '2-digit', day: '2-digit',
-        hour: '2-digit', minute: '2-digit',
-      });
-      const { subject, html } = buildAdmissionCertEmail({
-        patientName: selectedPatient.name,
-        inpatientNo: certData.registrationNo || '-',
-        department: admissionDept || '-',
-        ward: admissionWard || '-',
-        bedNo: '-',
-        deposit: '-',
-        doctorName: admissionSignDoctor || currentDoctorName,
-        issueTime,
-        admissionDate: admissionDate || undefined,
-      });
-
-      let attachments: Array<{ filename: string; contentBase64: string }> = [];
-      try {
-        const pdfFilename = `住院证_${selectedPatient.name}_${certData.certNo || '001'}.pdf`;
-        const pdfResult = await generatePdfBase64FromHtml({ html: docHtml, filename: pdfFilename });
-        attachments = [{ filename: pdfResult.filename, contentBase64: pdfResult.base64 }];
-      } catch {
-        // PDF生成失败也发送正文
-      }
-
-      const payload: SendEmailRequest = {
-        to: patientEmail,
-        subject,
-        html,
-        attachments,
-        patientKey: selectedPatient.id,
-        patientName: selectedPatient.name,
-        documentType: '住院证',
-        recordNo: certData.certNo,
-        sendMode: 'auto',
-        trigger: 'auto',
-      };
-
-      await sendEmail(payload);
-      logger.info('住院证通知邮件自动发送成功', patientEmail);
-    } catch (err) {
-      logger.error('住院证通知邮件自动发送失败', err);
-    }
-  }, [selectedPatient, diagnosis, admissionDept, admissionWard, admissionDate, admissionReason, doctorSuggestion, admissionSignDoctor, currentDoctorName]);
+    setEmailDialogOpen(true);
+    void prepareAdmissionEmail();
+  }, [selectedPatient]);
 
   const autoSendExamRequestEmail = useCallback(async (record: {
     id: string;

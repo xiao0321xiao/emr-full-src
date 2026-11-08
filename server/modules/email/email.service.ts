@@ -448,7 +448,7 @@ export class EmailService implements OnModuleInit {
     });
   }
 
-  async getLogs(query: EmailLogListQuery): Promise<{ items: EmailLogItem[]; total: number }> {
+  async getLogs(query: EmailLogListQuery): Promise<{ items: EmailLogItem[]; total: number; page: number; pageSize: number }> {
     const { patientKey, recordId, page = 1, pageSize = 20 } = query;
     const conditions = [];
 
@@ -493,6 +493,8 @@ export class EmailService implements OnModuleInit {
     return {
       items,
       total: Number(total),
+      page,
+      pageSize,
     };
   }
 

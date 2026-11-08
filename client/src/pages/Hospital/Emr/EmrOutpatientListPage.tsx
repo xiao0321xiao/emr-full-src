@@ -21,6 +21,7 @@ import {
   DialogTitle,
   DialogDescription,
   DialogFooter,
+  DialogClose,
 } from '@client/src/components/ui/dialog';
 import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
 import { X, Printer, Download } from 'lucide-react';

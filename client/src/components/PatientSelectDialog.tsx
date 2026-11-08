@@ -21,11 +21,12 @@ interface PatientSelectDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSelect: (patient: PatientInfo) => void;
-  defaultType?: 'inpatient' | 'outpatient';
+  defaultTab?: 'all' | 'inpatient' | 'outpatient';
   placeholder?: string;
 }
 
-const TABS: { key: 'inpatient' | 'outpatient'; label: string; icon: React.ReactNode }[] = [
+const TABS: { key: 'all' | 'inpatient' | 'outpatient'; label: string; icon: React.ReactNode }[] = [
+  { key: 'all', label: '全部', icon: <User className="w-3.5 h-3.5" /> },
   { key: 'inpatient', label: '住院', icon: <Hospital className="w-3.5 h-3.5" /> },
   { key: 'outpatient', label: '门诊', icon: <Stethoscope className="w-3.5 h-3.5" /> },
 ];
@@ -51,7 +52,7 @@ function patientMasterToInfo(
     clinicDept: (p.extra?.department as string) || '',
     visitDate: '',
     idCardNo: p.idCard,
-    diagnosis: '',
+    diagnosis: (p.extra?.diagnosis as string) || '',
     status: '',
     phone: p.phone,
   };
@@ -61,10 +62,10 @@ export default function PatientSelectDialog({
   open,
   onOpenChange,
   onSelect,
-  defaultType = 'inpatient',
+  defaultTab = 'all',
   placeholder,
 }: PatientSelectDialogProps) {
-  const [activeTab, setActiveTab] = useState<'inpatient' | 'outpatient'>(defaultType);
+  const [activeTab, setActiveTab] = useState<'all' | 'inpatient' | 'outpatient'>(defaultTab);
   const [keyword, setKeyword] = useState('');
   const [allPatients, setAllPatients] = useState<PatientMaster[]>([]);
   const [loading, setLoading] = useState(false);
@@ -88,13 +89,15 @@ export default function PatientSelectDialog({
     if (activeTab === 'inpatient') {
       return allPatients.filter((p) => (p.inpatientNos?.length || 0) > 0);
     }
-    // 门诊：有门诊号或无住院号
-    return allPatients.filter(
-      (p) => (p.outpatientNos?.length || 0) > 0 || (p.inpatientNos?.length || 0) === 0,
-    );
+    if (activeTab === 'outpatient') {
+      return allPatients.filter(
+        (p) => (p.outpatientNos?.length || 0) > 0 || (p.inpatientNos?.length || 0) === 0,
+      );
+    }
+    return allPatients;
   }, [allPatients, activeTab]);
 
-  // 打开弹窗时重置状态并聚焦
+  // 打开弹窗时加载一批患者并聚焦
   useEffect(() => {
     if (open) {
       setKeyword('');
@@ -102,11 +105,35 @@ export default function PatientSelectDialog({
       setAllPatients([]);
       setHasSearched(false);
       setCreateOpen(false);
-      // 下一帧聚焦
+
+      // 打开即加载患者列表（空关键字）
+      let cancelled = false;
+      setLoading(true);
+      patientApi.listPatients({ limit: 50 })
+        .then((results) => {
+          if (cancelled) return;
+          setAllPatients(results);
+          setHasSearched(true);
+        })
+        .catch((error) => {
+          if (cancelled) return;
+          logger.error('加载患者列表失败', error);
+          setAllPatients([]);
+        })
+        .finally(() => {
+          if (!cancelled) {
+            setLoading(false);
+            setSelectedIndex(0);
+          }
+        });
+
       requestAnimationFrame(() => {
         inputRef.current?.focus();
       });
     }
+    return () => {
+      // no-op cancelled 标记由下一次 open 或关键字搜索重置
+    };
   }, [open]);
 
   // 搜索（防抖 300ms）
@@ -167,11 +194,12 @@ export default function PatientSelectDialog({
 
   const handleSelect = useCallback(
     (p: PatientMaster) => {
-      const info = patientMasterToInfo(p, activeTab);
+      const isInpatient = (p.inpatientNos?.length || 0) > 0;
+      const info = patientMasterToInfo(p, isInpatient ? 'inpatient' : 'outpatient');
       onSelect(info);
       onOpenChange(false);
     },
-    [onSelect, onOpenChange, activeTab],
+    [onSelect, onOpenChange],
   );
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -193,7 +221,30 @@ export default function PatientSelectDialog({
     }
   };
 
-  const getTypeBadge = (type: 'inpatient' | 'outpatient') => {
+  const getTypeBadge = (type: 'all' | 'inpatient' | 'outpatient', p?: PatientMaster) => {
+    if (type === 'all') {
+      const hasInpatient = (p?.inpatientNos?.length || 0) > 0;
+      const hasOutpatient = (p?.outpatientNos?.length || 0) > 0;
+      if (hasInpatient && hasOutpatient) {
+        return (
+          <span className="text-xs px-2 py-0.5 rounded-full bg-purple-100 text-purple-700 font-medium">
+            住/门诊
+          </span>
+        );
+      }
+      if (hasInpatient) {
+        return (
+          <span className="text-xs px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 font-medium">
+            住院
+          </span>
+        );
+      }
+      return (
+        <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-medium">
+          门诊
+        </span>
+      );
+    }
     if (type === 'inpatient') {
       return (
         <span className="text-xs px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 font-medium">
@@ -209,9 +260,8 @@ export default function PatientSelectDialog({
   };
 
   const showCreateEntry = useMemo(() => {
-    if (!keyword.trim()) return false;
-    return hasSearched && !loading && patients.length === 0;
-  }, [keyword, hasSearched, loading, patients.length]);
+    return hasSearched && !loading && allPatients.length === 0;
+  }, [hasSearched, loading, allPatients.length]);
 
   const openCreateDialog = () => {
     setFormName(keyword.trim());
@@ -221,17 +271,6 @@ export default function PatientSelectDialog({
     setFormOutpatientNo('');
     setCreateOpen(true);
   };
-
-  // 打开录入弹窗时确保表单清空（防止上次录入残留）
-  useEffect(() => {
-    if (createOpen) {
-      setFormGender('男');
-      setFormAge('');
-      setFormInpatientNo('');
-      setFormOutpatientNo('');
-      // formName 由 openCreateDialog 从搜索词带入，此处不清空
-    }
-  }, [createOpen]);
 
   const handleCreate = useCallback(async () => {
     const name = formName.trim();
@@ -250,7 +289,7 @@ export default function PatientSelectDialog({
     try {
       const newPatient = await patientApi.createPatient(data);
       toast.success('患者创建成功');
-      const info = patientMasterToInfo(newPatient, activeTab);
+      const info = patientMasterToInfo(newPatient, formInpatientNo.trim() ? 'inpatient' : 'outpatient');
       onSelect(info);
       setCreateOpen(false);
       onOpenChange(false);
@@ -262,7 +301,7 @@ export default function PatientSelectDialog({
     } finally {
       setCreateLoading(false);
     }
-  }, [formName, formGender, formAge, formInpatientNo, formOutpatientNo, activeTab, onSelect, onOpenChange]);
+  }, [formName, formGender, formAge, formInpatientNo, formOutpatientNo, onSelect, onOpenChange]);
 
   return (
     <>
@@ -323,7 +362,22 @@ export default function PatientSelectDialog({
             ) : patients.length === 0 ? (
               <div className="p-10 text-center text-slate-400 text-sm leading-relaxed">
                 {!keyword.trim() ? (
-                  '请输入关键词搜索患者'
+                  <>
+                    暂无患者数据
+                    <br />
+                    <span className="text-xs">可直接录入新患者</span>
+                    {showCreateEntry && (
+                      <div>
+                        <button
+                          type="button"
+                          className="text-blue-600 hover:text-blue-700 text-xs mt-2 underline"
+                          onClick={openCreateDialog}
+                        >
+                          点击录入患者
+                        </button>
+                      </div>
+                    )}
+                  </>
                 ) : (
                   <>
                     未找到匹配患者
@@ -380,21 +434,18 @@ export default function PatientSelectDialog({
                             {p.name}
                           </span>
                         </div>
-                        {getTypeBadge(activeTab)}
+                        {getTypeBadge(activeTab, p)}
                       </div>
                       <div className="text-xs text-slate-500 mt-1.5 ml-10 flex flex-wrap gap-x-4 gap-y-1">
                         <span>{p.gender || '—'}</span>
                         <span>{p.age ? `${p.age}岁` : '年龄不详'}</span>
-                        {activeTab === 'inpatient' && inpatientNo && (
+                        {inpatientNo && (
                           <span>住院号：{inpatientNo}</span>
                         )}
-                        {activeTab === 'outpatient' && outpatientNo && (
+                        {outpatientNo && (
                           <span>门诊号：{outpatientNo}</span>
                         )}
                         {department && <span>{department}</span>}
-                        {activeTab === 'inpatient' && ward && (
-                          <span>{ward}</span>
-                        )}
                         {bedNo && <span>床号：{bedNo}</span>}
                       </div>
                     </div>

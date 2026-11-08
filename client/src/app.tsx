@@ -132,6 +132,8 @@ import ConsentSelfPayPage from './pages/Hospital/Emr/ConsentSelfPayPage';
 import ConsentCriticalPage from './pages/Hospital/Emr/ConsentCriticalPage';
 import EmrOutpatientNewPage from './pages/Hospital/Emr/EmrOutpatientNewPage';
 import EmrOutpatientListPage from './pages/Hospital/Emr/EmrOutpatientListPage';
+import TemplateListPage from './pages/Hospital/Emr/TemplateListPage';
+import TemplateEditorPage from './pages/Hospital/Emr/TemplateEditorPage';
 
 import EmrAdmissionNotePage from './pages/Hospital/Emr/EmrAdmissionNotePage';
 import EmrReadmissionPage from './pages/Hospital/Emr/EmrReadmissionPage';
@@ -622,6 +624,7 @@ const RoutesComponent = () => {
       <Route path="user/profile" element={<UserProfilePage />} />
       <Route path="admin/login" element={<AdminLoginPage />} />
       <Route path="admin" element={<AdminAuthGuard><Outlet /></AdminAuthGuard>}>
+        <Route index element={<Navigate to="dashboard" replace />} />
         <Route path="records" element={<AdminRecordsPage />} />
         <Route path="records/:id" element={<AdminReportPage />} />
         <Route path="settings" element={<AdminSettingsPage />} />
@@ -804,6 +807,8 @@ const RoutesComponent = () => {
             <Route path="quality/archive" element={<QualityArchivePage />} />
             <Route path="quality/final" element={<QualityFinalPage />} />
             <Route path="consultation" element={<ConsultationPage />} />
+            <Route path="templates" element={<TemplateListPage />} />
+            <Route path="templates/:templateId" element={<TemplateEditorPage />} />
             <Route path="search/patient" element={<EmrSearchPatientPage />} />
             <Route path="search/diagnosis" element={<EmrSearchDiagnosisPage />} />
             <Route path="search/department" element={<EmrSearchDepartmentPage />} />
