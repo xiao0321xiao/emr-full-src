@@ -295,13 +295,13 @@ export default function EmrFirstCoursePage() {
       titleEn: SECTION_EN_MAP['首次病程记录'],
       showDivider: true,
       dividerWidth: '1.5px',
-      cnFontSize: 22,
-      enFontSize: 11,
+      cnFontSize: 40,
+      enFontSize: 17,
       titleFontSize: 22,
       cnLetterSpacing: '2px',
       enLetterSpacing: '0.5px',
       titleLetterSpacing: '0.15em',
-      hospitalBlockWidth: 380,
+      hospitalBlockWidth: 430,
     })}
   </div>
   <div class="emr-patient-bar">

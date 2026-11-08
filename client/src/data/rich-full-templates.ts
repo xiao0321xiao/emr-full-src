@@ -136,18 +136,6 @@ function normalizeTitleKey(text: string): string {
 // 分节标题（中文标题 + 英文副标题，居中，中英行等宽）
 function sectionTitle(text: string): string {
   const cnText = stripTitleNumber(text);
-  const lookupKey = normalizeTitleKey(cnText);
-  // 先精确匹配，再用归一化 key 匹配
-  const enText = SECTION_EN_MAP[cnText] || SECTION_EN_MAP[lookupKey] || '';
-  if (enText) {
-    return `
-<div class="emr-section-title" style="margin:18px 0 8px 0;color:#000;text-align:center;">
-  <div style="display:inline-flex;flex-direction:column;align-items:stretch;gap:2px;">
-    <div class="emr-section-title-cn" style="font-weight:bold;font-size:15px;line-height:1.4;white-space:nowrap;text-align:center;">${cnText}</div>
-    <div class="emr-section-title-en" style="font-size:10px;font-weight:500;line-height:1.3;color:#000;letter-spacing:0.15em;white-space:nowrap;text-transform:uppercase;text-align:center;">${enText}</div>
-  </div>
-</div>`;
-  }
   return `
 <div class="emr-section-title" style="margin:18px 0 8px 0;color:#000;text-align:center;">
   <div class="emr-section-title-cn" style="font-weight:bold;font-size:15px;line-height:1.4;text-align:center;">${cnText}</div>

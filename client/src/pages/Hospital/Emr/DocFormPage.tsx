@@ -6965,36 +6965,16 @@ function renderFormSections(
   return sections.map((section, si) => {
     const isFirstSectionWithSameName = si === 0 && section.name === templateName;
     const showPatientInfoInSection = si === 0 && section.name === '基本信息' && patientInfoBar && templateId === 9;
-    const sectionEn = SECTION_EN_MAP[section.name] || '';
     return (
       <div key={si} className="mb-5" style={{ pageBreakInside: 'avoid', breakInside: 'avoid' }}>
         {!isFirstSectionWithSameName && (
           <div style={{ borderTop: '1px solid #cbd5e1', paddingTop: '10px', marginTop: '14px' }}>
             <div
               className={`font-bold doc-section-title section-title ${titleClass}`}
-              style={{ fontSize: '15px', marginBottom: '2px', textAlign: 'left', letterSpacing: '1px' }}
+              style={{ fontSize: '15px', marginBottom: '8px', textAlign: 'left', letterSpacing: '1px' }}
             >
               {section.name}
             </div>
-            {sectionEn && (
-              <div
-                className="section-title-en"
-                style={{
-                  fontSize: '11px',
-                  color: '#475569',
-                  fontFamily: "'Times New Roman', Times, serif",
-                  textTransform: 'uppercase',
-                  letterSpacing: '0',
-                  textAlign: 'left',
-                  marginBottom: '8px',
-                  lineHeight: 1.2,
-                  whiteSpace: 'nowrap',
-                  transformOrigin: 'left',
-                }}
-              >
-                {sectionEn}
-              </div>
-            )}
           </div>
         )}
         {showPatientInfoInSection && (

@@ -48,7 +48,7 @@ export function EmrDocumentPage({
       )}
 
       <div className="w-full px-6 pt-4 pb-2 print:hidden">
-        <div style={{ maxWidth: '794px', margin: '0 auto' }}>
+        <div style={{ maxWidth: '794px', margin: '0 auto', paddingLeft: '20mm', paddingRight: '20mm' }}>
           <h1
             style={{
               fontSize: '19px',

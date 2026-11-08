@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback, Component, type ReactNode } from 'react';
 import { formatPatientLine, deriveWardFromDept, getPatientNoLabel } from '@client/src/utils/patient-info';
 import { toast } from 'sonner';
 import {
@@ -122,6 +122,25 @@ const BLANK_INPATIENT_RECORD_TEMPLATE = `【一般情况】
 `;
 
 
+
+class RecordPageErrorBoundary extends Component<{ children: ReactNode; fallback: ReactNode }, { hasError: boolean }> {
+  constructor(props: { children: ReactNode; fallback: ReactNode }) {
+    super(props);
+    this.state = { hasError: false };
+  }
+  static getDerivedStateFromError(): { hasError: boolean } {
+    return { hasError: true };
+  }
+  componentDidCatch(error: unknown): void {
+    logger.error('住院病历页面渲染错误', error);
+  }
+  render(): ReactNode {
+    if (this.state.hasError) {
+      return this.props.fallback;
+    }
+    return this.props.children;
+  }
+}
 
 export default function EmrInpatientRecordPage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
@@ -453,9 +472,29 @@ export default function EmrInpatientRecordPage() {
       </Card>
 
       {/* 住院病历内容（A4 分页堆叠） */}
-      <EmrA4Container
-        pageHeader={<EmrDocumentHeader title="住院病历首页" patient={patient} />}
+      <RecordPageErrorBoundary
+        fallback={
+          <div className="a4-canvas">
+            <div className="a4-paper mx-auto flex flex-col items-center justify-center" style={{ width: '794px', minHeight: '500px', padding: '40px' }}>
+              <div className="text-red-500 text-lg font-medium mb-2">加载失败</div>
+              <div className="text-slate-500 text-sm text-center mb-4">住院病历内容加载失败，请刷新页面重试或选择其他患者。</div>
+              <PatientSelect value={patient?.id} onChange={setPatient} placeholder="选择患者" />
+            </div>
+          </div>
+        }
       >
+        {!patient ? (
+          <div className="a4-canvas">
+            <div className="a4-paper mx-auto flex flex-col items-center justify-center" style={{ width: '794px', minHeight: '500px', padding: '40px' }}>
+              <div className="text-slate-400 text-lg mb-2">暂无患者</div>
+              <div className="text-slate-400 text-sm mb-4">请先选择一位患者，然后开始书写住院病历</div>
+              <PatientSelect value={patient?.id} onChange={setPatient} placeholder="选择患者" />
+            </div>
+          </div>
+        ) : (
+          <EmrA4Container
+            pageHeader={<EmrDocumentHeader title="住院病历首页" patient={patient} />}
+          >
         <div style={{ fontFamily: 'SimSun, 宋体, serif', fontSize: '14px', lineHeight: 1.8, color: '#1a202c' }}>
             {isEditing ? (
               <div className="space-y-3">
@@ -491,7 +530,9 @@ export default function EmrInpatientRecordPage() {
               editable={!signingDoctor}
             />
         </div>
-      </EmrA4Container>
+          </EmrA4Container>
+        )}
+      </RecordPageErrorBoundary>
 
       {/* 打印专用DOM */}
       <div id="print-content" className="hidden">
