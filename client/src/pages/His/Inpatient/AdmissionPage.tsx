@@ -69,6 +69,7 @@ import { exportHospitalCertificateToDocx } from '@client/src/utils/export-hospit
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import stampImg from '@client/src/assets/hospital-stamp.gif';
 import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
+import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import {
   printFromDom,
@@ -1356,8 +1357,8 @@ export default function AdmissionPage() {
   <div class="hc-body">
     ${buildPrintHeaderHtml({
       emblemUrl: new URL(hospitalEmblem, window.location.href).href,
-      hospitalName: '乐康医院',
-      hospitalEn: "LEKANG HOSPITAL",
+      hospitalName: HOSPITAL_CN_NAME,
+      hospitalEn: HOSPITAL_EN_NAME,
       title: '住　　院　　证',
       cnFontSize: 32,
       cnLetterSpacing: '2px',

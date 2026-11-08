@@ -7,6 +7,7 @@ import { Input } from '@client/src/components/ui/input';
 import { useHisAuth } from '@client/src/contexts/HisAuthContext';
 import { toast } from 'sonner';
 import { Image } from '@client/src/components/ui/image';
+import { HOSPITAL_CN_NAME } from '@client/src/utils/hospital-constants';
 
 const ROLES = ['患者', '医生', '管理员'] as const;
 type RoleType = (typeof ROLES)[number];
@@ -31,7 +32,7 @@ export default function LoginPage() {
   }, [isAuthenticated, navigate, from]);
 
   useEffect(() => {
-    document.title = '登录 - 乐康医院 HIS 系统';
+    document.title = `登录 - ${HOSPITAL_CN_NAME} HIS 系统`;
   }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -237,7 +238,7 @@ export default function LoginPage() {
                 </div>
                 <div className="text-left">
                   <h1 className="text-xl font-bold" style={{ color: '#dd6b20' }}>
-                    乐康医院
+                    {HOSPITAL_CN_NAME}
                   </h1>
                   <p className="text-sm text-slate-500 mt-0.5">HIS 系统</p>
                 </div>
@@ -331,7 +332,7 @@ export default function LoginPage() {
           </div>
 
           <p className="text-center text-xs text-slate-500 mt-4">
-            © 2026 乐康医院 HIS 系统 · 仅供内部使用
+            © 2026 {HOSPITAL_CN_NAME} HIS 系统 · 仅供内部使用
           </p>
         </div>
       </div>

@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { Card, CardContent } from '@client/src/components/ui/card';
 import { Badge } from '@client/src/components/ui/badge';
+import { HOSPITAL_CN_NAME } from '@client/src/utils/hospital-constants';
 
 interface ModuleCard {
   key: string;
@@ -117,7 +118,7 @@ export default function PortalPage() {
         <div className="text-center mb-12">
           <div className="inline-flex items-center gap-2 bg-blue-100 text-blue-700 text-sm font-medium px-4 py-1.5 rounded-full mb-4">
             <Building2 className="w-4 h-4" />
-            乐康医院
+            {HOSPITAL_CN_NAME}
           </div>
           <h1 className="text-3xl sm:text-4xl font-bold text-slate-800 mb-3">
             医疗心理综合服务平台
@@ -175,7 +176,7 @@ export default function PortalPage() {
         </div>
 
         <div className="mt-12 text-center text-sm text-slate-400">
-          <p>© 2026 乐康医院 · 医疗心理综合服务平台</p>
+          <p>© 2026 {HOSPITAL_CN_NAME} · 医疗心理综合服务平台</p>
         </div>
       </div>
     </div>

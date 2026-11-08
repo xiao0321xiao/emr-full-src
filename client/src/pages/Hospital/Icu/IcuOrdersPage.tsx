@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
+import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
@@ -249,8 +250,8 @@ export default function IcuOrdersPage() {
     s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
   const buildPrintHtml = (): string => {
-    const hName = hospitalName || '乐康医院';
-    const hEn = hospitalEnName || "LEKANG HOSPITAL";
+    const hName = hospitalName || HOSPITAL_CN_NAME;
+    const hEn = hospitalEnName || HOSPITAL_EN_NAME;
     const emblemUrl = typeof window !== 'undefined'
       ? new URL(hospitalEmblem, window.location.href).href
       : hospitalEmblem;

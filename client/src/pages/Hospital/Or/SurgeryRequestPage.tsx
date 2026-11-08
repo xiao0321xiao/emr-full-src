@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect } from 'react';
 import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
+import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
 import hospitalSeal from '@client/src/assets/hospital/hospital-seal-new.gif';
 import { Spinner } from '@client/src/components/ui/spinner';
 import {
@@ -1304,8 +1305,8 @@ export default function SurgeryRequestPage() {
   <div class="sr-page">
     ${buildPrintHeaderHtml({
       emblemUrl,
-      hospitalName: '乐康医院',
-      hospitalEn: "LEKANG HOSPITAL",
+      hospitalName: HOSPITAL_CN_NAME,
+      hospitalEn: HOSPITAL_EN_NAME,
       title: '手 术 申 请 单',
       titleEn: 'SURGERY REQUEST FORM',
       rightContentHtml: `<div>申请单号：${r.requestNo || ''}</div>`,

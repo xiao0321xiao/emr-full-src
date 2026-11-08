@@ -87,7 +87,7 @@ export default function MhHomePage() {
         <div className="flex items-center gap-3 mb-3">
           <div className="flex items-center gap-1 text-white text-sm">
             <MapPin size={14} />
-            <span>人民医院</span>
+            <span>奶龙国第一人民医院</span>
             <ChevronRight size={14} />
           </div>
         </div>

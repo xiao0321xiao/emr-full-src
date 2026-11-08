@@ -4402,7 +4402,7 @@ export default function ClinicWorkstationPage() {
                        {HOSPITAL_CN_NAME}
                      </div>
                      <div className="text-[10px] text-slate-500 mt-0.5" style={{ fontFamily: 'Palatino, "Palatino Linotype", Georgia, "Times New Roman", serif', fontStyle: 'italic', letterSpacing: '0.08em' }}>
-                       LEKANG HOSPITAL
+                       {HOSPITAL_EN_NAME}
                      </div>
                   </div>
                 </div>

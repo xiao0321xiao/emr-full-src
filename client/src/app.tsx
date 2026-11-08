@@ -3,6 +3,7 @@ import { Route, Routes, useNavigate, useLocation, Outlet, Navigate } from 'react
 import { AlertTriangle, Home } from 'lucide-react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Button } from '@client/src/components/ui/button';
+import { HOSPITAL_CN_NAME } from '@client/src/utils/hospital-constants';
 
 import { ThemeProvider } from './contexts/ThemeContext';
 import { checkAndClearOldData } from './utils/clear-stale-data';
@@ -518,7 +519,7 @@ const getPageTitle = (pathname: string): string => {
       return entry.title;
     }
   }
-  return '乐康医院';
+  return HOSPITAL_CN_NAME;
 };
 
 const RoutesComponent = () => {
@@ -527,7 +528,7 @@ const RoutesComponent = () => {
 
   React.useEffect(() => {
     const pageTitle = getPageTitle(location.pathname);
-    const fullTitle = `${pageTitle} - 乐康医院`;
+    const fullTitle = `${pageTitle} - ${HOSPITAL_CN_NAME}`;
     document.title = fullTitle;
     const timer = window.setTimeout(() => {
       document.title = fullTitle;

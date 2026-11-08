@@ -14,6 +14,7 @@ import {
 import type { Doctor } from '@client/src/data/doctors';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
 import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import { Image } from '@client/src/components/ui/image';
@@ -42,8 +43,8 @@ import { Label } from '@client/src/components/ui/label';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { toast } from 'sonner';
 
-const HOSPITAL_NAME = '中南大学湘雅二医院';
-const HOSPITAL_EN = "LEKANG HOSPITAL";
+const HOSPITAL_NAME = HOSPITAL_CN_NAME;
+const HOSPITAL_EN = HOSPITAL_EN_NAME;
 
 const NOTE_TYPES = [
   { value: 'admission', label: '入院记录' },
