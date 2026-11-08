@@ -106,9 +106,19 @@ function buildFullHtml(captured: CapturedDoc, title: string): string {
 html, body { margin: 0; padding: 0; background: #fff; }
 body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 ${captured.css}
+/* 打印可见性兜底：确保克隆到新窗口的内容在打印时全部可见，
+   覆盖可能从主页面收集到的 body * visibility:hidden 全局规则 */
+@media print {
+  body[data-print-content],
+  body[data-print-content] *,
+  [data-print-content],
+  [data-print-content] * {
+    visibility: visible !important;
+  }
+}
 </style>
 </head>
-<body>
+<body data-print-content="true">
 ${captured.html}
 </body>
 </html>`;
@@ -273,12 +283,21 @@ export async function exportPdfFromSelector(
 }
 
 export function printFromDom(sourceEl: HTMLElement, title = '打印'): void {
-  const captured = captureDocDom(sourceEl);
-  const fullHtml = buildFullHtml(captured, title);
+  const cloneRoot = sourceEl.cloneNode(true) as HTMLElement;
+  cloneRoot.setAttribute('data-print-content', 'true');
+  normalizeForPrint(cloneRoot);
+  const wrapper = document.createElement('div');
+  wrapper.appendChild(cloneRoot);
+  const normalizedHtml = wrapper.innerHTML;
+  const css = collectStyles();
+  const fullHtml = buildFullHtml({ html: normalizedHtml, css }, title);
 
   const printWindow = window.open('', '_blank', 'width=900,height=1200');
   if (!printWindow) {
-    logger.warn('打印窗口被拦截');
+    logger.warn('打印窗口被浏览器拦截');
+    import('sonner').then(({ toast }) => {
+      toast.warning('打印窗口被浏览器拦截，请允许本站点的弹出窗口');
+    }).catch(() => {});
     return;
   }
   printWindow.document.open();

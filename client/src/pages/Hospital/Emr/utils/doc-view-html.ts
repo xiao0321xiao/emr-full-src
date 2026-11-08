@@ -538,8 +538,8 @@ export function buildViewDocumentHtml(
       page-break-before: avoid;
       break-before: avoid;
     }
-    .consent-doc .section-title { text-align: left; font-size: 16px; letter-spacing: 2px; margin-top: 14px; margin-bottom: 4px; border-top: 1px solid #cbd5e1; padding-top: 10px; }
-    .consent-doc .section-body + .section-title { margin-top: 14px; border-top: 1px solid #cbd5e1; padding-top: 10px; }
+    .consent-doc .section-title { text-align: left; font-size: 16px; letter-spacing: 2px; margin-top: 14px; margin-bottom: 4px; }
+    .consent-doc .section-body + .section-title { margin-top: 14px; }
     .consent-doc .sign-grid th,
     .consent-doc .sign-grid td { text-align: center; vertical-align: middle; }
     .print-section-narcotic .section-title { color: #000; }

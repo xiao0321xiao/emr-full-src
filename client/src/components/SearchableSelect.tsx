@@ -168,9 +168,13 @@ export function SearchableSelect<T extends object>({
       setTempValues(valueArr.slice());
       openedOnceRef.current = true;
     }
-    if (!o && multiple && confirmMode) {
-      // 外部点击关闭 → 视为取消，保留原值
-      // 不主动 setTempValues，保持关闭时状态一致
+    if (!o) {
+      // 关闭时清空搜索词，下次打开保持干净状态
+      setSearch('');
+      if (multiple && confirmMode) {
+        // 外部点击关闭 → 视为取消，保留原值
+        // 不主动 setTempValues，保持关闭时状态一致
+      }
     }
     setOpen(o);
   };

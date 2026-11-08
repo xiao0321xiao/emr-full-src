@@ -733,11 +733,11 @@ export function buildPrintHtml(
       gap: 16px;
     }
     .hospital-logo {
-      height: 70px;
-      width: 70px;
+      height: 44px;
+      width: 44px;
       flex-shrink: 0;
       border-radius: 50%;
-      object-fit: cover;
+      object-fit: contain;
     }
     .hospital-text {
       display: flex;

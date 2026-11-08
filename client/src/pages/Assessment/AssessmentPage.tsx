@@ -22,6 +22,23 @@ import { QuizView } from './QuizView';
 
 type AssessmentPhase = 'info' | 'quiz' | 'submitting';
 
+const INITIAL_USER_INFO: UserInfo = {
+  userName: '',
+  gender: '',
+  age: '',
+  department: '',
+  education: '初中',
+  maritalStatus: '未婚',
+  inpatientNo: '',
+  outpatientNo: '',
+  bedNo: '',
+  diagnosis: '',
+  patientId: '',
+  isAnonymous: false,
+  autoNext: true,
+  enableReliability: true,
+};
+
 export const AssessmentPage: React.FC = () => {
   const { scaleKey } = useParams<{ scaleKey: string }>();
   const navigate = useNavigate();
@@ -34,6 +51,10 @@ export const AssessmentPage: React.FC = () => {
   const urlAge = searchParams.get('age');
   const urlPatientId = searchParams.get('patientId');
   const urlDept = searchParams.get('dept');
+  const urlInpatientNo = searchParams.get('inpatientNo');
+  const urlOutpatientNo = searchParams.get('outpatientNo');
+  const urlBedNo = searchParams.get('bedNo');
+  const urlDiagnosis = searchParams.get('diagnosis');
 
   // 是否为 EMR 来源的量表测评（带患者上下文和回填目标）
   const isFromEmr = source === 'emr' && !!returnDocTemplateId;
@@ -69,17 +90,7 @@ export const AssessmentPage: React.FC = () => {
   }, [scaleKey]);
 
   const [phase, setPhase] = useState<AssessmentPhase>('info');
-  const [userInfo, setUserInfo] = useState<UserInfo>({
-    userName: '',
-    gender: '',
-    age: '',
-    department: '',
-    education: '初中',
-    maritalStatus: '未婚',
-    isAnonymous: false,
-    autoNext: true,
-    enableReliability: true,
-  });
+  const [userInfo, setUserInfo] = useState<UserInfo>(INITIAL_USER_INFO);
   const [answers, setAnswers] = useState<number[]>([]);
   const [answerTimestamps, setAnswerTimestamps] = useState<number[]>([]);
   const [showConfirmDialog, setShowConfirmDialog] = useState(false);
@@ -89,6 +100,38 @@ export const AssessmentPage: React.FC = () => {
   const [profileLoaded, setProfileLoaded] = useState(false);
   const [clinicRecordLoaded, setClinicRecordLoaded] = useState(!clinicRecordId);
   const [infoReadOnly, setInfoReadOnly] = useState(false);
+
+  // scaleKey 变化（切换量表）时，重置所有 state 到初始状态
+  // 避免做完一个量表再进另一个，旧答案 / 旧信息残留
+  useEffect(() => {
+    if (!scaleKey) return;
+
+    // 构建初始 userInfo：先取初始值，再应用 URL 参数（EMR 来源）
+    const baseInfo: UserInfo = { ...INITIAL_USER_INFO };
+    if (isFromEmr) {
+      if (urlPatientName) baseInfo.userName = urlPatientName;
+      if (urlGender) baseInfo.gender = urlGender;
+      if (urlAge) baseInfo.age = urlAge;
+      if (urlDept) baseInfo.department = urlDept;
+      if (urlPatientId) baseInfo.patientId = urlPatientId;
+      if (urlInpatientNo) baseInfo.inpatientNo = urlInpatientNo;
+      if (urlOutpatientNo) baseInfo.outpatientNo = urlOutpatientNo;
+      if (urlBedNo) baseInfo.bedNo = urlBedNo;
+      if (urlDiagnosis) baseInfo.diagnosis = urlDiagnosis;
+      baseInfo.isAnonymous = false;
+    }
+
+    setPhase('info');
+    setUserInfo(baseInfo);
+    setAnswers([]);
+    setAnswerTimestamps([]);
+    setShowConfirmDialog(false);
+    setSubmitError(null);
+    setInfoReadOnly(isFromEmr && !!urlPatientName);
+    // 重置加载标志，让病历/用户资料重新拉取
+    setProfileLoaded(isFromEmr); // EMR 来源跳过 profile 加载
+    setClinicRecordLoaded(!clinicRecordId || isFromEmr);
+  }, [scaleKey]); // eslint-disable-line react-hooks/exhaustive-deps
   // 当 URL 带患者信息时（EMR 来源），优先用 URL 信息填充并设为只读
   useEffect(() => {
     if (!isFromEmr) return;
@@ -99,12 +142,17 @@ export const AssessmentPage: React.FC = () => {
       gender: urlGender || prev.gender,
       age: urlAge || prev.age,
       department: urlDept || prev.department,
+      inpatientNo: urlInpatientNo || prev.inpatientNo,
+      outpatientNo: urlOutpatientNo || prev.outpatientNo,
+      bedNo: urlBedNo || prev.bedNo,
+      diagnosis: urlDiagnosis || prev.diagnosis,
+      patientId: urlPatientId || prev.patientId,
       isAnonymous: false,
     }));
     setInfoReadOnly(true);
     setProfileLoaded(true);
     setClinicRecordLoaded(true);
-  }, [isFromEmr, urlPatientName, urlGender, urlAge, urlDept]);
+  }, [isFromEmr, urlPatientName, urlGender, urlAge, urlDept, urlInpatientNo, urlOutpatientNo, urlBedNo, urlDiagnosis, urlPatientId]);
   const userInfoRef = useRef(userInfo);
   useEffect(() => {
     userInfoRef.current = userInfo;
@@ -127,12 +175,15 @@ export const AssessmentPage: React.FC = () => {
       .then((record) => {
         if (cancelled) return;
         if (record) {
+          const firstDiagnosis = record.diagnoses?.[0]?.name ?? '';
           setUserInfo((prev) => ({
             ...prev,
             userName: record.patientName || prev.userName,
             gender: record.gender || prev.gender,
             age: record.age || prev.age,
             department: record.department || prev.department,
+            diagnosis: firstDiagnosis || prev.diagnosis,
+            patientId: record.patientKey || prev.patientId,
             isAnonymous: false,
           }));
           setInfoReadOnly(true);
@@ -280,6 +331,12 @@ export const AssessmentPage: React.FC = () => {
             education: currentUserInfo.education,
             maritalStatus: currentUserInfo.maritalStatus,
             isAnonymous: currentUserInfo.isAnonymous,
+            patientId: currentUserInfo.patientId || undefined,
+            inpatientNo: currentUserInfo.inpatientNo || undefined,
+            outpatientNo: currentUserInfo.outpatientNo || undefined,
+            department: currentUserInfo.department || undefined,
+            bedNo: currentUserInfo.bedNo || undefined,
+            diagnosis: currentUserInfo.diagnosis || undefined,
             answers: finalAnswers,
             totalScore: scoringResult.totalScore,
             factorScores: scoringResult.factorScores,
@@ -315,7 +372,7 @@ export const AssessmentPage: React.FC = () => {
         setPhase('quiz');
       }
     },
-    [scale, navigate, clinicRecordId, isFromEmr, returnDocTemplateId, urlPatientId, urlPatientName, urlGender, urlAge],
+    [scale, navigate, clinicRecordId, isFromEmr, returnDocTemplateId, urlPatientId, urlPatientName, urlGender, urlAge, urlInpatientNo, urlOutpatientNo, urlBedNo, urlDiagnosis],
   );
 
   const handleBackHome = useCallback(() => {

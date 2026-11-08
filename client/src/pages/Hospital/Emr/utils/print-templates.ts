@@ -242,7 +242,7 @@ export function buildEmrDocPrintHtml(opts: BuildEmrDocOptions): string {
 
   const secondRowRight = extraPatientRowRight
     ? extraPatientRowRight
-    : `<span>${admissionDateLabel}：${admissionDate}</span>`;
+    : `<div class="emr-patient-field"><span class="emr-patient-label">${admissionDateLabel}：</span><span class="emr-patient-value">${admissionDate}</span></div>`;
 
   const signatureHtml = doctorName !== undefined
     ? buildSignatureBlockHtml({
@@ -258,15 +258,15 @@ export function buildEmrDocPrintHtml(opts: BuildEmrDocOptions): string {
       ${headerHtml}
       <div class="emr-patient-bar">
         <div class="emr-patient-row">
-          <span>姓名：${patientName}</span>
-          <span>性别：${gender}</span>
-          <span>年龄：${age}</span>
-          <span>科别：${department}</span>
-          <span>病区：${ward}</span>
-          <span>床号：${bedNo}</span>
+          <div class="emr-patient-field"><span class="emr-patient-label">姓名：</span><span class="emr-patient-value">${patientName}</span></div>
+          <div class="emr-patient-field"><span class="emr-patient-label">性别：</span><span class="emr-patient-value">${gender}</span></div>
+          <div class="emr-patient-field"><span class="emr-patient-label">年龄：</span><span class="emr-patient-value">${age}</span></div>
+          <div class="emr-patient-field"><span class="emr-patient-label">科别：</span><span class="emr-patient-value">${department}</span></div>
+          <div class="emr-patient-field"><span class="emr-patient-label">病区：</span><span class="emr-patient-value">${ward}</span></div>
+          <div class="emr-patient-field"><span class="emr-patient-label">床号：</span><span class="emr-patient-value">${bedNo}</span></div>
         </div>
         <div class="emr-patient-row">
-          <span>${patientNoLabel}：${patientNo}</span>
+          <div class="emr-patient-field"><span class="emr-patient-label">${patientNoLabel}：</span><span class="emr-patient-value">${patientNo}</span></div>
           ${secondRowRight}
         </div>
       </div>
@@ -1764,8 +1764,9 @@ export function buildMultiDocPrintHtml(opts: BuildMultiDocOptions): string {
     display: flex; align-items: center; justify-content: center; gap: 12px;
   }
   .cover-emblem {
-    width: 67px; height: 67px; border-radius: 50%;
-    object-fit: cover; flex-shrink: 0;
+    width: 54px; height: 54px; border-radius: 50%;
+    object-fit: contain; flex-shrink: 0;
+    background: transparent;
   }
   .cover-hospital-block {
     display: flex; flex-direction: column;
