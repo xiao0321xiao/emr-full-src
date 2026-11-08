@@ -351,7 +351,7 @@ export function EmrSignatureBlock({
   const LABEL_WIDTH = 72;
   const VALUE_WIDTH = 220;
 
-  const displayName = signatureImgSrc && !imgError ? '' : signingDoctor || '';
+  const displayName = '';
   const displaySigImg = signatureImgSrc && !imgError ? signatureImgSrc : '';
 
   return (

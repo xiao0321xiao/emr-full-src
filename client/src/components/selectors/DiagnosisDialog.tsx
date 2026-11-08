@@ -80,6 +80,41 @@ function icdToItem(entry: IcdEntry): DiagnosisDialogItem {
   };
 }
 
+// combo key → 分类名 Map（懒初始化）
+let comboCategoryMap: Map<string, string> | null = null;
+
+function getComboCategoryMap(): Map<string, string> {
+  if (comboCategoryMap) return comboCategoryMap;
+  const map = new Map<string, string>();
+  for (const cat of COMBO_DIAGNOSIS_CATEGORIES) {
+    for (const key of cat.keys) {
+      map.set(key, cat.name);
+    }
+  }
+  comboCategoryMap = map;
+  return map;
+}
+
+/** 搜索 combo baseName / 别名，返回匹配的诊断条目 */
+function searchCombo(keyword: string, limit = 50): DiagnosisDialogItem[] {
+  const kw = keyword.trim().toLowerCase();
+  if (!kw) return [];
+  const categoryMap = getComboCategoryMap();
+  const results: DiagnosisDialogItem[] = [];
+  for (const [key, combo] of Object.entries(DIAGNOSIS_COMBO_OPTIONS)) {
+    const baseName = combo.baseName || '';
+    const aliases = combo.aliases || [];
+    const nameMatch = baseName.toLowerCase().includes(kw);
+    const aliasMatch = aliases.some((a: string) => a.toLowerCase().includes(kw));
+    if (!nameMatch && !aliasMatch) continue;
+    const categoryName = categoryMap.get(key) || '';
+    const item = comboToItem(key, categoryName);
+    if (item) results.push(item);
+    if (results.length >= limit) break;
+  }
+  return results;
+}
+
 // ============ 主组件 ============
 
 export function DiagnosisDialog(props: DiagnosisDialogProps) {
@@ -166,10 +201,25 @@ export function DiagnosisDialog(props: DiagnosisDialogProps) {
       setIsSearching(true);
       searchTimerRef.current = window.setTimeout(() => {
         try {
-          const entries = searchIcd(trimmed, { limit: 50, version: 'all' });
-          setSearchResults(entries.map(icdToItem));
+          const icdEntries = searchIcd(trimmed, { limit: 50, version: 'all' });
+          const icdItems = icdEntries.map(icdToItem);
+          const comboItems = searchCombo(trimmed, 30);
+          const seenIds = new Set<string>();
+          const merged: DiagnosisDialogItem[] = [];
+          for (const item of comboItems) {
+            if (seenIds.has(item.id)) continue;
+            seenIds.add(item.id);
+            merged.push(item);
+          }
+          for (const item of icdItems) {
+            if (seenIds.has(item.id)) continue;
+            seenIds.add(item.id);
+            merged.push(item);
+            if (merged.length >= 60) break;
+          }
+          setSearchResults(merged);
         } catch (err) {
-          logger.error('ICD搜索失败', err);
+          logger.error('诊断搜索失败', err);
           setSearchResults([]);
         }
         setIsSearching(false);

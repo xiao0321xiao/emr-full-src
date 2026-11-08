@@ -47,7 +47,7 @@ export function SignatureBlock({
           style={{ width: `${valueWidth}px` }}
         >
           {signatureImg ? (
-            <img
+            <Image
               src={signatureImg}
               alt="医师签名"
               className="sig-img"
@@ -55,9 +55,7 @@ export function SignatureBlock({
                 (e.currentTarget as HTMLImageElement).style.display = 'none';
               }}
             />
-          ) : (
-            <span className="sig-text">&nbsp;</span>
-          )}
+          ) : null}
         </span>
       </div>
       <div className="sig-row sig-date-row">
@@ -95,7 +93,7 @@ export function buildSignatureBlockHtml(
 
   const valueInner = signatureImg
     ? `<img src="${signatureImg}" alt="医师签名" class="sig-img" onerror="this.style.display='none'" />`
-    : `<span class="sig-text">&nbsp;</span>`;
+    : '';
 
   return `
     <div class="sig-block ${alignRight ? 'sig-block-right' : ''}" style="font-size:${fontSize}px;">
@@ -133,17 +131,11 @@ export const SIGNATURE_BLOCK_CSS = `
     align-items: flex-end;
     gap: 4px;
     line-height: 1.4;
-    min-height: 48px;
     box-sizing: border-box;
-  }
-  .sig-sign-row .sig-value,
-  .sig-date-row .sig-value {
-    width: 100% !important;
-    flex: 1;
-    min-width: 0;
   }
   .sig-label {
     flex-shrink: 0;
+    align-self: flex-end;
     text-align: right;
     white-space: nowrap;
     padding-bottom: 2px;
@@ -154,15 +146,17 @@ export const SIGNATURE_BLOCK_CSS = `
     align-items: center;
     justify-content: center;
     padding-bottom: 2px;
-    height: 48px;
     box-sizing: border-box;
+  }
+  .sig-sign-row .sig-value {
+    border-bottom: none;
+    height: auto;
+    min-height: 36px;
+    align-items: flex-end;
   }
   .sig-date-row .sig-value {
     border-bottom: 1px solid #1e293b;
     height: 36px;
-  }
-  .sig-sign-row .sig-value {
-    border-bottom: none;
   }
   .sig-text {
     line-height: 1.2;

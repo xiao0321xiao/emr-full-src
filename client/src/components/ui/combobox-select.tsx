@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
   Popover,
   PopoverContent,
@@ -60,8 +60,15 @@ export function ComboboxSelect({
     ? selectedOption.label
     : value
       ? value
-      : placeholder;
+      : '';
 
+  // When popover opens, initialize search with current display value
+  // so users can directly edit the current value instead of starting blank
+  useEffect(() => {
+    if (open) {
+      setSearch(displayLabel);
+    }
+  }, [open, displayLabel]);
   const exactMatch = options.some(
     (o) => o.label.toLowerCase() === search.toLowerCase(),
   );
@@ -82,6 +89,17 @@ export function ComboboxSelect({
     setSearch('');
   };
 
+  const handleInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    // When allowCustom and user presses Enter, if there's a non-empty search
+    // that doesn't exactly match a preset option, confirm as custom value.
+    // If it exactly matches a preset option, let the default Command behavior
+    // select the first option (which will be the exact match).
+    if (e.key === 'Enter' && allowCustom && search.trim() && !exactMatch) {
+      e.preventDefault();
+      handleAddCustom();
+    }
+  };
+
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
@@ -98,7 +116,7 @@ export function ComboboxSelect({
             className,
           )}
         >
-          <span className="truncate">{displayLabel}</span>
+          <span className="truncate">{displayLabel || placeholder}</span>
           <span className="flex items-center gap-1">
             {allowClear && value && !disabled && (
               <X
@@ -123,6 +141,7 @@ export function ComboboxSelect({
             placeholder={searchPlaceholder}
             value={search}
             onValueChange={setSearch}
+            onKeyDown={handleInputKeyDown}
           />
           <CommandList className="max-h-64 overflow-y-auto">
             <CommandEmpty>

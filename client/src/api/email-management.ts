@@ -6,6 +6,7 @@ import type {
   EmailConnectionTestResponse,
   EmailLogStatsResponse,
   TestEmailResponse,
+  SendEmailResponse,
   EmailRuleListResponse,
   EmailRule,
   UpdateEmailRuleRequest,
@@ -213,6 +214,24 @@ export async function previewEmailTemplate(data: {
     return response.data;
   } catch (error) {
     logger.error('预览邮件模板失败', error);
+    throw error;
+  }
+}
+
+export async function testEmailTemplate(
+  id: string,
+  to?: string,
+): Promise<SendEmailResponse> {
+  try {
+    const response = await axiosForBackend({
+      url: `/api/email/templates/${id}/test`,
+      method: 'POST',
+      data: to ? { to } : {},
+      headers: getAuthHeaders(),
+    });
+    return response.data;
+  } catch (error) {
+    logger.error(`模板测试发送失败 id=${id}`, error);
     throw error;
   }
 }

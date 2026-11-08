@@ -63,6 +63,8 @@ import { toast } from 'sonner';
 import { showConfirm } from '@lark-apaas/client-toolkit';
 import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
 import { searchIcd, loadIcd10, type IcdEntry } from '@client/src/data/icd-search';
+import { DiagnosisDialog } from '@client/src/components/selectors/DiagnosisDialog';
+import type { DiagnosisDialogItem } from '@client/src/components/selectors/DiagnosisDialog';
 
 /* ========= 配置常量 ========= */
 
@@ -1051,10 +1053,9 @@ export default function RichTextEditor({
 
   // 诊断气泡：已选诊断条目（结构化，便于多选/主诊断/删除操作）
   const [diagnosisItems, setDiagnosisItems] = useState<Array<{ name: string; code: string; isPrimary: boolean }>>([]);
-  // 诊断气泡：ICD 搜索结果
   const [icdSearchResults, setIcdSearchResults] = useState<IcdEntry[]>([]);
-  // 诊断气泡：防抖后的搜索关键词
   const [debouncedFieldSearchText, setDebouncedFieldSearchText] = useState('');
+  const [diagnosisDialogOpen, setDiagnosisDialogOpen] = useState(false);
   const formatBrushStyles = useRef<{
     color?: string;
     bgColor?: string;
@@ -4928,69 +4929,21 @@ export default function RichTextEditor({
 
           {/* 内容区 */}
           <div className="overflow-y-auto" style={{ maxHeight: '284px' }}>
-            {/* 诊断类：ICD 搜索 + 多选 + 主诊断 */}
+            {/* 诊断类：DiagnosisDialog 选择 + 已选列表 */}
             {activeFieldCategory === 'diagnosis' && !fieldManualInputMode && (
               <div className="flex flex-col" style={{ maxHeight: '280px' }}>
-                {/* 顶部搜索框 */}
-                <div className="p-3 pb-2 flex-shrink-0">
-                  <div className="relative">
-                    <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                    <Input
-                      placeholder="搜索诊断名称或ICD编码"
-                      value={fieldSearchText}
-                      onChange={(e) => setFieldSearchText(e.target.value)}
-                      className="pl-8 h-8 text-sm"
-                      autoFocus
-                    />
-                  </div>
+                <div className="p-3 flex-shrink-0">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="w-full h-8 text-sm"
+                    onClick={() => setDiagnosisDialogOpen(true)}
+                  >
+                    <Plus size={14} className="mr-1" />
+                    添加诊断
+                  </Button>
                 </div>
-                {/* 中间搜索结果列表 */}
-                <div className="px-3 flex-1 overflow-y-auto" style={{ maxHeight: '160px', minHeight: '60px' }}>
-                  {debouncedFieldSearchText.trim() && icdSearchResults.length === 0 ? (
-                    <div className="py-6 text-center text-sm text-slate-400">无匹配结果</div>
-                  ) : !debouncedFieldSearchText.trim() ? (
-                    <div className="py-4 text-center text-xs text-slate-400">输入关键词搜索诊断</div>
-                  ) : (
-                    <div className="border border-slate-200 rounded-md overflow-hidden">
-                      {icdSearchResults.slice(0, 20).map((item) => {
-                        const cleanCode = cleanIcdCode(item.code);
-                        const isSelected = diagnosisItems.some(
-                          (d) => d.name === item.name && cleanIcdCode(d.code) === cleanCode
-                        );
-                        return (
-                          <button
-                            key={item.key}
-                            type="button"
-                            className={`w-full grid grid-cols-[60px_1fr_20px] px-2 py-1.5 text-left text-sm hover:bg-blue-50 border-b border-slate-100 last:border-b-0 transition-colors items-center ${
-                              isSelected ? 'bg-blue-50 text-blue-700' : 'text-slate-700'
-                            }`}
-                            onClick={() => {
-                              if (isSelected) return;
-                              const newItem = { name: item.name, code: cleanCode, isPrimary: false };
-                              setDiagnosisItems((prev) => {
-                                const next = [...prev, newItem];
-                                // 第一条自动设为主诊断
-                                if (next.length === 1) {
-                                  next[0].isPrimary = true;
-                                }
-                                // 同步更新 activeFieldValue
-                                const text = formatDiagnosisItemsText(next);
-                                setActiveFieldValue(text);
-                                return next;
-                              });
-                            }}
-                          >
-                            <span className="font-mono text-xs text-slate-500 truncate">{cleanCode}</span>
-                            <span className="truncate">{item.name}</span>
-                            <span className="text-blue-600 text-sm text-center">{isSelected ? '✓' : ''}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-                {/* 底部已选诊断列表 */}
-                <div className="px-3 py-2 border-t border-slate-100 bg-slate-50 flex-shrink-0">
+                <div className="px-3 pb-3 flex-1 overflow-y-auto">
                   <div className="text-xs text-slate-500 mb-1.5 font-medium flex items-center justify-between">
                     <span>已选诊断（{diagnosisItems.length}）</span>
                     {diagnosisItems.length > 0 && (
@@ -5006,9 +4959,9 @@ export default function RichTextEditor({
                       </button>
                     )}
                   </div>
-                  <div className="space-y-1" style={{ maxHeight: '80px', overflowY: 'auto' }}>
+                  <div className="space-y-1">
                     {diagnosisItems.length === 0 ? (
-                      <div className="py-2 text-center text-xs text-slate-400">暂无已选诊断</div>
+                      <div className="py-4 text-center text-xs text-slate-400">暂无已选诊断</div>
                     ) : (
                       diagnosisItems.map((item, index) => (
                         <div
@@ -5027,7 +4980,6 @@ export default function RichTextEditor({
                               className="flex-shrink-0 text-slate-400 hover:text-amber-500 transition-colors"
                               onClick={() => {
                                 setDiagnosisItems((prev) => {
-                                  // 将选中的移到第一位并设为主诊断
                                   const target = prev[index];
                                   const others = prev.filter((_, i) => i !== index);
                                   const next = [{ ...target, isPrimary: true }, ...others.map((d) => ({ ...d, isPrimary: false }))];
@@ -5047,7 +4999,6 @@ export default function RichTextEditor({
                             onClick={() => {
                               setDiagnosisItems((prev) => {
                                 let next = prev.filter((_, i) => i !== index);
-                                // 删除后如果没有主诊断，第一条设为主诊断
                                 if (next.length > 0 && !next.some((d) => d.isPrimary)) {
                                   next = next.map((d, i) => ({ ...d, isPrimary: i === 0 }));
                                 }
@@ -5065,6 +5016,43 @@ export default function RichTextEditor({
                     )}
                   </div>
                 </div>
+                <DiagnosisDialog
+                  open={diagnosisDialogOpen}
+                  onOpenChange={setDiagnosisDialogOpen}
+                  multiple={true}
+                  value={diagnosisItems.map((item) => ({
+                    id: item.code ? `icd:${item.code}` : `name:${item.name}`,
+                    name: item.name,
+                    icd10: item.code || undefined,
+                    isParent: false,
+                  }))}
+                  onConfirm={(items: DiagnosisDialogItem[]) => {
+                    const oldPrimary = diagnosisItems.find((d) => d.isPrimary);
+                    const newItems = items.map((it) => ({
+                      name: it.name,
+                      code: it.icd10 || it.icd11 || '',
+                      isPrimary: false,
+                    }));
+                    if (oldPrimary && newItems.length > 0) {
+                      const primaryIdx = newItems.findIndex(
+                        (d) => d.name === oldPrimary.name && d.code === oldPrimary.code
+                      );
+                      if (primaryIdx >= 0) {
+                        const [primary] = newItems.splice(primaryIdx, 1);
+                        newItems.unshift({ ...primary, isPrimary: true });
+                      } else {
+                        newItems[0].isPrimary = true;
+                      }
+                    } else if (newItems.length > 0) {
+                      newItems[0].isPrimary = true;
+                    }
+                    setDiagnosisItems(newItems);
+                    setActiveFieldValue(formatDiagnosisItemsText(newItems));
+                    setDiagnosisDialogOpen(false);
+                  }}
+                  allowCustom={true}
+                  title="选择诊断"
+                />
               </div>
             )}
 

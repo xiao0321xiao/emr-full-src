@@ -1308,21 +1308,21 @@ const ClinicRecordPage = () => {
        })
        .filter((l) => l)
        .join('\n');
-      const auxExamScaleKeys = extractScaleKeysFromText(record.auxiliaryExam || '');
-      const treatmentScaleKeys = psychItem?.details
-        ? extractScaleKeysFromText(convertScaleDetailsToChinese(psychItem.details))
-        : [];
-      const allScaleKeys = Array.from(new Set([...treatmentScaleKeys, ...auxExamScaleKeys]));
+      // 打印预览：二维码 scales 优先用 record.auxiliaryExamScales（原始开具顺序），再 fallback 文本反解析
+      const recordWithScales = record as ClinicRecord & { auxiliaryExamScales?: string[] };
+      const printScaleKeys: string[] = recordWithScales.auxiliaryExamScales?.length
+        ? recordWithScales.auxiliaryExamScales
+        : extractScaleKeysFromText(record.auxiliaryExam || '');
       const allScalesCompleted =
-        allScaleKeys.length > 0 &&
-        allScaleKeys.filter((k) =>
+        printScaleKeys.length > 0 &&
+        printScaleKeys.filter((k) =>
           assessmentResults.some((r) => r.scaleKey?.toLowerCase() === k.toLowerCase()),
-        ).length === allScaleKeys.length;
+        ).length === printScaleKeys.length;
       let auxExamQrHtml = '';
-      if (auxExamScaleKeys.length > 0 && !qrCodeHtml && !allScalesCompleted) {
+      if (printScaleKeys.length > 0 && !qrCodeHtml && !allScalesCompleted) {
        // 诊疗意见处没有心理测评二维码时，辅助检查的量表二维码放到诊疗意见区
        const auxBatchUrl = resolveAppUrl(
-         `/clinic/assessment-task?scales=${auxExamScaleKeys.join(',')}`,
+         `/clinic/assessment-task?scales=${printScaleKeys.join(',')}`,
        );
         const auxQrSvg = renderToStaticMarkup(
           <QRCodeSVG value={auxBatchUrl} size={200} level="Q" includeMargin={false} />,

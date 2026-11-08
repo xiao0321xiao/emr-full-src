@@ -380,12 +380,12 @@ const PAGE_TITLE_MAP: Array<{ pattern: RegExp; title: string }> = [
   { pattern: /^\/admin\/records\//, title: '测评记录详情' },
   { pattern: /^\/admin\/tasks$/, title: '任务管理' },
   { pattern: /^\/admin\/settings$/, title: '系统设置' },
-  { pattern: /^\/admin\/email-settings$/, title: '邮件配置' },
-  { pattern: /^\/admin\/email\/config$/, title: '邮箱管理 - 邮件配置' },
-  { pattern: /^\/admin\/email\/rules$/, title: '邮箱管理 - 通知规则' },
-  { pattern: /^\/admin\/email\/templates$/, title: '邮箱管理 - 邮件模板' },
-  { pattern: /^\/admin\/email\/logs$/, title: '邮箱管理 - 发送记录' },
-  { pattern: /^\/admin\/email\/recipients$/, title: '邮箱管理 - 收件人管理' },
+  { pattern: /^\/hospital\/email-settings$/, title: '邮件配置' },
+  { pattern: /^\/hospital\/email\/config$/, title: '邮箱管理 - 邮件配置' },
+  { pattern: /^\/hospital\/email\/rules$/, title: '邮箱管理 - 通知规则' },
+  { pattern: /^\/hospital\/email\/templates$/, title: '邮箱管理 - 邮件模板' },
+  { pattern: /^\/hospital\/email\/logs$/, title: '邮箱管理 - 发送记录' },
+  { pattern: /^\/hospital\/email\/recipients$/, title: '邮箱管理 - 收件人管理' },
   { pattern: /^\/admin\/announcements$/, title: '公告管理' },
   { pattern: /^\/admin\/patients$/, title: '患者管理' },
   { pattern: /^\/admin\/clinic\/records$/, title: '门诊病历管理' },
@@ -628,12 +628,6 @@ const RoutesComponent = () => {
         <Route path="records" element={<AdminRecordsPage />} />
         <Route path="records/:id" element={<AdminReportPage />} />
         <Route path="settings" element={<AdminSettingsPage />} />
-        <Route path="email-settings" element={<AdminEmailSettingsPage />} />
-        <Route path="email/config" element={<AdminEmailConfigPage />} />
-        <Route path="email/rules" element={<AdminEmailRulesPage />} />
-        <Route path="email/templates" element={<AdminEmailTemplatesPage />} />
-        <Route path="email/logs" element={<AdminEmailLogsPage />} />
-        <Route path="email/recipients" element={<AdminEmailRecipientsPage />} />
         <Route path="announcements" element={<AdminAnnouncementsPage />} />
         <Route path="dashboard" element={<AdminDashboardPage />} />
         <Route path="tasks" element={<AdminTasksPage />} />
@@ -738,6 +732,12 @@ const RoutesComponent = () => {
         </Route>
         <Route path="hospital" element={<HisAuthGuard><Outlet /></HisAuthGuard>}>
           <Route index element={<HospitalNavPage />} />
+          <Route path="email-settings" element={<AdminEmailSettingsPage />} />
+          <Route path="email/config" element={<AdminEmailConfigPage />} />
+          <Route path="email/rules" element={<AdminEmailRulesPage />} />
+          <Route path="email/templates" element={<AdminEmailTemplatesPage />} />
+          <Route path="email/logs" element={<AdminEmailLogsPage />} />
+          <Route path="email/recipients" element={<AdminEmailRecipientsPage />} />
           <Route path="emr" element={<EmrLayout />}>
             <Route index element={<EmrDashboardPage />} />
             <Route path="dashboard" element={<EmrDashboardPage />} />

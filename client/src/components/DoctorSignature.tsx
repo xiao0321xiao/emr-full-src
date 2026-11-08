@@ -10,6 +10,7 @@ import { Search, PenLine, RotateCcw, X } from 'lucide-react';
 
 import type { Doctor } from '@client/src/data/doctors';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
+import { Image } from '@client/src/components/ui/image';
 
 // ========== 签名展示组件（统一入口，带 onError 楷体姓名兜底） ==========
 export interface DoctorSignatureDisplayProps {
@@ -65,7 +66,7 @@ export const DoctorSignatureDisplay: React.FC<DoctorSignatureDisplayProps> = ({
   }
 
   return (
-    <img
+    <Image
       src={sigUrl}
       alt={`${doctorName}签名`}
       className={className}
@@ -141,7 +142,7 @@ const SignatureContent: React.FC<{
         className="inline-flex items-center justify-center overflow-hidden"
         style={{ minWidth: '40px', minHeight: maxHeight, width: 'auto', maxWidth: '100%' }}
       >
-        <img
+        <Image
           src={url}
           alt={`${name}签名`}
           onError={handleError}
@@ -196,7 +197,7 @@ const SigImgWithFallback: React.FC<{ url: string; name: string; height: number }
     );
   }
   return (
-    <img
+    <Image
       src={url}
       alt={`${name}签名`}
       onError={() => setError(true)}

@@ -1064,6 +1064,7 @@ export default function DocFormPage() {
   const [viewStamped, setViewStamped] = useState(false);
   const [printLoading, setPrintLoading] = useState(false);
   const [exportImageLoading, setExportImageLoading] = useState(false);
+  const [exportTemplateLoading, setExportTemplateLoading] = useState(false);
   const a4ContentRef = useRef<HTMLDivElement>(null);
   const isMountedRef = useRef<boolean>(true);
   const exportAbortRef = useRef<{ cancelled: boolean } | null>(null);
@@ -3630,71 +3631,425 @@ export default function DocFormPage() {
       });
   };
 
-  const handleExportTemplate = () => {
-    // 构造空 formData（所有字段值为空字符串），导出空白 A4 模板
-    const emptyFormData: Record<string, string> = {};
-    for (const field of template.fields) {
-      emptyFormData[field.key] = '';
-    }
+  const handleExportTemplate = async () => {
+    if (exportTemplateLoading) return;
+    setExportTemplateLoading(true);
 
-    const exportContainer = document.createElement('div');
-    exportContainer.style.cssText = `
-      position: fixed;
-      left: -99999px;
-      top: 0;
-      width: 210mm;
-      font-family: "SimSun", "宋体", serif;
-      font-size: 14px;
-      line-height: 1.8;
-      color: #000;
-      background: #fff;
-      overflow: visible;
-    `;
-    exportContainer.innerHTML = buildViewDocumentHtml(
-      template,
-      emptyFormData,
-      '',
-      false,
-      hospitalName,
-      hospitalEnName,
-      isStampEnabled && stamped,
-      isStampEnabled ? new URL(hospitalStampImg, window.location.href).href : '',
-      firstCourseRecord,
-    );
-    document.body.appendChild(exportContainer);
+    const patientName = record?.patientName || String(record?.formData?.patientName || '') || '患者';
+    const dateStr = new Date().toISOString().slice(0, 10);
+    const baseName = `${template.name}_${patientName}_${dateStr}`;
 
-    const abortToken = { cancelled: false };
-    exportAbortRef.current = abortToken;
+    try {
+      // ========== 1. 生成并下载 PDF ==========
+      await (async () => {
+        // 富文本模式：直接对已渲染的 .paper-page DOM 截图转 PDF
+        if (useRichMode && richHtml) {
+          const scopeSelector = showViewDialog
+            ? '#docform-view-dialog .paper-page'
+            : '#docform-editor-root .paper-page';
+          const pageEls: HTMLElement[] = Array.from(document.querySelectorAll(scopeSelector));
 
-    import('@client/src/utils/export-a4-image')
-      .then(({ exportA4PagedImages }) => {
-        if (abortToken.cancelled) {
-          if (exportContainer.parentNode) {
-            document.body.removeChild(exportContainer);
+          if (pageEls.length === 0) {
+            throw new Error('未找到可导出的页面内容');
           }
-          return;
-        }
-        exportA4PagedImages(exportContainer, {
-          fileName: `${template.name}-模板`,
-        })
-          .catch(() => {})
-          .finally(() => {
+
+          // 临时清除父容器 transform，避免截图变形
+          const scaleParents: HTMLElement[] = [];
+          let cur: HTMLElement | null = pageEls[0].parentElement;
+          while (cur && cur !== document.body) {
+            const cs = getComputedStyle(cur);
+            const tf = cs.transform;
+            if (tf && tf !== 'none' && tf.startsWith('matrix(')) {
+              scaleParents.push(cur);
+            }
+            cur = cur.parentElement;
+          }
+          const origStyles = scaleParents.map((el) => el.getAttribute('style') || '');
+          const restoreScale = (): void => {
+            scaleParents.forEach((el, i) => {
+              if (origStyles[i]) {
+                el.setAttribute('style', origStyles[i]);
+              } else {
+                el.removeAttribute('style');
+              }
+            });
+          };
+          scaleParents.forEach((el) => {
+            el.style.setProperty('transform', 'none', 'important');
+          });
+
+          // 添加打印清理类
+          const cleanParents: HTMLElement[] = [];
+          pageEls.forEach((el) => {
+            const paper = el.closest('.paper-page, .a4-paper');
+            if (paper) {
+              paper.classList.add('print-clean-mode');
+              cleanParents.push(paper as HTMLElement);
+            }
+          });
+
+          try {
+            const { default: h2c } = await import('html2canvas');
+            const { default: jsPDF } = await import('jspdf');
+
+            if (document.fonts) {
+              try { await document.fonts.ready; } catch { /* ignore */ }
+            }
+            await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+            await new Promise<void>((resolve) => setTimeout(resolve, 200));
+
+            const pdf = new jsPDF({
+              orientation: 'portrait',
+              unit: 'mm',
+              format: 'a4',
+            });
+
+            const pageWidthMm = 210;
+            const pageHeightMm = 297;
+
+            for (let i = 0; i < pageEls.length; i++) {
+              const canvas = await h2c(pageEls[i], {
+                scale: 2,
+                useCORS: true,
+                allowTaint: true,
+                backgroundColor: '#ffffff',
+                logging: false,
+              });
+
+              const imgData = canvas.toDataURL('image/jpeg', 0.92);
+
+              if (i > 0) {
+                pdf.addPage();
+              }
+              pdf.addImage(imgData, 'JPEG', 0, 0, pageWidthMm, pageHeightMm);
+            }
+
+            pdf.save(`${baseName}.pdf`);
+          } finally {
+            cleanParents.forEach((el) => el.classList.remove('print-clean-mode'));
+            restoreScale();
+          }
+        } else {
+          // 表单模式：构建离屏容器，用 buildViewDocumentHtml 生成 HTML 后转 PDF
+          const formData = record?.formData as Record<string, string | string[]> || {};
+          const exportContainer = document.createElement('div');
+          exportContainer.style.cssText = `
+            position: fixed;
+            left: -99999px;
+            top: 0;
+            width: 210mm;
+            font-family: "SimSun", "宋体", serif;
+            font-size: 14px;
+            line-height: 1.8;
+            color: #000;
+            background: #fff;
+            overflow: visible;
+          `;
+          exportContainer.innerHTML = buildViewDocumentHtml(
+            template,
+            formData,
+            record?.doctorName || '',
+            record?.doctorSigned || false,
+            hospitalName,
+            hospitalEnName,
+            isStampEnabled && stamped,
+            isStampEnabled ? new URL(hospitalStampImg, window.location.href).href : '',
+            firstCourseRecord,
+          );
+          document.body.appendChild(exportContainer);
+
+          try {
+            const { exportA4PagedCanvases } = await import('@client/src/utils/export-a4-image');
+            const { default: jsPDF } = await import('jspdf');
+
+            const canvases = await exportA4PagedCanvases(exportContainer);
+
+            const pdf = new jsPDF({
+              orientation: 'portrait',
+              unit: 'mm',
+              format: 'a4',
+            });
+
+            const pageWidthMm = 210;
+            const pageHeightMm = 297;
+
+            for (let i = 0; i < canvases.length; i++) {
+              const imgData = canvases[i].toDataURL('image/jpeg', 0.92);
+              if (i > 0) {
+                pdf.addPage();
+              }
+              pdf.addImage(imgData, 'JPEG', 0, 0, pageWidthMm, pageHeightMm);
+            }
+
+            pdf.save(`${baseName}.pdf`);
+          } finally {
             if (exportContainer.parentNode) {
               document.body.removeChild(exportContainer);
             }
-            if (exportAbortRef.current === abortToken) {
-              exportAbortRef.current = null;
+          }
+        }
+      })();
+
+      // ========== 2. 等待 500ms 后生成并下载 DOCX ==========
+      await new Promise<void>((resolve) => setTimeout(resolve, 500));
+
+      await (async () => {
+        const docxModule = await import('docx');
+        const { saveAs } = await import('file-saver');
+        const {
+          Document,
+          Packer,
+          Paragraph,
+          TextRun,
+          HeadingLevel,
+          AlignmentType,
+          Table,
+          TableRow,
+          TableCell,
+          WidthType,
+          BorderStyle,
+        } = docxModule;
+
+        const formData = record?.formData as Record<string, unknown> || {};
+        const fd = formData as Record<string, string | string[] | undefined>;
+
+        const children = [];
+
+        // 医院名（页眉效果，用顶部段落模拟）
+        children.push(
+          new Paragraph({
+            alignment: AlignmentType.CENTER,
+            children: [
+              new TextRun({
+                text: hospitalName,
+                size: 32, // 16pt
+                bold: true,
+              }),
+            ],
+          }),
+        );
+        children.push(new Paragraph({ text: '', spacing: { after: 100 } }));
+
+        // 文书标题
+        children.push(
+          new Paragraph({
+            alignment: AlignmentType.CENTER,
+            heading: HeadingLevel.HEADING_1,
+            children: [
+              new TextRun({
+                text: template.name,
+                size: 36, // 18pt
+                bold: true,
+              }),
+            ],
+            spacing: { after: 200 },
+          }),
+        );
+        children.push(new Paragraph({ text: '', spacing: { after: 200 } }));
+
+        // 患者信息行（用表格两列布局）
+        const patientFields = [
+          { key: 'patientName', label: '姓名' },
+          { key: 'gender', label: '性别' },
+          { key: 'age', label: '年龄' },
+          { key: 'department', label: '科室' },
+          { key: 'bedNo', label: '床号' },
+          { key: 'inpatientNo', label: '住院号' },
+          { key: 'patientNo', label: '病历号' },
+          { key: 'outpatientNo', label: '门诊号' },
+        ];
+
+        const patientCells = [];
+        for (const pf of patientFields) {
+          const val = fd[pf.key];
+          if (val !== undefined && val !== null && String(val).trim() !== '') {
+            patientCells.push(
+              new TableCell({
+                width: { size: 50, type: WidthType.PERCENTAGE },
+                children: [
+                  new Paragraph({
+                    children: [
+                      new TextRun({ text: `${pf.label}：`, bold: true, size: 24 }),
+                      new TextRun({ text: String(val), size: 24 }),
+                    ],
+                  }),
+                ],
+              }),
+            );
+          }
+        }
+
+        if (patientCells.length > 0) {
+          // 每行两格
+          const rows = [];
+          for (let i = 0; i < patientCells.length; i += 2) {
+            const rowCells = [patientCells[i]];
+            if (patientCells[i + 1]) {
+              rowCells.push(patientCells[i + 1]);
+            } else {
+              rowCells.push(new TableCell({ width: { size: 50, type: WidthType.PERCENTAGE }, children: [new Paragraph('')] }));
             }
-          });
-      })
-      .catch(() => {
-        if (exportContainer.parentNode) {
-          document.body.removeChild(exportContainer);
+            rows.push(new TableRow({ children: rowCells }));
+          }
+          children.push(
+            new Table({
+              rows,
+              width: { size: 100, type: WidthType.PERCENTAGE },
+            }),
+          );
+          children.push(new Paragraph({ text: '', spacing: { after: 200 } }));
         }
-        if (exportAbortRef.current === abortToken) {
-          exportAbortRef.current = null;
+
+        // 正文：遍历 template.fields
+        children.push(
+          new Paragraph({
+            children: [
+              new TextRun({ text: '———————— 正文 ————————', bold: true, size: 28 }),
+            ],
+            alignment: AlignmentType.CENTER,
+            spacing: { before: 100, after: 200 },
+          }),
+        );
+
+        for (const field of template.fields) {
+          const key = field.key;
+          const label = field.label;
+          const type = field.type;
+          let rawVal = fd[key];
+          if (rawVal === undefined || rawVal === null) {
+            rawVal = '';
+          }
+          const val = Array.isArray(rawVal) ? rawVal.join('、') : String(rawVal);
+
+          // 跳过纯患者信息字段（已在上方表格展示）
+          if (['patientName', 'gender', 'age', 'department', 'bedNo', 'inpatientNo', 'patientNo', 'outpatientNo'].includes(key)) {
+            continue;
+          }
+          // 跳过富文本内容字段、隐藏字段
+          if (key === 'richContent' || key === 'doctorName' || key === 'issueDate' || key === 'visitDate') {
+            continue;
+          }
+
+          if (type === 'textarea') {
+            // 多行文本：label 加粗一行 + 内容换行
+            children.push(
+              new Paragraph({
+                children: [
+                  new TextRun({ text: label, bold: true, size: 24 }),
+                ],
+                spacing: { before: 100, after: 60 },
+              }),
+            );
+            if (val) {
+              const lines = val.split(/\n/);
+              for (const line of lines) {
+                children.push(
+                  new Paragraph({
+                    children: [
+                      new TextRun({ text: line || ' ', size: 24 }),
+                    ],
+                    spacing: { line: 360 },
+                  }),
+                );
+              }
+            } else {
+              children.push(
+                new Paragraph({
+                  children: [new TextRun({ text: ' ', size: 24 })],
+                }),
+              );
+            }
+          } else {
+            // 单行类型：label + value 同一行
+            children.push(
+              new Paragraph({
+                children: [
+                  new TextRun({ text: `${label}：`, bold: true, size: 24 }),
+                  new TextRun({ text: val || ' ', size: 24 }),
+                ],
+                spacing: { before: 80, after: 80 },
+              }),
+            );
+          }
         }
-      });
+
+        // 富文本模式下：附加富文本内容
+        if (useRichMode && richHtml) {
+          children.push(
+            new Paragraph({
+              children: [
+                new TextRun({ text: '———————— 详细内容 ————————', bold: true, size: 28 }),
+              ],
+              alignment: AlignmentType.CENTER,
+              spacing: { before: 200, after: 200 },
+            }),
+          );
+          // 简单处理：用 div 提取纯文本，按段落分割
+          const tmp = document.createElement('div');
+          tmp.innerHTML = richHtml;
+          const plainText = tmp.textContent || tmp.innerText || '';
+          const paragraphs = plainText.split(/\n+/).filter((p) => p.trim().length > 0);
+          for (const p of paragraphs) {
+            children.push(
+              new Paragraph({
+                children: [new TextRun({ text: p, size: 24 })],
+                spacing: { line: 360, after: 100 },
+              }),
+            );
+          }
+        }
+
+        // 签名区：底部右侧
+        children.push(new Paragraph({ text: '', spacing: { before: 400, after: 200 } }));
+        children.push(
+          new Paragraph({
+            alignment: AlignmentType.RIGHT,
+            children: [
+              new TextRun({ text: '医师签名：______________', size: 24 }),
+            ],
+            spacing: { after: 100 },
+          }),
+        );
+        children.push(
+          new Paragraph({
+            alignment: AlignmentType.RIGHT,
+            children: [
+              new TextRun({ text: `日期：${new Date().toISOString().slice(0, 10)}`, size: 24 }),
+            ],
+          }),
+        );
+
+        const doc = new Document({
+          sections: [
+            {
+              properties: {
+                page: {
+                  margin: {
+                    top: 1134, // 2cm
+                    right: 1134,
+                    bottom: 1134,
+                    left: 1134,
+                  },
+                },
+              },
+              children,
+            },
+          ],
+        });
+
+        const blob = await Packer.toBlob(doc);
+        saveAs(blob, `${baseName}.docx`);
+      })();
+
+      toast.success('导出成功：PDF 和 DOCX 文件已下载');
+    } catch (err: unknown) {
+      logger.error('导出模板失败', err);
+      toast.error('导出失败，请稍后重试');
+    } finally {
+      if (isMountedRef.current) {
+        setExportTemplateLoading(false);
+      }
+    }
   };
 
   if (!template) {
@@ -3879,9 +4234,9 @@ export default function DocFormPage() {
             <ImageIcon size={14} />
             {exportImageLoading ? '处理中...' : '导出图片'}
           </Button>
-          <Button variant="outline" size="sm" onClick={handleExportTemplate} className="gap-1">
+          <Button variant="outline" size="sm" onClick={handleExportTemplate} className="gap-1" disabled={exportTemplateLoading}>
             <FileText size={14} />
-            导出模板
+            {exportTemplateLoading ? '导出中...' : '导出模板'}
           </Button>
           <Button size="sm" onClick={() => handleSave('saved')} className="gap-1">
             <Save size={14} />

@@ -16,6 +16,62 @@ export interface AuxExamCategory {
   items: AuxExamItem[];
 }
 
+export interface AuxExamCombo {
+  id: string;
+  name: string;
+  category: string;
+  itemIds: string[];
+}
+
+/**
+ * 常用辅助检查组合
+ * itemIds 对应 EXAM_ITEMS 中的项目 id（即开单弹窗中使用的 id）
+ */
+export const AUX_EXAM_COMBOS: AuxExamCombo[] = [
+  {
+    id: 'combo-abdomen-us',
+    name: '腹部联合超声',
+    category: '超声科',
+    itemIds: ['us_001', 'us_002'],
+  },
+  {
+    id: 'combo-thyroid-neck-us',
+    name: '甲状腺颈部超声',
+    category: '超声科',
+    itemIds: ['us_455', 'us_466'],
+  },
+  {
+    id: 'combo-cardiovascular',
+    name: '心血管检查',
+    category: '功能科',
+    itemIds: ['func_117', 'us_005'],
+  },
+  {
+    id: 'combo-digestive',
+    name: '消化系统检查',
+    category: '检验科',
+    itemIds: ['lab_1428', 'us_001'],
+  },
+  {
+    id: 'combo-gynecology',
+    name: '妇科检查',
+    category: '超声科',
+    itemIds: ['us_233', 'lab_1343'],
+  },
+  {
+    id: 'combo-preoperative',
+    name: '术前常规检查',
+    category: '检验科',
+    itemIds: ['lab_1847', 'lab_1428', 'rad_001', 'func_117'],
+  },
+  {
+    id: 'combo-routine-physical',
+    name: '基础体检套餐',
+    category: '检验科',
+    itemIds: ['lab_1847', 'lab_2024', 'lab_1428', 'rad_001', 'func_117', 'us_001'],
+  },
+];
+
 export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
   {
     key: 'lab',

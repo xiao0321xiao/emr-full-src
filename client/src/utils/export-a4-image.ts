@@ -1125,11 +1125,11 @@ export const paginateByLines = (
   return resultPages;
 };
 
-export async function exportA4PagedImages(
+export async function exportA4PagedCanvases(
   node: HTMLElement,
   options: ExportA4ImageOptions = {},
-): Promise<void> {
-  const { fileName = '导出图片', onProgress } = options;
+): Promise<HTMLCanvasElement[]> {
+  const { onProgress } = options;
 
   const parentNode = node.parentNode;
   const nextSibling = node.nextSibling;
@@ -1137,14 +1137,9 @@ export async function exportA4PagedImages(
 
   const overlay = document.createElement('div');
   overlay.style.cssText = 'position:fixed;inset:0;background:#fff;z-index:99999;display:flex;align-items:flex-start;justify-content:center;overflow:auto;';
-  const loadingText = document.createElement('div');
-  loadingText.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);font-size:14px;color:#4a5568;z-index:100000;';
-  loadingText.textContent = '正在生成图片...';
   document.body.appendChild(overlay);
-  document.body.appendChild(loadingText);
 
   const setProgress = (text: string): void => {
-    loadingText.textContent = text;
     if (onProgress) onProgress(text);
   };
 
@@ -1162,13 +1157,11 @@ export async function exportA4PagedImages(
       node.removeAttribute('style');
     }
     if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
-    if (loadingText.parentNode) loadingText.parentNode.removeChild(loadingText);
   };
 
   try {
     overlay.appendChild(node);
 
-    // 统一设置 A4 宽度 + 强制可见
     node.style.setProperty('display', 'block', 'important');
     node.style.setProperty('position', 'relative', 'important');
     node.style.setProperty('visibility', 'visible', 'important');
@@ -1187,9 +1180,6 @@ export async function exportA4PagedImages(
     node.style.setProperty('margin', '0', 'important');
     node.style.setProperty('max-width', 'none', 'important');
 
-    // 统一页边距
-    // 对于带 data-no-export-padding 的节点（手术记录/住院证等），
-    // 也使用统一的标准页边距，保证所有导出文档页边距一致。
     node.style.setProperty(
       'padding',
       `${PAGE_PADDING_TOP_MM}mm ${PAGE_PADDING_SIDE_MM}mm ${PAGE_PADDING_BOTTOM_MM}mm ${PAGE_PADDING_SIDE_MM}mm`,
@@ -1237,19 +1227,15 @@ export async function exportA4PagedImages(
       },
     };
 
-    // 读取实际的 padding 值（px）
     const cs = getComputedStyle(node);
     const paddingTopPx = parseFloat(cs.paddingTop);
     const paddingBottomPx = parseFloat(cs.paddingBottom);
     const paddingSidePx = parseFloat(cs.paddingLeft);
 
-    // A4 比例下的总页高
     const pageHeightPx = width * (PAGE_HEIGHT_MM / PAGE_WIDTH_MM);
 
     setProgress('正在排版分页...');
 
-    // 按行分页：将内容拆成最小不可分割单元（文本行/标题/表格行等），
-    // 逐单元累积高度填页，单元间断页，绝不劈行劈字
     const pages = paginateByLines(
       node,
       paddingTopPx,
@@ -1262,7 +1248,6 @@ export async function exportA4PagedImages(
       throw new Error('排版后无内容可导出');
     }
 
-    // 把所有页面放进离屏容器（设置 A4 高度，保证比例一致）
     const pageStage = document.createElement('div');
     pageStage.style.cssText = 'position:fixed;left:-99999px;top:0;display:flex;flex-direction:column;gap:20px;background:#fff;';
     for (const page of pages) {
@@ -1274,29 +1259,60 @@ export async function exportA4PagedImages(
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
     const totalPages = pages.length;
+    const canvases: HTMLCanvasElement[] = [];
 
     for (let pageIdx = 0; pageIdx < totalPages; pageIdx += 1) {
       setProgress(`正在生成第 ${pageIdx + 1} / ${totalPages} 页...`);
 
       const pageDataUrl = await renderPageToPng(pages[pageIdx], pngOptions);
 
-      const pageNum = pageIdx + 1;
-      const pageFileName = totalPages > 1
-        ? `${fileName}_第${pageNum}页.png`
-        : `${fileName}.png`;
-      downloadDataUrl(pageDataUrl, pageFileName);
+      // 把 dataURL 转成 canvas
+      const canvas = document.createElement('canvas');
+      const img = new Image();
+      await new Promise<void>((resolve, reject) => {
+        img.onload = () => resolve();
+        img.onerror = () => reject(new Error('图片加载失败'));
+        img.src = pageDataUrl;
+      });
+      canvas.width = img.width;
+      canvas.height = img.height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('无法获取 canvas 2d context');
+      ctx.drawImage(img, 0, 0);
+      canvases.push(canvas);
 
       if (pageIdx < totalPages - 1) {
         await new Promise<void>((resolve) => setTimeout(resolve, 100));
       }
     }
 
-    setProgress('导出完成');
-    toast.success(`导出图片成功（共 ${totalPages} 页）`);
-    await new Promise<void>((resolve) => setTimeout(resolve, 300));
+    return canvases;
   } finally {
     restore();
   }
+}
+
+export async function exportA4PagedImages(
+  node: HTMLElement,
+  options: ExportA4ImageOptions = {},
+): Promise<void> {
+  const { fileName = '导出图片', onProgress } = options;
+
+  const canvases = await exportA4PagedCanvases(node, { onProgress });
+  const totalPages = canvases.length;
+
+  for (let pageIdx = 0; pageIdx < totalPages; pageIdx += 1) {
+    const canvas = canvases[pageIdx];
+    const pageDataUrl = canvas.toDataURL('image/png');
+    const pageNum = pageIdx + 1;
+    const pageFileName = totalPages > 1
+      ? `${fileName}_第${pageNum}页.png`
+      : `${fileName}.png`;
+    downloadDataUrl(pageDataUrl, pageFileName);
+  }
+
+  toast.success(`导出图片成功（共 ${totalPages} 页）`);
+  await new Promise<void>((resolve) => setTimeout(resolve, 300));
 }
 
 export function exportSelectorAsImage(

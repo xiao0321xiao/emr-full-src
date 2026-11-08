@@ -16,19 +16,12 @@
   align-items: flex-end;
   gap: 4px;
   line-height: 1.4;
-  min-height: 48px;
   box-sizing: border-box;
-}
-
-.sig-sign-row .sig-value,
-.sig-date-row .sig-value {
-  width: 100% !important;
-  flex: 1;
-  min-width: 0;
 }
 
 .sig-label {
   flex-shrink: 0;
+  align-self: flex-end;
   text-align: right;
   white-space: nowrap;
   padding-bottom: 2px;
@@ -40,17 +33,19 @@
   align-items: center;
   justify-content: center;
   padding-bottom: 2px;
-  height: 48px;
   box-sizing: border-box;
+}
+
+.sig-sign-row .sig-value {
+  border-bottom: none;
+  height: auto;
+  min-height: 36px;
+  align-items: flex-end;
 }
 
 .sig-date-row .sig-value {
   border-bottom: 1px solid #1e293b;
   height: 36px;
-}
-
-.sig-sign-row .sig-value {
-  border-bottom: none;
 }
 
 .sig-text {
