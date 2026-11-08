@@ -477,7 +477,10 @@ export interface UserRegisterRequest {
    password: string;
    phone: string;
    email: string;
- }
+   role?: string[];
+   name?: string;
+   department?: string;
+  }
  
  export interface UserRegisterResponse {
    userId: string;
