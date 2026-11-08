@@ -28,7 +28,6 @@ import {
   RadioGroupItem,
 } from '@client/src/components/ui/radio-group';
 import { Label } from '@client/src/components/ui/label';
-import SignatureSelect from '@client/src/components/SignatureSelect';
 import SignatureBlock from '@client/src/components/SignatureBlock';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import PatientSearchBar from '@client/src/components/PatientSearchBar';
@@ -51,8 +50,13 @@ import {
   exportImageFromDom,
 } from '@client/src/utils/print-pipeline';
 import { logger } from '@lark-apaas/client-toolkit/logger';
-import SearchableSelect from '@client/src/components/SearchableSelect';
-import { getIcd10Entries, type IcdEntry } from '@client/src/data/icd-search';
+import {
+  DiagnosisSelectField,
+} from '@client/src/components/selectors/DiagnosisSelectField';
+import type { DiagnosisDialogItem } from '@client/src/components/selectors/DiagnosisDialog';
+import { DateTimePicker } from '@client/src/components/ui/date-time-picker';
+import DoctorSelect from '@client/src/components/selectors/DoctorSelect';
+import type { Doctor } from '@client/src/data/doctors';
 import {
   Select,
   SelectTrigger,
@@ -82,7 +86,7 @@ interface CriticalData {
   bedNo: string;
   patientNo: string;
   severity: 'mild' | 'serious' | 'critical';
-  diagnosis: string;
+  diagnosis: DiagnosisDialogItem[];
   vitalSigns: VitalSigns;
   condition: string;
   measures: string;
@@ -94,6 +98,8 @@ interface CriticalData {
   contactPhone: string;
   known: string;
   doctorName: string;
+  doctorId: string;
+  doctorDept: string;
   doctorSigned: boolean;
   noticeTime: string;
 }
@@ -126,7 +132,7 @@ export default function ConsentCriticalPage() {
     bedNo: '',
     patientNo: '',
     severity: 'critical',
-    diagnosis: '',
+    diagnosis: [],
     vitalSigns: {
       temperature: '',
       pulse: '',
@@ -144,6 +150,8 @@ export default function ConsentCriticalPage() {
     contactPhone: '',
     known: '',
     doctorName: '',
+    doctorId: '',
+    doctorDept: '',
     doctorSigned: false,
     noticeTime: '',
   };
@@ -167,6 +175,13 @@ export default function ConsentCriticalPage() {
         if (!migrated.familyName && migrated.familySignature) {
           migrated.familyName = migrated.familySignature;
         }
+        if (typeof migrated.diagnosis === 'string') {
+          const lines = migrated.diagnosis.split('\n').filter((l: string) => l.trim());
+          migrated.diagnosis = lines.map((line: string, i: number) => {
+            const name = line.replace(/^\d+\.\s*/, '').trim();
+            return { id: `legacy-${i}-${name}`, name };
+          });
+        }
         return migrated;
       }
     } catch {
@@ -175,34 +190,17 @@ export default function ConsentCriticalPage() {
     return initialState;
   });
 
-  // 诊断 ICD 搜索下拉
-  interface DiagnosisOption {
-    key: string;
-    name: string;
-    code: string;
-  }
-
-  const parseDiagnosisItems = (str: string): DiagnosisOption[] => {
-    if (!str || !str.trim()) return [];
-    const lines = str.split('\n').filter((line: string) => line.trim());
-    return lines.map((line: string, i: number) => {
-      const name = line.replace(/^\d+\.\s*/, '').trim();
-      return { key: `init-${i}-${name}`, name, code: '' };
-    });
+  const handleDiagnosisChange = (items: DiagnosisDialogItem[]) => {
+    updateField('diagnosis', items);
   };
 
-  const formatDiagnosisStr = (items: DiagnosisOption[]): string => {
+  const formatDiagnosisDisplay = (items: DiagnosisDialogItem[]): string => {
     if (!items || items.length === 0) return '';
-    return items.map((it: DiagnosisOption, i: number) => `${i + 1}. ${it.name}`).join('\n');
+    return items.map((it: DiagnosisDialogItem, i: number) => {
+      const icd = it.icd10 ? `（${it.icd10}）` : '';
+      return `${i + 1}. ${it.name}${icd}`;
+    }).join('\n');
   };
-
-  const [diagnosisItems, setDiagnosisItems] = useState<DiagnosisOption[]>(() =>
-    parseDiagnosisItems('')
-  );
-
-  const allDiagnosisOptions: DiagnosisOption[] = getIcd10Entries().map(
-    (entry: IcdEntry) => ({ key: entry.key, name: entry.name, code: entry.code })
-  );
 
 
   useEffect(() => {
@@ -227,11 +225,17 @@ export default function ConsentCriticalPage() {
     department: form.department,
     ward: form.ward,
     bedNo: form.bedNo,
-    diagnosis: form.diagnosis,
+    diagnosis: formatDiagnosisDisplay(form.diagnosis),
   } : null;
 
   const handlePatientSelect = (p: PatientInfo) => {
-    const diagItems = p.diagnosis ? parseDiagnosisItems(p.diagnosis) : [];
+    const diagStr = p.diagnosis || '';
+    const diagItems: DiagnosisDialogItem[] = diagStr
+      ? diagStr.split('\n').filter((l: string) => l.trim()).map((line: string, i: number) => {
+          const name = line.replace(/^\d+\.\s*/, '').trim();
+          return { id: `pt-${i}-${name}`, name };
+        })
+      : [];
     setForm((prev) => ({
       ...prev,
       selectedPatientId: p.id,
@@ -242,9 +246,8 @@ export default function ConsentCriticalPage() {
       ward: p.ward || '',
       bedNo: p.bedNo || '',
       patientNo: p.inpatientNo || p.outpatientNo || '',
-      diagnosis: p.diagnosis || '',
+      diagnosis: diagItems,
     }));
-    setDiagnosisItems(diagItems);
   };
 
   const SEVERITY_LABEL: Record<CriticalData['severity'], string> = {
@@ -304,7 +307,7 @@ export default function ConsentCriticalPage() {
       </div>
 
       <div style="margin:8px 0;font-family:'SimSun','宋体',serif;">
-        <span style="font-family:'SimHei','黑体',sans-serif;font-weight:bold;">主要诊断：</span>${d.diagnosis || '—'}
+        <span style="font-family:'SimHei','黑体',sans-serif;font-weight:bold;">主要诊断：</span>${formatDiagnosisDisplay(d.diagnosis).replace(/\n/g, '<br/>') || '—'}
       </div>
 
       ${buildSectionTitleCnHtml('目前生命体征', 2)}
@@ -364,7 +367,7 @@ export default function ConsentCriticalPage() {
       </div>
 
       <div style="margin-top:16px;text-align:right;font-family:'SimSun','宋体',serif;font-size:13px;">
-        通知时间：${d.noticeTime || ''}
+        通知时间：${d.noticeTime ? d.noticeTime.replace('T', ' ') : ''}
       </div>
     `;
 
@@ -382,7 +385,7 @@ export default function ConsentCriticalPage() {
       bedNo: '',
       patientNo: '',
       severity: 'critical',
-      diagnosis: '',
+      diagnosis: [],
       vitalSigns: {
         temperature: '',
         pulse: '',
@@ -400,6 +403,8 @@ export default function ConsentCriticalPage() {
       contactPhone: '',
       known: '',
       doctorName: '',
+      doctorId: '',
+      doctorDept: '',
       doctorSigned: false,
       noticeTime: '',
     };
@@ -442,14 +447,6 @@ export default function ConsentCriticalPage() {
     toast.success('通知书已送达并签字');
   };
 
-  const handleDoctorSelect = (person: { id: string; name: string; title: string; department: string }) => {
-    setForm((prev) => ({
-      ...prev,
-      doctorName: person.name,
-      doctorSigned: true,
-      noticeTime: new Date().toLocaleString('zh-CN', { hour12: false }),
-    }));
-  };
 
   // 段落式可编辑：保存内容
   const handleConditionBlur = (e: React.FocusEvent<HTMLDivElement>) => {
@@ -595,7 +592,7 @@ export default function ConsentCriticalPage() {
           </div>
           <div className="info-row" style={{ display: 'flex', justifyContent: 'flex-start', alignItems: 'center', width: '100%', lineHeight: '1.7', gap: '24px', marginTop: '2px', flexWrap: 'wrap' }}>
             <span className="info-item" style={{ whiteSpace: 'nowrap' }}>{getPatientNoLabel(form.patientNo)}：{form.patientNo || EMPTY_UNDERLINE}</span>
-            <span className="info-item" style={{ whiteSpace: 'nowrap' }}>诊断：{form.diagnosis || EMPTY_UNDERLINE}</span>
+            <span className="info-item" style={{ whiteSpace: 'nowrap' }}>诊断：{formatDiagnosisDisplay(form.diagnosis).split('\n')[0] || EMPTY_UNDERLINE}</span>
           </div>
         </div>
 
@@ -627,32 +624,11 @@ export default function ConsentCriticalPage() {
         <div className="mb-4 text-left">
           <BilingualTitle level={2} cn="诊断" en={getSectionEn('诊断')} />
           <div className="print:hidden">
-            <SearchableSelect<DiagnosisOption>
-              items={allDiagnosisOptions}
-              value={diagnosisItems.map((it: DiagnosisOption) => it.key)}
-              onChange={(items) => {
-                const arr = Array.isArray(items) ? items : [items];
-                setDiagnosisItems(arr);
-                updateField('diagnosis', formatDiagnosisStr(arr));
-              }}
-              searchKeys={['name', 'code']}
-              labelKey="name"
-              valueKey="key"
-              subLabelKey="code"
-              placeholder="搜索诊断名称或ICD编码，如：高血压、I10"
-              multiple
-              allowCreate
-              onCreate={(kw: string) => {
-                const newItem: DiagnosisOption = {
-                  key: `custom-${Date.now()}`,
-                  name: kw,
-                  code: '',
-                };
-                const newItems = [...diagnosisItems, newItem];
-                setDiagnosisItems(newItems);
-                updateField('diagnosis', formatDiagnosisStr(newItems));
-              }}
-              createText={(kw: string) => `添加自定义诊断："${kw}"`}
+            <DiagnosisSelectField
+              value={form.diagnosis}
+              onChange={handleDiagnosisChange}
+              placeholder="点击选择主要诊断（支持ICD编码搜索）"
+              allowCustom
             />
           </div>
           <div
@@ -663,7 +639,7 @@ export default function ConsentCriticalPage() {
               lineHeight: '1.8',
             }}
           >
-            {form.diagnosis || EMPTY_UNDERLINE}
+            {formatDiagnosisDisplay(form.diagnosis) || EMPTY_UNDERLINE}
           </div>
         </div>
 
@@ -880,24 +856,29 @@ export default function ConsentCriticalPage() {
               </div>
               <div className="flex items-center gap-2">
                 <span className="text-slate-500 flex-shrink-0 w-20">通知时间：</span>
-                <Input
+                <DateTimePicker
                   value={form.noticeTime}
-                  onChange={(e) => updateField('noticeTime', e.target.value)}
-                  placeholder="如：2025-01-01 10:30:00"
-                  className="h-8 text-sm"
+                  onChange={(val) => updateField('noticeTime', val)}
+                  placeholder="选择通知时间"
+                  size="sm"
+                  className="w-48"
                 />
               </div>
             </div>
             <div className="mt-3 pt-3 border-t border-dashed border-slate-300">
-              <SignatureSelect
-                role="doctor"
+              <div className="text-sm text-slate-500 mb-2">告知医师（医师库）</div>
+              <DoctorSelect
                 value={form.doctorName}
-                editable
-                variant="text"
-                onSelect={handleDoctorSelect}
-                onRevoke={() => updateField('doctorSigned', false)}
-                label="告知医师签名（医师库）"
-                width={140}
+                onChange={(doc: Doctor) => {
+                  setForm((prev) => ({
+                    ...prev,
+                    doctorName: doc.name,
+                    doctorId: doc.id,
+                    doctorDept: doc.department || '',
+                    doctorSigned: !!doc.hasSignature,
+                  }));
+                }}
+                placeholder="搜索并选择告知医师"
               />
             </div>
           </div>
@@ -922,7 +903,7 @@ export default function ConsentCriticalPage() {
                 lineWidth={200}
                 labelWidth={110}
               />
-              <div className="text-xs text-slate-500 mt-2 print:hidden">{form.noticeTime}</div>
+              <div className="text-xs text-slate-500 mt-2 print:hidden">{form.noticeTime ? form.noticeTime.replace('T', ' ') : ''}</div>
             </div>
           </div>
         </div>
