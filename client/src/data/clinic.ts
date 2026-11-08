@@ -1101,6 +1101,7 @@ function migrateDiagnoses(raw: unknown): DiagnosisItem[] {
 export interface ClinicRecord {
   id: string;
   recordNo: string;
+  patientKey?: string;
   visitDate: string;
   department: string;
   departments: string[];

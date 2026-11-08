@@ -913,6 +913,7 @@ const ClinicConsultPage = () => {
               const localRecord: ClinicRecord = {
                 id: serverRecord.id,
                 recordNo: serverRecord.recordNo,
+                patientKey: serverRecord.patientKey || undefined,
                 visitDate: serverRecord.visitDate,
                 department: serverRecord.department,
                 departments: serverRecord.departments && serverRecord.departments.length > 0
@@ -2641,6 +2642,7 @@ const ClinicConsultPage = () => {
 
     return {
       recordNo: record.recordNo,
+      patientKey: record.patientKey || undefined,
       patientName: record.patientName,
       gender: record.gender,
       age: record.age,

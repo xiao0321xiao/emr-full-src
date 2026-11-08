@@ -32,6 +32,7 @@ export async function listMyClinicRecords(params: {
   page: number;
   pageSize: number;
   patientName?: string;
+  patientKey?: string;
   department?: string;
 }): Promise<ClinicRecordListResponse> {
   const res = await axiosForBackend.get('/api/clinic/records/mine', { params });
@@ -66,6 +67,7 @@ export async function adminListClinicRecords(params: {
   page: number;
   pageSize: number;
   patientName?: string;
+  patientKey?: string;
   department?: string;
 }): Promise<ClinicRecordListResponse> {
   const token = getAdminToken();

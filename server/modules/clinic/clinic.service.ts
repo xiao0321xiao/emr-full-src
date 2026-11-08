@@ -34,6 +34,26 @@ export class ClinicService {
       // 列已存在或权限不足时静默跳过，不影响启动
     }
 
+    // 幂等加列：patient_key varchar(64) — 患者主索引 key，用于门诊/住院两端病历归档互通
+    try {
+      await this.db.execute(sql`
+        ALTER TABLE clinic_records
+        ADD COLUMN IF NOT EXISTS patient_key varchar(64)
+      `);
+    } catch (err) {
+      // 列已存在或权限不足时静默跳过，不影响启动
+    }
+
+    // 幂等加索引：idx_clinic_records_patient_key
+    try {
+      await this.db.execute(sql`
+        CREATE INDEX IF NOT EXISTS idx_clinic_records_patient_key
+        ON clinic_records (patient_key)
+      `);
+    } catch (err) {
+      // 索引已存在或权限不足时静默跳过
+    }
+
     // 幂等种子数据：登记号 MZ202611017329 门诊病历（精神科+肛肠科联合就诊）
     try {
       await this.seedDemoRecordMZ202611017329();
@@ -480,6 +500,7 @@ export class ClinicService {
     const visitDate = this.truncateVarchar(dto.visitDate, 30);
     const doctorName = this.truncateVarchar(dto.doctorName, 200);
     const preliminaryImpressionsJson = JSON.stringify(dto.preliminaryImpressions ?? []);
+    const patientKeyValue = this.truncateVarchar(dto.patientKey, 64);
 
     const [result] = await this.db
       .insert(clinicRecords)
@@ -515,6 +536,19 @@ export class ClinicService {
         userId,
       } as typeof clinicRecords.$inferInsert)
       .returning({ id: clinicRecords.id });
+
+    // 单独写 patient_key（schema.ts 可能尚未刷新，走 raw sql）
+    if (patientKeyValue) {
+      try {
+        await this.db.execute(sql`
+          UPDATE clinic_records
+          SET patient_key = ${patientKeyValue}::varchar
+          WHERE id = ${result.id}::uuid
+        `);
+      } catch {
+        // 列不存在时静默忽略
+      }
+    }
 
     // 单独写 preliminary_impressions（schema.ts 可能尚未刷新，走 raw sql）
     try {
@@ -582,6 +616,9 @@ export class ClinicService {
     if (params.department) {
       whereConditions.push(ilike(clinicRecords.department, `%${params.department}%`));
     }
+    if (params.patientKey) {
+      whereConditions.push(sql`patient_key = ${params.patientKey}::varchar`);
+    }
     const whereClause = and(...whereConditions);
 
     const [[countResult], rows] = await Promise.all([
@@ -611,6 +648,9 @@ export class ClinicService {
     const { id, userId, dto } = params;
     const patch = this.buildPatch(dto);
     const preliminaryImpressionsJson = this.buildPreliminaryImpressionsUpdate(dto);
+    const patientKeyValue = dto.patientKey !== undefined
+      ? this.truncateVarchar(dto.patientKey, 64)
+      : undefined;
 
     const existing = await this.db
       .select({ id: clinicRecords.id })
@@ -658,7 +698,21 @@ export class ClinicService {
       }
     }
 
-    if (!hasPatch && !hasPrelim) return;
+    // 单独更新 patient_key（schema.ts 可能尚未刷新，走 raw sql）
+    if (patientKeyValue !== undefined) {
+      try {
+        await this.db.execute(sql`
+          UPDATE clinic_records
+          SET patient_key = ${patientKeyValue}::varchar,
+              _updated_at = CURRENT_TIMESTAMP
+          WHERE id = ${id}::uuid
+        `);
+      } catch {
+        // 列不存在时静默忽略
+      }
+    }
+
+    if (!hasPatch && !hasPrelim && patientKeyValue === undefined) return;
   }
 
   async delete(id: string, userId: string): Promise<void> {
@@ -709,6 +763,9 @@ export class ClinicService {
     if (params.department) {
       whereConditions.push(ilike(clinicRecords.department, `%${params.department}%`));
     }
+    if (params.patientKey) {
+      whereConditions.push(sql`patient_key = ${params.patientKey}::varchar`);
+    }
     const whereClause = whereConditions.length > 0 ? and(...whereConditions) : undefined;
 
     const [[countResult], rows] = await Promise.all([
@@ -737,6 +794,9 @@ export class ClinicService {
   async updateByAdmin(id: string, dto: UpdateClinicRecordRequest): Promise<void> {
     const patch = this.buildPatch(dto);
     const preliminaryImpressionsJson = this.buildPreliminaryImpressionsUpdate(dto);
+    const patientKeyValue = dto.patientKey !== undefined
+      ? this.truncateVarchar(dto.patientKey, 64)
+      : undefined;
 
     const existing = await this.db
       .select({ id: clinicRecords.id })
@@ -769,7 +829,21 @@ export class ClinicService {
       }
     }
 
-    if (!hasPatch && !hasPrelim) return;
+    // 单独更新 patient_key（schema.ts 可能尚未刷新，走 raw sql）
+    if (patientKeyValue !== undefined) {
+      try {
+        await this.db.execute(sql`
+          UPDATE clinic_records
+          SET patient_key = ${patientKeyValue}::varchar,
+              _updated_at = CURRENT_TIMESTAMP
+          WHERE id = ${id}::uuid
+        `);
+      } catch {
+        // 列不存在时静默忽略
+      }
+    }
+
+    if (!hasPatch && !hasPrelim && patientKeyValue === undefined) return;
   }
 
   async deleteByAdmin(id: string): Promise<void> {
@@ -858,6 +932,7 @@ export class ClinicService {
     if (dto.signatureHidden !== undefined) {
       patch.signatureHidden = dto.signatureHidden;
     }
+    // patientKey 单独走 raw sql 更新（列可能尚未同步到 schema.ts），此处标记到 patch 外处理
     return patch;
   }
 
@@ -920,6 +995,7 @@ export class ClinicService {
       doctorName: row.doctorName ?? '',
       signatureHidden: row.signatureHidden ?? [],
       userId: row.userId ?? '',
+      patientKey: (row as any).patientKey ?? undefined,
       createdAt: row.createdAt ? row.createdAt.toISOString() : '',
       updatedAt: row.updatedAt ? row.updatedAt.toISOString() : '',
     };

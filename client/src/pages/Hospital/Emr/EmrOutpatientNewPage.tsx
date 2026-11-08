@@ -11,7 +11,15 @@ import { upsertGlobalPatient } from '@client/src/utils/patient-store';
 import {
   saveEmrAsClinicRecord,
   getRecordById,
+  saveRecord,
+  deleteRecord,
 } from '@client/src/data/clinic';
+import {
+  createClinicRecord,
+  updateClinicRecord,
+} from '@client/src/api/clinic';
+import { matchPatient } from '@client/src/api/patient';
+import type { CreateClinicRecordRequest, ClinicDiagnosisItem, ClinicPrescriptionItem } from '@shared/api.interface';
 import {
   FilePlus,
   User,
@@ -74,6 +82,8 @@ import {
   CLINIC_DEPARTMENTS,
   getClinicDepartmentName,
 } from '@client/src/data/departments-extra';
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type EmrPatient = Patient;
 
@@ -507,7 +517,110 @@ export default function EmrOutpatientNewPage() {
     }
   };
 
-  const handleSave = () => {
+  // ====== 患者主索引 key 推导：通过 matchPatient 接口匹配 ======
+  const derivePatientKey = async (): Promise<string | undefined> => {
+    if (!selectedPatient) return undefined;
+    try {
+      const res = await matchPatient({
+        name: selectedPatient.name,
+        gender: selectedPatient.gender || undefined,
+        age: String(selectedPatient.age || ''),
+        phone: selectedPatient.phone || undefined,
+        idCard: selectedPatient.idCard || undefined,
+        outpatientNo: selectedPatient.patientNo || undefined,
+      });
+      return res.patient?.patientKey;
+    } catch (e) {
+      logger.warn('患者主索引匹配失败，将不带 patientKey 保存', e);
+      return undefined;
+    }
+  };
+
+  // ====== 将本地 ClinicRecord 转换为后端 API 请求体 ======
+  const buildApiPayload = (patientKey?: string): CreateClinicRecordRequest => {
+    const apiDiagnoses: ClinicDiagnosisItem[] = record.diagnoses?.map((d) => ({
+      diseaseKey: d.diseaseKey,
+      displayName: d.customName || d.diseaseKey,
+      episodeType: d.episodeType,
+      severity: d.severity,
+      subtype: d.subtype,
+      course: d.course,
+      specifiers: d.specifiers,
+      isSuspected: d.isSuspected,
+    })) || [];
+
+    const apiPrescriptions: ClinicPrescriptionItem[] = record.prescriptions?.map((p) => {
+      let durationDaysNum: number | undefined;
+      if (p.durationDays) {
+        const n = Number(p.durationDays);
+        if (!isNaN(n)) durationDaysNum = n;
+      }
+      let quantityNum: number | undefined;
+      if (p.quantity) {
+        const n = Number(p.quantity);
+        if (!isNaN(n)) quantityNum = n;
+      }
+      return {
+        drugKey: p.drugKey,
+        drugName: p.customName || p.drugKey,
+        form: p.form,
+        specLabel: p.specLabel,
+        manufacturer: p.manufacturer,
+        dosage: p.dosageAmount || p.dosage || undefined,
+        frequency: p.frequency,
+        route: p.route,
+        usage: p.usage,
+        durationDays: durationDaysNum,
+        quantity: quantityNum,
+        dosageMode: p.dosageMode,
+        morningDosage: p.morningDosage,
+        noonDosage: p.noonDosage,
+        eveningDosage: p.eveningDosage,
+        bedtimeDosage: p.bedtimeDosage,
+        frequencyPreset: p.frequencyPreset,
+        remark: p.remark,
+      };
+    }) || [];
+
+    const depts = record.departments?.length ? record.departments : (record.department ? [record.department] : []);
+
+    return {
+      recordNo: record.recordNo,
+      patientKey,
+      patientName: record.patientName,
+      gender: record.gender,
+      age: record.age,
+      phone: record.phone,
+      visitMethod: record.visitMethod,
+      cooperation: record.cooperation,
+      occupation: record.occupation,
+      education: record.education,
+      ethnicity: record.ethnicity,
+      nativePlace: record.nativePlace,
+      address: record.address,
+      department: record.department,
+      departments: depts,
+      visitDate: record.visitDate,
+      chiefComplaint: record.chiefComplaint,
+      presentIllness: record.presentIllness,
+      pastHistory: record.pastHistory,
+      personalHistory: record.personalHistory,
+      familyHistory: record.familyHistory,
+      physicalExam: record.physicalExam,
+      auxiliaryExam: record.auxiliaryExam || '',
+      auxiliaryExamScales: record.auxiliaryExamScales,
+      diagnoses: apiDiagnoses,
+      preliminaryImpressions: record.preliminaryImpressions,
+      treatmentPlan: record.treatmentPlan,
+      nonDrugTreatment: record.nonDrugTreatment,
+      healthEducation: record.healthEducation,
+      prescriptions: apiPrescriptions,
+      doctorName: record.doctorName || '乐可',
+      signatureHidden: record.signatureHidden ?? [],
+    };
+  };
+
+  const handleSave = async () => {
     if (!selectedPatient) {
       toast.error('请先选择患者');
       return;
@@ -523,12 +636,41 @@ export default function EmrOutpatientNewPage() {
       status: '草稿',
       updatedAt: Date.now(),
     };
-    saveEmrAsClinicRecord(savedRecord);
-    toast.success('门诊病历草稿已保存');
+
+    // 1. 推导 patientKey
+    const patientKey = await derivePatientKey();
+    if (patientKey) savedRecord.patientKey = patientKey;
+
+    // 2. 优先走后端保存
+    try {
+      const isEditMode = editingId && UUID_REGEX.test(editingId);
+      const payload = buildApiPayload(patientKey);
+
+      if (isEditMode) {
+        await updateClinicRecord(editingId!, payload);
+        saveRecord(savedRecord);
+        toast.success('门诊病历草稿已保存（已同步）');
+      } else {
+        const result = await createClinicRecord(payload);
+        const oldLocalId = savedRecord.id;
+        const updatedRecord: ClinicRecord = { ...savedRecord, id: result.id };
+        saveRecord(updatedRecord);
+        if (oldLocalId && oldLocalId !== result.id) {
+          deleteRecord(oldLocalId);
+        }
+        toast.success('门诊病历草稿已保存（已同步）');
+      }
+    } catch (err: unknown) {
+      logger.error('保存门诊病历到后端失败，降级为本地保存', err);
+      saveEmrAsClinicRecord(savedRecord);
+      const axiosErr = err as { response?: { data?: { error?: { message?: string } } } };
+      const msg = axiosErr.response?.data?.error?.message || '网络异常';
+      toast.warning(`已保存到本地（同步失败：${msg}）`);
+    }
     setTimeout(() => navigate('/hospital/emr/outpatient/list'), 500);
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!selectedPatient) {
       toast.error('请先选择患者');
       return;
@@ -548,8 +690,37 @@ export default function EmrOutpatientNewPage() {
       status: '待质控',
       updatedAt: Date.now(),
     };
-    saveEmrAsClinicRecord(savedRecord);
-    toast.success('门诊病历已提交审核，状态：待质控');
+
+    // 1. 推导 patientKey
+    const patientKey = await derivePatientKey();
+    if (patientKey) savedRecord.patientKey = patientKey;
+
+    // 2. 优先走后端保存
+    try {
+      const isEditMode = editingId && UUID_REGEX.test(editingId);
+      const payload = buildApiPayload(patientKey);
+
+      if (isEditMode) {
+        await updateClinicRecord(editingId!, payload);
+        saveRecord(savedRecord);
+        toast.success('门诊病历已提交审核（已同步）');
+      } else {
+        const result = await createClinicRecord(payload);
+        const oldLocalId = savedRecord.id;
+        const updatedRecord: ClinicRecord = { ...savedRecord, id: result.id };
+        saveRecord(updatedRecord);
+        if (oldLocalId && oldLocalId !== result.id) {
+          deleteRecord(oldLocalId);
+        }
+        toast.success('门诊病历已提交审核（已同步）');
+      }
+    } catch (err: unknown) {
+      logger.error('提交门诊病历到后端失败，降级为本地保存', err);
+      saveEmrAsClinicRecord(savedRecord);
+      const axiosErr = err as { response?: { data?: { error?: { message?: string } } } };
+      const msg = axiosErr.response?.data?.error?.message || '网络异常';
+      toast.warning(`已保存到本地（同步失败：${msg}）`);
+    }
     setTimeout(() => navigate('/hospital/emr/outpatient/list'), 500);
   };
 

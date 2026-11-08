@@ -365,6 +365,7 @@ export class AdminController {
     @Query('pageSize') pageSize: string,
     @Query('patientName') patientName?: string,
     @Query('department') department?: string,
+    @Query('patientKey') patientKey?: string,
   ): Promise<ClinicRecordListResponse> {
     await this.validateToken(req);
     return this.clinicService.listAllForAdmin({
@@ -372,6 +373,7 @@ export class AdminController {
       pageSize: parseInt(pageSize, 10),
       patientName,
       department,
+      patientKey,
     });
   }
 

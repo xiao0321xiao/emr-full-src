@@ -619,26 +619,37 @@ const ClinicRecordEditor: React.FC<ClinicRecordEditorProps> = ({
     </div>
   );
 
-  // ========== 编辑模式：a4-stack（连续内容 + 背景纸视觉） ==========
+  // ========== 编辑模式：a4-stack（连续内容 + 背景纸视觉，保留 textarea 交互） ==========
   if (!readOnly) {
     const papers = Array.from({ length: pageCount }, (_, i) => (
       <div
         key={i}
         className="a4-stack-paper"
-        style={{ top: `${i * (PAGE_HEIGHT + PAGE_GAP)}px` }}
-      />
+        style={{
+          top: `${i * (PAGE_HEIGHT + PAGE_GAP)}px`,
+          borderRadius: '0',
+        }}
+      >
+        <div className="a4-page-footer">
+          第 {i + 1} 页 / 共 {pageCount} 页
+        </div>
+      </div>
     ));
 
     const stackInner = (
       <div
         className="a4-stack"
-        style={{ height: `${pageCount * PAGE_HEIGHT + (pageCount - 1) * PAGE_GAP}px` }}
+        style={{
+          height: `${pageCount * PAGE_HEIGHT + (pageCount - 1) * PAGE_GAP}px`,
+          overflow: 'visible',
+        }}
       >
         {papers}
         <div
           ref={contentRef}
           className="a4-stack-content"
           onInput={handleInput}
+          style={{ overflow: 'visible' }}
         >
           {recordContent}
         </div>
@@ -647,13 +658,16 @@ const ClinicRecordEditor: React.FC<ClinicRecordEditorProps> = ({
 
     if (bareCanvas) {
       return (
-        <div className={className} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+        <div
+          className={className}
+          style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', overflow: 'visible' }}
+        >
           {stackInner}
         </div>
       );
     }
     return (
-      <div className={`a4-canvas ${className}`}>
+      <div className={`a4-canvas ${className}`} style={{ overflowX: 'hidden' }}>
         {stackInner}
       </div>
     );

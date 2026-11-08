@@ -35,6 +35,10 @@ class CreateClinicRecordDto implements CreateClinicRecordRequest {
   @IsNotEmpty()
   recordNo!: string;
 
+  @IsOptional()
+  @IsString()
+  patientKey?: string;
+
   @IsString()
   @IsNotEmpty()
   patientName!: string;
@@ -164,6 +168,10 @@ class CreateClinicRecordDto implements CreateClinicRecordRequest {
 }
 
 class UpdateClinicRecordDto implements UpdateClinicRecordRequest {
+  @IsOptional()
+  @IsString()
+  patientKey?: string;
+
   @IsOptional()
   @IsString()
   patientName?: string;
@@ -321,6 +329,7 @@ export class ClinicController {
     @Query('pageSize') pageSize: string,
     @Query('patientName') patientName?: string,
     @Query('department') department?: string,
+    @Query('patientKey') patientKey?: string,
   ): Promise<ClinicRecordListResponse> {
     const { userId } = req.userContext;
     return this.clinicService.listByUser(userId, {
@@ -328,6 +337,7 @@ export class ClinicController {
       pageSize: parseInt(pageSize, 10),
       patientName,
       department,
+      patientKey,
     });
   }
 

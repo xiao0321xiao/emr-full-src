@@ -684,6 +684,7 @@ export interface ClinicPrescriptionItem {
 export interface ClinicRecord {
   id: string;
   recordNo: string;
+  patientKey?: string;
   patientName: string;
   gender: string;
   age: string;
@@ -726,6 +727,7 @@ export interface ClinicRecord {
 
 export interface CreateClinicRecordRequest {
   recordNo: string;
+  patientKey?: string;
   patientName: string;
   gender: string;
   age: string;
@@ -762,6 +764,7 @@ export interface CreateClinicRecordRequest {
 }
 
 export interface UpdateClinicRecordRequest {
+  patientKey?: string;
   patientName?: string;
   gender?: string;
   age?: string;
@@ -831,6 +834,7 @@ export interface ClinicRecordListParams {
   page: number;
   pageSize: number;
   patientName?: string;
+  patientKey?: string;
   department?: string;
 }
 
