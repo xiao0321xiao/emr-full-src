@@ -45,6 +45,8 @@ import {
 } from '@client/src/components/ui/tabs';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
+import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
+import type { Patient } from '@client/src/data/patients';
 import { useInsuranceStorage, genId } from './storage';
 import type { RemoteRecord } from './storage';
 
@@ -71,13 +73,14 @@ export default function RemotePage() {
     patientId: '',
     insuredPlace: '',
     medicalPlace: '',
-    type: '转诊就医',
+    type: '转诊就医' as const,
     reason: '',
     startDate: '',
     endDate: '',
     operator: '',
     operatorId: '',
   });
+  const [selectedPatientId, setSelectedPatientId] = useState('');
 
   const filteredRecords = useMemo(() => records.filter((r) => {
     const matchKw = !searchKeyword || r.patientName.includes(searchKeyword) || r.id.includes(searchKeyword);
@@ -91,6 +94,15 @@ export default function RemotePage() {
     return <Badge variant="outline" className={`text-xs ${cfg.className}`}>{cfg.label}</Badge>;
   };
 
+  const handlePatientSelect = (p: Patient) => {
+    setSelectedPatientId(p.id);
+    setFormData((prev) => ({
+      ...prev,
+      patientName: p.name,
+      patientId: p.patientNo || '',
+    }));
+  };
+
   const openAddDialog = () => {
     const today = new Date().toISOString().slice(0, 10);
     const end = new Date();
@@ -100,13 +112,14 @@ export default function RemotePage() {
       patientId: '',
       insuredPlace: '',
       medicalPlace: '',
-      type: '转诊就医',
+      type: '转诊就医' as const,
       reason: '',
       startDate: today,
       endDate: end.toISOString().slice(0, 10),
       operator: '',
       operatorId: '',
     });
+    setSelectedPatientId('');
     setShowAddDialog(true);
   };
 
@@ -375,22 +388,22 @@ export default function RemotePage() {
           </DialogHeader>
           <div className="space-y-3">
             <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <Label className="text-xs">患者姓名 <span className="text-red-500">*</span></Label>
-                <Input
-                  className="h-9 text-sm"
-                  value={formData.patientName}
-                  onChange={(e) => setFormData({ ...formData, patientName: e.target.value })}
-                  placeholder="请输入患者姓名"
+            <div className="space-y-1">
+                <Label className="text-xs">患者选择 <span className="text-red-500">*</span></Label>
+                <PatientSelect
+                  patientType="all"
+                  value={selectedPatientId}
+                  onChange={(p: Patient) => handlePatientSelect(p)}
+                  placeholder="搜索并选择患者"
                 />
               </div>
               <div className="space-y-1">
                 <Label className="text-xs">患者ID/医保号</Label>
                 <Input
-                  className="h-9 text-sm"
+                  className="h-9 text-sm bg-slate-50"
                   value={formData.patientId}
-                  onChange={(e) => setFormData({ ...formData, patientId: e.target.value })}
-                  placeholder="可选"
+                  readOnly
+                  placeholder="选中患者后自动回填"
                 />
               </div>
             </div>

@@ -66,6 +66,7 @@ import OrderDialog, { type OrderFormData } from '@client/src/components/OrderDia
 import { DRUG_SPEC_LIST } from '@client/src/data/drugs';
 import { printDocument } from './utils/print-utils';
 import { EmrDocumentHeader, EmrA4Container } from './components/EmrDocumentHeader';
+import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
 import type { Patient } from '@client/src/data/patients';
 import {
   BilingualTitle,
@@ -167,6 +168,7 @@ export default function OutpatientPrescriptionPage() {
   const [sendDialogId, setSendDialogId] = useState<string | null>(null);
 
   const [draft, setDraft] = useState(emptyDraft());
+  const [selectedPatientId, setSelectedPatientId] = useState('');
   const [viewMode, setViewMode] = useState(false);
   const [orderDialogOpen, setOrderDialogOpen] = useState(false);
   const [editingItemKey, setEditingItemKey] = useState<string | null>(null);
@@ -288,6 +290,19 @@ export default function OutpatientPrescriptionPage() {
     setIsCreating(true);
     setSelectedId(null);
     setDraft(emptyDraft());
+    setSelectedPatientId('');
+  };
+
+  const handlePatientSelect = (p: Patient) => {
+    if (!isCreating) return;
+    setSelectedPatientId(p.id);
+    setDraft((d) => ({
+      ...d,
+      patientName: p.name,
+      patientGender: String(p.gender) || '男',
+      patientAge: String(p.age) || '',
+      department: p.department || '',
+    }));
   };
 
   const handleSelect = (id: string) => {
@@ -806,15 +821,21 @@ export default function OutpatientPrescriptionPage() {
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                   <div>
                     <Label className="text-xs text-slate-500 mb-1 block">患者姓名</Label>
-                    <Input
-                      size={14 as any}
-                      value={isCreating ? draft.patientName : detail?.patientName || ''}
-                      onChange={(e) =>
-                        isCreating && setDraft((d) => ({ ...d, patientName: e.target.value }))
-                      }
-                      readOnly={!isCreating && !isDetailDraft}
-                      className="h-9"
-                    />
+                    {isCreating ? (
+                      <PatientSelect
+                        patientType="all"
+                        value={selectedPatientId}
+                        onChange={(p: Patient) => handlePatientSelect(p)}
+                        placeholder="搜索并选择患者"
+                        width="100%"
+                      />
+                    ) : (
+                      <Input
+                        value={detail?.patientName || ''}
+                        readOnly
+                        className="h-9"
+                      />
+                    )}
                   </div>
                   <div>
                     <Label className="text-xs text-slate-500 mb-1 block">性别</Label>

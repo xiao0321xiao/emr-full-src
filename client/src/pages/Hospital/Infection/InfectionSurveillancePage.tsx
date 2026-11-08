@@ -40,10 +40,12 @@ import {
 } from '@client/src/components/ui/dialog';
 import { DoctorSelect } from '@client/src/components/selectors';
 import { DepartmentSelect } from '@client/src/components/selectors';
+import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
 import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
 import { formatDiagnosisDualCode, lookupIcd10ByName, lookupIcd11ByName } from '@client/src/data/icd-search';
 import type { Doctor } from '@client/src/data/doctors';
 import type { HisDepartment } from '@shared/api.interface';
+import type { Patient } from '@client/src/data/patients';
 
 interface InfectionCase {
   id: string;
@@ -91,7 +93,8 @@ export default function InfectionSurveillancePage() {
   const [currentCase, setCurrentCase] = useState<InfectionCase | null>(null);
 
   // 表单
-  const [formPatient, setFormPatient] = useState('');
+  const [selectedPatientId, setSelectedPatientId] = useState('');
+  const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
   const [formSeverity, setFormSeverity] = useState<'mild' | 'moderate' | 'severe'>('moderate');
   const [formStatus, setFormStatus] = useState<'active' | 'recovered' | 'monitoring'>('active');
   const [formPathogen, setFormPathogen] = useState('');
@@ -127,8 +130,14 @@ export default function InfectionSurveillancePage() {
   const recoveredCount = records.filter((c) => c.status === 'recovered').length;
   const infectionRate = records.length > 0 ? '实时统计' : '-';
 
+  const handlePatientSelect = (p: Patient) => {
+    setSelectedPatientId(p.id);
+    setSelectedPatient(p);
+  };
+
   const resetForm = () => {
-    setFormPatient('');
+    setSelectedPatientId('');
+    setSelectedPatient(null);
     setFormSeverity('moderate');
     setFormStatus('active');
     setFormPathogen('');
@@ -140,7 +149,7 @@ export default function InfectionSurveillancePage() {
   };
 
   const handleSubmit = () => {
-    if (!formPatient || !icdValue.trim()) return;
+    if (!selectedPatient || !icdValue.trim()) return;
     // 解析ICD值：格式可能为 "1. 疾病名（ICD-10 A00.0）" 或纯文本
     const firstLine = icdValue.split('\n')[0] || '';
     const cleaned = firstLine.replace(/^\d+\.\s*/, '').trim();
@@ -149,9 +158,9 @@ export default function InfectionSurveillancePage() {
     const infectionTypeIcd = icdMatch ? `${icdMatch[2]} ${icdMatch[3]}` : '';
     const newCase: InfectionCase = {
       id: generateId(),
-      patientName: formPatient,
-      deptId: selectedDept?.id || '',
-      dept: selectedDept?.name || '',
+      patientName: selectedPatient.name,
+      deptId: selectedDept?.id || selectedPatient.department || '',
+      dept: selectedDept?.name || selectedPatient.department || '',
       infectionType,
       infectionTypeIcd,
       pathogen: formPathogen,
@@ -374,11 +383,11 @@ export default function InfectionSurveillancePage() {
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label className="text-xs">患者姓名 <span className="text-red-500">*</span></Label>
-                <Input
-                  className="h-9 text-sm"
-                  value={formPatient}
-                  onChange={(e) => setFormPatient(e.target.value)}
-                  placeholder="请输入患者姓名"
+                <PatientSelect
+                  patientType="all"
+                  value={selectedPatientId}
+                  onChange={(p: Patient) => handlePatientSelect(p)}
+                  placeholder="搜索并选择患者"
                 />
               </div>
               <div className="space-y-1">
@@ -464,7 +473,7 @@ export default function InfectionSurveillancePage() {
           </div>
           <DialogFooter>
             <Button variant="outline" size="sm" onClick={() => { setShowAdd(false); resetForm(); }}>取消</Button>
-            <Button size="sm" onClick={handleSubmit} disabled={!formPatient || !icdValue.trim()}>
+            <Button size="sm" onClick={handleSubmit} disabled={!selectedPatient || !icdValue.trim()}>
               保存
             </Button>
           </DialogFooter>

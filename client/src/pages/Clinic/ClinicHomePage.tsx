@@ -20,6 +20,7 @@ const ClinicHomePage = () => {
     gender: '',
     age: '',
     phone: '',
+    email: '',
     idCard: '',
     address: '',
     department: '',
@@ -65,6 +66,7 @@ const ClinicHomePage = () => {
           gender: (form.gender as string) || '男',
           age: String(Number(form.age) || 0),
           phone: form.phone,
+          email: form.email,
           idCard: form.idCard,
           address: form.address,
           department: form.departments.length > 0
@@ -472,7 +474,7 @@ const ClinicHomePage = () => {
                 </div>
               </div>
 
-              {/* 联系电话 + 身份证号 并排 */}
+              {/* 联系电话 + 电子邮箱 并排 */}
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-[#2d3748] mb-1.5">
@@ -490,18 +492,34 @@ const ClinicHomePage = () => {
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-[#2d3748] mb-1.5">
-                    身份证号{' '}
-                    <span className="text-[#a0aec0] font-normal">（选填）</span>
+                    电子邮箱{' '}
+                    <span className="text-[#a0aec0] font-normal">（选填，用于接收通知）</span>
                   </label>
                   <input
-                    type="text"
-                    value={form.idCard}
-                    onChange={(e) => update('idCard', e.target.value)}
-                    placeholder="请输入身份证号"
+                    type="email"
+                    value={form.email}
+                    onChange={(e) => update('email', e.target.value)}
+                    placeholder="请输入电子邮箱"
                     className="w-full px-3 py-2 border border-[#cbd5e0] rounded-[2px] text-sm focus:outline-none focus:border-[#3182ce] transition-colors"
                     style={{ fontFamily: '"SimSun", "宋体", serif' }}
                   />
                 </div>
+              </div>
+
+              {/* 身份证号 */}
+              <div>
+                <label className="block text-sm font-medium text-[#2d3748] mb-1.5">
+                  身份证号{' '}
+                  <span className="text-[#a0aec0] font-normal">（选填）</span>
+                </label>
+                <input
+                  type="text"
+                  value={form.idCard}
+                  onChange={(e) => update('idCard', e.target.value)}
+                  placeholder="请输入身份证号"
+                  className="w-full px-3 py-2 border border-[#cbd5e0] rounded-[2px] text-sm focus:outline-none focus:border-[#3182ce] transition-colors"
+                  style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                />
               </div>
 
               {/* 地址 */}

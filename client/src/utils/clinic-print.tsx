@@ -4,6 +4,7 @@
  * 逻辑与 ClinicRecordPage.tsx 中的 handlePrint 保持一致
  */
 import { logger } from '@lark-apaas/client-toolkit/logger';
+import { toast } from 'sonner';
 import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
 import { QRCodeSVG } from 'qrcode.react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -22,12 +23,10 @@ import { lookupFallbackIcd } from '@client/src/utils/diagnosis-icd';
 import { getDiagnosisIcd10, getDiagnosisIcd11 } from '@client/src/data/clinic';
 import { getGeneralDiagnosis } from '@client/src/data/general-diagnoses';
 import { getDepartmentDisplayName } from './department-map';
-import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
-import { buildPrintHeaderHtml } from '@client/src/utils/print-header';
-import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { getDrugDisplayName } from './drug-name-map';
 import { formatAge } from './format-age';
-import { extractScaleKeysFromText, convertScaleDetailsToChinese, getAssessmentScaleDisplayName, decodeAuxExamScalesFromText, stripSelfClinicianSuffix, cleanPendingMarkers, normalizeAuxExamText, decodeAuxExamCombosFromText } from '@client/src/data/clinic';
+import { extractScaleKeysFromText, convertScaleDetailsToChinese, getAssessmentScaleDisplayName, decodeAuxExamScalesFromText, stripSelfClinicianSuffix, cleanPendingMarkers, normalizeAuxExamText } from '@client/src/data/clinic';
 
 const formatVisitDate = (dateStr: string): string => {
   const now = new Date();
@@ -174,7 +173,7 @@ const resolveSurgeonName = (surgeon: string | undefined): string => {
 /**
  * 构建病历打印/导出用的完整 HTML 字符串（含 <head> 样式和 <body> 内容）
  */
-export function buildPrintHtml(
+function buildPrintHtml(
   record: ClinicRecord,
   assessmentResults?: ClinicAssessmentResult[],
   signatureVisible?: Record<string, boolean>,
@@ -392,16 +391,11 @@ export function buildPrintHtml(
 
   // 辅助检查 + 心理测评量表 + 二维码
   const auxExamRawBase = normalizeAuxExamText(dedupAuxExam(effectiveRecord.auxiliaryExam) || '');
-  // 先解码组合信息，组合部分单独格式化
-  const { cleanedText: auxExamNoCombo, combos } = decodeAuxExamCombosFromText(
-    auxExamRawBase,
-    new Map(), // 打印时用名称即可，不反查 key
-  );
-  const auxExamRaw = auxExamNoCombo
+  const auxExamRaw = auxExamRawBase
     .split('\n')
     .filter((l) => l.trim() && !l.startsWith('【心理测评】'))
     .join('\n');
-  const auxExamLines: string[] = auxExamRaw
+  const auxExamLines = auxExamRaw
     .split('\n')
     .filter((l) => l.trim())
     .map((line: string) => {
@@ -438,43 +432,13 @@ export function buildPrintHtml(
       return `${prefix}${strippedName}${rest}（扫码测评）`;
     })
     .filter((l) => l);
-
-  // 组合打印：组合名 + 各项目（名称：结论/所见） + 综合结论
-  const comboLines: string[] = [];
-  for (const combo of combos) {
-    comboLines.push(`【${combo.name}】`);
-    let idx = 1;
-    for (const itemKey of combo.itemKeys) {
-      const conclusion = combo.conclusions[itemKey] || '';
-      const findings = combo.findings[itemKey] || '';
-      const displayParts: string[] = [];
-      if (findings) displayParts.push(`所见：${findings}`);
-      if (conclusion) displayParts.push(`结论：${conclusion}`);
-      const detail = displayParts.length > 0
-        ? `（${displayParts.join('；')}）`
-        : '';
-      if (conclusion) {
-        comboLines.push(`${idx}. ${itemKey}：${conclusion}`);
-      } else {
-        comboLines.push(`${idx}. 【待查】${itemKey}`);
-      }
-      idx += 1;
-    }
-    if (combo.comboConclusion) {
-      comboLines.push(`综合结论：${combo.comboConclusion}`);
-    }
-  }
-  // 从辅助检查文本中提取所有心理测评量表keys（仅用于判断是否已有量表行，不用于二维码）
+  // 从辅助检查文本中提取所有心理测评量表keys（用于二维码判断）
   const auxExamScaleKeys = extractScaleKeysFromText(auxExamRaw || '');
   // 合并：只有当辅助检查文本中没有量表行时，才添加psychAuxExamLines（兼容旧数据）
   const extraPsychLines = auxExamScaleKeys.length > 0 ? [] : psychAuxExamLines;
-  const allAuxExamLines = [...comboLines, ...auxExamLines, ...extraPsychLines];
+  const allAuxExamLines = [...auxExamLines, ...extraPsychLines];
   const auxExamPrintText = allAuxExamLines.join('\n');
-  // 二维码 scales 优先用 psychScaleKeys（来自 auxiliaryExamScales 原始数组，保证顺序和数量）
-  // 只有 psychScaleKeys 为空时才 fallback 到文本反解析，兼容旧病历
-  const allScaleKeys = psychScaleKeys.length > 0
-    ? psychScaleKeys
-    : auxExamScaleKeys;
+  const allScaleKeys = Array.from(new Set([...auxExamScaleKeys, ...psychScaleKeys]));
   const allScalesCompleted =
     allScaleKeys.length > 0 &&
     allScaleKeys.filter((k: string) =>
@@ -732,10 +696,10 @@ export function buildPrintHtml(
   <style>
       @page {
          size: A4 portrait;
-         margin: 20mm;
+         margin: 8mm 15mm 15mm 15mm;
        }
-        @page :first {
-         margin: 20mm;
+       @page :first {
+         margin: 8mm 15mm 15mm 15mm;
        }
      * {
        box-sizing: border-box;
@@ -748,9 +712,9 @@ export function buildPrintHtml(
      }
      body {
        font-family: "SimSun", "宋体", "PingFang SC", "Microsoft YaHei", sans-serif;
-       font-size: 14px;
-       line-height: 1.8;
-       color: #000;
+       font-size: 10.5pt;
+       line-height: 1.6;
+       color: #1a202c;
        -webkit-print-color-adjust: exact;
        print-color-adjust: exact;
        background: #fff;
@@ -768,26 +732,39 @@ export function buildPrintHtml(
       gap: 16px;
     }
     .hospital-logo {
-      height: 44px;
-      width: 44px;
+      height: 70px;
+      width: 70px;
       flex-shrink: 0;
       border-radius: 50%;
-      object-fit: contain;
+      object-fit: cover;
     }
     .hospital-text {
       display: flex;
       flex-direction: column;
       justify-content: center;
     }
+    .hospital-name {
+      font-size: 24pt;
+      font-weight: bold;
+      color: #1a202c;
+      line-height: 1.2;
+      margin: 0;
+    }
+    .hospital-en {
+      font-size: 11pt;
+      color: #4a5568;
+      letter-spacing: 0.18em;
+      font-family: Georgia, serif;
+      margin-top: 4px;
+      line-height: 1.2;
+    }
     .record-title {
       text-align: center;
-      font-size: 22px;
+      font-size: 18pt;
       font-weight: bold;
-      font-family: "SimHei", "黑体", sans-serif;
-      letter-spacing: 6px;
-      color: #000;
+      letter-spacing: 0.3em;
+      color: #1a202c;
       margin-top: 8px;
-      margin-bottom: 8px;
     }
     .patient-row {
       display: flex;
@@ -1028,17 +1005,13 @@ export function buildPrintHtml(
 </head>
  <body style="visibility: visible !important; display: block !important;">
    <div class="record-header">
-    ${buildPrintHeaderHtml({
-      emblemUrl: typeof window !== 'undefined' ? new URL(hospitalEmblem, window.location.href).href : hospitalEmblem as unknown as string,
-      hospitalName: HOSPITAL_CN_NAME,
-      hospitalEn: HOSPITAL_EN_NAME,
-      title: '',
-      cnFontSize: 22,
-      enFontSize: 11,
-      cnLetterSpacing: '2px',
-      showDivider: false,
-      centered: true,
-    })}
+    <div class="hospital-row">
+      <img src="${nailongEmblem}" class="hospital-logo" alt="医院院徽" />
+      <div class="hospital-text">
+        <div class="hospital-name">奶龙国第一人民医院</div>
+        <div class="hospital-en">奶龙国第一人民医院</div>
+      </div>
+    </div>
     <div class="record-title">门（急）诊病历</div>
   </div>
 
@@ -1192,6 +1165,8 @@ export function printClinicRecord(
 
 /**
  * 导出门诊病历为 A4 分页图片
+ * 使用 iframe + srcDoc 渲染，与屏幕预览共用同一份 buildPrintHtml，
+ * 确保 DOM / CSS / A4 尺寸 / 20mm 边距 / 页眉院徽印章位置完全一致。
  */
 export async function exportClinicRecordImage(
   record: ClinicRecord,
@@ -1200,33 +1175,49 @@ export async function exportClinicRecordImage(
 ): Promise<void> {
   const fullHtml = buildPrintHtml(record, assessmentResults, signatureVisible);
 
-  // 提取 <style> 内容和 <body> innerHTML
-  const styleMatch = fullHtml.match(/<style[\s\S]*?>([\s\S]*?)<\/style>/i);
-  const styleContent = styleMatch ? styleMatch[1] : '';
-  const bodyMatch = fullHtml.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
-  const bodyHtml = bodyMatch ? bodyMatch[1] : '';
+  const iframe = document.createElement('iframe');
+  iframe.style.cssText =
+    'position:fixed;left:-9999px;top:0;width:794px;height:0;opacity:0;pointer-events:none;z-index:-1;';
+  iframe.title = '导出-门诊病历';
+  document.body.appendChild(iframe);
 
-  const container = document.createElement('div');
-  container.style.cssText = 'position:absolute;left:-9999px;top:0;width:210mm;padding:20mm;box-sizing:border-box;background:#fff;';
-
-  if (styleContent) {
-    const styleEl = document.createElement('style');
-    styleEl.textContent = styleContent;
-    container.appendChild(styleEl);
+  const doc = iframe.contentDocument;
+  if (!doc) {
+    if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+    throw new Error('无法创建导出容器');
   }
+  doc.open();
+  doc.write(fullHtml);
+  doc.close();
 
-  const contentWrap = document.createElement('div');
-  contentWrap.innerHTML = bodyHtml;
-  container.appendChild(contentWrap);
+  const doExport = async () => {
+    try {
+      const body = iframe.contentDocument?.body;
+      if (!body) throw new Error('导出内容未加载');
+      body.style.height = 'auto';
+      const { exportA4PagedImages } = await import('@client/src/utils/export-a4-image');
+      await exportA4PagedImages(body, { fileName: '门诊病历记录' });
+      toast.success('导出图片成功');
+    } catch (e: unknown) {
+      logger.error('导出病历图片失败', e);
+      toast.error('导出图片失败');
+      throw e;
+    } finally {
+      if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+    }
+  };
 
-  document.body.appendChild(container);
+  await new Promise<void>((resolve) => {
+    if (iframe.contentDocument?.readyState === 'complete') {
+      setTimeout(() => resolve(), 300);
+    } else {
+      iframe.onload = () => {
+        setTimeout(() => resolve(), 300);
+      };
+    }
+  });
 
-  try {
-    const { exportA4PagedImages } = await import('@client/src/utils/export-a4-image');
-    await exportA4PagedImages(container, { fileName: '门诊病历记录' });
-  } finally {
-    if (container.parentNode) container.parentNode.removeChild(container);
-  }
+  await doExport();
 }
 
 export default printClinicRecord;

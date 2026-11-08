@@ -3,16 +3,16 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
   FileText,
-  Search,
   Eye,
   Pencil,
   Trash2,
   Plus,
   AlertCircle,
 } from 'lucide-react';
+import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
+import type { Patient } from '@client/src/data/patients';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
-import { Input } from '@client/src/components/ui/input';
 import { Badge } from '@client/src/components/ui/badge';
 import {
   Dialog,
@@ -130,7 +130,7 @@ export default function EmrOutpatientListPage() {
   const navigate = useNavigate();
   const [records, setRecords] = useState<EmrRecord[]>([]);
   const [loading, setLoading] = useState(false);
-  const [searchKeyword, setSearchKeyword] = useState('');
+  const [patientId, setPatientId] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [deptFilter, setDeptFilter] = useState('');
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -229,14 +229,18 @@ export default function EmrOutpatientListPage() {
     void loadRecords();
   }, []);
 
+  const [selectedPatientName, setSelectedPatientName] = useState('');
+
+  const handlePatientSelect = (p: Patient) => {
+    setPatientId(p.id);
+    setSelectedPatientName(p.name);
+  };
+
   const filtered = records.filter((r) => {
-    const matchKeyword =
-      r.patientName.includes(searchKeyword) ||
-      r.id.includes(searchKeyword) ||
-      r.diagnosis.includes(searchKeyword);
+    const matchPatient = !patientId || r.patientName === selectedPatientName;
     const matchStatus = statusFilter === 'all' || r.status === statusFilter;
     const matchDept = !deptFilter || r.department === deptFilter;
-    return matchKeyword && matchStatus && matchDept;
+    return matchPatient && matchStatus && matchDept;
   });
 
   const handleView = async (row: EmrRecord) => {
@@ -356,13 +360,13 @@ export default function EmrOutpatientListPage() {
       <Card>
         <CardContent className="py-3">
           <div className="flex items-center gap-3 flex-wrap">
-            <div className="relative flex-1 max-w-sm">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-              <Input
-                placeholder="搜索患者姓名/病历号/诊断"
-                className="pl-9 h-9"
-                value={searchKeyword}
-                onChange={(e) => setSearchKeyword(e.target.value)}
+            <div className="flex-1 max-w-sm">
+              <PatientSelect
+                patientType="all"
+                value={patientId}
+                onChange={(p: Patient) => handlePatientSelect(p)}
+                placeholder="选择患者筛选病历"
+                width="100%"
               />
             </div>
             <Select value={statusFilter} onValueChange={setStatusFilter}>

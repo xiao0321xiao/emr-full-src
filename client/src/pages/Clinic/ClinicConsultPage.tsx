@@ -162,6 +162,8 @@ import {
   searchCustomClinicDrugs,
   type CustomClinicDrug,
 } from '@client/src/utils/custom-clinic-drug-store';
+import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
+import type { Patient } from '@client/src/data/patients';
 import {
   SCALE_LIST_FOR_EXAM,
   SCALE_CATEGORIES,
@@ -1120,6 +1122,23 @@ const ClinicConsultPage = () => {
     value: string,
   ) => {
     setRecord((prev) => (prev ? { ...prev, [field]: value } : prev));
+  };
+
+  const handlePatientSelect = (p: Patient) => {
+    setRecord((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        patientKey: p.id,
+        patientId: p.id,
+        patientName: p.name,
+        gender: p.gender,
+        age: String(p.age || ''),
+        phone: p.phone || prev.phone,
+        address: p.address || prev.address,
+        department: p.department || prev.department,
+      };
+    });
   };
 
   const updatePhysicalExam = (field: PhysicalExamStringField, value: string) => {
@@ -2925,6 +2944,16 @@ const ClinicConsultPage = () => {
         <div className="bg-white border-b border-[#bee3f8]">
           <div className="max-w-[960px] mx-auto px-4 md:px-6 py-2">
             <div className="grid grid-cols-2 md:grid-cols-3 gap-x-3 gap-y-2 text-xs">
+              <div>
+                <label className="text-[#718096] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>选择患者</label>
+                <PatientSelect
+                  patientType="all"
+                  value={record.patientKey || record.patientId || ''}
+                  onChange={handlePatientSelect}
+                  placeholder="搜索姓名/住院号/门诊号"
+                  allowCreate={true}
+                />
+              </div>
                <div>
                   <label className="text-[#718096] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>就诊方式</label>
                   <ComboboxSelect

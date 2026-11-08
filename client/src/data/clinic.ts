@@ -1326,6 +1326,7 @@ export interface RegistrationForm {
   gender: string;
   age: string;
   phone: string;
+  email: string;
   idCard: string;
   address: string;
   department: string;

@@ -22,7 +22,6 @@ import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components
 import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
 import { Label } from '@client/src/components/ui/label';
-import { Input } from '@client/src/components/ui/input';
 import {
   Select,
   SelectTrigger,
@@ -38,8 +37,10 @@ import {
   DialogFooter,
 } from '@client/src/components/ui/dialog';
 import { DoctorSelect, NurseSelect } from '@client/src/components/selectors';
+import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
 import type { Doctor } from '@client/src/data/doctors';
 import type { NurseItem } from '@client/src/components/selectors';
+import type { Patient } from '@client/src/data/patients';
 import { useIcuStorage } from './hooks/useIcuStorage';
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 
@@ -217,7 +218,13 @@ export default function IcuScoresPage() {
   const [evaluatorType, setEvaluatorType] = useState<'doctor' | 'nurse'>('doctor');
   const [evaluatorId, setEvaluatorId] = useState('');
   const [evaluatorName, setEvaluatorName] = useState('');
+  const [patientId, setPatientId] = useState('');
   const [patientName, setPatientName] = useState('');
+  const [patientNo, setPatientNo] = useState('');
+  const [patientInpatientNo, setPatientInpatientNo] = useState('');
+  const [patientOutpatientNo, setPatientOutpatientNo] = useState('');
+  const [patientGender, setPatientGender] = useState('');
+  const [patientAge, setPatientAge] = useState<string | number>('');
 
   // APACHE II state
   const [apacheState, setApacheState] = useState({
@@ -513,7 +520,7 @@ export default function IcuScoresPage() {
       return;
     }
     if (!patientName.trim()) {
-      toast.error('请输入患者姓名');
+      toast.error('请选择患者');
       return;
     }
     const now = new Date();
@@ -535,7 +542,13 @@ export default function IcuScoresPage() {
     };
     setRecords((prev) => [record, ...prev]);
     setShowCalcDialog(false);
+    setPatientId('');
     setPatientName('');
+    setPatientNo('');
+    setPatientInpatientNo('');
+    setPatientOutpatientNo('');
+    setPatientGender('');
+    setPatientAge('');
     setEvaluatorId('');
     setEvaluatorName('');
     toast.success('评分记录已保存');
@@ -705,13 +718,21 @@ export default function IcuScoresPage() {
           <div className="space-y-4">
             {/* 患者信息 */}
             <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <Label className="text-xs">患者姓名</Label>
-                <Input
-                  className="h-8 text-sm"
-                  placeholder="请输入患者姓名"
-                  value={patientName}
-                  onChange={(e) => setPatientName(e.target.value)}
+              <div className="space-y-1 col-span-2">
+                <Label className="text-xs">患者</Label>
+                <PatientSelect
+                  patientType="all"
+                  value={patientId}
+                  onChange={(p: Patient) => {
+                    setPatientId(p.id);
+                    setPatientName(p.name);
+                    setPatientNo(p.patientNo || '');
+                    setPatientInpatientNo(p.inpatientNo || '');
+                    setPatientOutpatientNo(p.outpatientNo || '');
+                    setPatientGender(p.gender || '');
+                    setPatientAge(p.age || '');
+                  }}
+                  placeholder="请搜索并选择患者"
                 />
               </div>
               <div className="space-y-1">

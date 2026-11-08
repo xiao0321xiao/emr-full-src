@@ -14,6 +14,8 @@ import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { Label } from '@client/src/components/ui/label';
 import { Badge } from '@client/src/components/ui/badge';
+import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
+import type { Patient } from '@client/src/data/patients';
 import {
   Select,
   SelectContent,
@@ -80,12 +82,24 @@ export default function RegistrationPage() {
   const [dialogOpen, setDialogOpen] = useState(false);
 
   // 表单状态
+  const [patientId, setPatientId] = useState('');
   const [formName, setFormName] = useState('');
   const [formGender, setFormGender] = useState<'男' | '女'>('男');
   const [formAge, setFormAge] = useState('');
   const [formDept, setFormDept] = useState('');
   const [formDoctor, setFormDoctor] = useState('');
   const [formRegType, setFormRegType] = useState<RegType>('普通号');
+
+  const handlePatientSelect = (p: Patient) => {
+    setPatientId(p.id);
+    setFormName(p.name);
+    const g = p.gender === '男' || p.gender === '女' ? p.gender : '男';
+    setFormGender(g as '男' | '女');
+    setFormAge(String(p.age || ''));
+    if (p.department && !formDept) {
+      setFormDept(p.department);
+    }
+  };
 
   const filtered = useMemo(() => {
     return records.filter((r) => {
@@ -100,6 +114,7 @@ export default function RegistrationPage() {
   const totalFee = records.reduce((sum, r) => sum + r.fee, 0);
 
   const resetForm = () => {
+    setPatientId('');
     setFormName('');
     setFormGender('男');
     setFormAge('');
@@ -109,8 +124,8 @@ export default function RegistrationPage() {
   };
 
   const handleSubmit = () => {
-    if (!formName.trim()) {
-      toast.error('请输入患者姓名');
+    if (!patientId || !formName.trim()) {
+      toast.error('请选择患者');
       return;
     }
     if (!formDept) {
@@ -339,37 +354,32 @@ export default function RegistrationPage() {
             <DialogTitle>新建挂号</DialogTitle>
           </DialogHeader>
           <div className="grid grid-cols-2 gap-4 py-2">
-            <div className="space-y-2">
-              <Label htmlFor="reg-name">患者姓名 *</Label>
-              <Input
-                id="reg-name"
-                value={formName}
-                onChange={(e) => setFormName(e.target.value)}
-                placeholder="请输入姓名"
+            <div className="col-span-2 space-y-2">
+              <Label>选择患者 *</Label>
+              <PatientSelect
+                patientType="all"
+                value={patientId}
+                onChange={handlePatientSelect}
+                placeholder="搜索姓名/住院号/门诊号选择患者"
+                allowCreate={true}
               />
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="reg-gender">性别</Label>
-              <Select value={formGender} onValueChange={(v) => setFormGender(v as '男' | '女')}>
-                <SelectTrigger id="reg-gender">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="男">男</SelectItem>
-                  <SelectItem value="女">女</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="reg-age">年龄</Label>
-              <Input
-                id="reg-age"
-                type="number"
-                value={formAge}
-                onChange={(e) => setFormAge(e.target.value)}
-                placeholder="请输入年龄"
-              />
-            </div>
+            {patientId && (
+              <>
+                <div className="space-y-2">
+                  <Label>性别</Label>
+                  <div className="px-3 py-2 bg-slate-50 rounded-md text-sm text-slate-700">
+                    {formGender || '-'}
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <Label>年龄</Label>
+                  <div className="px-3 py-2 bg-slate-50 rounded-md text-sm text-slate-700">
+                    {formAge ? `${formAge} 岁` : '-'}
+                  </div>
+                </div>
+              </>
+            )}
             <div className="space-y-2">
               <Label htmlFor="reg-type">号别</Label>
               <Select value={formRegType} onValueChange={(v) => setFormRegType(v as RegType)}>

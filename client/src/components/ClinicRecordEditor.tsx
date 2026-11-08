@@ -589,18 +589,10 @@ const ClinicRecordEditor: React.FC<ClinicRecordEditorProps> = ({
                       const sigHidden = (value.signatureHidden || []).includes(value.doctorName);
                       if (hasSig && !sigHidden) {
                         return (
-                          <SigImage
-                            src={sigUrl}
-                            name={value.doctorName}
-                            height={40}
-                          />
+                          <DoctorSignatureImage src={sigUrl} height={40} />
                         );
                       }
-                      return (
-                        <span className="text-slate-800" style={PAPER_FONT}>
-                          {value.doctorName}
-                        </span>
-                      );
+                      return null;
                     })()}
                   </div>
                 ) : (
@@ -695,48 +687,24 @@ const ClinicRecordEditor: React.FC<ClinicRecordEditorProps> = ({
 
 export default ClinicRecordEditor;
 
-// ====== 签名图组件（原生 img + onError 楷体回落，无破图） ======
-interface SigImageProps {
-  src: string;
-  name: string;
-  height?: number;
-  className?: string;
-}
-
-const SigImage: React.FC<SigImageProps> = ({ src, name, height = 40, className = '' }) => {
+function DoctorSignatureImage({ src, height = 40 }: { src: string; height?: number }) {
+  const [loaded, setLoaded] = useState(false);
   const [errored, setErrored] = useState(false);
-  useEffect(() => setErrored(false), [src]);
-  if (errored || !src) {
-    return (
-      <span
-        className={className}
-        style={{
-          fontFamily: "'Ma Shan Zheng','STKaiti','KaiTi','楷体',serif",
-          color: '#1a202c',
-          fontSize: `${height}px`,
-          lineHeight: 1,
-          display: 'inline-block',
-          verticalAlign: 'middle',
-        }}
-      >
-        {name}
-      </span>
-    );
-  }
+  if (!src || errored) return null;
   return (
     <Image
       src={src}
-      alt={`${name}签名`}
-      className={className}
+      alt=""
+      onLoad={() => setLoaded(true)}
+      onError={() => setErrored(true)}
       style={{
         height: `${height}px`,
         width: 'auto',
         objectFit: 'contain',
-        display: 'inline-block',
+        display: loaded ? 'inline-block' : 'none',
         verticalAlign: 'middle',
         background: 'transparent',
       }}
-      onError={() => setErrored(true)}
     />
   );
-};
+}

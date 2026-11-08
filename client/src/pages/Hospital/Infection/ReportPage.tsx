@@ -40,9 +40,11 @@ import {
 } from '@client/src/components/ui/dialog';
 import { DoctorSelect } from '@client/src/components/selectors';
 import { DepartmentSelect } from '@client/src/components/selectors';
+import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
 import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
 import type { Doctor } from '@client/src/data/doctors';
 import type { HisDepartment } from '@shared/api.interface';
+import type { Patient } from '@client/src/data/patients';
 
 interface ReportCard {
   id: string;
@@ -97,6 +99,7 @@ export default function ReportPage() {
     diagnosisDate: '',
     notes: '',
   });
+  const [selectedPatientId, setSelectedPatientId] = useState('');
   const [selectedDept, setSelectedDept] = useState<HisDepartment | null>(null);
   const [selectedReporter, setSelectedReporter] = useState<Doctor | null>(null);
 
@@ -147,7 +150,20 @@ export default function ReportPage() {
     return <Badge variant="outline" className={`text-xs ${cfg.className}`}>{cfg.label}</Badge>;
   };
 
+  const handlePatientSelect = (p: Patient) => {
+    setSelectedPatientId(p.id);
+    setFormData((prev) => ({
+      ...prev,
+      patientName: p.name,
+      gender: p.gender || '男',
+      age: String(p.age || ''),
+      phone: p.phone || '',
+      address: p.address || '',
+    }));
+  };
+
   const resetForm = () => {
+    setSelectedPatientId('');
     setFormData({
       patientName: '',
       gender: '男',
@@ -381,39 +397,47 @@ export default function ReportPage() {
           <div className="space-y-3">
             {/* 患者基本信息 */}
             <div className="text-sm font-medium text-slate-700 pb-1 border-b border-slate-200">患者基本信息</div>
+            <div className="space-y-1">
+              <Label className="text-xs">患者选择 <span className="text-red-500">*</span></Label>
+              <PatientSelect
+                patientType="all"
+                value={selectedPatientId}
+                onChange={(p: Patient) => handlePatientSelect(p)}
+                placeholder="搜索并选择患者，选中后自动回填基本信息"
+              />
+            </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <Label className="text-xs">患者姓名 <span className="text-red-500">*</span></Label>
-                <Input
-                  className="h-9 text-sm"
-                  value={formData.patientName}
-                  onChange={(e) => setFormData({ ...formData, patientName: e.target.value })}
-                />
-              </div>
-              <div className="space-y-1">
                 <Label className="text-xs">性别</Label>
-                <Select value={formData.gender} onValueChange={(v) => setFormData({ ...formData, gender: v })}>
-                  <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="男">男</SelectItem>
-                    <SelectItem value="女">女</SelectItem>
-                  </SelectContent>
-                </Select>
+                <Input
+                  className="h-9 text-sm bg-slate-50"
+                  value={formData.gender}
+                  readOnly
+                />
               </div>
               <div className="space-y-1">
                 <Label className="text-xs">年龄</Label>
                 <Input
-                  className="h-9 text-sm"
+                  className="h-9 text-sm bg-slate-50"
                   value={formData.age}
-                  onChange={(e) => setFormData({ ...formData, age: e.target.value })}
+                  readOnly
                 />
               </div>
               <div className="space-y-1">
                 <Label className="text-xs">联系电话</Label>
                 <Input
-                  className="h-9 text-sm"
+                  className="h-9 text-sm bg-slate-50"
                   value={formData.phone}
-                  onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                  readOnly
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">身份证号</Label>
+                <Input
+                  className="h-9 text-sm bg-slate-50"
+                  value={formData.patientName ? '' : ''}
+                  readOnly
+                  placeholder="选中患者后显示"
                 />
               </div>
             </div>
@@ -423,6 +447,7 @@ export default function ReportPage() {
                 className="h-9 text-sm"
                 value={formData.address}
                 onChange={(e) => setFormData({ ...formData, address: e.target.value })}
+                placeholder="可手动补充现住址"
               />
             </div>
 

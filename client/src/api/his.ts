@@ -4,6 +4,8 @@ import type {
    HisCampus,
     HisBed,
     HisBedListResponse,
+   HisWard,
+   HisWardListResponse,
     HisInpatient,
    HisInpatientListResponse,
    CreateHisInpatientRequest,
@@ -105,6 +107,11 @@ export async function listCampuses(): Promise<HisCampus[]> {
 
 export async function listDepartments(deptType?: string): Promise<HisDepartment[]> {
   const res = await axiosForBackend.get('/api/his/departments', { params: { deptType } });
+  return res.data;
+}
+
+export async function listWards(deptId?: string): Promise<HisWardListResponse> {
+  const res = await axiosForBackend.get('/api/his/wards', { params: { deptId } });
   return res.data;
 }
 

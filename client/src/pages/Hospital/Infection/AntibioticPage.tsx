@@ -44,9 +44,11 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@client/src/components
 import { DoctorSelect } from '@client/src/components/selectors';
 import { DepartmentSelect } from '@client/src/components/selectors';
 import { DrugSelect } from '@client/src/components/selectors';
+import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
 import type { Doctor } from '@client/src/data/doctors';
 import type { HisDepartment } from '@shared/api.interface';
 import type { DrugSpecItem } from '@client/src/data/drugs';
+import type { Patient } from '@client/src/data/patients';
 
 interface AntibioticPrescription {
   id: string;
@@ -99,7 +101,8 @@ export default function AntibioticPage() {
   const [showAdd, setShowAdd] = useState(false);
 
   // 表单
-  const [patientName, setPatientName] = useState('');
+  const [selectedPatientId, setSelectedPatientId] = useState('');
+  const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
   const [selectedDrug, setSelectedDrug] = useState<{ id: string; name: string } | null>(null);
   const [selectedDept, setSelectedDept] = useState<HisDepartment | null>(null);
   const [selectedDoctor, setSelectedDoctor] = useState<Doctor | null>(null);
@@ -152,8 +155,14 @@ export default function AntibioticPage() {
     return matchKw && matchResult;
   });
 
+  const handlePatientSelect = (p: Patient) => {
+    setSelectedPatientId(p.id);
+    setSelectedPatient(p);
+  };
+
   const resetForm = () => {
-    setPatientName('');
+    setSelectedPatientId('');
+    setSelectedPatient(null);
     setSelectedDrug(null);
     setSelectedDept(null);
     setSelectedDoctor(null);
@@ -162,11 +171,11 @@ export default function AntibioticPage() {
   };
 
   const handleAddPrescription = () => {
-    if (!patientName || !selectedDrug) return;
+    if (!selectedPatient || !selectedDrug) return;
     const newRx: AntibioticPrescription = {
       id: generateId(),
-      patientName,
-      patientId: '',
+      patientName: selectedPatient.name,
+      patientId: selectedPatient.id,
       drug: selectedDrug.name,
       drugId: selectedDrug.id,
       deptId: selectedDept?.id || '',
@@ -431,11 +440,11 @@ export default function AntibioticPage() {
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label className="text-xs">患者姓名 <span className="text-red-500">*</span></Label>
-                <Input
-                  className="h-9 text-sm"
-                  value={patientName}
-                  onChange={(e) => setPatientName(e.target.value)}
-                  placeholder="请输入患者姓名"
+                <PatientSelect
+                  patientType="all"
+                  value={selectedPatientId}
+                  onChange={(p: Patient) => handlePatientSelect(p)}
+                  placeholder="搜索并选择患者"
                 />
               </div>
               <div className="space-y-1">
@@ -487,7 +496,7 @@ export default function AntibioticPage() {
           </div>
           <DialogFooter>
             <Button variant="outline" size="sm" onClick={() => { setShowAdd(false); resetForm(); }}>取消</Button>
-            <Button size="sm" onClick={handleAddPrescription} disabled={!patientName || !selectedDrug}>
+            <Button size="sm" onClick={handleAddPrescription} disabled={!selectedPatient || !selectedDrug}>
               保存
             </Button>
           </DialogFooter>

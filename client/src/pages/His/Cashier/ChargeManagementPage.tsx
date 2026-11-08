@@ -44,6 +44,8 @@ import {
   DialogFooter,
 } from '@client/src/components/ui/dialog';
 import { toast } from 'sonner';
+import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
+import type { Patient } from '@client/src/data/patients';
 
 interface ChargeItem {
   id: string;
@@ -98,6 +100,13 @@ export default function ChargeManagementPage() {
   const [itemCategory, setItemCategory] = useState('全部');
   const [recordSearch, setRecordSearch] = useState('');
   const [dateFilter, setDateFilter] = useState('');
+  const [patientId, setPatientId] = useState('');
+  const [patientName, setPatientName] = useState('');
+
+  const handlePatientSelect = (p: Patient) => {
+    setPatientId(p.id);
+    setPatientName(p.name);
+  };
 
   const filteredItems = useMemo(() => {
     return chargeItems.filter((i) => {
@@ -109,10 +118,11 @@ export default function ChargeManagementPage() {
 
   const filteredRecords = useMemo(() => {
     return chargeRecords.filter((r) => {
-      if (recordSearch && !r.patientName.includes(recordSearch) && !r.receiptNo.includes(recordSearch)) return false;
+      if (recordSearch && !r.receiptNo.includes(recordSearch)) return false;
+      if (patientId && r.patientName !== patientName) return false;
       return true;
     });
-  }, [recordSearch]);
+  }, [recordSearch, patientId, patientName]);
 
   const handleExportDaily = () => {
     toast.success('日结报表已导出');
@@ -213,16 +223,25 @@ export default function ChargeManagementPage() {
             <TabsContent value="records" className="p-4 pt-0">
               <div className="flex flex-wrap items-end gap-3 mb-4 mt-4">
                 <div className="space-y-1.5 flex-1 min-w-[200px] max-w-[280px]">
-                  <Label className="text-xs">搜索</Label>
+                  <Label className="text-xs">收据号搜索</Label>
                   <div className="relative">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                     <Input
                       value={recordSearch}
                       onChange={(e) => setRecordSearch(e.target.value)}
-                      placeholder="收据号/患者姓名"
+                      placeholder="输入收据号"
                       className="pl-9"
                     />
                   </div>
+                </div>
+                <div className="space-y-1.5 flex-1 min-w-[220px] max-w-[320px]">
+                  <Label className="text-xs">患者</Label>
+                  <PatientSelect
+                    patientType="all"
+                    value={patientId}
+                    onChange={handlePatientSelect}
+                    placeholder="搜索患者姓名/住院号/门诊号"
+                  />
                 </div>
                 <div className="space-y-1.5 w-[180px]">
                   <Label className="text-xs">日期</Label>
