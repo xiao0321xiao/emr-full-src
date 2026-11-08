@@ -48,7 +48,14 @@ export function PagedA4Container({
   }, [measure]);
 
   const availableHeight = PAGE_HEIGHT_PX - PADDING_PX - headerHeight - (showPageNumbers ? FOOTER_HEIGHT : 0);
-  const pageCount = Math.max(1, Math.ceil(contentHeight / Math.max(availableHeight, 1)));
+  const safeAvailable = Math.max(availableHeight, 1);
+  const rawPageCount = contentHeight > 0 ? Math.ceil(contentHeight / safeAvailable) : 1;
+  const lastPageHeight = contentHeight > 0
+    ? contentHeight - (rawPageCount - 1) * safeAvailable
+    : 0;
+  // 最后一页内容不足可用高度的 5% 时视为空白页，并入上一页
+  const isLastPageNearEmpty = rawPageCount > 1 && lastPageHeight < safeAvailable * 0.05;
+  const pageCount = isLastPageNearEmpty ? rawPageCount - 1 : Math.max(1, rawPageCount);
 
   const measureNodes = (
     <>

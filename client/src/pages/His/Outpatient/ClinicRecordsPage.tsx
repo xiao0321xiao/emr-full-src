@@ -106,7 +106,7 @@ import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import SearchableSelect from '@client/src/components/SearchableSelect';
 import PatientSearchBar from '@client/src/components/PatientSearchBar';
 import type { PatientInfo } from '@client/src/services/patient-service';
-import { buildPrintHtml, printClinicRecord, exportClinicRecordImage } from '@client/src/utils/clinic-print';
+import { buildPrintHtml, printClinicRecord, exportClinicRecordImage, exportClinicRecordPdf } from '@client/src/utils/clinic-print';
 import '@client/src/components/a4-stacking.css';
 import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
 import ClinicRecordEditor from '@client/src/components/ClinicRecordEditor';
@@ -1692,6 +1692,15 @@ ${printScript}
     } catch (err: unknown) {
       logger.error('导出病历图片失败', err);
       toast.error('导出图片失败');
+    }
+  };
+
+  // 导出病历PDF（门（急）诊病历版式）
+  const handleExportPdf = async (record: ClinicRecord): Promise<void> => {
+    try {
+      await exportClinicRecordPdf(record as unknown as Parameters<typeof exportClinicRecordPdf>[0], detailAssessmentResults, signatureVisible);
+    } catch (err: unknown) {
+      logger.error('导出病历PDF失败', err);
     }
   };
 
@@ -4729,9 +4738,19 @@ ${printScript}
         printTitle={a4ViewType === 'cert' ? '住院证' : '门诊病历'}
         showPageNumber={a4ViewType !== 'record'}
         iframeA4Mode={a4ViewType === 'record' && !!detailRecord}
+        onPrint={
+          a4ViewType === 'record' && detailRecord
+            ? () => handlePrintClinicRecord(detailRecord)
+            : undefined
+        }
         onExportImage={
           a4ViewType === 'record' && detailRecord
             ? () => void handleExportImage(detailRecord)
+            : undefined
+        }
+        onExportPdf={
+          a4ViewType === 'record' && detailRecord
+            ? () => void handleExportPdf(detailRecord)
             : undefined
         }
       >
@@ -4743,13 +4762,22 @@ ${printScript}
         ) : a4ViewType === 'cert' && viewingCert ? (
           <HospitalCertificatePrint data={viewingCert} embedded stamped={certViewStamped} />
         ) : detailRecord ? (
-          <ClinicRecordEditor
-            value={{ ...detailRecord, department: detailRecord.department || '' } as unknown as Parameters<typeof ClinicRecordEditor>[0]['value']}
-            onChange={() => { /* 只读模式无操作 */ }}
-            showPatientHeader
-            readOnly
-            bareCanvas
-          />
+          <div style={{ width: '100%', background: 'transparent' }}>
+            <iframe
+              title="门诊病历"
+              srcDoc={buildPrintHtml(
+                detailRecord as unknown as Parameters<typeof buildPrintHtml>[0],
+                detailAssessmentResults,
+                signatureVisible,
+              )}
+              style={{
+                width: '100%',
+                minHeight: '1200px',
+                border: 'none',
+                display: 'block',
+              }}
+            />
+          </div>
         ) : null}
       </A4DocumentDialog>
 

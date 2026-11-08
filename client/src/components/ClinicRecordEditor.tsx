@@ -1,6 +1,7 @@
 import React, { useRef, useEffect, useState, useCallback } from 'react';
 import type { ClinicRecord } from '@client/src/data/clinic';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
+import { formatAge } from '@client/src/utils/format-age';
 import PagedA4Container from '@client/src/components/PagedA4Container';
 import './a4-stacking.css';
 import { Image } from '@client/src/components/ui/image';
@@ -189,13 +190,13 @@ const ClinicRecordEditor: React.FC<ClinicRecordEditorProps> = ({
             <div className="flex items-baseline gap-1">
               <span className="text-slate-600 flex-shrink-0">年　　龄：</span>
               {readOnly ? (
-                <span className="flex-1 border-b border-transparent">{value.age} 岁</span>
+                <span className="flex-1 border-b border-transparent">{formatAge(value.age)}</span>
               ) : (
                 <div className="flex-1 flex items-baseline gap-1">
                   <input
                     type="text"
                     value={value.age}
-                    onChange={(e) => update('age', e.target.value)}
+                    onChange={(e) => update('age', e.target.value.replace(/[^0-9]/g, ''))}
                     className={`${inputClass} w-16`}
                     style={PAPER_FONT}
                     placeholder=""

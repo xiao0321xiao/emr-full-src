@@ -1220,4 +1220,56 @@ export async function exportClinicRecordImage(
   await doExport();
 }
 
+export async function exportClinicRecordPdf(
+  record: ClinicRecord,
+  assessmentResults?: ClinicAssessmentResult[],
+  signatureVisible?: Record<string, boolean>,
+): Promise<void> {
+  const fullHtml = buildPrintHtml(record, assessmentResults, signatureVisible);
+
+  const iframe = document.createElement('iframe');
+  iframe.style.cssText =
+    'position:fixed;left:-9999px;top:0;width:794px;height:0;opacity:0;pointer-events:none;z-index:-1;';
+  iframe.title = '导出PDF-门诊病历';
+  document.body.appendChild(iframe);
+
+  const doc = iframe.contentDocument;
+  if (!doc) {
+    if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+    throw new Error('无法创建导出容器');
+  }
+  doc.open();
+  doc.write(fullHtml);
+  doc.close();
+
+  const doExport = async () => {
+    try {
+      const body = iframe.contentDocument?.body;
+      if (!body) throw new Error('导出内容未加载');
+      body.style.height = 'auto';
+      const { exportPdfFromDom } = await import('@client/src/utils/print-pipeline');
+      await exportPdfFromDom(body, '门诊病历记录');
+      toast.success('导出PDF成功');
+    } catch (e: unknown) {
+      logger.error('导出病历PDF失败', e);
+      toast.error('导出PDF失败');
+      throw e;
+    } finally {
+      if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+    }
+  };
+
+  await new Promise<void>((resolve) => {
+    if (iframe.contentDocument?.readyState === 'complete') {
+      setTimeout(() => resolve(), 300);
+    } else {
+      iframe.onload = () => {
+        setTimeout(() => resolve(), 300);
+      };
+    }
+  });
+
+  await doExport();
+}
+
 export default printClinicRecord;
