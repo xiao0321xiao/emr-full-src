@@ -62,6 +62,9 @@ export const SECTION_EN_MAP: Record<string, string> = {
   '影像学检查': 'IMAGING EXAMINATION',
   '初步诊断': 'PRELIMINARY DIAGNOSIS',
   '诊断': 'DIAGNOSIS',
+  '主要诊断': 'PRIMARY DIAGNOSIS',
+  '目前生命体征': 'CURRENT VITAL SIGNS',
+  '主要治疗措施': 'MAIN TREATMENT MEASURES',
   '入院诊断': 'ADMISSION DIAGNOSIS',
   '出院诊断': 'DISCHARGE DIAGNOSIS',
   '诊疗计划': 'TREATMENT PLAN',
@@ -83,6 +86,7 @@ export const SECTION_EN_MAP: Record<string, string> = {
   '转出记录': 'TRANSFER OUT NOTE',
   '病情信息': 'CONDITION INFORMATION',
   '病情告知': 'CONDITION NOTIFICATION',
+  '家属知情意见': 'FAMILY INFORMED OPINION',
   '签字确认': 'SIGNATURE CONFIRMATION',
   '医师信息': 'PHYSICIAN INFORMATION',
   '替代方案': 'ALTERNATIVES',
@@ -635,11 +639,12 @@ export const EMR_SECTION_TITLE_CSS = `
     white-space: nowrap;
   }
   .emr-bilingual-title-en {
-    color: #64748b;
+    color: inherit;
     white-space: nowrap;
     font-style: normal !important;
     text-transform: uppercase;
     font-weight: 400;
+    opacity: 0.75;
   }
   .emr-paragraph {
     margin: 0;
@@ -647,6 +652,8 @@ export const EMR_SECTION_TITLE_CSS = `
     line-height: 1.8;
     color: #1a202c;
     white-space: normal;
+    word-break: break-all;
+    overflow-wrap: anywhere;
   }
   /* ===== 患者信息栏统一间距 =====
      横线 → 第一行 8px
@@ -667,29 +674,33 @@ export const EMR_SECTION_TITLE_CSS = `
   }
   .emr-patient-bar .emr-patient-field {
     display: flex;
-    flex-direction: column;
-    flex: 1 1 calc(33.33% - 12px);
-    min-width: 0;
+    flex-direction: row;
+    align-items: center;
+    flex: 1 1 auto;
+    min-width: 140px;
     border: 1px solid #cbd5e1;
     background: #f8fafc;
     border-radius: 4px;
-    padding: 8px 12px;
+    padding: 6px 12px;
     box-sizing: border-box;
-    gap: 2px;
+    gap: 8px;
   }
   .emr-patient-bar .emr-patient-field .emr-patient-label {
-    display: block;
-    font-size: 11px;
+    flex-shrink: 0;
+    font-size: 12px;
     color: #64748b;
     white-space: nowrap;
-    line-height: 1.4;
+    line-height: 1.5;
+    width: 4em;
+    text-align: right;
   }
   .emr-patient-bar .emr-patient-field .emr-patient-value {
-    display: block;
+    flex: 1;
+    min-width: 0;
     text-align: left;
     white-space: normal;
-    word-break: break-word;
-    overflow-wrap: break-word;
+    word-break: break-all;
+    overflow-wrap: anywhere;
     line-height: 1.5;
     font-size: 13px;
     color: #0f172a;

@@ -64,6 +64,14 @@ import '@client/src/components/a4-stacking.css';
 
 const STORAGE_KEY = 'consent_critical_data';
 
+interface VitalSigns {
+  temperature: string;
+  pulse: string;
+  respiration: string;
+  bloodPressure: string;
+  consciousness: string;
+}
+
 interface CriticalData {
   selectedPatientId: string;
   patientName: string;
@@ -73,10 +81,12 @@ interface CriticalData {
   ward: string;
   bedNo: string;
   patientNo: string;
-  level: 'critical' | 'serious';
+  severity: 'mild' | 'serious' | 'critical';
   diagnosis: string;
+  vitalSigns: VitalSigns;
   condition: string;
   measures: string;
+  familyName: string;
   familySignature: string;
   familySigUrl: string;
   familyRelation: string;
@@ -115,10 +125,18 @@ export default function ConsentCriticalPage() {
     ward: '',
     bedNo: '',
     patientNo: '',
-    level: 'critical',
+    severity: 'critical',
     diagnosis: '',
+    vitalSigns: {
+      temperature: '',
+      pulse: '',
+      respiration: '',
+      bloodPressure: '',
+      consciousness: '',
+    },
     condition: '',
     measures: '',
+    familyName: '',
     familySignature: '',
     familySigUrl: '',
     familyRelation: '',
@@ -137,7 +155,19 @@ export default function ConsentCriticalPage() {
       if (saved) {
         let parsed = JSON.parse(saved);
         parsed = sanitizeConsentFormPatient(parsed);
-        return { ...initialState, ...parsed };
+        const migrated: CriticalData = { ...initialState, ...parsed };
+        if (!migrated.vitalSigns) {
+          migrated.vitalSigns = { ...initialState.vitalSigns };
+        } else {
+          migrated.vitalSigns = { ...initialState.vitalSigns, ...migrated.vitalSigns };
+        }
+        if (parsed.level && !parsed.severity) {
+          migrated.severity = parsed.level === 'serious' ? 'serious' : 'critical';
+        }
+        if (!migrated.familyName && migrated.familySignature) {
+          migrated.familyName = migrated.familySignature;
+        }
+        return migrated;
       }
     } catch {
       // ignore
@@ -217,10 +247,21 @@ export default function ConsentCriticalPage() {
     setDiagnosisItems(diagItems);
   };
 
+  const SEVERITY_LABEL: Record<CriticalData['severity'], string> = {
+    mild: '一般',
+    serious: '病重',
+    critical: '病危',
+  };
+
   const buildPrintHtml = (data?: CriticalData): string => {
     const d = data ?? form;
-    const title = d.level === 'critical' ? '病危通知书' : '病重通知书';
-    const titleEn = d.level === 'critical' ? 'CRITICAL NOTICE' : 'SERIOUS CONDITION NOTICE';
+    const titleMap: Record<CriticalData['severity'], { cn: string; en: string }> = {
+      critical: { cn: '病危通知书', en: 'CRITICAL NOTICE' },
+      serious: { cn: '病重通知书', en: 'SERIOUS CONDITION NOTICE' },
+      mild: { cn: '病情告知书', en: 'CONDITION NOTICE' },
+    };
+    const title = titleMap[d.severity]?.cn ?? '病危通知书';
+    const titleEn = titleMap[d.severity]?.en ?? 'CRITICAL NOTICE';
     const familyDateText = formatDateChinese(d.familySignDate);
     const doctorSigUrl = d.doctorSigned ? getSignatureByName(d.doctorName, 'doctor') : '';
     const knownText = d.known === 'yes'
@@ -228,6 +269,21 @@ export default function ConsentCriticalPage() {
       : d.known === 'refuse'
       ? '拒绝治疗，后果自负。'
       : '';
+    const vs = d.vitalSigns || {};
+    const vitalItems = [
+      { label: '体温', value: vs.temperature, unit: '℃' },
+      { label: '脉搏', value: vs.pulse, unit: '次/分' },
+      { label: '呼吸', value: vs.respiration, unit: '次/分' },
+      { label: '血压', value: vs.bloodPressure, unit: 'mmHg' },
+      { label: '意识', value: vs.consciousness, unit: '' },
+    ];
+    const vitalSignsHtml = vitalItems.map((it) => `
+      <div style="flex:1;min-width:0;border-right:1px solid #cbd5e1;padding:4px 8px;text-align:center;font-family:'SimSun','宋体',serif;font-size:13px;">
+        <div style="color:#475569;font-size:12px;margin-bottom:2px;">${it.label}</div>
+        <div style="font-weight:bold;color:#000;font-size:14px;">${it.value || '—'}${it.value && it.unit ? it.unit : ''}</div>
+      </div>
+    `).join('');
+    const familyDisplay = d.familyName || d.familySignature;
 
     const body = `
       ${xiangyaHeaderHtml(hospitalName, hospitalEnName, '', '')}
@@ -243,8 +299,17 @@ export default function ConsentCriticalPage() {
         bedNo: d.bedNo,
       })}
 
+      <div style="margin:8px 0 4px;font-family:'SimSun','宋体',serif;">
+        <span style="font-family:'SimHei','黑体',sans-serif;font-weight:bold;">病情严重程度：</span>${SEVERITY_LABEL[d.severity] || '—'}
+      </div>
+
       <div style="margin:8px 0;font-family:'SimSun','宋体',serif;">
-        <span style="font-family:'SimHei','黑体',sans-serif;font-weight:bold;">诊断：</span>${d.diagnosis || '—'}
+        <span style="font-family:'SimHei','黑体',sans-serif;font-weight:bold;">主要诊断：</span>${d.diagnosis || '—'}
+      </div>
+
+      ${buildSectionTitleCnHtml('目前生命体征', 2)}
+      <div style="display:flex;border:1px solid #cbd5e1;border-radius:4px;overflow:hidden;margin-bottom:4px;">
+        ${vitalSignsHtml}
       </div>
 
       ${buildSectionTitleCnHtml('病情告知', 2)}
@@ -252,7 +317,7 @@ export default function ConsentCriticalPage() {
         ${d.condition || '患者目前病情危重，随时可能出现生命体征变化，甚至危及生命。'}
       </div>
 
-      ${buildSectionTitleCnHtml('拟采取的救治措施', 2)}
+      ${buildSectionTitleCnHtml('主要治疗措施', 2)}
       <div style="white-space:pre-wrap;font-family:'SimSun','宋体',serif;line-height:1.9;">
         ${d.measures || '积极抢救治疗，包括但不限于心肺复苏、气管插管、机械通气、心电监护、血管活性药物等。'}
       </div>
@@ -262,7 +327,12 @@ export default function ConsentCriticalPage() {
         ${knownText || '家属未明确表态。'}
       </div>
 
-      <div style="display:flex;justify-content:space-between;gap:24px;margin-top:28px;page-break-inside:avoid;">
+      <div style="margin-top:16px;font-family:'SimSun','宋体',serif;font-size:13px;">
+        <span style="font-family:'SimHei','黑体',sans-serif;font-weight:bold;">家属姓名：</span>${familyDisplay || '—'}　　
+        <span style="font-family:'SimHei','黑体',sans-serif;font-weight:bold;">与患者关系：</span>${d.familyRelation || '—'}
+      </div>
+
+      <div style="display:flex;justify-content:space-between;gap:24px;margin-top:20px;page-break-inside:avoid;">
         <div style="display:inline-block;">
           <div style="display:flex;align-items:flex-end;margin-bottom:14px;">
             <span style="width:80px;flex-shrink:0;text-align:right;padding-right:4px;font-family:'SimHei','黑体',sans-serif;font-size:14px;font-weight:bold;white-space:nowrap;line-height:40px;color:#000;">家属签名：</span>
@@ -279,9 +349,9 @@ export default function ConsentCriticalPage() {
         </div>
         <div style="display:inline-block;">
           <div style="display:flex;align-items:flex-end;margin-bottom:14px;">
-            <span style="width:90px;flex-shrink:0;text-align:right;padding-right:4px;font-family:'SimHei','黑体',sans-serif;font-size:14px;font-weight:bold;white-space:nowrap;line-height:40px;color:#000;">经治医师签名：</span>
+            <span style="width:90px;flex-shrink:0;text-align:right;padding-right:4px;font-family:'SimHei','黑体',sans-serif;font-size:14px;font-weight:bold;white-space:nowrap;line-height:40px;color:#000;">告知医师签名：</span>
             <span style="width:180px;flex-shrink:0;height:40px;position:relative;border-bottom:1px solid #94a3b8;display:flex;align-items:center;justify-content:center;">
-              ${doctorSigUrl ? `<img src="${doctorSigUrl}" style="position:absolute;bottom:2px;left:50%;transform:translateX(-50%);max-width:80%;max-height:34px;width:auto;height:auto;object-fit:contain;background:transparent;pointer-events:none;" alt="经治医师签名"/>` : d.doctorName ? `<span style="position:absolute;bottom:2px;left:50%;transform:translateX(-50%);font-family:'SimSun','宋体',serif;font-size:14px;color:#000;white-space:nowrap;">${d.doctorName}</span>` : ''}
+              ${doctorSigUrl ? `<img src="${doctorSigUrl}" style="position:absolute;bottom:2px;left:50%;transform:translateX(-50%);max-width:80%;max-height:34px;width:auto;height:auto;object-fit:contain;background:transparent;pointer-events:none;" alt="告知医师签名"/>` : d.doctorName ? `<span style="position:absolute;bottom:2px;left:50%;transform:translateX(-50%);font-family:'SimSun','宋体',serif;font-size:14px;color:#000;white-space:nowrap;">${d.doctorName}</span>` : ''}
             </span>
           </div>
           <div style="display:flex;align-items:flex-end;">
@@ -293,7 +363,7 @@ export default function ConsentCriticalPage() {
         </div>
       </div>
 
-      <div style="margin-top:20px;text-align:right;font-family:'SimSun','宋体',serif;font-size:13px;">
+      <div style="margin-top:16px;text-align:right;font-family:'SimSun','宋体',serif;font-size:13px;">
         通知时间：${d.noticeTime || ''}
       </div>
     `;
@@ -311,10 +381,18 @@ export default function ConsentCriticalPage() {
       ward: '',
       bedNo: '',
       patientNo: '',
-      level: 'critical',
+      severity: 'critical',
       diagnosis: '',
+      vitalSigns: {
+        temperature: '',
+        pulse: '',
+        respiration: '',
+        bloodPressure: '',
+        consciousness: '',
+      },
       condition: '',
       measures: '',
+      familyName: '',
       familySignature: '',
       familySigUrl: '',
       familyRelation: '',
@@ -525,20 +603,21 @@ export default function ConsentCriticalPage() {
         <div className="text-left mb-4">
           <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-red-100 text-red-700">
             <AlertOctagon className="w-5 h-5" />
-            <span className="font-bold">{form.level === 'critical' ? '病危' : '病重'}</span>
+            <span className="font-bold">{SEVERITY_LABEL[form.severity]}</span>
             <AlertOctagon className="w-5 h-5" />
           </div>
           <div className="mt-2 print:hidden">
             <Select
-              value={form.level}
-              onValueChange={(v) => updateField('level', v as 'critical' | 'serious')}
+              value={form.severity}
+              onValueChange={(v) => updateField('severity', v as CriticalData['severity'])}
             >
               <SelectTrigger className="w-32 h-8 text-sm">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="critical">病危</SelectItem>
+                <SelectItem value="mild">一般</SelectItem>
                 <SelectItem value="serious">病重</SelectItem>
+                <SelectItem value="critical">病危</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -588,6 +667,79 @@ export default function ConsentCriticalPage() {
           </div>
         </div>
 
+        {/* 生命体征 section */}
+        <div className="mb-4 text-left">
+          <BilingualTitle level={2} cn="目前生命体征" en={getSectionEn('目前生命体征')} />
+          <div className="grid grid-cols-5 gap-2 print:hidden">
+            <div className="border border-slate-200 rounded p-2 text-center bg-slate-50">
+              <div className="text-xs text-slate-500 mb-1">体温(℃)</div>
+              <Input
+                value={form.vitalSigns.temperature}
+                onChange={(e) => setForm((p) => ({ ...p, vitalSigns: { ...p.vitalSigns, temperature: e.target.value } }))}
+                className="h-7 text-sm text-center px-1"
+              />
+            </div>
+            <div className="border border-slate-200 rounded p-2 text-center bg-slate-50">
+              <div className="text-xs text-slate-500 mb-1">脉搏(次/分)</div>
+              <Input
+                value={form.vitalSigns.pulse}
+                onChange={(e) => setForm((p) => ({ ...p, vitalSigns: { ...p.vitalSigns, pulse: e.target.value } }))}
+                className="h-7 text-sm text-center px-1"
+              />
+            </div>
+            <div className="border border-slate-200 rounded p-2 text-center bg-slate-50">
+              <div className="text-xs text-slate-500 mb-1">呼吸(次/分)</div>
+              <Input
+                value={form.vitalSigns.respiration}
+                onChange={(e) => setForm((p) => ({ ...p, vitalSigns: { ...p.vitalSigns, respiration: e.target.value } }))}
+                className="h-7 text-sm text-center px-1"
+              />
+            </div>
+            <div className="border border-slate-200 rounded p-2 text-center bg-slate-50">
+              <div className="text-xs text-slate-500 mb-1">血压(mmHg)</div>
+              <Input
+                value={form.vitalSigns.bloodPressure}
+                onChange={(e) => setForm((p) => ({ ...p, vitalSigns: { ...p.vitalSigns, bloodPressure: e.target.value } }))}
+                className="h-7 text-sm text-center px-1"
+                placeholder="120/80"
+              />
+            </div>
+            <div className="border border-slate-200 rounded p-2 text-center bg-slate-50">
+              <div className="text-xs text-slate-500 mb-1">意识</div>
+              <Select
+                value={form.vitalSigns.consciousness}
+                onValueChange={(v) => setForm((p) => ({ ...p, vitalSigns: { ...p.vitalSigns, consciousness: v } }))}
+              >
+                <SelectTrigger className="h-7 text-xs px-2">
+                  <SelectValue placeholder="请选择" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="清醒">清醒</SelectItem>
+                  <SelectItem value="嗜睡">嗜睡</SelectItem>
+                  <SelectItem value="昏睡">昏睡</SelectItem>
+                  <SelectItem value="浅昏迷">浅昏迷</SelectItem>
+                  <SelectItem value="深昏迷">深昏迷</SelectItem>
+                  <SelectItem value="谵妄">谵妄</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <div className="hidden print:flex border border-slate-400 rounded overflow-hidden">
+            {[
+              { label: '体温', value: form.vitalSigns.temperature, unit: '℃' },
+              { label: '脉搏', value: form.vitalSigns.pulse, unit: '次/分' },
+              { label: '呼吸', value: form.vitalSigns.respiration, unit: '次/分' },
+              { label: '血压', value: form.vitalSigns.bloodPressure, unit: 'mmHg' },
+              { label: '意识', value: form.vitalSigns.consciousness, unit: '' },
+            ].map((it) => (
+              <div key={it.label} className="flex-1 border-r border-slate-300 last:border-r-0 py-1 text-center" style={{ fontFamily: 'SimSun, 宋体, serif' }}>
+                <div className="text-xs text-slate-500">{it.label}</div>
+                <div className="font-bold text-sm">{it.value || '—'}{it.value && it.unit ? it.unit : ''}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+
         {/* 病情告知 section */}
         <div className="mb-4 text-left">
           <BilingualTitle level={2} cn="病情告知" en={getSectionEn('病情告知')} />
@@ -610,9 +762,9 @@ export default function ConsentCriticalPage() {
           </div>
         </div>
 
-        {/* 拟采取的抢救治疗措施 section */}
+        {/* 主要治疗措施 section */}
         <div className="mb-5 text-left">
-          <BilingualTitle level={2} cn="拟采取的救治措施" en={getSectionEn('拟采取的救治措施')} />
+          <BilingualTitle level={2} cn="主要治疗措施" en={getSectionEn('主要治疗措施')} />
           <div
             contentEditable
             suppressContentEditableWarning
@@ -634,7 +786,7 @@ export default function ConsentCriticalPage() {
         <div className="mb-5 p-4 border border-slate-200 rounded-lg bg-slate-50 print:border-0 print:bg-transparent print:p-0">
           <p className="text-sm text-slate-700 leading-relaxed" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
             <span className="font-bold consent-risk-label">以上情况已向患者近亲属/监护人告知。</span>
-            患者病情{form.level === 'critical' ? '极其危重' : '严重'}，可能随时危及生命。
+            患者病情{form.severity === 'critical' ? '极其危重' : form.severity === 'serious' ? '严重' : '需关注'}，可能随时危及生命。
             医护人员将竭尽全力进行救治，但因医学发展水平所限，治疗效果存在不确定性。
             请家属予以理解，并随时保持联系通畅，以便及时沟通病情变化。
           </p>
@@ -674,11 +826,20 @@ export default function ConsentCriticalPage() {
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
               <div className="flex items-center gap-2">
+                <span className="text-slate-500 flex-shrink-0 w-20">家属姓名：</span>
+                <Input
+                  value={form.familyName}
+                  onChange={(e) => updateField('familyName', e.target.value)}
+                  placeholder="请输入家属姓名"
+                  className="h-8 text-sm"
+                />
+              </div>
+              <div className="flex items-center gap-2">
                 <span className="text-slate-500 flex-shrink-0 w-20">家属签名：</span>
                 <Input
                   value={form.familySignature}
                   onChange={(e) => updateField('familySignature', e.target.value)}
-                  placeholder="请输入家属姓名"
+                  placeholder="与姓名一致可留空"
                   className="h-8 text-sm"
                 />
               </div>
@@ -717,6 +878,15 @@ export default function ConsentCriticalPage() {
                   className="h-8 text-sm"
                 />
               </div>
+              <div className="flex items-center gap-2">
+                <span className="text-slate-500 flex-shrink-0 w-20">通知时间：</span>
+                <Input
+                  value={form.noticeTime}
+                  onChange={(e) => updateField('noticeTime', e.target.value)}
+                  placeholder="如：2025-01-01 10:30:00"
+                  className="h-8 text-sm"
+                />
+              </div>
             </div>
             <div className="mt-3 pt-3 border-t border-dashed border-slate-300">
               <SignatureSelect
@@ -726,7 +896,7 @@ export default function ConsentCriticalPage() {
                 variant="text"
                 onSelect={handleDoctorSelect}
                 onRevoke={() => updateField('doctorSigned', false)}
-                label="经治医师签名"
+                label="告知医师签名（医师库）"
                 width={140}
               />
             </div>
@@ -743,10 +913,10 @@ export default function ConsentCriticalPage() {
               labelWidth={90}
             />
             <div style={{ textAlign: 'right' }}>
-              <SignatureBlock
-                label1="经治医师签名："
-                label2="日　期："
-                value1={form.doctorName}
+            <SignatureBlock
+              label1="告知医师签名："
+              label2="日　期："
+              value1={form.doctorName}
                 signatureUrl={form.doctorSigned ? getSignatureByName(form.doctorName, 'doctor') : ''}
                 value2={formatDateChinese(form.familySignDate)}
                 lineWidth={200}
