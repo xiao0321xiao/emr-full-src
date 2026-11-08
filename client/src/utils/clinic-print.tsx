@@ -172,7 +172,7 @@ const resolveSurgeonName = (surgeon: string | undefined): string => {
 /**
  * 构建病历打印/导出用的完整 HTML 字符串（含 <head> 样式和 <body> 内容）
  */
-export function buildPrintHtml(
+function buildPrintHtml(
   record: ClinicRecord,
   assessmentResults?: ClinicAssessmentResult[],
   signatureVisible?: Record<string, boolean>,
@@ -673,8 +673,7 @@ export function buildPrintHtml(
             <span class="sig-name">${name}</span>
             ${showSig
               ? `<span class="sig-image-box">
-                   <img src="${sigAbsUrl}" class="signature-img" alt="${name} 签名" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';"/>
-                   <span class="signature-fallback-text" style="display:none;font-family:STKaiti,KaiTi,楷体,serif;font-size:20px;color:#1a202c;line-height:1;">${name}</span>
+                   <img src="${sigAbsUrl}" class="signature-img" alt="${name} 签名"/>
                  </span>`
               : `<span class="signature-blank"></span>`
             }
@@ -694,7 +693,7 @@ export function buildPrintHtml(
   <meta charset="utf-8">
   <title>${record.recordNo}</title>
   <style>
-       @page {
+      @page {
          size: A4 portrait;
          margin: 8mm 15mm 15mm 15mm;
        }
@@ -710,7 +709,6 @@ export function buildPrintHtml(
        height: auto;
        min-height: auto;
      }
-     /* 屏幕显示：灰底画布 + 多页 A4 堆叠 */
      body {
        font-family: "SimSun", "宋体", "PingFang SC", "Microsoft YaHei", sans-serif;
        font-size: 10.5pt;
@@ -718,76 +716,7 @@ export function buildPrintHtml(
        color: #1a202c;
        -webkit-print-color-adjust: exact;
        print-color-adjust: exact;
-       background: #e5e7eb;
-       padding: 24px 0;
-     }
-     /* A4 纸张：屏幕上堆叠展示 */
-     .a4-page {
-       width: 794px;
-       min-height: 1123px;
-       margin: 0 auto 24px auto;
-       padding: 20mm;
        background: #fff;
-       box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 8px 24px rgba(0, 0, 0, 0.08);
-       box-sizing: border-box;
-       position: relative;
-     }
-     .a4-page:last-child {
-       margin-bottom: 0;
-     }
-     /* 分页视口：每页裁剪对应内容区域 */
-     .a4-page-viewport {
-       position: relative;
-       width: 100%;
-       overflow: hidden;
-     }
-     .a4-page-viewport .a4-page-content {
-       position: absolute;
-       top: 0;
-       left: 0;
-       width: 100%;
-     }
-     /* 页码页脚 */
-     .page-footer {
-       position: absolute;
-       bottom: 8mm;
-       left: 0;
-       right: 0;
-       text-align: center;
-       font-size: 12px;
-       color: #666;
-       font-family: SimSun, 宋体, serif;
-     }
-     /* 打印模式：恢复 A4 打印版式，去掉屏幕堆叠样式 */
-     @media print {
-       body {
-         background: #fff !important;
-         padding: 0 !important;
-       }
-       .a4-page {
-         box-shadow: none !important;
-         margin: 0 !important;
-         padding: 0 !important;
-         width: 100% !important;
-         min-height: auto !important;
-         page-break-after: always;
-         break-after: page;
-       }
-       .a4-page:last-child {
-         page-break-after: auto;
-         break-after: auto;
-       }
-       .a4-page-viewport {
-         overflow: visible !important;
-         height: auto !important;
-       }
-       .a4-page-viewport .a4-page-content {
-         position: static !important;
-         transform: none !important;
-       }
-       .page-footer {
-         display: none !important;
-       }
      }
     .record-header {
       margin-bottom: 4px;
@@ -1074,8 +1003,6 @@ export function buildPrintHtml(
   </style>
 </head>
  <body style="visibility: visible !important; display: block !important;">
-   <div class="a4-page">
-     <div id="doc-content" class="a4-doc-inner">
    <div class="record-header">
     <div class="hospital-row">
       <img src="${nailongEmblem}" class="hospital-logo" alt="医院院徽" />
@@ -1114,145 +1041,6 @@ export function buildPrintHtml(
     <div class="signatures-row">
       ${signaturesHtml}
     </div>
-     </div><!-- /#doc-content -->
-     <div class="page-footer">第 1 页 / 共 1 页</div>
-   </div><!-- /.a4-page -->
-
-   <script>
-   (function() {
-     var isIframe = false;
-     try {
-       isIframe = window.top !== window.self && !!window.frameElement;
-     } catch (_e) {
-       // 跨域时默认按非 iframe 处理
-       isIframe = false;
-     }
-
-     function afterImagesLoaded(callback) {
-       var imgs = document.querySelectorAll('img');
-       if (imgs.length === 0) {
-         callback();
-         return;
-       }
-       var pending = imgs.length;
-       var done = false;
-       function check() {
-         if (done) return;
-         pending -= 1;
-         if (pending <= 0) {
-           done = true;
-           callback();
-         }
-       }
-       imgs.forEach(function(img) {
-         if (img.complete) {
-           check();
-         } else {
-           img.addEventListener('load', check);
-           img.addEventListener('error', check);
-         }
-       });
-       // 最多等 3 秒，避免某张图卡住
-       setTimeout(function() {
-         if (!done) {
-           done = true;
-           callback();
-         }
-       }, 3000);
-     }
-
-     function resizeIframe() {
-       if (!isIframe) return;
-       try {
-         var iframe = window.frameElement;
-         if (iframe && iframe.style) {
-           requestAnimationFrame(function() {
-             try {
-               var h = Math.max(document.body.scrollHeight, document.documentElement.scrollHeight) + 20;
-               iframe.style.height = h + 'px';
-             } catch (_e) { /* ignore */ }
-           });
-         }
-       } catch (_e) { /* ignore */ }
-     }
-
-     function paginate() {
-       try {
-         var content = document.getElementById('doc-content');
-         if (!content) return;
-
-         var PAPER_HEIGHT = 1123;
-         var PADDING_TOP_BOTTOM = 2 * 76;
-         var FOOTER_SPACE = 32;
-         var pageInnerHeight = PAPER_HEIGHT - PADDING_TOP_BOTTOM - FOOTER_SPACE;
-
-         var contentHeight = content.scrollHeight;
-         var totalPages = Math.max(1, Math.ceil(contentHeight / pageInnerHeight));
-
-         // 单页：更新页码即可
-         if (totalPages <= 1) {
-           var footer = document.querySelector('.a4-page .page-footer');
-           if (footer) footer.textContent = '第 1 页 / 共 1 页';
-           resizeIframe();
-           return;
-         }
-
-         // 多页：视口裁剪 + translateY 堆叠
-         var firstPage = document.querySelector('.a4-page');
-         var stackContainer = document.createElement('div');
-         stackContainer.className = 'a4-stack';
-
-         for (var i = 0; i < totalPages; i++) {
-           var page = document.createElement('div');
-           page.className = 'a4-page';
-
-           var viewport = document.createElement('div');
-           viewport.className = 'a4-page-viewport';
-           viewport.style.height = pageInnerHeight + 'px';
-
-           var contentClone = content.cloneNode(true);
-           contentClone.id = '';
-           contentClone.className = 'a4-page-content';
-           contentClone.style.transform = 'translateY(' + (-i * pageInnerHeight) + 'px)';
-
-           viewport.appendChild(contentClone);
-           page.appendChild(viewport);
-
-           var pageFooter = document.createElement('div');
-           pageFooter.className = 'page-footer';
-           pageFooter.textContent = '第 ' + (i + 1) + ' 页 / 共 ' + totalPages + ' 页';
-           page.appendChild(pageFooter);
-
-           stackContainer.appendChild(page);
-         }
-
-         firstPage.parentNode.replaceChild(stackContainer, firstPage);
-         resizeIframe();
-       } catch (_err) {
-         // 分页失败时保持原单页展示，仍尝试自适应高度
-         resizeIframe();
-       }
-     }
-
-     function init() {
-       if (isIframe) {
-         // iframe 内嵌模式：等图片加载完再分页（保证高度测量准确）
-         afterImagesLoaded(paginate);
-       } else {
-         // 独立窗口/打印模式：不做 JS 分页，保持原生 @page 打印分页
-         // 隐藏屏幕页脚（打印时由浏览器控制分页）
-         var footer = document.querySelector('.page-footer');
-         if (footer) footer.style.display = 'none';
-       }
-     }
-
-     if (document.readyState === 'complete') {
-       init();
-     } else {
-       window.addEventListener('load', init);
-     }
-   })();
-   </script>
   </body>
  </html>
   `;

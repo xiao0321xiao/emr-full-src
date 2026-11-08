@@ -6,8 +6,6 @@ import type {
   ClinicRecordListResponse,
   BatchDeleteClinicRecordsRequest,
   BatchDeleteClinicRecordsResponse,
-  PatientSearchItem,
-  PatientSearchResponse,
 } from '@shared/api.interface';
 
 export async function createClinicRecord(
@@ -32,7 +30,6 @@ export async function listMyClinicRecords(params: {
   page: number;
   pageSize: number;
   patientName?: string;
-  patientKey?: string;
   department?: string;
 }): Promise<ClinicRecordListResponse> {
   const res = await axiosForBackend.get('/api/clinic/records/mine', { params });
@@ -67,7 +64,6 @@ export async function adminListClinicRecords(params: {
   page: number;
   pageSize: number;
   patientName?: string;
-  patientKey?: string;
   department?: string;
 }): Promise<ClinicRecordListResponse> {
   const token = getAdminToken();
@@ -138,20 +134,4 @@ export async function getHospitalCertificate(
 ): Promise<import('@shared/api.interface').HospitalCertificate> {
   const res = await axiosForBackend.get(`/api/his/hospital-certificates/${id}`);
   return res.data;
-}
-
-export async function searchPatients(params: {
-  keyword: string;
-  page?: number;
-  pageSize?: number;
-  patientType?: string;
-}): Promise<PatientSearchItem[]> {
-  const query = new URLSearchParams({
-    keyword: params.keyword,
-    page: String(params.page ?? 1),
-    pageSize: String(params.pageSize ?? 20),
-  });
-  if (params.patientType) query.set('patientType', params.patientType);
-  const res = await axiosForBackend.get<PatientSearchResponse>(`/api/his/patients/search?${query.toString()}`);
-  return res.data.items;
 }

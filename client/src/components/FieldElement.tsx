@@ -218,20 +218,12 @@ export function FieldElement({
         </span>
       </PopoverTrigger>
       <PopoverContent
-        className="w-80 p-0"
+        className="p-0 min-w-[220px] max-w-[320px]"
         side="bottom"
         align="start"
         sideOffset={4}
+        collisionPadding={8}
       >
-        <div className="p-3 pb-2 border-b border-slate-100">
-          <div className="text-sm font-medium text-slate-700">
-            编辑字段：{fieldLabel}
-          </div>
-          <div className="text-xs text-slate-400 mt-0.5">
-            key: {fieldKey}
-          </div>
-        </div>
-
         <Tabs defaultValue={patientValue ? 'archive' : (isDate ? 'dictionary' : 'dictionary')} className="w-full">
           <TabsList className="w-full justify-start px-3 pt-2 bg-transparent h-auto">
             <TabsTrigger value="archive" className="text-xs px-2 py-1">
