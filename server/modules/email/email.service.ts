@@ -51,7 +51,212 @@ const DEFAULT_SMTP_PORT = '465';
 const DEFAULT_SMTP_USER = 'nailongguodyrmyy@163.com';
 const DEFAULT_SMTP_PASS = 'RW86bvui7P2TYTya';
 const HOSPITAL_NAME = '奶龙国第一人民医院';
+const HOSPITAL_EN_NAME = "NAILONGGUO FIRST PEOPLE'S HOSPITAL";
 const DEFAULT_FROM_NAME = HOSPITAL_NAME;
+
+const PAGE_WIDTH = 794;
+const PAGE_PADDING = 76;
+
+function wrapEmailInA4(opts: {
+  subject: string;
+  bodyHtml: string;
+  patientName?: string;
+  infoRows?: Array<{ label: string; value: string }>;
+  sendTime?: string;
+  actionText?: string;
+  attachments?: Array<{ name: string; size: string; type?: string }>;
+  bottomButtonText?: string;
+  bottomButtonUrl?: string;
+  footerNote?: string;
+}): string {
+  const {
+    subject,
+    bodyHtml,
+    patientName = '您好',
+    infoRows = [],
+    sendTime,
+    actionText,
+    attachments,
+    bottomButtonText,
+    bottomButtonUrl,
+    footerNote = '本邮件由系统自动发送，请勿直接回复。',
+  } = opts;
+
+  const buildInfoCol = (rows: Array<{ label: string; value: string }>) =>
+    rows
+      .map(
+        (row) => `
+          <tr>
+            <td style="padding: 10px 14px; color: #6b7280; font-size: 14px; width: 110px; text-align: right; font-weight: 500; vertical-align: top; white-space: nowrap; background: #f7fafc; border-bottom: 1px solid #e2e8f0;">${row.label}</td>
+            <td style="padding: 10px 14px; color: #1e3a5f; font-size: 14px; font-weight: 600; vertical-align: top; border-bottom: 1px solid #e2e8f0;">${row.value}</td>
+          </tr>
+        `,
+      )
+      .join('');
+
+  const halfCount = Math.ceil(infoRows.length / 2);
+  const leftRows = infoRows.slice(0, halfCount);
+  const rightRows = infoRows.slice(halfCount);
+
+  const infoTableHtml =
+    infoRows.length === 0
+      ? ''
+      : infoRows.length <= 3
+      ? `
+        <table width="100%" cellpadding="0" cellspacing="0" style="border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden;">
+          ${buildInfoCol(infoRows)}
+        </table>
+      `
+      : `
+        <table width="100%" cellpadding="0" cellspacing="0">
+          <tr>
+            <td width="49%" valign="top" style="padding: 0;">
+              <table width="100%" cellpadding="0" cellspacing="0" style="border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden;">
+                ${buildInfoCol(leftRows)}
+              </table>
+            </td>
+            <td width="2%"></td>
+            <td width="49%" valign="top" style="padding: 0;">
+              <table width="100%" cellpadding="0" cellspacing="0" style="border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden;">
+                ${buildInfoCol(rightRows)}
+              </table>
+            </td>
+          </tr>
+        </table>
+      `;
+
+  const noticeHtml = actionText
+    ? `
+      <table width="100%" cellpadding="0" cellspacing="0" style="background: #eff6ff; border-left: 4px solid #2b6cb0; border-radius: 0 8px 8px 0; margin-top: 20px;">
+        <tr>
+          <td style="padding: 16px 20px;">
+            <p style="margin: 0; color: #1e40af; font-size: 14px; font-weight: 500; line-height: 1.7;">
+              <span style="margin-right: 6px; font-weight: 700;">📌 重要提示</span><br />
+              ${actionText}
+            </p>
+          </td>
+        </tr>
+      </table>
+    `
+    : '';
+
+  const attachmentsHtml =
+    attachments && attachments.length > 0
+      ? `
+        <div style="margin-top: 20px;">
+          <div style="font-size: 16px; font-weight: 700; color: #1f2937; margin-bottom: 12px;">📎 附件下载</div>
+          <table width="100%" cellpadding="0" cellspacing="0">
+            ${attachments
+              .map(
+                (att) => `
+                  <tr>
+                    <td style="padding: 0; background: #f7fafc; border-radius: 8px;">
+                      <table width="100%" cellpadding="0" cellspacing="0">
+                        <tr>
+                          <td style="padding: 12px 14px; font-size: 20px; vertical-align: middle; line-height: 1; width: 40px;">📄</td>
+                          <td style="padding: 12px 0; vertical-align: middle;">
+                            <div style="font-size: 14px; font-weight: 600; color: #1f2937; line-height: 1.3;">${att.name}</div>
+                            <div style="font-size: 12px; color: #a0aec0; margin-top: 3px;">${att.size}${att.type ? ` · ${att.type}` : ''}</div>
+                          </td>
+                        </tr>
+                      </table>
+                    </td>
+                  </tr>
+                  <tr><td height="8"></td></tr>
+                `,
+              )
+              .join('')}
+          </table>
+        </div>
+      `
+    : '';
+
+  const bottomButtonTd =
+    bottomButtonText && bottomButtonUrl
+      ? `<td align="right" style="vertical-align: middle;">
+           <a href="${bottomButtonUrl}" style="display: inline-block; background: linear-gradient(135deg, #2b6cb0 0%, #38a169 100%); color: #ffffff; text-decoration: none; padding: 12px 32px; border-radius: 24px; font-size: 14px; font-weight: 700; box-shadow: 0 2px 8px rgba(43, 108, 176, 0.3); letter-spacing: 0.5px;">${bottomButtonText}</a>
+         </td>`
+      : '';
+
+  const sendTimeStr = sendTime || new Date().toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' });
+
+  return `
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${subject}</title>
+</head>
+<body style="margin: 0; padding: 0; background-color: #f0f4f8; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;">
+  <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #f0f4f8; padding: 32px 0;">
+    <tr>
+      <td align="center">
+        <table width="${PAGE_WIDTH}" cellpadding="0" cellspacing="0" style="background-color: #ffffff; box-shadow: 0 2px 12px rgba(0,0,0,0.08); min-height: 1123px;">
+          <!-- 页眉：院徽 + 中英文院名 + 分隔线 -->
+          <tr>
+            <td style="padding: ${PAGE_PADDING}px ${PAGE_PADDING}px 0 ${PAGE_PADDING}px;">
+              <table cellpadding="0" cellspacing="0" style="width: 100%;">
+                <tr>
+                  <td style="vertical-align: middle; padding-right: 16px; width: 64px;">
+                    <div style="width: 64px; height: 64px; border-radius: 50%; background: #c53030; color: #ffffff; font-size: 30px; font-weight: bold; text-align: center; line-height: 64px; font-family: SimSun, '宋体', 'Songti SC', serif;">医</div>
+                  </td>
+                  <td style="vertical-align: middle;">
+                    <div style="font-size: 24px; font-weight: 700; color: #1e3a5f; line-height: 1.2; letter-spacing: 0.5px;">${HOSPITAL_NAME}</div>
+                    <div style="font-size: 13px; color: #1e3a5f; line-height: 1.2; margin-top: 6px; letter-spacing: 1px; font-family: 'Arial', 'Helvetica', sans-serif; opacity: 0.85;">${HOSPITAL_EN_NAME}</div>
+                  </td>
+                </tr>
+              </table>
+              <table cellpadding="0" cellspacing="0" style="width: 100%; margin-top: 16px;">
+                <tr>
+                  <td style="height: 1px; background: #e2e8f0; font-size: 0; line-height: 0;">&nbsp;</td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <!-- 主题板块 -->
+          <tr>
+            <td style="padding: 36px ${PAGE_PADDING}px 20px ${PAGE_PADDING}px;">
+              <h1 style="margin: 0; font-size: 22px; color: #1e3a5f; text-align: center; font-weight: 700; line-height: 1.5;">${subject}</h1>
+            </td>
+          </tr>
+          <!-- 正文 -->
+          <tr>
+            <td style="padding: 8px ${PAGE_PADDING}px 20px ${PAGE_PADDING}px;">
+              <p style="margin: 0 0 18px 0; color: #1f2937; font-size: 16px; font-weight: 600; line-height: 1.6;">${patientName}您好！</p>
+              <div style="color: #374151; font-size: 15px; line-height: 1.8;">${bodyHtml}</div>
+              ${infoTableHtml ? `<div style="margin: 20px 0 12px 0;">${infoTableHtml}</div>` : ''}
+              ${noticeHtml}
+              ${attachmentsHtml}
+            </td>
+          </tr>
+          <!-- 底部署名 + 按钮 -->
+          <tr>
+            <td style="padding: 32px ${PAGE_PADDING}px 0 ${PAGE_PADDING}px;">
+              <table cellpadding="0" cellspacing="0" style="width: 100%; border-top: 1px solid #e2e8f0; padding-top: 20px;">
+                <tr>
+                  <td style="vertical-align: middle; color: #4a5568;">
+                    <p style="margin: 0 0 4px 0; font-size: 15px; font-weight: 600; color: #1e3a5f;">${HOSPITAL_NAME}</p>
+                    <p style="margin: 0; font-size: 13px; color: #718096;">发送时间：${sendTimeStr}</p>
+                  </td>
+                  ${bottomButtonTd}
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <!-- 底部免责声明 -->
+          <tr>
+            <td style="padding: 24px ${PAGE_PADDING}px ${PAGE_PADDING}px ${PAGE_PADDING}px;">
+              <p style="margin: 0; font-size: 12px; color: #a0aec0; text-align: center; line-height: 1.7;">${footerNote}</p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+}
 const DEFAULT_TEST_RECIPIENT = 'leke2024@yeah.net';
 
 // app_settings 中的配置 key
@@ -854,8 +1059,8 @@ export class EmailService implements OnModuleInit {
 
   async previewTemplate(dto: { docType: EmailDocType; subject?: string; bodyHtml?: string }): Promise<{ subject: string; bodyHtml: string }> {
     const docName = EMAIL_DOC_TYPE_LABELS[dto.docType] || '通知';
-    const subject = dto.subject || `【医院通知】${docName}`;
-    const body = dto.bodyHtml || `<p>您好，</p><p>您有一份新的${docName}待查看。</p>`;
+    const subject = dto.subject || `【${HOSPITAL_NAME}】${docName}通知`;
+    const body = dto.bodyHtml || `<p>您有一份新的${docName}待查看。</p>`;
 
     const variables = this.buildSampleVariables(docName);
     let renderedSubject = subject;
@@ -865,7 +1070,20 @@ export class EmailService implements OnModuleInit {
       renderedBody = renderedBody.split(key).join(value);
     }
 
-    return { subject: renderedSubject, bodyHtml: renderedBody };
+    const fullHtml = wrapEmailInA4({
+      subject: renderedSubject,
+      bodyHtml: renderedBody,
+      patientName: variables['{{patientName}}'] + ' 患者',
+      infoRows: [
+        { label: '文档类型', value: docName },
+        { label: '患者姓名', value: variables['{{patientName}}'] },
+        { label: '性别年龄', value: `${variables['{{patientGender}}']} / ${variables['{{patientAge}}']}` },
+        { label: '开具日期', value: variables['{{docDate}}'] },
+      ],
+      actionText: '请登录医院系统查看完整文档详情，如有疑问请联系主治医生或我院客服。',
+    });
+
+    return { subject: renderedSubject, bodyHtml: fullHtml };
   }
 
   private buildSampleVariables(docName: string): Record<string, string> {
@@ -906,11 +1124,70 @@ export class EmailService implements OnModuleInit {
       renderedBody = renderedBody.split(key).join(value);
     }
 
+    const fullHtml = wrapEmailInA4({
+      subject: renderedSubject,
+      bodyHtml: renderedBody,
+      patientName: `${variables['{{patientName}}']} 患者`,
+      infoRows: [
+        { label: '文档类型', value: docName },
+        { label: '患者姓名', value: variables['{{patientName}}'] },
+        { label: '性别年龄', value: `${variables['{{patientGender}}']} / ${variables['{{patientAge}}']}` },
+        { label: '开具日期', value: variables['{{docDate}}'] },
+      ],
+      actionText: '请登录医院系统查看完整文档详情，如有疑问请联系主治医生或我院客服。',
+    });
+
     return this.sendEmail({
       to: recipient,
       subject: renderedSubject,
-      html: renderedBody,
+      html: fullHtml,
       documentType: template.docType,
+      sendMode: 'manual',
+    });
+  }
+
+  async testTemplateByContent(dto: {
+    docType: EmailDocType;
+    subject?: string;
+    bodyHtml?: string;
+    to?: string;
+  }): Promise<SendEmailResponse> {
+    const recipient = dto.to && dto.to.trim() ? dto.to.trim() : DEFAULT_TEST_RECIPIENT;
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(recipient)) {
+      throw new BadRequestException('收件人邮箱格式不正确');
+    }
+
+    const docName = EMAIL_DOC_TYPE_LABELS[dto.docType] || '通知';
+    const subject = dto.subject || `【${HOSPITAL_NAME}】${docName}通知`;
+    const body = dto.bodyHtml || `<p>您有一份新的${docName}待查看。</p>`;
+
+    const variables = this.buildSampleVariables(docName);
+    let renderedSubject = subject;
+    let renderedBody = body;
+    for (const [key, value] of Object.entries(variables)) {
+      renderedSubject = renderedSubject.split(key).join(value);
+      renderedBody = renderedBody.split(key).join(value);
+    }
+
+    const fullHtml = wrapEmailInA4({
+      subject: renderedSubject,
+      bodyHtml: renderedBody,
+      patientName: `${variables['{{patientName}}']} 患者`,
+      infoRows: [
+        { label: '文档类型', value: docName },
+        { label: '患者姓名', value: variables['{{patientName}}'] },
+        { label: '性别年龄', value: `${variables['{{patientGender}}']} / ${variables['{{patientAge}}']}` },
+        { label: '开具日期', value: variables['{{docDate}}'] },
+      ],
+      actionText: '请登录医院系统查看完整文档详情，如有疑问请联系主治医生或我院客服。',
+    });
+
+    return this.sendEmail({
+      to: recipient,
+      subject: renderedSubject,
+      html: fullHtml,
+      documentType: dto.docType,
       sendMode: 'manual',
     });
   }

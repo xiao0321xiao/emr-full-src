@@ -313,6 +313,24 @@ class TemplatePreviewDto {
   bodyHtml?: string;
 }
 
+class TemplateTestByContentDto {
+  @IsString()
+  @IsIn(EMAIL_DOC_TYPES as readonly string[])
+  docType!: EmailDocType;
+
+  @IsOptional()
+  @IsString()
+  subject?: string;
+
+  @IsOptional()
+  @IsString()
+  bodyHtml?: string;
+
+  @IsOptional()
+  @IsString()
+  to?: string;
+}
+
 // ========== 发送记录 V2 ==========
 
 class EmailLogQueryV2Dto {
@@ -583,6 +601,14 @@ export class EmailController {
     @Body() dto: TestEmailDto,
   ): Promise<SendEmailResponse> {
     return this.emailService.testTemplateById(id, dto.to);
+  }
+
+  @NeedLogin()
+  @Post('templates/test-by-content')
+  async testTemplateByContent(
+    @Body() dto: TemplateTestByContentDto,
+  ): Promise<SendEmailResponse> {
+    return this.emailService.testTemplateByContent(dto);
   }
 
   // ========== 发送记录 V2 接口 ==========
