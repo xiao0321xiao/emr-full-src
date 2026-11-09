@@ -11,6 +11,7 @@ import {
   resetEmailTemplate,
   previewEmailTemplate,
   testEmailTemplate,
+  testEmailTemplateByContent,
 } from '@client/src/api/email-management';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
@@ -226,11 +227,35 @@ const AdminEmailTemplatesPage: React.FC = () => {
     }
   };
 
-  // 预览弹窗内测试发送
+  // 预览弹窗内测试发送（用当前编辑器内容，保证预览=发送）
   const handlePreviewTestSend = async () => {
-    if (!previewTemplateId) return;
+    if (!editDocType) return;
+    if (!await showConfirm('确定要发送测试邮件到 leke2024@yeah.net 吗？')) return;
+    setSendingId(previewTemplateId || 'preview-content');
     setPreviewOpen(false);
-    await handleTestSend(previewTemplateId);
+    try {
+      const result = await testEmailTemplateByContent({
+        docType: editDocType,
+        subject: editSubject,
+        bodyHtml: editBody,
+        to: 'leke2024@yeah.net',
+      });
+      if (result.ok) {
+        toast.success('测试邮件已发送至 leke2024@yeah.net');
+      } else {
+        toast.error('发送失败：' + (result.error || '未知错误'));
+      }
+    } catch (err: unknown) {
+      logger.error('模板测试发送失败', err);
+      const axiosErr = err as {
+        response?: { data?: { error?: { message?: string } } };
+      };
+      const msg =
+        axiosErr.response?.data?.error?.message || '发送失败，请稍后重试';
+      toast.error('发送失败：' + msg);
+    } finally {
+      setSendingId(null);
+    }
   };
 
   const insertVariable = (key: string) => {
@@ -553,21 +578,22 @@ const AdminEmailTemplatesPage: React.FC = () => {
             </div>
           </div>
 
-          {/* A4 邮件内容区 */}
+          {/* A4 邮件内容区（iframe 渲染，与收到的邮件 1:1） */}
           <div
             className="flex-1 overflow-auto flex justify-center"
             style={{ backgroundColor: '#e2e8f0', padding: '24px 16px' }}
-            onClick={handlePreviewClick}
           >
-            <div
+            <iframe
+              title="邮件预览"
+              srcDoc={previewBody}
               style={{
-                width: '794px',
-                minHeight: '1123px',
-                backgroundColor: '#ffffff',
-                boxShadow: '0 2px 12px rgba(0,0,0,0.08)',
+                width: '830px',
+                minHeight: '1180px',
+                border: 'none',
                 flexShrink: 0,
+                background: '#e2e8f0',
               }}
-              dangerouslySetInnerHTML={{ __html: previewBody }}
+              sandbox="allow-same-origin"
             />
           </div>
 

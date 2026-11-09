@@ -236,6 +236,26 @@ export async function testEmailTemplate(
   }
 }
 
+export async function testEmailTemplateByContent(params: {
+  docType: string;
+  subject?: string;
+  bodyHtml?: string;
+  to?: string;
+}): Promise<SendEmailResponse> {
+  try {
+    const response = await axiosForBackend({
+      url: '/api/email/templates/test-by-content',
+      method: 'POST',
+      data: params,
+      headers: getAuthHeaders(),
+    });
+    return response.data;
+  } catch (error) {
+    logger.error('按内容测试发送失败', error);
+    throw error;
+  }
+}
+
 export async function getEmailLogs(
   params: EmailLogListParams,
 ): Promise<EmailLogListResponseV2> {
