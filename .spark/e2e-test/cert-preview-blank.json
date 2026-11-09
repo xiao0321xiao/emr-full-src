@@ -1,0 +1,4 @@
+{"cases":[
+  {"id":1,"priority":"p0","description":"打开门诊病历列表页，预期列表加载成功且至少有1条记录","identity":{"mode":"auth"}},
+  {"id":2,"priority":"p0","description":"点击某条记录的住院证按钮，预期弹窗内A4纸显示完整住院证（页眉+患者信息+诊断+科室+押金+签名，不止页眉和页码）","identity":{"mode":"auth"}}
+]}
