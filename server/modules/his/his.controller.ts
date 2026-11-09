@@ -536,7 +536,6 @@ class CreateHospitalCertificateDto implements CreateHospitalCertificateRequest {
 
   @IsString()
   @IsOptional()
-  @MaxLength(500)
   doctorSignature?: string;
 }
 
