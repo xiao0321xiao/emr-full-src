@@ -577,7 +577,7 @@ export const docTemplates: DocTemplate[] = [
       { key: 'superiorDoctorOpinion', label: '上级医师意见', type: 'textarea', span: 2, section: '病程记录' },
       { key: 'treatmentOperation', label: '诊疗操作', type: 'textarea', span: 2, section: '病程记录' },
       { key: 'treatmentAdjustment', label: '治疗调整', type: 'textarea', span: 2, section: '病程记录' },
-      { key: 'currentAssessment', label: '当前病情评估', type: 'textarea', span: 2, section: '病程记录' },
+      { key: 'diagnosisThought', label: '诊断思路', type: 'textarea', placeholder: '请阐述对病情的诊断分析思路、鉴别诊断思考等', span: 2, section: '病程记录' },
       { key: 'nextPlan', label: '下一步计划', type: 'textarea', span: 2, section: '病程记录' },
       { key: 'doctorSignature', label: '医师签名', type: 'text', span: 1, section: '病程记录' },
     ],

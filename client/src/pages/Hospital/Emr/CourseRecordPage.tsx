@@ -292,22 +292,23 @@ function buildFirstCourseStructureHtml(note: UnifiedCourseNote): string {
     return prepareContentHtml(note.content);
   }
   const s = note.firstCourseStructure;
-  const sections: Array<{ title: string; body: string }> = [
-    { title: '病例特点', body: s.caseFeatures },
-    { title: '初步诊断', body: s.preliminaryDiagnosis },
-    { title: '诊断依据', body: s.diagnosticBasis },
-    { title: '鉴别诊断', body: s.differentialDiagnosis },
-    { title: '病例分型', body: s.caseType },
-    { title: '诊疗计划', body: s.treatmentPlan },
-  ];
-  return sections
-    .map(
-      (sec) => `
-        <p class="cr-section-title">${escapeHtml(sec.title)}</p>
-        ${formatContentLines(sec.body)}
-      `,
-    )
-    .join('');
+  // 旧版结构：三大节 + 拟诊讨论下三子项
+  const sections = `
+    <p class="cr-section-title">一、病例特点</p>
+    ${formatContentLines(s.caseFeatures)}
+    <p class="cr-section-title">二、拟诊讨论</p>
+    <p style="margin:4px 0 4px 0;font-weight:bold;">（一）初步诊断</p>
+    ${formatContentLines(s.preliminaryDiagnosis)}
+    <p style="margin:4px 0 4px 0;font-weight:bold;">（二）诊断依据</p>
+    ${formatContentLines(s.diagnosticBasis)}
+    <p style="margin:4px 0 4px 0;font-weight:bold;">（三）鉴别诊断</p>
+    ${formatContentLines(s.differentialDiagnosis)}
+    ${s.caseType ? `<p style="margin:4px 0 4px 0;font-weight:bold;">（四）病例分型</p>
+    ${formatContentLines(s.caseType)}` : ''}
+    <p class="cr-section-title">三、诊疗计划</p>
+    ${formatContentLines(s.treatmentPlan)}
+  `;
+  return sections;
 }
 
 function buildSignersHtml(signers: UnifiedCourseNote['signers']): string {

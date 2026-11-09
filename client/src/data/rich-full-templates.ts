@@ -432,20 +432,23 @@ ${contentParagraph(field('treatmentPlan', '诊疗计划'))}
       ['科　　别', 'department', '5em'],
       ['床　　号', 'bedNo', '3em'],
       ['住院号', 'inpatientNo', '6em'],
-      ['记录时间', 'recordDate', '12em'],
+      ['记录日期', 'recordDateTime', '12em'],
+      ['记录医师', 'recorder', '6em'],
     ]);
     const body = `
-${sectionTitle('病例特点')}
+${sectionTitle('一、病例特点')}
 ${contentParagraph(field('caseFeatures', '病例特点'))}
-${sectionTitle('拟诊讨论')}
-${contentParagraph(field('diagnosisDiscussion', '拟诊讨论'))}
-${sectionTitle('初步诊断')}
+${sectionTitle('二、拟诊讨论')}
+<p style="margin:4px 0 4px 0;font-weight:bold;">（一）初步诊断</p>
 ${contentParagraph(field('preliminaryDiagnosis', '初步诊断'))}
-${sectionTitle('诊疗计划')}
+<p style="margin:4px 0 4px 0;font-weight:bold;">（二）诊断依据</p>
+${contentParagraph(field('diagnosisBasis', '诊断依据'))}
+<p style="margin:4px 0 4px 0;font-weight:bold;">（三）鉴别诊断</p>
+${contentParagraph(field('differentialDiagnosis', '鉴别诊断'))}
+${sectionTitle('三、诊疗计划')}
 ${contentParagraph(field('treatmentPlan', '诊疗计划'))}
 `;
-    const signature = signatureBlock([['经治医师', 'doctorName']], 'recordDate');
-    return header + infoBar + body + signature;
+    return header + infoBar + body;
   })(),
 
   // 103. 日常病程记录
@@ -458,18 +461,29 @@ ${contentParagraph(field('treatmentPlan', '诊疗计划'))}
       ['科　　别', 'department', '5em'],
       ['床　　号', 'bedNo', '3em'],
       ['住院号', 'inpatientNo', '6em'],
-      ['记录时间', 'recordDate', '12em'],
+      ['记录日期', 'recordDateTime', '12em'],
+      ['记录医师', 'recorder', '6em'],
     ]);
     const body = `
 ${sectionTitle('病程记录')}
-${contentParagraph(field('progressNote', '病程记录'))}
-${contentParagraph('患者一般情况：')}
-${contentParagraph('症状变化：')}
-${contentParagraph('治疗措施：')}
-${contentParagraph('病情评估：')}
+<p style="margin:4px 0 4px 0;font-weight:bold;">1. 病情变化</p>
+${contentParagraph(field('conditionChange', '病情变化'))}
+<p style="margin:4px 0 4px 0;font-weight:bold;">2. 症状体征变化</p>
+${contentParagraph(field('symptomSignChange', '症状体征变化'))}
+<p style="margin:4px 0 4px 0;font-weight:bold;">3. 辅助检查结果</p>
+${contentParagraph(field('auxiliaryResults', '辅助检查结果'))}
+<p style="margin:4px 0 4px 0;font-weight:bold;">4. 上级医师意见</p>
+${contentParagraph(field('superiorDoctorOpinion', '上级医师意见'))}
+<p style="margin:4px 0 4px 0;font-weight:bold;">5. 诊疗操作</p>
+${contentParagraph(field('treatmentOperation', '诊疗操作'))}
+<p style="margin:4px 0 4px 0;font-weight:bold;">6. 治疗调整</p>
+${contentParagraph(field('treatmentAdjustment', '治疗调整'))}
+<p style="margin:4px 0 4px 0;font-weight:bold;">7. 诊断思路</p>
+${contentParagraph(field('diagnosisThought', '诊断思路'))}
+<p style="margin:4px 0 4px 0;font-weight:bold;">8. 下一步计划</p>
+${contentParagraph(field('nextPlan', '下一步计划'))}
 `;
-    const signature = signatureBlock([['记录医师', 'doctorName']], 'recordDate');
-    return header + infoBar + body + signature;
+    return header + infoBar + body;
   })(),
 
   // 104. 上级医师查房记录

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { deriveWardFromDept, getPatientNoLabel } from '@client/src/utils/patient-info';
 import { toast } from 'sonner';
 import {
@@ -56,6 +56,16 @@ import {
 import * as hisApi from '@client/src/api/his';
 import { listDocRecords } from '@client/src/api/emr-docs';
 import { logger } from '@lark-apaas/client-toolkit/logger';
+import {
+  readCourseNotes,
+  writeCourseNotes,
+  isHtml,
+  plainTextToHtml,
+  htmlToPlainText,
+  isEmptyHtml,
+  areAllNotesEmpty,
+  type CourseNoteItem,
+} from './utils/emr-storage';
 
 interface DailyCourseNote {
   id: string;
@@ -64,20 +74,6 @@ interface DailyCourseNote {
   type: '病程记录' | '主治医师查房' | '主任查房';
   content: string;
   signatureTime?: string;
-}
-
-function plainTextToHtml(text: string): string {
-  if (!text) return '<p><br></p>';
-  return text.split('\n').map((line: string) => `<p>${line || '&nbsp;'}</p>`).join('');
-}
-
-function isHtml(text: string): boolean {
-  return /^<p[> ]/i.test(text.trim());
-}
-
-function htmlToPlainText(html: string): string {
-  if (!html) return '';
-  return html.replace(/<\/p>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').trim();
 }
 
 const INITIAL_NOTES: DailyCourseNote[] = [];
@@ -129,9 +125,11 @@ export default function EmrDailyCoursePage() {
   const [patient, setPatient] = useEmrPatient();
 
   const STORAGE_KEY = 'emr_daily_course';
+  const loadedRef = useRef(false);
 
   // 切换患者时加载对应病程记录（优先 localStorage，空时从后端加载）
   useEffect(() => {
+    loadedRef.current = false;
     if (!patient) {
       setNotes([]);
       setShowEditor(false);
@@ -146,21 +144,11 @@ export default function EmrDailyCoursePage() {
       // 1. 先从 localStorage 读取
       let localNotes: DailyCourseNote[] = [];
       let localSigningDoctor = '';
-      try {
-        const key = `${STORAGE_KEY}_${patient.id}`;
-        const saved = localStorage.getItem(key);
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          if (Array.isArray(parsed)) {
-            localNotes = parsed;
-          } else {
-            localNotes = parsed.notes || [];
-            localSigningDoctor = parsed.signingDoctor || '';
-          }
-        }
-      } catch {
-        localNotes = [];
-        localSigningDoctor = '';
+
+      const localData = readCourseNotes(STORAGE_KEY, patient.id);
+      if (localData) {
+        localNotes = localData.notes as DailyCourseNote[];
+        localSigningDoctor = localData.signingDoctor || '';
       }
 
       if (!cancelled) {
@@ -175,8 +163,9 @@ export default function EmrDailyCoursePage() {
         setSigningDoctor(localSigningDoctor);
       }
 
-      // 2. 如果 localStorage 为空，优先从云端 doc_records 恢复，再降级到 HIS
-      if (localNotes.length === 0) {
+      // 2. 如果 localStorage 为空 或 内容全为空，优先从云端 doc_records 恢复，再降级到 HIS
+      const localAllEmpty = areAllNotesEmpty(localNotes as CourseNoteItem[]);
+      if (localNotes.length === 0 || localAllEmpty) {
         let cloudRestored = false;
         try {
           const cloudRes = await listDocRecords({ patientId: patient.id, docId: 17 });
@@ -286,6 +275,11 @@ export default function EmrDailyCoursePage() {
         setEditorContentHtml('<p><br></p>');
         setEditorDoctor('');
       }
+
+      if (!cancelled) {
+        // 标记加载完成，允许后续自动写回
+        loadedRef.current = true;
+      }
     };
 
     loadData();
@@ -295,15 +289,12 @@ export default function EmrDailyCoursePage() {
     };
   }, [patient]);
 
-  // 保存到 localStorage（仅用户新增的本地病程）
+  // 保存到 localStorage（仅用户新增的本地病程；加载完成前 + 内容全空不写回）
   useEffect(() => {
     if (!patient) return;
-    try {
-      const key = `${STORAGE_KEY}_${patient.id}`;
-      localStorage.setItem(key, JSON.stringify({ notes, signingDoctor }));
-    } catch {
-      // ignore
-    }
+    if (!loadedRef.current) return;
+    if (areAllNotesEmpty(notes as CourseNoteItem[])) return;
+    writeCourseNotes(STORAGE_KEY, patient.id, { notes, signingDoctor });
   }, [notes, signingDoctor, patient]);
 
   const handleOpenEditorNew = () => {
@@ -647,7 +638,7 @@ export default function EmrDailyCoursePage() {
             <FileText className="w-5 h-5 text-white" />
           </div>
           <div className="min-w-0 flex-1">
-            <BilingualTitle level={1} cn="日常病程记录" />
+            <BilingualTitle level={1} cn="日常病程记录" align="left" />
             <p className="text-sm text-slate-500">
               {patient?.name || '未选择'} · {patient?.gender || '-'} · {patient?.age || '-'}岁 · {patient?.department || '-'} · 共 {notes.length} 条
               {loadingBackend && <span className="ml-2 text-blue-500">（加载中...）</span>}

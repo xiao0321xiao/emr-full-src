@@ -423,7 +423,7 @@ export default function EmrTransferPage() {
             <ArrowRightLeft className="w-5 h-5 text-white" />
           </div>
           <div className="min-w-0 flex-1">
-            <BilingualTitle level={1} cn="转科记录" />
+            <BilingualTitle level={1} cn="转科记录" align="left" />
             <p className="text-sm text-slate-500">{patient?.name || ''} · 共 {records.length} 条转科记录</p>
           </div>
         </div>

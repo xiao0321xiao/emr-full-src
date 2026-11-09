@@ -552,6 +552,8 @@ export function buildViewDocumentHtml(
       padding: 4px 0 12px;
       page-break-inside: auto;
       break-inside: auto;
+      word-break: break-word;
+      overflow-wrap: anywhere;
     }
     .form-row {
       display: flex;
@@ -969,22 +971,29 @@ export function buildViewDocumentHtml(
           var cn = titles[i];
           var en = cn.nextElementSibling;
           if (!en || !en.classList.contains('section-title-en')) continue;
+          en.style.letterSpacing = '0';
           en.style.transform = 'none';
           var cnW = cn.getBoundingClientRect().width;
           var enW = en.getBoundingClientRect().width;
+          var text = en.textContent || '';
+          var gapCount = text.length - 1;
           if (enW <= 0 || cnW <= 0) continue;
-          if (Math.abs(enW - cnW) > 2) {
-            en.style.display = 'inline-block';
-            en.style.transform = 'scaleX(' + (cnW / enW) + ')';
-            en.style.transformOrigin = 'center center';
-            // 如果 en 不在包裹容器里，给它包一层以便居中
-            if (!en.parentNode || !en.parentNode.classList.contains('section-title-en-wrap')) {
-              var wrap = document.createElement('div');
-              wrap.className = 'section-title-en-wrap';
-              wrap.style.textAlign = cn.style.textAlign || 'center';
-              en.parentNode.insertBefore(wrap, en);
-              wrap.appendChild(en);
-            }
+          // 英文比中文宽 → 保持原宽、居中（不压缩变形）
+          if (enW >= cnW) {
+            en.style.textAlign = 'center';
+            continue;
+          }
+          if (gapCount <= 0) continue;
+          var fontSize = parseFloat(window.getComputedStyle(en).fontSize) || 11;
+          var targetLs = (cnW - enW) / gapCount;
+          var maxLs = fontSize * 0.6;
+          if (targetLs <= maxLs) {
+            en.style.letterSpacing = targetLs + 'px';
+            en.style.textAlign = 'center';
+          } else {
+            // 字距太大 → 保持原宽、居中
+            en.style.letterSpacing = '0';
+            en.style.textAlign = 'center';
           }
         }
       }

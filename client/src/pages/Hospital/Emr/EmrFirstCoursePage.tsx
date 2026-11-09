@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { deriveWardFromDept, getPatientNoLabel } from '@client/src/utils/patient-info';
 import { toast } from 'sonner';
 import {
@@ -39,28 +39,19 @@ import {
 import * as hisApi from '@client/src/api/his';
 import { listDocRecords } from '@client/src/api/emr-docs';
 import { logger } from '@lark-apaas/client-toolkit/logger';
+import {
+  readCourseNotes,
+  writeCourseNotes,
+  isHtml,
+  plainTextToHtml,
+  htmlToPlainText,
+  isEmptyHtml,
+  areAllNotesEmpty,
+  type CourseNoteItem,
+} from './utils/emr-storage';
 
-interface CourseNote {
-  id: string;
-  date: string;
-  doctor: string;
-  type: string;
-  content: string;
-  signatureTime?: string;
-}
-
-function plainTextToHtml(text: string): string {
-  if (!text) return '<p><br></p>';
-  return text.split('\n').map((line: string) => `<p>${line || '&nbsp;'}</p>`).join('');
-}
-
-function isHtml(text: string): boolean {
-  return /^<p[> ]/i.test(text.trim());
-}
-
-function htmlToPlainText(html: string): string {
-  if (!html) return '';
-  return html.replace(/<\/p>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').trim();
+interface CourseNote extends CourseNoteItem {
+  // 与 CourseNoteItem 一致，保留名称兼容
 }
 
 
@@ -78,9 +69,11 @@ export default function EmrFirstCoursePage() {
   const [patient, setPatient] = useEmrPatient();
 
   const STORAGE_KEY = 'emr_first_course';
+  const loadedRef = useRef(false);
 
   // 切换患者时加载（优先 localStorage，空时从后端加载 first_progress）
   useEffect(() => {
+    loadedRef.current = false;
     if (!patient) {
       setNotes([]);
       setSigningDoctor('');
@@ -94,22 +87,12 @@ export default function EmrFirstCoursePage() {
       let localNotes: CourseNote[] = [];
       let localSigningDoctor = '';
       let localStatus: 'draft' | 'pending-review' | 'completed' = 'draft';
-      try {
-        const key = `${STORAGE_KEY}_${patient.id}`;
-        const saved = localStorage.getItem(key);
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          if (Array.isArray(parsed)) {
-            localNotes = parsed;
-          } else {
-            localNotes = parsed.notes || [];
-            localSigningDoctor = parsed.signingDoctor || '';
-            localStatus = parsed.status || 'draft';
-          }
-        }
-      } catch {
-        localNotes = [];
-        localSigningDoctor = '';
+
+      const localData = readCourseNotes(STORAGE_KEY, patient.id);
+      if (localData) {
+        localNotes = localData.notes as CourseNote[];
+        localSigningDoctor = localData.signingDoctor || '';
+        localStatus = localData.status || 'draft';
       }
 
       if (!cancelled) {
@@ -122,8 +105,9 @@ export default function EmrFirstCoursePage() {
         setStatus(localStatus);
       }
 
-      // localStorage 为空 → 优先从云端 doc_records 恢复，再降级到 HIS
-      if (localNotes.length === 0) {
+      // localStorage 为空 或 内容全为空 → 优先从云端 doc_records 恢复，再降级到 HIS
+      const localAllEmpty = areAllNotesEmpty(localNotes as CourseNoteItem[]);
+      if (localNotes.length === 0 || localAllEmpty) {
         let cloudRestored = false;
         try {
           const cloudRes = await listDocRecords({ patientId: patient.id, docId: 16 });
@@ -219,6 +203,8 @@ export default function EmrFirstCoursePage() {
         setShowEditDialog(false);
         setNewContentHtml('<p><br></p>');
         setNewNoteDoctor('');
+        // 标记加载完成，允许后续自动写回
+        loadedRef.current = true;
       }
     };
 
@@ -226,15 +212,13 @@ export default function EmrFirstCoursePage() {
     return () => { cancelled = true; };
   }, [patient]);
 
-  // 保存到 localStorage
+  // 保存到 localStorage（仅加载完成后才写回，避免空内容覆盖）
   useEffect(() => {
     if (!patient) return;
-    try {
-      const key = `${STORAGE_KEY}_${patient.id}`;
-      localStorage.setItem(key, JSON.stringify({ notes, signingDoctor, status }));
-    } catch {
-      // ignore
-    }
+    if (!loadedRef.current) return;
+    // 空内容保护：所有 note 内容都为空时不写回
+    if (areAllNotesEmpty(notes as CourseNoteItem[])) return;
+    writeCourseNotes(STORAGE_KEY, patient.id, { notes, signingDoctor, status });
   }, [notes, signingDoctor, status, patient]);
 
   const openEditDialog = () => {
@@ -506,7 +490,7 @@ export default function EmrFirstCoursePage() {
             <Stethoscope className="w-5 h-5 text-white" />
           </div>
           <div className="min-w-0 flex-1">
-            <BilingualTitle level={1} cn="首次病程记录" />
+            <BilingualTitle level={1} cn="首次病程记录" align="left" />
             <p className="text-sm text-slate-500">
               患者：{patient?.name || '未选择'} · {patient?.gender || '-'} · {patient?.age || '-'}岁 · {patient?.department || '-'} {patient?.bedNo || ''}床 · 共 {notes.length} 条
               {loadingBackend && <span className="ml-2 text-blue-500">（加载中...）</span>}
