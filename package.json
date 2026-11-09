@@ -52,6 +52,7 @@
     "docx": "^9.11.0",
     "dotenv": "^17.2.2",
     "drizzle-orm": "0.44.6",
+    "esbuild": "^0.28.2",
     "file-saver": "^2.0.5",
     "hbs": "^4.2.0",
     "html-to-image": "^1.11.13",
