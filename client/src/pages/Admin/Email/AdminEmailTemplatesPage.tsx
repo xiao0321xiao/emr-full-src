@@ -44,6 +44,7 @@ import {
   EMAIL_TEMPLATE_VARIABLES,
 } from '@shared/api.interface';
 import { showConfirm } from '@lark-apaas/client-toolkit';
+import { formatSendTime } from '@client/src/utils/email-templates';
 
 const AdminEmailTemplatesPage: React.FC = () => {
   const navigate = useNavigate();
@@ -71,6 +72,9 @@ const AdminEmailTemplatesPage: React.FC = () => {
 
   // 测试发送状态
   const [sendingId, setSendingId] = useState<string | null>(null);
+
+  // 预览弹窗中的模板 ID（用于测试发送按钮）
+  const [previewTemplateId, setPreviewTemplateId] = useState<string | null>(null);
 
   const bodyTextareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -182,17 +186,18 @@ const AdminEmailTemplatesPage: React.FC = () => {
     }
   };
 
-  const handlePreview = async () => {
-    if (!editDocType) return;
+  const handlePreview = async (templateId?: string) => {
+    if (!editDocType && !templateId) return;
     setPreviewLoading(true);
     try {
       const result = await previewEmailTemplate({
-        docType: editDocType,
+        docType: editDocType || '',
         subject: editSubject,
         bodyHtml: editBody,
       });
       setPreviewSubject(result.subject);
       setPreviewBody(result.bodyHtml);
+      setPreviewTemplateId(templateId || editingId);
       setPreviewOpen(true);
     } catch (err: unknown) {
       logger.error('预览失败', err);
@@ -200,6 +205,32 @@ const AdminEmailTemplatesPage: React.FC = () => {
     } finally {
       setPreviewLoading(false);
     }
+  };
+
+  // 列表页直接预览模板
+  const handlePreviewFromList = async (tpl: EmailTemplate) => {
+    setEditingId(tpl.id);
+    setEditSubject(tpl.subject);
+    setEditBody(tpl.bodyHtml);
+    setEditDocType(tpl.docType);
+    setEditDocName(tpl.docName);
+    await handlePreview(tpl.id);
+  };
+
+  // 预览中点击链接拦截
+  const handlePreviewClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement;
+    if (target.tagName === 'A' || target.closest('a')) {
+      e.preventDefault();
+      toast.info('该链接为收件人端跳转，预览环境不生效');
+    }
+  };
+
+  // 预览弹窗内测试发送
+  const handlePreviewTestSend = async () => {
+    if (!previewTemplateId) return;
+    setPreviewOpen(false);
+    await handleTestSend(previewTemplateId);
   };
 
   const insertVariable = (key: string) => {
@@ -354,6 +385,14 @@ const AdminEmailTemplatesPage: React.FC = () => {
                         <Button
                           variant="outline"
                           size="sm"
+                          onClick={() => void handlePreviewFromList(tpl)}
+                        >
+                          <Eye className="w-4 h-4 mr-1" />
+                          预览
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
                           onClick={() => handleEdit(tpl)}
                         >
                           <Edit3 className="w-4 h-4 mr-1" />
@@ -423,7 +462,7 @@ const AdminEmailTemplatesPage: React.FC = () => {
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={handlePreview}
+                  onClick={() => void handlePreview()}
                   disabled={previewLoading}
                 >
                   {previewLoading ? (
@@ -479,23 +518,80 @@ const AdminEmailTemplatesPage: React.FC = () => {
         </DialogContent>
       </Dialog>
 
-      {/* 预览弹窗 */}
+      {/* 预览弹窗（A4 邮件详情视图） */}
       <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
-        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>邮件预览</DialogTitle>
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-hidden flex flex-col p-0">
+          <DialogHeader className="px-6 pt-5 pb-3 border-b border-gray-100">
+            <DialogTitle>邮件详情预览</DialogTitle>
           </DialogHeader>
-          <div className="border rounded-lg p-4 bg-gray-50">
-            <div className="text-[13px] text-gray-500 mb-2">
-              主题：{previewSubject}
+
+          {/* 邮件头部信息 */}
+          <div className="px-6 py-4 border-b border-gray-100 bg-gray-50">
+            <div className="space-y-2 text-sm">
+              <div className="flex items-start gap-3">
+                <span className="text-gray-500 w-16 flex-shrink-0 pt-0.5">主题：</span>
+                <span className="font-medium text-gray-800 flex-1">{previewSubject}</span>
+              </div>
+              <div className="flex items-start gap-3">
+                <span className="text-gray-500 w-16 flex-shrink-0 pt-0.5">收件人：</span>
+                <span className="text-gray-700 flex-1">leke2024@yeah.net</span>
+              </div>
+              <div className="flex items-start gap-3">
+                <span className="text-gray-500 w-16 flex-shrink-0 pt-0.5">发送时间：</span>
+                <span className="text-gray-700 flex-1">{formatSendTime()}</span>
+              </div>
+              <div className="flex items-start gap-3">
+                <span className="text-gray-500 w-16 flex-shrink-0 pt-0.5">状态：</span>
+                <span className="flex items-center gap-1.5">
+                  <span
+                    className="w-2 h-2 rounded-full flex-shrink-0"
+                    style={{ backgroundColor: '#38a169' }}
+                  />
+                  <span style={{ color: '#38a169' }}>发送成功（预览模拟）</span>
+                </span>
+              </div>
             </div>
+          </div>
+
+          {/* A4 邮件内容区 */}
+          <div
+            className="flex-1 overflow-auto flex justify-center"
+            style={{ backgroundColor: '#e2e8f0', padding: '24px 16px' }}
+            onClick={handlePreviewClick}
+          >
             <div
-              className="bg-white border rounded p-4 prose prose-sm max-w-none"
+              style={{
+                width: '794px',
+                minHeight: '1123px',
+                backgroundColor: '#ffffff',
+                boxShadow: '0 2px 12px rgba(0,0,0,0.08)',
+                flexShrink: 0,
+              }}
               dangerouslySetInnerHTML={{ __html: previewBody }}
             />
           </div>
-          <DialogFooter>
-            <Button onClick={() => setPreviewOpen(false)}>关闭</Button>
+
+          <DialogFooter className="px-6 py-3 border-t border-gray-100">
+            <div className="flex items-center gap-2 w-full justify-between">
+              <div className="text-xs text-gray-400">
+                提示：预览内点击链接不会真实跳转
+              </div>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  onClick={handlePreviewTestSend}
+                  disabled={sendingId === previewTemplateId}
+                >
+                  {sendingId === previewTemplateId ? (
+                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  ) : (
+                    <Send className="w-4 h-4 mr-2" />
+                  )}
+                  测试发送
+                </Button>
+                <Button onClick={() => setPreviewOpen(false)}>关闭</Button>
+              </div>
+            </div>
           </DialogFooter>
         </DialogContent>
       </Dialog>

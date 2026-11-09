@@ -19,8 +19,9 @@ export interface EmailLetterData {
 }
 
 import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
+import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 
-
+const EMBLEM_IMG_SRC = (hospitalEmblem as string) || '';
 
 export function buildEmailLetterHtml(data: EmailLetterData): string {
   const {
@@ -47,6 +48,11 @@ export function buildEmailLetterHtml(data: EmailLetterData): string {
   const enName = hospitalEnName || HOSPITAL_EN_NAME;
   const footerNoteText = footerNote || '本邮件由系统自动发送，请勿直接回复。';
 
+  // A4 规格常量
+  const PAGE_WIDTH = 794;
+  const PAGE_PADDING = 76; // 20mm ≈ 76px
+  const CONTENT_WIDTH = PAGE_WIDTH - PAGE_PADDING * 2; // 642px
+
   // 正文段落
   const paragraphsHtml = bodyParagraphs
     .map(
@@ -55,24 +61,55 @@ export function buildEmailLetterHtml(data: EmailLetterData): string {
     )
     .join('');
 
-  // 信息行 — 卡片式，左侧彩色 accent 条
-  const infoRowsHtml = infoRows
-    .map(
-      (row: { label: string; value: string }) => `
-        <tr>
-          <td style="padding: 0;">
-            <table width="100%" cellpadding="0" cellspacing="0" style="background: #f7fafc; border-radius: 8px; overflow: hidden; border-left: 3px solid #2b6cb0;">
-              <tr>
-                <td style="padding: 12px 18px; color: #6b7280; font-size: 14px; width: 150px; white-space: nowrap; font-weight: 500; vertical-align: middle;">${row.label}</td>
-                <td style="padding: 12px 18px; color: #1f2937; font-size: 14px; font-weight: 600; text-align: right; vertical-align: middle;">${row.value}</td>
-              </tr>
-            </table>
-          </td>
-        </tr>
-        <tr><td height="8"></td></tr>
-      `,
-    )
-    .join('');
+  // 信息行 — 两列表格布局（标签右对齐，值左对齐加粗）
+  // 信息较多时自动两列布局
+  const halfCount = Math.ceil(infoRows.length / 2);
+  const leftRows = infoRows.slice(0, halfCount);
+  const rightRows = infoRows.slice(halfCount);
+
+  const buildInfoCol = (rows: Array<{ label: string; value: string }>) =>
+    rows
+      .map(
+        (row: { label: string; value: string }) => `
+          <tr>
+            <td style="padding: 10px 14px; color: #6b7280; font-size: 14px; width: 110px; text-align: right; font-weight: 500; vertical-align: top; white-space: nowrap; background: #f7fafc; border-bottom: 1px solid #e2e8f0;">${row.label}</td>
+            <td style="padding: 10px 14px; color: #1e3a5f; font-size: 14px; font-weight: 600; vertical-align: top; border-bottom: 1px solid #e2e8f0;">${row.value}</td>
+          </tr>
+        `,
+      )
+      .join('');
+
+  const infoRowsHtml =
+    infoRows.length === 0
+      ? ''
+      : infoRows.length <= 3
+      ? `
+        <table width="100%" cellpadding="0" cellspacing="0" style="border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden;">
+          ${buildInfoCol(infoRows)}
+        </table>
+      `
+      : `
+        <table width="100%" cellpadding="0" cellspacing="0">
+          <tr>
+            <td width="49%" valign="top" style="padding: 0;">
+              <table width="100%" cellpadding="0" cellspacing="0" style="border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden;">
+                ${buildInfoCol(leftRows)}
+              </table>
+            </td>
+            <td width="2%"></td>
+            <td width="49%" valign="top" style="padding: 0;">
+              <table width="100%" cellpadding="0" cellspacing="0" style="border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden;">
+                ${buildInfoCol(rightRows)}
+              </table>
+            </td>
+          </tr>
+        </table>
+      `;
+
+  // 院徽 HTML
+  const emblemHtml = EMBLEM_IMG_SRC
+    ? `<img src="${EMBLEM_IMG_SRC}" alt="院徽" width="64" height="64" style="display: block; width: 64px; height: 64px; border: 0;" />`
+    : `<div style="width: 64px; height: 64px; border-radius: 50%; background: #c53030; color: #ffffff; font-size: 30px; font-weight: bold; text-align: center; line-height: 64px; font-family: SimSun, '宋体', 'Songti SC', serif;">医</div>`;
 
   // 天气卡片（放在问候栏右侧）
   const weatherTd = weather
@@ -89,104 +126,27 @@ export function buildEmailLetterHtml(data: EmailLetterData): string {
        </td>`
     : '';
 
-  // Section 5: 通知横幅（蓝底渐变）
-  const actionBannerRow = actionText
-    ? `<tr>
-         <td style="padding: 4px 40px 0 40px;">
-           <table width="100%" cellpadding="0" cellspacing="0" style="background: linear-gradient(135deg, #2b6cb0 0%, #2c5282 100%); border-radius: 10px; overflow: hidden;">
-             <tr>
-               <td style="padding: 18px 24px; vertical-align: middle;">
-                 <table width="100%" cellpadding="0" cellspacing="0">
-                   <tr>
-                     <td style="vertical-align: middle;">
-                       <div style="font-size: 15px; color: #ffffff; font-weight: 600; line-height: 1.5;">
-                         <span style="margin-right: 8px; font-size: 18px;">📢</span>${actionText}
-                       </div>
-                     </td>
-                     ${actionUrl
-                       ? `<td align="right" style="vertical-align: middle; white-space: nowrap; padding-left: 16px;">
-                            <a href="${actionUrl}" style="display: inline-block; background: #ffffff; color: #2b6cb0; text-decoration: none; padding: 8px 22px; border-radius: 20px; font-size: 13px; font-weight: 700;">查看详情</a>
-                          </td>`
-                       : ''}
-                   </tr>
-                 </table>
-               </td>
-             </tr>
-           </table>
-         </td>
-       </tr>`
+  // 重要提示 / 注意事项区块（左侧蓝色 accent 条 + 浅蓝背景）
+  const noticeBlockHtml = actionText
+    ? `
+      <table width="100%" cellpadding="0" cellspacing="0" style="background: #eff6ff; border-left: 4px solid #2b6cb0; border-radius: 0 8px 8px 0;">
+        <tr>
+          <td style="padding: 16px 20px;">
+            <p style="margin: 0; color: #1e40af; font-size: 14px; font-weight: 500; line-height: 1.7;">
+              <span style="margin-right: 6px; font-weight: 700;">📌 重要提示</span><br />
+              ${actionText}
+            </p>
+          </td>
+        </tr>
+      </table>
+    `
     : '';
-
-  // Section 6: 附件区
-  const attachmentsRow =
-    attachments && attachments.length > 0
-      ? `<tr>
-           <td style="padding: 20px 40px 0 40px;">
-             <div style="font-size: 16px; font-weight: 700; color: #1f2937; margin-bottom: 12px;">📎 附件下载</div>
-             <table width="100%" cellpadding="0" cellspacing="0">
-               ${attachments
-                 .map(
-                   (att: { name: string; size: string; url?: string }) => `
-                     <tr>
-                       <td style="padding: 0; background: #f7fafc; border-radius: 8px;">
-                         <table width="100%" cellpadding="0" cellspacing="0">
-                           <tr>
-                             <td style="padding: 12px 14px; font-size: 20px; vertical-align: middle; line-height: 1;">📄</td>
-                             <td style="padding: 12px 0; vertical-align: middle;">
-                               <div style="font-size: 14px; font-weight: 600; color: #1f2937; line-height: 1.3;">${att.name}</div>
-                               <div style="font-size: 12px; color: #a0aec0; margin-top: 3px;">${att.size}</div>
-                             </td>
-                             ${att.url
-                               ? `<td style="padding: 12px 16px; vertical-align: middle; white-space: nowrap;">
-                                    <a href="${att.url}" style="display: inline-block; background: #2b6cb0; color: #ffffff; text-decoration: none; padding: 6px 18px; border-radius: 16px; font-size: 12px; font-weight: 600;">下载</a>
-                                  </td>`
-                               : ''}
-                           </tr>
-                         </table>
-                       </td>
-                     </tr>
-                     <tr><td height="8"></td></tr>
-                   `,
-                 )
-                 .join('')}
-             </table>
-           </td>
-         </tr>`
-      : '';
-
-  // Section 7: 统计卡片
-  const statsRow =
-    stats && stats.length > 0
-      ? `<tr>
-           <td style="padding: 20px 40px 0 40px;">
-             <table width="100%" cellpadding="0" cellspacing="0">
-               <tr>
-                 ${stats
-                   .map(
-                     (s: { label: string; value: string; color: string }, idx: number) =>
-                       `${idx > 0 ? '<td width="12"></td>' : ''}
-                        <td style="vertical-align: top;">
-                          <table width="100%" cellpadding="0" cellspacing="0" style="background: #ffffff; border-radius: 10px; box-shadow: 0 1px 4px rgba(0,0,0,0.07); overflow: hidden;">
-                            <tr><td style="height: 4px; background: ${s.color}; font-size: 0; line-height: 0;">&nbsp;</td></tr>
-                            <tr><td style="padding: 16px 12px; text-align: center;">
-                              <div style="font-size: 26px; font-weight: 800; color: ${s.color}; line-height: 1.2;">${s.value}</div>
-                              <div style="font-size: 13px; color: #718096; margin-top: 6px; font-weight: 500;">${s.label}</div>
-                            </td></tr>
-                          </table>
-                        </td>`,
-                   )
-                   .join('')}
-               </tr>
-             </table>
-           </td>
-         </tr>`
-      : '';
 
   // 底部右侧操作按钮
   const bottomButtonTd =
     bottomButtonText && bottomButtonUrl
       ? `<td align="right" style="vertical-align: middle;">
-           <a href="${bottomButtonUrl}" style="display: inline-block; background: linear-gradient(135deg, #2b6cb0 0%, #38a169 100%); color: #ffffff; text-decoration: none; padding: 10px 30px; border-radius: 24px; font-size: 14px; font-weight: 700; box-shadow: 0 2px 8px rgba(43, 108, 176, 0.3);">${bottomButtonText}</a>
+           <a href="${bottomButtonUrl}" style="display: inline-block; background: linear-gradient(135deg, #2b6cb0 0%, #38a169 100%); color: #ffffff; text-decoration: none; padding: 12px 32px; border-radius: 24px; font-size: 14px; font-weight: 700; box-shadow: 0 2px 8px rgba(43, 108, 176, 0.3); letter-spacing: 0.5px;">${bottomButtonText}</a>
          </td>`
       : '';
 
@@ -202,106 +162,137 @@ export function buildEmailLetterHtml(data: EmailLetterData): string {
       <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #f0f4f8; padding: 32px 0;">
         <tr>
           <td align="center">
-            <table width="800" cellpadding="0" cellspacing="0" style="background-color: #ffffff; border-radius: 12px; box-shadow: 0 4px 24px rgba(0,0,0,0.08); overflow: hidden;">
-
-              <!-- ===== Section 1: 顶部医院名区（蓝条） ===== -->
+            <!-- A4 纸张：794px × 最小 1123px -->
+            <table width="${PAGE_WIDTH}" cellpadding="0" cellspacing="0" style="background-color: #ffffff; box-shadow: 0 2px 12px rgba(0,0,0,0.08); min-height: 1123px;">
               <tr>
-                <td style="background: linear-gradient(135deg, #2b6cb0 0%, #2c5282 100%); padding: 20px 32px;">
-                  <table width="100%" cellpadding="0" cellspacing="0">
+                <td style="padding: ${PAGE_PADDING}px ${PAGE_PADDING}px 0 ${PAGE_PADDING}px;">
+
+                  <!-- ===== Section 1: 页眉（左对齐院徽 + 医院名称） ===== -->
+                  <table cellpadding="0" cellspacing="0" style="width: 100%;">
                     <tr>
+                      <td style="vertical-align: middle; padding-right: 16px; width: 64px;">
+                        ${emblemHtml}
+                      </td>
                       <td style="vertical-align: middle;">
-                        <table cellpadding="0" cellspacing="0">
-                          <tr>
-                            <td style="vertical-align: middle; padding-right: 14px;">
-                              <!-- 院徽：红色圆形 + 白色"医"字 -->
-                              <div style="width: 44px; height: 44px; border-radius: 50%; background: #c53030; color: #ffffff; font-size: 22px; font-weight: bold; text-align: center; line-height: 44px; font-family: SimSun, '宋体', 'Songti SC', serif;">医</div>
-                            </td>
-                            <td style="vertical-align: middle;">
-                              <div style="color: #ffffff; font-size: 20px; font-weight: 700; line-height: 1.2;">${cnName}</div>
-                              <div style="color: rgba(255,255,255,0.6); font-size: 12px; letter-spacing: 0.5px; margin-top: 4px; font-family: 'Courier New', Courier, monospace;">${enName}</div>
-                            </td>
-                          </tr>
-                        </table>
-                      </td>
-                      <td align="right" style="vertical-align: middle;">
-                        <!-- 装饰性医院建筑剪影（纯 CSS table 绘制） -->
-                        <table cellpadding="0" cellspacing="0" align="right" style="opacity: 0.18;">
-                          <tr>
-                            <td width="14"></td>
-                            <td width="22" align="center" style="color: #ffffff; font-size: 14px; font-weight: bold; line-height: 1; padding-bottom: 2px;">+</td>
-                            <td width="14"></td>
-                          </tr>
-                          <tr valign="bottom">
-                            <td width="14" height="24" style="background: #ffffff; border-radius: 2px 2px 0 0;"></td>
-                            <td width="4"></td>
-                            <td width="22" height="44" style="background: #ffffff; border-radius: 2px 2px 0 0;"></td>
-                            <td width="4"></td>
-                            <td width="14" height="30" style="background: #ffffff; border-radius: 2px 2px 0 0;"></td>
-                          </tr>
-                        </table>
+                        <div style="font-size: 24px; font-weight: 700; color: #1e3a5f; line-height: 1.2; letter-spacing: 0.5px;">${cnName}</div>
+                        <div style="font-size: 13px; color: #1e3a5f; line-height: 1.2; margin-top: 6px; letter-spacing: 1px; font-family: 'Arial', 'Helvetica', sans-serif; text-transform: uppercase; opacity: 0.85;">${enName}</div>
                       </td>
                     </tr>
                   </table>
-                </td>
-              </tr>
-
-              <!-- ===== Section 2: 问候与天气条 ===== -->
-              <tr>
-                <td style="background-color: #f7fafc; padding: 16px 32px; border-bottom: 1px solid #e2e8f0;">
-                  <table width="100%" cellpadding="0" cellspacing="0">
+                  <!-- 页眉分隔线 -->
+                  <table cellpadding="0" cellspacing="0" style="width: 100%; margin-top: 16px;">
                     <tr>
-                      <td style="vertical-align: middle; color: #4a5568; font-size: 15px; font-weight: 500;">
-                        ${greeting}
-                      </td>
-                      ${weatherTd}
+                      <td style="height: 1px; background: #e2e8f0; font-size: 0; line-height: 0;">&nbsp;</td>
                     </tr>
                   </table>
+
                 </td>
               </tr>
 
-              <!-- ===== Section 3: 标题区 ===== -->
+              <!-- ===== Section 2: 主题板块 ===== -->
               <tr>
-                <td style="padding: 30px 40px 16px 40px; background: #ffffff;">
-                  <h1 style="margin: 0; font-size: 22px; color: #1e3a5f; text-align: center; font-weight: 700; line-height: 1.4;">${title}</h1>
-                  ${subtitle ? `<p style="margin: 8px 0 0 0; font-size: 13px; color: #718096; text-align: center;">${subtitle}</p>` : ''}
+                <td style="padding: 36px ${PAGE_PADDING}px 20px ${PAGE_PADDING}px;">
+                  <h1 style="margin: 0; font-size: 22px; color: #1e3a5f; text-align: center; font-weight: 700; line-height: 1.5;">${title}</h1>
+                  ${subtitle ? `<p style="margin: 10px 0 0 0; font-size: 14px; color: #718096; text-align: center; line-height: 1.5;">${subtitle}</p>` : ''}
                 </td>
               </tr>
 
-              <!-- ===== Section 4: 正文相关板块 ===== -->
+              <!-- ===== Section 3: 称谓 + 正文 + 信息卡片区 ===== -->
               <tr>
-                <td style="padding: 8px 40px 20px 40px; background: #ffffff;">
+                <td style="padding: 8px ${PAGE_PADDING}px 20px ${PAGE_PADDING}px;">
                   <!-- 称谓 -->
-                  <p style="margin: 0 0 16px 0; color: #1f2937; font-size: 16px; font-weight: 600;">${patientName}您好！</p>
+                  <p style="margin: 0 0 18px 0; color: #1f2937; font-size: 16px; font-weight: 600; line-height: 1.6;">${patientName}您好！</p>
                   <!-- 正文段落 -->
                   ${paragraphsHtml}
-                  <!-- 信息表（卡片式） -->
+                  <!-- 信息表（结构化字段） -->
                   ${infoRows.length > 0
-                    ? `<table width="100%" cellpadding="0" cellspacing="0" style="margin: 16px 0 8px 0;">
-                         ${infoRowsHtml}
-                       </table>`
+                    ? `<div style="margin: 20px 0 12px 0;">${infoRowsHtml}</div>`
                     : ''}
-                  <!-- 行动提示（兼容 buildExamRequestEmail 字符串替换） -->
+                  <!-- 行动提示占位（兼容 buildExamRequestEmail 字符串替换） -->
                   <!-- 行动提示 -->
                 </td>
               </tr>
 
-              <!-- ===== Section 5: 通知横幅 ===== -->
-              ${actionBannerRow}
+              <!-- ===== Section 4: 重要提示 / 注意事项区块 ===== -->
+              ${actionText
+                ? `<tr>
+                     <td style="padding: 8px ${PAGE_PADDING}px;">
+                       ${noticeBlockHtml}
+                     </td>
+                   </tr>`
+                : ''}
 
-              <!-- ===== Section 6: 附件区 ===== -->
-              ${attachmentsRow}
+              <!-- ===== Section 5: 附件区 ===== -->
+              ${attachments && attachments.length > 0
+                ? `<tr>
+                     <td style="padding: 20px ${PAGE_PADDING}px 0 ${PAGE_PADDING}px;">
+                       <div style="font-size: 16px; font-weight: 700; color: #1f2937; margin-bottom: 12px;">📎 附件下载</div>
+                       <table width="100%" cellpadding="0" cellspacing="0">
+                         ${attachments
+                           .map(
+                             (att: { name: string; size: string; url?: string }) => `
+                               <tr>
+                                 <td style="padding: 0; background: #f7fafc; border-radius: 8px;">
+                                   <table width="100%" cellpadding="0" cellspacing="0">
+                                     <tr>
+                                       <td style="padding: 12px 14px; font-size: 20px; vertical-align: middle; line-height: 1; width: 40px;">📄</td>
+                                       <td style="padding: 12px 0; vertical-align: middle;">
+                                         <div style="font-size: 14px; font-weight: 600; color: #1f2937; line-height: 1.3;">${att.name}</div>
+                                         <div style="font-size: 12px; color: #a0aec0; margin-top: 3px;">${att.size}</div>
+                                       </td>
+                                       ${att.url
+                                         ? `<td style="padding: 12px 16px; vertical-align: middle; white-space: nowrap;">
+                                              <a href="${att.url}" style="display: inline-block; background: #2b6cb0; color: #ffffff; text-decoration: none; padding: 6px 18px; border-radius: 16px; font-size: 12px; font-weight: 600;">下载</a>
+                                            </td>`
+                                         : ''}
+                                     </tr>
+                                   </table>
+                                 </td>
+                               </tr>
+                               <tr><td height="8"></td></tr>
+                             `,
+                           )
+                           .join('')}
+                       </table>
+                     </td>
+                   </tr>`
+                : ''}
 
-              <!-- ===== Section 7: 统计/进度卡片区 ===== -->
-              ${statsRow}
+              <!-- ===== Section 6: 统计/进度卡片区 ===== -->
+              ${stats && stats.length > 0
+                ? `<tr>
+                     <td style="padding: 20px ${PAGE_PADDING}px 0 ${PAGE_PADDING}px;">
+                       <table width="100%" cellpadding="0" cellspacing="0">
+                         <tr>
+                           ${stats
+                             .map(
+                               (s: { label: string; value: string; color: string }, idx: number) =>
+                                 `${idx > 0 ? '<td width="12"></td>' : ''}
+                                  <td style="vertical-align: top;">
+                                    <table width="100%" cellpadding="0" cellspacing="0" style="background: #ffffff; border-radius: 10px; box-shadow: 0 1px 4px rgba(0,0,0,0.07); overflow: hidden; border: 1px solid #e2e8f0;">
+                                      <tr><td style="height: 4px; background: ${s.color}; font-size: 0; line-height: 0;">&nbsp;</td></tr>
+                                      <tr><td style="padding: 16px 12px; text-align: center;">
+                                        <div style="font-size: 26px; font-weight: 800; color: ${s.color}; line-height: 1.2;">${s.value}</div>
+                                        <div style="font-size: 13px; color: #718096; margin-top: 6px; font-weight: 500;">${s.label}</div>
+                                      </td></tr>
+                                    </table>
+                                  </td>`,
+                             )
+                             .join('')}
+                         </tr>
+                       </table>
+                     </td>
+                   </tr>`
+                : ''}
 
-              <!-- ===== Section 8: 底部说明与操作按钮 ===== -->
+              <!-- ===== Section 7: 底部操作按钮 + 院方署名 ===== -->
               <tr>
-                <td style="padding: 24px 40px 20px 40px; background: #ffffff;">
-                  <table width="100%" cellpadding="0" cellspacing="0">
+                <td style="padding: 32px ${PAGE_PADDING}px 0 ${PAGE_PADDING}px;">
+                  <table cellpadding="0" cellspacing="0" style="width: 100%; border-top: 1px solid #e2e8f0; padding-top: 20px;">
                     <tr>
                       <td style="vertical-align: middle; color: #4a5568;">
-                        <p style="margin: 0 0 4px 0; font-size: 15px; font-weight: 600;">${cnName}</p>
-                        ${sendTime ? `<p style="margin: 0; font-size: 13px; color: #a0aec0;">${sendTime}</p>` : ''}
+                        <p style="margin: 0 0 4px 0; font-size: 15px; font-weight: 600; color: #1e3a5f;">${cnName}</p>
+                        ${sendTime ? `<p style="margin: 0; font-size: 13px; color: #718096;">发送时间：${sendTime}</p>` : ''}
                       </td>
                       ${bottomButtonTd}
                     </tr>
@@ -309,10 +300,10 @@ export function buildEmailLetterHtml(data: EmailLetterData): string {
                 </td>
               </tr>
 
-              <!-- 底部版权/免责声明条 -->
+              <!-- ===== Section 8: 底部免责声明 ===== -->
               <tr>
-                <td style="padding: 16px 40px; background: #f7fafc; border-top: 1px solid #e2e8f0;">
-                  <p style="margin: 0; font-size: 12px; color: #a0aec0; text-align: center; line-height: 1.6;">${footerNoteText}</p>
+                <td style="padding: 24px ${PAGE_PADDING}px ${PAGE_PADDING}px ${PAGE_PADDING}px;">
+                  <p style="margin: 0; font-size: 12px; color: #a0aec0; text-align: center; line-height: 1.7;">${footerNoteText}</p>
                 </td>
               </tr>
             </table>
