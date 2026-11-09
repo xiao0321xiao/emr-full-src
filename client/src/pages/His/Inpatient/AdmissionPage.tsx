@@ -29,13 +29,12 @@ import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
 import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
 import { DoctorSignature } from '@client/src/components/DoctorSignature';
-import { DoctorSelect, PatientSelect, BedSelect } from '@client/src/components/selectors';
+import { DoctorSelect, PatientSelect, BedSelect, WardSelect, DepartmentSelect } from '@client/src/components/selectors';
 import type { Doctor } from '@client/src/data/doctors';
 import type { BedItem } from '@client/src/data/beds';
 import { GENDER_OPTIONS, type Patient } from '@client/src/data/patients';
 import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
 import { SearchableDeptSelect } from '@client/src/components/SearchableDeptSelect';
-import SearchableSelect from '@client/src/components/SearchableSelect';
 import { mergeWithExtraDepts } from '@client/src/data/departments-extra';
 import {
   Select,
@@ -67,7 +66,7 @@ import { Label } from '@client/src/components/ui/label';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { stripIcdCodeFromText } from '@client/src/utils/icd-diagnosis-map';
 import { getDiagnosisWithIcdDisplay } from '@client/src/data/clinic';
-import { generateWardName } from '@client/src/utils/ward-name';
+
 import { exportHospitalCertificateToDocx } from '@client/src/utils/export-hospital-certificate-docx';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import stampImg from '@client/src/assets/hospital-stamp.gif';
@@ -147,7 +146,6 @@ export default function AdmissionPage() {
 
   const [selectedDeptId, setSelectedDeptId] = useState(deptIdParam || '');
   const [selectedWard, setSelectedWard] = useState('');
-  const [wardOptions, setWardOptions] = useState<{ id: string; name: string; totalBeds: number; availableBeds: number }[]>([]);
   const [selectedBedId, setSelectedBedId] = useState(bedIdParam || '');
   const [selectedBed, setSelectedBed] = useState<BedItem | null>(null);
   const [selectedRecord, setSelectedRecord] = useState<ClinicRecord | null>(null);
@@ -265,6 +263,8 @@ export default function AdmissionPage() {
   const [genderValue, setGenderValue] = useState<string>('');
   const [genderCustom, setGenderCustom] = useState<string>('');
   const [patientAge, setPatientAge] = useState<string>('');
+  const [patientName, setPatientName] = useState<string>('');
+  const [outpatientNo, setOutpatientNo] = useState<string>('');
   const isGenderOther = genderValue === '其他';
   const [selectedDoctor, setSelectedDoctor] = useState<Doctor | null>(null);
   const [nursingGrade, setNursingGrade] = useState('二级');
@@ -306,8 +306,12 @@ export default function AdmissionPage() {
   const [certEditOpen, setCertEditOpen] = useState(false);
   const [editingCert, setEditingCert] = useState<AdmissionCertificate | null>(null);
   const [certEditForm, setCertEditForm] = useState({
+    patientName: '',
+    gender: '',
+    age: '',
     diagnosis: '',
     targetDepartment: '',
+    targetDeptId: '',
     targetWard: '',
     admissionReason: '',
     doctorSuggestion: '',
@@ -554,26 +558,7 @@ export default function AdmissionPage() {
      setActiveCertId(null);
    }, [searchParams]);
 
-  // 科室变化时生成对应病区列表（每临床科室 5 个病区）
-  useEffect(() => {
-    const deptName = departments.find((d) => d.id === selectedDeptId)?.name;
-    if (deptName) {
-      const wards: { id: string; name: string; totalBeds: number; availableBeds: number }[] = [];
-      for (let i = 1; i <= 5; i++) {
-        const wardName = generateWardName(deptName, i);
-        wards.push({
-          id: `${deptName}-${i}`,
-          name: wardName,
-          totalBeds: 100,
-          availableBeds: 90 + Math.floor(Math.random() * 10),
-        });
-      }
-      setWardOptions(wards);
-    } else {
-      setWardOptions([]);
-      setSelectedWard('');
-    }
-  }, [selectedDeptId, departments]);
+
 
   useEffect(() => {
     if (!selectedDeptId) {
@@ -650,7 +635,9 @@ export default function AdmissionPage() {
 
   const handleSelectPatient = (record: ClinicRecord) => {
     setSelectedRecord(record);
-    setPatientAge(record.age || '');
+    setPatientName(record.patientName || '');
+    setOutpatientNo(record.recordNo || '');
+    setPatientAge(typeof record.age === 'number' ? String(record.age) : (record.age || ''));
     if (record.diagnoses && record.diagnoses.length > 0) {
       const diagText = record.diagnoses
         .map((d) => getDiagnosisWithIcdDisplay(d))
@@ -1124,9 +1111,17 @@ export default function AdmissionPage() {
   // 打开住院证编辑弹窗
   const handleEditCertificate = (cert: AdmissionCertificate) => {
     setEditingCert(cert);
+    // 根据科室名称反查科室 ID，用于病区联动下拉
+    const matchedDept = departments.find(
+      (d) => d.name === cert.targetDepartment || d.id === cert.targetDeptId,
+    );
     setCertEditForm({
+      patientName: cert.patientName || '',
+      gender: cert.gender || '',
+      age: cert.age != null ? String(cert.age) : '',
       diagnosis: cert.diagnosis || '',
       targetDepartment: cert.targetDepartment || '',
+      targetDeptId: matchedDept?.id || cert.targetDeptId || '',
       targetWard: cert.targetWard || '',
       admissionReason: cert.admissionReason || '',
       doctorSuggestion: cert.doctorSuggestion || '',
@@ -2258,12 +2253,12 @@ export default function AdmissionPage() {
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm text-slate-600 mb-1">姓名</label>
-                <input
+                <Input
                   type="text"
-                  className="w-full border border-slate-300 rounded-md px-3 py-2 text-sm bg-slate-50 text-slate-700"
-                  value={selectedRecord?.patientName || ''}
-                  readOnly
-                  placeholder="从左侧选择患者"
+                  value={patientName}
+                  onChange={(e) => setPatientName(e.target.value)}
+                  placeholder="请输入患者姓名"
+                  className="text-sm"
                 />
               </div>
               <div>
@@ -2293,19 +2288,22 @@ export default function AdmissionPage() {
                 <label className="block text-sm text-slate-600 mb-1">年龄</label>
                 <Input
                   type="text"
+                  inputMode="numeric"
+                  maxLength={3}
                   value={patientAge}
-                  onChange={(e) => setPatientAge(e.target.value)}
+                  onChange={(e) => setPatientAge(e.target.value.replace(/[^0-9]/g, ''))}
                   placeholder="请输入年龄"
                   className="text-sm"
                 />
               </div>
               <div>
                 <label className="block text-sm text-slate-600 mb-1">门诊号</label>
-                <input
+                <Input
                   type="text"
-                  className="w-full border border-slate-300 rounded-md px-3 py-2 text-sm bg-slate-50 text-slate-700 font-mono"
-                  value={selectedRecord?.recordNo || ''}
-                  readOnly
+                  value={outpatientNo}
+                  onChange={(e) => setOutpatientNo(e.target.value)}
+                  placeholder="请输入门诊号"
+                  className="text-sm font-mono"
                 />
               </div>
             </div>
@@ -2322,53 +2320,31 @@ export default function AdmissionPage() {
                   入院科室 <span className="text-red-500">*</span>
                 </label>
                 {/* 使用可搜索科室下拉组件替代原生 select */}
-                <SearchableDeptSelect
+                <DepartmentSelect
                   value={selectedDeptId}
-                  onChange={(deptId) => {
-                    setSelectedDeptId(deptId);
+                  onChange={(dept) => {
+                    setSelectedDeptId(dept.id);
                     // 切换科室时清空病区、床位和医生（下级联动清空）
                     setSelectedWard('');
                     setSelectedBedId('');
                     setSelectedBed(null);
                     setSelectedDoctor(null);
                   }}
+                  departments={departments}
                   placeholder="请选择科室"
-                  source={departments}
-                  allowCreate
                 />
               </div>
               <div>
                 <label className="block text-sm text-slate-600 mb-1">病区</label>
-                <SearchableSelect
-                  items={wardOptions}
+                <WardSelect
                   value={selectedWard}
-                  onChange={(item) => {
-                    const ward = item as { id: string; name: string; totalBeds: number; availableBeds: number };
-                    setSelectedWard(ward?.name || '');
+                  departmentId={selectedDeptId || undefined}
+                  onChange={(ward) => {
+                    setSelectedWard(ward.ward || '');
                     setSelectedBedId('');
                     setSelectedBed(null);
                   }}
-                  searchKeys={['name']}
-                  labelKey="name"
-                  valueKey="name"
                   placeholder={selectedDeptId ? '请选择病区' : '请先选择科室'}
-                  allowCreate
-                  onCreate={(kw) => {
-                    setSelectedWard(kw);
-                    setSelectedBedId('');
-                    setSelectedBed(null);
-                  }}
-                  renderItem={(item) => {
-                    const ward = item as { id: string; name: string; totalBeds: number; availableBeds: number };
-                    return (
-                      <div className="flex items-center justify-between w-full">
-                        <span>{ward.name}</span>
-                        <span className="text-xs text-slate-400">
-                          床位：{ward.availableBeds}/{ward.totalBeds}
-                        </span>
-                      </div>
-                    );
-                  }}
                   disabled={!selectedDeptId}
                 />
               </div>
@@ -2665,20 +2641,30 @@ export default function AdmissionPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <Label className="text-sm text-slate-700 mb-1.5 block">拟收科室</Label>
-                  <Input
-                    className="h-9 text-sm"
-                    value={certEditForm.targetDepartment}
-                    onChange={(e) => setCertEditForm((p) => ({ ...p, targetDepartment: e.target.value }))}
-                    placeholder="请输入拟收科室"
+                  <DepartmentSelect
+                    value={certEditForm.targetDeptId || ''}
+                    departments={departments}
+                    onChange={(dept) => {
+                      setCertEditForm((p) => ({
+                        ...p,
+                        targetDepartment: dept.name,
+                        targetDeptId: dept.id,
+                        targetWard: '',
+                      }));
+                    }}
+                    placeholder="请选择拟收科室"
                   />
                 </div>
                 <div>
                   <Label className="text-sm text-slate-700 mb-1.5 block">病区</Label>
-                  <Input
-                    className="h-9 text-sm"
+                  <WardSelect
                     value={certEditForm.targetWard}
-                    onChange={(e) => setCertEditForm((p) => ({ ...p, targetWard: e.target.value }))}
-                    placeholder="请输入病区名称"
+                    departmentId={certEditForm.targetDeptId || undefined}
+                    onChange={(ward) => {
+                      setCertEditForm((p) => ({ ...p, targetWard: ward.ward || '' }));
+                    }}
+                    placeholder={certEditForm.targetDeptId ? '请选择病区' : '请先选择科室'}
+                    disabled={!certEditForm.targetDeptId}
                   />
                 </div>
               </div>

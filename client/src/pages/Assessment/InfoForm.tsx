@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Home, ArrowRight, RotateCcw, UserPlus } from 'lucide-react';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
@@ -17,7 +17,7 @@ import type { PatientInfo } from '@client/src/services/patient-service';
 import type { ScaleConfig } from '@client/src/data/scales';
 import { useAdminAuth } from '@client/src/hooks/useAdminAuth';
 import { EXTRA_DEPARTMENTS } from '@client/src/data/departments-extra';
-import { getWardsByDepartment } from '@client/src/data/beds';
+import * as hisApi from '@client/src/api/his';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 
 export interface UserInfo {
@@ -68,17 +68,70 @@ export const InfoForm: React.FC<InfoFormProps> = ({ scale, userInfo, onStart, on
   const allowAnonymous = settings?.allowAnonymous ?? true;
   const enableReliabilitySetting = settings?.enableReliability ?? true;
 
-  const departmentOptions = useMemo(() => {
-    return EXTRA_DEPARTMENTS.map((d) => ({
-      value: d.name,
-      label: d.name,
-    }));
+  const [deptList, setDeptList] = useState<Array<{ value: string; label: string }>>([]);
+  const [wardList, setWardList] = useState<Array<{ value: string; label: string }>>([]);
+  const [deptLoading, setDeptLoading] = useState(false);
+  const [wardLoading, setWardLoading] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    setDeptLoading(true);
+    hisApi.listDepartments()
+      .then((list) => {
+        if (cancelled) return;
+        const items = list.map((d) => ({ value: d.name, label: d.name }));
+        for (const extra of EXTRA_DEPARTMENTS) {
+          if (!items.some((i) => i.value === extra.name)) {
+            items.push({ value: extra.name, label: extra.name });
+          }
+        }
+        setDeptList(items);
+      })
+      .catch((err: unknown) => {
+        logger.warn('加载科室列表失败，降级本地数据', err);
+        if (!cancelled) {
+          setDeptList(EXTRA_DEPARTMENTS.map((d) => ({ value: d.name, label: d.name })));
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setDeptLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  const wardOptions = useMemo(() => {
-    if (!formData.department) return [];
-    const wards = getWardsByDepartment(formData.department);
-    return wards.map((w) => ({ value: w, label: w }));
+  useEffect(() => {
+    if (!formData.department) {
+      setWardList([]);
+      return;
+    }
+    let cancelled = false;
+    setWardLoading(true);
+    hisApi
+      .listWards()
+      .then((res) => {
+        if (cancelled) return;
+        const wardNames = Array.from(
+          new Set(
+            res.items
+              .filter((w) => w.deptName === formData.department)
+              .map((w) => w.ward)
+              .filter(Boolean),
+          ),
+        );
+        setWardList(wardNames.map((w) => ({ value: w, label: w })));
+      })
+      .catch((err: unknown) => {
+        logger.warn('加载病区列表失败', err);
+        if (!cancelled) setWardList([]);
+      })
+      .finally(() => {
+        if (!cancelled) setWardLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [formData.department]);
 
   // 外部 userInfo 变化时首次空字段回填
@@ -210,7 +263,7 @@ export const InfoForm: React.FC<InfoFormProps> = ({ scale, userInfo, onStart, on
         newErrors.age = '年龄必须是数字';
       } else {
         const ageNum = parseInt(formData.age, 10);
-        if (ageNum < 1 || ageNum > 120) newErrors.age = '年龄需在 1-120 之间';
+        if (ageNum < 0 || ageNum > 120) newErrors.age = '年龄需在 0-120 之间';
       }
     }
 
@@ -258,7 +311,7 @@ export const InfoForm: React.FC<InfoFormProps> = ({ scale, userInfo, onStart, on
     setFormData((prev) => ({
       ...prev,
       department: value,
-      ward: prev.ward && getWardsByDepartment(value).includes(prev.ward) ? prev.ward : '',
+      ward: '',
     }));
   };
 
@@ -356,7 +409,7 @@ export const InfoForm: React.FC<InfoFormProps> = ({ scale, userInfo, onStart, on
                   <SelectContent>
                     <SelectItem value="男">男</SelectItem>
                     <SelectItem value="女">女</SelectItem>
-                    <SelectItem value="其他">其他</SelectItem>
+                    <SelectItem value="未知">未知</SelectItem>
                   </SelectContent>
                 </Select>
                 {errors.gender && (
@@ -390,7 +443,7 @@ export const InfoForm: React.FC<InfoFormProps> = ({ scale, userInfo, onStart, on
                 科室
               </label>
               <SearchableSelect
-                items={departmentOptions}
+                items={deptList}
                 value={formData.department}
                 onChange={(val) => {
                   const item = val as { value: string; label: string };
@@ -399,8 +452,22 @@ export const InfoForm: React.FC<InfoFormProps> = ({ scale, userInfo, onStart, on
                 searchKeys={['label', 'value']}
                 labelKey="label"
                 valueKey="value"
-                placeholder="请选择科室"
+                placeholder="请选择或输入科室"
                 emptyText="未找到匹配科室"
+                allowCreate
+                editable
+                commitOnBlur
+                onCreate={(keyword) => {
+                  const name = keyword.trim();
+                  if (!name) return;
+                  setDeptList((prev) =>
+                    prev.some((i) => i.value === name)
+                      ? prev
+                      : [...prev, { value: name, label: name }],
+                  );
+                  handleDepartmentChange(name);
+                }}
+                loading={deptLoading}
               />
             </div>
 
@@ -408,32 +475,38 @@ export const InfoForm: React.FC<InfoFormProps> = ({ scale, userInfo, onStart, on
               <label className="mb-1.5 block text-sm font-medium text-gray-700">
                 病区
               </label>
-              <Select
+              <SearchableSelect
+                items={wardList}
                 value={formData.ward || ''}
-                onValueChange={(val) =>
-                  setFormData((prev) => ({ ...prev, ward: val }))
+                onChange={(val) => {
+                  const item = val as { value: string; label: string };
+                  setFormData((prev) => ({ ...prev, ward: item.value }));
+                }}
+                searchKeys={['label', 'value']}
+                labelKey="label"
+                valueKey="value"
+                placeholder={
+                  !formData.department
+                    ? '请先选择科室'
+                    : '请选择或输入病区'
                 }
-                disabled={!formData.department || wardOptions.length === 0}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue
-                    placeholder={
-                      !formData.department
-                        ? '请先选择科室'
-                        : wardOptions.length === 0
-                          ? '该病区无住院科室'
-                          : '请选择病区'
-                    }
-                  />
-                </SelectTrigger>
-                <SelectContent>
-                  {wardOptions.map((opt) => (
-                    <SelectItem key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                emptyText="未找到匹配病区"
+                allowCreate
+                editable
+                commitOnBlur
+                disabled={!formData.department}
+                loading={wardLoading}
+                onCreate={(keyword) => {
+                  const name = keyword.trim();
+                  if (!name) return;
+                  setWardList((prev) =>
+                    prev.some((i) => i.value === name)
+                      ? prev
+                      : [...prev, { value: name, label: name }],
+                  );
+                  setFormData((prev) => ({ ...prev, ward: name }));
+                }}
+              />
             </div>
           </div>
 

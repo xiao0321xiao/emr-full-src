@@ -162,7 +162,7 @@ export interface Patient {
 /**
  * 性别选项（预设值）
  */
-export const GENDER_OPTIONS = ['男', '女', '其他'] as const;
+export const GENDER_OPTIONS = ['男', '女', '未知'] as const;
 
 export type GenderOption = (typeof GENDER_OPTIONS)[number];
 

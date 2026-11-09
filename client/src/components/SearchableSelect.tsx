@@ -220,6 +220,19 @@ export function SearchableSelect<T extends object>({
   // ===== 可编辑模式：输入框直接编辑 + 失焦提交 =====
   const [editableFocused, setEditableFocused] = useState(false);
 
+  const customSingleLabel = useMemo(() => {
+    if (multiple) return null;
+    if (selectedItems.length > 0) return null;
+    const singleValue = value as string;
+    if (!singleValue) return null;
+    const looksLikeId = /^[a-z]+[-_]/i.test(singleValue) ||
+      /^[0-9a-f]{8}-/i.test(singleValue) ||
+      /^custom_/.test(singleValue) ||
+      /^[A-Z]+-\d/.test(singleValue);
+    if (looksLikeId) return null;
+    return singleValue;
+  }, [value, selectedItems, multiple]);
+
   // 可编辑模式下的显示文本
   const editableDisplayText = useMemo(() => {
     if (multiple) return '';
@@ -335,21 +348,6 @@ export function SearchableSelect<T extends object>({
     } as unknown as T));
     onChange([...nextItems, ...customItems]);
   };
-
-  const customSingleLabel = useMemo(() => {
-    if (multiple) return null;
-    if (selectedItems.length > 0) return null;
-    const singleValue = value as string;
-    if (!singleValue) return null;
-    // 不显示原始 ID/编码作为展示标签（避免显示 dept-xxx、SURG-xxx 等编码）
-    // 如果值看起来像 ID/编码（含连字符、UUID、纯数字+字母组合），返回 null 让 placeholder 兜底
-    const looksLikeId = /^[a-z]+[-_]/i.test(singleValue) ||  // dept-xxx、surg_xxx
-      /^[0-9a-f]{8}-/i.test(singleValue) ||                  // UUID
-      /^custom_/.test(singleValue) ||                          // 自定义项
-      /^[A-Z]+-\d/.test(singleValue);                          // SURG-001、ICD-xxx
-    if (looksLikeId) return null;
-    return singleValue;
-  }, [value, selectedItems, multiple]);
 
   const customMultiItems = useMemo(() => {
     if (!multiple) return [] as string[];
@@ -704,7 +702,7 @@ export function SearchableSelect<T extends object>({
               })}
               {showCreateOption && (
                 <div
-                  onClick={handleCreate}
+                  onClick={() => handleCreate()}
                   className="px-3 py-2 rounded-md cursor-pointer transition-colors hover:bg-blue-50 text-blue-600 flex items-center gap-2 text-sm font-medium"
                 >
                   <Plus className="w-4 h-4" />
