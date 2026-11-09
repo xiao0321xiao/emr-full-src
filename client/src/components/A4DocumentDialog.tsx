@@ -27,6 +27,7 @@ import {
   PanelRightClose,
   PanelRightOpen,
   Copy,
+  Loader2,
   Search,
   GripVertical,
   Mail,
@@ -82,6 +83,7 @@ export interface A4DocumentDialogProps {
   showReference?: boolean;
   onShowReferenceChange?: (show: boolean) => void;
   referenceList?: ReferenceDoc[];
+  referenceLoading?: boolean;
   onInsertToCursor?: (text: string) => void;
   onViewReference?: (doc: ReferenceDoc) => void;
   contentId?: string;
@@ -132,6 +134,7 @@ const A4DocumentDialog = forwardRef<A4DocumentDialogRef, A4DocumentDialogProps>(
       showReference = false,
       onShowReferenceChange,
       referenceList = [],
+      referenceLoading = false,
       onInsertToCursor,
       onViewReference,
       contentId,
@@ -626,10 +629,15 @@ const A4DocumentDialog = forwardRef<A4DocumentDialogRef, A4DocumentDialogProps>(
 
                     {/* 文书列表 */}
                     <div className="px-5 pt-3 pb-2 border-b border-slate-200 flex-shrink-0">
-                      {filteredDocs.length === 0 ? (
+                      {referenceLoading ? (
+                        <div className="flex items-center justify-center py-3 text-slate-400 text-xs">
+                          <Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />
+                          加载中...
+                        </div>
+                      ) : filteredDocs.length === 0 ? (
                         <div className="flex items-center justify-center py-3 text-slate-400 text-xs">
                           {referenceList.length === 0
-                            ? '暂无该患者的历史文书记录'
+                            ? '该患者暂无历史文书'
                             : '未找到匹配的文书'}
                         </div>
                       ) : (
@@ -638,7 +646,12 @@ const A4DocumentDialog = forwardRef<A4DocumentDialogRef, A4DocumentDialogProps>(
                             <button
                               key={doc.id}
                               type="button"
-                              onClick={() => setSelectedDocId(doc.id)}
+                              onClick={() => {
+                                setSelectedDocId(doc.id);
+                                if (onViewReference) {
+                                  onViewReference(doc);
+                                }
+                              }}
                               className={
                                 'px-2 py-1 text-xs rounded border transition-colors whitespace-nowrap ' +
                                 (selectedDocId === doc.id
