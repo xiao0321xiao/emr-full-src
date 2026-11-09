@@ -2361,6 +2361,20 @@ export class HisService implements OnModuleInit {
 
   // HIS 系统登录：验证用户名密码，返回 token 和用户信息
   async login(username: string, password: string): Promise<HisLoginResponse> {
+    try {
+      return await this.doLogin(username, password);
+    } catch (err: unknown) {
+      if (err instanceof UnauthorizedException) {
+        throw err;
+      }
+      const code = err && typeof err === 'object' && 'code' in err ? String((err as { code: unknown }).code) : 'UNKNOWN';
+      const msg = err instanceof Error ? err.message : String(err);
+      this.logger.error(`HIS 登录异常 [${code}]: ${msg}`, err instanceof Error ? err.stack : '');
+      throw new BadRequestException(`登录服务暂时不可用（${code}），请稍后重试`);
+    }
+  }
+
+  private async doLogin(username: string, password: string): Promise<HisLoginResponse> {
     const [user] = await this.db
       .select()
       .from(appUsers)
@@ -4250,79 +4264,116 @@ export class HisService implements OnModuleInit {
   }
 
   // HIS 统计概览数据聚合：汇总今日运营核心指标与科室收入排行
-  // 所有"今日"数据按自然日（00:00 ~ 次日 00:00）统计，使用半开区间避免重复/遗漏
-  // 获取 HIS 统计概览：在院/出院人次、费用等核心指标
+  // 所有查询独立降级，单条失败不影响整体接口可用性
   async getStatisticsOverview(): Promise<HisStatisticsOverview> {
     const today = new Date();
     const todayStr = today.toISOString().slice(0, 10);
     const tomorrow = new Date(today.getTime() + 86400000);
     const tomorrowStr = tomorrow.toISOString().slice(0, 10);
 
-    // 总床位数：统计所有床位记录
-    const [{ totalBeds }] = await this.db
-      .select({ totalBeds: count() })
-      .from(hisBeds);
+    const safeQuery = async <T>(fn: () => Promise<T>, fallback: T, label: string): Promise<T> => {
+      try {
+        return await fn();
+      } catch (err: unknown) {
+        this.logger.error(
+          `HIS 看板查询失败 [${label}]: ${err instanceof Error ? err.message : String(err)}`,
+        );
+        return fallback;
+      }
+    };
 
-    // 在院人数：状态为 admitted 的住院患者数（真实在院患者，而非床位字典状态）
-    const [{ occupiedBeds }] = await this.db
-      .select({ occupiedBeds: count() })
-      .from(hisInpatients)
-      .where(eq(hisInpatients.status, 'admitted'));
+    // 总床位数
+    const [{ totalBeds }] = await safeQuery(
+      () => this.db
+        .select({ totalBeds: count() })
+        .from(hisBeds),
+      [{ totalBeds: 0 }],
+      'totalBeds',
+    );
 
-    // 今日出院人数：状态为 discharged 且出院日期在今天范围内
-    const [{ todayDischarges }] = await this.db
-      .select({ todayDischarges: count() })
-      .from(hisInpatients)
-      .where(and(
-        eq(hisInpatients.status, 'discharged'),
-        sql`${hisInpatients.dischargeDate} >= ${todayStr}::timestamp`,
-        sql`${hisInpatients.dischargeDate} < ${tomorrowStr}::timestamp`,
-      ));
+    // 在院人数
+    const [{ occupiedBeds }] = await safeQuery(
+      () => this.db
+        .select({ occupiedBeds: count() })
+        .from(hisInpatients)
+        .where(eq(hisInpatients.status, 'admitted')),
+      [{ occupiedBeds: 0 }],
+      'occupiedBeds',
+    );
 
-    // 今日门诊人次：sourceType=outpatient 的收费记录数（含挂号、检查、药品等）
-    const [{ todayOutpatientVisits }] = await this.db
-      .select({ todayOutpatientVisits: count() })
-      .from(hisFeeRecords)
-      .where(and(
-        eq(hisFeeRecords.sourceType, 'outpatient'),
-        sql`${hisFeeRecords.paidAt} >= ${todayStr}::timestamp`,
-        sql`${hisFeeRecords.paidAt} < ${tomorrowStr}::timestamp`,
-      ));
+    // 今日出院人数
+    const [{ todayDischarges }] = await safeQuery(
+      () => this.db
+        .select({ todayDischarges: count() })
+        .from(hisInpatients)
+        .where(and(
+          eq(hisInpatients.status, 'discharged'),
+          sql`${hisInpatients.dischargeDate} >= ${todayStr}::timestamp`,
+          sql`${hisInpatients.dischargeDate} < ${tomorrowStr}::timestamp`,
+        )),
+      [{ todayDischarges: 0 }],
+      'todayDischarges',
+    );
 
-    // 今日挂号人次：feeType=registration 的收费记录数
-    const [{ todayRegistrations }] = await this.db
-      .select({ todayRegistrations: count() })
-      .from(hisFeeRecords)
-      .where(and(
-        eq(hisFeeRecords.feeType, 'registration'),
-        sql`${hisFeeRecords.paidAt} >= ${todayStr}::timestamp`,
-        sql`${hisFeeRecords.paidAt} < ${tomorrowStr}::timestamp`,
-      ));
+    // 今日门诊人次
+    const [{ todayOutpatientVisits }] = await safeQuery(
+      () => this.db
+        .select({ todayOutpatientVisits: count() })
+        .from(hisFeeRecords)
+        .where(and(
+          eq(hisFeeRecords.sourceType, 'outpatient'),
+          sql`${hisFeeRecords.paidAt} >= ${todayStr}::timestamp`,
+          sql`${hisFeeRecords.paidAt} < ${tomorrowStr}::timestamp`,
+        )),
+      [{ todayOutpatientVisits: 0 }],
+      'todayOutpatientVisits',
+    );
 
-    // 今日总收入：所有已支付收费记录的金额合计
-    const [{ todayRev }] = await this.db
-      .select({ todayRev: sql<number>`COALESCE(SUM(amount::numeric), 0)` })
-      .from(hisFeeRecords)
-      .where(and(
-        eq(hisFeeRecords.status, 'paid'),
-        sql`${hisFeeRecords.paidAt} >= ${todayStr}::timestamp`,
-        sql`${hisFeeRecords.paidAt} < ${tomorrowStr}::timestamp`,
-      ));
+    // 今日挂号人次
+    const [{ todayRegistrations }] = await safeQuery(
+      () => this.db
+        .select({ todayRegistrations: count() })
+        .from(hisFeeRecords)
+        .where(and(
+          eq(hisFeeRecords.feeType, 'registration'),
+          sql`${hisFeeRecords.paidAt} >= ${todayStr}::timestamp`,
+          sql`${hisFeeRecords.paidAt} < ${tomorrowStr}::timestamp`,
+        )),
+      [{ todayRegistrations: 0 }],
+      'todayRegistrations',
+    );
 
-    // 科室收入排行（Top 10）：通过住院记录关联科室，按收入降序
-    // 门诊收费无科室关联的不计入科室排行
-    const deptRows = await this.db
-      .select({
-        deptName: hisDepartments.name,
-        revenue: sql<number>`COALESCE(SUM(${hisFeeRecords.amount}::numeric), 0)`,
-      })
-      .from(hisFeeRecords)
-      .leftJoin(hisInpatients, eq(hisFeeRecords.inpatientId, hisInpatients.id))
-      .leftJoin(hisDepartments, eq(hisInpatients.currentDeptId, hisDepartments.id))
-      .where(eq(hisFeeRecords.status, 'paid'))
-      .groupBy(hisDepartments.name)
-      .orderBy(sql`COALESCE(SUM(${hisFeeRecords.amount}::numeric), 0) DESC`)
-      .limit(10);
+    // 今日总收入
+    const [{ todayRev }] = await safeQuery(
+      () => this.db
+        .select({ todayRev: sql<number>`COALESCE(SUM(amount::numeric), 0)` })
+        .from(hisFeeRecords)
+        .where(and(
+          eq(hisFeeRecords.status, 'paid'),
+          sql`${hisFeeRecords.paidAt} >= ${todayStr}::timestamp`,
+          sql`${hisFeeRecords.paidAt} < ${tomorrowStr}::timestamp`,
+        )),
+      [{ todayRev: 0 }],
+      'todayRevenue',
+    );
+
+    // 科室收入排行
+    const deptRows = await safeQuery(
+      () => this.db
+        .select({
+          deptName: hisDepartments.name,
+          revenue: sql<number>`COALESCE(SUM(${hisFeeRecords.amount}::numeric), 0)`,
+        })
+        .from(hisFeeRecords)
+        .leftJoin(hisInpatients, eq(hisFeeRecords.inpatientId, hisInpatients.id))
+        .leftJoin(hisDepartments, eq(hisInpatients.currentDeptId, hisDepartments.id))
+        .where(eq(hisFeeRecords.status, 'paid'))
+        .groupBy(hisDepartments.name)
+        .orderBy(sql`COALESCE(SUM(${hisFeeRecords.amount}::numeric), 0) DESC`)
+        .limit(10),
+      [] as { deptName: string | null; revenue: number }[],
+      'deptRevenueRanking',
+    );
 
     // 床位使用率：占用床位 / 总床位 × 100%，保留 1 位小数
     const occupancy = Number(totalBeds) > 0

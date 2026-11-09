@@ -97,6 +97,8 @@ import WarehouseHomePage from './pages/His/Pharmacy/WarehouseHomePage';
 import DrugInboundPage from './pages/His/Pharmacy/DrugInboundPage';
 import DrugOutboundPage from './pages/His/Pharmacy/DrugOutboundPage';
 import EmergencyTriagePage from './pages/His/Emergency/TriagePage';
+import GreenChannelPage from './pages/His/Emergency/GreenChannelPage';
+import ObservationPage from './pages/His/Emergency/ObservationPage';
 import FinanceDashboardPage from './pages/His/Finance/DashboardPage';
 import FinanceHomePage from './pages/His/Finance/FinanceHomePage';
 import ChargeManagementPage from './pages/His/Cashier/ChargeManagementPage';
@@ -720,8 +722,8 @@ const RoutesComponent = () => {
           {/* 急诊管理 */}
           <Route path="emergency" element={<EmergencyHomePage />} />
           <Route path="emergency/triage" element={<EmergencyTriagePage />} />
-          <Route path="emergency/green-channel" element={<EmergencyTriagePage />} />
-          <Route path="emergency/observation" element={<EmergencyTriagePage />} />
+          <Route path="emergency/green-channel" element={<GreenChannelPage />} />
+          <Route path="emergency/observation" element={<ObservationPage />} />
           {/* 财务管理 */}
           <Route path="finance" element={<FinanceHomePage />} />
           <Route path="finance/dashboard" element={<FinanceDashboardPage />} />

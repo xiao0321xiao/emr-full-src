@@ -267,6 +267,197 @@ function buildSurgerySafetyPrint(
   `;
 }
 
+function numberToChineseAmount(n: number): string {
+  const digits = ['零', '壹', '贰', '叁', '肆', '伍', '陆', '柒', '捌', '玖'];
+  const units = ['', '拾', '佰', '仟'];
+  const bigUnits = ['', '万', '亿'];
+  const fixed = Math.round(n * 100);
+  const yuan = Math.floor(fixed / 100);
+  const jiao = Math.floor((fixed % 100) / 10);
+  const fen = fixed % 10;
+
+  const intPart = (num: number): string => {
+    if (num === 0) return '零';
+    let result = '';
+    let unitIdx = 0;
+    let bigIdx = 0;
+    let section = '';
+    while (num > 0 || bigIdx < 3) {
+      const d = num % 10;
+      if (d === 0) {
+        if (section && !section.startsWith('零')) section = '零' + section;
+      } else {
+        section = digits[d] + units[unitIdx] + section;
+      }
+      num = Math.floor(num / 10);
+      unitIdx += 1;
+      if (unitIdx === 4) {
+        if (section && section !== '零') {
+          result = section + bigUnits[bigIdx] + result;
+        } else if (result && !result.startsWith('零')) {
+          result = '零' + result;
+        }
+        section = '';
+        unitIdx = 0;
+        bigIdx += 1;
+      }
+    }
+    return result || '零';
+  };
+
+  let result = intPart(yuan) + '元';
+  if (jiao === 0 && fen === 0) {
+    result += '整';
+  } else {
+    if (jiao > 0) result += digits[jiao] + '角';
+    if (fen > 0) result += digits[fen] + '分';
+  }
+  return result;
+}
+
+function buildPsychotropicPrint(
+  template: DocTemplate,
+  formData: Record<string, string | string[]>
+): string {
+  const dash = '—';
+  const val = (key: string): string => {
+    const raw = formData[key];
+    const s = Array.isArray(raw) ? raw.join('、') : (raw || '');
+    return s.replace(/^\{\{/, '').replace(/\}\}$/, '');
+  };
+  const show = (key: string): string => val(key) || dash;
+  const fmtDateField = (key: string): string => {
+    const v = val(key);
+    if (!v) return dash;
+    const d = new Date(v);
+    if (isNaN(d.getTime())) return v;
+    return fmtDate(d);
+  };
+
+  const total = Number(val('totalAmount') || '0');
+  const totalCN = numberToChineseAmount(total);
+
+  const drugRows = [1, 2, 3].map((idx) => {
+    const p = `drug${idx}`;
+    const name = val(`${p}Name`) || '&nbsp;';
+    const form = val(`${p}Form`) || '&nbsp;';
+    const spec = val(`${p}Spec`) || '&nbsp;';
+    const qty = val(`${p}Qty`) || '&nbsp;';
+    const price = val(`${p}Price`) || '&nbsp;';
+    const amount = val(`${p}Amount`) || '&nbsp;';
+    const usage = val(`${p}Usage`) || '&nbsp;';
+    return `<tr>
+      <td style="border:1px solid #000;padding:4px 2px;text-align:center;width:40px;">${idx}</td>
+      <td style="border:1px solid #000;padding:4px 6px;text-align:left;">${name}</td>
+      <td style="border:1px solid #000;padding:4px 2px;text-align:center;width:70px;">${form}</td>
+      <td style="border:1px solid #000;padding:4px 2px;text-align:center;width:90px;">${spec}</td>
+      <td style="border:1px solid #000;padding:4px 2px;text-align:center;width:60px;">${qty}</td>
+      <td style="border:1px solid #000;padding:4px 2px;text-align:right;width:70px;">${price}</td>
+      <td style="border:1px solid #000;padding:4px 6px;text-align:right;width:70px;font-family:monospace;">${amount}</td>
+      <td style="border:1px solid #000;padding:4px 2px;text-align:center;">${usage}</td>
+    </tr>`;
+  }).join('');
+
+  return `
+    <div style="font-family:SimSun,'Songti SC',serif;font-size:14px;line-height:1.8;color:#000;">
+      <!-- 患者信息行1 -->
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:0 16px;margin-bottom:4px;font-size:13px;">
+        <div style="display:flex;align-items:flex-end;gap:2px;"><span style="flex-shrink:0;color:#000;">姓名：</span><span style="flex:1;border-bottom:1px solid #000;padding:0 2px;min-height:24px;">${show('patientName')}</span></div>
+        <div style="display:flex;align-items:flex-end;gap:2px;"><span style="flex-shrink:0;color:#000;">性别：</span><span style="flex:1;border-bottom:1px solid #000;padding:0 2px;min-height:24px;">${show('gender')}</span></div>
+        <div style="display:flex;align-items:flex-end;gap:2px;"><span style="flex-shrink:0;color:#000;">年龄：</span><span style="flex:1;border-bottom:1px solid #000;padding:0 2px;min-height:24px;">${show('age')}</span></div>
+        <div style="display:flex;align-items:flex-end;gap:2px;"><span style="flex-shrink:0;color:#000;">科别：</span><span style="flex:1;border-bottom:1px solid #000;padding:0 2px;min-height:24px;">${show('department')}</span></div>
+      </div>
+      <!-- 患者信息行2 -->
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:0 16px;margin-bottom:4px;font-size:13px;">
+        <div style="display:flex;align-items:flex-end;gap:2px;"><span style="flex-shrink:0;color:#000;">身份证号：</span><span style="flex:1;border-bottom:1px solid #000;padding:0 2px;min-height:24px;font-size:12px;">${show('idCard')}</span></div>
+        <div style="display:flex;align-items:flex-end;gap:2px;"><span style="flex-shrink:0;color:#000;">门诊/住院号：</span><span style="flex:1;border-bottom:1px solid #000;padding:0 2px;min-height:24px;">${show('patientNo')}</span></div>
+        <div style="display:flex;align-items:flex-end;gap:2px;"><span style="flex-shrink:0;color:#000;">床号：</span><span style="flex:1;border-bottom:1px solid #000;padding:0 2px;min-height:24px;">${show('bedNo')}</span></div>
+        <div style="display:flex;align-items:flex-end;gap:2px;"><span style="flex-shrink:0;color:#000;">处方日期：</span><span style="flex:1;border-bottom:1px solid #000;padding:0 2px;min-height:24px;">${fmtDateField('prescriptionDate')}</span></div>
+      </div>
+      <!-- 临床诊断 + 过敏史 -->
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 16px;margin-bottom:4px;font-size:13px;">
+        <div style="display:flex;align-items:flex-end;gap:2px;"><span style="flex-shrink:0;color:#000;">临床诊断：</span><span style="flex:1;border-bottom:1px solid #000;padding:0 2px;min-height:24px;">${show('clinicalDiagnosis')}</span></div>
+        <div style="display:flex;align-items:flex-end;gap:2px;"><span style="flex-shrink:0;color:#000;">过敏史：</span><span style="flex:1;border-bottom:1px solid #000;padding:0 2px;min-height:24px;">${show('allergies')}</span></div>
+      </div>
+      <!-- 代办人信息 -->
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 16px;margin-bottom:6px;font-size:13px;">
+        <div style="display:flex;align-items:flex-end;gap:2px;"><span style="flex-shrink:0;color:#000;">代办人姓名：</span><span style="flex:1;border-bottom:1px solid #000;padding:0 2px;min-height:24px;">${show('agentName')}</span></div>
+        <div style="display:flex;align-items:flex-end;gap:2px;"><span style="flex-shrink:0;color:#000;">代办人身份证：</span><span style="flex:1;border-bottom:1px solid #000;padding:0 2px;min-height:24px;font-size:12px;">${show('agentIdCard')}</span></div>
+      </div>
+      <!-- 诊断 + 适应症 -->
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 16px;margin-bottom:10px;font-size:13px;">
+        <div style="display:flex;align-items:flex-end;gap:2px;"><span style="flex-shrink:0;color:#000;font-weight:bold;">诊断：</span><span style="flex:1;border-bottom:1px solid #000;padding:0 2px;min-height:24px;">${show('diagnosis')}</span></div>
+        <div style="display:flex;align-items:flex-end;gap:2px;"><span style="flex-shrink:0;color:#000;font-weight:bold;">适应症：</span><span style="flex:1;border-bottom:1px solid #000;padding:0 2px;min-height:24px;">${show('indication')}</span></div>
+      </div>
+
+      <!-- 药品明细表格 -->
+      <div style="margin-bottom:10px;">
+        <table style="width:100%;border-collapse:collapse;border:1px solid #000;font-size:12px;">
+          <thead>
+            <tr style="background:#f8fafc;">
+              <th style="border:1px solid #000;padding:4px 2px;text-align:center;width:40px;font-weight:bold;">序号</th>
+              <th style="border:1px solid #000;padding:4px 2px;text-align:center;font-weight:bold;">药品名称（通用名）</th>
+              <th style="border:1px solid #000;padding:4px 2px;text-align:center;width:70px;font-weight:bold;">剂型</th>
+              <th style="border:1px solid #000;padding:4px 2px;text-align:center;width:90px;font-weight:bold;">规格</th>
+              <th style="border:1px solid #000;padding:4px 2px;text-align:center;width:60px;font-weight:bold;">数量</th>
+              <th style="border:1px solid #000;padding:4px 2px;text-align:center;width:70px;font-weight:bold;">单价(元)</th>
+              <th style="border:1px solid #000;padding:4px 2px;text-align:center;width:70px;font-weight:bold;">金额(元)</th>
+              <th style="border:1px solid #000;padding:4px 2px;text-align:center;font-weight:bold;">用法用量</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${drugRows}
+          </tbody>
+        </table>
+      </div>
+
+      <!-- 用药指导 -->
+      <div style="margin-bottom:10px;font-size:13px;">
+        <div style="display:flex;align-items:flex-start;gap:4px;">
+          <span style="flex-shrink:0;color:#000;font-weight:bold;padding-top:2px;">用药指导/注意事项：</span>
+          <span style="flex:1;border-bottom:1px solid #000;padding:0 4px;min-height:40px;line-height:1.8;white-space:pre-wrap;">${val('medicationGuidance') || '&nbsp;'}</span>
+        </div>
+      </div>
+
+      <!-- 合计金额 -->
+      <div style="margin-bottom:16px;display:flex;justify-content:flex-end;align-items:center;gap:24px;font-size:14px;">
+        <div style="display:flex;align-items:center;gap:4px;">
+          <span style="font-weight:bold;">金额大写：</span>
+          <span style="color:#000;font-weight:bold;min-width:200px;text-align:right;">${totalCN}</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:4px;">
+          <span style="font-weight:bold;">合计：</span>
+          <span style="color:#000;font-weight:bold;min-width:100px;text-align:right;">¥${total.toFixed(2)}</span>
+        </div>
+      </div>
+
+      <!-- 签名区 -->
+      <div style="margin-top:20px;page-break-inside:avoid;">
+        <div style="display:flex;justify-content:flex-end;margin-bottom:20px;">
+          <div style="display:flex;align-items:flex-end;gap:4px;min-width:200px;">
+            <span style="flex-shrink:0;color:#000;">医师签名：</span>
+            <span style="flex:1;border-bottom:1px solid #000;padding-bottom:2px;min-height:28px;text-align:center;">${val('doctorSignature') || '&nbsp;'}</span>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:0 24px;">
+          <div style="display:flex;align-items:flex-end;gap:4px;">
+            <span style="flex-shrink:0;color:#000;">审核药师：</span>
+            <span style="flex:1;border-bottom:1px solid #000;padding-bottom:2px;min-height:28px;text-align:center;">${val('reviewPharmacist') || '&nbsp;'}</span>
+          </div>
+          <div style="display:flex;align-items:flex-end;gap:4px;">
+            <span style="flex-shrink:0;color:#000;">调配药师：</span>
+            <span style="flex:1;border-bottom:1px solid #000;padding-bottom:2px;min-height:28px;text-align:center;">${val('dispensePharmacist') || '&nbsp;'}</span>
+          </div>
+          <div style="display:flex;align-items:flex-end;gap:4px;">
+            <span style="flex-shrink:0;color:#000;">发药药师：</span>
+            <span style="flex:1;border-bottom:1px solid #000;padding-bottom:2px;min-height:28px;text-align:center;">${val('deliveryPharmacist') || '&nbsp;'}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
 // ============================================================
 // 打印 sections 构建（按 section 分组渲染字段）
 // ============================================================
@@ -278,6 +469,9 @@ export function buildPrintSections(
 ): string {
   if (template.id === 79) {
     return buildSurgerySafetyPrint(template, formData);
+  }
+  if (template.id === 55) {
+    return buildPsychotropicPrint(template, formData);
   }
   const fields = template.fields;
   const sections: { name: string; fields: DocField[] }[] = [];
@@ -805,9 +999,12 @@ export function buildViewDocumentHtml(
 
   `;
 
-  const signFields = template.fields.filter(
-    (f: DocField) => f.type === 'doctor' || f.label.includes('签名')
-  );
+  const hasCustomPrint = template.id === 55 || template.id === 79;
+  const signFields = hasCustomPrint
+    ? []
+    : template.fields.filter(
+        (f: DocField) => f.type === 'doctor' || f.label.includes('签名')
+      );
 
   let signatureAreaHtml: string;
   if (signFields.length > 0) {

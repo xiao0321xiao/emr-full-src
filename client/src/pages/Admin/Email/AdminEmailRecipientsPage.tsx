@@ -56,7 +56,7 @@ const AdminEmailRecipientsPage: React.FC = () => {
 
   // 筛选
   const [keyword, setKeyword] = useState('');
-  const [hasEmail, setHasEmail] = useState<string>('');
+  const [hasEmail, setHasEmail] = useState<string>('yes');
 
   // 编辑弹窗
   const [editDialogOpen, setEditDialogOpen] = useState(false);

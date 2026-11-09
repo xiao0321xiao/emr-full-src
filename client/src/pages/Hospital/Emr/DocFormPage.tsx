@@ -1842,6 +1842,7 @@ export default function DocFormPage() {
             }
           }
           newFormData['totalAmount'] = total.toFixed(2);
+          newFormData['totalAmountCN'] = numberToChinese(total);
         }
       }
       return {
@@ -4449,7 +4450,9 @@ export default function DocFormPage() {
               )}
 
             <div style={{ fontSize: '14px', lineHeight: '1.8' }}>
-              {template.id === 79
+              {template.id === 55
+                ? renderPsychotropicPrescriptionForm(template.fields, record.formData, updateField)
+                : template.id === 79
                 ? renderSurgerySafetyForm(template.fields, record.formData, updateField)
                 : (
                   <>
@@ -7149,6 +7152,318 @@ function renderFormSections(
     </div>
   );
 });
+}
+
+function numberToChinese(n: number): string {
+  const digits = ['零', '壹', '贰', '叁', '肆', '伍', '陆', '柒', '捌', '玖'];
+  const units = ['', '拾', '佰', '仟'];
+  const bigUnits = ['', '万', '亿'];
+  const fixed = Math.round(n * 100);
+  const yuan = Math.floor(fixed / 100);
+  const jiao = Math.floor((fixed % 100) / 10);
+  const fen = fixed % 10;
+
+  const intPart = (num: number): string => {
+    if (num === 0) return '零';
+    let result = '';
+    let unitIdx = 0;
+    let bigIdx = 0;
+    let section = '';
+    while (num > 0 || bigIdx < 3) {
+      const d = num % 10;
+      if (d === 0) {
+        if (section && !section.startsWith('零')) section = '零' + section;
+      } else {
+        section = digits[d] + units[unitIdx] + section;
+      }
+      num = Math.floor(num / 10);
+      unitIdx += 1;
+      if (unitIdx === 4) {
+        if (section && section !== '零') {
+          result = section + bigUnits[bigIdx] + result;
+        } else if (result && !result.startsWith('零')) {
+          result = '零' + result;
+        }
+        section = '';
+        unitIdx = 0;
+        bigIdx += 1;
+      }
+    }
+    return result || '零';
+  };
+
+  let result = intPart(yuan) + '元';
+  if (jiao === 0 && fen === 0) {
+    result += '整';
+  } else {
+    if (jiao > 0) result += digits[jiao] + '角';
+    if (fen > 0) result += digits[fen] + '分';
+  }
+  return result;
+}
+
+function renderPsychotropicPrescriptionForm(
+  fields: DocField[],
+  formData: Record<string, string | string[]>,
+  updateField: (key: string, value: string) => void
+) {
+  const getVal = (key: string): string => {
+    const v = formData[key];
+    return Array.isArray(v) ? v.join('、') : (v || '');
+  };
+
+  const drugField = (key: string): DocField | undefined => fields.find((f) => f.key === key);
+
+  const renderDrugSelect = (key: string) => {
+    const f = drugField(key);
+    return (
+      <DrugSelect
+        value={getVal(key)}
+        onChange={(drug: DrugSpecItem | null) =>
+          updateField(key, drug ? `${drug.genericName}（${drug.brandName}）${drug.spec}` : '')
+        }
+        placeholder="请选择药品"
+      />
+    );
+  };
+
+  const renderFormSelect = (key: string) => {
+    const f = drugField(key);
+    const options = f?.options || [];
+    return (
+      <Select value={getVal(key)} onValueChange={(v) => updateField(key, v)}>
+        <SelectTrigger className="h-7 text-sm border border-slate-300 rounded px-1 bg-white focus:ring-0">
+          <SelectValue placeholder="剂型" />
+        </SelectTrigger>
+        <SelectContent>
+          {options.map((opt) => (
+            <SelectItem key={opt} value={opt}>{opt}</SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    );
+  };
+
+  const renderTextInput = (key: string, placeholder = '') => (
+    <Input
+      type="text"
+      value={getVal(key)}
+      onChange={(e) => updateField(key, e.target.value)}
+      placeholder={placeholder || '请输入'}
+      className="h-7 text-sm border border-slate-300 rounded px-2 bg-white focus-visible:ring-0 focus-visible:border-blue-500"
+      style={{ fontFamily: '"SimSun", "宋体", serif' }}
+    />
+  );
+
+  const renderNumberInput = (key: string, placeholder = '') => (
+    <Input
+      type="number"
+      value={getVal(key)}
+      onChange={(e) => updateField(key, e.target.value)}
+      placeholder={placeholder || '0'}
+      className="h-7 text-sm border border-slate-300 rounded px-2 bg-white focus-visible:ring-0 focus-visible:border-blue-500 text-right"
+      style={{ fontFamily: '"SimSun", "宋体", serif' }}
+    />
+  );
+
+  const renderTextLine = (key: string, label: string, placeholder = '') => (
+    <div className="flex items-baseline">
+      <span className="text-slate-700 whitespace-nowrap flex-shrink-0 text-sm">{label}：</span>
+      <div className="flex-1 ml-1">
+        <Input
+          type="text"
+          value={getVal(key)}
+          onChange={(e) => updateField(key, e.target.value)}
+          placeholder={placeholder || '请输入'}
+          className="h-7 text-sm border-0 border-b border-slate-400 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500"
+          style={{ fontFamily: '"SimSun", "宋体", serif' }}
+        />
+      </div>
+    </div>
+  );
+
+  const renderSelectLine = (key: string, label: string, options: string[]) => (
+    <div className="flex items-baseline">
+      <span className="text-slate-700 whitespace-nowrap flex-shrink-0 text-sm">{label}：</span>
+      <div className="flex-1 ml-1">
+        <Select value={getVal(key)} onValueChange={(v) => updateField(key, v)}>
+          <SelectTrigger className="h-7 text-sm border-0 border-b border-slate-400 rounded-none px-1 bg-transparent focus:ring-0">
+            <SelectValue placeholder="请选择" />
+          </SelectTrigger>
+          <SelectContent>
+            {options.map((opt) => (
+              <SelectItem key={opt} value={opt}>{opt}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+    </div>
+  );
+
+  const drugRows = [1, 2, 3];
+  const totalAmount = Number(getVal('totalAmount') || '0');
+  const totalAmountCN = getVal('totalAmountCN') || numberToChinese(totalAmount);
+
+  return (
+    <div style={{ pageBreakInside: 'avoid', breakInside: 'avoid', fontSize: '14px', lineHeight: '1.8' }}>
+      {/* 处方标识行 */}
+      <div className="grid grid-cols-4 gap-x-4 gap-y-1 mb-2">
+        {renderTextLine('prescriptionNo', '处方编号')}
+        {renderSelectLine('psychotropicCategory', '精神药品类别', ['第一类精神药品', '第二类精神药品'])}
+        {renderTextLine('prescriptionDate', '处方日期')}
+        {renderTextLine('department', '科别')}
+      </div>
+      {/* 患者信息行第一行 */}
+      <div className="grid grid-cols-4 gap-x-4 gap-y-1 mb-2">
+        {renderTextLine('patientName', '姓名')}
+        {renderSelectLine('gender', '性别', ['男', '女'])}
+        {renderTextLine('age', '年龄')}
+        <div></div>
+      </div>
+      {/* 患者信息行第二行 */}
+      <div className="grid grid-cols-4 gap-x-4 gap-y-1 mb-2">
+        {renderTextLine('idCard', '身份证号')}
+        {renderTextLine('patientNo', '门诊/住院号')}
+        {renderTextLine('bedNo', '床号')}
+        <div></div>
+      </div>
+      {/* 临床诊断 + 过敏史 */}
+      <div className="grid grid-cols-2 gap-x-4 gap-y-1 mb-2">
+        {renderTextLine('clinicalDiagnosis', '临床诊断')}
+        {renderTextLine('allergies', '过敏史')}
+      </div>
+      {/* 代办人信息 */}
+      <div className="grid grid-cols-2 gap-x-4 gap-y-1 mb-3">
+        {renderTextLine('agentName', '代办人姓名')}
+        {renderTextLine('agentIdCard', '代办人身份证')}
+      </div>
+      {/* 诊断 + 适应症 */}
+      <div className="grid grid-cols-2 gap-x-4 gap-y-1 mb-3">
+        {renderTextLine('diagnosis', '诊断')}
+        {renderTextLine('indication', '适应症')}
+      </div>
+
+      {/* 药品明细表格 */}
+      <div className="mb-3">
+        <table className="w-full text-xs border-collapse" style={{ border: '1px solid #000' }}>
+          <thead>
+            <tr style={{ backgroundColor: '#f1f5f9' }}>
+              <th style={{ border: '1px solid #000', padding: '4px 2px', textAlign: 'center', width: '40px', fontWeight: 'bold' }}>序号</th>
+              <th style={{ border: '1px solid #000', padding: '4px 2px', textAlign: 'center', fontWeight: 'bold' }}>药品名称（通用名）</th>
+              <th style={{ border: '1px solid #000', padding: '4px 2px', textAlign: 'center', width: '70px', fontWeight: 'bold' }}>剂型</th>
+              <th style={{ border: '1px solid #000', padding: '4px 2px', textAlign: 'center', width: '90px', fontWeight: 'bold' }}>规格</th>
+              <th style={{ border: '1px solid #000', padding: '4px 2px', textAlign: 'center', width: '60px', fontWeight: 'bold' }}>数量</th>
+              <th style={{ border: '1px solid #000', padding: '4px 2px', textAlign: 'center', width: '70px', fontWeight: 'bold' }}>单价(元)</th>
+              <th style={{ border: '1px solid #000', padding: '4px 2px', textAlign: 'center', width: '70px', fontWeight: 'bold' }}>金额(元)</th>
+              <th style={{ border: '1px solid #000', padding: '4px 2px', textAlign: 'center', fontWeight: 'bold' }}>用法用量</th>
+            </tr>
+          </thead>
+          <tbody>
+            {drugRows.map((idx) => {
+              const prefix = `drug${idx}`;
+              const amountVal = getVal(`${prefix}Amount`);
+              return (
+                <tr key={idx}>
+                  <td style={{ border: '1px solid #000', padding: '4px 2px', textAlign: 'center' }}>{idx}</td>
+                  <td style={{ border: '1px solid #000', padding: '3px 4px', textAlign: 'left' }}>
+                    {renderDrugSelect(`${prefix}Name`)}
+                  </td>
+                  <td style={{ border: '1px solid #000', padding: '3px 2px', textAlign: 'center' }}>
+                    {renderFormSelect(`${prefix}Form`)}
+                  </td>
+                  <td style={{ border: '1px solid #000', padding: '3px 2px', textAlign: 'center' }}>
+                    {renderTextInput(`${prefix}Spec`)}
+                  </td>
+                  <td style={{ border: '1px solid #000', padding: '3px 2px', textAlign: 'center' }}>
+                    {renderTextInput(`${prefix}Qty`)}
+                  </td>
+                  <td style={{ border: '1px solid #000', padding: '3px 2px', textAlign: 'center' }}>
+                    {renderNumberInput(`${prefix}Price`)}
+                  </td>
+                  <td style={{ border: '1px solid #000', padding: '3px 4px', textAlign: 'right', backgroundColor: '#f8fafc', fontFamily: 'monospace' }}>
+                    {amountVal || '0.00'}
+                  </td>
+                  <td style={{ border: '1px solid #000', padding: '3px 2px', textAlign: 'center' }}>
+                    {renderTextInput(`${prefix}Usage`)}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      {/* 用药指导 */}
+      <div className="mb-3" style={{ fontSize: '13px' }}>
+        <div className="flex items-start gap-2">
+          <span className="text-slate-700 whitespace-nowrap flex-shrink-0 font-medium pt-1">用药指导/注意事项：</span>
+          <div className="flex-1">
+            <Textarea
+              value={getVal('medicationGuidance')}
+              onChange={(e) => updateField('medicationGuidance', e.target.value)}
+              placeholder="请输入用药指导或注意事项"
+              className="min-h-[60px] text-sm border border-slate-300 rounded px-2 py-1 bg-white focus-visible:ring-0 focus-visible:border-blue-500 resize-y"
+              style={{ fontFamily: '"SimSun", "宋体", serif' }}
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* 合计金额 */}
+      <div className="mb-4 flex items-center justify-end gap-6" style={{ fontSize: '14px' }}>
+        <div className="flex items-baseline gap-1">
+          <span className="font-medium">金额大写：</span>
+          <span className="text-slate-800 font-medium min-w-[200px] text-right">{totalAmountCN}</span>
+        </div>
+        <div className="flex items-baseline gap-1">
+          <span className="font-medium">合计：</span>
+          <span className="text-slate-800 font-bold text-right min-w-[100px]">¥{totalAmount.toFixed(2)}</span>
+        </div>
+      </div>
+
+      {/* 签名区 */}
+      <div className="pt-4" style={{ pageBreakInside: 'avoid', breakInside: 'avoid' }}>
+        {/* 医师签名右侧 */}
+        <div className="flex justify-end mb-4">
+          <div className="flex items-baseline gap-2" style={{ minWidth: '200px' }}>
+            <span className="text-slate-700 whitespace-nowrap flex-shrink-0">医师签名：</span>
+            <div className="flex-1">
+              <Input
+                type="text"
+                value={getVal('doctorSignature')}
+                onChange={(e) => updateField('doctorSignature', e.target.value)}
+                placeholder="医师签名"
+                className="h-8 text-sm border-0 border-b border-slate-400 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500 text-center"
+                style={{ fontFamily: '"SimSun", "宋体", serif' }}
+              />
+            </div>
+          </div>
+        </div>
+        {/* 药师三人签名 */}
+        <div className="grid grid-cols-3 gap-6">
+          {[
+            { key: 'reviewPharmacist', label: '审核药师' },
+            { key: 'dispensePharmacist', label: '调配药师' },
+            { key: 'deliveryPharmacist', label: '发药药师' },
+          ].map((item) => (
+            <div key={item.key} className="flex items-baseline gap-2">
+              <span className="text-slate-700 whitespace-nowrap flex-shrink-0">{item.label}：</span>
+              <div className="flex-1">
+                <Input
+                  type="text"
+                  value={getVal(item.key)}
+                  onChange={(e) => updateField(item.key, e.target.value)}
+                  placeholder={item.label}
+                  className="h-8 text-sm border-0 border-b border-slate-400 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500 text-center"
+                  style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
 }
 
 function renderSurgerySafetyForm(

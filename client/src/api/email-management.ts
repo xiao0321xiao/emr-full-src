@@ -436,7 +436,7 @@ export async function batchDeleteEmailRecipients(
 export async function clearTestRecipients(): Promise<ClearTestRecipientsResponse> {
   try {
     const response = await axiosForBackend({
-      url: '/api/email/recipients/clear-test',
+      url: '/api/email/recipients/clear-test-data',
       method: 'POST',
       headers: getAuthHeaders(),
     });

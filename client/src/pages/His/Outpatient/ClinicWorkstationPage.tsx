@@ -1489,8 +1489,6 @@ export default function ClinicWorkstationPage() {
         applyDepartment: currentDept || '',
         prescribingDoctorName: admissionSignDoctor || currentDoctorName,
         depositAmount: 0,
-        admissionReason: admissionReason || '',
-        doctorSuggestion: doctorSuggestion || '',
       });
       createdCertId = createdCert.id;
 
