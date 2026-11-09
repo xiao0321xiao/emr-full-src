@@ -9,7 +9,6 @@ import {
 import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 import stampImg from '@client/src/assets/hospital-stamp.gif';
 import { Image } from '@client/src/components/ui/image';
-import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 
 const LABEL_FONT = '"SimHei", "微软雅黑", "黑体", sans-serif';
 const VALUE_FONT = '"SimSun", "宋体", serif';
@@ -196,31 +195,48 @@ export function buildHospitalCertHtml(
   }
 
   const stampHtml = stamped
-    ? `<img src="${stampUrl}" alt="医院业务专用章" style="position:absolute;right:15mm;bottom:25mm;width:42mm;height:42mm;z-index:0;opacity:0.9;pointer-events:none;object-fit:contain;" />`
+    ? `<img src="${stampUrl}" alt="医院业务专用章" style="position:absolute;right:18mm;bottom:32mm;width:42mm;height:42mm;z-index:0;opacity:0.85;pointer-events:none;object-fit:contain;transform:rotate(45deg);transform-origin:center center;" />`
     : '';
 
-  // ===== 页眉：使用 buildPrintHeaderHtml，院徽+中英文院名，整体居中，约80%宽度 =====
-  // hospitalBlockWidth 设为合适值使中英文块撑开到匹配中文宽度（英文用 justify 两端对齐）
-  const headerHtml = buildPrintHeaderHtml({
-    emblemUrl,
-    hospitalName: HOSPITAL_CN_NAME,
-    hospitalEn: HOSPITAL_EN_NAME,
-    title: '住院证',
-    titleFontSize: 32,
-    titleLetterSpacing: '1.2em',
-    cnFontSize: 36,
-    enFontSize: 14,
-    cnLetterSpacing: '0.25em',
-    showDivider: true,
-    dividerWidth: '1px',
-    centered: true,
-    hospitalBlockWidth: 420,
-    titleMarginTop: 12,
-    titleMarginBottom: 4,
-    cnEnGap: 3,
-    titleRightHtml: `<span style="font-family:'SimSun','宋体',serif;font-size:13px;color:#000;">登记号：${registrationNo}</span>`,
-    autoLetterSpacing: true,
-  });
+  // ===== 住院证自定义页眉（与模板1:1对齐） =====
+  // 结构：院徽 + 中英文院名（并排居中） → 通栏横线 → 「住院证」标题（居中大字，字距很宽）→ 标题右侧登记号
+  // 注意：住院证页眉与其他文书不同，标题在分隔线下方独立一行，因此不使用通用 buildPrintHeaderHtml
+  const CN_NAME_FONT = `"SimHei", "微软雅黑", "黑体", sans-serif`;
+  const EN_NAME_FONT = `"Times New Roman", Times, serif`;
+  const TITLE_FONT = `"SimHei", "微软雅黑", "黑体", sans-serif`;
+  const TITLE_LS = '2em';  // 「住 院 证」字距很宽
+  const CN_LS = '0.3em';
+  const HEADER_BLOCK_W = 460;  // 中英文院名块宽度
+  const EMBLEM_SIZE = 72;      // 院徽直径
+  const CN_FONT_SIZE = 36;
+  const EN_FONT_SIZE = 14;
+  const TITLE_FONT_SIZE = 32;
+
+  const headerHtml = `
+    <!-- 页眉：院徽 + 中英文院名，整体水平居中 -->
+    <div style="display:flex;align-items:center;justify-content:center;gap:16px;margin-bottom:6px;">
+      <img src="${emblemUrl}" alt="院徽" style="width:${EMBLEM_SIZE}px;height:${EMBLEM_SIZE}px;object-fit:contain;display:block;border-radius:50%;background:transparent;" />
+      <div style="width:${HEADER_BLOCK_W}px;min-width:${HEADER_BLOCK_W}px;display:flex;flex-direction:column;justify-content:center;">
+        <div style="font-family:${CN_NAME_FONT};font-size:${CN_FONT_SIZE}px;font-weight:bold;letter-spacing:${CN_LS};color:#000;line-height:1.2;text-align:justify;text-align-last:justify;text-justify:inter-character;width:100%;white-space:nowrap;">
+          ${HOSPITAL_CN_NAME}
+        </div>
+        <div style="font-family:${EN_NAME_FONT};font-size:${EN_FONT_SIZE}px;color:#000;line-height:1.2;margin-top:3px;text-align:justify;text-align-last:justify;width:100%;white-space:nowrap;font-style:normal;">
+          ${HOSPITAL_EN_NAME}
+        </div>
+      </div>
+    </div>
+    <!-- 通栏横线 -->
+    <div style="border-bottom:1px solid #000;margin-bottom:14px;"></div>
+    <!-- 标题行：住院证（居中，字距很宽） + 登记号（右侧） -->
+    <div style="position:relative;width:100%;margin-bottom:16px;">
+      <div style="font-family:${TITLE_FONT};font-size:${TITLE_FONT_SIZE}px;font-weight:bold;letter-spacing:${TITLE_LS};color:#000;line-height:1.3;text-align:center;padding-left:${TITLE_LS};">
+        住院证
+      </div>
+      <div style="position:absolute;right:0;top:50%;transform:translateY(-50%);font-family:${VALUE_FONT};font-size:13px;color:#000;white-space:nowrap;">
+        登记号：${registrationNo}
+      </div>
+    </div>
+  `;
 
   // 字段行工具函数
   const fieldRow = (label: string, valueHtml: string, extraLabelStyle = ''): string => `
@@ -232,7 +248,6 @@ export function buildHospitalCertHtml(
 
   return `
 <style>
-${PRINT_HEADER_CSS}
 .hospital-cert-page {
   width: 100%;
   min-height: 100%;
@@ -245,8 +260,6 @@ ${PRINT_HEADER_CSS}
   box-sizing: border-box;
 }
 .hospital-cert-page * { box-sizing: border-box; }
-.hospital-cert-page .print-header { margin-bottom: 6px; }
-.hospital-cert-page .print-header-divider { margin-bottom: 14px; }
 .hospital-cert-page .cert-body { font-size: ${FONT_SIZE}px; line-height: ${LINE_HEIGHT}; color: ${COLOR}; min-height: 100%; display: block; }
 .hospital-cert-page .cert-field-row { display: flex; align-items: baseline; margin: 4px 0; }
 .hospital-cert-page .cert-label { font-family: ${LABEL_FONT}; white-space: nowrap; flex-shrink: 0; color: #000; }
@@ -264,7 +277,7 @@ ${PRINT_HEADER_CSS}
 <div class="hospital-cert-page" style="width:100%;min-height:100%;display:block;color:#000;font-family:${VALUE_FONT};font-size:${FONT_SIZE}px;line-height:${LINE_HEIGHT};position:relative;box-sizing:border-box;">
   ${stampHtml}
 
-  <!-- 页眉 + 标题（使用 buildPrintHeaderHtml 统一构建） -->
+  <!-- 页眉 + 标题（住院证自定义版式） -->
   ${headerHtml}
 
   <!-- 正文字段区 -->
@@ -483,17 +496,19 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
           src={stampImg}
           alt="医院业务专用章"
           placeholder="empty"
-          style={{
-            position: 'absolute',
-            right: '15mm',
-            bottom: '25mm',
-            width: '42mm',
-            height: '42mm',
-            zIndex: 0,
-            opacity: 0.9,
-            pointerEvents: 'none',
-            objectFit: 'contain',
-          }}
+        style={{
+          position: 'absolute',
+          right: '18mm',
+          bottom: '32mm',
+          width: '42mm',
+          height: '42mm',
+          zIndex: 0,
+          opacity: 0.85,
+          pointerEvents: 'none',
+          objectFit: 'contain',
+          transform: 'rotate(45deg)',
+          transformOrigin: 'center center',
+        }}
         />
       )}
 
@@ -512,17 +527,19 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
             background: 'transparent',
           }}
         />
-        <div style={{ width: 420, minWidth: 420 }}>
+        <div style={{ width: 460, minWidth: 460, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
           <div style={{
             fontFamily: LABEL_FONT,
             fontSize: 36,
-            letterSpacing: '0.25em',
+            fontWeight: 'bold',
+            letterSpacing: '0.3em',
             color: '#000',
             lineHeight: 1.2,
             textAlign: 'justify',
             textJustify: 'inter-character',
             textAlignLast: 'justify',
             width: '100%',
+            whiteSpace: 'nowrap',
           }}>
             {HOSPITAL_CN_NAME}
           </div>
@@ -535,6 +552,8 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
             textAlign: 'justify',
             textAlignLast: 'justify',
             width: '100%',
+            whiteSpace: 'nowrap',
+            fontStyle: 'normal',
           }}>
             {HOSPITAL_EN_NAME}
           </div>
@@ -544,17 +563,17 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
       {/* 页眉底部通栏横线 */}
       <div style={{ borderBottom: '1px solid #000', marginBottom: 14 }} />
 
-      {/* 标题行：住院证（居中大字） + 登记号（右） */}
+      {/* 标题行：住院证（居中大字，字距很宽） + 登记号（右） */}
       <div style={{ position: 'relative', width: '100%', marginBottom: 16 }}>
         <div style={{
           fontFamily: LABEL_FONT,
           fontSize: 32,
           fontWeight: 'bold',
-          letterSpacing: '1.2em',
+          letterSpacing: '2em',
           color: '#000',
           lineHeight: 1.3,
           textAlign: 'center',
-          paddingLeft: '1.2em',
+          paddingLeft: '2em',
         }}>
           住院证
         </div>
