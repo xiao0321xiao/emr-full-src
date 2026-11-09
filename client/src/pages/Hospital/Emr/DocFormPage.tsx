@@ -488,6 +488,8 @@ function buildHistoryPreviewHtml(
         padding: 4px 0 12px;
         page-break-inside: auto;
         break-inside: auto;
+        word-break: break-word;
+        overflow-wrap: anywhere;
       }
       .form-row {
         display: flex;
@@ -1653,21 +1655,28 @@ export default function DocFormPage() {
         const gaps = text.length - 1;
         const fontSize = parseFloat(window.getComputedStyle(enEl).fontSize) || 11;
         const maxLs = 0.18 * fontSize;
-        if (gaps > 0 && enW > 0 && targetW > 0) {
-          const diff = targetW - enW;
-          const ls = diff / gaps;
-          if (ls <= maxLs && ls >= -maxLs) {
-            enEl.style.letterSpacing = `${ls}px`;
-          } else if (ls > maxLs) {
-            enEl.style.letterSpacing = `${maxLs}px`;
-            const newW = enEl.offsetWidth;
-            if (newW > 0 && targetW > 0) {
-              const scale = targetW / newW;
-              enEl.style.transform = `scaleX(${scale})`;
-              enEl.style.transformOrigin = 'left';
+          if (gaps > 0 && enW > 0 && targetW > 0) {
+            const diff = targetW - enW;
+            // 英文比中文宽 → 保持原宽、居中（不压缩变形）
+            if (diff < 0) {
+              enEl.style.letterSpacing = '0';
+              enEl.style.transform = 'none';
+              enEl.style.display = 'block';
+              enEl.style.textAlign = 'center';
+            } else {
+              const ls = diff / gaps;
+              if (ls <= maxLs && ls >= -maxLs) {
+                enEl.style.letterSpacing = `${ls}px`;
+                enEl.style.transform = 'none';
+              } else if (ls > maxLs) {
+                // 字距超过上限 → 保持原宽、居中（不强拉变形）
+                enEl.style.letterSpacing = '0';
+                enEl.style.transform = 'none';
+                enEl.style.display = 'block';
+                enEl.style.textAlign = 'center';
+              }
             }
           }
-        }
       });
     };
 

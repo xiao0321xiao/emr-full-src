@@ -39,6 +39,7 @@ import { showConfirm } from '@lark-apaas/client-toolkit';
 import { type Patient } from '@client/src/data/patients';
 import { isMockPatient } from '@client/src/utils/patient-sanitize';
 import { useEmrPatientSafe } from './EmrPatientContext';
+import { readAdmissionNote, writeAdmissionNote, htmlToPlainText } from './utils/emr-storage';
 
 interface InpatientRecord {
   id: string;
@@ -137,8 +138,12 @@ export default function InpatientEmrPage() {
       setSelectedId(found.id);
       // 同步加载入院记录内容
       try {
-        const saved = localStorage.getItem(`emr_admission_note_${found.id}`);
-        setAdmissionNote(saved || MOCK_ADMISSION_NOTE);
+      const saved = readAdmissionNote(found.id);
+        if (saved) {
+          setAdmissionNote(htmlToPlainText(saved.content) || MOCK_ADMISSION_NOTE);
+        } else {
+          setAdmissionNote(MOCK_ADMISSION_NOTE);
+        }
       } catch {
         setAdmissionNote(MOCK_ADMISSION_NOTE);
       }
@@ -183,8 +188,12 @@ export default function InpatientEmrPage() {
     if (found && found.id !== selectedId) {
       setSelectedId(found.id);
       try {
-        const saved = localStorage.getItem(`emr_admission_note_${found.id}`);
-        setAdmissionNote(saved || MOCK_ADMISSION_NOTE);
+      const saved = readAdmissionNote(found.id);
+        if (saved) {
+          setAdmissionNote(htmlToPlainText(saved.content) || MOCK_ADMISSION_NOTE);
+        } else {
+          setAdmissionNote(MOCK_ADMISSION_NOTE);
+        }
       } catch {
         setAdmissionNote(MOCK_ADMISSION_NOTE);
       }
@@ -309,8 +318,12 @@ export default function InpatientEmrPage() {
                   setSearchParams({ patientId: patient.id }, { replace: true });
                   // 从 localStorage 加载入院记录
                   try {
-                    const saved = localStorage.getItem(`emr_admission_note_${patient.id}`);
-                    setAdmissionNote(saved || MOCK_ADMISSION_NOTE);
+      const saved = readAdmissionNote(patient.id);
+                    if (saved) {
+                      setAdmissionNote(htmlToPlainText(saved.content) || MOCK_ADMISSION_NOTE);
+                    } else {
+                      setAdmissionNote(MOCK_ADMISSION_NOTE);
+                    }
                   } catch {
                     setAdmissionNote(MOCK_ADMISSION_NOTE);
                   }
@@ -421,8 +434,12 @@ export default function InpatientEmrPage() {
                             onClick={() => {
                               setIsAdmissionEditing(false);
                               try {
-                                const saved = localStorage.getItem(`emr_admission_note_${selectedPatient.id}`);
-                                setAdmissionNote(saved || MOCK_ADMISSION_NOTE);
+                                  const saved = readAdmissionNote(selectedPatient.id);
+                                if (saved) {
+                                  setAdmissionNote(htmlToPlainText(saved.content) || MOCK_ADMISSION_NOTE);
+                                } else {
+                                  setAdmissionNote(MOCK_ADMISSION_NOTE);
+                                }
                               } catch {
                                 setAdmissionNote(MOCK_ADMISSION_NOTE);
                               }
@@ -435,10 +452,11 @@ export default function InpatientEmrPage() {
                             className="bg-[#2b6cb0] hover:bg-[#2c5282]"
                             onClick={() => {
                               try {
-                                localStorage.setItem(
-                                  `emr_admission_note_${selectedPatient.id}`,
-                                  admissionNote,
-                                );
+                                writeAdmissionNote(selectedPatient.id, {
+                                  content: admissionNote,
+                                  signingDoctor: admissionSigned ? '乐可' : '',
+                                  status: 'draft',
+                                });
                                 toast.success('入院记录已保存');
                                 setIsAdmissionEditing(false);
                               } catch {

@@ -365,7 +365,7 @@ export default function EmrShiftPage() {
             <ArrowRightLeft className="w-5 h-5 text-white" />
           </div>
           <div className="min-w-0 flex-1">
-            <BilingualTitle level={1} cn="交接班记录" />
+            <BilingualTitle level={1} cn="交接班记录" align="left" />
             <p className="text-sm text-slate-500">{patient?.name || ''} · {patient?.department || '-'} · 共 {records.length} 条</p>
           </div>
         </div>

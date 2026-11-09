@@ -38,6 +38,13 @@ import {
   EMR_SECTION_TITLE_CSS,
   SECTION_EN_MAP,
 } from './utils/section-titles';
+import {
+  readAdmissionNote,
+  writeAdmissionNote,
+  isHtml,
+  plainTextToHtml,
+  isEmptyHtml,
+} from './utils/emr-storage';
 
 const BLANK_ADMISSION_TEMPLATE = `【主诉】
 
@@ -62,15 +69,6 @@ const BLANK_ADMISSION_TEMPLATE = `【主诉】
 【诊疗计划】
 `;
 
-function plainTextToHtml(text: string): string {
-  if (!text) return '<p><br></p>';
-  return text.split('\n').map((line: string) => `<p>${line || '&nbsp;'}</p>`).join('');
-}
-
-function isHtml(text: string): boolean {
-  return /^<p[> ]/i.test(text.trim());
-}
-
 export default function EmrAdmissionNotePage() {
   const navigate = useNavigate();
   const { hospitalName, hospitalEnName } = useHospitalName();
@@ -80,8 +78,6 @@ export default function EmrAdmissionNotePage() {
   const [signingDoctor, setSigningDoctor] = useState('');
   const [loadingBackend, setLoadingBackend] = useState(false);
   const [patient, setPatient] = useEmrPatient();
-
-  const STORAGE_KEY = 'emr_admission_note';
 
   // 切换患者时从 localStorage 加载，为空时从后端加载 admission 类型
   useEffect(() => {
@@ -100,21 +96,12 @@ export default function EmrAdmissionNotePage() {
       let loadedStatus: 'draft' | 'pending-review' | 'completed' = 'draft';
       let hasLocal = false;
 
-      try {
-        const key = `${STORAGE_KEY}_${patient.id}`;
-        const saved = localStorage.getItem(key);
-        if (saved) {
-          const data = JSON.parse(saved);
-          const rawContent = data.content || BLANK_ADMISSION_TEMPLATE;
-          loadedContent = isHtml(rawContent) ? rawContent : plainTextToHtml(rawContent);
-          loadedSigningDoctor = data.signingDoctor || '';
-          loadedStatus = data.status || 'draft';
-          hasLocal = true;
-        }
-      } catch {
-        loadedContent = plainTextToHtml(BLANK_ADMISSION_TEMPLATE);
-        loadedSigningDoctor = '';
-        loadedStatus = 'draft';
+      const localData = readAdmissionNote(patient.id);
+      if (localData) {
+        loadedContent = localData.content || plainTextToHtml(BLANK_ADMISSION_TEMPLATE);
+        loadedSigningDoctor = localData.signingDoctor || '';
+        loadedStatus = localData.status || 'draft';
+        hasLocal = true;
       }
 
       if (!cancelled) {
@@ -125,7 +112,8 @@ export default function EmrAdmissionNotePage() {
       }
 
       // localStorage 为空 → 优先从云端 doc_records 恢复（文书中心数据），再降级到 HIS
-      if (!hasLocal) {
+      // 本地有存储但内容全空时，也回退尝试云端恢复
+      if (!hasLocal || isEmptyHtml(loadedContent)) {
         let cloudRestored = false;
         try {
           const cloudRes = await listDocRecords({ patientId: patient.id, docId: 12 });
@@ -235,8 +223,7 @@ ${fd.chiefSymptom}${fd.symptomDuration ? `（${fd.symptomDuration}）` : ''}${fd
       return;
     }
     try {
-      const key = `${STORAGE_KEY}_${patient.id}`;
-      localStorage.setItem(key, JSON.stringify({ content: contentHtml, signingDoctor, status }));
+      writeAdmissionNote(patient.id, { content: contentHtml, signingDoctor, status });
       setIsEditing(false);
       toast.success('入院记录已保存');
     } catch {

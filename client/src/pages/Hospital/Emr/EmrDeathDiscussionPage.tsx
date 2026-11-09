@@ -373,7 +373,7 @@ img { max-width: 100%; }
             <MessageSquare className="w-5 h-5 text-white" />
           </div>
           <div>
-            <BilingualTitle level={1} cn="死亡病例讨论记录" />
+            <BilingualTitle level={1} cn="死亡病例讨论记录" align="left" />
             <p className="text-sm text-slate-500">患者：{patientName} · 共 {records.length} 条</p>
           </div>
         </div>
