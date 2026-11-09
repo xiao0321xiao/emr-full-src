@@ -391,8 +391,8 @@ const A4DocumentDialog = forwardRef<A4DocumentDialogRef, A4DocumentDialogProps>(
           className="p-0 overflow-hidden flex flex-col a4-editor-dialog"
           id={contentId}
           style={{
-            width: '1100px',
-            maxWidth: '95vw',
+            width: effectiveShowReference ? '1700px' : '900px',
+            maxWidth: effectiveShowReference ? '98vw' : '95vw',
             maxHeight: 'calc(100vh - 80px)',
             height: 'auto',
             borderRadius: '8px',
