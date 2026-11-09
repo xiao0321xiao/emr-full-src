@@ -1473,9 +1473,27 @@ export default function ClinicWorkstationPage() {
       doctorSuggestion: doctorSuggestion,
     };
 
-    // 优先调用后端接口创建入院申请
+    // 优先调用后端接口：先创建住院证，再创建入院申请（关联住院证 ID）
     let apiSucceeded = false;
+    let createdCertId = '';
     try {
+      const createdCert = await hisApi.createHospitalCertificate({
+        patientName: selectedPatient.name,
+        patientGender: selectedPatient.gender,
+        patientAge: String(selectedPatient.age),
+        contactPhone: (selectedPatient as unknown as Record<string, string>)?.phone || '',
+        preliminaryDiagnosis: diagnosis || '',
+        appointmentDepartment: admissionDept || '',
+        appointmentWard: admissionWard || '',
+        outpatientDate: admissionDate || new Date().toISOString().split('T')[0],
+        applyDepartment: currentDept || '',
+        prescribingDoctorName: admissionSignDoctor || currentDoctorName,
+        depositAmount: 0,
+        admissionReason: admissionReason || '',
+        doctorSuggestion: doctorSuggestion || '',
+      });
+      createdCertId = createdCert.id;
+
       await hisApi.createAdmissionRequest({
         patientId: selectedPatient.id,
         patientName: selectedPatient.name,
@@ -1488,11 +1506,12 @@ export default function ClinicWorkstationPage() {
         admittingDoctor: currentDoctorName,
         admissionReason: admissionReason || undefined,
         preliminaryDiagnosis: diagnosis || undefined,
+        clinicRecordId: createdCert.id,
         priority: 'normal',
       });
       apiSucceeded = true;
     } catch (e: unknown) {
-      logger.error('创建入院申请失败，降级到 localStorage', e);
+      logger.error('创建住院证/入院申请失败，降级到 localStorage', e);
     }
 
     // localStorage 写入作为降级保留

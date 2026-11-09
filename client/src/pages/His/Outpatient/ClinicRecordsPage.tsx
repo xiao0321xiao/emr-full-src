@@ -855,6 +855,7 @@ export default function ClinicRecordsPage() {
       } finally {
         setDetailAssessmentLoading(false);
       }
+      void loadHospitalCerts(full.id);
       setA4ViewType('record');
       setA4ViewOpen(true);
     } catch (err: unknown) {
@@ -896,6 +897,7 @@ export default function ClinicRecordsPage() {
       setEditScaleKeys(getMergedScaleKeys(full));
       initAuxExamState(full.auxiliaryExam || '');
       setEditing(true);
+      void loadHospitalCerts(full.id);
     } catch (err: unknown) {
       logger.error('加载病历详情失败', err);
       const status =
@@ -914,6 +916,23 @@ export default function ClinicRecordsPage() {
   const handleEdit = () => {
     if (!detailRecord) return;
     setEditing(true);
+  };
+
+  const loadHospitalCerts = async (recordId: string): Promise<void> => {
+    setHospitalCertLoading(true);
+    try {
+      const res = await listHospitalCertificates({
+        clinicRecordId: recordId,
+        page: 1,
+        pageSize: 50,
+      });
+      setHospitalCerts(res.items || []);
+    } catch (e: unknown) {
+      logger.error('加载住院证列表失败', e);
+      setHospitalCerts([]);
+    } finally {
+      setHospitalCertLoading(false);
+    }
   };
 
   // 保留原弹窗内编辑模式（向后兼容，供调试或降级使用）

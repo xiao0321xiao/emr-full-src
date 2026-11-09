@@ -5011,6 +5011,7 @@ export default function DocFormPage() {
         showReference={showViewReference}
         onShowReferenceChange={setShowViewReference}
         referenceList={referenceDocList}
+        referenceLoading={historyLoading}
         onInsertToCursor={handleInsertToCursor}
         onViewReference={(doc) => {
           setShowViewDialog(false);
