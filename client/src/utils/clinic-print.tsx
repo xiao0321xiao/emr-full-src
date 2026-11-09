@@ -23,7 +23,9 @@ import { lookupFallbackIcd } from '@client/src/utils/diagnosis-icd';
 import { getDiagnosisIcd10, getDiagnosisIcd11 } from '@client/src/data/clinic';
 import { getGeneralDiagnosis } from '@client/src/data/general-diagnoses';
 import { getDepartmentDisplayName } from './department-map';
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
+import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
+import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
 import { getDrugDisplayName } from './drug-name-map';
 import { formatAge } from './format-age';
 import { extractScaleKeysFromText, convertScaleDetailsToChinese, getAssessmentScaleDisplayName, decodeAuxExamScalesFromText, stripSelfClinicianSuffix, cleanPendingMarkers, normalizeAuxExamText } from '@client/src/data/clinic';
@@ -687,189 +689,373 @@ export function buildPrintHtml(
    // 科室显示
    const deptDisplay = getDepartmentDisplayName(record.department);
 
-   return `
+  // 字段行工具函数：标签黑体 + 值宋体 + 下划线
+  const LABEL_FONT = '"SimHei", "微软雅黑", "黑体", sans-serif';
+  const VALUE_FONT = '"SimSun", "宋体", serif';
+  const LINE_HEIGHT = 2.0;
+  const FIELD_GAP = '24px';
+
+  const fieldRow = (label: string, valueHtml: string): string => `
+    <div style="display:flex;align-items:baseline;">
+      <span style="font-family:${LABEL_FONT};white-space:nowrap;flex-shrink:0;font-size:14px;color:#000;">${label}</span>
+      <span style="font-family:${VALUE_FONT};flex:1;min-width:0;border-bottom:1px solid #000;padding:0 2px 1px;text-align:left;line-height:${LINE_HEIGHT};font-size:14px;color:#000;word-break:break-all;">${valueHtml}</span>
+    </div>
+  `;
+
+  const fieldCol = (label: string, valueHtml: string): string => `
+    <div style="flex:1;min-width:0;display:flex;align-items:baseline;margin:4px 0;">
+      <span style="font-family:${LABEL_FONT};white-space:nowrap;flex-shrink:0;font-size:14px;color:#000;">${label}</span>
+      <span style="font-family:${VALUE_FONT};flex:1;min-width:0;border-bottom:1px solid #000;padding:0 2px 1px;line-height:${LINE_HEIGHT};font-size:14px;color:#000;word-break:break-all;">${valueHtml}</span>
+    </div>
+  `;
+
+  const sectionBlock = (label: string, bodyHtml: string, emptyFallback = true): string => {
+    const body = bodyHtml || (emptyFallback ? '<span style="color:#a0aec0;">—</span>' : '');
+    return `<div class="section" style="margin-bottom:6px;page-break-inside:auto;break-inside:auto;">
+      <div style="font-family:${LABEL_FONT};font-size:14px;font-weight:normal;color:#000;page-break-after:avoid;break-after:avoid;margin-bottom:2px;">${label}</div>
+      <div style="font-family:${VALUE_FONT};font-size:14px;line-height:1.8;color:#000;text-indent:2em;white-space:pre-wrap;word-break:break-all;">${body}</div>
+    </div>`;
+  };
+
+  const ageDisplay = record.age ? formatAge(record.age, '') : '';
+  const ethnicity = (record as ClinicRecord & { ethnicity?: string }).ethnicity || '';
+  const maritalStatus = (record as ClinicRecord & { maritalStatus?: string }).maritalStatus || '';
+  const occupation = record.occupation || '';
+  const nativePlace = (record as ClinicRecord & { nativePlace?: string }).nativePlace || '';
+  const address = record.address || '';
+  const phone = record.phone || '';
+  const visitMethod = record.visitMethod || '初诊';
+
+  // 页眉：与住院证完全一致的风格
+  const headerHtml = buildPrintHeaderHtml({
+    emblemUrl: hospitalEmblem,
+    hospitalName: HOSPITAL_CN_NAME,
+    hospitalEn: HOSPITAL_EN_NAME,
+    title: '门 诊 病 历',
+    titleFontSize: 32,
+    titleLetterSpacing: '0.8em',
+    cnFontSize: 36,
+    enFontSize: 14,
+    cnLetterSpacing: '0.25em',
+    showDivider: true,
+    dividerWidth: '1px',
+    centered: true,
+    hospitalBlockWidth: 420,
+    titleMarginTop: 12,
+    titleMarginBottom: 4,
+    cnEnGap: 3,
+    titleRightHtml: `<span style="font-family:'SimSun','宋体',serif;font-size:13px;color:#000;">门诊号：${record.recordNo}</span>`,
+    autoLetterSpacing: true,
+  });
+
+  // 初步印象调整为 sectionBlock 风格
+  const preliminaryDiagnosesFinalHtml =
+    record.preliminaryImpressions && record.preliminaryImpressions.length > 0
+      ? `<div class="section" style="margin-bottom:6px;page-break-inside:auto;break-inside:auto;">
+           <div style="font-family:${LABEL_FONT};font-size:14px;color:#000;page-break-after:avoid;break-after:avoid;margin-bottom:2px;">初步诊断：</div>
+           <div style="font-family:${VALUE_FONT};font-size:14px;line-height:1.8;color:#000;padding-left:2em;">
+              ${record.preliminaryImpressions
+                .map((item: ClinicPreliminaryImpressionItem) => {
+                  const itemExt = item as ClinicPreliminaryImpressionItem & { diseaseName?: string; suspected?: boolean; displayName?: string };
+                  const name = itemExt.diseaseName ||
+                    getDiseaseName({
+                      diseaseKey: item.diseaseKey,
+                      displayName: itemExt.displayName,
+                    });
+                  return `<div style="padding:1px 0;">${name}${itemExt.suspected ? '？' : ''}</div>`;
+                })
+               .join('')}
+           </div>
+         </div>`
+      : '';
+
+  // 诊断列表调整为 sectionBlock 风格
+  const diagnosesFinalHtml =
+    record.diagnoses && record.diagnoses.length > 0
+      ? `<div class="section" style="margin-bottom:6px;page-break-inside:auto;break-inside:auto;">
+           <div style="font-family:${LABEL_FONT};font-size:14px;color:#000;page-break-after:avoid;break-after:avoid;margin-bottom:2px;">诊  断：</div>
+           <div style="font-family:${VALUE_FONT};font-size:14px;line-height:1.8;color:#000;padding-left:2em;">
+              ${record.diagnoses
+                .map((item: ClinicDiagnosisItem, idx: number) => {
+                  const name = getDiseaseName({
+                    diseaseKey: item.diseaseKey,
+                    displayName: item.displayName,
+                    icd10: item.icd10,
+                  });
+                  return `<div style="display:flex;align-items:baseline;gap:4px;padding:1px 0;page-break-inside:avoid;"><span style="flex-shrink:0;min-width:1.5em;text-align:right;">${idx + 1}.</span><span style="flex:1;word-break:break-all;">${name}${item.isSuspected ? '？' : ''}</span></div>`;
+                })
+                .join('')}
+           </div>
+         </div>`
+      : '';
+
+  // 诊疗意见调整为 sectionBlock 风格
+  const treatmentFinalHtml = hasTreatmentContent
+    ? `<div class="section" style="margin-bottom:6px;page-break-inside:auto;break-inside:auto;">
+         <div style="font-family:${LABEL_FONT};font-size:14px;color:#000;page-break-after:avoid;break-after:avoid;margin-bottom:2px;">处理意见：</div>
+         <div style="font-family:${VALUE_FONT};font-size:14px;line-height:1.8;color:#000;padding-left:2em;">
+           ${treatmentItems.join('')}
+         </div>
+       </div>`
+    : '';
+
+  // 体格检查调整为 sectionBlock 风格
+  const physicalExamFinalHtml = hasPhysicalExamContent
+    ? `<div class="section" style="margin-bottom:6px;page-break-inside:auto;break-inside:auto;">
+    <div style="font-family:${LABEL_FONT};font-size:14px;color:#000;page-break-after:avoid;break-after:avoid;margin-bottom:2px;">体格检查：</div>
+    <div style="font-family:${VALUE_FONT};font-size:14px;line-height:1.8;color:#000;padding-left:2em;">
+      ${vitalSigns ? `<div style="padding:1px 0;">${vitalSigns}</div>` : ''}
+      ${neuroPsychHtmlItems.length > 0
+        ? `<div style="padding-top:2px;">神经精神检查：</div>
+        <div style="padding-left:1.5em;">${neuroPsychHtml}</div>`
+        : ''
+      }
+      ${specialtyExamHtml
+        ? `<div style="padding-top:2px;">专科检查：</div>
+        <div style="padding-left:1.5em;">${specialtyExamHtml}</div>`
+        : ''
+      }
+      ${physExam?.notes?.trim()
+        ? `<div style="padding-top:4px;padding-left:1.5em;font-style:italic;">补充说明：${physExam.notes.trim()}</div>`
+        : ''
+      }
+    </div>
+  </div>`
+    : '';
+
+  const auxExamFinalHtml = `
+    <div class="section" style="margin-bottom:6px;page-break-inside:auto;break-inside:auto;">
+      <div style="font-family:${LABEL_FONT};font-size:14px;color:#000;page-break-after:avoid;break-after:avoid;margin-bottom:2px;">辅助检查：</div>
+      <div style="font-family:${VALUE_FONT};font-size:14px;line-height:1.8;color:#000;padding-left:2em;overflow:hidden;width:100%;">
+        ${auxExamQrHtml
+          ? `<div style="float:right;width:120px;margin-left:12px;margin-bottom:8px;text-align:center;page-break-inside:avoid;">
+              ${auxExamQrHtml}
+            </div>`
+          : ''
+        }
+        ${auxExamPrintText
+          ? `<div style="white-space:pre-wrap;word-break:break-all;">${auxExamPrintText}</div>`
+          : '<span style="color:#a0aec0;">—</span>'
+        }
+      </div>
+    </div>
+  `;
+
+  // 签名区调整为与住院证一致的风格
+  const doctorNamesFinal = (record.doctorName || '')
+    .split(/[,，、]/)
+    .filter((n: string) => n && n !== '未设置');
+  const displayDoctorsFinal = doctorNamesFinal.length > 0 ? doctorNamesFinal : ['乐可'];
+
+  const signatureRows = displayDoctorsFinal.map((name: string, idx: number) => {
+    const sigUrl = getDoctorSignature(name);
+    const sigAbsUrl = sigUrl ? new URL(sigUrl, window.location.href).href : '';
+    const hasSig = hasDoctorSignature(name);
+    const hiddenSet = new Set(record.signatureHidden ?? []);
+    let visible: boolean;
+    if (signatureVisible) {
+      visible = signatureVisible[name] !== false;
+    } else {
+      visible = hasSig && !hiddenSet.has(name);
+    }
+    const showSig = hasSig && visible;
+
+    let signatureInnerHtml: string;
+    if (showSig && sigAbsUrl) {
+      signatureInnerHtml = `<img src="${sigAbsUrl}" alt="${name} 签名" style="max-width:100%;max-height:36px;width:auto;height:auto;object-fit:contain;background:transparent;" onerror="this.style.display='none';var fb=this.nextElementSibling;if(fb){fb.style.display='inline';}" /><span style="display:none;font-family:'KaiTi','STKaiti','楷体',serif;font-size:20px;color:#000;line-height:1;white-space:nowrap;">${name}</span>`;
+    } else if (name) {
+      signatureInnerHtml = `<span style="font-family:'KaiTi','STKaiti','楷体',serif;font-size:20px;color:#000;line-height:1;white-space:nowrap;">${name}</span>`;
+    } else {
+      signatureInnerHtml = '&nbsp;';
+    }
+
+    return `
+      <div style="display:flex;align-items:flex-end;gap:0;">
+        <span style="font-family:${LABEL_FONT};white-space:nowrap;flex-shrink:0;padding-bottom:2px;color:#000;font-size:14px;">医师签名：</span>
+        <div style="position:relative;width:150px;">
+          <div style="height:44px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:2px;">
+            ${signatureInnerHtml}
+          </div>
+          <div style="border-bottom:1px solid #000;width:150px;"></div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  const signatureBlockHtml = `
+    <div style="margin-top:60px;display:flex;justify-content:flex-end;align-items:flex-end;flex-wrap:wrap;gap:40px;page-break-inside:avoid;break-inside:avoid;">
+      ${signatureRows}
+    </div>
+  `;
+
+  return `
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
   <title>${record.recordNo}</title>
   <style>
-      @page {
-         size: A4 portrait;
-         margin: 8mm 15mm 15mm 15mm;
-       }
-       @page :first {
-         margin: 8mm 15mm 15mm 15mm;
-       }
-     * {
-       box-sizing: border-box;
-     }
-     html, body {
-       margin: 0;
-       padding: 0;
-       height: auto;
-       min-height: auto;
-     }
-     body {
-       font-family: "SimSun", "宋体", "PingFang SC", "Microsoft YaHei", sans-serif;
-       font-size: 10.5pt;
-       line-height: 1.6;
-       color: #1a202c;
-       -webkit-print-color-adjust: exact;
-       print-color-adjust: exact;
-       background: #fff;
-       text-shadow: none !important;
-       -webkit-text-stroke: 0 !important;
-       paint-order: normal !important;
-     }
-     *::before, *::after {
-       content: none !important;
-     }
-    .record-header {
-      margin-bottom: 4px;
-      break-after: avoid;
-      page-break-after: avoid;
-      position: relative;
-    }
-    .hospital-row {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 16px;
-    }
-    .hospital-logo {
-      height: 70px;
-      width: 70px;
-      flex-shrink: 0;
-      border-radius: 50%;
-      object-fit: cover;
-    }
-    .hospital-text {
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-    }
-    .hospital-name {
-      font-size: 24pt;
-      font-weight: bold;
-      color: #1a202c;
-      line-height: 1.2;
+    ${PRINT_HEADER_CSS}
+    @page {
+      size: A4 portrait;
       margin: 0;
     }
-    .hospital-en {
-      font-size: 11pt;
-      color: #4a5568;
-      letter-spacing: 0.18em;
-      font-family: Georgia, serif;
-      margin-top: 4px;
-      line-height: 1.2;
+    * {
+      box-sizing: border-box;
     }
-    .record-title {
-      text-align: center;
-      font-size: 18pt;
-      font-weight: bold;
-      letter-spacing: 0.3em;
-      color: #1a202c;
-      margin-top: 8px;
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: auto;
+      min-height: auto;
     }
-    .patient-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      font-size: 10pt;
-      line-height: 1.3;
-      padding: 3px 0;
-      border-top: 1px solid #2d3748;
-      border-bottom: 1px solid #2d3748;
+    body {
+      font-family: "SimSun", "宋体", serif;
+      font-size: 14px;
+      line-height: 1.8;
+      color: #000;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+      background: #fff;
+      padding: 20mm;
+      width: 210mm;
+      min-height: 297mm;
+      box-sizing: border-box;
     }
-    .patient-row.second {
-      border-top: none;
+    *::before, *::after {
+      content: none !important;
     }
-    .patient-row span {
-      white-space: normal;
-      word-break: break-all;
-      line-height: 1.5;
+    .clinic-record-page {
+      width: 100%;
+      min-height: 100%;
+      display: block;
+      position: relative;
+      box-sizing: border-box;
     }
-    .patient-row .dept-cell {
-      flex: 1;
-      min-width: 0;
-      white-space: normal;
-      word-break: break-all;
-      overflow-wrap: break-word;
-      line-height: 1.5;
+    .clinic-record-page .print-header { margin-bottom: 6px; }
+    .clinic-record-page .print-header-divider { margin-bottom: 14px; }
+    .clinic-body {
+      font-size: 14px;
+      line-height: 1.8;
+      color: #000;
+      font-family: "SimSun", "宋体", serif;
     }
-     .section {
-       margin-bottom: 6px;
-       page-break-inside: auto;
-       break-inside: auto;
-     }
-     .section-label,
-     .section > div:first-child {
-       page-break-after: avoid;
-       break-after: avoid;
-     }
-     .section-label {
-       font-weight: normal;
-       color: #1a202c;
-       display: inline-block;
-       margin-bottom: 2px;
-     }
-     h1, h2, h3, h4 {
-       page-break-after: avoid;
-       break-after: avoid;
-       page-break-inside: avoid;
-       break-inside: avoid;
-     }
-     table {
-       page-break-inside: avoid;
-       break-inside: avoid;
-     }
-    .section-body {
-      font-size: 10.5pt;
-      color: #1a202c;
-      line-height: 1.35;
-    }
-    .indent-text {
-      text-indent: 2em;
-    }
-    .indent-list {
-      padding-left: 2em;
-    }
-    .indent-list > div {
-      padding: 1px 0;
-      break-inside: avoid;
-      page-break-inside: avoid;
-    }
-    .number-list {
-      padding-left: 0;
-    }
-    .number-list > div {
+    .info-row {
       display: flex;
       align-items: baseline;
-      gap: 4px;
-      padding: 1px 0;
-      break-inside: avoid;
-      page-break-inside: avoid;
+      flex-wrap: nowrap;
+      justify-content: space-between;
+      gap: 4px 24px;
+      width: 100%;
+      margin: 4px 0;
     }
-    .number-list .diag-num {
+    .info-field {
+      display: flex;
+      align-items: baseline;
+      flex: 1 1 0;
+      min-width: 0;
+    }
+    .info-label {
+      font-family: "SimHei", "微软雅黑", "黑体", sans-serif;
+      white-space: nowrap;
       flex-shrink: 0;
-      min-width: 1.5em;
-      text-align: right;
+      font-size: 14px;
+      color: #000;
     }
-    .number-list .diag-name {
+    .info-value {
+      font-family: "SimSun", "宋体", serif;
       flex: 1;
+      min-width: 0;
+      border-bottom: 1px solid #000;
+      padding: 0 2px 1px;
+      line-height: 2;
+      font-size: 14px;
+      color: #000;
+      word-break: break-all;
     }
+    p {
+      orphans: 2;
+      widows: 2;
+      margin: 0;
+      padding: 0;
+    }
+    .whitespace-pre-wrap {
+      white-space: pre-wrap;
+    }
+    .treatment-qr {
+      display: inline-block;
+      vertical-align: top;
+      text-align: center;
+    }
+    .treatment-qr svg {
+      width: 100px;
+      height: 100px;
+      display: block;
+    }
+    .refused-item {
+      color: inherit;
+      text-decoration: none;
+    }
+    .treatment-qr-text {
+      font-size: 12px;
+      color: #4a5568;
+      margin-top: 2px;
+      line-height: 1.2;
+    }
+    /* 处方表格 */
+    .prescription-table {
+      width: 100%;
+      border-collapse: collapse;
+      border: 1px solid #000;
+      font-size: 13px;
+      margin-top: 4px;
+    }
+    .prescription-table th,
+    .prescription-table td {
+      border: 1px solid #000;
+      padding: 3px 6px;
+      text-align: left;
+      vertical-align: middle;
+      font-family: "SimSun", "宋体", serif;
+    }
+    .prescription-table th {
+      font-family: "SimHei", "微软雅黑", "黑体", sans-serif;
+      font-weight: bold;
+      background: #f7fafc;
+    }
+    .rx-label-section {
+      font-family: "SimHei", "微软雅黑", "黑体", sans-serif;
+      font-size: 14px;
+      color: #000;
+      margin-bottom: 2px;
+    }
+    .neuro-item {
+      margin-bottom: 2px;
+    }
+    /* 处方样式 */
     .rx-label {
       font-weight: bold;
-      font-size: 12pt;
-      margin: 3px 0 1px 0;
-      font-family: Georgia, serif;
+      font-size: 14px;
+      margin: 4px 0 2px 0;
+      font-family: "SimHei", "微软雅黑", "黑体", sans-serif;
+      color: #000;
+    }
+    .section {
+      margin-bottom: 6px;
+      page-break-inside: auto;
+      break-inside: auto;
+    }
+    .section-body {
+      font-size: 14px;
+      color: #000;
+      line-height: 1.8;
+      font-family: "SimSun", "宋体", serif;
     }
     .prescription-list {
       padding-left: 1.5em;
     }
     .rx-item {
-      margin-bottom: 2px;
+      margin-bottom: 3px;
     }
     .rx-usage {
       padding-left: 2em;
@@ -877,179 +1063,95 @@ export function buildPrintHtml(
     .rx-remark {
       padding-left: 2em;
       color: #4a5568;
-      font-size: 10.5pt;
-    }
-    .neuro-list {
-      padding-left: 1.5em;
-    }
-    .neuro-item {
-      margin-bottom: 2px;
-    }
-    .neuro-notes {
-      padding-left: 2em;
-      color: #4a5568;
-      font-size: 10.5pt;
-    }
-    .total-notes {
-      margin-top: 4px;
-      padding-left: 1.5em;
-      font-style: italic;
-    }
-       .signatures-row {
-          margin-top: 12px;
-          margin-bottom: 4px;
-          page-break-inside: avoid;
-          break-inside: avoid;
-          display: flex;
-          justify-content: flex-end;
-          width: 100%;
-        }
-       .signatures-wrap {
-          display: inline-block;
-          text-align: left;
-        }
-       .signatures-grid {
-           display: grid;
-           grid-template-columns: repeat(3, 200px);
-           gap: 2px 10px;
-           align-items: center;
-           justify-content: end;
-         }
-         .signature-item {
-           display: grid;
-           grid-template-columns: 78px 52px 62px;
-           gap: 0 4px;
-           align-items: center;
-           height: 36px;
-           line-height: 1;
-           width: 200px;
-         }
-        .sig-label {
-          font-size: 10.5pt;
-          color: #1a202c;
-          text-align: right;
-          height: 36px;
-          line-height: 36px;
-          white-space: nowrap;
-          overflow: visible;
-        }
-        .sig-name {
-          font-size: 10.5pt;
-          color: #1a202c;
-          font-weight: 600;
-          text-align: center;
-          height: 36px;
-          line-height: 36px;
-        }
-        .sig-image-box {
-          display: flex;
-          align-items: center;
-          justify-content: flex-start;
-          height: 36px;
-          overflow: hidden;
-        }
-        .signature-img {
-          height: 28px;
-          width: auto;
-          max-width: 100%;
-          object-fit: contain;
-          vertical-align: middle;
-          background: transparent;
-          filter: none;
-        }
-        .signature-blank {
-          display: inline-block;
-          width: 100%;
-          height: 36px;
-          border-bottom: 1px solid #2d3748;
-        }
-       .psych-results {
-         padding-left: 2em;
-         margin-top: 2px;
-       }
-       .psych-result-item {
-          padding: 1px 0;
-          color: #1a202c;
-        }
-    p {
-      orphans: 2;
-      widows: 2;
-      margin: 0;
-    }
-    .whitespace-pre-wrap {
-      white-space: pre-wrap;
-    }
-    .qr-line-break {
-      display: block;
-      margin-top: 6px;
-      text-align: left;
-    }
-    .treatment-qr {
-      display: inline-block;
-      vertical-align: top;
-      text-align: center;
-      margin-right: 12px;
-      margin-top: 4px;
-      margin-bottom: 2px;
-    }
-     .treatment-qr svg {
-       width: 100px;
-       height: 100px;
-       display: block;
-     }
-     /* 患者拒绝项目 — 普通文字显示，不加红不加删除线 */
-     .refused-item {
-       color: inherit;
-       text-decoration: none;
-     }
-    .treatment-qr-text {
-      font-size: 9pt;
-      color: #4a5568;
-      margin-top: 2px;
+      font-size: 13px;
     }
   </style>
 </head>
- <body style="visibility: visible !important; display: block !important;">
-   <div class="record-header">
-    <div class="hospital-row">
-      <img src="${nailongEmblem}" class="hospital-logo" alt="医院院徽" />
-      <div class="hospital-text">
-        <div class="hospital-name">奶龙国第一人民医院</div>
-        <div class="hospital-en">奶龙国第一人民医院</div>
+<body style="visibility: visible !important; display: block !important;">
+  <div class="clinic-record-page">
+    <!-- 页眉 + 标题（使用 buildPrintHeaderHtml 统一构建，与住院证一致） -->
+    ${headerHtml}
+
+    <!-- 正文字段区 -->
+    <div class="clinic-body">
+
+      <!-- 第1行：姓名 / 性别 / 年龄 / 民族 -->
+      <div class="info-row">
+        ${fieldCol('姓　　名：', record.patientName || '&nbsp;')}
+        ${fieldCol('性　　别：', record.gender || '&nbsp;')}
+        ${fieldCol('年　　龄：', ageDisplay || '&nbsp;')}
+        ${fieldCol('民　　族：', ethnicity || '&nbsp;')}
       </div>
+
+      <!-- 第2行：婚否 / 职业 / 籍贯 -->
+      <div class="info-row">
+        ${fieldCol('婚　　否：', maritalStatus || '&nbsp;')}
+        ${fieldCol('职　　业：', occupation || '&nbsp;')}
+        ${fieldCol('籍　　贯：', nativePlace || '&nbsp;')}
+      </div>
+
+      <!-- 第3行：住址 / 联系电话 -->
+      <div class="info-row">
+        <div style="flex:2;min-width:0;display:flex;align-items:baseline;margin:4px 0;">
+          <span style="font-family:${LABEL_FONT};white-space:nowrap;flex-shrink:0;font-size:14px;color:#000;">住　　址：</span>
+          <span style="font-family:${VALUE_FONT};flex:1;min-width:0;border-bottom:1px solid #000;padding:0 2px 1px;line-height:2;font-size:14px;color:#000;word-break:break-all;">${address || '&nbsp;'}</span>
+        </div>
+        ${fieldCol('联系电话：', phone || '&nbsp;')}
+      </div>
+
+      <!-- 第4行：就诊日期 / 就诊科室 / 病历类型 -->
+      <div class="info-row">
+        ${fieldCol('就诊日期：', visitDateStr)}
+        ${fieldCol('就诊科室：', `${deptDisplay}门诊`)}
+        ${fieldCol('病历类型：', visitMethod)}
+      </div>
+
+      <!-- 主诉 -->
+      ${sectionBlock('主  诉：', record.chiefComplaint || '')}
+
+      <!-- 现病史 -->
+      ${sectionBlock('现 病 史：', record.presentIllness || '')}
+
+      <!-- 既往史 -->
+      ${sectionBlock('既 往 史：', record.pastHistory || '')}
+
+      <!-- 个人史 / 家族史 两列 -->
+      <div style="display:flex;gap:24px;page-break-inside:avoid;break-inside:avoid;margin-bottom:6px;">
+        <div style="flex:1;min-width:0;">
+          <div style="font-family:${LABEL_FONT};font-size:14px;color:#000;margin-bottom:2px;">个 人 史：</div>
+          <div style="font-family:${VALUE_FONT};font-size:14px;line-height:1.8;color:#000;text-indent:2em;white-space:pre-wrap;word-break:break-all;">${record.personalHistory || '<span style="color:#a0aec0;">—</span>'}</div>
+        </div>
+        <div style="flex:1;min-width:0;">
+          <div style="font-family:${LABEL_FONT};font-size:14px;color:#000;margin-bottom:2px;">家 族 史：</div>
+          <div style="font-family:${VALUE_FONT};font-size:14px;line-height:1.8;color:#000;text-indent:2em;white-space:pre-wrap;word-break:break-all;">${record.familyHistory || '<span style="color:#a0aec0;">—</span>'}</div>
+        </div>
+      </div>
+
+      <!-- 体格检查 -->
+      ${physicalExamFinalHtml}
+
+      <!-- 辅助检查 -->
+      ${auxExamFinalHtml}
+
+      <!-- 初步印象 -->
+      ${preliminaryDiagnosesFinalHtml}
+
+      <!-- 诊断 -->
+      ${diagnosesFinalHtml}
+
+      <!-- 处理意见 -->
+      ${treatmentFinalHtml}
+
+      <!-- 处方 -->
+      ${prescriptionHtml}
+
+      <!-- 签名区 -->
+      ${signatureBlockHtml}
+
     </div>
-    <div class="record-title">门（急）诊病历</div>
   </div>
-
-  <div class="patient-row">
-    <span>姓名：${record.patientName || '____________'}</span>
-    <span>年龄：${record.age ? formatAge(record.age, '') : '________'}</span>
-    <span style="white-space: nowrap;">性别：${record.gender || '____'}</span>
-    <span>登记号：${record.recordNo}</span>
-  </div>
-     <div class="patient-row second">
-       <span class="dept-cell">就诊科室：${deptDisplay}门诊</span>
-       <span>就诊日期：${visitDateStr}</span>
-     </div>
-
-   ${textSection('主　　诉：', record.chiefComplaint, true)}
-  ${textSection('现　病　史：', record.presentIllness, true)}
-  ${textSection('既　往　史：', record.pastHistory, true)}
-  ${textSection('个　人　史：', record.personalHistory, true)}
-  ${textSection('家　族　史：', record.familyHistory, true)}
-  ${physicalExamHtml}
-   ${textSection('辅 助 检 查：', auxExamPrintText || '', true)}
-   ${auxExamQrHtml ? `<div class="section"><div class="section-body indent-list"><div class="qr-line-break">${auxExamQrHtml}</div></div></div>` : ''}
-  ${preliminaryDiagnosesHtml}
-  ${diagnosesHtml}
-  ${treatmentHtml}
-  ${prescriptionHtml}
-
-    <div class="signatures-row">
-      ${signaturesHtml}
-    </div>
-  </body>
- </html>
+</body>
+</html>
   `;
 }
 

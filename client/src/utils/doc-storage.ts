@@ -154,6 +154,12 @@ export async function getDocHistory(
   docId: number,
   patientId?: string
 ): Promise<DocRecord[]> {
+  // 先执行旧格式数据迁移（幂等，只跑一次）
+  try {
+    migrateLegacyDocData();
+  } catch {
+    // 迁移失败不阻断主流程
+  }
   // 先尝试云端
   try {
     const res = await listDocRecords({ patientId, docId });
@@ -187,6 +193,12 @@ export async function getDocRecord(id: string): Promise<DocRecord | null> {
     }
   }
   // 降级或本地 id 直接读 localStorage
+  // 读单条前也确保迁移已执行（可能用户直接点了详情链接）
+  try {
+    migrateLegacyDocData();
+  } catch {
+    // ignore
+  }
   return getLocalRecord(id);
 }
 
@@ -205,6 +217,17 @@ export async function getDocHistoryCount(docId: number): Promise<number> {
  * - 云端失败时：仅写入 localStorage，保证离线可用
  */
 export async function saveDocRecord(record: DocRecord): Promise<DocRecord> {
+  // 【空值保护】禁止用空 formData 覆盖已有非草稿记录
+  // 场景：页面初始化数据未加载完成时，若因某种原因触发了保存（如组件异常、逻辑漏洞），
+  // 空 formData 会覆盖原有数据。此处兜底拦截。
+  // 注意：新建草稿（非云端 id 且 status=draft）允许空 formData，因为用户可能刚开始编辑
+  if (isCloudId(record.id) || record.status !== 'draft') {
+    if (!formDataHasContent(record.formData as Record<string, string | string[]> | undefined)) {
+      logger.warn(`保存被拦截：formData 为空，拒绝覆盖 id=${record.id}`);
+      throw new Error('保存失败：表单数据为空，请刷新页面后重试');
+    }
+  }
+
   const now = new Date().toISOString();
   const toSave: DocRecord = {
     ...record,
@@ -237,6 +260,7 @@ export async function saveDocRecord(record: DocRecord): Promise<DocRecord> {
     }
   } else {
     // 本地记录：尝试创建云端记录
+    const oldId = record.id;
     try {
       const createBody: Parameters<typeof createDocRecord>[0] = {
         docId: toSave.docId,
@@ -252,16 +276,29 @@ export async function saveDocRecord(record: DocRecord): Promise<DocRecord> {
       if (toSave.mrNo) createBody.mrNo = toSave.mrNo;
       if (toSave.qcStatus !== undefined) createBody.qcStatus = toSave.qcStatus as QcDocStatus;
       const res = await createDocRecord(createBody);
-      // 删除旧的本地记录（旧 id）
-      deleteLocal(record.id);
       // 更新为云端 id
       toSave.id = res.id;
+      // 【修复】先写入新 id 的本地记录，成功后再删除旧 id
+      // 顺序：saveLocal(newId) → deleteLocal(oldId)，防止中间异常导致两头空
+      try {
+        saveLocal(toSave);
+        deleteLocal(oldId);
+      } catch (localErr) {
+        // 新记录写入失败时，旧记录不删，至少保留一份
+        logger.warn(
+          `云端创建成功但本地迁移失败，保留旧记录 oldId=${oldId} newId=${res.id}`,
+          localErr
+        );
+        // 回退 id，让外层 saveLocal 用旧 id 写入（保证数据不丢）
+        toSave.id = oldId;
+      }
     } catch (error) {
       logger.warn('云端创建文书失败，仅保存到本地', error);
     }
   }
 
   // 始终写入 localStorage（无论云端成功与否，作为缓存/兜底）
+  // 注意：本地→云端升级的分支已在上方先写过一次，这里是统一兜底路径
   try {
     saveLocal(toSave);
   } catch (localErr) {
@@ -716,6 +753,12 @@ export async function getAllPatientHistory(
   patientGender?: string,
   patientAge?: string,
 ): Promise<PatientHistoryGroups> {
+  // 先执行旧格式数据迁移（幂等，只跑一次）
+  try {
+    migrateLegacyDocData();
+  } catch {
+    // 迁移失败不阻断主流程
+  }
   // 目标患者身份（用于匹配）
   const target = {
     patientId,
@@ -1201,5 +1244,338 @@ export async function restoreFromCloud(): Promise<number> {
   } catch (err) {
     logger.warn('从云端恢复数据失败', err);
     return 0;
+  }
+}
+
+/* ==================== 旧格式数据迁移 ====================
+ *
+ * 历史上存在多种 localStorage 存储格式：
+ * 1. emr_<doc_type>_<patientId> —— 旧版 EMR 各独立页面的存储（住院病历、病程记录等）
+ * 2. his_outpatient_records —— HIS 门诊病历列表
+ * 3. his_admission_certificates —— HIS 住院证列表
+ * 4. clinic_records —— LEKE 门诊病历列表
+ *
+ * 升级到文书中心（doc_center_record_<id>）统一格式后，
+ * 旧 key 下的数据仍在 localStorage 但新代码不读，表现为「数据丢失」。
+ *
+ * 迁移策略：
+ * - 扫描所有旧格式 key
+ * - 转换为 DocRecord 格式写入 doc_center_record_<newId>
+ * - 迁移成功后保留旧 key（防回退），只加迁移标记
+ * - 加 MIGRATION_FLAG_KEY 标记，只迁移一次
+ * - 迁移失败静默降级，不影响主流程
+ * ====================================================================== */
+
+const MIGRATION_FLAG_KEY = 'doc_migration_done_v2';
+
+/** 从旧 emr_<type>_<patientId> 格式迁移到文书中心统一格式 */
+function migrateEmrLegacyKeys(): number {
+  let migrated = 0;
+  // 旧 key 格式：emr_<type>_<patientId>
+  // 类型 → docId / docName 映射（仅处理有实质内容的文书）
+  const emrTypeMap: Record<string, { docId: number; docName: string; field?: string }> = {
+    'emr_inpatient_record': { docId: 11, docName: '住院病历', field: 'content' },
+    'emr_first_course': { docId: 16, docName: '首次病程记录', field: 'notes' },
+    'emr_daily_course': { docId: 17, docName: '日常病程记录', field: 'notes' },
+    'emr_rounds': { docId: 18, docName: '上级医师查房记录', field: 'records' },
+    'emr_discharge_summary': { docId: 12, docName: '出院记录', field: 'content' },
+    'emr_death_record': { docId: 13, docName: '死亡记录', field: 'content' },
+    'emr_death_discussion': { docId: 14, docName: '死亡病例讨论记录', field: 'content' },
+    'emr_preop_summary': { docId: 19, docName: '术前小结', field: 'content' },
+    'emr_discussion': { docId: 15, docName: '疑难病例讨论记录', field: 'content' },
+    'emr_transfer': { docId: 20, docName: '转科记录', field: 'content' },
+    'emr_shift': { docId: 21, docName: '交接班记录', field: 'content' },
+    'emr_readmission_note': { docId: 22, docName: '再次入院记录', field: 'content' },
+    'emr_prescription': { docId: 24, docName: '处方', field: 'content' },
+  };
+
+  try {
+    const keysToProcess: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (!key) continue;
+      // 匹配 emr_<type>_<patientId>，排除纯状态/设置类 key
+      if (/^emr_(inpatient_record|first_course|daily_course|rounds|discharge_summary|death_record|death_discussion|preop_summary|discussion|transfer|shift|readmission_note|prescription)_/.test(key)) {
+        keysToProcess.push(key);
+      }
+    }
+
+    for (const key of keysToProcess) {
+      try {
+        const raw = localStorage.getItem(key);
+        if (!raw) continue;
+        const data = JSON.parse(raw) as Record<string, unknown>;
+
+        // 提取类型前缀和 patientId
+        const match = key.match(/^(emr_(?:inpatient_record|first_course|daily_course|rounds|discharge_summary|death_record|death_discussion|preop_summary|discussion|transfer|shift|readmission_note|prescription))_(.+)$/);
+        if (!match) continue;
+        const [, typePrefix, patientId] = match;
+        const mapping = emrTypeMap[typePrefix];
+        if (!mapping) continue;
+
+        let contentText = '';
+        let doctorName = '';
+        let recordDate = '';
+
+        // 单条记录格式（住院病历、出院记录等）
+        if (mapping.field === 'content') {
+          const content = data.content;
+          if (typeof content === 'string' && content.trim()) {
+            // HTML → 纯文本
+            contentText = content.replace(/<\/?[^>]+>/g, '').replace(/&nbsp;/g, ' ').trim();
+          } else {
+            continue; // 无内容跳过
+          }
+          doctorName = String(data.signingDoctor || data.doctorName || '乐可');
+          recordDate = String(data.recordDate || '');
+        } else if (mapping.field === 'notes' || mapping.field === 'records') {
+          // 列表格式（病程记录、查房记录）
+          const list = Array.isArray(data)
+            ? data
+            : Array.isArray((data as { notes?: unknown[] }).notes)
+              ? (data as { notes: unknown[] }).notes
+              : Array.isArray((data as { records?: unknown[] }).records)
+                ? (data as { records: unknown[] }).records
+                : [];
+          if (list.length === 0) continue;
+
+          // 列表类：每条记录单独迁移
+          for (const item of list as Array<Record<string, unknown>>) {
+            try {
+              const itemContent = String(item.content || '').trim();
+              if (!itemContent) continue;
+              const plainContent = itemContent.replace(/<\/?[^>]+>/g, '').replace(/&nbsp;/g, ' ').trim();
+              if (!plainContent) continue;
+
+              const itemDate = String(item.date || item.datetime || item.recordDate || '');
+              const itemDoctor = String(item.doctor || item.signingDoctor || item.doctorName || '乐可');
+              const itemId = item.id || `${typePrefix}_${patientId}_${itemDate || Date.now()}`;
+
+              // 检查是否已迁移过（同 id 不重复迁）
+              const newId = `mig_${itemId}`;
+              if (localStorage.getItem(STORAGE_PREFIX + newId)) continue;
+
+              const newRecord: DocRecord = {
+                id: newId,
+                docId: String(mapping.docId),
+                docName: mapping.docName,
+                patientId,
+                patientName: String(item.patientName || data.patientName || ''),
+                patientKey: '',
+                mrNo: '',
+                formData: {
+                  richContent: typeof item.content === 'string' && item.content.startsWith('<') ? item.content : plainContent,
+                  recordTime: itemDate,
+                },
+                doctorName: itemDoctor,
+                doctorSigned: false,
+                status: 'saved',
+                qcStatus: 'pending',
+                createdAt: itemDate || new Date().toISOString(),
+                updatedAt: itemDate || new Date().toISOString(),
+              };
+              saveLocal(newRecord);
+              migrated += 1;
+            } catch {
+              // 单条失败跳过
+            }
+          }
+          continue; // 列表格式已在循环内处理
+        }
+
+        if (!contentText) continue;
+
+        // 单条记录迁移
+        const newId = `mig_${typePrefix}_${patientId}`;
+        // 检查是否已迁移过
+        if (localStorage.getItem(STORAGE_PREFIX + newId)) continue;
+
+        const newRecord: DocRecord = {
+          id: newId,
+          docId: String(mapping.docId),
+          docName: mapping.docName,
+          patientId,
+          patientName: String(data.patientName || ''),
+          patientKey: '',
+          mrNo: '',
+          formData: {
+            richContent: String(data.content || ''),
+            recordDate,
+          },
+          doctorName,
+          doctorSigned: false,
+          status: data.status === 'completed' ? 'saved' : (data.status as DocRecordStatus) || 'draft',
+          qcStatus: 'pending',
+          createdAt: recordDate || new Date().toISOString(),
+          updatedAt: recordDate || new Date().toISOString(),
+        };
+        saveLocal(newRecord);
+        migrated += 1;
+      } catch {
+        // 单条 key 迁移失败不影响整体
+      }
+    }
+  } catch {
+    logger.warn('emr 旧格式数据迁移失败');
+  }
+  return migrated;
+}
+
+/** 从 his_outpatient_records 迁移到文书中心 */
+function migrateHisOutpatientRecords(): number {
+  let migrated = 0;
+  try {
+    const raw = localStorage.getItem('his_outpatient_records');
+    if (!raw) return 0;
+    const records = JSON.parse(raw) as Array<Record<string, unknown>>;
+    if (!Array.isArray(records) || records.length === 0) return 0;
+
+    for (const r of records) {
+      try {
+        const rid = String(r.id || r.recordId || '');
+        if (!rid) continue;
+        const newId = `mig_his_op_${rid}`;
+        if (localStorage.getItem(STORAGE_PREFIX + newId)) continue;
+
+        const patientName = String(r.patientName || r.name || '');
+        const contentParts: string[] = [];
+        if (r.chiefComplaint) contentParts.push(`主诉：${r.chiefComplaint}`);
+        if (r.presentIllness) contentParts.push(`现病史：${r.presentIllness}`);
+        if (r.pastHistory) contentParts.push(`既往史：${r.pastHistory}`);
+        if (r.diagnosis) contentParts.push(`诊断：${r.diagnosis}`);
+        if (r.treatment) contentParts.push(`处理：${r.treatment}`);
+        if (r.doctorName) contentParts.push(`医生：${r.doctorName}`);
+
+        // 没有实质内容的跳过
+        if (contentParts.length === 0) continue;
+
+        const newRecord: DocRecord = {
+          id: newId,
+          docId: '2',
+          docName: '门诊病历',
+          patientId: String(r.patientId || ''),
+          patientName,
+          patientKey: '',
+          mrNo: '',
+          formData: {
+            chiefComplaint: String(r.chiefComplaint || ''),
+            presentIllness: String(r.presentIllness || ''),
+            pastHistory: String(r.pastHistory || ''),
+            diagnosis: String(r.diagnosis || ''),
+            treatment: String(r.treatment || ''),
+            visitDate: String(r.visitDate || ''),
+            department: String(r.department || ''),
+          },
+          doctorName: String(r.doctorName || ''),
+          doctorSigned: false,
+          status: 'saved',
+          qcStatus: 'pending',
+          createdAt: String(r.visitDate || r.createdAt || new Date().toISOString()),
+          updatedAt: String(r.visitDate || r.updatedAt || new Date().toISOString()),
+        };
+        saveLocal(newRecord);
+        migrated += 1;
+      } catch {
+        // 单条跳过
+      }
+    }
+  } catch {
+    logger.warn('his_outpatient_records 迁移失败');
+  }
+  return migrated;
+}
+
+/** 从 his_admission_certificates 迁移到文书中心 */
+function migrateHisAdmissionCerts(): number {
+  let migrated = 0;
+  try {
+    const raw = localStorage.getItem('his_admission_certificates');
+    if (!raw) return 0;
+    const certs = JSON.parse(raw) as Array<Record<string, unknown>>;
+    if (!Array.isArray(certs) || certs.length === 0) return 0;
+
+    for (const cert of certs) {
+      try {
+        const cid = String(cert.id || '');
+        if (!cid) continue;
+        const newId = `mig_his_cert_${cid}`;
+        if (localStorage.getItem(STORAGE_PREFIX + newId)) continue;
+
+        const hasContent = cert.diagnosis || cert.targetDepartment || cert.admissionReason || cert.doctorSuggestion;
+        if (!hasContent) continue;
+
+        const newRecord: DocRecord = {
+          id: newId,
+          docId: '27',
+          docName: '住院证',
+          patientId: String(cert.patientId || ''),
+          patientName: String(cert.patientName || ''),
+          patientKey: '',
+          mrNo: '',
+          formData: {
+            diagnosis: String(cert.diagnosis || ''),
+            targetDepartment: String(cert.targetDepartment || ''),
+            targetWard: String(cert.targetWard || ''),
+            admissionDate: String(cert.admissionDate || ''),
+            admissionReason: String(cert.admissionReason || ''),
+            doctorSuggestion: String(cert.doctorSuggestion || ''),
+          },
+          doctorName: String(cert.doctorName || ''),
+          doctorSigned: false,
+          status: 'saved',
+          qcStatus: 'pending',
+          createdAt: String(cert.createdAt || new Date().toISOString()),
+          updatedAt: String(cert.createdAt || new Date().toISOString()),
+        };
+        saveLocal(newRecord);
+        migrated += 1;
+      } catch {
+        // 单条跳过
+      }
+    }
+  } catch {
+    logger.warn('his_admission_certificates 迁移失败');
+  }
+  return migrated;
+}
+
+/**
+ * 执行全部旧格式数据迁移
+ * - 只执行一次（通过 MIGRATION_FLAG_KEY 标记）
+ * - 迁移成功后保留旧 key，不删除（防回退）
+ * - 返回迁移的记录总数
+ */
+export function migrateLegacyDocData(): number {
+  if (typeof window === 'undefined') return 0;
+  try {
+    const flag = localStorage.getItem(MIGRATION_FLAG_KEY);
+    if (flag === '1') {
+      logger.debug('数据迁移已执行过，跳过');
+      return 0;
+    }
+  } catch {
+    // 读标记失败也要尝试迁移
+  }
+
+  let total = 0;
+  try {
+    total += migrateEmrLegacyKeys();
+    total += migrateHisOutpatientRecords();
+    total += migrateHisAdmissionCerts();
+    // 标记迁移完成
+    localStorage.setItem(MIGRATION_FLAG_KEY, '1');
+    logger.info(`旧格式数据迁移完成，共迁移 ${total} 条记录`);
+  } catch (err) {
+    logger.error('旧格式数据迁移执行异常', err);
+  }
+  return total;
+}
+
+/** 判断迁移是否已执行过 */
+export function hasMigratedLegacyData(): boolean {
+  try {
+    return localStorage.getItem(MIGRATION_FLAG_KEY) === '1';
+  } catch {
+    return false;
   }
 }

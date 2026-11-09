@@ -2106,72 +2106,123 @@ export default function ClinicWorkstationPage() {
     // 空白模板 HTML：表头 + 标题 + 各字段横线 + 签名区
     const lineStyle = 'border-bottom: 1px solid #000; min-height: 1.8em; display: inline-block;';
     const sectionLineStyle = 'border-bottom: 1px solid #000; min-height: 2.4em; width: 100%; display: block;';
+    // 空白模板 HTML：与 buildPrintHtml 统一的字段排布
+    const fieldStyle = 'display:flex;align-items:baseline;flex:1;min-width:0;';
+    const labelStyle = 'font-family:SimHei,黑体,sans-serif;white-space:nowrap;flex-shrink:0;font-size:14px;color:#000;';
+    const valueStyle = 'font-family:SimSun,宋体,serif;flex:1;min-width:0;border-bottom:1px solid #000;padding:0 2px 1px;line-height:2;font-size:14px;color:#000;';
+    const rowStyle = 'display:flex;align-items:baseline;gap:24px;width:100%;margin:4px 0;';
+    const sectionLabelStyle = 'font-family:SimHei,黑体,sans-serif;font-size:14px;color:#000;margin-bottom:2px;';
+    const sectionBodyStyle = 'font-family:SimSun,宋体,serif;font-size:14px;line-height:1.8;color:#000;padding-left:2em;';
+
     const templateHeaderHtml = buildPrintHeaderHtml({
       emblemUrl: new URL(hospitalEmblem, window.location.href).href,
       hospitalName: HOSPITAL_CN_NAME,
       hospitalEn: HOSPITAL_EN_NAME,
-      title: '门诊病历',
-      titleLetterSpacing: '0.3em',
+      title: '门 诊 病 历',
+      titleFontSize: 32,
+      titleLetterSpacing: '0.8em',
+      cnFontSize: 36,
+      enFontSize: 14,
+      cnLetterSpacing: '0.25em',
+      showDivider: true,
+      dividerWidth: '1px',
+      centered: true,
+      hospitalBlockWidth: 420,
+      titleMarginTop: 12,
+      titleMarginBottom: 4,
+      cnEnGap: 3,
+      titleRightHtml: '<span style="font-family:SimSun,宋体,serif;font-size:13px;color:#000;">门诊号：____________</span>',
+      autoLetterSpacing: true,
     });
     exportContainer.innerHTML = `
       <style>${PRINT_HEADER_CSS}</style>
       ${templateHeaderHtml}
-      <div style="border-top: 2px solid #000; border-bottom: 1px solid #000; padding: 8px 0; font-size: 14px; display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 12px 20px;">
-        <div>姓名：<span style="${lineStyle} width: 80px;">&nbsp;</span></div>
-        <div>性别：<span style="${lineStyle} width: 50px;">&nbsp;</span></div>
-        <div>年龄：<span style="${lineStyle} width: 50px;">&nbsp;</span> 岁</div>
-        <div>就诊号：<span style="${lineStyle} width: 80px;">&nbsp;</span></div>
-        <div>手机号：<span style="${lineStyle} width: 100px;">&nbsp;</span></div>
-        <div>就诊科室：<span style="${lineStyle} width: 100px;">&nbsp;</span></div>
-        <div colspan="2" style="grid-column: span 2;">就诊日期：<span style="${lineStyle} width: 120px;">&nbsp;</span></div>
+
+      <!-- 第1行：姓名 / 性别 / 年龄 / 民族 -->
+      <div style="${rowStyle}">
+        <div style="${fieldStyle}"><span style="${labelStyle}">姓　　名：</span><span style="${valueStyle}">&nbsp;</span></div>
+        <div style="${fieldStyle}"><span style="${labelStyle}">性　　别：</span><span style="${valueStyle}">&nbsp;</span></div>
+        <div style="${fieldStyle}"><span style="${labelStyle}">年　　龄：</span><span style="${valueStyle}">&nbsp;</span></div>
+        <div style="${fieldStyle}"><span style="${labelStyle}">民　　族：</span><span style="${valueStyle}">&nbsp;</span></div>
       </div>
-      <div style="margin-top: 12px; font-size: 14px;">
-        <div style="font-weight: bold; font-family: SimHei, 黑体, sans-serif;">主&nbsp;&nbsp;&nbsp;&nbsp;诉：</div>
-        <div style="${sectionLineStyle} margin-left: 4em;">&nbsp;</div>
+
+      <!-- 第2行：婚否 / 职业 / 籍贯 -->
+      <div style="${rowStyle}">
+        <div style="${fieldStyle}"><span style="${labelStyle}">婚　　否：</span><span style="${valueStyle}">&nbsp;</span></div>
+        <div style="${fieldStyle}"><span style="${labelStyle}">职　　业：</span><span style="${valueStyle}">&nbsp;</span></div>
+        <div style="${fieldStyle}"><span style="${labelStyle}">籍　　贯：</span><span style="${valueStyle}">&nbsp;</span></div>
       </div>
-      <div style="margin-top: 12px; font-size: 14px;">
-        <div style="font-weight: bold; font-family: SimHei, 黑体, sans-serif;">现 病 史：</div>
-        <div style="${sectionLineStyle} margin-left: 4em;">&nbsp;</div>
-        <div style="${sectionLineStyle} margin-left: 4em;">&nbsp;</div>
-        <div style="${sectionLineStyle} margin-left: 4em;">&nbsp;</div>
+
+      <!-- 第3行：住址 / 联系电话 -->
+      <div style="${rowStyle}">
+        <div style="display:flex;align-items:baseline;flex:2;min-width:0;"><span style="${labelStyle}">住　　址：</span><span style="${valueStyle}">&nbsp;</span></div>
+        <div style="${fieldStyle}"><span style="${labelStyle}">联系电话：</span><span style="${valueStyle}">&nbsp;</span></div>
       </div>
-      <div style="margin-top: 12px; font-size: 14px;">
-        <div style="font-weight: bold; font-family: SimHei, 黑体, sans-serif;">既 往 史：</div>
-        <div style="${sectionLineStyle} margin-left: 4em;">&nbsp;</div>
+
+      <!-- 第4行：就诊日期 / 就诊科室 / 病历类型 -->
+      <div style="${rowStyle}">
+        <div style="${fieldStyle}"><span style="${labelStyle}">就诊日期：</span><span style="${valueStyle}">&nbsp;</span></div>
+        <div style="${fieldStyle}"><span style="${labelStyle}">就诊科室：</span><span style="${valueStyle}">&nbsp;</span></div>
+        <div style="${fieldStyle}"><span style="${labelStyle}">病历类型：</span><span style="${valueStyle}">&nbsp;</span></div>
       </div>
-      <div style="margin-top: 12px; font-size: 14px;">
-        <div style="font-weight: bold; font-family: SimHei, 黑体, sans-serif;">个 人 史：</div>
-        <div style="${sectionLineStyle} margin-left: 4em;">&nbsp;</div>
+
+      <div style="margin-top:8px;">
+        <div style="${sectionLabelStyle}">主  诉：</div>
+        <div style="${sectionBodyStyle}border-bottom:1px solid #000;min-height:2.4em;">&nbsp;</div>
       </div>
-      <div style="margin-top: 12px; font-size: 14px;">
-        <div style="font-weight: bold; font-family: SimHei, 黑体, sans-serif;">家 族 史：</div>
-        <div style="${sectionLineStyle} margin-left: 4em;">&nbsp;</div>
+      <div style="margin-top:8px;">
+        <div style="${sectionLabelStyle}">现 病 史：</div>
+        <div style="${sectionBodyStyle}border-bottom:1px solid #000;min-height:2.4em;">&nbsp;</div>
+        <div style="${sectionBodyStyle}border-bottom:1px solid #000;min-height:2.4em;">&nbsp;</div>
+        <div style="${sectionBodyStyle}border-bottom:1px solid #000;min-height:2.4em;">&nbsp;</div>
       </div>
-      <div style="margin-top: 12px; font-size: 14px;">
-        <div style="font-weight: bold; font-family: SimHei, 黑体, sans-serif;">体格检查：</div>
-        <div style="${sectionLineStyle} margin-left: 4em;">&nbsp;</div>
+      <div style="margin-top:8px;">
+        <div style="${sectionLabelStyle}">既 往 史：</div>
+        <div style="${sectionBodyStyle}border-bottom:1px solid #000;min-height:2.4em;">&nbsp;</div>
       </div>
-      <div style="margin-top: 12px; font-size: 14px;">
-        <div style="font-weight: bold; font-family: SimHei, 黑体, sans-serif;">辅助检查：</div>
-        <div style="${sectionLineStyle} margin-left: 4em;">&nbsp;</div>
-        <div style="${sectionLineStyle} margin-left: 4em;">&nbsp;</div>
+      <div style="margin-top:8px;display:flex;gap:24px;">
+        <div style="flex:1;min-width:0;">
+          <div style="${sectionLabelStyle}">个 人 史：</div>
+          <div style="${sectionBodyStyle}border-bottom:1px solid #000;min-height:2.4em;">&nbsp;</div>
+        </div>
+        <div style="flex:1;min-width:0;">
+          <div style="${sectionLabelStyle}">家 族 史：</div>
+          <div style="${sectionBodyStyle}border-bottom:1px solid #000;min-height:2.4em;">&nbsp;</div>
+        </div>
       </div>
-      <div style="margin-top: 12px; font-size: 14px;">
-        <div style="font-weight: bold; font-family: SimHei, 黑体, sans-serif;">门诊诊断：</div>
-        <div style="${sectionLineStyle} margin-left: 4em;">&nbsp;</div>
-        <div style="${sectionLineStyle} margin-left: 4em;">&nbsp;</div>
+      <div style="margin-top:8px;">
+        <div style="${sectionLabelStyle}">体格检查：</div>
+        <div style="${sectionBodyStyle}border-bottom:1px solid #000;min-height:2.4em;">&nbsp;</div>
+        <div style="${sectionBodyStyle}border-bottom:1px solid #000;min-height:2.4em;">&nbsp;</div>
       </div>
-      <div style="margin-top: 12px; font-size: 14px;">
-        <div style="font-weight: bold; font-family: SimHei, 黑体, sans-serif;">诊疗意见：</div>
-        <div style="${sectionLineStyle} margin-left: 4em;">&nbsp;</div>
-        <div style="${sectionLineStyle} margin-left: 4em;">&nbsp;</div>
-        <div style="${sectionLineStyle} margin-left: 4em;">&nbsp;</div>
+      <div style="margin-top:8px;">
+        <div style="${sectionLabelStyle}">辅助检查：</div>
+        <div style="${sectionBodyStyle}border-bottom:1px solid #000;min-height:2.4em;">&nbsp;</div>
+        <div style="${sectionBodyStyle}border-bottom:1px solid #000;min-height:2.4em;">&nbsp;</div>
       </div>
-      <div style="margin-top: 60px; display: flex; justify-content: flex-end; gap: 60px; font-size: 14px;">
-        <div>医师签名：<span style="${lineStyle} width: 100px; border-bottom: none;">&nbsp;</span></div>
+      <div style="margin-top:8px;">
+        <div style="${sectionLabelStyle}">初步诊断：</div>
+        <div style="${sectionBodyStyle}border-bottom:1px solid #000;min-height:2.4em;">&nbsp;</div>
+        <div style="${sectionBodyStyle}border-bottom:1px solid #000;min-height:2.4em;">&nbsp;</div>
       </div>
-      <div style="margin-top: 8px; display: flex; justify-content: flex-end; font-size: 12px; color: #333;">
-        日　　期：<span style="${lineStyle} width: 120px;">&nbsp;</span>
+      <div style="margin-top:8px;">
+        <div style="${sectionLabelStyle}">处理意见：</div>
+        <div style="${sectionBodyStyle}border-bottom:1px solid #000;min-height:2.4em;">&nbsp;</div>
+        <div style="${sectionBodyStyle}border-bottom:1px solid #000;min-height:2.4em;">&nbsp;</div>
+        <div style="${sectionBodyStyle}border-bottom:1px solid #000;min-height:2.4em;">&nbsp;</div>
+      </div>
+      <div style="margin-top:60px;display:flex;justify-content:flex-end;gap:40px;">
+        <div style="display:flex;align-items:flex-end;gap:0;">
+          <span style="${labelStyle}padding-bottom:2px;">医师签名：</span>
+          <div style="position:relative;width:150px;">
+            <div style="height:44px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:2px;">&nbsp;</div>
+            <div style="border-bottom:1px solid #000;width:150px;"></div>
+          </div>
+        </div>
+      </div>
+      <div style="margin-top:8px;display:flex;justify-content:flex-end;font-size:14px;color:#000;">
+        <span style="${labelStyle}">日　　期：</span>
+        <span style="${valueStyle}width:150px;flex:none;">&nbsp;</span>
       </div>
     `;
 
@@ -4333,27 +4384,32 @@ export default function ClinicWorkstationPage() {
                 boxSizing: 'border-box',
               }}
             >
-             {/* ===== 打印抬头：医院logo + 名称 + 门诊病历标题 ===== */}
-             <div className="print-header flex items-center justify-between pb-3 border-b-2 border-slate-700 mb-1">
-                <div className="flex items-center gap-3">
+             {/* ===== 打印抬头：医院院徽 + 中英文院名 + 门诊病历标题（与住院证风格一致，居中布局） ===== */}
+             <div className="print-header mb-4 pb-3 border-b border-slate-700">
+                {/* 院徽 + 院名：居中排列 */}
+                <div className="flex items-center justify-center gap-3 mb-2">
                   <Image
                     src={hospitalEmblem}
                     alt="医院院徽"
-                    className="rounded-full object-cover print:h-10 h-12"
-                     style={{ height: '48px', width: '48px', borderRadius: '50%' }}
+                    className="object-contain"
+                    style={{ width: '58px', height: '58px' }}
                   />
-                  <div>
-                   <div className="text-2xl font-bold text-slate-800 tracking-wide print:text-2xl">
+                  <div className="text-center" style={{ width: '360px' }}>
+                   <div style={{ fontSize: '36px', fontWeight: 'bold', color: '#000', letterSpacing: '0.25em', textAlign: 'justify', textJustify: 'inter-character', lineHeight: 1.1 }}>
                        {HOSPITAL_CN_NAME}
                      </div>
-                     <div className="text-[10px] text-slate-500 mt-0.5" style={{ fontFamily: 'Palatino, "Palatino Linotype", Georgia, "Times New Roman", serif', fontStyle: 'italic', letterSpacing: '0.08em' }}>
-                       {HOSPITAL_EN_NAME}
+                     <div style={{ fontSize: '14px', color: '#000', letterSpacing: '0.1em', fontFamily: 'Georgia, "Times New Roman", serif', marginTop: '3px', textAlign: 'justify', textJustify: 'inter-character', lineHeight: 1.2 }}>
+                        {HOSPITAL_EN_NAME}
                      </div>
                   </div>
                 </div>
-                <div className="text-right">
-                  <div className="text-2xl font-bold text-slate-800 tracking-widest print:text-xl">
+                {/* 标题 + 右侧门诊号 */}
+                <div className="relative">
+                  <div className="text-center" style={{ fontSize: '32px', fontWeight: 'bold', color: '#000', letterSpacing: '0.8em', marginTop: '12px', paddingLeft: '0.8em' }}>
                     门 诊 病 历
+                  </div>
+                  <div className="absolute right-0 top-1/2 -translate-y-1/2 text-right" style={{ fontSize: '13px', color: '#000', fontFamily: '"SimSun", "宋体", serif' }}>
+                    门诊号：{selectedPatient?.visitNo || '-'}
                   </div>
                 </div>
               </div>
@@ -4487,46 +4543,69 @@ export default function ClinicWorkstationPage() {
                  </div>
                </div>
              ) : (
-               <div className="patient-info-bar grid grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-0.5 text-sm print:text-[11px] border-b border-slate-300 pb-1.5 print:pb-1 relative">
-                <div>
-                  <span className="text-slate-500">姓名：</span>
-                  <span className="font-medium text-slate-800">{selectedPatient?.name}</span>
-                </div>
-                <div>
-                  <span className="text-slate-500">性别：</span>
-                  <span className="font-medium text-slate-800">{displayGender(selectedPatient?.gender)}</span>
-                </div>
-                <div>
-                  <span className="text-slate-500">年龄：</span>
-                  <span className="font-medium text-slate-800">{displayAge(selectedPatient?.age)}</span>
-                </div>
-                <div>
-                  <span className="text-slate-500">就诊号：</span>
-                  <span className="font-medium text-slate-800">{selectedPatient?.visitNo}</span>
-                </div>
-                <div>
-                  <span className="text-slate-500">手机号：</span>
-                  <span className="font-medium text-slate-800">{displayPhone(selectedPatient?.phone)}</span>
-                </div>
-                <div>
-                  <span className="text-slate-500">就诊科室：</span>
-                  <span className="font-medium text-slate-800">{currentDept}</span>
-                </div>
-                <div className="col-span-2">
-                  <span className="text-slate-500">就诊日期：</span>
-                  <span className="font-medium text-slate-800">
-                    {new Date().toLocaleDateString('zh-CN')}
-                  </span>
-                </div>
-                {(selectedPatient?.address || selectedPatient?.idCard || (selectedPatient as unknown as { occupation?: string })?.occupation) && (
-                  <div className="col-span-2 text-xs text-slate-500 pt-0.5">
-                    住址：{ (selectedPatient as unknown as { address?: string })?.address || '-'}
-                    &nbsp;|&nbsp;
-                    职业：{ (selectedPatient as unknown as { occupation?: string })?.occupation || '-'}
-                    &nbsp;|&nbsp;
-                    身份证：{ (selectedPatient as unknown as { idCard?: string })?.idCard ? `${(selectedPatient as unknown as { idCard: string }).idCard.slice(0, 6)}********${(selectedPatient as unknown as { idCard: string }).idCard.slice(-4)}` : '-'}
+                <div className="patient-info-bar print:text-[13px] relative pb-1 print:pb-1" style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '14px' }}>
+                {/* 第1行：姓名 / 性别 / 年龄 / 民族 */}
+                <div className="flex items-baseline gap-6 mb-1">
+                  <div className="flex items-baseline flex-1 min-w-0">
+                    <span style={{ fontFamily: '"SimHei", "微软雅黑", "黑体", sans-serif', whiteSpace: 'nowrap', flexShrink: 0, color: '#000' }}>姓　　名：</span>
+                    <span className="flex-1 min-w-0 border-b border-black pb-0.5" style={{ lineHeight: 2, color: '#000', wordBreak: 'break-all' }}>{selectedPatient?.name}</span>
                   </div>
-                )}
+                  <div className="flex items-baseline flex-1 min-w-0">
+                    <span style={{ fontFamily: '"SimHei", "微软雅黑", "黑体", sans-serif', whiteSpace: 'nowrap', flexShrink: 0, color: '#000' }}>性　　别：</span>
+                    <span className="flex-1 min-w-0 border-b border-black pb-0.5" style={{ lineHeight: 2, color: '#000' }}>{displayGender(selectedPatient?.gender)}</span>
+                  </div>
+                  <div className="flex items-baseline flex-1 min-w-0">
+                    <span style={{ fontFamily: '"SimHei", "微软雅黑", "黑体", sans-serif', whiteSpace: 'nowrap', flexShrink: 0, color: '#000' }}>年　　龄：</span>
+                    <span className="flex-1 min-w-0 border-b border-black pb-0.5" style={{ lineHeight: 2, color: '#000' }}>{displayAge(selectedPatient?.age)}</span>
+                  </div>
+                  <div className="flex items-baseline flex-1 min-w-0">
+                    <span style={{ fontFamily: '"SimHei", "微软雅黑", "黑体", sans-serif', whiteSpace: 'nowrap', flexShrink: 0, color: '#000' }}>民　　族：</span>
+                    <span className="flex-1 min-w-0 border-b border-black pb-0.5" style={{ lineHeight: 2, color: '#000' }}>{(selectedPatient as unknown as { ethnicity?: string })?.ethnicity || '—'}</span>
+                  </div>
+                </div>
+                {/* 第2行：婚否 / 职业 / 籍贯 */}
+                <div className="flex items-baseline gap-6 mb-1">
+                  <div className="flex items-baseline flex-1 min-w-0">
+                    <span style={{ fontFamily: '"SimHei", "微软雅黑", "黑体", sans-serif', whiteSpace: 'nowrap', flexShrink: 0, color: '#000' }}>婚　　否：</span>
+                    <span className="flex-1 min-w-0 border-b border-black pb-0.5" style={{ lineHeight: 2, color: '#000' }}>{patientEditForm.maritalStatus || '—'}</span>
+                  </div>
+                  <div className="flex items-baseline flex-1 min-w-0">
+                    <span style={{ fontFamily: '"SimHei", "微软雅黑", "黑体", sans-serif', whiteSpace: 'nowrap', flexShrink: 0, color: '#000' }}>职　　业：</span>
+                    <span className="flex-1 min-w-0 border-b border-black pb-0.5" style={{ lineHeight: 2, color: '#000' }}>{(selectedPatient as unknown as { occupation?: string })?.occupation || '—'}</span>
+                  </div>
+                  <div className="flex items-baseline flex-1 min-w-0">
+                    <span style={{ fontFamily: '"SimHei", "微软雅黑", "黑体", sans-serif', whiteSpace: 'nowrap', flexShrink: 0, color: '#000' }}>籍　　贯：</span>
+                    <span className="flex-1 min-w-0 border-b border-black pb-0.5" style={{ lineHeight: 2, color: '#000' }}>{(selectedPatient as unknown as { nativePlace?: string })?.nativePlace || '—'}</span>
+                  </div>
+                </div>
+                {/* 第3行：住址 / 联系电话 */}
+                <div className="flex items-baseline gap-6 mb-1">
+                  <div className="flex items-baseline flex-[2] min-w-0">
+                    <span style={{ fontFamily: '"SimHei", "微软雅黑", "黑体", sans-serif', whiteSpace: 'nowrap', flexShrink: 0, color: '#000' }}>住　　址：</span>
+                    <span className="flex-1 min-w-0 border-b border-black pb-0.5" style={{ lineHeight: 2, color: '#000', wordBreak: 'break-all' }}>{(selectedPatient as unknown as { address?: string })?.address || '—'}</span>
+                  </div>
+                  <div className="flex items-baseline flex-1 min-w-0">
+                    <span style={{ fontFamily: '"SimHei", "微软雅黑", "黑体", sans-serif', whiteSpace: 'nowrap', flexShrink: 0, color: '#000' }}>联系电话：</span>
+                    <span className="flex-1 min-w-0 border-b border-black pb-0.5" style={{ lineHeight: 2, color: '#000' }}>{displayPhone(selectedPatient?.phone)}</span>
+                  </div>
+                </div>
+                {/* 第4行：就诊日期 / 就诊科室 / 病历类型 */}
+                <div className="flex items-baseline gap-6 mb-1">
+                  <div className="flex items-baseline flex-1 min-w-0">
+                    <span style={{ fontFamily: '"SimHei", "微软雅黑", "黑体", sans-serif', whiteSpace: 'nowrap', flexShrink: 0, color: '#000' }}>就诊日期：</span>
+                    <span className="flex-1 min-w-0 border-b border-black pb-0.5" style={{ lineHeight: 2, color: '#000' }}>
+                      {new Date().toLocaleDateString('zh-CN')}
+                    </span>
+                  </div>
+                  <div className="flex items-baseline flex-1 min-w-0">
+                    <span style={{ fontFamily: '"SimHei", "微软雅黑", "黑体", sans-serif', whiteSpace: 'nowrap', flexShrink: 0, color: '#000' }}>就诊科室：</span>
+                    <span className="flex-1 min-w-0 border-b border-black pb-0.5" style={{ lineHeight: 2, color: '#000' }}>{currentDept}</span>
+                  </div>
+                  <div className="flex items-baseline flex-1 min-w-0">
+                    <span style={{ fontFamily: '"SimHei", "微软雅黑", "黑体", sans-serif', whiteSpace: 'nowrap', flexShrink: 0, color: '#000' }}>病历类型：</span>
+                    <span className="flex-1 min-w-0 border-b border-black pb-0.5" style={{ lineHeight: 2, color: '#000' }}>初诊</span>
+                  </div>
+                </div>
                 <Button
                   type="button"
                   variant="ghost"
