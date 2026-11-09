@@ -919,7 +919,7 @@ const buildPage = (
 
 /**
  * 移除内容极少的空白尾页
- * 如果最后一页内容区高度 < 30px 或没有实质内容，就移除掉。
+ * 如果最后一页内容区高度 < 24px（约一行行高）或没有实质内容，就移除掉。
  * （内容区 = 去掉 padding 的实际内容高度）
  */
 const removeNearEmptyLastPage = (pages: HTMLElement[]): HTMLElement[] => {
@@ -949,8 +949,8 @@ const removeNearEmptyLastPage = (pages: HTMLElement[]): HTMLElement[] => {
     measureContainer.parentNode.removeChild(measureContainer);
   }
 
-  // 空白阈值：内容高度 < 30px 视为接近空白（可能只有 margin 或空行）
-  if (contentHeight < 30) {
+  // 空白阈值：内容高度 < 24px 视为接近空白（约一行行高，与 PagedA4Container MIN_CONTENT_LINE_PX 对齐）
+  if (contentHeight < 24) {
     return pages.slice(0, -1);
   }
 
@@ -1304,21 +1304,28 @@ export async function exportA4PagedImages(
 ): Promise<void> {
   const { fileName = '导出图片', onProgress } = options;
 
-  const canvases = await exportA4PagedCanvases(node, { onProgress });
-  const totalPages = canvases.length;
+  try {
+    const canvases = await exportA4PagedCanvases(node, { onProgress });
+    const totalPages = canvases.length;
 
-  for (let pageIdx = 0; pageIdx < totalPages; pageIdx += 1) {
-    const canvas = canvases[pageIdx];
-    const pageDataUrl = canvas.toDataURL('image/png');
-    const pageNum = pageIdx + 1;
-    const pageFileName = totalPages > 1
-      ? `${fileName}_第${pageNum}页.png`
-      : `${fileName}.png`;
-    downloadDataUrl(pageDataUrl, pageFileName);
+    for (let pageIdx = 0; pageIdx < totalPages; pageIdx += 1) {
+      const canvas = canvases[pageIdx];
+      const pageDataUrl = canvas.toDataURL('image/png');
+      const pageNum = pageIdx + 1;
+      const pageFileName = totalPages > 1
+        ? `${fileName}_第${pageNum}页.png`
+        : `${fileName}.png`;
+      downloadDataUrl(pageDataUrl, pageFileName);
+    }
+
+    toast.success(`导出图片成功（共 ${totalPages} 页）`);
+    await new Promise<void>((resolve) => setTimeout(resolve, 300));
+  } catch (err: unknown) {
+    logger.error('导出图片失败', err);
+    const msg = err instanceof Error ? err.message : String(err);
+    toast.error('导出图片失败：' + (msg || '未知错误'));
+    throw err;
   }
-
-  toast.success(`导出图片成功（共 ${totalPages} 页）`);
-  await new Promise<void>((resolve) => setTimeout(resolve, 300));
 }
 
 export function exportSelectorAsImage(

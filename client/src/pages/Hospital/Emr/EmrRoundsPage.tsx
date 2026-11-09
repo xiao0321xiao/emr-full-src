@@ -495,7 +495,8 @@ export default function EmrRoundsPage() {
         .then(() => { document.body.removeChild(iframe); })
         .catch((err: unknown) => {
           logger.error('导出图片失败', err);
-          toast.error('导出图片失败，请稍后重试');
+          const msg = err instanceof Error ? err.message : String(err);
+          toast.error('导出图片失败：' + (msg || '未知错误'));
           if (iframe.parentNode) document.body.removeChild(iframe);
         });
     };

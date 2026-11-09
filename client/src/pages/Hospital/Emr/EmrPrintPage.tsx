@@ -21,13 +21,7 @@ import PatientSelect from '@client/src/components/PatientSelect';
 import { useEmrPatient } from './EmrPatientContext';
 import { getPatientNoLabel } from '@client/src/utils/patient-info';
 import EmrPrintPreview from './EmrPrintPreview';
-import { useBlankPagePadding, exportEmrPdf } from './utils/print-utils';
-import { buildMultiDocPrintHtml } from './utils/print-templates';
-import { buildAllDocItems } from './utils/build-doc-items';
-import { useHospitalName } from '@client/src/hooks/useHospitalName';
-import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
-import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
-import { logger } from '@lark-apaas/client-toolkit/logger';
+import { useBlankPagePadding } from './utils/print-utils';
 import type { Patient } from '@client/src/data/patients';
 import { getInpatient, listOrders, listVitalSigns, listNursingRecords } from '@client/src/api/his';
 import type { HisInpatient, HisOrder, HisVitalSign, HisNursingRecord } from '@shared/api.interface';
@@ -410,6 +404,7 @@ export default function EmrPrintPage() {
     'emr-blank-page-padding',
   );
   const [showPreview, setShowPreview] = useState(false);
+  const [autoExportPdf, setAutoExportPdf] = useState(false);
 
   // 住院患者真实档案（来自 HIS 接口）
   const inpatientId = patient?.inpatientNo ? patient.id : '';
@@ -701,56 +696,16 @@ export default function EmrPrintPage() {
     return total;
   }, [selectedDocs, backBlank, blankPageCount]);
 
-  const { hospitalName, hospitalEnName } = useHospitalName();
-  const hName = hospitalName || HOSPITAL_CN_NAME;
-  const hEn = hospitalEnName || HOSPITAL_EN_NAME;
-
-  const handleExportPdf = async () => {
+  const handleExportPdf = () => {
     if (selectedDocs.length === 0 || !patient) return;
-    const today = new Date();
-    const pad = (n: number) => String(n).padStart(2, '0');
-    const dateStr = `${today.getFullYear()}${pad(today.getMonth() + 1)}${pad(today.getDate())}`;
-    const inpatientNo = patient.inpatientNo || patient.patientNo || '';
-    const fileName = `${patient.name || '患者'}_${inpatientNo}_住院病历_${dateStr}`;
-
-    const emblemUrl = typeof window !== 'undefined'
-      ? new URL(hospitalEmblem, window.location.href).href
-      : hospitalEmblem;
-
-    const items = buildAllDocItems({
-      documents: selectedDocs,
-      patient,
-      inpatient: inpatient || null,
-      hospitalName: hName,
-      hospitalEn: hEn,
-      emblemUrl,
-      longTermOrders,
-      temporaryOrders,
-      vitalSigns,
-      nursingRecords,
-    });
-
-    const html = buildMultiDocPrintHtml({
-      patient,
-      inpatient: inpatient || null,
-      hospitalName: hName,
-      hospitalEn: hEn,
-      emblemUrl,
-      items,
-      backBlank,
-      includeCover: true,
-      title: '住院病历',
-    });
-
-    try {
-      await exportEmrPdf(html, fileName);
-    } catch (err) {
-      logger.error('导出PDF失败', err);
-    }
+    // 打开预览弹窗并自动导出 PDF（从屏幕 DOM 导出，四端同源）
+    setAutoExportPdf(true);
+    setShowPreview(true);
   };
 
   const handlePreviewPrint = () => {
     if (selectedDocs.length === 0) return;
+    setAutoExportPdf(false);
     setShowPreview(true);
   };
 
@@ -1054,7 +1009,11 @@ export default function EmrPrintPage() {
           backBlank={backBlank}
           longTermOrders={longTermOrders}
           temporaryOrders={temporaryOrders}
-          onClose={() => setShowPreview(false)}
+          onClose={() => {
+            setShowPreview(false);
+            setAutoExportPdf(false);
+          }}
+          autoExportPdf={autoExportPdf}
         />
       )}
     </div>
