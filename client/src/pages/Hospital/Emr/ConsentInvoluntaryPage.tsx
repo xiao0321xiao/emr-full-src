@@ -302,7 +302,10 @@ export default function ConsentInvoluntaryPage() {
     };
     exportXiangyaImage(buildPrintHtml(emptyData), '非自愿住院知情同意书-模板')
       .then(() => toast.success('模板导出成功'))
-      .catch(() => toast.error('导出失败'));
+      .catch((err: unknown) => {
+        const msg = err instanceof Error ? err.message : String(err);
+        toast.error('模板导出失败：' + (msg || '未知错误'));
+      });
   };
 
   const handlePrint = () => {

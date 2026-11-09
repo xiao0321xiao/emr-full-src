@@ -348,6 +348,32 @@ export function DrugSelect(props: DrugSelectProps) {
 
   const handleFocus = () => {
     setOpen(true);
+    // 聚焦时如果没有 keyword 但已有选中值，预填显示文本方便直接编辑
+    if (!keyword && !multiple) {
+      const val = (props as DrugSelectSingleProps).value;
+      if (val) {
+        // 从搜索结果或已有数据中回显
+        const found = results.find((d) => d.id === val);
+        if (found) {
+          const display = formatDrugDisplayName(found);
+          setKeyword(display);
+          handleSearch(display);
+          return;
+        }
+        // 自定义值：直接显示值本身
+        if (val.startsWith('custom_')) {
+          // 尝试从自定义药品库查找
+          const customs = loadCustomDrugs();
+          const custom = customs.find((d) => d.id === val);
+          if (custom) {
+            const display = formatDrugDisplayName(custom);
+            setKeyword(display);
+            handleSearch(display);
+            return;
+          }
+        }
+      }
+    }
     if (keyword) {
       handleSearch(keyword);
     } else {
@@ -590,6 +616,65 @@ export function DrugSelect(props: DrugSelectProps) {
     }
   };
 
+  // 单选失焦时：如果输入的文本不匹配任何药品，且 allowCustom，快速创建一个最简自定义药品
+  const handleBlurQuickCustom = () => {
+    if (multiple) return;
+    if (!allowCustom) return;
+    const kw = keyword.trim();
+    if (!kw) return;
+    // 检查是否匹配现有结果
+    const exactMatch = mergedResults.find(
+      (d) => d.genericName.toLowerCase() === kw.toLowerCase() ||
+        formatDrugDisplayName(d).toLowerCase() === kw.toLowerCase(),
+    );
+    if (exactMatch) {
+      (props as DrugSelectSingleProps).onChange(exactMatch);
+      setKeyword(formatDrugDisplayName(exactMatch));
+      return;
+    }
+    // 检查当前选中的药品显示名是否就是 keyword（即值未变，只是聚焦失焦）
+    const currentVal = (props as DrugSelectSingleProps).value;
+    if (currentVal) {
+      const currentDrug = mergedResults.find((d) => d.id === currentVal);
+      if (currentDrug) {
+        const currentDisplay = formatDrugDisplayName(currentDrug);
+        if (currentDisplay.toLowerCase() === kw.toLowerCase()) {
+          return; // 值未变，不重复提交
+        }
+      } else {
+        // 自定义药品：从本地存储查找
+        const customs = loadCustomDrugs();
+        const customDrug = customs.find((d) => d.id === currentVal);
+        if (customDrug) {
+          const currentDisplay = formatDrugDisplayName(customDrug);
+          if (currentDisplay.toLowerCase() === kw.toLowerCase()) {
+            return; // 值未变
+          }
+        }
+      }
+    }
+    // 快速创建最简自定义药品（通用名=keyword，其他字段留空）
+    const quickCustom: DrugSpecItem = {
+      id: `custom_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      genericName: kw,
+      brandName: kw,
+      dosageForm: '',
+      spec: '',
+      packageSpec: '',
+      manufacturer: '',
+      unit: '',
+      price: 0,
+      stock: 0,
+      defaultUsage: '',
+      defaultFrequency: '',
+      defaultDosage: '',
+      category: '快速录入',
+    };
+    saveCustomDrug(quickCustom);
+    (props as DrugSelectSingleProps).onChange(quickCustom);
+    setKeyword(formatDrugDisplayName(quickCustom));
+  };
+
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       if (
@@ -598,12 +683,17 @@ export function DrugSelect(props: DrugSelectProps) {
         listRef.current &&
         !listRef.current.contains(e.target as Node)
       ) {
+        // 单选：失焦时快速提交自定义输入
+        if (!multiple && allowCustom) {
+          handleBlurQuickCustom();
+        }
         setOpen(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [keyword, allowCustom, multiple, mergedResults]);
 
   // 更新下拉列表位置（Portal + fixed 定位，避免被父容器裁剪）
   // 增加边界碰撞检测：下方空间不足时向上展开
@@ -741,7 +831,7 @@ export function DrugSelect(props: DrugSelectProps) {
           ref={inputRef}
           className={`pl-9 ${value ? '' : ''}`}
           placeholder={displayPlaceholder}
-          value={open ? keyword : displayText}
+          value={keyword || displayText}
           onChange={(e) => handleSearch(e.target.value)}
           onFocus={handleFocusWrapped}
           onKeyDown={handleKeyDown}

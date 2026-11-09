@@ -191,6 +191,22 @@ export function DiagnosisSelect(props: DiagnosisSelectProps) {
 
   const handleFocus = () => {
     setOpen(true);
+    // 聚焦时将当前值填充到输入框，方便用户直接继续编辑
+    if (!keyword && !multiple) {
+      if (selectedDiagnosis) {
+        const display = dualCodeValue
+          ? getDualCodeText(selectedDiagnosis.name, selectedDiagnosis.icdType, selectedDiagnosis.code)
+          : formatDiagnosisWithCode(selectedDiagnosis.name, selectedDiagnosis.code);
+        setKeyword(display);
+        handleSearch(display);
+        return;
+      }
+      if (props.value) {
+        setKeyword(props.value);
+        handleSearch(props.value);
+        return;
+      }
+    }
     if (multiple) {
       // 多选模式：打开时同步已选项到临时状态
       syncTempSelected();
@@ -226,14 +242,14 @@ export function DiagnosisSelect(props: DiagnosisSelectProps) {
         return [...prev, item];
       });
     } else {
-      // 单选模式：选中即关闭
+      // 单选模式：选中即关闭，保持 keyword 为选中项名称（输入框可继续编辑）
       setSelectedDiagnosis(item);
       (props as DiagnosisSelectSingleProps).onChange(item);
-      if (!(props as DiagnosisSelectSingleProps).value) {
-        setKeyword('');
-        setResults([]);
-        setActiveIndex(0);
-      }
+      setKeyword(
+        dualCodeValue
+          ? getDualCodeText(item.name, item.icdType, item.code)
+          : formatDiagnosisWithCode(item.name, item.code),
+      );
       setOpen(false);
     }
   };
@@ -298,6 +314,44 @@ export function DiagnosisSelect(props: DiagnosisSelectProps) {
     }
   };
 
+  const handleBlurCommit = () => {
+    if (multiple) return;
+    if (!allowCreate) return;
+    const kw = keyword.trim();
+    if (!kw) {
+      // 清空：如果原已有值，则保持原值显示
+      if (props.value) {
+        // 恢复显示文本
+        if (selectedDiagnosis) {
+          setKeyword(
+            dualCodeValue
+              ? getDualCodeText(selectedDiagnosis.name, selectedDiagnosis.icdType, selectedDiagnosis.code)
+              : formatDiagnosisWithCode(selectedDiagnosis.name, selectedDiagnosis.code),
+          );
+        } else {
+          setKeyword(props.value);
+        }
+      }
+      return;
+    }
+    // 检查是否匹配已有结果中的某一项（精确按名称）
+    const exactMatch = results.find((r) => r.name.toLowerCase() === kw.toLowerCase());
+    if (exactMatch) {
+      setSelectedDiagnosis(exactMatch);
+      (props as DiagnosisSelectSingleProps).onChange(exactMatch);
+      return;
+    }
+    // 自定义值：提交
+    const customDiag: DiagnosisItem = {
+      id: `custom_diag_${Date.now()}`,
+      name: kw,
+      code: 'CUSTOM',
+      icdType: 'ICD-10',
+    };
+    setSelectedDiagnosis(customDiag);
+    (props as DiagnosisSelectSingleProps).onChange(customDiag);
+  };
+
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       if (
@@ -310,6 +364,8 @@ export function DiagnosisSelect(props: DiagnosisSelectProps) {
           // 多选模式：点击外部视为取消
           handleCancel();
         } else {
+          // 单选模式：失焦提交当前值再关闭
+          handleBlurCommit();
           setOpen(false);
         }
       }
@@ -317,7 +373,7 @@ export function DiagnosisSelect(props: DiagnosisSelectProps) {
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [multiple]);
+  }, [multiple, keyword, allowCreate, selectedDiagnosis]);
 
   // 下拉列表滚动边界处理：滚到顶/底时阻止页面继续滚动
   useEffect(() => {
@@ -443,7 +499,7 @@ export function DiagnosisSelect(props: DiagnosisSelectProps) {
           ref={inputRef}
           className={`pl-9 ${isSearching ? 'pr-9' : ''}`}
           placeholder={placeholder}
-          value={open ? keyword : displayText}
+          value={keyword || displayText}
           onChange={(e) => handleSearch(e.target.value)}
           onFocus={handleFocus}
           onKeyDown={handleKeyDown}

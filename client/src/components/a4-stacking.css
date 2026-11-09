@@ -168,6 +168,11 @@
     break-after: auto;
   }
 
+  /* 测量节点 / 离屏节点不参与打印 */
+  [data-ignore-print] {
+    display: none !important;
+  }
+
 /* 同意书打印净化：隐藏 canvas 内非打印内容（与 consent-page 行为一致） */
   body.consent-print-mode .a4-canvas > *:not([data-print-content]) {
     display: none !important;

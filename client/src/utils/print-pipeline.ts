@@ -282,9 +282,63 @@ export async function exportPdfFromSelector(
   });
 }
 
+/**
+ * 从克隆节点中移除 measure 副本（PagedA4Container 等组件的离屏测量节点），
+ * 避免打印/导出时出现空白页或重复内容。
+ */
+function removeMeasureNodes(el: HTMLElement): void {
+  // 1) 标记了 data-ignore-print 的节点直接移除（PagedA4Container measure 容器等）
+  const marked = el.querySelectorAll('[data-ignore-print]');
+  marked.forEach((node) => {
+    if (node.parentNode) node.parentNode.removeChild(node);
+  });
+  // 如果根节点自身就带 data-ignore-print
+  if (el.hasAttribute?.('data-ignore-print')) {
+    // 不删除根，只清空内容
+    el.innerHTML = '';
+    return;
+  }
+
+  // 2) 兜底：按样式特征识别离屏测量节点（兼容旧版组件）
+  const measureSelectors = [
+    '[style*="left:-9999px"]',
+    '[style*="left: -9999px"]',
+  ];
+  for (const sel of measureSelectors) {
+    const nodes = el.querySelectorAll<HTMLElement>(sel);
+    nodes.forEach((node) => {
+      if (node.style.visibility === 'hidden') {
+        if (node.parentNode) node.parentNode.removeChild(node);
+      }
+    });
+  }
+}
+
+/** 判断 .a4-paper 是否为横版 */
+function isPaperLandscape(paperEl: HTMLElement): boolean {
+  return paperEl.classList.contains('a4-landscape');
+}
+
+/** 收集容器内所有 .a4-paper 页面（排除空白 measure 节点等） */
+function collectA4Papers(sourceEl: HTMLElement): HTMLElement[] {
+  const papers = Array.from(sourceEl.querySelectorAll<HTMLElement>('.a4-paper'));
+  // 如果源元素本身就是 .a4-paper
+  if (sourceEl.classList?.contains('a4-paper')) {
+    papers.unshift(sourceEl);
+  }
+  return papers.filter((p) => {
+    // 排除离屏测量节点
+    const left = p.style.left;
+    if (left === '-9999px' || left === '-99999px') return false;
+    return true;
+  });
+}
+
 export function printFromDom(sourceEl: HTMLElement, title = '打印'): void {
   const cloneRoot = sourceEl.cloneNode(true) as HTMLElement;
   cloneRoot.setAttribute('data-print-content', 'true');
+  // 移除 measure 副本，避免打印出空白页
+  removeMeasureNodes(cloneRoot);
   normalizeForPrint(cloneRoot);
   const wrapper = document.createElement('div');
   wrapper.appendChild(cloneRoot);
@@ -309,7 +363,11 @@ export function printFromDom(sourceEl: HTMLElement, title = '打印'): void {
       printWindow.focus();
       printWindow.print();
     } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
       logger.error('打印触发失败', e);
+      import('sonner').then(({ toast }) => {
+        toast.error('打印触发失败：' + (msg || '未知错误'));
+      }).catch(() => {});
     }
   };
 
@@ -320,6 +378,12 @@ export function printFromDom(sourceEl: HTMLElement, title = '打印'): void {
   }
 }
 
+/**
+ * 导出图片：逐个 .a4-paper 截图，每页一张 PNG，不带灰底和间距。
+ * - 如果容器内有 .a4-paper：逐页截图，依次下载（第 1 页用原名，后续加 _页号）
+ * - 如果没有 .a4-paper（兼容旧调用方）：对整块节点截图
+ * 每页图片尺寸就是 a4-paper 的实际尺寸（794×1123px 左右）
+ */
 export async function exportImageFromDom(
   sourceEl: HTMLElement,
   fileName = 'document',
@@ -330,14 +394,9 @@ export async function exportImageFromDom(
   const loadingId = toast.loading('正在生成图片...');
 
   const clone = sourceEl.cloneNode(true) as HTMLElement;
+  // 移除 measure 副本
+  removeMeasureNodes(clone);
   normalizeForPrint(clone);
-
-  // 解除 overflow / transform 限制，确保内容完全展开，避免被截断
-  clone.style.overflow = 'visible';
-  clone.style.height = 'auto';
-  clone.style.position = 'relative';
-  clone.style.transform = 'none';
-  clone.style.webkitTransform = 'none';
 
   const container = document.createElement('div');
   container.style.cssText =
@@ -345,36 +404,84 @@ export async function exportImageFromDom(
   container.appendChild(clone);
   document.body.appendChild(container);
 
-  // 等克隆节点挂到 DOM 后再读取真实尺寸
-  const fullWidth = Math.max(clone.scrollWidth, A4_WIDTH_PX);
-  const fullHeight = clone.scrollHeight;
-
-  // 显式设置宽高，避免 html2canvas 按元素 clientHeight 截掉溢出内容
-  clone.style.width = `${fullWidth}px`;
-  clone.style.minHeight = `${fullHeight}px`;
-
   try {
-    const canvas = await html2canvas(clone, {
-      scale: SCALE,
-      useCORS: true,
-      allowTaint: true,
-      backgroundColor: '#ffffff',
-      width: fullWidth,
-      height: fullHeight,
-      windowWidth: fullWidth,
-      scrollX: 0,
-      scrollY: 0,
-    });
+    const papers = collectA4Papers(clone);
 
-    if (!canvas || canvas.width === 0 || canvas.height === 0) {
-      throw new Error('生成的画布为空');
+    if (papers.length > 0) {
+      // ===== 有 .a4-paper：逐页截图 =====
+      const total = papers.length;
+      for (let i = 0; i < total; i += 1) {
+        const paper = papers[i];
+        const isLandscape = isPaperLandscape(paper);
+        const pageW = isLandscape ? A4_HEIGHT_PX : A4_WIDTH_PX; // 横版宽=1123
+        const pageH = isLandscape ? A4_WIDTH_PX : A4_HEIGHT_PX; // 横版高=794
+
+        toast.loading(`正在生成图片（第 ${i + 1}/${total} 页）...`, { id: loadingId });
+
+        const canvas = await html2canvas(paper, {
+          scale: SCALE,
+          useCORS: true,
+          allowTaint: true,
+          backgroundColor: '#ffffff',
+          width: paper.offsetWidth || pageW,
+          height: paper.offsetHeight || pageH,
+          windowWidth: paper.offsetWidth || pageW,
+          scrollX: 0,
+          scrollY: 0,
+        });
+
+        if (!canvas || canvas.width === 0 || canvas.height === 0) {
+          throw new Error(`第 ${i + 1} 页生成的画布为空`);
+        }
+
+        const link = document.createElement('a');
+        const suffix = total === 1 ? '' : `_第${i + 1}页`;
+        link.download = `${fileName}${suffix}.png`;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+
+        // 每页之间让一帧，避免浏览器卡死
+        if (i < total - 1) {
+          await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+        }
+      }
+
+      toast.success(`成功导出 ${total} 页图片`, { id: loadingId });
+    } else {
+      // ===== 无 .a4-paper：兼容旧调用方，整块截图 =====
+      const fullWidth = Math.max(clone.scrollWidth, A4_WIDTH_PX);
+      const fullHeight = clone.scrollHeight;
+
+      clone.style.overflow = 'visible';
+      clone.style.height = 'auto';
+      clone.style.position = 'relative';
+      clone.style.transform = 'none';
+      clone.style.webkitTransform = 'none';
+      clone.style.width = `${fullWidth}px`;
+      clone.style.minHeight = `${fullHeight}px`;
+
+      const canvas = await html2canvas(clone, {
+        scale: SCALE,
+        useCORS: true,
+        allowTaint: true,
+        backgroundColor: '#ffffff',
+        width: fullWidth,
+        height: fullHeight,
+        windowWidth: fullWidth,
+        scrollX: 0,
+        scrollY: 0,
+      });
+
+      if (!canvas || canvas.width === 0 || canvas.height === 0) {
+        throw new Error('生成的画布为空');
+      }
+
+      const link = document.createElement('a');
+      link.download = `${fileName}.png`;
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+      toast.success('导出图片成功', { id: loadingId });
     }
-
-    const link = document.createElement('a');
-    link.download = `${fileName}.png`;
-    link.href = canvas.toDataURL('image/png');
-    link.click();
-    toast.success('导出图片成功', { id: loadingId });
   } catch (e) {
     const err = e as Error;
     logger.error('导出图片失败', {
@@ -382,8 +489,6 @@ export async function exportImageFromDom(
       stack: err?.stack,
       sourceTag: sourceEl?.tagName,
       sourceClass: sourceEl?.className,
-      fullWidth,
-      fullHeight,
     });
     toast.error(`导出图片失败：${err?.message || '未知错误'}`, { id: loadingId });
     throw e;
@@ -392,6 +497,12 @@ export async function exportImageFromDom(
   }
 }
 
+/**
+ * 导出 PDF：逐个 .a4-paper 截图后逐页放进 jsPDF（A4 210×297mm）。
+ * - 每页图片按比例缩放填满整页
+ * - 横版页（.a4-landscape）用 landscape 方向（297×210mm）
+ * - 无 .a4-paper 时兼容旧调用方：整块截图 + 按 297mm 切分（保留原有行为）
+ */
 export async function exportPdfFromDom(
   sourceEl: HTMLElement,
   fileName = 'document',
@@ -403,14 +514,9 @@ export async function exportPdfFromDom(
   const loadingId = toast.loading('正在导出 PDF...');
 
   const clone = sourceEl.cloneNode(true) as HTMLElement;
+  // 移除 measure 副本
+  removeMeasureNodes(clone);
   normalizeForPrint(clone);
-
-  // 解除 overflow / transform 限制，确保内容完全展开，避免被截断
-  clone.style.overflow = 'visible';
-  clone.style.height = 'auto';
-  clone.style.position = 'relative';
-  clone.style.transform = 'none';
-  clone.style.webkitTransform = 'none';
 
   const container = document.createElement('div');
   container.style.cssText =
@@ -418,60 +524,127 @@ export async function exportPdfFromDom(
   container.appendChild(clone);
   document.body.appendChild(container);
 
-  // 等克隆节点挂到 DOM 后再读取真实尺寸
-  const fullWidth = Math.max(clone.scrollWidth, A4_WIDTH_PX);
-  const fullHeight = clone.scrollHeight;
-
-  // 显式设置宽高，避免 html2canvas 按元素 clientHeight 截掉溢出内容
-  clone.style.width = `${fullWidth}px`;
-  clone.style.minHeight = `${fullHeight}px`;
-
   try {
-    const canvas = await html2canvas(clone, {
-      scale: SCALE,
-      useCORS: true,
-      allowTaint: true,
-      backgroundColor: '#ffffff',
-      width: fullWidth,
-      height: fullHeight,
-      windowWidth: fullWidth,
-      scrollX: 0,
-      scrollY: 0,
-    });
+    const papers = collectA4Papers(clone);
 
-    if (!canvas || canvas.width === 0 || canvas.height === 0) {
-      throw new Error('生成的画布为空');
-    }
+    if (papers.length > 0) {
+      // ===== 有 .a4-paper：逐页截图，逐页写入 PDF =====
+      const total = papers.length;
+      let pdf: InstanceType<typeof jsPDF> | null = null;
 
-    const pdf = new jsPDF({
-      orientation: 'portrait',
-      unit: 'mm',
-      format: 'a4',
-    });
+      for (let i = 0; i < total; i += 1) {
+        const paper = papers[i];
+        const isLandscape = isPaperLandscape(paper);
+        const orientation: 'portrait' | 'landscape' = isLandscape ? 'landscape' : 'portrait';
+        const pageWmm = isLandscape ? 297 : 210;
+        const pageHmm = isLandscape ? 210 : 297;
+        const pageWpx = isLandscape ? A4_HEIGHT_PX : A4_WIDTH_PX;
+        const pageHpx = isLandscape ? A4_WIDTH_PX : A4_HEIGHT_PX;
 
-    const imgWidth = 210;
-    const imgHeight = (canvas.height * imgWidth) / canvas.width;
-    const pageHeight = 297;
+        toast.loading(`正在生成 PDF（第 ${i + 1}/${total} 页）...`, { id: loadingId });
 
-    const imgData = canvas.toDataURL('image/jpeg', 0.92);
+        const canvas = await html2canvas(paper, {
+          scale: SCALE,
+          useCORS: true,
+          allowTaint: true,
+          backgroundColor: '#ffffff',
+          width: paper.offsetWidth || pageWpx,
+          height: paper.offsetHeight || pageHpx,
+          windowWidth: paper.offsetWidth || pageWpx,
+          scrollX: 0,
+          scrollY: 0,
+        });
 
-    if (imgHeight <= pageHeight) {
-      pdf.addImage(imgData, 'JPEG', 0, 0, imgWidth, imgHeight);
-    } else {
-      const totalPages = Math.ceil(imgHeight / pageHeight);
-      for (let i = 0; i < totalPages; i += 1) {
-        const yOffset = -i * pageHeight;
-        const remainingHeight = imgHeight - i * pageHeight;
-        if (remainingHeight < pageHeight * 0.05) {
-          continue;
+        if (!canvas || canvas.width === 0 || canvas.height === 0) {
+          throw new Error(`第 ${i + 1} 页生成的画布为空`);
         }
-        if (i > 0) pdf.addPage();
-        pdf.addImage(imgData, 'JPEG', 0, yOffset, imgWidth, imgHeight);
-      }
-    }
 
-    pdf.save(`${fileName}.pdf`);
-    toast.success('导出 PDF 成功', { id: loadingId });
+        const imgData = canvas.toDataURL('image/jpeg', 0.92);
+
+        if (i === 0) {
+          // 首页创建 pdf（jsPDF 构造后不能改首页方向，所以用第一页的方向）
+          pdf = new jsPDF({
+            orientation,
+            unit: 'mm',
+            format: 'a4',
+          });
+        } else {
+          if (!pdf) throw new Error('PDF 实例未初始化');
+          pdf.addPage([pageWmm, pageHmm], orientation);
+        }
+
+        // 图片按比例填满整页
+        pdf.addImage(imgData, 'JPEG', 0, 0, pageWmm, pageHmm);
+
+        // 每页之间让一帧，避免浏览器卡死
+        if (i < total - 1) {
+          await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+        }
+      }
+
+      if (pdf) {
+        pdf.save(`${fileName}.pdf`);
+        toast.success(`成功导出 ${total} 页 PDF`, { id: loadingId });
+      }
+    } else {
+      // ===== 无 .a4-paper：兼容旧调用方，整块截图 + 按页切分 =====
+      const fullWidth = Math.max(clone.scrollWidth, A4_WIDTH_PX);
+      const fullHeight = clone.scrollHeight;
+
+      clone.style.overflow = 'visible';
+      clone.style.height = 'auto';
+      clone.style.position = 'relative';
+      clone.style.transform = 'none';
+      clone.style.webkitTransform = 'none';
+      clone.style.width = `${fullWidth}px`;
+      clone.style.minHeight = `${fullHeight}px`;
+
+      const canvas = await html2canvas(clone, {
+        scale: SCALE,
+        useCORS: true,
+        allowTaint: true,
+        backgroundColor: '#ffffff',
+        width: fullWidth,
+        height: fullHeight,
+        windowWidth: fullWidth,
+        scrollX: 0,
+        scrollY: 0,
+      });
+
+      if (!canvas || canvas.width === 0 || canvas.height === 0) {
+        throw new Error('生成的画布为空');
+      }
+
+      const pdf = new jsPDF({
+        orientation: 'portrait',
+        unit: 'mm',
+        format: 'a4',
+      });
+
+      const imgWidth = 210;
+      const imgHeight = (canvas.height * imgWidth) / canvas.width;
+      const pageHeight = 297;
+
+      const imgData = canvas.toDataURL('image/jpeg', 0.92);
+
+      if (imgHeight <= pageHeight) {
+        pdf.addImage(imgData, 'JPEG', 0, 0, imgWidth, imgHeight);
+      } else {
+        const totalPages = Math.ceil(imgHeight / pageHeight);
+        for (let i = 0; i < totalPages; i += 1) {
+          const yOffset = -i * pageHeight;
+          const remainingHeight = imgHeight - i * pageHeight;
+          if (remainingHeight < pageHeight * 0.05) {
+            continue;
+          }
+          if (i > 0) pdf.addPage();
+          pdf.addImage(imgData, 'JPEG', 0, yOffset, imgWidth, imgHeight);
+        }
+      }
+
+      pdf.save(`${fileName}.pdf`);
+      toast.success('导出 PDF 成功', { id: loadingId });
+    }
   } catch (e) {
     const err = e as Error;
     logger.error('导出 PDF 失败', {
@@ -479,8 +652,6 @@ export async function exportPdfFromDom(
       stack: err?.stack,
       sourceTag: sourceEl?.tagName,
       sourceClass: sourceEl?.className,
-      fullWidth,
-      fullHeight,
     });
     toast.error(`导出 PDF 失败：${err?.message || '未知错误'}`, { id: loadingId });
     throw e;
@@ -548,7 +719,8 @@ export async function exportMultiDocPdf(
     toast.success(`成功导出 ${sourceEls.length} 份文书`, { id: loadingId });
   } catch (e) {
     logger.error('批量导出 PDF 失败', e);
-    toast.error('导出 PDF 失败', { id: loadingId });
+    const msg = e instanceof Error ? e.message : String(e);
+    toast.error(`导出 PDF 失败：${msg || '未知错误'}`, { id: loadingId });
     throw e;
   } finally {
     document.body.removeChild(container);

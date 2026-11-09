@@ -5,8 +5,9 @@ const PAGE_HEIGHT_PX = 1123;
 const PADDING_MM = 20;
 const MM_TO_PX = 3.7795;
 const PADDING_PX = PADDING_MM * MM_TO_PX * 2;
-const FOOTER_HEIGHT = 28;
+// 页脚是 position:absolute，不占流高，计算可用内容区时不减去页脚高度
 const CONTENT_WIDTH = 794 - 2 * PADDING_MM * MM_TO_PX;
+// 空页判定阈值：尾页内容高度小于此值视为接近空白、不渲染（约一行行高）
 const MIN_CONTENT_LINE_PX = 24;
 
 interface PagedA4ContainerProps {
@@ -45,11 +46,49 @@ export function PagedA4Container({
     }
   }, []);
 
+  // 初始测量 + 内容变化时重测
   useEffect(() => {
-    const timer = setTimeout(measure, 50);
-    return () => clearTimeout(timer);
+    // 先用 rAF 确保布局完成
+    let rafId = 0;
+    const runMeasure = (): void => {
+      measure();
+    };
+    rafId = requestAnimationFrame(runMeasure);
+    // 兜底：字体/图片加载可能延后
+    const timer = setTimeout(measure, 200);
+    return () => {
+      cancelAnimationFrame(rafId);
+      clearTimeout(timer);
+    };
   }, [measure, children]);
 
+  // ResizeObserver：内容尺寸变化（字体加载、图片加载、动态内容）时重新测量
+  useEffect(() => {
+    if (typeof ResizeObserver === 'undefined') return;
+
+    let ro: ResizeObserver | null = null;
+    let retryTimer: number | undefined;
+
+    const tryObserve = (): void => {
+      const el = contentRef.current;
+      if (!el) {
+        retryTimer = window.setTimeout(tryObserve, 50);
+        return;
+      }
+      ro = new ResizeObserver(() => {
+        measure();
+      });
+      ro.observe(el);
+    };
+
+    tryObserve();
+    return () => {
+      if (retryTimer) clearTimeout(retryTimer);
+      if (ro) ro.disconnect();
+    };
+  }, [measure]);
+
+  // 窗口 resize 也重测
   useEffect(() => {
     window.addEventListener('resize', measure);
     return () => window.removeEventListener('resize', measure);
@@ -58,12 +97,14 @@ export function PagedA4Container({
   const hasHeader = !!pageHeader;
   const effectiveHeaderFirstOnly = hasHeader && headerFirstPageOnly;
 
+  // 页脚 position:absolute，不占文档流高度，因此可用内容区 = 页面高度 - padding - 页眉（如有）
+  // 注意：内容溢出时页脚仍然显示在纸张底部（absolute 定位），不挤占正文空间
   const firstPageContentHeight = hasHeader
-    ? PAGE_HEIGHT_PX - PADDING_PX - headerHeight - (showPageNumbers ? FOOTER_HEIGHT : 0)
-    : PAGE_HEIGHT_PX - PADDING_PX - (showPageNumbers ? FOOTER_HEIGHT : 0);
+    ? PAGE_HEIGHT_PX - PADDING_PX - headerHeight
+    : PAGE_HEIGHT_PX - PADDING_PX;
 
   const restPageContentHeight = effectiveHeaderFirstOnly
-    ? PAGE_HEIGHT_PX - PADDING_PX - (showPageNumbers ? FOOTER_HEIGHT : 0)
+    ? PAGE_HEIGHT_PX - PADDING_PX
     : firstPageContentHeight;
 
   const safeFirst = Math.max(firstPageContentHeight, 1);
@@ -88,8 +129,10 @@ export function PagedA4Container({
     return safeFirst + (pageIdx - 1) * safeRest;
   };
 
+  // 测量节点：用于获取内容真实高度，不参与打印/导出
+  // data-ignore-print 标记让打印和导出时跳过这些节点
   const measureNodes = (
-    <>
+    <div data-ignore-print aria-hidden="true">
       <div
         ref={headerRef}
         style={{
@@ -116,7 +159,7 @@ export function PagedA4Container({
       >
         {children}
       </div>
-    </>
+    </div>
   );
 
   const papers = Array.from({ length: pageCount }, (_, pageIdx) => {

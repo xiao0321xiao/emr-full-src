@@ -1814,9 +1814,39 @@ export default function DocFormPage() {
   const updateField = (key: string, value: string) => {
     setRecord((prev) => {
       if (!prev) return prev;
+      const newFormData = { ...prev.formData, [key]: value };
+      // 模板 55（精神药品处方）：药品单价/数量/名称变化时自动重算小计和合计
+      if (template?.id === 55) {
+        const priceQtyMatch = key.match(/^(drug\d+)(Price|Qty)$/i);
+        const nameMatch = key.match(/^(drug\d+)Name$/i);
+        if (priceQtyMatch) {
+          const prefix = priceQtyMatch[1];
+          const priceKey = `${prefix}Price`;
+          const qtyKey = `${prefix}Qty`;
+          const amountKey = `${prefix}Amount`;
+          const priceVal = Number(String(newFormData[priceKey] || '0'));
+          const qtyRaw = String(newFormData[qtyKey] || '0');
+          const qtyVal = Number(qtyRaw.replace(/[^\d.]/g, ''));
+          const amount = priceVal * (qtyVal || 0);
+          newFormData[amountKey] = amount.toFixed(2);
+        }
+        if (priceQtyMatch || nameMatch) {
+          // 重算 totalAmount = 所有有药名的药品小计之和
+          let total = 0;
+          for (let i = 1; i <= 5; i++) {
+            const nameKey = `drug${i}Name`;
+            const amtKey = `drug${i}Amount`;
+            const nameVal = String(newFormData[nameKey] || '').trim();
+            if (nameVal) {
+              total += Number(String(newFormData[amtKey] || '0')) || 0;
+            }
+          }
+          newFormData['totalAmount'] = total.toFixed(2);
+        }
+      }
       return {
         ...prev,
-        formData: { ...prev.formData, [key]: value },
+        formData: newFormData,
       };
     });
     if (tabsCtx && tabId) tabsCtx.setTabDirty(tabId, true);
@@ -6062,13 +6092,60 @@ function BraceField({
                     className="px-2 py-1.5 text-sm cursor-pointer hover:bg-blue-50 rounded transition-colors"
                     onClick={() => {
                       const display = `${drug.genericName}（${drug.brandName}）${drug.spec}`;
-                      onChange(display);
+                      // 如果支持批量更新，联动填充规格、剂型、数量、单价、小计
+                      if (onBatchUpdate && sectionFields.length > 0) {
+                        // 从字段 key 中提取药品序号前缀：drug1Name → drug1, drug2Name → drug2
+                        const prefixMatch = field.key.match(/^(drug\d+)/i);
+                        const prefix = prefixMatch ? prefixMatch[1] : '';
+                        const updates: Record<string, string> = { [field.key]: display };
+                        const sectionKeySet = new Set(sectionFields.map((f) => f.key));
+                        if (prefix) {
+                          // 规格字段：<prefix>Spec
+                          const specKey = `${prefix}Spec`;
+                          if (sectionKeySet.has(specKey) && !formData[specKey]) {
+                            updates[specKey] = `${drug.spec} · ${drug.packageSpec}`;
+                          }
+                          // 剂型字段：<prefix>Form
+                          const formKey = `${prefix}Form`;
+                          if (sectionKeySet.has(formKey) && !formData[formKey]) {
+                            // 优先匹配 options 中的剂型
+                            const formField = sectionFields.find((f) => f.key === formKey);
+                            if (formField?.options && formField.options.length > 0) {
+                              const match = formField.options.find(
+                                (opt: string) => opt === drug.dosageForm || opt.includes(drug.dosageForm)
+                              );
+                              updates[formKey] = match || drug.dosageForm;
+                            } else {
+                              updates[formKey] = drug.dosageForm;
+                            }
+                          }
+                          // 数量字段：<prefix>Qty，默认 1
+                          const qtyKey = `${prefix}Qty`;
+                          if (sectionKeySet.has(qtyKey) && !formData[qtyKey]) {
+                            updates[qtyKey] = `1${drug.unit || ''}`;
+                          }
+                          // 单价字段：<prefix>Price
+                          const priceKey = `${prefix}Price`;
+                          if (sectionKeySet.has(priceKey)) {
+                            updates[priceKey] = String(drug.price || 0);
+                          }
+                          // 小计金额 = 单价 × 数量（仅当两个字段都存在时）
+                          const amountKey = `${prefix}Amount`;
+                          if (sectionKeySet.has(amountKey) && sectionKeySet.has(priceKey)) {
+                            const qtyVal = Number(String(updates[qtyKey] || formData[qtyKey] || '0').replace(/[^\d.]/g, ''));
+                            updates[amountKey] = (drug.price * (qtyVal || 1)).toFixed(2);
+                          }
+                        }
+                        onBatchUpdate(updates);
+                      } else {
+                        onChange(display);
+                      }
                       setOpen(false);
                       setSearchText('');
                     }}
                   >
                     <div className="text-slate-700">{drug.genericName}</div>
-                    <div className="text-xs text-slate-500">{drug.brandName} · {drug.spec}</div>
+                    <div className="text-xs text-slate-500">{drug.brandName} · {drug.spec} · ¥{drug.price}</div>
                   </div>
                 ))
               )}

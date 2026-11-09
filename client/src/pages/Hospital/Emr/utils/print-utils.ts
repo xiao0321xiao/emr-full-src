@@ -673,12 +673,12 @@ export async function exportEmrPdf(
     logger.error('导出 PDF 失败', err);
     const isTimeout = err instanceof Error &&
       (err.name === 'TimeoutError' || err.name === 'PageTimeoutError');
+    const detailMsg = err instanceof Error ? err.message : String(err);
     const msg = isTimeout
-      ? 'PDF 导出超时，请重试'
-      : err instanceof Error && err.message.includes('空白')
-      ? err.message
-      : 'PDF 导出失败，请重试';
+      ? `PDF 导出超时：${detailMsg || '请重试'}`
+      : `PDF 导出失败：${detailMsg || '未知错误'}`;
     toast.error(msg);
+    throw err;
   } finally {
     cleanup();
   }

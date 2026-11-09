@@ -35,6 +35,8 @@ interface SurgerySelectProps {
   chapterFilter?: string;
   /** 是否显示"查看全部"按钮，弹窗形式 */
   enableModal?: boolean;
+  /** 是否为可编辑输入框模式（默认 true）：选中后仍可直接修改文本 */
+  editable?: boolean;
 }
 
 const GRADE_COLORS: Record<string, string> = {
@@ -71,6 +73,7 @@ export function SurgerySelect({
   onCreate,
   chapterFilter,
   enableModal = true,
+  editable = true,
 }: SurgerySelectProps) {
   // 加载状态（用于显示加载提示）
   const [loading, setLoading] = useState(true);
@@ -365,6 +368,7 @@ export function SurgerySelect({
           placeholder={isLoading ? '加载中...' : placeholder}
           allowCreate={allowCreate}
           onCreate={handleCreate}
+          editable={editable && !multiple}
           width={width}
           disabled={disabled}
           emptyText={emptyText}

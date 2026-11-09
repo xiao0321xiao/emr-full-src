@@ -39,6 +39,8 @@ interface EmrPrintPreviewProps {
   longTermOrders?: HisOrder[];
   temporaryOrders?: HisOrder[];
   onClose: () => void;
+  /** 打开后自动导出 PDF（导出完自动关闭） */
+  autoExportPdf?: boolean;
 }
 
 
@@ -534,6 +536,7 @@ export default function EmrPrintPreview({
   longTermOrders,
   temporaryOrders,
   onClose,
+  autoExportPdf = false,
 }: EmrPrintPreviewProps) {
   const { hospitalName, hospitalEnName } = useHospitalName();
   const hName = hospitalName || HOSPITAL_CN_NAME;
@@ -611,6 +614,47 @@ export default function EmrPrintPreview({
     setEstimatedPages(Math.max(1, total));
   }, [patient, inpatient, hName, hEn, documents, effectiveBackBlank, longTermOrders, temporaryOrders]);
 
+  // 自动导出 PDF：DOM 渲染完成后自动触发导出
+  useEffect(() => {
+    if (!autoExportPdf) return;
+    const container = previewContainerRef.current;
+    if (!container || items.length === 0) return;
+
+    // 等纸张渲染完成（双 rAF + 缓冲，确保内容和图片都渲染好）
+    let rafId = 0;
+    let timeoutId: ReturnType<typeof setTimeout>;
+    const doExport = async () => {
+      try {
+        const fileName = getExportFileName();
+        await exportPdfFromDom(container, fileName);
+      } catch (exportErr: unknown) {
+        logger.error('自动导出 PDF 失败', exportErr);
+        // 错误已在 exportPdfFromDom 内 toast
+      } finally {
+        setTimeout(onClose, 300);
+      }
+    };
+
+    const waitAndExport = (): void => {
+      rafId = window.requestAnimationFrame(() => {
+        rafId = window.requestAnimationFrame(() => {
+          // 再等 300ms 确保图片等资源加载
+          timeoutId = setTimeout(doExport, 300);
+        });
+      });
+    };
+
+    // 等 items 和 cover 都准备好了再开始
+    if (items.length > 0) {
+      waitAndExport();
+    }
+
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      if (timeoutId) clearTimeout(timeoutId);
+    };
+  }, [autoExportPdf, items, coverHtml, getExportFileName, onClose]);
+
   // DOM 渲染后用 rAF 测量实际页数
   useEffect(() => {
     const container = previewContainerRef.current;
@@ -662,7 +706,8 @@ export default function EmrPrintPreview({
       printFromDom(container, printTitle);
     } catch (printErr: unknown) {
       logger.error('打印触发失败', printErr);
-      toast.error('打印触发失败，请稍后重试');
+      const msg = printErr instanceof Error ? printErr.message : String(printErr);
+      toast.error('打印触发失败：' + (msg || '未知错误'));
     }
   }, [getExportFileName]);
 
