@@ -15,6 +15,8 @@ interface ComboboxSelectProps {
   onChange: (value: string) => void;
   options: ComboboxSelectOption[];
   placeholder?: string;
+  /** 搜索框占位符（兼容 SearchableSelect 调用习惯，作用与 placeholder 相同） */
+  searchPlaceholder?: string;
   /** 允许输入任意自定义文本（失焦/回车时提交），默认 true */
   allowCustom?: boolean;
   allowClear?: boolean;
@@ -34,6 +36,7 @@ export function ComboboxSelect({
   onChange,
   options,
   placeholder = '请选择',
+  searchPlaceholder,
   allowCustom = true,
   allowClear = false,
   clearLabel = '清除',

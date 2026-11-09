@@ -94,7 +94,7 @@ import {
   DRUG_SPEC_LIST,
 } from '@client/src/data/drugs';
 import OrderDialog, { type OrderFormData } from '@client/src/components/OrderDialog';
-import { DrugSelect, PatientSelect, DepartmentSelect, DoctorSelect } from '@client/src/components/selectors';
+import { DrugSelect, PatientSelect, DepartmentSelect, DoctorSelect, WardSelect } from '@client/src/components/selectors';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
 import type { HisDepartment } from '@shared/api.interface';
@@ -134,7 +134,6 @@ import {
   exportImageFromDom,
 } from '@client/src/utils/print-pipeline';
 import { showConfirm } from '@lark-apaas/client-toolkit';
-import { numberToChinese } from '@client/src/utils/ward-name';
 import SendEmailDialog, { type EmailAttachmentItem } from '@client/src/components/SendEmailDialog';
 import { buildAdmissionCertEmail, buildExamRequestEmail, buildExamRequestPdfHtml, type ExamRequestPdfItem } from '@client/src/utils/email-templates';
 import { generatePdfBase64FromHtml, formatFileSize } from '@client/src/utils/email-pdf';
@@ -696,6 +695,7 @@ export default function ClinicWorkstationPage() {
   // 住院证表单
   const [diagnosis, setDiagnosis] = useState('');
   const [admissionDept, setAdmissionDept] = useState('');
+  const [admissionDeptId, setAdmissionDeptId] = useState('');
   const [admissionWard, setAdmissionWard] = useState('');
   const [admissionDate, setAdmissionDate] = useState('');
   const [admissionReason, setAdmissionReason] = useState('');
@@ -4211,27 +4211,25 @@ export default function ClinicWorkstationPage() {
               <div className="space-y-1.5">
                 <Label className="text-sm font-medium text-slate-700">拟收住院科室</Label>
                 <DepartmentSelect
-                  value={DEPT_ID_BY_NAME[admissionDept] || ''}
-                  onChange={(dept) => { setAdmissionDept(dept.name); setAdmissionWard(''); }}
+                  value={admissionDeptId || DEPT_ID_BY_NAME[admissionDept] || ''}
+                  onChange={(dept) => {
+                    setAdmissionDept(dept.name);
+                    setAdmissionDeptId(dept.id);
+                    setAdmissionWard('');
+                  }}
                   departments={CLINIC_DEPARTMENTS}
                   placeholder="请选择科室"
                 />
               </div>
               <div className="space-y-1.5">
                 <Label className="text-sm font-medium text-slate-700">预约病区</Label>
-                <select
-                  className="w-full h-9 px-3 rounded-md border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                <WardSelect
                   value={admissionWard}
-                  onChange={(e) => setAdmissionWard(e.target.value)}
-                  disabled={!admissionDept}
-                >
-                  <option value="">请选择病区</option>
-                  {admissionDept && [1, 2, 3].map((i) => (
-                    <option key={i} value={`${admissionDept}${numberToChinese(i)}病区`}>
-                      {admissionDept}{numberToChinese(i)}病区（床位100张）
-                    </option>
-                  ))}
-                </select>
+                  departmentId={admissionDeptId || undefined}
+                  onChange={(ward) => setAdmissionWard(ward.ward || '')}
+                  placeholder={admissionDeptId ? '请选择病区' : '请先选择科室'}
+                  disabled={!admissionDeptId}
+                />
               </div>
               <div className="space-y-1.5">
                 <Label className="text-sm font-medium text-slate-700">建议住院日期</Label>

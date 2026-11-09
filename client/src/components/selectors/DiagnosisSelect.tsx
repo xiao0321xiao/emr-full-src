@@ -202,8 +202,9 @@ export function DiagnosisSelect(props: DiagnosisSelectProps) {
         return;
       }
       if (props.value) {
-        setKeyword(props.value);
-        handleSearch(props.value);
+        const singleVal = (props as DiagnosisSelectSingleProps).value;
+        setKeyword(singleVal);
+        handleSearch(singleVal);
         return;
       }
     }
@@ -317,10 +318,11 @@ export function DiagnosisSelect(props: DiagnosisSelectProps) {
   const handleBlurCommit = () => {
     if (multiple) return;
     if (!allowCreate) return;
+    const singleProps = props as DiagnosisSelectSingleProps;
     const kw = keyword.trim();
     if (!kw) {
       // 清空：如果原已有值，则保持原值显示
-      if (props.value) {
+      if (singleProps.value) {
         // 恢复显示文本
         if (selectedDiagnosis) {
           setKeyword(
@@ -329,7 +331,7 @@ export function DiagnosisSelect(props: DiagnosisSelectProps) {
               : formatDiagnosisWithCode(selectedDiagnosis.name, selectedDiagnosis.code),
           );
         } else {
-          setKeyword(props.value);
+          setKeyword(singleProps.value);
         }
       }
       return;
