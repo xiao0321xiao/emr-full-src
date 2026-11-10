@@ -410,7 +410,7 @@ function HospitalHeader({
     <div className="relative mb-2" style={{ pageBreakInside: 'avoid', breakInside: 'avoid' }}>
 
       {/* 第一行：院徽 + 中英文院名（院徽居左垂直居中，中英文视觉等宽） */}
-      <div className="flex items-center justify-start gap-1" style={{ minHeight: '67px' }}>
+      <div className="flex items-center justify-center gap-1" style={{ minHeight: '67px' }}>
         <Image
           src={nailongEmblem}
           alt="医院院徽"
@@ -540,10 +540,9 @@ function PatientInfoItem({ label, value, minWidth = '3em' }: { label: string; va
       <span
         style={{
           minWidth,
-          borderBottom: '1px solid #94a3b8',
           padding: '0 2px',
           lineHeight: '1.4',
-          textAlign: 'center',
+          textAlign: 'left',
           whiteSpace: 'nowrap',
           flexShrink: 0,
           fontSize: '12px',
@@ -1156,12 +1155,12 @@ export default function DocFormPage() {
             height: auto !important;
             color: #000 !important;
           }
-          /* 表单输入框：去除边框只剩下划线，模拟打印效果 */
+          /* 表单输入框：去除所有边框，纯文本打印效果 */
           [data-print-content] input,
           [data-print-content] textarea,
           [data-print-content] select {
             border: none !important;
-            border-bottom: 1px solid #000 !important;
+            border-bottom: none !important;
             border-radius: 0 !important;
             box-shadow: none !important;
             outline: none !important;
@@ -1176,10 +1175,11 @@ export default function DocFormPage() {
           [data-print-content] textarea::placeholder {
             color: transparent !important;
           }
-          /* 日期选择按钮：打印时保持下划线样式 */
+          /* 日期选择按钮：打印时去边框 */
           [data-print-content] button:has(> .print-calendar-icon),
           [data-print-content] [role="button"].date-trigger {
-            border-bottom: 1px solid #000 !important;
+            border: none !important;
+            border-bottom: none !important;
             color: #000 !important;
             background: transparent !important;
           }
@@ -1402,16 +1402,7 @@ export default function DocFormPage() {
                 </div>
               )}
 
-            <div className="print:hidden mb-5 pb-4 border-b border-slate-200 flex items-center gap-4 flex-wrap mt-4">
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-600">关联患者：</span>
-                <PatientSelect
-                  value={record.patientId}
-                  onChange={handlePatientChange}
-                  placeholder="选择患者"
-                />
-              </div>
-            </div>
+
 
             <div style={{ fontSize: '14px', lineHeight: '1.8' }}>
               {template.id === 79
@@ -1422,32 +1413,32 @@ export default function DocFormPage() {
                         <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', rowGap: '3px', fontSize: '12px', color: '#000', lineHeight: '1.6', width: '100%' }}>
                           <span style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
                             <span style={{ whiteSpace: 'nowrap' }}>姓名：</span>
-                            <span style={{ minWidth: '3em', borderBottom: '1px solid #94a3b8', padding: '0 2px', textAlign: 'center', whiteSpace: 'nowrap', flexShrink: 0 }}>{record.patientName || String(record.formData.patientName || '—')}</span>
+                            <span style={{ minWidth: '3em', padding: '0 2px', textAlign: 'left', whiteSpace: 'nowrap', flexShrink: 0 }}>{record.patientName || String(record.formData.patientName || '—')}</span>
                           </span>
                           <span style={{ margin: '0 2px' }}>　</span>
                           <span style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
                             <span style={{ whiteSpace: 'nowrap' }}>性别：</span>
-                            <span style={{ minWidth: '3em', borderBottom: '1px solid #94a3b8', padding: '0 2px', textAlign: 'center', whiteSpace: 'nowrap', flexShrink: 0 }}>{String(record.formData.gender || '—')}</span>
+                            <span style={{ minWidth: '3em', padding: '0 2px', textAlign: 'left', whiteSpace: 'nowrap', flexShrink: 0 }}>{String(record.formData.gender || '—')}</span>
                           </span>
                           <span style={{ margin: '0 2px' }}>　</span>
                           <span style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
                             <span style={{ whiteSpace: 'nowrap' }}>年龄：</span>
-                            <span style={{ minWidth: '3em', borderBottom: '1px solid #94a3b8', padding: '0 2px', textAlign: 'center', whiteSpace: 'nowrap', flexShrink: 0 }}>{record.formData.age ? formatAge(Array.isArray(record.formData.age) ? record.formData.age.join('') : record.formData.age) : '—'}</span>
+                            <span style={{ minWidth: '3em', padding: '0 2px', textAlign: 'left', whiteSpace: 'nowrap', flexShrink: 0 }}>{record.formData.age ? formatAge(Array.isArray(record.formData.age) ? record.formData.age.join('') : record.formData.age) : '—'}</span>
                           </span>
                           <span style={{ margin: '0 2px' }}>　</span>
                           <span style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
                             <span style={{ whiteSpace: 'nowrap' }}>科别：</span>
-                            <span style={{ minWidth: '5em', borderBottom: '1px solid #94a3b8', padding: '0 2px', textAlign: 'center', whiteSpace: 'nowrap', flexShrink: 0 }}>{String(record.formData.department || record.formData.dept || '—')}</span>
+                            <span style={{ minWidth: '5em', padding: '0 2px', textAlign: 'left', whiteSpace: 'nowrap', flexShrink: 0 }}>{String(record.formData.department || record.formData.dept || '—')}</span>
                           </span>
                           <span style={{ margin: '0 2px' }}>　</span>
                           <span style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
                             <span style={{ whiteSpace: 'nowrap' }}>床号：</span>
-                            <span style={{ minWidth: '3em', borderBottom: '1px solid #94a3b8', padding: '0 2px', textAlign: 'center', whiteSpace: 'nowrap', flexShrink: 0 }}>{String(record.formData.bedNo || '—')}</span>
+                            <span style={{ minWidth: '3em', padding: '0 2px', textAlign: 'left', whiteSpace: 'nowrap', flexShrink: 0 }}>{String(record.formData.bedNo || '—')}</span>
                           </span>
                           <span style={{ margin: '0 2px' }}>　</span>
                           <span style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
                             <span style={{ whiteSpace: 'nowrap' }}>住院号：</span>
-                            <span style={{ minWidth: '8em', borderBottom: '1px solid #94a3b8', padding: '0 2px', textAlign: 'center', whiteSpace: 'nowrap', flexShrink: 0 }}>{String(record.formData.inpatientNo || record.formData.patientNo || '—')}</span>
+                            <span style={{ minWidth: '8em', padding: '0 2px', textAlign: 'left', whiteSpace: 'nowrap', flexShrink: 0 }}>{String(record.formData.inpatientNo || record.formData.patientNo || '—')}</span>
                           </span>
                         </div>
                       </div>
@@ -1494,6 +1485,16 @@ export default function DocFormPage() {
               <ImageIcon size={12} />
               导出图片
             </Button>
+            <div className="flex items-center gap-1 ml-1">
+              <span className="text-xs text-slate-500">关联：</span>
+              <div style={{ width: '160px' }}>
+                <PatientSelect
+                  value={record.patientId}
+                  onChange={handlePatientChange}
+                  placeholder="选择患者"
+                />
+              </div>
+            </div>
             <Button size="sm" onClick={() => handleSave('draft')} className="gap-1 h-7 text-xs">
               <Save size={12} />
               保存
@@ -1708,7 +1709,7 @@ function InlineDepartmentSelect({
       <PopoverTrigger asChild>
         <button
           type="button"
-          className="flex-1 w-full h-7 text-sm text-left px-1 bg-transparent border-0 border-b border-slate-400 focus:outline-none focus:border-blue-500 hover:border-slate-500 transition-colors"
+          className="flex-1 w-full h-7 text-sm text-left px-1 bg-transparent border-0 focus:outline-none hover:border-slate-500 transition-colors"
           style={{ fontFamily: '"SimSun", "宋体", serif' }}
         >
           {value ? (
@@ -1811,7 +1812,7 @@ function InlineDoctorSelect({
       <PopoverTrigger asChild>
         <button
           type="button"
-          className="flex-1 w-full h-7 text-sm text-left px-1 bg-transparent border-0 border-b border-slate-400 focus:outline-none focus:border-blue-500 hover:border-slate-500 transition-colors"
+          className="flex-1 w-full h-7 text-sm text-left px-1 bg-transparent border-0 focus:outline-none hover:border-slate-500 transition-colors"
           style={{ fontFamily: '"SimSun", "宋体", serif' }}
         >
           {value ? (
@@ -2083,7 +2084,7 @@ function renderFormSections(
                         <PopoverTrigger asChild>
                           <button
                             type="button"
-                            className={`text-xs text-left px-1 bg-transparent border-0 border-b border-slate-300 focus:outline-none focus:border-blue-500 hover:border-slate-400 transition-colors ${!dateVal ? 'text-slate-400' : 'text-slate-700'}`}
+                            className={`text-xs text-left px-1 bg-transparent border-0 focus:outline-none focus:border-blue-500 hover:border-slate-400 transition-colors ${!dateVal ? 'text-slate-400' : 'text-slate-700'}`}
                             style={{ minWidth: '100px', fontFamily: '"SimSun", "宋体", serif' }}
                           >
                             {splitDateTime(dateVal).date || '请选择日期'}
@@ -2114,7 +2115,7 @@ function renderFormSections(
                             updateField(dateField.key, `${formatDate(new Date())} ${e.target.value}`);
                           }
                         }}
-                        className="text-xs px-1 bg-transparent border-0 border-b border-slate-300 focus:outline-none focus:border-blue-500 hover:border-slate-400 transition-colors text-slate-700 w-16"
+                        className="text-xs px-1 bg-transparent border-0 focus:outline-none focus:border-blue-500 hover:border-slate-400 transition-colors text-slate-700 w-16"
                         style={{ fontFamily: '"SimSun", "宋体", serif' }}
                       />
                     </div>
@@ -2215,13 +2216,12 @@ function renderFormSections(
           onValueChange={(v) => updateField(field.key, v)}
         >
           <SelectTrigger
-            className="flex-1 w-full text-sm border-0 border-b rounded-none bg-transparent focus:ring-0 doc-field-select"
+            className="flex-1 w-full text-sm border-0 rounded-none bg-transparent focus:ring-0 doc-field-select"
             style={{
               fontFamily: '"SimSun", "宋体", serif',
               height: '26px',
-              padding: '2px 4px',
+              padding: '2px 28px 2px 4px',
               lineHeight: '22px',
-              borderBottomColor: '#64748b',
               boxSizing: 'border-box',
             }}
           >
@@ -2248,7 +2248,7 @@ function renderFormSections(
             <PopoverTrigger asChild>
               <button
                 type="button"
-                className={`flex-1 h-7 text-sm text-left px-1 bg-transparent border-0 border-b border-slate-400 focus:outline-none focus:border-blue-500 hover:border-slate-500 transition-colors ${!val ? 'text-slate-400' : 'text-slate-800'}`}
+                className={`flex-1 h-7 text-sm text-left px-1 bg-transparent border-0 focus:outline-none hover:border-slate-500 transition-colors ${!val ? 'text-slate-400' : 'text-slate-800'}`}
                 style={{ fontFamily: '"SimSun", "宋体", serif', minWidth: 0 }}
               >
                 <span className="inline-flex items-center gap-1 w-full">
@@ -2279,7 +2279,7 @@ function renderFormSections(
               const existingDate = datePart || formatDate(new Date());
               updateField(field.key, `${existingDate} ${e.target.value}`);
             }}
-            className="w-16 h-7 text-sm px-1 bg-transparent border-0 border-b border-slate-400 focus:outline-none focus:border-blue-500 hover:border-slate-500 transition-colors text-slate-700 flex-shrink-0"
+            className="w-16 h-7 text-sm px-1 bg-transparent border-0 focus:outline-none focus:border-blue-500 hover:border-slate-500 transition-colors text-slate-700 flex-shrink-0"
             style={{ fontFamily: '"SimSun", "宋体", serif' }}
           />
         </div>
@@ -2291,13 +2291,12 @@ function renderFormSections(
           value={formData[field.key] || ''}
           onChange={(e) => updateField(field.key, e.target.value)}
           placeholder={field.placeholder || getFieldPlaceholder(field.label, field.section)}
-          className="w-full text-sm border-0 border-b border-slate-400 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500 resize-y doc-field-textarea"
+          className="w-full text-sm border-0 bg-transparent focus-visible:ring-0 resize-y doc-field-textarea"
           style={{
             fontFamily: '"SimSun", "宋体", serif',
             lineHeight: '1.7',
             minHeight: '80px',
             padding: '6px 0',
-            borderBottomColor: '#64748b',
             boxSizing: 'border-box',
           }}
         />
@@ -2309,13 +2308,12 @@ function renderFormSections(
         value={formData[field.key] || ''}
         onChange={(e) => updateField(field.key, e.target.value)}
         placeholder={field.placeholder || '请输入'}
-        className="flex-1 w-full text-sm border-0 border-b rounded-none bg-transparent focus-visible:ring-0 focus-visible:border-blue-500 doc-field-input"
+        className="flex-1 w-full text-sm border-0 rounded-none bg-transparent focus-visible:ring-0 doc-field-input"
         style={{
           fontFamily: '"SimSun", "宋体", serif',
           height: '26px',
           padding: '2px 4px',
           lineHeight: '22px',
-          borderBottomColor: '#64748b',
           boxSizing: 'border-box',
         }}
       />
@@ -2345,6 +2343,9 @@ function renderFormSections(
 
   return sections.map((section, si) => {
     const isFirstSectionWithSameName = si === 0 && section.name === templateName;
+    const isBasicInfoSection =
+      section.name === '基本信息' || section.name === '患者基本信息' || section.name === '患者信息';
+    if (isBasicInfoSection && templateId !== 9) return null;
     const showPatientInfoInSection = si === 0 && section.name === '基本信息' && patientInfoBar && templateId === 9;
     const secNum = visibleSectionIndex(si);
     const secNumberPrefix = isFirstSectionWithSameName ? '' : `${numberToChinese(secNum)}、`;
@@ -2418,7 +2419,7 @@ function renderSurgerySafetyForm(
   const renderFieldInline = (field: DocField) => {
     const val = formData[field.key] || '';
     return (
-      <div key={field.key} className="flex items-start gap-2 py-1 border-b border-slate-200 last:border-0">
+      <div key={field.key} className="flex items-start gap-2 py-1 last:border-0">
         <span className="text-xs text-slate-700 flex-1 leading-relaxed">{field.label}</span>
         {field.type === 'select' ? (
           <span className={`text-xs flex-shrink-0 px-1.5 py-0.5 rounded font-medium ${
@@ -2457,7 +2458,7 @@ function renderSurgerySafetyForm(
     <div style={{ pageBreakInside: 'avoid', breakInside: 'avoid' }}>
       {basicSection && (
         <div className="mb-5">
-          <div className="font-bold text-slate-800 mb-2 pb-1 border-b border-slate-300" style={{ fontSize: '15px' }}>
+          <div className="font-bold text-slate-800 mb-2" style={{ fontSize: '15px' }}>
             {basicSection.name}
           </div>
           <div className="grid grid-cols-2 gap-x-6 gap-y-2">
@@ -2476,7 +2477,7 @@ function renderSurgerySafetyForm(
                       value={String(formData[field.key] || '')}
                       onChange={(e) => updateField(field.key, e.target.value)}
                       placeholder={field.placeholder || '请输入'}
-                      className="flex-1 ml-2 min-h-[60px] text-sm border-0 border-b border-slate-400 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500 resize-y"
+                      className="flex-1 ml-2 min-h-[60px] text-sm border-0 rounded-none px-1 bg-transparent focus-visible:ring-0 resize-y"
                       style={{ fontFamily: '"SimSun", "宋体", serif' }}
                     />
                   ) : field.type === 'surgery' ? (
@@ -2515,8 +2516,8 @@ function renderSurgerySafetyForm(
                       onValueChange={(v) => updateField(field.key, v)}
                     >
                       <SelectTrigger
-                        className="flex-1 ml-2 h-7 text-sm border-0 border-b border-slate-400 rounded-none px-1 bg-transparent focus:ring-0"
-                        style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                        className="flex-1 ml-2 h-7 text-sm border-0 rounded-none px-1 bg-transparent focus:ring-0"
+                        style={{ fontFamily: '"SimSun", "宋体", serif', paddingRight: '28px' }}
                       >
                         <SelectValue placeholder="请选择" />
                       </SelectTrigger>
@@ -2534,7 +2535,7 @@ function renderSurgerySafetyForm(
                         <PopoverTrigger asChild>
                           <button
                             type="button"
-                            className={`flex-1 h-7 text-sm text-left px-1 bg-transparent border-0 border-b border-slate-400 focus:outline-none focus:border-blue-500 hover:border-slate-500 transition-colors ${!formData[field.key] ? 'text-slate-400' : 'text-slate-800'}`}
+                            className={`flex-1 h-7 text-sm text-left px-1 bg-transparent border-0 focus:outline-none focus:border-blue-500 hover:border-slate-500 transition-colors ${!formData[field.key] ? 'text-slate-400' : 'text-slate-800'}`}
                             style={{ fontFamily: '"SimSun", "宋体", serif', minWidth: 0 }}
                           >
                             {splitDateTime(String(formData[field.key] || '')).date || '请选择日期'}
@@ -2565,7 +2566,7 @@ function renderSurgerySafetyForm(
                             updateField(field.key, `${formatDate(new Date())} ${e.target.value}`);
                           }
                         }}
-                        className="w-16 h-7 text-sm px-1 bg-transparent border-0 border-b border-slate-400 focus:outline-none focus:border-blue-500 hover:border-slate-500 transition-colors text-slate-700 flex-shrink-0"
+                        className="w-16 h-7 text-sm px-1 bg-transparent border-0 focus:outline-none focus:border-blue-500 hover:border-slate-500 transition-colors text-slate-700 flex-shrink-0"
                         style={{ fontFamily: '"SimSun", "宋体", serif' }}
                       />
                     </div>
@@ -2575,7 +2576,7 @@ function renderSurgerySafetyForm(
                       value={formData[field.key] || ''}
                       onChange={(e) => updateField(field.key, e.target.value)}
                       placeholder={field.placeholder || '请输入'}
-                      className="flex-1 ml-2 h-7 text-sm border-0 border-b border-slate-400 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500"
+                      className="flex-1 ml-2 h-7 text-sm border-0 rounded-none px-1 bg-transparent focus-visible:ring-0"
                       style={{ fontFamily: '"SimSun", "宋体", serif' }}
                     />
                   )}
@@ -2587,7 +2588,7 @@ function renderSurgerySafetyForm(
       )}
 
       <div className="mb-5">
-        <div className="font-bold text-slate-800 mb-2 pb-1 border-b border-slate-300" style={{ fontSize: '15px' }}>
+        <div className="font-bold text-slate-800 mb-2" style={{ fontSize: '15px' }}>
           三次安全核查
         </div>
         <div className="grid grid-cols-3 gap-3">
@@ -2599,16 +2600,16 @@ function renderSurgerySafetyForm(
 
       {signSection && (
         <div className="mb-5">
-          <div className="font-bold text-slate-800 mb-2 pb-1 border-b border-slate-300" style={{ fontSize: '15px' }}>
+          <div className="font-bold text-slate-800 mb-2" style={{ fontSize: '15px' }}>
             {signSection.name}
           </div>
           <table className="w-full text-sm border-collapse">
             <thead>
               <tr>
-                <th className="py-2 px-2 text-xs font-medium text-slate-700 w-[18%] text-center border-b-2 border-slate-400">签名人员</th>
-                <th className="py-2 px-2 text-xs font-medium text-blue-700 text-center border-b-2 border-blue-400">麻醉实施前</th>
-                <th className="py-2 px-2 text-xs font-medium text-amber-700 text-center border-b-2 border-amber-400">切皮前</th>
-                <th className="py-2 px-2 text-xs font-medium text-green-700 text-center border-b-2 border-green-400">离室前</th>
+                <th className="py-2 px-2 text-xs font-medium text-slate-700 w-[18%] text-center">签名人员</th>
+                <th className="py-2 px-2 text-xs font-medium text-blue-700 text-center">麻醉实施前</th>
+                <th className="py-2 px-2 text-xs font-medium text-amber-700 text-center">切皮前</th>
+                <th className="py-2 px-2 text-xs font-medium text-green-700 text-center">离室前</th>
               </tr>
             </thead>
             <tbody>
@@ -2617,7 +2618,7 @@ function renderSurgerySafetyForm(
                 { label: '麻醉医师', keys: ['preanesthAnesthSign', 'preincisionAnesthSign', 'leaveroomAnesthSign'] },
                 { label: '巡回护士', keys: ['preanesthNurseSign', 'preincisionNurseSign', 'leaveroomNurseSign'] },
               ].map((row) => (
-                <tr key={row.label} className="border-b border-slate-200 last:border-0">
+                <tr key={row.label} className="last:border-0">
                   <td className="py-2 px-2 text-xs text-slate-700 font-medium text-center">
                     {row.label}
                   </td>
@@ -2627,7 +2628,7 @@ function renderSurgerySafetyForm(
                         value={formData[key] || ''}
                         onChange={(e) => updateField(key, e.target.value)}
                         placeholder="签名"
-                        className="h-8 text-sm border-0 border-b border-slate-300 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500 text-center"
+                        className="h-8 text-sm border-0 rounded-none px-1 bg-transparent focus-visible:ring-0 text-center"
                         style={{ fontFamily: '"SimSun", "宋体", serif' }}
                       />
                     </td>
@@ -2666,7 +2667,7 @@ function buildPatientInfoRowHtml(opts: PatientInfoRowOptions): string {
   } = opts;
   const dash = '—';
   const item = (label: string, value: string, minW: string): string =>
-    `<span style="display:flex;align-items:center;white-space:nowrap;flex:0 0 auto;">${label}：<span style="display:inline-block;min-width:${minW};border-bottom:1px solid #94a3b8;padding:0 2px;line-height:1.4;text-align:center;">${value || dash}</span></span>`;
+    `<span style="display:flex;align-items:center;white-space:nowrap;flex:0 0 auto;">${label}：<span style="display:inline-block;min-width:${minW};padding:0 2px;line-height:1.4;text-align:left;">${value || dash}</span></span>`;
   const gap = '<span style="margin:0 2px;flex:0 0 auto;">　</span>';
   return `
     <div style="margin-top:8px;width:100%;max-width:100%;overflow:hidden;padding:0 2px;box-sizing:border-box;">
@@ -2792,7 +2793,6 @@ function buildViewDocumentHtml(
     }
     .form-value {
       flex: 1;
-      border-bottom: 1px solid #000;
       margin: 0 4px 0 6px;
       min-height: 26px;
       line-height: 26px;
@@ -2806,16 +2806,13 @@ function buildViewDocumentHtml(
     }
     .form-value:empty::after { content: ''; }
     .form-row.full .form-value {
-      border-bottom: 1px solid #000;
-      border-top: none;
-      border-left: none;
-      border-right: none;
       padding: 4px 2px 8px;
       background: #fff;
       min-height: 60px;
       line-height: 1.8;
       white-space: pre-wrap;
       display: block;
+      text-indent: 2em;
     }
     .grid-row { display: grid; gap: 16px 24px; }
     .grid-2 { grid-template-columns: 1fr 1fr; }
@@ -3150,6 +3147,9 @@ function buildPrintSections(
 
   return sections
     .map((section, si) => {
+      const isBasicInfo =
+        section.name === '基本信息' || section.name === '患者基本信息' || section.name === '患者信息';
+      if (isBasicInfo && template.id !== 9) return '';
       const rows = section.fields
         .filter((f) => !isSignField(f))
         .map((field) => {
@@ -3192,7 +3192,7 @@ function buildPrintSections(
       }
 
       const isFirstSameName = si === 0 && section.name === template.name;
-      const firstSectionPatientHtml = si === 0 && section.name === '基本信息' ? patientInfoHtml : '';
+      const firstSectionPatientHtml = si === 0 && section.name === '基本信息' && template.id === 9 ? patientInfoHtml : '';
       const secIdx = getVisibleSecIndex(si);
       const secPrefix = isFirstSameName ? '' : `${numToCn(secIdx)}、`;
       return `

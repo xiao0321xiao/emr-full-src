@@ -161,6 +161,20 @@ export interface ClinicAssessmentResult {
   createdAt: string;
 }
 
+export interface SearchAssessmentsParams {
+  userName?: string;
+  scaleKey?: string;
+  page?: number;
+  pageSize?: number;
+}
+
+export interface SearchAssessmentsResponse {
+  items: AssessmentRecord[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
 export interface AdminListAssessmentsParams {
   page: number;
   pageSize: number;

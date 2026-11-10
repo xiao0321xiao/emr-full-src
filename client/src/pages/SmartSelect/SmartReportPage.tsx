@@ -967,6 +967,7 @@ const SmartReportPage: React.FC = () => {
 
         {/* 签名区 */}
         <div
+          className="signature-block"
           style={{
             marginTop: '48px',
             paddingBottom: '24px',
@@ -1046,6 +1047,10 @@ const SmartReportPage: React.FC = () => {
             padding: 0 !important;
           }
           .report-scale-card {
+            page-break-inside: auto;
+            break-inside: auto;
+          }
+          .signature-block {
             page-break-inside: avoid;
             break-inside: avoid;
           }
