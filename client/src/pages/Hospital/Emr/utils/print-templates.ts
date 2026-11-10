@@ -1982,6 +1982,18 @@ export function buildMultiDocPrintHtml(opts: BuildMultiDocOptions): string {
   .emr-bilingual-title {
     page-break-after: avoid !important;
     break-after: avoid !important;
+    text-align: center !important;
+  }
+  .emr-bilingual-title-cn {
+    color: #000 !important;
+    white-space: nowrap !important;
+  }
+  .emr-bilingual-title-en {
+    color: #000 !important;
+    white-space: nowrap !important;
+    letter-spacing: -0.02em !important;
+    font-weight: 400 !important;
+    font-style: normal !important;
   }
 
   /* ===== 打印清理：隐藏装饰横线、花括号、图标、单选圆圈等 ===== */

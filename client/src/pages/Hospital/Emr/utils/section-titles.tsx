@@ -680,20 +680,15 @@ export const EMR_SECTION_TITLE_CSS = `
   .emr-bilingual-title {
     text-align: center;
   }
-  .emr-bilingual-title.level-3,
-  .emr-bilingual-title.level-4,
-  .emr-bilingual-title.level-5 {
-    text-align: left;
-  }
   .emr-bilingual-title-cn {
-    color: #1a202c;
+    color: #000;
     white-space: nowrap;
   }
   .emr-bilingual-title-en {
-    color: inherit;
+    color: #000;
     white-space: nowrap;
     font-style: normal !important;
-    text-transform: uppercase;
+    letter-spacing: -0.02em;
     font-weight: 400;
   }
   .emr-paragraph {
