@@ -520,9 +520,10 @@ const ReportPage: React.FC = () => {
     try {
       await exportWord(scale, record, profile.name);
       toast.success('Word文档已导出');
-    } catch (err) {
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
       logger.error('导出Word失败', err);
-      toast.error('导出Word失败，请重试');
+      toast.error(`导出Word失败：${msg}`);
     } finally {
       setExporting(null);
     }

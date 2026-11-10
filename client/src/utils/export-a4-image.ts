@@ -1,5 +1,6 @@
 import { toPng } from 'html-to-image';
 import { logger } from '@lark-apaas/client-toolkit/logger';
+import { toast } from 'sonner';
 
 const PAGE_WIDTH_MM = 210;
 const PAGE_HEIGHT_MM = 297;
@@ -1094,6 +1095,7 @@ export async function exportA4PagedImages(
   };
 
   try {
+    window.scrollTo(0, 0);
     overlay.appendChild(node);
 
     // 统一设置 A4 宽度 + 强制可见
@@ -1194,7 +1196,7 @@ export async function exportA4PagedImages(
 
     // 把所有页面放进离屏容器（设置 A4 高度，保证比例一致）
     const pageStage = document.createElement('div');
-    pageStage.style.cssText = 'position:fixed;left:-99999px;top:0;display:flex;flex-direction:column;gap:20px;background:#fff;';
+    pageStage.style.cssText = 'position:fixed;left:-99999px;top:0;width:auto;height:auto;display:flex;flex-direction:column;gap:20px;background:#fff;visibility:visible;opacity:1;';
     for (const page of pages) {
       page.style.height = `${PAGE_HEIGHT_MM}mm`;
       pageStage.appendChild(page);
@@ -1223,6 +1225,11 @@ export async function exportA4PagedImages(
 
     setProgress('导出完成');
     await new Promise<void>((resolve) => setTimeout(resolve, 300));
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : String(err);
+    logger.error('导出图片失败', err);
+    toast.error(`导出图片失败：${msg}`);
+    throw err;
   } finally {
     restore();
   }
@@ -1237,7 +1244,7 @@ export function exportSelectorAsImage(
     logger.warn('导出图片：未找到元素', selector);
     return;
   }
-  exportA4PagedImages(node, options).catch((err: unknown) => {
-    logger.error('导出图片失败', err);
+  exportA4PagedImages(node, options).catch(() => {
+    // 错误已在 exportA4PagedImages 内部 toast，这里只兜底
   });
 }

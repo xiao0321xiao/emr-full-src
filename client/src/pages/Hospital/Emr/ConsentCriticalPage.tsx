@@ -289,7 +289,7 @@ export default function ConsentCriticalPage() {
     };
     exportXiangyaImage(buildPrintHtml(emptyData), '病危病重通知书-模板')
       .then(() => toast.success('模板导出成功'))
-      .catch(() => toast.error('导出失败'));
+      .catch(() => { // 错误已由 exportA4PagedImages 统一 toast });
   };
 
   const handleExportImage = () => {

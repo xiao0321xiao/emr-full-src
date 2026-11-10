@@ -1933,7 +1933,6 @@ export default function ClinicWorkstationPage() {
         exportA4PagedImages(exportContainer, {
           fileName: '门诊病历-空白模板',
         })
-          .catch(() => {})
           .finally(() => {
             document.body.removeChild(exportContainer);
             setExporting(false);

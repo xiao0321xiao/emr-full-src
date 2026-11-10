@@ -1080,7 +1080,7 @@ ${autoPrint ? `<script>
       container.style.position = 'fixed';
       container.style.left = '-99999px';
       container.style.top = '0';
-      container.style.visibility = 'hidden';
+      container.style.opacity = '1';
       container.style.pointerEvents = 'none';
       container.style.zIndex = '-1';
 
@@ -1093,7 +1093,7 @@ ${autoPrint ? `<script>
       }
     } catch (e) {
       logger.error('手术申请单导出图片失败', e);
-      toast.error('导出图片失败，请稍后重试');
+      // 错误已由 exportA4PagedImages 统一 toast
     }
   };
 
@@ -1145,7 +1145,7 @@ ${autoPrint ? `<script>
       container.style.position = 'fixed';
       container.style.left = '-99999px';
       container.style.top = '0';
-      container.style.visibility = 'hidden';
+      container.style.opacity = '1';
       container.style.pointerEvents = 'none';
       container.style.zIndex = '-1';
 
@@ -1158,7 +1158,7 @@ ${autoPrint ? `<script>
       }
     } catch (e) {
       logger.error('手术申请单导出模板失败', e);
-      toast.error('导出模板失败，请稍后重试');
+      // 错误已由 exportA4PagedImages 统一 toast
     }
   };
 
