@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { formatAge } from '@shared/utils/age';
 import ListLoader from '@client/src/components/ListLoader';
 import { toast } from 'sonner';
 import * as api from '@client/src/api';
@@ -24,7 +25,7 @@ import {
 } from '@client/src/data/drugs';
 import type { ExamItem } from '@client/src/data/exam-items';
 import { enrichDiagnosisText } from '@client/src/data/icd-search';
-import { Pill, Stethoscope, Heart, Sparkles, X, Syringe, AlertTriangle, CheckCircle2, Clock, DollarSign, Zap, ClipboardList, Printer, Image as ImageIcon, Eye, FileText, X as XIcon } from 'lucide-react';
+import { Pill, Stethoscope, Heart, Sparkles, X, Syringe, AlertTriangle, CheckCircle2, Clock, DollarSign, Zap, ClipboardList, Printer, Eye, FileText, X as XIcon } from 'lucide-react';
 import { SurgeryPicker } from '@client/src/components/SurgeryPicker';
 import type { SurgeryEntry } from '@client/src/data/surgery-loader';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
@@ -912,13 +913,13 @@ export default function OrdersPage() {
       </div>
     </div>
     <div class="print-patient-info">
-      <div>姓名：${escapeHtml(patient?.patientName || '-')}　性别：${escapeHtml(patient?.gender || '-')}　年龄：${escapeHtml(patient?.age || '-')}岁</div>
+      <div>姓名：${escapeHtml(patient?.patientName || '-')}　性别：${escapeHtml(patient?.gender || '-')}　年龄：${escapeHtml(formatAge(patient?.age))}</div>
       <div>科别：${escapeHtml(patient?.currentDeptName || '-')}　床号：${escapeHtml(patient?.bedNo || '-')}　住院号：${escapeHtml(patient?.inpatientNo || '-')}</div>
     </div>
   </div>
   <h1 class="print-title">住院医嘱单</h1>
   <div class="print-patient-bar">
-    <span>姓名：${escapeHtml(patient?.patientName || '-')}　性别：${escapeHtml(patient?.gender || '-')}　年龄：${escapeHtml(patient?.age || '-')}岁　科别：${escapeHtml(patient?.currentDeptName || '-')}　病区：${escapeHtml(patient?.ward || '-')}　床号：${escapeHtml(patient?.bedNo || '-')}　住院号：${escapeHtml(patient?.inpatientNo || '-')}　诊断：${escapeHtml(patient?.diagnosis || '-')}</span>
+    <span>姓名：${escapeHtml(patient?.patientName || '-')}　性别：${escapeHtml(patient?.gender || '-')}　年龄：${escapeHtml(formatAge(patient?.age))}　科别：${escapeHtml(patient?.currentDeptName || '-')}　病区：${escapeHtml(patient?.ward || '-')}　床号：${escapeHtml(patient?.bedNo || '-')}　住院号：${escapeHtml(patient?.inpatientNo || '-')}　诊断：${escapeHtml(patient?.diagnosis || '-')}</span>
   </div>
 
   <div class="print-subtitle">长期医嘱</div>
@@ -995,41 +996,7 @@ export default function OrdersPage() {
     };
   };
 
-  const handleExportImage = () => {
-    const html = buildPrintHtml();
-    const iframe = document.createElement('iframe');
-    iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
-    document.body.appendChild(iframe);
 
-    const doc = iframe.contentDocument;
-    if (!doc) {
-      document.body.removeChild(iframe);
-      return;
-    }
-    doc.open();
-    doc.write(html);
-    doc.close();
-
-    const doExport = () => {
-      if (!iframe.contentDocument || !iframe.contentDocument.body) return;
-      const body = iframe.contentDocument.body;
-      import('@client/src/utils/export-a4-image')
-        .then(({ exportA4PagedImages }) => {
-          return exportA4PagedImages(body, {
-            fileName: '住院医嘱单',
-          });
-        })
-        .then(() => { document.body.removeChild(iframe); })
-        .catch(() => { document.body.removeChild(iframe); });
-    };
-
-    iframe.onload = () => {
-      setTimeout(doExport, 300);
-    };
-    setTimeout(() => {
-      if (iframe.contentDocument?.body) doExport();
-    }, 1000);
-  };
 
   if (patientsLoading) {
     return (
@@ -1108,13 +1075,6 @@ export default function OrdersPage() {
                     title="打印"
                   >
                     <Printer size={12} />打印
-                  </button>
-                  <button
-                    onClick={handleExportImage}
-                    className="px-2.5 py-1 text-xs rounded bg-slate-600 text-slate-200 hover:bg-slate-500 transition-colors inline-flex items-center gap-1"
-                    title="导出图片"
-                  >
-                    <ImageIcon size={12} />导出
                   </button>
                   <span className="w-px h-4 bg-slate-500 mx-1"></span>
                    <button
@@ -1911,12 +1871,6 @@ export default function OrdersPage() {
                   className="px-3 py-1.5 text-xs rounded border border-slate-300 text-slate-700 hover:bg-slate-100 inline-flex items-center gap-1"
                 >
                   <Printer size={14} />打印
-                </button>
-                <button
-                  onClick={handleExportImage}
-                  className="px-3 py-1.5 text-xs rounded border border-slate-300 text-slate-700 hover:bg-slate-100 inline-flex items-center gap-1"
-                >
-                  <ImageIcon size={14} />导出图片
                 </button>
                 <button
                   onClick={() => setViewMode(false)}

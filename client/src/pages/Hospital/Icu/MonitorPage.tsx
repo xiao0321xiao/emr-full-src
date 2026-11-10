@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { formatAge } from '@shared/utils/age';
 import {
   Activity,
   Heart,
@@ -264,7 +265,7 @@ export default function MonitorPage() {
                     </div>
                     <div>
                       <div className="text-xs font-medium text-slate-800">{p.name}</div>
-                      <div className="text-[10px] text-slate-500">{p.no} · {p.age}岁</div>
+                      <div className="text-[10px] text-slate-500">{p.no} · {formatAge(p.age)}</div>
                     </div>
                   </div>
                   <div className="text-[11px] text-slate-500 truncate">{p.diagnosis || '暂无诊断'}</div>
@@ -287,7 +288,7 @@ export default function MonitorPage() {
                 <div>
                   <div className="font-bold text-slate-800">{selectedPatientInfo.name}</div>
                   <div className="text-xs text-slate-500">
-                    {selectedPatientInfo.no} · {selectedPatientInfo.age}岁 · {selectedPatientInfo.diagnosis || '暂无诊断'}
+                    {selectedPatientInfo.no} · {formatAge(selectedPatientInfo.age)} · {selectedPatientInfo.diagnosis || '暂无诊断'}
                   </div>
                 </div>
               </div>

@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
+import { formatAge } from '@shared/utils/age';
 import { useNavigate } from 'react-router-dom';
 import { formatPatientLine, getPatientNoLabel, deriveWardFromDept } from '@client/src/utils/patient-info';
 import { toast } from 'sonner';
@@ -595,7 +596,7 @@ export function buildCourseRecordHtml(params: BuildCourseRecordHtmlParams): stri
   const patientNo = patient?.patientNo || '';
   const patientNoLabel = getPatientNoLabel(patientNo);
 
-  const patientLineLeft = `姓名：${patientName || '＿＿＿'}　性别：${patientGender || '＿＿＿'}　年龄：${patientAge ? `${patientAge}岁` : '＿＿＿'}`;
+  const patientLineLeft = `姓名：${patientName || '＿＿＿'}　性别：${patientGender || '＿＿＿'}　年龄：${formatAge(patientAge)}`;
   const patientLineRight = `病区：${ward || '＿＿＿'}　床号：${bedNo || '＿＿＿'}　${patientNoLabel}：${patientNo || '＿＿＿'}`;
 
   const notesHtml =

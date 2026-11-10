@@ -1,4 +1,5 @@
 import React from 'react';
+import { formatAge } from '@shared/utils/age';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { Image } from '@client/src/components/ui/image';
 import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentHeader';
@@ -267,7 +268,7 @@ export const PacuPrint: React.FC<PacuPrintProps> = ({ data, className = '' }) =>
               <th style={labelStyle}>性别</th>
               <td style={valueStyle}>{data.gender || DASH}</td>
               <th style={labelStyle}>年龄</th>
-              <td style={valueStyle}>{data.age || DASH}岁</td>
+              <td style={valueStyle}>{formatAge(data.age)}</td>
               <th style={labelStyle}>科室</th>
               <td style={valueStyle}>{get(data.dept)}</td>
             </tr>

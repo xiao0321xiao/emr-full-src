@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { formatAge } from '@shared/utils/age';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import { ErrorBoundary } from 'react-error-boundary';
 import { logger } from '@lark-apaas/client-toolkit/logger';
@@ -10,14 +11,11 @@ import type { GetAssessmentResponse } from '@shared/api.interface';
 import { toast } from 'sonner';
 import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
-import { formatAge } from '@client/src/utils/format-age';
 import {
   ArrowLeft,
   Printer,
-  Image as ImageIcon,
   FileText,
   Trash2,
-  Loader2,
   AlertTriangle,
   Eye,
   X,
@@ -33,7 +31,6 @@ const AdminReportPage: React.FC = () => {
   const [error, setError] = useState('');
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [exporting, setExporting] = useState<'image' | null>(null);
   const [viewMode, setViewMode] = useState(false);
   const [signDoctorName, setSignDoctorName] = useState<string | null>('乐可');
   const [signDate, setSignDate] = useState<string>('');
@@ -328,7 +325,7 @@ const AdminReportPage: React.FC = () => {
         </div>
         <div class="rpt-info-item">
           <div class="rpt-info-label">年龄</div>
-          <div class="rpt-info-value">${escapeHtml(record.age ? record.age + '岁' : '-')}</div>
+          <div class="rpt-info-value">${escapeHtml(formatAge(record.age))}</div>
         </div>
       </div>
     </div>
@@ -396,54 +393,6 @@ const AdminReportPage: React.FC = () => {
       setTimeout(() => { printWindow.print(); }, 200);
     };
   };
-
-  const handleExportImage = async () => {
-    if (!record || !scale) return;
-    setExporting('image');
-    try {
-      const html = buildPrintHtml();
-      const iframe = document.createElement('iframe');
-      iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
-      document.body.appendChild(iframe);
-
-      const doc = iframe.contentDocument;
-      if (!doc) {
-        document.body.removeChild(iframe);
-        throw new Error('无法创建导出容器');
-      }
-      doc.open();
-      doc.write(html);
-      doc.close();
-
-      await new Promise<void>((resolve, reject) => {
-        const doExport = (): void => {
-          if (!iframe.contentDocument?.body) { reject(new Error('导出内容加载失败')); return; }
-          const body = iframe.contentDocument.body;
-          import('@client/src/utils/export-a4-image')
-            .then(({ exportA4PagedImages }) => {
-              return exportA4PagedImages(body, {
-                fileName: `${scale?.name || '心理测评报告'}_${record?.isAnonymous ? '匿名' : record?.userName || '报告'}`,
-              });
-            })
-            .then(() => { resolve(); })
-            .catch((err: unknown) => { reject(err); });
-        };
-        iframe.onload = () => { setTimeout(doExport, 300); };
-        setTimeout(() => { if (iframe.contentDocument?.body) doExport(); }, 1000);
-      });
-
-      document.body.removeChild(iframe);
-      toast.success('图片已导出');
-    } catch (err: unknown) {
-      logger.error('导出图片失败', err);
-      const msg = err instanceof Error ? err.message : '导出图片失败，请重试';
-      toast.error(msg);
-    } finally {
-      setExporting(null);
-    }
-  };
-
-  // 导出图片走 buildPrintHtml + iframe
 
   const handleDelete = async () => {
     if (!id) return;
@@ -618,19 +567,6 @@ const AdminReportPage: React.FC = () => {
                >
                  <Printer className="w-4 h-4" />
                  打印
-               </button>
-               <button
-                 onClick={handleExportImage}
-                 disabled={exporting !== null}
-                 className="flex items-center gap-2 px-5 py-2.5 text-[14px] text-white rounded-lg disabled:opacity-50 transition-all hover:opacity-90"
-                 style={{ backgroundColor: '#3182ce' }}
-               >
-                 {exporting === 'image' ? (
-                   <Loader2 className="w-4 h-4 animate-spin" />
-                 ) : (
-                   <ImageIcon className="w-4 h-4" />
-                 )}
-                 导出图片
                </button>
                <button
                  onClick={() => setShowDeleteConfirm(true)}

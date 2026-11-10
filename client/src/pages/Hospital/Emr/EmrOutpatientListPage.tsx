@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { formatAge } from '@shared/utils/age';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
@@ -395,7 +396,7 @@ export default function EmrOutpatientListPage() {
                   <TableCell className="font-mono text-sm text-slate-600">{row.recordNo || row.id}</TableCell>
                   <TableCell className="font-medium text-slate-800">{row.patientName}</TableCell>
                   <TableCell>{row.gender}</TableCell>
-                  <TableCell>{row.age}岁</TableCell>
+                  <TableCell>{formatAge(row.age)}</TableCell>
                   <TableCell>{row.department}</TableCell>
                   <TableCell className="text-sm text-slate-600">
                     <div className="flex flex-col gap-1">

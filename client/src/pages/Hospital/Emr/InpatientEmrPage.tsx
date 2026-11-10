@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { formatAge } from '@shared/utils/age';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { getPatientNoLabel } from '@client/src/utils/patient-info';
 import { toast } from 'sonner';
@@ -316,7 +317,7 @@ export default function InpatientEmrPage() {
                   <Badge variant="outline" className="text-xs ml-auto">{patient.bedNo}床</Badge>
                 </div>
                 <div className="text-xs text-slate-500 ml-9">
-                  {patient.gender} · {patient.age}岁 · {patient.dept}
+                  {patient.gender} · {formatAge(patient.age)} · {patient.dept}
                 </div>
                 <div className="text-xs text-slate-400 ml-9 mt-1 truncate">
                   {patient.diagnosis}
@@ -342,7 +343,7 @@ export default function InpatientEmrPage() {
                     <div className="font-bold text-slate-800">
                       {selectedPatient.name}
                       <span className="text-sm font-normal text-slate-500 ml-2">
-                        {selectedPatient.gender} · {selectedPatient.age}岁
+                        {selectedPatient.gender} · {formatAge(selectedPatient.age)}岁
                       </span>
                     </div>
                     <div className="text-sm text-slate-500 flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -410,7 +411,7 @@ export default function InpatientEmrPage() {
                 </div>
                 {selectedPatient && (
                   <div className="text-right text-xs text-slate-600">
-                    <div>姓名：{selectedPatient.name} &nbsp; 性别：{selectedPatient.gender} &nbsp; 年龄：{selectedPatient.age}岁</div>
+                    <div>姓名：{selectedPatient.name} &nbsp; 性别：{selectedPatient.gender} &nbsp; 年龄：{formatAge(selectedPatient.age)}</div>
                     <div>科室：{selectedPatient.dept} &nbsp; 病区：{selectedPatient.ward} &nbsp; 床号：{selectedPatient.bedNo}</div>
                     <div>{getPatientNoLabel(selectedPatient.patientId)}：{selectedPatient.patientId} &nbsp; 入院日期：{selectedPatient.admitDate}</div>
                   </div>

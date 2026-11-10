@@ -15,8 +15,6 @@ import {
   AlertCircle,
   Printer,
   Trash2,
-  Download,
-  Image as ImageIcon,
   Eye,
   X,
   Pencil,
@@ -63,9 +61,9 @@ import { Button } from '@client/src/components/ui/button';
 import { Label } from '@client/src/components/ui/label';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { stripIcdCodeFromText } from '@client/src/utils/icd-diagnosis-map';
+import { formatAge } from '@shared/utils/age';
 import { getDiagnosisWithIcdDisplay } from '@client/src/data/clinic';
 import { generateWardName } from '@client/src/utils/ward-name';
-import { exportHospitalCertificateToDocx } from '@client/src/utils/export-hospital-certificate-docx';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import stampImg from '@client/src/assets/hospital-stamp.gif';
 import { Image } from '@client/src/components/ui/image';
@@ -1436,7 +1434,7 @@ export default function AdmissionPage() {
       <span class="hc-underline" style="width:120px;">${cert.patientGender || '&amp;nbsp;'}</span>
       <span class="hc-space"></span>
       <span class="hc-label">年龄：</span>
-      <span class="hc-underline" style="width:140px;">${cert.patientAge ? cert.patientAge + '岁' : '&amp;nbsp;'}</span>
+      <span class="hc-underline" style="width:140px;">${formatAge(cert.patientAge)}</span>
     </div>
 
     <div class="hc-row">
@@ -1535,80 +1533,6 @@ export default function AdmissionPage() {
     printWin.document.open();
     printWin.document.write(buildPrintHtml());
     printWin.document.close();
-  };
-
-  const handleExportCertImage = (): void => {
-    if (!printCertData) return;
-    const html = buildPrintHtml();
-    const iframe = document.createElement('iframe');
-    iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
-    document.body.appendChild(iframe);
-
-    const doc = iframe.contentDocument;
-    if (!doc) {
-      document.body.removeChild(iframe);
-      return;
-    }
-    doc.open();
-    doc.write(html);
-    doc.close();
-
-    const doExport = () => {
-      if (!iframe.contentDocument || !iframe.contentDocument.body) return;
-      const body = iframe.contentDocument.body;
-      const regNo = printCertData?.registrationNo || '';
-      const fileName = regNo ? `住院证_${regNo}` : '住院证';
-      import('@client/src/utils/export-a4-image')
-        .then(({ exportA4PagedImages }) => exportA4PagedImages(body, { fileName }))
-        .then(() => { document.body.removeChild(iframe); })
-        .catch(() => { document.body.removeChild(iframe); });
-    };
-
-    iframe.onload = () => { setTimeout(doExport, 300); };
-    setTimeout(() => {
-      if (iframe.contentDocument?.body) doExport();
-    }, 1000);
-  };
-
-  const handleExportCertFromList = async (cert: AdmissionCertificate): Promise<void> => {
-    try {
-      const printData: HospitalCertificate = {
-        id: cert.id,
-        patientName: cert.patientName,
-        patientGender: cert.gender,
-        patientAge: String(cert.age),
-        preliminaryDiagnosis: cert.diagnosis,
-        appointmentDepartment: cert.targetDepartment,
-        appointmentWard: '',
-        outpatientDate: cert.admissionDate,
-        applyDepartment: cert.targetDepartment,
-        prescribingDoctorName: cert.doctorName,
-        prescribingDoctorId: cert.doctorId,
-        registrationNo: `ZZ${cert.id.slice(-8).toUpperCase()}`,
-        createdAt: cert.createdAt,
-        updatedAt: cert.createdAt,
-        condition: 'normal',
-        isDaycare: false,
-        depositAmount: 0,
-      };
-      const HospitalCertificatePrintMod = await import('@client/src/components/HospitalCertificatePrint');
-      const { renderToStaticMarkup } = await import('react-dom/server');
-      const html = renderToStaticMarkup(<HospitalCertificatePrintMod.default data={printData} embedded />);
-      const container = document.createElement('div');
-      container.setAttribute('data-no-export-padding', '');
-      container.style.cssText = 'position:absolute;left:-9999px;top:0;width:210mm;padding:18mm 20mm;box-sizing:border-box;background:#fff;';
-      container.innerHTML = html;
-      document.body.appendChild(container);
-      try {
-        const { exportA4PagedImages } = await import('@client/src/utils/export-a4-image');
-        await exportA4PagedImages(container, { fileName: '住院证' });
-      } finally {
-        if (container.parentNode) container.parentNode.removeChild(container);
-      }
-    } catch (err: unknown) {
-      logger.error('导出住院证图片失败', err);
-      toast.error('导出图片失败');
-    }
   };
 
   /**
@@ -1999,7 +1923,7 @@ export default function AdmissionPage() {
                           {req.gender || '-'}
                         </td>
                         <td className="px-3 py-2 text-slate-600">
-                          {req.age ? `${req.age} 岁` : '-'}
+                          {formatAge(req.age)}
                         </td>
                         <td className="px-3 py-2 text-slate-600">
                           {req.toDepartment || '-'}
@@ -2047,7 +1971,7 @@ export default function AdmissionPage() {
                           {cert.gender}
                         </td>
                         <td className="px-3 py-2 text-slate-600">
-                          {cert.age} 岁
+                          {formatAge(cert.age)}
                         </td>
                         <td className="px-3 py-2 text-slate-600">
                           {cert.targetDepartment}
@@ -2077,17 +2001,9 @@ export default function AdmissionPage() {
                                  type="button"
                                  className="px-3 py-1 bg-white border border-slate-300 text-slate-600 text-xs font-medium rounded hover:bg-slate-50 transition-colors flex items-center gap-1"
                                  onClick={() => handlePrintCertificate(cert)}
-                               >
+                                >
                                  <Printer size={12} />
                                  打印
-                               </button>
-                               <button
-                                 type="button"
-                                 className="px-3 py-1 bg-white border border-slate-300 text-slate-600 text-xs font-medium rounded hover:bg-slate-50 transition-colors flex items-center gap-1"
-                                 onClick={() => handleExportCertFromList(cert)}
-                               >
-                                 <ImageIcon size={12} />
-                                 导出图片
                                </button>
                               <button
                                 type="button"
@@ -2116,7 +2032,7 @@ export default function AdmissionPage() {
                           {record.gender}
                         </td>
                         <td className="px-3 py-2 text-slate-600">
-                          {record.age} 岁
+                          {formatAge(record.age)}
                         </td>
                         <td className="px-3 py-2 text-slate-600">
                           来自：{record.fromDepartment}
@@ -2568,29 +2484,6 @@ export default function AdmissionPage() {
                   <Printer size={16} />
                   打印住院证
                 </button>
-                <button
-                  type="button"
-                  onClick={handleExportCertImage}
-                  className="px-4 py-2 text-sm bg-white border border-slate-300 text-slate-600 rounded hover:bg-slate-50 transition-colors flex items-center gap-1.5"
-                >
-                  <ImageIcon size={16} />
-                  导出图片
-                </button>
-               <button
-                 type="button"
-                 onClick={async () => {
-                   if (!printCertData) return;
-                   try {
-                     await exportHospitalCertificateToDocx(printCertData);
-                   } catch (e) {
-                     logger.error('导出住院证DOCX失败', e);
-                   }
-                 }}
-                 className="px-4 py-2 text-sm bg-emerald-600 text-white rounded hover:bg-emerald-700 transition-colors flex items-center gap-1.5"
-               >
-                 <Download size={16} />
-                 导出DOCX
-               </button>
            </DialogFooter>
          </DialogContent>
         </Dialog>
@@ -2614,7 +2507,7 @@ export default function AdmissionPage() {
                   <Label className="text-xs">性别 / 年龄</Label>
                   <Input
                     className="h-9 text-sm bg-slate-50"
-                    value={`${editingCert?.gender || ''} / ${editingCert?.age || ''}岁`}
+                    value={`${editingCert?.gender || ''} / ${formatAge(editingCert?.age)}`}
                     readOnly
                   />
                 </div>

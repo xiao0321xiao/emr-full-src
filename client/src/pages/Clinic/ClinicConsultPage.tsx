@@ -9,6 +9,7 @@ import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
+import { formatAge } from '@shared/utils/age';
 import { getDoctorSignature, hasDoctorSignature } from '@client/src/utils/doctor-signature';
 import { Image } from '@client/src/components/ui/image';
 import {
@@ -96,7 +97,6 @@ import {
 } from '@client/src/data/departments-extra';
 import { searchIcdGrouped, formatDiagnosisDualCode, type GroupedIcdEntry } from '@client/src/data/icd-search';
 import { getDrugDisplayName as getDrugDisplayNameMap } from '@client/src/utils/drug-name-map';
-import { formatAge } from '@client/src/utils/format-age';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 import {
@@ -802,8 +802,8 @@ const ClinicConsultPage = () => {
     const signHtml = doctorNames.length > 0
       ? doctorNames.map((name: string) => {
           const sigUrl = getSignatureByName(name, 'doctor');
-          return `<div style="display:inline-flex;flex-direction:column;align-items:center;margin-left:32px;">
-            <img src="${sigUrl}" alt="${escapeHtml(name)}签名" style="height:38px;width:auto;object-fit:contain;background:transparent;" />
+          return `<div style="display:inline-flex;flex-direction:column;align-items:center;margin-left:32px;max-width:25%;">
+            <img src="${sigUrl}" alt="${escapeHtml(name)}签名" style="max-width:100%;max-height:48px;width:auto;height:auto;object-fit:contain;display:inline-block;vertical-align:middle;background:transparent;" />
             <span style="font-size:12px;color:#475569;margin-top:2px;">${escapeHtml(name)}</span>
           </div>`;
         }).join('')
@@ -849,7 +849,7 @@ const ClinicConsultPage = () => {
       </div>
     </div>
     <div class="print-patient-info">
-      <div>姓名：${escapeHtml(record.patientName || '')} &nbsp; 性别：${escapeHtml(record.gender || '')} &nbsp; 年龄：${escapeHtml(record.age || '')}岁</div>
+      <div>姓名：${escapeHtml(record.patientName || '')} &nbsp; 性别：${escapeHtml(record.gender || '')} &nbsp; 年龄：${escapeHtml(formatAge(record.age))}</div>
       <div>科室：${escapeHtml(deptName)} &nbsp; 病历号：${escapeHtml(record.recordNo || '')}</div>
       <div>就诊日期：${escapeHtml(visitDateStr)}</div>
     </div>
@@ -862,7 +862,7 @@ const ClinicConsultPage = () => {
       <div class="print-info-grid">
         <div class="print-info-item"><span class="print-info-label">姓&#12288;&#12288;名：</span><span class="print-info-value">${escapeHtml(record.patientName || '')}</span></div>
         <div class="print-info-item"><span class="print-info-label">性&#12288;&#12288;别：</span><span class="print-info-value">${escapeHtml(record.gender || '')}</span></div>
-        <div class="print-info-item"><span class="print-info-label">年&#12288;&#12288;龄：</span><span class="print-info-value">${escapeHtml(record.age || '')}岁</span></div>
+        <div class="print-info-item"><span class="print-info-label">年&#12288;&#12288;龄：</span><span class="print-info-value">${escapeHtml(formatAge(record.age))}</span></div>
         <div class="print-info-item"><span class="print-info-label">民&#12288;&#12288;族：</span><span class="print-info-value">${escapeHtml(record.ethnicity || '-')}</span></div>
         <div class="print-info-item"><span class="print-info-label">文化程度：</span><span class="print-info-value">${escapeHtml(record.education || '-')}</span></div>
         <div class="print-info-item"><span class="print-info-label">职&#12288;&#12288;业：</span><span class="print-info-value">${escapeHtml(record.occupation || '-')}</span></div>

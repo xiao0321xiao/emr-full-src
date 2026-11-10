@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { formatAge } from '@shared/utils/age';
 import { toast } from 'sonner';
 import {
   Search,
@@ -196,7 +197,7 @@ export default function EmrSearchDepartmentPage() {
                                   <tr key={r.id} className="border-t border-slate-100">
                                     <td className="py-2 px-4 pl-10 text-slate-700">{r.patientName}</td>
                                     <td className="py-2 px-4 text-slate-600">{r.gender}</td>
-                                    <td className="py-2 px-4 text-slate-600">{r.age}岁</td>
+                                    <td className="py-2 px-4 text-slate-600">{formatAge(r.age)}</td>
                                     <td className="py-2 px-4 text-slate-600">{r.doctor}</td>
                                     <td className="py-2 px-4 text-slate-600">{r.diagnosis}</td>
                                     <td className="py-2 px-4 text-slate-500">{r.emrType}</td>

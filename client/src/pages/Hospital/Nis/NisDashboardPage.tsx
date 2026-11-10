@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { formatAge } from '@shared/utils/age';
 import {
   LayoutDashboard,
   Users,
@@ -326,7 +327,7 @@ export default function NisDashboardPage() {
                       )}
                     </div>
                     <div className="font-medium text-slate-800 text-sm">{bed.name}</div>
-                    <div className="text-xs text-slate-400">{bed.age}岁</div>
+                    <div className="text-xs text-slate-400">{formatAge(bed.age)}</div>
                     <div className="text-xs text-slate-500 mt-1 truncate" title={bed.diagnosis}>
                       {bed.diagnosis}
                     </div>

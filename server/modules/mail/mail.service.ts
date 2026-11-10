@@ -168,46 +168,152 @@ export class MailService implements OnModuleInit {
   ) {}
 
   onModuleInit(): void {
-    this.initSmtp();
+    void this.initSmtp();
     void this.seedDefaultTemplatesAndRules();
   }
 
-  private initSmtp(): void {
-    const host = process.env[ENV_SMTP_HOST];
-    const port = process.env[ENV_SMTP_PORT];
+  /**
+   * SMTP 端口回退配置表
+   * 优先 465(SSL) → 587(STARTTLS) → 994(SSL)
+   */
+  private readonly SMTP_PORT_CANDIDATES: Array<{
+    port: number;
+    secure: boolean;
+    requireTLS?: boolean;
+    label: string;
+  }> = [
+    { port: 465, secure: true, label: '465/SSL' },
+    { port: 587, secure: false, requireTLS: true, label: '587/STARTTLS' },
+    { port: 994, secure: true, label: '994/SSL' },
+  ];
+
+  private async initSmtp(): Promise<void> {
+    const host = process.env[ENV_SMTP_HOST] || 'smtp.163.com';
     const user = process.env[ENV_SMTP_USER];
     const pass = process.env[ENV_SMTP_PASS];
 
-    if (!host || !user || !pass) {
+    if (!user || !pass) {
       this.logger.warn(
-        'SMTP 环境变量未配置（SMTP_HOST/SMTP_USER/SMTP_PASS），邮件服务降级为日志模式',
+        'SMTP 环境变量未配置（SMTP_USER/SMTP_PASS），邮件服务降级为日志模式',
       );
       this.configured = false;
       return;
     }
 
-    const secure =
-      process.env[ENV_SMTP_SECURE] === 'true' || Number(port) === 465;
+    this.fromAddress = process.env[ENV_SMTP_FROM] || user;
+    this.fromName = process.env[ENV_SMTP_FROM_NAME] || '奶龙国第一人民医院';
 
-    try {
-      this.transporter = nodemailer.createTransport({
-        host,
-        port: Number(port) || 587,
-        secure,
-        auth: { user, pass },
-      });
-      this.fromAddress = process.env[ENV_SMTP_FROM] || user;
-      this.fromName = process.env[ENV_SMTP_FROM_NAME] || '乃龙国第一人民医院';
-      this.configured = true;
-      this.logger.log(`SMTP 邮件服务已配置: ${host} (from: ${this.fromAddress})`);
-    } catch (err) {
-      this.logger.error('SMTP 初始化失败，降级为日志模式', err);
-      this.configured = false;
+    const errors: string[] = [];
+
+    for (const candidate of this.SMTP_PORT_CANDIDATES) {
+      try {
+        const transporter = nodemailer.createTransport({
+          host,
+          port: candidate.port,
+          secure: candidate.secure,
+          requireTLS: candidate.requireTLS,
+          auth: { user, pass },
+          tls: {
+            servername: host,
+            rejectUnauthorized: false,
+          },
+          connectionTimeout: 10000,
+          greetingTimeout: 10000,
+          socketTimeout: 10000,
+        });
+
+        await transporter.verify();
+
+        this.transporter = transporter;
+        this.configured = true;
+        this.logger.log(
+          `SMTP 邮件服务已配置: ${host}:${candidate.port} (${candidate.label}, from: ${this.fromAddress})`,
+        );
+        return;
+      } catch (err) {
+        const errMsg = this.formatSmtpError(err);
+        const detail = `[${candidate.label}] ${errMsg}`;
+        errors.push(detail);
+        this.logger.warn(`SMTP ${candidate.label} 验证失败: ${errMsg}`);
+      }
     }
+
+    this.logger.error(
+      `SMTP 所有端口均连接失败，降级为日志模式:\n${errors.join('\n')}`,
+    );
+    this.configured = false;
+  }
+
+  /**
+   * 格式化 SMTP 错误，提取错误码和完整文案
+   */
+  private formatSmtpError(err: unknown): string {
+    if (!(err instanceof Error)) return String(err);
+    const e = err as Error & {
+      code?: string | number;
+      response?: string;
+      responseCode?: number;
+      command?: string;
+    };
+    const parts: string[] = [];
+    if (e.code) parts.push(`code=${String(e.code)}`);
+    if (e.responseCode) parts.push(`responseCode=${e.responseCode}`);
+    if (e.command) parts.push(`command=${e.command}`);
+    const msg = e.response?.trim() || e.message;
+    parts.push(msg);
+    return parts.join(' | ');
+  }
+
+  /**
+   * 确保 transporter 可用（懒初始化 / 断线重连时可扩展）
+   */
+  private ensureTransporter(): Transporter | null {
+    return this.transporter;
   }
 
   isConfigured(): boolean {
     return this.configured;
+  }
+
+  /**
+   * 发送测试邮件
+   * @param to 收件人邮箱地址
+   * @returns 发送结果：成功返回 messageId 和 response，失败返回错误详情
+   */
+  async sendTestEmail(to: string): Promise<{
+    success: boolean;
+    messageId?: string;
+    response?: string;
+    error?: string;
+  }> {
+    if (!this.configured || !this.transporter) {
+      return {
+        success: false,
+        error: 'SMTP 未配置，邮件服务当前为日志模式',
+      };
+    }
+
+    try {
+      const info = await this.transporter.sendMail({
+        from: `"${this.fromName}" <${this.fromAddress}>`,
+        to,
+        subject: '奶龙国第一人民医院 SMTP 测试',
+        text: '这是一封来自奶龙国第一人民医院邮件系统的测试邮件。',
+      });
+      this.logger.log(`测试邮件已发送: ${to} (messageId: ${info.messageId})`);
+      return {
+        success: true,
+        messageId: info.messageId,
+        response: info.response,
+      };
+    } catch (err) {
+      const errMsg = this.formatSmtpError(err);
+      this.logger.error(`测试邮件发送失败: ${to}`, err);
+      return {
+        success: false,
+        error: errMsg,
+      };
+    }
   }
 
   /**

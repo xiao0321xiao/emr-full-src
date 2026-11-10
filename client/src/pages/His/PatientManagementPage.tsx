@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { formatAge } from '@shared/utils/age';
 import { formatPatientLine, getPatientNoLabel } from '@client/src/utils/patient-info';
 import ListLoader from '@client/src/components/ListLoader';
 import {
@@ -427,7 +428,7 @@ export default function PatientManagementPage() {
                       <td className="py-3 px-3 font-medium text-slate-800">{p.name}</td>
                       <td className="py-3 px-3 text-slate-600">{p.gender || '-'}</td>
                       <td className="py-3 px-3 text-slate-600">
-                        {p.age ? `${p.age}岁` : '-'}
+                        {formatAge(p.age)}
                       </td>
                       <td className="py-3 px-3 text-slate-600">{p.phone || '-'}</td>
                       <td className="py-3 px-3 text-slate-600">{p.department || '-'}</td>

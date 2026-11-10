@@ -24,7 +24,6 @@ import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
     QrCode,
     ListChecks,
     Printer,
-    Download,
     Upload,
     RotateCcw,
     AlertTriangle,
@@ -124,9 +123,9 @@ import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 // 医院业务专用章（红色圆形）
 import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import { Image } from '@client/src/components/ui/image';
-import { exportA4PagedImages } from '@client/src/utils/export-a4-image';
 import { showConfirm } from '@lark-apaas/client-toolkit';
 import { numberToChinese } from '@client/src/utils/ward-name';
+import { formatAge } from '@shared/utils/age';
 
 interface Patient {
   id: string;
@@ -276,15 +275,6 @@ const DOSAGE_UNIT_OPTIONS = [
   'mg', 'g', 'ml', '片', '粒', '袋', '支', 'IU', '瓶', '盒',
 ];
 
-// 年龄显示：0岁或空显示为"-"
-function displayAge(age?: number | string): string {
-  if (age === undefined || age === null || age === '' || age === 0 || age === '0') {
-    return '-';
-  }
-  return `${age} 岁`;
-}
-
-// 性别显示：空显示为"-"
 function displayGender(gender?: string): string {
   if (!gender) return '-';
   return gender;
@@ -1834,49 +1824,6 @@ export default function ClinicWorkstationPage() {
     setConsultOpen(true);
   };
 
-  // ========== 导出图片：使用干净的打印HTML ==========
-  const handleExportImage = async () => {
-    if (!selectedPatient) {
-      toast.error('未选择患者，无法导出');
-      return;
-    }
-    setExporting(true);
-
-    try {
-      const iframe = document.createElement('iframe');
-      iframe.style.position = 'fixed';
-      iframe.style.left = '-9999px';
-      iframe.style.top = '0';
-      iframe.style.width = '794px';
-      iframe.style.height = '1123px';
-      iframe.style.visibility = 'hidden';
-      iframe.style.pointerEvents = 'none';
-      iframe.style.zIndex = '-1';
-      document.body.appendChild(iframe);
-      try {
-        const doc = iframe.contentDocument || iframe.contentWindow?.document;
-        if (!doc) throw new Error('无法创建打印文档');
-        doc.open();
-        doc.write(buildPrintHtml());
-        doc.close();
-        await new Promise<void>((resolve) => {
-          iframe.onload = () => resolve();
-          setTimeout(() => resolve(), 1500);
-        });
-        const body = doc.body;
-        await exportA4PagedImages(body, { fileName: '门诊病历' });
-        toast.success('图片已导出');
-      } finally {
-        document.body.removeChild(iframe);
-      }
-    } catch (e: unknown) {
-      logger.error('导出图片失败', e);
-      toast.error('导出图片失败，请稍后重试或使用打印功能保存');
-    } finally {
-      setExporting(false);
-    }
-  };
-
   // ========== 打印病历：打开独立打印窗口，使用干净的A4版式 ==========
   const handlePrintRecord = () => {
     if (!selectedPatient) return;
@@ -2004,7 +1951,7 @@ export default function ClinicWorkstationPage() {
 
     const patientName = selectedPatient.name;
     const patientGender = selectedPatient.gender || '-';
-    const patientAge = displayAge(selectedPatient.age);
+    const patientAge = formatAge(selectedPatient.age);
     const patientDept = currentDept || '-';
     const patientVisitNo = selectedPatient.visitNo || '-';
     const visitDate = new Date().toLocaleDateString('zh-CN', {
@@ -3315,7 +3262,7 @@ export default function ClinicWorkstationPage() {
                            {patient.name}
                          </TableCell>
                          <TableCell className="text-slate-600">{patient.gender}</TableCell>
-                         <TableCell className="text-slate-600">{displayAge(patient.age)}</TableCell>
+                         <TableCell className="text-slate-600">{formatAge(patient.age)}</TableCell>
                          <TableCell className="text-slate-600">{patient.department}</TableCell>
                           <TableCell>
                             <StatusBadge status={patient.status} />
@@ -3401,7 +3348,7 @@ export default function ClinicWorkstationPage() {
                     <div>
                       <div className="text-slate-500">年龄</div>
                       <div className="font-medium text-slate-800 mt-0.5">
-                        {displayAge(selectedPatient.age)}
+                        {formatAge(selectedPatient.age)}
                       </div>
                     </div>
                     <div>
@@ -4067,7 +4014,7 @@ export default function ClinicWorkstationPage() {
               </div>
               <div>
                 <div className="text-slate-500 text-xs">年龄</div>
-                <div className="font-medium text-slate-800">{displayAge(selectedPatient?.age)}</div>
+                <div className="font-medium text-slate-800">{formatAge(selectedPatient?.age)}</div>
               </div>
               <div>
                 <div className="text-slate-500 text-xs">科室</div>
@@ -4197,17 +4144,6 @@ export default function ClinicWorkstationPage() {
               >
                 <Printer size={14} className="mr-1.5" />
                 打印
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleExportImage}
-                disabled={exporting}
-                className="print:hidden"
-                aria-label="导出门诊病历为图片"
-              >
-                <Download size={14} className="mr-1.5" />
-                {exporting ? '导出中...' : '导出图片'}
               </Button>
               <Button
                 variant="outline"
@@ -4382,7 +4318,7 @@ export default function ClinicWorkstationPage() {
                 </div>
                 <div>
                   <span className="text-slate-500">年龄：</span>
-                  <span className="font-medium text-slate-800">{displayAge(selectedPatient?.age)}</span>
+                  <span className="font-medium text-slate-800">{formatAge(selectedPatient?.age)}</span>
                 </div>
                 <div>
                   <span className="text-slate-500">就诊号：</span>
@@ -6099,7 +6035,7 @@ export default function ClinicWorkstationPage() {
                                  src={getDoctorSignature(doc.name)}
                                  alt={`${doc.name}签名`}
                                  className="opacity-85 absolute right-0 bottom-0"
-                                 style={{ maxHeight: '24px', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent', zIndex: 1 }}
+                                 style={{ maxHeight: '48px', maxWidth: '25%', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent', zIndex: 1 }}
                                 />
                              </span>
                            ))}
@@ -6597,7 +6533,7 @@ export default function ClinicWorkstationPage() {
               </div>
               <div>
                 <div className="text-slate-500 text-xs">年龄</div>
-                <div className="font-medium text-slate-800">{displayAge(selectedPatient?.age)}</div>
+                <div className="font-medium text-slate-800">{formatAge(selectedPatient?.age)}</div>
               </div>
               <div>
                 <div className="text-slate-500 text-xs">科室</div>

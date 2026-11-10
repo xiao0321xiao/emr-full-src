@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { formatAge } from '@shared/utils/age';
 import { formatPatientLine, resolveWard } from '@client/src/utils/patient-info';
 import { toast } from 'sonner';
 import {
@@ -235,7 +236,7 @@ export default function EmrTransferPage() {
       </div>
     </div>
     <div class="print-patient-info">
-      <div>姓名：${patient?.name || ''}　性别：${patient?.gender || ''}　年龄：${patient?.age || ''}岁　科别：${patient?.department || ''}　病区：${resolveWard(patient?.ward, patient?.department)}　床号：${patient?.bedNo || ''}</div>
+      <div>姓名：${patient?.name || ''}　性别：${patient?.gender || ''}　年龄：${formatAge(patient?.age)}岁　科别：${patient?.department || ''}　病区：${resolveWard(patient?.ward, patient?.department)}　床号：${patient?.bedNo || ''}</div>
       <div>${formatPatientLine({ patientNo: patient?.patientNo })}</div>
     </div>
   </div>

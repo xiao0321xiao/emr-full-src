@@ -1,4 +1,5 @@
 import { useState, useCallback, useEffect } from 'react';
+import { formatAge } from '@shared/utils/age';
 import {
   Search,
   CheckCircle,
@@ -341,7 +342,7 @@ export default function ClinicQcPage() {
                 <div>
                   <Label className="text-slate-500">性别/年龄</Label>
                   <p className="font-medium">
-                    {currentRecord.gender} / {currentRecord.age}岁
+                    {currentRecord.gender} / {formatAge(currentRecord.age)}
                   </p>
                 </div>
                 <div>

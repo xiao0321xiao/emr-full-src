@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { formatAge } from '@shared/utils/age';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 import { formatPatientLine, deriveWardFromDept } from '@client/src/utils/patient-info';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
@@ -15,7 +16,6 @@ import {
   Send,
   FlaskConical,
   FileText,
-  Image as ImageIcon,
   Loader2,
   Eye,
   X as XIcon,
@@ -412,13 +412,13 @@ export default function EmrLongTermOrdersPage() {
       </div>
     </div>
     <div class="print-patient-info">
-      <div>姓名：${patient?.name || ''}　性别：${patient?.gender || ''}　年龄：${patient?.age || ''}岁</div>
+      <div>姓名：${patient?.name || ''}　性别：${patient?.gender || ''}　年龄：${formatAge(patient?.age)}岁</div>
       <div>${formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo })}</div>
     </div>
   </div>
   <h1 class="print-title">长期医嘱单</h1>
   <div class="print-patient-bar">
-    <span>姓名：${patient?.name || '-'}　性别：${patient?.gender || '-'}　年龄：${patient?.age || '-'}岁　科别：${patient?.department || '-'}　病区：${deriveWardFromDept(patient?.department || '') || '-'}　床号：${patient?.bedNo || '-'}　诊断：${patient?.diagnosis || '-'}　共 ${orders.length} 条</span>
+    <span>姓名：${patient?.name || '-'}　性别：${patient?.gender || '-'}　年龄：${formatAge(patient?.age)}岁　科别：${patient?.department || '-'}　病区：${deriveWardFromDept(patient?.department || '') || '-'}　床号：${patient?.bedNo || '-'}　诊断：${patient?.diagnosis || '-'}　共 ${orders.length} 条</span>
   </div>
   <table class="print-table">
     <thead>
@@ -468,46 +468,6 @@ export default function EmrLongTermOrdersPage() {
     printDocument(buildPrintHtml(), '长期医嘱单');
   };
 
-  const handleExportImage = () => {
-    if (!patient) {
-      toast.info('请先选择患者');
-      return;
-    }
-    const html = buildPrintHtml();
-    const iframe = document.createElement('iframe');
-    iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
-    document.body.appendChild(iframe);
-
-    const doc = iframe.contentDocument;
-    if (!doc) {
-      document.body.removeChild(iframe);
-      return;
-    }
-    doc.open();
-    doc.write(html);
-    doc.close();
-
-    const doExport = () => {
-      if (!iframe.contentDocument || !iframe.contentDocument.body) return;
-      const body = iframe.contentDocument.body;
-      import('@client/src/utils/export-a4-image')
-        .then(({ exportA4PagedImages }) => {
-          return exportA4PagedImages(body, {
-            fileName: '长期医嘱单',
-          });
-        })
-        .then(() => { document.body.removeChild(iframe); })
-        .catch(() => { document.body.removeChild(iframe); });
-    };
-
-    iframe.onload = () => {
-      setTimeout(doExport, 300);
-    };
-    setTimeout(() => {
-      if (iframe.contentDocument?.body) doExport();
-    }, 1000);
-  };
-
   return (
     <div className="emr-longterm-page space-y-4 pb-8">
       <div className="flex items-center justify-between gap-4 print:hidden">
@@ -518,7 +478,7 @@ export default function EmrLongTermOrdersPage() {
           <div className="min-w-0 flex-1">
             <h2 className="text-xl font-bold text-slate-800">长期医嘱</h2>
             <p className="text-sm text-slate-500 truncate">
-              {patient?.name || '未选择'} · {patient?.gender || '-'} · {patient?.age || '-'}岁 · {patient?.department || '-'} · 在执行 {activeCount} 条
+              {patient?.name || '未选择'} · {patient?.gender || '-'} · {formatAge(patient?.age)}岁 · {patient?.department || '-'} · 在执行 {activeCount} 条
             </p>
           </div>
         </div>
@@ -533,10 +493,6 @@ export default function EmrLongTermOrdersPage() {
           </Button>
           <Button variant="outline" onClick={handlePrint}>
             <Printer className="w-4 h-4 mr-1" />打印
-          </Button>
-          <Button variant="outline" onClick={handleExportImage}>
-            <ImageIcon className="w-4 h-4 mr-1" />
-            导出图片
           </Button>
           <Button onClick={() => setShowAdd(true)}>
             <Plus className="w-4 h-4 mr-1" />新开医嘱
@@ -609,7 +565,7 @@ export default function EmrLongTermOrdersPage() {
           <div className="grid grid-cols-4 gap-2">
             <div>姓名：<span className="font-medium">{patient?.name || '-'}</span></div>
             <div>性别：<span className="font-medium">{patient?.gender || '-'}</span></div>
-            <div>年龄：<span className="font-medium">{patient?.age || '-'}岁</span></div>
+            <div>年龄：<span className="font-medium">{formatAge(patient?.age)}</span></div>
             <div>科室：<span className="font-medium">{patient?.department || '-'}</span></div>
             <div>床号：<span className="font-medium">{patient?.bedNo || '-'}</span></div>
             <div>诊断：<span className="font-medium">{patient?.diagnosis || '-'}</span></div>
@@ -988,9 +944,6 @@ export default function EmrLongTermOrdersPage() {
               <div className="flex items-center gap-2">
                 <Button size="sm" variant="outline" onClick={handlePrint}>
                   <Printer className="w-3.5 h-3.5 mr-1" />打印
-                </Button>
-                <Button size="sm" variant="outline" onClick={handleExportImage}>
-                  <ImageIcon className="w-3.5 h-3.5 mr-1" />导出图片
                 </Button>
                 <Button size="sm" variant="ghost" onClick={() => setViewMode(false)} aria-label="关闭">
                   <XIcon className="w-4 h-4" />

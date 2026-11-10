@@ -1610,13 +1610,6 @@ const ReportContent: React.FC<ReportContentProps> = ({
             display: inline;
           }
         }
-        /* 导出图片时（通过 for-export class 触发）：隐藏名字显示横线 */
-        #report-content.for-export .signature-name {
-          display: none !important;
-        }
-        #report-content.for-export .signature-line {
-          display: inline-block !important;
-        }
       `}</style>
 
       {/* 报告头部 - 打印时不拆页 */}

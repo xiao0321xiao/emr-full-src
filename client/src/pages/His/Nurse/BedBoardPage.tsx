@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { formatAge } from '@shared/utils/age';
 import { getPatientNoLabel } from '@client/src/utils/patient-info';
 import PageLoader from '@client/src/components/PageLoader';
 import { logger } from '@lark-apaas/client-toolkit/logger';
@@ -227,7 +228,7 @@ export default function BedBoardPage() {
                               {ip.patientName}
                             </span>
                             <span className="text-xs text-slate-500">
-                              {ip.gender || '-'} · {ip.age || '-'}岁
+                              {ip.gender || '-'} · {formatAge(ip.age)}
                             </span>
                           </div>
                           <div className="flex justify-between text-xs text-slate-500">

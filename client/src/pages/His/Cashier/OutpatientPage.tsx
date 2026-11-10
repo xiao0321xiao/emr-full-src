@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
+import { formatAge } from '@shared/utils/age';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import * as api from '@client/src/api';
 import type { HisFeeRecord, CreateFeeRecordRequest, HisInpatient } from '@shared/api.interface';
@@ -792,7 +793,7 @@ export default function OutpatientPage() {
                 <Label>性别 / 年龄</Label>
                   <div className="h-9 px-3 flex items-center text-sm text-slate-700 bg-white border border-slate-200 rounded-md">
                     {selectedPatient
-                      ? `${selectedPatient.gender} / ${selectedPatient.age ?? '—'}岁`
+                      ? `${selectedPatient.gender} / ${formatAge(selectedPatient.age)}`
                       : <span className="text-slate-400">选择患者后自动带出</span>}
                   </div>
               </div>

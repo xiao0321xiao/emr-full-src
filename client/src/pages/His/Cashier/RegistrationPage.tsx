@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react';
+import { formatAge } from '@shared/utils/age';
 import {
   UserPlus,
   Search,
@@ -308,7 +309,7 @@ export default function RegistrationPage() {
                       <TableCell className="font-mono text-xs">{r.regNo}</TableCell>
                       <TableCell className="font-medium">{r.patientName}</TableCell>
                       <TableCell>{r.gender}</TableCell>
-                      <TableCell>{r.age}岁</TableCell>
+                      <TableCell>{formatAge(r.age)}</TableCell>
                       <TableCell>{r.department}</TableCell>
                       <TableCell>{r.doctor}</TableCell>
                       <TableCell>

@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { formatAge } from '@shared/utils/age';
 import { getPatientNoLabel } from '@client/src/utils/patient-info';
 import { toast } from 'sonner';
 import {
@@ -374,7 +375,7 @@ img { max-width: 100%; }
         <div class="hospital-en">${hospitalEnName}</div>
       </div>
       <div class="print-patient-info">
-        <div>姓名：${patient?.name || ''} &nbsp; 性别：${patient?.gender || ''} &nbsp; 年龄：${patient?.age || ''}岁</div>
+        <div>姓名：${patient?.name || ''} &nbsp; 性别：${patient?.gender || ''} &nbsp; 年龄：${formatAge(patient?.age)} &nbsp;</div>
         <div>科室：${patient?.department || ''} &nbsp; 手术：${escapeHtml(surgeryDisplayText || '-')} &nbsp; ${getPatientNoLabel(patient?.patientNo || '')}：${patient?.patientNo || ''}</div>
       </div>
     </div>
@@ -461,7 +462,7 @@ img { max-width: 100%; }
               <div>
                 <div className="font-bold text-slate-800 text-lg">
                   {patient?.name || ''}
-                  <span className="text-sm font-normal text-slate-500 ml-2">{patient?.gender || '-'} · {patient?.age || '-'}岁 · {patient?.department || '-'}</span>
+                  <span className="text-sm font-normal text-slate-500 ml-2">{patient?.gender || '-'} · {formatAge(patient?.age)} · {patient?.department || '-'}</span>
                 </div>
                 <div className="text-sm text-slate-500 flex items-center gap-3">
                   <span><FileText className="w-3 h-3 inline mr-1" />手术记录</span>
@@ -568,7 +569,7 @@ img { max-width: 100%; }
                 </div>
               </div>
               <div className="text-right text-xs text-slate-600">
-                <div>姓名：{patient?.name || ''} &nbsp; 性别：{patient?.gender || ''} &nbsp; 年龄：{patient?.age || ''}岁</div>
+                <div>姓名：{patient?.name || ''} &nbsp; 性别：{patient?.gender || ''} &nbsp; 年龄：{formatAge(patient?.age)}</div>
                 <div>科室：{patient?.department || ''} &nbsp; 手术：{surgeryDisplayText || '-'} &nbsp; {getPatientNoLabel(patient?.patientNo || '')}：{patient?.patientNo || ''}</div>
               </div>
             </div>
@@ -664,7 +665,7 @@ img { max-width: 100%; }
               </div>
             </div>
             <div className="print-patient-info">
-              <div>姓名：{patient?.name || ''} &nbsp; 性别：{patient?.gender || '-'} &nbsp; 年龄：{patient?.age || '-'}岁</div>
+              <div>姓名：{patient?.name || ''} &nbsp; 性别：{patient?.gender || '-'} &nbsp; 年龄：{formatAge(patient?.age)}</div>
               <div>科室：{patient?.department || '-'} &nbsp; 手术：{surgeryDisplayText || '-'} &nbsp; {getPatientNoLabel(patient?.patientNo || '')}：{patient?.patientNo || '-'}</div>
             </div>
           </div>

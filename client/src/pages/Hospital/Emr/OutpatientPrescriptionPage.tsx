@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react';
+import { formatAge } from '@shared/utils/age';
 import ListLoader from '@client/src/components/ListLoader';
 import {
   useQuery,
@@ -18,7 +19,6 @@ import {
   PlusCircle,
   MinusCircle,
   Printer,
-  Image as ImageIcon,
   Eye,
   FileText,
   X as XIcon,
@@ -472,7 +472,7 @@ export default function OutpatientPrescriptionPage() {
   </div>
   <h1 class="print-title">门诊处方笺</h1>
   <div class="print-patient-bar">
-    <span>姓名：${escapeHtml(source.patientName || '-')}　性别：${escapeHtml(source.patientGender || '-')}　年龄：${escapeHtml(source.patientAge || '-')}岁　科别：${escapeHtml(source.department || '-')}　门诊号：—　诊断：${escapeHtml(source.diagnosis || '-')}　开具日期：${printDate}</span>
+    <span>姓名：${escapeHtml(source.patientName || '-')}　性别：${escapeHtml(source.patientGender || '-')}　年龄：${escapeHtml(formatAge(source.patientAge))}岁　科别：${escapeHtml(source.department || '-')}　门诊号：—　诊断：${escapeHtml(source.diagnosis || '-')}　开具日期：${printDate}</span>
   </div>
   <table class="print-table">
     <thead>
@@ -528,42 +528,6 @@ export default function OutpatientPrescriptionPage() {
     printDocument(buildPrintHtml(), '门诊处方笺');
   };
 
-  const handleExportImage = () => {
-    const html = buildPrintHtml();
-    const iframe = document.createElement('iframe');
-    iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
-    document.body.appendChild(iframe);
-
-    const doc = iframe.contentDocument;
-    if (!doc) {
-      document.body.removeChild(iframe);
-      return;
-    }
-    doc.open();
-    doc.write(html);
-    doc.close();
-
-    const doExport = () => {
-      if (!iframe.contentDocument || !iframe.contentDocument.body) return;
-      const body = iframe.contentDocument.body;
-      import('@client/src/utils/export-a4-image')
-        .then(({ exportA4PagedImages }) => {
-          return exportA4PagedImages(body, {
-            fileName: '门诊处方笺',
-          });
-        })
-        .then(() => { document.body.removeChild(iframe); })
-        .catch(() => { document.body.removeChild(iframe); });
-    };
-
-    iframe.onload = () => {
-      setTimeout(doExport, 300);
-    };
-    setTimeout(() => {
-      if (iframe.contentDocument?.body) doExport();
-    }, 1000);
-  };
-
   return (
     <div className="space-y-4 h-[calc(100vh-8rem)] flex flex-col">
       {/* 顶部栏 */}
@@ -583,9 +547,6 @@ export default function OutpatientPrescriptionPage() {
           </Button>
           <Button variant="outline" onClick={handlePrint} disabled={!isCreating && !selectedId}>
             <Printer className="w-4 h-4 mr-1" />打印
-          </Button>
-          <Button variant="outline" onClick={handleExportImage} disabled={!isCreating && !selectedId}>
-            <ImageIcon className="w-4 h-4 mr-1" />导出图片
           </Button>
           <Button onClick={handleNew}>
              <Plus className="w-4 h-4 mr-1" /> 新建处方
@@ -1061,9 +1022,6 @@ export default function OutpatientPrescriptionPage() {
               <div className="flex items-center gap-2">
                 <Button size="sm" variant="outline" onClick={handlePrint}>
                   <Printer className="w-3.5 h-3.5 mr-1" />打印
-                </Button>
-                <Button size="sm" variant="outline" onClick={handleExportImage}>
-                  <ImageIcon className="w-3.5 h-3.5 mr-1" />导出图片
                 </Button>
                 <Button size="sm" variant="ghost" onClick={() => setViewMode(false)} aria-label="关闭">
                   <XIcon className="w-4 h-4" />

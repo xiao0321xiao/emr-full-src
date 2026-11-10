@@ -1,3 +1,4 @@
+import React, { useRef, useEffect, useState } from 'react';
 import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 
@@ -68,12 +69,31 @@ export function PrintDocumentHeader({
   cnEnGap = 2,
   info,
 }: PrintHeaderProps) {
+  const cnRef = useRef<HTMLDivElement>(null);
+  const enRef = useRef<HTMLDivElement>(null);
+  const [computedEnSpacing, setComputedEnSpacing] = useState<string | null>(null);
+
   // hospitalEnName 优先，hospitalEn 作为向后兼容别名
   const resolvedHospitalEn = hospitalEnName ?? hospitalEn ?? DEFAULT_HOSPITAL_EN_NAME;
 
   const resolvedBlockWidth = hospitalBlockWidth ?? cnFontSize * 9 + 24;
   const cnHeight = Math.round(cnFontSize * 1.25);
   const enHeight = Math.round(enFontSize * 1.4);
+
+  useEffect(() => {
+    const cnEl = cnRef.current;
+    const enEl = enRef.current;
+    if (!cnEl || !enEl) return;
+    const wCN = cnEl.getBoundingClientRect().width;
+    const wEN = enEl.getBoundingClientRect().width;
+    const text = enEl.textContent || '';
+    const n = text.length;
+    if (wCN <= 0 || wEN <= 0 || n < 2) return;
+    const ls = (wCN - wEN) / (n - 1);
+    if (isNaN(ls) || !isFinite(ls)) return;
+    const clamped = Math.max(0, Math.min(ls, 12));
+    setComputedEnSpacing(`${clamped.toFixed(2)}px`);
+  }, [resolvedHospitalEn, hospitalName, cnFontSize, enFontSize, cnLetterSpacing, resolvedBlockWidth]);
 
   const cnFontStyle: React.CSSProperties = {
     fontFamily: cnFontFamily,
@@ -101,13 +121,11 @@ export function PrintDocumentHeader({
     fontWeight: 500,
     color: '#000',
     fontStyle: 'italic',
-    letterSpacing: enLetterSpacing,
+    letterSpacing: computedEnSpacing ?? enLetterSpacing,
     wordSpacing: 'normal',
     lineHeight: 1.25,
     marginTop: cnEnGap,
-    textAlign: 'justify',
-    textAlignLast: 'justify',
-    textJustify: 'inter-word',
+    textAlign: 'center',
     width: resolvedBlockWidth,
     minWidth: resolvedBlockWidth,
     maxWidth: resolvedBlockWidth,
@@ -165,10 +183,10 @@ export function PrintDocumentHeader({
             overflow: 'hidden',
           }}
         >
-          <div style={cnFontStyle}>
+          <div ref={cnRef} style={cnFontStyle}>
             {hospitalName}
           </div>
-          <div style={enFontStyle}>
+          <div ref={enRef} style={enFontStyle}>
             {resolvedHospitalEn}
           </div>
         </div>

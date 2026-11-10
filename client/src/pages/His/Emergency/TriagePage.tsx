@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { formatAge } from '@shared/utils/age';
 import { Ambulance, AlertTriangle, UserRound, Clock, ChevronRight, Plus, Trash2, Edit, Eye } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -589,7 +590,7 @@ export default function EmergencyTriagePage() {
                     </div>
                   ) : (
                     <div className="h-10 px-3 flex items-center text-sm bg-slate-50 border border-slate-200 rounded-md">
-                      {currentPatient.gender === 'male' ? '男' : '女'} / {currentPatient.age}岁
+                      {currentPatient.gender === 'male' ? '男' : '女'} / {formatAge(currentPatient.age)}
                     </div>
                   )}
                 </div>
@@ -782,7 +783,7 @@ function PatientListContent({ patients, onView, onEdit, onDelete, onAdmit, onObs
                 >
                   {triageColors[p.triageLevel].label}
                 </Badge>
-                <span className="text-sm text-slate-500">{p.gender === 'male' ? '男' : '女'} / {p.age}岁</span>
+                <span className="text-sm text-slate-500">{p.gender === 'male' ? '男' : '女'} / {formatAge(p.age)}</span>
                 {p.isGreenChannel && (
                   <Badge className="bg-red-100 text-red-700 text-[10px]">绿色通道</Badge>
                 )}

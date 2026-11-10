@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
+import { formatAge } from '@shared/utils/age';
 import { useNavigate, Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
@@ -183,7 +184,7 @@ export default function EmrOutpatientNewPage() {
     if (!selectedPatient) return '';
     const patientName = selectedPatient.name;
     const patientGender = selectedPatient.gender || '-';
-    const patientAge = selectedPatient.age ? `${selectedPatient.age} 岁` : '-';
+    const patientAge = formatAge(selectedPatient.age) || '-';
     const patientDept = dept ? getClinicDepartmentName(dept) : '-';
     const visitDate = new Date().toLocaleDateString('zh-CN', {
       year: 'numeric', month: '2-digit', day: '2-digit',
@@ -774,7 +775,7 @@ export default function EmrOutpatientNewPage() {
     params.set('patientId', selectedPatient.id);
     params.set('patientName', selectedPatient.name);
     if (selectedPatient.gender) params.set('gender', selectedPatient.gender);
-    if (selectedPatient.age) params.set('age', String(selectedPatient.age));
+    if (selectedPatient.age) params.set('age', formatAge(selectedPatient.age));
     if (dept) params.set('department', getClinicDepartmentName(dept));
     return resolveAppUrl(`/clinic/assessment-task?${params.toString()}`);
   }, [selectedPatient, dept]);
@@ -901,7 +902,7 @@ export default function EmrOutpatientNewPage() {
                               </Badge>
                             </div>
                             <div className="text-xs text-slate-500 truncate">
-                              {p.patientNo || p.id} · {p.age ? `${p.age}岁` : ''}
+                              {p.patientNo || p.id} · {formatAge(p.age)}
                               {p.phone ? ` · ${p.phone}` : ''}
                             </div>
                           </div>
@@ -955,7 +956,7 @@ export default function EmrOutpatientNewPage() {
                       {selectedPatient.gender || '未知'}
                     </Badge>
                     <span className="text-sm text-slate-500 ml-2">
-                      {selectedPatient.age ? `${selectedPatient.age}岁` : ''}
+                      {formatAge(selectedPatient.age)}
                     </span>
                   </div>
                   <div className="text-sm text-slate-500 mt-0.5">
@@ -1138,7 +1139,7 @@ export default function EmrOutpatientNewPage() {
                     />
                   )}
                     <div className="relative z-10">
-                    <DoctorSignature doctorName="乐可" showImage size="md" className="whitespace-nowrap" />
+                    <DoctorSignature doctorName="乐可" showImage size="lg" className="whitespace-nowrap" />
                   </div>
                   <div className="relative z-10 text-xs text-slate-500 mt-2">
                     {new Date().toLocaleDateString('zh-CN')}

@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { formatAge } from '@shared/utils/age';
 import { deriveWardFromDept, getPatientNoLabel } from '@client/src/utils/patient-info';
 import { toast } from 'sonner';
 import {
@@ -366,7 +367,7 @@ export default function EmrReadmissionPage() {
       hospitalBlockWidth: 380,
     })}
     <div class="print-patient-bar">
-      <span>姓名：${patient?.name || ''}　性别：${patient?.gender || ''}　年龄：${patient?.age || ''}岁　科别：${patient?.department || ''}　病区：${ward || ''}　床号：${bedNo || ''}</span>
+      <span>姓名：${patient?.name || ''}　性别：${patient?.gender || ''}　年龄：${formatAge(patient?.age)}岁　科别：${patient?.department || ''}　病区：${ward || ''}　床号：${bedNo || ''}</span>
       <span>${patientNoLabel}：${patientNo || ''}　入院日期：${admitDateStr || ''}</span>
     </div>
   </div>
@@ -484,7 +485,7 @@ export default function EmrReadmissionPage() {
                 <div className="font-bold text-slate-800 text-lg">
                   {patient?.name || '未选择'}
                   <span className="text-sm font-normal text-slate-500 ml-2">
-                    {patient?.gender || '-'} · {patient?.age || '-'}岁
+                    {patient?.gender || '-'} · {formatAge(patient?.age)}岁
                   </span>
                 </div>
                 <div className="text-sm text-slate-500 flex items-center gap-3 flex-wrap">

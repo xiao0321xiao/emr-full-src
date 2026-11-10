@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { formatAge } from '@shared/utils/age';
 import PageLoader from '@client/src/components/PageLoader';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { logger } from '@lark-apaas/client-toolkit/logger';
@@ -514,7 +515,7 @@ function HospitalHeader({
             <span style={{ margin: '0 2px' }}>　</span>
             <PatientInfoItem label="性别" value={patientInfo.gender} />
             <span style={{ margin: '0 2px' }}>　</span>
-            <PatientInfoItem label="年龄" value={patientInfo.age ? `${patientInfo.age}岁` : ''} />
+            <PatientInfoItem label="年龄" value={formatAge(patientInfo.age)} />
             <span style={{ margin: '0 2px' }}>　</span>
             <PatientInfoItem label="科别" value={patientInfo.department} />
             <span style={{ margin: '0 2px' }}>　</span>
@@ -1431,7 +1432,7 @@ export default function DocFormPage() {
                           <span style={{ margin: '0 2px' }}>　</span>
                           <span style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
                             <span style={{ whiteSpace: 'nowrap' }}>年龄：</span>
-                            <span style={{ minWidth: '3em', borderBottom: '1px solid #94a3b8', padding: '0 2px', textAlign: 'center', whiteSpace: 'nowrap', flexShrink: 0 }}>{record.formData.age ? `${Array.isArray(record.formData.age) ? record.formData.age.join('') : record.formData.age}岁` : '—'}</span>
+                            <span style={{ minWidth: '3em', borderBottom: '1px solid #94a3b8', padding: '0 2px', textAlign: 'center', whiteSpace: 'nowrap', flexShrink: 0 }}>{record.formData.age ? formatAge(Array.isArray(record.formData.age) ? record.formData.age.join('') : record.formData.age) : '—'}</span>
                           </span>
                           <span style={{ margin: '0 2px' }}>　</span>
                           <span style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
@@ -2731,7 +2732,7 @@ function buildViewDocumentHtml(
   const patientName = String(formData.patientName || '');
   const patientGender = String(formData.gender || '');
   const patientAge = formData.age
-    ? `${Array.isArray(formData.age) ? formData.age.join('') : formData.age}岁`
+    ? formatAge(Array.isArray(formData.age) ? formData.age.join('') : formData.age)
     : '';
   const patientDepartment = String(formData.department || formData.dept || '');
   const patientWard = String(formData.ward || '');

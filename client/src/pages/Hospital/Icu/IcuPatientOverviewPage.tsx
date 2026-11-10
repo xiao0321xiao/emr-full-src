@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { formatAge } from '@shared/utils/age';
 import {
   Users,
   Search,
@@ -419,7 +420,7 @@ export default function IcuPatientOverviewPage() {
                       {p.name}
                     </TableCell>
                     <TableCell className="text-sm text-slate-600">{p.gender}</TableCell>
-                    <TableCell className="text-sm text-slate-600">{p.age}岁</TableCell>
+                    <TableCell className="text-sm text-slate-600">{formatAge(p.age)}</TableCell>
                     <TableCell className="text-sm text-slate-600 max-w-[200px] truncate">
                       {p.diagnosis}
                     </TableCell>
@@ -493,7 +494,7 @@ export default function IcuPatientOverviewPage() {
                     </div>
                     <div className="text-lg font-bold text-slate-900 mt-1">{p.name}</div>
                     <div className="text-xs text-slate-500">
-                      {p.gender} · {p.age}岁 · {p.primaryDoctor}
+                      {p.gender} · {formatAge(p.age)} · {p.primaryDoctor}
                     </div>
                   </div>
                   <div className="text-right">
