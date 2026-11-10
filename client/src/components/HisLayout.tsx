@@ -37,6 +37,7 @@ import {
   Database,
   AlertTriangle,
   DollarSign,
+  Mail,
   Code,
   Menu,
   X,
@@ -285,7 +286,19 @@ const menuItems: MenuItem[] = [
       { key: 'cashier-deposit', label: '押金管理', path: '/his/cashier/deposit' },
     ],
   },
-  // 十一、接口运维
+  // 十一、邮件管理
+  {
+    key: 'email',
+    label: '邮件管理',
+    icon: <Mail size={18} />,
+    children: [
+      { key: 'email-templates', label: '邮件模板', path: '/his/email/templates' },
+      { key: 'email-logs', label: '发送记录', path: '/his/email/logs' },
+      { key: 'email-patients', label: '患者联系邮箱', path: '/his/email/patients' },
+      { key: 'email-rules', label: '自动发送规则', path: '/his/email/rules' },
+    ],
+  },
+  // 十二、接口运维
   {
     key: 'integration',
     label: '接口运维',

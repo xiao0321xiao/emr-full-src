@@ -41,6 +41,13 @@ import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import { AUXILIARY_EXAM_CATEGORIES } from '@client/src/data/auxiliary-exam';
 import { parseAuxExamText } from '@client/src/data/clinic';
 import type { ParsedAuxExamResult } from '@client/src/data/clinic';
+import OutpatientRecordA4 from '@client/src/components/a4-outpatient/OutpatientRecordA4';
+import type {
+  OutpatientRecordA4Props,
+  PrintDiagnosisItem,
+  PrintPrescriptionItem,
+  NeuroExamItem,
+} from '@client/src/components/a4-outpatient/OutpatientRecordA4';
 import { Checkbox } from '@client/src/components/ui/checkbox';
 import { Input } from '@client/src/components/ui/input';
 import { Button } from '@client/src/components/ui/button';
@@ -1097,6 +1104,101 @@ const AdminClinicDetailPage: React.FC = () => {
     return list;
   };
 
+  // ===== A4 视图数据映射 =====
+  const buildA4Content = (rec: ClinicRecord): OutpatientRecordA4Props['content'] => {
+    const pe = rec.physicalExam || ({} as ClinicRecord['physicalExam']);
+
+    // 神经精神检查子项
+    const neuroExamSource = [
+      { label: '意识', items: pe.consciousness, notes: pe.consciousnessNotes },
+      { label: '定向力', items: pe.orientation, notes: pe.orientationNotes },
+      { label: '感知觉', items: pe.perception, notes: pe.perceptionNotes },
+      { label: '思维', items: pe.thinking, notes: pe.thinkingNotes },
+      { label: '情感', items: pe.emotion, notes: pe.emotionNotes },
+      { label: '认知功能', items: pe.cognition, notes: pe.cognitionNotes },
+      { label: '意志行为', items: pe.behavior, notes: pe.behaviorNotes },
+    ].filter((item) => (item.items && item.items.length > 0) || item.notes);
+    const neuroExam: NeuroExamItem[] = neuroExamSource.map((item) => ({
+      label: item.label,
+      content:
+        (item.items || []).join('、') +
+        (item.notes ? ` ${item.notes}` : ''),
+    }));
+
+    // 专科检查
+    const specialtyExam = (pe.customSpecialtyExams || []).map((item) => ({
+      name: item.name,
+      result: item.result,
+    }));
+
+    // 体格检查汇总文本（一般状况 + 补充说明）
+    const peLines: string[] = [];
+    if (pe.general) peLines.push(`一般状况：${pe.general}`);
+    if (pe.notes) peLines.push(`补充说明：${pe.notes}`);
+    const physicalExamText = peLines.length > 0 ? peLines.join('\n') : '';
+
+    // 诊断
+    const diagnoses: PrintDiagnosisItem[] = (rec.diagnoses || []).map(
+      (d) => ({
+        name: d.displayName || d.diseaseKey,
+        icd10: d.icd10 || undefined,
+        isSuspected: d.isSuspected || false,
+      }),
+    );
+
+    // 处方
+    const prescriptions: PrintPrescriptionItem[] = (rec.prescriptions || []).map(
+      (p) => ({
+        drugName: p.drugName || p.drugKey,
+        spec: p.specLabel || undefined,
+        dosageForm: p.form || undefined,
+        quantity: p.quantity != null ? String(p.quantity) : undefined,
+        usage: p.usage || undefined,
+        frequency: p.frequency || undefined,
+        days: p.durationDays != null ? p.durationDays : undefined,
+        remark: p.remark || undefined,
+      }),
+    );
+
+    // 诊疗意见（非药物治疗 + 健康教育）
+    const treatmentItems: string[] = [];
+    if (rec.nonDrugTreatment) treatmentItems.push(rec.nonDrugTreatment);
+    if (rec.healthEducation) treatmentItems.push(rec.healthEducation);
+
+    return {
+      chiefComplaint: rec.chiefComplaint || undefined,
+      presentIllness: rec.presentIllness || undefined,
+      pastHistory: rec.pastHistory || undefined,
+      personalHistory: rec.personalHistory || undefined,
+      familyHistory: rec.familyHistory || undefined,
+      physicalExam: physicalExamText || undefined,
+      neuroExam: neuroExam.length > 0 ? neuroExam : undefined,
+      specialtyExam: specialtyExam.length > 0 ? specialtyExam : undefined,
+      auxiliaryExamText: rec.auxiliaryExam || undefined,
+      diagnoses: diagnoses.length > 0 ? diagnoses : undefined,
+      treatmentItems: treatmentItems.length > 0 ? treatmentItems : undefined,
+      prescriptions: prescriptions.length > 0 ? prescriptions : undefined,
+      healthEducationNumber: undefined,
+    };
+  };
+
+  const buildA4Signature = (
+    rec: ClinicRecord,
+  ): OutpatientRecordA4Props['signature'] => {
+    const doctorNames = (rec.doctorName || '')
+      .split(/[,，、]/)
+      .filter((n) => n && n !== '未设置');
+    const displayDoctors = doctorNames.length > 0 ? doctorNames : ['乐可'];
+    return {
+      doctors: displayDoctors.map((name) => ({
+        name,
+        signatureUrl: resolveSignatureUrl(name) || undefined,
+      })),
+      stamped: true,
+      date: rec.visitDate,
+    };
+  };
+
   if (!isAdmin) return null;
 
   const inputClass =
@@ -1554,6 +1656,37 @@ const AdminClinicDetailPage: React.FC = () => {
             <p className="text-gray-500 text-[14px]">加载中...</p>
           </div>
          ) : record ? (
+           !isEditing ? (
+             <div
+               className="bg-white rounded-lg overflow-hidden print-content py-6 print:py-0"
+               style={{ boxShadow: '0 1px 3px rgba(0,0,0,0.08)' }}
+             >
+               <div
+                 className="mx-auto"
+                 style={{ width: '794px', maxWidth: '100%' }}
+               >
+                 <OutpatientRecordA4
+                   hospital={{
+                     name: hospitalName,
+                     enName: hospitalEnName,
+                     emblem: nailongEmblem,
+                     stamp: hospitalStampImg,
+                   }}
+                   patient={{
+                     name: record.patientName,
+                     gender: record.gender,
+                     age: record.age ? formatAge(record.age, '') : '',
+                     department: getDepartmentDisplayName(record.department),
+                     recordNo: record.recordNo,
+                     visitDate: record.visitDate,
+                     phone: record.phone,
+                   }}
+                   content={buildA4Content(record)}
+                   signature={buildA4Signature(record)}
+                 />
+               </div>
+             </div>
+           ) : (
            <div
              ref={printRef}
              className="bg-white rounded-lg overflow-hidden print-content"
@@ -2292,7 +2425,8 @@ const AdminClinicDetailPage: React.FC = () => {
               </div>
             </div>
           </div>
-        ) : (
+           )
+       ) : (
           <div
             className="bg-white rounded-lg p-16 text-center"
             style={{ boxShadow: '0 1px 3px rgba(0,0,0,0.08)' }}

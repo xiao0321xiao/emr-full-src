@@ -47,6 +47,7 @@ import {
   hisBloodRequests,
   hisConsultations,
 } from '@server/database/schema';
+import { MailService } from '@server/modules/mail/mail.service';
 import type {
   DocumentRecordItem,
   ListDocumentRecordsRequest,
@@ -310,6 +311,7 @@ export class HisService implements OnModuleInit {
 
   constructor(
     @Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase,
+    private readonly mailService: MailService,
   ) {}
 
   // 系统初始化：建表、创建初始管理员、预置字典和医保政策
@@ -5065,7 +5067,26 @@ export class HisService implements OnModuleInit {
       .values(insertData)
       .returning({ id: hospitalCertificates.id });
 
-    return this.getHospitalCertificate(result.id);
+    const cert = await this.getHospitalCertificate(result.id);
+
+    // 触发自动发信（fire-and-forget，不阻塞响应）
+    this.mailService.triggerAutoSend({
+      docType: 'hospital_certificate',
+      recordId: cert.id,
+      recordNo: cert.registrationNo,
+      patientName: cert.patientName,
+      docName: '住院证',
+      fields: {
+        patientName: cert.patientName,
+        appointmentDepartment: cert.appointmentDepartment || '',
+        preliminaryDiagnosis: cert.preliminaryDiagnosis || '',
+        registrationNo: cert.registrationNo,
+        outpatientDate: cert.outpatientDate || '',
+        prescribingDoctorName: cert.prescribingDoctorName || '',
+      },
+    });
+
+    return cert;
   }
 
   // 更新住院证

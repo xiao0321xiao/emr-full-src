@@ -1,0 +1,126 @@
+import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
+import type {
+  EmailTemplate,
+  EmailTemplateListResponse,
+  UpdateEmailTemplateRequest,
+  TestEmailSendRequest,
+  EmailSendResult,
+  EmailSendLog,
+  EmailLogListParams,
+  EmailLogListResponse,
+  PatientEmailItem,
+  PatientEmailListParams,
+  PatientEmailListResponse,
+  UpsertPatientEmailRequest,
+  EmailRule,
+  UpdateEmailRuleRequest,
+} from '@shared/api.interface';
+
+const PREFIX = '/api/admin/email';
+
+/** 邮件模板列表 */
+export async function listEmailTemplates(): Promise<EmailTemplate[]> {
+  const res = await axiosForBackend.get(`${PREFIX}/templates`);
+  return res.data;
+}
+
+/** 邮件模板详情 */
+export async function getEmailTemplate(id: string): Promise<EmailTemplate> {
+  const res = await axiosForBackend.get(`${PREFIX}/templates/${id}`);
+  return res.data;
+}
+
+/** 更新邮件模板 */
+export async function updateEmailTemplate(
+  id: string,
+  data: UpdateEmailTemplateRequest,
+): Promise<EmailTemplate> {
+  const res = await axiosForBackend.patch(`${PREFIX}/templates/${id}`, data);
+  return res.data;
+}
+
+/** 测试发送邮件模板 */
+export async function testSendEmailTemplate(
+  id: string,
+  recipient: string,
+  data?: Record<string, string>,
+): Promise<EmailSendResult> {
+  const body: TestEmailSendRequest = { recipient, data: data || {} };
+  const res = await axiosForBackend.post(
+    `${PREFIX}/templates/${id}/test-send`,
+    body,
+  );
+  return res.data;
+}
+
+/** 启用/停用邮件模板 */
+export async function toggleEmailTemplate(
+  id: string,
+  enabled: boolean,
+): Promise<EmailTemplate> {
+  const res = await axiosForBackend.patch(`${PREFIX}/templates/${id}/toggle`, {
+    enabled,
+  });
+  return res.data;
+}
+
+/** 发送记录列表 */
+export async function listEmailLogs(
+  params: EmailLogListParams,
+): Promise<EmailLogListResponse> {
+  const res = await axiosForBackend.get(`${PREFIX}/logs`, { params });
+  return res.data;
+}
+
+/** 重发邮件 */
+export async function resendEmailLog(id: string): Promise<EmailSendLog> {
+  const res = await axiosForBackend.post(`${PREFIX}/logs/${id}/resend`);
+  return res.data;
+}
+
+/** 患者邮箱列表 */
+export async function listPatientEmails(
+  params: PatientEmailListParams,
+): Promise<PatientEmailListResponse> {
+  const res = await axiosForBackend.get(`${PREFIX}/patient-emails`, {
+    params,
+  });
+  return res.data;
+}
+
+/** 更新患者邮箱 */
+export async function updatePatientEmail(
+  patientKey: string,
+  data: UpsertPatientEmailRequest,
+): Promise<PatientEmailItem> {
+  const res = await axiosForBackend.patch(
+    `${PREFIX}/patient-emails/${patientKey}`,
+    data,
+  );
+  return res.data;
+}
+
+/** 删除患者邮箱 */
+export async function deletePatientEmail(
+  patientKey: string,
+): Promise<{ success: boolean }> {
+  const res = await axiosForBackend.delete(
+    `${PREFIX}/patient-emails/${patientKey}`,
+  );
+  return res.data;
+}
+
+/** 自动发送规则列表 */
+export async function listEmailRules(): Promise<EmailRule[]> {
+  const res = await axiosForBackend.get(`${PREFIX}/rules`);
+  return res.data;
+}
+
+/** 更新自动发送规则 */
+export async function updateEmailRule(
+  id: string,
+  data: UpdateEmailRuleRequest,
+): Promise<EmailRule> {
+  const res = await axiosForBackend.patch(`${PREFIX}/rules/${id}`, data);
+  return res.data;
+}

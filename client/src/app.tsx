@@ -106,6 +106,10 @@ import HisSecurityPage from './pages/His/Platform/SecurityPage';
 import ApiDocPage from './pages/His/Integration/ApiDocPage';
 import InsuranceSettlePage from './pages/His/Integration/InsuranceSettlePage';
 import OperationLogPage from './pages/His/Integration/OperationLogPage';
+import EmailTemplatesPage from './pages/His/Email/EmailTemplatesPage';
+import EmailLogsPage from './pages/His/Email/EmailLogsPage';
+import EmailPatientsPage from './pages/His/Email/EmailPatientsPage';
+import EmailRulesPage from './pages/His/Email/EmailRulesPage';
 import UserLoginPage from './pages/User/UserLoginPage';
 import ForgotPasswordPage from './pages/User/ForgotPasswordPage';
 import UserMyRecordsPage from './pages/User/UserMyRecordsPage';
@@ -667,6 +671,11 @@ const RoutesComponent = () => {
           <Route path="emr-entry" element={<HisEmrEntryPage />} />
           {/* 手术管理 */}
           <Route path="surgery-management" element={<SurgeryManagementPage />} />
+          {/* 邮件管理 */}
+          <Route path="email/templates" element={<EmailTemplatesPage />} />
+          <Route path="email/logs" element={<EmailLogsPage />} />
+          <Route path="email/patients" element={<EmailPatientsPage />} />
+          <Route path="email/rules" element={<EmailRulesPage />} />
           {/* 接口运维 */}
           <Route path="integration" element={<IntegrationHomePage />} />
           <Route path="integration/api-doc" element={<ApiDocPage />} />

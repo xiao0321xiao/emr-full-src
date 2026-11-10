@@ -151,6 +151,7 @@ export function OutpatientRecordA4({
                 src={hospital.emblem}
                 alt="医院院徽"
                 className="hospital-emblem"
+                loading="eager"
               />
             )}
             <div className="hospital-names">
@@ -412,6 +413,7 @@ export function OutpatientRecordA4({
             src={hospital.stamp}
             alt="医院公章"
             className="hospital-stamp"
+            loading="eager"
           />
         )}
         <div className="signature-row">
@@ -425,6 +427,7 @@ export function OutpatientRecordA4({
                     src={doc.signatureUrl}
                     alt={`${doc.name} 签名`}
                     className="sig-image"
+                    loading="eager"
                   />
                 )}
               </div>

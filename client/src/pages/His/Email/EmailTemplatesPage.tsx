@@ -1,0 +1,442 @@
+import { useState, useEffect, useCallback } from 'react';
+import {
+  Mail,
+  Eye,
+  Pencil,
+  Send,
+  Loader2,
+  Power,
+  PowerOff,
+} from 'lucide-react';
+import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
+import { Button } from '@client/src/components/ui/button';
+import { Input } from '@client/src/components/ui/input';
+import { Label } from '@client/src/components/ui/label';
+import { Textarea } from '@client/src/components/ui/textarea';
+import { Badge } from '@client/src/components/ui/badge';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+  DialogDescription,
+} from '@client/src/components/ui/dialog';
+import {
+  Table,
+  TableHeader,
+  TableBody,
+  TableRow,
+  TableHead,
+  TableCell,
+} from '@client/src/components/ui/table';
+import { toast } from 'sonner';
+import { logger } from '@lark-apaas/client-toolkit/logger';
+import {
+  listEmailTemplates,
+  updateEmailTemplate,
+  testSendEmailTemplate,
+  toggleEmailTemplate,
+} from '@client/src/api/email';
+import type { EmailTemplate } from '@shared/api.interface';
+
+const formatDateTime = (dateStr: string): string => {
+  if (!dateStr) return '-';
+  const d = new Date(dateStr);
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  const hour = String(d.getHours()).padStart(2, '0');
+  const min = String(d.getMinutes()).padStart(2, '0');
+  return `${year}-${month}-${day} ${hour}:${min}`;
+};
+
+export default function EmailTemplatesPage() {
+  const [templates, setTemplates] = useState<EmailTemplate[]>([]);
+  const [loading, setLoading] = useState(false);
+
+  // 预览弹窗
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [previewTemplate, setPreviewTemplate] = useState<EmailTemplate | null>(
+    null,
+  );
+
+  // 编辑弹窗
+  const [editOpen, setEditOpen] = useState(false);
+  const [editingTemplate, setEditingTemplate] = useState<EmailTemplate | null>(
+    null,
+  );
+  const [editSubject, setEditSubject] = useState('');
+  const [editBodyHtml, setEditBodyHtml] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  // 测试发送弹窗
+  const [testOpen, setTestOpen] = useState(false);
+  const [testTemplate, setTestTemplate] = useState<EmailTemplate | null>(null);
+  const [testRecipient, setTestRecipient] = useState('leke2024@yeah.net');
+  const [testSending, setTestSending] = useState(false);
+  const [testResult, setTestResult] = useState<string | null>(null);
+
+  const fetchTemplates = useCallback(async () => {
+    setLoading(true);
+    try {
+      const data = await listEmailTemplates();
+      setTemplates(data);
+    } catch (err: unknown) {
+      logger.error('加载邮件模板列表失败', err);
+      toast.error('加载邮件模板列表失败');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void fetchTemplates();
+  }, [fetchTemplates]);
+
+  const handlePreview = (tpl: EmailTemplate) => {
+    setPreviewTemplate(tpl);
+    setPreviewOpen(true);
+  };
+
+  const handleEdit = (tpl: EmailTemplate) => {
+    setEditingTemplate(tpl);
+    setEditSubject(tpl.subject);
+    setEditBodyHtml(tpl.bodyHtml || '');
+    setEditOpen(true);
+  };
+
+  const handleSaveEdit = async () => {
+    if (!editingTemplate) return;
+    if (!editSubject.trim()) {
+      toast.error('请输入邮件主题');
+      return;
+    }
+    setSaving(true);
+    try {
+      const updated = await updateEmailTemplate(editingTemplate.id, {
+        subject: editSubject,
+        bodyHtml: editBodyHtml,
+      });
+      setTemplates((prev) =>
+        prev.map((t: EmailTemplate) =>
+          t.id === updated.id ? updated : t,
+        ),
+      );
+      setEditOpen(false);
+      toast.success('模板已保存');
+    } catch (err: unknown) {
+      logger.error('保存模板失败', err);
+      const axiosErr = err as {
+        response?: { data?: { error?: { message?: string } } };
+      };
+      toast.error(
+        axiosErr.response?.data?.error?.message || '保存模板失败',
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleTestSend = (tpl: EmailTemplate) => {
+    setTestTemplate(tpl);
+    setTestRecipient('leke2024@yeah.net');
+    setTestResult(null);
+    setTestOpen(true);
+  };
+
+  const handleDoTestSend = async () => {
+    if (!testTemplate) return;
+    if (!testRecipient.trim()) {
+      toast.error('请输入收件邮箱');
+      return;
+    }
+    setTestSending(true);
+    setTestResult(null);
+    try {
+      const result = await testSendEmailTemplate(
+        testTemplate.id,
+        testRecipient,
+      );
+      setTestResult(result.success ? '发送成功，请查收邮件' : result.error || '发送失败');
+      if (result.success) {
+        toast.success('测试邮件已发送');
+      } else {
+        toast.error(result.error || '发送失败');
+      }
+    } catch (err: unknown) {
+      logger.error('测试发送失败', err);
+      const axiosErr = err as {
+        response?: { data?: { error?: { message?: string } } };
+      };
+      const msg =
+        axiosErr.response?.data?.error?.message || '测试发送失败';
+      setTestResult(msg);
+      toast.error(msg);
+    } finally {
+      setTestSending(false);
+    }
+  };
+
+  const handleToggle = async (tpl: EmailTemplate) => {
+    // EmailTemplate 上的字段为 isDefault，这里用 isDefault 模拟开关状态
+    const nextEnabled = !tpl.isDefault;
+    try {
+      const updated = await toggleEmailTemplate(tpl.id, nextEnabled);
+      setTemplates((prev) =>
+        prev.map((t: EmailTemplate) =>
+          t.id === updated.id ? updated : t,
+        ),
+      );
+      toast.success(nextEnabled ? '已启用' : '已停用');
+    } catch (err: unknown) {
+      logger.error('切换模板状态失败', err);
+      toast.error('操作失败');
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <h1 className="text-2xl font-bold text-slate-800">邮件模板</h1>
+        <p className="text-sm text-slate-500 mt-1">
+          管理各类邮件通知模板，支持预览、编辑和测试发送
+        </p>
+      </div>
+
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between py-4">
+          <CardTitle className="text-base font-semibold">
+            <span className="flex items-center gap-2">
+              <Mail className="w-4 h-4" />
+              模板列表
+            </span>
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="p-0">
+          {loading ? (
+            <div className="flex items-center justify-center py-12 text-slate-400">
+              <Loader2 className="w-5 h-5 animate-spin mr-2" />
+              加载中...
+            </div>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>模板名称</TableHead>
+                  <TableHead>文档类型</TableHead>
+                  <TableHead>主题</TableHead>
+                  <TableHead>状态</TableHead>
+                  <TableHead>更新时间</TableHead>
+                  <TableHead className="text-right">操作</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {templates.length === 0 ? (
+                  <TableRow>
+                    <TableCell
+                      colSpan={6}
+                      className="text-center py-12 text-slate-400"
+                    >
+                      暂无邮件模板
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  templates.map((tpl: EmailTemplate) => (
+                    <TableRow key={tpl.id}>
+                      <TableCell className="font-medium">
+                        {tpl.docName}
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="outline" className="font-normal">
+                          {tpl.docType || '-'}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-slate-600">
+                        {tpl.subject}
+                      </TableCell>
+                      <TableCell>
+                        <Badge
+                          variant={tpl.isDefault ? 'default' : 'secondary'}
+                          className="font-normal"
+                        >
+                          {tpl.isDefault ? '启用' : '停用'}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-slate-500 text-sm">
+                        {formatDateTime(tpl.updatedAt)}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <div className="flex items-center justify-end gap-1">
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => handlePreview(tpl)}
+                            aria-label={`预览 ${tpl.docName}`}
+                          >
+                            <Eye className="w-4 h-4" />
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => handleEdit(tpl)}
+                            aria-label={`编辑 ${tpl.docName}`}
+                          >
+                            <Pencil className="w-4 h-4" />
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => handleTestSend(tpl)}
+                            aria-label={`测试发送 ${tpl.docName}`}
+                          >
+                            <Send className="w-4 h-4" />
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => handleToggle(tpl)}
+                            aria-label={tpl.isDefault ? '停用' : '启用'}
+                          >
+                            {tpl.isDefault ? (
+                              <Power className="w-4 h-4 text-green-600" />
+                            ) : (
+                              <PowerOff className="w-4 h-4 text-slate-400" />
+                            )}
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* 预览弹窗 */}
+      <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
+        <DialogContent className="max-w-3xl max-h-[80vh] flex flex-col">
+          <DialogHeader>
+            <DialogTitle>
+              模板预览 — {previewTemplate?.docName}
+            </DialogTitle>
+            <DialogDescription>
+              主题：{previewTemplate?.subject}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex-1 overflow-auto border rounded-lg p-4 bg-white">
+            {previewTemplate?.bodyHtml ? (
+              <div
+                className="prose prose-sm max-w-none"
+                dangerouslySetInnerHTML={{
+                  __html: previewTemplate.bodyHtml,
+                }}
+              />
+            ) : (
+              <div className="text-slate-400 text-center py-12">
+                模板内容为空
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPreviewOpen(false)}>
+              关闭
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 编辑弹窗 */}
+      <Dialog open={editOpen} onOpenChange={setEditOpen}>
+        <DialogContent className="max-w-2xl max-h-[85vh] flex flex-col">
+          <DialogHeader>
+            <DialogTitle>编辑模板 — {editingTemplate?.docName}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 overflow-auto">
+            <div className="space-y-2">
+              <Label htmlFor="edit-subject">邮件主题</Label>
+              <Input
+                id="edit-subject"
+                value={editSubject}
+                onChange={(e) => setEditSubject(e.target.value)}
+                placeholder="请输入邮件主题"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="edit-body">邮件正文（HTML）</Label>
+              <Textarea
+                id="edit-body"
+                value={editBodyHtml}
+                onChange={(e) => setEditBodyHtml(e.target.value)}
+                placeholder="支持 HTML 格式"
+                className="min-h-[300px] font-mono text-sm"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setEditOpen(false)}
+              disabled={saving}
+            >
+              取消
+            </Button>
+            <Button onClick={handleSaveEdit} disabled={saving}>
+              {saving && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+              保存
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 测试发送弹窗 */}
+      <Dialog open={testOpen} onOpenChange={setTestOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>测试发送 — {testTemplate?.docName}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="test-recipient">收件邮箱</Label>
+              <Input
+                id="test-recipient"
+                value={testRecipient}
+                onChange={(e) => setTestRecipient(e.target.value)}
+                placeholder="请输入收件邮箱"
+              />
+            </div>
+            {testResult && (
+              <div
+                className={`p-3 rounded-lg text-sm ${
+                  testResult.includes('成功')
+                    ? 'bg-green-50 text-green-700 border border-green-200'
+                    : 'bg-red-50 text-red-700 border border-red-200'
+                }`}
+              >
+                {testResult}
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setTestOpen(false)}
+              disabled={testSending}
+            >
+              关闭
+            </Button>
+            <Button onClick={handleDoTestSend} disabled={testSending}>
+              {testSending && (
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+              )}
+              <Send className="w-4 h-4 mr-2" />
+              发送
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

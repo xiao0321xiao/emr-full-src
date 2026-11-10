@@ -2510,3 +2510,160 @@ export const PATIENT_TYPE_LABELS: Record<PatientType, string> = {
   inpatient: '住院',
 };
 
+// ========== 邮件模块 ==========
+
+// --- 邮件模板 ---
+
+export interface EmailTemplate {
+  id: string;
+  docType: string;
+  docName: string;
+  subject: string;
+  bodyHtml: string;
+  isDefault: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface EmailTemplateListResponse {
+  items: EmailTemplate[];
+}
+
+export interface CreateEmailTemplateRequest {
+  docType: string;
+  docName: string;
+  subject: string;
+  bodyHtml: string;
+  isDefault?: boolean;
+}
+
+export interface UpdateEmailTemplateRequest {
+  subject?: string;
+  bodyHtml?: string;
+  docName?: string;
+  isDefault?: boolean;
+}
+
+export interface TestEmailSendRequest {
+  recipient: string;
+  data: Record<string, string>;
+}
+
+export interface EmailSendResult {
+  success: boolean;
+  messageId?: string;
+  error?: string;
+}
+
+// --- 发送记录 ---
+
+export const EMAIL_LOG_STATUSES = ['pending', 'sent', 'failed'] as const;
+export type EmailLogStatus = (typeof EMAIL_LOG_STATUSES)[number];
+export const isEmailLogStatus = (v: string): v is EmailLogStatus =>
+  (EMAIL_LOG_STATUSES as readonly string[]).includes(v);
+export const EMAIL_LOG_STATUS_LABELS: Record<EmailLogStatus, string> = {
+  pending: '待发送',
+  sent: '已发送',
+  failed: '发送失败',
+};
+
+export interface EmailSendLog {
+  id: string;
+  recipientEmail: string;
+  patientId?: string;
+  patientName?: string;
+  documentType: string;
+  recordId?: string;
+  recordNo?: string;
+  subject: string;
+  status: EmailLogStatus;
+  errorMessage?: string;
+  messageId?: string;
+  patientKey?: string;
+  trigger: string;
+  retryCount: number;
+  ruleId?: string;
+  templateId?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface EmailLogListParams {
+  page: number;
+  pageSize: number;
+  documentType?: string;
+  status?: EmailLogStatus;
+  recipientEmail?: string;
+}
+
+export interface EmailLogListResponse {
+  items: EmailSendLog[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+// --- 患者联系邮箱 ---
+
+export interface PatientEmailItem {
+  patientKey: string;
+  name: string;
+  gender?: string;
+  age?: string;
+  phone?: string;
+  email?: string;
+}
+
+export interface PatientEmailListParams {
+  page: number;
+  pageSize: number;
+  patientName?: string;
+}
+
+export interface PatientEmailListResponse {
+  items: PatientEmailItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface UpsertPatientEmailRequest {
+  patientKey: string;
+  email: string;
+  name?: string;
+  gender?: string;
+  age?: string;
+  phone?: string;
+}
+
+// --- 自动发送规则 ---
+
+export interface EmailRule {
+  id: string;
+  docType: string;
+  docName: string;
+  enabled: boolean;
+  triggerMode: string;
+  recipientSource: string;
+  attachPdf: boolean;
+  retryCount: number;
+  retryInterval: number;
+  fallbackGuardian: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface EmailRuleListResponse {
+  items: EmailRule[];
+}
+
+export interface UpdateEmailRuleRequest {
+  enabled?: boolean;
+  recipientSource?: string;
+  triggerMode?: string;
+  attachPdf?: boolean;
+  retryCount?: number;
+  retryInterval?: number;
+  fallbackGuardian?: boolean;
+}
+

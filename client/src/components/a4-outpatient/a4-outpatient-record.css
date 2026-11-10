@@ -557,11 +557,11 @@
 
 .a4-record-print .sig-line-box {
   position: relative;
-  height: 8mm;
+  min-height: 48px;
   overflow: visible;
   display: flex;
-  align-items: flex-end;
-  justify-content: center;
+  align-items: center;
+  justify-content: flex-end;
   gap: 20px;
 }
 
@@ -570,14 +570,18 @@
   font-weight: 600;
   color: #000;
   white-space: nowrap;
-  line-height: 1;
+  line-height: 1.4;
   margin-left: 20px;
 }
 
 .a4-record-print .sig-image {
-  height: 100%;
+  max-width: 25%;
+  max-height: 48px;
   width: auto;
+  height: auto;
   object-fit: contain;
+  display: inline-block;
+  vertical-align: middle;
   background: transparent;
   opacity: 0.9;
 }

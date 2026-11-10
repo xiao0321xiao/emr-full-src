@@ -413,6 +413,7 @@ function HospitalHeader({
         <Image
           src={nailongEmblem}
           alt="医院院徽"
+          loading="eager"
           className="rounded-full object-cover flex-shrink-0"
           style={{ height: '67px', width: '67px', display: 'block', backgroundColor: 'transparent' }}
         />
@@ -912,51 +913,40 @@ export default function DocFormPage() {
       return;
     }
     if (!printRef.current || !record) return;
-    const title = template.name;
-    const win = window.open('', '_blank');
-    if (!win) {
-      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
-      return;
-    }
-    win.document.open();
 
-    const docHtml = buildViewDocumentHtml(
-      template,
-      record.formData,
-      record.doctorName || '',
-      record.doctorSigned || false,
-      hospitalName,
-      hospitalEnName,
-      isStampEnabled && stamped,
-      isStampEnabled ? new URL(hospitalStampImg, window.location.href).href : '',
-    );
+    // 等待字体和图片加载完成后再打印，确保输出完整
+    const doPrint = () => {
+      try {
+        window.focus();
+        window.print();
+      } catch (e) {
+        logger.error('打印失败', e);
+      }
+    };
 
-    win.document.write(`
-      <!DOCTYPE html>
-      <html><head><meta charset="utf-8">
-      <title>${title}</title>
-      <style>
-        @page { size: A4 portrait; margin: 0; }
-        html, body { margin: 0; padding: 0; width: 210mm; min-height: 297mm; }
-        body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.6; color: #000; background: #fff; }
-        * { box-sizing: border-box; }
-      </style></head><body>
-      ${docHtml}
-      <script>
-        (function() {
-          function doPrint() {
-            try { window.focus(); window.print(); } catch(e) {}
-          }
-          if (document.readyState === 'complete') {
-            setTimeout(doPrint, 150);
-          } else {
-            window.addEventListener('load', function() { setTimeout(doPrint, 150); });
-          }
-        })();
-      <\/script>
-      </body></html>
-    `);
-    win.document.close();
+    const waitForImages = async (): Promise<void> => {
+      const imgs = printRef.current?.querySelectorAll('img');
+      if (!imgs || imgs.length === 0) return;
+      await Promise.all(
+        Array.from(imgs).map((img: HTMLImageElement) => {
+          if (img.complete && img.naturalWidth > 0) return Promise.resolve();
+          return new Promise<void>((resolve) => {
+            img.addEventListener('load', () => resolve(), { once: true });
+            img.addEventListener('error', () => resolve(), { once: true });
+          });
+        })
+      );
+    };
+
+    Promise.all([
+      document.fonts ? document.fonts.ready : Promise.resolve(),
+      waitForImages(),
+    ]).then(() => {
+      // 再等一帧确保布局稳定
+      requestAnimationFrame(() => {
+        setTimeout(doPrint, 100);
+      });
+    });
   };
 
   const handleExportImage = () => {
@@ -965,29 +955,7 @@ export default function DocFormPage() {
       toast.info('请先选择患者');
       return;
     }
-    const exportContainer = document.createElement('div');
-    exportContainer.style.cssText = `
-      position: fixed;
-      left: -99999px;
-      top: 0;
-      width: 680px;
-      font-family: "SimSun", "宋体", serif;
-      font-size: 14px;
-      line-height: 1.8;
-      color: #000;
-      background: #fff;
-    `;
-    exportContainer.innerHTML = buildViewDocumentHtml(
-      template,
-      record.formData,
-      record.doctorName || '',
-      record.doctorSigned || false,
-      hospitalName,
-      hospitalEnName,
-      isStampEnabled && stamped,
-      isStampEnabled ? new URL(hospitalStampImg, window.location.href).href : '',
-    );
-    document.body.appendChild(exportContainer);
+    if (!printRef.current || !record) return;
 
     // 导出取消令牌：组件卸载时中止后续操作
     const abortToken = { cancelled: false };
@@ -995,29 +963,19 @@ export default function DocFormPage() {
 
     import('@client/src/utils/export-a4-image')
       .then(({ exportA4PagedImages }) => {
-        if (abortToken.cancelled) {
-          if (exportContainer.parentNode) {
-            document.body.removeChild(exportContainer);
-          }
-          return;
-        }
-        exportA4PagedImages(exportContainer, {
+        if (abortToken.cancelled) return;
+        // 直接使用屏幕上的 A4 纸张元素进行导出（同源渲染）
+        exportA4PagedImages(printRef.current!, {
           fileName: template.name,
         })
           .catch(() => {})
           .finally(() => {
-            if (exportContainer.parentNode) {
-              document.body.removeChild(exportContainer);
-            }
             if (exportAbortRef.current === abortToken) {
               exportAbortRef.current = null;
             }
           });
       })
       .catch(() => {
-        if (exportContainer.parentNode) {
-          document.body.removeChild(exportContainer);
-        }
         if (exportAbortRef.current === abortToken) {
           exportAbortRef.current = null;
         }
@@ -1137,6 +1095,117 @@ export default function DocFormPage() {
 
   return (
     <div className="space-y-4 pb-8">
+      {/* 打印样式：与屏幕同源，确保打印效果与屏幕 A4 纸张一致 */}
+      <style>{`
+        @page {
+          size: A4 portrait;
+          margin: 0;
+        }
+        @media print {
+          html, body {
+            margin: 0 !important;
+            padding: 0 !important;
+            background: #fff !important;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+          }
+          /* 隐藏非打印区域：只显示 A4 纸张内容 */
+          body * {
+            visibility: hidden;
+          }
+          [data-print-content],
+          [data-print-content] * {
+            visibility: visible;
+          }
+          [data-print-content] {
+            position: absolute;
+            left: 0;
+            top: 0;
+            margin: 0 !important;
+            padding: 20mm !important;
+            box-sizing: border-box !important;
+            width: 210mm !important;
+            min-height: 297mm !important;
+            box-shadow: none !important;
+            background: #fff !important;
+          }
+          /* 打印时隐藏纯交互按钮（不包含值文本的按钮）、图标等 */
+          [data-print-content] [data-slot="select-trigger"] svg:last-child,
+          [data-print-content] .print-calendar-icon,
+          [data-print-content] .inline-search-icon {
+            display: none !important;
+          }
+          /* Select / SignatureSelect / DoctorSelect 等触发器：去除边框和背景，模拟静态文本 */
+          [data-print-content] [data-slot="select-trigger"],
+          [data-print-content] [role="combobox"],
+          [data-print-content] .signature-select-trigger,
+          [data-print-content] .inline-doctor-select-trigger,
+          [data-print-content] .inline-department-select-trigger,
+          [data-print-content] .inline-surgery-select-trigger,
+          [data-print-content] .inline-exam-select-trigger,
+          [data-print-content] .inline-drug-select-trigger,
+          [data-print-content] [class*="trigger"]:has(> [class*="value"]) {
+            border: none !important;
+            background: transparent !important;
+            padding: 0 !important;
+            box-shadow: none !important;
+            outline: none !important;
+            cursor: text !important;
+            min-width: 0 !important;
+            height: auto !important;
+            color: #000 !important;
+          }
+          /* 表单输入框：去除边框只剩下划线，模拟打印效果 */
+          [data-print-content] input,
+          [data-print-content] textarea,
+          [data-print-content] select {
+            border: none !important;
+            border-bottom: 1px solid #000 !important;
+            border-radius: 0 !important;
+            box-shadow: none !important;
+            outline: none !important;
+            background: transparent !important;
+            color: #000 !important;
+            -webkit-appearance: none !important;
+            appearance: none !important;
+            resize: none !important;
+          }
+          /* 输入框 placeholder 不显示 */
+          [data-print-content] input::placeholder,
+          [data-print-content] textarea::placeholder {
+            color: transparent !important;
+          }
+          /* 日期选择按钮：打印时保持下划线样式 */
+          [data-print-content] button:has(> .print-calendar-icon),
+          [data-print-content] [role="button"].date-trigger {
+            border-bottom: 1px solid #000 !important;
+            color: #000 !important;
+            background: transparent !important;
+          }
+          /* shadcn Select trigger 的箭头隐藏 */
+          [data-print-content] [data-slot="select-trigger"] svg {
+            display: none !important;
+          }
+          /* SignatureSelect 等选择器按钮隐藏，只保留值文本 */
+          [data-print-content] .signature-select-trigger,
+          [data-print-content] .inline-doctor-select-trigger,
+          [data-print-content] .inline-department-select-trigger {
+            border: none !important;
+            background: transparent !important;
+            padding: 0 !important;
+          }
+          /* 横线确保打印可见 */
+          [data-print-content] .border-b,
+          [data-print-content] [style*="border-bottom"] {
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+          }
+          /* patient info bar 打印时保持样式 */
+          [data-print-content] .patient-info-bar * {
+            visibility: visible;
+          }
+        }
+      `}</style>
       <div className="flex items-center justify-between print:hidden">
         <div className="flex items-center gap-3">
           <Button
@@ -1916,26 +1985,24 @@ function renderFormSections(
                     <span
                       key={name + '-sig-' + idx}
                       style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
+                        display: 'inline-block',
+                        verticalAlign: 'middle',
                         flexShrink: 0,
-                        maxWidth: '140px',
-                        maxHeight: '48px',
-                        width: 'auto',
-                        height: 'auto',
                       }}
                     >
                       {sigUrl ? (
                         <Image
                           src={sigUrl}
                           alt={`${name}签名`}
+                          loading="eager"
                           style={{
-                            maxWidth: '100%',
+                            maxWidth: '25%',
                             maxHeight: '48px',
                             width: 'auto',
                             height: 'auto',
                             objectFit: 'contain',
+                            display: 'inline-block',
+                            verticalAlign: 'middle',
                             opacity: 0.85,
                             backgroundColor: 'transparent',
                           }}
@@ -2185,7 +2252,7 @@ function renderFormSections(
               >
                 <span className="inline-flex items-center gap-1 w-full">
                   <span className="flex-1 truncate">{datePart || '请选择日期'}</span>
-                  <CalendarIcon size={12} className="text-slate-400 flex-shrink-0" />
+                  <CalendarIcon size={12} className="text-slate-400 flex-shrink-0 print-calendar-icon" />
                 </span>
               </button>
             </PopoverTrigger>
@@ -2759,13 +2826,14 @@ function buildViewDocumentHtml(
       justify-content: flex-start;
     }
     .sign-line img {
-      max-height: 40px;
-      max-width: 120px;
+      max-width: 25%;
+      max-height: 48px;
       width: auto;
       height: auto;
       object-fit: contain;
+      display: inline-block;
+      vertical-align: middle;
       background: transparent;
-      display: block;
     }
     .date-inline {
       line-height: 26px;
@@ -2801,13 +2869,14 @@ function buildViewDocumentHtml(
       align-items: center;
     }
     .sign-item-line img {
-      max-height: 40px;
-      max-width: 120px;
+      max-width: 25%;
+      max-height: 48px;
       width: auto;
       height: auto;
       object-fit: contain;
+      display: inline-block;
+      vertical-align: middle;
       background: transparent;
-      display: block;
     }
     /* 两行签名布局：第1行 医师签名：姓名 + 签名图；第2行 日　　期 + 日期时间（到秒） */
     .sign-block {
@@ -2859,24 +2928,21 @@ function buildViewDocumentHtml(
       margin: 0 2px;
     }
     .sign-img-wrap {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 120px;
-      height: 40px;
-      overflow: hidden;
+      display: inline-block;
+      vertical-align: middle;
       flex-shrink: 0;
       margin-left: 20px;
       background: transparent;
     }
     .sign-img {
-      max-width: 120px;
-      max-height: 40px;
+      max-width: 25%;
+      max-height: 48px;
       width: auto;
       height: auto;
       object-fit: contain;
+      display: inline-block;
+      vertical-align: middle;
       opacity: 0.9;
-      display: block;
       background: transparent;
     }
     .sign-text {
