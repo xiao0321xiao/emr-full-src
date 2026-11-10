@@ -1650,33 +1650,26 @@ export default function DocFormPage() {
         const targetW = cnEl.offsetWidth;
         enEl.style.letterSpacing = '0';
         enEl.style.transform = 'none';
+        enEl.style.fontSize = '';
         const enW = enEl.offsetWidth;
         const text = enEl.textContent || '';
         const gaps = text.length - 1;
         const fontSize = parseFloat(window.getComputedStyle(enEl).fontSize) || 11;
-        const maxLs = 0.18 * fontSize;
-          if (gaps > 0 && enW > 0 && targetW > 0) {
-            const diff = targetW - enW;
-            // 英文比中文宽 → 保持原宽、居中（不压缩变形）
-            if (diff < 0) {
-              enEl.style.letterSpacing = '0';
-              enEl.style.transform = 'none';
-              enEl.style.display = 'block';
-              enEl.style.textAlign = 'center';
-            } else {
-              const ls = diff / gaps;
-              if (ls <= maxLs && ls >= -maxLs) {
-                enEl.style.letterSpacing = `${ls}px`;
-                enEl.style.transform = 'none';
-              } else if (ls > maxLs) {
-                // 字距超过上限 → 保持原宽、居中（不强拉变形）
-                enEl.style.letterSpacing = '0';
-                enEl.style.transform = 'none';
-                enEl.style.display = 'block';
-                enEl.style.textAlign = 'center';
-              }
-            }
+        const minLs = -fontSize * 0.2;
+        if (gaps > 0 && enW > 0 && targetW > 0) {
+          const diff = targetW - enW;
+          const ls = diff / gaps;
+          if (ls >= minLs) {
+            enEl.style.letterSpacing = `${ls}px`;
+            enEl.style.fontSize = `${fontSize}px`;
+          } else {
+            // 负字距到 -0.2em 仍压不下 → 缩小字号保证等宽
+            const maxCompress = enW + minLs * gaps;
+            const scale = targetW / maxCompress;
+            enEl.style.fontSize = `${fontSize * scale}px`;
+            enEl.style.letterSpacing = `${minLs * scale}px`;
           }
+        }
       });
     };
 
