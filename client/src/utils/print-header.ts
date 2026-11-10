@@ -83,7 +83,7 @@ export const XIANGYA_CN_COLOR = '#1a365d';
 export const XIANGYA_EN_COLOR = '#4a5568';
 
 export const PRINT_HEADER_CSS = `
-  .print-header { position: relative; margin-bottom: 14px; }
+  .print-header { position: relative; margin-bottom: 14px; text-align: center; }
   .print-header-row {
     position: relative;
     display: flex;
