@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { useCurrentUserProfile } from '@lark-apaas/client-toolkit/hooks/useCurrentUserProfile';
 import { formatAge } from '@shared/utils/age';
 import { formatPatientLine, getPatientNoLabel } from '@client/src/utils/patient-info';
 import ListLoader from '@client/src/components/ListLoader';
@@ -777,7 +778,7 @@ export default function PatientManagementPage() {
                   <DetailItem label="性别" value={viewingPatient.gender} />
                   <DetailItem
                     label="年龄"
-                    value={viewingPatient.age ? `${viewingPatient.age}岁` : '-'}
+                    value={viewingPatient.age ? formatAge(viewingPatient.age) : '-'}
                   />
                   <DetailItem label="出生日期" value={viewingPatient.birthDate} />
                   <DetailItem label="身份证号" value={viewingPatient.idCard} />

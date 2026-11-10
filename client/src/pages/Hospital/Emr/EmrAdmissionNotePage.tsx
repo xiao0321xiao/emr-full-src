@@ -224,7 +224,7 @@ export default function EmrAdmissionNotePage() {
       hospitalBlockWidth: 380,
     })}
     <div class="print-patient-bar">
-      <span>姓名：${patient?.name || ''}　性别：${patient?.gender || ''}　年龄：${formatAge(patient?.age)}岁　科别：${patient?.department || ''}　病区：${ward || ''}　床号：${bedNo || ''}</span>
+      <span>姓名：${patient?.name || ''}　性别：${patient?.gender || ''}　年龄：${formatAge(patient?.age)}　科别：${patient?.department || ''}　病区：${ward || ''}　床号：${bedNo || ''}</span>
       <span>${patientNoLabel}：${patientNo || ''}　入院日期：${admitDateStr || ''}</span>
     </div>
   </div>
@@ -311,7 +311,7 @@ export default function EmrAdmissionNotePage() {
               <div>
                 <div className="font-bold text-slate-800 text-lg">
                   {patient?.name || '未选择'}
-                  <span className="text-sm font-normal text-slate-500 ml-2">{patient?.gender || '-'} · {formatAge(patient?.age)}岁</span>
+                  <span className="text-sm font-normal text-slate-500 ml-2">{patient?.gender || '-'} · {formatAge(patient?.age)}</span>
                 </div>
                 <div className="text-sm text-slate-500 flex items-center gap-3">
                   <span><BedDouble className="w-3 h-3 inline mr-1" />{patient?.bedNo || '-'} 床</span>

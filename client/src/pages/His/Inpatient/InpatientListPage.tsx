@@ -758,7 +758,7 @@ export default function InpatientListPage() {
                         <div className="text-slate-700">
                           {getGenderDisplay(detailPatient.gender)}
                           {' / '}
-                          {detailPatient.age && detailPatient.age !== '0' ? `${detailPatient.age}岁` : '-'}
+                          {detailPatient.age && detailPatient.age !== '0' ? formatAge(detailPatient.age) : '-'}
                         </div>
                       </div>
                      <div>

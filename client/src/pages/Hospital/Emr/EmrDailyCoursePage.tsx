@@ -438,7 +438,7 @@ export default function EmrDailyCoursePage() {
       hospitalBlockWidth: 380,
     })}
     <div class="print-patient-bar">
-      <span>姓名：${patient?.name || ''}　性别：${patient?.gender || ''}　年龄：${formatAge(patient?.age)}岁　科别：${patient?.department || ''}　病区：${ward || ''}　床号：${bedNo || ''}</span>
+      <span>姓名：${patient?.name || ''}　性别：${patient?.gender || ''}　年龄：${formatAge(patient?.age)}　科别：${patient?.department || ''}　病区：${ward || ''}　床号：${bedNo || ''}</span>
       <span>${patientNoLabel}：${patientNo || ''}　入院日期：${admitDateStr || ''}</span>
     </div>
   </div>
@@ -517,7 +517,7 @@ export default function EmrDailyCoursePage() {
           <div className="min-w-0 flex-1">
             <h2 className="text-xl font-bold text-slate-800">日常病程记录</h2>
             <p className="text-sm text-slate-500">
-              {patient?.name || '未选择'} · {patient?.gender || '-'} · {formatAge(patient?.age)}岁 · {patient?.department || '-'} · 共 {notes.length} 条
+              {patient?.name || '未选择'} · {patient?.gender || '-'} · {formatAge(patient?.age)} · {patient?.department || '-'} · 共 {notes.length} 条
               {loadingBackend && <span className="ml-2 text-blue-500">（加载中...）</span>}
             </p>
           </div>

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { formatAge } from '@shared/utils/age';
 import React from 'react';
 import {
   FileText,
@@ -466,7 +467,7 @@ export default function ReportPage() {
       </div>
     </div>
     <div class="print-patient-info">
-      <div>姓名：${selectedReport.patientName} &nbsp; 性别：${selectedReport.gender} &nbsp; 年龄：${selectedReport.age}岁</div>
+      <div>姓名：${selectedReport.patientName} &nbsp; 性别：${selectedReport.gender} &nbsp; 年龄：${formatAge(selectedReport.age)}</div>
       <div>科室：${selectedReport.dept} &nbsp; 检查号：${selectedReport.accessionNo}</div>
     </div>
   </div>
@@ -602,7 +603,7 @@ export default function ReportPage() {
     lines.push('【患者信息】');
     lines.push(`姓名：${selectedReport.patientName}`);
     lines.push(`性别：${selectedReport.gender}`);
-    lines.push(`年龄：${selectedReport.age}岁`);
+    lines.push(`年龄：${formatAge(selectedReport.age)}`);
     lines.push(`科室：${selectedReport.dept}`);
     lines.push(`检查号：${selectedReport.accessionNo}`);
     lines.push('');
@@ -839,7 +840,7 @@ export default function ReportPage() {
                 </div>
                 <div>
                   <span className="text-slate-400">性别/年龄：</span>
-                  <span className="text-slate-800">{selectedReport.gender}，{selectedReport.age}岁</span>
+                  <span className="text-slate-800">{selectedReport.gender}，{formatAge(selectedReport.age)}</span>
                 </div>
                 <div>
                   <span className="text-slate-400">检查号：</span>

@@ -1,7 +1,7 @@
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentHeader';
 import { lookupIcd11ByName, formatDiagnosisDualCode } from '@client/src/data/icd-search';
-import { Image } from '@client/src/components/ui/image';
+import { SignatureBlock } from '@client/src/components/print/SignatureRow';
 
 interface DiagnosisItem {
   key: string;
@@ -198,126 +198,37 @@ export const SurgeryRecordPrint: React.FC<SurgeryRecordPrintProps> = ({
       </div>
 
       {/* 签名区 - 三等分布局 */}
-      <div style={{
-        marginTop: 30,
-        display: 'flex',
-        gap: 24,
-      }} className="no-break-inside">
-        {/* 第1格：术者签名 */}
-        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-          <span style={{ fontSize: 14, whiteSpace: 'nowrap', color: '#000', fontFamily: FONT, marginBottom: 4 }}>
-            术者签名：
-          </span>
-          <div style={{
-            flex: 1,
-            borderBottom: '1px solid #000',
-            minHeight: 40,
-            display: 'flex',
-            alignItems: 'flex-end',
-            gap: 6,
-            paddingBottom: 2,
-          }}>
-            {data.surgeon && (
-              <span style={{
-                fontFamily: FONT,
-                fontSize: 14,
-                color: '#000',
-                lineHeight: 1.3,
-                flexShrink: 0,
-                whiteSpace: 'nowrap',
-              }}>
-                {data.surgeon}
-              </span>
-            )}
-            {surgeonSigSrc && (
-              <Image
-                src={surgeonSigSrc}
-                alt="术者签名"
-                style={{
-                  height: 36,
-                  width: 'auto',
-                  maxWidth: 140,
-                  objectFit: 'contain',
-                  flexShrink: 0,
-                  opacity: 0.9,
-                  display: 'block',
-                  background: 'transparent',
-                }}
-              />
-            )}
-          </div>
-        </div>
-
-        {/* 第2格：麻醉医师签名 */}
-        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-          <span style={{ fontSize: 14, whiteSpace: 'nowrap', color: '#000', fontFamily: FONT, marginBottom: 4 }}>
-            麻醉医师签名：
-          </span>
-          <div style={{
-            flex: 1,
-            borderBottom: '1px solid #000',
-            minHeight: 40,
-            display: 'flex',
-            alignItems: 'flex-end',
-            gap: 6,
-            paddingBottom: 2,
-          }}>
-            {data.anesthetist && (
-              <span style={{
-                fontFamily: FONT,
-                fontSize: 14,
-                color: '#000',
-                lineHeight: 1.3,
-                flexShrink: 0,
-                whiteSpace: 'nowrap',
-              }}>
-                {data.anesthetist}
-              </span>
-            )}
-            {anesthetistSigSrc && (
-              <Image
-                src={anesthetistSigSrc}
-                alt="麻醉医师签名"
-                style={{
-                  height: 36,
-                  width: 'auto',
-                  maxWidth: 140,
-                  objectFit: 'contain',
-                  flexShrink: 0,
-                  opacity: 0.9,
-                  display: 'block',
-                  background: 'transparent',
-                }}
-              />
-            )}
-          </div>
-        </div>
-
-        {/* 第3格：记录日期 */}
-        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-          <span style={{ fontSize: 14, whiteSpace: 'nowrap', color: '#000', fontFamily: FONT, marginBottom: 4 }}>
-            日　　　　期：
-          </span>
-          <div style={{
-            flex: 1,
-            borderBottom: '1px solid #000',
-            minHeight: 40,
-            display: 'flex',
-            alignItems: 'flex-end',
-            paddingBottom: 2,
-          }}>
-            <span style={{
-              fontFamily: FONT,
-              fontSize: 14,
-              color: '#000',
-              lineHeight: 1.3,
-              whiteSpace: 'nowrap',
-            }}>
-              {data.date || ''}
-            </span>
-          </div>
-        </div>
-      </div>
+      <SignatureBlock
+        rows={[
+          {
+            label: '术者签名：',
+            signatureUrl: surgeonSigSrc || undefined,
+            fallbackName: data.surgeon,
+            date: data.date || '',
+            labelWidth: 120,
+            fontSize: 14,
+            fontFamily: FONT,
+          },
+          {
+            label: '麻醉医师签名：',
+            signatureUrl: anesthetistSigSrc || undefined,
+            fallbackName: data.anesthetist,
+            date: data.date || '',
+            labelWidth: 120,
+            fontSize: 14,
+            fontFamily: FONT,
+          },
+          {
+            label: '记录日期：',
+            date: data.date || '',
+            labelWidth: 120,
+            fontSize: 14,
+            fontFamily: FONT,
+          },
+        ]}
+        gap={4}
+        marginTop={30}
+      />
     </div>
   );
 };

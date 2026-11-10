@@ -7071,9 +7071,6 @@ export class HisService implements OnModuleInit {
   async deleteSurgeryRequest(id: string): Promise<void> {
     const existing = await this.db.select().from(hisSurgeryRequests).where(eq(hisSurgeryRequests.id, id));
     if (existing.length === 0) throw new NotFoundException('手术申请不存在');
-    if (existing[0].status !== 'draft') {
-      throw new BadRequestException('仅草稿状态可删除');
-    }
     await this.db.delete(hisSurgeryRequests).where(eq(hisSurgeryRequests.id, id));
   }
 

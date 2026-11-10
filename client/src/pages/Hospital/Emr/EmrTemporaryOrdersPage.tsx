@@ -335,13 +335,13 @@ export default function EmrTemporaryOrdersPage() {
       </div>
     </div>
     <div class="print-patient-info">
-      <div>姓名：${patient?.name || ''}　性别：${patient?.gender || ''}　年龄：${formatAge(patient?.age)}岁</div>
+      <div>姓名：${patient?.name || ''}　性别：${patient?.gender || ''}　年龄：${formatAge(patient?.age)}</div>
       <div>${formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo })}</div>
     </div>
   </div>
   <h1 class="print-title">临时医嘱单</h1>
   <div class="print-patient-bar">
-    <span>姓名：${patient?.name || '-'}　性别：${patient?.gender || '-'}　年龄：${formatAge(patient?.age)}岁　科别：${patient?.department || '-'}　病区：${deriveWardFromDept(patient?.department || '') || '-'}　床号：${patient?.bedNo || '-'}　诊断：${patient?.diagnosis || '-'}　共 ${orders.length} 条</span>
+    <span>姓名：${patient?.name || '-'}　性别：${patient?.gender || '-'}　年龄：${formatAge(patient?.age)}　科别：${patient?.department || '-'}　病区：${deriveWardFromDept(patient?.department || '') || '-'}　床号：${patient?.bedNo || '-'}　诊断：${patient?.diagnosis || '-'}　共 ${orders.length} 条</span>
   </div>
   <table class="print-table">
     <thead>
@@ -415,7 +415,7 @@ export default function EmrTemporaryOrdersPage() {
           <div className="min-w-0 flex-1">
             <h2 className="text-xl font-bold text-slate-800">临时医嘱</h2>
             <p className="text-sm text-slate-500 truncate">
-              {patient?.name || '未选择'} · {patient?.gender || '-'} · {formatAge(patient?.age)}岁 · {patient?.department || '-'} · 待执行 {pendingCount} 条
+              {patient?.name || '未选择'} · {patient?.gender || '-'} · {formatAge(patient?.age)} · {patient?.department || '-'} · 待执行 {pendingCount} 条
             </p>
           </div>
         </div>

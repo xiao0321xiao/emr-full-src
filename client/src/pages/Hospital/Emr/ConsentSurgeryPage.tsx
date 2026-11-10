@@ -500,7 +500,6 @@ export default function ConsentSurgeryPage() {
       patientGender,
       patientAge,
       department,
-      ward,
       bedNo,
       patientNo,
       diagnosisItems: preDiagnosisItems,

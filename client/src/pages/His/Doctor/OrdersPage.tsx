@@ -27,6 +27,7 @@ import type { ExamItem } from '@client/src/data/exam-items';
 import { enrichDiagnosisText } from '@client/src/data/icd-search';
 import { Pill, Stethoscope, Heart, Sparkles, X, Syringe, AlertTriangle, CheckCircle2, Clock, DollarSign, Zap, ClipboardList, Printer, Eye, FileText, X as XIcon } from 'lucide-react';
 import { SurgeryPicker } from '@client/src/components/SurgeryPicker';
+import { MedicationEditor, type MedicationItem } from '@client/src/components/medication/MedicationEditor';
 import type { SurgeryEntry } from '@client/src/data/surgery-loader';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import { createPrescriptionFromHisOrders } from '@client/src/utils/pharmacy-data';
@@ -260,7 +261,8 @@ export default function OrdersPage() {
   // 医嘱类别切换
   const [orderCategory, setOrderCategory] = useState<string>('drug');
 
-  // 药品医嘱状态
+  // 药品医嘱状态（使用 MedicationEditor 管理的药品列表）
+  const [medicationItems, setMedicationItems] = useState<MedicationItem[]>([]);
   const [selectedDrug, setSelectedDrug] = useState<DrugSpecItem | null>(null);
   const [dosage, setDosage] = useState('');
   const [dosageUnit, setDosageUnit] = useState('');
@@ -518,6 +520,7 @@ export default function OrdersPage() {
 
   // 重置表单
   const resetForm = () => {
+    setMedicationItems([]);
     setSelectedDrug(null);
     setDosage('');
     setDosageUnit('');
@@ -562,8 +565,8 @@ export default function OrdersPage() {
     if (!selectedPatient) return;
 
     // 验证
-    if (orderCategory === 'drug' && !selectedDrug) {
-      toast('请选择药品');
+    if (orderCategory === 'drug' && medicationItems.length === 0) {
+      toast('请添加药品');
       return;
     }
     if (orderCategory === 'examination' && selectedExamItems.length === 0) {
@@ -612,24 +615,48 @@ export default function OrdersPage() {
           });
           allExtras[result.id] = { price: item.price, orderUrgency: urgency };
         }
-       } else if (orderCategory === 'drug' && selectedDrug) {
-         const content = `${selectedDrug.genericName} ${selectedDrug.spec}`;
-         const dosageStr = dosage + (dosageUnit || '');
-         const routeStr = route + (timing ? `（${timing}）` : '');
-         const result = await api.his.createOrder({
-           inpatientId: selectedPatient.id,
-           orderType: actualOrderType,
-           orderCategory: 'drug',
-           content,
-           dosage: dosageStr,
-           frequency: actualFrequency,
-           route: routeStr,
-           orderUrgency: urgency,
-           price: selectedDrug.price,
-           remark: remark.trim() || undefined,
-           doctorName: doctorName || undefined,
-         });
-         allExtras[result.id] = { price: selectedDrug.price, orderUrgency: urgency };
+       } else if (orderCategory === 'drug') {
+         // 药品医嘱：每个药品生成一条
+         for (const item of medicationItems) {
+           const content = `${item.genericName} ${item.spec}`;
+           const dosageStr = item.dosageMode === 'simple'
+             ? `${item.dosageAmount}${item.dosageUnit}`
+             : (() => {
+               const parts: string[] = [];
+               if (item.morningDosage) parts.push(`早${item.morningDosage}${item.dosageUnit}`);
+               if (item.noonDosage) parts.push(`中${item.noonDosage}${item.dosageUnit}`);
+               if (item.eveningDosage) parts.push(`晚${item.eveningDosage}${item.dosageUnit}`);
+               if (item.bedtimeDosage) parts.push(`睡前${item.bedtimeDosage}${item.dosageUnit}`);
+               return parts.length > 0 ? parts.join('/') : '';
+             })();
+           const freqStr = activeTab === 'long_term'
+             ? (item.dosageMode === 'flexible'
+                 ? (item.frequencyPreset || '自定义')
+                 : item.frequency)
+             : activeTab === 'stat'
+               ? 'st(即刻)'
+               : undefined;
+           const routeStr = item.usage;
+           const itemRemark = [remark, item.note].filter(Boolean).join('；') || undefined;
+           const orderDays = activeTab === 'long_term' ? item.days : undefined;
+           const result = await api.his.createOrder({
+             inpatientId: selectedPatient.id,
+             orderType: actualOrderType,
+             orderCategory: 'drug',
+             content,
+             dosage: dosageStr || undefined,
+             frequency: freqStr,
+             route: routeStr,
+             orderUrgency: urgency,
+             price: item.price * item.quantity,
+             remark: itemRemark,
+             doctorName: doctorName || undefined,
+           });
+           allExtras[result.id] = {
+             price: item.price * item.quantity,
+             orderUrgency: urgency,
+           };
+         }
       } else if (orderCategory === 'surgery' && selectedSurgery) {
         const gradePart = surgeryGrade ? `（${surgeryGrade}）` : '';
         const content = `${selectedSurgery.name}${gradePart}`;
@@ -688,7 +715,7 @@ export default function OrdersPage() {
       syncOrdersToStorage(enriched);
 
       // 药品医嘱同步到药房系统
-      if (orderCategory === 'drug' && selectedDrug) {
+      if (orderCategory === 'drug' && medicationItems.length > 0) {
         const newDrugOrders = enriched.filter(
           (o) => o.orderCategory === 'drug' && !orders.find((prev) => prev.id === o.id),
         );
@@ -1338,196 +1365,13 @@ export default function OrdersPage() {
                   })}
                 </div>
 
-                {/* 药品医嘱 */}
+                {/* 药品医嘱（复用门诊开药编辑器） */}
                 {orderCategory === 'drug' && (
-                  <div className="space-y-4">
-                    <div className="grid grid-cols-2 gap-4">
-                      <div>
-                        <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                          药品选择 <span className="text-red-500">*</span>
-                        </label>
-                        <DrugSelect
-                          value={selectedDrug?.id || ''}
-                          onChange={handleDrugSelect}
-                          placeholder="搜索药品名称/厂家..."
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                          规格 / 厂家
-                        </label>
-                        <div className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-md text-sm text-slate-600 h-9 flex items-center">
-                          {selectedDrug ? (
-                            <>
-                              <span className="text-slate-700">{selectedDrug.spec}</span>
-                              <span className="mx-2 text-slate-300">|</span>
-                              <span className="text-slate-500">{selectedDrug.manufacturer}</span>
-                            </>
-                          ) : (
-                            <span className="text-slate-400">选择药品后自动显示</span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                    <div className="grid grid-cols-4 gap-4">
-                      <div>
-                        <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                          剂量
-                        </label>
-                         <div className="flex items-center gap-1">
-                           <input
-                             type="text"
-                             value={dosage}
-                             onChange={(e) => setDosage(e.target.value)}
-                             placeholder="剂量"
-                             className="flex-1 px-3 py-2 border border-slate-200 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-[#3182ce]/40 focus:border-[#3182ce]"
-                           />
-                            <ComboboxSelect
-                              value={dosageUnit}
-                              onChange={setDosageUnit}
-                              options={DOSAGE_UNIT_OPTIONS.map((u) => ({ value: u, label: u }))}
-                              placeholder="单位"
-                              searchPlaceholder="搜索单位..."
-                              allowCustom={true}
-                              className="w-16"
-                            />
-                         </div>
-                       </div>
-                       <div>
-                         <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                           用法
-                         </label>
-                          <ComboboxSelect
-                            value={route}
-                            onChange={setRoute}
-                            options={ROUTES.map((r) => ({ value: r, label: r }))}
-                            placeholder="请选择用法"
-                            searchPlaceholder="搜索用法..."
-                            allowCustom={true}
-                          />
-                       </div>
-                       <div>
-                         <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                           时间
-                         </label>
-                          <ComboboxSelect
-                            value={timing}
-                            onChange={setTiming}
-                            options={TIMING_OPTIONS.filter((t) => t !== '').map((t) => ({ value: t, label: t }))}
-                            placeholder="请选择时间"
-                            searchPlaceholder="搜索时间..."
-                            allowCustom={true}
-                          />
-                       </div>
-                        <div>
-                          <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                             频次
-                           </label>
-                           {activeTab === 'long_term' ? (
-                             <ComboboxSelect
-                               value={frequency}
-                               onChange={setFrequency}
-                               options={[...LONG_TERM_FREQUENCIES]}
-                               placeholder="请选择频次"
-                               searchPlaceholder="搜索频次..."
-                               allowCustom={false}
-                             />
-                           ) : (
-                             <div className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-md text-sm h-9 flex items-center">
-                               <span className={activeTab === 'stat' ? 'text-red-600 font-medium' : 'text-slate-600'}>
-                                 {activeTab === 'stat' ? 'st(即刻执行)' : '单次执行'}
-                               </span>
-                             </div>
-                           )}
-                         </div>
-                      </div>
-                      <div className="grid grid-cols-4 gap-4">
-                       <div>
-                         <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                           天数
-                         </label>
-                         <input
-                           type="number"
-                           value={days}
-                           onChange={(e) => setDays(parseInt(e.target.value) || 1)}
-                           min={1}
-                           className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-[#3182ce]/40 focus:border-[#3182ce]"
-                         />
-                       </div>
-                     </div>
-
-                     {/* 规格/厂家选择弹窗 */}
-                     {specDialogOpen && (
-                       <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-                         <div className="bg-white rounded-lg shadow-xl w-[640px] max-h-[80vh] flex flex-col">
-                           <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
-                             <span className="font-medium text-slate-800">
-                               选择规格 / 厂家 — {genericDrugGroup[0]?.genericName || ''}
-                             </span>
-                             <button
-                               type="button"
-                               onClick={() => setSpecDialogOpen(false)}
-                               className="text-slate-400 hover:text-slate-600"
-                               aria-label="关闭"
-                             >
-                               <X size={18} />
-                             </button>
-                           </div>
-                           <div className="flex flex-1 min-h-0">
-                             {/* 左侧厂家列表 */}
-                             <div className="w-48 border-r border-slate-200 overflow-y-auto">
-                               {Array.from(new Set(genericDrugGroup.map((d) => d.manufacturer))).map(
-                                 (mfr) => (
-                                   <div
-                                     key={mfr}
-                                     onClick={() => handleMfrClick(mfr)}
-                                     className={`px-3 py-2 text-sm cursor-pointer border-b border-slate-100 ${selectedMfr === mfr ? 'bg-blue-50 text-blue-700 font-medium' : 'text-slate-700 hover:bg-slate-50'}`}
-                                   >
-                                     {mfr}
-                                   </div>
-                                 )
-                               )}
-                             </div>
-                             {/* 右侧规格列表 */}
-                             <div className="flex-1 overflow-y-auto p-2">
-                               {genericDrugGroup
-                                 .filter((d) => d.manufacturer === selectedMfr)
-                                 .map((drug) => (
-                                   <div
-                                     key={drug.id}
-                                     onClick={() => setSelectedSpecDrug(drug)}
-                                     className={`px-3 py-2 text-sm rounded-md cursor-pointer mb-1 border ${selectedSpecDrug?.id === drug.id ? 'bg-blue-50 border-blue-300 text-blue-700' : 'border-transparent hover:bg-slate-50 text-slate-700'}`}
-                                   >
-                                     <div className="font-medium">{drug.spec}</div>
-                                     <div className="text-xs text-slate-500 mt-0.5">
-                                       {drug.brandName} · ¥{drug.price}/{drug.unit}
-                                     </div>
-                                   </div>
-                                 ))}
-                             </div>
-                           </div>
-                           <div className="px-4 py-3 border-t border-slate-200 flex justify-end gap-2">
-                             <button
-                               type="button"
-                               onClick={() => setSpecDialogOpen(false)}
-                               className="px-4 py-2 border border-slate-200 text-slate-600 text-sm font-medium rounded-md hover:bg-slate-50 transition-colors"
-                             >
-                               取消
-                             </button>
-                             <button
-                               type="button"
-                               onClick={handleConfirmSpec}
-                               disabled={!selectedSpecDrug}
-                               className="px-6 py-2 bg-[#3182ce] hover:bg-[#2c72b0] disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-sm font-medium rounded-md transition-colors"
-                             >
-                               确认
-                             </button>
-                           </div>
-                         </div>
-                       </div>
-                     )}
-                   </div>
-                 )}
+                  <MedicationEditor
+                    value={medicationItems}
+                    onChange={setMedicationItems}
+                  />
+                )}
 
                 {/* 检查医嘱 */}
                 {orderCategory === 'examination' && (

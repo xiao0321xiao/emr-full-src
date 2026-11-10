@@ -739,7 +739,7 @@ export class ClinicService {
       const existsResult = await tx.execute(sql<{ id: string }>`
         SELECT id FROM clinic_records WHERE id = ${id}::uuid LIMIT 1
       `);
-      if (!existsResult || !existsResult.rows || existsResult.rows.length === 0) {
+      if (!existsResult || existsResult.length === 0) {
         return false;
       }
 

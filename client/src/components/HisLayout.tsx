@@ -185,7 +185,7 @@ const menuItems: MenuItem[] = [
     icon: <Ambulance size={18} />,
     children: [
       { key: 'outpatient-workstation', label: '门诊医生工作站', path: '/his/outpatient/workstation' },
-      { key: 'outpatient-clinic-records', label: 'LEKE门诊病历', path: '/his/outpatient/clinic-records' },
+      { key: 'outpatient-clinic-records', label: '模拟门诊病历', path: '/his/outpatient/clinic-records' },
       { key: 'outpatient-triage', label: '分诊叫号', path: '/his/outpatient/triage' },
       { key: 'outpatient-cashier', label: '门诊收费', path: '/his/cashier/outpatient' },
       { key: 'pharmacy-dispense', label: '药房发药', path: '/his/pharmacy/dispense' },
@@ -228,7 +228,6 @@ const menuItems: MenuItem[] = [
       { key: 'emr-consent-surgery', label: '手术知情同意书', path: '/hospital/emr/consent/surgery' },
       { key: 'emr-consent-anesthesia', label: '麻醉知情同意书', path: '/hospital/emr/consent/anesthesia' },
       { key: 'emr-qc', label: '病历质控管理', path: '/his/qc/clinic-records' },
-      { key: 'emr-documents', label: '文书记录', path: '/his/documents' },
     ],
   },
   // 七、住院

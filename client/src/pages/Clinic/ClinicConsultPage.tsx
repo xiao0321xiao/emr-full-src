@@ -3380,7 +3380,7 @@ const ClinicConsultPage = () => {
                 <span className="text-white/40">|</span>
                  <span>{record.gender}</span>
                  <span className="text-white/40">|</span>
-                 <span>{formatAge(record.age, '')}</span>
+                 <span>{formatAge(record.age)}</span>
               </>
             )}
              <span className="text-white/40">|</span>

@@ -1779,9 +1779,9 @@ export default function ClinicRecordsPage() {
     <div className="space-y-4">
        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
          <div>
-           <h1 className="text-xl md:text-2xl font-bold text-slate-800">LEKE门诊病历</h1>
-           <p className="text-sm text-slate-500 mt-1">
-             查看和管理所有LEKE门诊系统的病历记录
+           <h1 className="text-xl md:text-2xl font-bold text-slate-800">模拟门诊病历</h1>
+             <p className="text-sm text-slate-500 mt-1">
+             查看和管理所有模拟门诊系统的病历记录
            </p>
          </div>
          <Button
@@ -3495,7 +3495,7 @@ export default function ClinicRecordsPage() {
                       {/* 辅助检查 */}
                       <div style={{ marginBottom: '12px' }}>
                         <span style={{ fontWeight: 'bold', fontFamily: 'SimHei, "Microsoft YaHei", "微软雅黑", sans-serif', color: '#000' }}>辅助检查：</span>
-                        <span style={{ textIndent: '2em', display: 'inline-block', whiteSpace: 'pre-wrap', color: '#000' }}>
+                        <span style={{ textIndent: '2em', display: 'inline-block', whiteSpace: 'pre-wrap', wordBreak: 'break-word', overflowWrap: 'anywhere', width: '100%', color: '#000' }}>
                           {normalizeAuxExamText(detailRecord.auxiliaryExam || '') || '—'}
                         </span>
                       </div>

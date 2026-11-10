@@ -1,5 +1,4 @@
 import React from 'react';
-import { formatAge } from '@shared/utils/age';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { formatSurgeriesList } from '@client/src/utils/surgery-code';
 import { Image } from '@client/src/components/ui/image';
@@ -192,7 +191,7 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
           </span>
           <span style={{ flexShrink: 0 }}>　</span>
           <span className="print-label-row" style={{ flexShrink: 0, color: '#000' }}>
-            <span className="print-label">年龄：</span><span className="print-value" style={{ minWidth: 30, textAlign: 'center' }}>{formatAge(data.age)}</span>
+            <span className="print-label">年龄：</span><span className="print-value" style={{ minWidth: 30, textAlign: 'center' }}>{data.age || DASH}岁</span>
           </span>
           <span style={{ flexShrink: 0 }}>　</span>
           <span className="print-label-row" style={{ flexShrink: 0, color: '#000' }}>
@@ -434,11 +433,11 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
         >
           <div style={{ minWidth: 260, fontFamily: FONT, fontSize: 12, color: '#000' }}>
             {/* 签名行 */}
-            <div style={{ display: 'flex', alignItems: 'flex-end', gap: 4 }}>
+            <div style={{ display: 'flex', alignItems: 'flex-end', gap: 4, minHeight: 56 }}>
               <span className="print-label" style={{ color: '#000', fontWeight: 500, textAlign: 'left' }}>访视医师签名：</span>
               <div style={{
                 flex: 1,
-                minHeight: 36,
+                minHeight: 56,
                 borderBottom: '1px solid #000',
                 position: 'relative',
                 paddingBottom: 2,
@@ -453,20 +452,36 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
                   </span>
                 )}
                 {visitorSigSrc ? (
-                  <Image
-                    src={visitorSigSrc}
-                    alt="访视医师签名"
+                  <div
                     style={{
-                      maxHeight: 36,
-                      height: 36,
-                      width: 'auto',
-                      objectFit: 'contain',
-                      backgroundColor: 'transparent',
-                      display: 'block',
+                      width: 160,
+                      minWidth: 160,
+                      maxWidth: 160,
+                      height: 48,
+                      minHeight: 48,
+                      maxHeight: 48,
+                      overflow: 'hidden',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
                       flexShrink: 0,
-                      opacity: 0.9,
                     }}
-                  />
+                  >
+                    <Image
+                      src={visitorSigSrc}
+                      alt="访视医师签名"
+                      style={{
+                        maxWidth: '100%',
+                        maxHeight: '100%',
+                        width: 'auto',
+                        height: 'auto',
+                        objectFit: 'contain',
+                        backgroundColor: 'transparent',
+                        display: 'block',
+                        margin: '0 auto',
+                      }}
+                    />
+                  </div>
                 ) : null}
               </div>
             </div>

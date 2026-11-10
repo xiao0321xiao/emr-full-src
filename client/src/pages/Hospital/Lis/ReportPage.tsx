@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { formatAge } from '@shared/utils/age';
 import { getPatientNoLabel } from '@client/src/utils/patient-info';
 import {
   FileCheck,
@@ -293,7 +294,7 @@ export default function ReportPage() {
       </div>
     </div>
     <div class="print-patient-info">
-      <div>姓名：${selectedReport.patientName} &nbsp; 性别：${selectedReport.gender} &nbsp; 年龄：${selectedReport.age}岁</div>
+      <div>姓名：${selectedReport.patientName} &nbsp; 性别：${selectedReport.gender} &nbsp; 年龄：${formatAge(selectedReport.age)}</div>
       <div>科室：${selectedReport.dept} &nbsp; 床号：${selectedReport.bedNo || '—'} &nbsp; 住院号：${selectedReport.patientId}</div>
     </div>
   </div>
@@ -418,7 +419,7 @@ export default function ReportPage() {
     lines.push('【患者信息】');
     lines.push(`姓名：${selectedReport.patientName}`);
     lines.push(`性别：${selectedReport.gender}`);
-    lines.push(`年龄：${selectedReport.age}岁`);
+    lines.push(`年龄：${formatAge(selectedReport.age)}`);
     lines.push(`科室：${selectedReport.dept}`);
     lines.push(`${getPatientNoLabel(selectedReport.patientId)}：${selectedReport.patientId}`);
     lines.push(`床号：${selectedReport.bedNo}`);
@@ -792,7 +793,7 @@ export default function ReportPage() {
                   </div>
                   <div>
                     <span className="text-slate-400">年龄：</span>
-                    <span className="text-slate-800">{selectedReport.age}岁</span>
+                    <span className="text-slate-800">{formatAge(selectedReport.age)}</span>
                   </div>
                   <div>
                     <span className="text-slate-400">科室：</span>

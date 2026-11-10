@@ -19,6 +19,7 @@ import {
   Image as ImageIcon,
   FileText,
   Edit3,
+  Trash2,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
@@ -71,6 +72,7 @@ import {
   startSurgery,
   completeSurgery,
   cancelSurgeryRequest,
+  deleteSurgeryRequest,
 } from '@client/src/api/his';
 import { getWardsByDepartment, BED_LIST } from '@client/src/data/beds';
 import { searchSurgeries } from '@client/src/data/surgery-search';
@@ -405,6 +407,25 @@ export default function SurgeryRequestPage() {
       logger.error('取消失败', err);
       const msg = (err as { response?: { data?: { error?: { message?: string } } } }).response?.data?.error?.message || '取消失败，请重试';
       toast.error(msg);
+    },
+  });
+
+  // 删除
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => deleteSurgeryRequest(id),
+    retry: false,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['surgery-requests'] });
+      toast.success('已删除');
+      setActionDialog({ type: '', open: false });
+      setDetailOpen(false);
+    },
+    onError: (err) => {
+      logger.error('删除失败', err);
+      const resp = err as { response?: { status?: number; data?: { error?: { message?: string } } } };
+      const status = resp.response?.status;
+      const msg = resp.response?.data?.error?.message || '删除失败，请重试';
+      toast.error(status ? `删除失败（${status}）：${msg}` : msg);
     },
   });
 
@@ -776,6 +797,9 @@ export default function SurgeryRequestPage() {
       case 'cancel':
         cancelMutation.mutate(selectedRecord.id);
         break;
+      case 'delete':
+        deleteMutation.mutate(selectedRecord.id);
+        break;
     }
   };
 
@@ -785,7 +809,8 @@ export default function SurgeryRequestPage() {
     scheduleMutation.isPending ||
     startMutation.isPending ||
     completeMutation.isPending ||
-    cancelMutation.isPending;
+    cancelMutation.isPending ||
+    deleteMutation.isPending;
 
   // 签名图 HTML 辅助
   const buildSignatureImgHtml = (name: string, role: 'doctor' | 'anesthesia' | 'nurse' = 'doctor'): string => {
@@ -1322,6 +1347,15 @@ ${autoPrint ? `<script>
                           <X className="w-3.5 h-3.5" />
                         </Button>
                       )}
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 text-xs text-red-600"
+                        onClick={() => handleAction('delete', item)}
+                        aria-label="删除手术申请"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </Button>
                     </div>
                   </TableCell>
                 </TableRow>
@@ -1965,6 +1999,7 @@ ${autoPrint ? `<script>
               {actionDialog.type === 'start' && '开始手术'}
               {actionDialog.type === 'complete' && '完成手术'}
               {actionDialog.type === 'cancel' && '取消申请'}
+              {actionDialog.type === 'delete' && '删除申请'}
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-2">
@@ -2097,6 +2132,16 @@ ${autoPrint ? `<script>
             {actionDialog.type === 'cancel' && (
               <p className="text-sm text-slate-600">确定取消该手术申请？取消后不可恢复。</p>
             )}
+            {actionDialog.type === 'delete' && (
+              <p className="text-sm text-slate-600">
+                确定删除该手术申请？删除后无法恢复。
+                {selectedRecord && (
+                  <span className="block mt-2 text-xs text-slate-500">
+                    患者：{selectedRecord.patientName}｜手术：{selectedRecord.surgeryName}｜编号：{selectedRecord.requestNo}
+                  </span>
+                )}
+              </p>
+            )}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setActionDialog({ type: '', open: false })}>
@@ -2104,7 +2149,7 @@ ${autoPrint ? `<script>
             </Button>
             <Button
               className={
-                actionDialog.type === 'cancel'
+                actionDialog.type === 'cancel' || actionDialog.type === 'delete'
                   ? 'bg-red-500 hover:bg-red-600'
                   : 'bg-[#2b6cb0] hover:bg-[#2c5282]'
               }
