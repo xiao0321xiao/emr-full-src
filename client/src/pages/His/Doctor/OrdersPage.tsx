@@ -31,6 +31,8 @@ import { MedicationEditor, type MedicationItem } from '@client/src/components/me
 import type { SurgeryEntry } from '@client/src/data/surgery-loader';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import { createPrescriptionFromHisOrders } from '@client/src/utils/pharmacy-data';
+import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
+
 
 const INPATIENT_ORDERS_STORAGE_KEY = 'his_inpatient_orders';
 const ORDER_EXTRAS_STORAGE_KEY = 'his_order_extras';
@@ -306,7 +308,7 @@ export default function OrdersPage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
 
   const HOSPITAL_NAME = '奶龙国第一人民医院';
-  const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
+  const HOSPITAL_EN = DEFAULT_HOSPITAL_EN;
 
   // 加载患者列表
   useEffect(() => {

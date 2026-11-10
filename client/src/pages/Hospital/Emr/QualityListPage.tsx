@@ -32,6 +32,8 @@ import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { getAllRecords, saveRecord } from '@client/src/data/clinic';
 import type { ClinicRecord } from '@client/src/data/clinic';
 import { logger } from '@lark-apaas/client-toolkit/logger';
+import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
+
 
 interface QualityRecord {
   id: string;
@@ -144,7 +146,7 @@ function setClinicQcStatus(id: string, status: 'pending' | 'approved' | 'rejecte
 }
 
 const HOSPITAL_NAME = '奶龙国第一人民医院';
-const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
+const HOSPITAL_EN = DEFAULT_HOSPITAL_EN;
 
 const statusVariant: Record<QualityRecord['status'], 'default' | 'secondary' | 'outline' | 'destructive'> = {
   '已完成': 'default',

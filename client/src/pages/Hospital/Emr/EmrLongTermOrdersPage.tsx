@@ -56,6 +56,8 @@ import {
   sendOrderToPharmacy,
 } from '@client/src/api/his';
 import type { HisOrder, CreateHisOrderRequest } from '@shared/api.interface';
+import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
+
 
 const USAGE_OPTIONS = ['口服', '静脉滴注', '静脉注射', '肌肉注射', '皮下注射', '外用', '吸入', '舌下含服', '直肠给药'];
 const FREQUENCY_OPTIONS = ['每日一次', '每日二次', '每日三次', '每日四次', '每6小时一次', '每8小时一次', '每12小时一次', '隔日一次', '每周一次', '必要时'];
@@ -63,7 +65,7 @@ const CATEGORY_OPTIONS = ['护理常规', '饮食', '药物治疗', '检查化�
 const REFUSE_TYPES = ['拒绝手术', '拒绝药物', '拒绝治疗', '拒绝检查'];
 
 const HOSPITAL_NAME = '奶龙国第一人民医院';
-const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
+const HOSPITAL_EN = DEFAULT_HOSPITAL_EN;
 
 // 中文类别 → orderCategory 映射
 const CATEGORY_TO_ORDER_CATEGORY: Record<string, CreateHisOrderRequest['orderCategory']> = {
@@ -550,7 +552,7 @@ export default function EmrLongTermOrdersPage() {
                  className="text-xs text-slate-500 mt-0.5"
                  style={{ letterSpacing: '0.22em', textAlign: 'justify', textAlignLast: 'justify' }}
                >
-                 THE FIRST PEOPLE&apos;S HOSPITAL OF NAILONG
+                 {HOSPITAL_EN}
                </div>
             </div>
           </div>

@@ -36,6 +36,8 @@ import {
 } from './components/EmrDocumentHeader';
 import * as hisApi from '@client/src/api/his';
 import { logger } from '@lark-apaas/client-toolkit/logger';
+import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
+
 
 interface CourseNote {
   id: string;
@@ -47,7 +49,7 @@ interface CourseNote {
 }
 
 const HOSPITAL_NAME = '奶龙国第一人民医院';
-const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
+const HOSPITAL_EN = DEFAULT_HOSPITAL_EN;
 
 export default function EmrFirstCoursePage() {
   const { hospitalName, hospitalEnName } = useHospitalName();

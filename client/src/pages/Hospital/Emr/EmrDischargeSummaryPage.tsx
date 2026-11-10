@@ -27,6 +27,7 @@ import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
 import { useEmrPatientSafe } from './EmrPatientContext';
 import {
   EmrSignatureBlock,
@@ -35,7 +36,7 @@ import {
 } from './components/EmrDocumentHeader';
 
 const HOSPITAL_NAME = '奶龙国第一人民医院';
-const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
+const HOSPITAL_EN = DEFAULT_HOSPITAL_EN;
 
 export default function EmrDischargeSummaryPage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
@@ -321,7 +322,7 @@ export default function EmrDischargeSummaryPage() {
                      className="text-xs text-slate-600 mt-0.5"
                      style={{ letterSpacing: '0.22em', textAlign: 'justify', textAlignLast: 'justify', width: 'fit-content' }}
                    >
-                      THE FIRST PEOPLE&apos;S HOSPITAL OF NAILONG
+                      {HOSPITAL_EN}
                    </div>
                 </div>
               </div>

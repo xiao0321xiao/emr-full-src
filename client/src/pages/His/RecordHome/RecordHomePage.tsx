@@ -39,6 +39,8 @@ import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 
 import { formatAge } from '@shared/utils/age';
+import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
+
 
 interface SectionCardProps {
   title: string;
@@ -146,7 +148,7 @@ const EMPTY_RECORD_HOME: HisInpatientRecordHome = {
 };
 
 const HOSPITAL_NAME = '奶龙国第一人民医院';
-const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
+const HOSPITAL_EN = DEFAULT_HOSPITAL_EN;
 
 export default function RecordHomePage() {
   const hospitalName = HOSPITAL_NAME;

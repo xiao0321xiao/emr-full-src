@@ -73,6 +73,8 @@ import type {
   HisPrescriptionItem,
 } from '@shared/api.interface';
 import { logger } from '@lark-apaas/client-toolkit/logger';
+import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
+
 
 const STATUS_TABS: { key: 'all' | HisPrescriptionStatus; label: string }[] = [
   { key: 'all', label: '全部' },
@@ -156,7 +158,7 @@ export default function OutpatientPrescriptionPage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
 
   const HOSPITAL_NAME = '奶龙国第一人民医院';
-  const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
+  const HOSPITAL_EN = DEFAULT_HOSPITAL_EN;
 
   const { data, isLoading } = useQuery({
     queryKey: ['his-prescriptions', statusTab, search],

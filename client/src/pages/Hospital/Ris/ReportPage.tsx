@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
+import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
@@ -159,7 +160,7 @@ interface ReportTask {
 const INITIAL_TASKS: ReportTask[] = [];
 
 const HOSPITAL_NAME = '奶龙国第一人民医院';
-const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
+const HOSPITAL_EN = DEFAULT_HOSPITAL_EN;
 
 const MOCK_REPORT_TEMPLATES = [
   { id: 1, name: '胸部CT正常模板', category: 'CT' },

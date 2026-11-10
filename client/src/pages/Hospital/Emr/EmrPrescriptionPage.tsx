@@ -51,6 +51,8 @@ import { type Patient } from '@client/src/data/patients';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import DoctorSignature from '@client/src/components/DoctorSignature';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
+import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
+
 
 interface PrescriptionDrug {
   id: string;
@@ -69,7 +71,7 @@ interface PrescriptionDrug {
 }
 
 const HOSPITAL_NAME = '奶龙国第一人民医院';
-const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
+const HOSPITAL_EN = DEFAULT_HOSPITAL_EN;
 
 export default function EmrPrescriptionPage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
@@ -441,7 +443,7 @@ export default function EmrPrescriptionPage() {
                  className="text-xs text-slate-600 mt-0.5"
                  style={{ letterSpacing: '0.22em', textAlign: 'justify', textAlignLast: 'justify', width: 'fit-content' }}
                >
-                 THE FIRST PEOPLE&apos;S HOSPITAL OF NAILONG
+                 {HOSPITAL_EN}
                </div>
             </div>
           </div>
@@ -868,7 +870,7 @@ export default function EmrPrescriptionPage() {
               <Image src={nailongEmblem} alt="医院院徽" className="print-logo rounded-full object-cover" />
               <div>
                  <div className="print-hospital-name">奶龙国第一人民医院</div>
-                 <div className="print-hospital-en">THE FIRST PEOPLE'S HOSPITAL OF NAILONG</div>
+                 <div className="print-hospital-en">{HOSPITAL_EN}</div>
               </div>
             </div>
             <div className="print-prescription-no">

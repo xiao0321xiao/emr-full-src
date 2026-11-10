@@ -39,6 +39,8 @@ import {
 import { Label } from '@client/src/components/ui/label';
 import { useLocalStorage, genId } from './utils/useLocalStorage';
 import { getInventory, subscribeInventory, type InventoryItem } from '@client/src/utils/pharmacy-data';
+import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
+
 
 interface StocktakeItem {
   drugId: string;
@@ -85,7 +87,7 @@ const statusColors: Record<string, string> = {
 };
 
 const HOSPITAL_NAME = '奶龙国第一人民医院';
-const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
+const HOSPITAL_EN = DEFAULT_HOSPITAL_EN;
 
 export default function StocktakePage() {
   const { hospitalName, hospitalEnName } = useHospitalName();

@@ -336,7 +336,7 @@ img { max-width: 100%; }
                      className="text-xs text-slate-600 mt-0.5"
                      style={{ letterSpacing: '0.22em', textAlign: 'justify', textAlignLast: 'justify', width: 'fit-content' }}
                    >
-                      THE FIRST PEOPLE&apos;S HOSPITAL OF NAILONG
+                      NAILONGGUO FIRST PEOPLE&apos;S HOSPITAL
                    </div>
                 </div>
               </div>
@@ -391,7 +391,7 @@ img { max-width: 100%; }
               <Image src={nailongEmblem} alt="医院院徽" className="print-logo rounded-full object-cover" />
               <div>
                  <div className="print-hospital-name">奶龙国第一人民医院</div>
-                 <div className="print-hospital-en">THE FIRST PEOPLE'S HOSPITAL OF NAILONG</div>
+                 <div className="print-hospital-en">NAILONGGUO FIRST PEOPLE'S HOSPITAL</div>
               </div>
             </div>
             <div className="print-patient-info">

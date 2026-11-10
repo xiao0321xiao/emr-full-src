@@ -44,6 +44,8 @@ import { useMixedDrugSearch } from '@client/src/utils/drug-mixed-search';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { printDocument } from './utils/print-utils';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
+import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
+
 
 interface TempOrder {
   id: string;
@@ -69,7 +71,7 @@ const CATEGORY_OPTIONS = ['药物治疗', '检查化验', '术前准备', '对�
 const REFUSE_TYPES = ['拒绝手术', '拒绝药物', '拒绝治疗', '拒绝检查'];
 
 const HOSPITAL_NAME = '奶龙国第一人民医院';
-const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
+const HOSPITAL_EN = DEFAULT_HOSPITAL_EN;
 
 export default function EmrTemporaryOrdersPage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
@@ -484,7 +486,7 @@ export default function EmrTemporaryOrdersPage() {
                  className="text-xs text-slate-500 mt-0.5"
                  style={{ letterSpacing: '0.22em', textAlign: 'justify', textAlignLast: 'justify' }}
                >
-                 THE FIRST PEOPLE&apos;S HOSPITAL OF NAILONG
+                 {HOSPITAL_EN}
                </div>
             </div>
           </div>
