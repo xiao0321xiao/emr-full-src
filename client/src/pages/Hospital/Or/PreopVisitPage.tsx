@@ -54,6 +54,8 @@ import { searchIcd, searchIcdGrouped, type IcdEntry, type GroupedIcdEntry, looku
 import { PreopVisitPrint } from '@client/src/components/PreopVisitPrint';
 import { A4DocumentDialog } from '@client/src/components/A4DocumentDialog';
 import { formatSurgery, formatSurgeriesList } from '@client/src/utils/surgery-code';
+import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
+
 
 interface DiagnosisItem {
   key: string;
@@ -663,7 +665,7 @@ export default function PreopVisitPage() {
 
   const { hospitalName, hospitalEnName } = useHospitalName();
   const HOSPITAL_NAME = '奶龙国第一人民医院';
-  const HOSPITAL_EN = 'THE FIRST PEOPLE\'S HOSPITAL OF NAILONG';
+  const HOSPITAL_EN = DEFAULT_HOSPITAL_EN;
 
   const escapeHtml = (str: string): string => {
     return str.replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br/>');

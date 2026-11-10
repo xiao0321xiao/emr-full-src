@@ -20,6 +20,7 @@ import {
   FileText,
   Edit3,
   Trash2,
+  Calendar,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
@@ -896,13 +897,13 @@ export default function SurgeryRequestPage() {
   .info-label::after { content: "："; }
   .section-title { font-weight: bold; font-size: 15px; margin: 14px 0 8px; border-bottom: 1px solid #000; padding-bottom: 4px; color: #000; }
   .content-box { border: 1px solid #000; padding: 10px 12px; min-height: 60px; white-space: pre-wrap; line-height: 1.8; background: #fff; color: #000; word-break: break-word; overflow-wrap: anywhere; }
-  .signature-block-v2 { margin-top: 24px; display: flex; flex-direction: column; gap: 12px; align-items: flex-end; page-break-inside: avoid; }
-  .signature-item-v2 { min-width: 220px; width: auto; display: flex; flex-direction: column; gap: 4px; align-items: flex-end; }
-  .signature-item-top { display: flex; align-items: baseline; justify-content: flex-end; font-size: 13px; font-weight: 400; color: #000; white-space: nowrap; width: 100%; }
+  .signature-block-v2 { margin-top: 24px; display: flex; flex-direction: row; flex-wrap: wrap; gap: 12px 24px; justify-content: flex-end; page-break-inside: avoid; }
+  .signature-item-v2 { min-width: 160px; width: 160px; display: flex; flex-direction: column; gap: 4px; align-items: stretch; }
+  .signature-item-top { display: flex; align-items: baseline; justify-content: space-between; font-size: 13px; font-weight: 400; color: #000; white-space: nowrap; width: 100%; }
   .signature-item-top .left-label { flex-shrink: 0; font-size: 13px; font-weight: 400; color: #000; }
   .signature-item-top .right-title { flex-shrink: 0; font-size: 12px; }
-  .signature-img-wrap { width: 200px; height: 48px; display: flex; align-items: center; justify-content: center; margin-top: 2px; border-bottom: 1px solid #000; }
-  .signature-img-wrap img { width: 200px; height: 48px; object-fit: contain; background: transparent; display: block; }
+  .signature-img-wrap { width: 160px; height: 48px; display: flex; align-items: center; justify-content: center; margin-top: 2px; border-bottom: 1px solid #000; }
+  .signature-img-wrap img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; background: transparent; display: block; }
   .signature-item-date { font-size: 12px; color: #000; text-align: right; white-space: nowrap; }
 </style></head><body>
   <div class="print-page">
@@ -2358,6 +2359,7 @@ ${autoPrint ? `<script>
                         }
                         className="h-9 pr-10"
                       />
+                      <Calendar className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                     </div>
                   </div>
                   <div>
@@ -2371,6 +2373,7 @@ ${autoPrint ? `<script>
                         }
                         className="h-9 pr-10"
                       />
+                      <Calendar className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                     </div>
                   </div>
                 </div>
@@ -2414,8 +2417,9 @@ ${autoPrint ? `<script>
                         onChange={(e) =>
                           setActionForm({ ...actionForm, actualStartTime: e.target.value })
                         }
-                        className="h-9 pr-2"
+                        className="h-9 pr-10"
                       />
+                      <Calendar className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                     </div>
                   </div>
                   <div>
@@ -2427,8 +2431,9 @@ ${autoPrint ? `<script>
                         onChange={(e) =>
                           setActionForm({ ...actionForm, actualEndTime: e.target.value })
                         }
-                        className="h-9 pr-2"
+                        className="h-9 pr-10"
                       />
+                      <Calendar className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                     </div>
                   </div>
                 </div>

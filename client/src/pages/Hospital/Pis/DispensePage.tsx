@@ -30,6 +30,8 @@ import {
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
+
 
 interface DispenseDrug {
   id: string;
@@ -43,7 +45,7 @@ interface DispenseDrug {
 const WINDOWS = ['1号窗口', '2号窗口', '3号窗口', '4号窗口'];
 
 const HOSPITAL_NAME = '奶龙国第一人民医院';
-const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
+const HOSPITAL_EN = DEFAULT_HOSPITAL_EN;
 
 export default function DispensePage() {
   const { hospitalName, hospitalEnName } = useHospitalName();

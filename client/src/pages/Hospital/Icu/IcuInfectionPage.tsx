@@ -35,6 +35,8 @@ import { Textarea } from '@client/src/components/ui/textarea';
 import { NurseSelect } from '@client/src/components/selectors';
 import type { NurseItem } from '@client/src/components/selectors';
 import { useIcuStorage } from './hooks/useIcuStorage';
+import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
+
 
 interface InfectionCase {
   id: string;
@@ -74,7 +76,7 @@ const PATHOGENS = [
 const SEED_CASES: InfectionCase[] = [];
 
 const HOSPITAL_NAME = '奶龙国第一人民医院';
-const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
+const HOSPITAL_EN = DEFAULT_HOSPITAL_EN;
 const STATUS_LABELS: Record<string, string> = {
   active: '处理中',
   resolved: '已控制',

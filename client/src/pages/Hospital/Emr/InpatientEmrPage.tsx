@@ -405,7 +405,7 @@ export default function InpatientEmrPage() {
                       className="text-xs text-slate-600 mt-0.5"
                       style={{ letterSpacing: '0.22em', textAlign: 'justify', textAlignLast: 'justify', width: 'fit-content' }}
                     >
-                       THE FIRST PEOPLE&apos;S HOSPITAL OF NAILONG
+                       NAILONGGUO FIRST PEOPLE&apos;S HOSPITAL
                     </div>
                   </div>
                 </div>

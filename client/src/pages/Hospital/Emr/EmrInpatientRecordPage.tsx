@@ -32,6 +32,8 @@ import {
   getNowDateTimeString,
 } from './components/EmrDocumentHeader';
 import { useEmrPatient } from './EmrPatientContext';
+import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
+
 
 const BLANK_INPATIENT_RECORD_TEMPLATE = `【一般情况】
 姓名：    性别：   年龄：   民族：   婚况：
@@ -116,7 +118,7 @@ const BLANK_INPATIENT_RECORD_TEMPLATE = `【一般情况】
 `;
 
 const HOSPITAL_NAME = '奶龙国第一人民医院';
-const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
+const HOSPITAL_EN = DEFAULT_HOSPITAL_EN;
 
 export default function EmrInpatientRecordPage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
@@ -423,7 +425,7 @@ export default function EmrInpatientRecordPage() {
                      className="text-xs text-slate-600 mt-0.5"
                      style={{ letterSpacing: '0.22em', textAlign: 'justify', textAlignLast: 'justify', width: 'fit-content' }}
                    >
-                      THE FIRST PEOPLE&apos;S HOSPITAL OF NAILONG
+                      {HOSPITAL_EN}
                    </div>
                 </div>
               </div>
@@ -467,7 +469,7 @@ export default function EmrInpatientRecordPage() {
               <Image src={nailongEmblem} alt="医院院徽" className="print-logo rounded-full object-cover" />
               <div>
                  <div className="print-hospital-name">奶龙国第一人民医院</div>
-                 <div className="print-hospital-en">THE FIRST PEOPLE'S HOSPITAL OF NAILONG</div>
+                 <div className="print-hospital-en">{HOSPITAL_EN}</div>
               </div>
             </div>
             <div className="print-patient-info">

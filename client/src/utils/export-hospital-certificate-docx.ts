@@ -16,6 +16,7 @@ import {
 } from 'docx';
 import type { HospitalCertificate } from '@shared/api.interface';
 import { stripIcdCodeFromText } from '@client/src/utils/icd-diagnosis-map';
+import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
 
 const FONT_SONG = 'SimSun';
 const BODY_SIZE = 24; // 12pt ≈ 16px visual
@@ -114,7 +115,7 @@ export async function exportHospitalCertificateToDocx(data: HospitalCertificate)
       alignment: AlignmentType.CENTER,
       children: [
         new TextRun({
-          text: 'THE FIRST PEOPLE\'S HOSPITAL OF NAILONG',
+          text: DEFAULT_HOSPITAL_EN,
           size: 28,
           font: 'Georgia',
           color: '333333',

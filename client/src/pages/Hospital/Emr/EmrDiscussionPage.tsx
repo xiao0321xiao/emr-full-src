@@ -29,6 +29,8 @@ import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { Image } from '@client/src/components/ui/image';
 import { useEmrPatientSafe } from './EmrPatientContext';
+import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
+
 
 interface DiscussionRecord {
   id: string;
@@ -47,7 +49,7 @@ interface DiscussionRecord {
 const INITIAL_RECORDS: DiscussionRecord[] = [];
 
 const HOSPITAL_NAME = '奶龙国第一人民医院';
-const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
+const HOSPITAL_EN = DEFAULT_HOSPITAL_EN;
 
 export default function EmrDiscussionPage() {
   const { hospitalName, hospitalEnName } = useHospitalName();

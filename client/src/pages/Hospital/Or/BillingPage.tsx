@@ -33,6 +33,8 @@ import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { formatPatientLine } from '@client/src/utils/patient-info';
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
+import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
+
 
 interface BillingItem {
   id: string;
@@ -762,7 +764,7 @@ export default function BillingPage() {
 
   const { hospitalName, hospitalEnName } = useHospitalName();
   const HOSPITAL_NAME = '奶龙国第一人民医院';
-  const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
+  const HOSPITAL_EN = DEFAULT_HOSPITAL_EN;
 
   const escapeHtml = (str: string): string => {
     return str.replace(/</g, '&lt;').replace(/>/g, '&gt;');

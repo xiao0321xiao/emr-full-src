@@ -212,21 +212,20 @@ export const SignatureBlockV2: React.FC<SignatureBlockV2Props> = ({
   items,
   marginTop = 24,
   gap = 12,
-  signatureWidth = 200,
+  signatureWidth = 160,
   signatureHeight = 48,
-  fontSize = 12.5,
+  fontSize = 13,
   fontFamily = '"SimSun", "宋体", serif',
   alignRight = true,
 }) => {
   const containerStyle: React.CSSProperties = {
     marginTop,
     display: 'flex',
-    flexDirection: 'column',
+    flexDirection: 'row',
+    flexWrap: 'wrap',
     gap,
+    justifyContent: alignRight ? 'flex-end' : 'flex-start',
   };
-  if (alignRight) {
-    containerStyle.marginLeft = 'auto';
-  }
 
   return (
     <div style={containerStyle} className="no-break-inside">
@@ -236,7 +235,8 @@ export const SignatureBlockV2: React.FC<SignatureBlockV2Props> = ({
           style={{
             display: 'flex',
             flexDirection: 'column',
-            width: 'fit-content',
+            minWidth: 220,
+            flexShrink: 0,
             alignSelf: alignRight ? 'flex-end' : 'flex-start',
           }}
         >
@@ -247,6 +247,7 @@ export const SignatureBlockV2: React.FC<SignatureBlockV2Props> = ({
               justifyContent: 'space-between',
               alignItems: 'center',
               width: signatureWidth,
+              minWidth: signatureWidth,
               fontFamily,
               fontSize,
               color: '#000',
@@ -273,8 +274,9 @@ export const SignatureBlockV2: React.FC<SignatureBlockV2Props> = ({
           {/* 第3行：日期 */}
           <div
             style={{
-              width: signatureWidth,
-              textAlign: 'right',
+            width: signatureWidth,
+            minWidth: signatureWidth,
+            textAlign: 'right',
               fontSize: 12,
               color: '#000',
               whiteSpace: 'nowrap',

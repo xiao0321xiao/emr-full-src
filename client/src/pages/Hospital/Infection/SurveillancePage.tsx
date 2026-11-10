@@ -52,6 +52,8 @@ import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
 import type { Doctor } from '@client/src/data/doctors';
 import type { Patient } from '@client/src/data/patients';
 import type { HisDepartment } from '@shared/api.interface';
+import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
+
 
 interface InfectionCase {
   id: string;
@@ -75,7 +77,7 @@ interface InfectionCase {
 const STORAGE_KEY = 'infection_cases';
 
 const HOSPITAL_NAME = '奶龙国第一人民医院';
-const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
+const HOSPITAL_EN = DEFAULT_HOSPITAL_EN;
 
 const SITE_OPTIONS = [
   '肺部感染', '手术部位感染', '尿路感染', '血流感染',

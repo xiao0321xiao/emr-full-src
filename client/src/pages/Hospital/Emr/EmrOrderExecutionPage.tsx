@@ -26,6 +26,8 @@ import {
 import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { printDocument } from './utils/print-utils';
+import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
+
 
 interface ExecutionRecord {
   id: string;
@@ -44,7 +46,7 @@ interface ExecutionRecord {
 }
 
 const HOSPITAL_NAME = '奶龙国第一人民医院';
-const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
+const HOSPITAL_EN = DEFAULT_HOSPITAL_EN;
 
 const INITIAL_RECORDS: ExecutionRecord[] = [];
 
@@ -263,7 +265,7 @@ export default function EmrOrderExecutionPage() {
                  className="text-xs text-slate-500 mt-0.5"
                  style={{ letterSpacing: '0.22em', textAlign: 'justify', textAlignLast: 'justify' }}
                >
-                 THE FIRST PEOPLE&apos;S HOSPITAL OF NAILONG
+                 {HOSPITAL_EN}
                </div>
             </div>
           </div>

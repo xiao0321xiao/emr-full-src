@@ -28,6 +28,8 @@ import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { printDocument } from './utils/print-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
+
 
 interface ArchiveRecord {
   id: string;
@@ -47,7 +49,7 @@ interface ArchiveRecord {
 }
 
 const HOSPITAL_NAME = '奶龙国第一人民医院';
-const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
+const HOSPITAL_EN = DEFAULT_HOSPITAL_EN;
 
 export default function QualityArchivePage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
@@ -361,7 +363,7 @@ export default function QualityArchivePage() {
                   className="text-xs text-slate-500 mt-0.5"
                   style={{ letterSpacing: '0.22em', textAlign: 'justify', textAlignLast: 'justify' }}
                 >
-                   THE FIRST PEOPLE&apos;S HOSPITAL OF NAILONG
+                   {HOSPITAL_EN}
                 </div>
             </div>
           </div>
