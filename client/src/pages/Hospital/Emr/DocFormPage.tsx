@@ -3354,8 +3354,8 @@ export default function DocFormPage() {
     .patient-info-label { flex-shrink: 0; width: auto; white-space: nowrap; font-weight: 500; text-align: left; }
     .patient-info-value { flex: 1; border-bottom: 1px solid #000; padding: 0 4px; text-align: center; min-height: 20px; line-height: 1.5; }
     .emr-section-title { margin: 16px 0 8px 0; padding-top: 8px; text-align: center; color: #000; }
-    .emr-section-title-cn { font-weight: bold; font-size: 15px; line-height: 1.4; white-space: nowrap; display: inline-block; }
-    .emr-section-title-en { font-size: 11px; font-weight: 600; line-height: 1.3; color: #475569; letter-spacing: 0.08em; white-space: nowrap; text-transform: uppercase; margin-top: 2px; display: inline-block; }
+    .emr-section-title-cn { font-weight: bold; font-size: 15px; line-height: 1.4; color: #000; white-space: nowrap; display: inline-block; }
+    .emr-section-title-en { font-size: 11px; font-weight: 400; line-height: 1.3; color: #000; letter-spacing: -0.02em; white-space: nowrap; margin-top: 2px; display: inline-block; }
   `;
 
   const handlePrint = () => {
