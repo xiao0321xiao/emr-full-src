@@ -19,9 +19,9 @@ export interface EmailLetterData {
 }
 
 import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
-import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
+import { EMAIL_EMBLEM_DATA_URI } from '@client/src/utils/email-emblem';
 
-const EMBLEM_IMG_SRC = (hospitalEmblem as string) || '';
+const EMBLEM_IMG_SRC = EMAIL_EMBLEM_DATA_URI || '';
 
 export function buildEmailLetterHtml(data: EmailLetterData): string {
   const {

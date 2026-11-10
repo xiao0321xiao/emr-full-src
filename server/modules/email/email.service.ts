@@ -57,33 +57,42 @@ const DEFAULT_FROM_NAME = HOSPITAL_NAME;
 const PAGE_WIDTH = 794;
 const PAGE_PADDING = 76;
 
-function wrapEmailInA4(opts: {
-  subject: string;
-  bodyHtml: string;
-  patientName?: string;
-  infoRows?: Array<{ label: string; value: string }>;
-  sendTime?: string;
-  actionText?: string;
-  attachments?: Array<{ name: string; size: string; type?: string }>;
-  bottomButtonText?: string;
-  bottomButtonUrl?: string;
-  footerNote?: string;
-}): string {
-  const {
-    subject,
-    bodyHtml,
-    patientName = '您好',
-    infoRows = [],
-    sendTime,
-    actionText,
-    attachments,
-    bottomButtonText,
-    bottomButtonUrl,
-    footerNote = '本邮件由系统自动发送，请勿直接回复。',
-  } = opts;
+import { EMAIL_EMBLEM_DATA_URI } from '@server/common/email-emblem';
 
-  const buildInfoCol = (rows: Array<{ label: string; value: string }>) =>
-    rows
+function formatEmailDate(dateInput?: string | Date): string {
+  const d = dateInput instanceof Date ? dateInput : dateInput ? new Date(dateInput) : new Date();
+  if (isNaN(d.getTime())) return '—';
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function formatEmailDateTime(dateInput?: string | Date): string {
+  const d = dateInput instanceof Date ? dateInput : dateInput ? new Date(dateInput) : new Date();
+  if (isNaN(d.getTime())) return '—';
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  const h = String(d.getHours()).padStart(2, '0');
+  const min = String(d.getMinutes()).padStart(2, '0');
+  return `${y}-${m}-${day} ${h}:${min}`;
+}
+
+function safeVal(v: string | undefined | null): string {
+  return v && v.trim() ? v : '—';
+}
+
+function buildInfoRows(
+  rows: Array<{ label: string; value: string | undefined | null }>,
+): string {
+  const validRows = rows
+    .filter((r) => r.label)
+    .map((r) => ({ label: r.label, value: safeVal(r.value) }));
+  if (validRows.length === 0) return '';
+
+  const buildCol = (colRows: typeof validRows) =>
+    colRows
       .map(
         (row) => `
           <tr>
@@ -94,36 +103,122 @@ function wrapEmailInA4(opts: {
       )
       .join('');
 
-  const halfCount = Math.ceil(infoRows.length / 2);
-  const leftRows = infoRows.slice(0, halfCount);
-  const rightRows = infoRows.slice(halfCount);
+  if (validRows.length <= 3) {
+    return `
+      <table width="100%" cellpadding="0" cellspacing="0" style="border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden;">
+        ${buildCol(validRows)}
+      </table>
+    `;
+  }
 
-  const infoTableHtml =
-    infoRows.length === 0
-      ? ''
-      : infoRows.length <= 3
-      ? `
-        <table width="100%" cellpadding="0" cellspacing="0" style="border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden;">
-          ${buildInfoCol(infoRows)}
-        </table>
-      `
-      : `
-        <table width="100%" cellpadding="0" cellspacing="0">
-          <tr>
-            <td width="49%" valign="top" style="padding: 0;">
-              <table width="100%" cellpadding="0" cellspacing="0" style="border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden;">
-                ${buildInfoCol(leftRows)}
-              </table>
-            </td>
-            <td width="2%"></td>
-            <td width="49%" valign="top" style="padding: 0;">
-              <table width="100%" cellpadding="0" cellspacing="0" style="border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden;">
-                ${buildInfoCol(rightRows)}
-              </table>
-            </td>
-          </tr>
-        </table>
-      `;
+  const half = Math.ceil(validRows.length / 2);
+  const left = validRows.slice(0, half);
+  const right = validRows.slice(half);
+  return `
+    <table width="100%" cellpadding="0" cellspacing="0">
+      <tr>
+        <td width="49%" valign="top" style="padding: 0;">
+          <table width="100%" cellpadding="0" cellspacing="0" style="border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden;">
+            ${buildCol(left)}
+          </table>
+        </td>
+        <td width="2%"></td>
+        <td width="49%" valign="top" style="padding: 0;">
+          <table width="100%" cellpadding="0" cellspacing="0" style="border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden;">
+            ${buildCol(right)}
+          </table>
+        </td>
+      </tr>
+    </table>
+  `;
+}
+
+function wrapEmailInA4(opts: {
+  subject: string;
+  bodyHtml: string;
+  patientName?: string;
+  patientGender?: string;
+  patientAge?: string;
+  patientNo?: string;
+  patientNoLabel?: string;
+  department?: string;
+  ward?: string;
+  bedNo?: string;
+  docNo?: string;
+  docTypeLabel?: string;
+  applyDept?: string;
+  applyDoctor?: string;
+  applyDateTime?: string;
+  consultDept?: string;
+  consultPurpose?: string;
+  conditionSummary?: string;
+  sendTime?: string;
+  actionText?: string;
+  attachments?: Array<{ name: string; size: string; type?: string }>;
+  bottomButtonText?: string;
+  bottomButtonUrl?: string;
+  secondButtonText?: string;
+  secondButtonUrl?: string;
+  footerNote?: string;
+}): string {
+  const {
+    subject,
+    bodyHtml,
+    patientName,
+    patientGender,
+    patientAge,
+    patientNo,
+    patientNoLabel = '病案号',
+    department,
+    ward,
+    bedNo,
+    docNo,
+    docTypeLabel,
+    applyDept,
+    applyDoctor,
+    applyDateTime,
+    consultDept,
+    consultPurpose,
+    conditionSummary,
+    actionText,
+    attachments,
+    bottomButtonText,
+    bottomButtonUrl,
+    secondButtonText,
+    secondButtonUrl,
+    footerNote = '本邮件由系统自动发送，请勿直接回复。',
+  } = opts;
+
+  const greetingName = patientName ? `${patientName} 患者，您好：` : '您好：';
+  const sendTimeStr = formatEmailDateTime();
+
+  const infoRows = [
+    { label: '单据编号', value: docNo },
+    { label: '单据类型', value: docTypeLabel },
+    { label: '患者姓名', value: patientName },
+    { label: '性别', value: patientGender },
+    { label: '年龄', value: patientAge },
+    { label: patientNoLabel, value: patientNo },
+    { label: '科室', value: department },
+    { label: '病区', value: ward },
+    { label: '床号', value: bedNo },
+    { label: '申请科室', value: applyDept },
+    { label: '申请医师', value: applyDoctor },
+    { label: '申请时间', value: applyDateTime },
+    { label: '会诊科室', value: consultDept },
+    { label: '会诊目的', value: consultPurpose },
+  ].filter((r) => r.value !== undefined && r.value !== null && r.value !== '');
+
+  const infoTableHtml = buildInfoRows(infoRows);
+
+  const conditionHtml = conditionSummary
+    ? `
+      <div style="margin-top: 20px;">
+        <div style="font-size: 16px; font-weight: 700; color: #1f2937; margin-bottom: 10px;">病情摘要</div>
+        <div style="padding: 14px 18px; background: #f9fafb; border-radius: 8px; color: #374151; font-size: 14px; line-height: 1.8;">${conditionSummary}</div>
+      </div>
+    `
+    : '';
 
   const noticeHtml = actionText
     ? `
@@ -171,14 +266,22 @@ function wrapEmailInA4(opts: {
       `
     : '';
 
-  const bottomButtonTd =
-    bottomButtonText && bottomButtonUrl
-      ? `<td align="right" style="vertical-align: middle;">
-           <a href="${bottomButtonUrl}" style="display: inline-block; background: linear-gradient(135deg, #2b6cb0 0%, #38a169 100%); color: #ffffff; text-decoration: none; padding: 12px 32px; border-radius: 24px; font-size: 14px; font-weight: 700; box-shadow: 0 2px 8px rgba(43, 108, 176, 0.3); letter-spacing: 0.5px;">${bottomButtonText}</a>
-         </td>`
-      : '';
+  const buttonsHtml = () => {
+    const primaryBtn =
+      bottomButtonText && bottomButtonUrl
+        ? `<a href="${bottomButtonUrl}" style="display: inline-block; background: linear-gradient(135deg, #2b6cb0 0%, #38a169 100%); color: #ffffff; text-decoration: none; padding: 12px 32px; border-radius: 24px; font-size: 14px; font-weight: 700; box-shadow: 0 2px 8px rgba(43, 108, 176, 0.3); letter-spacing: 0.5px;">${bottomButtonText}</a>`
+        : '';
+    const secondaryBtn =
+      secondButtonText && secondButtonUrl
+        ? `<a href="${secondButtonUrl}" style="display: inline-block; background: #ffffff; color: #2b6cb0; text-decoration: none; padding: 12px 32px; border-radius: 24px; font-size: 14px; font-weight: 700; border: 1.5px solid #2b6cb0; margin-left: 12px;">${secondButtonText}</a>`
+        : '';
+    if (!primaryBtn && !secondaryBtn) return '';
+    return `<div style="text-align: center; margin: 24px 0 8px 0;">${primaryBtn}${secondaryBtn}</div>`;
+  };
 
-  const sendTimeStr = sendTime || new Date().toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' });
+  const plainLinkHtml = bottomButtonText && bottomButtonUrl
+    ? `<p style="margin: 0; font-size: 12px; color: #718096; text-align: center; word-break: break-all;">如按钮无法点击，请复制链接到浏览器打开：<a href="${bottomButtonUrl}" style="color: #2b6cb0;">${bottomButtonUrl}</a></p>`
+    : '';
 
   return `
 <!DOCTYPE html>
@@ -199,11 +302,11 @@ function wrapEmailInA4(opts: {
               <table cellpadding="0" cellspacing="0" style="width: 100%;">
                 <tr>
                   <td style="vertical-align: middle; padding-right: 16px; width: 64px;">
-                    <div style="width: 64px; height: 64px; border-radius: 50%; background: #c53030; color: #ffffff; font-size: 30px; font-weight: bold; text-align: center; line-height: 64px; font-family: SimSun, '宋体', 'Songti SC', serif;">医</div>
+                    <img src="${EMAIL_EMBLEM_DATA_URI}" alt="${HOSPITAL_NAME} 院徽" width="64" height="64" style="display: block; width: 64px; height: 64px; border: 0; border-radius: 50%;" />
                   </td>
                   <td style="vertical-align: middle;">
-                    <div style="font-size: 24px; font-weight: 700; color: #1e3a5f; line-height: 1.2; letter-spacing: 0.5px;">${HOSPITAL_NAME}</div>
-                    <div style="font-size: 13px; color: #1e3a5f; line-height: 1.2; margin-top: 6px; letter-spacing: 1px; font-family: 'Arial', 'Helvetica', sans-serif; opacity: 0.85;">${HOSPITAL_EN_NAME}</div>
+                    <div style="font-size: 22px; font-weight: 700; color: #1e3a5f; line-height: 1.2; letter-spacing: 0.5px; white-space: nowrap;">${HOSPITAL_NAME}</div>
+                    <div style="font-size: 11px; color: #1e3a5f; line-height: 1.2; margin-top: 6px; letter-spacing: 0.5px; font-family: 'Arial', 'Helvetica', sans-serif; opacity: 0.85; white-space: nowrap;">${HOSPITAL_EN_NAME}</div>
                   </td>
                 </tr>
               </table>
@@ -214,23 +317,34 @@ function wrapEmailInA4(opts: {
               </table>
             </td>
           </tr>
-          <!-- 主题板块 -->
+          <!-- 主题板块（只保留一个标题，正文内不再重复问候） -->
           <tr>
-            <td style="padding: 36px ${PAGE_PADDING}px 20px ${PAGE_PADDING}px;">
+            <td style="padding: 28px ${PAGE_PADDING}px 16px ${PAGE_PADDING}px;">
               <h1 style="margin: 0; font-size: 22px; color: #1e3a5f; text-align: center; font-weight: 700; line-height: 1.5;">${subject}</h1>
             </td>
           </tr>
           <!-- 正文 -->
           <tr>
             <td style="padding: 8px ${PAGE_PADDING}px 20px ${PAGE_PADDING}px;">
-              <p style="margin: 0 0 18px 0; color: #1f2937; font-size: 16px; font-weight: 600; line-height: 1.6;">${patientName}您好！</p>
+              <!-- 称呼（仅一处） -->
+              <p style="margin: 0 0 18px 0; color: #1f2937; font-size: 16px; font-weight: 600; line-height: 1.6;">${greetingName}</p>
+              <!-- 正文段落 -->
               <div style="color: #374151; font-size: 15px; line-height: 1.8;">${bodyHtml}</div>
+              <!-- 信息卡 -->
               ${infoTableHtml ? `<div style="margin: 20px 0 12px 0;">${infoTableHtml}</div>` : ''}
+              <!-- 病情摘要 -->
+              ${conditionHtml}
+              <!-- 按钮操作区 -->
+              ${buttonsHtml()}
+              <!-- 纯文本兜底链接 -->
+              ${plainLinkHtml ? `<div style="margin-top: 12px;">${plainLinkHtml}</div>` : ''}
+              <!-- 重要提示 -->
               ${noticeHtml}
+              <!-- 附件 -->
               ${attachmentsHtml}
             </td>
           </tr>
-          <!-- 底部署名 + 按钮 -->
+          <!-- 底部署名 -->
           <tr>
             <td style="padding: 32px ${PAGE_PADDING}px 0 ${PAGE_PADDING}px;">
               <table cellpadding="0" cellspacing="0" style="width: 100%; border-top: 1px solid #e2e8f0; padding-top: 20px;">
@@ -239,7 +353,6 @@ function wrapEmailInA4(opts: {
                     <p style="margin: 0 0 4px 0; font-size: 15px; font-weight: 600; color: #1e3a5f;">${HOSPITAL_NAME}</p>
                     <p style="margin: 0; font-size: 13px; color: #718096;">发送时间：${sendTimeStr}</p>
                   </td>
-                  ${bottomButtonTd}
                 </tr>
               </table>
             </td>
@@ -1073,20 +1186,32 @@ export class EmailService implements OnModuleInit {
     const fullHtml = wrapEmailInA4({
       subject: renderedSubject,
       bodyHtml: renderedBody,
-      patientName: variables['{{patientName}}'] + ' 患者',
-      infoRows: [
-        { label: '文档类型', value: docName },
-        { label: '患者姓名', value: variables['{{patientName}}'] },
-        { label: '性别年龄', value: `${variables['{{patientGender}}']} / ${variables['{{patientAge}}']}` },
-        { label: '开具日期', value: variables['{{docDate}}'] },
-      ],
-      actionText: '请登录医院系统查看完整文档详情，如有疑问请联系主治医生或我院客服。',
+      patientName: variables['{{patientName}}'],
+      patientGender: variables['{{patientGender}}'],
+      patientAge: variables['{{patientAge}}'],
+      patientNo: variables['{{outpatientNo}}'],
+      patientNoLabel: '门诊号',
+      department: variables['{{department}}'],
+      bedNo: variables['{{bedNo}}'],
+      docNo: variables['{{docNo}}'],
+      docTypeLabel: docName,
+      applyDept: variables['{{department}}'],
+      applyDoctor: variables['{{doctorName}}'],
+      applyDateTime: variables['{{docDateTime}}'],
+      bottomButtonText: '查看完整单据',
+      bottomButtonUrl: variables['{{viewLink}}'],
+      secondButtonText: '登录医院系统',
+      secondButtonUrl: variables['{{systemHomeUrl}}'],
+      actionText: '请登录医院系统查看完整文档详情，如有疑问请联系主治医生或我院客服。本邮件内容仅供参考，具体以医院实际就诊记录为准。',
     });
 
     return { subject: renderedSubject, bodyHtml: fullHtml };
   }
 
   private buildSampleVariables(docName: string): Record<string, string> {
+    const today = new Date();
+    const dateStr = formatEmailDate(today);
+    const dateTimeStr = formatEmailDateTime(today);
     return {
       '{{patientName}}': '张三',
       '{{patientGender}}': '男',
@@ -1095,10 +1220,15 @@ export class EmailService implements OnModuleInit {
       '{{inpatientNo}}': 'IP20260001',
       '{{department}}': '内科',
       '{{bedNo}}': '12床',
+      '{{ward}}': '内科病区',
       '{{docName}}': docName,
-      '{{docDate}}': new Date().toLocaleDateString('zh-CN'),
+      '{{docNo}}': 'DOC202611100001',
+      '{{docDate}}': dateStr,
+      '{{docDateTime}}': dateTimeStr,
+      '{{doctorName}}': '乐可',
       '{{hospitalName}}': HOSPITAL_NAME,
-      '{{viewLink}}': 'https://example.com/view/xxx',
+      '{{viewLink}}': 'https://example.com/view/doc-001',
+      '{{systemHomeUrl}}': 'https://example.com/',
     };
   }
 
@@ -1127,14 +1257,23 @@ export class EmailService implements OnModuleInit {
     const fullHtml = wrapEmailInA4({
       subject: renderedSubject,
       bodyHtml: renderedBody,
-      patientName: `${variables['{{patientName}}']} 患者`,
-      infoRows: [
-        { label: '文档类型', value: docName },
-        { label: '患者姓名', value: variables['{{patientName}}'] },
-        { label: '性别年龄', value: `${variables['{{patientGender}}']} / ${variables['{{patientAge}}']}` },
-        { label: '开具日期', value: variables['{{docDate}}'] },
-      ],
-      actionText: '请登录医院系统查看完整文档详情，如有疑问请联系主治医生或我院客服。',
+      patientName: variables['{{patientName}}'],
+      patientGender: variables['{{patientGender}}'],
+      patientAge: variables['{{patientAge}}'],
+      patientNo: variables['{{outpatientNo}}'],
+      patientNoLabel: '门诊号',
+      department: variables['{{department}}'],
+      bedNo: variables['{{bedNo}}'],
+      docNo: variables['{{docNo}}'],
+      docTypeLabel: docName,
+      applyDept: variables['{{department}}'],
+      applyDoctor: variables['{{doctorName}}'],
+      applyDateTime: variables['{{docDateTime}}'],
+      bottomButtonText: '查看完整单据',
+      bottomButtonUrl: variables['{{viewLink}}'],
+      secondButtonText: '登录医院系统',
+      secondButtonUrl: variables['{{systemHomeUrl}}'],
+      actionText: '请登录医院系统查看完整文档详情，如有疑问请联系主治医生或我院客服。本邮件内容仅供参考，具体以医院实际就诊记录为准。',
     });
 
     return this.sendEmail({
@@ -1173,14 +1312,23 @@ export class EmailService implements OnModuleInit {
     const fullHtml = wrapEmailInA4({
       subject: renderedSubject,
       bodyHtml: renderedBody,
-      patientName: `${variables['{{patientName}}']} 患者`,
-      infoRows: [
-        { label: '文档类型', value: docName },
-        { label: '患者姓名', value: variables['{{patientName}}'] },
-        { label: '性别年龄', value: `${variables['{{patientGender}}']} / ${variables['{{patientAge}}']}` },
-        { label: '开具日期', value: variables['{{docDate}}'] },
-      ],
-      actionText: '请登录医院系统查看完整文档详情，如有疑问请联系主治医生或我院客服。',
+      patientName: variables['{{patientName}}'],
+      patientGender: variables['{{patientGender}}'],
+      patientAge: variables['{{patientAge}}'],
+      patientNo: variables['{{outpatientNo}}'],
+      patientNoLabel: '门诊号',
+      department: variables['{{department}}'],
+      bedNo: variables['{{bedNo}}'],
+      docNo: variables['{{docNo}}'],
+      docTypeLabel: docName,
+      applyDept: variables['{{department}}'],
+      applyDoctor: variables['{{doctorName}}'],
+      applyDateTime: variables['{{docDateTime}}'],
+      bottomButtonText: '查看完整单据',
+      bottomButtonUrl: variables['{{viewLink}}'],
+      secondButtonText: '登录医院系统',
+      secondButtonUrl: variables['{{systemHomeUrl}}'],
+      actionText: '请登录医院系统查看完整文档详情，如有疑问请联系主治医生或我院客服。本邮件内容仅供参考，具体以医院实际就诊记录为准。',
     });
 
     return this.sendEmail({
