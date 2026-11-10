@@ -644,6 +644,7 @@ export interface UpdateClinicRecordRequest {
   treatmentPlan?: ClinicTreatmentItem[];
   nonDrugTreatment?: string;
   healthEducation?: string;
+  healthEducationNumber?: string;
   prescriptions?: ClinicPrescriptionItem[];
   doctorName?: string;
   signatureHidden?: string[];
@@ -928,6 +929,13 @@ export interface CreateHisProgressNoteRequest {
   content: string;
   doctorName?: string;
   noteTime: string;
+}
+
+export interface UpdateHisProgressNoteRequest {
+  title?: string;
+  content?: string;
+  doctorName?: string;
+  noteTime?: string;
 }
 
 export interface HisVitalSign {

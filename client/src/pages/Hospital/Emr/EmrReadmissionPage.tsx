@@ -13,7 +13,6 @@ import {
   Edit3,
   Eye,
   Image as ImageIcon,
-  Stamp,
   History,
   Trash2,
 } from 'lucide-react';
@@ -22,12 +21,12 @@ import { Button } from '@client/src/components/ui/button';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
-import hospitalSeal from '@client/src/assets/hospital/hospital-seal-new.gif';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useEmrPatient } from './EmrPatientContext';
 import { printDocument } from './utils/print-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import {
   EmrDocumentHeader,
   EmrA4Container,
@@ -40,6 +39,7 @@ import {
 import * as hisApi from '@client/src/api/his';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { deleteDocRecord } from '@client/src/utils/doc-storage';
+import { showConfirm } from '@lark-apaas/client-toolkit';
 
 const BLANK_READMISSION_TEMPLATE = `【主诉】
 
@@ -114,7 +114,6 @@ export default function EmrReadmissionPage() {
   const [signingDoctor, setSigningDoctor] = useState('');
   const [loadingBackend, setLoadingBackend] = useState(false);
   const [patient, setPatient] = useEmrPatient();
-  const [showSeal, setShowSeal] = useState(false);
   const [admissionCount, setAdmissionCount] = useState(1);
   const [pastAdmissions, setPastAdmissions] = useState<PastAdmissionItem[]>([]);
 
@@ -223,7 +222,7 @@ export default function EmrReadmissionPage() {
   }, [patient]);
 
   const handleDeleteAdmission = async (item: PastAdmissionItem) => {
-    if (!window.confirm('确定删除这条入院记录吗？')) return;
+    if (!await showConfirm('确定删除这条入院记录吗？')) return;
 
     try {
       if (item.source === 'local') {
@@ -288,12 +287,12 @@ export default function EmrReadmissionPage() {
     toast.success('再次入院记录已提交审核，状态：待质控');
   };
 
-  const handleNewRecord = () => {
+  const handleNewRecord = async () => {
     if (!patient) {
       toast.info('请先选择患者');
       return;
     }
-    if (content && content !== BLANK_READMISSION_TEMPLATE && !window.confirm('当前记录内容将被清空，确定要新建空白记录吗？')) {
+    if (content && content !== BLANK_READMISSION_TEMPLATE && !await showConfirm('当前记录内容将被清空，确定要新建空白记录吗？')) {
       return;
     }
     setContent(BLANK_READMISSION_TEMPLATE);
@@ -309,9 +308,6 @@ export default function EmrReadmissionPage() {
     const emblemUrl = typeof window !== 'undefined'
       ? new URL(nailongEmblem, window.location.href).href
       : nailongEmblem;
-    const sealUrl = typeof window !== 'undefined'
-      ? new URL(hospitalSeal, window.location.href).href
-      : hospitalSeal;
     const today = formatDateTime(new Date().toISOString());
     const signImgUrl = signingDoctor
       ? getSignatureByName(signingDoctor, 'doctor')
@@ -330,13 +326,9 @@ export default function EmrReadmissionPage() {
 <style>
   @page { size: A4 portrait; margin: 12mm 15mm 15mm 18mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
-  .print-header { position: relative; padding-bottom: 4px; margin-bottom: 14px; border-bottom: 1.5px solid #334155; }
-  .print-hospital-row { display: flex; align-items: center; justify-content: center; gap: 4px; margin-bottom: 4px; }
-  .print-hospital-emblem { width: 67px; height: 67px; border-radius: 50%; object-fit: cover; }
-  .print-hospital-text { text-align: center; display: flex; flex-direction: column; align-items: stretch; min-width: 380px; }
-  .print-hospital-cn { font-family: "SimHei", "微软雅黑", sans-serif; font-size: 22px; font-weight: bold; color: #1a365d; line-height: 1.3; letter-spacing: 2px; text-align: justify; text-align-last: justify; width: 100%; display: block; }
-  .print-hospital-en { font-family: 'Palatino, "Palatino Linotype", Georgia, "Times New Roman", serif'; font-size: 11px; color: #475569; letter-spacing: 0.5px; line-height: 1.3; margin-top: 6px; font-style: italic; font-weight: 500; text-align: center; width: 100%; display: block; }
-  .print-title-main { text-align: center; font-family: "SimHei", "微软雅黑", sans-serif; font-size: 22px; font-weight: bold; color: #1e293b; letter-spacing: 0.15em; margin: 6px 0 8px 0; line-height: 1.3; }
+  ${PRINT_HEADER_CSS}
+  .print-letterhead { position: relative; padding-bottom: 4px; margin-bottom: 14px; border-bottom: 1.5px solid #334155; }
+  .print-title { color: #1e293b; }
   .print-patient-bar { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; color: #1e293b; padding: 2px 0; line-height: 1.6; }
   .print-patient-bar span { white-space: nowrap; font-size: 12px; }
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
@@ -354,20 +346,25 @@ export default function EmrReadmissionPage() {
   .print-sign-img { display: flex; align-items: center; justify-content: center; width: 90px; height: 28px; overflow: hidden; flex-shrink: 0; margin-left: 4px; }
   .print-sign-img img { width: 100%; height: 100%; object-fit: contain; background: transparent; }
   .print-sign-date-row { width: 100%; display: flex; justify-content: space-between; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #1e293b; margin-top: 2px; }
-  .print-seal-stamp { position: absolute; right: -10px; bottom: -20px; width: 50mm; height: 50mm; z-index: 0; pointer-events: none; opacity: 0.85; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   img { max-width: 100%; }
 </style></head><body>
-  <div class="print-header">
-    <div class="print-hospital-row">
-      <img src="${emblemUrl}" class="print-hospital-emblem" alt="院徽" />
-      <div class="print-hospital-text">
-        <div class="print-hospital-cn">${hName}</div>
-        <div class="print-hospital-en">${hEn}</div>
-      </div>
-    </div>
-    <h1 class="print-title-main">${titleText}</h1>
+  <div class="print-letterhead">
+    ${buildPrintHeaderHtml({
+      emblemUrl,
+      hospitalName: hName,
+      hospitalEn: hEn,
+      title: titleText,
+      showDivider: false,
+      cnFontSize: 22,
+      enFontSize: 11,
+      titleFontSize: 22,
+      cnLetterSpacing: '2px',
+      enLetterSpacing: '0.5px',
+      titleLetterSpacing: '0.15em',
+      hospitalBlockWidth: 380,
+    })}
     <div class="print-patient-bar">
       <span>姓名：${patient?.name || ''}　性别：${patient?.gender || ''}　年龄：${patient?.age || ''}岁　科别：${patient?.department || ''}　病区：${ward || ''}　床号：${bedNo || ''}</span>
       <span>${patientNoLabel}：${patientNo || ''}　入院日期：${admitDateStr || ''}</span>
@@ -416,7 +413,6 @@ export default function EmrReadmissionPage() {
         <span>日　　期</span>
         <span>${today}</span>
       </div>
-      ${showSeal ? `<img src="${sealUrl}" class="print-seal-stamp" alt="医院公章" />` : ''}
     </div>
   </div>
 </body></html>
@@ -511,15 +507,6 @@ export default function EmrReadmissionPage() {
               >
                 <FilePlus className="w-4 h-4 mr-1" />
                 新建记录
-              </Button>
-              <Button
-                variant={showSeal ? 'default' : 'outline'}
-                onClick={() => setShowSeal(!showSeal)}
-                className={showSeal ? 'bg-red-600 hover:bg-red-700 text-white border-red-600' : 'border-red-300 text-red-600 hover:bg-red-50'}
-                aria-label={showSeal ? '取消盖章' : '加盖院章'}
-              >
-                <Stamp className="w-4 h-4 mr-1" />
-                {showSeal ? '已盖章' : '盖章'}
               </Button>
               <div className="w-px h-5 bg-slate-200" />
               <div className="w-56">
@@ -714,8 +701,6 @@ export default function EmrReadmissionPage() {
               signingDoctor={signingDoctor}
               signatureImgSrc={getSignatureByName(signingDoctor, 'doctor')}
               dateValue={getTodayDateString()}
-              showSeal={showSeal}
-              sealImgSrc={hospitalSeal}
               editable={!signingDoctor}
               onSelectDoctor={(name: string) => {
                 setSigningDoctor(name);

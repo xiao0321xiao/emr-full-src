@@ -1,3 +1,7 @@
+/**
+ * 打印 body 片段（自动包一层 HTML 骨架）
+ * 注意：传入的 bodyHtml 只能是 body 内部的内容，不能是完整 HTML 文档
+ */
 export function printDocument(bodyHtml: string, title = '打印'): void {
   const printWindow = window.open('', '_blank');
   if (!printWindow) {
@@ -51,6 +55,45 @@ ${bodyHtml}
   setTimeout(tryPrintFallback, 500);
 }
 
+/**
+ * 打印完整 HTML 文档（直接写入，不再额外包裹）
+ * 适用于传入的 html 已经是完整的 <!DOCTYPE html>...</html> 文档
+ */
+export function printFullHtml(fullHtml: string, title = '打印'): void {
+  const printWindow = window.open('', '_blank');
+  if (!printWindow) {
+    import('sonner').then(({ toast }) => {
+      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
+    });
+    return;
+  }
+  printWindow.document.open();
+  printWindow.document.write(fullHtml);
+  printWindow.document.close();
+
+  // 确保标题正确（即使传入的 HTML 里有 title 也同步一下窗口标题）
+  if (title && printWindow.document.title === '') {
+    printWindow.document.title = title;
+  }
+
+  // 触发打印（等待资源加载）
+  const doPrint = (): void => {
+    try {
+      printWindow.focus();
+      printWindow.print();
+    } catch {
+      // ignore
+    }
+  };
+  if (printWindow.document.readyState === 'complete') {
+    setTimeout(doPrint, 200);
+  } else {
+    printWindow.addEventListener('load', () => setTimeout(doPrint, 200));
+  }
+  // Fallback：1 秒后强制打印
+  setTimeout(doPrint, 1000);
+}
+
 export function getPrintHeaderCss(): string {
   return `
   .print-hospital-row { display: flex; align-items: center; justify-content: center; gap: 4px; margin-bottom: 4px; }
@@ -71,15 +114,17 @@ export function getPrintHeaderCss(): string {
   .print-hospital-en {
     display: block;
     width: 100%;
-    text-align: center;
+    text-align: justify;
+    text-align-last: justify;
     font-family: 'Palatino, "Palatino Linotype", Georgia, "Times New Roman", serif';
     font-size: 11px;
     color: #475569;
-    letter-spacing: 0.5px;
+    letter-spacing: 0.08em;
     line-height: 1.3;
     margin-top: 6px;
     font-style: italic;
     font-weight: 500;
+    padding-left: 2px;
   }
   .print-patient-bar {
     display: flex;

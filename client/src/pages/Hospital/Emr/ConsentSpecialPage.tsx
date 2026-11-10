@@ -11,11 +11,14 @@ import {
   CheckCircle,
   Image as ImageIcon,
   FileText,
+  Eye,
+  Edit3,
 } from 'lucide-react';
 import SearchableSelect from '@client/src/components/SearchableSelect';
 import { getIcd10Entries, type IcdEntry, formatDiagnosisDualCode, lookupIcd11ByName } from '@client/src/data/icd-search';
 import { Card, CardContent } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
+import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
 import { Input } from '@client/src/components/ui/input';
 import { Checkbox } from '@client/src/components/ui/checkbox';
 import { XCircle } from 'lucide-react';
@@ -229,6 +232,8 @@ export default function ConsentSpecialPage() {
     }
     return initialState;
   });
+  const [editOpen, setEditOpen] = useState(true);
+  const [viewOpen, setViewOpen] = useState(false);
 
   const [treatmentSearch, setTreatmentSearch] = useState('');
   const [showTreatmentDropdown, setShowTreatmentDropdown] = useState(false);
@@ -368,29 +373,29 @@ export default function ConsentSpecialPage() {
       <div class="xy-section-title">患者/家属意见</div>
       <div style="font-family:'SimSun','宋体',serif;line-height:1.9;">${opinionText}</div>
 
-      <div class="xy-signature-block">
-        <div class="xy-signature-row">
+      <div class="xy-signature-block print-signature-block">
+        <div class="xy-signature-row print-signature-row">
           ${xiangyaSignatureLineHtml('患者签名')}
           ${showFamily ? xiangyaSignatureLineHtml('家属签名') : ''}
           ${xiangyaSignatureLineHtml('经治医师签名', doctorSigUrl || undefined)}
         </div>
         ${showFamily ? `
-        <div class="xy-signature-row">
-          <div class="xy-signature-col">
-            <span class="xy-signature-label">&nbsp;</span>
-            <span class="xy-signature-line"></span>
+        <div class="xy-signature-row print-signature-row">
+          <div class="xy-signature-col print-signature-col">
+            <span class="xy-signature-label print-signature-label">&nbsp;</span>
+            <span class="xy-signature-line print-signature-line"></span>
           </div>
-          <div class="xy-signature-col">
-            <span class="xy-signature-label">与患者关系：</span>
-            <span class="xy-signature-line"><span class="xy-date-inline">${d.familyRelation || ''}</span></span>
+          <div class="xy-signature-col print-signature-col">
+            <span class="xy-signature-label print-signature-label">与患者关系：</span>
+            <span class="xy-signature-line print-signature-line"><span class="xy-date-inline print-date-inline">${d.familyRelation || ''}</span></span>
           </div>
-          <div class="xy-signature-col">
-            <span class="xy-signature-label">签字日期：</span>
-            <span class="xy-signature-line"><span class="xy-date-inline">${familyDateText}</span></span>
+          <div class="xy-signature-col print-signature-col">
+            <span class="xy-signature-label print-signature-label">日　　期：</span>
+            <span class="xy-signature-line print-signature-line"><span class="xy-date-inline print-date-inline">${familyDateText}</span></span>
           </div>
         </div>
         ` : ''}
-        <div style="margin-top:16px;text-align:right;font-family:'SimSun','宋体',serif;">日期：${doctorDateText}</div>
+        <div style="margin-top:16px;text-align:right;font-family:'SimSun','宋体',serif;">日　　期：${doctorDateText}</div>
       </div>
     `;
 
@@ -473,20 +478,14 @@ export default function ConsentSpecialPage() {
           <div className="text-xs text-slate-400 max-w-[200px] text-right leading-tight">
             打印时请在浏览器打印设置中关闭「页眉和页脚」选项，以获得最佳打印效果
           </div>
-          <Button variant="outline" onClick={handlePrint}>
-             <Printer className="w-4 h-4 mr-1" />打印
+          <Button variant="outline" onClick={() => setViewOpen(true)}>
+             <Eye className="w-4 h-4 mr-1" /> 预览
            </Button>
-           <Button variant="outline" onClick={handleExportImage}>
-             <ImageIcon className="w-4 h-4 mr-1" />导出图片
+           <Button variant="outline" onClick={() => setEditOpen(true)}>
+             <Edit3 className="w-4 h-4 mr-1" /> 编辑
            </Button>
-           <Button variant="outline" onClick={handleExportTemplate}>
-             <FileText className="w-4 h-4 mr-1" />导出模板
-           </Button>
-          <Button variant="outline" onClick={handleSave}>
-            <Save className="w-4 h-4 mr-1" />保存
-          </Button>
-          <Button variant="default" onClick={handleSubmit}>
-            <Send className="w-4 h-4 mr-1" />提交
+          <Button variant="default" onClick={() => { handleSave(); setEditOpen(false); }}>
+            <Save className="w-4 h-4 mr-1" /> 保存
           </Button>
         </div>
       </div>
@@ -502,7 +501,26 @@ export default function ConsentSpecialPage() {
         </div>
       </div>
 
-       <div className="max-w-4xl mx-auto" data-print-content>
+      {/* 编辑弹窗 */}
+      <A4DocumentDialog
+        open={editOpen}
+        onOpenChange={setEditOpen}
+        title={`${typeText}知情同意书`}
+        footerActions={
+          <>
+            <Button variant="outline" onClick={() => { setEditOpen(false); setViewOpen(true); }}>
+              <Eye className="w-4 h-4 mr-1" /> 预览
+            </Button>
+            <Button variant="outline" onClick={() => { handleSave(); setEditOpen(false); }}>
+              <Save className="w-4 h-4 mr-1" /> 保存
+            </Button>
+            <Button onClick={handleSubmit}>
+              <Send className="w-4 h-4 mr-1" /> 提交
+            </Button>
+          </>
+        }
+      >
+        <div className="w-full" data-print-content>
          <div className="print-header hidden flex-col items-center mb-4 pb-3 border-b-2 border-slate-700">
            <div className="flex items-center gap-3">
              <Image
@@ -900,7 +918,8 @@ export default function ConsentSpecialPage() {
              </div>
           </CardContent>
         </Card>
-      </div>
+        </div>
+      </A4DocumentDialog>
 
       <style>{`
         @media print {
@@ -1194,46 +1213,48 @@ export default function ConsentSpecialPage() {
         </div>
       </div>
 
-      {/* 正式文书预览 iframe */}
-      <Card className="print:hidden">
-        <CardContent className="p-4">
-          <h3 className="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">
-            <FileText className="w-4 h-4" /> 正式文书预览（与打印/导出效果一致）
-          </h3>
-          <div style={{
+      {/* 查看/预览弹窗 */}
+      <A4DocumentDialog
+        open={viewOpen}
+        onOpenChange={setViewOpen}
+        title={`${typeText}知情同意书`}
+        paperPadding="0"
+        footerActions={
+          <>
+            <Button variant="outline" onClick={() => { setViewOpen(false); setEditOpen(true); }}>
+              <Edit3 className="w-4 h-4 mr-1" /> 编辑
+            </Button>
+            <Button variant="outline" onClick={handleExportImage}>
+              <ImageIcon className="w-4 h-4 mr-1" /> 导出图片
+            </Button>
+            <Button onClick={handlePrint}>
+              <Printer className="w-4 h-4 mr-1" /> 打印
+            </Button>
+          </>
+        }
+      >
+        <iframe
+          key={JSON.stringify(form)}
+          srcDoc={buildPrintHtml()}
+          title="特殊检查治疗知情同意书预览"
+          style={{
             width: '100%',
-            maxHeight: '800px',
-            overflow: 'auto',
-            border: '1px solid #e2e8f0',
-            borderRadius: '6px',
-            background: '#f1f5f9',
-            padding: '12px',
-          }}>
-            <iframe
-              key={JSON.stringify(form)}
-              srcDoc={buildPrintHtml()}
-              title="特殊检查治疗知情同意书预览"
-              style={{
-                width: '100%',
-                minHeight: '600px',
-                border: 'none',
-                background: '#fff',
-                boxShadow: '0 2px 8px rgba(0,0,0,0.1)',
-              }}
-              onLoad={(e) => {
-                const iframe = e.currentTarget;
-                try {
-                  const doc = iframe.contentDocument;
-                  if (doc && doc.body) {
-                    const height = doc.body.scrollHeight + 40;
-                    iframe.style.height = `${height}px`;
-                  }
-                } catch { /* ignore */ }
-              }}
-            />
-          </div>
-        </CardContent>
-      </Card>
+            minHeight: '297mm',
+            border: 'none',
+            display: 'block',
+          }}
+          onLoad={(e) => {
+            const iframe = e.currentTarget;
+            try {
+              const doc = iframe.contentDocument;
+              if (doc && doc.body) {
+                const height = doc.body.scrollHeight + 40;
+                iframe.style.height = `${height}px`;
+              }
+            } catch { /* ignore */ }
+          }}
+        />
+      </A4DocumentDialog>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import { getSignatureByName } from '@client/src/utils/signature-utils';
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
-import { Image } from '@client/src/components/ui/image';
+import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentHeader';
 import { lookupIcd11ByName, formatDiagnosisDualCode } from '@client/src/data/icd-search';
+import { Image } from '@client/src/components/ui/image';
 
 interface DiagnosisItem {
   key: string;
@@ -75,111 +75,75 @@ export const SurgeryRecordPrint: React.FC<SurgeryRecordPrintProps> = ({
     : '无';
 
   const surgeonSigSrc = data.surgeonSign ? getSignatureByName(data.surgeonSign, 'doctor') : '';
-  const anesthetistSigSrc = data.anesthetistSign ? getSignatureByName(data.anesthetistSign, 'doctor') : '';
-  const nurseSigSrc = data.scrubNurseSign ? getSignatureByName(data.scrubNurseSign, 'nurse') : '';
+  const anesthetistSigSrc = data.anesthetistSign ? getSignatureByName(data.anesthetistSign, 'anesthesia') : '';
 
   return (
     <div style={pageStyle}>
-      {/* 页眉 */}
-      <div style={{
-        textAlign: 'center',
-        marginBottom: 16,
-        borderBottom: '2px solid #000',
-        paddingBottom: 12,
-      }}>
-        <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: 12,
-          marginBottom: 4,
-        }}>
-          <Image
-            src={nailongEmblem}
-            alt="院徽"
-            style={{
-              width: 48,
-              height: 48,
-              borderRadius: '50%',
-              objectFit: 'cover',
-              flexShrink: 0,
-            }}
-          />
-          <div style={{ minWidth: 340 }}>
-            <div style={{
-              fontSize: 22,
-              fontWeight: 'bold',
-              letterSpacing: '2px',
-              marginBottom: 4,
-              fontFamily: 'SimHei, "黑体", sans-serif',
-              textAlign: 'justify',
-              textAlignLast: 'justify',
-              width: '100%',
-              display: 'block',
-            }}>奶龙国第一人民医院</div>
-            <div style={{
-              fontSize: 11,
-              color: '#666',
-              letterSpacing: '1.5px',
-              fontFamily: "'Palatino', 'Palatino Linotype', Georgia, 'Times New Roman', serif",
-              fontStyle: 'italic',
-              textAlign: 'justify',
-              textAlignLast: 'justify',
-              paddingLeft: '2px',
-              width: '100%',
-              display: 'block',
-            }}>THE FIRST PEOPLE&apos;S HOSPITAL OF NAILONG</div>
-          </div>
-        </div>
-        <div style={{
-          fontSize: 18,
-          fontWeight: 'bold',
-          letterSpacing: '0.4em',
-          paddingLeft: '0.4em',
-          marginTop: 6,
-          whiteSpace: 'nowrap',
-        }}>手 术 记 录</div>
-        <div style={{
-          fontSize: 11,
-          color: '#666',
-          letterSpacing: '1.5px',
-          marginTop: 2,
-          fontFamily: "'Palatino', 'Palatino Linotype', Georgia, 'Times New Roman', serif",
-          fontStyle: 'italic',
-          textAlign: 'center',
-        }}>SURGICAL RECORD</div>
-      </div>
+      <PrintDocumentHeader
+        title="手术记录"
+        cnFontSize={22}
+        cnLetterSpacing="2px"
+        enFontSize={11}
+        enLetterSpacing="2.8px"
+        titleFontSize={20}
+        titleLetterSpacing="0.15em"
+        showDivider={true}
+        hospitalBlockWidth={340}
+        className="no-break-inside"
+      />
 
-      {/* 基本信息网格 */}
+      {/* 基本信息栏 - 单行紧凑布局 */}
       <div style={{
-        display: 'grid',
-        gridTemplateColumns: '1fr 1fr',
-        gap: '8px 20px',
-        margin: '12px 0',
+        display: 'flex',
+        flexWrap: 'nowrap',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        margin: '8px 0 10px',
+        fontSize: 12.5,
+        gap: 4,
+        color: '#000',
       }}>
-        <div><span style={{ fontWeight: 'bold' }}>记录编号：</span>{data.id}</div>
-        <div><span style={{ fontWeight: 'bold' }}>状态：</span>{statusText}</div>
-        <div><span style={{ fontWeight: 'bold' }}>患者姓名：</span>{data.patient || '—'}</div>
-        <div><span style={{ fontWeight: 'bold' }}>手术科室：</span>{(data.depts && data.depts.length > 0) ? data.depts.join('、') : '—'}</div>
-        <div style={{ gridColumn: 'span 2 / span 2' }}>
-          <span style={{ fontWeight: 'bold', verticalAlign: 'top' }}>手术名称：</span>
-          <span style={{ display: 'inline-block', verticalAlign: 'top' }}>
-            {data.surgeries && data.surgeries.length > 0 ? (
-              data.surgeries.map((s, i) => (
-                <div key={i} style={{ display: 'flex', alignItems: 'baseline', gap: 4, lineHeight: 1.6 }}>
-                  <span style={{ flexShrink: 0, minWidth: 20, textAlign: 'right' }}>{i + 1}.</span>
-                  <span style={{ flex: 1 }}>{s}</span>
-                </div>
-              ))
-            ) : '—'}
-          </span>
-        </div>
-        <div><span style={{ fontWeight: 'bold' }}>麻醉方式：</span>{data.anesthesiaType || '—'}</div>
-        <div><span style={{ fontWeight: 'bold' }}>主刀医生：</span>{data.surgeon || '—'}</div>
-        <div><span style={{ fontWeight: 'bold' }}>麻醉医师：</span>{data.anesthetist || '—'}</div>
-        <div><span style={{ fontWeight: 'bold' }}>手术间：</span>{data.room || '—'}</div>
-        <div><span style={{ fontWeight: 'bold' }}>手术日期：</span>{data.date || '—'}</div>
-        <div><span style={{ fontWeight: 'bold' }}>手术时长：</span>{data.duration || '—'}</div>
+        <span className="print-label-row" style={{ flexShrink: 0 }}>
+          <span className="print-label">记录编号：</span><span className="print-value" style={{ minWidth: 70, textAlign: 'center', fontSize: 12 }}>{data.id}</span>
+        </span>
+        <span className="print-label-row" style={{ flexShrink: 0 }}>
+          <span className="print-label">状态：</span><span className="print-value" style={{ minWidth: 40, textAlign: 'center', fontSize: 12 }}>{statusText}</span>
+        </span>
+        <span className="print-label-row" style={{ flexShrink: 0 }}>
+          <span className="print-label">患者：</span><span className="print-value" style={{ minWidth: 50, textAlign: 'center', fontSize: 12 }}>{data.patient || '—'}</span>
+        </span>
+        <span className="print-label-row" style={{ flexShrink: 0 }}>
+          <span className="print-label">科室：</span><span className="print-value" style={{ minWidth: 70, textAlign: 'center', fontSize: 12 }}>{(data.depts && data.depts.length > 0) ? data.depts.join('、') : '—'}</span>
+        </span>
+        <span className="print-label-row" style={{ flexShrink: 0 }}>
+          <span className="print-label">麻醉：</span><span className="print-value" style={{ minWidth: 60, textAlign: 'center', fontSize: 12 }}>{data.anesthesiaType || '—'}</span>
+        </span>
+        <span className="print-label-row" style={{ flexShrink: 0 }}>
+          <span className="print-label">主刀：</span><span className="print-value" style={{ minWidth: 45, textAlign: 'center', fontSize: 12 }}>{data.surgeon || '—'}</span>
+        </span>
+        <span className="print-label-row" style={{ flexShrink: 0 }}>
+          <span className="print-label">日期：</span><span className="print-value" style={{ minWidth: 75, textAlign: 'center', fontSize: 12 }}>{data.date || '—'}</span>
+        </span>
+        <span className="print-label-row" style={{ flexShrink: 0 }}>
+          <span className="print-label">时长：</span><span className="print-value" style={{ minWidth: 40, textAlign: 'center', fontSize: 12 }}>{data.duration || '—'}</span>
+        </span>
+      </div>
+      {/* 手术名称单独一行 */}
+      <div className="print-label-row" style={{
+        fontSize: 12.5,
+        marginBottom: 6,
+        color: '#000',
+      }}>
+        <span className="print-label">手术名称：</span>
+        <span className="print-value" style={{ textAlign: 'left', wordBreak: 'break-all', fontSize: 12 }}>
+          {data.surgeries && data.surgeries.length > 0 ? (
+            data.surgeries.map((s: string, i: number) => (
+              <span key={i} style={{ display: 'inline' }}>
+                {i > 0 ? '、' : ''}{s}
+              </span>
+            ))
+          ) : '—'}
+        </span>
       </div>
 
       {/* 术前诊断 */}
@@ -188,16 +152,14 @@ export const SurgeryRecordPrint: React.FC<SurgeryRecordPrintProps> = ({
           fontWeight: 'bold',
           fontSize: 15,
           margin: '12px 0 6px',
-          borderBottom: '1px solid #ccc',
-          paddingBottom: 4,
+          color: '#000',
         }}>术前诊断</div>
-        <div style={{
-          border: '1px solid #ddd',
-          padding: 12,
+        <div className="print-input" style={{
           minHeight: 80,
           whiteSpace: 'pre-wrap',
           background: '#fafafa',
           lineHeight: 1.8,
+          color: '#000',
         }}>{preDx}</div>
       </div>
 
@@ -207,16 +169,14 @@ export const SurgeryRecordPrint: React.FC<SurgeryRecordPrintProps> = ({
           fontWeight: 'bold',
           fontSize: 15,
           margin: '12px 0 6px',
-          borderBottom: '1px solid #ccc',
-          paddingBottom: 4,
+          color: '#000',
         }}>术后诊断</div>
-        <div style={{
-          border: '1px solid #ddd',
-          padding: 12,
+        <div className="print-input" style={{
           minHeight: 80,
           whiteSpace: 'pre-wrap',
           background: '#fafafa',
           lineHeight: 1.8,
+          color: '#000',
         }}>{postDx}</div>
       </div>
 
@@ -226,81 +186,135 @@ export const SurgeryRecordPrint: React.FC<SurgeryRecordPrintProps> = ({
           fontWeight: 'bold',
           fontSize: 15,
           margin: '12px 0 6px',
-          borderBottom: '1px solid #ccc',
-          paddingBottom: 4,
+          color: '#000',
         }}>手术过程</div>
-        <div style={{
-          border: '1px solid #ddd',
-          padding: 12,
+        <div className="print-input" style={{
           minHeight: 80,
           whiteSpace: 'pre-wrap',
           background: '#fafafa',
           lineHeight: 1.8,
+          color: '#000',
         }}>{data.process || '—'}</div>
       </div>
 
-      {/* 签名区 */}
+      {/* 签名区 - 三等分布局 */}
       <div style={{
         marginTop: 30,
         display: 'flex',
-        justifyContent: 'space-between',
-        gap: 20,
-      }}>
-        <div style={{ flex: 1 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-            <span style={{ fontSize: 14, whiteSpace: 'nowrap', flexShrink: 0 }}>主刀医生签名：</span>
+        gap: 24,
+      }} className="no-break-inside">
+        {/* 第1格：术者签名 */}
+        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+          <span style={{ fontSize: 14, whiteSpace: 'nowrap', color: '#000', fontFamily: FONT, marginBottom: 4 }}>
+            术者签名：
+          </span>
+          <div style={{
+            flex: 1,
+            borderBottom: '1px solid #000',
+            minHeight: 40,
+            display: 'flex',
+            alignItems: 'flex-end',
+            gap: 6,
+            paddingBottom: 2,
+          }}>
+            {data.surgeon && (
+              <span style={{
+                fontFamily: FONT,
+                fontSize: 14,
+                color: '#000',
+                lineHeight: 1.3,
+                flexShrink: 0,
+                whiteSpace: 'nowrap',
+              }}>
+                {data.surgeon}
+              </span>
+            )}
             {surgeonSigSrc && (
               <Image
                 src={surgeonSigSrc}
-                alt="主刀医生签名"
+                alt="术者签名"
                 style={{
-                  maxHeight: 36,
                   height: 36,
                   width: 'auto',
+                  maxWidth: 140,
                   objectFit: 'contain',
-                  opacity: 0.85,
                   flexShrink: 0,
+                  opacity: 0.9,
+                  display: 'block',
+                  background: 'transparent',
                 }}
               />
             )}
           </div>
         </div>
-        <div style={{ flex: 1 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-            <span style={{ fontSize: 14, whiteSpace: 'nowrap', flexShrink: 0 }}>麻醉医师签名：</span>
+
+        {/* 第2格：麻醉医师签名 */}
+        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+          <span style={{ fontSize: 14, whiteSpace: 'nowrap', color: '#000', fontFamily: FONT, marginBottom: 4 }}>
+            麻醉医师签名：
+          </span>
+          <div style={{
+            flex: 1,
+            borderBottom: '1px solid #000',
+            minHeight: 40,
+            display: 'flex',
+            alignItems: 'flex-end',
+            gap: 6,
+            paddingBottom: 2,
+          }}>
+            {data.anesthetist && (
+              <span style={{
+                fontFamily: FONT,
+                fontSize: 14,
+                color: '#000',
+                lineHeight: 1.3,
+                flexShrink: 0,
+                whiteSpace: 'nowrap',
+              }}>
+                {data.anesthetist}
+              </span>
+            )}
             {anesthetistSigSrc && (
               <Image
                 src={anesthetistSigSrc}
                 alt="麻醉医师签名"
                 style={{
-                  maxHeight: 36,
                   height: 36,
                   width: 'auto',
+                  maxWidth: 140,
                   objectFit: 'contain',
-                  opacity: 0.85,
                   flexShrink: 0,
+                  opacity: 0.9,
+                  display: 'block',
+                  background: 'transparent',
                 }}
               />
             )}
           </div>
         </div>
-        <div style={{ flex: 1 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-            <span style={{ fontSize: 14, whiteSpace: 'nowrap', flexShrink: 0 }}>巡回护士签名：</span>
-            {nurseSigSrc && (
-              <Image
-                src={nurseSigSrc}
-                alt="巡回护士签名"
-                style={{
-                  maxHeight: 36,
-                  height: 36,
-                  width: 'auto',
-                  objectFit: 'contain',
-                  opacity: 0.85,
-                  flexShrink: 0,
-                }}
-              />
-            )}
+
+        {/* 第3格：记录日期 */}
+        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+          <span style={{ fontSize: 14, whiteSpace: 'nowrap', color: '#000', fontFamily: FONT, marginBottom: 4 }}>
+            日　　　　期：
+          </span>
+          <div style={{
+            flex: 1,
+            borderBottom: '1px solid #000',
+            minHeight: 40,
+            display: 'flex',
+            alignItems: 'flex-end',
+            paddingBottom: 2,
+          }}>
+            <span style={{
+              fontFamily: FONT,
+              fontSize: 14,
+              color: '#000',
+              lineHeight: 1.3,
+              whiteSpace: 'nowrap',
+            }}>
+              {data.date || ''}
+            </span>
           </div>
         </div>
       </div>

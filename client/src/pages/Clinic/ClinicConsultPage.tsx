@@ -708,7 +708,7 @@ const ClinicConsultPage = () => {
 
   const { hospitalName, hospitalEnName } = useHospitalName();
   const HOSPITAL_NAME = '奶龙国第一人民医院';
-  const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
+  const HOSPITAL_EN = "NAILONG FIRST PEOPLE'S HOSPITAL";
 
   // HTML 转义
   const escapeHtml = (str: string): string => {
@@ -803,7 +803,7 @@ const ClinicConsultPage = () => {
       ? doctorNames.map((name: string) => {
           const sigUrl = getSignatureByName(name, 'doctor');
           return `<div style="display:inline-flex;flex-direction:column;align-items:center;margin-left:32px;">
-            <img src="${sigUrl}" alt="${escapeHtml(name)}签名" style="height:32px;width:auto;object-fit:contain;background:transparent;" />
+            <img src="${sigUrl}" alt="${escapeHtml(name)}签名" style="height:38px;width:auto;object-fit:contain;background:transparent;" />
             <span style="font-size:12px;color:#475569;margin-top:2px;">${escapeHtml(name)}</span>
           </div>`;
         }).join('')
@@ -7041,11 +7041,11 @@ const ClinicConsultPage = () => {
                     />
                   </div>
                    {getDoctorSignature(hospitalCertForm.prescribingDoctorName || displayDoctors[0] || profile.name || '') && (
-                     <div style={{ minHeight: '28px', display: 'flex', alignItems: 'flex-end', overflow: 'visible' }}>
+                     <div style={{ minHeight: '40px', display: 'flex', alignItems: 'flex-end', overflow: 'visible' }}>
                        <Image
                          src={getDoctorSignature(hospitalCertForm.prescribingDoctorName || displayDoctors[0] || profile.name || '')}
                          alt="签名"
-                         style={{ maxWidth: '100%', maxHeight: '24px', width: 'auto', height: 'auto', objectFit: 'contain', opacity: 0.85, backgroundColor: 'transparent' }}
+                         style={{ maxWidth: '100%', maxHeight: '38px', width: 'auto', height: 'auto', objectFit: 'contain', opacity: 0.85, backgroundColor: 'transparent' }}
                        />
                      </div>
                    )}
@@ -7335,7 +7335,7 @@ const ClinicConsultPage = () => {
                            <Image
                              src={sigUrl}
                              alt={`${name} 签名`}
-                             className="h-6 w-auto object-contain"
+                             className="h-9 w-auto object-contain"
                              style={{ filter: 'brightness(0) invert(1)' }}
                            />
                          </div>

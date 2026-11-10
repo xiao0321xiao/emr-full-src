@@ -55,7 +55,8 @@ import HospitalCertificatePrint from '@client/src/components/HospitalCertificate
 import { getAssessmentsByClinicRecordId } from '@client/src/api/index';
 import { useHisAuth } from '@client/src/contexts/HisAuthContext';
 import { getDoctorSignature, hasDoctorSignature } from '@client/src/utils/doctor-signature';
-import { Image } from '@client/src/components/ui/image';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import {
   getDiagnosisWithIcdDisplay,
   getAllRecords as getLocalClinicRecords,
@@ -108,6 +109,7 @@ import type {
 import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
 
 import { EXTRA_DEPARTMENTS } from '@client/src/data/departments-extra';
+import { Image } from '@client/src/components/ui/image';
 
 const PAGE_SIZE = 10;
 
@@ -329,8 +331,7 @@ export default function ClinicRecordsPage() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [batchDeleteOpen, setBatchDeleteOpen] = useState(false);
   const [batchDeleting, setBatchDeleting] = useState(false);
-  const [viewMode, setViewMode] = useState(false);
-  const [viewingRecord, setViewingRecord] = useState<ClinicRecord | null>(null);
+
 
   const getCertAdmitStatus = (certId: string): 'admitted' | 'pending' => {
     try {
@@ -361,6 +362,7 @@ export default function ClinicRecordsPage() {
   const [scaleDialogChecked, setScaleDialogChecked] = useState<Set<string>>(new Set());
   const [detailAssessmentLoading, setDetailAssessmentLoading] = useState(false);
   const [signatureVisible, setSignatureVisible] = useState<Record<string, boolean>>({});
+  const [recordStamped, setRecordStamped] = useState(false);
 
   // 治疗计划编辑 Tab
   const [treatmentPlanTab, setTreatmentPlanTab] = useState<TreatmentPlanType>('drug');
@@ -1516,12 +1518,6 @@ export default function ClinicRecordsPage() {
     }
   };
 
-  // 查看门诊病历 A4 文档
-  const handleViewClinicRecord = (record: ClinicRecord): void => {
-    setViewingRecord(record);
-    setViewMode(true);
-  };
-
   // 导出住院证图片
   const handleExportHospitalCert = async (certId: string): Promise<void> => {
     try {
@@ -2085,15 +2081,6 @@ export default function ClinicRecordsPage() {
                             <Button
                               variant="ghost"
                               size="sm"
-                              onClick={() => handleViewClinicRecord(record)}
-                              className="h-7 px-2 text-cyan-600 hover:text-cyan-700"
-                            >
-                              <FileText className="w-4 h-4 mr-1" />
-                              查看文档
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="sm"
                               onClick={() => handlePrintClinicRecord(record)}
                               className="h-7 px-2 text-emerald-600 hover:text-emerald-700"
                             >
@@ -2160,10 +2147,10 @@ export default function ClinicRecordsPage() {
 
       {/* 详情/编辑弹窗 */}
       <Dialog open={detailOpen} onOpenChange={setDetailOpen}>
-        <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
-          <DialogHeader className="flex-shrink-0">
+        <DialogContent className={`${editing ? 'sm:max-w-4xl max-h-[90vh]' : 'max-w-[900px] max-h-[92vh] p-0'} overflow-hidden flex flex-col`}>
+          <DialogHeader className={`flex-shrink-0 ${editing ? '' : 'px-5 pt-4 pb-3 border-b border-slate-200'}`}>
              <div className="flex items-center gap-3 pr-8">
-               <DialogTitle className="text-lg">
+               <DialogTitle className={editing ? 'text-lg' : 'text-base font-medium'}>
                  {editing ? '编辑病历' : '病历详情'}
                </DialogTitle>
                {!editing && detailRecord && (
@@ -2180,7 +2167,7 @@ export default function ClinicRecordsPage() {
             )}
           </DialogHeader>
 
-          <div className="flex-1 overflow-y-auto -mx-6 px-6">
+          <div className={`flex-1 overflow-y-auto ${editing ? '-mx-6 px-6' : 'p-6 min-h-0'}`} style={!editing ? { backgroundColor: '#f1f5f9' } : undefined}>
             {detailLoading ? (
               <div className="flex items-center justify-center py-20 text-slate-400">
                 <Loader2 className="w-6 h-6 animate-spin mr-2" />
@@ -2192,10 +2179,85 @@ export default function ClinicRecordsPage() {
                 病历不存在
               </div>
             ) : (
-              <div className="space-y-5 pb-4">
+              <div className={editing ? 'space-y-5 pb-4' : 'a4-clinic-detail-paper'} style={!editing ? {
+                width: '210mm',
+                maxWidth: '100%',
+                minHeight: '297mm',
+                padding: '15mm 18mm',
+                margin: '0 auto',
+                background: '#fff',
+                border: '1px solid #cbd5e1',
+                boxShadow: '0 2px 12px rgba(0, 0, 0, 0.08)',
+                boxSizing: 'border-box',
+                fontFamily: '"Songti SC", "SimSun", "宋体", "STSong", Georgia, serif',
+                color: '#000',
+                fontSize: 12.5,
+                lineHeight: 1.6,
+              } : undefined}>
+                {editing ? (
+                  <>
+                    {/* 病历表头（仅查看模式显示） */}
+                    {!editing && (
+                  <div className="text-center mb-4 pb-3 border-b-2 border-gray-800">
+                    <div className="flex items-center justify-center gap-3 mb-1">
+                      <Image
+                        src={nailongEmblem}
+                        alt="医院院徽"
+                        style={{
+                          height: '56px',
+                          width: '56px',
+                          borderRadius: '50%',
+                          objectFit: 'cover',
+                        }}
+                      />
+                      <div className="flex flex-col items-center">
+                        <div
+                          style={{
+                            fontSize: '22pt',
+                            fontWeight: 'bold',
+                            color: '#000',
+                            lineHeight: 1.2,
+                            width: '100%',
+                            maxWidth: '520px',
+                            textAlign: 'center',
+                          }}
+                        >
+                          奶龙国第一人民医院
+                        </div>
+                        <div
+                          style={{
+                            fontSize: '10pt',
+                            color: '#000',
+                            letterSpacing: '0.18em',
+                            fontFamily: 'Georgia, serif',
+                            marginTop: '3px',
+                            lineHeight: 1.2,
+                            width: '100%',
+                            maxWidth: '520px',
+                            textAlign: 'center',
+                          }}
+                        >
+                          THE FIRST PEOPLE'S HOSPITAL OF NAILONG
+                        </div>
+                      </div>
+                    </div>
+                    <div
+                      style={{
+                        textAlign: 'center',
+                        fontSize: '16pt',
+                        fontWeight: 'bold',
+                        letterSpacing: '0.3em',
+                        color: '#000',
+                        marginTop: '6px',
+                      }}
+                    >
+                      门（急）诊病历
+                    </div>
+                  </div>
+                )}
                 {/* 基本信息 */}
-                <div className="border-b border-slate-200 pb-4">
-                  <h3 className="font-semibold text-slate-700 mb-3 text-sm">
+                <div className={editing ? 'border-b border-slate-200 pb-4' : 'pb-2 mb-2 border-b border-gray-300'}>
+                  <h3 className={editing ? 'font-semibold text-slate-700 mb-3 text-sm' : 'font-semibold text-gray-800 mb-2 text-base hidden'}>
                     基本信息
                   </h3>
                   <div className="grid grid-cols-2 md:grid-cols-3 gap-x-4 gap-y-3">
@@ -3325,6 +3387,9 @@ export default function ClinicRecordsPage() {
                                            <Image
                                              src={getDoctorSignature(name)}
                                              alt={`${name} 签名`}
+                                             onError={(e) => {
+                                               (e.target as HTMLImageElement).style.display = 'none';
+                                             }}
                                              style={{
                                                maxHeight: '24px',
                                                maxWidth: '120px',
@@ -3333,7 +3398,6 @@ export default function ClinicRecordsPage() {
                                                objectFit: 'contain',
                                                verticalAlign: 'middle',
                                                backgroundColor: 'transparent',
-                                               transform: 'none',
                                                border: 'none',
                                                borderBottom: 'none',
                                                pointerEvents: 'none',
@@ -3359,7 +3423,298 @@ export default function ClinicRecordsPage() {
                           );
                        })()
                      )}
-                   </div>
+                    </div>
+                  </>
+                ) : (
+                  // LEKE 心理门诊病历专属模板
+                  <div style={{ position: 'relative', color: '#000', minHeight: '100%' }}>
+                    {/* 公章 */}
+                    {recordStamped && (
+                      <Image
+                        src={hospitalStampImg}
+                        alt="医院公章"
+                        style={{
+                          position: 'absolute',
+                          right: '20px',
+                          top: '40px',
+                          width: '110px',
+                          height: '110px',
+                          zIndex: 10,
+                          opacity: 0.85,
+                          pointerEvents: 'none',
+                          objectFit: 'contain',
+                          transform: 'rotate(-15deg)',
+                          backgroundColor: 'transparent',
+                        }}
+                      />
+                    )}
+
+                    {/* 表头：院徽 + 中英文院名 + 标题 */}
+                    <div style={{ textAlign: 'center', marginBottom: '18px', paddingBottom: '12px', borderBottom: '2px solid #000' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '14px', marginBottom: '6px' }}>
+                        <Image
+                          src={nailongEmblem}
+                          alt="医院院徽"
+                          style={{
+                            width: '67px',
+                            height: '67px',
+                            borderRadius: '50%',
+                            objectFit: 'cover',
+                            backgroundColor: 'transparent',
+                          }}
+                        />
+                        <div style={{ width: '420px', textAlign: 'justify', textAlignLast: 'justify' }}>
+                          <div style={{
+                            fontSize: '24px',
+                            fontWeight: 'bold',
+                            fontFamily: 'SimHei, "Microsoft YaHei", "微软雅黑", sans-serif',
+                            letterSpacing: '3px',
+                            color: '#000',
+                            lineHeight: 1.2,
+                          }}>
+                            奶龙国第一人民医院
+                          </div>
+                          <div style={{
+                            fontSize: '13px',
+                            fontStyle: 'italic',
+                            fontWeight: 600,
+                            fontFamily: '"Palatino Linotype", Palatino, "Apple Garamond", "ITC Zapf Chancery", "URW Chancery L", "Brush Script MT", "Lucida Calligraphy", "Edwardian Script ITC", cursive',
+                            letterSpacing: '0.5px',
+                            color: '#000',
+                            marginTop: '4px',
+                            lineHeight: 1.2,
+                          }}>
+                            THE FIRST PEOPLE'S HOSPITAL OF NAILONG
+                          </div>
+                        </div>
+                      </div>
+                      <div style={{
+                        fontSize: '20px',
+                        fontWeight: 'bold',
+                        fontFamily: 'SimHei, "Microsoft YaHei", "微软雅黑", sans-serif',
+                        letterSpacing: '0.15em',
+                        color: '#000',
+                        marginTop: '10px',
+                        textAlign: 'center',
+                      }}>
+                        心 理 门 诊 病 历
+                      </div>
+                    </div>
+
+                    {/* 患者信息栏 */}
+                    <div style={{
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      alignItems: 'center',
+                      fontSize: '14px',
+                      color: '#000',
+                      marginBottom: '18px',
+                      paddingBottom: '10px',
+                      borderBottom: '1px solid #94a3b8',
+                      gap: '4px 0',
+                    }}>
+                      {[
+                        { label: '姓名', value: detailRecord.patientName, width: '80px' },
+                        { label: '性别', value: detailRecord.gender, width: '50px' },
+                        { label: '年龄', value: detailRecord.age, width: '50px' },
+                        { label: '科别', value: getDepartmentDisplayName(detailRecord.department), width: '100px' },
+                        { label: '病区', value: '—', width: '60px' },
+                        { label: '床号', value: '—', width: '50px' },
+                        { label: '就诊号', value: detailRecord.recordNo, width: '130px' },
+                        { label: '就诊日期', value: formatDate(detailRecord.visitDate), width: '110px' },
+                      ].map((item, i, arr) => (
+                        <span key={item.label} style={{ display: 'inline-flex', alignItems: 'baseline' }}>
+                          <span style={{ color: '#000', whiteSpace: 'nowrap' }}>{item.label}：</span>
+                          <span style={{
+                            display: 'inline-block',
+                            minWidth: item.width,
+                            borderBottom: '1px solid #94a3b8',
+                            wordBreak: 'break-all',
+                            color: '#000',
+                            textAlign: 'center',
+                            lineHeight: 1.4,
+                          }}>
+                            {item.value || '—'}
+                          </span>
+                          {i < arr.length - 1 && (
+                            <span style={{ margin: '0 0.5em', color: '#000' }}>　</span>
+                          )}
+                        </span>
+                      ))}
+                    </div>
+
+                    {/* 正文板块 */}
+                    <div style={{ fontSize: '14px', lineHeight: 1.6, color: '#000' }}>
+                      {/* 主诉 */}
+                      <div style={{ marginBottom: '12px' }}>
+                        <span style={{ fontWeight: 'bold', fontFamily: 'SimHei, "Microsoft YaHei", "微软雅黑", sans-serif', color: '#000' }}>主诉：</span>
+                        <span style={{ textIndent: '2em', display: 'inline-block', color: '#000' }}>
+                          {detailRecord.chiefComplaint || '—'}
+                        </span>
+                      </div>
+
+                      {/* 现病史 */}
+                      <div style={{ marginBottom: '12px' }}>
+                        <span style={{ fontWeight: 'bold', fontFamily: 'SimHei, "Microsoft YaHei", "微软雅黑", sans-serif', color: '#000', float: 'left' }}>现病史：</span>
+                        <div style={{ textIndent: '2em', whiteSpace: 'pre-wrap', color: '#000' }}>
+                          {detailRecord.presentIllness || '—'}
+                        </div>
+                      </div>
+
+                      {/* 既往史 */}
+                      <div style={{ marginBottom: '12px' }}>
+                        <span style={{ fontWeight: 'bold', fontFamily: 'SimHei, "Microsoft YaHei", "微软雅黑", sans-serif', color: '#000' }}>既往史：</span>
+                        <span style={{ textIndent: '2em', display: 'inline-block', whiteSpace: 'pre-wrap', color: '#000' }}>
+                          {detailRecord.pastHistory || '—'}
+                        </span>
+                      </div>
+
+                      {/* 体格检查 */}
+                      <div style={{ marginBottom: '12px' }}>
+                        <span style={{ fontWeight: 'bold', fontFamily: 'SimHei, "Microsoft YaHei", "微软雅黑", sans-serif', color: '#000' }}>体格检查：</span>
+                        <span style={{ textIndent: '2em', display: 'inline-block', color: '#000' }}>
+                          {renderPhysicalExam() || '—'}
+                        </span>
+                      </div>
+
+                      {/* 辅助检查 */}
+                      <div style={{ marginBottom: '12px' }}>
+                        <span style={{ fontWeight: 'bold', fontFamily: 'SimHei, "Microsoft YaHei", "微软雅黑", sans-serif', color: '#000' }}>辅助检查：</span>
+                        <span style={{ textIndent: '2em', display: 'inline-block', whiteSpace: 'pre-wrap', color: '#000' }}>
+                          {normalizeAuxExamText(detailRecord.auxiliaryExam || '') || '—'}
+                        </span>
+                      </div>
+
+                      {/* 诊断 */}
+                      <div style={{ marginBottom: '12px' }}>
+                        <span style={{ fontWeight: 'bold', fontFamily: 'SimHei, "Microsoft YaHei", "微软雅黑", sans-serif', color: '#000', verticalAlign: 'top' }}>诊断：</span>
+                        <div style={{ display: 'inline-block', marginLeft: '2em', verticalAlign: 'top', color: '#000' }}>
+                          {detailRecord.diagnoses?.length ? (
+                            detailRecord.diagnoses.map((d: ClinicDiagnosisItem, i: number) => (
+                              <div key={i} style={{ color: '#000' }}>{getDiagnosisWithIcdDisplay(d)}</div>
+                            ))
+                          ) : (
+                            <span>—</span>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* 诊疗意见 */}
+                      <div style={{ marginBottom: '12px' }}>
+                        <span style={{ fontWeight: 'bold', fontFamily: 'SimHei, "Microsoft YaHei", "微软雅黑", sans-serif', color: '#000', float: 'left' }}>诊疗意见：</span>
+                        <div style={{ textIndent: '2em', whiteSpace: 'pre-wrap', color: '#000' }}>
+                          {(() => {
+                            const items = detailRecord.treatmentPlan;
+                            if (items && items.length > 0) {
+                              return items.map((t: ClinicTreatmentItem, i: number) => (
+                                <div key={i}>{t.name}{t.details ? `：${t.details}` : ''}</div>
+                              ));
+                            }
+                            return detailRecord.nonDrugTreatment || '—';
+                          })()}
+                        </div>
+                      </div>
+
+                      {/* 处方表格 */}
+                      {detailRecord.prescriptions?.length > 0 && (
+                        <div style={{ marginBottom: '12px' }}>
+                          <div style={{ fontWeight: 'bold', fontFamily: 'SimHei, "Microsoft YaHei", "微软雅黑", sans-serif', color: '#000', marginBottom: '6px' }}>
+                            Rx 处方
+                          </div>
+                          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', color: '#000' }}>
+                            <thead>
+                              <tr style={{ borderBottom: '1px solid #94a3b8' }}>
+                                <th style={{ textAlign: 'left', padding: '4px 8px', fontWeight: 'bold', color: '#000', width: '40px' }}>序号</th>
+                                <th style={{ textAlign: 'left', padding: '4px 8px', fontWeight: 'bold', color: '#000' }}>药品名称</th>
+                                <th style={{ textAlign: 'left', padding: '4px 8px', fontWeight: 'bold', color: '#000', width: '100px' }}>规格</th>
+                                <th style={{ textAlign: 'left', padding: '4px 8px', fontWeight: 'bold', color: '#000', width: '160px' }}>用法用量</th>
+                                <th style={{ textAlign: 'left', padding: '4px 8px', fontWeight: 'bold', color: '#000', width: '80px' }}>数量</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {detailRecord.prescriptions.map((p: ClinicPrescriptionItem, i: number) => (
+                                <tr key={i} style={{ borderBottom: '1px solid #e2e8f0' }}>
+                                  <td style={{ padding: '4px 8px', color: '#000' }}>{i + 1}</td>
+                                  <td style={{ padding: '4px 8px', color: '#000' }}>{getDrugDisplayName(p.drugKey, p.drugName)}</td>
+                                  <td style={{ padding: '4px 8px', color: '#000' }}>{p.specLabel || '—'}</td>
+                                  <td style={{ padding: '4px 8px', color: '#000' }}>
+                                    {[p.dosage, p.frequency, p.route].filter(Boolean).join(' ')}
+                                  </td>
+                                  <td style={{ padding: '4px 8px', color: '#000' }}>
+                                    {p.quantity ? `${p.quantity}` : p.durationDays ? `${p.durationDays}天` : '—'}
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* 签名区 */}
+                    <div style={{ marginTop: '36px', textAlign: 'right', color: '#000', position: 'relative' }}>
+                      <div style={{
+                        display: 'inline-flex',
+                        alignItems: 'flex-end',
+                        gap: '6px',
+                        position: 'relative',
+                      }}>
+                        <span style={{ color: '#000', fontWeight: 500, fontSize: '14px', whiteSpace: 'nowrap' }}>医师签名：</span>
+                        <span style={{
+                          display: 'inline-block',
+                          width: '140px',
+                          borderBottom: '1px solid #000',
+                          position: 'relative',
+                          height: '30px',
+                        }}>
+                          {(() => {
+                            const names = detailRecord.doctorName
+                              ? detailRecord.doctorName.split(/[,，、]/).filter(Boolean)
+                              : [];
+                            const validNames = names.filter((n: string) => n && n !== '未设置');
+                            if (validNames.length === 0) return null;
+                            return (
+                              <span style={{
+                                position: 'absolute',
+                                bottom: '2px',
+                                left: 0,
+                                fontWeight: 'bold',
+                                color: '#000',
+                                fontSize: '15px',
+                                fontFamily: '"Ma Shan Zheng", "KaiTi", "楷体", cursive',
+                              }}>
+                                {validNames.join('、')}
+                              </span>
+                            );
+                          })()}
+                        </span>
+                        {(() => {
+                          const names = detailRecord.doctorName
+                            ? detailRecord.doctorName.split(/[,，、]/).filter(Boolean)
+                            : [];
+                          const firstSigned = names.find((n: string) => n && n !== '未设置' && hasDoctorSignature(n));
+                          if (!firstSigned) return null;
+                          return (
+                            <Image
+                              src={getDoctorSignature(firstSigned)}
+                              alt={`${firstSigned}签名`}
+                              style={{
+                                maxHeight: '30px',
+                                width: 'auto',
+                                marginLeft: '20px',
+                                objectFit: 'contain',
+                                backgroundColor: 'transparent',
+                              }}
+                            />
+                          );
+                        })()}
+                      </div>
+                      <div style={{ marginTop: '10px', color: '#000', fontSize: '14px', fontWeight: 'normal' }}>
+                        日期：{formatDate(detailRecord.visitDate)}
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
               )}
 
@@ -3443,7 +3798,7 @@ export default function ClinicRecordsPage() {
               )}
             </div>
 
-          <DialogFooter className="flex-shrink-0">
+          <DialogFooter className={`flex-shrink-0 ${!editing ? 'px-5 py-3 border-t border-slate-200 gap-2' : ''}`}>
             {editing ? (
               <>
                 <Button variant="outline" onClick={() => setEditing(false)} disabled={saving}>
@@ -3456,10 +3811,21 @@ export default function ClinicRecordsPage() {
                 </Button>
               </>
             ) : (
-              <Button variant="outline" onClick={handleClose}>
-                <X className="w-4 h-4 mr-2" />
-                关闭
-              </Button>
+              <div className="flex items-center gap-2 w-full justify-between">
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setRecordStamped((prev) => !prev)}
+                  >
+                    {recordStamped ? '取消盖章' : '盖章'}
+                  </Button>
+                </div>
+                <Button variant="outline" onClick={handleClose}>
+                  <X className="w-4 h-4 mr-2" />
+                  关闭
+                </Button>
+              </div>
             )}
           </DialogFooter>
         </DialogContent>
@@ -3975,36 +4341,7 @@ export default function ClinicRecordsPage() {
          </DialogContent>
        </Dialog>
 
-      {/* 查看模式 - 全屏 A4 文档 */}
-      {viewMode && viewingRecord && (
-        <div className="fixed inset-0 z-50 bg-slate-900/80 flex items-center justify-center">
-          <button
-            onClick={() => setViewMode(false)}
-            className="absolute top-4 right-4 z-10 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors"
-            aria-label="关闭查看"
-          >
-            <X size={20} />
-          </button>
-          <iframe
-            title="门诊病历预览"
-            srcDoc={buildPrintHtml(
-              viewingRecord,
-              assessmentResultsMap[viewingRecord.id] || [],
-              signatureVisible,
-            )}
-            style={{
-              width: '794px',
-              height: '1123px',
-              maxWidth: '95vw',
-              maxHeight: '95vh',
-              border: 'none',
-              borderRadius: '4px',
-              boxShadow: '0 20px 60px rgba(0,0,0,0.3)',
-              background: '#fff',
-            }}
-          />
-        </div>
-      )}
+
     </div>
   );
 }

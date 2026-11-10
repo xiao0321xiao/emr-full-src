@@ -48,6 +48,7 @@ import {
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { A4DocumentDialog } from '@client/src/components/A4DocumentDialog';
 
 interface DocItem {
   id: string;
@@ -87,7 +88,6 @@ export default function NursingDocPage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
   const [activeTab, setActiveTab] = useState('records');
   const [showEditor, setShowEditor] = useState(false);
-  const [showViewer, setShowViewer] = useState(false);
   const [viewMode, setViewMode] = useState(false);
   const [selectedType, setSelectedType] = useState('一般护理记录单');
   const [docContent, setDocContent] = useState('');
@@ -125,7 +125,7 @@ export default function NursingDocPage() {
 
   const openViewDialog = (doc: DocItem) => {
     setViewDoc(doc);
-    setShowViewer(true);
+    setViewMode(true);
   };
 
   const openEditDialog = (doc: DocItem) => {
@@ -512,102 +512,50 @@ export default function NursingDocPage() {
         </DialogContent>
       </Dialog>
 
-      {/* 文书查看弹窗 */}
-      <Dialog open={showViewer} onOpenChange={setShowViewer}>
-        <DialogContent className="max-w-3xl max-h-[80vh] flex flex-col">
-          <DialogHeader className="border-b border-slate-200 pb-3">
-            <div className="flex items-center gap-2">
-              <FileText className="w-5 h-5 text-blue-600" />
-              <DialogTitle>{viewDoc?.type} - {viewDoc?.patient}</DialogTitle>
-            </div>
-          </DialogHeader>
-          <div className="flex-1 overflow-y-auto space-y-4 py-2">
-            <div className="grid grid-cols-4 gap-4 bg-slate-50 p-3 rounded-lg text-sm">
-              <div>
-                <Label className="text-xs text-slate-400">患者</Label>
-                <div className="text-slate-700 font-medium mt-0.5">{viewDoc?.patient}</div>
-              </div>
-              <div>
-                <Label className="text-xs text-slate-400">床号</Label>
-                <div className="text-slate-700 mt-0.5">{viewDoc?.bed}</div>
-              </div>
-              <div>
-                <Label className="text-xs text-slate-400">记录时间</Label>
-                <div className="text-slate-700 mt-0.5">{viewDoc?.time}</div>
-              </div>
-              <div>
-                <Label className="text-xs text-slate-400">责任护士</Label>
-                <div className="text-slate-700 mt-0.5">{viewDoc?.nurse}</div>
-              </div>
-            </div>
-            <div>
-              <h4 className="text-sm font-bold text-slate-700 mb-2 border-l-4 border-blue-500 pl-2">护理记录内容</h4>
-              <div className="p-3 bg-slate-50 rounded-lg text-sm text-slate-700 leading-relaxed whitespace-pre-wrap min-h-[200px]">
-                {viewDoc?.content || (
-                  <span className="text-slate-400 italic">暂无记录内容</span>
-                )}
-              </div>
-            </div>
-          </div>
-          <div className="flex items-center justify-end gap-2 px-6 py-3 border-t border-slate-200">
-            <Button variant="outline" size="sm" onClick={handleExportImage}>
-              <ImageIcon className="w-4 h-4 mr-1" />
-              导出图片
-            </Button>
-            <Button variant="outline" size="sm" onClick={handlePrint}>
-              <Printer className="w-4 h-4 mr-1" />
-              打印
-            </Button>
-            <Button variant="outline" size="sm" onClick={() => setViewMode(true)}>
-              <Eye className="w-4 h-4 mr-1" />
-              查看
-            </Button>
-          </div>
-          <DialogFooter className="border-t border-slate-200 pt-3">
-            <Button variant="outline" onClick={() => setShowViewer(false)}>
-              关闭
-            </Button>
-            {viewDoc && (
-              <Button
-                onClick={() => {
-                  setShowViewer(false);
+      {/* A4 预览弹窗 */}
+      <A4DocumentDialog
+        open={viewMode}
+        onOpenChange={(open) => {
+          setViewMode(open);
+          if (!open) setViewDoc(null);
+        }}
+        title={viewDoc ? `${viewDoc.type} - ${viewDoc.patient}` : '护理文书'}
+        paperPadding="0"
+        footerActions={
+          <>
+            <Button
+              variant="outline"
+              onClick={() => {
+                if (viewDoc) {
+                  setViewMode(false);
                   openEditDialog(viewDoc);
-                }}
-              >
-                <Edit className="w-4 h-4 mr-1" />
-                编辑
-              </Button>
-            )}
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* A4 预览全屏覆盖 */}
-      {viewMode && viewDoc && (
-        <div className="fixed inset-0 z-50 bg-slate-900/70 flex items-center justify-center p-6">
-          <div className="relative w-full max-w-4xl h-full flex flex-col">
-            <div className="flex items-center justify-between mb-3 text-white">
-              <span className="text-sm">A4 文档预览</span>
-              <Button
-                size="sm"
-                variant="outline"
-                className="bg-white/10 text-white border-white/30 hover:bg-white/20"
-                onClick={() => setViewMode(false)}
-              >
-                <X className="w-4 h-4 mr-1" /> 关闭
-              </Button>
-            </div>
-            <div className="flex-1 bg-white rounded-lg overflow-hidden shadow-2xl">
-              <iframe
-                title="A4 预览"
-                srcDoc={buildPrintHtml()}
-                className="w-full h-full border-0"
-                style={{ minHeight: '70vh' }}
-              />
-            </div>
-          </div>
-        </div>
-      )}
+                }
+              }}
+            >
+              <Edit className="w-4 h-4 mr-1" /> 重新编辑
+            </Button>
+            <Button variant="outline" onClick={handleExportImage}>
+              <ImageIcon className="w-4 h-4 mr-1" /> 导出图片
+            </Button>
+            <Button onClick={handlePrint}>
+              <Printer className="w-4 h-4 mr-1" /> 打印
+            </Button>
+          </>
+        }
+      >
+        {viewDoc && (
+          <iframe
+            title="护理文书预览"
+            srcDoc={buildPrintHtml()}
+            style={{
+              width: '100%',
+              height: '297mm',
+              border: 'none',
+              display: 'block',
+            }}
+          />
+        )}
+      </A4DocumentDialog>
     </div>
   );
 
@@ -623,7 +571,6 @@ export default function NursingDocPage() {
       typeof window !== 'undefined'
         ? new URL(nailongEmblem, window.location.href).href
         : nailongEmblem;
-
     const docType = escapeHtml(viewDoc.type || '护理记录单');
     const patient = escapeHtml(viewDoc.patient || '—');
     const bed = escapeHtml(viewDoc.bed || '—');
@@ -635,8 +582,8 @@ export default function NursingDocPage() {
           .map((line: string) => `<p style="margin:0 0 8px 0;text-indent:2em;">${line || '&nbsp;'}</p>`)
           .join('')
       : '<p style="color:#94a3b8;text-indent:2em;">暂无记录内容</p>';
-
     const nurseSig = getSignatureByName(viewDoc.nurse || '', 'nurse');
+    const showNurseSig = Boolean(viewDoc.nurse && nurseSig);
 
     return `
 <!DOCTYPE html>
@@ -645,30 +592,40 @@ export default function NursingDocPage() {
 <style>
   @page { size: A4 portrait; margin: 20mm 18mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; width: 210mm; box-sizing: border-box; }
-  .a4-page { width: 210mm; min-height: 297mm; padding: 20mm 18mm; box-sizing: border-box; page-break-after: always; }
+  .a4-page { position: relative; width: 210mm; min-height: 297mm; padding: 20mm 18mm; box-sizing: border-box; page-break-after: always; }
   .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; margin-bottom: 16px; border-bottom: 2px solid #334155; }
   .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
   .print-logo { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
-  .print-hospital-name { font-size: 22px; font-weight: bold; color: #1a365d; line-height: 1.2; }
-  .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.22em; margin-top: 2px; font-family: Georgia, serif; }
+  .print-hospital-name { font-size: 22px; font-weight: bold; color: #1a365d; line-height: 1.2; text-align: justify; text-align-last: justify; width: 100%; display: block; letter-spacing: 2px; }
+  .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.08em; margin-top: 2px; font-family: "Palatino", "Palatino Linotype", Georgia, "Times New Roman", serif; font-style: italic; text-align: justify; text-align-last: justify; width: 100%; display: block; }
   .print-header-right { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
   .print-title { text-align: center; font-size: 20px; font-weight: bold; color: #1e293b; margin: 4px 0 20px 0; letter-spacing: 0.2em; }
   .print-meta { display: flex; justify-content: space-between; font-size: 13px; color: #475569; margin-bottom: 16px; }
   .print-section { margin-bottom: 20px; }
   .print-section-title { font-size: 15px; font-weight: bold; color: #1e293b; margin-bottom: 8px; padding-left: 8px; border-left: 4px solid #059669; }
-  .print-info-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px 16px; font-size: 14px; line-height: 2; }
-  .print-info-grid .label { color: #64748b; }
-  .print-info-grid .value { border-bottom: 1px solid #94a3b8; padding: 0 4px; display: inline-block; min-width: 60px; }
-  .print-content { font-size: 14px; line-height: 2; color: #1a202c; padding: 12px 16px; background: #fff; border: 1px solid #e2e8f0; border-radius: 4px; min-height: 200px; white-space: normal; }
+  /* ===== 统一 print-* 类体系 ===== */
+  .print-label-row { display: flex; align-items: baseline; gap: 4px; flex-wrap: nowrap; }
+  .print-label { white-space: nowrap; color: #1a202c; flex-shrink: 0; display: inline-flex; align-items: baseline; text-align: right; }
+  .print-label-row .print-label { flex-shrink: 0; text-align: right; }
+  .print-value { flex: 1; min-width: 0; line-height: 1.5; word-break: break-word; }
+  .print-value-underline { border-bottom: 1px solid #94a3b8; padding: 0 4px 2px 4px; min-height: 1.5em; display: inline-block; width: 100%; box-sizing: border-box; }
+  .print-input { border: 1px solid #1a202c; background: transparent; padding: 6px 8px; font-size: 10.5pt; line-height: 1.5; border-radius: 0; box-sizing: border-box; width: 100%; vertical-align: middle; color: #1a202c; outline: none; }
+  .print-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 10.5pt; line-height: 1.5; color: #1a202c; }
+  .print-table th, .print-table td { border: 1px solid #1a202c; padding: 6px 8px; vertical-align: middle; text-align: left; word-break: break-word; box-sizing: border-box; }
+  .print-table th { font-weight: normal; background: transparent; text-align: right; white-space: nowrap; padding-right: 8px; }
+  .print-table th.label-cell { width: 80px; text-align: right; }
+  /* 签名区：打印体在左 + 签名图在右 */
   .print-sign-area { display: flex; justify-content: flex-end; align-items: flex-end; margin-top: 60px; padding-top: 16px; border-top: 1px solid #e2e8f0; gap: 40px; }
-  .print-sign-item { text-align: center; font-size: 13px; color: #475569; min-width: 120px; }
-  .print-sign-line { width: 120px; height: 32px; border-bottom: 1px solid #94a3b8; margin: 4px auto 0; }
-  .print-sign-img { height: 28px; width: auto; object-fit: contain; background: transparent; display: block; margin: 4px auto 0; }
+  .print-sign-item { text-align: center; font-size: 13px; color: #475569; min-width: 140px; }
+  .print-sign-line { width: 140px; height: 32px; border-bottom: 1px solid #94a3b8; margin: 4px auto 0; }
+  .print-sign-img { max-height: 36px; max-width: 160px; width: auto; height: auto; object-fit: contain; background: transparent; display: inline-block; }
+  .print-sign-name-row { display: flex; align-items: center; justify-content: space-between; height: 36px; border-bottom: 1px solid #94a3b8; margin: 4px auto 0; width: 200px; padding: 0 4px; }
+  .print-sign-name { font-size: 14px; color: #1a202c; font-family: "SimSun", "宋体", serif; }
   .a4-page:last-child { page-break-after: auto; }
   table { page-break-inside: auto; }
   thead { display: table-header-group; }
   tr { page-break-inside: avoid; }
-  .print-section, .print-content, .print-sign-area { page-break-inside: avoid; }
+  .print-section, .print-sign-area { page-break-inside: avoid; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   img { max-width: 100%; }
@@ -693,24 +650,39 @@ export default function NursingDocPage() {
     </div>
     <div class="print-section">
       <div class="print-section-title">患者信息</div>
-      <div class="print-info-grid">
-        <div><span class="label">姓名：</span><span class="value">${patient}</span></div>
-        <div><span class="label">性别：</span><span class="value">—</span></div>
-        <div><span class="label">年龄：</span><span class="value">—</span></div>
-        <div><span class="label">床号：</span><span class="value">${bed}</span></div>
+      <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px 24px;">
+        <div class="print-label-row">
+          <span class="print-label">姓　名：</span>
+          <span class="print-value print-value-underline">${patient}</span>
+        </div>
+        <div class="print-label-row">
+          <span class="print-label">性　别：</span>
+          <span class="print-value print-value-underline">—</span>
+        </div>
+        <div class="print-label-row">
+          <span class="print-label">年　龄：</span>
+          <span class="print-value print-value-underline">—</span>
+        </div>
+        <div class="print-label-row">
+          <span class="print-label">床　号：</span>
+          <span class="print-value print-value-underline">${bed}</span>
+        </div>
       </div>
     </div>
     <div class="print-section">
       <div class="print-section-title">护理记录内容</div>
-      <div class="print-content">${content}</div>
+      <div class="print-input" style="min-height:200px;white-space:normal;line-height:2;">${content}</div>
     </div>
     <div class="print-sign-area">
       <div class="print-sign-item">
         <div>护士签名</div>
-        ${nurseSig ? `<img src="${nurseSig}" alt="签名" class="print-sign-img" />` : '<div class="print-sign-line"></div>'}
+        <div class="print-sign-name-row">
+          <span class="print-sign-name">${nurse}</span>
+          ${showNurseSig ? `<img src="${nurseSig}" alt="签名" class="print-sign-img" />` : ''}
+        </div>
       </div>
       <div class="print-sign-item">
-        <div>日期</div>
+        <div>日　　期：</div>
         <div class="print-sign-line" style="font-size:12px;line-height:32px;">${time}</div>
       </div>
     </div>

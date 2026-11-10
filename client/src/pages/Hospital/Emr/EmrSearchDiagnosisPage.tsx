@@ -4,27 +4,16 @@ import {
   Search,
   Stethoscope,
   Eye,
-  User,
   Calendar,
-  ChevronRight,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
-import { Badge } from '@client/src/components/ui/badge';
 import { Input } from '@client/src/components/ui/input';
 import { GENERAL_DIAGNOSES } from '@client/src/data/general-diagnoses';
 import type { GeneralDiagnosis } from '@client/src/data/general-diagnoses';
-import { getDiagnosisIcd11 } from '@client/src/data/clinic';
-
-interface DiagnosisPatient {
-  id: string;
-  name: string;
-  gender: string;
-  age: number;
-  department: string;
-  visitDate: string;
-  emrType: string;
-}
+import { getDiagnosisIcd11, getAllRecords } from '@client/src/data/clinic';
+import type { ClinicRecord } from '@client/src/data/clinic';
+import { logger } from '@lark-apaas/client-toolkit/logger';
 
 interface DiagnosisRecord {
   id: string;
@@ -32,75 +21,47 @@ interface DiagnosisRecord {
   icdCode: string;
   icd11: string;
   count: number;
-  patients: DiagnosisPatient[];
+  records: {
+    id: string;
+    recordNo?: string;
+    patientName: string;
+    gender: string;
+    age: string;
+    department: string;
+    visitDate: string;
+    emrType: string;
+  }[];
 }
 
-const EMR_TYPES: string[] = ['门诊病历', '入院记录', '病程记录', '出院小结', '急诊病历', '会诊记录'];
-
-// 常见姓名池
-const COMMON_SURNAMES: string[] = ['王', '李', '张', '刘', '陈', '杨', '黄', '赵', '周', '吴', '徐', '孙', '马', '朱', '胡'];
-const COMMON_GIVEN_NAMES_MALE: string[] = ['伟', '强', '磊', '洋', '勇', '军', '杰', '涛', '明', '超', '刚', '健', '峰', '辉', '鹏'];
-const COMMON_GIVEN_NAMES_FEMALE: string[] = ['芳', '娜', '敏', '静', '丽', '娟', '艳', '慧', '玲', '红', '燕', '英', '华', '霞', '梅'];
-
-function hashStr(s: string): number {
-  let h = 0;
-  for (let i = 0; i < s.length; i++) {
-    h = ((h << 5) - h) + s.charCodeAt(i);
-    h |= 0;
+function clinicRecordHasDiagnosis(rec: ClinicRecord, diagName: string): boolean {
+  const lower = diagName.toLowerCase();
+  if (rec.diagnoses && Array.isArray(rec.diagnoses)) {
+    for (const d of rec.diagnoses) {
+      const name = (d.customName || d.diseaseKey || '').toLowerCase();
+      if (name.includes(lower)) return true;
+    }
   }
-  return Math.abs(h);
+  return false;
 }
 
-function generateName(seed: number, gender: string): string {
-  const surnameIdx: number = seed % COMMON_SURNAMES.length;
-  const givenPool: string[] = gender === '女' ? COMMON_GIVEN_NAMES_FEMALE : COMMON_GIVEN_NAMES_MALE;
-  const givenIdx1: number = Math.floor(seed / COMMON_SURNAMES.length) % givenPool.length;
-  const givenIdx2: number = Math.floor(seed / (COMMON_SURNAMES.length * givenPool.length)) % givenPool.length;
-  if (seed % 2 === 0) {
-    return COMMON_SURNAMES[surnameIdx] + givenPool[givenIdx1];
-  }
-  return COMMON_SURNAMES[surnameIdx] + givenPool[givenIdx1] + givenPool[givenIdx2];
-}
-
-const COMMON_DEPTS: string[] = ['心内科', '呼吸内科', '神经内科', '消化内科', '内分泌科', '普外科', '骨科', '妇产科', '儿科', '急诊科'];
-
-// 根据诊断生成患者列表（5-15条）
-function generatePatientsForDiagnosis(diag: GeneralDiagnosis): DiagnosisPatient[] {
-  const seed: number = hashStr(diag.key);
-  const count: number = 5 + (seed % 11); // 5-15条
-  const patients: DiagnosisPatient[] = [];
-
-  // 全部用确定性数据生成
-  for (let i = 0; i < count; i++) {
-    const pSeed: number = seed + i * 47;
-    const gender: string = pSeed % 2 === 0 ? '男' : '女';
-    const age: number = (pSeed % 65) + 15; // 15-79岁
-    const name: string = generateName(pSeed, gender);
-    const deptIdx: number = pSeed % COMMON_DEPTS.length;
-    patients.push({
-      id: `diag-patient-${i}`,
-      name,
-      gender,
-      age,
-      department: COMMON_DEPTS[deptIdx],
-      visitDate: `2024-10-${String(((i * 4 + 7) % 28) + 1).padStart(2, '0')}`,
-      emrType: EMR_TYPES[i % EMR_TYPES.length],
-    });
-  }
-
-  return patients;
-}
-
-// 将 GENERAL_DIAGNOSES 条目转为 DiagnosisRecord
-function diagnosisToRecord(diag: GeneralDiagnosis): DiagnosisRecord {
-  const patients: DiagnosisPatient[] = generatePatientsForDiagnosis(diag);
+function diagnosisToRecord(diag: GeneralDiagnosis, allRecords: ClinicRecord[]): DiagnosisRecord {
+  const matched = allRecords.filter((r) => clinicRecordHasDiagnosis(r, diag.name));
   return {
     id: diag.key,
     diagnosis: diag.name,
     icdCode: diag.icd10 || '',
     icd11: diag.icd11 || getDiagnosisIcd11(diag.key) || '',
-    count: patients.length,
-    patients,
+    count: matched.length,
+    records: matched.map((r) => ({
+      id: r.id,
+      recordNo: r.recordNo,
+      patientName: r.patientName || '未知',
+      gender: r.gender || '',
+      age: r.age || '',
+      department: r.departments?.[0] || r.department || '',
+      visitDate: r.visitDate || new Date(r.createdAt).toISOString().slice(0, 10) || '',
+      emrType: '门诊病历',
+    })),
   };
 }
 
@@ -108,94 +69,79 @@ export default function EmrSearchDiagnosisPage() {
   const [keyword, setKeyword] = useState('');
   const [results, setResults] = useState<DiagnosisRecord[]>([]);
   const [hasSearched, setHasSearched] = useState(false);
-  const [expandedId, setExpandedId] = useState<string | null>(null);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [highlightIndex, setHighlightIndex] = useState(-1);
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // 计算下拉列表的过滤结果
   const filteredOptions: GeneralDiagnosis[] = (() => {
     const kw: string = keyword.trim().toLowerCase();
     if (!kw) return [];
     return GENERAL_DIAGNOSES.filter((d: GeneralDiagnosis) => {
       if (d.name.toLowerCase().includes(kw)) return true;
       if (d.icd10 && d.icd10.toLowerCase().includes(kw)) return true;
-      if (d.aliases && d.aliases.some((a: string) => a.toLowerCase().includes(kw))) return true;
+      if (d.aliases && d.aliases.some((a: string) => a.toLowerCase() === kw)) return true;
       return false;
     }).slice(0, 20);
   })();
 
-  const handleSearch = () => {
-    if (!keyword.trim()) {
+  const doSearch = (kw: string) => {
+    if (!kw.trim()) {
       toast.error('请输入诊断名称或ICD编码');
       return;
     }
     setHasSearched(true);
     setDropdownOpen(false);
-    // 精确匹配优先，否则按名称模糊匹配
-    const kw: string = keyword.trim().toLowerCase();
-    let exactMatch: GeneralDiagnosis | undefined = GENERAL_DIAGNOSES.find(
-      (d: GeneralDiagnosis) => d.name.toLowerCase() === kw
-    );
-    if (!exactMatch) {
-      exactMatch = GENERAL_DIAGNOSES.find(
-        (d: GeneralDiagnosis) =>
-          d.name.toLowerCase().includes(kw) ||
-          (d.icd10 && d.icd10.toLowerCase().includes(kw)) ||
-          (d.aliases && d.aliases.some((a: string) => a.toLowerCase() === kw))
+
+    try {
+      const allRecords = getAllRecords();
+      const lower = kw.trim().toLowerCase();
+
+      // 精确匹配
+      let exactMatch: GeneralDiagnosis | undefined = GENERAL_DIAGNOSES.find(
+        (d: GeneralDiagnosis) => d.name.toLowerCase() === lower
       );
-    }
-    if (exactMatch) {
-      setResults([diagnosisToRecord(exactMatch)]);
-      setExpandedId(exactMatch.key);
-    } else {
-      // 模糊匹配多个
-      const fuzzy: GeneralDiagnosis[] = GENERAL_DIAGNOSES.filter(
-        (d: GeneralDiagnosis) =>
-          d.name.toLowerCase().includes(kw) ||
-          (d.icd10 && d.icd10.toLowerCase().includes(kw)) ||
-          (d.aliases && d.aliases.some((a: string) => a.toLowerCase().includes(kw)))
-      ).slice(0, 5);
-      setResults(fuzzy.map(diagnosisToRecord));
-      if (fuzzy.length > 0) setExpandedId(fuzzy[0].key);
+      if (!exactMatch) {
+        exactMatch = GENERAL_DIAGNOSES.find(
+          (d: GeneralDiagnosis) =>
+            d.name.toLowerCase().includes(lower) ||
+            (d.icd10 && d.icd10.toLowerCase().includes(lower))
+        );
+      }
+
+      if (exactMatch) {
+        setResults([diagnosisToRecord(exactMatch, allRecords)]);
+      } else {
+        // 模糊匹配多个诊断
+        const fuzzy = GENERAL_DIAGNOSES.filter(
+          (d: GeneralDiagnosis) =>
+            d.name.toLowerCase().includes(lower) ||
+            (d.icd10 && d.icd10.toLowerCase().includes(lower))
+        ).slice(0, 5);
+        setResults(fuzzy.map((d) => diagnosisToRecord(d, allRecords)));
+      }
+    } catch (e) {
+      logger.error('按诊断搜索病历失败', e);
+      setResults([]);
+      toast.error('搜索失败，请稍后重试');
     }
   };
 
-  const toggleExpand = (id: string) => {
-    setExpandedId(expandedId === id ? null : id);
+  const handleSearch = () => doSearch(keyword);
+
+  const handleSelectOption = (d: GeneralDiagnosis) => {
+    setKeyword(d.name);
+    setDropdownOpen(false);
+    doSearch(d.name);
   };
 
   const hotDiagnoses: string[] = ['冠心病', '高血压', '糖尿病', '肺炎', '脑梗塞', '胃炎', '胆囊炎', '腰椎间盘突出'];
 
   const handleHotClick = (d: string) => {
     setKeyword(d);
-    // 延迟一帧等状态更新后搜索
-    setTimeout(() => {
-      setHasSearched(true);
-      setDropdownOpen(false);
-      const kw: string = d.toLowerCase();
-      const match: GeneralDiagnosis | undefined = GENERAL_DIAGNOSES.find(
-        (g: GeneralDiagnosis) =>
-          g.name.toLowerCase().includes(kw) ||
-          (g.aliases && g.aliases.some((a: string) => a.toLowerCase() === kw))
-      );
-      if (match) {
-        setResults([diagnosisToRecord(match)]);
-        setExpandedId(match.key);
-      }
-    }, 0);
+    setTimeout(() => doSearch(d), 0);
   };
 
-  const handleSelectOption = (diag: GeneralDiagnosis) => {
-    setKeyword(diag.name);
-    setDropdownOpen(false);
-    setHasSearched(true);
-    setResults([diagnosisToRecord(diag)]);
-    setExpandedId(diag.key);
-  };
-
-  // 点击外部关闭下拉
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
@@ -207,7 +153,7 @@ export default function EmrSearchDiagnosisPage() {
   }, []);
 
   const handleInputFocus = () => {
-    if (keyword.trim()) {
+    if (keyword.trim() && filteredOptions.length > 0) {
       setDropdownOpen(true);
     }
   };
@@ -246,6 +192,10 @@ export default function EmrSearchDiagnosisPage() {
     }
   };
 
+  const handleViewRecord = (patientName: string) => {
+    toast.info(`正在打开 ${patientName} 的病历`);
+  };
+
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-3">
@@ -275,7 +225,6 @@ export default function EmrSearchDiagnosisPage() {
                 placeholder="输入诊断名称或ICD-10编码..."
                 autoComplete="off"
               />
-              {/* 下拉列表 */}
               {dropdownOpen && filteredOptions.length > 0 && (
                 <div className="absolute z-20 left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-md shadow-lg max-h-64 overflow-y-auto">
                   {filteredOptions.map((d: GeneralDiagnosis, idx: number) => (
@@ -295,7 +244,7 @@ export default function EmrSearchDiagnosisPage() {
                             ICD-10: {d.icd10 || '—'} / ICD-11: {d.icd11 || getDiagnosisIcd11(d.key) || '—'}
                           </span>
                         </div>
-                        <div className="text-xs text-slate-400 ml-5.5">{d.department}</div>
+                        <div className="text-xs text-slate-400 ml-5">{d.department}</div>
                       </div>
                     </div>
                   ))}
@@ -315,14 +264,14 @@ export default function EmrSearchDiagnosisPage() {
           <div className="flex items-center gap-2 flex-wrap">
             <span className="text-xs text-slate-400">热门诊断：</span>
             {hotDiagnoses.map((d: string) => (
-              <Badge
+              <button
                 key={d}
-                variant="outline"
-                className="cursor-pointer hover:bg-teal-50 hover:border-teal-200 text-xs"
+                type="button"
                 onClick={() => handleHotClick(d)}
+                className="px-2 py-0.5 text-xs text-slate-600 border border-slate-200 rounded hover:bg-teal-50 hover:border-teal-200 hover:text-teal-700 transition-colors"
               >
                 {d}
-              </Badge>
+              </button>
             ))}
           </div>
         </CardContent>
@@ -332,89 +281,60 @@ export default function EmrSearchDiagnosisPage() {
         <Card>
           <CardHeader className="py-3 px-4 border-b border-slate-200">
             <CardTitle className="text-sm">
-              搜索结果 <span className="text-slate-400 font-normal">（{results.length} 个诊断，共 {results.reduce((s: number, r: DiagnosisRecord) => s + r.count, 0)} 份病历）</span>
+              搜索结果 <span className="text-slate-400 font-normal">（共 {results.reduce((s, r) => s + r.count, 0)} 份病历）</span>
             </CardTitle>
           </CardHeader>
           <CardContent className="p-0">
-            {results.length > 0 ? (
-              <div className="divide-y divide-slate-100">
-                {results.map((item: DiagnosisRecord) => (
-                  <div key={item.id}>
-                    <div
-                      className="flex items-center justify-between px-4 py-3 hover:bg-slate-50 cursor-pointer"
-                      onClick={() => toggleExpand(item.id)}
-                    >
-                      <div className="flex items-center gap-3">
-                        <ChevronRight
-                          className={`w-4 h-4 text-slate-400 transition-transform ${
-                            expandedId === item.id ? 'rotate-90' : ''
-                          }`}
-                        />
-                        <Stethoscope className="w-4 h-4 text-teal-500" />
-                        <div>
-                          <span className="font-medium text-slate-800">{item.diagnosis}</span>
-                          <span className="text-xs text-slate-400 ml-2 font-mono">
-                            ICD-10: {item.icdCode || '—'} / ICD-11: {item.icd11 || '—'}
-                          </span>
-                        </div>
-                      </div>
-                      <Badge variant="outline" className="bg-teal-50 text-teal-600 border-0">
-                        {item.count} 份病历
-                      </Badge>
-                    </div>
-                    {expandedId === item.id && (
-                      <div className="bg-slate-50 px-4 py-2">
-                        <table className="w-full text-xs">
-                          <thead>
-                            <tr className="text-slate-500">
-                              <th className="text-left py-2 font-normal">患者</th>
-                              <th className="text-left py-2 font-normal">性别</th>
-                              <th className="text-left py-2 font-normal">年龄</th>
-                              <th className="text-left py-2 font-normal">科室</th>
-                              <th className="text-left py-2 font-normal">类型</th>
-                              <th className="text-left py-2 font-normal">日期</th>
-                              <th className="text-center py-2 font-normal">操作</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {item.patients.map((p: DiagnosisPatient) => (
-                              <tr key={p.id} className="border-t border-slate-100">
-                                <td className="py-2">
-                                  <div className="flex items-center gap-1.5">
-                                    <User className="w-3 h-3 text-slate-400" />
-                                    <span className="text-slate-700">{p.name}</span>
-                                  </div>
-                                </td>
-                                <td className="py-2 text-slate-600">{p.gender}</td>
-                                <td className="py-2 text-slate-600">{p.age}岁</td>
-                                <td className="py-2 text-slate-600">{p.department}</td>
-                                <td className="py-2">
-                                  <Badge variant="outline" className="bg-white text-xs border-0">
-                                    {p.emrType}
-                                  </Badge>
-                                </td>
-                                <td className="py-2 text-slate-500 flex items-center gap-1">
-                                  <Calendar className="w-3 h-3" />
-                                  {p.visitDate}
-                                </td>
-                                <td className="py-2 text-center">
-                                  <Button size="sm" variant="ghost" className="h-6 px-2 text-xs text-blue-600">
-                                    <Eye className="w-3 h-3 mr-0.5" />查看
-                                  </Button>
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
+            {results.length > 0 && results.some((r) => r.count > 0) ? (
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="bg-slate-50 text-slate-600 border-b border-slate-200">
+                    <th className="text-left py-2.5 px-4 font-medium">患者姓名</th>
+                    <th className="text-left py-2.5 px-4 font-medium">性别</th>
+                    <th className="text-left py-2.5 px-4 font-medium">年龄</th>
+                    <th className="text-left py-2.5 px-4 font-medium">科室</th>
+                    <th className="text-left py-2.5 px-4 font-medium">诊断</th>
+                    <th className="text-left py-2.5 px-4 font-medium">类型</th>
+                    <th className="text-left py-2.5 px-4 font-medium">日期</th>
+                    <th className="text-center py-2.5 px-4 font-medium w-20">操作</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {results.flatMap((item) =>
+                    item.records.map((rec) => (
+                      <tr key={`${item.id}-${rec.id}`} className="border-b border-slate-100">
+                        <td className="py-2.5 px-4 text-slate-800">{rec.patientName}</td>
+                        <td className="py-2.5 px-4 text-slate-600">{rec.gender}</td>
+                        <td className="py-2.5 px-4 text-slate-600">{rec.age}岁</td>
+                        <td className="py-2.5 px-4 text-slate-600">{rec.department}</td>
+                        <td className="py-2.5 px-4 text-slate-600">
+                          <span className="text-teal-700">{item.diagnosis}</span>
+                        </td>
+                        <td className="py-2.5 px-4 text-slate-500 text-xs">{rec.emrType}</td>
+                        <td className="py-2.5 px-4 text-slate-500 text-xs flex items-center gap-1">
+                          <Calendar className="w-3 h-3" />
+                          {rec.visitDate}
+                        </td>
+                        <td className="py-2.5 px-4 text-center">
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => handleViewRecord(rec.patientName)}
+                            className="h-7 px-2 text-xs text-blue-600"
+                          >
+                            <Eye className="w-3.5 h-3.5 mr-0.5" />查看
+                          </Button>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
             ) : (
               <div className="py-16 text-center">
                 <Stethoscope className="w-12 h-12 mx-auto mb-3 text-slate-300" />
-                <p className="text-slate-400 text-sm">未找到匹配的诊断</p>
+                <p className="text-slate-400 text-sm">未找到匹配诊断的病历记录</p>
+                <p className="text-slate-300 text-xs mt-1">请尝试其他诊断关键词</p>
               </div>
             )}
           </CardContent>

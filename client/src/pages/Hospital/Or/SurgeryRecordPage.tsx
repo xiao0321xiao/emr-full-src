@@ -51,7 +51,9 @@ import { searchIcd, searchIcdGrouped, type IcdEntry, type GroupedIcdEntry, looku
 import { User } from 'lucide-react';
 import SignatureSelect from '@client/src/components/SignatureSelect';
 import SurgeryRecordPrint from '@client/src/components/SurgeryRecordPrint';
+import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentHeader';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
+import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import { INITIAL_ROOMS } from './constants';
 
 interface DiagnosisItem {
@@ -492,51 +494,65 @@ export default function SurgeryRecordPage() {
   body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; visibility: visible !important; display: block !important; margin: 0; padding: 0; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
-  .print-page { width: 210mm; padding: 15mm 18mm 12mm 18mm; box-sizing: border-box; background: #fff; }
-  .print-header { text-align: center; margin-bottom: 16px; border-bottom: 2px solid #000; padding-bottom: 12px; }
-  .print-emblem-row { display: flex; align-items: center; justify-content: center; gap: 4px; margin-bottom: 4px; }
-  .print-emblem { width: 67px; height: 67px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
-  .print-title { font-size: 22px; font-weight: bold; letter-spacing: 4px; margin-bottom: 4px; font-family: "SimHei", "微软雅黑", sans-serif; }
-  .print-subtitle { font-size: 11px; color: #333; letter-spacing: 0.5px; font-family: 'Palatino, "Palatino Linotype", Georgia, "Times New Roman", serif'; font-style: italic; font-weight: 500; }
-  .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 20px; margin: 12px 0; }
-  .info-row { margin: 4px 0; }
-  .info-label { font-weight: bold; display: inline-block; vertical-align: top; }
-  .surgery-list { display: inline-block; vertical-align: top; }
+  .print-page { position: relative; width: 210mm; padding: 15mm 18mm 12mm 18mm; box-sizing: border-box; background: #fff; }
+  ${PRINT_HEADER_CSS}
+  .patient-info { display: flex; flex-wrap: wrap; row-gap: 2px; column-gap: 0; margin: 12px 0; font-size: 14px; }
+  .info-item { flex-shrink: 0; display: flex; align-items: baseline; color: #000; }
+  .info-label { flex-shrink: 0; white-space: nowrap; font-weight: bold; }
+  .info-value { border-bottom: 1px solid #94a3b8; display: inline-block; text-align: center; min-width: 60px; flex: 1; word-break: break-all; }
+  .info-sep { flex-shrink: 0; }
   .surgery-item { display: flex; align-items: baseline; gap: 4px; line-height: 1.6; }
   .surgery-num { flex-shrink: 0; min-width: 20px; text-align: right; display: inline-block; }
   .surgery-name { flex: 1; }
   .section-group { page-break-inside: auto; break-inside: auto; }
   .section-title { font-weight: bold; font-size: 15px; margin: 12px 0 6px; border-bottom: 1px solid #000; padding-bottom: 4px; page-break-after: avoid; break-after: avoid; }
   .content-box { border: 1px solid #000; padding: 12px; min-height: 80px; white-space: pre-wrap; background: #fff; page-break-inside: auto; break-inside: auto; line-height: 1.8; }
-  .signature-block { margin-top: 30px; display: flex; justify-content: flex-end; gap: 20px; page-break-inside: avoid; break-inside: avoid; }
-  .signature-col { min-width: 200px; }
-  .signature-line-wrap { display: flex; align-items: baseline; gap: 6px; }
+  .signature-block { margin-top: 30px; display: flex; justify-content: space-between; gap: 20px; page-break-inside: avoid; break-inside: avoid; }
+  .signature-col { flex: 1; min-width: 0; }
+  .signature-line-wrap { display: flex; align-items: flex-end; gap: 4px; }
   .signature-label { font-size: 14px; white-space: nowrap; flex-shrink: 0; }
-  .signature-line { flex: 1; border-bottom: 1px solid #000; display: inline-block; min-height: 36px; position: relative; overflow: visible; }
-  .signature-img { position: absolute; bottom: 2px; left: 0; max-width: 100%; max-height: 36px; width: auto; height: auto; object-fit: contain; opacity: 0.85; display: block; }
+  .signature-line { flex: 1; display: flex; align-items: flex-end; gap: 6px; min-height: 36px; border-bottom: 1px solid #000; padding-bottom: 2px; overflow: visible; }
+  .signature-img { max-width: 180px; max-height: 36px; width: auto; height: auto; object-fit: contain; opacity: 0.85; vertical-align: bottom; background: transparent; flex-shrink: 0; }
+  .signature-name { display: inline-block; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #000; padding-left: 4px; line-height: 1.3; flex-shrink: 0; white-space: nowrap; }
+  .signature-date-wrap { display: flex; align-items: flex-end; gap: 4px; margin-top: 6px; }
+  .signature-date-label-placeholder { white-space: nowrap; flex-shrink: 0; visibility: hidden; font-size: 14px; }
+  .signature-date-inner { flex: 1; display: flex; align-items: flex-end; gap: 4px; }
+  .signature-date-label { white-space: nowrap; flex-shrink: 0; font-size: 14px; }
+  .signature-date-value { flex: 1; border-bottom: 1px solid #000; padding: 0 4px; font-size: 14px; min-height: 22px; }
 </style></head><body>
   <div class="print-page" data-no-export-padding>
-  <div class="print-header">
-    <div class="print-emblem-row">
-      <img src="${new URL(nailongEmblem, window.location.href).href}" class="print-emblem" alt="院徽" />
-      <div>
-        <div class="print-title">奶龙国第一人民医院 手术记录</div>
-        <div class="print-subtitle">SURGICAL RECORD</div>
-      </div>
-    </div>
-  </div>
-  <div class="info-grid">
-    <div class="info-row"><span class="info-label">记录编号：</span>${r.id}</div>
-    <div class="info-row"><span class="info-label">状态：</span>${statusText}</div>
-    <div class="info-row"><span class="info-label">患者姓名：</span>${r.patient}</div>
-    <div class="info-row"><span class="info-label">手术科室：</span>${deptDisplay}</div>
-    <div class="info-row"><span class="info-label">手术名称：</span><span class="surgery-list">${surgeriesText}</span></div>
-    <div class="info-row"><span class="info-label">麻醉方式：</span>${r.anesthesiaType || '—'}</div>
-    <div class="info-row"><span class="info-label">主刀医生：</span>${r.surgeon || '—'}</div>
-    <div class="info-row"><span class="info-label">麻醉医师：</span>${r.anesthetist || '—'}</div>
-    <div class="info-row"><span class="info-label">手术间：</span>${r.room || '—'}</div>
-    <div class="info-row"><span class="info-label">手术日期：</span>${r.date || '—'}</div>
-    <div class="info-row"><span class="info-label">手术时长：</span>${r.duration || '—'}</div>
+  ${buildPrintHeaderHtml({
+    emblemUrl: new URL(nailongEmblem, window.location.href).href,
+    title: '手术记录',
+    cnFontSize: 22,
+    cnLetterSpacing: '2px',
+    enFontSize: 12,
+    enLetterSpacing: '1.5px',
+    titleFontSize: 20,
+    titleLetterSpacing: '0.15em',
+    hospitalBlockWidth: 340,
+  })}
+  <div class="patient-info">
+    <span class="info-item"><span class="info-label">记录编号：</span><span class="info-value" style="min-width:80px;">${r.id}</span></span>
+    <span class="info-sep">　</span>
+    <span class="info-item"><span class="info-label">状态：</span><span class="info-value" style="min-width:50px;">${statusText}</span></span>
+    <span class="info-sep">　</span>
+    <span class="info-item"><span class="info-label">患者姓名：</span><span class="info-value" style="min-width:60px;">${r.patient}</span></span>
+    <span class="info-sep">　</span>
+    <span class="info-item"><span class="info-label">手术科室：</span><span class="info-value" style="min-width:80px;">${deptDisplay}</span></span>
+    <span class="info-sep">　</span>
+    <span class="info-item" style="width:100%;"><span class="info-label">手术名称：</span><span class="info-value" style="text-align:left;">${surgeriesText}</span></span>
+    <span class="info-item"><span class="info-label">麻醉方式：</span><span class="info-value" style="min-width:60px;">${r.anesthesiaType || '—'}</span></span>
+    <span class="info-sep">　</span>
+    <span class="info-item"><span class="info-label">主刀医生：</span><span class="info-value" style="min-width:60px;">${r.surgeon || '—'}</span></span>
+    <span class="info-sep">　</span>
+    <span class="info-item"><span class="info-label">麻醉医师：</span><span class="info-value" style="min-width:60px;">${r.anesthetist || '—'}</span></span>
+    <span class="info-sep">　</span>
+    <span class="info-item"><span class="info-label">手术间：</span><span class="info-value" style="min-width:40px;">${r.room || '—'}</span></span>
+    <span class="info-sep">　</span>
+    <span class="info-item"><span class="info-label">手术日期：</span><span class="info-value" style="min-width:80px;">${r.date || '—'}</span></span>
+    <span class="info-sep">　</span>
+    <span class="info-item"><span class="info-label">手术时长：</span><span class="info-value" style="min-width:60px;">${r.duration || '—'}</span></span>
   </div>
   <div class="section-group">
     <div class="section-title">术前诊断</div>
@@ -555,7 +571,15 @@ export default function SurgeryRecordPage() {
       <div class="signature-line-wrap">
         <span class="signature-label">主刀医生签名：</span>
         <span class="signature-line">
+          ${r.surgeon ? `<span class="signature-name">${r.surgeon}</span>` : ''}
           ${surgeonSigSrc ? `<img src="${surgeonSigSrc}" class="signature-img" alt="主刀医生签名" />` : ''}
+        </span>
+      </div>
+      <div class="signature-date-wrap">
+        <span class="signature-date-label-placeholder">主刀医生签名：</span>
+        <span class="signature-date-inner">
+          <span class="signature-date-label">日　　期：</span>
+          <span class="signature-date-value">${r.date || ''}</span>
         </span>
       </div>
     </div>
@@ -563,7 +587,15 @@ export default function SurgeryRecordPage() {
       <div class="signature-line-wrap">
         <span class="signature-label">麻醉医师签名：</span>
         <span class="signature-line">
+          ${r.anesthetist ? `<span class="signature-name">${r.anesthetist}</span>` : ''}
           ${anesthetistSigSrc ? `<img src="${anesthetistSigSrc}" class="signature-img" alt="麻醉医师签名" />` : ''}
+        </span>
+      </div>
+      <div class="signature-date-wrap">
+        <span class="signature-date-label-placeholder">麻醉医师签名：</span>
+        <span class="signature-date-inner">
+          <span class="signature-date-label">日　　期：</span>
+          <span class="signature-date-value">${r.date || ''}</span>
         </span>
       </div>
     </div>
@@ -571,7 +603,15 @@ export default function SurgeryRecordPage() {
       <div class="signature-line-wrap">
         <span class="signature-label">巡回护士签名：</span>
         <span class="signature-line">
+          ${r.scrubNurseSign ? `<span class="signature-name">${r.scrubNurseSign}</span>` : ''}
           ${nurseSigSrc ? `<img src="${nurseSigSrc}" class="signature-img" alt="巡回护士签名" />` : ''}
+        </span>
+      </div>
+      <div class="signature-date-wrap">
+        <span class="signature-date-label-placeholder">巡回护士签名：</span>
+        <span class="signature-date-inner">
+          <span class="signature-date-label">日　　期：</span>
+          <span class="signature-date-value">${r.date || ''}</span>
         </span>
       </div>
     </div>
@@ -1301,36 +1341,16 @@ export default function SurgeryRecordPage() {
                   lineHeight: 1.6,
                 }}
               >
-                {/* 医院名称 */}
-                <div style={{ textAlign: 'center', marginBottom: 6 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px', marginBottom: 4 }}>
-                    <Image
-                      src={nailongEmblem}
-                      alt="院徽"
-                      style={{
-                        width: 67,
-                        height: 67,
-                        borderRadius: '50%',
-                        objectFit: 'cover',
-                        flexShrink: 0,
-                      }}
-                    />
-                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', minWidth: 380 }}>
-                      <div style={{ fontSize: 22, fontWeight: 'bold', letterSpacing: '2px', lineHeight: 1.3, textAlign: 'justify', textAlignLast: 'justify', width: '100%', display: 'block' }}>
-                        奶龙国第一人民医院中心院区
-                      </div>
-                      <div style={{ fontFamily: "'Palatino', 'Palatino Linotype', Georgia, 'Times New Roman', serif", fontSize: 11, color: '#333', letterSpacing: '1.5px', marginTop: 6, fontStyle: 'italic', fontWeight: 500, textAlign: 'justify', textAlignLast: 'justify', paddingLeft: '2px', width: '100%', display: 'block', lineHeight: 1.3 }}>
-                        THE FIRST PEOPLE'S HOSPITAL OF NAILONG
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* 标题 */}
-                <div style={{ textAlign: 'center', fontSize: 24, fontWeight: 'bold', letterSpacing: '0.5em', paddingLeft: '0.5em', marginTop: 10, marginBottom: 4 }}>
-                  手 术 记 录
-                </div>
-                <div style={{ borderBottom: '2px solid #000', marginTop: 6, marginBottom: 12 }} />
+                <PrintDocumentHeader
+                  title="手术记录"
+                  cnFontSize={22}
+                  cnLetterSpacing="2px"
+                  enFontSize={11}
+                  enLetterSpacing="1.5px"
+                  titleFontSize={20}
+                  titleLetterSpacing="0.15em"
+                  hospitalBlockWidth={340}
+                />
 
                 {/* 信息表格 */}
                 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5, fontFamily: '"Songti SC", "SimSun", "宋体", serif', lineHeight: 1.6, color: '#000' }}>
@@ -1423,46 +1443,96 @@ export default function SurgeryRecordPage() {
                   </div>
                 </div>
 
-                {/* 签名区 */}
+                {/* 签名区：每列含签名行 + 日期行 */}
                 <div style={{ marginTop: 36, display: 'flex', justifyContent: 'space-between', gap: 20 }}>
                   {[
-                    { label: '术者签名', name: viewItem.surgeonSign },
-                    { label: '麻醉医师签名', name: viewItem.anesthetistSign },
-                    { label: '记录日期', name: viewItem.date },
-                  ].map((item, idx) => (
-                    <div key={idx} style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ display: 'flex', alignItems: 'flex-end', gap: 4 }}>
-                        <span style={{ flexShrink: 0, whiteSpace: 'nowrap', fontSize: 12.5 }}>
-                          {item.label}：
-                        </span>
-                        <div style={{
-                          flex: 1,
-                          borderBottom: '1px solid #000',
-                          height: 40,
-                          position: 'relative',
-                        }}>
-                          {item.name && (
-                            <span style={{
-                              position: 'absolute',
-                              left: '50%',
-                              bottom: 4,
-                              transform: 'translateX(-50%)',
-                              fontFamily: '"KaiTi", "楷体", serif',
-                              fontSize: 18,
-                              fontWeight: 400,
-                              color: '#000',
-                              whiteSpace: 'nowrap',
-                              maxWidth: '100%',
-                              overflow: 'hidden',
-                              textOverflow: 'ellipsis',
-                            }}>
-                              {item.name}
+                    { label: '术者签名', name: viewItem.surgeonSign, date: viewItem.date, role: 'doctor' },
+                    { label: '麻醉医师签名', name: viewItem.anesthetistSign, date: viewItem.date, role: 'doctor' },
+                    { label: '巡回护士签名', name: viewItem.scrubNurseSign, date: viewItem.date, role: 'nurse' },
+                  ].map((item, idx) => {
+                    const sigSrc = item.name
+                      ? getSignatureByName(item.name, item.role as 'doctor' | 'nurse')
+                      : '';
+                    return (
+                      <div key={idx} style={{ flex: 1, minWidth: 0 }}>
+                        {/* 签名行 */}
+                        <div style={{ display: 'flex', alignItems: 'flex-end', gap: 4 }}>
+                          <span style={{ flexShrink: 0, whiteSpace: 'nowrap', fontSize: 12.5, fontWeight: 'normal', color: '#000', fontFamily: '"SimSun", "宋体", serif' }}>
+                            {item.label}：
+                          </span>
+                          <div style={{
+                            flex: 1,
+                            borderBottom: '1px solid #000',
+                            minHeight: 28,
+                            position: 'relative',
+                            paddingBottom: 2,
+                            display: 'flex',
+                            alignItems: 'flex-end',
+                            gap: 6,
+                          }}>
+                            {/* 打印体名字在签名图左边 */}
+                            {item.name && (
+                              <span style={{
+                                fontFamily: '"SimSun", "宋体", serif',
+                                fontSize: 13,
+                                fontWeight: 'normal',
+                                color: '#000',
+                                padding: '0 0 0 4px',
+                                lineHeight: 1.3,
+                                flexShrink: 0,
+                                whiteSpace: 'nowrap',
+                              }}>
+                                {item.name}
+                              </span>
+                            )}
+                            {sigSrc ? (
+                              <Image
+                                src={sigSrc}
+                                alt={`${item.name}签名`}
+                                style={{
+                                  maxHeight: 28,
+                                  maxWidth: 140,
+                                  width: 'auto',
+                                  height: 'auto',
+                                  objectFit: 'contain',
+                                  opacity: 0.85,
+                                  background: 'transparent',
+                                  flexShrink: 0,
+                                }}
+                              />
+                            ) : null}
+                          </div>
+                        </div>
+                        {/* 日期行：标签左对齐签名标签 */}
+                        <div style={{ display: 'flex', alignItems: 'flex-end', gap: 4, marginTop: 6 }}>
+                          <span style={{ flexShrink: 0, whiteSpace: 'nowrap', fontSize: 12.5, fontWeight: 'normal', color: '#000', fontFamily: '"SimSun", "宋体", serif', visibility: 'hidden' }}>
+                            {item.label}：
+                          </span>
+                          <div style={{
+                            flex: 1,
+                            display: 'flex',
+                            alignItems: 'flex-end',
+                            gap: 4,
+                          }}>
+                            <span style={{ flexShrink: 0, whiteSpace: 'nowrap', fontSize: 12.5, fontWeight: 'normal', color: '#000', fontFamily: '"SimSun", "宋体", serif' }}>
+                              日　　期：
                             </span>
-                          )}
+                            <span style={{
+                              flex: 1,
+                              borderBottom: '1px solid #000',
+                              minHeight: 22,
+                              padding: '0 4px',
+                              fontFamily: '"SimSun", "宋体", serif',
+                              fontSize: 12.5,
+                              color: '#000',
+                            }}>
+                              {item.date || ''}
+                            </span>
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             )}

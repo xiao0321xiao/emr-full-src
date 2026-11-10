@@ -1,7 +1,7 @@
 import React from 'react';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
+import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentHeader';
 import { Image } from '@client/src/components/ui/image';
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 
 interface VitalRecord {
   id: string;
@@ -37,6 +37,7 @@ interface AnesthesiaPrintProps {
     bedNo?: string;
     patientNo?: string;
     surgeries: string[];
+    surgeon?: string;
     surgeryDate?: string;
     anesthesiaType: string;
     anesthetist: string;
@@ -86,39 +87,15 @@ export const AnesthesiaPrint: React.FC<AnesthesiaPrintProps> = ({
     position: 'relative',
   };
 
-  const tableStyle: React.CSSProperties = {
-    width: '100%',
-    borderCollapse: 'collapse',
-    fontSize: FONT_SIZE,
-    fontFamily: FONT,
-    lineHeight: LINE_HEIGHT,
-    color: '#000',
-  };
-
-  const cellStyle: React.CSSProperties = {
-    border: '1px solid #000',
-    padding: '6px 10px',
-    verticalAlign: 'middle',
-    whiteSpace: 'nowrap',
-    height: 36,
-  };
-
   const labelStyle: React.CSSProperties = {
-    ...cellStyle,
     width: '12%',
-    textAlign: 'center',
-    fontWeight: 'normal',
-    background: 'transparent',
-    whiteSpace: 'nowrap',
-    fontSize: FONT_SIZE,
   };
 
   const valueStyle: React.CSSProperties = {
-    ...cellStyle,
-    textAlign: 'left',
-    fontSize: FONT_SIZE,
     overflow: 'hidden',
     textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
+    maxWidth: 0,
   };
 
   const sectionTitleStyle: React.CSSProperties = {
@@ -133,18 +110,14 @@ export const AnesthesiaPrint: React.FC<AnesthesiaPrintProps> = ({
     lineHeight: 1.4,
   };
 
-  const thStyle: React.CSSProperties = {
-    ...cellStyle,
+  const thCenterStyle: React.CSSProperties = {
     textAlign: 'center',
     fontWeight: 'bold',
-    background: 'transparent',
-    fontSize: FONT_SIZE,
   };
 
   const tdCenterStyle: React.CSSProperties = {
-    ...cellStyle,
     textAlign: 'center',
-    fontSize: FONT_SIZE,
+    whiteSpace: 'nowrap',
   };
 
   const surgeryNames = data.surgeries?.join('、') || DASH;
@@ -152,44 +125,16 @@ export const AnesthesiaPrint: React.FC<AnesthesiaPrintProps> = ({
   const anesthesiologistSigSrc = data.anesthetist
     ? getSignatureByName(data.anesthetist, 'anesthesia')
     : '';
+  const surgeonSigSrc = data.surgeon
+    ? getSignatureByName(data.surgeon, 'doctor')
+    : '';
 
   const get = (v: string | number | undefined): string => {
     if (v === undefined || v === null || v === '') return DASH;
     return String(v);
   };
 
-  const SignLine: React.FC<{
-    label: string;
-    name?: string;
-    sigSrc?: string;
-  }> = ({ label, name, sigSrc }) => (
-    <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: '16px' }} className="no-break-inside">
-      <span style={{ flexShrink: 0, whiteSpace: 'nowrap', fontFamily: FONT, fontSize: FONT_SIZE, color: '#000' }}>
-        {label}：
-      </span>
-      {sigSrc && name ? (
-        <Image
-          src={sigSrc}
-          alt={`${name || ''}签名`}
-          style={{
-            maxHeight: 36,
-            height: 36,
-            width: 'auto',
-            objectFit: 'contain',
-            backgroundColor: 'transparent',
-            display: 'block',
-            flexShrink: 0,
-          }}
-        />
-      ) : name ? (
-        <span style={{ fontFamily: FONT, fontSize: FONT_SIZE, color: '#000' }}>
-          {name}
-        </span>
-      ) : null}
-    </div>
-  );
-
-  // 默认5个时间点：诱导前、诱导后、切皮时、术中30min、术毕
+  // 默认5个时间点
   const defaultVitalPoints = [
     { label: '诱导前', hr: 75, sbp: 120, dbp: 80, spo2: 98, etco2: 38, temp: '36.5' },
     { label: '诱导后', hr: 68, sbp: 105, dbp: 65, spo2: 100, etco2: 35, temp: '36.4' },
@@ -214,143 +159,80 @@ export const AnesthesiaPrint: React.FC<AnesthesiaPrintProps> = ({
   return (
     <div className={className} style={{ fontFamily: FONT }}>
       <div style={outerStyle}>
-        {/* 医院名称 */}
-        <div style={{ textAlign: 'center', marginBottom: 6 }} className="no-break-inside">
-          <div
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 10,
-            }}
-          >
-            <Image
-              src={nailongEmblem}
-              alt="院徽"
+        <PrintDocumentHeader
+          hospitalEn="NAILONG FIRST PEOPLE'S HOSPITAL"
+          title="麻醉记录单"
+          cnFontSize={24}
+          cnLetterSpacing="3px"
+          enFontSize={13}
+          enLetterSpacing="1.5px"
+          titleFontSize={20}
+          titleLetterSpacing="0.15em"
+          showDivider={true}
+          dividerWidth="3px"
+          hospitalBlockWidth={420}
+          subtitleContent={
+            <div
               style={{
-                width: 40,
-                height: 40,
-                borderRadius: '50%',
-                objectFit: 'cover',
+                textAlign: 'center',
+                fontFamily: '"Palatino Linotype", Palatino, "Apple Garamond", "ITC Zapf Chancery", "URW Chancery L", "Brush Script MT", "Lucida Calligraphy", "Edwardian Script ITC", cursive',
+                fontSize: 13,
+                fontStyle: 'italic',
+                fontWeight: 600,
+                color: '#000',
+                letterSpacing: '0.5px',
+                marginBottom: 6,
               }}
-            />
-            <div style={{ minWidth: 380 }}>
-              <div
-                style={{
-                  fontFamily: 'SimHei, "黑体", sans-serif',
-                  fontSize: 24,
-                  fontWeight: 'bold',
-                  color: '#000',
-                  letterSpacing: '2px',
-                  lineHeight: 1.3,
-                  textAlign: 'justify',
-                  textAlignLast: 'justify',
-                  width: '100%',
-                  display: 'block',
-                }}
-              >
-                奶龙国第一人民医院
-              </div>
-              <div
-                style={{
-                  fontFamily: "'Palatino', 'Palatino Linotype', Georgia, 'Times New Roman', serif",
-                  fontSize: 11,
-                  fontWeight: 'normal',
-                  fontStyle: 'italic',
-                  color: '#333',
-                  letterSpacing: '1.5px',
-                  lineHeight: 1.4,
-                  marginTop: 4,
-                  textAlign: 'justify',
-                  textAlignLast: 'justify',
-                  paddingLeft: '2px',
-                  width: '100%',
-                  display: 'block',
-                }}
-              >
-                THE FIRST PEOPLE&apos;S HOSPITAL OF NAILONG
-              </div>
+              className="no-break-inside"
+            >
+              ANESTHESIA RECORD
             </div>
-          </div>
-        </div>
-
-        {/* 标题 */}
-        <div
-          style={{
-            textAlign: 'center',
-            fontFamily: FONT,
-            fontSize: 22,
-            fontWeight: 'bold',
-            color: '#000',
-            letterSpacing: '0.5em',
-            paddingLeft: '0.5em',
-            lineHeight: 1.5,
-            marginTop: 10,
-            marginBottom: 4,
-          }}
+          }
           className="no-break-inside"
-        >
-          麻 醉 记 录 单
-        </div>
-        <div
-          style={{
-            textAlign: 'center',
-            fontFamily: "'Palatino', 'Palatino Linotype', Georgia, 'Times New Roman', serif",
-            fontSize: 11,
-            fontStyle: 'italic',
-            color: '#555',
-            letterSpacing: '1px',
-            marginBottom: 6,
-          }}
-          className="no-break-inside"
-        >
-          ANESTHESIA RECORD
-        </div>
-
-        {/* 顶部粗黑横线 */}
-        <div style={{ borderBottom: '3px solid #000', marginTop: 6, marginBottom: 12 }} className="no-break-inside" />
+        />
 
         {/* 患者信息表格 */}
-        <table style={tableStyle}>
+        <table className="print-table">
           <tbody>
             <tr className="no-break-inside">
-              <td style={labelStyle}>姓名</td>
+              <th style={labelStyle}>姓名</th>
               <td style={valueStyle}>{data.patient || DASH}</td>
-              <td style={labelStyle}>性别</td>
+              <th style={labelStyle}>性别</th>
               <td style={valueStyle}>{data.gender || DASH}</td>
-              <td style={labelStyle}>年龄</td>
+              <th style={labelStyle}>年龄</th>
               <td style={valueStyle}>{data.age || DASH}岁</td>
-              <td style={labelStyle}>科室</td>
+              <th style={labelStyle}>科室</th>
               <td style={valueStyle}>{data.dept || DASH}</td>
             </tr>
             <tr className="no-break-inside">
-              <td style={labelStyle}>床号</td>
+              <th style={labelStyle}>床号</th>
               <td style={valueStyle}>{get(data.bedNo)}</td>
-              <td style={labelStyle}>住院号</td>
+              <th style={labelStyle}>住院号</th>
               <td style={valueStyle}>{get(data.patientNo)}</td>
-              <td style={labelStyle}>手术日期</td>
-              <td style={valueStyle} colSpan={3}>{data.surgeryDate || DASH}</td>
+              <th style={labelStyle}>手术日期</th>
+              <td style={{ ...valueStyle, minHeight: 32, whiteSpace: 'normal' }} colSpan={3}>{surgeryNames}</td>
             </tr>
             <tr className="no-break-inside">
-              <td style={labelStyle}>手术名称</td>
-              <td style={{ ...valueStyle, minHeight: 32 }} colSpan={7}>{surgeryNames}</td>
+              <td style={labelStyle}>手术名称：</td>
+              <td style={{ ...valueStyle, minHeight: 32, whiteSpace: 'normal', lineHeight: 1.5 }} colSpan={7}>{surgeryNames}</td>
             </tr>
           </tbody>
         </table>
 
         {/* 麻醉信息 */}
         <div style={sectionTitleStyle} className="no-break-inside">麻醉信息</div>
-        <table style={tableStyle}>
+        <table className="print-table">
           <tbody>
             <tr className="no-break-inside">
-              <td style={labelStyle}>麻醉方式</td>
+              <th style={labelStyle}>麻醉方式</th>
               <td style={valueStyle}>{data.anesthesiaType || DASH}</td>
-              <td style={labelStyle}>麻醉医师</td>
+              <th style={labelStyle}>麻醉医师</th>
               <td style={valueStyle}>{data.anesthetist || DASH}</td>
             </tr>
             <tr className="no-break-inside">
-              <td style={labelStyle}>麻醉开始</td>
+              <th style={labelStyle}>麻醉开始</th>
               <td style={valueStyle}>{get(data.anesthesiaStartTime)}</td>
-              <td style={labelStyle}>麻醉结束</td>
+              <th style={labelStyle}>麻醉结束</th>
               <td style={valueStyle}>{get(data.anesthesiaEndTime)}</td>
             </tr>
           </tbody>
@@ -358,13 +240,13 @@ export const AnesthesiaPrint: React.FC<AnesthesiaPrintProps> = ({
 
         {/* 术前用药 */}
         <div style={sectionTitleStyle} className="no-break-inside">术前用药</div>
-        <table style={tableStyle}>
+        <table className="print-table">
           <tbody>
             <tr className="no-break-inside">
-              <td style={{ ...labelStyle, width: '15%' }}>药物名称</td>
-              <td style={{ ...labelStyle, width: '15%' }}>剂量</td>
-              <td style={{ ...labelStyle, width: '15%' }}>时间</td>
-              <td style={{ ...labelStyle, width: '15%' }}>途径</td>
+              <th style={{ ...labelStyle, width: '15%' }}>药物名称</th>
+              <th style={{ ...labelStyle, width: '15%' }}>剂量</th>
+              <th style={{ ...labelStyle, width: '15%' }}>时间</th>
+              <th style={{ ...labelStyle, width: '15%' }}>途径</th>
               <td style={valueStyle}>
                 {data.premedication || DASH}
               </td>
@@ -374,15 +256,15 @@ export const AnesthesiaPrint: React.FC<AnesthesiaPrintProps> = ({
 
         {/* 麻醉用药 */}
         <div style={sectionTitleStyle} className="no-break-inside">麻醉用药</div>
-        <table style={tableStyle}>
+        <table className="print-table">
           <thead>
             <tr className="no-break-inside">
-              <th style={{ ...thStyle, width: '8%' }}>序号</th>
-              <th style={thStyle}>药物名称</th>
-              <th style={{ ...thStyle, width: '14%' }}>剂量</th>
-              <th style={{ ...thStyle, width: '14%' }}>给药时间</th>
-              <th style={{ ...thStyle, width: '14%' }}>给药途径</th>
-              <th style={{ ...thStyle, width: '18%' }}>备注</th>
+              <th style={{ ...thCenterStyle, width: '8%' }}>序号</th>
+              <th style={thCenterStyle}>药物名称</th>
+              <th style={{ ...thCenterStyle, width: '14%' }}>剂量</th>
+              <th style={{ ...thCenterStyle, width: '14%' }}>给药时间</th>
+              <th style={{ ...thCenterStyle, width: '14%' }}>给药途径</th>
+              <th style={{ ...thCenterStyle, width: '18%' }}>备注</th>
             </tr>
           </thead>
           <tbody>
@@ -390,21 +272,21 @@ export const AnesthesiaPrint: React.FC<AnesthesiaPrintProps> = ({
               data.drugRecords.map((drug, idx) => (
                 <tr key={drug.id} className="no-break-inside">
                   <td style={tdCenterStyle}>{idx + 1}</td>
-                  <td style={cellStyle}>{drug.name}</td>
+                  <td>{drug.name}</td>
                   <td style={tdCenterStyle}>{drug.dose}</td>
                   <td style={tdCenterStyle}>{drug.time}</td>
                   <td style={tdCenterStyle}>{drug.route}</td>
-                  <td style={cellStyle}>{drug.admin || DASH}</td>
+                  <td>{drug.admin || DASH}</td>
                 </tr>
               ))
             ) : (
               <tr className="no-break-inside">
                 <td style={tdCenterStyle}>1</td>
-                <td style={cellStyle}>{DASH}</td>
+                <td>{DASH}</td>
                 <td style={tdCenterStyle}>{DASH}</td>
                 <td style={tdCenterStyle}>{DASH}</td>
                 <td style={tdCenterStyle}>{DASH}</td>
-                <td style={cellStyle}>{DASH}</td>
+                <td>{DASH}</td>
               </tr>
             )}
           </tbody>
@@ -412,15 +294,15 @@ export const AnesthesiaPrint: React.FC<AnesthesiaPrintProps> = ({
 
         {/* 术中监测记录 */}
         <div style={sectionTitleStyle} className="no-break-inside">术中监测记录</div>
-        <table style={tableStyle}>
+        <table className="print-table">
           <thead>
             <tr className="no-break-inside">
-              <th style={thStyle}>时间</th>
-              <th style={thStyle}>BP(mmHg)</th>
-              <th style={thStyle}>HR(次/分)</th>
-              <th style={thStyle}>SpO₂(%)</th>
-              <th style={thStyle}>ETCO₂(mmHg)</th>
-              <th style={thStyle}>体温(℃)</th>
+              <th style={thCenterStyle}>时间</th>
+              <th style={thCenterStyle}>BP(mmHg)</th>
+              <th style={thCenterStyle}>HR(次/分)</th>
+              <th style={thCenterStyle}>SpO₂(%)</th>
+              <th style={thCenterStyle}>ETCO₂(mmHg)</th>
+              <th style={thCenterStyle}>体温(℃)</th>
             </tr>
           </thead>
           <tbody>
@@ -441,22 +323,22 @@ export const AnesthesiaPrint: React.FC<AnesthesiaPrintProps> = ({
 
         {/* 麻醉小结 */}
         <div style={sectionTitleStyle} className="no-break-inside">麻醉小结</div>
-        <table style={tableStyle}>
+        <table className="print-table">
           <tbody>
             <tr className="no-break-inside">
-              <td style={labelStyle}>麻醉效果</td>
+              <th style={labelStyle}>麻醉效果</th>
               <td style={valueStyle}>{get(data.anesthesiaEffect)}</td>
-              <td style={labelStyle}>术中出血量</td>
+              <th style={labelStyle}>术中出血量</th>
               <td style={valueStyle}>{get(data.bloodLoss)} ml</td>
             </tr>
             <tr className="no-break-inside">
-              <td style={labelStyle}>输液量</td>
+              <th style={labelStyle}>输液量</th>
               <td style={valueStyle}>{get(data.infusionVolume)} ml</td>
-              <td style={labelStyle}>输血量</td>
+              <th style={labelStyle}>输血量</th>
               <td style={valueStyle}>{get(data.transfusionVolume)} ml</td>
             </tr>
             <tr className="no-break-inside">
-              <td style={labelStyle}>尿量</td>
+              <th style={labelStyle}>尿量</th>
               <td style={valueStyle} colSpan={3}>{get(data.urineVolume)} ml</td>
             </tr>
           </tbody>
@@ -464,40 +346,144 @@ export const AnesthesiaPrint: React.FC<AnesthesiaPrintProps> = ({
 
         {/* 苏醒情况 */}
         <div style={sectionTitleStyle} className="no-break-inside">苏醒情况</div>
-        <table style={tableStyle}>
+        <table className="print-table">
           <tbody>
             <tr className="no-break-inside">
-              <td style={labelStyle}>苏醒时间</td>
+              <th style={labelStyle}>苏醒时间</th>
               <td style={valueStyle}>{get(data.awakeningTime)}</td>
-              <td style={labelStyle}>拔管时间</td>
+              <th style={labelStyle}>拔管时间</th>
               <td style={valueStyle}>{get(data.extubationTime)}</td>
             </tr>
             <tr className="no-break-inside">
-              <td style={labelStyle}>苏醒质量评分</td>
+              <th style={labelStyle}>苏醒质量评分</th>
               <td style={valueStyle} colSpan={3}>{get(data.awakeningScore)}</td>
             </tr>
           </tbody>
         </table>
 
-        {/* 麻醉医师签名 + 日期 */}
+        {/* 签名区 - 三等分布局 */}
         <div
           style={{
             marginTop: 28,
             display: 'flex',
-            justifyContent: 'space-between',
-            gap: 32,
+            gap: 24,
           }}
           className="no-break-inside"
         >
-          <SignLine
-            label="麻醉医师签名"
-            name={data.anesthetist}
-            sigSrc={anesthesiologistSigSrc}
-          />
-          <SignLine
-            label="日期"
-            name={data.signatureDate || formatDate(data.surgeryDate) || ''}
-          />
+          {/* 第1格：麻醉医师签名 */}
+          <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+            <span style={{ fontSize: FONT_SIZE, whiteSpace: 'nowrap', color: '#000', fontFamily: FONT, marginBottom: 4 }}>
+              麻醉医师签名：
+            </span>
+            <div style={{
+              flex: 1,
+              borderBottom: '1px solid #000',
+              minHeight: 40,
+              display: 'flex',
+              alignItems: 'flex-end',
+              gap: 6,
+              paddingBottom: 2,
+            }}>
+              {data.anesthetist && (
+                <span style={{
+                  fontFamily: FONT,
+                  fontSize: FONT_SIZE,
+                  color: '#000',
+                  lineHeight: 1.3,
+                  flexShrink: 0,
+                  whiteSpace: 'nowrap',
+                }}>
+                  {data.anesthetist}
+                </span>
+              )}
+              {anesthesiologistSigSrc && (
+                <Image
+                  src={anesthesiologistSigSrc}
+                  alt="麻醉医师签名"
+                  style={{
+                    height: 36,
+                    width: 'auto',
+                    maxWidth: 140,
+                    objectFit: 'contain',
+                    flexShrink: 0,
+                    opacity: 0.9,
+                    display: 'block',
+                    background: 'transparent',
+                  }}
+                />
+              )}
+            </div>
+          </div>
+
+          {/* 第2格：手术医师签名 */}
+          <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+            <span style={{ fontSize: FONT_SIZE, whiteSpace: 'nowrap', color: '#000', fontFamily: FONT, marginBottom: 4 }}>
+              手术医师签名：
+            </span>
+            <div style={{
+              flex: 1,
+              borderBottom: '1px solid #000',
+              minHeight: 40,
+              display: 'flex',
+              alignItems: 'flex-end',
+              gap: 6,
+              paddingBottom: 2,
+            }}>
+              {data.surgeon && (
+                <span style={{
+                  fontFamily: FONT,
+                  fontSize: FONT_SIZE,
+                  color: '#000',
+                  lineHeight: 1.3,
+                  flexShrink: 0,
+                  whiteSpace: 'nowrap',
+                }}>
+                  {data.surgeon}
+                </span>
+              )}
+              {surgeonSigSrc && (
+                <Image
+                  src={surgeonSigSrc}
+                  alt="手术医师签名"
+                  style={{
+                    height: 36,
+                    width: 'auto',
+                    maxWidth: 140,
+                    objectFit: 'contain',
+                    flexShrink: 0,
+                    opacity: 0.9,
+                    display: 'block',
+                    background: 'transparent',
+                  }}
+                />
+              )}
+            </div>
+          </div>
+
+          {/* 第3格：记录日期 */}
+          <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+            <span style={{ fontSize: FONT_SIZE, whiteSpace: 'nowrap', color: '#000', fontFamily: FONT, marginBottom: 4 }}>
+              日　　期：
+            </span>
+            <div style={{
+              flex: 1,
+              borderBottom: '1px solid #000',
+              minHeight: 40,
+              display: 'flex',
+              alignItems: 'flex-end',
+              paddingBottom: 2,
+            }}>
+              <span style={{
+                fontFamily: FONT,
+                fontSize: FONT_SIZE,
+                color: '#000',
+                lineHeight: 1.3,
+                whiteSpace: 'nowrap',
+              }}>
+                {data.signatureDate || formatDate(data.surgeryDate) || ''}
+              </span>
+            </div>
+          </div>
         </div>
 
         {/* 底部粗黑横线 */}

@@ -377,7 +377,7 @@ export function SearchableSelect<T extends object>({
         </Button>
       </PopoverTrigger>
        <PopoverContent
-          className="w-[var(--radix-popover-trigger-width)] p-2 z-[1000]"
+           className="w-[var(--radix-popover-trigger-width)] p-0 z-[1000] bg-white shadow-lg border border-slate-200 flex flex-col overflow-hidden"
           align={align}
           side="bottom"
           sideOffset={4}
@@ -386,9 +386,10 @@ export function SearchableSelect<T extends object>({
           style={{
             width: 'var(--radix-popover-trigger-width)',
             maxHeight: 'min(var(--radix-popover-content-available-height, 400px), 400px)',
+            backgroundColor: '#fff',
           }}
         >
-         <div className="flex items-center border-b border-slate-200 pb-2 mb-2 flex-shrink-0">
+         <div className="flex items-center border-b border-slate-200 pb-2 mb-2 mx-2 mt-2 flex-shrink-0">
           <Search className="w-4 h-4 text-slate-400 mr-2 flex-shrink-0" />
           <Input
             ref={searchInputRef}
@@ -416,9 +417,8 @@ export function SearchableSelect<T extends object>({
         )}
 
          <div
-            ref={listRef}
-            className="overflow-y-auto overflow-x-hidden max-h-[320px] -mx-2 px-2"
-             style={{ maxHeight: 'min(calc(var(--radix-popover-content-available-height, 400px) - 60px - (headerExtra ? 40 : 0)), 320px)' }}
+             ref={listRef}
+            className="overflow-y-auto overflow-x-hidden flex-1 min-h-0 px-2 py-1 bg-white"
              >
           {filteredItems.length === 0 && !showCreateOption ? (
             loading ? (
@@ -483,7 +483,7 @@ export function SearchableSelect<T extends object>({
 
           {/* 多选确认模式底部操作栏 */}
           {multiple && confirmMode && (
-            <div className="flex items-center justify-between px-3 py-2 border-t border-slate-200 bg-slate-50 flex-shrink-0 -mx-2 -mb-2 mt-2 rounded-b-md">
+            <div className="flex items-center justify-between px-3 py-2 border-t border-slate-200 bg-slate-50 flex-shrink-0">
               <span className="text-xs text-slate-500">
                 已选{' '}
                 <span className="font-semibold text-blue-600">

@@ -37,12 +37,14 @@ export const HandwrittenSignature: React.FC<HandwrittenSignatureProps> = ({
         >
           {label}：
         </span>
-        <span className="flex-1 border-b border-slate-400 min-w-[120px] pb-0.5 inline-block overflow-hidden h-9">
+        <span className="flex-1 border-b border-slate-400 min-w-[120px] pb-0.5 inline-block overflow-visible h-9">
           {signed ? (
             <Image
               src={signatureUrl}
               alt="签名"
               className="w-full h-full object-contain opacity-100"
+              placeholder="empty"
+              style={{ backgroundColor: 'transparent', backgroundImage: 'none' }}
             />
           ) : (
             <button
@@ -78,11 +80,13 @@ export const HandwrittenSignature: React.FC<HandwrittenSignatureProps> = ({
     <div className={`inline-flex items-center gap-2 ${className}`}>
       {signed ? (
         <>
-          <span className="inline-flex items-center justify-center border-b border-slate-400 min-w-[100px] pb-0.5 overflow-hidden h-9">
+          <span className="inline-flex items-center justify-center border-b border-slate-400 min-w-[100px] pb-0.5 overflow-visible h-9">
             <Image
               src={signatureUrl}
               alt="签名"
               className="w-full h-full object-contain opacity-100"
+              placeholder="empty"
+              style={{ backgroundColor: 'transparent', backgroundImage: 'none' }}
             />
           </span>
           {onRevoke && (

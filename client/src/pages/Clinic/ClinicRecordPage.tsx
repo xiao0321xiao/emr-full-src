@@ -158,6 +158,10 @@ const CONTENT_WIDTH_PX = (PAGE_WIDTH_MM - PAGE_PADDING_SIDE_MM * 2) * MM_TO_PX;
 const BODY_FONT_SIZE_PX = 13;
 const BODY_LINE_HEIGHT = 1.6;
 
+/** LEKE 专属模板院名 */
+const LEKE_HOSPITAL_NAME = '奶龙国第一人民医院';
+const LEKE_HOSPITAL_EN_NAME = 'NAILONG FIRST PEOPLE\'S HOSPITAL';
+
 /** 段落块之间的间距 */
 const SECTION_GAP_PX = 4;
 /** 抬头与正文之间的间距 */
@@ -228,7 +232,7 @@ const ClinicRecordPage = () => {
   const [signatureVisible, setSignatureVisible] = useState<Record<string, boolean>>({});
   const [recordStamped, setRecordStamped] = useState(locationState?.stamped ?? false);
   const [assessmentResults, setAssessmentResults] = useState<ClinicAssessmentResult[]>([]);
-  const [printViewMode, setPrintViewMode] = useState(false);
+
 
   const { doctors: doctorList } = useDoctors();
   const { hospitalName, hospitalEnName } = useHospitalName();
@@ -598,22 +602,20 @@ const ClinicRecordPage = () => {
       key: string,
       label: string,
       text: string,
-      labelOnOwnLine: boolean,
+      _labelOnOwnLine: boolean,
     ): void => {
+      // LEKE 旧版：所有节标题独占一行、加粗，正文在标题下方左对齐（pl-10）
       list.push({
         key,
-        node: labelOnOwnLine ? (
+        node: (
           <div className="record-section">
-            <p>
-              <span className="inline-block">{label}</span>
+            <p style={{ fontWeight: 'bold', fontFamily: '"SimHei", "黑体", sans-serif' }}>
+              {label}
             </p>
-            <p className="pl-10 whitespace-pre-wrap indent-8">{text}</p>
+            <p className="pl-10 whitespace-pre-wrap" style={{ textIndent: 0 }}>
+              {text || ''}
+            </p>
           </div>
-        ) : (
-          <p className="record-section whitespace-pre-wrap">
-            <span className="inline-block">{label}</span>
-            {text}
-          </p>
         ),
       });
     };
@@ -642,22 +644,6 @@ const ClinicRecordPage = () => {
       false,
     );
 
-    // 个人史
-    pushTextSection(
-      'personalHistory',
-      '个 人 史：',
-      stripFieldLabel(record.personalHistory || '', PERSONAL_HISTORY_LABELS as unknown as string[]),
-      false,
-    );
-
-    // 家族史
-    pushTextSection(
-      'familyHistory',
-      '家 族 史：',
-      stripFieldLabel(record.familyHistory || '', FAMILY_HISTORY_LABELS as unknown as string[]),
-      false,
-    );
-
     // 体格检查
     const specialtyExamItems = (record.physicalExam.customSpecialtyExams || [])
       .filter((e) => e.name && (e.result || '').trim() !== '');
@@ -671,51 +657,47 @@ const ClinicRecordPage = () => {
       list.push({
         key: 'physicalExam',
         node: (
-          <div>
-            <p>
-              <span className="inline-block">体 格 检 查：</span>
+          <div className="record-section">
+            <p style={{ fontWeight: 'bold', fontFamily: '"SimHei", "黑体", sans-serif' }}>
+              体 格 检 查：
             </p>
-            {vitalSigns && (
-              <p className="pl-10 whitespace-pre-wrap">
-                {vitalSigns}
-              </p>
-            )}
-            {neuroPsychItems.length > 0 && (
-              <>
-                <p className="pl-10 whitespace-pre-wrap">
-                  神经精神检查：
+            <div className="pl-10">
+              {vitalSigns && (
+                <p className="whitespace-pre-wrap">
+                  {vitalSigns}
                 </p>
-                {neuroPsychItems.map((item) => (
-                  <div key={item.label} className="pl-16">
-                    <p className="whitespace-pre-wrap">
-                      {item.label}：{item.items.join('、')}
-                      {item.notes && <span>{item.notes}</span>}
+              )}
+              {neuroPsychItems.length > 0 && (
+                <>
+                  <p className="whitespace-pre-wrap" style={{ marginTop: '2px' }}>
+                    神经精神检查：
+                  </p>
+                  {neuroPsychItems.map((item) => (
+                    <p key={item.label} className="whitespace-pre-wrap" style={{ paddingLeft: '2em' }}>
+                      {item.label}：{item.items.join('、') || ''}
+                      {item.notes && <span> {item.notes}</span>}
                     </p>
-                  </div>
-                ))}
-              </>
-            )}
-           {record.physicalExam.notes && (
-             <div className="pl-16">
-               <p className="whitespace-pre-wrap">
-                 补充说明：{record.physicalExam.notes}
-               </p>
-             </div>
-           )}
-           {specialtyExamItems.length > 0 && (
-             <>
-               <p className="pl-10 whitespace-pre-wrap mt-1">
-                 专科检查：
-               </p>
-               {specialtyExamItems.map((item) => (
-                 <div key={item.id} className="pl-16">
-                   <p className="whitespace-pre-wrap">
-                     {item.name}：{item.result}
-                   </p>
-                 </div>
-               ))}
-             </>
-           )}
+                  ))}
+                </>
+              )}
+              {record.physicalExam.notes && (
+                <p className="whitespace-pre-wrap" style={{ paddingLeft: '2em' }}>
+                  补充说明：{record.physicalExam.notes}
+                </p>
+              )}
+              {specialtyExamItems.length > 0 && (
+                <>
+                  <p className="whitespace-pre-wrap" style={{ marginTop: '2px' }}>
+                    专科检查：
+                  </p>
+                  {specialtyExamItems.map((item) => (
+                    <p key={item.id} className="whitespace-pre-wrap" style={{ paddingLeft: '2em' }}>
+                      {item.name}：{item.result}
+                    </p>
+                  ))}
+                </>
+              )}
+            </div>
           </div>
         ),
       });
@@ -900,9 +882,9 @@ const ClinicRecordPage = () => {
               <span className="inline-block">初步印象：</span>
             </p>
             <div className="pl-10 space-y-0.5">
-              {record.preliminaryDiagnoses.map((item) => (
+              {record.preliminaryDiagnoses.map((item, index) => (
                 <p key={item.diseaseKey}>
-                  {getDiseaseName(item)}
+                  {index + 1}. {getDiseaseName(item)}
                 </p>
               ))}
             </div>
@@ -1059,25 +1041,29 @@ const ClinicRecordPage = () => {
 
     const visitDateStr = formatVisitDate(record.visitDate);
 
-    // 英文名等宽对齐：按字符数估算 scaleX（中文等宽，英文按平均字符宽 0.55em 估算）
-    // 目标：英文名视觉宽度与中文名基本一致
-    const cnLen = hospitalName.length;
-    const enLen = hospitalEnName.length;
-    const enScale = enLen > 0 ? (cnLen * 18) / (enLen * 9 * 0.55) : 0.8;
-    // 限制拉伸范围，避免过度变形
-    const clampedEnScale = Math.max(0.6, Math.min(1.5, enScale));
+    // LEKE 专属：英文院名等宽对齐中文（按字符数估算 scaleX）
+    const printCnLen = LEKE_HOSPITAL_NAME.length;
+    const printEnLen = LEKE_HOSPITAL_EN_NAME.length;
+    const printEnScale = printEnLen > 0 ? (printCnLen * 18) / (printEnLen * 9 * 0.58) : 1;
+    const clampedEnScale = Math.max(0.5, Math.min(1.8, printEnScale));
 
-    // 初步印象 HTML
+    // 就诊科室显示
+    const deptDisplay = getDepartmentDisplay(record.department, record.departments).split('、')[0]
+      + ((record.departments && record.departments.length > 1) || (record.department && record.department.includes(','))
+        ? `等${(record.departments ? record.departments.length : record.department.split(',').filter(Boolean).length)}科门诊`
+        : '门诊');
+
+    // 初步印象 HTML（带数字编号，与诊断格式一致）
     const preliminaryDiagnosesHtml = record.preliminaryDiagnoses.length > 0
       ? `<div class="section">
            <div class="section-label">初步印象：</div>
-           <div class="section-body indent-list section-underline">
-               ${record.preliminaryDiagnoses.map((item) => `
-                 <div>${getDiseaseName(item)}</div>
+           <div class="section-body number-list section-underline">
+               ${record.preliminaryDiagnoses.map((item, index) => `
+                 <div><span class="diag-num">${index + 1}.</span><span class="diag-name">${getDiseaseName(item)}</span></div>
                `).join('')}
            </div>
          </div>`
-      : '';
+       : '';
 
     // 诊断列表 HTML（含 ICD 编码）
     const diagnosesHtml = record.diagnoses.length > 0
@@ -1485,22 +1471,22 @@ const ClinicRecordPage = () => {
         background: #fff;
       }
       p { margin: 0; padding: 0; }
-      /* ===== 页眉 ===== */
+      /* ===== 页眉（LEKE 旧版）===== */
       .record-header {
         break-after: avoid;
         page-break-after: avoid;
         position: relative;
-        margin-bottom: 3mm;
+        margin-bottom: 2mm;
       }
       .header-top {
         display: flex;
         align-items: center;
-        justify-content: space-between;
         position: relative;
+        gap: 10px;
       }
       .hospital-logo {
-        height: 22mm;
-        width: 22mm;
+        height: 17mm;
+        width: 17mm;
         flex-shrink: 0;
         border-radius: 50%;
         object-fit: cover;
@@ -1509,33 +1495,32 @@ const ClinicRecordPage = () => {
         display: flex;
         flex-direction: column;
         justify-content: center;
-        align-items: flex-end;
-        text-align: right;
-        flex: 1;
-        padding-left: 10px;
+        align-items: flex-start;
+        text-align: left;
+        padding-left: 4px;
       }
       .hospital-name {
-        font-size: 18pt;
+        font-size: 16pt;
         font-weight: bold;
         color: #1a202c;
         line-height: 1.25;
         margin: 0;
-        letter-spacing: 3px;
+        letter-spacing: 2px;
         font-family: "SimHei", "黑体", "STHeiti", sans-serif;
         white-space: nowrap;
       }
       .hospital-en {
         font-size: 9pt;
-        color: #4a5568;
-        font-family: Georgia, serif;
+        color: #1a202c;
+        font-family: "Palatino", "Palatino Linotype", "Palatino LT STD", Georgia, serif;
+        font-style: italic;
         line-height: 1.25;
         white-space: nowrap;
         display: inline-block;
-        /* 等宽对齐：通过 JS 计算 scaleX 值 */
-        transform-origin: center center;
-        letter-spacing: 1px;
-        text-align: center;
-        width: 100%;
+        transform-origin: left center;
+        letter-spacing: 0.5px;
+        text-align: left;
+        margin-top: 1mm;
       }
       .hospital-en-wrapper {
         text-align: left;
@@ -1544,55 +1529,48 @@ const ClinicRecordPage = () => {
       }
       .record-title {
         text-align: center;
-        font-size: 16pt;
+        font-size: 18pt;
         font-weight: bold;
         letter-spacing: 0.35em;
         text-indent: 0.35em;
         color: #1a202c;
-        margin-top: 1.5mm;
-        margin-bottom: 1mm;
+        margin-top: 2mm;
+        margin-bottom: 0;
         font-family: "SimHei", "黑体", "STHeiti", sans-serif;
       }
       .header-divider {
         height: 1.5px;
         background: #2d3748;
         margin-bottom: 2mm;
-        margin-top: 0.5mm;
+        margin-top: 1mm;
       }
-      /* ===== 患者信息表格式 ===== */
+      /* ===== 患者信息：横线分隔 5 行 ===== */
       .patient-info {
         break-inside: avoid;
         page-break-inside: avoid;
         margin-bottom: 2.5mm;
-        border: 1px solid #2d3748;
-        display: table;
-        width: 100%;
-        border-collapse: collapse;
       }
-      .patient-row {
-        display: table-row;
-      }
-      .patient-cell {
-        display: table-cell;
-        font-size: 10pt;
+      .info-row {
+        display: flex;
+        border-bottom: 1px solid #2d3748;
+        padding: 2px 0;
+        font-size: 10.5pt;
         line-height: 1.5;
-        padding: 2px 8px;
-        border: 1px solid #2d3748;
-        vertical-align: middle;
+      }
+      .info-row .info-item {
+        flex: 1;
         white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
-      .patient-cell .label {
-        color: #4a5568;
-        margin-right: 2px;
+      .info-row .info-item.wide {
+        flex: 1.5;
       }
-      .patient-cell .value {
-        color: #1a202c;
-        font-weight: 500;
+      .info-row .info-item.xwide {
+        flex: 2;
       }
-      .patient-cell.wide {
-        width: 50%;
-        white-space: normal;
-        word-break: break-all;
+      .info-row .info-item.full {
+        flex: 1 1 100%;
       }
       /* ===== 正文区块 ===== */
       .section {
@@ -1691,7 +1669,7 @@ const ClinicRecordPage = () => {
       }
       .number-list .diag-icd {
         font-size: 9pt;
-        color: #718096;
+        color: #1a202c;
         margin-left: 4px;
         font-family: Consolas, Monaco, monospace;
         flex-shrink: 0;
@@ -1743,7 +1721,7 @@ const ClinicRecordPage = () => {
         font-size: 8pt;
         text-align: center;
         line-height: 1.2;
-        color: #4a5568;
+        color: #1a202c;
         margin-top: 2px;
       }
       /* ===== 处方 Rx ===== */
@@ -1779,7 +1757,7 @@ const ClinicRecordPage = () => {
       }
       .rx-remark {
         padding-left: 1em;
-        color: #4a5568;
+        color: #1a202c;
         font-size: 9pt;
         font-weight: normal;
       }
@@ -1799,7 +1777,7 @@ const ClinicRecordPage = () => {
       .total-notes {
         margin-top: 1px;
         padding-left: 1em;
-        color: #4a5568;
+        color: #1a202c;
         font-style: italic;
         font-size: 9.5pt;
       }
@@ -1811,7 +1789,7 @@ const ClinicRecordPage = () => {
       .psych-result-item {
         padding: 0.5px 0;
         font-size: 9.5pt;
-        color: #4a5568;
+        color: #1a202c;
       }
       /* ===== 二维码通用 ===== */
       .treatment-qr {
@@ -1832,7 +1810,7 @@ const ClinicRecordPage = () => {
       }
       .treatment-qr-text {
         font-size: 9pt;
-        color: #4a5568;
+        color: #1a202c;
         line-height: 1.3;
       }
       .qr-line-break {
@@ -1891,10 +1869,10 @@ const ClinicRecordPage = () => {
         align-items: flex-end;
         justify-content: center;
         flex: 1;
-        width: 32mm;
-        min-width: 32mm;
-        max-width: 32mm;
-        height: 8mm;
+        width: 36mm;
+        min-width: 36mm;
+        max-width: 36mm;
+        height: 15mm;
         overflow: visible;
         position: relative;
         z-index: 1;
@@ -1902,8 +1880,8 @@ const ClinicRecordPage = () => {
       }
       .signature-img {
         display: block;
-        max-width: 30mm;
-        max-height: 6.5mm;
+        max-width: 34mm;
+        max-height: 13mm;
         width: auto;
         height: auto;
         object-fit: contain;
@@ -1916,19 +1894,19 @@ const ClinicRecordPage = () => {
       }
       .signature-blank {
         flex: 1;
-        width: 32mm;
-        min-width: 32mm;
-        max-width: 32mm;
-        height: 8mm;
+        width: 36mm;
+        min-width: 36mm;
+        max-width: 36mm;
+        height: 12mm;
         border-bottom: 1px solid #2d3748;
         position: relative;
         z-index: 1;
       }
-      /* ===== 印章：5cm直径，签名区右下角，完整显示不裁切 ===== */
+      /* ===== 印章：5cm直径，签名区上方偏右，覆盖医生签名区域 ===== */
       .record-stamp {
         position: absolute;
-        right: 5mm;
-        bottom: 0;
+        top: 0;
+        right: 10mm;
         width: 50mm;
         height: 50mm;
         z-index: 3;
@@ -1936,11 +1914,11 @@ const ClinicRecordPage = () => {
         pointer-events: none;
         object-fit: contain;
       }
-      /* 有印章时，签名区右侧和底部预留印章空间避免被页边裁切 */
+      /* 有印章时，签名区右侧和顶部预留印章空间 */
       .signatures-row.with-stamp {
         min-height: 55mm;
         padding-right: 58mm;
-        padding-bottom: 3mm;
+        padding-top: 3mm;
         position: relative;
       }
       /* ===== 分页控制 ===== */
@@ -1992,48 +1970,35 @@ const ClinicRecordPage = () => {
      <div class="header-top">
        <img src="${new URL(nailongEmblem, window.location.href).href}" class="hospital-logo" alt="医院院徽" />
        <div class="hospital-text">
-         <div class="hospital-name">${hospitalName}</div>
+         <div class="hospital-name">${LEKE_HOSPITAL_NAME}</div>
          <div class="hospital-en-wrapper">
-           <div class="hospital-en" style="transform: scaleX(${clampedEnScale.toFixed(3)}); transform-origin: center center;">${hospitalEnName}</div>
+           <div class="hospital-en" style="transform: scaleX(${clampedEnScale.toFixed(3)}); transform-origin: left center;">${LEKE_HOSPITAL_EN_NAME}</div>
          </div>
        </div>
      </div>
-     <div class="record-title">门（急）诊病历</div>
+     <div class="record-title">心理门诊病历</div>
      <div class="header-divider"></div>
    </div>
 
-   <!-- 患者信息：表格式两行列 -->
+   <!-- 患者信息：2 行横线分隔（旧版格式） -->
    <div class="patient-info">
-     <div class="patient-row">
-       <div class="patient-cell"><span class="label">姓名</span><span class="value">${record.patientName || '____________'}</span></div>
-       <div class="patient-cell"><span class="label">性别</span><span class="value">${record.gender || '____'}</span></div>
-       <div class="patient-cell"><span class="label">年龄</span><span class="value">${record.age ? formatAge(record.age, '') : '________'}</span></div>
-       <div class="patient-cell"><span class="label">门诊号</span><span class="value">${record.recordNo}</span></div>
+     <div class="info-row">
+       <div class="info-item">姓名：${record.patientName || ''}</div>
+       <div class="info-item">性别：${record.gender || ''}</div>
+       <div class="info-item">年龄：${record.age ? formatAge(record.age, '') : ''}</div>
+       <div class="info-item">科别：${deptDisplay}</div>
      </div>
-     <div class="patient-row">
-       <div class="patient-cell wide"><span class="label">就诊科室</span><span class="value">${getDepartmentDisplay(record.department, record.departments).split('、')[0]}${(record.departments && record.departments.length > 1) || (record.department && record.department.includes(',')) ? `等${(record.departments ? record.departments.length : record.department.split(',').filter(Boolean).length)}科门诊` : '门诊'}</span></div>
-       <div class="patient-cell wide"><span class="label">就诊日期</span><span class="value">${visitDateStr}</span></div>
+     <div class="info-row">
+       <div class="info-item">病区：${(record as { ward?: string }).ward || ''}</div>
+       <div class="info-item">床号：${(record as { bedNo?: string }).bedNo || ''}</div>
+       <div class="info-item">就诊号：${record.recordNo || ''}</div>
+       <div class="info-item">就诊日期：${visitDateStr}</div>
      </div>
    </div>
 
   ${textSection('主  诉：', stripFieldLabel(record.chiefComplaint || '', CHIEF_COMPLAINT_LABELS as unknown as string[]), true)}
   ${textSection('现 病 史：', stripFieldLabel(record.presentIllness || '', PRESENT_ILLNESS_LABELS as unknown as string[]), true)}
   ${textSection('既 往 史：', stripFieldLabel(record.pastHistory || '', PAST_HISTORY_LABELS as unknown as string[]), true)}
-  <!-- 个人史 / 家族史 两列并排 -->
-  <div class="two-col-section">
-    <div class="col">
-      <span class="section-label">个 人 史：</span>
-      <div class="section-body indent-text section-underline whitespace-pre-wrap">
-        ${stripFieldLabel(record.personalHistory || '', PERSONAL_HISTORY_LABELS as unknown as string[]) || '&nbsp;'}
-      </div>
-    </div>
-    <div class="col">
-      <span class="section-label">家 族 史：</span>
-      <div class="section-body indent-text section-underline whitespace-pre-wrap">
-        ${stripFieldLabel(record.familyHistory || '', FAMILY_HISTORY_LABELS as unknown as string[]) || '&nbsp;'}
-      </div>
-    </div>
-  </div>
   ${physicalExamHtml}
   ${auxExamSectionHtml}
   ${preliminaryDiagnosesHtml}
@@ -2204,110 +2169,136 @@ const ClinicRecordPage = () => {
 
    const visitDateFormatted = formatVisitDate(record.visitDate);
 
-   // 抬头 + 患者信息
+   // LEKE 旧版：英文院名等宽对齐中文院名（基于字符数估算 scaleX）
+   const lekeCnLen = LEKE_HOSPITAL_NAME.length;
+   const lekeEnLen = LEKE_HOSPITAL_EN_NAME.length;
+   const lekeEnScale = lekeEnLen > 0 ? (lekeCnLen * 20) / (lekeEnLen * 10 * 0.58) : 1;
+   const lekeEnScaleClamped = Math.max(0.5, Math.min(1.8, lekeEnScale));
+
+   // 就诊科室显示
+   const departmentDisplay = getDepartmentDisplay(record.department, record.departments).split('、')[0]
+     + ((record.departments && record.departments.length > 1) || (record.department && record.department.includes(','))
+       ? `等${(record.departments ? record.departments.length : record.department.split(',').filter(Boolean).length)}科门诊`
+       : '门诊');
+
+   // 抬头 + 患者信息（LEKE 旧版专属）
    const headerNode = (
     <div>
-      <div className="relative">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-             <Image
-               src={nailongEmblem}
-               alt="医院院徽"
-               className="rounded-full object-cover"
-               style={{ height: '48px', width: '48px' }}
-              />
-          </div>
-          <div style={{ textAlign: 'right', minWidth: '0', flex: 1, paddingLeft: '12px' }}>
-            <h1
-              className="font-bold leading-tight"
-              style={{
-                fontSize: '22px',
-                color: '#1a202c',
-                letterSpacing: '2px',
-                textAlign: 'right',
-              }}
-              >
-                {hospitalName}
-              </h1>
-              <p
-                className="leading-tight"
-                style={{
-                  fontSize: '11px',
-                  color: '#4a5568',
-                  letterSpacing: '1px',
-                  fontFamily: 'Georgia, serif',
-                  textAlign: 'right',
-                  marginTop: '3px',
-                  transformOrigin: 'right center',
-                  transform: 'scaleX(0.82)',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {hospitalEnName}
-              </p>
-            </div>
-          </div>
-
-        {/* 中间大标题 */}
-        <div className="text-center mt-3">
-          <h2
-            className="font-bold tracking-[0.25em]"
+      {/* 表头：院徽左 + 院名中 + 标题居中在下 */}
+      <div style={{ position: 'relative', marginBottom: '2px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <Image
+            src={nailongEmblem}
+            alt="医院院徽"
             style={{
-              fontSize: '20px',
+              height: '67px',
+              width: '67px',
+              borderRadius: '50%',
+              objectFit: 'cover',
+              flexShrink: 0,
+            }}
+          />
+          <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', paddingLeft: '4px' }}>
+            <span
+              style={{
+                fontSize: '20px',
+                fontWeight: 'bold',
+                color: '#1a202c',
+                fontFamily: '"SimHei", "黑体", "STHeiti", sans-serif',
+                letterSpacing: '2px',
+                lineHeight: 1.25,
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {LEKE_HOSPITAL_NAME}
+            </span>
+            <span
+              style={{
+                fontSize: '10px',
+                color: '#1a202c',
+                fontFamily: '"Palatino", "Palatino Linotype", Georgia, serif',
+                fontStyle: 'italic',
+                lineHeight: 1.25,
+                whiteSpace: 'nowrap',
+                marginTop: '3px',
+                display: 'inline-block',
+                transformOrigin: 'left center',
+                transform: `scaleX(${lekeEnScaleClamped.toFixed(3)})`,
+                letterSpacing: '0.5px',
+              }}
+            >
+              {LEKE_HOSPITAL_EN_NAME}
+            </span>
+          </div>
+        </div>
+
+        {/* 标题居中，位于横线上方 */}
+        <div style={{ textAlign: 'center', marginTop: '6px' }}>
+          <span
+            style={{
+              fontSize: '22px',
+              fontWeight: 'bold',
               color: '#1a202c',
+              fontFamily: '"SimHei", "黑体", "STHeiti", sans-serif',
+              letterSpacing: '0.35em',
+              textIndent: '0.35em',
             }}
           >
-            门（急）诊病历
-          </h2>
-        </div>
-      </div>
-
-      {/* 患者信息第一行 */}
-      <div
-        className="mt-2 py-1.5 border-t border-b"
-        style={{ borderColor: '#2d3748' }}
-      >
-        <div className="flex items-center justify-between text-sm">
-          <span>
-            姓名：{record.patientName || '____________'}
-          </span>
-          <span>
-             年龄：{record.age ? formatAge(record.age, '') : '________'}
-          </span>
-          <span>
-            性别：{record.gender || '____'}
-          </span>
-          <span>
-            登记号：{record.recordNo}
+            心理门诊病历
           </span>
         </div>
       </div>
 
-       {/* 患者信息第二行：扩展信息 */}
-       <div
-         className="py-1.5 border-b"
-         style={{ borderColor: '#2d3748' }}
-       >
-          <div className="grid grid-cols-3 gap-x-4 gap-y-1 text-sm">
-            <span>就诊方式：{record.visitMethod || '____________'}</span>
-            <span>查体合作度：{record.cooperation || '____________'}</span>
-             <span>文化程度：{record.education || '____________'}</span>
-               <span>民{'\u3000\u3000'}族：{record.ethnicity || '____________'}</span>
-              <span>籍{'\u3000\u3000\u3000'}贯：{record.nativePlace || '____________'}</span>
-            <span>职{'\u3000\u3000'}业：{record.occupation || '____________'}</span>
-            <span className="col-span-3">住址：{record.address || '________________________________________'}</span>
-         </div>
-       </div>
+      {/* 表头下横线 */}
+      <div style={{ height: '1.5px', backgroundColor: '#2d3748', marginBottom: '4px' }} />
 
-       {/* 患者信息第三行：科室 + 就诊日期 */}
+      {/* 信息栏：2行横线分隔，旧版格式 */}
+      {/* 第1行：姓名 / 性别 / 年龄 / 科别 */}
       <div
-        className="py-1.5 border-b"
-        style={{ borderColor: '#2d3748' }}
+        style={{
+          display: 'flex',
+          borderBottom: '1px solid #2d3748',
+          padding: '3px 0',
+          fontSize: '13px',
+          lineHeight: 1.5,
+        }}
       >
-        <div className="flex justify-between items-start text-sm gap-3">
-          <span className="flex-1 min-w-0 break-all whitespace-normal leading-relaxed">就诊科室：{getDepartmentDisplay(record.department, record.departments).split('、')[0]}{(record.departments && record.departments.length > 1) || (record.department && record.department.includes(',')) ? `等${(record.departments ? record.departments.length : record.department.split(',').filter(Boolean).length)}科门诊` : '门诊'}</span>
-          <span className="flex-shrink-0">就诊日期：{visitDateFormatted}</span>
-        </div>
+        <span style={{ flex: 1, whiteSpace: 'nowrap', overflow: 'hidden' }}>
+          姓名：{record.patientName || ''}
+        </span>
+        <span style={{ flex: 1, whiteSpace: 'nowrap', overflow: 'hidden' }}>
+          性别：{record.gender || ''}
+        </span>
+        <span style={{ flex: 1, whiteSpace: 'nowrap', overflow: 'hidden' }}>
+          年龄：{record.age ? formatAge(record.age, '') : ''}
+        </span>
+        <span style={{ flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          科别：{departmentDisplay}
+        </span>
+      </div>
+
+      {/* 第2行：病区 / 床号 / 就诊号 / 就诊日期 */}
+      <div
+        style={{
+          display: 'flex',
+          borderBottom: '1px solid #2d3748',
+          padding: '3px 0',
+          fontSize: '13px',
+          lineHeight: 1.5,
+        }}
+      >
+        <span style={{ flex: 1, whiteSpace: 'nowrap', overflow: 'hidden' }}>
+          病区：{(record as { ward?: string }).ward || ''}
+        </span>
+        <span style={{ flex: 1, whiteSpace: 'nowrap', overflow: 'hidden' }}>
+          床号：{(record as { bedNo?: string }).bedNo || ''}
+        </span>
+        <span style={{ flex: 1, whiteSpace: 'nowrap', overflow: 'hidden' }}>
+          就诊号：{record.recordNo || ''}
+        </span>
+        <span style={{ flex: 1, whiteSpace: 'nowrap', overflow: 'hidden' }}>
+          就诊日期：{visitDateFormatted}
+        </span>
       </div>
     </div>
   );
@@ -2405,7 +2396,7 @@ const ClinicRecordPage = () => {
                    className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-white border border-white/30 rounded-[2px] hover:bg-white/10 transition-colors"
                 >
                   <Edit3 className="w-4 h-4" />
-                  编辑
+                  重新编辑
                 </button>
                 <button
                   onClick={() => setRecordStamped(!recordStamped)}
@@ -2418,12 +2409,6 @@ const ClinicRecordPage = () => {
                 >
                   <Stamp className="w-4 h-4" />
                   {recordStamped ? '已盖章' : '盖章'}
-                </button>
-                <button
-                  onClick={() => setPrintViewMode(true)}
-                  className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-white border border-white/30 rounded-[2px] hover:bg-white/10 transition-colors"
-                >
-                  查看
                 </button>
                 <button
                   onClick={handlePrint}
@@ -2507,17 +2492,17 @@ const ClinicRecordPage = () => {
                     >
                       {recordStamped && (
                         <Image
-                          src={hospitalStampImg}
+                           src={hospitalStampImg}
                           alt="医院业务专用章"
                           style={{
                             position: 'absolute',
-                            right: '0',
-                            top: '50%',
-                            transform: 'translateY(-50%)',
+                            top: '0',
+                            right: '10mm',
+                            transform: 'none',
                             width: '50mm',
                             height: '50mm',
                             zIndex: 0,
-                            opacity: 0.75,
+                             opacity: 0.75,
                             pointerEvents: 'none',
                             objectFit: 'contain',
                             backgroundColor: 'transparent',
@@ -2545,7 +2530,7 @@ const ClinicRecordPage = () => {
                                 display: 'flex',
                                 alignItems: 'center',
                                  gap: '4px',
-                                height: '48px',
+                                height: '56px',
                                 minWidth: '180px',
                                 cursor: 'pointer',
                                 userSelect: 'none',
@@ -2593,7 +2578,7 @@ const ClinicRecordPage = () => {
                                         display: 'flex',
                                         alignItems: 'center',
                                         justifyContent: 'center',
-                                        height: '32px',
+                                        height: '40px',
                                         minWidth: '80px',
                                         pointerEvents: 'none',
                                          flexShrink: 0,
@@ -2606,10 +2591,10 @@ const ClinicRecordPage = () => {
                                        alt={`${name} 签名`}
                                        style={{
                                          display: 'block',
-                                         maxWidth: '140px',
-                                         maxHeight: '30px',
+                                         maxWidth: '160px',
+                                         maxHeight: '38px',
                                          width: 'auto',
-                                         height: '30px',
+                                         height: '38px',
                                          objectFit: 'contain',
                                          backgroundColor: 'transparent',
                                          transform: 'none',
@@ -2753,21 +2738,21 @@ const ClinicRecordPage = () => {
                                  overflow: 'visible',
                                }}
                             >
-                               <Image
+                                <Image
                                  src={resolveSignatureUrl(name)}
                                  alt={`${name} 签名`}
                                  style={{
-                                   display: 'block',
+                                    display: 'block',
                                    maxWidth: '100px',
                                    maxHeight: '22px',
                                     width: 'auto',
                                     height: '22px',
                                     objectFit: 'contain',
-                                   backgroundColor: 'transparent',
-                                   transform: 'none',
-                                   border: 'none',
+                                    backgroundColor: 'transparent',
+                                    transform: 'none',
+                                    border: 'none',
                                  }}
-                               />
+                                />
                            </div>
                         ) : null}
                       </div>
@@ -2795,35 +2780,7 @@ const ClinicRecordPage = () => {
              </div>
           </div>
       </div>
-      {printViewMode && (
-        <div
-          className="fixed inset-0 z-50 bg-white flex flex-col"
-          style={{ width: '100vw', height: '100vh' }}
-        >
-          <div className="flex items-center justify-between px-4 py-2 bg-[#2c5282] text-white">
-            <span className="text-sm">A4 文档视图</span>
-            <button
-              onClick={() => setPrintViewMode(false)}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-white border border-white/30 rounded-[2px] hover:bg-white/10 transition-colors"
-            >
-              关闭
-            </button>
-          </div>
-          <div className="flex-1 overflow-auto bg-[#e2e8f0] flex justify-center py-4">
-            <iframe
-              title="门诊病历记录预览"
-              srcDoc={buildPrintHtml()}
-              style={{
-                width: '794px',
-                minHeight: '1123px',
-                border: 'none',
-                boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
-                backgroundColor: '#fff',
-              }}
-            />
-          </div>
-        </div>
-      )}
+
       </ErrorBoundary>
   );
 };

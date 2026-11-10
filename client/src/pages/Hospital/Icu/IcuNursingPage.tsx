@@ -546,7 +546,7 @@ export default function IcuNursingPage() {
   .print-sign-block { text-align: right; }
   .print-sign-label { font-size: 12px; color: #000; margin-bottom: 4px; }
   .print-sign-name { font-size: 13px; color: #000; margin-bottom: 2px; }
-  .print-sign-img { max-width: 120px; max-height: 40px; width: auto; height: auto; object-fit: contain; background: transparent; display: block; }
+  .print-sign-img { max-width: 180px; max-height: 40px; width: auto; height: auto; object-fit: contain; background: transparent; display: block; }
   .print-sign-date { font-size: 11px; color: #000; margin-top: 2px; }
   .rass-active { background: #dbeafe; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }

@@ -58,14 +58,7 @@ interface SurgeryRequest {
   applyTime: string;
 }
 
-const mockData: SurgeryRequest[] = [
-  { id: '1', requestNo: 'SS20261104001', patientName: '张三', surgeryName: '腹腔镜胆囊切除术', department: '普外科', chiefSurgeon: '李主任', surgeryDate: '2026-11-05 09:00', surgeryLevel: '三级', anesthesiaType: '全麻', status: '已安排', applyTime: '2026-11-04 08:30' },
-  { id: '2', requestNo: 'SS20261104002', patientName: '李四', surgeryName: '阑尾切除术', department: '普外科', chiefSurgeon: '王医生', surgeryDate: '2026-11-04 14:00', surgeryLevel: '二级', anesthesiaType: '椎管内麻醉', status: '手术中', applyTime: '2026-11-03 10:00' },
-  { id: '3', requestNo: 'SS20261104003', patientName: '王五', surgeryName: '髋关节置换术', department: '骨科', chiefSurgeon: '赵主任', surgeryDate: '2026-11-06 08:30', surgeryLevel: '四级', anesthesiaType: '全麻', status: '待审批', applyTime: '2026-11-04 09:15' },
-  { id: '4', requestNo: 'SS20261103001', patientName: '赵六', surgeryName: '剖宫产术', department: '妇产科', chiefSurgeon: '陈主任', surgeryDate: '2026-11-03 10:00', surgeryLevel: '二级', anesthesiaType: '椎管内麻醉', status: '已完成', applyTime: '2026-11-02 16:00' },
-  { id: '5', requestNo: 'SS20261103002', patientName: '钱七', surgeryName: '白内障超声乳化术', department: '眼科', chiefSurgeon: '孙医生', surgeryDate: '2026-11-05 15:00', surgeryLevel: '三级', anesthesiaType: '局麻', status: '已审批', applyTime: '2026-11-03 11:30' },
-  { id: '6', requestNo: 'SS20261102001', patientName: '周八', surgeryName: '冠状动脉搭桥术', department: '心外科', chiefSurgeon: '吴主任', surgeryDate: '2026-11-04 08:00', surgeryLevel: '四级', anesthesiaType: '全麻', status: '已取消', applyTime: '2026-11-01 09:00' },
-];
+const mockData: SurgeryRequest[] = [];
 
 const departments = ['普外科', '骨科', '妇产科', '眼科', '心外科', '神经外科', '泌尿外科', '耳鼻喉科'];
 const surgeries = ['腹腔镜胆囊切除术', '阑尾切除术', '髋关节置换术', '剖宫产术', '白内障超声乳化术', '冠状动脉搭桥术'];

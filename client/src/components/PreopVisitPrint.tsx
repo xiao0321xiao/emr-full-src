@@ -2,7 +2,7 @@ import React from 'react';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { formatSurgeriesList } from '@client/src/utils/surgery-code';
 import { Image } from '@client/src/components/ui/image';
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentHeader';
 import { lookupIcd11ByName, formatDiagnosisDualCode } from '@client/src/data/icd-search';
 
 interface DiagnosisItem {
@@ -103,35 +103,13 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
     lineHeight: LINE_HEIGHT,
   };
 
-  const tableStyle: React.CSSProperties = {
-    width: '100%',
-    borderCollapse: 'collapse',
-    fontSize: FONT_SIZE,
-    fontFamily: FONT,
-    lineHeight: LINE_HEIGHT,
-    color: '#000',
-    tableLayout: 'fixed',
-  };
-
-  const cellStyle: React.CSSProperties = {
-    border: '1px solid #000',
-    padding: '4px 8px',
-    verticalAlign: 'middle',
-    height: 28,
-    fontSize: FONT_SIZE,
-  };
-
   const labelStyle: React.CSSProperties = {
-    ...cellStyle,
     width: '12%',
-    textAlign: 'center',
-    fontWeight: 'normal',
-    background: '#fff',
     whiteSpace: 'nowrap',
+    background: '#fff',
   };
 
   const valueStyle: React.CSSProperties = {
-    ...cellStyle,
     textAlign: 'left',
     overflow: 'hidden',
     textOverflow: 'ellipsis',
@@ -175,71 +153,25 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
   return (
     <div className={className} style={{ fontFamily: FONT }}>
       <div style={outerStyle}>
-        {/* 表头：院徽（左） + 医院名（中） + 英文名（院名下方） */}
-        <div style={{ position: 'relative', marginBottom: 4 }} className="no-break-inside">
-          <Image
-            src={nailongEmblem}
-            alt="院徽"
-            style={{
-              position: 'absolute',
-              left: 0,
-              top: '50%',
-              transform: 'translateY(-50%)',
-              width: 50,
-              height: 50,
-              borderRadius: '50%',
-              objectFit: 'cover',
-            }}
-          />
-          <div style={{ textAlign: 'center', padding: '0 60px' }}>
-            <div
-              style={{
-                fontFamily: 'SimHei, "黑体", sans-serif',
-                fontSize: 24,
-                fontWeight: 'bold',
-                color: '#000',
-                letterSpacing: '2px',
-                lineHeight: 1.2,
-                textAlign: 'justify',
-                textAlignLast: 'justify',
-                width: '100%',
-                display: 'block',
-                maxWidth: 360,
-                margin: '0 auto',
-              }}
-            >
-              奶龙国第一人民医院
-            </div>
-            <div
-              style={{
-                fontFamily: "'Palatino', 'Palatino Linotype', Georgia, 'Times New Roman', serif",
-                fontSize: 10,
-                fontWeight: 'normal',
-                fontStyle: 'italic',
-                color: '#000',
-                letterSpacing: '1.5px',
-                lineHeight: 1.3,
-                marginTop: 2,
-                textAlign: 'justify',
-                textAlignLast: 'justify',
-                paddingLeft: '2px',
-                width: '100%',
-                display: 'block',
-                maxWidth: 360,
-                margin: '0 auto',
-              }}
-            >
-              THE FIRST PEOPLE&apos;S HOSPITAL OF NAILONG
-            </div>
-          </div>
-        </div>
+        <PrintDocumentHeader
+          title="术前访视记录单"
+          cnFontSize={24}
+          cnLetterSpacing="3px"
+          enFontSize={13}
+          enLetterSpacing="0.5px"
+          titleFontSize={20}
+          titleLetterSpacing="0.15em"
+          showDivider={false}
+          hospitalBlockWidth={420}
+          className="no-break-inside"
+        />
 
         {/* 患者信息行 */}
         <div
           style={{
             display: 'flex',
             flexWrap: 'wrap',
-            rowGap: '6px',
+            rowGap: '2px',
             columnGap: '0',
             fontFamily: FONT,
             fontSize: 12,
@@ -250,87 +182,66 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
           }}
           className="no-break-inside"
         >
-          <span style={{ flexShrink: 0, display: 'flex', alignItems: 'baseline' }}>
-            姓名：<span style={{ borderBottom: '1px solid #94a3b8', minWidth: 40, display: 'inline-block', textAlign: 'center' }}>{data.patient || DASH}</span>
+          <span className="print-label-row" style={{ flexShrink: 0, color: '#000' }}>
+            <span className="print-label">姓名：</span><span className="print-value" style={{ minWidth: 40, textAlign: 'center' }}>{data.patient || DASH}</span>
           </span>
           <span style={{ flexShrink: 0 }}>　</span>
-          <span style={{ flexShrink: 0, display: 'flex', alignItems: 'baseline' }}>
-            性别：<span style={{ borderBottom: '1px solid #94a3b8', minWidth: 30, display: 'inline-block', textAlign: 'center' }}>{data.gender || DASH}</span>
+          <span className="print-label-row" style={{ flexShrink: 0, color: '#000' }}>
+            <span className="print-label">性别：</span><span className="print-value" style={{ minWidth: 30, textAlign: 'center' }}>{data.gender || DASH}</span>
           </span>
           <span style={{ flexShrink: 0 }}>　</span>
-          <span style={{ flexShrink: 0, display: 'flex', alignItems: 'baseline' }}>
-            年龄：<span style={{ borderBottom: '1px solid #94a3b8', minWidth: 30, display: 'inline-block', textAlign: 'center' }}>{data.age || DASH}岁</span>
+          <span className="print-label-row" style={{ flexShrink: 0, color: '#000' }}>
+            <span className="print-label">年龄：</span><span className="print-value" style={{ minWidth: 30, textAlign: 'center' }}>{data.age || DASH}岁</span>
           </span>
           <span style={{ flexShrink: 0 }}>　</span>
-          <span style={{ flexShrink: 0, display: 'flex', alignItems: 'baseline' }}>
-            科别：<span style={{ borderBottom: '1px solid #94a3b8', minWidth: 50, display: 'inline-block', textAlign: 'center' }}>{data.dept || DASH}</span>
+          <span className="print-label-row" style={{ flexShrink: 0, color: '#000' }}>
+            <span className="print-label">科别：</span><span className="print-value" style={{ minWidth: 50, textAlign: 'center' }}>{data.dept || DASH}</span>
           </span>
           <span style={{ flexShrink: 0 }}>　</span>
-          <span style={{ flexShrink: 0, display: 'flex', alignItems: 'baseline' }}>
-            病区：<span style={{ borderBottom: '1px solid #94a3b8', minWidth: 40, display: 'inline-block', textAlign: 'center' }}>{DASH}</span>
+          <span className="print-label-row" style={{ flexShrink: 0, color: '#000' }}>
+            <span className="print-label">病区：</span><span className="print-value" style={{ minWidth: 40, textAlign: 'center' }}>{DASH}</span>
           </span>
           <span style={{ flexShrink: 0 }}>　</span>
-          <span style={{ flexShrink: 0, display: 'flex', alignItems: 'baseline' }}>
-            床号：<span style={{ borderBottom: '1px solid #94a3b8', minWidth: 30, display: 'inline-block', textAlign: 'center' }}>{data.bedNo || DASH}</span>
+          <span className="print-label-row" style={{ flexShrink: 0, color: '#000' }}>
+            <span className="print-label">床号：</span><span className="print-value" style={{ minWidth: 30, textAlign: 'center' }}>{data.bedNo || DASH}</span>
           </span>
           <span style={{ flexShrink: 0 }}>　</span>
-          <span style={{ flexShrink: 0, display: 'flex', alignItems: 'baseline' }}>
-            住院号：<span style={{ borderBottom: '1px solid #94a3b8', minWidth: 60, display: 'inline-block', textAlign: 'center' }}>{data.patientNo || DASH}</span>
+          <span className="print-label-row" style={{ flexShrink: 0, color: '#000' }}>
+            <span className="print-label">住院号：</span><span className="print-value" style={{ minWidth: 60, textAlign: 'center' }}>{data.patientNo || DASH}</span>
           </span>
           <span style={{ flexShrink: 0 }}>　</span>
-          <span style={{ flexShrink: 0, display: 'flex', alignItems: 'baseline' }}>
-            入院日期：<span style={{ borderBottom: '1px solid #94a3b8', minWidth: 80, display: 'inline-block', textAlign: 'center' }}>{data.date || DASH}</span>
+          <span className="print-label-row" style={{ flexShrink: 0, color: '#000' }}>
+            <span className="print-label">入院日期：</span><span className="print-value" style={{ minWidth: 80, textAlign: 'center' }}>{data.date || DASH}</span>
           </span>
-        </div>
-
-        {/* 标题 */}
-        <div
-          style={{
-            textAlign: 'center',
-            fontFamily: FONT,
-            fontSize: 22,
-            fontWeight: 'bold',
-            color: '#000',
-            letterSpacing: '0.5em',
-            paddingLeft: '0.5em',
-            lineHeight: 1.5,
-            marginTop: 8,
-            marginBottom: 6,
-          }}
-          className="no-break-inside"
-        >
-          术 前 访 视 记 录 单
         </div>
 
         {/* 信息表格 */}
-        <table style={tableStyle} className="no-break-inside">
+        <table className="print-table no-break-inside">
           <tbody>
             <tr>
-              <td style={{ ...labelStyle, width: '14%' }}>访视单号</td>
+              <th style={{ ...labelStyle, width: '14%' }}>访视单号</th>
               <td style={{ ...valueStyle, width: '36%' }}>{data.id || DASH}</td>
-              <td style={{ ...labelStyle, width: '14%' }}>访视日期</td>
+              <th style={{ ...labelStyle, width: '14%' }}>访视日期</th>
               <td style={valueStyle}>{data.date || DASH}</td>
             </tr>
             <tr>
-              <td style={labelStyle}>手术名称</td>
+              <th style={labelStyle}>手术名称</th>
               <td style={{ ...valueStyle, whiteSpace: 'normal' }} colSpan={3}>
                 {surgeryNames}
               </td>
             </tr>
             <tr>
-              <td style={labelStyle}>手术级别</td>
+              <th style={labelStyle}>手术级别</th>
               <td style={valueStyle}>{get(data.surgeryLevel)}</td>
-              <td style={labelStyle}>麻醉方式</td>
+              <th style={labelStyle}>麻醉方式</th>
               <td style={valueStyle}>{data.anesthesiaType || DASH}</td>
             </tr>
             <tr>
-              <td style={{ ...labelStyle, verticalAlign: 'top', paddingTop: 6 }}>术前诊断</td>
+              <th style={{ ...labelStyle, verticalAlign: 'top' }}>术前诊断</th>
               <td
                 style={{
-                  ...valueStyle,
                   minHeight: 32,
                   verticalAlign: 'top',
-                  paddingTop: 6,
                   whiteSpace: 'normal',
                 }}
                 colSpan={3}
@@ -339,9 +250,9 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
               </td>
             </tr>
             <tr>
-              <td style={labelStyle}>ASA分级</td>
+              <th style={labelStyle}>ASA分级</th>
               <td style={valueStyle}>{data.asa || DASH}</td>
-              <td style={labelStyle}>风险等级</td>
+              <th style={labelStyle}>风险等级</th>
               <td style={valueStyle}>{riskLabel(data.risk)}</td>
             </tr>
           </tbody>
@@ -349,47 +260,47 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
 
         {/* 一般情况（生命体征） */}
         <div style={sectionTitleStyle} className="no-break-inside">一、一般情况</div>
-        <table style={tableStyle}>
+        <table className="print-table">
           <tbody>
             <tr>
-              <td style={{ ...labelStyle, width: '15%' }}>体温（℃）</td>
+              <th style={{ ...labelStyle, width: '15%' }}>体温（℃）</th>
               <td style={{ ...valueStyle, width: '35%' }}>{get(data.temperature)}</td>
-              <td style={{ ...labelStyle, width: '15%' }}>脉搏（次/分）</td>
+              <th style={{ ...labelStyle, width: '15%' }}>脉搏（次/分）</th>
               <td style={{ ...valueStyle, width: '35%' }}>{get(data.pulse)}</td>
             </tr>
             <tr>
-              <td style={labelStyle}>呼吸（次/分）</td>
+              <th style={labelStyle}>呼吸（次/分）</th>
               <td style={valueStyle}>{get(data.respiration)}</td>
-              <td style={labelStyle}>血压（mmHg）</td>
+              <th style={labelStyle}>血压（mmHg）</th>
               <td style={valueStyle}>{get(data.bloodPressure)}</td>
             </tr>
             <tr>
-              <td style={labelStyle}>SpO₂（%）</td>
+              <th style={labelStyle}>SpO₂（%）</th>
               <td style={valueStyle}>{get(data.spo2)}</td>
-              <td style={labelStyle}>身高（cm）</td>
+              <th style={labelStyle}>身高（cm）</th>
               <td style={valueStyle}>{get(data.height)}</td>
             </tr>
             <tr>
-              <td style={labelStyle}>体重（kg）</td>
+              <th style={labelStyle}>体重（kg）</th>
               <td style={valueStyle}>{get(data.weight)}</td>
-              <td style={labelStyle}>BMI</td>
+              <th style={labelStyle}>BMI</th>
               <td style={valueStyle}>{calcBmiDisplay()}</td>
             </tr>
             <tr>
-              <td style={labelStyle}>心功能</td>
+              <th style={labelStyle}>心功能</th>
               <td style={valueStyle}>{get(data.heartFunction)}</td>
-              <td style={labelStyle}>肺功能</td>
+              <th style={labelStyle}>肺功能</th>
               <td style={valueStyle}>{get(data.lungFunction)}</td>
             </tr>
             <tr>
-              <td style={labelStyle}>气道评估</td>
+              <th style={labelStyle}>气道评估</th>
               <td style={valueStyle}>{get(data.airway)}</td>
-              <td style={labelStyle}>血型</td>
+              <th style={labelStyle}>血型</th>
               <td style={valueStyle}>{get(data.bloodType)}</td>
             </tr>
             <tr>
-              <td style={labelStyle}>过敏史</td>
-              <td style={{ ...valueStyle, whiteSpace: 'normal' }} colSpan={3}>
+              <th style={labelStyle}>过敏史</th>
+              <td style={{ whiteSpace: 'normal' }} colSpan={3}>
                 {get(data.allergy)}
               </td>
             </tr>
@@ -398,25 +309,22 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
 
         {/* 既往史与用药史 */}
         <div style={sectionTitleStyle} className="no-break-inside">二、既往史与用药史</div>
-        <table style={tableStyle}>
+        <table className="print-table">
           <tbody>
             <tr>
-              <td
+              <th
                 style={{
                   ...labelStyle,
                   width: '12%',
                   verticalAlign: 'top',
-                  paddingTop: 6,
                 }}
               >
                 既往病史
-              </td>
+              </th>
               <td
                 style={{
-                  ...valueStyle,
                   minHeight: 40,
                   verticalAlign: 'top',
-                  paddingTop: 6,
                   whiteSpace: 'pre-wrap',
                 }}
               >
@@ -424,21 +332,18 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
               </td>
             </tr>
             <tr>
-              <td
+              <th
                 style={{
                   ...labelStyle,
                   verticalAlign: 'top',
-                  paddingTop: 6,
                 }}
               >
                 用药史
-              </td>
+              </th>
               <td
                 style={{
-                  ...valueStyle,
                   minHeight: 40,
                   verticalAlign: 'top',
-                  paddingTop: 6,
                   whiteSpace: 'pre-wrap',
                 }}
               >
@@ -450,15 +355,13 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
 
         {/* 麻醉前评估 */}
         <div style={sectionTitleStyle} className="no-break-inside">三、麻醉前评估</div>
-        <table style={tableStyle}>
+        <table className="print-table">
           <tbody>
             <tr>
               <td
                 style={{
-                  ...valueStyle,
                   minHeight: 80,
                   verticalAlign: 'top',
-                  padding: '8px 10px',
                   whiteSpace: 'pre-wrap',
                   lineHeight: 1.7,
                 }}
@@ -471,15 +374,13 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
 
         {/* 麻醉计划与注意事项 */}
         <div style={sectionTitleStyle} className="no-break-inside">四、麻醉计划与注意事项</div>
-        <table style={tableStyle}>
+        <table className="print-table">
           <tbody>
             <tr>
               <td
                 style={{
-                  ...valueStyle,
                   minHeight: 80,
                   verticalAlign: 'top',
-                  padding: '8px 10px',
                   whiteSpace: 'pre-wrap',
                   lineHeight: 1.7,
                 }}
@@ -492,31 +393,31 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
 
         {/* 术前准备 */}
         <div style={sectionTitleStyle} className="no-break-inside">五、术前准备</div>
-        <table style={tableStyle}>
+        <table className="print-table">
           <tbody>
             <tr>
-              <td style={{ ...labelStyle, width: '15%' }}>禁食禁饮</td>
+              <th style={{ ...labelStyle, width: '15%' }}>禁食禁饮</th>
               <td style={{ ...valueStyle, width: '35%' }}>{get(data.fasting)}</td>
-              <td style={{ ...labelStyle, width: '15%' }}>术前用药</td>
+              <th style={{ ...labelStyle, width: '15%' }}>术前用药</th>
               <td style={{ ...valueStyle, width: '35%' }}>{get(data.premedication)}</td>
             </tr>
             <tr>
-              <td style={labelStyle}>皮肤准备</td>
+              <th style={labelStyle}>皮肤准备</th>
               <td style={valueStyle}>{get(data.skinPrep)}</td>
-              <td style={labelStyle}>肠道准备</td>
+              <th style={labelStyle}>肠道准备</th>
               <td style={valueStyle}>{get(data.bowelPrep)}</td>
             </tr>
             <tr>
-              <td style={labelStyle}>手术同意书</td>
+              <th style={labelStyle}>手术同意书</th>
               <td style={valueStyle}>{get(data.surgeryConsent)}</td>
-              <td style={labelStyle}>麻醉同意书</td>
+              <th style={labelStyle}>麻醉同意书</th>
               <td style={valueStyle}>{get(data.anesthesiaConsent)}</td>
             </tr>
             <tr>
-              <td style={labelStyle}>输血同意书</td>
+              <th style={labelStyle}>输血同意书</th>
               <td style={valueStyle}>{get(data.transfusionConsent)}</td>
-              <td style={labelStyle}>&nbsp;</td>
-              <td style={{ ...valueStyle, borderRight: '1px solid #000' }}>&nbsp;</td>
+              <th style={labelStyle}>&nbsp;</th>
+              <td>&nbsp;</td>
             </tr>
           </tbody>
         </table>
@@ -531,26 +432,52 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
           className="no-break-inside"
         >
           <div style={{ minWidth: 260, fontFamily: FONT, fontSize: 12, color: '#000' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '16px' }}>
-              <span>访视医师签名：</span>
-              {visitorSigSrc ? (
-                <Image
-                  src={visitorSigSrc}
-                  alt="访视医师签名"
-                  style={{
-                    maxHeight: 36,
-                    height: 36,
-                    width: 'auto',
-                    objectFit: 'contain',
-                    backgroundColor: 'transparent',
-                    display: 'block',
-                    flexShrink: 0,
-                  }}
-                />
-              ) : null}
+            {/* 签名行 */}
+            <div style={{ display: 'flex', alignItems: 'flex-end', gap: 4 }}>
+              <span className="print-label" style={{ color: '#000', fontWeight: 500, textAlign: 'left' }}>访视医师签名：</span>
+              <div style={{
+                flex: 1,
+                minHeight: 36,
+                borderBottom: '1px solid #000',
+                position: 'relative',
+                paddingBottom: 2,
+                display: 'flex',
+                alignItems: 'flex-end',
+                gap: 6,
+                overflow: 'visible',
+              }}>
+                {data.anesthetist && (
+                  <span style={{ paddingLeft: 4, flexShrink: 0, whiteSpace: 'nowrap' }}>
+                    {data.anesthetist}
+                  </span>
+                )}
+                {visitorSigSrc ? (
+                  <Image
+                    src={visitorSigSrc}
+                    alt="访视医师签名"
+                    style={{
+                      maxHeight: 36,
+                      height: 36,
+                      width: 'auto',
+                      objectFit: 'contain',
+                      backgroundColor: 'transparent',
+                      display: 'block',
+                      flexShrink: 0,
+                      opacity: 0.9,
+                    }}
+                  />
+                ) : null}
+              </div>
             </div>
-            <div style={{ textAlign: 'right', marginTop: 6, fontSize: 12 }}>
-              日期：{formatDate(data.date)}
+            {/* 日期行：左对齐签名标签 */}
+            <div className="print-label-row" style={{ alignItems: 'flex-end', marginTop: 6 }}>
+              <span className="print-label" style={{ color: '#000', fontWeight: 500, visibility: 'hidden' }}>访视医师签名：</span>
+              <div style={{ flex: 1, display: 'flex', alignItems: 'flex-end', gap: 4 }}>
+                <span className="print-label" style={{ color: '#000', fontWeight: 400 }}>日　　期：</span>
+                <span className="print-value" style={{ paddingLeft: 4, borderBottomColor: '#000' }}>
+                  {formatDate(data.date)}
+                </span>
+              </div>
             </div>
           </div>
         </div>

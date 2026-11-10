@@ -117,177 +117,6 @@ export const fileAttachmentArray = customType<{
   },
 });
 
-export const assessmentCodes = pgTable("assessment_codes", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  code: varchar("code", { length: 32 }).notNull().unique(),
-  type: varchar("type", { length: 16 }).notNull().default('single'),
-  batchId: varchar("batch_id", { length: 64 }),
-  patientKey: varchar("patient_key", { length: 64 }),
-  patientName: varchar("patient_name", { length: 100 }),
-  scaleKey: varchar("scale_key", { length: 64 }).notNull(),
-  scaleName: varchar("scale_name", { length: 100 }).notNull(),
-  status: varchar("status", { length: 16 }).notNull().default('active'),
-  expiresAt: customTimestamptz("expires_at", { precision: 3 }).notNull(),
-  usedAt: customTimestamptz("used_at", { precision: 3 }),
-  assessmentId: uuid("assessment_id"),
-  createdByName: varchar("created_by_name", { length: 100 }),
-  remark: text("remark"),
-  // System field: Creation time (auto-filled, do not modify)
-  createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
-  // System field: Creator (auto-filled, do not modify)
-  createdBy: userProfile("_created_by").default(sql`CASE
-    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
-  // System field: Update time (auto-filled, do not modify)
-  updatedAt: customTimestamptz("_updated_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
-  // System field: Updater (auto-filled, do not modify)
-  updatedBy: userProfile("_updated_by").default(sql`CASE
-    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
-}, (table) => [
-  uniqueIndex("assessment_codes_code_key").on(table.code),
-  index("idx_assessment_codes_code").on(table.code),
-  index("idx_assessment_codes_patient_key").on(table.patientKey),
-  index("idx_assessment_codes_batch_id").on(table.batchId),
-  index("idx_assessment_codes_status").on(table.status),
-]);
-
-export const emailTemplates = pgTable("email_templates", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  docType: varchar("doc_type", { length: 50 }).notNull().unique(),
-  docName: varchar("doc_name", { length: 100 }).notNull(),
-  subject: varchar("subject", { length: 500 }).notNull(),
-  bodyHtml: text("body_html").notNull(),
-  isDefault: boolean("is_default").notNull().default(true),
-  // System field: Creation time (auto-filled, do not modify)
-  createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
-  // System field: Creator (auto-filled, do not modify)
-  createdBy: userProfile("_created_by").default(sql`CASE
-    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
-  // System field: Update time (auto-filled, do not modify)
-  updatedAt: customTimestamptz("_updated_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
-  // System field: Updater (auto-filled, do not modify)
-  updatedBy: userProfile("_updated_by").default(sql`CASE
-    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
-}, (table) => [
-  uniqueIndex("email_templates_doc_type_key").on(table.docType),
-]);
-
-export const emailRules = pgTable("email_rules", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  docType: varchar("doc_type", { length: 50 }).notNull().unique(),
-  docName: varchar("doc_name", { length: 100 }).notNull(),
-  enabled: boolean("enabled").notNull().default(false),
-  triggerMode: varchar("trigger_mode", { length: 20 }).notNull().default('manual'),
-  recipientSource: varchar("recipient_source", { length: 30 }).notNull().default('patient_email'),
-  attachPdf: boolean("attach_pdf").notNull().default(true),
-  retryCount: integer("retry_count").notNull().default(3),
-  retryInterval: integer("retry_interval").notNull().default(5),
-  fallbackGuardian: boolean("fallback_guardian").notNull().default(true),
-  // System field: Creation time (auto-filled, do not modify)
-  createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
-  // System field: Creator (auto-filled, do not modify)
-  createdBy: userProfile("_created_by").default(sql`CASE
-    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
-  // System field: Update time (auto-filled, do not modify)
-  updatedAt: customTimestamptz("_updated_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
-  // System field: Updater (auto-filled, do not modify)
-  updatedBy: userProfile("_updated_by").default(sql`CASE
-    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
-}, (table) => [
-  uniqueIndex("email_rules_doc_type_key").on(table.docType),
-]);
-
-export const patientReassignLogs = pgTable("patient_reassign_logs", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  recordId: uuid("record_id").notNull(),
-  docId: varchar("doc_id", { length: 100 }),
-  docName: varchar("doc_name", { length: 200 }),
-  oldPatientKey: varchar("old_patient_key", { length: 64 }).notNull(),
-  newPatientKey: varchar("new_patient_key", { length: 64 }).notNull(),
-  operator: varchar("operator", { length: 100 }),
-  remark: varchar("remark", { length: 500 }),
-  // System field: Creation time (auto-filled, do not modify)
-  createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
-  // System field: Creator (auto-filled, do not modify)
-  createdBy: userProfile("_created_by").default(sql`CASE
-    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
-  // System field: Update time (auto-filled, do not modify)
-  updatedAt: customTimestamptz("_updated_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
-  // System field: Updater (auto-filled, do not modify)
-  updatedBy: userProfile("_updated_by").default(sql`CASE
-    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
-}, (table) => [
-  index("idx_patient_reassign_record").on(table.recordId),
-  index("idx_patient_reassign_old").on(table.oldPatientKey),
-  index("idx_patient_reassign_new").on(table.newPatientKey),
-]);
-
-export const patientMaster = pgTable("patient_master", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  patientKey: varchar("patient_key", { length: 64 }).notNull().unique(),
-  name: varchar("name", { length: 100 }).notNull(),
-  gender: varchar("gender", { length: 20 }),
-  age: varchar("age", { length: 20 }),
-  phone: varchar("phone", { length: 30 }),
-  email: varchar("email", { length: 100 }),
-  idCard: varchar("id_card", { length: 30 }),
-  outpatientNos: text("outpatient_nos").array().notNull().default([]),
-  inpatientNos: text("inpatient_nos").array().notNull().default([]),
-  extra: jsonb("extra"),
-  // System field: Creation time (auto-filled, do not modify)
-  createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
-  // System field: Creator (auto-filled, do not modify)
-  createdBy: userProfile("_created_by").default(sql`CASE
-    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
-  // System field: Update time (auto-filled, do not modify)
-  updatedAt: customTimestamptz("_updated_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
-  // System field: Updater (auto-filled, do not modify)
-  updatedBy: userProfile("_updated_by").default(sql`CASE
-    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
-}, (table) => [
-  uniqueIndex("patient_master_patient_key_key").on(table.patientKey),
-  index("idx_patient_master_name").on(table.name),
-  index("idx_patient_master_phone").on(table.phone),
-  index("idx_patient_master_id_card").on(table.idCard),
-  index("idx_patient_master_outpatient_nos").using("gin", table.outpatientNos),
-  index("idx_patient_master_inpatient_nos").using("gin", table.inpatientNos),
-]);
-
-export const emailSendLogs = pgTable("email_send_logs", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  recipientEmail: varchar("recipient_email", { length: 200 }).notNull(),
-  patientId: uuid("patient_id"),
-  patientName: varchar("patient_name", { length: 100 }),
-  documentType: varchar("document_type", { length: 50 }).notNull(),
-  recordId: uuid("record_id"),
-  recordNo: varchar("record_no", { length: 50 }),
-  subject: varchar("subject", { length: 500 }),
-  status: varchar("status", { length: 20 }).notNull().default('pending'),
-  errorMessage: text("error_message"),
-  messageId: varchar("message_id", { length: 200 }),
-  patientKey: varchar("patient_key", { length: 64 }),
-  trigger: varchar("trigger", { length: 20 }).notNull().default('manual'),
-  retryCount: integer("retry_count").notNull().default(0),
-  ruleId: uuid("rule_id"),
-  templateId: uuid("template_id"),
-  attachments: jsonb("attachments"),
-  // System field: Creation time (auto-filled, do not modify)
-  createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
-  // System field: Creator (auto-filled, do not modify)
-  createdBy: userProfile("_created_by").default(sql`CASE
-    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
-  // System field: Update time (auto-filled, do not modify)
-  updatedAt: customTimestamptz("_updated_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
-  // System field: Updater (auto-filled, do not modify)
-  updatedBy: userProfile("_updated_by").default(sql`CASE
-    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
-}, (table) => [
-  index("idx_email_logs_patient_id").on(table.patientId),
-  index("idx_email_logs_status").on(table.status),
-  index("idx_email_logs_doc_type").on(table.documentType),
-  index("idx_email_logs_patient_key").on(table.patientKey),
-  index("idx_email_logs_trigger").on(table.trigger),
-]);
-
 export const docRecords = pgTable("doc_records", {
   id: uuid("id").primaryKey().defaultRandom(),
   docId: varchar("doc_id", { length: 100 }).notNull(),
@@ -298,12 +127,6 @@ export const docRecords = pgTable("doc_records", {
   doctorName: varchar("doctor_name", { length: 100 }),
   doctorSigned: boolean("doctor_signed").notNull().default(false),
   status: varchar("status", { length: 50 }).notNull().default('draft'),
-  qcStatus: varchar("qc_status", { length: 20 }).notNull().default('pending'),
-  qcComment: text("qc_comment"),
-  qcReviewer: varchar("qc_reviewer", { length: 100 }),
-  qcReviewedAt: customTimestamptz("qc_reviewed_at", { precision: 3 }),
-  patientKey: varchar("patient_key", { length: 64 }),
-  mrNo: varchar("mr_no", { length: 64 }).unique(),
   // System field: Creation time (auto-filled, do not modify)
   createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
   // System field: Creator (auto-filled, do not modify)
@@ -319,9 +142,6 @@ export const docRecords = pgTable("doc_records", {
   index("idx_doc_records_status").on(table.status),
   // Complex index: CREATE INDEX idx_doc_records_created_by ON doc_records USING btree (((_created_by).user_id)),
   index("idx_doc_records_doc_id").on(table.docId),
-  index("idx_doc_records_qc_status").on(table.qcStatus),
-  index("idx_doc_records_patient_key").on(table.patientKey),
-  uniqueIndex("idx_doc_records_mr_no").on(table.mrNo),
 ]);
 
 export const hisConsultations = pgTable("his_consultations", {
@@ -737,7 +557,6 @@ export const hisPatients = pgTable("his_patients", {
   department: varchar("department", { length: 100 }),
   diagnosis: text("diagnosis"),
   birthDate: date("birth_date"),
-  email: varchar("email", { length: 100 }),
   // System field: Creation time (auto-filled, do not modify)
   createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
   // System field: Creator (auto-filled, do not modify)
@@ -1633,15 +1452,11 @@ export const adminSessionsTable = adminSessions;
 export const announcementsTable = announcements;
 export const appSettingsTable = appSettings;
 export const appUsersTable = appUsers;
-export const assessmentCodesTable = assessmentCodes;
 export const assessmentTaskRecordsTable = assessmentTaskRecords;
 export const assessmentTasksTable = assessmentTasks;
 export const assessmentsTable = assessments;
 export const clinicRecordsTable = clinicRecords;
 export const docRecordsTable = docRecords;
-export const emailRulesTable = emailRules;
-export const emailSendLogsTable = emailSendLogs;
-export const emailTemplatesTable = emailTemplates;
 export const hisAdmissionRequestsTable = hisAdmissionRequests;
 export const hisBedsTable = hisBeds;
 export const hisBloodRequestsTable = hisBloodRequests;
@@ -1670,6 +1485,4 @@ export const hisTransfersTable = hisTransfers;
 export const hisVitalSignsTable = hisVitalSigns;
 export const hospitalCertificatesTable = hospitalCertificates;
 export const passwordResetCodesTable = passwordResetCodes;
-export const patientMasterTable = patientMaster;
-export const patientReassignLogsTable = patientReassignLogs;
 export const userSessionsTable = userSessions;

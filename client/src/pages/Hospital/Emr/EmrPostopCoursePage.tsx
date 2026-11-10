@@ -12,7 +12,6 @@ import {
   Edit3,
   Eye,
   Image as ImageIcon,
-  Stamp,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -20,7 +19,6 @@ import { Textarea } from '@client/src/components/ui/textarea';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { printDocument } from './utils/print-utils';
-import hospitalSeal from '@client/src/assets/hospital/hospital-seal-new.gif';
 import { Image } from '@client/src/components/ui/image';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
@@ -88,7 +86,6 @@ export default function EmrPostopCoursePage() {
   const [status, setStatus] = useState<'draft' | 'pending-review' | 'completed'>('draft');
   const [signingDoctor, setSigningDoctor] = useState('');
   const [patient, setPatient] = useEmrPatientSafe();
-  const [showSeal, setShowSeal] = useState(false);
 
   const STORAGE_KEY = 'emr_postop_course';
 
@@ -145,7 +142,6 @@ export default function EmrPostopCoursePage() {
   const buildPrintHtml = (): string => {
     const dateStr = new Date().toLocaleDateString('zh-CN');
     const emblemUrl = new URL(nailongEmblem, window.location.href).href;
-    const sealUrl = new URL(hospitalSeal, window.location.href).href;
     const signImg = signingDoctor
       ? getSignatureByName(signingDoctor, 'doctor')
       : '';
@@ -165,13 +161,12 @@ body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8
 .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 10px 0 24px 0; letter-spacing: 0.15em; }
 .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
 .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; }
-.print-signature-block { margin-top: 40px; padding-top: 16px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; position: relative; padding-right: 10mm; padding-bottom: 30mm; }
-.print-signature-row { display: flex; align-items: flex-end; gap: 8px; position: relative; z-index: 1; }
+.print-signature-block { margin-top: 40px; padding-top: 16px; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; position: relative; padding-right: 10mm; padding-bottom: 30mm; }
+.print-signature-row { display: flex; align-items: flex-end; gap: 10px; position: relative; z-index: 1; }
 .print-signature-label { font-size: 14px; color: #475569; white-space: nowrap; }
-.print-signature-img { min-width: 180px; border-bottom: 1px solid #94a3b8; padding-bottom: 4px; height: 44px; display: flex; justify-content: flex-end; align-items: flex-end; overflow: hidden; }
+.print-signature-img { min-width: 180px; border-bottom: none; padding-bottom: 4px; height: 44px; display: flex; justify-content: flex-end; align-items: flex-end; overflow: hidden; }
 .print-signature-img img { width: 100%; height: 100%; object-fit: contain; }
-.print-signature-value { min-width: 180px; border-bottom: 1px solid #94a3b8; padding-bottom: 4px; font-size: 14px; text-align: right; }
-.print-seal-stamp { position: absolute; right: 0; bottom: 0; width: 50mm; height: 50mm; z-index: 0; opacity: 0.85; pointer-events: none; }
+.print-signature-value { min-width: 180px; border-bottom: none; padding-bottom: 4px; font-size: 14px; text-align: right; }
 * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 img { max-width: 100%; }
 </style></head><body>
@@ -201,7 +196,6 @@ img { max-width: 100%; }
     <div class="print-signature-row">
       <span class="print-signature-label">日期：</span>
       <span class="print-signature-value">${dateStr}</span>
-      ${showSeal ? `<img src="${sealUrl}" class="print-seal-stamp" alt="医院公章" />` : ''}
     </div>
   </div>
 </div>
@@ -270,16 +264,6 @@ img { max-width: 100%; }
               </div>
             </div>
             <div className="flex items-center gap-2">
-              <Button
-                variant={showSeal ? 'default' : 'outline'}
-                onClick={() => setShowSeal(!showSeal)}
-                className={showSeal ? 'bg-red-600 hover:bg-red-700 text-white border-red-600' : 'border-red-300 text-red-600 hover:bg-red-50'}
-                aria-label={showSeal ? '取消盖章' : '加盖院章'}
-              >
-                <Stamp className="w-4 h-4 mr-1" />
-                {showSeal ? '已盖章' : '盖章'}
-              </Button>
-              <div className="w-px h-5 bg-slate-200" />
               <div className="w-56">
                 <PatientSelect
                   value={patient?.id}
@@ -390,22 +374,6 @@ img { max-width: 100%; }
                   }}
                 />
                 <div className="text-sm text-slate-600 mt-2 relative z-10">2024-01-10 11:30</div>
-                {showSeal && (
-                  <Image
-                    src={hospitalSeal}
-                    alt="医院公章"
-                    style={{
-                      position: 'absolute',
-                      right: '-20px',
-                      bottom: '-30px',
-                      width: '50mm',
-                      height: '50mm',
-                      zIndex: 0,
-                      pointerEvents: 'none',
-                      opacity: 0.85,
-                    }}
-                  />
-                )}
               </div>
             </div>
           </div>
@@ -456,13 +424,6 @@ img { max-width: 100%; }
             <div className="print-signature-row print-seal-row">
               <div className="print-signature-label">日期：</div>
               <div className="print-signature-value print-seal-date-value">{printDate}</div>
-              {showSeal && (
-                <Image
-                  src={hospitalSeal}
-                  alt="医院公章"
-                  className="print-seal-stamp"
-                />
-              )}
             </div>
           </div>
         </div>
@@ -574,13 +535,13 @@ img { max-width: 100%; }
             white-space: nowrap !important;
           }
           .print-signature-img {
-            min-width: 180px !important; border-bottom: 1px solid #94a3b8 !important;
+            min-width: 180px !important; border-bottom: none !important;
             padding-bottom: 4px !important; display: flex !important; justify-content: flex-end !important;
             height: 44px !important; align-items: flex-end !important; overflow: hidden !important;
           }
           .print-signature-value {
             min-width: 180px !important;
-            border-bottom: 1px solid #94a3b8 !important;
+            border-bottom: none !important;
             padding-bottom: 4px !important;
             font-size: 14px !important;
             text-align: right !important;
@@ -592,16 +553,6 @@ img { max-width: 100%; }
           .print-seal-date-value {
             position: relative !important;
             z-index: 1 !important;
-          }
-          .print-seal-stamp {
-            position: absolute !important;
-            right: 0 !important;
-            bottom: 0 !important;
-            width: 50mm !important;
-            height: 50mm !important;
-            z-index: 0 !important;
-            pointer-events: none !important;
-            opacity: 1 !important;
           }
           .print-signature-block {
             padding-right: 10mm !important;

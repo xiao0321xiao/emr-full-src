@@ -90,6 +90,7 @@ import type {
   TransferRequest,
   CreateHisOrderRequest,
   CreateHisProgressNoteRequest,
+  UpdateHisProgressNoteRequest,
   CreateHisVitalSignRequest,
   CreateHisNursingRecordRequest,
   CreatePharmacyDispenseRequest,
@@ -1865,6 +1866,26 @@ export class HisService implements OnModuleInit {
       })
       .returning({ id: hisProgressNotes.id });
     return { id: result.id };
+  }
+
+  // 更新病程记录
+  async updateProgressNote(id: string, dto: UpdateHisProgressNoteRequest): Promise<HisProgressNote> {
+    const patch: Record<string, unknown> = {};
+    if (dto.title !== undefined) patch.title = dto.title;
+    if (dto.content !== undefined) patch.content = dto.content;
+    if (dto.doctorName !== undefined) patch.doctorName = dto.doctorName;
+    if (dto.noteTime !== undefined) patch.noteTime = new Date(dto.noteTime);
+    if (Object.keys(patch).length === 0) {
+      throw new BadRequestException('未提供可更新字段');
+    }
+    const [result] = await this.db
+      .update(hisProgressNotes)
+      .set(patch)
+      .where(eq(hisProgressNotes.id, id))
+      .returning();
+    if (!result) throw new NotFoundException('病程记录不存在');
+    const r = result as any;
+    return { ...r, noteTime: toDateStr(r.noteTime) } as HisProgressNote;
   }
 
   // 查询生命体征记录，可按日期过滤

@@ -33,6 +33,7 @@ import { SignatureSelect } from '@client/src/components/SignatureSelect';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { useEmrPatient } from './EmrPatientContext';
 import { printDocument } from './utils/print-utils';
@@ -95,6 +96,7 @@ export default function EmrDailyCoursePage() {
   const [notes, setNotes] = useState<DailyCourseNote[]>([]);
   const [signingDoctor, setSigningDoctor] = useState('');
   const [loadingBackend, setLoadingBackend] = useState(false);
+  const [viewMode, setViewMode] = useState<'a4' | 'timeline'>('a4');
   // 统一编辑器状态（新增 + 编辑共用）
   const [showEditor, setShowEditor] = useState(false);
   const [editingNote, setEditingNote] = useState<DailyCourseNote | null>(null);
@@ -387,22 +389,9 @@ export default function EmrDailyCoursePage() {
 <style>
   @page { size: A4 portrait; margin: 12mm 15mm 15mm 18mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
-  .print-header { position: relative; padding-bottom: 4px; margin-bottom: 14px; border-bottom: 1.5px solid #334155; }
-  .print-hospital-row { display: flex; align-items: center; justify-content: center; gap: 4px; margin-bottom: 4px; }
-  .print-hospital-emblem { width: 67px; height: 67px; border-radius: 50%; object-fit: cover; }
-  .print-hospital-text { text-align: center; display: flex; flex-direction: column; align-items: stretch; min-width: 380px; }
-  .print-hospital-cn { font-family: "SimHei", "微软雅黑", sans-serif; font-size: 22px; font-weight: bold; color: #1a365d; line-height: 1.3; letter-spacing: 2px; text-align: justify; text-align-last: justify; width: 100%; display: block; }
-  .print-hospital-en { font-family: 'Palatino, "Palatino Linotype", Georgia, "Times New Roman", serif'; font-size: 11px; color: #475569; letter-spacing: 0.5px; line-height: 1.3; margin-top: 6px; font-style: italic; font-weight: 500; text-align: center; width: 100%; display: block; }
-  .print-title-main {
-    text-align: center;
-    font-family: "SimHei", "微软雅黑", sans-serif;
-    font-size: 22px;
-    font-weight: bold;
-    color: #1e293b;
-    letter-spacing: 0.15em;
-    margin: 6px 0 8px 0;
-    line-height: 1.3;
-  }
+  ${PRINT_HEADER_CSS}
+  .print-letterhead { position: relative; padding-bottom: 4px; margin-bottom: 14px; border-bottom: 1.5px solid #334155; }
+  .print-title { color: #1e293b; }
   .print-patient-bar {
     display: flex;
     justify-content: space-between;
@@ -432,15 +421,21 @@ export default function EmrDailyCoursePage() {
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   img { max-width: 100%; }
 </style></head><body>
-  <div class="print-header">
-    <div class="print-hospital-row">
-      <img src="${emblemUrl}" class="print-hospital-emblem" alt="院徽" />
-      <div class="print-hospital-text">
-        <div class="print-hospital-cn">${hName}</div>
-        <div class="print-hospital-en">${hEn}</div>
-      </div>
-    </div>
-    <h1 class="print-title-main">日常病程记录</h1>
+  <div class="print-letterhead">
+    ${buildPrintHeaderHtml({
+      emblemUrl,
+      hospitalName: hName,
+      hospitalEn: hEn,
+      title: '日常病程记录',
+      showDivider: false,
+      cnFontSize: 22,
+      enFontSize: 11,
+      titleFontSize: 22,
+      cnLetterSpacing: '2px',
+      enLetterSpacing: '0.5px',
+      titleLetterSpacing: '0.15em',
+      hospitalBlockWidth: 380,
+    })}
     <div class="print-patient-bar">
       <span>姓名：${patient?.name || ''}　性别：${patient?.gender || ''}　年龄：${patient?.age || ''}岁　科别：${patient?.department || ''}　病区：${ward || ''}　床号：${bedNo || ''}</span>
       <span>${patientNoLabel}：${patientNo || ''}　入院日期：${admitDateStr || ''}</span>
@@ -535,6 +530,25 @@ export default function EmrDailyCoursePage() {
               patientType="inpatient"
             />
           </div>
+          <div className="flex items-center bg-slate-100 rounded-md p-0.5 mr-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              className={`h-7 text-xs px-3 rounded ${viewMode === 'a4' ? 'bg-white shadow-sm text-blue-600 font-medium' : 'text-slate-500 hover:text-slate-700'}`}
+              onClick={() => setViewMode('a4')}
+            >
+              A4 视图
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              className={`h-7 text-xs px-3 rounded ${viewMode === 'timeline' ? 'bg-white shadow-sm text-blue-600 font-medium' : 'text-slate-500 hover:text-slate-700'}`}
+              onClick={() => setViewMode('timeline')}
+            >
+              <Clock className="w-3.5 h-3.5 mr-1" />
+              时间线
+            </Button>
+          </div>
           <Button variant="outline" onClick={handlePrint}>
             <Printer className="w-4 h-4 mr-1" />
             打印
@@ -551,6 +565,7 @@ export default function EmrDailyCoursePage() {
       </div>
 
       {/* A4 文档视图：表头 + 内容 */}
+      {viewMode === 'a4' && (
       <EmrA4Container className="print:hidden">
         <EmrDocumentHeader title="日常病程记录" patient={patient} />
         <div className="text-sm text-slate-800" style={{ fontFamily: 'SimSun, 宋体, serif', lineHeight: 1.7 }}>
@@ -597,8 +612,10 @@ export default function EmrDailyCoursePage() {
           )}
         </div>
       </EmrA4Container>
+      )}
 
       {/* 病程时间线（编辑视图） */}
+      {viewMode === 'timeline' && (
       <Card className="print:hidden">
         <CardContent className="py-5">
           <div className="relative max-w-4xl mx-auto">
@@ -649,6 +666,7 @@ export default function EmrDailyCoursePage() {
            </div>
          </CardContent>
        </Card>
+      )}
 
       {/* 编辑器对话框（新增 + 编辑共用） */}
       <Dialog open={showEditor} onOpenChange={(open) => !open && setShowEditor(false)}>

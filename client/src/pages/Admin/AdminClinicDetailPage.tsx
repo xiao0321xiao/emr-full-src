@@ -502,13 +502,16 @@ const AdminClinicDetailPage: React.FC = () => {
     /* 患者信息 */
     .patient-row {
       display: flex;
-      justify-content: space-between;
+      flex-wrap: wrap;
+      justify-content: flex-start;
       align-items: flex-start;
+      gap: 0 1.5em;
       font-size: 10pt;
-      line-height: 1.3;
+      line-height: 1.8;
       padding: 3px 0;
       border-top: 1px solid #2d3748;
       border-bottom: 1px solid #2d3748;
+      word-break: break-all;
     }
     .patient-row.second {
       border-top: none;
@@ -721,7 +724,6 @@ const AdminClinicDetailPage: React.FC = () => {
        }
      .signature-blank {
        height: 28px;
-       border-bottom: 1px solid #2d3748;
        position: relative;
        z-index: 1;
      }
