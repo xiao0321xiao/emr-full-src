@@ -38,7 +38,7 @@ function notifyListeners(patients: Patient[]): void {
 }
 
 /** 将后端 PatientItem 适配为前端 Patient 类型 */
-function adaptPatient(item: { id: string; patientNo: string; name: string; gender?: string; age?: string; phone?: string; email?: string; idCard?: string; address?: string; department?: string; diagnosis?: string; patientType?: string; status?: string; createdAt?: string; outpatientNo?: string; inpatientNo?: string; bedNo?: string; admissionDate?: string }): Patient {
+function adaptPatient(item: { id: string; patientNo: string; name: string; gender?: string; age?: string; phone?: string; idCard?: string; address?: string; department?: string; diagnosis?: string; patientType?: string; status?: string; createdAt?: string; outpatientNo?: string; inpatientNo?: string; bedNo?: string; admissionDate?: string }): Patient {
   return {
     id: item.id,
     patientNo: item.patientNo,
@@ -48,7 +48,6 @@ function adaptPatient(item: { id: string; patientNo: string; name: string; gende
     gender: item.gender || '',
     age: item.age ?? '',
     phone: item.phone || '',
-    email: item.email || '',
     idCard: item.idCard || '',
     address: item.address || '',
     department: item.department || '',
@@ -129,14 +128,13 @@ export async function searchPatients(keyword: string, patientType?: string): Pro
       gender: item.gender || '',
       age: item.age || '',
       phone: item.phone || '',
-      email: (item as { email?: string }).email || '',
       idCard: item.idCard || '',
       address: item.address || '',
-      department: item.department || '',
-      diagnosis: item.diagnosis || '',
+      department: '',
+      diagnosis: '',
       patientType: item.patientType || 'outpatient',
       status: item.status || 'active',
-      createdAt: item.createdAt || '',
+      createdAt: '',
     }));
     return items;
   } catch {
@@ -164,7 +162,6 @@ export async function addPatient(
     gender: data.gender,
     age: data.age != null ? String(data.age) : undefined,
     phone: data.phone,
-    email: (data as { email?: string }).email,
     idCard: data.idCard,
     address: (data as { address?: string }).address,
     department: data.department,

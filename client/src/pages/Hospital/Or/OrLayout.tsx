@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import { useState, useEffect } from 'react';
 import { NavLink, useLocation, Outlet } from 'react-router-dom';
 import '../hospital-tables.css';
-import { EmrPatientProvider } from '../Emr/EmrPatientContext';
 import {
   LayoutDashboard,
   CalendarClock,
@@ -314,7 +313,7 @@ export default function OrLayout() {
             />
           </div>
         </header>
-        <main className="flex-1 overflow-auto p-4"><EmrPatientProvider><Outlet /></EmrPatientProvider></main>
+        <main className="flex-1 overflow-auto p-4"><Outlet /></main>
       </div>
     </div>
   );

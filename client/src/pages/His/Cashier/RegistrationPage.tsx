@@ -14,8 +14,6 @@ import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { Label } from '@client/src/components/ui/label';
 import { Badge } from '@client/src/components/ui/badge';
-import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
-import type { Patient } from '@client/src/data/patients';
 import {
   Select,
   SelectContent,
@@ -63,10 +61,17 @@ const REG_TYPE_FEES: Record<RegType, number> = {
   '急诊号': 30,
 };
 
-const mockData: RegistrationRecord[] = [];
+const mockData: RegistrationRecord[] = [
+  { id: '1', regNo: 'MZ20261104001', patientName: '张三', gender: '男', age: 35, department: '内科', doctor: '李医生', regType: '普通号', fee: 15, status: '已挂号', regTime: '2026-11-04 08:30' },
+  { id: '2', regNo: 'MZ20261104002', patientName: '李四', gender: '女', age: 28, department: '外科', doctor: '王医生', regType: '专家号', fee: 50, status: '已就诊', regTime: '2026-11-04 08:45' },
+  { id: '3', regNo: 'MZ20261104003', patientName: '王五', gender: '男', age: 45, department: '儿科', doctor: '赵医生', regType: '普通号', fee: 15, status: '已挂号', regTime: '2026-11-04 09:00' },
+  { id: '4', regNo: 'MZ20261104004', patientName: '赵六', gender: '女', age: 52, department: '妇产科', doctor: '陈医生', regType: '专家号', fee: 50, status: '已退号', regTime: '2026-11-04 09:15' },
+  { id: '5', regNo: 'MZ20261104005', patientName: '钱七', gender: '男', age: 60, department: '急诊科', doctor: '孙医生', regType: '急诊号', fee: 30, status: '已就诊', regTime: '2026-11-04 09:30' },
+  { id: '6', regNo: 'MZ20261104006', patientName: '周八', gender: '女', age: 22, department: '皮肤科', doctor: '吴医生', regType: '普通号', fee: 15, status: '已挂号', regTime: '2026-11-04 09:45' },
+];
 
 const departments = ['内科', '外科', '儿科', '妇产科', '急诊科', '皮肤科', '眼科', '耳鼻喉科', '口腔科', '精神心理科'];
-const doctors = ['乐可', '乐海', '乐安', '乐平', '乐康', '乐意', '乐清', '乐怡'];
+const doctors = ['李医生', '王医生', '赵医生', '陈医生', '孙医生', '吴医生', '郑医生', '乐医生'];
 
 const statusMap: Record<RegStatus, { label: string; className: string }> = {
   '已挂号': { label: '已挂号', className: 'bg-blue-100 text-blue-700' },
@@ -82,24 +87,12 @@ export default function RegistrationPage() {
   const [dialogOpen, setDialogOpen] = useState(false);
 
   // 表单状态
-  const [patientId, setPatientId] = useState('');
   const [formName, setFormName] = useState('');
   const [formGender, setFormGender] = useState<'男' | '女'>('男');
   const [formAge, setFormAge] = useState('');
   const [formDept, setFormDept] = useState('');
   const [formDoctor, setFormDoctor] = useState('');
   const [formRegType, setFormRegType] = useState<RegType>('普通号');
-
-  const handlePatientSelect = (p: Patient) => {
-    setPatientId(p.id);
-    setFormName(p.name);
-    const g = p.gender === '男' || p.gender === '女' ? p.gender : '男';
-    setFormGender(g as '男' | '女');
-    setFormAge(String(p.age || ''));
-    if (p.department && !formDept) {
-      setFormDept(p.department);
-    }
-  };
 
   const filtered = useMemo(() => {
     return records.filter((r) => {
@@ -114,7 +107,6 @@ export default function RegistrationPage() {
   const totalFee = records.reduce((sum, r) => sum + r.fee, 0);
 
   const resetForm = () => {
-    setPatientId('');
     setFormName('');
     setFormGender('男');
     setFormAge('');
@@ -124,8 +116,8 @@ export default function RegistrationPage() {
   };
 
   const handleSubmit = () => {
-    if (!patientId || !formName.trim()) {
-      toast.error('请选择患者');
+    if (!formName.trim()) {
+      toast.error('请输入患者姓名');
       return;
     }
     if (!formDept) {
@@ -354,32 +346,37 @@ export default function RegistrationPage() {
             <DialogTitle>新建挂号</DialogTitle>
           </DialogHeader>
           <div className="grid grid-cols-2 gap-4 py-2">
-            <div className="col-span-2 space-y-2">
-              <Label>选择患者 *</Label>
-              <PatientSelect
-                patientType="all"
-                value={patientId}
-                onChange={handlePatientSelect}
-                placeholder="搜索姓名/住院号/门诊号选择患者"
-                allowCreate={true}
+            <div className="space-y-2">
+              <Label htmlFor="reg-name">患者姓名 *</Label>
+              <Input
+                id="reg-name"
+                value={formName}
+                onChange={(e) => setFormName(e.target.value)}
+                placeholder="请输入姓名"
               />
             </div>
-            {patientId && (
-              <>
-                <div className="space-y-2">
-                  <Label>性别</Label>
-                  <div className="px-3 py-2 bg-slate-50 rounded-md text-sm text-slate-700">
-                    {formGender || '-'}
-                  </div>
-                </div>
-                <div className="space-y-2">
-                  <Label>年龄</Label>
-                  <div className="px-3 py-2 bg-slate-50 rounded-md text-sm text-slate-700">
-                    {formAge ? `${formAge} 岁` : '-'}
-                  </div>
-                </div>
-              </>
-            )}
+            <div className="space-y-2">
+              <Label htmlFor="reg-gender">性别</Label>
+              <Select value={formGender} onValueChange={(v) => setFormGender(v as '男' | '女')}>
+                <SelectTrigger id="reg-gender">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="男">男</SelectItem>
+                  <SelectItem value="女">女</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="reg-age">年龄</Label>
+              <Input
+                id="reg-age"
+                type="number"
+                value={formAge}
+                onChange={(e) => setFormAge(e.target.value)}
+                placeholder="请输入年龄"
+              />
+            </div>
             <div className="space-y-2">
               <Label htmlFor="reg-type">号别</Label>
               <Select value={formRegType} onValueChange={(v) => setFormRegType(v as RegType)}>

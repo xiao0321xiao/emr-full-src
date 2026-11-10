@@ -412,7 +412,7 @@ const AdminTasksPage: React.FC = () => {
             <Button
               onClick={() => navigate('/admin/dashboard')}
               variant="outline"
-              className="h-9 whitespace-nowrap"
+              className="h-9"
             >
               <BarChart3 className="w-4 h-4 mr-1" />
               <span className="hidden md:inline">数据看板</span>
@@ -420,7 +420,7 @@ const AdminTasksPage: React.FC = () => {
             <Button
               onClick={() => navigate('/admin/records')}
               variant="outline"
-              className="h-9 whitespace-nowrap"
+              className="h-9"
             >
               <FileText className="w-4 h-4 mr-1" />
               <span className="hidden md:inline">测评记录</span>
@@ -428,7 +428,7 @@ const AdminTasksPage: React.FC = () => {
             <Button
               onClick={() => navigate('/admin/announcements')}
               variant="outline"
-              className="h-9 whitespace-nowrap"
+              className="h-9"
             >
               <Megaphone className="w-4 h-4 mr-1" />
               <span className="hidden md:inline">公告管理</span>
@@ -436,7 +436,7 @@ const AdminTasksPage: React.FC = () => {
             {viewMode === 'list' && (
               <Button
                 onClick={handleOpenCreate}
-                className="h-9 bg-[#3182ce] hover:bg-[#2c5282] whitespace-nowrap"
+                className="h-9 bg-[#3182ce] hover:bg-[#2c5282]"
               >
                 <Plus className="w-4 h-4 mr-1" />
                 新建任务

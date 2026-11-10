@@ -27,11 +27,9 @@ import {
   findInventoryItemByName,
   type PharmacyOrder,
 } from '@client/src/utils/pharmacy-data';
-import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
-import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
-import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 
 interface DispenseDrug {
   id: string;
@@ -44,7 +42,8 @@ interface DispenseDrug {
 
 const WINDOWS = ['1号窗口', '2号窗口', '3号窗口', '4号窗口'];
 
-
+const HOSPITAL_NAME = '奶龙国第一人民医院';
+const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
 
 export default function DispensePage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
@@ -169,11 +168,11 @@ export default function DispensePage() {
 
   const buildPrintHtml = (): string => {
     if (!currentOrder) return '';
-    const hName = hospitalName || HOSPITAL_CN_NAME;
-    const hEn = hospitalEnName || HOSPITAL_EN_NAME;
+    const hName = hospitalName || HOSPITAL_NAME;
+    const hEn = hospitalEnName || HOSPITAL_EN;
     const emblemUrl = typeof window !== 'undefined'
-      ? new URL(hospitalEmblem, window.location.href).href
-      : hospitalEmblem;
+      ? new URL(nailongEmblem, window.location.href).href
+      : nailongEmblem;
 
     const pharmacistSig = getSignatureByName(currentPharmacist || currentOrder.pharmacistName || '', 'doctor');
     const checkerSig = getSignatureByName(currentOrder.pharmacistName || '', 'doctor');
@@ -201,9 +200,13 @@ export default function DispensePage() {
 <html><head><meta charset="utf-8">
 <title>发药核对单</title>
 <style>
-  @page { size: A4 portrait; margin: 0; }
+  @page { size: A4 portrait; margin: 15mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
-  ${PRINT_HEADER_CSS}
+  .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; margin-bottom: 20px; border-bottom: 2px solid #334155; }
+  .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
+  .print-logo { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
+  .print-hospital-name { font-size: 26px; font-weight: bold; color: #1a365d; line-height: 1.2; }
+  .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.22em; margin-top: 2px; font-family: Georgia, serif; }
   .print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
   .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 10px 0 24px 0; letter-spacing: 0.2em; }
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
@@ -221,18 +224,20 @@ export default function DispensePage() {
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   img { max-width: 100%; }
 </style></head><body>
-  ${buildPrintHeaderHtml({
-    emblemUrl,
-    hospitalName: hName,
-    hospitalEn: hEn,
-    title: '发药核对单',
-    showDivider: true,
-    dividerWidth: '2px',
-    rightContentHtml: `
+  <div class="print-header">
+    <div class="print-logo-wrap">
+      <img src="${emblemUrl}" class="print-logo" alt="院徽" />
+      <div>
+        <div class="print-hospital-name">${hName}</div>
+        <div class="print-hospital-en">${hEn}</div>
+      </div>
+    </div>
+    <div class="print-patient-info">
       <div>处方号：${currentOrder.prescriptionNo}</div>
       <div>发药窗口：${currentOrder.window}号窗口</div>
-    `,
-  })}
+    </div>
+  </div>
+  <h1 class="print-title">发药核对单</h1>
   <div class="print-body">
     <div class="print-section">
       <div class="print-section-title">处方信息</div>

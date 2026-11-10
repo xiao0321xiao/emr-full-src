@@ -114,7 +114,7 @@ export default function SecurityPage() {
       title: '操作日志',
       desc: '查看近期登录及敏感操作记录',
       actionText: '查看日志',
-      onClick: () => navigate('/his/platform/audit-log'),
+      onClick: () => navigate('/hospital/his/audit-log'),
       color: 'text-purple-600 bg-purple-50',
     },
   ];
@@ -188,7 +188,7 @@ export default function SecurityPage() {
               <Clock className="w-4 h-4 text-blue-600" />
               近期操作记录
             </CardTitle>
-            <Button variant="ghost" size="sm" onClick={() => navigate('/his/platform/audit-log')}>
+            <Button variant="ghost" size="sm" onClick={() => navigate('/hospital/his/audit-log')}>
               查看全部
               <ChevronRight className="w-4 h-4 ml-1" />
             </Button>

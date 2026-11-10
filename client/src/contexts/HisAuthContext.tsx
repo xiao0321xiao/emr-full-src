@@ -2,7 +2,6 @@ import { createContext, useContext, useState, useEffect, useCallback, type React
 import { useNavigate, useLocation } from 'react-router-dom';
 import type { HisUser } from '@shared/api.interface';
 import * as hisApi from '@client/src/api/his';
-import { migrateLegacyDocData } from '@client/src/utils/doc-storage';
 
 interface HisAuthContextValue {
   user: HisUser | null;
@@ -19,13 +18,12 @@ const USER_KEY = 'his_user';
 const DATA_VERSION_KEY = 'his_data_version';
 const CURRENT_DATA_VERSION = '2';
 
-// 版本升级时需要清理的 key（不含用户产生的业务数据，只清缓存/字典/状态类）
-// 注意：his_outpatient_records 和 his_admission_certificates 是用户数据，不随版本清理
-// 它们会由 migrateLegacyDocData 迁移到文书中心统一格式，旧 key 保留作备份
-const HIS_CACHE_KEYS = [
+const HIS_DATA_KEYS = [
+  'his_outpatient_records',
   'his_clinic_queue',
   'his_current_dept',
   'his_managed_patients',
+  'his_admission_certificates',
   'his_inpatient_orders',
   'his_emergency_patients',
   'his_audit_logs',
@@ -43,14 +41,7 @@ const HIS_CACHE_KEYS = [
 ];
 
 function clearHisBusinessData(): void {
-  // 【修复】先执行数据迁移，把旧格式用户数据迁到文书中心
-  // 迁移完成后再清理纯缓存类 key，用户数据 key 保留不删
-  try {
-    migrateLegacyDocData();
-  } catch {
-    // 迁移失败不阻断版本升级流程
-  }
-  for (const key of HIS_CACHE_KEYS) {
+  for (const key of HIS_DATA_KEYS) {
     localStorage.removeItem(key);
   }
   localStorage.setItem(DATA_VERSION_KEY, CURRENT_DATA_VERSION);
@@ -66,14 +57,6 @@ export function HisAuthProvider({ children }: { children: ReactNode }) {
       const savedVersion = localStorage.getItem(DATA_VERSION_KEY);
       if (savedVersion !== CURRENT_DATA_VERSION) {
         clearHisBusinessData();
-      } else {
-        // 版本一致时也尝试迁移（兼容从未触发过版本升级的用户）
-        // migrateLegacyDocData 内部有幂等标记，重复调用安全
-        try {
-          migrateLegacyDocData();
-        } catch {
-          // ignore
-        }
       }
       const savedToken = localStorage.getItem(TOKEN_KEY);
       const savedUser = localStorage.getItem(USER_KEY);

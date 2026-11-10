@@ -70,7 +70,6 @@ export function usePatients() {
         gender: data.gender || '',
         age: data.age ?? 0,
         phone: data.phone || '',
-        email: (data as { email?: string }).email || '',
         idCard: data.idCard || '',
         address: data.address || '',
         department: data.department || '',

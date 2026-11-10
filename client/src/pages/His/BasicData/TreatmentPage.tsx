@@ -42,7 +42,7 @@ function buildInitialItems(): TreatmentRow[] {
     name: e.name,
     category: e.category,
     unit: e.unit || '次',
-    price: typeof e.price === 'number' ? e.price : 0,
+    price: e.price,
     duration: e.type === 'lab' ? '10分钟' : '15分钟',
     department: e.category,
     status: 'on' as const,
@@ -256,7 +256,7 @@ export default function TreatmentPage() {
                     </TableCell>
                     <TableCell className="text-slate-600">{item.unit}</TableCell>
                     <TableCell className="text-slate-700 font-medium">
-                      ¥{(typeof item.price === 'number' ? item.price : 0).toFixed(2)}
+                      ¥{item.price.toFixed(2)}
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-1.5 text-slate-600">

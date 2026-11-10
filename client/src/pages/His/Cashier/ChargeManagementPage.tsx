@@ -36,16 +36,7 @@ import {
   TableHead,
   TableCell,
 } from '@client/src/components/ui/table';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from '@client/src/components/ui/dialog';
 import { toast } from 'sonner';
-import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
-import type { Patient } from '@client/src/data/patients';
 
 interface ChargeItem {
   id: string;
@@ -80,7 +71,13 @@ const chargeItems: ChargeItem[] = [
   { id: '8', code: 'XM008', name: '输液费', category: '治疗费', price: 20, unit: '次', status: '启用' },
 ];
 
-const chargeRecords: ChargeRecord[] = [];
+const chargeRecords: ChargeRecord[] = [
+  { id: '1', receiptNo: 'SF20261104001', patientName: '张三', itemName: '普通门诊挂号费', amount: 15, payMethod: '微信', chargeTime: '2026-11-04 08:30:15', cashier: '收费员A', status: '已收费' },
+  { id: '2', receiptNo: 'SF20261104002', patientName: '李四', itemName: '胸部CT + 血常规', amount: 345, payMethod: '支付宝', chargeTime: '2026-11-04 09:15:22', cashier: '收费员A', status: '已收费' },
+  { id: '3', receiptNo: 'SF20261104003', patientName: '王五', itemName: '专家门诊挂号费', amount: 50, payMethod: '现金', chargeTime: '2026-11-04 09:45:10', cashier: '收费员B', status: '已收费' },
+  { id: '4', receiptNo: 'SF20261104004', patientName: '赵六', itemName: '急诊挂号费', amount: 30, payMethod: '医保', chargeTime: '2026-11-04 10:20:33', cashier: '收费员B', status: '已退费' },
+  { id: '5', receiptNo: 'SF20261104005', patientName: '钱七', itemName: '输液费 + 药品', amount: 128.5, payMethod: '微信', chargeTime: '2026-11-04 11:00:45', cashier: '收费员A', status: '已收费' },
+];
 
 const dailySummary = {
   totalAmount: 8562.5,
@@ -100,13 +97,6 @@ export default function ChargeManagementPage() {
   const [itemCategory, setItemCategory] = useState('全部');
   const [recordSearch, setRecordSearch] = useState('');
   const [dateFilter, setDateFilter] = useState('');
-  const [patientId, setPatientId] = useState('');
-  const [patientName, setPatientName] = useState('');
-
-  const handlePatientSelect = (p: Patient) => {
-    setPatientId(p.id);
-    setPatientName(p.name);
-  };
 
   const filteredItems = useMemo(() => {
     return chargeItems.filter((i) => {
@@ -118,35 +108,13 @@ export default function ChargeManagementPage() {
 
   const filteredRecords = useMemo(() => {
     return chargeRecords.filter((r) => {
-      if (recordSearch && !r.receiptNo.includes(recordSearch)) return false;
-      if (patientId && r.patientName !== patientName) return false;
+      if (recordSearch && !r.patientName.includes(recordSearch) && !r.receiptNo.includes(recordSearch)) return false;
       return true;
     });
-  }, [recordSearch, patientId, patientName]);
+  }, [recordSearch]);
 
   const handleExportDaily = () => {
     toast.success('日结报表已导出');
-  };
-
-  const [addItemOpen, setAddItemOpen] = useState(false);
-  const [newItemName, setNewItemName] = useState('');
-  const [newItemCode, setNewItemCode] = useState('');
-  const [newItemPrice, setNewItemPrice] = useState('');
-  const [newItemUnit, setNewItemUnit] = useState('次');
-  const [newItemCategory, setNewItemCategory] = useState('检查费');
-
-  const handleAddItem = () => {
-    if (!newItemName || !newItemCode) {
-      toast.error('请填写项目名称和项目编码');
-      return;
-    }
-    toast.success('收费项目已添加');
-    setAddItemOpen(false);
-    setNewItemName('');
-    setNewItemCode('');
-    setNewItemPrice('');
-    setNewItemUnit('次');
-    setNewItemCategory('检查费');
   };
 
   return (
@@ -163,7 +131,7 @@ export default function ChargeManagementPage() {
             <Download className="w-4 h-4 mr-2" />
             日结报表
           </Button>
-          <Button onClick={() => setAddItemOpen(true)}>
+          <Button>
             <Plus className="w-4 h-4 mr-2" />
             新增收费项目
           </Button>
@@ -223,25 +191,16 @@ export default function ChargeManagementPage() {
             <TabsContent value="records" className="p-4 pt-0">
               <div className="flex flex-wrap items-end gap-3 mb-4 mt-4">
                 <div className="space-y-1.5 flex-1 min-w-[200px] max-w-[280px]">
-                  <Label className="text-xs">收据号搜索</Label>
+                  <Label className="text-xs">搜索</Label>
                   <div className="relative">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                     <Input
                       value={recordSearch}
                       onChange={(e) => setRecordSearch(e.target.value)}
-                      placeholder="输入收据号"
+                      placeholder="收据号/患者姓名"
                       className="pl-9"
                     />
                   </div>
-                </div>
-                <div className="space-y-1.5 flex-1 min-w-[220px] max-w-[320px]">
-                  <Label className="text-xs">患者</Label>
-                  <PatientSelect
-                    patientType="all"
-                    value={patientId}
-                    onChange={handlePatientSelect}
-                    placeholder="搜索患者姓名/住院号/门诊号"
-                  />
                 </div>
                 <div className="space-y-1.5 w-[180px]">
                   <Label className="text-xs">日期</Label>
@@ -377,77 +336,6 @@ export default function ChargeManagementPage() {
           </Tabs>
         </CardContent>
       </Card>
-
-      <Dialog open={addItemOpen} onOpenChange={setAddItemOpen}>
-        <DialogContent className="sm:max-w-[480px]">
-          <DialogHeader>
-            <DialogTitle>新增收费项目</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4 py-2">
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label className="text-xs">项目名称 <span className="text-red-500">*</span></Label>
-                <Input
-                  value={newItemName}
-                  onChange={(e) => setNewItemName(e.target.value)}
-                  placeholder="请输入项目名称"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-xs">项目编码 <span className="text-red-500">*</span></Label>
-                <Input
-                  value={newItemCode}
-                  onChange={(e) => setNewItemCode(e.target.value)}
-                  placeholder="如 XM009"
-                />
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label className="text-xs">价格（元）</Label>
-                <Input
-                  type="number"
-                  value={newItemPrice}
-                  onChange={(e) => setNewItemPrice(e.target.value)}
-                  placeholder="0.00"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-xs">计价单位</Label>
-                <Select value={newItemUnit} onValueChange={setNewItemUnit}>
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="次">次</SelectItem>
-                    <SelectItem value="天">天</SelectItem>
-                    <SelectItem value="小时">小时</SelectItem>
-                    <SelectItem value="项">项</SelectItem>
-                    <SelectItem value="盒">盒</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-xs">费用类别</Label>
-              <Select value={newItemCategory} onValueChange={setNewItemCategory}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {categories.filter((c) => c !== '全部').map((c) => (
-                    <SelectItem key={c} value={c}>{c}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setAddItemOpen(false)}>取消</Button>
-            <Button onClick={handleAddItem}>确认添加</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }

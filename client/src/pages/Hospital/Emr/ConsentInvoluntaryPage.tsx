@@ -1,4 +1,5 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
+import { formatPatientLine, getPatientNoLabel } from '@client/src/utils/patient-info';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
@@ -6,14 +7,18 @@ import {
   Save,
   Printer,
   Send,
+  User,
   ArrowLeft,
+  AlertTriangle,
   CheckCircle,
   Stethoscope,
   Image as ImageIcon,
-  User,
+  FileText,
 } from 'lucide-react';
+import { Card, CardContent } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
+import { Textarea } from '@client/src/components/ui/textarea';
 import { Checkbox } from '@client/src/components/ui/checkbox';
 import { Switch } from '@client/src/components/ui/switch';
 import { Label } from '@client/src/components/ui/label';
@@ -29,25 +34,12 @@ import {
   RadioGroupItem,
 } from '@client/src/components/ui/radio-group';
 import SignatureSelect from '@client/src/components/SignatureSelect';
-import PatientSearchBar from '@client/src/components/PatientSearchBar';
-import type { PatientInfo } from '@client/src/services/patient-service';
-
-import { DocHeader } from '@client/src/components/print/DocHeader';
+import PatientSelect from '@client/src/components/PatientSelect';
+import { Image } from '@client/src/components/ui/image';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
-import {
-  printFromDom,
-  exportImageFromDom,
-} from '@client/src/utils/print-pipeline';
-import { getPatientNoLabel } from '@client/src/utils/patient-info';
-import { isMockName } from '@client/src/utils/patient-sanitize';
-import {
-  BilingualTitle,
-  buildBilingualTitleHtml,
-  buildSectionTitleCnHtml,
-  EMR_SECTION_TITLE_CSS,
-  SECTION_EN_MAP,
-} from './utils/section-titles';
+import { type Patient } from '@client/src/data/patients';
 import SearchableSelect from '@client/src/components/SearchableSelect';
 import { getIcd10Entries, type IcdEntry } from '@client/src/data/icd-search';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
@@ -59,11 +51,7 @@ import {
   formatDateChinese,
   exportXiangyaImage,
 } from '@client/src/utils/xiangya-print';
-import { Image } from '@client/src/components/ui/image';
-import '@client/src/components/a4-stacking.css';
-import ConsentPageHeader from '@client/src/components/consent/ConsentPageHeader';
-import A4Stack from '@client/src/components/A4Stack';
-import RichTextEditor from '@client/src/components/rich-text-editor/RichTextEditor';
+import { printDocument } from './utils/print-utils';
 
 const FULL_WIDTH_SPACES = '\u3000\u3000\u3000\u3000\u3000';
 
@@ -106,15 +94,6 @@ function formatDiagnosisStr(items: DiagnosisOption[]): string {
   return items.map((it: DiagnosisOption, i: number) => `${i + 1}. ${it.name}`).join('\n');
 }
 
-function plainTextToHtml(text: string): string {
-  if (!text) return '<p><br></p>';
-  return text.split('\n').map((line: string) => `<p>${line || '&nbsp;'}</p>`).join('');
-}
-
-function isHtml(text: string): boolean {
-  return /^<p[> ]/i.test(text?.trim() || '');
-}
-
 export default function ConsentInvoluntaryPage() {
   const navigate = useNavigate();
   const { hospitalName, hospitalEnName } = useHospitalName();
@@ -155,74 +134,37 @@ export default function ConsentInvoluntaryPage() {
   const allDiagnosisOptions: DiagnosisOption[] = getIcd10Entries().map(
     (entry: IcdEntry) => ({ key: entry.key, name: entry.name, code: entry.code })
   );
-  const printContentRef = useRef<HTMLDivElement>(null);
 
   // 初始化日期
   useEffect(() => {
     setNoticeDate(new Date().toLocaleString('zh-CN', { hour12: false }));
   }, [selectedPatientId]);
 
-  // localStorage 持久化（仅在有有效患者数据时加载，否则保留默认患者）
+  // localStorage 持久化
   useEffect(() => {
     if (typeof window === 'undefined') return;
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
         const data = JSON.parse(saved);
-        // 旧 mock 数据清洗：命中黑名单时跳过患者字段加载
-        if (data && isMockName(data.patientName)) {
-          // 仍然加载非患者字段
-          if (data.diagnosisText !== undefined) {
-            setDiagnosisText(data.diagnosisText);
-            setDiagnosisItems(parseDiagnosisItems(data.diagnosisText));
-          }
-          if (Array.isArray(data.selectedBases)) setSelectedBases(data.selectedBases);
-          if (data.customBasisDetail !== undefined) {
-            setCustomBasisDetail(isHtml(data.customBasisDetail) ? data.customBasisDetail : plainTextToHtml(data.customBasisDetail));
-          }
-          if (data.medicalOpinion !== undefined) {
-            setMedicalOpinion(isHtml(data.medicalOpinion) ? data.medicalOpinion : plainTextToHtml(data.medicalOpinion));
-          }
-          if (data.guardianName !== undefined) setGuardianName(data.guardianName);
-          if (data.guardianRelation !== undefined) setGuardianRelation(data.guardianRelation);
-          if (data.guardianSignDate !== undefined) setGuardianSignDate(data.guardianSignDate);
-          if (data.guardianPhone !== undefined) setGuardianPhone(data.guardianPhone);
-          if (data.referralUnit !== undefined) setReferralUnit(data.referralUnit);
-          if (data.referralPerson !== undefined) setReferralPerson(data.referralPerson);
-          if (data.patientOpinion) setPatientOpinion(data.patientOpinion);
-          if (data.guardianOpinion) setGuardianOpinion(data.guardianOpinion);
-          if (data.patientSignature !== undefined) setPatientSignature(data.patientSignature);
-          if (data.patientSigUrl !== undefined) setPatientSigUrl(data.patientSigUrl);
-          if (data.guardianSignature !== undefined) setGuardianSignature(data.guardianSignature);
-          if (data.guardianSigUrl !== undefined) setGuardianSigUrl(data.guardianSigUrl);
-          if (data.doctorName) setDoctorName(data.doctorName);
-          if (data.doctorSigned !== undefined) setDoctorSigned(data.doctorSigned);
-          return;
-        }
-        // 仅当保存的数据中包含有效患者 ID 时才加载，避免空数据覆盖默认患者
-        if (!data.selectedPatientId) return;
-        setSelectedPatientId(data.selectedPatientId);
-        if (data.patientName !== undefined) setPatientName(data.patientName);
+        if (data.selectedPatientId) setSelectedPatientId(data.selectedPatientId);
+        if (data.patientName) setPatientName(data.patientName);
         if (data.patientGender) setPatientGender(data.patientGender);
         if (data.patientAge !== undefined) setPatientAge(data.patientAge);
-        if (data.department !== undefined) setDepartment(data.department);
+        if (data.department) setDepartment(data.department);
         if (data.bedNo !== undefined) setBedNo(data.bedNo);
-        if (data.patientNo !== undefined) setPatientNo(data.patientNo);
+        if (data.patientNo) setPatientNo(data.patientNo);
         if (data.diagnosisText !== undefined) {
           setDiagnosisText(data.diagnosisText);
           setDiagnosisItems(parseDiagnosisItems(data.diagnosisText));
         }
         if (Array.isArray(data.selectedBases)) setSelectedBases(data.selectedBases);
-        if (data.customBasisDetail !== undefined) {
-          setCustomBasisDetail(isHtml(data.customBasisDetail) ? data.customBasisDetail : plainTextToHtml(data.customBasisDetail));
-        }
-        if (data.medicalOpinion !== undefined) {
-          setMedicalOpinion(isHtml(data.medicalOpinion) ? data.medicalOpinion : plainTextToHtml(data.medicalOpinion));
-        }
+        if (data.customBasisDetail !== undefined) setCustomBasisDetail(data.customBasisDetail);
+        if (data.medicalOpinion !== undefined) setMedicalOpinion(data.medicalOpinion);
         if (data.guardianName !== undefined) setGuardianName(data.guardianName);
-        if (data.guardianRelation !== undefined) setGuardianRelation(data.guardianRelation);
-        if (data.guardianSignDate !== undefined) setGuardianSignDate(data.guardianSignDate);
-        if (data.guardianPhone !== undefined) setGuardianPhone(data.guardianPhone);
+      if (data.guardianRelation !== undefined) setGuardianRelation(data.guardianRelation);
+      if (data.guardianSignDate !== undefined) setGuardianSignDate(data.guardianSignDate);
+      if (data.guardianPhone !== undefined) setGuardianPhone(data.guardianPhone);
         if (data.referralUnit !== undefined) setReferralUnit(data.referralUnit);
         if (data.referralPerson !== undefined) setReferralPerson(data.referralPerson);
         if (data.patientOpinion) setPatientOpinion(data.patientOpinion);
@@ -240,45 +182,50 @@ export default function ConsentInvoluntaryPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // PatientSearchBar 回显用
-  const patientInfo: PatientInfo | null = patientName ? {
-    id: selectedPatientId || '',
-    name: patientName,
-    gender: patientGender || '',
-    age: patientAge ? `${patientAge} 岁` : '',
-    type: patientNo ? 'inpatient' : 'outpatient',
-    inpatientNo: patientNo,
-    department,
-    bedNo,
-    diagnosis: diagnosisText,
-  } : null;
-
-  const handlePatientSelect = (p: PatientInfo) => {
-    setSelectedPatientId(p.id);
-    if (!patientName) setPatientName(p.name);
-    if (!patientGender) setPatientGender((p.gender as '男' | '女' | '其他') || '男');
-    if (!patientAge && p.age) setPatientAge(p.age.replace(' 岁', ''));
-    if (!department && (p.department || p.clinicDept)) {
-      setDepartment(p.department || p.clinicDept || '');
+  const handlePatientChange = (patient: Patient | null) => {
+    if (!patient) {
+      setSelectedPatientId('');
+      setPatientName('');
+      setPatientGender('男');
+      setPatientAge('');
+      setDepartment('');
+      setBedNo('');
+      setPatientNo('');
+      setDiagnosisText('');
+      setDiagnosisItems([]);
+      return;
     }
-    if (!bedNo && p.bedNo) setBedNo(p.bedNo);
-    if (!patientNo && (p.inpatientNo || p.outpatientNo)) {
-      setPatientNo(p.inpatientNo || p.outpatientNo || '');
-    }
-    if (!diagnosisText && p.diagnosis) {
-      setDiagnosisText(p.diagnosis);
-      setDiagnosisItems(parseDiagnosisItems(p.diagnosis));
-    }
+    setSelectedPatientId(patient.id);
+    setPatientName(patient.name);
+    setPatientGender((patient.gender as '男' | '女' | '其他') || '男');
+    setPatientAge(String(patient.age));
+    setDepartment(patient.department);
+    setBedNo(patient.bedNo);
+    setPatientNo(patient.patientNo);
+    setDiagnosisText(patient.diagnosis);
+    setDiagnosisItems(parseDiagnosisItems(patient.diagnosis));
+    setSelectedBases(['other-danger']);
+    setCustomBasisDetail('');
+    setMedicalOpinion('');
+    setGuardianName('');
+    setGuardianRelation('');
+    setGuardianPhone('');
+    setReferralUnit('');
+    setReferralPerson('');
+    setPatientOpinion('disagree');
+    setGuardianOpinion('agree');
+     setPatientSignature('');
+     setPatientSigUrl('');
+     setGuardianSignature('');
+     setGuardianSigUrl('');
+    setDoctorName('乐可');
+    setDoctorSigned(false);
   };
 
   const handleExportImage = () => {
-    if (!printContentRef.current) {
-      toast.error('导出失败：内容未就绪');
-      return;
-    }
-    exportImageFromDom(printContentRef.current, '非自愿住院知情同意书').catch(() => {
-      // toast already shown
-    });
+    exportXiangyaImage(buildPrintHtml(), '非自愿住院知情同意书')
+      .then(() => toast.success('导出图片成功'))
+      .catch(() => toast.error('导出图片失败'));
   };
 
   const handleExportTemplate = () => {
@@ -302,15 +249,11 @@ export default function ConsentInvoluntaryPage() {
     };
     exportXiangyaImage(buildPrintHtml(emptyData), '非自愿住院知情同意书-模板')
       .then(() => toast.success('模板导出成功'))
-      .catch((err: unknown) => {
-        const msg = err instanceof Error ? err.message : String(err);
-        toast.error('模板导出失败：' + (msg || '未知错误'));
-      });
+      .catch(() => toast.error('导出失败'));
   };
 
   const handlePrint = () => {
-    if (!printContentRef.current) return;
-    printFromDom(printContentRef.current, '非自愿住院知情同意书');
+    printDocument(buildPrintHtml(), '非自愿住院治疗通知书');
   };
 
   interface InvoluntaryPrintData {
@@ -365,15 +308,12 @@ export default function ConsentInvoluntaryPage() {
 
     const extraStyles = `
       .xy-legal-notice {
-        border: 1px solid #1a202c;
-        padding: 6px 8px;
-        background: transparent;
+        border: 1px solid #999;
+        padding: 12px 14px;
+        background: #f5f5f5;
         margin: 12px 0;
         font-family: 'SimSun', '宋体', serif;
         line-height: 1.8;
-        font-size: 10.5pt;
-        box-sizing: border-box;
-        white-space: pre-wrap;
       }
       .xy-legal-notice p { margin: 4px 0; }
       .xy-seal-wrap {
@@ -407,10 +347,7 @@ export default function ConsentInvoluntaryPage() {
     `;
 
     const body = `
-      ${xiangyaHeaderHtml(hospitalName, hospitalEnName, '', '')}
-      <div style="border-bottom: 1.5px solid #000; margin: 4px 0 12px 0;"></div>
-      ${buildBilingualTitleHtml('非自愿住院通知书', SECTION_EN_MAP['非自愿住院通知书'] || 'INVOLUNTARY HOSPITALIZATION NOTICE', 1)}
-      <div style="border-bottom: 2px solid #1a365d; margin-bottom: 12px;"></div>
+      ${xiangyaHeaderHtml(hospitalName, hospitalEnName, '非自愿住院治疗通知书', 'INVOLUNTARY HOSPITALIZATION NOTICE')}
       ${xiangyaPatientInfoHtml({
         name: d.patientName,
         gender: d.patientGender,
@@ -421,45 +358,45 @@ export default function ConsentInvoluntaryPage() {
         bedNo: d.bedNo,
       })}
 
-      ${buildSectionTitleCnHtml('诊断', 2)}
+      <div class="xy-section-title">诊断</div>
       <div style="white-space:pre-wrap;font-family:'SimSun','宋体',serif;line-height:1.9;">${diagnosisStr || d.diagnosisText || '—'}</div>
 
-      ${buildSectionTitleCnHtml('非自愿住院依据', 2)}
-      <div style="font-family:'SimSun','宋体',serif;line-height:1.9;">${baseLabels || '—'}${d.customBasisDetail ? `<div style="margin-top:4px;">${d.customBasisDetail}</div>` : ''}</div>
+      <div class="xy-section-title">非自愿住院依据</div>
+      <div style="white-space:pre-wrap;font-family:'SimSun','宋体',serif;line-height:1.9;">${baseLabels || '—'}${d.customBasisDetail ? `\n${d.customBasisDetail}` : ''}</div>
 
-      ${buildSectionTitleCnHtml('医学诊断意见', 2)}
-      <div style="font-family:'SimSun','宋体',serif;line-height:1.9;">${d.medicalOpinion || '<p>根据《中华人民共和国精神卫生法》第三十条规定，建议对患者实施非自愿住院治疗。</p>'}</div>
+      <div class="xy-section-title">医学诊断意见</div>
+      <div style="white-space:pre-wrap;font-family:'SimSun','宋体',serif;line-height:1.9;">${d.medicalOpinion || '根据《中华人民共和国精神卫生法》第三十条规定，建议对患者实施非自愿住院治疗。'}</div>
 
-      ${buildSectionTitleCnHtml('法律告知', 2)}
+      <div class="xy-section-title">法律告知</div>
       <div class="xy-legal-notice">
         ${LEGAL_NOTICE_ITEMS.map((item: string) => `<p>${item}</p>`).join('')}
       </div>
 
-      <div class="xy-signature-block print-signature-block">
-        <div class="xy-signature-row print-signature-row">
+      <div class="xy-signature-block">
+        <div class="xy-signature-row">
           ${xiangyaSignatureLineHtml('监护人/家属签名')}
           ${xiangyaSignatureLineHtml('医师签名', doctorSigUrl || undefined)}
         </div>
-        <div class="xy-signature-row print-signature-row">
-          <div class="xy-signature-col print-signature-col">
-            <span class="xy-signature-label print-signature-label">与患者关系：</span>
-            <span class="xy-signature-line print-signature-line"><span class="xy-date-inline print-date-inline">${d.guardianRelation || ''}</span></span>
+        <div class="xy-signature-row">
+          <div class="xy-signature-col">
+            <span class="xy-signature-label">与患者关系：</span>
+            <span class="xy-signature-line"><span class="xy-date-inline">${d.guardianRelation || ''}</span></span>
           </div>
-          <div class="xy-signature-col print-signature-col">
-            <span class="xy-signature-label print-signature-label">日　　期：</span>
-            <span class="xy-signature-line print-signature-line"><span class="xy-date-inline print-date-inline">${guardianDateText}</span></span>
+          <div class="xy-signature-col">
+            <span class="xy-signature-label">签字日期：</span>
+            <span class="xy-signature-line"><span class="xy-date-inline">${guardianDateText}</span></span>
           </div>
         </div>
         <div style="margin-top:20px;display:flex;justify-content:flex-end;break-inside:avoid;page-break-inside:avoid;">
           <div class="xy-seal-wrap">
             <img src="${stampUrl}" class="xy-seal-img" alt="医院业务专用章" />
-            <div class="xy-seal-text">日　　期：${noticeDateText}</div>
+            <div class="xy-seal-text">日期：${noticeDateText}</div>
           </div>
         </div>
       </div>
     `;
 
-    return xiangyaWrapHtml('非自愿住院治疗通知书', EMR_SECTION_TITLE_CSS + extraStyles, body);
+    return xiangyaWrapHtml('非自愿住院治疗通知书', extraStyles, body);
   };
 
   const handleSave = () => {
@@ -499,133 +436,135 @@ export default function ConsentInvoluntaryPage() {
     .join('；');
 
   return (
-    <div className="space-y-4 pb-8">
-      <ConsentPageHeader
-        icon={<FileWarning className="w-5 h-5 text-white" />}
-        iconBg="bg-red-600"
-        title="非自愿住院通知书"
-        patientText={patientName ? `${patientName} · ${patientGender} · ${patientAge}岁` : '未选择患者'}
-        onBack={() => navigate('/hospital')}
-        actions={
-          <>
-            <div className="text-xs text-slate-400 max-w-[200px] text-right leading-tight hidden md:block">
-              打印时请在浏览器打印设置中关闭「页眉和页脚」选项，以获得最佳打印效果
-            </div>
-            <Button variant="outline" onClick={handlePrint}>
-              <Printer className="w-4 h-4 mr-1" /> 打印
-            </Button>
-            <Button variant="outline" onClick={handleExportImage}>
-              <ImageIcon className="w-4 h-4 mr-1" /> 导出图片
-            </Button>
-            <Button variant="outline" onClick={handleSave}>
-              <Save className="w-4 h-4 mr-1" /> 保存
-            </Button>
-            <Button variant="default" onClick={handleSubmit}>
-              <Send className="w-4 h-4 mr-1" /> 提交
-            </Button>
-          </>
-        }
-      />
+    <div className="space-y-4 pb-8 consent-involuntary-page">
+         <div className="flex items-center justify-between print:hidden">
+           <div className="flex items-center gap-3">
+             <Button variant="ghost" size="icon" onClick={() => navigate('/hospital')}>
+               <ArrowLeft className="w-5 h-5" />
+             </Button>
+             <div className="w-10 h-10 rounded-lg bg-red-600 flex items-center justify-center">
+               <FileWarning className="w-5 h-5 text-white" />
+             </div>
+             <div>
+               <h2 className="text-xl font-bold text-slate-800">非自愿住院通知书</h2>
+               <p className="text-sm text-slate-500">患者：{patientName} · {patientGender} · {patientAge}岁</p>
+             </div>
+           </div>
+           <div className="flex items-center gap-2">
+             <div className="text-xs text-slate-400 max-w-[200px] text-right leading-tight">
+                打印时请在浏览器打印设置中关闭「页眉和页脚」选项，以获得最佳打印效果
+             </div>
+             <Button variant="outline" onClick={handlePrint}><Printer className="w-4 h-4 mr-1" />打印</Button>
+             <Button variant="outline" onClick={handleExportImage}><ImageIcon className="w-4 h-4 mr-1" />导出图片</Button>
+             <Button variant="outline" onClick={handleExportTemplate}><FileText className="w-4 h-4 mr-1" />导出模板</Button>
+             <Button variant="outline" onClick={handleSave}><Save className="w-4 h-4 mr-1" />保存</Button>
+             <Button variant="default" onClick={handleSubmit}><Send className="w-4 h-4 mr-1" />提交</Button>
+           </div>
+         </div>
 
       <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 print:hidden flex items-center gap-3">
         <span className="text-sm font-medium text-slate-600">当前患者：</span>
         <div className="w-72">
-          <PatientSearchBar
-            patient={patientInfo}
-            onSelect={handlePatientSelect}
-            placeholder="搜索患者姓名 / 住院号 / 门诊号"
+          <PatientSelect
+            value={selectedPatientId}
+            onChange={handlePatientChange}
+            placeholder="选择患者"
           />
         </div>
       </div>
 
-      {/* 患者信息编辑区（仅页内编辑时显示，打印/导出时隐藏） */}
-      <div className="border border-slate-300 rounded-lg p-4 bg-slate-50 print:hidden max-w-3xl mx-auto">
-        <h3 className="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">
-          <User className="w-4 h-4" />患者基本信息
-        </h3>
-        <div className="text-sm text-slate-700 grid grid-cols-3 gap-x-4 gap-y-2" style={{ fontFamily: 'SimSun, 宋体, serif' }}>
-          <div className="flex items-center gap-1">
-            <span className="text-slate-600 flex-shrink-0 whitespace-nowrap">姓名：</span>
-            <Input value={patientName} onChange={(e) => setPatientName(e.target.value)}
-              className="h-7 text-sm font-medium border-0 border-b border-slate-300 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500 flex-1" />
-          </div>
-          <div className="flex items-center gap-1">
-            <span className="text-slate-600 flex-shrink-0 whitespace-nowrap">性别：</span>
-            <Input value={patientGender} onChange={(e) => setPatientGender(e.target.value as '男' | '女' | '其他')}
-              className="h-7 text-sm font-medium border-0 border-b border-slate-300 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500 flex-1" />
-          </div>
-          <div className="flex items-center gap-1">
-            <span className="text-slate-600 flex-shrink-0 whitespace-nowrap">年龄：</span>
-            <Input value={patientAge} onChange={(e) => setPatientAge(e.target.value)}
-              className="h-7 text-sm font-medium border-0 border-b border-slate-300 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500 flex-1" />
-            <span className="text-slate-600 flex-shrink-0">岁</span>
-          </div>
-          <div className="flex items-center gap-1">
-            <span className="text-slate-600 flex-shrink-0 whitespace-nowrap">科室：</span>
-            <Input value={department} onChange={(e) => setDepartment(e.target.value)}
-              className="h-7 text-sm font-medium border-0 border-b border-slate-300 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500 flex-1" />
-          </div>
-          <div className="flex items-center gap-1">
-            <span className="text-slate-600 flex-shrink-0 whitespace-nowrap">床号：</span>
-            <Input value={bedNo} onChange={(e) => setBedNo(e.target.value)}
-              className="h-7 text-sm font-medium border-0 border-b border-slate-300 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500 flex-1" />
-          </div>
-          <div className="flex items-center gap-1">
-            <span className="text-slate-600 flex-shrink-0 whitespace-nowrap">住院号：</span>
-            <Input value={patientNo} onChange={(e) => setPatientNo(e.target.value)}
-              className="h-7 text-sm font-medium border-0 border-b border-slate-300 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500 flex-1" />
-          </div>
-        </div>
-      </div>
-
-      <div
-        className="consent-scroll-container"
-        style={{
-          maxHeight: 'calc(100vh - 240px)',
-          overflowY: 'auto',
-          padding: '16px 0',
-        }}
-      >
-      <A4Stack ref={printContentRef}>
-        {/* 页眉：院徽 + 中英文院名 + 文书标题 + 分隔线 */}
-        <DocHeader
-          title="非自愿住院通知书"
-          titleEn="INVOLUNTARY HOSPITALIZATION NOTICE"
-          showDivider
-        />
-
-        {/* 患者信息栏（横排分散对齐） */}
-        <div
-          className="mb-4"
-          style={{
-            width: '100%',
-            fontSize: '14px',
-            fontFamily: 'SimSun, 宋体, serif',
-            color: '#000',
-            lineHeight: 1.9,
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '4px 16px', width: '100%', marginBottom: '2px' }}>
-            <span style={{ whiteSpace: 'nowrap' }}>姓名：{patientName || '—'}</span>
-            <span style={{ whiteSpace: 'nowrap' }}>性别：{patientGender || '—'}</span>
-            <span style={{ whiteSpace: 'nowrap' }}>年龄：{patientAge ? `${patientAge}岁` : '—'}</span>
-            <span style={{ whiteSpace: 'nowrap' }}>科室：{department || '—'}</span>
-            <span style={{ whiteSpace: 'nowrap' }}>床号：{bedNo || '—'}</span>
-          </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '4px 16px', width: '100%' }}>
-            <span style={{ whiteSpace: 'nowrap' }}>{getPatientNoLabel(patientNo)}：{patientNo || '—'}</span>
-            <span style={{ whiteSpace: 'nowrap' }}>诊断：{diagnosisText || '—'}</span>
+      <div className="max-w-4xl mx-auto" data-print-content>
+        <div className="print-header hidden flex-col items-center mb-4 pb-3 border-b-2 border-slate-700">
+          <div className="flex items-center gap-3">
+            <Image
+              src={nailongEmblem}
+              alt="医院logo"
+              className="print-header-logo rounded-full object-cover"
+              style={{ height: '44px', width: '44px' }}
+            />
+            <div style={{ textAlign: 'center', minWidth: '340px' }}>
+              <div className="text-3xl font-bold text-slate-800" style={{ letterSpacing: '3px', textAlign: 'center' }}>
+                 {hospitalName}
+               </div>
+               <div className="text-slate-500" style={{ fontSize: '11px', letterSpacing: '2px', marginTop: '5px', textAlign: 'center', fontFamily: 'Georgia, "Times New Roman", serif' }}>
+                 {hospitalEnName}
+               </div>
+             </div>
+           </div>
+           <div className="text-right text-xs text-slate-600 mt-2 w-full">
+            <div>姓名：{patientName} &nbsp; 性别：{patientGender} &nbsp; 年龄：{patientAge}岁</div>
+            <div>{formatPatientLine({ department, bedNo, patientNo })}</div>
           </div>
         </div>
 
-            {/* 诊断 */}
+        <Card>
+          <CardContent className="p-8">
+             <div className="flex flex-col items-center mb-6">
+               <div className="flex items-center gap-3">
+                 <Image
+                   src={nailongEmblem}
+                   alt="院徽"
+                   className="w-12 h-12 rounded-full object-cover flex-shrink-0"
+                 />
+                 <div style={{ textAlign: 'center', minWidth: '340px' }}>
+                    <div className="text-3xl font-bold text-slate-800" style={{ letterSpacing: '3px', textAlign: 'center' }}>
+                      {hospitalName}
+                     </div>
+                    <div className="text-slate-500" style={{ fontSize: '11px', letterSpacing: '2px', marginTop: '5px', textAlign: 'center', fontFamily: 'Georgia, "Times New Roman", serif' }}>
+                      {hospitalEnName}
+                    </div>
+                 </div>
+               </div>
+             </div>
+<h1 className="text-2xl font-bold text-center text-slate-800 mb-6">非自愿住院治疗通知书</h1>
+
+            {/* 患者基本信息 */}
+            <div className="border border-slate-300 rounded-lg p-4 mb-5 bg-slate-50">
+              <h3 className="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">
+                <User className="w-4 h-4" />患者基本信息
+              </h3>
+              <div className="grid grid-cols-3 gap-3 text-sm">
+                <div className="flex items-center gap-1">
+                  <span className="text-slate-500 flex-shrink-0">姓名：</span>
+                  <Input value={patientName} onChange={(e) => setPatientName(e.target.value)}
+                    className="h-7 text-sm font-medium border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500" />
+                </div>
+                <div className="flex items-center gap-1">
+                  <span className="text-slate-500 flex-shrink-0">性别：</span>
+                  <Input value={patientGender} onChange={(e) => setPatientGender(e.target.value as '男' | '女' | '其他')}
+                    className="h-7 text-sm font-medium border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500" />
+                </div>
+                <div className="flex items-center gap-1">
+                  <span className="text-slate-500 flex-shrink-0">年龄：</span>
+                  <Input value={patientAge} onChange={(e) => setPatientAge(e.target.value)}
+                    className="h-7 text-sm font-medium border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500" />
+                  <span className="text-slate-500">岁</span>
+                </div>
+                <div className="flex items-center gap-1">
+                  <span className="text-slate-500 flex-shrink-0">科室：</span>
+                  <Input value={department} onChange={(e) => setDepartment(e.target.value)}
+                    className="h-7 text-sm font-medium border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500" />
+                </div>
+                <div className="flex items-center gap-1">
+                  <span className="text-slate-500 flex-shrink-0">床号：</span>
+                  <Input value={bedNo} onChange={(e) => setBedNo(e.target.value)}
+                    className="h-7 text-sm font-medium border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500" />
+                </div>
+                <div className="flex items-center gap-1">
+                  <span className="text-slate-500 flex-shrink-0">住院号：</span>
+                  <Input value={patientNo} onChange={(e) => setPatientNo(e.target.value)}
+                    className="h-7 text-sm font-medium border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500" />
+                </div>
+              </div>
+            </div>
+
+            {/* 诊断：ICD搜索 */}
             <div className="mb-4">
-              <BilingualTitle cn="诊断" level={2} align="left" />
+              <label className="text-sm font-bold text-slate-700 mb-2 block flex items-center gap-2">
+                <Stethoscope className="w-4 h-4 text-blue-500" />
+                入院诊断
+              </label>
               <div className="print:hidden">
-                <label className="text-sm font-bold text-slate-700 mb-2 block flex items-center gap-2">
-                  <Stethoscope className="w-4 h-4 text-blue-500" />
-                  入院诊断
-                </label>
                 <SearchableSelect<DiagnosisOption>
                   items={allDiagnosisOptions}
                   value={diagnosisItems.map((it: DiagnosisOption) => it.key)}
@@ -662,8 +601,11 @@ export default function ConsentInvoluntaryPage() {
 
             {/* 非自愿住院依据 */}
             <div className="mb-4">
-              <BilingualTitle cn="非自愿住院依据" level={2} align="left" />
-              <div className="border border-red-200 rounded-lg p-4 bg-red-50/30 space-y-2 print:hidden">
+              <label className="text-sm font-bold text-slate-700 mb-2 flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 text-red-500" />
+                非自愿住院依据
+              </label>
+              <div className="border border-red-200 rounded-lg p-4 bg-red-50/30 space-y-2">
                 {INVOLUNTARY_BASE_OPTIONS.map((opt) => (
                   <div key={opt.id} className="flex items-start gap-2">
                     <Checkbox
@@ -677,45 +619,35 @@ export default function ConsentInvoluntaryPage() {
                     </label>
                   </div>
                 ))}
-                <div className="pt-2 border-t border-red-200/50 print:hidden">
+                <div className="pt-2 border-t border-red-200/50">
                   <label className="text-sm text-slate-600 mb-1 block">具体情况说明</label>
-                  <RichTextEditor
+                  <Textarea
                     value={customBasisDetail}
-                    onChange={setCustomBasisDetail}
-                    minHeight="80px"
-                    showTitleBar={false}
+                    onChange={(e) => setCustomBasisDetail(e.target.value)}
+                    className="min-h-[60px] text-sm bg-white"
+                    placeholder="请详细描述患者的具体行为表现、发生时间、造成的后果等"
                   />
                 </div>
-                <div
-                  className="hidden print:block text-sm text-slate-800 mt-2"
-                  dangerouslySetInnerHTML={{ __html: customBasisDetail || '' }}
-                />
               </div>
             </div>
 
             {/* 医学诊断意见 */}
             <div className="mb-4">
-              <BilingualTitle cn="医学诊断意见" level={2} align="left" />
-              <div className="print:hidden">
-                <RichTextEditor
-                  value={medicalOpinion}
-                  onChange={setMedicalOpinion}
-                  minHeight="120px"
-                  showTitleBar={false}
-                />
-              </div>
-              <div
-                className="hidden print:block text-sm text-slate-800 min-h-[60px]"
-                dangerouslySetInnerHTML={{
-                  __html: medicalOpinion || '<p>根据《中华人民共和国精神卫生法》第三十条规定，建议对患者实施非自愿住院治疗。</p>',
-                }}
+              <label className="text-sm font-bold text-slate-700 mb-2 block">
+                医学诊断意见
+              </label>
+              <Textarea
+                value={medicalOpinion}
+                onChange={(e) => setMedicalOpinion(e.target.value)}
+                className="min-h-[80px] text-sm"
+                placeholder="请填写精神科执业医师对患者病情的诊断意见、是否符合非自愿住院医学标准等..."
               />
             </div>
 
-            {/* 法律告知 */}
+            {/* 告知事项 */}
             <div className="mb-5">
-              <BilingualTitle cn="法律告知" level={2} align="left" />
               <div className="border border-amber-200 rounded-lg p-4 bg-amber-50/40">
+                <p className="text-sm font-bold text-amber-800 mb-2">告知事项（《精神卫生法》第三十条相关内容）</p>
                 <div className="space-y-2">
                   {LEGAL_NOTICE_ITEMS.map((item, idx) => (
                     <p key={idx} className="text-sm text-amber-900 leading-relaxed">
@@ -728,7 +660,7 @@ export default function ConsentInvoluntaryPage() {
 
              {/* 患者/监护人意见 */}
              <div className="border-t-2 border-slate-300 pt-4 mt-2">
-               <BilingualTitle cn="意见与签字" level={2} align="left" />
+               <h3 className="text-sm font-bold text-slate-700 mb-3 text-center">意 见 与 签 字</h3>
 
                <div className="space-y-3 mb-4">
                  <div className="p-3 border border-slate-200 rounded-lg bg-slate-50/50">
@@ -799,19 +731,10 @@ export default function ConsentInvoluntaryPage() {
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="text-xs text-slate-600 mb-1 block">签字日期</label>
-                    <input
-                      type="datetime-local"
-                      value={guardianSignDate ? guardianSignDate.replace(' ', 'T') : ''}
-                      onChange={(e) => {
-                        const v = e.target.value;
-                        if (v) {
-                          const m = v.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
-                          if (m) setGuardianSignDate(`${m[1]}-${m[2]}-${m[3]} ${m[4]}:${m[5]}`);
-                        } else {
-                          setGuardianSignDate('');
-                        }
-                      }}
-                      className="w-full h-9 px-3 text-sm bg-transparent border border-slate-300 rounded-md focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+                    <Input
+                      type="date"
+                      value={guardianSignDate}
+                      onChange={(e) => setGuardianSignDate(e.target.value)}
                     />
                   </div>
                   <div>
@@ -847,11 +770,11 @@ export default function ConsentInvoluntaryPage() {
                        />
                  </div>
                     <div 
-                      className="mt-2"
+                      className="text-right mt-2 flex items-end justify-end"
                       style={{ breakInside: 'avoid', pageBreakInside: 'avoid', overflow: 'visible' }}
                     >
                           <div 
-                            className="relative inline-block"
+                            className="relative inline-block text-center"
                             style={{ 
                               minWidth: '60mm',
                               padding: '8mm 4mm 6mm',
@@ -860,7 +783,7 @@ export default function ConsentInvoluntaryPage() {
                               overflow: 'visible',
                             }}
                           >
-                             <Image
+                            <Image
                               src={hospitalStampImg}
                               alt="医院业务专用章"
                               style={{
@@ -877,38 +800,147 @@ export default function ConsentInvoluntaryPage() {
                               }}
                             />
                           <div className="relative z-10">
-                            <span className="font-bold">日　　期：</span>
                             <Input
                               type="date"
                               value={noticeDate}
                               onChange={(e) => setNoticeDate(e.target.value)}
-                              className="text-sm w-44 inline-block"
+                              className="text-sm w-44"
                             />
                           </div>
                       </div>
                     </div>
                </div>
-        </div>
-      </A4Stack>
+            </div>
+          </CardContent>
+        </Card>
       </div>
 
       <style>{`
-        .consent-scroll-container .rich-editor-wrapper > .border-b.bg-white.flex-shrink-0 {
-          position: sticky !important;
-          top: 0;
-          z-index: 20;
-          background: #fff;
-        }
-        .consent-scroll-container .rich-editor-wrapper [contenteditable] p,
-        .consent-scroll-container .rich-editor-wrapper [contenteditable] div,
-        .consent-scroll-container .rich-editor-wrapper [contenteditable] span,
-        .consent-scroll-container .rich-editor-wrapper [contenteditable] li {
-          font-size: 14px !important;
-          line-height: 1.7 !important;
-          color: #000 !important;
-        }
+        @media print {
+          body {
+            overflow: visible !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            background: #fff !important;
+          }
+          .consent-involuntary-page > *:not([data-print-content]) {
+            display: none !important;
+          }
+          [data-print-content] {
+            display: block !important;
+            max-width: none !important;
+            margin: 0 !important;
+            width: 100% !important;
+          }
+          [data-print-content] .card,
+          [data-print-content] .overflow-hidden {
+            overflow: visible !important;
+            box-shadow: none !important;
+            border: none !important;
+          }
+          [data-print-content] .rounded-lg,
+          [data-print-content] .rounded-md {
+            border-radius: 0 !important;
+          }
+          [data-print-content] section,
+          [data-print-content] .mb-4,
+          [data-print-content] .mb-5 {
+            break-inside: avoid;
+            page-break-inside: auto;
+          }
+          [data-print-content] input,
+          [data-print-content] textarea {
+            border: none !important;
+            box-shadow: none !important;
+            background: transparent !important;
+            color: #1a202c !important;
+          }
+           .print-header {
+             text-align: center !important;
+             display: block !important;
+             align-items: normal !important;
+             justify-content: normal !important;
+           }
+          .print-header-logo {
+            height: 44px !important;
+            width: 44px !important;
+            border-radius: 50% !important;
+            object-fit: cover !important;
+          }
+          * {
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+          }
+            @page {
+             size: A4 portrait;
+             margin: 15mm;
+           }
+           .seal-date-wrap,
+           [data-seal-area] {
+             break-inside: avoid;
+             page-break-inside: auto;
+             overflow: visible !important;
+           }
+         }
       `}</style>
 
+      {/* 正式文书预览 iframe */}
+      <Card className="print:hidden">
+        <CardContent className="p-4">
+          <h3 className="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">
+            <FileText className="w-4 h-4" /> 正式文书预览（与打印/导出效果一致）
+          </h3>
+          <div style={{
+            width: '100%',
+            maxHeight: '800px',
+            overflow: 'auto',
+            border: '1px solid #e2e8f0',
+            borderRadius: '6px',
+            background: '#f1f5f9',
+            padding: '12px',
+          }}>
+            <iframe
+              key={JSON.stringify({
+                name: patientName,
+                gender: patientGender,
+                age: patientAge,
+                dept: department,
+                bed: bedNo,
+                no: patientNo,
+                diagLen: diagnosisItems.length,
+                diagText: diagnosisText,
+                bases: selectedBases.join(','),
+                custom: customBasisDetail,
+                opinion: medicalOpinion,
+                gRelation: guardianRelation,
+                gDate: guardianSignDate,
+                doc: doctorName,
+                docSigned: doctorSigned,
+                notice: noticeDate,
+              })}
+              srcDoc={buildPrintHtml()}
+              title="非自愿住院治疗通知书预览"
+              style={{
+                width: '100%',
+                minHeight: '600px',
+                border: 'none',
+                background: '#fff',
+                boxShadow: '0 2px 8px rgba(0,0,0,0.1)',
+              }}
+              onLoad={(e) => {
+                const iframe = e.currentTarget;
+                try {
+                  const doc = iframe.contentDocument;
+                  if (doc && doc.body) {
+                    const height = doc.body.scrollHeight + 40;
+                    iframe.style.height = `${height}px`;
+                  }
+                } catch { /* ignore */ }
+              }}
+            />
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 }

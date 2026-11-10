@@ -1,14 +1,6 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
-import { Home, ChevronLeft, ChevronRight, Send, RotateCcw } from 'lucide-react';
+import { Home, ChevronLeft, ChevronRight, Send } from 'lucide-react';
 import { Button } from '@client/src/components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@client/src/components/ui/dialog';
 import type { ScaleConfig } from '@client/src/data/scales';
 
 interface QuizViewProps {
@@ -35,7 +27,6 @@ export const QuizView: React.FC<QuizViewProps> = ({
     answers[0] ?? null,
   );
   const [answerTimestamps, setAnswerTimestamps] = useState<number[]>([]);
-  const [showResetDialog, setShowResetDialog] = useState(false);
   const questionStartTimeRef = useRef<number>(Date.now());
   const autoNextTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -64,25 +55,17 @@ export const QuizView: React.FC<QuizViewProps> = ({
 
   const options = getCurrentOptions();
 
-  // 当切换题目时，从 answers 读取已选答案并记录开始时间
-  // 注意：不依赖 answers，避免父级 answers 引用变化时回写覆盖用户操作
-  // selectedAnswer 由 handleSelectOption 直接维护，切题时才从 answers 读取
+  // 当切换题目时，重置选中状态并记录开始时间
   useEffect(() => {
-    // 切题前先清掉可能残留的自动跳转定时器，防止跳两题或死状态
-    if (autoNextTimerRef.current) {
-      clearTimeout(autoNextTimerRef.current);
-      autoNextTimerRef.current = null;
-    }
     setSelectedAnswer(answers[currentIndex] ?? null);
     questionStartTimeRef.current = Date.now();
-  }, [currentIndex]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [currentIndex, answers]);
 
-  // 组件卸载时清理定时器
+  // 清理自动跳转定时器
   useEffect(() => {
     return () => {
       if (autoNextTimerRef.current) {
         clearTimeout(autoNextTimerRef.current);
-        autoNextTimerRef.current = null;
       }
     };
   }, []);
@@ -160,22 +143,11 @@ export const QuizView: React.FC<QuizViewProps> = ({
     }
   }, [currentIndex]);
 
-  const handleResetAll = useCallback(() => {
-    onAnswersChange([]);
-    onTimestampsChange([]);
-    setAnswerTimestamps([]);
-    setCurrentIndex(0);
-    setSelectedAnswer(null);
-    setShowResetDialog(false);
-    questionStartTimeRef.current = Date.now();
-  }, [onAnswersChange, onTimestampsChange]);
-
   const goToNext = useCallback(() => {
-    if (selectedAnswer === null || selectedAnswer === undefined) return;
     if (currentIndex < totalQuestions - 1) {
       setCurrentIndex(currentIndex + 1);
     }
-  }, [currentIndex, totalQuestions, selectedAnswer]);
+  }, [currentIndex, totalQuestions]);
 
   const handleSubmit = useCallback(() => {
     // 检查是否全部答完
@@ -280,53 +252,19 @@ export const QuizView: React.FC<QuizViewProps> = ({
         </div>
       </div>
 
-      {/* 重置确认弹窗 */}
-      <Dialog open={showResetDialog} onOpenChange={setShowResetDialog}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>确认重置作答</DialogTitle>
-            <DialogDescription>
-              确定要清空所有答案并重新开始吗？此操作不可撤销。
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setShowResetDialog(false)}
-            >
-              取消
-            </Button>
-            <Button variant="default" onClick={handleResetAll}>
-              确认重置
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* 底部固定按钮栏：三栏布局 — 左：上一题+重置 / 中：返回首页 / 右：下一题或提交 */}
+      {/* 底部固定按钮栏：三栏布局 — 左：上一题 / 中：返回首页 / 右：下一题或提交 */}
       <div className="fixed bottom-0 left-0 right-0 z-20 border-t border-gray-200 bg-white/95 px-3 py-3 backdrop-blur sm:px-6">
         <div className="mx-auto grid max-w-[960px] grid-cols-3 items-center gap-2 sm:gap-3">
-          {/* 左：上一题 + 重置按钮（叠加上一题旁） */}
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              onClick={goToPrev}
-              disabled={currentIndex === 0}
-              className="h-12 flex-1 gap-1 px-1 text-sm sm:px-4 sm:text-base"
-            >
-              <ChevronLeft className="h-4 w-4" />
-              <span className="hidden sm:inline">上一题</span>
-              <span className="sm:hidden">上一题</span>
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => setShowResetDialog(true)}
-              className="h-12 w-12 shrink-0 px-0 sm:hidden"
-              aria-label="重置答案"
-            >
-              <RotateCcw className="h-4 w-4" />
-            </Button>
-          </div>
+          {/* 左：上一题 */}
+          <Button
+            variant="outline"
+            onClick={goToPrev}
+            disabled={currentIndex === 0}
+            className="h-12 w-full gap-1 px-1 text-sm sm:px-4 sm:text-base"
+          >
+            <ChevronLeft className="h-4 w-4" />
+            <span>上一题</span>
+          </Button>
 
           {/* 中：返回首页 */}
           <Button
@@ -360,19 +298,6 @@ export const QuizView: React.FC<QuizViewProps> = ({
               <ChevronRight className="h-4 w-4" />
             </Button>
           )}
-        </div>
-
-        {/* 桌面端：重置按钮单独一行 */}
-        <div className="mx-auto mt-2 hidden max-w-[960px] justify-center sm:flex">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setShowResetDialog(true)}
-            className="h-8 text-xs text-gray-500 hover:text-gray-700"
-          >
-            <RotateCcw className="mr-1 h-3 w-3" />
-            重置所有答案
-          </Button>
         </div>
       </div>
     </div>

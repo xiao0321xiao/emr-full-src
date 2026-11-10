@@ -27,17 +27,12 @@ export interface ScoreRule {
 }
 
 export interface ScaleItemOption {
-  score?: number;
-  desc?: string;
-  label?: string;
-  text?: string;
-  value?: number;
+  score: number;
+  desc: string;
 }
 
 export interface ScaleItem {
-  id?: string;
   name?: string;
-  text?: string;
   desc?: string;
   options?: ScaleItemOption[];
 }
@@ -75,7 +70,6 @@ export interface ScaleConfig {
   remark?: string;
   specialReport?: 'scl90' | 'epq' | 'iq' | 'kinsey' | 'via' | 'default';
   items?: ScaleItem[];
-  itemOptions?: ScaleItemOption[];
   multiSelect?: number[];
   scoring?: Record<string, EpqScoringFactor>;
   norms?: EpqNorms;
@@ -18569,64 +18563,6 @@ export const scales: Record<string, ScaleConfig> = {
       对支持的利用度: { index: [4, 5, 9], count: 3, desc: '反映对社会支持资源的利用和求助意愿' },
     },
     remark: '注：社会支持评定量表（Social Support Rating Scale, SSRS）由肖水源编制，是评估社会支持水平的经典工具，包括客观支持、主观支持和对支持的利用度三个维度，共10个项目。得分越高表示社会支持水平越高。良好的社会支持是心理健康的重要保护因素。本测评结果仅供参考，不能替代专业诊断。',
-    specialReport: 'default',
-  },
-  sdss: {
-    key: 'sdss',
-    name: '社会功能缺陷筛选量表（SDSS）（他评）',
-    coverImage: '',
-    briefIntro: '筛查精神障碍患者的社会功能缺陷水平，10个领域评估',
-    category: 'social',
-    total: 10,
-    optionType: 3,
-    intro: '【他评量表】由经过培训的专业人员根据患者最近一个月的社会功能情况进行评定。每个项目按0-2分三级评分：0分=无异常，1分=确有功能缺陷，2分=严重功能缺陷。',
-    options: ['无异常（0分）', '确有功能缺陷（1分）', '严重功能缺陷（2分）'],
-    scoreRule: {
-      maxScore: 20,
-      levels: [
-        {
-          min: 0,
-          max: 2,
-          level: '未见明显社会功能缺陷',
-          color: '#28a745',
-          diagnosis: '测评结果提示社会功能基本完好，在职业、家庭、社交、自我照料等各领域均未见明显功能缺陷。',
-          suggestion: '建议继续保持当前的社会功能水平，规律作息，维持良好的社会交往和职业功能。',
-        },
-        {
-          min: 3,
-          max: 5,
-          level: '可疑社会功能缺陷',
-          color: '#ffc107',
-          diagnosis: '测评结果提示可能存在轻度社会功能缺陷，在部分领域（如社会活动、家庭职能等）出现功能下降，但日常生活基本自理。',
-          suggestion: '建议关注社会功能变化，加强社会交往和职业康复训练，定期复评，必要时寻求专业评估和干预。',
-        },
-        {
-          min: 6,
-          max: 20,
-          level: '存在社会功能缺陷',
-          color: '#dc3545',
-          diagnosis: '测评结果提示存在明显的社会功能缺陷，多项社会功能领域受损，可能影响患者的独立生活、职业能力和社会适应。',
-          suggestion: '建议尽快前往精神科/心理科就诊，进行全面的功能评估，制定个体化的康复训练计划（包括职业康复、社交技能训练、生活技能训练等），并配合药物和心理治疗。',
-        },
-      ],
-    },
-    factors: {
-      职业与社会适应: { index: [0, 3, 4, 8, 9], count: 5, desc: '职业功能、社会退缩、社会活动、对外界兴趣、责任心等社会适应相关领域' },
-      家庭与自我照料: { index: [1, 2, 5, 6, 7], count: 5, desc: '婚姻职能、父母职能、家庭活动、家庭职能、生活自理等家庭相关领域' },
-    },
-    questions: [
-      '职业和工作：患者的工作职业功能是否正常',
-      '婚姻职能：夫妻关系及婚姻功能是否正常',
-      '父母职能：对子女的照顾和教育功能是否正常',
-      '社会性退缩：是否主动回避社交活动',
-      '家庭外的社会活动：参与家庭外社会活动的情况',
-      '家庭内活动过少：在家庭内的活动是否过少',
-      '家庭职能：在家庭中发挥作用的情况',
-      '个人生活自理：日常生活自我照料能力',
-      '对外界的兴趣和关心：对周围事物的兴趣与关注程度',
-      '责任心和计划性：对事务的责任心和计划能力',
-    ],
-    remark: '注：社会功能缺陷筛选量表（Social Disability Screening Schedule, SDSS）用于评估精神障碍患者的社会功能水平，共10个项目，每项0-2分，总分0-20分。总分≥6分或有2项及以上≥2分提示存在社会功能缺陷。本测评结果仅供参考，不能替代专业诊断。',
     specialReport: 'default',
   },
 };

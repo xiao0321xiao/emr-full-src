@@ -1,22 +1,14 @@
-// @deprecated 死代码 — 全站零引用
-// 原用途：A4 纸张预览容器
-// 现状：A4DocumentDialog 是主渲染器（全站 25+ 引用），本组件从未被任何页面/组件导入
-// 保留文件用于历史参考，如确认不再需要可直接删除
-// 最后确认：2026-11-08，全库 grep 仅本文件自身引用
-
 import { type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
-import '@client/src/components/a4-stacking.css';
 
 /**
- * @deprecated A4DocumentDialog 已成为统一的 A4 预览弹窗入口，本组件不再使用
- *
  * A4 纸张预览容器
- * 全站统一规范（见 a4-stacking.css）：
- * - 外层灰底 #e5e7eb + 可滚动
- * - A4 纸张：794px × 1123px + 白色背景 + 标准阴影 + 四边 20mm 内边距
+ * 全站统一规范：
+ * - 外层浅灰背景 #f1f5f9 + padding
+ * - A4纸张：白色背景 + 1px solid #cbd5e1 边框 + 轻微阴影 + 真实A4比例（210mm × 297mm）
  * - 内容不裁切，保持真实比例
  */
+
 interface A4PreviewProps {
   children: ReactNode;
   className?: string;
@@ -35,23 +27,37 @@ export function A4Preview({
   className,
   paperClassName,
   fitContainer = true,
-  paperWidth,
-  paperMinHeight,
+  paperWidth = '210mm',
+  paperMinHeight = '297mm',
 }: A4PreviewProps) {
-  const paperStyle: React.CSSProperties = {};
-  if (paperWidth) paperStyle.width = paperWidth;
-  if (paperMinHeight) paperStyle.minHeight = paperMinHeight;
-  if (fitContainer) {
-    paperStyle.height = 'auto';
-  }
-
   return (
     <div
-      className={cn('a4-canvas', className)}
+      className={cn(
+        'flex items-start justify-center overflow-auto p-6',
+        'bg-slate-100',
+        className,
+      )}
+      style={{ backgroundColor: '#f1f5f9', minHeight: '100%' }}
     >
       <div
-        className={cn('a4-paper', 'med-document', paperClassName)}
-        style={paperStyle}
+        className={cn(
+          'a4-paper',
+          'bg-white',
+          'border border-slate-400',
+          'shadow-lg',
+          'overflow-hidden',
+          paperClassName,
+        )}
+        style={{
+          width: paperWidth,
+          minHeight: paperMinHeight,
+          height: fitContainer ? 'auto' : paperMinHeight,
+          flexShrink: 0,
+          boxSizing: 'border-box',
+          boxShadow: '0 4px 20px rgba(0, 0, 0, 0.15)',
+          padding: '20mm 18mm 18mm 18mm',
+          aspectRatio: '210 / 297',
+        }}
       >
         {children}
       </div>

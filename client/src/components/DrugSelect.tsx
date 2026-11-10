@@ -17,8 +17,6 @@ interface DrugSelectProps {
   width?: string;
   /** 按分类过滤，不传则展示全部 */
   category?: string;
-  /** 触发按钮自定义样式类 */
-  triggerClassName?: string;
 }
 
 export default function DrugSelect({
@@ -27,7 +25,6 @@ export default function DrugSelect({
   placeholder = '搜索药品（名称/规格/厂家）',
   width,
   category,
-  triggerClassName = '',
 }: DrugSelectProps) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
@@ -84,7 +81,6 @@ export default function DrugSelect({
           className={cn(
             'w-full justify-between font-normal',
             !selectedDrug && 'text-muted-foreground',
-            triggerClassName,
           )}
           style={{ width: width || '100%' }}
         >

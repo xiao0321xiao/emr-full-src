@@ -49,16 +49,16 @@ const sampleResponse = `{
   "data": {
     "items": [
       {
-        "id": "",
-        "inpatientNo": "",
-        "patientName": "",
-        "gender": "",
-        "age": 0,
-        "department": "",
-        "bedNo": "",
-        "diagnosis": "",
-        "admissionDate": "",
-        "status": ""
+        "id": "ip_001",
+        "inpatientNo": "ZY20261021001",
+        "patientName": "张小明",
+        "gender": "male",
+        "age": 35,
+        "department": "心内科",
+        "bedNo": "301-1",
+        "diagnosis": "冠心病",
+        "admissionDate": "2026-10-20T09:00:00Z",
+        "status": "admitted"
       }
     ],
     "total": 156,

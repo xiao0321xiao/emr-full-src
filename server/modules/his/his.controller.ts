@@ -39,7 +39,6 @@ import type {
   TransferRequest,
   CreateHisOrderRequest,
   CreateHisProgressNoteRequest,
-  UpdateHisProgressNoteRequest,
   CreateHisVitalSignRequest,
   CreateHisNursingRecordRequest,
   CreatePharmacyDispenseRequest,
@@ -154,7 +153,6 @@ import type {
    MedicalRecordsStatisticsResponse,
    ListDocumentRecordsResponse,
    DocumentRecordType,
-   HisWardListResponse,
  } from '@shared/api.interface';
 
 // ========== DTO ==========
@@ -367,16 +365,6 @@ class CreateClinicRecordDto implements CreateClinicRecordRequest {
     @IsString()
     @IsOptional()
     @MaxLength(20)
-    patientNo!: string;
-
-    @IsString()
-    @IsOptional()
-    @MaxLength(100)
-    email!: string;
-
-    @IsString()
-    @IsOptional()
-     @MaxLength(20)
     status!: string;
   }
 
@@ -536,6 +524,7 @@ class CreateHospitalCertificateDto implements CreateHospitalCertificateRequest {
 
   @IsString()
   @IsOptional()
+  @MaxLength(500)
   doctorSignature?: string;
 }
 
@@ -1600,12 +1589,6 @@ export class HisController {
     return this.hisService.listDepartments(deptType);
   }
 
-  // 获取病区列表（从床位聚合，支持按科室过滤）
-  @Get('wards')
-  async listWards(@Query('deptId') deptId?: string): Promise<HisWardListResponse> {
-    return this.hisService.listWards(deptId);
-  }
-
   // 分页查询床位列表，支持科室、状态、关键词筛选
   @Get('beds')
   async listBeds(
@@ -1792,15 +1775,6 @@ export class HisController {
   @Post('progress-notes')
   async createProgressNote(@Body() dto: CreateHisProgressNoteRequest) {
     return this.hisService.createProgressNote(dto);
-  }
-
-  // 更新病程记录
-  @Patch('progress-notes/:id')
-  async updateProgressNote(
-    @Param('id') id: string,
-    @Body() dto: UpdateHisProgressNoteRequest,
-  ) {
-    return this.hisService.updateProgressNote(id, dto);
   }
 
   // 查询生命体征记录，可按日期过滤
@@ -2498,29 +2472,6 @@ export class HisController {
     );
   }
 
-  // 统一质控列表：同时读门诊病历 + EMR住院病历
-  @NeedLogin()
-  @Get('qc/records')
-  async listUnifiedQcRecords(
-    @Req() req: Request,
-    @Query('page') page: string = '1',
-    @Query('pageSize') pageSize: string = '20',
-    @Query('status') status?: string,
-    @Query('keyword') keyword?: string,
-    @Query('recordType') recordType?: 'clinic' | 'emr',
-  ) {
-    const token = req.headers['x-his-token'] as string || req.headers['authorization']?.replace('Bearer ', '') || '';
-    await this.hisService.getCurrentUser(token);
-    const validRecordType = recordType === 'clinic' || recordType === 'emr' ? recordType : undefined;
-    return this.hisService.listUnifiedQcRecords(
-      parseInt(page, 10) || 1,
-      parseInt(pageSize, 10) || 20,
-      status,
-      keyword,
-      validRecordType,
-    );
-  }
-
   // 质控通过
   @NeedLogin()
   @Post('qc/clinic-records/:id/approve')
@@ -2661,16 +2612,6 @@ export class HisController {
     await this.hisService.getCurrentUser(token);
     await this.hisService.deletePatient(id);
     return { success: true };
-  }
-
-  @Get('patients/:id/document-count')
-  async getPatientDocCount(
-    @Req() req: Request,
-    @Param('id') id: string,
-  ): Promise<import('@shared/api.interface').PatientDocCountResponse> {
-    const token = req.headers['x-his-token'] as string || req.headers['authorization']?.replace('Bearer ', '') || '';
-    await this.hisService.getCurrentUser(token);
-    return this.hisService.getPatientDocCount(id);
   }
 
   // ========== 入院申请 ==========

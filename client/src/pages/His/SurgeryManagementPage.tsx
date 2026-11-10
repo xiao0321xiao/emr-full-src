@@ -41,8 +41,6 @@ import {
 } from '@client/src/components/ui/table';
 import { toast } from 'sonner';
 import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
-import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
-import type { Patient } from '@client/src/data/patients';
 
 type SurgeryStatus = '待审批' | '已审批' | '已安排' | '手术中' | '已完成' | '已取消';
 
@@ -60,7 +58,14 @@ interface SurgeryRequest {
   applyTime: string;
 }
 
-const mockData: SurgeryRequest[] = [];
+const mockData: SurgeryRequest[] = [
+  { id: '1', requestNo: 'SS20261104001', patientName: '张三', surgeryName: '腹腔镜胆囊切除术', department: '普外科', chiefSurgeon: '李主任', surgeryDate: '2026-11-05 09:00', surgeryLevel: '三级', anesthesiaType: '全麻', status: '已安排', applyTime: '2026-11-04 08:30' },
+  { id: '2', requestNo: 'SS20261104002', patientName: '李四', surgeryName: '阑尾切除术', department: '普外科', chiefSurgeon: '王医生', surgeryDate: '2026-11-04 14:00', surgeryLevel: '二级', anesthesiaType: '椎管内麻醉', status: '手术中', applyTime: '2026-11-03 10:00' },
+  { id: '3', requestNo: 'SS20261104003', patientName: '王五', surgeryName: '髋关节置换术', department: '骨科', chiefSurgeon: '赵主任', surgeryDate: '2026-11-06 08:30', surgeryLevel: '四级', anesthesiaType: '全麻', status: '待审批', applyTime: '2026-11-04 09:15' },
+  { id: '4', requestNo: 'SS20261103001', patientName: '赵六', surgeryName: '剖宫产术', department: '妇产科', chiefSurgeon: '陈主任', surgeryDate: '2026-11-03 10:00', surgeryLevel: '二级', anesthesiaType: '椎管内麻醉', status: '已完成', applyTime: '2026-11-02 16:00' },
+  { id: '5', requestNo: 'SS20261103002', patientName: '钱七', surgeryName: '白内障超声乳化术', department: '眼科', chiefSurgeon: '孙医生', surgeryDate: '2026-11-05 15:00', surgeryLevel: '三级', anesthesiaType: '局麻', status: '已审批', applyTime: '2026-11-03 11:30' },
+  { id: '6', requestNo: 'SS20261102001', patientName: '周八', surgeryName: '冠状动脉搭桥术', department: '心外科', chiefSurgeon: '吴主任', surgeryDate: '2026-11-04 08:00', surgeryLevel: '四级', anesthesiaType: '全麻', status: '已取消', applyTime: '2026-11-01 09:00' },
+];
 
 const departments = ['普外科', '骨科', '妇产科', '眼科', '心外科', '神经外科', '泌尿外科', '耳鼻喉科'];
 const surgeries = ['腹腔镜胆囊切除术', '阑尾切除术', '髋关节置换术', '剖宫产术', '白内障超声乳化术', '冠状动脉搭桥术'];
@@ -84,22 +89,13 @@ export default function SurgeryManagementPage() {
   const [dialogOpen, setDialogOpen] = useState(false);
 
   // 表单
-  const [formPatientId, setFormPatientId] = useState('');
-  const [formPatient, setFormPatient] = useState<Patient | null>(null);
+  const [formPatient, setFormPatient] = useState('');
   const [formSurgery, setFormSurgery] = useState('');
   const [formDept, setFormDept] = useState('');
   const [formSurgeon, setFormSurgeon] = useState('');
   const [formDate, setFormDate] = useState('');
   const [formLevel, setFormLevel] = useState('');
   const [formAnesthesia, setFormAnesthesia] = useState('');
-
-  const handleFormPatientSelect = (p: Patient) => {
-    setFormPatientId(p.id);
-    setFormPatient(p);
-    if (p.department && !formDept) {
-      setFormDept(p.department);
-    }
-  };
 
   const filtered = useMemo(() => {
     return records.filter((r) => {
@@ -114,8 +110,7 @@ export default function SurgeryManagementPage() {
   const todayCount = records.filter((r) => r.surgeryDate.startsWith('2026-11-04')).length;
 
   const resetForm = () => {
-    setFormPatientId('');
-    setFormPatient(null);
+    setFormPatient('');
     setFormSurgery('');
     setFormDept('');
     setFormSurgeon('');
@@ -125,8 +120,8 @@ export default function SurgeryManagementPage() {
   };
 
   const handleSubmit = () => {
-    if (!formPatientId || !formPatient) {
-      toast.error('请选择患者');
+    if (!formPatient.trim()) {
+      toast.error('请输入患者姓名');
       return;
     }
     if (!formSurgery) {
@@ -149,7 +144,7 @@ export default function SurgeryManagementPage() {
     const newRequest: SurgeryRequest = {
       id: `surg_${Date.now()}`,
       requestNo: `SS${now.toISOString().slice(0, 10).replace(/-/g, '')}${String(records.length + 1).padStart(3, '0')}`,
-      patientName: formPatient.name,
+      patientName: formPatient.trim(),
       surgeryName: formSurgery,
       department: formDept,
       chiefSurgeon: formSurgeon.trim(),
@@ -166,7 +161,7 @@ export default function SurgeryManagementPage() {
   };
 
   const openOrSystem = () => {
-    const url = resolveAppUrl('/hospital/or/surgery-request');
+    const url = resolveAppUrl('/hospital/or/request');
     window.open(url, '_blank');
   };
 
@@ -390,18 +385,13 @@ export default function SurgeryManagementPage() {
           <div className="space-y-4 py-2">
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="surg-patient">患者 *</Label>
-                <PatientSelect
-                  patientType="all"
-                  value={formPatientId}
-                  onChange={handleFormPatientSelect}
-                  placeholder="搜索患者姓名/住院号/门诊号"
+                <Label htmlFor="surg-patient">患者姓名 *</Label>
+                <Input
+                  id="surg-patient"
+                  value={formPatient}
+                  onChange={(e) => setFormPatient(e.target.value)}
+                  placeholder="请输入患者姓名"
                 />
-                {formPatient && (
-                  <div className="text-xs text-slate-500">
-                    {formPatient.gender} · {formPatient.age}岁 · {formPatient.department || '-'}
-                  </div>
-                )}
               </div>
               <div className="space-y-2">
                 <Label htmlFor="surg-dept">申请科室 *</Label>

@@ -1,4 +1,3 @@
-import './env';
 import { APP_FILTER } from '@nestjs/core';
 import { Module } from '@nestjs/common';
 import { PlatformModule } from '@lark-apaas/fullstack-nestjs-core';
@@ -13,9 +12,6 @@ import { UsersModule } from './modules/users/users.module';
 import { ClinicModule } from './modules/clinic/clinic.module';
 import { HisModule } from './modules/his/his.module';
 import { EmrDocsModule } from './modules/emr-docs/emr-docs.module';
-import { EmailModule } from './modules/email/email.module';
-import { PatientModule } from './modules/patient/patient.module';
-import { AssessmentCodeModule } from './modules/assessment-code/assessment-code.module';
 
 @Module({
   imports: [
@@ -30,9 +26,6 @@ import { AssessmentCodeModule } from './modules/assessment-code/assessment-code.
      ClinicModule,
     HisModule,
     EmrDocsModule,
-    EmailModule,
-    PatientModule,
-    AssessmentCodeModule,
     // ====== @route-section: business-modules END ======
 
     // ⚠️ @route-order: last

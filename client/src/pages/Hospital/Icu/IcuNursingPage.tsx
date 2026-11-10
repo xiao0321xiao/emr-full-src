@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import {
   FileText,
   StickyNote,
@@ -18,8 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
-import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
@@ -45,8 +44,6 @@ import { NurseSelect } from '@client/src/components/selectors';
 import PatientSelect from '@client/src/components/selectors/PatientSelect';
 import type { NurseItem } from '@client/src/components/selectors';
 import { useIcuStorage } from './hooks/useIcuStorage';
-import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
-import RichTextEditor from '@client/src/components/rich-text-editor/RichTextEditor';
 
 interface NursingRecord {
   id: string;
@@ -129,8 +126,8 @@ export default function IcuNursingPage() {
   const [nursingRecords, setNursingRecords] = useIcuStorage<NursingRecord[]>('icu_nursing_records', []);
   const [newRecord, setNewRecord] = useState({
     problem: '',
-    measure: '<p><br></p>',
-    effect: '<p><br></p>',
+    measure: '',
+    effect: '',
     nurseId: '',
     nurseName: '',
   });
@@ -193,55 +190,8 @@ export default function IcuNursingPage() {
   });
   const [nutritionAssessNurse, setNutritionAssessNurse] = useIcuStorage<{ id: string; name: string }>('icu_nutrition_assess_nurse', { id: '', name: '' });
 
-  function plainTextToHtml(text: string): string {
-    if (!text) return '<p><br></p>';
-    return text.split('\n').map((line: string) => `<p>${line || '&nbsp;'}</p>`).join('');
-  }
-
-  function isHtml(text: string): boolean {
-    return /^<p[> ]/i.test(text?.trim() || '');
-  }
-
-  function isEmptyHtml(html: string): boolean {
-    if (!html) return true;
-    const stripped = html.replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').trim();
-    return stripped.length === 0;
-  }
-
-  // 迁移：将 localStorage 中旧的纯文本记录转为 HTML
-  useEffect(() => {
-    let changed = false;
-    const migrated = nursingRecords.map((r) => {
-      let nm = r.measure;
-      let ne = r.effect;
-      if (r.measure && !isHtml(r.measure)) {
-        nm = plainTextToHtml(r.measure);
-        changed = true;
-      }
-      if (r.effect && !isHtml(r.effect)) {
-        ne = plainTextToHtml(r.effect);
-        changed = true;
-      }
-      if (nm !== r.measure || ne !== r.effect) return { ...r, measure: nm, effect: ne };
-      return r;
-    });
-    if (changed) setNursingRecords(migrated);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // 迁移：营养支持方案纯文本转 HTML
-  useEffect(() => {
-    if (nutritionAssess.supportPlan && !isHtml(nutritionAssess.supportPlan)) {
-      setNutritionAssess({
-        ...nutritionAssess,
-        supportPlan: plainTextToHtml(nutritionAssess.supportPlan),
-      });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   const handleAddRecord = () => {
-    if (!newRecord.problem || isEmptyHtml(newRecord.measure)) {
+    if (!newRecord.problem || !newRecord.measure) {
       toast.error('请填写护理问题和措施');
       return;
     }
@@ -267,7 +217,7 @@ export default function IcuNursingPage() {
       nurseName: newRecord.nurseName,
     };
     setNursingRecords((prev) => [record, ...prev]);
-    setNewRecord({ problem: '', measure: '<p><br></p>', effect: '<p><br></p>', nurseId: '', nurseName: '' });
+    setNewRecord({ problem: '', measure: '', effect: '', nurseId: '', nurseName: '' });
     toast.success('护理记录已添加');
   };
 
@@ -310,11 +260,11 @@ export default function IcuNursingPage() {
   const currentDocLabel = DOC_TYPES.find((d) => d.key === selectedDoc)?.label || '护理文书';
 
   const buildPrintHtml = (): string => {
-    const hName = hospitalName || HOSPITAL_CN_NAME;
-    const hEn = hospitalEnName || HOSPITAL_EN_NAME;
+    const hName = hospitalName || '奶龙国第一人民医院';
+    const hEn = hospitalEnName || "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
     const emblemUrl = typeof window !== 'undefined'
-      ? new URL(hospitalEmblem, window.location.href).href
-      : hospitalEmblem;
+      ? new URL(nailongEmblem, window.location.href).href
+      : nailongEmblem;
     const printDate = new Date().toLocaleString('zh-CN', { hour12: false });
     const dateStr = printDate.split(' ')[0];
 
@@ -345,8 +295,8 @@ export default function IcuNursingPage() {
           <tr>
             <td class="text-center" style="width:140px;">${escapeHtml(r.time)}</td>
             <td style="width:100px;">${escapeHtml(r.problem)}</td>
-            <td>${r.measure}</td>
-            <td>${r.effect || '—'}</td>
+            <td>${escapeHtml(r.measure)}</td>
+            <td>${escapeHtml(r.effect || '—')}</td>
             <td class="text-center" style="width:70px;">${escapeHtml(r.nurseName)}</td>
           </tr>
         `).join('');
@@ -553,8 +503,8 @@ export default function IcuNursingPage() {
           <tbody>${rowsHtml}</tbody>
         </table>
         <div class="print-section-title">营养支持方案</div>
-        <div style="border:1px solid #cbd5e1;padding:10px;border-radius:4px;min-height:60px;font-size:12px;">
-          ${nutritionAssess.supportPlan || '—'}
+        <div style="border:1px solid #cbd5e1;padding:10px;border-radius:4px;min-height:60px;font-size:12px;white-space:pre-wrap;">
+          ${escapeHtml(nutritionAssess.supportPlan || '—')}
         </div>
       `;
     }
@@ -564,25 +514,21 @@ export default function IcuNursingPage() {
 <html><head><meta charset="utf-8">
 <title>${escapeHtml(currentDocLabel)}</title>
 <style>
-  ${PRINT_HEADER_CSS}
-  @page {
-    size: A4 portrait;
-    margin: 0 0 15mm 0;
-    @bottom-center {
-      content: "第 " counter(page) " 页 / 共 " counter(pages) " 页";
-      font-size: 12px;
-      color: #64748b;
-      font-family: "SimSun", "宋体", serif;
-    }
-  }
+  @page { size: A4 portrait; margin: 0; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 12px; line-height: 1.6; color: #1a202c; margin: 0; padding: 0; }
-  .a4-page { width: 210mm; min-height: 297mm; padding: 20mm; box-sizing: border-box; page-break-after: always; position: relative; background: #fff; border: 1px solid #2563eb; }
+  .a4-page { width: 210mm; min-height: 297mm; padding: 15mm 12mm; box-sizing: border-box; page-break-after: always; position: relative; background: #fff; border: 1px solid #2563eb; }
   .a4-page:last-child { page-break-after: auto; }
   table { page-break-inside: auto; }
   thead { display: table-header-group; }
   tr { page-break-inside: avoid; }
   .print-patient, .print-result, .print-sign-area { page-break-inside: avoid; }
-
+  .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 10px; margin-bottom: 16px; border-bottom: 2px solid #334155; }
+  .print-logo-wrap { display: flex; align-items: center; gap: 10px; }
+  .print-logo { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; }
+  .print-hospital-name { font-size: 20px; font-weight: bold; color: #1a365d; line-height: 1.2; }
+  .print-hospital-en { font-size: 9px; color: #64748b; letter-spacing: 0.1em; margin-top: 2px; font-family: Georgia, serif; }
+  .print-header-right { text-align: right; font-size: 11px; color: #475569; line-height: 1.8; }
+  .print-title { text-align: center; font-size: 20px; font-weight: bold; color: #1e293b; margin: 8px 0 16px 0; letter-spacing: 0.15em; }
   .print-patient { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 16px; margin-bottom: 16px; font-size: 12px; }
   .print-patient-item { display: flex; border-bottom: 1px solid #cbd5e1; padding: 4px 0; }
   .print-patient-label { color: #000; flex-shrink: 0; }
@@ -600,7 +546,7 @@ export default function IcuNursingPage() {
   .print-sign-block { text-align: right; }
   .print-sign-label { font-size: 12px; color: #000; margin-bottom: 4px; }
   .print-sign-name { font-size: 13px; color: #000; margin-bottom: 2px; }
-  .print-sign-img { max-width: 180px; max-height: 40px; width: auto; height: auto; object-fit: contain; background: transparent; display: block; }
+  .print-sign-img { max-width: 120px; max-height: 40px; width: auto; height: auto; object-fit: contain; background: transparent; display: block; }
   .print-sign-date { font-size: 11px; color: #000; margin-top: 2px; }
   .rass-active { background: #dbeafe; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -608,13 +554,20 @@ export default function IcuNursingPage() {
   img { max-width: 100%; }
 </style></head><body>
   <div class="a4-page">
-  ${buildPrintHeaderHtml({
-    emblemUrl,
-    title: escapeHtml(currentDocLabel),
-    showDivider: true,
-    dividerWidth: '2px',
-    rightContentHtml: `<div>科室：重症医学科 (ICU)</div><div>打印时间：${printDate}</div>`,
-  })}
+  <div class="print-header">
+    <div class="print-logo-wrap">
+      <img src="${emblemUrl}" class="print-logo" alt="院徽" />
+      <div>
+        <div class="print-hospital-name">${escapeHtml(hName)}</div>
+        <div class="print-hospital-en">${escapeHtml(hEn)}</div>
+      </div>
+    </div>
+    <div class="print-header-right">
+      <div>科室：重症医学科 (ICU)</div>
+      <div>打印时间：${printDate}</div>
+    </div>
+  </div>
+  <h1 class="print-title">${escapeHtml(currentDocLabel)}</h1>
   ${bodyHtml}
   <div class="print-sign-area">
     <div class="print-sign-block">
@@ -798,20 +751,20 @@ export default function IcuNursingPage() {
                     </div>
                     <div className="space-y-1">
                       <Label className="text-xs">护理措施</Label>
-                      <RichTextEditor
+                      <textarea
+                        className="w-full min-h-[60px] px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                        placeholder="请输入护理措施..."
                         value={newRecord.measure}
-                        onChange={(val: string) => setNewRecord({ ...newRecord, measure: val })}
-                        minHeight="100px"
-                        showTitleBar={false}
+                        onChange={(e) => setNewRecord({ ...newRecord, measure: e.target.value })}
                       />
                     </div>
                     <div className="space-y-1">
                       <Label className="text-xs">效果评价</Label>
-                      <RichTextEditor
+                      <textarea
+                        className="w-full min-h-[50px] px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                        placeholder="请输入效果评价..."
                         value={newRecord.effect}
-                        onChange={(val: string) => setNewRecord({ ...newRecord, effect: val })}
-                        minHeight="80px"
-                        showTitleBar={false}
+                        onChange={(e) => setNewRecord({ ...newRecord, effect: e.target.value })}
                       />
                     </div>
                     <div className="flex justify-end">
@@ -852,8 +805,8 @@ export default function IcuNursingPage() {
                             <tr key={record.id} className="hover:bg-slate-50">
                               <td className="px-3 py-2 text-xs text-slate-500 font-mono">{record.time}</td>
                               <td className="px-3 py-2 text-slate-700">{record.problem}</td>
-                              <td className="px-3 py-2 text-slate-600" dangerouslySetInnerHTML={{ __html: record.measure }} />
-                              <td className="px-3 py-2 text-slate-600" dangerouslySetInnerHTML={{ __html: record.effect || '—' }} />
+                              <td className="px-3 py-2 text-slate-600">{record.measure}</td>
+                              <td className="px-3 py-2 text-slate-600">{record.effect}</td>
                               <td className="px-3 py-2 text-center">
                                 <span className="text-xs text-slate-500">{record.nurseName}</span>
                               </td>
@@ -1265,14 +1218,16 @@ export default function IcuNursingPage() {
                 <div>
                   <div className="text-sm font-medium text-slate-700 mb-2">营养支持方案</div>
                   {isEditing ? (
-                    <RichTextEditor
+                    <textarea
+                      className="w-full min-h-[80px] px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                      placeholder="请输入营养支持方案..."
                       value={nutritionAssess.supportPlan}
-                      onChange={(val: string) => setNutritionAssess({ ...nutritionAssess, supportPlan: val })}
-                      minHeight="120px"
-                      showTitleBar={false}
+                      onChange={(e) => setNutritionAssess({ ...nutritionAssess, supportPlan: e.target.value })}
                     />
                   ) : (
-                    <div className="bg-slate-50 rounded-lg p-3 space-y-2 text-sm text-slate-700 min-h-[60px]" dangerouslySetInnerHTML={{ __html: nutritionAssess.supportPlan || '— 暂无方案 —' }} />
+                    <div className="bg-slate-50 rounded-lg p-3 space-y-2 text-sm text-slate-700 whitespace-pre-wrap min-h-[60px]">
+                      {nutritionAssess.supportPlan || '— 暂无方案 —'}
+                    </div>
                   )}
                 </div>
                 <div className="pt-4 border-t border-slate-200 flex justify-end">

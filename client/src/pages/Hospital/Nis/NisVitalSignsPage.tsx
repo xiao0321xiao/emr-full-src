@@ -1,7 +1,5 @@
-import { useState, useRef } from 'react';
-import { Thermometer, Plus, Search, Download, Save, Printer, Edit, X, CheckCircle, Image as ImageIcon, Eye, FileText } from 'lucide-react';
-import '@client/src/components/a4-stacking.css';
-import { printFromDom, exportImageFromDom, exportPdfFromDom } from '@client/src/utils/print-pipeline';
+import { useState } from 'react';
+import { Thermometer, Plus, Search, Download, Save, Printer, Edit, X, CheckCircle, Image as ImageIcon, Eye } from 'lucide-react';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -24,11 +22,9 @@ import {
 } from '@client/src/components/ui/dialog';
 import { Label } from '@client/src/components/ui/label';
 import { PatientSelect } from '@client/src/components/selectors';
-import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
-import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
-import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 
 interface VitalRecord {
   id: number;
@@ -45,7 +41,8 @@ interface VitalRecord {
 
 const INITIAL_RECORDS: VitalRecord[] = [];
 
-
+const HOSPITAL_NAME = '奶龙国第一人民医院';
+const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
 
 export default function NisVitalSignsPage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
@@ -72,7 +69,6 @@ export default function NisVitalSignsPage() {
     spo2: '',
   });
   const [viewMode, setViewMode] = useState(false);
-  const printContentRef = useRef<HTMLDivElement>(null);
 
   const patientOptions = Array.from(new Set(records.map((r) => r.patient))).map((p) => ({
     value: p,
@@ -124,11 +120,11 @@ export default function NisVitalSignsPage() {
   };
 
   const buildPrintHtml = (): string => {
-    const hName = hospitalName || HOSPITAL_CN_NAME;
-    const hEn = hospitalEnName || HOSPITAL_EN_NAME;
+    const hName = hospitalName || HOSPITAL_NAME;
+    const hEn = hospitalEnName || HOSPITAL_EN;
     const emblemUrl = typeof window !== 'undefined'
-      ? new URL(hospitalEmblem, window.location.href).href
-      : hospitalEmblem;
+      ? new URL(nailongEmblem, window.location.href).href
+      : nailongEmblem;
 
     const today = new Date().toLocaleDateString('zh-CN');
 
@@ -161,61 +157,46 @@ export default function NisVitalSignsPage() {
 <html><head><meta charset="utf-8">
 <title>体温单</title>
 <style>
-  @page {
-    size: A4 portrait;
-    margin: 0 0 15mm 0;
-    @bottom-center {
-      content: "第 " counter(page) " 页 / 共 " counter(pages) " 页";
-      font-size: 12px;
-      color: #64748b;
-      font-family: "SimSun", "宋体", serif;
-    }
-  }
+  @page { size: A4 portrait; margin: 15mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
-  ${PRINT_HEADER_CSS}
+  .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; margin-bottom: 20px; border-bottom: 2px solid #334155; }
+  .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
+  .print-logo { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
+  .print-hospital-name { font-size: 26px; font-weight: bold; color: #1a365d; line-height: 1.2; }
+  .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.22em; margin-top: 2px; font-family: Georgia, serif; }
   .print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
   .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 10px 0 24px 0; letter-spacing: 0.2em; }
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
   .print-section { margin-bottom: 20px; }
   .print-section-title { font-size: 15px; font-weight: bold; color: #1e293b; margin-bottom: 8px; padding-left: 8px; border-left: 4px solid #dc2626; }
-  /* ===== 统一 print-* 类体系 ===== */
-  .print-label-row { display: flex; align-items: baseline; gap: 4px; flex-wrap: nowrap; }
-  .print-label { white-space: nowrap; color: #1a202c; flex-shrink: 0; display: inline-flex; align-items: baseline; text-align: right; }
-  .print-value { flex: 1; min-width: 0; line-height: 1.5; word-break: break-word; }
-  .print-value-underline { border-bottom: 1px solid #94a3b8; padding: 0 4px 2px 4px; min-height: 1.5em; display: inline-block; width: 100%; box-sizing: border-box; }
-  .print-input { border: 1px solid #1a202c; background: transparent; padding: 6px 8px; font-size: 10.5pt; line-height: 1.5; border-radius: 0; box-sizing: border-box; width: 100%; vertical-align: middle; color: #1a202c; outline: none; }
-  .print-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 10.5pt; line-height: 1.5; color: #1a202c; }
-  .print-table th, .print-table td { border: 1px solid #1a202c; padding: 6px 8px; vertical-align: middle; text-align: left; word-break: break-word; box-sizing: border-box; }
-  .print-table th { font-weight: normal; background: transparent; text-align: right; white-space: nowrap; padding-right: 8px; }
-  .print-table th.label-cell { width: 80px; text-align: right; }
-  /* 列表型数据表格：表头居中加粗 */
-  .print-table.data-table thead th { text-align: center; font-weight: 600; background: #f1f5f9; }
-  .print-table.data-table td { text-align: center; }
-  /* 签名区：打印体在左 + 签名图在右 */
+  .print-info-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 16px; font-size: 13px; line-height: 1.8; }
+  .print-info-grid .label { color: #64748b; }
+  .print-table { width: 100%; border-collapse: collapse; border: 1px solid #cbd5e1; }
+  .print-table th { background: #f1f5f9; padding: 8px; border: 1px solid #cbd5e1; font-size: 13px; font-weight: 600; color: #475569; text-align: center; }
+  .print-table td { border: 1px solid #e2e8f0; }
   .print-sign-area { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 32px; padding-top: 16px; border-top: 1px solid #e2e8f0; }
   .print-sign-item { text-align: center; font-size: 13px; color: #475569; }
-  .print-sign-line { width: 120px; height: 32px; border-bottom: 1px solid #94a3b8; margin: 4px auto 0; }
-  .print-sign-img { max-height: 28px; max-width: 140px; width: auto; height: auto; object-fit: contain; background: transparent; display: inline-block; }
-  .print-sign-name-row { display: flex; align-items: center; justify-content: space-between; height: 32px; border-bottom: 1px solid #94a3b8; margin: 4px auto 0; width: 160px; padding: 0 4px; }
-  .print-sign-name { font-size: 14px; color: #1a202c; font-family: "SimSun", "宋体", serif; }
+  .print-sign-img { height: 28px; width: auto; object-fit: contain; background: transparent; display: block; margin: 4px auto 0; }
   .print-stats { display: flex; gap: 24px; margin-bottom: 16px; font-size: 13px; color: #475569; }
   .print-stats .num { font-size: 18px; font-weight: bold; color: #1e293b; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   img { max-width: 100%; }
 </style></head><body>
-  ${buildPrintHeaderHtml({
-    emblemUrl,
-    hospitalName: hName,
-    hospitalEn: hEn,
-    title: '体温单',
-    showDivider: true,
-    dividerWidth: '2px',
-    rightContentHtml: `
+  <div class="print-header">
+    <div class="print-logo-wrap">
+      <img src="${emblemUrl}" class="print-logo" alt="院徽" />
+      <div>
+        <div class="print-hospital-name">${hName}</div>
+        <div class="print-hospital-en">${hEn}</div>
+      </div>
+    </div>
+    <div class="print-patient-info">
       <div>记录日期：${today}</div>
       <div>监测患者：${patientCount} 人</div>
-    `,
-  })}
+    </div>
+  </div>
+  <h1 class="print-title">体温单</h1>
   <div class="print-body">
     <div class="print-stats">
       <div>总记录数：<span class="num">${records.length}</span></div>
@@ -224,7 +205,7 @@ export default function NisVitalSignsPage() {
     </div>
     <div class="print-section">
       <div class="print-section-title">生命体征记录</div>
-      <table class="print-table data-table">
+      <table class="print-table">
         <thead>
           <tr>
             <th>患者</th>
@@ -244,18 +225,16 @@ export default function NisVitalSignsPage() {
     <div class="print-sign-area">
       <div class="print-sign-item">
         <div>测量护士</div>
-        <div class="print-sign-name-row">
-          <span class="print-sign-name">${firstNurse || '—'}</span>
-          ${nurseSig ? `<img src="${nurseSig}" alt="签名" class="print-sign-img" />` : ''}
-        </div>
+        <img src="${nurseSig}" alt="签名" class="print-sign-img" />
+        <div style="font-size:13px;margin-top:2px;color:#334155;">${firstNurse || '—'}</div>
       </div>
       <div class="print-sign-item">
-        <div>日　　期：</div>
-        <div class="print-sign-line" style="font-size:12px;line-height:32px;">${today}</div>
+        <div>记录日期</div>
+        <div style="font-size:13px;margin-top:2px;color:#334155;">${today}</div>
       </div>
       <div class="print-sign-item">
         <div>录入及时率</div>
-        <div class="print-sign-line" style="font-size:12px;line-height:32px;">${timeliness}</div>
+        <div style="font-size:13px;margin-top:2px;color:#334155;">${timeliness}</div>
       </div>
     </div>
   </div>
@@ -264,31 +243,50 @@ export default function NisVitalSignsPage() {
   };
 
   const handlePrint = () => {
-    if (!printContentRef.current) {
-      toast.error('预览内容未就绪，请稍后重试');
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
       return;
     }
-    printFromDom(printContentRef.current, '体温单');
+    printWindow.document.write(buildPrintHtml());
+    printWindow.document.close();
+    printWindow.onload = () => {
+      setTimeout(() => { printWindow.print(); }, 200);
+    };
   };
 
   const handleExportImage = () => {
-    if (!printContentRef.current) {
-      toast.error('预览内容未就绪，请稍后重试');
-      return;
-    }
-    exportImageFromDom(printContentRef.current, '体温单').catch(() => {
-      // toast already shown
-    });
-  };
+    const html = buildPrintHtml();
+    const iframe = document.createElement('iframe');
+    iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
+    document.body.appendChild(iframe);
 
-  const handleExportPdf = () => {
-    if (!printContentRef.current) {
-      toast.error('预览内容未就绪，请稍后重试');
+    const doc = iframe.contentDocument;
+    if (!doc) {
+      document.body.removeChild(iframe);
       return;
     }
-    exportPdfFromDom(printContentRef.current, '体温单').catch(() => {
-      // toast already shown
-    });
+    doc.open();
+    doc.write(html);
+    doc.close();
+
+    const doExport = () => {
+      if (!iframe.contentDocument || !iframe.contentDocument.body) return;
+      const body = iframe.contentDocument.body;
+      import('@client/src/utils/export-a4-image')
+        .then(({ exportA4PagedImages }) => {
+          return exportA4PagedImages(body, { fileName: '体温单' });
+        })
+        .then(() => { document.body.removeChild(iframe); })
+        .catch(() => { document.body.removeChild(iframe); });
+    };
+
+    iframe.onload = () => {
+      setTimeout(doExport, 300);
+    };
+    setTimeout(() => {
+      if (iframe.contentDocument?.body) doExport();
+    }, 1000);
   };
 
   const handleExport = () => {
@@ -373,9 +371,6 @@ export default function NisVitalSignsPage() {
           </Button>
           <Button variant="outline" size="sm" onClick={handleExportImage}>
             <ImageIcon className="w-4 h-4 mr-1" /> 导出图片
-          </Button>
-          <Button variant="outline" size="sm" onClick={handleExportPdf}>
-            <FileText className="w-4 h-4 mr-1" /> 导出PDF
           </Button>
           <Button variant="outline" size="sm" onClick={() => setViewMode(true)}>
             <Eye className="w-4 h-4 mr-1" /> 查看
@@ -485,12 +480,12 @@ export default function NisVitalSignsPage() {
                 <TableHead>患者</TableHead>
                 <TableHead>床号</TableHead>
                 <TableHead>测量时间</TableHead>
-                <TableHead className="min-w-[72px] whitespace-nowrap">体温(℃)</TableHead>
-                <TableHead className="min-w-[88px] whitespace-nowrap">脉搏(次/分)</TableHead>
-                <TableHead className="min-w-[88px] whitespace-nowrap">呼吸(次/分)</TableHead>
-                <TableHead className="min-w-[96px] whitespace-nowrap">血压(mmHg)</TableHead>
-                <TableHead className="min-w-[130px] whitespace-nowrap">血氧饱和度 SpO₂(%)</TableHead>
-                <TableHead className="min-w-[64px] whitespace-nowrap">护士</TableHead>
+                <TableHead>体温(℃)</TableHead>
+                <TableHead>脉搏(次/分)</TableHead>
+                <TableHead>呼吸(次/分)</TableHead>
+                <TableHead>血压(mmHg)</TableHead>
+                <TableHead>血氧饱和度 SpO₂(%)</TableHead>
+                <TableHead>护士</TableHead>
                 <TableHead className="text-right">操作</TableHead>
               </TableRow>
             </TableHeader>
@@ -581,53 +576,23 @@ export default function NisVitalSignsPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      {/* 离屏 A4 纸张：打印/导出的统一 DOM 来源，始终挂载保证 ref 可用 */}
-      <div
-        style={{
-          position: 'fixed',
-          left: '-9999px',
-          top: '0',
-          zIndex: -1,
-          pointerEvents: 'none',
-        }}
-      >
-        <div
-          ref={printContentRef}
-          className="a4-paper a4-landscape"
-          data-print-content
-          dangerouslySetInnerHTML={{ __html: buildPrintHtml() }}
-        />
-      </div>
-
       {/* 查看模式全屏覆盖 */}
       {viewMode && (
         <div className="fixed inset-0 z-50 bg-slate-900/70 flex items-center justify-center p-6">
-          <div className="relative w-full max-w-[1200px] h-full flex flex-col">
+          <div className="relative w-full max-w-4xl h-full flex flex-col">
             <div className="flex items-center justify-between mb-3 text-white">
-              <span className="text-sm">A4 文档预览 · 体温单（横版）</span>
-              <div className="flex items-center gap-2">
-                <Button size="sm" variant="outline" className="bg-white/10 text-white border-white/30 hover:bg-white/20" onClick={handlePrint}>
-                  <Printer className="w-4 h-4 mr-1" /> 打印
-                </Button>
-                <Button size="sm" variant="outline" className="bg-white/10 text-white border-white/30 hover:bg-white/20" onClick={handleExportImage}>
-                  <ImageIcon className="w-4 h-4 mr-1" /> 图片
-                </Button>
-                <Button size="sm" variant="outline" className="bg-white/10 text-white border-white/30 hover:bg-white/20" onClick={handleExportPdf}>
-                  <FileText className="w-4 h-4 mr-1" /> PDF
-                </Button>
-                <Button size="sm" variant="outline" className="bg-white/10 text-white border-white/30 hover:bg-white/20" onClick={() => setViewMode(false)}>
-                  <X className="w-4 h-4 mr-1" /> 关闭
-                </Button>
-              </div>
+              <span className="text-sm">A4 文档预览</span>
+              <Button size="sm" variant="outline" className="bg-white/10 text-white border-white/30 hover:bg-white/20" onClick={() => setViewMode(false)}>
+                <X className="w-4 h-4 mr-1" /> 关闭
+              </Button>
             </div>
-            <div className="flex-1 overflow-hidden rounded-lg shadow-2xl">
-              <div className="a4-canvas" style={{ height: '100%' }}>
-                <div
-                  className="a4-paper a4-landscape"
-                  data-print-content
-                  dangerouslySetInnerHTML={{ __html: buildPrintHtml() }}
-                />
-              </div>
+            <div className="flex-1 bg-white rounded-lg overflow-hidden shadow-2xl">
+              <iframe
+                title="A4 预览"
+                srcDoc={buildPrintHtml()}
+                className="w-full h-full border-0"
+                style={{ minHeight: '70vh' }}
+              />
             </div>
           </div>
         </div>

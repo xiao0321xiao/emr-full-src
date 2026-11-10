@@ -1,8 +1,0 @@
-{"cases":[
-  {"id":1,"priority":"p0","description":"模拟门诊首页正常加载，显示挂号表单和候诊/历史记录入口","identity":{"mode":"auth"}},
-  {"id":2,"priority":"p0","description":"模拟门诊我的病历列表能打开，显示病历记录","identity":{"mode":"auth"}},
-  {"id":3,"priority":"p0","description":"模拟门诊病历详情页：主诉、现病史、体格检查、诊断、治疗方案、处方等旧版字段完整显示","identity":{"mode":"auth"}},
-  {"id":4,"priority":"p0","description":"模拟门诊病历打印：点击打印按钮能弹出打印预览窗口","identity":{"mode":"auth"}},
-  {"id":5,"priority":"p1","description":"HIS门诊病历列表页正常加载，能看到病历记录","identity":{"mode":"auth"}},
-  {"id":6,"priority":"p1","description":"HIS门诊病历查看弹窗：A4纸完整显示、无横向滚动条、左右有留白","identity":{"mode":"auth"}}
-]}

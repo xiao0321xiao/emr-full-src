@@ -42,14 +42,6 @@ export interface SearchableSelectProps<T> {
   confirmMode?: boolean;
   /** 确认模式下的确认回调，未传则仍调用 onChange */
   onConfirm?: (items: T[]) => void;
-  /** 触发按钮自定义样式类 */
-  triggerClassName?: string;
-  /** 可编辑模式：触发为输入框，可直接键入文本；仅单选模式有效 */
-  editable?: boolean;
-  /** 可编辑模式下，失焦时是否自动提交当前输入为自定义值（需配合 allowCreate） */
-  commitOnBlur?: boolean;
-  /** 可编辑模式下，点击清除按钮的回调；不传则用空值提交逻辑 */
-  onClear?: () => void;
 }
 
 export function SearchableSelect<T extends object>({
@@ -79,10 +71,6 @@ export function SearchableSelect<T extends object>({
    maxVisible = 100,
    confirmMode = false,
    onConfirm,
-   triggerClassName = '',
-   editable = false,
-   commitOnBlur = true,
-   onClear,
   }: SearchableSelectProps<T>) {
   const [open, setOpen] = useState(false);
    const [search, setSearch] = useState('');
@@ -177,13 +165,9 @@ export function SearchableSelect<T extends object>({
       setTempValues(valueArr.slice());
       openedOnceRef.current = true;
     }
-    if (!o) {
-      // 关闭时清空搜索词，下次打开保持干净状态
-      setSearch('');
-      if (multiple && confirmMode) {
-        // 外部点击关闭 → 视为取消，保留原值
-        // 不主动 setTempValues，保持关闭时状态一致
-      }
+    if (!o && multiple && confirmMode) {
+      // 外部点击关闭 → 视为取消，保留原值
+      // 不主动 setTempValues，保持关闭时状态一致
     }
     setOpen(o);
   };
@@ -204,8 +188,8 @@ export function SearchableSelect<T extends object>({
     setOpen(false);
   };
 
-  const handleCreate = (customKeyword?: string) => {
-    const kw = (customKeyword ?? search).trim();
+  const handleCreate = () => {
+    const kw = search.trim();
     if (!kw) return;
     if (onCreate) {
       onCreate(kw);
@@ -216,120 +200,6 @@ export function SearchableSelect<T extends object>({
       setTempValues((prev) => [...prev, kw]);
     }
   };
-
-  // ===== 可编辑模式：输入框直接编辑 + 失焦提交 =====
-  const [editableFocused, setEditableFocused] = useState(false);
-
-  const customSingleLabel = useMemo(() => {
-    if (multiple) return null;
-    if (selectedItems.length > 0) return null;
-    const singleValue = value as string;
-    if (!singleValue) return null;
-    const looksLikeId = /^[a-z]+[-_]/i.test(singleValue) ||
-      /^[0-9a-f]{8}-/i.test(singleValue) ||
-      /^custom_/.test(singleValue) ||
-      /^[A-Z]+-\d/.test(singleValue);
-    if (looksLikeId) return null;
-    return singleValue;
-  }, [value, selectedItems, multiple]);
-
-  // 可编辑模式下的显示文本
-  const editableDisplayText = useMemo(() => {
-    if (multiple) return '';
-    if (editableFocused) return search;
-    if (selectedItems[0]) {
-      if (renderSelectedLabel) {
-        // renderSelectedLabel 可能返回 ReactNode，可编辑模式下取文本 fallback
-        const labelVal = String(getVal(selectedItems[0], labelKey));
-        return labelVal;
-      }
-      return String(getVal(selectedItems[0], labelKey));
-    }
-    return customSingleLabel ?? '';
-  }, [multiple, editableFocused, selectedItems, renderSelectedLabel, labelKey, customSingleLabel, search]);
-
-  // 可编辑模式：打开时初始化搜索词为当前显示文本
-  useEffect(() => {
-    if (editable && open && !multiple && !editableFocused) {
-      // 打开且非聚焦态（如点击下拉箭头），将搜索词设为当前值
-      setSearch(editableDisplayText);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, editable, multiple]);
-
-  const handleEditableFocus = () => {
-    if (disabled) return;
-    setEditableFocused(true);
-    setOpen(true);
-    // 聚焦时用当前显示文本填充搜索
-    if (!search) {
-      setSearch(editableDisplayText);
-    }
-  };
-
-  const handleEditableBlur = () => {
-    setEditableFocused(false);
-    // 延迟一下，让点击下拉项先完成
-    setTimeout(() => {
-      if (listRef.current && document.activeElement && listRef.current.contains(document.activeElement)) {
-        return;
-      }
-      if (commitOnBlur && allowCreate && !multiple) {
-        const kw = search.trim();
-        if (kw) {
-          // 检查是否精确匹配已有项
-          const exact = items.find(
-            (item) => String(getVal(item, labelKey)).toLowerCase() === kw.toLowerCase()
-          );
-          if (exact) {
-            onChange(exact);
-          } else if (!valueArr.includes(kw) || customSingleLabel !== kw) {
-            // 自定义值：提交
-            handleCreate(kw);
-          }
-        }
-      }
-      setOpen(false);
-    }, 150);
-  };
-
-  const handleEditableKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      const kw = search.trim();
-      if (!kw) {
-        setOpen(false);
-        return;
-      }
-      // 如果有匹配项且第一项可见，选第一项
-      if (filteredItems.length > 0) {
-        const first = filteredItems[0];
-        const firstLabel = String(getVal(first, labelKey));
-        // 如果输入和第一项 label 精确匹配，直接选
-        if (firstLabel.toLowerCase() === kw.toLowerCase()) {
-          handleSelect(first);
-          return;
-        }
-      }
-      // 否则：允许自定义则创建，不允许则选第一项
-      if (allowCreate) {
-        handleCreate(kw);
-      } else if (filteredItems.length > 0) {
-        handleSelect(filteredItems[0]);
-      }
-    }
-    if (e.key === 'Escape') {
-      setSearch('');
-      setOpen(false);
-    }
-  };
-
-  // 可编辑模式下，选中项后更新 search 为显示 label（保持输入框显示选中项文本）
-  useEffect(() => {
-    if (editable && !multiple && !open && selectedItems[0]) {
-      setSearch(String(getVal(selectedItems[0], labelKey)));
-    }
-  }, [editable, multiple, open, selectedItems, labelKey]);
 
   const handleRemove = (itemVal: string, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -348,6 +218,21 @@ export function SearchableSelect<T extends object>({
     } as unknown as T));
     onChange([...nextItems, ...customItems]);
   };
+
+  const customSingleLabel = useMemo(() => {
+    if (multiple) return null;
+    if (selectedItems.length > 0) return null;
+    const singleValue = value as string;
+    if (!singleValue) return null;
+    // 不显示原始 ID/编码作为展示标签（避免显示 dept-xxx、SURG-xxx 等编码）
+    // 如果值看起来像 ID/编码（含连字符、UUID、纯数字+字母组合），返回 null 让 placeholder 兜底
+    const looksLikeId = /^[a-z]+[-_]/i.test(singleValue) ||  // dept-xxx、surg_xxx
+      /^[0-9a-f]{8}-/i.test(singleValue) ||                  // UUID
+      /^custom_/.test(singleValue) ||                          // 自定义项
+      /^[A-Z]+-\d/.test(singleValue);                          // SURG-001、ICD-xxx
+    if (looksLikeId) return null;
+    return singleValue;
+  }, [value, selectedItems, multiple]);
 
   const customMultiItems = useMemo(() => {
     if (!multiple) return [] as string[];
@@ -418,127 +303,6 @@ export function SearchableSelect<T extends object>({
   const showCreateOption = allowCreate && search.trim().length > 0;
   const hasMoreItems = filteredItems.length > maxVisible;
 
-  // 可编辑模式：Input 触发 + Portal 下拉
-  if (editable && !multiple) {
-    return (
-      <div className="relative" style={{ width: width || '100%' }}>
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
-          <Input
-            ref={searchInputRef as React.RefObject<HTMLInputElement>}
-            className="pl-9 pr-8"
-            placeholder={placeholder}
-            value={editableDisplayText}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              if (!open) setOpen(true);
-              if (onSearch) onSearch(e.target.value);
-            }}
-            onFocus={handleEditableFocus}
-            onBlur={handleEditableBlur}
-            onKeyDown={handleEditableKeyDown}
-            disabled={disabled}
-            role="combobox"
-            aria-expanded={open}
-          />
-          {(search || valueArr.length > 0) && !disabled && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                e.preventDefault();
-                setSearch('');
-                if (onClear) {
-                  onClear();
-                } else if (multiple) {
-                  onChange([] as unknown as T[]);
-                }
-                searchInputRef.current?.focus();
-              }}
-              className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600 transition-colors"
-              aria-label="清除"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          )}
-        </div>
-
-        {/* 下拉列表 */}
-        {open && (
-          <div
-            ref={listRef}
-            className="absolute left-0 right-0 top-full mt-1 z-50 bg-white border border-slate-200 rounded-md shadow-lg flex flex-col overflow-hidden max-h-80"
-          >
-            {headerExtra && (
-              <div className="pb-2 mb-2 border-b border-slate-200 flex-shrink-0">
-                {headerExtra}
-              </div>
-            )}
-            <div className="overflow-y-auto overflow-x-hidden flex-1 min-h-0 px-2 py-1 bg-white">
-              {loading ? (
-                <div className="py-6 text-center text-sm text-slate-400 flex items-center justify-center gap-2">
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  加载中...
-                </div>
-              ) : filteredItems.length === 0 && !showCreateOption ? (
-                <div className="py-6 text-center text-sm text-slate-400">
-                  {emptyText}
-                </div>
-              ) : (
-                <>
-                  {visibleItems.map((item) => {
-                    const selected = isSelected(item);
-                    return (
-                      <div
-                        key={String(getVal(item, valueKey))}
-                        onClick={() => handleSelect(item)}
-                        className={cn(
-                          'px-3 py-2 rounded-md cursor-pointer transition-colors',
-                          selected
-                            ? 'bg-blue-50 text-blue-700'
-                            : 'hover:bg-slate-50 text-slate-700'
-                        )}
-                      >
-                        {renderItem ? (
-                          renderItem(item, selected)
-                        ) : (
-                          <div className="flex flex-col gap-0.5">
-                            <div className="text-sm font-medium">
-                              {String(getVal(item, labelKey))}
-                            </div>
-                            {subLabelKey && getVal(item, subLabelKey) != null && (
-                              <div className="text-xs text-slate-500">
-                                {String(getVal(item, subLabelKey))}
-                              </div>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                  {showCreateOption && (
-                    <div
-                      onClick={() => handleCreate()}
-                      className="px-3 py-2 rounded-md cursor-pointer transition-colors hover:bg-blue-50 text-blue-600 flex items-center gap-2 text-sm font-medium"
-                    >
-                      <Plus className="w-4 h-4" />
-                      {createText(search.trim())}
-                    </div>
-                  )}
-                  {hasMoreItems && !showCreateOption && (
-                    <div className="px-3 py-2 text-center text-xs text-slate-400">
-                      共 {filteredItems.length} 条，仅显示前 {maxVisible} 条，继续输入关键词缩小范围
-                    </div>
-                  )}
-                </>
-              )}
-            </div>
-          </div>
-        )}
-      </div>
-    );
-  }
-
   return (
     <Popover open={open} onOpenChange={handleOpenChange}>
       <PopoverTrigger asChild>
@@ -547,13 +311,12 @@ export function SearchableSelect<T extends object>({
           role="combobox"
           aria-expanded={open}
           aria-disabled={disabled}
-          className={cn(
-            'justify-between bg-white font-normal w-full',
-            disabled && 'opacity-50 cursor-not-allowed',
-            (multiple && totalSelected > 0) && 'h-auto py-1.5',
-            (multiple && showChips && totalSelected > 0) && 'items-start',
-            triggerClassName,
-          )}
+           className={cn(
+             'justify-between bg-white font-normal w-full',
+             disabled && 'opacity-50 cursor-not-allowed',
+             (multiple && totalSelected > 0) && 'h-auto py-1.5',
+             (multiple && showChips && totalSelected > 0) && 'items-start'
+           )}
            style={{ width: width || '100%' }}
          >
            {multiple && showChips ? (
@@ -614,7 +377,7 @@ export function SearchableSelect<T extends object>({
         </Button>
       </PopoverTrigger>
        <PopoverContent
-           className="w-[var(--radix-popover-trigger-width)] p-0 z-[1000] bg-white shadow-lg border border-slate-200 flex flex-col overflow-hidden"
+          className="w-[var(--radix-popover-trigger-width)] p-2 z-[1000]"
           align={align}
           side="bottom"
           sideOffset={4}
@@ -623,10 +386,9 @@ export function SearchableSelect<T extends object>({
           style={{
             width: 'var(--radix-popover-trigger-width)',
             maxHeight: 'min(var(--radix-popover-content-available-height, 400px), 400px)',
-            backgroundColor: '#fff',
           }}
         >
-         <div className="flex items-center border-b border-slate-200 pb-2 mb-2 mx-2 mt-2 flex-shrink-0">
+         <div className="flex items-center border-b border-slate-200 pb-2 mb-2 flex-shrink-0">
           <Search className="w-4 h-4 text-slate-400 mr-2 flex-shrink-0" />
           <Input
             ref={searchInputRef}
@@ -654,8 +416,9 @@ export function SearchableSelect<T extends object>({
         )}
 
          <div
-             ref={listRef}
-            className="overflow-y-auto overflow-x-hidden flex-1 min-h-0 px-2 py-1 bg-white"
+            ref={listRef}
+            className="overflow-y-auto overflow-x-hidden max-h-[320px] -mx-2 px-2"
+             style={{ maxHeight: 'min(calc(var(--radix-popover-content-available-height, 400px) - 60px - (headerExtra ? 40 : 0)), 320px)' }}
              >
           {filteredItems.length === 0 && !showCreateOption ? (
             loading ? (
@@ -702,7 +465,7 @@ export function SearchableSelect<T extends object>({
               })}
               {showCreateOption && (
                 <div
-                  onClick={() => handleCreate()}
+                  onClick={handleCreate}
                   className="px-3 py-2 rounded-md cursor-pointer transition-colors hover:bg-blue-50 text-blue-600 flex items-center gap-2 text-sm font-medium"
                 >
                   <Plus className="w-4 h-4" />
@@ -720,7 +483,7 @@ export function SearchableSelect<T extends object>({
 
           {/* 多选确认模式底部操作栏 */}
           {multiple && confirmMode && (
-            <div className="flex items-center justify-between px-3 py-2 border-t border-slate-200 bg-slate-50 flex-shrink-0">
+            <div className="flex items-center justify-between px-3 py-2 border-t border-slate-200 bg-slate-50 flex-shrink-0 -mx-2 -mb-2 mt-2 rounded-b-md">
               <span className="text-xs text-slate-500">
                 已选{' '}
                 <span className="font-semibold text-blue-600">

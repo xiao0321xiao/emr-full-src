@@ -10,7 +10,6 @@ import {
   DialogDescription,
 } from '@client/src/components/ui/dialog';
 import { useHisAuth } from '@client/src/contexts/HisAuthContext';
-import { HOSPITAL_CN_NAME } from '@client/src/utils/hospital-constants';
 
 interface HospitalLoginDialogProps {
   open: boolean;
@@ -110,7 +109,7 @@ export default function HospitalLoginDialog({
               医院系统登录
             </DialogTitle>
             <DialogDescription className="text-sm text-[#718096]">
-              {HOSPITAL_CN_NAME} · 数字化医院工作台
+              奶龙国第一人民医院 · 数字化医院工作台
             </DialogDescription>
           </DialogHeader>
 

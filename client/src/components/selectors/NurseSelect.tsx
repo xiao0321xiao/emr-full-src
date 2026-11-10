@@ -118,7 +118,7 @@ export function NurseSelect(props: NurseSelectProps) {
           </div>
           <div className="flex-1 min-w-0">
             <div className="text-sm font-medium">{item.name}</div>
-            <div className="text-xs text-slate-500 line-clamp-2 leading-snug">
+            <div className="text-xs text-slate-500 truncate">
               {item.department} · {item.title}
             </div>
           </div>

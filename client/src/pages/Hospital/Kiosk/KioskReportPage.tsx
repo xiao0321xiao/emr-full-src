@@ -15,11 +15,9 @@ import {
 } from 'lucide-react';
 import * as api from '@client/src/api/his';
 import type { HisDepartment, HisUser } from '@shared/api.interface';
-import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
-import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
-import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 
 interface ReportItem {
   id: string;
@@ -102,17 +100,18 @@ export default function KioskReportPage() {
     setStep('preview');
   };
 
-
+  const HOSPITAL_NAME = '奶龙国第一人民医院';
+  const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
 
   const escapeHtml = (s: string): string =>
     s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
   const buildPrintHtml = (): string => {
-    const hName = hospitalName || HOSPITAL_CN_NAME;
-    const hEn = hospitalEnName || HOSPITAL_EN_NAME;
+    const hName = hospitalName || HOSPITAL_NAME;
+    const hEn = hospitalEnName || HOSPITAL_EN;
     const emblemUrl = typeof window !== 'undefined'
-      ? new URL(hospitalEmblem, window.location.href).href
-      : hospitalEmblem;
+      ? new URL(nailongEmblem, window.location.href).href
+      : nailongEmblem;
     const report = selectedReport;
     if (!report) return '';
     const reportNo = `BG${Date.now().toString().slice(-8)}`;
@@ -185,9 +184,14 @@ export default function KioskReportPage() {
 <html><head><meta charset="utf-8">
 <title>检验报告单</title>
 <style>
-  @page { size: A4 portrait; margin: 0; }
+  @page { size: A4 portrait; margin: 18mm 15mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 13px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
-  ${PRINT_HEADER_CSS}
+  .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; margin-bottom: 18px; border-bottom: 2px solid #2563eb; }
+  .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
+  .print-logo { width: 46px; height: 46px; border-radius: 50%; object-fit: cover; }
+  .print-hospital-name { font-size: 24px; font-weight: bold; color: #1e3a8a; line-height: 1.2; }
+  .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.2em; margin-top: 2px; font-family: Georgia, serif; }
+  .print-header-right { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
   .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e3a8a; margin: 10px 0 20px 0; letter-spacing: 0.25em; }
   .report-subtitle { text-align: center; font-size: 15px; color: #1e293b; margin-top: -10px; margin-bottom: 18px; }
   .report-no { text-align: center; font-size: 12px; color: #64748b; margin-bottom: 18px; }
@@ -219,18 +223,20 @@ export default function KioskReportPage() {
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   img { max-width: 100%; }
 </style></head><body>
-  ${buildPrintHeaderHtml({
-    emblemUrl,
-    hospitalName: hName,
-    hospitalEn: hEn,
-    title: '检验报告单',
-    showDivider: true,
-    dividerWidth: '2px',
-    rightContentHtml: `
+  <div class="print-header">
+    <div class="print-logo-wrap">
+      <img src="${emblemUrl}" class="print-logo" alt="院徽" />
+      <div>
+        <div class="print-hospital-name">${escapeHtml(hName)}</div>
+        <div class="print-hospital-en">${escapeHtml(hEn)}</div>
+      </div>
+    </div>
+    <div class="print-header-right">
       <div>报告类型：${escapeHtml(report.type)}</div>
       <div>报告编号：${reportNo}</div>
-    `,
-  })}
+    </div>
+  </div>
+  <h1 class="print-title">检验报告单</h1>
   <div class="report-subtitle">${escapeHtml(report.name)}</div>
   <div class="report-no">第 ${report.prints + 1} 次打印 &nbsp;·&nbsp; 打印时间：${new Date().toLocaleString('zh-CN', { hour12: false })}</div>
   <div class="patient-info">

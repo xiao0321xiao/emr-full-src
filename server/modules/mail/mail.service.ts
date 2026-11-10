@@ -2,13 +2,6 @@ import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import * as nodemailer from 'nodemailer';
 import type { Transporter } from 'nodemailer';
 
-/**
- * @deprecated 该服务为早期验证码邮件的简化实现，功能单一。
- * 新功能统一使用 `server/modules/email/` 下的 EmailService（EmailModule），
- * 支持完整的 SMTP 配置管理、通知规则、邮件模板、发送记录、收件人管理等。
- * 待验证码功能迁移到 EmailModule 后，本服务将被删除。
- */
-
 const ENV_SMTP_HOST = 'SMTP_HOST';
 const ENV_SMTP_PORT = 'SMTP_PORT';
 const ENV_SMTP_USER = 'SMTP_USER';

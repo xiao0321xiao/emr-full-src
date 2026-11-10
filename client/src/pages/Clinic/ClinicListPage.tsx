@@ -29,6 +29,7 @@ import {
   cleanupOrphanServerRecords,
   type ClinicRecord as LocalClinicRecord,
   getDiagnosisWithIcdDisplay,
+  syncHisOutpatientToClinicRecords,
 } from '@client/src/data/clinic';
 import { getClinicDepartmentDisplay as getDepartmentDisplay } from '@client/src/data/departments-extra';
 import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
@@ -36,6 +37,8 @@ import { formatAge } from '@client/src/utils/format-age';
 import { getDrugDisplayName } from '@client/src/utils/drug-name-map';
 
 const PAGE_SIZE = 10;
+/** 拉取服务端记录时的页尺寸（匹配后端 pageSize 上限 50） */
+const SERVER_FETCH_PAGE_SIZE = 50;
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -84,7 +87,17 @@ const ClinicListPage = () => {
     setError(null);
     setIsUnauthorized(false);
 
-    // 先读本地病历
+    // 增量同步：将 HIS 本地病历同步到 clinic_records，确保 LEKE 列表全部可见
+    try {
+      const synced = syncHisOutpatientToClinicRecords();
+      if (synced > 0) {
+        logger.info(`已从 HIS 增量同步 ${synced} 条病历到 LEKE 列表`);
+      }
+    } catch (e) {
+      logger.warn('HIS 病历同步失败', e);
+    }
+
+    // 先读本地病历（全部）
     const localRecords: LocalClinicRecord[] = getLocalRecords();
 
     // 读取手动上传的病历
@@ -149,7 +162,6 @@ const ClinicListPage = () => {
     }
 
     const localMerged: MergedRecord[] = localRecords
-      .filter((r) => !UUID_REGEX.test(r.id))
       .map((r) => ({
         id: r.id,
         recordNo: r.recordNo,
@@ -217,45 +229,116 @@ const ClinicListPage = () => {
       }));
 
     try {
-      const result = await listMyClinicRecords({
-        page,
-        pageSize: PAGE_SIZE,
+      // 全量拉取服务端记录（循环分页拉取直到拿完），再在客户端做统一分页
+      const firstResult = await listMyClinicRecords({
+        page: 1,
+        pageSize: SERVER_FETCH_PAGE_SIZE,
       });
+      const allServerItems: ClinicRecord[] = firstResult.items || [];
+      const serverTotal = firstResult.total ?? allServerItems.length;
+
+      // 如果总数超过第一页数量，继续拉取剩余页
+      if (serverTotal > allServerItems.length) {
+        const remainingPages = Math.ceil(serverTotal / SERVER_FETCH_PAGE_SIZE);
+        for (let p = 2; p <= remainingPages; p++) {
+          try {
+            const more = await listMyClinicRecords({
+              page: p,
+              pageSize: SERVER_FETCH_PAGE_SIZE,
+            });
+            allServerItems.push(...(more.items || []));
+          } catch {
+            break;
+          }
+        }
+      }
+
       // 清理本地缓存中已在服务端不存在的僵尸 UUID 记录
-      const serverIds = new Set(result.items.map((r) => r.id));
+      const serverIds = new Set(allServerItems.map((r) => r.id));
       cleanupOrphanServerRecords(serverIds);
 
       const localOnly = localMerged.filter((r) => !serverIds.has(r.id));
       // 合并手动上传记录（去重）
       const uploadedOnly = uploadedRecords.filter((r) => !serverIds.has(r.id) && !localOnly.find((l) => l.id === r.id));
       const allLocal = [...uploadedOnly, ...localOnly];
-      allLocal.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      // 本地记录按ID去重（防止上传记录与本地记录ID冲突）
+      const localSeen = new Set<string>();
+      const dedupedLocal = allLocal.filter((r) => {
+        if (localSeen.has(r.id)) return false;
+        localSeen.add(r.id);
+        return true;
+      });
 
-      const merged: MergedRecord[] = [...allLocal, ...result.items];
-      setRecords(merged);
-      setTotal(result.total + allLocal.length);
+      // 合并全部记录（服务端全量 + 本地独有），按ID全局去重
+      const mergedSeen = new Set<string>();
+      const allMerged: MergedRecord[] = [];
+      for (const r of dedupedLocal) {
+        if (!mergedSeen.has(r.id)) {
+          mergedSeen.add(r.id);
+          allMerged.push(r);
+        }
+      }
+      for (const r of allServerItems) {
+        if (!mergedSeen.has(r.id)) {
+          mergedSeen.add(r.id);
+          allMerged.push(r);
+        }
+      }
+
+      // 统一按创建时间倒序排序
+      allMerged.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+
+      // 客户端分页：按当前页切片
+      const totalCount = allMerged.length;
+      const startIdx = (page - 1) * PAGE_SIZE;
+      const endIdx = startIdx + PAGE_SIZE;
+      const pagedRecords = allMerged.slice(startIdx, endIdx);
+
+      setRecords(pagedRecords);
+      setTotal(totalCount);
     } catch (err: unknown) {
-      logger.error('加载我的病历失败', err);
       const axiosErr = err as {
         response?: { status?: number; data?: { error?: { message?: string } } };
       };
       if (axiosErr.response?.status === 401) {
+        logger.warn('加载我的病历失败：未登录（401），仅展示本地数据');
         setIsUnauthorized(true);
-        // 未登录也展示本地+上传记录
+        // 未登录也展示本地+上传记录（客户端分页）
         const allLocal = [...uploadedRecords, ...localMerged];
-        allLocal.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-        setRecords(allLocal);
-        setTotal(allLocal.length);
+        // 按ID去重，避免上传记录与本地记录ID冲突
+        const seen = new Set<string>();
+        const deduped = allLocal.filter((r) => {
+          if (seen.has(r.id)) return false;
+          seen.add(r.id);
+          return true;
+        });
+        deduped.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+        const totalCount = deduped.length;
+        const startIdx = (page - 1) * PAGE_SIZE;
+        const endIdx = startIdx + PAGE_SIZE;
+        setRecords(deduped.slice(startIdx, endIdx));
+        setTotal(totalCount);
       } else {
-        // 其他错误：仍展示本地+上传记录
+        logger.error('加载我的病历失败', err);
+        // 其他错误：仍展示本地+上传记录（客户端分页）
         const allLocal = [...uploadedRecords, ...localMerged];
-        allLocal.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-        setRecords(allLocal);
-        setTotal(allLocal.length);
-          setError(
-            axiosErr.response?.data?.error?.message ||
-              '当前为离线数据（云端加载失败）',
-          );
+        // 按ID去重，避免上传记录与本地记录ID冲突
+        const seen = new Set<string>();
+        const deduped = allLocal.filter((r) => {
+          if (seen.has(r.id)) return false;
+          seen.add(r.id);
+          return true;
+        });
+        deduped.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+        const totalCount = deduped.length;
+        const startIdx = (page - 1) * PAGE_SIZE;
+        const endIdx = startIdx + PAGE_SIZE;
+        setRecords(deduped.slice(startIdx, endIdx));
+        setTotal(deduped.length);
+        setError(
+          axiosErr.response?.data?.error?.message ||
+            '当前为离线数据（云端加载失败）',
+        );
       }
     } finally {
       setLoading(false);
@@ -1378,7 +1461,7 @@ const ClinicListPage = () => {
                style={{ fontFamily: '"SimSun", "宋体", serif' }}
              >
               <Plus className="w-4 h-4" />
-              去模拟门诊体验一下
+              去LEKE门诊体验一下
             </Link>
           </div>
         )}

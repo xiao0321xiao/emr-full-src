@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
   Activity,
   Heart,
@@ -9,6 +9,7 @@ import {
   AlertTriangle,
   Clock,
   Inbox,
+  UserPlus,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
@@ -38,15 +39,23 @@ import {
   TableHead,
   TableCell,
 } from '@client/src/components/ui/table';
-import { NurseSelect, PatientSelect } from '@client/src/components/selectors';
+import { NurseSelect } from '@client/src/components/selectors';
 import type { NurseItem } from '@client/src/components/selectors';
-import type { Patient } from '@client/src/data/patients';
 import { useIcuStorage } from './hooks/useIcuStorage';
+
+interface IcuPatient {
+  id: string;
+  no: string;
+  name: string;
+  age: number;
+  gender: string;
+  level: 'critical' | 'serious' | 'stable';
+  diagnosis: string;
+}
 
 interface MonitorRecord {
   id: string;
   patientId: string;
-  patientName: string;
   time: string;
   hr: number;
   sbp: number;
@@ -59,11 +68,55 @@ interface MonitorRecord {
   recorderName: string;
 }
 
+// 种子患者数据
+const SEED_PATIENTS: IcuPatient[] = [
+  { id: 'seed_p1', no: 'ICU-01', name: '王建国', age: 65, gender: '男', level: 'critical', diagnosis: '重症肺炎 呼吸衰竭' },
+  { id: 'seed_p2', no: 'ICU-02', name: '李秀英', age: 58, gender: '女', level: 'serious', diagnosis: '急性心肌梗死 术后' },
+  { id: 'seed_p3', no: 'ICU-03', name: '张志明', age: 72, gender: '男', level: 'critical', diagnosis: '脑出血 术后监护' },
+  { id: 'seed_p4', no: 'ICU-04', name: '刘桂芳', age: 60, gender: '女', level: 'serious', diagnosis: '感染性休克' },
+  { id: 'seed_p5', no: 'ICU-05', name: '陈大海', age: 55, gender: '男', level: 'stable', diagnosis: '腹部大手术后 复苏期' },
+];
+
+// 种子监护记录（为每位患者生成一组近期记录）
+const SEED_RECORDS: MonitorRecord[] = (() => {
+  const records: MonitorRecord[] = [];
+  const patients = SEED_PATIENTS;
+  const now = new Date();
+  for (const p of patients) {
+    const baseHr = p.level === 'critical' ? 110 : p.level === 'serious' ? 95 : 80;
+    const baseSbp = p.level === 'critical' ? 160 : p.level === 'serious' ? 140 : 125;
+    const baseDbp = p.level === 'critical' ? 95 : p.level === 'serious' ? 85 : 75;
+    const baseSpo2 = p.level === 'critical' ? 92 : p.level === 'serious' ? 95 : 98;
+    const baseRr = p.level === 'critical' ? 28 : p.level === 'serious' ? 22 : 18;
+    const baseTemp = p.level === 'critical' ? 38.5 : p.level === 'serious' ? 37.5 : 36.8;
+    for (let i = 0; i < 12; i++) {
+      const t = new Date(now.getTime() - i * 30 * 60 * 1000);
+      const timeStr = `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
+      records.push({
+        id: `seed_r_${p.id}_${i}`,
+        patientId: p.id,
+        time: timeStr,
+        hr: baseHr + Math.floor(Math.random() * 15) - 7,
+        sbp: baseSbp + Math.floor(Math.random() * 20) - 10,
+        dbp: baseDbp + Math.floor(Math.random() * 10) - 5,
+        spo2: baseSpo2 + Math.floor(Math.random() * 4) - 2,
+        rr: baseRr + Math.floor(Math.random() * 6) - 3,
+        temp: Number((baseTemp + Math.random() * 0.6 - 0.3).toFixed(1)),
+        consciousness: p.level === 'stable' ? '清醒' : p.level === 'serious' ? '嗜睡' : '昏睡',
+        recorderId: 'nurse_seed',
+        recorderName: 'ICU护士',
+      });
+    }
+  }
+  return records;
+})();
+
 export default function MonitorPage() {
-  const [records, setRecords] = useIcuStorage<MonitorRecord[]>('icu_monitor_records', []);
+  const [patients, setPatients] = useIcuStorage<IcuPatient[]>('icu_monitor_patients', SEED_PATIENTS);
+  const [records, setRecords] = useIcuStorage<MonitorRecord[]>('icu_monitor_records', SEED_RECORDS);
   const [selectedPatient, setSelectedPatient] = useState<string>('');
-  const [selectedPatientInfo, setSelectedPatientInfo] = useState<Patient | null>(null);
   const [showAddDialog, setShowAddDialog] = useState(false);
+  const [showAddPatientDialog, setShowAddPatientDialog] = useState(false);
 
   // 新增监护记录表单
   const [form, setForm] = useState({
@@ -78,14 +131,58 @@ export default function MonitorPage() {
     recorderName: '',
   });
 
-  const handlePatientSelect = (p: Patient) => {
-    setSelectedPatient(p.id);
-    setSelectedPatientInfo(p);
-  };
+  // 新增患者表单
+  const [patientForm, setPatientForm] = useState({
+    no: '',
+    name: '',
+    age: '',
+    gender: '男',
+    level: 'stable' as 'critical' | 'serious' | 'stable',
+    diagnosis: '',
+  });
+
+  // 默认选中第一个患者
+  useEffect(() => {
+    if (patients.length > 0 && !selectedPatient) {
+      setSelectedPatient(patients[0].id);
+    }
+  }, [patients, selectedPatient]);
 
   const patientRecords = records
     .filter((r) => r.patientId === selectedPatient)
     .sort((a, b) => b.time.localeCompare(a.time));
+
+  const selectedPatientInfo = patients.find((p) => p.id === selectedPatient);
+
+  const getLevelColor = (level: string) => {
+    switch (level) {
+      case 'critical': return 'border-red-400 bg-red-50';
+      case 'serious': return 'border-orange-400 bg-orange-50';
+      case 'stable': return 'border-emerald-400 bg-emerald-50';
+      default: return 'border-slate-300 bg-white';
+    }
+  };
+
+  const handleAddPatient = () => {
+    if (!patientForm.name || !patientForm.no) {
+      toast.error('请填写床号和姓名');
+      return;
+    }
+    const newPatient: IcuPatient = {
+      id: `pat_${Date.now()}`,
+      no: patientForm.no,
+      name: patientForm.name,
+      age: Number(patientForm.age) || 0,
+      gender: patientForm.gender,
+      level: patientForm.level,
+      diagnosis: patientForm.diagnosis,
+    };
+    setPatients((prev) => [...prev, newPatient]);
+    setSelectedPatient(newPatient.id);
+    setPatientForm({ no: '', name: '', age: '', gender: '男', level: 'stable', diagnosis: '' });
+    setShowAddPatientDialog(false);
+    toast.success('患者已添加');
+  };
 
   const handleAddRecord = () => {
     if (!selectedPatient) {
@@ -101,7 +198,6 @@ export default function MonitorPage() {
     const newRecord: MonitorRecord = {
       id: `rec_${Date.now()}`,
       patientId: selectedPatient,
-      patientName: selectedPatientInfo?.name || '',
       time: timeStr,
       hr: Number(form.hr) || 0,
       sbp: Number(form.sbp) || 0,
@@ -132,7 +228,11 @@ export default function MonitorPage() {
           </div>
         </div>
         <div className="flex gap-2">
-          <Button size="sm" onClick={() => setShowAddDialog(true)} disabled={!selectedPatient}>
+          <Button variant="outline" size="sm" onClick={() => setShowAddPatientDialog(true)}>
+            <UserPlus className="w-4 h-4 mr-1" />
+            新增患者
+          </Button>
+          <Button size="sm" onClick={() => setShowAddDialog(true)} disabled={patients.length === 0}>
             <Plus className="w-4 h-4 mr-1" />
             新增监护记录
           </Button>
@@ -142,15 +242,36 @@ export default function MonitorPage() {
       {/* 患者选择栏 */}
       <Card className="overflow-hidden">
         <CardContent className="p-3">
-          <div className="space-y-1">
-            <Label className="text-xs text-slate-500">选择患者</Label>
-            <PatientSelect
-              patientType="all"
-              value={selectedPatient}
-              onChange={(p: Patient) => handlePatientSelect(p)}
-              placeholder="搜索并选择患者..."
-            />
-          </div>
+          {patients.length === 0 ? (
+            <div className="py-8 text-center text-slate-400">
+              <Inbox className="w-10 h-10 mx-auto mb-2 opacity-50" />
+              <p className="text-sm">暂无患者，请先添加患者</p>
+            </div>
+          ) : (
+            <div className="flex gap-2 overflow-x-auto pb-1">
+              {patients.map((p) => (
+                <div
+                  key={p.id}
+                  onClick={() => setSelectedPatient(p.id)}
+                  className={`flex-shrink-0 min-w-[120px] p-2.5 rounded-lg border cursor-pointer transition-all hover:shadow-sm ${selectedPatient === p.id
+                    ? 'border-blue-500 bg-blue-50 ring-1 ring-blue-500'
+                    : getLevelColor(p.level)
+                  }`}
+                >
+                  <div className="flex items-center gap-2 mb-1">
+                    <div className="w-6 h-6 rounded-full bg-white flex items-center justify-center">
+                      <User className="w-3.5 h-3.5 text-slate-600" />
+                    </div>
+                    <div>
+                      <div className="text-xs font-medium text-slate-800">{p.name}</div>
+                      <div className="text-[10px] text-slate-500">{p.no} · {p.age}岁</div>
+                    </div>
+                  </div>
+                  <div className="text-[11px] text-slate-500 truncate">{p.diagnosis || '暂无诊断'}</div>
+                </div>
+              ))}
+            </div>
+          )}
         </CardContent>
       </Card>
 
@@ -166,7 +287,7 @@ export default function MonitorPage() {
                 <div>
                   <div className="font-bold text-slate-800">{selectedPatientInfo.name}</div>
                   <div className="text-xs text-slate-500">
-                    {selectedPatientInfo.patientNo || ''} · {selectedPatientInfo.age}岁 · {selectedPatientInfo.gender} · {selectedPatientInfo.department || ''}
+                    {selectedPatientInfo.no} · {selectedPatientInfo.age}岁 · {selectedPatientInfo.diagnosis || '暂无诊断'}
                   </div>
                 </div>
               </div>
@@ -425,6 +546,90 @@ export default function MonitorPage() {
         )}
       </Card>
 
+      {/* 新增患者弹窗 */}
+      <Dialog open={showAddPatientDialog} onOpenChange={setShowAddPatientDialog}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>新增患者</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label className="text-xs">床号</Label>
+                <Input
+                  className="h-9 text-sm"
+                  placeholder="如 ICU-01"
+                  value={patientForm.no}
+                  onChange={(e) => setPatientForm({ ...patientForm, no: e.target.value })}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">姓名</Label>
+                <Input
+                  className="h-9 text-sm"
+                  placeholder="患者姓名"
+                  value={patientForm.name}
+                  onChange={(e) => setPatientForm({ ...patientForm, name: e.target.value })}
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label className="text-xs">年龄</Label>
+                <Input
+                  className="h-9 text-sm"
+                  type="number"
+                  placeholder="年龄"
+                  value={patientForm.age}
+                  onChange={(e) => setPatientForm({ ...patientForm, age: e.target.value })}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">性别</Label>
+                <Select value={patientForm.gender} onValueChange={(v) => setPatientForm({ ...patientForm, gender: v })}>
+                  <SelectTrigger className="h-9 text-sm">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="男">男</SelectItem>
+                    <SelectItem value="女">女</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">病情等级</Label>
+              <Select
+                value={patientForm.level}
+                onValueChange={(v) => setPatientForm({ ...patientForm, level: v as 'critical' | 'serious' | 'stable' })}
+              >
+                <SelectTrigger className="h-9 text-sm">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="critical">危重</SelectItem>
+                  <SelectItem value="serious">病重</SelectItem>
+                  <SelectItem value="stable">平稳</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">诊断</Label>
+              <Input
+                className="h-9 text-sm"
+                placeholder="入院诊断"
+                value={patientForm.diagnosis}
+                onChange={(e) => setPatientForm({ ...patientForm, diagnosis: e.target.value })}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowAddPatientDialog(false)}>取消</Button>
+            <Button onClick={handleAddPatient}>保存</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* 新增记录弹窗 */}
       <Dialog open={showAddDialog} onOpenChange={setShowAddDialog}>
         <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
@@ -434,12 +639,20 @@ export default function MonitorPage() {
           <div className="space-y-3">
             <div className="space-y-1">
               <Label className="text-xs">患者</Label>
-              <PatientSelect
-                patientType="all"
+              <Select
                 value={selectedPatient}
-                onChange={(p: Patient) => handlePatientSelect(p)}
-                placeholder="请搜索并选择患者"
-              />
+                onValueChange={setSelectedPatient}
+                disabled={patients.length === 0}
+              >
+                <SelectTrigger className="h-9 text-sm">
+                  <SelectValue placeholder="请选择患者" />
+                </SelectTrigger>
+                <SelectContent>
+                  {patients.map((p) => (
+                    <SelectItem key={p.id} value={p.id}>{p.name}（{p.no}）</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">

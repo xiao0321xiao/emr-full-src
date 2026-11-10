@@ -1,7 +1,5 @@
 import { useState, useMemo, useRef, useEffect } from 'react';
-import { useCurrentUserProfile } from '@lark-apaas/client-toolkit/hooks/useCurrentUserProfile';
-import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
-import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { Spinner } from '@client/src/components/ui/spinner';
 import {
   useQuery,
@@ -26,13 +24,11 @@ import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { Textarea } from '@client/src/components/ui/textarea';
-import { DepartmentSelect, BedSelect, DoctorSelect } from '@client/src/components/selectors';
-import PatientSearchBar from '@client/src/components/PatientSearchBar';
-import type { PatientInfo } from '@client/src/services/patient-service';
+import { PatientSelect, DepartmentSelect, BedSelect, DoctorSelect } from '@client/src/components/selectors';
+import type { Patient } from '@client/src/data/patients';
 import type { Doctor } from '@client/src/data/doctors';
 import { EXTRA_DEPARTMENTS } from '@client/src/data/departments-extra';
 import { Badge } from '@client/src/components/ui/badge';
-import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import {
   Table,
   TableHeader,
@@ -106,7 +102,6 @@ const BLOOD_TYPES = ['A', 'B', 'AB', 'O'];
 const RH_TYPES = ['RhD阳性', 'RhD阴性'];
 
 export default function BloodRequestPage() {
-  const currentUser = useCurrentUserProfile();
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<BloodTab>('mine');
   const [search, setSearch] = useState('');
@@ -139,8 +134,8 @@ export default function BloodRequestPage() {
     requestingDoctorTitle: '',
   });
 
-  // 表单内选中的患者信息（PatientSearchBar 回显用）
-  const [formPatient, setFormPatient] = useState<PatientInfo | null>(null);
+  // 下拉选择器选中 ID（用于回显）
+  const [selectedPatientId, setSelectedPatientId] = useState('');
   const [selectedDeptId, setSelectedDeptId] = useState('');
   const [selectedBedId, setSelectedBedId] = useState('');
   const [requestingDoctorId, setRequestingDoctorId] = useState('');
@@ -174,13 +169,10 @@ export default function BloodRequestPage() {
       items = items.filter((i) => tabStatusFilter.includes(i.status));
     }
     if (activeTab === 'mine') {
-      const currentName = currentUser?.userName || '';
-      if (currentName) {
-        items = items.filter((i) => i.requestingDoctor === currentName);
-      }
+      items = items.filter((i) => i.status === 'draft' || i.status === 'pending_audit');
     }
     return items;
-  }, [data, tabStatusFilter, activeTab, currentUser]);
+  }, [data, tabStatusFilter, activeTab]);
 
   const createMutation = useMutation({
     mutationFn: () => createBloodRequest(form),
@@ -285,9 +277,9 @@ export default function BloodRequestPage() {
     },
   });
 
-  // 患者选择联动（PatientSearchBar 选中后自动回填）
-  const handleFormPatientSelect = (patient: PatientInfo) => {
-    setFormPatient(patient);
+  // 患者选择联动：自动回填性别/年龄/科室/病区/床号/住院号
+  const handlePatientChange = (patient: Patient) => {
+    setSelectedPatientId(patient.id);
     const genderCode = patient.gender === '女' ? 'female' : patient.gender === '男' ? 'male' : 'other';
     // 尝试匹配科室 ID（用于 DepartmentSelect 回显）
     const matchedDept = patient.department
@@ -302,9 +294,9 @@ export default function BloodRequestPage() {
       ...prev,
       patientName: patient.name,
       patientGender: genderCode as 'male' | 'female' | 'other',
-      patientAge: patient.age ? patient.age.replace(' 岁', '').replace('岁', '') : '',
+      patientAge: String(patient.age || ''),
       department: patient.department || '',
-      ward: patient.ward || '',
+      ward: patient.department ? `${patient.department}一病区` : '',
       bedNo: patient.bedNo || '',
       inpatientNo: patient.inpatientNo || '',
     }));
@@ -312,18 +304,15 @@ export default function BloodRequestPage() {
     setSelectedBedId('');
   };
 
-  // 科室选择联动：清空病区、床位和申请医生，逐级选择
+  // 科室选择联动
   const handleDepartmentChange = (dept: { id: string; name: string }) => {
     setSelectedDeptId(dept.id);
     setForm((prev) => ({
       ...prev,
       department: dept.name,
-      ward: '',
-      requestingDoctor: '',
-      requestingDoctorTitle: '',
+      ward: dept.name ? `${dept.name}一病区` : '',
     }));
     setSelectedBedId('');
-    setRequestingDoctorId('');
   };
 
   // 床位选择
@@ -361,7 +350,7 @@ export default function BloodRequestPage() {
       requestingDoctor: '',
       requestingDoctorTitle: '',
     });
-    setFormPatient(null);
+    setSelectedPatientId('');
     setSelectedDeptId('');
     setSelectedBedId('');
     setRequestingDoctorId('');
@@ -388,17 +377,7 @@ export default function BloodRequestPage() {
       requestingDoctor: record.requestingDoctor || '',
       requestingDoctorTitle: '',
     });
-    setFormPatient({
-      id: record.inpatientNo || record.id,
-      name: record.patientName,
-      gender: record.patientGender === 'male' ? '男' : record.patientGender === 'female' ? '女' : '-',
-      age: record.patientAge ? `${record.patientAge} 岁` : '-',
-      type: record.inpatientNo ? 'inpatient' : 'outpatient',
-      inpatientNo: record.inpatientNo,
-      department: record.department || '',
-      ward: record.ward || '',
-      bedNo: record.bedNo || '',
-    });
+    setSelectedPatientId('');
     setRequestingDoctorId('');
     const matchedDept = record.department
       ? EXTRA_DEPARTMENTS.find(
@@ -489,7 +468,7 @@ export default function BloodRequestPage() {
     const componentText = BLOOD_COMPONENTS.find((c) => c.value === r.bloodComponent)?.label || '';
     const requestDate = r.createdAt ? new Date(r.createdAt).toLocaleDateString('zh-CN') : '';
     const issueDate = r.issuedAt ? new Date(r.issuedAt).toLocaleDateString('zh-CN') : '';
-    const emblemUrl = new URL(hospitalEmblem, window.location.href).href;
+    const emblemUrl = new URL(nailongEmblem, window.location.href).href;
     const title = mode === 'issue' ? '发 血 单' : '临床输血申请单';
     const titleEn = mode === 'issue' ? 'BLOOD ISSUE FORM' : 'BLOOD TRANSFUSION REQUEST FORM';
 
@@ -498,10 +477,16 @@ export default function BloodRequestPage() {
 <html><head><meta charset="utf-8">
 <title>${title} - ${r.patientName}</title>
 <style>
-  @page { size: A4; margin: 0; }
+  @page { size: A4; margin: 20mm 18mm; }
   body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; margin: 0; padding: 0; }
-  .print-page { width: 210mm; padding: 20mm; box-sizing: border-box; background: #fff; page-break-after: always; }
-  ${PRINT_HEADER_CSS}
+  .print-page { width: 210mm; padding: 20mm 18mm; box-sizing: border-box; background: #fff; page-break-after: always; }
+  .print-header { display: flex; align-items: center; justify-content: space-between; border-bottom: 2px solid #000; padding-bottom: 10px; margin-bottom: 16px; }
+  .header-left { display: flex; align-items: center; gap: 10px; }
+  .print-emblem { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; }
+  .hospital-name { font-size: 16px; font-weight: bold; letter-spacing: 2px; }
+  .header-right { font-size: 12px; color: #333; text-align: right; }
+  .print-title { font-size: 22px; font-weight: bold; text-align: center; letter-spacing: 6px; margin: 12px 0 4px; }
+  .print-subtitle { text-align: center; font-size: 11px; color: #555; letter-spacing: 2px; margin-bottom: 18px; font-family: Georgia, serif; }
   .info-table { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
   .info-table td { border: 1px solid #cbd5e1; padding: 6px 8px; font-size: 14px; }
   .info-label { width: 90px; background: #fafafa; text-align: center; font-weight: bold; }
@@ -509,20 +494,23 @@ export default function BloodRequestPage() {
   .content-box { border: 1px solid #cbd5e1; padding: 10px 12px; min-height: 60px; white-space: pre-wrap; line-height: 1.8; background: #fff; }
   .signature-block { margin-top: 40px; display: flex; justify-content: space-between; gap: 20px; page-break-inside: avoid; flex-wrap: wrap; }
   .signature-col { flex: 1; min-width: 140px; }
-  .signature-line-wrap { display: flex; align-items: baseline; gap: 10px; }
+  .signature-line-wrap { display: flex; align-items: baseline; gap: 6px; }
   .signature-label { font-size: 14px; white-space: nowrap; flex-shrink: 0; }
-  .signature-line { flex: 1; display: inline-block; min-height: 36px; }
+  .signature-line { flex: 1; border-bottom: 1px solid #000; display: inline-block; min-height: 36px; }
   .footer-date { margin-top: 20px; text-align: right; font-size: 14px; }
 </style></head><body>
   <div class="print-page">
-    ${buildPrintHeaderHtml({
-      emblemUrl,
-      hospitalName: HOSPITAL_CN_NAME,
-      hospitalEn: HOSPITAL_EN_NAME,
-      title,
-      titleEn,
-      rightContentHtml: `<div>申请单号：${r.requestNo || ''}</div>`,
-    })}
+    <div class="print-header">
+      <div class="header-left">
+        <img src="${emblemUrl}" class="print-emblem" alt="院徽" />
+        <div class="hospital-name">奶龙国第一人民医院</div>
+      </div>
+      <div class="header-right">
+        <div>申请单号：${r.requestNo || ''}</div>
+      </div>
+    </div>
+    <div class="print-title">${title}</div>
+    <div class="print-subtitle">${titleEn}</div>
 
     <table class="info-table">
       <tr>
@@ -614,7 +602,7 @@ export default function BloodRequestPage() {
       `}
     </div>
 
-    <div class="footer-date">日　　期：${mode === 'issue' ? issueDate : requestDate}</div>
+    <div class="footer-date">日期：${mode === 'issue' ? issueDate : requestDate}</div>
   </div>
 <script>
 (function() {
@@ -911,11 +899,12 @@ export default function BloodRequestPage() {
           </DialogHeader>
           <div className="space-y-4">
             <div>
-              <Label className="text-sm text-slate-600 mb-1 block">患者信息 *</Label>
-              <PatientSearchBar
-                patient={formPatient}
-                onSelect={handleFormPatientSelect}
+              <Label className="text-sm text-slate-600 mb-1 block">患者姓名 *</Label>
+              <PatientSelect
+                value={selectedPatientId}
+                onChange={handlePatientChange}
                 placeholder="搜索患者姓名/住院号/门诊号"
+                patientType="all"
               />
             </div>
             <div className="grid grid-cols-3 gap-3">
@@ -969,8 +958,7 @@ export default function BloodRequestPage() {
                   value={form.ward}
                   onChange={(e) => setForm({ ...form, ward: e.target.value })}
                   className="h-9"
-                  placeholder={form.department ? '请输入病区名称' : '请先选择科室'}
-                  disabled={!form.department}
+                  placeholder="选择科室后自动带出"
                 />
               </div>
               <div>
@@ -979,9 +967,7 @@ export default function BloodRequestPage() {
                   value={selectedBedId}
                   onChange={handleBedChange}
                   department={form.department || undefined}
-                  ward={form.ward || undefined}
-                  placeholder={form.ward ? '请选择床位' : '请先选择病区'}
-                  disabled={!form.ward}
+                  placeholder="请选择床位"
                 />
               </div>
             </div>
@@ -1079,9 +1065,8 @@ export default function BloodRequestPage() {
                   <DoctorSelect
                     value={requestingDoctorId}
                     onChange={handleRequestingDoctorChange}
-                    placeholder={form.department ? '请选择申请医生' : '请先选择科室'}
+                    placeholder="请选择申请医生"
                     deptFilter={form.department || undefined}
-                    disabled={!form.department}
                   />
                   {form.requestingDoctorTitle && (
                     <div className="text-xs text-slate-400 mt-1">职称：{form.requestingDoctorTitle}</div>

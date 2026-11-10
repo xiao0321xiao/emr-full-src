@@ -3,16 +3,16 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
   FileText,
+  Search,
   Eye,
   Pencil,
   Trash2,
   Plus,
   AlertCircle,
 } from 'lucide-react';
-import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
-import type { Patient } from '@client/src/data/patients';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
+import { Input } from '@client/src/components/ui/input';
 import { Badge } from '@client/src/components/ui/badge';
 import {
   Dialog,
@@ -23,9 +23,6 @@ import {
   DialogFooter,
   DialogClose,
 } from '@client/src/components/ui/dialog';
-import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
-import { X, Printer, Download } from 'lucide-react';
-import DepartmentSelect from '@client/src/components/selectors/DepartmentSelect';
 import {
   Select,
   SelectTrigger,
@@ -44,7 +41,6 @@ import {
 
 import {
   deleteEmrOutpatientRecord,
-  getAllRecords,
 } from '@client/src/data/clinic';
 import {
   findGenderMismatchDiagnoses,
@@ -52,10 +48,7 @@ import {
 import {
   listMyClinicRecords,
   deleteClinicRecord,
-  getClinicRecord,
 } from '@client/src/api/clinic';
-import { getRecordById } from '@client/src/data/clinic';
-import { buildPrintHtml, exportClinicRecordImage } from '@client/src/utils/clinic-print';
 import type { ClinicRecord } from '@shared/api.interface';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import {
@@ -130,63 +123,29 @@ export default function EmrOutpatientListPage() {
   const navigate = useNavigate();
   const [records, setRecords] = useState<EmrRecord[]>([]);
   const [loading, setLoading] = useState(false);
-  const [patientId, setPatientId] = useState('');
+  const [searchKeyword, setSearchKeyword] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
-  const [deptFilter, setDeptFilter] = useState('');
+  const [deptFilter, setDeptFilter] = useState('all');
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [currentDeleteId, setCurrentDeleteId] = useState<string | null>(null);
-  const [viewOpen, setViewOpen] = useState(false);
-  const [currentViewRecord, setCurrentViewRecord] = useState<EmrRecord | null>(null);
-  const [viewHtml, setViewHtml] = useState<string>('');
-  const [viewLoading, setViewLoading] = useState(false);
 
-  // 加载所有门诊病历：后端 API + localStorage（模拟门诊 / EMR 本地记录）合并
+  // 加载所有门诊病历：仅从后端 API 获取
   const loadRecords = async () => {
     setLoading(true);
     try {
-      const seenIds = new Set<string>();
-      const merged: EmrRecord[] = [];
-
-      // 1. 后端接口数据
-      let serverItems: ClinicRecord[] = [];
-      try {
-        const res = await listMyClinicRecords({ page: 1, pageSize: 100 });
-        serverItems = res.items || [];
-      } catch (err) {
-        logger.warn('后端门诊病历加载失败，仅展示本地记录', err);
-      }
-
-      for (const r of serverItems) {
-        if (!r.id || seenIds.has(r.id)) continue;
-        seenIds.add(r.id);
-        merged.push(clinicRecordToEmr(r));
-      }
-
-      // 2. localStorage 中的 clinic_records（模拟门诊、EMR 新建草稿等）
-      try {
-        const localRecords = getAllRecords();
-        for (const r of localRecords) {
-          if (!r.id || seenIds.has(r.id)) continue;
-          seenIds.add(r.id);
-          merged.push(clinicRecordToEmr(r as unknown as ClinicRecord));
-        }
-      } catch (err) {
-        logger.warn('读取本地门诊病历失败', err);
-      }
-
+      const res = await listMyClinicRecords({ page: 1, pageSize: 100 });
+      const items: EmrRecord[] = (res.items || []).map((r: ClinicRecord) =>
+        clinicRecordToEmr(r),
+      );
       // 按就诊日期降序排列
-      merged.sort((a, b) => (b.visitDate || '').localeCompare(a.visitDate || ''));
-      setRecords(merged);
+      items.sort((a, b) => (b.visitDate || '').localeCompare(a.visitDate || ''));
+      setRecords(items);
 
-      // 同步患者到全局存储（后端 + 本地全部参与）
+      // 同步患者到全局存储
       try {
-        const allRecords: ClinicRecord[] = [...serverItems, ...(getAllRecords() as unknown as ClinicRecord[])];
-        const synced = new Set<string>();
-        for (const r of allRecords) {
+        for (const r of res.items || []) {
           const cr = r as ClinicRecord;
           if (!cr.patientName) continue;
-          if (synced.has(cr.id)) continue;
-          synced.add(cr.id);
           const diagnosis = cr.diagnoses?.[0]?.displayName
             || (cr.diagnoses?.[0] as { customName?: string } | undefined)?.customName
             || cr.diagnoses?.[0]?.diseaseKey
@@ -229,85 +188,22 @@ export default function EmrOutpatientListPage() {
     void loadRecords();
   }, []);
 
-  const [selectedPatientName, setSelectedPatientName] = useState('');
-
-  const handlePatientSelect = (p: Patient) => {
-    setPatientId(p.id);
-    setSelectedPatientName(p.name);
-  };
-
   const filtered = records.filter((r) => {
-    const matchPatient = !patientId || r.patientName === selectedPatientName;
+    const matchKeyword =
+      r.patientName.includes(searchKeyword) ||
+      r.id.includes(searchKeyword) ||
+      r.diagnosis.includes(searchKeyword);
     const matchStatus = statusFilter === 'all' || r.status === statusFilter;
-    const matchDept = !deptFilter || r.department === deptFilter;
-    return matchPatient && matchStatus && matchDept;
+    const matchDept = deptFilter === 'all' || r.department === deptFilter;
+    return matchKeyword && matchStatus && matchDept;
   });
 
-  const handleView = async (row: EmrRecord) => {
-    setCurrentViewRecord(row);
-    setViewOpen(true);
-    setViewLoading(true);
-    try {
-      // 优先后端接口，失败或为本地记录时从 localStorage 读取
-      let record: ClinicRecord | null = null;
-      try {
-        record = await getClinicRecord(row.id);
-      } catch {
-        record = null;
-      }
-      if (!record) {
-        const local = getRecordById(row.id);
-        if (local) record = local as unknown as ClinicRecord;
-      }
-      if (record) {
-        const html = buildPrintHtml(record);
-        setViewHtml(html);
-      } else {
-        setViewHtml('<div style="padding:40px;text-align:center;color:#94a3b8;">暂无病历详情数据</div>');
-      }
-    } catch (err) {
-      logger.error('加载病历详情失败', err);
-      setViewHtml('<div style="padding:40px;text-align:center;color:#ef4444;">加载病历详情失败</div>');
-    } finally {
-      setViewLoading(false);
-    }
-  };
-
-  const handlePrintDialog = () => {
-    const iframe = document.getElementById('emr-view-iframe') as HTMLIFrameElement | null;
-    if (iframe?.contentWindow) {
-      iframe.contentWindow.print();
-    }
-  };
-
-  const handleExportDialog = async () => {
-    if (!currentViewRecord) return;
-    try {
-      // 优先后端接口，失败用本地数据
-      let record: ClinicRecord | null = null;
-      try {
-        record = await getClinicRecord(currentViewRecord.id);
-      } catch {
-        record = null;
-      }
-      if (!record) {
-        const local = getRecordById(currentViewRecord.id);
-        if (local) record = local as unknown as ClinicRecord;
-      }
-      if (record) {
-        await exportClinicRecordImage(record);
-        toast.success('图片已导出');
-      } else {
-        toast.error('暂无病历数据，无法导出');
-      }
-    } catch (err) {
-      logger.error('导出病历图片失败', err);
-      toast.error('导出失败，请稍后重试');
-    }
+  const handleView = (row: EmrRecord) => {
+    navigate(`/clinic/record/${row.id}`);
   };
 
   const handleEdit = (row: EmrRecord) => {
-    navigate(`/hospital/emr/outpatient/new?editId=${row.id}`);
+    navigate(`/clinic/consult/${row.id}`);
   };
 
   const openDeleteDialog = (id: string) => {
@@ -334,9 +230,7 @@ export default function EmrOutpatientListPage() {
     }
   };
 
-  const handleDeptChange = (dept: { name: string } | null) => {
-    setDeptFilter(dept?.name || '');
-  };
+  const departments = Array.from(new Set(records.map((r) => r.department)));
 
   return (
     <div className="space-y-4">
@@ -360,17 +254,17 @@ export default function EmrOutpatientListPage() {
       <Card>
         <CardContent className="py-3">
           <div className="flex items-center gap-3 flex-wrap">
-            <div className="flex-1 max-w-sm">
-              <PatientSelect
-                patientType="all"
-                value={patientId}
-                onChange={(p: Patient) => handlePatientSelect(p)}
-                placeholder="选择患者筛选病历"
-                width="100%"
+            <div className="relative flex-1 max-w-sm">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+              <Input
+                placeholder="搜索患者姓名/病历号/诊断"
+                className="pl-9"
+                value={searchKeyword}
+                onChange={(e) => setSearchKeyword(e.target.value)}
               />
             </div>
             <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="w-full md:w-36 h-9">
+              <SelectTrigger className="w-full md:w-36">
                 <SelectValue placeholder="全部状态" />
               </SelectTrigger>
               <SelectContent>
@@ -382,26 +276,17 @@ export default function EmrOutpatientListPage() {
                 <SelectItem value="已驳回">已驳回</SelectItem>
               </SelectContent>
             </Select>
-            <div className="relative" style={{ width: '180px' }}>
-              <DepartmentSelect
-                value={deptFilter}
-                onChange={handleDeptChange}
-                placeholder="全部科室"
-                width="100%"
-                allowCreate={false}
-                triggerClassName="h-9"
-              />
-              {deptFilter && (
-                <button
-                  type="button"
-                  onClick={() => setDeptFilter('')}
-                  className="absolute right-8 top-1/2 -translate-y-1/2 w-4 h-4 flex items-center justify-center text-slate-400 hover:text-slate-600 z-10"
-                  aria-label="清除科室筛选"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
+            <Select value={deptFilter} onValueChange={setDeptFilter}>
+              <SelectTrigger className="w-full md:w-36">
+                <SelectValue placeholder="全部科室" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">全部科室</SelectItem>
+                {departments.map((d) => (
+                  <SelectItem key={d} value={d}>{d}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
         </CardContent>
       </Card>
@@ -440,19 +325,14 @@ export default function EmrOutpatientListPage() {
               ) : (
                 filtered.map((row) => (
                 <TableRow key={row.id} className="hover:bg-slate-50">
-                  <TableCell className="font-mono text-sm text-slate-600 whitespace-nowrap">{row.recordNo || row.id}</TableCell>
+                  <TableCell className="font-mono text-sm text-slate-600">{row.recordNo || row.id}</TableCell>
                   <TableCell className="font-medium text-slate-800">{row.patientName}</TableCell>
                   <TableCell>{row.gender}</TableCell>
                   <TableCell>{row.age}岁</TableCell>
-                  <TableCell className="whitespace-nowrap min-w-[110px]">{row.department}</TableCell>
-                  <TableCell className="text-sm text-slate-600 min-w-[200px] max-w-[280px] align-top">
+                  <TableCell>{row.department}</TableCell>
+                  <TableCell className="text-sm text-slate-600">
                     <div className="flex flex-col gap-1">
-                      <span
-                        className="line-clamp-2 leading-relaxed"
-                        title={row.diagnosis || ''}
-                      >
-                        {row.diagnosis || <span className="text-slate-300">—</span>}
-                      </span>
+                      <span>{row.diagnosis || <span className="text-slate-300">—</span>}</span>
                       {findGenderMismatchDiagnoses(row.diagnosis, row.gender).length > 0 && (
                         <Badge
                           variant="outline"
@@ -509,52 +389,6 @@ export default function EmrOutpatientListPage() {
           </Table>
         </div>
       </Card>
-
-      {/* 查看病历 A4 弹窗 */}
-      {/* 病历详情查看 - A4DocumentDialog 统一容器 */}
-      <A4DocumentDialog
-        open={viewOpen}
-        onOpenChange={(open) => {
-          setViewOpen(open);
-          if (!open) {
-            setCurrentViewRecord(null);
-            setViewHtml('');
-          }
-        }}
-        title="门诊病历详情"
-        titleBadge={currentViewRecord ? (
-          <Badge variant="outline" className="text-blue-600 border-blue-400 h-5 text-[10px]">
-            {currentViewRecord.patientName} · {currentViewRecord.recordNo || currentViewRecord.id}
-          </Badge>
-        ) : undefined}
-        showToolbar={true}
-        iframeA4Mode={true}
-        paperPadding="20mm"
-        printTitle="门诊病历"
-        onPrint={handlePrintDialog}
-        onExportImage={handleExportDialog}
-        showCloseButton={true}
-      >
-        {viewLoading ? (
-          <div style={{ padding: '80px 0', textAlign: 'center', color: '#94a3b8' }}>
-            <div className="inline-block animate-spin w-6 h-6 border-2 border-slate-200 border-t-blue-600 rounded-full" />
-          </div>
-        ) : viewHtml ? (
-          <iframe
-            title="门诊病历预览"
-            srcDoc={viewHtml}
-            style={{
-              width: '100%',
-              height: '1123px',
-              border: 'none',
-              background: '#fff',
-              display: 'block',
-            }}
-          />
-        ) : (
-          <div style={{ padding: '80px 0', textAlign: 'center', color: '#94a3b8' }}>暂无内容</div>
-        )}
-      </A4DocumentDialog>
 
       {/* 删除确认 Dialog */}
       <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>

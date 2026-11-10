@@ -1,6 +1,5 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { formatPatientLine, getPatientNoLabel } from '@client/src/utils/patient-info';
-import { SECTION_EN_MAP } from './utils/section-titles';
 import { toast } from 'sonner';
 import {
   Skull,
@@ -19,33 +18,20 @@ import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components
 import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
 import { Input } from '@client/src/components/ui/input';
-import RichTextEditor from '@client/src/components/rich-text-editor/RichTextEditor';
-import { Tabs, TabsList, TabsTrigger } from '@client/src/components/ui/tabs';
+import { Textarea } from '@client/src/components/ui/textarea';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@client/src/components/ui/tabs';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
-import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
-import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
-import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
-import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import { useEmrPatientSafe } from './EmrPatientContext';
-
+import { formatDateTime } from './components/EmrDocumentHeader';
 import { printDocument } from './utils/print-utils';
-import {
-  EMR_SECTION_TITLE_CSS,
-} from './utils/section-titles';
-import { EmrDocumentHeader, EmrA4Container, formatDateTime } from './components/EmrDocumentHeader';
 
-
-
-const STORAGE_KEY = 'emr_death_record';
-
-function plainTextToHtml(text: string): string {
-  if (!text) return '<p><br></p>';
-  return text.split('\n').map((line: string) => `<p>${line || '&nbsp;'}</p>`).join('');
-}
+const HOSPITAL_NAME = '奶龙国第一人民医院';
+const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
 
 export default function EmrDeathRecordPage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
@@ -61,16 +47,19 @@ export default function EmrDeathRecordPage() {
   const [activeTab, setActiveTab] = useState('record');
   const [isEditing, setIsEditing] = useState(false);
   const [viewMode, setViewMode] = useState(false);
-  const [recordHtml, setRecordHtml] = useState('<p><br></p>');
-  const [discussionHtml, setDiscussionHtml] = useState('<p><br></p>');
+  const viewIframeRef = useRef<HTMLIFrameElement>(null);
+  const [recordContent, setRecordContent] = useState('');
+  const [discussionContent, setDiscussionContent] = useState('');
   const [signingDoctor, setSigningDoctor] = useState('');
   const [hostDoctorName, setHostDoctorName] = useState('');
+
+  const STORAGE_KEY = 'emr_death_record';
 
   // 切换患者时加载对应数据
   useEffect(() => {
     if (!patient) {
-      setRecordHtml('<p><br></p>');
-      setDiscussionHtml('<p><br></p>');
+      setRecordContent('');
+      setDiscussionContent('');
       setSigningDoctor('');
       setHostDoctorName('');
       setDeathTime('');
@@ -95,34 +84,22 @@ export default function EmrDeathRecordPage() {
       const saved = localStorage.getItem(key);
       if (saved) {
         const data = JSON.parse(saved);
-        if (data.recordHtml) {
-          setRecordHtml(data.recordHtml);
-        } else if (data.recordContent) {
-          setRecordHtml(plainTextToHtml(data.recordContent));
-        } else {
-          setRecordHtml('<p><br></p>');
-        }
-        if (data.discussionHtml) {
-          setDiscussionHtml(data.discussionHtml);
-        } else if (data.discussionContent) {
-          setDiscussionHtml(plainTextToHtml(data.discussionContent));
-        } else {
-          setDiscussionHtml('<p><br></p>');
-        }
+        setRecordContent(data.recordContent || '');
+        setDiscussionContent(data.discussionContent || '');
         setSigningDoctor(data.signingDoctor || '');
         setHostDoctorName(data.hostDoctorName || '');
         setDeathTime(data.deathTime || '');
       } else {
-        setRecordHtml('<p><br></p>');
-        setDiscussionHtml('<p><br></p>');
+        setRecordContent('');
+        setDiscussionContent('');
         setSigningDoctor('');
         setHostDoctorName('');
         setDeathTime('');
       }
       setIsEditing(false);
     } catch {
-      setRecordHtml('<p><br></p>');
-      setDiscussionHtml('<p><br></p>');
+      setRecordContent('');
+      setDiscussionContent('');
       setSigningDoctor('');
       setHostDoctorName('');
       setDeathTime('');
@@ -160,8 +137,8 @@ export default function EmrDeathRecordPage() {
     try {
       const key = `${STORAGE_KEY}_${patient.id}`;
       localStorage.setItem(key, JSON.stringify({
-        recordHtml,
-        discussionHtml,
+        recordContent,
+        discussionContent,
         signingDoctor,
         hostDoctorName,
         deathTime,
@@ -174,27 +151,27 @@ export default function EmrDeathRecordPage() {
   };
 
   const buildPrintHtml = (): string => {
-    const hName = hospitalName || HOSPITAL_CN_NAME;
-    const hEn = hospitalEnName || HOSPITAL_EN_NAME;
+    const hName = hospitalName || HOSPITAL_NAME;
+    const hEn = hospitalEnName || HOSPITAL_EN;
     const emblemUrl = typeof window !== 'undefined'
-      ? new URL(hospitalEmblem, window.location.href).href
-      : hospitalEmblem;
+      ? new URL(nailongEmblem, window.location.href).href
+      : nailongEmblem;
     const printDate = new Date().toLocaleDateString('zh-CN');
 
-    const showRecord = activeTab === 'record' || recordHtml !== '<p><br></p>';
-    const showDiscussion = activeTab === 'discussion' || discussionHtml !== '<p><br></p>';
+    const showRecord = activeTab === 'record' || recordContent;
+    const showDiscussion = activeTab === 'discussion' || discussionContent;
 
-    let bodyContent = '';
+    let bodyHtml = '';
 
-    if (showRecord && recordHtml && recordHtml !== '<p><br></p>') {
+    if (showRecord && recordContent) {
       const sigUrl = getSignatureByName(signingDoctor, 'doctor');
-      bodyContent += `
+      bodyHtml += `
         <div class="print-section-block">
           <h2 class="print-section-title">死 亡 记 录</h2>
           <div class="print-meta-line">
             <span>死亡时间：${deathTime || ''}</span>
           </div>
-          <div class="print-body">${recordHtml}</div>
+          <pre class="print-pre">${recordContent.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>
           <div class="print-note-sign">
             <span style="font-size:13px;color:#64748b;margin-right:12px;">${printDate}</span>
             <div class="print-note-sign-row">
@@ -206,12 +183,12 @@ export default function EmrDeathRecordPage() {
       `;
     }
 
-    if (showDiscussion && discussionHtml && discussionHtml !== '<p><br></p>') {
+    if (showDiscussion && discussionContent) {
       const sigUrl = getSignatureByName(hostDoctorName, 'doctor');
-      bodyContent += `
+      bodyHtml += `
         <div class="print-section-block">
           <h2 class="print-section-title">死亡病例讨论记录</h2>
-          <div class="print-body">${discussionHtml}</div>
+          <pre class="print-pre">${discussionContent.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>
           <div class="print-note-sign">
             <span style="font-size:13px;color:#64748b;margin-right:12px;">${printDate}</span>
             <div class="print-note-sign-row">
@@ -223,8 +200,8 @@ export default function EmrDeathRecordPage() {
       `;
     }
 
-    if (!bodyContent) {
-      bodyContent = '<p class="print-empty">暂无记录内容</p>';
+    if (!bodyHtml) {
+      bodyHtml = '<p class="print-empty">暂无记录内容</p>';
     }
 
     return `
@@ -232,12 +209,17 @@ export default function EmrDeathRecordPage() {
 <html><head><meta charset="utf-8">
 <title>死亡记录</title>
 <style>
-  @page { size: A4 portrait; margin: 0; }
+  @page { size: A4 portrait; margin: 15mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
-  ${PRINT_HEADER_CSS}
+  .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; margin-bottom: 20px; border-bottom: 2px solid #334155; }
+  .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
+  .print-logo { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; }
+  .print-hospital-name { font-size: 26px; font-weight: bold; color: #1a365d; line-height: 1.2; }
+  .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.22em; margin-top: 2px; font-family: Georgia, serif; }
+  .print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
+  .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 10px 0 24px 0; letter-spacing: 0.15em; }
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
-  .print-pre { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 8px 0; }
-  ${EMR_SECTION_TITLE_CSS}
+  .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 8px 0; }
   .print-section-block { margin-bottom: 28px; padding-bottom: 20px; border-bottom: 1px dashed #cbd5e1; }
   .print-section-block:last-child { border-bottom: none; }
   .print-section-title { font-size: 18px; font-weight: bold; text-align: center; color: #1e293b; margin: 0 0 16px 0; letter-spacing: 0.15em; }
@@ -251,27 +233,21 @@ export default function EmrDeathRecordPage() {
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   img { max-width: 100%; }
 </style></head><body>
-  ${buildPrintHeaderHtml({
-    emblemUrl,
-    hospitalName: hName,
-    hospitalEn: hEn,
-    title: '死亡记录',
-    titleEn: SECTION_EN_MAP['死亡记录'],
-    showDivider: true,
-    dividerWidth: '2px',
-    titleLetterSpacing: '0.15em',
-  })}
-  <div class="emr-patient-bar" style="text-align:right; margin-bottom: 16px;">
-    <div class="emr-patient-row" style="justify-content:flex-end;gap:12px;">
-      <span>姓名：${patientName || ''}</span>
-      <span>性别：${patientGender || ''}</span>
-      <span>年龄：${patientAge || ''}岁</span>
+  <div class="print-header">
+    <div class="print-logo-wrap">
+      <img src="${emblemUrl}" class="print-logo" alt="院徽" />
+      <div>
+        <div class="print-hospital-name">${hName}</div>
+        <div class="print-hospital-en">${hEn}</div>
+      </div>
     </div>
-    <div class="emr-patient-row" style="justify-content:flex-end;">
-      <span>${formatPatientLine({ department, bedNo, patientNo })}</span>
+    <div class="print-patient-info">
+      <div>姓名：${patientName || ''} &nbsp; 性别：${patientGender || ''} &nbsp; 年龄：${patientAge || ''}岁</div>
+      <div>${formatPatientLine({ department, bedNo, patientNo })}</div>
     </div>
   </div>
-  <div class="print-body">${bodyContent}</div>
+  <h1 class="print-title">死 亡 记 录</h1>
+  <div class="print-body">${bodyHtml}</div>
 </body></html>
     `;
   };
@@ -327,6 +303,18 @@ export default function EmrDeathRecordPage() {
   const handleSubmit = () => {
     toast.success('已提交审核');
   };
+
+  useEffect(() => {
+    if (!viewMode || !viewIframeRef.current) return;
+    const iframe = viewIframeRef.current;
+    const doc = iframe.contentDocument;
+    if (!doc) return;
+    doc.open();
+    doc.write(buildPrintHtml());
+    doc.close();
+  }, [viewMode, activeTab, recordContent, discussionContent, signingDoctor, hostDoctorName, patientName, patientGender, patientAge, department, bedNo, patientNo, deathTime, hospitalName, hospitalEnName]);
+
+
 
   return (
     <div className="space-y-4">
@@ -423,9 +411,9 @@ export default function EmrDeathRecordPage() {
                 <Eye className="w-4 h-4 mr-1" />
                 查看
               </Button>
-              <Button variant="outline" onClick={() => setIsEditing(true)}>
-                <Edit3 className="w-4 h-4 mr-1" />
-                编辑
+              <Button variant="outline" onClick={() => setIsEditing(!isEditing)}>
+                {isEditing ? <Eye className="w-4 h-4 mr-1" /> : <Edit3 className="w-4 h-4 mr-1" />}
+                {isEditing ? '预览' : '编辑'}
               </Button>
               <Button variant="outline" onClick={handlePrint}>
                 <Printer className="w-4 h-4 mr-1" />
@@ -435,6 +423,12 @@ export default function EmrDeathRecordPage() {
                 <ImageIcon className="w-4 h-4 mr-1" />
                 导出图片
               </Button>
+              {isEditing && (
+                <Button variant="outline" onClick={handleSave}>
+                  <Save className="w-4 h-4 mr-1" />
+                  保存
+                </Button>
+              )}
               <Button variant="default" onClick={handleSubmit}>
                 <CheckCircle className="w-4 h-4 mr-1" />
                 提交审核
@@ -444,234 +438,153 @@ export default function EmrDeathRecordPage() {
         </CardHeader>
       </Card>
 
-      {/* Tabs 导航条（放在 A4 纸外上方灰底区域） */}
-      <div className="bg-white border border-slate-200 rounded-lg">
-        <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="gap-1 bg-transparent h-auto py-0 px-4">
-            <TabsTrigger
-              value="record"
-              className="data-[state=active]:bg-transparent data-[state=active]:text-blue-600 data-[state=active]:border-b-2 data-[state=active]:border-blue-600 data-[state=active]:shadow-none rounded-none h-10"
-            >
-              <FileText className="w-4 h-4 mr-1" />
-              死亡记录
-            </TabsTrigger>
-            <TabsTrigger
-              value="discussion"
-              className="data-[state=active]:bg-transparent data-[state=active]:text-blue-600 data-[state=active]:border-b-2 data-[state=active]:border-blue-600 data-[state=active]:shadow-none rounded-none h-10"
-            >
-              <MessageSquare className="w-4 h-4 mr-1" />
-              死亡讨论
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
-      </div>
-
-      {/* Tab 内容（A4 分页堆叠） */}
-      {activeTab === 'record' && (
-        <EmrA4Container
-          pageHeader={<EmrDocumentHeader title="死亡记录" patient={patient} />}
-        >
-          {recordHtml && recordHtml !== '<p><br></p>' ? (
-            <div
-              style={{
-                fontFamily: 'SimSun, 宋体, serif',
-                fontSize: '14px',
-                lineHeight: 1.8,
-                color: '#1a202c',
-              }}
-              dangerouslySetInnerHTML={{ __html: recordHtml }}
-            />
-          ) : (
-            <div className="min-h-[400px] flex items-center justify-center text-slate-400 text-sm">
-              暂无死亡记录，请点击"编辑"填写
-            </div>
-          )}
-          <div className="flex justify-end mt-8 pt-4 border-t border-slate-100">
-            <div>
-               <SignatureSelect
-                 role="doctor"
-                 value={signingDoctor || undefined}
-                 label="医师签名"
-                 editable
-                 variant="text"
-                 onSelect={(doc) => {
-                   setSigningDoctor(doc.name);
-                   toast.success('签名成功');
-                 }}
-                 onRevoke={() => {
-                   setSigningDoctor('');
-                   toast.info('已撤销签名');
-                 }}
-               />
-            </div>
-          </div>
-        </EmrA4Container>
-      )}
-
-      {activeTab === 'discussion' && (
-        <EmrA4Container
-          pageHeader={<EmrDocumentHeader title="死亡病例讨论记录" patient={patient} />}
-        >
-          {discussionHtml && discussionHtml !== '<p><br></p>' ? (
-            <div
-              style={{
-                fontFamily: 'SimSun, 宋体, serif',
-                fontSize: '14px',
-                lineHeight: 1.8,
-                color: '#1a202c',
-              }}
-              dangerouslySetInnerHTML={{ __html: discussionHtml }}
-            />
-          ) : (
-            <div className="min-h-[400px] flex items-center justify-center text-slate-400 text-sm">
-              暂无死亡讨论记录，请点击"编辑"填写
-            </div>
-          )}
-          <div className="flex justify-end mt-8 pt-4 border-t border-slate-100">
-            <div>
-               <SignatureSelect
-                 role="doctor"
-                 value={hostDoctorName || undefined}
-                 label="主持人签名"
-                 editable
-                 variant="text"
-                 onSelect={(doc) => {
-                   setHostDoctorName(doc.name);
-                   toast.success('签名成功');
-                 }}
-                 onRevoke={() => {
-                   setHostDoctorName('');
-                   toast.info('已撤销签名');
-                 }}
-               />
-            </div>
-          </div>
-        </EmrA4Container>
-      )}
-
-      {/* A4 查看弹窗 */}
-      {viewMode && (
-        <A4DocumentDialog
-          open={viewMode}
-          onOpenChange={setViewMode}
-          title={activeTab === 'record' ? '死亡记录 - 预览' : '死亡病例讨论记录 - 预览'}
-          showToolbar={true}
-          printTitle={activeTab === 'record' ? '死亡记录' : '死亡病例讨论记录'}
-          paperPadding="20mm 25mm"
-          showPageNumber={false}
-          showCloseButton={true}
-          footerActions={
-            <Button variant="default" onClick={() => setViewMode(false)}>
-              <X className="w-4 h-4 mr-1" />
-              关闭
-            </Button>
-          }
-        >
-          <div dangerouslySetInnerHTML={{
-            __html: buildPrintHtml()
-              .replace(/<!DOCTYPE html><html><head>[\s\S]*?<style>[\s\S]*?<\/style><\/head><body>/, '')
-              .replace(/<\/body><\/html>$/, '')
-          }} />
-        </A4DocumentDialog>
-      )}
-
-      {/* 编辑弹窗（A4 纸张样式） */}
-      <A4DocumentDialog
-        open={isEditing}
-        onOpenChange={setIsEditing}
-        title={activeTab === 'record' ? '编辑死亡记录' : '编辑死亡病例讨论记录'}
-        showToolbar={true}
-        printTitle={activeTab === 'record' ? '死亡记录' : '死亡病例讨论记录'}
-        onSave={handleSave}
-        paperPadding="20mm 25mm"
-        showPageNumber={false}
-        showCloseButton={false}
-        footerActions={
-          <>
-            <Button variant="outline" onClick={() => setIsEditing(false)}>
-              取消
-            </Button>
-            <Button variant="default" onClick={handleSave}>
-              <Save className="w-4 h-4 mr-1" />
-              保存
-            </Button>
-          </>
-        }
-      >
-        <div style={{ fontFamily: 'SimSun, 宋体, serif', fontSize: '14px', lineHeight: 1.8, color: '#000' }}>
-          {/* 文书标题 */}
-          <div style={{ textAlign: 'center', fontWeight: 'bold', fontSize: '18px', marginBottom: '20px' }}>
-            {activeTab === 'record' ? '死亡记录' : '死亡病例讨论记录'}
-          </div>
-
-          {/* 患者信息栏 */}
-          <div style={{ fontSize: '13px', marginBottom: '16px', lineHeight: 1.8 }}>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 20px' }}>
-              <span>姓名：{patientName || '＿＿＿'}</span>
-              <span>性别：{patientGender || '＿＿＿'}</span>
-              <span>年龄：{patientAge ? patientAge + '岁' : '＿＿＿'}</span>
-              <span>科室：{department || '＿＿＿'}</span>
-              <span>床号：{bedNo || '＿＿＿'}</span>
-            </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 20px' }}>
-              <span>{getPatientNoLabel(patientNo || '')}：{patientNo || '＿＿＿'}</span>
-              <span>死亡时间：{deathTime || '＿＿＿'}</span>
-            </div>
-          </div>
-
-          {/* 正文编辑区 */}
-          <div style={{ marginTop: '8px' }}>
-            <RichTextEditor
-              value={activeTab === 'record' ? recordHtml : discussionHtml}
-              onChange={(html: string) => {
-                if (activeTab === 'record') {
-                  setRecordHtml(html);
-                } else {
-                  setDiscussionHtml(html);
-                }
-              }}
-              minHeight="480px"
-              showTitleBar={false}
-            />
-          </div>
-
-          {/* 签名区 */}
-          <div style={{ marginTop: '24px', display: 'flex', justifyContent: 'flex-end' }}>
-            <div style={{ textAlign: 'right' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', justifyContent: 'flex-end', marginBottom: '4px' }}>
-                <span style={{ whiteSpace: 'nowrap' }}>
-                  {activeTab === 'record' ? '医师签名：' : '主持人签名：'}
-                </span>
-                <div style={{ width: '180px' }}>
-                  <SignatureSelect
-                    role="doctor"
-                    value={activeTab === 'record' ? signingDoctor || undefined : hostDoctorName || undefined}
-                    label=""
-                    editable
-                    variant="button"
-                    onSelect={(doc) => {
-                      if (activeTab === 'record') {
-                        setSigningDoctor(doc.name);
-                      } else {
-                        setHostDoctorName(doc.name);
-                      }
-                      toast.success('签名成功');
-                    }}
-                    onRevoke={() => {
-                      if (activeTab === 'record') {
-                        setSigningDoctor('');
-                      } else {
-                        setHostDoctorName('');
-                      }
-                      toast.info('已撤销签名');
-                    }}
-                  />
+      <Card className="overflow-hidden">
+        <div className="border-b border-slate-200 bg-white">
+          <Tabs value={activeTab} onValueChange={setActiveTab}>
+            <TabsList className="gap-1 bg-transparent h-auto py-0 px-4">
+              <TabsTrigger
+                value="record"
+                className="data-[state=active]:bg-transparent data-[state=active]:text-blue-600 data-[state=active]:border-b-2 data-[state=active]:border-blue-600 data-[state=active]:shadow-none rounded-none h-10"
+              >
+                <FileText className="w-4 h-4 mr-1" />
+                死亡记录
+              </TabsTrigger>
+              <TabsTrigger
+                value="discussion"
+                className="data-[state=active]:bg-transparent data-[state=active]:text-blue-600 data-[state=active]:border-b-2 data-[state=active]:border-blue-600 data-[state=active]:shadow-none rounded-none h-10"
+              >
+                <MessageSquare className="w-4 h-4 mr-1" />
+                死亡讨论
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+        </div>
+        <CardContent className="py-5">
+          {activeTab === 'record' && (
+            <div className="max-w-4xl mx-auto bg-white border border-slate-200 rounded-lg p-8">
+              <h2 className="text-xl font-bold text-center text-slate-800 mb-6">死 亡 记 录</h2>
+              {isEditing ? (
+                <Textarea
+                  value={recordContent}
+                  onChange={(e) => setRecordContent(e.target.value)}
+                  className="min-h-[600px] text-sm whitespace-pre-wrap font-sans leading-relaxed"
+                  placeholder="请填写死亡记录内容..."
+                />
+              ) : (
+                recordContent ? (
+                  <pre className="whitespace-pre-wrap text-sm text-slate-700 leading-relaxed font-sans">
+                    {recordContent}
+                  </pre>
+                ) : (
+                  <div className="min-h-[400px] flex items-center justify-center text-slate-400 text-sm">
+                    暂无死亡记录，请点击"编辑"填写
+                  </div>
+                )
+              )}
+              <div className="flex justify-end mt-8 pt-4 border-t border-slate-100">
+                <div>
+                  {isEditing && (
+                    <div className="text-xs text-blue-500 mb-1 text-right">（点击选择签名）</div>
+                  )}
+                   <SignatureSelect
+                     role="doctor"
+                     value={signingDoctor || undefined}
+                     label="医师签名"
+                     editable
+                     variant="text"
+                     onSelect={(doc) => {
+                       setSigningDoctor(doc.name);
+                       toast.success('签名成功');
+                     }}
+                     onRevoke={() => {
+                       setSigningDoctor('');
+                       toast.info('已撤销签名');
+                     }}
+                   />
                 </div>
               </div>
             </div>
+          )}
+
+          {activeTab === 'discussion' && (
+            <div className="max-w-4xl mx-auto bg-white border border-slate-200 rounded-lg p-8">
+              <h2 className="text-xl font-bold text-center text-slate-800 mb-6">死亡病例讨论记录</h2>
+              {isEditing ? (
+                <Textarea
+                  value={discussionContent}
+                  onChange={(e) => setDiscussionContent(e.target.value)}
+                  className="min-h-[500px] text-sm whitespace-pre-wrap font-sans leading-relaxed"
+                  placeholder="请填写死亡病例讨论记录..."
+                />
+              ) : (
+                discussionContent ? (
+                  <pre className="whitespace-pre-wrap text-sm text-slate-700 leading-relaxed font-sans">
+                    {discussionContent}
+                  </pre>
+                ) : (
+                  <div className="min-h-[400px] flex items-center justify-center text-slate-400 text-sm">
+                    暂无死亡讨论记录，请点击"编辑"填写
+                  </div>
+                )
+              )}
+              <div className="flex justify-end mt-8 pt-4 border-t border-slate-100">
+                <div>
+                  {isEditing && (
+                    <div className="text-xs text-blue-500 mb-1 text-right">（点击选择签名）</div>
+                  )}
+                   <SignatureSelect
+                     role="doctor"
+                     value={hostDoctorName || undefined}
+                     label="主持人签名"
+                     editable
+                     variant="text"
+                     onSelect={(doc) => {
+                       setHostDoctorName(doc.name);
+                       toast.success('签名成功');
+                     }}
+                     onRevoke={() => {
+                       setHostDoctorName('');
+                       toast.info('已撤销签名');
+                     }}
+                   />
+                </div>
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* 查看模式全屏 A4 文档 */}
+      {viewMode && (
+        <div className="fixed inset-0 z-50 bg-slate-900/70 flex items-center justify-center p-6 overflow-auto">
+          <div className="relative w-full max-w-[840px]">
+            <div className="flex justify-between items-center mb-4">
+              <h3 className="text-white text-lg font-medium">A4 文档预览</h3>
+              <div className="flex items-center gap-2">
+                <Button variant="outline" size="sm" onClick={handlePrint}>
+                  <Printer className="w-4 h-4 mr-1" />
+                  打印
+                </Button>
+                <Button variant="outline" size="sm" onClick={handleExportImage}>
+                  <ImageIcon className="w-4 h-4 mr-1" />
+                  导出图片
+                </Button>
+                <Button variant="default" size="sm" onClick={() => setViewMode(false)}>
+                  <X className="w-4 h-4 mr-1" />
+                  关闭
+                </Button>
+              </div>
+            </div>
+            <div className="bg-white rounded-lg shadow-2xl overflow-hidden" style={{ width: '794px', margin: '0 auto' }}>
+              <iframe
+                ref={viewIframeRef}
+                title="A4预览"
+                style={{ width: '100%', minHeight: '1123px', border: 'none', display: 'block' }}
+              />
+            </div>
           </div>
         </div>
-      </A4DocumentDialog>
+      )}
     </div>
   );
 }

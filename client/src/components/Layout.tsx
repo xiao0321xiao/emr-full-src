@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Settings, LogOut, FileText, User, BookOpen, AlertTriangle, Home } from 'lucide-react';
+import { Link, Outlet, useNavigate } from 'react-router-dom';
+import { Settings, LogOut, FileText, User, BookOpen, Building2, AlertTriangle, Home } from 'lucide-react';
 import { useUserAuth } from '@client/src/hooks/useUserAuth';
 import { getUserProfile } from '@client/src/api';
 import { logger } from '@lark-apaas/client-toolkit/logger';
@@ -13,7 +13,6 @@ const DEFAULT_AVATAR = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/20
 
 const Layout = () => {
   const navigate = useNavigate();
-  const location = useLocation();
   const { isLoggedIn, username, logout: userLogout } = useUserAuth();
   const [avatarUrl, setAvatarUrl] = useState<string>('');
 
@@ -88,6 +87,13 @@ const Layout = () => {
               <BookOpen size={16} strokeWidth={2} />
               <span className="hidden sm:inline">百科</span>
             </Link>
+            <Link
+              to="/hospital"
+              className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-[#4a5568] hover:text-[#3182ce] rounded-lg hover:bg-[#ebf8ff] transition-colors"
+            >
+              <Building2 size={16} strokeWidth={2} />
+              <span className="hidden sm:inline">HIS系统</span>
+            </Link>
             {/* 用户入口 */}
             {isLoggedIn ? (
               <div className="flex items-center gap-1">
@@ -135,7 +141,7 @@ const Layout = () => {
                 className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-[#3182ce] font-medium rounded-lg hover:bg-[#ebf8ff] transition-colors"
               >
                 <User size={16} strokeWidth={2} />
-                <span>登 录</span>
+                <span>登录/注册</span>
               </Link>
             )}
 
@@ -155,7 +161,6 @@ const Layout = () => {
 
       <main className="flex-1">
         <ErrorBoundary
-          resetKeys={[location.pathname]}
           fallback={
             <div className="min-h-96 flex items-center justify-center p-4">
               <div className="max-w-md w-full bg-white rounded-lg shadow-sm border border-slate-200 p-6 text-center">
@@ -165,7 +170,7 @@ const Layout = () => {
                 <h2 className="text-lg font-semibold text-slate-800 mb-2">页面加载遇到问题</h2>
                 <p className="text-sm text-slate-500 mb-4">当前页面渲染时出现异常，您可以返回首页或使用上方导航继续使用其他功能。</p>
                 <div className="flex gap-2 justify-center">
-                  <Button onClick={() => navigate(0)} variant="outline" size="sm">刷新重试</Button>
+                  <Button onClick={() => window.location.reload()} variant="outline" size="sm">刷新重试</Button>
                   <Link to="/"><Button size="sm" className="gap-1"><Home className="w-4 h-4" />返回首页</Button></Link>
                 </div>
               </div>

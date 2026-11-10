@@ -107,6 +107,65 @@ export interface SpecialtyExamItem {
   category: string;
   name: string;
   result: string;
+  examSite?: string;
+  examPurpose?: string;
+  clinicalDiagnosis?: string;
+}
+
+// 专科检查目的预设（按科室）
+export const SPECIALTY_PURPOSE_PRESETS: Record<string, string[]> = {
+  '泌尿外科': ['排查发育异常', '排查感染', '评估性功能', '术前评估', '随访复查', '评估生育能力', '排查结石', '排查肿瘤'],
+  '肛肠科': ['排查痔疮', '排查肛裂', '排查感染', '评估损伤', '术后复查', '排查直肠病变', '排查肛瘘', '评估排便功能'],
+  '消化内科': ['排查溃疡', '排查炎症', '评估肝功能', '排查肿瘤', '随访复查', '评估营养状况', '排查感染', '评估胃肠功能'],
+  '神经内科': ['排查脑血管病', '评估认知功能', '排查癫痫', '评估神经损伤', '随访复查', '排查感染', '评估运动功能', '排查头痛原因'],
+  '心血管内科': ['排查冠心病', '评估心功能', '排查心律失常', '随访复查', '评估血压控制', '排查心肌病', '排查感染', '评估血管状况'],
+  '妇产科': ['排查炎症', '排查肿瘤', '评估生育功能', '孕期检查', '随访复查', '排查内分泌疾病', '评估子宫卵巢功能', '术前评估'],
+  '眼科': ['排查近视/屈光不正', '排查青光眼', '排查白内障', '评估眼底', '随访复查', '排查感染', '评估视力', '排查角膜病变'],
+  '耳鼻喉科': ['排查炎症', '评估听力', '排查肿瘤', '随访复查', '排查过敏', '评估前庭功能', '排查鼻息肉', '排查声带病变'],
+  '骨科': ['排查骨折', '评估关节功能', '排查椎间盘病变', '随访复查', '术前评估', '排查骨肿瘤', '评估骨质疏松', '排查感染'],
+  '普外科': ['排查急腹症', '排查肿瘤', '术前评估', '随访复查', '排查感染', '评估伤口愈合', '排查疝气', '评估甲状腺功能'],
+  '皮肤科': ['排查感染', '排查过敏', '评估皮损', '随访复查', '排查自身免疫病', '排查肿瘤', '评估治疗效果'],
+  '呼吸内科': ['排查感染', '评估肺功能', '排查哮喘', '随访复查', '排查肿瘤', '排查结核', '评估气道状况', '排查间质性肺病'],
+  '心理科': ['评估情绪', '评估认知', '评估行为', '评估人格', '评估睡眠', '疗效评估'],
+  '精神科': ['评估情绪', '评估认知', '评估行为', '评估人格', '疗效评估', '入院评估'],
+  '口腔科': ['牙痛原因待查', '牙龈出血检查', '术前评估', '拔牙评估'],
+  '内分泌科': ['血糖评估', '甲状腺功能评估', '激素水平评估'],
+  '肾内科': ['肾功能评估', '蛋白尿排查', '血尿原因待查'],
+  '血液科': ['贫血原因待查', '血常规异常评估', '凝血功能评估'],
+  '儿科': ['发育评估', '营养评估', '常见病排查'],
+};
+
+// 专科检查部位预设（按科室）
+export const SPECIALTY_SITE_PRESETS: Record<string, string[]> = {
+  '泌尿外科': ['阴茎', '包皮', '尿道口', '睾丸', '阴囊', '附睾', '精索', '前列腺', '膀胱', '尿道'],
+  '肛肠科': ['肛门', '肛管', '直肠', '肛周皮肤', '括约肌', '肛窦', '肛乳头'],
+  '消化内科': ['胃', '食管', '十二指肠', '结肠', '直肠', '肝脏', '胆囊', '胰腺', '脾脏', '腹腔'],
+  '神经内科': ['头部', '脑部', '颈椎', '腰椎', '四肢', '周围神经', '脑膜', '脊髓'],
+  '心血管内科': ['心脏', '冠状动脉', '颈动脉', '主动脉', '下肢血管', '上肢血管', '心包', '心肌'],
+  '妇产科': ['外阴', '阴道', '宫颈', '子宫', '卵巢', '输卵管', '盆腔', '附件'],
+  '眼科': ['左眼', '右眼', '双眼', '角膜', '晶状体', '眼底', '视网膜', '眼压', '结膜', '虹膜'],
+  '耳鼻喉科': ['左耳', '右耳', '双耳', '鼻腔', '鼻窦', '咽喉', '扁桃体', '声带', '鼓膜', '外耳道'],
+  '骨科': ['颈椎', '胸椎', '腰椎', '肩关节', '肘关节', '腕关节', '髋关节', '膝关节', '踝关节', '上肢', '下肢', '脊柱'],
+  '普外科': ['腹部', '甲状腺', '乳腺', '腹股沟', '阑尾', '胆囊', '腹壁', '切口'],
+  '皮肤科': ['面部', '躯干', '四肢', '头皮', '手掌', '足底', '指（趾）甲', '黏膜'],
+  '呼吸内科': ['左肺', '右肺', '双肺', '气管', '支气管', '胸膜', '胸腔', '鼻咽部'],
+  '心理科': [],
+  '精神科': [],
+  '口腔科': ['全口', '上颌', '下颌', '前牙区', '后牙区'],
+  '内分泌科': ['甲状腺', '全身'],
+  '肾内科': ['左肾', '右肾', '双肾'],
+  '血液科': ['全身'],
+  '儿科': ['全身'],
+};
+
+/**
+ * 判断某科室是否需要显示检查部位栏
+ */
+export function specialtyHasExamSite(category: string): boolean {
+  const presets = SPECIALTY_SITE_PRESETS[category];
+  // 没有预设的科室默认显示（允许手输）
+  if (presets === undefined) return true;
+  return presets.length > 0;
 }
 
 export interface PhysicalExam {
@@ -131,7 +190,6 @@ export interface PhysicalExam {
 
 export interface PrescriptionItem {
   drugKey: string;
-  drugName?: string;
   customName?: string;
   form?: string;
   specLabel?: string;
@@ -158,15 +216,13 @@ export interface PrescriptionItem {
 
 export interface DiagnosisItem {
   diseaseKey: string;
-  displayName?: string;
   episodeType?: string;
   severity?: string;
   subtype?: string;
   course?: string;
   specifiers?: string[];
-  icd10?: string;
-  customIcd10?: string;
   customName?: string;
+  customIcd10?: string;
   isSuspected?: boolean;
 }
 
@@ -182,14 +238,6 @@ export interface AuxExamCheckedItem {
   examSite: string;
   clinicalPurpose: string;
   clinicalDiagnosis: string;
-  /** 检查所见（组合项目详细录入时使用） */
-  findings?: string;
-  /** 检查结论（组合项目详细录入时使用） */
-  conclusion?: string;
-  /** 所属组合 ID（同一组合的项目共用） */
-  comboId?: string;
-  /** 组合名称（展示用） */
-  comboName?: string;
 }
 
 export interface AuxExamChecked {
@@ -200,165 +248,6 @@ export interface ParsedAuxExamResult {
   checked: AuxExamChecked;
   customNames: Record<string, string>;
   other: string;
-  /** 组合综合结论：comboId → 综合结论文本 */
-  comboConclusions?: Record<string, string>;
-  /** 临时组合名称映射：comboId → comboName（用户手动合并的组合） */
-  comboNames?: Record<string, string>;
-}
-
-// ============ 组合信息编解码（兼容旧数据） ============
-
-const COMBO_MARKER_PREFIX = '【组合】';
-const COMBO_CONCLUSION_PREFIX = '  综合结论：';
-const COMBO_ITEM_PREFIX = '  - ';
-const COMBO_FINDINGS_PREFIX = '    所见：';
-const COMBO_CONCLUSION_ITEM_PREFIX = '    结论：';
-
-/**
- * 将组合信息编码到 auxiliaryExam 文本末尾。
- * 格式（每组）：
- *   【组合】组合ID|组合名称
- *     - 项目名1
- *       所见：xxx
- *       结论：xxx
- *     - 项目名2
- *       结论：xxx
- *     综合结论：xxx
- * 解码时从文本末尾向上扫描，遇到【组合】行起始即解析。
- */
-export function encodeAuxExamCombosIntoText(
-  baseText: string,
-  state: ParsedAuxExamResult,
-  itemNameMap: Map<string, string>,
-): string {
-  const combos = collectCombosFromState(state);
-  if (combos.length === 0) {
-    return removeAuxExamCombosFromText(baseText);
-  }
-  const cleaned = removeAuxExamCombosFromText(baseText);
-  const comboLines: string[] = [];
-  for (const combo of combos) {
-    comboLines.push(`${COMBO_MARKER_PREFIX}${combo.id}|${combo.name}`);
-    for (const it of combo.items) {
-      const itemName = itemNameMap.get(it.key) || it.key;
-      comboLines.push(`${COMBO_ITEM_PREFIX}${itemName}`);
-      if (it.findings?.trim()) {
-        comboLines.push(`${COMBO_FINDINGS_PREFIX}${it.findings.trim()}`);
-      }
-      if (it.conclusion?.trim()) {
-        comboLines.push(`${COMBO_CONCLUSION_ITEM_PREFIX}${it.conclusion.trim()}`);
-      }
-    }
-    const conclusion = state.comboConclusions?.[combo.id];
-    if (conclusion?.trim()) {
-      comboLines.push(`${COMBO_CONCLUSION_PREFIX}${conclusion.trim()}`);
-    }
-  }
-  if (!cleaned.trim()) return comboLines.join('\n');
-  return `${cleaned}\n${comboLines.join('\n')}`;
-}
-
-function collectCombosFromState(state: ParsedAuxExamResult): Array<{
-  id: string;
-  name: string;
-  items: Array<{ key: string; findings?: string; conclusion?: string }>;
-}> {
-  const byId = new Map<string, { id: string; name: string; items: Array<{ key: string; findings?: string; conclusion?: string }> }>();
-  for (const [key, item] of Object.entries(state.checked)) {
-    if (!item.checked || !item.comboId) continue;
-    if (!byId.has(item.comboId)) {
-      byId.set(item.comboId, {
-        id: item.comboId,
-        name: item.comboName || state.comboNames?.[item.comboId] || item.comboId,
-        items: [],
-      });
-    }
-    byId.get(item.comboId)!.items.push({ key, findings: item.findings, conclusion: item.conclusion });
-  }
-  return Array.from(byId.values());
-}
-
-/**
- * 从文本中移除组合标记段（用于重新生成 / 兼容读取）。
- * 返回清理后的文本和解析出的组合信息。
- */
-export function decodeAuxExamCombosFromText(
-  text: string,
-  itemNameToKey: Map<string, string>,
-): { cleanedText: string; combos: Array<{ id: string; name: string; itemKeys: string[]; findings: Record<string, string>; conclusions: Record<string, string>; comboConclusion: string }> } {
-  if (!text || !text.includes(COMBO_MARKER_PREFIX)) {
-    return { cleanedText: text || '', combos: [] };
-  }
-  const lines = text.split('\n');
-  const keptLines: string[] = [];
-  const combos: Array<{
-    id: string;
-    name: string;
-    itemKeys: string[];
-    findings: Record<string, string>;
-    conclusions: Record<string, string>;
-    comboConclusion: string;
-  }> = [];
-  let i = 0;
-  while (i < lines.length) {
-    const line = lines[i];
-    if (line.startsWith(COMBO_MARKER_PREFIX)) {
-      const content = line.slice(COMBO_MARKER_PREFIX.length);
-      const sep = content.indexOf('|');
-      const id = sep > 0 ? content.slice(0, sep) : content;
-      const name = sep > 0 ? content.slice(sep + 1) : content;
-      const combo = {
-        id,
-        name,
-        itemKeys: [] as string[],
-        findings: {} as Record<string, string>,
-        conclusions: {} as Record<string, string>,
-        comboConclusion: '',
-      };
-      i += 1;
-      let currentItemName = '';
-      while (i < lines.length && !lines[i].startsWith(COMBO_MARKER_PREFIX) && !isNonComboLine(lines[i])) {
-        const l = lines[i];
-        if (l.startsWith(COMBO_ITEM_PREFIX)) {
-          currentItemName = l.slice(COMBO_ITEM_PREFIX.length).trim();
-          const key = itemNameToKey.get(currentItemName) || currentItemName;
-          combo.itemKeys.push(key);
-        } else if (l.startsWith(COMBO_FINDINGS_PREFIX) && currentItemName) {
-          const key = itemNameToKey.get(currentItemName) || currentItemName;
-          combo.findings[key] = l.slice(COMBO_FINDINGS_PREFIX.length).trim();
-        } else if (l.startsWith(COMBO_CONCLUSION_ITEM_PREFIX) && currentItemName) {
-          const key = itemNameToKey.get(currentItemName) || currentItemName;
-          combo.conclusions[key] = l.slice(COMBO_CONCLUSION_ITEM_PREFIX.length).trim();
-        } else if (l.startsWith(COMBO_CONCLUSION_PREFIX)) {
-          combo.comboConclusion = l.slice(COMBO_CONCLUSION_PREFIX.length).trim();
-        }
-        i += 1;
-      }
-      combos.push(combo);
-    } else {
-      keptLines.push(line);
-      i += 1;
-    }
-  }
-  return { cleanedText: keptLines.join('\n').trim(), combos };
-}
-
-function removeAuxExamCombosFromText(text: string): string {
-  if (!text || !text.includes(COMBO_MARKER_PREFIX)) return text || '';
-  const { cleanedText } = decodeAuxExamCombosFromText(text, new Map());
-  return cleanedText;
-}
-
-function isNonComboLine(line: string): boolean {
-  // 普通的项目行（如「项目名：结果」或分类头）不是组合子行
-  const trimmed = line.trim();
-  if (!trimmed) return false;
-  // 组合子行前缀
-  if (trimmed.startsWith('- ')) return false;
-  if (trimmed.startsWith('所见：') || trimmed.startsWith('结论：')) return false;
-  if (trimmed.startsWith('综合结论：')) return false;
-  // 其他非空且非组合子行的是业务行
-  return true;
 }
 
 const SCALE_SUFFIX = '（扫码测评）';
@@ -473,6 +362,15 @@ export function parseAuxExamText(
       continue;
     }
 
+    if (/专科检查[：:]/.test(line) || line.endsWith('专科检查')) {
+      let j = i + 1;
+      while (j < lines.length && lines[j].trim().startsWith('[')) {
+        j += 1;
+      }
+      i = j;
+      continue;
+    }
+
     let itemName = '';
     let itemResult = '';
     let isPending = false;
@@ -554,8 +452,7 @@ export type TreatmentPlanType =
   | 'nursing'
   | 'assessment'
   | 'exam'
-  | 'general'
-  | 'other';
+  | 'general';
 
 export const TREATMENT_PLAN_TABS: { key: TreatmentPlanType; label: string }[] = [
   { key: 'drug', label: '药物治疗' },
@@ -741,24 +638,6 @@ export function getAllDiagnosesForSearch(): { key: string; name: string; icd10?:
 
 export function getDiagnosisWithIcdDisplay(item: DiagnosisItem | { diseaseKey: string; displayName?: string; customName?: string; customIcd10?: string; icd10?: string; icd11?: string; subtype?: string; isSuspected?: boolean }, diseaseNameFallback?: string): string {
   const baseDisplay = getDiagnosisDisplay(item as DiagnosisItem, diseaseNameFallback);
-  const icd10 = (item as { icd10?: string }).icd10
-    ?? item.customIcd10
-    ?? getDiagnosisIcd10(item.diseaseKey)
-    ?? getGeneralDiagnosis(item.diseaseKey)?.icd10;
-  let icd11: string | undefined;
-  if ('icd11' in item && (item as { icd11?: string }).icd11) {
-    icd11 = (item as { icd11: string }).icd11;
-  } else if (item.diseaseKey.startsWith('icd11:')) {
-    icd11 = item.subtype || item.diseaseKey.slice(6);
-  } else {
-    icd11 = getDiagnosisIcd11(item.diseaseKey) ?? getGeneralDiagnosis(item.diseaseKey)?.icd11;
-  }
-  const parts: string[] = [];
-  if (icd10) parts.push(`ICD-10：${icd10}`);
-  if (icd11) parts.push(`ICD-11：${icd11}`);
-  if (parts.length > 0) {
-    return `${baseDisplay}（${parts.join('；')}）`;
-  }
   return baseDisplay;
 }
 
@@ -1023,7 +902,7 @@ export function extractScaleKeysFromText(text: string): string[] {
   const found: string[] = [];
   const seen = new Set<string>();
 
-  // 1. 全量量表库（SCALE_LIST_FOR_EXAM，393 个）：原始名称匹配
+  // 1. 全量量表库（SCALE_LIST_FOR_EXAM，393 个）：名称精确匹配
   //    不依赖 AUXILIARY_EXAM_CATEGORIES 的动态注入，从根源避免匹配遗漏
   for (const s of SCALE_LIST_FOR_EXAM) {
     if (text.includes(s.name)) {
@@ -1034,37 +913,27 @@ export function extractScaleKeysFromText(text: string): string[] {
     }
   }
 
-  // 1b. 补充：去掉「（自评）/（他评）」后缀后再匹配一次
-  //    编码（getAssessmentScaleDisplayName）会去掉后缀，解码时需要双向对齐
-  //    只追加未命中的，保持原始名匹配优先（避免子集误匹配覆盖）
-  for (const s of SCALE_LIST_FOR_EXAM) {
-    if (seen.has(s.key)) continue;
-    const strippedName = stripSelfClinicianSuffix(s.name);
-    if (strippedName !== s.name && text.includes(strippedName)) {
-      seen.add(s.key);
-      found.push(s.key);
-    }
-  }
-
   // 2. AUXILIARY_EXAM_CATEGORIES 中 isScale 项（兼容辅助检查文本格式）
   for (const cat of AUXILIARY_EXAM_CATEGORIES) {
     for (const item of cat.items) {
       if (!item.isScale || !item.scaleKey) continue;
-      if (seen.has(item.scaleKey)) continue;
       if (text.includes(item.name)) {
-        seen.add(item.scaleKey);
-        found.push(item.scaleKey);
+        if (!seen.has(item.scaleKey)) {
+          seen.add(item.scaleKey);
+          found.push(item.scaleKey);
+        }
       }
     }
   }
 
   // 3. 旧版量表兼容（28 个）：英文缩写等额外匹配，避免漏匹配
   for (const s of PSYCHOLOGICAL_ASSESSMENT_SCALES) {
-    const urlKey = getScaleUrlKey(s.key);
-    if (!urlKey || seen.has(urlKey)) continue;
     if (text.includes(s.name) || text.includes(s.key) || (s.englishAbbr && text.includes(s.englishAbbr))) {
-      seen.add(urlKey);
-      found.push(urlKey);
+      const urlKey = getScaleUrlKey(s.key);
+      if (urlKey && !seen.has(urlKey)) {
+        seen.add(urlKey);
+        found.push(urlKey);
+      }
     }
   }
 
@@ -1281,9 +1150,7 @@ function migrateDiagnoses(raw: unknown): DiagnosisItem[] {
 export interface ClinicRecord {
   id: string;
   recordNo: string;
-  patientId?: string;
-  patientKey?: string;
-  visitDate?: string;
+  visitDate: string;
   department: string;
   departments: string[];
   patientName: string;
@@ -1305,6 +1172,7 @@ export interface ClinicRecord {
   physicalExam: PhysicalExam;
   auxiliaryExam: string;
   auxiliaryExamScales: string[];
+  auxiliaryExamSpecialtyExams: SpecialtyExamItem[];
   diagnoses: DiagnosisItem[];
   preliminaryDiagnoses: DiagnosisItem[];
   preliminaryImpressions: PreliminaryImpressionItem[];
@@ -1314,11 +1182,7 @@ export interface ClinicRecord {
   healthEducation: string;
   doctorName: string;
   signatureHidden: string[];
-  qcStatus?: 'pending' | 'approved' | 'rejected';
-  qcComment?: string;
-  status?: string;
   createdAt: number;
-  updatedAt?: number;
 }
 
 export interface RegistrationForm {
@@ -1326,7 +1190,6 @@ export interface RegistrationForm {
   gender: string;
   age: string;
   phone: string;
-  email: string;
   idCard: string;
   address: string;
   department: string;
@@ -1732,6 +1595,7 @@ export function getAllRecords(): ClinicRecord[] {
         treatmentPlan,
         physicalExam: migrated.physicalExam,
         auxiliaryExam: migrated.auxiliaryExam,
+        auxiliaryExamSpecialtyExams: migrated.auxiliaryExamSpecialtyExams,
       };
     });
   } catch (e) {
@@ -1763,22 +1627,36 @@ export function migrateTreatmentPlan(items: TreatmentPlanItem[] | undefined | nu
 
 export function migrateSpecialtyExamsToAuxiliary(
   r: ClinicRecord,
-): { physicalExam: ClinicRecord['physicalExam']; auxiliaryExam: string } {
+): { physicalExam: ClinicRecord['physicalExam']; auxiliaryExam: string; auxiliaryExamSpecialtyExams: SpecialtyExamItem[] } {
   const items = r.physicalExam?.customSpecialtyExams;
+  const existingAuxSpecialtyExams = Array.isArray((r as { auxiliaryExamSpecialtyExams?: unknown }).auxiliaryExamSpecialtyExams)
+    ? ((r as { auxiliaryExamSpecialtyExams: SpecialtyExamItem[] }).auxiliaryExamSpecialtyExams)
+    : [];
   if (!Array.isArray(items) || items.length === 0) {
     return {
       physicalExam: r.physicalExam as ClinicRecord['physicalExam'],
       auxiliaryExam: r.auxiliaryExam ?? '',
+      auxiliaryExamSpecialtyExams: existingAuxSpecialtyExams,
     };
   }
   const existing = r.auxiliaryExam?.trim() ?? '';
-  const lines = items
-    .filter((e) => e && e.name)
-    .map((e) => `${e.name}：${e.result || ''}`.trim());
+  const validItems = items.filter((e) => e && e.name);
+  const lines = validItems.map((e) => `${e.name}：${e.result || ''}`.trim());
+  const migratedStructured: SpecialtyExamItem[] = validItems.map((e, idx) => ({
+    id: e.id || `migrated-aux-se-${Date.now()}-${idx}`,
+    category: e.category || '',
+    name: e.name,
+    result: e.result || '',
+    examSite: e.examSite || '',
+    examPurpose: e.examPurpose || '',
+    clinicalDiagnosis: e.clinicalDiagnosis || '',
+  }));
+  const mergedStructured = [...existingAuxSpecialtyExams, ...migratedStructured];
   if (lines.length === 0) {
     return {
       physicalExam: { ...(r.physicalExam as ClinicRecord['physicalExam']), customSpecialtyExams: [] },
       auxiliaryExam: existing,
+      auxiliaryExamSpecialtyExams: mergedStructured,
     };
   }
   const migratedText = lines.join('\n');
@@ -1786,12 +1664,33 @@ export function migrateSpecialtyExamsToAuxiliary(
   return {
     physicalExam: { ...(r.physicalExam as ClinicRecord['physicalExam']), customSpecialtyExams: [] },
     auxiliaryExam: nextAuxiliary,
+    auxiliaryExamSpecialtyExams: mergedStructured,
   };
 }
 
 export function getRecordById(id: string): ClinicRecord | undefined {
   const records = getAllRecords();
   return records.find((r) => r.id === id);
+}
+
+/**
+ * 更新记录 ID（用于本地草稿 ID → 后端真实 UUID 的迁移）
+ * 加号草稿先写入 localStorage 时使用本地 ID，后端创建成功后用真实 UUID 替换，
+ * 避免 LEKE 门诊列表中同时出现本地草稿和后端记录两条重复数据。
+ */
+export function updateRecordId(oldId: string, newId: string): void {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
+    const records = JSON.parse(raw) as ClinicRecord[];
+    if (!Array.isArray(records)) return;
+    const idx = records.findIndex((r) => r.id === oldId);
+    if (idx < 0) return;
+    records[idx] = { ...records[idx], id: newId };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+  } catch (e) {
+    logger.error('更新记录ID失败', String(e));
+  }
 }
 
 /**
@@ -1959,6 +1858,7 @@ export function createEmptyRecord(form: RegistrationForm): ClinicRecord {
      },
     auxiliaryExam: '',
     auxiliaryExamScales: [],
+    auxiliaryExamSpecialtyExams: [],
     diagnoses: [],
     preliminaryDiagnoses: [],
     preliminaryImpressions: [],
@@ -1971,54 +1871,135 @@ export function createEmptyRecord(form: RegistrationForm): ClinicRecord {
   };
 }
 
-// ====== 跨模块兼容 shim（EMR / HIS 调用，保持纯 localStorage 语义） ======
+// ==================== EMR ↔ LEKE 双向同步 ====================
 
-export function saveEmrAsClinicRecord(record: ClinicRecord): ClinicRecord {
-  saveRecord(record);
-  return record;
-}
-
-export function deleteEmrOutpatientRecord(id: string): void {
-  deleteRecord(id);
-}
-
-export interface RegistrationDraftInput {
+/** EMR 门诊病历列表项类型（与 EmrOutpatientListPage 对齐） */
+export interface EmrOutpatientRecord {
+  id: string;
   patientName: string;
   gender: string;
-  age: string;
-  phone?: string;
-  email?: string;
+  age: number;
   department: string;
-  chiefComplaint: string;
   diagnosis: string;
-  doctorName: string;
+  visitDate: string;
+  status: '已完成' | '草稿' | '书写中' | '待质控';
+  doctor: string;
+  /** 病历号（对应 recordNo） */
+  recordNo?: string;
+  /** 来源标识：leke=LEKE门诊 / emr=EMR系统 */
+  source?: 'leke' | 'emr';
 }
 
-export function saveRegistrationAsClinicDraft(input: RegistrationDraftInput): ClinicRecord {
-  const diagnoses: Array<{ diseaseKey: string; displayName: string }> = input.diagnosis
-    ? input.diagnosis.split(/[、,，\n]+/)
-        .map((s: string) => s.trim())
-        .filter(Boolean)
-        .map((name: string) => ({ diseaseKey: name, displayName: name }))
+/**
+ * 将 LEKE ClinicRecord 转换为 EMR 列表展示格式
+ */
+export function convertClinicToEmrRecord(record: ClinicRecord): EmrOutpatientRecord {
+  const diagnosisText = (record.diagnoses ?? [])
+    .map((d: DiagnosisItem) => getDiagnosisDisplay(d))
+    .filter(Boolean)
+    .join('、');
+
+  const ageNum = record.age ? Number.parseInt(String(record.age), 10) : 0;
+
+  // 状态推断：有诊断+有主诉 → 已完成；有主诉无诊断 → 书写中；空 → 草稿
+  let status: EmrOutpatientRecord['status'] = '草稿';
+  if (record.diagnoses && record.diagnoses.length > 0) {
+    status = '已完成';
+  } else if (record.chiefComplaint || record.presentIllness) {
+    status = '书写中';
+  }
+
+  return {
+    id: record.id,
+    recordNo: record.recordNo,
+    patientName: record.patientName || '未命名患者',
+    gender: record.gender || '未填',
+    age: Number.isFinite(ageNum) ? ageNum : 0,
+    department: record.department || '未填科室',
+    diagnosis: diagnosisText || '未诊断',
+    visitDate: record.visitDate || new Date().toISOString().slice(0, 10),
+    status,
+    doctor: record.doctorName || '',
+    source: 'leke',
+  };
+}
+
+/**
+ * 将 EMR 表单数据转换为 LEKE ClinicRecord 并保存
+ * @param emrData EMR 新建页表单数据
+ * @param patientInfo 患者信息
+ * @param department 就诊科室
+ * @param status 状态
+ * @param existingId 编辑时传已有 id
+ */
+export function saveEmrAsClinicRecord(params: {
+  emrData: {
+    chiefComplaint: string;
+    presentIllness: string;
+    pastHistory: string;
+    personalHistory: string;
+    familyHistory: string;
+    physicalExam: string;
+    auxiliaryExam: string;
+    preliminaryDiagnosis: string;
+    diagnosis: string;
+    treatmentPlan: string;
+  };
+  patientInfo: { id: string; name: string; gender: string; age: number; idCard?: string; phone?: string };
+  department: string;
+  status: '草稿' | '待质控';
+  existingId?: string;
+}): ClinicRecord {
+  const { emrData, patientInfo, department, status, existingId } = params;
+
+  const now = Date.now();
+  const today = new Date().toISOString().slice(0, 10);
+
+  // 诊断文本 → DiagnosisItem 数组（简单按顿号/逗号拆分）
+  const diagnosisNames = emrData.diagnosis
+    ? emrData.diagnosis.split(/[、,，\n]+/).map((s) => s.trim()).filter(Boolean)
     : [];
+  const diagnoses: DiagnosisItem[] = diagnosisNames.map((name: string): DiagnosisItem => ({
+    diseaseKey: name,
+    customName: name,
+  }));
+
+  // 治疗计划文本 → TreatmentPlanItem 数组（按行拆分）
+  const treatmentPlanLines = emrData.treatmentPlan
+    ? emrData.treatmentPlan.split('\n').map((s) => s.trim()).filter(Boolean)
+    : [];
+  const treatmentPlan = treatmentPlanLines.map((line: string, idx: number) => ({
+    key: `emr-plan-${idx}`,
+    name: line,
+    type: 'general' as const,
+  }));
+
   const record: ClinicRecord = {
-    id: generateId(),
-    recordNo: generateRecordNo(),
-    visitDate: new Date().toISOString().slice(0, 10),
-    patientName: input.patientName,
-    gender: input.gender,
-    age: input.age,
-    phone: input.phone || '',
-    department: input.department,
-    departments: input.department ? [input.department] : [],
-    doctorName: input.doctorName,
-    chiefComplaint: input.chiefComplaint,
-    presentIllness: '',
-    pastHistory: '',
-    personalHistory: '',
-    familyHistory: '',
+    id: existingId || generateId(),
+    recordNo: existingId
+      ? (getRecordById(existingId)?.recordNo || generateRecordNo())
+      : generateRecordNo(),
+    visitDate: today,
+    department,
+    departments: [department],
+    patientName: patientInfo.name,
+    gender: patientInfo.gender,
+    age: String(patientInfo.age),
+    phone: patientInfo.phone || '',
+    visitMethod: '',
+    cooperation: '',
+    occupation: '',
+    education: '',
+    ethnicity: '',
+    nativePlace: '',
+    address: '',
+    chiefComplaint: emrData.chiefComplaint,
+    presentIllness: emrData.presentIllness,
+    pastHistory: emrData.pastHistory,
+    personalHistory: emrData.personalHistory,
+    familyHistory: emrData.familyHistory,
     physicalExam: {
-      general: '',
+      general: emrData.physicalExam,
       consciousness: [],
       consciousnessNotes: '',
       orientation: [],
@@ -2036,15 +2017,86 @@ export function saveRegistrationAsClinicDraft(input: RegistrationDraftInput): Cl
       notes: '',
       customSpecialtyExams: [],
     },
-    auxiliaryExam: '',
+    auxiliaryExam: emrData.auxiliaryExam,
     auxiliaryExamScales: [],
+    auxiliaryExamSpecialtyExams: [],
     diagnoses,
-    preliminaryDiagnoses: [],
+    preliminaryDiagnoses: emrData.preliminaryDiagnosis
+      ? [{ diseaseKey: emrData.preliminaryDiagnosis, customName: emrData.preliminaryDiagnosis }]
+      : [],
     preliminaryImpressions: [],
     prescriptions: [],
-    treatmentPlan: [],
+    treatmentPlan,
     nonDrugTreatment: '',
     healthEducation: '',
+    doctorName: '乐可',
+    signatureHidden: [],
+    createdAt: now,
+    _emrSource: true,
+    _emrStatus: status,
+  } as ClinicRecord & { _emrSource?: boolean; _emrStatus?: string };
+
+  saveRecord(record);
+  return record;
+}
+
+/**
+ * 获取所有 EMR 门诊病历（LEKE + EMR 来源合并，统一从 clinic_records 读取）
+ */
+export function getAllEmrOutpatientRecords(): EmrOutpatientRecord[] {
+  const allRecords = getAllRecords();
+  return allRecords.map(convertClinicToEmrRecord);
+}
+
+/**
+ * 删除 EMR 门诊病历（同步删除 LEKE 存储中的记录）
+ */
+export function deleteEmrOutpatientRecord(id: string): void {
+  deleteRecord(id);
+}
+
+// ==================== HIS 门诊 → LEKE 双向同步 ====================
+
+/**
+ * HIS 加号/挂号信息 → LEKE ClinicRecord 草稿
+ * 加号时立即在 clinic_records 创建一条草稿病历，确保 LEKE 门诊列表可见。
+ */
+export function saveRegistrationAsClinicDraft(params: {
+  patientName: string;
+  gender: string;
+  age: number | string;
+  phone?: string;
+  department: string;
+  chiefComplaint?: string;
+  diagnosis?: string;
+  doctorName?: string;
+  existingId?: string;
+}): ClinicRecord {
+  const { patientName, gender, age, phone, department, chiefComplaint, diagnosis, doctorName, existingId } = params;
+  const today = new Date().toISOString().slice(0, 10);
+
+  const diagnoses: DiagnosisItem[] = diagnosis
+    ? diagnosis.split(/[、,，\n]+/)
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .map((name: string): DiagnosisItem => ({
+          diseaseKey: name,
+          customName: name,
+        }))
+    : [];
+
+  const record: ClinicRecord = {
+    id: existingId || generateId(),
+    recordNo: existingId
+      ? (getRecordById(existingId)?.recordNo || generateRecordNo())
+      : generateRecordNo(),
+    visitDate: today,
+    department,
+    departments: [department],
+    patientName,
+    gender: gender || '',
+    age: String(age),
+    phone: phone || '',
     visitMethod: '',
     cooperation: '',
     occupation: '',
@@ -2052,27 +2104,283 @@ export function saveRegistrationAsClinicDraft(input: RegistrationDraftInput): Cl
     ethnicity: '',
     nativePlace: '',
     address: '',
+    chiefComplaint: chiefComplaint || '',
+    presentIllness: '',
+    pastHistory: '',
+    personalHistory: '',
+    familyHistory: '',
+    physicalExam: {
+      consciousness: [],
+      orientation: [],
+      perception: [],
+      thinking: [],
+      emotion: [],
+      cognition: [],
+      behavior: [],
+      general: '',
+      notes: '',
+      consciousnessNotes: '',
+      orientationNotes: '',
+      perceptionNotes: '',
+      thinkingNotes: '',
+      emotionNotes: '',
+      cognitionNotes: '',
+      behaviorNotes: '',
+      customSpecialtyExams: [],
+    },
+    auxiliaryExam: '',
+    auxiliaryExamScales: [],
+    auxiliaryExamSpecialtyExams: [],
+    diagnoses,
+    preliminaryDiagnoses: diagnoses.map((d) => ({ ...d })),
+    preliminaryImpressions: [],
+    prescriptions: [],
+    treatmentPlan: [],
+    nonDrugTreatment: '',
+    healthEducation: '',
+    doctorName: doctorName || '',
     signatureHidden: [],
     createdAt: Date.now(),
-  };
+    _hisSource: true,
+    _hisStatus: '候诊',
+  } as ClinicRecord & { _hisSource?: boolean; _hisStatus?: string };
+
   saveRecord(record);
   return record;
 }
 
-export function saveHisOutpatientAsClinicRecord(record: ClinicRecord, _clinicId?: string): ClinicRecord {
+/**
+ * HIS 门诊接诊记录（OutpatientRecord 格式）→ 更新到 LEKE clinic_records
+ * 接诊保存/完成时调用，确保 HIS 写的病历在 LEKE 门诊列表可见。
+ * @param hisRecord HIS 本地保存的 OutpatientRecord 对象
+ * @param existingClinicId 对应已存在的 clinic_records 记录ID（加号草稿），有则更新，无则新建
+ */
+export function saveHisOutpatientAsClinicRecord(
+  hisRecord: {
+    id: string;
+    patientId: string;
+    patientName: string;
+    gender: string;
+    age: number;
+    department: string;
+    visitNo: string;
+    regNo: string;
+    visitTime: string;
+    chiefComplaint: string;
+    presentIllness: string;
+    pastHistory: {
+      diseaseHistory: string;
+      surgeryHistory: string;
+      transfusionHistory: string;
+      allergyHistory: string;
+    };
+    personalHistory: string;
+    familyHistory: string;
+    physicalExam: {
+      general: string;
+      head: string;
+      neck: string;
+      chest: string;
+      abdomen: string;
+      extremities: string;
+      nervous: string;
+    };
+    diagnosis: string;
+    treatmentOpinion: string;
+    doctorName: string;
+  },
+  existingClinicId?: string,
+): ClinicRecord {
+  const visitDate = hisRecord.visitTime
+    ? hisRecord.visitTime.slice(0, 10)
+    : new Date().toISOString().slice(0, 10);
+
+  // 诊断文本 → DiagnosisItem
+  const diagnosisLines = hisRecord.diagnosis
+    ? hisRecord.diagnosis.split('\n').map((s) => s.trim()).filter(Boolean)
+    : [];
+  const diagnoses: DiagnosisItem[] = diagnosisLines.map((line: string, idx: number): DiagnosisItem => {
+    const clean = line.replace(/^\d+\.\s*/, '').trim();
+    return { diseaseKey: `his-diag-${idx}`, customName: clean };
+  });
+
+  // 既往史拼接
+  const pastHistoryText = [
+    hisRecord.pastHistory.diseaseHistory && `既往史：${hisRecord.pastHistory.diseaseHistory}`,
+    hisRecord.pastHistory.surgeryHistory && `手术史：${hisRecord.pastHistory.surgeryHistory}`,
+    hisRecord.pastHistory.transfusionHistory && `输血史：${hisRecord.pastHistory.transfusionHistory}`,
+    hisRecord.pastHistory.allergyHistory && `过敏史：${hisRecord.pastHistory.allergyHistory}`,
+  ].filter(Boolean).join('；');
+
+  // 体格检查拼接
+  const peNotes = [
+    hisRecord.physicalExam.head && `头颈部：${hisRecord.physicalExam.head}`,
+    hisRecord.physicalExam.neck && `颈部：${hisRecord.physicalExam.neck}`,
+    hisRecord.physicalExam.chest && `胸肺：${hisRecord.physicalExam.chest}`,
+    hisRecord.physicalExam.abdomen && `腹部：${hisRecord.physicalExam.abdomen}`,
+    hisRecord.physicalExam.extremities && `四肢脊柱：${hisRecord.physicalExam.extremities}`,
+    hisRecord.physicalExam.nervous && `神经系统：${hisRecord.physicalExam.nervous}`,
+  ].filter(Boolean).join('\n');
+
+  const id = existingClinicId || `his_${hisRecord.id}`;
+  const existing = existingClinicId ? getRecordById(existingClinicId) : undefined;
+
+  const record: ClinicRecord = {
+    id,
+    recordNo: existing?.recordNo || hisRecord.regNo || generateRecordNo(),
+    visitDate,
+    department: hisRecord.department,
+    departments: [hisRecord.department],
+    patientName: hisRecord.patientName,
+    gender: hisRecord.gender || '',
+    age: String(hisRecord.age),
+    phone: '',
+    visitMethod: '',
+    cooperation: '',
+    occupation: '',
+    education: '',
+    ethnicity: '',
+    nativePlace: '',
+    address: '',
+    chiefComplaint: hisRecord.chiefComplaint,
+    presentIllness: hisRecord.presentIllness,
+    pastHistory: pastHistoryText,
+    personalHistory: hisRecord.personalHistory,
+    familyHistory: hisRecord.familyHistory,
+    physicalExam: {
+      consciousness: [],
+      orientation: [],
+      perception: [],
+      thinking: [],
+      emotion: [],
+      cognition: [],
+      behavior: [],
+      general: hisRecord.physicalExam.general || '',
+      notes: peNotes,
+      consciousnessNotes: '',
+      orientationNotes: '',
+      perceptionNotes: '',
+      thinkingNotes: '',
+      emotionNotes: '',
+      cognitionNotes: '',
+      behaviorNotes: '',
+      customSpecialtyExams: [],
+    },
+    auxiliaryExam: '',
+    auxiliaryExamScales: [],
+    auxiliaryExamSpecialtyExams: [],
+    diagnoses,
+    preliminaryDiagnoses: diagnoses.map((d) => ({ ...d })),
+    preliminaryImpressions: [],
+    prescriptions: [],
+    treatmentPlan: [],
+    nonDrugTreatment: hisRecord.treatmentOpinion,
+    healthEducation: '',
+    doctorName: hisRecord.doctorName || '',
+    signatureHidden: [],
+    createdAt: existing?.createdAt || Date.now(),
+    _hisSource: true,
+    _hisStatus: '已完成',
+    _hisRecordId: hisRecord.id,
+  } as ClinicRecord & { _hisSource?: boolean; _hisStatus?: string; _hisRecordId?: string };
+
   saveRecord(record);
   return record;
 }
 
-export function updateRecordId(oldId: string, newId: string): void {
-  const records = getAllRecords();
-  const idx = records.findIndex((r: ClinicRecord) => r.id === oldId);
-  if (idx >= 0) {
-    records[idx] = { ...records[idx], id: newId };
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
-    } catch (e) {
-      logger.error('更新病历ID失败', String(e));
+const HIS_STORAGE_KEY = 'his_outpatient_records';
+const HIS_SYNCED_IDS_KEY = 'his_outpatient_synced_ids_to_clinic';
+
+/**
+ * 将 HIS 本地门诊病历（his_outpatient_records）增量同步到 LEKE clinic_records
+ * 每次加载列表时调用，仅同步尚未同步过的新增记录，确保 HIS 的全部病历在 LEKE 门诊列表可见。
+ * 用已同步 ID 集合做去重，而非一次性标记位，支持持续增量。
+ * @returns 本次同步的记录数量
+ */
+export function syncHisOutpatientToClinicRecords(): number {
+  try {
+    // 读取已同步的 HIS 记录 ID 集合
+    const syncedRaw = localStorage.getItem(HIS_SYNCED_IDS_KEY);
+    const syncedIds = new Set<string>(syncedRaw ? JSON.parse(syncedRaw) : []);
+
+    const raw = localStorage.getItem(HIS_STORAGE_KEY);
+    if (!raw) {
+      return 0;
     }
+
+    const hisRecords = JSON.parse(raw) as Array<{
+      id: string;
+      patientId: string;
+      patientName: string;
+      gender: string;
+      age: number;
+      department: string;
+      visitNo: string;
+      regNo: string;
+      visitTime: string;
+      chiefComplaint: string;
+      presentIllness: string;
+      pastHistory: {
+        diseaseHistory: string;
+        surgeryHistory: string;
+        transfusionHistory: string;
+        allergyHistory: string;
+      };
+      personalHistory: string;
+      familyHistory: string;
+      physicalExam: {
+        general: string;
+        head: string;
+        neck: string;
+        chest: string;
+        abdomen: string;
+        extremities: string;
+        nervous: string;
+      };
+      diagnosis: string;
+      treatmentOpinion: string;
+      doctorName: string;
+    }>;
+
+    if (!Array.isArray(hisRecords) || hisRecords.length === 0) {
+      return 0;
+    }
+
+    const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    let syncedCount = 0;
+    const newlySynced: string[] = [];
+
+    for (const hr of hisRecords) {
+      // 后端 UUID 记录：已通过 API 出现在 LEKE 列表，跳过避免重复
+      if (UUID_REGEX.test(hr.id)) {
+        syncedIds.add(hr.id);
+        continue;
+      }
+      // 已同步过的跳过
+      if (syncedIds.has(hr.id)) continue;
+      // 已存在则跳过（兼容旧数据）
+      const existingId = `his_${hr.id}`;
+      if (getRecordById(existingId)) {
+        syncedIds.add(hr.id);
+        continue;
+      }
+      try {
+        saveHisOutpatientAsClinicRecord(hr);
+        syncedCount += 1;
+        newlySynced.push(hr.id);
+      } catch (e) {
+        logger.warn('同步 HIS 病历失败', hr.id, e);
+      }
+    }
+
+    // 更新已同步 ID 集合
+    for (const id of newlySynced) {
+      syncedIds.add(id);
+    }
+    localStorage.setItem(HIS_SYNCED_IDS_KEY, JSON.stringify(Array.from(syncedIds)));
+    return syncedCount;
+  } catch (e) {
+    logger.error('同步 HIS 病历到 LEKE 失败', e);
+    return 0;
   }
 }

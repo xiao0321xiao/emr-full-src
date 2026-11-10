@@ -24,7 +24,6 @@ import {
   getChapterList,
   type SurgeryEntry,
   type SurgeryCodeSystem,
-  enrichSurgeryDetails,
 } from '@client/src/data/surgery-loader';
 
 export interface SurgeryPickerProps {
@@ -203,9 +202,7 @@ export function SurgeryPicker({
   );
 
   const handleConfirm = useCallback(() => {
-    const items = Array.from(selected.values())
-      .filter((it) => it.name)
-      .map((it) => enrichSurgeryDetails(it));
+    const items = Array.from(selected.values()).filter((it) => it.name);
     onSelect(items);
     onClose();
   }, [selected, onSelect, onClose]);
@@ -214,7 +211,7 @@ export function SurgeryPicker({
     (item: SurgeryEntry) => {
       if (mode === 'single') {
         // 单选模式：点击即确认
-        onSelect([enrichSurgeryDetails(item)]);
+        onSelect([item]);
         onClose();
       } else {
         handleToggleItem(item);

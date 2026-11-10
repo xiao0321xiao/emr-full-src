@@ -28,12 +28,10 @@ import {
 import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
 import { exportToCsv } from '@client/src/utils/csv-export';
 import { type SurgeryBillData, type BillDetailItem } from '@client/src/components/SurgeryBillPrint';
-import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
-import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
 import { formatPatientLine } from '@client/src/utils/patient-info';
-import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 
 interface BillingItem {
   id: string;
@@ -467,21 +465,21 @@ export default function BillingPage() {
 
     const demoBill: SurgeryBillData = {
       id: 'BILL_DEMO_001',
-      billNo: '',
-      patient: '',
-      gender: '',
-      age: 0,
-      dept: '',
-      bedNo: '',
-      patientNo: '',
-      surgeryName: '',
-      surgeryDate: new Date().toISOString().slice(0, 10),
+      billNo: 'SF20251115001',
+      patient: '张大山',
+      gender: '男',
+      age: 56,
+      dept: '普通外科',
+      bedNo: '03-15',
+      patientNo: 'ZY20251115001',
+      surgeryName: '腹腔镜胆囊切除术',
+      surgeryDate: '2025-11-15',
       surgeryLevel: demoLevel,
       anesthesiaType: demoAnesthesia,
       items: demoItems,
       total: Number(demoTotal.toFixed(2)),
       status: 'pending',
-      cashier: '',
+      cashier: '系统演示',
       createdAt: new Date().toISOString(),
     };
 
@@ -762,18 +760,19 @@ export default function BillingPage() {
   };
 
   const { hospitalName, hospitalEnName } = useHospitalName();
-
+  const HOSPITAL_NAME = '奶龙国第一人民医院';
+  const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
 
   const escapeHtml = (str: string): string => {
     return str.replace(/</g, '&lt;').replace(/>/g, '&gt;');
   };
 
   const buildPrintHtml = (bill: SurgeryBillData): string => {
-    const hName = hospitalName || HOSPITAL_CN_NAME;
-    const hEn = hospitalEnName || HOSPITAL_EN_NAME;
+    const hName = hospitalName || HOSPITAL_NAME;
+    const hEn = hospitalEnName || HOSPITAL_EN;
     const emblemUrl = typeof window !== 'undefined'
-      ? new URL(hospitalEmblem, window.location.href).href
-      : hospitalEmblem;
+      ? new URL(nailongEmblem, window.location.href).href
+      : nailongEmblem;
     const sigUrl = bill.cashier
       ? getSignatureByName(bill.cashier, 'doctor')
       : '';
@@ -799,12 +798,16 @@ export default function BillingPage() {
 <html><head><meta charset="utf-8">
 <title>手术费用清单 - ${escapeHtml(bill.patient)}</title>
 <style>
-  @page { size: A4 portrait; margin: 0; }
+  @page { size: A4 portrait; margin: 15mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 13px; line-height: 1.7; color: #000; margin: 0; padding: 0; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
   img { max-width: 100%; }
-  ${PRINT_HEADER_CSS}
+  .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 10px; margin-bottom: 14px; border-bottom: 2px solid #334155; }
+  .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
+  .print-logo { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
+  .print-hospital-name { font-size: 24px; font-weight: bold; color: #1a365d; line-height: 1.2; }
+  .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.22em; margin-top: 2px; font-family: Georgia, serif; }
   .print-patient-info { text-align: right; font-size: 12px; color: #334155; line-height: 1.8; }
   .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 8px 0 18px 0; letter-spacing: 0.3em; }
   .bill-no { text-align: right; font-size: 12px; color: #475569; margin-top: -12px; margin-bottom: 10px; }
@@ -817,27 +820,25 @@ export default function BillingPage() {
   .total-row td { font-weight: bold; background: #f1f5f9; }
   .signature-block { margin-top: 30px; display: flex; justify-content: space-between; gap: 20px; page-break-inside: avoid; break-inside: avoid; }
   .signature-col { flex: 1; min-width: 0; }
-  .signature-line-wrap { display: flex; align-items: baseline; gap: 10px; }
+  .signature-line-wrap { display: flex; align-items: baseline; gap: 6px; }
   .signature-label { font-size: 13px; white-space: nowrap; flex-shrink: 0; }
-  .signature-line { flex: 1; display: inline-block; min-height: 38px; position: relative; overflow: visible; }
+  .signature-line { flex: 1; border-bottom: 1px solid #000; display: inline-block; min-height: 38px; position: relative; overflow: visible; }
   .signature-img { position: absolute; bottom: 2px; left: 8px; max-width: 100%; max-height: 36px; width: auto; height: auto; object-fit: contain; opacity: 0.85; }
 </style></head><body>
-  ${buildPrintHeaderHtml({
-    emblemUrl,
-    hospitalName: hName,
-    hospitalEn: hEn,
-    title: '手 术 费 用 清 单',
-    emblemSize: 48,
-    cnFontSize: 24,
-    enFontSize: 10,
-    titleFontSize: 22,
-    titleLetterSpacing: '0.3em',
-    hospitalBlockWidth: 270,
-    rightContentHtml: `<div class="print-patient-info"><div>姓名：${escapeHtml(bill.patient)} &nbsp; 性别：${escapeHtml(bill.gender)} &nbsp; 年龄：${bill.age || ''}岁</div><div>${formatPatientLine({ department: bill.dept, bedNo: bill.bedNo, patientNo: bill.patientNo })}</div></div>`,
-    showDivider: true,
-    titleMarginTop: 8,
-    titleMarginBottom: 18,
-  })}
+  <div class="print-header">
+    <div class="print-logo-wrap">
+      <img src="${emblemUrl}" class="print-logo" alt="院徽" />
+      <div>
+        <div class="print-hospital-name">${escapeHtml(hName)}</div>
+        <div class="print-hospital-en">${escapeHtml(hEn)}</div>
+      </div>
+    </div>
+    <div class="print-patient-info">
+      <div>姓名：${escapeHtml(bill.patient)} &nbsp; 性别：${escapeHtml(bill.gender)} &nbsp; 年龄：${bill.age || ''}岁</div>
+      <div>${formatPatientLine({ department: bill.dept, bedNo: bill.bedNo, patientNo: bill.patientNo })}</div>
+    </div>
+  </div>
+  <h1 class="print-title">手 术 费 用 清 单</h1>
   <div class="bill-no">单据号：${escapeHtml(bill.billNo || '')} &nbsp;&nbsp; 状态：${statusText}</div>
 
   <table class="info-table">
@@ -901,7 +902,7 @@ export default function BillingPage() {
         </span>
       </div>
       <div style="font-size:11px;color:#64748b;text-align:right;margin-top:4px;">
-        日　　期：${bill.createdAt ? bill.createdAt.slice(0, 10) : new Date().toLocaleDateString('zh-CN')}
+        日期：${bill.createdAt ? bill.createdAt.slice(0, 10) : new Date().toLocaleDateString('zh-CN')}
       </div>
     </div>
   </div>

@@ -1,3 +1,0 @@
-{"cases":[
-  {"id":1,"priority":"p0","description":"打开首页，检查页面是否挂载、控制台是否有错误","identity":{"mode":"auth"}}
-]}

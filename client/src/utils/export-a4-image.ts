@@ -1,12 +1,11 @@
 import { toPng } from 'html-to-image';
 import { logger } from '@lark-apaas/client-toolkit/logger';
-import { toast } from 'sonner';
 
 const PAGE_WIDTH_MM = 210;
 const PAGE_HEIGHT_MM = 297;
-const PAGE_PADDING_TOP_MM = 20;
-const PAGE_PADDING_BOTTOM_MM = 20;
-const PAGE_PADDING_SIDE_MM = 20;
+const PAGE_PADDING_TOP_MM = 17;
+const PAGE_PADDING_BOTTOM_MM = 15;
+const PAGE_PADDING_SIDE_MM = 18;
 
 const preloadImagesToDataUrl = async (root: HTMLElement): Promise<void> => {
   const imgs = root.querySelectorAll('img');
@@ -18,77 +17,30 @@ const preloadImagesToDataUrl = async (root: HTMLElement): Promise<void> => {
     img.decoding = 'sync';
     promises.push(
       new Promise<void>((resolve) => {
-        const convertViaCanvas = () => {
-          const loader = new Image();
-          loader.crossOrigin = 'anonymous';
-          loader.onload = () => {
-            try {
-              const canvas = document.createElement('canvas');
-              canvas.width = loader.naturalWidth;
-              canvas.height = loader.naturalHeight;
-              const ctx = canvas.getContext('2d');
-              if (ctx && canvas.width > 0 && canvas.height > 0) {
-                ctx.drawImage(loader, 0, 0);
-                const dataUrl = canvas.toDataURL('image/png');
-                img.src = dataUrl;
-                if (img.srcset) img.srcset = '';
-              }
-            } catch (e: unknown) {
-              logger.warn('图片 canvas 转 base64 失败，尝试 fetch 方式', e);
-              convertViaFetch();
-              return;
+        const loader = new Image();
+        loader.crossOrigin = 'anonymous';
+        loader.onload = () => {
+          try {
+            const canvas = document.createElement('canvas');
+            canvas.width = loader.naturalWidth;
+            canvas.height = loader.naturalHeight;
+            const ctx = canvas.getContext('2d');
+            if (ctx && canvas.width > 0 && canvas.height > 0) {
+              ctx.drawImage(loader, 0, 0);
+              const dataUrl = canvas.toDataURL('image/png');
+              img.src = dataUrl;
+              if (img.srcset) img.srcset = '';
             }
-            resolve();
-          };
-          loader.onerror = () => {
-            logger.warn('图片 CORS 加载失败，尝试 fetch 方式', originalSrc);
-            convertViaFetch();
-          };
-          loader.src = originalSrc;
+          } catch (_e) {
+            img.src = originalSrc;
+          }
+          resolve();
         };
-
-        const convertViaFetch = () => {
-          fetch(originalSrc, { credentials: 'include' })
-            .then((res) => {
-              if (!res.ok) throw new Error(`HTTP ${res.status}`);
-              return res.blob();
-            })
-            .then((blob) => {
-              const reader = new FileReader();
-              reader.onload = () => {
-                const dataUrl = reader.result as string;
-                if (dataUrl && dataUrl.startsWith('data:')) {
-                  img.src = dataUrl;
-                  if (img.srcset) img.srcset = '';
-                } else {
-                  replaceWithPlaceholder();
-                }
-                resolve();
-              };
-              reader.onerror = () => {
-                replaceWithPlaceholder();
-                resolve();
-              };
-              reader.readAsDataURL(blob);
-            })
-            .catch((e: unknown) => {
-              logger.warn('图片 fetch 也失败', originalSrc, e);
-              replaceWithPlaceholder();
-              resolve();
-            });
+        loader.onerror = () => {
+          img.src = originalSrc;
+          resolve();
         };
-
-        const replaceWithPlaceholder = () => {
-          // 替换为 1x1 透明 GIF，避免跨域图片污染整个 canvas 导致导出完全失败
-          const w = img.width || 100;
-          const h = img.height || 100;
-          img.src = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
-          img.width = w;
-          img.height = h;
-          if (img.srcset) img.srcset = '';
-        };
-
-        convertViaCanvas();
+        loader.src = originalSrc;
       })
     );
   });
@@ -919,7 +871,7 @@ const buildPage = (
 
 /**
  * 移除内容极少的空白尾页
- * 如果最后一页内容区高度 < 24px（约一行行高）或没有实质内容，就移除掉。
+ * 如果最后一页内容区高度 < 30px 或没有实质内容，就移除掉。
  * （内容区 = 去掉 padding 的实际内容高度）
  */
 const removeNearEmptyLastPage = (pages: HTMLElement[]): HTMLElement[] => {
@@ -949,8 +901,8 @@ const removeNearEmptyLastPage = (pages: HTMLElement[]): HTMLElement[] => {
     measureContainer.parentNode.removeChild(measureContainer);
   }
 
-  // 空白阈值：内容高度 < 24px 视为接近空白（约一行行高，与 PagedA4Container MIN_CONTENT_LINE_PX 对齐）
-  if (contentHeight < 24) {
+  // 空白阈值：内容高度 < 30px 视为接近空白（可能只有 margin 或空行）
+  if (contentHeight < 30) {
     return pages.slice(0, -1);
   }
 
@@ -971,28 +923,7 @@ const removeNearEmptyLastPage = (pages: HTMLElement[]): HTMLElement[] => {
  * @param pageHeightPx 页总高度（px）
  * @returns 分页后的 HTMLElement[]，每页一个独立 DOM
  */
-export const addPageFooters = (pages: HTMLElement[]): void => {
-  const total = pages.length;
-  if (total <= 1) return;
-  pages.forEach((page, idx) => {
-    const footer = document.createElement('div');
-    footer.style.cssText = [
-      'position: absolute',
-      'left: 0',
-      'right: 0',
-      'bottom: 10mm',
-      'text-align: center',
-      'font-size: 10pt',
-      'color: #666',
-      'font-family: SimSun, serif',
-      'pointer-events: none',
-    ].join(';');
-    footer.textContent = `第 ${idx + 1} 页 / 共 ${total} 页`;
-    page.appendChild(footer);
-  });
-};
-
-export const paginateByLines = (
+const paginateByLines = (
   sourceNode: HTMLElement,
   paddingTopPx: number,
   paddingBottomPx: number,
@@ -1084,9 +1015,7 @@ export const paginateByLines = (
       measureWrap.parentNode.removeChild(measureWrap);
     }
 
-    const singlePage = [page];
-    addPageFooters(singlePage);
-    return singlePage;
+    return [page];
   }
 
   // Step 1: 从源节点提取所有分页单元（基于克隆，不修改源节点）
@@ -1120,16 +1049,15 @@ export const paginateByLines = (
     pages.push(page);
   }
 
-  const resultPages = removeNearEmptyLastPage(pages);
-  addPageFooters(resultPages);
-  return resultPages;
+  // Step 5: 移除空白尾页
+  return removeNearEmptyLastPage(pages);
 };
 
-export async function exportA4PagedCanvases(
+export async function exportA4PagedImages(
   node: HTMLElement,
   options: ExportA4ImageOptions = {},
-): Promise<HTMLCanvasElement[]> {
-  const { onProgress } = options;
+): Promise<void> {
+  const { fileName = '导出图片', onProgress } = options;
 
   const parentNode = node.parentNode;
   const nextSibling = node.nextSibling;
@@ -1137,9 +1065,14 @@ export async function exportA4PagedCanvases(
 
   const overlay = document.createElement('div');
   overlay.style.cssText = 'position:fixed;inset:0;background:#fff;z-index:99999;display:flex;align-items:flex-start;justify-content:center;overflow:auto;';
+  const loadingText = document.createElement('div');
+  loadingText.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);font-size:14px;color:#4a5568;z-index:100000;';
+  loadingText.textContent = '正在生成图片...';
   document.body.appendChild(overlay);
+  document.body.appendChild(loadingText);
 
   const setProgress = (text: string): void => {
+    loadingText.textContent = text;
     if (onProgress) onProgress(text);
   };
 
@@ -1157,11 +1090,13 @@ export async function exportA4PagedCanvases(
       node.removeAttribute('style');
     }
     if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+    if (loadingText.parentNode) loadingText.parentNode.removeChild(loadingText);
   };
 
   try {
     overlay.appendChild(node);
 
+    // 统一设置 A4 宽度 + 强制可见
     node.style.setProperty('display', 'block', 'important');
     node.style.setProperty('position', 'relative', 'important');
     node.style.setProperty('visibility', 'visible', 'important');
@@ -1180,17 +1115,14 @@ export async function exportA4PagedCanvases(
     node.style.setProperty('margin', '0', 'important');
     node.style.setProperty('max-width', 'none', 'important');
 
-    const hasNoExportPadding =
-      node.hasAttribute('data-no-export-padding') ||
-      node.classList.contains('a4-paper') ||
-      node.classList.contains('paper-page');
-    if (!hasNoExportPadding) {
-      node.style.setProperty(
-        'padding',
-        `${PAGE_PADDING_TOP_MM}mm ${PAGE_PADDING_SIDE_MM}mm ${PAGE_PADDING_BOTTOM_MM}mm ${PAGE_PADDING_SIDE_MM}mm`,
-        'important',
-      );
-    }
+    // 统一页边距
+    // 对于带 data-no-export-padding 的节点（手术记录/住院证等），
+    // 也使用统一的标准页边距，保证所有导出文档页边距一致。
+    node.style.setProperty(
+      'padding',
+      `${PAGE_PADDING_TOP_MM}mm ${PAGE_PADDING_SIDE_MM}mm ${PAGE_PADDING_BOTTOM_MM}mm ${PAGE_PADDING_SIDE_MM}mm`,
+      'important',
+    );
 
     if (typeof document !== 'undefined' && document.fonts) {
       try {
@@ -1233,15 +1165,19 @@ export async function exportA4PagedCanvases(
       },
     };
 
+    // 读取实际的 padding 值（px）
     const cs = getComputedStyle(node);
     const paddingTopPx = parseFloat(cs.paddingTop);
     const paddingBottomPx = parseFloat(cs.paddingBottom);
     const paddingSidePx = parseFloat(cs.paddingLeft);
 
+    // A4 比例下的总页高
     const pageHeightPx = width * (PAGE_HEIGHT_MM / PAGE_WIDTH_MM);
 
     setProgress('正在排版分页...');
 
+    // 按行分页：将内容拆成最小不可分割单元（文本行/标题/表格行等），
+    // 逐单元累积高度填页，单元间断页，绝不劈行劈字
     const pages = paginateByLines(
       node,
       paddingTopPx,
@@ -1254,6 +1190,7 @@ export async function exportA4PagedCanvases(
       throw new Error('排版后无内容可导出');
     }
 
+    // 把所有页面放进离屏容器（设置 A4 高度，保证比例一致）
     const pageStage = document.createElement('div');
     pageStage.style.cssText = 'position:fixed;left:-99999px;top:0;display:flex;flex-direction:column;gap:20px;background:#fff;';
     for (const page of pages) {
@@ -1265,89 +1202,27 @@ export async function exportA4PagedCanvases(
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
     const totalPages = pages.length;
-    const canvases: HTMLCanvasElement[] = [];
 
     for (let pageIdx = 0; pageIdx < totalPages; pageIdx += 1) {
       setProgress(`正在生成第 ${pageIdx + 1} / ${totalPages} 页...`);
 
       const pageDataUrl = await renderPageToPng(pages[pageIdx], pngOptions);
 
-      // 把 dataURL 转成 canvas
-      const canvas = document.createElement('canvas');
-      const img = new Image();
-      await new Promise<void>((resolve, reject) => {
-        img.onload = () => resolve();
-        img.onerror = () => reject(new Error('图片加载失败'));
-        img.src = pageDataUrl;
-      });
-      canvas.width = img.width;
-      canvas.height = img.height;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) throw new Error('无法获取 canvas 2d context');
-      ctx.drawImage(img, 0, 0);
-      canvases.push(canvas);
+      const pageNum = pageIdx + 1;
+      const pageFileName = totalPages > 1
+        ? `${fileName}_第${pageNum}页.png`
+        : `${fileName}.png`;
+      downloadDataUrl(pageDataUrl, pageFileName);
 
       if (pageIdx < totalPages - 1) {
         await new Promise<void>((resolve) => setTimeout(resolve, 100));
       }
     }
 
-    return canvases;
+    setProgress('导出完成');
+    await new Promise<void>((resolve) => setTimeout(resolve, 300));
   } finally {
     restore();
-  }
-}
-
-export async function exportA4PagedImages(
-  node: HTMLElement,
-  options: ExportA4ImageOptions = {},
-): Promise<void> {
-  const { fileName = '导出图片', onProgress } = options;
-
-  try {
-    const canvases = await exportA4PagedCanvases(node, { onProgress });
-    const totalPages = canvases.length;
-    let successCount = 0;
-    let failCount = 0;
-    let lastError = '';
-
-    for (let pageIdx = 0; pageIdx < totalPages; pageIdx += 1) {
-      try {
-        const canvas = canvases[pageIdx];
-        const pageDataUrl = canvas.toDataURL('image/png');
-        if (!pageDataUrl || pageDataUrl.length < 1000) {
-          throw new Error('导出图片数据为空或过小');
-        }
-        const pageNum = pageIdx + 1;
-        const pageFileName = totalPages > 1
-          ? `${fileName}_第${pageNum}页.png`
-          : `${fileName}.png`;
-        downloadDataUrl(pageDataUrl, pageFileName);
-        successCount += 1;
-      } catch (pageErr: unknown) {
-        const msg = pageErr instanceof Error ? pageErr.message : String(pageErr);
-        logger.error(`导出第 ${pageIdx + 1} 页失败: ${msg}`, pageErr);
-        failCount += 1;
-        lastError = msg;
-      }
-    }
-
-    if (successCount === 0) {
-      toast.error(`导出失败：${lastError || '未知错误'}`);
-      throw new Error(lastError || '导出图片全部失败');
-    } else if (failCount > 0) {
-      toast.success(
-        `导出成功 ${successCount} 张，失败 ${failCount} 张${lastError ? `：${lastError}` : ''}`,
-      );
-    } else {
-      toast.success(`导出图片成功（共 ${totalPages} 页）`);
-    }
-    await new Promise<void>((resolve) => setTimeout(resolve, 300));
-  } catch (err: unknown) {
-    logger.error('导出图片失败', err);
-    const msg = err instanceof Error ? err.message : String(err);
-    toast.error('导出失败：' + (msg || '未知错误'));
-    throw err;
   }
 }
 
@@ -1358,12 +1233,9 @@ export function exportSelectorAsImage(
   const node = document.querySelector<HTMLElement>(selector);
   if (!node) {
     logger.warn('导出图片：未找到元素', selector);
-    toast.error('导出失败：未找到目标元素');
     return;
   }
   exportA4PagedImages(node, options).catch((err: unknown) => {
     logger.error('导出图片失败', err);
-    const msg = err instanceof Error ? err.message : String(err);
-    toast.error('导出图片失败：' + (msg || '未知错误'));
   });
 }

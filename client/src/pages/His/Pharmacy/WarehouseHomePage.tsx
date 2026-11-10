@@ -13,35 +13,35 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
-import { useThrottledNavigate } from '@client/src/hooks/useThrottledNavigate';
+import { useNavigate } from 'react-router-dom';
 
 const warehouseModules = [
   {
     icon: ArrowDownToLine,
     title: '药品入库',
     desc: '药品采购入库、入库单管理、供应商信息',
-    path: '/his/pharmacy/warehouse/inbound',
+    path: '/hospital/his/pharmacy/drug-inbound',
     color: 'text-blue-600 bg-blue-50',
   },
   {
     icon: ArrowUpFromLine,
     title: '药品出库',
     desc: '科室领药、出库单管理、出库统计',
-    path: '/his/pharmacy/warehouse/outbound',
+    path: '/hospital/his/pharmacy/drug-outbound',
     color: 'text-green-600 bg-green-50',
   },
   {
     icon: ClipboardList,
     title: '库存盘点',
     desc: '定期盘点、盘盈盘亏、库存调整',
-    path: '/his/pharmacy/inventory',
+    path: '/hospital/his/pharmacy/inventory',
     color: 'text-purple-600 bg-purple-50',
   },
   {
     icon: Pill,
     title: '药品目录',
     desc: '药品基础信息维护、规格价格管理',
-    path: '/his/basic/drug-dict',
+    path: '/hospital/his/basic-data/drug-dict',
     color: 'text-amber-600 bg-amber-50',
   },
 ];
@@ -60,7 +60,7 @@ const warehouseStats = [
 ];
 
 export default function WarehouseHomePage() {
-  const navigate = useThrottledNavigate(300);
+  const navigate = useNavigate();
 
   return (
     <div className="space-y-4">
@@ -133,7 +133,7 @@ export default function WarehouseHomePage() {
             <AlertTriangle className="w-4 h-4 text-amber-500" />
             低库存预警
           </CardTitle>
-          <Button variant="ghost" size="sm" onClick={() => navigate('/his/pharmacy/inventory')}>
+          <Button variant="ghost" size="sm" onClick={() => navigate('/hospital/his/pharmacy/inventory')}>
             查看全部
             <ChevronRight className="w-4 h-4 ml-1" />
           </Button>
@@ -165,15 +165,15 @@ export default function WarehouseHomePage() {
 
       {/* 快速操作 */}
       <div className="flex flex-wrap gap-2">
-        <Button onClick={() => navigate('/his/pharmacy/warehouse/inbound')}>
+        <Button onClick={() => navigate('/hospital/his/pharmacy/drug-inbound')}>
           <ArrowDownToLine className="w-4 h-4 mr-2" />
           药品入库
         </Button>
-        <Button variant="outline" onClick={() => navigate('/his/pharmacy/warehouse/outbound')}>
+        <Button variant="outline" onClick={() => navigate('/hospital/his/pharmacy/drug-outbound')}>
           <ArrowUpFromLine className="w-4 h-4 mr-2" />
           药品出库
         </Button>
-        <Button variant="outline" onClick={() => navigate('/his/pharmacy/inventory')}>
+        <Button variant="outline" onClick={() => navigate('/hospital/his/pharmacy/inventory')}>
           <ClipboardList className="w-4 h-4 mr-2" />
           库存盘点
         </Button>

@@ -5,7 +5,6 @@ import {
   Building2,
   MapPin,
   FileText,
-  QrCode,
 } from 'lucide-react';
 
 const menuItems = [
@@ -14,12 +13,6 @@ const menuItems = [
     label: '心理文书',
     icon: <FileText size={18} />,
     path: '/hospital/psychology/docs',
-  },
-  {
-    key: 'codes',
-    label: '测评码管理',
-    icon: <QrCode size={18} />,
-    path: '/hospital/psychology/assessment-codes',
   },
 ];
 

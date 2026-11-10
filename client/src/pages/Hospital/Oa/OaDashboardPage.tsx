@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useThrottledNavigate } from '@client/src/hooks/useThrottledNavigate';
 import {
   FileText,
   CheckSquare,
@@ -31,7 +30,6 @@ const quickEntries = [
 
 export default function OaDashboardPage() {
   const navigate = useNavigate();
-  const throttledNavigate = useThrottledNavigate(300);
   const today = new Date();
   const dateStr = `${today.getFullYear()}年${today.getMonth() + 1}月${today.getDate()}日`;
   const weekDay = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'][today.getDay()];
@@ -87,7 +85,7 @@ export default function OaDashboardPage() {
 
   const handleQuickEntryClick = (path: string, label: string) => {
     if (path) {
-      throttledNavigate(path);
+      navigate(path);
     } else {
       toast.info(`${label}功能开发中`);
     }
@@ -188,7 +186,7 @@ export default function OaDashboardPage() {
               <CardTitle className="text-base font-medium">我的待办</CardTitle>
               <button
                 className="text-xs text-blue-600 flex items-center"
-                onClick={() => throttledNavigate('/hospital/oa/approval')}
+                onClick={() => navigate('/hospital/oa/approval')}
               >
                 查看全部 <ChevronRight size={12} />
               </button>
@@ -234,7 +232,7 @@ export default function OaDashboardPage() {
             <CardTitle className="text-base font-medium">最新公告</CardTitle>
             <button
               className="text-xs text-blue-600 flex items-center"
-              onClick={() => throttledNavigate('/hospital/oa/notice')}
+              onClick={() => navigate('/hospital/oa/notice')}
             >
               更多 <ChevronRight size={12} />
             </button>

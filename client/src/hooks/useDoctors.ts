@@ -252,21 +252,10 @@ export function useDoctors(department?: string) {
   const [loading, setLoading] = useState(true);
   const loadedRef = useRef(false);
 
-  const doctors = useMemo(() => {
-    // 按姓名去重：同名只保留一个，优先保留有签名的
-    const seen = new Map<string, Doctor>();
-    const all = [...baseDoctors, ...customDoctors];
-    for (const doc of all) {
-      const existing = seen.get(doc.name);
-      if (!existing) {
-        seen.set(doc.name, doc);
-      } else if (!existing.hasSignature && doc.hasSignature) {
-        // 已有条目无签名、新条目有签名 → 替换为有签名的
-        seen.set(doc.name, doc);
-      }
-    }
-    return Array.from(seen.values());
-  }, [baseDoctors, customDoctors]);
+  const doctors = useMemo(
+    () => [...baseDoctors, ...customDoctors],
+    [baseDoctors, customDoctors],
+  );
 
   const loadDoctors = async () => {
     try {

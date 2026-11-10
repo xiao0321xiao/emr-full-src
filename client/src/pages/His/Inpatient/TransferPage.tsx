@@ -52,26 +52,24 @@ export default function TransferPage() {
 
   useEffect(() => {
     const load = async () => {
-      setLoading(true);
       try {
-        const inpatientRes = await api.his.listInpatients({
-          page: 1,
-          pageSize: 50,
-          status: 'admitted',
-        });
+        setLoading(true);
+        const [inpatientRes, depts] = await Promise.all([
+          api.his.listInpatients({
+            page: 1,
+            pageSize: 50,
+            status: 'admitted',
+          }),
+          api.his.listDepartments(),
+        ]);
         setInpatients(inpatientRes.items);
-      } catch (e: unknown) {
-        logger.error('加载在院患者列表失败', e);
-        setInpatients([]);
-      }
-      try {
-        const depts = await api.his.listDepartments();
         setDepartments(depts);
       } catch (e: unknown) {
-        logger.error('加载科室列表失败', e);
-        setDepartments([]);
+        logger.error('加载数据失败', e);
+        setError('加载数据失败');
+      } finally {
+        setLoading(false);
       }
-      setLoading(false);
     };
     void load();
   }, []);
@@ -116,7 +114,9 @@ export default function TransferPage() {
         });
         const beds: HisBed[] = res.items;
         setTargetBeds(beds);
-        if (!beds.find((b) => b.id === toBedId)) {
+        if (beds.length > 0) {
+          setToBedId(beds[0].id);
+        } else {
           setToBedId('');
         }
       } catch (e: unknown) {
@@ -445,8 +445,8 @@ export default function TransferPage() {
                       department={targetDeptName}
                       items={targetBedItems}
                       onlyEmpty={true}
-                      placeholder={toWard ? '请选择床位' : '请先选择病区'}
-                      disabled={!toWard}
+                      placeholder="请选择床位"
+                      disabled={!toDeptId}
                     />
                   )}
                 </div>

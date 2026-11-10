@@ -5,13 +5,10 @@ import {
   BadRequestException,
   NotFoundException,
   UnauthorizedException,
-  ConflictException,
-  InternalServerErrorException,
-  OnModuleInit,
 } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { eq, desc, and, count, isNull, gte, lt, sql, inArray } from 'drizzle-orm';
-import { randomBytes, pbkdf2Sync } from 'crypto';
+import { randomBytes } from 'crypto';
 import {
   assessments,
   adminSessions,
@@ -46,513 +43,52 @@ import type {
    TaskParticipantAssessmentsResponse,
    TaskParticipantItem,
    TaskParticipantListResponse,
-   AdminUserAccountListResponse,
-   CreateAdminUserRequest,
-   BusinessUserAccountListResponse,
-   CreateBusinessUserRequest,
  } from '@shared/api.interface';
 
 const ADMIN_USERNAME = 'XYH';
 const ADMIN_PASSWORD = '010321';
 const SESSION_TTL_MS = 24 * 60 * 60 * 1000; // 24 小时
 
-const PBKDF2_ITERATIONS = 100000;
-const PBKDF2_KEY_LEN = 64;
-const PBKDF2_DIGEST = 'sha256';
-
-function hashPassword(password: string): string {
-  const salt = randomBytes(16).toString('hex');
-  const hash = pbkdf2Sync(password, salt, PBKDF2_ITERATIONS, PBKDF2_KEY_LEN, PBKDF2_DIGEST).toString('hex');
-  return `pbkdf2$${PBKDF2_ITERATIONS}$${salt}$${hash}`;
-}
-
-function verifyPassword(password: string, storedHash: string): boolean {
-  try {
-    if (!storedHash || typeof storedHash !== 'string') {
-      return false;
-    }
-    const parts = storedHash.split('$');
-    if (parts.length !== 4 || parts[0] !== 'pbkdf2') {
-      return false;
-    }
-    const iterations = parseInt(parts[1], 10);
-    if (Number.isNaN(iterations) || iterations <= 0) {
-      return false;
-    }
-    const salt = parts[2];
-    const expectedHash = parts[3];
-    if (!salt || !expectedHash) {
-      return false;
-    }
-    const actualHash = pbkdf2Sync(password, salt, iterations, PBKDF2_KEY_LEN, PBKDF2_DIGEST).toString('hex');
-    return actualHash === expectedHash;
-  } catch {
-    return false;
-  }
-}
-
-function extractPostgresErrorCode(error: unknown): string | undefined {
-  let current: unknown = error;
-  for (let depth = 0; depth < 4 && current && typeof current === 'object'; depth += 1) {
-    const { code, cause } = current as { code?: unknown; cause?: unknown };
-    if (typeof code === 'string') return code;
-    current = cause;
-  }
-  return undefined;
-}
-
-const DB_QUERY_TIMEOUT_MS = 5000;
-
-function withTimeout<T>(promise: Promise<T>, timeoutMs: number, message: string): Promise<T> {
-  return Promise.race([
-    promise,
-    new Promise<T>((_, reject) => {
-      const timer = setTimeout(() => {
-        clearTimeout(timer);
-        reject(new Error(message));
-      }, timeoutMs);
-    }),
-  ]);
-}
-
 @Injectable()
-export class AdminService implements OnModuleInit {
+export class AdminService {
   private readonly logger = new Logger(AdminService.name);
 
   constructor(@Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase) {}
 
-  async onModuleInit(): Promise<void> {
-    try {
-      const existing = await this.db
-        .select({ id: appUsers.id })
-        .from(appUsers)
-        .where(and(
-          eq(appUsers.username, ADMIN_USERNAME),
-          sql`${appUsers.role} @> ARRAY['admin']::text[]`,
-        ))
-        .limit(1);
-
-      if (existing.length > 0) {
-        return;
-      }
-
-      const passwordHash = hashPassword(ADMIN_PASSWORD);
-      await this.db.insert(appUsers).values({
-        username: ADMIN_USERNAME,
-        passwordHash,
-        realName: '系统管理员',
-        role: ['admin'],
-        isActive: true,
-      });
-      this.logger.log(`已创建初始管理员账号: ${ADMIN_USERNAME}`);
-    } catch (err: unknown) {
-      this.logger.warn('初始化管理员账号失败', err instanceof Error ? err.message : String(err));
-    }
-  }
-
   async login(username: string, password: string): Promise<AdminLoginResponse> {
-    try {
-      let dbUser: typeof appUsers.$inferSelect | undefined;
-      try {
-        const rows = await withTimeout(
-          this.db
-            .select()
-            .from(appUsers)
-            .where(and(
-              eq(appUsers.username, username),
-              eq(appUsers.isActive, true),
-              sql`${appUsers.role} @> ARRAY['admin']::text[]`,
-            ))
-            .limit(1),
-          DB_QUERY_TIMEOUT_MS,
-          '查询管理员账号超时',
-        );
-        dbUser = rows[0];
-      } catch (err: unknown) {
-        this.logger.error('登录-查询管理员账号失败', err instanceof Error ? err.stack : String(err));
-        throw new InternalServerErrorException('登录服务暂时不可用，请稍后重试');
-      }
-
-      if (dbUser) {
-        if (!dbUser.passwordHash) {
-          throw new UnauthorizedException('用户名或密码错误');
-        }
-        if (!verifyPassword(password, dbUser.passwordHash)) {
-          throw new UnauthorizedException('用户名或密码错误');
-        }
-      } else {
-        if (username !== ADMIN_USERNAME || password !== ADMIN_PASSWORD) {
-          throw new UnauthorizedException('用户名或密码错误');
-        }
-      }
-
-      const token = this.generateToken();
-      const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
-
-      try {
-        await withTimeout(
-          this.db.insert(adminSessions).values({
-            sessionToken: token,
-            adminUsername: username,
-            expiresAt,
-          }),
-          DB_QUERY_TIMEOUT_MS,
-          '写入登录会话超时',
-        );
-      } catch (err: unknown) {
-        const pgCode = extractPostgresErrorCode(err);
-        if (pgCode === '23505') {
-          this.logger.warn('登录-session_token 冲突，重试生成新 token');
-          const retryToken = this.generateToken();
-          const retryExpiresAt = new Date(Date.now() + SESSION_TTL_MS);
-          try {
-            await withTimeout(
-              this.db.insert(adminSessions).values({
-                sessionToken: retryToken,
-                adminUsername: username,
-                expiresAt: retryExpiresAt,
-              }),
-              DB_QUERY_TIMEOUT_MS,
-              '重试写入登录会话超时',
-            );
-          } catch (retryErr: unknown) {
-            this.logger.error('登录-重试写入会话失败', retryErr instanceof Error ? retryErr.stack : String(retryErr));
-            throw new InternalServerErrorException('登录服务暂时不可用，请稍后重试');
-          }
-          this.logger.log(`管理员登录成功: ${username}`);
-          return { token: retryToken, username };
-        }
-        this.logger.error('登录-写入会话失败', err instanceof Error ? err.stack : String(err));
-        throw new InternalServerErrorException('登录服务暂时不可用，请稍后重试');
-      }
-
-      this.logger.log(`管理员登录成功: ${username}`);
-      return { token, username };
-    } catch (err: unknown) {
-      if (err instanceof UnauthorizedException) {
-        throw err;
-      }
-      if (err instanceof InternalServerErrorException) {
-        throw err;
-      }
-      this.logger.error('登录-未知异常', err instanceof Error ? err.stack : String(err));
-      throw new InternalServerErrorException('登录服务暂时不可用，请稍后重试');
+    if (username !== ADMIN_USERNAME || password !== ADMIN_PASSWORD) {
+      throw new UnauthorizedException('用户名或密码错误');
     }
+
+    const token = this.generateToken();
+    const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
+
+    await this.db.insert(adminSessions).values({
+      sessionToken: token,
+      adminUsername: username,
+      expiresAt,
+    });
+
+    this.logger.log(`管理员登录成功: ${username}`);
+    return { token, username };
   }
 
   async verifyToken(token: string): Promise<boolean> {
-    try {
-      const rows = await withTimeout(
-        this.db
-          .select()
-          .from(adminSessions)
-          .where(eq(adminSessions.sessionToken, token))
-          .limit(1),
-        DB_QUERY_TIMEOUT_MS,
-        '校验会话超时',
-      );
-      const row = rows[0];
+    const [row] = await this.db
+      .select()
+      .from(adminSessions)
+      .where(eq(adminSessions.sessionToken, token))
+      .limit(1);
 
-      if (!row) {
-        return false;
-      }
-
-      if (row.expiresAt.getTime() < Date.now()) {
-        return false;
-      }
-
-      return true;
-    } catch (err: unknown) {
-      this.logger.error('verifyToken 异常', err instanceof Error ? err.stack : String(err));
+    if (!row) {
       return false;
     }
-  }
 
-  async getAdminUsernameByToken(token: string): Promise<string> {
-    try {
-      const rows = await withTimeout(
-        this.db
-          .select({ adminUsername: adminSessions.adminUsername })
-          .from(adminSessions)
-          .where(eq(adminSessions.sessionToken, token))
-          .limit(1),
-        DB_QUERY_TIMEOUT_MS,
-        '查询管理员用户名超时',
-      );
-      return rows[0]?.adminUsername ?? '';
-    } catch (err: unknown) {
-      this.logger.error('getAdminUsernameByToken 异常', err instanceof Error ? err.stack : String(err));
-      return '';
-    }
-  }
-
-  async listAdminUsers(
-    page: number,
-    pageSize: number,
-  ): Promise<AdminUserAccountListResponse> {
-    const offset = (page - 1) * pageSize;
-
-    const [rows, countResult] = await Promise.all([
-      this.db
-        .select({
-          id: appUsers.id,
-          username: appUsers.username,
-          realName: appUsers.realName,
-          role: appUsers.role,
-          isActive: appUsers.isActive,
-          createdAt: appUsers.createdAt,
-        })
-        .from(appUsers)
-        .where(sql`${appUsers.role} @> ARRAY['admin']::text[]`)
-        .orderBy(desc(appUsers.createdAt))
-        .limit(pageSize)
-        .offset(offset),
-      this.db
-        .select({ count: count() })
-        .from(appUsers)
-        .where(sql`${appUsers.role} @> ARRAY['admin']::text[]`),
-    ]);
-
-    const total = Number(countResult[0]?.count ?? 0);
-
-    return {
-      items: rows.map((row) => ({
-        id: row.id,
-        username: row.username,
-        realName: row.realName ?? undefined,
-        role: row.role ?? [],
-        isActive: row.isActive ?? true,
-        createdAt: row.createdAt.toISOString(),
-      })),
-      total,
-      page,
-      pageSize,
-    };
-  }
-
-  async createAdminUser(dto: CreateAdminUserRequest): Promise<{ id: string }> {
-    if (!dto.username || !dto.password) {
-      throw new BadRequestException('用户名和密码不能为空');
+    if (row.expiresAt.getTime() < Date.now()) {
+      return false;
     }
 
-    const existing = await this.db
-      .select({ id: appUsers.id })
-      .from(appUsers)
-      .where(eq(appUsers.username, dto.username))
-      .limit(1);
-
-    if (existing.length > 0) {
-      throw new ConflictException('用户名已存在');
-    }
-
-    const passwordHash = hashPassword(dto.password);
-    const role = dto.role && dto.role.length > 0 ? dto.role : ['admin'];
-    if (!role.includes('admin')) {
-      role.push('admin');
-    }
-
-    const [inserted] = await this.db
-      .insert(appUsers)
-      .values({
-        username: dto.username,
-        passwordHash,
-        realName: dto.realName,
-        role,
-        isActive: true,
-      })
-      .returning({ id: appUsers.id });
-
-    this.logger.log(`创建管理员账号: ${dto.username}`);
-    return { id: inserted.id };
-  }
-
-  async updateAdminPassword(id: string, newPassword: string): Promise<void> {
-    if (!newPassword || newPassword.length < 6) {
-      throw new BadRequestException('密码长度至少 6 位');
-    }
-
-    const passwordHash = hashPassword(newPassword);
-    const updated = await this.db
-      .update(appUsers)
-      .set({ passwordHash })
-      .where(eq(appUsers.id, id))
-      .returning({ id: appUsers.id });
-
-    if (updated.length === 0) {
-      throw new NotFoundException('管理员账号不存在');
-    }
-
-    this.logger.log(`修改管理员密码: ${id}`);
-  }
-
-  async updateAdminStatus(
-    id: string,
-    isActive: boolean,
-    currentUsername: string,
-  ): Promise<void> {
-    const [target] = await this.db
-      .select({ username: appUsers.username })
-      .from(appUsers)
-      .where(eq(appUsers.id, id))
-      .limit(1);
-
-    if (!target) {
-      throw new NotFoundException('管理员账号不存在');
-    }
-
-    if (target.username === currentUsername && !isActive) {
-      throw new BadRequestException('不能停用当前登录的账号');
-    }
-
-    const updated = await this.db
-      .update(appUsers)
-      .set({ isActive })
-      .where(eq(appUsers.id, id))
-      .returning({ id: appUsers.id });
-
-    if (updated.length === 0) {
-      throw new NotFoundException('管理员账号不存在');
-    }
-
-    this.logger.log(`管理员账号状态更新: ${id} -> ${isActive ? '启用' : '停用'}`);
-  }
-
-  async listBusinessUsers(
-    page: number,
-    pageSize: number,
-    roleFilter?: string,
-  ): Promise<BusinessUserAccountListResponse> {
-    const offset = (page - 1) * pageSize;
-
-    const roleCondition = roleFilter
-      ? sql`${appUsers.role} @> ARRAY[${roleFilter}]::text[]`
-      : sql`NOT (${appUsers.role} @> ARRAY['admin']::text[])`;
-
-    const [rows, countResult] = await Promise.all([
-      this.db
-        .select({
-          id: appUsers.id,
-          username: appUsers.username,
-          realName: appUsers.realName,
-          role: appUsers.role,
-          department: appUsers.departmentId,
-          title: appUsers.title,
-          empNo: appUsers.empNo,
-          isActive: appUsers.isActive,
-          createdAt: appUsers.createdAt,
-        })
-        .from(appUsers)
-        .where(roleCondition)
-        .orderBy(desc(appUsers.createdAt))
-        .limit(pageSize)
-        .offset(offset),
-      this.db
-        .select({ count: count() })
-        .from(appUsers)
-        .where(roleCondition),
-    ]);
-
-    const total = Number(countResult[0]?.count ?? 0);
-
-    return {
-      items: rows.map((row) => ({
-        id: row.id,
-        username: row.username,
-        realName: row.realName ?? undefined,
-        role: row.role ?? [],
-        department: row.department ?? undefined,
-        title: row.title ?? undefined,
-        empNo: row.empNo ?? undefined,
-        isActive: row.isActive ?? true,
-        createdAt: row.createdAt.toISOString(),
-      })),
-      total,
-      page,
-      pageSize,
-    };
-  }
-
-  async createBusinessUser(dto: CreateBusinessUserRequest): Promise<{ id: string }> {
-    if (!dto.username || !dto.password) {
-      throw new BadRequestException('用户名和密码不能为空');
-    }
-    if (!dto.role || dto.role.length === 0) {
-      throw new BadRequestException('请至少指定一个角色');
-    }
-    if (dto.role.includes('admin')) {
-      throw new BadRequestException('业务账号不得包含 admin 角色');
-    }
-
-    const existing = await this.db
-      .select({ id: appUsers.id })
-      .from(appUsers)
-      .where(eq(appUsers.username, dto.username))
-      .limit(1);
-
-    if (existing.length > 0) {
-      throw new ConflictException('用户名已存在');
-    }
-
-    const passwordHash = hashPassword(dto.password);
-
-    const [inserted] = await this.db
-      .insert(appUsers)
-      .values({
-        username: dto.username,
-        passwordHash,
-        realName: dto.realName,
-        role: dto.role,
-        title: dto.title,
-        empNo: dto.empNo,
-        isActive: true,
-      })
-      .returning({ id: appUsers.id });
-
-    this.logger.log(`创建业务账号: ${dto.username}, role=${dto.role.join(',')}`);
-    return { id: inserted.id };
-  }
-
-  async updateBusinessUserPassword(id: string, newPassword: string): Promise<void> {
-    if (!newPassword || newPassword.length < 6) {
-      throw new BadRequestException('密码长度至少 6 位');
-    }
-
-    const passwordHash = hashPassword(newPassword);
-    const updated = await this.db
-      .update(appUsers)
-      .set({ passwordHash })
-      .where(eq(appUsers.id, id))
-      .returning({ id: appUsers.id });
-
-    if (updated.length === 0) {
-      throw new NotFoundException('业务账号不存在');
-    }
-
-    this.logger.log(`修改业务账号密码: ${id}`);
-  }
-
-  async updateBusinessUserStatus(id: string, isActive: boolean): Promise<void> {
-    const [target] = await this.db
-      .select({ username: appUsers.username, role: appUsers.role })
-      .from(appUsers)
-      .where(eq(appUsers.id, id))
-      .limit(1);
-
-    if (!target) {
-      throw new NotFoundException('业务账号不存在');
-    }
-
-    const updated = await this.db
-      .update(appUsers)
-      .set({ isActive })
-      .where(eq(appUsers.id, id))
-      .returning({ id: appUsers.id });
-
-    if (updated.length === 0) {
-      throw new NotFoundException('业务账号不存在');
-    }
-
-    this.logger.log(`业务账号状态更新: ${id} -> ${isActive ? '启用' : '停用'}`);
+    return true;
   }
 
   async listUsers(
@@ -923,190 +459,118 @@ export class AdminService implements OnModuleInit {
   }
 
   async getDashboard(): Promise<AdminDashboardResponse> {
-    try {
-      const now = new Date();
-      const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-      const sevenDaysAgo = new Date(todayStart.getTime() - 6 * 24 * 60 * 60 * 1000);
+    const now = new Date();
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const dayAfter = new Date(todayStart.getTime() + 24 * 60 * 60 * 1000);
+    const sevenDaysAgo = new Date(todayStart.getTime() - 6 * 24 * 60 * 60 * 1000);
 
-      const safeQuery = async <T>(fn: () => Promise<T>, fallback: T, label: string): Promise<T> => {
-        try {
-          return await fn();
-        } catch (err: unknown) {
-          this.logger.error(
-            `看板查询失败 [${label}]: ${err instanceof Error ? err.message : String(err)}`,
-            err instanceof Error ? err.stack : '',
-          );
-          return fallback;
-        }
-      };
+    const [
+      totalUsersRow,
+      todayUsersRow,
+      totalAssessmentsRow,
+      todayAssessmentsRow,
+      anonymousAssessmentsRow,
+      trendRows,
+      scaleRankRows,
+      recentRows,
+    ] = await Promise.all([
+      this.db
+        .select({ count: count() })
+        .from(appUsers),
+      this.db
+        .select({ count: count() })
+        .from(appUsers)
+        .where(gte(appUsers.createdAt, todayStart)),
+      this.db
+        .select({ count: count() })
+        .from(assessments),
+      this.db
+        .select({ count: count() })
+        .from(assessments)
+        .where(gte(assessments.createdAt, todayStart)),
+      this.db
+        .select({ count: count() })
+        .from(assessments)
+        .where(eq(assessments.isAnonymous, true)),
+      this.db
+        .select({
+          date: sql<string>`DATE(${assessments.createdAt})`,
+          count: count(),
+        })
+        .from(assessments)
+        .where(gte(assessments.createdAt, sevenDaysAgo))
+        .groupBy(sql`DATE(${assessments.createdAt})`)
+        .orderBy(sql`DATE(${assessments.createdAt})`),
+      this.db
+        .select({
+          scaleKey: assessments.scaleKey,
+          scaleName: assessments.scaleName,
+          count: count(),
+        })
+        .from(assessments)
+        .groupBy(assessments.scaleKey, assessments.scaleName)
+        .orderBy(({ count: cnt }) => desc(cnt)),
+      this.db
+        .select({
+          id: assessments.id,
+          scaleKey: assessments.scaleKey,
+          scaleName: assessments.scaleName,
+          userName: assessments.userName,
+          isAnonymous: assessments.isAnonymous,
+          resultLevel: assessments.resultLevel,
+          createdAt: assessments.createdAt,
+        })
+        .from(assessments)
+        .orderBy(desc(assessments.createdAt))
+        .limit(10),
+    ]);
 
-      const [
-        totalUsersRow,
-        todayUsersRow,
-        totalAssessmentsRow,
-        todayAssessmentsRow,
-        anonymousAssessmentsRow,
-        trendRows,
-        scaleRankRows,
-        recentRows,
-      ] = await Promise.all([
-        safeQuery(
-          () => this.db.select({ count: count() }).from(appUsers),
-          [],
-          'totalUsers',
-        ),
-        safeQuery(
-          () =>
-            this.db
-              .select({ count: count() })
-              .from(appUsers)
-              .where(gte(appUsers.createdAt, todayStart)),
-          [],
-          'todayNewUsers',
-        ),
-        safeQuery(
-          () => this.db.select({ count: count() }).from(assessments),
-          [],
-          'totalAssessments',
-        ),
-        safeQuery(
-          () =>
-            this.db
-              .select({ count: count() })
-              .from(assessments)
-              .where(gte(assessments.createdAt, todayStart)),
-          [],
-          'todayAssessments',
-        ),
-        safeQuery(
-          () =>
-            this.db
-              .select({ count: count() })
-              .from(assessments)
-              .where(eq(assessments.isAnonymous, true)),
-          [],
-          'anonymousAssessments',
-        ),
-        safeQuery(
-          () =>
-            this.db
-              .select({
-                date: sql<string>`DATE((${assessments.createdAt})::timestamptz)`,
-                count: count(),
-              })
-              .from(assessments)
-              .where(gte(assessments.createdAt, sevenDaysAgo))
-              .groupBy(sql`DATE((${assessments.createdAt})::timestamptz)`)
-              .orderBy(sql`DATE((${assessments.createdAt})::timestamptz)`),
-          [],
-          'trend',
-        ),
-        safeQuery(
-          () =>
-            this.db
-              .select({
-                scaleKey: assessments.scaleKey,
-                scaleName: assessments.scaleName,
-                count: count(),
-              })
-              .from(assessments)
-              .groupBy(assessments.scaleKey, assessments.scaleName)
-              .orderBy(({ count: cnt }) => desc(cnt)),
-          [],
-          'scaleRank',
-        ),
-        safeQuery(
-          () =>
-            this.db
-              .select({
-                id: assessments.id,
-                scaleKey: assessments.scaleKey,
-                scaleName: assessments.scaleName,
-                userName: assessments.userName,
-                isAnonymous: assessments.isAnonymous,
-                resultLevel: assessments.resultLevel,
-                createdAt: assessments.createdAt,
-              })
-              .from(assessments)
-              .orderBy(desc(assessments.createdAt))
-              .limit(10),
-          [],
-          'recentAssessments',
-        ),
-      ]);
+    const stats: AdminDashboardStats = {
+      totalUsers: Number(totalUsersRow[0]?.count ?? 0),
+      todayNewUsers: Number(todayUsersRow[0]?.count ?? 0),
+      totalAssessments: Number(totalAssessmentsRow[0]?.count ?? 0),
+      todayAssessments: Number(todayAssessmentsRow[0]?.count ?? 0),
+      anonymousAssessments: Number(anonymousAssessmentsRow[0]?.count ?? 0),
+    };
 
-      const stats: AdminDashboardStats = {
-        totalUsers: Number(totalUsersRow[0]?.count ?? 0),
-        todayNewUsers: Number(todayUsersRow[0]?.count ?? 0),
-        totalAssessments: Number(totalAssessmentsRow[0]?.count ?? 0),
-        todayAssessments: Number(todayAssessmentsRow[0]?.count ?? 0),
-        anonymousAssessments: Number(anonymousAssessmentsRow[0]?.count ?? 0),
-      };
-
-      const trendMap = new Map<string, number>();
-      for (const r of trendRows) {
-        trendMap.set(r.date, Number(r.count));
-      }
-      const trend: AdminDashboardTrendItem[] = [];
-      for (let i = 0; i < 7; i += 1) {
-        const d = new Date(todayStart.getTime() - (6 - i) * 24 * 60 * 60 * 1000);
-        const dateStr = d.toISOString().split('T')[0];
-        trend.push({ date: dateStr, count: trendMap.get(dateStr) ?? 0 });
-      }
-
-      const scaleRankMap = new Map<string, { scaleKey: string; scaleName: string; count: number }>();
-      for (const r of scaleRankRows) {
-        const existing = scaleRankMap.get(r.scaleKey);
-        if (existing) {
-          existing.count += Number(r.count);
-        } else {
-          scaleRankMap.set(r.scaleKey, {
-            scaleKey: r.scaleKey,
-            scaleName: r.scaleName,
-            count: Number(r.count),
-          });
-        }
-      }
-      const scaleRank: AdminDashboardScaleRankItem[] = Array.from(scaleRankMap.values())
-        .sort((a, b) => b.count - a.count);
-
-      const recentAssessments: AdminDashboardRecentItem[] = recentRows.map((r) => ({
-        id: r.id,
-        scaleKey: r.scaleKey,
-        scaleName: r.scaleName,
-        userName: r.userName,
-        isAnonymous: r.isAnonymous,
-        resultLevel: r.resultLevel ?? '',
-        createdAt: r.createdAt.toISOString(),
-      }));
-
-      return { stats, trend, scaleRank, recentAssessments };
-    } catch (err: unknown) {
-      this.logger.error(
-        `看板接口整体异常: ${err instanceof Error ? err.message : String(err)}`,
-        err instanceof Error ? err.stack : '',
-      );
-      const now = new Date();
-      const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-      const trend: AdminDashboardTrendItem[] = [];
-      for (let i = 0; i < 7; i += 1) {
-        const d = new Date(todayStart.getTime() - (6 - i) * 24 * 60 * 60 * 1000);
-        const dateStr = d.toISOString().split('T')[0];
-        trend.push({ date: dateStr, count: 0 });
-      }
-      return {
-        stats: {
-          totalUsers: 0,
-          todayNewUsers: 0,
-          totalAssessments: 0,
-          todayAssessments: 0,
-          anonymousAssessments: 0,
-        },
-        trend,
-        scaleRank: [],
-        recentAssessments: [],
-      };
+    const trendMap = new Map<string, number>();
+    for (const r of trendRows) {
+      trendMap.set(r.date, Number(r.count));
     }
+    const trend: AdminDashboardTrendItem[] = [];
+    for (let i = 0; i < 7; i += 1) {
+      const d = new Date(todayStart.getTime() - (6 - i) * 24 * 60 * 60 * 1000);
+      const dateStr = d.toISOString().split('T')[0];
+      trend.push({ date: dateStr, count: trendMap.get(dateStr) ?? 0 });
+    }
+
+    const scaleRankMap = new Map<string, { scaleKey: string; scaleName: string; count: number }>();
+    for (const r of scaleRankRows) {
+      const existing = scaleRankMap.get(r.scaleKey);
+      if (existing) {
+        existing.count += Number(r.count);
+      } else {
+        scaleRankMap.set(r.scaleKey, {
+          scaleKey: r.scaleKey,
+          scaleName: r.scaleName,
+          count: Number(r.count),
+        });
+      }
+    }
+    const scaleRank: AdminDashboardScaleRankItem[] = Array.from(scaleRankMap.values())
+      .sort((a, b) => b.count - a.count);
+
+    const recentAssessments: AdminDashboardRecentItem[] = recentRows.map((r) => ({
+      id: r.id,
+      scaleKey: r.scaleKey,
+      scaleName: r.scaleName,
+      userName: r.userName,
+      isAnonymous: r.isAnonymous,
+      resultLevel: r.resultLevel ?? '',
+      createdAt: r.createdAt.toISOString(),
+    }));
+
+    return { stats, trend, scaleRank, recentAssessments };
   }
 
   // ===== Assessment Tasks =====

@@ -127,23 +127,22 @@ export default function DoctorSelect({
         </Button>
       </PopoverTrigger>
       <PopoverContent
-        className="w-[320px] p-0 flex flex-col overflow-hidden"
+        className="w-[320px] p-2"
         align="start"
         side="bottom"
         sideOffset={4}
-        style={{ maxHeight: 'min(var(--radix-popover-content-available-height, 400px), 400px)' }}
       >
-        <div className="relative p-2 flex-shrink-0 border-b border-slate-100">
-          <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+        <div className="relative mb-2">
+          <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
           <Input
             ref={inputRef}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="输入医生姓名或科室搜索"
-            className="pl-8 h-8 text-sm"
+            className="pl-8"
           />
         </div>
-        <div className="overflow-y-auto overflow-x-hidden flex-1 min-h-0 p-1">
+        <div className="max-h-[360px] overflow-y-auto">
           {loading ? (
             <div className="py-8 text-center text-sm text-slate-400">
               加载中...
@@ -156,9 +155,9 @@ export default function DoctorSelect({
             filteredDoctors.map((doctor) => (
               <div
                 key={doctor.id}
-                  className={cn(
-                  'px-2 py-2 rounded-md cursor-pointer hover:bg-slate-100 transition-colors',
-                   selectedDoctor?.id === doctor.id && 'bg-blue-50',
+                className={cn(
+                  'px-3 py-2 rounded-md cursor-pointer hover:bg-slate-100 transition-colors',
+                  selectedDoctor?.id === doctor.id && 'bg-blue-50',
                 )}
                 onClick={() => handleSelect(doctor)}
               >

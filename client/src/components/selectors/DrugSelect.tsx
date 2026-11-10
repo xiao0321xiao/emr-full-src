@@ -33,7 +33,6 @@ import {
   searchDrugSpecs,
   findDrugSpecsByGenericName,
   formatDrugDisplayName,
-  dedupDrugSpecs,
   type DrugSpecItem,
 } from '@client/src/data/drugs';
 import { listDrugInventory } from '@client/src/api/his';
@@ -252,7 +251,7 @@ export function DrugSelect(props: DrugSelectProps) {
       baseResults = searchDrugSpecs(trimmed);
     }
     const customResults = searchCustomDrugs(trimmed);
-    // 库内在前，自定义在后，先按 id 去重，再按 通用名+规格+厂家 去重
+    // 库内在前，自定义在后，去重（按 id）
     const seen = new Set<string>();
     const merged: DrugSpecItem[] = [];
     for (const d of [...baseResults, ...customResults]) {
@@ -261,7 +260,7 @@ export function DrugSelect(props: DrugSelectProps) {
         merged.push(d);
       }
     }
-    return dedupDrugSpecs(merged);
+    return merged;
   };
 
   // 医保库搜索（返回 NhsaDrugItem[]，保留完整字段）
@@ -348,32 +347,6 @@ export function DrugSelect(props: DrugSelectProps) {
 
   const handleFocus = () => {
     setOpen(true);
-    // 聚焦时如果没有 keyword 但已有选中值，预填显示文本方便直接编辑
-    if (!keyword && !multiple) {
-      const val = (props as DrugSelectSingleProps).value;
-      if (val) {
-        // 从搜索结果或已有数据中回显
-        const found = results.find((d) => d.id === val);
-        if (found) {
-          const display = formatDrugDisplayName(found);
-          setKeyword(display);
-          handleSearch(display);
-          return;
-        }
-        // 自定义值：直接显示值本身
-        if (val.startsWith('custom_')) {
-          // 尝试从自定义药品库查找
-          const customs = loadCustomDrugs();
-          const custom = customs.find((d) => d.id === val);
-          if (custom) {
-            const display = formatDrugDisplayName(custom);
-            setKeyword(display);
-            handleSearch(display);
-            return;
-          }
-        }
-      }
-    }
     if (keyword) {
       handleSearch(keyword);
     } else {
@@ -616,65 +589,6 @@ export function DrugSelect(props: DrugSelectProps) {
     }
   };
 
-  // 单选失焦时：如果输入的文本不匹配任何药品，且 allowCustom，快速创建一个最简自定义药品
-  const handleBlurQuickCustom = () => {
-    if (multiple) return;
-    if (!allowCustom) return;
-    const kw = keyword.trim();
-    if (!kw) return;
-    // 检查是否匹配现有结果
-    const exactMatch = mergedResults.find(
-      (d) => d.genericName.toLowerCase() === kw.toLowerCase() ||
-        formatDrugDisplayName(d).toLowerCase() === kw.toLowerCase(),
-    );
-    if (exactMatch) {
-      (props as DrugSelectSingleProps).onChange(exactMatch);
-      setKeyword(formatDrugDisplayName(exactMatch));
-      return;
-    }
-    // 检查当前选中的药品显示名是否就是 keyword（即值未变，只是聚焦失焦）
-    const currentVal = (props as DrugSelectSingleProps).value;
-    if (currentVal) {
-      const currentDrug = mergedResults.find((d) => d.id === currentVal);
-      if (currentDrug) {
-        const currentDisplay = formatDrugDisplayName(currentDrug);
-        if (currentDisplay.toLowerCase() === kw.toLowerCase()) {
-          return; // 值未变，不重复提交
-        }
-      } else {
-        // 自定义药品：从本地存储查找
-        const customs = loadCustomDrugs();
-        const customDrug = customs.find((d) => d.id === currentVal);
-        if (customDrug) {
-          const currentDisplay = formatDrugDisplayName(customDrug);
-          if (currentDisplay.toLowerCase() === kw.toLowerCase()) {
-            return; // 值未变
-          }
-        }
-      }
-    }
-    // 快速创建最简自定义药品（通用名=keyword，其他字段留空）
-    const quickCustom: DrugSpecItem = {
-      id: `custom_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-      genericName: kw,
-      brandName: kw,
-      dosageForm: '',
-      spec: '',
-      packageSpec: '',
-      manufacturer: '',
-      unit: '',
-      price: 0,
-      stock: 0,
-      defaultUsage: '',
-      defaultFrequency: '',
-      defaultDosage: '',
-      category: '快速录入',
-    };
-    saveCustomDrug(quickCustom);
-    (props as DrugSelectSingleProps).onChange(quickCustom);
-    setKeyword(formatDrugDisplayName(quickCustom));
-  };
-
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       if (
@@ -683,40 +597,19 @@ export function DrugSelect(props: DrugSelectProps) {
         listRef.current &&
         !listRef.current.contains(e.target as Node)
       ) {
-        // 单选：失焦时快速提交自定义输入
-        if (!multiple && allowCustom) {
-          handleBlurQuickCustom();
-        }
         setOpen(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [keyword, allowCustom, multiple, mergedResults]);
+  }, []);
 
   // 更新下拉列表位置（Portal + fixed 定位，避免被父容器裁剪）
-  // 增加边界碰撞检测：下方空间不足时向上展开
   const updateDropdownPos = useCallback(() => {
     if (!inputRef.current) return;
     const rect = inputRef.current.getBoundingClientRect();
-    const gap = 4;
-    // 预估下拉最大高度（max-h-80=320px + 头部约 44px + 边框 = 约 368px）
-    const estimatedDropdownHeight = 368;
-    const spaceBelow = window.innerHeight - rect.bottom;
-    const spaceAbove = rect.top;
-
-    let top: number;
-    if (spaceBelow < estimatedDropdownHeight && spaceAbove > spaceBelow) {
-      // 下方空间不足且上方空间更大 → 向上展开
-      top = rect.top + window.scrollY - gap - estimatedDropdownHeight;
-    } else {
-      // 向下展开（默认）
-      top = rect.bottom + window.scrollY + gap;
-    }
-
     setDropdownPos({
-      top,
+      top: rect.bottom + window.scrollY + 4,
       left: rect.left + window.scrollX,
       width: rect.width,
     });
@@ -831,7 +724,7 @@ export function DrugSelect(props: DrugSelectProps) {
           ref={inputRef}
           className={`pl-9 ${value ? '' : ''}`}
           placeholder={displayPlaceholder}
-          value={keyword || displayText}
+          value={open ? keyword : displayText}
           onChange={(e) => handleSearch(e.target.value)}
           onFocus={handleFocusWrapped}
           onKeyDown={handleKeyDown}

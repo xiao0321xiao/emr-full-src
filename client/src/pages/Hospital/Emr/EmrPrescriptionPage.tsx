@@ -1,7 +1,6 @@
 import { useState, useMemo, useEffect } from 'react';
 import { getPatientNoLabel, formatPatientLine, deriveWardFromDept } from '@client/src/utils/patient-info';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
-import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
 import { toast } from 'sonner';
 import {
   Pill,
@@ -22,7 +21,6 @@ import {
   X as XIcon,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
-import { Image } from '@client/src/components/ui/image';
 import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
 import { Input } from '@client/src/components/ui/input';
@@ -40,12 +38,10 @@ import {
   DialogTitle,
   DialogFooter,
 } from '@client/src/components/ui/dialog';
-import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
-import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { printDocument } from './utils/print-utils';
-import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
-import { DoctorSignatureDisplay } from '@client/src/components/DoctorSignature';
+import { Image } from '@client/src/components/ui/image';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import { DRUG_SPEC_LIST, type DrugSpecItem } from '@client/src/data/drugs';
 import { showConfirm } from '@lark-apaas/client-toolkit';
@@ -55,8 +51,6 @@ import { type Patient } from '@client/src/data/patients';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import DoctorSignature from '@client/src/components/DoctorSignature';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
-import RichTextEditor from '@client/src/components/rich-text-editor/RichTextEditor';
-
 
 interface PrescriptionDrug {
   id: string;
@@ -74,7 +68,8 @@ interface PrescriptionDrug {
   price: number;
 }
 
-
+const HOSPITAL_NAME = '奶龙国第一人民医院';
+const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
 
 export default function EmrPrescriptionPage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
@@ -91,14 +86,12 @@ export default function EmrPrescriptionPage() {
   const [patient, setPatient] = useState<Patient | null>(null);
 
   const STORAGE_KEY = 'emr_prescription';
-  const [medicalAdvice, setMedicalAdvice] = useState('<p>以上药品请按说明书或医嘱服用，如有不适请及时就诊。</p>');
 
   // 切换患者时加载对应处方
   useEffect(() => {
     if (!patient) {
       setDrugs([]);
       setDoctorSigned(false);
-      setMedicalAdvice('<p>以上药品请按说明书或医嘱服用，如有不适请及时就诊。</p>');
       return;
     }
     try {
@@ -108,16 +101,13 @@ export default function EmrPrescriptionPage() {
         const data = JSON.parse(saved);
         setDrugs(data.drugs || []);
         setDoctorSigned(!!data.doctorSigned);
-        setMedicalAdvice(data.medicalAdvice || '<p>以上药品请按说明书或医嘱服用，如有不适请及时就诊。</p>');
       } else {
         setDrugs([]);
         setDoctorSigned(false);
-        setMedicalAdvice('<p>以上药品请按说明书或医嘱服用，如有不适请及时就诊。</p>');
       }
     } catch {
       setDrugs([]);
       setDoctorSigned(false);
-      setMedicalAdvice('<p>以上药品请按说明书或医嘱服用，如有不适请及时就诊。</p>');
     }
   }, [patient]);
 
@@ -126,9 +116,9 @@ export default function EmrPrescriptionPage() {
     if (!patient) return;
     try {
       const key = `${STORAGE_KEY}_${patient.id}`;
-      localStorage.setItem(key, JSON.stringify({ drugs, doctorSigned, medicalAdvice }));
+      localStorage.setItem(key, JSON.stringify({ drugs, doctorSigned }));
     } catch { /* ignore */ }
-  }, [drugs, doctorSigned, medicalAdvice, patient]);
+  }, [drugs, doctorSigned, patient]);
 
   // 规格厂家选择弹窗
   const [specDialogOpen, setSpecDialogOpen] = useState(false);
@@ -266,9 +256,11 @@ export default function EmrPrescriptionPage() {
     s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
   const buildPrintHtml = (): string => {
+    const hName = hospitalName || HOSPITAL_NAME;
+    const hEn = hospitalEnName || HOSPITAL_EN;
     const emblemUrl = typeof window !== 'undefined'
-      ? new URL(hospitalEmblem, window.location.href).href
-      : hospitalEmblem;
+      ? new URL(nailongEmblem, window.location.href).href
+      : nailongEmblem;
     const patientNoLabel = getPatientNoLabel(patient?.patientNo || '');
     const prescriptionNo = `RX${new Date().getFullYear()}${String(new Date().getMonth() + 1).padStart(2, '0')}${String(new Date().getDate()).padStart(2, '0')}0001`;
     const docSigUrl = getDoctorSignature('乐可');
@@ -294,11 +286,15 @@ export default function EmrPrescriptionPage() {
 <html><head><meta charset="utf-8">
 <title>门诊处方笺</title>
 <style>
-  @page { size: A4 portrait; margin: 0; }
+  @page { size: A4 portrait; margin: 15mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
-  ${PRINT_HEADER_CSS}
+  .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 10px; margin-bottom: 16px; border-bottom: 2px solid #334155; }
+  .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
+  .print-logo { width: 67px; height: 67px; border-radius: 50%; object-fit: cover; }
+  .print-hospital-name { font-size: 26px; font-weight: bold; color: #1a365d; line-height: 1.2; letter-spacing: 1px; }
+  .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.5px; margin-top: 2px; font-family: 'Palatino, "Palatino Linotype", Georgia, "Times New Roman", serif'; font-style: italic; font-weight: 500; }
   .print-prescription-no { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
-  .print-title { font-size: 22px; margin: 4px 0 16px 0; letter-spacing: 0.15em; }
+  .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 4px 0 16px 0; letter-spacing: 0.15em; }
   .print-patient-bar { font-size: 13px; padding: 8px 12px; border: 1px solid #94a3b8; background: #f8fafc; margin-bottom: 16px; white-space: nowrap; line-height: 2; }
   .print-table { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 16px; }
   .print-table th, .print-table td { border: 1px solid #64748b; padding: 8px 10px; text-align: left; vertical-align: middle; }
@@ -313,14 +309,20 @@ export default function EmrPrescriptionPage() {
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   img { max-width: 100%; }
 </style></head><body>
-  ${buildPrintHeaderHtml({
-    emblemUrl,
-    title: '处方笺',
-    titleLetterSpacing: '0.15em',
-    showDivider: true,
-    dividerWidth: '2px',
-    rightContentHtml: `<div class="print-prescription-no"><div>处方编号：${prescriptionNo}</div><div>处方类型：${patient?.patientType || '门诊'}处方</div></div>`,
-  })}
+  <div class="print-header">
+    <div class="print-logo-wrap">
+      <img src="${emblemUrl}" class="print-logo" alt="院徽" />
+      <div>
+        <div class="print-hospital-name">${hName}</div>
+        <div class="print-hospital-en">${hEn}</div>
+      </div>
+    </div>
+    <div class="print-prescription-no">
+      <div>处方编号：${prescriptionNo}</div>
+      <div>处方类型：${patient?.patientType || '门诊'}处方</div>
+    </div>
+  </div>
+  <h1 class="print-title">处方笺</h1>
   <div class="print-patient-bar">
     <span>姓名：${patient?.name || '-'}　性别：${patient?.gender || '-'}　年龄：${patient?.age || '-'}岁　科别：${patient?.department || '-'}${patient?.patientType === '住院' || (patient?.patientNo || '').startsWith('ZY') ? `　病区：${deriveWardFromDept(patient?.department || '') || '-'}` : ''}　${patientNoLabel}：${patient?.patientNo || '-'}　诊断：${patient?.diagnosis || '-'}　开具日期：${printDate}</span>
   </div>
@@ -339,7 +341,7 @@ export default function EmrPrescriptionPage() {
     </tbody>
   </table>
   <div class="print-remark">
-    <strong>医嘱：</strong>${medicalAdvice || '以上药品请按说明书或医嘱服用，如有不适请及时就诊。'}
+    <strong>医嘱：</strong>以上药品请按说明书或医嘱服用，如有不适请及时就诊。
   </div>
   <div class="print-remark" style="text-align:right;">
     药品费用：<strong>¥${totalPrice.toFixed(2)}</strong>
@@ -476,14 +478,14 @@ export default function EmrPrescriptionPage() {
         {/* 打印抬头 */}
         <div className="hidden print:flex items-center justify-between pb-4 mb-4 border-b-2 border-slate-800 col-span-full">
           <div className="flex items-center gap-3">
-            <Image src={hospitalEmblem} alt="医院院徽" style={{ width: '48px', height: '48px', borderRadius: '50%', objectFit: 'cover' }} />
+            <Image src={nailongEmblem} alt="医院院徽" style={{ width: '48px', height: '48px', borderRadius: '50%', objectFit: 'cover' }} />
             <div>
-              <div className="text-3xl font-bold text-slate-900">{HOSPITAL_CN_NAME}</div>
+              <div className="text-3xl font-bold text-slate-900">奶龙国第一人民医院</div>
                <div
                  className="text-xs text-slate-600 mt-0.5"
                  style={{ letterSpacing: '0.22em', textAlign: 'justify', textAlignLast: 'justify', width: 'fit-content' }}
                >
-                 {HOSPITAL_EN_NAME}
+                 THE FIRST PEOPLE&apos;S HOSPITAL OF NAILONG
                </div>
             </div>
           </div>
@@ -821,22 +823,8 @@ export default function EmrPrescriptionPage() {
           </DialogContent>
         </Dialog>
 
-          {/* 右侧：医嘱说明 + 处方信息 + 合计 */}
+        {/* 右侧：处方信息 + 合计 */}
         <div className="space-y-4">
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-base">医嘱说明</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <RichTextEditor
-                value={medicalAdvice}
-                onChange={setMedicalAdvice}
-                minHeight="120px"
-                showTitleBar={false}
-              />
-            </CardContent>
-          </Card>
-
           <Card>
             <CardHeader className="pb-2">
               <CardTitle className="text-base">处方信息</CardTitle>
@@ -921,10 +909,10 @@ export default function EmrPrescriptionPage() {
           {/* 医院抬头 */}
           <div className="print-header">
             <div className="flex items-center gap-3">
-              <Image src={hospitalEmblem} alt="医院院徽" className="print-logo rounded-full object-cover" />
+              <Image src={nailongEmblem} alt="医院院徽" className="print-logo rounded-full object-cover" />
               <div>
-                 <div className="print-hospital-name">{HOSPITAL_CN_NAME}</div>
-                 <div className="print-hospital-en">{HOSPITAL_EN_NAME}</div>
+                 <div className="print-hospital-name">奶龙国第一人民医院</div>
+                 <div className="print-hospital-en">THE FIRST PEOPLE'S HOSPITAL OF NAILONG</div>
               </div>
             </div>
             <div className="print-prescription-no">
@@ -981,20 +969,30 @@ export default function EmrPrescriptionPage() {
           </table>
 
           {/* 医嘱说明 */}
-          <div className="print-remark" dangerouslySetInnerHTML={{ __html: `<strong>医嘱：</strong>${medicalAdvice}` }} />
+          <div className="print-remark">
+            <strong>医嘱：</strong>以上药品请按说明书或医嘱服用，如有不适请及时就诊。
+          </div>
 
           {/* 签名区 */}
           <div className="print-signature-row-bottom">
             <div className="print-sig-item">
               <div className="print-sig-label">医师签名</div>
               <div className="print-sig-line">
-                <DoctorSignatureDisplay doctorName="乐可" height={32} />
+                 <Image
+                   src={getDoctorSignature('乐可')}
+                   alt="医师签名"
+                   style={{ maxWidth: '100%', maxHeight: '32px', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent' }}
+                 />
               </div>
             </div>
             <div className="print-sig-item">
               <div className="print-sig-label">药师审核</div>
               <div className="print-sig-line">
-                <DoctorSignatureDisplay doctorName="张药师" height={32} />
+                 <Image
+                   src={getDoctorSignature('张药师')}
+                   alt="药师签名"
+                   style={{ maxWidth: '100%', maxHeight: '32px', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent' }}
+                 />
               </div>
             </div>
             <div className="print-sig-item">
@@ -1017,31 +1015,44 @@ export default function EmrPrescriptionPage() {
         </div>
       </div>
 
-      {/* 查看模式 - A4DocumentDialog 统一容器 */}
-      <A4DocumentDialog
-        open={viewMode}
-        onOpenChange={setViewMode}
-        title="门诊处方笺"
-        showToolbar={true}
-        iframeA4Mode={true}
-        paperPadding="20mm"
-        printTitle="门诊处方笺"
-        onPrint={handlePrint}
-        onExportImage={handleExportImage}
-        showCloseButton={true}
-      >
-        <iframe
-          title="门诊处方笺预览"
-          srcDoc={buildPrintHtml()}
-          style={{
-            width: '100%',
-            height: '1123px',
-            border: 'none',
-            background: '#fff',
-            display: 'block',
-          }}
-        />
-      </A4DocumentDialog>
+      {/* 查看模式 */}
+      {viewMode && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+          <div className="relative bg-white rounded-lg shadow-2xl max-w-3xl w-full max-h-[95vh] flex flex-col">
+            <div className="flex items-center justify-between px-4 py-3 border-b bg-slate-50 rounded-t-lg">
+              <div className="flex items-center gap-2">
+                <FileText className="w-4 h-4 text-slate-500" />
+                <span className="font-medium text-slate-700">门诊处方笺 - A4 预览</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button size="sm" variant="outline" onClick={handlePrint}>
+                  <Printer className="w-3.5 h-3.5 mr-1" />打印
+                </Button>
+                <Button size="sm" variant="outline" onClick={handleExportImage}>
+                  <ImageIcon className="w-3.5 h-3.5 mr-1" />导出图片
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => setViewMode(false)} aria-label="关闭">
+                  <XIcon className="w-4 h-4" />
+                </Button>
+              </div>
+            </div>
+            <div className="flex-1 overflow-auto p-6 bg-slate-100 flex justify-center">
+              <iframe
+                title="门诊处方笺预览"
+                srcDoc={buildPrintHtml()}
+                style={{
+                  width: '794px',
+                  minHeight: '1123px',
+                  height: '1123px',
+                  border: '1px solid #cbd5e1',
+                  boxShadow: '0 4px 20px rgba(0,0,0,0.1)',
+                  background: '#fff',
+                }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
      </div>
    );
  }

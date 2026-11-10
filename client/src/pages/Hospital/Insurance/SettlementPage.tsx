@@ -40,8 +40,6 @@ import {
 } from '@client/src/components/ui/dialog';
 import { Label } from '@client/src/components/ui/label';
 import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
-import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
-import type { Patient } from '@client/src/data/patients';
 import { DEPARTMENT_NAMES } from '@client/src/data/departments-extra';
 import { useInsuranceStorage, genId, exportToCSV } from './storage';
 import type { Settlement, SettlementItem } from './storage';
@@ -84,13 +82,12 @@ export default function SettlementPage() {
   const [formData, setFormData] = useState({
     patientName: '',
     patientId: '',
-    visitType: '门诊' as '门诊' | '住院',
+    visitType: '门诊' as const,
     insuranceType: '职工医保',
     department: '内科',
     operator: '',
     operatorId: '',
   });
-  const [selectedPatientId, setSelectedPatientId] = useState('');
 
   const [items, setItems] = useState<SettlementItem[]>([]);
 
@@ -118,28 +115,16 @@ export default function SettlementPage() {
     setShowDetail(true);
   };
 
-  const handlePatientSelect = (p: Patient) => {
-    setSelectedPatientId(p.id);
-    setFormData((prev) => ({
-      ...prev,
-      patientName: p.name,
-      patientId: p.patientNo || '',
-      visitType: (p.patientType === '住院' || p.patientType === 'inpatient' ? '住院' : '门诊') as '门诊' | '住院',
-      department: p.department || prev.department,
-    }));
-  };
-
   const openAddDialog = () => {
     setFormData({
       patientName: '',
       patientId: '',
-      visitType: '门诊' as '门诊' | '住院',
+      visitType: '门诊',
       insuranceType: '职工医保',
       department: '内科',
       operator: '',
       operatorId: '',
     });
-    setSelectedPatientId('');
     setItems([emptyItem()]);
     setShowAddDialog(true);
   };
@@ -496,22 +481,22 @@ export default function SettlementPage() {
             <div className="bg-blue-50/50 rounded-lg p-4 space-y-3">
               <h3 className="text-sm font-medium text-slate-700">患者信息</h3>
               <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1 col-span-2">
-                  <Label className="text-xs">患者选择 <span className="text-red-500">*</span></Label>
-                  <PatientSelect
-                    patientType="all"
-                    value={selectedPatientId}
-                    onChange={(p: Patient) => handlePatientSelect(p)}
-                    placeholder="搜索并选择患者"
+                <div className="space-y-1">
+                  <Label className="text-xs">患者姓名 <span className="text-red-500">*</span></Label>
+                  <Input
+                    className="h-9 text-sm"
+                    placeholder="请输入患者姓名"
+                    value={formData.patientName}
+                    onChange={(e) => setFormData({ ...formData, patientName: e.target.value })}
                   />
                 </div>
                 <div className="space-y-1">
                   <Label className="text-xs">患者ID/就诊号</Label>
                   <Input
-                    className="h-9 text-sm bg-slate-50"
+                    className="h-9 text-sm"
+                    placeholder="可选"
                     value={formData.patientId}
-                    readOnly
-                    placeholder="选中患者后自动回填"
+                    onChange={(e) => setFormData({ ...formData, patientId: e.target.value })}
                   />
                 </div>
                 <div className="space-y-1">

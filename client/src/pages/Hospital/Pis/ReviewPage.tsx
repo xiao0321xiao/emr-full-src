@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect } from 'react';
 import {
+  Search,
   Filter,
   Eye,
   CheckCircle,
@@ -12,8 +13,6 @@ import { toast } from 'sonner';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { Badge } from '@client/src/components/ui/badge';
-import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
-import type { Patient } from '@client/src/data/patients';
 import {
   Select,
   SelectTrigger,
@@ -55,9 +54,7 @@ export default function ReviewPage() {
   const [prescriptions, setPrescriptions] = useState<PharmacyOrder[]>(() => getPrescriptions());
   const [statusFilter, setStatusFilter] = useState<ReviewStatusFilter>('全部');
   const [typeFilter, setTypeFilter] = useState('全部');
-  const [prescriptionNoKw, setPrescriptionNoKw] = useState('');
-  const [patientId, setPatientId] = useState('');
-  const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
+  const [keyword, setKeyword] = useState('');
   const [selected, setSelected] = useState<PharmacyOrder | null>(null);
   const [showRejectDialog, setShowRejectDialog] = useState(false);
   const [rejectReason, setRejectReason] = useState('');
@@ -69,11 +66,6 @@ export default function ReviewPage() {
     } catch { /* ignore */ }
     return '';
   });
-
-  const handlePatientSelect = (p: Patient) => {
-    setPatientId(p.id);
-    setSelectedPatient(p);
-  };
 
   // 订阅共享处方数据变化
   useEffect(() => {
@@ -96,11 +88,10 @@ export default function ReviewPage() {
         const typeKey = typeFilter === '门诊' ? 'outpatient' : 'inpatient';
         if (item.type !== typeKey) return false;
       }
-      if (prescriptionNoKw && !item.prescriptionNo.includes(prescriptionNoKw)) return false;
-      if (patientId && item.patient !== selectedPatient?.name) return false;
+      if (keyword && !item.prescriptionNo.includes(keyword) && !item.patient.includes(keyword)) return false;
       return true;
     });
-  }, [prescriptions, statusFilter, typeFilter, prescriptionNoKw, patientId, selectedPatient]);
+  }, [prescriptions, statusFilter, typeFilter, keyword]);
 
   const stats = useMemo(() => {
     const today = new Date().toISOString().slice(0, 10);
@@ -162,20 +153,13 @@ export default function ReviewPage() {
     <div className="space-y-3">
       {/* 筛选栏 */}
       <div className="bg-white rounded-lg p-3 shadow-sm border border-slate-100 flex items-center gap-3 flex-wrap">
-        <div className="w-56">
-          <PatientSelect
-            patientType="all"
-            value={patientId}
-            onChange={(p: Patient) => handlePatientSelect(p)}
-            placeholder="选择患者"
-          />
-        </div>
-        <div className="w-48">
+        <div className="relative flex-1 min-w-[200px]">
+          <Search size={16} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
           <Input
-            placeholder="搜索处方号"
-            className="h-8 text-sm"
-            value={prescriptionNoKw}
-            onChange={(e) => setPrescriptionNoKw(e.target.value)}
+            placeholder="搜索处方号/患者姓名"
+            className="pl-8 h-8 text-sm"
+            value={keyword}
+            onChange={(e) => setKeyword(e.target.value)}
           />
         </div>
         <Filter size={16} className="text-slate-400" />

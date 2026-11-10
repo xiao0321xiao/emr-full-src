@@ -47,11 +47,9 @@ import type { HisDepartment } from '@shared/api.interface';
 import type { ExamItem } from '@client/src/data/exam-items';
 import type { Doctor } from '@client/src/data/doctors';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
-import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
-import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
-import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 
 type ReportStatus = 'draft' | 'pending' | 'approved' | 'rejected';
 
@@ -91,7 +89,8 @@ interface Report {
 
 const INITIAL_REPORTS: Report[] = [];
 
-
+const HOSPITAL_NAME = '奶龙国第一人民医院';
+const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
 
 export default function ReportPage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
@@ -230,11 +229,11 @@ export default function ReportPage() {
 
   const buildPrintHtml = (): string => {
     if (!selectedReport) return '';
-    const hName = hospitalName || HOSPITAL_CN_NAME;
-    const hEn = hospitalEnName || HOSPITAL_EN_NAME;
+    const hName = hospitalName || HOSPITAL_NAME;
+    const hEn = hospitalEnName || HOSPITAL_EN;
     const emblemUrl = typeof window !== 'undefined'
-      ? new URL(hospitalEmblem, window.location.href).href
-      : hospitalEmblem;
+      ? new URL(nailongEmblem, window.location.href).href
+      : nailongEmblem;
 
     const inspectorSig = getSignatureByName(selectedReport.inspector, 'technician');
     const reviewerSig = getSignatureByName(selectedReport.reviewer, 'doctor');
@@ -247,11 +246,11 @@ export default function ReportPage() {
           const resultColor = item.status === 'high' ? '#dc2626' : item.status === 'low' ? '#2563eb' : '#1e293b';
           return `
             <tr>
-              <td style="text-align:left;font-size:13px;color:#334155;">${item.name.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</td>
-              <td style="text-align:right;font-size:13px;font-weight:600;color:${resultColor};">${item.result.replace(/</g, '&lt;').replace(/>/g, '&gt;')}<span style="margin-left:4px;color:${flagColor};font-weight:bold;">${flag}</span></td>
-              <td style="text-align:center;font-size:13px;color:#64748b;">${item.unit.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</td>
-              <td style="text-align:center;font-size:13px;color:#64748b;">${item.refRange.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</td>
-              <td style="text-align:center;font-size:13px;color:${flagColor};font-weight:bold;">${flag || ''}</td>
+              <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:left;font-size:13px;color:#334155;">${item.name.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</td>
+              <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:right;font-size:13px;font-weight:600;color:${resultColor};">${item.result.replace(/</g, '&lt;').replace(/>/g, '&gt;')}<span style="margin-left:4px;color:${flagColor};font-weight:bold;">${flag}</span></td>
+              <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:center;font-size:13px;color:#64748b;">${item.unit.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</td>
+              <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:center;font-size:13px;color:#64748b;">${item.refRange.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</td>
+              <td style="padding:6px 8px;border-bottom:1px solid #e2e8f0;text-align:center;font-size:13px;color:${flagColor};font-weight:bold;">${flag || '—'}</td>
             </tr>
           `;
         }).join('');
@@ -261,9 +260,13 @@ export default function ReportPage() {
 <html><head><meta charset="utf-8">
 <title>检验报告单</title>
 <style>
-  @page { size: A4 portrait; margin: 20mm; }
+  @page { size: A4 portrait; margin: 15mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
-  ${PRINT_HEADER_CSS}
+  .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; margin-bottom: 20px; border-bottom: 2px solid #334155; }
+  .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
+  .print-logo { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
+  .print-hospital-name { font-size: 26px; font-weight: bold; color: #1a365d; line-height: 1.2; }
+  .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.22em; margin-top: 2px; font-family: Georgia, serif; }
   .print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
   .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 10px 0 24px 0; letter-spacing: 0.2em; }
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
@@ -271,9 +274,8 @@ export default function ReportPage() {
   .print-section-title { font-size: 15px; font-weight: bold; color: #1e293b; margin-bottom: 8px; padding-left: 8px; border-left: 4px solid #2b6cb0; }
   .print-info-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px 16px; font-size: 13px; line-height: 1.8; }
   .print-info-grid .label { color: #64748b; }
-  .print-table { width: 100%; border-collapse: collapse; border: 1px solid #cbd5e1; table-layout: fixed; }
-  .print-table th { background: #f1f5f9; padding: 8px; border: 1px solid #cbd5e1; font-size: 13px; font-weight: 600; color: #475569; text-align: center; word-break: break-word; }
-  .print-table td { padding: 8px; border: 1px solid #cbd5e1; font-size: 13px; color: #1e293b; word-break: break-word; overflow-wrap: anywhere; vertical-align: middle; }
+  .print-table { width: 100%; border-collapse: collapse; border: 1px solid #cbd5e1; }
+  .print-table th { background: #f1f5f9; padding: 8px; border: 1px solid #cbd5e1; font-size: 13px; font-weight: 600; color: #475569; text-align: center; }
   .print-sign-area { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 32px; padding-top: 16px; border-top: 1px solid #e2e8f0; }
   .print-sign-item { text-align: center; font-size: 13px; color: #475569; }
   .print-sign-img { height: 28px; width: auto; object-fit: contain; background: transparent; display: block; margin: 4px auto 0; }
@@ -282,18 +284,20 @@ export default function ReportPage() {
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   img { max-width: 100%; }
 </style></head><body>
-  ${buildPrintHeaderHtml({
-    emblemUrl,
-    hospitalName: hName,
-    hospitalEn: hEn,
-    title: '检验报告单',
-    showDivider: true,
-    dividerWidth: '2px',
-    rightContentHtml: `
+  <div class="print-header">
+    <div class="print-logo-wrap">
+      <img src="${emblemUrl}" class="print-logo" alt="院徽" />
+      <div>
+        <div class="print-hospital-name">${hName}</div>
+        <div class="print-hospital-en">${hEn}</div>
+      </div>
+    </div>
+    <div class="print-patient-info">
       <div>姓名：${selectedReport.patientName} &nbsp; 性别：${selectedReport.gender} &nbsp; 年龄：${selectedReport.age}岁</div>
-      <div>科室：${selectedReport.dept} &nbsp; 床号：${selectedReport.bedNo || ''} &nbsp; 住院号：${selectedReport.patientId}</div>
-    `,
-  })}
+      <div>科室：${selectedReport.dept} &nbsp; 床号：${selectedReport.bedNo || '—'} &nbsp; 住院号：${selectedReport.patientId}</div>
+    </div>
+  </div>
+  <h1 class="print-title">检验报告单</h1>
   <div class="print-body">
     <div class="print-section">
       <div class="print-section-title">标本信息</div>
@@ -303,8 +307,8 @@ export default function ReportPage() {
         <div><span class="label">采集时间：</span>${selectedReport.collectTime}</div>
         <div><span class="label">报告时间：</span>${selectedReport.reportTime}</div>
         <div><span class="label">检验项目：</span>${selectedReport.item}</div>
-        <div><span class="label">临床诊断：</span>${selectedReport.diagnosis || ''}</div>
-        <div><span class="label">送检医生：</span>${selectedReport.doctor || ''}</div>
+        <div><span class="label">临床诊断：</span>${selectedReport.diagnosis || '—'}</div>
+        <div><span class="label">送检医生：</span>${selectedReport.doctor || '—'}</div>
         <div><span class="label">报告状态：</span>${selectedReport.status === 'approved' ? '已审核' : selectedReport.status === 'pending' ? '待审核' : selectedReport.status === 'rejected' ? '已退回' : '草稿'}</div>
       </div>
     </div>
@@ -333,12 +337,12 @@ export default function ReportPage() {
       <div class="print-sign-item">
         <div>检验技师</div>
         <img src="${inspectorSig}" alt="签名" class="print-sign-img" />
-        <div style="font-size:13px;margin-top:2px;color:#334155;">${selectedReport.inspector || ''}</div>
+        <div style="font-size:13px;margin-top:2px;color:#334155;">${selectedReport.inspector || '—'}</div>
       </div>
       <div class="print-sign-item">
         <div>审核医师</div>
         <img src="${reviewerSig}" alt="签名" class="print-sign-img" />
-        <div style="font-size:13px;margin-top:2px;color:#334155;">${selectedReport.reviewer || ''}</div>
+        <div style="font-size:13px;margin-top:2px;color:#334155;">${selectedReport.reviewer || '—'}</div>
       </div>
       <div class="print-sign-item">
         <div>报告时间</div>
@@ -848,55 +852,46 @@ export default function ReportPage() {
                       共 {displayItems.length} 项
                     </Badge>
                   </h4>
-                  <div className="overflow-x-auto">
-                    <table className="emr-table">
-                      <colgroup>
-                        <col style={{ width: '36%' }} />
-                        <col style={{ width: '18%' }} />
-                        <col style={{ width: '14%' }} />
-                        <col style={{ width: '20%' }} />
-                        <col style={{ width: '12%' }} />
-                      </colgroup>
-                      <thead>
-                        <tr>
-                          <th className="col-text">项目名称</th>
-                          <th className="col-num">结果</th>
-                          <th>单位</th>
-                          <th>参考值</th>
-                          <th>异常</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {displayItems.map((item, index) => (
-                          <tr
-                            key={index}
-                            className={item.status !== 'normal' ? 'bg-red-50/60' : ''}
-                          >
-                            <td className="col-text text-slate-700">{item.name}</td>
-                            <td className={`col-num font-medium ${
-                              item.status === 'high' ? 'text-red-600' : item.status === 'low' ? 'text-blue-600' : 'text-slate-800'
-                            }`}>
-                              {isEditing ? (
-                                <Input
-                                  value={item.result}
-                                  onChange={(e) => handleItemResultChange(index, e.target.value)}
-                                  className="h-7 text-right text-sm w-full"
-                                />
-                              ) : (
-                                item.result
-                              )}
-                            </td>
-                            <td className="text-slate-500 text-xs">{item.unit}</td>
-                            <td className="text-slate-400 text-xs">{item.refRange}</td>
-                            <td>
-                              {item.status === 'high' && <span className="text-red-600 font-bold text-base">↑</span>}
-                              {item.status === 'low' && <span className="text-blue-600 font-bold text-base">↓</span>}
-                              {item.status === 'normal' && <span className="text-slate-300 text-xs">—</span>}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                  <div className="overflow-x-auto border border-slate-200 rounded-lg">
+                    <div className="min-w-[500px]">
+                    <div className="grid grid-cols-12 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-600 border-b border-slate-200">
+                      <div className="col-span-5">项目名称</div>
+                      <div className="col-span-2 text-right">结果</div>
+                      <div className="col-span-2 text-center">单位</div>
+                      <div className="col-span-2 text-center">参考值</div>
+                      <div className="col-span-1 text-center">异常</div>
+                    </div>
+                    {displayItems.map((item, index) => (
+                      <div
+                        key={index}
+                        className={`grid grid-cols-12 px-3 py-2 text-sm border-b border-slate-100 last:border-b-0 items-center ${
+                          item.status !== 'normal' ? 'bg-red-50/60' : 'bg-white'
+                        }`}
+                      >
+                        <div className="col-span-5 text-slate-700">{item.name}</div>
+                        <div className={`col-span-2 text-right font-medium ${
+                          item.status === 'high' ? 'text-red-600' : item.status === 'low' ? 'text-blue-600' : 'text-slate-800'
+                        }`}>
+                          {isEditing ? (
+                            <Input
+                              value={item.result}
+                              onChange={(e) => handleItemResultChange(index, e.target.value)}
+                              className="h-7 text-right text-sm w-full"
+                            />
+                          ) : (
+                            item.result
+                          )}
+                        </div>
+                        <div className="col-span-2 text-center text-slate-500 text-xs">{item.unit}</div>
+                        <div className="col-span-2 text-center text-slate-400 text-xs">{item.refRange}</div>
+                        <div className="col-span-1 text-center">
+                          {item.status === 'high' && <span className="text-red-600 font-bold text-base">↑</span>}
+                          {item.status === 'low' && <span className="text-blue-600 font-bold text-base">↓</span>}
+                          {item.status === 'normal' && <span className="text-slate-300 text-xs">—</span>}
+                        </div>
+                      </div>
+                    ))}
+                    </div>
                   </div>
                 </div>
 

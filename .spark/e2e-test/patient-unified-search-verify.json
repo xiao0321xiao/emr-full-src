@@ -1,8 +1,0 @@
-{"cases":[
-  {"id":1,"priority":"p0","description":"打开首页后导航到/his/login，输入工号LEKE密码010321登录成功，跳转到HIS首页","identity":{"mode":"auth"}},
-  {"id":2,"priority":"p0","description":"登录后进入住院入院登记页(/hospital/admission)，在患者选择框搜索李四，下拉应显示李四（女 25岁 住院号ZY20261108001），选中后回填到表单"},
-  {"id":3,"priority":"p0","description":"登录后进入门诊工作站页(/clinic)，在患者姓名选择框搜索李四，应显示同一患者李四（女 25岁），选中后回填性别年龄等字段"},
-  {"id":4,"priority":"p0","description":"登录后进入住院手术知情同意页(/hospital/emr/consent/surgery)，点击选择患者打开弹窗，搜索李四，弹窗列表中显示李四，选中后患者信息栏显示正确"},
-  {"id":5,"priority":"p0","description":"登录后在住院入院登记页搜索不存在的姓名（如'验收测试9921'），应显示空结果且有手动录入入口，点击录入填写姓名性别年龄后确认，患者创建成功并自动选中"},
-  {"id":6,"priority":"p1","description":"新建患者后，到门诊工作站页搜索同一患者姓名（验收测试9921），应能搜到刚创建的患者，证明数据互通"}
-]}

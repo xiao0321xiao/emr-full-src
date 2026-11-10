@@ -1,35 +1,25 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { deriveWardFromDept, getPatientNoLabel } from '@client/src/utils/patient-info';
 import { toast } from 'sonner';
 import {
   Stethoscope,
+  Plus,
   Save,
   CheckCircle,
   Printer,
   Clock,
   Image as ImageIcon,
-  Edit,
-  Download,
 } from 'lucide-react';
+import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
-import RichTextEditor from '@client/src/components/rich-text-editor/RichTextEditor';
+import { Textarea } from '@client/src/components/ui/textarea';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
-import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
-import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
-import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
-import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { useEmrPatient } from './EmrPatientContext';
-import { printDocument, exportEmrPdf } from './utils/print-utils';
-import {
-  EMR_SECTION_TITLE_CSS,
-  BilingualTitle,
-  SECTION_EN_MAP,
-  renderEmrSectionsHtml,
-  extractSectionTitle,
-} from './utils/section-titles';
+import { printDocument } from './utils/print-utils';
 import {
   EmrDocumentHeader,
   EmrSignatureBlock,
@@ -37,47 +27,42 @@ import {
   formatDateTime,
 } from './components/EmrDocumentHeader';
 import * as hisApi from '@client/src/api/his';
-import { listDocRecords } from '@client/src/api/emr-docs';
 import { logger } from '@lark-apaas/client-toolkit/logger';
-import {
-  readCourseNotes,
-  writeCourseNotes,
-  isHtml,
-  plainTextToHtml,
-  htmlToPlainText,
-  isEmptyHtml,
-  areAllNotesEmpty,
-  type CourseNoteItem,
-} from './utils/emr-storage';
 
-interface CourseNote extends CourseNoteItem {
-  // 与 CourseNoteItem 一致，保留名称兼容
+interface CourseNote {
+  id: string;
+  date: string;
+  doctor: string;
+  type: string;
+  content: string;
+  signatureTime?: string;
 }
 
+const HOSPITAL_NAME = '奶龙国第一人民医院';
+const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
 
+const INITIAL_NOTES: CourseNote[] = [];
 
 export default function EmrFirstCoursePage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
   const [notes, setNotes] = useState<CourseNote[]>([]);
   const [signingDoctor, setSigningDoctor] = useState('');
-
-  const [newContentHtml, setNewContentHtml] = useState('<p><br></p>');
+  const [showNew, setShowNew] = useState(false);
+  const [newContent, setNewContent] = useState('');
   const [newNoteDoctor, setNewNoteDoctor] = useState('');
   const [status, setStatus] = useState<'draft' | 'pending-review' | 'completed'>('draft');
-  const [showEditDialog, setShowEditDialog] = useState(false);
   const [loadingBackend, setLoadingBackend] = useState(false);
   const [patient, setPatient] = useEmrPatient();
 
   const STORAGE_KEY = 'emr_first_course';
-  const loadedRef = useRef(false);
 
   // 切换患者时加载（优先 localStorage，空时从后端加载 first_progress）
   useEffect(() => {
-    loadedRef.current = false;
     if (!patient) {
       setNotes([]);
       setSigningDoctor('');
-      setNewContentHtml('<p><br></p>');
+      setShowNew(false);
+      setNewContent('');
       return;
     }
 
@@ -87,124 +72,61 @@ export default function EmrFirstCoursePage() {
       let localNotes: CourseNote[] = [];
       let localSigningDoctor = '';
       let localStatus: 'draft' | 'pending-review' | 'completed' = 'draft';
-
-      const localData = readCourseNotes(STORAGE_KEY, patient.id);
-      if (localData) {
-        localNotes = localData.notes as CourseNote[];
-        localSigningDoctor = localData.signingDoctor || '';
-        localStatus = localData.status || 'draft';
+      try {
+        const key = `${STORAGE_KEY}_${patient.id}`;
+        const saved = localStorage.getItem(key);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed)) {
+            localNotes = parsed;
+          } else {
+            localNotes = parsed.notes || [];
+            localSigningDoctor = parsed.signingDoctor || '';
+            localStatus = parsed.status || 'draft';
+          }
+        }
+      } catch {
+        localNotes = [];
+        localSigningDoctor = '';
       }
 
       if (!cancelled) {
-        const converted = localNotes.map((n: CourseNote) => ({
-          ...n,
-          content: isHtml(n.content) ? n.content : plainTextToHtml(n.content),
-        }));
-        setNotes(converted);
+        setNotes(localNotes);
         setSigningDoctor(localSigningDoctor);
         setStatus(localStatus);
       }
 
-      // localStorage 为空 或 内容全为空 → 优先从云端 doc_records 恢复，再降级到 HIS
-      const localAllEmpty = areAllNotesEmpty(localNotes as CourseNoteItem[]);
-      if (localNotes.length === 0 || localAllEmpty) {
-        let cloudRestored = false;
+      // localStorage 为空且是住院患者 → 从后端加载
+      if (localNotes.length === 0 && patient.inpatientNo && patient.patientType !== '门诊') {
+        setLoadingBackend(true);
         try {
-          const cloudRes = await listDocRecords({ patientId: patient.id, docId: 16 });
-          const cloudItems = cloudRes.items || [];
-          if (cloudItems.length > 0) {
-            const fcNotes: CourseNote[] = cloudItems.map((item) => {
-              const fd = item.formData || {};
-              const richContent = fd.richContent;
-              let content = '';
-              if (richContent && typeof richContent === 'string' && richContent.trim()) {
-                content = richContent;
-              } else {
-                // 从结构化字段拼接
-                const parts: string[] = [];
-                if (fd.caseSummary) parts.push(`病例特点：${fd.caseSummary}`);
-                if (fd.diagnosisBasis) parts.push(`诊断依据：${fd.diagnosisBasis}`);
-                if (fd.differentialDiagnosis) parts.push(`鉴别诊断：${fd.differentialDiagnosis}`);
-                if (fd.treatmentPlan) parts.push(`诊疗计划：${fd.treatmentPlan}`);
-                // 其他 textarea 字段
-                for (const [k, v] of Object.entries(fd)) {
-                  if (v && typeof v === 'string' && v.length > 20 &&
-                    !['richContent', 'patientName', 'gender', 'age', 'inpatientNo',
-                      'department', 'bedNo', 'recordDateTime', 'recorder',
-                      'doctorSignature', 'caseSummary', 'diagnosisBasis',
-                      'differentialDiagnosis', 'treatmentPlan'].includes(k)) {
-                    parts.push(`${k}：${v}`);
-                  }
-                }
-                content = parts.length > 0 ? parts.join('\n\n') : '';
-              }
-              const recordDateRaw = fd.recordDateTime || item.updatedAt || item.createdAt;
-              const recordDate = Array.isArray(recordDateRaw) ? recordDateRaw[0] : recordDateRaw;
-              const doctorRaw = item.doctorName || fd.recorder || '';
-              const doctor = Array.isArray(doctorRaw) ? doctorRaw[0] : doctorRaw;
-              return {
-                id: item.id,
-                date: recordDate,
-                doctor,
-                type: item.docName || '首次病程记录',
-                content,
-                signatureTime: item.updatedAt,
-              };
-            });
-            fcNotes.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-            if (!cancelled && fcNotes.length > 0) {
-              const converted = fcNotes.map((n: CourseNote) => ({
-                ...n,
-                content: isHtml(n.content) ? n.content : plainTextToHtml(n.content),
-              }));
-              setNotes(converted);
-              setStatus('completed');
-              cloudRestored = true;
-              logger.debug(`从云端恢复首次病程记录 patientId=${patient.id} count=${fcNotes.length}`);
-            }
+          const allNotes = await hisApi.listProgressNotes(patient.id);
+          const fcNotes: CourseNote[] = allNotes
+            .filter((n) => n.noteType === 'first_progress')
+            .map((n) => ({
+              id: n.id,
+              date: n.noteTime,
+              doctor: n.doctorName || '',
+              type: n.title || '首次病程记录',
+              content: n.content,
+              signatureTime: n.noteTime,
+            }));
+          fcNotes.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+          if (!cancelled) {
+            setNotes(fcNotes);
+            setStatus(fcNotes.length > 0 ? 'completed' : 'draft');
           }
-        } catch (cloudErr) {
-          logger.warn('从云端 doc_records 恢复首次病程记录失败', cloudErr);
-        }
-
-        // 云端也没有，且是住院患者 → 从 HIS 后端加载
-        if (!cloudRestored && patient.inpatientNo && patient.patientType !== '门诊') {
-          setLoadingBackend(true);
-          try {
-            const allNotes = await hisApi.listProgressNotes(patient.id);
-            const fcNotes: CourseNote[] = allNotes
-              .filter((n) => n.noteType === 'first_progress')
-              .map((n) => ({
-                id: n.id,
-                date: n.noteTime,
-                doctor: n.doctorName || '',
-                type: n.title || '首次病程记录',
-                content: n.content,
-                signatureTime: n.noteTime,
-              }));
-            fcNotes.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-            if (!cancelled) {
-              const converted = fcNotes.map((n: CourseNote) => ({
-                ...n,
-                content: isHtml(n.content) ? n.content : plainTextToHtml(n.content),
-              }));
-              setNotes(converted);
-              setStatus(fcNotes.length > 0 ? 'completed' : 'draft');
-            }
-          } catch (err) {
-            logger.warn('从后端加载首次病程记录失败', err);
-          } finally {
-            if (!cancelled) setLoadingBackend(false);
-          }
+        } catch (err) {
+          logger.warn('从后端加载首次病程记录失败', err);
+        } finally {
+          if (!cancelled) setLoadingBackend(false);
         }
       }
 
       if (!cancelled) {
-        setShowEditDialog(false);
-        setNewContentHtml('<p><br></p>');
+        setShowNew(false);
+        setNewContent('');
         setNewNoteDoctor('');
-        // 标记加载完成，允许后续自动写回
-        loadedRef.current = true;
       }
     };
 
@@ -212,28 +134,19 @@ export default function EmrFirstCoursePage() {
     return () => { cancelled = true; };
   }, [patient]);
 
-  // 保存到 localStorage（仅加载完成后才写回，避免空内容覆盖）
+  // 保存到 localStorage
   useEffect(() => {
     if (!patient) return;
-    if (!loadedRef.current) return;
-    // 空内容保护：所有 note 内容都为空时不写回
-    if (areAllNotesEmpty(notes as CourseNoteItem[])) return;
-    writeCourseNotes(STORAGE_KEY, patient.id, { notes, signingDoctor, status });
+    try {
+      const key = `${STORAGE_KEY}_${patient.id}`;
+      localStorage.setItem(key, JSON.stringify({ notes, signingDoctor, status }));
+    } catch {
+      // ignore
+    }
   }, [notes, signingDoctor, status, patient]);
 
-  const openEditDialog = () => {
-    if (notes.length > 0) {
-      setNewContentHtml(isHtml(notes[0].content) ? notes[0].content : plainTextToHtml(notes[0].content));
-      setNewNoteDoctor(notes[0].doctor || signingDoctor || '');
-    } else {
-      setNewContentHtml('<p><br></p>');
-      setNewNoteDoctor(signingDoctor || '');
-    }
-    setShowEditDialog(true);
-  };
-
-  const handleSaveEdit = () => {
-    if (!htmlToPlainText(newContentHtml).trim()) {
+  const handleAddNote = () => {
+    if (!newContent.trim()) {
       toast.error('请输入病程内容');
       return;
     }
@@ -246,32 +159,18 @@ export default function EmrFirstCoursePage() {
       return;
     }
     const sigTime = formatDateTime(new Date().toISOString());
-    if (notes.length > 0) {
-      // 更新第一条病程记录
-      setNotes((prev) => {
-        const updated = [...prev];
-        updated[0] = {
-          ...updated[0],
-          content: newContentHtml,
-          doctor: newNoteDoctor,
-          signatureTime: sigTime,
-        };
-        return updated;
-      });
-    } else {
-      // 新增第一条病程记录
-      const newNote: CourseNote = {
-        id: `FC-${Date.now()}`,
-        date: sigTime,
-        doctor: newNoteDoctor,
-        type: '首次病程记录',
-        content: newContentHtml,
-        signatureTime: sigTime,
-      };
-      setNotes([newNote]);
-    }
-    setSigningDoctor(newNoteDoctor);
-    setShowEditDialog(false);
+    const newNote: CourseNote = {
+      id: `FC-${Date.now()}`,
+      date: sigTime,
+      doctor: newNoteDoctor,
+      type: '病程记录',
+      content: newContent,
+      signatureTime: sigTime,
+    };
+    setNotes((prev) => [newNote, ...prev]);
+    setNewContent('');
+    setNewNoteDoctor('');
+    setShowNew(false);
     toast.success('首次病程记录已保存');
   };
 
@@ -281,11 +180,11 @@ export default function EmrFirstCoursePage() {
   };
 
   const buildPrintHtml = (): string => {
-    const hName = hospitalName || HOSPITAL_CN_NAME;
-    const hEn = hospitalEnName || HOSPITAL_EN_NAME;
+    const hName = hospitalName || HOSPITAL_NAME;
+    const hEn = hospitalEnName || HOSPITAL_EN;
     const emblemUrl = typeof window !== 'undefined'
-      ? new URL(hospitalEmblem, window.location.href).href
-      : hospitalEmblem;
+      ? new URL(nailongEmblem, window.location.href).href
+      : nailongEmblem;
     const ward = patient?.ward || deriveWardFromDept(patient?.department || '');
     const bedNo = patient?.bedNo || '';
     const patientNo = patient?.patientNo || '';
@@ -298,23 +197,13 @@ export default function EmrFirstCoursePage() {
           const sigUrl = getSignatureByName(note.doctor, 'doctor');
           const sigDate = note.signatureTime || note.date;
           const sigDateFormatted = formatDateTime(sigDate);
-          const rawContent = note.content || '';
-          // 首条记录：若首行是与文书同名的标题则跳过，避免与页眉重复
-          const contentToRender = (() => {
-            if (idx !== 0) return rawContent;
-            const lines = rawContent.split('\n');
-            if (lines.length === 0) return rawContent;
-            const firstTitle = extractSectionTitle(lines[0]);
-            if (firstTitle && firstTitle.replace(/^[一二三四五六七八九十]+、/, '').replace(/^\d+[.、]\s*/, '').trim() === '首次病程记录') {
-              return lines.slice(1).join('\n');
-            }
-            return rawContent;
-          })();
-          const contentHtml = renderEmrSectionsHtml(contentToRender);
-          const hasSignatureInContent = /医师签名|医生签名|签名：/.test(note.content || '');
-          const signatureBlock = hasSignatureInContent
-            ? ''
-            : `
+          return `
+            <div class="print-note-item">
+              <div class="print-note-meta">
+                <span>第 ${idx + 1} 次</span>
+                <span>${formatDateTime(note.date)}</span>
+              </div>
+              <pre class="print-pre">${note.content.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>
               <div class="print-note-sign-block">
                 <div class="print-note-sign-inner">
                   <div class="print-note-sign-row">
@@ -323,16 +212,11 @@ export default function EmrFirstCoursePage() {
                     ${sigUrl ? `<span class="print-note-sign-img"><img src="${sigUrl}" alt="医师签名" /></span>` : ''}
                   </div>
                   <div class="print-note-sign-date-row">
-                    <span class="print-note-date-label">日　　期：</span>
-                    <span class="print-note-date-val">${sigDateFormatted}</span>
+                    <span>日　　期：</span>
+                    <span>${sigDateFormatted}</span>
                   </div>
                 </div>
-              </div>`;
-          // 首次病程记录：无序号、无 meta 行，正文直接衔接页眉
-          return `
-            <div class="print-note-item note-first-course">
-              <div class="print-note-content">${contentHtml}</div>
-              ${signatureBlock}
+              </div>
             </div>
           `;
         }).join('');
@@ -342,68 +226,55 @@ export default function EmrFirstCoursePage() {
 <html><head><meta charset="utf-8">
 <title>首次病程记录</title>
 <style>
-  @page { size: A4 portrait; margin: 0; }
+  @page { size: A4 portrait; margin: 12mm 15mm 15mm 18mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
-  ${PRINT_HEADER_CSS}
-  .print-letterhead { position: relative; margin-bottom: 0 !important; }
-  /* 统一患者信息栏三段间距：横线→第一行 / 第一行→第二行 / 第二行→正文 均约 8px */
-  .print-header { margin-bottom: 0 !important; }
-  .print-header-divider { margin-bottom: 0 !important; }
-  .emr-patient-bar { margin-top: 8px !important; margin-bottom: 8px !important; }
-  .emr-patient-bar .emr-patient-row + .emr-patient-row { margin-top: 8px !important; }
+  .print-header { position: relative; padding-bottom: 4px; margin-bottom: 14px; border-bottom: 1.5px solid #334155; }
+  .print-hospital-row { display: flex; align-items: center; justify-content: center; gap: 4px; margin-bottom: 4px; }
+  .print-hospital-emblem { width: 67px; height: 67px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
+  .print-hospital-text { text-align: center; display: flex; flex-direction: column; align-items: stretch; min-width: 380px; }
+  .print-hospital-cn { font-family: "SimHei", "微软雅黑", sans-serif; font-size: 22px; font-weight: bold; color: #000; line-height: 1.3; letter-spacing: 2px; text-align: justify; text-align-last: justify; width: 100%; display: block; }
+  .print-hospital-en { font-family: 'Palatino, "Palatino Linotype", Georgia, "Times New Roman", serif'; font-size: 11px; color: #000; letter-spacing: 0.5px; line-height: 1.3; margin-top: 6px; font-style: italic; font-weight: 500; text-align: center; width: 100%; display: block; }
+  .print-title-main {
+    text-align: center;
+    font-family: "SimHei", "微软雅黑", sans-serif;
+    font-size: 22px; font-weight: bold; color: #1e293b;
+    letter-spacing: 0.15em; margin: 6px 0 8px 0; line-height: 1.3;
+  }
+  .print-patient-bar {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 12.5px; color: #1e293b;
+    padding: 2px 0; line-height: 1.6;
+  }
+  .print-patient-bar span { white-space: nowrap; font-size: 12px; }
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
-  .print-note-content { font-size: 14px; line-height: 1.8; color: #1a202c; margin: 6px 0; }
-  .print-note-content p { margin: 0 0 0.5em 0; }
-  ${EMR_SECTION_TITLE_CSS}
+  .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 6px 0; }
   .print-note-item { margin-bottom: 20px; padding-bottom: 14px; border-bottom: 1px dashed #cbd5e1; page-break-inside: auto; }
-  .print-note-item.note-first-course { margin-bottom: 0; padding-bottom: 0; border-bottom: none; }
-  .print-note-item.note-first-course .print-note-content { margin-top: 0; }
   .print-note-meta { display: flex; gap: 20px; font-size: 13px; color: #475569; margin-bottom: 6px; padding-bottom: 3px; border-bottom: 1px solid #e2e8f0; }
   .print-note-sign-block { display: flex; justify-content: flex-end; margin-top: 14px; }
-  .print-note-sign-inner { display: inline-flex; flex-direction: column; align-items: stretch; min-width: 220px; }
-  .print-note-sign-row { display: flex; align-items: flex-end; gap: 4px; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #1e293b; min-height: 28px; }
-  .print-note-sign-label { width: 72px; flex-shrink: 0; text-align: right; white-space: nowrap; padding-bottom: 2px; }
-  .print-note-sign-name { white-space: nowrap; flex-shrink: 0; padding-left: 4px; padding-bottom: 2px; }
-  .print-note-sign-img { flex: 1; min-width: 90px; display: flex; align-items: flex-end; justify-content: flex-end; height: 28px; border-bottom: 1px solid #1e293b; padding-right: 4px; }
-  .print-note-sign-img img { max-width: 90px; max-height: 28px; width: auto; height: auto; object-fit: contain; background: transparent; }
-  .print-note-sign-date-row { display: flex; align-items: flex-end; gap: 4px; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #1e293b; margin-top: 6px; }
-  .print-note-date-label { width: 72px; flex-shrink: 0; text-align: right; white-space: nowrap; padding-bottom: 2px; }
-  .print-note-date-val { flex: 1; min-width: 90px; border-bottom: 1px solid #1e293b; padding-left: 4px; padding-bottom: 2px; }
+  .print-note-sign-inner { display: inline-flex; flex-direction: column; align-items: flex-start; }
+  .print-note-sign-row { display: flex; align-items: center; gap: 4px; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #1e293b; min-height: 28px; }
+  .print-note-sign-label { white-space: nowrap; flex-shrink: 0; }
+  .print-note-sign-name { white-space: nowrap; flex-shrink: 0; margin-right: 6px; }
+  .print-note-sign-img { display: flex; align-items: center; justify-content: center; width: 90px; height: 28px; overflow: hidden; flex-shrink: 0; margin-left: 4px; }
+  .print-note-sign-img img { width: 100%; height: 100%; object-fit: contain; background: transparent; }
+  .print-note-sign-date-row { width: 100%; display: flex; justify-content: space-between; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #1e293b; margin-top: 2px; }
   .print-empty { text-align: center; color: #94a3b8; padding: 40px 0; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   img { max-width: 100%; }
 </style></head><body>
-  <div class="print-letterhead">
-    ${buildPrintHeaderHtml({
-      emblemUrl,
-      hospitalName: hName,
-      hospitalEn: hEn,
-      title: '首次病程记录',
-      titleEn: SECTION_EN_MAP['首次病程记录'],
-      showDivider: true,
-      dividerWidth: '1.5px',
-      cnFontSize: 40,
-      enFontSize: 17,
-      titleFontSize: 22,
-      cnLetterSpacing: '2px',
-      enLetterSpacing: '0.5px',
-      titleLetterSpacing: '0.15em',
-      hospitalBlockWidth: 430,
-    })}
-  </div>
-  <div class="emr-patient-bar">
-    <div class="emr-patient-row">
-      <span>姓名：${patient?.name || '—'}</span>
-      <span>性别：${patient?.gender || '—'}</span>
-      <span>年龄：${patient?.age || ''}岁</span>
-      <span>科别：${patient?.department || '—'}</span>
-      <span>病区：${ward || '—'}</span>
-      <span>床号：${bedNo || '—'}</span>
+  <div class="print-header">
+    <div class="print-hospital-row">
+      <img src="${emblemUrl}" class="print-hospital-emblem" alt="院徽" />
+      <div class="print-hospital-text">
+        <div class="print-hospital-cn">${hName}</div>
+        <div class="print-hospital-en">${hEn}</div>
+      </div>
     </div>
-    <div class="emr-patient-row">
-      <span>${patientNoLabel}：${patientNo || '—'}</span>
-      <span>入院日期：${admitDateStr || '—'}</span>
+    <h1 class="print-title-main">首次病程记录</h1>
+    <div class="print-patient-bar">
+      <span>姓名：${patient?.name || ''}　性别：${patient?.gender || ''}　年龄：${patient?.age || ''}岁　科别：${patient?.department || ''}　病区：${ward || ''}　床号：${bedNo || ''}</span>
+      <span>${patientNoLabel}：${patientNo || ''}　入院日期：${admitDateStr || ''}</span>
     </div>
   </div>
   <div class="print-body">${notesHtml}</div>
@@ -438,23 +309,17 @@ export default function EmrFirstCoursePage() {
     doc.write(html);
     doc.close();
 
-    const dateStr = new Date().toISOString().slice(0, 10);
-    const fileName = `${patient?.name || '患者'}_首次病程记录_${dateStr}`;
-
     const doExport = () => {
       if (!iframe.contentDocument || !iframe.contentDocument.body) return;
       const body = iframe.contentDocument.body;
       import('@client/src/utils/export-a4-image')
         .then(({ exportA4PagedImages }) => {
-          return exportA4PagedImages(body, { fileName });
+          return exportA4PagedImages(body, {
+            fileName: '首次病程记录',
+          });
         })
         .then(() => { document.body.removeChild(iframe); })
-        .catch((err: unknown) => {
-          logger.error('导出图片失败', err);
-          const msg = err instanceof Error ? err.message : String(err);
-          toast.error('导出图片失败：' + (msg || '未知错误'));
-          if (iframe.parentNode) document.body.removeChild(iframe);
-        });
+        .catch(() => { document.body.removeChild(iframe); });
     };
 
     iframe.onload = () => {
@@ -463,18 +328,6 @@ export default function EmrFirstCoursePage() {
     setTimeout(() => {
       if (iframe.contentDocument?.body) doExport();
     }, 1000);
-  };
-
-  const handleExportPdf = async () => {
-    if (!patient) {
-      toast.info('请先选择患者');
-      return;
-    }
-    const html = buildPrintHtml();
-    const dateStr = new Date().toISOString().slice(0, 10);
-    const inpatientNo = patient.inpatientNo || patient.patientNo || '';
-    const fileName = `${patient.name || '患者'}_${inpatientNo}_首次病程记录_${dateStr}`;
-    await exportEmrPdf(html, fileName);
   };
 
   const ward = patient?.department ? deriveWardFromDept(patient.department) : '';
@@ -491,7 +344,7 @@ export default function EmrFirstCoursePage() {
             <Stethoscope className="w-5 h-5 text-white" />
           </div>
           <div className="min-w-0 flex-1">
-            <BilingualTitle level={1} cn="首次病程记录" align="left" />
+            <h2 className="text-xl font-bold text-slate-800">首次病程记录</h2>
             <p className="text-sm text-slate-500">
               患者：{patient?.name || '未选择'} · {patient?.gender || '-'} · {patient?.age || '-'}岁 · {patient?.department || '-'} {patient?.bedNo || ''}床 · 共 {notes.length} 条
               {loadingBackend && <span className="ml-2 text-blue-500">（加载中...）</span>}
@@ -511,18 +364,19 @@ export default function EmrFirstCoursePage() {
             <Printer className="w-4 h-4 mr-1" />
             打印
           </Button>
-          <Button variant="outline" onClick={handleExportPdf}>
-            <Download className="w-4 h-4 mr-1" />
-            导出 PDF
-          </Button>
           <Button variant="outline" onClick={handleExportImage}>
             <ImageIcon className="w-4 h-4 mr-1" />
             导出图片
           </Button>
-          <Button variant="outline" onClick={openEditDialog}>
-            <Edit className="w-4 h-4 mr-1" />
-            编辑
-          </Button>
+          {status === 'draft' && (
+            <Button variant="outline" onClick={() => {
+              setNewNoteDoctor(signingDoctor || '');
+              setShowNew(!showNew);
+            }}>
+              <Plus className="w-4 h-4 mr-1" />
+              编辑病程
+            </Button>
+          )}
           {status !== 'completed' && (
             <Button
               variant="default"
@@ -536,11 +390,52 @@ export default function EmrFirstCoursePage() {
         </div>
       </div>
 
+      {/* 新增病程 */}
+      {showNew && (
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base">编辑首次病程记录</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Textarea
+              value={newContent || notes[0]?.content}
+              onChange={(e) => setNewContent(e.target.value)}
+              className="min-h-[300px] text-sm whitespace-pre-wrap"
+              placeholder="请输入首次病程记录内容..."
+            />
+            <div className="flex items-center justify-between mt-3">
+              <div className="flex items-center gap-2">
+                <span className="text-sm text-slate-600">签名医生：</span>
+                <div className="w-48">
+                  <SignatureSelect
+                    role="doctor"
+                    value={newNoteDoctor || undefined}
+                    label=""
+                    editable
+                    variant="button"
+                    onSelect={(doc) => setNewNoteDoctor(doc.name)}
+                    onRevoke={() => setNewNoteDoctor('')}
+                  />
+                </div>
+              </div>
+              <div className="flex justify-end gap-2">
+              <Button variant="outline" size="sm" onClick={() => setShowNew(false)}>
+                取消
+              </Button>
+              <Button variant="default" size="sm" onClick={handleAddNote}>
+                <Save className="w-4 h-4 mr-1" />
+                保存
+              </Button>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       {/* A4 文档视图：表头 + 内容 + 签名 */}
-      <EmrA4Container
-        className="print:hidden"
-        pageHeader={<EmrDocumentHeader title="首次病程记录" patient={patient} centered />}
-      >
+      <EmrA4Container className="print:hidden">
+          <EmrDocumentHeader title="首次病程记录" patient={patient} />
+
           {/* 正文内容区：紧接表头，无大片空白 */}
           <div className="text-sm text-slate-800" style={{ fontFamily: 'SimSun, 宋体, serif', lineHeight: 1.7 }}>
             {notes.length === 0 ? (
@@ -557,11 +452,12 @@ export default function EmrFirstCoursePage() {
                       </span>
                     </div>
                     {/* 记录正文 */}
-                    <div
-                      className="m-0 my-1"
+                    <pre
+                      className="whitespace-pre-wrap m-0 my-1"
                       style={{ fontFamily: 'SimSun, 宋体, serif', fontSize: '13px', lineHeight: 1.7, color: '#1a202c' }}
-                      dangerouslySetInnerHTML={{ __html: note.content }}
-                    />
+                    >
+                      {note.content}
+                    </pre>
                     <EmrSignatureBlock
                       signingDoctor={note.doctor}
                       signatureImgSrc={getSignatureByName(note.doctor, 'doctor')}
@@ -574,81 +470,6 @@ export default function EmrFirstCoursePage() {
           </div>
       </EmrA4Container>
 
-      {/* 编辑弹窗（A4 纸张样式） */}
-      <A4DocumentDialog
-        open={showEditDialog}
-        onOpenChange={setShowEditDialog}
-        title="编辑首次病程记录"
-        showToolbar={true}
-        printTitle="首次病程记录"
-        onSave={handleSaveEdit}
-        paperPadding="20mm 25mm"
-        showPageNumber={false}
-        showCloseButton={false}
-        footerActions={
-          <>
-            <Button variant="outline" onClick={() => setShowEditDialog(false)}>
-              取消
-            </Button>
-            <Button variant="default" onClick={handleSaveEdit}>
-              <Save className="w-4 h-4 mr-1" />
-              保存
-            </Button>
-          </>
-        }
-      >
-        <div style={{ fontFamily: 'SimSun, 宋体, serif', fontSize: '14px', lineHeight: 1.8, color: '#000' }}>
-          {/* 文书标题 */}
-          <div style={{ textAlign: 'center', fontWeight: 'bold', fontSize: '18px', marginBottom: '20px' }}>
-            首次病程记录
-          </div>
-
-          {/* 患者信息栏 */}
-          <div style={{ fontSize: '13px', marginBottom: '16px', lineHeight: 1.8 }}>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 20px' }}>
-              <span>姓名：{patient?.name || '＿＿＿'}</span>
-              <span>性别：{patient?.gender || '＿＿＿'}</span>
-              <span>年龄：{patient?.age ? patient.age + '岁' : '＿＿＿'}</span>
-              <span>科别：{patient?.department || '＿＿＿'}</span>
-              <span>床号：{patient?.bedNo || '＿＿＿'}</span>
-            </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 20px' }}>
-              <span>{getPatientNoLabel(patient?.patientNo || '')}：{patient?.patientNo || '＿＿＿'}</span>
-              <span>入院日期：{formatDateTime(patient?.admissionDate) || '＿＿＿'}</span>
-            </div>
-          </div>
-
-          {/* 正文编辑区 */}
-          <div style={{ marginTop: '8px' }}>
-            <RichTextEditor
-              value={newContentHtml}
-              onChange={setNewContentHtml}
-              minHeight="420px"
-              showTitleBar={false}
-            />
-          </div>
-
-          {/* 签名区 */}
-          <div style={{ marginTop: '24px', display: 'flex', justifyContent: 'flex-end' }}>
-            <div style={{ textAlign: 'right' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', justifyContent: 'flex-end', marginBottom: '4px' }}>
-                <span style={{ whiteSpace: 'nowrap' }}>医师签名：</span>
-                <div style={{ width: '180px' }}>
-                  <SignatureSelect
-                    role="doctor"
-                    value={newNoteDoctor || undefined}
-                    label=""
-                    editable
-                    variant="button"
-                    onSelect={(doc) => setNewNoteDoctor(doc.name)}
-                    onRevoke={() => setNewNoteDoctor('')}
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </A4DocumentDialog>
     </div>
   );
 }

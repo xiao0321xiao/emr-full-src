@@ -11,12 +11,12 @@ import {
   CheckCircle,
   Clock,
   Server,
+  Search,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Badge } from '@client/src/components/ui/badge';
-import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
-import type { Patient } from '@client/src/data/patients';
+import { Input } from '@client/src/components/ui/input';
 import {
   Table,
   TableHeader,
@@ -81,17 +81,10 @@ const MOCK_DEVICE_STATUS: { name: string; status: string; patientCount: number; 
 const INITIAL_PENDING: PendingExam[] = [];
 
 export default function PacsDashboardPage() {
-  const [patientId, setPatientId] = useState('');
-  const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
+  const [patientSearch, setPatientSearch] = useState('');
   const MOCK_PENDING_REPORTS = INITIAL_PENDING;
-
-  const handlePatientSelect = (p: Patient) => {
-    setPatientId(p.id);
-    setSelectedPatient(p);
-  };
-
   const filteredPending = MOCK_PENDING_REPORTS.filter((r) =>
-    !patientId || r.patientName === selectedPatient?.name
+    patientSearch.trim() === '' || r.patientName.includes(patientSearch.trim())
   );
   const pendingReports = filteredPending.length;
   const totalExams = MOCK_PENDING_REPORTS.length;
@@ -252,12 +245,13 @@ export default function PacsDashboardPage() {
              待写报告
            </CardTitle>
            <div className="flex flex-col sm:flex-row sm:items-center gap-3 w-full md:w-auto">
-             <div className="sm:w-64">
-               <PatientSelect
-                 patientType="all"
-                 value={patientId}
-                 onChange={(p: Patient) => handlePatientSelect(p)}
+             <div className="relative flex-1 sm:w-44">
+               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+               <Input
                  placeholder="搜索患者姓名"
+                 value={patientSearch}
+                 onChange={(e) => setPatientSearch(e.target.value)}
+                 className="pl-8 h-8 w-full text-sm"
                />
              </div>
              <Badge variant="secondary" className="text-xs self-start sm:self-auto">共 {filteredPending.length} 例</Badge>
@@ -281,7 +275,7 @@ export default function PacsDashboardPage() {
                 {filteredPending.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={8} className="py-12 text-center text-slate-400 text-sm">
-                      {patientId ? '未找到匹配患者的报告' : '暂无待写报告'}
+                      {patientSearch ? '未找到匹配患者的报告' : '暂无待写报告'}
                     </TableCell>
                   </TableRow>
                 ) : (

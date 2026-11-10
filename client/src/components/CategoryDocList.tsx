@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useCallback } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   FileText,
@@ -17,49 +17,7 @@ import {
   type DocTemplate,
 } from '@client/src/data/doc-templates';
 import { getDocHistory } from '@client/src/utils/doc-storage';
-import { usePatientStore } from '@client/src/store/patientStore';
-import { toast } from 'sonner';
 import type { DocRecord } from '@shared/api.interface';
-import { useDocTabsSafe } from '@client/src/pages/Hospital/Emr/DocTabsContext';
-
-// 精神专科量表 → 心理测评助手 scaleKey 映射
-// 找不到对应量表时返回 null，新建按钮会提示题库未配置
-const PSYCH_SCALE_KEY_MAP: Record<string, string | null> = {
-  '汉密尔顿抑郁量表(HAMD)报告单': 'hrsd',
-  '汉密尔顿焦虑量表(HAMA)报告单': 'hama',
-  '阳性与阴性症状量表(PANSS)报告单': 'panss-cn',
-  '社会功能缺陷筛选量表(SDSS)报告单': 'sdss',
-  '躁狂量表(BRMS/杨氏躁狂量表)报告单': 'brms',
-  '自杀意念量表报告单': 'sioss',
-  '认知功能评估记录(MMSE/MoCA)': 'mmse',
-  '蒙特利尔认知评估量表(MoCA)报告单': 'moca',
-};
-
-function getAssessmentScaleKey(doc: DocTemplate): string | null {
-  if (doc.cat !== '精神专科') return null;
-  const key = PSYCH_SCALE_KEY_MAP[doc.name];
-  if (key !== undefined) return key;
-  return null;
-}
-
-/** 构建跳转到测评页的 URL，带上患者上下文和回填参数 */
-function buildAssessmentUrl(
-  scaleKey: string,
-  docId: number,
-  patient: { id?: string; name?: string; gender?: string; age?: string | number; department?: string } | null,
-): string {
-  const params = new URLSearchParams();
-  params.set('source', 'emr');
-  params.set('returnDocTemplateId', String(docId));
-  if (patient?.id) params.set('patientId', patient.id);
-  if (patient?.name) params.set('patientName', patient.name);
-  if (patient?.gender) params.set('gender', patient.gender);
-  if (patient?.age !== undefined && patient.age !== '') {
-    params.set('age', String(patient.age));
-  }
-  if (patient?.department) params.set('dept', patient.department);
-  return `/assessment/${scaleKey}?${params.toString()}`;
-}
 
 interface CategoryDocListProps {
   categories?: string[];
@@ -69,8 +27,6 @@ interface CategoryDocListProps {
   showCategoryTabs?: boolean;
   emptyTip?: string;
   className?: string;
-  /** 是否以标签页方式打开（需要外层有 DocTabsProvider） */
-  openInTab?: boolean;
 }
 
 export default function CategoryDocList({
@@ -81,39 +37,8 @@ export default function CategoryDocList({
   showCategoryTabs = true,
   emptyTip = '暂无该类文书',
   className = '',
-  openInTab = false,
 }: CategoryDocListProps) {
   const navigate = useNavigate();
-  const { selectedPatient } = usePatientStore();
-  const tabsCtx = useDocTabsSafe();
-
-  const openDoc = useCallback(
-    (doc: DocTemplate, recordId?: string) => {
-      const rid = recordId || 'new';
-      const tabId = `${doc.id}_${rid}`;
-      const scaleKey = getAssessmentScaleKey(doc);
-
-      // 精神专科量表走原有跳转逻辑
-      if (scaleKey && rid === 'new') {
-        const url = buildAssessmentUrl(scaleKey, doc.id, selectedPatient);
-        navigate(url);
-        return;
-      }
-
-      if (openInTab && tabsCtx) {
-        tabsCtx.openTab({
-          id: tabId,
-          templateId: doc.id,
-          recordId: rid,
-          title: doc.name,
-          category: doc.cat,
-          basePath,
-        });
-      }
-      navigate(`${basePath}/${doc.id}/${rid}`);
-    },
-    [basePath, navigate, openInTab, selectedPatient, tabsCtx],
-  );
 
   // 初始激活分类：优先从 sessionStorage 读取（仅 showCategoryTabs 时启用持久化）
   const getInitialCat = (): string => {
@@ -268,17 +193,17 @@ export default function CategoryDocList({
       )}
 
       <div className="flex-1 flex flex-col min-w-0">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 mb-4">
           {(!showCategoryTabs || visibleCats.length <= 1) && (
-            <h2 className="text-base font-semibold text-slate-800 flex items-center gap-2 flex-shrink-0">
-              <FileText size={18} className="text-blue-600 flex-shrink-0" />
-              <span className="truncate">{title}</span>
-              <Badge variant="secondary" className="text-xs font-normal flex-shrink-0">
+            <h2 className="text-base font-semibold text-slate-800 flex items-center gap-2">
+              <FileText size={18} className="text-blue-600" />
+              {title}
+              <Badge variant="secondary" className="text-xs font-normal">
                 {visibleDocs.length} 份
               </Badge>
             </h2>
           )}
-          <div className="relative flex-1 max-w-md w-full sm:w-auto sm:ml-0">
+          <div className="relative flex-1 max-w-md ml-auto w-full sm:w-auto">
             <Search
               size={16}
               className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
@@ -317,15 +242,15 @@ export default function CategoryDocList({
                     className="cursor-pointer hover:border-blue-300 hover:shadow-sm transition-all group"
                     onClick={async () => {
                       try {
-                        const history: DocRecord[] = await getDocHistory(doc.id, selectedPatient?.id);
+                        const history: DocRecord[] = await getDocHistory(doc.id);
                         if (history.length > 0) {
-                          openDoc(doc, history[0].id);
-                          return;
+                          navigate(`${basePath}/${doc.id}/${history[0].id}`);
+                        } else {
+                          navigate(`${basePath}/${doc.id}/new`);
                         }
                       } catch {
-                        // ignore
+                        navigate(`${basePath}/${doc.id}/new`);
                       }
-                      openDoc(doc);
                     }}
                   >
                     <CardContent className="p-4">
@@ -356,16 +281,7 @@ export default function CategoryDocList({
                           size="sm"
                           onClick={(e) => {
                             e.stopPropagation();
-                            const scaleKey = getAssessmentScaleKey(doc);
-                            if (scaleKey === null && doc.cat === '精神专科') {
-                              // 精神专科但未配置对应量表题库
-                              toast.warning('该量表题库未配置', {
-                                description: `${doc.name} 暂未配置对应量表题库，将打开空白文书表单。`,
-                              });
-                              openDoc(doc);
-                              return;
-                            }
-                            openDoc(doc);
+                            navigate(`${basePath}/${doc.id}/new`);
                           }}
                           className="gap-1"
                         >

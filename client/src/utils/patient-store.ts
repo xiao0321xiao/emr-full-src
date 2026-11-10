@@ -1,6 +1,5 @@
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import type { Patient } from '@client/src/data/patients';
-import { isMockPatient } from './patient-sanitize';
 
 const PATIENT_STORE_KEY = 'global_patients_v1';
 const DISPENSE_QUEUE_KEY = 'dispense_queue_v1';
@@ -25,7 +24,7 @@ function readPatients(): GlobalPatient[] {
     if (!raw) return [];
     const arr = JSON.parse(raw);
     if (!Array.isArray(arr)) return [];
-    return arr.filter((p) => !isMockPatient(p));
+    return arr;
   } catch (e) {
     logger.error('读取全局患者存储失败', e);
     return [];
@@ -40,8 +39,125 @@ function writePatients(patients: GlobalPatient[]): void {
   }
 }
 
-/** 预设测试患者（已清空，等待后端接口或手动录入） */
-const PRESET_PATIENTS: GlobalPatient[] = [];
+/** 预设测试患者，确保全站可搜到 */
+const PRESET_PATIENTS: GlobalPatient[] = [
+  {
+    id: 'preset_lirenjie',
+    patientNo: 'MZ202610242199',
+    inpatientNo: 'ZY0978545449',
+    outpatientNo: 'MZ202610242199',
+    name: '李仁杰',
+    gender: '男',
+    age: 15,
+    phone: '13800138000',
+    idCard: '431024201001011234',
+    address: '湖南省郴州市嘉禾县天平苑小区',
+    department: '精神心理科',
+    bedNo: '016',
+    patientType: '门诊',
+    diagnosis: '双相情感障碍、性别烦躁、神经性呕吐',
+    source: 'preset',
+    visitDate: '2026-10-24',
+    doctor: '乐可',
+  },
+  {
+    id: 'preset_leiqiyuan',
+    patientNo: 'MZ20261025018',
+    inpatientNo: 'ZY2206104954',
+    outpatientNo: 'MZ20261025018',
+    name: '雷琪媛',
+    gender: '女',
+    age: 24,
+    phone: '13900139000',
+    idCard: '430102199905151234',
+    address: '湖南省长沙市雨花区桂花二村',
+    department: '妇科',
+    bedNo: '006',
+    patientType: '门诊',
+    diagnosis: '月经不调、多囊卵巢综合征',
+    source: 'preset',
+    visitDate: '2026-10-25',
+    doctor: '乐可',
+  },
+  {
+    id: 'preset_zhangwei',
+    patientNo: 'ZY20261020001',
+    inpatientNo: 'ZY20261020001',
+    outpatientNo: '',
+    name: '张伟',
+    gender: '男',
+    age: 45,
+    phone: '13700137000',
+    idCard: '430103198001011234',
+    address: '湖南省长沙市岳麓区麓山南路',
+    department: '内科',
+    bedNo: '203',
+    patientType: '住院',
+    diagnosis: '高血压、2型糖尿病',
+    source: 'preset',
+    visitDate: '2026-10-20',
+    doctor: '李医生',
+    admissionDate: '2026-10-20',
+  },
+  {
+    id: 'preset_wangfang',
+    patientNo: 'ZY20261022002',
+    inpatientNo: 'ZY20261022002',
+    outpatientNo: '',
+    name: '王芳',
+    gender: '女',
+    age: 38,
+    phone: '13600136000',
+    idCard: '430104198705151234',
+    address: '湖南省长沙市天心区芙蓉南路',
+    department: '外科',
+    bedNo: '305',
+    patientType: '住院',
+    diagnosis: '急性阑尾炎',
+    source: 'preset',
+    visitDate: '2026-10-22',
+    doctor: '王医生',
+    admissionDate: '2026-10-22',
+  },
+  {
+    id: 'preset_liuyang',
+    patientNo: 'MZ20261026003',
+    inpatientNo: '',
+    outpatientNo: 'MZ20261026003',
+    name: '刘洋',
+    gender: '男',
+    age: 32,
+    phone: '13500135000',
+    idCard: '430105199203051234',
+    address: '湖南省长沙市开福区湘江北路',
+    department: '精神心理科',
+    bedNo: '',
+    patientType: '门诊',
+    diagnosis: '焦虑状态',
+    source: 'preset',
+    visitDate: '2026-10-26',
+    doctor: '乐可',
+  },
+  {
+    id: 'preset_chenjing',
+    patientNo: 'MZ20261027004',
+    inpatientNo: '',
+    outpatientNo: 'MZ20261027004',
+    name: '陈静',
+    gender: '女',
+    age: 28,
+    phone: '13400134000',
+    idCard: '430106199708081234',
+    address: '湖南省长沙市雨花区韶山南路',
+    department: '妇科',
+    bedNo: '',
+    patientType: '门诊',
+    diagnosis: '痛经、月经不调',
+    source: 'preset',
+    visitDate: '2026-10-27',
+    doctor: '乐可',
+  },
+];
 
 /** 从已有 LEKE 门诊病历中提取患者并迁移到全局存储（首次初始化时执行） */
 function migrateFromClinicRecords(): number {
@@ -71,8 +187,6 @@ function migrateFromClinicRecords(): number {
     let added = 0;
     for (const record of records) {
       if (!record.patientName) continue;
-      // 跳过 mock 患者
-      if (isMockPatient({ name: record.patientName, patientNo: record.recordNo || '' })) continue;
       const diagnosis = record.diagnoses?.[0]?.displayName
         || record.diagnoses?.[0]?.customName
         || record.diagnoses?.[0]?.diseaseKey
@@ -129,19 +243,6 @@ let initialized = false;
 function ensureInitialized(): void {
   if (initialized) return;
   const existing = readPatients();
-  // 如果因为过滤 mock 数据导致数量变少，写回清洗后的数据
-  try {
-    const raw = localStorage.getItem(PATIENT_STORE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > existing.length) {
-        writePatients(existing);
-        logger.info('全局患者存储已清洗 mock 数据', parsed.length - existing.length, '条');
-      }
-    }
-  } catch {
-    // ignore
-  }
   if (existing.length === 0) {
     writePatients(PRESET_PATIENTS);
     logger.info('全局患者存储已初始化，写入预设患者', PRESET_PATIENTS.length);
