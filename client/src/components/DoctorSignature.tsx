@@ -51,6 +51,50 @@ const SIGNATURE_SIZE_MAP = {
   lg: { minWidth: '160px', minHeight: '40px', maxHeight: '48px' },
 } as const;
 
+// 列表中的小签名图：含 onError 兜底横线
+const DoctorSignatureImage: React.FC<{ src: string; name: string }> = ({ src, name }) => {
+  const [imgError, setImgError] = useState(false);
+
+  const handleError = useCallback(() => {
+    setImgError(true);
+  }, []);
+
+  if (imgError) {
+    return (
+      <span
+        className="block"
+        style={{
+          width: '60px',
+          height: '1px',
+          background: '#000',
+          margin: '0 auto',
+        }}
+      />
+    );
+  }
+
+  return (
+    <Image
+      src={src}
+      alt={`${name}签名`}
+      className="max-w-full max-h-full w-auto h-auto object-contain opacity-80"
+      placeholder="empty"
+      loading="eager"
+      onError={handleError}
+      style={{
+        backgroundColor: 'transparent',
+        backgroundImage: 'none',
+        maxWidth: '100%',
+        maxHeight: '100%',
+        width: 'auto',
+        height: 'auto',
+        objectFit: 'contain',
+        display: 'block',
+      }}
+    />
+  );
+};
+
 // 签名显示内容（图片或文字签名）——完整显示，不截断
 const SignatureContent: React.FC<{
   name: string;
@@ -65,6 +109,19 @@ const SignatureContent: React.FC<{
     setImgError(true);
   }, []);
 
+  // 图片加载失败时显示黑色横线占位
+  const signaturePlaceholder = (
+    <span
+      className="block"
+      style={{
+        width: '120px',
+        height: '1px',
+        background: '#000',
+        margin: '0 auto',
+      }}
+    />
+  );
+
   // 有有效 URL 且未加载失败时，显示签名图
   if (url && !imgError) {
     return (
@@ -77,6 +134,7 @@ const SignatureContent: React.FC<{
           alt={`${name}签名`}
           className="!bg-transparent opacity-85"
           placeholder="empty"
+          loading="eager"
           onError={handleError}
           style={{
             maxHeight,
@@ -84,7 +142,7 @@ const SignatureContent: React.FC<{
             width: 'auto',
             height: 'auto',
             objectFit: 'contain',
-            display: 'inline-block',
+            display: 'block',
             verticalAlign: 'middle',
             backgroundColor: 'transparent',
             backgroundImage: 'none',
@@ -93,16 +151,13 @@ const SignatureContent: React.FC<{
       </span>
     );
   }
-  // 无签名图片或加载失败时，显示文字签名（楷体手写风格）
+  // 无签名图片或加载失败时，显示黑色横线占位
   return (
     <span
-      className="font-bold text-slate-800 text-base"
-      style={{
-        fontFamily: '"Ma Shan Zheng", "KaiTi", "楷体", cursive',
-        lineHeight: 1,
-      }}
+      className="inline-flex items-center justify-center"
+      style={{ minWidth: '120px', minHeight: maxHeight }}
     >
-      {name}
+      {signaturePlaceholder}
     </span>
   );
 };
@@ -416,12 +471,7 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
                     </div>
                     {url ? (
                       <div className="w-16 h-6 flex items-center justify-center flex-shrink-0 overflow-hidden">
-                        <Image
-                          src={url}
-                          alt={`${doc.name}签名`}
-                          className="w-full h-full object-contain opacity-80"
-                          style={{ backgroundColor: 'transparent', backgroundImage: 'none' }}
-                        />
+                        <DoctorSignatureImage src={url} name={doc.name} />
                       </div>
                     ) : (
                       <span className="text-[10px] text-slate-300 flex-shrink-0">
@@ -567,12 +617,7 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
                 </div>
                 {url ? (
                 <div className="w-16 h-6 flex items-center justify-center flex-shrink-0">
-                  <Image
-                    src={url}
-                    alt={`${doctor.name}签名`}
-                    className="max-w-full max-h-full w-auto h-auto object-contain opacity-80"
-                    style={{ backgroundColor: 'transparent', backgroundImage: 'none' }}
-                  />
+                  <DoctorSignatureImage src={url} name={doctor.name} />
                 </div>
                 ) : (
                   <span className="text-xs text-slate-300 flex-shrink-0">

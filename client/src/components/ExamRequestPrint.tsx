@@ -150,6 +150,8 @@ export const ExamRequestPrint = forwardRef<
           '"SimSun", "Songti SC", "Noto Serif CJK SC", serif',
         fontSize: '14px',
         lineHeight: 1.7,
+        WebkitPrintColorAdjust: 'exact',
+        printColorAdjust: 'exact',
       }}
     >
       <PrintDocumentHeader
@@ -202,22 +204,22 @@ export const ExamRequestPrint = forwardRef<
       />
 
       {/* 患者信息表格 */}
-      <table className="print-table" style={{ marginBottom: '16px' }}>
+      <table className="print-table" style={{ width: '100%', tableLayout: 'fixed', borderCollapse: 'collapse', marginBottom: '16px' }}>
         <tbody>
           <tr>
-            <th style={{ width: '12%', backgroundColor: '#f7fafc', fontWeight: 'bold' }}>
+            <th style={{ width: '12%', backgroundColor: '#fff', color: '#000', fontWeight: 'bold' }}>
               姓名
             </th>
             <td style={{ width: '21%' }}>
               {request.patientName || '—'}
             </td>
-            <th style={{ width: '12%', backgroundColor: '#f7fafc', fontWeight: 'bold' }}>
+            <th style={{ width: '12%', backgroundColor: '#fff', color: '#000', fontWeight: 'bold' }}>
               性别
             </th>
             <td style={{ width: '15%' }}>
               {request.gender || '—'}
             </td>
-            <th style={{ width: '12%', backgroundColor: '#f7fafc', fontWeight: 'bold' }}>
+            <th style={{ width: '12%', backgroundColor: '#fff', color: '#000', fontWeight: 'bold' }}>
               年龄
             </th>
             <td style={{ width: '28%' }}>
@@ -225,27 +227,27 @@ export const ExamRequestPrint = forwardRef<
             </td>
           </tr>
           <tr>
-            <th style={{ backgroundColor: '#f7fafc', fontWeight: 'bold' }}>
+            <th style={{ backgroundColor: '#fff', color: '#000', fontWeight: 'bold' }}>
               科室
             </th>
             <td>{request.department || '—'}</td>
-            <th style={{ backgroundColor: '#f7fafc', fontWeight: 'bold' }}>
+            <th style={{ backgroundColor: '#fff', color: '#000', fontWeight: 'bold' }}>
               病区
             </th>
             <td>{request.ward || '—'}</td>
-            <th style={{ backgroundColor: '#f7fafc', fontWeight: 'bold' }}>
+            <th style={{ backgroundColor: '#fff', color: '#000', fontWeight: 'bold' }}>
               床号
             </th>
             <td>{request.bedNo || '—'}</td>
           </tr>
           <tr>
-            <th style={{ backgroundColor: '#f7fafc', fontWeight: 'bold' }}>
+            <th style={{ backgroundColor: '#fff', color: '#000', fontWeight: 'bold' }}>
               {patientNoLabel}
             </th>
             <td style={{ fontFamily: 'monospace' }} colSpan={2}>
               {request.patientNo || '—'}
             </td>
-            <th style={{ backgroundColor: '#f7fafc', fontWeight: 'bold' }}>
+            <th style={{ backgroundColor: '#fff', color: '#000', fontWeight: 'bold' }}>
               申请时间
             </th>
             <td colSpan={2}>
@@ -294,29 +296,29 @@ export const ExamRequestPrint = forwardRef<
         >
           检查项目：
         </div>
-        <table className="print-table">
+        <table className="print-table" style={{ width: '100%', tableLayout: 'fixed', borderCollapse: 'collapse' }}>
           <thead>
-            <tr style={{ backgroundColor: '#f7fafc' }}>
-              <th style={{ textAlign: 'left', width: '8%', fontWeight: 'bold' }}>
+            <tr style={{ backgroundColor: '#fff' }}>
+              <th style={{ textAlign: 'left', width: '8%', fontWeight: 'bold', color: '#000' }}>
                 序号
               </th>
-              <th style={{ textAlign: 'left', width: '42%', fontWeight: 'bold' }}>
+              <th style={{ textAlign: 'left', width: '42%', fontWeight: 'bold', color: '#000' }}>
                 项目名称
               </th>
-              <th style={{ textAlign: 'left', width: '30%', fontWeight: 'bold' }}>
+              <th style={{ textAlign: 'left', width: '30%', fontWeight: 'bold', color: '#000' }}>
                 检查类别
               </th>
-              <th style={{ textAlign: 'center', width: '20%', fontWeight: 'bold' }}>
+              <th style={{ textAlign: 'center', width: '20%', fontWeight: 'bold', color: '#000' }}>
                 数量
               </th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td style={{ textAlign: 'center' }}>1</td>
-              <td>{request.examItem || '—'}</td>
-              <td>{request.examCategory || '—'}</td>
-              <td style={{ textAlign: 'center' }}>1次</td>
+              <td style={{ textAlign: 'center', whiteSpace: 'pre-wrap', wordBreak: 'break-word', overflowWrap: 'anywhere', lineHeight: 1.5, backgroundColor: '#fff', color: '#000', padding: '4px 6px' }}>1</td>
+              <td style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', overflowWrap: 'anywhere', lineHeight: 1.5, backgroundColor: '#fff', color: '#000', padding: '4px 6px' }}>{request.examItem || '—'}</td>
+              <td style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', overflowWrap: 'anywhere', lineHeight: 1.5, backgroundColor: '#fff', color: '#000', padding: '4px 6px' }}>{request.examCategory || '—'}</td>
+              <td style={{ textAlign: 'center', whiteSpace: 'pre-wrap', wordBreak: 'break-word', overflowWrap: 'anywhere', lineHeight: 1.5, backgroundColor: '#fff', color: '#000', padding: '4px 6px' }}>1次</td>
             </tr>
           </tbody>
         </table>

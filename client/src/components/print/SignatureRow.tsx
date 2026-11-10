@@ -137,4 +137,157 @@ export const SignatureBlock: React.FC<SignatureBlockProps> = ({
   );
 };
 
+export interface SignatureItemV2 {
+  label: string;
+  name?: string;
+  signatureUrl?: string;
+  date?: string;
+  titleLabel?: string;
+  titleValue?: string;
+}
+
+export interface SignatureBlockV2Props {
+  items: SignatureItemV2[];
+  marginTop?: number;
+  gap?: number;
+  signatureWidth?: number;
+  signatureHeight?: number;
+  fontSize?: number;
+  fontFamily?: string;
+  alignRight?: boolean;
+}
+
+const SignatureImage: React.FC<{
+  src?: string;
+  alt: string;
+  width: number;
+  height: number;
+}> = ({ src, alt, width, height }) => {
+  const [hasError, setHasError] = React.useState(false);
+  const showPlaceholder = !src || hasError;
+
+  return (
+    <div
+      style={{
+        width,
+        maxWidth: '40%',
+        height,
+        overflow: 'hidden',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        flexShrink: 0,
+      }}
+    >
+      {showPlaceholder ? (
+        <div
+          style={{
+            width: 160,
+            maxWidth: '100%',
+            height: 1,
+            backgroundColor: '#000',
+          }}
+        />
+      ) : (
+        <img
+          src={src}
+          alt={alt}
+          loading="eager"
+          onError={() => setHasError(true)}
+          style={{
+            maxWidth: '100%',
+            maxHeight: '100%',
+            width: 'auto',
+            height: 'auto',
+            objectFit: 'contain',
+            display: 'block',
+          }}
+        />
+      )}
+    </div>
+  );
+};
+
+export const SignatureBlockV2: React.FC<SignatureBlockV2Props> = ({
+  items,
+  marginTop = 24,
+  gap = 12,
+  signatureWidth = 200,
+  signatureHeight = 48,
+  fontSize = 12.5,
+  fontFamily = '"SimSun", "宋体", serif',
+  alignRight = true,
+}) => {
+  const containerStyle: React.CSSProperties = {
+    marginTop,
+    display: 'flex',
+    flexDirection: 'column',
+    gap,
+  };
+  if (alignRight) {
+    containerStyle.marginLeft = 'auto';
+  }
+
+  return (
+    <div style={containerStyle} className="no-break-inside">
+      {items.map((item: SignatureItemV2, idx: number) => (
+        <div
+          key={idx}
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            width: 'fit-content',
+            alignSelf: alignRight ? 'flex-end' : 'flex-start',
+          }}
+        >
+          {/* 第1行：标签 + 姓名   职称：职称值 */}
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              width: signatureWidth,
+              fontFamily,
+              fontSize,
+              color: '#000',
+              whiteSpace: 'nowrap',
+              marginBottom: 4,
+            }}
+          >
+            <span style={{ whiteSpace: 'nowrap' }}>
+              {item.label}：{item.name || ''}
+            </span>
+            {item.titleLabel && item.titleValue && (
+              <span style={{ whiteSpace: 'nowrap' }}>
+                {item.titleLabel}：{item.titleValue}
+              </span>
+            )}
+          </div>
+          {/* 第2行：签名图容器 */}
+          <SignatureImage
+            src={item.signatureUrl}
+            alt={`${item.name || item.label}签名`}
+            width={signatureWidth}
+            height={signatureHeight}
+          />
+          {/* 第3行：日期 */}
+          <div
+            style={{
+              width: signatureWidth,
+              textAlign: 'right',
+              fontSize: 12,
+              color: '#000',
+              whiteSpace: 'nowrap',
+              marginTop: 6,
+              fontFamily,
+            }}
+          >
+            {item.date || ''}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+};
+
 export default SignatureRow;

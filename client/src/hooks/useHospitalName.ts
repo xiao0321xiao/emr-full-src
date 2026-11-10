@@ -12,7 +12,7 @@ export const CAMPUS_OPTIONS = [
 ];
 
 const BASE_NAME = '奶龙国第一人民医院';
-const BASE_EN_NAME = 'THE FIRST PEOPLE\'S HOSPITAL OF NAILONG';
+const BASE_EN_NAME = 'THE FIRST PEOPLE\'S HOSPITAL OF NAILONGGUO';
 
 export function getHospitalName(campusId?: string): string {
   if (!campusId) return BASE_NAME;

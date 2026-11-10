@@ -85,17 +85,24 @@ export const AnesthesiaPrint: React.FC<AnesthesiaPrintProps> = ({
     margin: '0 auto',
     boxSizing: 'border-box',
     position: 'relative',
+    WebkitPrintColorAdjust: 'exact',
+    printColorAdjust: 'exact',
   };
 
   const labelStyle: React.CSSProperties = {
     width: '12%',
+    backgroundColor: '#fff',
+    color: '#000',
   };
 
   const valueStyle: React.CSSProperties = {
-    overflow: 'hidden',
-    textOverflow: 'ellipsis',
-    whiteSpace: 'nowrap',
-    maxWidth: 0,
+    whiteSpace: 'pre-wrap',
+    wordBreak: 'break-word',
+    overflowWrap: 'anywhere',
+    lineHeight: 1.5,
+    backgroundColor: '#fff',
+    color: '#000',
+    padding: '4px 6px',
   };
 
   const sectionTitleStyle: React.CSSProperties = {
@@ -113,11 +120,19 @@ export const AnesthesiaPrint: React.FC<AnesthesiaPrintProps> = ({
   const thCenterStyle: React.CSSProperties = {
     textAlign: 'center',
     fontWeight: 'bold',
+    backgroundColor: '#fff',
+    color: '#000',
   };
 
   const tdCenterStyle: React.CSSProperties = {
     textAlign: 'center',
-    whiteSpace: 'nowrap',
+    whiteSpace: 'pre-wrap',
+    wordBreak: 'break-word',
+    overflowWrap: 'anywhere',
+    lineHeight: 1.5,
+    backgroundColor: '#fff',
+    color: '#000',
+    padding: '4px 6px',
   };
 
   const surgeryNames = data.surgeries?.join('、') || DASH;
@@ -160,7 +175,7 @@ export const AnesthesiaPrint: React.FC<AnesthesiaPrintProps> = ({
     <div className={className} style={{ fontFamily: FONT }}>
       <div style={outerStyle}>
         <PrintDocumentHeader
-          hospitalEn="NAILONG FIRST PEOPLE'S HOSPITAL"
+          hospitalEn="NAILONGGUO FIRST PEOPLE'S HOSPITAL"
           title="麻醉记录单"
           cnFontSize={24}
           cnLetterSpacing="3px"
@@ -192,7 +207,7 @@ export const AnesthesiaPrint: React.FC<AnesthesiaPrintProps> = ({
         />
 
         {/* 患者信息表格 */}
-        <table className="print-table">
+        <table className="print-table" style={{ width: '100%', tableLayout: 'fixed', borderCollapse: 'collapse' }}>
           <tbody>
             <tr className="no-break-inside">
               <th style={labelStyle}>姓名</th>
@@ -221,7 +236,7 @@ export const AnesthesiaPrint: React.FC<AnesthesiaPrintProps> = ({
 
         {/* 麻醉信息 */}
         <div style={sectionTitleStyle} className="no-break-inside">麻醉信息</div>
-        <table className="print-table">
+        <table className="print-table" style={{ width: '100%', tableLayout: 'fixed', borderCollapse: 'collapse' }}>
           <tbody>
             <tr className="no-break-inside">
               <th style={labelStyle}>麻醉方式</th>
@@ -240,7 +255,7 @@ export const AnesthesiaPrint: React.FC<AnesthesiaPrintProps> = ({
 
         {/* 术前用药 */}
         <div style={sectionTitleStyle} className="no-break-inside">术前用药</div>
-        <table className="print-table">
+        <table className="print-table" style={{ width: '100%', tableLayout: 'fixed', borderCollapse: 'collapse' }}>
           <tbody>
             <tr className="no-break-inside">
               <th style={{ ...labelStyle, width: '15%' }}>药物名称</th>
@@ -256,7 +271,7 @@ export const AnesthesiaPrint: React.FC<AnesthesiaPrintProps> = ({
 
         {/* 麻醉用药 */}
         <div style={sectionTitleStyle} className="no-break-inside">麻醉用药</div>
-        <table className="print-table">
+        <table className="print-table" style={{ width: '100%', tableLayout: 'fixed', borderCollapse: 'collapse' }}>
           <thead>
             <tr className="no-break-inside">
               <th style={{ ...thCenterStyle, width: '8%' }}>序号</th>
@@ -294,7 +309,7 @@ export const AnesthesiaPrint: React.FC<AnesthesiaPrintProps> = ({
 
         {/* 术中监测记录 */}
         <div style={sectionTitleStyle} className="no-break-inside">术中监测记录</div>
-        <table className="print-table">
+        <table className="print-table" style={{ width: '100%', tableLayout: 'fixed', borderCollapse: 'collapse' }}>
           <thead>
             <tr className="no-break-inside">
               <th style={thCenterStyle}>时间</th>
@@ -323,7 +338,7 @@ export const AnesthesiaPrint: React.FC<AnesthesiaPrintProps> = ({
 
         {/* 麻醉小结 */}
         <div style={sectionTitleStyle} className="no-break-inside">麻醉小结</div>
-        <table className="print-table">
+        <table className="print-table" style={{ width: '100%', tableLayout: 'fixed', borderCollapse: 'collapse' }}>
           <tbody>
             <tr className="no-break-inside">
               <th style={labelStyle}>麻醉效果</th>
@@ -346,7 +361,7 @@ export const AnesthesiaPrint: React.FC<AnesthesiaPrintProps> = ({
 
         {/* 苏醒情况 */}
         <div style={sectionTitleStyle} className="no-break-inside">苏醒情况</div>
-        <table className="print-table">
+        <table className="print-table" style={{ width: '100%', tableLayout: 'fixed', borderCollapse: 'collapse' }}>
           <tbody>
             <tr className="no-break-inside">
               <th style={labelStyle}>苏醒时间</th>

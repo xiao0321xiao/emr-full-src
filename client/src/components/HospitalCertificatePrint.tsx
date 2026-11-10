@@ -85,6 +85,8 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
         color: '#000',
         boxSizing: 'border-box',
         position: 'relative',
+        WebkitPrintColorAdjust: 'exact',
+        printColorAdjust: 'exact',
       }
     : {
         width: '210mm',
@@ -95,6 +97,8 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
         margin: '0 auto',
         boxSizing: 'border-box',
         position: 'relative',
+        WebkitPrintColorAdjust: 'exact',
+        printColorAdjust: 'exact',
       };
 
   const fieldRow = (label: string, value: string, extraValueStyle: React.CSSProperties = {}): React.ReactNode => (

@@ -1461,7 +1461,7 @@ const ClinicListPage = () => {
                style={{ fontFamily: '"SimSun", "宋体", serif' }}
              >
               <Plus className="w-4 h-4" />
-              去模拟门诊体验一下
+              去LEKE门诊体验一下
             </Link>
           </div>
         )}

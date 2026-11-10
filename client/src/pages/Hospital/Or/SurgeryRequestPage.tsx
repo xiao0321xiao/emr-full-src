@@ -840,24 +840,20 @@ export default function SurgeryRequestPage() {
   ${PRINT_HEADER_CSS}
   .print-header-right { bottom: 4px; top: auto; transform: none; font-family: "SimSun", "宋体", serif; }
   .print-header-divider { margin-bottom: 16px; }
-  .info-table { width: 100%; border-collapse: collapse; margin-bottom: 14px; }
-  .info-table td { border: 1px solid #000; padding: 6px 8px; font-size: 14px; }
-  .info-label { width: 90px; background: transparent; text-align: right; font-weight: bold; padding-right: 8px; white-space: nowrap; }
+  .info-table { width: 100%; table-layout: fixed; border-collapse: collapse; margin-bottom: 14px; }
+  .info-table td { border: 1px solid #000; padding: 4px 6px; font-size: 14px; background: #fff; color: #000; word-break: break-word; overflow-wrap: anywhere; white-space: pre-wrap; line-height: 1.5; vertical-align: middle; }
+  .info-label { width: 90px; background: #fff !important; color: #000 !important; text-align: right; font-weight: bold; padding-right: 8px; white-space: nowrap; }
   .info-label::after { content: "："; }
-  .section-title { font-weight: bold; font-size: 15px; margin: 14px 0 8px; border-bottom: 1px solid #000; padding-bottom: 4px; }
-  .content-box { border: 1px solid #000; padding: 10px 12px; min-height: 60px; white-space: pre-wrap; line-height: 1.8; background: #fff; }
-  .signature-block { margin-top: 30px; display: flex; justify-content: space-between; gap: 20px; page-break-inside: avoid; }
-  .signature-col { flex: 1; min-width: 0; }
-  .signature-line-wrap { display: flex; align-items: flex-end; gap: 4px; }
-  .signature-label { font-size: 14px; white-space: nowrap; flex-shrink: 0; }
-  .signature-line { flex: 1; display: flex; align-items: flex-end; gap: 6px; min-height: 40px; border-bottom: 1px solid #000; padding-bottom: 2px; overflow: visible; }
-  .signature-img { max-width: 140px; max-height: 40px; width: auto; height: auto; object-fit: contain; opacity: 0.9; background: transparent; flex-shrink: 0; }
-  .signature-name { display: inline-block; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #000; padding-left: 4px; line-height: 1.3; flex-shrink: 0; white-space: nowrap; }
-  .signature-date-wrap { display: flex; align-items: flex-end; gap: 4px; margin-top: 6px; }
-  .signature-date-placeholder { white-space: nowrap; flex-shrink: 0; visibility: hidden; font-size: 14px; }
-  .signature-date-inner { flex: 1; display: flex; align-items: flex-end; gap: 4px; }
-  .signature-date-label { white-space: nowrap; flex-shrink: 0; font-size: 14px; }
-  .signature-date-value { flex: 1; border-bottom: 1px solid #000; padding: 0 4px; font-size: 14px; min-height: 22px; }
+  .section-title { font-weight: bold; font-size: 15px; margin: 14px 0 8px; border-bottom: 1px solid #000; padding-bottom: 4px; color: #000; }
+  .content-box { border: 1px solid #000; padding: 10px 12px; min-height: 60px; white-space: pre-wrap; line-height: 1.8; background: #fff; color: #000; word-break: break-word; overflow-wrap: anywhere; }
+  .signature-block-v2 { margin-top: 24px; display: flex; flex-direction: column; gap: 12px; align-items: flex-end; page-break-inside: avoid; }
+  .signature-item-v2 { width: 280px; }
+  .signature-item-top { display: flex; align-items: baseline; justify-content: space-between; font-size: 14px; color: #000; white-space: nowrap; }
+  .signature-item-top .left-label { flex-shrink: 0; }
+  .signature-item-top .right-title { flex-shrink: 0; font-size: 12px; }
+  .signature-img-wrap { width: 200px; max-width: 100%; height: 48px; overflow: hidden; display: flex; align-items: center; justify-content: center; margin-top: 2px; border-bottom: 1px solid #000; }
+  .signature-img-wrap img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; background: transparent; display: block; }
+  .signature-item-date { font-size: 12px; color: #000; text-align: right; margin-top: 6px; white-space: nowrap; padding-right: 0; }
 </style></head><body>
   <div class="print-page">
     ${buildPrintHeaderHtml({
@@ -919,92 +915,37 @@ export default function SurgeryRequestPage() {
       </tr>
     </table>
 
-    <div class="signature-block">
-      <div class="signature-col">
-        <div class="signature-line-wrap">
-          <span class="signature-label">手术医师签名：</span>
-          <span class="signature-line">
-            ${r.surgeonName ? `<span class="signature-name">${r.surgeonName}</span>` : ''}
-            ${buildSignatureImgHtml(r.surgeonName || '', 'doctor')}
-          </span>
+    <div class="signature-block-v2">
+      <div class="signature-item-v2">
+        <div class="signature-item-top">
+          <span class="left-label">申请医师：${r.surgeonName || ''}</span>
         </div>
-        <div class="signature-date-wrap">
-          <span class="signature-date-placeholder">手术医师签名：</span>
-          <span class="signature-date-inner">
-            <span class="signature-date-label">日　　期：</span>
-            <span class="signature-date-value">${requestDate}</span>
-          </span>
+        <div class="signature-img-wrap">
+          ${buildSignatureImgHtml(r.surgeonName || '', 'doctor')}
         </div>
+        <div class="signature-item-date">${requestDate}</div>
       </div>
-      <div class="signature-col">
-        <div class="signature-line-wrap">
-          <span class="signature-label">助手签名：</span>
-          <span class="signature-line">
-            ${r.assistantName ? `<span class="signature-name">${r.assistantName}</span>` : ''}
-            ${buildSignatureImgHtml(r.assistantName || '', 'doctor')}
-          </span>
+      <div class="signature-item-v2">
+        <div class="signature-item-top">
+          <span class="left-label">科主任审批：${r.deptApprover || ''}</span>
         </div>
-        <div class="signature-date-wrap">
-          <span class="signature-date-placeholder">助手签名：</span>
-          <span class="signature-date-inner">
-            <span class="signature-date-label">日　　期：</span>
-            <span class="signature-date-value">${requestDate}</span>
-          </span>
+        <div class="signature-img-wrap">
+          ${buildSignatureImgHtml(r.deptApprover || '', 'doctor')}
         </div>
+        <div class="signature-item-date">${requestDate}</div>
       </div>
-      <div class="signature-col">
-        <div class="signature-line-wrap">
-          <span class="signature-label">麻醉医师签名：</span>
-          <span class="signature-line">
-            ${r.anesthesiologistName ? `<span class="signature-name">${r.anesthesiologistName}</span>` : ''}
-            ${buildSignatureImgHtml(r.anesthesiologistName || '', 'anesthesia')}
-          </span>
+      <div class="signature-item-v2">
+        <div class="signature-item-top">
+          <span class="left-label">麻醉科审批：${r.anesthesiologistName || ''}</span>
         </div>
-        <div class="signature-date-wrap">
-          <span class="signature-date-placeholder">麻醉医师签名：</span>
-          <span class="signature-date-inner">
-            <span class="signature-date-label">日　　期：</span>
-            <span class="signature-date-value">${requestDate}</span>
-          </span>
+        <div class="signature-img-wrap">
+          ${buildSignatureImgHtml(r.anesthesiologistName || '', 'anesthesia')}
         </div>
+        <div class="signature-item-date">${requestDate}</div>
       </div>
     </div>
 
-    <div class="signature-block" style="margin-top: 24px;">
-      <div class="signature-col">
-        <div class="signature-line-wrap">
-          <span class="signature-label">科主任签名：</span>
-          <span class="signature-line">
-            ${r.deptApprover ? `<span class="signature-name">${r.deptApprover}</span>` : ''}
-            ${buildSignatureImgHtml(r.deptApprover || '', 'doctor')}
-          </span>
-        </div>
-        <div class="signature-date-wrap">
-          <span class="signature-date-placeholder">科主任签名：</span>
-          <span class="signature-date-inner">
-            <span class="signature-date-label">日　　期：</span>
-            <span class="signature-date-value">${requestDate}</span>
-          </span>
-        </div>
-      </div>
-      <div class="signature-col">
-        <div class="signature-line-wrap">
-          <span class="signature-label">申请医师签名：</span>
-          <span class="signature-line">
-            ${r.surgeonName ? `<span class="signature-name">${r.surgeonName}</span>` : ''}
-            ${buildSignatureImgHtml(r.surgeonName || '', 'doctor')}
-          </span>
-        </div>
-        <div class="signature-date-wrap">
-          <span class="signature-date-placeholder">申请医师签名：</span>
-          <span class="signature-date-inner">
-            <span class="signature-date-label">日　　期：</span>
-            <span class="signature-date-value">${requestDate}</span>
-          </span>
-        </div>
-      </div>
-      <div class="signature-col"></div>
-    </div>
+    <div style="border-bottom: 2px solid #000; margin-top: 40px;"></div>
   </div>
 ${autoPrint ? `<script>
 (function() {
