@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useCallback } from 'react';
 import { PenLine, RotateCcw } from 'lucide-react';
 import { Image } from '@client/src/components/ui/image';
 import SignaturePad from '@client/src/components/SignaturePad';
@@ -24,7 +24,25 @@ export const HandwrittenSignature: React.FC<HandwrittenSignatureProps> = ({
   inline = false,
 }) => {
   const [open, setOpen] = useState(false);
+  const [imgError, setImgError] = useState(false);
   const signed = Boolean(signatureUrl);
+
+  const handleError = useCallback(() => {
+    setImgError(true);
+  }, []);
+
+  // 图片加载失败时显示占位横线
+  const signaturePlaceholder = (
+    <span
+      className="block"
+      style={{
+        width: '120px',
+        height: '1px',
+        background: '#000',
+        margin: '0 auto',
+      }}
+    />
+  );
 
   if (inline) {
     return (
@@ -39,13 +57,29 @@ export const HandwrittenSignature: React.FC<HandwrittenSignatureProps> = ({
         </span>
         <span className="flex-1 border-b border-slate-400 min-w-[120px] pb-0.5 inline-block overflow-visible h-9">
           {signed ? (
-            <Image
-              src={signatureUrl}
-              alt="签名"
-              className="w-full h-full object-contain opacity-100"
-              placeholder="empty"
-              style={{ backgroundColor: 'transparent', backgroundImage: 'none' }}
-            />
+            imgError ? (
+              <div className="w-full h-full flex items-center justify-center">
+                {signaturePlaceholder}
+              </div>
+            ) : (
+              <Image
+                src={signatureUrl}
+                alt="签名"
+                className="w-full h-full object-contain opacity-100"
+                placeholder="empty"
+                loading="eager"
+                onError={handleError}
+                style={{
+                  backgroundColor: 'transparent',
+                  backgroundImage: 'none',
+                  maxWidth: '100%',
+                  maxHeight: '100%',
+                  width: 'auto',
+                  height: 'auto',
+                  objectFit: 'contain',
+                }}
+              />
+            )
           ) : (
             <button
               type="button"
@@ -81,13 +115,27 @@ export const HandwrittenSignature: React.FC<HandwrittenSignatureProps> = ({
       {signed ? (
         <>
           <span className="inline-flex items-center justify-center border-b border-slate-400 min-w-[100px] pb-0.5 overflow-visible h-9">
-            <Image
-              src={signatureUrl}
-              alt="签名"
-              className="w-full h-full object-contain opacity-100"
-              placeholder="empty"
-              style={{ backgroundColor: 'transparent', backgroundImage: 'none' }}
-            />
+            {imgError ? (
+              signaturePlaceholder
+            ) : (
+              <Image
+                src={signatureUrl}
+                alt="签名"
+                className="w-full h-full object-contain opacity-100"
+                placeholder="empty"
+                loading="eager"
+                onError={handleError}
+                style={{
+                  backgroundColor: 'transparent',
+                  backgroundImage: 'none',
+                  maxWidth: '100%',
+                  maxHeight: '100%',
+                  width: 'auto',
+                  height: 'auto',
+                  objectFit: 'contain',
+                }}
+              />
+            )}
           </span>
           {onRevoke && (
             <button

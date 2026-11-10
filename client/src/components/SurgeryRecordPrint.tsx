@@ -50,6 +50,8 @@ export const SurgeryRecordPrint: React.FC<SurgeryRecordPrintProps> = ({
     fontFamily: FONT,
     fontSize: 14,
     lineHeight: 1.8,
+    WebkitPrintColorAdjust: 'exact',
+    printColorAdjust: 'exact',
   };
 
   const statusText = (() => {

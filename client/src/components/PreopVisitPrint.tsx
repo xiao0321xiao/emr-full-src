@@ -101,19 +101,26 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
     fontFamily: FONT,
     fontSize: FONT_SIZE,
     lineHeight: LINE_HEIGHT,
+    WebkitPrintColorAdjust: 'exact',
+    printColorAdjust: 'exact',
   };
 
   const labelStyle: React.CSSProperties = {
     width: '12%',
     whiteSpace: 'nowrap',
     background: '#fff',
+    color: '#000',
   };
 
   const valueStyle: React.CSSProperties = {
     textAlign: 'left',
-    overflow: 'hidden',
-    textOverflow: 'ellipsis',
-    whiteSpace: 'nowrap',
+    whiteSpace: 'pre-wrap',
+    wordBreak: 'break-word',
+    overflowWrap: 'anywhere',
+    lineHeight: 1.5,
+    backgroundColor: '#fff',
+    color: '#000',
+    padding: '4px 6px',
   };
 
   const sectionTitleStyle: React.CSSProperties = {
@@ -216,7 +223,7 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
         </div>
 
         {/* 信息表格 */}
-        <table className="print-table no-break-inside">
+        <table className="print-table no-break-inside" style={{ width: '100%', tableLayout: 'fixed', borderCollapse: 'collapse' }}>
           <tbody>
             <tr>
               <th style={{ ...labelStyle, width: '14%' }}>访视单号</th>
@@ -260,7 +267,7 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
 
         {/* 一般情况（生命体征） */}
         <div style={sectionTitleStyle} className="no-break-inside">一、一般情况</div>
-        <table className="print-table">
+        <table className="print-table" style={{ width: '100%', tableLayout: 'fixed', borderCollapse: 'collapse' }}>
           <tbody>
             <tr>
               <th style={{ ...labelStyle, width: '15%' }}>体温（℃）</th>
@@ -309,7 +316,7 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
 
         {/* 既往史与用药史 */}
         <div style={sectionTitleStyle} className="no-break-inside">二、既往史与用药史</div>
-        <table className="print-table">
+        <table className="print-table" style={{ width: '100%', tableLayout: 'fixed', borderCollapse: 'collapse' }}>
           <tbody>
             <tr>
               <th
@@ -355,7 +362,7 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
 
         {/* 麻醉前评估 */}
         <div style={sectionTitleStyle} className="no-break-inside">三、麻醉前评估</div>
-        <table className="print-table">
+        <table className="print-table" style={{ width: '100%', tableLayout: 'fixed', borderCollapse: 'collapse' }}>
           <tbody>
             <tr>
               <td
@@ -374,7 +381,7 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
 
         {/* 麻醉计划与注意事项 */}
         <div style={sectionTitleStyle} className="no-break-inside">四、麻醉计划与注意事项</div>
-        <table className="print-table">
+        <table className="print-table" style={{ width: '100%', tableLayout: 'fixed', borderCollapse: 'collapse' }}>
           <tbody>
             <tr>
               <td
@@ -393,7 +400,7 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
 
         {/* 术前准备 */}
         <div style={sectionTitleStyle} className="no-break-inside">五、术前准备</div>
-        <table className="print-table">
+        <table className="print-table" style={{ width: '100%', tableLayout: 'fixed', borderCollapse: 'collapse' }}>
           <tbody>
             <tr>
               <th style={{ ...labelStyle, width: '15%' }}>禁食禁饮</th>

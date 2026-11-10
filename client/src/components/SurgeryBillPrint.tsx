@@ -170,10 +170,13 @@ const SurgeryBillPrint: React.FC<SurgeryBillPrintProps> = ({
     boxSizing: 'border-box',
     position: 'relative',
     fontFamily: FONT,
+    WebkitPrintColorAdjust: 'exact',
+    printColorAdjust: 'exact',
   };
 
   const tableStyle: React.CSSProperties = {
     width: '100%',
+    tableLayout: 'fixed',
     borderCollapse: 'collapse',
     fontSize: FONT_SIZE,
     fontFamily: FONT,
@@ -183,9 +186,15 @@ const SurgeryBillPrint: React.FC<SurgeryBillPrintProps> = ({
 
   const cellStyle: React.CSSProperties = {
     border: '1px solid #000',
-    padding: '6px 8px',
+    padding: '4px 6px',
     verticalAlign: 'middle',
     fontSize: FONT_SIZE,
+    whiteSpace: 'pre-wrap',
+    wordBreak: 'break-word',
+    overflowWrap: 'anywhere',
+    lineHeight: 1.5,
+    backgroundColor: '#fff',
+    color: '#000',
   };
 
   const labelStyle: React.CSSProperties = {
@@ -193,7 +202,8 @@ const SurgeryBillPrint: React.FC<SurgeryBillPrintProps> = ({
     width: '12%',
     textAlign: 'center',
     fontWeight: 'normal',
-    background: '#f5f5f5',
+    background: '#fff',
+    color: '#000',
     whiteSpace: 'nowrap',
   };
 
@@ -206,7 +216,8 @@ const SurgeryBillPrint: React.FC<SurgeryBillPrintProps> = ({
     ...cellStyle,
     textAlign: 'center',
     fontWeight: 'bold',
-    background: '#f0f0f0',
+    background: '#fff',
+    color: '#000',
   };
 
   const total = data.total ?? data.items?.reduce((s, it) => s + it.amount, 0) ?? 0;

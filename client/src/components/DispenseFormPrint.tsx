@@ -59,6 +59,8 @@ export const DispenseFormPrint: React.FC<DispenseFormPrintProps> = ({
         color: '#000',
         boxSizing: 'border-box',
         position: 'relative',
+        WebkitPrintColorAdjust: 'exact',
+        printColorAdjust: 'exact',
       }
     : {
         width: '210mm',
@@ -69,27 +71,47 @@ export const DispenseFormPrint: React.FC<DispenseFormPrintProps> = ({
         margin: '0 auto',
         boxSizing: 'border-box',
         position: 'relative',
+        WebkitPrintColorAdjust: 'exact',
+        printColorAdjust: 'exact',
       };
 
   const labelCellStyle: React.CSSProperties = {
     width: '14%',
     textAlign: 'center',
     fontWeight: 'bold',
-    background: '#f5f5f5',
+    background: '#fff',
+    color: '#000',
+    whiteSpace: 'nowrap',
   };
 
   const valueCellStyle: React.CSSProperties = {
     textAlign: 'left',
+    whiteSpace: 'pre-wrap',
+    wordBreak: 'break-word',
+    overflowWrap: 'anywhere',
+    lineHeight: 1.5,
+    backgroundColor: '#fff',
+    color: '#000',
+    padding: '4px 6px',
   };
 
   const drugThStyle: React.CSSProperties = {
     textAlign: 'center',
     fontWeight: 'bold',
-    background: '#f0f0f0',
+    background: '#fff',
+    color: '#000',
+    whiteSpace: 'nowrap',
   };
 
   const drugTdStyle: React.CSSProperties = {
     verticalAlign: 'middle',
+    whiteSpace: 'pre-wrap',
+    wordBreak: 'break-word',
+    overflowWrap: 'anywhere',
+    lineHeight: 1.5,
+    backgroundColor: '#fff',
+    color: '#000',
+    padding: '4px 6px',
   };
 
   const title = data.dispenseType === 'inpatient' ? '住院发药核对单' : '门诊发药单';
@@ -135,7 +157,7 @@ export const DispenseFormPrint: React.FC<DispenseFormPrintProps> = ({
         />
 
         {/* 患者信息表格 */}
-        <table className="print-table no-break-inside">
+        <table className="print-table no-break-inside" style={{ width: '100%', tableLayout: 'fixed', borderCollapse: 'collapse' }}>
           <tbody>
             <tr>
               <th style={labelCellStyle}>姓名</th>
@@ -176,7 +198,7 @@ export const DispenseFormPrint: React.FC<DispenseFormPrintProps> = ({
         </div>
 
         {/* 药品明细表格 */}
-        <table className="print-table no-break-inside">
+        <table className="print-table no-break-inside" style={{ width: '100%', tableLayout: 'fixed', borderCollapse: 'collapse' }}>
           <thead>
             <tr>
               <th style={{ ...drugThStyle, width: '8%' }}>序号</th>

@@ -1,5 +1,4 @@
 import { useState, useRef, useEffect } from 'react';
-import { formatAge } from '@shared/utils/age';
 import { useNavigate, Link } from 'react-router-dom';
 import { Stethoscope, ArrowRight, X, FileText, Search, Shield, UserPlus, Check, ChevronDown, Plus } from 'lucide-react';
 import { logger } from '@lark-apaas/client-toolkit/logger';
@@ -376,7 +375,7 @@ const ClinicHomePage = () => {
                                     {patient.name}
                                   </span>
                                   <span className="text-xs text-[#718096]">
-                                    {patient.gender} · {formatAge(patient.age)}
+                                    {patient.gender} · {patient.age}岁
                                   </span>
                                 </div>
                                 <span className="text-xs text-[#3182ce] font-medium">

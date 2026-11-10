@@ -72,15 +72,26 @@ export const PacuPrint: React.FC<PacuPrintProps> = ({ data, className = '' }) =>
     margin: '0 auto',
     boxSizing: 'border-box',
     position: 'relative',
+    WebkitPrintColorAdjust: 'exact',
+    printColorAdjust: 'exact',
   };
 
   const labelStyle: React.CSSProperties = {
     width: '14%',
     whiteSpace: 'nowrap',
+    backgroundColor: '#fff',
+    color: '#000',
   };
 
   const valueStyle: React.CSSProperties = {
     textAlign: 'left',
+    whiteSpace: 'pre-wrap',
+    wordBreak: 'break-word',
+    overflowWrap: 'anywhere',
+    lineHeight: 1.5,
+    backgroundColor: '#fff',
+    color: '#000',
+    padding: '4px 6px',
   };
 
   const sectionTitleStyle: React.CSSProperties = {
@@ -99,11 +110,20 @@ export const PacuPrint: React.FC<PacuPrintProps> = ({ data, className = '' }) =>
     textAlign: 'center',
     fontWeight: 'bold',
     fontSize: 13,
+    backgroundColor: '#fff',
+    color: '#000',
   };
 
   const tdCenterStyle: React.CSSProperties = {
     textAlign: 'center',
     fontSize: 13,
+    whiteSpace: 'pre-wrap',
+    wordBreak: 'break-word',
+    overflowWrap: 'anywhere',
+    lineHeight: 1.5,
+    backgroundColor: '#fff',
+    color: '#000',
+    padding: '4px 6px',
   };
 
   const get = (v: string | number | undefined): string => {
@@ -275,7 +295,7 @@ export const PacuPrint: React.FC<PacuPrintProps> = ({ data, className = '' }) =>
         />
 
         {/* 患者信息表格 */}
-        <table className="print-table">
+        <table className="print-table" style={{ width: '100%', tableLayout: 'fixed', borderCollapse: 'collapse' }}>
           <tbody>
             <tr className="no-break-inside">
               <th style={labelStyle}>姓名</th>
@@ -306,7 +326,7 @@ export const PacuPrint: React.FC<PacuPrintProps> = ({ data, className = '' }) =>
 
         {/* 复苏信息 */}
         <div style={sectionTitleStyle} className="no-break-inside">复苏信息</div>
-        <table className="print-table">
+        <table className="print-table" style={{ width: '100%', tableLayout: 'fixed', borderCollapse: 'collapse' }}>
           <tbody>
             <tr className="no-break-inside">
               <th style={labelStyle}>入PACU时间</th>
@@ -327,7 +347,7 @@ export const PacuPrint: React.FC<PacuPrintProps> = ({ data, className = '' }) =>
 
         {/* 生命体征监测 */}
         <div style={sectionTitleStyle} className="no-break-inside">生命体征监测</div>
-        <table className="print-table">
+        <table className="print-table" style={{ width: '100%', tableLayout: 'fixed', borderCollapse: 'collapse' }}>
           <thead>
             <tr className="no-break-inside">
               <th style={{ ...thCenterStyle, width: '14%' }}>时间</th>
@@ -371,7 +391,7 @@ export const PacuPrint: React.FC<PacuPrintProps> = ({ data, className = '' }) =>
         >
           Steward 苏醒评分
         </div>
-        <table className="print-table">
+        <table className="print-table" style={{ width: '100%', tableLayout: 'fixed', borderCollapse: 'collapse' }}>
           <thead>
             <tr className="no-break-inside">
               <th style={{ ...thCenterStyle, width: '25%' }}>项目</th>
@@ -432,7 +452,7 @@ export const PacuPrint: React.FC<PacuPrintProps> = ({ data, className = '' }) =>
         >
           Aldrete 评分
         </div>
-        <table className="print-table">
+        <table className="print-table" style={{ width: '100%', tableLayout: 'fixed', borderCollapse: 'collapse' }}>
           <thead>
             <tr className="no-break-inside">
               <th style={{ ...thCenterStyle, width: '20%' }}>项目</th>
@@ -511,7 +531,7 @@ export const PacuPrint: React.FC<PacuPrintProps> = ({ data, className = '' }) =>
 
         {/* 术后用药/治疗 */}
         <div style={sectionTitleStyle} className="no-break-inside">术后用药 / 治疗</div>
-        <table className="print-table">
+        <table className="print-table" style={{ width: '100%', tableLayout: 'fixed', borderCollapse: 'collapse' }}>
           <thead>
             <tr className="no-break-inside">
               <th style={{ ...thCenterStyle, width: '8%' }}>序号</th>
@@ -549,7 +569,7 @@ export const PacuPrint: React.FC<PacuPrintProps> = ({ data, className = '' }) =>
 
         {/* 出室情况 */}
         <div style={sectionTitleStyle} className="no-break-inside">出室情况</div>
-        <table className="print-table">
+        <table className="print-table" style={{ width: '100%', tableLayout: 'fixed', borderCollapse: 'collapse' }}>
           <tbody>
             <tr className="no-break-inside">
               <th style={labelStyle}>出室去向</th>

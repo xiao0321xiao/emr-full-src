@@ -1,9 +1,9 @@
 import React, { useMemo } from 'react';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { formatSurgeriesList } from '@client/src/utils/surgery-code';
-import { Image } from '@client/src/components/ui/image';
 import { formatAge } from '@shared/utils/age';
 import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentHeader';
+import { SignatureBlockV2 } from '@client/src/components/print/SignatureRow';
 import { lookupIcd11ByName, formatDiagnosisDualCode } from '@client/src/data/icd-search';
 
 
@@ -114,6 +114,8 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
         margin: '0 auto',
         boxSizing: 'border-box',
         position: 'relative',
+        WebkitPrintColorAdjust: 'exact',
+        printColorAdjust: 'exact',
       }
     : {
         width: '210mm',
@@ -124,6 +126,8 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
         margin: '0 auto',
         boxSizing: 'border-box',
         position: 'relative',
+        WebkitPrintColorAdjust: 'exact',
+        printColorAdjust: 'exact',
       };
 
   const labelStyle: React.CSSProperties = {
@@ -132,27 +136,33 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
     textAlign: 'center',
     verticalAlign: 'middle',
     whiteSpace: 'nowrap',
-    backgroundColor: '#f8fafc',
+    backgroundColor: '#fff',
+    color: '#000',
   };
 
   const valueStyle: React.CSSProperties = {
     textAlign: 'center',
     verticalAlign: 'middle',
-    overflow: 'hidden',
-    textOverflow: 'ellipsis',
-    whiteSpace: 'nowrap',
-    padding: '6px 8px',
+    whiteSpace: 'pre-wrap',
+    wordBreak: 'break-word',
+    overflowWrap: 'anywhere',
+    lineHeight: 1.5,
+    backgroundColor: '#fff',
+    color: '#000',
+    padding: '4px 6px',
   };
 
   const longValueStyle: React.CSSProperties = {
     textAlign: 'left',
     verticalAlign: 'top',
-    whiteSpace: 'normal',
+    whiteSpace: 'pre-wrap',
     wordBreak: 'break-word',
-    overflowWrap: 'break-word',
-    lineHeight: 1.6,
-    padding: '8px 10px',
+    overflowWrap: 'anywhere',
+    lineHeight: 1.5,
+    padding: '4px 6px',
     minHeight: '60px',
+    backgroundColor: '#fff',
+    color: '#000',
   };
 
   const diagnosisNames = data.diagnosis?.length
@@ -186,179 +196,14 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
     return `SQ-${year}-${raw.slice(-6).padStart(6, '0')}`;
   };
 
-  const SignatureColumn: React.FC<{
-    signLabel: string;
-    name?: string;
-    sigSrc?: string;
-    dateValue?: string;
-    titleLabel?: string;
-    titleValue?: string;
-  }> = ({ signLabel, name, sigSrc, dateValue, titleLabel, titleValue }) => {
-    const labelWidth = '7.5em';
-    return (
-      <div
-        className="print-label-row no-break-inside"
-        style={{ flex: '1 1 0', minWidth: 0 }}
-      >
-        {/* 上行：签名标签 + 姓名 + 签名图（内容在下划线上方居中） */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'flex-end',
-            minHeight: '56px',
-            whiteSpace: 'nowrap',
-          }}
-        >
-          <span
-            style={{
-              flexShrink: 0,
-              width: labelWidth,
-              fontFamily: FONT,
-              fontSize: FONT_SIZE,
-              color: '#000',
-              fontWeight: 500,
-              textAlign: 'left',
-              paddingRight: '4px',
-            }}
-          >
-            {signLabel}：
-          </span>
-          <div
-            style={{
-              flex: '1 1 auto',
-              minWidth: 0,
-              borderBottom: '1px solid #000',
-              minHeight: 56,
-              display: 'flex',
-              alignItems: 'flex-end',
-              justifyContent: 'center',
-              gap: '10px',
-              paddingBottom: 2,
-              overflow: 'visible',
-            }}
-          >
-            {name && (
-              <span
-                style={{
-                  fontFamily: '"KaiTi", "楷体", serif',
-                  fontSize: 18,
-                  color: '#000',
-                  whiteSpace: 'nowrap',
-                  flexShrink: 0,
-                  lineHeight: 1.2,
-                }}
-              >
-                {name}
-              </span>
-            )}
-            {sigSrc && (
-              <div
-                style={{
-                  width: 160,
-                  minWidth: 160,
-                  maxWidth: 160,
-                  height: 48,
-                  minHeight: 48,
-                  maxHeight: 48,
-                  overflow: 'hidden',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  flexShrink: 0,
-                }}
-              >
-                <Image
-                  src={sigSrc}
-                  alt={`${name || ''}签名`}
-                  style={{
-                    maxWidth: '100%',
-                    maxHeight: '100%',
-                    width: 'auto',
-                    height: 'auto',
-                    objectFit: 'contain',
-                    backgroundColor: 'transparent',
-                    display: 'block',
-                    margin: '0 auto',
-                  }}
-                />
-              </div>
-            )}
-            {titleLabel && titleValue && (
-              <span
-                style={{
-                  fontFamily: FONT,
-                  fontSize: 11,
-                  color: '#000',
-                  whiteSpace: 'nowrap',
-                  flexShrink: 0,
-                  alignSelf: 'flex-end',
-                  marginLeft: 'auto',
-                  paddingRight: '4px',
-                }}
-              >
-                {titleLabel}：{titleValue}
-              </span>
-            )}
-          </div>
-        </div>
-        {/* 下行：日期标签 + 日期值（标签左端与签名标签对齐，内容在下划线上方居中） */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'flex-end',
-            marginTop: '6px',
-            whiteSpace: 'nowrap',
-          }}
-        >
-          <span
-            style={{
-              flexShrink: 0,
-              width: labelWidth,
-              fontFamily: FONT,
-              fontSize: FONT_SIZE,
-              color: '#000',
-              fontWeight: 500,
-              textAlign: 'left',
-              paddingRight: '4px',
-            }}
-          >
-            日{'　　　　'}期：
-          </span>
-          <div
-            style={{
-              flex: '1 1 auto',
-              minWidth: 0,
-              borderBottom: '1px solid #000',
-              minHeight: 22,
-              display: 'flex',
-              alignItems: 'flex-end',
-              justifyContent: 'center',
-              paddingBottom: 2,
-            }}
-          >
-            <span
-              style={{
-                fontFamily: DATE_FONT,
-                fontSize: FONT_SIZE,
-                color: '#000',
-                whiteSpace: 'nowrap',
-                textAlign: 'center',
-              }}
-            >
-              {dateValue || ''}
-            </span>
-          </div>
-        </div>
-      </div>
-    );
-  };
+
 
   return (
     <div className={className} style={{ fontFamily: FONT }}>
       <div style={outerStyle}>
         <PrintDocumentHeader
           hospitalName="奶龙国第一人民医院中心院区"
-          hospitalEnName="NAILONG FIRST PEOPLE'S HOSPITAL"
+          hospitalEnName="NAILONGGUO FIRST PEOPLE'S HOSPITAL"
           title="手术申请单"
           cnFontSize={24}
           cnLetterSpacing="3px"
@@ -391,7 +236,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
         />
 
         {/* 信息表格 */}
-        <table className="print-table">
+        <table className="print-table" style={{ width: '100%', tableLayout: 'fixed', borderCollapse: 'collapse' }}>
           <tbody>
             {/* 第1行：姓名 / 性别 / 年龄 / 出生日期 / 科室 / 联系电话 */}
             <tr className="no-break-inside">
@@ -570,48 +415,38 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
           </tbody>
         </table>
 
-        {/* 审批签名区：申请医师 / 科主任 / 麻醉科 三栏并排 */}
-        <div
-          style={{
-            marginTop: 22,
-            display: 'flex',
-            flexDirection: 'row',
-            flexWrap: 'nowrap',
-            justifyContent: 'flex-end',
-            alignItems: 'flex-start',
-            gap: 24,
-          }}
-          className="no-break-inside"
-        >
-          <div style={{ flex: '0 0 auto', width: '30%', minWidth: 0 }}>
-            <SignatureColumn
-              signLabel="申请医师"
-              name={data.doctor}
-              sigSrc={doctorSigSrc}
-              dateValue={formatDate(data.createdAt) || formatDate(data.date)}
-              titleLabel="职称"
-              titleValue={data.applicantTitle || ''}
-            />
-          </div>
-          <div style={{ flex: '0 0 auto', width: '30%', minWidth: 0 }}>
-            <SignatureColumn
-              signLabel="科主任审批"
-              name={data.directorSignName}
-              sigSrc={directorSigSrc}
-              dateValue={formatDate(data.createdAt) || ''}
-              titleLabel="职称"
-              titleValue={data.directorTitle || ''}
-            />
-          </div>
-          <div style={{ flex: '0 0 auto', width: '30%', minWidth: 0 }}>
-            <SignatureColumn
-              signLabel="麻醉科审批"
-              name={data.anesthesiologistSignName}
-              sigSrc={anesSigSrc}
-              dateValue={data.anesDate || ''}
-            />
-          </div>
-        </div>
+        {/* 审批签名区：纵向堆叠右对齐 */}
+        <SignatureBlockV2
+          items={[
+            {
+              label: '申请医师',
+              name: data.doctor,
+              signatureUrl: doctorSigSrc,
+              date: formatDate(data.createdAt) || formatDate(data.date),
+              titleLabel: '职称',
+              titleValue: data.applicantTitle || '',
+            },
+            {
+              label: '科主任审批',
+              name: data.directorSignName,
+              signatureUrl: directorSigSrc,
+              date: formatDate(data.createdAt) || '',
+              titleLabel: '职称',
+              titleValue: data.directorTitle || '',
+            },
+            {
+              label: '麻醉科审批',
+              name: data.anesthesiologistSignName,
+              signatureUrl: anesSigSrc,
+              date: data.anesDate || '',
+            },
+          ]}
+          marginTop={24}
+          gap={12}
+          alignRight={true}
+          fontFamily={FONT}
+          fontSize={FONT_SIZE}
+        />
 
         {/* 底部粗黑横线 */}
         <div style={{ borderBottom: '2px solid #000', marginTop: 40 }} className="no-break-inside" />
