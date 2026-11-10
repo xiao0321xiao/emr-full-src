@@ -136,9 +136,14 @@ function normalizeTitleKey(text: string): string {
 // 分节标题（中文标题 + 英文副标题，居中，中英行等宽）
 function sectionTitle(text: string): string {
   const cnText = stripTitleNumber(text);
+  const enText = SECTION_EN_MAP[cnText] || '';
+  const enLine = enText
+    ? `<div class="emr-section-title-en" style="font-size:11px;font-weight:400;line-height:1.3;color:#000;letter-spacing:-0.02em;white-space:nowrap;margin-top:2px;display:inline-block;font-style:normal;">${enText}</div>`
+    : '';
   return `
 <div class="emr-section-title" style="margin:18px 0 8px 0;color:#000;text-align:center;">
-  <div class="emr-section-title-cn" style="font-weight:bold;font-size:15px;line-height:1.4;text-align:center;">${cnText}</div>
+  <div class="emr-section-title-cn" style="font-weight:bold;font-size:15px;line-height:1.4;text-align:center;color:#000;display:inline-block;white-space:nowrap;">${cnText}</div>
+  ${enText ? `<div style="text-align:center;line-height:0;">${enLine}</div>` : ''}
 </div>`;
 }
 

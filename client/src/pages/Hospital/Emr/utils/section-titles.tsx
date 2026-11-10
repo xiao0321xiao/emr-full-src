@@ -46,79 +46,93 @@ export const SECTION_EN_MAP: Record<string, string> = {
   '住院须知/入院告知': 'ADMISSION NOTICE',
   '知情同意书': 'INFORMED CONSENT',
 
-  // 二级标题（正文小节）
-  '基本信息': 'BASIC INFORMATION',
-  '主诉': 'CHIEF COMPLAINT',
-  '现病史': 'HISTORY OF PRESENT ILLNESS',
-  '既往史': 'PAST MEDICAL HISTORY',
-  '个人史': 'PERSONAL HISTORY',
-  '家族史': 'FAMILY HISTORY',
-  '月经史': 'MENSTRUAL HISTORY',
-  '婚育史': 'OBSTETRICAL HISTORY',
-  '体格检查': 'PHYSICAL EXAMINATION',
-  '专科检查': 'SPECIALIST EXAMINATION',
-  '辅助检查': 'AUXILIARY EXAMINATION',
-  '实验室检查': 'LABORATORY EXAMINATION',
-  '影像学检查': 'IMAGING EXAMINATION',
-  '初步诊断': 'PRELIMINARY DIAGNOSIS',
-  '诊断': 'DIAGNOSIS',
-  '主要诊断': 'PRIMARY DIAGNOSIS',
-  '目前生命体征': 'CURRENT VITAL SIGNS',
-  '主要治疗措施': 'MAIN TREATMENT MEASURES',
-  '入院诊断': 'ADMISSION DIAGNOSIS',
-  '出院诊断': 'DISCHARGE DIAGNOSIS',
-  '诊疗计划': 'TREATMENT PLAN',
-  '治疗计划': 'TREATMENT PLAN',
-  '处理意见': 'TREATMENT ADVICE',
-  '手术名称': 'OPERATION NAME',
-  '麻醉方式': 'ANESTHESIA METHOD',
-  '术前诊断': 'PREOPERATIVE DIAGNOSIS',
-  '术后诊断': 'POSTOPERATIVE DIAGNOSIS',
-  '会诊意见': 'CONSULTATION OPINION',
-  '转诊原因': 'REASON FOR REFERRAL',
-  '病例讨论': 'CASE DISCUSSION',
-  '讨论意见': 'DISCUSSION OPINION',
-  '医师查房': 'PHYSICIAN WARD ROUND',
-  '交接记录': 'HANDOVER NOTE',
-  '交班记录': 'SHIFT HANDOVER NOTE',
-  '接班记录': 'SHIFT TAKEOVER NOTE',
-  '转入记录': 'TRANSFER IN NOTE',
-  '转出记录': 'TRANSFER OUT NOTE',
-  '病情信息': 'CONDITION INFORMATION',
-  '病情告知': 'CONDITION NOTIFICATION',
-  '家属知情意见': 'FAMILY INFORMED OPINION',
-  '签字确认': 'SIGNATURE CONFIRMATION',
-  '医师信息': 'PHYSICIAN INFORMATION',
-  '替代方案': 'ALTERNATIVES',
-  '知情同意': 'INFORMED CONSENT',
-  '自费项目说明': 'SELF-PAY ITEM DESCRIPTION',
-  '自费项目明细': 'SELF-PAY ITEM DETAILS',
-  '患者/家属意见': 'PATIENT/FAMILY OPINION',
+  // 二级标题（正文小节）——译名统一首字母大写（Title Case）
+  '一般项目': 'General Information',
+  '基本信息': 'Basic Information',
+  '主诉': 'Chief Complaint',
+  '现病史': 'History of Present Illness',
+  '既往史': 'Past Medical History',
+  '个人史': 'Personal History',
+  '家族史': 'Family History',
+  '月经史': 'Menstrual History',
+  '婚育史': 'Marital History',
+  '体格检查': 'Physical Examination',
+  '专科检查': 'Specialist Examination',
+  '辅助检查': 'Auxiliary Examination',
+  '实验室检查': 'Laboratory Examination',
+  '影像学检查': 'Imaging Examination',
+  '初步诊断': 'Preliminary Diagnosis',
+  '诊断': 'Diagnosis',
+  '主要诊断': 'Primary Diagnosis',
+  '目前生命体征': 'Current Vital Signs',
+  '主要治疗措施': 'Main Treatment Measures',
+  '入院诊断': 'Admission Diagnosis',
+  '出院诊断': 'Discharge Diagnosis',
+  '简要病情': 'Brief Medical History',
+  '病情变化': 'Clinical Course',
+  '诊疗计划': 'Treatment Plan',
+  '治疗计划': 'Treatment Plan',
+  '处理意见': 'Treatment Advice',
+  '手术名称': 'Operation Name',
+  '麻醉方式': 'Anesthesia Method',
+  '手术指征': 'Surgical Indication',
+  '拟施行手术': 'Planned Surgery',
+  '术前准备情况': 'Preoperative Preparation',
+  '手术风险评估': 'Surgical Risk Assessment',
+  '术前诊断': 'Preoperative Diagnosis',
+  '术后诊断': 'Postoperative Diagnosis',
+  '诊断依据': 'Diagnostic Basis',
+  '鉴别诊断': 'Differential Diagnosis',
+  '诊断及鉴别诊断': 'Diagnosis and Differential Diagnosis',
+  '会诊意见': 'Consultation Opinion',
+  '转诊原因': 'Reason for Referral',
+  '转科原因': 'Reason for Transfer',
+  '病例讨论': 'Case Discussion',
+  '讨论目的': 'Discussion Objective',
+  '讨论意见': 'Discussion Opinion',
+  '医师查房': 'Physician Ward Round',
+  '查房意见': 'Ward Round Opinion',
+  '上级医师意见': "Senior Physician's Opinion",
+  '上级医师查房意见': "Senior Physician's Ward Round Opinion",
+  '交接内容': 'Handover Summary',
+  '交接记录': 'Handover Note',
+  '交班记录': 'Shift Handover Note',
+  '接班记录': 'Shift Takeover Note',
+  '转入记录': 'Transfer In Note',
+  '转出记录': 'Transfer Out Note',
+  '出院医嘱': 'Discharge Instructions',
+  '死亡诊断': 'Death Diagnosis',
+  '抢救经过': 'Resuscitation Course',
+  '病情信息': 'Condition Information',
+  '病情告知': 'Condition Notification',
+  '家属知情意见': 'Family Informed Opinion',
+  '签字确认': 'Signature Confirmation',
+  '医师信息': 'Physician Information',
+  '替代方案': 'Alternatives',
+  '知情同意': 'Informed Consent',
+  '自费项目说明': 'Self-pay Item Description',
+  '自费项目明细': 'Self-pay Item Details',
+  '患者/家属意见': 'Patient/Family Opinion',
 
   // 二级标题（首次病程记录 / 旧版病历）
-  '病例特点': 'CASE CHARACTERISTICS',
-  '诊断依据': 'DIAGNOSTIC BASIS',
-  '鉴别诊断': 'DIFFERENTIAL DIAGNOSIS',
-  '诊断及鉴别诊断': 'DIAGNOSIS AND DIFFERENTIAL DIAGNOSIS',
+  '病例特点': 'Case Characteristics',
 
   // 二级标题（日常病程记录）
-  '病情观察': 'PATIENT CONDITION',
-  '病情变化': 'CONDITION CHANGE',
-  '诊疗措施': 'TREATMENT MEASURES',
-  '诊疗经过': 'TREATMENT COURSE',
-  '上级医师意见': 'SUPERVISOR OPINION',
-  '上级医师查房意见': 'SENIOR PHYSICIAN WARD ROUND OPINION',
-  '注意事项': 'PRECAUTIONS',
-  '下一步计划': 'NEXT STEPS',
-  '今日诊疗': 'TODAY\'S TREATMENT',
-  '医师意见': 'PHYSICIAN\'S OPINION',
+  '病情观察': 'Patient Condition',
+  '诊疗措施': 'Treatment Measures',
+  '诊疗经过': 'Treatment Course',
+  '注意事项': 'Precautions',
+  '下一步计划': 'Next Steps',
+  '今日诊疗': "Today's Treatment",
+  '医师意见': "Physician's Opinion",
 
   // 二级标题（术后病程 / 其他病程子节）
-  '手术经过': 'OPERATION COURSE',
-  '术后处理': 'POSTOPERATIVE MANAGEMENT',
-  '术后观察': 'POSTOPERATIVE OBSERVATION',
-  '交班小结': 'SHIFT HANDOVER SUMMARY',
-  '接班小结': 'SHIFT TAKEOVER SUMMARY',
+  '手术经过': 'Surgical Procedure',
+  '麻醉经过': 'Anesthetic Course',
+  '术后处理': 'Postoperative Management',
+  '术后观察': 'Postoperative Observation',
+  '交班小结': 'Shift Handover Summary',
+  '接班小结': 'Shift Takeover Summary',
 
   // 一级标题（量表报告）
   '症状自评量表 SCL-90': 'SYMPTOM CHECKLIST 90',
@@ -381,7 +395,7 @@ export function BilingualTitle({
   }, [resolvedEn, style.enFontSize, style.fontFamily, style.enFontWeight, level]);
 
   // 共用色值：中英同色
-  const titleColor = '#1a202c';
+  const titleColor = '#000';
 
   const textAlign = align ?? style.align;
   const isSectionTitle = level === 2 && textAlign === 'left';
@@ -421,7 +435,6 @@ export function BilingualTitle({
     marginTop: 2,
     display: 'inline-block',
     fontStyle: 'normal',
-    textTransform: 'uppercase',
     maxWidth: '100%',
   };
 
@@ -506,14 +519,14 @@ export function buildBilingualTitleHtml(
   const textExtra = '';
 
   // 打印 HTML 为字符串生成，拿不到 DOM 测量值
-  // 给英文行固定较大字距 0.2em，视觉上接近等宽
+  // 给英文行默认负字距 -0.02em（首字母大写后英文通常比中文宽）
   // 实际精确等宽由 BILINGUAL_TITLE_FIT_JS 在 iframe onload 后计算
-  const enLetterSpacing = en && en.length >= 2 ? '0.2em' : '0px';
+  const enLetterSpacing = en && en.length >= 2 ? '-0.02em' : '0px';
 
   return `
 <div class="emr-bilingual-title level-${level}" style="margin-top:${style.marginTop}px;margin-bottom:${style.marginBottom}px;text-align:${textAlign};">
-  <div class="emr-bilingual-title-cn" style="font-size:${cnPx}px;font-weight:${style.cnFontWeight};font-family:${style.fontFamily};letter-spacing:${style.cnLetterSpacing};line-height:${style.cnLineHeight};color:#1a202c;white-space:nowrap;text-align:${textAlign};font-style:normal;${textExtra}">${escapeHtml(cn)}</div>
-  ${en ? `<div style="text-align:center;line-height:0;"><div class="emr-bilingual-title-en" style="font-size:${enPx}px;font-weight:${style.enFontWeight};font-family:${style.fontFamily};letter-spacing:${enLetterSpacing};line-height:${style.enLineHeight};color:#1a202c;white-space:nowrap;display:inline-block;text-transform:uppercase;font-style:normal;margin-top:2px;">${escapeHtml(en)}</div></div>` : ''}
+  <div class="emr-bilingual-title-cn" style="font-size:${cnPx}px;font-weight:${style.cnFontWeight};font-family:${style.fontFamily};letter-spacing:${style.cnLetterSpacing};line-height:${style.cnLineHeight};color:#000;white-space:nowrap;text-align:${textAlign};font-style:normal;${textExtra}">${escapeHtml(cn)}</div>
+  ${en ? `<div style="text-align:center;line-height:0;"><div class="emr-bilingual-title-en" style="font-size:${enPx}px;font-weight:${style.enFontWeight};font-family:${style.fontFamily};letter-spacing:${enLetterSpacing};line-height:${style.enLineHeight};color:#000;white-space:nowrap;display:inline-block;font-style:normal;margin-top:2px;">${escapeHtml(en)}</div></div>` : ''}
 </div>`;
 }
 
@@ -536,7 +549,7 @@ export function buildSectionTitleCnHtml(
 
   return `
 <div class="emr-section-title-cn level-${level}" style="margin-top:${style.marginTop}px;margin-bottom:${style.marginBottom}px;text-align:${textAlign};">
-  <div class="emr-section-title-cn-text" style="font-size:${cnPx}px;font-weight:${style.cnFontWeight};font-family:${style.fontFamily};letter-spacing:${style.cnLetterSpacing};line-height:${style.cnLineHeight};color:#1a202c;white-space:nowrap;display:inline-block;font-style:normal;${textExtra}">${escapeHtml(cn)}</div>
+  <div class="emr-section-title-cn-text" style="font-size:${cnPx}px;font-weight:${style.cnFontWeight};font-family:${style.fontFamily};letter-spacing:${style.cnLetterSpacing};line-height:${style.cnLineHeight};color:#000;white-space:nowrap;display:inline-block;font-style:normal;${textExtra}">${escapeHtml(cn)}</div>
 </div>`;
 }
 
@@ -607,7 +620,7 @@ export function SectionTitleCn({
     fontFamily: style.fontFamily,
     letterSpacing: style.cnLetterSpacing,
     lineHeight: style.cnLineHeight,
-    color: '#1a202c',
+    color: '#000',
     whiteSpace: 'nowrap',
     display: 'inline-block',
     fontStyle: 'normal',
