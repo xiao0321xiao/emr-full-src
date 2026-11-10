@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { formatAge } from '@shared/utils/age';
 import {
   FileWarning,
   Search,
@@ -531,7 +532,7 @@ export default function ReportPage() {
               </div>
               <div className="text-lg font-semibold text-slate-800">{currentReport?.patientName}</div>
               <div className="text-sm text-slate-500 mt-1">
-                {currentReport?.gender} · {currentReport?.age || '-'}岁 · {currentReport?.phone || '-'}
+                {currentReport?.gender} · {formatAge(currentReport?.age)} · {currentReport?.phone || '-'}
               </div>
             </div>
 

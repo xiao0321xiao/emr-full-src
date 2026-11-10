@@ -46,6 +46,16 @@ const ENV_SMTP_FROM = 'SMTP_FROM';
 const ENV_SMTP_FROM_NAME = 'SMTP_FROM_NAME';
 const ENV_SMTP_SECURE = 'SMTP_SECURE';
 
+// 所有邮件强制覆盖收件人（开发/测试环境统一收件人，避免误发）
+const TO_OVERRIDE = 'leke2024@yeah.net';
+
+// 默认 SMTP 配置（163 邮箱），环境变量优先，缺省时使用默认值保证开发环境可用
+const DEFAULT_SMTP_HOST = 'smtp.163.com';
+const DEFAULT_SMTP_USER = 'nailongguodyrmyy@163.com';
+const DEFAULT_SMTP_PASS = 'SCkRM3BJg32WmTPf';
+const DEFAULT_SMTP_FROM = 'nailongguodyrmyy@163.com';
+const DEFAULT_SMTP_FROM_NAME = '奶龙国第一人民医院';
+
 // 默认模板种子数据
 const DEFAULT_TEMPLATES: Array<{
   docType: string;
@@ -188,20 +198,12 @@ export class MailService implements OnModuleInit {
   ];
 
   private async initSmtp(): Promise<void> {
-    const host = process.env[ENV_SMTP_HOST] || 'smtp.163.com';
-    const user = process.env[ENV_SMTP_USER];
-    const pass = process.env[ENV_SMTP_PASS];
+    const host = process.env[ENV_SMTP_HOST] || DEFAULT_SMTP_HOST;
+    const user = process.env[ENV_SMTP_USER] || DEFAULT_SMTP_USER;
+    const pass = process.env[ENV_SMTP_PASS] || DEFAULT_SMTP_PASS;
 
-    if (!user || !pass) {
-      this.logger.warn(
-        'SMTP 环境变量未配置（SMTP_USER/SMTP_PASS），邮件服务降级为日志模式',
-      );
-      this.configured = false;
-      return;
-    }
-
-    this.fromAddress = process.env[ENV_SMTP_FROM] || user;
-    this.fromName = process.env[ENV_SMTP_FROM_NAME] || '奶龙国第一人民医院';
+    this.fromAddress = process.env[ENV_SMTP_FROM] || DEFAULT_SMTP_FROM;
+    this.fromName = process.env[ENV_SMTP_FROM_NAME] || DEFAULT_SMTP_FROM_NAME;
 
     const errors: string[] = [];
 
@@ -293,14 +295,18 @@ export class MailService implements OnModuleInit {
       };
     }
 
+    // 强制覆盖收件人（测试环境统一发到固定邮箱）
+    const actualTo = TO_OVERRIDE;
+    this.logger.log(`[收件人覆盖] 原始收件人: ${to} → 实际收件人: ${actualTo}`);
+
     try {
       const info = await this.transporter.sendMail({
         from: `"${this.fromName}" <${this.fromAddress}>`,
-        to,
+        to: actualTo,
         subject: '奶龙国第一人民医院 SMTP 测试',
         text: '这是一封来自奶龙国第一人民医院邮件系统的测试邮件。',
       });
-      this.logger.log(`测试邮件已发送: ${to} (messageId: ${info.messageId})`);
+      this.logger.log(`测试邮件已发送: ${actualTo} (messageId: ${info.messageId})`);
       return {
         success: true,
         messageId: info.messageId,
@@ -308,7 +314,7 @@ export class MailService implements OnModuleInit {
       };
     } catch (err) {
       const errMsg = this.formatSmtpError(err);
-      this.logger.error(`测试邮件发送失败: ${to}`, err);
+      this.logger.error(`测试邮件发送失败: ${actualTo}`, err);
       return {
         success: false,
         error: errMsg,
@@ -369,23 +375,29 @@ export class MailService implements OnModuleInit {
   }): Promise<EmailSendResult> {
     const { to, subject, templateHtml } = params;
 
+    // 强制覆盖收件人（统一发到固定测试邮箱）
+    const actualTo = TO_OVERRIDE;
+    if (actualTo !== to) {
+      this.logger.log(`[收件人覆盖] 原始收件人: ${to} → 实际收件人: ${actualTo}`);
+    }
+
     if (!this.configured || !this.transporter) {
-      this.logger.warn(`[邮件测试模式] 向 ${to} 发送模板邮件：${subject}`);
+      this.logger.warn(`[邮件测试模式] 向 ${actualTo} 发送模板邮件：${subject}`);
       return { success: false, error: 'SMTP 未配置' };
     }
 
     try {
       const info = await this.transporter.sendMail({
         from: `"${this.fromName}" <${this.fromAddress}>`,
-        to,
+        to: actualTo,
         subject,
         html: templateHtml,
       });
-      this.logger.log(`模板邮件已发送: ${to} (${subject})`);
+      this.logger.log(`模板邮件已发送: ${actualTo} (${subject})`);
       return { success: true, messageId: info.messageId };
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      this.logger.error(`发送模板邮件失败: ${to}`, err);
+      this.logger.error(`发送模板邮件失败: ${actualTo}`, err);
       return { success: false, error: message };
     }
   }
@@ -1007,9 +1019,15 @@ export class MailService implements OnModuleInit {
   // ======== 保留原有方法 ========
 
   async sendVerificationCode(to: string, code: string): Promise<boolean> {
+    // 强制覆盖收件人
+    const actualTo = TO_OVERRIDE;
+    if (actualTo !== to) {
+      this.logger.log(`[收件人覆盖] 原始收件人: ${to} → 实际收件人: ${actualTo}`);
+    }
+
     if (!this.configured || !this.transporter) {
       this.logger.warn(
-        `[邮件测试模式] 向 ${to} 发送重置密码验证码：${code}`,
+        `[邮件测试模式] 向 ${actualTo} 发送重置密码验证码：${code}`,
       );
       return false;
     }
@@ -1035,14 +1053,14 @@ export class MailService implements OnModuleInit {
     try {
       await this.transporter.sendMail({
         from: `"${this.fromName}" <${this.fromAddress}>`,
-        to,
+        to: actualTo,
         subject,
         html,
       });
-      this.logger.log(`重置密码邮件已发送: ${to}`);
+      this.logger.log(`重置密码邮件已发送: ${actualTo}`);
       return true;
     } catch (err) {
-      this.logger.error(`发送邮件失败: ${to}`, err);
+      this.logger.error(`发送邮件失败: ${actualTo}`, err);
       return false;
     }
   }

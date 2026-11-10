@@ -71,6 +71,7 @@ const formatDate = (dateStr?: string): string => {
 
 export interface ExamRequestPrintHandle {
   handlePrint: () => void;
+  handleExportImage: () => Promise<void>;
 }
 
 export const ExamRequestPrint = forwardRef<
@@ -111,6 +112,26 @@ export const ExamRequestPrint = forwardRef<
       printWin.document.open();
       printWin.document.write(htmlContent);
       printWin.document.close();
+    },
+
+    handleExportImage: async () => {
+      const contentEl = printRef.current;
+      if (!contentEl) return;
+
+      try {
+        const { toPng } = await import('html-to-image');
+        const dataUrl = await toPng(contentEl, {
+          backgroundColor: '#ffffff',
+          pixelRatio: 2,
+        });
+        const link = document.createElement('a');
+        link.download = `${requestTypeName}-${request.patientName || request.id.slice(0, 8)}.png`;
+        link.href = dataUrl;
+        link.click();
+      } catch (err) {
+        logger.error('导出图片失败', err);
+        throw err;
+      }
     },
   }));
 

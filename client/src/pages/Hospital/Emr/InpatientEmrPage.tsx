@@ -343,7 +343,7 @@ export default function InpatientEmrPage() {
                     <div className="font-bold text-slate-800">
                       {selectedPatient.name}
                       <span className="text-sm font-normal text-slate-500 ml-2">
-                        {selectedPatient.gender} · {formatAge(selectedPatient.age)}岁
+                        {selectedPatient.gender} · {formatAge(selectedPatient.age)}
                       </span>
                     </div>
                     <div className="text-sm text-slate-500 flex flex-wrap items-center gap-x-3 gap-y-1">

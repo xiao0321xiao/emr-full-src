@@ -181,7 +181,7 @@ img { max-width: 100%; }
       </div>
     </div>
     <div class="print-patient-info">
-      <div>姓名：${patient?.name || ''} &nbsp; 性别：${patient?.gender || ''} &nbsp; 年龄：${formatAge(patient?.age)}岁</div>
+      <div>姓名：${patient?.name || ''} &nbsp; 性别：${patient?.gender || ''} &nbsp; 年龄：${formatAge(patient?.age)}</div>
       <div>${formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo })}</div>
     </div>
   </div>
@@ -255,7 +255,7 @@ img { max-width: 100%; }
               <div>
                 <div className="font-bold text-slate-800 text-lg">
                   {patient?.name || ''}
-                  <span className="text-sm font-normal text-slate-500 ml-2">{patient?.gender || '-'} · {formatAge(patient?.age)}岁</span>
+                  <span className="text-sm font-normal text-slate-500 ml-2">{patient?.gender || '-'} · {formatAge(patient?.age)}</span>
                 </div>
                 <div className="text-sm text-slate-500 flex items-center gap-3">
                   <span><BedDouble className="w-3 h-3 inline mr-1" />{patient?.bedNo || '-'} 床</span>
@@ -341,7 +341,7 @@ img { max-width: 100%; }
                 </div>
               </div>
                 <div className="text-right text-xs text-slate-600">
-                  <div>姓名：{patient?.name || ''} &nbsp; 性别：{patient?.gender || ''} &nbsp; 年龄：{formatAge(patient?.age)}岁</div>
+                  <div>姓名：{patient?.name || ''} &nbsp; 性别：{patient?.gender || ''} &nbsp; 年龄：{formatAge(patient?.age)}</div>
                   <div>{formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo })}</div>
                 </div>
             </div>
@@ -395,7 +395,7 @@ img { max-width: 100%; }
               </div>
             </div>
             <div className="print-patient-info">
-              <div>姓名：{patient?.name || ''} &nbsp; 性别：{patient?.gender || ''} &nbsp; 年龄：{formatAge(patient?.age)}岁</div>
+              <div>姓名：{patient?.name || ''} &nbsp; 性别：{patient?.gender || ''} &nbsp; 年龄：{formatAge(patient?.age)}</div>
               <div>{formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo })}</div>
             </div>
           </div>

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { formatAge } from '@shared/utils/age';
 import React from 'react';
 import {
   ImageIcon,
@@ -450,7 +451,7 @@ export default function StudyListPage() {
                       <div>
                         <div className="font-medium text-slate-800 text-sm">{study.patientName}</div>
                         <div className="text-xs text-slate-400">
-                          {study.gender} · {study.age}岁
+                          {study.gender} · {formatAge(study.age)}
                         </div>
                       </div>
                     </div>

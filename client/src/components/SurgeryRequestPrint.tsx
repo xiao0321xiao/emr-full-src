@@ -1,8 +1,8 @@
 import React, { useMemo } from 'react';
-import { formatAge } from '@shared/utils/age';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { formatSurgeriesList } from '@client/src/utils/surgery-code';
 import { Image } from '@client/src/components/ui/image';
+import { formatAge } from '@shared/utils/age';
 import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentHeader';
 import { lookupIcd11ByName, formatDiagnosisDualCode } from '@client/src/data/icd-search';
 
@@ -205,7 +205,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
           style={{
             display: 'flex',
             alignItems: 'flex-end',
-            minHeight: '40px',
+            minHeight: '56px',
             whiteSpace: 'nowrap',
           }}
         >
@@ -228,7 +228,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
               flex: '1 1 auto',
               minWidth: 0,
               borderBottom: '1px solid #000',
-              minHeight: 36,
+              minHeight: 56,
               display: 'flex',
               alignItems: 'flex-end',
               justifyContent: 'center',
@@ -255,9 +255,12 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
               <div
                 style={{
                   width: 160,
-                  height: 48,
                   minWidth: 160,
                   maxWidth: 160,
+                  height: 48,
+                  minHeight: 48,
+                  maxHeight: 48,
+                  overflow: 'hidden',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -611,7 +614,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
         </div>
 
         {/* 底部粗黑横线 */}
-        <div style={{ borderBottom: '2px solid #000', marginTop: 24 }} className="no-break-inside" />
+        <div style={{ borderBottom: '2px solid #000', marginTop: 40 }} className="no-break-inside" />
 
       </div>
     </div>

@@ -324,7 +324,7 @@ export default function EmrPrescriptionPage() {
   </div>
   <h1 class="print-title">处方笺</h1>
   <div class="print-patient-bar">
-    <span>姓名：${patient?.name || '-'}　性别：${patient?.gender || '-'}　年龄：${formatAge(patient?.age)}岁　科别：${patient?.department || '-'}${patient?.patientType === '住院' || (patient?.patientNo || '').startsWith('ZY') ? `　病区：${deriveWardFromDept(patient?.department || '') || '-'}` : ''}　${patientNoLabel}：${patient?.patientNo || '-'}　诊断：${patient?.diagnosis || '-'}　开具日期：${printDate}</span>
+    <span>姓名：${patient?.name || '-'}　性别：${patient?.gender || '-'}　年龄：${formatAge(patient?.age)}　科别：${patient?.department || '-'}${patient?.patientType === '住院' || (patient?.patientNo || '').startsWith('ZY') ? `　病区：${deriveWardFromDept(patient?.department || '') || '-'}` : ''}　${patientNoLabel}：${patient?.patientNo || '-'}　诊断：${patient?.diagnosis || '-'}　开具日期：${printDate}</span>
   </div>
   <table class="print-table">
     <thead>

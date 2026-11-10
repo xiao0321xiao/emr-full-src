@@ -37,7 +37,7 @@ import {
 } from '@client/src/data/surgery-loader';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
-import { getHospitalNameSetting } from '@client/src/utils/hospital-settings';
+
 import { formatAge } from '@shared/utils/age';
 
 interface SectionCardProps {
@@ -149,7 +149,8 @@ const HOSPITAL_NAME = '奶龙国第一人民医院';
 const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
 
 export default function RecordHomePage() {
-  const { hospitalName, hospitalEnName } = useHospitalName();
+  const hospitalName = HOSPITAL_NAME;
+  const hospitalEnName = HOSPITAL_EN;
   const [inpatients, setInpatients] = useState<HisInpatient[]>([]);
   const [patientSearch, setPatientSearch] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);

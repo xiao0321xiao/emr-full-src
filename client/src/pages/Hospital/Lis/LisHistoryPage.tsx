@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react';
+import { formatAge } from '@shared/utils/age';
 import {
   History,
   Search,
@@ -104,7 +105,7 @@ function exportReportAsText(record: HistoryRecord) {
     `患者姓名：${record.patientName}`,
     `患者ID：${record.patientId}`,
     `性别：${record.gender || '未填写'}`,
-    `年龄：${record.age || '未填写'} 岁`,
+    `年龄：${formatAge(record.age)}`,
     `科室：${record.dept}`,
     `申请医生：${record.doctor}`,
     `检验项目：${record.item}`,
@@ -442,7 +443,7 @@ export default function LisHistoryPage() {
                 </div>
                 <div>
                   <span className="text-slate-400">年龄：</span>
-                  <span className="text-slate-800">{selectedRecord.age || '未填写'} 岁</span>
+                  <span className="text-slate-800">{formatAge(selectedRecord.age)}</span>
                 </div>
                 <div>
                   <span className="text-slate-400">科室：</span>

@@ -19,6 +19,7 @@ import {
   AlertTriangle,
   Eye,
   X,
+  Loader2,
 } from 'lucide-react';
 
 const AdminReportPage: React.FC = () => {
@@ -517,7 +518,7 @@ const AdminReportPage: React.FC = () => {
                    <div><span className="font-medium">量表：</span>{scale.name || '-'}</div>
                    <div><span className="font-medium">姓名：</span>{record.isAnonymous ? '匿名' : record.userName || '-'}</div>
                    <div><span className="font-medium">性别：</span>{record.gender || '-'}</div>
-                   <div><span className="font-medium">年龄：</span>{record.age ? formatAge(record.age, '-') : '-'}</div>
+                   <div><span className="font-medium">年龄：</span>{record.age ? formatAge(record.age) : '-'}</div>
                    <div><span className="font-medium">总分：</span>{typeof record.totalScore === 'number' ? record.totalScore : '-'}</div>
                    <div><span className="font-medium">结果：</span>{record.resultLevel || '-'}</div>
                    <div><span className="font-medium">提交时间：</span>{record.createdAt || '-'}</div>

@@ -111,7 +111,7 @@ function migrateFromClinicRecords(): number {
 
     if (added > 0) {
       writePatients(Array.from(byId.values()));
-      logger.info('从LEKE门诊记录迁移患者到全局存储', added);
+      logger.info('从模拟门诊记录迁移患者到全局存储', added);
     }
     return added;
   } catch (e) {

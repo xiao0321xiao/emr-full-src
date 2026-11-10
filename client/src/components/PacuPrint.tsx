@@ -1,5 +1,4 @@
 import React from 'react';
-import { formatAge } from '@shared/utils/age';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { Image } from '@client/src/components/ui/image';
 import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentHeader';
@@ -187,7 +186,7 @@ export const PacuPrint: React.FC<PacuPrintProps> = ({ data, className = '' }) =>
       <div style={{
         flex: 1,
         borderBottom: '1px solid #000',
-        minHeight: 40,
+        minHeight: 56,
         display: 'flex',
         alignItems: 'flex-end',
         gap: 6,
@@ -206,20 +205,36 @@ export const PacuPrint: React.FC<PacuPrintProps> = ({ data, className = '' }) =>
           </span>
         )}
         {sigSrc && (
-          <Image
-            src={sigSrc}
-            alt={`${name || ''}签名`}
+          <div
             style={{
-              height: '36px',
-              width: 'auto',
-              maxWidth: 140,
-              objectFit: 'contain',
+              width: 160,
+              minWidth: 160,
+              maxWidth: 160,
+              height: 48,
+              minHeight: 48,
+              maxHeight: 48,
+              overflow: 'hidden',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
               flexShrink: 0,
-              opacity: 0.9,
-              display: 'block',
-              backgroundColor: 'transparent',
             }}
-          />
+          >
+            <Image
+              src={sigSrc}
+              alt={`${name || ''}签名`}
+              style={{
+                maxWidth: '100%',
+                maxHeight: '100%',
+                width: 'auto',
+                height: 'auto',
+                objectFit: 'contain',
+                backgroundColor: 'transparent',
+                display: 'block',
+                margin: '0 auto',
+              }}
+            />
+          </div>
         )}
       </div>
     </div>
@@ -268,7 +283,7 @@ export const PacuPrint: React.FC<PacuPrintProps> = ({ data, className = '' }) =>
               <th style={labelStyle}>性别</th>
               <td style={valueStyle}>{data.gender || DASH}</td>
               <th style={labelStyle}>年龄</th>
-              <td style={valueStyle}>{formatAge(data.age)}</td>
+              <td style={valueStyle}>{data.age || DASH}岁</td>
               <th style={labelStyle}>科室</th>
               <td style={valueStyle}>{get(data.dept)}</td>
             </tr>
@@ -583,7 +598,7 @@ export const PacuPrint: React.FC<PacuPrintProps> = ({ data, className = '' }) =>
             <div style={{
               flex: 1,
               borderBottom: '1px solid #000',
-              minHeight: 40,
+              minHeight: 56,
               display: 'flex',
               alignItems: 'flex-end',
               paddingBottom: 2,
@@ -627,7 +642,7 @@ export const PacuPrint: React.FC<PacuPrintProps> = ({ data, className = '' }) =>
         </div>
 
         {/* 底部粗黑横线 */}
-        <div style={{ borderBottom: '3px solid #000', marginTop: 30 }} className="no-break-inside" />
+        <div style={{ borderBottom: '3px solid #000', marginTop: 40 }} className="no-break-inside" />
 
       </div>
     </div>

@@ -1056,7 +1056,7 @@ export default function OutpatientEmrPage() {
                         <div className="font-medium text-slate-700">
                           {p.name}
                           <span className="text-xs text-slate-500 ml-2 font-normal">
-                            {p.gender} · {p.age}岁
+                            {p.gender} · {formatAge(p.age)}
                           </span>
                         </div>
                         <div className="text-xs text-slate-400">

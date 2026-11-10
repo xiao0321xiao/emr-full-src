@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { formatAge } from '@shared/utils/age';
 import {
   FlaskConical,
   Search,
@@ -463,7 +464,7 @@ export default function SpecimenPage() {
                         </div>
                         <div>
                           <div className="font-medium text-slate-800 text-sm">{sample.patientName}</div>
-                          <div className="text-xs text-slate-400">{sample.gender} · {sample.age}岁 · {sample.patientId}</div>
+                          <div className="text-xs text-slate-400">{sample.gender} · {formatAge(sample.age)} · {sample.patientId}</div>
                         </div>
                       </div>
                     </TableCell>
@@ -554,7 +555,7 @@ export default function SpecimenPage() {
                 </div>
                 <div>
                   <span className="text-slate-400">年龄：</span>
-                  <span className="text-slate-800">{currentSpecimen.age} 岁</span>
+                  <span className="text-slate-800">{formatAge(currentSpecimen.age)}</span>
                 </div>
                 <div>
                   <span className="text-slate-400">申请科室：</span>

@@ -1,5 +1,4 @@
 import React from 'react';
-import { formatAge } from '@shared/utils/age';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { Image } from '@client/src/components/ui/image';
 import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentHeader';
@@ -270,7 +269,7 @@ const SurgeryBillPrint: React.FC<SurgeryBillPrintProps> = ({
               <td style={labelStyle}>性别</td>
               <td style={valueStyle}>{data.gender || DASH}</td>
               <td style={labelStyle}>年龄</td>
-              <td style={valueStyle}>{formatAge(data.age)}</td>
+              <td style={valueStyle}>{data.age || DASH}岁</td>
               <td style={labelStyle}>科室</td>
               <td style={valueStyle}>{data.dept || DASH}</td>
             </tr>
@@ -378,7 +377,7 @@ const SurgeryBillPrint: React.FC<SurgeryBillPrintProps> = ({
         >
           {/* 左侧：签名区 */}
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 20 }}>
-            <div style={{ display: 'flex', alignItems: 'center' }}>
+            <div style={{ display: 'flex', alignItems: 'center', minHeight: 56 }}>
               <span
                 style={{
                   whiteSpace: 'nowrap',
@@ -391,34 +390,51 @@ const SurgeryBillPrint: React.FC<SurgeryBillPrintProps> = ({
               >
                 收费员签名：
               </span>
-              {cashierSigSrc ? (
-                <Image
-                  src={cashierSigSrc}
-                  alt="收费员签名"
-                  style={{
-                    maxHeight: '32px',
-                    height: '32px',
-                    width: 'auto',
-                    objectFit: 'contain',
-                    backgroundColor: 'transparent',
-                    display: 'block',
-                    flexShrink: 0,
-                    marginLeft: '20px',
-                  }}
-                />
-              ) : data.cashier ? (
-                <span
-                  style={{
-                    fontFamily: '"Ma Shan Zheng", "KaiTi", "楷体", cursive',
-                    fontSize: 22,
-                    color: '#000',
-                    whiteSpace: 'nowrap',
-                    marginLeft: '20px',
-                  }}
-                >
-                  {data.cashier}
-                </span>
-              ) : null}
+              <div
+                style={{
+                  width: 160,
+                  minWidth: 160,
+                  maxWidth: 160,
+                  height: 48,
+                  minHeight: 48,
+                  maxHeight: 48,
+                  overflow: 'hidden',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                  marginLeft: '20px',
+                }}
+              >
+                {cashierSigSrc ? (
+                  <Image
+                    src={cashierSigSrc}
+                    alt="收费员签名"
+                    style={{
+                      maxWidth: '100%',
+                      maxHeight: '100%',
+                      width: 'auto',
+                      height: 'auto',
+                      objectFit: 'contain',
+                      backgroundColor: 'transparent',
+                      display: 'block',
+                      margin: '0 auto',
+                    }}
+                  />
+                ) : data.cashier ? (
+                  <span
+                    style={{
+                      fontFamily: '"Ma Shan Zheng", "KaiTi", "楷体", cursive',
+                      fontSize: 22,
+                      color: '#000',
+                      whiteSpace: 'nowrap',
+                      textAlign: 'center',
+                    }}
+                  >
+                    {data.cashier}
+                  </span>
+                ) : null}
+              </div>
             </div>
             <div style={{ fontSize: 11, color: '#000', fontWeight: 400 }}>
               收费日期：{formatDate(data.createdAt)}

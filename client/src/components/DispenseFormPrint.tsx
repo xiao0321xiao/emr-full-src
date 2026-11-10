@@ -1,5 +1,4 @@
 import React from 'react';
-import { formatAge } from '@shared/utils/age';
 import { Image } from '@client/src/components/ui/image';
 import stampImg from '@client/src/assets/hospital-stamp.gif';
 import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentHeader';
@@ -146,7 +145,7 @@ export const DispenseFormPrint: React.FC<DispenseFormPrintProps> = ({
               <th style={labelCellStyle}>性别</th>
               <td style={valueCellStyle}>{get(data.gender)}</td>
               <th style={labelCellStyle}>年龄</th>
-              <td style={valueCellStyle}>{formatAge(data.age)}</td>
+              <td style={valueCellStyle}>{data.age ? `${data.age}岁` : '—'}</td>
             </tr>
             <tr>
               <th style={labelCellStyle}>科室</th>

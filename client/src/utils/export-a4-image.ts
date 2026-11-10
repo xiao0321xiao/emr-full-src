@@ -1154,11 +1154,13 @@ export async function exportA4PagedImages(
       logger.warn('图片预加载部分失败，继续导出', imgErr);
     }
 
-    const pixelRatio = Math.min(3, width > 0 ? 2480 / width : 3);
+    const pixelRatio = 3;
     const pngOptions = {
       backgroundColor: '#ffffff',
       cacheBust: false,
       pixelRatio,
+      useCORS: true,
+      imageTimeout: 10000,
       imagePlaceholder: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
       onImageErrorHandler: (event: Event) => {
         logger.warn('导出图片时图片加载失败', event);

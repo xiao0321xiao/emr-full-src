@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
+import { formatAge } from '@shared/utils/age';
 import {
   Eye,
   User,
@@ -382,7 +383,7 @@ export default function ViewerPage() {
                 <span className="font-medium">{MOCK_PATIENT_INFO.name || '未选择患者'}</span>
                 {MOCK_PATIENT_INFO.name && (
                   <span className="text-slate-400 text-xs">
-                    {MOCK_PATIENT_INFO.gender} · {MOCK_PATIENT_INFO.age}岁 · {MOCK_PATIENT_INFO.patientId}
+                    {MOCK_PATIENT_INFO.gender} · {formatAge(MOCK_PATIENT_INFO.age)} · {MOCK_PATIENT_INFO.patientId}
                   </span>
                 )}
               </div>

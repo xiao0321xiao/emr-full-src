@@ -4545,7 +4545,7 @@ export default function ClinicWorkstationPage() {
                {/* ===== 7. 辅助检查 ===== */}
               <div className="print:hidden">
                 <div className="flex items-center justify-between mb-2">
-                  <SectionTitle icon={<FileText size={14} />} title="辅助检查 / 辅助检查结果" />
+                  <SectionTitle icon={<FileText size={14} />} title="辅助检查结果" />
                   <Button
                     type="button"
                     variant="outline"
@@ -4585,7 +4585,7 @@ export default function ClinicWorkstationPage() {
                                   key={check.name + check.category}
                                   className="flex items-center gap-2 bg-slate-50 p-2 rounded-md"
                                 >
-                                  <div className="text-sm text-slate-800 font-medium w-44 flex-shrink-0 truncate" title={check.name}>
+                                  <div className="text-sm text-slate-800 font-medium w-44 flex-shrink-0 break-words" style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', overflowWrap: 'anywhere' }} title={check.name}>
                                     {check.name}
                                   </div>
                                   <Input
@@ -4641,7 +4641,7 @@ export default function ClinicWorkstationPage() {
                                 key={check.name + check.category}
                                 className="flex items-center gap-2 bg-amber-50/50 p-2 rounded-md border border-amber-100"
                               >
-                                <div className="text-sm text-slate-800 font-medium w-44 flex-shrink-0 truncate" title={check.name}>
+                                <div className="text-sm text-slate-800 font-medium w-44 flex-shrink-0 break-words" style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', overflowWrap: 'anywhere' }} title={check.name}>
                                   {check.name}
                                 </div>
                                 <Input

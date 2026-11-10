@@ -383,7 +383,8 @@
 .progress-signature-line-box {
   width: 100%;
   position: relative;
-  height: 9mm;
+  min-height: 56px;
+  height: auto;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -393,13 +394,13 @@
 
 .progress-signature-image {
   max-width: 100%;
-  max-height: 48px;
+  max-height: 100%;
   width: auto;
   height: auto;
   object-fit: contain;
-  display: inline-block;
-  vertical-align: middle;
-  background: transparent;
+  background-color: transparent;
+  display: block;
+  margin: 0 auto;
   opacity: 0.9;
 }
 
@@ -426,13 +427,17 @@
 }
 
 .progress-signature-line-box .sig-image-wrap {
-  flex-shrink: 0;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
+  width: 160px;
+  min-width: 160px;
+  max-width: 160px;
+  height: 48px;
+  min-height: 48px;
   max-height: 48px;
-  max-width: 25%;
-  overflow: visible;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
   margin-left: 20px;
 }
 
