@@ -1019,43 +1019,23 @@ export function buildPrintHtml(
     <!-- 正文字段区 -->
     <div class="clinic-body">
 
-      <!-- 信息栏（外框表格，内部横线分隔，无竖线） -->
-      <table style="width:100%;border-collapse:collapse;border:1px solid #000;margin-bottom:10px;">
-        <colgroup>
-          <col style="width:25%;" />
-          <col style="width:25%;" />
-          <col style="width:25%;" />
-          <col style="width:25%;" />
-        </colgroup>
-        <!-- 行1：姓名 / 年龄 / 性别 / 登记号 -->
-        <tr style="border-bottom:1px solid #000;">
-          ${tableCell('姓名：', record.patientName || '　')}
-          ${tableCell('年龄：', ageDisplay || '　')}
-          ${tableCell('性别：', record.gender || '　')}
-          ${tableCell('登记号：', record.recordNo || '　')}
-        </tr>
-        <!-- 行2：就诊方式 / 查体合作度 / 科别 / 职业 -->
-        <tr style="border-bottom:1px solid #000;">
-          ${tableCell('就诊方式：', visitMethod || '　')}
-          ${tableCell('查体合作度：', cooperationDisplay || '　')}
-          ${tableCell('科别：', deptDisplay || '　')}
-          ${tableCell('职业：', occupation || '　')}
-        </tr>
-        <!-- 行3：民族 / 籍贯 -->
-        <tr style="border-bottom:1px solid #000;">
-          ${tableCell('民族：', ethnicity || '　', 2)}
-          ${tableCell('籍贯：', nativePlace || '　', 2)}
-        </tr>
-        <!-- 行4：住址（整行） -->
-        <tr style="border-bottom:1px solid #000;">
-          ${tableCell('住址：', address || '　', 4)}
-        </tr>
-        <!-- 行5：就诊科室 / 就诊日期 -->
-        <tr>
-          ${tableCell('就诊科室：', `${deptDisplay}门诊` || '　', 2)}
-          ${tableCell('就诊日期：', visitDateStr || '　', 2)}
-        </tr>
-      </table>
+      <!-- 信息栏（无边框，仅底部一条细横线） -->
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:6px 16px;margin-bottom:6px;font-size:14px;line-height:1.8;">
+        <div style="white-space:nowrap;letter-spacing:0;"><span style="font-family:${LABEL_FONT};">姓名：</span><span style="font-family:${VALUE_FONT};">${record.patientName || '　'}</span></div>
+        <div style="white-space:nowrap;letter-spacing:0;"><span style="font-family:${LABEL_FONT};">年龄：</span><span style="font-family:${VALUE_FONT};">${ageDisplay || '　'}</span></div>
+        <div style="white-space:nowrap;letter-spacing:0;"><span style="font-family:${LABEL_FONT};">性别：</span><span style="font-family:${VALUE_FONT};">${record.gender || '　'}</span></div>
+        <div style="white-space:nowrap;letter-spacing:0;"><span style="font-family:${LABEL_FONT};">登记号：</span><span style="font-family:${VALUE_FONT};">${record.recordNo || '　'}</span></div>
+        <div style="white-space:nowrap;letter-spacing:0;"><span style="font-family:${LABEL_FONT};">就诊方式：</span><span style="font-family:${VALUE_FONT};">${visitMethod || '　'}</span></div>
+        <div style="white-space:nowrap;letter-spacing:0;"><span style="font-family:${LABEL_FONT};">查体合作度：</span><span style="font-family:${VALUE_FONT};">${cooperationDisplay || '　'}</span></div>
+        <div style="white-space:nowrap;letter-spacing:0;"><span style="font-family:${LABEL_FONT};">科别：</span><span style="font-family:${VALUE_FONT};">${deptDisplay || '　'}</span></div>
+        <div style="white-space:nowrap;letter-spacing:0;"><span style="font-family:${LABEL_FONT};">职业：</span><span style="font-family:${VALUE_FONT};">${occupation || '　'}</span></div>
+        <div style="white-space:nowrap;letter-spacing:0;grid-column:span 2;"><span style="font-family:${LABEL_FONT};">民族：</span><span style="font-family:${VALUE_FONT};">${ethnicity || '　'}</span></div>
+        <div style="white-space:nowrap;letter-spacing:0;grid-column:span 2;"><span style="font-family:${LABEL_FONT};">籍贯：</span><span style="font-family:${VALUE_FONT};">${nativePlace || '　'}</span></div>
+        <div style="white-space:nowrap;letter-spacing:0;grid-column:span 4;"><span style="font-family:${LABEL_FONT};">住址：</span><span style="font-family:${VALUE_FONT};word-break:break-word;white-space:normal;">${address || '　'}</span></div>
+        <div style="white-space:nowrap;letter-spacing:0;grid-column:span 2;"><span style="font-family:${LABEL_FONT};">就诊科室：</span><span style="font-family:${VALUE_FONT};">${deptDisplay}门诊</span></div>
+        <div style="white-space:nowrap;letter-spacing:0;grid-column:span 2;"><span style="font-family:${LABEL_FONT};">就诊日期：</span><span style="font-family:${VALUE_FONT};">${visitDateStr || '　'}</span></div>
+      </div>
+      <div style="border-bottom:1px solid #000;margin-bottom:10px;"></div>
 
       <!-- 主诉 -->
       ${sectionBlock('主　　诉：', record.chiefComplaint || '')}

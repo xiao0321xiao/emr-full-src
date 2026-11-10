@@ -5,7 +5,6 @@ import { stripIcdCodeFromText } from '@client/src/utils/icd-diagnosis-map';
 import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 import stampImg from '@client/src/assets/hospital-stamp.gif';
-import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 
 interface HospitalCertificatePrintProps {
   data: HospitalCertificate;
@@ -61,16 +60,19 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
   const EN_NAME = DEFAULT_HOSPITAL_EN;
   const CN_FONT_SIZE = 22;
   const CN_LETTER_SPACING = 2; // px
-  const EMBLEM_SIZE = 50; // 约占表头高度 80%
 
-  // 中文文字块宽度（字宽 + 字间距）
   const cnCharCount = CN_NAME.length;
   const cnBlockWidth = cnCharCount * CN_FONT_SIZE + (cnCharCount - 1) * CN_LETTER_SPACING;
 
-  // 英文字号：接近中文宽度即可，由 text-align:justify 精确填满等宽
   const EN_FONT_SIZE = 11;
   const EN_FONT = '"Times New Roman", "Palatino Linotype", Georgia, "宋体", serif';
   const CN_FONT = '"SimSun", "宋体", serif';
+
+  const enCharCount = EN_NAME.replace(/\s/g, '').length;
+  const enBaseWidth = enCharCount * EN_FONT_SIZE * 0.55;
+  const enLetterSpacing = enCharCount > 1
+    ? Math.min(Math.max((cnBlockWidth - enBaseWidth) / (enCharCount - 1), 0), 12)
+    : 0;
 
   const FONT = CN_FONT;
   const FONT_SIZE = 16;
@@ -144,80 +146,42 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
   return (
     <div className={className} style={{ fontFamily: FONT }}>
       <div style={outerStyle}>
-        {/* 顶部区域：院徽左 + 院名居中 + 住院证标题 + 登记号 */}
+        {/* 顶部区域：居中中英文院名 + 住院证标题 + 登记号 */}
         <div style={{ position: 'relative', marginBottom: 4 }}>
-          {/* 院徽 + 中英文院名：院徽绝对定位左侧，院名块水平居中 */}
-          <div style={{ position: 'relative', marginBottom: 6, minHeight: EMBLEM_SIZE }}>
-            {/* 院徽：左侧绝对定位，圆形 */}
-            <div
-              style={{
-                position: 'absolute',
-                left: 0,
-                top: '50%',
-                transform: 'translateY(-50%)',
-                width: EMBLEM_SIZE,
-                height: EMBLEM_SIZE,
-              }}
-            >
-              <Image
-                src={hospitalEmblem}
-                alt="院徽"
-                style={{
-                  width: '100%',
-                  height: '100%',
-                  objectFit: 'contain',
-                  borderRadius: '50%',
-                  background: 'transparent',
-                  display: 'block',
-                }}
-              />
-            </div>
-
-            {/* 中英文院名：水平居中，英文用 justify 精确填满与中文等宽 */}
+          {/* 中英文院名：水平居中，英文用 letter-spacing 精确填满与中文等宽 */}
+          <div style={{ marginBottom: 6 }}>
             <div
               style={{
                 width: cnBlockWidth,
-                minWidth: cnBlockWidth,
                 margin: '0 auto',
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'center',
-                alignItems: 'stretch',
+                fontFamily: CN_FONT,
+                fontSize: CN_FONT_SIZE,
+                fontWeight: 'bold',
+                color: '#000',
+                letterSpacing: `${CN_LETTER_SPACING}px`,
+                lineHeight: 1.2,
+                textAlign: 'center',
+                whiteSpace: 'nowrap',
               }}
             >
-              <div
-                style={{
-                  fontFamily: CN_FONT,
-                  fontSize: CN_FONT_SIZE,
-                  fontWeight: 'bold',
-                  color: '#000',
-                  letterSpacing: `${CN_LETTER_SPACING}px`,
-                  lineHeight: 1.2,
-                  textAlign: 'left',
-                  width: '100%',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {CN_NAME}
-              </div>
-              <div
-                style={{
-                  fontFamily: EN_FONT,
-                  fontSize: EN_FONT_SIZE,
-                  color: '#000',
-                  lineHeight: 1.2,
-                  textAlign: 'justify',
-                  textAlignLast: 'justify',
-                  textJustify: 'inter-word',
-                  width: '100%',
-                  whiteSpace: 'nowrap',
-                  marginTop: 4,
-                  fontStyle: 'normal',
-                  fontWeight: 400,
-                }}
-              >
-                {EN_NAME}
-              </div>
+              {CN_NAME}
+            </div>
+            <div
+              style={{
+                width: cnBlockWidth,
+                margin: '4px auto 0',
+                fontFamily: EN_FONT,
+                fontSize: EN_FONT_SIZE,
+                color: '#000',
+                lineHeight: 1.2,
+                letterSpacing: `${enLetterSpacing}px`,
+                textAlign: 'center',
+                whiteSpace: 'nowrap',
+                fontStyle: 'normal',
+                fontWeight: 400,
+              }}
+            >
+              {EN_NAME}
             </div>
           </div>
 
