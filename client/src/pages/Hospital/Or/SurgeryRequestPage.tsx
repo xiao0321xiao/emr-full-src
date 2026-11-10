@@ -168,6 +168,16 @@ export default function SurgeryRequestPage() {
     surgeonTitle: '主治医师',
     assistantName: '',
     assistantTitle: '',
+    surgerySite: '',
+    surgeryPosition: '',
+    incisionType: '',
+    needIcu: '否',
+    bloodPreparation: '否',
+    bloodAmount: '',
+    skinTest: '否',
+    isDaySurgery: '否',
+    patientCondition: '',
+    surgeryPurpose: '',
   });
 
   // 患者选中 ID（用于 PatientSelect 回显）
@@ -281,6 +291,16 @@ export default function SurgeryRequestPage() {
         surgeryName: allSurgeryNamesStr || form.surgeryName || '未指定手术',
         surgeryLevel: primary.surgeryLevel || form.surgeryLevel,
         surgeryType: primary.surgeryType || form.surgeryType,
+        surgerySite: form.surgerySite,
+        surgeryPosition: form.surgeryPosition,
+        incisionType: form.incisionType,
+        needIcu: form.needIcu,
+        bloodPreparation: form.bloodPreparation,
+        bloodAmount: form.bloodPreparation === '是' ? form.bloodAmount : '',
+        skinTest: form.skinTest,
+        isDaySurgery: form.isDaySurgery,
+        patientCondition: form.patientCondition,
+        surgeryPurpose: form.surgeryPurpose,
       });
     },
     retry: false,
@@ -565,6 +585,16 @@ export default function SurgeryRequestPage() {
       surgeonTitle: '主治医师',
       assistantName: '',
       assistantTitle: '',
+      surgerySite: '',
+      surgeryPosition: '',
+      incisionType: '',
+      needIcu: '否',
+      bloodPreparation: '否',
+      bloodAmount: '',
+      skinTest: '否',
+      isDaySurgery: '否',
+      patientCondition: '',
+      surgeryPurpose: '',
     });
     setSelectedPatientId('');
     setSelectedSurgeryId('');
@@ -669,6 +699,16 @@ export default function SurgeryRequestPage() {
       surgeonTitle: '',
       assistantName: record.assistantName || '',
       assistantTitle: '',
+      surgerySite: record.surgerySite || '',
+      surgeryPosition: record.surgeryPosition || '',
+      incisionType: record.incisionType || '',
+      needIcu: record.needIcu || '否',
+      bloodPreparation: record.bloodPreparation || '否',
+      bloodAmount: record.bloodAmount || '',
+      skinTest: record.skinTest || '否',
+      isDaySurgery: record.isDaySurgery || '否',
+      patientCondition: record.patientCondition || '',
+      surgeryPurpose: record.surgeryPurpose || '',
     });
 
     // 手术行：从已保存的手术名初始化
@@ -736,6 +776,16 @@ export default function SurgeryRequestPage() {
         indication: form.indication,
         surgeonName: form.surgeonName,
         assistantName: form.assistantName,
+        surgerySite: form.surgerySite,
+        surgeryPosition: form.surgeryPosition,
+        incisionType: form.incisionType,
+        needIcu: form.needIcu,
+        bloodPreparation: form.bloodPreparation,
+        bloodAmount: form.bloodPreparation === '是' ? form.bloodAmount : '',
+        skinTest: form.skinTest,
+        isDaySurgery: form.isDaySurgery,
+        patientCondition: form.patientCondition,
+        surgeryPurpose: form.surgeryPurpose,
       });
     },
     retry: false,
@@ -847,13 +897,13 @@ export default function SurgeryRequestPage() {
   .section-title { font-weight: bold; font-size: 15px; margin: 14px 0 8px; border-bottom: 1px solid #000; padding-bottom: 4px; color: #000; }
   .content-box { border: 1px solid #000; padding: 10px 12px; min-height: 60px; white-space: pre-wrap; line-height: 1.8; background: #fff; color: #000; word-break: break-word; overflow-wrap: anywhere; }
   .signature-block-v2 { margin-top: 24px; display: flex; flex-direction: column; gap: 12px; align-items: flex-end; page-break-inside: avoid; }
-  .signature-item-v2 { width: 280px; }
-  .signature-item-top { display: flex; align-items: baseline; justify-content: space-between; font-size: 14px; color: #000; white-space: nowrap; }
-  .signature-item-top .left-label { flex-shrink: 0; }
+  .signature-item-v2 { min-width: 220px; width: auto; display: flex; flex-direction: column; gap: 4px; align-items: flex-end; }
+  .signature-item-top { display: flex; align-items: baseline; justify-content: flex-end; font-size: 13px; font-weight: 400; color: #000; white-space: nowrap; width: 100%; }
+  .signature-item-top .left-label { flex-shrink: 0; font-size: 13px; font-weight: 400; color: #000; }
   .signature-item-top .right-title { flex-shrink: 0; font-size: 12px; }
-  .signature-img-wrap { width: 200px; max-width: 100%; height: 48px; overflow: hidden; display: flex; align-items: center; justify-content: center; margin-top: 2px; border-bottom: 1px solid #000; }
-  .signature-img-wrap img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; background: transparent; display: block; }
-  .signature-item-date { font-size: 12px; color: #000; text-align: right; margin-top: 6px; white-space: nowrap; padding-right: 0; }
+  .signature-img-wrap { width: 200px; height: 48px; display: flex; align-items: center; justify-content: center; margin-top: 2px; border-bottom: 1px solid #000; }
+  .signature-img-wrap img { width: 200px; height: 48px; object-fit: contain; background: transparent; display: block; }
+  .signature-item-date { font-size: 12px; color: #000; text-align: right; white-space: nowrap; }
 </style></head><body>
   <div class="print-page">
     ${buildPrintHeaderHtml({
@@ -899,6 +949,39 @@ export default function SurgeryRequestPage() {
 
     <div class="section-title">手术指征 / 理由</div>
     <div class="content-box" style="min-height: 80px;">${r.indication || ''}</div>
+
+    <table class="info-table" style="margin-top: 14px;">
+      <tr>
+        <td class="info-label">手术部位</td>
+        <td style="width: 22%;">${r.surgerySite || ''}</td>
+        <td class="info-label">手术体位</td>
+        <td style="width: 22%;">${r.surgeryPosition || ''}</td>
+        <td class="info-label">切口类型</td>
+        <td style="width: 22%;">${r.incisionType || ''}</td>
+      </tr>
+      <tr>
+        <td class="info-label">是否ICU</td>
+        <td>${r.needIcu || '否'}</td>
+        <td class="info-label">是否备血</td>
+        <td>${r.bloodPreparation || '否'}</td>
+        <td class="info-label">备血量</td>
+        <td>${r.bloodAmount || ''}</td>
+      </tr>
+      <tr>
+        <td class="info-label">是否皮试</td>
+        <td>${r.skinTest || '否'}</td>
+        <td class="info-label">是否日间</td>
+        <td>${r.isDaySurgery || '否'}</td>
+        <td class="info-label"></td>
+        <td></td>
+      </tr>
+    </table>
+
+    <div class="section-title">病情</div>
+    <div class="content-box" style="min-height: 60px;">${r.patientCondition || ''}</div>
+
+    <div class="section-title">手术目的</div>
+    <div class="content-box" style="min-height: 60px;">${r.surgeryPurpose || ''}</div>
 
     <table class="info-table" style="margin-top: 14px;">
       <tr>
@@ -1032,6 +1115,16 @@ ${autoPrint ? `<script>
         anesthesiaType: '',
         diagnosis: '',
         indication: '',
+        surgerySite: '',
+        surgeryPosition: '',
+        incisionType: '',
+        needIcu: '否',
+        bloodPreparation: '否',
+        bloodAmount: '',
+        skinTest: '否',
+        isDaySurgery: '否',
+        patientCondition: '',
+        surgeryPurpose: '',
         surgeonName: '',
         assistantName: '',
         anesthesiologistName: '',
@@ -1578,6 +1671,142 @@ ${autoPrint ? `<script>
                   placeholder="请描述手术指征"
                 />
               </div>
+              <div className="grid grid-cols-2 gap-3 mt-3">
+                <div>
+                  <Label className="text-sm text-slate-600 mb-1 block">手术部位</Label>
+                  <Input
+                    value={form.surgerySite}
+                    onChange={(e) => setForm({ ...form, surgerySite: e.target.value })}
+                    className="h-9"
+                    placeholder="请输入手术部位"
+                  />
+                </div>
+                <div>
+                  <Label className="text-sm text-slate-600 mb-1 block">手术体位</Label>
+                  <Select
+                    value={form.surgeryPosition}
+                    onValueChange={(v) => setForm({ ...form, surgeryPosition: v })}
+                  >
+                    <SelectTrigger className="h-9">
+                      <SelectValue placeholder="请选择手术体位" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="仰卧位">仰卧位</SelectItem>
+                      <SelectItem value="侧卧位">侧卧位</SelectItem>
+                      <SelectItem value="俯卧位">俯卧位</SelectItem>
+                      <SelectItem value="截石位">截石位</SelectItem>
+                      <SelectItem value="坐位">坐位</SelectItem>
+                      <SelectItem value="其他">其他</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label className="text-sm text-slate-600 mb-1 block">切口类型</Label>
+                  <Select
+                    value={form.incisionType}
+                    onValueChange={(v) => setForm({ ...form, incisionType: v })}
+                  >
+                    <SelectTrigger className="h-9">
+                      <SelectValue placeholder="请选择切口类型" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="I类（清洁）">I类（清洁）</SelectItem>
+                      <SelectItem value="II类（清洁-污染）">II类（清洁-污染）</SelectItem>
+                      <SelectItem value="III类（污染）">III类（污染）</SelectItem>
+                      <SelectItem value="IV类（感染）">IV类（感染）</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label className="text-sm text-slate-600 mb-1 block">是否ICU</Label>
+                  <Select
+                    value={form.needIcu}
+                    onValueChange={(v) => setForm({ ...form, needIcu: v })}
+                  >
+                    <SelectTrigger className="h-9">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="是">是</SelectItem>
+                      <SelectItem value="否">否</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label className="text-sm text-slate-600 mb-1 block">是否备血</Label>
+                  <Select
+                    value={form.bloodPreparation}
+                    onValueChange={(v) => setForm({ ...form, bloodPreparation: v })}
+                  >
+                    <SelectTrigger className="h-9">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="是">是</SelectItem>
+                      <SelectItem value="否">否</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                {form.bloodPreparation === '是' && (
+                  <div>
+                    <Label className="text-sm text-slate-600 mb-1 block">备血量</Label>
+                    <Input
+                      value={form.bloodAmount}
+                      onChange={(e) => setForm({ ...form, bloodAmount: e.target.value })}
+                      className="h-9"
+                      placeholder="请输入备血量"
+                    />
+                  </div>
+                )}
+                <div>
+                  <Label className="text-sm text-slate-600 mb-1 block">是否皮试</Label>
+                  <Select
+                    value={form.skinTest}
+                    onValueChange={(v) => setForm({ ...form, skinTest: v })}
+                  >
+                    <SelectTrigger className="h-9">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="是">是</SelectItem>
+                      <SelectItem value="否">否</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label className="text-sm text-slate-600 mb-1 block">是否日间</Label>
+                  <Select
+                    value={form.isDaySurgery}
+                    onValueChange={(v) => setForm({ ...form, isDaySurgery: v })}
+                  >
+                    <SelectTrigger className="h-9">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="是">是</SelectItem>
+                      <SelectItem value="否">否</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              <div className="col-span-2 mt-3">
+                <Label className="text-sm text-slate-600 mb-1 block">病情</Label>
+                <Textarea
+                  value={form.patientCondition}
+                  onChange={(e) => setForm({ ...form, patientCondition: e.target.value })}
+                  rows={2}
+                  placeholder="请描述病情"
+                />
+              </div>
+              <div className="col-span-2 mt-3">
+                <Label className="text-sm text-slate-600 mb-1 block">手术目的</Label>
+                <Textarea
+                  value={form.surgeryPurpose}
+                  onChange={(e) => setForm({ ...form, surgeryPurpose: e.target.value })}
+                  rows={2}
+                  placeholder="请描述手术目的"
+                />
+              </div>
             </div>
           </div>
       </A4DocumentDialog>
@@ -1849,6 +2078,142 @@ ${autoPrint ? `<script>
                   placeholder="请描述手术指征"
                 />
               </div>
+              <div className="grid grid-cols-2 gap-3 mt-3">
+                <div>
+                  <Label className="text-sm text-slate-600 mb-1 block">手术部位</Label>
+                  <Input
+                    value={form.surgerySite}
+                    onChange={(e) => setForm({ ...form, surgerySite: e.target.value })}
+                    className="h-9"
+                    placeholder="请输入手术部位"
+                  />
+                </div>
+                <div>
+                  <Label className="text-sm text-slate-600 mb-1 block">手术体位</Label>
+                  <Select
+                    value={form.surgeryPosition}
+                    onValueChange={(v) => setForm({ ...form, surgeryPosition: v })}
+                  >
+                    <SelectTrigger className="h-9">
+                      <SelectValue placeholder="请选择手术体位" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="仰卧位">仰卧位</SelectItem>
+                      <SelectItem value="侧卧位">侧卧位</SelectItem>
+                      <SelectItem value="俯卧位">俯卧位</SelectItem>
+                      <SelectItem value="截石位">截石位</SelectItem>
+                      <SelectItem value="坐位">坐位</SelectItem>
+                      <SelectItem value="其他">其他</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label className="text-sm text-slate-600 mb-1 block">切口类型</Label>
+                  <Select
+                    value={form.incisionType}
+                    onValueChange={(v) => setForm({ ...form, incisionType: v })}
+                  >
+                    <SelectTrigger className="h-9">
+                      <SelectValue placeholder="请选择切口类型" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="I类（清洁）">I类（清洁）</SelectItem>
+                      <SelectItem value="II类（清洁-污染）">II类（清洁-污染）</SelectItem>
+                      <SelectItem value="III类（污染）">III类（污染）</SelectItem>
+                      <SelectItem value="IV类（感染）">IV类（感染）</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label className="text-sm text-slate-600 mb-1 block">是否ICU</Label>
+                  <Select
+                    value={form.needIcu}
+                    onValueChange={(v) => setForm({ ...form, needIcu: v })}
+                  >
+                    <SelectTrigger className="h-9">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="是">是</SelectItem>
+                      <SelectItem value="否">否</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label className="text-sm text-slate-600 mb-1 block">是否备血</Label>
+                  <Select
+                    value={form.bloodPreparation}
+                    onValueChange={(v) => setForm({ ...form, bloodPreparation: v })}
+                  >
+                    <SelectTrigger className="h-9">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="是">是</SelectItem>
+                      <SelectItem value="否">否</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                {form.bloodPreparation === '是' && (
+                  <div>
+                    <Label className="text-sm text-slate-600 mb-1 block">备血量</Label>
+                    <Input
+                      value={form.bloodAmount}
+                      onChange={(e) => setForm({ ...form, bloodAmount: e.target.value })}
+                      className="h-9"
+                      placeholder="请输入备血量"
+                    />
+                  </div>
+                )}
+                <div>
+                  <Label className="text-sm text-slate-600 mb-1 block">是否皮试</Label>
+                  <Select
+                    value={form.skinTest}
+                    onValueChange={(v) => setForm({ ...form, skinTest: v })}
+                  >
+                    <SelectTrigger className="h-9">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="是">是</SelectItem>
+                      <SelectItem value="否">否</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label className="text-sm text-slate-600 mb-1 block">是否日间</Label>
+                  <Select
+                    value={form.isDaySurgery}
+                    onValueChange={(v) => setForm({ ...form, isDaySurgery: v })}
+                  >
+                    <SelectTrigger className="h-9">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="是">是</SelectItem>
+                      <SelectItem value="否">否</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              <div className="col-span-2 mt-3">
+                <Label className="text-sm text-slate-600 mb-1 block">病情</Label>
+                <Textarea
+                  value={form.patientCondition}
+                  onChange={(e) => setForm({ ...form, patientCondition: e.target.value })}
+                  rows={2}
+                  placeholder="请描述病情"
+                />
+              </div>
+              <div className="col-span-2 mt-3">
+                <Label className="text-sm text-slate-600 mb-1 block">手术目的</Label>
+                <Textarea
+                  value={form.surgeryPurpose}
+                  onChange={(e) => setForm({ ...form, surgeryPurpose: e.target.value })}
+                  rows={2}
+                  placeholder="请描述手术目的"
+                />
+              </div>
             </div>
           </div>
       </A4DocumentDialog>
@@ -1905,6 +2270,13 @@ ${autoPrint ? `<script>
               bedNo: selectedRecord.bedNo || '',
               patientNo: selectedRecord.inpatientId || '',
               surgeries: [selectedRecord.surgeryName || ''],
+              surgerySite: selectedRecord.surgerySite || '',
+              surgeryPosition: selectedRecord.surgeryPosition || '',
+              incisionType: selectedRecord.incisionType || '',
+              needIcu: selectedRecord.needIcu || '',
+              bloodPreparation: selectedRecord.bloodPreparation || '',
+              bloodAmount: selectedRecord.bloodAmount || '',
+              skinTest: selectedRecord.skinTest || '',
               level: SURGERY_LEVELS.find((l) => l.value === selectedRecord.surgeryLevel)?.label || '',
               date: selectedRecord.scheduledDate || '',
               doctor: selectedRecord.surgeonName || '',
@@ -1917,6 +2289,7 @@ ${autoPrint ? `<script>
                 ? [{ key: 'd1', name: selectedRecord.diagnosis, code: '' }]
                 : [],
               surgeryIndication: selectedRecord.indication || '',
+              surgeryPurpose: selectedRecord.surgeryPurpose || '',
               createdAt: selectedRecord.createdAt,
               directorSignName: selectedRecord.deptApprover || '',
               anesthesiologistSignName: selectedRecord.anesthesiaApprover || '',
@@ -1976,25 +2349,29 @@ ${autoPrint ? `<script>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <Label className="text-sm text-slate-600 mb-1 block">手术日期</Label>
-                    <Input
-                      type="date"
-                      value={actionForm.scheduledDate || ''}
-                      onChange={(e) =>
-                        setActionForm({ ...actionForm, scheduledDate: e.target.value })
-                      }
-                      className="h-9"
-                    />
+                    <div className="relative">
+                      <Input
+                        type="date"
+                        value={actionForm.scheduledDate || ''}
+                        onChange={(e) =>
+                          setActionForm({ ...actionForm, scheduledDate: e.target.value })
+                        }
+                        className="h-9 pr-10"
+                      />
+                    </div>
                   </div>
                   <div>
                     <Label className="text-sm text-slate-600 mb-1 block">手术时间</Label>
-                    <Input
-                      type="time"
-                      value={actionForm.scheduledTime || ''}
-                      onChange={(e) =>
-                        setActionForm({ ...actionForm, scheduledTime: e.target.value })
-                      }
-                      className="h-9"
-                    />
+                    <div className="relative">
+                      <Input
+                        type="time"
+                        value={actionForm.scheduledTime || ''}
+                        onChange={(e) =>
+                          setActionForm({ ...actionForm, scheduledTime: e.target.value })
+                        }
+                        className="h-9 pr-10"
+                      />
+                    </div>
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
@@ -2030,25 +2407,29 @@ ${autoPrint ? `<script>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <Label className="text-sm text-slate-600 mb-1 block">实际开始时间</Label>
-                    <Input
-                      type="datetime-local"
-                      value={actionForm.actualStartTime || ''}
-                      onChange={(e) =>
-                        setActionForm({ ...actionForm, actualStartTime: e.target.value })
-                      }
-                      className="h-9"
-                    />
+                    <div className="relative">
+                      <Input
+                        type="datetime-local"
+                        value={actionForm.actualStartTime || ''}
+                        onChange={(e) =>
+                          setActionForm({ ...actionForm, actualStartTime: e.target.value })
+                        }
+                        className="h-9 pr-2"
+                      />
+                    </div>
                   </div>
                   <div>
                     <Label className="text-sm text-slate-600 mb-1 block">实际结束时间</Label>
-                    <Input
-                      type="datetime-local"
-                      value={actionForm.actualEndTime || ''}
-                      onChange={(e) =>
-                        setActionForm({ ...actionForm, actualEndTime: e.target.value })
-                      }
-                      className="h-9"
-                    />
+                    <div className="relative">
+                      <Input
+                        type="datetime-local"
+                        value={actionForm.actualEndTime || ''}
+                        onChange={(e) =>
+                          setActionForm({ ...actionForm, actualEndTime: e.target.value })
+                        }
+                        className="h-9 pr-2"
+                      />
+                    </div>
                   </div>
                 </div>
                 <div>

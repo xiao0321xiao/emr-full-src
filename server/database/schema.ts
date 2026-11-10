@@ -450,6 +450,16 @@ export const hisSurgeryRequests = pgTable("his_surgery_requests", {
   actualEndTime: customTimestamptz("actual_end_time", { precision: 3 }),
   surgerySummary: text("surgery_summary"),
   remark: text("remark"),
+  surgerySite: varchar("surgery_site", { length: 200 }),
+  surgeryPosition: varchar("surgery_position", { length: 100 }),
+  incisionType: varchar("incision_type", { length: 50 }),
+  needIcu: varchar("need_icu", { length: 10 }).default('否'),
+  bloodPreparation: varchar("blood_preparation", { length: 10 }).default('否'),
+  bloodAmount: varchar("blood_amount", { length: 100 }),
+  skinTest: varchar("skin_test", { length: 10 }).default('否'),
+  isDaySurgery: varchar("is_day_surgery", { length: 10 }).default('否'),
+  patientCondition: text("patient_condition"),
+  surgeryPurpose: text("surgery_purpose"),
   // System field: Creation time (auto-filled, do not modify)
   createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
   // System field: Creator (auto-filled, do not modify)

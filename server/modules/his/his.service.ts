@@ -6937,6 +6937,16 @@ export class HisService implements OnModuleInit {
       surgeryName: row.surgeryName,
       surgeryLevel: (row.surgeryLevel ?? 'level_1') as HisSurgeryRequest['surgeryLevel'],
       surgeryType: (row.surgeryType ?? 'elective') as HisSurgeryRequest['surgeryType'],
+      surgerySite: row.surgerySite ?? undefined,
+      surgeryPosition: row.surgeryPosition ?? undefined,
+      incisionType: row.incisionType ?? undefined,
+      needIcu: row.needIcu ?? undefined,
+      bloodPreparation: row.bloodPreparation ?? undefined,
+      bloodAmount: row.bloodAmount ?? undefined,
+      skinTest: row.skinTest ?? undefined,
+      isDaySurgery: row.isDaySurgery ?? undefined,
+      patientCondition: row.patientCondition ?? undefined,
+      surgeryPurpose: row.surgeryPurpose ?? undefined,
       anesthesiaType: row.anesthesiaType ?? undefined,
       diagnosis: row.diagnosis ?? undefined,
       indication: row.indication ?? undefined,
@@ -6979,6 +6989,16 @@ export class HisService implements OnModuleInit {
       surgeryName: dto.surgeryName,
       surgeryLevel: dto.surgeryLevel ?? 'level_1',
       surgeryType: dto.surgeryType ?? 'elective',
+      surgerySite: dto.surgerySite,
+      surgeryPosition: dto.surgeryPosition,
+      incisionType: dto.incisionType,
+      needIcu: dto.needIcu,
+      bloodPreparation: dto.bloodPreparation,
+      bloodAmount: dto.bloodAmount,
+      skinTest: dto.skinTest,
+      isDaySurgery: dto.isDaySurgery,
+      patientCondition: dto.patientCondition,
+      surgeryPurpose: dto.surgeryPurpose,
       anesthesiaType: dto.anesthesiaType,
       diagnosis: dto.diagnosis,
       indication: dto.indication,
@@ -7052,6 +7072,16 @@ export class HisService implements OnModuleInit {
     if (dto.surgeryName !== undefined) patch.surgeryName = dto.surgeryName;
     if (dto.surgeryLevel !== undefined) patch.surgeryLevel = dto.surgeryLevel;
     if (dto.surgeryType !== undefined) patch.surgeryType = dto.surgeryType;
+    if (dto.surgerySite !== undefined) patch.surgerySite = dto.surgerySite;
+    if (dto.surgeryPosition !== undefined) patch.surgeryPosition = dto.surgeryPosition;
+    if (dto.incisionType !== undefined) patch.incisionType = dto.incisionType;
+    if (dto.needIcu !== undefined) patch.needIcu = dto.needIcu;
+    if (dto.bloodPreparation !== undefined) patch.bloodPreparation = dto.bloodPreparation;
+    if (dto.bloodAmount !== undefined) patch.bloodAmount = dto.bloodAmount;
+    if (dto.skinTest !== undefined) patch.skinTest = dto.skinTest;
+    if (dto.isDaySurgery !== undefined) patch.isDaySurgery = dto.isDaySurgery;
+    if (dto.patientCondition !== undefined) patch.patientCondition = dto.patientCondition;
+    if (dto.surgeryPurpose !== undefined) patch.surgeryPurpose = dto.surgeryPurpose;
     if (dto.anesthesiaType !== undefined) patch.anesthesiaType = dto.anesthesiaType;
     if (dto.diagnosis !== undefined) patch.diagnosis = dto.diagnosis;
     if (dto.indication !== undefined) patch.indication = dto.indication;
