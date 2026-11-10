@@ -55,12 +55,7 @@ function saveOrderExtras(extras: Record<string, OrderExtras>) {
 const PATIENT_ALLERGY_STORAGE_KEY = 'his_patient_allergy';
 
 // 默认过敏史数据（演示用，按患者姓名匹配）
-const DEFAULT_ALLERGY_MAP: Record<string, string> = {
-  '张三': '青霉素',
-  '李明': '青霉素、头孢',
-  '王芳': '磺胺类',
-  '赵强': '海鲜、青霉素',
-};
+const DEFAULT_ALLERGY_MAP: Record<string, string> = {};
 
 function loadAllergy(inpatientId: string, patientName: string): string {
   try {

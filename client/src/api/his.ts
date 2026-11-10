@@ -305,6 +305,14 @@ export async function deleteProgressNote(id: string): Promise<void> {
   await axiosForBackend.delete(`/api/his/progress-notes/${id}`);
 }
 
+export async function updateProgressNote(
+  id: string,
+  data: import('@shared/api.interface').UpdateHisProgressNoteRequest,
+): Promise<import('@shared/api.interface').HisProgressNote> {
+  const res = await axiosForBackend.patch(`/api/his/progress-notes/${id}`, data);
+  return res.data;
+}
+
 export async function listVitalSigns(inpatientId: string, date?: string): Promise<HisVitalSign[]> {
   const res = await axiosForBackend.get('/api/his/vital-signs', { params: { inpatientId, date } });
   return res.data;

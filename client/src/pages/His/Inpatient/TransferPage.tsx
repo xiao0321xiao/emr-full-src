@@ -114,9 +114,7 @@ export default function TransferPage() {
         });
         const beds: HisBed[] = res.items;
         setTargetBeds(beds);
-        if (beds.length > 0) {
-          setToBedId(beds[0].id);
-        } else {
+        if (!beds.find((b) => b.id === toBedId)) {
           setToBedId('');
         }
       } catch (e: unknown) {
@@ -445,8 +443,8 @@ export default function TransferPage() {
                       department={targetDeptName}
                       items={targetBedItems}
                       onlyEmpty={true}
-                      placeholder="请选择床位"
-                      disabled={!toDeptId}
+                      placeholder={toWard ? '请选择床位' : '请先选择病区'}
+                      disabled={!toWard}
                     />
                   )}
                 </div>

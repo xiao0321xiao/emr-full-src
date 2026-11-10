@@ -206,10 +206,10 @@ export default function EmrShiftPage() {
   .print-note-item { margin-bottom: 28px; padding-bottom: 20px; border-bottom: 1px dashed #cbd5e1; }
   .print-section { margin-bottom: 12px; }
   .print-signature-block { margin-top: 40px; padding-top: 16px; display: flex; justify-content: flex-end; gap: 40px; flex-wrap: wrap; }
-  .print-signature-row { display: flex; align-items: flex-end; gap: 8px; margin-bottom: 8px; }
+  .print-signature-row { display: flex; align-items: flex-end; gap: 10px; margin-bottom: 8px; }
   .print-signature-label { font-size: 14px; color: #475569; white-space: nowrap; }
-  .print-signature-img { min-width: 100px; border-bottom: 1px solid #94a3b8; padding-bottom: 4px; display: flex; justify-content: flex-end; height: 44px; align-items: flex-end; overflow: hidden; }
-  .print-signature-value { min-width: 120px; border-bottom: 1px solid #94a3b8; padding-bottom: 4px; font-size: 14px; text-align: right; }
+  .print-signature-img { min-width: 100px; padding-bottom: 4px; display: flex; justify-content: flex-end; height: 44px; align-items: flex-end; overflow: hidden; }
+  .print-signature-value { min-width: 120px; padding-bottom: 4px; font-size: 14px; text-align: right; }
   .print-note-sign { display: flex; justify-content: flex-end; align-items: flex-end; margin-top: 8px; height: 32px; overflow: hidden; }
   .print-empty { text-align: center; color: #94a3b8; padding: 40px 0; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }

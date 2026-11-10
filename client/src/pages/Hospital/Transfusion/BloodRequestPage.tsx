@@ -296,7 +296,7 @@ export default function BloodRequestPage() {
       patientGender: genderCode as 'male' | 'female' | 'other',
       patientAge: String(patient.age || ''),
       department: patient.department || '',
-      ward: patient.department ? `${patient.department}一病区` : '',
+      ward: '',
       bedNo: patient.bedNo || '',
       inpatientNo: patient.inpatientNo || '',
     }));
@@ -304,13 +304,13 @@ export default function BloodRequestPage() {
     setSelectedBedId('');
   };
 
-  // 科室选择联动
+  // 科室选择联动：清空病区和床位，逐级选择
   const handleDepartmentChange = (dept: { id: string; name: string }) => {
     setSelectedDeptId(dept.id);
     setForm((prev) => ({
       ...prev,
       department: dept.name,
-      ward: dept.name ? `${dept.name}一病区` : '',
+      ward: '',
     }));
     setSelectedBedId('');
   };
@@ -486,7 +486,7 @@ export default function BloodRequestPage() {
   .hospital-name { font-size: 16px; font-weight: bold; letter-spacing: 2px; }
   .header-right { font-size: 12px; color: #333; text-align: right; }
   .print-title { font-size: 22px; font-weight: bold; text-align: center; letter-spacing: 6px; margin: 12px 0 4px; }
-  .print-subtitle { text-align: center; font-size: 11px; color: #555; letter-spacing: 2px; margin-bottom: 18px; font-family: Georgia, serif; }
+  .print-subtitle { text-align: justify; text-align-last: justify; font-size: 11px; color: #555; letter-spacing: 1.5px; margin-bottom: 18px; font-family: "Palatino", "Palatino Linotype", Georgia, "Times New Roman", serif; font-style: italic; width: 100%; display: block; padding-left: 2px; }
   .info-table { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
   .info-table td { border: 1px solid #cbd5e1; padding: 6px 8px; font-size: 14px; }
   .info-label { width: 90px; background: #fafafa; text-align: center; font-weight: bold; }
@@ -494,9 +494,9 @@ export default function BloodRequestPage() {
   .content-box { border: 1px solid #cbd5e1; padding: 10px 12px; min-height: 60px; white-space: pre-wrap; line-height: 1.8; background: #fff; }
   .signature-block { margin-top: 40px; display: flex; justify-content: space-between; gap: 20px; page-break-inside: avoid; flex-wrap: wrap; }
   .signature-col { flex: 1; min-width: 140px; }
-  .signature-line-wrap { display: flex; align-items: baseline; gap: 6px; }
+  .signature-line-wrap { display: flex; align-items: baseline; gap: 10px; }
   .signature-label { font-size: 14px; white-space: nowrap; flex-shrink: 0; }
-  .signature-line { flex: 1; border-bottom: 1px solid #000; display: inline-block; min-height: 36px; }
+  .signature-line { flex: 1; display: inline-block; min-height: 36px; }
   .footer-date { margin-top: 20px; text-align: right; font-size: 14px; }
 </style></head><body>
   <div class="print-page">
@@ -958,7 +958,8 @@ export default function BloodRequestPage() {
                   value={form.ward}
                   onChange={(e) => setForm({ ...form, ward: e.target.value })}
                   className="h-9"
-                  placeholder="选择科室后自动带出"
+                  placeholder={form.department ? '请输入病区名称' : '请先选择科室'}
+                  disabled={!form.department}
                 />
               </div>
               <div>
@@ -967,7 +968,9 @@ export default function BloodRequestPage() {
                   value={selectedBedId}
                   onChange={handleBedChange}
                   department={form.department || undefined}
-                  placeholder="请选择床位"
+                  ward={form.ward || undefined}
+                  placeholder={form.ward ? '请选择床位' : '请先选择病区'}
+                  disabled={!form.ward}
                 />
               </div>
             </div>

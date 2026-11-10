@@ -1,6 +1,42 @@
-import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import {
+  Inject,
+  Injectable,
+  Logger,
+  OnModuleInit,
+  BadRequestException,
+  NotFoundException,
+} from '@nestjs/common';
+import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
+import { eq, desc, and, ilike, count } from 'drizzle-orm';
 import * as nodemailer from 'nodemailer';
 import type { Transporter } from 'nodemailer';
+import {
+  emailTemplates,
+  emailRules,
+  emailSendLogs,
+  patientMaster,
+} from '@server/database/schema';
+import {
+  buildEmailTemplateHtml,
+  type TemplateField,
+} from './template-builder';
+import type {
+  EmailTemplate,
+  EmailSendResult,
+  EmailSendLog,
+  EmailLogStatus,
+  EmailLogListResponse,
+  EmailLogListParams,
+  PatientEmailItem,
+  PatientEmailListResponse,
+  PatientEmailListParams,
+  UpsertPatientEmailRequest,
+  EmailRule,
+  EmailRuleListResponse,
+  UpdateEmailRuleRequest,
+  CreateEmailTemplateRequest,
+  UpdateEmailTemplateRequest,
+} from '@shared/api.interface';
 
 const ENV_SMTP_HOST = 'SMTP_HOST';
 const ENV_SMTP_PORT = 'SMTP_PORT';
@@ -10,6 +46,115 @@ const ENV_SMTP_FROM = 'SMTP_FROM';
 const ENV_SMTP_FROM_NAME = 'SMTP_FROM_NAME';
 const ENV_SMTP_SECURE = 'SMTP_SECURE';
 
+// 默认模板种子数据
+const DEFAULT_TEMPLATES: Array<{
+  docType: string;
+  docName: string;
+  subject: string;
+  fields: TemplateField[];
+}> = [
+  {
+    docType: 'hospital_certificate',
+    docName: '住院证',
+    subject: '【住院证】您的住院证已开具',
+    fields: [
+      { label: '患者姓名', value: '{{patientName}}' },
+      { label: '就诊科室', value: '{{appointmentDepartment}}' },
+      { label: '初步诊断', value: '{{preliminaryDiagnosis}}' },
+      { label: '登记号', value: '{{registrationNo}}' },
+      { label: '预约日期', value: '{{outpatientDate}}' },
+      { label: '开证医生', value: '{{prescribingDoctorName}}' },
+    ],
+  },
+  {
+    docType: 'outpatient_record',
+    docName: '门诊病历',
+    subject: '【门诊病历】您的门诊病历已完成',
+    fields: [
+      { label: '患者姓名', value: '{{patientName}}' },
+      { label: '就诊科室', value: '{{department}}' },
+      { label: '就诊日期', value: '{{visitDate}}' },
+      { label: '主诉', value: '{{chiefComplaint}}' },
+      { label: '接诊医生', value: '{{doctorName}}' },
+    ],
+  },
+  {
+    docType: 'discharge_summary',
+    docName: '出院小结',
+    subject: '【出院小结】您的出院小结已生成',
+    fields: [
+      { label: '患者姓名', value: '{{patientName}}' },
+      { label: '住院号', value: '{{inpatientNo}}' },
+      { label: '入院日期', value: '{{admissionDate}}' },
+      { label: '出院日期', value: '{{dischargeDate}}' },
+      { label: '出院诊断', value: '{{dischargeDiagnosis}}' },
+      { label: '住院天数', value: '{{daysHospitalized}}' },
+    ],
+  },
+  {
+    docType: 'exam_request',
+    docName: '检查申请',
+    subject: '【检查申请】您的检查申请已提交',
+    fields: [
+      { label: '患者姓名', value: '{{patientName}}' },
+      { label: '检查项目', value: '{{examItem}}' },
+      { label: '检查科室', value: '{{examDepartment}}' },
+      { label: '申请医生', value: '{{doctorName}}' },
+      { label: '申请时间', value: '{{requestTime}}' },
+    ],
+  },
+  {
+    docType: 'lab_request',
+    docName: '检验申请',
+    subject: '【检验申请】您的检验申请已提交',
+    fields: [
+      { label: '患者姓名', value: '{{patientName}}' },
+      { label: '检验项目', value: '{{labItem}}' },
+      { label: '申请科室', value: '{{department}}' },
+      { label: '申请医生', value: '{{doctorName}}' },
+      { label: '申请时间', value: '{{requestTime}}' },
+    ],
+  },
+  {
+    docType: 'scale_report',
+    docName: '量表报告',
+    subject: '【量表报告】您的测评报告已生成',
+    fields: [
+      { label: '患者姓名', value: '{{patientName}}' },
+      { label: '量表名称', value: '{{scaleName}}' },
+      { label: '总分', value: '{{totalScore}}' },
+      { label: '结果等级', value: '{{resultLevel}}' },
+      { label: '测评时间', value: '{{assessmentTime}}' },
+    ],
+  },
+  {
+    docType: 'consultation_request',
+    docName: '会诊申请',
+    subject: '【会诊申请】您的会诊申请已提交',
+    fields: [
+      { label: '患者姓名', value: '{{patientName}}' },
+      { label: '会诊类型', value: '{{consultationType}}' },
+      { label: '申请科室', value: '{{fromDepartment}}' },
+      { label: '会诊科室', value: '{{toDepartment}}' },
+      { label: '申请医生', value: '{{requestingDoctor}}' },
+      { label: '申请时间', value: '{{requestTime}}' },
+    ],
+  },
+];
+
+// 默认规则种子数据
+const DEFAULT_RULES = DEFAULT_TEMPLATES.map(t => ({
+  docType: t.docType,
+  docName: t.docName,
+  enabled: false,
+  triggerMode: 'manual',
+  recipientSource: 'patient_email',
+  attachPdf: true,
+  retryCount: 3,
+  retryInterval: 5,
+  fallbackGuardian: true,
+}));
+
 @Injectable()
 export class MailService implements OnModuleInit {
   private readonly logger = new Logger(MailService.name);
@@ -18,7 +163,16 @@ export class MailService implements OnModuleInit {
   private fromName = '';
   private configured = false;
 
+  constructor(
+    @Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase,
+  ) {}
+
   onModuleInit(): void {
+    this.initSmtp();
+    void this.seedDefaultTemplatesAndRules();
+  }
+
+  private initSmtp(): void {
     const host = process.env[ENV_SMTP_HOST];
     const port = process.env[ENV_SMTP_PORT];
     const user = process.env[ENV_SMTP_USER];
@@ -26,7 +180,7 @@ export class MailService implements OnModuleInit {
 
     if (!host || !user || !pass) {
       this.logger.warn(
-        'SMTP 环境变量未配置（SMTP_HOST/SMTP_USER/SMTP_PASS），邮件服务降级为日志模式，验证码仅在服务端日志中输出',
+        'SMTP 环境变量未配置（SMTP_HOST/SMTP_USER/SMTP_PASS），邮件服务降级为日志模式',
       );
       this.configured = false;
       return;
@@ -43,7 +197,7 @@ export class MailService implements OnModuleInit {
         auth: { user, pass },
       });
       this.fromAddress = process.env[ENV_SMTP_FROM] || user;
-      this.fromName = process.env[ENV_SMTP_FROM_NAME] || '心理测评助手';
+      this.fromName = process.env[ENV_SMTP_FROM_NAME] || '乃龙国第一人民医院';
       this.configured = true;
       this.logger.log(`SMTP 邮件服务已配置: ${host} (from: ${this.fromAddress})`);
     } catch (err) {
@@ -55,6 +209,696 @@ export class MailService implements OnModuleInit {
   isConfigured(): boolean {
     return this.configured;
   }
+
+  /**
+   * 初始化种子数据：空表时插入 7 条默认模板 + 对应规则
+   */
+  private async seedDefaultTemplatesAndRules(): Promise<void> {
+    try {
+      const [tplCountResult] = await this.db
+        .select({ count: count() })
+        .from(emailTemplates);
+      const tplCount = Number(tplCountResult.count);
+      if (tplCount === 0) {
+        const templateValues = DEFAULT_TEMPLATES.map(t => {
+          const bodyHtml = buildEmailTemplateHtml({
+            title: t.subject.replace(/^【.*?】/, '').trim(),
+            patientName: '{{patientName}}',
+            docName: t.docName,
+            fields: t.fields,
+            viewUrl: '{{viewUrl}}',
+            sendTime: '{{sendTime}}',
+          });
+          return {
+            docType: t.docType,
+            docName: t.docName,
+            subject: t.subject,
+            bodyHtml,
+            isDefault: true,
+          };
+        });
+        await this.db.insert(emailTemplates).values(templateValues);
+        this.logger.log(`已初始化 ${templateValues.length} 条默认邮件模板`);
+      }
+
+      const [ruleCountResult] = await this.db
+        .select({ count: count() })
+        .from(emailRules);
+      const ruleCount = Number(ruleCountResult.count);
+      if (ruleCount === 0) {
+        await this.db.insert(emailRules).values(DEFAULT_RULES);
+        this.logger.log(`已初始化 ${DEFAULT_RULES.length} 条默认邮件规则`);
+      }
+    } catch (err) {
+      this.logger.error('初始化邮件种子数据失败', err);
+    }
+  }
+
+  // ======== 通用模板邮件发送 ========
+
+  async sendTemplateEmail(params: {
+    to: string;
+    subject: string;
+    templateHtml: string;
+  }): Promise<EmailSendResult> {
+    const { to, subject, templateHtml } = params;
+
+    if (!this.configured || !this.transporter) {
+      this.logger.warn(`[邮件测试模式] 向 ${to} 发送模板邮件：${subject}`);
+      return { success: false, error: 'SMTP 未配置' };
+    }
+
+    try {
+      const info = await this.transporter.sendMail({
+        from: `"${this.fromName}" <${this.fromAddress}>`,
+        to,
+        subject,
+        html: templateHtml,
+      });
+      this.logger.log(`模板邮件已发送: ${to} (${subject})`);
+      return { success: true, messageId: info.messageId };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      this.logger.error(`发送模板邮件失败: ${to}`, err);
+      return { success: false, error: message };
+    }
+  }
+
+  // ======== 发送日志 ========
+
+  async createLog(data: {
+    recipientEmail: string;
+    patientName?: string;
+    patientKey?: string;
+    patientId?: string;
+    documentType: string;
+    recordId?: string;
+    recordNo?: string;
+    subject: string;
+    trigger?: string;
+    ruleId?: string;
+    templateId?: string;
+  }): Promise<string> {
+    const [result] = await this.db
+      .insert(emailSendLogs)
+      .values({
+        recipientEmail: data.recipientEmail,
+        patientName: data.patientName,
+        patientKey: data.patientKey,
+        patientId: data.patientId,
+        documentType: data.documentType,
+        recordId: data.recordId,
+        recordNo: data.recordNo,
+        subject: data.subject,
+        status: 'pending',
+        trigger: data.trigger || 'manual',
+        ruleId: data.ruleId,
+        templateId: data.templateId,
+      })
+      .returning({ id: emailSendLogs.id });
+    return result.id;
+  }
+
+  async markSuccess(id: string, messageId: string): Promise<void> {
+    await this.db
+      .update(emailSendLogs)
+      .set({
+        status: 'sent' as EmailLogStatus,
+        messageId,
+      })
+      .where(eq(emailSendLogs.id, id));
+  }
+
+  async markFailed(id: string, errorMessage: string): Promise<void> {
+    await this.db
+      .update(emailSendLogs)
+      .set({
+        status: 'failed' as EmailLogStatus,
+        errorMessage,
+      })
+      .where(eq(emailSendLogs.id, id));
+  }
+
+  // ======== 模板管理 ========
+
+  async listTemplates(): Promise<EmailTemplate[]> {
+    const rows = await this.db
+      .select()
+      .from(emailTemplates)
+      .orderBy(desc(emailTemplates.createdAt));
+    return rows.map(r => this.mapTemplate(r));
+  }
+
+  async getTemplate(id: string): Promise<EmailTemplate | null> {
+    const [row] = await this.db
+      .select()
+      .from(emailTemplates)
+      .where(eq(emailTemplates.id, id))
+      .limit(1);
+    return row ? this.mapTemplate(row) : null;
+  }
+
+  async getTemplateByDocType(docType: string): Promise<EmailTemplate | null> {
+    const [row] = await this.db
+      .select()
+      .from(emailTemplates)
+      .where(eq(emailTemplates.docType, docType))
+      .limit(1);
+    return row ? this.mapTemplate(row) : null;
+  }
+
+  async createTemplate(dto: CreateEmailTemplateRequest): Promise<EmailTemplate> {
+    const [result] = await this.db
+      .insert(emailTemplates)
+      .values({
+        docType: dto.docType,
+        docName: dto.docName,
+        subject: dto.subject,
+        bodyHtml: dto.bodyHtml,
+        isDefault: dto.isDefault ?? false,
+      })
+      .returning({ id: emailTemplates.id });
+    const tpl = await this.getTemplate(result.id);
+    if (!tpl) throw new Error('创建模板失败');
+    return tpl;
+  }
+
+  async updateTemplate(
+    id: string,
+    dto: UpdateEmailTemplateRequest,
+  ): Promise<EmailTemplate> {
+    const patch: Partial<typeof emailTemplates.$inferInsert> = {};
+    if (dto.subject !== undefined) patch.subject = dto.subject;
+    if (dto.bodyHtml !== undefined) patch.bodyHtml = dto.bodyHtml;
+    if (dto.docName !== undefined) patch.docName = dto.docName;
+    if (dto.isDefault !== undefined) patch.isDefault = dto.isDefault;
+
+    if (Object.keys(patch).length === 0) {
+      throw new BadRequestException('未提供可更新字段');
+    }
+
+    const updated = await this.db
+      .update(emailTemplates)
+      .set(patch)
+      .where(eq(emailTemplates.id, id))
+      .returning({ id: emailTemplates.id });
+
+    if (updated.length === 0) {
+      throw new NotFoundException('模板不存在');
+    }
+
+    const tpl = await this.getTemplate(id);
+    if (!tpl) throw new Error('模板不存在');
+    return tpl;
+  }
+
+  async toggleTemplate(id: string): Promise<{ isDefault: boolean }> {
+    const tpl = await this.getTemplate(id);
+    if (!tpl) throw new NotFoundException('模板不存在');
+
+    await this.db
+      .update(emailTemplates)
+      .set({ isDefault: !tpl.isDefault })
+      .where(eq(emailTemplates.id, id));
+
+    return { isDefault: !tpl.isDefault };
+  }
+
+  /**
+   * 测试发送模板邮件
+   * 将模板中的 {{key}} 替换为 data 里的值
+   */
+  async testSendTemplate(
+    id: string,
+    recipient: string,
+    data: Record<string, string>,
+  ): Promise<EmailSendResult> {
+    const tpl = await this.getTemplate(id);
+    if (!tpl) {
+      return { success: false, error: '模板不存在' };
+    }
+
+    const subject = this.renderTemplate(tpl.subject, data);
+    const html = this.renderTemplate(tpl.bodyHtml, data);
+
+    return this.sendTemplateEmail({ to: recipient, subject, templateHtml: html });
+  }
+
+  private renderTemplate(template: string, data: Record<string, string>): string {
+    return template.replace(/\{\{(\w+)\}\}/g, (_match, key: string) => {
+      return data[key] ?? '';
+    });
+  }
+
+  // ======== 发送记录列表 ========
+
+  async listLogs(params: EmailLogListParams): Promise<EmailLogListResponse> {
+    const { page, pageSize, documentType, status, recipientEmail } = params;
+    const offset = (page - 1) * pageSize;
+
+    const conditions = [];
+    if (documentType) conditions.push(eq(emailSendLogs.documentType, documentType));
+    if (status) conditions.push(eq(emailSendLogs.status, status));
+    if (recipientEmail) conditions.push(ilike(emailSendLogs.recipientEmail, `%${recipientEmail}%`));
+
+    const where = conditions.length > 0 ? and(...conditions) : undefined;
+
+    const [rows, countResult] = await Promise.all([
+      this.db
+        .select()
+        .from(emailSendLogs)
+        .where(where)
+        .orderBy(desc(emailSendLogs.createdAt))
+        .limit(pageSize)
+        .offset(offset),
+      this.db
+        .select({ count: count() })
+        .from(emailSendLogs)
+        .where(where),
+    ]);
+
+    return {
+      items: rows.map(r => this.mapLog(r)),
+      total: Number(countResult[0].count),
+      page,
+      pageSize,
+    };
+  }
+
+  async getLog(id: string): Promise<EmailSendLog | null> {
+    const [row] = await this.db
+      .select()
+      .from(emailSendLogs)
+      .where(eq(emailSendLogs.id, id))
+      .limit(1);
+    return row ? this.mapLog(row) : null;
+  }
+
+  /**
+   * 重发邮件
+   */
+  async resendLog(id: string): Promise<EmailSendResult> {
+    const log = await this.getLog(id);
+    if (!log) {
+      return { success: false, error: '发送记录不存在' };
+    }
+
+    const tpl = log.templateId
+      ? await this.getTemplate(log.templateId)
+      : await this.getTemplateByDocType(log.documentType);
+
+    if (!tpl) {
+      return { success: false, error: '未找到对应邮件模板' };
+    }
+
+    const result = await this.sendTemplateEmail({
+      to: log.recipientEmail,
+      subject: log.subject,
+      templateHtml: tpl.bodyHtml,
+    });
+
+    if (result.success && result.messageId) {
+      await this.markSuccess(id, result.messageId);
+    } else {
+      await this.markFailed(id, result.error || '发送失败');
+    }
+
+    return result;
+  }
+
+  // ======== 患者联系邮箱 ========
+
+  async listPatientEmails(
+    params: PatientEmailListParams,
+  ): Promise<PatientEmailListResponse> {
+    const { page, pageSize, patientName } = params;
+    const offset = (page - 1) * pageSize;
+
+    const conditions = [];
+    if (patientName) {
+      conditions.push(ilike(patientMaster.name, `%${patientName}%`));
+    }
+    const where = conditions.length > 0 ? and(...conditions) : undefined;
+
+    const [rows, countResult] = await Promise.all([
+      this.db
+        .select({
+          patientKey: patientMaster.patientKey,
+          name: patientMaster.name,
+          gender: patientMaster.gender,
+          age: patientMaster.age,
+          phone: patientMaster.phone,
+          email: patientMaster.email,
+        })
+        .from(patientMaster)
+        .where(where)
+        .orderBy(desc(patientMaster.createdAt))
+        .limit(pageSize)
+        .offset(offset),
+      this.db
+        .select({ count: count() })
+        .from(patientMaster)
+        .where(where),
+    ]);
+
+    return {
+      items: rows as PatientEmailItem[],
+      total: Number(countResult[0].count),
+      page,
+      pageSize,
+    };
+  }
+
+  /**
+   * 新增/更新患者邮箱
+   */
+  async upsertPatientEmail(dto: UpsertPatientEmailRequest): Promise<PatientEmailItem> {
+    // 先查是否存在
+    const [existing] = await this.db
+      .select()
+      .from(patientMaster)
+      .where(eq(patientMaster.patientKey, dto.patientKey))
+      .limit(1);
+
+    if (existing) {
+      await this.db
+        .update(patientMaster)
+        .set({ email: dto.email })
+        .where(eq(patientMaster.patientKey, dto.patientKey));
+      const [updated] = await this.db
+        .select({
+          patientKey: patientMaster.patientKey,
+          name: patientMaster.name,
+          gender: patientMaster.gender,
+          age: patientMaster.age,
+          phone: patientMaster.phone,
+          email: patientMaster.email,
+        })
+        .from(patientMaster)
+        .where(eq(patientMaster.patientKey, dto.patientKey))
+        .limit(1);
+      return updated as PatientEmailItem;
+    }
+
+    // 不存在则插入
+    await this.db.insert(patientMaster).values({
+      patientKey: dto.patientKey,
+      name: dto.name || dto.patientKey,
+      gender: dto.gender,
+      age: dto.age,
+      phone: dto.phone,
+      email: dto.email,
+    });
+
+    const [inserted] = await this.db
+      .select({
+        patientKey: patientMaster.patientKey,
+        name: patientMaster.name,
+        gender: patientMaster.gender,
+        age: patientMaster.age,
+        phone: patientMaster.phone,
+        email: patientMaster.email,
+      })
+      .from(patientMaster)
+      .where(eq(patientMaster.patientKey, dto.patientKey))
+      .limit(1);
+    return inserted as PatientEmailItem;
+  }
+
+  async clearPatientEmail(patientKey: string): Promise<void> {
+    await this.db
+      .update(patientMaster)
+      .set({ email: '' })
+      .where(eq(patientMaster.patientKey, patientKey));
+  }
+
+  /**
+   * 根据 patientKey 获取患者邮箱
+   */
+  async getPatientEmailByKey(patientKey: string): Promise<string | null> {
+    const [row] = await this.db
+      .select({ email: patientMaster.email })
+      .from(patientMaster)
+      .where(eq(patientMaster.patientKey, patientKey))
+      .limit(1);
+    return row?.email || null;
+  }
+
+  // ======== 自动发送规则 ========
+
+  async listRules(): Promise<EmailRuleListResponse> {
+    const rows = await this.db
+      .select()
+      .from(emailRules)
+      .orderBy(desc(emailRules.createdAt));
+    return { items: rows.map(r => this.mapRule(r)) };
+  }
+
+  async getRuleByDocType(docType: string): Promise<EmailRule | null> {
+    const [row] = await this.db
+      .select()
+      .from(emailRules)
+      .where(eq(emailRules.docType, docType))
+      .limit(1);
+    return row ? this.mapRule(row) : null;
+  }
+
+  async updateRule(
+    id: string,
+    dto: UpdateEmailRuleRequest,
+  ): Promise<EmailRule> {
+    const patch: Partial<typeof emailRules.$inferInsert> = {};
+    if (dto.enabled !== undefined) patch.enabled = dto.enabled;
+    if (dto.recipientSource !== undefined) patch.recipientSource = dto.recipientSource;
+    if (dto.triggerMode !== undefined) patch.triggerMode = dto.triggerMode;
+    if (dto.attachPdf !== undefined) patch.attachPdf = dto.attachPdf;
+    if (dto.retryCount !== undefined) patch.retryCount = dto.retryCount;
+    if (dto.retryInterval !== undefined) patch.retryInterval = dto.retryInterval;
+    if (dto.fallbackGuardian !== undefined) patch.fallbackGuardian = dto.fallbackGuardian;
+
+    if (Object.keys(patch).length === 0) {
+      throw new BadRequestException('未提供可更新字段');
+    }
+
+    const updated = await this.db
+      .update(emailRules)
+      .set(patch)
+      .where(eq(emailRules.id, id))
+      .returning({ id: emailRules.id });
+
+    if (updated.length === 0) {
+      throw new NotFoundException('规则不存在');
+    }
+
+    const [row] = await this.db
+      .select()
+      .from(emailRules)
+      .where(eq(emailRules.id, id))
+      .limit(1);
+    return this.mapRule(row);
+  }
+
+  // ======== 自动发信入口（供业务模块调用） ========
+
+  /**
+   * 文书创建后异步触发自动发信（fire-and-forget）
+   * 不抛出异常，所有错误内部捕获并写日志
+   */
+  triggerAutoSend(params: {
+    docType: string;
+    recordId: string;
+    recordNo?: string;
+    patientKey?: string;
+    patientName?: string;
+    patientId?: string;
+    docName?: string;
+    fields: Record<string, string>;
+    viewUrl?: string;
+  }): void {
+    // fire-and-forget，不 await
+    void this.autoSendEmail(params).catch(err => {
+      this.logger.error('自动发信异常', err);
+    });
+  }
+
+  private async autoSendEmail(params: {
+    docType: string;
+    recordId: string;
+    recordNo?: string;
+    patientKey?: string;
+    patientName?: string;
+    patientId?: string;
+    docName?: string;
+    fields: Record<string, string>;
+    viewUrl?: string;
+  }): Promise<void> {
+    const {
+      docType,
+      recordId,
+      recordNo,
+      patientKey,
+      patientName,
+      patientId,
+      fields,
+      viewUrl,
+    } = params;
+
+    try {
+      // 1. 查规则
+      const rule = await this.getRuleByDocType(docType);
+      if (!rule || !rule.enabled) {
+        return; // 规则不存在或未启用，跳过
+      }
+
+      // 2. 查模板
+      const tpl = await this.getTemplateByDocType(docType);
+      if (!tpl) {
+        this.logger.warn(`自动发信跳过：未找到 ${docType} 对应的邮件模板`);
+        return;
+      }
+
+      // 3. 查患者邮箱
+      let recipientEmail = '';
+      if (patientKey) {
+        recipientEmail = (await this.getPatientEmailByKey(patientKey)) || '';
+      }
+
+      // 4. 先建日志（pending）
+      const logId = await this.createLog({
+        recipientEmail: recipientEmail || 'unknown@unknown.com',
+        patientName,
+        patientKey,
+        patientId,
+        documentType: docType,
+        recordId,
+        recordNo,
+        subject: tpl.subject,
+        trigger: 'auto',
+        ruleId: rule.id,
+        templateId: tpl.id,
+      });
+
+      // 5. 无邮箱 → 失败日志
+      if (!recipientEmail) {
+        await this.markFailed(logId, '患者未设置联系邮箱');
+        this.logger.warn(`自动发信跳过（无收件邮箱）: ${docType} / ${patientKey}`);
+        return;
+      }
+
+      // 6. 渲染模板
+      const sendTime = this.formatDateTime(new Date());
+      const renderData: Record<string, string> = {
+        patientName: patientName || '患者',
+        docName: rule.docName,
+        viewUrl: viewUrl || '',
+        sendTime,
+        ...fields,
+      };
+
+      const subject = this.renderTemplate(tpl.subject, renderData);
+      const html = this.renderTemplate(tpl.bodyHtml, renderData);
+
+      // 7. 发送
+      const result = await this.sendTemplateEmail({
+        to: recipientEmail,
+        subject,
+        templateHtml: html,
+      });
+
+      // 8. 更新日志
+      if (result.success && result.messageId) {
+        await this.markSuccess(logId, result.messageId);
+      } else {
+        await this.markFailed(logId, result.error || '发送失败');
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      this.logger.error(`自动发信异常: ${docType}`, err);
+      // 尝试记录失败日志
+      try {
+        await this.createLog({
+          recipientEmail: 'unknown@unknown.com',
+          patientName,
+          patientKey,
+          patientId,
+          documentType: docType,
+          recordId,
+          recordNo,
+          subject: `${docType} 自动邮件`,
+          trigger: 'auto',
+        }).then(async logId => {
+          await this.markFailed(logId, message);
+        });
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  private formatDateTime(date: Date): string {
+    const pad = (n: number): string => String(n).padStart(2, '0');
+    return (
+      `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ` +
+      `${pad(date.getHours())}:${pad(date.getMinutes())}`
+    );
+  }
+
+  // ======== Mapper ========
+
+  private mapTemplate(row: typeof emailTemplates.$inferSelect): EmailTemplate {
+    return {
+      id: row.id,
+      docType: row.docType,
+      docName: row.docName,
+      subject: row.subject,
+      bodyHtml: row.bodyHtml,
+      isDefault: row.isDefault,
+      createdAt: row.createdAt ? new Date(row.createdAt).toISOString() : '',
+      updatedAt: row.updatedAt ? new Date(row.updatedAt).toISOString() : '',
+    };
+  }
+
+  private mapLog(row: typeof emailSendLogs.$inferSelect): EmailSendLog {
+    return {
+      id: row.id,
+      recipientEmail: row.recipientEmail,
+      patientId: row.patientId ?? undefined,
+      patientName: row.patientName ?? undefined,
+      documentType: row.documentType,
+      recordId: row.recordId ?? undefined,
+      recordNo: row.recordNo ?? undefined,
+      subject: row.subject,
+      status: row.status as EmailLogStatus,
+      errorMessage: row.errorMessage ?? undefined,
+      messageId: row.messageId ?? undefined,
+      patientKey: row.patientKey ?? undefined,
+      trigger: row.trigger,
+      retryCount: row.retryCount,
+      ruleId: row.ruleId ?? undefined,
+      templateId: row.templateId ?? undefined,
+      createdAt: row.createdAt ? new Date(row.createdAt).toISOString() : '',
+      updatedAt: row.updatedAt ? new Date(row.updatedAt).toISOString() : '',
+    };
+  }
+
+  private mapRule(row: typeof emailRules.$inferSelect): EmailRule {
+    return {
+      id: row.id,
+      docType: row.docType,
+      docName: row.docName,
+      enabled: row.enabled,
+      triggerMode: row.triggerMode,
+      recipientSource: row.recipientSource,
+      attachPdf: row.attachPdf,
+      retryCount: row.retryCount,
+      retryInterval: row.retryInterval,
+      fallbackGuardian: row.fallbackGuardian,
+      createdAt: row.createdAt ? new Date(row.createdAt).toISOString() : '',
+      updatedAt: row.updatedAt ? new Date(row.updatedAt).toISOString() : '',
+    };
+  }
+
+  // ======== 保留原有方法 ========
 
   async sendVerificationCode(to: string, code: string): Promise<boolean> {
     if (!this.configured || !this.transporter) {

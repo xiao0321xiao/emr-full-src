@@ -1,6 +1,7 @@
 import React from 'react';
 import { Image } from '@client/src/components/ui/image';
 import stampImg from '@client/src/assets/hospital-stamp.gif';
+import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentHeader';
 
 export interface DispenseFormDrugItem {
   name: string;
@@ -70,50 +71,24 @@ export const DispenseFormPrint: React.FC<DispenseFormPrintProps> = ({
         position: 'relative',
       };
 
-  const tableStyle: React.CSSProperties = {
-    width: '100%',
-    borderCollapse: 'collapse',
-    fontSize: FONT_SIZE,
-    fontFamily: FONT,
-    lineHeight: LINE_HEIGHT,
-    color: '#000',
-  };
-
-  const infoCellStyle: React.CSSProperties = {
-    border: '1px solid #000',
-    padding: '6px 10px',
-    fontSize: FONT_SIZE,
-    verticalAlign: 'middle',
-  };
-
   const labelCellStyle: React.CSSProperties = {
-    ...infoCellStyle,
     width: '14%',
     textAlign: 'center',
     fontWeight: 'bold',
     background: '#f5f5f5',
-    whiteSpace: 'nowrap',
   };
 
   const valueCellStyle: React.CSSProperties = {
-    ...infoCellStyle,
     textAlign: 'left',
   };
 
   const drugThStyle: React.CSSProperties = {
-    border: '1px solid #000',
-    padding: '6px 8px',
     textAlign: 'center',
     fontWeight: 'bold',
     background: '#f0f0f0',
-    fontSize: FONT_SIZE,
-    whiteSpace: 'nowrap',
   };
 
   const drugTdStyle: React.CSSProperties = {
-    border: '1px solid #000',
-    padding: '6px 8px',
-    fontSize: FONT_SIZE,
     verticalAlign: 'middle',
   };
 
@@ -145,90 +120,41 @@ export const DispenseFormPrint: React.FC<DispenseFormPrintProps> = ({
           />
         )}
 
-        {/* 医院名称 */}
-        <div style={{ textAlign: 'center', marginBottom: 4 }} className="no-break-inside">
-          <div
-            style={{
-              fontFamily: 'SimHei, "黑体", sans-serif',
-              fontSize: 26,
-              fontWeight: 'bold',
-              color: '#000',
-              letterSpacing: '2px',
-              lineHeight: 1.3,
-              textAlign: 'justify',
-              textAlignLast: 'justify',
-              maxWidth: 380,
-              margin: '0 auto',
-              display: 'block',
-            }}
-          >
-            奶龙国第一人民医院
-          </div>
-          <div
-            style={{
-              fontFamily: "'Palatino', 'Palatino Linotype', Georgia, 'Times New Roman', serif",
-              fontSize: 10,
-              fontWeight: 'normal',
-              fontStyle: 'italic',
-              color: '#333',
-              letterSpacing: '1.5px',
-              lineHeight: 1.4,
-              textAlign: 'justify',
-              textAlignLast: 'justify',
-              paddingLeft: '2px',
-              marginTop: 3,
-              maxWidth: 380,
-              margin: '3px auto 0',
-              display: 'block',
-            }}
-          >
-            THE FIRST PEOPLE&apos;S HOSPITAL OF NAILONG
-          </div>
-        </div>
-
-        {/* 标题 */}
-        <div
-          style={{
-            textAlign: 'center',
-            fontFamily: FONT,
-            fontSize: 24,
-            fontWeight: 'bold',
-            color: '#000',
-            letterSpacing: '0.5em',
-            paddingLeft: '0.5em',
-            lineHeight: 1.5,
-            marginTop: 8,
-            marginBottom: 4,
-          }}
-          className="no-break-inside"
-        >
-          {title}
-        </div>
-
-        {/* 顶部粗黑横线 */}
-        <div style={{ borderBottom: '3px solid #000', marginTop: 2, marginBottom: 12 }} className="no-break-inside" />
+        <PrintDocumentHeader
+          title={title}
+          cnFontSize={24}
+          enFontSize={13}
+          cnLetterSpacing="3px"
+          enLetterSpacing="0.5px"
+          titleFontSize={20}
+          titleLetterSpacing="0.15em"
+          hospitalBlockWidth={420}
+          showDivider={true}
+          dividerWidth="3px"
+          titleMarginBottom={4}
+        />
 
         {/* 患者信息表格 */}
-        <table style={tableStyle} className="no-break-inside">
+        <table className="print-table no-break-inside">
           <tbody>
             <tr>
-              <td style={labelCellStyle}>姓名</td>
+              <th style={labelCellStyle}>姓名</th>
               <td style={valueCellStyle}>{get(data.patientName)}</td>
-              <td style={labelCellStyle}>病历号</td>
+              <th style={labelCellStyle}>病历号</th>
               <td style={valueCellStyle}>{get(data.patientNo)}</td>
-              <td style={labelCellStyle}>性别</td>
+              <th style={labelCellStyle}>性别</th>
               <td style={valueCellStyle}>{get(data.gender)}</td>
-              <td style={labelCellStyle}>年龄</td>
+              <th style={labelCellStyle}>年龄</th>
               <td style={valueCellStyle}>{data.age ? `${data.age}岁` : '—'}</td>
             </tr>
             <tr>
-              <td style={labelCellStyle}>科室</td>
+              <th style={labelCellStyle}>科室</th>
               <td style={valueCellStyle}>{get(data.department)}</td>
-              <td style={labelCellStyle}>开方医生</td>
+              <th style={labelCellStyle}>开方医生</th>
               <td style={valueCellStyle}>{get(data.doctor)}</td>
-              <td style={labelCellStyle}>处方号</td>
+              <th style={labelCellStyle}>处方号</th>
               <td style={valueCellStyle}>{get(data.prescriptionNo)}</td>
-              <td style={labelCellStyle}>发药日期</td>
+              <th style={labelCellStyle}>发药日期</th>
               <td style={valueCellStyle}>{formatDate(data.dispenseDate)}</td>
             </tr>
           </tbody>
@@ -250,7 +176,7 @@ export const DispenseFormPrint: React.FC<DispenseFormPrintProps> = ({
         </div>
 
         {/* 药品明细表格 */}
-        <table style={tableStyle} className="no-break-inside">
+        <table className="print-table no-break-inside">
           <thead>
             <tr>
               <th style={{ ...drugThStyle, width: '8%' }}>序号</th>
@@ -264,7 +190,7 @@ export const DispenseFormPrint: React.FC<DispenseFormPrintProps> = ({
           <tbody>
             {data.drugs.length === 0 && (
               <tr>
-                <td colSpan={6} style={{ ...drugTdStyle, textAlign: 'center', color: '#999' }}>
+                <td colSpan={6} style={{ textAlign: 'center', color: '#999' }}>
                   暂无药品
                 </td>
               </tr>
@@ -272,11 +198,11 @@ export const DispenseFormPrint: React.FC<DispenseFormPrintProps> = ({
             {data.drugs.map((drug, index) => (
               <tr key={`${drug.name}-${index}`}>
                 <td style={{ ...drugTdStyle, textAlign: 'center' }}>{index + 1}</td>
-                <td style={drugTdStyle}>{get(drug.name)}</td>
-                <td style={drugTdStyle}>{get(drug.spec)}</td>
+                <td>{get(drug.name)}</td>
+                <td>{get(drug.spec)}</td>
                 <td style={{ ...drugTdStyle, textAlign: 'center' }}>{drug.quantity}</td>
                 <td style={{ ...drugTdStyle, textAlign: 'center' }}>{get(drug.unit)}</td>
-                <td style={drugTdStyle}>{get(drug.usage)}</td>
+                <td>{get(drug.usage)}</td>
               </tr>
             ))}
           </tbody>
@@ -305,7 +231,7 @@ export const DispenseFormPrint: React.FC<DispenseFormPrintProps> = ({
                 position: 'relative',
               }}
             />
-            <div style={{ marginTop: 6, fontSize: 13 }}>患者签名</div>
+            <div style={{ marginTop: 6, fontSize: 13, fontWeight: 500, color: '#000' }}>患者签名</div>
           </div>
 
           {/* 中间：核对人 */}
@@ -317,7 +243,7 @@ export const DispenseFormPrint: React.FC<DispenseFormPrintProps> = ({
                 position: 'relative',
               }}
             />
-            <div style={{ marginTop: 6, fontSize: 13 }}>核对人</div>
+            <div style={{ marginTop: 6, fontSize: 13, fontWeight: 500, color: '#000' }}>核对人</div>
           </div>
 
           {/* 右侧：发药药师（电子签名） */}
@@ -342,7 +268,7 @@ export const DispenseFormPrint: React.FC<DispenseFormPrintProps> = ({
                 {data.pharmacistName || ''}
               </span>
             </div>
-            <div style={{ marginTop: 6, fontSize: 13 }}>发药药师（电子签名）</div>
+            <div style={{ marginTop: 6, fontSize: 13, fontWeight: 500, color: '#000' }}>发药药师（电子签名）</div>
           </div>
         </div>
 

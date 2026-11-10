@@ -106,6 +106,10 @@ import HisSecurityPage from './pages/His/Platform/SecurityPage';
 import ApiDocPage from './pages/His/Integration/ApiDocPage';
 import InsuranceSettlePage from './pages/His/Integration/InsuranceSettlePage';
 import OperationLogPage from './pages/His/Integration/OperationLogPage';
+import EmailTemplatesPage from './pages/His/Email/EmailTemplatesPage';
+import EmailLogsPage from './pages/His/Email/EmailLogsPage';
+import EmailPatientsPage from './pages/His/Email/EmailPatientsPage';
+import EmailRulesPage from './pages/His/Email/EmailRulesPage';
 import UserLoginPage from './pages/User/UserLoginPage';
 import ForgotPasswordPage from './pages/User/ForgotPasswordPage';
 import UserMyRecordsPage from './pages/User/UserMyRecordsPage';
@@ -165,6 +169,8 @@ import EmrSearchPatientPage from './pages/Hospital/Emr/EmrSearchPatientPage';
 import EmrSearchDiagnosisPage from './pages/Hospital/Emr/EmrSearchDiagnosisPage';
 import EmrSearchDepartmentPage from './pages/Hospital/Emr/EmrSearchDepartmentPage';
 import EmrTemplatesPage from './pages/Hospital/Emr/EmrTemplatesPage';
+import TemplateListPage from './pages/Hospital/Emr/TemplateListPage';
+import TemplateEditorPage from './pages/Hospital/Emr/TemplateEditorPage';
 import ConsultationPage from './pages/Hospital/Emr/ConsultationPage';
 import LisLayout from './pages/Hospital/Lis/LisLayout';
 import LisDashboardPage from './pages/Hospital/Lis/LisDashboardPage';
@@ -665,6 +671,11 @@ const RoutesComponent = () => {
           <Route path="emr-entry" element={<HisEmrEntryPage />} />
           {/* 手术管理 */}
           <Route path="surgery-management" element={<SurgeryManagementPage />} />
+          {/* 邮件管理 */}
+          <Route path="email/templates" element={<EmailTemplatesPage />} />
+          <Route path="email/logs" element={<EmailLogsPage />} />
+          <Route path="email/patients" element={<EmailPatientsPage />} />
+          <Route path="email/rules" element={<EmailRulesPage />} />
           {/* 接口运维 */}
           <Route path="integration" element={<IntegrationHomePage />} />
           <Route path="integration/api-doc" element={<ApiDocPage />} />
@@ -743,7 +754,9 @@ const RoutesComponent = () => {
             <Route path="search/patient" element={<EmrSearchPatientPage />} />
             <Route path="search/diagnosis" element={<EmrSearchDiagnosisPage />} />
             <Route path="search/department" element={<EmrSearchDepartmentPage />} />
-            <Route path="templates" element={<EmrTemplatesPage />} />
+            <Route path="templates" element={<TemplateListPage />} />
+            <Route path="templates/new" element={<TemplateEditorPage />} />
+            <Route path="templates/:templateId" element={<TemplateEditorPage />} />
           </Route>
           <Route path="lis" element={<LisLayout />}>
             <Route index element={<LisDashboardPage />} />

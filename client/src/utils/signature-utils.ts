@@ -28,7 +28,7 @@ function hasTechSignature(name: string): boolean {
 
 function generateHandwrittenSigSvg(name: string, seed: number): string {
   const chars = name.split('');
-  const width = 100;
+  const width = Math.max(100, chars.length * 50);
   const height = 32;
   const charWidth = width / chars.length;
 

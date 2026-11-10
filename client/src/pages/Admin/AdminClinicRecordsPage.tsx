@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { logger } from '@lark-apaas/client-toolkit/logger';
+import { toast } from 'sonner';
 import { useAdminAuth } from '@client/src/hooks/useAdminAuth';
 import {
   adminListClinicRecords,
@@ -162,9 +163,9 @@ const AdminClinicRecordsPage: React.FC = () => {
       const axiosErr = err as {
         response?: { data?: { error?: { message?: string } } };
       };
-      setError(
-        axiosErr.response?.data?.error?.message || '删除失败，请稍后重试',
-      );
+      const msg = axiosErr.response?.data?.error?.message || '删除失败，请稍后重试';
+      setError(msg);
+      toast.error(msg);
     } finally {
       setDeleting(false);
     }
@@ -212,9 +213,9 @@ const AdminClinicRecordsPage: React.FC = () => {
       const axiosErr = err as {
         response?: { data?: { error?: { message?: string } } };
       };
-      setError(
-        axiosErr.response?.data?.error?.message || '批量删除失败，请稍后重试',
-      );
+      const msg = axiosErr.response?.data?.error?.message || '批量删除失败，请稍后重试';
+      setError(msg);
+      toast.error(msg);
     } finally {
       setBatchDeleting(false);
     }

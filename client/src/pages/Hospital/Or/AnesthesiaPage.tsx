@@ -19,16 +19,20 @@ import {
   Printer,
   X,
   Image as ImageIcon,
+  Pencil,
 } from 'lucide-react';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Badge } from '@client/src/components/ui/badge';
 import { Button } from '@client/src/components/ui/button';
+import { A4DocumentDialog } from '@client/src/components/A4DocumentDialog';
+import { AnesthesiaPrint } from '@client/src/components/AnesthesiaPrint';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { formatPatientLine } from '@client/src/utils/patient-info';
+import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import {
   Dialog,
   DialogContent,
@@ -38,6 +42,7 @@ import {
 } from '@client/src/components/ui/dialog';
 import { Label } from '@client/src/components/ui/label';
 import { Input } from '@client/src/components/ui/input';
+import { Textarea } from '@client/src/components/ui/textarea';
 import {
   Select,
   SelectTrigger,
@@ -143,8 +148,12 @@ export default function AnesthesiaPage() {
   const [showAddDrugDialog, setShowAddDrugDialog] = useState(false);
   const [showSelectPatientDialog, setShowSelectPatientDialog] = useState(false);
   const [showPrintDialog, setShowPrintDialog] = useState(false);
+  const [showEditDialog, setShowEditDialog] = useState(false);
+  const [editPatient, setEditPatient] = useState<PatientInfo | null>(null);
+  const [editDrugs, setEditDrugs] = useState<DrugRecord[]>([]);
   const [viewMode, setViewMode] = useState(false);
-  const viewIframeRef = useRef<HTMLIFrameElement>(null);
+
+  const a4ViewRef = useRef<HTMLDivElement>(null);
   const [selectedPatientId, setSelectedPatientId] = useState('');
   const [selectedPatientInfo, setSelectedPatientInfo] = useState<Patient | null>(null);
   const [approvedRequests, setApprovedRequests] = useState<SurgeryRequestSource[]>([]);
@@ -349,7 +358,7 @@ export default function AnesthesiaPage() {
 
   const { hospitalName, hospitalEnName } = useHospitalName();
   const HOSPITAL_NAME = '奶龙国第一人民医院';
-  const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
+  const HOSPITAL_EN = "NAILONG FIRST PEOPLE'S HOSPITAL";
 
   const escapeHtml = (str: string): string => {
     return str.replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -422,41 +431,46 @@ export default function AnesthesiaPage() {
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 13px; line-height: 1.6; color: #000; margin: 0; padding: 0; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
-  img { max-width: 100%; }
-  .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 8px; margin-bottom: 12px; border-bottom: 2px solid #334155; }
-  .print-logo-wrap { display: flex; align-items: center; gap: 10px; }
-  .print-logo { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; }
-  .print-hospital-name { font-size: 22px; font-weight: bold; color: #1a365d; line-height: 1.2; }
-  .print-hospital-en { font-size: 9px; color: #64748b; letter-spacing: 0.22em; margin-top: 2px; font-family: Georgia, serif; }
-  .print-patient-info { text-align: right; font-size: 11px; color: #334155; line-height: 1.7; }
+  img { max-width: 100%; height: auto; }
+  img.print-emblem { width: 67px !important; height: 67px !important; max-width: 67px !important; max-height: 67px !important; min-width: 67px !important; min-height: 67px !important; flex-shrink: 0; object-fit: cover; }
+  ${PRINT_HEADER_CSS}
+  .print-patient-info { text-align: right; font-size: 11px; color: #334155; line-height: 1.6; max-width: 260px; word-break: break-all; }
+  .print-patient-info > div { white-space: normal; word-break: break-all; }
   .print-title { text-align: center; font-size: 20px; font-weight: bold; color: #1e293b; margin: 6px 0 14px 0; letter-spacing: 0.3em; }
   .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; margin: 8px 0 12px; }
-  .info-row { font-size: 12.5px; margin: 2px 0; }
-  .info-label { font-weight: bold; }
+  .info-row { font-size: 12.5px; margin: 2px 0; display: flex; align-items: baseline; line-height: 1.5; }
+  .info-label { font-weight: bold; white-space: nowrap; flex-shrink: 0; }
+  .info-row > span:last-child { flex: 1; word-break: break-all; min-width: 0; }
   .section-title { font-weight: bold; font-size: 14px; margin: 12px 0 6px; border-bottom: 1px solid #999; padding-bottom: 3px; }
   .data-table { width: 100%; border-collapse: collapse; font-size: 12px; }
   .data-table th { border: 1px solid #000; padding: 5px 6px; background: #e2e8f0; font-weight: bold; font-size: 12px; text-align: center; }
   .signature-block { margin-top: 24px; display: flex; justify-content: flex-end; align-items: flex-end; page-break-inside: avoid; break-inside: avoid; }
   .signature-col { min-width: 200px; }
-  .signature-line-wrap { display: flex; align-items: baseline; gap: 6px; }
+  .signature-line-wrap { display: flex; align-items: baseline; gap: 10px; }
   .signature-label { font-size: 13px; white-space: nowrap; flex-shrink: 0; }
-  .signature-line { flex: 1; border-bottom: 1px solid #000; display: inline-block; min-height: 34px; position: relative; overflow: visible; }
-  .signature-img { position: absolute; bottom: 2px; left: 8px; max-width: 100%; max-height: 32px; width: auto; height: auto; object-fit: contain; opacity: 0.85; }
+  .signature-line { flex: 1; display: inline-block; min-height: 34px; position: relative; overflow: visible; }
+  .signature-img { display: inline-block; max-width: 200px; max-height: 38px; width: auto; height: auto; object-fit: contain; opacity: 0.85; vertical-align: middle; margin-right: 6px; background: transparent; }
+  .signature-name { display: inline-block; font-family: "KaiTi", "楷体", serif; font-size: 16px; color: #000; vertical-align: middle; }
+  .signature-line-inner { position: absolute; bottom: 2px; left: 8px; white-space: nowrap; }
+  .print-page-wrap { position: relative; width: 100%; min-height: 100%; }
 </style></head><body>
-  <div class="print-header">
-    <div class="print-logo-wrap">
-      <img src="${emblemUrl}" class="print-logo" alt="院徽" />
-      <div>
-        <div class="print-hospital-name">${escapeHtml(hName)}</div>
-        <div class="print-hospital-en">${escapeHtml(hEn)}</div>
-      </div>
-    </div>
-    <div class="print-patient-info">
-      <div>姓名：${escapeHtml(patient.name)} &nbsp; 性别：${escapeHtml(patient.gender)} &nbsp; 年龄：${patient.age || ''}岁</div>
-      <div>${formatPatientLine({ department: patient.dept, bedNo: '-', patientNo: '-' })}</div>
-    </div>
-  </div>
-  <h1 class="print-title">麻 醉 记 录 单</h1>
+  <div class="print-page-wrap">
+  ${buildPrintHeaderHtml({
+    emblemUrl,
+    hospitalName: hName,
+    hospitalEn: hEn,
+    title: '麻 醉 记 录 单',
+    emblemSize: 67,
+    cnFontSize: 24,
+    enFontSize: 12,
+    titleFontSize: 22,
+    titleLetterSpacing: '0.3em',
+    hospitalBlockWidth: 320,
+    rightContentHtml: `<div class="print-patient-info"><div>姓名：${escapeHtml(patient.name)} &nbsp; 性别：${escapeHtml(patient.gender)} &nbsp; 年龄：${patient.age || ''}岁</div><div>${formatPatientLine({ department: patient.dept, bedNo: '-', patientNo: '-' })}</div></div>`,
+    showDivider: true,
+    titleMarginTop: 6,
+    titleMarginBottom: 14,
+  })}
 
   <div class="info-grid">
     <div class="info-row"><span class="info-label">科室：</span>${escapeHtml(patient.dept)}</div>
@@ -517,7 +531,10 @@ export default function AnesthesiaPage() {
       <div class="signature-line-wrap">
         <span class="signature-label">麻醉医师签名：</span>
         <span class="signature-line">
-          ${sigUrl ? `<img src="${sigUrl}" class="signature-img" alt="麻醉医师签名" />` : ''}
+          <span class="signature-line-inner">
+            ${sigUrl ? `<img src="${sigUrl}" class="signature-img" alt="麻醉医师签名" />` : ''}
+            ${patient.anesthetist ? `<span class="signature-name">${patient.anesthetist}</span>` : ''}
+          </span>
         </span>
       </div>
       <div style="font-size:11px;color:#64748b;text-align:right;margin-top:4px;">
@@ -609,16 +626,36 @@ export default function AnesthesiaPage() {
     setViewMode(true);
   };
 
-  useEffect(() => {
-    if (!viewMode) return;
-    const iframe = viewIframeRef.current;
-    if (!iframe) return;
-    const doc = iframe.contentDocument;
-    if (!doc) return;
-    doc.open();
-    doc.write(buildPrintHtml());
-    doc.close();
-  }, [viewMode, buildPrintHtml]);
+  const handleOpenEdit = () => {
+    if (!patient) {
+      toast.warning('请先选择患者');
+      return;
+    }
+    setEditPatient({ ...patient, surgeries: [...patient.surgeries] });
+    setEditDrugs(drugRecords.map((d) => ({ ...d })));
+    setViewMode(false);
+    setShowEditDialog(true);
+  };
+
+  const handleEditSave = () => {
+    if (!editPatient) return;
+    setPatient({ ...editPatient, surgeries: [...editPatient.surgeries] });
+    setDrugRecords(editDrugs.map((d) => ({ ...d })));
+    toast.success('麻醉记录已更新');
+    setShowEditDialog(false);
+  };
+
+  const handleEditDrugChange = (id: string, field: keyof DrugRecord, value: string) => {
+    setEditDrugs((prev) =>
+      prev.map((d) => (d.id === id ? { ...d, [field]: value } : d))
+    );
+  };
+
+  const handleRemoveEditDrug = (id: string) => {
+    setEditDrugs((prev) => prev.filter((d) => d.id !== id));
+  };
+
+
 
   return (
     <div className="space-y-4">
@@ -644,6 +681,15 @@ export default function AnesthesiaPage() {
           >
             <Eye className="w-4 h-4 mr-1" />
             查看
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleOpenEdit}
+            disabled={!patient}
+          >
+            <Pencil className="w-4 h-4 mr-1" />
+            重新编辑
           </Button>
         </div>
       </div>
@@ -970,40 +1016,264 @@ export default function AnesthesiaPage() {
         </DialogContent>
       </Dialog>
 
-      {/* 查看模式 - 全屏 A4 文档 */}
-      {viewMode && (
-        <div
-          className="fixed inset-0 z-50 bg-slate-900/80 flex items-center justify-center p-6"
-          onClick={() => setViewMode(false)}
-        >
-          <div
-            className="relative w-full h-full max-w-4xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <Button
-              variant="outline"
-              size="icon"
-              className="absolute -top-3 -right-3 z-10 bg-white rounded-full shadow-lg w-9 h-9"
-              onClick={() => setViewMode(false)}
-              aria-label="关闭查看"
-            >
-              <X className="w-4 h-4" />
+      {/* 查看模式 - A4 文档弹窗 */}
+      <A4DocumentDialog
+        open={viewMode}
+        onOpenChange={setViewMode}
+        title={`麻醉记录单 - ${patient?.name || ''}`}
+        paperPadding="0"
+        footerActions={
+          <>
+            <Button variant="outline" onClick={handleOpenEdit}>
+              <Pencil className="w-4 h-4 mr-1" /> 重新编辑
             </Button>
-            <iframe
-              ref={viewIframeRef}
-              title="麻醉记录单查看"
-              style={{
-                width: '100%',
-                height: '100%',
-                border: 'none',
-                borderRadius: '8px',
-                background: '#fff',
-                boxShadow: '0 8px 32px rgba(0,0,0,0.3)',
+            <Button variant="outline" onClick={handleExportImage}>
+              <ImageIcon className="w-4 h-4 mr-1" /> 导出图片
+            </Button>
+            <Button onClick={handlePrint}>
+              <Printer className="w-4 h-4 mr-1" /> 打印
+            </Button>
+          </>
+        }
+      >
+        <div ref={a4ViewRef}>
+          {patient && (
+            <AnesthesiaPrint
+              data={{
+                patient: patient.name,
+                gender: patient.gender,
+                age: patient.age,
+                dept: patient.dept,
+                surgeries: patient.surgeries,
+                surgeon: patient.surgeon,
+                anesthesiaType: patient.anesthesiaType,
+                anesthetist: patient.anesthetist,
+                vitalRecords,
+                drugRecords,
+                signatureDate: new Date().toISOString().slice(0, 10),
               }}
             />
-          </div>
+          )}
         </div>
-      )}
+      </A4DocumentDialog>
+
+      {/* 编辑麻醉记录弹窗 */}
+      <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>
+        <DialogContent className="sm:max-w-4xl max-h-[90vh] p-0 overflow-hidden flex flex-col">
+          <DialogHeader className="px-5 pt-4 pb-3 border-b border-slate-200 flex-shrink-0">
+            <DialogTitle className="text-base font-medium flex items-center gap-2">
+              <Pencil className="w-5 h-5 text-purple-600" />
+              编辑麻醉记录
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-5 py-4 px-5 overflow-y-auto flex-1 min-h-0">
+            {/* 患者基本信息 */}
+            <div>
+              <div className="text-sm font-medium text-slate-800 mb-3 pb-2 border-b border-slate-100">
+                患者基本信息
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <Label className="text-xs">患者姓名</Label>
+                  <Input
+                    className="h-9 text-sm"
+                    value={editPatient?.name || ''}
+                    onChange={(e) =>
+                      setEditPatient((prev) => (prev ? { ...prev, name: e.target.value } : null))
+                    }
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">性别</Label>
+                  <Select
+                    value={editPatient?.gender || '男'}
+                    onValueChange={(v) =>
+                      setEditPatient((prev) => (prev ? { ...prev, gender: v } : null))
+                    }
+                  >
+                    <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="男">男</SelectItem>
+                      <SelectItem value="女">女</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">年龄</Label>
+                  <Input
+                    type="number"
+                    className="h-9 text-sm"
+                    value={editPatient?.age || 0}
+                    onChange={(e) =>
+                      setEditPatient((prev) => (prev ? { ...prev, age: Number(e.target.value) || 0 } : null))
+                    }
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">科室</Label>
+                  <Input
+                    className="h-9 text-sm"
+                    value={editPatient?.dept || ''}
+                    onChange={(e) =>
+                      setEditPatient((prev) => (prev ? { ...prev, dept: e.target.value } : null))
+                    }
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">手术间</Label>
+                  <Input
+                    className="h-9 text-sm"
+                    value={editPatient?.room || ''}
+                    onChange={(e) =>
+                      setEditPatient((prev) => (prev ? { ...prev, room: e.target.value } : null))
+                    }
+                  />
+                </div>
+                <div className="col-span-2 space-y-1">
+                  <Label className="text-xs">手术名称（每行一个手术）</Label>
+                  <Textarea
+                    className="text-sm min-h-[60px] resize-y"
+                    value={editPatient?.surgeries?.join('\n') || ''}
+                    onChange={(e) => {
+                      const lines = e.target.value.split('\n').filter((s) => s.trim());
+                      setEditPatient((prev) => (prev ? { ...prev, surgeries: lines } : null));
+                    }}
+                    placeholder="每行输入一个手术名称"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">麻醉方式</Label>
+                  <Select
+                    value={editPatient?.anesthesiaType || ''}
+                    onValueChange={(v) =>
+                      setEditPatient((prev) => (prev ? { ...prev, anesthesiaType: v } : null))
+                    }
+                  >
+                    <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {ANESTHESIA_TYPES.map((t) => (
+                        <SelectItem key={t} value={t}>{t}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">主刀医生</Label>
+                  <Input
+                    className="h-9 text-sm"
+                    value={editPatient?.surgeon || ''}
+                    onChange={(e) =>
+                      setEditPatient((prev) => (prev ? { ...prev, surgeon: e.target.value } : null))
+                    }
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">麻醉医师</Label>
+                  <AnesthesiologistSelect
+                    value={editPatient?.anesthetist || ''}
+                    onChange={(d) =>
+                      setEditPatient((prev) => (prev ? { ...prev, anesthetist: d.name } : null))
+                    }
+                    placeholder="选择麻醉医师"
+                    allowCreate
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* 麻醉用药 */}
+            <div>
+              <div className="text-sm font-medium text-slate-800 mb-3 pb-2 border-b border-slate-100 flex items-center justify-between">
+                <span>麻醉用药记录</span>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    const newDrug: DrugRecord = {
+                      id: `D${Date.now()}`,
+                      name: '',
+                      dose: '',
+                      route: '静推',
+                      time: '09:00',
+                      admin: editPatient?.anesthetist || '',
+                    };
+                    setEditDrugs((prev) => [...prev, newDrug]);
+                  }}
+                >
+                  <Plus className="w-4 h-4 mr-1" />
+                  追加
+                </Button>
+              </div>
+              {editDrugs.length === 0 ? (
+                <div className="text-center py-6 text-slate-400 text-sm">暂无用药记录</div>
+              ) : (
+                <div className="space-y-2">
+                  {editDrugs.map((drug) => (
+                    <div
+                      key={drug.id}
+                      className="grid grid-cols-12 gap-2 items-end p-2 border border-slate-200 rounded-md bg-slate-50/50"
+                    >
+                      <div className="col-span-4 space-y-1">
+                        <Label className="text-xs">药名</Label>
+                        <Input
+                          className="h-8 text-sm"
+                          value={drug.name}
+                          onChange={(e) => handleEditDrugChange(drug.id, 'name', e.target.value)}
+                        />
+                      </div>
+                      <div className="col-span-2 space-y-1">
+                        <Label className="text-xs">剂量</Label>
+                        <Input
+                          className="h-8 text-sm"
+                          value={drug.dose}
+                          onChange={(e) => handleEditDrugChange(drug.id, 'dose', e.target.value)}
+                        />
+                      </div>
+                      <div className="col-span-2 space-y-1">
+                        <Label className="text-xs">给药方式</Label>
+                        <Select value={drug.route} onValueChange={(v) => handleEditDrugChange(drug.id, 'route', v)}>
+                          <SelectTrigger className="h-8 text-sm"><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="静推">静推</SelectItem>
+                            <SelectItem value="静脉泵注">静脉泵注</SelectItem>
+                            <SelectItem value="吸入">吸入</SelectItem>
+                            <SelectItem value="肌注">肌注</SelectItem>
+                            <SelectItem value="口服">口服</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="col-span-2 space-y-1">
+                        <Label className="text-xs">时间</Label>
+                        <Input
+                          type="time"
+                          className="h-8 text-sm"
+                          value={drug.time}
+                          onChange={(e) => handleEditDrugChange(drug.id, 'time', e.target.value)}
+                        />
+                      </div>
+                      <div className="col-span-1">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => handleRemoveEditDrug(drug.id)}
+                          className="text-red-500 hover:text-red-700 h-8 w-full"
+                          aria-label="删除"
+                        >
+                          <X className="w-4 h-4" />
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+          <DialogFooter className="px-5 py-3 border-t border-slate-200 gap-2 flex-shrink-0">
+            <Button variant="outline" onClick={() => setShowEditDialog(false)}>取消</Button>
+            <Button onClick={handleEditSave}>保存修改</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* 选择患者弹窗 */}
        <Dialog open={showSelectPatientDialog} onOpenChange={(o) => {

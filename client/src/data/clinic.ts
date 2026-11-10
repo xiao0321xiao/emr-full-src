@@ -216,6 +216,7 @@ export interface PrescriptionItem {
 
 export interface DiagnosisItem {
   diseaseKey: string;
+  displayName?: string;
   episodeType?: string;
   severity?: string;
   subtype?: string;
@@ -1183,6 +1184,11 @@ export interface ClinicRecord {
   doctorName: string;
   signatureHidden: string[];
   createdAt: number;
+  qcStatus?: 'pending' | 'approved' | 'rejected';
+  qcComment?: string;
+  status?: string;
+  userId?: string;
+  updatedAt?: number;
 }
 
 export interface RegistrationForm {

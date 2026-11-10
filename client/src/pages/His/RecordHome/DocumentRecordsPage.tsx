@@ -208,10 +208,10 @@ export default function DocumentRecordsPage() {
                       }}
                       placeholder={
                         searchType === 'name'
-                          ? '请输入患者姓名，如 李仁杰'
+                          ? '请输入患者姓名'
                           : searchType === 'inpatient'
-                          ? '请输入住院号，如 ZY0978545449'
-                          : '请输入门诊号，如 MZ202610242199'
+                          ? '请输入住院号'
+                          : '请输入门诊号'
                       }
                       className="pl-9 pr-20 h-10"
                     />

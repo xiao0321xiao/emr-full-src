@@ -255,12 +255,12 @@ body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8
 .print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
 .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 10px 0 24px 0; letter-spacing: 0.15em; }
 .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
-.print-signature-block { margin-top: 40px; padding-top: 16px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
-.print-signature-row { display: flex; align-items: flex-end; gap: 8px; }
+.print-signature-block { margin-top: 40px; padding-top: 16px; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+.print-signature-row { display: flex; align-items: flex-end; gap: 10px; }
 .print-signature-label { font-size: 14px; color: #475569; white-space: nowrap; }
-.print-signature-img { min-width: 120px; border-bottom: 1px solid #94a3b8; padding-bottom: 4px; height: 44px; display: flex; justify-content: flex-end; align-items: flex-end; overflow: hidden; }
+.print-signature-img { min-width: 120px; border-bottom: none; padding-bottom: 4px; height: 44px; display: flex; justify-content: flex-end; align-items: flex-end; overflow: hidden; }
 .print-signature-img img { width: 100%; height: 100%; object-fit: contain; }
-.print-signature-value { min-width: 120px; border-bottom: 1px solid #94a3b8; padding-bottom: 4px; font-size: 14px; text-align: right; }
+.print-signature-value { min-width: 120px; border-bottom: none; padding-bottom: 4px; font-size: 14px; text-align: right; }
 * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 img { max-width: 100%; }
 </style></head><body>
@@ -691,12 +691,12 @@ img { max-width: 100%; }
           }
           .print-signature-label { font-size: 14px !important; color: #475569 !important; white-space: nowrap !important; }
           .print-signature-img {
-            min-width: 100px !important; border-bottom: 1px solid #94a3b8 !important;
+            min-width: 100px !important; border-bottom: none !important;
             padding-bottom: 4px !important; display: flex !important; justify-content: flex-end !important;
             height: 44px !important; align-items: flex-end !important; overflow: hidden !important;
           }
           .print-signature-value {
-            min-width: 120px !important; border-bottom: 1px solid #94a3b8 !important;
+            min-width: 120px !important; border-bottom: none !important;
             padding-bottom: 4px !important; font-size: 14px !important; text-align: right !important;
           }
           body { overflow: visible !important; margin: 0 !important; padding: 0 !important; background: #fff !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
