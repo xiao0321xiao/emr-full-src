@@ -652,7 +652,7 @@ export default function BloodRequestPage() {
       container.style.position = 'fixed';
       container.style.left = '-99999px';
       container.style.top = '0';
-      container.style.visibility = 'hidden';
+      container.style.opacity = '1';
       container.style.pointerEvents = 'none';
       container.style.zIndex = '-1';
 

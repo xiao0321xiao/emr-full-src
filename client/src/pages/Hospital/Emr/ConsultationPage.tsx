@@ -850,7 +850,7 @@ export default function ConsultationPage() {
       container.style.position = 'fixed';
       container.style.left = '-99999px';
       container.style.top = '0';
-      container.style.visibility = 'hidden';
+      container.style.opacity = '1';
       container.style.pointerEvents = 'none';
       container.style.zIndex = '-1';
 
@@ -863,7 +863,7 @@ export default function ConsultationPage() {
       }
     } catch (e) {
       logger.error('会诊单导出图片失败', e);
-      toast.error('导出图片失败，请稍后重试');
+      // 错误已由 exportA4PagedImages 统一 toast
     }
   };
 
@@ -900,7 +900,7 @@ export default function ConsultationPage() {
       container.style.position = 'fixed';
       container.style.left = '-99999px';
       container.style.top = '0';
-      container.style.visibility = 'hidden';
+      container.style.opacity = '1';
       container.style.pointerEvents = 'none';
       container.style.zIndex = '-1';
 
@@ -913,7 +913,7 @@ export default function ConsultationPage() {
       }
     } catch (e) {
       logger.error('会诊单导出模板失败', e);
-      toast.error('导出模板失败，请稍后重试');
+      // 错误已由 exportA4PagedImages 统一 toast
     }
   };
 

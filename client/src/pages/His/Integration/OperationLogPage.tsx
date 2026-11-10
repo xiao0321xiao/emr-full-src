@@ -138,7 +138,7 @@ export default function OperationLogPage() {
       URL.revokeObjectURL(url);
       toast.success(`已导出 ${filtered.length} 条日志`);
     } catch {
-      toast.error('导出失败');
+      // 错误已由 exportA4PagedImages 统一 toast
     }
   };
 

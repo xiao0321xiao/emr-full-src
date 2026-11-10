@@ -626,8 +626,9 @@ const ClinicConsultPage = () => {
       await exportHospitalCertificateToDocx(lastHospitalCert);
       toast.success('DOCX 导出成功');
     } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : String(e);
       logger.error('住院证导出DOCX失败', e);
-      toast.error('导出DOCX失败，请稍后重试');
+      toast.error(`导出DOCX失败：${msg}`);
     }
   };
 

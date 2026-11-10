@@ -173,7 +173,7 @@ export default function EmrOutpatientNewPage() {
       }
     } catch (e: unknown) {
       logger.error('导出图片失败', e);
-      toast.error('导出失败，请稍后重试');
+      // 错误已由 exportA4PagedImages 统一 toast
     } finally {
       setExporting(false);
     }
