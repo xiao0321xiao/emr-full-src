@@ -10,6 +10,7 @@ import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { getDoctorSignature, hasDoctorSignature } from '@client/src/utils/doctor-signature';
+import { DEFAULT_HOSPITAL_NAME, DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
 import { Image } from '@client/src/components/ui/image';
 import {
   Popover,
@@ -707,8 +708,8 @@ const ClinicConsultPage = () => {
   const viewIframeRef = useRef<HTMLIFrameElement>(null);
 
   const { hospitalName, hospitalEnName } = useHospitalName();
-  const HOSPITAL_NAME = '奶龙国第一人民医院';
-  const HOSPITAL_EN = "NAILONG FIRST PEOPLE'S HOSPITAL";
+  const HOSPITAL_NAME = DEFAULT_HOSPITAL_NAME;
+  const HOSPITAL_EN = DEFAULT_HOSPITAL_EN;
 
   // HTML 转义
   const escapeHtml = (str: string): string => {

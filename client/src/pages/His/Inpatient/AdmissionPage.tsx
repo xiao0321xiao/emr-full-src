@@ -68,6 +68,7 @@ import { getSignatureByName } from '@client/src/utils/signature-utils';
 import stampImg from '@client/src/assets/hospital-stamp.gif';
 import { Image } from '@client/src/components/ui/image';
 import type { HisAdmissionRequest, HisInpatient, HospitalCertificate } from '@shared/api.interface';
+import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
 
 const ADMISSION_SOURCE_OPTIONS = [
   '门诊',
@@ -1414,7 +1415,7 @@ export default function AdmissionPage() {
 </style></head><body>
   <div class="hc-header">
     <div class="hc-cn-name">奶龙国第一人民医院</div>
-    <div class="hc-en-name">NAILONG FIRST PEOPLE'S HOSPITAL</div>
+    <div class="hc-en-name">${DEFAULT_HOSPITAL_EN}</div>
   </div>
 
   <div class="hc-title-row">
