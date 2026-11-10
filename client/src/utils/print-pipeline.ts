@@ -116,6 +116,24 @@ ${captured.css}
   [data-print-content] * {
     visibility: visible !important;
   }
+  /* A4 纸张尺寸锁定，防止浏览器打印时按内容自然流走 */
+  .a4-paper {
+    width: 210mm !important;
+    min-height: 297mm !important;
+    max-height: 297mm !important;
+    height: 297mm !important;
+    box-sizing: border-box !important;
+    padding: 20mm !important;
+    overflow: hidden !important;
+    page-break-after: always;
+    break-after: page;
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+  .a4-paper:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
 }
 </style>
 </head>

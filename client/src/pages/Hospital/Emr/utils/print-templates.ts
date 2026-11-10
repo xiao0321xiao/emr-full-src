@@ -16,6 +16,402 @@ import type { EmrDocumentItem } from '../EmrPrintPage';
 import type { HisInpatient, HisVitalSign, HisNursingRecord } from '@shared/api.interface';
 
 // ============================================================
+// 15 类住院文书默认正文骨架（内容为空时展示段落标题 + 空白占位）
+// 格式：每行一个【小节标题】，标题后跟随空行作为内容占位
+// ============================================================
+
+const DOC_SKELETONS: Record<string, string> = {
+  // 1. 入院记录
+  '入院记录': [
+    '【主诉】',
+    '',
+    '【现病史】',
+    '',
+    '【既往史】',
+    '',
+    '【个人史】',
+    '',
+    '【家族史】',
+    '',
+    '【体格检查】',
+    '',
+    '【专科检查】',
+    '',
+    '【辅助检查】',
+    '',
+    '【初步诊断】',
+    '',
+    '【诊断依据】',
+    '',
+    '【鉴别诊断】',
+    '',
+    '【诊疗计划】',
+    '',
+  ].join('\n'),
+
+  // 2/3. 再次/多次入院记录（同一模板）
+  '再次入院记录': [
+    '【主诉】',
+    '',
+    '【现病史】',
+    '',
+    '【既往住院史】',
+    '',
+    '【既往史】',
+    '',
+    '【体格检查】',
+    '',
+    '【辅助检查】',
+    '',
+    '【初步诊断】',
+    '',
+    '【诊疗计划】',
+    '',
+  ].join('\n'),
+  '多次入院记录': [
+    '【主诉】',
+    '',
+    '【现病史】',
+    '',
+    '【既往住院史】',
+    '',
+    '【既往史】',
+    '',
+    '【体格检查】',
+    '',
+    '【辅助检查】',
+    '',
+    '【初步诊断】',
+    '',
+    '【诊疗计划】',
+    '',
+  ].join('\n'),
+  '再次/多次入院记录': [
+    '【主诉】',
+    '',
+    '【现病史】',
+    '',
+    '【既往住院史】',
+    '',
+    '【既往史】',
+    '',
+    '【体格检查】',
+    '',
+    '【辅助检查】',
+    '',
+    '【初步诊断】',
+    '',
+    '【诊疗计划】',
+    '',
+  ].join('\n'),
+
+  // 4. 住院病历（完整住院志）
+  '住院病历': [
+    '【一般项目】',
+    '',
+    '【主诉】',
+    '',
+    '【现病史】',
+    '',
+    '【既往史】',
+    '',
+    '【个人史】',
+    '',
+    '【婚育史】',
+    '',
+    '【月经史】',
+    '',
+    '【家族史】',
+    '',
+    '【体格检查】',
+    '',
+    '【专科检查】',
+    '',
+    '【辅助检查】',
+    '',
+    '【初步诊断】',
+    '',
+    '【诊断依据】',
+    '',
+    '【鉴别诊断】',
+    '',
+    '【诊疗计划】',
+    '',
+  ].join('\n'),
+
+  // 5. 首次病程记录
+  '首次病程记录': [
+    '【病例特点】',
+    '',
+    '【初步诊断】',
+    '',
+    '【诊断依据】',
+    '',
+    '【鉴别诊断】',
+    '',
+    '【诊疗计划】',
+    '',
+  ].join('\n'),
+
+  // 6. 日常病程记录
+  '日常病程记录': [
+    '【病情变化】',
+    '',
+    '【诊疗措施】',
+    '',
+    '【医师意见】',
+    '',
+  ].join('\n'),
+
+  // 7. 上级医师查房记录
+  '上级医师查房记录': [
+    '【查房医师】',
+    '',
+    '【病情评估】',
+    '',
+    '【诊断分析】',
+    '',
+    '【查房意见】',
+    '',
+    '【治疗调整】',
+    '',
+  ].join('\n'),
+
+  // 8. 术前小结
+  '术前小结': [
+    '【术前诊断】',
+    '',
+    '【手术指征】',
+    '',
+    '【拟施手术】',
+    '',
+    '【拟施麻醉】',
+    '',
+    '【术前准备】',
+    '',
+    '【手术风险评估】',
+    '',
+  ].join('\n'),
+
+  // 9. 术后首次病程记录
+  '术后首次病程记录': [
+    '【术中诊断】',
+    '',
+    '【手术方式】',
+    '',
+    '【手术简要经过】',
+    '',
+    '【术中情况】',
+    '',
+    '【术后处理】',
+    '',
+    '【术后观察事项】',
+    '',
+  ].join('\n'),
+
+  // 10. 疑难病例讨论
+  '疑难病例讨论': [
+    '【讨论目的】',
+    '',
+    '【病例摘要】',
+    '',
+    '【讨论意见】',
+    '',
+    '【讨论结论】',
+    '',
+  ].join('\n'),
+  '疑难病例讨论记录': [
+    '【讨论目的】',
+    '',
+    '【病例摘要】',
+    '',
+    '【讨论意见】',
+    '',
+    '【讨论结论】',
+    '',
+  ].join('\n'),
+
+  // 11. 交接班记录
+  '交接班记录': [
+    '【入院诊断】',
+    '',
+    '【诊疗经过】',
+    '',
+    '【目前情况】',
+    '',
+    '【交接内容】',
+    '',
+    '【注意事项】',
+    '',
+  ].join('\n'),
+
+  // 12. 转科记录
+  '转科记录': [
+    '【入院诊断】',
+    '',
+    '【诊疗经过】',
+    '',
+    '【转科原因】',
+    '',
+    '【目前情况】',
+    '',
+    '【转科医嘱】',
+    '',
+  ].join('\n'),
+  '转科记录（转出/转入）': [
+    '【入院诊断】',
+    '',
+    '【诊疗经过】',
+    '',
+    '【转科原因】',
+    '',
+    '【目前情况】',
+    '',
+    '【转科医嘱】',
+    '',
+  ].join('\n'),
+
+  // 13. 手术记录
+  '手术记录': [
+    '【术前诊断】',
+    '',
+    '【术后诊断】',
+    '',
+    '【手术名称】',
+    '',
+    '【麻醉方式】',
+    '',
+    '【手术人员】',
+    '',
+    '【手术时间】',
+    '',
+    '【手术经过】',
+    '',
+    '【术中处理】',
+    '',
+    '【术中出血及输血】',
+    '',
+    '【标本情况】',
+    '',
+  ].join('\n'),
+  '手术记录（术者书写）': [
+    '【术前诊断】',
+    '',
+    '【术后诊断】',
+    '',
+    '【手术名称】',
+    '',
+    '【麻醉方式】',
+    '',
+    '【手术人员】',
+    '',
+    '【手术时间】',
+    '',
+    '【手术经过】',
+    '',
+    '【术中处理】',
+    '',
+    '【术中出血及输血】',
+    '',
+    '【标本情况】',
+    '',
+  ].join('\n'),
+
+  // 14. 麻醉记录
+  '麻醉记录': [
+    '【术前诊断】',
+    '',
+    '【术后诊断】',
+    '',
+    '【手术名称】',
+    '',
+    '【麻醉方式】',
+    '',
+    '【麻醉人员】',
+    '',
+    '【麻醉时间】',
+    '',
+    '【诱导期】',
+    '',
+    '【麻醉维持】',
+    '',
+    '【术中监测】',
+    '',
+    '【液体管理】',
+    '',
+    '【术中特殊情况】',
+    '',
+    '【术毕情况】',
+    '',
+  ].join('\n'),
+
+  // 15a. 出院小结
+  '出院小结': [
+    '【入院诊断】',
+    '',
+    '【出院诊断】',
+    '',
+    '【入院情况】',
+    '',
+    '【诊疗经过】',
+    '',
+    '【出院情况】',
+    '',
+    '【出院医嘱】',
+    '',
+  ].join('\n'),
+  '出院记录': [
+    '【入院诊断】',
+    '',
+    '【出院诊断】',
+    '',
+    '【入院情况】',
+    '',
+    '【诊疗经过】',
+    '',
+    '【出院情况】',
+    '',
+    '【出院医嘱】',
+    '',
+  ].join('\n'),
+
+  // 15b. 死亡记录
+  '死亡记录': [
+    '【入院诊断】',
+    '',
+    '【死亡诊断】',
+    '',
+    '【入院情况】',
+    '',
+    '【诊疗经过】',
+    '',
+    '【病情变化】',
+    '',
+    '【抢救经过】',
+    '',
+    '【死亡时间】',
+    '',
+    '【死亡原因】',
+    '',
+  ].join('\n'),
+};
+
+/** 获取文书的默认骨架内容（正文为空时兜底） */
+export function getDocSkeleton(docName: string): string {
+  if (!docName) return '';
+  // 精确匹配
+  if (DOC_SKELETONS[docName]) return DOC_SKELETONS[docName];
+  // 去括号后缀后匹配（如「出院记录（病案号）」→「出院记录」）
+  const baseName = docName.replace(/（.*?）/g, '').trim();
+  if (DOC_SKELETONS[baseName]) return DOC_SKELETONS[baseName];
+  // 模糊包含匹配
+  for (const key of Object.keys(DOC_SKELETONS)) {
+    if (docName.includes(key)) return DOC_SKELETONS[key];
+  }
+  return '';
+}
+
+// ============================================================
 // 医嘱打印类型
 // ============================================================
 
@@ -241,9 +637,9 @@ export function buildEmrDocPrintHtml(opts: BuildEmrDocOptions): string {
     titleLetterSpacing: '0.15em',
   });
 
-  const secondRowRight = extraPatientRowRight
+  const rightField = extraPatientRowRight
     ? extraPatientRowRight
-    : `<div class="emr-patient-field"><span class="emr-patient-label">${admissionDateLabel}</span><span class="emr-patient-value">${admissionDate}</span></div>`;
+    : `<div class="emr-patient-field"><span class="emr-patient-label">${admissionDateLabel}：</span><span class="emr-patient-value">${admissionDate || '—'}</span></div>`;
 
   const signatureHtml = doctorName !== undefined
     ? buildSignatureBlockHtml({
@@ -258,18 +654,14 @@ export function buildEmrDocPrintHtml(opts: BuildEmrDocOptions): string {
     <div class="print-letterhead">
       ${headerHtml}
       <div class="emr-patient-bar">
-        <div class="emr-patient-row">
-          <div class="emr-patient-field"><span class="emr-patient-label">姓名</span><span class="emr-patient-value">${patientName}</span></div>
-          <div class="emr-patient-field"><span class="emr-patient-label">性别</span><span class="emr-patient-value">${gender}</span></div>
-          <div class="emr-patient-field"><span class="emr-patient-label">年龄</span><span class="emr-patient-value">${age}</span></div>
-          <div class="emr-patient-field"><span class="emr-patient-label">科别</span><span class="emr-patient-value">${department}</span></div>
-          <div class="emr-patient-field"><span class="emr-patient-label">病区</span><span class="emr-patient-value">${ward}</span></div>
-          <div class="emr-patient-field"><span class="emr-patient-label">床号</span><span class="emr-patient-value">${bedNo}</span></div>
-        </div>
-        <div class="emr-patient-row">
-          <div class="emr-patient-field"><span class="emr-patient-label">${patientNoLabel}</span><span class="emr-patient-value">${patientNo}</span></div>
-          ${secondRowRight}
-        </div>
+        <div class="emr-patient-field"><span class="emr-patient-label">姓名：</span><span class="emr-patient-value">${patientName || '—'}</span></div>
+        <div class="emr-patient-field"><span class="emr-patient-label">性别：</span><span class="emr-patient-value">${gender || '—'}</span></div>
+        <div class="emr-patient-field"><span class="emr-patient-label">年龄：</span><span class="emr-patient-value">${age || '—'}</span></div>
+        <div class="emr-patient-field"><span class="emr-patient-label">科别：</span><span class="emr-patient-value">${department || '—'}</span></div>
+        <div class="emr-patient-field"><span class="emr-patient-label">病区：</span><span class="emr-patient-value">${ward || '—'}</span></div>
+        <div class="emr-patient-field"><span class="emr-patient-label">床号：</span><span class="emr-patient-value">${bedNo || '—'}</span></div>
+        <div class="emr-patient-field"><span class="emr-patient-label">${patientNoLabel}：</span><span class="emr-patient-value">${patientNo || '—'}</span></div>
+        ${rightField}
       </div>
       <div style="border-bottom:1px solid #000;margin-bottom:8px;"></div>
     </div>
@@ -296,6 +688,13 @@ export function buildArrayBodyHtml(
   docName?: string,
 ): string {
   if (items.length === 0) {
+    const skel = docName ? getDocSkeleton(docName) : '';
+    if (skel) {
+      const html = docName
+        ? renderEmrSectionsHtmlSkipFirstTitle(skel, docName)
+        : renderEmrSectionsHtml(skel);
+      return `<div class="print-pre">${html}</div>`;
+    }
     return '<p class="print-empty">暂无内容</p>';
   }
 
@@ -397,8 +796,13 @@ function extractSectionTitleFromLine(line: string): string | null {
 
 /** 单条正文类（一个 content 字符串 + 签名医生 + 时间） */
 function buildSingleBodyHtml(content: string, docName?: string): string {
-  if (!content) return '<p class="print-empty">暂无内容</p>';
-  const clean = stripBracePlaceholders(content);
+  let source = content;
+  // 内容为空时取默认骨架（表头 + 信息栏 + 签名由 buildEmrDocPrintHtml 统一提供，这里只补正文段落标题）
+  if (!source && docName) {
+    source = getDocSkeleton(docName);
+  }
+  if (!source) return '<p class="print-empty">暂无内容</p>';
+  const clean = stripBracePlaceholders(source);
   const html = docName
     ? renderEmrSectionsHtmlSkipFirstTitle(clean, docName)
     : renderEmrSectionsHtml(clean);
@@ -407,7 +811,16 @@ function buildSingleBodyHtml(content: string, docName?: string): string {
 
 /** 知情同意书类（content 可能是富文本 HTML） */
 function buildConsentBodyHtml(content: string, docName?: string): string {
-  if (!content) return '<p class="print-empty">暂无内容</p>';
+  if (!content) {
+    const skel = docName ? getDocSkeleton(docName) : '';
+    if (skel) {
+      const html = docName
+        ? renderEmrSectionsHtmlSkipFirstTitle(skel, docName)
+        : renderEmrSectionsHtml(skel);
+      return `<div class="print-pre">${html}</div>`;
+    }
+    return '<p class="print-empty">暂无内容</p>';
+  }
   const clean = stripBracePlaceholders(content);
   // 含 HTML 标签时直接渲染，纯文本走 section 渲染
   if (/<[a-z][\s\S]*>/i.test(clean)) {
@@ -1955,34 +2368,44 @@ export function buildMultiDocPrintHtml(opts: BuildMultiDocOptions): string {
   .emr-patient-bar {
     page-break-inside: avoid !important;
     break-inside: avoid !important;
-    display: table !important;
-    border-collapse: collapse !important;
-  }
-  .emr-patient-bar .emr-patient-row {
-    display: table-row !important;
+    display: flex !important;
+    justify-content: space-between !important;
+    flex-wrap: wrap !important;
+    gap: 4px 16px !important;
+    width: 100% !important;
+    margin-bottom: 6px !important;
+    border: none !important;
   }
   .emr-patient-bar .emr-patient-field {
-    display: table-cell !important;
-    border: 1px solid #000 !important;
-    padding: 4px 10px !important;
-    vertical-align: middle !important;
-    background: #fff !important;
+    display: inline-flex !important;
+    align-items: baseline !important;
+    white-space: nowrap !important;
+    flex: 0 0 auto !important;
+    border: none !important;
+    padding: 0 !important;
+    background: transparent !important;
     border-radius: 0 !important;
   }
   .emr-patient-bar .emr-patient-label {
     font-size: 14px !important;
     color: #000 !important;
     font-weight: normal !important;
+    white-space: nowrap !important;
   }
   .emr-patient-bar .emr-patient-value {
     font-size: 14px !important;
     color: #000 !important;
     font-weight: normal !important;
+    white-space: nowrap !important;
+    border-bottom: none !important;
+    padding: 0 !important;
+    text-decoration: none !important;
   }
   .emr-bilingual-title {
     page-break-after: avoid !important;
     break-after: avoid !important;
-    text-align: center !important;
+    text-align: left !important;
+    display: inline-block !important;
   }
   .emr-bilingual-title-cn {
     color: #000 !important;
@@ -2132,7 +2555,7 @@ export function buildMultiDocPrintHtml(opts: BuildMultiDocOptions): string {
     position: relative;
     padding-bottom: 0 !important;
     margin-bottom: 0 !important;
-    border-bottom: 1.5px solid #334155;
+    border-bottom: none !important;
   }
   .print-header { margin-bottom: 0 !important; }
   .print-header-divider { margin-bottom: 0 !important; }
@@ -2152,7 +2575,7 @@ export function buildMultiDocPrintHtml(opts: BuildMultiDocOptions): string {
   .print-note-item {
     margin-bottom: 20px;
     padding-bottom: 14px;
-    border-bottom: 1px dashed #cbd5e1;
+    border-bottom: none;
     page-break-inside: auto;
   }
   .print-note-item:last-child {
@@ -2187,7 +2610,7 @@ export function buildMultiDocPrintHtml(opts: BuildMultiDocOptions): string {
     color: #475569;
     margin-bottom: 6px;
     padding-bottom: 3px;
-    border-bottom: 1px solid #e2e8f0;
+    border-bottom: none;
   }
   .print-note-date {
     display: block;

@@ -47,7 +47,7 @@ export const SECTION_EN_MAP: Record<string, string> = {
   '知情同意书': 'INFORMED CONSENT',
 
   // 二级标题（正文小节）——译名统一首字母大写（Title Case）
-  '一般项目': 'General Information',
+  '一般项目': 'General Items',
   '基本信息': 'Basic Information',
   '主诉': 'Chief Complaint',
   '现病史': 'History of Present Illness',
@@ -75,9 +75,11 @@ export const SECTION_EN_MAP: Record<string, string> = {
   '处理意见': 'Treatment Advice',
   '手术名称': 'Operation Name',
   '麻醉方式': 'Anesthesia Method',
-  '手术指征': 'Surgical Indication',
-  '拟施行手术': 'Planned Surgery',
+  '手术指征': 'Surgical Indications',
+  '拟行手术': 'Planned Operation',
+  '拟施行手术': 'Planned Operation',
   '术前准备情况': 'Preoperative Preparation',
+  '术前准备': 'Preoperative Preparation',
   '手术风险评估': 'Surgical Risk Assessment',
   '术前诊断': 'Preoperative Diagnosis',
   '术后诊断': 'Postoperative Diagnosis',
@@ -105,6 +107,7 @@ export const SECTION_EN_MAP: Record<string, string> = {
   '抢救经过': 'Resuscitation Course',
   '病情信息': 'Condition Information',
   '病情告知': 'Condition Notification',
+  '家属意见': 'Family Opinion',
   '家属知情意见': 'Family Informed Opinion',
   '签字确认': 'Signature Confirmation',
   '医师信息': 'Physician Information',
@@ -122,6 +125,21 @@ export const SECTION_EN_MAP: Record<string, string> = {
   '诊疗措施': 'Treatment Measures',
   '诊疗经过': 'Treatment Course',
   '注意事项': 'Precautions',
+  '手术者术前查看患者情况': "Surgeon's Preoperative Assessment",
+  '术前情况': 'Preoperative Condition',
+  '手术计划': 'Surgical Plan',
+  '风险评估': 'Risk Assessment',
+  '术后处理措施': 'Postoperative Treatment Measures',
+  '术后应当特别注意观察的事项': 'Postoperative Observation Items',
+  '手术简要经过': 'Brief Surgical Course',
+  '讨论信息': 'Discussion Information',
+  '参加人员': 'Participants',
+  '讨论内容': 'Discussion Content',
+  '讨论结论': 'Discussion Conclusion',
+  '交班信息': 'Handover Information',
+  '交接人员': 'Handover Personnel',
+  '病情摘要': 'Case Summary',
+  '目前诊断': 'Current Diagnosis',
   '下一步计划': 'Next Steps',
   '今日诊疗': "Today's Treatment",
   '医师意见': "Physician's Opinion",
@@ -204,13 +222,13 @@ export const TITLE_LEVEL_STYLES: Record<number, TitleLevelStyle> = {
   },
   2: {
     cnFontSize: 15,
-    enFontSize: 10,
-    cnFontWeight: 600,
+    enFontSize: 11,
+    cnFontWeight: 700,
     enFontWeight: 400,
     cnLetterSpacing: '0',
     marginTop: 14,
     marginBottom: 6,
-    align: 'center',
+    align: 'left',
     cnLineHeight: 1.4,
     enLineHeight: 1.4,
     fontFamily: 'SimSun, "宋体", "Songti SC", serif',
@@ -398,16 +416,6 @@ export function BilingualTitle({
   const titleColor = '#000';
 
   const textAlign = align ?? style.align;
-  const isSectionTitle = level === 2 && textAlign === 'left';
-
-  const containerStyle: React.CSSProperties = {
-    marginTop: style.marginTop,
-    marginBottom: style.marginBottom,
-    textAlign: textAlign as React.CSSProperties['textAlign'],
-    ...(isSectionTitle
-      ? {}
-      : {}),
-  };
 
   const cnStyle: React.CSSProperties = {
     fontSize: style.cnFontSize,
@@ -419,9 +427,6 @@ export function BilingualTitle({
     whiteSpace: 'nowrap',
     display: 'inline-block',
     fontStyle: 'normal',
-    ...(isSectionTitle
-      ? {}
-      : {}),
   };
 
   const enStyle: React.CSSProperties = {
@@ -440,12 +445,17 @@ export function BilingualTitle({
 
   const enWrapStyle: React.CSSProperties = {
     display: 'block',
-    textAlign: 'center',
+    textAlign: textAlign as React.CSSProperties['textAlign'],
     lineHeight: 0,
   };
 
-  return (
-    <div className={`emr-bilingual-title level-${level} ${className}`} style={containerStyle}>
+  const innerContainerStyle: React.CSSProperties = {
+    display: 'inline-block',
+    textAlign: textAlign as React.CSSProperties['textAlign'],
+  };
+
+  const titleContent = (
+    <div className={`emr-bilingual-title level-${level} ${className}`} style={innerContainerStyle}>
       <div className="emr-bilingual-title-cn" ref={cnRef} style={cnStyle}>
         {cn}
       </div>
@@ -456,6 +466,32 @@ export function BilingualTitle({
           </div>
         </div>
       )}
+    </div>
+  );
+
+  // 居中时外套一层 block 容器，保证 inline-block 的标题整体居中
+  if (textAlign === 'center') {
+    return (
+      <div
+        style={{
+          marginTop: style.marginTop,
+          marginBottom: style.marginBottom,
+          textAlign: 'center',
+        }}
+      >
+        {titleContent}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      style={{
+        marginTop: style.marginTop,
+        marginBottom: style.marginBottom,
+      }}
+    >
+      {titleContent}
     </div>
   );
 }
@@ -515,19 +551,25 @@ export function buildBilingualTitleHtml(
   const enPx = style.enFontSize;
 
   const textAlign = style.align;
-  const isSectionTitle = level === 2 && textAlign === 'left';
-  const textExtra = '';
 
   // 打印 HTML 为字符串生成，拿不到 DOM 测量值
   // 给英文行默认负字距 -0.02em（首字母大写后英文通常比中文宽）
   // 实际精确等宽由 BILINGUAL_TITLE_FIT_JS 在 iframe onload 后计算
   const enLetterSpacing = en && en.length >= 2 ? '-0.02em' : '0px';
 
-  return `
-<div class="emr-bilingual-title level-${level}" style="margin-top:${style.marginTop}px;margin-bottom:${style.marginBottom}px;text-align:${textAlign};">
-  <div class="emr-bilingual-title-cn" style="font-size:${cnPx}px;font-weight:${style.cnFontWeight};font-family:${style.fontFamily};letter-spacing:${style.cnLetterSpacing};line-height:${style.cnLineHeight};color:#000;white-space:nowrap;text-align:${textAlign};font-style:normal;${textExtra}">${escapeHtml(cn)}</div>
-  ${en ? `<div style="text-align:center;line-height:0;"><div class="emr-bilingual-title-en" style="font-size:${enPx}px;font-weight:${style.enFontWeight};font-family:${style.fontFamily};letter-spacing:${enLetterSpacing};line-height:${style.enLineHeight};color:#000;white-space:nowrap;display:inline-block;font-style:normal;margin-top:2px;">${escapeHtml(en)}</div></div>` : ''}
+  const innerStyle = `margin:0;display:inline-block;text-align:${textAlign};`;
+  const enWrapAlign = textAlign;
+  const titleHtml = `
+<div class="emr-bilingual-title level-${level}" style="${innerStyle}">
+  <div class="emr-bilingual-title-cn" style="font-size:${cnPx}px;font-weight:${style.cnFontWeight};font-family:${style.fontFamily};letter-spacing:${style.cnLetterSpacing};line-height:${style.cnLineHeight};color:#000;white-space:nowrap;text-align:${textAlign};font-style:normal;">${escapeHtml(cn)}</div>
+  ${en ? `<div style="text-align:${enWrapAlign};line-height:0;"><div class="emr-bilingual-title-en" style="font-size:${enPx}px;font-weight:${style.enFontWeight};font-family:${style.fontFamily};letter-spacing:${enLetterSpacing};line-height:${style.enLineHeight};color:#000;white-space:nowrap;display:inline-block;font-style:normal;margin-top:2px;">${escapeHtml(en)}</div></div>` : ''}
 </div>`;
+
+  // 居中时外套一层 block 容器，保证 inline-block 的标题整体居中
+  if (textAlign === 'center') {
+    return `<div style="margin-top:${style.marginTop}px;margin-bottom:${style.marginBottom}px;text-align:center;">${titleHtml}</div>`;
+  }
+  return `<div style="margin-top:${style.marginTop}px;margin-bottom:${style.marginBottom}px;">${titleHtml}</div>`;
 }
 
 /**
@@ -542,15 +584,17 @@ export function buildSectionTitleCnHtml(
   const cnPx = style.cnFontSize;
 
   const textAlign = style.align;
-  const display = textAlign === 'center' ? 'inline-block' : 'block';
-  const isSectionTitle = level === 2 && textAlign === 'left';
 
-  const textExtra = '';
-
-  return `
-<div class="emr-section-title-cn level-${level}" style="margin-top:${style.marginTop}px;margin-bottom:${style.marginBottom}px;text-align:${textAlign};">
-  <div class="emr-section-title-cn-text" style="font-size:${cnPx}px;font-weight:${style.cnFontWeight};font-family:${style.fontFamily};letter-spacing:${style.cnLetterSpacing};line-height:${style.cnLineHeight};color:#000;white-space:nowrap;display:inline-block;font-style:normal;${textExtra}">${escapeHtml(cn)}</div>
+  const innerStyle = `margin:0;display:inline-block;text-align:${textAlign};`;
+  const titleHtml = `
+<div class="emr-section-title-cn level-${level}" style="${innerStyle}">
+  <div class="emr-section-title-cn-text" style="font-size:${cnPx}px;font-weight:${style.cnFontWeight};font-family:${style.fontFamily};letter-spacing:${style.cnLetterSpacing};line-height:${style.cnLineHeight};color:#000;white-space:nowrap;display:inline-block;font-style:normal;">${escapeHtml(cn)}</div>
 </div>`;
+
+  if (textAlign === 'center') {
+    return `<div style="margin-top:${style.marginTop}px;margin-bottom:${style.marginBottom}px;text-align:center;">${titleHtml}</div>`;
+  }
+  return `<div style="margin-top:${style.marginTop}px;margin-bottom:${style.marginBottom}px;">${titleHtml}</div>`;
 }
 
 /**
@@ -606,13 +650,6 @@ export function SectionTitleCn({
 }: SectionTitleCnProps) {
   const style = TITLE_LEVEL_STYLES[level] || TITLE_LEVEL_STYLES[2];
   const textAlign = align ?? style.align;
-  const isSectionTitle = level === 2 && textAlign === 'left';
-
-  const containerStyle: React.CSSProperties = {
-    marginTop: style.marginTop,
-    marginBottom: style.marginBottom,
-    textAlign: textAlign as React.CSSProperties['textAlign'],
-  };
 
   const cnStyle: React.CSSProperties = {
     fontSize: style.cnFontSize,
@@ -624,16 +661,43 @@ export function SectionTitleCn({
     whiteSpace: 'nowrap',
     display: 'inline-block',
     fontStyle: 'normal',
-    ...(isSectionTitle
-      ? {}
-      : {}),
   };
 
-  return (
-    <div className={`emr-section-title-cn level-${level} ${className}`} style={containerStyle}>
+  const innerStyle: React.CSSProperties = {
+    display: 'inline-block',
+    textAlign: textAlign as React.CSSProperties['textAlign'],
+  };
+
+  const titleContent = (
+    <div className={`emr-section-title-cn level-${level} ${className}`} style={innerStyle}>
       <div className="emr-section-title-cn-text" style={cnStyle}>
         {cn}
       </div>
+    </div>
+  );
+
+  if (textAlign === 'center') {
+    return (
+      <div
+        style={{
+          marginTop: style.marginTop,
+          marginBottom: style.marginBottom,
+          textAlign: 'center',
+        }}
+      >
+        {titleContent}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      style={{
+        marginTop: style.marginTop,
+        marginBottom: style.marginBottom,
+      }}
+    >
+      {titleContent}
     </div>
   );
 }
@@ -691,7 +755,8 @@ export const EMR_SECTION_TITLE_CSS = `
      注：inline-flex 容器在外层 text-align:center 下会水平居中，
      子元素 align-items:stretch 使两行宽度一致 */
   .emr-bilingual-title {
-    text-align: center;
+    text-align: left;
+    display: inline-block;
   }
   .emr-bilingual-title-cn {
     color: #000;
@@ -713,45 +778,47 @@ export const EMR_SECTION_TITLE_CSS = `
     word-break: break-all;
     overflow-wrap: anywhere;
   }
-  /* ===== 患者信息栏：传统表格样式 =====
-     使用 display: table/table-row/table-cell 实现经典病历表格效果
-     1px 黑色实线边框，无圆角，无灰底 */
+  /* ===== 患者信息栏：flex 布局 + 底部一条横线 =====
+     去掉表格边框，改用 flex + space-between 两端对齐
+     只有底部一条横线，标签后带全角冒号 */
   .emr-patient-bar {
-    display: table;
     width: 100%;
-    border-collapse: collapse;
-    margin-top: 8px;
-    margin-bottom: 8px;
-  }
-  .emr-patient-bar .emr-patient-row {
-    display: table-row;
-  }
-  .emr-patient-bar .emr-patient-field {
-    display: table-cell;
-    border: 1px solid #000;
-    padding: 4px 10px;
-    vertical-align: middle;
-    text-align: left;
-    font-size: 14px;
-    line-height: 1.6;
+    padding-bottom: 6px;
+    border-bottom: 1px solid #000;
+    margin: 8px 0;
     box-sizing: border-box;
   }
+  .emr-patient-bar .emr-patient-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    margin-bottom: 4px;
+    flex-wrap: nowrap;
+  }
+  .emr-patient-bar .emr-patient-field {
+    display: flex;
+    align-items: baseline;
+    white-space: nowrap;
+    flex: 0 0 auto;
+    font-size: 14px;
+    line-height: 1.6;
+  }
   .emr-patient-bar .emr-patient-field .emr-patient-label {
-    display: inline;
     font-size: 14px;
     color: #000;
     white-space: nowrap;
     line-height: 1.6;
     font-weight: normal;
+    flex-shrink: 0;
   }
   .emr-patient-bar .emr-patient-field .emr-patient-value {
-    display: inline;
-    white-space: normal;
-    word-break: break-all;
+    white-space: nowrap;
     line-height: 1.6;
     font-size: 14px;
     color: #000;
     font-weight: normal;
+    flex-shrink: 0;
   }
 `
 

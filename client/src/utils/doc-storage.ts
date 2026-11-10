@@ -211,10 +211,10 @@ export async function getDocHistoryCount(docId: number): Promise<number> {
 }
 
 /**
- * 保存文书记录
- * - 云端 UUID 记录：PATCH 更新云端 + localStorage
- * - 本地格式记录：POST 创建云端记录 + 更新 localStorage id
- * - 云端失败时：仅写入 localStorage，保证离线可用
+ * 【本地优先】保存文书记录
+ * - 主路径：先写入 localStorage，立即回读校验，校验通过才算保存成功
+ * - 云端同步：异步次要动作，不阻塞保存结果，失败不影响本地保存状态
+ * - 云端数据不得覆盖本地数据：读记录时优先读本地，云端数据只在本地没有时才用
  */
 export async function saveDocRecord(record: DocRecord): Promise<DocRecord> {
   // 【空值保护】禁止用空 formData 覆盖已有非草稿记录
@@ -236,81 +236,93 @@ export async function saveDocRecord(record: DocRecord): Promise<DocRecord> {
   };
   if (!toSave.createdAt) toSave.createdAt = now;
 
-  if (isCloudId(record.id)) {
-    // 已有云端记录：尝试更新
-    try {
-      const updateBody: Parameters<typeof apiUpdateDocRecord>[1] = {
-        docName: toSave.docName,
-        patientId: toSave.patientId,
-        patientName: toSave.patientName,
-        formData: toSave.formData,
-        doctorName: toSave.doctorName,
-        doctorSigned: toSave.doctorSigned,
-        status: toSave.status as DocRecordStatus,
-      };
-      if (toSave.patientKey) updateBody.patientKey = toSave.patientKey;
-      if (toSave.mrNo) updateBody.mrNo = toSave.mrNo;
-      if (toSave.qcStatus !== undefined) updateBody.qcStatus = toSave.qcStatus as QcDocStatus;
-      if (toSave.qcComment !== undefined) updateBody.qcComment = toSave.qcComment;
-      if (toSave.qcReviewer !== undefined) updateBody.qcReviewer = toSave.qcReviewer;
-      if (toSave.qcReviewedAt !== undefined) updateBody.qcReviewedAt = toSave.qcReviewedAt;
-      await apiUpdateDocRecord(record.id, updateBody);
-    } catch (error) {
-      logger.warn(`云端更新文书失败 id=${record.id}，仅保存到本地`, error);
+  // ========== 主路径：写入 localStorage ==========
+  saveLocal(toSave);
+
+  // ========== 回读校验 ==========
+  try {
+    const verify = getLocalRecord(toSave.id);
+    if (!verify || verify.updatedAt !== toSave.updatedAt) {
+      throw new Error('本地保存回读校验失败：读取到的 updatedAt 与写入不一致');
     }
-  } else {
-    // 本地记录：尝试创建云端记录
-    const oldId = record.id;
-    try {
-      const createBody: Parameters<typeof createDocRecord>[0] = {
-        docId: toSave.docId,
-        docName: toSave.docName,
-        patientId: toSave.patientId,
-        patientName: toSave.patientName,
-        formData: toSave.formData,
-        doctorName: toSave.doctorName,
-        doctorSigned: toSave.doctorSigned,
-        status: toSave.status as DocRecordStatus,
-      };
-      if (toSave.patientKey) createBody.patientKey = toSave.patientKey;
-      if (toSave.mrNo) createBody.mrNo = toSave.mrNo;
-      if (toSave.qcStatus !== undefined) createBody.qcStatus = toSave.qcStatus as QcDocStatus;
-      const res = await createDocRecord(createBody);
-      // 更新为云端 id
-      toSave.id = res.id;
-      // 【修复】先写入新 id 的本地记录，成功后再删除旧 id
-      // 顺序：saveLocal(newId) → deleteLocal(oldId)，防止中间异常导致两头空
-      try {
-        saveLocal(toSave);
-        deleteLocal(oldId);
-      } catch (localErr) {
-        // 新记录写入失败时，旧记录不删，至少保留一份
-        logger.warn(
-          `云端创建成功但本地迁移失败，保留旧记录 oldId=${oldId} newId=${res.id}`,
-          localErr
-        );
-        // 回退 id，让外层 saveLocal 用旧 id 写入（保证数据不丢）
-        toSave.id = oldId;
-      }
-    } catch (error) {
-      logger.warn('云端创建文书失败，仅保存到本地', error);
-    }
+  } catch (verifyErr) {
+    logger.error(`本地保存回读校验失败 id=${toSave.id}`, verifyErr);
+    throw new Error('保存失败：本地存储写入后校验不通过');
   }
 
-  // 始终写入 localStorage（无论云端成功与否，作为缓存/兜底）
-  // 注意：本地→云端升级的分支已在上方先写过一次，这里是统一兜底路径
-  try {
-    saveLocal(toSave);
-  } catch (localErr) {
-    // 云端已成功的情况下，本地失败不阻断，仅记录日志
-    if (isCloudId(toSave.id)) {
-      logger.warn(`云端保存成功但本地缓存失败 id=${toSave.id}`, localErr);
-    } else {
-      // 云端失败 + 本地失败 = 完全保存失败，向上抛出
-      throw new Error('保存失败：云端和本地存储均不可用，请检查网络或浏览器存储设置');
+  // ========== 次要：异步同步到云端（不阻塞、不抛错、不覆盖本地） ==========
+  if (typeof navigator !== 'undefined' && navigator.onLine) {
+    syncToCloud(toSave).catch((cloudErr: unknown) => {
+      logger.warn(`云端同步失败（不影响本地保存）id=${toSave.id}`, cloudErr);
+    });
+  }
+
+  return toSave;
+}
+
+/**
+ * 异步同步到云端（不阻塞保存结果，失败不影响本地数据）
+ * - 云端 UUID 记录：PATCH 更新
+ * - 本地格式记录：POST 创建，成功后更新本地 id
+ */
+async function syncToCloud(record: DocRecord): Promise<void> {
+  if (isCloudId(record.id)) {
+    // 已有云端记录：更新
+    const updateBody: Parameters<typeof apiUpdateDocRecord>[1] = {
+      docName: record.docName,
+      patientId: record.patientId,
+      patientName: record.patientName,
+      formData: record.formData,
+      doctorName: record.doctorName,
+      doctorSigned: record.doctorSigned,
+      status: record.status as DocRecordStatus,
+    };
+    if (record.patientKey) updateBody.patientKey = record.patientKey;
+    if (record.mrNo) updateBody.mrNo = record.mrNo;
+    if (record.qcStatus !== undefined) updateBody.qcStatus = record.qcStatus as QcDocStatus;
+    if (record.qcComment !== undefined) updateBody.qcComment = record.qcComment;
+    if (record.qcReviewer !== undefined) updateBody.qcReviewer = record.qcReviewer;
+    if (record.qcReviewedAt !== undefined) updateBody.qcReviewedAt = record.qcReviewedAt;
+    await apiUpdateDocRecord(record.id, updateBody);
+    logger.debug(`云端同步（更新）成功 id=${record.id}`);
+  } else {
+    // 本地记录：创建云端记录，成功后更新本地 id
+    const oldId = record.id;
+    const createBody: Parameters<typeof createDocRecord>[0] = {
+      docId: record.docId,
+      docName: record.docName,
+      patientId: record.patientId,
+      patientName: record.patientName,
+      formData: record.formData,
+      doctorName: record.doctorName,
+      doctorSigned: record.doctorSigned,
+      status: record.status as DocRecordStatus,
+    };
+    if (record.patientKey) createBody.patientKey = record.patientKey;
+    if (record.mrNo) createBody.mrNo = record.mrNo;
+    if (record.qcStatus !== undefined) createBody.qcStatus = record.qcStatus as QcDocStatus;
+    const res = await createDocRecord(createBody);
+    logger.debug(`云端同步（创建）成功 oldId=${oldId} newId=${res.id}`);
+
+    // 用新 id 更新本地记录（迁移数据）
+    // 顺序：saveLocal(newId) → deleteLocal(oldId)，防止中间异常导致两头空
+    const migrated: DocRecord = { ...record, id: res.id };
+    try {
+      saveLocal(migrated);
+      // 回读校验新 id
+      const verify = getLocalRecord(res.id);
+      if (!verify || verify.id !== res.id) {
+        throw new Error('云端同步后本地 id 迁移回读校验失败');
+      }
+      deleteLocal(oldId);
+    } catch (localErr) {
+      // 迁移失败时，旧记录不删，至少保留一份
+      logger.warn(
+        `云端同步成功但本地 id 迁移失败，保留旧记录 oldId=${oldId} newId=${res.id}`,
+        localErr
+      );
     }
   }
-  return toSave;
 }
 
 /**

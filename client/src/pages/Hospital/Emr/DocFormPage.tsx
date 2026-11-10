@@ -2006,7 +2006,7 @@ export default function DocFormPage() {
 
     const msgMap: Record<DocRecord['status'], string> = {
       draft: '已保存为草稿',
-      saved: '已保存',
+      saved: '已保存到本地',
       pending_review: '已提交审核',
       qc_pending: '已提交质控',
       qc_done: '已质控',
@@ -2015,7 +2015,16 @@ export default function DocFormPage() {
       const saved = await saveDocRecord(toSave);
       if (!isMountedRef.current) return;
       setRecord(saved);
-      toast.success(msgMap[finalStatus] || '已保存');
+      const saveTime = new Date().toLocaleTimeString('zh-CN', {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+      });
+      if (finalStatus === 'saved') {
+        toast.success(`已保存到本地 ${saveTime}`);
+      } else {
+        toast.success(`${msgMap[finalStatus] || '已保存'} ${saveTime}`);
+      }
       // 保存成功，清除脏状态和草稿
       if (tabsCtx && tabId) {
         tabsCtx.setTabDirty(tabId, false);
@@ -3346,8 +3355,8 @@ export default function DocFormPage() {
     .patient-info-item { display: flex; align-items: flex-end; min-width: 0; }
     .patient-info-label { flex-shrink: 0; width: auto; white-space: nowrap; font-weight: 500; text-align: left; }
     .patient-info-value { flex: 1; border-bottom: 1px solid #000; padding: 0 4px; text-align: center; min-height: 20px; line-height: 1.5; }
-    .emr-section-title { margin: 16px 0 8px 0; padding-top: 8px; text-align: center; color: #000; }
-    .emr-section-title-cn { font-weight: bold; font-size: 15px; line-height: 1.4; color: #000; white-space: nowrap; display: inline-block; }
+    .emr-section-title { margin: 16px 0 8px 0; padding-top: 8px; text-align: left; color: #000; display: inline-block; }
+    .emr-section-title-cn { font-weight: 700; font-size: 15px; line-height: 1.4; color: #000; white-space: nowrap; display: inline-block; }
     .emr-section-title-en { font-size: 11px; font-weight: 400; line-height: 1.3; color: #000; letter-spacing: -0.02em; white-space: nowrap; margin-top: 2px; display: inline-block; }
   `;
 
@@ -3551,17 +3560,58 @@ export default function DocFormPage() {
         }
       });
 
+      // 先滚动到第一页到视口顶部，确保 html2canvas 能正确渲染
+      pageEls[0]?.scrollIntoView({ behavior: 'auto', block: 'start', inline: 'nearest' });
+
+      // 等待所有图片加载完成（最多 5 秒）
+      const waitForImages = async (): Promise<void> => {
+        const allImgs: HTMLImageElement[] = pageEls.flatMap((el: HTMLElement) =>
+          Array.from(el.querySelectorAll('img')),
+        );
+        const pendingImgs = allImgs.filter(
+          (img) => !img.complete || img.naturalWidth === 0,
+        );
+        if (pendingImgs.length === 0) return;
+        pendingImgs.forEach((img) => {
+          img.loading = 'eager';
+          img.decoding = 'sync';
+        });
+        await Promise.race([
+          Promise.all(
+            pendingImgs.map(
+              (img) =>
+                new Promise<void>((resolve) => {
+                  const done = (): void => {
+                    img.removeEventListener('load', done);
+                    img.removeEventListener('error', done);
+                    resolve();
+                  };
+                  img.addEventListener('load', done);
+                  img.addEventListener('error', done);
+                }),
+            ),
+          ),
+          new Promise<void>((resolve) => setTimeout(resolve, 5000)),
+        ]);
+      };
+
       import('html2canvas')
         .then(async ({ default: h2c }) => {
           // 等待字体加载 + 布局稳定
           if (document.fonts) {
             try { await document.fonts.ready; } catch { /* ignore */ }
           }
+          try {
+            await waitForImages();
+          } catch (imgWaitErr) {
+            logger.warn('等待图片加载超时，继续导出', imgWaitErr);
+          }
           await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-          await new Promise<void>((resolve) => setTimeout(resolve, 200));
+          await new Promise<void>((resolve) => setTimeout(resolve, 300));
 
           let successCount = 0;
           let failCount = 0;
+          let lastError = '';
 
           for (let i = 0; i < pageEls.length; i++) {
             try {
@@ -3571,6 +3621,8 @@ export default function DocFormPage() {
                 allowTaint: true,
                 backgroundColor: '#ffffff',
                 logging: false,
+                windowWidth: 794,
+                windowHeight: 1123,
               });
               const dataUrl = canvas.toDataURL('image/png');
               const a = document.createElement('a');
@@ -3581,20 +3633,27 @@ export default function DocFormPage() {
               document.body.removeChild(a);
               successCount += 1;
             } catch (pageErr: unknown) {
-              logger.error(`导出第 ${i + 1} 页失败`, pageErr);
+              const msg = pageErr instanceof Error ? pageErr.message : String(pageErr);
+              logger.error(`导出第 ${i + 1} 页失败: ${msg}`, pageErr);
               failCount += 1;
+              lastError = msg;
             }
           }
 
-          if (successCount > 0) {
-            toast.success(`导出成功，共 ${successCount} 张图片${failCount > 0 ? `，${failCount} 张失败` : ''}`);
+          if (successCount === 0) {
+            toast.error(`导出失败：${lastError || '未知错误'}`);
+          } else if (failCount > 0) {
+            toast.success(
+              `导出成功 ${successCount} 张，失败 ${failCount} 张${lastError ? `：${lastError}` : ''}`,
+            );
           } else {
-            toast.error('导出图片失败，请稍后重试');
+            toast.success(`导出成功，共 ${successCount} 张图片`);
           }
         })
         .catch((err: unknown) => {
           logger.error('加载 html2canvas 失败', err);
-          toast.error('导出图片失败：缺少依赖');
+          const msg = err instanceof Error ? err.message : String(err);
+          toast.error(`导出失败：${msg || '缺少依赖'}`);
         })
         .finally(() => {
           cleanParents.forEach((el) => el.classList.remove('print-clean-mode'));

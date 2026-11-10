@@ -614,6 +614,14 @@ export default function ConsentCriticalPage() {
         </div>
       </div>
 
+      <div
+        className="consent-scroll-container"
+        style={{
+          maxHeight: 'calc(100vh - 240px)',
+          overflowY: 'auto',
+          padding: '16px 0',
+        }}
+      >
       <A4Stack ref={printContentRef}>
         {/* 页眉：院徽 + 中英文院名 + 文书标题 + 分隔线 */}
         <DocHeader
@@ -622,28 +630,29 @@ export default function ConsentCriticalPage() {
           showDivider
         />
 
-        {/* 患者信息栏（横线下方，两行横排左对齐） */}
+        {/* 患者信息栏（横排分散对齐） */}
         <div
           className="mb-4 consent-patient-info"
           style={{
             width: '100%',
-            fontSize: '12.5px',
+            fontSize: '14px',
             fontFamily: 'SimSun, 宋体, serif',
             color: '#000',
+            lineHeight: 1.9,
             textAlign: 'left',
           }}
         >
-          <div className="info-row" style={{ display: 'flex', justifyContent: 'flex-start', alignItems: 'center', width: '100%', lineHeight: '1.7', gap: '24px', flexWrap: 'wrap' }}>
-            <span className="info-item" style={{ whiteSpace: 'nowrap' }}>姓名：{form.patientName || EMPTY_UNDERLINE}</span>
-            <span className="info-item" style={{ whiteSpace: 'nowrap' }}>性别：{form.patientGender || EMPTY_UNDERLINE}</span>
-            <span className="info-item" style={{ whiteSpace: 'nowrap' }}>年龄：{form.patientAge ? `${form.patientAge}岁` : EMPTY_UNDERLINE}</span>
-            <span className="info-item" style={{ whiteSpace: 'nowrap' }}>科室：{form.department || EMPTY_UNDERLINE}</span>
-            <span className="info-item" style={{ whiteSpace: 'nowrap' }}>病区：{form.ward || EMPTY_UNDERLINE}</span>
-            <span className="info-item" style={{ whiteSpace: 'nowrap' }}>床号：{form.bedNo || EMPTY_UNDERLINE}</span>
+          <div className="info-row" style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '4px 16px', width: '100%', marginBottom: '2px' }}>
+            <span className="info-item" style={{ whiteSpace: 'nowrap' }}>姓名：{form.patientName || '—'}</span>
+            <span className="info-item" style={{ whiteSpace: 'nowrap' }}>性别：{form.patientGender || '—'}</span>
+            <span className="info-item" style={{ whiteSpace: 'nowrap' }}>年龄：{form.patientAge ? `${form.patientAge}岁` : '—'}</span>
+            <span className="info-item" style={{ whiteSpace: 'nowrap' }}>科室：{form.department || '—'}</span>
+            <span className="info-item" style={{ whiteSpace: 'nowrap' }}>病区：{form.ward || '—'}</span>
+            <span className="info-item" style={{ whiteSpace: 'nowrap' }}>床号：{form.bedNo || '—'}</span>
           </div>
-          <div className="info-row" style={{ display: 'flex', justifyContent: 'flex-start', alignItems: 'center', width: '100%', lineHeight: '1.7', gap: '24px', marginTop: '2px', flexWrap: 'wrap' }}>
-            <span className="info-item" style={{ whiteSpace: 'nowrap' }}>{getPatientNoLabel(form.patientNo)}：{form.patientNo || EMPTY_UNDERLINE}</span>
-            <span className="info-item" style={{ whiteSpace: 'nowrap' }}>诊断：{formatDiagnosisDisplay(form.diagnosis).split('\n')[0] || EMPTY_UNDERLINE}</span>
+          <div className="info-row" style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '4px 16px', width: '100%' }}>
+            <span className="info-item" style={{ whiteSpace: 'nowrap' }}>{getPatientNoLabel(form.patientNo)}：{form.patientNo || '—'}</span>
+            <span className="info-item" style={{ whiteSpace: 'nowrap' }}>诊断：{formatDiagnosisDisplay(form.diagnosis).split('\n')[0] || '—'}</span>
           </div>
         </div>
 
@@ -934,8 +943,23 @@ export default function ConsentCriticalPage() {
           </p>
         </div>
       </A4Stack>
+      </div>
 
       <style>{`
+        .consent-scroll-container .rich-editor-wrapper > .border-b.bg-white.flex-shrink-0 {
+          position: sticky !important;
+          top: 0;
+          z-index: 20;
+          background: #fff;
+        }
+        .consent-scroll-container .rich-editor-wrapper [contenteditable] p,
+        .consent-scroll-container .rich-editor-wrapper [contenteditable] div,
+        .consent-scroll-container .rich-editor-wrapper [contenteditable] span,
+        .consent-scroll-container .rich-editor-wrapper [contenteditable] li {
+          font-size: 14px !important;
+          line-height: 1.7 !important;
+          color: #000 !important;
+        }
         .consent-editable {
           cursor: text;
           transition: border-color 0.2s;

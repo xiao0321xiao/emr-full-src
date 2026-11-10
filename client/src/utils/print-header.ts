@@ -114,12 +114,8 @@ export const PRINT_HEADER_CSS = `
     color: #000;
     letter-spacing: 0.35em;
     line-height: 1.2;
-    text-align: justify;
-    text-align-last: justify;
-    text-justify: inter-character;
-    width: 100%;
-    min-width: 100%;
-    display: block;
+    width: auto;
+    display: inline-block;
     height: 43px;
     white-space: nowrap !important;
     flex-shrink: 0;
@@ -133,13 +129,17 @@ export const PRINT_HEADER_CSS = `
     letter-spacing: 0;
     line-height: 1.2;
     margin-top: 2px;
-    text-align: justify;
-    text-align-last: justify;
-    width: 100%;
-    display: block;
+    width: auto;
+    display: inline-block;
     height: 15px;
     white-space: nowrap !important;
     overflow: visible !important;
+    flex-shrink: 0;
+  }
+  .print-header-left {
+    display: flex;
+    align-items: center;
+    gap: 16px;
     flex-shrink: 0;
   }
   .print-header-right {
@@ -295,6 +295,60 @@ export function buildPrintHeaderHtml(opts: BuildPrintHeaderOptions): string {
   const finalCnLetterSpacing = cnLetterSpacing;
   const finalTitleLetterSpacing = titleLetterSpacing || STD_TITLE_LS;
 
+  /**
+   * 服务端近似计算：让英文院名宽度 ≈ 中文院名宽度
+   * （autoLsScript 在 DOM 就绪后会用真实测量值精确覆盖，这里只是首帧近似）
+   *
+   * 公式：
+   *   cnWidth = cnCharCount × cnFontSize + (cnCharCount - 1) × cnLsPx
+   *   enNativeWidth = enCharCount × enFontSize × 0.6 （英文平均字宽比约 0.6em）
+   *   letterSpacing = (cnWidth - enNativeWidth) / (enCharCount - 1)
+   *
+   * 约束：字距不超过 enMaxLsEm × enFontSize，避免字距过大显得松散
+   */
+  function calcEnLsApprox(
+    cnText: string,
+    enText: string,
+    cnSize: number,
+    enSize: number,
+    cnLsStr: string,
+    maxLsEm: number,
+  ): string {
+    const cnChars = cnText.replace(/\s/g, '').length;
+    const enChars = enText.replace(/\s/g, '').length;
+    if (cnChars <= 0 || enChars <= 1) return '0';
+
+    // 解析 cnLetterSpacing：支持 '0.35em' / '4px' / '0' 等格式
+    let cnLsPx = 0;
+    const emMatch = cnLsStr.match(/^([\d.]+)em$/);
+    const pxMatch = cnLsStr.match(/^([\d.]+)px$/);
+    if (emMatch) {
+      cnLsPx = parseFloat(emMatch[1]) * cnSize;
+    } else if (pxMatch) {
+      cnLsPx = parseFloat(pxMatch[1]);
+    }
+
+    const cnWidth = cnChars * cnSize + (cnChars - 1) * cnLsPx;
+    const enNativeWidth = enChars * enSize * 0.6;
+    const targetLs = (cnWidth - enNativeWidth) / (enChars - 1);
+
+    const maxLsPx = maxLsEm * enSize;
+    const finalLs = Math.max(-enSize * 0.2, Math.min(targetLs, maxLsPx));
+
+    return `${finalLs.toFixed(2)}px`;
+  }
+
+  const finalEnLetterSpacing = enLetterSpacing !== '0'
+    ? enLetterSpacing
+    : calcEnLsApprox(
+        hospitalName || '',
+        hospitalEn || '',
+        finalCnSize,
+        finalEnSize,
+        finalCnLetterSpacing,
+        enMaxLsEm,
+      );
+
   const cnHeight = Math.round(finalCnSize * 1.2);
   const enHeight = Math.round(finalEnSize * 1.25);
   // 院徽与中英两行整体垂直居中，不设顶部偏移
@@ -308,13 +362,45 @@ export function buildPrintHeaderHtml(opts: BuildPrintHeaderOptions): string {
     ? `<div class="print-header-divider" style="border-bottom-width: ${dividerWidth};"></div>`
     : '';
 
-  // 动态等宽脚本：测量 .print-title-en 与其上方的 .print-title 宽度，
-  // 英文宽→scaleX 压缩，英文窄→scaleX 拉伸，差≤2px视为一致。
+  // 动态等宽脚本：
+  // 1. 院名：测量 .hospital-cn 与 .hospital-en 宽度，英文用 letter-spacing 精确等宽
+  // 2. 标题：测量 .print-title 与 .print-title-en 宽度，英文用 scaleX 拉伸
   // 多触发源去重 + 双 rAF 确保布局稳定，兼容 iframe / 打印预览 / 导出场景。
-  // 院名中英文等宽已改用纯 CSS justify 实现，不再依赖 JS。
   const autoLsScript = autoLetterSpacing ? `<script>
 (function() {
   var scheduled = false;
+  function fitHospitalEn() {
+    var blocks = document.querySelectorAll('.hospital-block');
+    for (var i = 0; i < blocks.length; i++) {
+      var block = blocks[i];
+      var cn = block.querySelector('.hospital-cn');
+      var en = block.querySelector('.hospital-en');
+      if (!cn || !en) continue;
+      en.style.letterSpacing = '0';
+      en.style.fontSize = '';
+      var cnW = cn.getBoundingClientRect().width;
+      var enW = en.getBoundingClientRect().width;
+      if (enW <= 0 || cnW <= 0) continue;
+      var text = en.textContent || '';
+      var gapCount = text.replace(/\s/g, '').length - 1;
+      if (gapCount <= 0) continue;
+      var fontSize = parseFloat(window.getComputedStyle(en).fontSize) || 12;
+      // 英文用 letter-spacing 精确撑到与中文同宽
+      // 英文比中文窄 → 正字距撑开；英文比中文宽 → 负字距压缩
+      var targetLs = (cnW - enW) / gapCount;
+      // 压缩下限：-0.2em（再压会让字母叠在一起）
+      var minLs = -fontSize * 0.2;
+      if (targetLs < minLs) {
+        // 负字距到 -0.2em 仍压不下 → 缩小字号保证等宽
+        var maxCompress = enW + minLs * gapCount;
+        var scale = cnW / maxCompress;
+        en.style.fontSize = (fontSize * scale) + 'px';
+        en.style.letterSpacing = (minLs * scale) + 'px';
+      } else {
+        en.style.letterSpacing = targetLs + 'px';
+      }
+    }
+  }
   function fitTitleEn() {
     var rows = document.querySelectorAll('.print-title-row');
     for (var i = 0; i < rows.length; i++) {
@@ -335,6 +421,7 @@ export function buildPrintHeaderHtml(opts: BuildPrintHeaderOptions): string {
     }
   }
   function fitAll() {
+    fitHospitalEn();
     fitTitleEn();
   }
   function schedule() {
@@ -373,13 +460,18 @@ export function buildPrintHeaderHtml(opts: BuildPrintHeaderOptions): string {
 <\script>` : '';
 
 
+  const hasRight = !!rightContentHtml;
+  const leftBlockStyle = !hasRight ? 'margin:0 auto;' : '';
+
   return `
 <div class="print-header"${centered ? ' style="text-align:center;"' : ''}>
-  <div class="print-header-row"${centered ? ' style="justify-content:center;"' : ''}>
-    <img src="${emblemUrl}" class="print-emblem" alt="院徽" style="width:${finalEmblemSize}px;height:${finalEmblemSize}px;margin-top:${emblemMarginTop}px;object-fit:contain;overflow:visible;display:block;" />
-    <div class="hospital-block"${blockWidth > 0 ? ` style="width:${blockWidth}px;min-width:${blockWidth}px;"` : ''}>
-      <div class="hospital-cn" style="font-size:${finalCnSize}px;letter-spacing:${finalCnLetterSpacing};font-family:${cnFontFamily};height:${cnHeight}px;text-align:justify;text-align-last:justify;text-justify:inter-character;width:100%;${blockWidth > 0 ? `min-width:${blockWidth}px;` : ''}">${hospitalName}</div>
-      <div class="hospital-en" style="font-size:${finalEnSize}px;letter-spacing:${enLetterSpacing};font-family:${enFontFamily};font-style:normal;color:#000;margin-top:${cnEnGap}px;height:${enHeight}px;text-align:justify;text-align-last:justify;width:100%;${blockWidth > 0 ? `min-width:${blockWidth}px;` : ''}">${hospitalEn}</div>
+  <div class="print-header-row"${centered && !hasRight ? ' style="justify-content:center;"' : ''}>
+    <div class="print-header-left" style="${leftBlockStyle}">
+      <img src="${emblemUrl}" class="print-emblem" alt="院徽" style="width:${finalEmblemSize}px;height:${finalEmblemSize}px;margin-top:${emblemMarginTop}px;object-fit:contain;overflow:visible;display:block;" />
+      <div class="hospital-block" style="align-items:stretch;text-align:center;${blockWidth > 0 ? `width:${blockWidth}px;min-width:${blockWidth}px;` : ''}">
+        <div class="hospital-cn" style="font-size:${finalCnSize}px;letter-spacing:${finalCnLetterSpacing};font-family:${cnFontFamily};height:${cnHeight}px;line-height:1.2;text-align:center;">${hospitalName}</div>
+        <div class="hospital-en" style="font-size:${finalEnSize}px;letter-spacing:${finalEnLetterSpacing};font-family:${enFontFamily};font-style:normal;color:#000;margin-top:${cnEnGap}px;height:${enHeight}px;line-height:1.2;text-align:center;">${hospitalEn}</div>
+      </div>
     </div>
     ${rightContentHtml ? `<div class="print-header-right">${rightContentHtml}</div>` : ''}
   </div>

@@ -36,6 +36,7 @@ export function PagedA4Container({
   const headerRef = useRef<HTMLDivElement>(null);
   const [contentHeight, setContentHeight] = useState(0);
   const [headerHeight, setHeaderHeight] = useState(0);
+  const [isMeasuring, setIsMeasuring] = useState(true);
 
   const measure = useCallback(() => {
     if (contentRef.current) {
@@ -46,53 +47,44 @@ export function PagedA4Container({
     }
   }, []);
 
-  // 初始测量 + 内容变化时重测
+  // 内容变化时重新挂载测量节点
   useEffect(() => {
-    // 先用 rAF 确保布局完成
+    setIsMeasuring(true);
+  }, [children]);
+
+  // 测量阶段：rAF + 兜底定时器，测完后卸载测量节点
+  useEffect(() => {
+    if (!isMeasuring) return;
+
     let rafId = 0;
-    const runMeasure = (): void => {
+    let timer: number | undefined;
+    let finished = false;
+
+    const finishMeasure = (): void => {
+      if (finished) return;
+      finished = true;
       measure();
+      setIsMeasuring(false);
     };
-    rafId = requestAnimationFrame(runMeasure);
+
+    rafId = requestAnimationFrame(finishMeasure);
     // 兜底：字体/图片加载可能延后
-    const timer = setTimeout(measure, 200);
+    timer = window.setTimeout(finishMeasure, 200);
+
     return () => {
       cancelAnimationFrame(rafId);
-      clearTimeout(timer);
+      if (timer) clearTimeout(timer);
     };
-  }, [measure, children]);
+  }, [isMeasuring, measure]);
 
-  // ResizeObserver：内容尺寸变化（字体加载、图片加载、动态内容）时重新测量
+  // 窗口 resize 时重新测量（先挂载测量节点）
   useEffect(() => {
-    if (typeof ResizeObserver === 'undefined') return;
-
-    let ro: ResizeObserver | null = null;
-    let retryTimer: number | undefined;
-
-    const tryObserve = (): void => {
-      const el = contentRef.current;
-      if (!el) {
-        retryTimer = window.setTimeout(tryObserve, 50);
-        return;
-      }
-      ro = new ResizeObserver(() => {
-        measure();
-      });
-      ro.observe(el);
+    const handleResize = (): void => {
+      setIsMeasuring(true);
     };
-
-    tryObserve();
-    return () => {
-      if (retryTimer) clearTimeout(retryTimer);
-      if (ro) ro.disconnect();
-    };
-  }, [measure]);
-
-  // 窗口 resize 也重测
-  useEffect(() => {
-    window.addEventListener('resize', measure);
-    return () => window.removeEventListener('resize', measure);
-  }, [measure]);
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
 
   const hasHeader = !!pageHeader;
   const effectiveHeaderFirstOnly = hasHeader && headerFirstPageOnly;
@@ -211,7 +203,7 @@ export function PagedA4Container({
   if (bareMode) {
     return (
       <div className={className} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '24px' }}>
-        {measureNodes}
+        {isMeasuring && measureNodes}
         {papers}
       </div>
     );
@@ -219,7 +211,7 @@ export function PagedA4Container({
 
   return (
     <div className={`a4-canvas ${className}`} style={{ gap: '24px' }}>
-      {measureNodes}
+      {isMeasuring && measureNodes}
       {papers}
     </div>
   );
