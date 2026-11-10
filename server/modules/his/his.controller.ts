@@ -1014,6 +1014,54 @@ class CreateSurgeryRequestDto implements CreateHisSurgeryRequestRequest {
 
   @IsString()
   @IsOptional()
+  @MaxLength(200)
+  surgerySite?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(100)
+  surgeryPosition?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
+  incisionType?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(10)
+  needIcu?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(10)
+  bloodPreparation?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(100)
+  bloodAmount?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(10)
+  skinTest?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(10)
+  isDaySurgery?: string;
+
+  @IsString()
+  @IsOptional()
+  patientCondition?: string;
+
+  @IsString()
+  @IsOptional()
+  surgeryPurpose?: string;
+
+  @IsString()
+  @IsOptional()
   @MaxLength(50)
   anesthesiaType?: string;
 
@@ -1089,6 +1137,54 @@ class UpdateSurgeryRequestDto implements UpdateHisSurgeryRequestRequest {
   @IsOptional()
   @IsIn(['elective', 'emergency'])
   surgeryType?: 'elective' | 'emergency';
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(200)
+  surgerySite?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(100)
+  surgeryPosition?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
+  incisionType?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(10)
+  needIcu?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(10)
+  bloodPreparation?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(100)
+  bloodAmount?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(10)
+  skinTest?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(10)
+  isDaySurgery?: string;
+
+  @IsString()
+  @IsOptional()
+  patientCondition?: string;
+
+  @IsString()
+  @IsOptional()
+  surgeryPurpose?: string;
 
   @IsString()
   @IsOptional()
