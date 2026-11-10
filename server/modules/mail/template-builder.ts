@@ -3,30 +3,26 @@
  * 所有模板共用同一套骨架，只有三处替换：标题、正文一句、字段表
  */
 
-const HOSPITAL_NAME_CN = '乃龙国第一人民医院';
-const HOSPITAL_NAME_EN = 'NAILONGGUO FIRST PEOPLE\'S HOSPITAL';
+import * as fs from 'fs';
+import * as path from 'path';
 
-// 内联 SVG 院徽（医疗十字风格），base64
-const EMBLEM_SVG = `
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="64" height="64">
-  <defs>
-    <linearGradient id="g" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" style="stop-color:#2b6cb0;stop-opacity:1" />
-      <stop offset="100%" style="stop-color:#2c5282;stop-opacity:1" />
-    </linearGradient>
-  </defs>
-  <circle cx="60" cy="60" r="56" fill="url(#g)" stroke="#ffffff" stroke-width="3"/>
-  <path d="M60 28 L60 92 M28 60 L92 60" stroke="#ffffff" stroke-width="10" stroke-linecap="round"/>
-  <text x="60" y="108" text-anchor="middle" font-family="serif" font-size="12" fill="#2b6cb0" font-weight="bold">+</text>
-</svg>
-`.trim();
+const HOSPITAL_NAME_CN = '奶龙国第一人民医院';
+const HOSPITAL_NAME_EN = "NAILONGGUO FIRST PEOPLE'S HOSPITAL";
 
-function svgToDataUri(svg: string): string {
-  const base64 = Buffer.from(svg, 'utf-8').toString('base64');
-  return `data:image/svg+xml;base64,${base64}`;
+let emblemDataUri: string | null = null;
+
+function loadEmblemDataUri(): string {
+  if (emblemDataUri) return emblemDataUri;
+  try {
+    const emblemPath = path.join(__dirname, '../../assets/hospital/hospital-emblem.webp');
+    const buffer = fs.readFileSync(emblemPath);
+    const base64 = buffer.toString('base64');
+    emblemDataUri = `data:image/webp;base64,${base64}`;
+  } catch {
+    emblemDataUri = '';
+  }
+  return emblemDataUri;
 }
-
-const EMBLEM_DATA_URI = svgToDataUri(EMBLEM_SVG);
 
 export interface TemplateField {
   label: string;
@@ -53,6 +49,11 @@ export interface BuildTemplateParams {
  */
 export function buildEmailTemplateHtml(params: BuildTemplateParams): string {
   const { title, patientName, docName, fields, viewUrl, sendTime } = params;
+
+  const emblemUri = loadEmblemDataUri();
+  const emblemHtml = emblemUri
+    ? `<img src="${emblemUri}" alt="院徽" style="width: 56px; height: 56px; vertical-align: middle; margin-right: 12px; object-fit: contain;" />`
+    : '';
 
   const fieldRows = fields.map((f: TemplateField) => `
     <tr>
@@ -89,13 +90,15 @@ export function buildEmailTemplateHtml(params: BuildTemplateParams): string {
           <!-- 院徽 + 院名 -->
           <tr>
             <td style="padding: 28px 30px 16px 30px; text-align: center; border-bottom: 1px solid #e2e8f0;">
-              <img src="${EMBLEM_DATA_URI}" alt="院徽" style="width: 56px; height: 56px; vertical-align: middle; margin-right: 12px;" />
-              <div style="display: inline-block; vertical-align: middle; text-align: left;">
-                <div style="font-size: 20px; font-weight: bold; color: #2b6cb0; letter-spacing: 2px;">
-                  ${HOSPITAL_NAME_CN}
-                </div>
-                <div style="font-size: 11px; color: #718096; letter-spacing: 1px; margin-top: 2px; font-family: 'Times New Roman', serif;">
-                  ${HOSPITAL_NAME_EN}
+              <div style="text-align: center;">
+                ${emblemHtml}
+                <div style="margin-top: 8px;">
+                  <div style="font-size: 22px; font-weight: bold; color: #2b6cb0; letter-spacing: 3px;">
+                    ${HOSPITAL_NAME_CN}
+                  </div>
+                  <div style="font-size: 12px; color: #718096; letter-spacing: 1.5px; margin-top: 4px; font-family: 'Times New Roman', serif;">
+                    ${HOSPITAL_NAME_EN}
+                  </div>
                 </div>
               </div>
             </td>
