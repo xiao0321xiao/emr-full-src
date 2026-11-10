@@ -578,6 +578,14 @@ export default function ConsentInvoluntaryPage() {
         </div>
       </div>
 
+      <div
+        className="consent-scroll-container"
+        style={{
+          maxHeight: 'calc(100vh - 240px)',
+          overflowY: 'auto',
+          padding: '16px 0',
+        }}
+      >
       <A4Stack ref={printContentRef}>
         {/* 页眉：院徽 + 中英文院名 + 文书标题 + 分隔线 */}
         <DocHeader
@@ -586,26 +594,27 @@ export default function ConsentInvoluntaryPage() {
           showDivider
         />
 
-        {/* 患者信息栏（显示态，两行横排分散对齐，与打印态一致） */}
+        {/* 患者信息栏（横排分散对齐） */}
         <div
           className="mb-4"
           style={{
             width: '100%',
-            fontSize: '12.5px',
+            fontSize: '14px',
             fontFamily: 'SimSun, 宋体, serif',
             color: '#000',
+            lineHeight: 1.9,
           }}
         >
-          <div style={{ display: 'flex', justifyContent: 'flex-start', alignItems: 'center', width: '100%', lineHeight: '1.7', gap: '24px', flexWrap: 'wrap' }}>
-            <span style={{ whiteSpace: 'nowrap' }}>姓名：{patientName || '________'}</span>
-            <span style={{ whiteSpace: 'nowrap' }}>性别：{patientGender || '________'}</span>
-            <span style={{ whiteSpace: 'nowrap' }}>年龄：{patientAge ? `${patientAge}岁` : '________'}</span>
-            <span style={{ whiteSpace: 'nowrap' }}>科室：{department || '________'}</span>
-            <span style={{ whiteSpace: 'nowrap' }}>床号：{bedNo || '________'}</span>
+          <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '4px 16px', width: '100%', marginBottom: '2px' }}>
+            <span style={{ whiteSpace: 'nowrap' }}>姓名：{patientName || '—'}</span>
+            <span style={{ whiteSpace: 'nowrap' }}>性别：{patientGender || '—'}</span>
+            <span style={{ whiteSpace: 'nowrap' }}>年龄：{patientAge ? `${patientAge}岁` : '—'}</span>
+            <span style={{ whiteSpace: 'nowrap' }}>科室：{department || '—'}</span>
+            <span style={{ whiteSpace: 'nowrap' }}>床号：{bedNo || '—'}</span>
           </div>
-          <div style={{ display: 'flex', justifyContent: 'flex-start', alignItems: 'center', width: '100%', lineHeight: '1.7', gap: '24px', marginTop: '2px', flexWrap: 'wrap' }}>
-            <span style={{ whiteSpace: 'nowrap' }}>{getPatientNoLabel(patientNo)}：{patientNo || '________'}</span>
-            <span style={{ whiteSpace: 'nowrap' }}>诊断：{diagnosisText || '________'}</span>
+          <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '4px 16px', width: '100%' }}>
+            <span style={{ whiteSpace: 'nowrap' }}>{getPatientNoLabel(patientNo)}：{patientNo || '—'}</span>
+            <span style={{ whiteSpace: 'nowrap' }}>诊断：{diagnosisText || '—'}</span>
           </div>
         </div>
 
@@ -881,6 +890,24 @@ export default function ConsentInvoluntaryPage() {
                </div>
         </div>
       </A4Stack>
+      </div>
+
+      <style>{`
+        .consent-scroll-container .rich-editor-wrapper > .border-b.bg-white.flex-shrink-0 {
+          position: sticky !important;
+          top: 0;
+          z-index: 20;
+          background: #fff;
+        }
+        .consent-scroll-container .rich-editor-wrapper [contenteditable] p,
+        .consent-scroll-container .rich-editor-wrapper [contenteditable] div,
+        .consent-scroll-container .rich-editor-wrapper [contenteditable] span,
+        .consent-scroll-container .rich-editor-wrapper [contenteditable] li {
+          font-size: 14px !important;
+          line-height: 1.7 !important;
+          color: #000 !important;
+        }
+      `}</style>
 
     </div>
   );

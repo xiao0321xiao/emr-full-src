@@ -24,6 +24,18 @@ const formatDate = (dateStr?: string): string => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
+const formatDateTime = (dateStr?: string): string => {
+  if (!dateStr) return '';
+  const d = new Date(dateStr);
+  if (isNaN(d.getTime())) return dateStr;
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  const h = String(d.getHours()).padStart(2, '0');
+  const min = String(d.getMinutes()).padStart(2, '0');
+  return `${y}-${m}-${day} ${h}:${min}`;
+};
+
 const conditionLabel = (condition?: string): string => {
   if (condition === 'urgent') return '紧急';
   return '普通';
@@ -172,7 +184,7 @@ export function buildHospitalCertHtml(
   const appointmentWard = cert.appointmentWard
     ? `${cert.appointmentWard}${cert.appointmentBed ? ` ${cert.appointmentBed}床` : ''}`
     : '';
-  const outpatientDate = formatDate(cert.outpatientDate);
+  const outpatientDate = formatDateTime(cert.outpatientDate) || formatDateTime(cert.createdAt) || formatDateTime(cert.updatedAt);
   const condition = conditionLabel(cert.condition);
   const isDaycare = cert.isDaycare ? '是' : '否';
   const depositAmount = cert.depositAmount != null ? String(cert.depositAmount) : '';
@@ -198,9 +210,9 @@ export function buildHospitalCertHtml(
     ? `<img src="${stampUrl}" alt="医院业务专用章" style="position:absolute;right:18mm;bottom:32mm;width:42mm;height:42mm;z-index:0;opacity:0.85;pointer-events:none;object-fit:contain;transform:rotate(45deg);transform-origin:center center;" />`
     : '';
 
-  // ===== 住院证自定义页眉（与模板1:1对齐） =====
-  // 结构：院徽 + 中英文院名（并排居中） → 通栏横线 → 「住院证」标题（居中大字，字距很宽）→ 标题右侧登记号
-  // 注意：住院证页眉与其他文书不同，标题在分隔线下方独立一行，因此不使用通用 buildPrintHeaderHtml
+  // ===== 住院证自定义页眉 =====
+  // 结构：院徽 + 中英文院名（并排居中，两行等宽） → 「住院证」标题（居中，院名正下方） + 登记号（右上） → 通栏横线
+  // 注意：住院证页眉与其他文书不同，标题在分隔线上方、院名正下方，因此不使用通用 buildPrintHeaderHtml
   const CN_NAME_FONT = `"SimHei", "微软雅黑", "黑体", sans-serif`;
   const EN_NAME_FONT = `"Times New Roman", Times, serif`;
   const TITLE_FONT = `"SimHei", "微软雅黑", "黑体", sans-serif`;
@@ -210,41 +222,46 @@ export function buildHospitalCertHtml(
   const EMBLEM_SIZE = 72;      // 院徽直径
   const CN_FONT_SIZE = 36;
   const EN_FONT_SIZE = 14;
-  const TITLE_FONT_SIZE = 32;
+  const TITLE_FONT_SIZE = 26;
+
+  // 英文院名 letter-spacing 计算：使英文行与中文院名（经 justify 后）视觉等宽
+  // 中文 12 字 × 36px × (1 + 0.3 字距) ≈ 英文在 14px 下需要约 6px 字距来拉宽
+  const EN_LETTER_SPACING = '4.5px';
 
   const headerHtml = `
     <!-- 页眉：院徽 + 中英文院名，整体水平居中 -->
-    <div style="display:flex;align-items:center;justify-content:center;gap:16px;margin-bottom:6px;">
+    <div style="display:flex;align-items:center;justify-content:center;gap:16px;margin-bottom:8px;">
       <img src="${emblemUrl}" alt="院徽" style="width:${EMBLEM_SIZE}px;height:${EMBLEM_SIZE}px;object-fit:contain;display:block;border-radius:50%;background:transparent;" />
-      <div style="width:${HEADER_BLOCK_W}px;min-width:${HEADER_BLOCK_W}px;display:flex;flex-direction:column;justify-content:center;">
+      <div style="width:${HEADER_BLOCK_W}px;min-width:${HEADER_BLOCK_W}px;display:flex;flex-direction:column;justify-content:center;align-items:center;">
         <div style="font-family:${CN_NAME_FONT};font-size:${CN_FONT_SIZE}px;font-weight:bold;letter-spacing:${CN_LS};color:#000;line-height:1.2;text-align:justify;text-align-last:justify;text-justify:inter-character;width:100%;white-space:nowrap;">
           ${HOSPITAL_CN_NAME}
         </div>
-        <div style="font-family:${EN_NAME_FONT};font-size:${EN_FONT_SIZE}px;color:#000;line-height:1.2;margin-top:3px;text-align:justify;text-align-last:justify;width:100%;white-space:nowrap;font-style:normal;">
+        <div style="font-family:${EN_NAME_FONT};font-size:${EN_FONT_SIZE}px;letter-spacing:${EN_LETTER_SPACING};color:#000;line-height:1.2;margin-top:3px;text-align:center;width:100%;white-space:nowrap;font-style:normal;">
           ${HOSPITAL_EN_NAME}
         </div>
       </div>
     </div>
-    <!-- 通栏横线 -->
-    <div style="border-bottom:1px solid #000;margin-bottom:14px;"></div>
-    <!-- 标题行：住院证（居中，字距很宽） + 登记号（右侧） -->
-    <div style="position:relative;width:100%;margin-bottom:16px;">
+    <!-- 标题 + 登记号行：住院证居中，登记号右对齐（均在横线上方） -->
+    <div style="position:relative;width:100%;margin-top:6px;margin-bottom:10px;">
       <div style="font-family:${TITLE_FONT};font-size:${TITLE_FONT_SIZE}px;font-weight:bold;letter-spacing:${TITLE_LS};color:#000;line-height:1.3;text-align:center;padding-left:${TITLE_LS};">
         住院证
       </div>
-      <div style="position:absolute;right:0;top:50%;transform:translateY(-50%);font-family:${VALUE_FONT};font-size:13px;color:#000;white-space:nowrap;">
+      <div style="position:absolute;right:0;bottom:2px;font-family:${VALUE_FONT};font-size:13px;color:#000;white-space:nowrap;">
         登记号：${registrationNo}
       </div>
     </div>
+    <!-- 通栏横线 -->
+    <div style="border-bottom:1px solid #000;margin-bottom:14px;"></div>
   `;
 
-  // 字段行工具函数
+  // 字段行工具函数：标签左、值右，分散对齐，无下划线
   const fieldRow = (label: string, valueHtml: string, extraLabelStyle = ''): string => `
-    <div style="display:flex;align-items:baseline;">
-      <span style="font-family:${LABEL_FONT};white-space:nowrap;flex-shrink:0;${extraLabelStyle}">${label}</span>
-      <span style="font-family:${VALUE_FONT};flex:1;min-width:0;border-bottom:1px solid #000;padding:0 2px 1px;text-align:left;line-height:${LINE_HEIGHT};">${valueHtml}</span>
+    <div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px;">
+      <span style="font-family:${LABEL_FONT};white-space:nowrap;flex-shrink:0;color:#000;${extraLabelStyle}">${label}</span>
+      <span style="font-family:${VALUE_FONT};flex:1 1 auto;min-width:0;text-align:right;line-height:${LINE_HEIGHT};color:#000;word-break:break-all;">${valueHtml}</span>
     </div>
   `;
+  const emptyDash = '<span style="color:#000;font-family:' + VALUE_FONT + ';">—</span>';
 
   return `
 <style>
@@ -260,14 +277,14 @@ export function buildHospitalCertHtml(
   box-sizing: border-box;
 }
 .hospital-cert-page * { box-sizing: border-box; }
-.hospital-cert-page .cert-body { font-size: ${FONT_SIZE}px; line-height: ${LINE_HEIGHT}; color: ${COLOR}; min-height: 100%; display: block; }
-.hospital-cert-page .cert-field-row { display: flex; align-items: baseline; margin: 4px 0; }
+.hospital-cert-page .cert-body { font-size: ${FONT_SIZE}px; line-height: ${LINE_HEIGHT}; color: #000; min-height: 100%; display: block; }
+.hospital-cert-page .cert-field-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 4px 0; }
 .hospital-cert-page .cert-label { font-family: ${LABEL_FONT}; white-space: nowrap; flex-shrink: 0; color: #000; }
-.hospital-cert-page .cert-value { font-family: ${VALUE_FONT}; flex: 1; min-width: 0; border-bottom: 1px solid #000; padding: 0 2px 1px; line-height: ${LINE_HEIGHT}; color: #000; word-break: break-all; }
-.hospital-cert-page .cert-value-blank { border-bottom: 1px solid #000; }
-.hospital-cert-page .cert-deposit-input { display: inline-block; width: 120px; text-align: center; border-bottom: 1px solid #000; padding-bottom: 1px; line-height: ${LINE_HEIGHT}; font-family: ${VALUE_FONT}; vertical-align: baseline; color: #000; }
-.hospital-cert-page .cert-diagnosis { font-family: ${VALUE_FONT}; line-height: ${LINE_HEIGHT}; white-space: pre-wrap; word-break: normal; overflow-wrap: normal; color: #000; padding-bottom: 2px; border-bottom: 1px solid #000; min-height: ${FONT_SIZE * LINE_HEIGHT * 2}px; }
-.hospital-cert-page .cert-signature-block { margin-top: 60px; display: flex; justify-content: flex-end; align-items: flex-end; }
+.hospital-cert-page .cert-value { font-family: ${VALUE_FONT}; flex: 1 1 auto; min-width: 0; line-height: ${LINE_HEIGHT}; color: #000; word-break: break-all; text-align: right; }
+.hospital-cert-page .cert-value-blank { color: #000; }
+.hospital-cert-page .cert-deposit-input { display: inline-block; width: 120px; text-align: right; line-height: ${LINE_HEIGHT}; font-family: ${VALUE_FONT}; vertical-align: baseline; color: #000; }
+.hospital-cert-page .cert-diagnosis { font-family: ${VALUE_FONT}; line-height: ${LINE_HEIGHT}; white-space: pre-wrap; word-break: normal; overflow-wrap: normal; color: #000; min-height: ${FONT_SIZE * LINE_HEIGHT * 2}px; text-align: right; }
+.hospital-cert-page .cert-signature-block { margin-top: 60px; margin-bottom: 40px; display: flex; justify-content: flex-end; align-items: flex-end; }
 .hospital-cert-page .cert-signature-label { font-family: ${LABEL_FONT}; white-space: nowrap; flex-shrink: 0; padding-bottom: 2px; color: #000; }
 .hospital-cert-page .cert-signature-line { position: relative; width: 180px; }
 .hospital-cert-page .cert-signature-content { height: 44px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 2px; }
@@ -283,88 +300,90 @@ export function buildHospitalCertHtml(
   <!-- 正文字段区 -->
   <div class="cert-body" style="min-height:100%;display:block;font-size:${FONT_SIZE}px;line-height:${LINE_HEIGHT};color:#000;">
 
-    <!-- 第1行：姓名 / 性别 / 年龄（三列均分） -->
+    <!-- 第1行：姓名 / 性别 / 年龄（三列均分，分散对齐） -->
     <div style="display:flex;align-items:baseline;gap:24px;">
-      <div class="cert-field-row" style="flex:1;min-width:0;display:flex;align-items:baseline;margin:4px 0;">
+      <div class="cert-field-row" style="flex:1;min-width:0;display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:4px 0;">
         <span class="cert-label" style="font-family:${LABEL_FONT};white-space:nowrap;flex-shrink:0;color:#000;">姓名：</span>
-        <span class="cert-value" style="font-family:${VALUE_FONT};flex:1;min-width:0;border-bottom:1px solid #000;padding:0 2px 1px;line-height:${LINE_HEIGHT};color:#000;word-break:break-all;">${patientName || '&nbsp;'}</span>
+        <span class="cert-value" style="font-family:${VALUE_FONT};flex:1 1 auto;min-width:0;line-height:${LINE_HEIGHT};color:#000;word-break:break-all;text-align:right;">${patientName || emptyDash}</span>
       </div>
-      <div class="cert-field-row" style="flex:1;min-width:0;display:flex;align-items:baseline;margin:4px 0;">
+      <div class="cert-field-row" style="flex:1;min-width:0;display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:4px 0;">
         <span class="cert-label" style="font-family:${LABEL_FONT};white-space:nowrap;flex-shrink:0;color:#000;">性别：</span>
-        <span class="cert-value" style="font-family:${VALUE_FONT};flex:1;min-width:0;border-bottom:1px solid #000;padding:0 2px 1px;line-height:${LINE_HEIGHT};color:#000;word-break:break-all;">${patientGender || '&nbsp;'}</span>
+        <span class="cert-value" style="font-family:${VALUE_FONT};flex:1 1 auto;min-width:0;line-height:${LINE_HEIGHT};color:#000;word-break:break-all;text-align:right;">${patientGender || emptyDash}</span>
       </div>
-      <div class="cert-field-row" style="flex:1;min-width:0;display:flex;align-items:baseline;margin:4px 0;">
+      <div class="cert-field-row" style="flex:1;min-width:0;display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:4px 0;">
         <span class="cert-label" style="font-family:${LABEL_FONT};white-space:nowrap;flex-shrink:0;color:#000;">年龄：</span>
-        <span class="cert-value" style="font-family:${VALUE_FONT};flex:1;min-width:0;border-bottom:1px solid #000;padding:0 2px 1px;line-height:${LINE_HEIGHT};color:#000;word-break:break-all;">${patientAge || '&nbsp;'}</span>
+        <span class="cert-value" style="font-family:${VALUE_FONT};flex:1 1 auto;min-width:0;line-height:${LINE_HEIGHT};color:#000;word-break:break-all;text-align:right;">${patientAge || emptyDash}</span>
       </div>
     </div>
 
     <!-- 第2行：联系电话（整行） -->
-    ${fieldRow('联系电话：', contactPhone || '&nbsp;')}
+    ${fieldRow('联系电话：', contactPhone || emptyDash)}
 
     <!-- 第3行：联系人 / 联系人电话（两列） -->
     <div style="display:flex;align-items:baseline;gap:24px;">
-      <div class="cert-field-row" style="flex:1;min-width:0;display:flex;align-items:baseline;margin:4px 0;">
+      <div class="cert-field-row" style="flex:1;min-width:0;display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:4px 0;">
         <span class="cert-label" style="font-family:${LABEL_FONT};white-space:nowrap;flex-shrink:0;color:#000;">联系人：</span>
-        <span class="cert-value" style="font-family:${VALUE_FONT};flex:1;min-width:0;border-bottom:1px solid #000;padding:0 2px 1px;line-height:${LINE_HEIGHT};color:#000;word-break:break-all;">${contactPerson || '&nbsp;'}</span>
+        <span class="cert-value" style="font-family:${VALUE_FONT};flex:1 1 auto;min-width:0;line-height:${LINE_HEIGHT};color:#000;word-break:break-all;text-align:right;">${contactPerson || emptyDash}</span>
       </div>
-      <div class="cert-field-row" style="flex:1;min-width:0;display:flex;align-items:baseline;margin:4px 0;">
+      <div class="cert-field-row" style="flex:1;min-width:0;display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:4px 0;">
         <span class="cert-label" style="font-family:${LABEL_FONT};white-space:nowrap;flex-shrink:0;color:#000;">联系人电话：</span>
-        <span class="cert-value" style="font-family:${VALUE_FONT};flex:1;min-width:0;border-bottom:1px solid #000;padding:0 2px 1px;line-height:${LINE_HEIGHT};color:#000;word-break:break-all;">${contactPersonPhone || '&nbsp;'}</span>
+        <span class="cert-value" style="font-family:${VALUE_FONT};flex:1 1 auto;min-width:0;line-height:${LINE_HEIGHT};color:#000;word-break:break-all;text-align:right;">${contactPersonPhone || emptyDash}</span>
       </div>
     </div>
 
     <!-- 第4行：初步诊断（多行文本） -->
-    <div style="display:flex;align-items:flex-start;margin:4px 0;">
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin:4px 0;">
       <span class="cert-label" style="align-self:flex-start;padding-top:2px;font-family:${LABEL_FONT};white-space:nowrap;flex-shrink:0;color:#000;">初步诊断：</span>
-      <div style="flex:1;min-width:0;margin-left:0;">
-        <div class="cert-diagnosis" style="font-family:${VALUE_FONT};line-height:${LINE_HEIGHT};white-space:pre-wrap;word-break:normal;overflow-wrap:normal;color:#000;padding-bottom:2px;border-bottom:1px solid #000;min-height:${FONT_SIZE * LINE_HEIGHT * 2}px;">${diagnosisHtml}</div>
+      <div style="flex:1;min-width:0;margin-left:0;text-align:right;">
+        <div class="cert-diagnosis" style="font-family:${VALUE_FONT};line-height:${LINE_HEIGHT};white-space:pre-wrap;word-break:normal;overflow-wrap:normal;color:#000;min-height:${FONT_SIZE * LINE_HEIGHT * 2}px;text-align:right;">${diagnosis || emptyDash}</div>
       </div>
     </div>
 
     <!-- 第5行：预约科室 -->
-    ${fieldRow('预约科室：', appointmentDepartment || '&nbsp;')}
+    ${fieldRow('预约科室：', appointmentDepartment || emptyDash)}
 
     <!-- 第6行：预约病区 -->
-    ${fieldRow('预约病区：', appointmentWard || '&nbsp;')}
+    ${fieldRow('预约病区：', appointmentWard || emptyDash)}
 
     <!-- 第7行：门诊日期 / 病情 / 是否日间 -->
     <div style="display:flex;align-items:baseline;gap:24px;">
-      <div class="cert-field-row" style="flex:1;min-width:0;display:flex;align-items:baseline;margin:4px 0;">
+      <div class="cert-field-row" style="flex:1;min-width:0;display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:4px 0;">
         <span class="cert-label" style="font-family:${LABEL_FONT};white-space:nowrap;flex-shrink:0;color:#000;">门诊日期：</span>
-        <span class="cert-value" style="font-family:${VALUE_FONT};flex:1;min-width:0;border-bottom:1px solid #000;padding:0 2px 1px;line-height:${LINE_HEIGHT};color:#000;word-break:break-all;">${outpatientDate || '&nbsp;'}</span>
+        <span class="cert-value" style="font-family:${VALUE_FONT};flex:1 1 auto;min-width:0;line-height:${LINE_HEIGHT};color:#000;word-break:break-all;text-align:right;">${outpatientDate || emptyDash}</span>
       </div>
-      <div class="cert-field-row" style="flex:1;min-width:0;display:flex;align-items:baseline;margin:4px 0;">
+      <div class="cert-field-row" style="flex:1;min-width:0;display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:4px 0;">
         <span class="cert-label" style="font-family:${LABEL_FONT};white-space:nowrap;flex-shrink:0;color:#000;">病情：</span>
-        <span class="cert-value" style="font-family:${VALUE_FONT};flex:1;min-width:0;border-bottom:1px solid #000;padding:0 2px 1px;line-height:${LINE_HEIGHT};color:#000;word-break:break-all;">${condition || '&nbsp;'}</span>
+        <span class="cert-value" style="font-family:${VALUE_FONT};flex:1 1 auto;min-width:0;line-height:${LINE_HEIGHT};color:#000;word-break:break-all;text-align:right;">${condition || emptyDash}</span>
       </div>
-      <div class="cert-field-row" style="flex:1;min-width:0;display:flex;align-items:baseline;margin:4px 0;">
+      <div class="cert-field-row" style="flex:1;min-width:0;display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:4px 0;">
         <span class="cert-label" style="font-family:${LABEL_FONT};white-space:nowrap;flex-shrink:0;color:#000;">是否日间：</span>
-        <span class="cert-value" style="font-family:${VALUE_FONT};flex:1;min-width:0;border-bottom:1px solid #000;padding:0 2px 1px;line-height:${LINE_HEIGHT};color:#000;word-break:break-all;">${isDaycare || '&nbsp;'}</span>
+        <span class="cert-value" style="font-family:${VALUE_FONT};flex:1 1 auto;min-width:0;line-height:${LINE_HEIGHT};color:#000;word-break:break-all;text-align:right;">${isDaycare || emptyDash}</span>
       </div>
     </div>
 
-    <!-- 第8行：住院押金（数字下划线输入框风格） -->
-    <div style="display:flex;align-items:baseline;margin:4px 0;">
+    <!-- 第8行：住院押金 -->
+    <div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:4px 0;">
       <span class="cert-label" style="font-family:${LABEL_FONT};white-space:nowrap;flex-shrink:0;color:#000;">住院押金：</span>
-      <span class="cert-deposit-input" style="display:inline-block;width:120px;text-align:center;border-bottom:1px solid #000;padding-bottom:1px;line-height:${LINE_HEIGHT};font-family:${VALUE_FONT};vertical-align:baseline;color:#000;">${depositAmount != null && depositAmount !== '' ? depositAmount : '&nbsp;'}</span>
-      <span style="margin-left:6px;white-space:nowrap;font-family:${VALUE_FONT};color:#000;">元</span>
+      <span style="display:flex;align-items:baseline;gap:6px;">
+        <span class="cert-deposit-input" style="display:inline-block;min-width:120px;text-align:right;line-height:${LINE_HEIGHT};font-family:${VALUE_FONT};vertical-align:baseline;color:#000;">${depositAmount != null && depositAmount !== '' ? depositAmount : '—'}</span>
+        <span style="white-space:nowrap;font-family:${VALUE_FONT};color:#000;">元</span>
+      </span>
     </div>
 
     <!-- 第9行：申请科室 / 开证医师 -->
     <div style="display:flex;align-items:baseline;gap:24px;">
-      <div class="cert-field-row" style="flex:1;min-width:0;display:flex;align-items:baseline;margin:4px 0;">
+      <div class="cert-field-row" style="flex:1;min-width:0;display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:4px 0;">
         <span class="cert-label" style="font-family:${LABEL_FONT};white-space:nowrap;flex-shrink:0;color:#000;">申请科室：</span>
-        <span class="cert-value" style="font-family:${VALUE_FONT};flex:1;min-width:0;border-bottom:1px solid #000;padding:0 2px 1px;line-height:${LINE_HEIGHT};color:#000;word-break:break-all;">${applyDepartment || '&nbsp;'}</span>
+        <span class="cert-value" style="font-family:${VALUE_FONT};flex:1 1 auto;min-width:0;line-height:${LINE_HEIGHT};color:#000;word-break:break-all;text-align:right;">${applyDepartment || emptyDash}</span>
       </div>
-      <div class="cert-field-row" style="flex:1;min-width:0;display:flex;align-items:baseline;margin:4px 0;">
+      <div class="cert-field-row" style="flex:1;min-width:0;display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:4px 0;">
         <span class="cert-label" style="font-family:${LABEL_FONT};white-space:nowrap;flex-shrink:0;color:#000;">开证医师：</span>
-        <span class="cert-value" style="font-family:${VALUE_FONT};flex:1;min-width:0;border-bottom:1px solid #000;padding:0 2px 1px;line-height:${LINE_HEIGHT};color:#000;word-break:break-all;">${prescribingDoctorName || '&nbsp;'}</span>
+        <span class="cert-value" style="font-family:${VALUE_FONT};flex:1 1 auto;min-width:0;line-height:${LINE_HEIGHT};color:#000;word-break:break-all;text-align:right;">${prescribingDoctorName || emptyDash}</span>
       </div>
     </div>
 
-    <!-- 底部签字区：右下角医生签字（手写体） -->
-    <div class="cert-signature-block" style="margin-top:60px;display:flex;justify-content:flex-end;align-items:flex-end;">
+    <!-- 底部签字区：右下角医生签字（手写体），与底部分隔线留≥40px -->
+    <div class="cert-signature-block" style="margin-top:60px;margin-bottom:40px;display:flex;justify-content:flex-end;align-items:flex-end;">
       <span class="cert-signature-label" style="font-family:${LABEL_FONT};white-space:nowrap;flex-shrink:0;padding-bottom:2px;color:#000;">医生签字：</span>
       <div class="cert-signature-line" style="position:relative;width:180px;">
         <div class="cert-signature-content" style="height:44px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:2px;">
@@ -375,7 +394,7 @@ export function buildHospitalCertHtml(
     </div>
 
     <!-- 底部分隔横线 -->
-    <div class="cert-bottom-divider" style="border-top:1px solid #000;margin-top:8px;"></div>
+    <div class="cert-bottom-divider" style="border-top:1px solid #000;margin-top:0;"></div>
   </div>
 </div>
 `;
@@ -512,8 +531,8 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
         />
       )}
 
-      {/* 页眉：院徽（左） + 中英文院名（右），整体居中 */}
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', marginBottom: 6, gap: 16 }}>
+      {/* 页眉：院徽 + 中英文院名，整体居中（两行等宽） */}
+      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', marginBottom: 8, gap: 16 }}>
         <Image
           src={hospitalEmblem}
           alt="院徽"
@@ -527,7 +546,7 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
             background: 'transparent',
           }}
         />
-        <div style={{ width: 460, minWidth: 460, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+        <div style={{ width: 460, minWidth: 460, display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center' }}>
           <div style={{
             fontFamily: LABEL_FONT,
             fontSize: 36,
@@ -546,11 +565,11 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
           <div style={{
             fontFamily: EN_FONT,
             fontSize: 14,
+            letterSpacing: '4.5px',
             color: '#000',
             lineHeight: 1.2,
             marginTop: 3,
-            textAlign: 'justify',
-            textAlignLast: 'justify',
+            textAlign: 'center',
             width: '100%',
             whiteSpace: 'nowrap',
             fontStyle: 'normal',
@@ -560,14 +579,11 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
         </div>
       </div>
 
-      {/* 页眉底部通栏横线 */}
-      <div style={{ borderBottom: '1px solid #000', marginBottom: 14 }} />
-
-      {/* 标题行：住院证（居中大字，字距很宽） + 登记号（右） */}
-      <div style={{ position: 'relative', width: '100%', marginBottom: 16 }}>
+      {/* 标题 + 登记号行：住院证居中（院名正下方），登记号右对齐（均在横线上方） */}
+      <div style={{ position: 'relative', width: '100%', marginTop: 6, marginBottom: 10 }}>
         <div style={{
           fontFamily: LABEL_FONT,
-          fontSize: 32,
+          fontSize: 26,
           fontWeight: 'bold',
           letterSpacing: '2em',
           color: '#000',
@@ -580,8 +596,7 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
         <div style={{
           position: 'absolute',
           right: 0,
-          top: '50%',
-          transform: 'translateY(-50%)',
+          bottom: 2,
           fontFamily: VALUE_FONT,
           fontSize: 13,
           color: '#000',
@@ -590,6 +605,9 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
           登记号：{registrationNo}
         </div>
       </div>
+
+      {/* 通栏横线 */}
+      <div style={{ borderBottom: '1px solid #000', marginBottom: 14 }} />
 
       {/* 正文字段区 */}
       <div style={{ fontSize: FONT_SIZE, lineHeight: LINE_HEIGHT, color: COLOR }}>
@@ -776,8 +794,8 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
           </div>
         </div>
 
-        {/* 底部签字区：右下角医生签字 */}
-        <div style={{ marginTop: 60, display: 'flex', justifyContent: 'flex-end', alignItems: 'flex-end' }}>
+        {/* 底部签字区：右下角医生签字，与底部分隔线留≥40px */}
+        <div style={{ marginTop: 60, marginBottom: 40, display: 'flex', justifyContent: 'flex-end', alignItems: 'flex-end' }}>
           <span style={{ ...labelStyle, paddingBottom: 2, color: '#000' }}>医生签字：</span>
           <div style={{ position: 'relative', width: 180 }}>
             <div style={{ height: 44, display: 'flex', alignItems: 'flex-end', justifyContent: 'center', paddingBottom: 2 }}>

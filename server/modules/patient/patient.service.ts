@@ -155,14 +155,7 @@ export class PatientService implements OnModuleInit {
 
   async onModuleInit(): Promise<void> {
     try {
-      const existing = await this.db
-        .select()
-        .from(patientMaster)
-        .limit(1);
-      if (existing.length > 0) {
-        return;
-      }
-
+      return;
       const seedPatients = [
         {
           patientKey: 'P001',

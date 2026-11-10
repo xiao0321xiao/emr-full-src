@@ -1307,23 +1307,46 @@ export async function exportA4PagedImages(
   try {
     const canvases = await exportA4PagedCanvases(node, { onProgress });
     const totalPages = canvases.length;
+    let successCount = 0;
+    let failCount = 0;
+    let lastError = '';
 
     for (let pageIdx = 0; pageIdx < totalPages; pageIdx += 1) {
-      const canvas = canvases[pageIdx];
-      const pageDataUrl = canvas.toDataURL('image/png');
-      const pageNum = pageIdx + 1;
-      const pageFileName = totalPages > 1
-        ? `${fileName}_第${pageNum}页.png`
-        : `${fileName}.png`;
-      downloadDataUrl(pageDataUrl, pageFileName);
+      try {
+        const canvas = canvases[pageIdx];
+        const pageDataUrl = canvas.toDataURL('image/png');
+        if (!pageDataUrl || pageDataUrl.length < 1000) {
+          throw new Error('导出图片数据为空或过小');
+        }
+        const pageNum = pageIdx + 1;
+        const pageFileName = totalPages > 1
+          ? `${fileName}_第${pageNum}页.png`
+          : `${fileName}.png`;
+        downloadDataUrl(pageDataUrl, pageFileName);
+        successCount += 1;
+      } catch (pageErr: unknown) {
+        const msg = pageErr instanceof Error ? pageErr.message : String(pageErr);
+        logger.error(`导出第 ${pageIdx + 1} 页失败: ${msg}`, pageErr);
+        failCount += 1;
+        lastError = msg;
+      }
     }
 
-    toast.success(`导出图片成功（共 ${totalPages} 页）`);
+    if (successCount === 0) {
+      toast.error(`导出失败：${lastError || '未知错误'}`);
+      throw new Error(lastError || '导出图片全部失败');
+    } else if (failCount > 0) {
+      toast.success(
+        `导出成功 ${successCount} 张，失败 ${failCount} 张${lastError ? `：${lastError}` : ''}`,
+      );
+    } else {
+      toast.success(`导出图片成功（共 ${totalPages} 页）`);
+    }
     await new Promise<void>((resolve) => setTimeout(resolve, 300));
   } catch (err: unknown) {
     logger.error('导出图片失败', err);
     const msg = err instanceof Error ? err.message : String(err);
-    toast.error('导出图片失败：' + (msg || '未知错误'));
+    toast.error('导出失败：' + (msg || '未知错误'));
     throw err;
   }
 }

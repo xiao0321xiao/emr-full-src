@@ -224,6 +224,14 @@ export default function ConsentNarcoticsPage() {
         </div>
       </div>
 
+      <div
+        className="consent-scroll-container"
+        style={{
+          maxHeight: 'calc(100vh - 240px)',
+          overflowY: 'auto',
+          padding: '16px 0',
+        }}
+      >
       <A4Stack ref={printContentRef}>
         {/* 页眉：院徽 + 中英文院名 + 文书标题 + 分隔线 */}
         <DocHeader
@@ -233,7 +241,7 @@ export default function ConsentNarcoticsPage() {
         />
 
         {/* 患者信息行 */}
-        <div className="mb-4" style={{ fontSize: '14px', lineHeight: 2, fontFamily: '"SimSun", "宋体", serif' }}>
+        <div className="mb-4" style={{ fontSize: '14px', lineHeight: 1.9, fontFamily: '"SimSun", "宋体", serif' }}>
           <div className="flex justify-between gap-6">
             <div className="flex items-baseline flex-1">
               <span className="whitespace-nowrap">患者姓名：</span>
@@ -390,6 +398,7 @@ export default function ConsentNarcoticsPage() {
           </div>
         </div>
       </A4Stack>
+      </div>
     </div>
   );
 }

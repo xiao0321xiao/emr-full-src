@@ -11,7 +11,7 @@ function field(key: string, label: string): string {
   return `<span class="field-placeholder" data-field="${key}" data-label="${label}" style="${FIELD_STYLE}">{${label}}</span>`;
 }
 
-// 居中表头（院徽 + 中文院名 + 英文院名 整体水平居中）
+// 居中表头（院徽 + 中文院名 + 英文院名 整体水平居中，英文动态 letter-spacing 等宽）
 function buildHeader(title: string, titleColor = '#000'): string {
   const cnTitle = title;
   const enTitle = SECTION_EN_MAP[title] || SECTION_EN_MAP[title.replace(/\s+/g, '')] || '';
@@ -22,11 +22,11 @@ function buildHeader(title: string, titleColor = '#000'): string {
 <div class="doc-header" style="text-align:center;margin-bottom:16px;page-break-inside:avoid;">
   <div style="display:flex;align-items:center;justify-content:center;gap:10px;">
     <img src="__EMBLEM_URL__" alt="院徽" style="width:36px;height:36px;border-radius:50%;object-fit:cover;flex-shrink:0;display:block;" />
-    <div style="display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:2px;">
-      <div style="font-family:SimHei,'Microsoft YaHei','黑体',sans-serif;font-size:28px;font-weight:bold;letter-spacing:2px;color:#000;text-align:justify;text-align-last:justify;white-space:nowrap;width:420px;min-width:420px;height:34px;line-height:1.2;">
+    <div style="display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:2px;text-align:center;">
+      <div class="header-hospital-cn" style="font-family:SimHei,'Microsoft YaHei','黑体',sans-serif;font-size:28px;font-weight:bold;letter-spacing:2px;color:#000;white-space:nowrap;display:inline-block;height:34px;line-height:1.2;">
         奶龙国第一人民医院
       </div>
-      <div style="font-family:'Palatino Linotype','Book Antiqua',Palatino,Georgia,serif;font-style:italic;font-size:13px;color:#000;letter-spacing:1.5px;word-spacing:0.18em;text-align:justify;text-align-last:justify;text-justify:inter-word;white-space:nowrap;width:420px;min-width:420px;height:18px;line-height:1.25;">
+      <div class="header-hospital-en" style="font-family:'Palatino Linotype','Book Antiqua',Palatino,Georgia,serif;font-style:italic;font-size:13px;color:#000;letter-spacing:0;white-space:nowrap;display:inline-block;height:18px;line-height:1.25;">
         NAILONGGUO FIRST PEOPLE'S HOSPITAL
       </div>
     </div>
@@ -36,25 +36,78 @@ function buildHeader(title: string, titleColor = '#000'): string {
   </div>
   ${enTitleLine}
   <div style="border-bottom:1.5px solid #000;margin:4px 0 10px 0;"></div>
-</div>`;
+</div>
+<script>
+(function() {
+  function fitHospitalEn() {
+    var headers = document.querySelectorAll('.doc-header');
+    for (var i = 0; i < headers.length; i++) {
+      var cn = headers[i].querySelector('.header-hospital-cn');
+      var en = headers[i].querySelector('.header-hospital-en');
+      if (!cn || !en) continue;
+      en.style.letterSpacing = '0';
+      en.style.fontSize = '';
+      var cnW = cn.getBoundingClientRect().width;
+      var enW = en.getBoundingClientRect().width;
+      if (enW <= 0 || cnW <= 0) continue;
+      var text = en.textContent || '';
+      var gapCount = text.replace(/\s/g, '').length - 1;
+      if (gapCount <= 0) continue;
+      var fontSize = parseFloat(window.getComputedStyle(en).fontSize) || 13;
+      var targetLs = (cnW - enW) / gapCount;
+      var minLs = -fontSize * 0.2;
+      if (targetLs < minLs) {
+        var maxCompress = enW + minLs * gapCount;
+        var scale = cnW / maxCompress;
+        en.style.fontSize = (fontSize * scale) + 'px';
+        en.style.letterSpacing = (minLs * scale) + 'px';
+      } else {
+        en.style.letterSpacing = targetLs + 'px';
+      }
+    }
+  }
+  if (document.readyState === 'complete') {
+    setTimeout(fitHospitalEn, 0);
+  } else {
+    window.addEventListener('load', function () { setTimeout(fitHospitalEn, 0); });
+  }
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(function () { setTimeout(fitHospitalEn, 0); }).catch(function(){});
+  }
+})();
+<\/script>`;
 }
 
-// 患者信息栏（flex 自动换行布局，每行自适应列数，字段不挤压）
+// 患者信息栏（两行 flex + space-between 布局，底部一条横线，无表格感）
 function buildPatientInfoBar(fields: Array<[string, string, string]>): string {
   // fields: [label, fieldKey, minWidth]
-  const LABEL_WIDTH = '88px';
-  const cells = fields.map(([label, key]) => `
-    <div style="display:grid;grid-template-columns:${LABEL_WIDTH} 1fr;align-items:end;column-gap:2px;padding:2px 0;min-height:26px;">
-      <span style="font-size:12px;white-space:nowrap;text-align:left;align-self:end;padding-bottom:3px;">${label}：</span>
-      <span style="border-bottom:1px solid #94a3b8;text-align:left;padding:0 4px 2px 4px;line-height:1.6;min-height:22px;font-size:12px;white-space:nowrap;overflow-x:auto;">
-        ${field(key, label)}
-      </span>
+  // 第一行最多 6 项，第二行最多 3 项，不足的用占位保持 space-between 两端对齐效果
+  const row1 = fields.slice(0, 6);
+  const row2 = fields.slice(6, 9);
+
+  const buildItem = (label: string, key: string): string => `
+    <div style="display:flex;align-items:baseline;gap:2px;white-space:nowrap;font-size:14px;color:#000;line-height:1.6;">
+      <span style="flex-shrink:0;font-weight:400;">${label}：</span>
+      <span style="flex-shrink:0;color:#000;">${key ? field(key, label) : '—'}</span>
     </div>
-  `).join('');
+  `;
+
+  const row1Items = row1.map(([label, key]) => buildItem(label, key)).join('');
+  let row2Items = row2.map(([label, key]) => buildItem(label, key)).join('');
+  // 第二行不足 3 项时，用空占位保持两端对齐
+  if (row2.length === 1) {
+    row2Items = row2Items + '<div></div><div></div>';
+  } else if (row2.length === 2) {
+    row2Items = row2Items + '<div></div>';
+  }
+
   return `
-<div style="margin-bottom:12px;font-family:SimSun,'宋体',serif;">
-  <div style="display:grid;grid-template-columns:repeat(4, 1fr);gap:0 16px;font-size:12px;line-height:1.6;width:100%;box-sizing:border-box;">
-    ${cells}
+<div style="margin-bottom:12px;font-family:SimSun,'宋体',serif;width:100%;box-sizing:border-box;border-bottom:1px solid #000;padding-bottom:8px;">
+  <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;width:100%;margin-bottom:6px;">
+    ${row1Items}
+  </div>
+  <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;width:100%;">
+    ${row2Items}
   </div>
 </div>`;
 }

@@ -3944,17 +3944,29 @@ ${printScript}
                     </div>
                   </>
                  ) : (
-                  <div style={{ width: '100%', background: 'transparent', padding: '8px 0' }}>
-                    <iframe
-                      title="门诊病历预览"
-                      srcDoc={buildPrintHtml(detailRecord as unknown as Parameters<typeof buildPrintHtml>[0], detailAssessmentResults, signatureVisible)}
-                      style={{
-                        width: '100%',
-                        minHeight: '1200px',
-                        border: 'none',
-                        display: 'block',
-                      }}
-                    />
+                  <div style={{ 
+                    width: '100%', 
+                    background: 'transparent', 
+                    padding: '8px 0',
+                    overflowX: 'auto',
+                    overflowY: 'auto',
+                  }}>
+                    <div style={{ width: '794px', minWidth: '794px', maxWidth: '794px', margin: '0 auto' }}>
+                      <iframe
+                        title="门诊病历预览"
+                        srcDoc={buildPrintHtml(detailRecord as unknown as Parameters<typeof buildPrintHtml>[0], detailAssessmentResults, signatureVisible)}
+                        style={{
+                          width: '794px',
+                          minWidth: '794px',
+                          maxWidth: '794px',
+                          minHeight: '1200px',
+                          border: 'none',
+                          display: 'block',
+                          transform: 'none',
+                          zoom: 1,
+                        }}
+                      />
+                    </div>
                   </div>
                 )}
 

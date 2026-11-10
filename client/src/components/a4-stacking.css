@@ -142,10 +142,18 @@
   }
 
   .a4-paper {
-    box-shadow: none !important;
-    margin: 0 !important;
+    width: 210mm !important;
+    height: 297mm !important;
+    min-height: 297mm !important;
+    max-height: 297mm !important;
+    box-sizing: border-box !important;
+    overflow: hidden !important;
     page-break-after: always;
     break-after: page;
+    page-break-inside: avoid;
+    break-inside: avoid;
+    box-shadow: none !important;
+    margin: 0 !important;
     border: none !important;
     padding: 20mm !important;
   }
@@ -188,6 +196,16 @@
     border: none !important;
     background: #fff !important;
     overflow: visible !important;
+  }
+
+  /* 表头横线 / 分割线打印时必须可见 */
+  .print-header-divider,
+  .header-bottom-line,
+  .signature-bottom-line {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    display: block !important;
+    border-bottom: 1px solid #000 !important;
   }
 
 }

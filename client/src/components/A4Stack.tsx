@@ -68,12 +68,14 @@ export const A4Stack = forwardRef<HTMLDivElement, A4StackProps>(
         className="a4-stack-paper"
         style={{ top: `${i * (1123 + 24)}px` }}
       >
-        {/* 页码：第 N 页 / 共 M 页，在纸底部右侧 */}
+        {/* 页码：第 N 页 / 共 M 页，在纸底部居中 */}
         <div
           style={{
             position: 'absolute',
             bottom: '8mm',
-            right: '20mm',
+            left: 0,
+            right: 0,
+            textAlign: 'center',
             fontSize: '10px',
             color: '#94a3b8',
             fontFamily: 'SimSun, 宋体, serif',
