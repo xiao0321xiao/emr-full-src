@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { formatAge } from '@shared/utils/age';
 import {
   FileText,
   Search,
@@ -715,7 +716,7 @@ export default function OutpatientEmrPage() {
                     {getStatusBadge(item.status)}
                   </div>
                   <div className="text-xs text-slate-500 flex items-center gap-2 mb-1">
-                    <span>{item.gender} · {item.age}岁</span>
+                    <span>{item.gender} · {formatAge(item.age)}</span>
                     <span>·</span>
                     <span>{item.dept}</span>
                   </div>
@@ -742,7 +743,7 @@ export default function OutpatientEmrPage() {
                   <div className="font-medium text-slate-800">
                     {selectedPatient.patientName}
                     <span className="text-xs text-slate-500 ml-2 font-normal">
-                      {selectedPatient.gender} · {selectedPatient.age}岁 · {selectedPatient.patientId}
+                      {selectedPatient.gender} · {formatAge(selectedPatient.age)} · {selectedPatient.patientId}
                     </span>
                   </div>
                   <div className="text-xs text-slate-500">

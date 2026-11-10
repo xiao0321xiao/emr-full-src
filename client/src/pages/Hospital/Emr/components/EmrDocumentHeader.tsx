@@ -1,4 +1,5 @@
 import { Image } from '@client/src/components/ui/image';
+import { formatAge } from '@shared/utils/age';
 import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentHeader';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { deriveWardFromDept, getPatientNoLabel } from '@client/src/utils/patient-info';
@@ -112,7 +113,7 @@ export function EmrDocumentHeader({
           </div>
           <span style={{ margin: '0 4px', flexShrink: 0 }}>　</span>
           <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap', flex: 1 }}>
-            年龄：<span style={{ display: 'inline-block', flex: 1, minWidth: '3em', maxWidth: '6em', borderBottom: '1px solid #94a3b8', padding: '0 2px', lineHeight: '1.4', textAlign: 'center' }}>{patient?.age ? `${patient.age}岁` : dash}</span>
+            年龄：<span style={{ display: 'inline-block', flex: 1, minWidth: '3em', maxWidth: '6em', borderBottom: '1px solid #94a3b8', padding: '0 2px', lineHeight: '1.4', textAlign: 'center' }}>{patient?.age ? formatAge(patient.age) : dash}</span>
           </div>
           <span style={{ margin: '0 4px', flexShrink: 0 }}>　</span>
           <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap', flex: 1.5 }}>

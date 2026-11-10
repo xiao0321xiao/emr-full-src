@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { formatAge } from '@shared/utils/age';
 import {
   LayoutDashboard,
   BedDouble,
@@ -208,7 +209,7 @@ export default function IcuDashboardPage() {
                     )}
                   </div>
                   <div className="text-sm font-medium text-slate-700 truncate">{p.name}</div>
-                  <div className="text-xs text-slate-500 mt-0.5">{p.gender} {p.age}岁</div>
+                  <div className="text-xs text-slate-500 mt-0.5">{p.gender} {formatAge(p.age)}</div>
                   <div className="mt-2">{getLevelBadge(p.severity)}</div>
                 </div>
               ))}
@@ -234,7 +235,7 @@ export default function IcuDashboardPage() {
               </div>
               <div>
                 <div className="text-xs text-slate-400 mb-0.5">性别/年龄</div>
-                <div className="text-sm text-slate-700">{selectedPatient.gender} / {selectedPatient.age}岁</div>
+                <div className="text-sm text-slate-700">{selectedPatient.gender} / {formatAge(selectedPatient.age)}</div>
               </div>
               <div>
                 <div className="text-xs text-slate-400 mb-0.5">主管医生</div>

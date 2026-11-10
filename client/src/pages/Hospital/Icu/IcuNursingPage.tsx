@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { formatAge } from '@shared/utils/age';
 import {
   FileText,
   StickyNote,
@@ -304,7 +305,7 @@ export default function IcuNursingPage() {
         <div class="print-patient">
           <div class="print-patient-item"><span class="print-patient-label">姓名：</span><span class="print-patient-value">${escapeHtml(selectedPatient?.name || '—')}</span></div>
           <div class="print-patient-item"><span class="print-patient-label">性别：</span><span class="print-patient-value">${escapeHtml(selectedPatient?.gender || '—')}</span></div>
-          <div class="print-patient-item"><span class="print-patient-label">年龄：</span><span class="print-patient-value">${selectedPatient?.age ? `${selectedPatient.age}岁` : '—'}</span></div>
+          <div class="print-patient-item"><span class="print-patient-label">年龄：</span><span class="print-patient-value">${formatAge(selectedPatient?.age)}</span></div>
           <div class="print-patient-item"><span class="print-patient-label">床号：</span><span class="print-patient-value">${escapeHtml(selectedPatient?.bedNo || '—')}</span></div>
           <div class="print-patient-item"><span class="print-patient-label">住院号：</span><span class="print-patient-value">${escapeHtml(selectedPatient?.patientNo || '—')}</span></div>
           <div class="print-patient-item"><span class="print-patient-label">科室：</span><span class="print-patient-value">${escapeHtml(selectedPatient?.department || '重症医学科 (ICU)')}</span></div>
@@ -381,7 +382,7 @@ export default function IcuNursingPage() {
         <div class="print-patient">
           <div class="print-patient-item"><span class="print-patient-label">姓名：</span><span class="print-patient-value">${escapeHtml(selectedPatient?.name || '—')}</span></div>
           <div class="print-patient-item"><span class="print-patient-label">性别：</span><span class="print-patient-value">${escapeHtml(selectedPatient?.gender || '—')}</span></div>
-          <div class="print-patient-item"><span class="print-patient-label">年龄：</span><span class="print-patient-value">${selectedPatient?.age ? `${selectedPatient.age}岁` : '—'}</span></div>
+          <div class="print-patient-item"><span class="print-patient-label">年龄：</span><span class="print-patient-value">${formatAge(selectedPatient?.age)}</span></div>
           <div class="print-patient-item"><span class="print-patient-label">床号：</span><span class="print-patient-value">${escapeHtml(selectedPatient?.bedNo || '—')}</span></div>
           <div class="print-patient-item"><span class="print-patient-label">住院号：</span><span class="print-patient-value">${escapeHtml(selectedPatient?.patientNo || '—')}</span></div>
           <div class="print-patient-item"><span class="print-patient-label">科室：</span><span class="print-patient-value">${escapeHtml(selectedPatient?.department || '重症医学科 (ICU)')}</span></div>

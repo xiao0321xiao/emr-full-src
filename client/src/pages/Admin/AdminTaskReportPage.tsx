@@ -1,4 +1,5 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
+import { formatAge } from '@shared/utils/age';
 import {
   useParams,
   useNavigate,
@@ -7,7 +8,6 @@ import {
   ArrowLeft,
   Loader2,
   Printer,
-  Download,
 } from 'lucide-react';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { Button } from '@client/src/components/ui/button';
@@ -79,7 +79,6 @@ const AdminTaskReportPage: React.FC = () => {
   const [task, setTask] = useState<AssessmentTask | null>(null);
   const [records, setRecords] = useState<GetAssessmentResponse[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [exporting, setExporting] = useState(false);
   const [viewMode, setViewMode] = useState(false);
   const [signDoctorName, setSignDoctorName] = useState<string | null>('乐可');
 
@@ -379,7 +378,7 @@ const AdminTaskReportPage: React.FC = () => {
         </div>
         <div class="rpt-info-item">
           <div class="rpt-info-label">年龄</div>
-          <div class="rpt-info-value">${escapeHtml(age ? age + '岁' : '-')}</div>
+          <div class="rpt-info-value">${escapeHtml(formatAge(age))}</div>
         </div>
         <div class="rpt-info-item">
           <div class="rpt-info-label">任务名称</div>
@@ -436,48 +435,6 @@ const AdminTaskReportPage: React.FC = () => {
     };
   }, []);
 
-  const handleExportImage = useCallback(async () => {
-    setExporting(true);
-    try {
-      const html = buildPrintHtml();
-      const iframe = document.createElement('iframe');
-      iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
-      document.body.appendChild(iframe);
-
-      const doc = iframe.contentDocument;
-      if (!doc) {
-        document.body.removeChild(iframe);
-        return;
-      }
-      doc.open();
-      doc.write(html);
-      doc.close();
-
-      await new Promise<void>((resolve) => {
-        const doExport = (): void => {
-          if (!iframe.contentDocument?.body) { resolve(); return; }
-          const body = iframe.contentDocument.body;
-          import('@client/src/utils/export-a4-image')
-            .then(({ exportA4PagedImages }) => {
-              return exportA4PagedImages(body, {
-                fileName: `心理测评综合报告_${userName || '匿名'}_${testDate}`,
-              });
-            })
-            .then(() => { resolve(); })
-            .catch(() => { resolve(); });
-        };
-        iframe.onload = () => { setTimeout(doExport, 300); };
-        setTimeout(() => { if (iframe.contentDocument?.body) doExport(); }, 1000);
-      });
-
-      document.body.removeChild(iframe);
-    } catch {
-      // 错误已在工具函数内打日志
-    } finally {
-      setExporting(false);
-    }
-  }, [userName, testDate]);
-
   if (loading) {
     return (
       <div className="mx-auto max-w-[960px] px-4 py-8">
@@ -521,10 +478,6 @@ const AdminTaskReportPage: React.FC = () => {
           <Button variant="outline" size="sm" onClick={handlePrint}>
             <Printer className="h-4 w-4 mr-1" />
             打印
-          </Button>
-          <Button variant="outline" size="sm" onClick={handleExportImage} disabled={exporting}>
-            <Download className="h-4 w-4 mr-1" />
-            {exporting ? '导出中...' : '导出图片'}
           </Button>
         </div>
       </div>
@@ -593,7 +546,7 @@ const AdminTaskReportPage: React.FC = () => {
                  <td style={{ border: '1px solid #999', padding: '8px 12px', width: '14%', backgroundColor: '#f5f5f5', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>性别</td>
                  <td style={{ border: '1px solid #999', padding: '8px 12px', width: '19%', textAlign: 'center', verticalAlign: 'middle' }}>{gender || '-'}</td>
                  <td style={{ border: '1px solid #999', padding: '8px 12px', width: '14%', backgroundColor: '#f5f5f5', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>年龄</td>
-                 <td style={{ border: '1px solid #999', padding: '8px 12px', width: '20%', textAlign: 'center', verticalAlign: 'middle' }}>{age ? `${age}岁` : '-'}</td>
+                 <td style={{ border: '1px solid #999', padding: '8px 12px', width: '20%', textAlign: 'center', verticalAlign: 'middle' }}>{formatAge(age)}</td>
                </tr>
                <tr>
                  <td style={{ border: '1px solid #999', padding: '8px 12px', backgroundColor: '#f5f5f5', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>测查项目</td>

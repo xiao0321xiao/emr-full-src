@@ -1,4 +1,5 @@
 import { useState, useMemo, useRef, useEffect } from 'react';
+import { formatAge } from '@shared/utils/age';
 import {
   Popover,
   PopoverContent,
@@ -253,7 +254,7 @@ export default function PatientSelect({
             {selectedPatient ? (
               <span className="truncate">
                 {selectedPatient.name} · {selectedPatient.gender} ·{' '}
-                {selectedPatient.age}岁
+                {formatAge(selectedPatient.age)}
               </span>
             ) : (
               placeholder
@@ -359,7 +360,7 @@ export default function PatientSelect({
                       </div>
                       <div className="col-span-1 truncate">{patient.gender || '—'}</div>
                       <div className="col-span-1 truncate">
-                        {patient.age ? `${patient.age}岁` : '—'}
+                        {formatAge(patient.age)}
                       </div>
                       <div className="col-span-3 truncate text-slate-600">
                         {patient.department || '—'}

@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import { formatAge } from '@shared/utils/age';
 import { useState, useMemo, useCallback } from 'react';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { printDocument } from './utils/print-utils';
@@ -221,7 +222,7 @@ function ConsultationPrintContent({ record }: { record: HisConsultation }) {
             <td style={consLabelStyle}>性别</td>
             <td style={consValueStyle}>{genderText}</td>
             <td style={consLabelStyle}>年龄</td>
-            <td style={consValueStyle}>{record.patientAge || ''} 岁</td>
+            <td style={consValueStyle}>{formatAge(record.patientAge)}</td>
           </tr>
           <tr>
             <td style={consLabelStyle}>会诊时间</td>
@@ -775,7 +776,7 @@ export default function ConsultationPage() {
         <td class="info-label">性别</td>
         <td>${genderText}</td>
         <td class="info-label">年龄</td>
-        <td>${r.patientAge || ''} 岁</td>
+        <td>${formatAge(r.patientAge)}</td>
       </tr>
       <tr>
         <td class="info-label">会诊时间</td>

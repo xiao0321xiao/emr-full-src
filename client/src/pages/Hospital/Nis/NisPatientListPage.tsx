@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { formatAge } from '@shared/utils/age';
 import { Users, Search, Plus, Eye, Edit, Trash2, Filter, Download, BedDouble } from 'lucide-react';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
@@ -116,7 +117,7 @@ export default function NisPatientListPage() {
       p.id,
       p.name,
       p.gender,
-      `${p.age}岁`,
+      formatAge(p.age),
       p.bed,
       p.diagnosis,
       p.level,
@@ -315,7 +316,7 @@ export default function NisPatientListPage() {
                   <TableCell className="font-mono text-xs text-slate-600">{p.id}</TableCell>
                   <TableCell className="text-sm font-medium text-slate-800">{p.name}</TableCell>
                   <TableCell className="text-sm text-slate-600">{p.gender}</TableCell>
-                  <TableCell className="text-sm text-slate-600">{p.age}岁</TableCell>
+                  <TableCell className="text-sm text-slate-600">{formatAge(p.age)}</TableCell>
                   <TableCell className="text-sm text-slate-700">{p.bed}</TableCell>
                   <TableCell className="text-sm text-slate-600">{p.diagnosis}</TableCell>
                   <TableCell>{getLevelBadge(p.level)}</TableCell>

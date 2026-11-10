@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useMemo } from 'react';
+import { formatAge } from '@shared/utils/age';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ErrorBoundary } from 'react-error-boundary';
 import { getAssessment, getPublicSettings } from '@client/src/api';
@@ -12,7 +13,6 @@ import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
 import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
 import { ensureScaleWithQuestions } from '@client/src/utils/scale-generic-template';
-import { formatAge } from '@client/src/utils/format-age';
 
 const ReportPage: React.FC = () => {
   const { recordId } = useParams<{ recordId: string }>();
@@ -399,7 +399,7 @@ const ReportPage: React.FC = () => {
         </div>
         <div class="rpt-info-item">
           <div class="rpt-info-label">年龄</div>
-          <div class="rpt-info-value">${escapeHtml(record.age ? record.age + '岁' : '-')}</div>
+          <div class="rpt-info-value">${escapeHtml(formatAge(record.age))}</div>
         </div>
       </div>
     </div>

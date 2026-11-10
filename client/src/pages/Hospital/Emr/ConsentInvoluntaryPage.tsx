@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { formatAge } from '@shared/utils/age';
 import { formatPatientLine, getPatientNoLabel } from '@client/src/utils/patient-info';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -455,7 +456,7 @@ export default function ConsentInvoluntaryPage() {
              </div>
              <div>
                <h2 className="text-xl font-bold text-slate-800">非自愿住院通知书</h2>
-               <p className="text-sm text-slate-500">患者：{patientName} · {patientGender} · {patientAge}岁</p>
+               <p className="text-sm text-slate-500">患者：{patientName} · {patientGender} · {formatAge(patientAge)}</p>
              </div>
            </div>
            <div className="flex items-center gap-2">
@@ -517,7 +518,7 @@ export default function ConsentInvoluntaryPage() {
              </div>
            </div>
            <div className="text-right text-xs text-slate-600 mt-2 w-full">
-            <div>姓名：{patientName} &nbsp; 性别：{patientGender} &nbsp; 年龄：{patientAge}岁</div>
+            <div>姓名：{patientName} &nbsp; 性别：{patientGender} &nbsp; 年龄：{formatAge(patientAge)}</div>
             <div>{formatPatientLine({ department, bedNo, patientNo })}</div>
           </div>
         </div>

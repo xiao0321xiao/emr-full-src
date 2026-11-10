@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { formatAge } from '@shared/utils/age';
 import {
   ClipboardList,
   User,
@@ -461,7 +462,7 @@ export default function RegistrationPage() {
                               {p.name}
                               {p.urgent && <Badge variant="destructive" className="text-xs">急诊</Badge>}
                             </div>
-                            <div className="text-xs text-slate-400">{p.gender} · {p.age}岁 · {p.waitNo}</div>
+                            <div className="text-xs text-slate-400">{p.gender} · {formatAge(p.age)} · {p.waitNo}</div>
                           </div>
                         </div>
                       </td>
@@ -553,7 +554,7 @@ export default function RegistrationPage() {
                 </div>
                 <div>
                   <span className="text-slate-400">年龄：</span>
-                  <span className="text-slate-800">{currentRecord.age} 岁</span>
+                  <span className="text-slate-800">{formatAge(currentRecord.age)}</span>
                 </div>
                 <div>
                   <span className="text-slate-400">检查类型：</span>

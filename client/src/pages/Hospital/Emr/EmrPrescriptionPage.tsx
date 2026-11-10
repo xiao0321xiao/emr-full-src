@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect } from 'react';
+import { formatAge } from '@shared/utils/age';
 import { getPatientNoLabel, formatPatientLine, deriveWardFromDept } from '@client/src/utils/patient-info';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { toast } from 'sonner';
@@ -15,7 +16,6 @@ import {
   Package,
   Building2,
   Pill as PillIcon,
-  Image as ImageIcon,
   Eye,
   FileText,
   X as XIcon,
@@ -324,7 +324,7 @@ export default function EmrPrescriptionPage() {
   </div>
   <h1 class="print-title">处方笺</h1>
   <div class="print-patient-bar">
-    <span>姓名：${patient?.name || '-'}　性别：${patient?.gender || '-'}　年龄：${patient?.age || '-'}岁　科别：${patient?.department || '-'}${patient?.patientType === '住院' || (patient?.patientNo || '').startsWith('ZY') ? `　病区：${deriveWardFromDept(patient?.department || '') || '-'}` : ''}　${patientNoLabel}：${patient?.patientNo || '-'}　诊断：${patient?.diagnosis || '-'}　开具日期：${printDate}</span>
+    <span>姓名：${patient?.name || '-'}　性别：${patient?.gender || '-'}　年龄：${formatAge(patient?.age)}岁　科别：${patient?.department || '-'}${patient?.patientType === '住院' || (patient?.patientNo || '').startsWith('ZY') ? `　病区：${deriveWardFromDept(patient?.department || '') || '-'}` : ''}　${patientNoLabel}：${patient?.patientNo || '-'}　诊断：${patient?.diagnosis || '-'}　开具日期：${printDate}</span>
   </div>
   <table class="print-table">
     <thead>
@@ -380,46 +380,6 @@ export default function EmrPrescriptionPage() {
     printDocument(buildPrintHtml(), '处方笺');
   };
 
-  const handleExportImage = () => {
-    if (!patient) {
-      toast.info('请先选择患者');
-      return;
-    }
-    const html = buildPrintHtml();
-    const iframe = document.createElement('iframe');
-    iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
-    document.body.appendChild(iframe);
-
-    const doc = iframe.contentDocument;
-    if (!doc) {
-      document.body.removeChild(iframe);
-      return;
-    }
-    doc.open();
-    doc.write(html);
-    doc.close();
-
-    const doExport = () => {
-      if (!iframe.contentDocument || !iframe.contentDocument.body) return;
-      const body = iframe.contentDocument.body;
-      import('@client/src/utils/export-a4-image')
-        .then(({ exportA4PagedImages }) => {
-          return exportA4PagedImages(body, {
-            fileName: '门诊处方笺',
-          });
-        })
-        .then(() => { document.body.removeChild(iframe); })
-        .catch(() => { document.body.removeChild(iframe); });
-    };
-
-    iframe.onload = () => {
-      setTimeout(doExport, 300);
-    };
-    setTimeout(() => {
-      if (iframe.contentDocument?.body) doExport();
-    }, 1000);
-  };
-
   const handleDoctorSign = async () => {
     if (await showConfirm('确认签署处方吗？')) {
       setDoctorSigned(true);
@@ -444,7 +404,7 @@ export default function EmrPrescriptionPage() {
           <div className="min-w-0 flex-1">
             <h2 className="text-xl font-bold text-slate-800">处方开具</h2>
             <p className="text-sm text-slate-500">
-              {patient?.name || '未选择'} · {patient?.gender || '-'} · {patient?.age || '-'}岁 · {patient?.department || '-'} · {patient?.patientType || '门诊'}处方
+              {patient?.name || '未选择'} · {patient?.gender || '-'} · {formatAge(patient?.age)} · {patient?.department || '-'} · {patient?.patientType || '门诊'}处方
             </p>
           </div>
         </div>
@@ -462,10 +422,6 @@ export default function EmrPrescriptionPage() {
           <Button variant="outline" onClick={handlePrint}>
             <Printer className="w-4 h-4 mr-1" />
             打印处方
-          </Button>
-          <Button variant="outline" onClick={handleExportImage}>
-            <ImageIcon className="w-4 h-4 mr-1" />
-            导出图片
           </Button>
           <Button variant="default" onClick={handleSubmit}>
             <Send className="w-4 h-4 mr-1" />
@@ -490,7 +446,7 @@ export default function EmrPrescriptionPage() {
             </div>
           </div>
           <div className="text-right text-xs text-slate-600">
-            <div>姓名：{patient?.name || ''} &nbsp; 性别：{patient?.gender || ''} &nbsp; 年龄：{patient?.age || ''}岁</div>
+            <div>姓名：{patient?.name || ''} &nbsp; 性别：{patient?.gender || ''} &nbsp; 年龄：{formatAge(patient?.age)}</div>
             <div>科室：{patient?.department || ''} &nbsp; 处方类型：{patient?.patientType || '门诊'}处方</div>
             <div>开具日期：{new Date().toLocaleDateString('zh-CN')}</div>
           </div>
@@ -927,7 +883,7 @@ export default function EmrPrescriptionPage() {
           <div className="print-patient-row">
             <span>姓名：{patient?.name || '未选择'}</span>
             <span>性别：{patient?.gender || '-'}</span>
-            <span>年龄：{patient?.age || '-'}岁</span>
+            <span>年龄：{formatAge(patient?.age)}</span>
             <span>科室：{patient?.department || '-'}</span>
             <span>床号：{patient?.bedNo || '-'}</span>
             <span>{getPatientNoLabel(patient?.patientNo || '')}：{patient?.patientNo || '-'}</span>
@@ -1027,9 +983,6 @@ export default function EmrPrescriptionPage() {
               <div className="flex items-center gap-2">
                 <Button size="sm" variant="outline" onClick={handlePrint}>
                   <Printer className="w-3.5 h-3.5 mr-1" />打印
-                </Button>
-                <Button size="sm" variant="outline" onClick={handleExportImage}>
-                  <ImageIcon className="w-3.5 h-3.5 mr-1" />导出图片
                 </Button>
                 <Button size="sm" variant="ghost" onClick={() => setViewMode(false)} aria-label="关闭">
                   <XIcon className="w-4 h-4" />

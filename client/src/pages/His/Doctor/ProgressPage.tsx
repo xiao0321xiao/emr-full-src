@@ -1,4 +1,5 @@
 import { useEffect, useState, useMemo } from 'react';
+import { formatAge } from '@shared/utils/age';
 import ListLoader from '@client/src/components/ListLoader';
 import * as api from '@client/src/api';
 import { logger } from '@lark-apaas/client-toolkit/logger';
@@ -1032,7 +1033,7 @@ export default function ProgressPage() {
                     </div>
                     <div>
                       <div className="text-slate-400 text-xs mb-0.5">性别 / 年龄</div>
-                      <div className="text-slate-700">{info.gender} / {info.age}岁</div>
+                      <div className="text-slate-700">{info.gender} / {formatAge(info.age)}</div>
                     </div>
                     <div>
                       <div className="text-slate-400 text-xs mb-0.5">科室</div>

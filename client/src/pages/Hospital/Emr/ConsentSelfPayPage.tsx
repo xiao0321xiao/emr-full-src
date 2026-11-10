@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { formatAge } from '@shared/utils/age';
 import { getPatientNoLabel } from '@client/src/utils/patient-info';
 import { toast } from 'sonner';
 import {
@@ -356,7 +357,7 @@ export default function ConsentSelfPayPage() {
         <div class="patient-info-grid">
           <div class="print-label-row"><span class="print-label">姓名：</span><span class="print-value">${d.patientName}</span></div>
           <div class="print-label-row"><span class="print-label">性别：</span><span class="print-value">${d.patientGender}</span></div>
-          <div class="print-label-row"><span class="print-label">年龄：</span><span class="print-value">${d.patientAge}岁</span></div>
+          <div class="print-label-row"><span class="print-label">年龄：</span><span class="print-value">${formatAge(d.patientAge)}</span></div>
           <div class="print-label-row"><span class="print-label">科室：</span><span class="print-value">${d.department}</span></div>
           <div class="print-label-row"><span class="print-label">床号：</span><span class="print-value">${d.bedNo}</span></div>
           <div class="print-label-row"><span class="print-label">${getPatientNoLabel(d.patientNo)}：</span><span class="print-value">${d.patientNo}</span></div>

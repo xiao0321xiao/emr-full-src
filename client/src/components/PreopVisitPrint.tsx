@@ -1,4 +1,5 @@
 import React from 'react';
+import { formatAge } from '@shared/utils/age';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { formatSurgeriesList } from '@client/src/utils/surgery-code';
 import { Image } from '@client/src/components/ui/image';
@@ -191,7 +192,7 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
           </span>
           <span style={{ flexShrink: 0 }}>　</span>
           <span className="print-label-row" style={{ flexShrink: 0, color: '#000' }}>
-            <span className="print-label">年龄：</span><span className="print-value" style={{ minWidth: 30, textAlign: 'center' }}>{data.age || DASH}岁</span>
+            <span className="print-label">年龄：</span><span className="print-value" style={{ minWidth: 30, textAlign: 'center' }}>{formatAge(data.age)}</span>
           </span>
           <span style={{ flexShrink: 0 }}>　</span>
           <span className="print-label-row" style={{ flexShrink: 0, color: '#000' }}>

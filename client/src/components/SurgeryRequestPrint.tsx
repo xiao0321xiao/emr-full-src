@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { formatAge } from '@shared/utils/age';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { formatSurgeriesList } from '@client/src/utils/surgery-code';
 import { Image } from '@client/src/components/ui/image';
@@ -251,19 +252,33 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
               </span>
             )}
             {sigSrc && (
-              <Image
-                src={sigSrc}
-                alt={`${name || ''}签名`}
+              <div
                 style={{
-                  maxHeight: 34,
-                  height: 34,
-                  width: 'auto',
-                  objectFit: 'contain',
-                  backgroundColor: 'transparent',
-                  display: 'block',
+                  width: 160,
+                  height: 48,
+                  minWidth: 160,
+                  maxWidth: 160,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
                   flexShrink: 0,
                 }}
-              />
+              >
+                <Image
+                  src={sigSrc}
+                  alt={`${name || ''}签名`}
+                  style={{
+                    maxWidth: '100%',
+                    maxHeight: '100%',
+                    width: 'auto',
+                    height: 'auto',
+                    objectFit: 'contain',
+                    backgroundColor: 'transparent',
+                    display: 'block',
+                    margin: '0 auto',
+                  }}
+                />
+              </div>
             )}
             {titleLabel && titleValue && (
               <span
@@ -382,7 +397,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
               <th style={labelStyle}>性别</th>
               <td style={valueStyle}>{data.gender || ''}</td>
               <th style={labelStyle}>年龄</th>
-              <td style={valueStyle}>{data.age || ''}岁</td>
+              <td style={valueStyle}>{formatAge(data.age)}</td>
               <th style={{ ...labelStyle, width: '10%' }}>科室</th>
               <td style={{ ...valueStyle, fontSize: '9pt', whiteSpace: 'normal', wordBreak: 'break-all' }}>{data.dept || ''}</td>
             </tr>

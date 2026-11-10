@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { formatAge } from '@shared/utils/age';
 import ListLoader from '@client/src/components/ListLoader';
 import {
   FileEdit,
@@ -624,7 +625,7 @@ export default function RisReportPage() {
       </div>
     </div>
     <div class="print-patient-info">
-      <div>姓名：${currentTask.patientName} &nbsp; 性别：${currentTask.gender} &nbsp; 年龄：${currentTask.age}岁</div>
+      <div>姓名：${currentTask.patientName} &nbsp; 性别：${currentTask.gender} &nbsp; 年龄：${formatAge(currentTask.age)}</div>
       <div>科室：${currentTask.dept} &nbsp; 检查号：${currentTask.accessionNo}</div>
     </div>
   </div>
@@ -723,7 +724,7 @@ export default function RisReportPage() {
     lines.push('【患者信息】');
     lines.push(`姓名：${currentTask.patientName}`);
     lines.push(`性别：${currentTask.gender}`);
-    lines.push(`年龄：${currentTask.age}岁`);
+    lines.push(`年龄：${formatAge(currentTask.age)}`);
     lines.push(`科室：${currentTask.dept}`);
     lines.push(`检查号：${currentTask.accessionNo}`);
     lines.push(`设备：${currentTask.equipment}`);
@@ -1183,7 +1184,7 @@ export default function RisReportPage() {
                 <div><span className="text-slate-400">姓名：</span><span className="font-medium text-slate-800">{currentTask.patientName}</span></div>
                 <div><span className="text-slate-400">ID：</span><span className="text-slate-800">{currentTask.patientId}</span></div>
                 <div><span className="text-slate-400">性别：</span><span className="text-slate-800">{currentTask.gender}</span></div>
-                <div><span className="text-slate-400">年龄：</span><span className="text-slate-800">{currentTask.age}岁</span></div>
+                <div><span className="text-slate-400">年龄：</span><span className="text-slate-800">{formatAge(currentTask.age)}</span></div>
                 <div><span className="text-slate-400">检查号：</span><span className="text-slate-800 font-mono">{currentTask.accessionNo}</span></div>
                 <div><span className="text-slate-400">设备：</span><span className="text-slate-800">{currentTask.equipment}</span></div>
                 <div><span className="text-slate-400">科室：</span><span className="text-slate-800">{currentTask.dept}</span></div>

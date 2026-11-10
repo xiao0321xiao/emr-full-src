@@ -9,7 +9,6 @@ import {
   CheckCircle2,
   Clock,
   AlertCircle,
-  Image as ImageIcon,
   Eye,
   X as XIcon,
 } from 'lucide-react';
@@ -170,42 +169,6 @@ export default function EmrOrderExecutionPage() {
     printDocument(buildPrintHtml(), '医嘱执行单');
   };
 
-  const handleExportImage = () => {
-    const html = buildPrintHtml();
-    const iframe = document.createElement('iframe');
-    iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
-    document.body.appendChild(iframe);
-
-    const doc = iframe.contentDocument;
-    if (!doc) {
-      document.body.removeChild(iframe);
-      return;
-    }
-    doc.open();
-    doc.write(html);
-    doc.close();
-
-    const doExport = () => {
-      if (!iframe.contentDocument || !iframe.contentDocument.body) return;
-      const body = iframe.contentDocument.body;
-      import('@client/src/utils/export-a4-image')
-        .then(({ exportA4PagedImages }) => {
-          return exportA4PagedImages(body, {
-            fileName: '医嘱执行单',
-          });
-        })
-        .then(() => { document.body.removeChild(iframe); })
-        .catch(() => { document.body.removeChild(iframe); });
-    };
-
-    iframe.onload = () => {
-      setTimeout(doExport, 300);
-    };
-    setTimeout(() => {
-      if (iframe.contentDocument?.body) doExport();
-    }, 1000);
-  };
-
   const statusConfig = {
     '已执行': { className: 'bg-emerald-100 text-emerald-700 border-0', icon: CheckCircle2 },
     '待执行': { className: 'bg-amber-100 text-amber-700 border-0', icon: Clock },
@@ -232,10 +195,6 @@ export default function EmrOrderExecutionPage() {
           </Button>
           <Button variant="outline" onClick={handlePrint}>
             <Printer className="w-4 h-4 mr-1" />打印
-          </Button>
-          <Button variant="outline" onClick={handleExportImage}>
-            <ImageIcon className="w-4 h-4 mr-1" />
-            导出图片
           </Button>
         </div>
       </div>
@@ -401,9 +360,6 @@ export default function EmrOrderExecutionPage() {
               <div className="flex items-center gap-2">
                 <Button size="sm" variant="outline" onClick={handlePrint}>
                   <Printer className="w-3.5 h-3.5 mr-1" />打印
-                </Button>
-                <Button size="sm" variant="outline" onClick={handleExportImage}>
-                  <ImageIcon className="w-3.5 h-3.5 mr-1" />导出图片
                 </Button>
                 <Button size="sm" variant="ghost" onClick={() => setViewMode(false)} aria-label="关闭">
                   <XIcon className="w-4 h-4" />

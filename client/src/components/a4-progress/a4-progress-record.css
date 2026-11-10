@@ -392,9 +392,13 @@
 }
 
 .progress-signature-image {
-  height: 100%;
+  max-width: 100%;
+  max-height: 48px;
   width: auto;
+  height: auto;
   object-fit: contain;
+  display: inline-block;
+  vertical-align: middle;
   background: transparent;
   opacity: 0.9;
 }
@@ -426,8 +430,9 @@
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  height: 8mm;
-  overflow: hidden;
+  max-height: 48px;
+  max-width: 25%;
+  overflow: visible;
   margin-left: 20px;
 }
 

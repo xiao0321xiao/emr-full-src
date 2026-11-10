@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { formatAge } from '@shared/utils/age';
 import { getPatientNoLabel, formatPatientLine } from '@client/src/utils/patient-info';
 import { toast } from 'sonner';
 import {
@@ -438,7 +439,7 @@ export default function ConsentAnesthesiaPage() {
           </div>
           <div>
             <h2 className="text-xl font-bold text-slate-800">麻醉知情同意书</h2>
-            <p className="text-sm text-slate-500">患者：{form.patientName} · {form.patientGender} · {form.patientAge}岁</p>
+            <p className="text-sm text-slate-500">患者：{form.patientName} · {form.patientGender} · {formatAge(form.patientAge)}</p>
           </div>
         </div>
          <div className="flex items-center gap-2">
@@ -508,7 +509,7 @@ export default function ConsentAnesthesiaPage() {
               </div>
             </div>
             <div className="text-right text-xs text-slate-600 mt-2 w-full">
-              <div>姓名：{form.patientName} &nbsp; 性别：{form.patientGender} &nbsp; 年龄：{form.patientAge}岁</div>
+              <div>姓名：{form.patientName} &nbsp; 性别：{form.patientGender} &nbsp; 年龄：{formatAge(form.patientAge)}</div>
               <div>{formatPatientLine({ department: form.department, bedNo: form.bedNo, patientNo: form.patientNo })}</div>
            </div>
          </div>

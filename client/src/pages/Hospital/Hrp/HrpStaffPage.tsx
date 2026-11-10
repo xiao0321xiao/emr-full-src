@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { formatAge } from '@shared/utils/age';
 import { Users, Search, Plus, Eye, Edit, Trash2, Download, UserPlus, UserMinus, Briefcase, Building } from 'lucide-react';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
@@ -149,7 +150,7 @@ export default function HrpStaffPage() {
     }
     const headers = ['工号', '姓名', '性别', '年龄', '科室', '职位', '职称级别', '学历', '联系电话', '入职日期', '状态', '角色'];
     const rows = filtered.map((s) => [
-      s.id, s.name, s.gender, `${s.age}岁`, s.dept, s.position, s.level,
+      s.id, s.name, s.gender, formatAge(s.age), s.dept, s.position, s.level,
       s.education, s.phone, s.hireDate, statusLabel(s.status), roleLabel(s.role),
     ]);
     const csvContent = [headers, ...rows]
@@ -306,7 +307,7 @@ export default function HrpStaffPage() {
                   <TableCell className="font-mono text-xs text-slate-600">{s.id}</TableCell>
                   <TableCell className="text-sm font-medium text-slate-800">{s.name}</TableCell>
                   <TableCell className="text-sm text-slate-600">{s.gender}</TableCell>
-                  <TableCell className="text-sm text-slate-600">{s.age}岁</TableCell>
+                  <TableCell className="text-sm text-slate-600">{formatAge(s.age)}</TableCell>
                   <TableCell className="text-sm text-slate-600">{s.dept}</TableCell>
                   <TableCell className="text-sm text-slate-700">{s.position}</TableCell>
                   <TableCell>{getLevelBadge(s.level)}</TableCell>

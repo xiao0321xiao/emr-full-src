@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { formatAge } from '@shared/utils/age';
 import { getPatientNoLabel } from '@client/src/utils/patient-info';
 import { toast } from 'sonner';
 import {
@@ -1046,7 +1047,7 @@ export default function ConsentSpecialPage() {
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px' }}>
             <div>姓名：{form.patientName}</div>
             <div>性别：{form.patientGender}</div>
-            <div>年龄：{form.patientAge}岁</div>
+            <div>年龄：{formatAge(form.patientAge)}</div>
             <div>科室：{form.department}</div>
             <div>床号：{form.bedNo}</div>
             <div>{getPatientNoLabel(form.patientNo)}：{form.patientNo}</div>

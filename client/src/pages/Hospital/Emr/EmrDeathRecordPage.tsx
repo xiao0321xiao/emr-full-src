@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { formatAge } from '@shared/utils/age';
 import { formatPatientLine, getPatientNoLabel } from '@client/src/utils/patient-info';
 import { toast } from 'sonner';
 import {
@@ -242,7 +243,7 @@ export default function EmrDeathRecordPage() {
       </div>
     </div>
     <div class="print-patient-info">
-      <div>姓名：${patientName || ''} &nbsp; 性别：${patientGender || ''} &nbsp; 年龄：${patientAge || ''}岁</div>
+      <div>姓名：${patientName || ''} &nbsp; 性别：${patientGender || ''} &nbsp; 年龄：${formatAge(patientAge)}</div>
       <div>${formatPatientLine({ department, bedNo, patientNo })}</div>
     </div>
   </div>

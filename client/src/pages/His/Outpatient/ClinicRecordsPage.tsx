@@ -15,7 +15,6 @@ import {
    CheckSquare,
    Square,
    Printer,
-   Image as ImageIcon,
  } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
@@ -1467,81 +1466,6 @@ export default function ClinicRecordsPage() {
     }
   };
 
-  // 导出病历图片
-  const handleExportImage = async (record: ClinicRecord): Promise<void> => {
-    try {
-      const html = buildPrintHtml(
-        record,
-        assessmentResultsMap[record.id] || [],
-        signatureVisible,
-      );
-      const iframe = document.createElement('iframe');
-      iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
-      document.body.appendChild(iframe);
-
-      const doc = iframe.contentDocument;
-      if (!doc) {
-        document.body.removeChild(iframe);
-        toast.error('导出图片失败');
-        return;
-      }
-      doc.open();
-      doc.write(html);
-      doc.close();
-
-      const doExport = () => {
-        if (!iframe.contentDocument || !iframe.contentDocument.body) return;
-        const body = iframe.contentDocument.body;
-        import('@client/src/utils/export-a4-image')
-          .then(({ exportA4PagedImages }) => {
-            return exportA4PagedImages(body, { fileName: '门诊病历记录' });
-          })
-          .then(() => {
-            document.body.removeChild(iframe);
-            toast.success('导出图片成功');
-          })
-          .catch(() => {
-            document.body.removeChild(iframe);
-            toast.error('导出图片失败');
-          });
-      };
-
-      iframe.onload = () => {
-        setTimeout(doExport, 300);
-      };
-      setTimeout(() => {
-        if (iframe.contentDocument?.body && iframe.parentNode) doExport();
-      }, 1500);
-    } catch (err: unknown) {
-      logger.error('导出病历图片失败', err);
-      toast.error('导出图片失败');
-    }
-  };
-
-  // 导出住院证图片
-  const handleExportHospitalCert = async (certId: string): Promise<void> => {
-    try {
-      const cert = await getHospitalCertificate(certId);
-      const HospitalCertificatePrint = (await import('@client/src/components/HospitalCertificatePrint')).default;
-      const { renderToStaticMarkup } = await import('react-dom/server');
-      const html = renderToStaticMarkup(<HospitalCertificatePrint data={cert} embedded />);
-      const container = document.createElement('div');
-      container.setAttribute('data-no-export-padding', '');
-      container.style.cssText = 'position:absolute;left:-9999px;top:0;width:210mm;padding:18mm 20mm;box-sizing:border-box;background:#fff;';
-      container.innerHTML = html;
-      document.body.appendChild(container);
-      try {
-        const { exportA4PagedImages } = await import('@client/src/utils/export-a4-image');
-        await exportA4PagedImages(container, { fileName: '住院证' });
-      } finally {
-        if (container.parentNode) container.parentNode.removeChild(container);
-      }
-    } catch (err) {
-      logger.error('导出住院证图片失败', err);
-      toast.error('导出图片失败');
-    }
-  };
-
   const handleViewHospitalCert = async (certId: string): Promise<void> => {
     setCertViewLoading(true);
     setCertViewOpen(true);
@@ -2086,15 +2010,6 @@ export default function ClinicRecordsPage() {
                             >
                               <Printer className="w-4 h-4 mr-1" />
                               打印
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => void handleExportImage(record)}
-                              className="h-7 px-2 text-indigo-600 hover:text-indigo-700"
-                            >
-                              <ImageIcon className="w-4 h-4 mr-1" />
-                              导出图片
                             </Button>
                             <Button
                               variant="ghost"
@@ -3780,14 +3695,6 @@ export default function ClinicRecordsPage() {
                              >
                                <Printer className="w-3.5 h-3.5 mr-1" />
                                打印
-                             </Button>
-                             <Button
-                               variant="outline"
-                               size="sm"
-                               onClick={() => handleExportHospitalCert(cert.id)}
-                             >
-                               <ImageIcon className="w-3.5 h-3.5 mr-1" />
-                               导出图片
                              </Button>
                              </div>
                         </div>

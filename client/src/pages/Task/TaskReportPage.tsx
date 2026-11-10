@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { formatAge } from '@shared/utils/age';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 import {
   useParams,
@@ -437,7 +438,7 @@ const TaskReportPage: React.FC = () => {
         </div>
         <div class="rpt-info-item">
           <div class="rpt-info-label">年龄</div>
-          <div class="rpt-info-value">${escapeHtml(age ? age + '岁' : '-')}</div>
+          <div class="rpt-info-value">${escapeHtml(formatAge(age))}</div>
         </div>
         <div class="rpt-info-item">
           <div class="rpt-info-label">任务名称</div>
@@ -849,7 +850,7 @@ const TaskReportPage: React.FC = () => {
                  <td style={{ border: '1px solid #999', padding: '8px 12px', width: '14%', backgroundColor: '#f5f5f5', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>性别</td>
                  <td style={{ border: '1px solid #999', padding: '8px 12px', width: '19%', textAlign: 'center', verticalAlign: 'middle' }}>{gender || '-'}</td>
                  <td style={{ border: '1px solid #999', padding: '8px 12px', width: '14%', backgroundColor: '#f5f5f5', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>年龄</td>
-                 <td style={{ border: '1px solid #999', padding: '8px 12px', width: '20%', textAlign: 'center', verticalAlign: 'middle' }}>{age ? `${age}岁` : '-'}</td>
+                 <td style={{ border: '1px solid #999', padding: '8px 12px', width: '20%', textAlign: 'center', verticalAlign: 'middle' }}>{formatAge(age)}</td>
                </tr>
                 <tr>
                   <td style={{ border: '1px solid #999', padding: '8px 12px', backgroundColor: '#f5f5f5', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>测查项目</td>

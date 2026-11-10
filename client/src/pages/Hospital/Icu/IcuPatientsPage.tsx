@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { formatAge } from '@shared/utils/age';
 import { useNavigate } from 'react-router-dom';
 import {
   Users,
@@ -227,7 +228,7 @@ export default function IcuPatientsPage() {
                   <TableCell className="font-mono font-medium text-slate-700">{patient.bedNo}</TableCell>
                   <TableCell className="font-medium">{patient.name}</TableCell>
                   <TableCell>{patient.gender}</TableCell>
-                  <TableCell>{patient.age}岁</TableCell>
+                  <TableCell>{formatAge(patient.age)}</TableCell>
                   <TableCell className="text-slate-600 max-w-xs truncate" title={patient.diagnosis}>
                     {patient.diagnosis}
                   </TableCell>

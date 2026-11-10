@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useMemo } from 'react';
+import { formatAge } from '@shared/utils/age';
 import { Search, ChevronDown, User } from 'lucide-react';
 import { Input } from '@client/src/components/ui/input';
 import { Button } from '@client/src/components/ui/button';
@@ -115,7 +116,7 @@ export function PatientSelector({ selectedPatientId, onSelect }: PatientSelector
                         <div className="text-sm font-medium text-slate-800">
                           {patient.name}
                           <span className="text-xs text-slate-400 ml-2">
-                            {patient.gender} · {patient.age}岁
+                            {patient.gender} · {formatAge(patient.age)}
                           </span>
                         </div>
                         <div className="text-xs text-slate-500 truncate">

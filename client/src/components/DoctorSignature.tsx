@@ -47,8 +47,8 @@ const FULL_WIDTH_SPACES = '\u3000\u3000\u3000\u3000\u3000';
 const SIGNATURE_SIZE_MAP = {
   xs: { minWidth: '60px', minHeight: '22px', maxHeight: '22px' },
   sm: { minWidth: '80px', minHeight: '28px', maxHeight: '28px' },
-  md: { minWidth: '120px', minHeight: '36px', maxHeight: '36px' },
-  lg: { minWidth: '160px', minHeight: '40px', maxHeight: '40px' },
+  md: { minWidth: '120px', minHeight: '36px', maxHeight: '48px' },
+  lg: { minWidth: '160px', minHeight: '40px', maxHeight: '48px' },
 } as const;
 
 // 签名显示内容（图片或文字签名）——完整显示，不截断
@@ -84,6 +84,8 @@ const SignatureContent: React.FC<{
             width: 'auto',
             height: 'auto',
             objectFit: 'contain',
+            display: 'inline-block',
+            verticalAlign: 'middle',
             backgroundColor: 'transparent',
             backgroundImage: 'none',
           }}

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { formatAge } from '@shared/utils/age';
 import {
   FileText,
   ExternalLink,
@@ -175,7 +176,7 @@ export default function EmrEntryPage() {
                       <TableCell className="font-mono text-xs">{p.patientNo}</TableCell>
                       <TableCell className="font-medium">{p.name}</TableCell>
                       <TableCell>{p.gender}</TableCell>
-                      <TableCell>{p.age}岁</TableCell>
+                      <TableCell>{formatAge(p.age)}</TableCell>
                       <TableCell>{p.department}</TableCell>
                       <TableCell>{p.doctor}</TableCell>
                       <TableCell className="text-sm text-slate-500">{p.admissionDate}</TableCell>

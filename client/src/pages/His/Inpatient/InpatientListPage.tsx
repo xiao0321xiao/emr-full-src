@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { formatAge } from '@shared/utils/age';
 import { getPatientNoLabel } from '@client/src/utils/patient-info';
 import ListLoader from '@client/src/components/ListLoader';
 import { Spinner } from '@client/src/components/ui/spinner';
@@ -619,7 +620,7 @@ export default function InpatientListPage() {
                         {getGenderDisplay(ip.gender)}
                       </td>
                        <td className="py-3 px-3 text-slate-600">
-                         {ip.age && ip.age !== '0' ? `${ip.age}岁` : '-'}
+                         {formatAge(ip.age)}
                        </td>
                       <td className="py-3 px-3 text-slate-600">{ip.currentDeptName}</td>
                       <td className="py-3 px-3 text-slate-600">{ip.ward || '-'}</td>

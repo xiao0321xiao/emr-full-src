@@ -28,7 +28,6 @@ import {
   Eye,
   Pencil,
   Megaphone,
-  Download,
   BarChart3,
   ListTodo,
   Search,
@@ -480,16 +479,6 @@ const AdminClinicRecordsPage: React.FC = () => {
                             >
                               <Pencil className="w-4 h-4" />
                               编辑
-                            </button>
-                            <button
-                              onClick={() =>
-                                navigate(`/admin/clinic/records/${record.id}`)
-                              }
-                              className="flex items-center gap-1 text-[#3182ce] hover:text-[#2c5282] text-[14px] font-medium transition-colors"
-                              title="查看并导出图片"
-                            >
-                              <Download className="w-4 h-4" />
-                              导出图片
                             </button>
                             <button
                               onClick={() => setDeleteConfirm(record.id)}

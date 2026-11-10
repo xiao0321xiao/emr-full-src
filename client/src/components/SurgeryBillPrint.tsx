@@ -1,4 +1,5 @@
 import React from 'react';
+import { formatAge } from '@shared/utils/age';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { Image } from '@client/src/components/ui/image';
 import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentHeader';
@@ -269,7 +270,7 @@ const SurgeryBillPrint: React.FC<SurgeryBillPrintProps> = ({
               <td style={labelStyle}>性别</td>
               <td style={valueStyle}>{data.gender || DASH}</td>
               <td style={labelStyle}>年龄</td>
-              <td style={valueStyle}>{data.age || DASH}岁</td>
+              <td style={valueStyle}>{formatAge(data.age)}</td>
               <td style={labelStyle}>科室</td>
               <td style={valueStyle}>{data.dept || DASH}</td>
             </tr>

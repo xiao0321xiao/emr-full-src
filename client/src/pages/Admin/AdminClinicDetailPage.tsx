@@ -22,7 +22,6 @@ import {
   AlertTriangle,
   CheckCircle2,
   Printer,
-  Download,
   ThumbsUp,
   Send,
   Undo2,
@@ -33,7 +32,7 @@ import {
 } from 'lucide-react';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import { getDepartmentDisplayName } from '@client/src/utils/department-map';
-import { formatAge } from '@client/src/utils/format-age';
+import { formatAge } from '@shared/utils/age';
 import { getDoctorSignature, hasDoctorSignature } from '@client/src/utils/doctor-signature';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
@@ -158,7 +157,6 @@ const AdminClinicDetailPage: React.FC = () => {
   // 医生选择器状态
   const [doctorSelectorOpen, setDoctorSelectorOpen] = useState(false);
   const [doctorSearch, setDoctorSearch] = useState('');
-  const [exporting, setExporting] = useState(false);
   const printRef = useRef<HTMLDivElement>(null);
   const [doctorDeptFilter, setDoctorDeptFilter] = useState('');
 
@@ -721,13 +719,14 @@ const AdminClinicDetailPage: React.FC = () => {
        }
        .signature-img {
          display: block;
-         max-width: 100%;
-         height: 20px;
+         max-width: 25%;
+         max-height: 48px;
          width: auto;
+         height: auto;
          object-fit: contain;
           vertical-align: middle;
          background: transparent;
-          filter: none;
+           filter: none;
        }
      .signature-blank {
        height: 28px;
@@ -770,7 +769,7 @@ const AdminClinicDetailPage: React.FC = () => {
 
   <div class="patient-row">
     <span>姓名：${record.patientName || '____________'}</span>
-    <span>年龄：${record.age ? formatAge(record.age, '') : '________'}</span>
+    <span>年龄：${record.age ? formatAge(record.age) : '________'}</span>
     <span style="white-space: nowrap;">性别：${record.gender || '____'}</span>
     <span>登记号：${record.recordNo}</span>
   </div>
@@ -832,45 +831,6 @@ const AdminClinicDetailPage: React.FC = () => {
     printWin.document.open();
     printWin.document.write(buildPrintHtml());
     printWin.document.close();
-  };
-
-  const handleExportImage = async (): Promise<void> => {
-    if (!record) return;
-    setExporting(true);
-    try {
-      const iframe = document.createElement('iframe');
-      iframe.style.position = 'fixed';
-      iframe.style.left = '-9999px';
-      iframe.style.top = '0';
-      iframe.style.width = '794px';
-      iframe.style.height = '1123px';
-      iframe.style.visibility = 'hidden';
-      iframe.style.pointerEvents = 'none';
-      iframe.style.zIndex = '-1';
-      document.body.appendChild(iframe);
-      try {
-        const doc = iframe.contentDocument || iframe.contentWindow?.document;
-        if (!doc) throw new Error('无法创建打印文档');
-        doc.open();
-        doc.write(buildPrintHtml());
-        doc.close();
-        await new Promise<void>((resolve) => {
-          iframe.onload = () => resolve();
-          setTimeout(() => resolve(), 1000);
-        });
-        const body = doc.body;
-        const { exportA4PagedImages: exportFn } = await import('@client/src/utils/export-a4-image');
-        await exportFn(body, { fileName: '门诊病历记录' });
-      } finally {
-        document.body.removeChild(iframe);
-      }
-    } catch (e: unknown) {
-      logger.error('导出图片失败', e);
-      const msg = e instanceof Error ? e.message : '导出图片失败，请稍后重试';
-      toast.error(msg);
-    } finally {
-      setExporting(false);
-    }
   };
 
   const handleSave = async () => {
@@ -1273,15 +1233,6 @@ const AdminClinicDetailPage: React.FC = () => {
                   <Printer className="w-4 h-4" />
                   打印
                 </button>
-                <button
-                  onClick={handleExportImage}
-                  disabled={exporting}
-                  className="flex items-center gap-1.5 px-3 py-1.5 text-[13px] text-[#3182ce] border border-[#3182ce] rounded-md hover:bg-blue-50 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
-                  title="导出病历为图片"
-                >
-                  <Download className="w-4 h-4" />
-                  {exporting ? '导出中...' : '导出图片'}
-                </button>
                 <div className="h-5 w-px bg-gray-200"></div>
                 <button
                   onClick={() => setSubmitDialogOpen(true)}
@@ -1656,14 +1607,20 @@ const AdminClinicDetailPage: React.FC = () => {
             <p className="text-gray-500 text-[14px]">加载中...</p>
           </div>
          ) : record ? (
-           !isEditing ? (
+            !isEditing ? (
              <div
-               className="bg-white rounded-lg overflow-hidden print-content py-6 print:py-0"
-               style={{ boxShadow: '0 1px 3px rgba(0,0,0,0.08)' }}
+               className="bg-white rounded-lg overflow-auto print-content print:overflow-visible print:py-0"
+               style={{
+                 boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
+                 padding: '24px 0',
+               }}
              >
                <div
                  className="mx-auto"
-                 style={{ width: '794px', maxWidth: '100%' }}
+                 style={{
+                   width: '794px',
+                   minHeight: '1123px',
+                 }}
                >
                  <OutpatientRecordA4
                    hospital={{
@@ -1675,7 +1632,7 @@ const AdminClinicDetailPage: React.FC = () => {
                    patient={{
                      name: record.patientName,
                      gender: record.gender,
-                     age: record.age ? formatAge(record.age, '') : '',
+                     age: record.age ? formatAge(record.age) : '',
                      department: getDepartmentDisplayName(record.department),
                      recordNo: record.recordNo,
                      visitDate: record.visitDate,
@@ -1751,7 +1708,7 @@ const AdminClinicDetailPage: React.FC = () => {
                     />
                   ) : (
                     <p className="text-[14px] text-gray-800 py-2">
-                      {record.age ? formatAge(record.age, '-') : '-'}
+                      {record.age ? formatAge(record.age) : '-'}
                     </p>
                   )}
                 </div>
@@ -1966,10 +1923,10 @@ const AdminClinicDetailPage: React.FC = () => {
                                {item.categoryName}
                              </span>
                            </div>
-                           <div className="col-span-4 px-3 py-2 text-gray-800 font-medium truncate">
+                           <div className="col-span-4 px-3 py-2 text-gray-800 font-medium whitespace-pre-wrap break-words overflow-wrap-anywhere w-full">
                              {item.name}
                            </div>
-                           <div className="col-span-4 px-3 py-2">
+                           <div className="col-span-4 px-3 py-2 [&_.truncate]:whitespace-normal [&_.truncate]:break-words [&_.truncate]:overflow-wrap-anywhere">
                              <ComboboxSelect
                                value={item.result}
                                onChange={(val) => updateExamResult(item.key, val)}
@@ -2008,7 +1965,7 @@ const AdminClinicDetailPage: React.FC = () => {
                        其他/补充说明
                      </label>
                      <textarea
-                       rows={2}
+                       rows={3}
                        value={auxExamState.other}
                        onChange={(e) =>
                          setAuxExamState((prev) => ({
@@ -2022,70 +1979,33 @@ const AdminClinicDetailPage: React.FC = () => {
                    </div>
                  </div>
                 ) : (
-                  <p className="text-[14px] text-gray-800 leading-relaxed">
+                  <div className="space-y-1">
                     {(() => {
                       const text = record.auxiliaryExam || '';
-                      if (!text.trim()) return '-';
-                       const items = text
-                         .replace(/；/g, '\n')
-                         .replace(/;/g, '\n')
-                         .split('\n')
-                         .map((l) => l.trim())
-                         .filter(Boolean);
-                       const noResultNames = items
-                         .filter((item: string) => {
-                           const idx = item.indexOf('：');
-                           return idx === -1 || !item.slice(idx + 1).trim();
-                         })
-                         .map((item: string) => {
-                           const idx = item.indexOf('：');
-                           if (idx === -1) return item;
-                           return item.slice(0, idx).trim();
-                         });
-                       return noResultNames.length > 0 ? noResultNames.join('、') : '-';
-                    })()}
-                  </p>
-                )}
-              </div>
-
-              {/* 辅助检查结果 */}
-             <div className="p-5 border-b border-gray-100">
-               <h3 className="text-[16px] font-bold text-gray-800 mb-3 flex items-center gap-2">
-                 <span
-                   className="w-1 h-4 rounded-full"
-                   style={{ backgroundColor: '#3182ce' }}
-                 ></span>
-                 辅助检查结果
-               </h3>
-               {isEditing ? null : (
-                 <div className="space-y-1">
-                   {(() => {
-                     const text = record.auxiliaryExam || '';
-                     if (!text.trim()) {
-                       return <p className="text-[14px] text-gray-800">-</p>;
-                     }
+                      if (!text.trim()) {
+                        return <p className="text-[14px] text-gray-800">-</p>;
+                      }
                       const items = text
                         .replace(/；/g, '\n')
                         .replace(/;/g, '\n')
                         .split('\n')
                         .map((l) => l.trim())
                         .filter(Boolean);
-                       const withResult = items.filter((item: string) => {
-                         const idx = item.indexOf('：');
-                         return idx !== -1 && item.slice(idx + 1).trim() !== '';
-                       });
-                       if (withResult.length === 0) {
-                         return <p className="text-[14px] text-gray-800">-</p>;
-                       }
-                       return withResult.map((item, i) => (
-                         <p key={i} className="text-[14px] text-gray-800 leading-relaxed">
-                           {item}
-                         </p>
-                       ));
-                   })()}
-                 </div>
-               )}
-             </div>
+                      if (items.length === 0) {
+                        return <p className="text-[14px] text-gray-800">-</p>;
+                      }
+                      return items.map((item, i) => (
+                        <p
+                          key={i}
+                          className="text-[14px] text-gray-800 leading-relaxed whitespace-pre-wrap break-words overflow-wrap-anywhere w-full"
+                        >
+                          {item}
+                        </p>
+                      ));
+                    })()}
+                  </div>
+                )}
+              </div>
 
             {/* 体格检查（只读） */}
             <div className="p-5 border-b border-gray-100">

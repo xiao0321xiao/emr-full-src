@@ -1,4 +1,5 @@
 // 知情同意书系列改造参考（其他页可同模式）：
+import { formatAge } from '@shared/utils/age';
 // - ConsentSpecialPage / ConsentNarcoticsPage / ConsentCriticalPage / ConsentSelfPayPage / ConsentInvoluntaryPage
 //   1. 科室 Input → DepartmentSelect (selectors/)
 //   2. 床号 Input → BedSelect (selectors/)
@@ -825,7 +826,7 @@ export default function ConsentSurgeryPage() {
           <div>
             <h2 className="text-xl font-bold text-slate-800">手术知情同意书</h2>
             <p className="text-sm text-slate-500">
-              患者：{patientName} · {patientGender} · {patientAge}岁
+              患者：{patientName} · {patientGender} · {formatAge(patientAge)}
             </p>
           </div>
         </div>
@@ -912,7 +913,7 @@ export default function ConsentSurgeryPage() {
                </div>
              </div>
              <div className="text-right text-xs text-slate-600 mt-2 w-full">
-               <div>姓名：{patientName} &nbsp; 性别：{patientGender} &nbsp; 年龄：{patientAge}岁</div>
+               <div>姓名：{patientName} &nbsp; 性别：{patientGender} &nbsp; 年龄：{formatAge(patientAge)}</div>
                <div>{formatPatientLine({ department, bedNo, patientNo })}</div>
              </div>
             <div className="print-header-qr-text text-[8px] text-slate-400 mt-1">
@@ -1533,7 +1534,7 @@ export default function ConsentSurgeryPage() {
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px' }}>
             <div>姓名：{patientName}</div>
             <div>性别：{patientGender}</div>
-            <div>年龄：{patientAge}岁</div>
+            <div>年龄：{formatAge(patientAge)}</div>
             <div>科室：{department}</div>
             <div>床号：{bedNo}</div>
             <div>{getPatientNoLabel(patientNo)}：{patientNo}</div>

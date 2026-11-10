@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
+import { formatAge } from '@shared/utils/age';
 import {
   UserPlus,
   Search,
@@ -474,7 +475,7 @@ export default function TriagePage() {
                    <div className="flex items-center gap-2">
                      <span className="font-bold text-slate-800">{p.patientName}</span>
                      <Badge className="bg-blue-50 text-blue-600">{p.visitNo}</Badge>
-                      <span className="text-sm text-slate-500">{p.gender} / {p.age ?? '—'}岁</span>
+                      <span className="text-sm text-slate-500">{p.gender} / {formatAge(p.age)}</span>
                      <Badge variant="secondary" className="bg-slate-100 text-slate-600 text-[10px]">
                        {p.regType}
                      </Badge>

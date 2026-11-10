@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { formatAge } from '@shared/utils/age';
 import { toast } from 'sonner';
 import { showConfirm } from '@lark-apaas/client-toolkit';
 import {
@@ -453,7 +454,7 @@ export default function EmrOrdersPage() {
             </div>
             <div>
               <div className="font-medium text-slate-800">{selectedPatient?.name || '未选择'}</div>
-              <div className="text-xs text-slate-500">{selectedPatient?.gender || '-'} · {selectedPatient?.age || '-'}岁 · {selectedPatient?.department || '-'}</div>
+              <div className="text-xs text-slate-500">{selectedPatient?.gender || '-'} · {formatAge(selectedPatient?.age)}岁 · {selectedPatient?.department || '-'}</div>
               <div className="text-xs text-slate-400">{selectedPatient?.bedNo || '-'} 床</div>
             </div>
           </div>

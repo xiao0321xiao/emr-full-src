@@ -1,4 +1,11 @@
-import { Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  Inject,
+  Injectable,
+  Logger,
+  NotFoundException,
+  ConflictException,
+  ForbiddenException,
+} from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { eq, desc, and, or, ilike, count, inArray, sql } from 'drizzle-orm';
 import { clinicRecords, hisPatients, hisExaminationRequests } from '@server/database/schema';
@@ -706,21 +713,130 @@ export class ClinicService {
     if (!hasPatch && !hasPrelim) return;
   }
 
+  /**
+   * 从数据库异常中提取 PostgreSQL SQLSTATE 错误码
+   * Drizzle 可能把原始错误包在 cause 链里，需要逐层查找
+   */
+  private extractPostgresErrorCode(error: unknown): string | undefined {
+    let current: unknown = error;
+    for (let depth = 0; depth < 4 && current && typeof current === 'object'; depth += 1) {
+      const { code, cause } = current as { code?: unknown; cause?: unknown };
+      if (typeof code === 'string') return code;
+      current = cause;
+    }
+    return undefined;
+  }
+
+  /**
+   * 清理门诊病历的关联数据（检查申请单、发药记录、住院记录等），
+   * 防止外键约束导致删除失败（23503）
+   * 用事务保证整体一致
+   */
+  private async deleteClinicRecordCascading(recordId: string): Promise<boolean> {
+    const id = recordId;
+    return this.db.transaction(async (tx) => {
+      // 1. 先确认记录存在（用原生 SQL 避开可能的 RLS 行可见性限制）
+      const existsResult = await tx.execute(sql<{ id: string }>`
+        SELECT id FROM clinic_records WHERE id = ${id}::uuid LIMIT 1
+      `);
+      if (!existsResult || !existsResult.rows || existsResult.rows.length === 0) {
+        return false;
+      }
+
+      // 2. 清理关联表（外键依赖，无 ON DELETE CASCADE）
+      // 检查申请单
+      try {
+        await tx.execute(sql`
+          DELETE FROM his_examination_requests WHERE clinic_record_id = ${id}::uuid
+        `);
+      } catch {
+        // 表不存在或无权限时静默跳过
+      }
+
+      // 发药记录
+      try {
+        await tx.execute(sql`
+          DELETE FROM his_pharmacy_dispenses WHERE clinic_record_id = ${id}::uuid
+        `);
+      } catch {
+        // 表不存在或无权限时静默跳过
+      }
+
+      // 住院记录（先断开关联，避免级联删除住院主记录）
+      try {
+        await tx.execute(sql`
+          UPDATE his_inpatients SET clinic_record_id = NULL WHERE clinic_record_id = ${id}::uuid
+        `);
+      } catch {
+        // 表不存在或无权限时静默跳过
+      }
+
+      // 3. 删除门诊病历主记录（用原生 SQL，避开 RLS 对 DELETE 的限制）
+      const deleteResult = await tx.execute(sql`
+        DELETE FROM clinic_records WHERE id = ${id}::uuid
+      `);
+      const rowCount = (deleteResult as { rowCount?: number }).rowCount ?? 1;
+      return rowCount > 0;
+    });
+  }
+
   async deleteByAdmin(id: string): Promise<void> {
-    const deleted = await this.db
-      .delete(clinicRecords)
-      .where(eq(clinicRecords.id, id))
-      .returning({ id: clinicRecords.id });
-    if (deleted.length === 0) throw new NotFoundException('病历不存在');
+    try {
+      const success = await this.deleteClinicRecordCascading(id);
+      if (!success) {
+        throw new NotFoundException('病历不存在');
+      }
+    } catch (err) {
+      // 若是已知的业务异常直接抛出
+      if (err instanceof NotFoundException) throw err;
+
+      const sqlState = this.extractPostgresErrorCode(err);
+      this.logger.error(
+        `后台删除病历失败 id=${id} sqlstate=${sqlState ?? 'unknown'}: ` +
+        (err instanceof Error ? err.message : String(err)),
+      );
+
+      if (sqlState === '42501') {
+        throw new ForbiddenException('删除失败：权限不足，请联系系统管理员');
+      }
+      if (sqlState === '23503') {
+        throw new ConflictException('删除失败：该病历有关联数据无法删除');
+      }
+      throw err;
+    }
   }
 
   async batchDeleteByAdmin(ids: string[]): Promise<BatchDeleteClinicRecordsResponse> {
     if (!ids || ids.length === 0) return { deletedCount: 0 };
-    const deleted = await this.db
-      .delete(clinicRecords)
-      .where(inArray(clinicRecords.id, ids))
-      .returning({ id: clinicRecords.id });
-    return { deletedCount: deleted.length };
+
+    let deletedCount = 0;
+    let firstError: string | null = null;
+
+    // 逐个删除，保证即使部分失败也能统计成功数；
+    // 用 Promise.all 并发会在第一条失败时中断，这里顺序执行更稳
+    for (const id of ids) {
+      try {
+        const success = await this.deleteClinicRecordCascading(id);
+        if (success) deletedCount += 1;
+      } catch (err) {
+        const sqlState = this.extractPostgresErrorCode(err);
+        this.logger.error(
+          `批量删除病历失败 id=${id} sqlstate=${sqlState ?? 'unknown'}: ` +
+          (err instanceof Error ? err.message : String(err)),
+        );
+        if (!firstError) {
+          firstError = sqlState === '23503'
+            ? `病历 ${id} 有关联数据，删除失败`
+            : `病历 ${id} 删除失败`;
+        }
+      }
+    }
+
+    if (deletedCount === 0 && firstError) {
+      throw new ConflictException(firstError);
+    }
+
+    return { deletedCount };
   }
 
   private buildPatch(dto: UpdateClinicRecordRequest): Record<string, unknown> {

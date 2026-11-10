@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react';
+import { formatAge } from '@shared/utils/age';
 import {
   CalendarCheck,
   Search,
@@ -431,7 +432,7 @@ export default function AppointmentPage() {
                       <div>
                         <div className="font-medium text-slate-800 text-sm">{appt.patientName}</div>
                         <div className="text-xs text-slate-400">
-                          {appt.gender} · {appt.age}岁
+                          {appt.gender} · {formatAge(appt.age)}
                         </div>
                       </div>
                     </div>

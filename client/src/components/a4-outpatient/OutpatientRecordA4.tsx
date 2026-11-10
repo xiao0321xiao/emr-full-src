@@ -1,6 +1,7 @@
 import { type ReactNode } from 'react';
 import { Image } from '@client/src/components/ui/image';
 import './a4-outpatient-record.css';
+import { formatAge } from '@shared/utils/age';
 
 /** 诊断条目 */
 export interface PrintDiagnosisItem {
@@ -184,7 +185,7 @@ export function OutpatientRecordA4({
               </td>
               <td style={{ width: '25%' }}>
                 <span className="label">年龄：</span>
-                <span className="value">{patient.age || '________'}</span>
+                <span className="value">{patient.age ? formatAge(patient.age) : '________'}</span>
               </td>
               <td style={{ width: '25%' }}>
                 <span className="label">门诊号：</span>

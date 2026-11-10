@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
+import { formatAge } from '@shared/utils/age';
 import { User } from 'lucide-react';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
 import { Badge } from '@client/src/components/ui/badge';
@@ -361,7 +362,7 @@ export function PatientSelect(props: PatientSelectProps) {
               <span className="text-xs text-slate-500 font-normal">
                 （{item.gender || '—'}，
                 {item.age != null && item.age !== undefined
-                  ? `${item.age}岁`
+                  ? formatAge(item.age)
                   : '年龄不详'}
                 ）
               </span>

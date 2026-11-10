@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react';
+import { formatAge } from '@shared/utils/age';
 import {
   BedDouble,
   Search,
@@ -292,7 +293,7 @@ export default function BedManagementPage() {
                         {b.patientName ? (
                           <div>
                             <div className="font-medium text-sm">{b.patientName}</div>
-                            <div className="text-xs text-slate-500">{b.patientGender} · {b.patientAge}岁</div>
+                            <div className="text-xs text-slate-500">{b.patientGender} · {formatAge(b.patientAge)}</div>
                           </div>
                         ) : (
                           <span className="text-slate-400">-</span>

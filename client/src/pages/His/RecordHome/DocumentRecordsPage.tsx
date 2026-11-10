@@ -1,4 +1,5 @@
 import { useState, useCallback, useEffect } from 'react';
+import { formatAge } from '@shared/utils/age';
 import {
   Search,
   FileText,
@@ -274,7 +275,7 @@ export default function DocumentRecordsPage() {
                               {isIp ? '住院' : '门诊'}
                             </Badge>
                             <span className="text-xs text-slate-500 font-normal">
-                              （{p.gender}，{p.age}岁）
+                              （{p.gender}，{formatAge(p.age)}）
                             </span>
                           </div>
                           <div className="text-xs text-slate-500 flex items-center gap-2">
@@ -372,7 +373,7 @@ export default function DocumentRecordsPage() {
                   </div>
                   <div className="text-xs text-slate-500 flex gap-3">
                     <span>
-                      {selectedPatient.gender} · {selectedPatient.age}岁
+                      {selectedPatient.gender} · {formatAge(selectedPatient.age)}
                     </span>
                     <span>
                       {getPatientNoLabel(

@@ -15,7 +15,6 @@ import {
   Scissors,
   DollarSign,
   PenTool,
-  Image as ImageIcon,
   X,
   Eye,
 } from 'lucide-react';
@@ -38,7 +37,8 @@ import {
 } from '@client/src/data/surgery-loader';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
-import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { getHospitalNameSetting } from '@client/src/utils/hospital-settings';
+import { formatAge } from '@shared/utils/age';
 
 interface SectionCardProps {
   title: string;
@@ -411,7 +411,7 @@ export default function RecordHomePage() {
       </div>
     </div>
     <div class="print-patient-info">
-      <div>姓名：${escapeHtml(record.patientName)} &nbsp; 性别：${escapeHtml(record.gender || '')} &nbsp; 年龄：${escapeHtml(record.age || '')}岁</div>
+      <div>姓名：${escapeHtml(record.patientName)} &nbsp; 性别：${escapeHtml(record.gender || '')} &nbsp; 年龄：${escapeHtml(formatAge(record.age))}</div>
       <div>住院号：${escapeHtml(selectedInpatient?.inpatientNo || '')} &nbsp; 床号：${escapeHtml(record.bedNo || '')}</div>
       <div>入院科室：${escapeHtml(record.admittingDept || '')} &nbsp; 出院科室：${escapeHtml(record.dischargingDept || '')}</div>
     </div>
@@ -422,7 +422,7 @@ export default function RecordHomePage() {
   <div class="print-info-grid">
     <div class="print-info-item"><span class="print-info-label">姓名：</span><span class="print-info-value">${escapeHtml(record.patientName)}</span></div>
     <div class="print-info-item"><span class="print-info-label">性别：</span><span class="print-info-value">${escapeHtml(record.gender || '')}</span></div>
-    <div class="print-info-item"><span class="print-info-label">年龄：</span><span class="print-info-value">${escapeHtml(record.age || '')}岁</span></div>
+    <div class="print-info-item"><span class="print-info-label">年龄：</span><span class="print-info-value">${escapeHtml(formatAge(record.age))}</span></div>
     <div class="print-info-item"><span class="print-info-label">住院号：</span><span class="print-info-value">${escapeHtml(selectedInpatient?.inpatientNo || '')}</span></div>
     <div class="print-info-item"><span class="print-info-label">身份证号：</span><span class="print-info-value">${escapeHtml(record.idCard || '')}</span></div>
     <div class="print-info-item"><span class="print-info-label">联系电话：</span><span class="print-info-value">${escapeHtml(record.phone || '')}</span></div>
@@ -510,41 +510,6 @@ export default function RecordHomePage() {
     printWindow.onload = () => {
       setTimeout(() => { printWindow.print(); }, 200);
     };
-  };
-
-  const handleExportImage = () => {
-    if (!selectedId) return;
-    const html = buildPrintHtml();
-    const iframe = document.createElement('iframe');
-    iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
-    document.body.appendChild(iframe);
-
-    const doc = iframe.contentDocument;
-    if (!doc) {
-      document.body.removeChild(iframe);
-      return;
-    }
-    doc.open();
-    doc.write(html);
-    doc.close();
-
-    const doExport = () => {
-      if (!iframe.contentDocument || !iframe.contentDocument.body) return;
-      const body = iframe.contentDocument.body;
-      import('@client/src/utils/export-a4-image')
-        .then(({ exportA4PagedImages }) => {
-          return exportA4PagedImages(body, { fileName: '病历首页' });
-        })
-        .then(() => { document.body.removeChild(iframe); })
-        .catch(() => { document.body.removeChild(iframe); });
-    };
-
-    iframe.onload = () => {
-      setTimeout(doExport, 300);
-    };
-    setTimeout(() => {
-      if (iframe.contentDocument?.body) doExport();
-    }, 1000);
   };
 
   const handleView = () => {
@@ -655,10 +620,6 @@ export default function RecordHomePage() {
               <Button variant="outline" onClick={handlePrint} disabled={!selectedId}>
                 <Printer className="w-4 h-4" />
                 打印
-              </Button>
-              <Button variant="outline" onClick={handleExportImage}>
-                <ImageIcon className="w-4 h-4" />
-                导出图片
               </Button>
               <Button
                 onClick={handleSave}
