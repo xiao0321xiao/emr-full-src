@@ -31,6 +31,7 @@ import { AnesthesiaPrint } from '@client/src/components/AnesthesiaPrint';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { DEFAULT_HOSPITAL_NAME, DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
 import { formatPatientLine } from '@client/src/utils/patient-info';
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import {
@@ -357,8 +358,8 @@ export default function AnesthesiaPage() {
   const latestVital = vitalRecords.length > 0 ? vitalRecords[vitalRecords.length - 1] : null;
 
   const { hospitalName, hospitalEnName } = useHospitalName();
-  const HOSPITAL_NAME = '奶龙国第一人民医院';
-  const HOSPITAL_EN = "NAILONG FIRST PEOPLE'S HOSPITAL";
+  const HOSPITAL_NAME = DEFAULT_HOSPITAL_NAME;
+  const HOSPITAL_EN = DEFAULT_HOSPITAL_EN;
 
   const escapeHtml = (str: string): string => {
     return str.replace(/</g, '&lt;').replace(/>/g, '&gt;');

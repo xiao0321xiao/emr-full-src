@@ -18,6 +18,7 @@ import { getClinicDepartmentDisplay as getDepartmentDisplay } from '@client/src/
 import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
 import { getDrugDisplayName } from '@client/src/utils/drug-name-map';
 import { formatAge } from '@client/src/utils/format-age';
+import { DEFAULT_HOSPITAL_NAME, DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
 import type { ClinicAssessmentResult } from '@shared/api.interface';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
@@ -159,8 +160,8 @@ const BODY_FONT_SIZE_PX = 13;
 const BODY_LINE_HEIGHT = 1.6;
 
 /** LEKE 专属模板院名 */
-const LEKE_HOSPITAL_NAME = '奶龙国第一人民医院';
-const LEKE_HOSPITAL_EN_NAME = 'NAILONG FIRST PEOPLE\'S HOSPITAL';
+const LEKE_HOSPITAL_NAME = DEFAULT_HOSPITAL_NAME;
+const LEKE_HOSPITAL_EN_NAME = DEFAULT_HOSPITAL_EN;
 
 /** 段落块之间的间距 */
 const SECTION_GAP_PX = 4;

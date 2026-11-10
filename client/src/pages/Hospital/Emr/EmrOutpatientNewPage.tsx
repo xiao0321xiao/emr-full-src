@@ -11,9 +11,9 @@ import {
   updatePatient,
 } from '@client/src/store/patientStore';
 import type { Patient } from '@client/src/store/patientStore';
-import {
-  saveEmrAsClinicRecord,
+import { saveEmrAsClinicRecord,
 } from '@client/src/data/clinic';
+import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
 import {
   FilePlus,
   User,
@@ -339,7 +339,7 @@ export default function EmrOutpatientNewPage() {
       <img src="${emblemUrl}" class="hospital-emblem" alt="医院院徽" />
       <div class="hospital-names">
         <div class="hospital-name-cn">奶龙国第一人民医院</div>
-        <div class="hospital-name-en">NAILONG FIRST PEOPLE'S HOSPITAL</div>
+        <div class="hospital-name-en">${DEFAULT_HOSPITAL_EN}</div>
       </div>
     </div>
     <div class="record-title-block">
