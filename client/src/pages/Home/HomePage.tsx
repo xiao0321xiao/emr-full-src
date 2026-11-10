@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect, useRef, useCallback, useTransition, useDeferredValue } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Sparkles, BookOpen, Building2, Pill, QrCode, Search, ChevronDown } from 'lucide-react';
+import { Sparkles, BookOpen, Building2, Pill, QrCode, Search, ChevronDown, ListChecks } from 'lucide-react';
 import { QRCodeCanvas } from 'qrcode.react';
 import { SCALE_CATEGORIES, SCALE_LIST_FOR_EXAM, scales, type ScaleForExam } from '@client/src/data/scales';
 import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
@@ -29,8 +29,12 @@ const HomePage = () => {
   const [searchKeyword, setSearchKeyword] = useState<string>('');
   const [debouncedSearchKeyword, setDebouncedSearchKeyword] = useState<string>('');
   const [showQrDialog, setShowQrDialog] = useState(false);
+  const [showBatchDialog, setShowBatchDialog] = useState(false);
   const [showHospitalLogin, setShowHospitalLogin] = useState(false);
   const [selectedScales, setSelectedScales] = useState<string[]>([]);
+  const [batchSelectedScales, setBatchSelectedScales] = useState<string[]>([]);
+  const [batchCategory, setBatchCategory] = useState<string>('all');
+  const [expandedBatchCategories, setExpandedBatchCategories] = useState<Set<string>>(new Set());
   const [qrCategory, setQrCategory] = useState<string>('all');
   const [visibleCount, setVisibleCount] = useState<number>(BATCH_SIZE);
   const [expandedQrCategories, setExpandedQrCategories] = useState<Set<string>>(new Set());
@@ -263,6 +267,58 @@ const HomePage = () => {
     });
   };
 
+  // 多量表同时测相关状态
+  const toggleBatchScale = (key: string, checked: boolean) => {
+    setBatchSelectedScales((prev) =>
+      checked ? [...prev, key] : prev.filter((k) => k !== key),
+    );
+  };
+
+  const toggleBatchCategoryAll = (categoryKey: string, checked: boolean) => {
+    const catScales = displayScales.filter((s) => s.category === categoryKey).map((s) => s.key);
+    setBatchSelectedScales((prev) => {
+      if (checked) {
+        const merged = new Set(prev);
+        catScales.forEach((k) => merged.add(k));
+        return Array.from(merged);
+      } else {
+        return prev.filter((k) => !catScales.includes(k));
+      }
+    });
+  };
+
+  const toggleBatchCategoryExpand = useCallback((catKey: string) => {
+    setExpandedBatchCategories((prev) => {
+      const next = new Set(prev);
+      if (next.has(catKey)) {
+        next.delete(catKey);
+      } else {
+        next.add(catKey);
+      }
+      return next;
+    });
+  }, []);
+
+  const batchFilteredScales = useMemo(() => {
+    return batchCategory === 'all' || batchCategory === ''
+      ? displayScales
+      : displayScales.filter((s) => s.category === batchCategory);
+  }, [batchCategory, displayScales]);
+
+  const handleOpenBatch = () => {
+    setBatchSelectedScales([]);
+    setBatchCategory('all');
+    setExpandedBatchCategories(new Set());
+    setShowBatchDialog(true);
+  };
+
+  const handleStartBatchAssessment = () => {
+    if (batchSelectedScales.length === 0) return;
+    const firstScale = batchSelectedScales[0];
+    setShowBatchDialog(false);
+    navigate(`/assessment/${firstScale}?batch=${encodeURIComponent(batchSelectedScales.join(','))}`);
+  };
+
   const batchQrUrl = selectedScales.length > 0
     ? resolveAppUrl(`/clinic/assessment-task?scales=${encodeURIComponent(selectedScales.join(','))}`)
     : '';
@@ -397,6 +453,14 @@ const HomePage = () => {
             <Button
               variant="outline"
               size="sm"
+              onClick={handleOpenBatch}
+            >
+              <ListChecks className="w-4 h-4 mr-1" />
+              多量表同时测
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
               onClick={handleOpenQr}
             >
               <QrCode className="w-4 h-4 mr-1" />
@@ -447,6 +511,126 @@ const HomePage = () => {
           </div>
         )}
       </main>
+
+      {/* 多量表同时测弹窗 */}
+      <Dialog open={showBatchDialog} onOpenChange={setShowBatchDialog}>
+        <DialogContent className="max-w-2xl max-h-[85vh] flex flex-col">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <ListChecks className="w-5 h-5 text-blue-600" />
+              多量表同时测评
+            </DialogTitle>
+          </DialogHeader>
+          <div className="flex-1 overflow-hidden flex flex-col gap-3">
+            {/* 分类筛选 */}
+            <div className="flex flex-wrap gap-2">
+              <Button
+                size="sm"
+                variant={batchCategory === 'all' ? 'default' : 'outline'}
+                onClick={() => setBatchCategory('all')}
+              >
+                全部
+              </Button>
+              {qrCategories.map((cat) => (
+                <Button
+                  key={cat.key}
+                  size="sm"
+                  variant={batchCategory === cat.key ? 'default' : 'outline'}
+                  onClick={() => setBatchCategory(cat.key)}
+                >
+                  {cat.name}
+                </Button>
+              ))}
+            </div>
+            {/* 量表列表 */}
+            <div className="flex-1 overflow-y-auto pr-2 space-y-2">
+              {batchCategory === 'all'
+                ? qrCategories.map((cat) => {
+                    const catScales = displayScales.filter((s) => s.category === cat.key);
+                    const allChecked = catScales.every((s) => batchSelectedScales.includes(s.key));
+                    const isExpanded = expandedBatchCategories.has(cat.key);
+                    return (
+                      <div key={cat.key} className="border border-slate-200 rounded-lg overflow-hidden">
+                        <button
+                          type="button"
+                          onClick={() => toggleBatchCategoryExpand(cat.key)}
+                          className="w-full flex items-center gap-2 px-3 py-2 bg-slate-50 hover:bg-slate-100 transition-colors text-left"
+                        >
+                          <ChevronDown
+                            className={`w-4 h-4 text-slate-500 transition-transform flex-shrink-0 ${
+                              isExpanded ? 'rotate-180' : ''
+                            }`}
+                          />
+                          <Checkbox
+                            id={`batch-cat-${cat.key}`}
+                            checked={allChecked}
+                            onCheckedChange={(v) => {
+                              toggleBatchCategoryAll(cat.key, !!v);
+                            }}
+                            onClick={(e) => e.stopPropagation()}
+                          />
+                          <label
+                            htmlFor={`batch-cat-${cat.key}`}
+                            className="text-sm font-medium text-slate-700 cursor-pointer flex-1"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            {cat.name}（{catScales.length}个）
+                          </label>
+                        </button>
+                        {isExpanded && (
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-0.5 p-2">
+                            {catScales.map((scale) => (
+                              <div key={scale.key} className="flex items-center gap-2 px-2 py-1.5 hover:bg-slate-50 rounded">
+                                <Checkbox
+                                  id={`batch-scale-${scale.key}`}
+                                  checked={batchSelectedScales.includes(scale.key)}
+                                  onCheckedChange={(v) => toggleBatchScale(scale.key, !!v)}
+                                />
+                                <label
+                                  htmlFor={`batch-scale-${scale.key}`}
+                                  className="text-sm text-slate-600 cursor-pointer flex-1 break-words leading-snug"
+                                >
+                                  {scale.name}
+                                </label>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })
+                : batchFilteredScales.map((scale) => (
+                    <div key={scale.key} className="flex items-center gap-2 px-3 py-2 hover:bg-slate-50 rounded">
+                      <Checkbox
+                        id={`batch-scale-${scale.key}`}
+                        checked={batchSelectedScales.includes(scale.key)}
+                        onCheckedChange={(v) => toggleBatchScale(scale.key, !!v)}
+                      />
+                      <label
+                        htmlFor={`batch-scale-${scale.key}`}
+                        className="text-sm text-slate-700 cursor-pointer flex-1 break-words leading-snug"
+                      >
+                        {scale.name}
+                      </label>
+                    </div>
+                  ))}
+            </div>
+            {/* 底部操作 */}
+            <div className="flex items-center justify-between pt-3 border-t border-slate-200">
+              <span className="text-sm text-slate-500">
+                已选 <span className="font-bold text-blue-600">{batchSelectedScales.length}</span> 个量表
+              </span>
+              <Button
+                onClick={handleStartBatchAssessment}
+                disabled={batchSelectedScales.length === 0}
+                className="bg-[#2b6cb0] hover:bg-[#2c5282]"
+              >
+                开始测评
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* 批量测评二维码弹窗 */}
       <Dialog open={showQrDialog} onOpenChange={setShowQrDialog}>

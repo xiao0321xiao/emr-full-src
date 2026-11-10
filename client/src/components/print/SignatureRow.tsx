@@ -189,7 +189,7 @@ const SignatureImage: React.FC<{
           }}
         />
       ) : (
-        <img
+        <Image
           src={src}
           alt={alt}
           loading="eager"

@@ -18,6 +18,8 @@ import type {
   PublicSettingsResponse,
   AdminUpdateSettingsRequest,
   AdminSettingsResponse,
+  SearchAssessmentsParams,
+  SearchAssessmentsResponse,
   Announcement,
   AdminListAnnouncementsResponse,
   AdminCreateAnnouncementRequest,
@@ -64,6 +66,26 @@ export async function getAssessment(
     return response.data;
   } catch (error) {
     logger.error('获取测评记录失败', error);
+    throw error;
+  }
+}
+
+export async function searchAssessments(
+  params: SearchAssessmentsParams
+): Promise<SearchAssessmentsResponse> {
+  try {
+    const searchParams = new URLSearchParams();
+    if (params.userName) searchParams.append('userName', params.userName);
+    if (params.scaleKey) searchParams.append('scaleKey', params.scaleKey);
+    if (params.page !== undefined) searchParams.append('page', String(params.page));
+    if (params.pageSize !== undefined) searchParams.append('pageSize', String(params.pageSize));
+    const response = await axiosForBackend({
+      url: `/api/assessments?${searchParams.toString()}`,
+      method: 'GET',
+    });
+    return response.data;
+  } catch (error) {
+    logger.error('搜索测评记录失败', error);
     throw error;
   }
 }

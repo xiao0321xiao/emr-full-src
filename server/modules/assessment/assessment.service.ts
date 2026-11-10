@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger, NotFoundException, ConflictException } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
-import { eq, desc, and } from 'drizzle-orm';
+import { eq, desc, and, like, count } from 'drizzle-orm';
 import { assessments, assessmentTasks, assessmentTaskRecords, userSessions } from '@server/database/schema';
 import type {
   CreateAssessmentRequest,
@@ -9,6 +9,8 @@ import type {
   AssessmentTask,
   TaskSubmitAssessmentRequest,
   ClinicAssessmentResult,
+  SearchAssessmentsResponse,
+  AssessmentRecord,
 } from '@shared/api.interface';
 
 @Injectable()
@@ -195,6 +197,68 @@ export class AssessmentService {
       durationMs: row.durationMs ?? 0,
       clinicRecordId: row.clinicRecordId ?? undefined,
       createdAt: row.createdAt.toISOString(),
+    };
+  }
+
+  async search(
+    userName?: string,
+    scaleKey?: string,
+    page: number = 1,
+    pageSize: number = 20,
+  ): Promise<SearchAssessmentsResponse> {
+    const conditions = [];
+    if (userName) {
+      conditions.push(like(assessments.userName, `%${userName}%`));
+    }
+    if (scaleKey) {
+      conditions.push(eq(assessments.scaleKey, scaleKey));
+    }
+
+    const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+    const offset = (page - 1) * pageSize;
+
+    const [countResult, rows] = await Promise.all([
+      this.db
+        .select({ count: count() })
+        .from(assessments)
+        .where(whereClause),
+      this.db
+        .select()
+        .from(assessments)
+        .where(whereClause)
+        .orderBy(desc(assessments.createdAt))
+        .limit(pageSize)
+        .offset(offset),
+    ]);
+
+    const total = Number(countResult[0]?.count ?? 0);
+    const items: AssessmentRecord[] = rows.map((row) => ({
+      id: row.id,
+      scaleKey: row.scaleKey,
+      scaleName: row.scaleName,
+      userName: row.userName,
+      gender: row.gender,
+      age: row.age ?? '',
+      education: row.education ?? '',
+      maritalStatus: row.maritalStatus ?? '',
+      isAnonymous: row.isAnonymous,
+      answers: (row.answers ?? []) as number[],
+      totalScore: row.totalScore ?? 0,
+      factorScores: (row.factorScores ?? {}) as Record<string, number>,
+      resultLevel: row.resultLevel ?? '',
+      resultDiagnosis: row.resultDiagnosis ?? '',
+      resultSuggestion: row.resultSuggestion ?? '',
+      symptomDescription: '',
+      reliability: (row.reliability ?? null) as ReliabilityResult | null,
+      durationMs: row.durationMs ?? 0,
+      createdAt: row.createdAt.toISOString(),
+    }));
+
+    return {
+      items,
+      total,
+      page,
+      pageSize,
     };
   }
 

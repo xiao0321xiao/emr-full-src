@@ -1,4 +1,4 @@
-import { Controller, Post, Get, Body, Param, Req } from '@nestjs/common';
+import { Controller, Post, Get, Body, Param, Req, Query } from '@nestjs/common';
 import type { Request } from 'express';
 import { AssessmentService } from './assessment.service';
 import type {
@@ -6,6 +6,7 @@ import type {
   CreateAssessmentResponse,
   GetAssessmentResponse,
   ClinicAssessmentResult,
+  SearchAssessmentsResponse,
 } from '@shared/api.interface';
 
 @Controller('api/assessments')
@@ -21,6 +22,23 @@ export class AssessmentController {
     const token = typeof appUserToken === 'string' ? appUserToken : undefined;
     const id = await this.assessmentService.create(dto, token);
     return { id };
+  }
+
+  @Get()
+  async search(
+    @Query('userName') userName?: string,
+    @Query('scaleKey') scaleKey?: string,
+    @Query('page') page?: string,
+    @Query('pageSize') pageSize?: string,
+  ): Promise<SearchAssessmentsResponse> {
+    const pageNum = page ? Number(page) : 1;
+    const pageSizeNum = pageSize ? Number(pageSize) : 20;
+    return this.assessmentService.search(
+      userName || undefined,
+      scaleKey || undefined,
+      pageNum,
+      pageSizeNum,
+    );
   }
 
   @Get('by-clinic-record/:clinicRecordId')

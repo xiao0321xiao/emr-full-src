@@ -173,9 +173,102 @@ const recalcFactorScores = (scale: ScaleConfig, record: GetAssessmentResponse): 
 /**
  * 打印前用JS物理切片：克隆DOM →,&nbsp;测量高度 → 插入分页符
  * 支持两种容器：#report-content（单量表）和 .task-report-body（综合报告）\n */
+function isSignatureBlock(el: HTMLElement): boolean {
+    if (el.classList.contains('signature-block')) return true;
+    if (el.querySelector('.signature-block')) return true;
+    const text = el.textContent || '';
+    return /心理咨询师[：:]/.test(text) && /评定者[：:]/.test(text) && el.children.length <= 6;
+  }
+
+  function processChildren(
+    container: HTMLElement,
+    startAccum: number,
+    pageHeight: number,
+    insertBreak: (el: Element) => void,
+  ): number {
+    const children = Array.from(container.children) as HTMLElement[];
+    let accumulated = startAccum;
+
+    for (let i = 0; i < children.length; i++) {
+      const child = children[i];
+      const h = child.offsetHeight || 0;
+      if (h === 0) continue;
+
+      if (isSignatureBlock(child)) {
+        if (accumulated + h > pageHeight) {
+          insertBreak(child);
+          accumulated = h;
+        } else {
+          accumulated += h;
+        }
+        continue;
+      }
+
+      if (h > pageHeight) {
+        if (accumulated > 50) {
+          insertBreak(child);
+          accumulated = 0;
+        }
+
+        const tables = child.querySelectorAll(':scope > table, :scope > * > table');
+        let sliced = false;
+        tables.forEach((table) => {
+          const tbody = table.querySelector('tbody');
+          if (!tbody) return;
+          const rows = Array.from(tbody.children) as HTMLTableRowElement[];
+          if (rows.length < 5) return;
+
+          let rowAccum = accumulated;
+          for (let ri = 0; ri < rows.length; ri++) {
+            const row = rows[ri];
+            const rh = row.offsetHeight || 24;
+            if (rowAccum + rh > pageHeight && rowAccum > 80) {
+              row.style.pageBreakBefore = 'always';
+              row.style.breakBefore = 'page';
+              rowAccum = 0;
+              sliced = true;
+            }
+            rowAccum += rh;
+          }
+          accumulated = rowAccum;
+        });
+
+        if (!sliced) {
+          const overflow = h - (pageHeight - accumulated);
+          const pagesSpanned = Math.ceil(overflow / pageHeight);
+          accumulated = pageHeight - (overflow - pagesSpanned * pageHeight);
+          accumulated = Math.max(0, Math.min(pageHeight, accumulated));
+        }
+      } else if (child.classList.contains('report-scale-card')) {
+        const cardBody = child.querySelector(':scope > div:last-child') as HTMLElement | null;
+        if (cardBody && cardBody.children.length > 1) {
+          if (accumulated + (child.offsetHeight - cardBody.offsetHeight) > pageHeight) {
+            insertBreak(child);
+            accumulated = 0;
+          }
+          const headerH = child.offsetHeight - cardBody.offsetHeight;
+          accumulated += headerH;
+          accumulated = processChildren(cardBody, accumulated, pageHeight, insertBreak);
+        } else {
+          if (accumulated + h <= pageHeight) {
+            accumulated += h;
+          } else {
+            insertBreak(child);
+            accumulated = h;
+          }
+        }
+      } else if (accumulated + h <= pageHeight) {
+        accumulated += h;
+      } else {
+        insertBreak(child);
+        accumulated = h;
+      }
+    }
+    return accumulated;
+  }
+
 function jsPaginationPrint(): void {
   const PAGE_HEIGHT = 940;
-  const CARD_GAP = 12;
 
   const sourceEl = document.querySelector<HTMLElement>('.task-report-body') ||
                    document.querySelector<HTMLElement>('#report-content');
@@ -184,7 +277,6 @@ function jsPaginationPrint(): void {
     return;
   }
 
-  // 先清理之前的分页标记
   sourceEl.querySelectorAll('.js-page-break').forEach((el) => el.remove());
   const markedRows = sourceEl.querySelectorAll('tr[style*="page-break-before"]');
   markedRows.forEach((row) => {
@@ -206,57 +298,7 @@ function jsPaginationPrint(): void {
 
   requestAnimationFrame(() => {
     try {
-      const children = Array.from(sourceEl.children) as HTMLElement[];
-      let accumulated = 0;
-
-      for (let i = 0; i < children.length; i++) {
-        const child = children[i];
-        const h = child.offsetHeight || 0;
-        if (h === 0) continue;
-
-        // 检查是否是含大表的超高元素（SCL-90等）
-        if (h > PAGE_HEIGHT) {
-          if (accumulated > 50) {
-            insertBreakBefore(child);
-            accumulated = 0;
-          }
-
-          const tables = child.querySelectorAll('table');
-          let sliced = false;
-          tables.forEach((table) => {
-            const tbody = table.querySelector('tbody');
-            if (!tbody) return;
-            const rows = Array.from(tbody.children) as HTMLTableRowElement[];
-            if (rows.length < 5) return;
-
-            let rowAccum = accumulated;
-            for (let ri = 0; ri < rows.length; ri++) {
-              const row = rows[ri];
-              const rh = row.offsetHeight || 24;
-              if (rowAccum + rh > PAGE_HEIGHT && rowAccum > 80) {
-                row.style.pageBreakBefore = 'always';
-                row.style.breakBefore = 'page';
-                rowAccum = 0;
-                sliced = true;
-              }
-              rowAccum += rh;
-            }
-            accumulated = rowAccum;
-          });
-
-          if (!sliced) {
-            const overflow = h - (PAGE_HEIGHT - accumulated);
-            const pagesSpanned = Math.ceil(overflow / PAGE_HEIGHT);
-            accumulated = PAGE_HEIGHT - (overflow - pagesSpanned * PAGE_HEIGHT);
-            accumulated = Math.max(0, Math.min(PAGE_HEIGHT, accumulated));
-          }
-        } else if (accumulated + h + CARD_GAP <= PAGE_HEIGHT) {
-          accumulated += h + CARD_GAP;
-        } else {
-          insertBreakBefore(child);
-          accumulated = h;
-        }
-      }
+      processChildren(sourceEl, 0, PAGE_HEIGHT, insertBreakBefore);
     } catch (e) {
       logger.error('打印分页失败', e);
     }
