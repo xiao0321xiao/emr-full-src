@@ -705,56 +705,45 @@ export const EMR_SECTION_TITLE_CSS = `
     word-break: break-all;
     overflow-wrap: anywhere;
   }
-  /* ===== 患者信息栏统一间距 =====
-     横线 → 第一行 8px
-     第一行 → 第二行 8px（行与行 marginTop）
-     第二行 → 下区块 8px（marginBottom）
-  */
+  /* ===== 患者信息栏：传统表格样式 =====
+     使用 display: table/table-row/table-cell 实现经典病历表格效果
+     1px 黑色实线边框，无圆角，无灰底 */
   .emr-patient-bar {
+    display: table;
+    width: 100%;
+    border-collapse: collapse;
     margin-top: 8px;
     margin-bottom: 8px;
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-    gap: 8px 10px;
-    width: 100%;
-    box-sizing: border-box;
   }
   .emr-patient-bar .emr-patient-row {
-    display: contents;
+    display: table-row;
   }
   .emr-patient-bar .emr-patient-field {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    min-width: 0;
-    border: 1px solid #cbd5e1;
-    background: #f8fafc;
-    border-radius: 4px;
-    padding: 6px 10px;
+    display: table-cell;
+    border: 1px solid #000;
+    padding: 4px 10px;
+    vertical-align: middle;
+    text-align: left;
+    font-size: 14px;
+    line-height: 1.6;
     box-sizing: border-box;
-    gap: 6px;
   }
   .emr-patient-bar .emr-patient-field .emr-patient-label {
-    flex-shrink: 0;
-    font-size: 12px;
-    color: #64748b;
+    display: inline;
+    font-size: 14px;
+    color: #000;
     white-space: nowrap;
-    line-height: 1.5;
-    width: auto;
-    text-align: left;
-    font-weight: 500;
+    line-height: 1.6;
+    font-weight: normal;
   }
   .emr-patient-bar .emr-patient-field .emr-patient-value {
-    flex: 1;
-    min-width: 0;
-    text-align: left;
+    display: inline;
     white-space: normal;
     word-break: break-all;
-    overflow-wrap: anywhere;
-    line-height: 1.5;
-    font-size: 13px;
-    color: #0f172a;
-    font-weight: 500;
+    line-height: 1.6;
+    font-size: 14px;
+    color: #000;
+    font-weight: normal;
   }
 `
 

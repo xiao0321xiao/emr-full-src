@@ -1566,10 +1566,10 @@ export default function DocFormPage() {
   useEffect(() => {
     if (!record || !template) return;
     const tpl = resolveRichTemplate(template.id);
-    // 以下模板强制使用表单模式（非富文本）：
-    // - 2/3/4: 门诊初诊/复诊/急诊病历
-    // - 300/301/416: LEKE 专属模板
-    const FORM_ONLY_TEMPLATE_IDS = ['2', '3', '4', '300', '301', '416'];
+    // 默认所有文书模板使用富文本模式（大编辑器模式）
+    // 仅明确标记为表单式的模板使用字段表单模式
+    // 处方类、检验申请单等结构化表格文书保留表单模式
+    const FORM_ONLY_TEMPLATE_IDS = ['54', '55', '416'];
     const isRich = !!tpl && !FORM_ONLY_TEMPLATE_IDS.includes(String(template.id));
     setUseRichMode(isRich);
     if (isRich && tpl) {
@@ -3353,7 +3353,7 @@ export default function DocFormPage() {
     .patient-info-item { display: flex; align-items: flex-end; min-width: 0; }
     .patient-info-label { flex-shrink: 0; width: auto; white-space: nowrap; font-weight: 500; text-align: left; }
     .patient-info-value { flex: 1; border-bottom: 1px solid #000; padding: 0 4px; text-align: center; min-height: 20px; line-height: 1.5; }
-    .emr-section-title { margin: 16px 0 8px 0; padding-top: 8px; text-align: left; color: #000; }
+    .emr-section-title { margin: 16px 0 8px 0; padding-top: 8px; text-align: center; color: #000; }
     .emr-section-title-cn { font-weight: bold; font-size: 15px; line-height: 1.4; white-space: nowrap; display: inline-block; }
     .emr-section-title-en { font-size: 11px; font-weight: 600; line-height: 1.3; color: #475569; letter-spacing: 0.08em; white-space: nowrap; text-transform: uppercase; margin-top: 2px; display: inline-block; }
   `;

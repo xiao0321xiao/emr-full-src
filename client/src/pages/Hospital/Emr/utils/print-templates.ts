@@ -271,9 +271,12 @@ export function buildEmrDocPrintHtml(opts: BuildEmrDocOptions): string {
           ${secondRowRight}
         </div>
       </div>
+      <div style="border-bottom:1px solid #000;margin-bottom:8px;"></div>
     </div>
     <div class="print-body">${bodyHtml}</div>
-    ${signatureHtml}
+    <div style="page-break-before: avoid; margin-top: 20px;">
+      ${signatureHtml}
+    </div>
   `;
 }
 
@@ -1952,6 +1955,29 @@ export function buildMultiDocPrintHtml(opts: BuildMultiDocOptions): string {
   .emr-patient-bar {
     page-break-inside: avoid !important;
     break-inside: avoid !important;
+    display: table !important;
+    border-collapse: collapse !important;
+  }
+  .emr-patient-bar .emr-patient-row {
+    display: table-row !important;
+  }
+  .emr-patient-bar .emr-patient-field {
+    display: table-cell !important;
+    border: 1px solid #000 !important;
+    padding: 4px 10px !important;
+    vertical-align: middle !important;
+    background: #fff !important;
+    border-radius: 0 !important;
+  }
+  .emr-patient-bar .emr-patient-label {
+    font-size: 14px !important;
+    color: #000 !important;
+    font-weight: normal !important;
+  }
+  .emr-patient-bar .emr-patient-value {
+    font-size: 14px !important;
+    color: #000 !important;
+    font-weight: normal !important;
   }
   .emr-bilingual-title {
     page-break-after: avoid !important;
@@ -2081,6 +2107,13 @@ export function buildMultiDocPrintHtml(opts: BuildMultiDocOptions): string {
   ${EMR_SECTION_TITLE_CSS}
   ${SIGNATURE_BLOCK_CSS}
   ${OUTPATIENT_EMR_CSS}
+
+  /* 签名块：紧跟正文末尾，不单独起页 */
+  .sig-block {
+    page-break-before: avoid !important;
+    break-before: avoid !important;
+    margin-top: 20px !important;
+  }
 
   /* 页眉底边 + 患者信息栏 */
   .print-letterhead {

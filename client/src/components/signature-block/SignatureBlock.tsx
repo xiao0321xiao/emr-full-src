@@ -92,7 +92,7 @@ export function buildSignatureBlockHtml(
   } = opts;
 
   const valueInner = signatureImg
-    ? `<img src="${signatureImg}" alt="医师签名" class="sig-img" onerror="this.style.display='none'" />`
+    ? `<img src="${signatureImg}" alt="医师签名" class="sig-img" style="max-width:25%;height:auto;max-height:48px;vertical-align:middle;object-fit:contain;" onerror="this.style.display='none'" />`
     : '';
 
   return `
@@ -174,13 +174,13 @@ export const SIGNATURE_BLOCK_CSS = `
     width: 100%;
   }
   .sig-img {
-    max-width: 140px;
-    max-height: 48px;
-    width: auto;
-    height: auto;
-    object-fit: contain;
+    max-width: 25% !important;
+    height: auto !important;
+    max-height: 48px !important;
+    vertical-align: middle !important;
+    object-fit: contain !important;
     background: transparent;
-    display: block;
+    display: inline-block;
   }
 `;
 
