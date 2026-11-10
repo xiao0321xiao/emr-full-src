@@ -255,7 +255,7 @@ export default function ConsentInvoluntaryPage() {
     };
     exportXiangyaImage(buildPrintHtml(emptyData), '非自愿住院知情同意书-模板')
       .then(() => toast.success('模板导出成功'))
-      .catch(() => { // 错误已由 exportA4PagedImages 统一 toast });
+      .catch(() => { /* 错误已由 exportA4PagedImages 统一 toast */ });
   };
 
   const handlePrint = () => {
