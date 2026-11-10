@@ -17,6 +17,7 @@ import {
   Search,
   Eye,
   Pencil,
+  Info,
 } from 'lucide-react';
 import {
   Dialog,
@@ -74,6 +75,12 @@ import {
   getDocHistory,
   type DocRecord,
 } from '@client/src/utils/doc-storage';
+import { getBatchAssessmentResults } from '@client/src/utils/assessment-helper';
+import {
+  getScaleMappingsForTemplate,
+  collectScaleKeys,
+  type ScaleFieldMapping,
+} from '@client/src/utils/doc-scale-mapping';
 
 const STATUS_LABELS: Record<DocRecord['status'], string> = {
   draft: '草稿',
@@ -625,6 +632,9 @@ export default function DocFormPage() {
   const [recordLoading, setRecordLoading] = useState<boolean>(true);
   const [showHistory, setShowHistory] = useState(false);
   const [history, setHistory] = useState<DocRecord[]>([]);
+  const [scaleFillCount, setScaleFillCount] = useState<number>(0);
+  const [scaleFillLoading, setScaleFillLoading] = useState<boolean>(false);
+  const scaleFillTriggerRef = useRef<string>('');
   const [contextPatient, setContextPatient] = useEmrPatientSafe();
 
   useEffect(() => {
@@ -757,6 +767,55 @@ export default function DocFormPage() {
       };
     });
   };
+
+  const fillAssessmentResults = useCallback(async (patientName: string, tmpl: DocTemplate, currentData: Record<string, string | string[]>) => {
+    const mappings = getScaleMappingsForTemplate(tmpl.id);
+    if (mappings.length === 0 || !patientName) return 0;
+
+    const scaleKeys = collectScaleKeys(mappings);
+    setScaleFillLoading(true);
+    try {
+      const results = await getBatchAssessmentResults(patientName, scaleKeys);
+      let filled = 0;
+      setRecord((prev) => {
+        if (!prev) return prev;
+        const newFormData = { ...prev.formData };
+        mappings.forEach((m: ScaleFieldMapping) => {
+          const current = newFormData[m.fieldKey];
+          if (current !== undefined && current !== '' && !(Array.isArray(current) && current.length === 0)) {
+            return;
+          }
+          const result = results[m.scaleKey];
+          if (!result) return;
+          const value = m.extract(result);
+          if (!value) return;
+          newFormData[m.fieldKey] = value;
+          filled += 1;
+        });
+        if (filled === 0) return prev;
+        return { ...prev, formData: newFormData };
+      });
+      setScaleFillCount(filled);
+      return filled;
+    } catch {
+      setScaleFillCount(0);
+      return 0;
+    } finally {
+      setScaleFillLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!template || !record || recordLoading) return;
+    const patientName = record.patientName || String(record.formData.patientName || '');
+    if (!patientName) return;
+    const mappings = getScaleMappingsForTemplate(template.id);
+    if (mappings.length === 0) return;
+    const triggerKey = `${template.id}-${patientName}-${record.id}`;
+    if (scaleFillTriggerRef.current === triggerKey) return;
+    scaleFillTriggerRef.current = triggerKey;
+    fillAssessmentResults(patientName, template, record.formData);
+  }, [template, record, recordLoading, fillAssessmentResults]);
 
   const handleSave = async (status: DocRecord['status'] = 'draft') => {
     if (!record) return;
@@ -1399,6 +1458,16 @@ export default function DocFormPage() {
               {template.id !== 54 && template.id !== 55 && !isConsentTemplate(template) && (
                 <div className="text-slate-500 text-center" style={{ fontSize: '12px', marginTop: '4px' }}>
                   {template.desc}
+                </div>
+              )}
+
+              {scaleFillCount > 0 && (
+                <div
+                  className="flex items-center justify-center gap-1 print:hidden"
+                  style={{ fontSize: '12px', color: '#2b6cb0', marginTop: '6px' }}
+                >
+                  <Info size={12} />
+                  已从心理测评结果自动填入 {scaleFillCount} 项（手填字段未覆盖）
                 </div>
               )}
 
