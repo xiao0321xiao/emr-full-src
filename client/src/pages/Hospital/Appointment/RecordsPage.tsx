@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react';
 import {
   ClipboardList,
+  Search,
   Filter,
   Eye,
   User,
@@ -14,8 +15,6 @@ import {
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { Badge } from '@client/src/components/ui/badge';
-import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
-import type { Patient } from '@client/src/data/patients';
 import {
   Select,
   SelectTrigger,
@@ -32,7 +31,6 @@ import {
 import { useAppointments } from './storage';
 import type { AppointmentRecord } from './storage';
 import { showConfirm } from '@lark-apaas/client-toolkit';
-import { fmtDateTimeCn } from '@client/src/utils/date-format';
 
 const statusColors: Record<string, string> = {
   待就诊: 'bg-blue-100 text-blue-600',
@@ -45,8 +43,7 @@ export default function RecordsPage() {
   const { appointments, cancelAppointment, markNoShow, markVisited } = useAppointments();
   const [status, setStatus] = useState('全部');
   const [dept, setDept] = useState('全部');
-  const [patientId, setPatientId] = useState('');
-  const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
+  const [keyword, setKeyword] = useState('');
   const [selected, setSelected] = useState<AppointmentRecord | null>(null);
 
   const deptList = useMemo(() => {
@@ -57,14 +54,9 @@ export default function RecordsPage() {
   const filtered = appointments.filter((r) => {
     if (status !== '全部' && r.status !== status) return false;
     if (dept !== '全部' && r.dept !== dept) return false;
-    if (selectedPatient && r.patientName !== selectedPatient.name) return false;
+    if (keyword && !r.patientName.includes(keyword) && !r.id.includes(keyword)) return false;
     return true;
   });
-
-  const handlePatientSelect = (p: Patient) => {
-    setPatientId(p.id);
-    setSelectedPatient(p);
-  };
 
   const counts = {
     total: appointments.length,
@@ -118,19 +110,15 @@ export default function RecordsPage() {
 
       {/* 筛选栏 */}
       <div className="bg-white rounded-lg p-3 shadow-sm border border-slate-100 flex items-center gap-3 flex-wrap">
-        <div className="flex-1 min-w-[240px]">
-          <PatientSelect
-            patientType="all"
-            value={patientId}
-            onChange={(p: Patient) => handlePatientSelect(p)}
-            placeholder="搜索患者..."
+        <div className="relative flex-1 min-w-[200px]">
+          <Search size={16} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+          <Input
+            placeholder="搜索预约号/患者姓名..."
+            className="pl-8 h-8 text-sm"
+            value={keyword}
+            onChange={(e) => setKeyword(e.target.value)}
           />
         </div>
-        {selectedPatient && (
-          <Button variant="ghost" size="sm" onClick={() => { setPatientId(''); setSelectedPatient(null); }}>
-            清除筛选
-          </Button>
-        )}
         <Filter size={16} className="text-slate-400" />
         <div className="flex items-center gap-2 text-sm text-slate-500">
           <Calendar size={14} />
@@ -316,7 +304,7 @@ export default function RecordsPage() {
                     <div className="w-1.5 h-1.5 rounded-full bg-blue-500 mt-1.5 flex-shrink-0" />
                     <div className="flex-1">
                       <p className="text-xs text-slate-700">预约成功 - {selected.channel}</p>
-                      <p className="text-[10px] text-slate-400">{fmtDateTimeCn(selected.createdAt)}</p>
+                      <p className="text-[10px] text-slate-400">{selected.createdAt}</p>
                     </div>
                   </div>
                   {selected.status === '已就诊' && (
@@ -333,7 +321,7 @@ export default function RecordsPage() {
                       <div className="w-1.5 h-1.5 rounded-full bg-slate-400 mt-1.5 flex-shrink-0" />
                       <div className="flex-1">
                         <p className="text-xs text-slate-700">已取消预约</p>
-                        <p className="text-[10px] text-slate-400">{fmtDateTimeCn(selected.cancelTime)}</p>
+                        <p className="text-[10px] text-slate-400">{selected.cancelTime}</p>
                       </div>
                     </div>
                   )}
@@ -342,7 +330,7 @@ export default function RecordsPage() {
                       <div className="w-1.5 h-1.5 rounded-full bg-red-500 mt-1.5 flex-shrink-0" />
                       <div className="flex-1">
                         <p className="text-xs text-slate-700">标记爽约</p>
-                        <p className="text-[10px] text-slate-400">{fmtDateTimeCn(selected.noShowTime)}</p>
+                        <p className="text-[10px] text-slate-400">{selected.noShowTime}</p>
                       </div>
                     </div>
                   )}

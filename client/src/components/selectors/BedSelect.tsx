@@ -25,8 +25,6 @@ interface BedSelectBaseProps {
   allowCreate?: boolean;
   onCreate?: (keyword: string) => void;
   items?: BedItem[];
-  /** 是否为可编辑输入框模式（默认 true）：选中后仍可直接修改文本 */
-  editable?: boolean;
 }
 
 interface BedSelectSingleProps extends BedSelectBaseProps {
@@ -54,7 +52,6 @@ export function BedSelect(props: BedSelectProps) {
     allowCreate = false,
     onCreate,
     items: itemsProp,
-    editable = true,
   } = props;
 
   const multiple = props.multiple ?? false;
@@ -151,21 +148,6 @@ export function BedSelect(props: BedSelectProps) {
     }
   };
 
-  const handleClear = () => {
-    if (!multiple) {
-      (props as BedSelectSingleProps).onChange({
-        id: '',
-        bedNo: '',
-        department: '',
-        ward: '',
-        roomNo: '',
-        bedType: 'general',
-        status: 'empty',
-        price: 0,
-      });
-    }
-  };
-
   const statusMap: Record<string, { label: string; color: string }> = {
     empty: { label: '空闲', color: 'text-green-600 bg-green-50' },
     reserved: { label: '已预约', color: 'text-amber-600 bg-amber-50' },
@@ -185,8 +167,6 @@ export function BedSelect(props: BedSelectProps) {
       placeholder={placeholder}
       allowCreate={allowCreate}
       onCreate={handleCreate}
-      editable={editable && !multiple}
-      onClear={!multiple ? handleClear : undefined}
       width={width}
       disabled={disabled}
       multiple={multiple}

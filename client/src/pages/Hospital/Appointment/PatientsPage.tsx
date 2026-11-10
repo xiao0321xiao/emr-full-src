@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react';
 import {
   Users,
+  Search,
   Filter,
   Eye,
   User,
@@ -9,9 +10,8 @@ import {
   AlertCircle,
   XCircle,
 } from 'lucide-react';
+import { Input } from '@client/src/components/ui/input';
 import { Badge } from '@client/src/components/ui/badge';
-import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
-import type { Patient } from '@client/src/data/patients';
 import {
   Select,
   SelectTrigger,
@@ -40,8 +40,7 @@ const statusColors: Record<string, string> = {
 export default function PatientsPage() {
   const { appointments, cancelAppointment } = useAppointments();
   const [status, setStatus] = useState('全部');
-  const [patientId, setPatientId] = useState('');
-  const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
+  const [keyword, setKeyword] = useState('');
   const [selected, setSelected] = useState<AppointmentRecord | null>(null);
 
   // 按患者分组统计
@@ -82,14 +81,9 @@ export default function PatientsPage() {
   }, [appointments]);
 
   const filtered = patientStats.filter((p) => {
-    if (selectedPatient && p.name !== selectedPatient.name) return false;
+    if (keyword && !p.name.includes(keyword) && !p.phone.includes(keyword)) return false;
     return true;
   });
-
-  const handlePatientSelect = (p: Patient) => {
-    setPatientId(p.id);
-    setSelectedPatient(p);
-  };
 
   const patientAppointments = useMemo(() => {
     if (!selected) return [];
@@ -132,19 +126,15 @@ export default function PatientsPage() {
 
       {/* 筛选栏 */}
       <div className="bg-white rounded-lg p-3 shadow-sm border border-slate-100 flex items-center gap-3 flex-wrap">
-        <div className="flex-1 min-w-[240px]">
-          <PatientSelect
-            patientType="all"
-            value={patientId}
-            onChange={(p: Patient) => handlePatientSelect(p)}
+        <div className="relative flex-1 min-w-[200px]">
+          <Search size={16} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+          <Input
             placeholder="搜索患者姓名/手机号..."
+            className="pl-8 h-8 text-sm"
+            value={keyword}
+            onChange={(e) => setKeyword(e.target.value)}
           />
         </div>
-        {selectedPatient && (
-          <Button variant="ghost" size="sm" onClick={() => { setPatientId(''); setSelectedPatient(null); }}>
-            清除筛选
-          </Button>
-        )}
         <Filter size={16} className="text-slate-400" />
         <Select value={status} onValueChange={setStatus}>
           <SelectTrigger className="w-32 h-8 text-sm">

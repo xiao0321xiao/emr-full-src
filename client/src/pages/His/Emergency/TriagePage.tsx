@@ -13,8 +13,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@client/src/components/ui/select';
-import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
-import type { Patient } from '@client/src/data/patients';
 import {
   Tabs,
   TabsList,
@@ -35,7 +33,6 @@ const STORAGE_KEY = 'his_emergency_patients';
 
 interface EmergencyPatient {
   id: string;
-  patientId: string;
   name: string;
   gender: 'male' | 'female';
   age: number;
@@ -48,8 +45,6 @@ interface EmergencyPatient {
   department: string;
   isGreenChannel: boolean;
   isObservation: boolean;
-  inpatientNo?: string;
-  outpatientNo?: string;
 }
 
 type TriageTab = 'triage' | 'green' | 'observation';
@@ -95,17 +90,9 @@ function nowTimeStr(): string {
   return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-function getInitialTab(): TriageTab {
-  if (typeof window === 'undefined') return 'triage';
-  const path = window.location.pathname;
-  if (path.includes('/green-channel')) return 'green';
-  if (path.includes('/observation')) return 'observation';
-  return 'triage';
-}
-
 export default function EmergencyTriagePage() {
   const [patients, setPatients] = useState<EmergencyPatient[]>([]);
-  const [activeTab, setActiveTab] = useState<TriageTab>(() => getInitialTab());
+  const [activeTab, setActiveTab] = useState<TriageTab>('triage');
   const [levelFilter, setLevelFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [searchText, setSearchText] = useState('');
@@ -113,9 +100,10 @@ export default function EmergencyTriagePage() {
   // 新增患者弹窗
   const [addDialogOpen, setAddDialogOpen] = useState(false);
   const [addMode, setAddMode] = useState<'normal' | 'ambulance'>('normal');
-  const [addPatientId, setAddPatientId] = useState('');
-  const [addPatient, setAddPatient] = useState<Patient | null>(null);
   const [addForm, setAddForm] = useState({
+    name: '',
+    gender: 'male' as 'male' | 'female',
+    age: '',
     chiefComplaint: '',
     preliminaryDiagnosis: '',
     triageLevel: '3',
@@ -125,21 +113,14 @@ export default function EmergencyTriagePage() {
     isObservation: false,
   });
 
-  const handleAddPatientSelect = (p: Patient) => {
-    setAddPatientId(p.id);
-    setAddPatient(p);
-    setAddForm((prev) => ({
-      ...prev,
-      department: p.department || prev.department,
-      preliminaryDiagnosis: p.diagnosis || prev.preliminaryDiagnosis,
-    }));
-  };
-
   // 查看/编辑弹窗
   const [detailDialogOpen, setDetailDialogOpen] = useState(false);
   const [editMode, setEditMode] = useState(false);
   const [currentPatient, setCurrentPatient] = useState<EmergencyPatient | null>(null);
   const [editForm, setEditForm] = useState({
+    name: '',
+    gender: 'male' as 'male' | 'female',
+    age: '',
     chiefComplaint: '',
     preliminaryDiagnosis: '',
     triageLevel: '3',
@@ -169,9 +150,10 @@ export default function EmergencyTriagePage() {
 
   const openAddDialog = (mode: 'normal' | 'ambulance') => {
     setAddMode(mode);
-    setAddPatientId('');
-    setAddPatient(null);
     setAddForm({
+      name: '',
+      gender: 'male',
+      age: '',
       chiefComplaint: '',
       preliminaryDiagnosis: '',
       triageLevel: mode === 'ambulance' ? '2' : '3',
@@ -184,40 +166,42 @@ export default function EmergencyTriagePage() {
   };
 
   const handleAddSubmit = () => {
-    if (!addPatientId || !addPatient) {
-      toast('请选择患者');
+    if (!addForm.name.trim()) {
+      toast('请输入患者姓名');
+      return;
+    }
+    if (!addForm.age || Number(addForm.age) <= 0) {
+      toast('请输入有效年龄');
       return;
     }
     const newPatient: EmergencyPatient = {
       id: genId(),
-      patientId: addPatientId,
-      name: addPatient.name,
-      gender: (addPatient.gender === '女' ? 'female' : 'male') as 'male' | 'female',
-      age: Number(addPatient.age) || 0,
+      name: addForm.name.trim(),
+      gender: addForm.gender,
+      age: Number(addForm.age),
       triageLevel: Number(addForm.triageLevel) as 1 | 2 | 3 | 4,
       chiefComplaint: addForm.chiefComplaint.trim(),
       preliminaryDiagnosis: addForm.preliminaryDiagnosis.trim(),
       arrivalTime: nowTimeStr(),
       arrivalMethod: addForm.arrivalMethod,
       status: 'triage',
-      department: addForm.department.trim() || addPatient.department || '急诊科',
+      department: addForm.department.trim() || '急诊科',
       isGreenChannel: addForm.isGreenChannel,
       isObservation: addForm.isObservation,
-      inpatientNo: addPatient.inpatientNo,
-      outpatientNo: addPatient.outpatientNo,
     };
     const updated = [newPatient, ...patients];
     setPatients(updated);
     savePatients(updated);
     setAddDialogOpen(false);
-    setAddPatientId('');
-    setAddPatient(null);
     toast(addMode === 'ambulance' ? '120接诊已登记' : '患者已添加');
   };
 
   const openDetail = (p: EmergencyPatient, editable = false) => {
     setCurrentPatient(p);
     setEditForm({
+      name: p.name,
+      gender: p.gender,
+      age: String(p.age),
       chiefComplaint: p.chiefComplaint,
       preliminaryDiagnosis: p.preliminaryDiagnosis,
       triageLevel: String(p.triageLevel),
@@ -232,10 +216,17 @@ export default function EmergencyTriagePage() {
 
   const handleEditSave = () => {
     if (!currentPatient) return;
+    if (!editForm.name.trim()) {
+      toast('请输入患者姓名');
+      return;
+    }
     const updated = patients.map((p) =>
       p.id === currentPatient.id
         ? {
             ...p,
+            name: editForm.name.trim(),
+            gender: editForm.gender,
+            age: Number(editForm.age) || p.age,
             chiefComplaint: editForm.chiefComplaint,
             preliminaryDiagnosis: editForm.preliminaryDiagnosis,
             triageLevel: Number(editForm.triageLevel) as 1 | 2 | 3 | 4,
@@ -445,26 +436,48 @@ export default function EmergencyTriagePage() {
             <DialogTitle>{addMode === 'ambulance' ? '120接诊登记' : '添加急诊患者'}</DialogTitle>
           </DialogHeader>
           <div className="space-y-3">
-            <div className="space-y-1">
-              <Label>选择患者 <span className="text-red-500">*</span></Label>
-              <PatientSelect
-                patientType="all"
-                value={addPatientId}
-                onChange={handleAddPatientSelect}
-                placeholder="搜索患者姓名/住院号/门诊号"
-              />
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label>患者姓名 <span className="text-red-500">*</span></Label>
+                <Input
+                  value={addForm.name}
+                  onChange={(e) => setAddForm({ ...addForm, name: e.target.value })}
+                  placeholder="请输入姓名"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label>性别</Label>
+                <Select value={addForm.gender} onValueChange={(v) => setAddForm({ ...addForm, gender: v as 'male' | 'female' })}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="male">男</SelectItem>
+                    <SelectItem value="female">女</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
-            <div className="space-y-1">
-              <Label>分诊级别</Label>
-              <Select value={addForm.triageLevel} onValueChange={(v) => setAddForm({ ...addForm, triageLevel: v })}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="1">I级 - 危急</SelectItem>
-                  <SelectItem value="2">II级 - 危重</SelectItem>
-                  <SelectItem value="3">III级 - 急症</SelectItem>
-                  <SelectItem value="4">IV级 - 非急症</SelectItem>
-                </SelectContent>
-              </Select>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label>年龄 <span className="text-red-500">*</span></Label>
+                <Input
+                  type="number"
+                  value={addForm.age}
+                  onChange={(e) => setAddForm({ ...addForm, age: e.target.value })}
+                  placeholder="岁"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label>分诊级别</Label>
+                <Select value={addForm.triageLevel} onValueChange={(v) => setAddForm({ ...addForm, triageLevel: v })}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="1">I级 - 危急</SelectItem>
+                    <SelectItem value="2">II级 - 危重</SelectItem>
+                    <SelectItem value="3">III级 - 急症</SelectItem>
+                    <SelectItem value="4">IV级 - 非急症</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
             {addMode === 'ambulance' && (
               <div className="grid grid-cols-2 gap-3">
@@ -545,15 +558,40 @@ export default function EmergencyTriagePage() {
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <Label>患者姓名</Label>
-                  <div className="h-10 px-3 flex items-center text-sm bg-slate-50 border border-slate-200 rounded-md font-medium">
-                    {currentPatient.name}
-                  </div>
+                  {editMode ? (
+                    <Input
+                      value={editForm.name}
+                      onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
+                    />
+                  ) : (
+                    <div className="h-10 px-3 flex items-center text-sm bg-slate-50 border border-slate-200 rounded-md font-medium">
+                      {currentPatient.name}
+                    </div>
+                  )}
                 </div>
                 <div className="space-y-1">
                   <Label>性别 / 年龄</Label>
-                  <div className="h-10 px-3 flex items-center text-sm bg-slate-50 border border-slate-200 rounded-md">
-                    {currentPatient.gender === 'male' ? '男' : '女'} / {currentPatient.age}岁
-                  </div>
+                  {editMode ? (
+                    <div className="flex gap-2">
+                      <Select value={editForm.gender} onValueChange={(v) => setEditForm({ ...editForm, gender: v as 'male' | 'female' })}>
+                        <SelectTrigger><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="male">男</SelectItem>
+                          <SelectItem value="female">女</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <Input
+                        type="number"
+                        value={editForm.age}
+                        onChange={(e) => setEditForm({ ...editForm, age: e.target.value })}
+                        className="w-24"
+                      />
+                    </div>
+                  ) : (
+                    <div className="h-10 px-3 flex items-center text-sm bg-slate-50 border border-slate-200 rounded-md">
+                      {currentPatient.gender === 'male' ? '男' : '女'} / {currentPatient.age}岁
+                    </div>
+                  )}
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-3">

@@ -54,11 +54,9 @@ import type { Patient } from '@client/src/data/patients';
 import type { HisDepartment, HisExamRequest } from '@shared/api.interface';
 import type { Doctor } from '@client/src/data/doctors';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
-import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
-import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
-import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import {
   listExamRequests,
   executeExam as executeExamApi,
@@ -159,7 +157,8 @@ interface ReportTask {
 
 const INITIAL_TASKS: ReportTask[] = [];
 
-
+const HOSPITAL_NAME = '奶龙国第一人民医院';
+const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
 
 const MOCK_REPORT_TEMPLATES = [
   { id: 1, name: '胸部CT正常模板', category: 'CT' },
@@ -578,11 +577,11 @@ export default function RisReportPage() {
 
   const buildPrintHtml = (): string => {
     if (!currentTask) return '';
-    const hName = hospitalName || HOSPITAL_CN_NAME;
-    const hEn = hospitalEnName || HOSPITAL_EN_NAME;
+    const hName = hospitalName || HOSPITAL_NAME;
+    const hEn = hospitalEnName || HOSPITAL_EN;
     const emblemUrl = typeof window !== 'undefined'
-      ? new URL(hospitalEmblem, window.location.href).href
-      : hospitalEmblem;
+      ? new URL(nailongEmblem, window.location.href).href
+      : nailongEmblem;
 
     const reporterSig = getSignatureByName(currentTask.reporter, 'doctor');
     const reviewerSig = getSignatureByName(currentTask.reviewer, 'doctor');
@@ -592,9 +591,13 @@ export default function RisReportPage() {
 <html><head><meta charset="utf-8">
 <title>放射诊断报告</title>
 <style>
-  @page { size: A4 portrait; margin: 20mm; }
+  @page { size: A4 portrait; margin: 15mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
-  ${PRINT_HEADER_CSS}
+  .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; margin-bottom: 20px; border-bottom: 2px solid #334155; }
+  .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
+  .print-logo { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
+  .print-hospital-name { font-size: 26px; font-weight: bold; color: #1a365d; line-height: 1.2; }
+  .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.22em; margin-top: 2px; font-family: Georgia, serif; }
   .print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
   .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 10px 0 24px 0; letter-spacing: 0.2em; }
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
@@ -612,18 +615,20 @@ export default function RisReportPage() {
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   img { max-width: 100%; }
 </style></head><body>
-  ${buildPrintHeaderHtml({
-    emblemUrl,
-    hospitalName: hName,
-    hospitalEn: hEn,
-    title: '放射诊断报告',
-    showDivider: true,
-    dividerWidth: '2px',
-    rightContentHtml: `
+  <div class="print-header">
+    <div class="print-logo-wrap">
+      <img src="${emblemUrl}" class="print-logo" alt="院徽" />
+      <div>
+        <div class="print-hospital-name">${hName}</div>
+        <div class="print-hospital-en">${hEn}</div>
+      </div>
+    </div>
+    <div class="print-patient-info">
       <div>姓名：${currentTask.patientName} &nbsp; 性别：${currentTask.gender} &nbsp; 年龄：${currentTask.age}岁</div>
       <div>科室：${currentTask.dept} &nbsp; 检查号：${currentTask.accessionNo}</div>
-    `,
-  })}
+    </div>
+  </div>
+  <h1 class="print-title">放射诊断报告</h1>
   <div class="print-body">
     <div class="print-section">
       <div class="print-section-title">检查信息</div>

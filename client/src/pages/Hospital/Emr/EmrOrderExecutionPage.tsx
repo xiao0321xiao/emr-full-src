@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
-import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
 import { toast } from 'sonner';
 import {
   ClipboardCheck,
@@ -15,7 +14,6 @@ import {
   X as XIcon,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
-import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
 import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
 import { Input } from '@client/src/components/ui/input';
@@ -27,10 +25,8 @@ import {
   SelectItem,
 } from '@client/src/components/ui/select';
 import { Image } from '@client/src/components/ui/image';
-import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { printDocument } from './utils/print-utils';
-import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
-import { fmtDateTimeCn } from '@client/src/utils/date-format';
 
 interface ExecutionRecord {
   id: string;
@@ -48,7 +44,8 @@ interface ExecutionRecord {
   usage: string;
 }
 
-
+const HOSPITAL_NAME = '奶龙国第一人民医院';
+const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
 
 const INITIAL_RECORDS: ExecutionRecord[] = [];
 
@@ -78,9 +75,11 @@ export default function EmrOrderExecutionPage() {
     s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
   const buildPrintHtml = (): string => {
+    const hName = hospitalName || HOSPITAL_NAME;
+    const hEn = hospitalEnName || HOSPITAL_EN;
     const emblemUrl = typeof window !== 'undefined'
-      ? new URL(hospitalEmblem, window.location.href).href
-      : hospitalEmblem;
+      ? new URL(nailongEmblem, window.location.href).href
+      : nailongEmblem;
 
     const rowsHtml = filtered.length === 0
       ? '<tr><td colspan="11" style="text-align:center;padding:40px;color:#94a3b8;">暂无执行记录</td></tr>'
@@ -93,9 +92,9 @@ export default function EmrOrderExecutionPage() {
           <td style="text-align:center;">${escapeHtml(record.orderType)}</td>
           <td>${escapeHtml(record.usage)}</td>
           <td>${escapeHtml(record.doctor)}</td>
-          <td>${escapeHtml(fmtDateTimeCn(record.orderedAt))}</td>
+          <td>${escapeHtml(record.orderedAt)}</td>
           <td>${escapeHtml(record.executedBy || '-')}</td>
-          <td>${record.executedAt ? escapeHtml(fmtDateTimeCn(record.executedAt)) : '-'}</td>
+          <td>${escapeHtml(record.executedAt || '-')}</td>
           <td>${escapeHtml(record.ward)}</td>
         </tr>
       `).join('');
@@ -105,28 +104,38 @@ export default function EmrOrderExecutionPage() {
 <html><head><meta charset="utf-8">
 <title>医嘱执行单</title>
 <style>
-  @page { size: A4 landscape; margin: 0; }
-  body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 12px; line-height: 1.6; color: #1a202c; margin: 0; padding: 15mm; box-sizing: border-box; }
-  ${PRINT_HEADER_CSS}
+  @page { size: A4 landscape; margin: 10mm 8mm; }
+  body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 12px; line-height: 1.6; color: #1a202c; margin: 0; padding: 0; }
+  .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 10px; margin-bottom: 14px; border-bottom: 2px solid #334155; }
+  .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
+  .print-logo { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; }
+  .print-hospital-name { font-size: 22px; font-weight: bold; color: #1a365d; line-height: 1.2; }
+  .print-hospital-en { font-size: 9px; color: #64748b; letter-spacing: 0.22em; margin-top: 2px; font-family: Georgia, serif; }
   .print-page-info { text-align: right; font-size: 11px; color: #475569; line-height: 1.8; }
-  .print-title { font-size: 18px; margin: 2px 0 12px 0; letter-spacing: 0.1em; }
+  .print-title { text-align: center; font-size: 18px; font-weight: bold; color: #1e293b; margin: 2px 0 12px 0; letter-spacing: 0.15em; }
   .print-summary { font-size: 12px; margin-bottom: 10px; color: #475569; }
-  .print-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .print-table { width: 100%; border-collapse: collapse; font-size: 11px; }
   .print-table th, .print-table td { border: 1px solid #64748b; padding: 5px 7px; text-align: left; vertical-align: middle; }
-  .print-table th { background: #f1f5f9; font-weight: bold; text-align: center; color: #1e293b; font-size: 12px; }
+  .print-table th { background: #f1f5f9; font-weight: bold; text-align: center; color: #1e293b; font-size: 11px; }
   .print-footer-row { display: flex; justify-content: space-between; margin-top: 24px; font-size: 12px; color: #475569; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   img { max-width: 100%; }
 </style></head><body>
-  ${buildPrintHeaderHtml({
-    emblemUrl,
-    title: '医嘱执行单',
-    titleLetterSpacing: '0.1em',
-    showDivider: true,
-    dividerWidth: '2px',
-    rightContentHtml: `<div class="print-page-info"><div>医嘱执行记录单</div><div>查询日期：${new Date().toLocaleDateString('zh-CN')}</div></div>`,
-  })}
+  <div class="print-header">
+    <div class="print-logo-wrap">
+      <img src="${emblemUrl}" class="print-logo" alt="院徽" />
+      <div>
+        <div class="print-hospital-name">${hName}</div>
+        <div class="print-hospital-en">${hEn}</div>
+      </div>
+    </div>
+    <div class="print-page-info">
+      <div>医嘱执行记录单</div>
+      <div>查询日期：${new Date().toLocaleDateString('zh-CN')}</div>
+    </div>
+  </div>
+  <h1 class="print-title">医 嘱 执 行 单</h1>
   <div class="print-summary">共 ${filtered.length} 条记录 · 已执行 ${filtered.filter((r: ExecutionRecord) => r.status === '已执行').length} · 待执行 ${filtered.filter((r: ExecutionRecord) => r.status === '待执行').length}</div>
   <table class="print-table">
     <thead>
@@ -282,20 +291,20 @@ export default function EmrOrderExecutionPage() {
         <div className="print-header hidden items-center justify-between mb-4 pb-3 border-b-2 border-slate-700">
           <div className="flex items-center gap-3">
             <Image
-              src={hospitalEmblem}
+              src={nailongEmblem}
               alt="医院院徽"
               className="rounded-full object-cover"
               style={{ height: '52px', width: '52px' }}
             />
             <div>
                <div className="text-3xl font-bold text-slate-800 tracking-wide">
-                 {HOSPITAL_CN_NAME}
+                 奶龙国第一人民医院
                </div>
                <div
                  className="text-xs text-slate-500 mt-0.5"
                  style={{ letterSpacing: '0.22em', textAlign: 'justify', textAlignLast: 'justify' }}
                >
-                 {HOSPITAL_EN_NAME}
+                 THE FIRST PEOPLE&apos;S HOSPITAL OF NAILONG
                </div>
             </div>
           </div>
@@ -345,9 +354,9 @@ export default function EmrOrderExecutionPage() {
                         </td>
                         <td className="py-2 px-3 text-slate-500">{record.usage}</td>
                         <td className="py-2 px-3">{record.doctor}</td>
-                        <td className="py-2 px-3 text-slate-500 text-xs">{fmtDateTimeCn(record.orderedAt)}</td>
+                        <td className="py-2 px-3 text-slate-500 text-xs">{record.orderedAt}</td>
                         <td className="py-2 px-3 text-slate-500">{record.executedBy || '-'}</td>
-                        <td className="py-2 px-3 text-slate-500 text-xs">{record.executedAt ? fmtDateTimeCn(record.executedAt) : '-'}</td>
+                        <td className="py-2 px-3 text-slate-500 text-xs">{record.executedAt || '-'}</td>
                         <td className="py-2 px-3 text-slate-500">{record.ward}</td>
                         <td className="py-2 px-3">
                           <Badge className={statusConfig[record.status].className}>
@@ -380,31 +389,44 @@ export default function EmrOrderExecutionPage() {
         </div>
       </div>
 
-      {/* 查看模式 - A4DocumentDialog 统一容器 */}
-      <A4DocumentDialog
-        open={viewMode}
-        onOpenChange={setViewMode}
-        title="医嘱执行单"
-        showToolbar={true}
-        iframeA4Mode={true}
-        paperPadding="20mm"
-        printTitle="医嘱执行单"
-        onPrint={handlePrint}
-        onExportImage={handleExportImage}
-        showCloseButton={true}
-      >
-        <iframe
-          title="医嘱执行单预览"
-          srcDoc={buildPrintHtml()}
-          style={{
-            width: '100%',
-            height: '1123px',
-            border: 'none',
-            background: '#fff',
-            display: 'block',
-          }}
-        />
-      </A4DocumentDialog>
+      {/* 查看模式 */}
+      {viewMode && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+          <div className="relative bg-white rounded-lg shadow-2xl max-w-5xl w-full max-h-[95vh] flex flex-col">
+            <div className="flex items-center justify-between px-4 py-3 border-b bg-slate-50 rounded-t-lg">
+              <div className="flex items-center gap-2">
+                <ClipboardCheck className="w-4 h-4 text-slate-500" />
+                <span className="font-medium text-slate-700">医嘱执行单 - A4 预览</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button size="sm" variant="outline" onClick={handlePrint}>
+                  <Printer className="w-3.5 h-3.5 mr-1" />打印
+                </Button>
+                <Button size="sm" variant="outline" onClick={handleExportImage}>
+                  <ImageIcon className="w-3.5 h-3.5 mr-1" />导出图片
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => setViewMode(false)} aria-label="关闭">
+                  <XIcon className="w-4 h-4" />
+                </Button>
+              </div>
+            </div>
+            <div className="flex-1 overflow-auto p-6 bg-slate-100 flex justify-center">
+              <iframe
+                title="医嘱执行单预览"
+                srcDoc={buildPrintHtml()}
+                style={{
+                  width: '794px',
+                  minHeight: '1123px',
+                  height: '1123px',
+                  border: '1px solid #cbd5e1',
+                  boxShadow: '0 4px 20px rgba(0,0,0,0.1)',
+                  background: '#fff',
+                }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

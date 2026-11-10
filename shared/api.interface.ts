@@ -50,12 +50,6 @@ export interface CreateAssessmentRequest {
   reliability: ReliabilityResult | null;
   durationMs: number;
   clinicRecordId?: string;
-  patientId?: string;
-  inpatientNo?: string;
-  outpatientNo?: string;
-  department?: string;
-  bedNo?: string;
-  diagnosis?: string;
 }
 
 export interface CreateAssessmentResponse {
@@ -111,39 +105,18 @@ export interface DocRecord {
   docName: string;
   patientId?: string;
   patientName?: string;
-  patientKey?: string;
-  mrNo?: string;
   formData: Record<string, string | string[]>;
   doctorName?: string;
   doctorSigned: boolean;
   status: DocRecordStatus;
-  qcStatus: QcDocStatus;
-  qcComment?: string;
-  qcReviewer?: string;
-  qcReviewedAt?: string;
-  qcScore?: number;
-  qcLevel?: string;
-  qcSuggestions?: string;
   createdAt: string;
   updatedAt: string;
   createdBy?: string;
   updatedBy?: string;
 }
 
-export const QC_DOC_STATUSES = ['pending', 'reviewing', 'approved', 'rejected'] as const;
-export type QcDocStatus = (typeof QC_DOC_STATUSES)[number];
-export const isQcDocStatus = (v: string): v is QcDocStatus =>
-  (QC_DOC_STATUSES as readonly string[]).includes(v);
-export const QC_DOC_STATUS_LABELS: Record<QcDocStatus, string> = {
-  pending: '待质控',
-  reviewing: '质控中',
-  approved: '已通过',
-  rejected: '已退回',
-};
-
 export interface ListDocRecordsParams {
   patientId?: string;
-  patientKey?: string;
   docId?: string;
 }
 
@@ -156,13 +129,10 @@ export interface CreateDocRecordRequest {
   docName: string;
   patientId?: string;
   patientName?: string;
-  patientKey?: string;
-  mrNo?: string;
   formData: Record<string, string | string[]>;
   doctorName?: string;
   doctorSigned?: boolean;
   status?: DocRecordStatus;
-  qcStatus?: QcDocStatus;
 }
 
 export interface CreateDocRecordResponse {
@@ -173,47 +143,10 @@ export interface UpdateDocRecordRequest {
   docName?: string;
   patientId?: string;
   patientName?: string;
-  patientKey?: string;
-  mrNo?: string;
   formData?: Record<string, string | string[]>;
   doctorName?: string;
   doctorSigned?: boolean;
   status?: DocRecordStatus;
-  qcStatus?: QcDocStatus;
-  qcComment?: string;
-  qcReviewer?: string;
-  qcReviewedAt?: string;
-  qcScore?: number;
-  qcLevel?: string;
-  qcSuggestions?: string;
-}
-
-export interface EmrQcListParams {
-  page: number;
-  pageSize: number;
-  status?: QcDocStatus;
-  keyword?: string;
-  doctorName?: string;
-}
-
-export interface EmrQcListResponse {
-  items: DocRecord[];
-  total: number;
-  page: number;
-  pageSize: number;
-}
-
-export interface EmrQcApproveRequest {
-  comment?: string;
-  qcScore?: number;
-  qcLevel?: string;
-  qcSuggestions?: string;
-  qcDoctor?: string;
-  qcTime?: string;
-}
-
-export interface EmrQcRejectRequest {
-  comment: string;
 }
 
 export interface ClinicAssessmentResult {
@@ -226,95 +159,6 @@ export interface ClinicAssessmentResult {
   resultSuggestion: string;
   factorScores: Record<string, number>;
   createdAt: string;
-}
-
-export interface PatientMaster {
-  id: string;
-  patientKey: string;
-  name: string;
-  gender?: string;
-  age?: string;
-  phone?: string;
-  email?: string;
-  idCard?: string;
-  outpatientNos: string[];
-  inpatientNos: string[];
-  extra?: Record<string, unknown>;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface PatientMatchRequest {
-  name?: string;
-  gender?: string;
-  age?: string;
-  phone?: string;
-  idCard?: string;
-  outpatientNo?: string;
-  inpatientNo?: string;
-}
-
-export interface PatientMatchResponse {
-  patient: PatientMaster | null;
-  matched: boolean;
-  matchReason: string;
-}
-
-export interface PatientCreateRequest {
-  name: string;
-  gender?: string;
-  age?: string;
-  phone?: string;
-  email?: string;
-  idCard?: string;
-  outpatientNo?: string;
-  inpatientNo?: string;
-}
-
-export interface UpdatePatientEmailRequest {
-  email: string;
-}
-
-export interface PatientHistoryItem {
-  id: string;
-  docId: string;
-  docName: string;
-  docCategory: string;
-  mrNo?: string;
-  patientName?: string;
-  doctorName?: string;
-  status: string;
-  pageCount: number;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface PatientHistoryResponse {
-  patient: PatientMaster;
-  items: PatientHistoryItem[];
-}
-
-export interface PatientReassignRequest {
-  recordId: string;
-  oldPatientKey: string;
-  newPatientKey: string;
-  remark?: string;
-}
-
-export interface PatientReassignLog {
-  id: string;
-  recordId: string;
-  docId?: string;
-  docName?: string;
-  oldPatientKey: string;
-  newPatientKey: string;
-  operator?: string;
-  remark?: string;
-  createdAt: string;
-}
-
-export interface MrNoGenerateResponse {
-  mrNo: string;
 }
 
 export interface AdminListAssessmentsParams {
@@ -336,66 +180,6 @@ export interface AdminUserItem {
   phone: string;
   createdAt: string;
   assessmentCount: number;
-}
-
-export interface AdminUserAccountItem {
-  id: string;
-  username: string;
-  realName?: string;
-  role: string[];
-  isActive: boolean;
-  createdAt: string;
-}
-
-export interface AdminUserAccountListResponse {
-  items: AdminUserAccountItem[];
-  total: number;
-  page: number;
-  pageSize: number;
-}
-
-export interface CreateAdminUserRequest {
-  username: string;
-  password: string;
-  realName?: string;
-  role?: string[];
-}
-
-export interface UpdateAdminPasswordRequest {
-  newPassword: string;
-}
-
-export interface UpdateAdminStatusRequest {
-  isActive: boolean;
-}
-
-export interface BusinessUserAccountItem {
-  id: string;
-  username: string;
-  realName?: string;
-  role: string[];
-  department?: string;
-  title?: string;
-  empNo?: string;
-  isActive: boolean;
-  createdAt: string;
-}
-
-export interface BusinessUserAccountListResponse {
-  items: BusinessUserAccountItem[];
-  total: number;
-  page: number;
-  pageSize: number;
-}
-
-export interface CreateBusinessUserRequest {
-  username: string;
-  password: string;
-  realName?: string;
-  role: string[];
-  department?: string;
-  title?: string;
-  empNo?: string;
 }
 
 export interface AdminListUsersResponse {
@@ -477,10 +261,7 @@ export interface UserRegisterRequest {
    password: string;
    phone: string;
    email: string;
-   role?: string[];
-   name?: string;
-   department?: string;
-  }
+ }
  
  export interface UserRegisterResponse {
    userId: string;
@@ -712,8 +493,7 @@ export interface ClinicPhysicalExam {
 
 export interface ClinicDiagnosisItem {
   diseaseKey: string;
-  displayName?: string;
-  name?: string;
+  displayName: string;
   episodeType?: string;
   severity?: string;
   subtype?: string;
@@ -721,8 +501,6 @@ export interface ClinicDiagnosisItem {
   specifiers?: string[];
   icd10?: string;
   icd11?: string;
-  customIcd10?: string;
-  customName?: string;
   isSuspected?: boolean;
 }
 
@@ -767,60 +545,10 @@ export interface ClinicPrescriptionItem {
 export interface ClinicRecord {
   id: string;
   recordNo: string;
-  patientId?: string;
-  patientKey?: string;
   patientName: string;
   gender: string;
   age: string;
   phone: string;
-  idCard?: string;
-  visitMethod?: string;
-  cooperation?: string;
-  occupation?: string;
-  education?: string;
-  ethnicity?: string;
-  nativePlace?: string;
-  address?: string;
-  department?: string;
-  departments?: string[];
-  visitDate?: string;
-  chiefComplaint?: string;
-  presentIllness?: string;
-  pastHistory?: string;
-  personalHistory?: string;
-  familyHistory?: string;
-  physicalExam?: ClinicPhysicalExam;
-  auxiliaryExam?: string;
-  auxiliaryExamScales?: string[];
-  auxiliaryExamSpecialtyExams?: ClinicSpecialtyExamItem[];
-  diagnoses?: ClinicDiagnosisItem[];
-  preliminaryDiagnoses?: ClinicDiagnosisItem[];
-  preliminaryImpressions?: ClinicPreliminaryImpressionItem[];
-  treatmentPlan?: ClinicTreatmentItem[];
-  nonDrugTreatment?: string;
-  healthEducation?: string;
-  prescriptions?: ClinicPrescriptionItem[];
-  doctorName?: string;
-  signatureHidden?: string[];
-  qcStatus?: 'pending' | 'approved' | 'rejected';
-  qcComment?: string;
-  qcReviewedAt?: string;
-  qcReviewer?: string;
-  userId?: string;
-  status?: string;
-  doctorSigned?: boolean;
-  createdAt?: string;
-  updatedAt?: string;
-}
-
-export interface CreateClinicRecordRequest {
-  recordNo: string;
-  patientKey?: string;
-  patientName: string;
-  gender: string;
-  age: string;
-  phone: string;
-  email?: string;
   visitMethod?: string;
   cooperation?: string;
   occupation?: string;
@@ -838,10 +566,47 @@ export interface CreateClinicRecordRequest {
   familyHistory: string;
   physicalExam: ClinicPhysicalExam;
   auxiliaryExam: string;
-  auxiliaryExamScales?: string[];
   auxiliaryExamSpecialtyExams?: ClinicSpecialtyExamItem[];
   diagnoses: ClinicDiagnosisItem[];
-  preliminaryDiagnoses?: ClinicDiagnosisItem[];
+  preliminaryImpressions?: ClinicPreliminaryImpressionItem[];
+  treatmentPlan: ClinicTreatmentItem[];
+  nonDrugTreatment: string;
+  healthEducation: string;
+  prescriptions: ClinicPrescriptionItem[];
+  doctorName: string;
+  signatureHidden: string[];
+  qcStatus?: 'pending' | 'approved' | 'rejected';
+  qcComment?: string;
+  userId: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateClinicRecordRequest {
+  recordNo: string;
+  patientName: string;
+  gender: string;
+  age: string;
+  phone: string;
+  visitMethod?: string;
+  cooperation?: string;
+  occupation?: string;
+  education?: string;
+  ethnicity?: string;
+  nativePlace?: string;
+  address?: string;
+  department: string;
+  departments: string[];
+  visitDate: string;
+  chiefComplaint: string;
+  presentIllness: string;
+  pastHistory: string;
+  personalHistory: string;
+  familyHistory: string;
+  physicalExam: ClinicPhysicalExam;
+  auxiliaryExam: string;
+  auxiliaryExamSpecialtyExams?: ClinicSpecialtyExamItem[];
+  diagnoses: ClinicDiagnosisItem[];
   preliminaryImpressions?: ClinicPreliminaryImpressionItem[];
   treatmentPlan: ClinicTreatmentItem[];
   nonDrugTreatment: string;
@@ -852,12 +617,10 @@ export interface CreateClinicRecordRequest {
 }
 
 export interface UpdateClinicRecordRequest {
-  patientKey?: string;
   patientName?: string;
   gender?: string;
   age?: string;
   phone?: string;
-  email?: string;
   visitMethod?: string;
   cooperation?: string;
   occupation?: string;
@@ -881,7 +644,6 @@ export interface UpdateClinicRecordRequest {
   treatmentPlan?: ClinicTreatmentItem[];
   nonDrugTreatment?: string;
   healthEducation?: string;
-  healthEducationNumber?: string;
   prescriptions?: ClinicPrescriptionItem[];
   doctorName?: string;
   signatureHidden?: string[];
@@ -894,35 +656,10 @@ export interface ClinicRecordListResponse {
   pageSize: number;
 }
 
-export interface UnifiedQcRecord {
-  id: string;
-  recordType: 'clinic' | 'emr';
-  recordNo?: string;
-  docName?: string;
-  patientName: string;
-  gender?: string;
-  age?: string;
-  department?: string;
-  doctorName?: string;
-  qcStatus: string;
-  qcComment?: string;
-  qcReviewer?: string;
-  qcReviewedAt?: string;
-  submitTime: string;
-}
-
-export interface UnifiedQcListResponse {
-  items: UnifiedQcRecord[];
-  total: number;
-  page: number;
-  pageSize: number;
-}
-
 export interface ClinicRecordListParams {
   page: number;
   pageSize: number;
   patientName?: string;
-  patientKey?: string;
   department?: string;
 }
 
@@ -971,18 +708,6 @@ export interface HisDepartment {
   deptType: 'clinical' | 'medical_tech' | 'functional';
   description?: string;
   campusId?: string;
-}
-
-export interface HisWard {
-  deptId: string;
-  deptName: string;
-  ward: string;
-  bedCount: number;
-}
-
-export interface HisWardListResponse {
-  items: HisWard[];
-  total: number;
 }
 
 export interface HisBed {
@@ -1098,25 +823,6 @@ export interface HisInpatientListResponse {
   pageSize: number;
 }
 
-export interface ProgressNoteDetail {
-  id: string;
-  noteType: string;
-  title: string;
-  content: string;
-  doctorName?: string;
-  noteTime: string;
-  createdAt: string;
-  updatedAt: string;
-  patientName: string;
-  gender?: string;
-  age?: string;
-  inpatientNo: string;
-  department?: string;
-  ward?: string;
-  bedNo?: string;
-  admissionDate?: string;
-}
-
 export interface UpdateHisInpatientDiagnosisRequest {
   diagnosis: string;
 }
@@ -1222,13 +928,6 @@ export interface CreateHisProgressNoteRequest {
   content: string;
   doctorName?: string;
   noteTime: string;
-}
-
-export interface UpdateHisProgressNoteRequest {
-  title?: string;
-  content?: string;
-  doctorName?: string;
-  noteTime?: string;
 }
 
 export interface HisVitalSign {
@@ -1968,14 +1667,12 @@ export interface PatientSearchItem {
   age: string;
   birthDate?: string;
   phone: string;
-  email?: string;
   idCard?: string;
   address: string;
   department?: string;
   diagnosis?: string;
   patientType: string;
   status: string;
-  createdAt?: string;
 }
 
 export interface PatientSearchResponse {
@@ -2020,7 +1717,6 @@ export interface PatientItem {
   age?: string;
   birthDate?: string;
   phone?: string;
-  email?: string;
   idCard?: string;
   address?: string;
   department?: string;
@@ -2030,8 +1726,6 @@ export interface PatientItem {
   status?: string;
   admissionDate?: string;
   createdAt?: string;
-  /** 关联文书数量 */
-  documentCount?: number;
 }
 
 export interface PatientListResponse {
@@ -2050,7 +1744,6 @@ export interface CreatePatientRequest {
   age?: string;
   birthDate?: string;
   phone?: string;
-  email?: string;
   idCard?: string;
   address?: string;
   department?: string;
@@ -2070,7 +1763,6 @@ export interface UpdatePatientRequest {
   age?: string;
   birthDate?: string;
   phone?: string;
-  email?: string;
   idCard?: string;
   address?: string;
   department?: string;
@@ -2080,380 +1772,6 @@ export interface UpdatePatientRequest {
   status?: string;
   admissionDate?: string;
 }
-
-/** 患者文书统计 */
-export interface PatientDocCountResponse {
-  clinicCount: number;
-  hospitalCount: number;
-  totalCount: number;
-}
-
-// ========== 邮件配置 ==========
-
-export interface SmtpConfigResponse {
-  smtpHost: string;
-  smtpPort: number;
-  smtpUser: string;
-  smtpFrom: string;
-  smtpFromName: string;
-  smtpSecure: boolean;
-  /** 授权码是否已设置（不返回明文） */
-  passwordSet: boolean;
-}
-
-export interface UpdateSmtpConfigRequest {
-  smtpHost: string;
-  smtpPort: number;
-  smtpUser: string;
-  /** 为空字符串表示不修改密码 */
-  smtpPass: string;
-  smtpFrom: string;
-  smtpFromName: string;
-  smtpSecure: boolean;
-}
-
-export interface TestEmailResponse {
-  success: boolean;
-  message: string;
-}
-
-// 旧版邮件配置类型（保留兼容）
-export interface EmailConfigResponse {
-  host: string;
-  port: number;
-  user: string;
-  fromName: string;
-  secure: boolean;
-  /** 授权码是否已设置（不返回明文） */
-  passwordSet: boolean;
-}
-
-export interface UpdateEmailConfigRequest {
-  host?: string;
-  port?: number;
-  user?: string;
-  /** 为空表示不修改密码 */
-  password?: string;
-  fromName?: string;
-  secure?: boolean;
-}
-
-export interface TestEmailRequest {
-  toEmail: string;
-}
-
-// ========== 邮件发送 ==========
-
-export interface EmailAttachment {
-  filename: string;
-  contentBase64: string;
-}
-
-export interface SendEmailRequest {
-  to: string;
-  subject: string;
-  html: string;
-  attachments?: EmailAttachment[];
-  patientId?: string;
-  patientKey?: string;
-  patientName?: string;
-  documentType?: string;
-  recordId?: string;
-  recordNo?: string;
-  sendMode?: 'auto' | 'manual';
-  trigger?: string;
-}
-
-export interface SendEmailResponse {
-  ok: boolean;
-  messageId?: string;
-  error?: string;
-}
-
-export interface EmailLogItem {
-  id: string;
-  recipientEmail: string;
-  patientId?: string;
-  patientKey?: string;
-  patientName?: string;
-  documentType?: string;
-  recordId?: string;
-  recordNo?: string;
-  subject?: string;
-  status: 'pending' | 'sent' | 'failed' | 'skipped' | 'success';
-  errorMessage?: string;
-  messageId?: string;
-  trigger?: 'auto' | 'manual';
-  attachments?: EmailAttachment[];
-  createdAt: string;
-}
-
-export interface EmailLogListResponse {
-  items: EmailLogItem[];
-  total: number;
-  page: number;
-  pageSize: number;
-}
-
-// ========== 邮箱管理模块 ==========
-
-export const EMAIL_DOC_TYPES = [
-  'inpatient_cert',
-  'outpatient_emr',
-  'exam_request',
-  'lab_request',
-  'discharge_summary',
-  'critical_value',
-  'consultation',
-  'scale_report',
-] as const;
-export type EmailDocType = (typeof EMAIL_DOC_TYPES)[number];
-export const isEmailDocType = (v: string): v is EmailDocType =>
-  (EMAIL_DOC_TYPES as readonly string[]).includes(v);
-export const EMAIL_DOC_TYPE_LABELS: Record<EmailDocType, string> = {
-  inpatient_cert: '住院证',
-  outpatient_emr: '门诊病历',
-  exam_request: '检查申请单',
-  lab_request: '检验申请单',
-  discharge_summary: '出院小结',
-  critical_value: '危急值提醒',
-  consultation: '会诊单',
-  scale_report: '量表报告',
-};
-
-export const EMAIL_TRIGGER_MODES = ['instant', 'on_save', 'manual'] as const;
-export type EmailTriggerMode = (typeof EMAIL_TRIGGER_MODES)[number];
-export const EMAIL_TRIGGER_MODE_LABELS: Record<EmailTriggerMode, string> = {
-  instant: '即时发送',
-  on_save: '保存后发送',
-  manual: '手动发送',
-};
-
-export interface EmailRule {
-  id: string;
-  docType: EmailDocType;
-  docName: string;
-  enabled: boolean;
-  triggerMode: EmailTriggerMode;
-  recipientSource: 'patient_email' | 'guardian_email' | 'both';
-  attachPdf: boolean;
-  retryCount: number;
-  retryInterval: number;
-  fallbackGuardian: boolean;
-  updatedAt: string;
-}
-
-export interface EmailRuleListResponse {
-  items: EmailRule[];
-}
-
-export interface UpdateEmailRuleRequest {
-  enabled?: boolean;
-  triggerMode?: EmailTriggerMode;
-  recipientSource?: 'patient_email' | 'guardian_email' | 'both';
-  attachPdf?: boolean;
-  retryCount?: number;
-  retryInterval?: number;
-  fallbackGuardian?: boolean;
-}
-
-export interface EmailTemplate {
-  id: string;
-  docType: EmailDocType;
-  docName: string;
-  subject: string;
-  bodyHtml: string;
-  isDefault: boolean;
-  updatedAt: string;
-}
-
-export interface EmailTemplateListResponse {
-  items: EmailTemplate[];
-}
-
-export interface UpdateEmailTemplateRequest {
-  subject?: string;
-  bodyHtml?: string;
-}
-
-interface EmailTemplatePreviewRequest {
-  docType: EmailDocType;
-  subject?: string;
-  bodyHtml?: string;
-}
-
-interface EmailTemplatePreviewResponse {
-  subject: string;
-  bodyHtml: string;
-}
-
-export const EMAIL_TEMPLATE_VARIABLES = [
-  { key: '{{patientName}}', label: '患者姓名' },
-  { key: '{{patientGender}}', label: '患者性别' },
-  { key: '{{patientAge}}', label: '患者年龄' },
-  { key: '{{outpatientNo}}', label: '门诊号' },
-  { key: '{{inpatientNo}}', label: '住院号' },
-  { key: '{{department}}', label: '科室' },
-  { key: '{{bedNo}}', label: '床号' },
-  { key: '{{docName}}', label: '文书名称' },
-  { key: '{{docDate}}', label: '文书日期' },
-  { key: '{{hospitalName}}', label: '医院名称' },
-  { key: '{{viewLink}}', label: '查看链接' },
-] as const;
-
-export interface EmailLogListParams {
-  page?: number;
-  pageSize?: number;
-  patientName?: string;
-  docType?: string;
-  status?: string;
-  startDate?: string;
-  endDate?: string;
-  trigger?: string;
-}
-
-export interface EmailLogListResponseV2 {
-  items: EmailLogItem[];
-  total: number;
-  page: number;
-  pageSize: number;
-}
-
-export interface EmailLogResendResponse {
-  ok: boolean;
-  messageId?: string;
-  error?: string;
-}
-
-export interface EmailLogBatchResendResponse {
-  total: number;
-  success: number;
-  failed: number;
-}
-
-export interface EmailLogStatsResponse {
-  totalSent: number;
-  totalFailed: number;
-  lastSuccessAt: string | null;
-  lastFailureAt: string | null;
-  lastFailureReason: string | null;
-}
-
-export interface EmailConfigFullResponse {
-  host: string;
-  port: number;
-  encryption: 'ssl' | 'starttls' | 'none';
-  connectionTimeout: number;
-  enabled: boolean;
-  user: string;
-  passwordSet: boolean;
-  fromName: string;
-  replyTo: string;
-  ccAddress: string;
-  defaultTestRecipient?: string;
-}
-
-export interface UpdateEmailConfigFullRequest {
-  host?: string;
-  port?: number;
-  encryption?: 'ssl' | 'starttls' | 'none';
-  connectionTimeout?: number;
-  enabled?: boolean;
-  user?: string;
-  password?: string;
-  fromName?: string;
-  replyTo?: string;
-  ccAddress?: string;
-}
-
-export interface EmailConnectionTestResponse {
-  ok: boolean;
-  handshake: boolean;
-  durationMs: number;
-  error?: string;
-}
-
-export interface EmailRecipientItem {
-  id: string;
-  patientKey: string;
-  name: string;
-  gender?: string;
-  age?: string;
-  outpatientNos: string[];
-  inpatientNos: string[];
-  email?: string;
-  guardianEmail?: string;
-  lastSentAt: string | null;
-}
-
-export interface EmailRecipientListResponse {
-  items: EmailRecipientItem[];
-  total: number;
-  page: number;
-  pageSize: number;
-}
-
-export interface EmailRecipientListParams {
-  page?: number;
-  pageSize?: number;
-  keyword?: string;
-  hasEmail?: boolean;
-}
-
-export interface UpdateEmailRecipientRequest {
-  email?: string;
-  guardianEmail?: string;
-}
-
-export interface DeleteEmailRecipientResponse {
-  success: boolean;
-  id: string;
-}
-
-export interface BatchDeleteEmailRecipientsResponse {
-  success: boolean;
-  count: number;
-}
-
-export interface ClearTestRecipientsResponse {
-  success: boolean;
-  clearedCount: number;
-}
-
-export interface EmailRecipientImportItem {
-  patientKey?: string;
-  name?: string;
-  email?: string;
-  guardianEmail?: string;
-}
-
-export interface EmailRecipientImportResponse {
-  total: number;
-  success: number;
-  failed: number;
-  errors: Array<{ row: number; message: string }>;
-}
-
-export interface EmailRecipientDeleteResponse {
-  success: boolean;
-  id: string;
-}
-
-export interface EmailRecipientBatchDeleteRequest {
-  ids: string[];
-}
-
-export interface EmailRecipientBatchDeleteResponse {
-  success: boolean;
-  count: number;
-}
-
-export interface ClearTestDataResponse {
-  success: boolean;
-  clearedCount: number;
-}
-
-// ========== HIS 入院申请 ==========
 
 // ========== HIS 入院申请 ==========
 
@@ -3183,110 +2501,4 @@ export const PATIENT_TYPE_LABELS: Record<PatientType, string> = {
   outpatient: '门诊',
   inpatient: '住院',
 };
-
-// ========== 测评码 ==========
-
-export const ASSESSMENT_CODE_TYPES = ['single', 'batch'] as const;
-export type AssessmentCodeType = (typeof ASSESSMENT_CODE_TYPES)[number];
-export const isAssessmentCodeType = (v: string): v is AssessmentCodeType =>
-  (ASSESSMENT_CODE_TYPES as readonly string[]).includes(v);
-export const ASSESSMENT_CODE_TYPE_LABELS: Record<AssessmentCodeType, string> = {
-  single: '专属码',
-  batch: '批次码',
-};
-
-export const ASSESSMENT_CODE_STATUSES = ['active', 'used', 'expired', 'voided'] as const;
-export type AssessmentCodeStatus = (typeof ASSESSMENT_CODE_STATUSES)[number];
-export const isAssessmentCodeStatus = (v: string): v is AssessmentCodeStatus =>
-  (ASSESSMENT_CODE_STATUSES as readonly string[]).includes(v);
-export const ASSESSMENT_CODE_STATUS_LABELS: Record<AssessmentCodeStatus, string> = {
-  active: '未使用',
-  used: '已使用',
-  expired: '已过期',
-  voided: '已作废',
-};
-
-export interface AssessmentCodeRecord {
-  id: string;
-  code: string;
-  type: AssessmentCodeType;
-  batchId?: string;
-  patientKey?: string;
-  patientName?: string;
-  scaleKey: string;
-  scaleName: string;
-  status: AssessmentCodeStatus;
-  expiresAt: string;
-  usedAt?: string;
-  assessmentId?: string;
-  createdByName?: string;
-  remark?: string;
-  createdAt: string;
-}
-
-export interface CreateSingleCodeRequest {
-  patientKey: string;
-  patientName: string;
-  scaleKey: string;
-  scaleName: string;
-  expiresAt: string;
-  remark?: string;
-}
-
-export interface CreateBatchCodeRequest {
-  batchName: string;
-  count: number;
-  scaleKey: string;
-  scaleName: string;
-  expiresAt: string;
-  remark?: string;
-}
-
-export interface VerifyAssessmentCodeRequest {
-  code: string;
-}
-
-export interface VerifyAssessmentCodeResponse {
-  valid: boolean;
-  code: string;
-  type: AssessmentCodeType;
-  scaleKey: string;
-  scaleName: string;
-  patientKey?: string;
-  patientName?: string;
-  expiresAt: string;
-  reason?: string;
-}
-
-export interface UseAssessmentCodeRequest {
-  code: string;
-  assessmentId: string;
-  patientKey?: string;
-  patientName?: string;
-}
-
-export interface AssessmentCodeListParams {
-  page?: number;
-  pageSize?: number;
-  status?: AssessmentCodeStatus;
-  type?: AssessmentCodeType;
-  keyword?: string;
-  batchId?: string;
-}
-
-export interface AssessmentCodeListResponse {
-  items: AssessmentCodeRecord[];
-  total: number;
-  page: number;
-  pageSize: number;
-}
-
-export interface VoidAssessmentCodeRequest {
-  id: string;
-}
-
-export interface RenewAssessmentCodeRequest {
-  id: string;
-  expiresAt: string;
-}
 

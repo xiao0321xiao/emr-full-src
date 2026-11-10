@@ -35,11 +35,9 @@ import type {
   DispenseFormDrugItem,
 } from '@client/src/components/DispenseFormPrint';
 import { Switch } from '@client/src/components/ui/switch';
-import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
-import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
-import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import {
   getDispenseQueue,
   updateDispenseStatus,
@@ -68,7 +66,8 @@ const dispenseTypeLabel: Record<string, string> = {
   inpatient: '住院',
 };
 
-
+const HOSPITAL_NAME = '奶龙国第一人民医院';
+const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
 
 export default function DispensePage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
@@ -132,11 +131,11 @@ export default function DispensePage() {
     (s || '').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
   const buildPrintHtml = (data: DispenseFormData, stamped: boolean): string => {
-    const hName = hospitalName || HOSPITAL_CN_NAME;
-    const hEn = hospitalEnName || HOSPITAL_EN_NAME;
+    const hName = hospitalName || HOSPITAL_NAME;
+    const hEn = hospitalEnName || HOSPITAL_EN;
     const emblemUrl = typeof window !== 'undefined'
-      ? new URL(hospitalEmblem, window.location.href).href
-      : hospitalEmblem;
+      ? new URL(nailongEmblem, window.location.href).href
+      : nailongEmblem;
 
     const pharmacistSig = data.pharmacistName
       ? getSignatureByName(data.pharmacistName, 'technician')
@@ -172,11 +171,14 @@ export default function DispensePage() {
 <html><head><meta charset="utf-8">
 <title>发药核对单 - ${escapeHtml(data.prescriptionNo || '')}</title>
 <style>
-  @page { size: A4 portrait; margin: 0; }
+  @page { size: A4 portrait; margin: 15mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; position: relative; }
-  ${PRINT_HEADER_CSS}
-  .print-header { padding-bottom: 12px; margin-bottom: 20px; border-bottom: 2px solid #334155; }
-  .print-header-meta { position: absolute; right: 0; top: 50%; transform: translateY(-50%); text-align: right; font-size: 12px; color: #475569; line-height: 1.8; font-family: "SimSun", "宋体", serif; }
+  .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; margin-bottom: 20px; border-bottom: 2px solid #334155; }
+  .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
+  .print-logo { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
+  .print-hospital-name { font-size: 24px; font-weight: bold; color: #1a365d; line-height: 1.2; }
+  .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.22em; margin-top: 2px; font-family: Georgia, serif; }
+  .print-header-meta { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
   .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 10px 0 20px 0; letter-spacing: 0.3em; }
   .print-patient-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 16px; margin-bottom: 20px; padding: 12px 16px; background: #f8fafc; border-radius: 4px; font-size: 13px; }
   .print-info-item { display: flex; gap: 4px; }
@@ -202,21 +204,20 @@ export default function DispensePage() {
 </style></head><body>
   ${stampHtml}
   <div class="print-header">
-    ${buildPrintHeaderHtml({
-      emblemUrl,
-      hospitalName: hName,
-      hospitalEn: hEn,
-      title: '发药核对单',
-      titleFontSize: 22,
-      titleLetterSpacing: '0.3em',
-      rightContentHtml: `
-        <div class="print-header-meta">
-          <div>处方号：${escapeHtml(data.prescriptionNo || '')}</div>
-          <div>发药类型：${data.dispenseType === 'inpatient' ? '住院' : '门诊'}</div>
-          <div>发药时间：${escapeHtml(dispenseDateStr)}</div>
-        </div>`,
-    })}
+    <div class="print-logo-wrap">
+      <img src="${emblemUrl}" class="print-logo" alt="院徽" />
+      <div>
+        <div class="print-hospital-name">${hName}</div>
+        <div class="print-hospital-en">${hEn}</div>
+      </div>
+    </div>
+    <div class="print-header-meta">
+      <div>处方号：${escapeHtml(data.prescriptionNo || '')}</div>
+      <div>发药类型：${data.dispenseType === 'inpatient' ? '住院' : '门诊'}</div>
+      <div>发药时间：${escapeHtml(dispenseDateStr)}</div>
+    </div>
   </div>
+  <h1 class="print-title">发药核对单</h1>
 
   <div class="print-patient-grid">
     <div class="print-info-item"><span class="print-info-label">患者姓名：</span><span class="print-info-value">${escapeHtml(data.patientName || '')}</span></div>

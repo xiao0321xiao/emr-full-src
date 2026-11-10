@@ -11,15 +11,14 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
-import { useThrottledNavigate } from '@client/src/hooks/useThrottledNavigate';
-import { toast } from 'sonner';
+import { useNavigate } from 'react-router-dom';
 
 const emergencyModules = [
   {
     icon: Stethoscope,
     title: '急诊分诊',
     desc: '急诊患者分诊、分级、分诊记录管理',
-    path: '/his/emergency/triage',
+    path: '/hospital/his/emergency/triage',
     color: 'text-red-600 bg-red-50',
     count: 12,
   },
@@ -27,23 +26,26 @@ const emergencyModules = [
     icon: Heart,
     title: '急诊留观',
     desc: '急诊留观患者管理、留观记录、病情监测',
-    path: '/his/emergency',
+    path: '/hospital/his/emergency/observation',
     color: 'text-amber-600 bg-amber-50',
     count: 8,
-    wip: true,
   },
   {
     icon: ClipboardList,
     title: '抢救记录',
     desc: '抢救记录书写、抢救用药、抢救器械',
-    path: '/his/emergency',
-    wip: true,
+    path: '/hospital/his/emergency/resuscitation',
     color: 'text-purple-600 bg-purple-50',
     count: 3,
   },
 ];
 
-const recentPatients: Array<{ name: string; level: string; chiefComplaint: string; time: string; status: string }> = [];
+const recentPatients = [
+  { name: '张三', level: 'I级 - 危急', chiefComplaint: '胸痛伴呼吸困难', time: '10 分钟前', status: '抢救中' },
+  { name: '李四', level: 'II级 - 危重', chiefComplaint: '意识障碍', time: '25 分钟前', status: '检查中' },
+  { name: '王五', level: 'III级 - 急症', chiefComplaint: '腹痛', time: '40 分钟前', status: '候诊' },
+  { name: '赵六', level: 'IV级 - 非急症', chiefComplaint: '发热', time: '1 小时前', status: '已就诊' },
+];
 
 const levelColors: Record<string, string> = {
   'I级 - 危急': 'bg-red-100 text-red-700 border-red-200',
@@ -53,7 +55,7 @@ const levelColors: Record<string, string> = {
 };
 
 export default function EmergencyHomePage() {
-  const navigate = useThrottledNavigate(300);
+  const navigate = useNavigate();
 
   const totalWaiting = emergencyModules.reduce((sum, m) => sum + m.count, 0);
 
@@ -136,12 +138,7 @@ export default function EmergencyHomePage() {
               <Card
                 key={mod.title}
                 className="border-slate-200 hover:border-red-300 hover:shadow-md transition-all cursor-pointer"
-                onClick={() => {
-                  if ((mod as { wip?: boolean }).wip) {
-                    toast.info('该功能开发中');
-                  }
-                  navigate(mod.path);
-                }}
+                onClick={() => navigate(mod.path)}
               >
                 <CardContent className="p-5">
                   <div className="flex items-start gap-4">
@@ -176,7 +173,7 @@ export default function EmergencyHomePage() {
             <AlertTriangle className="w-4 h-4 text-amber-500" />
             近期急诊患者
           </CardTitle>
-          <Button variant="ghost" size="sm" onClick={() => navigate('/his/emergency/triage')}>
+          <Button variant="ghost" size="sm" onClick={() => navigate('/hospital/his/emergency/triage')}>
             查看全部
             <ChevronRight className="w-4 h-4 ml-1" />
           </Button>
@@ -206,15 +203,15 @@ export default function EmergencyHomePage() {
 
       {/* 快速操作 */}
       <div className="flex flex-wrap gap-2">
-        <Button onClick={() => navigate('/his/emergency/triage')}>
+        <Button onClick={() => navigate('/hospital/his/emergency/triage')}>
           <Stethoscope className="w-4 h-4 mr-2" />
           急诊分诊
         </Button>
-        <Button variant="outline" onClick={() => { toast.info('该功能开发中'); navigate('/his/emergency'); }}>
+        <Button variant="outline" onClick={() => navigate('/hospital/his/emergency/observation')}>
           <Heart className="w-4 h-4 mr-2" />
           留观记录
         </Button>
-        <Button variant="outline" onClick={() => { toast.info('该功能开发中'); navigate('/his/emergency'); }}>
+        <Button variant="outline" onClick={() => navigate('/hospital/his/emergency/resuscitation')}>
           <ClipboardList className="w-4 h-4 mr-2" />
           抢救记录
         </Button>

@@ -2,8 +2,6 @@ import type { ReactNode } from 'react';
 import { useState, useEffect } from 'react';
 import { NavLink, useLocation, Outlet } from 'react-router-dom';
 import { EmrPatientProvider } from './EmrPatientContext';
-import { DocTabsProvider } from './DocTabsContext';
-import DocTabBar from './DocTabBar';
 import '../hospital-tables.css';
 import {
   LayoutDashboard,
@@ -31,7 +29,6 @@ import {
   MessageSquare,
   Menu,
   X,
-  Printer,
 } from 'lucide-react';
 import { Button } from '@client/src/components/ui/button';
 
@@ -57,7 +54,7 @@ const menuItems: MenuItem[] = [
     children: [
       { key: 'op-new', label: '新建门诊病历', path: '/hospital/emr/outpatient/new' },
       { key: 'op-list', label: '我的门诊病历', path: '/hospital/emr/outpatient/list' },
-
+      { key: 'op-templates', label: '门诊病历模板', path: '/hospital/emr/outpatient/templates' },
       { key: 'op-docs', label: '门急诊文书', path: '/hospital/emr/outpatient-docs' },
     ],
   },
@@ -82,7 +79,6 @@ const menuItems: MenuItem[] = [
       { key: 'ip-discharge', label: '出院小结', path: '/hospital/emr/inpatient/discharge-summary' },
       { key: 'ip-death', label: '死亡记录/死亡讨论', path: '/hospital/emr/inpatient/death' },
       { key: 'ip-docs', label: '住院病案文书', path: '/hospital/emr/inpatient-docs' },
-      { key: 'ip-print', label: '住院病历打印', path: '/hospital/emr/inpatient/print' },
     ],
   },
   {
@@ -149,6 +145,12 @@ const menuItems: MenuItem[] = [
       { key: 'sr-diagnosis', label: '按诊断查', path: '/hospital/emr/search/diagnosis' },
       { key: 'sr-department', label: '按科室查', path: '/hospital/emr/search/department' },
     ],
+  },
+  {
+    key: 'templates',
+    label: '模板管理',
+    icon: <Bookmark size={18} />,
+    path: '/hospital/emr/templates',
   },
   {
     key: 'doc-center',
@@ -371,16 +373,7 @@ export default function EmrLayout() {
             </span>
           </div>
         </header>
-        <main className="flex-1 overflow-hidden flex flex-col p-0">
-          <DocTabsProvider>
-            <DocTabBar />
-            <div className="flex-1 overflow-auto p-4">
-              <EmrPatientProvider>
-                <Outlet />
-              </EmrPatientProvider>
-            </div>
-          </DocTabsProvider>
-        </main>
+        <main className="flex-1 overflow-auto p-4"><EmrPatientProvider><Outlet /></EmrPatientProvider></main>
       </div>
     </div>
   );

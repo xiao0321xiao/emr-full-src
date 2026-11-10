@@ -11,23 +11,19 @@ import {
 } from 'lucide-react';
 import { Button } from '@client/src/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@client/src/components/ui/dialog';
+import { Textarea } from '@client/src/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@client/src/components/ui/select';
-import RichTextEditor from '@client/src/components/rich-text-editor/RichTextEditor';
 import { Label } from '@client/src/components/ui/label';
 import { Input } from '@client/src/components/ui/input';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
 import { useEmrPatient } from './EmrPatientContext';
-import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
-import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { printDocument } from './utils/print-utils';
-import { EmrDocumentHeader, EmrA4Container } from './components/EmrDocumentHeader';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
-import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import * as hisApi from '@client/src/api/his';
 import { logger } from '@lark-apaas/client-toolkit/logger';
-import '@client/src/components/a4-stacking.css';
 
 // ============== 类型定义 ==============
 
@@ -269,46 +265,27 @@ function formatContentLines(content: string): string {
     .join('');
 }
 
-// 富文本兼容工具函数
-function isHtml(text: string): boolean {
-  return /^<p[> ]/i.test(text?.trim() || '');
-}
-function htmlToPlainText(html: string): string {
-  if (!html) return '';
-  return html.replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').trim();
-}
-function plainTextToHtml(text: string): string {
-  if (!text) return '<p><br></p>';
-  return text.split('\n').map((line) => `<p>${line || '&nbsp;'}</p>`).join('');
-}
-// 为打印视图准备内容 HTML：已是 HTML 则直接用，纯文本则用 formatContentLines 格式化
-function prepareContentHtml(content: string): string {
-  if (isHtml(content)) return content;
-  return formatContentLines(content);
-}
-
 function buildFirstCourseStructureHtml(note: UnifiedCourseNote): string {
   if (!note.firstCourseStructure) {
-    return prepareContentHtml(note.content);
+    return formatContentLines(note.content);
   }
   const s = note.firstCourseStructure;
-  // 旧版结构：三大节 + 拟诊讨论下三子项
-  const sections = `
-    <p class="cr-section-title">一、病例特点</p>
-    ${formatContentLines(s.caseFeatures)}
-    <p class="cr-section-title">二、拟诊讨论</p>
-    <p style="margin:4px 0 4px 0;font-weight:bold;">（一）初步诊断</p>
-    ${formatContentLines(s.preliminaryDiagnosis)}
-    <p style="margin:4px 0 4px 0;font-weight:bold;">（二）诊断依据</p>
-    ${formatContentLines(s.diagnosticBasis)}
-    <p style="margin:4px 0 4px 0;font-weight:bold;">（三）鉴别诊断</p>
-    ${formatContentLines(s.differentialDiagnosis)}
-    ${s.caseType ? `<p style="margin:4px 0 4px 0;font-weight:bold;">（四）病例分型</p>
-    ${formatContentLines(s.caseType)}` : ''}
-    <p class="cr-section-title">三、诊疗计划</p>
-    ${formatContentLines(s.treatmentPlan)}
-  `;
-  return sections;
+  const sections: Array<{ title: string; body: string }> = [
+    { title: '一、病例特点', body: s.caseFeatures },
+    { title: '二、初步诊断', body: s.preliminaryDiagnosis },
+    { title: '三、诊断依据', body: s.diagnosticBasis },
+    { title: '四、鉴别诊断', body: s.differentialDiagnosis },
+    { title: '五、病例分型', body: s.caseType },
+    { title: '六、诊疗计划', body: s.treatmentPlan },
+  ];
+  return sections
+    .map(
+      (sec) => `
+        <p class="cr-section-title">${escapeHtml(sec.title)}</p>
+        ${formatContentLines(sec.body)}
+      `,
+    )
+    .join('');
 }
 
 function buildSignersHtml(signers: UnifiedCourseNote['signers']): string {
@@ -339,7 +316,7 @@ function buildNoteItemHtml(note: UnifiedCourseNote, index: number): string {
   const bodyHtml =
     note.type === 'first-course' && note.firstCourseStructure
       ? buildFirstCourseStructureHtml(note)
-      : prepareContentHtml(note.content);
+      : formatContentLines(note.content);
 
   return `
     <div class="cr-note-item" data-note-index="${index}">
@@ -385,7 +362,7 @@ const COURSE_RECORD_STYLES = `
     position: relative;
     width: 210mm;
     min-height: 297mm;
-    padding: 20mm;
+    padding: 15mm 20mm 18mm 20mm;
     box-sizing: border-box;
     background: #fff;
     page-break-after: always;
@@ -396,9 +373,77 @@ const COURSE_RECORD_STYLES = `
     break-after: auto;
   }
 
-  /* ===== 页眉：使用统一 print-header 样式 ===== */
+  /* ===== 页眉（湘雅二范本：左侧竖排院名+院徽，中间标题，右侧患者信息+页码） ===== */
   .cr-header {
+    position: relative;
+    padding-left: 38px;
     margin-bottom: 14px;
+    padding-bottom: 10px;
+    border-bottom: 1.5px solid #334155;
+    min-height: 72px;
+  }
+  .cr-hospital-vertical {
+    position: absolute;
+    left: 0;
+    top: 0;
+    height: 100%;
+    display: flex;
+    align-items: flex-start;
+    gap: 4px;
+  }
+  .cr-emblem {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    object-fit: cover;
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+  .cr-hospital-v-text {
+    display: flex;
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 3px;
+  }
+  .cr-hv-cn {
+    writing-mode: vertical-rl;
+    -webkit-writing-mode: vertical-rl;
+    font-family: "SimHei", "微软雅黑", "Microsoft YaHei", sans-serif;
+    font-size: 15px;
+    font-weight: bold;
+    color: #1a365d;
+    letter-spacing: 3px;
+    line-height: 1.1;
+    text-orientation: upright;
+  }
+  .cr-hv-en {
+    writing-mode: vertical-rl;
+    -webkit-writing-mode: vertical-rl;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 7.5px;
+    color: #475569;
+    letter-spacing: 1.5px;
+    text-orientation: upright;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+  .cr-doc-title {
+    font-family: "SimHei", "微软雅黑", "Microsoft YaHei", sans-serif;
+    font-size: 22px;
+    font-weight: bold;
+    color: #1e293b;
+    text-align: center;
+    letter-spacing: 0.15em;
+    margin: 4px 0 6px 0;
+    line-height: 1.3;
+  }
+  .cr-page-no {
+    position: absolute;
+    top: 0;
+    right: 0;
+    font-size: 12px;
+    color: #475569;
+    font-family: "SimSun", "宋体", serif;
   }
   .cr-patient-bar {
     display: flex;
@@ -410,7 +455,7 @@ const COURSE_RECORD_STYLES = `
     padding: 6px 8px;
     border-top: 1px solid #94a3b8;
     border-bottom: 1px solid #94a3b8;
-    margin-top: 6px;
+    margin-top: 10px;
     line-height: 1.6;
   }
   .cr-patient-bar span { white-space: nowrap; }
@@ -533,9 +578,6 @@ const COURSE_RECORD_STYLES = `
   }
 
   img { max-width: 100%; }
-
-  /* ===== 统一打印页眉样式 ===== */
-  ${PRINT_HEADER_CSS}
 `;
 
 /**
@@ -569,20 +611,20 @@ export function buildCourseRecordHtml(params: BuildCourseRecordHtmlParams): stri
 </head><body>
   <div class="cr-page">
     <!-- 页眉 -->
-    ${buildPrintHeaderHtml({
-      emblemUrl,
-      hospitalName,
-      hospitalEn: hospitalEnName,
-      title: '病程记录',
-      centered: true,
-      showDivider: false,
-      bottomInfoHtml: `
-        <div class="cr-patient-bar">
-          <span>${patientLineLeft}</span>
-          <span>${patientLineRight}</span>
+    <div class="cr-header">
+      <div class="cr-hospital-vertical">
+        <img src="${emblemUrl}" class="cr-emblem" alt="院徽" />
+        <div class="cr-hospital-v-text">
+          <div class="cr-hv-cn">${escapeHtml(hospitalName)}</div>
+          <div class="cr-hv-en">${escapeHtml(hospitalEnName)}</div>
         </div>
-      `,
-    })}
+      </div>
+      <div class="cr-doc-title">病程记录</div>
+      <div class="cr-patient-bar">
+        <span>${patientLineLeft}</span>
+        <span>${patientLineRight}</span>
+      </div>
+    </div>
 
     <!-- 正文 -->
     <div class="cr-body">
@@ -610,8 +652,8 @@ function buildCourseRecordInnerHtml(params: BuildCourseRecordHtmlParams): string
 
 // ============== 页面组件 ==============
 
-const HOSPITAL_NAME_DEFAULT = HOSPITAL_CN_NAME;
-const HOSPITAL_EN_DEFAULT = HOSPITAL_EN_NAME;
+const HOSPITAL_NAME_DEFAULT = '奶龙国第一人民医院';
+const HOSPITAL_EN_DEFAULT = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
 
 export default function CourseRecordPage() {
   const navigate = useNavigate();
@@ -622,8 +664,6 @@ export default function CourseRecordPage() {
   const [editOpen, setEditOpen] = useState(false);
   const [editingNoteId, setEditingNoteId] = useState('');
   const [editingContent, setEditingContent] = useState('');
-
-  // 富文本兼容工具函数定义在模块级别（isHtml / plainTextToHtml / htmlToPlainText）
   const [editingType, setEditingType] = useState<UnifiedCourseNote['type']>('daily');
   const [editingDatetime, setEditingDatetime] = useState('');
   const [editingDoctor, setEditingDoctor] = useState('');
@@ -635,8 +675,8 @@ export default function CourseRecordPage() {
   const hEn = hospitalEnName || HOSPITAL_EN_DEFAULT;
 
   const emblemUrl = useMemo(() => {
-    if (typeof window === 'undefined') return hospitalEmblem;
-    return new URL(hospitalEmblem, window.location.href).href;
+    if (typeof window === 'undefined') return nailongEmblem;
+    return new URL(nailongEmblem, window.location.href).href;
   }, []);
 
   // 构建查看模式 HTML（同一套渲染函数）
@@ -653,8 +693,7 @@ export default function CourseRecordPage() {
 
   const handleEditNote = (note: UnifiedCourseNote) => {
     setEditingNoteId(note.id);
-    // 载入时：纯文本转 HTML，已是 HTML 则直接使用
-    setEditingContent(isHtml(note.content) ? note.content : plainTextToHtml(note.content || ''));
+    setEditingContent(note.content || '');
     setEditingType(note.type);
     setEditingDatetime(note.datetime || '');
     setEditingDoctor(note.signers?.[0]?.name || '');
@@ -830,9 +869,9 @@ export default function CourseRecordPage() {
                   </Button>
                 </div>
                 <div className="px-4 py-3">
-                  <div className="text-sm text-slate-600 leading-relaxed line-clamp-3 [&_p]:mb-1 [&_p:last-child]:mb-0">
-                    <div dangerouslySetInnerHTML={{ __html: isHtml(note.content) ? note.content : plainTextToHtml(note.content || '（无内容）') }} />
-                  </div>
+                  <p className="text-sm text-slate-600 leading-relaxed whitespace-pre-wrap line-clamp-3">
+                    {note.content || '（无内容）'}
+                  </p>
                 </div>
               </div>
             ))}
@@ -840,23 +879,21 @@ export default function CourseRecordPage() {
         </div>
       )}
 
-      {/* A4 预览区 — 使用 EmrA4Container 堆叠 + 统一居中页眉 */}
-      <EmrA4Container
-        pageHeader={<EmrDocumentHeader title="病程记录" patient={patient} />}
-      >
+      {/* A4 预览区 — 使用同一套 buildCourseRecordHtml 渲染 */}
+      <div className="flex justify-center">
         <div
           ref={viewContainerRef}
-          className="cr-view-container cr-hide-header"
-          style={{ width: '100%' }}
+          className="cr-view-container"
+          style={{
+            width: '210mm',
+            maxWidth: '100%',
+            boxShadow: '0 2px 12px rgba(0,0,0,0.08)',
+            background: '#fff',
+            overflow: 'hidden',
+          }}
           dangerouslySetInnerHTML={{ __html: viewHtml }}
         />
-      </EmrA4Container>
-
-      <style>{`
-        .cr-hide-header .cr-header { display: none !important; }
-        .cr-hide-header .cr-page { padding: 0 !important; width: auto !important; min-height: auto !important; }
-        .cr-hide-header .cr-body { font-family: SimSun, 宋体, serif; font-size: 14px; line-height: 1.8; color: #1a202c; }
-      `}</style>
+      </div>
 
       {/* 编辑病程记录对话框 */}
       <Dialog open={editOpen} onOpenChange={(o) => !o && setEditOpen(false)}>
@@ -907,11 +944,12 @@ export default function CourseRecordPage() {
             </div>
             <div>
               <Label className="text-sm text-slate-600 mb-1 block">记录内容</Label>
-              <RichTextEditor
+              <Textarea
                 value={editingContent}
-                onChange={setEditingContent}
-                minHeight="300px"
-                showTitleBar={false}
+                onChange={(e) => setEditingContent(e.target.value)}
+                rows={14}
+                className="font-mono text-sm leading-relaxed"
+                placeholder="请输入病程记录内容..."
               />
             </div>
           </div>

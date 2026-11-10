@@ -29,7 +29,6 @@ import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
     RotateCcw,
     AlertTriangle,
     Stamp,
-    Mail as MailIcon,
   } from 'lucide-react';
 import { QRCodeCanvas } from 'qrcode.react';
 import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
@@ -81,7 +80,7 @@ import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
 import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
 import { useHisAuth } from '@client/src/contexts/HisAuthContext';
 import { EXAM_ITEMS, EXAM_CATEGORIES } from '@client/src/data/exam-items';
-
+import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 import {
   USAGE_OPTIONS,
   FREQUENCY_OPTIONS,
@@ -91,11 +90,8 @@ import {
   extractDoseUnitFromSpec,
   formatDrugDisplayName,
   searchDrugSpecs,
-  DRUG_SPEC_LIST,
 } from '@client/src/data/drugs';
-import OrderDialog, { type OrderFormData } from '@client/src/components/OrderDialog';
-import { DrugSelect, PatientSelect, DepartmentSelect, DoctorSelect, WardSelect } from '@client/src/components/selectors';
-import { SignatureSelect } from '@client/src/components/SignatureSelect';
+import { DrugSelect, PatientSelect, DepartmentSelect, DoctorSelect } from '@client/src/components/selectors';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
 import type { HisDepartment } from '@shared/api.interface';
 import { EXTRA_DEPARTMENTS } from '@client/src/data/departments-extra';
@@ -104,7 +100,6 @@ import { usePatients } from '@client/src/hooks/usePatients';
 import { SURGERY_LIBRARY } from '@client/src/data/surgery-library';
 import { SurgeryPicker } from '@client/src/components/SurgeryPicker';
 import type { SurgeryEntry } from '@client/src/data/surgery-loader';
-import { DoctorSignatureDisplay } from '@client/src/components/DoctorSignature';
 import { scales, SCALE_LIST_FOR_EXAM, SCALE_CATEGORIES } from '@client/src/data/scales';
 import {
   ANESTHESIA_OPTIONS,
@@ -123,25 +118,14 @@ import {
 } from '@client/src/data/clinic';
 import * as hisApi from '@client/src/api/his';
 import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
-// 蓝色圆形院徽
-import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
+// 蓝色圆形奶龙院徽
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 // 医院业务专用章（红色圆形）
 import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import { Image } from '@client/src/components/ui/image';
 import { exportA4PagedImages } from '@client/src/utils/export-a4-image';
-import {
-  printFromDom,
-  exportImageFromDom,
-} from '@client/src/utils/print-pipeline';
 import { showConfirm } from '@lark-apaas/client-toolkit';
-import SendEmailDialog, { type EmailAttachmentItem } from '@client/src/components/SendEmailDialog';
-import { buildAdmissionCertEmail, buildExamRequestEmail, buildExamRequestPdfHtml, type ExamRequestPdfItem } from '@client/src/utils/email-templates';
-import { generatePdfBase64FromHtml, formatFileSize } from '@client/src/utils/email-pdf';
-import { buildHospitalCertHtml } from '@client/src/components/HospitalCertificatePrint';
-import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
-import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
-import { sendEmail } from '@client/src/api/email';
-import type { SendEmailRequest, HospitalCertificate } from '@shared/api.interface';
+import { numberToChinese } from '@client/src/utils/ward-name';
 
 interface Patient {
   id: string;
@@ -154,7 +138,6 @@ interface Patient {
   regNo: string;
   visitNo: string;
   phone?: string;
-  email?: string;
   diagnosis?: string;
   address?: string;
   idCard?: string;
@@ -169,7 +152,20 @@ interface Patient {
   clinicRecordId?: string;
 }
 
-const defaultPatients: Patient[] = [];
+const defaultPatients: Patient[] = [
+  {
+    id: 'pt_lei_qiyuan_default',
+    name: '雷琪媛',
+    gender: '女',
+    age: 17,
+    department: '精神心理科',
+    status: '待诊',
+    regNo: 'MZ20261025018',
+    visitNo: '001',
+    phone: '',
+    diagnosis: '',
+  },
+];
 
 const CLINIC_DEPARTMENTS: HisDepartment[] = EXTRA_DEPARTMENTS;
 
@@ -468,6 +464,120 @@ interface OutpatientRecord {
 
 const STORAGE_KEY = 'his_outpatient_records';
 
+const LEIQIYUAN_RECORD: OutpatientRecord = {
+  id: 'rec_lei_qiyuan_001',
+  patientId: 'pt_lei_qiyuan_default',
+  patientName: '雷琪媛',
+  gender: '女',
+  age: 17,
+  department: '精神心理科',
+  visitNo: '001',
+  regNo: 'MZ20261025018',
+  visitTime: '2026-10-25T09:30:00.000Z',
+  chiefComplaint: '情绪交替波动3年余，伴指向低龄女童的异常性偏好、冲动控制能力下降，加重1月。',
+  presentIllness:
+    '患者2023年起无明显诱因出现情绪双向波动，间歇发作。情绪高涨阶段表现为话多、精力充沛、活动增多、自我评价偏高、消费冲动、睡眠需求减少，可连续数日晚睡早起仍不觉疲惫；情绪低落阶段表现为兴趣减退、快感缺失、自责自卑、乏力、入睡困难、食欲下降，上述症状交替出现，发作间期可部分缓解。2024年起患者逐渐出现对低龄女童的持续性性关注，反复产生指向女童的性幻想与性冲动，明知违背伦理规范与社会规则，但难以自控；情绪波动、烦躁激惹时上述性冲动明显加重，偶主动浏览相关图文内容，事后存在一定痛苦感但无法自行摆脱。曾于当地医院就诊，诊断"双相情感障碍"，予心境稳定剂治疗（具体方案不详），情绪波动略有控制，但异常性偏好无明显改善。近1月患者情绪波动再次加重，烦躁易激惹，性冲动频次增加，自控能力进一步下降，为求系统诊治来我院门诊。自发病以来，饮食尚可，睡眠不规律，大小便正常，体重无显著变化。',
+  pastHistory: {
+    diseaseHistory: '否认重大颅脑外伤、昏迷、抽搐史。否认慢性躯体疾病史。否认肝炎、结核等传染病史。',
+    surgeryHistory: '否认手术史。',
+    transfusionHistory: '否认输血史。',
+    allergyHistory: '否认药物、食物过敏史。预防接种史随当地。',
+  },
+  personalHistory:
+    '生于原籍，久居湖南省郴州市蓝山县，在校学生，适龄入学，学业成绩中等。自幼生长发育正常，青春期发育与同龄人相符。平素性格偏内向，情绪稳定性差。否认烟酒、毒品接触史。',
+  familyHistory: '两系三代否认精神疾病史，否认遗传性疾病史。',
+  physicalExam: {
+    general: 'T 36.4℃，P 82次/分，R 18次/分，BP 115/75mmHg。一般情况可，神志清楚，查体合作。',
+    head: '全身皮肤黏膜无黄染、皮疹，浅表淋巴结未及肿大。',
+    neck: '颈软，无抵抗，气管居中，甲状腺未及肿大。',
+    chest: '心肺未见明显异常。',
+    abdomen: '腹平软，无压痛、反跳痛，肝脾肋下未及，肠鸣音正常。',
+    extremities: '四肢脊柱无畸形，活动自如。',
+    nervous:
+      '神经系统生理反射存在，病理反射未引出。',
+  },
+  auxChecks: [
+    { name: '血常规', category: '检验科', checked: true, result: '', unit: '' },
+    { name: '肝肾功能', category: '检验科', checked: true, result: '', unit: '' },
+    { name: '电解质', category: '检验科', checked: true, result: '', unit: '' },
+    { name: '甲状腺功能（甲功）', category: '检验科', checked: true, result: '', unit: 'mIU/L' },
+    { name: '常规心电图', category: '功能科', checked: true, result: '窦性心律，大致正常心电图', unit: '' },
+    { name: '血药浓度基线', category: '检验科', checked: true, result: '', unit: 'mmol/L' },
+  ],
+  diagnosis:
+    '1. 双相情感障碍，目前为混合发作\n2. 恋童障碍（性偏好障碍，女性指向）',
+  treatmentOpinion:
+    '1. 完善辅助检查：血常规、肝肾功能、电解质、甲状腺功能、心电图，完善心境稳定剂血药浓度基线检测。2. 药物治疗：碳酸锂缓释片 0.3g 口服 每日2次（早晚各2片），稳定心境、控制冲动；丙戊酸镁缓释片 0.25g 口服 每日2次（早3片、晚2片），稳定情绪；富马酸喹硫平片 0.1g 口服 每晚1次（睡前服），控制冲动症状、改善睡眠。3. 心理治疗：予每周1次认知行为治疗，针对性偏好、冲动控制进行系统干预。4. 监护要求：家属24小时加强看护，严禁患者单独接触低龄儿童，严格管控相关网络内容，严防冲动风险。5. 2周后复诊，复查血药浓度、肝肾功能，根据病情调整用药方案；病情波动随时就诊。',
+  treatmentPlan: {
+    drug: '碳酸锂缓释片 0.3g 口服 每日2次（早晚各2片）\n丙戊酸镁缓释片 0.25g 口服 每日2次（早3片、晚2片）\n富马酸喹硫平片 0.1g 口服 每晚1次（睡前服）',
+    surgery: '无',
+    psychology: '每周1次认知行为治疗，针对性偏好、冲动控制进行系统干预',
+    rehab: '无',
+    other: '家属24小时加强看护，严禁患者单独接触低龄儿童，严格管控相关网络内容，严防冲动风险；2周后复诊，复查血药浓度、肝肾功能，根据病情调整用药方案；病情波动随时就诊。',
+  },
+  prescriptions: [
+    {
+      id: 'rx_1',
+      drugId: 'd_lithium',
+      genericName: '碳酸锂缓释片',
+      brandName: '碳酸锂缓释片',
+      dosageForm: '片剂',
+      spec: '0.3g',
+      manufacturer: '',
+      usage: '口服',
+      dosage: '0.6g',
+      dosageUnit: 'g',
+      frequency: '每日2次 早晚各2片',
+      days: 14,
+      quantity: 2,
+      unit: '盒',
+      price: 0,
+      note: '早2片、晚2片',
+      patientRefused: false,
+    },
+    {
+      id: 'rx_2',
+      drugId: 'd_valproate',
+      genericName: '丙戊酸镁缓释片',
+      brandName: '丙戊酸镁缓释片',
+      dosageForm: '片剂',
+      spec: '0.25g',
+      manufacturer: '',
+      usage: '口服',
+      dosage: '早0.75g 晚0.5g',
+      dosageUnit: 'g',
+      frequency: '每日2次 早3片晚2片',
+      days: 14,
+      quantity: 5,
+      unit: '盒',
+      price: 0,
+      note: '早3片、晚2片',
+      patientRefused: false,
+    },
+    {
+      id: 'rx_3',
+      drugId: 'd_quetiapine',
+      genericName: '富马酸喹硫平片',
+      brandName: '富马酸喹硫平片',
+      dosageForm: '片剂',
+      spec: '0.1g',
+      manufacturer: '',
+      usage: '口服',
+      dosage: '0.1g',
+      dosageUnit: 'g',
+      frequency: '每晚1次 睡前服',
+      days: 14,
+      quantity: 1,
+      unit: '盒',
+      price: 0,
+      note: '睡前服',
+      patientRefused: false,
+    },
+  ],
+  doctorName: '乐可、乐清、乐意、乐怡、乐康',
+};
+
+// 住院证本地存储 key，用于门诊与住院科室间的数据流通
 const ADMISSION_CERT_STORAGE_KEY = 'his_admission_certificates';
 // 当前出诊科室本地存储 key
 const DEPT_STORAGE_KEY = 'his_current_dept';
@@ -543,7 +653,7 @@ function StatCard({ icon, value, label, iconBg, iconColor, active, onClick }: St
 
 function SectionTitle({ icon, title }: { icon: React.ReactNode; title: string }) {
   return (
-    <h3 className="text-sm font-bold text-slate-800 pl-2 border-l-[3px] border-[#2b6cb0] flex items-center gap-2 print:text-[12px] print:py-0.5" style={{ paddingTop: '2px', paddingBottom: '2px' }}>
+    <h3 className="text-sm font-semibold text-slate-700 pb-1 border-b border-slate-200 flex items-center gap-2 print:text-[12px] print:pb-0.5">
       <span className="text-blue-600">{icon}</span>
       {title}
     </h3>
@@ -581,7 +691,6 @@ export default function ClinicWorkstationPage() {
   const [addPatient, setAddPatient] = useState<import('@client/src/data/patients').Patient | null>(null);
   const [addPatientDiagnosis, setAddPatientDiagnosis] = useState('');
   const [addPatientPhone, setAddPatientPhone] = useState('');
-  const [addPatientEmail, setAddPatientEmail] = useState('');
   const [addRegType, setAddRegType] = useState<'普通' | '专家' | '急诊'>('普通');
   const [addPatientDept, setAddPatientDept] = useState('');
   const [addPatientDoctor, setAddPatientDoctor] = useState<string>('');
@@ -695,7 +804,6 @@ export default function ClinicWorkstationPage() {
   // 住院证表单
   const [diagnosis, setDiagnosis] = useState('');
   const [admissionDept, setAdmissionDept] = useState('');
-  const [admissionDeptId, setAdmissionDeptId] = useState('');
   const [admissionWard, setAdmissionWard] = useState('');
   const [admissionDate, setAdmissionDate] = useState('');
   const [admissionReason, setAdmissionReason] = useState('');
@@ -790,9 +898,17 @@ export default function ClinicWorkstationPage() {
 
   // 处方药品
   const [prescriptions, setPrescriptions] = useState<PrescriptionItem[]>([]);
-  // 处方医嘱弹窗（OrderDialog）
-  const [orderDialogOpen, setOrderDialogOpen] = useState(false);
-  const [orderInitialData, setOrderInitialData] = useState<Partial<OrderFormData> | undefined>(undefined);
+  // 加药弹窗
+  const [drugDialogOpen, setDrugDialogOpen] = useState(false);
+  const [drugDialogDrug, setDrugDialogDrug] = useState<DrugSpecItem | null>(null);
+  const [drugDialogDosage, setDrugDialogDosage] = useState('');
+  const [drugDialogDosageUnit, setDrugDialogDosageUnit] = useState('mg');
+  const [drugDialogUsage, setDrugDialogUsage] = useState('');
+  const [drugDialogFrequency, setDrugDialogFrequency] = useState('每日1次(QD)');
+  const [drugDialogDays, setDrugDialogDays] = useState(7);
+  const [drugDialogQuantity, setDrugDialogQuantity] = useState(1);
+  const [drugDialogUnit, setDrugDialogUnit] = useState('盒');
+  const [drugDialogNote, setDrugDialogNote] = useState('');
 
   // 历史病历
   const [historyRecords, setHistoryRecords] = useState<HistoryRecord[]>([]);
@@ -816,8 +932,8 @@ export default function ClinicWorkstationPage() {
   const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false);
   // 待执行的加载操作（确认放弃后执行的回调）
   const [pendingLoadAction, setPendingLoadAction] = useState<(() => void) | null>(null);
-  const [admissionSignDoctor, setAdmissionSignDoctor] = useState('');
-  const [transferSignDoctor, setTransferSignDoctor] = useState('');
+  const [admissionSigned, setAdmissionSigned] = useState(false);
+  const [transferSigned, setTransferSigned] = useState(false);
   const [recordStamped, setRecordStamped] = useState(false);
 
   // 当前登录医生姓名：优先 useHisAuth，其次 useDoctorProfile，最后 localStorage his_user
@@ -850,6 +966,17 @@ export default function ClinicWorkstationPage() {
       if (prev.length <= 1) return prev; // 至少保留一位医生
       return prev.filter((d) => d.name !== name);
     });
+  };
+
+  const toggleDoctorSign = (name: string) => {
+    setSignDoctors((prev) =>
+      prev.map((d) => (d.name === name ? { ...d, signed: !d.signed } : d))
+    );
+  };
+
+  const signAllDoctors = () => {
+    setSignDoctors((prev) => prev.map((d) => ({ ...d, signed: true })));
+    toast.success('全部医生签名成功');
   };
 
   // 从 doctorName 字符串解析医生列表
@@ -887,7 +1014,6 @@ export default function ClinicWorkstationPage() {
     age: 0,
     birthDate: '',
     phone: '',
-    email: '',
     address: '',
     occupation: '',
     idCard: '',
@@ -1038,7 +1164,6 @@ export default function ClinicWorkstationPage() {
     treatmentOpinion: string;
     prescriptionsLen: number;
   } | null>(null);
-  const printContentRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!consultOpen || !formSnapshotRef.current) return;
@@ -1051,6 +1176,18 @@ export default function ClinicWorkstationPage() {
       prescriptions.length !== snap.prescriptionsLen;
     setIsFormDirty(isDirty);
   }, [chiefComplaint, presentIllness, consultDiagnosis, treatmentOpinion, prescriptions.length, consultOpen]);
+
+  // 初始化雷琪媛默认门诊病历（localStorage无记录时写入）
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw || JSON.parse(raw).length === 0) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify([LEIQIYUAN_RECORD]));
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
 
   // 加载最新病历详情（用于右侧展示）
   const loadLatestRecordDetail = (patientId: string) => {
@@ -1180,7 +1317,7 @@ export default function ClinicWorkstationPage() {
     if (!UUID_REGEX.test(record.id)) {
       try {
         const clinicId = selectedPatient.clinicRecordId;
-        saveHisOutpatientAsClinicRecord(record as unknown as Parameters<typeof saveHisOutpatientAsClinicRecord>[0], clinicId);
+        saveHisOutpatientAsClinicRecord(record, clinicId);
       } catch (e) {
         logger.error('同步病历到 LEKE 存储失败', e);
       }
@@ -1362,7 +1499,6 @@ export default function ClinicWorkstationPage() {
       age: selectedPatient.age || 0,
       birthDate: '',
       phone: selectedPatient.phone || '',
-      email: (selectedPatient as unknown as { email?: string }).email || '',
       address: (selectedPatient as unknown as { address?: string }).address || '',
       occupation: (selectedPatient as unknown as { occupation?: string }).occupation || '',
       idCard: (selectedPatient as unknown as { idCard?: string }).idCard || '',
@@ -1383,7 +1519,6 @@ export default function ClinicWorkstationPage() {
       phone: patientEditForm.phone,
     };
     // 将扩展字段挂到对象上（TypeScript 宽松处理）
-    (updated as unknown as Record<string, unknown>).email = patientEditForm.email;
     (updated as unknown as Record<string, unknown>).address = patientEditForm.address;
     (updated as unknown as Record<string, unknown>).occupation = patientEditForm.occupation;
     (updated as unknown as Record<string, unknown>).idCard = patientEditForm.idCard;
@@ -1473,25 +1608,9 @@ export default function ClinicWorkstationPage() {
       doctorSuggestion: doctorSuggestion,
     };
 
-    // 优先调用后端接口：先创建住院证，再创建入院申请（关联住院证 ID）
+    // 优先调用后端接口创建入院申请
     let apiSucceeded = false;
-    let createdCertId = '';
     try {
-      const createdCert = await hisApi.createHospitalCertificate({
-        patientName: selectedPatient.name,
-        patientGender: selectedPatient.gender,
-        patientAge: String(selectedPatient.age),
-        contactPhone: (selectedPatient as unknown as Record<string, string>)?.phone || '',
-        preliminaryDiagnosis: diagnosis || '',
-        appointmentDepartment: admissionDept || '',
-        appointmentWard: admissionWard || '',
-        outpatientDate: admissionDate || new Date().toISOString().split('T')[0],
-        applyDepartment: currentDept || '',
-        prescribingDoctorName: admissionSignDoctor || currentDoctorName,
-        depositAmount: 0,
-      });
-      createdCertId = createdCert.id;
-
       await hisApi.createAdmissionRequest({
         patientId: selectedPatient.id,
         patientName: selectedPatient.name,
@@ -1504,12 +1623,11 @@ export default function ClinicWorkstationPage() {
         admittingDoctor: currentDoctorName,
         admissionReason: admissionReason || undefined,
         preliminaryDiagnosis: diagnosis || undefined,
-        clinicRecordId: createdCert.id,
         priority: 'normal',
       });
       apiSucceeded = true;
     } catch (e: unknown) {
-      logger.error('创建住院证/入院申请失败，降级到 localStorage', e);
+      logger.error('创建入院申请失败，降级到 localStorage', e);
     }
 
     // localStorage 写入作为降级保留
@@ -1536,212 +1654,7 @@ export default function ClinicWorkstationPage() {
         `住院证已开具成功（本地模式）\n患者：${selectedPatient.name}\n拟收科室：${admissionDept || '未填写'}`
       );
     }
-    autoSendAdmissionEmail();
   };
-
-  const [emailDialogOpen, setEmailDialogOpen] = useState(false);
-  const [emailSubject, setEmailSubject] = useState('');
-  const [emailHtml, setEmailHtml] = useState('');
-  const [emailDocHtml, setEmailDocHtml] = useState('');
-  const [emailAttachments, setEmailAttachments] = useState<EmailAttachmentItem[]>([]);
-  const [emailPatientInfo, setEmailPatientInfo] = useState({ name: '', email: '', patientKey: '' });
-  const [emailRecordNo, setEmailRecordNo] = useState('');
-  const [preparingEmail, setPreparingEmail] = useState(false);
-
-  const prepareAdmissionEmail = useCallback(async () => {
-    if (!selectedPatient) return;
-    setPreparingEmail(true);
-    try {
-      const certData: HospitalCertificate = {
-        id: `cert_${Date.now()}`,
-        patientName: selectedPatient.name,
-        patientGender: selectedPatient.gender,
-        patientAge: selectedPatient.age ? String(selectedPatient.age) : '',
-        contactPhone: (selectedPatient as unknown as Record<string, string>)?.phone || '',
-        preliminaryDiagnosis: diagnosis,
-        appointmentDepartment: admissionDept,
-        appointmentWard: admissionWard,
-        outpatientDate: admissionDate || new Date().toISOString().split('T')[0],
-        applyDepartment: admissionDept,
-        prescribingDoctorName: admissionSignDoctor || currentDoctorName,
-        depositAmount: 0,
-        registrationNo: `ZYZ${Date.now()}`,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      };
-
-      const docHtml = buildHospitalCertHtml(certData, { stamped: true, forPrint: true });
-      setEmailDocHtml(docHtml);
-
-      const issueTime = new Date().toLocaleString('zh-CN', {
-        timeZone: 'Asia/Shanghai',
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit',
-      });
-
-      const { subject, html } = buildAdmissionCertEmail({
-        patientName: selectedPatient.name,
-        inpatientNo: certData.registrationNo || '-',
-        department: admissionDept || '-',
-        ward: admissionWard || '-',
-        bedNo: '-',
-        deposit: '-',
-        doctorName: admissionSignDoctor || currentDoctorName,
-        issueTime,
-        admissionDate: admissionDate || undefined,
-      });
-      setEmailSubject(subject);
-      setEmailHtml(html);
-
-      const pdfFilename = `住院证_${selectedPatient.name}_${certData.registrationNo || '001'}.pdf`;
-      try {
-        const pdfResult = await generatePdfBase64FromHtml({
-          html: docHtml,
-          filename: pdfFilename,
-        });
-        const sizeBytes = Math.round((pdfResult.base64.length * 3) / 4);
-        setEmailAttachments([{
-          filename: pdfResult.filename,
-          contentBase64: pdfResult.base64,
-          size: formatFileSize(sizeBytes),
-          type: 'application/pdf',
-        }]);
-      } catch (pdfErr) {
-        logger.warn('生成住院证PDF失败', pdfErr);
-        setEmailAttachments([]);
-      }
-
-      setEmailPatientInfo({
-        name: selectedPatient.name,
-        email: (selectedPatient as unknown as Record<string, unknown>).email as string || '',
-        patientKey: selectedPatient.id,
-      });
-      setEmailRecordNo(certData.registrationNo || '');
-    } finally {
-      setPreparingEmail(false);
-    }
-  }, [selectedPatient, diagnosis, admissionDept, admissionWard, admissionDate, admissionReason, doctorSuggestion, admissionSignDoctor, currentDoctorName]);
-
-  const handleSendEmailClick = () => {
-    if (!selectedPatient) return;
-    const patientEmail = (selectedPatient as unknown as Record<string, unknown>).email as string;
-    if (!patientEmail) {
-      toast.warning('该患者未设置邮箱');
-      return;
-    }
-    setEmailDialogOpen(true);
-    prepareAdmissionEmail();
-  };
-
-  const autoSendAdmissionEmail = useCallback(async () => {
-    try {
-      const flag = localStorage.getItem('auto_send_admission_cert');
-      if (flag !== '1') return;
-    } catch {
-      return;
-    }
-    if (!selectedPatient) return;
-    const patientEmail = (selectedPatient as unknown as Record<string, unknown>).email as string;
-    if (!patientEmail) {
-      logger.info('患者未设置邮箱，跳过自动弹出发送住院证邮件对话框');
-      return;
-    }
-    setEmailDialogOpen(true);
-    void prepareAdmissionEmail();
-  }, [selectedPatient]);
-
-  const autoSendExamRequestEmail = useCallback(async (record: {
-    id: string;
-    requestNo: string;
-    patientName: string;
-    items: Array<{ item: { name: string; category: string; price?: number; specimen?: string }; price?: number }>;
-    totalPrice: number;
-    doctorName: string;
-    createdAt: string;
-    clinicalIndication?: string;
-  }) => {
-    if (!selectedPatient) return;
-    const patientEmail = (selectedPatient as unknown as Record<string, unknown>).email as string;
-    if (!patientEmail) {
-      logger.info('患者未设置邮箱，跳过自动发送检查申请单通知');
-      return;
-    }
-    try {
-      const pdfItems: ExamRequestPdfItem[] = record.items.map((it) => ({
-        name: it.item.name,
-        category: it.item.category,
-        price: it.price ?? it.item.price,
-        specimen: it.item.specimen || '',
-      }));
-
-      const issueTime = new Date(record.createdAt).toLocaleString('zh-CN', {
-        timeZone: 'Asia/Shanghai',
-        year: 'numeric', month: '2-digit', day: '2-digit',
-        hour: '2-digit', minute: '2-digit',
-      });
-      const issueDate = new Date(record.createdAt).toLocaleDateString('zh-CN', {
-        timeZone: 'Asia/Shanghai',
-        year: 'numeric', month: '2-digit', day: '2-digit',
-      });
-
-      const emailItems = pdfItems.map((it) => ({
-        examName: it.name,
-        examDept: it.category,
-        notes: it.specimen ? `标本类型：${it.specimen}` : undefined,
-      }));
-
-      const { subject, html } = buildExamRequestEmail({
-        patientName: record.patientName,
-        examItems: emailItems,
-        doctorName: record.doctorName,
-        issueTime,
-        requestNo: record.requestNo,
-      });
-
-      const pdfHtml = buildExamRequestPdfHtml({
-        requestNo: record.requestNo,
-        patientName: record.patientName,
-        gender: selectedPatient.gender,
-        age: selectedPatient.age ? String(selectedPatient.age) : '',
-        department: selectedPatient.department,
-        doctorName: record.doctorName,
-        items: pdfItems,
-        totalPrice: record.totalPrice,
-        issueDate,
-        clinicalIndication: record.clinicalIndication,
-      });
-
-      let attachments: Array<{ filename: string; contentBase64: string }> = [];
-      try {
-        const pdfFilename = `检查申请单_${record.patientName}_${record.requestNo}.pdf`;
-        const pdfResult = await generatePdfBase64FromHtml({ html: pdfHtml, filename: pdfFilename });
-        attachments = [{ filename: pdfResult.filename, contentBase64: pdfResult.base64 }];
-      } catch {
-        // PDF生成失败也发送正文
-      }
-
-      const payload: SendEmailRequest = {
-        to: patientEmail,
-        subject,
-        html,
-        attachments,
-        patientKey: selectedPatient.id,
-        patientName: record.patientName,
-        documentType: '检查申请单',
-        recordNo: record.requestNo,
-        sendMode: 'auto',
-        trigger: 'auto',
-      };
-
-      await sendEmail(payload);
-      logger.info('检查申请单通知邮件自动发送成功', patientEmail);
-    } catch (err) {
-      logger.error('检查申请单通知邮件自动发送失败', err);
-    }
-  }, [selectedPatient]);
 
   const handleTransferSubmit = () => {
     if (!selectedPatient) return;
@@ -1808,7 +1721,6 @@ export default function ClinicWorkstationPage() {
       regNo: `MZ${dateStr}${visitNo}`,
       visitNo,
       phone: addPatientPhone || undefined,
-      email: addPatientEmail || undefined,
       diagnosis: addPatientDiagnosis.trim() || undefined,
     };
     if (addPatientDiagnosis.trim()) {
@@ -1830,7 +1742,6 @@ export default function ClinicWorkstationPage() {
           gender: (addPatient.gender as '男' | '女' | '其他') || '男',
           age: String(age),
           phone: addPatientPhone || '',
-          email: addPatientEmail || '',
           diagnosis: addPatientDiagnosis.trim(),
           department: dept,
         });
@@ -1842,7 +1753,6 @@ export default function ClinicWorkstationPage() {
           gender: (addPatient.gender as '男' | '女' | '其他') || '男',
           age: String(age),
           phone: addPatientPhone || '',
-          email: addPatientEmail || '',
           diagnosis: addPatientDiagnosis.trim(),
           department: dept,
           patientType: 'outpatient',
@@ -1861,9 +1771,8 @@ export default function ClinicWorkstationPage() {
       const draft = saveRegistrationAsClinicDraft({
         patientName: addPatient.name,
         gender,
-        age: String(age),
+        age,
         phone: addPatientPhone,
-        email: addPatientEmail,
         department: dept,
         chiefComplaint: addPatientDiagnosis.trim() || '',
         diagnosis: addPatientDiagnosis.trim(),
@@ -1889,7 +1798,6 @@ export default function ClinicWorkstationPage() {
           gender,
           age: String(age),
           phone: addPatientPhone || '',
-          email: addPatientEmail || '',
           department: dept,
           departments: [dept],
           visitDate: new Date().toISOString().slice(0, 10),
@@ -1966,7 +1874,6 @@ export default function ClinicWorkstationPage() {
           gender: (addPatient.gender as '男' | '女' | '其他') || '男',
           age,
           phone: addPatientPhone,
-          email: addPatientEmail,
           diagnosis: addPatientDiagnosis.trim(),
           department: dept,
         });
@@ -1984,7 +1891,6 @@ export default function ClinicWorkstationPage() {
     setAddPatient(null);
     setAddPatientDiagnosis('');
     setAddPatientPhone('');
-    setAddPatientEmail('');
     setAddRegType('普通');
     setAddPatientDept('');
     setAddPatientDoctor('');
@@ -2077,30 +1983,63 @@ export default function ClinicWorkstationPage() {
     setConsultOpen(true);
   };
 
-  // ========== 导出图片：使用统一 print-pipeline ==========
+  // ========== 导出图片：使用干净的打印HTML ==========
   const handleExportImage = async () => {
-    if (!printContentRef.current) {
-      toast.error('病历内容未加载，无法导出');
+    if (!selectedPatient) {
+      toast.error('未选择患者，无法导出');
       return;
     }
     setExporting(true);
+
     try {
-      await exportImageFromDom(printContentRef.current, '门诊病历');
+      const iframe = document.createElement('iframe');
+      iframe.style.position = 'fixed';
+      iframe.style.left = '-9999px';
+      iframe.style.top = '0';
+      iframe.style.width = '794px';
+      iframe.style.height = '1123px';
+      iframe.style.visibility = 'hidden';
+      iframe.style.pointerEvents = 'none';
+      iframe.style.zIndex = '-1';
+      document.body.appendChild(iframe);
+      try {
+        const doc = iframe.contentDocument || iframe.contentWindow?.document;
+        if (!doc) throw new Error('无法创建打印文档');
+        doc.open();
+        doc.write(buildPrintHtml());
+        doc.close();
+        await new Promise<void>((resolve) => {
+          iframe.onload = () => resolve();
+          setTimeout(() => resolve(), 1500);
+        });
+        const body = doc.body;
+        await exportA4PagedImages(body, { fileName: '门诊病历' });
+        toast.success('图片已导出');
+      } finally {
+        document.body.removeChild(iframe);
+      }
     } catch (e: unknown) {
       logger.error('导出图片失败', e);
-      toast.error('导出图片失败，请稍后重试');
+      toast.error('导出图片失败，请稍后重试或使用打印功能保存');
     } finally {
       setExporting(false);
     }
   };
 
-  // ========== 打印病历：使用统一 print-pipeline ==========
+  // ========== 打印病历：打开独立打印窗口，使用干净的A4版式 ==========
   const handlePrintRecord = () => {
-    if (!printContentRef.current) {
-      toast.error('病历内容未加载，无法打印');
+    if (!selectedPatient) return;
+
+    const printWin = window.open('', '_blank', 'width=900,height=1200');
+    if (!printWin) {
+      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
       return;
     }
-    printFromDom(printContentRef.current, '门诊病历');
+
+    const printHtml = buildPrintHtml();
+    printWin.document.open();
+    printWin.document.write(printHtml);
+    printWin.document.close();
   };
 
   // ========== 导出空白模板 ==========
@@ -2123,123 +2062,69 @@ export default function ClinicWorkstationPage() {
     // 空白模板 HTML：表头 + 标题 + 各字段横线 + 签名区
     const lineStyle = 'border-bottom: 1px solid #000; min-height: 1.8em; display: inline-block;';
     const sectionLineStyle = 'border-bottom: 1px solid #000; min-height: 2.4em; width: 100%; display: block;';
-    // 空白模板 HTML：与 buildPrintHtml 统一的字段排布
-    const fieldStyle = 'display:flex;align-items:baseline;flex:1;min-width:0;';
-    const labelStyle = 'font-family:SimHei,黑体,sans-serif;white-space:nowrap;flex-shrink:0;font-size:14px;color:#000;';
-    const valueStyle = 'font-family:SimSun,宋体,serif;flex:1;min-width:0;border-bottom:1px solid #000;padding:0 2px 1px;line-height:2;font-size:14px;color:#000;';
-    const rowStyle = 'display:flex;align-items:baseline;gap:24px;width:100%;margin:4px 0;';
-    const sectionLabelStyle = 'font-family:SimHei,黑体,sans-serif;font-size:14px;color:#000;margin-bottom:2px;';
-    const sectionBodyStyle = 'font-family:SimSun,宋体,serif;font-size:14px;line-height:1.8;color:#000;padding-left:2em;';
-
-    const templateHeaderHtml = buildPrintHeaderHtml({
-      emblemUrl: new URL(hospitalEmblem, window.location.href).href,
-      hospitalName: HOSPITAL_CN_NAME,
-      hospitalEn: HOSPITAL_EN_NAME,
-      title: '门 诊 病 历',
-      titleFontSize: 32,
-      titleLetterSpacing: '0.8em',
-      cnFontSize: 36,
-      enFontSize: 14,
-      cnLetterSpacing: '0.25em',
-      showDivider: true,
-      dividerWidth: '1px',
-      centered: true,
-      hospitalBlockWidth: 420,
-      titleMarginTop: 12,
-      titleMarginBottom: 4,
-      cnEnGap: 3,
-      titleRightHtml: '<span style="font-family:SimSun,宋体,serif;font-size:13px;color:#000;">门诊号：____________</span>',
-      autoLetterSpacing: true,
-    });
     exportContainer.innerHTML = `
-      <style>${PRINT_HEADER_CSS}</style>
-      ${templateHeaderHtml}
-
-      <!-- 第1行：姓名 / 性别 / 年龄 / 民族 -->
-      <div style="${rowStyle}">
-        <div style="${fieldStyle}"><span style="${labelStyle}">姓　　名：</span><span style="${valueStyle}">&nbsp;</span></div>
-        <div style="${fieldStyle}"><span style="${labelStyle}">性　　别：</span><span style="${valueStyle}">&nbsp;</span></div>
-        <div style="${fieldStyle}"><span style="${labelStyle}">年　　龄：</span><span style="${valueStyle}">&nbsp;</span></div>
-        <div style="${fieldStyle}"><span style="${labelStyle}">民　　族：</span><span style="${valueStyle}">&nbsp;</span></div>
+      <div style="text-align: center; margin-bottom: 20px;">
+        <div style="font-size: 22px; font-weight: bold; letter-spacing: 4px; font-family: SimHei, 黑体, sans-serif;">奶龙国第一人民医院</div>
+        <div style="font-size: 11px; color: #333; margin-top: 2px;">THE FIRST PEOPLE'S HOSPITAL OF NAILONG</div>
+        <div style="font-size: 26px; font-weight: bold; letter-spacing: 8px; margin-top: 16px; font-family: SimHei, 黑体, sans-serif;">门 诊 病 历</div>
+        <div style="font-size: 10px; color: #666; margin-top: 4px; letter-spacing: 2px;">OUTPATIENT MEDICAL RECORD</div>
       </div>
-
-      <!-- 第2行：婚否 / 职业 / 籍贯 -->
-      <div style="${rowStyle}">
-        <div style="${fieldStyle}"><span style="${labelStyle}">婚　　否：</span><span style="${valueStyle}">&nbsp;</span></div>
-        <div style="${fieldStyle}"><span style="${labelStyle}">职　　业：</span><span style="${valueStyle}">&nbsp;</span></div>
-        <div style="${fieldStyle}"><span style="${labelStyle}">籍　　贯：</span><span style="${valueStyle}">&nbsp;</span></div>
+      <div style="border-top: 2px solid #000; border-bottom: 1px solid #000; padding: 8px 0; font-size: 14px; display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 12px 20px;">
+        <div>姓名：<span style="${lineStyle} width: 80px;">&nbsp;</span></div>
+        <div>性别：<span style="${lineStyle} width: 50px;">&nbsp;</span></div>
+        <div>年龄：<span style="${lineStyle} width: 50px;">&nbsp;</span> 岁</div>
+        <div>就诊号：<span style="${lineStyle} width: 80px;">&nbsp;</span></div>
+        <div>手机号：<span style="${lineStyle} width: 100px;">&nbsp;</span></div>
+        <div>就诊科室：<span style="${lineStyle} width: 100px;">&nbsp;</span></div>
+        <div colspan="2" style="grid-column: span 2;">就诊日期：<span style="${lineStyle} width: 120px;">&nbsp;</span></div>
       </div>
-
-      <!-- 第3行：住址 / 联系电话 -->
-      <div style="${rowStyle}">
-        <div style="display:flex;align-items:baseline;flex:2;min-width:0;"><span style="${labelStyle}">住　　址：</span><span style="${valueStyle}">&nbsp;</span></div>
-        <div style="${fieldStyle}"><span style="${labelStyle}">联系电话：</span><span style="${valueStyle}">&nbsp;</span></div>
+      <div style="margin-top: 12px; font-size: 14px;">
+        <div style="font-weight: bold; font-family: SimHei, 黑体, sans-serif;">主&nbsp;&nbsp;&nbsp;&nbsp;诉：</div>
+        <div style="${sectionLineStyle} margin-left: 4em;">&nbsp;</div>
       </div>
-
-      <!-- 第4行：就诊日期 / 就诊科室 / 病历类型 -->
-      <div style="${rowStyle}">
-        <div style="${fieldStyle}"><span style="${labelStyle}">就诊日期：</span><span style="${valueStyle}">&nbsp;</span></div>
-        <div style="${fieldStyle}"><span style="${labelStyle}">就诊科室：</span><span style="${valueStyle}">&nbsp;</span></div>
-        <div style="${fieldStyle}"><span style="${labelStyle}">病历类型：</span><span style="${valueStyle}">&nbsp;</span></div>
+      <div style="margin-top: 12px; font-size: 14px;">
+        <div style="font-weight: bold; font-family: SimHei, 黑体, sans-serif;">现 病 史：</div>
+        <div style="${sectionLineStyle} margin-left: 4em;">&nbsp;</div>
+        <div style="${sectionLineStyle} margin-left: 4em;">&nbsp;</div>
+        <div style="${sectionLineStyle} margin-left: 4em;">&nbsp;</div>
       </div>
-
-      <div style="margin-top:8px;">
-        <div style="${sectionLabelStyle}">主  诉：</div>
-        <div style="${sectionBodyStyle}border-bottom:1px solid #000;min-height:2.4em;">&nbsp;</div>
+      <div style="margin-top: 12px; font-size: 14px;">
+        <div style="font-weight: bold; font-family: SimHei, 黑体, sans-serif;">既 往 史：</div>
+        <div style="${sectionLineStyle} margin-left: 4em;">&nbsp;</div>
       </div>
-      <div style="margin-top:8px;">
-        <div style="${sectionLabelStyle}">现 病 史：</div>
-        <div style="${sectionBodyStyle}border-bottom:1px solid #000;min-height:2.4em;">&nbsp;</div>
-        <div style="${sectionBodyStyle}border-bottom:1px solid #000;min-height:2.4em;">&nbsp;</div>
-        <div style="${sectionBodyStyle}border-bottom:1px solid #000;min-height:2.4em;">&nbsp;</div>
+      <div style="margin-top: 12px; font-size: 14px;">
+        <div style="font-weight: bold; font-family: SimHei, 黑体, sans-serif;">个 人 史：</div>
+        <div style="${sectionLineStyle} margin-left: 4em;">&nbsp;</div>
       </div>
-      <div style="margin-top:8px;">
-        <div style="${sectionLabelStyle}">既 往 史：</div>
-        <div style="${sectionBodyStyle}border-bottom:1px solid #000;min-height:2.4em;">&nbsp;</div>
+      <div style="margin-top: 12px; font-size: 14px;">
+        <div style="font-weight: bold; font-family: SimHei, 黑体, sans-serif;">家 族 史：</div>
+        <div style="${sectionLineStyle} margin-left: 4em;">&nbsp;</div>
       </div>
-      <div style="margin-top:8px;display:flex;gap:24px;">
-        <div style="flex:1;min-width:0;">
-          <div style="${sectionLabelStyle}">个 人 史：</div>
-          <div style="${sectionBodyStyle}border-bottom:1px solid #000;min-height:2.4em;">&nbsp;</div>
-        </div>
-        <div style="flex:1;min-width:0;">
-          <div style="${sectionLabelStyle}">家 族 史：</div>
-          <div style="${sectionBodyStyle}border-bottom:1px solid #000;min-height:2.4em;">&nbsp;</div>
-        </div>
+      <div style="margin-top: 12px; font-size: 14px;">
+        <div style="font-weight: bold; font-family: SimHei, 黑体, sans-serif;">体格检查：</div>
+        <div style="${sectionLineStyle} margin-left: 4em;">&nbsp;</div>
       </div>
-      <div style="margin-top:8px;">
-        <div style="${sectionLabelStyle}">体格检查：</div>
-        <div style="${sectionBodyStyle}border-bottom:1px solid #000;min-height:2.4em;">&nbsp;</div>
-        <div style="${sectionBodyStyle}border-bottom:1px solid #000;min-height:2.4em;">&nbsp;</div>
+      <div style="margin-top: 12px; font-size: 14px;">
+        <div style="font-weight: bold; font-family: SimHei, 黑体, sans-serif;">辅助检查：</div>
+        <div style="${sectionLineStyle} margin-left: 4em;">&nbsp;</div>
+        <div style="${sectionLineStyle} margin-left: 4em;">&nbsp;</div>
       </div>
-      <div style="margin-top:8px;">
-        <div style="${sectionLabelStyle}">辅助检查：</div>
-        <div style="${sectionBodyStyle}border-bottom:1px solid #000;min-height:2.4em;">&nbsp;</div>
-        <div style="${sectionBodyStyle}border-bottom:1px solid #000;min-height:2.4em;">&nbsp;</div>
+      <div style="margin-top: 12px; font-size: 14px;">
+        <div style="font-weight: bold; font-family: SimHei, 黑体, sans-serif;">门诊诊断：</div>
+        <div style="${sectionLineStyle} margin-left: 4em;">&nbsp;</div>
+        <div style="${sectionLineStyle} margin-left: 4em;">&nbsp;</div>
       </div>
-      <div style="margin-top:8px;">
-        <div style="${sectionLabelStyle}">初步诊断：</div>
-        <div style="${sectionBodyStyle}border-bottom:1px solid #000;min-height:2.4em;">&nbsp;</div>
-        <div style="${sectionBodyStyle}border-bottom:1px solid #000;min-height:2.4em;">&nbsp;</div>
+      <div style="margin-top: 12px; font-size: 14px;">
+        <div style="font-weight: bold; font-family: SimHei, 黑体, sans-serif;">诊疗意见：</div>
+        <div style="${sectionLineStyle} margin-left: 4em;">&nbsp;</div>
+        <div style="${sectionLineStyle} margin-left: 4em;">&nbsp;</div>
+        <div style="${sectionLineStyle} margin-left: 4em;">&nbsp;</div>
       </div>
-      <div style="margin-top:8px;">
-        <div style="${sectionLabelStyle}">处理意见：</div>
-        <div style="${sectionBodyStyle}border-bottom:1px solid #000;min-height:2.4em;">&nbsp;</div>
-        <div style="${sectionBodyStyle}border-bottom:1px solid #000;min-height:2.4em;">&nbsp;</div>
-        <div style="${sectionBodyStyle}border-bottom:1px solid #000;min-height:2.4em;">&nbsp;</div>
+      <div style="margin-top: 60px; display: flex; justify-content: flex-end; gap: 60px; font-size: 14px;">
+        <div>医师签名：<span style="${lineStyle} width: 100px;">&nbsp;</span></div>
       </div>
-      <div style="margin-top:60px;display:flex;justify-content:flex-end;gap:40px;">
-        <div style="display:flex;align-items:flex-end;gap:0;">
-          <span style="${labelStyle}padding-bottom:2px;">医师签名：</span>
-          <div style="position:relative;width:150px;">
-            <div style="height:44px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:2px;">&nbsp;</div>
-            <div style="border-bottom:1px solid #000;width:150px;"></div>
-          </div>
-        </div>
-      </div>
-      <div style="margin-top:8px;display:flex;justify-content:flex-end;font-size:14px;color:#000;">
-        <span style="${labelStyle}">日　　期：</span>
-        <span style="${valueStyle}width:150px;flex:none;">&nbsp;</span>
+      <div style="margin-top: 8px; display: flex; justify-content: flex-end; font-size: 12px; color: #333;">
+        日期：<span style="${lineStyle} width: 120px;">&nbsp;</span>
       </div>
     `;
 
@@ -2352,7 +2237,7 @@ export default function ClinicWorkstationPage() {
       return div.innerHTML;
     };
 
-    const emblemUrl = new URL(hospitalEmblem, window.location.href).href;
+    const emblemUrl = new URL(nailongEmblem, window.location.href).href;
     const stampUrl = new URL(hospitalStampImg, window.location.href).href;
 
     const diagnosisHtml = diagnosisLines.length > 0
@@ -2396,25 +2281,25 @@ export default function ClinicWorkstationPage() {
       : '';
 
     const signaturesHtml = `
-      <div style="margin-top:8mm;page-break-inside:avoid;position:relative;width:100%;min-height:${recordStamped ? '45mm' : '28mm'};${recordStamped ? 'padding-right:58mm;padding-top:10mm;' : ''}">
-        ${recordStamped ? `<img src="${stampUrl}" alt="医院公章" style="position:absolute;right:10mm;top:-5mm;width:55mm;height:55mm;z-index:10;opacity:0.85;pointer-events:none;object-fit:contain;transform:rotate(-15deg);" />` : ''}
+      <div style="margin-top:8mm;page-break-inside:avoid;position:relative;width:100%;min-height:${recordStamped ? '45mm' : '28mm'};${recordStamped ? 'padding-right:58mm;padding-bottom:50mm;' : ''}">
+        ${recordStamped ? `<img src="${stampUrl}" alt="医院公章" style="position:absolute;right:12mm;bottom:12mm;width:50mm;height:50mm;z-index:1;opacity:0.85;pointer-events:none;object-fit:contain;" />` : ''}
         <div style="display:flex;justify-content:flex-end;align-items:flex-end;gap:8mm;flex-wrap:wrap;position:relative;z-index:2;">
           ${signedDocs.length > 0
             ? signedDocs.map((doc) => `
                 <div style="display:flex;align-items:flex-end;gap:2mm;min-width:55mm;flex-shrink:0;">
-                  <span style="font-size:10.5pt;white-space:nowrap;flex-shrink:0;color:#000;font-weight:500;">医师签名：</span>
-                  <div style="flex:1;min-width:30mm;position:relative;height:8mm;">
-                    <span style="font-size:10.5pt;font-weight:600;white-space:nowrap;position:absolute;bottom:1px;left:0;line-height:1;color:#000;margin-right:10px;">${escapeHtml(doc.name)}</span>
+                  <span style="font-size:10.5pt;white-space:nowrap;flex-shrink:0;">医师签名：</span>
+                  <div style="flex:1;min-width:30mm;position:relative;border-bottom:1px solid #2d3748;height:8mm;">
+                    <span style="font-size:10.5pt;font-weight:600;white-space:nowrap;position:absolute;bottom:1px;left:0;line-height:1;">${escapeHtml(doc.name)}</span>
                   </div>
                 </div>
               `).join('')
             : `<div style="display:flex;align-items:flex-end;gap:2mm;min-width:55mm;flex-shrink:0;">
-                <span style="font-size:10.5pt;white-space:nowrap;flex-shrink:0;color:#000;font-weight:500;">医师签名：</span>
-                <div style="flex:1;min-width:30mm;height:8mm;"></div>
+                <span style="font-size:10.5pt;white-space:nowrap;flex-shrink:0;">医师签名：</span>
+                <div style="flex:1;min-width:30mm;border-bottom:1px solid #2d3748;height:8mm;"></div>
                </div>`
           }
         </div>
-        <div style="text-align:right;font-size:9.5pt;color:#000;font-weight:400;margin-top:2mm;">日　　期：${today}</div>
+        <div style="text-align:right;font-size:9.5pt;color:#4a5568;margin-top:2mm;">日期：${today}</div>
       </div>
     `;
 
@@ -2488,7 +2373,7 @@ export default function ClinicWorkstationPage() {
   <meta charset="utf-8">
   <title>门诊病历 - ${escapeHtml(patientName)}</title>
   <style>
-    @page { size: A4 portrait; margin: 0; }
+    @page { size: A4 portrait; margin: 12mm 15mm 15mm 15mm; }
     * { box-sizing: border-box; }
     html, body {
       margin: 0; padding: 0; height: auto; min-height: auto;
@@ -2499,9 +2384,18 @@ export default function ClinicWorkstationPage() {
     }
     p { margin: 0; padding: 0; }
     p { orphans: 3; widows: 2; }
-    ${PRINT_HEADER_CSS}
-    /* 页眉统一使用 print-header 样式，以下覆写页边距适配本模板 */
-    .print-header { page-break-after: avoid; margin-bottom: 3mm; }
+    /* 页眉 */
+    .record-header { page-break-after: avoid; margin-bottom: 3mm; }
+    .header-top { display: flex; align-items: center; justify-content: space-between; gap: 8mm; }
+    .emblem-block { display: flex; align-items: center; gap: 3mm; }
+    .hospital-emblem { width: 22mm; height: 22mm; border-radius: 50%; object-fit: cover; }
+    .hospital-names { display: flex; flex-direction: column; justify-content: center; }
+    .hospital-name-cn { font-family: "SimHei", "黑体", "STHeiti", sans-serif; font-size: 20pt; font-weight: bold; line-height: 1.2; letter-spacing: 2px; white-space: nowrap; }
+    .hospital-name-en { font-family: Georgia, serif; font-size: 8.5pt; color: #4a5568; line-height: 1.2; margin-top: 2px; letter-spacing: 1px; white-space: nowrap; }
+    .record-title-block { text-align: right; flex-shrink: 0; }
+    .record-title-cn { font-family: "SimHei", "黑体", "STHeiti", sans-serif; font-size: 16pt; font-weight: bold; letter-spacing: 0.4em; text-indent: 0.4em; line-height: 1.2; }
+    .record-title-en { font-size: 8pt; color: #4a5568; letter-spacing: 1px; margin-top: 2px; line-height: 1.2; font-family: Georgia, serif; }
+    .header-divider { height: 1.5px; background: #2d3748; margin-top: 2mm; margin-bottom: 2mm; }
     /* 患者信息表 */
     .patient-info-table { width: 100%; border-collapse: collapse; border: 1px solid #2d3748; margin-bottom: 3mm; page-break-inside: avoid; font-size: 10.5pt; }
     .patient-info-table td { border: 1px solid #2d3748; padding: 1.5mm 3mm; vertical-align: middle; }
@@ -2514,14 +2408,21 @@ export default function ClinicWorkstationPage() {
   </style>
 </head>
 <body>
-  ${buildPrintHeaderHtml({
-    emblemUrl,
-    hospitalName: HOSPITAL_CN_NAME,
-    hospitalEn: HOSPITAL_EN_NAME,
-    title: '门诊病历',
-    titleLetterSpacing: '0.3em',
-    showDivider: true,
-  })}
+  <div class="record-header">
+    <div class="header-top">
+      <div class="emblem-block">
+        <img src="${emblemUrl}" class="hospital-emblem" alt="医院院徽" />
+        <div class="hospital-names">
+          <div class="hospital-name-cn">奶龙国第一人民医院</div>
+          <div class="hospital-name-en">THE FIRST PEOPLE'S HOSPITAL OF NAILONG</div>
+        </div>
+      </div>
+      <div class="record-title-block">
+        <div class="record-title-cn">门 诊 病 历</div>
+        <div class="record-title-en">OUTPATIENT MEDICAL RECORD</div>
+      </div>
+    </div>
+    <div class="header-divider"></div>
     <table class="patient-info-table">
       <tbody>
         <tr>
@@ -3383,56 +3284,49 @@ export default function ClinicWorkstationPage() {
   };
 
   // ========== 处方操作 ==========
-  // 选择药品后打开 OrderDialog 配置完整处方医嘱
+  // 选择药品后打开加药配置弹窗，让医生填写用法、用量、单位、天数、数量、备注等
   const addDrugToPrescription = (drug: DrugSpecItem) => {
-    const doseNumMatch = drug.defaultDosage?.match(/([\d.]+)/);
-    const doseAmount = doseNumMatch ? doseNumMatch[1] : '';
-    const initial: Partial<OrderFormData> = {
-      drugId: drug.id,
-      drugName: drug.genericName,
-      brandName: drug.brandName,
-      manufacturer: drug.manufacturer,
-      spec: drug.spec,
-      packageSpec: drug.packageSpec || '',
-      unit: drug.unit || '盒',
-      doseAmount,
-      doseUnit: extractDoseUnitFromSpec(drug.spec) || 'mg',
-      frequency: drug.defaultFrequency || '每日1次(QD)',
-      usageRoute: drug.defaultUsage || '口服',
-      courseDays: '7',
-      boxCount: '1',
-      remark: '',
-    };
-    setOrderInitialData(initial);
-    setOrderDialogOpen(true);
+    setDrugDialogDrug(drug);
+    setDrugDialogDosage(drug.defaultDosage || '');
+    setDrugDialogDosageUnit(extractDoseUnitFromSpec(drug.spec) || 'mg');
+    setDrugDialogUsage(drug.defaultUsage || '口服');
+    setDrugDialogFrequency(drug.defaultFrequency || '每日1次(QD)');
+    setDrugDialogDays(7);
+    setDrugDialogQuantity(1);
+    setDrugDialogUnit(drug.unit || '盒');
+    setDrugDialogNote('');
+    setDrugDialogOpen(true);
   };
 
-  const handleOrderDialogConfirm = (data: OrderFormData) => {
-    const price = DRUG_SPEC_LIST.find((d) => d.id === data.drugId)?.price ?? 0;
-    const daysNum = parseInt(data.courseDays) || 7;
-    const qtyNum = parseInt(data.boxCount) || 1;
+  const confirmDrugDialog = () => {
+    if (!drugDialogDrug) return;
     const newItem: PrescriptionItem = {
       id: `presc_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-      drugId: data.drugId,
-      genericName: data.drugName,
-      brandName: data.brandName,
-      dosageForm: (DRUG_SPEC_LIST.find((d) => d.id === data.drugId)?.dosageForm) || '',
-      spec: data.spec,
-      manufacturer: data.manufacturer,
-      usage: data.usageRoute,
-      dosage: data.doseAmount,
-      dosageUnit: data.doseUnit,
-      frequency: data.frequency,
-      days: daysNum,
-      quantity: qtyNum,
-      unit: data.unit || '盒',
-      price,
-      note: data.remark,
-      patientRefused: !!data.isRefused,
+      drugId: drugDialogDrug.id,
+      genericName: drugDialogDrug.genericName,
+      brandName: drugDialogDrug.brandName,
+      dosageForm: drugDialogDrug.dosageForm,
+      spec: drugDialogDrug.spec,
+      manufacturer: drugDialogDrug.manufacturer,
+      usage: drugDialogUsage,
+      dosage: drugDialogDosage,
+      dosageUnit: drugDialogDosageUnit,
+      frequency: drugDialogFrequency,
+      days: drugDialogDays,
+      quantity: drugDialogQuantity,
+      unit: drugDialogUnit,
+      price: drugDialogDrug.price,
+      note: drugDialogNote,
+      patientRefused: false,
     };
     setPrescriptions((prev) => [...prev, newItem]);
-    setOrderDialogOpen(false);
-    setOrderInitialData(undefined);
+    setDrugDialogOpen(false);
+    setDrugDialogDrug(null);
+  };
+
+  const cancelDrugDialog = () => {
+    setDrugDialogOpen(false);
+    setDrugDialogDrug(null);
   };
 
   const updatePrescription = (id: string, field: keyof PrescriptionItem, value: string | number | boolean) => {
@@ -3853,8 +3747,8 @@ export default function ClinicWorkstationPage() {
                     }
                     setAddPatient(patient);
                   }}
-                  allowCreate={true}
-                  patientType="all"
+                  allowCreate
+                  items={combinedPatientItems}
                   onSearch={handlePatientSearch}
                   onCreate={(kw) => {
                     const newPt = addPatientToList({ name: kw, gender: '男', age: 0 });
@@ -3923,15 +3817,6 @@ export default function ClinicWorkstationPage() {
                    placeholder="请输入联系电话"
                  />
                </div>
-               <div className="space-y-1.5 col-span-3">
-                 <Label className="text-sm font-medium text-slate-700">电子邮箱</Label>
-                 <Input
-                   type="email"
-                   value={addPatientEmail}
-                   onChange={(e) => setAddPatientEmail(e.target.value)}
-                   placeholder="xx@xx.xx"
-                 />
-               </div>
              </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
@@ -3980,16 +3865,150 @@ export default function ClinicWorkstationPage() {
         </DialogContent>
        </Dialog>
 
-       {/* 处方医嘱弹窗（新版 OrderDialog） */}
-      <OrderDialog
-        open={orderDialogOpen}
-        onOpenChange={setOrderDialogOpen}
-        title="添加处方药品"
-        orderType="long_term"
-        initialData={orderInitialData}
-        onConfirm={handleOrderDialogConfirm}
-        categoryOptions={['药物治疗']}
-      />
+       {/* 加药配置弹窗 */}
+      <Dialog open={drugDialogOpen} onOpenChange={(o) => !o && cancelDrugDialog()}>
+        <DialogContent className="sm:max-w-2xl max-h-[85vh] flex flex-col">
+          <DialogHeader>
+            <DialogTitle className="text-lg flex items-center gap-2">
+              <Pill size={18} className="text-blue-600" />
+              添加药品
+            </DialogTitle>
+          </DialogHeader>
+          <div className="flex-1 overflow-y-auto space-y-4 py-2">
+            {/* 药品信息 */}
+            {drugDialogDrug && (
+              <div className="bg-blue-50/50 border border-blue-100 rounded-lg p-3 space-y-1">
+                <div className="font-semibold text-slate-800">
+                  {drugDialogDrug.genericName}
+                  {drugDialogDrug.brandName && drugDialogDrug.brandName !== drugDialogDrug.genericName && (
+                    <span className="text-slate-500 font-normal ml-1">
+                      （{drugDialogDrug.brandName}）
+                    </span>
+                  )}
+                </div>
+                <div className="text-xs text-slate-500 flex flex-wrap gap-x-2 gap-y-0.5">
+                  <span>{drugDialogDrug.dosageForm}</span>
+                  <span className="text-slate-300">|</span>
+                  <span>{drugDialogDrug.spec}</span>
+                  <span className="text-slate-300">|</span>
+                  <span>{drugDialogDrug.manufacturer}</span>
+                  <span className="text-slate-300">|</span>
+                  <span className="text-blue-600 font-medium">¥{drugDialogDrug.price.toFixed(2)}/{drugDialogDrug.unit}</span>
+                </div>
+              </div>
+            )}
+
+            {/* 用法 */}
+            <div className="space-y-1.5">
+              <Label className="text-sm font-medium text-slate-700">用法</Label>
+              <Select value={drugDialogUsage} onValueChange={setDrugDialogUsage}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {USAGE_OPTIONS.map((u) => (
+                    <SelectItem key={u} value={u}>{u}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* 用量 + 单位 */}
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-sm font-medium text-slate-700">每次用量</Label>
+                <div className="flex gap-2">
+                  <Input
+                    value={drugDialogDosage}
+                    onChange={(e) => setDrugDialogDosage(e.target.value)}
+                    placeholder="用量"
+                    className="flex-1"
+                  />
+                  <Select
+                    value={drugDialogDosageUnit}
+                    onValueChange={setDrugDialogDosageUnit}
+                  >
+                    <SelectTrigger className="w-24">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {DOSAGE_UNIT_OPTIONS.map((u) => (
+                        <SelectItem key={u} value={u}>{u}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-sm font-medium text-slate-700">频次</Label>
+                <Select value={drugDialogFrequency} onValueChange={setDrugDialogFrequency}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {FREQUENCY_OPTIONS.map((f) => (
+                      <SelectItem key={f} value={f}>{f}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            {/* 天数 + 数量 + 单位 */}
+            <div className="grid grid-cols-3 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-sm font-medium text-slate-700">用药天数</Label>
+                <Input
+                  type="number"
+                  value={drugDialogDays}
+                  onChange={(e) => setDrugDialogDays(parseInt(e.target.value) || 1)}
+                  min={1}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-sm font-medium text-slate-700">数量</Label>
+                <Input
+                  type="number"
+                  value={drugDialogQuantity}
+                  onChange={(e) => setDrugDialogQuantity(parseInt(e.target.value) || 1)}
+                  min={1}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-sm font-medium text-slate-700">计量单位</Label>
+                <Select value={drugDialogUnit} onValueChange={setDrugDialogUnit}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {DOSAGE_UNIT_OPTIONS.map((u) => (
+                      <SelectItem key={u} value={u}>{u}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            {/* 备注 */}
+            <div className="space-y-1.5">
+              <Label className="text-sm font-medium text-slate-700">备注 / 注意事项</Label>
+              <Textarea
+                value={drugDialogNote}
+                onChange={(e) => setDrugDialogNote(e.target.value)}
+                placeholder="如：饭后服用、睡前服用、皮试、注意过敏等"
+                rows={2}
+              />
+            </div>
+          </div>
+          <DialogFooter className="gap-2 pt-2">
+            <Button variant="outline" onClick={cancelDrugDialog}>取消</Button>
+            <Button className="bg-blue-600 hover:bg-blue-700" onClick={confirmDrugDialog}>
+              <Plus size={14} className="mr-1.5" />
+              确认添加
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* 辅助检查项目选择弹窗 */}
       <Dialog open={auxCheckModalOpen} onOpenChange={setAuxCheckModalOpen}>
@@ -4171,17 +4190,10 @@ export default function ClinicWorkstationPage() {
         }}
         patientName={selectedPatient?.name}
         patientId={selectedPatient?.id}
-        patientEmail={(selectedPatient as unknown as Record<string, unknown>)?.email as string}
-        patientKey={selectedPatient?.id}
-        recordId={selectedPatient?.clinicRecordId}
-        recordNo={selectedPatient?.visitNo}
         doctorName={currentDoctorName}
         department={currentDept}
         initialRecordId={editingExamRecordId}
         mode={editingExamRecordId ? 'edit' : 'create'}
-        onSuccess={(record) => {
-          void autoSendExamRequestEmail(record);
-        }}
       />
 
       {/* 住院证弹窗 */}
@@ -4228,25 +4240,27 @@ export default function ClinicWorkstationPage() {
               <div className="space-y-1.5">
                 <Label className="text-sm font-medium text-slate-700">拟收住院科室</Label>
                 <DepartmentSelect
-                  value={admissionDeptId || DEPT_ID_BY_NAME[admissionDept] || ''}
-                  onChange={(dept) => {
-                    setAdmissionDept(dept.name);
-                    setAdmissionDeptId(dept.id);
-                    setAdmissionWard('');
-                  }}
+                  value={DEPT_ID_BY_NAME[admissionDept] || ''}
+                  onChange={(dept) => { setAdmissionDept(dept.name); setAdmissionWard(''); }}
                   departments={CLINIC_DEPARTMENTS}
                   placeholder="请选择科室"
                 />
               </div>
               <div className="space-y-1.5">
                 <Label className="text-sm font-medium text-slate-700">预约病区</Label>
-                <WardSelect
+                <select
+                  className="w-full h-9 px-3 rounded-md border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
                   value={admissionWard}
-                  departmentId={admissionDeptId || undefined}
-                  onChange={(ward) => setAdmissionWard(ward.ward || '')}
-                  placeholder={admissionDeptId ? '请选择病区' : '请先选择科室'}
-                  disabled={!admissionDeptId}
-                />
+                  onChange={(e) => setAdmissionWard(e.target.value)}
+                  disabled={!admissionDept}
+                >
+                  <option value="">请选择病区</option>
+                  {admissionDept && [1, 2, 3].map((i) => (
+                    <option key={i} value={`${admissionDept}${numberToChinese(i)}病区`}>
+                      {admissionDept}{numberToChinese(i)}病区（床位100张）
+                    </option>
+                  ))}
+                </select>
               </div>
               <div className="space-y-1.5">
                 <Label className="text-sm font-medium text-slate-700">建议住院日期</Label>
@@ -4282,30 +4296,51 @@ export default function ClinicWorkstationPage() {
 
               {/* 医师签名 */}
                <div className="pt-2 flex justify-end items-center gap-3 min-h-[50px]">
-                 <SignatureSelect
-                   role="doctor"
-                   value={admissionSignDoctor}
-                   editable={true}
-                   variant="button"
-                   label="医师签名"
-                   onSelect={(person) => setAdmissionSignDoctor(person.name)}
-                   onRevoke={() => setAdmissionSignDoctor('')}
-                   width={180}
-                 />
+                 {admissionSigned ? (
+                   <div className="flex items-baseline gap-2" role="group" aria-label="已签名，可取消">
+                     <span className="text-sm text-slate-600 whitespace-nowrap">医师签名：</span>
+                     <span className="relative flex-1 min-w-[140px] border-b border-slate-400 pb-0.5 inline-block">
+                       <span
+                         className="font-bold text-slate-800 text-base absolute bottom-1 left-0"
+                         style={{ fontFamily: '"Ma Shan Zheng", "KaiTi", "楷体", cursive' }}
+                       >
+                         {currentDoctorName}
+                       </span>
+                       <Image
+                         src={getDoctorSignature(currentDoctorName)}
+                         alt={`${currentDoctorName}签名`}
+                         className="opacity-85 absolute right-0 bottom-0"
+                         style={{ maxWidth: '100%', maxHeight: '36px', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent' }}
+                       />
+                     </span>
+                     <Button
+                       type="button"
+                       variant="ghost"
+                       size="sm"
+                       className="h-7 text-xs text-slate-500 hover:text-red-500"
+                       onClick={() => setAdmissionSigned(false)}
+                    >
+                      取消签名
+                    </Button>
+                  </div>
+                ) : (
+                 <Button
+                   type="button"
+                   variant="outline"
+                   size="sm"
+                   onClick={() => {
+                     setAdmissionSigned(true);
+                     toast.success('签名成功');
+                   }}
+                   className="h-8"
+                 >
+                   签署（当前医生：{currentDoctorName}）
+                 </Button>
+               )}
              </div>
            </div>
 
            <DialogFooter>
-             <Button
-               variant="outline"
-               size="sm"
-               onClick={handleSendEmailClick}
-               disabled={preparingEmail}
-               className="mr-auto gap-1"
-             >
-               <MailIcon className="w-3 h-3" />
-               发送给患者
-             </Button>
              <Button variant="outline" onClick={() => setAdmissionOpen(false)}>
                取消
              </Button>
@@ -4316,24 +4351,10 @@ export default function ClinicWorkstationPage() {
         </DialogContent>
       </Dialog>
 
-      <SendEmailDialog
-        open={emailDialogOpen}
-        onOpenChange={setEmailDialogOpen}
-        patientName={emailPatientInfo.name}
-        patientEmail={emailPatientInfo.email}
-        patientKey={emailPatientInfo.patientKey}
-        documentType="住院证"
-        recordNo={emailRecordNo}
-        defaultSubject={emailSubject}
-        emailHtml={emailHtml}
-        attachments={emailAttachments}
-        docPreviewHtml={emailDocHtml}
-      />
-
       {/* ============ 门诊接诊完整病历弹窗 ============ */}
       <Dialog open={consultOpen} onOpenChange={setConsultOpen}>
-        <DialogContent className="sm:max-w-4xl max-h-[92vh] flex flex-col overflow-hidden p-0 gap-0">
-          <DialogHeader className="flex flex-row items-center justify-between px-5 pt-4 pb-3 border-b border-slate-200 flex-shrink-0">
+        <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader className="flex flex-row items-center justify-between">
              <DialogTitle className="text-lg text-center w-full" style={{ marginLeft: '80px' }}>门诊病历书写</DialogTitle>
              <div className="flex items-center gap-2">
                {/* 盖章按钮（醒目位置） */}
@@ -4382,49 +4403,31 @@ export default function ClinicWorkstationPage() {
             </div>
            </DialogHeader>
 
-           <div className="flex-1 overflow-y-auto min-h-0" style={{ backgroundColor: '#f1f5f9', padding: '20px 24px' }}>
-            <div
-              id="print-content"
-              ref={printContentRef}
-              className="space-y-3 print:space-y-1.5 py-2 print:text-[11px] leading-relaxed"
-              style={{
-                width: '210mm',
-                maxWidth: '100%',
-                minHeight: '297mm',
-                padding: '20mm',
-                margin: '0 auto',
-                background: '#fff',
-                border: '1px solid #cbd5e1',
-                boxShadow: '0 2px 12px rgba(0, 0, 0, 0.08)',
-                boxSizing: 'border-box',
-              }}
-            >
-             {/* ===== 打印抬头：医院院徽 + 中英文院名 + 门诊病历标题（与住院证风格一致，居中布局） ===== */}
-             <div className="print-header mb-4 pb-3 border-b border-slate-700">
-                {/* 院徽 + 院名：居中排列 */}
-                <div className="flex items-center justify-center gap-3 mb-2">
+           <div id="print-content" className="space-y-3 print:space-y-1.5 py-2 print:text-[11px] leading-relaxed">
+             {/* ===== 打印抬头：医院logo + 名称 + 门诊病历标题 ===== */}
+             <div className="print-header flex items-center justify-between pb-3 border-b-2 border-slate-700 mb-1">
+                <div className="flex items-center gap-3">
                   <Image
-                    src={hospitalEmblem}
+                    src={nailongEmblem}
                     alt="医院院徽"
-                    className="object-contain"
-                    style={{ width: '58px', height: '58px' }}
+                    className="rounded-full object-cover print:h-10 h-12"
+                     style={{ height: '48px', width: '48px', borderRadius: '50%' }}
                   />
-                  <div className="text-center" style={{ width: '360px' }}>
-                   <div style={{ fontSize: '36px', fontWeight: 'bold', color: '#000', letterSpacing: '0.25em', textAlign: 'justify', textJustify: 'inter-character', lineHeight: 1.1 }}>
-                       {HOSPITAL_CN_NAME}
+                  <div>
+                   <div className="text-2xl font-bold text-slate-800 tracking-wide print:text-2xl">
+                       奶龙国第一人民医院
                      </div>
-                     <div style={{ fontSize: '14px', color: '#000', letterSpacing: '0.1em', fontFamily: 'Georgia, "Times New Roman", serif', marginTop: '3px', textAlign: 'justify', textJustify: 'inter-character', lineHeight: 1.2 }}>
-                        {HOSPITAL_EN_NAME}
+                     <div className="text-[10px] text-slate-500 mt-0.5">
+                       THE FIRST PEOPLE'S HOSPITAL OF NAILONG
                      </div>
                   </div>
                 </div>
-                {/* 标题 + 右侧门诊号 */}
-                <div className="relative">
-                  <div className="text-center" style={{ fontSize: '32px', fontWeight: 'bold', color: '#000', letterSpacing: '0.8em', marginTop: '12px', paddingLeft: '0.8em' }}>
+                <div className="text-right">
+                  <div className="text-2xl font-bold text-slate-800 tracking-widest print:text-xl">
                     门 诊 病 历
                   </div>
-                  <div className="absolute right-0 top-1/2 -translate-y-1/2 text-right" style={{ fontSize: '13px', color: '#000', fontFamily: '"SimSun", "宋体", serif' }}>
-                    门诊号：{selectedPatient?.visitNo || '-'}
+                  <div className="text-xs text-slate-500 mt-1">
+                    OUTPATIENT MEDICAL RECORD
                   </div>
                 </div>
               </div>
@@ -4481,16 +4484,6 @@ export default function ClinicWorkstationPage() {
                        value={patientEditForm.phone}
                        onChange={(e) => setPatientEditForm({ ...patientEditForm, phone: e.target.value })}
                        className="h-8 text-sm"
-                     />
-                   </div>
-                   <div className="space-y-1">
-                     <Label className="text-xs text-slate-500">电子邮箱</Label>
-                     <Input
-                       type="email"
-                       value={patientEditForm.email}
-                       onChange={(e) => setPatientEditForm({ ...patientEditForm, email: e.target.value })}
-                       className="h-8 text-sm"
-                       placeholder="xx@xx.xx"
                      />
                    </div>
                    <div className="space-y-1">
@@ -4558,69 +4551,46 @@ export default function ClinicWorkstationPage() {
                  </div>
                </div>
              ) : (
-                <div className="patient-info-bar print:text-[13px] relative pb-1 print:pb-1" style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '14px' }}>
-                {/* 第1行：姓名 / 性别 / 年龄 / 民族 */}
-                <div className="flex items-baseline gap-6 mb-1">
-                  <div className="flex items-baseline flex-1 min-w-0">
-                    <span style={{ fontFamily: '"SimHei", "微软雅黑", "黑体", sans-serif', whiteSpace: 'nowrap', flexShrink: 0, color: '#000' }}>姓　　名：</span>
-                    <span className="flex-1 min-w-0 border-b border-black pb-0.5" style={{ lineHeight: 2, color: '#000', wordBreak: 'break-all' }}>{selectedPatient?.name}</span>
-                  </div>
-                  <div className="flex items-baseline flex-1 min-w-0">
-                    <span style={{ fontFamily: '"SimHei", "微软雅黑", "黑体", sans-serif', whiteSpace: 'nowrap', flexShrink: 0, color: '#000' }}>性　　别：</span>
-                    <span className="flex-1 min-w-0 border-b border-black pb-0.5" style={{ lineHeight: 2, color: '#000' }}>{displayGender(selectedPatient?.gender)}</span>
-                  </div>
-                  <div className="flex items-baseline flex-1 min-w-0">
-                    <span style={{ fontFamily: '"SimHei", "微软雅黑", "黑体", sans-serif', whiteSpace: 'nowrap', flexShrink: 0, color: '#000' }}>年　　龄：</span>
-                    <span className="flex-1 min-w-0 border-b border-black pb-0.5" style={{ lineHeight: 2, color: '#000' }}>{displayAge(selectedPatient?.age)}</span>
-                  </div>
-                  <div className="flex items-baseline flex-1 min-w-0">
-                    <span style={{ fontFamily: '"SimHei", "微软雅黑", "黑体", sans-serif', whiteSpace: 'nowrap', flexShrink: 0, color: '#000' }}>民　　族：</span>
-                    <span className="flex-1 min-w-0 border-b border-black pb-0.5" style={{ lineHeight: 2, color: '#000' }}>{(selectedPatient as unknown as { ethnicity?: string })?.ethnicity || '—'}</span>
-                  </div>
+               <div className="patient-info-bar grid grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-0.5 text-sm print:text-[11px] border-b border-slate-300 pb-1.5 print:pb-1 relative">
+                <div>
+                  <span className="text-slate-500">姓名：</span>
+                  <span className="font-medium text-slate-800">{selectedPatient?.name}</span>
                 </div>
-                {/* 第2行：婚否 / 职业 / 籍贯 */}
-                <div className="flex items-baseline gap-6 mb-1">
-                  <div className="flex items-baseline flex-1 min-w-0">
-                    <span style={{ fontFamily: '"SimHei", "微软雅黑", "黑体", sans-serif', whiteSpace: 'nowrap', flexShrink: 0, color: '#000' }}>婚　　否：</span>
-                    <span className="flex-1 min-w-0 border-b border-black pb-0.5" style={{ lineHeight: 2, color: '#000' }}>{patientEditForm.maritalStatus || '—'}</span>
-                  </div>
-                  <div className="flex items-baseline flex-1 min-w-0">
-                    <span style={{ fontFamily: '"SimHei", "微软雅黑", "黑体", sans-serif', whiteSpace: 'nowrap', flexShrink: 0, color: '#000' }}>职　　业：</span>
-                    <span className="flex-1 min-w-0 border-b border-black pb-0.5" style={{ lineHeight: 2, color: '#000' }}>{(selectedPatient as unknown as { occupation?: string })?.occupation || '—'}</span>
-                  </div>
-                  <div className="flex items-baseline flex-1 min-w-0">
-                    <span style={{ fontFamily: '"SimHei", "微软雅黑", "黑体", sans-serif', whiteSpace: 'nowrap', flexShrink: 0, color: '#000' }}>籍　　贯：</span>
-                    <span className="flex-1 min-w-0 border-b border-black pb-0.5" style={{ lineHeight: 2, color: '#000' }}>{(selectedPatient as unknown as { nativePlace?: string })?.nativePlace || '—'}</span>
-                  </div>
+                <div>
+                  <span className="text-slate-500">性别：</span>
+                  <span className="font-medium text-slate-800">{displayGender(selectedPatient?.gender)}</span>
                 </div>
-                {/* 第3行：住址 / 联系电话 */}
-                <div className="flex items-baseline gap-6 mb-1">
-                  <div className="flex items-baseline flex-[2] min-w-0">
-                    <span style={{ fontFamily: '"SimHei", "微软雅黑", "黑体", sans-serif', whiteSpace: 'nowrap', flexShrink: 0, color: '#000' }}>住　　址：</span>
-                    <span className="flex-1 min-w-0 border-b border-black pb-0.5" style={{ lineHeight: 2, color: '#000', wordBreak: 'break-all' }}>{(selectedPatient as unknown as { address?: string })?.address || '—'}</span>
-                  </div>
-                  <div className="flex items-baseline flex-1 min-w-0">
-                    <span style={{ fontFamily: '"SimHei", "微软雅黑", "黑体", sans-serif', whiteSpace: 'nowrap', flexShrink: 0, color: '#000' }}>联系电话：</span>
-                    <span className="flex-1 min-w-0 border-b border-black pb-0.5" style={{ lineHeight: 2, color: '#000' }}>{displayPhone(selectedPatient?.phone)}</span>
-                  </div>
+                <div>
+                  <span className="text-slate-500">年龄：</span>
+                  <span className="font-medium text-slate-800">{displayAge(selectedPatient?.age)}</span>
                 </div>
-                {/* 第4行：就诊日期 / 就诊科室 / 病历类型 */}
-                <div className="flex items-baseline gap-6 mb-1">
-                  <div className="flex items-baseline flex-1 min-w-0">
-                    <span style={{ fontFamily: '"SimHei", "微软雅黑", "黑体", sans-serif', whiteSpace: 'nowrap', flexShrink: 0, color: '#000' }}>就诊日期：</span>
-                    <span className="flex-1 min-w-0 border-b border-black pb-0.5" style={{ lineHeight: 2, color: '#000' }}>
-                      {new Date().toLocaleDateString('zh-CN')}
-                    </span>
-                  </div>
-                  <div className="flex items-baseline flex-1 min-w-0">
-                    <span style={{ fontFamily: '"SimHei", "微软雅黑", "黑体", sans-serif', whiteSpace: 'nowrap', flexShrink: 0, color: '#000' }}>就诊科室：</span>
-                    <span className="flex-1 min-w-0 border-b border-black pb-0.5" style={{ lineHeight: 2, color: '#000' }}>{currentDept}</span>
-                  </div>
-                  <div className="flex items-baseline flex-1 min-w-0">
-                    <span style={{ fontFamily: '"SimHei", "微软雅黑", "黑体", sans-serif', whiteSpace: 'nowrap', flexShrink: 0, color: '#000' }}>病历类型：</span>
-                    <span className="flex-1 min-w-0 border-b border-black pb-0.5" style={{ lineHeight: 2, color: '#000' }}>初诊</span>
-                  </div>
+                <div>
+                  <span className="text-slate-500">就诊号：</span>
+                  <span className="font-medium text-slate-800">{selectedPatient?.visitNo}</span>
                 </div>
+                <div>
+                  <span className="text-slate-500">手机号：</span>
+                  <span className="font-medium text-slate-800">{displayPhone(selectedPatient?.phone)}</span>
+                </div>
+                <div>
+                  <span className="text-slate-500">就诊科室：</span>
+                  <span className="font-medium text-slate-800">{currentDept}</span>
+                </div>
+                <div className="col-span-2">
+                  <span className="text-slate-500">就诊日期：</span>
+                  <span className="font-medium text-slate-800">
+                    {new Date().toLocaleDateString('zh-CN')}
+                  </span>
+                </div>
+                {(selectedPatient?.address || selectedPatient?.idCard || (selectedPatient as unknown as { occupation?: string })?.occupation) && (
+                  <div className="col-span-2 text-xs text-slate-500 pt-0.5">
+                    住址：{ (selectedPatient as unknown as { address?: string })?.address || '-'}
+                    &nbsp;|&nbsp;
+                    职业：{ (selectedPatient as unknown as { occupation?: string })?.occupation || '-'}
+                    &nbsp;|&nbsp;
+                    身份证：{ (selectedPatient as unknown as { idCard?: string })?.idCard ? `${(selectedPatient as unknown as { idCard: string }).idCard.slice(0, 6)}********${(selectedPatient as unknown as { idCard: string }).idCard.slice(-4)}` : '-'}
+                  </div>
+                )}
                 <Button
                   type="button"
                   variant="ghost"
@@ -4636,13 +4606,12 @@ export default function ClinicWorkstationPage() {
             {/* ===== 2. 主诉 ===== */}
             <div>
               <SectionTitle icon={<FileText size={14} />} title="主诉" />
-              <div className="mt-2">
+              <div className="mt-3">
                 <Textarea
                   value={chiefComplaint}
                   onChange={(e) => setChiefComplaint(e.target.value)}
                   placeholder="请输入患者主诉，如：反复头晕3年，加重1周"
                   rows={2}
-                  className="doc-emr-textarea doc-body-text"
                 />
               </div>
             </div>
@@ -4650,18 +4619,17 @@ export default function ClinicWorkstationPage() {
             {/* ===== 3. 现病史 ===== */}
             <div>
               <SectionTitle icon={<FileText size={14} />} title="现病史" />
-              <div className="mt-2">
+              <div className="mt-3">
                 <Textarea
                   value={presentIllness}
                   onChange={(e) => setPresentIllness(e.target.value)}
                   placeholder="请详细描述现病史，包括起病时间、诱因、主要症状特点、伴随症状、诊治经过、一般情况等"
-                  rows={5}
-                  className="doc-emr-textarea doc-body-text"
+                  rows={4}
                 />
               </div>
             </div>
 
-            {/* ===== 4. 既往史 */}
+            {/* ===== 4. 既往史（可折叠） ===== */}
             <div>
               <button
                 type="button"
@@ -4687,7 +4655,6 @@ export default function ClinicWorkstationPage() {
                       onChange={(e) => setPastDisease(e.target.value)}
                       placeholder="既往所患疾病，如高血压、糖尿病等"
                       rows={2}
-                      className="doc-emr-textarea"
                     />
                   </div>
                   <div className="space-y-1">
@@ -4697,7 +4664,6 @@ export default function ClinicWorkstationPage() {
                       onChange={(e) => setPastSurgery(e.target.value)}
                       placeholder="既往手术及外伤史"
                       rows={2}
-                      className="doc-emr-textarea"
                     />
                   </div>
                   <div className="space-y-1">
@@ -4707,7 +4673,6 @@ export default function ClinicWorkstationPage() {
                       onChange={(e) => setPastTransfusion(e.target.value)}
                       placeholder="既往输血史及输血反应"
                       rows={2}
-                      className="doc-emr-textarea"
                     />
                   </div>
                   <div className="space-y-1">
@@ -4717,7 +4682,6 @@ export default function ClinicWorkstationPage() {
                       onChange={(e) => setPastAllergy(e.target.value)}
                       placeholder="药物及食物过敏史"
                       rows={2}
-                      className="doc-emr-textarea"
                     />
                   </div>
                 </div>
@@ -4728,25 +4692,23 @@ export default function ClinicWorkstationPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <SectionTitle icon={<FileText size={14} />} title="个人史" />
-                <div className="mt-2">
+                <div className="mt-3">
                   <Textarea
                     value={personalHistory}
                     onChange={(e) => setPersonalHistory(e.target.value)}
                     placeholder="吸烟、饮酒、职业、婚育史等"
-                    rows={4}
-                    className="doc-emr-textarea"
+                    rows={3}
                   />
                 </div>
               </div>
               <div>
                 <SectionTitle icon={<FileText size={14} />} title="家族史" />
-                <div className="mt-2">
+                <div className="mt-3">
                   <Textarea
                     value={familyHistory}
                     onChange={(e) => setFamilyHistory(e.target.value)}
                     placeholder="家族遗传病史、家族成员健康状况"
-                    rows={4}
-                    className="doc-emr-textarea"
+                    rows={3}
                   />
                 </div>
               </div>
@@ -4755,7 +4717,7 @@ export default function ClinicWorkstationPage() {
             {/* ===== 6. 体格检查 ===== */}
             <div>
               <SectionTitle icon={<Stethoscope size={14} />} title="体格检查" />
-              <div className="mt-2 space-y-3">
+              <div className="mt-3 space-y-3">
                 <div className="space-y-1">
                   <Label className="text-xs text-slate-600">一般情况（生命体征、神志、精神等）</Label>
                   <Textarea
@@ -4763,7 +4725,6 @@ export default function ClinicWorkstationPage() {
                     onChange={(e) => setPeGeneral(e.target.value)}
                     placeholder="体温：℃ 脉搏：次/分 呼吸：次/分 血压：mmHg 神志清楚，精神可"
                     rows={2}
-                    className="doc-emr-textarea"
                   />
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -4774,7 +4735,6 @@ export default function ClinicWorkstationPage() {
                       onChange={(e) => setPeHead(e.target.value)}
                       placeholder="头部检查"
                       rows={2}
-                      className="doc-emr-textarea"
                     />
                   </div>
                   <div className="space-y-1">
@@ -4784,7 +4744,6 @@ export default function ClinicWorkstationPage() {
                       onChange={(e) => setPeNeck(e.target.value)}
                       placeholder="颈部检查"
                       rows={2}
-                      className="doc-emr-textarea"
                     />
                   </div>
                   <div className="space-y-1">
@@ -4794,7 +4753,6 @@ export default function ClinicWorkstationPage() {
                       onChange={(e) => setPeChest(e.target.value)}
                       placeholder="胸廓、肺、心脏"
                       rows={2}
-                      className="doc-emr-textarea"
                     />
                   </div>
                   <div className="space-y-1">
@@ -4804,28 +4762,25 @@ export default function ClinicWorkstationPage() {
                       onChange={(e) => setPeAbdomen(e.target.value)}
                       placeholder="腹部检查"
                       rows={2}
-                      className="doc-emr-textarea"
                     />
                   </div>
                   <div className="space-y-1">
                     <Label className="text-xs text-slate-600">四肢脊柱</Label>
-                      <Textarea
-                        value={peExtremities}
-                        onChange={(e) => setPeExtremities(e.target.value)}
-                        placeholder="四肢、脊柱检查"
-                        rows={2}
-                        className="doc-emr-textarea"
-                      />
+                    <Textarea
+                      value={peExtremities}
+                      onChange={(e) => setPeExtremities(e.target.value)}
+                      placeholder="四肢、脊柱检查"
+                      rows={2}
+                    />
                   </div>
                   <div className="space-y-1">
                     <Label className="text-xs text-slate-600">神经系统</Label>
-                      <Textarea
-                        value={peNervous}
-                        onChange={(e) => setPeNervous(e.target.value)}
-                        placeholder="神经系统检查"
-                        rows={2}
-                        className="doc-emr-textarea"
-                      />
+                    <Textarea
+                      value={peNervous}
+                      onChange={(e) => setPeNervous(e.target.value)}
+                      placeholder="神经系统检查"
+                      rows={2}
+                    />
                   </div>
                 </div>
               </div>
@@ -4872,22 +4827,22 @@ export default function ClinicWorkstationPage() {
                               return (
                                 <div
                                   key={check.name + check.category}
-                                  className="flex items-center gap-2 py-1.5"
+                                  className="flex items-center gap-2 bg-slate-50 p-2 rounded-md"
                                 >
-                                  <div className="text-sm text-slate-700 w-44 flex-shrink-0 whitespace-normal break-words" title={check.name}>
+                                  <div className="text-sm text-slate-800 font-medium w-44 flex-shrink-0 truncate" title={check.name}>
                                     {check.name}
                                   </div>
                                   <Input
                                     value={check.result}
                                     onChange={(e) => updateAuxResult(index, e.target.value)}
                                     placeholder="请输入检查结果"
-                                    className="doc-emr-input flex-1"
+                                    className="flex-1 h-8 text-sm"
                                   />
                                   <Input
                                     value={check.unit}
                                     onChange={(e) => updateAuxUnit(index, e.target.value)}
                                     placeholder="单位"
-                                    className="doc-emr-input w-20 flex-shrink-0"
+                                    className="w-24 h-8 text-sm"
                                   />
                                   <Button
                                     type="button"
@@ -4926,38 +4881,36 @@ export default function ClinicWorkstationPage() {
                               (c) => c.name === check.name && c.category === '自定义'
                             );
                             return (
-                              <>
-                                <div
-                                  key={check.name + check.category}
-                                  className="flex items-center gap-2 py-1.5 border-b border-amber-100"
-                                >
-                                  <div className="text-sm text-slate-700 w-44 flex-shrink-0 whitespace-normal break-words" title={check.name}>
+                              <div
+                                key={check.name + check.category}
+                                className="flex items-center gap-2 bg-amber-50/50 p-2 rounded-md border border-amber-100"
+                              >
+                                <div className="text-sm text-slate-800 font-medium w-44 flex-shrink-0 truncate" title={check.name}>
                                   {check.name}
                                 </div>
                                 <Input
                                   value={check.result}
                                   onChange={(e) => updateAuxResult(index, e.target.value)}
                                   placeholder="请输入检查结果"
-                                  className="doc-emr-input flex-1"
-                                  />
-                                  <Input
-                                    value={check.unit}
-                                    onChange={(e) => updateAuxUnit(index, e.target.value)}
-                                    placeholder="单位"
-                                    className="doc-emr-input w-20 flex-shrink-0"
-                                  />
-                                  <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="icon"
-                                    className="h-8 w-8 text-slate-400 hover:text-red-500 flex-shrink-0"
-                                    onClick={() => removeAuxCheck(index)}
-                                    aria-label="移除检查项"
-                                  >
-                                    <Trash2 size={14} />
-                                  </Button>
-                                </div>
-                              </>
+                                  className="flex-1 h-8 text-sm"
+                                />
+                                <Input
+                                  value={check.unit}
+                                  onChange={(e) => updateAuxUnit(index, e.target.value)}
+                                  placeholder="单位"
+                                  className="w-24 h-8 text-sm"
+                                />
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-8 w-8 text-slate-400 hover:text-red-500 flex-shrink-0"
+                                  onClick={() => removeAuxCheck(index)}
+                                  aria-label="移除检查项"
+                                >
+                                  <Trash2 size={14} />
+                                </Button>
+                              </div>
                             );
                           })}
                      </div>
@@ -5015,14 +4968,13 @@ export default function ClinicWorkstationPage() {
             {/* ===== 8. 诊断（ICD搜索 + 自动编号） ===== */}
             <div>
               <SectionTitle icon={<FileText size={14} />} title="门诊诊断" />
-              <div className="mt-2">
+              <div className="mt-3">
                 <IcdSearchInput
                   label="搜索诊断（ICD-10/ICD-11）"
                   value={consultDiagnosis}
                   onChange={handleDiagnosisChange}
                   placeholder="输入疾病名称或ICD编码搜索，选中后自动追加，多条诊断会自动编号"
                   rows={4}
-                  className="doc-emr-icd"
                 />
                 <p className="text-xs text-slate-400 mt-1">
                   提示：多条诊断每行一条，保存时会自动按 1. 2. 3. 编号
@@ -5033,14 +4985,13 @@ export default function ClinicWorkstationPage() {
             {/* ===== 9. 诊疗意见 ===== */}
             <div>
               <SectionTitle icon={<FileText size={14} />} title="诊疗意见 / 处理意见" />
-              <div className="mt-2 flex gap-4">
+              <div className="mt-3 flex gap-4">
                 <div className="flex-1 min-w-0">
                   <Textarea
                     value={treatmentOpinion}
                     onChange={(e) => setTreatmentOpinion(e.target.value)}
                     placeholder="总体诊疗意见及处理建议"
-                    rows={6}
-                    className="doc-emr-textarea doc-body-text"
+                    rows={5}
                   />
                 </div>
                 {/* 心理测评二维码：放在诊疗意见正文右侧，跟屏幕位置一致 */}
@@ -5163,7 +5114,7 @@ export default function ClinicWorkstationPage() {
                             <div className="flex items-center justify-between">
                               <div className="flex items-center gap-2 flex-1 min-w-0">
                                 <Scissors size={14} className="text-blue-600 flex-shrink-0" />
-                                <span className={`font-medium text-sm whitespace-normal break-words ${item.patientRefused ? 'text-slate-400 line-through' : 'text-slate-800'}`}>
+                                <span className={`font-medium text-sm truncate ${item.patientRefused ? 'text-slate-400 line-through' : 'text-slate-800'}`}>
                                   {item.surgeryName}
                                 </span>
                                 <Badge variant="secondary" className="bg-amber-50 text-amber-600 text-[10px] h-5 flex-shrink-0">
@@ -5174,7 +5125,7 @@ export default function ClinicWorkstationPage() {
                                     患者拒绝
                                   </Badge>
                                 )}
-                                <span className="text-xs text-slate-400 whitespace-normal break-words">{item.department}</span>
+                                <span className="text-xs text-slate-400 truncate">{item.department}</span>
                               </div>
                               <div className="flex items-center gap-1 flex-shrink-0">
                                 <div className="flex items-center gap-1 mr-1">
@@ -5708,7 +5659,7 @@ export default function ClinicWorkstationPage() {
                                         {item.brandName && item.brandName !== item.genericName && (
                                           <div className={`text-xs leading-tight mt-1 whitespace-normal break-words ${item.patientRefused ? 'text-slate-300' : 'text-slate-500'}`} title={item.brandName}>（{item.brandName}）</div>
                                         )}
-                                        <div className="text-[11px] text-slate-400 leading-tight mt-1 whitespace-normal break-words" title={`${item.dosageForm} ${item.spec} · ${item.manufacturer}`}>{item.dosageForm} {item.spec} · {item.manufacturer}</div>
+                                        <div className="text-[11px] text-slate-400 leading-tight mt-1 truncate" title={`${item.dosageForm} ${item.spec} · ${item.manufacturer}`}>{item.dosageForm} {item.spec} · {item.manufacturer}</div>
                                       </div>
                                       {item.patientRefused && (
                                         <Badge className="bg-red-50 text-red-600 text-[10px] h-5 flex-shrink-0 whitespace-nowrap">
@@ -6121,7 +6072,7 @@ export default function ClinicWorkstationPage() {
                             <Badge variant="secondary" className="bg-blue-50 text-blue-600">
                               {record.department}
                             </Badge>
-                             <span className="text-slate-600 max-w-[280px] whitespace-normal break-words" title={record.diagnosis}>
+                             <span className="text-slate-600 max-w-[200px] truncate" title={record.diagnosis}>
                                {record.diagnosis}
                              </span>
                             <span className="text-slate-500 text-xs">接诊医生：{record.doctor}</span>
@@ -6324,12 +6275,12 @@ export default function ClinicWorkstationPage() {
                                >
                                  {doc.name}
                                 </span>
-                               <DoctorSignatureDisplay
-                                 doctorName={doc.name}
-                                 height={24}
+                               <Image
+                                 src={getDoctorSignature(doc.name)}
+                                 alt={`${doc.name}签名`}
                                  className="opacity-85 absolute right-0 bottom-0"
-                                 fallbackText=""
-                               />
+                                 style={{ maxHeight: '24px', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent', zIndex: 1 }}
+                                />
                              </span>
                            ))}
                          <Button
@@ -6349,22 +6300,32 @@ export default function ClinicWorkstationPage() {
                      ) : null}
                      <div className="flex items-center gap-2 print:hidden">
                        {signDoctors.some((d) => !d.signed) && (
-                         <SignatureSelect
-                           role="doctor"
-                           values={signDoctors.filter((d) => d.signed).map((d) => d.name)}
-                           editable={true}
-                           variant="button"
-                           label="选择签署医生"
-                           multiple={true}
-                           onChange={(names) => {
-                             setSignDoctors((prev) =>
-                               prev.map((d) => ({
-                                 ...d,
-                                 signed: names.includes(d.name),
-                               }))
-                             );
+                         <Button
+                           type="button"
+                           variant="outline"
+                           size="sm"
+                           className="h-8"
+                           onClick={signAllDoctors}
+                         >
+                           全部签署
+                         </Button>
+                       )}
+                       {signDoctors.filter((d) => !d.signed).length === 1 && (
+                         <Button
+                           type="button"
+                           variant="outline"
+                           size="sm"
+                           className="h-8"
+                           onClick={() => {
+                             const unsigned = signDoctors.find((d) => !d.signed);
+                             if (unsigned) {
+                               toggleDoctorSign(unsigned.name);
+                               toast.success(`${unsigned.name} 签名成功`);
+                             }
                            }}
-                         />
+                         >
+                           签署（{signDoctors.find((d) => !d.signed)?.name}）
+                         </Button>
                        )}
                      </div>
                    </div>
@@ -6372,9 +6333,8 @@ export default function ClinicWorkstationPage() {
                </div>
            </div>
 
-            </div>
            {/* ===== 底部操作按钮 ===== */}
-           <DialogFooter className="gap-2 print:hidden flex-shrink-0 border-t border-slate-200 px-5 py-3 m-0">
+           <DialogFooter className="gap-2 print:hidden">
             <Button variant="outline" onClick={() => setConsultOpen(false)}>
               取消
             </Button>
@@ -6887,16 +6847,47 @@ export default function ClinicWorkstationPage() {
 
               {/* 医师签名 */}
                <div className="pt-2 flex justify-end items-center gap-3 min-h-[50px]">
-                 <SignatureSelect
-                   role="doctor"
-                   value={transferSignDoctor}
-                   editable={true}
-                   variant="button"
-                   label="医师签名"
-                   onSelect={(person) => setTransferSignDoctor(person.name)}
-                   onRevoke={() => setTransferSignDoctor('')}
-                   width={180}
-                 />
+                 {transferSigned ? (
+                   <div className="flex items-baseline gap-2" role="group" aria-label="已签名，可取消">
+                     <span className="text-sm text-slate-600 whitespace-nowrap">医师签名：</span>
+                     <span className="relative flex-1 min-w-[140px] border-b border-slate-400 pb-0.5 inline-block">
+                       <span
+                         className="font-bold text-slate-800 text-base absolute bottom-1 left-0"
+                         style={{ fontFamily: '"Ma Shan Zheng", "KaiTi", "楷体", cursive' }}
+                       >
+                         {currentDoctorName}
+                       </span>
+                       <Image
+                         src={getDoctorSignature(currentDoctorName)}
+                         alt={`${currentDoctorName}签名`}
+                         className="opacity-85 absolute right-0 bottom-0"
+                         style={{ maxWidth: '100%', maxHeight: '36px', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent' }}
+                       />
+                     </span>
+                     <Button
+                       type="button"
+                       variant="ghost"
+                       size="sm"
+                       className="h-7 text-xs text-slate-500 hover:text-red-500"
+                       onClick={() => setTransferSigned(false)}
+                    >
+                      取消签名
+                    </Button>
+                  </div>
+                ) : (
+                 <Button
+                   type="button"
+                   variant="outline"
+                   size="sm"
+                   onClick={() => {
+                     setTransferSigned(true);
+                     toast.success('签名成功');
+                   }}
+                   className="h-8"
+                 >
+                   签署（当前医生：{currentDoctorName}）
+                 </Button>
+               )}
              </div>
            </div>
 

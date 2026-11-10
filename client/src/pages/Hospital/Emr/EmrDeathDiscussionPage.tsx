@@ -20,26 +20,16 @@ import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components
 import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
 import { Input } from '@client/src/components/ui/input';
+import { Textarea } from '@client/src/components/ui/textarea';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
-import RichTextEditor from '@client/src/components/rich-text-editor/RichTextEditor';
-import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
-import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { printDocument } from './utils/print-utils';
 import { Image } from '@client/src/components/ui/image';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
-import { HOSPITAL_CN_NAME } from '@client/src/utils/hospital-constants';
 import { useEmrPatientSafe } from './EmrPatientContext';
-import {
-  BilingualTitle,
-  buildBilingualTitleHtml,
-  EMR_SECTION_TITLE_CSS,
-  SECTION_EN_MAP,
-} from './utils/section-titles';
-import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
-import { EmrDocumentHeader, EmrA4Container } from './components/EmrDocumentHeader';
 
 interface DiscussionRecord {
   id: string;
@@ -91,10 +81,10 @@ export default function EmrDeathDiscussionPage() {
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) {
-          setRecords(parsed.map(migrateRecordToHtml));
+          setRecords(parsed);
           setSigningDoctor('');
         } else {
-          setRecords((parsed.records || []).map(migrateRecordToHtml));
+          setRecords(parsed.records || []);
           setSigningDoctor(parsed.signingDoctor || '');
         }
       } else {
@@ -129,27 +119,6 @@ export default function EmrDeathDiscussionPage() {
   const [deathCause, setDeathCause] = useState('');
   const [conclusion, setConclusion] = useState('');
 
-  // 纯文本与 HTML 互转（富文本编辑器兼容）
-  const plainTextToHtml = (text: string): string => {
-    if (!text) return '<p><br></p>';
-    return text.split('\n').map((line) => `<p>${line || '&nbsp;'}</p>`).join('');
-  };
-  const isHtml = (text: string): boolean => {
-    return /^<p[> ]/i.test(text?.trim() || '');
-  };
-  const htmlToPlainText = (html: string): string => {
-    if (!html) return '';
-    return html.replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').trim();
-  };
-  // 将旧数据（纯文本）转换为富文本 HTML
-  const migrateRecordToHtml = (record: DiscussionRecord): DiscussionRecord => ({
-    ...record,
-    caseSummary: isHtml(record.caseSummary) ? record.caseSummary : plainTextToHtml(record.caseSummary),
-    opinions: isHtml(record.opinions) ? record.opinions : plainTextToHtml(record.opinions),
-    deathCause: isHtml(record.deathCause) ? record.deathCause : plainTextToHtml(record.deathCause),
-    conclusion: isHtml(record.conclusion) ? record.conclusion : plainTextToHtml(record.conclusion),
-  });
-
   const resetForm = () => {
     setDate('');
     setLocation('');
@@ -181,10 +150,10 @@ export default function EmrDeathDiscussionPage() {
     setLocation(record.location);
     setChairman(record.chairman);
     setAttendees(record.attendees);
-    setCaseSummary(isHtml(record.caseSummary) ? record.caseSummary : plainTextToHtml(record.caseSummary));
-    setOpinions(isHtml(record.opinions) ? record.opinions : plainTextToHtml(record.opinions));
-    setDeathCause(isHtml(record.deathCause) ? record.deathCause : plainTextToHtml(record.deathCause));
-    setConclusion(isHtml(record.conclusion) ? record.conclusion : plainTextToHtml(record.conclusion));
+    setCaseSummary(record.caseSummary);
+    setOpinions(record.opinions);
+    setDeathCause(record.deathCause);
+    setConclusion(record.conclusion);
     setEditingId(record.id);
     setShowNew(true);
   };
@@ -235,7 +204,7 @@ export default function EmrDeathDiscussionPage() {
 
   const buildPrintHtml = (): string => {
     const dateStr = new Date().toLocaleDateString('zh-CN');
-    const emblemUrl = new URL(hospitalEmblem, window.location.href).href;
+    const emblemUrl = new URL(nailongEmblem, window.location.href).href;
     const signImg = signingDoctor
       ? getSignatureByName(signingDoctor, 'doctor')
       : '';
@@ -253,19 +222,19 @@ export default function EmrDeathDiscussionPage() {
             </div>
             <div style="margin-bottom:16px;">
               <div style="font-weight:bold;color:#1e293b;margin-bottom:8px;font-size:15px;">病例摘要</div>
-              <div style="font-family:'SimSun','宋体',serif;font-size:14px;line-height:1.8;color:#1a202c;margin:0;word-break:break-word;">${record.caseSummary}</div>
+              <pre style="white-space:pre-wrap;word-wrap:break-word;font-family:'SimSun','宋体',serif;font-size:14px;line-height:1.8;color:#1a202c;margin:0;">${escapeHtml(record.caseSummary)}</pre>
             </div>
             <div style="margin-bottom:16px;">
               <div style="font-weight:bold;color:#1e293b;margin-bottom:8px;font-size:15px;">讨论意见</div>
-              <div style="font-family:'SimSun','宋体',serif;font-size:14px;line-height:1.8;color:#1a202c;margin:0;word-break:break-word;">${record.opinions}</div>
+              <pre style="white-space:pre-wrap;word-wrap:break-word;font-family:'SimSun','宋体',serif;font-size:14px;line-height:1.8;color:#1a202c;margin:0;">${escapeHtml(record.opinions)}</pre>
             </div>
             <div style="margin-bottom:16px;">
               <div style="font-weight:bold;color:#1e293b;margin-bottom:8px;font-size:15px;">死亡原因</div>
-              <div style="font-family:'SimSun','宋体',serif;font-size:14px;line-height:1.8;color:#991b1b;margin:0;word-break:break-word;">${record.deathCause}</div>
+              <pre style="white-space:pre-wrap;word-wrap:break-word;font-family:'SimSun','宋体',serif;font-size:14px;line-height:1.8;color:#991b1b;margin:0;">${escapeHtml(record.deathCause)}</pre>
             </div>
             <div style="margin-bottom:16px;">
               <div style="font-weight:bold;color:#1e293b;margin-bottom:8px;font-size:15px;">总结</div>
-              <div style="font-family:'SimSun','宋体',serif;font-size:14px;line-height:1.8;color:#1a202c;margin:0;word-break:break-word;">${record.conclusion}</div>
+              <pre style="white-space:pre-wrap;word-wrap:break-word;font-family:'SimSun','宋体',serif;font-size:14px;line-height:1.8;color:#1a202c;margin:0;">${escapeHtml(record.conclusion)}</pre>
             </div>
             <div style="display:flex;justify-content:flex-end;margin-top:12px;">
               <span style="font-size:13px;color:#64748b">主持人：${escapeHtml(record.chairman)}</span>
@@ -276,38 +245,40 @@ export default function EmrDeathDiscussionPage() {
     return `<!DOCTYPE html><html><head><meta charset="utf-8">
 <title>死亡病例讨论记录</title>
 <style>
-@page { size: A4 portrait; margin: 0; }
+@page { size: A4 portrait; margin: 15mm; }
 body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; margin: 0; padding: 0; }
-${PRINT_HEADER_CSS}
+.print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; margin-bottom: 20px; border-bottom: 2px solid #334155; }
+.print-emblem-col { display: flex; align-items: center; gap: 12px; }
+.print-emblem { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; }
+.print-hospital-name { font-size: 26px; font-weight: bold; color: #1a365d; line-height: 1.2; }
+.print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.22em; margin-top: 2px; font-family: Georgia, serif; text-align: justify; text-align-last: justify; }
+.print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
+.print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 10px 0 24px 0; letter-spacing: 0.15em; }
 .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
-${EMR_SECTION_TITLE_CSS}
-.print-signature-block { margin-top: 40px; padding-top: 16px; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
-.print-signature-row { display: flex; align-items: flex-end; gap: 10px; }
+.print-signature-block { margin-top: 40px; padding-top: 16px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.print-signature-row { display: flex; align-items: flex-end; gap: 8px; }
 .print-signature-label { font-size: 14px; color: #475569; white-space: nowrap; }
-.print-signature-img { min-width: 120px; border-bottom: none; padding-bottom: 4px; height: 44px; display: flex; justify-content: flex-end; align-items: flex-end; overflow: hidden; }
+.print-signature-img { min-width: 120px; border-bottom: 1px solid #94a3b8; padding-bottom: 4px; height: 44px; display: flex; justify-content: flex-end; align-items: flex-end; overflow: hidden; }
 .print-signature-img img { width: 100%; height: 100%; object-fit: contain; }
-.print-signature-value { min-width: 120px; border-bottom: none; padding-bottom: 4px; font-size: 14px; text-align: right; }
+.print-signature-value { min-width: 120px; border-bottom: 1px solid #94a3b8; padding-bottom: 4px; font-size: 14px; text-align: right; }
 * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 img { max-width: 100%; }
 </style></head><body>
 <div class="a4-page">
-  ${buildPrintHeaderHtml({
-    emblemUrl,
-    hospitalName,
-    hospitalEn: hospitalEnName,
-    title: '死亡病例讨论记录',
-    titleEn: SECTION_EN_MAP['死亡病例讨论记录'] || '',
-    showDivider: true,
-    dividerWidth: '2px',
-  })}
-  <div class="emr-patient-bar" style="text-align:right;margin-bottom:12px;">
-    <div class="emr-patient-row" style="justify-content:flex-end;">
-      <span>患者：${escapeHtml(patientName)}</span>
+  <div class="print-header">
+    <div class="print-emblem-col">
+      <img src="${emblemUrl}" class="print-emblem" alt="院徽" />
+      <div>
+        <div class="print-hospital-name">${hospitalName}</div>
+        <div class="print-hospital-en">${hospitalEnName}</div>
+      </div>
     </div>
-    <div class="emr-patient-row" style="justify-content:flex-end;">
-      <span>共 ${records.length} 条死亡讨论记录</span>
+    <div class="print-patient-info">
+      <div>患者：${escapeHtml(patientName)}</div>
+      <div>共 ${records.length} 条死亡讨论记录</div>
     </div>
   </div>
+  <h1 class="print-title">死亡病例讨论记录</h1>
   <div class="print-body">
     ${recordsHtml}
   </div>
@@ -317,7 +288,7 @@ img { max-width: 100%; }
       <span class="print-signature-img">${signImg ? `<img src="${signImg}" alt="主持人签名" />` : ''}</span>
     </div>
     <div class="print-signature-row">
-      <span class="print-signature-label">日　　期：</span>
+      <span class="print-signature-label">日期：</span>
       <span class="print-signature-value">${dateStr}</span>
     </div>
   </div>
@@ -373,7 +344,7 @@ img { max-width: 100%; }
             <MessageSquare className="w-5 h-5 text-white" />
           </div>
           <div>
-            <BilingualTitle level={1} cn="死亡病例讨论记录" align="left" />
+            <h2 className="text-xl font-bold text-slate-800">死亡病例讨论记录</h2>
             <p className="text-sm text-slate-500">患者：{patientName} · 共 {records.length} 条</p>
           </div>
         </div>
@@ -390,7 +361,7 @@ img { max-width: 100%; }
             {viewMode === 'edit' ? <Eye className="w-4 h-4 mr-1" /> : <Edit3 className="w-4 h-4 mr-1" />}
             {viewMode === 'edit' ? '查看' : '编辑'}
           </Button>
-          <Button variant="default" onClick={() => { setEditingId(null); resetForm(); setShowNew(true); }}>
+          <Button variant="default" onClick={handleNew}>
             <Plus className="w-4 h-4 mr-1" />
             新增讨论
           </Button>
@@ -408,229 +379,87 @@ img { max-width: 100%; }
         </div>
       </div>
 
-      {/* 新增/编辑弹窗（A4 纸张样式） */}
-      <A4DocumentDialog
-        open={showNew}
-        onOpenChange={(open: boolean) => { if (!open) { setShowNew(false); setEditingId(null); } }}
-        title={editingId ? '编辑死亡病例讨论' : '新增死亡病例讨论'}
-        showToolbar={true}
-        printTitle="死亡病例讨论记录"
-        paperPadding="20mm 25mm"
-        showPageNumber={false}
-        showCloseButton={false}
-        footerActions={
-          <>
-            <Button variant="outline" onClick={() => { setShowNew(false); setEditingId(null); }}>
-              取消
-            </Button>
-            <Button variant="default" onClick={handleSave}>
-              <Save className="w-4 h-4 mr-1" />
-              保存
-            </Button>
-          </>
-        }
-      >
-        <div style={{ fontFamily: 'SimSun, 宋体, serif', fontSize: '14px', lineHeight: 1.8, color: '#000' }}>
-          {/* 文书标题 */}
-          <div style={{ textAlign: 'center', fontWeight: 'bold', fontSize: '18px', marginBottom: '20px' }}>
-            死亡病例讨论记录
-          </div>
-
-          {/* 患者信息 */}
-          <div style={{ fontSize: '13px', marginBottom: '16px', lineHeight: 1.8, textAlign: 'center' }}>
-            患者：{patientName || '＿＿＿'}
-          </div>
-
-          {/* 基础信息 */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px 20px', marginBottom: '16px', fontSize: '13px' }}>
-            <div>
-              <label style={{ display: 'block', marginBottom: '4px', color: '#475569' }}>讨论时间</label>
-              <Input value={date} onChange={(e) => setDate(e.target.value)} placeholder="请输入讨论时间" />
-            </div>
-            <div>
-              <label style={{ display: 'block', marginBottom: '4px', color: '#475569' }}>讨论地点</label>
-              <Input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="请输入讨论地点" />
-            </div>
-            <div>
-              <label style={{ display: 'block', marginBottom: '4px', color: '#475569' }}>主持人</label>
-              <Input value={chairman} onChange={(e) => setChairman(e.target.value)} placeholder="请输入主持人姓名" />
-            </div>
-            <div>
-              <label style={{ display: 'block', marginBottom: '4px', color: '#475569' }}>参加人员</label>
-              <Input value={attendees} onChange={(e) => setAttendees(e.target.value)} placeholder="多人用逗号分隔" />
-            </div>
-          </div>
-
-          <div style={{ marginBottom: '12px' }}>
-            <div style={{ fontWeight: 'bold', marginBottom: '4px' }}>病例摘要</div>
-            <RichTextEditor
-              value={caseSummary}
-              onChange={setCaseSummary}
-              minHeight="100px"
-              showTitleBar={false}
-            />
-          </div>
-
-          <div style={{ marginBottom: '12px' }}>
-            <div style={{ fontWeight: 'bold', marginBottom: '4px' }}>讨论意见</div>
-            <RichTextEditor
-              value={opinions}
-              onChange={setOpinions}
-              minHeight="140px"
-              showTitleBar={false}
-            />
-          </div>
-
-          <div style={{ marginBottom: '12px' }}>
-            <div style={{ fontWeight: 'bold', marginBottom: '4px', color: '#b91c1c' }}>死亡原因分析</div>
-            <RichTextEditor
-              value={deathCause}
-              onChange={setDeathCause}
-              minHeight="90px"
-              showTitleBar={false}
-            />
-          </div>
-
-          <div style={{ marginBottom: '12px' }}>
-            <div style={{ fontWeight: 'bold', marginBottom: '4px' }}>总结</div>
-            <RichTextEditor
-              value={conclusion}
-              onChange={setConclusion}
-              minHeight="100px"
-              showTitleBar={false}
-            />
-          </div>
-
-          {/* 签名区 */}
-          <div style={{ marginTop: '20px', display: 'flex', justifyContent: 'flex-end' }}>
-            <div style={{ textAlign: 'right' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', justifyContent: 'flex-end', marginBottom: '4px' }}>
-                <span style={{ whiteSpace: 'nowrap' }}>主持人签名：</span>
-                <div style={{ width: '180px' }}>
-                  <SignatureSelect
-                    role="doctor"
-                    value={signingDoctor || undefined}
-                    label=""
-                    editable
-                    variant="button"
-                    onSelect={(doc) => setSigningDoctor(doc.name)}
-                    onRevoke={() => setSigningDoctor('')}
-                  />
-                </div>
+      {showNew && (
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base">
+              {editingId ? '编辑死亡病例讨论' : '新增死亡病例讨论'}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div>
+                <label className="text-sm font-medium text-slate-700 mb-1 block">讨论时间</label>
+                <Input value={date} onChange={(e) => setDate(e.target.value)} placeholder="请输入讨论时间" />
+              </div>
+              <div>
+                <label className="text-sm font-medium text-slate-700 mb-1 block">讨论地点</label>
+                <Input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="请输入讨论地点" />
+              </div>
+              <div>
+                <label className="text-sm font-medium text-slate-700 mb-1 block">主持人</label>
+                <Input value={chairman} onChange={(e) => setChairman(e.target.value)} placeholder="请输入主持人姓名" />
+              </div>
+              <div>
+                <label className="text-sm font-medium text-slate-700 mb-1 block">参加人员</label>
+                <Input value={attendees} onChange={(e) => setAttendees(e.target.value)} placeholder="多人用逗号分隔" />
               </div>
             </div>
-          </div>
-        </div>
-      </A4DocumentDialog>
+            <div>
+              <label className="text-sm font-medium text-slate-700 mb-1 block">病例摘要</label>
+              <Textarea
+                value={caseSummary}
+                onChange={(e) => setCaseSummary(e.target.value)}
+                className="min-h-[100px]"
+                placeholder="请填写病例摘要，包括病史、诊疗经过、死亡时间等"
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-slate-700 mb-1 block">讨论意见</label>
+              <Textarea
+                value={opinions}
+                onChange={(e) => setOpinions(e.target.value)}
+                className="min-h-[120px]"
+                placeholder="请填写各位医师的讨论意见"
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-slate-700 mb-1 block">死亡原因分析</label>
+              <Textarea
+                value={deathCause}
+                onChange={(e) => setDeathCause(e.target.value)}
+                className="min-h-[80px]"
+                placeholder="请填写直接死因、主要死因、辅助死因"
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-slate-700 mb-1 block">总结</label>
+              <Textarea
+                value={conclusion}
+                onChange={(e) => setConclusion(e.target.value)}
+                className="min-h-[100px]"
+                placeholder="请填写讨论总结与改进措施"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => { setShowNew(false); setEditingId(null); }}>
+                取消
+              </Button>
+              <Button variant="default" onClick={handleSave}>
+                <Save className="w-4 h-4 mr-1" />
+                保存
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {viewMode === 'view' ? (
-        <div className="space-y-4">
-          {/* 顶部操作栏 */}
-          <div className="flex items-center justify-between bg-white border border-slate-200 rounded-lg px-4 py-3 shadow-sm print:hidden">
-            <div className="flex items-center gap-3">
-              <Button variant="outline" size="sm" onClick={() => setViewMode('edit')}>
-                <ArrowLeft className="w-4 h-4 mr-1" />
-                返回编辑
-              </Button>
-              <span className="text-sm text-slate-600">
-                死亡病例讨论记录 · 共 {records.length} 条
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              <Button variant="outline" size="sm" onClick={handlePrint}>
-                <Printer className="w-4 h-4 mr-1" />
-                打印
-              </Button>
-              <Button variant="outline" size="sm" onClick={handleExportImage}>
-                <ImageIcon className="w-4 h-4 mr-1" />
-                导出图片
-              </Button>
-            </div>
-          </div>
-
-          {/* A4 分页堆叠内容 */}
-          <EmrA4Container
-            pageHeader={<EmrDocumentHeader title="死亡病例讨论记录" patient={patient} extraRightInfo={`共 ${records.length} 条死亡讨论记录`} />}
-          >
-            <div style={{ fontFamily: 'SimSun, 宋体, serif', fontSize: '14px', lineHeight: 1.8, color: '#1a202c' }}>
-              {records.length === 0 ? (
-                <div className="min-h-[300px] flex items-center justify-center text-slate-400 text-sm">
-                  暂无死亡病例讨论记录
-                </div>
-              ) : (
-                records.map((record: DiscussionRecord, idx: number) => {
-                  const isLast = idx === records.length - 1;
-                  return (
-                    <div
-                      key={record.id}
-                      style={{
-                        marginBottom: isLast ? '0' : '28px',
-                        paddingBottom: isLast ? '0' : '20px',
-                        borderBottom: isLast ? 'none' : '1px dashed #cbd5e1',
-                      }}
-                    >
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px 20px', marginBottom: '20px', fontSize: '13px', color: '#475569' }}>
-                        <div><span style={{ color: '#64748b' }}>讨论时间：</span>{record.date}</div>
-                        <div><span style={{ color: '#64748b' }}>讨论地点：</span>{record.location}</div>
-                        <div><span style={{ color: '#64748b' }}>主持人：</span>{record.chairman}</div>
-                        <div><span style={{ color: '#64748b' }}>参加人员：</span>{record.attendees}</div>
-                      </div>
-                      <div style={{ marginBottom: '16px' }}>
-                        <div style={{ fontWeight: 'bold', color: '#1e293b', marginBottom: '8px', fontSize: '15px' }}>病例摘要</div>
-                        <div
-                          style={{ fontFamily: 'SimSun, 宋体, serif', fontSize: '14px', lineHeight: 1.8, color: '#1a202c', margin: 0, wordBreak: 'break-word' }}
-                          dangerouslySetInnerHTML={{ __html: record.caseSummary }}
-                        />
-                      </div>
-                      <div style={{ marginBottom: '16px' }}>
-                        <div style={{ fontWeight: 'bold', color: '#1e293b', marginBottom: '8px', fontSize: '15px' }}>讨论意见</div>
-                        <div
-                          style={{ fontFamily: 'SimSun, 宋体, serif', fontSize: '14px', lineHeight: 1.8, color: '#1a202c', margin: 0, wordBreak: 'break-word' }}
-                          dangerouslySetInnerHTML={{ __html: record.opinions }}
-                        />
-                      </div>
-                      <div style={{ marginBottom: '16px' }}>
-                        <div style={{ fontWeight: 'bold', color: '#1e293b', marginBottom: '8px', fontSize: '15px' }}>死亡原因</div>
-                        <div
-                          style={{ fontFamily: 'SimSun, 宋体, serif', fontSize: '14px', lineHeight: 1.8, color: '#991b1b', margin: 0, wordBreak: 'break-word' }}
-                          dangerouslySetInnerHTML={{ __html: record.deathCause }}
-                        />
-                      </div>
-                      <div style={{ marginBottom: '16px' }}>
-                        <div style={{ fontWeight: 'bold', color: '#1e293b', marginBottom: '8px', fontSize: '15px' }}>总结</div>
-                        <div
-                          style={{ fontFamily: 'SimSun, 宋体, serif', fontSize: '14px', lineHeight: 1.8, color: '#1a202c', margin: 0, wordBreak: 'break-word' }}
-                          dangerouslySetInnerHTML={{ __html: record.conclusion }}
-                        />
-                      </div>
-                      <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '12px' }}>
-                        <span style={{ fontSize: '13px', color: '#64748b' }}>主持人：{record.chairman}</span>
-                      </div>
-                    </div>
-                  );
-                })
-              )}
-              {signingDoctor && (
-                <div style={{ marginTop: '40px', paddingTop: '16px', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '10px' }}>
-                  <div style={{ display: 'flex', alignItems: 'flex-end', gap: '10px' }}>
-                    <span style={{ fontSize: '14px', color: '#475569', whiteSpace: 'nowrap' }}>主持人签名：</span>
-                    <span style={{ minWidth: '120px', paddingBottom: '4px', height: '44px', display: 'flex', justifyContent: 'flex-end', alignItems: 'flex-end', overflow: 'hidden' }}>
-                      <Image
-                        src={getSignatureByName(signingDoctor, 'doctor')}
-                        alt="主持人签名"
-                        style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent' }}
-                      />
-                    </span>
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'flex-end', gap: '10px' }}>
-                    <span style={{ fontSize: '14px', color: '#475569', whiteSpace: 'nowrap' }}>日　　期：</span>
-                    <span style={{ minWidth: '120px', paddingBottom: '4px', fontSize: '14px', textAlign: 'right' }}>{new Date().toLocaleDateString('zh-CN')}</span>
-                  </div>
-                </div>
-              )}
-            </div>
-          </EmrA4Container>
-        </div>
+        <Card>
+          <CardContent className="p-8" style={{ minHeight: '800px' }}>
+            <div dangerouslySetInnerHTML={{ __html: buildPrintHtml().replace(/<!DOCTYPE html><html><head>[\s\S]*?<\/head><body>/, '').replace(/<\/body><\/html>$/, '') }} />
+          </CardContent>
+        </Card>
       ) : (
         <>
       {records.length === 0 ? (
@@ -685,35 +514,31 @@ img { max-width: 100%; }
                 <h4 className="text-sm font-bold text-slate-700 mb-1 flex items-center gap-1">
                   <Users className="w-3.5 h-3.5" />病例摘要
                 </h4>
-                <div
-                  className="text-sm text-slate-600 leading-relaxed bg-slate-50 p-3 rounded [&_p]:mb-2 [&_p:last-child]:mb-0"
-                  dangerouslySetInnerHTML={{ __html: record.caseSummary }}
-                />
+                <pre className="text-sm text-slate-600 whitespace-pre-wrap font-sans leading-relaxed bg-slate-50 p-3 rounded">
+                  {record.caseSummary}
+                </pre>
               </div>
               <div>
                 <h4 className="text-sm font-bold text-slate-700 mb-1 flex items-center gap-1">
                   <MessageSquare className="w-3.5 h-3.5" />讨论意见
                 </h4>
-                <div
-                  className="text-sm text-slate-600 leading-relaxed bg-slate-50 p-3 rounded [&_p]:mb-2 [&_p:last-child]:mb-0"
-                  dangerouslySetInnerHTML={{ __html: record.opinions }}
-                />
+                <pre className="text-sm text-slate-600 whitespace-pre-wrap font-sans leading-relaxed bg-slate-50 p-3 rounded">
+                  {record.opinions}
+                </pre>
               </div>
               <div>
                 <h4 className="text-sm font-bold text-red-600 mb-1">死亡原因</h4>
-                <div
-                  className="text-sm text-red-700 leading-relaxed bg-red-50 p-3 rounded [&_p]:mb-2 [&_p:last-child]:mb-0"
-                  dangerouslySetInnerHTML={{ __html: record.deathCause }}
-                />
+                <pre className="text-sm text-red-700 whitespace-pre-wrap font-sans leading-relaxed bg-red-50 p-3 rounded">
+                  {record.deathCause}
+                </pre>
               </div>
               <div>
                 <h4 className="text-sm font-bold text-slate-700 mb-1 flex items-center gap-1">
                   <CheckCircle className="w-3.5 h-3.5" />总结
                 </h4>
-                <div
-                  className="text-sm text-slate-600 leading-relaxed bg-blue-50/30 p-3 rounded [&_p]:mb-2 [&_p:last-child]:mb-0"
-                  dangerouslySetInnerHTML={{ __html: record.conclusion }}
-                />
+                <pre className="text-sm text-slate-600 whitespace-pre-wrap font-sans leading-relaxed bg-blue-50/30 p-3 rounded">
+                  {record.conclusion}
+                </pre>
               </div>
               <div className="flex justify-end pt-2 border-t border-slate-100">
                 <span className="text-xs text-slate-400">主持人：{record.chairman}</span>
@@ -749,25 +574,20 @@ img { max-width: 100%; }
       {/* 打印专用DOM */}
       <div id="print-content" className="hidden">
         <div className="print-page">
-          <div dangerouslySetInnerHTML={{
-            __html: buildPrintHeaderHtml({
-              emblemUrl: typeof window !== 'undefined' ? new URL(hospitalEmblem, window.location.href).href : hospitalEmblem,
-              hospitalName: hospitalName || HOSPITAL_CN_NAME,
-              hospitalEn: hospitalEnName,
-              title: '死亡病例讨论记录',
-              titleEn: SECTION_EN_MAP['死亡病例讨论记录'] || '',
-              showDivider: true,
-              dividerWidth: '2px',
-            }),
-          }} />
-          <div className="emr-patient-bar">
-            <div className="emr-patient-row" style={{ justifyContent: 'flex-end' }}>
-              <span>患者：{patientName}</span>
+          <div className="print-header">
+            <div className="flex items-center gap-3">
+              <Image src={nailongEmblem} alt="医院院徽" className="print-logo rounded-full object-cover" />
+              <div>
+                 <div className="print-hospital-name">奶龙国第一人民医院</div>
+                 <div className="print-hospital-en">THE FIRST PEOPLE'S HOSPITAL OF NAILONG</div>
+              </div>
             </div>
-            <div className="emr-patient-row" style={{ justifyContent: 'flex-end' }}>
-              <span>共 {records.length} 条死亡讨论记录</span>
+            <div className="print-patient-info">
+              <div>患者：{patientName}</div>
+              <div>共 {records.length} 条死亡讨论记录</div>
             </div>
           </div>
+          <h1 className="print-title">死亡病例讨论记录</h1>
           <div className="print-body">
             {records.length === 0 ? (
               <p className="print-empty">暂无死亡病例讨论记录</p>
@@ -782,19 +602,19 @@ img { max-width: 100%; }
                   </div>
                   <div className="print-section">
                     <div className="print-section-title">病例摘要</div>
-                    <div className="print-content-html">${record.caseSummary}</div>
+                    <pre className="print-pre">{record.caseSummary}</pre>
                   </div>
                   <div className="print-section">
                     <div className="print-section-title">讨论意见</div>
-                    <div className="print-content-html">${record.opinions}</div>
+                    <pre className="print-pre">{record.opinions}</pre>
                   </div>
                   <div className="print-section">
                     <div className="print-section-title">死亡原因</div>
-                    <div className="print-content-html" style={{ color: '#991b1b' }}>${record.deathCause}</div>
+                    <pre className="print-pre">{record.deathCause}</pre>
                   </div>
                   <div className="print-section">
                     <div className="print-section-title">总结</div>
-                    <div className="print-content-html">${record.conclusion}</div>
+                    <pre className="print-pre">{record.conclusion}</pre>
                   </div>
                    <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '12px' }}>
                      <span style={{ fontSize: '13px', color: '#64748b' }}>主持人：{record.chairman}</span>
@@ -817,7 +637,7 @@ img { max-width: 100%; }
                </div>
              </div>
              <div className="print-signature-row">
-               <div className="print-signature-label">日　　期：</div>
+               <div className="print-signature-label">日期：</div>
                <div className="print-signature-value">{new Date().toLocaleDateString('zh-CN')}</div>
              </div>
            </div>
@@ -835,32 +655,29 @@ img { max-width: 100%; }
           }
           .print-page {
             width: 100%; min-height: 100vh; background: #fff !important;
-            padding: 20mm; box-sizing: border-box;
+            padding: 15mm; box-sizing: border-box;
             font-family: "SimSun", "宋体", "SimHei", Georgia, serif; color: #1a202c;
           }
-          ${PRINT_HEADER_CSS}
-          .print-header { margin-bottom: 12px !important; }
+          .print-header {
+            display: flex !important; align-items: center !important; justify-content: space-between !important;
+            padding-bottom: 12px !important; margin-bottom: 20px !important;
+            border-bottom: 2px solid #334155 !important;
+          }
+          .print-logo { width: 48px !important; height: 48px !important; border-radius: 50% !important; object-fit: cover !important; }
+           .print-hospital-name { font-size: 26px !important; font-weight: bold !important; color: #1a365d !important; line-height: 1.2 !important; }
+           .print-hospital-en { font-size: 10px !important; color: #64748b !important; letter-spacing: 0.22em !important; margin-top: 2px !important; font-family: Georgia, serif !important; text-align: justify !important; text-align-last: justify !important; }
+          .print-patient-info { text-align: right !important; font-size: 12px !important; color: #475569 !important; line-height: 1.8 !important; }
+          .print-title {
+            text-align: center !important; font-size: 22px !important; font-weight: bold !important;
+            color: #1e293b !important; margin: 10px 0 24px 0 !important; letter-spacing: 0.2em !important;
+          }
           .print-body { font-size: 14px !important; line-height: 1.8 !important; color: #1a202c !important; }
-          .emr-bilingual-title { text-align: left !important; }
-          .emr-bilingual-title-cn { color: #1a202c !important; white-space: nowrap !important; }
-          .emr-bilingual-title-en { color: #475569 !important; white-space: nowrap !important; font-style: normal !important; text-transform: uppercase !important; }
-          .emr-patient-bar { margin-top: 8px !important; margin-bottom: 8px !important; font-size: 12px !important; color: #475569 !important; }
-          .emr-patient-bar .emr-patient-row { display: flex !important; justify-content: space-between !important; align-items: center !important; width: 100% !important; line-height: 1.7 !important; gap: 12px !important; flex-wrap: nowrap !important; }
-          .emr-patient-bar .emr-patient-row + .emr-patient-row { margin-top: 8px !important; }
-          .emr-patient-bar span { white-space: nowrap !important; }
           .print-section { margin-bottom: 16px; }
           .print-section-title { font-weight: bold; color: #1e293b; margin-bottom: 8px; font-size: 15px; }
           .print-pre {
             white-space: pre-wrap !important; word-wrap: break-word !important;
             font-family: "SimSun", "宋体", "SimHei", Georgia, serif !important;
             font-size: 14px !important; line-height: 1.8 !important; color: #1a202c !important; margin: 0 !important;
-          }
-          .print-content-html {
-            font-family: "SimSun", "宋体", "SimHei", Georgia, serif;
-            font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0;
-            word-break: break-word;
-          }
-          .print-content-html p { margin: 0 0 8px 0; }
           }
           .print-meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 20px; margin-bottom: 20px; font-size: 13px; }
           .print-empty { text-align: center; color: #94a3b8; padding: 40px 0; }
@@ -874,12 +691,12 @@ img { max-width: 100%; }
           }
           .print-signature-label { font-size: 14px !important; color: #475569 !important; white-space: nowrap !important; }
           .print-signature-img {
-            min-width: 100px !important; border-bottom: none !important;
+            min-width: 100px !important; border-bottom: 1px solid #94a3b8 !important;
             padding-bottom: 4px !important; display: flex !important; justify-content: flex-end !important;
             height: 44px !important; align-items: flex-end !important; overflow: hidden !important;
           }
           .print-signature-value {
-            min-width: 120px !important; border-bottom: none !important;
+            min-width: 120px !important; border-bottom: 1px solid #94a3b8 !important;
             padding-bottom: 4px !important; font-size: 14px !important; text-align: right !important;
           }
           body { overflow: visible !important; margin: 0 !important; padding: 0 !important; background: #fff !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }

@@ -18,6 +18,8 @@ import {
   IsArray,
   IsObject,
   IsNotEmpty,
+  IsIn,
+  MaxLength,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ClinicService } from './clinic.service';
@@ -28,6 +30,9 @@ import type {
   ClinicRecordListResponse,
   BatchDeleteClinicRecordsRequest,
   BatchDeleteClinicRecordsResponse,
+  PatientSearchResponse,
+  SyncPatientRequest,
+  SyncPatientResponse,
 } from '@shared/api.interface';
 
 class CreateClinicRecordDto implements CreateClinicRecordRequest {
@@ -120,6 +125,11 @@ class CreateClinicRecordDto implements CreateClinicRecordRequest {
   @IsOptional()
   @IsString()
   auxiliaryExam!: string;
+
+  @IsOptional()
+  @IsArray()
+  @Type(() => Object)
+  auxiliaryExamSpecialtyExams!: CreateClinicRecordRequest['auxiliaryExamSpecialtyExams'];
 
   @IsOptional()
   @IsArray()
@@ -249,6 +259,11 @@ class UpdateClinicRecordDto implements UpdateClinicRecordRequest {
   @IsOptional()
   @IsArray()
   @Type(() => Object)
+  auxiliaryExamSpecialtyExams?: UpdateClinicRecordRequest['auxiliaryExamSpecialtyExams'];
+
+  @IsOptional()
+  @IsArray()
+  @Type(() => Object)
   diagnoses?: UpdateClinicRecordRequest['diagnoses'];
 
   @IsOptional()
@@ -326,15 +341,9 @@ export class ClinicController {
   @NeedLogin()
   @Get(':id')
   async getOne(
-    @Req() req: Request,
     @Param('id') id: string,
   ): Promise<ClinicRecord> {
-    const { userId } = req.userContext;
-    const record = await this.clinicService.getById(id);
-    if (record.userId && record.userId !== userId) {
-      throw new NotFoundException('病历不存在');
-    }
-    return record;
+    return this.clinicService.getById(id);
   }
 
   @NeedLogin()
@@ -363,5 +372,97 @@ export class ClinicController {
   ): Promise<BatchDeleteClinicRecordsResponse> {
     const { userId } = req.userContext;
     return this.clinicService.batchDelete(dto.ids, userId);
+  }
+}
+
+class SyncPatientDto implements SyncPatientRequest {
+  @IsString()
+  @IsNotEmpty({ message: '门诊号不能为空' })
+  @MaxLength(30)
+  patientNo!: string;
+
+  @IsString()
+  @IsNotEmpty({ message: '患者姓名不能为空' })
+  @MaxLength(100)
+  name!: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(10)
+  gender!: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(20)
+  age!: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(20)
+  phone!: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(30)
+  idCard!: string;
+
+  @IsString()
+  @IsOptional()
+  address!: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(100)
+  department!: string;
+
+  @IsString()
+  @IsOptional()
+  diagnosis!: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
+  occupation!: string;
+
+  @IsString()
+  @IsOptional()
+  pastHistory!: string;
+
+  @IsString()
+  @IsOptional()
+  @IsIn(['outpatient', 'inpatient'])
+  patientType!: 'outpatient' | 'inpatient';
+}
+
+@Controller('api/clinic/patients')
+export class ClinicPatientsController {
+  constructor(private readonly clinicService: ClinicService) {}
+
+  @NeedLogin()
+  @Get('search')
+  async search(
+    @Req() req: Request,
+    @Query('keyword') keyword: string,
+    @Query('page') page: string,
+    @Query('pageSize') pageSize: string,
+  ): Promise<PatientSearchResponse> {
+    const { userId } = req.userContext;
+    return this.clinicService.searchPatients(userId, {
+      keyword: keyword ?? '',
+      page: parseInt(page, 10),
+      pageSize: parseInt(pageSize, 10),
+    });
+  }
+
+  /**
+   * 同步门诊患者信息到 EMR 患者库（his_patients）
+   * 按 patient_no 匹配：存在则更新，不存在则创建
+   */
+  @NeedLogin()
+  @Post('sync')
+  async sync(
+    @Body() dto: SyncPatientDto,
+  ): Promise<SyncPatientResponse> {
+    return this.clinicService.syncPatient(dto);
   }
 }

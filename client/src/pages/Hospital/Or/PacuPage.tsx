@@ -1,20 +1,16 @@
 import { useState, useEffect, useRef } from 'react';
 import { useLocalStorage } from './utils/useLocalStorage';
-import { HeartPulse, Search, Eye, Edit, Download, Activity, Clock, AlertTriangle, CheckCircle, Printer, Image } from 'lucide-react';
+import { HeartPulse, Search, Eye, Edit, Download, Activity, Clock, AlertTriangle, CheckCircle, Printer, Image, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { Badge } from '@client/src/components/ui/badge';
-import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
-import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
 import { formatPatientLine } from '@client/src/utils/patient-info';
-import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
-import { PacuPrint } from '@client/src/components/PacuPrint';
-import { A4DocumentDialog } from '@client/src/components/A4DocumentDialog';
 import {
   Table,
   TableHeader,
@@ -115,8 +111,10 @@ export default function PacuPage() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [records, setRecords] = useLocalStorage<PacuRecord[]>('or_pacu_records', MOCK_RECORDS);
+  const [showPrintDialog, setShowPrintDialog] = useState(false);
   const [showEditDialog, setShowEditDialog] = useState(false);
-  const [showViewA4Dialog, setShowViewA4Dialog] = useState(false);
+  const [viewMode, setViewMode] = useState(false);
+  const viewIframeRef = useRef<HTMLIFrameElement>(null);
   const [viewItem, setViewItem] = useState<PacuRecord | null>(null);
   const [editItem, setEditItem] = useState<PacuRecord | null>(null);
   const [formData, setFormData] = useState<FormData>(emptyForm);
@@ -167,7 +165,7 @@ export default function PacuPage() {
 
   const resetForm = () => setFormData(emptyForm);
 
-  const handleView = (r: PacuRecord) => { setViewItem(r); setShowViewA4Dialog(true); };
+  const handleView = (r: PacuRecord) => { setViewItem(r); setViewMode(true); };
   const handleEdit = (r: PacuRecord) => {
     setEditItem(r);
     setFormData({
@@ -251,18 +249,19 @@ export default function PacuPage() {
   };
 
   const { hospitalName, hospitalEnName } = useHospitalName();
-
+  const HOSPITAL_NAME = '奶龙国第一人民医院';
+  const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
 
   const escapeHtml = (str: string): string => {
     return str.replace(/</g, '&lt;').replace(/>/g, '&gt;');
   };
 
   const buildPrintHtml = (r: PacuRecord): string => {
-    const hName = hospitalName || HOSPITAL_CN_NAME;
-    const hEn = hospitalEnName || HOSPITAL_EN_NAME;
+    const hName = hospitalName || HOSPITAL_NAME;
+    const hEn = hospitalEnName || HOSPITAL_EN;
     const emblemUrl = typeof window !== 'undefined'
-      ? new URL(hospitalEmblem, window.location.href).href
-      : hospitalEmblem;
+      ? new URL(nailongEmblem, window.location.href).href
+      : nailongEmblem;
     const statusText = r.status === 'discharged' ? '已转出'
       : r.status === 'critical' ? '危重'
       : '观察中';
@@ -275,12 +274,16 @@ export default function PacuPage() {
 <html><head><meta charset="utf-8">
 <title>术后复苏记录单 - ${escapeHtml(r.patient)}</title>
 <style>
-  @page { size: A4 portrait; margin: 0; }
+  @page { size: A4 portrait; margin: 15mm 18mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #000; margin: 0; padding: 0; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
   img { max-width: 100%; }
-  ${PRINT_HEADER_CSS}
+  .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 10px; margin-bottom: 16px; border-bottom: 2px solid #334155; }
+  .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
+  .print-logo { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
+  .print-hospital-name { font-size: 24px; font-weight: bold; color: #1a365d; line-height: 1.2; }
+  .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.22em; margin-top: 2px; font-family: Georgia, serif; }
   .print-patient-info { text-align: right; font-size: 12px; color: #334155; line-height: 1.8; }
   .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 8px 0 20px 0; letter-spacing: 0.3em; }
   .info-table { width: 100%; border-collapse: collapse; margin: 10px 0; }
@@ -290,32 +293,25 @@ export default function PacuPage() {
   .content-box { border: 1px solid #ddd; padding: 10px 12px; min-height: 60px; white-space: pre-wrap; background: #fafafa; line-height: 1.8; font-size: 13px; }
   .signature-block { margin-top: 32px; display: flex; justify-content: flex-end; align-items: flex-end; page-break-inside: avoid; break-inside: avoid; }
   .signature-col { min-width: 220px; }
-  .signature-line-wrap { display: flex; align-items: baseline; gap: 10px; }
+  .signature-line-wrap { display: flex; align-items: baseline; gap: 6px; }
   .signature-label { font-size: 14px; white-space: nowrap; flex-shrink: 0; }
-  .signature-line { flex: 1; display: inline-block; min-height: 38px; position: relative; overflow: visible; }
-  .signature-img { display: inline-block; max-width: 180px; max-height: 36px; width: auto; height: auto; object-fit: contain; opacity: 0.85; vertical-align: middle; margin-right: 6px; background: transparent; }
-  .signature-name { display: inline-block; font-family: "KaiTi", "楷体", serif; font-size: 18px; color: #000; vertical-align: middle; }
-  .signature-line-inner { position: absolute; bottom: 2px; left: 0; white-space: nowrap; }
-  .print-page-wrap { position: relative; width: 100%; min-height: 100%; }
+  .signature-line { flex: 1; border-bottom: 1px solid #000; display: inline-block; min-height: 38px; position: relative; overflow: visible; }
+  .signature-img { position: absolute; bottom: 2px; left: 8px; max-width: 100%; max-height: 36px; width: auto; height: auto; object-fit: contain; opacity: 0.85; }
 </style></head><body>
-  <div class="print-page-wrap">
-  ${buildPrintHeaderHtml({
-    emblemUrl,
-    hospitalName: hName,
-    hospitalEn: hEn,
-    title: '术 后 复 苏 记 录 单',
-    emblemSize: 48,
-    cnFontSize: 24,
-    enFontSize: 10,
-    titleFontSize: 22,
-    titleLetterSpacing: '0.3em',
-    enLetterSpacing: '0.12em',
-    hospitalBlockWidth: 270,
-    rightContentHtml: `<div class="print-patient-info"><div>姓名：${escapeHtml(r.patient)} &nbsp; 性别：${escapeHtml(r.gender)} &nbsp; 年龄：${r.age || ''}岁</div><div>${formatPatientLine({ department: '', bedNo: '', patientNo: '' })}</div></div>`,
-    showDivider: true,
-    titleMarginTop: 8,
-    titleMarginBottom: 20,
-  })}
+  <div class="print-header">
+    <div class="print-logo-wrap">
+      <img src="${emblemUrl}" class="print-logo" alt="院徽" />
+      <div>
+        <div class="print-hospital-name">${escapeHtml(hName)}</div>
+        <div class="print-hospital-en">${escapeHtml(hEn)}</div>
+      </div>
+    </div>
+    <div class="print-patient-info">
+      <div>姓名：${escapeHtml(r.patient)} &nbsp; 性别：${escapeHtml(r.gender)} &nbsp; 年龄：${r.age || ''}岁</div>
+      <div>${formatPatientLine({ department: '', bedNo: '', patientNo: '' })}</div>
+    </div>
+  </div>
+  <h1 class="print-title">术 后 复 苏 记 录 单</h1>
   <div style="text-align:right;font-size:12px;color:#64748b;margin-top:-14px;margin-bottom:10px;">状态：${statusText}</div>
 
   <table class="info-table">
@@ -362,14 +358,11 @@ export default function PacuPage() {
       <div class="signature-line-wrap">
         <span class="signature-label">麻醉医师签名：</span>
         <span class="signature-line">
-          <span class="signature-line-inner">
-            ${sigUrl ? `<img src="${sigUrl}" class="signature-img" alt="麻醉医师签名" />` : ''}
-            ${r.anesthetist ? `<span class="signature-name">${r.anesthetist}</span>` : ''}
-          </span>
+          ${sigUrl ? `<img src="${sigUrl}" class="signature-img" alt="麻醉医师签名" />` : ''}
         </span>
       </div>
       <div style="font-size:12px;color:#64748b;text-align:right;margin-top:4px;">
-        日　　期：${new Date().toLocaleDateString('zh-CN')}
+        日期：${new Date().toLocaleDateString('zh-CN')}
       </div>
     </div>
   </div>
@@ -445,6 +438,17 @@ export default function PacuPage() {
       if (iframe.contentDocument?.body) doExport();
     }, 1000);
   };
+
+  useEffect(() => {
+    if (!viewMode) return;
+    const iframe = viewIframeRef.current;
+    if (!iframe || !viewItem) return;
+    const doc = iframe.contentDocument;
+    if (!doc) return;
+    doc.open();
+    doc.write(buildPrintHtml(viewItem));
+    doc.close();
+  }, [viewMode, viewItem]);
 
   const stats = {
     total: records.length,
@@ -716,8 +720,8 @@ export default function PacuPage() {
                         <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleView(r)} aria-label="查看">
                           <Eye size={14} className="text-blue-600" />
                         </Button>
-                        <Button variant="ghost" size="sm" className="h-7 text-xs text-amber-600" onClick={() => handleEdit(r)}>
-                          <Edit size={14} className="mr-1" /> 重新编辑
+                        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleEdit(r)} aria-label="编辑">
+                          <Edit size={14} className="text-amber-600" />
                         </Button>
                         {r.status !== 'discharged' && (
                           <Button variant="ghost" size="sm" className="h-7 text-xs text-emerald-600" onClick={() => handleDischarge(r)}>
@@ -734,39 +738,58 @@ export default function PacuPage() {
         </div>
       </Card>
 
-      {/* 查看模式 - A4 文档弹窗 */}
-      <A4DocumentDialog
-        open={showViewA4Dialog}
-        onOpenChange={(open) => {
-          setShowViewA4Dialog(open);
-          if (!open) setViewItem(null);
-        }}
-        title={`PACU 复苏记录 - ${viewItem?.patient || ''}`}
-        paperPadding="0"
-        footerActions={
-          <>
-            <Button
-              variant="outline"
-              onClick={() => {
-                if (viewItem) {
-                  setShowViewA4Dialog(false);
-                  handleEdit(viewItem);
-                }
+      {/* 查看模式 - 全屏 A4 文档 */}
+      {viewMode && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/80 flex flex-col items-center p-6"
+          onClick={() => setViewMode(false)}
+        >
+          <div className="w-full max-w-4xl flex justify-between items-center mb-3 text-white">
+            <div className="text-base font-medium">PACU 复苏记录 - {viewItem?.patient || ''}</div>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={(e) => { e.stopPropagation(); handleExportImage(); }}
+              >
+                <Image className="w-4 h-4 mr-1" /> 导出图片
+              </Button>
+              <Button
+                size="sm"
+                onClick={(e) => { e.stopPropagation(); handlePrint(); }}
+              >
+                <Printer className="w-4 h-4 mr-1" /> 打印
+              </Button>
+              <Button
+                variant="outline"
+                size="icon"
+                className="w-9 h-9 rounded-full bg-white/10 text-white border-white/30 hover:bg-white/20"
+                onClick={(e) => { e.stopPropagation(); setViewMode(false); }}
+                aria-label="关闭查看"
+              >
+                <X className="w-4 h-4" />
+              </Button>
+            </div>
+          </div>
+          <div
+            className="flex-1 w-full max-w-4xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <iframe
+              ref={viewIframeRef}
+              title="PACU复苏记录查看"
+              style={{
+                width: '100%',
+                height: '100%',
+                border: 'none',
+                borderRadius: '8px',
+                background: '#fff',
+                boxShadow: '0 8px 32px rgba(0,0,0,0.3)',
               }}
-            >
-              <Edit className="w-4 h-4 mr-1" /> 重新编辑
-            </Button>
-            <Button variant="outline" onClick={handleExportImage}>
-              <Image className="w-4 h-4 mr-1" /> 导出图片
-            </Button>
-            <Button onClick={handlePrint}>
-              <Printer className="w-4 h-4 mr-1" /> 打印
-            </Button>
-          </>
-        }
-      >
-        {viewItem && <PacuPrint data={viewItem} />}
-      </A4DocumentDialog>
+            />
+          </div>
+        </div>
+      )}
 
       {/* 编辑 */}
       <Dialog open={showEditDialog} onOpenChange={(o) => { setShowEditDialog(o); if (!o) setEditItem(null); }}>

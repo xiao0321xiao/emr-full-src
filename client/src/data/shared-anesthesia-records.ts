@@ -66,12 +66,48 @@ export interface SharedAnesthesiaRecord {
 
 const SHARED_KEY = 'shared_anesthesia_records';
 
+let _seedInitialized = false;
+
 /**
- * 初始化数据层
- * 不再注入种子数据，避免示例数据混入业务记录
+ * 初始化种子数据（李仁杰 OP261103000001 对应麻醉记录）
+ * 仅在 shared_anesthesia_records 为空时执行一次
  */
 function initSeedData(): void {
-  // no-op：不注入任何默认/示例数据，由用户自行录入
+  if (_seedInitialized) return;
+  _seedInitialized = true;
+  try {
+    const raw = window.localStorage.getItem(SHARED_KEY);
+    if (raw) {
+      const data = JSON.parse(raw);
+      if (Array.isArray(data) && data.length > 0) return;
+    }
+    const seedRecords: SharedAnesthesiaRecord[] = [
+      {
+        id: 'ANES_OP261103000001',
+        patientId: 'patient_lirenjie',
+        patient: '李仁杰',
+        gender: '男',
+        age: 15,
+        dept: '普通外科',
+        surgeries: ['腹腔镜胆囊切除术'],
+        surgeon: '张主任',
+        anesthetist: '王麻醉',
+        anesthesiaType: '全身麻醉（气管插管全麻）',
+        room: '第一手术室',
+        date: '2026-11-04',
+        content: '',
+        status: 'scheduled',
+        signingDoctor: '王麻醉',
+        vitalRecords: [],
+        drugRecords: [],
+        requestId: 'OP261103000001',
+        requestNo: 'OP261103000001',
+      },
+    ];
+    window.localStorage.setItem(SHARED_KEY, JSON.stringify(seedRecords));
+  } catch {
+    // 忽略初始化失败
+  }
 }
 
 /**

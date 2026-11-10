@@ -7,11 +7,9 @@ import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { Badge } from '@client/src/components/ui/badge';
-import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
-import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
-import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
 import { formatPatientLine } from '@client/src/utils/patient-info';
 import {
   Table,
@@ -54,8 +52,6 @@ import type { Patient } from '@client/src/data/patients';
 import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
 import { searchIcd, searchIcdGrouped, type IcdEntry, type GroupedIcdEntry, lookupIcd11ByName, formatDiagnosisDualCode } from '@client/src/data/icd-search';
 import { PreopVisitPrint } from '@client/src/components/PreopVisitPrint';
-import '@client/src/components/a4-stacking.css';
-import { A4DocumentDialog } from '@client/src/components/A4DocumentDialog';
 import { formatSurgery, formatSurgeriesList } from '@client/src/utils/surgery-code';
 
 interface DiagnosisItem {
@@ -86,7 +82,6 @@ interface PreopVisit {
   gender: string;
   age: number;
   dept: string;
-  ward?: string;
   bedNo: string;
   patientNo: string;
   surgeries: string[];
@@ -95,7 +90,6 @@ interface PreopVisit {
   asa: string;
   risk: string;
   date: string;
-  admissionDate?: string;
   anesthetist: string;
   status: string;
   anesthesiaType: string;
@@ -132,7 +126,6 @@ interface FormData {
   gender: string;
   age: string;
   dept: string;
-  ward: string;
   bedNo: string;
   patientNo: string;
   surgeries: string[];
@@ -141,7 +134,6 @@ interface FormData {
   asa: string;
   risk: string;
   date: string;
-  admissionDate: string;
   anesthetist: string;
   status: string;
   anesthesiaType: string;
@@ -176,7 +168,6 @@ const emptyForm: FormData = {
   gender: '男',
   age: '',
   dept: '普通外科',
-  ward: '',
   bedNo: '',
   patientNo: '',
   surgeries: [''],
@@ -185,7 +176,6 @@ const emptyForm: FormData = {
   asa: 'ASA I级',
   risk: 'low',
   date: new Date().toISOString().split('T')[0],
-  admissionDate: '',
   anesthetist: '',
   status: 'unvisited',
   anesthesiaType: '全身麻醉（气管插管全麻）',
@@ -237,7 +227,8 @@ export default function PreopVisitPage() {
   const [showViewDialog, setShowViewDialog] = useState(false);
   const [showEditDialog, setShowEditDialog] = useState(false);
   const [viewItem, setViewItem] = useState<PreopVisit | null>(null);
-  const [showViewA4Dialog, setShowViewA4Dialog] = useState(false);
+  const [viewMode, setViewMode] = useState(false);
+  const viewFullIframeRef = useRef<HTMLIFrameElement>(null);
   const [viewFormData, setViewFormData] = useState<FormData>(emptyForm);
   const [editItem, setEditItem] = useState<PreopVisit | null>(null);
   const [formData, setFormData] = useState<FormData>(emptyForm);
@@ -412,7 +403,6 @@ export default function PreopVisitPage() {
       gender: v.gender,
       age: String(v.age),
       dept: v.dept,
-      ward: v.ward || '',
       bedNo: v.bedNo || '',
       patientNo: v.patientNo || '',
       surgeries: v.surgeries.length > 0 ? [...v.surgeries] : [''],
@@ -421,7 +411,6 @@ export default function PreopVisitPage() {
       asa: v.asa,
       risk: v.risk,
       date: v.date,
-      admissionDate: v.admissionDate || '',
       anesthetist: v.anesthetist,
       status: v.status,
       anesthesiaType: v.anesthesiaType,
@@ -460,13 +449,12 @@ export default function PreopVisitPage() {
       gender: v.gender,
       age: String(v.age),
       dept: v.dept,
-      ward: v.ward || '',
       bedNo: v.bedNo || '',
       patientNo: v.patientNo || '',
       surgeries: v.surgeries.length > 0 ? [...v.surgeries] : [''],
       surgeryLevel: v.surgeryLevel || '',
       diagnosis: v.diagnosis && Array.isArray(v.diagnosis) ? [...v.diagnosis] : [],
-      admissionDate: v.admissionDate || '',
+
       asa: v.asa,
       risk: v.risk,
       date: v.date,
@@ -627,7 +615,6 @@ export default function PreopVisitPage() {
     gender: f.gender,
     age: Number(f.age) || 0,
     dept: f.dept,
-    ward: f.ward,
     bedNo: f.bedNo,
     patientNo: f.patientNo,
     surgeries: f.surgeries.filter((s) => s.trim()),
@@ -636,7 +623,6 @@ export default function PreopVisitPage() {
     asa: f.asa,
     risk: f.risk,
     date: f.date,
-    admissionDate: f.admissionDate,
     anesthetist: f.anesthetist,
     status: f.status,
     anesthesiaType: f.anesthesiaType,
@@ -676,18 +662,19 @@ export default function PreopVisitPage() {
   };
 
   const { hospitalName, hospitalEnName } = useHospitalName();
-
+  const HOSPITAL_NAME = '奶龙国第一人民医院';
+  const HOSPITAL_EN = 'THE FIRST PEOPLE\'S HOSPITAL OF NAILONG';
 
   const escapeHtml = (str: string): string => {
     return str.replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br/>');
   };
 
   const buildPrintHtml = (data: PreopVisit): string => {
-    const hName = hospitalName || HOSPITAL_CN_NAME;
-    const hEn = hospitalEnName || HOSPITAL_EN_NAME;
+    const hName = hospitalName || HOSPITAL_NAME;
+    const hEn = hospitalEnName || HOSPITAL_EN;
     const emblemUrl = typeof window !== 'undefined'
-      ? new URL(hospitalEmblem, window.location.href).href
-      : hospitalEmblem;
+      ? new URL(nailongEmblem, window.location.href).href
+      : nailongEmblem;
     const sigUrl = data.anesthetist
       ? getSignatureByName(data.anesthetist, 'anesthesia')
       : '';
@@ -707,7 +694,6 @@ export default function PreopVisitPage() {
 <html><head><meta charset="utf-8">
 <title>术前访视记录单 - ${escapeHtml(data.patient)}</title>
 <style>
-  ${PRINT_HEADER_CSS}
   @page { size: A4 portrait; margin: 0; }
   html, body { margin: 0; padding: 0; }
   body { font-family: "SimSun", "宋体", serif; font-size: 12px; line-height: 1.5; color: #000; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -716,7 +702,7 @@ export default function PreopVisitPage() {
   .page {
     width: 210mm;
     min-height: 297mm;
-    padding: 20mm;
+    padding: 12mm 15mm;
     margin: 0 auto;
     background: #fff;
     position: relative;
@@ -725,8 +711,39 @@ export default function PreopVisitPage() {
     font-size: 12px;
     color: #000;
   }
-  .header-wrap { position: relative; margin-bottom: 0; }
-  /* 信息表格 */
+  .header-wrap { position: relative; margin-bottom: 4px; text-align: center; }
+  .header-emblem {
+    display: inline-block;
+    vertical-align: middle;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    object-fit: cover;
+    margin-right: 10px;
+  }
+  .header-text { display: inline-block; vertical-align: middle; text-align: left; }
+  .hospital-cn {
+    font-family: "SimSun", "宋体", serif;
+    font-size: 24px;
+    font-weight: bold;
+    color: #000;
+    letter-spacing: 0.15em;
+    line-height: 1.2;
+    white-space: nowrap;
+    display: inline-block;
+  }
+  .hospital-en-wrap { margin-top: 2px; }
+  .hospital-en {
+    font-family: "Georgia", "Times New Roman", serif;
+    font-size: 10px;
+    color: #000;
+    letter-spacing: 0.12em;
+    line-height: 1.3;
+    white-space: nowrap;
+    display: inline-block;
+    transform-origin: center top;
+  }
+  /* 患者信息行 */
   .patient-line {
     display: flex;
     justify-content: space-between;
@@ -736,14 +753,26 @@ export default function PreopVisitPage() {
     font-size: 12px;
     color: #000;
     padding: 4px 0;
-    margin-top: 0;
+    border-bottom: 1px solid #000;
+    margin-top: 4px;
   }
   /* 标题 */
+  .doc-title {
+    text-align: center;
+    font-family: "SimSun", "宋体", serif;
+    font-size: 22px;
+    font-weight: bold;
+    color: #000;
+    letter-spacing: 0.5em;
+    padding-left: 0.5em;
+    line-height: 1.5;
+    margin: 8px 0 6px 0;
+  }
   /* 信息表格 */
   .info-table { width: 100%; border-collapse: collapse; font-size: 12px; font-family: "SimSun", "宋体", serif; color: #000; table-layout: fixed; }
   .info-table td { border: 1px solid #000; padding: 4px 8px; vertical-align: middle; height: 28px; font-size: 12px; }
-  .info-table .label-col { width: 18%; text-align: center; font-weight: normal; background: #fff; white-space: nowrap; }
-  .info-table .value-col { text-align: left; word-break: break-all; overflow-wrap: break-word; white-space: normal; }
+  .info-table .label-col { width: 14%; text-align: center; font-weight: normal; background: #fff; white-space: nowrap; }
+  .info-table .value-col { text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .info-table .value-wrap { white-space: normal; }
   .info-table .value-top { vertical-align: top; padding-top: 6px; white-space: normal; }
   .section-title {
@@ -754,24 +783,33 @@ export default function PreopVisitPage() {
     margin: 10px 0 4px 0;
     line-height: 1.4;
   }
-  .signature-block {
-    margin-top: 24px;
-    display: flex;
-    justify-content: flex-end;
-    page-break-inside: avoid;
+  /* 签名区 */
+  .signature-block { margin-top: 28px; display: flex; justify-content: flex-end; }
+  .signature-col { min-width: 260px; font-family: "SimSun", "宋体", serif; font-size: 12px; color: #000; text-align: right; }
+  .signature-row { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
+  .signature-label { white-space: nowrap; }
+  .signature-line-box {
+    width: 160px;
+    height: 40px;
+    border-bottom: 1px solid #000;
+    position: relative;
+    display: inline-block;
+    vertical-align: bottom;
   }
-  .signature-col { min-width: 240px; }
-  .signature-line-wrap { display: flex; align-items: flex-end; gap: 4px; }
-  .signature-label { font-size: 12px; white-space: nowrap; flex-shrink: 0; color: #000; }
-  .signature-line-box { flex: 1; display: flex; align-items: flex-end; gap: 6px; min-height: 32px; border-bottom: 1px solid #000; padding-bottom: 2px; overflow: visible; }
-  .signature-line-inner { display: flex; align-items: flex-end; gap: 6px; }
-  .signature-img { max-width: 130px; max-height: 32px; width: auto; height: auto; object-fit: contain; opacity: 0.9; background: transparent; flex-shrink: 0; display: block; }
-  .signature-name { display: inline-block; font-family: "SimSun", "宋体", serif; font-size: 12px; color: #000; padding-left: 4px; line-height: 1.3; flex-shrink: 0; white-space: nowrap; }
-  .signature-date-wrap { display: flex; align-items: flex-end; gap: 4px; margin-top: 6px; }
-  .signature-date-placeholder { white-space: nowrap; flex-shrink: 0; visibility: hidden; font-size: 12px; color: #000; }
-  .signature-date-inner { flex: 1; display: flex; align-items: flex-end; gap: 4px; }
-  .signature-date-label { white-space: nowrap; flex-shrink: 0; font-size: 12px; color: #000; }
-  .signature-date-value { flex: 1; border-bottom: 1px solid #000; padding: 0 4px; font-size: 12px; min-height: 20px; }
+  .signature-img {
+    position: absolute;
+    left: 50%;
+    bottom: 2px;
+    transform: translateX(-50%);
+    max-width: 120px;
+    max-height: 40px;
+    width: auto;
+    height: auto;
+    object-fit: contain;
+    background: transparent;
+    display: block;
+  }
+  .signature-date { margin-top: 6px; font-size: 12px; text-align: right; }
   /* 页码 */
   .page-num {
     position: absolute;
@@ -784,15 +822,16 @@ export default function PreopVisitPage() {
   .multi-line { white-space: pre-wrap; line-height: 1.7; }
 </style></head><body>
   <div class="page">
-    <!-- 统一表头 -->
-    ${buildPrintHeaderHtml({
-      emblemUrl,
-      title: '术 前 访 视 记 录 单',
-      titleEn: 'PREOPERATIVE VISIT RECORD',
-      showDivider: true,
-      dividerWidth: '2px',
-      titleLetterSpacing: '0.25em',
-    })}
+    <!-- 表头：院徽（左） + 医院名（中） + 英文名（院名下方） -->
+    <div class="header-wrap">
+      <img src="${emblemUrl}" class="header-emblem" alt="院徽" />
+      <div class="header-text">
+        <div class="hospital-cn" id="hospitalCn">${escapeHtml(hName)}</div>
+        <div class="hospital-en-wrap">
+          <span class="hospital-en" id="hospitalEn">${escapeHtml(hEn)}</span>
+        </div>
+      </div>
+    </div>
 
     <!-- 患者信息行 -->
     <div class="patient-line">
@@ -804,6 +843,9 @@ export default function PreopVisitPage() {
       <span>床号：${escapeHtml(data.bedNo || '')}</span>
       <span>住院号：${escapeHtml(data.patientNo || '')}</span>
     </div>
+
+    <!-- 标题 -->
+    <div class="doc-title">术 前 访 视 记 录 单</div>
 
     <!-- 信息表格 -->
     <table class="info-table">
@@ -838,14 +880,14 @@ export default function PreopVisitPage() {
     </table>
 
     <!-- 一、一般情况（生命体征） -->
-    <div class="section-title">一般情况</div>
+    <div class="section-title">一、一般情况</div>
     <table class="info-table">
       <tbody>
         <tr>
-          <td class="label-col" style="width:18%;">体温（℃）</td>
-          <td class="value-col" style="width:32%;">${escapeHtml(data.temperature || '—')}</td>
-          <td class="label-col" style="width:18%;">脉搏（次/分）</td>
-          <td class="value-col" style="width:32%;">${escapeHtml(data.pulse || '—')}</td>
+          <td class="label-col" style="width:15%;">体温（℃）</td>
+          <td class="value-col" style="width:35%;">${escapeHtml(data.temperature || '—')}</td>
+          <td class="label-col" style="width:15%;">脉搏（次/分）</td>
+          <td class="value-col" style="width:35%;">${escapeHtml(data.pulse || '—')}</td>
         </tr>
         <tr>
           <td class="label-col">呼吸（次/分）</td>
@@ -885,7 +927,7 @@ export default function PreopVisitPage() {
     </table>
 
     <!-- 二、既往史与用药史 -->
-    <div class="section-title">既往史与用药史</div>
+    <div class="section-title">二、既往史与用药史</div>
     <table class="info-table">
       <tbody>
         <tr>
@@ -900,7 +942,7 @@ export default function PreopVisitPage() {
     </table>
 
     <!-- 三、麻醉前评估 -->
-    <div class="section-title">麻醉前评估</div>
+    <div class="section-title">三、麻醉前评估</div>
     <table class="info-table">
       <tbody>
         <tr>
@@ -910,7 +952,7 @@ export default function PreopVisitPage() {
     </table>
 
     <!-- 四、麻醉计划与注意事项 -->
-    <div class="section-title">麻醉计划与注意事项</div>
+    <div class="section-title">四、麻醉计划与注意事项</div>
     <table class="info-table">
       <tbody>
         <tr>
@@ -920,7 +962,7 @@ export default function PreopVisitPage() {
     </table>
 
     <!-- 五、术前准备 -->
-    <div class="section-title">术前准备</div>
+    <div class="section-title">五、术前准备</div>
     <table class="info-table">
       <tbody>
         <tr>
@@ -953,24 +995,32 @@ export default function PreopVisitPage() {
     <!-- 签名区：右下角 -->
     <div class="signature-block">
       <div class="signature-col">
-        <div class="signature-line-wrap">
+        <div class="signature-row">
           <span class="signature-label">访视医师签名：</span>
           <div class="signature-line-box">
-            ${data.anesthetist ? `<span class="signature-name">${data.anesthetist}</span>` : ''}
-            ${sigUrl ? `<img src="${sigUrl}" class="signature-img" alt="访视医师签名" onerror="this.style.display='none';var fb=this.nextElementSibling;if(fb){fb.style.display='inline';}" /><span class="sig-fallback" style="display:none;font-family:'KaiTi','楷体','STKaiti',serif;font-size:26px;color:#000;line-height:1.1;">${data.anesthetist || ''}</span>` : ''}
+            ${sigUrl ? `<img src="${sigUrl}" class="signature-img" alt="访视医师签名" onerror="this.style.display='none'" />` : ''}
           </div>
         </div>
-        <div class="signature-date-wrap">
-          <span class="signature-date-placeholder">访视医师签名：</span>
-          <div class="signature-date-inner">
-            <span class="signature-date-label">日　　期：</span>
-            <span class="signature-date-value">${data.date || ''}</span>
-          </div>
-        </div>
+        <div class="signature-date">日期：${data.date || ''}</div>
       </div>
     </div>
 
   </div>
+  <script>
+    (function() {
+      try {
+        var cn = document.getElementById('hospitalCn');
+        var en = document.getElementById('hospitalEn');
+        if (cn && en) {
+          var cnW = cn.offsetWidth;
+          var enW = en.offsetWidth;
+          if (cnW > 0 && enW > 0) {
+            en.style.transform = 'scaleX(' + (cnW / enW) + ')';
+          }
+        }
+      } catch(e) {}
+    })();
+  </script>
 </body></html>
 `;
   };
@@ -1050,7 +1100,7 @@ export default function PreopVisitPage() {
     }, 1000);
   };
 
-  // 查看模式打开（A4弹窗预览）
+  // 查看模式打开
   const handleOpenViewMode = (v: PreopVisit) => {
     setViewItem(v);
     setViewFormData({
@@ -1058,7 +1108,6 @@ export default function PreopVisitPage() {
       gender: v.gender,
       age: String(v.age),
       dept: v.dept,
-      ward: v.ward || '',
       bedNo: v.bedNo || '',
       patientNo: v.patientNo || '',
       surgeries: v.surgeries.length > 0 ? [...v.surgeries] : [''],
@@ -1067,7 +1116,6 @@ export default function PreopVisitPage() {
       asa: v.asa,
       risk: v.risk,
       date: v.date,
-      admissionDate: v.admissionDate || '',
       anesthetist: v.anesthetist,
       status: v.status,
       anesthesiaType: v.anesthesiaType || '全身麻醉',
@@ -1096,8 +1144,20 @@ export default function PreopVisitPage() {
       transfusionConsent: v.transfusionConsent || '',
       bmi: v.bmi || '',
     });
-    setShowViewA4Dialog(true);
+    setViewMode(true);
   };
+
+  useEffect(() => {
+    if (!viewMode) return;
+    const iframe = viewFullIframeRef.current;
+    if (!iframe || !viewItem) return;
+    const printData = buildVisitFromForm(viewFormData, viewItem.id);
+    const doc = iframe.contentDocument;
+    if (!doc) return;
+    doc.open();
+    doc.write(buildPrintHtml(printData));
+    doc.close();
+  }, [viewMode, viewItem, viewFormData]);
 
   const handleExport = () => {
     exportToCsv(
@@ -1749,8 +1809,8 @@ export default function PreopVisitPage() {
                         <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleOpenViewMode(v)} aria-label="查看">
                           <Eye size={14} className="text-blue-600" />
                         </Button>
-                        <Button variant="ghost" size="sm" className="h-7 text-xs text-amber-600" onClick={() => handleEdit(v)}>
-                          <Edit size={14} className="mr-1" /> 重新编辑
+                        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleEdit(v)} aria-label="编辑">
+                          <Edit size={14} className="text-amber-600" />
                         </Button>
                         {v.risk === 'high' && (
                           <Badge className="text-xs bg-red-50 text-red-600 border border-red-200">
@@ -1777,15 +1837,22 @@ export default function PreopVisitPage() {
             {/* 左侧A4实时预览 */}
             <div
               ref={containerRef}
-              className="a4-canvas flex-1 min-h-0"
+              className="overflow-auto p-4 flex items-start justify-center"
+              style={{ backgroundColor: '#f0f2f5' }}
             >
               <div
                 ref={previewRef}
-                className="a4-paper a4-preview-paper"
                 style={{
-                  padding: 0,
+                  width: '210mm',
+                  minHeight: '297mm',
+                  boxShadow: '0 2px 12px rgba(0, 0, 0, 0.08)',
+                  flexShrink: 0,
+                  background: '#fff',
+                  border: '1px solid #2563eb',
                   transformOrigin: 'top center',
+                  boxSizing: 'border-box',
                 }}
+                className="a4-preview-paper"
               >
                 <PreopVisitPrint
                   data={buildVisitFromForm(formData, '预览')}
@@ -1808,22 +1875,7 @@ export default function PreopVisitPage() {
       <Dialog open={showViewDialog} onOpenChange={setShowViewDialog}>
         <DialogContent className="max-w-[1400px] max-h-[92vh] p-0 overflow-hidden flex flex-col">
           <DialogHeader className="px-5 pt-4 pb-2 flex-shrink-0">
-            <div className="flex items-center justify-between">
-              <DialogTitle className="text-base font-medium">术前访视记录 - 编辑与预览</DialogTitle>
-              <Button
-                size="sm"
-                variant="outline"
-                className="h-7 text-xs"
-                onClick={() => {
-                  if (viewItem) {
-                    setShowViewDialog(false);
-                    setTimeout(() => handleEdit(viewItem), 50);
-                  }
-                }}
-              >
-                <Edit size={14} className="mr-1" /> 重新编辑
-              </Button>
-            </div>
+            <DialogTitle className="text-base font-medium">术前访视记录 - 编辑与预览</DialogTitle>
           </DialogHeader>
           {viewItem && (
             <div className="grid grid-cols-[1fr_380px] gap-0 flex-1 min-h-0">
@@ -2047,15 +2099,21 @@ export default function PreopVisitPage() {
               {/* 右侧A4实时预览 */}
               <div
                 ref={viewContainerRef}
-                className="a4-canvas flex-1 min-h-0 order-1"
+                className="overflow-auto p-4 flex items-start justify-center order-1"
+                style={{ backgroundColor: '#f1f5f9' }}
               >
                 <div
                   ref={viewPreviewRef}
                   id="preop-visit-print-area"
-                  className="a4-paper"
                   style={{
-                    padding: 0,
+                    width: '210mm',
+                    minHeight: '297mm',
+                    boxShadow: '0 2px 12px rgba(0, 0, 0, 0.08)',
+                    flexShrink: 0,
+                    background: '#fff',
+                    border: '1px solid #cbd5e1',
                     transformOrigin: 'center center',
+                    boxSizing: 'border-box',
                   }}
                 >
                   <PreopVisitPrint data={{ ...buildVisitFromForm(viewFormData, viewItem.id) }} />
@@ -2088,15 +2146,22 @@ export default function PreopVisitPage() {
             {/* 左侧A4实时预览 */}
             <div
               ref={containerRef}
-              className="a4-canvas flex-1 min-h-0"
+              className="overflow-auto p-4 flex items-start justify-center"
+              style={{ backgroundColor: '#f0f2f5' }}
             >
               <div
                 ref={previewRef}
-                className="a4-paper a4-preview-paper"
                 style={{
-                  padding: 0,
+                  width: '210mm',
+                  minHeight: '297mm',
+                  boxShadow: '0 2px 12px rgba(0, 0, 0, 0.08)',
+                  flexShrink: 0,
+                  background: '#fff',
+                  border: '1px solid #2563eb',
                   transformOrigin: 'top center',
+                  boxSizing: 'border-box',
                 }}
+                className="a4-preview-paper"
               >
                 <PreopVisitPrint
                   data={buildVisitFromForm(formData, editItem?.id || '预览')}
@@ -2134,30 +2199,58 @@ export default function PreopVisitPage() {
         defaultSystem="icd9cm3"
       />
 
-      {/* 查看模式 - A4 文档弹窗 */}
-      <A4DocumentDialog
-        open={showViewA4Dialog}
-        onOpenChange={(open) => {
-          setShowViewA4Dialog(open);
-          if (!open) setViewItem(null);
-        }}
-        title={`术前访视记录 - ${viewItem?.patient || ''}`}
-        paperPadding="0"
-        footerActions={
-          <>
-            <Button variant="outline" onClick={handleExportImage}>
-              <ImageIcon className="w-4 h-4 mr-1" /> 导出图片
-            </Button>
-            <Button onClick={handlePrint}>
-              <Printer className="w-4 h-4 mr-1" /> 打印
-            </Button>
-          </>
-        }
-      >
-        {viewItem && (
-          <PreopVisitPrint data={{ ...buildVisitFromForm(viewFormData, viewItem.id) }} />
-        )}
-      </A4DocumentDialog>
+      {/* 查看模式 - 全屏 A4 文档 */}
+      {viewMode && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/80 flex flex-col items-center p-6"
+          onClick={() => setViewMode(false)}
+        >
+          <div className="w-full max-w-4xl flex justify-between items-center mb-3 text-white">
+            <div className="text-base font-medium">术前访视记录 - {viewItem?.patient || ''}</div>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={(e) => { e.stopPropagation(); handleExportImage(); }}
+              >
+                <ImageIcon className="w-4 h-4 mr-1" /> 导出图片
+              </Button>
+              <Button
+                size="sm"
+                onClick={(e) => { e.stopPropagation(); handlePrint(); }}
+              >
+                <Printer className="w-4 h-4 mr-1" /> 打印
+              </Button>
+              <Button
+                variant="outline"
+                size="icon"
+                className="w-9 h-9 rounded-full bg-white/10 text-white border-white/30 hover:bg-white/20"
+                onClick={(e) => { e.stopPropagation(); setViewMode(false); }}
+                aria-label="关闭查看"
+              >
+                <X className="w-4 h-4" />
+              </Button>
+            </div>
+          </div>
+          <div
+            className="flex-1 w-full max-w-4xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <iframe
+              ref={viewFullIframeRef}
+              title="术前访视记录查看"
+              style={{
+                width: '100%',
+                height: '100%',
+                border: 'none',
+                borderRadius: '8px',
+                background: '#fff',
+                boxShadow: '0 8px 32px rgba(0,0,0,0.3)',
+              }}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

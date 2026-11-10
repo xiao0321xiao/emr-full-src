@@ -42,9 +42,9 @@ import type {
   UpdateExamResultRequest,
   HisInpatient,
 } from '@shared/api.interface';
+import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
 import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
-import PatientSearchBar from '@client/src/components/PatientSearchBar';
-import type { PatientInfo } from '@client/src/services/patient-service';
+import type { Patient } from '@client/src/data/patients';
 import type { Doctor } from '@client/src/data/doctors';
 import type { ExamItem } from '@client/src/data/exam-items';
 import { EXAM_ITEMS } from '@client/src/data/exam-items';
@@ -171,6 +171,32 @@ export default function ExamModulePage({
     return list;
   }, [allItems, activeTab, patientSearch]);
 
+  const patientOptions = useMemo<Patient[]>(() => {
+    const fromInpatients: Patient[] = inpatients.map((ip) => ({
+      id: ip.id,
+      patientNo: ip.inpatientNo || ip.id,
+      name: ip.patientName,
+      gender: (ip.gender as '男' | '女' | '其他') || '男',
+      age: ip.age ? Number(ip.age) : 0,
+      phone: '',
+      idCard: '',
+      address: '',
+      department: ip.currentDeptName || ip.admittingDeptName || '',
+      bedNo: ip.bedNo || '',
+      patientType: '住院',
+      diagnosis: ip.diagnosis || '',
+    }));
+    // 患者搜索结果（无种子数据，仅后端结果）
+    const seen = new Set<string>();
+    const result: Patient[] = [];
+    for (const p of fromInpatients) {
+      if (!seen.has(p.id)) {
+        seen.add(p.id);
+        result.push(p);
+      }
+    }
+    return result;
+  }, [inpatients]);
 
   const examItemsFiltered = useMemo(() => {
     const typeFilter: ExamItem['type'] = requestType === 'radiology' ? 'imaging' : 'lab';
@@ -199,28 +225,15 @@ export default function ExamModulePage({
     setCreateDialogOpen(true);
   };
 
-  const handlePatientSelect = (patient: PatientInfo) => {
+  const handlePatientChange = (patient: Patient) => {
     setCreateForm((prev) => ({
       ...prev,
       patientId: patient.id,
       patientName: patient.name,
-      department: patient.department || patient.clinicDept || prev.department,
+      department: patient.department || prev.department,
       bedNo: patient.bedNo || prev.bedNo,
     }));
   };
-
-  // 构造 PatientInfo 供 PatientSearchBar 回显
-  const createFormPatientInfo: PatientInfo | null = createForm.patientName
-    ? {
-        id: createForm.patientId || '',
-        name: createForm.patientName,
-        gender: '-',
-        age: '-',
-        type: createForm.patientId ? 'inpatient' : 'outpatient',
-        department: createForm.department,
-        bedNo: createForm.bedNo,
-      }
-    : null;
 
   const handleDoctorChange = (doctor: Doctor) => {
     setCreateForm((prev) => ({
@@ -786,11 +799,13 @@ export default function ExamModulePage({
           </DialogHeader>
           <div className="space-y-3">
             <div className="space-y-1.5">
-              <Label className="text-sm font-medium text-slate-700">患者信息</Label>
-              <PatientSearchBar
-                patient={createFormPatientInfo}
-                onSelect={handlePatientSelect}
+              <Label className="text-sm font-medium text-slate-700">患者姓名</Label>
+              <PatientSelect
+                value={createForm.patientId}
+                onChange={handlePatientChange}
+                items={patientOptions}
                 placeholder="搜索患者姓名/住院号"
+                allowCreate
               />
             </div>
             <div className="grid grid-cols-2 gap-3 items-start">

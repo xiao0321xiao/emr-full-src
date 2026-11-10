@@ -14,14 +14,14 @@ import {
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
-import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
 import { Label } from '@client/src/components/ui/label';
+import { Input } from '@client/src/components/ui/input';
 import {
   Select,
   SelectTrigger,
@@ -37,12 +37,9 @@ import {
   DialogFooter,
 } from '@client/src/components/ui/dialog';
 import { DoctorSelect, NurseSelect } from '@client/src/components/selectors';
-import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
 import type { Doctor } from '@client/src/data/doctors';
 import type { NurseItem } from '@client/src/components/selectors';
-import type { Patient } from '@client/src/data/patients';
 import { useIcuStorage } from './hooks/useIcuStorage';
-import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 
 interface ScoreRecord {
   id: string;
@@ -218,13 +215,7 @@ export default function IcuScoresPage() {
   const [evaluatorType, setEvaluatorType] = useState<'doctor' | 'nurse'>('doctor');
   const [evaluatorId, setEvaluatorId] = useState('');
   const [evaluatorName, setEvaluatorName] = useState('');
-  const [patientId, setPatientId] = useState('');
   const [patientName, setPatientName] = useState('');
-  const [patientNo, setPatientNo] = useState('');
-  const [patientInpatientNo, setPatientInpatientNo] = useState('');
-  const [patientOutpatientNo, setPatientOutpatientNo] = useState('');
-  const [patientGender, setPatientGender] = useState('');
-  const [patientAge, setPatientAge] = useState<string | number>('');
 
   // APACHE II state
   const [apacheState, setApacheState] = useState({
@@ -285,11 +276,11 @@ export default function IcuScoresPage() {
     s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
   const buildPrintHtml = (): string => {
-    const hName = hospitalName || HOSPITAL_CN_NAME;
-    const hEn = hospitalEnName || HOSPITAL_EN_NAME;
+    const hName = hospitalName || '奶龙国第一人民医院';
+    const hEn = hospitalEnName || "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
     const emblemUrl = typeof window !== 'undefined'
-      ? new URL(hospitalEmblem, window.location.href).href
-      : hospitalEmblem;
+      ? new URL(nailongEmblem, window.location.href).href
+      : nailongEmblem;
     const printDate = new Date().toLocaleString('zh-CN', { hour12: false });
     const dateStr = printDate.split(' ')[0];
 
@@ -370,16 +361,21 @@ export default function IcuScoresPage() {
 <html><head><meta charset="utf-8">
 <title>${escapeHtml(title)}</title>
 <style>
-  ${PRINT_HEADER_CSS}
   @page { size: A4 portrait; margin: 0; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 12px; line-height: 1.6; color: #1a202c; margin: 0; padding: 0; }
-  .a4-page { width: 210mm; min-height: 297mm; padding: 20mm; box-sizing: border-box; page-break-after: always; position: relative; background: #fff; }
+  .a4-page { width: 210mm; min-height: 297mm; padding: 15mm 12mm; box-sizing: border-box; page-break-after: always; position: relative; background: #fff; }
   .a4-page:last-child { page-break-after: auto; }
   table { page-break-inside: auto; }
   thead { display: table-header-group; }
   tr { page-break-inside: avoid; }
   .print-patient, .print-result, .print-sign-area { page-break-inside: avoid; }
-
+  .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 10px; margin-bottom: 16px; border-bottom: 2px solid #334155; }
+  .print-logo-wrap { display: flex; align-items: center; gap: 10px; }
+  .print-logo { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; }
+  .print-hospital-name { font-size: 20px; font-weight: bold; color: #1a365d; line-height: 1.2; }
+  .print-hospital-en { font-size: 9px; color: #64748b; letter-spacing: 0.1em; margin-top: 2px; font-family: Georgia, serif; }
+  .print-header-right { text-align: right; font-size: 11px; color: #475569; line-height: 1.8; }
+  .print-title { text-align: center; font-size: 20px; font-weight: bold; color: #1e293b; margin: 8px 0 16px 0; letter-spacing: 0.15em; }
   .print-patient { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 16px; margin-bottom: 16px; font-size: 12px; }
   .print-patient-item { display: flex; border-bottom: 1px solid #cbd5e1; padding: 4px 0; }
   .print-patient-label { color: #475569; flex-shrink: 0; }
@@ -404,13 +400,20 @@ export default function IcuScoresPage() {
   img { max-width: 100%; }
 </style></head><body>
   <div class="a4-page">
-  ${buildPrintHeaderHtml({
-    emblemUrl,
-    title: escapeHtml(title),
-    showDivider: true,
-    dividerWidth: '2px',
-    rightContentHtml: `<div>科室：重症医学科 (ICU)</div><div>打印时间：${printDate}</div>`,
-  })}
+  <div class="print-header">
+    <div class="print-logo-wrap">
+      <img src="${emblemUrl}" class="print-logo" alt="院徽" />
+      <div>
+        <div class="print-hospital-name">${escapeHtml(hName)}</div>
+        <div class="print-hospital-en">${escapeHtml(hEn)}</div>
+      </div>
+    </div>
+    <div class="print-header-right">
+      <div>科室：重症医学科 (ICU)</div>
+      <div>打印时间：${printDate}</div>
+    </div>
+  </div>
+  <h1 class="print-title">${escapeHtml(title)}</h1>
   <div class="print-patient">
     <div class="print-patient-item">
       <span class="print-patient-label">患者姓名：</span>
@@ -520,7 +523,7 @@ export default function IcuScoresPage() {
       return;
     }
     if (!patientName.trim()) {
-      toast.error('请选择患者');
+      toast.error('请输入患者姓名');
       return;
     }
     const now = new Date();
@@ -542,13 +545,7 @@ export default function IcuScoresPage() {
     };
     setRecords((prev) => [record, ...prev]);
     setShowCalcDialog(false);
-    setPatientId('');
     setPatientName('');
-    setPatientNo('');
-    setPatientInpatientNo('');
-    setPatientOutpatientNo('');
-    setPatientGender('');
-    setPatientAge('');
     setEvaluatorId('');
     setEvaluatorName('');
     toast.success('评分记录已保存');
@@ -718,21 +715,13 @@ export default function IcuScoresPage() {
           <div className="space-y-4">
             {/* 患者信息 */}
             <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1 col-span-2">
-                <Label className="text-xs">患者</Label>
-                <PatientSelect
-                  patientType="all"
-                  value={patientId}
-                  onChange={(p: Patient) => {
-                    setPatientId(p.id);
-                    setPatientName(p.name);
-                    setPatientNo(p.patientNo || '');
-                    setPatientInpatientNo(p.inpatientNo || '');
-                    setPatientOutpatientNo(p.outpatientNo || '');
-                    setPatientGender(p.gender || '');
-                    setPatientAge(p.age || '');
-                  }}
-                  placeholder="请搜索并选择患者"
+              <div className="space-y-1">
+                <Label className="text-xs">患者姓名</Label>
+                <Input
+                  className="h-8 text-sm"
+                  placeholder="请输入患者姓名"
+                  value={patientName}
+                  onChange={(e) => setPatientName(e.target.value)}
                 />
               </div>
               <div className="space-y-1">

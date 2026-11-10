@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useDoctors } from '@client/src/hooks/useDoctors';
 import {
   Popover,
@@ -7,81 +7,9 @@ import {
 } from '@client/src/components/ui/popover';
 import { Input } from '@client/src/components/ui/input';
 import { Search, PenLine, RotateCcw, X } from 'lucide-react';
-
+import { Image } from '@client/src/components/ui/image';
 import type { Doctor } from '@client/src/data/doctors';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
-import { Image } from '@client/src/components/ui/image';
-
-// ========== 签名展示组件（统一入口，带 onError 楷体姓名兜底） ==========
-export interface DoctorSignatureDisplayProps {
-  doctorName: string;
-  doctorId?: string;
-  /** 高度（px），默认 28 */
-  height?: number;
-  className?: string;
-  /** 兜底文字，默认 doctorName */
-  fallbackText?: string;
-}
-
-/**
- * 医生签名统一渲染组件
- * - 有签名图时渲染原生 img（保证 onError 可靠）
- * - 加载失败 / 无签名图时自动回退为楷体姓名
- * - 任何情况不会出现破图图标
- */
-export const DoctorSignatureDisplay: React.FC<DoctorSignatureDisplayProps> = ({
-  doctorName,
-  doctorId,
-  height = 28,
-  className = '',
-  fallbackText,
-}) => {
-  const sigUrl = getDoctorSignature(doctorName, doctorId);
-  const [imgError, setImgError] = useState(false);
-
-  // 切换医生时重置错误状态
-  useEffect(() => {
-    setImgError(false);
-  }, [sigUrl]);
-
-  const displayText = fallbackText ?? doctorName ?? '';
-
-  // 无 URL 或加载失败 → 楷体姓名兜底
-  if (!sigUrl || imgError) {
-    return (
-      <span
-        className={className}
-        style={{
-          fontFamily: "'Ma Shan Zheng','STKaiti','KaiTi','楷体',serif",
-          color: '#1a202c',
-          fontSize: `${height}px`,
-          lineHeight: 1,
-          display: 'inline-block',
-          verticalAlign: 'middle',
-        }}
-      >
-        {displayText}
-      </span>
-    );
-  }
-
-  return (
-    <Image
-      src={sigUrl}
-      alt={`${doctorName}签名`}
-      className={className}
-      style={{
-        height: `${height}px`,
-        width: 'auto',
-        objectFit: 'contain',
-        verticalAlign: 'middle',
-        display: 'inline-block',
-        background: 'transparent',
-      }}
-      onError={() => setImgError(true)}
-    />
-  );
-};
 
 export interface DoctorSignaturePerson {
   id: string;
@@ -114,104 +42,46 @@ interface DoctorSignatureProps {
   multiple?: boolean;
 }
 
+const FULL_WIDTH_SPACES = '\u3000\u3000\u3000\u3000\u3000';
+
 const SIGNATURE_SIZE_MAP = {
-  xs: { minWidth: '60px', minHeight: '22px', maxHeight: '22px' },
-  sm: { minWidth: '80px', minHeight: '28px', maxHeight: '28px' },
-  md: { minWidth: '120px', minHeight: '36px', maxHeight: '36px' },
-  lg: { minWidth: '160px', minHeight: '40px', maxHeight: '40px' },
+  xs: { minWidth: '60px', minHeight: '22px' },
+  sm: { minWidth: '80px', minHeight: '28px' },
+  md: { minWidth: '120px', minHeight: '36px' },
+  lg: { minWidth: '160px', minHeight: '44px' },
 } as const;
 
 // 签名显示内容（图片或文字签名）——完整显示，不截断
 const SignatureContent: React.FC<{
   name: string;
   withImage: boolean;
-  size: 'xs' | 'sm' | 'md' | 'lg';
-}> = ({ name, withImage, size }) => {
+}> = ({ name, withImage }) => {
   const url = withImage ? getDoctorSignature(name) : undefined;
-  const [imgError, setImgError] = useState(false);
-  const maxHeight = SIGNATURE_SIZE_MAP[size].maxHeight;
+  const containerRef = useRef<HTMLSpanElement>(null);
 
-  const handleError = useCallback(() => {
-    setImgError(true);
-  }, []);
-
-  // 有有效 URL 且未加载失败时，显示签名图（用原生 img 保证透明背景、onError 可靠）
-  if (url && !imgError) {
+  if (url) {
     return (
       <span
-        className="inline-flex items-center justify-center overflow-hidden"
-        style={{ minWidth: '40px', minHeight: maxHeight, width: 'auto', maxWidth: '100%' }}
+        ref={containerRef}
+        className="w-full h-full flex items-center justify-center overflow-hidden"
       >
         <Image
           src={url}
           alt={`${name}签名`}
-          onError={handleError}
-          style={{
-            maxHeight,
-            maxWidth: '100%',
-            width: 'auto',
-            height: 'auto',
-            objectFit: 'contain',
-            display: 'block',
-            background: 'transparent',
-            opacity: 0.85,
-          }}
+          className="w-full h-full object-contain opacity-85"
+          style={{ backgroundColor: 'transparent' }}
         />
       </span>
     );
   }
-  // 无签名图片或加载失败时，显示文字签名（楷体手写风格）
+  // 无签名图片时，显示文字签名（粗体 + 手写风格）
   return (
     <span
       className="font-bold text-slate-800 text-base"
-      style={{
-        fontFamily: '"Ma Shan Zheng", "KaiTi", "楷体", cursive',
-        lineHeight: 1,
-      }}
+      style={{ fontFamily: '"Ma Shan Zheng", "KaiTi", "楷体", cursive' }}
     >
       {name}
     </span>
-  );
-};
-
-// 极简签名图 + 楷体兜底（用于列表项等紧凑场景，加载失败时直接显示楷体姓名，无破图）
-const SigImgWithFallback: React.FC<{ url: string; name: string; height: number }> = ({
-  url,
-  name,
-  height,
-}) => {
-  const [error, setError] = useState(false);
-  useEffect(() => setError(false), [url]);
-  if (error) {
-    return (
-      <span
-        className="text-slate-600"
-        style={{
-          fontFamily: "'Ma Shan Zheng','STKaiti','KaiTi','楷体',serif",
-          fontSize: `${height}px`,
-          lineHeight: 1,
-        }}
-      >
-        {name}
-      </span>
-    );
-  }
-  return (
-    <Image
-      src={url}
-      alt={`${name}签名`}
-      onError={() => setError(true)}
-      style={{
-        maxWidth: '100%',
-        maxHeight: '100%',
-        width: 'auto',
-        height: 'auto',
-        objectFit: 'contain',
-        display: 'block',
-        background: 'transparent',
-        opacity: 0.85,
-      }}
-    />
   );
 };
 
@@ -284,7 +154,7 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
     }
   };
 
-  // 过滤医生列表（按姓名去重，同名只保留第一个，优先保留有签名的）
+  // 过滤医生列表
   const filteredDoctors = useMemo(() => {
     const kw = debouncedKeyword.toLowerCase();
     let results = doctors;
@@ -297,21 +167,8 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
         );
       });
     }
-    // 按姓名去重：同名只保留一个，优先保留有签名图片的
-    const seen = new Map<string, Doctor>();
-    for (const doc of results) {
-      const existing = seen.get(doc.name);
-      if (!existing) {
-        seen.set(doc.name, doc);
-      } else if (!existing.hasSignature && doc.hasSignature) {
-        // 已有条目无签名、新条目有签名 → 替换为有签名的
-        seen.set(doc.name, doc);
-      }
-      // 否则保留第一个
-    }
-    const deduped = Array.from(seen.values());
     // 最多渲染 100 条
-    return deduped.slice(0, 100);
+    return results.slice(0, 100);
   }, [doctors, debouncedKeyword]);
 
   const handleSelectDoctor = (doc: Doctor) => {
@@ -343,18 +200,18 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
       return <span className="text-slate-400 text-sm">—</span>;
     }
     return (
-      <div className="flex items-center gap-[10px] flex-wrap">
+      <div className="flex items-center gap-4 flex-wrap">
         {selectedNames.map((name, idx) => (
-          <div key={name + idx} className="flex items-center gap-[10px]">
+          <div key={name + idx} className="flex items-center gap-4">
             {idx > 0 && <span className="text-slate-400 text-xs">/</span>}
             <span className="text-sm text-slate-700 whitespace-nowrap flex-shrink-0">
               {name}
             </span>
             <span
-              className="inline-flex items-center justify-center overflow-hidden flex-shrink-0"
-              style={{ minWidth: sigMinWidth, minHeight: sigMinHeight, width: 'auto', maxWidth: '200px' }}
+              className="inline-flex items-center justify-center overflow-visible flex-shrink-0"
+              style={{ minWidth: sigMinWidth, minHeight: sigMinHeight, width: 'auto' }}
             >
-              <SignatureContent name={name} withImage={hasSignatureImg(name)} size={size} />
+              <SignatureContent name={name} withImage={hasSignatureImg(name)} />
             </span>
           </div>
         ))}
@@ -365,19 +222,19 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
   // 展示态：标签 + 签名内容（无下划线）
   const signatureDisplay = (
     <span
-      className={`text-sm text-slate-700 inline-flex items-center gap-[10px] ${
+      className={`text-sm text-slate-700 inline-flex items-center gap-4 ${
         editable ? 'cursor-pointer hover:text-blue-600' : ''
       } ${className}`}
     >
        {label}：
          <span
-          className="inline-flex items-center justify-center w-auto overflow-hidden"
-          style={{ minWidth: sigMinWidth, minHeight: sigMinHeight, maxWidth: '100%' }}
+          className="inline-flex items-center justify-center w-auto overflow-visible"
+          style={{ minWidth: sigMinWidth, minHeight: sigMinHeight }}
         >
           {multiple ? (
             <MultiSigDisplay />
           ) : showSignature ? (
-           <SignatureContent name={displayName} withImage={hasSignatureImg(displayName)} size={size} />
+           <SignatureContent name={displayName} withImage={hasSignatureImg(displayName)} />
          ) : (
            <span className="text-slate-400 text-sm">—</span>
          )}
@@ -393,17 +250,17 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
   // 登录绑定模式（按钮形态）：只能签当前用户，直接签名/撤销，不弹选择框
   if (buttonMode && isLoginBound) {
     return (
-      <div className={`inline-flex items-center gap-[10px] ${className}`}>
+      <div className={`inline-flex items-center gap-4 ${className}`}>
         {showSignature ? (
           <>
             <span className="text-sm text-slate-700 whitespace-nowrap flex-shrink-0">
               {displayName}
             </span>
             <span
-              className="inline-flex items-center justify-center w-auto overflow-hidden flex-shrink-0"
-              style={{ minWidth: sigMinWidth, minHeight: sigMinHeight, width: 'auto', maxWidth: '200px' }}
+              className="inline-flex items-center justify-center w-auto overflow-visible flex-shrink-0"
+              style={{ minWidth: sigMinWidth, minHeight: sigMinHeight, width: 'auto' }}
             >
-              <SignatureContent name={displayName} withImage={hasSignatureImg(displayName)} size={size} />
+              <SignatureContent name={displayName} withImage={hasSignatureImg(displayName)} />
             </span>
              <button
                type="button"
@@ -445,13 +302,13 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
               <span className="whitespace-nowrap flex-shrink-0">{displayName}</span>
             )}
             <span
-              className="inline-flex items-center justify-center w-auto overflow-hidden flex-shrink-0"
-              style={{ minWidth: sigMinWidth, minHeight: sigMinHeight, width: 'auto', maxWidth: '200px' }}
+              className="inline-flex items-center justify-center w-auto overflow-visible flex-shrink-0"
+              style={{ minWidth: sigMinWidth, minHeight: sigMinHeight, width: 'auto' }}
             >
               {multiple ? (
                 <MultiSigDisplay />
               ) : (
-                <SignatureContent name={displayName} withImage={hasSignatureImg(displayName)} size={size} />
+                <SignatureContent name={displayName} withImage={hasSignatureImg(displayName)} />
              )}
                </span>
              </button>
@@ -536,15 +393,13 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
                       </div>
                     </div>
                     {url ? (
-                      <div
-                        className="flex-shrink-0 flex items-center justify-center"
-                        style={{
-                          width: '72px',
-                          height: '28px',
-                          overflow: 'visible',
-                        }}
-                      >
-                        <SigImgWithFallback url={url} name={doc.name} height={20} />
+                      <div className="w-16 h-6 flex items-center justify-center flex-shrink-0 overflow-hidden">
+                        <Image
+                          src={url}
+                          alt={`${doc.name}签名`}
+                          className="w-full h-full object-contain opacity-80"
+                          style={{ backgroundColor: 'transparent' }}
+                        />
                       </div>
                     ) : (
                       <span className="text-[10px] text-slate-300 flex-shrink-0">
@@ -601,15 +456,15 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
       >
          {label}：
          <span className="whitespace-nowrap flex-shrink-0">{displayName || '—'}</span>
-          <span
-           className="inline-flex items-center justify-center w-auto overflow-hidden flex-shrink-0"
-           style={{ minWidth: sigMinWidth, minHeight: sigMinHeight, maxWidth: '200px' }}
+         <span
+           className="inline-flex items-center justify-center w-auto overflow-visible flex-shrink-0"
+           style={{ minWidth: sigMinWidth, minHeight: sigMinHeight }}
          >
           {showSignature ? (
-            <SignatureContent name={displayName} withImage={hasSignatureImg(displayName)} size={size} />
+            <SignatureContent name={displayName} withImage={hasSignatureImg(displayName)} />
           ) : (
             <span className="text-slate-400 text-sm">—</span>
-          )}
+           )}
          </span>
         {showSignature ? (
          <button
@@ -690,7 +545,12 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
                 </div>
                 {url ? (
                 <div className="w-16 h-6 flex items-center justify-center flex-shrink-0">
-                  <SigImgWithFallback url={url} name={doctor.name} height={18} />
+                  <Image
+                    src={url}
+                    alt={`${doctor.name}签名`}
+                    className="max-w-full max-h-full w-auto h-auto object-contain opacity-80"
+                    style={{ backgroundColor: 'transparent' }}
+                  />
                 </div>
                 ) : (
                   <span className="text-xs text-slate-300 flex-shrink-0">

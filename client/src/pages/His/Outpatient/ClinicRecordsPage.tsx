@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect, useMemo } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import {
    Search,
    ChevronLeft,
@@ -16,13 +16,7 @@ import {
    Square,
    Printer,
    Image as ImageIcon,
-   Stamp,
-   Edit3,
-   ChevronDown,
-   ChevronUp,
-   Layers,
-   Merge,
-  } from 'lucide-react';
+ } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
 import { toast } from 'sonner';
@@ -60,19 +54,13 @@ import { deleteHospitalCertificate } from '@client/src/api/his';
 import HospitalCertificatePrint from '@client/src/components/HospitalCertificatePrint';
 import { getAssessmentsByClinicRecordId } from '@client/src/api/index';
 import { useHisAuth } from '@client/src/contexts/HisAuthContext';
-import { hasDoctorSignature } from '@client/src/utils/doctor-signature';
-import { DoctorSignatureDisplay } from '@client/src/components/DoctorSignature';
-import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
-import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
-import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
+import { getDoctorSignature, hasDoctorSignature } from '@client/src/utils/doctor-signature';
+import { Image } from '@client/src/components/ui/image';
 import {
   getDiagnosisWithIcdDisplay,
-  getDiagnosisDisplay as getDiagnosisNameOnly,
   getAllRecords as getLocalClinicRecords,
   deleteRecord as deleteLocalClinicRecord,
   batchDeleteRecords as batchDeleteLocalClinicRecords,
-  saveRecord,
-  type ClinicRecord as LocalClinicRecord,
 } from '@client/src/data/clinic';
 import getDepartmentDisplayName from '@client/src/utils/department-map';
 import { getDrugDisplayName } from '@client/src/utils/drug-name-map';
@@ -83,15 +71,12 @@ import {
   getAssessmentScaleDisplayName,
   cleanPendingMarkers,
   normalizeAuxExamText,
-  encodeAuxExamCombosIntoText,
-  decodeAuxExamCombosFromText,
   type AuxExamCheckedItem,
   type ParsedAuxExamResult,
   TREATMENT_PLAN_TABS,
   type TreatmentPlanType,
   type TreatmentPlanItem,
 } from '@client/src/data/clinic';
-import { AUX_EXAM_COMBOS } from '@client/src/data/auxiliary-exam';
 import { SCALE_LIST_FOR_EXAM, SCALE_CATEGORIES } from '@client/src/data/scales';
 import { TREATMENT_ITEMS, type TreatmentItem } from '@client/src/data/treatment-items';
 
@@ -104,12 +89,7 @@ import {
 } from '@client/src/data/exam-items';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import SearchableSelect from '@client/src/components/SearchableSelect';
-import PatientSearchBar from '@client/src/components/PatientSearchBar';
-import type { PatientInfo } from '@client/src/services/patient-service';
-import { buildPrintHtml, printClinicRecord, exportClinicRecordImage, exportClinicRecordPdf } from '@client/src/utils/clinic-print';
-import '@client/src/components/a4-stacking.css';
-import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
-import ClinicRecordEditor from '@client/src/components/ClinicRecordEditor';
+import { buildPrintHtml } from '@client/src/utils/clinic-print';
 import {
   DoctorSelect,
   DiagnosisSelect,
@@ -128,7 +108,6 @@ import type {
 import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
 
 import { EXTRA_DEPARTMENTS } from '@client/src/data/departments-extra';
-import { Image } from '@client/src/components/ui/image';
 
 const PAGE_SIZE = 10;
 
@@ -319,7 +298,6 @@ const getDiagnosisDisplay = (record: ClinicRecord): string => {
 
 export default function ClinicRecordsPage() {
   const navigate = useNavigate();
-  const location = useLocation();
   const { isAuthenticated, loading: authLoading } = useHisAuth();
 
   const [records, setRecords] = useState<ClinicRecord[]>([]);
@@ -328,14 +306,11 @@ export default function ClinicRecordsPage() {
   const [loading, setLoading] = useState(false);
   const [keyword, setKeyword] = useState('');
   const [searchInput, setSearchInput] = useState('');
-  const [pagePatient, setPagePatient] = useState<PatientInfo | null>(null);
   const [department, setDepartment] = useState('');
 
   const [detailOpen, setDetailOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const [detailRecord, setDetailRecord] = useState<ClinicRecord | null>(null);
-  const [a4ViewOpen, setA4ViewOpen] = useState(false);
-  const [a4ViewType, setA4ViewType] = useState<'record' | 'cert'>('record');
    const [detailLoading, setDetailLoading] = useState(false);
   const [hospitalCerts, setHospitalCerts] = useState<import('@shared/api.interface').HospitalCertificate[]>([]);
   const [hospitalCertLoading, setHospitalCertLoading] = useState(false);
@@ -343,7 +318,6 @@ export default function ClinicRecordsPage() {
   const [deletingCert, setDeletingCert] = useState<import('@shared/api.interface').HospitalCertificate | null>(null);
   const [certDeleting, setCertDeleting] = useState(false);
   const [certViewOpen, setCertViewOpen] = useState(false);
-  const [certViewStamped, setCertViewStamped] = useState(false);
   const [viewingCert, setViewingCert] = useState<import('@shared/api.interface').HospitalCertificate | null>(null);
   const [certViewLoading, setCertViewLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -355,7 +329,8 @@ export default function ClinicRecordsPage() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [batchDeleteOpen, setBatchDeleteOpen] = useState(false);
   const [batchDeleting, setBatchDeleting] = useState(false);
-
+  const [viewMode, setViewMode] = useState(false);
+  const [viewingRecord, setViewingRecord] = useState<ClinicRecord | null>(null);
 
   const getCertAdmitStatus = (certId: string): 'admitted' | 'pending' => {
     try {
@@ -380,48 +355,12 @@ export default function ClinicRecordsPage() {
   const [examDialogCategory, setExamDialogCategory] = useState<string>('');
   const [examDialogKeyword, setExamDialogKeyword] = useState('');
   const [examDialogChecked, setExamDialogChecked] = useState<Set<string>>(new Set());
-  /** 弹窗中临时组合信息：comboId → { name, itemIds } */
-  const [examDialogCombos, setExamDialogCombos] = useState<Map<string, { name: string; itemIds: string[] }>>(new Map());
-  /** 合并为组合弹窗 */
-  const [mergeComboDialogOpen, setMergeComboDialogOpen] = useState(false);
-  const [mergeComboName, setMergeComboName] = useState('');
-  /** 结果录入区已展开的组合 */
-  const [expandedCombos, setExpandedCombos] = useState<Set<string>>(new Set());
   const [scaleDialogOpen, setScaleDialogOpen] = useState(false);
   const [scaleDialogCategory, setScaleDialogCategory] = useState<string>('all');
   const [scaleDialogKeyword, setScaleDialogKeyword] = useState('');
   const [scaleDialogChecked, setScaleDialogChecked] = useState<Set<string>>(new Set());
   const [detailAssessmentLoading, setDetailAssessmentLoading] = useState(false);
   const [signatureVisible, setSignatureVisible] = useState<Record<string, boolean>>({});
-  const [recordStamped, setRecordStamped] = useState(false);
-
-  // 盖章状态持久化：从 localStorage 读取
-  const loadStampStatus = (recordId: string): void => {
-    try {
-      const key = `clinic_stamp_status_${recordId}`;
-      const val = localStorage.getItem(key);
-      setRecordStamped(val === '1');
-    } catch {
-      setRecordStamped(false);
-    }
-  };
-
-  // 盖章状态持久化：写入 localStorage
-  const toggleStamp = (): void => {
-    if (!detailRecord) return;
-    const next = !recordStamped;
-    setRecordStamped(next);
-    try {
-      const key = `clinic_stamp_status_${detailRecord.id}`;
-      if (next) {
-        localStorage.setItem(key, '1');
-      } else {
-        localStorage.removeItem(key);
-      }
-    } catch (e: unknown) {
-      logger.error('保存盖章状态失败', e);
-    }
-  };
 
   // 治疗计划编辑 Tab
   const [treatmentPlanTab, setTreatmentPlanTab] = useState<TreatmentPlanType>('drug');
@@ -621,12 +560,6 @@ export default function ClinicRecordsPage() {
     return () => document.removeEventListener('visibilitychange', handleVisibility);
   }, [fetchRecords, isAuthenticated, authLoading]);
 
-  // 路由 key 变化时刷新列表：从 LEKE 编辑页返回列表时数据自动刷新
-  useEffect(() => {
-    if (authLoading || !isAuthenticated) return;
-    fetchRecords();
-  }, [location.key]);  // eslint-disable-line react-hooks/exhaustive-deps
-
   // 加载列表病历的测评结果
   useEffect(() => {
     if (records.length === 0) return;
@@ -659,12 +592,6 @@ export default function ClinicRecordsPage() {
   const handleSearch = () => {
     setKeyword(searchInput);
     setPage(1);
-  };
-
-  const handlePatientSelect = (patient: PatientInfo) => {
-    setPagePatient(patient);
-    setSearchInput(patient.name);
-    setKeyword(patient.name);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -817,6 +744,8 @@ export default function ClinicRecordsPage() {
   };
 
   const handleView = async (record: ClinicRecord) => {
+    setDetailOpen(true);
+    setEditing(false);
     setDetailRecord(record);
     setDetailLoading(true);
     setDetailAssessmentResults([]);
@@ -855,12 +784,30 @@ export default function ClinicRecordsPage() {
       } finally {
         setDetailAssessmentLoading(false);
       }
-      void loadHospitalCerts(full.id);
-      setA4ViewType('record');
-      setA4ViewOpen(true);
+      // 加载住院证列表
+      setHospitalCertLoading(true);
+      try {
+        const certResp = await listHospitalCertificates({
+          clinicRecordId: full.id,
+          page: 1,
+          pageSize: 50,
+        });
+        setHospitalCerts(certResp.items || []);
+      } catch {
+        setHospitalCerts([]);
+      } finally {
+        setHospitalCertLoading(false);
+      }
     } catch (err: unknown) {
-      logger.error('获取病历详情失败', err);
-      toast.error('获取病历详情失败');
+      logger.error('加载病历详情失败', err);
+      const status =
+        (err as { response?: { status?: number } })?.response?.status ?? 0;
+      if (status === 401) {
+        toast.error('登录已过期，请重新登录');
+        navigate('/his/login', { replace: true });
+        return;
+      }
+      toast.error('加载病历详情失败');
     } finally {
       setDetailLoading(false);
     }
@@ -897,7 +844,6 @@ export default function ClinicRecordsPage() {
       setEditScaleKeys(getMergedScaleKeys(full));
       initAuxExamState(full.auxiliaryExam || '');
       setEditing(true);
-      void loadHospitalCerts(full.id);
     } catch (err: unknown) {
       logger.error('加载病历详情失败', err);
       const status =
@@ -914,29 +860,6 @@ export default function ClinicRecordsPage() {
   };
 
   const handleEdit = () => {
-    if (!detailRecord) return;
-    setEditing(true);
-  };
-
-  const loadHospitalCerts = async (recordId: string): Promise<void> => {
-    setHospitalCertLoading(true);
-    try {
-      const res = await listHospitalCertificates({
-        clinicRecordId: recordId,
-        page: 1,
-        pageSize: 50,
-      });
-      setHospitalCerts(res.items || []);
-    } catch (e: unknown) {
-      logger.error('加载住院证列表失败', e);
-      setHospitalCerts([]);
-    } finally {
-      setHospitalCertLoading(false);
-    }
-  };
-
-  // 保留原弹窗内编辑模式（向后兼容，供调试或降级使用）
-  const handleEditInline = () => {
     if (!detailRecord) return;
     setEditing(true);
     setEditForm({
@@ -1184,8 +1107,6 @@ export default function ClinicRecordsPage() {
     const lines: string[] = [];
     for (const [key, item] of Object.entries(state.checked)) {
       if (!item.checked) continue;
-      // 组合中的项目不单独输出（由组合编码段统一输出）
-      if (item.comboId) continue;
       const info = getAuxExamItemInfo(key);
       if (item.result && item.result.trim()) {
         lines.push(`${info.itemName}：${item.result.trim()}`);
@@ -1196,15 +1117,7 @@ export default function ClinicRecordsPage() {
     if (state.other && state.other.trim()) {
       lines.push(`其他：${state.other.trim()}`);
     }
-    // 编码组合信息（附加到文本末尾，用特殊标记）
-    const nameMap = new Map<string, string>();
-    for (const [key, item] of Object.entries(state.checked)) {
-      if (!item.checked) continue;
-      const info = getAuxExamItemInfo(key);
-      nameMap.set(key, info.itemName);
-    }
-    const base = lines.join('\n');
-    return encodeAuxExamCombosIntoText(base, state, nameMap);
+    return lines.join('\n');
   };
 
   // 从 auxExamState 提取心理测评量表 key
@@ -1231,14 +1144,7 @@ export default function ClinicRecordsPage() {
 
     const nameToItem = examItemByNameMap;
 
-    // 先解码组合信息（清理文本中的组合段）
-    const nameToKey = new Map<string, string>();
-    for (const item of EXAM_ITEMS) {
-      nameToKey.set(item.name, `exam-${item.id}`);
-    }
-    const { cleanedText, combos } = decodeAuxExamCombosFromText(text, nameToKey);
-
-    const lines = cleanedText.split('\n');
+    const lines = text.split('\n');
     for (const rawLine of lines) {
       const line = rawLine.trim();
       if (!line) continue;
@@ -1292,68 +1198,7 @@ export default function ClinicRecordsPage() {
       }
     }
 
-    // 应用组合信息：给组合内项目设置 comboId / comboName / findings / conclusion
-    const comboConclusions: Record<string, string> = {};
-    const comboNamesMap: Record<string, string> = {};
-    for (const combo of combos) {
-      let hasAnyItem = false;
-      comboNamesMap[combo.id] = combo.name;
-      if (combo.comboConclusion) {
-        comboConclusions[combo.id] = combo.comboConclusion;
-      }
-      for (const itemKey of combo.itemKeys) {
-        // itemKey 可能是完整 key（如 exam-xxx）或名称
-        let fullKey = itemKey;
-        if (!itemKey.startsWith('exam-') && !itemKey.startsWith('custom-exam-') && !itemKey.startsWith('scale-')) {
-          // 按名称查
-          const matchedByName = nameToItem.get(itemKey);
-          if (matchedByName) {
-            fullKey = `exam-${matchedByName.id}`;
-          }
-        }
-        if (!result[fullKey]) {
-          // 如果项目不存在，补充创建（组合内的项目文本单独编码，不再普通行里输出）
-          result[fullKey] = {
-            checked: true,
-            result: '',
-            examSite: '',
-            clinicalPurpose: '',
-            clinicalDiagnosis: '',
-            comboId: combo.id,
-            comboName: combo.name,
-          };
-        } else {
-          result[fullKey] = {
-            ...result[fullKey],
-            comboId: combo.id,
-            comboName: combo.name,
-          };
-        }
-        // 回填 findings / conclusion
-        const findings = combo.findings[itemKey];
-        const conclusion = combo.conclusions[itemKey];
-        if (findings) result[fullKey].findings = findings;
-        if (conclusion) {
-          result[fullKey].conclusion = conclusion;
-          if (!result[fullKey].result) {
-            result[fullKey].result = conclusion;
-          }
-        }
-        hasAnyItem = true;
-      }
-      if (!hasAnyItem) {
-        delete comboConclusions[combo.id];
-        delete comboNamesMap[combo.id];
-      }
-    }
-
-    return {
-      checked: result,
-      customNames,
-      other,
-      comboConclusions: Object.keys(comboConclusions).length > 0 ? comboConclusions : undefined,
-      comboNames: Object.keys(comboNamesMap).length > 0 ? comboNamesMap : undefined,
-    };
+    return { checked: result, customNames, other };
   };
 
   // 初始化辅助检查状态（进入编辑时调用）
@@ -1470,24 +1315,6 @@ export default function ClinicRecordsPage() {
         treatmentPlan: newTreatmentPlan as ClinicTreatmentItem[],
       };
       await updateClinicRecord(detailRecord.id, saveData);
-      // 同步更新 localStorage（本地记录刷新后不丢失）
-      try {
-        const localRecords = getLocalClinicRecords();
-        const existsLocally = localRecords.some((r: LocalClinicRecord) => r.id === detailRecord.id);
-        if (existsLocally) {
-          // 合并保存数据到完整 record 后写回 localStorage
-          const merged = {
-            ...detailRecord,
-            ...saveData,
-            auxiliaryExamScales: decodeAuxExamScalesFromText(auxExamWithScales),
-            preliminaryDiagnoses: [],
-            updatedAt: Date.now(),
-          } as unknown as LocalClinicRecord;
-          saveRecord(merged);
-        }
-      } catch (localErr: unknown) {
-        logger.error('同步本地病历缓存失败', localErr);
-      }
       toast.success('保存成功');
       setEditing(false);
       // 刷新列表
@@ -1517,20 +1344,6 @@ export default function ClinicRecordsPage() {
     setDetailRecord(null);
     setEditing(false);
     setHospitalCerts([]);
-  };
-
-  const handleBackToList = () => {
-    setDetailOpen(false);
-    setDetailRecord(null);
-    setHospitalCerts([]);
-    setViewingCert(null);
-    setRecordStamped(false);
-    setCertViewStamped(false);
-    setA4ViewOpen(false);
-  };
-
-  const handleA4ViewClose = () => {
-    setA4ViewOpen(false);
   };
 
   // 删除住院证
@@ -1580,109 +1393,46 @@ export default function ClinicRecordsPage() {
     }
   };
 
-  // 构建住院证完整 HTML（打印 / 导出 / 查看同源）
-  const buildHospitalCertHtml = async (
-    cert: import('@shared/api.interface').HospitalCertificate,
-    options: { stamped?: boolean; showPrintScript?: boolean } = {},
-  ): Promise<string> => {
-    const HospitalCertificatePrint = (await import('@client/src/components/HospitalCertificatePrint')).default;
-    const { renderToStaticMarkup } = await import('react-dom/server');
-    const bodyHtml = renderToStaticMarkup(
-      <HospitalCertificatePrint data={cert} stamped={options.stamped ?? false} />,
-    );
-    const printScript = options.showPrintScript
-      ? `<script>(function(){function p(){try{window.focus();window.print();}catch(e){}}if(document.readyState==='complete'){setTimeout(p,150);}else{window.addEventListener('load',function(){setTimeout(p,150);});}})();<\/script>`
-      : '';
-    return `<!DOCTYPE html>
-<html>
-<head>
-<meta charset="UTF-8" />
-<title>住院证 - ${cert.registrationNo || ''}</title>
-<style>
-  @page { size: A4; margin: 20mm; }
-  * { box-sizing: border-box; }
-  html, body { margin: 0; padding: 0; }
-  body {
-    width: 210mm;
-    min-height: 297mm;
-    padding: 20mm;
-    font-family: "SimSun", "宋体", serif;
-    font-size: 15px;
-    line-height: 2;
-    color: #000;
-    background: #fff;
-  }
-  /* ===== 打印清理：隐藏装饰横线、花括号、图标、单选圆圈、徽章底色 ===== */
-  .input-underline,
-  .border-dashed,
-  [class*="divider"]:not(table *):not(table),
-  .brace-field-trigger > span:first-child,
-  .brace-field-trigger > span:last-child,
-  .field-placeholder::before,
-  .field-placeholder::after,
-  input::placeholder,
-  textarea::placeholder,
-  [class*="calendar-icon"],
-  [class*="chevron"]:not(button),
-  .select-arrow,
-  input[type="radio"],
-  .radio-circle,
-  .radio-group-item [role="radio"],
-  [class*="badge"]:not([class*="sign"]),
-  .section-edit-bar,
-  .field-toolbar,
-  .plus-icon,
-  .add-icon,
-  .lucide-plus {
-    display: none !important;
-  }
-  input, textarea, select {
-    border: none !important;
-    background: transparent !important;
-    outline: none !important;
-    -webkit-appearance: none !important;
-    appearance: none !important;
-  }
-  /* 保留：签名横线 */
-  .signature-line,
-  .sign-line,
-  .consent-sign-line {
-    border-bottom: 1px solid #000 !important;
-  }
-  /* 保留：表格框线 */
-  table, th, td {
-    border-color: #000 !important;
-  }
-  /* 徽章去背景去色但保留文字 */
-  [class*="badge"] {
-    background: transparent !important;
-    border: none !important;
-    color: #000 !important;
-  }
-  .bg-red-500, .bg-red-100, .bg-amber-100, .bg-teal-100, .bg-purple-100 {
-    background: transparent !important;
-  }
-  .text-red-600, .text-red-700, .text-amber-600, .text-teal-600, .text-purple-600 {
-    color: #000 !important;
-  }
-</style>
-</head>
-<body>
-${bodyHtml}
-${printScript}
-</body>
-</html>`;
-  };
-
   // 打印住院证
   const handlePrintHospitalCert = async (certId: string): Promise<void> => {
     try {
       const cert = await getHospitalCertificate(certId);
-      const html = await buildHospitalCertHtml(cert, { stamped: true, showPrintScript: true });
+      const HospitalCertificatePrint = (await import('@client/src/components/HospitalCertificatePrint')).default;
+      const { renderToStaticMarkup } = await import('react-dom/server');
+      const html = renderToStaticMarkup(
+        <html>
+          <head>
+            <meta charSet="UTF-8" />
+            <title>住院证 - {cert.registrationNo}</title>
+            <style>{`
+              @page { size: A4; margin: 0; }
+              body { margin: 0; padding: 0; }
+              * { box-sizing: border-box; }
+            `}</style>
+          </head>
+          <body>
+            <HospitalCertificatePrint data={cert} />
+          </body>
+        </html>
+      );
       const printWin = window.open('', '_blank', 'width=900,height=700');
       if (printWin) {
+        const autoPrintScript = `
+          <script>
+          (function() {
+            function doPrint() {
+              try { window.focus(); window.print(); } catch(e) {}
+            }
+            if (document.readyState === 'complete') {
+              setTimeout(doPrint, 150);
+            } else {
+              window.addEventListener('load', function() { setTimeout(doPrint, 150); });
+            }
+          })();
+          <\/script>`;
+        const fullHtml = `<!DOCTYPE html>${html}`.replace('</body>', `${autoPrintScript}</body>`);
         printWin.document.open();
-        printWin.document.write(html);
+        printWin.document.write(fullHtml);
         printWin.document.close();
       } else {
         toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
@@ -1693,73 +1443,104 @@ ${printScript}
     }
   };
 
-  // 打印门诊病历（门（急）诊病历标题）
+  // 打印门诊病历
   const handlePrintClinicRecord = (record: ClinicRecord): void => {
     try {
-      printClinicRecord(record as unknown as Parameters<typeof printClinicRecord>[0], detailAssessmentResults, signatureVisible);
+      const html = buildPrintHtml(
+        record,
+        assessmentResultsMap[record.id] || [],
+        signatureVisible,
+      );
+      const printWin = window.open('', '_blank', 'width=900,height=1200');
+      if (!printWin) {
+        toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
+        return;
+      }
+      printWin.document.open();
+      printWin.document.write(html);
+      printWin.document.close();
     } catch (err: unknown) {
       logger.error('打印病历失败', err);
       toast.error('打印失败');
     }
   };
 
-  // 导出病历图片（门（急）诊病历版式）
+  // 导出病历图片
   const handleExportImage = async (record: ClinicRecord): Promise<void> => {
     try {
-      await exportClinicRecordImage(record as unknown as Parameters<typeof exportClinicRecordImage>[0], detailAssessmentResults, signatureVisible);
-      toast.success('导出图片成功');
+      const html = buildPrintHtml(
+        record,
+        assessmentResultsMap[record.id] || [],
+        signatureVisible,
+      );
+      const iframe = document.createElement('iframe');
+      iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
+      document.body.appendChild(iframe);
+
+      const doc = iframe.contentDocument;
+      if (!doc) {
+        document.body.removeChild(iframe);
+        toast.error('导出图片失败');
+        return;
+      }
+      doc.open();
+      doc.write(html);
+      doc.close();
+
+      const doExport = () => {
+        if (!iframe.contentDocument || !iframe.contentDocument.body) return;
+        const body = iframe.contentDocument.body;
+        import('@client/src/utils/export-a4-image')
+          .then(({ exportA4PagedImages }) => {
+            return exportA4PagedImages(body, { fileName: '门诊病历记录' });
+          })
+          .then(() => {
+            document.body.removeChild(iframe);
+            toast.success('导出图片成功');
+          })
+          .catch(() => {
+            document.body.removeChild(iframe);
+            toast.error('导出图片失败');
+          });
+      };
+
+      iframe.onload = () => {
+        setTimeout(doExport, 300);
+      };
+      setTimeout(() => {
+        if (iframe.contentDocument?.body && iframe.parentNode) doExport();
+      }, 1500);
     } catch (err: unknown) {
       logger.error('导出病历图片失败', err);
       toast.error('导出图片失败');
     }
   };
 
-  // 导出病历PDF（门（急）诊病历版式）
-  const handleExportPdf = async (record: ClinicRecord): Promise<void> => {
-    try {
-      await exportClinicRecordPdf(record as unknown as Parameters<typeof exportClinicRecordPdf>[0], detailAssessmentResults, signatureVisible);
-    } catch (err: unknown) {
-      logger.error('导出病历PDF失败', err);
-    }
+  // 查看门诊病历 A4 文档
+  const handleViewClinicRecord = (record: ClinicRecord): void => {
+    setViewingRecord(record);
+    setViewMode(true);
   };
 
   // 导出住院证图片
   const handleExportHospitalCert = async (certId: string): Promise<void> => {
     try {
       const cert = await getHospitalCertificate(certId);
-      const html = await buildHospitalCertHtml(cert, { stamped: true });
-      const iframe = document.createElement('iframe');
-      iframe.style.cssText =
-        'position:fixed;left:-9999px;top:0;width:794px;height:0;opacity:0;pointer-events:none;';
-      iframe.title = '导出-住院证';
-      document.body.appendChild(iframe);
-
-      const doc = iframe.contentDocument;
-      if (!doc) throw new Error('无法创建导出容器');
-      doc.open();
-      doc.write(html);
-      doc.close();
-
-      const doExport = async () => {
-        try {
-          const { exportA4PagedImages } = await import('@client/src/utils/export-a4-image');
-          const body = iframe.contentDocument?.body;
-          if (!body) throw new Error('导出内容未加载');
-          body.style.height = 'auto';
-          await exportA4PagedImages(body, { fileName: `住院证-${cert.patientName || ''}` });
-          toast.success('导出图片成功');
-        } catch (e) {
-          logger.error('导出住院证图片失败', e);
-          toast.error('导出图片失败');
-        } finally {
-          if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
-        }
-      };
-
-      setTimeout(() => {
-        if (iframe.contentDocument?.body && iframe.parentNode) doExport();
-      }, 1500);
-    } catch (err: unknown) {
+      const HospitalCertificatePrint = (await import('@client/src/components/HospitalCertificatePrint')).default;
+      const { renderToStaticMarkup } = await import('react-dom/server');
+      const html = renderToStaticMarkup(<HospitalCertificatePrint data={cert} embedded />);
+      const container = document.createElement('div');
+      container.setAttribute('data-no-export-padding', '');
+      container.style.cssText = 'position:absolute;left:-9999px;top:0;width:210mm;padding:18mm 20mm;box-sizing:border-box;background:#fff;';
+      container.innerHTML = html;
+      document.body.appendChild(container);
+      try {
+        const { exportA4PagedImages } = await import('@client/src/utils/export-a4-image');
+        await exportA4PagedImages(container, { fileName: '住院证' });
+      } finally {
+        if (container.parentNode) container.parentNode.removeChild(container);
+      }
+    } catch (err) {
       logger.error('导出住院证图片失败', err);
       toast.error('导出图片失败');
     }
@@ -1767,34 +1548,18 @@ ${printScript}
 
   const handleViewHospitalCert = async (certId: string): Promise<void> => {
     setCertViewLoading(true);
+    setCertViewOpen(true);
     try {
       const cert = await getHospitalCertificate(certId);
       setViewingCert(cert);
-      setA4ViewType('cert');
-      setA4ViewOpen(true);
     } catch (err) {
       logger.error('获取住院证详情失败', err);
       toast.error('获取住院证详情失败');
+      setCertViewOpen(false);
     } finally {
       setCertViewLoading(false);
     }
   };
-
-  const handleViewCertFromList = async (record: ClinicRecord): Promise<void> => {
-    try {
-      const res = await listHospitalCertificates({ clinicRecordId: record.id, page: 1, pageSize: 1 });
-      if (res.items && res.items.length > 0) {
-        await handleViewHospitalCert(res.items[0].id);
-      } else {
-        toast.info('该病历暂无住院证记录');
-      }
-    } catch (err) {
-      logger.error('查询住院证失败', err);
-      toast.error('查询住院证失败');
-    }
-  };
-
-
 
   const renderField = (label: string, value: string) => (
     <div className="space-y-1">
@@ -2091,13 +1856,12 @@ ${printScript}
   };
 
   return (
-    <>
     <div className="space-y-4">
        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
          <div>
-           <h1 className="text-xl md:text-2xl font-bold text-slate-800">模拟门诊病历</h1>
+           <h1 className="text-xl md:text-2xl font-bold text-slate-800">LEKE门诊病历</h1>
            <p className="text-sm text-slate-500 mt-1">
-             查看和管理所有模拟门诊系统的病历记录
+             查看和管理所有LEKE门诊系统的病历记录
            </p>
          </div>
          <Button
@@ -2110,15 +1874,6 @@ ${printScript}
            批量删除（{selectedIds.size}条）
          </Button>
        </div>
-
-       {/* 患者搜索栏 */}
-       <Card className="overflow-hidden">
-         <PatientSearchBar
-           patient={pagePatient}
-           onSelect={handlePatientSelect}
-           placeholder="选择患者后自动筛选其门诊病历记录"
-         />
-       </Card>
 
        {/* 筛选栏 */}
        <Card>
@@ -2260,7 +2015,7 @@ ${printScript}
                       <td className="px-4 py-3 text-slate-600">
                         {formatDate(record.visitDate)}
                       </td>
-                      <td className="px-4 py-3 text-slate-600 max-w-[240px] whitespace-normal break-words">
+                      <td className="px-4 py-3 text-slate-600 max-w-[180px] truncate">
                          {getDiagnosisDisplay(record)}
                          {assessmentResultsMap[record.id]?.length > 0 && (
                            <div className="mt-1">
@@ -2315,23 +2070,26 @@ ${printScript}
                              <Eye className="w-4 h-4 mr-1" />
                              查看
                            </Button>
-                           <Button
-                             variant="ghost"
-                             size="sm"
-                             onClick={() => void handleViewCertFromList(record)}
-                             className="h-7 px-2 text-purple-600 hover:text-purple-700"
-                           >
-                             <FileText className="w-4 h-4 mr-1" />
-                             住院证
-                           </Button>
                             <Button
                               variant="ghost"
                               size="sm"
-                              onClick={() => handleViewAndEdit(record)}
+                              onClick={() => {
+                                handleView(record);
+                                setEditing(true);
+                              }}
                               className="h-7 px-2 text-amber-600 hover:text-amber-700"
                             >
                               <Pencil className="w-4 h-4 mr-1" />
                               编辑
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleViewClinicRecord(record)}
+                              className="h-7 px-2 text-cyan-600 hover:text-cyan-700"
+                            >
+                              <FileText className="w-4 h-4 mr-1" />
+                              查看文档
                             </Button>
                             <Button
                               variant="ghost"
@@ -2399,15 +2157,14 @@ ${printScript}
           )}
         </CardContent>
       </Card>
-    </div>
 
-      {/* 详情/编辑弹窗（仅编辑模式使用，查看模式已改为 A4 弹窗） */}
+      {/* 详情/编辑弹窗 */}
       <Dialog open={detailOpen} onOpenChange={setDetailOpen}>
-        <DialogContent className={`${editing ? 'sm:max-w-4xl max-h-[90vh]' : 'max-w-[880px] max-h-[92vh] p-0'} overflow-hidden flex flex-col`}>
-          <DialogHeader className={`flex-shrink-0 ${editing ? '' : 'px-5 pt-4 pb-3 border-b border-slate-200'}`}>
+        <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
+          <DialogHeader className="flex-shrink-0">
              <div className="flex items-center gap-3 pr-8">
-               <DialogTitle className={editing ? 'text-lg' : 'text-base font-medium'}>
-                 {editing ? '编辑病历' : '模拟门诊病历 - 查看'}
+               <DialogTitle className="text-lg">
+                 {editing ? '编辑病历' : '病历详情'}
                </DialogTitle>
                {!editing && detailRecord && (
                  <Button variant="outline" size="sm" onClick={handleEdit}>
@@ -2423,7 +2180,7 @@ ${printScript}
             )}
           </DialogHeader>
 
-          <div className={`flex-1 overflow-y-auto ${editing ? '-mx-6 px-6' : 'p-6 min-h-0'}`} style={!editing ? { backgroundColor: '#f1f5f9' } : undefined}>
+          <div className="flex-1 overflow-y-auto -mx-6 px-6">
             {detailLoading ? (
               <div className="flex items-center justify-center py-20 text-slate-400">
                 <Loader2 className="w-6 h-6 animate-spin mr-2" />
@@ -2435,188 +2192,23 @@ ${printScript}
                 病历不存在
               </div>
             ) : (
-              <div className={editing ? 'space-y-5 pb-4' : ''} style={!editing ? {
-                width: '100%',
-                padding: '0',
-                margin: '0 auto',
-                background: 'transparent',
-              } : undefined}>
-                {editing ? (
-                  <>
-                    {/* 病历表头（仅查看模式显示） */}
-                    {!editing && (
-                  <div className="text-center mb-4 pb-3 border-b-2 border-gray-800">
-                    <div className="flex items-center justify-center gap-3 mb-1">
-                      <Image
-                        src={hospitalEmblem}
-                        alt="医院院徽"
-                        style={{
-                          height: '56px',
-                          width: '56px',
-                          borderRadius: '50%',
-                          objectFit: 'cover',
-                          backgroundColor: 'transparent',
-                        }}
-                      />
-                      <div style={{ width: 260 }}>
-                        <div
-                          style={{
-                            fontSize: '22pt',
-                            fontWeight: 'bold',
-                            fontFamily: 'SimHei, 黑体, sans-serif',
-                            color: '#000',
-                            lineHeight: 1.2,
-                            letterSpacing: '2px',
-                            textAlign: 'justify',
-                            textAlignLast: 'justify',
-                            textJustify: 'inter-character',
-                            width: '100%',
-                            whiteSpace: 'nowrap',
-                          }}
-                        >
-                          {HOSPITAL_CN_NAME}
-                        </div>
-                        <div
-                          style={{
-                            fontSize: '10pt',
-                            color: '#000',
-                            letterSpacing: '0.04em',
-                            fontFamily: 'Palatino, Palatino Linotype, Georgia, serif',
-                            fontStyle: 'italic',
-                            marginTop: '3px',
-                            lineHeight: 1.2,
-                            textAlign: 'justify',
-                            textAlignLast: 'justify',
-                            width: '100%',
-                            whiteSpace: 'nowrap',
-                          }}
-                        >
-                           {HOSPITAL_EN_NAME}
-                        </div>
-                      </div>
-                    </div>
-                    <div
-                      style={{
-                        textAlign: 'center',
-                        fontSize: '16pt',
-                        fontWeight: 'bold',
-                        letterSpacing: '0.3em',
-                        color: '#000',
-                        marginTop: '6px',
-                      }}
-                    >
-                      门（急）诊病历
-                    </div>
-                  </div>
-                )}
+              <div className="space-y-5 pb-4">
                 {/* 基本信息 */}
-                <div className={editing ? 'border-b border-slate-200 pb-4' : 'pb-2 mb-2 border-b border-gray-300'}>
-                  <h3 className={editing ? 'font-semibold text-slate-700 mb-3 text-sm' : 'font-semibold text-gray-800 mb-2 text-base hidden'}>
+                <div className="border-b border-slate-200 pb-4">
+                  <h3 className="font-semibold text-slate-700 mb-3 text-sm">
                     基本信息
                   </h3>
-                  {editing ? (
-                    <div className="space-y-3">
-                      {/* 第一行：姓名 / 性别 / 年龄 / 科室 */}
-                      <div className="flex items-center gap-0">
-                        {[
-                          { label: '患者姓名：', key: 'patientName' as const, value: editForm.patientName || '' },
-                          { label: '性别：', key: 'gender' as const, value: editForm.gender || '' },
-                          { label: '年龄：', key: 'age' as const, value: editForm.age || '' },
-                          { label: '科室：', key: 'department' as const, value: editForm.department || '' },
-                        ].map((item) => (
-                          <div key={item.key} className="flex items-center flex-1 min-w-0">
-                            <Label
-                              htmlFor={`edit-${item.key}`}
-                              style={{
-                                display: 'inline-block',
-                                width: '5em',
-                                textAlign: 'justify',
-                                textAlignLast: 'justify',
-                                textJustify: 'inter-character',
-                                whiteSpace: 'nowrap',
-                                flexShrink: 0,
-                                color: 'hsl(var(--muted-foreground))',
-                                fontSize: '12px',
-                              }}
-                            >
-                              {item.label}
-                            </Label>
-                            <Input
-                              id={`edit-${item.key}`}
-                              value={item.value || ''}
-                              onChange={(e) => setEditForm((prev) => ({ ...prev, [item.key]: e.target.value }))}
-                              className="text-sm flex-1 min-w-0"
-                            />
-                          </div>
-                        ))}
-                      </div>
-                      {/* 第二行：联系电话 / 就诊日期 / 医生 */}
-                      <div className="flex items-center gap-0">
-                        <div className="flex items-center flex-1 min-w-0">
-                          <Label
-                            htmlFor="edit-phone"
-                            style={{
-                              display: 'inline-block',
-                              width: '5em',
-                              textAlign: 'justify',
-                              textAlignLast: 'justify',
-                              textJustify: 'inter-character',
-                              whiteSpace: 'nowrap',
-                              flexShrink: 0,
-                              color: 'hsl(var(--muted-foreground))',
-                              fontSize: '12px',
-                            }}
-                          >
-                            联系电话：
-                          </Label>
-                          <Input
-                            id="edit-phone"
-                            value={editForm.phone || ''}
-                            onChange={(e) => setEditForm((prev) => ({ ...prev, phone: e.target.value }))}
-                            className="text-sm flex-1 min-w-0"
-                          />
-                        </div>
-                        <div className="flex items-center flex-1 min-w-0">
-                          <Label
-                            htmlFor="edit-visitDate"
-                            style={{
-                              display: 'inline-block',
-                              width: '5em',
-                              textAlign: 'justify',
-                              textAlignLast: 'justify',
-                              textJustify: 'inter-character',
-                              whiteSpace: 'nowrap',
-                              flexShrink: 0,
-                              color: 'hsl(var(--muted-foreground))',
-                              fontSize: '12px',
-                            }}
-                          >
-                            就诊日期：
-                          </Label>
-                          <Input
-                            id="edit-visitDate"
-                            value={editForm.visitDate || ''}
-                            onChange={(e) => setEditForm((prev) => ({ ...prev, visitDate: e.target.value }))}
-                            className="text-sm flex-1 min-w-0"
-                          />
-                        </div>
-                        <div className="flex items-center flex-[2] min-w-0">
-                          <Label
-                            style={{
-                              display: 'inline-block',
-                              width: '5em',
-                              textAlign: 'justify',
-                              textAlignLast: 'justify',
-                              textJustify: 'inter-character',
-                              whiteSpace: 'nowrap',
-                              flexShrink: 0,
-                              color: 'hsl(var(--muted-foreground))',
-                              fontSize: '12px',
-                            }}
-                          >
-                            医　　生：
-                          </Label>
-                          <div className="flex-1 min-w-0">
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-x-4 gap-y-3">
+                    {editing ? (
+                      <>
+                        {renderEditField('患者姓名', 'patientName', editForm.patientName || '')}
+                        {renderEditField('性别', 'gender', editForm.gender || '')}
+                        {renderEditField('年龄', 'age', editForm.age || '')}
+                        {renderEditField('联系电话', 'phone', editForm.phone || '')}
+                        {renderEditField('科室', 'department', editForm.department || '')}
+                        {renderEditField('就诊日期', 'visitDate', editForm.visitDate || '')}
+                         <div className="space-y-1.5 col-span-1">
+                           <Label className="text-xs text-slate-500">医生（MDT多学科会诊）</Label>
                             <DoctorSelect
                               value=""
                               multiValue={(editForm.doctorName || '').split(/[,，、]/).filter(Boolean)}
@@ -2629,18 +2221,16 @@ ${printScript}
                               placeholder="选择医师（可多选）"
                               multiple
                             />
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="grid grid-cols-2 md:grid-cols-3 gap-x-4 gap-y-3">
-                       {renderField('患者姓名', detailRecord.patientName)}
-                       {renderField('性别', detailRecord.gender)}
-                       {renderField('年龄', detailRecord.age)}
-                       {renderField('联系电话', detailRecord.phone)}
-                       {renderField('科室', getDepartmentDisplayName(detailRecord.department))}
-                       {renderField('就诊日期', formatDate(detailRecord.visitDate))}
+                         </div>
+                       </>
+                     ) : (
+                       <>
+                         {renderField('患者姓名', detailRecord.patientName)}
+                         {renderField('性别', detailRecord.gender)}
+                         {renderField('年龄', detailRecord.age)}
+                         {renderField('联系电话', detailRecord.phone)}
+                         {renderField('科室', getDepartmentDisplayName(detailRecord.department))}
+                         {renderField('就诊日期', formatDate(detailRecord.visitDate))}
                          {renderField('医生', (() => {
                            const names = detailRecord.doctorName
                              ? detailRecord.doctorName.split(/[,，、]/).filter(Boolean)
@@ -2649,8 +2239,9 @@ ${printScript}
                              ? names.join('、')
                              : '未设置';
                          })())}
-                    </div>
-                  )}
+                      </>
+                    )}
+                  </div>
                 </div>
 
                 {/* 主诉 */}
@@ -2700,263 +2291,117 @@ ${printScript}
                   </h3>
                   {editing ? (
                     <div className="space-y-3">
-                      {/* 已选项目（组合 + 单项） */}
-                      {(() => {
-                        const checkedEntries = Object.entries(auxExamState?.checked || {})
-                          .filter(([, item]) => item.checked);
-                        if (checkedEntries.length === 0) {
-                          return (
-                            <div className="border border-slate-200 rounded-lg px-3 py-6 text-center text-sm text-slate-400">
-                              暂无检查项目，点击下方按钮添加
-                            </div>
-                          );
-                        }
-                        // 按 comboId 分组
-                        const comboGroups = new Map<string, Array<{ key: string; item: AuxExamCheckedItem }>>();
-                        const soloItems: Array<{ key: string; item: AuxExamCheckedItem }> = [];
-                        for (const [key, item] of checkedEntries) {
-                          if (item.comboId) {
-                            if (!comboGroups.has(item.comboId)) comboGroups.set(item.comboId, []);
-                            comboGroups.get(item.comboId)!.push({ key, item });
-                          } else {
-                            soloItems.push({ key, item });
-                          }
-                        }
-
-                        const updateItemField = (k: string, field: keyof AuxExamCheckedItem, val: string) => {
-                          setAuxExamState((prev) => {
-                            if (!prev) return prev;
-                            return {
-                              ...prev,
-                              checked: {
-                                ...prev.checked,
-                                [k]: { ...prev.checked[k], [field]: val },
-                              },
-                            };
-                          });
-                        };
-
-                        const removeItem = (k: string) => {
-                          setAuxExamState((prev) => {
-                            if (!prev) return prev;
-                            const next = { ...prev, checked: { ...prev.checked } };
-                            delete next.checked[k];
-                            return next;
-                          });
-                        };
-
-                        return (
-                          <div className="space-y-3">
-                            {/* 组合卡片 */}
-                            {Array.from(comboGroups.entries()).map(([comboId, items]) => {
-                              const comboName = items[0].item.comboName
-                                || auxExamState?.comboNames?.[comboId]
-                                || '组合检查';
-                              const expanded = expandedCombos.has(comboId);
-                              const conclusion = auxExamState?.comboConclusions?.[comboId] || '';
-                              return (
-                                <Card key={comboId} className="border-slate-200 shadow-none overflow-hidden">
+                      {/* 已选项目表格 */}
+                      <div className="border border-slate-200 rounded-lg overflow-hidden">
+                        <div className="flex items-center bg-slate-50 border-b border-slate-200 text-xs font-medium text-slate-500">
+                          <div className="w-24 px-3 py-2 flex-shrink-0">类型</div>
+                          <div className="flex-1 px-3 py-2 min-w-0">项目名称</div>
+                          <div className="w-48 px-3 py-2 flex-shrink-0">结果</div>
+                          <div className="w-16 px-3 py-2 text-center flex-shrink-0">操作</div>
+                        </div>
+                        {!auxExamState || Object.keys(auxExamState.checked).filter((k) => auxExamState.checked[k].checked).length === 0 ? (
+                          <div className="px-3 py-6 text-center text-sm text-slate-400">
+                            暂无检查项目，点击下方按钮添加
+                          </div>
+                        ) : (
+                          <div className="max-h-64 overflow-y-auto">
+                            {Object.entries(auxExamState.checked)
+                              .filter(([, item]) => item.checked)
+                              .map(([key, item]) => {
+                                const info = getAuxExamItemInfo(key);
+                                const resultOptions = info.presetResults.map((r: string) => ({
+                                  value: r,
+                                  label: r || '待查',
+                                }));
+                                return (
                                   <div
-                                    className="flex items-center justify-between px-3 py-2 bg-blue-50/60 border-b border-blue-100 cursor-pointer"
-                                    onClick={() => {
-                                      setExpandedCombos((prev) => {
-                                        const next = new Set(prev);
-                                        if (next.has(comboId)) next.delete(comboId);
-                                        else next.add(comboId);
-                                        return next;
-                                      });
-                                    }}
-                                    role="button"
-                                    tabIndex={0}
-                                    onKeyDown={(e) => {
-                                      if (e.key === 'Enter' || e.key === ' ') {
-                                        e.preventDefault();
-                                        setExpandedCombos((prev) => {
-                                          const next = new Set(prev);
-                                          if (next.has(comboId)) next.delete(comboId);
-                                          else next.add(comboId);
-                                          return next;
-                                        });
-                                      }
-                                    }}
+                                    key={key}
+                                    className="flex items-center border-b border-slate-100 last:border-b-0 text-sm hover:bg-slate-50/50"
                                   >
-                                    <div className="flex items-center gap-2 min-w-0">
-                                      <Layers className="w-4 h-4 text-blue-600 flex-shrink-0" />
-                                      <span className="text-sm font-medium text-slate-800 truncate">
-                                        {comboName}
+                                    <div className="w-24 px-3 py-2 flex-shrink-0">
+                                      <span className="text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-600 whitespace-nowrap">
+                                        {info.categoryName}
                                       </span>
-                                      <Badge variant="outline" className="text-xs border-blue-200 text-blue-600 bg-white">
-                                        {items.length}项
-                                      </Badge>
                                     </div>
-                                    {expanded
-                                      ? <ChevronUp className="w-4 h-4 text-slate-500 flex-shrink-0" />
-                                      : <ChevronDown className="w-4 h-4 text-slate-500 flex-shrink-0" />}
-                                  </div>
-                                  {expanded && (
-                                    <div className="divide-y divide-slate-100">
-                                      {items.map(({ key, item }) => {
-                                        const info = getAuxExamItemInfo(key);
-                                        return (
-                                          <div key={key} className="px-3 py-2.5 space-y-2">
-                                            <div className="flex items-center justify-between gap-2">
-                                              <div className="flex items-center gap-2 min-w-0">
-                                                <span className="text-xs px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 whitespace-nowrap flex-shrink-0">
-                                                  {info.categoryName}
-                                                </span>
-                                                <span className="text-sm text-slate-800 font-medium truncate">
-                                                  {info.itemName}
-                                                </span>
-                                              </div>
-                                              <button
-                                                type="button"
-                                                className="text-slate-400 hover:text-red-500 text-lg leading-none flex-shrink-0"
-                                                onClick={() => removeItem(key)}
-                                                aria-label={`删除${info.itemName}`}
-                                              >
-                                                ×
-                                              </button>
-                                            </div>
-                                            <div className="space-y-1.5">
-                                              <div>
-                                                <Label className="text-xs text-slate-500 block mb-1">检查所见</Label>
-                                                <Textarea
-                                                  value={item.findings || ''}
-                                                  onChange={(e) => updateItemField(key, 'findings', e.target.value)}
-                                                  placeholder="所见描述..."
-                                                  rows={2}
-                                                  className="text-sm"
-                                                />
-                                              </div>
-                                              <div>
-                                                <Label className="text-xs text-slate-500 block mb-1">检查结论</Label>
-                                                <ComboboxSelect
-                                                  value={item.conclusion || ''}
-                                                  onChange={(val: string) => updateItemField(key, 'conclusion', val)}
-                                                  options={info.presetResults.map((r: string) => ({
-                                                    value: r,
-                                                    label: r || '待查',
-                                                  }))}
-                                                  placeholder="结论..."
-                                                  searchPlaceholder="搜索或输入结论..."
-                                                  allowCustom
-                                                  allowClear
-                                                  clearLabel="清除结论"
-                                                  size="sm"
-                                                  ariaLabel={`${info.itemName}结论`}
-                                                />
-                                              </div>
-                                            </div>
-                                          </div>
-                                        );
-                                      })}
-                                      {/* 组合综合结论 */}
-                                      <div className="px-3 py-2.5 bg-slate-50/50">
-                                        <Label className="text-xs text-slate-500 block mb-1">
-                                          综合结论（可选）
-                                        </Label>
-                                        <Textarea
-                                          value={conclusion}
+                                    <div className="flex-1 px-3 py-2 min-w-0 truncate text-slate-800">
+                                      {info.itemName}
+                                    </div>
+                                    <div className="w-48 px-3 py-2 flex-shrink-0">
+                                      {key.startsWith('scale-') ? (
+                                        <Input
+                                          value={item.result || ''}
                                           onChange={(e) => {
+                                            const val = e.target.value;
                                             setAuxExamState((prev) => {
                                               if (!prev) return prev;
-                                              const nextConclusions = { ...(prev.comboConclusions || {}) };
-                                              if (e.target.value) {
-                                                nextConclusions[comboId] = e.target.value;
-                                              } else {
-                                                delete nextConclusions[comboId];
-                                              }
                                               return {
                                                 ...prev,
-                                                comboConclusions: Object.keys(nextConclusions).length > 0
-                                                  ? nextConclusions
-                                                  : undefined,
+                                                checked: {
+                                                  ...prev.checked,
+                                                  [key]: {
+                                                    ...prev.checked[key],
+                                                    result: val,
+                                                  },
+                                                },
                                               };
                                             });
                                           }}
-                                          placeholder="综合结论..."
-                                          rows={2}
-                                          className="text-sm"
+                                          placeholder="待测评"
+                                          className="text-sm h-8"
+                                          aria-label={`${info.itemName}结果`}
                                         />
-                                      </div>
+                                      ) : (
+                                        <ComboboxSelect
+                                          value={item.result || ''}
+                                          onChange={(val: string) => {
+                                            setAuxExamState((prev) => {
+                                              if (!prev) return prev;
+                                              return {
+                                                ...prev,
+                                                checked: {
+                                                  ...prev.checked,
+                                                  [key]: {
+                                                    ...prev.checked[key],
+                                                    result: val,
+                                                  },
+                                                },
+                                              };
+                                            });
+                                          }}
+                                          options={resultOptions}
+                                          placeholder="待查"
+                                          searchPlaceholder="搜索或输入结果..."
+                                          allowCustom
+                                          allowClear
+                                          clearLabel="清除（恢复待查）"
+                                          size="sm"
+                                          ariaLabel={`${info.itemName}结果`}
+                                        />
+                                      )}
                                     </div>
-                                  )}
-                                </Card>
-                              );
-                            })}
-
-                            {/* 普通单项列表 */}
-                            {soloItems.length > 0 && (
-                              <div className="border border-slate-200 rounded-lg overflow-hidden">
-                                <div className="flex items-center bg-slate-50 border-b border-slate-200 text-xs font-medium text-slate-500">
-                                  <div className="w-24 px-3 py-2 flex-shrink-0">类型</div>
-                                  <div className="flex-1 px-3 py-2 min-w-0">项目名称</div>
-                                  <div className="w-48 px-3 py-2 flex-shrink-0">结果</div>
-                                  <div className="w-16 px-3 py-2 text-center flex-shrink-0">操作</div>
-                                </div>
-                                <div className="max-h-64 overflow-y-auto">
-                                  {soloItems.map(({ key, item }) => {
-                                    const info = getAuxExamItemInfo(key);
-                                    const resultOptions = info.presetResults.map((r: string) => ({
-                                      value: r,
-                                      label: r || '待查',
-                                    }));
-                                    return (
-                                      <div
-                                        key={key}
-                                        className="flex items-center border-b border-slate-100 last:border-b-0 text-sm hover:bg-slate-50/50"
+                                    <div className="w-16 px-3 py-2 text-center flex-shrink-0">
+                                      <button
+                                        type="button"
+                                        className="text-slate-400 hover:text-red-500 text-lg leading-none"
+                                        onClick={() => {
+                                          setAuxExamState((prev) => {
+                                            if (!prev) return prev;
+                                            const next = { ...prev, checked: { ...prev.checked } };
+                                            delete next.checked[key];
+                                            return next;
+                                          });
+                                        }}
+                                        aria-label={`删除${info.itemName}`}
                                       >
-                                        <div className="w-24 px-3 py-2 flex-shrink-0">
-                                          <span className="text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-600 whitespace-nowrap">
-                                            {info.categoryName}
-                                          </span>
-                                        </div>
-                                        <div className="flex-1 px-3 py-2 min-w-0 whitespace-normal break-words text-slate-800">
-                                          {info.itemName}
-                                        </div>
-                                        <div className="w-48 px-3 py-2 flex-shrink-0">
-                                          {key.startsWith('scale-') ? (
-                                            <Input
-                                              value={item.result || ''}
-                                              onChange={(e) => updateItemField(key, 'result', e.target.value)}
-                                              placeholder="待测评"
-                                              className="text-sm h-8"
-                                              aria-label={`${info.itemName}结果`}
-                                            />
-                                          ) : (
-                                            <ComboboxSelect
-                                              value={item.result || ''}
-                                              onChange={(val: string) => updateItemField(key, 'result', val)}
-                                              options={resultOptions}
-                                              placeholder="待查"
-                                              searchPlaceholder="搜索或输入结果..."
-                                              allowCustom
-                                              allowClear
-                                              clearLabel="清除（恢复待查）"
-                                              size="sm"
-                                              ariaLabel={`${info.itemName}结果`}
-                                            />
-                                          )}
-                                        </div>
-                                        <div className="w-16 px-3 py-2 text-center flex-shrink-0">
-                                          <button
-                                            type="button"
-                                            className="text-slate-400 hover:text-red-500 text-lg leading-none"
-                                            onClick={() => removeItem(key)}
-                                            aria-label={`删除${info.itemName}`}
-                                          >
-                                            ×
-                                          </button>
-                                        </div>
-                                      </div>
-                                    );
-                                  })}
-                                </div>
-                              </div>
-                            )}
+                                        ×
+                                      </button>
+                                    </div>
+                                  </div>
+                                );
+                              })}
                           </div>
-                        );
-                      })()}
+                        )}
+                      </div>
 
                       {/* 添加按钮 */}
                       <div className="flex gap-2">
@@ -2972,38 +2417,14 @@ ${printScript}
                             setExamDialogCategory(firstCat);
                             setExamDialogKeyword('');
                             const checked = new Set<string>();
-                            const combos = new Map<string, { name: string; itemIds: string[] }>();
                             if (auxExamState) {
-                              const comboItems = new Map<string, string[]>();
                               for (const [k, v] of Object.entries(auxExamState.checked)) {
                                 if (v.checked && k.startsWith('exam-')) {
-                                  const id = k.slice('exam-'.length);
-                                  checked.add(id);
-                                  if (v.comboId) {
-                                    if (!comboItems.has(v.comboId)) comboItems.set(v.comboId, []);
-                                    comboItems.get(v.comboId)!.push(id);
-                                  }
+                                  checked.add(k.slice('exam-'.length));
                                 }
-                              }
-                              // 组装 combo 信息
-                              for (const [cid, itemIds] of comboItems) {
-                                // 找 comboName
-                                let name = auxExamState.comboNames?.[cid] || '';
-                                if (!name) {
-                                  // 从第一个有 comboName 的项目中取
-                                  for (const [k, v] of Object.entries(auxExamState.checked)) {
-                                    if (v.comboId === cid && v.comboName) {
-                                      name = v.comboName;
-                                      break;
-                                    }
-                                  }
-                                }
-                                if (!name) name = cid;
-                                combos.set(cid, { name, itemIds });
                               }
                             }
                             setExamDialogChecked(checked);
-                            setExamDialogCombos(combos);
                             setExamDialogOpen(true);
                           }}
                           className="gap-1"
@@ -3091,20 +2512,17 @@ ${printScript}
                        </div>
                        <DiagnosisSelect
                          value={''}
-                         icdVersion="ICD-11"
-                         dualCodeDisplay={false}
                          onChange={(diag) => {
                            const newDiag: ClinicDiagnosisItem = {
                              diseaseKey: diag.id,
-                             displayName: `${diag.name}（${diag.code}）`,
-                             icd11: diag.code,
+                             displayName: diag.name,
                            };
                            setEditForm((prev) => ({
                              ...prev,
                              diagnoses: [...(prev.diagnoses || []), newDiag],
                            }));
                          }}
-                         placeholder="搜索诊断名称/编码/拼音..."
+                         placeholder="搜索并添加诊断..."
                        />
                      </div>
                    ) : (
@@ -3778,23 +3196,8 @@ ${printScript}
                   {/* 医生签名 */}
                    <div className="pt-3 border-t border-slate-200">
                      {editing ? (
-                       <div className="flex items-center">
-                         <Label
-                           style={{
-                             display: 'inline-block',
-                             width: '5em',
-                             textAlign: 'justify',
-                             textAlignLast: 'justify',
-                             textJustify: 'inter-character',
-                             whiteSpace: 'nowrap',
-                             flexShrink: 0,
-                             color: 'hsl(var(--muted-foreground))',
-                             fontSize: '12px',
-                           }}
-                         >
-                           医师签名：
-                         </Label>
-                         <div className="flex-1 min-w-0 max-w-md">
+                       <div className="w-full md:w-64 md:ml-auto">
+                         <div className="text-xs text-slate-500 mb-1.5">医师签名（MDT多学科会诊，可多选）</div>
                             <DoctorSelect
                               value=""
                               multiValue={(editForm.doctorName || '').split(/[,，、]/).filter(Boolean)}
@@ -3804,10 +3207,9 @@ ${printScript}
                                   doctorName: docs.map((d) => d.name).join('、'),
                                 }))
                               }
-                              placeholder="选择医师（可多选，MDT多学科会诊）"
+                              placeholder="选择医师（可多选）"
                               multiple
                             />
-                         </div>
                        </div>
                      ) : (
                        (() => {
@@ -3920,7 +3322,23 @@ ${printScript}
                                             overflow: 'hidden',
                                           }}
                                         >
-                                           <DoctorSignatureDisplay doctorName={name} height={24} />
+                                           <Image
+                                             src={getDoctorSignature(name)}
+                                             alt={`${name} 签名`}
+                                             style={{
+                                               maxHeight: '24px',
+                                               maxWidth: '120px',
+                                               width: 'auto',
+                                               height: 'auto',
+                                               objectFit: 'contain',
+                                               verticalAlign: 'middle',
+                                               backgroundColor: 'transparent',
+                                               transform: 'none',
+                                               border: 'none',
+                                               borderBottom: 'none',
+                                               pointerEvents: 'none',
+                                             }}
+                                           />
                                         </div>
                                       ) : (
                                         <span
@@ -3941,35 +3359,7 @@ ${printScript}
                           );
                        })()
                      )}
-                    </div>
-                  </>
-                 ) : (
-                  <div style={{ 
-                    width: '100%', 
-                    background: 'transparent', 
-                    padding: '8px 0',
-                    overflowX: 'auto',
-                    overflowY: 'auto',
-                  }}>
-                    <div style={{ width: '794px', minWidth: '794px', maxWidth: '794px', margin: '0 auto' }}>
-                      <iframe
-                        title="门诊病历预览"
-                        srcDoc={buildPrintHtml(detailRecord as unknown as Parameters<typeof buildPrintHtml>[0], detailAssessmentResults, signatureVisible)}
-                        style={{
-                          width: '794px',
-                          minWidth: '794px',
-                          maxWidth: '794px',
-                          minHeight: '1200px',
-                          border: 'none',
-                          display: 'block',
-                          transform: 'none',
-                          zoom: 1,
-                        }}
-                      />
-                    </div>
-                  </div>
-                )}
-
+                   </div>
               </div>
               )}
 
@@ -4053,7 +3443,7 @@ ${printScript}
               )}
             </div>
 
-          <DialogFooter className={`flex-shrink-0 ${!editing ? 'px-5 py-3 border-t border-slate-200 gap-2' : ''}`}>
+          <DialogFooter className="flex-shrink-0">
             {editing ? (
               <>
                 <Button variant="outline" onClick={() => setEditing(false)} disabled={saving}>
@@ -4066,32 +3456,10 @@ ${printScript}
                 </Button>
               </>
             ) : (
-              <div className="flex items-center gap-2 w-full justify-between">
-                <div className="flex items-center gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={toggleStamp}
-                  >
-                    <Stamp className="w-4 h-4 mr-1" />
-                    {recordStamped ? '取消盖章' : '加盖公章'}
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      if (detailRecord) handlePrintClinicRecord(detailRecord);
-                    }}
-                  >
-                    <Printer className="w-4 h-4 mr-1" />
-                    打印
-                  </Button>
-                </div>
-                <Button variant="outline" onClick={handleClose}>
-                  <X className="w-4 h-4 mr-2" />
-                  关闭
-                 </Button>
-              </div>
+              <Button variant="outline" onClick={handleClose}>
+                <X className="w-4 h-4 mr-2" />
+                关闭
+              </Button>
             )}
           </DialogFooter>
         </DialogContent>
@@ -4199,24 +3567,56 @@ ${printScript}
          </DialogContent>
        </Dialog>
 
+       {/* 住院证查看弹窗 */}
+       <Dialog open={certViewOpen} onOpenChange={setCertViewOpen}>
+         <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
+           <DialogHeader className="flex-shrink-0">
+             <DialogTitle className="text-lg text-center flex items-center justify-center gap-2">
+               <FileText size={18} />
+               住院证详情
+               <span className="text-xs font-normal text-slate-500 bg-slate-100 px-2 py-0.5 rounded ml-1">
+                 只读预览
+               </span>
+             </DialogTitle>
+           </DialogHeader>
+           <div className="flex-1 overflow-y-auto py-2">
+             {certViewLoading ? (
+               <div className="flex items-center justify-center py-16 text-slate-400 text-sm">
+                 <Loader2 className="w-5 h-5 animate-spin mr-2" />
+                 加载中...
+               </div>
+             ) : viewingCert ? (
+               <div
+                 data-no-export-padding
+                 style={{
+                   width: '210mm',
+                   padding: '18mm 20mm',
+                   margin: '0 auto',
+                   boxSizing: 'border-box',
+                   background: '#fff',
+                 }}
+               >
+                 <HospitalCertificatePrint data={viewingCert} embedded />
+               </div>
+             ) : null}
+           </div>
+           <DialogFooter className="flex-shrink-0">
+             <Button variant="outline" onClick={() => setCertViewOpen(false)}>
+               <X className="w-4 h-4 mr-2" />
+               关闭
+             </Button>
+           </DialogFooter>
+         </DialogContent>
+       </Dialog>
+
        {/* 添加检查弹窗 */}
        <Dialog open={examDialogOpen} onOpenChange={setExamDialogOpen}>
          <DialogContent className="sm:max-w-xl max-h-[80vh] overflow-hidden flex flex-col">
            <DialogHeader>
              <DialogTitle className="text-base">添加检查项目</DialogTitle>
            </DialogHeader>
-           {/* 分类 tab（常用组合排在最前） */}
+           {/* 分类 tab */}
            <div className="flex items-center gap-1 flex-wrap border-b border-slate-200 pb-2 mb-2">
-             <button
-               type="button"
-               onClick={() => setExamDialogCategory('__combos__')}
-               className={`text-xs px-2.5 py-1 rounded transition-colors ${examDialogCategory === '__combos__'
-                 ? 'bg-blue-50 text-blue-600 font-medium'
-                 : 'text-slate-500 hover:bg-slate-100'
-               }`}
-             >
-               常用组合
-             </button>
              {EXAM_CATEGORIES.filter(
                (c: string) => c !== '心理测评科',
              ).map((cat: string) => (
@@ -4224,9 +3624,10 @@ ${printScript}
                  key={cat}
                  type="button"
                  onClick={() => setExamDialogCategory(cat)}
-                 className={`text-xs px-2.5 py-1 rounded transition-colors ${examDialogCategory === cat
-                   ? 'bg-blue-50 text-blue-600 font-medium'
-                   : 'text-slate-500 hover:bg-slate-100'
+                 className={`text-xs px-2.5 py-1 rounded transition-colors ${
+                   examDialogCategory === cat
+                     ? 'bg-blue-50 text-blue-600 font-medium'
+                     : 'text-slate-500 hover:bg-slate-100'
                  }`}
                >
                  {cat}
@@ -4238,198 +3639,81 @@ ${printScript}
              <div className="relative">
                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                <Input
-                 placeholder={examDialogCategory === '__combos__' ? '搜索组合名称...' : '搜索检查项目名称...'}
+                 placeholder="搜索检查项目名称..."
                  value={examDialogKeyword}
                  onChange={(e) => setExamDialogKeyword(e.target.value)}
                  className="pl-9 text-sm"
                />
              </div>
            </div>
-           {/* 列表区域 */}
+           {/* 项目列表 */}
            <div className="flex-1 overflow-y-auto border border-slate-200 rounded-lg">
-             {examDialogCategory === '__combos__' ? (
-               // 常用组合列表
-               (() => {
-                 const kw = examDialogKeyword.trim().toLowerCase();
-                 const combos = kw
-                   ? AUX_EXAM_COMBOS.filter((c) => c.name.toLowerCase().includes(kw))
-                   : AUX_EXAM_COMBOS;
-                 if (combos.length === 0) {
-                   return (
-                     <div className="px-3 py-8 text-center text-sm text-slate-400">
-                       无匹配组合
-                     </div>
+             {(() => {
+               const kw = examDialogKeyword.trim();
+               const items = kw
+                 ? EXAM_ITEMS
+                 : EXAM_ITEMS.filter(
+                     (it: ExamItem) => it.category === examDialogCategory,
                    );
-                 }
-                 return combos.map((combo) => {
-                   const allIn = combo.itemIds.every((id) => examDialogChecked.has(id));
-                   const someIn = combo.itemIds.some((id) => examDialogChecked.has(id));
-                   const itemNames = combo.itemIds
-                     .map((id) => EXAM_ITEMS.find((it: ExamItem) => it.id === id)?.name || id)
-                     .filter(Boolean)
-                     .join('、');
-                   return (
-                     <div
-                       key={combo.id}
-                       role="button"
-                       tabIndex={0}
-                       className="px-3 py-2.5 text-sm border-b border-slate-100 last:border-b-0 hover:bg-slate-50 cursor-pointer"
-                       onClick={() => {
+               const filtered = kw
+                 ? EXAM_ITEMS.filter((item: ExamItem) => {
+                     const lower = kw.toLowerCase();
+                     if (item.name.toLowerCase().includes(lower)) return true;
+                     if (item.code?.toLowerCase().includes(lower)) return true;
+                     if (item.aliases?.some((a: string) => a.toLowerCase().includes(lower))) return true;
+                     return false;
+                   })
+                 : items;
+               if (filtered.length === 0) {
+                 return (
+                   <div className="px-3 py-8 text-center text-sm text-slate-400">
+                     无匹配项目
+                   </div>
+                 );
+               }
+               return filtered.map((item: ExamItem) => {
+                 const isChecked = examDialogChecked.has(item.id);
+                 return (
+                   <div
+                     key={item.id}
+                     role="button"
+                     tabIndex={0}
+                     className="flex items-center gap-2 px-3 py-2 text-sm border-b border-slate-100 last:border-b-0 hover:bg-slate-50 cursor-pointer"
+                     onClick={() => {
+                       setExamDialogChecked((prev) => {
+                         const next = new Set(prev);
+                         if (next.has(item.id)) next.delete(item.id);
+                         else next.add(item.id);
+                         return next;
+                       });
+                     }}
+                     onKeyDown={(e) => {
+                       if (e.key === 'Enter' || e.key === ' ') {
+                         e.preventDefault();
                          setExamDialogChecked((prev) => {
                            const next = new Set(prev);
-                           if (allIn) {
-                             // 全选 → 取消全部
-                             for (const id of combo.itemIds) next.delete(id);
-                           } else {
-                             // 未全选 → 全部勾选
-                             for (const id of combo.itemIds) next.add(id);
-                           }
+                           if (next.has(item.id)) next.delete(item.id);
+                           else next.add(item.id);
                            return next;
                          });
-                         setExamDialogCombos((prev) => {
-                           const next = new Map(prev);
-                           if (allIn) {
-                             // 取消勾选时清理该组合的临时记录（保留用户手动合并的）
-                             // 预置组合只在勾选时写入，取消时移除
-                             for (const id of combo.itemIds) {/* noop */}
-                             next.delete(combo.id);
-                           } else {
-                             next.set(combo.id, { name: combo.name, itemIds: combo.itemIds });
-                           }
-                           return next;
-                         });
-                       }}
-                       onKeyDown={(e) => {
-                         if (e.key === 'Enter' || e.key === ' ') {
-                           e.preventDefault();
-                           // 复用 click 逻辑
-                         }
-                       }}
-                     >
-                       <div className="flex items-center gap-2">
-                         {allIn ? (
-                           <CheckSquare className="w-4 h-4 text-blue-600 fill-blue-100 flex-shrink-0" />
-                         ) : someIn ? (
-                           <CheckSquare className="w-4 h-4 text-blue-400 fill-blue-50 flex-shrink-0 opacity-60" />
-                         ) : (
-                           <Square className="w-4 h-4 text-slate-300 flex-shrink-0" />
-                         )}
-                         <span className="text-slate-800 font-medium">{combo.name}</span>
-                         <Badge variant="outline" className="text-xs border-slate-200 text-slate-500">
-                           {combo.itemIds.length}项
-                         </Badge>
-                       </div>
-                       <div className="text-xs text-slate-500 mt-1 ml-6">
-                         包含：{itemNames}
-                       </div>
-                     </div>
-                   );
-                 });
-               })()
-             ) : (
-               // 普通项目列表
-               (() => {
-                 const kw = examDialogKeyword.trim();
-                 const items = kw
-                   ? EXAM_ITEMS
-                   : EXAM_ITEMS.filter(
-                       (it: ExamItem) => it.category === examDialogCategory,
-                     );
-                 const filtered = kw
-                   ? EXAM_ITEMS.filter((item: ExamItem) => {
-                       const lower = kw.toLowerCase();
-                       if (item.name.toLowerCase().includes(lower)) return true;
-                       if (item.code?.toLowerCase().includes(lower)) return true;
-                       if (item.aliases?.some((a: string) => a.toLowerCase().includes(lower))) return true;
-                       return false;
-                     })
-                   : items;
-                 if (filtered.length === 0) {
-                   return (
-                     <div className="px-3 py-8 text-center text-sm text-slate-400">
-                       无匹配项目
-                     </div>
-                   );
-                 }
-                 return filtered.map((item: ExamItem) => {
-                   const isChecked = examDialogChecked.has(item.id);
-                   return (
-                     <div
-                       key={item.id}
-                       role="button"
-                       tabIndex={0}
-                       className="flex items-center gap-2 px-3 py-2 text-sm border-b border-slate-100 last:border-b-0 hover:bg-slate-50 cursor-pointer"
-                       onClick={() => {
-                         setExamDialogChecked((prev) => {
-                           const next = new Set(prev);
-                           if (next.has(item.id)) {
-                             next.delete(item.id);
-                             // 取消任一项目：从其所属组合中退出（如有）
-                             setExamDialogCombos((prevCombos) => {
-                               const nextCombos = new Map(prevCombos);
-                               for (const [cid, cinfo] of nextCombos) {
-                                 if (cinfo.itemIds.includes(item.id)) {
-                                   nextCombos.set(cid, {
-                                     ...cinfo,
-                                     itemIds: cinfo.itemIds.filter((x) => x !== item.id),
-                                   });
-                                   if (nextCombos.get(cid)!.itemIds.length < 2) {
-                                     nextCombos.delete(cid);
-                                   }
-                                 }
-                               }
-                               return nextCombos;
-                             });
-                           } else {
-                             next.add(item.id);
-                           }
-                           return next;
-                         });
-                       }}
-                       onKeyDown={(e) => {
-                         if (e.key === 'Enter' || e.key === ' ') {
-                           e.preventDefault();
-                         }
-                       }}
-                     >
-                       {isChecked ? (
-                         <CheckSquare className="w-4 h-4 text-blue-600 fill-blue-100 flex-shrink-0" />
-                       ) : (
-                         <Square className="w-4 h-4 text-slate-300 flex-shrink-0" />
-                       )}
-                       <span className="text-slate-800">{item.name}</span>
-                       {item.code ? (
-                         <span className="text-xs text-slate-400 ml-1">{item.code}</span>
-                       ) : null}
-                     </div>
-                   );
-                 });
-               })()
-             )}
+                       }
+                     }}
+                   >
+                     {isChecked ? (
+                       <CheckSquare className="w-4 h-4 text-blue-600 fill-blue-100 flex-shrink-0" />
+                     ) : (
+                       <Square className="w-4 h-4 text-slate-300 flex-shrink-0" />
+                     )}
+                     <span className="text-slate-800">{item.name}</span>
+                     {item.code ? (
+                       <span className="text-xs text-slate-400 ml-1">{item.code}</span>
+                     ) : null}
+                   </div>
+                 );
+               });
+             })()}
            </div>
-
-           {/* 底部操作栏：在普通分类下，勾选≥2项且非组合时显示「合并为组合」按钮 */}
-           {examDialogCategory !== '__combos__' && examDialogChecked.size >= 2 && (
-             <div className="pt-2 pb-1 flex items-center justify-between">
-               <span className="text-xs text-slate-500">
-                 已选 {examDialogChecked.size} 项
-               </span>
-               <Button
-                 variant="outline"
-                 size="sm"
-                 onClick={() => {
-                   setMergeComboName('');
-                   setMergeComboDialogOpen(true);
-                 }}
-                 className="gap-1"
-               >
-                 <Merge className="w-3.5 h-3.5" />
-                 合并为组合
-               </Button>
-             </div>
-           )}
-
-           <DialogFooter className="pt-2">
+           <DialogFooter className="pt-3">
              <Button variant="outline" onClick={() => setExamDialogOpen(false)}>
                取消
              </Button>
@@ -4438,32 +3722,16 @@ ${printScript}
                  setAuxExamState((prev) => {
                    if (!prev) return prev;
                    const nextChecked = { ...prev.checked };
-                   const nextComboConclusions = { ...(prev.comboConclusions || {}) };
-                   const nextComboNames = { ...(prev.comboNames || {}) };
-
                    // 移除之前所有 exam- 前缀的检查项（不含 scale- / custom-exam-）
                    for (const k of Object.keys(nextChecked)) {
                      if (k.startsWith('exam-')) {
                        const id = k.slice('exam-'.length);
                        if (!examDialogChecked.has(id)) {
                          delete nextChecked[k];
-                         // 同步清理该项目可能影响的组合信息
-                         const comboId = nextChecked[k]?.comboId;
-                         if (comboId) {
-                           // 检查组合是否还有其他项目
-                           const hasOther = Object.values(nextChecked).some(
-                             (it) => it.checked && it.comboId === comboId,
-                           );
-                           if (!hasOther) {
-                             delete nextComboConclusions[comboId];
-                             delete nextComboNames[comboId];
-                           }
-                         }
                        }
                      }
                    }
-
-                   // 添加新勾选的 + 写入组合信息
+                   // 添加新勾选的
                    for (const id of examDialogChecked) {
                      const fullKey = `exam-${id}`;
                      if (!nextChecked[fullKey]) {
@@ -4476,85 +3744,12 @@ ${printScript}
                        };
                      }
                    }
-
-                   // 写入 comboId / comboName
-                   for (const [cid, cinfo] of examDialogCombos) {
-                     nextComboNames[cid] = cinfo.name;
-                     for (const id of cinfo.itemIds) {
-                       const fullKey = `exam-${id}`;
-                       if (nextChecked[fullKey]) {
-                         nextChecked[fullKey] = {
-                           ...nextChecked[fullKey],
-                           comboId: cid,
-                           comboName: cinfo.name,
-                         };
-                       }
-                     }
-                   }
-
-                   return {
-                     ...prev,
-                     checked: nextChecked,
-                     comboConclusions: Object.keys(nextComboConclusions).length > 0
-                       ? nextComboConclusions
-                       : undefined,
-                     comboNames: Object.keys(nextComboNames).length > 0
-                       ? nextComboNames
-                       : undefined,
-                   };
+                   return { ...prev, checked: nextChecked };
                  });
                  setExamDialogOpen(false);
                }}
              >
                确定（{examDialogChecked.size}项）
-             </Button>
-           </DialogFooter>
-         </DialogContent>
-       </Dialog>
-
-       {/* 合并为组合弹窗 */}
-       <Dialog open={mergeComboDialogOpen} onOpenChange={setMergeComboDialogOpen}>
-         <DialogContent className="sm:max-w-md">
-           <DialogHeader>
-             <DialogTitle className="text-base">合并为组合</DialogTitle>
-           </DialogHeader>
-           <div className="space-y-3 py-2">
-             <p className="text-sm text-slate-600">
-               将已勾选的 {examDialogChecked.size} 项合并为一个组合，方便统一录入结果。
-             </p>
-             <div className="space-y-1">
-               <Label className="text-xs text-slate-500">组合名称</Label>
-               <Input
-                 value={mergeComboName}
-                 onChange={(e) => setMergeComboName(e.target.value)}
-                 placeholder="请输入组合名称，如「自定义检查组合」"
-                 autoFocus
-               />
-             </div>
-           </div>
-           <DialogFooter>
-             <Button variant="outline" onClick={() => setMergeComboDialogOpen(false)}>
-               取消
-             </Button>
-             <Button
-               onClick={() => {
-                 const name = mergeComboName.trim();
-                 if (!name) return;
-                 const comboId = `custom-combo-${Date.now()}`;
-                 const itemIds = Array.from(examDialogChecked);
-                 setExamDialogCombos((prev) => {
-                   const next = new Map(prev);
-                   next.set(comboId, { name, itemIds });
-                   return next;
-                 });
-                 setMergeComboDialogOpen(false);
-                 // 切回常用组合 tab 方便查看
-                 setExamDialogCategory('__combos__');
-                 setExamDialogKeyword('');
-               }}
-               disabled={!mergeComboName.trim()}
-             >
-               确认合并
              </Button>
            </DialogFooter>
          </DialogContent>
@@ -4780,61 +3975,36 @@ ${printScript}
          </DialogContent>
        </Dialog>
 
-      {/* A4 查看弹窗：门诊病历 / 住院证 */}
-      <A4DocumentDialog
-        open={a4ViewOpen}
-        onOpenChange={(open) => {
-          if (!open) handleA4ViewClose();
-        }}
-        title={a4ViewType === 'cert' ? '住院证' : '门诊病历'}
-        paperPadding="20mm 20mm"
-        showToolbar={true}
-        printTitle={a4ViewType === 'cert' ? '住院证' : '门诊病历'}
-        showPageNumber={a4ViewType !== 'record'}
-        iframeA4Mode={a4ViewType === 'record' && !!detailRecord}
-        onPrint={
-          a4ViewType === 'record' && detailRecord
-            ? () => handlePrintClinicRecord(detailRecord)
-            : undefined
-        }
-        onExportImage={
-          a4ViewType === 'record' && detailRecord
-            ? () => void handleExportImage(detailRecord)
-            : undefined
-        }
-        onExportPdf={
-          a4ViewType === 'record' && detailRecord
-            ? () => void handleExportPdf(detailRecord)
-            : undefined
-        }
-      >
-        {detailLoading || certViewLoading ? (
-          <div className="flex items-center justify-center py-20 text-slate-400">
-            <Loader2 className="w-6 h-6 animate-spin mr-2" />
-            加载中...
-          </div>
-        ) : a4ViewType === 'cert' && viewingCert ? (
-          <HospitalCertificatePrint data={viewingCert} embedded stamped={certViewStamped} />
-        ) : detailRecord ? (
-          <div style={{ width: '100%', background: 'transparent' }}>
-            <iframe
-              title="门诊病历"
-              srcDoc={buildPrintHtml(
-                detailRecord as unknown as Parameters<typeof buildPrintHtml>[0],
-                detailAssessmentResults,
-                signatureVisible,
-              )}
-              style={{
-                width: '100%',
-                minHeight: '1200px',
-                border: 'none',
-                display: 'block',
-              }}
-            />
-          </div>
-        ) : null}
-      </A4DocumentDialog>
-
-    </>
+      {/* 查看模式 - 全屏 A4 文档 */}
+      {viewMode && viewingRecord && (
+        <div className="fixed inset-0 z-50 bg-slate-900/80 flex items-center justify-center">
+          <button
+            onClick={() => setViewMode(false)}
+            className="absolute top-4 right-4 z-10 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors"
+            aria-label="关闭查看"
+          >
+            <X size={20} />
+          </button>
+          <iframe
+            title="门诊病历预览"
+            srcDoc={buildPrintHtml(
+              viewingRecord,
+              assessmentResultsMap[viewingRecord.id] || [],
+              signatureVisible,
+            )}
+            style={{
+              width: '794px',
+              height: '1123px',
+              maxWidth: '95vw',
+              maxHeight: '95vh',
+              border: 'none',
+              borderRadius: '4px',
+              boxShadow: '0 20px 60px rgba(0,0,0,0.3)',
+              background: '#fff',
+            }}
+          />
+        </div>
+      )}
+    </div>
   );
 }

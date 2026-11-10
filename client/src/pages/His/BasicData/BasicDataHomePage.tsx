@@ -8,14 +8,14 @@ import {
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
-import { useThrottledNavigate } from '@client/src/hooks/useThrottledNavigate';
+import { useNavigate } from 'react-router-dom';
 
 const dataModules = [
   {
     icon: Building2,
     title: '科室管理',
     desc: '维护医院科室信息、病区设置、科室排序',
-    path: '/his/basic/departments',
+    path: '/hospital/his/basic-data/department',
     color: 'text-blue-600 bg-blue-50',
     stats: '24 个科室',
   },
@@ -23,7 +23,7 @@ const dataModules = [
     icon: Pill,
     title: '药品字典',
     desc: '药品基础信息、规格、剂型、价格维护',
-    path: '/his/basic/drug-dict',
+    path: '/hospital/his/basic-data/drug-dict',
     color: 'text-green-600 bg-green-50',
     stats: '1,286 种药品',
   },
@@ -31,7 +31,7 @@ const dataModules = [
     icon: BedDouble,
     title: '床位字典',
     desc: '全院床位信息、床位类型、床位状态管理',
-    path: '/his/basic/bed-dict',
+    path: '/hospital/his/basic-data/bed-dict',
     color: 'text-purple-600 bg-purple-50',
     stats: '520 张床位',
   },
@@ -39,14 +39,14 @@ const dataModules = [
     icon: Stethoscope,
     title: '诊疗项目',
     desc: '诊疗项目、收费项目、检查检验项目维护',
-    path: '/his/basic/treatment',
+    path: '/hospital/his/basic-data/treatment',
     color: 'text-amber-600 bg-amber-50',
     stats: '892 个项目',
   },
 ];
 
 export default function BasicDataHomePage() {
-  const navigate = useThrottledNavigate(300);
+  const navigate = useNavigate();
 
   return (
     <div className="space-y-4">
@@ -157,19 +157,19 @@ export default function BasicDataHomePage() {
         </CardHeader>
         <CardContent className="pt-0">
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" size="sm" onClick={() => navigate('/his/basic/departments')}>
+            <Button variant="outline" size="sm" onClick={() => navigate('/hospital/his/basic-data/department')}>
               <Building2 className="w-4 h-4 mr-2" />
               新增科室
             </Button>
-            <Button variant="outline" size="sm" onClick={() => navigate('/his/basic/drug-dict')}>
+            <Button variant="outline" size="sm" onClick={() => navigate('/hospital/his/basic-data/drug-dict')}>
               <Pill className="w-4 h-4 mr-2" />
               新增药品
             </Button>
-            <Button variant="outline" size="sm" onClick={() => navigate('/his/basic/bed-dict')}>
+            <Button variant="outline" size="sm" onClick={() => navigate('/hospital/his/basic-data/bed-dict')}>
               <BedDouble className="w-4 h-4 mr-2" />
               新增床位
             </Button>
-            <Button variant="outline" size="sm" onClick={() => navigate('/his/basic/treatment')}>
+            <Button variant="outline" size="sm" onClick={() => navigate('/hospital/his/basic-data/treatment')}>
               <Stethoscope className="w-4 h-4 mr-2" />
               新增诊疗项目
             </Button>

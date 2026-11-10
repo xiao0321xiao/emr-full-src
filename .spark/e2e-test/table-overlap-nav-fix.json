@@ -1,7 +1,0 @@
-{"cases":[
-  {"id":1,"priority":"p0","description":"HIS登录成功并进入工作台","identity":{"mode":"auth"}},
-  {"id":2,"priority":"p0","description":"手术申请单详情A4预览：病房/住院号行无叠字，长科室名在单元格内换行","identity":{"mode":"auth"}},
-  {"id":3,"priority":"p0","description":"快速连续点击侧栏5个菜单项各3次：地址栏路径与页面内容始终一致，无白屏卡死，无残留弹窗或遮罩","identity":{"mode":"auth"}},
-  {"id":4,"priority":"p0","description":"检查申请单打印预览：表格类型列与项目名称列文字不重叠，空值不显示—","identity":{"mode":"auth"}},
-  {"id":5,"priority":"p1","description":"侧栏收起/展开切换平滑，收起态只显示院徽图标无文字","identity":{"mode":"auth"}}
-]}

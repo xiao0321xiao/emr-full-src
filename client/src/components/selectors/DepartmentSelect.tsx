@@ -15,10 +15,6 @@ interface DepartmentSelectBaseProps {
   disabled?: boolean;
   allowCreate?: boolean;
   onCreate?: (keyword: string) => void;
-  /** 触发按钮额外样式类，用于控制高度等 */
-  triggerClassName?: string;
-  /** 是否为可编辑输入框模式（默认 true）：选中后仍可直接修改文本 */
-  editable?: boolean;
 }
 
 interface DepartmentSelectSingleProps extends DepartmentSelectBaseProps {
@@ -44,8 +40,6 @@ export function DepartmentSelect(props: DepartmentSelectProps) {
     allowCreate = true,
     onCreate,
     multiple = false,
-    triggerClassName = '',
-    editable = true,
   } = props;
 
   // 外部传入 departments 时用外部数据，否则走 hook 缓存
@@ -177,18 +171,6 @@ export function DepartmentSelect(props: DepartmentSelectProps) {
     }
   };
 
-  const handleClear = () => {
-    if (!multiple) {
-      (props as DepartmentSelectSingleProps).onChange({
-        id: '',
-        name: '',
-        code: '',
-        deptType: 'clinical',
-        description: '',
-      });
-    }
-  };
-
   return (
     <SearchableSelect<HisDepartment>
       items={items}
@@ -206,9 +188,6 @@ export function DepartmentSelect(props: DepartmentSelectProps) {
       width={width}
       disabled={disabled || loading}
       multiple={multiple}
-      editable={editable && !multiple}
-      onClear={!multiple ? handleClear : undefined}
-      triggerClassName={triggerClassName}
       emptyText="无匹配科室"
       createText={(kw) => `新建科室：${kw}`}
       renderItem={(item) => (

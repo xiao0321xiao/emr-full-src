@@ -1,18 +1,22 @@
-import { useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { getPatientNoLabel } from '@client/src/utils/patient-info';
 import { toast } from 'sonner';
 import {
   Wallet,
   Save,
   Printer,
   Send,
+  User,
   CheckCircle,
   Plus,
   Trash2,
   Image as ImageIcon,
+  FileText,
 } from 'lucide-react';
+import { Card, CardContent } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
+import { Textarea } from '@client/src/components/ui/textarea';
 import {
   RadioGroup,
   RadioGroupItem,
@@ -20,23 +24,15 @@ import {
 import { Label } from '@client/src/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@client/src/components/ui/select';
 import SignatureSelect from '@client/src/components/SignatureSelect';
-import PatientSearchBar from '@client/src/components/PatientSearchBar';
-import type { PatientInfo } from '@client/src/services/patient-service';
-import { sanitizeConsentFormPatient } from '@client/src/utils/patient-sanitize';
-
+import { getSignatureByName } from '@client/src/utils/signature-utils';
+import PatientSelect from '@client/src/components/PatientSelect';
+import { type Patient } from '@client/src/data/patients';
+import { Image } from '@client/src/components/ui/image';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { printDocument } from './utils/print-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
-import {
-  printFromDom,
-  exportImageFromDom,
-} from '@client/src/utils/print-pipeline';
-import '@client/src/components/a4-stacking.css';
-import { getPatientNoLabel } from '@client/src/utils/patient-info';
-import { BilingualTitle } from './utils/section-titles';
-import { DocHeader } from '@client/src/components/print/DocHeader';
-import ConsentPageHeader from '@client/src/components/consent/ConsentPageHeader';
-import A4Stack from '@client/src/components/A4Stack';
-import RichTextEditor from '@client/src/components/rich-text-editor/RichTextEditor';
 
+const FULL_WIDTH_SPACES = '\u3000\u3000\u3000\u3000\u3000';
 const STORAGE_KEY = 'consent_selfpay_data';
 
 interface SelfPayItem {
@@ -48,22 +44,12 @@ interface SelfPayItem {
   amount: string;
 }
 
-function plainTextToHtml(text: string): string {
-  if (!text) return '<p><br></p>';
-  return text.split('\n').map((line: string) => `<p>${line || '&nbsp;'}</p>`).join('');
-}
-
-function isHtml(text: string): boolean {
-  return /^<p[> ]/i.test(text?.trim() || '');
-}
-
 interface SelfPayData {
   selectedPatientId: string;
   patientName: string;
   patientGender: string;
   patientAge: string;
   department: string;
-  ward: string;
   bedNo: string;
   patientNo: string;
   items: SelfPayItem[];
@@ -77,32 +63,32 @@ interface SelfPayData {
   noticeContent: string;
 }
 
+const DEFAULT_ITEMS: SelfPayItem[] = [
+  { id: '1', name: '进口药物（不在医保目录内）', spec: '', unitPrice: '2000', quantity: '1', amount: '2000' },
+  { id: '2', name: '一次性特殊耗材', spec: '', unitPrice: '3500', quantity: '1', amount: '3500' },
+];
+
 export default function ConsentSelfPayPage() {
-  const navigate = useNavigate();
   const { hospitalName, hospitalEnName } = useHospitalName();
-  const printContentRef = useRef<HTMLDivElement>(null);
 
   const initialState: SelfPayData = {
     selectedPatientId: '',
     patientName: '',
-    patientGender: '',
+    patientGender: '男',
     patientAge: '',
-  department: '',
-  ward: '',
-  bedNo: '',
+    department: '',
+    bedNo: '',
     patientNo: '',
-    items: [
-      { id: '1', name: '', spec: '', unitPrice: '', quantity: '1', amount: '' },
-      { id: '2', name: '', spec: '', unitPrice: '', quantity: '1', amount: '' },
-    ],
+    items: DEFAULT_ITEMS,
     consentOpinion: 'agree',
      patientSignature: '',
      patientSigUrl: '',
     patientRelation: '本人',
-    doctorName: '',
+    doctorName: '乐可',
     doctorSigned: false,
     signatureDate: new Date().toLocaleDateString('zh-CN'),
-    noticeContent: '',
+    noticeContent:
+      '根据患者病情诊治需要，以下项目属于医保支付范围外的自费项目，需由患者个人承担全部费用。医师已向我详细告知各项目的必要性、费用及医保政策，我已充分理解并自愿选择是否使用。我了解这些项目不在医保报销范围内，不因此向医院提出任何异议。',
   };
 
   const [form, setForm] = useState<SelfPayData>(() => {
@@ -110,11 +96,7 @@ export default function ConsentSelfPayPage() {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
-        let parsed = JSON.parse(saved);
-        parsed = sanitizeConsentFormPatient(parsed);
-        if (parsed.noticeContent && !isHtml(parsed.noticeContent)) {
-          parsed.noticeContent = plainTextToHtml(parsed.noticeContent);
-        }
+        const parsed = JSON.parse(saved);
         return { ...initialState, ...parsed };
       }
     } catch {
@@ -131,34 +113,20 @@ export default function ConsentSelfPayPage() {
     }
   }, [form]);
 
-
   const updateField = <K extends keyof SelfPayData>(key: K, value: SelfPayData[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }));
   };
 
-  const patientInfo: PatientInfo | null = form.patientName ? {
-    id: form.selectedPatientId,
-    name: form.patientName,
-    gender: form.patientGender || '',
-    age: form.patientAge ? `${form.patientAge} 岁` : '',
-    type: form.patientNo ? 'inpatient' : 'outpatient',
-    inpatientNo: form.patientNo,
-    department: form.department,
-    ward: form.ward,
-    bedNo: form.bedNo,
-  } : null;
-
-  const handlePatientSelect = (p: PatientInfo) => {
+  const handlePatientChange = (patient: Patient | null) => {
     setForm((prev) => ({
       ...prev,
-      selectedPatientId: p.id,
-      patientName: p.name,
-      patientGender: p.gender,
-      patientAge: p.age.replace(' 岁', ''),
-      department: p.department || '',
-      ward: p.ward || '',
-      bedNo: p.bedNo || '',
-      patientNo: p.inpatientNo || p.outpatientNo || '',
+      selectedPatientId: patient?.id ?? '',
+      patientName: patient?.name ?? '',
+      patientGender: patient?.gender ?? '男',
+      patientAge: patient ? String(patient.age) : '',
+      department: patient?.department ?? '',
+      bedNo: patient?.bedNo ?? '',
+      patientNo: patient?.patientNo ?? '',
     }));
   };
 
@@ -197,19 +165,216 @@ export default function ConsentSelfPayPage() {
     return sum + (parseFloat(it.amount) || 0);
   }, 0);
 
-  const handlePrint = () => {
-    if (!printContentRef.current) return;
-    printFromDom(printContentRef.current, '自费项目知情同意书');
-  };
-
   const handleExportImage = () => {
-    if (!printContentRef.current) {
-      toast.error('导出失败：未找到内容');
+    const container = document.createElement('div');
+    container.style.cssText = `
+      position: fixed;
+      left: -99999px;
+      top: 0;
+      width: 755px;
+      background: #fff;
+      padding: 50px 55px;
+      box-sizing: border-box;
+      font-family: "SimSun", "宋体", serif;
+      visibility: hidden;
+      pointer-events: none;
+    `;
+    const iframe = document.createElement('iframe');
+    iframe.style.cssText = 'width: 100%; border: none;';
+    container.appendChild(iframe);
+    document.body.appendChild(container);
+
+    const doc = iframe.contentDocument;
+    if (!doc) {
+      document.body.removeChild(container);
       return;
     }
-    exportImageFromDom(printContentRef.current, '自费项目知情同意书').catch(() => {
-      // toast already shown
-    });
+    doc.open();
+    doc.write(buildPrintHtml());
+    doc.close();
+
+    const doExport = () => {
+      if (!iframe.contentDocument || !iframe.contentDocument.body) return;
+      const body = iframe.contentDocument.body;
+      import('@client/src/utils/export-a4-image')
+        .then(({ exportA4PagedImages }) => {
+          return exportA4PagedImages(body, {
+            fileName: '自费知情同意书',
+          });
+        })
+        .then(() => { document.body.removeChild(container); })
+        .catch(() => { document.body.removeChild(container); });
+    };
+
+    iframe.onload = () => {
+      setTimeout(doExport, 300);
+    };
+    setTimeout(() => {
+      if (iframe.contentDocument?.body) doExport();
+    }, 1000);
+  };
+
+  const buildPrintHtml = (data?: SelfPayData): string => {
+    const d = data ?? form;
+    const total = d.items.reduce((sum, it) => {
+      const qty = Number(it.quantity) || 0;
+      const price = Number(it.unitPrice) || 0;
+      return sum + qty * price;
+    }, 0);
+    const itemsHtml = d.items.map((it: SelfPayItem) =>
+      `<tr><td style="border:1px solid #ccc;padding:6px;text-align:center;">${it.name}</td><td style="border:1px solid #ccc;padding:6px;text-align:center;">${it.spec || '—'}</td><td style="border:1px solid #ccc;padding:6px;text-align:center;">${it.unitPrice || '—'}</td><td style="border:1px solid #ccc;padding:6px;text-align:center;">${it.quantity || '—'}</td><td style="border:1px solid #ccc;padding:6px;text-align:center;">${it.amount || '—'}</td></tr>`
+    ).join('');
+    const dateParts = d.signatureDate ? d.signatureDate.split('-') : [];
+    const dateText = d.signatureDate
+      ? `${dateParts[0] || '____'} 年 ${dateParts[1] || '__'} 月 ${dateParts[2] || '__'} 日`
+      : '____年__月__日';
+    return `
+      <!DOCTYPE html>
+      <html><head><meta charset="utf-8">
+      <title>自费项目知情同意书</title>
+      <style>
+        @page { size: A4; margin: 15mm; }
+        body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; }
+        .print-header { text-align: center; margin-bottom: 20px; }
+        .print-emblem { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; margin: 0 auto; display: block; }
+        .print-title { font-size: 22px; font-weight: bold; margin: 10px 0 5px; letter-spacing: 0.15em; }
+        .print-subtitle { font-size: 12px; color: #666; margin-bottom: 10px; }
+        .print-divider { border-bottom: 2px solid #000; margin: 10px 0 20px; }
+        .info-row { margin: 6px 0; }
+        .info-label { font-weight: bold; }
+        .section-title { font-weight: bold; font-size: 16px; margin: 16px 0 8px; border-bottom: 1px solid #ccc; padding-bottom: 4px; }
+        .patient-info { border: 1px solid #ccc; padding: 12px; margin-bottom: 16px; background: #fafafa; }
+        .patient-info-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+        table { width: 100%; border-collapse: collapse; margin: 10px 0; }
+        th { border: 1px solid #ccc; padding: 8px; background: #f0f0f0; text-align: center; }
+         .signature-block { margin-top: 30px; display: flex; justify-content: space-between; gap: 20px; }
+         .signature-col { flex: 1; }
+         .signature-line-wrap { display: flex; align-items: baseline; gap: 6px; }
+         .signature-label { font-size: 14px; white-space: nowrap; flex-shrink: 0; }
+         .signature-line { flex: 1; border-bottom: 1px solid #000; display: inline-block; min-height: 44px; position: relative; overflow: hidden; }
+         .signature-img { position: absolute; bottom: 0; left: 0; width: 100%; height: 100%; object-fit: contain; }
+         .signature-sub { font-size: 12px; margin-top: 6px; line-height: 1.4; }
+        .notice-box { border: 1px solid #ccc; padding: 12px; background: #fafafa; margin: 12px 0; white-space: pre-wrap; }
+      </style></head><body>
+       <div class="print-header">
+         <div style="display:inline-flex;align-items:center;gap:12px;">
+           <img src="${new URL(nailongEmblem, window.location.href).href}" style="width:48px;height:48px;border-radius:50%;object-fit:cover;flex-shrink:0;" alt="院徽" />
+           <div style="text-align:center;min-width:340px;">
+              <div style="font-size:26px;font-weight:bold;letter-spacing:3px;text-align:center;line-height:1.2;">${hospitalName}</div>
+              <div style="font-size:11px;letter-spacing:2px;color:#555;margin-top:5px;text-align:center;font-family:Georgia,'Times New Roman',serif;">${hospitalEnName}</div>
+           </div>
+         </div>
+         <div class="print-title">自费项目知情同意书</div>
+         <div class="print-divider"></div>
+       </div>
+      <div class="patient-info">
+        <div class="info-label" style="margin-bottom:8px;">患者基本信息</div>
+        <div class="patient-info-grid">
+          <div>姓名：${d.patientName}</div>
+          <div>性别：${d.patientGender}</div>
+          <div>年龄：${d.patientAge}岁</div>
+          <div>科室：${d.department}</div>
+          <div>床号：${d.bedNo}</div>
+          <div>${getPatientNoLabel(d.patientNo)}：${d.patientNo}</div>
+        </div>
+      </div>
+      <div class="section-title">自费项目明细</div>
+      <table>
+        <thead><tr><th>项目名称</th><th>规格</th><th>单价（元）</th><th>数量</th><th>金额（元）</th></tr></thead>
+        <tbody>${itemsHtml || '<tr><td colspan="5" style="text-align:center;padding:8px;border:1px solid #ccc;">暂无</td></tr>'}</tbody>
+      </table>
+      <div style="text-align:right;margin-bottom:16px;"><span class="info-label">合计金额：</span>${total.toFixed(2)} 元</div>
+      <div class="section-title">告知内容</div>
+      <div class="notice-box">${d.noticeContent || '根据患者病情诊治需要，以下项目属于医保支付范围外的自费项目，需由患者个人承担全部费用。'}</div>
+      <div class="section-title">患者/家属意见</div>
+      <div>${d.consentOpinion === 'agree' ? '我已详细阅读并理解以上内容，自愿使用上述自费项目，费用自行承担。' : '我已详细阅读并理解以上内容，不同意使用自费项目。'}</div>
+       <div class="signature-block">
+          <div class="signature-col">
+           <div class="signature-line-wrap">
+              <span class="signature-label">患者/家属签名：</span>
+              <span class="signature-line"></span>
+           </div>
+           <div class="signature-sub">与患者关系：${d.patientRelation || '_______________'}</div>
+         </div>
+         <div class="signature-col">
+           <div class="signature-line-wrap">
+             <span class="signature-label">经治医师签名：</span>
+              <span class="signature-line">
+                ${d.doctorSigned ? `<img src="${getSignatureByName(d.doctorName, 'doctor')}" class="signature-img" alt="医师签名" />` : ''}
+              </span>
+           </div>
+         </div>
+       </div>
+      <div style="text-align:right;margin-top:20px;">日期：${dateText}</div>
+      </body></html>
+    `;
+  };
+
+  const handleExportTemplate = () => {
+    const emptyData: SelfPayData = {
+      selectedPatientId: '',
+      patientName: '',
+      patientGender: '',
+      patientAge: '',
+      department: '',
+      bedNo: '',
+      patientNo: '',
+      items: [{ id: '1', name: '', spec: '', unitPrice: '', quantity: '', amount: '' }],
+      consentOpinion: 'agree',
+      patientSignature: '',
+      patientSigUrl: '',
+      patientRelation: '',
+      doctorName: '',
+      doctorSigned: false,
+      signatureDate: '',
+      noticeContent: '',
+    };
+    const container = document.createElement('div');
+    container.style.cssText = `
+      position: fixed;
+      left: -99999px;
+      top: 0;
+      width: 755px;
+      background: #fff;
+      padding: 50px 55px;
+      box-sizing: border-box;
+      font-family: "SimSun", "宋体", serif;
+      visibility: hidden;
+      pointer-events: none;
+    `;
+    const iframe = document.createElement('iframe');
+    iframe.style.cssText = 'width: 100%; border: none;';
+    container.appendChild(iframe);
+    document.body.appendChild(container);
+
+    const doc = iframe.contentDocument;
+    if (!doc) {
+      document.body.removeChild(container);
+      return;
+    }
+    doc.open();
+    doc.write(buildPrintHtml(emptyData));
+    doc.close();
+
+    const doExport = () => {
+      if (!iframe.contentDocument || !iframe.contentDocument.body) return;
+      const body = iframe.contentDocument.body;
+      import('@client/src/utils/export-a4-image')
+        .then(({ exportA4PagedImages }) => {
+          return exportA4PagedImages(body, { fileName: '自费项目知情同意书-模板' });
+        })
+        .then(() => { document.body.removeChild(container); })
+        .catch(() => { document.body.removeChild(container); });
+    };
+
+    iframe.onload = () => { setTimeout(doExport, 300); };
+    setTimeout(() => {
+      if (iframe.contentDocument?.body) doExport();
+    }, 1000);
+  };
+
+  const handlePrint = () => {
+    printDocument(buildPrintHtml(), '自费项目知情同意书');
   };
 
   const handleSave = () => {
@@ -233,359 +398,394 @@ export default function ConsentSelfPayPage() {
   };
 
   return (
-    <div className="space-y-4 pb-8">
-      <ConsentPageHeader
-        icon={<Wallet className="w-5 h-5 text-white" />}
-        iconBg="bg-amber-600"
-        title="自费项目知情同意书"
-        patientText={form.patientName || '未选择患者'}
-        onBack={() => navigate(-1)}
-        actions={
-          <>
-            <div className="text-xs text-slate-400 max-w-[200px] text-right leading-tight hidden md:block">
-              打印时请在浏览器打印设置中关闭「页眉和页脚」选项，以获得最佳打印效果
-            </div>
-            <Button variant="outline" onClick={handlePrint}>
-              <Printer className="w-4 h-4 mr-1" /> 打印
-            </Button>
-            <Button variant="outline" onClick={handleExportImage}>
-              <ImageIcon className="w-4 h-4 mr-1" /> 导出图片
-            </Button>
-            <Button variant="outline" onClick={handleSave}>
-              <Save className="w-4 h-4 mr-1" /> 保存
-            </Button>
-            <Button variant="default" onClick={handleSubmit}>
-              <Send className="w-4 h-4 mr-1" /> 提交
-            </Button>
-          </>
-        }
-      />
+    <div className="consent-selfpay-page space-y-4 pb-8">
+      <div className="flex items-center justify-between print:hidden">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-lg bg-amber-600 flex items-center justify-center">
+            <Wallet className="w-5 h-5 text-white" />
+          </div>
+          <div>
+            <h2 className="text-xl font-bold text-slate-800">自费项目知情同意书</h2>
+            <p className="text-sm text-slate-500">患者：{form.patientName}</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <div className="text-xs text-slate-400 max-w-[200px] text-right leading-tight">
+            打印时请在浏览器打印设置中关闭「页眉和页脚」选项，以获得最佳打印效果
+          </div>
+          <Button variant="outline" onClick={handlePrint}>
+             <Printer className="w-4 h-4 mr-1" />打印
+           </Button>
+           <Button variant="outline" onClick={handleExportImage}>
+             <ImageIcon className="w-4 h-4 mr-1" />导出图片
+           </Button>
+           <Button variant="outline" onClick={handleExportTemplate}>
+             <FileText className="w-4 h-4 mr-1" />导出模板
+           </Button>
+          <Button variant="outline" onClick={handleSave}>
+            <Save className="w-4 h-4 mr-1" />保存
+          </Button>
+          <Button variant="default" onClick={handleSubmit}>
+            <Send className="w-4 h-4 mr-1" />提交
+          </Button>
+        </div>
+      </div>
 
       <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 print:hidden flex items-center gap-3">
         <span className="text-sm font-medium text-slate-600">当前患者：</span>
         <div className="w-72">
-          <PatientSearchBar
-            patient={patientInfo}
-            onSelect={handlePatientSelect}
-            placeholder="搜索患者姓名 / 住院号 / 门诊号"
+          <PatientSelect
+            value={form.selectedPatientId}
+            onChange={handlePatientChange}
+            placeholder="选择患者"
           />
         </div>
       </div>
 
-      {/* 患者基本信息（编辑区，仅页内编辑时显示，打印/导出时隐藏） */}
-      <div className="border border-slate-300 rounded-lg p-4 bg-slate-50 print:hidden max-w-3xl mx-auto">
-        <BilingualTitle cn="患者基本信息" level={2} align="left" />
-        <div className="grid grid-cols-3 gap-3 text-sm">
-          <div className="flex items-center gap-1">
-            <span className="text-slate-500 flex-shrink-0">姓名：</span>
-            <Input
-              value={form.patientName}
-              onChange={(e) => updateField('patientName', e.target.value)}
-              className="h-7 text-sm font-medium border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500"
-            />
-          </div>
-          <div className="flex items-center gap-1">
-            <span className="text-slate-500 flex-shrink-0">性别：</span>
-            <Input
-              value={form.patientGender}
-              onChange={(e) => updateField('patientGender', e.target.value)}
-              className="h-7 text-sm font-medium border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500"
-            />
-          </div>
-          <div className="flex items-center gap-1">
-            <span className="text-slate-500 flex-shrink-0">年龄：</span>
-              <Input
-                value={form.patientAge}
-                onChange={(e) => updateField('patientAge', e.target.value)}
-                className="h-7 text-sm font-medium border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500"
-              />
-              <span className="text-slate-500">岁</span>
-          </div>
-          <div className="flex items-center gap-1">
-            <span className="text-slate-500 flex-shrink-0">科室：</span>
-            <Input
-                value={form.department}
-                onChange={(e) => updateField('department', e.target.value)}
-                className="h-7 text-sm font-medium border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500"
-              />
-          </div>
-          <div className="flex items-center gap-1">
-            <span className="text-slate-500 flex-shrink-0">床号：</span>
-            <Input
-                value={form.bedNo}
-                onChange={(e) => updateField('bedNo', e.target.value)}
-                className="h-7 text-sm font-medium border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500"
-              />
-          </div>
-          <div className="flex items-center gap-1">
-            <span className="text-slate-500 flex-shrink-0">病案号：</span>
-            <Input
-              value={form.patientNo}
-              onChange={(e) => updateField('patientNo', e.target.value)}
-              className="h-7 text-sm font-medium border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500"
-            />
-          </div>
-        </div>
-      </div>
-
-      <div
-        className="consent-scroll-container"
-        style={{
-          maxHeight: 'calc(100vh - 240px)',
-          overflowY: 'auto',
-          padding: '16px 0',
-        }}
-      >
-      <A4Stack ref={printContentRef}>
-        {/* 页眉：院徽 + 中英文院名 + 文书标题 + 分隔线 */}
-        <DocHeader
-          title="自费项目知情同意书"
-          titleEn="SELF-PAY ITEMS INFORMED CONSENT"
-          showDivider
-        />
-
-        {/* 患者信息栏（横排分散对齐） */}
-        <div
-          className="mb-4"
-          style={{
-            width: '100%',
-            fontSize: '14px',
-            fontFamily: 'SimSun, 宋体, serif',
-            color: '#000',
-            lineHeight: 1.9,
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '4px 16px', width: '100%', marginBottom: '2px' }}>
-            <span style={{ whiteSpace: 'nowrap' }}>姓名：{form.patientName || '—'}</span>
-            <span style={{ whiteSpace: 'nowrap' }}>性别：{form.patientGender || '—'}</span>
-            <span style={{ whiteSpace: 'nowrap' }}>年龄：{form.patientAge ? `${form.patientAge}岁` : '—'}</span>
-            <span style={{ whiteSpace: 'nowrap' }}>科室：{form.department || '—'}</span>
-            <span style={{ whiteSpace: 'nowrap' }}>病区：{form.ward || '—'}</span>
-            <span style={{ whiteSpace: 'nowrap' }}>床号：{form.bedNo || '—'}</span>
-          </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '4px 16px', width: '100%' }}>
-            <span style={{ whiteSpace: 'nowrap' }}>{getPatientNoLabel(form.patientNo)}：{form.patientNo || '—'}</span>
-            <span style={{ whiteSpace: 'nowrap' }}>费用类型：自费</span>
-          </div>
-        </div>
-
-        {/* 告知内容 */}
-        <div className="mb-5">
-          <BilingualTitle cn="费用告知" level={2} align="left" />
-          <RichTextEditor
-            value={form.noticeContent}
-            onChange={(val: string) => updateField('noticeContent', val)}
-            minHeight="120px"
-            showTitleBar={false}
-          />
-        </div>
-
-        {/* 自费项目清单 */}
-        <div className="mb-5">
-          <BilingualTitle cn="自费项目明细" level={2} align="left" />
-          <div className="flex items-center justify-between mb-2 print:hidden">
-            <span className="text-sm font-bold text-slate-700 print:hidden">自费项目清单</span>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={addItem}
-              className="print:hidden h-7"
-            >
-              <Plus className="w-3.5 h-3.5 mr-1" />添加项目
-            </Button>
-          </div>
-          <div className="rounded-lg overflow-hidden">
-            <table className="emr-table">
-              <colgroup>
-                <col style={{ width: '6%' }} />
-                <col style={{ width: '34%' }} />
-                <col style={{ width: '16%' }} />
-                <col style={{ width: '12%' }} />
-                <col style={{ width: '10%' }} />
-                <col style={{ width: '14%' }} />
-                <col style={{ width: '8%' }} />
-              </colgroup>
-              <thead>
-                <tr>
-                  <th>序号</th>
-                  <th className="col-text">项目名称</th>
-                  <th className="col-text">规格</th>
-                  <th className="col-num">单价</th>
-                  <th className="col-num">数量</th>
-                  <th className="col-num">金额</th>
-                  <th className="print:hidden"></th>
-                </tr>
-              </thead>
-              <tbody>
-                {form.items.map((item, idx) => (
-                  <tr key={item.id}>
-                    <td>{idx + 1}</td>
-                    <td className="py-2 px-2">
-                      <Input
-                        value={item.name}
-                        onChange={(e) => updateItem(item.id, 'name', e.target.value)}
-                        className="h-7 text-sm"
-                        placeholder="项目名称"
-                      />
-                    </td>
-                    <td className="py-2 px-2">
-                      <Input
-                        value={item.spec}
-                        onChange={(e) => updateItem(item.id, 'spec', e.target.value)}
-                        className="h-7 text-sm"
-                        placeholder="规格"
-                      />
-                    </td>
-                    <td className="py-2 px-2">
-                      <Input
-                        value={item.unitPrice}
-                        onChange={(e) => updateItem(item.id, 'unitPrice', e.target.value)}
-                        className="h-7 text-sm text-right"
-                        placeholder="0"
-                      />
-                    </td>
-                    <td className="py-2 px-2">
-                      <Input
-                        value={item.quantity}
-                        onChange={(e) => updateItem(item.id, 'quantity', e.target.value)}
-                        className="h-7 text-sm text-right"
-                        placeholder="0"
-                      />
-                    </td>
-                    <td className="py-2 px-2 text-right text-amber-600 font-medium">
-                      ¥{item.amount || '0'}
-                    </td>
-                    <td className="py-2 px-2 print:hidden">
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => removeItem(item.id)}
-                        className="h-7 w-7 p-0 text-slate-400 hover:text-red-500"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </Button>
-                    </td>
-                  </tr>
-                ))}
-                <tr className="col-total">
-                  <td colSpan={5} className="col-text">
-                    合计金额
-                  </td>
-                  <td className="col-num text-amber-600">
-                    ¥{totalAmount.toFixed(2)}
-                  </td>
-                  <td className="print:hidden"></td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          <p className="text-xs text-slate-400 mt-2">
-            * 以上费用为预估金额，实际费用以发生为准。
-          </p>
-        </div>
-
-        {/* 患者/家属意见 */}
-        <div className="mb-5">
-          <div className="border border-slate-200 rounded-lg p-4 bg-amber-50/30">
-            <p className="text-sm text-slate-700 mb-3 leading-relaxed">
-              我已认真阅读并充分理解以上内容。经慎重考虑，我
-              <span className="font-bold text-amber-600">（同意 / 不同意）</span>
-              使用上述自费项目，并愿意承担全部费用。
-            </p>
-            <RadioGroup
-              value={form.consentOpinion}
-              onValueChange={(v) => updateField('consentOpinion', v as 'agree' | 'disagree')}
-              className="flex gap-6"
-            >
-              <div className="flex items-center gap-2">
-                <RadioGroupItem value="agree" id="spay-agree" />
-                <Label htmlFor="spay-agree" className="text-sm font-medium text-emerald-600">
-                  <CheckCircle className="w-4 h-4 inline mr-1" />同意自费
-                </Label>
-              </div>
-              <div className="flex items-center gap-2">
-                <RadioGroupItem value="disagree" id="spay-disagree" />
-                <Label htmlFor="spay-disagree" className="text-sm font-medium text-red-600">
-                  不同意
-                </Label>
-              </div>
-            </RadioGroup>
-          </div>
-        </div>
-
-        {/* 签字区 */}
-        <div className="border-t-2 border-slate-300 pt-4 mt-2">
-          <BilingualTitle cn="签字区" level={2} align="left" />
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="text-sm text-slate-600 mb-1 block">患者/家属签名</label>
-              <span className="inline-flex items-baseline gap-2 w-full">
-                <span className="text-sm text-slate-700 whitespace-nowrap flex-shrink-0">患者/家属签名：</span>
-                <span className="flex-1 border-b border-slate-400 min-w-[120px] h-5 inline-block" />
-              </span>
-              <div className="flex items-center gap-2 flex-wrap mt-2">
-                <div className="w-28">
-                  <Select value={form.patientRelation} onValueChange={(v) => updateField('patientRelation', v)}>
-                    <SelectTrigger className="h-8 text-sm">
-                      <SelectValue placeholder="关系" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {[
-                        '本人', '配偶', '父母', '子女', '兄弟姐妹',
-                        '祖父母', '外祖父母', '孙辈', '其他亲属',
-                        '法定代理人', '监护人', '代办人', '其他',
-                      ].map((opt) => (
-                        <SelectItem key={opt} value={opt}>{opt}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+       <div className="max-w-4xl mx-auto" data-print-content>
+         <div className="print-header hidden flex-col items-center mb-4 pb-3 border-b-2 border-slate-700">
+           <div className="flex items-center gap-3">
+             <Image
+               src={nailongEmblem}
+               alt="医院院徽"
+               className="print-header-logo rounded-full object-cover"
+               style={{ height: '52px', width: '52px' }}
+             />
+             <div style={{ textAlign: 'center', minWidth: '340px' }}>
+                <div className="text-3xl font-bold text-slate-800" style={{ letterSpacing: '3px', textAlign: 'center' }}>
+                  {hospitalName}
                 </div>
-                <span className="text-xs text-slate-600">与患者关系</span>
+                <div className="text-slate-500" style={{ fontSize: '11px', letterSpacing: '2px', marginTop: '5px', textAlign: 'center', fontFamily: 'Georgia, "Times New Roman", serif' }}>
+                  {hospitalEnName}
+                </div>
               </div>
             </div>
-           <div>
-             <label className="text-sm text-slate-600 mb-1 block">经治医师签名</label>
-             <SignatureSelect
-               role="doctor"
-               value={form.doctorName}
-               editable
-               variant="text"
-               onSelect={handleDoctorSelect}
-               onRevoke={() => updateField('doctorSigned', false)}
-               label="经治医师签名"
-               width={140}
-             />
+            <div className="text-right text-xs text-slate-500 mt-2 w-full">
+             <div>病案号：{form.patientNo}</div>
            </div>
-          </div>
-          <div className="text-right text-xs text-slate-500 mt-3">
-             <Input
-              type="date"
-              value={form.signatureDate}
-              onChange={(e) => updateField('signatureDate', e.target.value)}
-              className="inline-block w-40 text-sm"
-            />
-          </div>
-        </div>
-      </A4Stack>
+         </div>
+
+        <Card className="overflow-hidden">
+          <CardContent className="p-8">
+            <h1 className="text-2xl font-bold text-center text-slate-800 mb-6">
+              自费项目知情同意书
+            </h1>
+
+            <div className="border border-slate-300 rounded-lg p-4 mb-5 bg-slate-50">
+              <h3 className="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">
+                <User className="w-4 h-4" />患者基本信息
+              </h3>
+              <div className="grid grid-cols-3 gap-3 text-sm">
+                <div className="flex items-center gap-1">
+                  <span className="text-slate-500 flex-shrink-0">姓名：</span>
+                  <Input
+                    value={form.patientName}
+                    onChange={(e) => updateField('patientName', e.target.value)}
+                    className="h-7 text-sm font-medium border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500"
+                  />
+                </div>
+                <div className="flex items-center gap-1">
+                  <span className="text-slate-500 flex-shrink-0">性别：</span>
+                  <Input
+                    value={form.patientGender}
+                    onChange={(e) => updateField('patientGender', e.target.value)}
+                    className="h-7 text-sm font-medium border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500"
+                  />
+                </div>
+                <div className="flex items-center gap-1">
+                  <span className="text-slate-500 flex-shrink-0">年龄：</span>
+                  <Input
+                    value={form.patientAge}
+                    onChange={(e) => updateField('patientAge', e.target.value)}
+                    className="h-7 text-sm font-medium border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500"
+                  />
+                  <span className="text-slate-500">岁</span>
+                </div>
+                <div className="flex items-center gap-1">
+                  <span className="text-slate-500 flex-shrink-0">科室：</span>
+                  <Input
+                    value={form.department}
+                    onChange={(e) => updateField('department', e.target.value)}
+                    className="h-7 text-sm font-medium border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500"
+                  />
+                </div>
+                <div className="flex items-center gap-1">
+                  <span className="text-slate-500 flex-shrink-0">床号：</span>
+                  <Input
+                    value={form.bedNo}
+                    onChange={(e) => updateField('bedNo', e.target.value)}
+                    className="h-7 text-sm font-medium border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500"
+                  />
+                </div>
+                <div className="flex items-center gap-1">
+                  <span className="text-slate-500 flex-shrink-0">病案号：</span>
+                  <Input
+                    value={form.patientNo}
+                    onChange={(e) => updateField('patientNo', e.target.value)}
+                    className="h-7 text-sm font-medium border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="mb-5">
+              <Textarea
+                value={form.noticeContent}
+                onChange={(e) => updateField('noticeContent', e.target.value)}
+                className="min-h-[80px] text-sm text-slate-700 leading-relaxed bg-amber-50/30 border-amber-200"
+              />
+            </div>
+
+            <div className="mb-5">
+              <div className="flex items-center justify-between mb-2">
+                <label className="text-sm font-bold text-slate-700">自费项目清单</label>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={addItem}
+                  className="print:hidden h-7"
+                >
+                  <Plus className="w-3.5 h-3.5 mr-1" />添加项目
+                </Button>
+              </div>
+              <div className="border border-slate-200 rounded-lg overflow-hidden">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="bg-amber-50 text-slate-700">
+                      <th className="text-left py-2 px-2 font-medium w-10">序号</th>
+                      <th className="text-left py-2 px-2 font-medium">项目名称</th>
+                      <th className="text-left py-2 px-2 font-medium w-24">规格</th>
+                      <th className="text-right py-2 px-2 font-medium w-20">单价</th>
+                      <th className="text-right py-2 px-2 font-medium w-16">数量</th>
+                      <th className="text-right py-2 px-2 font-medium w-20">金额</th>
+                      <th className="py-2 px-2 w-10 print:hidden"></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {form.items.map((item, idx) => (
+                      <tr key={item.id} className="border-t border-slate-100">
+                        <td className="py-2 px-2 text-slate-500 text-center">{idx + 1}</td>
+                        <td className="py-2 px-2">
+                          <Input
+                            value={item.name}
+                            onChange={(e) => updateItem(item.id, 'name', e.target.value)}
+                            className="h-7 text-sm"
+                            placeholder="项目名称"
+                          />
+                        </td>
+                        <td className="py-2 px-2">
+                          <Input
+                            value={item.spec}
+                            onChange={(e) => updateItem(item.id, 'spec', e.target.value)}
+                            className="h-7 text-sm"
+                            placeholder="规格"
+                          />
+                        </td>
+                        <td className="py-2 px-2">
+                          <Input
+                            value={item.unitPrice}
+                            onChange={(e) => updateItem(item.id, 'unitPrice', e.target.value)}
+                            className="h-7 text-sm text-right"
+                            placeholder="0"
+                          />
+                        </td>
+                        <td className="py-2 px-2">
+                          <Input
+                            value={item.quantity}
+                            onChange={(e) => updateItem(item.id, 'quantity', e.target.value)}
+                            className="h-7 text-sm text-right"
+                            placeholder="0"
+                          />
+                        </td>
+                        <td className="py-2 px-2 text-right text-amber-600 font-medium">
+                          ¥{item.amount || '0'}
+                        </td>
+                        <td className="py-2 px-2 print:hidden">
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => removeItem(item.id)}
+                            className="h-7 w-7 p-0 text-slate-400 hover:text-red-500"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </Button>
+                        </td>
+                      </tr>
+                    ))}
+                    <tr className="border-t-2 border-amber-200 bg-amber-50/50">
+                      <td colSpan={5} className="py-2 px-3 text-right font-medium text-slate-700">
+                        合计金额
+                      </td>
+                      <td className="py-2 px-2 text-right font-bold text-amber-600">
+                        ¥{totalAmount.toFixed(2)}
+                      </td>
+                      <td className="print:hidden"></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <p className="text-xs text-slate-400 mt-2">
+                * 以上费用为预估金额，实际费用以发生为准。
+              </p>
+            </div>
+
+            <div className="mb-5">
+              <div className="border border-slate-200 rounded-lg p-4 bg-amber-50/30">
+                <p className="text-sm text-slate-700 mb-3 leading-relaxed">
+                  我已认真阅读并充分理解以上内容。经慎重考虑，我
+                  <span className="font-bold text-amber-600">（同意 / 不同意）</span>
+                  使用上述自费项目，并愿意承担全部费用。
+                </p>
+                <RadioGroup
+                  value={form.consentOpinion}
+                  onValueChange={(v) => updateField('consentOpinion', v as 'agree' | 'disagree')}
+                  className="flex gap-6"
+                >
+                  <div className="flex items-center gap-2">
+                    <RadioGroupItem value="agree" id="spay-agree" />
+                    <Label htmlFor="spay-agree" className="text-sm font-medium text-emerald-600">
+                      <CheckCircle className="w-4 h-4 inline mr-1" />同意自费
+                    </Label>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <RadioGroupItem value="disagree" id="spay-disagree" />
+                    <Label htmlFor="spay-disagree" className="text-sm font-medium text-red-600">
+                      不同意
+                    </Label>
+                  </div>
+                </RadioGroup>
+              </div>
+            </div>
+
+             <div className="border-t-2 border-slate-300 pt-4 mt-2">
+               <h3 className="text-sm font-bold text-slate-700 mb-3 text-center">签 字 区</h3>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="text-sm text-slate-600 mb-1 block">患者/家属签名</label>
+                    <span className="inline-flex items-baseline gap-2 w-full">
+                      <span className="text-sm text-slate-700 whitespace-nowrap flex-shrink-0">患者/家属签名：</span>
+                      <span className="flex-1 border-b border-slate-400 min-w-[120px] h-5 inline-block" />
+                    </span>
+                    <div className="flex items-center gap-2 flex-wrap mt-2">
+                      <div className="w-28">
+                        <Select value={form.patientRelation} onValueChange={(v) => updateField('patientRelation', v)}>
+                          <SelectTrigger className="h-8 text-sm">
+                            <SelectValue placeholder="关系" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {[
+                              '本人', '配偶', '父母', '子女', '兄弟姐妹',
+                              '祖父母', '外祖父母', '孙辈', '其他亲属',
+                              '法定代理人', '监护人', '代办人', '其他',
+                            ].map((opt) => (
+                              <SelectItem key={opt} value={opt}>{opt}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <span className="text-xs text-slate-600">与患者关系</span>
+                    </div>
+                  </div>
+                 <div>
+                   <label className="text-sm text-slate-600 mb-1 block">经治医师签名</label>
+                   <SignatureSelect
+                     role="doctor"
+                     value={form.doctorName}
+                     editable
+                     variant="text"
+                     onSelect={handleDoctorSelect}
+                     onRevoke={() => updateField('doctorSigned', false)}
+                     label="经治医师签名"
+                     width={140}
+                   />
+                 </div>
+               </div>
+               <div className="text-right text-xs text-slate-500 mt-3">
+                 <Input
+                   type="date"
+                   value={form.signatureDate}
+                   onChange={(e) => updateField('signatureDate', e.target.value)}
+                   className="inline-block w-40 text-sm"
+                 />
+               </div>
+             </div>
+          </CardContent>
+        </Card>
       </div>
 
       <style>{`
-        .consent-scroll-container .rich-editor-wrapper > .border-b.bg-white.flex-shrink-0 {
-          position: sticky !important;
-          top: 0;
-          z-index: 20;
-          background: #fff;
-        }
-        .consent-scroll-container .rich-editor-wrapper [contenteditable] p,
-        .consent-scroll-container .rich-editor-wrapper [contenteditable] div,
-        .consent-scroll-container .rich-editor-wrapper [contenteditable] span,
-        .consent-scroll-container .rich-editor-wrapper [contenteditable] li {
-          font-size: 14px !important;
-          line-height: 1.7 !important;
-          color: #000 !important;
+        @media print {
+          body {
+            overflow: visible !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            background: #fff !important;
+          }
+          .consent-selfpay-page > *:not([data-print-content]) {
+            display: none !important;
+          }
+          [data-print-content] {
+            display: block !important;
+            max-width: none !important;
+            margin: 0 !important;
+            width: 100% !important;
+            padding: 0 !important;
+          }
+          [data-print-content] .card,
+          [data-print-content] .overflow-hidden {
+            overflow: visible !important;
+            box-shadow: none !important;
+            border: 1px solid #e2e8f0 !important;
+          }
+          [data-print-content] .rounded-lg,
+          [data-print-content] .rounded-md {
+            border-radius: 0 !important;
+          }
+          [data-print-content] section,
+          [data-print-content] .mb-4,
+          [data-print-content] .mb-5 {
+            break-inside: avoid;
+            page-break-inside: auto;
+          }
+          [data-print-content] input,
+          [data-print-content] textarea {
+            border: none !important;
+            box-shadow: none !important;
+            background: transparent !important;
+            color: #1a202c !important;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+          }
+          [data-print-content] table {
+            border-collapse: collapse !important;
+          }
+          [data-print-content] table th,
+          [data-print-content] table td {
+            border: 1px solid #cbd5e1 !important;
+          }
+           .print-header {
+             text-align: center !important;
+             display: flex !important;
+             flex-direction: column !important;
+             align-items: center !important;
+             justify-content: normal !important;
+           }
+          .print-header-logo {
+            height: 52px !important;
+            width: 52px !important;
+            border-radius: 50% !important;
+            object-fit: cover !important;
+          }
+          * {
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+          }
+           @page {
+             size: A4 portrait;
+             margin: 15mm;
+           }
         }
       `}</style>
-
     </div>
   );
 }

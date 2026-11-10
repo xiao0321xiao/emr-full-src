@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo, useRef } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import ListLoader from '@client/src/components/ListLoader';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -17,9 +17,8 @@ import {
   Trash2,
   Download,
   Image as ImageIcon,
+  Eye,
   X,
-  Pencil,
-  Mail,
 } from 'lucide-react';
 import * as api from '@client/src/api';
 import * as hisApi from '@client/src/api/his';
@@ -29,12 +28,13 @@ import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
 import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
 import { DoctorSignature } from '@client/src/components/DoctorSignature';
-import { DoctorSelect, PatientSelect, BedSelect, WardSelect, DepartmentSelect } from '@client/src/components/selectors';
+import { DoctorSelect, PatientSelect, BedSelect } from '@client/src/components/selectors';
 import type { Doctor } from '@client/src/data/doctors';
 import type { BedItem } from '@client/src/data/beds';
 import { GENDER_OPTIONS, type Patient } from '@client/src/data/patients';
 import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
 import { SearchableDeptSelect } from '@client/src/components/SearchableDeptSelect';
+import SearchableSelect from '@client/src/components/SearchableSelect';
 import { mergeWithExtraDepts } from '@client/src/data/departments-extra';
 import {
   Select,
@@ -56,29 +56,20 @@ import {
   DialogTitle,
   DialogFooter,
 } from '@client/src/components/ui/dialog';
-import HospitalCertificatePrint, { buildHospitalCertHtml } from '@client/src/components/HospitalCertificatePrint';
-import SendEmailDialog, { type EmailAttachmentItem } from '@client/src/components/SendEmailDialog';
-import { buildAdmissionCertEmailData } from '@client/src/hooks/useSendEmail';
-import '@client/src/components/a4-stacking.css';
+import HospitalCertificatePrint from '@client/src/components/HospitalCertificatePrint';
 import { Input } from '@client/src/components/ui/input';
-import { Button } from '@client/src/components/ui/button';
-import { Label } from '@client/src/components/ui/label';
-import { Textarea } from '@client/src/components/ui/textarea';
 import { stripIcdCodeFromText } from '@client/src/utils/icd-diagnosis-map';
 import { getDiagnosisWithIcdDisplay } from '@client/src/data/clinic';
-
+import { generateWardName } from '@client/src/utils/ward-name';
 import { exportHospitalCertificateToDocx } from '@client/src/utils/export-hospital-certificate-docx';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
-import stampImg from '@client/src/assets/hospital-stamp.gif';
-import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
-import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
-import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
-import {
-  printFromDom,
-  exportImageFromDom,
-} from '@client/src/utils/print-pipeline';
+import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { Image } from '@client/src/components/ui/image';
 import type { HisAdmissionRequest, HisInpatient, HospitalCertificate } from '@shared/api.interface';
+
+const HOSPITAL_NAME = '奶龙国第一人民医院';
+const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
 
 const ADMISSION_SOURCE_OPTIONS = [
   '门诊',
@@ -130,12 +121,11 @@ interface PendingAdmissionRecord {
 export default function AdmissionPage() {
   const navigate = useNavigate();
   const { profile } = useDoctorProfile();
+  const { hospitalName, hospitalEnName } = useHospitalName();
   const [searchParams] = useSearchParams();
   const bedIdParam = searchParams.get('bedId');
   const deptIdParam = searchParams.get('deptId');
-  // 住院证页内 A4 预览模式（替代原 Dialog 预览）
-  const [certPreviewOpen, setCertPreviewOpen] = useState(false);
-  const certPrintRef = useRef<HTMLDivElement>(null);
+  const [printViewMode, setPrintViewMode] = useState(false);
 
   const [departments, setDepartments] = useState<HisDepartment[]>([]);
   const [beds, setBeds] = useState<HisBed[]>([]);
@@ -146,6 +136,7 @@ export default function AdmissionPage() {
 
   const [selectedDeptId, setSelectedDeptId] = useState(deptIdParam || '');
   const [selectedWard, setSelectedWard] = useState('');
+  const [wardOptions, setWardOptions] = useState<{ id: string; name: string; totalBeds: number; availableBeds: number }[]>([]);
   const [selectedBedId, setSelectedBedId] = useState(bedIdParam || '');
   const [selectedBed, setSelectedBed] = useState<BedItem | null>(null);
   const [selectedRecord, setSelectedRecord] = useState<ClinicRecord | null>(null);
@@ -239,32 +230,10 @@ export default function AdmissionPage() {
     return lines.map((l) => l.replace(/^\d+\.\s*/, '')).join('、');
   };
 
-  /**
-   * 住院证诊断格式化：多条用"； "分隔，连续呈现，去编号和去重
-   */
-  const formatDiagnosisForCert = (raw?: string): string => {
-    if (!raw?.trim()) return '';
-    let parts = raw.split(/\n+/).map((s) => s.trim()).filter(Boolean);
-    parts = parts.flatMap((p) =>
-      p.split(/[；;、]/).map((s) => s.trim()).filter(Boolean)
-    );
-    parts = parts.map((p) => p.replace(/^\d+\.\s*/, '').trim()).filter(Boolean);
-    const seen = new Set<string>();
-    const unique = parts.filter((p) => {
-      const key = p.toLowerCase();
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    });
-    return unique.join('； ');
-  };
-
   // 性别编辑状态
   const [genderValue, setGenderValue] = useState<string>('');
   const [genderCustom, setGenderCustom] = useState<string>('');
   const [patientAge, setPatientAge] = useState<string>('');
-  const [patientName, setPatientName] = useState<string>('');
-  const [outpatientNo, setOutpatientNo] = useState<string>('');
   const isGenderOther = genderValue === '其他';
   const [selectedDoctor, setSelectedDoctor] = useState<Doctor | null>(null);
   const [nursingGrade, setNursingGrade] = useState('二级');
@@ -290,34 +259,10 @@ export default function AdmissionPage() {
   // 当前激活 tab
   const [activeTab, setActiveTab] = useState('pending');
 
-  // 住院证预览数据
+  // 住院证打印弹窗
+  const [certPrintOpen, setCertPrintOpen] = useState(false);
   const [printCertData, setPrintCertData] = useState<HospitalCertificate | null>(null);
   const [certStamped, setCertStamped] = useState(false);
-  // 邮件对话框
-  const [emailDialogOpen, setEmailDialogOpen] = useState(false);
-  const [emailPreparing, setEmailPreparing] = useState(false);
-  const [emailSubject, setEmailSubject] = useState('');
-  const [emailHtml, setEmailHtml] = useState('');
-  const [emailDocPreviewHtml, setEmailDocPreviewHtml] = useState('');
-  const [emailAttachments, setEmailAttachments] = useState<EmailAttachmentItem[]>([]);
-  const [emailPatientName, setEmailPatientName] = useState('');
-  const [emailRecordNo, setEmailRecordNo] = useState('');
-  // 住院证编辑弹窗
-  const [certEditOpen, setCertEditOpen] = useState(false);
-  const [editingCert, setEditingCert] = useState<AdmissionCertificate | null>(null);
-  const [certEditForm, setCertEditForm] = useState({
-    patientName: '',
-    gender: '',
-    age: '',
-    diagnosis: '',
-    targetDepartment: '',
-    targetDeptId: '',
-    targetWard: '',
-    admissionReason: '',
-    doctorSuggestion: '',
-    doctorName: '',
-  });
-  const [certEditSaving, setCertEditSaving] = useState(false);
   // 住院证删除确认弹窗
   const [certDeleteOpen, setCertDeleteOpen] = useState(false);
   const [deletingCert, setDeletingCert] = useState<AdmissionCertificate | null>(null);
@@ -558,7 +503,26 @@ export default function AdmissionPage() {
      setActiveCertId(null);
    }, [searchParams]);
 
-
+  // 科室变化时生成对应病区列表（每临床科室 5 个病区）
+  useEffect(() => {
+    const deptName = departments.find((d) => d.id === selectedDeptId)?.name;
+    if (deptName) {
+      const wards: { id: string; name: string; totalBeds: number; availableBeds: number }[] = [];
+      for (let i = 1; i <= 5; i++) {
+        const wardName = generateWardName(deptName, i);
+        wards.push({
+          id: `${deptName}-${i}`,
+          name: wardName,
+          totalBeds: 100,
+          availableBeds: 90 + Math.floor(Math.random() * 10),
+        });
+      }
+      setWardOptions(wards);
+    } else {
+      setWardOptions([]);
+      setSelectedWard('');
+    }
+  }, [selectedDeptId, departments]);
 
   useEffect(() => {
     if (!selectedDeptId) {
@@ -635,9 +599,7 @@ export default function AdmissionPage() {
 
   const handleSelectPatient = (record: ClinicRecord) => {
     setSelectedRecord(record);
-    setPatientName(record.patientName || '');
-    setOutpatientNo(record.recordNo || '');
-    setPatientAge(typeof record.age === 'number' ? String(record.age) : (record.age || ''));
+    setPatientAge(record.age || '');
     if (record.diagnoses && record.diagnoses.length > 0) {
       const diagText = record.diagnoses
         .map((d) => getDiagnosisWithIcdDisplay(d))
@@ -814,10 +776,9 @@ export default function AdmissionPage() {
       );
       if (matchedDept) {
         setSelectedDeptId(matchedDept.id);
-        // 科室变更后清空病区和床位，逐级选择
-        setSelectedWard('');
-        setSelectedBedId('');
-        setSelectedBed(null);
+        // 自动回填病区（默认一病区）
+        const defaultWard = generateWardName(matchedDept.name, 1);
+        setSelectedWard(defaultWard);
         if (patient.bedNo) {
           const matchedBed = beds.find(
             (b) => b.bedNo === patient.bedNo || b.bedNo.includes(patient.bedNo) || patient.bedNo.includes(b.bedNo)
@@ -1073,7 +1034,7 @@ export default function AdmissionPage() {
       applyDepartment: cert.targetDepartment,
       prescribingDoctorName: cert.doctorName,
       prescribingDoctorId: cert.doctorId,
-      registrationNo: (cert as AdmissionCertificate & { registrationNo?: string }).registrationNo || '',
+      registrationNo: `ZZ${cert.id.slice(-8).toUpperCase()}`,
       createdAt: cert.createdAt,
       updatedAt: cert.createdAt,
       condition: 'normal',
@@ -1081,153 +1042,25 @@ export default function AdmissionPage() {
       depositAmount: 0,
     };
     setPrintCertData(printData);
-    setCertPreviewOpen(true);
+    setCertPrintOpen(true);
   };
 
-  const handleViewCertForRequest = async (req: HisAdmissionRequest): Promise<void> => {
-    if (!req.clinicRecordId) {
-      toast.info('该申请无关联住院证');
-      return;
-    }
-    try {
-      const res = await hisApi.listHospitalCertificates({
-        clinicRecordId: req.clinicRecordId,
-        page: 1,
-        pageSize: 1,
-      });
-      if (res.items && res.items.length > 0) {
-        const cert = res.items[0];
-        setPrintCertData(cert);
-        setCertPreviewOpen(true);
-      } else {
-        toast.info('该申请暂无住院证记录');
-      }
-    } catch (e: unknown) {
-      logger.error('查询住院证失败', e);
-      toast.error('查询住院证失败');
-    }
-  };
-
-  // 打开住院证编辑弹窗
-  const handleEditCertificate = (cert: AdmissionCertificate) => {
-    setEditingCert(cert);
-    // 根据科室名称反查科室 ID，用于病区联动下拉
-    const matchedDept = departments.find(
-      (d) => d.name === cert.targetDepartment || d.id === cert.targetDeptId,
-    );
-    setCertEditForm({
-      patientName: cert.patientName || '',
-      gender: cert.gender || '',
-      age: cert.age != null ? String(cert.age) : '',
-      diagnosis: cert.diagnosis || '',
-      targetDepartment: cert.targetDepartment || '',
-      targetDeptId: matchedDept?.id || cert.targetDeptId || '',
-      targetWard: cert.targetWard || '',
-      admissionReason: cert.admissionReason || '',
-      doctorSuggestion: cert.doctorSuggestion || '',
-      doctorName: cert.doctorName || '',
-    });
-    setCertEditOpen(true);
-  };
-
-  // 保存住院证编辑
-  const handleEditCertSave = async () => {
-    if (!editingCert) return;
-    setCertEditSaving(true);
-    try {
-      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(editingCert.id);
-      const updated: AdmissionCertificate = {
-        ...editingCert,
-        diagnosis: certEditForm.diagnosis,
-        targetDepartment: certEditForm.targetDepartment,
-        targetWard: certEditForm.targetWard,
-        admissionReason: certEditForm.admissionReason,
-        doctorSuggestion: certEditForm.doctorSuggestion,
-        doctorName: certEditForm.doctorName,
-      };
-
-      if (isUuid) {
-        try {
-          await hisApi.updateHospitalCertificate(editingCert.id, {
-            preliminaryDiagnosis: certEditForm.diagnosis,
-            appointmentDepartment: certEditForm.targetDepartment,
-            appointmentWard: certEditForm.targetWard,
-            prescribingDoctorName: certEditForm.doctorName,
-          });
-        } catch (e: unknown) {
-          logger.warn('后端更新住院证失败，继续本地更新', e);
-        }
-      }
-
-      // 更新 localStorage
-      try {
-        const all: AdmissionCertificate[] = JSON.parse(
-          localStorage.getItem(ADMISSION_CERT_STORAGE_KEY) || '[]'
-        );
-        const updatedList = all.map((c) =>
-          c.id === editingCert.id ? { ...updated } : c
-        );
-        localStorage.setItem(ADMISSION_CERT_STORAGE_KEY, JSON.stringify(updatedList));
-      } catch (e: unknown) {
-        logger.error('更新 localStorage 住院证失败', e);
-      }
-
-      // 更新 pendingCerts 状态
-      setPendingCerts((prev) =>
-        prev.map((c) => (c.id === editingCert.id ? { ...updated } : c))
-      );
-
-      // 同步更新打印预览数据
-      const printData: HospitalCertificate = {
-        id: updated.id,
-        patientName: updated.patientName,
-        patientGender: updated.gender,
-        patientAge: String(updated.age),
-        preliminaryDiagnosis: updated.diagnosis,
-        appointmentDepartment: updated.targetDepartment,
-        appointmentWard: updated.targetWard || '',
-        outpatientDate: updated.admissionDate,
-        applyDepartment: updated.targetDepartment,
-        prescribingDoctorName: updated.doctorName,
-        prescribingDoctorId: updated.doctorId,
-        registrationNo: (updated as AdmissionCertificate & { registrationNo?: string }).registrationNo || '',
-        createdAt: updated.createdAt,
-        updatedAt: new Date().toISOString(),
-        condition: 'normal',
-        isDaycare: false,
-        depositAmount: 0,
-      };
-      setPrintCertData(printData);
-
-      toast.success('住院证已更新');
-      setCertEditOpen(false);
-      setEditingCert(null);
-    } catch (e: unknown) {
-      logger.error('保存住院证编辑失败', e);
-      toast.error('保存失败，请稍后重试');
-    } finally {
-      setCertEditSaving(false);
-    }
-  };
-
+  // 构建住院证 A4 文档 HTML
   const buildPrintHtml = (): string => {
     if (!printCertData) return '<!DOCTYPE html><html><body></body></html>';
+    const hName = hospitalName || HOSPITAL_NAME;
+    const hEn = hospitalEnName || HOSPITAL_EN;
+    const emblemUrl = typeof window !== 'undefined'
+      ? new URL(nailongEmblem, window.location.href).href
+      : nailongEmblem;
+
     const cert = printCertData;
     const doctorName = cert.prescribingDoctorName || '';
     const sigUrl = doctorName ? getSignatureByName(doctorName, 'doctor') : '';
-    const admissionDate = cert.outpatientDate ? formatDate(cert.outpatientDate) : '';
-    const diagnosisText = formatDiagnosisForCert(cert.preliminaryDiagnosis);
-    const condition = cert.condition === 'urgent' ? '紧急' : '普通';
-    const daycare = cert.isDaycare ? '是' : '否';
-    const deposit = cert.depositAmount != null ? String(cert.depositAmount) : '';
-    const wardText = cert.appointmentWard
-      ? `${cert.appointmentWard}${cert.appointmentBed ? `  ${cert.appointmentBed}床` : ''}`
+    const admissionDate = cert.outpatientDate
+      ? new Date(cert.outpatientDate).toLocaleDateString('zh-CN')
       : '';
-    const stampUrl = typeof window !== 'undefined'
-      ? new URL(stampImg, window.location.href).href
-      : stampImg;
-
-    const diagnosisEscaped = diagnosisText
+    const diagnosisEscaped = (cert.preliminaryDiagnosis || '')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;');
 
@@ -1236,249 +1069,75 @@ export default function AdmissionPage() {
 <html><head><meta charset="utf-8">
 <title>住院证 - ${cert.registrationNo || ''}</title>
 <style>
-  @page { size: A4 portrait; margin: 0; }
-  body {
-    font-family: "SimSun", "宋体", serif;
-    font-size: 22px;
-    line-height: 1.8;
-    color: #000;
-    margin: 0;
-    padding: 0;
-    -webkit-print-color-adjust: exact;
-    print-color-adjust: exact;
-  }
-  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
+  @page { size: A4 portrait; margin: 20mm 20mm; }
+  body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
+  .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; margin-bottom: 16px; border-bottom: 2px solid #334155; }
+  .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
+  .print-logo { width: 52px; height: 52px; border-radius: 50%; object-fit: cover; }
+  .print-hospital-name { font-size: 28px; font-weight: bold; color: #1a365d; line-height: 1.2; }
+  .print-hospital-en { font-size: 11px; color: #64748b; letter-spacing: 0.2em; margin-top: 2px; font-family: Georgia, serif; }
+  .print-cert-no { text-align: right; font-size: 14px; color: #475569; font-weight: bold; letter-spacing: 0.1em; }
+  .print-title { text-align: center; font-size: 28px; font-weight: bold; color: #1e293b; margin: 8px 0 24px 0; letter-spacing: 0.3em; }
+  .print-body { font-size: 15px; line-height: 2; color: #1a202c; }
+  .print-field-row { display: flex; border-bottom: 1px solid #cbd5e1; padding: 8px 0; page-break-inside: avoid; }
+  .print-field-label { flex: 0 0 120px; color: #475569; font-weight: bold; }
+  .print-field-value { flex: 1; word-break: break-all; }
+  .print-section-title { font-size: 16px; font-weight: bold; margin: 16px 0 8px 0; padding-bottom: 4px; border-bottom: 1px solid #94a3b8; color: #1e293b; }
+  .print-sign-area { margin-top: 40px; display: flex; justify-content: flex-end; align-items: flex-end; page-break-inside: avoid; position: relative; }
+  .print-sign-info { text-align: right; margin-right: 12px; line-height: 1.6; }
+  .print-sign-info .doctor-name { font-size: 16px; font-weight: bold; color: #1e293b; }
+  .print-sign-info .date-line { font-size: 13px; color: #64748b; }
+  .print-sign-img { height: 36px; width: auto; object-fit: contain; background: transparent; }
+  .print-doctor-suggest { min-height: 80px; white-space: pre-wrap; word-break: break-word; }
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   img { max-width: 100%; }
-
-  ${PRINT_HEADER_CSS}
-  .print-header-right { bottom: 4px; top: auto; transform: none; font-family: "SimSun", "宋体", serif; font-size: 16px; }
-  .print-header-divider { border-bottom: 2px solid #000; margin-bottom: 20px; }
-
-  /* 信息栏 */
-  .hc-body {
-    font-size: 22px;
-    font-family: "SimSun", "宋体", serif;
-    color: #000;
-    line-height: 1.8;
-  }
-  .hc-row {
-    margin-bottom: 14px;
-  }
-  .hc-label {
-    margin-right: 4px;
-  }
-  .hc-underline {
-    display: inline-block;
-    border-bottom: 1px solid #000;
-    text-align: center;
-    vertical-align: baseline;
-    padding-bottom: 1px;
-    line-height: 1.6;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .hc-underline-left {
-    text-align: left;
-  }
-  .hc-diagnosis-val {
-    display: inline-block;
-    width: 420px;
-    border-bottom: 1px solid #000;
-    text-align: left;
-    vertical-align: baseline;
-    padding-bottom: 1px;
-    line-height: 1.6;
-    min-height: 36px;
-    word-break: break-all;
-    white-space: normal;
-  }
-  .hc-space {
-    display: inline-block;
-    width: 24px;
-  }
-
-  /* 医生签字区 */
-  .hc-sign-area {
-    margin-top: 30px;
-    position: relative;
-    min-height: 55mm;
-    page-break-inside: avoid;
-  }
-  .hc-sign-row {
-    display: flex;
-    justify-content: flex-end;
-  }
-  .hc-sign-wrap {
-    display: flex;
-    align-items: flex-end;
-    position: relative;
-    z-index: 1;
-  }
-  .hc-sign-label {
-    font-family: "SimSun", "宋体", serif;
-    font-size: 22px;
-    font-weight: 500;
-    color: #000;
-    white-space: nowrap;
-    line-height: 1;
-    padding-bottom: 2px;
-  }
-  .hc-sign-line {
-    display: flex;
-    align-items: flex-end;
-    justify-content: center;
-    position: relative;
-    min-width: 200px;
-    height: 56px;
-    border-bottom: 1px solid #000;
-    margin-left: 4px;
-  }
-  .hc-doctor-printed {
-    font-family: "SimSun", "宋体", serif;
-    font-size: 18px;
-    color: #000;
-    position: absolute;
-    left: 4px;
-    bottom: 6px;
-    line-height: 1;
-  }
-  .hc-sign-img {
-    max-height: 40px;
-    height: 40px;
-    width: auto;
-    object-fit: contain;
-    background: transparent;
-    position: absolute;
-    bottom: 2px;
-    right: 8px;
-    z-index: 1;
-  }
-  .hc-sign-hand {
-    font-family: "KaiTi", "楷体", cursive;
-    font-size: 32px;
-    color: #000;
-    position: absolute;
-    bottom: 4px;
-    right: 12px;
-    line-height: 1;
-    z-index: 1;
-  }
-
-  /* 印章 */
-  .hc-stamp {
-    position: absolute;
-    right: 0;
-    bottom: -8mm;
-    width: 50mm;
-    height: 50mm;
-    z-index: 0;
-    opacity: 0.9;
-    pointer-events: none;
-    object-fit: contain;
-  }
-
-  /* 底部横线 */
-  .hc-bottom-line {
-    border-bottom: 3px solid #000;
-    margin-top: 20px;
-    page-break-inside: avoid;
-  }
 </style></head><body>
-  <div class="hc-body">
-    ${buildPrintHeaderHtml({
-      emblemUrl: new URL(hospitalEmblem, window.location.href).href,
-      hospitalName: HOSPITAL_CN_NAME,
-      hospitalEn: HOSPITAL_EN_NAME,
-      title: '住　　院　　证',
-      cnFontSize: 32,
-      cnLetterSpacing: '2px',
-      enFontSize: 15,
-      titleFontSize: 30,
-      titleLetterSpacing: '0.4em',
-      hospitalBlockWidth: 338,
-      showDivider: true,
-      rightContentHtml: `<div style="font-family:'SimSun','宋体',serif;font-size:16px;color:#000;white-space:nowrap;text-align:right;">登记号：${cert.registrationNo || ''}</div>`,
-    })}
-    <div class="hc-row">
-      <span class="hc-label">姓　名：</span>
-      <span class="hc-underline" style="width:160px;">${cert.patientName || '&amp;nbsp;'}</span>
-      <span class="hc-space"></span>
-      <span class="hc-label">性别：</span>
-      <span class="hc-underline" style="width:120px;">${cert.patientGender || '&amp;nbsp;'}</span>
-      <span class="hc-space"></span>
-      <span class="hc-label">年龄：</span>
-      <span class="hc-underline" style="width:140px;">${cert.patientAge ? cert.patientAge + '岁' : '&amp;nbsp;'}</span>
-    </div>
-
-    <div class="hc-row">
-      <span class="hc-label">联系电话：</span>
-      <span class="hc-underline" style="width:400px;">${cert.contactPhone || '&amp;nbsp;'}</span>
-    </div>
-
-    <div class="hc-row">
-      <span class="hc-label">联系人：</span>
-      <span class="hc-underline" style="width:160px;">${cert.contactPerson || '&amp;nbsp;'}</span>
-      <span class="hc-space"></span>
-      <span class="hc-label">联系人电话：</span>
-      <span class="hc-underline" style="width:280px;">${cert.contactPersonPhone || '&amp;nbsp;'}</span>
-    </div>
-
-    <div class="hc-row">
-      <span class="hc-label" style="vertical-align:baseline;">初步诊断：</span>
-      <span class="hc-diagnosis-val">${diagnosisEscaped || '&amp;nbsp;'}</span>
-    </div>
-
-    <div class="hc-row">
-      <span class="hc-label">预约科室：</span>
-      <span class="hc-underline" style="width:420px;">${cert.appointmentDepartment || '&amp;nbsp;'}</span>
-    </div>
-
-    <div class="hc-row">
-      <span class="hc-label">预约病区：</span>
-      <span class="hc-underline" style="width:420px;">${wardText || '&amp;nbsp;'}</span>
-    </div>
-
-    <div class="hc-row">
-      <span class="hc-label">门诊日期：</span>
-      <span class="hc-underline" style="width:180px;">${admissionDate || '&amp;nbsp;'}</span>
-      <span class="hc-space"></span>
-      <span class="hc-label">病情：</span>
-      <span class="hc-underline" style="width:120px;">${condition}</span>
-      <span class="hc-space"></span>
-      <span class="hc-label">是否日间：</span>
-      <span class="hc-underline" style="width:120px;">${daycare}</span>
-    </div>
-
-    <div class="hc-row">
-      <span class="hc-label">住院押金：</span>
-      <span class="hc-underline" style="width:180px;">${deposit || '&amp;nbsp;'}</span>
-      <span style="margin-left:4px;">元</span>
-    </div>
-
-    <div class="hc-row">
-      <span class="hc-label">申请科室：</span>
-      <span class="hc-underline" style="width:220px;">${cert.applyDepartment || '&amp;nbsp;'}</span>
-      <span class="hc-space"></span>
-      <span class="hc-label">开证医师：</span>
-      <span class="hc-underline" style="width:220px;">${doctorName || '&amp;nbsp;'}</span>
-    </div>
-  </div>
-
-  <div class="hc-sign-area">
-    <div class="hc-sign-row">
-      <div class="hc-sign-wrap">
-        <span class="hc-sign-label">医生签字：</span>
-        <div class="hc-sign-line">
-          <span class="hc-doctor-printed">${doctorName || ''}</span>
-          ${sigUrl ? `<img src="${sigUrl}" class="hc-sign-img" alt="签名" />` : `<span class="hc-sign-hand">${doctorName || ''}</span>`}
-        </div>
+  <div class="print-header">
+    <div class="print-logo-wrap">
+      <img src="${emblemUrl}" class="print-logo" alt="院徽" />
+      <div>
+        <div class="print-hospital-name">${hName}</div>
+        <div class="print-hospital-en">${hEn}</div>
       </div>
     </div>
-    ${certStamped ? `<img src="${stampUrl}" class="hc-stamp" alt="医院业务专用章" />` : ''}
+    <div class="print-cert-no">住院证号：${cert.registrationNo || ''}</div>
   </div>
-
-  <div class="hc-bottom-line"></div>
+  <h1 class="print-title">住 院 证</h1>
+  <div class="print-body">
+    <div class="print-section-title">患者基本信息</div>
+    <div class="print-field-row">
+      <div class="print-field-label">姓名</div>
+      <div class="print-field-value">${cert.patientName || ''}</div>
+      <div class="print-field-label">性别</div>
+      <div class="print-field-value">${cert.patientGender || ''}</div>
+      <div class="print-field-label">年龄</div>
+      <div class="print-field-value">${cert.patientAge || ''}岁</div>
+    </div>
+    <div class="print-field-row">
+      <div class="print-field-label">诊断</div>
+      <div class="print-field-value">${diagnosisEscaped}</div>
+    </div>
+    <div class="print-field-row">
+      <div class="print-field-label">收治科室</div>
+      <div class="print-field-value">${cert.appointmentDepartment || ''}${cert.appointmentWard ? '（' + cert.appointmentWard + '）' : ''}</div>
+    </div>
+    <div class="print-field-row">
+      <div class="print-field-label">开单日期</div>
+      <div class="print-field-value">${admissionDate}</div>
+    </div>
+    <div class="print-section-title">医师意见</div>
+    <div class="print-field-row">
+      <div class="print-field-value print-doctor-suggest">建议住院进一步诊治。</div>
+    </div>
+    <div class="print-sign-area">
+      <div class="print-sign-info">
+        <div class="doctor-name">${doctorName || ''}</div>
+        <div class="date-line">${admissionDate}</div>
+      </div>
+      ${sigUrl ? `<img src="${sigUrl}" class="print-sign-img" alt="签名" />` : ''}
+    </div>
+  </div>
 </body>
 <script>
 (function() {
@@ -1496,71 +1155,50 @@ export default function AdmissionPage() {
     `;
   };
 
-  // 打印住院证：使用统一 print-pipeline
+  // 新窗口打印住院证
   const handlePrintCert = (): void => {
-    if (!certPrintRef.current) {
-      toast.error('住院证内容未加载，无法打印');
+    if (!printCertData) return;
+    const printWin = window.open('', '_blank', 'width=900,height=700');
+    if (!printWin) {
+      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
       return;
     }
-    const regNo = printCertData?.registrationNo || '';
-    const title = regNo ? `住院证-${regNo}` : '住院证';
-    printFromDom(certPrintRef.current, title);
+    printWin.document.open();
+    printWin.document.write(buildPrintHtml());
+    printWin.document.close();
   };
 
   const handleExportCertImage = (): void => {
-    if (!certPrintRef.current) {
-      toast.error('住院证内容未加载，无法导出');
+    if (!printCertData) return;
+    const html = buildPrintHtml();
+    const iframe = document.createElement('iframe');
+    iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentDocument;
+    if (!doc) {
+      document.body.removeChild(iframe);
       return;
     }
-    const regNo = printCertData?.registrationNo || '';
-    const fileName = regNo ? `住院证_${regNo}` : '住院证';
-    void exportImageFromDom(certPrintRef.current, fileName);
-  };
+    doc.open();
+    doc.write(html);
+    doc.close();
 
-  const handleSendCertEmail = async (): Promise<void> => {
-    if (!printCertData) return;
-    setEmailPreparing(true);
-    setEmailDialogOpen(true);
-    try {
-      const cert = printCertData;
-      const docHtml = buildHospitalCertHtml(cert, { stamped: certStamped, forPrint: true });
-      const issueTime = new Date().toLocaleString('zh-CN', {
-        timeZone: 'Asia/Shanghai',
-        year: 'numeric', month: '2-digit', day: '2-digit',
-        hour: '2-digit', minute: '2-digit',
-      });
-      const pdfFilename = `住院证_${cert.patientName}_${cert.registrationNo || '001'}.pdf`;
-      const result = await buildAdmissionCertEmailData(
-        {
-          name: cert.patientName,
-          email: '',
-          patientKey: '',
-        },
-        {
-          inpatientNo: cert.registrationNo,
-          department: cert.appointmentDepartment,
-          ward: cert.appointmentWard,
-          bedNo: cert.appointmentBed,
-          deposit: cert.depositAmount ? String(cert.depositAmount) : undefined,
-          doctorName: cert.prescribingDoctorName,
-          issueTime,
-          admissionDate: cert.outpatientDate,
-        },
-        docHtml,
-        pdfFilename,
-      );
-      setEmailPatientName(cert.patientName);
-      setEmailRecordNo(cert.registrationNo || '');
-      setEmailSubject(result.subject);
-      setEmailHtml(result.emailHtml);
-      setEmailDocPreviewHtml(result.docPreviewHtml);
-      setEmailAttachments(result.attachments);
-    } catch (e: unknown) {
-      logger.error('准备住院证邮件失败', e);
-      toast.error('准备邮件内容失败');
-    } finally {
-      setEmailPreparing(false);
-    }
+    const doExport = () => {
+      if (!iframe.contentDocument || !iframe.contentDocument.body) return;
+      const body = iframe.contentDocument.body;
+      const regNo = printCertData?.registrationNo || '';
+      const fileName = regNo ? `住院证_${regNo}` : '住院证';
+      import('@client/src/utils/export-a4-image')
+        .then(({ exportA4PagedImages }) => exportA4PagedImages(body, { fileName }))
+        .then(() => { document.body.removeChild(iframe); })
+        .catch(() => { document.body.removeChild(iframe); });
+    };
+
+    iframe.onload = () => { setTimeout(doExport, 300); };
+    setTimeout(() => {
+      if (iframe.contentDocument?.body) doExport();
+    }, 1000);
   };
 
   const handleExportCertFromList = async (cert: AdmissionCertificate): Promise<void> => {
@@ -1577,7 +1215,7 @@ export default function AdmissionPage() {
         applyDepartment: cert.targetDepartment,
         prescribingDoctorName: cert.doctorName,
         prescribingDoctorId: cert.doctorId,
-        registrationNo: (cert as AdmissionCertificate & { registrationNo?: string }).registrationNo || '',
+        registrationNo: `ZZ${cert.id.slice(-8).toUpperCase()}`,
         createdAt: cert.createdAt,
         updatedAt: cert.createdAt,
         condition: 'normal',
@@ -1589,7 +1227,7 @@ export default function AdmissionPage() {
       const html = renderToStaticMarkup(<HospitalCertificatePrintMod.default data={printData} embedded />);
       const container = document.createElement('div');
       container.setAttribute('data-no-export-padding', '');
-      container.style.cssText = 'position:absolute;left:-9999px;top:0;width:210mm;padding:20mm;box-sizing:border-box;background:#fff;';
+      container.style.cssText = 'position:absolute;left:-9999px;top:0;width:210mm;padding:18mm 20mm;box-sizing:border-box;background:#fff;';
       container.innerHTML = html;
       document.body.appendChild(container);
       try {
@@ -2018,13 +1656,6 @@ export default function AdmissionPage() {
                             <button
                               type="button"
                               className="px-3 py-1 bg-white border border-slate-300 text-slate-600 text-xs font-medium rounded hover:bg-slate-50 transition-colors"
-                              onClick={() => void handleViewCertForRequest(req)}
-                            >
-                              查看住院证
-                            </button>
-                            <button
-                              type="button"
-                              className="px-3 py-1 bg-white border border-slate-300 text-slate-600 text-xs font-medium rounded hover:bg-slate-50 transition-colors"
                               onClick={() => void handleRejectRequest(req)}
                             >
                               拒绝
@@ -2178,8 +1809,7 @@ export default function AdmissionPage() {
             <PatientSelect
               value={patientSearchValue}
               onChange={handlePatientSelectChange}
-              allowCreate={true}
-              patientType="all"
+              items={allPatients}
               placeholder="搜索患者姓名/病历号"
             />
           </div>
@@ -2253,12 +1883,12 @@ export default function AdmissionPage() {
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm text-slate-600 mb-1">姓名</label>
-                <Input
+                <input
                   type="text"
-                  value={patientName}
-                  onChange={(e) => setPatientName(e.target.value)}
-                  placeholder="请输入患者姓名"
-                  className="text-sm"
+                  className="w-full border border-slate-300 rounded-md px-3 py-2 text-sm bg-slate-50 text-slate-700"
+                  value={selectedRecord?.patientName || ''}
+                  readOnly
+                  placeholder="从左侧选择患者"
                 />
               </div>
               <div>
@@ -2288,22 +1918,19 @@ export default function AdmissionPage() {
                 <label className="block text-sm text-slate-600 mb-1">年龄</label>
                 <Input
                   type="text"
-                  inputMode="numeric"
-                  maxLength={3}
                   value={patientAge}
-                  onChange={(e) => setPatientAge(e.target.value.replace(/[^0-9]/g, ''))}
+                  onChange={(e) => setPatientAge(e.target.value)}
                   placeholder="请输入年龄"
                   className="text-sm"
                 />
               </div>
               <div>
                 <label className="block text-sm text-slate-600 mb-1">门诊号</label>
-                <Input
+                <input
                   type="text"
-                  value={outpatientNo}
-                  onChange={(e) => setOutpatientNo(e.target.value)}
-                  placeholder="请输入门诊号"
-                  className="text-sm font-mono"
+                  className="w-full border border-slate-300 rounded-md px-3 py-2 text-sm bg-slate-50 text-slate-700 font-mono"
+                  value={selectedRecord?.recordNo || ''}
+                  readOnly
                 />
               </div>
             </div>
@@ -2320,31 +1947,46 @@ export default function AdmissionPage() {
                   入院科室 <span className="text-red-500">*</span>
                 </label>
                 {/* 使用可搜索科室下拉组件替代原生 select */}
-                <DepartmentSelect
+                <SearchableDeptSelect
                   value={selectedDeptId}
-                  onChange={(dept) => {
-                    setSelectedDeptId(dept.id);
-                    // 切换科室时清空病区、床位和医生（下级联动清空）
-                    setSelectedWard('');
-                    setSelectedBedId('');
-                    setSelectedBed(null);
-                    setSelectedDoctor(null);
-                  }}
-                  departments={departments}
+                  onChange={(deptId) => setSelectedDeptId(deptId)}
                   placeholder="请选择科室"
+                  source={departments}
+                  allowCreate
                 />
               </div>
               <div>
                 <label className="block text-sm text-slate-600 mb-1">病区</label>
-                <WardSelect
+                <SearchableSelect
+                  items={wardOptions}
                   value={selectedWard}
-                  departmentId={selectedDeptId || undefined}
-                  onChange={(ward) => {
-                    setSelectedWard(ward.ward || '');
+                  onChange={(item) => {
+                    const ward = item as { id: string; name: string; totalBeds: number; availableBeds: number };
+                    setSelectedWard(ward?.name || '');
                     setSelectedBedId('');
                     setSelectedBed(null);
                   }}
-                  placeholder={selectedDeptId ? '请选择病区' : '请先选择科室'}
+                  searchKeys={['name']}
+                  labelKey="name"
+                  valueKey="name"
+                  placeholder="请选择病区"
+                  allowCreate
+                  onCreate={(kw) => {
+                    setSelectedWard(kw);
+                    setSelectedBedId('');
+                    setSelectedBed(null);
+                  }}
+                  renderItem={(item) => {
+                    const ward = item as { id: string; name: string; totalBeds: number; availableBeds: number };
+                    return (
+                      <div className="flex items-center justify-between w-full">
+                        <span>{ward.name}</span>
+                        <span className="text-xs text-slate-400">
+                          床位：{ward.availableBeds}/{ward.totalBeds}
+                        </span>
+                      </div>
+                    );
+                  }}
                   disabled={!selectedDeptId}
                 />
               </div>
@@ -2356,9 +1998,9 @@ export default function AdmissionPage() {
                    department={departments.find((d) => d.id === selectedDeptId)?.name}
                    items={bedItems}
                    onlyEmpty={false}
-                   placeholder={selectedWard ? '请选择床位' : '请先选择病区'}
+                   placeholder="请选择床位"
                    allowCreate
-                   disabled={!selectedWard}
+                   disabled={!selectedDeptId}
                  />
                  {bedError && (
                    <div className="text-xs text-red-600 mt-1 flex items-center gap-1">
@@ -2390,9 +2032,7 @@ export default function AdmissionPage() {
                   <DoctorSelect
                     value={selectedDoctor?.id || ''}
                     onChange={setSelectedDoctor}
-                    deptFilter={departments.find((d) => d.id === selectedDeptId)?.name || undefined}
-                    placeholder={selectedDeptId ? '搜索并选择主治医生' : '请先选择科室'}
-                    disabled={!selectedDeptId}
+                    placeholder="搜索并选择主治医生"
                     allowCreate
                   />
                 </div>
@@ -2478,236 +2118,98 @@ export default function AdmissionPage() {
         </div>
        )}
 
-       {/* 住院证页内 A4 预览 */}
-       {certPreviewOpen && printCertData && (
-         <div className="fixed inset-0 z-50 flex flex-col bg-slate-200">
-           {/* 顶部工具条 */}
-           <div className="flex items-center justify-between px-4 py-2.5 bg-white border-b border-slate-200 shadow-sm flex-wrap gap-2">
-             <div className="flex items-center gap-2">
-               <button
-                 type="button"
-                 onClick={() => setCertPreviewOpen(false)}
-                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm border border-slate-300 text-slate-700 rounded hover:bg-slate-50 transition-colors"
-               >
-                 <X size={16} />
-                 返回
-               </button>
-               <span className="text-sm font-medium text-slate-800">住院证预览</span>
-             </div>
-             <div className="flex items-center gap-2 flex-wrap">
-               <label className="text-sm text-slate-600 cursor-pointer select-none flex items-center gap-2" htmlFor="cert-stamp-toggle">
-                 是否盖章
-                 <button
-                   type="button"
-                   id="cert-stamp-toggle"
-                   role="switch"
-                   aria-checked={certStamped}
-                   onClick={() => setCertStamped(!certStamped)}
-                   className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${certStamped ? 'bg-blue-600' : 'bg-slate-300'}`}
-                 >
-                   <span
-                     className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${certStamped ? 'translate-x-5' : 'translate-x-0.5'}`}
-                   />
-                 </button>
-               </label>
-               <button
-                 type="button"
-                 onClick={() => {
-                   const cert = pendingCerts.find((c) => c.id === printCertData.id);
-                   if (cert) {
-                     setCertPreviewOpen(false);
-                     handleEditCertificate(cert);
-                   }
+       {/* 住院证打印弹窗 */}
+       <Dialog open={certPrintOpen} onOpenChange={setCertPrintOpen}>
+         <DialogContent className="sm:max-w-3xl max-h-[90vh] overflow-y-auto">
+           <DialogHeader>
+             <DialogTitle className="text-lg text-center flex items-center justify-center gap-2">
+               <Printer size={18} />
+               打印住院证
+             </DialogTitle>
+           </DialogHeader>
+           <div className="py-2">
+              <div className="flex items-center justify-end gap-2 mb-3 pr-2">
+                <label className="text-sm text-slate-600 cursor-pointer select-none" htmlFor="cert-stamp-toggle">
+                  是否盖章
+                </label>
+                <button
+                  type="button"
+                  id="cert-stamp-toggle"
+                  role="switch"
+                  aria-checked={certStamped}
+                  onClick={() => setCertStamped(!certStamped)}
+                  className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${certStamped ? 'bg-blue-600' : 'bg-slate-300'}`}
+                >
+                  <span
+                    className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${certStamped ? 'translate-x-5' : 'translate-x-0.5'}`}
+                  />
+                </button>
+              </div>
+              {printCertData && (
+               <div
+                 id="hospital-cert-print-area"
+                 data-no-export-padding
+                 style={{
+                   width: '210mm',
+                   padding: '18mm 20mm',
+                   margin: '0 auto',
+                   boxSizing: 'border-box',
+                   background: '#fff',
                  }}
-                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm bg-slate-500 text-white rounded hover:bg-slate-600 transition-colors"
                >
-                 <Pencil size={16} />
-                 编辑
-               </button>
-               <button
-                 type="button"
-                 onClick={handlePrintCert}
-                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors"
-               >
-                 <Printer size={16} />
-                 打印
-               </button>
-               <button
-                 type="button"
-                 onClick={handleSendCertEmail}
-                 disabled={emailPreparing}
-                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
-               >
-                 <Mail size={16} />
-                 {emailPreparing ? '准备中...' : '发送邮件'}
-               </button>
-               <button
-                 type="button"
-                 onClick={handleExportCertImage}
-                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm bg-white border border-slate-300 text-slate-600 rounded hover:bg-slate-50 transition-colors"
-               >
-                 <ImageIcon size={16} />
-                 导出图片
-               </button>
+                 <HospitalCertificatePrint data={printCertData} embedded stamped={certStamped} />
+               </div>
+             )}
+           </div>
+           <DialogFooter>
+             <button
+               type="button"
+               onClick={() => setCertPrintOpen(false)}
+               className="px-4 py-2 text-sm border border-slate-300 text-slate-700 rounded hover:bg-slate-50 transition-colors"
+             >
+               关闭
+             </button>
+                <button
+                  type="button"
+                  onClick={() => setPrintViewMode(true)}
+                  className="px-4 py-2 text-sm bg-slate-600 text-white rounded hover:bg-slate-700 transition-colors flex items-center gap-1.5"
+                >
+                  <Eye size={16} />
+                  查看
+                </button>
+                <button
+                  type="button"
+                  onClick={handlePrintCert}
+                  className="px-4 py-2 text-sm bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors flex items-center gap-1.5"
+                >
+                  <Printer size={16} />
+                  打印住院证
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExportCertImage}
+                  className="px-4 py-2 text-sm bg-white border border-slate-300 text-slate-600 rounded hover:bg-slate-50 transition-colors flex items-center gap-1.5"
+                >
+                  <ImageIcon size={16} />
+                  导出图片
+                </button>
                <button
                  type="button"
                  onClick={async () => {
+                   if (!printCertData) return;
                    try {
                      await exportHospitalCertificateToDocx(printCertData);
-                   } catch (e: unknown) {
+                   } catch (e) {
                      logger.error('导出住院证DOCX失败', e);
                    }
                  }}
-                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm bg-emerald-600 text-white rounded hover:bg-emerald-700 transition-colors"
+                 className="px-4 py-2 text-sm bg-emerald-600 text-white rounded hover:bg-emerald-700 transition-colors flex items-center gap-1.5"
                >
                  <Download size={16} />
                  导出DOCX
                </button>
-               <button
-                 type="button"
-                 onClick={() => setCertPreviewOpen(false)}
-                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm border border-slate-300 text-slate-700 rounded hover:bg-slate-50 transition-colors"
-                 aria-label="关闭预览"
-               >
-                 关闭
-               </button>
-             </div>
-           </div>
-           {/* 灰底画布 + 居中 A4 纸 */}
-           <div className="a4-canvas" style={{ flex: 1, minHeight: 0 }}>
-             <div className="a4-paper padding-cert" ref={certPrintRef}>
-               <HospitalCertificatePrint data={printCertData} embedded stamped={certStamped} />
-             </div>
-           </div>
-         </div>
-       )}
-
-       <SendEmailDialog
-         open={emailDialogOpen}
-         onOpenChange={setEmailDialogOpen}
-         patientName={emailPatientName}
-         patientEmail=""
-         documentType="住院证"
-         recordNo={emailRecordNo}
-         defaultSubject={emailSubject}
-         emailHtml={emailHtml}
-         attachments={emailAttachments}
-         docPreviewHtml={emailDocPreviewHtml}
-         recipientEditable
-         recipientOptions={[
-           { label: 'zhangsan@example.com', value: 'zhangsan@example.com' },
-           { label: 'lisi@example.com', value: 'lisi@example.com' },
-           { label: 'wangwu@hospital.com', value: 'wangwu@hospital.com' },
-           { label: 'zhaoliu@hospital.com', value: 'zhaoliu@hospital.com' },
-         ]}
-       />
-
-        {/* 住院证编辑弹窗 */}
-        <Dialog open={certEditOpen} onOpenChange={setCertEditOpen}>
-          <DialogContent className="sm:max-w-3xl max-h-[90vh] overflow-y-auto">
-            <DialogHeader>
-              <DialogTitle className="text-lg flex items-center gap-2">
-                <Pencil size={18} className="text-blue-600" />
-                编辑住院证
-              </DialogTitle>
-            </DialogHeader>
-            <div className="space-y-4 py-2">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <Label className="text-xs">患者姓名</Label>
-                  <Input className="h-9 text-sm bg-slate-50" value={editingCert?.patientName || ''} readOnly />
-                </div>
-                <div>
-                  <Label className="text-xs">性别 / 年龄</Label>
-                  <Input
-                    className="h-9 text-sm bg-slate-50"
-                    value={`${editingCert?.gender || ''} / ${editingCert?.age || ''}岁`}
-                    readOnly
-                  />
-                </div>
-              </div>
-
-              <div>
-                <Label className="text-sm text-slate-700 mb-1.5 block">入院诊断</Label>
-                <Textarea
-                  value={certEditForm.diagnosis}
-                  onChange={(e) => setCertEditForm((p) => ({ ...p, diagnosis: e.target.value }))}
-                  rows={2}
-                  placeholder="请输入入院诊断"
-                  className="text-sm"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <Label className="text-sm text-slate-700 mb-1.5 block">拟收科室</Label>
-                  <DepartmentSelect
-                    value={certEditForm.targetDeptId || ''}
-                    departments={departments}
-                    onChange={(dept) => {
-                      setCertEditForm((p) => ({
-                        ...p,
-                        targetDepartment: dept.name,
-                        targetDeptId: dept.id,
-                        targetWard: '',
-                      }));
-                    }}
-                    placeholder="请选择拟收科室"
-                  />
-                </div>
-                <div>
-                  <Label className="text-sm text-slate-700 mb-1.5 block">病区</Label>
-                  <WardSelect
-                    value={certEditForm.targetWard}
-                    departmentId={certEditForm.targetDeptId || undefined}
-                    onChange={(ward) => {
-                      setCertEditForm((p) => ({ ...p, targetWard: ward.ward || '' }));
-                    }}
-                    placeholder={certEditForm.targetDeptId ? '请选择病区' : '请先选择科室'}
-                    disabled={!certEditForm.targetDeptId}
-                  />
-                </div>
-              </div>
-
-              <div>
-                <Label className="text-sm text-slate-700 mb-1.5 block">入院原因</Label>
-                <Textarea
-                  value={certEditForm.admissionReason}
-                  onChange={(e) => setCertEditForm((p) => ({ ...p, admissionReason: e.target.value }))}
-                  rows={2}
-                  placeholder="请输入入院原因"
-                  className="text-sm"
-                />
-              </div>
-
-              <div>
-                <Label className="text-sm text-slate-700 mb-1.5 block">医师意见</Label>
-                <Textarea
-                  value={certEditForm.doctorSuggestion}
-                  onChange={(e) => setCertEditForm((p) => ({ ...p, doctorSuggestion: e.target.value }))}
-                  rows={3}
-                  placeholder="请输入医师意见"
-                  className="text-sm"
-                />
-              </div>
-
-              <div>
-                <Label className="text-sm text-slate-700 mb-1.5 block">开单医师</Label>
-                <Input
-                  className="h-9 text-sm"
-                  value={certEditForm.doctorName}
-                  onChange={(e) => setCertEditForm((p) => ({ ...p, doctorName: e.target.value }))}
-                  placeholder="请输入医师姓名"
-                />
-              </div>
-            </div>
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setCertEditOpen(false)}>取消</Button>
-              <Button onClick={() => void handleEditCertSave()} disabled={certEditSaving}>
-                {certEditSaving ? '保存中...' : '保存修改'}
-              </Button>
-            </DialogFooter>
-          </DialogContent>
+           </DialogFooter>
+         </DialogContent>
         </Dialog>
 
         {/* 住院证删除确认弹窗 */}
@@ -2756,7 +2258,29 @@ export default function AdmissionPage() {
           </DialogContent>
         </Dialog>
 
-
+        {/* A4 查看模式全屏 iframe */}
+        {printViewMode && (
+          <div className="fixed inset-0 z-50 bg-slate-900/80 flex flex-col items-center justify-center p-4">
+            <div className="w-full max-w-4xl flex justify-end mb-2">
+              <button
+                type="button"
+                onClick={() => setPrintViewMode(false)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white/10 text-white text-sm rounded-md hover:bg-white/20 transition-colors"
+              >
+                <X size={14} />
+                关闭
+              </button>
+            </div>
+            <div className="flex-1 w-full max-w-4xl bg-white rounded-lg shadow-2xl overflow-hidden">
+              <iframe
+                title="住院证预览"
+                className="w-full h-full border-0"
+                style={{ minHeight: 'calc(100vh - 120px)' }}
+                srcDoc={buildPrintHtml()}
+              />
+            </div>
+          </div>
+        )}
       </div>
     );
   }

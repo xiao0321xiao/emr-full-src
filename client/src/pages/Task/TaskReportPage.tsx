@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-
+import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 import {
   useParams,
   useSearchParams,
@@ -28,7 +28,7 @@ import type {
   GetAssessmentResponse,
   PublicSettingsResponse,
 } from '@shared/api.interface';
-import { DoctorSignatureDisplay } from '@client/src/components/DoctorSignature';
+import { Image } from '@client/src/components/ui/image';
 
 const formatDate = (dateStr: string): string => {
   const d = new Date(dateStr);
@@ -319,7 +319,7 @@ const TaskReportPage: React.FC = () => {
 <html><head><meta charset="utf-8">
 <title>心理测评综合报告</title>
 <style>
-  @page { size: A4 portrait; margin: 0; }
+  @page { size: A4 portrait; margin: 15mm 18mm; }
   * { box-sizing: border-box; }
   body {
     font-family: -apple-system, "PingFang SC", "Microsoft YaHei", "SimSun", serif;
@@ -404,14 +404,10 @@ const TaskReportPage: React.FC = () => {
   .rpt-sign-line {
     display: inline-flex; align-items: flex-end; gap: 6px;
     border-bottom: 1px solid #4a5568; padding-bottom: 2px;
-    min-width: 180px; max-width: 100%; height: 48px;
-    overflow: hidden;
+    min-width: 280px; height: 48px;
   }
-  .rpt-sign-label { font-size: 14px; margin-bottom: 2px; color: #2d3748; flex-shrink: 0; }
-  .rpt-sign-img {
-    max-width: 100%; max-height: 100%; width: auto; height: auto;
-    object-fit: contain; background: transparent; display: block;
-  }
+  .rpt-sign-label { font-size: 14px; margin-bottom: 2px; color: #2d3748; }
+  .rpt-sign-img { height: 40px; width: auto; object-fit: contain; background: transparent; }
   .rpt-date { margin-top: 8px; color: #4a5568; }
   .rpt-footer {
     margin-top: 20px; padding-top: 12px; border-top: 1px dashed #cbd5e0;
@@ -475,8 +471,7 @@ const TaskReportPage: React.FC = () => {
       <div class="rpt-sign-line">
         <span class="rpt-sign-label">主试人：</span>
         <span style="flex:1;"></span>
-        <img src="${sigUrl}" class="rpt-sign-img" alt="签名" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" />
-        <span class="rpt-sign-fallback" style="display:none;font-family:'Ma Shan Zheng','KaiTi','楷体',cursive;font-size:18px;font-weight:bold;color:#1a202c;">乐可</span>
+        <img src="${sigUrl}" class="rpt-sign-img" alt="签名" />
       </div>
       <div class="rpt-date">报告日期：${escapeHtml(formatDateTime(new Date().toISOString()))}</div>
     </div>
@@ -1420,23 +1415,20 @@ const TaskReportPage: React.FC = () => {
            borderTop: '1px solid #999',
            fontSize: '14px',
          }}>
-            <div style={{ textAlign: 'right', lineHeight: 2.2 }}>
+           <div style={{ textAlign: 'right', lineHeight: 2.2 }}>
               <div style={{
                 display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'flex-end',
+                alignItems: 'flex-end',
                 gap: '8px',
                 borderBottom: '1px solid #333',
                 paddingBottom: '4px',
-                minWidth: '180px',
-                maxWidth: '100%',
-                height: '48px',
-                overflow: 'hidden',
+                minWidth: '320px',
+                height: '56px',
               }}>
-                <span style={{ fontSize: '14px', lineHeight: 1.2, whiteSpace: 'nowrap', flexShrink: 0, alignSelf: 'flex-end', marginBottom: '4px' }}>主试人：</span>
-                <span style={{ flex: 1, minWidth: 0 }} />
-                 <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', minWidth: 0 }}>
-                   <DoctorSignatureDisplay doctorName="乐可" height={32} />
+                <span style={{ fontSize: '14px', lineHeight: 1.2, marginBottom: '4px', whiteSpace: 'nowrap' }}>主试人：</span>
+                <span style={{ flex: 1, minHeight: '40px' }} />
+                 <div style={{ height: '44px', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', overflow: 'hidden' }}>
+                   <Image src={getDoctorSignature('乐可')} alt="签名" style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent' }} />
                  </div>
               </div>
               <div style={{ marginTop: '12px' }}>报告日期：{formatDateTime(new Date().toISOString())}</div>

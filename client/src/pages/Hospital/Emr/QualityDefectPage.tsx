@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { Pencil, Trash2, Eye, AlertTriangle } from 'lucide-react';
+import { Pencil, Trash2, Eye } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Badge } from '@client/src/components/ui/badge';
 import { Button } from '@client/src/components/ui/button';
@@ -74,10 +74,7 @@ export default function QualityDefectPage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2">
-          <AlertTriangle size={20} className="text-amber-600 flex-shrink-0" />
-          病历缺陷管理
-        </h2>
+        <h2 className="text-xl font-bold text-slate-800">病历缺陷管理</h2>
       </div>
 
       <Card>

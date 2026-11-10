@@ -7,11 +7,9 @@ import {
   Req,
   Query,
   UnauthorizedException,
-  BadRequestException,
 } from '@nestjs/common';
 import type { Request } from 'express';
 import { UsersService } from './users.service';
-import { AdminService } from '../admin/admin.service';
 import type {
   UserRegisterRequest,
   UserRegisterResponse,
@@ -30,20 +28,10 @@ import type {
 
 @Controller('api/users')
 export class UsersController {
-  constructor(
-    private readonly usersService: UsersService,
-    private readonly adminService: AdminService,
-  ) {}
+  constructor(private readonly usersService: UsersService) {}
 
   @Post('register')
-  async register(
-    @Req() req: Request,
-    @Body() dto: UserRegisterRequest,
-  ): Promise<UserRegisterResponse> {
-    await this.validateAdminToken(req);
-    if (!dto.role || dto.role.length === 0) {
-      dto.role = ['user'];
-    }
+  async register(@Body() dto: UserRegisterRequest): Promise<UserRegisterResponse> {
     return this.usersService.register(dto);
   }
 
@@ -112,17 +100,5 @@ export class UsersController {
     }
 
     return userId;
-  }
-
-  private async validateAdminToken(req: Request): Promise<void> {
-    const authHeader = req.headers['authorization'];
-    if (!authHeader || typeof authHeader !== 'string' || !authHeader.startsWith('Bearer ')) {
-      throw new UnauthorizedException('需要管理员权限');
-    }
-    const token = authHeader.slice(7);
-    const valid = await this.adminService.verifyToken(token);
-    if (!valid) {
-      throw new UnauthorizedException('管理员令牌无效或已过期');
-    }
   }
 }

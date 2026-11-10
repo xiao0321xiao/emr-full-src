@@ -1,10 +1,7 @@
 import { useRef, forwardRef, useImperativeHandle } from 'react';
-import {
-  printFromDom,
-  exportImageFromDom,
-} from '@client/src/utils/print-pipeline';
-import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentHeader';
-import { HOSPITAL_CN_NAME } from '@client/src/utils/hospital-constants';
+import { logger } from '@lark-apaas/client-toolkit/logger';
+import { Image } from '@client/src/components/ui/image';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 
 export interface ExamRequestData {
   id: string;
@@ -76,13 +73,12 @@ const formatDate = (dateStr?: string): string => {
 export interface ExamRequestPrintHandle {
   handlePrint: () => void;
   handleExportImage: () => Promise<void>;
-  getPrintElement: () => HTMLDivElement | null;
 }
 
 export const ExamRequestPrint = forwardRef<
   ExamRequestPrintHandle,
   ExamRequestPrintProps
->(({ request, hospitalName = HOSPITAL_CN_NAME }, ref) => {
+>(({ request, hospitalName = '奶龙国第一人民医院' }, ref) => {
   const printRef = useRef<HTMLDivElement>(null);
 
   const requestTypeName =
@@ -94,17 +90,50 @@ export const ExamRequestPrint = forwardRef<
 
   useImperativeHandle(ref, () => ({
     handlePrint: () => {
-      if (!printRef.current) return;
-      printFromDom(printRef.current, requestTypeName);
+      const printWin = window.open(
+        '',
+        '_blank',
+        'width=800,height=1100',
+      );
+      if (!printWin) {
+        logger.warn('打印窗口被浏览器拦截');
+        window.print();
+        return;
+      }
+
+      const contentEl = printRef.current;
+      if (!contentEl) return;
+
+      const htmlContent = buildPrintHtml(
+        hospitalName,
+        requestTypeName,
+        contentEl.innerHTML,
+      );
+
+      printWin.document.open();
+      printWin.document.write(htmlContent);
+      printWin.document.close();
     },
 
     handleExportImage: async () => {
-      if (!printRef.current) return;
-      const fileName = `${requestTypeName}-${request.patientName || request.id.slice(0, 8)}`;
-      await exportImageFromDom(printRef.current, fileName);
-    },
+      const contentEl = printRef.current;
+      if (!contentEl) return;
 
-    getPrintElement: () => printRef.current,
+      try {
+        const { toPng } = await import('html-to-image');
+        const dataUrl = await toPng(contentEl, {
+          backgroundColor: '#ffffff',
+          pixelRatio: 2,
+        });
+        const link = document.createElement('a');
+        link.download = `${requestTypeName}-${request.patientName || request.id.slice(0, 8)}.png`;
+        link.href = dataUrl;
+        link.click();
+      } catch (err) {
+        logger.error('导出图片失败', err);
+        throw err;
+      }
+    },
   }));
 
   return (
@@ -114,161 +143,285 @@ export const ExamRequestPrint = forwardRef<
       style={{
         width: '210mm',
         minHeight: '297mm',
-        padding: '20mm',
+        padding: '20mm 18mm',
         boxSizing: 'border-box',
         background: '#ffffff',
-        color: '#000',
+        color: '#1a202c',
         fontFamily:
           '"SimSun", "Songti SC", "Noto Serif CJK SC", serif',
         fontSize: '14px',
         lineHeight: 1.7,
       }}
     >
-      <PrintDocumentHeader
-        hospitalName={hospitalName}
-        title={requestTypeName}
-        cnFontSize={24}
-        enFontSize={13}
-        cnLetterSpacing="2px"
-        enLetterSpacing="0.5px"
-        titleFontSize={20}
-        titleLetterSpacing="0.15em"
-        hospitalBlockWidth={420}
-        showDivider={true}
-        dividerWidth="2px"
-        titleMarginBottom={16}
-        subtitleContent={
-          <div style={{ marginBottom: '16px' }}>
+      {/* 医院名称 */}
+      <div
+        style={{
+          textAlign: 'center',
+          marginBottom: '4px',
+        }}
+      >
+        <div
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 10,
+          }}
+        >
+          <Image
+            src={nailongEmblem}
+            alt="院徽"
+            style={{
+              width: 40,
+              height: 40,
+              borderRadius: '50%',
+              objectFit: 'cover',
+            }}
+          />
+          <div style={{ minWidth: 360 }}>
             <div
               style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                fontSize: 12.5,
-                fontFamily: '"SimSun", "宋体", serif',
-                color: '#000',
-                whiteSpace: 'nowrap',
+                fontSize: '24px',
+                fontWeight: 'bold',
+                letterSpacing: '2px',
+                lineHeight: 1.3,
+                fontFamily: 'SimHei, "黑体", sans-serif',
+                textAlign: 'justify',
+                textAlignLast: 'justify',
+                width: '100%',
+                display: 'block',
               }}
             >
-              <div>
-                申请单号：
-                <span style={{ fontFamily: 'monospace' }}>
-                  {request.requestNo || request.id.slice(0, 12)}
-                </span>
-              </div>
-              {statusLabel && (
-                <span
-                  style={{
-                    display: 'inline-block',
-                    padding: '2px 10px',
-                    fontSize: '12px',
-                    border: '1px solid #666',
-                    borderRadius: '4px',
-                    color: '#333',
-                    backgroundColor: '#f7fafc',
-                    fontWeight: 'normal',
-                  }}
-                >
-                  {statusLabel}
-                </span>
-              )}
+              {hospitalName}
             </div>
             <div
               style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                fontSize: 10.5,
-                fontFamily: "'Palatino', 'Book Antiqua', Georgia, serif",
+                fontFamily: "'Palatino', 'Palatino Linotype', Georgia, 'Times New Roman', serif",
+                fontSize: '11px',
+                fontWeight: 'normal',
                 fontStyle: 'italic',
-                color: '#000',
-                marginTop: 2,
-                whiteSpace: 'nowrap',
+                color: '#555',
+                letterSpacing: '1.5px',
+                lineHeight: 1.4,
+                marginTop: 4,
+                textAlign: 'justify',
+                textAlignLast: 'justify',
+                paddingLeft: '2px',
+                width: '100%',
+                display: 'block',
               }}
             >
-              <div>
-                Request No.:{' '}
-                <span style={{ fontFamily: 'monospace', fontStyle: 'normal' }}>
-                  {request.requestNo || request.id.slice(0, 12)}
-                </span>
-              </div>
-              {statusLabel && (
-                <span
-                  style={{
-                    display: 'inline-block',
-                    padding: '2px 10px',
-                    fontSize: '10.5px',
-                    border: '1px solid #666',
-                    borderRadius: '4px',
-                    color: '#333',
-                    backgroundColor: '#f7fafc',
-                    fontWeight: 'normal',
-                  }}
-                >
-                  {request.status === 'pending' ? 'PENDING' : request.status === 'paid' ? 'PAID' : request.status === 'resulted' ? 'RESULTED' : request.status === 'cancelled' ? 'CANCELLED' : statusLabel.toUpperCase()}
-                </span>
-              )}
+              THE FIRST PEOPLE&apos;S HOSPITAL OF NAILONG
             </div>
           </div>
-        }
-      />
+        </div>
+      </div>
+
+      {/* 申请单类型 */}
+      <div
+        style={{
+          textAlign: 'center',
+          fontSize: '18px',
+          fontWeight: 'bold',
+          letterSpacing: '2px',
+          marginBottom: '16px',
+          paddingBottom: '8px',
+          borderBottom: '2px solid #1a202c',
+        }}
+      >
+        {requestTypeName}
+      </div>
+
+      {/* 申请单号 + 状态 */}
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          marginBottom: '16px',
+          fontSize: '13px',
+        }}
+      >
+        <div>
+          申请单号：
+          <span style={{ fontFamily: 'monospace' }}>
+            {request.requestNo || request.id.slice(0, 12)}
+          </span>
+        </div>
+        {statusLabel && (
+          <span
+            style={{
+              display: 'inline-block',
+              padding: '2px 10px',
+              fontSize: '12px',
+              border: '1px solid #666',
+              borderRadius: '4px',
+              color: '#333',
+              backgroundColor: '#f7fafc',
+              fontWeight: 'normal',
+            }}
+          >
+            {statusLabel}
+          </span>
+        )}
+      </div>
 
       {/* 患者信息表格 */}
-      <table className="print-table" style={{ marginBottom: '16px' }}>
-        <colgroup>
-          <col style={{ width: '9%' }} />
-          <col style={{ width: '24%' }} />
-          <col style={{ width: '9%' }} />
-          <col style={{ width: '14%' }} />
-          <col style={{ width: '9%' }} />
-          <col style={{ width: '35%' }} />
-        </colgroup>
+      <table
+        style={{
+          width: '100%',
+          borderCollapse: 'collapse',
+          marginBottom: '16px',
+          fontSize: '14px',
+        }}
+      >
         <tbody>
           <tr>
-            <th style={{ width: '9%', backgroundColor: '#f7fafc', fontWeight: 'bold', whiteSpace: 'nowrap' }}>
+            <td
+              style={{
+                border: '1px solid #333',
+                padding: '6px 10px',
+                width: '12%',
+                backgroundColor: '#f7fafc',
+                fontWeight: 'bold',
+              }}
+            >
               姓名
-            </th>
-            <td style={{ width: '24%', wordBreak: 'break-word' }}>
-              {request.patientName || ''}
             </td>
-            <th style={{ width: '9%', backgroundColor: '#f7fafc', fontWeight: 'bold', whiteSpace: 'nowrap' }}>
+            <td
+              style={{
+                border: '1px solid #333',
+                padding: '6px 10px',
+                width: '21%',
+              }}
+            >
+              {request.patientName || '—'}
+            </td>
+            <td
+              style={{
+                border: '1px solid #333',
+                padding: '6px 10px',
+                width: '12%',
+                backgroundColor: '#f7fafc',
+                fontWeight: 'bold',
+              }}
+            >
               性别
-            </th>
-            <td style={{ width: '14%', wordBreak: 'break-word' }}>
-              {request.gender || ''}
             </td>
-            <th style={{ width: '9%', backgroundColor: '#f7fafc', fontWeight: 'bold', whiteSpace: 'nowrap' }}>
+            <td
+              style={{
+                border: '1px solid #333',
+                padding: '6px 10px',
+                width: '15%',
+              }}
+            >
+              {request.gender || '—'}
+            </td>
+            <td
+              style={{
+                border: '1px solid #333',
+                padding: '6px 10px',
+                width: '12%',
+                backgroundColor: '#f7fafc',
+                fontWeight: 'bold',
+              }}
+            >
               年龄
-            </th>
-            <td style={{ width: '35%', wordBreak: 'break-word' }}>
-              {request.age || ''}
+            </td>
+            <td
+              style={{
+                border: '1px solid #333',
+                padding: '6px 10px',
+                width: '28%',
+              }}
+            >
+              {request.age || '—'}
             </td>
           </tr>
           <tr>
-            <th style={{ backgroundColor: '#f7fafc', fontWeight: 'bold', whiteSpace: 'nowrap' }}>
+            <td
+              style={{
+                border: '1px solid #333',
+                padding: '6px 10px',
+                backgroundColor: '#f7fafc',
+                fontWeight: 'bold',
+              }}
+            >
               科室
-            </th>
-            <td style={{ wordBreak: 'break-word' }}>{request.department || ''}</td>
-            <th style={{ backgroundColor: '#f7fafc', fontWeight: 'bold', whiteSpace: 'nowrap' }}>
+            </td>
+            <td
+              style={{ border: '1px solid #333', padding: '6px 10px' }}
+            >
+              {request.department || '—'}
+            </td>
+            <td
+              style={{
+                border: '1px solid #333',
+                padding: '6px 10px',
+                backgroundColor: '#f7fafc',
+                fontWeight: 'bold',
+              }}
+            >
               病区
-            </th>
-            <td style={{ wordBreak: 'break-word' }}>{request.ward || ''}</td>
-            <th style={{ backgroundColor: '#f7fafc', fontWeight: 'bold', whiteSpace: 'nowrap' }}>
+            </td>
+            <td
+              style={{ border: '1px solid #333', padding: '6px 10px' }}
+            >
+              {request.ward || '—'}
+            </td>
+            <td
+              style={{
+                border: '1px solid #333',
+                padding: '6px 10px',
+                backgroundColor: '#f7fafc',
+                fontWeight: 'bold',
+              }}
+            >
               床号
-            </th>
-            <td style={{ wordBreak: 'break-word' }}>{request.bedNo || ''}</td>
+            </td>
+            <td
+              style={{ border: '1px solid #333', padding: '6px 10px' }}
+            >
+              {request.bedNo || '—'}
+            </td>
           </tr>
           <tr>
-            <th style={{ backgroundColor: '#f7fafc', fontWeight: 'bold', whiteSpace: 'nowrap' }}>
+            <td
+              style={{
+                border: '1px solid #333',
+                padding: '6px 10px',
+                backgroundColor: '#f7fafc',
+                fontWeight: 'bold',
+              }}
+            >
               {patientNoLabel}
-            </th>
-            <td style={{ fontFamily: 'monospace' }} colSpan={2}>
-              {request.patientNo || ''}
             </td>
-            <th style={{ backgroundColor: '#f7fafc', fontWeight: 'bold', whiteSpace: 'nowrap' }}>
+            <td
+              style={{
+                border: '1px solid #333',
+                padding: '6px 10px',
+                fontFamily: 'monospace',
+              }}
+              colSpan={2}
+            >
+              {request.patientNo || '—'}
+            </td>
+            <td
+              style={{
+                border: '1px solid #333',
+                padding: '6px 10px',
+                backgroundColor: '#f7fafc',
+                fontWeight: 'bold',
+              }}
+            >
               申请时间
-            </th>
-            <td colSpan={2}>
+            </td>
+            <td
+              style={{
+                border: '1px solid #333',
+                padding: '6px 10px',
+              }}
+              colSpan={2}
+            >
               {request.createdAt
                 ? formatDate(request.createdAt)
                 : '—'}
@@ -278,24 +431,23 @@ export const ExamRequestPrint = forwardRef<
       </table>
 
       {/* 临床诊断 */}
-      <div style={{ marginBottom: '16px', color: '#000' }}>
+      <div style={{ marginBottom: '16px' }}>
         <div
           style={{
             fontWeight: 'bold',
             marginBottom: '6px',
             fontSize: '14px',
-            color: '#000',
           }}
         >
           临床诊断：
         </div>
         <div
-          className="print-input"
           style={{
+            border: '1px solid #333',
+            padding: '8px 12px',
             minHeight: '48px',
             backgroundColor: '#fff',
             whiteSpace: 'pre-wrap',
-            color: '#000',
           }}
         >
           {request.clinicalIndication || '—'}
@@ -303,46 +455,107 @@ export const ExamRequestPrint = forwardRef<
       </div>
 
       {/* 检查项目表格 */}
-      <div style={{ marginBottom: '16px', color: '#000' }}>
+      <div style={{ marginBottom: '16px' }}>
         <div
           style={{
             fontWeight: 'bold',
             marginBottom: '6px',
             fontSize: '14px',
-            color: '#000',
           }}
         >
           检查项目：
         </div>
-        <table className="print-table">
-          <colgroup>
-            <col style={{ width: '8%' }} />
-            <col style={{ width: '44%' }} />
-            <col style={{ width: '28%' }} />
-            <col style={{ width: '20%' }} />
-          </colgroup>
+        <table
+          style={{
+            width: '100%',
+            borderCollapse: 'collapse',
+            fontSize: '14px',
+          }}
+        >
           <thead>
             <tr style={{ backgroundColor: '#f7fafc' }}>
-              <th style={{ textAlign: 'left', width: '8%', fontWeight: 'bold', whiteSpace: 'nowrap' }}>
+              <th
+                style={{
+                  border: '1px solid #333',
+                  padding: '6px 10px',
+                  textAlign: 'left',
+                  width: '8%',
+                  fontWeight: 'bold',
+                }}
+              >
                 序号
               </th>
-              <th style={{ textAlign: 'left', width: '44%', fontWeight: 'bold', whiteSpace: 'nowrap' }}>
+              <th
+                style={{
+                  border: '1px solid #333',
+                  padding: '6px 10px',
+                  textAlign: 'left',
+                  width: '42%',
+                  fontWeight: 'bold',
+                }}
+              >
                 项目名称
               </th>
-              <th style={{ textAlign: 'left', width: '28%', fontWeight: 'bold', whiteSpace: 'nowrap' }}>
+              <th
+                style={{
+                  border: '1px solid #333',
+                  padding: '6px 10px',
+                  textAlign: 'left',
+                  width: '30%',
+                  fontWeight: 'bold',
+                }}
+              >
                 检查类别
               </th>
-              <th style={{ textAlign: 'center', width: '20%', fontWeight: 'bold', whiteSpace: 'nowrap' }}>
+              <th
+                style={{
+                  border: '1px solid #333',
+                  padding: '6px 10px',
+                  textAlign: 'center',
+                  width: '20%',
+                  fontWeight: 'bold',
+                }}
+              >
                 数量
               </th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td style={{ textAlign: 'center' }}>1</td>
-              <td style={{ wordBreak: 'break-word' }}>{request.examItem || ''}</td>
-              <td style={{ wordBreak: 'break-word' }}>{request.examCategory || ''}</td>
-              <td style={{ textAlign: 'center' }}>1次</td>
+              <td
+                style={{
+                  border: '1px solid #333',
+                  padding: '6px 10px',
+                  textAlign: 'center',
+                }}
+              >
+                1
+              </td>
+              <td
+                style={{
+                  border: '1px solid #333',
+                  padding: '6px 10px',
+                }}
+              >
+                {request.examItem || '—'}
+              </td>
+              <td
+                style={{
+                  border: '1px solid #333',
+                  padding: '6px 10px',
+                }}
+              >
+                {request.examCategory || '—'}
+              </td>
+              <td
+                style={{
+                  border: '1px solid #333',
+                  padding: '6px 10px',
+                  textAlign: 'center',
+                }}
+              >
+                1次
+              </td>
             </tr>
           </tbody>
         </table>
@@ -355,18 +568,17 @@ export const ExamRequestPrint = forwardRef<
           justifyContent: 'space-between',
           marginBottom: '24px',
           fontSize: '14px',
-          color: '#000',
         }}
       >
         <div>
           申请医生：
-          <span style={{ fontWeight: 'bold', color: '#000' }}>
+          <span style={{ fontWeight: 'bold' }}>
             {request.orderingDoctor || '—'}
           </span>
         </div>
         <div>
           申请科室：
-          <span style={{ fontWeight: 'bold', color: '#000' }}>
+          <span style={{ fontWeight: 'bold' }}>
             {request.department || '—'}
           </span>
         </div>
@@ -425,74 +637,9 @@ function buildPrintHtml(
     .exam-request-print {
       width: 210mm;
       min-height: 297mm;
-      padding: 20mm;
+      padding: 20mm 18mm;
       box-sizing: border-box;
       background: #fff;
-    }
-    .print-input {
-      border: 1px solid #1a202c;
-      background: transparent;
-      box-shadow: none;
-      outline: none;
-      color: #1a202c;
-      padding: 6px 8px;
-      font-size: 10.5pt;
-      line-height: 1.5;
-      border-radius: 0;
-      box-sizing: border-box;
-      width: 100%;
-      vertical-align: middle;
-      resize: none;
-    }
-    .print-table {
-      width: 100%;
-      border-collapse: collapse;
-      table-layout: fixed;
-      font-size: 10.5pt;
-      line-height: 1.5;
-      color: #1a202c;
-    }
-    .print-table th,
-    .print-table td {
-      border: 1px solid #1a202c;
-      padding: 6px 8px;
-      vertical-align: middle;
-      text-align: left;
-      word-break: break-word;
-    }
-    .print-table th {
-      font-weight: normal;
-      background: transparent;
-      text-align: right;
-      white-space: nowrap;
-      padding-right: 8px;
-    }
-    .print-table th.label-cell {
-      width: 80px;
-      text-align: right;
-    }
-    .print-label {
-      white-space: nowrap;
-      font-weight: normal;
-      color: #1a202c;
-      text-align: right;
-      vertical-align: middle;
-      padding-right: 4px;
-      flex-shrink: 0;
-    }
-    .print-label-row {
-      display: flex;
-      align-items: baseline;
-      gap: 4px;
-      flex-wrap: nowrap;
-    }
-    .print-value {
-      flex: 1;
-      min-width: 0;
-      border-bottom: 1px solid #94a3b8;
-      line-height: 1.5;
-      word-break: break-word;
-      text-align: left;
     }
     @media print {
       body {
@@ -500,10 +647,6 @@ function buildPrintHtml(
         print-color-adjust: exact;
       }
       .no-print { display: none !important; }
-      .print-table th,
-      .print-table td {
-        border-width: 0.5pt !important;
-      }
     }
   </style>
 </head>

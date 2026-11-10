@@ -22,7 +22,6 @@ import {
   Eye,
   FileText,
   X as XIcon,
-  Pencil,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
@@ -52,27 +51,13 @@ import {
   DialogFooter,
   DialogDescription,
 } from '@client/src/components/ui/dialog';
-import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
+import { Textarea } from '@client/src/components/ui/textarea';
 import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
-import RichTextEditor from '@client/src/components/rich-text-editor/RichTextEditor';
 import { Label } from '@client/src/components/ui/label';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
-import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
-import { getDoctorSignature, buildSignatureImgHtml } from '@client/src/utils/doctor-signature';
-import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
-import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
-import { fmtDate, fmtDateTime } from '@client/src/utils/date-format';
-import OrderDialog, { type OrderFormData } from '@client/src/components/OrderDialog';
-import { DRUG_SPEC_LIST } from '@client/src/data/drugs';
+import { getDoctorSignature } from '@client/src/utils/doctor-signature';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { printDocument } from './utils/print-utils';
-import { EmrDocumentHeader, EmrA4Container } from './components/EmrDocumentHeader';
-import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
-import type { Patient } from '@client/src/data/patients';
-import {
-  BilingualTitle,
-  buildBilingualTitleHtml,
-  SECTION_EN_MAP,
-} from './utils/section-titles';
 import {
   listPrescriptions,
   createPrescription,
@@ -118,7 +103,6 @@ const STATUS_LABELS: Record<HisPrescriptionStatus, string> = {
 
 type DraftItem = Omit<HisPrescriptionItem, 'id' | 'prescriptionId'> & {
   _key: string;
-  contentText?: string;
 };
 
 function emptyDraft(): {
@@ -168,13 +152,11 @@ export default function OutpatientPrescriptionPage() {
   const [sendDialogId, setSendDialogId] = useState<string | null>(null);
 
   const [draft, setDraft] = useState(emptyDraft());
-  const [selectedPatientId, setSelectedPatientId] = useState('');
   const [viewMode, setViewMode] = useState(false);
-  const [orderDialogOpen, setOrderDialogOpen] = useState(false);
-  const [editingItemKey, setEditingItemKey] = useState<string | null>(null);
   const { hospitalName, hospitalEnName } = useHospitalName();
 
-
+  const HOSPITAL_NAME = '奶龙国第一人民医院';
+  const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
 
   const { data, isLoading } = useQuery({
     queryKey: ['his-prescriptions', statusTab, search],
@@ -268,41 +250,10 @@ export default function OutpatientPrescriptionPage() {
     }, 0);
   }, [draft.items]);
 
-  const rxPatient: Patient | null = useMemo(() => {
-    const source = isCreating ? draft : detail;
-    if (!source) return null;
-    return {
-      id: '',
-      patientNo: '',
-      name: source.patientName || '',
-      gender: source.patientGender || '',
-      age: source.patientAge || '',
-      phone: '',
-      idCard: '',
-      address: '',
-      department: source.department || '',
-      patientType: 'outpatient',
-      diagnosis: source.diagnosis || '',
-    };
-  }, [isCreating, draft, detail]);
-
   const handleNew = () => {
     setIsCreating(true);
     setSelectedId(null);
     setDraft(emptyDraft());
-    setSelectedPatientId('');
-  };
-
-  const handlePatientSelect = (p: Patient) => {
-    if (!isCreating) return;
-    setSelectedPatientId(p.id);
-    setDraft((d) => ({
-      ...d,
-      patientName: p.name,
-      patientGender: String(p.gender) || '男',
-      patientAge: String(p.age) || '',
-      department: p.department || '',
-    }));
   };
 
   const handleSelect = (id: string) => {
@@ -311,75 +262,26 @@ export default function OutpatientPrescriptionPage() {
   };
 
   const handleAddItem = () => {
-    setEditingItemKey(null);
-    setOrderDialogOpen(true);
-  };
-
-  const handleEditItem = (key: string) => {
-    setEditingItemKey(key);
-    setOrderDialogOpen(true);
-  };
-
-  const buildDraftItemFromOrder = (data: OrderFormData): DraftItem => {
-    const drug = DRUG_SPEC_LIST.find((d) => d.id === data.drugId);
-    const price = drug?.price ?? 0;
-    const qty = Number(data.boxCount) || 1;
-    const dosage = data.doseAmount && data.doseUnit
-      ? `${data.doseAmount}${data.doseUnit}`
-      : '';
-    return {
-      _key: crypto.randomUUID(),
-      drugName: data.drugName,
-      specLabel: data.spec,
-      dosage,
-      frequency: data.frequency,
-      route: data.usageRoute,
-      quantity: qty,
-      unit: drug?.unit || data.unit || '盒',
-      unitPrice: price,
-      subtotal: qty * price,
-      durationDays: data.courseDays ? Number(data.courseDays) : undefined,
-      sortOrder: 0,
-      contentText: data.contentText,
-    };
-  };
-
-  const buildInitialDataFromItem = (item: DraftItem): Partial<OrderFormData> => {
-    const doseMatch = item.dosage?.match(/^([\d.]+)(.*)$/);
-    const doseAmount = doseMatch ? doseMatch[1] : '';
-    const doseUnit = doseMatch ? doseMatch[2] : 'mg';
-    const drug = DRUG_SPEC_LIST.find(
-      (d) => d.genericName === item.drugName && d.spec === item.specLabel,
-    );
-    return {
-      drugId: drug?.id,
-      drugName: item.drugName,
-      spec: item.specLabel,
-      doseAmount,
-      doseUnit,
-      frequency: item.frequency,
-      usageRoute: item.route || '口服',
-      courseDays: item.durationDays ? String(item.durationDays) : '',
-      boxCount: String(item.quantity || 1),
-      unit: item.unit,
-    };
-  };
-
-  const handleOrderConfirm = (data: OrderFormData) => {
-    const newItem = buildDraftItemFromOrder(data);
-    setDraft((d) => {
-      if (editingItemKey) {
-        const idx = d.items.findIndex((it) => it._key === editingItemKey);
-        if (idx === -1) return d;
-        const updated = [...d.items];
-        updated[idx] = { ...newItem, _key: editingItemKey, sortOrder: d.items[idx].sortOrder };
-        return { ...d, items: updated };
-      }
-      newItem.sortOrder = d.items.length + 1;
-      return { ...d, items: [...d.items, newItem] };
-    });
-    setOrderDialogOpen(false);
-    setEditingItemKey(null);
+    setDraft((d) => ({
+      ...d,
+      items: [
+        ...d.items,
+        {
+          _key: crypto.randomUUID(),
+          drugName: '',
+          specLabel: '',
+          dosage: '',
+          frequency: '',
+          route: '口服',
+          quantity: 1,
+          unit: '盒',
+          unitPrice: 0,
+          subtotal: 0,
+          durationDays: 7,
+          sortOrder: d.items.length + 1,
+        },
+      ],
+    }));
   };
 
   const handleRemoveItem = (key: string) => {
@@ -387,6 +289,21 @@ export default function OutpatientPrescriptionPage() {
     setDraft((d) => ({
       ...d,
       items: d.items.filter((it) => it._key !== key),
+    }));
+  };
+
+  const handleItemChange = (key: string, field: keyof DraftItem, value: string | number) => {
+    setDraft((d) => ({
+      ...d,
+      items: d.items.map((it) => {
+        if (it._key !== key) return it;
+        const updated = { ...it, [field]: value };
+        if (field === 'quantity' || field === 'unitPrice') {
+          updated.subtotal =
+            (Number(updated.quantity) || 0) * (Number(updated.unitPrice) || 0);
+        }
+        return updated;
+      }),
     }));
   };
 
@@ -463,17 +380,19 @@ export default function OutpatientPrescriptionPage() {
     s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
   const buildPrintHtml = (): string => {
+    const hName = hospitalName || HOSPITAL_NAME;
+    const hEn = hospitalEnName || HOSPITAL_EN;
     const emblemUrl = typeof window !== 'undefined'
-      ? new URL(hospitalEmblem, window.location.href).href
-      : hospitalEmblem;
+      ? new URL(nailongEmblem, window.location.href).href
+      : nailongEmblem;
 
     const source = isCreating
-      ? { patientName: draft.patientName, patientGender: draft.patientGender, patientAge: draft.patientAge, department: draft.department, diagnosis: draft.diagnosis, prescribingDoctor: draft.prescribingDoctor, items: draft.items, totalAmount, prescriptionNo: '—', createdAt: new Date().toISOString(), remark: draft.remark }
+      ? { patientName: draft.patientName, patientGender: draft.patientGender, patientAge: draft.patientAge, department: draft.department, diagnosis: draft.diagnosis, prescribingDoctor: draft.prescribingDoctor, items: draft.items, totalAmount, prescriptionNo: '—', createdAt: new Date().toISOString() }
       : detail
-        ? { patientName: detail.patientName, patientGender: detail.patientGender, patientAge: detail.patientAge, department: detail.department, diagnosis: detail.diagnosis, prescribingDoctor: detail.prescribingDoctor, items: detail.items ?? [], totalAmount: detail.totalAmount, prescriptionNo: detail.prescriptionNo, createdAt: detail.createdAt, remark: detail.remark }
-        : { patientName: '', patientGender: '', patientAge: '', department: '', diagnosis: '', prescribingDoctor: '', items: [], totalAmount: 0, prescriptionNo: '—', createdAt: new Date().toISOString(), remark: '' };
+        ? { patientName: detail.patientName, patientGender: detail.patientGender, patientAge: detail.patientAge, department: detail.department, diagnosis: detail.diagnosis, prescribingDoctor: detail.prescribingDoctor, items: detail.items ?? [], totalAmount: detail.totalAmount, prescriptionNo: detail.prescriptionNo, createdAt: detail.createdAt }
+        : { patientName: '', patientGender: '', patientAge: '', department: '', diagnosis: '', prescribingDoctor: '', items: [], totalAmount: 0, prescriptionNo: '—', createdAt: new Date().toISOString() };
 
-    const printDate = source.createdAt ? fmtDate(source.createdAt) : '';
+    const printDate = new Date(source.createdAt).toLocaleDateString('zh-CN');
     const doctorName = source.prescribingDoctor || '乐可';
     const docSigUrl = getDoctorSignature(doctorName);
     const pharmacistSigUrl = getDoctorSignature('张药师');
@@ -510,16 +429,20 @@ export default function OutpatientPrescriptionPage() {
 <style>
   @page { size: A4 portrait; margin: 0; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
-  .a4-page { width: 210mm; min-height: 297mm; padding: 20mm; box-sizing: border-box; page-break-after: always; position: relative; background: #fff; }
+  .a4-page { width: 210mm; min-height: 297mm; padding: 15mm; box-sizing: border-box; page-break-after: always; position: relative; background: #fff; }
   .a4-page:last-child { page-break-after: auto; }
   table { page-break-inside: auto; }
   thead { display: table-header-group; }
   tr { page-break-inside: auto; }
   .print-patient-bar, .print-sign-row, .print-footer { page-break-inside: auto; }
-  ${PRINT_HEADER_CSS}
+  .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 10px; margin-bottom: 16px; border-bottom: 2px solid #334155; }
+  .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
+  .print-logo { width: 67px; height: 67px; border-radius: 50%; object-fit: cover; }
+  .print-hospital-name { font-size: 26px; font-weight: bold; color: #1a365d; line-height: 1.2; letter-spacing: 1px; }
+  .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.5px; margin-top: 2px; font-family: 'Palatino, "Palatino Linotype", Georgia, "Times New Roman", serif'; font-style: italic; font-weight: 500; }
   .print-prescription-no { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
-  .print-title { font-size: 22px; margin: 4px 0 16px 0; letter-spacing: 0.15em; }
-  .emr-patient-bar.print-patient-bar { font-size: 13px; padding: 8px 12px; border: 1px solid #94a3b8; background: #f8fafc; margin-bottom: 16px; white-space: nowrap; line-height: 2; }
+  .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 4px 0 16px 0; letter-spacing: 0.15em; }
+  .print-patient-bar { font-size: 13px; padding: 8px 12px; border: 1px solid #94a3b8; background: #f8fafc; margin-bottom: 16px; white-space: nowrap; line-height: 2; }
   .print-table { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 16px; }
   .print-table th, .print-table td { border: 1px solid #64748b; padding: 8px 10px; text-align: left; vertical-align: middle; }
   .print-table th { background: #f1f5f9; font-weight: bold; text-align: center; color: #1e293b; }
@@ -534,16 +457,21 @@ export default function OutpatientPrescriptionPage() {
   img { max-width: 100%; }
 </style></head><body>
   <div class="a4-page">
-  ${buildPrintHeaderHtml({
-    emblemUrl,
-    title: '门诊处方笺',
-    titleEn: SECTION_EN_MAP['门诊处方笺'] || 'OUTPATIENT PRESCRIPTION',
-    titleLetterSpacing: '0.15em',
-    showDivider: true,
-    dividerWidth: '2px',
-    rightContentHtml: `<div class="print-prescription-no"><div>处方编号：${source.prescriptionNo || '—'}</div><div>处方类型：门诊处方</div></div>`,
-  })}
-  <div class="emr-patient-bar print-patient-bar">
+  <div class="print-header">
+    <div class="print-logo-wrap">
+      <img src="${emblemUrl}" class="print-logo" alt="院徽" />
+      <div>
+        <div class="print-hospital-name">${hName}</div>
+        <div class="print-hospital-en">${hEn}</div>
+      </div>
+    </div>
+    <div class="print-prescription-no">
+      <div>处方编号：${source.prescriptionNo || '—'}</div>
+      <div>处方类型：门诊处方</div>
+    </div>
+  </div>
+  <h1 class="print-title">门诊处方笺</h1>
+  <div class="print-patient-bar">
     <span>姓名：${escapeHtml(source.patientName || '-')}　性别：${escapeHtml(source.patientGender || '-')}　年龄：${escapeHtml(source.patientAge || '-')}岁　科别：${escapeHtml(source.department || '-')}　门诊号：—　诊断：${escapeHtml(source.diagnosis || '-')}　开具日期：${printDate}</span>
   </div>
   <table class="print-table">
@@ -561,7 +489,7 @@ export default function OutpatientPrescriptionPage() {
     </tbody>
   </table>
   <div class="print-remark">
-    <strong>医嘱：</strong>${source.remark || '以上药品请按说明书或医嘱服用，如有不适请及时就诊。'}
+    <strong>医嘱：</strong>以上药品请按说明书或医嘱服用，如有不适请及时就诊。
   </div>
   <div class="print-remark" style="text-align:right;">
     药品费用：<strong>¥${Number(source.totalAmount || 0).toFixed(2)}</strong>
@@ -569,11 +497,11 @@ export default function OutpatientPrescriptionPage() {
   <div class="print-sign-row">
     <div class="print-sign-item">
       <div class="print-sign-label">医师签名</div>
-      <div class="print-sign-line">${buildSignatureImgHtml(docSigUrl, doctorName, { heightPx: 28 })}</div>
+      <div class="print-sign-line">${docSigUrl ? `<img src="${docSigUrl}" alt="医师签名" style="height:28px;width:auto;object-fit:contain;background:transparent;" />` : ''}</div>
     </div>
     <div class="print-sign-item">
       <div class="print-sign-label">审核</div>
-      <div class="print-sign-line">${buildSignatureImgHtml(pharmacistSigUrl, '张药师', { heightPx: 28 })}</div>
+      <div class="print-sign-line">${pharmacistSigUrl ? `<img src="${pharmacistSigUrl}" alt="药师签名" style="height:28px;width:auto;object-fit:contain;background:transparent;" />` : ''}</div>
     </div>
     <div class="print-sign-item">
       <div class="print-sign-label">调配</div>
@@ -589,7 +517,7 @@ export default function OutpatientPrescriptionPage() {
     </div>
   </div>
   <div class="print-footer">
-    <span>日　　期：${printDate}</span>
+    <span>日期：${printDate}</span>
   </div>
   </div>
 </body></html>
@@ -645,7 +573,7 @@ export default function OutpatientPrescriptionPage() {
             <Pill className="w-5 h-5 text-white" />
           </div>
           <div>
-            <BilingualTitle level={1} cn="门诊处方笺" />
+            <h1 className="text-xl font-bold text-slate-800">门诊处方管理</h1>
             <p className="text-sm text-slate-500">医生开方 · 发送收费</p>
           </div>
         </div>
@@ -756,7 +684,7 @@ export default function OutpatientPrescriptionPage() {
                   </span>
                 </div>
                 <div className="text-xs text-slate-400 mt-1">
-                  {p.createdAt ? fmtDateTime(p.createdAt) : ''}
+                  {new Date(p.createdAt).toLocaleString('zh-CN')}
                 </div>
               </button>
             ))}
@@ -804,38 +732,29 @@ export default function OutpatientPrescriptionPage() {
             </CardTitle>
           </CardHeader>
 
-          <div className="flex-1 overflow-y-auto p-0">
-            <EmrA4Container
-              pageHeader={<EmrDocumentHeader title="门诊处方" patient={rxPatient} />}
-            >
-              {!isCreating && !selectedId && (
-                <div className="h-full flex flex-col items-center justify-center text-slate-400 py-20">
-                  <Pill className="w-12 h-12 mb-3 opacity-30" />
-                  <p className="text-sm">请在左侧选择一张处方，或点击右上角「新建处方」</p>
-                </div>
-              )}
+          <div className="flex-1 overflow-y-auto p-4">
+            {!isCreating && !selectedId && (
+              <div className="h-full flex flex-col items-center justify-center text-slate-400">
+                <Pill className="w-12 h-12 mb-3 opacity-30" />
+                <p className="text-sm">请在左侧选择一张处方，或点击右上角「新建处方」</p>
+              </div>
+            )}
 
-              {(isCreating || (detail && isDetailDraft) || (detail && !isDetailDraft)) && (
-                <div className="space-y-4">
+            {(isCreating || (detail && isDetailDraft) || (detail && !isDetailDraft)) && (
+              <div className="space-y-4">
                 {/* 患者信息 */}
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                   <div>
                     <Label className="text-xs text-slate-500 mb-1 block">患者姓名</Label>
-                    {isCreating ? (
-                      <PatientSelect
-                        patientType="all"
-                        value={selectedPatientId}
-                        onChange={(p: Patient) => handlePatientSelect(p)}
-                        placeholder="搜索并选择患者"
-                        width="100%"
-                      />
-                    ) : (
-                      <Input
-                        value={detail?.patientName || ''}
-                        readOnly
-                        className="h-9"
-                      />
-                    )}
+                    <Input
+                      size={14 as any}
+                      value={isCreating ? draft.patientName : detail?.patientName || ''}
+                      onChange={(e) =>
+                        isCreating && setDraft((d) => ({ ...d, patientName: e.target.value }))
+                      }
+                      readOnly={!isCreating && !isDetailDraft}
+                      className="h-9"
+                    />
                   </div>
                   <div>
                     <Label className="text-xs text-slate-500 mb-1 block">性别</Label>
@@ -948,28 +867,86 @@ export default function OutpatientPrescriptionPage() {
                             const editable = isCreating || isDetailDraft;
                             return (
                               <TableRow key={key}>
-                                <TableCell className="py-2 text-xs font-medium text-slate-800">
-                                  {item.drugName || '-'}
+                                <TableCell className="p-1">
+                                  <Input
+                                    value={item.drugName}
+                                    onChange={(e) =>
+                                      editable && handleItemChange(key, 'drugName', e.target.value)
+                                    }
+                                    readOnly={!editable}
+                                    className="h-8 text-xs"
+                                    placeholder="药品名"
+                                  />
                                 </TableCell>
-                                <TableCell className="py-2 text-xs text-slate-600">
-                                  {item.specLabel || '-'}
+                                <TableCell className="p-1">
+                                  <Input
+                                    value={item.specLabel || ''}
+                                    onChange={(e) =>
+                                      editable && handleItemChange(key, 'specLabel', e.target.value)
+                                    }
+                                    readOnly={!editable}
+                                    className="h-8 text-xs w-20"
+                                    placeholder="规格"
+                                  />
                                 </TableCell>
-                                <TableCell className="py-2 text-xs text-slate-600">
-                                  {item.dosage || '-'}
+                                <TableCell className="p-1">
+                                  <Input
+                                    value={item.dosage || ''}
+                                    onChange={(e) =>
+                                      editable && handleItemChange(key, 'dosage', e.target.value)
+                                    }
+                                    readOnly={!editable}
+                                    className="h-8 text-xs w-20"
+                                    placeholder="剂量"
+                                  />
                                 </TableCell>
-                                <TableCell className="py-2 text-xs text-slate-600">
-                                  {item.frequency || '-'}
+                                <TableCell className="p-1">
+                                  <Input
+                                    value={item.frequency || ''}
+                                    onChange={(e) =>
+                                      editable && handleItemChange(key, 'frequency', e.target.value)
+                                    }
+                                    readOnly={!editable}
+                                    className="h-8 text-xs w-20"
+                                    placeholder="频次"
+                                  />
                                 </TableCell>
-                                <TableCell className="py-2 text-xs text-slate-600">
-                                  {item.route || '-'}
+                                <TableCell className="p-1">
+                                  <Input
+                                    value={item.route || ''}
+                                    onChange={(e) =>
+                                      editable && handleItemChange(key, 'route', e.target.value)
+                                    }
+                                    readOnly={!editable}
+                                    className="h-8 text-xs w-20"
+                                    placeholder="用法"
+                                  />
                                 </TableCell>
-                                <TableCell className="py-2 text-xs text-right text-slate-600">
-                                  {item.quantity}{item.unit || ''}
+                                <TableCell className="p-1 text-right">
+                                  <Input
+                                    type="number"
+                                    value={item.quantity}
+                                    onChange={(e) =>
+                                      editable &&
+                                      handleItemChange(key, 'quantity', Number(e.target.value))
+                                    }
+                                    readOnly={!editable}
+                                    className="h-8 text-xs text-right w-16"
+                                  />
                                 </TableCell>
-                                <TableCell className="py-2 text-xs text-right text-slate-600">
-                                  ¥{(Number(item.unitPrice) || 0).toFixed(2)}
+                                <TableCell className="p-1 text-right">
+                                  <Input
+                                    type="number"
+                                    value={item.unitPrice || 0}
+                                    onChange={(e) =>
+                                      editable &&
+                                      handleItemChange(key, 'unitPrice', Number(e.target.value))
+                                    }
+                                    readOnly={!editable}
+                                    className="h-8 text-xs text-right w-20"
+                                  />
                                 </TableCell>
-                                <TableCell className="py-2 text-xs text-right font-medium text-slate-700 w-20">
+                                <TableCell className="text-right text-sm font-medium text-slate-700 w-20">
                                   ¥
                                   {(
                                     (Number(item.quantity) || 0) *
@@ -978,29 +955,18 @@ export default function OutpatientPrescriptionPage() {
                                 </TableCell>
                                 {editable && (
                                   <TableCell className="text-center">
-                                    <div className="flex items-center justify-center gap-1">
-                                      <Button
-                                        variant="ghost"
-                                        size="sm"
-                                        className="h-7 w-7 p-0 text-blue-500 hover:text-blue-600 hover:bg-blue-50"
-                                        onClick={() => handleEditItem(key)}
-                                        aria-label="编辑药品"
-                                      >
-                                        <Pencil className="w-4 h-4" />
-                                      </Button>
-                                      <Button
-                                        variant="ghost"
-                                        size="sm"
-                                        className="h-7 w-7 p-0 text-red-500 hover:text-red-600 hover:bg-red-50"
-                                        onClick={() => handleRemoveItem(key)}
-                                        disabled={
-                                          (isCreating ? draft.items.length : detail?.items?.length ?? 1) <= 1
-                                        }
-                                        aria-label="删除药品"
-                                      >
-                                        <MinusCircle className="w-4 h-4" />
-                                      </Button>
-                                    </div>
+                                    <Button
+                                      variant="ghost"
+                                      size="sm"
+                                      className="h-7 w-7 p-0 text-red-500 hover:text-red-600 hover:bg-red-50"
+                                      onClick={() => handleRemoveItem(key)}
+                                      disabled={
+                                        (isCreating ? draft.items.length : detail?.items?.length ?? 1) <= 1
+                                      }
+                                      aria-label="删除药品"
+                                    >
+                                      <MinusCircle className="w-4 h-4" />
+                                    </Button>
                                   </TableCell>
                                 )}
                               </TableRow>
@@ -1020,32 +986,6 @@ export default function OutpatientPrescriptionPage() {
                     </div>
                   </div>
                 </div>
-
-                {/* 医嘱说明（富文本） */}
-                {(isCreating || isDetailDraft) && (
-                  <div>
-                    <Label className="text-sm font-medium text-slate-700 mb-2 block">
-                      医嘱说明
-                    </Label>
-                    <RichTextEditor
-                      value={draft.remark || '<p><br></p>'}
-                      onChange={(html) => setDraft((d) => ({ ...d, remark: html }))}
-                      minHeight="120px"
-                      showTitleBar={false}
-                    />
-                  </div>
-                )}
-                {!isCreating && !isDetailDraft && detail?.remark && (
-                  <div>
-                    <Label className="text-sm font-medium text-slate-700 mb-2 block">
-                      医嘱说明
-                    </Label>
-                    <div
-                      className="border border-slate-200 rounded-lg p-3 text-sm text-slate-700 bg-white min-h-[80px]"
-                      dangerouslySetInnerHTML={{ __html: detail.remark }}
-                    />
-                  </div>
-                )}
 
                 {/* 底部操作区 */}
                 {isDetailDraft && detail && (
@@ -1081,7 +1021,6 @@ export default function OutpatientPrescriptionPage() {
                 )}
               </div>
             )}
-            </EmrA4Container>
           </div>
         </Card>
       </div>
@@ -1110,50 +1049,44 @@ export default function OutpatientPrescriptionPage() {
         </DialogContent>
       </Dialog>
 
-      {/* 查看模式 - A4DocumentDialog 统一容器 */}
-      <A4DocumentDialog
-        open={viewMode}
-        onOpenChange={setViewMode}
-        title="门诊处方笺"
-        showToolbar={true}
-        iframeA4Mode={true}
-        paperPadding="20mm"
-        printTitle="门诊处方笺"
-        onPrint={handlePrint}
-        onExportImage={handleExportImage}
-        showCloseButton={true}
-      >
-        <iframe
-          title="门诊处方笺预览"
-          srcDoc={buildPrintHtml()}
-          style={{
-            width: '100%',
-            height: '1123px',
-            border: 'none',
-            background: '#fff',
-            display: 'block',
-          }}
-        />
-      </A4DocumentDialog>
-
-      {/* 医嘱/药品 OrderDialog */}
-      <OrderDialog
-        open={orderDialogOpen}
-        onOpenChange={(o) => {
-          setOrderDialogOpen(o);
-          if (!o) setEditingItemKey(null);
-        }}
-        title={editingItemKey ? '编辑药品' : '添加药品'}
-        orderType="long_term"
-        initialData={
-          editingItemKey
-            ? buildInitialDataFromItem(
-                draft.items.find((it) => it._key === editingItemKey)!,
-              )
-            : undefined
-        }
-        onConfirm={handleOrderConfirm}
-      />
+      {/* 查看模式 */}
+      {viewMode && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+          <div className="relative bg-white rounded-lg shadow-2xl max-w-3xl w-full max-h-[95vh] flex flex-col">
+            <div className="flex items-center justify-between px-4 py-3 border-b bg-slate-50 rounded-t-lg">
+              <div className="flex items-center gap-2">
+                <FileText className="w-4 h-4 text-slate-500" />
+                <span className="font-medium text-slate-700">门诊处方笺 - A4 预览</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button size="sm" variant="outline" onClick={handlePrint}>
+                  <Printer className="w-3.5 h-3.5 mr-1" />打印
+                </Button>
+                <Button size="sm" variant="outline" onClick={handleExportImage}>
+                  <ImageIcon className="w-3.5 h-3.5 mr-1" />导出图片
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => setViewMode(false)} aria-label="关闭">
+                  <XIcon className="w-4 h-4" />
+                </Button>
+              </div>
+            </div>
+            <div className="flex-1 overflow-auto p-6 bg-slate-100 flex justify-center">
+              <iframe
+                title="门诊处方笺预览"
+                srcDoc={buildPrintHtml()}
+                style={{
+                  width: '794px',
+                  minHeight: '1123px',
+                  height: '1123px',
+                  border: '1px solid #cbd5e1',
+                  boxShadow: '0 4px 20px rgba(0,0,0,0.1)',
+                  background: '#fff',
+                }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* 发送收费确认对话框 */}
       <Dialog open={!!sendDialogId} onOpenChange={(o) => !o && setSendDialogId(null)}>

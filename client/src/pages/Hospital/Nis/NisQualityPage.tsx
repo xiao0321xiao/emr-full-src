@@ -58,11 +58,9 @@ import {
 } from '@client/src/components/ui/alert-dialog';
 import { Label } from '@client/src/components/ui/label';
 import { Textarea } from '@client/src/components/ui/textarea';
-import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
-import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
-import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 
 interface QualityItem {
   id: string;
@@ -76,7 +74,8 @@ interface QualityItem {
   issues: number;
 }
 
-
+const HOSPITAL_NAME = '奶龙国第一人民医院';
+const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
 
 const INITIAL_QUALITY: QualityItem[] = [];
 
@@ -234,7 +233,7 @@ export default function NisQualityPage() {
           <Button variant="outline" size="sm" onClick={handleExport}>
             <Download className="w-4 h-4 mr-1" /> 导出
           </Button>
-          <Button variant="outline" size="sm" onClick={handleNewCheck} className="text-slate-500 border-slate-300 hover:bg-slate-50">
+          <Button size="sm" onClick={handleNewCheck}>
             <Plus className="w-4 h-4 mr-1" /> 新建检查
           </Button>
         </div>
@@ -640,12 +639,12 @@ export default function NisQualityPage() {
 
   function buildPrintHtml(): string {
     if (!viewItem) return '';
-    const hName = hospitalName || HOSPITAL_CN_NAME;
-    const hEn = hospitalEnName || HOSPITAL_EN_NAME;
+    const hName = hospitalName || HOSPITAL_NAME;
+    const hEn = hospitalEnName || HOSPITAL_EN;
     const emblemUrl =
       typeof window !== 'undefined'
-        ? new URL(hospitalEmblem, window.location.href).href
-        : hospitalEmblem;
+        ? new URL(nailongEmblem, window.location.href).href
+        : nailongEmblem;
 
     const title = escapeHtml(viewItem.title || '—');
     const category = escapeHtml(viewItem.category || '—');
@@ -706,39 +705,34 @@ export default function NisQualityPage() {
 <html><head><meta charset="utf-8">
 <title>护理质量检查记录</title>
 <style>
-  @page { size: A4 portrait; margin: 0; }
+  @page { size: A4 portrait; margin: 20mm 18mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; width: 210mm; box-sizing: border-box; }
-  .a4-page { width: 210mm; min-height: 297mm; padding: 20mm; box-sizing: border-box; page-break-after: always; }
-  ${PRINT_HEADER_CSS}
+  .a4-page { width: 210mm; min-height: 297mm; padding: 20mm 18mm; box-sizing: border-box; page-break-after: always; }
+  .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; margin-bottom: 16px; border-bottom: 2px solid #334155; }
+  .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
+  .print-logo { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
+  .print-hospital-name { font-size: 22px; font-weight: bold; color: #1a365d; line-height: 1.2; }
+  .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.22em; margin-top: 2px; font-family: Georgia, serif; }
   .print-header-right { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
   .print-title { text-align: center; font-size: 20px; font-weight: bold; color: #1e293b; margin: 4px 0 20px 0; letter-spacing: 0.2em; }
   .print-meta { display: flex; justify-content: space-between; font-size: 13px; color: #475569; margin-bottom: 16px; }
   .print-section { margin-bottom: 20px; }
   .print-section-title { font-size: 15px; font-weight: bold; color: #1e293b; margin-bottom: 8px; padding-left: 8px; border-left: 4px solid #059669; }
-  /* ===== 统一 print-* 类体系 ===== */
-  .print-label-row { display: flex; align-items: baseline; gap: 4px; flex-wrap: nowrap; }
-  .print-label { white-space: nowrap; color: #1a202c; flex-shrink: 0; display: inline-flex; align-items: baseline; text-align: right; }
-  .print-value { flex: 1; min-width: 0; line-height: 1.5; word-break: break-word; }
-  .print-value-underline { border-bottom: 1px solid #94a3b8; padding: 0 4px 2px 4px; min-height: 1.5em; display: inline-block; width: 100%; box-sizing: border-box; }
-  .print-input { border: 1px solid #1a202c; background: transparent; padding: 6px 8px; font-size: 10.5pt; line-height: 1.5; border-radius: 0; box-sizing: border-box; width: 100%; vertical-align: middle; color: #1a202c; outline: none; }
-  .print-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 10.5pt; line-height: 1.5; color: #1a202c; }
-  .print-table th, .print-table td { border: 1px solid #1a202c; padding: 6px 8px; vertical-align: middle; text-align: left; word-break: break-word; box-sizing: border-box; }
-  .print-table th { font-weight: normal; background: transparent; text-align: right; white-space: nowrap; padding-right: 8px; }
-  .print-table th.label-cell { width: 80px; text-align: right; }
-  /* 列表型数据表格：表头居中加粗 */
-  .print-table.data-table thead th { text-align: center; font-weight: 600; background: #f1f5f9; }
-  .print-table.data-table td { text-align: center; }
+  .print-info-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 16px; font-size: 14px; line-height: 2; }
+  .print-info-grid .label { color: #64748b; }
+  .print-info-grid .value { border-bottom: 1px solid #94a3b8; padding: 0 4px; display: inline-block; min-width: 80px; }
+  .print-table { width: 100%; border-collapse: collapse; border: 1px solid #cbd5e1; }
+  .print-table th { background: #f1f5f9; padding: 6px 8px; border: 1px solid #cbd5e1; font-size: 13px; font-weight: 600; color: #475569; text-align: center; }
+  .print-table td { padding: 6px 8px; border: 1px solid #cbd5e1; font-size: 13px; color: #334155; }
   .print-score-box { display: flex; align-items: center; justify-content: space-around; padding: 16px; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 4px; margin-bottom: 16px; }
   .print-score-item { text-align: center; }
   .print-score-value { font-size: 28px; font-weight: bold; color: #059669; line-height: 1.2; }
   .print-score-label { font-size: 13px; color: #475569; margin-top: 4px; }
-  /* 签名区：打印体在左 + 签名图在右 */
+  .print-conclusion { padding: 12px 16px; background: #fff; border: 1px solid #e2e8f0; border-radius: 4px; font-size: 14px; line-height: 2; color: #1a202c; text-indent: 2em; }
   .print-sign-area { display: flex; justify-content: space-around; align-items: flex-end; margin-top: 40px; padding-top: 16px; border-top: 1px solid #e2e8f0; }
   .print-sign-item { text-align: center; font-size: 13px; color: #475569; min-width: 120px; }
   .print-sign-line { width: 120px; height: 32px; border-bottom: 1px solid #94a3b8; margin: 4px auto 0; }
-  .print-sign-img { max-height: 28px; max-width: 140px; width: auto; height: auto; object-fit: contain; background: transparent; display: inline-block; }
-  .print-sign-name-row { display: flex; align-items: center; justify-content: space-between; height: 32px; border-bottom: 1px solid #94a3b8; margin: 4px auto 0; width: 150px; padding: 0 4px; }
-  .print-sign-name { font-size: 14px; color: #1a202c; font-family: "SimSun", "宋体", serif; }
+  .print-sign-img { height: 28px; width: auto; object-fit: contain; background: transparent; display: block; margin: 4px auto 0; }
   .a4-page:last-child { page-break-after: auto; }
   table { page-break-inside: auto; }
   thead { display: table-header-group; }
@@ -749,48 +743,32 @@ export default function NisQualityPage() {
   img { max-width: 100%; }
 </style></head><body>
   <div class="a4-page">
-    ${buildPrintHeaderHtml({
-      emblemUrl,
-      hospitalName: hName,
-      hospitalEn: hEn,
-      title: '护理质量检查记录',
-      showDivider: true,
-      dividerWidth: '2px',
-      rightContentHtml: `
+    <div class="print-header">
+      <div class="print-logo-wrap">
+        <img src="${emblemUrl}" class="print-logo" alt="院徽" />
+        <div>
+          <div class="print-hospital-name">${hName}</div>
+          <div class="print-hospital-en">${hEn}</div>
+        </div>
+      </div>
+      <div class="print-header-right">
         <div>检查日期：${checkDate}</div>
-      `,
-    })}
+      </div>
+    </div>
+    <h1 class="print-title">护理质量检查记录</h1>
     <div class="print-meta">
       <div>检查类别：${category}</div>
       <div></div>
     </div>
     <div class="print-section">
       <div class="print-section-title">检查信息</div>
-      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px 24px;">
-        <div class="print-label-row">
-          <span class="print-label">检查名称：</span>
-          <span class="print-value print-value-underline">${title}</span>
-        </div>
-        <div class="print-label-row">
-          <span class="print-label">检查科室：</span>
-          <span class="print-value print-value-underline">${department}</span>
-        </div>
-        <div class="print-label-row">
-          <span class="print-label">检查项目：</span>
-          <span class="print-value print-value-underline">${category}</span>
-        </div>
-        <div class="print-label-row">
-          <span class="print-label">检查人：</span>
-          <span class="print-value print-value-underline">${checker}</span>
-        </div>
-        <div class="print-label-row">
-          <span class="print-label">检查日期：</span>
-          <span class="print-value print-value-underline">${checkDate}</span>
-        </div>
-        <div class="print-label-row">
-          <span class="print-label">检查状态：</span>
-          <span class="print-value print-value-underline">${statusLabel}</span>
-        </div>
+      <div class="print-info-grid">
+        <div><span class="label">检查名称：</span><span class="value">${title}</span></div>
+        <div><span class="label">检查科室：</span><span class="value">${department}</span></div>
+        <div><span class="label">检查项目：</span><span class="value">${category}</span></div>
+        <div><span class="label">检查人：</span><span class="value">${checker}</span></div>
+        <div><span class="label">检查日期：</span><span class="value">${checkDate}</span></div>
+        <div><span class="label">检查状态：</span><span class="value">${statusLabel}</span></div>
       </div>
     </div>
     <div class="print-score-box">
@@ -809,7 +787,7 @@ export default function NisQualityPage() {
     </div>
     <div class="print-section">
       <div class="print-section-title">检查结果明细</div>
-      <table class="print-table data-table">
+      <table class="print-table">
         <thead>
           <tr>
             <th style="width:8%;">序号</th>
@@ -824,15 +802,12 @@ export default function NisQualityPage() {
     </div>
     <div class="print-section">
       <div class="print-section-title">检查结论与建议</div>
-      <div class="print-input" style="text-indent:2em;line-height:2;">${conclusion}</div>
+      <div class="print-conclusion">${conclusion}</div>
     </div>
     <div class="print-sign-area">
       <div class="print-sign-item">
         <div>检查人签名</div>
-        <div class="print-sign-name-row">
-          <span class="print-sign-name">${checker}</span>
-          ${checkerSig ? `<img src="${checkerSig}" alt="签名" class="print-sign-img" />` : ''}
-        </div>
+        ${checkerSig ? `<img src="${checkerSig}" alt="签名" class="print-sign-img" />` : '<div class="print-sign-line"></div>'}
       </div>
       <div class="print-sign-item">
         <div>护士长签名</div>
@@ -843,7 +818,7 @@ export default function NisQualityPage() {
         <div class="print-sign-line"></div>
       </div>
       <div class="print-sign-item">
-        <div>日　　期：</div>
+        <div>日期</div>
         <div class="print-sign-line" style="font-size:12px;line-height:32px;">${checkDate}</div>
       </div>
     </div>

@@ -113,12 +113,7 @@ export function getDepartmentDisplayName(department: string): string {
     return key;
   });
 
-  // 去除重复的"门诊"后缀（如"精神心理科门诊门诊" → "精神心理科门诊"）
-  const deduped = displayNames.map((name) => {
-    // 若结尾有两个以上连续"门诊"，只保留一个
-    return name.replace(/(门诊){2,}$/, '门诊');
-  });
-  return deduped.join('、');
+  return displayNames.join('、');
 }
 
 export default getDepartmentDisplayName;

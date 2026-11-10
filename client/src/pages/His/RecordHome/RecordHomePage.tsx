@@ -36,11 +36,9 @@ import {
   searchSurgeries,
   type SurgeryEntry,
 } from '@client/src/data/surgery-loader';
-import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
-import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
-import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 
 interface SectionCardProps {
   title: string;
@@ -147,7 +145,8 @@ const EMPTY_RECORD_HOME: HisInpatientRecordHome = {
   attendingDoctor: '',
 };
 
-
+const HOSPITAL_NAME = '奶龙国第一人民医院';
+const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
 
 export default function RecordHomePage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
@@ -338,11 +337,11 @@ export default function RecordHomePage() {
     (s || '').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
   const buildPrintHtml = (): string => {
-    const hName = hospitalName || HOSPITAL_CN_NAME;
-    const hEn = hospitalEnName || HOSPITAL_EN_NAME;
+    const hName = hospitalName || HOSPITAL_NAME;
+    const hEn = hospitalEnName || HOSPITAL_EN;
     const emblemUrl = typeof window !== 'undefined'
-      ? new URL(hospitalEmblem, window.location.href).href
-      : hospitalEmblem;
+      ? new URL(nailongEmblem, window.location.href).href
+      : nailongEmblem;
 
     const attendingSig = signatures.attendingDoctor
       ? getSignatureByName(signatures.attendingDoctor, 'doctor')
@@ -371,11 +370,14 @@ export default function RecordHomePage() {
 <html><head><meta charset="utf-8">
 <title>住院病案首页 - ${escapeHtml(record.patientName)}</title>
 <style>
-  @page { size: A4 portrait; margin: 0; }
+  @page { size: A4 portrait; margin: 15mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
-  ${PRINT_HEADER_CSS}
-  .print-header { padding-bottom: 12px; margin-bottom: 20px; border-bottom: 2px solid #334155; }
-  .print-patient-info { position: absolute; right: 0; top: 50%; transform: translateY(-50%); text-align: right; font-size: 12px; color: #475569; line-height: 1.8; font-family: "SimSun", "宋体", serif; }
+  .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; margin-bottom: 20px; border-bottom: 2px solid #334155; }
+  .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
+  .print-logo { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
+  .print-hospital-name { font-size: 26px; font-weight: bold; color: #1a365d; line-height: 1.2; }
+  .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.22em; margin-top: 2px; font-family: Georgia, serif; }
+  .print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
   .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 10px 0 24px 0; letter-spacing: 0.2em; }
   .print-section-title { font-size: 15px; font-weight: bold; color: #1e293b; margin: 16px 0 10px 0; padding-left: 8px; border-left: 3px solid #2563eb; }
   .print-info-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px 16px; font-size: 13px; }
@@ -401,25 +403,22 @@ export default function RecordHomePage() {
   img { max-width: 100%; }
 </style></head><body>
   <div class="print-header">
-    ${buildPrintHeaderHtml({
-      emblemUrl,
-      hospitalName: hName,
-      hospitalEn: hEn,
-      title: '住院病案首页',
-      titleFontSize: 22,
-      titleLetterSpacing: '0.2em',
-      titleMarginTop: 10,
-      titleMarginBottom: 24,
-      rightContentHtml: `
-        <div class="print-patient-info">
-          <div>姓名：${escapeHtml(record.patientName)} &nbsp; 性别：${escapeHtml(record.gender || '')} &nbsp; 年龄：${escapeHtml(record.age || '')}岁</div>
-          <div>住院号：${escapeHtml(selectedInpatient?.inpatientNo || '')} &nbsp; 床号：${escapeHtml(record.bedNo || '')}</div>
-          <div>入院科室：${escapeHtml(record.admittingDept || '')} &nbsp; 出院科室：${escapeHtml(record.dischargingDept || '')}</div>
-        </div>`,
-    })}
+    <div class="print-logo-wrap">
+      <img src="${emblemUrl}" class="print-logo" alt="院徽" />
+      <div>
+        <div class="print-hospital-name">${hName}</div>
+        <div class="print-hospital-en">${hEn}</div>
+      </div>
+    </div>
+    <div class="print-patient-info">
+      <div>姓名：${escapeHtml(record.patientName)} &nbsp; 性别：${escapeHtml(record.gender || '')} &nbsp; 年龄：${escapeHtml(record.age || '')}岁</div>
+      <div>住院号：${escapeHtml(selectedInpatient?.inpatientNo || '')} &nbsp; 床号：${escapeHtml(record.bedNo || '')}</div>
+      <div>入院科室：${escapeHtml(record.admittingDept || '')} &nbsp; 出院科室：${escapeHtml(record.dischargingDept || '')}</div>
+    </div>
   </div>
+  <h1 class="print-title">住院病案首页</h1>
 
-  <div class="print-section-title">基本信息</div>
+  <div class="print-section-title">一、基本信息</div>
   <div class="print-info-grid">
     <div class="print-info-item"><span class="print-info-label">姓名：</span><span class="print-info-value">${escapeHtml(record.patientName)}</span></div>
     <div class="print-info-item"><span class="print-info-label">性别：</span><span class="print-info-value">${escapeHtml(record.gender || '')}</span></div>
@@ -435,10 +434,10 @@ export default function RecordHomePage() {
     <div class="print-info-item"><span class="print-info-label">住院天数：</span><span class="print-info-value"><span class="print-days-box">${record.hospitalDays || 0}</span> 天</span></div>
   </div>
 
-  <div class="print-section-title">入院诊断</div>
+  <div class="print-section-title">二、入院诊断</div>
   <div class="print-diagnosis-box">${escapeHtml(record.admissionDiagnosis || '') || '—'}</div>
 
-  <div class="print-section-title">出院诊断</div>
+  <div class="print-section-title">三、出院诊断</div>
   <div class="print-info-grid" style="grid-template-columns: 1fr 1fr; margin-bottom: 8px;">
     <div>
       <div class="print-info-label" style="margin-bottom: 4px;">主要诊断</div>
@@ -450,7 +449,7 @@ export default function RecordHomePage() {
     </div>
   </div>
 
-  <div class="print-section-title">手术操作</div>
+  <div class="print-section-title">四、手术操作</div>
   <table>
     <thead>
       <tr>
@@ -464,7 +463,7 @@ export default function RecordHomePage() {
     <tbody>${operationsHtml}</tbody>
   </table>
 
-  <div class="print-section-title">住院费用</div>
+  <div class="print-section-title">五、住院费用</div>
   <div class="print-info-grid" style="grid-template-columns: repeat(6, 1fr);">
     <div class="print-info-item"><span class="print-info-label">床位费：</span><span class="print-info-value">¥${Number(feeDetail.bedFee || 0).toLocaleString()}</span></div>
     <div class="print-info-item"><span class="print-info-label">药费：</span><span class="print-info-value">¥${Number(feeDetail.drugFee || 0).toLocaleString()}</span></div>

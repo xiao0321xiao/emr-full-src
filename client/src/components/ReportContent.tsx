@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useEffect } from 'react';
+import React, { useMemo } from 'react';
 import ReactECharts from 'echarts-for-react';
 import type { EChartsOption } from 'echarts';
 import type { CallbackDataParams } from 'echarts/types/dist/shared';
@@ -6,13 +6,11 @@ import type { GetAssessmentResponse } from '@shared/api.interface';
 import type { ScaleConfig, ScaleFactor } from '@client/src/data/scales';
 import { calculateScore } from '@client/src/utils/scoring';
 import { generateReportNo } from '@client/src/utils/reportExport';
-
-import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
+import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 import { formatAge } from '@client/src/utils/format-age';
-import { DoctorSignatureDisplay } from '@client/src/components/DoctorSignature';
+import { Image } from '@client/src/components/ui/image';
 import DoctorSignature from './DoctorSignature';
 import type { Doctor } from '@client/src/data/doctors';
-import { BilingualTitle, EMR_SECTION_TITLE_CSS } from '@client/src/pages/Hospital/Emr/utils/section-titles';
 
 export interface ReportContentProps {
   scaleKey: string;
@@ -203,45 +201,6 @@ const ReportContent: React.FC<ReportContentProps> = ({
   const safeCreatedAt: string = record.createdAt || new Date().toISOString();
 
   const reportNo: string = React.useMemo(() => generateReportNo(), [safeId]);
-
-  const cnNameRef = useRef<HTMLDivElement>(null);
-  const enNameRef = useRef<HTMLDivElement>(null);
-
-  // 英文院名与中文院名等宽适配
-  useEffect(() => {
-    const cn = cnNameRef.current;
-    const en = enNameRef.current;
-    if (!cn || !en) return;
-    const targetW = cn.getBoundingClientRect().width;
-    en.style.letterSpacing = '0';
-    en.style.transform = 'none';
-    const enW = en.getBoundingClientRect().width;
-    const text = en.textContent || '';
-    const gaps = text.length - 1;
-    const fontSize = parseFloat(window.getComputedStyle(en).fontSize) || 11;
-    const maxLsEm = 0.12;
-    const maxLsPx = maxLsEm * fontSize;
-
-    if (gaps > 0 && enW > 0 && targetW > 0) {
-      const diff = targetW - enW;
-      const ls = diff / gaps;
-      if (ls > 0 && ls <= maxLsPx) {
-        en.style.letterSpacing = ls + 'px';
-      } else if (ls > maxLsPx) {
-        en.style.letterSpacing = maxLsPx + 'px';
-        const lsW = en.getBoundingClientRect().width;
-        if (lsW < targetW) {
-          const scale = targetW / lsW;
-          en.style.transform = 'scaleX(' + scale.toFixed(4) + ')';
-          en.style.transformOrigin = 'center top';
-        }
-      } else if (diff < 0) {
-        const scale2 = targetW / enW;
-        en.style.transform = 'scaleX(' + scale2.toFixed(4) + ')';
-        en.style.transformOrigin = 'center top';
-      }
-    }
-  }, []);
 
   const levelColor = getLevelColor(safeResultLevel);
 
@@ -1428,7 +1387,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
     lineHeight: '1.6',
     color: '#333',
     background: '#fff',
-    padding: '20mm',
+    padding: '20mm 18mm',
     width: '210mm',
     minHeight: 'auto',
     margin: '0 auto',
@@ -1441,6 +1400,31 @@ const ReportContent: React.FC<ReportContentProps> = ({
     fontSize: '12px',
     marginBottom: '6px',
     color: '#333',
+  };
+
+  const mainTitleStyle: React.CSSProperties = {
+    fontSize: '24px',
+    fontWeight: 'bold',
+    textAlign: 'center',
+    marginBottom: '8px',
+    color: '#000',
+    letterSpacing: '4px',
+  };
+
+  const subTitleStyle: React.CSSProperties = {
+    fontSize: '16px',
+    fontWeight: 'bold',
+    textAlign: 'center',
+    marginBottom: '16px',
+    color: '#333',
+  };
+
+  const sectionTitleStyle: React.CSSProperties = {
+    fontSize: '15px',
+    fontWeight: 'bold',
+    margin: '16px 0 8px',
+    color: '#000',
+    textAlign: 'center',
   };
 
   const infoRowStyle: React.CSSProperties = {
@@ -1461,7 +1445,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
         @media print {
           @page {
             size: A4 portrait;
-            margin: 20mm;
+            margin: 20mm 15mm 18mm 15mm;
             @top-center {
               content: "心理测评助手 · 测评报告";
               font-size: 10pt;
@@ -1477,7 +1461,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
           }
           @page :first {
             @top-center { content: ""; }
-            margin-top: 20mm;
+            margin-top: 12mm;
           }
           html, body {
             margin: 0 !important;
@@ -1633,54 +1617,18 @@ const ReportContent: React.FC<ReportContentProps> = ({
         #report-content.for-export .signature-line {
           display: inline-block !important;
         }
-        ${EMR_SECTION_TITLE_CSS}
-        /* 报告内双语标题：节标题居中 */
-        #report-content .emr-bilingual-title {
-          text-align: center;
-        }
       `}</style>
 
       {/* 报告头部 - 打印时不拆页 */}
       <div className="report-header">
-        {/* 0. 医院院名（中英双语，英文等宽适配中文） */}
-        <div style={{ textAlign: 'center', marginBottom: '8px' }}>
-          <div
-            ref={cnNameRef}
-            style={{
-              display: 'inline-block',
-              fontSize: '22px',
-              fontWeight: 'bold',
-              fontFamily: '"SimHei", "微软雅黑", "黑体", sans-serif',
-              letterSpacing: '0.35em',
-              paddingLeft: '0.35em',
-              lineHeight: 1.25,
-              color: '#1a202c',
-            }}
-          >
-            {HOSPITAL_CN_NAME}
-          </div>
-          <div
-            ref={enNameRef}
-            style={{
-              display: 'inline-block',
-              fontSize: '11px',
-              fontFamily: "'Times New Roman', Times, serif",
-              color: '#000',
-              marginTop: '2px',
-              lineHeight: 1.25,
-              transformOrigin: 'center top',
-              textTransform: 'uppercase',
-            }}
-          >
-            {HOSPITAL_EN_NAME}
-          </div>
-        </div>
-
         {/* 1. 右上角编号 */}
         <div style={reportIdStyle}>编号：{reportNo}</div>
 
-        {/* 2. 主标题（量表名，中英双语等长） */}
-        <BilingualTitle level={1} cn={scale.name} />
+        {/* 2. 主标题 */}
+        <div style={mainTitleStyle}>心理测评报告单</div>
+
+        {/* 3. 量表名称 */}
+        <div style={subTitleStyle}>{scale.name}</div>
 
         {/* 4. 信息行 */}
         <div style={infoRowStyle}>
@@ -1701,7 +1649,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
         typeof record.reliability === 'object' &&
         !Array.isArray(record.reliability) && (
           <div className="report-section">
-            <BilingualTitle level={2} cn="可靠性评估" align="center" />
+            <div style={sectionTitleStyle}>作答可靠性评估</div>
             <div
               style={{
                 border: '1px solid #ddd',
@@ -1762,7 +1710,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
 
           {/* E-N 二维坐标散点图 */}
           <div className="report-section">
-            <BilingualTitle level={2} cn="E-N 人格剖面图" align="center" />
+            <div style={sectionTitleStyle}>E-N 人格剖面图</div>
             {epqData.hasData ? (
               <div style={{ textAlign: 'center', margin: '10px 0' }}>
                 <svg
@@ -2027,28 +1975,66 @@ const ReportContent: React.FC<ReportContentProps> = ({
 
           {/* 四维度结果表 */}
           <div className="report-section">
-            <BilingualTitle level={2} cn="测验结果" align="center" />
+            <div style={sectionTitleStyle}>测验结果</div>
             {epqData.hasData ? (
               <table
-                className="emr-table"
                 style={{
                   width: '100%',
+                  borderCollapse: 'collapse',
                   fontSize: '13px',
                   marginBottom: '8px',
                 }}
               >
-                <colgroup>
-                  <col style={{ width: '30%' }} />
-                  <col style={{ width: '18%' }} />
-                  <col style={{ width: '20%' }} />
-                  <col style={{ width: '32%' }} />
-                </colgroup>
                 <thead>
                   <tr>
-                    <th>维度</th>
-                    <th>原始分</th>
-                    <th>标准分(T)</th>
-                    <th>结果说明</th>
+                    <th
+                      style={{
+                        border: `1px solid ${BORDER_COLOR}`,
+                        backgroundColor: TABLE_HEAD_BG,
+                        padding: '6px 4px',
+                        textAlign: 'center',
+                        fontWeight: 'bold',
+                        width: '30%',
+                      }}
+                    >
+                      维度
+                    </th>
+                    <th
+                      style={{
+                        border: `1px solid ${BORDER_COLOR}`,
+                        backgroundColor: TABLE_HEAD_BG,
+                        padding: '6px 4px',
+                        textAlign: 'center',
+                        fontWeight: 'bold',
+                        width: '18%',
+                      }}
+                    >
+                      原始分
+                    </th>
+                    <th
+                      style={{
+                        border: `1px solid ${BORDER_COLOR}`,
+                        backgroundColor: TABLE_HEAD_BG,
+                        padding: '6px 4px',
+                        textAlign: 'center',
+                        fontWeight: 'bold',
+                        width: '20%',
+                      }}
+                    >
+                      标准分(T)
+                    </th>
+                    <th
+                      style={{
+                        border: `1px solid ${BORDER_COLOR}`,
+                        backgroundColor: TABLE_HEAD_BG,
+                        padding: '6px 4px',
+                        textAlign: 'center',
+                        fontWeight: 'bold',
+                        width: '32%',
+                      }}
+                    >
+                      结果说明
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -2065,10 +2051,47 @@ const ReportContent: React.FC<ReportContentProps> = ({
                     const level = epqData.levels?.[key] ?? '-';
                     return (
                       <tr key={key}>
-                        <td className="col-text font-bold">{name}</td>
-                        <td className="font-bold">{raw}</td>
-                        <td className="font-bold">{typeof t === 'number' ? t.toFixed(1) : '-'}</td>
-                        <td className="font-bold" style={{ color: levelColor }}>{level}</td>
+                        <td
+                          style={{
+                            border: `1px solid ${BORDER_COLOR}`,
+                            padding: '6px 4px',
+                            textAlign: 'left',
+                            fontWeight: 'bold',
+                          }}
+                        >
+                          {name}
+                        </td>
+                        <td
+                          style={{
+                            border: `1px solid ${BORDER_COLOR}`,
+                            padding: '6px 4px',
+                            textAlign: 'center',
+                            fontWeight: 'bold',
+                          }}
+                        >
+                          {raw}
+                        </td>
+                        <td
+                          style={{
+                            border: `1px solid ${BORDER_COLOR}`,
+                            padding: '6px 4px',
+                            textAlign: 'center',
+                            fontWeight: 'bold',
+                          }}
+                        >
+                          {typeof t === 'number' ? t.toFixed(1) : '-'}
+                        </td>
+                        <td
+                          style={{
+                            border: `1px solid ${BORDER_COLOR}`,
+                            padding: '6px 4px',
+                            textAlign: 'center',
+                            fontWeight: 'bold',
+                            color: levelColor,
+                          }}
+                        >
+                          {level}
+                        </td>
                       </tr>
                     );
                   })}
@@ -2084,7 +2107,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
           {/* 各维度详细解读 */}
           {epqData.hasData && epqData.interpretations && (
             <div className="report-section">
-              <BilingualTitle level={2} cn="维度分析与解读" align="center" />
+              <div style={sectionTitleStyle}>维度分析与解读</div>
               <div style={{ fontSize: '14px', lineHeight: '1.8', color: '#333' }}>
                 {[
                   { key: 'P', title: 'P 精神质（倔强性）' },
@@ -2112,35 +2135,110 @@ const ReportContent: React.FC<ReportContentProps> = ({
       {/* 5. 测验结果 四列表格（EPQ 专用报告已覆盖，跳过通用表） */}
       {!epqData && (
         <div className="report-section">
-          <BilingualTitle level={2} cn="测验结果" align="center" />
+          <div style={sectionTitleStyle}>测验结果</div>
           <table
-            className="emr-table"
             style={{
               width: '100%',
+              borderCollapse: 'collapse',
               fontSize: '13px',
               marginBottom: '4px',
             }}
           >
-            <colgroup>
-              <col style={{ width: '25%' }} />
-              <col style={{ width: '20%' }} />
-              <col style={{ width: '20%' }} />
-              <col style={{ width: '35%' }} />
-            </colgroup>
             <thead>
               <tr>
-                <th>项目</th>
-                <th>总粗分</th>
-                <th>标准分</th>
-                <th>严重程度</th>
+                <th
+                  style={{
+                    border: `1px solid ${BORDER_COLOR}`,
+                    backgroundColor: TABLE_HEAD_BG,
+                    padding: '6px 4px',
+                    textAlign: 'center',
+                    fontWeight: 'bold',
+                    width: '25%',
+                  }}
+                >
+                  项目
+                </th>
+                <th
+                  style={{
+                    border: `1px solid ${BORDER_COLOR}`,
+                    backgroundColor: TABLE_HEAD_BG,
+                    padding: '6px 4px',
+                    textAlign: 'center',
+                    fontWeight: 'bold',
+                    width: '20%',
+                  }}
+                >
+                  总粗分
+                </th>
+                <th
+                  style={{
+                    border: `1px solid ${BORDER_COLOR}`,
+                    backgroundColor: TABLE_HEAD_BG,
+                    padding: '6px 4px',
+                    textAlign: 'center',
+                    fontWeight: 'bold',
+                    width: '20%',
+                  }}
+                >
+                  标准分
+                </th>
+                <th
+                  style={{
+                    border: `1px solid ${BORDER_COLOR}`,
+                    backgroundColor: TABLE_HEAD_BG,
+                    padding: '6px 4px',
+                    textAlign: 'center',
+                    fontWeight: 'bold',
+                    width: '35%',
+                  }}
+                >
+                  严重程度
+                </th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <td className="font-bold">测评结果</td>
-                <td className="font-bold">{safeTotalScore}</td>
-                <td className="font-bold">{standardScore !== null ? standardScore : '-'}</td>
-                <td className="font-bold" style={{ color: levelColor }}>{safeResultLevel}</td>
+                <td
+                  style={{
+                    border: `1px solid ${BORDER_COLOR}`,
+                    padding: '6px 4px',
+                    textAlign: 'center',
+                    fontWeight: 'bold',
+                  }}
+                >
+                  测评结果
+                </td>
+                <td
+                  style={{
+                    border: `1px solid ${BORDER_COLOR}`,
+                    padding: '6px 4px',
+                    textAlign: 'center',
+                    fontWeight: 'bold',
+                  }}
+                >
+                  {safeTotalScore}
+                </td>
+                <td
+                  style={{
+                    border: `1px solid ${BORDER_COLOR}`,
+                    padding: '6px 4px',
+                    textAlign: 'center',
+                    fontWeight: 'bold',
+                  }}
+                >
+                  {standardScore !== null ? standardScore : '-'}
+                </td>
+                <td
+                  style={{
+                    border: `1px solid ${BORDER_COLOR}`,
+                    padding: '6px 4px',
+                    textAlign: 'center',
+                    fontWeight: 'bold',
+                    color: levelColor,
+                  }}
+                >
+                  {safeResultLevel}
+                </td>
               </tr>
             </tbody>
           </table>
@@ -2150,38 +2248,130 @@ const ReportContent: React.FC<ReportContentProps> = ({
       {/* SCL-90 专用：五项汇总表 */}
       {scl90Summary && (
         <>
-          <BilingualTitle level={2} cn="测验结果汇总" align="center" />
+          <div style={sectionTitleStyle}>测验结果汇总</div>
           <table
-            className="emr-table"
             style={{
               width: '100%',
+              borderCollapse: 'collapse',
               fontSize: '13px',
               marginBottom: '8px',
             }}
           >
-            <colgroup>
-              <col style={{ width: '20%' }} />
-              <col style={{ width: '20%' }} />
-              <col style={{ width: '20%' }} />
-              <col style={{ width: '20%' }} />
-              <col style={{ width: '20%' }} />
-            </colgroup>
             <thead>
               <tr>
-                <th>总分</th>
-                <th>总均分</th>
-                <th>阳性项目数</th>
-                <th>阳性症状均分</th>
-                <th>筛查结果</th>
+                <th
+                  style={{
+                    border: `1px solid ${BORDER_COLOR}`,
+                    backgroundColor: TABLE_HEAD_BG,
+                    padding: '6px 4px',
+                    textAlign: 'center',
+                    fontWeight: 'bold',
+                    width: '20%',
+                  }}
+                >
+                  总分
+                </th>
+                <th
+                  style={{
+                    border: `1px solid ${BORDER_COLOR}`,
+                    backgroundColor: TABLE_HEAD_BG,
+                    padding: '6px 4px',
+                    textAlign: 'center',
+                    fontWeight: 'bold',
+                    width: '20%',
+                  }}
+                >
+                  总均分
+                </th>
+                <th
+                  style={{
+                    border: `1px solid ${BORDER_COLOR}`,
+                    backgroundColor: TABLE_HEAD_BG,
+                    padding: '6px 4px',
+                    textAlign: 'center',
+                    fontWeight: 'bold',
+                    width: '20%',
+                  }}
+                >
+                  阳性项目数
+                </th>
+                <th
+                  style={{
+                    border: `1px solid ${BORDER_COLOR}`,
+                    backgroundColor: TABLE_HEAD_BG,
+                    padding: '6px 4px',
+                    textAlign: 'center',
+                    fontWeight: 'bold',
+                    width: '20%',
+                  }}
+                >
+                  阳性症状均分
+                </th>
+                <th
+                  style={{
+                    border: `1px solid ${BORDER_COLOR}`,
+                    backgroundColor: TABLE_HEAD_BG,
+                    padding: '6px 4px',
+                    textAlign: 'center',
+                    fontWeight: 'bold',
+                    width: '20%',
+                  }}
+                >
+                  筛查结果
+                </th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <td className="font-bold">{safeTotalScore}</td>
-                <td className="font-bold">{scl90Summary.totalAvg.toFixed(2)}</td>
-                <td className="font-bold">{scl90Summary.positiveItems}</td>
-                <td className="font-bold">{scl90Summary.positiveSymptomAvg.toFixed(2)}</td>
-                <td className="font-bold" style={{ color: scl90Summary.isPositive ? '#dc3545' : '#28a745' }}>
+                <td
+                  style={{
+                    border: `1px solid ${BORDER_COLOR}`,
+                    padding: '6px 4px',
+                    textAlign: 'center',
+                    fontWeight: 'bold',
+                  }}
+                >
+                  {safeTotalScore}
+                </td>
+                <td
+                  style={{
+                    border: `1px solid ${BORDER_COLOR}`,
+                    padding: '6px 4px',
+                    textAlign: 'center',
+                    fontWeight: 'bold',
+                  }}
+                >
+                  {scl90Summary.totalAvg.toFixed(2)}
+                </td>
+                <td
+                  style={{
+                    border: `1px solid ${BORDER_COLOR}`,
+                    padding: '6px 4px',
+                    textAlign: 'center',
+                    fontWeight: 'bold',
+                  }}
+                >
+                  {scl90Summary.positiveItems}
+                </td>
+                <td
+                  style={{
+                    border: `1px solid ${BORDER_COLOR}`,
+                    padding: '6px 4px',
+                    textAlign: 'center',
+                    fontWeight: 'bold',
+                  }}
+                >
+                  {scl90Summary.positiveSymptomAvg.toFixed(2)}
+                </td>
+                <td
+                  style={{
+                    border: `1px solid ${BORDER_COLOR}`,
+                    padding: '6px 4px',
+                    textAlign: 'center',
+                    fontWeight: 'bold',
+                    color: scl90Summary.isPositive ? '#dc3545' : '#28a745',
+                  }}
+                >
                   {scl90Summary.isPositive ? '筛查阳性' : '筛查阴性'}
                 </td>
               </tr>
@@ -2193,7 +2383,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
       {/* 6. 临床诊断提示（金赛有专用解读，跳过通用） */}
       {!kinseyData && (
         <div>
-          <BilingualTitle level={2} cn="临床诊断提示" align="center" />
+          <div style={sectionTitleStyle}>临床诊断提示</div>
           <div
             style={{
               borderLeft: `5px solid ${PRIMARY_COLOR}`,
@@ -2213,7 +2403,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
       {/* 性取向（Kinsey）专用：连续谱可视化 + 双维度对比 */}
       {kinseyData && (
         <div className="report-section">
-          <BilingualTitle level={2} cn="性取向连续谱定位" align="center" />
+          <div style={sectionTitleStyle}>性取向连续谱定位</div>
           <div className="chart-block" style={{ margin: '12px auto 8px', textAlign: 'center' }}>
             <div style={{ maxWidth: '520px', margin: '0 auto', width: '100%', height: '200px' }}>
               <ReactECharts
@@ -2247,9 +2437,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
             </div>
           </div>
 
-          <div style={{ marginTop: '20px' }}>
-            <BilingualTitle level={2} cn="倾向维度对比" align="center" />
-          </div>
+          <div style={{ ...sectionTitleStyle, marginTop: '20px' }}>倾向维度对比</div>
           <div className="chart-block" style={{ margin: '8px auto 4px', textAlign: 'center' }}>
             <div style={{ maxWidth: '420px', margin: '0 auto', width: '100%', height: '140px' }}>
               <ReactECharts
@@ -2281,9 +2469,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
             </div>
           </div>
 
-          <div style={{ marginTop: '20px' }}>
-            <BilingualTitle level={2} cn="结果解读" align="center" />
-          </div>
+          <div style={{ ...sectionTitleStyle, marginTop: '20px' }}>结果解读</div>
           <div
             style={{
               borderLeft: `5px solid ${kinseyData.levelInfo.color}`,
@@ -2298,9 +2484,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
             <p style={{ margin: 0, textIndent: '2em' }}>{kinseyData.levelInfo.diagnosis}</p>
           </div>
 
-          <div style={{ marginTop: '16px' }}>
-            <BilingualTitle level={2} cn="建议" align="center" />
-          </div>
+          <div style={{ ...sectionTitleStyle, marginTop: '16px' }}>建议</div>
           <div
             style={{
               fontSize: '14px',
@@ -2318,7 +2502,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
       {/* VIA性格优势专用报告 */}
       {viaData && (
         <div className="report-section">
-          <BilingualTitle level={2} cn="24项性格优势概览" align="center" />
+          <div style={sectionTitleStyle}>24项性格优势概览</div>
 
           <div
             style={{
@@ -2368,9 +2552,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
             </div>
           </div>
 
-          <div style={{ marginTop: '20px' }}>
-            <BilingualTitle level={2} cn="您的TOP 5标志性优势" align="center" />
-          </div>
+          <div style={{ ...sectionTitleStyle, marginTop: '20px' }}>您的TOP 5标志性优势</div>
           <div className="chart-block" style={{ margin: '8px auto 4px', textAlign: 'center' }}>
             <div style={{ maxWidth: '500px', margin: '0 auto', width: '100%', height: '220px' }}>
               <ReactECharts
@@ -2381,9 +2563,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
             </div>
           </div>
 
-          <div style={{ marginTop: '20px' }}>
-            <BilingualTitle level={2} cn="六大美德汇总" align="center" />
-          </div>
+          <div style={{ ...sectionTitleStyle, marginTop: '20px' }}>六大美德汇总</div>
           <div className="chart-block" style={{ margin: '8px auto 4px', textAlign: 'center' }}>
             <div style={{ maxWidth: '420px', margin: '0 auto', width: '100%', height: '320px' }}>
               <ReactECharts
@@ -2432,9 +2612,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
             </div>
           </div>
 
-          <div style={{ marginTop: '20px' }}>
-            <BilingualTitle level={2} cn="24项优势详解" align="center" />
-          </div>
+          <div style={{ ...sectionTitleStyle, marginTop: '20px' }}>24项优势详解</div>
           <div style={{ fontSize: '12px', color: '#555', marginTop: '8px' }}>
             {viaData.virtueGroups.map(group => (
               <div key={group.virtue} style={{ marginBottom: '12px' }}>
@@ -2485,7 +2663,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
       {/* 6.5 得分梯度图（EPQ 为人格量表，不展示严重程度梯度；Kinsey/VIA 有专用可视化） */}
       {scoreGaugeOption && !epqData && !kinseyData && !viaData && (
         <div className="report-section" style={{ marginBottom: '8px' }}>
-          <BilingualTitle level={2} cn="得分梯度" align="center" />
+          <div style={sectionTitleStyle}>得分梯度</div>
           <div className="chart-block chart-gauge" style={{ margin: '6px auto 4px', textAlign: 'center' }}>
             <div style={{ maxWidth: '360px', margin: '0 auto', aspectRatio: '2 / 1.3', width: '100%' }}>
               <ReactECharts
@@ -2559,25 +2737,15 @@ const ReportContent: React.FC<ReportContentProps> = ({
       {/* 7. 维度分析：表格 + 柱状图（EPQ/Kinsey/VIA 有专用报告，跳过通用维度分析） */}
       {hasValidFactors && !epqData && !kinseyData && !viaData && (
         <div className="report-section report-section-factors">
-          <BilingualTitle level={2} cn="维度分析" align="center" />
+          <div style={sectionTitleStyle}>维度分析</div>
           <table
             style={{
               width: '100%',
-              tableLayout: 'fixed',
               borderCollapse: 'collapse',
               fontSize: '13px',
               marginBottom: '8px',
-              wordBreak: 'break-word',
             }}
           >
-            <colgroup>
-              <col style={{ width: '8%' }} />
-              <col style={{ width: '28%' }} />
-              <col style={{ width: '14%' }} />
-              <col style={{ width: '18%' }} />
-              <col style={{ width: '16%' }} />
-              <col style={{ width: '16%' }} />
-            </colgroup>
             <thead>
               <tr>
                 <th
@@ -2587,8 +2755,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
                     padding: '6px 4px',
                     textAlign: 'center',
                     fontWeight: 'bold',
-                    wordBreak: 'break-word',
-                    overflowWrap: 'break-word',
+                    width: '8%',
                   }}
                 >
                   序号
@@ -2600,8 +2767,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
                     padding: '6px 4px',
                     textAlign: 'left',
                     fontWeight: 'bold',
-                    wordBreak: 'break-word',
-                    overflowWrap: 'break-word',
+                    width: '28%',
                   }}
                 >
                   因子名称
@@ -2613,8 +2779,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
                     padding: '6px 4px',
                     textAlign: 'center',
                     fontWeight: 'bold',
-                    wordBreak: 'break-word',
-                    overflowWrap: 'break-word',
+                    width: '14%',
                   }}
                 >
                   原始分
@@ -2626,8 +2791,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
                     padding: '6px 4px',
                     textAlign: 'center',
                     fontWeight: 'bold',
-                    wordBreak: 'break-word',
-                    overflowWrap: 'break-word',
+                    width: '18%',
                   }}
                 >
                   均分/标准分
@@ -2639,8 +2803,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
                     padding: '6px 4px',
                     textAlign: 'center',
                     fontWeight: 'bold',
-                    wordBreak: 'break-word',
-                    overflowWrap: 'break-word',
+                    width: '16%',
                   }}
                 >
                   参考常模
@@ -2652,8 +2815,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
                     padding: '6px 4px',
                     textAlign: 'center',
                     fontWeight: 'bold',
-                    wordBreak: 'break-word',
-                    overflowWrap: 'break-word',
+                    width: '16%',
                   }}
                 >
                   严重程度
@@ -2685,8 +2847,6 @@ const ReportContent: React.FC<ReportContentProps> = ({
                         border: `1px solid ${BORDER_COLOR}`,
                         padding: '5px 4px',
                         textAlign: 'center',
-                        wordBreak: 'break-word',
-                        overflowWrap: 'break-word',
                       }}
                     >
                       {idx + 1}
@@ -2696,8 +2856,6 @@ const ReportContent: React.FC<ReportContentProps> = ({
                         border: `1px solid ${BORDER_COLOR}`,
                         padding: '5px 6px',
                         textAlign: 'left',
-                        wordBreak: 'break-word',
-                        overflowWrap: 'break-word',
                       }}
                     >
                       {name}
@@ -2708,8 +2866,6 @@ const ReportContent: React.FC<ReportContentProps> = ({
                         padding: '5px 4px',
                         textAlign: 'center',
                         fontWeight: 'bold',
-                        wordBreak: 'break-word',
-                        overflowWrap: 'break-word',
                       }}
                     >
                       {Number.isInteger(rawScore) ? rawScore : rawScore.toFixed(1)}
@@ -2720,8 +2876,6 @@ const ReportContent: React.FC<ReportContentProps> = ({
                         padding: '5px 4px',
                         textAlign: 'center',
                         fontWeight: 'bold',
-                        wordBreak: 'break-word',
-                        overflowWrap: 'break-word',
                       }}
                     >
                       {factor?.norm !== undefined ||
@@ -2735,8 +2889,6 @@ const ReportContent: React.FC<ReportContentProps> = ({
                         padding: '5px 4px',
                         textAlign: 'center',
                         color: '#666',
-                        wordBreak: 'break-word',
-                        overflowWrap: 'break-word',
                       }}
                     >
                       {normText}
@@ -2748,8 +2900,6 @@ const ReportContent: React.FC<ReportContentProps> = ({
                         textAlign: 'center',
                         color: sev.color,
                         fontWeight: 'bold',
-                        wordBreak: 'break-word',
-                        overflowWrap: 'break-word',
                       }}
                     >
                       {sev.level}
@@ -2776,7 +2926,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
       {/* 各条目得分分布（小题量量表） */}
       {itemScoreOption && (
         <div className="report-section">
-          <BilingualTitle level={2} cn="条目得分分布" align="center" />
+          <div style={sectionTitleStyle}>条目得分分布</div>
           <div
             style={{
               display: 'flex',
@@ -2853,7 +3003,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
       {/* 8. 症状描述段落 */}
       {record.symptomDescription && (
         <div className="report-section">
-          <BilingualTitle level={2} cn="症状描述" align="center" />
+          <div style={sectionTitleStyle}>症状描述</div>
           <div
             style={{
               fontSize: '14px',
@@ -2872,7 +3022,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
       {/* 9. 专业建议（纯文本，无背景色；金赛有专用建议，跳过通用） */}
       {!kinseyData && (
         <div className="report-section">
-          <BilingualTitle level={2} cn="专业建议" align="center" />
+          <div style={sectionTitleStyle}>专业建议</div>
           <div
             style={{
               fontSize: '14px',
@@ -2924,8 +3074,8 @@ const ReportContent: React.FC<ReportContentProps> = ({
                 />
               </div>
             ) : (
-              <div style={{ height: '48px', width: '140px', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', overflow: 'hidden', position: 'relative' }}>
-                <DoctorSignatureDisplay doctorName="乐可" height={32} />
+              <div style={{ height: '48px', display: 'flex', alignItems: 'center', overflow: 'visible' }}>
+                <Image src={getDoctorSignature('乐可')} alt="签名" style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent' }} />
               </div>
             )}
           </div>
@@ -2948,8 +3098,8 @@ const ReportContent: React.FC<ReportContentProps> = ({
                 />
               </div>
             ) : (
-              <div style={{ height: '48px', width: '140px', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', overflow: 'hidden', position: 'relative' }}>
-                <DoctorSignatureDisplay doctorName="乐可" height={32} />
+              <div style={{ height: '48px', display: 'flex', alignItems: 'center', overflow: 'visible' }}>
+                <Image src={getDoctorSignature('乐可')} alt="签名" style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent' }} />
               </div>
             )}
           </div>

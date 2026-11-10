@@ -250,42 +250,42 @@ const AdminClinicRecordsPage: React.FC = () => {
           <div className="flex items-center gap-2">
             <button
               onClick={() => navigate('/admin/dashboard')}
-              className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-lg hover:border-[#3182ce] transition-all whitespace-nowrap"
+              className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-lg hover:border-[#3182ce] transition-all"
             >
               <BarChart3 className="w-4 h-4" />
               <span className="hidden md:inline">数据看板</span>
             </button>
             <button
               onClick={() => navigate('/admin/records')}
-              className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-lg hover:border-[#3182ce] transition-all whitespace-nowrap"
+              className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-lg hover:border-[#3182ce] transition-all"
             >
               <FileText className="w-4 h-4" />
               <span className="hidden md:inline">测评记录</span>
             </button>
             <button
               onClick={() => navigate('/admin/announcements')}
-              className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-lg hover:border-[#3182ce] transition-all whitespace-nowrap"
+              className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-lg hover:border-[#3182ce] transition-all"
             >
               <Megaphone className="w-4 h-4" />
               <span className="hidden md:inline">公告管理</span>
             </button>
             <button
               onClick={() => navigate('/admin/tasks')}
-              className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-lg hover:border-[#3182ce] transition-all whitespace-nowrap"
+              className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-lg hover:border-[#3182ce] transition-all"
             >
               <ListTodo className="w-4 h-4" />
               <span className="hidden md:inline">测评任务</span>
             </button>
             <button
               onClick={() => navigate('/admin/settings')}
-              className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-lg hover:border-[#3182ce] transition-all whitespace-nowrap"
+              className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-lg hover:border-[#3182ce] transition-all"
             >
               <Settings className="w-4 h-4" />
               <span className="hidden md:inline">全局设置</span>
             </button>
             <button
               onClick={handleLogout}
-              className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#c53030] border border-gray-300 rounded-lg hover:border-[#c53030] transition-all whitespace-nowrap"
+              className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#c53030] border border-gray-300 rounded-lg hover:border-[#c53030] transition-all"
             >
               <LogOut className="w-4 h-4" />
               <span className="hidden md:inline">退出登录</span>

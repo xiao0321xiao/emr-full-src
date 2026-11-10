@@ -26,12 +26,10 @@ import {
   ChevronRight,
   ClipboardList,
   Gauge,
-  Mail,
 } from 'lucide-react';
 import { Badge } from '@client/src/components/ui/badge';
 import { Card, CardContent } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
-import { HOSPITAL_CN_NAME } from '@client/src/utils/hospital-constants';
 import { Checkbox } from '@client/src/components/ui/checkbox';
 import {
   Dialog,
@@ -73,7 +71,7 @@ const allQuickSystems = [
   { name: 'HRP医院资源', path: '/hospital/hrp', icon: <Wallet size={18} />, color: 'bg-amber-600' },
   { name: '院感管理', path: '/hospital/infection', icon: <AlertTriangle size={18} />, color: 'bg-green-600' },
   { name: '医保管理', path: '/hospital/insurance', icon: <ShieldCheck size={18} />, color: 'bg-sky-600' },
-  { name: '体检中心', path: '/hospital/physical-exam', icon: <Stethoscope size={18} />, color: 'bg-rose-600' },
+  { name: '体检中心', path: '/hospital/physical', icon: <Stethoscope size={18} />, color: 'bg-rose-600' },
   { name: '互联网医院', path: '/hospital/mobile', icon: <Smartphone size={18} />, color: 'bg-orange-600' },
   { name: '病案管理', path: '/hospital/records', icon: <ClipboardList size={18} />, color: 'bg-slate-600' },
   { name: '质量控制', path: '/hospital/quality', icon: <Gauge size={18} />, color: 'bg-purple-600' },
@@ -96,7 +94,7 @@ const categories: CategorySection[] = [
     accent: 'border-l-blue-600',
     systems: [
       {
-        name: `${HOSPITAL_CN_NAME} HIS`,
+        name: '奶龙国第一人民医院 HIS',
         description: '住院/门诊/收费/药房 一体化医院信息管理',
         path: '/his',
         icon: <Building2 size={28} />,
@@ -112,8 +110,8 @@ const categories: CategorySection[] = [
          iconBg: 'bg-indigo-500/20',
        },
        {
-         name: '模拟门诊',
-         description: '模拟门诊·病历生成·测评二维码',
+         name: 'LEKE门诊',
+         description: 'LEKE门诊·病历生成·测评二维码',
          path: '/clinic',
          icon: <Stethoscope size={28} />,
          color: 'from-[#0369a1] to-[#0ea5e9]',
@@ -227,14 +225,6 @@ const categories: CategorySection[] = [
         icon: <FileCheck size={28} />,
         color: 'from-[#334155] to-[#475569]',
         iconBg: 'bg-slate-500/20',
-      },
-      {
-        name: '邮件管理',
-        description: '邮件配置、通知规则、模板、发送记录、收件人管理',
-        path: '/hospital/email/config',
-        icon: <Mail size={28} />,
-        color: 'from-[#6d28d9] to-[#7c3aed]',
-        iconBg: 'bg-violet-500/20',
       },
     ],
   },
@@ -354,7 +344,7 @@ export default function HospitalNavPage() {
               </div>
               <div>
                 <h1 className="text-2xl md:text-3xl font-bold tracking-wide">
-                  {HOSPITAL_CN_NAME}
+                  奶龙国第一人民医院
                 </h1>
                 <p className="text-blue-200 text-sm md:text-base mt-1">
                   数字化医院一站式工作台
@@ -547,7 +537,7 @@ export default function HospitalNavPage() {
 
         {/* 底部信息 */}
         <footer className="text-center text-xs text-slate-400 pt-4 pb-8">
-          <p>{HOSPITAL_CN_NAME} · 数字化医院整体解决方案</p>
+          <p>奶龙国第一人民医院 · 数字化医院整体解决方案</p>
           <p className="mt-1">
             共 {categories.reduce((sum, c) => sum + c.systems.length, 0)} 个业务系统 · 全院一体化
           </p>

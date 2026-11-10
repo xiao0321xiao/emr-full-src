@@ -44,11 +44,11 @@ import {
 } from '@client/src/components/ui/dialog';
 import { Label } from '@client/src/components/ui/label';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
+import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
 import { DepartmentSelect } from '@client/src/components/selectors/DepartmentSelect';
 import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
 import { EXAM_ITEMS, type ExamItem } from '@client/src/data/exam-items';
-import PatientSearchBar from '@client/src/components/PatientSearchBar';
-import type { PatientInfo } from '@client/src/services/patient-service';
+import type { Patient } from '@client/src/data/patients';
 import type { HisDepartment } from '@shared/api.interface';
 import type { Doctor } from '@client/src/data/doctors';
 
@@ -287,31 +287,15 @@ export default function AppointmentPage() {
     toast.success(`已取消 ${currentAppt.patientName} 的预约`);
   };
 
-  const handleFormPatientSelect = (patient: PatientInfo) => {
-    setFormData((prev) => ({
-      ...prev,
+  const handlePatientChange = (patient: Patient) => {
+    setFormData({
+      ...formData,
       patientName: patient.name,
-      patientId: patient.inpatientNo || patient.outpatientNo || patient.id,
+      patientId: patient.patientNo,
       gender: patient.gender || '男',
-      age: Number(patient.age?.replace(' 岁', '').replace('岁', '')) || 30,
-      dept: patient.department || patient.clinicDept || prev.dept,
-    }));
+      age: Number(patient.age) || 30,
+    });
   };
-
-  // 构造 PatientInfo 供 PatientSearchBar 回显
-  const formPatientInfo: PatientInfo | null = formData.patientName
-    ? {
-        id: formData.patientId || '',
-        name: formData.patientName,
-        gender: typeof formData.gender === 'string' && (formData.gender === '男' || formData.gender === '女')
-          ? formData.gender
-          : '-',
-        age: formData.age ? `${formData.age} 岁` : '-',
-        type: 'inpatient',
-        inpatientNo: formData.patientId,
-        department: formData.dept,
-      }
-    : null;
 
   const handleDeptChange = (dept: HisDepartment) => {
     setFormData({ ...formData, dept: dept.name });
@@ -500,12 +484,13 @@ export default function AppointmentPage() {
             <DialogTitle>新增检查预约</DialogTitle>
           </DialogHeader>
           <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1 col-span-2">
-              <Label className="text-xs">患者信息 <span className="text-red-500">*</span></Label>
-              <PatientSearchBar
-                patient={formPatientInfo}
-                onSelect={handleFormPatientSelect}
-                placeholder="搜索患者姓名/住院号"
+            <div className="space-y-1">
+              <Label className="text-xs">患者姓名 <span className="text-red-500">*</span></Label>
+              <PatientSelect
+                value={formData.patientName ? formData.patientName : ''}
+                onChange={handlePatientChange}
+                allowCreate
+                placeholder="搜索或输入患者姓名"
               />
             </div>
             <div className="space-y-1">
@@ -596,12 +581,13 @@ export default function AppointmentPage() {
             <DialogTitle>编辑检查预约</DialogTitle>
           </DialogHeader>
           <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1 col-span-2">
-              <Label className="text-xs">患者信息 <span className="text-red-500">*</span></Label>
-              <PatientSearchBar
-                patient={formPatientInfo}
-                onSelect={handleFormPatientSelect}
-                placeholder="搜索患者姓名/住院号"
+            <div className="space-y-1">
+              <Label className="text-xs">患者姓名 <span className="text-red-500">*</span></Label>
+              <PatientSelect
+                value={formData.patientName}
+                onChange={handlePatientChange}
+                allowCreate
+                placeholder="搜索或输入患者姓名"
               />
             </div>
             <div className="space-y-1">

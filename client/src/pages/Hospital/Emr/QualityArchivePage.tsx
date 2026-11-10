@@ -25,13 +25,9 @@ import {
   SelectItem,
 } from '@client/src/components/ui/select';
 import { Image } from '@client/src/components/ui/image';
-import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
-import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { printDocument } from './utils/print-utils';
-import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
-import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
-import '@client/src/components/a4-stacking.css';
 
 interface ArchiveRecord {
   id: string;
@@ -50,7 +46,8 @@ interface ArchiveRecord {
   archivedBy?: string;
 }
 
-
+const HOSPITAL_NAME = '奶龙国第一人民医院';
+const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
 
 export default function QualityArchivePage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
@@ -88,9 +85,11 @@ export default function QualityArchivePage() {
   };
 
   const buildPrintHtml = (): string => {
+    const hName = hospitalName || HOSPITAL_NAME;
+    const hEn = hospitalEnName || HOSPITAL_EN;
     const emblemUrl = typeof window !== 'undefined'
-      ? new URL(hospitalEmblem, window.location.href).href
-      : hospitalEmblem;
+      ? new URL(nailongEmblem, window.location.href).href
+      : nailongEmblem;
     const esc = (s: string): string =>
       s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const today = new Date().toLocaleDateString('zh-CN');
@@ -118,34 +117,44 @@ export default function QualityArchivePage() {
 <html><head><meta charset="utf-8">
 <title>归档质控检查</title>
 <style>
-  @page { size: A4 portrait; margin: 0; }
-  body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 20mm; box-sizing: border-box; }
-  ${PRINT_HEADER_CSS}
+  @page { size: A4 portrait; margin: 15mm; }
+  body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
+  .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; margin-bottom: 20px; border-bottom: 2px solid #334155; }
+  .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
+  .print-logo { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; }
+  .print-hospital-name { font-size: 26px; font-weight: bold; color: #1a365d; line-height: 1.2; }
+  .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.18em; margin-top: 2px; font-family: Georgia, serif; }
   .print-right-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
-  .print-title { font-size: 22px; margin: 10px 0 16px 0; letter-spacing: 0.15em; }
+  .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 10px 0 16px 0; letter-spacing: 0.15em; }
   .print-summary { display: flex; gap: 24px; justify-content: center; margin-bottom: 16px; font-size: 13px; color: #475569; }
   .print-summary span strong { color: #1e293b; font-weight: bold; margin: 0 4px; }
   .print-table { width: 100%; border-collapse: collapse; font-size: 12px; }
-  .print-table th, .print-table td { border: 1px solid #64748b; padding: 5px 7px; text-align: left; vertical-align: middle; }
-  .print-table th { background: #f1f5f9; font-weight: bold; color: #1e293b; text-align: center; }
+  .print-table th, .print-table td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; vertical-align: top; }
+  .print-table th { background: #f1f5f9; font-weight: bold; color: #334155; text-align: center; }
   .print-table td { color: #334155; }
   .print-empty-cell { text-align: center; color: #94a3b8; padding: 30px 0 !important; }
   .print-signature-block { margin-top: 40px; padding-top: 16px; display: flex; justify-content: flex-end; gap: 60px; }
-  .print-signature-row { display: flex; align-items: flex-end; gap: 10px; margin-bottom: 8px; }
+  .print-signature-row { display: flex; align-items: flex-end; gap: 8px; margin-bottom: 8px; }
   .print-signature-label { font-size: 14px; color: #475569; white-space: nowrap; }
-  .print-signature-value { min-width: 120px; border-bottom: none; padding-bottom: 4px; font-size: 14px; text-align: right; }
+  .print-signature-value { min-width: 120px; border-bottom: 1px solid #94a3b8; padding-bottom: 4px; font-size: 14px; text-align: right; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   img { max-width: 100%; }
 </style></head><body>
-  ${buildPrintHeaderHtml({
-    emblemUrl,
-    title: '归档质控检查',
-    titleLetterSpacing: '0.15em',
-    showDivider: true,
-    dividerWidth: '1px',
-    rightContentHtml: `<div class="print-right-info"><div>病历归档清单</div><div>统计日期：${today}</div></div>`,
-  })}
+  <div class="print-header">
+    <div class="print-logo-wrap">
+      <img src="${emblemUrl}" class="print-logo" alt="院徽" />
+      <div>
+        <div class="print-hospital-name">${hName}</div>
+        <div class="print-hospital-en">${hEn}</div>
+      </div>
+    </div>
+    <div class="print-right-info">
+      <div>病历归档清单</div>
+      <div>统计日期：${today}</div>
+    </div>
+  </div>
+  <h1 class="print-title">归档质控检查</h1>
   <div class="print-summary">
     <span>总病历数：<strong>${records.length}</strong> 份</span>
     <span>已归档：<strong>${archivedCount}</strong> 份</span>
@@ -179,7 +188,7 @@ export default function QualityArchivePage() {
         <span class="print-signature-value">&nbsp;</span>
       </div>
       <div class="print-signature-row">
-         <span class="print-signature-label">日　　期：</span>
+        <span class="print-signature-label">日期：</span>
         <span class="print-signature-value">${today}</span>
       </div>
     </div>
@@ -339,20 +348,20 @@ export default function QualityArchivePage() {
         <div className="print-header hidden items-center justify-between mb-4 pb-3 border-b-2 border-slate-700">
           <div className="flex items-center gap-3">
             <Image
-              src={hospitalEmblem}
+              src={nailongEmblem}
               alt="医院院徽"
               className="rounded-full object-cover"
               style={{ height: '52px', width: '52px' }}
             />
             <div>
              <div className="text-3xl font-bold text-slate-800 tracking-wide">
-                  {HOSPITAL_CN_NAME}
+                  奶龙国第一人民医院
                 </div>
                 <div
                   className="text-xs text-slate-500 mt-0.5"
                   style={{ letterSpacing: '0.22em', textAlign: 'justify', textAlignLast: 'justify' }}
                 >
-                    {HOSPITAL_EN_NAME}
+                   THE FIRST PEOPLE&apos;S HOSPITAL OF NAILONG
                 </div>
             </div>
           </div>
@@ -436,31 +445,39 @@ export default function QualityArchivePage() {
         </Card>
       </div>
 
-      {/* 查看模式 - A4DocumentDialog 统一容器 */}
-      <A4DocumentDialog
-        open={viewMode}
-        onOpenChange={setViewMode}
-        title="病历归档质量评价"
-        showToolbar={true}
-        iframeA4Mode={true}
-        paperPadding="20mm"
-        printTitle="病历归档质量评价"
-        onPrint={handlePrint}
-        onExportImage={handleExportImage}
-        showCloseButton={true}
-      >
-        <iframe
-          title="归档质控预览"
-          srcDoc={buildPrintHtml()}
-          style={{
-            width: '100%',
-            height: '1123px',
-            border: 'none',
-            background: '#fff',
-            display: 'block',
-          }}
-        />
-      </A4DocumentDialog>
+      {/* 查看模式：全屏 A4 iframe */}
+      {viewMode && (
+        <div className="fixed inset-0 z-50 bg-slate-100 flex flex-col">
+          <div className="flex items-center justify-between px-4 py-2 bg-white border-b border-slate-200 shadow-sm">
+            <div className="text-sm text-slate-600">A4 文档预览</div>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setViewMode(false)}
+              aria-label="关闭查看"
+            >
+              <X className="w-4 h-4 mr-1" />
+              关闭
+            </Button>
+          </div>
+          <div className="flex-1 overflow-auto flex justify-center py-6">
+            <div style={{ width: '794px', minHeight: '1123px' }}>
+              <iframe
+                title="归档质控预览"
+                srcDoc={buildPrintHtml()}
+                style={{
+                  width: '100%',
+                  height: '1123px',
+                  border: '1px solid #cbd5e1',
+                  borderRadius: '4px',
+                  background: '#fff',
+                  boxShadow: '0 4px 12px rgba(0,0,0,0.08)',
+                }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -1,9 +1,0 @@
-{"cases":[
-  {"id":1,"priority":"p0","description":"进入住院EMR长期医嘱页，点击「新开医嘱」按钮，预期弹出 OrderDialog 完整弹窗（含药品信息卡、更换厂家规格、简易/分时段Tab、处方预览区、非药物治疗、患者拒绝勾选）"},
-  {"id":2,"priority":"p0","description":"EMR长期医嘱弹窗内搜索药品并选择，预期处方预览实时显示两行内容（药名[厂家][规格]×N盒 + 用法剂量频次）"},
-  {"id":3,"priority":"p0","description":"EMR长期医嘱弹窗填写完点击确认开具，预期列表新增一条医嘱且 content 为完整多行处方文本"},
-  {"id":4,"priority":"p1","description":"进入ICU医嘱页，点击「新开医嘱」按钮，预期弹出的是 OrderDialog 完整版弹窗而非旧简易表单"},
-  {"id":5,"priority":"p1","description":"进入门诊工作台，点击处方区添加药品，预期弹出 OrderDialog 完整版弹窗而非旧简易 drugDialog"},
-  {"id":6,"priority":"p1","description":"进入门诊处方页(/outpatient/prescription)，点击「添加药品」或「新建处方」按钮，预期弹出 OrderDialog 完整版弹窗而非旧简易表单"},
-  {"id":7,"priority":"p1","description":"EMR综合医嘱页点击「添加医嘱」，预期弹出 OrderDialog 且能正常写入（不再是toast待实现）"}
-]}

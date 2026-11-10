@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { useState, useEffect, useMemo } from 'react';
 import { NavLink, useLocation, useNavigate, Outlet } from 'react-router-dom';
 import { toast } from 'sonner';
-import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import {
   LayoutDashboard,
   BedDouble,
@@ -22,6 +22,7 @@ import {
   LayoutGrid,
   Settings,
   Plus,
+  MapPin,
   Ambulance,
   Microscope,
   Image as ImageIcon,
@@ -37,7 +38,6 @@ import {
   AlertTriangle,
   DollarSign,
   Code,
-  ChevronLeft,
   Menu,
   X,
 } from 'lucide-react';
@@ -58,11 +58,13 @@ import {
 } from '@client/src/components/ui/select';
 import { Input } from '@client/src/components/ui/input';
 import { Button } from '@client/src/components/ui/button';
+import { getCampuses } from '@client/src/api/his';
 import { useHisAuth } from '@client/src/contexts/HisAuthContext';
 import { Image } from '@client/src/components/ui/image';
 import { ThemeToggle } from '@client/src/components/ThemeToggle';
 
 const DUTY_DOCTOR_KEY = 'his_duty_doctor';
+const CAMPUS_KEY = 'his_current_campus';
 const ROLE_KEY = 'his_role';
 
 /** 收费员角色可见的菜单 key（顶层组 key 及子菜单项 key） */
@@ -124,6 +126,14 @@ function filterMenuByRole(items: MenuItem[], role: string): MenuItem[] {
 
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 
+const DEFAULT_CAMPUSES = [
+  { id: 'main', name: '中心院区' },
+  { id: 'east', name: '东院（肿瘤医院）' },
+  { id: 'north', name: '北院（儿童医院）' },
+  { id: 'south', name: '南院（康复医院）' },
+  { id: 'west', name: '西院（老年病康养中心）' },
+];
+
 interface MenuItem {
   key: string;
   label: string;
@@ -174,7 +184,7 @@ const menuItems: MenuItem[] = [
     icon: <Ambulance size={18} />,
     children: [
       { key: 'outpatient-workstation', label: '门诊医生工作站', path: '/his/outpatient/workstation' },
-      { key: 'outpatient-clinic-records', label: '模拟门诊病历', path: '/his/outpatient/clinic-records' },
+      { key: 'outpatient-clinic-records', label: 'LEKE门诊病历', path: '/his/outpatient/clinic-records' },
       { key: 'outpatient-triage', label: '分诊叫号', path: '/his/outpatient/triage' },
       { key: 'outpatient-cashier', label: '门诊收费', path: '/his/cashier/outpatient' },
       { key: 'pharmacy-dispense', label: '药房发药', path: '/his/pharmacy/dispense' },
@@ -258,8 +268,8 @@ const menuItems: MenuItem[] = [
     icon: <AlertTriangle size={18} />,
     children: [
       { key: 'emergency-triage', label: '急诊分诊', path: '/his/emergency/triage' },
-      { key: 'emergency-green', label: '绿色通道', path: '/his/emergency/green-channel' },
-      { key: 'emergency-observation', label: '留观管理', path: '/his/emergency/observation' },
+      { key: 'emergency-green', label: '绿色通道', path: '/his/emergency/triage' },
+      { key: 'emergency-observation', label: '留观管理', path: '/his/emergency/triage' },
     ],
   },
   // 十、财务
@@ -292,6 +302,12 @@ interface DutyDoctorInfo {
   name: string;
   department: string;
   title: string;
+}
+
+interface CampusInfo {
+  id: string;
+  name: string;
+  address?: string;
 }
 
 export default function HisLayout() {
@@ -382,7 +398,8 @@ export default function HisLayout() {
   }, [location.pathname, visibleMenuItems]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [selectedDoctorName, setSelectedDoctorName] = useState('');
-  const { hospitalName } = useHospitalName();
+  const { campusId, setCampusId, hospitalName, campusOptions } = useHospitalName();
+  const [settingsCampusId, setSettingsCampusId] = useState(campusId);
 
   // 添加新医生弹窗
   const [addDoctorOpen, setAddDoctorOpen] = useState(false);
@@ -390,10 +407,53 @@ export default function HisLayout() {
   const [newDoctorDepartment, setNewDoctorDepartment] = useState('');
   const [newDoctorTitle, setNewDoctorTitle] = useState('');
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [collapsed, setCollapsed] = useState(false);
+
+  // 院区切换
+  const [campusList, setCampusList] = useState<CampusInfo[]>(DEFAULT_CAMPUSES);
+  const [currentCampus, setCurrentCampus] = useState<CampusInfo>(() => {
+    if (typeof window === 'undefined') {
+      return DEFAULT_CAMPUSES[0];
+    }
+    try {
+      const saved = localStorage.getItem(CAMPUS_KEY);
+      if (saved) {
+        const found = DEFAULT_CAMPUSES.find((c) => c.id === saved);
+        if (found) return found;
+      }
+    } catch {
+      // ignore
+    }
+    return DEFAULT_CAMPUSES[0];
+  });
+
+  useEffect(() => {
+    let cancelled = false;
+    getCampuses()
+      .then((data) => {
+        if (cancelled || !Array.isArray(data) || data.length === 0) return;
+        setCampusList(data);
+        // 如果本地保存的院区在新列表里，切换过去
+        try {
+          const savedId = localStorage.getItem(CAMPUS_KEY);
+          if (savedId) {
+            const found = data.find((c) => c.id === savedId);
+            if (found) setCurrentCampus(found);
+          }
+        } catch {
+          // ignore
+        }
+      })
+      .catch(() => {
+        // 接口失败使用 fallback
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const openSettings = () => {
     setSelectedDoctorName(dutyDoctor.name);
+    setSettingsCampusId(campusId);
     setSettingsOpen(true);
   };
 
@@ -412,6 +472,7 @@ export default function HisLayout() {
         // ignore
       }
     }
+    setCampusId(settingsCampusId);
     setSettingsOpen(false);
     toast.success('设置已保存');
   };
@@ -436,6 +497,19 @@ export default function HisLayout() {
     setExpandedKey((prev) => (prev === key ? null : key));
   };
 
+  const handleCampusChange = (campusId: string) => {
+    const campus = campusList.find((c) => c.id === campusId);
+    if (campus) {
+      setCurrentCampus(campus);
+      try {
+        localStorage.setItem(CAMPUS_KEY, campus.id);
+      } catch {
+        // ignore
+      }
+      toast.success(`已切换至${campus.name}`);
+    }
+  };
+
   const isActive = (path?: string, children?: { path: string }[]) => {
     if (path && location.pathname === path) return true;
     if (children && children.some((c) => location.pathname.startsWith(c.path))) return true;
@@ -444,15 +518,10 @@ export default function HisLayout() {
 
   return (
     <div className="flex h-screen bg-slate-100 overflow-hidden">
-      <aside className={`bg-slate-800 text-white flex flex-col flex-shrink-0 print:hidden hidden md:flex transition-all duration-200 ease-in-out ${collapsed ? 'w-16' : 'w-60'}`}>
-        <div className={`h-14 flex items-center bg-slate-900 border-b border-slate-700 flex-shrink-0 ${collapsed ? 'justify-center px-0' : 'px-4 justify-start'}`}>
-          <Image src={hospitalEmblem} alt="医院院徽" className="w-10 h-10 rounded-full object-cover flex-shrink-0" />
-          {!collapsed && (
-            <div className="ml-3 flex flex-col leading-tight overflow-hidden">
-              <span className="font-bold text-sm whitespace-nowrap overflow-hidden text-ellipsis">{hospitalName}</span>
-              <span className="text-xs text-slate-400 whitespace-nowrap">HIS 系统</span>
-            </div>
-          )}
+      <aside className="w-60 bg-slate-800 text-white flex flex-col flex-shrink-0 print:hidden hidden md:flex">
+        <div className="h-14 flex items-center px-4 bg-slate-900 border-b border-slate-700 flex-shrink-0">
+          <Image src={nailongEmblem} alt="医院院徽" className="w-10 h-10 rounded-full object-cover flex-shrink-0" />
+          <span className="ml-3 font-bold text-base leading-tight">{hospitalName}<br />HIS 系统</span>
         </div>
         <nav className="flex-1 overflow-y-auto py-2 min-h-0">
           {visibleMenuItems.map((item) => (
@@ -462,11 +531,10 @@ export default function HisLayout() {
                   to={item.path}
                   className={`flex items-center px-4 py-2.5 text-sm hover:bg-slate-700 transition-colors ${
                     location.pathname === item.path ? 'bg-blue-600 text-white' : 'text-slate-200'
-                  } ${collapsed ? 'justify-center px-0' : ''}`}
-                  title={collapsed ? item.label : undefined}
+                  }`}
                 >
-                  <span className={collapsed ? '' : 'mr-3'}>{item.icon}</span>
-                  {!collapsed && <span>{item.label}</span>}
+                  <span className="mr-3">{item.icon}</span>
+                  <span>{item.label}</span>
                 </NavLink>
               ) : (
                 <button
@@ -474,18 +542,17 @@ export default function HisLayout() {
                   onClick={() => toggle(item.key)}
                   className={`w-full flex items-center justify-between px-4 py-2.5 text-sm hover:bg-slate-700 transition-colors ${
                     isActive(item.path, item.children) ? 'text-blue-400' : 'text-slate-200'
-                  } ${collapsed ? 'justify-center px-0' : ''}`}
-                  title={collapsed ? item.label : undefined}
+                  }`}
                 >
                   <span className="flex items-center">
-                    <span className={collapsed ? '' : 'mr-3'}>{item.icon}</span>
-                    {!collapsed && <span>{item.label}</span>}
+                    <span className="mr-3">{item.icon}</span>
+                    <span>{item.label}</span>
                   </span>
-                  {!collapsed && (expandedKey === item.key ? <ChevronDown size={14} /> : <ChevronRight size={14} />)}
+                  {expandedKey === item.key ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                 </button>
               )}
-              {!collapsed && item.children && expandedKey === item.key && (
-                <div className="bg-slate-900/50">
+              {item.children && expandedKey === item.key && (
+                <div className="bg-slate-900/50 pointer-events-auto">
                   {item.children.map((child) => (
                     <NavLink
                       key={child.key}
@@ -505,25 +572,14 @@ export default function HisLayout() {
             </div>
           ))}
         </nav>
-        <div className="border-t border-slate-700 py-2 px-3 flex-shrink-0 space-y-1">
-          <button
-            type="button"
-            onClick={() => setCollapsed((c) => !c)}
-            className="w-full flex items-center text-sm text-slate-300 hover:text-white hover:bg-slate-700/50 rounded px-1 py-1.5 transition-colors"
-            aria-label={collapsed ? '展开侧栏' : '收起侧栏'}
+        <div className="border-t border-slate-700 py-2 px-3 flex-shrink-0">
+          <NavLink
+            to="/hospital"
+            className="flex items-center text-sm text-slate-300 hover:text-white"
           >
-            <ChevronLeft size={16} className={`mr-2 transition-transform ${collapsed ? 'rotate-180' : ''}`} />
-            {!collapsed && <span>收起侧栏</span>}
-          </button>
-          {!collapsed && (
-            <NavLink
-              to="/hospital"
-              className="flex items-center text-sm text-slate-300 hover:text-white hover:bg-slate-700/50 rounded px-1 py-1.5 transition-colors"
-            >
-              <HomeIcon size={16} className="mr-2" />
-              返回医院导航
-            </NavLink>
-          )}
+            <HomeIcon size={16} className="mr-2" />
+            返回医院导航
+          </NavLink>
         </div>
       </aside>
 
@@ -560,7 +616,7 @@ export default function HisLayout() {
           }`}
         >
           <div className="h-14 flex items-center px-4 bg-slate-900 border-b border-slate-700 flex-shrink-0">
-            <Image src={hospitalEmblem} alt="医院院徽" className="w-10 h-10 rounded-full object-cover flex-shrink-0" />
+            <Image src={nailongEmblem} alt="医院院徽" className="w-10 h-10 rounded-full object-cover flex-shrink-0" />
             <span className="ml-3 font-bold text-base leading-tight flex-1">{hospitalName}<br />HIS 系统</span>
             <Button
               variant="ghost"
@@ -637,9 +693,20 @@ export default function HisLayout() {
 
         <header className="h-12 bg-white border-b border-slate-200 flex items-center px-4 flex-shrink-0 print:hidden">
           <div className="flex items-center">
-            <span className="text-sm text-slate-600 font-medium">
-              {hospitalName}
-            </span>
+            <MapPin size={14} className="text-blue-600 mr-1.5" />
+            <span className="text-sm text-slate-500 mr-1">当前院区：</span>
+            <Select value={currentCampus.id} onValueChange={handleCampusChange}>
+              <SelectTrigger className="h-7 w-52 border-0 bg-transparent hover:bg-slate-100 px-2 text-sm font-medium text-slate-700 cursor-pointer">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {campusList.map((campus) => (
+                  <SelectItem key={campus.id} value={campus.id}>
+                    {campus.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           <div className="ml-4 text-sm text-slate-400">|</div>
           <span className="ml-4 text-sm text-slate-500">
@@ -694,6 +761,22 @@ export default function HisLayout() {
             <DialogTitle>系统设置</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <label className="text-sm font-medium text-slate-700">院区显示</label>
+              <Select value={settingsCampusId} onValueChange={setSettingsCampusId}>
+                <SelectTrigger>
+                  <SelectValue placeholder="选择院区" />
+                </SelectTrigger>
+                <SelectContent>
+                  {campusOptions.map((c) => (
+                    <SelectItem key={c.id || 'none'} value={c.id}>
+                      {c.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-slate-400">选择后，文书表头、打印件及系统名称将显示对应院区；选择"不显示院区"则仅显示医院名。</p>
+            </div>
             <div className="border-t border-slate-200 pt-4">
               <p className="text-sm font-medium text-slate-700 mb-3">值班医生</p>
             <div className="space-y-2">

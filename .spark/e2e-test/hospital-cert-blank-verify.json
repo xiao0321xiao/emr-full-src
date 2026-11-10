@@ -1,4 +1,0 @@
-{"cases":[
-  {"id":1,"priority":"p0","description":"登录HIS系统后进入门诊病历列表，点击住院证按钮打开预览，验证住院证正文包含患者姓名、性别、诊断等字段（非空白）","identity":{"mode":"auth"}},
-  {"id":2,"priority":"p0","description":"住院证预览弹窗中主A4宽度与右侧参考资料面板宽度均为794px标准A4宽，两栏并排不互相挤压","identity":{"mode":"auth"}}
-]}

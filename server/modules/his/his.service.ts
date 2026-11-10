@@ -8,7 +8,6 @@ import {
   OnModuleInit,
   Logger,
 } from '@nestjs/common';
-import { PatientService } from '../patient/patient.service';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { eq, desc, and, or, ilike, like, count, sql, inArray, gte, lt, asc } from 'drizzle-orm';
 import { randomBytes, pbkdf2Sync } from 'crypto';
@@ -34,7 +33,6 @@ import {
   announcements,
   adminSessions,
   clinicRecords,
-  docRecords,
   assessmentTasks,
   assessmentTaskRecords,
   hisPatients,
@@ -54,8 +52,6 @@ import type {
   ListDocumentRecordsRequest,
   ListDocumentRecordsResponse,
   DocumentRecordType,
-  HisWard,
-  HisWardListResponse,
 } from '@shared/api.interface';
 import { DRUG_SEEDS } from '@server/data/drug-seeds';
 import { EXAM_ITEM_SEEDS, EXAM_CATEGORIES } from '@server/data/exam-item-seeds';
@@ -94,7 +90,6 @@ import type {
   TransferRequest,
   CreateHisOrderRequest,
   CreateHisProgressNoteRequest,
-  UpdateHisProgressNoteRequest,
   CreateHisVitalSignRequest,
   CreateHisNursingRecordRequest,
   CreatePharmacyDispenseRequest,
@@ -181,7 +176,6 @@ import type {
   PatientListResponse,
   CreatePatientRequest,
   UpdatePatientRequest,
-  PatientDocCountResponse,
    HisAdmissionRequest,
    HisAdmissionRequestListResponse,
    CreateHisAdmissionRequestRequest,
@@ -315,24 +309,10 @@ export class HisService implements OnModuleInit {
 
   constructor(
     @Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase,
-    private readonly patientService: PatientService,
   ) {}
 
   // 系统初始化：建表、创建初始管理员、预置字典和医保政策
   async onModuleInit(): Promise<void> {
-    // 异步串行初始化：延迟启动，避免与旧进程遗留连接竞争，
-    // 且全部错误吞掉，绝不允许初始化异常杀掉整个 Node 进程。
-    void (async () => {
-      await new Promise((r) => setTimeout(r, 8000));
-      try {
-        await this.initAll();
-      } catch (err) {
-        this.logger.warn('HIS 全量初始化失败: ' + (err as Error).message);
-      }
-    })();
-  }
-
-  private async initAll(): Promise<void> {
     // 确保数据库 schema 完整（用户扩展列 + 库存单据表 + 质控列）
     try {
       await this.ensureUserSchema();
@@ -412,37 +392,27 @@ export class HisService implements OnModuleInit {
       this.logger.warn('HIS 医生签名初始化失败，跳过: ' + (err as Error).message);
     }
 
-    // 串行初始化种子数据（避免并发打满数据库连接池）
-    try {
-      await this.seedDepartments();
-    } catch (err) {
-      this.logger.warn('HIS 科室种子初始化失败，跳过: ' + (err as Error).message);
-    }
-    try {
-      this.seedDictItems();
-    } catch (err) {
-      this.logger.warn('HIS 字典种子初始化失败，跳过: ' + (err as Error).message);
-    }
-    try {
-      this.seedExamItems();
-    } catch (err) {
-      this.logger.warn('HIS 检查项目种子初始化失败，跳过: ' + (err as Error).message);
-    }
-    try {
-      this.seedInsurancePolicies();
-    } catch (err) {
-      this.logger.warn('HIS 医保政策种子初始化失败，跳过: ' + (err as Error).message);
-    }
-    try {
-      await this.seedDrugInventory();
-    } catch (err) {
-      this.logger.warn('HIS 药品库存种子初始化失败，跳过: ' + (err as Error).message);
-    }
-    try {
-      await this.cleanupTestData();
-    } catch (err) {
-      this.logger.warn('HIS 测试数据清理失败，跳过: ' + (err as Error).message);
-    }
+    // 预置科室数据（30+临床科室 + 医技/职能科室）
+    void this.seedDepartments();
+    // 预置系统字典
+    this.seedDictItems();
+    // 预置检查检验项目
+    this.seedExamItems();
+    // 预置医保政策
+    this.seedInsurancePolicies();
+    // 预置药品库存
+    void this.seedDrugInventory();
+    // 清理全站测试/假数据（患者、病历、申请单等）——先清理再播种
+    void this.cleanupTestData();
+    // 预置患者初始数据
+    void this.seedPatients();
+    // 预置住院患者初始数据
+    void this.seedInpatients();
+    // 预置门诊病历初始数据（MDT 多学科会诊示例）
+    void this.seedClinicRecords();
+    // 预置诊断证明种子数据
+    void this.seedCertificates();
+    // 预置系统日志一条启动记录
     this.addSystemLog('info', 'system', 'HIS 系统启动完成');
   }
 
@@ -650,10 +620,6 @@ export class HisService implements OnModuleInit {
     }
   }
 
-  private async seedDictItemsPromise(): Promise<void> {
-    this.seedDictItems();
-  }
-
   private seedInsurancePolicies(): void {
     const policies: Omit<HisInsurancePolicy, 'id'>[] = [
       { policyKey: 'reimbursement_rate_inpatient', policyName: '住院报销比例', policyValue: '0.85', description: '住院费用医保报销比例' },
@@ -666,18 +632,10 @@ export class HisService implements OnModuleInit {
     }
   }
 
-  private async seedInsurancePoliciesPromise(): Promise<void> {
-    this.seedInsurancePolicies();
-  }
-
   private seedExamItems(): void {
     if (this.store.examItems.length > 0) return;
     this.store.examItems = [...EXAM_ITEM_SEEDS];
     this.logger.log(`HIS 检查检验项目已预置：${EXAM_ITEM_SEEDS.length} 项`);
-  }
-
-  private async seedExamItemsPromise(): Promise<void> {
-    this.seedExamItems();
   }
 
   async listExamItems(params: {
@@ -1150,46 +1108,6 @@ export class HisService implements OnModuleInit {
       ? await this.db.select().from(hisDepartments).where(eq(hisDepartments.deptType, deptType))
       : await this.db.select().from(hisDepartments);
     return rows as unknown as HisDepartment[];
-  }
-
-  async listWards(deptId?: string): Promise<HisWardListResponse> {
-    const conditions = [];
-    if (deptId) {
-      const safeDeptId = safeUuid(deptId);
-      if (safeDeptId) {
-        const [{ cnt }] = await this.db
-          .select({ cnt: count() })
-          .from(hisBeds)
-          .where(eq(hisBeds.deptId, safeDeptId));
-        if (Number(cnt) < 500) {
-          await this.ensureBedsForDepartment(safeDeptId);
-        }
-        conditions.push(eq(hisBeds.deptId, safeDeptId));
-      }
-    }
-    const where = conditions.length > 0 ? and(...conditions) : undefined;
-
-    const rows = await this.db
-      .select({
-        deptId: hisBeds.deptId,
-        deptName: hisDepartments.name,
-        ward: hisBeds.ward,
-        bedCount: count(),
-      })
-      .from(hisBeds)
-      .leftJoin(hisDepartments, eq(hisBeds.deptId, hisDepartments.id))
-      .where(where)
-      .groupBy(hisBeds.deptId, hisDepartments.name, hisBeds.ward)
-      .orderBy(hisBeds.ward);
-
-    const items: HisWard[] = rows.map((r) => ({
-      deptId: r.deptId,
-      deptName: r.deptName || '',
-      ward: r.ward || '',
-      bedCount: Number(r.bedCount),
-    })).filter((r) => r.ward);
-
-    return { items, total: items.length };
   }
 
   // 分页查询床位列表，支持科室、状态、关键词筛选
@@ -1716,23 +1634,6 @@ export class HisService implements OnModuleInit {
     if (safeBedId) {
       await this.db.update(hisBeds).set({ status: 'occupied' }).where(eq(hisBeds.id, safeBedId));
     }
-
-    // 同步到 patient_master 主索引（失败不阻塞主流程）
-    try {
-      await this.patientService.createPatient({
-        name: dto.patientName,
-        gender: dto.gender,
-        age: String(dto.age ?? ''),
-        phone: dto.phone,
-        idCard: dto.idCard,
-        inpatientNo,
-      });
-    } catch (syncErr: unknown) {
-      this.logger.warn(
-        `入院登记同步患者主索引失败（inpatientNo=${inpatientNo}）: ${(syncErr as Error).message}`,
-      );
-    }
-
     return { id: result.id, inpatientNo: result.inpatientNo };
   }
 
@@ -1964,26 +1865,6 @@ export class HisService implements OnModuleInit {
       })
       .returning({ id: hisProgressNotes.id });
     return { id: result.id };
-  }
-
-  // 更新病程记录
-  async updateProgressNote(id: string, dto: UpdateHisProgressNoteRequest): Promise<HisProgressNote> {
-    const patch: Record<string, unknown> = {};
-    if (dto.title !== undefined) patch.title = dto.title;
-    if (dto.content !== undefined) patch.content = dto.content;
-    if (dto.doctorName !== undefined) patch.doctorName = dto.doctorName;
-    if (dto.noteTime !== undefined) patch.noteTime = new Date(dto.noteTime);
-    if (Object.keys(patch).length === 0) {
-      throw new BadRequestException('未提供可更新字段');
-    }
-    const [result] = await this.db
-      .update(hisProgressNotes)
-      .set(patch)
-      .where(eq(hisProgressNotes.id, id))
-      .returning();
-    if (!result) throw new NotFoundException('病程记录不存在');
-    const r = result as any;
-    return { ...r, noteTime: toDateStr(r.noteTime) } as HisProgressNote;
   }
 
   // 查询生命体征记录，可按日期过滤
@@ -2361,20 +2242,6 @@ export class HisService implements OnModuleInit {
 
   // HIS 系统登录：验证用户名密码，返回 token 和用户信息
   async login(username: string, password: string): Promise<HisLoginResponse> {
-    try {
-      return await this.doLogin(username, password);
-    } catch (err: unknown) {
-      if (err instanceof UnauthorizedException) {
-        throw err;
-      }
-      const code = err && typeof err === 'object' && 'code' in err ? String((err as { code: unknown }).code) : 'UNKNOWN';
-      const msg = err instanceof Error ? err.message : String(err);
-      this.logger.error(`HIS 登录异常 [${code}]: ${msg}`, err instanceof Error ? err.stack : '');
-      throw new BadRequestException(`登录服务暂时不可用（${code}），请稍后重试`);
-    }
-  }
-
-  private async doLogin(username: string, password: string): Promise<HisLoginResponse> {
     const [user] = await this.db
       .select()
       .from(appUsers)
@@ -4264,116 +4131,79 @@ export class HisService implements OnModuleInit {
   }
 
   // HIS 统计概览数据聚合：汇总今日运营核心指标与科室收入排行
-  // 所有查询独立降级，单条失败不影响整体接口可用性
+  // 所有"今日"数据按自然日（00:00 ~ 次日 00:00）统计，使用半开区间避免重复/遗漏
+  // 获取 HIS 统计概览：在院/出院人次、费用等核心指标
   async getStatisticsOverview(): Promise<HisStatisticsOverview> {
     const today = new Date();
     const todayStr = today.toISOString().slice(0, 10);
     const tomorrow = new Date(today.getTime() + 86400000);
     const tomorrowStr = tomorrow.toISOString().slice(0, 10);
 
-    const safeQuery = async <T>(fn: () => Promise<T>, fallback: T, label: string): Promise<T> => {
-      try {
-        return await fn();
-      } catch (err: unknown) {
-        this.logger.error(
-          `HIS 看板查询失败 [${label}]: ${err instanceof Error ? err.message : String(err)}`,
-        );
-        return fallback;
-      }
-    };
+    // 总床位数：统计所有床位记录
+    const [{ totalBeds }] = await this.db
+      .select({ totalBeds: count() })
+      .from(hisBeds);
 
-    // 总床位数
-    const [{ totalBeds }] = await safeQuery(
-      () => this.db
-        .select({ totalBeds: count() })
-        .from(hisBeds),
-      [{ totalBeds: 0 }],
-      'totalBeds',
-    );
+    // 在院人数：状态为 admitted 的住院患者数（真实在院患者，而非床位字典状态）
+    const [{ occupiedBeds }] = await this.db
+      .select({ occupiedBeds: count() })
+      .from(hisInpatients)
+      .where(eq(hisInpatients.status, 'admitted'));
 
-    // 在院人数
-    const [{ occupiedBeds }] = await safeQuery(
-      () => this.db
-        .select({ occupiedBeds: count() })
-        .from(hisInpatients)
-        .where(eq(hisInpatients.status, 'admitted')),
-      [{ occupiedBeds: 0 }],
-      'occupiedBeds',
-    );
+    // 今日出院人数：状态为 discharged 且出院日期在今天范围内
+    const [{ todayDischarges }] = await this.db
+      .select({ todayDischarges: count() })
+      .from(hisInpatients)
+      .where(and(
+        eq(hisInpatients.status, 'discharged'),
+        sql`${hisInpatients.dischargeDate} >= ${todayStr}::timestamp`,
+        sql`${hisInpatients.dischargeDate} < ${tomorrowStr}::timestamp`,
+      ));
 
-    // 今日出院人数
-    const [{ todayDischarges }] = await safeQuery(
-      () => this.db
-        .select({ todayDischarges: count() })
-        .from(hisInpatients)
-        .where(and(
-          eq(hisInpatients.status, 'discharged'),
-          sql`${hisInpatients.dischargeDate} >= ${todayStr}::timestamp`,
-          sql`${hisInpatients.dischargeDate} < ${tomorrowStr}::timestamp`,
-        )),
-      [{ todayDischarges: 0 }],
-      'todayDischarges',
-    );
+    // 今日门诊人次：sourceType=outpatient 的收费记录数（含挂号、检查、药品等）
+    const [{ todayOutpatientVisits }] = await this.db
+      .select({ todayOutpatientVisits: count() })
+      .from(hisFeeRecords)
+      .where(and(
+        eq(hisFeeRecords.sourceType, 'outpatient'),
+        sql`${hisFeeRecords.paidAt} >= ${todayStr}::timestamp`,
+        sql`${hisFeeRecords.paidAt} < ${tomorrowStr}::timestamp`,
+      ));
 
-    // 今日门诊人次
-    const [{ todayOutpatientVisits }] = await safeQuery(
-      () => this.db
-        .select({ todayOutpatientVisits: count() })
-        .from(hisFeeRecords)
-        .where(and(
-          eq(hisFeeRecords.sourceType, 'outpatient'),
-          sql`${hisFeeRecords.paidAt} >= ${todayStr}::timestamp`,
-          sql`${hisFeeRecords.paidAt} < ${tomorrowStr}::timestamp`,
-        )),
-      [{ todayOutpatientVisits: 0 }],
-      'todayOutpatientVisits',
-    );
+    // 今日挂号人次：feeType=registration 的收费记录数
+    const [{ todayRegistrations }] = await this.db
+      .select({ todayRegistrations: count() })
+      .from(hisFeeRecords)
+      .where(and(
+        eq(hisFeeRecords.feeType, 'registration'),
+        sql`${hisFeeRecords.paidAt} >= ${todayStr}::timestamp`,
+        sql`${hisFeeRecords.paidAt} < ${tomorrowStr}::timestamp`,
+      ));
 
-    // 今日挂号人次
-    const [{ todayRegistrations }] = await safeQuery(
-      () => this.db
-        .select({ todayRegistrations: count() })
-        .from(hisFeeRecords)
-        .where(and(
-          eq(hisFeeRecords.feeType, 'registration'),
-          sql`${hisFeeRecords.paidAt} >= ${todayStr}::timestamp`,
-          sql`${hisFeeRecords.paidAt} < ${tomorrowStr}::timestamp`,
-        )),
-      [{ todayRegistrations: 0 }],
-      'todayRegistrations',
-    );
+    // 今日总收入：所有已支付收费记录的金额合计
+    const [{ todayRev }] = await this.db
+      .select({ todayRev: sql<number>`COALESCE(SUM(amount::numeric), 0)` })
+      .from(hisFeeRecords)
+      .where(and(
+        eq(hisFeeRecords.status, 'paid'),
+        sql`${hisFeeRecords.paidAt} >= ${todayStr}::timestamp`,
+        sql`${hisFeeRecords.paidAt} < ${tomorrowStr}::timestamp`,
+      ));
 
-    // 今日总收入
-    const [{ todayRev }] = await safeQuery(
-      () => this.db
-        .select({ todayRev: sql<number>`COALESCE(SUM(amount::numeric), 0)` })
-        .from(hisFeeRecords)
-        .where(and(
-          eq(hisFeeRecords.status, 'paid'),
-          sql`${hisFeeRecords.paidAt} >= ${todayStr}::timestamp`,
-          sql`${hisFeeRecords.paidAt} < ${tomorrowStr}::timestamp`,
-        )),
-      [{ todayRev: 0 }],
-      'todayRevenue',
-    );
-
-    // 科室收入排行
-    const deptRows = await safeQuery(
-      () => this.db
-        .select({
-          deptName: hisDepartments.name,
-          revenue: sql<number>`COALESCE(SUM(${hisFeeRecords.amount}::numeric), 0)`,
-        })
-        .from(hisFeeRecords)
-        .leftJoin(hisInpatients, eq(hisFeeRecords.inpatientId, hisInpatients.id))
-        .leftJoin(hisDepartments, eq(hisInpatients.currentDeptId, hisDepartments.id))
-        .where(eq(hisFeeRecords.status, 'paid'))
-        .groupBy(hisDepartments.name)
-        .orderBy(sql`COALESCE(SUM(${hisFeeRecords.amount}::numeric), 0) DESC`)
-        .limit(10),
-      [] as { deptName: string | null; revenue: number }[],
-      'deptRevenueRanking',
-    );
+    // 科室收入排行（Top 10）：通过住院记录关联科室，按收入降序
+    // 门诊收费无科室关联的不计入科室排行
+    const deptRows = await this.db
+      .select({
+        deptName: hisDepartments.name,
+        revenue: sql<number>`COALESCE(SUM(${hisFeeRecords.amount}::numeric), 0)`,
+      })
+      .from(hisFeeRecords)
+      .leftJoin(hisInpatients, eq(hisFeeRecords.inpatientId, hisInpatients.id))
+      .leftJoin(hisDepartments, eq(hisInpatients.currentDeptId, hisDepartments.id))
+      .where(eq(hisFeeRecords.status, 'paid'))
+      .groupBy(hisDepartments.name)
+      .orderBy(sql`COALESCE(SUM(${hisFeeRecords.amount}::numeric), 0) DESC`)
+      .limit(10);
 
     // 床位使用率：占用床位 / 总床位 × 100%，保留 1 位小数
     const occupancy = Number(totalBeds) > 0
@@ -4859,163 +4689,6 @@ export class HisService implements OnModuleInit {
     });
   }
 
-  // 统一质控列表：合并门诊病历 + EMR住院病历
-  async listUnifiedQcRecords(
-    page: number,
-    pageSize: number,
-    status?: string,
-    keyword?: string,
-    recordType?: 'clinic' | 'emr',
-  ): Promise<{ items: Array<{
-    id: string;
-    recordType: 'clinic' | 'emr';
-    recordNo?: string;
-    docName?: string;
-    patientName: string;
-    gender?: string;
-    age?: string;
-    department?: string;
-    doctorName?: string;
-    qcStatus: string;
-    qcComment?: string;
-    qcReviewer?: string;
-    qcReviewedAt?: string;
-    submitTime: string;
-  }>; total: number; page: number; pageSize: number }> {
-    const safePage = Math.max(1, page || 1);
-    const safePageSize = Math.min(100, Math.max(1, pageSize || 20));
-    const offset = (safePage - 1) * safePageSize;
-
-    const clinicItems: any[] = [];
-    const emrItems: any[] = [];
-    let clinicTotal = 0;
-    let emrTotal = 0;
-
-    if (recordType !== 'emr') {
-      const clinicConditions = [];
-      if (status) clinicConditions.push(eq(clinicRecords.qcStatus, status));
-      if (keyword) {
-        const pattern = `%${keyword}%`;
-        clinicConditions.push(
-          or(
-            ilike(clinicRecords.patientName, pattern),
-            ilike(clinicRecords.department, pattern),
-          ),
-        );
-      }
-      const clinicWhere = clinicConditions.length > 0 ? and(...clinicConditions) : undefined;
-
-      const [{ count: cCount }] = await this.db
-        .select({ count: count() })
-        .from(clinicRecords)
-        .where(clinicWhere);
-      clinicTotal = Number(cCount);
-
-      const clinicRows = await this.db
-        .select({
-          id: clinicRecords.id,
-          recordNo: clinicRecords.recordNo,
-          patientName: clinicRecords.patientName,
-          gender: clinicRecords.gender,
-          age: clinicRecords.age,
-          department: clinicRecords.department,
-          doctorName: clinicRecords.doctorName,
-          qcStatus: clinicRecords.qcStatus,
-          qcComment: clinicRecords.qcComment,
-          createdAt: clinicRecords.createdAt,
-        })
-        .from(clinicRecords)
-        .where(clinicWhere)
-        .orderBy(desc(clinicRecords.createdAt))
-        .limit(safePageSize + offset)
-        .execute();
-
-      for (const row of clinicRows) {
-        clinicItems.push({
-          id: row.id,
-          recordType: 'clinic' as const,
-          recordNo: row.recordNo ?? undefined,
-          docName: undefined,
-          patientName: row.patientName,
-          gender: row.gender ?? undefined,
-          age: row.age ?? undefined,
-          department: row.department ?? undefined,
-          doctorName: row.doctorName ?? undefined,
-          qcStatus: row.qcStatus || 'pending',
-          qcComment: row.qcComment ?? undefined,
-          qcReviewer: undefined,
-          qcReviewedAt: undefined,
-          submitTime: row.createdAt.toISOString(),
-        });
-      }
-    }
-
-    if (recordType !== 'clinic') {
-      const emrConditions = [];
-      if (status) emrConditions.push(eq((docRecords as any).qcStatus, status));
-      if (keyword) {
-        const pattern = `%${keyword}%`;
-        emrConditions.push(
-          or(
-            ilike((docRecords as any).patientName, pattern),
-            ilike((docRecords as any).docName, pattern),
-          ),
-        );
-      }
-      const emrWhere = emrConditions.length > 0 ? and(...emrConditions) : undefined;
-
-      const [{ count: eCount }] = await this.db
-        .select({ count: count() })
-        .from(docRecords)
-        .where(emrWhere);
-      emrTotal = Number(eCount);
-
-      const emrRows = await this.db
-        .select({
-          id: (docRecords as any).id,
-          docName: (docRecords as any).docName,
-          patientName: (docRecords as any).patientName,
-          doctorName: (docRecords as any).doctorName,
-          qcStatus: (docRecords as any).qcStatus,
-          qcComment: (docRecords as any).qcComment,
-          qcReviewer: (docRecords as any).qcReviewer,
-          qcReviewedAt: (docRecords as any).qcReviewedAt,
-          createdAt: (docRecords as any).createdAt,
-        })
-        .from(docRecords)
-        .where(emrWhere)
-        .orderBy(desc((docRecords as any).createdAt))
-        .limit(safePageSize + offset)
-        .execute();
-
-      for (const row of emrRows) {
-        emrItems.push({
-          id: row.id,
-          recordType: 'emr' as const,
-          recordNo: undefined,
-          docName: row.docName ?? undefined,
-          patientName: row.patientName || '',
-          gender: undefined,
-          age: undefined,
-          department: undefined,
-          doctorName: row.doctorName ?? undefined,
-          qcStatus: row.qcStatus || 'pending',
-          qcComment: row.qcComment ?? undefined,
-          qcReviewer: row.qcReviewer ?? undefined,
-          qcReviewedAt: row.qcReviewedAt ? row.qcReviewedAt.toISOString() : undefined,
-          submitTime: row.createdAt.toISOString(),
-        });
-      }
-    }
-
-    const total = clinicTotal + emrTotal;
-    const allItems = [...clinicItems, ...emrItems]
-      .sort((a, b) => new Date(b.submitTime).getTime() - new Date(a.submitTime).getTime())
-      .slice(offset, offset + safePageSize);
-
-    return { items: allItems, total, page: safePage, pageSize: safePageSize };
-  }
-
   // 全局患者搜索
   async searchPatients(
     keyword: string | undefined,
@@ -5462,38 +5135,6 @@ export class HisService implements OnModuleInit {
         diagnosis: request.preliminaryDiagnosis,
         clinicRecordId: safeUuid(request.clinicRecordId),
       });
-
-      // 从 his_patients 查更完整的患者信息用于 matchPatient
-      const [patientRow] = await tx
-        .select({
-          name: hisPatients.name,
-          gender: hisPatients.gender,
-          age: hisPatients.age,
-          phone: hisPatients.phone,
-          idCard: hisPatients.idCard,
-          patientNo: hisPatients.patientNo,
-        })
-        .from(hisPatients)
-        .where(eq(hisPatients.id, request.patientId))
-        .limit(1);
-
-      // 同步到 patient_master 主索引（事务内调用，失败抛异常让事务回滚；但同步失败不应该影响入院，此处单独 try/catch）
-      // 注意：patientService 使用独立的 db 连接，不在当前事务内，失败不影响 tx 提交
-      try {
-        await this.patientService.createPatient({
-          name: patientRow?.name || request.patientName,
-          gender: patientRow?.gender ?? request.gender ?? undefined,
-          age: patientRow?.age ?? request.age ?? undefined,
-          phone: patientRow?.phone ?? request.phone ?? undefined,
-          idCard: patientRow?.idCard ?? undefined,
-          outpatientNo: patientRow?.patientNo || undefined,
-          inpatientNo,
-        });
-      } catch (syncErr: unknown) {
-        this.logger.warn(
-          `入院申请确认同步患者主索引失败（inpatientNo=${inpatientNo}）: ${(syncErr as Error).message}`,
-        );
-      }
     });
   }
 
@@ -5550,25 +5191,6 @@ export class HisService implements OnModuleInit {
       .limit(safePageSize)
       .offset(offset);
 
-    // 批量统计文书数量（按患者姓名匹配）
-    const patientNames = rows.map((r) => r.name).filter(Boolean);
-    let docCountMap = new Map<string, number>();
-    if (patientNames.length > 0) {
-      const docCounts = await this.db
-        .select({
-          patientName: docRecords.patientName,
-          count: count(),
-        })
-        .from(docRecords)
-        .where(inArray(docRecords.patientName, patientNames))
-        .groupBy(docRecords.patientName);
-      for (const dc of docCounts) {
-        if (dc.patientName) {
-          docCountMap.set(dc.patientName, Number(dc.count));
-        }
-      }
-    }
-
     const items: PatientItem[] = rows.map((row) => ({
       id: row.id,
       patientNo: row.patientNo || '',
@@ -5577,7 +5199,6 @@ export class HisService implements OnModuleInit {
       age: row.age ?? undefined,
       birthDate: row.birthDate ? String(row.birthDate) : undefined,
       phone: row.phone ?? undefined,
-      email: row.email ?? undefined,
       idCard: row.idCard ?? undefined,
       address: row.address ?? undefined,
       department: (row as any).department ?? undefined,
@@ -5585,7 +5206,6 @@ export class HisService implements OnModuleInit {
       patientType: row.patientType ?? undefined,
       status: row.status ?? undefined,
       createdAt: row.createdAt ? new Date(row.createdAt).toISOString() : undefined,
-      documentCount: docCountMap.get(row.name || '') || 0,
     }));
 
     return {
@@ -5614,7 +5234,6 @@ export class HisService implements OnModuleInit {
       age: row.age ?? undefined,
       birthDate: row.birthDate ? String(row.birthDate) : undefined,
       phone: row.phone ?? undefined,
-      email: row.email ?? undefined,
       idCard: row.idCard ?? undefined,
       address: row.address ?? undefined,
       department: (row as any).department ?? undefined,
@@ -5623,95 +5242,6 @@ export class HisService implements OnModuleInit {
       status: row.status ?? undefined,
       createdAt: row.createdAt ? new Date(row.createdAt).toISOString() : undefined,
     };
-  }
-
-  // 获取患者文书数量
-  async getPatientDocCount(id: string): Promise<PatientDocCountResponse> {
-    const [patient] = await this.db
-      .select({ name: hisPatients.name })
-      .from(hisPatients)
-      .where(eq(hisPatients.id, id))
-      .limit(1);
-    if (!patient) {
-      throw new NotFoundException('患者不存在');
-    }
-
-    const [{ count: totalCount }] = await this.db
-      .select({ count: count() })
-      .from(docRecords)
-      .where(eq(docRecords.patientName, patient.name || ''));
-
-    // 简化：全部计入 clinicCount，hospitalCount 暂为 0
-    return {
-      clinicCount: Number(totalCount) || 0,
-      hospitalCount: 0,
-      totalCount: Number(totalCount) || 0,
-    };
-  }
-
-  /**
-   * 从 patient_master 反向同步到 his_patients
-   * 按 name + phone 查找，不存在则创建，存在则更新
-   */
-  async syncPatientFromMaster(dto: CreatePatientRequest): Promise<{ id: string; action: 'created' | 'updated' }> {
-    if (!dto.name || !dto.phone) {
-      throw new BadRequestException('同步患者缺少姓名或手机号');
-    }
-
-    const existing = await this.db
-      .select()
-      .from(hisPatients)
-      .where(and(eq(hisPatients.name, dto.name), eq(hisPatients.phone, dto.phone)))
-      .limit(1);
-
-    if (existing.length > 0) {
-      // 更新已有记录
-      const updateData: Partial<typeof hisPatients.$inferInsert> = {};
-      if (dto.gender !== undefined) updateData.gender = dto.gender;
-      if (dto.age !== undefined) updateData.age = dto.age;
-      if (dto.email !== undefined) updateData.email = dto.email || null;
-      if (dto.idCard !== undefined) updateData.idCard = dto.idCard;
-      if (dto.address !== undefined) updateData.address = dto.address;
-      if (dto.department !== undefined) updateData.department = dto.department;
-      if (dto.diagnosis !== undefined) updateData.diagnosis = dto.diagnosis;
-      if (dto.patientType !== undefined) updateData.patientType = dto.patientType;
-      if (dto.status !== undefined) updateData.status = dto.status;
-
-      if (Object.keys(updateData).length === 0) {
-        return { id: existing[0].id, action: 'updated' };
-      }
-
-      const [updated] = await this.db
-        .update(hisPatients)
-        .set(updateData)
-        .where(eq(hisPatients.id, existing[0].id))
-        .returning({ id: hisPatients.id });
-
-      return { id: updated.id, action: 'updated' };
-    }
-
-    // 新建记录
-    const patientNo = dto.patientNo || `MZ${Date.now()}`;
-    const [row] = await this.db
-      .insert(hisPatients)
-      .values({
-        patientNo,
-        name: dto.name,
-        gender: dto.gender,
-        age: dto.age,
-        birthDate: dto.birthDate || null,
-        phone: dto.phone,
-        email: dto.email || null,
-        idCard: dto.idCard,
-        address: dto.address,
-        department: dto.department,
-        diagnosis: dto.diagnosis,
-        patientType: dto.patientType ?? 'outpatient',
-        status: 'active',
-      })
-      .returning({ id: hisPatients.id });
-
-    return { id: row.id, action: 'created' };
   }
 
   // 新增患者
@@ -5736,7 +5266,6 @@ export class HisService implements OnModuleInit {
         age: dto.age,
         birthDate: dto.birthDate || null,
         phone: dto.phone,
-        email: dto.email || null,
         idCard: dto.idCard,
         address: dto.address,
         department: dto.department,
@@ -5746,23 +5275,6 @@ export class HisService implements OnModuleInit {
       })
       .returning();
 
-    // 同步到 patient_master 主索引（失败不阻塞主流程）
-    try {
-      await this.patientService.createPatient({
-        name: dto.name,
-        gender: dto.gender,
-        age: dto.age,
-        phone: dto.phone,
-        email: dto.email,
-        idCard: dto.idCard,
-        outpatientNo: patientNo,
-      });
-    } catch (syncErr: unknown) {
-      this.logger.warn(
-        `同步患者主索引失败（patientNo=${patientNo}）: ${(syncErr as Error).message}`,
-      );
-    }
-
     return {
       id: row.id,
       patientNo: row.patientNo || '',
@@ -5771,7 +5283,6 @@ export class HisService implements OnModuleInit {
       age: row.age ?? undefined,
       birthDate: row.birthDate ? String(row.birthDate) : undefined,
       phone: row.phone ?? undefined,
-      email: row.email ?? undefined,
       idCard: row.idCard ?? undefined,
       address: row.address ?? undefined,
       department: (row as any).department ?? undefined,
@@ -5796,8 +5307,6 @@ export class HisService implements OnModuleInit {
     if (patch.diagnosis !== undefined) updateData.diagnosis = patch.diagnosis;
     if (patch.patientType !== undefined) updateData.patientType = patch.patientType;
     if (patch.status !== undefined) updateData.status = patch.status;
-    if (patch.email !== undefined) updateData.email = patch.email || null;
-    if (patch.patientNo !== undefined) updateData.patientNo = patch.patientNo;
 
     if (Object.keys(updateData).length === 0) {
       throw new BadRequestException('未提供可更新字段');
@@ -5813,28 +5322,6 @@ export class HisService implements OnModuleInit {
       throw new NotFoundException('患者不存在');
     }
 
-    // 同步到 patient_master 主索引（失败不阻塞主流程）
-    // createPatient 内置 match + 合并逻辑，能正确处理更新合并
-    const syncFields = ['name', 'gender', 'age', 'phone', 'email', 'idCard', 'patientNo'];
-    const hasSyncField = syncFields.some((k: string) => k in updateData);
-    if (hasSyncField) {
-      try {
-        await this.patientService.createPatient({
-          name: row.name || '',
-          gender: row.gender ?? undefined,
-          age: row.age ?? undefined,
-          phone: row.phone ?? undefined,
-          email: row.email ?? undefined,
-          idCard: row.idCard ?? undefined,
-          outpatientNo: row.patientNo || undefined,
-        });
-      } catch (syncErr: unknown) {
-        this.logger.warn(
-          `更新时同步患者主索引失败（id=${id}）: ${(syncErr as Error).message}`,
-        );
-      }
-    }
-
     return {
       id: row.id,
       patientNo: row.patientNo || '',
@@ -5843,7 +5330,6 @@ export class HisService implements OnModuleInit {
       age: row.age ?? undefined,
       birthDate: row.birthDate ? String(row.birthDate) : undefined,
       phone: row.phone ?? undefined,
-      email: row.email ?? undefined,
       idCard: row.idCard ?? undefined,
       address: row.address ?? undefined,
       department: (row as any).department ?? undefined,
@@ -6152,6 +5638,7 @@ export class HisService implements OnModuleInit {
   /**
    * 手动触发测试数据清理并返回统计结果
    * 清理范围：患者、门诊病历、住院、申请单、处方、证明等
+   * 保留：雷琪媛、李仁杰等真实演示数据
    */
   async runCleanupTestData(): Promise<{
     deletedPatients: number;
@@ -6226,6 +5713,8 @@ export class HisService implements OnModuleInit {
         'tmp', 'temp', '临时',
       ];
       const testPatientNos = ['ZY20261020001', 'ZY20261020002', 'TEST%', 'DEMO%'];
+      const keepNames = ['雷琪媛', '李仁杰'];
+
       const patientConditions = [
         ...testPatterns.map((p) => like(hisPatients.name, p)),
         inArray(hisPatients.name, testNames),
@@ -6233,13 +5722,14 @@ export class HisService implements OnModuleInit {
         inArray(hisPatients.patientNo, testPatientNos.filter((p) => !p.includes('%'))),
       ];
 
-      // 手动清理测试/种子患者（姓名精确匹配）
-      const manualTestNames = ['学习哥', '张某某', '雷琪媛', '李仁杰'];
+      // 手动清理测试患者（姓名精确匹配，已从保护名单移除）
+      const manualTestNames = ['学习哥', '张某某'];
 
       const patientResult = await this.db
         .delete(hisPatients)
         .where(and(
           or(...patientConditions, inArray(hisPatients.name, manualTestNames)),
+          ...keepNames.map((name) => sql`${hisPatients.name} != ${name}`),
         ))
         .returning({ id: hisPatients.id });
       deletedPatients = patientResult.length;
@@ -6252,6 +5742,7 @@ export class HisService implements OnModuleInit {
         .delete(clinicRecords)
         .where(and(
           or(...clinicConditions, inArray(clinicRecords.patientName, manualTestNames)),
+          ...keepNames.map((name) => sql`${clinicRecords.patientName} != ${name}`),
         ))
         .returning({ id: clinicRecords.id });
       deletedClinicRecords = clinicResult.length;
@@ -6264,6 +5755,7 @@ export class HisService implements OnModuleInit {
         .delete(hisInpatients)
         .where(and(
           or(...inpatientConditions, inArray(hisInpatients.patientName, manualTestNames)),
+          ...keepNames.map((name) => sql`${hisInpatients.patientName} != ${name}`),
         ))
         .returning({ id: hisInpatients.id });
       deletedInpatients = inpatientResult.length;
@@ -6276,6 +5768,7 @@ export class HisService implements OnModuleInit {
         .delete(hisExaminationRequests)
         .where(and(
           or(...examConditions, inArray(hisExaminationRequests.patientName, manualTestNames)),
+          ...keepNames.map((name) => sql`${hisExaminationRequests.patientName} != ${name}`),
         ))
         .returning({ id: hisExaminationRequests.id });
       deletedExamRequests = examResult.length;
@@ -6288,6 +5781,7 @@ export class HisService implements OnModuleInit {
         .delete(hisSurgeryRequests)
         .where(and(
           or(...surgeryConditions, inArray(hisSurgeryRequests.patientName, manualTestNames)),
+          ...keepNames.map((name) => sql`${hisSurgeryRequests.patientName} != ${name}`),
         ))
         .returning({ id: hisSurgeryRequests.id });
       deletedSurgeryRequests = surgeryResult.length;
@@ -6300,6 +5794,7 @@ export class HisService implements OnModuleInit {
         .delete(hisBloodRequests)
         .where(and(
           or(...bloodConditions, inArray(hisBloodRequests.patientName, manualTestNames)),
+          ...keepNames.map((name) => sql`${hisBloodRequests.patientName} != ${name}`),
         ))
         .returning({ id: hisBloodRequests.id });
       deletedBloodRequests = bloodResult.length;
@@ -6312,6 +5807,7 @@ export class HisService implements OnModuleInit {
         .delete(hisConsultations)
         .where(and(
           or(...consultationConditions, inArray(hisConsultations.patientName, manualTestNames)),
+          ...keepNames.map((name) => sql`${hisConsultations.patientName} != ${name}`),
         ))
         .returning({ id: hisConsultations.id });
       deletedConsultations = consultationResult.length;
@@ -6324,11 +5820,11 @@ export class HisService implements OnModuleInit {
         .delete(hisAdmissionRequests)
         .where(and(
           or(...admissionConditions, inArray(hisAdmissionRequests.patientName, manualTestNames)),
+          ...keepNames.map((name) => sql`${hisAdmissionRequests.patientName} != ${name}`),
         ))
         .returning({ id: hisAdmissionRequests.id });
       deletedAdmissionRequests = admissionResult.length;
 
-      // 测试处方
       const prescriptionConditions = [
         ...testPatterns.map((p) => like(hisPrescriptions.patientName, p)),
         inArray(hisPrescriptions.patientName, testNames),
@@ -6337,11 +5833,11 @@ export class HisService implements OnModuleInit {
         .delete(hisPrescriptions)
         .where(and(
           or(...prescriptionConditions, inArray(hisPrescriptions.patientName, manualTestNames)),
+          ...keepNames.map((name) => sql`${hisPrescriptions.patientName} != ${name}`),
         ))
         .returning({ id: hisPrescriptions.id });
       deletedPrescriptions = prescriptionResult.length;
 
-      // 测试诊断证明
       const certConditions = [
         ...testPatterns.map((p) => like(hospitalCertificates.patientName, p)),
         inArray(hospitalCertificates.patientName, testNames),
@@ -6350,6 +5846,7 @@ export class HisService implements OnModuleInit {
         .delete(hospitalCertificates)
         .where(and(
           or(...certConditions, inArray(hospitalCertificates.patientName, manualTestNames)),
+          ...keepNames.map((name) => sql`${hospitalCertificates.patientName} != ${name}`),
         ))
         .returning({ id: hospitalCertificates.id });
       deletedCertificates = certResult.length;
@@ -6410,6 +5907,7 @@ export class HisService implements OnModuleInit {
   /**
    * 全站测试/假数据清理（每次启动执行，确保测试数据不残留）
    * 清理范围：患者、门诊病历、住院、申请单、处方、证明等
+   * 保留：雷琪媛、李仁杰等真实演示数据
    */
   private async cleanupTestData(): Promise<void> {
     try {
@@ -6440,8 +5938,10 @@ export class HisService implements OnModuleInit {
       // 测试病历号前缀
       const testPatientNos = ['ZY20261020001', 'ZY20261020002', 'TEST%', 'DEMO%'];
 
+      // 需保留的演示患者姓名（保护名单）
+      const keepNames = ['雷琪媛', '李仁杰'];
       // 需清理的测试患者姓名（精确匹配）
-      const extraTestNames = ['学习哥', '张某某', '雷琪媛', '李仁杰'];
+      const extraTestNames = ['学习哥', '张某某'];
 
       const patientConditions = [
         ...testPatterns.map((p) => like(hisPatients.name, p)),
@@ -6450,11 +5950,12 @@ export class HisService implements OnModuleInit {
         inArray(hisPatients.patientNo, testPatientNos.filter((p) => !p.includes('%'))),
       ];
 
-      // 删除测试患者
+      // 删除测试患者（排除保护名单）
       const patientResult = await this.db
         .delete(hisPatients)
         .where(and(
           or(...patientConditions, inArray(hisPatients.name, extraTestNames)),
+          ...keepNames.map((name) => sql`${hisPatients.name} != ${name}`),
         ))
         .returning({ id: hisPatients.id, name: hisPatients.name });
 
@@ -6471,6 +5972,7 @@ export class HisService implements OnModuleInit {
         .delete(clinicRecords)
         .where(and(
           or(...clinicConditions, inArray(clinicRecords.patientName, extraTestNames)),
+          ...keepNames.map((name) => sql`${clinicRecords.patientName} != ${name}`),
         ))
         .returning({ id: clinicRecords.id, patientName: clinicRecords.patientName, recordNo: clinicRecords.recordNo });
 
@@ -6487,6 +5989,7 @@ export class HisService implements OnModuleInit {
         .delete(hisInpatients)
         .where(and(
           or(...inpatientConditions, inArray(hisInpatients.patientName, extraTestNames)),
+          ...keepNames.map((name) => sql`${hisInpatients.patientName} != ${name}`),
         ))
         .returning({ id: hisInpatients.id, patientName: hisInpatients.patientName, inpatientNo: hisInpatients.inpatientNo });
 
@@ -6503,6 +6006,7 @@ export class HisService implements OnModuleInit {
         .delete(hisExaminationRequests)
         .where(and(
           or(...examConditions, inArray(hisExaminationRequests.patientName, extraTestNames)),
+          ...keepNames.map((name) => sql`${hisExaminationRequests.patientName} != ${name}`),
         ))
         .returning({ id: hisExaminationRequests.id, patientName: hisExaminationRequests.patientName });
 
@@ -6519,6 +6023,7 @@ export class HisService implements OnModuleInit {
         .delete(hisSurgeryRequests)
         .where(and(
           or(...surgeryConditions, inArray(hisSurgeryRequests.patientName, extraTestNames)),
+          ...keepNames.map((name) => sql`${hisSurgeryRequests.patientName} != ${name}`),
         ))
         .returning({ id: hisSurgeryRequests.id, patientName: hisSurgeryRequests.patientName });
 
@@ -6535,6 +6040,7 @@ export class HisService implements OnModuleInit {
         .delete(hisBloodRequests)
         .where(and(
           or(...bloodConditions, inArray(hisBloodRequests.patientName, extraTestNames)),
+          ...keepNames.map((name) => sql`${hisBloodRequests.patientName} != ${name}`),
         ))
         .returning({ id: hisBloodRequests.id, patientName: hisBloodRequests.patientName });
 
@@ -6551,6 +6057,7 @@ export class HisService implements OnModuleInit {
         .delete(hisConsultations)
         .where(and(
           or(...consultationConditions, inArray(hisConsultations.patientName, extraTestNames)),
+          ...keepNames.map((name) => sql`${hisConsultations.patientName} != ${name}`),
         ))
         .returning({ id: hisConsultations.id, patientName: hisConsultations.patientName });
 
@@ -6567,6 +6074,7 @@ export class HisService implements OnModuleInit {
         .delete(hisAdmissionRequests)
         .where(and(
           or(...admissionConditions, inArray(hisAdmissionRequests.patientName, extraTestNames)),
+          ...keepNames.map((name) => sql`${hisAdmissionRequests.patientName} != ${name}`),
         ))
         .returning({ id: hisAdmissionRequests.id, patientName: hisAdmissionRequests.patientName });
 
@@ -6583,6 +6091,7 @@ export class HisService implements OnModuleInit {
         .delete(hisPrescriptions)
         .where(and(
           or(...prescriptionConditions, inArray(hisPrescriptions.patientName, extraTestNames)),
+          ...keepNames.map((name) => sql`${hisPrescriptions.patientName} != ${name}`),
         ))
         .returning({ id: hisPrescriptions.id, patientName: hisPrescriptions.patientName });
 
@@ -6599,6 +6108,7 @@ export class HisService implements OnModuleInit {
         .delete(hospitalCertificates)
         .where(and(
           or(...certConditions, inArray(hospitalCertificates.patientName, extraTestNames)),
+          ...keepNames.map((name) => sql`${hospitalCertificates.patientName} != ${name}`),
         ))
         .returning({ id: hospitalCertificates.id, patientName: hospitalCertificates.patientName });
 
@@ -6722,22 +6232,18 @@ export class HisService implements OnModuleInit {
     }
   }
 
-  // 预置住院患者初始数据（按住院号逐条补插，缺哪条补哪条）
+  // 预置住院患者初始数据
   private async seedInpatients(): Promise<void> {
     try {
-      const SEED_MARKER_KEY = 'seed_inpatients_v2';
+      const SEED_MARKER_KEY = 'seed_inpatients_v1';
 
       const seedInpatientNos = ['ZY0978545449', 'ZY2206104954'];
-
-      const existingRows = await this.db
-        .select({ inpatientNo: hisInpatients.inpatientNo })
+      const [{ existingCount }] = await this.db
+        .select({ existingCount: count() })
         .from(hisInpatients)
         .where(inArray(hisInpatients.inpatientNo, seedInpatientNos));
 
-      const existingNos = new Set(existingRows.map((r: { inpatientNo: string }) => r.inpatientNo));
-      const missingNos = seedInpatientNos.filter((no: string) => !existingNos.has(no));
-
-      if (missingNos.length === 0) {
+      if (Number(existingCount) >= seedInpatientNos.length) {
         const [marker] = await this.db
           .select({ settingValue: appSettings.settingValue })
           .from(appSettings)
@@ -6766,74 +6272,81 @@ export class HisService implements OnModuleInit {
       // 确保该科室有床位
       await this.ensureBedsForDepartment(psyDept.id);
 
-      // 查找一病区 005 号床、006 号床（一病区 = 001-100）
-      const beds = await this.db
+      // 查找一病区 005 号床（一病区 = 001-100）
+      const [targetBed] = await this.db
         .select({ id: hisBeds.id, bedNo: hisBeds.bedNo, ward: hisBeds.ward })
         .from(hisBeds)
         .where(and(
           eq(hisBeds.deptId, psyDept.id),
-          inArray(hisBeds.bedNo, ['005', '006']),
-        ));
-      const bedMap = new Map(beds.map((b: { bedNo: string; id: string; ward: string }) => [b.bedNo, b]));
-      const targetBed = bedMap.get('005');
-      const bed006 = bedMap.get('006');
+          eq(hisBeds.bedNo, '005'),
+        ))
+        .limit(1);
 
       const diagnosisLi = '双相情感障碍，目前为轻躁狂发作；性别烦躁；神经性呕吐；反社会型人格障碍；恋童症；性受虐症；先天性阴茎发育不全；包皮龟头炎；痔疮；肛裂；近视；散光；性早熟';
+
+      // 查找006号床（雷琪媛）
+      const [bed006] = await this.db
+        .select({ id: hisBeds.id, bedNo: hisBeds.bedNo, ward: hisBeds.ward })
+        .from(hisBeds)
+        .where(and(
+          eq(hisBeds.deptId, psyDept.id),
+          eq(hisBeds.bedNo, '006'),
+        ))
+        .limit(1);
+
       const diagnosisLei = '抑郁发作；焦虑状态；性别烦躁；睡眠障碍；进食障碍';
 
       await this.db.transaction(async (tx) => {
-        if (missingNos.includes('ZY0978545449')) {
-          const [insertedLi] = await tx.insert(hisInpatients).values({
-            inpatientNo: 'ZY0978545449',
-            patientName: '李仁杰',
-            gender: '男',
-            age: '15岁',
-            phone: '13900139003',
-            address: '湖南省郴州市嘉禾县天平苑小区',
-            idCard: '110101196803120012',
-            admittingDeptId: psyDept.id,
-            currentDeptId: psyDept.id,
-            bedId: targetBed?.id,
-            admissionDate: new Date('2026-11-03T08:30:00+08:00'),
-            status: 'admitted',
-            diagnosis: diagnosisLi,
-            nursingGrade: '二级护理',
-            dietType: '普通饮食',
-            depositPaid: '5000',
-          }).returning({ id: hisInpatients.id });
+        const [insertedLi] = await tx.insert(hisInpatients).values({
+          inpatientNo: 'ZY0978545449',
+          patientName: '李仁杰',
+          gender: '男',
+          age: '15岁',
+          phone: '13900139003',
+          address: '湖南省郴州市嘉禾县天平苑小区',
+          idCard: '110101196803120012',
+          admittingDeptId: psyDept.id,
+          currentDeptId: psyDept.id,
+          bedId: targetBed?.id,
+          admissionDate: new Date('2026-11-03T08:30:00+08:00'),
+          status: 'admitted',
+          diagnosis: diagnosisLi,
+          nursingGrade: '二级护理',
+          dietType: '普通饮食',
+          depositPaid: '5000',
+        }).returning({ id: hisInpatients.id });
 
-          if (targetBed?.id && insertedLi?.id) {
-            await tx.update(hisBeds)
-              .set({ status: 'occupied' })
-              .where(eq(hisBeds.id, targetBed.id));
-          }
+        // 占用床位
+        if (targetBed?.id && insertedLi?.id) {
+          await tx.update(hisBeds)
+            .set({ status: 'occupied' })
+            .where(eq(hisBeds.id, targetBed.id));
         }
 
-        if (missingNos.includes('ZY2206104954')) {
-          const [insertedLei] = await tx.insert(hisInpatients).values({
-            inpatientNo: 'ZY2206104954',
-            patientName: '雷琪媛',
-            gender: '女',
-            age: '17岁',
-            phone: '13800138002',
-            address: '北京市海淀区中关村大街1号',
-            idCard: '110102200905151234',
-            admittingDeptId: psyDept.id,
-            currentDeptId: psyDept.id,
-            bedId: bed006?.id,
-            admissionDate: new Date('2026-10-25T09:15:00+08:00'),
-            status: 'admitted',
-            diagnosis: diagnosisLei,
-            nursingGrade: '二级护理',
-            dietType: '普通饮食',
-            depositPaid: '3000',
-          }).returning({ id: hisInpatients.id });
+        // 雷琪媛 - 妇科转精神心理科住院
+        const [insertedLei] = await tx.insert(hisInpatients).values({
+          inpatientNo: 'ZY2206104954',
+          patientName: '雷琪媛',
+          gender: '女',
+          age: '17岁',
+          phone: '13800138002',
+          address: '北京市海淀区中关村大街1号',
+          idCard: '110102200905151234',
+          admittingDeptId: psyDept.id,
+          currentDeptId: psyDept.id,
+          bedId: bed006?.id,
+          admissionDate: new Date('2026-10-25T09:15:00+08:00'),
+          status: 'admitted',
+          diagnosis: diagnosisLei,
+          nursingGrade: '二级护理',
+          dietType: '普通饮食',
+          depositPaid: '3000',
+        }).returning({ id: hisInpatients.id });
 
-          if (bed006?.id && insertedLei?.id) {
-            await tx.update(hisBeds)
-              .set({ status: 'occupied' })
-              .where(eq(hisBeds.id, bed006.id));
-          }
+        if (bed006?.id && insertedLei?.id) {
+          await tx.update(hisBeds)
+            .set({ status: 'occupied' })
+            .where(eq(hisBeds.id, bed006.id));
         }
       });
 
@@ -6841,7 +6354,7 @@ export class HisService implements OnModuleInit {
         settingKey: SEED_MARKER_KEY,
         settingValue: 'done',
       }).catch(() => undefined);
-      this.logger.log('HIS 住院患者种子数据已初始化/补插：' + missingNos.join('、'));
+      this.logger.log('HIS 住院患者种子数据已初始化：李仁杰 (ZY0978545449)、雷琪媛 (ZY2206104954)');
     } catch (err) {
       this.logger.warn('HIS 住院患者初始化失败，可能表结构不兼容，跳过: ' + (err as Error).message);
     }

@@ -47,12 +47,56 @@ export interface SharedSurgeryRecord {
 
 const SHARED_KEY = 'shared_surgery_records';
 
+let _seedInitialized = false;
+
 /**
- * 初始化数据层
- * 不再注入种子数据，避免示例数据混入业务记录
+ * 初始化种子数据（李仁杰 OP261103000001 手术申请）
+ * 仅在 shared_surgery_records 为空时执行一次
  */
 function initSeedData(): void {
-  // no-op：不注入任何默认/示例数据，由用户自行录入
+  if (_seedInitialized) return;
+  _seedInitialized = true;
+  try {
+    const raw = window.localStorage.getItem(SHARED_KEY);
+    if (raw) {
+      const data = JSON.parse(raw);
+      if (Array.isArray(data) && data.length > 0) return;
+    }
+    const seedRecords: SharedSurgeryRecord[] = [
+      {
+        id: 'OP261103000001',
+        patientId: 'patient_lirenjie',
+        patient: '李仁杰',
+        gender: '男',
+        age: 15,
+        depts: ['普通外科'],
+        ward: '',
+        bedNo: '016',
+        patientNo: 'ZY0978545449',
+        surgeries: ['腹腔镜胆囊切除术'],
+        surgeon: '张主任',
+        anesthetist: '王麻醉',
+        room: '第一手术室',
+        date: '2026-11-04 09:00:00',
+        duration: '120分钟',
+        status: 'scheduled',
+        anesthesiaType: '全身麻醉（气管插管全麻）',
+        process: '',
+        preDiagnosis: [
+          { key: 'dx_gallstone', name: '胆囊结石伴慢性胆囊炎', code: 'K80.1' },
+        ],
+        postDiagnosis: [],
+        surgeonSign: '',
+        anesthetistSign: '',
+        scrubNurseSign: '',
+        requestId: 'OP261103000001',
+        requestNo: 'OP261103000001',
+      },
+    ];
+    window.localStorage.setItem(SHARED_KEY, JSON.stringify(seedRecords));
+  } catch {
+    // 忽略初始化失败
+  }
 }
 
 /**

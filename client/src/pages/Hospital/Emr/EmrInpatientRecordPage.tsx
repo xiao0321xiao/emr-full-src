@@ -1,7 +1,8 @@
-import { useState, useEffect, useCallback, Component, type ReactNode } from 'react';
+import { useState, useEffect } from 'react';
 import { formatPatientLine, deriveWardFromDept, getPatientNoLabel } from '@client/src/utils/patient-info';
 import { toast } from 'sonner';
 import {
+  FileText,
   User,
   BedDouble,
   Calendar,
@@ -11,34 +12,26 @@ import {
   Edit3,
   Eye,
   Image as ImageIcon,
+  Stamp,
   X,
 } from 'lucide-react';
-import { Card, CardContent, CardHeader } from '@client/src/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
+import { Textarea } from '@client/src/components/ui/textarea';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
-import RichTextEditor from '@client/src/components/rich-text-editor/RichTextEditor';
-import { DateTimePicker, getNowDateTime, formatDateTimeDisplay } from '@client/src/components/ui/date-time-picker';
-import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { printDocument } from './utils/print-utils';
+import hospitalSeal from '@client/src/assets/hospital/hospital-seal-new.gif';
 import { Image } from '@client/src/components/ui/image';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
-import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
-import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import {
   EmrSignatureBlock,
   formatDateTime,
   getNowDateTimeString,
-  EmrDocumentHeader,
-  EmrA4Container,
 } from './components/EmrDocumentHeader';
 import { useEmrPatient } from './EmrPatientContext';
-import { listDocRecords } from '@client/src/api/emr-docs';
-import { logger } from '@lark-apaas/client-toolkit/logger';
-import A4Stack from '@client/src/components/A4Stack';
-import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
-import { SECTION_EN_MAP } from './utils/section-titles';
 
 const BLANK_INPATIENT_RECORD_TEMPLATE = `【一般情况】
 姓名：    性别：   年龄：   民族：   婚况：
@@ -122,189 +115,49 @@ const BLANK_INPATIENT_RECORD_TEMPLATE = `【一般情况】
 3.
 `;
 
-
-
-class RecordPageErrorBoundary extends Component<{ children: ReactNode; fallback: ReactNode }, { hasError: boolean }> {
-  constructor(props: { children: ReactNode; fallback: ReactNode }) {
-    super(props);
-    this.state = { hasError: false };
-  }
-  static getDerivedStateFromError(): { hasError: boolean } {
-    return { hasError: true };
-  }
-  componentDidCatch(error: unknown): void {
-    logger.error('住院病历页面渲染错误', error);
-  }
-  render(): ReactNode {
-    if (this.state.hasError) {
-      return this.props.fallback;
-    }
-    return this.props.children;
-  }
-}
-
-function plainTextToHtml(text: string): string {
-  if (!text) return '<p><br></p>';
-  return text.split('\n').map((line: string) => `<p>${line || '&nbsp;'}</p>`).join('');
-}
-
-function isHtml(text: string): boolean {
-  return /^<p[> ]/i.test(text.trim());
-}
-
-function htmlToPlainText(html: string): string {
-  if (!html) return '';
-  return html.replace(/<\/p>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').trim();
-}
+const HOSPITAL_NAME = '奶龙国第一人民医院';
+const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
 
 export default function EmrInpatientRecordPage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
   const [isEditing, setIsEditing] = useState(false);
-  const [contentHtml, setContentHtml] = useState('<p><br></p>');
+  const [content, setContent] = useState('');
   const [status, setStatus] = useState<'draft' | 'pending-review' | 'completed'>('draft');
   const [signingDoctor, setSigningDoctor] = useState('');
-  const [recordDate, setRecordDate] = useState('');
   const [patient, setPatient] = useEmrPatient();
+  const [showSeal, setShowSeal] = useState(false);
   const [viewMode, setViewMode] = useState(false);
 
   const STORAGE_KEY = 'emr_inpatient_record';
 
-  // 切换患者时从 localStorage 加载，为空时从云端 doc_records 恢复
+  // 切换患者时从 localStorage 加载
   useEffect(() => {
     if (!patient) {
-      setContentHtml('<p><br></p>');
+      setContent('');
       setSigningDoctor('');
       setIsEditing(false);
       return;
     }
-
-    let cancelled = false;
-    let hasLocal = false;
-
-    const loadData = async () => {
-      // 1. 先从 localStorage 读取
-      try {
-        const key = `${STORAGE_KEY}_${patient.id}`;
-        const saved = localStorage.getItem(key);
-        if (saved) {
-          const data = JSON.parse(saved);
-          const raw = data.content || BLANK_INPATIENT_RECORD_TEMPLATE;
-          const html = isHtml(raw) ? raw : plainTextToHtml(raw);
-          if (!cancelled) {
-            setContentHtml(html);
-            setSigningDoctor(data.signingDoctor || '');
-            setRecordDate(data.recordDate || extractRecordDate(htmlToPlainText(html)) || getNowDateTime());
-            setStatus(data.status || 'draft');
-          }
-          hasLocal = true;
-        }
-      } catch {
-        hasLocal = false;
-      }
-
-      if (!cancelled) setIsEditing(false);
-
-      // 2. localStorage 为空 → 从云端 doc_records 恢复（文书中心数据）
-      if (!hasLocal && !cancelled) {
-        try {
-          const cloudRes = await listDocRecords({ patientId: patient.id, docId: 11 });
-          const cloudItems = cloudRes.items || [];
-          if (cloudItems.length > 0) {
-            const latest = cloudItems.sort(
-              (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
-            )[0];
-            const fd = latest.formData || {};
-            const richContent = fd.richContent;
-            let contentText = '';
-            if (richContent && typeof richContent === 'string' && richContent.trim()) {
-              contentText = richContent;
-            } else {
-              // 从结构化字段拼接（住院病案首页字段较多，优先用 richContent）
-              const parts: string[] = [];
-              // 基本信息
-              const basicInfo = [
-                fd.patientName && `姓名：${fd.patientName}`,
-                fd.gender && `性别：${fd.gender}`,
-                fd.age && `年龄：${fd.age}岁`,
-                fd.inpatientNo && `住院号：${fd.inpatientNo}`,
-                fd.department && `科室：${fd.department}`,
-                fd.bedNo && `床号：${fd.bedNo}`,
-              ].filter(Boolean);
-              if (basicInfo.length > 0) parts.push(`【基本信息】\n${basicInfo.join('\n')}`);
-              // 诊断
-              if (fd.mainDiagnosis) parts.push(`【主要诊断】\n${fd.mainDiagnosis}`);
-              if (fd.secondaryDiagnosis) parts.push(`【其他诊断】\n${fd.secondaryDiagnosis}`);
-              // 其他字段直接展开
-              const otherFields = Object.entries(fd)
-                .filter(([k, v]) =>
-                  v && typeof v === 'string' && v.trim() &&
-                  !['richContent', 'patientName', 'gender', 'age', 'inpatientNo',
-                    'department', 'bedNo', 'mainDiagnosis', 'secondaryDiagnosis',
-                    'doctorName', 'doctorSignature', 'patientId'].includes(k)
-                )
-                .map(([k, v]) => `${k}：${v}`)
-                .join('\n');
-              if (otherFields) parts.push(`【其他】\n${otherFields}`);
-              contentText = parts.length > 0 ? parts.join('\n\n') : '';
-            }
-            if (contentText && !cancelled) {
-              const html = isHtml(contentText) ? contentText : plainTextToHtml(contentText);
-              setContentHtml(html);
-              setSigningDoctor(latest.doctorName || '');
-              setRecordDate(extractRecordDate(htmlToPlainText(html)) || latest.updatedAt || getNowDateTime());
-              setStatus(
-                latest.status === 'pending_review' || latest.status === 'qc_pending'
-                  ? 'pending-review'
-                  : latest.status === 'qc_done' || latest.status === 'saved'
-                    ? 'completed'
-                    : 'draft'
-              );
-              setIsEditing(false);
-              logger.debug(`从云端恢复住院病历 patientId=${patient.id} recordId=${latest.id}`);
-              hasLocal = true;
-            }
-          }
-        } catch (cloudErr) {
-          logger.warn('从云端 doc_records 恢复住院病历失败', cloudErr);
-        }
-      }
-
-      // 3. 仍无数据时使用空白模板
-      if (!hasLocal && !cancelled) {
-        setContentHtml(plainTextToHtml(BLANK_INPATIENT_RECORD_TEMPLATE));
+    try {
+      const key = `${STORAGE_KEY}_${patient.id}`;
+      const saved = localStorage.getItem(key);
+      if (saved) {
+        const data = JSON.parse(saved);
+        setContent(data.content || BLANK_INPATIENT_RECORD_TEMPLATE);
+        setSigningDoctor(data.signingDoctor || '');
+        setStatus(data.status || 'draft');
+      } else {
+        setContent(BLANK_INPATIENT_RECORD_TEMPLATE);
         setSigningDoctor('');
-        setRecordDate(getNowDateTime());
         setStatus('draft');
       }
-    };
-
-    loadData();
-    return () => { cancelled = true; };
-  }, [patient]);
-
-  const replaceRecordDateInContent = (html: string, date: string): string => {
-    if (!date) return html;
-    const plain = htmlToPlainText(html);
-    const replaced = plain.replace(
-      /^(记录日期：)(?:\s*年\s*月\s*日\s*时\s*分|\d{4}[-/]\d{1,2}[-/]\d{1,2}[\sT]*\d{0,2}:?\d{0,2}.*)$/m,
-      (_, prefix) => `${prefix}${date}`,
-    );
-    return plainTextToHtml(replaced);
-  };
-
-  const extractRecordDate = (content: string): string => {
-    if (!content) return '';
-    const m = content.match(/^记录日期：\s*(\d{4}[-/]\d{1,2}[-/]\d{1,2}[\sT]+\d{1,2}:\d{2})/m);
-    if (m) return formatDateTimeDisplay(m[1]);
-    return '';
-  };
-
-  const handleRecordDateChange = (date: string): void => {
-    setRecordDate(date);
-    if (contentHtml) {
-      setContentHtml(replaceRecordDateInContent(contentHtml, date));
+      setIsEditing(false);
+    } catch {
+      setContent(BLANK_INPATIENT_RECORD_TEMPLATE);
+      setSigningDoctor('');
+      setStatus('draft');
     }
-  };
+  }, [patient]);
 
   const handleSave = () => {
     if (!patient) {
@@ -313,7 +166,7 @@ export default function EmrInpatientRecordPage() {
     }
     try {
       const key = `${STORAGE_KEY}_${patient.id}`;
-      localStorage.setItem(key, JSON.stringify({ content: contentHtml, signingDoctor, status, recordDate }));
+      localStorage.setItem(key, JSON.stringify({ content, signingDoctor, status }));
       setIsEditing(false);
       toast.success('住院病历已保存');
     } catch {
@@ -328,11 +181,14 @@ export default function EmrInpatientRecordPage() {
   };
 
   const buildPrintHtml = (): string => {
-    const hName = hospitalName || HOSPITAL_CN_NAME;
-    const hEn = hospitalEnName || HOSPITAL_EN_NAME;
+    const hName = hospitalName || HOSPITAL_NAME;
+    const hEn = hospitalEnName || HOSPITAL_EN;
     const emblemUrl = typeof window !== 'undefined'
-      ? new URL(hospitalEmblem, window.location.href).href
-      : hospitalEmblem;
+      ? new URL(nailongEmblem, window.location.href).href
+      : nailongEmblem;
+    const sealUrl = typeof window !== 'undefined'
+      ? new URL(hospitalSeal, window.location.href).href
+      : hospitalSeal;
     const sigUrl = signingDoctor
       ? getSignatureByName(signingDoctor, 'doctor')
       : '';
@@ -342,9 +198,11 @@ export default function EmrInpatientRecordPage() {
     const patientNoLabel = getPatientNoLabel(patientNo);
     const admitDateStr = patient?.admissionDate || '';
     const ward = patient?.ward || deriveWardFromDept(patient?.department || '');
+    const esc = (s: string): string =>
+      s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-    const printContent = contentHtml
-      ? `<div class="print-body">${contentHtml}</div>`
+    const contentHtml = content
+      ? `<pre class="print-pre">${esc(content)}</pre>`
       : '<p class="print-empty">暂无住院病历内容</p>';
 
     return `
@@ -352,72 +210,59 @@ export default function EmrInpatientRecordPage() {
 <html><head><meta charset="utf-8">
 <title>住院病历首页</title>
 <style>
-  @page { size: A4 portrait; margin: 0; }
-  body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 20mm; box-sizing: border-box; }
-  ${PRINT_HEADER_CSS}
-  .print-letterhead { position: relative; margin-bottom: 4px; }
-  .print-title { color: #1e293b; }
-  .print-patient-bar { font-size: 12.5px; color: #000; padding: 0 2px; margin-bottom: 12px; line-height: 1.7; }
-  .print-patient-row { display: flex; justify-content: space-between; align-items: center; width: 100%; gap: 12px; }
-  .print-patient-row span { white-space: nowrap; font-size: 12.5px; font-family: "SimSun", "宋体", serif; }
+  @page { size: A4 portrait; margin: 12mm 15mm 15mm 18mm; }
+  body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
+  .print-header { position: relative; padding-bottom: 4px; margin-bottom: 14px; border-bottom: 1.5px solid #334155; }
+  .print-hospital-row { display: flex; align-items: center; justify-content: center; gap: 4px; margin-bottom: 4px; }
+  .print-hospital-emblem { width: 67px; height: 67px; border-radius: 50%; object-fit: cover; }
+  .print-hospital-text { text-align: center; display: flex; flex-direction: column; align-items: stretch; min-width: 380px; }
+  .print-hospital-cn { font-family: "SimHei", "微软雅黑", sans-serif; font-size: 22px; font-weight: bold; color: #1a365d; line-height: 1.3; letter-spacing: 2px; text-align: justify; text-align-last: justify; width: 100%; display: block; }
+  .print-hospital-en { font-family: 'Palatino, "Palatino Linotype", Georgia, "Times New Roman", serif'; font-size: 11px; color: #475569; letter-spacing: 0.5px; line-height: 1.3; margin-top: 6px; font-style: italic; font-weight: 500; text-align: center; width: 100%; display: block; }
+  .print-title-main { text-align: center; font-family: "SimHei", "微软雅黑", sans-serif; font-size: 22px; font-weight: bold; color: #1e293b; letter-spacing: 0.15em; margin: 6px 0 8px 0; line-height: 1.3; }
+  .print-patient-bar { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; color: #1e293b; padding: 2px 0; line-height: 1.6; }
+  .print-patient-bar span { white-space: nowrap; font-size: 12px; }
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
-  .print-body p { margin: 0 0 0.5em 0; }
+  .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; }
   .print-empty { text-align: center; color: #94a3b8; padding: 40px 0; }
   .print-signature-block { margin-top: 24px; display: flex; justify-content: flex-end; }
-  .print-signature-inner { display: inline-flex; flex-direction: column; align-items: stretch; min-width: 280px; }
-  .print-sign-row { display: flex; align-items: flex-end; gap: 4px; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #1e293b; min-height: 28px; }
-  .print-sign-label { width: 84px; flex-shrink: 0; white-space: nowrap; padding-bottom: 2px; }
-  .print-sign-name { white-space: nowrap; flex-shrink: 0; margin-right: 6px; padding-bottom: 2px; }
-  .print-sign-line { flex: 1; min-width: 120px; display: flex; align-items: flex-end; justify-content: center; gap: 6px; height: 28px; padding-bottom: 2px; }
-  .print-sign-img { display: flex; align-items: center; justify-content: center; width: 90px; height: 28px; overflow: hidden; flex-shrink: 0; }
+  .print-signature-inner { position: relative; display: inline-flex; flex-direction: column; align-items: flex-start; }
+  .print-sign-row { display: flex; align-items: center; gap: 4px; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #1e293b; min-height: 28px; }
+  .print-sign-name { white-space: nowrap; flex-shrink: 0; margin-right: 6px; }
+  .print-sign-img { display: flex; align-items: center; justify-content: center; width: 90px; height: 28px; overflow: hidden; flex-shrink: 0; margin-left: 4px; }
   .print-sign-img img { width: 100%; height: 100%; object-fit: contain; background: transparent; }
-  .print-sign-date-row { display: flex; align-items: flex-end; gap: 4px; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #1e293b; margin-top: 6px; }
-  .print-date-label { width: 84px; flex-shrink: 0; white-space: nowrap; padding-bottom: 2px; }
-  .print-date-val { flex: 1; min-width: 120px; border-bottom: 1px solid #1e293b; padding: 0 4px; padding-bottom: 2px; text-align: center; }
+  .print-sign-date-row { width: 100%; display: flex; justify-content: space-between; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #1e293b; margin-top: 2px; }
+  .print-seal-stamp { position: absolute; right: -10px; bottom: -20px; width: 50mm; height: 50mm; z-index: 0; pointer-events: none; opacity: 0.85; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   img { max-width: 100%; }
 </style></head><body>
-  <div class="print-letterhead">
-    ${buildPrintHeaderHtml({
-      emblemUrl,
-      hospitalName: hName,
-      hospitalEn: hEn,
-      title: '住院病历首页',
-      titleEn: SECTION_EN_MAP['住院病历首页'],
-      showDivider: true,
-      dividerWidth: '1.5px',
-      titleLetterSpacing: '0.15em',
-    })}
-  </div>
-  <div class="print-patient-bar">
-    <div class="print-patient-row">
-      <span>姓名：${patient?.name || '—'}</span>
-      <span>性别：${patient?.gender || '—'}</span>
-      <span>年龄：${patient?.age || ''}岁</span>
-      <span>科别：${patient?.department || '—'}</span>
-      <span>病区：${ward || '—'}</span>
-      <span>床号：${bedNo || '—'}</span>
+  <div class="print-header">
+    <div class="print-hospital-row">
+      <img src="${emblemUrl}" class="print-hospital-emblem" alt="院徽" />
+      <div class="print-hospital-text">
+        <div class="print-hospital-cn">${hName}</div>
+        <div class="print-hospital-en">${hEn}</div>
+      </div>
     </div>
-    <div class="print-patient-row" style="margin-top: 2px;">
-      <span>${patientNoLabel}：${patientNo || '—'}</span>
-      <span>入院日期：${admitDateStr || '—'}</span>
+    <h1 class="print-title-main">住院病历首页</h1>
+    <div class="print-patient-bar">
+      <span>姓名：${patient?.name || ''}　性别：${patient?.gender || ''}　年龄：${patient?.age || ''}岁　科别：${patient?.department || ''}　病区：${ward || ''}　床号：${bedNo || ''}</span>
+      <span>${patientNoLabel}：${patientNo || ''}　入院日期：${admitDateStr || ''}</span>
     </div>
   </div>
-  ${printContent}
+  <div class="print-body">${contentHtml}</div>
   <div class="print-signature-block">
     <div class="print-signature-inner">
       <div class="print-sign-row">
-        <span class="print-sign-label">医师签名：</span>
-        <span class="print-sign-line">
-          <span class="print-sign-name">${signingDoctor || '＿＿＿'}</span>
-          ${sigUrl ? `<span class="print-sign-img"><img src="${sigUrl}" alt="医师签名" /></span>` : ''}
-        </span>
+        <span>医师签名：</span>
+        <span class="print-sign-name">${signingDoctor || '＿＿＿'}</span>
+        ${sigUrl ? `<span class="print-sign-img"><img src="${sigUrl}" alt="医师签名" /></span>` : ''}
       </div>
       <div class="print-sign-date-row">
-        <span class="print-date-label">日　　期：</span>
-        <span class="print-date-val">${today}</span>
+        <span>日　　期</span>
+        <span>${today}</span>
       </div>
+      ${showSeal ? `<img src="${sealUrl}" class="print-seal-stamp" alt="医院公章" />` : ''}
     </div>
   </div>
 </body></html>
@@ -451,22 +296,17 @@ export default function EmrInpatientRecordPage() {
     doc.write(html);
     doc.close();
 
-    const dateStr = new Date().toISOString().slice(0, 10);
-    const fileName = `${patient?.name || '患者'}_住院病历_${dateStr}`;
-
     const doExport = () => {
       if (!iframe.contentDocument || !iframe.contentDocument.body) return;
       const body = iframe.contentDocument.body;
       import('@client/src/utils/export-a4-image')
         .then(({ exportA4PagedImages }) => {
-          return exportA4PagedImages(body, { fileName });
+          return exportA4PagedImages(body, {
+            fileName: '住院病历',
+          });
         })
         .then(() => { document.body.removeChild(iframe); })
-        .catch((err: unknown) => {
-          logger.error('导出图片失败', err);
-          toast.error('导出图片失败，请稍后重试');
-          if (iframe.parentNode) document.body.removeChild(iframe);
-        });
+        .catch(() => { document.body.removeChild(iframe); });
     };
 
     iframe.onload = () => {
@@ -503,6 +343,15 @@ export default function EmrInpatientRecordPage() {
               </div>
             </div>
             <div className="flex items-center gap-2">
+              <Button
+                variant={showSeal ? 'default' : 'outline'}
+                onClick={() => setShowSeal(!showSeal)}
+                className={showSeal ? 'bg-red-600 hover:bg-red-700 text-white border-red-600' : 'border-red-300 text-red-600 hover:bg-red-50'}
+                aria-label={showSeal ? '取消盖章' : '加盖院章'}
+              >
+                <Stamp className="w-4 h-4 mr-1" />
+                {showSeal ? '已盖章' : '盖章'}
+              </Button>
               <div className="w-44">
                 <SignatureSelect
                   role="doctor"
@@ -567,55 +416,46 @@ export default function EmrInpatientRecordPage() {
         </CardHeader>
       </Card>
 
-      {/* 住院病历内容（A4 分页堆叠） */}
-      <RecordPageErrorBoundary
-        fallback={
-          <div className="a4-canvas">
-            <div className="a4-paper mx-auto flex flex-col items-center justify-center" style={{ width: '794px', minHeight: '500px', padding: '40px' }}>
-              <div className="text-red-500 text-lg font-medium mb-2">加载失败</div>
-              <div className="text-slate-500 text-sm text-center mb-4">住院病历内容加载失败，请刷新页面重试或选择其他患者。</div>
-              <PatientSelect value={patient?.id} onChange={setPatient} placeholder="选择患者" />
-            </div>
-          </div>
-        }
-      >
-        {!patient ? (
-          <div className="a4-canvas">
-            <div className="a4-paper mx-auto flex flex-col items-center justify-center" style={{ width: '794px', minHeight: '500px', padding: '40px' }}>
-              <div className="text-slate-400 text-lg mb-2">暂无患者</div>
-              <div className="text-slate-400 text-sm mb-4">请先选择一位患者，然后开始书写住院病历</div>
-              <PatientSelect value={patient?.id} onChange={setPatient} placeholder="选择患者" />
-            </div>
-          </div>
-        ) : (
-          <EmrA4Container
-            pageHeader={<EmrDocumentHeader title="住院病历首页" patient={patient} />}
-          >
-        <div style={{ fontFamily: 'SimSun, 宋体, serif', fontSize: '14px', lineHeight: 1.8, color: '#1a202c' }}>
-            {isEditing ? (
-              <div className="space-y-3">
-                <div className="flex items-center gap-3 flex-wrap">
-                  <span className="text-sm text-slate-600 shrink-0 font-medium">记录日期：</span>
-                  <DateTimePicker
-                    value={recordDate}
-                    onChange={handleRecordDateChange}
-                    placeholder="选择记录日期时间"
-                    className="w-56"
-                  />
-                  <span className="text-xs text-slate-400">选择后自动同步到正文「记录日期」行</span>
+      {/* 住院病历内容 */}
+      <Card>
+        <CardHeader className="pb-2 print:hidden">
+          <CardTitle className="text-base flex items-center gap-2">
+            <FileText className="w-4 h-4 text-blue-600" />
+            住 院 病 历
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div data-print-content className={`max-w-4xl mx-auto bg-white rounded-lg p-8 print:border-0 print:shadow-none ${isEditing ? 'border border-slate-200' : 'border-2'}`} style={!isEditing ? { borderColor: '#2563eb', boxShadow: '0 4px 12px rgba(0,0,0,0.08)' } : {}}>
+            {/* 打印抬头 */}
+            <div className="hidden print:flex items-center justify-between pb-4 mb-4 border-b-2 border-slate-800">
+              <div className="flex items-center gap-3">
+                <Image src={nailongEmblem} alt="医院院徽" style={{ width: '48px', height: '48px', borderRadius: '50%', objectFit: 'cover' }} />
+                <div>
+              <div className="text-3xl font-bold text-slate-900">奶龙国第一人民医院</div>
+                   <div
+                     className="text-xs text-slate-600 mt-0.5"
+                     style={{ letterSpacing: '0.22em', textAlign: 'justify', textAlignLast: 'justify', width: 'fit-content' }}
+                   >
+                      THE FIRST PEOPLE&apos;S HOSPITAL OF NAILONG
+                   </div>
                 </div>
-              <RichTextEditor
-                value={contentHtml}
-                onChange={setContentHtml}
-                minHeight="600px"
-                showTitleBar={false}
-              />
               </div>
-            ) : (
-              <div
-                style={{ whiteSpace: 'pre-wrap', wordWrap: 'break-word', fontFamily: 'SimSun, 宋体, serif', fontSize: '14px', lineHeight: 1.8, color: '#1a202c', margin: 0 }}
-                dangerouslySetInnerHTML={{ __html: contentHtml }}
+                <div className="text-right text-xs text-slate-600">
+                  <div>姓名：{patient?.name || ''} &nbsp; 性别：{patient?.gender || ''} &nbsp; 年龄：{patient?.age || ''}岁</div>
+                  <div>{formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo })}</div>
+                </div>
+            </div>
+            <h2 className="text-2xl font-bold text-center text-slate-800 mb-6">住 院 病 历</h2>
+            {isEditing ? (
+              <Textarea
+                value={content}
+                onChange={(e) => setContent(e.target.value)}
+                className="min-h-[600px] text-sm whitespace-pre-wrap font-sans leading-relaxed"
               />
+            ) : (
+              <pre className="whitespace-pre-wrap text-sm text-slate-700 leading-relaxed font-sans">
+                {content}
+              </pre>
             )}
             <EmrSignatureBlock
               signingDoctor={signingDoctor}
@@ -625,23 +465,24 @@ export default function EmrInpatientRecordPage() {
                   : undefined
               }
               dateValue={getNowDateTimeString()}
+              showSeal={showSeal}
+              sealImgSrc={hospitalSeal}
               editable={!signingDoctor}
             />
-        </div>
-          </EmrA4Container>
-        )}
-      </RecordPageErrorBoundary>
+          </div>
+        </CardContent>
+      </Card>
 
       {/* 打印专用DOM */}
       <div id="print-content" className="hidden">
         <div className="print-page">
           {/* 医院抬头 */}
           <div className="print-header">
-            <div className="flex items-center justify-center gap-3">
-              <Image src={hospitalEmblem} alt="医院院徽" className="print-logo rounded-full object-cover" />
-              <div className="text-center">
-                 <div className="print-hospital-name">{HOSPITAL_CN_NAME}</div>
-                 <div className="print-hospital-en">{HOSPITAL_EN_NAME}</div>
+            <div className="flex items-center gap-3">
+              <Image src={nailongEmblem} alt="医院院徽" className="print-logo rounded-full object-cover" />
+              <div>
+                 <div className="print-hospital-name">奶龙国第一人民医院</div>
+                 <div className="print-hospital-en">THE FIRST PEOPLE'S HOSPITAL OF NAILONG</div>
               </div>
             </div>
             <div className="print-patient-info">
@@ -654,7 +495,9 @@ export default function EmrInpatientRecordPage() {
           <h1 className="print-title">住 院 病 历</h1>
 
           {/* 正文内容 */}
-          <div className="print-body" dangerouslySetInnerHTML={{ __html: contentHtml }} />
+          <div className="print-body">
+            <pre className="print-pre">{content}</pre>
+          </div>
 
           {/* 签名区 */}
           <div className="print-signature-block">
@@ -671,50 +514,64 @@ export default function EmrInpatientRecordPage() {
               </div>
             </div>
             <div className="print-signature-row print-seal-row">
-              <div className="print-signature-label">日　　期：</div>
+              <div className="print-signature-label">日期：</div>
               <div className="print-signature-value print-seal-date-value">{printDate}</div>
+              {showSeal && (
+                <Image
+                  src={hospitalSeal}
+                  alt="医院公章"
+                  className="print-seal-stamp"
+                />
+              )}
             </div>
           </div>
         </div>
       </div>
 
 
-      {/* 查看模式 - A4DocumentDialog 统一容器 */}
-      <A4DocumentDialog
-        open={viewMode}
-        onOpenChange={setViewMode}
-        title="住院记录首页"
-        showToolbar={true}
-        iframeA4Mode={true}
-        paperPadding="20mm"
-        printTitle="住院记录首页"
-        onPrint={handlePrint}
-        onExportImage={handleExportImage}
-        showCloseButton={true}
-        footerActions={
-          <Button
-            size="sm"
-            onClick={() => setViewMode(false)}
-            className="gap-1 h-8 text-xs"
-            style={{ backgroundColor: '#2b6cb0' }}
-          >
-            <Edit3 className="w-3.5 h-3.5" />
-            重新编辑
-          </Button>
-        }
-      >
-        <iframe
-          title="住院病历预览"
-          srcDoc={buildPrintHtml()}
-          style={{
-            width: '100%',
-            height: '1123px',
-            border: 'none',
-            background: '#fff',
-            display: 'block',
-          }}
-        />
-      </A4DocumentDialog>
+      {/* 查看模式：全屏 A4 iframe */}
+      {viewMode && (
+        <div className="fixed inset-0 z-50 bg-slate-100 flex flex-col">
+          <div className="flex items-center justify-between px-4 py-2 bg-white border-b border-slate-200 shadow-sm">
+            <div className="text-sm text-slate-600">A4 文档预览</div>
+            <div className="flex items-center gap-2">
+              <Button
+                size="sm"
+                variant="default"
+                onClick={() => setViewMode(false)}
+                style={{ backgroundColor: '#2b6cb0' }}
+              >
+                <Edit3 className="w-4 h-4 mr-1" />
+                重新编辑
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setViewMode(false)}
+                aria-label="关闭查看"
+              >
+                <X className="w-4 h-4 mr-1" />
+                关闭
+              </Button>
+            </div>
+          </div>
+          <div className="flex-1 overflow-auto flex justify-center py-6">
+            <div style={{ width: '794px', minHeight: '1123px', border: '1px solid #2563eb', boxShadow: '0 4px 12px rgba(0,0,0,0.08)', borderRadius: '2px', background: '#fff' }}>
+              <iframe
+                title="住院病历预览"
+                srcDoc={buildPrintHtml()}
+                style={{
+                  width: '100%',
+                  height: '1123px',
+                  border: 'none',
+                  background: '#fff',
+                  display: 'block',
+                }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

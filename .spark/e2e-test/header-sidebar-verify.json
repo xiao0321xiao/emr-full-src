@@ -1,6 +1,0 @@
-{"cases":[
-  {"id":1,"priority":"p0","description":"HIS登录成功并进入工作台","identity":{"mode":"auth"}},
-  {"id":2,"priority":"p0","description":"左侧导航栏院名一行显示不折行、下方有HIS系统小字、无中心院区字样","identity":{"mode":"auth"}},
-  {"id":3,"priority":"p0","description":"点击收起按钮后侧栏变窄只显示院徽、无文字；再点展开恢复","identity":{"mode":"auth"}},
-  {"id":4,"priority":"p0","description":"手术申请详情A4预览iframe中：测量中文院名宽度、英文院名宽度、院徽尺寸，记录差值","identity":{"mode":"auth"}}
-]}

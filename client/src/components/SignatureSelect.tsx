@@ -11,7 +11,6 @@ import { useDoctors } from '@client/src/hooks/useDoctors';
 import { useRoleUsers } from '@client/src/hooks/useRoleUsers';
 import type { Doctor } from '@client/src/data/doctors';
 import { getSignatureByName, hasRealSignature, type SignatureRole } from '@client/src/utils/signature-utils';
-import { Image } from '@client/src/components/ui/image';
 
 export interface SignaturePerson {
   id: string;
@@ -248,18 +247,16 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
     const url = getSignatureByName(name, r);
 
     return (
-      <span ref={ref} className="flex-shrink-0 flex items-center justify-end overflow-visible bg-transparent" style={{ width: '120px', height: '32px' }}>
+      <span ref={ref} className="flex-shrink-0 flex items-center justify-end overflow-hidden" style={{ width: '100px', height: '32px' }}>
         {url ? (
-          <Image
+          <img
             src={url}
             alt={`${name}签名`}
-            className="w-full h-full !bg-transparent"
-            placeholder="empty"
+            className="w-full h-full"
             style={{
               objectFit: 'contain',
               opacity: 0.8,
               backgroundColor: 'transparent',
-              backgroundImage: 'none',
             }}
           />
         ) : (
@@ -279,12 +276,11 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
     const url = getSignatureByName(name, role);
     if (url) {
       return (
-        <Image
+        <img
           src={url}
           alt={`${name}签名`}
-          className="w-full h-full object-contain !bg-transparent"
-          placeholder="empty"
-          style={{ backgroundColor: 'transparent', backgroundImage: 'none', opacity: 0.85 }}
+          className="w-full h-full object-contain"
+          style={{ backgroundColor: 'transparent', opacity: 0.85 }}
         />
       );
     }
@@ -315,12 +311,12 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
           ))}
         </div>
         {/* 右侧：签名图并排 */}
-        <div className="flex items-center gap-2 flex-1 justify-end flex-wrap overflow-visible">
+        <div className="flex items-center gap-2 flex-1 justify-end flex-wrap">
           {selectedNames.map((name, idx) => (
             <span
               key={name + '-s-' + idx}
-              className="inline-flex items-center justify-center flex-shrink-0 overflow-visible"
-              style={{ minWidth: '140px', maxWidth: '200px', width: 'auto', height: '40px' }}
+              className="inline-flex items-center justify-center flex-shrink-0 overflow-hidden"
+              style={{ width: '120px', height: '40px' }}
             >
               <SignatureImg name={name} />
             </span>
@@ -335,7 +331,7 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
       <span className={`text-sm text-slate-700 inline-flex items-center gap-2 ${className}`}>
         {defaultLabel}：
         <span
-          className="inline-flex items-center justify-center border-b border-slate-400 h-9 pb-0.5 overflow-visible"
+          className="inline-flex items-center justify-center border-b border-slate-400 h-9 pb-0.5 overflow-hidden"
           style={{ width: width || 120, minWidth: 120 }}
         >
           <SignatureGroup />
@@ -375,7 +371,7 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
       <span className={`text-sm text-slate-700 inline-flex items-center gap-2 cursor-pointer hover:text-blue-600 ${className}`}>
         {defaultLabel}：
         <span
-          className="inline-flex items-center justify-center border-b border-slate-400 h-9 pb-0.5 overflow-visible"
+          className="inline-flex items-center justify-center border-b border-slate-400 h-9 pb-0.5 overflow-hidden"
           style={{ width }}
         >
           <SignatureGroup />
@@ -388,66 +384,51 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
       <PopoverTrigger asChild>
         {triggerContent}
       </PopoverTrigger>
-      <PopoverContent
-        className="w-80 p-0 flex flex-col overflow-hidden"
-        align="end"
-        style={{
-          maxHeight: 'min(var(--radix-popover-content-available-height, 420px), 420px)',
-        }}
-      >
-        {/* 顶部标题区 */}
-        <div className="px-3 pt-3 pb-2 flex-shrink-0">
-          <div className="text-xs text-slate-500 font-medium">
-            选择{defaultLabel.replace('签名', '')}
-            {multiple && <span className="text-blue-500 ml-1">（可多选）</span>}
-          </div>
+      <PopoverContent className="w-72 p-3 flex flex-col" align="end" style={{ maxHeight: 'min(var(--radix-popover-content-available-height, 400px), 400px)' }}>
+        <div className="text-xs text-slate-500 mb-2 font-medium">
+          选择{defaultLabel.replace('签名', '')}
+          {multiple && <span className="text-blue-500 ml-1">（可多选）</span>}
         </div>
 
         {/* 已选医生列表 */}
         {multiple && selectedNames.length > 0 && (
-          <div className="px-3 pb-2 flex-shrink-0">
-            <div className="p-2 bg-blue-50 rounded-md border border-blue-100">
-              <div className="text-xs text-slate-500 mb-1">已选 {selectedNames.length} 位</div>
-              <div className="flex flex-wrap gap-1 max-h-16 overflow-y-auto">
-                {selectedNames.map((name, idx) => (
-                  <span
-                    key={name + idx}
-                    className="inline-flex items-center gap-1 px-2 py-0.5 bg-white border border-blue-200 rounded-full text-xs text-blue-700 flex-shrink-0"
+          <div className="mb-2 p-2 bg-blue-50 rounded-md border border-blue-100">
+            <div className="text-xs text-slate-500 mb-1">已选 {selectedNames.length} 位</div>
+            <div className="flex flex-wrap gap-1">
+              {selectedNames.map((name, idx) => (
+                <span
+                  key={name + idx}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 bg-white border border-blue-200 rounded-full text-xs text-blue-700"
+                >
+                  {name}
+                  <button
+                    type="button"
+                    onClick={(e) => handleRemove(name, e)}
+                    className="text-blue-400 hover:text-red-500"
+                    aria-label={`移除${name}`}
                   >
-                    {name}
-                    <button
-                      type="button"
-                      onClick={(e) => handleRemove(name, e)}
-                      className="text-blue-400 hover:text-red-500"
-                      aria-label={`移除${name}`}
-                    >
-                      <X size={10} />
-                    </button>
-                  </span>
-                ))}
-              </div>
+                    <X size={10} />
+                  </button>
+                </span>
+              ))}
             </div>
           </div>
         )}
 
-        {/* 搜索框（固定在列表上方） */}
-        <div className="px-3 pb-2 flex-shrink-0">
-          <div className="relative">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
-            <Input
-              placeholder="搜索姓名/科室/职称"
-              value={searchKeyword}
-              onChange={(e) => setSearchKeyword(e.target.value)}
-              className="h-8 pl-8 text-sm"
-              autoFocus
-            />
-          </div>
+        <div className="relative mb-2">
+          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
+          <Input
+            placeholder="搜索姓名/科室/职称"
+            value={searchKeyword}
+            onChange={(e) => setSearchKeyword(e.target.value)}
+            className="h-8 pl-8 text-sm"
+            autoFocus
+          />
         </div>
-
-        {/* 列表滚动区（中间可滚动部分） */}
         <div
           ref={listRef}
-          className="overflow-y-auto overflow-x-hidden space-y-0.5 flex-1 min-h-0 px-3"
+          className="overflow-y-auto overflow-x-hidden space-y-1 flex-1 min-h-0"
+          style={{ maxHeight: '240px' }}
           onScroll={handleScroll}
         >
           {filteredList.length === 0 ? (
@@ -491,9 +472,8 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
           )}
         </div>
 
-        {/* 底部按钮区（固定在底部） */}
         {multiple && (
-          <div className="px-3 pt-2 pb-3 mt-2 border-t border-slate-100 flex justify-end flex-shrink-0 bg-white">
+          <div className="mt-2 pt-2 border-t border-slate-100 flex justify-end">
             <button
               type="button"
               onClick={() => setOpen(false)}
@@ -504,7 +484,7 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
           </div>
         )}
         {showSignature && editable && !multiple && (
-          <div className="px-3 pt-2 pb-3 mt-2 border-t border-slate-100 flex-shrink-0 bg-white">
+          <div className="mt-2 pt-2 border-t border-slate-100">
             <button
               type="button"
               onClick={handleRevoke}
@@ -517,7 +497,7 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
           </div>
         )}
         {showSignature && editable && multiple && (
-          <div className="px-3 pt-2 pb-3 mt-2 border-t border-slate-100 flex justify-between flex-shrink-0 bg-white">
+          <div className="mt-2 pt-2 border-t border-slate-100 flex justify-between">
             <button
               type="button"
               onClick={handleRevoke}

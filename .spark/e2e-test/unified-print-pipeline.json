@@ -1,7 +1,0 @@
-{"cases":[
-  {"id":1,"priority":"p0","description":"打开门诊咨询页 /clinic/consult，预期页面正常渲染、住院证区域有A4纸张样式"},
-  {"id":2,"priority":"p0","description":"打开门诊咨询页 /clinic/consult，点击打印住院证按钮，预期弹出打印窗口（不报错）"},
-  {"id":3,"priority":"p0","description":"打开量表测评页 /assessment/scl-90，预期页面正常渲染且量表题目可见"},
-  {"id":4,"priority":"p1","description":"打开首页 /，预期分类页签和量表卡片正常渲染、无白屏"},
-  {"id":5,"priority":"p1","description":"打开门诊列表页 /clinic/my-records，预期页面正常渲染"}
-]}

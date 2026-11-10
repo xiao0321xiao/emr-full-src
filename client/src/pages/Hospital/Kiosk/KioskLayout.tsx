@@ -35,7 +35,7 @@ export default function KioskLayout() {
               <div className="bg-gradient-to-r from-blue-600 to-blue-700 text-white px-5 py-4">
                 <div className="flex items-center gap-2 mb-1">
                   <Building2 size={24} />
-                  <span className="text-lg font-bold">奶龙国第一人民医院</span>
+                  <span className="text-lg font-bold">人民医院</span>
                 </div>
                 <p className="text-sm text-blue-100">欢迎使用自助服务终端</p>
                 <div className="text-right mt-1">

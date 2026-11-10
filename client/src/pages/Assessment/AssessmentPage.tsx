@@ -22,43 +22,11 @@ import { QuizView } from './QuizView';
 
 type AssessmentPhase = 'info' | 'quiz' | 'submitting';
 
-const INITIAL_USER_INFO: UserInfo = {
-  userName: '',
-  gender: '',
-  age: '',
-  department: '',
-  ward: '',
-  education: '初中',
-  maritalStatus: '未婚',
-  inpatientNo: '',
-  outpatientNo: '',
-  bedNo: '',
-  diagnosis: '',
-  patientId: '',
-  isAnonymous: false,
-  autoNext: true,
-  enableReliability: true,
-};
-
 export const AssessmentPage: React.FC = () => {
   const { scaleKey } = useParams<{ scaleKey: string }>();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const clinicRecordId = searchParams.get('clinicRecordId');
-  const source = searchParams.get('source');
-  const returnDocTemplateId = searchParams.get('returnDocTemplateId');
-  const urlPatientName = searchParams.get('patientName');
-  const urlGender = searchParams.get('gender');
-  const urlAge = searchParams.get('age');
-  const urlPatientId = searchParams.get('patientId');
-  const urlDept = searchParams.get('dept');
-  const urlInpatientNo = searchParams.get('inpatientNo');
-  const urlOutpatientNo = searchParams.get('outpatientNo');
-  const urlBedNo = searchParams.get('bedNo');
-  const urlDiagnosis = searchParams.get('diagnosis');
-
-  // 是否为 EMR 来源的量表测评（带患者上下文和回填目标）
-  const isFromEmr = source === 'emr' && !!returnDocTemplateId;
 
   const scale = useMemo(() => {
     if (!scaleKey) return undefined;
@@ -91,7 +59,17 @@ export const AssessmentPage: React.FC = () => {
   }, [scaleKey]);
 
   const [phase, setPhase] = useState<AssessmentPhase>('info');
-  const [userInfo, setUserInfo] = useState<UserInfo>(INITIAL_USER_INFO);
+  const [userInfo, setUserInfo] = useState<UserInfo>({
+    userName: '',
+    gender: '',
+    age: '',
+    department: '',
+    education: '初中',
+    maritalStatus: '未婚',
+    isAnonymous: false,
+    autoNext: true,
+    enableReliability: true,
+  });
   const [answers, setAnswers] = useState<number[]>([]);
   const [answerTimestamps, setAnswerTimestamps] = useState<number[]>([]);
   const [showConfirmDialog, setShowConfirmDialog] = useState(false);
@@ -100,58 +78,7 @@ export const AssessmentPage: React.FC = () => {
   const [settingsLoading, setSettingsLoading] = useState(true);
   const [profileLoaded, setProfileLoaded] = useState(false);
   const [clinicRecordLoaded, setClinicRecordLoaded] = useState(!clinicRecordId);
-
-
-  // scaleKey 变化（切换量表）时，重置所有 state 到初始状态
-  // 避免做完一个量表再进另一个，旧答案 / 旧信息残留
-  useEffect(() => {
-    if (!scaleKey) return;
-
-    // 构建初始 userInfo：先取初始值，再应用 URL 参数（EMR 来源）
-    const baseInfo: UserInfo = { ...INITIAL_USER_INFO };
-    if (isFromEmr) {
-      if (urlPatientName) baseInfo.userName = urlPatientName;
-      if (urlGender) baseInfo.gender = urlGender;
-      if (urlAge) baseInfo.age = urlAge;
-      if (urlDept) baseInfo.department = urlDept;
-      if (urlPatientId) baseInfo.patientId = urlPatientId;
-      if (urlInpatientNo) baseInfo.inpatientNo = urlInpatientNo;
-      if (urlOutpatientNo) baseInfo.outpatientNo = urlOutpatientNo;
-      if (urlBedNo) baseInfo.bedNo = urlBedNo;
-      if (urlDiagnosis) baseInfo.diagnosis = urlDiagnosis;
-      baseInfo.isAnonymous = false;
-    }
-
-    setPhase('info');
-    setUserInfo(baseInfo);
-    setAnswers([]);
-    setAnswerTimestamps([]);
-    setShowConfirmDialog(false);
-    setSubmitError(null);
-    // 重置加载标志，让病历/用户资料重新拉取
-    setProfileLoaded(isFromEmr); // EMR 来源跳过 profile 加载
-    setClinicRecordLoaded(!clinicRecordId || isFromEmr);
-  }, [scaleKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  // 当 URL 带患者信息时（EMR 来源），优先用 URL 信息填充并设为只读
-  useEffect(() => {
-    if (!isFromEmr) return;
-    if (!urlPatientName && !urlGender && !urlAge) return;
-    setUserInfo((prev) => ({
-      ...prev,
-      userName: urlPatientName || prev.userName,
-      gender: urlGender || prev.gender,
-      age: urlAge || prev.age,
-      department: urlDept || prev.department,
-      inpatientNo: urlInpatientNo || prev.inpatientNo,
-      outpatientNo: urlOutpatientNo || prev.outpatientNo,
-      bedNo: urlBedNo || prev.bedNo,
-      diagnosis: urlDiagnosis || prev.diagnosis,
-      patientId: urlPatientId || prev.patientId,
-      isAnonymous: false,
-    }));
-    setProfileLoaded(true);
-    setClinicRecordLoaded(true);
-  }, [isFromEmr, urlPatientName, urlGender, urlAge, urlDept, urlInpatientNo, urlOutpatientNo, urlBedNo, urlDiagnosis, urlPatientId]);
+  const [infoReadOnly, setInfoReadOnly] = useState(false);
   const userInfoRef = useRef(userInfo);
   useEffect(() => {
     userInfoRef.current = userInfo;
@@ -163,28 +90,21 @@ export const AssessmentPage: React.FC = () => {
       setClinicRecordLoaded(true);
       return;
     }
-    // EMR 来源已通过 URL 填充，不再请求病历
-    if (isFromEmr) {
-      setClinicRecordLoaded(true);
-      return;
-    }
 
     let cancelled = false;
     getClinicRecord(clinicRecordId)
       .then((record) => {
         if (cancelled) return;
         if (record) {
-          const firstDiagnosis = record.diagnoses?.[0]?.name ?? '';
           setUserInfo((prev) => ({
             ...prev,
             userName: record.patientName || prev.userName,
             gender: record.gender || prev.gender,
             age: record.age || prev.age,
             department: record.department || prev.department,
-            diagnosis: firstDiagnosis || prev.diagnosis,
-            patientId: record.patientKey || prev.patientId,
             isAnonymous: false,
           }));
+          setInfoReadOnly(true);
         }
       })
       .catch((err: unknown) => {
@@ -199,7 +119,7 @@ export const AssessmentPage: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [clinicRecordId, isFromEmr]);
+  }, [clinicRecordId]);
 
   // 加载用户资料（登录用户自动填充）— 病历信息已填充时跳过姓名性别年龄
   useEffect(() => {
@@ -216,15 +136,22 @@ export const AssessmentPage: React.FC = () => {
     getUserProfile()
       .then((profile) => {
         if (cancelled) return;
-        setUserInfo((prev) => ({
-          ...prev,
-          userName: prev.userName || profile.realName || profile.username,
-          gender: prev.gender || profile.gender || '',
-          age: prev.age || profile.age || '',
-          education: prev.education || '',
-          maritalStatus: prev.maritalStatus || '',
-          isAnonymous: false,
-        }));
+        setUserInfo((prev) => {
+          // 病历模式下，不覆盖病历数据
+          if (infoReadOnly) {
+            return { ...prev };
+          }
+          // 登录用户自动填充个人资料中的信息（已有值的不覆盖）
+          return {
+            ...prev,
+            userName: prev.userName || profile.realName || profile.username,
+            gender: prev.gender || profile.gender || '',
+            age: prev.age || profile.age || '',
+            education: prev.education || '',
+            maritalStatus: prev.maritalStatus || '',
+            isAnonymous: false,
+          };
+        });
       })
       .catch((err: unknown) => {
         if (cancelled) return;
@@ -238,7 +165,7 @@ export const AssessmentPage: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [clinicRecordLoaded]);
+  }, [clinicRecordLoaded, infoReadOnly]);
 
   // 加载全局设置
   useEffect(() => {
@@ -322,39 +249,23 @@ export const AssessmentPage: React.FC = () => {
             education: currentUserInfo.education,
             maritalStatus: currentUserInfo.maritalStatus,
             isAnonymous: currentUserInfo.isAnonymous,
-            patientId: currentUserInfo.patientId || undefined,
-            inpatientNo: currentUserInfo.inpatientNo || undefined,
-            outpatientNo: currentUserInfo.outpatientNo || undefined,
-            department: currentUserInfo.department || undefined,
-            bedNo: currentUserInfo.bedNo || undefined,
-            diagnosis: currentUserInfo.diagnosis || undefined,
             answers: finalAnswers,
             totalScore: scoringResult.totalScore,
             factorScores: scoringResult.factorScores,
             resultLevel: scoringResult.resultLevel,
             resultDiagnosis: scoringResult.resultDiagnosis,
             resultSuggestion: scoringResult.resultSuggestion,
-            symptomDescription: scoringResult.symptomDescription,
-            reliability,
-            durationMs,
-            ...(clinicRecordId ? { clinicRecordId } : {}),
+             symptomDescription: scoringResult.symptomDescription,
+             reliability,
+             durationMs,
+             ...(clinicRecordId ? { clinicRecordId } : {}),
            },
-          userToken ?? undefined,
-        );
+           userToken ?? undefined,
+         );
 
-        // 跳转到报告页，保留回填参数
-        const reportParams = new URLSearchParams();
-        if (clinicRecordId) reportParams.set('clinicRecordId', clinicRecordId);
-        if (isFromEmr) {
-          reportParams.set('source', 'emr');
-          reportParams.set('returnDocTemplateId', returnDocTemplateId || '');
-          if (urlPatientId) reportParams.set('patientId', urlPatientId);
-          if (urlPatientName) reportParams.set('patientName', urlPatientName);
-          if (urlGender) reportParams.set('gender', urlGender);
-          if (urlAge) reportParams.set('age', urlAge);
-        }
-        const reportUrl = reportParams.toString()
-          ? `/report/${response.id}?${reportParams.toString()}`
+        // 跳转到报告页
+        const reportUrl = clinicRecordId
+          ? `/report/${response.id}?clinicRecordId=${encodeURIComponent(clinicRecordId)}`
           : `/report/${response.id}`;
         navigate(reportUrl);
       } catch (error) {
@@ -363,7 +274,7 @@ export const AssessmentPage: React.FC = () => {
         setPhase('quiz');
       }
     },
-    [scale, navigate, clinicRecordId, isFromEmr, returnDocTemplateId, urlPatientId, urlPatientName, urlGender, urlAge, urlInpatientNo, urlOutpatientNo, urlBedNo, urlDiagnosis],
+     [scale, navigate, clinicRecordId],
   );
 
   const handleBackHome = useCallback(() => {
@@ -417,16 +328,6 @@ export const AssessmentPage: React.FC = () => {
 
   return (
     <div className="mx-auto max-w-[960px] px-4 py-6 sm:py-8">
-      {/* EMR 来源：顶部患者信息条 */}
-      {isFromEmr && urlPatientName && (
-        <div className="mb-4 rounded-lg bg-slate-50 border border-slate-200 px-4 py-2.5 flex items-center gap-4 text-sm text-slate-500">
-          <span className="font-medium text-slate-700">{urlPatientName}</span>
-          {urlGender && <span>{urlGender}</span>}
-          {urlAge && <span>{urlAge}岁</span>}
-          {urlDept && <span className="ml-auto text-xs text-slate-400">{urlDept}</span>}
-        </div>
-      )}
-
       {phase === 'info' && (
         <InfoForm
           scale={scale}
@@ -434,6 +335,7 @@ export const AssessmentPage: React.FC = () => {
           onStart={handleStart}
           onBack={handleBackHome}
           settings={settings ?? undefined}
+          readOnly={infoReadOnly}
         />
       )}
 

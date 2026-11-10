@@ -8,7 +8,6 @@ import {
   AlertCircle,
   CheckCircle2,
   Clock,
-  Plus,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -30,16 +29,7 @@ import {
   TableHead,
   TableCell,
 } from '@client/src/components/ui/table';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from '@client/src/components/ui/dialog';
 import { toast } from 'sonner';
-import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
-import type { Patient } from '@client/src/data/patients';
 
 type BedStatus = '空床' | '占床' | '入院中' | '出院待结算' | '维修中';
 
@@ -59,15 +49,15 @@ interface BedRecord {
 }
 
 const mockBeds: BedRecord[] = [
-  { id: '1', bedNo: '001床', department: '内科', ward: '内科一病区', patientName: null, patientAge: null, patientGender: null, diagnosis: null, admissionDate: null, status: '空床', bedType: '普通床', nurse: '张护士' },
+  { id: '1', bedNo: '001床', department: '内科', ward: '内科一病区', patientName: '张三', patientAge: 45, patientGender: '男', diagnosis: '冠心病', admissionDate: '2026-11-01', status: '占床', bedType: '普通床', nurse: '张护士' },
   { id: '2', bedNo: '002床', department: '内科', ward: '内科一病区', patientName: null, patientAge: null, patientGender: null, diagnosis: null, admissionDate: null, status: '空床', bedType: '普通床', nurse: '李护士' },
-  { id: '3', bedNo: '003床', department: '内科', ward: '内科一病区', patientName: null, patientAge: null, patientGender: null, diagnosis: null, admissionDate: null, status: '空床', bedType: '监护床', nurse: '王护士' },
-  { id: '4', bedNo: '004床', department: '外科', ward: '外科一病区', patientName: null, patientAge: null, patientGender: null, diagnosis: null, admissionDate: null, status: '空床', bedType: '普通床', nurse: '赵护士' },
+  { id: '3', bedNo: '003床', department: '内科', ward: '内科一病区', patientName: '王五', patientAge: 58, patientGender: '男', diagnosis: '高血压', admissionDate: '2026-10-28', status: '占床', bedType: '监护床', nurse: '王护士' },
+  { id: '4', bedNo: '004床', department: '外科', ward: '外科一病区', patientName: '李四', patientAge: 32, patientGender: '女', diagnosis: '急性阑尾炎术后', admissionDate: '2026-11-02', status: '占床', bedType: '普通床', nurse: '赵护士' },
   { id: '5', bedNo: '005床', department: '外科', ward: '外科一病区', patientName: null, patientAge: null, patientGender: null, diagnosis: null, admissionDate: null, status: '出院待结算', bedType: '普通床', nurse: '钱护士' },
   { id: '6', bedNo: '006床', department: '外科', ward: '外科二病区', patientName: null, patientAge: null, patientGender: null, diagnosis: null, admissionDate: null, status: '维修中', bedType: '普通床', nurse: null },
-  { id: '7', bedNo: '007床', department: '儿科', ward: '儿科病区', patientName: null, patientAge: null, patientGender: null, diagnosis: null, admissionDate: null, status: '空床', bedType: '普通床', nurse: '孙护士' },
-  { id: '8', bedNo: 'ICU-01', department: 'ICU', ward: '重症监护室', patientName: null, patientAge: null, patientGender: null, diagnosis: null, admissionDate: null, status: '空床', bedType: 'ICU床', nurse: '吴护士' },
-  { id: '9', bedNo: '010床', department: '妇产科', ward: '产科病区', patientName: null, patientAge: null, patientGender: null, diagnosis: null, admissionDate: null, status: '空床', bedType: '普通床', nurse: '冯护士' },
+  { id: '7', bedNo: '007床', department: '儿科', ward: '儿科病区', patientName: '小明', patientAge: 6, patientGender: '男', diagnosis: '支气管肺炎', admissionDate: '2026-11-03', status: '占床', bedType: '普通床', nurse: '孙护士' },
+  { id: '8', bedNo: 'ICU-01', department: 'ICU', ward: '重症监护室', patientName: '周八', patientAge: 72, patientGender: '男', diagnosis: '多器官功能衰竭', admissionDate: '2026-10-30', status: '占床', bedType: 'ICU床', nurse: '吴护士' },
+  { id: '9', bedNo: '010床', department: '妇产科', ward: '产科病区', patientName: '郑九', patientAge: 28, patientGender: '女', diagnosis: '待产', admissionDate: '2026-11-04', status: '入院中', bedType: '普通床', nurse: '冯护士' },
   { id: '10', bedNo: '011床', department: '妇产科', ward: '产科病区', patientName: null, patientAge: null, patientGender: null, diagnosis: null, admissionDate: null, status: '空床', bedType: '普通床', nurse: '陈护士' },
 ];
 
@@ -105,66 +95,11 @@ export default function BedManagementPage() {
   const occupancyRate = totalBeds > 0 ? Math.round((occupiedBeds / totalBeds) * 100) : 0;
 
   const handleBedAssign = (bedId: string) => {
-    setAssignBedId(bedId);
-    setAssignPatientId('');
-    setAssignPatient(null);
-    setAssignDiagnosis('');
-    setAssignDialogOpen(true);
-  };
-
-  const handleAssignPatientSelect = (p: Patient) => {
-    setAssignPatientId(p.id);
-    setAssignPatient(p);
-    if (p.diagnosis) setAssignDiagnosis(p.diagnosis);
-  };
-
-  const handleAssignSubmit = () => {
-    if (!assignPatientId) {
-      toast.error('请选择患者');
-      return;
-    }
-    // 更新床位数据（mock 方式）
-    const bed = mockBeds.find((b) => b.id === assignBedId);
-    if (bed && assignPatient) {
-      bed.patientName = assignPatient.name;
-      bed.patientAge = Number(assignPatient.age) || null;
-      bed.patientGender = assignPatient.gender || null;
-      bed.diagnosis = assignDiagnosis || assignPatient.diagnosis || null;
-      bed.admissionDate = new Date().toISOString().slice(0, 10);
-      bed.status = '占床';
-    }
-    toast.success('床位分配成功');
-    setAssignDialogOpen(false);
+    toast.success('跳转至床位分配');
   };
 
   const handleBedRelease = (bedId: string) => {
     toast.success('跳转至床位释放');
-  };
-
-  const [addBedOpen, setAddBedOpen] = useState(false);
-  const [newBedWard, setNewBedWard] = useState('');
-  const [newBedRoom, setNewBedRoom] = useState('');
-  const [newBedNo, setNewBedNo] = useState('');
-  const [newBedType, setNewBedType] = useState('普通床');
-
-  // 分配床位弹窗
-  const [assignDialogOpen, setAssignDialogOpen] = useState(false);
-  const [assignBedId, setAssignBedId] = useState('');
-  const [assignPatientId, setAssignPatientId] = useState('');
-  const [assignPatient, setAssignPatient] = useState<Patient | null>(null);
-  const [assignDiagnosis, setAssignDiagnosis] = useState('');
-
-  const handleAddBed = () => {
-    if (!newBedWard || !newBedNo) {
-      toast.error('请填写病区和床号');
-      return;
-    }
-    toast.success('床位已添加');
-    setAddBedOpen(false);
-    setNewBedWard('');
-    setNewBedRoom('');
-    setNewBedNo('');
-    setNewBedType('普通床');
   };
 
   return (
@@ -180,10 +115,7 @@ export default function BedManagementPage() {
           <Button variant="outline">
             导出床位表
           </Button>
-          <Button onClick={() => setAddBedOpen(true)}>
-            <Plus className="w-4 h-4 mr-1" />
-            新增床位
-          </Button>
+          <Button>新增床位</Button>
         </div>
       </div>
 
@@ -400,114 +332,6 @@ export default function BedManagementPage() {
           </div>
         </CardContent>
       </Card>
-
-      {/* 分配床位弹窗 */}
-      <Dialog open={assignDialogOpen} onOpenChange={setAssignDialogOpen}>
-        <DialogContent className="sm:max-w-[520px]">
-          <DialogHeader>
-            <DialogTitle>分配床位</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4 py-2">
-            <div className="space-y-1.5">
-              <Label className="text-xs">床位</Label>
-              <div className="h-10 px-3 flex items-center text-sm bg-slate-50 border border-slate-200 rounded-md font-medium">
-                {mockBeds.find((b) => b.id === assignBedId)?.bedNo || '-'}
-                <span className="text-slate-400 font-normal ml-2">
-                  {mockBeds.find((b) => b.id === assignBedId)?.ward || ''}
-                </span>
-              </div>
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-xs">选择患者 <span className="text-red-500">*</span></Label>
-              <PatientSelect
-                patientType="all"
-                value={assignPatientId}
-                onChange={handleAssignPatientSelect}
-                placeholder="搜索患者姓名/住院号/门诊号"
-              />
-            </div>
-            {assignPatient && (
-              <div className="p-3 bg-blue-50/50 border border-blue-100 rounded-lg">
-                <div className="text-sm font-medium text-slate-800">{assignPatient.name}</div>
-                <div className="text-xs text-slate-500 mt-1">
-                  {assignPatient.gender} · {assignPatient.age}岁 · {assignPatient.department || '-'}
-                </div>
-              </div>
-            )}
-            <div className="space-y-1.5">
-              <Label className="text-xs">入院诊断</Label>
-              <Input
-                value={assignDiagnosis}
-                onChange={(e) => setAssignDiagnosis(e.target.value)}
-                placeholder="请输入入院诊断"
-              />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setAssignDialogOpen(false)}>取消</Button>
-            <Button onClick={handleAssignSubmit}>确认分配</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={addBedOpen} onOpenChange={setAddBedOpen}>
-        <DialogContent className="sm:max-w-[480px]">
-          <DialogHeader>
-            <DialogTitle>新增床位</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4 py-2">
-            <div className="space-y-1.5">
-              <Label className="text-xs">病区 <span className="text-red-500">*</span></Label>
-              <Select value={newBedWard} onValueChange={setNewBedWard}>
-                <SelectTrigger>
-                  <SelectValue placeholder="请选择病区" />
-                </SelectTrigger>
-                <SelectContent>
-                  {wards.filter((w) => w !== '全部').map((w) => (
-                    <SelectItem key={w} value={w}>{w}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label className="text-xs">房间号</Label>
-                <Input
-                  value={newBedRoom}
-                  onChange={(e) => setNewBedRoom(e.target.value)}
-                  placeholder="如 301"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-xs">床号 <span className="text-red-500">*</span></Label>
-                <Input
-                  value={newBedNo}
-                  onChange={(e) => setNewBedNo(e.target.value)}
-                  placeholder="如 015床"
-                />
-              </div>
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-xs">床位类型</Label>
-              <Select value={newBedType} onValueChange={setNewBedType}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="普通床">普通床</SelectItem>
-                  <SelectItem value="ICU床">ICU床</SelectItem>
-                  <SelectItem value="隔离床">隔离床</SelectItem>
-                  <SelectItem value="监护床">监护床</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setAddBedOpen(false)}>取消</Button>
-            <Button onClick={handleAddBed}>确认添加</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }

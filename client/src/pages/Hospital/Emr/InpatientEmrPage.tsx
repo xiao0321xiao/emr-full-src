@@ -25,7 +25,7 @@ import { Input } from '@client/src/components/ui/input';
 import { Badge } from '@client/src/components/ui/badge';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { DoctorSignature } from '@client/src/components/DoctorSignature';
-import { EmrA4Container, EmrDocumentHeader } from './components/EmrDocumentHeader';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@client/src/components/ui/tabs';
 import {
   Table,
@@ -36,10 +36,9 @@ import {
   TableCell,
 } from '@client/src/components/ui/table';
 import { showConfirm } from '@lark-apaas/client-toolkit';
-import { type Patient } from '@client/src/data/patients';
-import { isMockPatient } from '@client/src/utils/patient-sanitize';
+import { Image } from '@client/src/components/ui/image';
+import { SAMPLE_PATIENTS, type Patient } from '@client/src/data/patients';
 import { useEmrPatientSafe } from './EmrPatientContext';
-import { readAdmissionNote, writeAdmissionNote, htmlToPlainText } from './utils/emr-storage';
 
 interface InpatientRecord {
   id: string;
@@ -84,19 +83,24 @@ function patientToInpatientRecord(p: Patient): InpatientRecord {
 }
 
 function buildInitialInpatients(): InpatientRecord[] {
-  // 从 localStorage 加载 HIS 在院患者，并过滤掉 mock 数据
+  // 优先从 localStorage 加载 HIS 在院患者，兜底用 SAMPLE_PATIENTS
   try {
     const raw = localStorage.getItem('his_inpatient_list');
     if (raw) {
       const list = JSON.parse(raw);
       if (Array.isArray(list) && list.length > 0) {
-        return list
-          .filter((p: Patient) => !isMockPatient(p as unknown as Record<string, unknown>))
-          .map((p: Patient) => patientToInpatientRecord(p));
+        return list.map((p: Patient) => patientToInpatientRecord(p));
       }
     }
   } catch {
     // ignore
+  }
+  // 兜底：从 SAMPLE_PATIENTS 中筛选住院患者
+  const inpatients = SAMPLE_PATIENTS.filter(
+    (p) => p.patientType === '住院' || p.inpatientNo,
+  );
+  if (inpatients.length > 0) {
+    return inpatients.map(patientToInpatientRecord);
   }
   return [];
 }
@@ -123,27 +127,33 @@ export default function InpatientEmrPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [, setEmrPatient] = useEmrPatientSafe();
 
-  // 初始加载：仅当 URL 有 patientId 时选中对应患者，不自动默认选中第一个
+  // 初始加载：URL 有 patientId 则选中对应患者，否则默认选中第一个
   useEffect(() => {
     if (inpatients.length === 0) return;
     if (selectedId) return; // 已有选中项不覆盖
 
     const urlPatientId = searchParams.get('patientId');
-    if (!urlPatientId) return;
+    let targetId = '';
 
-    const found = inpatients.find(
-      (p) => p.id === urlPatientId || p.patientId === urlPatientId,
-    );
-    if (found) {
-      setSelectedId(found.id);
+    if (urlPatientId) {
+      const found = inpatients.find(
+        (p) => p.id === urlPatientId || p.patientId === urlPatientId,
+      );
+      if (found) {
+        targetId = found.id;
+      }
+    }
+
+    if (!targetId) {
+      targetId = inpatients[0].id;
+    }
+
+    if (targetId) {
+      setSelectedId(targetId);
       // 同步加载入院记录内容
       try {
-      const saved = readAdmissionNote(found.id);
-        if (saved) {
-          setAdmissionNote(htmlToPlainText(saved.content) || MOCK_ADMISSION_NOTE);
-        } else {
-          setAdmissionNote(MOCK_ADMISSION_NOTE);
-        }
+        const saved = localStorage.getItem(`emr_admission_note_${targetId}`);
+        setAdmissionNote(saved || MOCK_ADMISSION_NOTE);
       } catch {
         setAdmissionNote(MOCK_ADMISSION_NOTE);
       }
@@ -188,12 +198,8 @@ export default function InpatientEmrPage() {
     if (found && found.id !== selectedId) {
       setSelectedId(found.id);
       try {
-      const saved = readAdmissionNote(found.id);
-        if (saved) {
-          setAdmissionNote(htmlToPlainText(saved.content) || MOCK_ADMISSION_NOTE);
-        } else {
-          setAdmissionNote(MOCK_ADMISSION_NOTE);
-        }
+        const saved = localStorage.getItem(`emr_admission_note_${found.id}`);
+        setAdmissionNote(saved || MOCK_ADMISSION_NOTE);
       } catch {
         setAdmissionNote(MOCK_ADMISSION_NOTE);
       }
@@ -228,28 +234,6 @@ export default function InpatientEmrPage() {
 
   const selectedPatient = inpatients.find((p) => p.id === selectedId);
 
-  // 构造 Patient 对象传给 EmrDocumentHeader
-  const headerPatient: Patient | null = selectedPatient
-    ? {
-        id: selectedPatient.id,
-        patientNo: selectedPatient.patientId,
-        inpatientNo: selectedPatient.patientId,
-        name: selectedPatient.name,
-        gender: selectedPatient.gender,
-        age: selectedPatient.age,
-        phone: '',
-        idCard: '',
-        address: '',
-        department: selectedPatient.dept,
-        ward: selectedPatient.ward,
-        bedNo: selectedPatient.bedNo,
-        patientType: '住院',
-        admissionDate: selectedPatient.admitDate,
-        diagnosis: selectedPatient.diagnosis,
-        status: selectedPatient.status,
-      }
-    : null;
-
   const getStatusBadge = (status: string) => {
     switch (status) {
       case 'active':
@@ -266,10 +250,7 @@ export default function InpatientEmrPage() {
   };
 
   const handleSubmitReview = () => {
-    if (!selectedId || !selectedPatient) {
-      toast.error('请先选择患者');
-      return;
-    }
+    if (!selectedId) return;
     setInpatients((prev) =>
       prev.map((p) =>
         p.id === selectedId && (p.status === 'draft' || p.status === 'active')
@@ -281,10 +262,6 @@ export default function InpatientEmrPage() {
   };
 
   const handleSave = () => {
-    if (!selectedId || !selectedPatient) {
-      toast.error('请先选择患者');
-      return;
-    }
     toast.success('病历已保存');
   };
 
@@ -318,12 +295,8 @@ export default function InpatientEmrPage() {
                   setSearchParams({ patientId: patient.id }, { replace: true });
                   // 从 localStorage 加载入院记录
                   try {
-      const saved = readAdmissionNote(patient.id);
-                    if (saved) {
-                      setAdmissionNote(htmlToPlainText(saved.content) || MOCK_ADMISSION_NOTE);
-                    } else {
-                      setAdmissionNote(MOCK_ADMISSION_NOTE);
-                    }
+                    const saved = localStorage.getItem(`emr_admission_note_${patient.id}`);
+                    setAdmissionNote(saved || MOCK_ADMISSION_NOTE);
                   } catch {
                     setAdmissionNote(MOCK_ADMISSION_NOTE);
                   }
@@ -345,7 +318,7 @@ export default function InpatientEmrPage() {
                 <div className="text-xs text-slate-500 ml-9">
                   {patient.gender} · {patient.age}岁 · {patient.dept}
                 </div>
-                <div className="text-xs text-slate-400 ml-9 mt-1 line-clamp-2 leading-snug">
+                <div className="text-xs text-slate-400 ml-9 mt-1 truncate">
                   {patient.diagnosis}
                 </div>
               </div>
@@ -420,11 +393,33 @@ export default function InpatientEmrPage() {
             </div>
 
             {/* 内容区 */}
-            <CardContent className="flex-1 overflow-y-auto p-0" data-print-content>
+            <CardContent className="flex-1 overflow-y-auto p-4" data-print-content>
+              {/* 打印抬头 */}
+              <div className="hidden print:flex items-center justify-between pb-4 mb-4 border-b-2 border-slate-800">
+                <div className="flex items-center gap-3">
+                  <Image src={nailongEmblem} alt="医院院徽" style={{ width: '48px', height: '48px', borderRadius: '50%', objectFit: 'cover' }} />
+                  <div>
+                    <div className="text-3xl font-bold text-slate-900">奶龙国第一人民医院</div>
+                    <div
+                      className="text-xs text-slate-600 mt-0.5"
+                      style={{ letterSpacing: '0.22em', textAlign: 'justify', textAlignLast: 'justify', width: 'fit-content' }}
+                    >
+                       THE FIRST PEOPLE&apos;S HOSPITAL OF NAILONG
+                    </div>
+                  </div>
+                </div>
+                {selectedPatient && (
+                  <div className="text-right text-xs text-slate-600">
+                    <div>姓名：{selectedPatient.name} &nbsp; 性别：{selectedPatient.gender} &nbsp; 年龄：{selectedPatient.age}岁</div>
+                    <div>科室：{selectedPatient.dept} &nbsp; 病区：{selectedPatient.ward} &nbsp; 床号：{selectedPatient.bedNo}</div>
+                    <div>{getPatientNoLabel(selectedPatient.patientId)}：{selectedPatient.patientId} &nbsp; 入院日期：{selectedPatient.admitDate}</div>
+                  </div>
+                )}
+              </div>
               {activeTab === 'admission' && (
-                <EmrA4Container
-                  pageHeader={<EmrDocumentHeader title="入 院 记 录" patient={headerPatient} />}
-                >
+                <div className="max-w-4xl mx-auto">
+                  <div className="bg-white rounded-lg border border-slate-200 p-6">
+                    <h2 className="text-lg font-bold text-center text-slate-800 mb-4">入 院 记 录</h2>
                     <div className="flex justify-end mb-3">
                       {isAdmissionEditing ? (
                         <div className="flex gap-2">
@@ -434,12 +429,8 @@ export default function InpatientEmrPage() {
                             onClick={() => {
                               setIsAdmissionEditing(false);
                               try {
-                                  const saved = readAdmissionNote(selectedPatient.id);
-                                if (saved) {
-                                  setAdmissionNote(htmlToPlainText(saved.content) || MOCK_ADMISSION_NOTE);
-                                } else {
-                                  setAdmissionNote(MOCK_ADMISSION_NOTE);
-                                }
+                                const saved = localStorage.getItem(`emr_admission_note_${selectedPatient.id}`);
+                                setAdmissionNote(saved || MOCK_ADMISSION_NOTE);
                               } catch {
                                 setAdmissionNote(MOCK_ADMISSION_NOTE);
                               }
@@ -452,11 +443,10 @@ export default function InpatientEmrPage() {
                             className="bg-[#2b6cb0] hover:bg-[#2c5282]"
                             onClick={() => {
                               try {
-                                writeAdmissionNote(selectedPatient.id, {
-                                  content: admissionNote,
-                                  signingDoctor: admissionSigned ? '乐可' : '',
-                                  status: 'draft',
-                                });
+                                localStorage.setItem(
+                                  `emr_admission_note_${selectedPatient.id}`,
+                                  admissionNote,
+                                );
                                 toast.success('入院记录已保存');
                                 setIsAdmissionEditing(false);
                               } catch {
@@ -516,6 +506,7 @@ export default function InpatientEmrPage() {
                         <div className="text-sm text-slate-600 mt-2">{new Date().toLocaleDateString('zh-CN')}</div>
                       </div>
                     </div>
+                  </div>
                   <div className="flex justify-end gap-2 mt-4 print:hidden flex-wrap">
                     <Button variant="outline" size="sm">
                       <FileCheck className="w-4 h-4 mr-1" />
@@ -535,7 +526,7 @@ export default function InpatientEmrPage() {
                       提交审核
                     </Button>
                   </div>
-                </EmrA4Container>
+                </div>
               )}
 
               {activeTab === 'progress' && (
@@ -563,18 +554,7 @@ export default function InpatientEmrPage() {
                         <FileText className="w-4 h-4 mr-1" />
                         查看完整病程记录
                       </Button>
-                      <Button
-                        size="sm"
-                        onClick={() => {
-                          if (!selectedPatient) {
-                            toast.info('请先选择患者');
-                            navigate('/hospital/emr/inpatient');
-                            return;
-                          }
-                          // 日常病程记录模板 id = 17
-                          navigate('/hospital/emr/inpatient-docs/17/new');
-                        }}
-                      >
+                      <Button size="sm">
                         <Plus className="w-4 h-4 mr-1" />
                         新增病程
                       </Button>
@@ -611,9 +591,9 @@ export default function InpatientEmrPage() {
               )}
 
               {activeTab === 'operation' && (
-                <EmrA4Container
-                  pageHeader={<EmrDocumentHeader title="手 术 记 录" patient={headerPatient} />}
-                >
+                <div className="max-w-4xl mx-auto">
+                  <div className="bg-white rounded-lg border border-slate-200 p-6">
+                    <h2 className="text-lg font-bold text-center text-slate-800 mb-4">手 术 记 录</h2>
                     <pre className="whitespace-pre-wrap text-sm text-slate-700 leading-relaxed font-sans">
                       {MOCK_OPERATION_NOTE}
                     </pre>
@@ -643,6 +623,7 @@ export default function InpatientEmrPage() {
                         <div className="text-sm text-slate-600 mt-2">{new Date().toLocaleDateString('zh-CN')}</div>
                       </div>
                     </div>
+                  </div>
                   <div className="flex justify-end gap-2 mt-4 print:hidden flex-wrap">
                     <Button variant="outline" size="sm">打印记录</Button>
                     <Button variant="default" size="sm">
@@ -650,17 +631,17 @@ export default function InpatientEmrPage() {
                       编辑
                     </Button>
                   </div>
-                </EmrA4Container>
+                </div>
               )}
 
               {activeTab === 'discharge' && (
-                <EmrA4Container
-                  pageHeader={<EmrDocumentHeader title="出 院 小 结" patient={headerPatient} />}
-                >
+                <div className="max-w-4xl mx-auto">
                   <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 mb-4 flex flex-col sm:flex-row items-start sm:items-center gap-2">
                     <AlertCircle className="w-5 h-5 text-amber-600 flex-shrink-0" />
                     <span className="text-sm text-amber-700">患者出院日期未定，请及时完成出院小结</span>
                   </div>
+                  <div className="bg-white rounded-lg border border-slate-200 p-6">
+                    <h2 className="text-lg font-bold text-center text-slate-800 mb-4">出 院 小 结</h2>
                     <pre className="whitespace-pre-wrap text-sm text-slate-700 leading-relaxed font-sans">
                       {MOCK_DISCHARGE_SUMMARY}
                     </pre>
@@ -690,6 +671,7 @@ export default function InpatientEmrPage() {
                         <div className="text-sm text-slate-600 mt-2">{new Date().toLocaleDateString('zh-CN')}</div>
                       </div>
                     </div>
+                  </div>
                   <div className="flex justify-end gap-2 mt-4 print:hidden flex-wrap">
                     <Button variant="outline" size="sm">预览打印</Button>
                     <Button variant="default" size="sm">
@@ -697,13 +679,13 @@ export default function InpatientEmrPage() {
                       审核签发
                     </Button>
                   </div>
-                </EmrA4Container>
+                </div>
               )}
             </CardContent>
           </>
         ) : (
           <div className="flex-1 flex items-center justify-center text-slate-400">
-            <p>未选择患者</p>
+            <p>请选择患者</p>
           </div>
         )}
       </Card>
@@ -722,7 +704,7 @@ export default function InpatientEmrPage() {
           body { overflow: visible !important; }
           .overflow-hidden, .card { overflow: visible !important; }
           * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-          @page { margin: 0; size: A4 portrait; }
+          @page { margin: 10mm; size: A4 portrait; }
           section { break-inside: avoid; page-break-inside: auto; }
         }
       `}</style>

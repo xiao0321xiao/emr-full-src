@@ -1,41 +1,26 @@
-import { SignatureBlock } from '@client/src/components/signature-block/SignatureBlock';
-import { formatSignatureDateTime } from '@client/src/components/signature-block/SignatureBlock';
-import { useState, useCallback, useRef, useEffect } from 'react';
 import { Image } from '@client/src/components/ui/image';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
-import '@client/src/components/a4-stacking.css';
-import { getPatientNoLabel } from '@client/src/utils/patient-info';
-import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
-import { HOSPITAL_CN_NAME, HOSPITAL_EN_NAME } from '@client/src/utils/hospital-constants';
-import { PagedA4Container } from '@client/src/components/PagedA4Container';
+import { deriveWardFromDept, getPatientNoLabel } from '@client/src/utils/patient-info';
 import type { Patient } from '@client/src/data/patients';
-// 打印用工具（buildPrintHeaderHtml / PRINT_HEADER_CSS）保留在 print-header.ts 中，
-// 各页面自行 import 用于打印/导出 PDF，EmrDocumentHeader 屏幕渲染不再使用。
 
-const DEFAULT_HOSPITAL_NAME = HOSPITAL_CN_NAME;
-const DEFAULT_HOSPITAL_EN = HOSPITAL_EN_NAME;
+const DEFAULT_HOSPITAL_NAME = '奶龙国第一人民医院';
+const DEFAULT_HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
 
 export function formatDateTime(dateStr: string | undefined | null): string {
   if (!dateStr) return '—';
   const d = new Date(dateStr);
   if (isNaN(d.getTime())) return dateStr;
   const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
-}
-
-export function formatDateTimeMinute(dateStr: string | undefined | null): string {
-  if (!dateStr) return '—';
-  const d = new Date(dateStr);
-  if (isNaN(d.getTime())) return dateStr;
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 }
 
 export function formatDate(dateStr: string | undefined | null): string {
   if (!dateStr) return '';
   const d = new Date(dateStr);
   if (isNaN(d.getTime())) return dateStr;
-  return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
 export function getTodayDateString(): string {
@@ -50,12 +35,6 @@ export function getNowDateTimeString(): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 }
 
-export function getNowDateTimeMinuteString(): string {
-  const d = new Date();
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
 interface EmrDocumentHeaderProps {
   title: string;
   patient: Patient | null;
@@ -63,8 +42,6 @@ interface EmrDocumentHeaderProps {
   extraRightInfo?: string;
   admissionDateLabel?: string;
   admissionDateValue?: string;
-  titleEn?: string;
-  centered?: boolean;
 }
 
 export function EmrDocumentHeader({
@@ -74,8 +51,6 @@ export function EmrDocumentHeader({
   extraRightInfo = '',
   admissionDateLabel = '入院日期',
   admissionDateValue,
-  titleEn: titleEnProp = '',
-  centered = false,
 }: EmrDocumentHeaderProps) {
   const { hospitalName, hospitalEnName } = useHospitalName();
   const hName = hospitalName || DEFAULT_HOSPITAL_NAME;
@@ -85,196 +60,118 @@ export function EmrDocumentHeader({
   const patientNo = patient?.patientNo || '—';
   const patientNoLabel = getPatientNoLabel(patient?.patientNo || '');
   const dept = patient?.department || '—';
-  const ward = patient?.ward || '';
+  const ward = patient?.ward || deriveWardFromDept(patient?.department || '');
   const wardDisplay = ward || '—';
   const admitDate = admissionDateValue
-    ? formatDateTimeMinute(admissionDateValue)
-    : formatDateTimeMinute(patient?.admissionDate);
+    ? formatDateTime(admissionDateValue)
+    : formatDateTime(patient?.admissionDate);
 
+  const titleChars = title;
   const dash = '—';
 
-  const emblemUrl = typeof window !== 'undefined'
-    ? new URL(hospitalEmblem, window.location.href).href
-    : hospitalEmblem;
-
-  // 院徽大小 = 中文院名+英文院名两行整体高度的 90%
-  // 中文行高 ≈ 22 × 1.2 = 26.4，英文行高 ≈ 11 × 1.2 = 13.2，gap 2 → 整体 ≈ 41.6
-  // 取 38px 约为整体的 91%
-  const CN_FONT_SIZE = 40;
-  const EMBLEM_SIZE = 80;
-
-  const cnRef = useRef<HTMLSpanElement>(null);
-  const enRef = useRef<HTMLSpanElement>(null);
-  const [cnWidth, setCnWidth] = useState(0);
-  const [enScaleX, setEnScaleX] = useState(1);
-
-  useEffect(() => {
-    if (cnRef.current) {
-      setCnWidth(cnRef.current.offsetWidth);
-    }
-  }, [hName]);
-
-  // 英文院名 scaleX 到与中文同宽（与打印端策略一致）
-  useEffect(() => {
-    const enEl = enRef.current;
-    if (!enEl || cnWidth === 0) return;
-    const compute = () => {
-      const enW = enEl.getBoundingClientRect().width;
-      if (enW > 0 && Math.abs(enW - cnWidth) > 2) {
-        setEnScaleX(cnWidth / enW);
-      } else {
-        setEnScaleX(1);
-      }
-    };
-    compute();
-    if (document.fonts?.ready) {
-      document.fonts.ready.then(compute).catch(() => {});
-    }
-  }, [hEn, cnWidth]);
-
   return (
-    <div className="relative pb-3" style={{ width: '100%' }}>
-      {/* ===== 页眉：院徽 + 院名（中+英） —— 整块水平居中 ===== */}
-      <div style={{
-        display: 'flex',
-        justifyContent: centered ? 'center' : 'flex-start',
-        alignItems: 'center',
-        gap: '22px',
-        width: '100%',
-      }}>
+    <div className="relative pb-1 mb-4 border-b border-slate-700">
+      {showPageNo && (
+        <div className="absolute right-0 top-0 text-xs text-slate-500">第 1 页</div>
+      )}
+      <div className="flex items-center justify-center mb-1" style={{ gap: '4px' }}>
         <Image
-          src={emblemUrl}
+          src={nailongEmblem}
           alt="院徽"
-          style={{
-            width: `${EMBLEM_SIZE}px`,
-            height: `${EMBLEM_SIZE}px`,
-            objectFit: 'contain',
-            flexShrink: 0,
-            display: 'block',
-            background: 'transparent',
-            borderRadius: '50%',
-            overflow: 'hidden',
-          }}
+          className="rounded-full object-cover shrink-0"
+          style={{ width: '67px', height: '67px' }}
         />
-        <div style={{
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'flex-start',
-          justifyContent: 'center',
-          flexShrink: 0,
-          gap: '2px',
-        }}>
-          <span
-            ref={cnRef}
+        <div className="flex flex-col" style={{ width: '360px', minWidth: '360px' }}>
+          <div
+            className="font-bold text-slate-900 leading-tight"
             style={{
-              fontFamily: 'SimHei, 微软雅黑, 黑体, sans-serif',
-              fontSize: `${CN_FONT_SIZE}px`,
-              fontWeight: 700,
-              color: '#1a365d',
+              fontFamily: 'SimHei, 微软雅黑, sans-serif',
+              fontSize: '22px',
               letterSpacing: '2px',
-              lineHeight: 1.2,
-              whiteSpace: 'nowrap',
-              display: 'block',
+              color: '#000',
+              textAlign: 'justify',
+              textAlignLast: 'justify',
+              width: '100%',
+              paddingLeft: '2px',
             }}
           >
             {hName}
-          </span>
-          {cnWidth > 0 && (
-            <span
-              ref={enRef}
-              style={{
-                fontFamily: "'Times New Roman', Times, 'SimSun', serif",
-                fontSize: '17px',
-                fontWeight: 'normal',
-                color: '#4a5568',
-                lineHeight: 1.2,
-                whiteSpace: 'nowrap',
-                display: 'inline-block',
-                transform: `scaleX(${enScaleX})`,
-                transformOrigin: 'left center',
-              }}
-            >
-              {hEn}
-            </span>
-          )}
-        </div>
-      </div>
-
-      {/* ===== 文档标题：左对齐，只有中文 ===== */}
-      <div style={{
-        marginTop: '8px',
-        marginBottom: '6px',
-        fontSize: '22px',
-        fontWeight: 400,
-        fontFamily: 'SimHei, 微软雅黑, 黑体, sans-serif',
-        textAlign: 'left',
-        paddingLeft: '14px',
-        color: '#000',
-        lineHeight: 1.3,
-      }}>
-        {title}
-      </div>
-
-      {/* ===== 患者信息栏（传统表格样式） ===== */}
-      <div className="emr-patient-bar" style={{
-        display: 'table',
-        width: '100%',
-        borderCollapse: 'collapse',
-        fontSize: '14px',
-        fontFamily: 'SimSun, 宋体, serif',
-        color: '#000',
-        boxSizing: 'border-box',
-        marginTop: '8px',
-        marginBottom: '8px',
-      }}>
-        <div className="emr-patient-row" style={{ display: 'table-row' }}>
-          <div className="emr-patient-field" style={{ display: 'table-cell', border: '1px solid #000', padding: '4px 10px', verticalAlign: 'middle', textAlign: 'left', boxSizing: 'border-box', lineHeight: 1.6 }}>
-            <span className="emr-patient-label" style={{ display: 'inline', fontSize: '14px', color: '#000', whiteSpace: 'nowrap', lineHeight: 1.6, fontWeight: 'normal' }}>姓名</span>
-            <span className="emr-patient-value" style={{ display: 'inline', whiteSpace: 'normal', wordBreak: 'break-all', lineHeight: 1.6, fontSize: '14px', color: '#000', fontWeight: 'normal' }}>{patient?.name || dash}</span>
           </div>
-          <div className="emr-patient-field" style={{ display: 'table-cell', border: '1px solid #000', padding: '4px 10px', verticalAlign: 'middle', textAlign: 'left', boxSizing: 'border-box', lineHeight: 1.6 }}>
-            <span className="emr-patient-label" style={{ display: 'inline', fontSize: '14px', color: '#000', whiteSpace: 'nowrap', lineHeight: 1.6, fontWeight: 'normal' }}>性别</span>
-            <span className="emr-patient-value" style={{ display: 'inline', whiteSpace: 'normal', wordBreak: 'break-all', lineHeight: 1.6, fontSize: '14px', color: '#000', fontWeight: 'normal' }}>{patient?.gender || dash}</span>
-          </div>
-          <div className="emr-patient-field" style={{ display: 'table-cell', border: '1px solid #000', padding: '4px 10px', verticalAlign: 'middle', textAlign: 'left', boxSizing: 'border-box', lineHeight: 1.6 }}>
-            <span className="emr-patient-label" style={{ display: 'inline', fontSize: '14px', color: '#000', whiteSpace: 'nowrap', lineHeight: 1.6, fontWeight: 'normal' }}>年龄</span>
-            <span className="emr-patient-value" style={{ display: 'inline', whiteSpace: 'normal', wordBreak: 'break-all', lineHeight: 1.6, fontSize: '14px', color: '#000', fontWeight: 'normal' }}>{patient?.age ? `${patient.age}岁` : dash}</span>
-          </div>
-          <div className="emr-patient-field" style={{ display: 'table-cell', border: '1px solid #000', padding: '4px 10px', verticalAlign: 'middle', textAlign: 'left', boxSizing: 'border-box', lineHeight: 1.6 }}>
-            <span className="emr-patient-label" style={{ display: 'inline', fontSize: '14px', color: '#000', whiteSpace: 'nowrap', lineHeight: 1.6, fontWeight: 'normal' }}>科别</span>
-            <span className="emr-patient-value" style={{ display: 'inline', whiteSpace: 'normal', wordBreak: 'break-all', lineHeight: 1.6, fontSize: '14px', color: '#000', fontWeight: 'normal' }}>{dept}</span>
-          </div>
-          <div className="emr-patient-field" style={{ display: 'table-cell', border: '1px solid #000', padding: '4px 10px', verticalAlign: 'middle', textAlign: 'left', boxSizing: 'border-box', lineHeight: 1.6 }}>
-            <span className="emr-patient-label" style={{ display: 'inline', fontSize: '14px', color: '#000', whiteSpace: 'nowrap', lineHeight: 1.6, fontWeight: 'normal' }}>病区</span>
-            <span className="emr-patient-value" style={{ display: 'inline', whiteSpace: 'normal', wordBreak: 'break-all', lineHeight: 1.6, fontSize: '14px', color: '#000', fontWeight: 'normal' }}>{wardDisplay}</span>
-          </div>
-          <div className="emr-patient-field" style={{ display: 'table-cell', border: '1px solid #000', padding: '4px 10px', verticalAlign: 'middle', textAlign: 'left', boxSizing: 'border-box', lineHeight: 1.6 }}>
-            <span className="emr-patient-label" style={{ display: 'inline', fontSize: '14px', color: '#000', whiteSpace: 'nowrap', lineHeight: 1.6, fontWeight: 'normal' }}>床号</span>
-            <span className="emr-patient-value" style={{ display: 'inline', whiteSpace: 'normal', wordBreak: 'break-all', lineHeight: 1.6, fontSize: '14px', color: '#000', fontWeight: 'normal' }}>{bedNo}</span>
-          </div>
-        </div>
-        <div className="emr-patient-row" style={{ display: 'table-row' }}>
-          <div className="emr-patient-field" style={{ display: 'table-cell', border: '1px solid #000', padding: '4px 10px', verticalAlign: 'middle', textAlign: 'left', boxSizing: 'border-box', lineHeight: 1.6 }}>
-            <span className="emr-patient-label" style={{ display: 'inline', fontSize: '14px', color: '#000', whiteSpace: 'nowrap', lineHeight: 1.6, fontWeight: 'normal' }}>{patientNoLabel}</span>
-            <span className="emr-patient-value" style={{ display: 'inline', whiteSpace: 'normal', wordBreak: 'break-all', lineHeight: 1.6, fontSize: '14px', color: '#000', fontWeight: 'normal' }}>{patientNo}</span>
-          </div>
-          {extraRightInfo && (
-            <div className="emr-patient-field" style={{ display: 'table-cell', border: '1px solid #000', padding: '4px 10px', verticalAlign: 'middle', textAlign: 'left', boxSizing: 'border-box', lineHeight: 1.6 }}>
-              <span className="emr-patient-value" style={{ display: 'inline', whiteSpace: 'normal', wordBreak: 'break-all', lineHeight: 1.6, fontSize: '14px', color: '#000', fontWeight: 'normal' }}>{extraRightInfo}</span>
-            </div>
-          )}
-          <div className="emr-patient-field" style={{ display: 'table-cell', border: '1px solid #000', padding: '4px 10px', verticalAlign: 'middle', textAlign: 'left', boxSizing: 'border-box', lineHeight: 1.6 }}>
-            <span className="emr-patient-label" style={{ display: 'inline', fontSize: '14px', color: '#000', whiteSpace: 'nowrap', lineHeight: 1.6, fontWeight: 'normal' }}>{admissionDateLabel}</span>
-            <span className="emr-patient-value" style={{ display: 'inline', whiteSpace: 'normal', wordBreak: 'break-all', lineHeight: 1.6, fontSize: '14px', color: '#000', fontWeight: 'normal' }}>{admitDate}</span>
+          <div
+            className="leading-tight mt-1.5"
+            style={{
+              fontFamily: 'Palatino, "Palatino Linotype", Georgia, "Times New Roman", serif',
+              fontSize: '11px',
+              letterSpacing: '1.5px',
+              fontStyle: 'italic',
+              fontWeight: 500,
+              color: '#000',
+              textAlign: 'justify',
+              textAlignLast: 'justify',
+              width: '100%',
+              paddingLeft: '2px',
+            }}
+          >
+            {hEn}
           </div>
         </div>
       </div>
-
-      {/* ===== 黑色下划线分隔线 ===== */}
-      <div style={{
-        borderBottom: '1.5px solid #000',
-        marginTop: '4px',
-      }} />
+      <h2
+        className="text-center font-bold text-slate-800 mt-1 mb-2"
+        style={{ fontFamily: 'SimHei, 微软雅黑, sans-serif', letterSpacing: '0.15em', fontSize: '24px' }}
+      >
+        {titleChars}
+      </h2>
+      <div
+        className="text-slate-700"
+        style={{
+          lineHeight: '1.8',
+          fontSize: '13px',
+          fontFamily: 'SimSun, 宋体, serif',
+          display: 'flex',
+          flexWrap: 'wrap',
+          rowGap: '2px',
+          columnGap: '0',
+        }}
+      >
+        <span style={{ display: 'flex', alignItems: 'center', flexShrink: 0, whiteSpace: 'nowrap' }}>
+          姓名：<span style={{ display: 'inline-block', minWidth: '3em', borderBottom: '1px solid #94a3b8', padding: '0 2px', lineHeight: '1.4', textAlign: 'center', flexShrink: 0 }}>{patient?.name || dash}</span>
+        </span>
+        <span style={{ margin: '0 2px', flexShrink: 0 }}>　</span>
+        <span style={{ display: 'flex', alignItems: 'center', flexShrink: 0, whiteSpace: 'nowrap' }}>
+          性别：<span style={{ display: 'inline-block', minWidth: '3em', borderBottom: '1px solid #94a3b8', padding: '0 2px', lineHeight: '1.4', textAlign: 'center', flexShrink: 0 }}>{patient?.gender || dash}</span>
+        </span>
+        <span style={{ margin: '0 2px', flexShrink: 0 }}>　</span>
+        <span style={{ display: 'flex', alignItems: 'center', flexShrink: 0, whiteSpace: 'nowrap' }}>
+          年龄：<span style={{ display: 'inline-block', minWidth: '3em', borderBottom: '1px solid #94a3b8', padding: '0 2px', lineHeight: '1.4', textAlign: 'center', flexShrink: 0 }}>{patient?.age ? `${patient.age}岁` : dash}</span>
+        </span>
+        <span style={{ margin: '0 2px', flexShrink: 0 }}>　</span>
+        <span style={{ display: 'flex', alignItems: 'center', flexShrink: 0, whiteSpace: 'nowrap' }}>
+          科别：<span style={{ display: 'inline-block', minWidth: '5em', borderBottom: '1px solid #94a3b8', padding: '0 2px', lineHeight: '1.4', textAlign: 'center', flexShrink: 0 }}>{dept}</span>
+        </span>
+        <span style={{ margin: '0 2px', flexShrink: 0 }}>　</span>
+        <span style={{ display: 'flex', alignItems: 'center', flexShrink: 0, whiteSpace: 'nowrap' }}>
+          病区：<span style={{ display: 'inline-block', minWidth: '5em', borderBottom: '1px solid #94a3b8', padding: '0 2px', lineHeight: '1.4', textAlign: 'center', flexShrink: 0 }}>{wardDisplay}</span>
+        </span>
+        <span style={{ margin: '0 2px', flexShrink: 0 }}>　</span>
+        <span style={{ display: 'flex', alignItems: 'center', flexShrink: 0, whiteSpace: 'nowrap' }}>
+          床号：<span style={{ display: 'inline-block', minWidth: '3em', borderBottom: '1px solid #94a3b8', padding: '0 2px', lineHeight: '1.4', textAlign: 'center', flexShrink: 0 }}>{bedNo}</span>
+        </span>
+        <span style={{ margin: '0 2px', flexShrink: 0 }}>　</span>
+        <span style={{ display: 'flex', alignItems: 'center', flexShrink: 0, whiteSpace: 'nowrap' }}>
+          {patientNoLabel}：<span style={{ display: 'inline-block', minWidth: '8em', borderBottom: '1px solid #94a3b8', padding: '0 2px', lineHeight: '1.4', textAlign: 'center', flexShrink: 0 }}>{patientNo}</span>
+        </span>
+        {extraRightInfo && (
+          <>
+            <span style={{ margin: '0 2px', flexShrink: 0 }}>　</span>
+            <span style={{ display: 'flex', alignItems: 'center', flexShrink: 0, whiteSpace: 'nowrap' }}>{extraRightInfo}</span>
+          </>
+        )}
+        <span style={{ margin: '0 2px', flexShrink: 0 }}>　</span>
+        <span style={{ display: 'flex', alignItems: 'center', flexShrink: 0, whiteSpace: 'nowrap' }}>
+          {admissionDateLabel}：<span style={{ display: 'inline-block', minWidth: '12em', borderBottom: '1px solid #94a3b8', padding: '0 2px', lineHeight: '1.4', textAlign: 'center', flexShrink: 0 }}>{admitDate}</span>
+        </span>
+      </div>
     </div>
   );
 }
@@ -282,37 +179,18 @@ export function EmrDocumentHeader({
 interface EmrA4ContainerProps {
   children: React.ReactNode;
   className?: string;
-  pageHeader?: React.ReactNode;
-  showPageNumbers?: boolean;
 }
 
-export function EmrA4Container({
-  children,
-  className = '',
-  pageHeader,
-  showPageNumbers = true,
-}: EmrA4ContainerProps) {
-  // 传了 pageHeader 则启用分页堆叠模式（多张 A4 纸 + 每页重复页眉 + 页码）
-  if (pageHeader) {
-    return (
-      <PagedA4Container
-        className={className}
-        pageHeader={pageHeader}
-        headerFirstPageOnly
-        showPageNumbers={showPageNumbers}
-      >
-        {children}
-      </PagedA4Container>
-    );
-  }
-  // 旧行为：单张长纸
+export function EmrA4Container({ children, className = '' }: EmrA4ContainerProps) {
   return (
     <div
-      className={`a4-paper mx-auto ${className}`}
+      className={`mx-auto bg-white border border-slate-300 rounded-lg shadow-sm print:border-0 print:shadow-none ${className}`}
       style={{
         width: '210mm',
+        maxWidth: '100%',
         minHeight: '297mm',
-        padding: '20mm',
+        padding: '20mm 18mm',
+        boxSizing: 'border-box',
       }}
     >
       {children}
@@ -337,7 +215,7 @@ export function EmrSignatureBlock({
   signingDoctor,
   signatureImgSrc,
   signLabel = '医师签名',
-  dateLabel = '日　　期',
+  dateLabel = '日期',
   dateValue,
   showSeal = false,
   sealImgSrc,
@@ -345,128 +223,69 @@ export function EmrSignatureBlock({
   onSelectDoctor,
   onRevoke,
 }: EmrSignatureBlockProps) {
-  const [imgError, setImgError] = useState(false);
-  const handleImgError = useCallback(() => setImgError(true), []);
-  const dateTimeStr = dateValue
-    ? formatSignatureDateTime(dateValue)
-    : formatSignatureDateTime(new Date());
+  const dateTimeStr = dateValue ? formatDateTime(dateValue) : getNowDateTimeString();
   const dash = '—';
-  const LABEL_WIDTH = 72;
-  const VALUE_WIDTH = 220;
-
-  const displayName = '';
-  const displaySigImg = signatureImgSrc && !imgError ? signatureImgSrc : '';
 
   return (
     <div className="flex justify-end mt-8">
       <div className="relative pr-4 pb-[30mm]">
-        {editable && !signingDoctor ? (
-          <div
-            style={{
-              display: 'inline-flex',
-              flexDirection: 'column',
-              gap: '6px',
-              fontFamily: 'SimSun, 宋体, serif',
-              color: '#000',
-              fontSize: '14px',
-              marginTop: '14px',
-            }}
-          >
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'flex-end',
-                gap: '4px',
-              }}
-            >
+        <div className="inline-flex flex-col items-start" style={{ minWidth: '260px' }}>
+          <div className="flex items-center text-sm text-slate-700" style={{ minHeight: '32px', width: '100%' }}>
+            <span style={{ fontFamily: 'SimSun, 宋体, serif', flexShrink: 0, whiteSpace: 'nowrap' }}>
+              {signLabel}：
+            </span>
+            {signingDoctor ? (
+              <>
+                <span style={{ fontFamily: 'SimSun, 宋体, serif', flexShrink: 0, whiteSpace: 'nowrap' }}>
+                  {signingDoctor}
+                </span>
+                {signatureImgSrc && (
+                  <div
+                    className="overflow-hidden flex-shrink-0 flex items-center justify-center"
+                    style={{ width: '100px', height: '32px', marginLeft: '16px' }}
+                  >
+                    <Image
+                      src={signatureImgSrc}
+                      alt="电子签名"
+                      className="w-full h-full object-contain opacity-90"
+                      style={{ backgroundColor: 'transparent', display: 'block' }}
+                    />
+                  </div>
+                )}
+              </>
+            ) : editable ? (
               <span
-                style={{
-                  width: `${LABEL_WIDTH}px`,
-                  flexShrink: 0,
-                  textAlign: 'right',
-                  whiteSpace: 'nowrap',
-                  paddingBottom: '2px',
-                }}
-              >
-                {signLabel}：
-              </span>
-              <span
-                className="text-slate-400 cursor-pointer hover:text-blue-500"
-                style={{
-                  width: `${VALUE_WIDTH}px`,
-                  height: '28px',
-                  lineHeight: '28px',
-                  textAlign: 'center',
-                  transition: 'color 0.2s',
-                  borderBottom: '1px solid #000',
-                  paddingBottom: '2px',
-                  boxSizing: 'border-box',
-                }}
+                className="inline-block text-slate-400 text-center cursor-pointer hover:text-blue-500 transition-colors"
+                style={{ height: '28px', lineHeight: '28px', fontFamily: 'SimSun, 宋体, serif', borderBottom: '1px solid #cbd5e1' }}
                 onClick={() => onSelectDoctor && onSelectDoctor('')}
               >
                 点击选择医生
               </span>
-            </div>
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'flex-end',
-                gap: '4px',
-              }}
-            >
-              <span
-                style={{
-                  width: `${LABEL_WIDTH}px`,
-                  flexShrink: 0,
-                  textAlign: 'right',
-                  whiteSpace: 'nowrap',
-                  paddingBottom: '2px',
-                }}
-              >
-                {dateLabel}：
-              </span>
-              <span
-                style={{
-                  width: `${VALUE_WIDTH}px`,
-                  display: 'flex',
-                  alignItems: 'flex-end',
-                  justifyContent: 'center',
-                  borderBottom: '1px solid #000',
-                  paddingBottom: '2px',
-                  minHeight: '28px',
-                  boxSizing: 'border-box',
-                  color: '#94a3b8',
-                }}
-              >
-                {dash}
-              </span>
-            </div>
+            ) : (
+              <span style={{ fontFamily: 'SimSun, 宋体, serif', color: '#94a3b8' }}>{dash}</span>
+            )}
           </div>
-        ) : (
-          <SignatureBlock
-            doctorName={displayName}
-            signatureImg={displaySigImg}
-            date={dateTimeStr}
-            signLabel={signLabel}
-            labelWidth={LABEL_WIDTH}
-            valueWidth={VALUE_WIDTH}
-            alignRight={false}
-          />
-        )}
+          <div
+            className="w-full flex text-sm text-slate-700 mt-1"
+            style={{ fontFamily: 'SimSun, 宋体, serif' }}
+          >
+            <span style={{ flexShrink: 0, whiteSpace: 'nowrap' }}>{dateLabel}：</span>
+            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{dateTimeStr}</span>
+          </div>
+        </div>
         {showSeal && sealImgSrc && (
           <Image
             src={sealImgSrc}
             alt="医院公章"
             style={{
               position: 'absolute',
-              right: '-10px',
-              top: '-20px',
+              right: 0,
+              bottom: 0,
               width: '50mm',
               height: '50mm',
-              zIndex: 10,
+              zIndex: 0,
               pointerEvents: 'none',
               opacity: 0.85,
-              transform: 'rotate(-15deg)',
             }}
           />
         )}

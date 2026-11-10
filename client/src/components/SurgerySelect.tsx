@@ -76,16 +76,16 @@ export default function SurgerySelect({
         <button
           type="button"
           className={cn(
-            'w-full flex items-start justify-between text-left text-sm font-normal border-0 border-b border-slate-400 min-h-7 py-1 px-1 bg-transparent focus:outline-none focus:border-blue-500',
+            'w-full flex items-center justify-between text-left text-sm font-normal border-0 border-b border-slate-400 h-7 px-1 bg-transparent focus:outline-none focus:border-blue-500',
             !selectedSurgery && 'text-muted-foreground',
             className,
           )}
           style={{ fontFamily: '"SimSun", "宋体", serif' }}
         >
-          <span className="flex items-start gap-2 flex-1 min-w-0 pt-0.5">
-            <Stethoscope className="w-3.5 h-3.5 shrink-0 text-slate-400 mt-0.5" />
+          <span className="flex items-center gap-2 truncate flex-1 min-w-0">
+            <Stethoscope className="w-3.5 h-3.5 shrink-0 text-slate-400" />
             {selectedSurgery ? (
-              <span className="line-clamp-2 text-slate-800 leading-snug">
+              <span className="truncate text-slate-800">
                 {selectedSurgery.name}
                 {selectedSurgery.grade ? `（${selectedSurgery.grade}）` : ''}
               </span>
@@ -95,11 +95,11 @@ export default function SurgerySelect({
           </span>
           {selectedSurgery ? (
             <X
-              className="w-3.5 h-3.5 shrink-0 opacity-50 hover:opacity-100 text-slate-500 mt-0.5"
+              className="w-3.5 h-3.5 shrink-0 opacity-50 hover:opacity-100 text-slate-500"
               onClick={handleClear}
             />
           ) : (
-            <Search className="w-3.5 h-3.5 shrink-0 opacity-50 text-slate-400 mt-0.5" />
+            <Search className="w-3.5 h-3.5 shrink-0 opacity-50 text-slate-400" />
           )}
         </button>
       </PopoverTrigger>

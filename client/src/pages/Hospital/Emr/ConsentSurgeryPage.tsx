@@ -4,16 +4,9 @@
 //   2. 床号 Input → BedSelect (selectors/)
 //   3. 主治医师选择 → DoctorSelect (selectors/) 联动职称
 //   4. 患者选择如未用 selectors/PatientSelect 也一并替换
-import { useState, useEffect, useMemo, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { getPatientNoLabel, formatPatientLine } from '@client/src/utils/patient-info';
-import { isMockName } from '@client/src/utils/patient-sanitize';
+import { useState, useEffect, useMemo } from 'react';
+import { getPatientNoLabel } from '@client/src/utils/patient-info';
 import { toast } from 'sonner';
-import RichTextEditor from '@client/src/components/rich-text-editor/RichTextEditor';
-import {
-  printFromDom,
-  exportImageFromDom,
-} from '@client/src/utils/print-pipeline';
 import {
   FileCheck,
   Save,
@@ -21,16 +14,20 @@ import {
   Send,
   User,
   Calendar,
+  AlertTriangle,
   CheckCircle,
   Image as ImageIcon,
   FileText,
+  Edit3,
+  Eye,
   X,
   Plus,
 } from 'lucide-react';
+import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
-import '@client/src/components/a4-stacking.css';
 import { Input } from '@client/src/components/ui/input';
 import { Checkbox } from '@client/src/components/ui/checkbox';
+import { Textarea } from '@client/src/components/ui/textarea';
 import {
   Select,
   SelectTrigger,
@@ -44,38 +41,29 @@ import {
 } from '@client/src/components/ui/radio-group';
 import { Label } from '@client/src/components/ui/label';
 import SignatureSelect from '@client/src/components/SignatureSelect';
-import PatientSearchBar from '@client/src/components/PatientSearchBar';
-import type { PatientInfo } from '@client/src/services/patient-service';
+import PatientSelect from '@client/src/components/PatientSelect';
+import { type Patient } from '@client/src/data/patients';
 import { Image } from '@client/src/components/ui/image';
-import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
-import { DocHeader } from '@client/src/components/print/DocHeader';
-import ConsentPageHeader from '@client/src/components/consent/ConsentPageHeader';
-import A4Stack from '@client/src/components/A4Stack';
 import {
   xiangyaWrapHtml,
   xiangyaHeaderHtml,
   xiangyaPatientInfoHtml,
   xiangyaSignatureLineHtml,
+  formatDateChinese,
   exportXiangyaImage,
 } from '@client/src/utils/xiangya-print';
+import { printDocument } from './utils/print-utils';
 import type { SurgeryEntry } from '@client/src/data/surgery-loader';
 import { DepartmentSelect, BedSelect } from '@client/src/components/selectors';
 import { EXTRA_DEPARTMENTS } from '@client/src/data/departments-extra';
 import SearchableSelect from '@client/src/components/SearchableSelect';
 import SurgeryPicker from '@client/src/components/SurgeryPicker';
-import { generateWardName } from '@client/src/utils/ward-name';
 import { getIcd10Entries, type IcdEntry, formatDiagnosisDualCode, lookupIcd11ByName } from '@client/src/data/icd-search';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { formatSurgeriesList } from '@client/src/utils/surgery-code';
-import {
-  BilingualTitle,
-  buildBilingualTitleHtml,
-  buildSectionTitleCnHtml,
-  EMR_SECTION_TITLE_CSS,
-  SECTION_EN_MAP,
-} from './utils/section-titles';
 
 const SURGERY_RISKS = [
   { id: 'r1', name: '麻醉意外（药物过敏、呼吸心跳骤停等）' },
@@ -93,41 +81,6 @@ const SURGERY_RISKS = [
 ];
 
 const FULL_WIDTH_SPACES = '\u3000\u3000\u3000\u3000\u3000';
-
-function plainTextToHtml(text: string): string {
-  if (!text) return '<p><br></p>';
-  return text.split('\n').map((line: string) => `<p>${line || '&nbsp;'}</p>`).join('');
-}
-
-const DEFAULT_BODY_TEXT = `术前诊断：
-
-拟行手术：
-
-手术分级：
-
-拟行麻醉方式：
-
-一、手术风险及可能发生的并发症
-1. 麻醉意外（药物过敏、呼吸心跳骤停等）
-2. 术中出血、大出血，必要时需输血
-3. 损伤周围组织、器官（血管、神经、脏器等）
-4. 术后感染（切口感染、肺部感染、败血症等）
-5. 心脑血管意外（心肌梗死、脑梗塞、脑出血等）
-6. 深静脉血栓形成、肺栓塞
-7. 手术失败、效果不理想，需二次手术
-8. 术后疼痛、恶心呕吐等不适反应
-9. 切口愈合不良、疤痕增生
-10. 重要脏器功能衰竭（心、肺、肝、肾等）
-11. 术中及术后病情突变，危及生命
-12. 其他不可预见的并发症和意外
-
-二、替代治疗方案
-
-  除手术治疗外，还存在保守治疗、药物治疗等其他替代方案。医师已向我充分告知各种治疗方案的优缺点及风险。
-
-三、患者/家属意见
-
-  我已详细了解上述病情、手术方案、麻醉方式、手术风险及替代治疗方案。经慎重考虑，我同意接受手术治疗。我理解手术过程中可能出现各种情况，如遇紧急情况或术前未预料到的情况，我授权医生根据具体情况调整手术方案。我愿意承担相应的风险和后果。`;
 
 interface DiagnosisOption {
   key: string;
@@ -202,7 +155,6 @@ function formatDiagnosisString(items: DiagnosisOption[]): string {
 }
 
 export default function ConsentSurgeryPage() {
-  const navigate = useNavigate();
   const { hospitalName, hospitalEnName } = useHospitalName();
 
   const [selectedPatientId, setSelectedPatientId] = useState<string>('');
@@ -210,39 +162,17 @@ export default function ConsentSurgeryPage() {
   const [patientGender, setPatientGender] = useState<string>('');
   const [patientAge, setPatientAge] = useState('');
   const [department, setDepartment] = useState('');
-  const [ward, setWard] = useState('');
   const [bedNo, setBedNo] = useState('');
   const [patientNo, setPatientNo] = useState('');
-
-  const printContentRef = useRef<HTMLDivElement>(null);
+  const [isEditing, setIsEditing] = useState(true);
 
   // 科室/床位选择 ID（用于下拉回显）
   const [selectedDeptId, setSelectedDeptId] = useState('');
   const [selectedBedId, setSelectedBedId] = useState('');
-  const [wardOptions, setWardOptions] = useState<{ id: string; name: string }[]>([]);
 
   const handleDepartmentChange = (dept: { id: string; name: string }) => {
     setSelectedDeptId(dept.id);
     setDepartment(dept.name);
-    setWard('');
-    setBedNo('');
-    setSelectedBedId('');
-    // 生成对应病区列表（每科室 5 个病区）
-    if (dept.name) {
-      const wards: { id: string; name: string }[] = [];
-      for (let i = 1; i <= 5; i++) {
-        const wardName = generateWardName(dept.name, i);
-        wards.push({ id: `${dept.name}-${i}`, name: wardName });
-      }
-      setWardOptions(wards);
-    } else {
-      setWardOptions([]);
-    }
-  };
-
-  const handleWardChange = (value: string) => {
-    setWard(value);
-    setBedNo('');
     setSelectedBedId('');
   };
 
@@ -253,20 +183,6 @@ export default function ConsentSurgeryPage() {
 
   const [preDiagnosisItems, setPreDiagnosisItems] = useState<DiagnosisOption[]>([]);
   const [customDiagnoses, setCustomDiagnoses] = useState<DiagnosisOption[]>([]);
-
-  // PatientSearchBar 回显用
-  const patientInfo: PatientInfo | null = patientName ? {
-    id: selectedPatientId || '',
-    name: patientName,
-    gender: patientGender || '',
-    age: patientAge ? `${patientAge} 岁` : '',
-    type: patientNo ? 'inpatient' : 'outpatient',
-    inpatientNo: patientNo,
-    department,
-    ward,
-    bedNo,
-    diagnosis: preDiagnosisItems.map((d: DiagnosisOption) => d.name).join('、'),
-  } : null;
 
   const allDiagnosisOptions = useMemo(() => {
     const icdItems: DiagnosisOption[] = getIcd10Entries().map((entry: IcdEntry) => ({
@@ -304,70 +220,6 @@ export default function ConsentSurgeryPage() {
   const [seniorDoctorName, setSeniorDoctorName] = useState('乐清');
   const [seniorDoctorSigned, setSeniorDoctorSigned] = useState(false);
 
-  const [bodyHtml, setBodyHtml] = useState<string>(() => {
-    if (typeof window === 'undefined') return plainTextToHtml(DEFAULT_BODY_TEXT);
-    try {
-      const saved = localStorage.getItem('consent_surgery_data');
-      if (saved) {
-        const data = JSON.parse(saved);
-        if (data.bodyHtml) return data.bodyHtml;
-        // 从旧数据拼接正文
-        if (data.otherRisks || data.alternative || data.surgeries?.length || data.preDiagnosisItems?.length) {
-          const lines: string[] = [];
-          if (data.preDiagnosisItems?.length) {
-            const diagNames = (data.preDiagnosisItems as DiagnosisOption[])
-              .map((d: DiagnosisOption) => d.name)
-              .join('、');
-            lines.push('术前诊断：');
-            lines.push(diagNames);
-          } else {
-            lines.push('术前诊断：');
-          }
-          lines.push('');
-          if (data.surgeries?.length) {
-            const surgeryNames = (data.surgeries as string[]).filter((s: string) => s).join('、');
-            lines.push(`拟行手术：${surgeryNames}`);
-          } else {
-            lines.push('拟行手术：');
-          }
-          lines.push('');
-          lines.push(`手术分级：${data.surgeryGrade || ''}`);
-          lines.push('');
-          lines.push(`拟行麻醉方式：${data.anesthesia || ''}`);
-          lines.push('');
-          lines.push('一、手术风险及可能发生的并发症');
-          if (data.selectedRisks?.length) {
-            const risks = (data.selectedRisks as string[])
-              .map((id: string) => SURGERY_RISKS.find((r) => r.id === id)?.name)
-              .filter(Boolean) as string[];
-            risks.forEach((r: string, i: number) => {
-              lines.push(`${i + 1}. ${r}`);
-            });
-          } else {
-            SURGERY_RISKS.forEach((r, i) => {
-              lines.push(`${i + 1}. ${r.name}`);
-            });
-          }
-          if (data.otherRisks) {
-            lines.push(`${(data.selectedRisks?.length || SURGERY_RISKS.length) + 1}. ${data.otherRisks}`);
-          }
-          lines.push('');
-          lines.push('二、替代治疗方案');
-          lines.push(data.alternative || '除手术治疗外，还存在保守治疗、药物治疗等其他替代方案。');
-          lines.push('');
-          lines.push('三、患者/家属意见');
-          lines.push(data.consentOpinion === 'disagree'
-            ? '我已详细了解上述病情、手术方案、麻醉方式、手术风险及替代治疗方案。经慎重考虑，我不同意接受手术治疗。'
-            : '我已详细了解上述病情、手术方案、麻醉方式、手术风险及替代治疗方案。经慎重考虑，我同意接受手术治疗。我理解手术过程中可能出现各种情况，如遇紧急情况或术前未预料到的情况，我授权医生根据具体情况调整手术方案。我愿意承担相应的风险和后果。');
-          return plainTextToHtml(lines.join('\n'));
-        }
-      }
-    } catch {
-      // ignore
-    }
-    return plainTextToHtml(DEFAULT_BODY_TEXT);
-  });
-
   const SIGNATURE_RELATIONS = [
     '本人', '配偶', '父母', '子女', '兄弟姐妹',
     '祖父母', '外祖父母', '孙辈', '其他亲属',
@@ -379,17 +231,6 @@ export default function ConsentSurgeryPage() {
       const saved = localStorage.getItem('consent_surgery_data');
       if (saved) {
         const data = JSON.parse(saved);
-        // 旧 mock 数据清洗：命中黑名单时清空患者字段
-        if (data && isMockName(data.patientName)) {
-          setSelectedPatientId('');
-          setPatientName('');
-          setPatientGender('');
-          setPatientAge('');
-          setDepartment('');
-          setWard('');
-          setBedNo('');
-          setPatientNo('');
-        }
         if (data.surgeries === undefined && data.surgeryName !== undefined) {
           setSurgeries(data.surgeryName ? [data.surgeryName] : ['']);
         }
@@ -397,8 +238,6 @@ export default function ConsentSurgeryPage() {
     } catch {
       // ignore
     }
-
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // localStorage 持久化
@@ -409,7 +248,6 @@ export default function ConsentSurgeryPage() {
       patientGender,
       patientAge,
       department,
-      ward,
       bedNo,
       patientNo,
       surgeries,
@@ -427,13 +265,12 @@ export default function ConsentSurgeryPage() {
         familyRelation,
         familySignDate,
         consentDate,
-        surgeonName,
+      surgeonName,
       doctorSigned,
       seniorDoctorName,
       seniorDoctorSigned,
       preDiagnosisItems,
       customDiagnoses,
-      bodyHtml,
     };
     try {
       localStorage.setItem('consent_surgery_data', JSON.stringify(data));
@@ -441,11 +278,11 @@ export default function ConsentSurgeryPage() {
       // ignore
     }
   }, [
-    selectedPatientId, patientName, patientGender, patientAge, department, ward, bedNo, patientNo,
+    selectedPatientId, patientName, patientGender, patientAge, department, bedNo, patientNo,
     surgeries, surgeryGrade, surgeryIcd9, anesthesia, selectedRisks, otherRisks,
     alternative, consentOpinion, patientSignature, familySignature, familyRelation,
     familySignDate, consentDate, surgeonName, doctorSigned, seniorDoctorName, seniorDoctorSigned,
-    preDiagnosisItems, customDiagnoses, bodyHtml,
+    preDiagnosisItems, customDiagnoses,
   ]);
 
   const surgeryDisplayText = formatSurgeriesList(surgeries);
@@ -467,54 +304,63 @@ export default function ConsentSurgeryPage() {
     setSurgeries((prev) => prev.filter((_, i: number) => i !== index));
   };
 
-  const handlePatientSelect = (p: PatientInfo) => {
-    setSelectedPatientId(p.id);
-    if (!patientName) setPatientName(p.name);
-    if (!patientGender) setPatientGender(p.gender);
-    if (!patientAge && p.age) setPatientAge(p.age.replace(' 岁', ''));
-    const deptName = p.department || p.clinicDept || '';
-    const matchedDept = deptName
+  const handlePatientChange = (patient: Patient | null) => {
+    if (!patient) {
+      setSelectedPatientId('');
+      setPatientName('');
+      setPatientGender('男');
+      setPatientAge('');
+      setDepartment('');
+      setBedNo('');
+      setPatientNo('');
+      setPreDiagnosisItems([]);
+      setCustomDiagnoses([]);
+      return;
+    }
+    setSelectedPatientId(patient.id);
+    setPatientName(patient.name);
+    setPatientGender(patient.gender);
+    setPatientAge(String(patient.age));
+    setDepartment(patient.department);
+    setBedNo(patient.bedNo);
+    setPatientNo(patient.patientNo);
+    // 尝试匹配科室 ID（用于 DepartmentSelect 回显）
+    const matchedDept = patient.department
       ? EXTRA_DEPARTMENTS.find(
           (d) =>
-            d.name === deptName ||
-            d.name.includes(deptName) ||
-            deptName.includes(d.name),
+            d.name === patient.department ||
+            d.name.includes(patient.department!) ||
+            patient.department!.includes(d.name),
         )
       : null;
-    if (!department && deptName) {
-      setDepartment(deptName);
-      setSelectedDeptId(matchedDept?.id || '');
-      // 生成对应病区列表
-      const wards: { id: string; name: string }[] = [];
-      for (let i = 1; i <= 5; i++) {
-        const wardName = generateWardName(deptName, i);
-        wards.push({ id: `${deptName}-${i}`, name: wardName });
-      }
-      setWardOptions(wards);
-    }
-    if (!ward && p.ward) setWard(p.ward);
-    if (!bedNo && p.bedNo) {
-      setBedNo(p.bedNo);
-      setSelectedBedId(`bed-${p.bedNo}`);
-    }
-    if (!patientNo && (p.inpatientNo || p.outpatientNo)) {
-      setPatientNo(p.inpatientNo || p.outpatientNo || '');
-    }
-    if (preDiagnosisItems.length === 0 && p.diagnosis) {
-      const parsed = parseDiagnosisString(p.diagnosis);
-      setPreDiagnosisItems(parsed);
-      setCustomDiagnoses(parsed);
-    }
+    setSelectedDeptId(matchedDept?.id || '');
+    setSelectedBedId('');
+    const parsed = parseDiagnosisString(patient.diagnosis);
+    setPreDiagnosisItems(parsed);
+    setCustomDiagnoses(parsed);
+    setSurgeries(['']);
+    setSurgeryGrade('');
+    setSurgeryIcd9('');
+    setAnesthesia('局部麻醉');
+    setSelectedRisks(['r1', 'r2', 'r5', 'r7', 'r12']);
+    setOtherRisks('');
+    setAlternative('');
+     setConsentOpinion('agree');
+     setPatientSignature('');
+     setPatientSigUrl('');
+     setFamilySignature('');
+     setFamilySigUrl('');
+     setFamilyRelation('');
+     setFamilySignDate('');
+    setConsentDate('');
+    setSurgeonName('乐可');
+    setDoctorSigned(false);
   };
 
   useEffect(() => {
     const today = new Date();
-    const y = today.getFullYear();
-    const m = String(today.getMonth() + 1).padStart(2, '0');
-    const d = String(today.getDate()).padStart(2, '0');
-    const h = String(today.getHours()).padStart(2, '0');
-    const mi = String(today.getMinutes()).padStart(2, '0');
-    setConsentDate(`${y}-${m}-${d} ${h}:${mi}`);
+    const dateStr = today.toISOString().split('T')[0];
+    setConsentDate(dateStr);
   }, [selectedPatientId]);
 
   const toggleRisk = (riskId: string) => {
@@ -542,14 +388,9 @@ export default function ConsentSurgeryPage() {
   };
 
   const handleExportImage = () => {
-    const el = printContentRef.current;
-    if (!el) {
-      toast.error('导出失败：内容未就绪');
-      return;
-    }
-    exportImageFromDom(el, '手术知情同意书').catch(() => {
-      // toast already shown
-    });
+    exportXiangyaImage(buildPrintHtml(), '手术知情同意书')
+      .then(() => toast.success('导出图片成功'))
+      .catch(() => toast.error('导出图片失败'));
   };
 
   const handleExportTemplate = () => {
@@ -579,15 +420,11 @@ export default function ConsentSurgeryPage() {
       surgeonName: '',
       seniorDoctorSigned: false,
       seniorDoctorName: '',
-      ward: '',
       consentDate: '',
     };
     exportXiangyaImage(buildPrintHtml(emptyData), '手术知情同意书-模板')
       .then(() => toast.success('模板导出成功'))
-      .catch((err: unknown) => {
-        const msg = err instanceof Error ? err.message : String(err);
-        toast.error('模板导出失败：' + (msg || '未知错误'));
-      });
+      .catch(() => toast.error('导出失败'));
   };
 
   interface SurgeryPrintData {
@@ -595,7 +432,6 @@ export default function ConsentSurgeryPage() {
     patientGender: string;
     patientAge: string;
     department: string;
-    ward: string;
     bedNo: string;
     patientNo: string;
     diagnosisItems: DiagnosisOption[];
@@ -625,7 +461,6 @@ export default function ConsentSurgeryPage() {
       patientGender,
       patientAge,
       department,
-      ward,
       bedNo,
       patientNo,
       diagnosisItems: preDiagnosisItems,
@@ -655,14 +490,12 @@ export default function ConsentSurgeryPage() {
     const diagnosisHtml = mergedDiagnosis.length > 0
       ? `<div style="display:flex;flex-wrap:wrap;gap:4px 24px;line-height:1.8;">${mergedDiagnosis.map((d: DiagnosisOption, i: number) => `<div style="flex:1 1 calc(50% - 12px);min-width:0;">${i + 1}. ${formatDiagnosisDualCode(d.name, d.code, lookupIcd11ByName(d.name))}</div>`).join('')}</div>`
       : '';
-    const familyDateStr = d.familySignDate ? d.familySignDate.split(' ')[0] : '';
-    const familyDateParts = familyDateStr ? familyDateStr.split('-') : [];
-    const familyDateText = familyDateStr
+    const familyDateParts = d.familySignDate ? d.familySignDate.split('-') : [];
+    const familyDateText = d.familySignDate
       ? `${familyDateParts[0] || '____'} 年 ${familyDateParts[1] || '__'} 月 ${familyDateParts[2] || '__'} 日`
       : '____年__月__日';
-    const doctorDateStr = d.consentDate ? d.consentDate.split(' ')[0] : '';
-    const dateParts = doctorDateStr ? doctorDateStr.split('-') : [];
-    const doctorDateText = doctorDateStr
+    const dateParts = d.consentDate ? d.consentDate.split('-') : [];
+    const doctorDateText = d.consentDate
       ? `${dateParts[0] || '____'} 年 ${dateParts[1] || '__'} 月 ${dateParts[2] || '__'} 日`
       : '____年__月__日';
     const stampUrl = new URL(hospitalStampImg, window.location.href).href;
@@ -681,14 +514,14 @@ export default function ConsentSurgeryPage() {
       : '';
 
     const patientSigHtml = d.patientSigUrl
-      ? `<img src="${d.patientSigUrl}" class="xy-signature-img print-signature-img" alt="患者签名" />`
+      ? `<img src="${d.patientSigUrl}" class="xy-signature-img" alt="患者签名" />`
       : d.patientSignature
-      ? `<span class="xy-signature-name print-signature-name">${d.patientSignature}</span>`
+      ? `<span style="position:absolute;bottom:2px;left:50%;transform:translateX(-50%);font-family:'Ma Shan Zheng','KaiTi','楷体',cursive;font-size:22px;color:#000;white-space:nowrap;">${d.patientSignature}</span>`
       : '';
     const familySigHtml = d.familySigUrl
-      ? `<img src="${d.familySigUrl}" class="xy-signature-img print-signature-img" alt="家属签名" />`
+      ? `<img src="${d.familySigUrl}" class="xy-signature-img" alt="家属签名" />`
       : d.familySignature
-      ? `<span class="xy-signature-name print-signature-name">${d.familySignature}</span>`
+      ? `<span style="position:absolute;bottom:2px;left:50%;transform:translateX(-50%);font-family:'Ma Shan Zheng','KaiTi','楷体',cursive;font-size:22px;color:#000;white-space:nowrap;">${d.familySignature}</span>`
       : '';
 
     const showFamily = d.familyRelation && d.familyRelation !== '本人';
@@ -725,9 +558,7 @@ export default function ConsentSurgeryPage() {
     `;
 
     const body = `
-      ${xiangyaHeaderHtml(hospitalName, hospitalEnName, '', '')}
-      <div style="border-bottom: 2px solid #1a365d; margin-bottom: 12px;"></div>
-      ${buildBilingualTitleHtml('手术知情同意书', SECTION_EN_MAP['手术知情同意书'] || 'SURGICAL INFORMED CONSENT', 1)}
+      ${xiangyaHeaderHtml(hospitalName, hospitalEnName, '手术知情同意书', 'SURGICAL CONSENT FORM')}
       ${xiangyaPatientInfoHtml({
         name: d.patientName,
         gender: d.patientGender,
@@ -753,75 +584,74 @@ export default function ConsentSurgeryPage() {
         <span style="font-family:'SimHei','黑体',sans-serif;font-weight:bold;">麻醉方式：</span>${d.anesthesia || '—'}
       </div>
 
-      ${buildSectionTitleCnHtml('手术风险及可能发生的并发症', 2)}
+      <div class="xy-section-title">手术风险及可能发生的并发症</div>
       <ul style="margin:8px 0;padding-left:20px;column-count:2;column-gap:24px;font-family:'SimSun','宋体',serif;line-height:1.9;">
         ${riskItemsHtml}
         ${otherRiskHtml}
       </ul>
 
-      ${buildSectionTitleCnHtml('替代治疗方案', 2)}
+      <div class="xy-section-title">替代治疗方案</div>
       <div style="white-space:pre-wrap;font-family:'SimSun','宋体',serif;line-height:1.9;">
         ${d.alternative || '药物保守治疗、介入治疗等，具体根据病情选择'}
       </div>
 
-      ${buildSectionTitleCnHtml('患者/家属意见', 2)}
+      <div class="xy-section-title">患者/家属意见</div>
       <div style="font-family:'SimSun','宋体',serif;line-height:1.9;">
         ${d.consentOpinion === 'agree' ? '我已详细阅读并理解以上内容，自愿同意手术。' : '我已详细阅读并理解以上内容，不同意手术。'}
       </div>
 
-      <div class="xy-signature-block print-signature-block">
-        <div class="xy-signature-row print-signature-row">
-          <div class="xy-signature-col print-signature-col">
-            <span class="xy-signature-label print-signature-label">患者签名：</span>
-            <span class="xy-signature-line print-signature-line">${patientSigHtml}</span>
+      <div class="xy-signature-block">
+        <div class="xy-signature-row">
+          <div class="xy-signature-col">
+            <span class="xy-signature-label">患者签名：</span>
+            <span class="xy-signature-line">${patientSigHtml}</span>
           </div>
           ${showFamily ? `
-          <div class="xy-signature-col print-signature-col">
-            <span class="xy-signature-label print-signature-label">家属签名：</span>
-            <span class="xy-signature-line print-signature-line">${familySigHtml}</span>
+          <div class="xy-signature-col">
+            <span class="xy-signature-label">家属签名：</span>
+            <span class="xy-signature-line">${familySigHtml}</span>
           </div>
           ` : ''}
-          <div class="xy-signature-col print-signature-col">
-            <span class="xy-signature-label print-signature-label">${showFamily ? '' : ' '}</span>
+          <div class="xy-signature-col">
+            <span class="xy-signature-label">${showFamily ? '' : ' '}</span>
             <span style="flex:1;border-bottom:1px solid transparent;min-height:40px;display:inline-block;margin-left:6px;"></span>
           </div>
         </div>
         ${showFamily ? `
-        <div class="xy-signature-row print-signature-row">
-          <div class="xy-signature-col print-signature-col">
-            <span class="xy-signature-label print-signature-label">&nbsp;</span>
-            <span class="xy-signature-line print-signature-line"></span>
+        <div class="xy-signature-row">
+          <div class="xy-signature-col">
+            <span class="xy-signature-label">&nbsp;</span>
+            <span class="xy-signature-line"></span>
           </div>
-          <div class="xy-signature-col print-signature-col">
-            <span class="xy-signature-label print-signature-label">与患者关系：</span>
-            <span class="xy-signature-line print-signature-line"><span class="xy-date-inline print-date-inline">${d.familyRelation || ''}</span></span>
+          <div class="xy-signature-col">
+            <span class="xy-signature-label">与患者关系：</span>
+            <span class="xy-signature-line"><span class="xy-date-inline">${d.familyRelation || ''}</span></span>
           </div>
-          <div class="xy-signature-col print-signature-col">
-            <span class="xy-signature-label print-signature-label">日　　期：</span>
-            <span class="xy-signature-line print-signature-line"><span class="xy-date-inline print-date-inline">${familyDateText}</span></span>
+          <div class="xy-signature-col">
+            <span class="xy-signature-label">签字日期：</span>
+            <span class="xy-signature-line"><span class="xy-date-inline">${familyDateText}</span></span>
           </div>
         </div>
         ` : ''}
         <div style="border-top:1px dashed #999;margin:16px 0;"></div>
-        <div class="xy-signature-row print-signature-row">
+        <div class="xy-signature-row">
           ${xiangyaSignatureLineHtml('经治医师签名', surgeonSigUrl || undefined)}
           ${xiangyaSignatureLineHtml('上级医师签名', seniorSigUrl || undefined)}
         </div>
         <div style="margin-top:20px;display:flex;justify-content:flex-end;break-inside:avoid;page-break-inside:avoid;">
           <div class="xy-seal-wrap">
             <img src="${stampUrl}" class="xy-seal-img" alt="医院业务专用章" />
-            <div class="xy-seal-text">日　　期：${doctorDateText}</div>
+            <div class="xy-seal-text">日期：${doctorDateText}</div>
           </div>
         </div>
       </div>
     `;
 
-    return xiangyaWrapHtml('手术知情同意书', EMR_SECTION_TITLE_CSS + extraStyles, body);
+    return xiangyaWrapHtml('手术知情同意书', extraStyles, body);
   };
 
   const handlePrint = () => {
-    if (!printContentRef.current) return;
-    printFromDom(printContentRef.current, '手术知情同意书');
+    printDocument(buildPrintHtml(), '手术知情同意书');
   };
 
   const handleDoctorSelect = (person: { id: string; name: string; title: string; department: string }) => {
@@ -837,12 +667,12 @@ export default function ConsentSurgeryPage() {
   const handleSave = () => {
     try {
       const data = {
-        selectedPatientId, patientName, patientGender, patientAge, department, ward, bedNo, patientNo,
+        selectedPatientId, patientName, patientGender, patientAge, department, bedNo, patientNo,
         surgeries, surgeryGrade, surgeryIcd9, anesthesia, selectedRisks, otherRisks,
         alternative, consentOpinion, patientSignature, patientSigUrl, familySignature, familySigUrl, familyRelation,
         familySignDate,
         consentDate, surgeonName, doctorSigned, seniorDoctorName, seniorDoctorSigned,
-        preDiagnosisItems, customDiagnoses, bodyHtml,
+        preDiagnosisItems, customDiagnoses,
       };
       localStorage.setItem('consent_surgery_data', JSON.stringify(data));
       toast.success('手术同意书已保存至本地');
@@ -852,198 +682,519 @@ export default function ConsentSurgeryPage() {
   };
 
   return (
-    <div className="space-y-4 pb-8">
-
-      <ConsentPageHeader
-        icon={<FileCheck className="w-5 h-5 text-white" />}
-        iconBg="bg-red-600"
-        title="手术知情同意书"
-        patientText={patientName ? `${patientName} · ${patientGender} · ${patientAge}岁` : '未选择患者'}
-        onBack={() => navigate(-1)}
-        actions={
-          <>
-            <div className="text-xs text-slate-400 max-w-[200px] text-right leading-tight hidden md:block">
-              打印时请在浏览器打印设置中关闭「页眉和页脚」选项，以获得最佳打印效果
-            </div>
-            <Button variant="outline" onClick={handlePrint}>
-              <Printer className="w-4 h-4 mr-1" /> 打印
-            </Button>
-            <Button variant="outline" onClick={handleExportImage}>
-              <ImageIcon className="w-4 h-4 mr-1" /> 导出图片
-            </Button>
-            <Button variant="outline" onClick={handleExportTemplate}>
-              <FileText className="w-4 h-4 mr-1" /> 导出模板
-            </Button>
-            <Button variant="outline" onClick={handleSave}>
-              <Save className="w-4 h-4 mr-1" /> 保存
-            </Button>
-            <Button variant="default" onClick={handleSubmit}>
-              <Send className="w-4 h-4 mr-1" /> 提交
-            </Button>
-          </>
+    <div className="space-y-4 pb-8 consent-surgery-page">
+      <style>{`
+        @media print {
+          body {
+            overflow: visible !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            background: #fff !important;
+          }
+          .consent-surgery-page > *:not([data-print-content]) {
+            display: none !important;
+          }
+          [data-print-content] {
+            display: block !important;
+            max-width: none !important;
+            margin: 0 !important;
+          }
+          [data-print-content] .card,
+          [data-print-content] .overflow-hidden {
+            overflow: visible !important;
+            box-shadow: none !important;
+            border: none !important;
+          }
+          [data-print-content] .rounded-lg,
+          [data-print-content] .rounded-md {
+            border-radius: 0 !important;
+          }
+          [data-print-content] section,
+          [data-print-content] .mb-5,
+          [data-print-content] .mb-6 {
+            break-inside: avoid;
+            page-break-inside: auto;
+          }
+          [data-print-content] input,
+          [data-print-content] textarea {
+            border: none !important;
+            box-shadow: none !important;
+            background: transparent !important;
+            color: #1a202c !important;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+          }
+          [data-print-content] .border-b {
+            border-bottom: 1px solid #94a3b8 !important;
+          }
+          * {
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+          }
+           @page {
+             size: A4 portrait;
+             margin: 15mm;
+           }
+           [data-seal-area],
+           .seal-area,
+           [data-print-content] .seal-date-wrap {
+             break-inside: avoid;
+             page-break-inside: auto;
+             overflow: visible !important;
+           }
+           [data-print-content] .card,
+           [data-print-content] .card-content,
+           [data-print-content] .overflow-hidden {
+             overflow: visible !important;
+           }
+            .print-header {
+             text-align: center !important;
+             margin-bottom: 16px !important;
+             padding-bottom: 12px !important;
+             border-bottom: 2px solid #334155 !important;
+             display: block !important;
+             justify-content: normal !important;
+           }
+           .print-header-left {
+             display: inline-flex !important;
+             align-items: center;
+             gap: 12px;
+           }
+           .print-header-logo {
+             height: 44px !important;
+             width: 44px !important;
+             border-radius: 50% !important;
+             object-fit: cover !important;
+           }
+            .print-header-hospital {
+              font-size: 26px !important;
+              font-weight: bold !important;
+              color: #1a365d !important;
+              line-height: 1.2 !important;
+            }
+            .print-header-right {
+             display: none !important;
+           }
         }
-      />
+      `}</style>
+
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 md:gap-0 print:hidden">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-lg bg-red-600 flex items-center justify-center">
+            <FileCheck className="w-5 h-5 text-white" />
+          </div>
+          <div>
+            <h2 className="text-xl font-bold text-slate-800">手术知情同意书</h2>
+            <p className="text-sm text-slate-500">
+              患者：{patientName} · {patientGender} · {patientAge}岁
+            </p>
+          </div>
+        </div>
+         <div className="flex items-center gap-2 flex-wrap justify-end">
+           <div className="text-xs text-slate-400 max-w-[200px] text-right leading-tight w-full md:w-auto md:max-w-[200px]">
+              打印时请在浏览器打印设置中关闭「页眉和页脚」选项，以获得最佳打印效果
+           </div>
+           <Button variant="outline" onClick={handlePrint}>
+              <Printer className="w-4 h-4 mr-1" />
+              打印
+            </Button>
+           <Button variant="outline" onClick={handleExportImage}>
+             <ImageIcon className="w-4 h-4 mr-1" />
+             导出图片
+           </Button>
+           <Button variant="outline" onClick={handleExportTemplate}>
+             <FileText className="w-4 h-4 mr-1" />
+             导出模板
+           </Button>
+          <Button variant="outline" onClick={() => setIsEditing(!isEditing)}>
+            {isEditing ? (<><Eye className="w-4 h-4 mr-1" /> 预览</>) : (<><Edit3 className="w-4 h-4 mr-1" /> 编辑</>)}
+          </Button>
+          <Button variant="outline" onClick={handleSave}>
+             <Save className="w-4 h-4 mr-1" />
+            保存
+          </Button>
+          <Button variant="default" onClick={handleSubmit}>
+            <Send className="w-4 h-4 mr-1" />
+            提交
+          </Button>
+        </div>
+      </div>
 
       {/* 患者选择栏 */}
       <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 print:hidden flex flex-col sm:flex-row items-start sm:items-center gap-3">
         <span className="text-sm font-medium text-slate-600 flex-shrink-0">当前患者：</span>
         <div className="w-full sm:w-72 flex-1 max-w-md">
-          <PatientSearchBar
-            patient={patientInfo}
-            onSelect={handlePatientSelect}
-            placeholder="搜索患者姓名 / 住院号 / 门诊号"
+          <PatientSelect
+            value={selectedPatientId}
+            onChange={handlePatientChange}
+            placeholder="选择患者"
           />
         </div>
       </div>
 
-      {/* 患者基本信息（编辑区，仅页内编辑时显示，打印/导出时隐藏） */}
-      <div className="border border-slate-300 rounded-lg p-4 bg-slate-50 print:hidden max-w-3xl mx-auto">
-        <h3 className="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">
-          <User className="w-4 h-4" />
-          患者基本信息
-        </h3>
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-3 text-sm">
-          <div className="flex items-center gap-1">
-            <span className="text-slate-500 flex-shrink-0">姓名：</span>
-            <Input
-              value={patientName}
-              onChange={(e) => setPatientName(e.target.value)}
-              className="h-7 text-sm font-medium text-slate-800 border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500"
+      {/* 同意书主体 */}
+      <div className="max-w-4xl mx-auto" data-print-content>
+        {/* 打印抬头 */}
+        <div className="print-header hidden flex-col items-center mb-4 pb-3 border-b-2 border-slate-700">
+          <div className="flex items-center gap-3">
+            <Image
+              src={nailongEmblem}
+              alt="医院logo"
+              className="print-header-logo rounded-full object-cover"
+              style={{ height: '44px', width: '44px' }}
             />
-          </div>
-          <div className="flex items-center gap-1">
-            <span className="text-slate-500 flex-shrink-0">性别：</span>
-            <Input
-              value={patientGender}
-              onChange={(e) => setPatientGender(e.target.value)}
-              className="h-7 text-sm font-medium text-slate-800 border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500"
-            />
-          </div>
-          <div className="flex items-center gap-1">
-            <span className="text-slate-500 flex-shrink-0">年龄：</span>
-            <Input
-              value={patientAge}
-              onChange={(e) => setPatientAge(e.target.value)}
-              className="h-7 text-sm font-medium text-slate-800 border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500"
-            />
-            <span className="text-slate-500">岁</span>
-          </div>
-          <div className="flex items-center gap-1">
-            <span className="text-slate-500 flex-shrink-0">科室：</span>
-            <div className="flex-1 min-w-0">
-              <DepartmentSelect
-                value={selectedDeptId}
-                onChange={handleDepartmentChange}
-                placeholder="请选择科室"
-              />
+             <div style={{ textAlign: 'center', minWidth: '340px' }}>
+               <div className="text-3xl font-bold text-slate-800" style={{ letterSpacing: '3px', textAlign: 'center' }}>
+                 {hospitalName}
+               </div>
+               <div className="text-slate-500" style={{ fontSize: '11px', letterSpacing: '2px', marginTop: '5px', textAlign: 'center', fontFamily: 'Georgia, "Times New Roman", serif' }}>
+                 {hospitalEnName}
+               </div>
+             </div>
+           </div>
+           <div className="print-header-right text-right mt-2 w-full">
+            <div
+              className="print-header-qr inline-flex items-center justify-center border border-slate-300"
+              style={{ width: '44px', height: '44px', fontSize: '9px', color: '#94a3b8' }}
+            >
+              二维码
             </div>
-          </div>
-          <div className="flex items-center gap-1">
-            <span className="text-slate-500 flex-shrink-0">病区：</span>
-            <div className="flex-1 min-w-0">
-              <SearchableSelect<{ id: string; name: string }>
-                items={wardOptions}
-                value={ward}
-                onChange={(item) => {
-                  const w = item as { id: string; name: string } | null;
-                  handleWardChange(w?.name || '');
-                }}
-                searchKeys={['name']}
-                labelKey="name"
-                valueKey="name"
-                placeholder={department ? '请选择病区' : '请先选择科室'}
-                allowCreate
-                onCreate={(kw) => {
-                  handleWardChange(kw);
-                }}
-                disabled={!department}
-                width="100%"
-              />
+            <div className="print-header-qr-text text-[8px] text-slate-400 mt-1">
+              扫码查看病历
             </div>
-          </div>
-          <div className="flex items-center gap-1">
-            <span className="text-slate-500 flex-shrink-0">床号：</span>
-            <div className="flex-1 min-w-0">
-              <BedSelect
-                value={selectedBedId}
-                onChange={handleBedChange}
-                department={department || undefined}
-                ward={ward || undefined}
-                placeholder={ward ? '请选择床位' : '请先选择病区'}
-                disabled={!ward}
-              />
-            </div>
-          </div>
-          <div className="flex items-center gap-1">
-            <span className="text-slate-500 flex-shrink-0">{getPatientNoLabel(patientNo)}：</span>
-            <Input
-              value={patientNo}
-              onChange={(e) => setPatientNo(e.target.value)}
-              className="h-7 text-sm font-medium text-slate-800 border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500"
-            />
-          </div>
-        </div>
-      </div>
-
-      <div
-        className="consent-scroll-container"
-        style={{
-          maxHeight: 'calc(100vh - 240px)',
-          overflowY: 'auto',
-          padding: '16px 0',
-        }}
-      >
-      <A4Stack ref={printContentRef}>
-        {/* 页眉：院徽 + 中英文院名 + 主标题 */}
-        <DocHeader
-          title="手术知情同意书"
-          titleEn="SURGICAL INFORMED CONSENT"
-          showDivider
-        />
-
-        {/* 患者信息栏（横线下方，横排分散对齐） */}
-        <div
-          className="mb-4 consent-patient-info"
-          style={{
-            width: '100%',
-            fontSize: '14px',
-            fontFamily: 'SimSun, 宋体, serif',
-            color: '#000',
-            lineHeight: 1.9,
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '4px 16px', width: '100%', marginBottom: '2px' }}>
-            <span style={{ whiteSpace: 'nowrap' }}>姓名：{patientName || '—'}</span>
-            <span style={{ whiteSpace: 'nowrap' }}>性别：{patientGender || '—'}</span>
-            <span style={{ whiteSpace: 'nowrap' }}>年龄：{patientAge ? `${patientAge}岁` : '—'}</span>
-            <span style={{ whiteSpace: 'nowrap' }}>科室：{department || '—'}</span>
-            <span style={{ whiteSpace: 'nowrap' }}>病区：{ward || '—'}</span>
-            <span style={{ whiteSpace: 'nowrap' }}>床号：{bedNo || '—'}</span>
-          </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '4px 16px', width: '100%' }}>
-            <span style={{ whiteSpace: 'nowrap' }}>{getPatientNoLabel(patientNo)}：{patientNo || '—'}</span>
-            <span style={{ whiteSpace: 'nowrap' }}>术前诊断：{preDiagnosisItems.length > 0 ? preDiagnosisItems.map((d: DiagnosisOption) => d.name).join('、') : '—'}</span>
           </div>
         </div>
 
-              {/* 正文富文本编辑区 */}
+        {isEditing && (
+        <Card className="overflow-hidden">
+          <CardContent className="p-0">
+            <div className="bg-white p-8">
+               <div className="flex flex-col items-center mb-6">
+                 <div className="flex items-center gap-3">
+                   <Image
+                     src={nailongEmblem}
+                     alt="院徽"
+                     className="w-12 h-12 rounded-full object-cover flex-shrink-0"
+                   />
+                   <div style={{ textAlign: 'center', minWidth: '340px' }}>
+                      <div className="text-3xl font-bold text-slate-800" style={{ letterSpacing: '3px', textAlign: 'center' }}>
+                        {hospitalName}
+                      </div>
+                      <div className="text-slate-500" style={{ fontSize: '11px', letterSpacing: '2px', marginTop: '5px', textAlign: 'center', fontFamily: 'Georgia, "Times New Roman", serif' }}>
+                        {hospitalEnName}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+               {/* 标题 */}
+               <h1 className="text-2xl font-bold text-center text-slate-800 mb-6">手术知情同意书</h1>
+
+              {/* 患者信息 */}
+              <div className="border border-slate-300 rounded-lg p-4 mb-6 bg-slate-50">
+                <h3 className="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">
+                  <User className="w-4 h-4" />
+                  患者基本信息
+                </h3>
+                <div className="grid grid-cols-2 md:grid-cols-3 gap-3 text-sm">
+                  <div className="flex items-center gap-1">
+                    <span className="text-slate-500 flex-shrink-0">姓名：</span>
+                    <Input
+                      value={patientName}
+                      onChange={(e) => setPatientName(e.target.value)}
+                      className="h-7 text-sm font-medium text-slate-800 border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500"
+                    />
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <span className="text-slate-500 flex-shrink-0">性别：</span>
+                    <Input
+                      value={patientGender}
+                      onChange={(e) => setPatientGender(e.target.value)}
+                      className="h-7 text-sm font-medium text-slate-800 border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500"
+                    />
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <span className="text-slate-500 flex-shrink-0">年龄：</span>
+                    <Input
+                      value={patientAge}
+                      onChange={(e) => setPatientAge(e.target.value)}
+                      className="h-7 text-sm font-medium text-slate-800 border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500"
+                    />
+                    <span className="text-slate-500">岁</span>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <span className="text-slate-500 flex-shrink-0">科室：</span>
+                    <div className="flex-1 min-w-0">
+                      <DepartmentSelect
+                        value={selectedDeptId}
+                        onChange={handleDepartmentChange}
+                        placeholder="请选择科室"
+                      />
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <span className="text-slate-500 flex-shrink-0">床号：</span>
+                    <div className="flex-1 min-w-0">
+                      <BedSelect
+                        value={selectedBedId}
+                        onChange={handleBedChange}
+                        department={department || undefined}
+                        placeholder="请选择床位"
+                      />
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <span className="text-slate-500 flex-shrink-0">{getPatientNoLabel(patientNo)}：</span>
+                    <Input
+                      value={patientNo}
+                      onChange={(e) => setPatientNo(e.target.value)}
+                      className="h-7 text-sm font-medium text-slate-800 border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* 术前诊断 */}
               <div className="mb-5">
-                <RichTextEditor
-                  value={bodyHtml}
-                  onChange={setBodyHtml}
-                  minHeight="400px"
-                  showTitleBar={false}
+                <label className="text-sm font-bold text-slate-700 mb-2 block">
+                  术前诊断
+                </label>
+                <div className="print:hidden">
+                  <SearchableSelect<DiagnosisOption>
+                    items={allDiagnosisOptions}
+                    value={preDiagnosisItems.map((it: DiagnosisOption) => it.key)}
+                    onChange={(items: DiagnosisOption | DiagnosisOption[]) => {
+                      setPreDiagnosisItems(Array.isArray(items) ? items : [items]);
+                    }}
+                    searchKeys={['name', 'code']}
+                    labelKey="name"
+                    valueKey="key"
+                    subLabelKey="code"
+                    placeholder="搜索诊断名称或ICD编码，如：高血压、糖尿病、I10、E11"
+                    multiple
+                    showChips
+                    allowCreate
+                    onCreate={(keyword: string) => {
+                      const newItem: DiagnosisOption = {
+                        key: `custom-${Date.now()}-${keyword}`,
+                        name: keyword,
+                        code: '',
+                      };
+                      setCustomDiagnoses((prev: DiagnosisOption[]) => [...prev, newItem]);
+                      setPreDiagnosisItems((prev: DiagnosisOption[]) => [...prev, newItem]);
+                    }}
+                    renderItem={(item: DiagnosisOption, _selected: boolean) => (
+                      <span className="text-sm font-medium text-slate-800 truncate">
+                        {item.name}
+                      </span>
+                    )}
+                  />
+                </div>
+                <div className="hidden print:block text-sm text-slate-800 min-h-[24px] leading-relaxed">
+                  {preDiagnosisItems.length > 0 ? (
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 24px', lineHeight: '1.8' }}>
+                      {mergeDiagnosisSubcategories(preDiagnosisItems).map((d: DiagnosisOption, i: number) => (
+                        <div key={d.key} style={{ flex: '1 1 calc(50% - 12px)', minWidth: 0 }}>
+                          {i + 1}. {formatDiagnosisDualCode(d.name, d.code, lookupIcd11ByName(d.name))}
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    FULL_WIDTH_SPACES
+                  )}
+                </div>
+              </div>
+
+              {/* 拟施手术 */}
+              <div className="mb-5">
+                <label className="text-sm font-bold text-slate-700 mb-2 block">
+                  拟施手术名称
+                </label>
+                <div className="space-y-2">
+                  {surgeries.map((surgery: string, index: number) => (
+                    <div key={index} className="flex items-center gap-2">
+                      <Input
+                        value={surgery}
+                        onChange={(e) => handleSurgeryChange(index, e.target.value)}
+                        onFocus={() => {
+                          setSurgeryPickerTargetIndex(index);
+                          setSurgeryPickerOpen(true);
+                        }}
+                        onClick={() => {
+                          setSurgeryPickerTargetIndex(index);
+                          setSurgeryPickerOpen(true);
+                        }}
+                        className="text-sm cursor-pointer flex-1"
+                        placeholder="点击选择手术名称"
+                        readOnly
+                      />
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => handleRemoveSurgery(index)}
+                        disabled={surgeries.length <= 1}
+                        className="h-9 w-9 flex-shrink-0"
+                        aria-label="删除手术"
+                      >
+                        <X className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleAddSurgery}
+                  className="mt-2 text-xs"
+                >
+                  <Plus className="w-3.5 h-3.5 mr-1" />
+                  添加手术
+                </Button>
+
+              </div>
+              <div className="hidden print:block text-sm text-slate-800 p-2 border-b border-slate-200 mb-5">
+                {surgeryDisplayText || '__________'}
+              </div>
+
+              {/* 手术分级 */}
+              <div className="mb-5">
+                <label className="text-sm font-bold text-slate-700 mb-2 block">
+                  手术分级
+                </label>
+                <Select value={surgeryGrade} onValueChange={setSurgeryGrade}>
+                  <SelectTrigger className="text-sm">
+                    <SelectValue placeholder="请选择手术分级" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="一级手术">一级手术</SelectItem>
+                    <SelectItem value="二级手术">二级手术</SelectItem>
+                    <SelectItem value="三级手术">三级手术</SelectItem>
+                    <SelectItem value="四级手术">四级手术</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {/* 麻醉方式 */}
+              <div className="mb-5">
+                <label className="text-sm font-bold text-slate-700 mb-2 block">
+                  麻醉方式
+                </label>
+                <Select value={anesthesia} onValueChange={setAnesthesia}>
+                  <SelectTrigger className="text-sm">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="全身麻醉">全身麻醉</SelectItem>
+                    <SelectItem value="椎管内麻醉">椎管内麻醉</SelectItem>
+                    <SelectItem value="神经阻滞麻醉">神经阻滞麻醉</SelectItem>
+                    <SelectItem value="局部麻醉">局部麻醉</SelectItem>
+                    <SelectItem value="MAC 麻醉">MAC 麻醉</SelectItem>
+                    <SelectItem value="腰麻">腰麻</SelectItem>
+                    <SelectItem value="硬膜外麻醉">硬膜外麻醉</SelectItem>
+                    <SelectItem value="腰硬联合麻醉">腰硬联合麻醉</SelectItem>
+                    <SelectItem value="其他">其他</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {/* 手术风险 */}
+              <div className="mb-5">
+                <label className="text-sm font-bold text-slate-700 mb-2 flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 text-amber-500" />
+                  手术风险及可能发生的并发症
+                </label>
+                <p className="text-xs text-slate-500 mb-3 text-left">
+                  医生已向我详细告知以下手术风险，我已充分理解：
+                </p>
+                <div className="border border-slate-200 rounded-lg p-4 bg-amber-50/30 space-y-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {SURGERY_RISKS.map((risk) => (
+                      <div key={risk.id} className="flex items-start gap-2">
+                        <Checkbox
+                          id={risk.id}
+                          checked={selectedRisks.includes(risk.id)}
+                          onCheckedChange={() => toggleRisk(risk.id)}
+                          className="mt-0.5"
+                        />
+                        <label
+                          htmlFor={risk.id}
+                          className="text-sm text-slate-700 cursor-pointer leading-tight"
+                        >
+                          {risk.name}
+                        </label>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="pt-2 border-t border-amber-200/50">
+                    <label className="text-sm text-slate-600 mb-1 block">其他风险（请补充）</label>
+                    <Textarea
+                      value={otherRisks}
+                      onChange={(e) => setOtherRisks(e.target.value)}
+                      className="min-h-[60px] text-sm bg-white"
+                      placeholder="请补充其他风险..."
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* 替代治疗方案 */}
+              <div className="mb-5">
+                <label className="text-sm font-bold text-slate-700 mb-2 block">
+                  替代治疗方案
+                </label>
+                <Textarea
+                  value={alternative}
+                  onChange={(e) => setAlternative(e.target.value)}
+                  className="min-h-[80px] text-sm whitespace-pre-wrap"
+                  placeholder="请输入替代治疗方案..."
                 />
+              </div>
+
+              {/* 患者/家属意见 */}
+              <div className="mb-5">
+                <label className="text-sm font-bold text-slate-700 mb-2 block">
+                  患者/家属意见
+                </label>
+                <div className="border border-slate-200 rounded-lg p-4 bg-blue-50/30">
+                  <p className="text-sm text-slate-700 mb-3 leading-relaxed text-left">
+                    我已详细了解上述病情、手术方案、麻醉方式、手术风险及替代治疗方案。
+                    经慎重考虑，我<span className="font-bold text-blue-600">（同意 / 不同意）</span>接受手术治疗。
+                    我理解手术过程中可能出现各种情况，如遇紧急情况或术前未预料到的情况，
+                    我授权医生根据具体情况调整手术方案。我愿意承担相应的风险和后果。
+                  </p>
+                  <RadioGroup
+                    value={consentOpinion}
+                    onValueChange={(v) => setConsentOpinion(v as typeof consentOpinion)}
+                    className="flex gap-4 sm:gap-6 flex-wrap"
+                  >
+                    <div className="flex items-center gap-2">
+                      <RadioGroupItem value="agree" id="agree" />
+                      <Label htmlFor="agree" className="text-sm font-medium text-emerald-600 cursor-pointer">
+                        <CheckCircle className="w-4 h-4 inline mr-1" />
+                        同意手术
+                      </Label>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <RadioGroupItem value="disagree" id="disagree" />
+                      <Label htmlFor="disagree" className="text-sm font-medium text-red-600 cursor-pointer">
+                        不同意手术
+                      </Label>
+                    </div>
+                  </RadioGroup>
+                </div>
               </div>
 
                {/* 签字区 */}
                <div className="border-t-2 border-slate-300 pt-4 mt-2">
-                 <div className="mb-3"><BilingualTitle cn="签字区" level={2} align="left" /></div>
+                 <h3 className="text-sm font-bold text-slate-700 mb-3 text-center">
+                   签 字 区
+                 </h3>
                    <div className={`grid grid-cols-1 gap-4 ${familyRelation === '本人' ? 'md:grid-cols-1' : 'md:grid-cols-2'}`}>
                      {/* 患者签字 */}
                      <div className="flex flex-col">
                        <div className="flex items-end gap-2">
-                         <span className="text-sm text-slate-700 whitespace-nowrap flex-shrink-0 w-20 text-left pb-0.5">患者签名：</span>
+                         <span className="text-sm text-slate-700 whitespace-nowrap flex-shrink-0 w-20 text-right pb-0.5">患者签名：</span>
                          <Input
                            value={patientSignature}
                            onChange={(e) => setPatientSignature(e.target.value)}
@@ -1056,7 +1207,7 @@ export default function ConsentSurgeryPage() {
                      {familyRelation !== '本人' && (
                        <div className="flex flex-col">
                          <div className="flex items-end gap-2">
-                            <span className="text-sm text-slate-700 whitespace-nowrap flex-shrink-0 w-20 text-left pb-0.5">家属签名：</span>
+                           <span className="text-sm text-slate-700 whitespace-nowrap flex-shrink-0 w-20 text-right pb-0.5">家属签名：</span>
                            <Input
                              value={familySignature}
                              onChange={(e) => setFamilySignature(e.target.value)}
@@ -1082,19 +1233,11 @@ export default function ConsentSurgeryPage() {
                          {familyRelation !== '本人' && (
                            <div className="ml-24 mt-2">
                              <label className="text-xs text-slate-600 mb-1 block">签字日期</label>
-                             <input
-                               type="datetime-local"
-                               value={familySignDate ? familySignDate.replace(' ', 'T') : ''}
-                               onChange={(e) => {
-                                 const v = e.target.value;
-                                 if (v) {
-                                   const mt = v.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
-                                   if (mt) setFamilySignDate(`${mt[1]}-${mt[2]}-${mt[3]} ${mt[4]}:${mt[5]}`);
-                                 } else {
-                                   setFamilySignDate('');
-                                 }
-                               }}
-                               className="text-sm w-44 h-8 px-2 border border-slate-300 rounded focus:outline-none focus:border-blue-500"
+                             <Input
+                               type="date"
+                               value={familySignDate}
+                               onChange={(e) => setFamilySignDate(e.target.value)}
+                               className="text-sm w-40"
                              />
                            </div>
                          )}
@@ -1139,19 +1282,11 @@ export default function ConsentSurgeryPage() {
                             <Calendar className="w-3.5 h-3.5 inline mr-1" />
                             日期时间
                           </label>
-                          <input
-                            type="datetime-local"
-                            value={consentDate ? consentDate.replace(' ', 'T') : ''}
-                            onChange={(e) => {
-                              const v = e.target.value;
-                              if (v) {
-                                const mt = v.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
-                                if (mt) setConsentDate(`${mt[1]}-${mt[2]}-${mt[3]} ${mt[4]}:${mt[5]}`);
-                              } else {
-                                setConsentDate('');
-                              }
-                            }}
-                            className="relative z-10 text-sm w-44 h-8 px-2 border border-slate-300 rounded focus:outline-none focus:border-blue-500"
+                          <Input
+                            type="date"
+                            value={consentDate}
+                            onChange={(e) => setConsentDate(e.target.value)}
+                            className="relative z-10 text-sm w-44"
                           />
                         </div>
                       </div>
@@ -1165,26 +1300,11 @@ export default function ConsentSurgeryPage() {
                   我已认真阅读并理解全部内容，自主做出以上决定。如有疑问，我已得到满意解答。
                 </p>
               </div>
-      </A4Stack>
+            </div>
+          </CardContent>
+        </Card>
+        )}
       </div>
-
-      <style>{`
-        .consent-scroll-container .rich-editor-wrapper > .border-b.bg-white.flex-shrink-0 {
-          position: sticky !important;
-          top: 0;
-          z-index: 20;
-          background: #fff;
-        }
-        .consent-scroll-container .rich-editor-wrapper [contenteditable] p,
-        .consent-scroll-container .rich-editor-wrapper [contenteditable] div,
-        .consent-scroll-container .rich-editor-wrapper [contenteditable] span,
-        .consent-scroll-container .rich-editor-wrapper [contenteditable] li {
-          font-size: 14px !important;
-          line-height: 1.7 !important;
-          color: #000 !important;
-        }
-      `}</style>
-
       <SurgeryPicker
         open={surgeryPickerOpen}
         onClose={() => setSurgeryPickerOpen(false)}
@@ -1229,7 +1349,7 @@ export default function ConsentSurgeryPage() {
           fontSize: '14px',
           lineHeight: 1.8,
           color: '#000',
-          padding: '20mm',
+          padding: '17mm 18mm 15mm',
           boxSizing: 'border-box',
         }}
       >
@@ -1237,7 +1357,7 @@ export default function ConsentSurgeryPage() {
         <div style={{ textAlign: 'center', marginBottom: '20px' }}>
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: '12px' }}>
             <Image
-              src={hospitalEmblem}
+              src={nailongEmblem}
               alt="院徽"
               style={{ width: '48px', height: '48px', borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }}
             />
@@ -1276,18 +1396,104 @@ export default function ConsentSurgeryPage() {
           </div>
         </div>
 
-        {/* 正文 */}
+        {/* 术前诊断 */}
+        <div style={{ margin: '6px 0' }}>
+          <span style={{ fontWeight: 'bold' }}>术前诊断：</span>
+        </div>
+        {mergeDiagnosisSubcategories(preDiagnosisItems).length > 0 ? (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 24px', lineHeight: 1.8, marginBottom: '12px' }}>
+            {mergeDiagnosisSubcategories(preDiagnosisItems).map((d: DiagnosisOption, i: number) => (
+              <div key={d.key} style={{ flex: '1 1 calc(50% - 12px)', minWidth: 0 }}>
+                {i + 1}. {formatDiagnosisDualCode(d.name, d.code, lookupIcd11ByName(d.name))}
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div style={{ marginBottom: '12px' }}>—</div>
+        )}
+
+        <div style={{ margin: '6px 0' }}>
+          <span style={{ fontWeight: 'bold' }}>拟行手术：</span>
+          {surgeryDisplayText || '—'}
+        </div>
+        <div style={{ margin: '6px 0' }}>
+          <span style={{ fontWeight: 'bold' }}>手术分级：</span>
+          {surgeryGrade || '—'}
+        </div>
+        <div style={{ margin: '6px 0' }}>
+          <span style={{ fontWeight: 'bold' }}>麻醉方式：</span>
+          {anesthesia || '—'}
+        </div>
+
+        {/* 风险 */}
         <div
           style={{
-            fontFamily: '"SimSun", "宋体", serif',
-            fontSize: '14px',
-            lineHeight: 1.9,
-            color: '#000',
-            margin: '12px 0',
+            fontWeight: 'bold',
+            fontSize: '16px',
+            margin: '16px 0 8px',
+            borderBottom: '1px solid #ccc',
+            paddingBottom: '4px',
+          }}
+        >
+          手术风险及可能发生的并发症
+        </div>
+        <ul
+          style={{
+            margin: '8px 0',
+            paddingLeft: '20px',
+            columnCount: 2,
+            columnGap: '24px',
             textAlign: 'left',
           }}
-          dangerouslySetInnerHTML={{ __html: bodyHtml }}
-        />
+        >
+          {selectedRisks.length > 0
+            ? selectedRisks.map((id: string) => {
+                const risk = SURGERY_RISKS.find((o) => o.id === id);
+                return risk ? (
+                  <li key={id} style={{ margin: '4px 0', breakInside: 'avoid' }}>
+                    {risk.name}
+                  </li>
+                ) : null;
+              })
+            : null}
+          {otherRisks && (
+            <li style={{ margin: '4px 0', breakInside: 'avoid' }}>{otherRisks}</li>
+          )}
+        </ul>
+
+        {/* 替代方案 */}
+        <div
+          style={{
+            fontWeight: 'bold',
+            fontSize: '16px',
+            margin: '16px 0 8px',
+            borderBottom: '1px solid #ccc',
+            paddingBottom: '4px',
+          }}
+        >
+          替代治疗方案
+        </div>
+        <div style={{ whiteSpace: 'pre-wrap', textAlign: 'left' }}>
+          {alternative || '药物保守治疗、介入治疗等，具体根据病情选择'}
+        </div>
+
+        {/* 意见 */}
+        <div
+          style={{
+            fontWeight: 'bold',
+            fontSize: '16px',
+            margin: '16px 0 8px',
+            borderBottom: '1px solid #ccc',
+            paddingBottom: '4px',
+          }}
+        >
+          患者/家属意见
+        </div>
+        <div style={{ textAlign: 'left' }}>
+          {consentOpinion === 'agree'
+            ? '我已详细阅读并理解以上内容，自愿同意手术。'
+            : '我已详细阅读并理解以上内容，不同意手术。'}
+        </div>
 
         {/* 签字区 */}
         <div
@@ -1517,11 +1723,75 @@ export default function ConsentSurgeryPage() {
               }}
             />
             <div style={{ position: 'relative', zIndex: 1, fontSize: '14px', lineHeight: 1.4 }}>
-              日　　期：{consentDate || new Date().toLocaleString('zh-CN', { hour12: false }).replace(/\//g, '-')}
+              日期：{consentDate || new Date().toLocaleDateString('zh-CN')}
             </div>
           </div>
         </div>
       </div>
+
+      {!isEditing && (
+      <Card className="print:hidden">
+        <CardContent className="p-4">
+          <h3 className="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">
+            <FileText className="w-4 h-4" /> 正式文书预览（与打印/导出效果一致）
+          </h3>
+          <div style={{
+            width: '100%',
+            maxHeight: '800px',
+            overflow: 'auto',
+            border: '1px solid #e2e8f0',
+            borderRadius: '6px',
+            background: '#f1f5f9',
+            padding: '12px',
+          }}>
+            <iframe
+              key={JSON.stringify({
+                name: patientName,
+                gender: patientGender,
+                age: patientAge,
+                dept: department,
+                bed: bedNo,
+                no: patientNo,
+                diagLen: preDiagnosisItems.length,
+                surg: surgeryDisplayText,
+                grade: surgeryGrade,
+                anes: anesthesia,
+                risks: selectedRisks.join(','),
+                other: otherRisks,
+                alt: alternative,
+                opinion: consentOpinion,
+                famRel: familyRelation,
+                famDate: familySignDate,
+                surgeon: surgeonName,
+                surgeonSigned: doctorSigned,
+                senior: seniorDoctorName,
+                seniorSigned: seniorDoctorSigned,
+                date: consentDate,
+              })}
+              srcDoc={buildPrintHtml()}
+              title="手术知情同意书预览"
+              style={{
+                width: '100%',
+                minHeight: '600px',
+                border: 'none',
+                background: '#fff',
+                boxShadow: '0 2px 8px rgba(0,0,0,0.1)',
+              }}
+              onLoad={(e) => {
+                const iframe = e.currentTarget;
+                try {
+                  const doc = iframe.contentDocument;
+                  if (doc && doc.body) {
+                    const height = doc.body.scrollHeight + 40;
+                    iframe.style.height = `${height}px`;
+                  }
+                } catch { /* ignore */ }
+              }}
+            />
+          </div>
+        </CardContent>
+      </Card>
+      )}
     </div>
   );
 }

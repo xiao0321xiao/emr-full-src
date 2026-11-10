@@ -1,13 +1,12 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { User, Lock, Eye, EyeOff, AlertCircle, ChevronRight } from 'lucide-react';
-import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { useHisAuth } from '@client/src/contexts/HisAuthContext';
 import { toast } from 'sonner';
 import { Image } from '@client/src/components/ui/image';
-import { HOSPITAL_CN_NAME } from '@client/src/utils/hospital-constants';
 
 const ROLES = ['患者', '医生', '管理员'] as const;
 type RoleType = (typeof ROLES)[number];
@@ -32,7 +31,7 @@ export default function LoginPage() {
   }, [isAuthenticated, navigate, from]);
 
   useEffect(() => {
-    document.title = `登录 - ${HOSPITAL_CN_NAME} HIS 系统`;
+    document.title = '登录 - 奶龙国第一人民医院 HIS 系统';
   }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -234,11 +233,11 @@ export default function LoginPage() {
             <div className="mb-6">
               <div className="flex items-center justify-center gap-3">
                 <div className="w-12 h-12 flex-shrink-0">
-                  <Image src={hospitalEmblem} alt="医院院徽" className="w-full h-full rounded-full object-cover" />
+                  <Image src={nailongEmblem} alt="医院院徽" className="w-full h-full rounded-full object-cover" />
                 </div>
                 <div className="text-left">
                   <h1 className="text-xl font-bold" style={{ color: '#dd6b20' }}>
-                    {HOSPITAL_CN_NAME}
+                    奶龙国第一人民医院
                   </h1>
                   <p className="text-sm text-slate-500 mt-0.5">HIS 系统</p>
                 </div>
@@ -309,15 +308,22 @@ export default function LoginPage() {
                 ))}
               </div>
 
-              <div className="pt-1">
+              <div className="flex items-center gap-3 pt-1">
                 <Button
                   type="submit"
                   disabled={loading}
-                  className="w-full h-11 text-white font-medium"
+                  className="flex-1 h-11 text-white font-medium"
                   style={{ backgroundColor: '#38a169' }}
                 >
                   {loading ? '登录中...' : '登 录'}
                   <ChevronRight className="w-4 h-4 ml-1" />
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-11 px-5 text-slate-500 border-slate-300"
+                >
+                  注册
                 </Button>
               </div>
 
@@ -325,7 +331,7 @@ export default function LoginPage() {
           </div>
 
           <p className="text-center text-xs text-slate-500 mt-4">
-            © 2026 {HOSPITAL_CN_NAME} HIS 系统 · 仅供内部使用
+            © 2026 奶龙国第一人民医院 HIS 系统 · 仅供内部使用
           </p>
         </div>
       </div>

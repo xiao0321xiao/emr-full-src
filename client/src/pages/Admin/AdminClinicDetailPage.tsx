@@ -36,9 +36,8 @@ import { getDepartmentDisplayName } from '@client/src/utils/department-map';
 import { formatAge } from '@client/src/utils/format-age';
 import { getDoctorSignature, hasDoctorSignature } from '@client/src/utils/doctor-signature';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
-import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
-import { fmtDateTimeCn } from '@client/src/utils/date-format';
 import { AUXILIARY_EXAM_CATEGORIES } from '@client/src/data/auxiliary-exam';
 import { parseAuxExamText } from '@client/src/data/clinic';
 import type { ParsedAuxExamResult } from '@client/src/data/clinic';
@@ -413,7 +412,7 @@ const AdminClinicDetailPage: React.FC = () => {
          </div>
      </div>`;
 
-    const emblemUrl = new URL(hospitalEmblem, window.location.href).href;
+    const emblemUrl = new URL(nailongEmblem, window.location.href).href;
 
     const htmlContent = `
 <!DOCTYPE html>
@@ -503,16 +502,13 @@ const AdminClinicDetailPage: React.FC = () => {
     /* 患者信息 */
     .patient-row {
       display: flex;
-      flex-wrap: wrap;
-      justify-content: flex-start;
+      justify-content: space-between;
       align-items: flex-start;
-      gap: 0 1.5em;
       font-size: 10pt;
-      line-height: 1.8;
+      line-height: 1.3;
       padding: 3px 0;
       border-top: 1px solid #2d3748;
       border-bottom: 1px solid #2d3748;
-      word-break: break-all;
     }
     .patient-row.second {
       border-top: none;
@@ -725,6 +721,7 @@ const AdminClinicDetailPage: React.FC = () => {
        }
      .signature-blank {
        height: 28px;
+       border-bottom: 1px solid #2d3748;
        position: relative;
        z-index: 1;
      }
@@ -778,7 +775,7 @@ const AdminClinicDetailPage: React.FC = () => {
     <span class="full-width">住址：${record.address || '________________________________________'}</span>
   </div>
   <div class="patient-row second">
-    <span class="dept-cell">就诊科室：${(() => { const d = getDepartmentDisplayName(record.department); return d.endsWith('门诊') ? d : d + '门诊'; })()}</span>
+    <span class="dept-cell">就诊科室：${getDepartmentDisplayName(record.department)}门诊</span>
     <span>就诊日期：${visitDateStr}</span>
   </div>
 
@@ -794,9 +791,21 @@ const AdminClinicDetailPage: React.FC = () => {
   ${prescriptionHtml}
 
   ${signaturesHtml}
+<script>
+(function() {
+  function doPrint() {
+    try { window.focus(); window.print(); } catch(e) {}
+  }
+  if (document.readyState === 'complete') {
+    setTimeout(doPrint, 150);
+  } else {
+    window.addEventListener('load', function() { setTimeout(doPrint, 150); });
+  }
+})();
+<\/script>
 </body>
 </html>
-     `;
+    `;
 
     return htmlContent;
   };
@@ -814,11 +823,6 @@ const AdminClinicDetailPage: React.FC = () => {
     printWin.document.open();
     printWin.document.write(buildPrintHtml());
     printWin.document.close();
-    printWin.onload = () => {
-      setTimeout(() => {
-        try { printWin.focus(); printWin.print(); } catch { /* ignore */ }
-      }, 200);
-    };
   };
 
   const handleExportImage = async (): Promise<void> => {
@@ -2274,13 +2278,13 @@ const AdminClinicDetailPage: React.FC = () => {
                 <div>
                   <label className={labelClass}>创建时间</label>
                   <p className="text-[14px] text-gray-800 py-2">
-                    {record.createdAt ? fmtDateTimeCn(record.createdAt) : '-'}
+                    {record.createdAt || '-'}
                   </p>
                 </div>
                 <div>
                   <label className={labelClass}>更新时间</label>
                   <p className="text-[14px] text-gray-800 py-2">
-                    {record.updatedAt ? fmtDateTimeCn(record.updatedAt) : '-'}
+                    {record.updatedAt || '-'}
                   </p>
                 </div>
               </div>

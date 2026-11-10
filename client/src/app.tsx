@@ -3,7 +3,6 @@ import { Route, Routes, useNavigate, useLocation, Outlet, Navigate } from 'react
 import { AlertTriangle, Home } from 'lucide-react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Button } from '@client/src/components/ui/button';
-import { HOSPITAL_CN_NAME } from '@client/src/utils/hospital-constants';
 
 import { ThemeProvider } from './contexts/ThemeContext';
 import { checkAndClearOldData } from './utils/clear-stale-data';
@@ -23,7 +22,6 @@ import AdminLoginPage from './pages/Admin/AdminLoginPage';
 import AdminRecordsPage from './pages/Admin/AdminRecordsPage';
 import AdminReportPage from './pages/Admin/AdminReportPage';
 import AdminSettingsPage from './pages/Admin/AdminSettingsPage';
-import AdminEmailSettingsPage from './pages/Admin/AdminEmailSettingsPage';
 import AdminAnnouncementsPage from './pages/Admin/AdminAnnouncementsPage';
 import AdminDashboardPage from './pages/Admin/AdminDashboardPage';
 import AdminTasksPage from './pages/Admin/AdminTasksPage';
@@ -31,11 +29,6 @@ import AdminTaskReportPage from './pages/Admin/AdminTaskReportPage';
 import AdminClinicRecordsPage from './pages/Admin/AdminClinicRecordsPage';
 import AdminClinicDetailPage from './pages/Admin/AdminClinicDetailPage';
 import AdminPatientManagePage from './pages/Admin/AdminPatientManagePage';
-import AdminEmailConfigPage from './pages/Admin/Email/AdminEmailConfigPage';
-import AdminEmailRulesPage from './pages/Admin/Email/AdminEmailRulesPage';
-import AdminEmailTemplatesPage from './pages/Admin/Email/AdminEmailTemplatesPage';
-import AdminEmailLogsPage from './pages/Admin/Email/AdminEmailLogsPage';
-import AdminEmailRecipientsPage from './pages/Admin/Email/AdminEmailRecipientsPage';
 import TaskPage from './pages/Task/TaskPage';
 import TaskReportPage from './pages/Task/TaskReportPage';
 import EncyclopediaPage from './pages/Encyclopedia/EncyclopediaPage';
@@ -97,8 +90,6 @@ import WarehouseHomePage from './pages/His/Pharmacy/WarehouseHomePage';
 import DrugInboundPage from './pages/His/Pharmacy/DrugInboundPage';
 import DrugOutboundPage from './pages/His/Pharmacy/DrugOutboundPage';
 import EmergencyTriagePage from './pages/His/Emergency/TriagePage';
-import GreenChannelPage from './pages/His/Emergency/GreenChannelPage';
-import ObservationPage from './pages/His/Emergency/ObservationPage';
 import FinanceDashboardPage from './pages/His/Finance/DashboardPage';
 import FinanceHomePage from './pages/His/Finance/FinanceHomePage';
 import ChargeManagementPage from './pages/His/Cashier/ChargeManagementPage';
@@ -134,9 +125,7 @@ import ConsentSelfPayPage from './pages/Hospital/Emr/ConsentSelfPayPage';
 import ConsentCriticalPage from './pages/Hospital/Emr/ConsentCriticalPage';
 import EmrOutpatientNewPage from './pages/Hospital/Emr/EmrOutpatientNewPage';
 import EmrOutpatientListPage from './pages/Hospital/Emr/EmrOutpatientListPage';
-import TemplateListPage from './pages/Hospital/Emr/TemplateListPage';
-import TemplateEditorPage from './pages/Hospital/Emr/TemplateEditorPage';
-
+import EmrOutpatientTemplatesPage from './pages/Hospital/Emr/EmrOutpatientTemplatesPage';
 import EmrAdmissionNotePage from './pages/Hospital/Emr/EmrAdmissionNotePage';
 import EmrReadmissionPage from './pages/Hospital/Emr/EmrReadmissionPage';
 import EmrInpatientRecordPage from './pages/Hospital/Emr/EmrInpatientRecordPage';
@@ -160,7 +149,6 @@ import DocCenterPage from './pages/Hospital/Emr/DocCenterPage';
 import DocFormPage from './pages/Hospital/Emr/DocFormPage';
 import EmrOutpatientDocsPage from './pages/Hospital/Emr/EmrOutpatientDocsPage';
 import EmrInpatientDocsPage from './pages/Hospital/Emr/EmrInpatientDocsPage';
-import EmrPrintPage from './pages/Hospital/Emr/EmrPrintPage';
 import EmrSpecialtyDocsPage from './pages/Hospital/Emr/EmrSpecialtyDocsPage';
 import EmrConsentDocsPage from './pages/Hospital/Emr/EmrConsentDocsPage';
 import EmrOrdersDocsPage from './pages/Hospital/Emr/EmrOrdersDocsPage';
@@ -176,6 +164,7 @@ import QualityFinalPage from './pages/Hospital/Emr/QualityFinalPage';
 import EmrSearchPatientPage from './pages/Hospital/Emr/EmrSearchPatientPage';
 import EmrSearchDiagnosisPage from './pages/Hospital/Emr/EmrSearchDiagnosisPage';
 import EmrSearchDepartmentPage from './pages/Hospital/Emr/EmrSearchDepartmentPage';
+import EmrTemplatesPage from './pages/Hospital/Emr/EmrTemplatesPage';
 import ConsultationPage from './pages/Hospital/Emr/ConsultationPage';
 import LisLayout from './pages/Hospital/Lis/LisLayout';
 import LisDashboardPage from './pages/Hospital/Lis/LisDashboardPage';
@@ -365,11 +354,6 @@ import HisLoginPage from './pages/His/LoginPage';
 import HisUserManagementPage from './pages/His/Platform/UserManagementPage';
 import UnderConstructionPage from './pages/His/UnderConstructionPage';
 import PortalPage from './pages/Portal/PortalPage';
-import CodeEntryPage from './pages/AssessmentCode/CodeEntryPage';
-import CodeVerifyPage from './pages/AssessmentCode/CodeVerifyPage';
-import CodeAssessmentPage from './pages/AssessmentCode/CodeAssessmentPage';
-import CodeReportPage from './pages/AssessmentCode/CodeReportPage';
-import AssessmentCodeManagePage from './pages/AssessmentCode/AssessmentCodeManagePage';
 
 const PAGE_TITLE_MAP: Array<{ pattern: RegExp; title: string }> = [
   { pattern: /^\/$/, title: '心理测评助手' },
@@ -382,17 +366,6 @@ const PAGE_TITLE_MAP: Array<{ pattern: RegExp; title: string }> = [
   { pattern: /^\/admin\/records\//, title: '测评记录详情' },
   { pattern: /^\/admin\/tasks$/, title: '任务管理' },
   { pattern: /^\/admin\/settings$/, title: '系统设置' },
-  { pattern: /^\/hospital\/email-settings$/, title: '邮件配置' },
-  { pattern: /^\/hospital\/email\/config$/, title: '邮箱管理 - 邮件配置' },
-  { pattern: /^\/hospital\/email\/rules$/, title: '邮箱管理 - 通知规则' },
-  { pattern: /^\/hospital\/email\/templates$/, title: '邮箱管理 - 邮件模板' },
-  { pattern: /^\/hospital\/email\/logs$/, title: '邮箱管理 - 发送记录' },
-  { pattern: /^\/hospital\/email\/recipients$/, title: '邮箱管理 - 收件人管理' },
-  { pattern: /^\/his\/email\/config$/, title: '邮箱管理 - 邮件配置' },
-  { pattern: /^\/his\/email\/rules$/, title: '邮箱管理 - 通知规则' },
-  { pattern: /^\/his\/email\/templates$/, title: '邮箱管理 - 邮件模板' },
-  { pattern: /^\/his\/email\/logs$/, title: '邮箱管理 - 发送记录' },
-  { pattern: /^\/his\/email\/recipients$/, title: '邮箱管理 - 收件人管理' },
   { pattern: /^\/admin\/announcements$/, title: '公告管理' },
   { pattern: /^\/admin\/patients$/, title: '患者管理' },
   { pattern: /^\/admin\/clinic\/records$/, title: '门诊病历管理' },
@@ -400,13 +373,13 @@ const PAGE_TITLE_MAP: Array<{ pattern: RegExp; title: string }> = [
   { pattern: /^\/encyclopedia\//, title: '心理百科' },
   { pattern: /^\/medication$/, title: '用药指南' },
   { pattern: /^\/medication\//, title: '用药指南' },
-  { pattern: /^\/clinic$/, title: '模拟门诊' },
-  { pattern: /^\/clinic\/consult$/, title: '模拟门诊 - 病历编辑' },
-  { pattern: /^\/clinic\/consult\//, title: '模拟门诊 - 病历编辑' },
-  { pattern: /^\/clinic\/record\//, title: '模拟门诊 - 病历详情' },
-  { pattern: /^\/clinic\/my-records$/, title: '模拟门诊 - 我的病历' },
-  { pattern: /^\/clinic\/assessment-task$/, title: '模拟门诊 - 测评任务' },
-  { pattern: /^\/clinic\//, title: '模拟门诊' },
+  { pattern: /^\/clinic$/, title: 'LEKE门诊' },
+  { pattern: /^\/clinic\/consult$/, title: 'LEKE门诊 - 病历编辑' },
+  { pattern: /^\/clinic\/consult\//, title: 'LEKE门诊 - 病历编辑' },
+  { pattern: /^\/clinic\/record\//, title: 'LEKE门诊 - 病历详情' },
+  { pattern: /^\/clinic\/my-records$/, title: 'LEKE门诊 - 我的病历' },
+  { pattern: /^\/clinic\/assessment-task$/, title: 'LEKE门诊 - 测评任务' },
+  { pattern: /^\/clinic\//, title: 'LEKE门诊' },
   { pattern: /^\/task\//, title: '测评任务' },
   { pattern: /^\/smart-select$/, title: '智能推荐' },
   { pattern: /^\/smart-assess$/, title: '智能测评' },
@@ -461,8 +434,6 @@ const PAGE_TITLE_MAP: Array<{ pattern: RegExp; title: string }> = [
   { pattern: /^\/his\/basic\/bed-dict$/, title: '基础数据 - 床位字典' },
   { pattern: /^\/his\/basic\//, title: '基础数据' },
   { pattern: /^\/his\/emergency\/triage$/, title: '急诊分诊' },
-  { pattern: /^\/his\/emergency\/green-channel$/, title: '绿色通道' },
-  { pattern: /^\/his\/emergency\/observation$/, title: '留观管理' },
   { pattern: /^\/his\/emergency\//, title: '急诊管理' },
   { pattern: /^\/his\/finance\/dashboard$/, title: '财务统计' },
   { pattern: /^\/his\/finance\//, title: '财务统计' },
@@ -535,7 +506,7 @@ const getPageTitle = (pathname: string): string => {
       return entry.title;
     }
   }
-  return HOSPITAL_CN_NAME;
+  return '奶龙国第一人民医院';
 };
 
 const RoutesComponent = () => {
@@ -544,47 +515,12 @@ const RoutesComponent = () => {
 
   React.useEffect(() => {
     const pageTitle = getPageTitle(location.pathname);
-    const fullTitle = `${pageTitle} - ${HOSPITAL_CN_NAME}`;
+    const fullTitle = `${pageTitle} - 奶龙国第一人民医院`;
     document.title = fullTitle;
     const timer = window.setTimeout(() => {
       document.title = fullTitle;
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [location.pathname]);
-
-  // 路由切换：滚动回顶 + 清理残留的 dialog/drawer 等浮层
-  React.useEffect(() => {
-    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
-
-    // 关闭原生 <dialog>
-    const nativeDialogs = document.querySelectorAll<HTMLDialogElement>('dialog[open]');
-    nativeDialogs.forEach((d: HTMLDialogElement) => d.close());
-
-    // 关闭所有 Radix Dialog / Drawer / Popover 等浮层
-    // 通过派发 Escape 键事件触发 Radix 内置的关闭逻辑，一次性覆盖所有类型弹窗
-    const openDialogs = document.querySelectorAll<HTMLElement>('[role="dialog"][data-state="open"]');
-    if (openDialogs.length > 0) {
-      const escEvent = new KeyboardEvent('keydown', {
-        key: 'Escape',
-        code: 'Escape',
-        keyCode: 27,
-        which: 27,
-        bubbles: true,
-        cancelable: true,
-      });
-      document.dispatchEvent(escEvent);
-    }
-
-    // 清除 Radix Popper 残留的内容层（含 DropdownMenu、Popover、Tooltip 等）
-    const poppers = document.querySelectorAll<HTMLElement>('[data-radix-popper-content-wrapper]');
-    poppers.forEach((el: HTMLElement) => {
-      el.removeAttribute('data-state');
-      el.style.display = 'none';
-    });
-
-    // 恢复 body 滚动锁定（Radix Dialog 会给 body 加 overflow: hidden）
-    document.body.style.overflow = '';
-    document.body.style.pointerEvents = '';
   }, [location.pathname]);
 
   const errorFallback = (
@@ -599,7 +535,8 @@ const RoutesComponent = () => {
         </p>
         <Button
           onClick={() => {
-            navigate('/', { replace: true });
+            navigate('/');
+            window.location.reload();
           }}
           className="gap-2"
         >
@@ -614,13 +551,9 @@ const RoutesComponent = () => {
     <ThemeProvider>
     <HisAuthProvider>
       <SiteGuard>
-        <ErrorBoundary fallback={errorFallback} resetKeys={[location.pathname]}>
-        <Routes key={location.key}>
+        <ErrorBoundary key={location.pathname} fallback={errorFallback}>
+        <Routes>
       <Route path="portal" element={<PortalPage />} />
-      <Route path="assessment-code" element={<CodeEntryPage />} />
-      <Route path="assessment-code/:code/verify" element={<CodeVerifyPage />} />
-      <Route path="assessment-code/:code/assess" element={<CodeAssessmentPage />} />
-      <Route path="assessment-code/:code/report/:recordId" element={<CodeReportPage />} />
       <Route element={<Layout />}>
         <Route index element={<HomePage />} />
         <Route path="assessment-home" element={<HomePage />} />
@@ -633,7 +566,6 @@ const RoutesComponent = () => {
       <Route path="user/profile" element={<UserProfilePage />} />
       <Route path="admin/login" element={<AdminLoginPage />} />
       <Route path="admin" element={<AdminAuthGuard><Outlet /></AdminAuthGuard>}>
-        <Route index element={<Navigate to="dashboard" replace />} />
         <Route path="records" element={<AdminRecordsPage />} />
         <Route path="records/:id" element={<AdminReportPage />} />
         <Route path="settings" element={<AdminSettingsPage />} />
@@ -722,8 +654,6 @@ const RoutesComponent = () => {
           {/* 急诊管理 */}
           <Route path="emergency" element={<EmergencyHomePage />} />
           <Route path="emergency/triage" element={<EmergencyTriagePage />} />
-          <Route path="emergency/green-channel" element={<GreenChannelPage />} />
-          <Route path="emergency/observation" element={<ObservationPage />} />
           {/* 财务管理 */}
           <Route path="finance" element={<FinanceHomePage />} />
           <Route path="finance/dashboard" element={<FinanceDashboardPage />} />
@@ -735,12 +665,6 @@ const RoutesComponent = () => {
           <Route path="emr-entry" element={<HisEmrEntryPage />} />
           {/* 手术管理 */}
           <Route path="surgery-management" element={<SurgeryManagementPage />} />
-          {/* 邮箱管理 */}
-          <Route path="email/config" element={<AdminEmailConfigPage />} />
-          <Route path="email/rules" element={<AdminEmailRulesPage />} />
-          <Route path="email/templates" element={<AdminEmailTemplatesPage />} />
-          <Route path="email/logs" element={<AdminEmailLogsPage />} />
-          <Route path="email/recipients" element={<AdminEmailRecipientsPage />} />
           {/* 接口运维 */}
           <Route path="integration" element={<IntegrationHomePage />} />
           <Route path="integration/api-doc" element={<ApiDocPage />} />
@@ -749,19 +673,13 @@ const RoutesComponent = () => {
         </Route>
         <Route path="hospital" element={<HisAuthGuard><Outlet /></HisAuthGuard>}>
           <Route index element={<HospitalNavPage />} />
-          <Route path="email-settings" element={<AdminEmailSettingsPage />} />
-          <Route path="email/config" element={<AdminEmailConfigPage />} />
-          <Route path="email/rules" element={<AdminEmailRulesPage />} />
-          <Route path="email/templates" element={<AdminEmailTemplatesPage />} />
-          <Route path="email/logs" element={<AdminEmailLogsPage />} />
-          <Route path="email/recipients" element={<AdminEmailRecipientsPage />} />
           <Route path="emr" element={<EmrLayout />}>
             <Route index element={<EmrDashboardPage />} />
             <Route path="dashboard" element={<EmrDashboardPage />} />
             <Route path="outpatient" element={<OutpatientEmrPage />} />
             <Route path="outpatient/new" element={<EmrOutpatientNewPage />} />
             <Route path="outpatient/list" element={<EmrOutpatientListPage />} />
-
+            <Route path="outpatient/templates" element={<EmrOutpatientTemplatesPage />} />
             <Route path="inpatient" element={<InpatientEmrPage />} />
             <Route path="inpatient/admission" element={<EmrAdmissionNotePage />} />
             <Route path="inpatient/readmission" element={<EmrReadmissionPage />} />
@@ -780,8 +698,6 @@ const RoutesComponent = () => {
             <Route path="inpatient/discharge-summary" element={<EmrDischargeSummaryPage />} />
             <Route path="inpatient/death" element={<EmrDeathRecordPage />} />
             <Route path="inpatient/death-discussion" element={<EmrDeathDiscussionPage />} />
-            <Route path="inpatient/print" element={<EmrPrintPage />} />
-            <Route path="print" element={<Navigate to="inpatient/print" replace />} />
             <Route path="orders" element={<EmrOrdersPage />} />
             <Route path="orders/long-term" element={<EmrLongTermOrdersPage />} />
             <Route path="orders/temporary" element={<EmrTemporaryOrdersPage />} />
@@ -824,11 +740,10 @@ const RoutesComponent = () => {
             <Route path="quality/archive" element={<QualityArchivePage />} />
             <Route path="quality/final" element={<QualityFinalPage />} />
             <Route path="consultation" element={<ConsultationPage />} />
-            <Route path="templates" element={<TemplateListPage />} />
-            <Route path="templates/:templateId" element={<TemplateEditorPage />} />
             <Route path="search/patient" element={<EmrSearchPatientPage />} />
             <Route path="search/diagnosis" element={<EmrSearchDiagnosisPage />} />
             <Route path="search/department" element={<EmrSearchDepartmentPage />} />
+            <Route path="templates" element={<EmrTemplatesPage />} />
           </Route>
           <Route path="lis" element={<LisLayout />}>
             <Route index element={<LisDashboardPage />} />
@@ -1099,7 +1014,6 @@ const RoutesComponent = () => {
             <Route path="docs/:docId" element={<DocFormPage />} />
             <Route path="docs/:docId/new" element={<DocFormPage />} />
             <Route path="docs/:docId/:recordId" element={<DocFormPage />} />
-            <Route path="assessment-codes" element={<AssessmentCodeManagePage />} />
           </Route>
           <Route path="physical-exam" element={<PhysicalExamLayout />}>
             <Route index element={<Navigate to="docs" replace />} />
