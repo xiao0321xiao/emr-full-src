@@ -904,8 +904,8 @@ export default function SurgeryRequestPage() {
   .signature-item-top { display: flex; align-items: baseline; justify-content: space-between; font-size: 13px; font-weight: 400; color: #000; white-space: nowrap; width: 100%; }
   .signature-item-top .left-label { flex-shrink: 0; font-size: 13px; font-weight: 400; color: #000; }
   .signature-item-top .right-title { flex-shrink: 0; font-size: 12px; }
-  .signature-img-wrap { width: 160px; height: 48px; display: flex; align-items: center; justify-content: center; margin-top: 2px; border-bottom: 1px solid #000; }
-  .signature-img-wrap img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; background: transparent; display: block; }
+  .signature-img-wrap { width: 160px; height: 40px; display: flex; align-items: center; justify-content: center; margin-top: 2px; border-bottom: 1px solid #000; overflow: visible; }
+  .signature-img-wrap img { height: 38px; width: auto; max-width: 100%; object-fit: contain; background: transparent; display: block; }
   .signature-item-date { font-size: 12px; color: #000; text-align: right; white-space: nowrap; }
 </style></head><body>
   <div class="print-page">

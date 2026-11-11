@@ -19,7 +19,11 @@ const preloadImagesToDataUrl = async (root: HTMLElement): Promise<void> => {
     promises.push(
       new Promise<void>((resolve) => {
         const loader = new Image();
-        loader.crossOrigin = 'anonymous';
+        const isDataUrl = originalSrc.startsWith('data:');
+        const isSameOrigin = originalSrc.startsWith(window.location.origin) || originalSrc.startsWith('/');
+        if (!isDataUrl && !isSameOrigin) {
+          loader.crossOrigin = 'anonymous';
+        }
         loader.onload = () => {
           try {
             const canvas = document.createElement('canvas');
@@ -1161,7 +1165,7 @@ export async function exportA4PagedImages(
       backgroundColor: '#ffffff',
       cacheBust: false,
       pixelRatio,
-      useCORS: true,
+      useCORS: false,
       imageTimeout: 10000,
       imagePlaceholder: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
       onImageErrorHandler: (event: Event) => {
@@ -1194,15 +1198,43 @@ export async function exportA4PagedImages(
       throw new Error('排版后无内容可导出');
     }
 
-    // 把所有页面放进离屏容器（设置 A4 高度，保证比例一致）
+    // 把所有页面放进离屏渲染容器（放在 overlay 内正常位置，确保 html-to-image 可正确渲染）
     const pageStage = document.createElement('div');
-    pageStage.style.cssText = 'position:fixed;left:-99999px;top:0;width:auto;height:auto;display:flex;flex-direction:column;gap:20px;background:#fff;visibility:visible;opacity:1;';
+    pageStage.style.cssText = 'position:relative;width:auto;height:auto;display:flex;flex-direction:column;gap:20px;background:#fff;visibility:visible;opacity:1;padding:20px 0;';
     for (const page of pages) {
       page.style.height = `${PAGE_HEIGHT_MM}mm`;
       pageStage.appendChild(page);
     }
     overlay.appendChild(pageStage);
 
+    // 分页后再把所有图片转成 data URL，彻底避免 html-to-image 的跨域问题
+    for (const page of pages) {
+      try {
+        await preloadImagesToDataUrl(page);
+      } catch (_e) { /* ignore */ }
+    }
+
+    // 等所有图片加载完成
+    const stageImgs = pageStage.querySelectorAll('img');
+    const imgLoadPromises: Promise<void>[] = [];
+    stageImgs.forEach((img: HTMLImageElement) => {
+      if (img.complete && img.naturalWidth > 0) return;
+      img.loading = 'eager';
+      img.decoding = 'sync';
+      imgLoadPromises.push(
+        new Promise<void>((resolve) => {
+          img.onload = () => resolve();
+          img.onerror = () => resolve();
+        }),
+      );
+    });
+    if (imgLoadPromises.length > 0) {
+      try {
+        await Promise.all(imgLoadPromises);
+      } catch (_e) { /* ignore */ }
+    }
+
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
     const totalPages = pages.length;
@@ -1226,7 +1258,14 @@ export async function exportA4PagedImages(
     setProgress('导出完成');
     await new Promise<void>((resolve) => setTimeout(resolve, 300));
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : String(err);
+    let msg: string;
+    if (err instanceof Error) {
+      msg = err.message;
+    } else if (err instanceof Event) {
+      msg = `图片/渲染事件错误: ${err.type}${err.target ? ' target=' + (err.target as HTMLElement).tagName : ''}`;
+    } else {
+      msg = String(err);
+    }
     logger.error('导出图片失败', err);
     toast.error(`导出图片失败：${msg}`);
     throw err;

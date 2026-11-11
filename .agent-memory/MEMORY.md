@@ -42,3 +42,8 @@
 - 打印窗口统一用 `client/src/utils/print-window.ts` 的 `openPrintWindow(html, title)`：新窗口 + 顶部工具条（打印/关闭）+ document.write + fonts.ready + 图片 decode + 300ms延时后print；门诊病历/住院证/手术申请单/手术记录四处均调用，禁止本地 window.open 后同步 print
 - 前台签名 URL 优先级：本地内置签名（SIGNATURE_MAP）优先于 doctorList.signatureData（外部 CDN），避免外部图加载失败导致签名不可见
 - 纸张居中查看：iframe 模式下纸张容器 padding 须为 0（iframe 内部 print-page 已有 20mm padding），否则双重 padding 导致 iframe 向右溢出、视觉上整体偏右
+
+## HIS 系统
+
+- 登录：自建工号密码体系，admin / 123456（管理员）；E2E 验收 HIS 模块时使用此账号
+- 认证：his_token 存在 localStorage，请求头带 x-his-token

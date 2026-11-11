@@ -1,0 +1,8 @@
+{"cases":[
+  {"id":1,"identity":{"mode":"auth"},"description":"打印窗口样式：打开/his/login页用admin/123456登录HIS→门诊病历→点一条→点打印按钮→新窗口院徽<100px且body无横向滚动条=样式已生效。截图。"},
+  {"id":4,"identity":{"mode":"auth"},"description":"手术申请单签名区：admin/123456登录HIS→进入手术申请单查看页（住院/手术路径）→找签名区→量三块left/right互不重叠→签名图naturalWidth>0。截图。"},
+  {"id":5,"identity":{"mode":"auth"},"description":"手术记录签名日期：admin/123456登录→手术记录查看页→量日期getClientRects().length===1单行→scrollWidth<=clientWidth。截图。"},
+  {"id":6,"identity":{"mode":"auth"},"description":"打印文字颜色全黑：门诊病历打印/查看页→取医师签名标签getComputedStyle.color=rgb(0,0,0)→正文元素color=rgb(0,0,0)。记录两个color值。"},
+  {"id":7,"identity":{"mode":"auth"},"description":"纸张居中回归：门诊病历A4纸张左右边距差值≤2px。记录左右边距数值。"},
+  {"id":8,"identity":{"mode":"auth"},"description":"乐可签名回归：门诊病历乐可签名图complete=true、naturalWidth>0。记录naturalWidth/src前40字符。截图。"}
+]}

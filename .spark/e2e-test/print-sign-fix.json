@@ -1,0 +1,30 @@
+{
+  "name": "打印签名日期导出修复验证",
+  "cases": [
+    {
+      "id": 1,
+      "description": "HIS登录后验证手术申请单打印签名按高定尺寸（height约38px）",
+      "identity": { "mode": "auth" }
+    },
+    {
+      "id": 2,
+      "description": "HIS登录后验证手术记录打印日期单行不换行（rectCount=1 且 scrollWidth<=clientWidth）",
+      "identity": { "mode": "auth" }
+    },
+    {
+      "id": 3,
+      "description": "HIS登录后验证门诊病历医师签名标签和姓名为纯黑 rgb(0,0,0)",
+      "identity": { "mode": "auth" }
+    },
+    {
+      "id": 4,
+      "description": "打印窗口工具条含 print-toolbar class 且屏幕可见",
+      "identity": { "mode": "auth" }
+    },
+    {
+      "id": 5,
+      "description": "手术申请单导出图片生成有内容的PNG（非全白：抽样像素RGB不全为255）",
+      "identity": { "mode": "auth" }
+    }
+  ]
+}

@@ -1027,7 +1027,7 @@ export function buildPrintHtml(
          }
         .sig-label {
           font-size: 10.5pt;
-           color: #000;
+          color: #000 !important;
           text-align: right;
           height: 42px;
           line-height: 42px;
@@ -1036,7 +1036,7 @@ export function buildPrintHtml(
         }
         .sig-name {
           font-size: 10.5pt;
-          color: #000;
+          color: #000 !important;
           font-weight: 600;
           text-align: left;
           height: 42px;
