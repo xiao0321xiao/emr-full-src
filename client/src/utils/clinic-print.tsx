@@ -24,6 +24,37 @@ import { getDiagnosisIcd10, getDiagnosisIcd11 } from '@client/src/data/clinic';
 import { getGeneralDiagnosis } from '@client/src/data/general-diagnoses';
 import { getDepartmentDisplayName } from './department-map';
 import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
+import hospitalStamp from '@client/src/assets/hospital-stamp.gif';
+
+async function loadImageAsDataUrl(url: string): Promise<string> {
+  try {
+    const response = await fetch(url);
+    const blob = await response.blob();
+    return new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result as string);
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
+    });
+  } catch (e) {
+    logger.warn('签名图转 data URL 失败，回退原路径', e);
+    return url;
+  }
+}
+
+export async function preloadSignatureDataUrls(names: string[]): Promise<Record<string, string>> {
+  const result: Record<string, string> = {};
+  const uniqueNames = [...new Set(names.filter(Boolean))];
+  const entries = uniqueNames
+    .map((name: string) => ({ name, url: getDoctorSignature(name) }))
+    .filter((e) => e.url);
+  if (entries.length === 0) return result;
+  const dataUrls = await Promise.all(entries.map((e) => loadImageAsDataUrl(e.url)));
+  entries.forEach((e, i) => {
+    result[e.name] = dataUrls[i];
+  });
+  return result;
+}
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS, DEFAULT_HOSPITAL_NAME, DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
 import { getDrugDisplayName } from './drug-name-map';
 import { formatAge } from './format-age';
@@ -178,6 +209,8 @@ export function buildPrintHtml(
   record: ClinicRecord,
   assessmentResults?: ClinicAssessmentResult[],
   signatureVisible?: Record<string, boolean>,
+  signatureDataUrls?: Record<string, string>,
+  options?: { stamped?: boolean; stampDataUrl?: string },
 ): string {
   // 从 auxiliaryExam 文本中解码心理测评量表（兼容后端无 auxiliaryExamScales 字段）
   // 同时清理 auxiliaryExam 文本，避免量表名重复显示
@@ -822,8 +855,9 @@ export function buildPrintHtml(
   })();
 
   const signatureItemsHtml = displayDoctorsFinal.map((name: string, idx: number) => {
-    const sigUrl = getDoctorSignature(name);
-    const sigAbsUrl = sigUrl ? new URL(sigUrl, window.location.href).href : '';
+    const dataUrl = signatureDataUrls?.[name];
+    const sigSrc = dataUrl || getDoctorSignature(name);
+    const sigAbsUrl = sigSrc ? (sigSrc.startsWith('data:') ? sigSrc : new URL(sigSrc, window.location.href).href) : '';
     const hasSig = hasDoctorSignature(name);
     const hiddenSet = new Set(record.signatureHidden ?? []);
     let visible: boolean;
@@ -857,8 +891,13 @@ export function buildPrintHtml(
   }).join('');
 
   const signatureBlockHtml = `
-    <div style="margin-top:40px;display:flex;flex-wrap:wrap;gap:24px 40px;justify-content:flex-start;align-items:flex-start;page-break-inside:avoid;break-inside:avoid;">
-      ${signatureItemsHtml}
+    <div style="margin-top:40px;position:relative;page-break-inside:avoid;break-inside:avoid;">
+      ${options?.stamped && (options.stampDataUrl || hospitalStamp) ? `
+        <img src="${options.stampDataUrl || hospitalStamp}" alt="医院公章" style="position:absolute;right:10mm;top:-15mm;width:55mm;height:55mm;z-index:10;opacity:0.75;pointer-events:none;object-fit:contain;transform:rotate(-15deg);" />
+      ` : ''}
+      <div style="display:flex;flex-wrap:wrap;gap:24px 40px;justify-content:flex-start;align-items:flex-start;position:relative;z-index:2;">
+        ${signatureItemsHtml}
+      </div>
     </div>
   `;
 
@@ -1089,11 +1128,11 @@ export function buildPrintHtml(
 /**
  * 打开病历打印预览窗口
  */
-export function printClinicRecord(
+export async function printClinicRecord(
   record: ClinicRecord,
   assessmentResults?: ClinicAssessmentResult[],
   signatureVisible?: Record<string, boolean>,
-): void {
+): Promise<void> {
   const printWin = window.open('', '_blank', 'width=900,height=1200');
   if (!printWin) {
     logger.warn('打印窗口被浏览器拦截');
@@ -1101,7 +1140,12 @@ export function printClinicRecord(
     return;
   }
 
-  const htmlContent = buildPrintHtml(record, assessmentResults, signatureVisible);
+  const doctorNames = (record.doctorName || '')
+    .split(/[,，、]/)
+    .filter((n: string) => n && n !== '未设置');
+  const displayDoctors = doctorNames.length > 0 ? doctorNames : ['乐可'];
+  const signatureDataUrls = await preloadSignatureDataUrls(displayDoctors);
+  const htmlContent = buildPrintHtml(record, assessmentResults, signatureVisible, signatureDataUrls);
 
   printWin.document.open();
   printWin.document.write(htmlContent);
@@ -1212,7 +1256,12 @@ export async function exportClinicRecordImage(
   assessmentResults?: ClinicAssessmentResult[],
   signatureVisible?: Record<string, boolean>,
 ): Promise<void> {
-  const fullHtml = buildPrintHtml(record, assessmentResults, signatureVisible);
+  const doctorNames = (record.doctorName || '')
+    .split(/[,，、]/)
+    .filter((n: string) => n && n !== '未设置');
+  const displayDoctors = doctorNames.length > 0 ? doctorNames : ['乐可'];
+  const signatureDataUrls = await preloadSignatureDataUrls(displayDoctors);
+  const fullHtml = buildPrintHtml(record, assessmentResults, signatureVisible, signatureDataUrls);
 
   const iframe = document.createElement('iframe');
   iframe.style.cssText =
@@ -1264,7 +1313,12 @@ export async function exportClinicRecordPdf(
   assessmentResults?: ClinicAssessmentResult[],
   signatureVisible?: Record<string, boolean>,
 ): Promise<void> {
-  const fullHtml = buildPrintHtml(record, assessmentResults, signatureVisible);
+  const doctorNames = (record.doctorName || '')
+    .split(/[,，、]/)
+    .filter((n: string) => n && n !== '未设置');
+  const displayDoctors = doctorNames.length > 0 ? doctorNames : ['乐可'];
+  const signatureDataUrls = await preloadSignatureDataUrls(displayDoctors);
+  const fullHtml = buildPrintHtml(record, assessmentResults, signatureVisible, signatureDataUrls);
 
   const iframe = document.createElement('iframe');
   iframe.style.cssText =
