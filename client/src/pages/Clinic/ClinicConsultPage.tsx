@@ -7654,9 +7654,20 @@ const ClinicConsultPage = () => {
                   ref={viewIframeRef}
                   title="A4 文档预览"
                   srcDoc={buildPrintHtml()}
+                  onLoad={(e) => {
+                    const iframe = e.currentTarget;
+                    try {
+                      const doc = iframe.contentDocument || iframe.contentWindow?.document;
+                      if (doc?.body) {
+                        const bodyHeight = doc.body.scrollHeight;
+                        iframe.style.height = `${bodyHeight}px`;
+                      }
+                    } catch (_err) {
+                      /* same-origin srcDoc should not fail */
+                    }
+                  }}
                   style={{
                     width: '100%',
-                    height: '100%',
                     minHeight: '1123px',
                     border: 'none',
                     display: 'block',

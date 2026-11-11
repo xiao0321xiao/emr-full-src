@@ -1,4 +1,4 @@
-import { ExceptionFilter, Catch, ArgumentsHost, HttpException, HttpStatus } from '@nestjs/common';
+import { ExceptionFilter, Catch, ArgumentsHost, HttpException, HttpStatus, Logger } from '@nestjs/common';
 import type { Response } from 'express';
 import { BusinessException } from '../interfaces/exception.interface';
 import { HTTP_STATUS_TO_RESPONSE_CODE_MAP, ResponseCode } from '../constants/api_response_code';
@@ -7,13 +7,19 @@ import { ApiErrorResponse } from '../interfaces/api_response.interface';
 // 全局异常过滤器，用于捕获所有未处理的异常
 @Catch()
 export class GlobalExceptionFilter implements ExceptionFilter {
+  private readonly logger = new Logger(GlobalExceptionFilter.name);
+
   catch(exception: unknown, host: ArgumentsHost) {
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
-     
-    // 如果响应头已发送，则不处理
+    
     if (response.headersSent) {
       return;
+    }
+
+    if (!(exception instanceof HttpException) && !(exception instanceof BusinessException)) {
+      const err = exception as Error;
+      this.logger.error(`未捕获异常: ${err.message || String(exception)}\n${err.stack || '无栈信息'}`);
     }
 
     let errorResponse: Omit<ApiErrorResponse, 'httpStatus'>;
@@ -65,7 +71,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       errorResponse = {
         error: {
           code: ResponseCode.INTERNAL_ERROR,
-          message: '服务器内部错误',
+          message: (exception as Error).message || '服务器内部错误',
           stack: (exception as Error).stack,
           cause: (exception as Error).cause as string,
           timestamp: Date.now(),

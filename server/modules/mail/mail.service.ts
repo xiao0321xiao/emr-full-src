@@ -11,8 +11,10 @@ import {
   FileService,
   type PostgresJsDatabase,
 } from '@lark-apaas/fullstack-nestjs-core';
-import { Resvg } from '@resvg/resvg-js';
+import { execFile } from 'child_process';
 import * as fs from 'fs';
+import { tmpdir } from 'os';
+import { generateDocumentImage } from './document-renderer';
 import { eq, desc, and, ilike, count, or, sql } from 'drizzle-orm';
 import * as nodemailer from 'nodemailer';
 import type { Transporter } from 'nodemailer';
@@ -229,19 +231,10 @@ export class MailService implements OnModuleInit {
   }
 
   /**
-   * SMTP 端口回退配置表
-   * 优先 465(SSL) → 587(STARTTLS) → 994(SSL)
+   * SMTP 配置：仅使用 465/SSL（163 邮箱仅支持 SSL）
    */
-  private readonly SMTP_PORT_CANDIDATES: Array<{
-    port: number;
-    secure: boolean;
-    requireTLS?: boolean;
-    label: string;
-  }> = [
-    { port: 465, secure: true, label: '465/SSL' },
-    { port: 587, secure: false, requireTLS: true, label: '587/STARTTLS' },
-    { port: 994, secure: true, label: '994/SSL' },
-  ];
+  private readonly SMTP_PORT = 465;
+  private readonly SMTP_SECURE = true;
 
   private async initSmtp(): Promise<void> {
     const host = process.env[ENV_SMTP_HOST] || DEFAULT_SMTP_HOST;
@@ -251,49 +244,37 @@ export class MailService implements OnModuleInit {
     this.fromAddress = process.env[ENV_SMTP_FROM] || DEFAULT_SMTP_FROM;
     this.fromName = process.env[ENV_SMTP_FROM_NAME] || DEFAULT_SMTP_FROM_NAME;
 
-    const errors: string[] = [];
+    try {
+      const transporter = nodemailer.createTransport({
+        host,
+        port: this.SMTP_PORT,
+        secure: this.SMTP_SECURE,
+        auth: { user, pass },
+        tls: {
+          servername: host,
+          rejectUnauthorized: false,
+        },
+        connectionTimeout: 15000,
+        greetingTimeout: 15000,
+        socketTimeout: 15000,
+      });
 
-    for (const candidate of this.SMTP_PORT_CANDIDATES) {
-      try {
-        const transporter = nodemailer.createTransport({
-          host,
-          port: candidate.port,
-          secure: candidate.secure,
-          requireTLS: candidate.requireTLS,
-          auth: { user, pass },
-          tls: {
-            servername: host,
-            rejectUnauthorized: false,
-          },
-          connectionTimeout: 10000,
-          greetingTimeout: 10000,
-          socketTimeout: 10000,
-        });
+      await transporter.verify();
 
-        await transporter.verify();
-
-        this.transporter = transporter;
-        this.configured = true;
-        this.smtpConfig.host = host;
-        this.smtpConfig.port = candidate.port;
-        this.smtpConfig.user = user;
-        this.smtpConfig.secure = candidate.secure;
-        this.logger.log(
-          `SMTP 邮件服务已配置: ${host}:${candidate.port} (${candidate.label}, from: ${this.fromAddress})`,
-        );
-        return;
-      } catch (err) {
-        const errMsg = this.formatSmtpError(err);
-        const detail = `[${candidate.label}] ${errMsg}`;
-        errors.push(detail);
-        this.logger.warn(`SMTP ${candidate.label} 验证失败: ${errMsg}`);
-      }
+      this.transporter = transporter;
+      this.configured = true;
+      this.smtpConfig.host = host;
+      this.smtpConfig.port = this.SMTP_PORT;
+      this.smtpConfig.user = user;
+      this.smtpConfig.secure = this.SMTP_SECURE;
+      this.logger.log(
+        `SMTP 邮件服务已配置: ${host}:${this.SMTP_PORT} (SSL, from: ${this.fromAddress})`,
+      );
+    } catch (err) {
+      const errMsg = this.formatSmtpError(err);
+      this.logger.error(`SMTP 初始化失败: ${errMsg}`);
+      this.configured = false;
     }
-
-    this.logger.error(
-      `SMTP 所有端口均连接失败，降级为日志模式:\n${errors.join('\n')}`,
-    );
-    this.configured = false;
   }
 
   /**
@@ -489,8 +470,11 @@ export class MailService implements OnModuleInit {
     const { to, subject, templateHtml, attachments } = params;
 
     if (!this.configured || !this.transporter) {
-      this.logger.warn(`[SMTP未配置] 跳过发送: ${to} / ${subject}`);
-      return { success: false, error: 'SMTP 未配置，请先配置邮件服务器' };
+      this.logger.warn(`[SMTP未配置] 尝试重新初始化后发送: ${to} / ${subject}`);
+      await this.initSmtp();
+      if (!this.configured || !this.transporter) {
+        return { success: false, error: 'SMTP 未配置，请先配置邮件服务器' };
+      }
     }
 
     try {
@@ -1026,197 +1010,7 @@ export class MailService implements OnModuleInit {
   async generateDocumentImage(
     params: GenerateDocumentImageParams,
   ): Promise<Buffer | null> {
-    try {
-      const svg = this.buildDocumentSvg(params);
-      const resvg = new Resvg(svg, {
-        fitTo: { mode: 'width', value: 794 },
-        font: {
-          defaultFontFamily:
-            "'PingFang SC', 'Microsoft YaHei', 'SimHei', 'Hiragino Sans GB', sans-serif",
-          sansSerifFamily:
-            "'PingFang SC', 'Microsoft YaHei', 'SimHei', 'Hiragino Sans GB', sans-serif",
-        },
-      });
-      const pngData = resvg.render();
-      return pngData.asPng();
-    } catch (err) {
-      this.logger.warn(
-        `文书图片生成失败: ${params.docType} / ${params.recordNo}`,
-        err instanceof Error ? err.message : String(err),
-      );
-      return null;
-    }
-  }
-
-  /**
-   * 构造文书 SVG 字符串（简化版住院证/门诊病历版式）
-   * 画布尺寸：794 x 1123（A4 @ 96dpi 比例）
-   */
-  private buildDocumentSvg(params: GenerateDocumentImageParams): string {
-    const {
-      docType,
-      recordNo,
-      patientName,
-      patientGender,
-      patientAge,
-      department,
-      doctorName,
-      date,
-      diagnosis = '',
-      visitDate = '',
-      address = '',
-      phone = '',
-    } = params;
-
-    const docName = this.DOC_NAME_MAP[docType] || '医疗文书';
-    const emblemUri = this.loadEmblemBase64();
-    const emblemImg = emblemUri
-      ? `<image x="40" y="28" width="56" height="56" href="${emblemUri}" />`
-      : '';
-
-    // 患者信息行（左侧标签 + 右侧值）
-    const infoRows: Array<{ label: string; value: string }> = [];
-    infoRows.push({ label: '患者姓名', value: patientName });
-    infoRows.push({ label: '性别', value: patientGender });
-    infoRows.push({ label: '年龄', value: patientAge });
-    infoRows.push({ label: '科室', value: department });
-
-    if (docType === 'inpatient_cert') {
-      infoRows.push({ label: '住院号', value: recordNo });
-      infoRows.push({ label: '预约日期', value: visitDate || date });
-      infoRows.push({ label: '初步诊断', value: diagnosis || '—' });
-      infoRows.push({ label: '开证医生', value: doctorName });
-    } else if (docType === 'outpatient_emr') {
-      infoRows.push({ label: '就诊日期', value: visitDate || date });
-      infoRows.push({ label: '病历号', value: recordNo });
-      infoRows.push({ label: '诊断', value: diagnosis || '—' });
-      infoRows.push({ label: '接诊医生', value: doctorName });
-    } else if (docType === 'discharge_summary') {
-      infoRows.push({ label: '住院号', value: recordNo });
-      infoRows.push({ label: '出院日期', value: date });
-      infoRows.push({ label: '出院诊断', value: diagnosis || '—' });
-      infoRows.push({ label: '主管医生', value: doctorName });
-    } else {
-      infoRows.push({ label: '单据编号', value: recordNo });
-      infoRows.push({ label: '日期', value: date });
-      infoRows.push({ label: '诊断', value: diagnosis || '—' });
-      infoRows.push({ label: '医师', value: doctorName });
-    }
-
-    // 联系信息（如有）
-    if (phone) infoRows.push({ label: '联系电话', value: phone });
-    if (address) infoRows.push({ label: '住址', value: address });
-
-    // 渲染信息表格行（两列布局）
-    const rowsPerCol = Math.ceil(infoRows.length / 2);
-    const leftRows = infoRows.slice(0, rowsPerCol);
-    const rightRows = infoRows.slice(rowsPerCol);
-
-    const rowHeight = 40;
-    const startY = 200;
-    const col1X = 60;
-    const col2X = 420;
-    const labelWidth = 100;
-    const valueWidth = 240;
-
-    let tableSvg = '';
-    for (let i = 0; i < rowsPerCol; i++) {
-      const y = startY + i * rowHeight;
-      const left = leftRows[i];
-      const right = rightRows[i];
-
-      // 左列
-      if (left) {
-        tableSvg += `
-      <rect x="${col1X}" y="${y}" width="${labelWidth}" height="${rowHeight}" fill="#f7fafc" stroke="#e2e8f0" stroke-width="1"/>
-      <text x="${col1X + labelWidth - 12}" y="${y + 25}" font-size="14" fill="#4a5568" text-anchor="end">${this.escapeXml(left.label)}</text>
-      <rect x="${col1X + labelWidth}" y="${y}" width="${valueWidth}" height="${rowHeight}" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
-      <text x="${col1X + labelWidth + 12}" y="${y + 25}" font-size="14" fill="#1a202c">${this.escapeXml(left.value)}</text>`;
-      }
-
-      // 右列
-      if (right) {
-        tableSvg += `
-      <rect x="${col2X}" y="${y}" width="${labelWidth}" height="${rowHeight}" fill="#f7fafc" stroke="#e2e8f0" stroke-width="1"/>
-      <text x="${col2X + labelWidth - 12}" y="${y + 25}" font-size="14" fill="#4a5568" text-anchor="end">${this.escapeXml(right.label)}</text>
-      <rect x="${col2X + labelWidth}" y="${y}" width="${valueWidth}" height="${rowHeight}" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
-      <text x="${col2X + labelWidth + 12}" y="${y + 25}" font-size="14" fill="#1a202c">${this.escapeXml(right.value)}</text>`;
-      }
-    }
-
-    const tableHeight = rowsPerCol * rowHeight;
-    const signatureY = startY + tableHeight + 60;
-
-    return `<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="794" height="1123" viewBox="0 0 794 1123" style="font-family: 'PingFang SC', 'Microsoft YaHei', 'SimHei', sans-serif;">
-  <rect width="794" height="1123" fill="#ffffff"/>
-
-  <!-- 顶部院徽 + 院名 -->
-  ${emblemImg}
-  <text x="106" y="52" font-size="20" font-weight="bold" fill="#2b6cb0">奶龙国第一人民医院</text>
-  <text x="106" y="70" font-size="10" fill="#718096" font-family="'Times New Roman', serif">NAILONGGUO FIRST PEOPLE'S HOSPITAL</text>
-
-  <!-- 分隔线 -->
-  <line x1="40" y1="100" x2="754" y2="100" stroke="#e2e8f0" stroke-width="1"/>
-
-  <!-- 标题 -->
-  <text x="397" y="155" font-size="30" font-weight="bold" fill="#1a202c" text-anchor="middle">${this.escapeXml(docName)}</text>
-
-  <!-- 单据编号（右上角） -->
-  <text x="754" y="130" font-size="12" fill="#718096" text-anchor="end">编号：${this.escapeXml(recordNo)}</text>
-
-  <!-- 信息表格 -->
-  ${tableSvg}
-
-  <!-- 医师签名区 -->
-  <text x="600" y="${signatureY}" font-size="14" fill="#4a5568">申请医师：</text>
-  <text x="680" y="${signatureY}" font-size="14" fill="#1a202c" font-weight="500">${this.escapeXml(doctorName)}</text>
-  <line x1="680" y1="${signatureY + 3}" x2="754" y2="${signatureY + 3}" stroke="#1a202c" stroke-width="0.5"/>
-
-  <!-- 日期 -->
-  <text x="600" y="${signatureY + 30}" font-size="14" fill="#4a5568">日期：</text>
-  <text x="680" y="${signatureY + 30}" font-size="14" fill="#1a202c">${this.escapeXml(date)}</text>
-
-  <!-- 底部医院信息 -->
-  <line x1="40" y1="1060" x2="754" y2="1060" stroke="#e2e8f0" stroke-width="1"/>
-  <text x="397" y="1085" font-size="13" fill="#4a5568" text-anchor="middle">奶龙国第一人民医院</text>
-  <text x="397" y="1105" font-size="11" fill="#a0aec0" text-anchor="middle">本图片仅供参考，以医院实际出具的纸质文书为准</text>
-</svg>`;
-  }
-
-  /**
-   * 读取院徽图片转为 base64 data URI（供 SVG 使用）
-   */
-  private emblemBase64Cache: string | null = null;
-  private emblemCacheLoaded = false;
-
-  private loadEmblemBase64(): string {
-    if (this.emblemCacheLoaded) return this.emblemBase64Cache || '';
-    this.emblemCacheLoaded = true;
-    try {
-      const emblemPath = join(
-        __dirname,
-        '../../assets/hospital/hospital-emblem-small.webp',
-      );
-      const buffer = fs.readFileSync(emblemPath);
-      const base64 = buffer.toString('base64');
-      this.emblemBase64Cache = `data:image/webp;base64,${base64}`;
-    } catch {
-      this.emblemBase64Cache = null;
-    }
-    return this.emblemBase64Cache || '';
-  }
-
-  /**
-   * XML 转义（用于 SVG 文本内容）
-   */
-  private escapeXml(str: string): string {
-    return String(str ?? '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&apos;');
+    return generateDocumentImage(params);
   }
 
   // ======== 自动发信入口（供业务模块调用） ========
@@ -1382,7 +1176,7 @@ export class MailService implements OnModuleInit {
       // 7. 渲染模板
       const sendTime = this.formatDateTime(new Date());
       const loginUrl = buildLoginUrl();
-      const finalViewUrl = viewUrl || (recordNo ? buildViewUrl(recordNo) : '');
+      const finalViewUrl = viewUrl || (recordId ? buildViewUrl(recordId) : '');
       const renderData: Record<string, string> = {
         patientName: patientName || '患者',
         docName: rule.docName,
