@@ -319,6 +319,8 @@ export default function ClinicRecordsPage() {
   const [editing, setEditing] = useState(false);
   const [detailRecord, setDetailRecord] = useState<ClinicRecord | null>(null);
   const printIframeRef = useRef<HTMLIFrameElement>(null);
+  const detailScrollRef = useRef<HTMLDivElement>(null);
+  const [paperScale, setPaperScale] = useState(1);
    const [detailLoading, setDetailLoading] = useState(false);
   const [hospitalCerts, setHospitalCerts] = useState<import('@shared/api.interface').HospitalCertificate[]>([]);
   const [hospitalCertLoading, setHospitalCertLoading] = useState(false);
@@ -599,6 +601,30 @@ export default function ClinicRecordsPage() {
       cancelled = true;
     };
   }, [records]);
+
+  // 计算纸张缩放比例：窄屏下缩放纸张保证完整可见
+  useEffect(() => {
+    if (!detailOpen || editing || !detailScrollRef.current) {
+      setPaperScale(1);
+      return;
+    }
+    const container = detailScrollRef.current;
+    const updateScale = (): void => {
+      const containerWidth = container.clientWidth;
+      const availableWidth = containerWidth - 48; // 左右各 24px padding
+      const scale = availableWidth >= 794 ? 1 : availableWidth / 794;
+      setPaperScale(scale);
+    };
+    updateScale();
+    if (typeof ResizeObserver === 'undefined') {
+      const handleResize = (): void => updateScale();
+      window.addEventListener('resize', handleResize);
+      return () => window.removeEventListener('resize', handleResize);
+    }
+    const ro = new ResizeObserver(() => { updateScale(); });
+    ro.observe(container);
+    return () => { ro.disconnect(); };
+  }, [detailOpen, editing]);
 
   const handleSearch = () => {
     setKeyword(searchInput);
@@ -1456,17 +1482,6 @@ export default function ClinicRecordsPage() {
 
   // 打印门诊病历
   const handlePrintClinicRecord = (record: ClinicRecord): void => {
-    const iframe = document.createElement('iframe');
-    iframe.style.position = 'fixed';
-    iframe.style.left = '-9999px';
-    iframe.style.top = '0';
-    iframe.style.width = '794px';
-    iframe.style.height = '1123px';
-    iframe.style.visibility = 'hidden';
-    iframe.style.pointerEvents = 'none';
-    iframe.style.zIndex = '-1';
-    document.body.appendChild(iframe);
-
     const printHtml = buildPrintHtml(
       record,
       assessmentResultsMap[record.id] || [],
@@ -1475,68 +1490,102 @@ export default function ClinicRecordsPage() {
       { autoPrint: false, stamped: recordStamped },
     );
 
-    const doc = iframe.contentDocument || iframe.contentWindow?.document;
-    if (!doc) {
-      document.body.removeChild(iframe);
-      toast.error('无法创建打印文档');
-      return;
-    }
-
-    doc.open();
-    doc.write(printHtml);
-    doc.close();
+    const iframe = document.createElement('iframe');
+    iframe.style.position = 'fixed';
+    iframe.style.left = '-9999px';
+    iframe.style.top = '0';
+    iframe.style.width = '794px';
+    iframe.style.height = '1123px';
+    iframe.style.border = '0';
+    iframe.style.visibility = 'hidden';
+    iframe.style.pointerEvents = 'none';
+    iframe.style.zIndex = '-1';
+    document.body.appendChild(iframe);
 
     let printed = false;
+    const cleanup = (): void => {
+      setTimeout(() => {
+        if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+      }, 2000);
+    };
+
+    const fallbackPrint = (): void => {
+      try {
+        const w = window.open('', '_blank', 'width=900,height=1200');
+        if (!w) {
+          alert('打印失败：浏览器阻止了弹窗，请允许弹窗后重试');
+          cleanup();
+          return;
+        }
+        w.document.open();
+        w.document.write(printHtml);
+        w.document.close();
+        w.onload = () => {
+          try { w.focus(); w.print(); } catch (e2: unknown) {
+            alert('打印失败：' + ((e2 as Error)?.message || '未知错误'));
+          }
+        };
+        cleanup();
+      } catch (e2: unknown) {
+        alert('打印失败：' + ((e2 as Error)?.message || '未知错误'));
+        cleanup();
+      }
+    };
+
     const doPrint = (): void => {
       if (printed) return;
       printed = true;
       try {
-        iframe.contentWindow?.focus();
-        iframe.contentWindow?.print();
+        const win = iframe.contentWindow;
+        if (win) {
+          win.focus();
+          win.print();
+          cleanup();
+          return;
+        }
+        throw new Error('无法获取打印窗口');
       } catch (e: unknown) {
-        logger.error('打印失败', e);
+        logger.error('iframe 打印失败，尝试新窗口兜底', e);
+        fallbackPrint();
       }
-      setTimeout(() => {
-        if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
-      }, 1000);
     };
 
-    // 三重保险：load 事件 + 图片加载 + 字体就绪 + 超时兜底
+    // 先绑定 onload，再写内容
     iframe.onload = () => {
       const win = iframe.contentWindow;
       if (!win) { doPrint(); return; }
       const imgs = win.document.images;
-      let loaded = 0;
       const total = imgs.length;
+      let loaded = 0;
       let done = false;
       const checkDone = (): void => {
         if (done) return;
         loaded += 1;
         if (loaded >= total) {
           done = true;
-          // 图片加载完成后再等字体就绪
           const doc = win.document;
           if (doc.fonts && doc.fonts.ready) {
-            doc.fonts.ready.then(() => {
-              setTimeout(doPrint, 200);
-            }).catch(() => {
-              setTimeout(doPrint, 200);
-            });
+            doc.fonts.ready
+              .then(() => { setTimeout(doPrint, 200); })
+              .catch(() => { setTimeout(doPrint, 200); });
           } else {
             setTimeout(doPrint, 200);
           }
         }
       };
+
       if (total === 0) {
-        // 无图片时直接等字体
         const doc = win.document;
         if (doc.fonts && doc.fonts.ready) {
-          doc.fonts.ready.then(() => { setTimeout(doPrint, 200); }).catch(() => { setTimeout(doPrint, 200); });
+          doc.fonts.ready
+            .then(() => { setTimeout(doPrint, 200); })
+            .catch(() => { setTimeout(doPrint, 200); });
         } else {
           doPrint();
         }
         return;
       }
+
       for (let i = 0; i < total; i += 1) {
         if (imgs[i].complete && imgs[i].naturalWidth > 0) {
           checkDone();
@@ -1548,6 +1597,15 @@ export default function ClinicRecordsPage() {
       // 兜底：5秒后强制打印
       setTimeout(() => { if (!done) { done = true; doPrint(); } }, 5000);
     };
+
+    const doc = iframe.contentDocument;
+    if (doc) {
+      doc.open();
+      doc.write(printHtml);
+      doc.close();
+    } else {
+      iframe.srcdoc = printHtml;
+    }
   };
 
   const handlePrintCurrentRecord = (): void => {
@@ -2269,7 +2327,7 @@ export default function ClinicRecordsPage() {
 
       {/* 详情/编辑弹窗 */}
       <Dialog open={detailOpen} onOpenChange={setDetailOpen}>
-        <DialogContent className={`${editing ? 'sm:max-w-4xl max-h-[90vh]' : 'max-h-[92vh] p-0'} overflow-hidden flex flex-col`} style={!editing ? { width: 'min(900px, 96vw)', maxWidth: 'none' } : undefined}>
+        <DialogContent className={`${editing ? 'sm:max-w-4xl max-h-[90vh]' : 'max-h-[92vh] p-0'} overflow-hidden flex flex-col`} style={!editing ? { width: 'min(980px, 96vw)', maxWidth: 'none' } : undefined}>
           <DialogHeader className={`flex-shrink-0 ${editing ? '' : 'px-5 pt-4 pb-3 border-b border-slate-200'}`}>
              <div className="flex items-center gap-3 pr-8">
                <DialogTitle className={editing ? 'text-lg' : 'text-base font-medium'}>
@@ -2289,7 +2347,7 @@ export default function ClinicRecordsPage() {
             )}
           </DialogHeader>
 
-          <div className={`flex-1 clinic-preview-scope ${editing ? '-mx-6 px-6 overflow-y-auto no-scrollbar' : ''}`} style={!editing ? { display: 'flex', justifyContent: 'center', alignItems: 'flex-start', padding: '24px 16px 96px', overflowX: 'hidden', overflowY: 'auto', backgroundColor: '#f1f5f9' } : undefined}>
+          <div ref={detailScrollRef} className={`flex-1 clinic-preview-scope ${editing ? '-mx-6 px-6 overflow-y-auto no-scrollbar' : ''}`} style={!editing ? { display: 'flex', justifyContent: 'center', alignItems: 'flex-start', padding: '24px 24px 96px', overflowX: 'hidden', overflowY: 'auto', backgroundColor: '#f1f5f9' } : undefined}>
             {detailLoading ? (
               <div className="flex items-center justify-center py-20 text-slate-400">
                 <Loader2 className="w-6 h-6 animate-spin mr-2" />
@@ -2303,7 +2361,7 @@ export default function ClinicRecordsPage() {
             ) : (
               <div className={editing ? 'space-y-5 pb-4' : 'a4-clinic-detail-paper'} style={!editing ? {
                 width: '794px',
-                flex: '0 0 794px',
+                flex: '0 0 auto',
                 minHeight: '1123px',
                 padding: '20mm',
                 margin: '0 auto',
@@ -2317,6 +2375,7 @@ export default function ClinicRecordsPage() {
                 lineHeight: 1.6,
                 position: 'relative',
                 overflow: 'hidden',
+                zoom: paperScale,
               } : undefined}>
                 {editing ? (
                   <>
@@ -3597,79 +3656,8 @@ export default function ClinicRecordsPage() {
                   />
                 )}
               </div>
-              )}
-
-              {/* 住院证列表（仅查看模式） */}
-              {!editing && detailRecord && (
-                <div className="border-t border-slate-200 pt-4">
-                  <div className="flex items-center justify-between mb-3">
-                    <h3 className="font-semibold text-slate-700 text-sm flex items-center gap-2">
-                      <FileText className="w-4 h-4 text-blue-500" />
-                      住院证记录
-                    </h3>
-                  </div>
-                  {hospitalCertLoading ? (
-                    <div className="flex items-center justify-center py-6 text-slate-400 text-sm">
-                      <Loader2 className="w-4 h-4 animate-spin mr-2" />
-                      加载中...
-                    </div>
-                  ) : hospitalCerts.length === 0 ? (
-                    <div className="text-center py-6 text-slate-400 text-sm">
-                      暂无住院证记录
-                    </div>
-                  ) : (
-                    <div className="space-y-2">
-                      {hospitalCerts.map((cert) => (
-                        <div
-                          key={cert.id}
-                          className="flex items-center justify-between p-3 bg-slate-50 rounded border border-slate-200 hover:border-blue-300 transition-colors"
-                        >
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-3 text-sm">
-                              <span className="font-medium text-slate-800">
-                                {cert.registrationNo}
-                              </span>
-                              <Badge variant={cert.condition === 'urgent' ? 'destructive' : 'secondary'} className="text-xs">
-                                {cert.condition === 'urgent' ? '紧急' : '普通'}
-                              </Badge>
-                              <Badge variant="secondary" className={`text-xs ${getCertAdmitStatus(cert.id) === 'admitted' ? 'bg-green-100 text-green-700 hover:bg-green-100' : 'bg-slate-100 text-slate-600 hover:bg-slate-100'}`}>
-                                {getCertAdmitStatus(cert.id) === 'admitted' ? '已入院' : '未入院'}
-                              </Badge>
-                              {cert.isDaycare && (
-                                <Badge variant="outline" className="text-xs">日间</Badge>
-                              )}
-                            </div>
-                            <div className="text-xs text-slate-500 mt-1 flex items-center gap-3">
-                              <span>科室：{cert.appointmentDepartment || '-'}</span>
-                              <span>押金：¥{cert.depositAmount?.toFixed(2) || '0.00'}</span>
-                              <span>开证医师：{cert.prescribingDoctorName || '-'}</span>
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-2 flex-shrink-0 ml-3">
-                             <Button
-                               variant="outline"
-                               size="sm"
-                               onClick={() => handleViewHospitalCert(cert.id)}
-                             >
-                               <Eye className="w-3.5 h-3.5 mr-1" />
-                               查看
-                             </Button>
-                             <Button
-                               variant="outline"
-                               size="sm"
-                               onClick={() => handlePrintHospitalCert(cert.id)}
-                             >
-                               <Printer className="w-3.5 h-3.5 mr-1" />
-                               打印
-                             </Button>
-                             </div>
-                        </div>
-                       ))}
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
+            )}
+          </div>
 
           <DialogFooter className={`flex-shrink-0 ${!editing ? 'px-5 py-3 border-t border-slate-200 gap-2' : ''}`}>
             {editing ? (
