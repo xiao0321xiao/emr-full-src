@@ -1258,7 +1258,14 @@ export async function exportA4PagedImages(
     setProgress('导出完成');
     await new Promise<void>((resolve) => setTimeout(resolve, 300));
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : String(err);
+    let msg: string;
+    if (err instanceof Error) {
+      msg = err.message;
+    } else if (err instanceof Event) {
+      msg = `图片/渲染事件错误: ${err.type}${err.target ? ' target=' + (err.target as HTMLElement).tagName : ''}`;
+    } else {
+      msg = String(err);
+    }
     logger.error('导出图片失败', err);
     toast.error(`导出图片失败：${msg}`);
     throw err;
