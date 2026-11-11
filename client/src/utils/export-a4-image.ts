@@ -1287,3 +1287,66 @@ export function exportSelectorAsImage(
     // 错误已在 exportA4PagedImages 内部 toast，这里只兜底
   });
 }
+
+export interface ExportHtmlA4ImageOptions extends ExportA4ImageOptions {
+  /** 节点创建后、导出前的自定义转换钩子（如替换签名 src 为 dataURL） */
+  onNodeReady?: (node: HTMLElement) => void | Promise<void>;
+}
+
+/**
+ * 从 HTML 字符串导出 A4 分页图片。
+ * 内部复用 exportA4PagedImages 的离屏舞台、分页、渲染逻辑，不自己造 left:-9999px 容器。
+ * HTML 结构支持：<html><head><style>...</style></head><body>...</body></html>
+ * 或只含 <style> + body 内容的片段。
+ */
+export async function exportHtmlAsA4Images(
+  html: string,
+  options: ExportHtmlA4ImageOptions = {},
+): Promise<void> {
+  const { onNodeReady, ...restOptions } = options;
+
+  // 提取 <style> 内容（支持多个 style 标签）
+  const styleMatches = html.match(/<style[\s\S]*?>([\s\S]*?)<\/style>/gi);
+  const styleContents: string[] = [];
+  if (styleMatches) {
+    for (const m of styleMatches) {
+      const inner = m.replace(/<style[\s\S]*?>/i, '').replace(/<\/style>/i, '');
+      styleContents.push(inner);
+    }
+  }
+
+  // 提取 <body> innerHTML，没有 body 标签就拿全部内容
+  let bodyContent = html;
+  const bodyMatch = html.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
+  if (bodyMatch) {
+    bodyContent = bodyMatch[1];
+  }
+
+  // 创建内容容器
+  const container = document.createElement('div');
+  container.style.position = 'relative';
+  container.style.width = '794px';
+  container.style.minHeight = '1123px';
+  container.style.background = '#ffffff';
+  container.style.boxSizing = 'border-box';
+  container.style.overflow = 'visible';
+
+  // 注入 style
+  for (const sc of styleContents) {
+    const styleEl = document.createElement('style');
+    styleEl.textContent = sc;
+    container.appendChild(styleEl);
+  }
+
+  // 注入 body 内容
+  const contentWrap = document.createElement('div');
+  contentWrap.innerHTML = bodyContent;
+  container.appendChild(contentWrap);
+
+  // 自定义节点转换（如签名 dataURL 注入）
+  if (onNodeReady) {
+    await onNodeReady(container);
+  }
+
+  await exportA4PagedImages(container, restOptions);
+}
