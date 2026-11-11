@@ -61,12 +61,7 @@ interface AnesthesiaPrintProps {
 
 const DASH = '—';
 
-const formatDate = (dateStr?: string): string => {
-  if (!dateStr) return '';
-  const d = new Date(dateStr);
-  if (isNaN(d.getTime())) return dateStr;
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
+import { formatCnDate } from '@client/src/utils/format-cn-datetime';
 
 export const AnesthesiaPrint: React.FC<AnesthesiaPrintProps> = ({
   data,
@@ -527,7 +522,7 @@ export const AnesthesiaPrint: React.FC<AnesthesiaPrintProps> = ({
                 lineHeight: 1.3,
                 whiteSpace: 'nowrap',
               }}>
-                {data.signatureDate || formatDate(data.surgeryDate) || ''}
+                {data.signatureDate || formatCnDate(data.surgeryDate) || ''}
               </span>
             </div>
           </div>

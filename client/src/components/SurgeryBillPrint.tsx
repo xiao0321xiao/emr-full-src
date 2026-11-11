@@ -91,12 +91,7 @@ const numToChinese = (num: number): string => {
   return result;
 };
 
-const formatDate = (dateStr?: string): string => {
-  if (!dateStr) return '';
-  const d = new Date(dateStr);
-  if (isNaN(d.getTime())) return dateStr;
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
+import { formatCnDate } from '@client/src/utils/format-cn-datetime';
 
 // 简易 SVG 二维码生成（伪二维码图案）
 const QrCodeSvg: React.FC<{ size?: number; content: string }> = ({ size = 120, content }) => {
@@ -290,7 +285,7 @@ const SurgeryBillPrint: React.FC<SurgeryBillPrintProps> = ({
               <td style={labelStyle}>住院号</td>
               <td style={valueStyle}>{data.patientNo || DASH}</td>
               <td style={labelStyle}>手术日期</td>
-              <td style={valueStyle} colSpan={3}>{formatDate(data.surgeryDate)}</td>
+              <td style={valueStyle} colSpan={3}>{formatCnDate(data.surgeryDate)}</td>
             </tr>
             <tr className="no-break-inside">
               <td style={labelStyle}>手术名称</td>
@@ -448,7 +443,7 @@ const SurgeryBillPrint: React.FC<SurgeryBillPrintProps> = ({
               </div>
             </div>
             <div style={{ fontSize: 11, color: '#000', fontWeight: 400 }}>
-              收费日期：{formatDate(data.createdAt)}
+              收费日期：{formatCnDate(data.createdAt)}
             </div>
           </div>
 

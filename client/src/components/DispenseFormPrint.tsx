@@ -33,13 +33,7 @@ interface DispenseFormPrintProps {
   stamped?: boolean;
 }
 
-const formatDate = (dateStr?: string): string => {
-  if (!dateStr) return '';
-  const d = new Date(dateStr);
-  if (Number.isNaN(d.getTime())) return dateStr;
-  const pad = (n: number) => n.toString().padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-};
+import { formatCnDate } from '@client/src/utils/format-cn-datetime';
 
 export const DispenseFormPrint: React.FC<DispenseFormPrintProps> = ({
   data,
@@ -177,7 +171,7 @@ export const DispenseFormPrint: React.FC<DispenseFormPrintProps> = ({
               <th style={labelCellStyle}>处方号</th>
               <td style={valueCellStyle}>{get(data.prescriptionNo)}</td>
               <th style={labelCellStyle}>发药日期</th>
-              <td style={valueCellStyle}>{formatDate(data.dispenseDate)}</td>
+              <td style={valueCellStyle}>{formatCnDate(data.dispenseDate)}</td>
             </tr>
           </tbody>
         </table>

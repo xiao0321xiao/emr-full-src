@@ -79,12 +79,7 @@ const formatDiagnosisWithCode = (diagnosis: DiagnosisItem[]): string =>
     formatDiagnosisDualCode(d.name, d.code, lookupIcd11ByName(d.name)),
   ).join('、');
 
-const formatDate = (dateStr?: string): string => {
-  if (!dateStr) return '';
-  const d = new Date(dateStr);
-  if (isNaN(d.getTime())) return dateStr;
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
+import { formatCnDateTime, formatCnDate } from '@client/src/utils/format-cn-datetime';
 
 export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
   data,
@@ -229,7 +224,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
             >
               <span>申请单编号：{formatRequestNo(data.id)}{'　'}</span>
               <span>{'　'}申请科室：{data.dept || ''}{'　'}</span>
-              <span style={{ fontFamily: DATE_FONT }}>{'　'}申请日期：{formatDate(data.createdAt) || formatDate(data.date)}</span>
+              <span style={{ fontFamily: DATE_FONT }}>{'　'}申请日期：{formatCnDate(data.createdAt) || formatCnDate(data.date)}</span>
             </div>
           }
           className="no-break-inside"
@@ -422,7 +417,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
               label: '申请医师',
               name: data.doctor,
               signatureUrl: doctorSigSrc,
-              date: formatDate(data.createdAt) || formatDate(data.date),
+              date: data.createdAt || data.date || '',
               titleLabel: '职称',
               titleValue: data.applicantTitle || '',
             },
@@ -430,7 +425,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
               label: '科主任审批',
               name: data.directorSignName,
               signatureUrl: directorSigSrc,
-              date: formatDate(data.createdAt) || '',
+              date: data.createdAt || '',
               titleLabel: '职称',
               titleValue: data.directorTitle || '',
             },
