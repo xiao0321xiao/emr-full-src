@@ -577,9 +577,12 @@ export default function ClinicWorkstationPage() {
     patientSearchTimerRef.current = setTimeout(async () => {
       setPatientSearching(true);
       try {
-        const res = await hisApi.searchPatients({ keyword: kw, pageSize: 20 });
-        const existingIds = new Set(patientList.map((p) => p.id));
-        const results: import('@client/src/data/patients').Patient[] = res.items
+        const [outpatientRes, inpatientRes] = await Promise.all([
+          hisApi.searchPatients({ keyword: kw, page: 1, pageSize: 20 }),
+          hisApi.listInpatients({ keyword: kw, page: 1, pageSize: 20 }),
+        ]);
+        const existingIds = new Set(patientList.map((p: { id: string }) => p.id));
+        const outPatients = outpatientRes.items
           .filter((item) => !existingIds.has(item.id))
           .map((item) => ({
             id: item.id,
@@ -595,7 +598,24 @@ export default function ClinicWorkstationPage() {
             patientType: (item.patientType as '门诊' | '住院') || '门诊',
             diagnosis: '',
           }));
-        setPatientSearchResults(results);
+        const inPatients = inpatientRes.items
+          .filter((ip) => !existingIds.has(ip.id))
+          .map((ip) => ({
+            id: ip.id,
+            patientNo: ip.inpatientNo,
+            inpatientNo: ip.inpatientNo,
+            name: ip.patientName,
+            gender: (ip.gender as '男' | '女' | '其他') || '男',
+            age: ip.age ? Number(ip.age) || 0 : 0,
+            phone: ip.phone || '',
+            idCard: ip.idCard || '',
+            address: ip.address || '',
+            department: ip.currentDeptName || ip.admittingDeptName || '',
+            bedNo: ip.bedNo || '',
+            patientType: '住院' as const,
+            diagnosis: ip.diagnosis || '',
+          }));
+        setPatientSearchResults([...outPatients, ...inPatients]);
       } catch (err) {
         // 搜索失败时静默，继续使用本地患者列表
         setPatientSearchResults([]);
@@ -608,7 +628,7 @@ export default function ClinicWorkstationPage() {
   // 合并本地患者 + 搜索结果（用于 PatientSelect 展示）
   const combinedPatientItems = useMemo(() => {
     if (patientSearchResults.length === 0) return patientList;
-    const existingIds = new Set(patientList.map((p) => p.id));
+    const existingIds = new Set(patientList.map((p: { id: string }) => p.id));
     const fromSearch = patientSearchResults.filter((p) => !existingIds.has(p.id));
     return [...patientList, ...fromSearch];
   }, [patientList, patientSearchResults]);

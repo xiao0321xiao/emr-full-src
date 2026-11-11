@@ -131,7 +131,7 @@ export default function ExamModulePage({
     try {
       const data = await hisApi.listExamRequests({ requestType });
       setItems(data);
-      const res = await hisApi.listInpatients({ page: 1, pageSize: 100, status: 'active' }).catch(() => ({ items: [], total: 0 }));
+      const res = await hisApi.listInpatients({ page: 1, pageSize: 100, status: 'admitted' }).catch(() => ({ items: [], total: 0 }));
       setInpatients(res.items || []);
     } catch (err) {
       logger.error('加载检查申请失败', err);
