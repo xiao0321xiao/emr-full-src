@@ -17,17 +17,17 @@ import type {
   UpdateEmailRuleRequest,
 } from '@shared/api.interface';
 
-const PREFIX = '/api/admin/email';
+const PREFIX = '/api/his/email';
 
-function getAdminHeaders(): Record<string, string> {
-  const token = localStorage.getItem('admin_token');
-  return token ? { Authorization: `Bearer ${token}` } : {};
+function getHisHeaders(): Record<string, string> {
+  const token = localStorage.getItem('his_token');
+  return token ? { 'x-his-token': token } : {};
 }
 
 /** 邮件模板列表 */
 export async function listEmailTemplates(): Promise<EmailTemplate[]> {
   const res = await axiosForBackend.get(`${PREFIX}/templates`, {
-    headers: getAdminHeaders(),
+    headers: getHisHeaders(),
   });
   const data = res.data as EmailTemplateListResponse;
   return data.items;
@@ -36,7 +36,7 @@ export async function listEmailTemplates(): Promise<EmailTemplate[]> {
 /** 邮件模板详情 */
 export async function getEmailTemplate(id: string): Promise<EmailTemplate> {
   const res = await axiosForBackend.get(`${PREFIX}/templates/${id}`, {
-    headers: getAdminHeaders(),
+    headers: getHisHeaders(),
   });
   return res.data;
 }
@@ -47,7 +47,7 @@ export async function updateEmailTemplate(
   data: UpdateEmailTemplateRequest,
 ): Promise<EmailTemplate> {
   const res = await axiosForBackend.patch(`${PREFIX}/templates/${id}`, data, {
-    headers: getAdminHeaders(),
+    headers: getHisHeaders(),
   });
   return res.data;
 }
@@ -62,7 +62,7 @@ export async function testSendEmailTemplate(
   const res = await axiosForBackend.post(
     `${PREFIX}/templates/${id}/test-send`,
     body,
-    { headers: getAdminHeaders() },
+    { headers: getHisHeaders() },
   );
   return res.data;
 }
@@ -75,7 +75,7 @@ export async function toggleEmailTemplate(
   const res = await axiosForBackend.patch(
     `${PREFIX}/templates/${id}/toggle`,
     { enabled },
-    { headers: getAdminHeaders() },
+    { headers: getHisHeaders() },
   );
   return res.data;
 }
@@ -86,7 +86,7 @@ export async function listEmailLogs(
 ): Promise<EmailLogListResponse> {
   const res = await axiosForBackend.get(`${PREFIX}/logs`, {
     params,
-    headers: getAdminHeaders(),
+    headers: getHisHeaders(),
   });
   return res.data;
 }
@@ -96,7 +96,7 @@ export async function resendEmailLog(id: string): Promise<EmailSendLog> {
   const res = await axiosForBackend.post(
     `${PREFIX}/logs/${id}/resend`,
     undefined,
-    { headers: getAdminHeaders() },
+    { headers: getHisHeaders() },
   );
   return res.data;
 }
@@ -107,7 +107,7 @@ export async function listPatientEmails(
 ): Promise<PatientEmailListResponse> {
   const res = await axiosForBackend.get(`${PREFIX}/patient-emails`, {
     params,
-    headers: getAdminHeaders(),
+    headers: getHisHeaders(),
   });
   return res.data;
 }
@@ -120,7 +120,7 @@ export async function updatePatientEmail(
   const res = await axiosForBackend.patch(
     `${PREFIX}/patient-emails/${patientKey}`,
     data,
-    { headers: getAdminHeaders() },
+    { headers: getHisHeaders() },
   );
   return res.data;
 }
@@ -131,7 +131,7 @@ export async function deletePatientEmail(
 ): Promise<{ success: boolean }> {
   const res = await axiosForBackend.delete(
     `${PREFIX}/patient-emails/${patientKey}`,
-    { headers: getAdminHeaders() },
+    { headers: getHisHeaders() },
   );
   return res.data;
 }
@@ -139,7 +139,7 @@ export async function deletePatientEmail(
 /** 自动发送规则列表 */
 export async function listEmailRules(): Promise<EmailRule[]> {
   const res = await axiosForBackend.get(`${PREFIX}/rules`, {
-    headers: getAdminHeaders(),
+    headers: getHisHeaders(),
   });
   const data = res.data as EmailRuleListResponse;
   return data.items;
@@ -151,7 +151,7 @@ export async function updateEmailRule(
   data: UpdateEmailRuleRequest,
 ): Promise<EmailRule> {
   const res = await axiosForBackend.patch(`${PREFIX}/rules/${id}`, data, {
-    headers: getAdminHeaders(),
+    headers: getHisHeaders(),
   });
   return res.data;
 }

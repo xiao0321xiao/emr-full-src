@@ -27,6 +27,7 @@ import {
   IsInt,
   Min,
   Max,
+  IsBoolean,
   ValidateNested,
 } from 'class-validator';
 import { Type } from 'class-transformer';
@@ -151,10 +152,26 @@ import type {
    HospitalCertificateListResponse,
    CreateHospitalCertificateRequest,
    UpdateHospitalCertificateRequest,
-   MedicalRecordsStatisticsResponse,
-   ListDocumentRecordsResponse,
-   DocumentRecordType,
- } from '@shared/api.interface';
+  MedicalRecordsStatisticsResponse,
+  ListDocumentRecordsResponse,
+  DocumentRecordType,
+  EmailTemplateListResponse,
+  EmailTemplate,
+  UpdateEmailTemplateRequest,
+  EmailLogListResponse,
+  EmailLogListParams,
+  EmailLogStatus,
+  EmailSendResult,
+  TestEmailSendRequest,
+  PatientEmailListResponse,
+  PatientEmailListParams,
+  PatientEmailItem,
+  UpsertPatientEmailRequest,
+  EmailRuleListResponse,
+  EmailRule,
+  UpdateEmailRuleRequest,
+} from '@shared/api.interface';
+import { MailService } from '../mail/mail.service';
 
 // ========== DTO ==========
 
@@ -1670,9 +1687,115 @@ class DispenseOrderDto {
   pharmacistName?: string;
 }
 
+// ========== 邮件管理 DTO ==========
+
+class UpdateEmailTemplateDto implements UpdateEmailTemplateRequest {
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  subject?: string;
+
+  @IsOptional()
+  @IsString()
+  bodyHtml?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  docName?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  isDefault?: boolean;
+}
+
+class TestEmailSendDto implements TestEmailSendRequest {
+  @IsString()
+  @IsNotEmpty({ message: '收件人不能为空' })
+  @MaxLength(200)
+  recipient!: string;
+
+  @IsObject()
+  @IsOptional()
+  data!: Record<string, string>;
+}
+
+class UpsertPatientEmailDto implements UpsertPatientEmailRequest {
+  @IsString()
+  @IsNotEmpty({ message: '患者标识不能为空' })
+  @MaxLength(64)
+  patientKey!: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(100)
+  email!: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(100)
+  name?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(20)
+  gender?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(20)
+  age?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(30)
+  phone?: string;
+}
+
+class UpdateEmailRuleDto implements UpdateEmailRuleRequest {
+  @IsOptional()
+  @IsBoolean()
+  enabled?: boolean;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(30)
+  recipientSource?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  triggerMode?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  attachPdf?: boolean;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(10)
+  retryCount?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(60)
+  retryInterval?: number;
+
+  @IsOptional()
+  @IsBoolean()
+  fallbackGuardian?: boolean;
+}
+
 @Controller('api/his')
 export class HisController {
-  constructor(private readonly hisService: HisService) {}
+  constructor(
+    private readonly hisService: HisService,
+    private readonly mailService: MailService,
+  ) {}
 
   // 获取院区列表
   @Get('campuses')
@@ -3322,5 +3445,153 @@ export class HisController {
       startDate,
       endDate,
     });
+  }
+
+  // ====================== 邮件模板管理 ======================
+
+  @Get('email/templates')
+  async listEmailTemplates(
+    @Req() req: Request,
+  ): Promise<EmailTemplateListResponse> {
+    await this.validateHisToken(req);
+    const items: EmailTemplate[] = await this.mailService.listTemplates();
+    return { items };
+  }
+
+  @Get('email/templates/:id')
+  async getEmailTemplate(
+    @Req() req: Request,
+    @Param('id') id: string,
+  ): Promise<EmailTemplate> {
+    await this.validateHisToken(req);
+    const tpl = await this.mailService.getTemplate(id);
+    if (!tpl) throw new NotFoundException('模板不存在');
+    return tpl;
+  }
+
+  @Patch('email/templates/:id')
+  async updateEmailTemplate(
+    @Req() req: Request,
+    @Param('id') id: string,
+    @Body() dto: UpdateEmailTemplateDto,
+  ): Promise<EmailTemplate> {
+    await this.validateHisToken(req);
+    return this.mailService.updateTemplate(id, dto);
+  }
+
+  @Post('email/templates/:id/test-send')
+  async testSendEmailTemplate(
+    @Req() req: Request,
+    @Param('id') id: string,
+    @Body() dto: TestEmailSendDto,
+  ): Promise<EmailSendResult> {
+    await this.validateHisToken(req);
+    return this.mailService.testSendTemplate(id, dto.recipient, dto.data || {});
+  }
+
+  @Post('email/templates/:id/toggle')
+  async toggleEmailTemplate(
+    @Req() req: Request,
+    @Param('id') id: string,
+  ): Promise<{ isDefault: boolean }> {
+    await this.validateHisToken(req);
+    return this.mailService.toggleTemplate(id);
+  }
+
+  // ====================== 发送记录 ======================
+
+  @Get('email/logs')
+  async listEmailLogs(
+    @Req() req: Request,
+    @Query('page') page: string = '1',
+    @Query('pageSize') pageSize: string = '20',
+    @Query('documentType') documentType?: string,
+    @Query('status') status?: EmailLogStatus,
+    @Query('recipientEmail') recipientEmail?: string,
+  ): Promise<EmailLogListResponse> {
+    await this.validateHisToken(req);
+    return this.mailService.listLogs({
+      page: parseInt(page, 10) || 1,
+      pageSize: parseInt(pageSize, 10) || 20,
+      documentType,
+      status,
+      recipientEmail,
+    });
+  }
+
+  @Post('email/logs/:id/resend')
+  async resendEmailLog(
+    @Req() req: Request,
+    @Param('id') id: string,
+  ): Promise<EmailSendResult> {
+    await this.validateHisToken(req);
+    return this.mailService.resendLog(id);
+  }
+
+  // ====================== 患者联系邮箱 ======================
+
+  @Get('email/patient-emails')
+  async listPatientEmails(
+    @Req() req: Request,
+    @Query('page') page: string = '1',
+    @Query('pageSize') pageSize: string = '20',
+    @Query('patientName') patientName?: string,
+  ): Promise<PatientEmailListResponse> {
+    await this.validateHisToken(req);
+    return this.mailService.listPatientEmails({
+      page: parseInt(page, 10) || 1,
+      pageSize: parseInt(pageSize, 10) || 20,
+      patientName,
+    });
+  }
+
+  @Post('email/patient-emails')
+  async upsertPatientEmail(
+    @Req() req: Request,
+    @Body() dto: UpsertPatientEmailDto,
+  ): Promise<PatientEmailItem> {
+    await this.validateHisToken(req);
+    return this.mailService.upsertPatientEmail(dto);
+  }
+
+  @Delete('email/patient-emails/:patientKey')
+  async clearPatientEmail(
+    @Req() req: Request,
+    @Param('patientKey') patientKey: string,
+  ): Promise<{ success: boolean }> {
+    await this.validateHisToken(req);
+    await this.mailService.clearPatientEmail(patientKey);
+    return { success: true };
+  }
+
+  // ====================== 自动发送规则 ======================
+
+  @Get('email/rules')
+  async listEmailRules(
+    @Req() req: Request,
+  ): Promise<EmailRuleListResponse> {
+    await this.validateHisToken(req);
+    return this.mailService.listRules();
+  }
+
+  @Patch('email/rules/:id')
+  async updateEmailRule(
+    @Req() req: Request,
+    @Param('id') id: string,
+    @Body() dto: UpdateEmailRuleDto,
+  ): Promise<EmailRule> {
+    await this.validateHisToken(req);
+    return this.mailService.updateRule(id, dto);
+  }
+
+  private async validateHisToken(req: Request): Promise<void> {
+    const token =
+      (req.headers['x-his-token'] as string) ||
+      req.headers.authorization?.replace('Bearer ', '') ||
+      '';
+    if (!token) {
+      throw new UnauthorizedException('未登录');
+    }
+    await this.hisService.getCurrentUser(token);
   }
 }

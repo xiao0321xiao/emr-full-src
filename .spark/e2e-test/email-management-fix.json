@@ -1,0 +1,7 @@
+{"cases":[
+  {"id":1,"priority":"p0","description":"HIS登录：打开/his/login，输入LEKE/010321登录，成功跳转到HIS首页，页面显示仪表盘内容"},
+  {"id":2,"priority":"p0","description":"邮件模板页：进入/his/email/templates，不弹错误toast，列表展示至少7条模板"},
+  {"id":3,"priority":"p0","description":"发送记录页：进入/his/email/logs，不弹错误toast，列表展示记录且有分页"},
+  {"id":4,"priority":"p0","description":"患者联系邮箱页：进入/his/email/patients，不弹错误toast，列表展示至少1条患者邮箱数据"},
+  {"id":5,"priority":"p0","description":"自动发送规则页：进入/his/email/rules，不弹错误toast，列表展示至少8条规则"}
+]}
