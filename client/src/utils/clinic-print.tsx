@@ -761,10 +761,10 @@ export function buildPrintHtml(
   <style>
       @page {
          size: A4 portrait;
-         margin: 8mm 15mm 15mm 15mm;
+         margin: 20mm;
        }
        @page :first {
-         margin: 8mm 15mm 15mm 15mm;
+         margin: 20mm;
        }
      * {
        box-sizing: border-box;
@@ -783,6 +783,21 @@ export function buildPrintHtml(
        -webkit-print-color-adjust: exact;
        print-color-adjust: exact;
        background: #fff;
+       width: 100%;
+       padding: 0;
+       box-sizing: border-box;
+       margin: 0;
+      }
+     .a4-scroll {
+       overflow-y: auto;
+       overflow-x: hidden;
+       scrollbar-width: none;
+       -ms-overflow-style: none;
+     }
+     .a4-scroll::-webkit-scrollbar {
+       width: 0;
+       height: 0;
+       display: none;
      }
     .record-header {
       margin-bottom: 4px;
@@ -794,12 +809,12 @@ export function buildPrintHtml(
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 16px;
+      gap: 8px;
     }
     .hospital-logo {
-      height: 70px;
-      width: 70px;
-      flex-shrink: 0;
+      height: 44px;
+      width: 44px;
+      flex: 0 0 auto;
       border-radius: 50%;
       object-fit: cover;
     }
@@ -808,11 +823,7 @@ export function buildPrintHtml(
       flex-direction: column;
       justify-content: center;
       align-items: center;
-      flex: 1;
-      width: 100%;
       text-align: center;
-      max-width: 560px;
-      margin: 0 auto;
     }
     .hospital-name {
       font-size: 24pt;
@@ -983,24 +994,25 @@ export function buildPrintHtml(
           box-sizing: border-box;
         }
        .signatures-wrap {
-          display: inline-block;
-          text-align: left;
-        }
+         display: block;
+         width: 100%;
+         text-align: left;
+       }
        .signatures-grid {
-           display: grid;
-           grid-template-columns: repeat(3, 230px);
-           gap: 6px 8px;
+         display: grid;
+           grid-template-columns: repeat(2, 1fr);
+           gap: 8px 24px;
            align-items: center;
-           justify-content: end;
+           width: 100%;
          }
          .signature-item {
            display: grid;
-           grid-template-columns: 64px 42px 124px;
-           gap: 0 3px;
+           grid-template-columns: 64px 42px 1fr;
+           gap: 0 6px;
            align-items: center;
            height: 40px;
            line-height: 1;
-           width: 230px;
+           width: 100%;
            position: relative;
            z-index: 2;
            overflow: visible;
@@ -1028,15 +1040,15 @@ export function buildPrintHtml(
           display: flex;
           align-items: center;
           justify-content: center;
-          width: 124px;
-          max-width: 124px;
+          width: 140px;
+          max-width: 140px;
           height: 38px;
           overflow: visible;
         }
         .signature-img {
           max-height: 38px;
           height: 38px;
-          width: 124px;
+          width: 140px;
           object-fit: contain;
           vertical-align: middle;
           background: transparent;
@@ -1165,25 +1177,59 @@ export function buildPrintHtml(
  <script>
 (function() {
   // 中英文院名运行时等宽对齐（查看与打印模式都执行）
+  // 迭代法：先保证英文基线 0.08em 不压缩，若中文更宽则逐步加宽英文；再微调中文字距
   function alignHospitalName() {
     var cnEl = document.querySelector('.hospital-name');
     var enEl = document.querySelector('.hospital-en');
     if (!cnEl || !enEl) return;
+
+    // 重置
     cnEl.style.letterSpacing = '0';
-    cnEl.style.paddingLeft = '0';
-    var wEn = enEl.getBoundingClientRect().width;
+    enEl.style.letterSpacing = '0.08em';
+
     var wCn = cnEl.getBoundingClientRect().width;
-    var gap = (wEn - wCn) / 8;
-    if (gap > 0) {
-      cnEl.style.letterSpacing = gap + 'px';
-      cnEl.style.paddingLeft = (gap / 2) + 'px';
-    } else if (gap < -0.5) {
-      var currentEnLS = parseFloat(getComputedStyle(enEl).letterSpacing) || 0;
-      var enChars = enEl.textContent.replace(/\s/g, '').length;
-      if (enChars > 1) {
-        var enGap = (wCn - wEn) / (enChars - 1);
-        enEl.style.letterSpacing = Math.max(0, currentEnLS + enGap) + 'px';
+    var wEn = enEl.getBoundingClientRect().width;
+
+    // 阶段1：若中文 > 英文，用迭代法加宽英文字距（英文不压缩，只扩展）
+    if (wCn > wEn) {
+      var enText = (enEl.textContent || '').trim();
+      var enLen = enText.length;
+      if (enLen > 1) {
+        var enLS = parseFloat(getComputedStyle(enEl).letterSpacing) || 0;
+        var enStep = 1;
+        var maxIter = 50;
+        while (wEn < wCn && maxIter-- > 0) {
+          enLS += enStep;
+          enEl.style.letterSpacing = enLS + 'px';
+          wEn = enEl.getBoundingClientRect().width;
+          if (wEn > wCn + 2 && enStep > 0.1) {
+            enStep = enStep / 5;
+          }
+        }
       }
+    }
+
+    // 阶段2：迭代调整中文字距，使中文宽 ≈ 英文宽（差值 ≤ 0.3px）
+    wCn = cnEl.getBoundingClientRect().width;
+    wEn = enEl.getBoundingClientRect().width;
+    var cnLS = 0;
+    var step = 2;
+    var iter = 40;
+    var prevDiff = wEn - wCn;
+
+    while (iter-- > 0 && Math.abs(wEn - wCn) > 0.3) {
+      var diff = wEn - wCn;
+      if (Math.abs(diff) < Math.abs(step) * 4) {
+        step = step / 4;
+      }
+      if (diff > 0) {
+        cnLS += step;
+      } else {
+        cnLS = Math.max(0, cnLS - step);
+      }
+      cnEl.style.letterSpacing = cnLS + 'px';
+      wCn = cnEl.getBoundingClientRect().width;
+      prevDiff = diff;
     }
   }
   function waitForReady(onReady) {

@@ -19,6 +19,13 @@ import { calculateScore } from '@client/src/utils/scoring';
 import { evaluateReliability } from '@client/src/utils/reliability';
 import { InfoForm, type UserInfo, type PublicSettings } from './InfoForm';
 import { QuizView } from './QuizView';
+import {
+  restoreBatchState,
+  advanceBatch,
+  saveBatchState,
+  clearBatchState,
+  type BatchState,
+} from '@client/src/utils/batch-assessment';
 
 type AssessmentPhase = 'info' | 'quiz' | 'submitting';
 
@@ -79,6 +86,7 @@ export const AssessmentPage: React.FC = () => {
   const [profileLoaded, setProfileLoaded] = useState(false);
   const [clinicRecordLoaded, setClinicRecordLoaded] = useState(!clinicRecordId);
   const [infoReadOnly, setInfoReadOnly] = useState(false);
+  const [batchState, setBatchState] = useState<BatchState | null>(null);
   const userInfoRef = useRef(userInfo);
   useEffect(() => {
     userInfoRef.current = userInfo;
@@ -166,6 +174,13 @@ export const AssessmentPage: React.FC = () => {
       cancelled = true;
     };
   }, [clinicRecordLoaded, infoReadOnly]);
+
+  // 批量测评：从 URL batch 参数 / sessionStorage 恢复状态
+  useEffect(() => {
+    if (!scaleKey) return;
+    const restored = restoreBatchState(searchParams, scaleKey);
+    setBatchState(restored);
+  }, [searchParams, scaleKey]);
 
   // 加载全局设置
   useEffect(() => {
@@ -263,7 +278,33 @@ export const AssessmentPage: React.FC = () => {
            userToken ?? undefined,
          );
 
-        // 跳转到报告页
+        // 批量模式：判断是否还有下一个量表
+        if (batchState && batchState.scales.length > 1) {
+          const { state: nextState, hasNext, nextScale } = advanceBatch(
+            batchState,
+            response.id,
+          );
+
+          if (hasNext && nextScale) {
+            saveBatchState(nextState);
+            setBatchState(nextState);
+            // 跳转到下一个量表，不带 batch 参数（进度已在 sessionStorage）
+            navigate(`/assessment/${nextScale}`);
+            return;
+          }
+
+          // 最后一个量表：清空队列，跳转到第一个量表的报告页并带 batchDone=1
+          clearBatchState();
+          setBatchState(null);
+          const firstRecordId = nextState.recordIds[0] ?? response.id;
+          const reportUrl = clinicRecordId
+            ? `/report/${firstRecordId}?clinicRecordId=${encodeURIComponent(clinicRecordId)}&batchDone=1`
+            : `/report/${firstRecordId}?batchDone=1`;
+          navigate(reportUrl);
+          return;
+        }
+
+        // 单量表模式：跳转到报告页
         const reportUrl = clinicRecordId
           ? `/report/${response.id}?clinicRecordId=${encodeURIComponent(clinicRecordId)}`
           : `/report/${response.id}`;
@@ -274,7 +315,7 @@ export const AssessmentPage: React.FC = () => {
         setPhase('quiz');
       }
     },
-     [scale, navigate, clinicRecordId],
+     [scale, navigate, clinicRecordId, batchState],
   );
 
   const handleBackHome = useCallback(() => {
@@ -328,6 +369,20 @@ export const AssessmentPage: React.FC = () => {
 
   return (
     <div className="mx-auto max-w-[960px] px-4 py-6 sm:py-8">
+      {batchState && batchState.scales.length > 1 && (
+        <div
+          style={{
+            backgroundColor: '#ebf8ff',
+            color: '#4a5568',
+            padding: '12px',
+            marginBottom: '8px',
+            borderRadius: '6px',
+            fontSize: '14px',
+          }}
+        >
+          批量测评 第 {batchState.currentIndex + 1}/{batchState.scales.length} 个：{scale?.name ?? ''}
+        </div>
+      )}
       {phase === 'info' && (
         <InfoForm
           scale={scale}
