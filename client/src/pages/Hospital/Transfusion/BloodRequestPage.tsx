@@ -52,6 +52,7 @@ import {
   DialogFooter,
 } from '@client/src/components/ui/dialog';
 import { Label } from '@client/src/components/ui/label';
+import { openPrintWindow } from '@client/src/utils/print-window';
 import {
   listBloodRequests,
   createBloodRequest,
@@ -611,7 +612,6 @@ export default function BloodRequestPage() {
   const handlePrint = (r: HisBloodRequest) => {
     toast.info('正在准备打印...');
     const htmlContent = buildPrintHtml(r, printMode);
-    const { openPrintWindow } = require('@client/src/utils/print-window') as typeof import('@client/src/utils/print-window');
     const suffix = printMode === 'issue' ? '发血单' : '输血申请单';
     openPrintWindow(htmlContent, `${suffix} - ${r.patientName || ''}`);
   };

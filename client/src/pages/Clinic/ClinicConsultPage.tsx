@@ -18,6 +18,7 @@ import {
   PopoverTrigger,
 } from '@client/src/components/ui/popover';
 import { Input } from '@client/src/components/ui/input';
+import { openPrintWindow } from '@client/src/utils/print-window';
   import {
    Stethoscope,
     Plus,
@@ -677,7 +678,6 @@ const ClinicConsultPage = () => {
         </html>
       );
       const fullHtml = `<!DOCTYPE html>${html}`;
-      const { openPrintWindow } = require('@client/src/utils/print-window') as typeof import('@client/src/utils/print-window');
       openPrintWindow(fullHtml, `住院证 - ${lastHospitalCert.registrationNo}`);
     } catch (err: unknown) {
       logger.error('打印住院证失败', err);
@@ -933,7 +933,6 @@ const ClinicConsultPage = () => {
 
   // 打印
   const handlePrint = (): void => {
-    const { openPrintWindow } = require('@client/src/utils/print-window') as typeof import('@client/src/utils/print-window');
     openPrintWindow(buildPrintHtml(), '咨询记录');
   };
 

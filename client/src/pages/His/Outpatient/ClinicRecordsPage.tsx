@@ -2335,7 +2335,7 @@ export default function ClinicRecordsPage() {
               <div ref={paperRef} className={editing ? 'space-y-5 pb-4' : 'a4-clinic-detail-paper'} style={!editing ? {
                 width: '794px',
                 minHeight: '1123px',
-                padding: '20mm',
+                padding: '0',
                 background: '#fff',
                 border: '1px solid #cbd5e1',
                 boxShadow: '0 2px 12px rgba(0, 0, 0, 0.08)',

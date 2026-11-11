@@ -18,6 +18,7 @@ import { buildPrintHtml as buildClinicPrintHtml, preloadSignatureDataUrls } from
 import type { ClinicRecord as SharedClinicRecord } from '@shared/api.interface';
 import { useDoctors } from '@client/src/hooks/useDoctors';
 import { ErrorBoundary } from '@client/src/components/ErrorBoundary';
+import { openPrintWindow } from '@client/src/utils/print-window';
 import {
   Dialog,
   DialogContent,
@@ -67,12 +68,15 @@ const ClinicRecordPage = () => {
 
   const resolveSignatureUrl = (doctorName: string): string => {
     if (!doctorName) return '';
-    return signatureMap[doctorName] || getDoctorSignature(doctorName);
+    const localSig = getDoctorSignature(doctorName);
+    if (localSig) return localSig;
+    return signatureMap[doctorName] || '';
   };
 
   const resolveHasSignature = (doctorName: string): boolean => {
     if (!doctorName) return false;
-    return Boolean(signatureMap[doctorName]) || hasDoctorSignature(doctorName);
+    if (hasDoctorSignature(doctorName)) return true;
+    return Boolean(signatureMap[doctorName]);
   };
 
   useEffect(() => {
@@ -461,7 +465,6 @@ const ClinicRecordPage = () => {
   const handlePrint = () => {
     if (!record) return;
     const html = buildPrintHtml();
-    const { openPrintWindow } = require('@client/src/utils/print-window') as typeof import('@client/src/utils/print-window');
     openPrintWindow(html, `门诊病历 - ${record.patientName || ''}`);
   };
 
