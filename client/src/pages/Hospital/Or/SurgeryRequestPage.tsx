@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react';
+import ReactDOMServer from 'react-dom/server';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { Spinner } from '@client/src/components/ui/spinner';
 import {
@@ -38,7 +39,7 @@ import { SearchableSelect } from '@client/src/components/SearchableSelect';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { PRINT_HEADER_CSS, buildPrintHeaderHtml } from '@client/src/utils/print-header';
 import { A4DocumentDialog } from '@client/src/components/A4DocumentDialog';
-import SurgeryRequestPrint from '@client/src/components/SurgeryRequestPrint';
+import SurgeryRequestPrint, { SurgeryRequestPrint as SurgeryRequestPrintNamed } from '@client/src/components/SurgeryRequestPrint';
 import { Badge } from '@client/src/components/ui/badge';
 import {
   Table,
@@ -1048,6 +1049,120 @@ ${autoPrint ? `<script>
   };
 
   const handlePrint = (r: HisSurgeryRequest) => {
+    const genderText = r.patientGender === 'male' ? '男' : r.patientGender === 'female' ? '女' : '';
+    const printData: React.ComponentProps<typeof SurgeryRequestPrintNamed>['data'] = {
+      id: r.id,
+      patient: r.patientName,
+      gender: genderText,
+      age: r.patientAge || '',
+      dept: r.department || '',
+      bedNo: r.bedNo || '',
+      patientNo: r.inpatientId || '',
+      surgeries: [r.surgeryName || ''],
+      surgerySite: r.surgerySite || '',
+      surgeryPosition: r.surgeryPosition || '',
+      incisionType: r.incisionType || '',
+      needIcu: r.needIcu || '',
+      bloodPreparation: r.bloodPreparation || '',
+      bloodAmount: r.bloodAmount || '',
+      skinTest: r.skinTest || '',
+      level: SURGERY_LEVELS.find((l) => l.value === r.surgeryLevel)?.label || '',
+      date: r.scheduledDate || '',
+      doctor: r.surgeonName || '',
+      firstAssistant: r.assistantName || '',
+      anesthesiologist: r.anesthesiologistName || '',
+      operatingRoom: r.operatingRoom || '',
+      urgency: SURGERY_TYPES.find((t) => t.value === r.surgeryType)?.label || '择期',
+      anesthesiaType: r.anesthesiaType || '',
+      diagnosis: r.diagnosis
+        ? [{ key: 'd1', name: r.diagnosis, code: '' }]
+        : [],
+      surgeryIndication: r.indication || '',
+      surgeryPurpose: r.surgeryPurpose || '',
+      createdAt: r.createdAt,
+      directorSignName: r.deptApprover || '',
+      anesthesiologistSignName: r.anesthesiaApprover || '',
+      anesDate: r.anesthesiaApprovedAt || '',
+    };
+
+    try {
+      const htmlContent = ReactDOMServer.renderToString(
+        <SurgeryRequestPrintNamed data={printData} embedded />,
+      );
+
+      const iframe = document.createElement('iframe');
+      iframe.style.position = 'fixed';
+      iframe.style.left = '-9999px';
+      iframe.style.top = '0';
+      iframe.style.width = '794px';
+      iframe.style.height = '1123px';
+      iframe.style.border = '0';
+      iframe.style.visibility = 'hidden';
+      iframe.style.pointerEvents = 'none';
+      iframe.style.zIndex = '-1';
+      document.body.appendChild(iframe);
+
+      const fullHtml = `<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>手术申请单 - ${r.patientName || ''}</title>
+<style>
+  @page { size: A4; margin: 0; }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { margin: 0; padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .no-break-inside { page-break-inside: avoid; break-inside: avoid; }
+  .print-table { border: 1px solid #000; }
+  .print-table th, .print-table td { border: 1px solid #000; }
+</style>
+</head>
+<body>
+${htmlContent}
+</body>
+</html>`;
+
+      const cleanup = () => {
+        setTimeout(() => {
+          if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+        }, 2000);
+      };
+
+      iframe.onload = () => {
+        try {
+          const iframeWin = iframe.contentWindow;
+          if (!iframeWin) throw new Error('iframe window unavailable');
+          // 等字体与图片加载完成
+          const tryPrint = () => {
+            try {
+              iframeWin.focus();
+              iframeWin.print();
+              cleanup();
+            } catch (printErr) {
+              logger.error('iframe 打印失败', printErr);
+              fallbackWindowOpen(r);
+              cleanup();
+            }
+          };
+          if (iframeWin.document.readyState === 'complete') {
+            setTimeout(tryPrint, 300);
+          } else {
+            iframeWin.addEventListener('load', () => setTimeout(tryPrint, 300));
+          }
+        } catch (e) {
+          logger.error('iframe 打印初始化失败', e);
+          fallbackWindowOpen(r);
+          cleanup();
+        }
+      };
+
+      iframe.srcdoc = fullHtml;
+    } catch (e) {
+      logger.error('打印渲染失败，降级到新窗口', e);
+      fallbackWindowOpen(r);
+    }
+  };
+
+  const fallbackWindowOpen = (r: HisSurgeryRequest) => {
     const printWin = window.open('', '_blank');
     if (!printWin) {
       import('sonner').then(({ toast }) => {

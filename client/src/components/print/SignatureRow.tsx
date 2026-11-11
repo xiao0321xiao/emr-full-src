@@ -156,6 +156,7 @@ export interface SignatureBlockV2Props {
   fontSize?: number;
   fontFamily?: string;
   alignRight?: boolean;
+  direction?: 'row' | 'column';
 }
 
 const SignatureImage: React.FC<{
@@ -209,14 +210,26 @@ export const SignatureBlockV2: React.FC<SignatureBlockV2Props> = ({
   fontSize = 13,
   fontFamily = '"SimSun", "宋体", serif',
   alignRight = true,
+  direction = 'column',
 }) => {
-  const containerStyle: React.CSSProperties = {
-    marginTop,
-    display: 'flex',
-    flexDirection: 'column',
-    gap,
-    alignItems: alignRight ? 'flex-end' : 'flex-start',
-  };
+  const isRow = direction === 'row';
+  const containerStyle: React.CSSProperties = isRow
+    ? {
+        marginTop,
+        display: 'flex',
+        flexDirection: 'row',
+        gap,
+        width: '100%',
+        justifyContent: alignRight ? 'flex-end' : 'flex-start',
+        alignItems: 'flex-start',
+      }
+    : {
+        marginTop,
+        display: 'flex',
+        flexDirection: 'column',
+        gap,
+        alignItems: alignRight ? 'flex-end' : 'flex-start',
+      };
 
   return (
     <div style={containerStyle} className="no-break-inside">
@@ -227,7 +240,9 @@ export const SignatureBlockV2: React.FC<SignatureBlockV2Props> = ({
             display: 'flex',
             flexDirection: 'column',
             gap: 4,
-            width: signatureWidth,
+            width: isRow ? undefined : signatureWidth,
+            flex: isRow ? '1 1 0' : undefined,
+            maxWidth: isRow ? `${signatureWidth}px` : undefined,
           }}
         >
           {/* 第1行：标签：姓名 （电子签名） */}
@@ -245,9 +260,6 @@ export const SignatureBlockV2: React.FC<SignatureBlockV2Props> = ({
           >
             <span style={{ whiteSpace: 'nowrap' }}>
               {item.label}：{item.name || ''}
-            </span>
-            <span style={{ whiteSpace: 'nowrap', fontWeight: 'normal' }}>
-              （电子签名）
             </span>
           </div>
           {/* 第2行：签名图容器 160x48 等比缩放 */}
