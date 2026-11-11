@@ -8,7 +8,7 @@ import {
   adminGetClinicRecord,
   adminUpdateClinicRecord,
 } from '@client/src/api/clinic';
-import { buildPrintHtml, printClinicRecord, preloadSignatureDataUrls } from '@client/src/utils/clinic-print';
+import { buildPrintHtml, printClinicRecord } from '@client/src/utils/clinic-print';
 import type {
   ClinicRecord,
   UpdateClinicRecordRequest,
@@ -236,19 +236,12 @@ const AdminClinicDetailPage: React.FC = () => {
   useEffect(() => {
     if (!record || isEditing) return;
     let cancelled = false;
-    const doctorNames = (record.doctorName || '')
-      .split(/[,，、]/)
-      .filter((n) => n && n !== '未设置');
-    if (doctorNames.length === 0) doctorNames.push('乐可');
     (async () => {
-      const dataUrls = await preloadSignatureDataUrls(doctorNames);
       if (cancelled) return;
       const html = buildPrintHtml(
         record,
         [],
         undefined,
-        dataUrls,
-        { stamped: true },
       );
       setViewHtml(html);
     })();

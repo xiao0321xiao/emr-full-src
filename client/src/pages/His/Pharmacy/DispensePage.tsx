@@ -419,12 +419,34 @@ export default function DispensePage() {
     }
     try {
       setSearchingPatient(true);
-      const res = await hisApi.searchPatients({
-        keyword: kw,
-        page: 1,
-        pageSize: 20,
-      });
-      const patients = res.items.map(searchResultToPatient);
+      const [outpatientRes, inpatientRes] = await Promise.all([
+        hisApi.searchPatients({ keyword: kw, page: 1, pageSize: 20 }),
+        hisApi.listInpatients({ keyword: kw, page: 1, pageSize: 20 }),
+      ]);
+      const outPatients = outpatientRes.items.map(searchResultToPatient);
+      const inPatients: Patient[] = inpatientRes.items.map((ip) => ({
+        id: ip.id,
+        patientNo: ip.inpatientNo || ip.id,
+        inpatientNo: ip.inpatientNo,
+        name: ip.patientName,
+        gender: (ip.gender as '男' | '女' | '其他') || '男',
+        age: ip.age != null ? Number(ip.age) : 0,
+        phone: ip.phone || '',
+        idCard: ip.idCard || '',
+        address: ip.address || '',
+        department: ip.currentDeptName || ip.admittingDeptName || '',
+        bedNo: ip.bedNo || '',
+        patientType: '住院',
+        diagnosis: ip.diagnosis || '',
+      }));
+      const seen = new Set<string>();
+      const patients: Patient[] = [];
+      for (const p of [...outPatients, ...inPatients]) {
+        if (!seen.has(p.id)) {
+          seen.add(p.id);
+          patients.push(p);
+        }
+      }
       setBackendPatients(patients);
     } catch (e: unknown) {
       logger.error('患者搜索失败', e);
@@ -490,7 +512,7 @@ export default function DispensePage() {
         hisApi.listDispenses('pending'),
         hisApi.listDispenses('dispensed'),
         hisApi.listDrugInventory(),
-        hisApi.listInpatients({ page: 1, pageSize: 100, status: 'active' }).catch(() => ({ items: [], total: 0 })),
+        hisApi.listInpatients({ page: 1, pageSize: 100, status: 'admitted' }).catch(() => ({ items: [], total: 0 })),
       ]);
 
       setInpatients(inpatientsRes.items || []);

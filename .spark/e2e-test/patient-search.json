@@ -1,0 +1,4 @@
+{"cases":[
+  {"id":1,"priority":"p0","description":"打开HIS门诊工作台页面，点击患者姓名选择框，展开下拉后应能看到患者列表而非「无匹配患者」","identity":{"mode":"auth"}},
+  {"id":2,"priority":"p0","description":"在患者搜索下拉中输入「李」，应能搜到李仁杰并显示在列表中","identity":{"mode":"auth"}}
+]}
