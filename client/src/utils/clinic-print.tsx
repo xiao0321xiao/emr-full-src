@@ -988,29 +988,29 @@ export function buildPrintHtml(
         }
        .signatures-grid {
            display: grid;
-           grid-template-columns: repeat(3, 300px);
-           gap: 8px 10px;
+           grid-template-columns: repeat(3, 230px);
+           gap: 6px 8px;
            align-items: center;
            justify-content: end;
          }
          .signature-item {
            display: grid;
-           grid-template-columns: 72px 48px 200px;
-           gap: 0 4px;
+           grid-template-columns: 64px 42px 124px;
+           gap: 0 3px;
            align-items: center;
-           height: 64px;
+           height: 40px;
            line-height: 1;
-           width: 300px;
+           width: 230px;
            position: relative;
            z-index: 2;
            overflow: visible;
          }
         .sig-label {
           font-size: 10.5pt;
-          color: #1a202c;
+           color: #1a202c;
           text-align: right;
-          height: 64px;
-          line-height: 64px;
+          height: 40px;
+          line-height: 40px;
           white-space: nowrap;
           overflow: visible;
         }
@@ -1019,8 +1019,8 @@ export function buildPrintHtml(
           color: #1a202c;
           font-weight: 600;
           text-align: center;
-          height: 64px;
-          line-height: 64px;
+          height: 40px;
+          line-height: 40px;
           position: relative;
           z-index: 1;
         }
@@ -1028,15 +1028,15 @@ export function buildPrintHtml(
           display: flex;
           align-items: center;
           justify-content: center;
-          width: 200px;
-          max-width: 200px;
-          height: 64px;
+          width: 124px;
+          max-width: 124px;
+          height: 38px;
           overflow: visible;
         }
         .signature-img {
-          max-height: 64px;
-          height: 64px;
-          width: 200px;
+          max-height: 38px;
+          height: 38px;
+          width: 124px;
           object-fit: contain;
           vertical-align: middle;
           background: transparent;
@@ -1044,8 +1044,8 @@ export function buildPrintHtml(
         }
         .signature-blank {
           display: inline-block;
-          width: 200px;
-          height: 64px;
+          width: 124px;
+          height: 38px;
           border-bottom: 1px solid #2d3748;
           position: relative;
           z-index: 1;
@@ -1053,9 +1053,9 @@ export function buildPrintHtml(
        .record-stamp {
          position: absolute;
          right: 0;
-         bottom: -10mm;
-         width: 50mm;
-         height: 50mm;
+         bottom: -8mm;
+         width: 90px;
+         height: 90px;
          z-index: 0;
          opacity: 0.85;
          pointer-events: none;
@@ -1162,12 +1162,9 @@ export function buildPrintHtml(
     <div class="signatures-row">
       ${signaturesHtml}
     </div>
- ${autoPrint ? `<script>
+ <script>
 (function() {
-  function doPrint() {
-    try { window.focus(); window.print(); } catch(e) {}
-  }
-  // 中英文院名运行时等宽对齐
+  // 中英文院名运行时等宽对齐（查看与打印模式都执行）
   function alignHospitalName() {
     var cnEl = document.querySelector('.hospital-name');
     var enEl = document.querySelector('.hospital-en');
@@ -1189,8 +1186,7 @@ export function buildPrintHtml(
       }
     }
   }
-  function waitForReady() {
-    // 先对齐院名（初始布局阶段先做一次）
+  function waitForReady(onReady) {
     alignHospitalName();
     var imgs = document.images;
     var imgPromises = [];
@@ -1211,24 +1207,22 @@ export function buildPrintHtml(
         return document.fonts.ready.catch(function() { return; });
       }
     }).then(function() {
-      // 字体就绪后再校准一次院名对齐
       alignHospitalName();
-      requestAnimationFrame(function() {
-        setTimeout(doPrint, 100);
-      });
+      if (onReady) onReady();
     });
-    setTimeout(function() { doPrint(); }, 5000);
   }
   if (document.readyState === 'complete') {
-    waitForReady();
+    waitForReady(${autoPrint ? 'function() { setTimeout(function() { try { window.focus(); window.print(); } catch(e) {} }, 100); }' : 'null'});
   } else {
-    window.addEventListener('load', function() { waitForReady(); });
+    window.addEventListener('load', function() {
+      waitForReady(${autoPrint ? 'function() { setTimeout(function() { try { window.focus(); window.print(); } catch(e) {} }, 100); }' : 'null'});
+    });
   }
   if (document.fonts && document.fonts.ready) {
     document.fonts.ready.then(alignHospitalName);
   }
 })();
-<\/script>` : ''}
+<\script>
   </body>
  </html>
   `;

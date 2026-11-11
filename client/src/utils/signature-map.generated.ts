@@ -837,8 +837,10 @@ import sig_img831 from '@client/src/assets/doctor-signatures/images/image831.png
 import sig_img832 from '@client/src/assets/doctor-signatures/images/image832.png';
 import sig_img833 from '@client/src/assets/doctor-signatures/images/image833.png';
 import sig_img834 from '@client/src/assets/doctor-signatures/images/image834.png';
+import sig_leke_real from '@client/src/assets/doctor-signatures/leke-real.png';
 
 export const SIGNATURE_MAP: Record<string, string> = {
+  "乐可": sig_leke_real,
   "乐韧": sig_img1,
   "乐璧": sig_img2,
   "乐手": sig_img3,
