@@ -4,7 +4,7 @@ import {
   useMemo,
 } from 'react';
 import { useParams, useNavigate, Link, useLocation } from 'react-router-dom';
-import { ArrowLeft, Printer, Download, AlertCircle, LogIn, Edit3, Stamp } from 'lucide-react';
+import { ArrowLeft, Printer, Download, AlertCircle, LogIn, Edit3, Stamp, Search, UserPen } from 'lucide-react';
 
 import { getRecordById, saveRecord, deleteRecord, type ClinicRecord, type TreatmentPlanItem, migrateSpecialtyExamsToAuxiliary } from '@client/src/data/clinic';
 import type { ClinicAssessmentResult } from '@shared/api.interface';
@@ -18,6 +18,13 @@ import { buildPrintHtml as buildClinicPrintHtml, preloadSignatureDataUrls } from
 import type { ClinicRecord as SharedClinicRecord } from '@shared/api.interface';
 import { useDoctors } from '@client/src/hooks/useDoctors';
 import { ErrorBoundary } from '@client/src/components/ErrorBoundary';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@client/src/components/ui/dialog';
+import { Input } from '@client/src/components/ui/input';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -38,6 +45,8 @@ const ClinicRecordPage = () => {
   const [exportError, setExportError] = useState<string | null>(null);
   const [signatureVisible, setSignatureVisible] = useState<Record<string, boolean>>({});
   const [recordStamped, setRecordStamped] = useState(locationState?.stamped ?? false);
+  const [sigSelectorOpen, setSigSelectorOpen] = useState(false);
+  const [sigSearchQuery, setSigSearchQuery] = useState('');
   const [assessmentResults, setAssessmentResults] = useState<ClinicAssessmentResult[]>([]);
   const [signatureDataUrls, setSignatureDataUrls] = useState<Record<string, string>>({});
 
@@ -223,6 +232,40 @@ const ClinicRecordPage = () => {
       cancelled = true;
     };
   }, [record, displayDoctors, doctorList]);
+
+  // 选择签名医生并写入病历
+  const handleSelectDoctorSignature = (doctorName: string): void => {
+    if (!record) return;
+    const updated: ClinicRecord = {
+      ...record,
+      doctorName,
+      updatedAt: new Date().toISOString(),
+    };
+    saveRecord(updated);
+    setRecord(updated);
+    setSignatureVisible((prev) => ({
+      ...prev,
+      [doctorName]: resolveHasSignature(doctorName),
+    }));
+    setSigSelectorOpen(false);
+    setSigSearchQuery('');
+    toast.success(`已添加医师签名：${doctorName}`);
+  };
+
+  // 清除医师签名
+  const handleClearDoctorSignature = (): void => {
+    if (!record) return;
+    const updated: ClinicRecord = {
+      ...record,
+      doctorName: '',
+      updatedAt: new Date().toISOString(),
+    };
+    saveRecord(updated);
+    setRecord(updated);
+    setSignatureVisible({});
+    setSigSelectorOpen(false);
+    toast.success('已清除医师签名');
+  };
 
   // 后端 ClinicRecord → 本地 ClinicRecord 格式转换（全字段兜底，避免旧数据字段缺失导致白屏）
   const convertApiToLocal = (apiRecord: import('@shared/api.interface').ClinicRecord): ClinicRecord => {
@@ -687,7 +730,14 @@ const ClinicRecordPage = () => {
              </span>
            </div>
            <div className="flex flex-col items-end gap-1">
-              <div className="flex items-center gap-2">
+               <div className="flex items-center gap-2">
+                 <button
+                  onClick={() => setSigSelectorOpen(true)}
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-white border border-white/30 rounded-[2px] hover:bg-white/10 transition-colors"
+                >
+                  <UserPen className="w-4 h-4" />
+                  选择签名医生
+                </button>
                  <button
                   onClick={() => {
                     const allOn = displayDoctors.every(
@@ -755,9 +805,19 @@ const ClinicRecordPage = () => {
               srcDoc={buildPrintHtml()}
               onLoad={(e) => {
                 const iframe = e.currentTarget;
-                const doc = iframe.contentWindow?.document;
+                const win = iframe.contentWindow;
+                const doc = win?.document;
                 if (doc) {
                   iframe.style.height = `${doc.body.scrollHeight}px`;
+                  // 点击签名区域打开医生选择器
+                  const sigWrap = doc.querySelector('.signatures-wrap');
+                  if (sigWrap) {
+                    sigWrap.style.cursor = 'pointer';
+                    sigWrap.addEventListener('click', (ev) => {
+                      ev.preventDefault();
+                      setSigSelectorOpen(true);
+                    });
+                  }
                 }
               }}
               style={{
@@ -786,6 +846,90 @@ const ClinicRecordPage = () => {
         </main>
 
       </div>
+      {/* 医师签名选择弹窗 */}
+      <Dialog open={sigSelectorOpen} onOpenChange={setSigSelectorOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>选择医师签名</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+              <Input
+                value={sigSearchQuery}
+                onChange={(e) => setSigSearchQuery(e.target.value)}
+                placeholder="搜索医生姓名..."
+                className="pl-9"
+                autoFocus
+              />
+            </div>
+            <div className="max-h-[400px] overflow-y-auto -mx-2 px-2">
+              {doctorList.length === 0 ? (
+                <div className="text-center py-8 text-slate-400 text-sm">暂无医生数据</div>
+              ) : (() => {
+                const q = sigSearchQuery.trim().toLowerCase();
+                const filtered = q
+                  ? doctorList.filter((d) => d.name.toLowerCase().includes(q))
+                  : doctorList;
+                if (filtered.length === 0) {
+                  return (
+                    <div className="text-center py-8 text-slate-400 text-sm">未找到匹配的医生</div>
+                  );
+                }
+                return (
+                  <>
+                    {displayDoctors.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => handleClearDoctorSignature()}
+                        className="w-full flex items-center justify-between px-3 py-2.5 rounded-md text-left transition-colors hover:bg-red-50 border border-transparent mb-2"
+                      >
+                        <span className="text-sm text-red-600 font-medium">清除当前医师签名</span>
+                      </button>
+                    )}
+                    {filtered.map((doc) => {
+                  const hasSig = resolveHasSignature(doc.name);
+                  const isCurrent = displayDoctors.includes(doc.name);
+                  return (
+                    <button
+                      key={doc.id}
+                      type="button"
+                      onClick={() => handleSelectDoctorSignature(doc.name)}
+                      disabled={!hasSig}
+                      className={`w-full flex items-center justify-between px-3 py-2.5 rounded-md text-left transition-colors ${
+                        isCurrent
+                          ? 'bg-blue-50 border border-blue-200'
+                          : 'hover:bg-slate-50 border border-transparent'
+                      } ${!hasSig ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span className="font-medium text-slate-800 text-sm truncate">{doc.name}</span>
+                        {doc.title && (
+                          <span className="text-xs text-slate-500 flex-shrink-0">
+                            {doc.title}
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2 flex-shrink-0">
+                        {hasSig ? (
+                          <span className="text-xs text-emerald-600">有签名</span>
+                        ) : (
+                          <span className="text-xs text-slate-400">无签名图</span>
+                        )}
+                        {isCurrent && (
+                          <span className="text-xs text-blue-600">当前</span>
+                        )}
+                      </div>
+                    </button>
+                  );
+                    })}
+                  </>
+                );
+              })()}
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </ErrorBoundary>
   );
 };
