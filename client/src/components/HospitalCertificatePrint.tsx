@@ -4,6 +4,8 @@ import { Image } from '@client/src/components/ui/image';
 import { stripIcdCodeFromText } from '@client/src/utils/icd-diagnosis-map';
 import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
+import { SignatureBlockV2 } from '@client/src/components/print/SignatureRow';
+import { formatCnDate } from '@client/src/utils/format-cn-datetime';
 import stampImg from '@client/src/assets/hospital-stamp.gif';
 
 interface HospitalCertificatePrintProps {
@@ -12,13 +14,6 @@ interface HospitalCertificatePrintProps {
   embedded?: boolean;
   stamped?: boolean;
 }
-
-const formatDate = (dateStr?: string): string => {
-  if (!dateStr) return '';
-  const d = new Date(dateStr);
-  if (isNaN(d.getTime())) return dateStr;
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
 
 const conditionLabel = (condition?: string): string => {
   if (condition === 'urgent') return '紧急';
@@ -328,7 +323,7 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
               marginBottom: 8,
             }}
           >
-            {fieldRow('门诊日期：', formatDate(data.outpatientDate || data.createdAt))}
+            {fieldRow('门诊日期：', formatCnDate(data.outpatientDate || data.createdAt))}
             {fieldRow('病情：', conditionLabel(data.condition))}
             {fieldRow('是否日间：', data.isDaycare ? '是' : '否')}
           </div>
@@ -392,82 +387,22 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
           {/* 医生签字区：居右，签名图压在预留下划线上方，与末横线间距≥40px */}
           <div
             style={{
-              marginTop: 50,
-              marginBottom: 40,
-              display: 'flex',
-              justifyContent: 'flex-end',
-              alignItems: 'flex-end',
-              gap: 12,
               position: 'relative',
-              minHeight: 56,
             }}
             className="no-break-inside"
           >
-            <span
-              style={{
-                fontFamily: FONT,
-                fontSize: FONT_SIZE,
-                color: '#000',
-                whiteSpace: 'nowrap',
-                flexShrink: 0,
-                paddingBottom: 4,
-              }}
-            >
-              医生签字：
-            </span>
-            <div
-              style={{
-                width: 160,
-                minWidth: 160,
-                maxWidth: 160,
-                flexShrink: 0,
-                position: 'relative',
-              }}
-            >
-              {/* 签名图容器：160×48，object-fit:contain，不放大、不溢出 */}
-              <div
-                style={{
-                  width: 160,
-                  height: 48,
-                  overflow: 'hidden',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                {signatureImg ? (
-                  <Image
-                    src={signatureImg}
-                    alt="医生签名"
-                    style={{
-                      maxWidth: '100%',
-                      maxHeight: '100%',
-                      width: 'auto',
-                      height: 'auto',
-                      objectFit: 'contain',
-                      backgroundColor: 'transparent',
-                      display: 'block',
-                      margin: '0 auto',
-                    }}
-                  />
-                ) : (
-                  <span
-                    style={{
-                      fontFamily: '"Ma Shan Zheng", "KaiTi", "楷体", cursive',
-                      fontSize: 24,
-                      color: '#000',
-                      whiteSpace: 'nowrap',
-                      textAlign: 'center',
-                    }}
-                  >
-                    {data.prescribingDoctorName || ''}
-                  </span>
-                )}
-              </div>
-              {/* 预留下划线 */}
-              <div style={{ borderBottom: '1px solid #000', marginTop: 0 }} />
-            </div>
-
+            <SignatureBlockV2
+              items={[
+                {
+                  label: '医师',
+                  name: data.prescribingDoctorName || '',
+                  signatureUrl: signatureImg || undefined,
+                  date: data.createdAt || '',
+                },
+              ]}
+              marginTop={0}
+              alignRight={true}
+            />
             {/* 医院业务专用章 */}
             {stamped && (
               <Image

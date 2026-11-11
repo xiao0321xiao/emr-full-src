@@ -18,6 +18,7 @@ import type {
   ClinicAssessmentResult,
 } from '@shared/api.interface';
 import { getDoctorSignature, hasDoctorSignature } from '@client/src/utils/doctor-signature';
+import { formatCnDate, formatCnDateTime } from '@client/src/utils/format-cn-datetime';
 import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
 import { lookupFallbackIcd } from '@client/src/utils/diagnosis-icd';
 import { getDiagnosisIcd10, getDiagnosisIcd11 } from '@client/src/data/clinic';
@@ -113,7 +114,7 @@ const formatScaleResult = (
   result: ClinicAssessmentResult,
 ): string => {
   const dateStr = result.createdAt
-    ? new Date(result.createdAt).toISOString().slice(0, 10)
+    ? formatCnDate(result.createdAt)
     : '';
   const dateSuffix = dateStr ? `（${dateStr}）` : '';
   return `${displayName}：${result.totalScore}分 ${result.resultLevel}${dateSuffix}`;
@@ -838,21 +839,13 @@ export function buildPrintHtml(
     </div>
   `;
 
-  // 签名区调整为与住院证一致的风格
+  // 签名区：纵向排列（姓名行→签名图→日期行），多医师纵向堆叠 gap:16px
   const doctorNamesFinal = (record.doctorName || '')
     .split(/[,，、]/)
     .filter((n: string) => n && n !== '未设置');
   const displayDoctorsFinal = doctorNamesFinal.length > 0 ? doctorNamesFinal : ['乐可'];
 
-  // 签名区：纵向排列（标签→签名图→日期），flex-wrap 多列，每项 min-width 220px
-  const signatureDateStr = (() => {
-    const d = new Date(record.visitDate);
-    if (isNaN(d.getTime())) {
-      const now = new Date();
-      return `${now.getFullYear()}年${String(now.getMonth() + 1).padStart(2, '0')}月${String(now.getDate()).padStart(2, '0')}日`;
-    }
-    return `${d.getFullYear()}年${String(d.getMonth() + 1).padStart(2, '0')}月${String(d.getDate()).padStart(2, '0')}日`;
-  })();
+  const signatureDateStr = formatCnDateTime(record.visitDate) || formatCnDate(new Date());
 
   const signatureItemsHtml = displayDoctorsFinal.map((name: string, idx: number) => {
     const dataUrl = signatureDataUrls?.[name];
@@ -871,21 +864,22 @@ export function buildPrintHtml(
     let sigImageHtml: string;
     if (showSig && sigAbsUrl) {
       sigImageHtml = `
-        <div style="width:160px;height:48px;position:relative;display:flex;align-items:center;justify-content:center;">
-          <img src="${sigAbsUrl}" alt="${name} 签名" style="width:160px;height:48px;object-fit:contain;background:transparent;display:block;" onerror="this.style.display='none';var fb=this.nextElementSibling;if(fb){fb.style.display='block';}" />
-          <div class="sig-fallback" style="display:none;width:160px;height:48px;border-bottom:1px solid #000;"></div>
-          <span style="position:absolute;right:-2px;bottom:0;font-size:11px;color:#a0aec0;font-family:${VALUE_FONT};white-space:nowrap;line-height:1;">（电子签名）</span>
+        <div style="width:180px;height:56px;overflow:hidden;display:flex;align-items:center;justify-content:flex-start;">
+          <img src="${sigAbsUrl}" alt="${name} 签名" style="max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;background:transparent;display:block;" onerror="this.style.display='none';" />
         </div>
       `;
     } else {
-      sigImageHtml = `<div style="width:160px;height:48px;border-bottom:1px solid #000;position:relative;"></div>`;
+      sigImageHtml = `<div style="width:180px;height:56px;"></div>`;
     }
 
     return `
-      <div style="min-width:220px;display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:normal;color:#000;page-break-inside:avoid;break-inside:avoid;align-items:flex-start;">
-        <div style="font-family:${LABEL_FONT};white-space:nowrap;font-size:13px;font-weight:normal;">医师签名：${name}</div>
+      <div style="display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:normal;color:#000;page-break-inside:avoid;break-inside:avoid;align-items:flex-start;">
+        <div style="display:flex;align-items:center;gap:16px;font-family:${LABEL_FONT};white-space:nowrap;font-size:13px;font-weight:normal;color:#000;">
+          <span>医师：${name}</span>
+          <span>（电子签名）</span>
+        </div>
         ${sigImageHtml}
-        <div style="font-family:${VALUE_FONT};font-size:13px;line-height:1;">${signatureDateStr}</div>
+        <div style="font-family:${VALUE_FONT};font-size:13px;line-height:1;color:#000;white-space:nowrap;">日期：${signatureDateStr}</div>
       </div>
     `;
   }).join('');
@@ -895,7 +889,7 @@ export function buildPrintHtml(
       ${options?.stamped && (options.stampDataUrl || hospitalStamp) ? `
         <img src="${options.stampDataUrl || hospitalStamp}" alt="医院公章" style="position:absolute;right:10mm;top:-15mm;width:55mm;height:55mm;z-index:10;opacity:0.75;pointer-events:none;object-fit:contain;transform:rotate(-15deg);" />
       ` : ''}
-      <div style="display:flex;flex-wrap:wrap;gap:24px 40px;justify-content:flex-start;align-items:flex-start;position:relative;z-index:2;">
+      <div style="display:flex;flex-direction:column;gap:16px;align-items:flex-end;position:relative;z-index:2;">
         ${signatureItemsHtml}
       </div>
     </div>

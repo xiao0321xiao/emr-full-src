@@ -3,25 +3,18 @@ import { formatAge } from '@shared/utils/age';
 import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentHeader';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { deriveWardFromDept, getPatientNoLabel } from '@client/src/utils/patient-info';
+import { formatCnDateTime, formatCnDate } from '@client/src/utils/format-cn-datetime';
 import type { Patient } from '@client/src/data/patients';
 
 const DEFAULT_HOSPITAL_NAME = '奶龙国第一人民医院';
 const DEFAULT_HOSPITAL_EN = "NAILONGGUO FIRST PEOPLE'S HOSPITAL";
 
 export function formatDateTime(dateStr: string | undefined | null): string {
-  if (!dateStr) return '—';
-  const d = new Date(dateStr);
-  if (isNaN(d.getTime())) return dateStr;
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  return formatCnDateTime(dateStr);
 }
 
 export function formatDate(dateStr: string | undefined | null): string {
-  if (!dateStr) return '';
-  const d = new Date(dateStr);
-  if (isNaN(d.getTime())) return dateStr;
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  return formatCnDate(dateStr);
 }
 
 export function getTodayDateString(): string {

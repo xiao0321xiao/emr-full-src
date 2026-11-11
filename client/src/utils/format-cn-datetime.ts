@@ -1,0 +1,19 @@
+export function formatCnDateTime(dateStr: string | undefined | null | Date): string {
+  if (!dateStr) return '';
+  const d = dateStr instanceof Date ? dateStr : new Date(dateStr);
+  if (isNaN(d.getTime())) return typeof dateStr === 'string' ? dateStr : '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const hasTime = d.getHours() !== 0 || d.getMinutes() !== 0 || d.getSeconds() !== 0;
+  if (hasTime) {
+    return `${d.getFullYear()}年${pad(d.getMonth() + 1)}月${pad(d.getDate())}日 ${pad(d.getHours())}时${pad(d.getMinutes())}分`;
+  }
+  return `${d.getFullYear()}年${pad(d.getMonth() + 1)}月${pad(d.getDate())}日`;
+}
+
+export function formatCnDate(dateStr: string | undefined | null | Date): string {
+  if (!dateStr) return '';
+  const d = dateStr instanceof Date ? dateStr : new Date(dateStr);
+  if (isNaN(d.getTime())) return typeof dateStr === 'string' ? dateStr : '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}年${pad(d.getMonth() + 1)}月${pad(d.getDate())}日`;
+}

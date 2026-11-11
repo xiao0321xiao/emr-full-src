@@ -1,5 +1,6 @@
 import React from 'react';
 import { Image } from '@client/src/components/ui/image';
+import { formatCnDateTime } from '@client/src/utils/format-cn-datetime';
 
 export interface SignatureRowProps {
   label: string;
@@ -164,31 +165,21 @@ const SignatureImage: React.FC<{
   height: number;
 }> = ({ src, alt, width, height }) => {
   const [hasError, setHasError] = React.useState(false);
-  const showPlaceholder = !src || hasError;
+  const showImg = !!src && !hasError;
 
   return (
     <div
       style={{
         width,
-        maxWidth: '40%',
         height,
         overflow: 'hidden',
         display: 'flex',
         alignItems: 'center',
-        justifyContent: 'center',
+        justifyContent: 'flex-start',
         flexShrink: 0,
       }}
     >
-      {showPlaceholder ? (
-        <div
-          style={{
-            width: 160,
-            maxWidth: '100%',
-            height: 1,
-            backgroundColor: '#000',
-          }}
-        />
-      ) : (
+      {showImg ? (
         <Image
           src={src}
           alt={alt}
@@ -201,19 +192,20 @@ const SignatureImage: React.FC<{
             height: 'auto',
             objectFit: 'contain',
             display: 'block',
+            backgroundColor: 'transparent',
           }}
         />
-      )}
+      ) : null}
     </div>
   );
 };
 
 export const SignatureBlockV2: React.FC<SignatureBlockV2Props> = ({
   items,
-  marginTop = 24,
-  gap = 12,
-  signatureWidth = 160,
-  signatureHeight = 48,
+  marginTop = 40,
+  gap = 16,
+  signatureWidth = 180,
+  signatureHeight = 56,
   fontSize = 13,
   fontFamily = '"SimSun", "宋体", serif',
   alignRight = true,
@@ -221,10 +213,9 @@ export const SignatureBlockV2: React.FC<SignatureBlockV2Props> = ({
   const containerStyle: React.CSSProperties = {
     marginTop,
     display: 'flex',
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+    flexDirection: 'column',
     gap,
-    justifyContent: alignRight ? 'flex-end' : 'flex-start',
+    alignItems: alignRight ? 'flex-end' : 'flex-start',
   };
 
   return (
@@ -235,56 +226,48 @@ export const SignatureBlockV2: React.FC<SignatureBlockV2Props> = ({
           style={{
             display: 'flex',
             flexDirection: 'column',
-            minWidth: 220,
-            flexShrink: 0,
-            alignSelf: alignRight ? 'flex-end' : 'flex-start',
+            gap: 4,
+            width: signatureWidth,
           }}
         >
-          {/* 第1行：标签 + 姓名   职称：职称值 */}
+          {/* 第1行：标签：姓名 （电子签名） */}
           <div
             style={{
               display: 'flex',
-              justifyContent: 'space-between',
               alignItems: 'center',
-              width: signatureWidth,
-              minWidth: signatureWidth,
+              gap: 16,
               fontFamily,
               fontSize,
               color: '#000',
               whiteSpace: 'nowrap',
-              marginBottom: 4,
+              fontWeight: 'normal',
             }}
           >
             <span style={{ whiteSpace: 'nowrap' }}>
               {item.label}：{item.name || ''}
             </span>
-            {item.titleLabel && item.titleValue && (
-              <span style={{ whiteSpace: 'nowrap' }}>
-                {item.titleLabel}：{item.titleValue}
-              </span>
-            )}
+            <span style={{ whiteSpace: 'nowrap', fontWeight: 'normal' }}>
+              （电子签名）
+            </span>
           </div>
-          {/* 第2行：签名图容器 */}
+          {/* 第2行：签名图容器 180x56 等比缩放 */}
           <SignatureImage
             src={item.signatureUrl}
             alt={`${item.name || item.label}签名`}
             width={signatureWidth}
             height={signatureHeight}
           />
-          {/* 第3行：日期 */}
+          {/* 第3行：日期：YYYY年MM月DD日 HH时mm分 */}
           <div
             style={{
-            width: signatureWidth,
-            minWidth: signatureWidth,
-            textAlign: 'right',
-              fontSize: 12,
+              fontFamily,
+              fontSize,
               color: '#000',
               whiteSpace: 'nowrap',
-              marginTop: 6,
-              fontFamily,
+              textAlign: 'left',
             }}
           >
-            {item.date || ''}
+            日期：{item.date ? formatCnDateTime(item.date) : ''}
           </div>
         </div>
       ))}

@@ -1,7 +1,7 @@
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentHeader';
 import { lookupIcd11ByName, formatDiagnosisDualCode } from '@client/src/data/icd-search';
-import { SignatureBlock } from '@client/src/components/print/SignatureRow';
+import { SignatureBlockV2 } from '@client/src/components/print/SignatureRow';
 
 interface DiagnosisItem {
   key: string;
@@ -199,37 +199,25 @@ export const SurgeryRecordPrint: React.FC<SurgeryRecordPrintProps> = ({
         }}>{data.process || '—'}</div>
       </div>
 
-      {/* 签名区 - 三等分布局 */}
-      <SignatureBlock
-        rows={[
+      {/* 签名区 - 三行纵向布局 */}
+      <SignatureBlockV2
+        items={[
           {
-            label: '术者签名：',
+            label: '术者',
+            name: data.surgeon || '',
             signatureUrl: surgeonSigSrc || undefined,
-            fallbackName: data.surgeon,
             date: data.date || '',
-            labelWidth: 120,
-            fontSize: 14,
-            fontFamily: FONT,
           },
           {
-            label: '麻醉医师签名：',
+            label: '麻醉医师',
+            name: data.anesthetist || '',
             signatureUrl: anesthetistSigSrc || undefined,
-            fallbackName: data.anesthetist,
             date: data.date || '',
-            labelWidth: 120,
-            fontSize: 14,
-            fontFamily: FONT,
-          },
-          {
-            label: '记录日期：',
-            date: data.date || '',
-            labelWidth: 120,
-            fontSize: 14,
-            fontFamily: FONT,
           },
         ]}
-        gap={4}
-        marginTop={30}
+        marginTop={40}
+        gap={16}
+        alignRight={true}
       />
     </div>
   );

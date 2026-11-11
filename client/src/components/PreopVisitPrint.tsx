@@ -64,12 +64,7 @@ const formatDiagnosisWithCode = (diagnosis: DiagnosisItem[]): string =>
     formatDiagnosisDualCode(d.name, d.code, lookupIcd11ByName(d.name)),
   ).join('、');
 
-const formatDate = (dateStr?: string): string => {
-  if (!dateStr) return '';
-  const d = new Date(dateStr);
-  if (isNaN(d.getTime())) return dateStr;
-  return `${d.getFullYear()}年${String(d.getMonth() + 1).padStart(2, '0')}月${String(d.getDate()).padStart(2, '0')}日`;
-};
+import { formatCnDate } from '@client/src/utils/format-cn-datetime';
 
 const riskLabel = (risk?: string): string => {
   if (!risk) return DASH;
@@ -498,7 +493,7 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
               <div style={{ flex: 1, display: 'flex', alignItems: 'flex-end', gap: 4 }}>
                 <span className="print-label" style={{ color: '#000', fontWeight: 400 }}>日　　期：</span>
                 <span className="print-value" style={{ paddingLeft: 4, borderBottomColor: '#000' }}>
-                  {formatDate(data.date)}
+                  {formatCnDate(data.date)}
                 </span>
               </div>
             </div>
