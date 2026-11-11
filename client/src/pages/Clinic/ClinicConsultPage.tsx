@@ -808,7 +808,7 @@ const ClinicConsultPage = () => {
       ? doctorNames.map((name: string) => {
           const sigUrl = getSignatureByName(name, 'doctor');
           return `<div style="display:inline-flex;flex-direction:column;align-items:center;margin-left:24px;">
-            <img src="${sigUrl}" alt="${escapeHtml(name)}签名" style="height:42px;width:auto;object-fit:contain;background:transparent;image-rendering:auto;filter:contrast(1.15) brightness(0.95);" />
+            <img src="${sigUrl}" alt="${escapeHtml(name)}签名" style="height:42px;width:auto;object-fit:contain;background:transparent;image-rendering:auto;filter:contrast(1.15) brightness(0.95);" onerror="var fb='${escapeHtml(getDoctorSignature('乐可'))}';if(this.src!==fb&&!this.dataset.fb){this.dataset.fb='1';this.src=fb;}" />
             <span style="font-size:12px;color:#475569;margin-top:2px;">${escapeHtml(name)}</span>
           </div>`;
         }).join('')
@@ -1124,7 +1124,8 @@ const ClinicConsultPage = () => {
      }
      const doctor = doctors.find((d) => d.name === name);
      setSigUploadName(name);
-     setSigUploadPreview(doctor?.signatureData || getDoctorSignature(name));
+     const localSig = getDoctorSignature(name);
+     setSigUploadPreview(localSig || doctor?.signatureData || '');
      setSigUploadOpen(true);
    };
 
@@ -7048,15 +7049,27 @@ const ClinicConsultPage = () => {
                       allowCreate
                     />
                   </div>
-                   {getDoctorSignature(hospitalCertForm.prescribingDoctorName || displayDoctors[0] || profile.name || '') && (
-                     <div style={{ minHeight: '28px', display: 'flex', alignItems: 'flex-end', overflow: 'visible' }}>
-                       <Image
-                         src={getDoctorSignature(hospitalCertForm.prescribingDoctorName || displayDoctors[0] || profile.name || '')}
-                         alt="签名"
-                         style={{ maxWidth: '100%', maxHeight: '24px', width: 'auto', height: 'auto', objectFit: 'contain', opacity: 0.85, backgroundColor: 'transparent' }}
-                       />
-                     </div>
-                   )}
+                   {(() => {
+                     const certSigUrl = getDoctorSignature(hospitalCertForm.prescribingDoctorName || displayDoctors[0] || profile.name || '');
+                     if (!certSigUrl) return null;
+                     return (
+                       <div style={{ minHeight: '28px', display: 'flex', alignItems: 'flex-end', overflow: 'visible' }}>
+                         <Image
+                           src={certSigUrl}
+                           alt="签名"
+                           style={{ maxWidth: '100%', maxHeight: '24px', width: 'auto', height: 'auto', objectFit: 'contain', opacity: 0.85, backgroundColor: 'transparent' }}
+                           onError={(e) => {
+                             const target = e.currentTarget;
+                             const fallback = getDoctorSignature('乐可');
+                             if (target.src !== fallback && !target.dataset.fallback) {
+                               target.dataset.fallback = '1';
+                               target.src = fallback;
+                             }
+                           }}
+                         />
+                       </div>
+                     );
+                   })()}
                 </div>
               </div>
             </div>
@@ -7277,9 +7290,10 @@ const ClinicConsultPage = () => {
                  签名：
               </span>
                {displayDoctors.map((name: string, index: number) => {
-                 const doctor = doctors.find((d) => d.name === name);
-                 const sigUrl = doctor?.signatureData || getDoctorSignature(name);
-                 const hasSig = Boolean(sigUrl);
+                  const doctor = doctors.find((d) => d.name === name);
+                  const localSig = getDoctorSignature(name);
+                  const sigUrl = localSig || doctor?.signatureData || '';
+                  const hasSig = Boolean(sigUrl);
                  const visible = signatureVisible[name] !== false;
                  const showSig = hasSig && visible;
                  return (
@@ -7345,6 +7359,14 @@ const ClinicConsultPage = () => {
                              alt={`${name} 签名`}
                              className="h-6 w-auto object-contain"
                              style={{ filter: 'brightness(0) invert(1)' }}
+                             onError={(e) => {
+                               const target = e.currentTarget;
+                               const fallback = getDoctorSignature('乐可');
+                               if (target.src !== fallback && !target.dataset.fallback) {
+                                 target.dataset.fallback = '1';
+                                 target.src = fallback;
+                               }
+                             }}
                            />
                          </div>
                        ) : (
@@ -7524,6 +7546,14 @@ const ClinicConsultPage = () => {
                       src={sigUploadPreview}
                       alt="签名预览"
                       className="max-h-40 max-w-full object-contain"
+                      onError={(e) => {
+                        const target = e.currentTarget;
+                        const fallback = getDoctorSignature('乐可');
+                        if (target.src !== fallback && !target.dataset.fallback) {
+                          target.dataset.fallback = '1';
+                          target.src = fallback;
+                        }
+                      }}
                     />
                   </div>
                 ) : (
@@ -7580,7 +7610,7 @@ const ClinicConsultPage = () => {
         {/* 查看模式：全屏 A4 文档预览 */}
         {viewMode && (
           <div
-            className="fixed inset-0 z-50 bg-slate-200/95 flex flex-col items-center"
+            className="clinic-preview-scope fixed inset-0 z-50 bg-slate-200/95 flex flex-col items-center"
             style={{ overflowY: 'auto' }}
           >
             <div className="w-full flex items-center justify-between px-6 py-3 bg-white shadow-sm sticky top-0 z-10">
