@@ -2101,37 +2101,43 @@ const ClinicRecordPage = () => {
       return;
     }
 
-    // 打印脚本：等待所有图片加载完成后再打印，避免空白/缺图
+    // 打印脚本：等待所有图片 + 字体加载完成后再打印，避免空白/缺图/字体未就绪
     const printScript = `
 <script>
 (function() {
   function doPrint() {
     try { window.focus(); window.print(); } catch(e) {}
   }
-  function waitForImages() {
+  function waitForReady() {
     var imgs = document.images;
-    var loaded = 0;
-    var total = imgs.length;
-    if (total === 0) { setTimeout(doPrint, 300); return; }
-    for (var i = 0; i < total; i++) {
-      if (imgs[i].complete && imgs[i].naturalWidth > 0) {
-        loaded++;
-      } else {
-        (function(img) {
-          img.onload = img.onerror = function() {
-            loaded++;
-            if (loaded >= total) { setTimeout(doPrint, 300); }
-          };
-        })(imgs[i]);
-      }
+    var imgPromises = [];
+    for (var i = 0; i < imgs.length; i++) {
+      (function(img) {
+        imgPromises.push(new Promise(function(resolve) {
+          if (img.complete && img.naturalWidth > 0) {
+            resolve();
+          } else {
+            img.onload = img.onerror = function() { resolve(); };
+          }
+          setTimeout(function() { resolve(); }, 3000);
+        }));
+      })(imgs[i]);
     }
-    if (loaded >= total) { setTimeout(doPrint, 300); return; }
-    setTimeout(function() { if (loaded < total) doPrint(); }, 5000);
+    Promise.all(imgPromises).then(function() {
+      if (document.fonts && document.fonts.ready) {
+        return document.fonts.ready.catch(function() { return; });
+      }
+    }).then(function() {
+      requestAnimationFrame(function() {
+        setTimeout(doPrint, 100);
+      });
+    });
+    setTimeout(function() { doPrint(); }, 5000);
   }
   if (document.readyState === 'complete') {
-    waitForImages();
+    waitForReady();
   } else {
-    window.addEventListener('load', function() { waitForImages(); });
+    window.addEventListener('load', function() { waitForReady(); });
   }
 })();
 <\/script>`;

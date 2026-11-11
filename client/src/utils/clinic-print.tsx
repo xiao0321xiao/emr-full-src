@@ -807,8 +807,12 @@ export function buildPrintHtml(
       display: flex;
       flex-direction: column;
       justify-content: center;
+      align-items: center;
       flex: 1;
       width: 100%;
+      text-align: center;
+      max-width: 560px;
+      margin: 0 auto;
     }
     .hospital-name {
       font-size: 24pt;
@@ -816,11 +820,10 @@ export function buildPrintHtml(
       color: #1a202c;
       line-height: 1.2;
       margin: 0;
-      text-align: justify;
-      text-align-last: justify;
-      width: 100%;
-      letter-spacing: 0.45em;
-      padding-left: 0.225em;
+      text-align: center;
+      letter-spacing: 0;
+      padding-left: 0;
+      display: inline-block;
       font-family: "SimHei", "黑体", "STHeiti", sans-serif;
     }
     .hospital-en {
@@ -831,8 +834,7 @@ export function buildPrintHtml(
       margin-top: 4px;
       line-height: 1.2;
       white-space: nowrap;
-      width: 100%;
-      text-align: center;
+      display: inline-block;
     }
     .record-title {
       text-align: center;
@@ -1165,30 +1167,65 @@ export function buildPrintHtml(
   function doPrint() {
     try { window.focus(); window.print(); } catch(e) {}
   }
-  function waitForImages() {
-    var imgs = document.images;
-    var loaded = 0;
-    var total = imgs.length;
-    if (total === 0) { setTimeout(doPrint, 300); return; }
-    for (var i = 0; i < total; i++) {
-      if (imgs[i].complete && imgs[i].naturalWidth > 0) {
-        loaded++;
-      } else {
-        (function(img) {
-          img.onload = img.onerror = function() {
-            loaded++;
-            if (loaded >= total) { setTimeout(doPrint, 300); }
-          };
-        })(imgs[i]);
+  // 中英文院名运行时等宽对齐
+  function alignHospitalName() {
+    var cnEl = document.querySelector('.hospital-name');
+    var enEl = document.querySelector('.hospital-en');
+    if (!cnEl || !enEl) return;
+    cnEl.style.letterSpacing = '0';
+    cnEl.style.paddingLeft = '0';
+    var wEn = enEl.getBoundingClientRect().width;
+    var wCn = cnEl.getBoundingClientRect().width;
+    var gap = (wEn - wCn) / 8;
+    if (gap > 0) {
+      cnEl.style.letterSpacing = gap + 'px';
+      cnEl.style.paddingLeft = (gap / 2) + 'px';
+    } else if (gap < -0.5) {
+      var currentEnLS = parseFloat(getComputedStyle(enEl).letterSpacing) || 0;
+      var enChars = enEl.textContent.replace(/\s/g, '').length;
+      if (enChars > 1) {
+        var enGap = (wCn - wEn) / (enChars - 1);
+        enEl.style.letterSpacing = Math.max(0, currentEnLS + enGap) + 'px';
       }
     }
-    if (loaded >= total) { setTimeout(doPrint, 300); return; }
-    setTimeout(function() { if (loaded < total) doPrint(); }, 5000);
+  }
+  function waitForReady() {
+    // 先对齐院名（初始布局阶段先做一次）
+    alignHospitalName();
+    var imgs = document.images;
+    var imgPromises = [];
+    for (var i = 0; i < imgs.length; i++) {
+      (function(img) {
+        imgPromises.push(new Promise(function(resolve) {
+          if (img.complete && img.naturalWidth > 0) {
+            resolve();
+          } else {
+            img.onload = img.onerror = function() { resolve(); };
+          }
+          setTimeout(function() { resolve(); }, 3000);
+        }));
+      })(imgs[i]);
+    }
+    Promise.all(imgPromises).then(function() {
+      if (document.fonts && document.fonts.ready) {
+        return document.fonts.ready.catch(function() { return; });
+      }
+    }).then(function() {
+      // 字体就绪后再校准一次院名对齐
+      alignHospitalName();
+      requestAnimationFrame(function() {
+        setTimeout(doPrint, 100);
+      });
+    });
+    setTimeout(function() { doPrint(); }, 5000);
   }
   if (document.readyState === 'complete') {
-    waitForImages();
+    waitForReady();
   } else {
-    window.addEventListener('load', function() { waitForImages(); });
+    window.addEventListener('load', function() { waitForReady(); });
+  }
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(alignHospitalName);
   }
 })();
 <\/script>` : ''}
