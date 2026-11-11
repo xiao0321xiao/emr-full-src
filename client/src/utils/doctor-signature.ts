@@ -13,8 +13,8 @@ export function getDoctorSignature(doctorName: string, _doctorId?: string): stri
   const name = doctorName?.trim();
   if (!name) return '';
 
-  if (name === '乐可') return lekeRealSig;
-  if (name === '乐平' || name === '乐坪') return lepingRealSig;
+  if (name === '乐可') return SIGNATURE_MAP[name] ?? lekeRealSig;
+  if (name === '乐平' || name === '乐坪') return SIGNATURE_MAP[name] ?? lepingRealSig;
 
   const fallbackToLeke = ['乐铜', '乐理', '乐漂'];
   if (fallbackToLeke.includes(name)) {
@@ -29,6 +29,7 @@ export function hasDoctorSignature(doctorName: string, _doctorId?: string): bool
   if (!name) return false;
   // 有真迹或回退方案的名字
   if (name === '乐可' || name === '乐平' || name === '乐坪') return true;
+  if (SIGNATURE_MAP[name]) return true;
   if (name === '乐铜' || name === '乐理' || name === '乐漂') return true;
   return Boolean(SIGNATURE_MAP[name]);
 }
