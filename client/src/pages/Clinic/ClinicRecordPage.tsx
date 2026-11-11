@@ -493,7 +493,7 @@ const ClinicRecordPage = () => {
       offscreen.style.visibility = 'hidden';
       offscreen.style.pointerEvents = 'none';
       offscreen.style.zIndex = '-1';
-      offscreen.style.overflow = 'hidden';
+      offscreen.style.overflow = 'visible';
 
       // 注入 style
       if (styleContent) {
