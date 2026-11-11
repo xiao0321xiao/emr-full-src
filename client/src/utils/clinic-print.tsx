@@ -729,7 +729,7 @@ export function buildPrintHtml(
               <span class="sig-name">${name}</span>
               ${showSig
                 ? `<span class="sig-image-box">
-                     <img src="${sigAbsUrl}" class="signature-img" alt="${name} 签名"/>
+                     <img src="${sigAbsUrl}" class="signature-img" alt="${name} 签名" onerror="this.style.display='none';var t=document.createElement('span');t.className='sig-name-fallback';t.textContent='${name}';t.style.fontSize='10.5pt';t.style.color='#1a202c';t.style.fontWeight='600';t.style.height='42px';t.style.lineHeight='42px';t.style.display='inline-block';this.parentNode.appendChild(t);"/>
                    </span>`
                 : `<span class="signature-blank"></span>`
               }
@@ -991,7 +991,7 @@ export function buildPrintHtml(
     .total-notes {
       margin-top: 4px;
       padding-left: 1.5em;
-      font-style: italic;
+      font-style: normal;
     }
        .signatures-row {
           margin-top: 12px;
@@ -1085,6 +1085,20 @@ export function buildPrintHtml(
          pointer-events: none;
          object-fit: contain;
        }
+       .print-paper {
+         padding: 20mm;
+         box-sizing: border-box;
+         width: 794px;
+         margin: 0 auto;
+         background: #fff;
+       }
+       @media print {
+         .print-paper {
+           padding: 0;
+           width: 100%;
+           margin: 0;
+         }
+       }
        .signatures-wrap {
          overflow: visible !important;
          min-height: 50mm;
@@ -1146,6 +1160,7 @@ export function buildPrintHtml(
   </style>
 </head>
  <body style="visibility: visible !important; display: block !important;">
+   <div class="print-paper">
    <div class="record-header">
      <div class="hospital-row">
       <img src="${emblemDataUrl || nailongEmblem}" class="hospital-logo" alt="医院院徽" />
@@ -1195,6 +1210,7 @@ export function buildPrintHtml(
     <div class="signatures-row">
       ${signaturesHtml}
     </div>
+   </div>
  <script>
 (function() {
   function waitForReady(onReady) {
@@ -1286,7 +1302,7 @@ export async function exportClinicRecordImage(
   const bodyHtml = bodyMatch ? bodyMatch[1] : '';
 
   const container = document.createElement('div');
-  container.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;padding:20mm;box-sizing:border-box;background:#fff;z-index:-1;';
+  container.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;padding:0;box-sizing:border-box;background:#fff;z-index:-1;';
 
   if (styleContent) {
     const styleEl = document.createElement('style');

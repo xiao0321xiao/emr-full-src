@@ -5,8 +5,8 @@
  * —— 乐铜 / 乐理 / 乐漂 优先使用 SIGNATURE_MAP 中的签名，缺失时回退到乐可真迹
  * —— 其余姓名（含护士）统一走 SIGNATURE_MAP，查到即返回、查不到返回空
  */
-import lekeRealSig from '@client/src/assets/doctor-signatures/leke-real.png';
-import lepingRealSig from '@client/src/assets/doctor-signatures/leping-real.png';
+import lekeRealSig from '@client/src/assets/doctor-signatures/leke-real.png?inline';
+import lepingRealSig from '@client/src/assets/doctor-signatures/leping-real.png?inline';
 import { SIGNATURE_MAP } from './signature-map.generated';
 
 export function getDoctorSignature(doctorName: string, _doctorId?: string): string {

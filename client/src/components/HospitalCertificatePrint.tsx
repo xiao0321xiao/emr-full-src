@@ -165,8 +165,8 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
           </div>
         </div>
 
-        {/* 顶部粗黑横线 */}
-        <div style={{ borderBottom: '3px solid #000', marginTop: 12, marginBottom: 20 }} />
+        {/* 顶部横线 */}
+        <div style={{ borderBottom: '2px solid #000', marginTop: 12, marginBottom: 20 }} />
 
         {/* 内容区：逐行字段，大部分无下划线 */}
         <div style={{ color: '#000', fontSize: FONT_SIZE, fontFamily: FONT }}>
@@ -326,11 +326,11 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
               </div>
             </div>
 
-            {/* 签字行下方整行细横线 */}
+            {/* 签字行下方整行横线 */}
             <div
               style={{
                 width: '100%',
-                borderTop: '1px solid #000',
+                borderTop: '2px solid #000',
                 marginTop: '6px',
               }}
             />
