@@ -139,7 +139,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
     textAlign: 'center',
     verticalAlign: 'middle',
     whiteSpace: 'pre-wrap',
-    wordBreak: 'break-word',
+    wordBreak: 'break-all',
     overflowWrap: 'anywhere',
     lineHeight: 1.5,
     backgroundColor: '#fff',
@@ -151,7 +151,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
     textAlign: 'left',
     verticalAlign: 'top',
     whiteSpace: 'pre-wrap',
-    wordBreak: 'break-word',
+    wordBreak: 'break-all',
     overflowWrap: 'anywhere',
     lineHeight: 1.5,
     padding: '4px 6px',
@@ -410,7 +410,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
           </tbody>
         </table>
 
-        {/* 审批签名区：纵向堆叠右对齐 */}
+        {/* 审批签名区：横排均匀分布 */}
         <SignatureBlockV2
           items={[
             {
@@ -436,9 +436,12 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
               date: data.anesDate || '',
             },
           ]}
+          direction="row"
           marginTop={24}
-          gap={12}
-          alignRight={true}
+          gap={16}
+          signatureWidth={120}
+          signatureHeight={48}
+          alignRight={false}
           fontFamily={FONT}
           fontSize={FONT_SIZE}
         />

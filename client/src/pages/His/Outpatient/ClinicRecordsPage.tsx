@@ -3641,7 +3641,7 @@ export default function ClinicRecordsPage() {
                     ref={printIframeRef}
                     title="门诊病历预览"
                     style={{
-                      width: '100%',
+                      width: '794px',
                       height: '1123px',
                       border: 'none',
                       display: 'block',
@@ -3653,6 +3653,23 @@ export default function ClinicRecordsPage() {
                       undefined,
                       { stamped: recordStamped },
                     ) : ''}
+                    onLoad={(e) => {
+                      const iframeEl = e.currentTarget;
+                      try {
+                        const doc = iframeEl.contentDocument;
+                        if (doc) {
+                          const sw = doc.documentElement.scrollWidth;
+                          const cw = iframeEl.clientWidth;
+                          if (sw > cw) {
+                            console.warn(`[病历预览] 内容横向溢出：scrollWidth=${sw}, clientWidth=${cw}`);
+                          } else {
+                            console.log(`[病历预览] 宽度自检通过：scrollWidth=${sw}, clientWidth=${cw}`);
+                          }
+                        }
+                      } catch {
+                        // cross-origin 等情况忽略
+                      }
+                    }}
                   />
                 )}
               </div>
@@ -3682,6 +3699,19 @@ export default function ClinicRecordsPage() {
                     />
                     <Label htmlFor="stamp-switch" className="cursor-pointer text-sm">盖章</Label>
                   </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      if (hospitalCerts.length > 0) {
+                        handleViewHospitalCert(hospitalCerts[0].id);
+                      }
+                    }}
+                    disabled={hospitalCertLoading || hospitalCerts.length === 0}
+                  >
+                    <FileText className="w-4 h-4 mr-2" />
+                    查看住院证
+                  </Button>
                   <Button
                     variant="outline"
                     size="sm"
