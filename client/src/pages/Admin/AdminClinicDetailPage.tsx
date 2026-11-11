@@ -8,7 +8,7 @@ import {
   adminGetClinicRecord,
   adminUpdateClinicRecord,
 } from '@client/src/api/clinic';
-import { buildPrintHtml, printClinicRecord } from '@client/src/utils/clinic-print';
+import { buildPrintHtml, printClinicRecord, preloadSignatureDataUrls } from '@client/src/utils/clinic-print';
 import type {
   ClinicRecord,
   UpdateClinicRecordRequest,
@@ -34,20 +34,9 @@ import {
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import { getDepartmentDisplayName } from '@client/src/utils/department-map';
 import { formatAge } from '@shared/utils/age';
-import { getDoctorSignature, hasDoctorSignature } from '@client/src/utils/doctor-signature';
-import { useHospitalName } from '@client/src/hooks/useHospitalName';
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
-import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import { AUXILIARY_EXAM_CATEGORIES } from '@client/src/data/auxiliary-exam';
 import { parseAuxExamText } from '@client/src/data/clinic';
 import type { ParsedAuxExamResult } from '@client/src/data/clinic';
-import OutpatientRecordA4 from '@client/src/components/a4-outpatient/OutpatientRecordA4';
-import type {
-  OutpatientRecordA4Props,
-  PrintDiagnosisItem,
-  PrintPrescriptionItem,
-  NeuroExamItem,
-} from '@client/src/components/a4-outpatient/OutpatientRecordA4';
 import { Checkbox } from '@client/src/components/ui/checkbox';
 import { Input } from '@client/src/components/ui/input';
 import { Button } from '@client/src/components/ui/button';
@@ -134,8 +123,6 @@ const AdminClinicDetailPage: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { isAdmin, logout } = useAdminAuth();
-  const { hospitalName, hospitalEnName } = useHospitalName();
-
   const [record, setRecord] = useState<ClinicRecord | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -243,25 +230,32 @@ const AdminClinicDetailPage: React.FC = () => {
     return `${y}年${m}月${d}日 ${h}时${min}分`;
   };
 
-  const resolveSignatureUrl = (doctorName: string): string => {
-    if (!doctorName) return '';
-    return getDoctorSignature(doctorName);
-  };
+  // 查看模式 iframe HTML（预加载签名 dataUrl + 默认盖章）
+  const [viewHtml, setViewHtml] = useState<string>('');
 
-  const resolveHasSignature = (doctorName: string): boolean => {
-    if (!doctorName) return false;
-    return hasDoctorSignature(doctorName);
-  };
-
-  // 纯文本段落
-  const textSection = (label: string, text: string, indent: boolean): string => {
-    if (!text) return '';
-    const cls = indent ? 'section-body indent-text' : 'section-body';
-    return `<div class="section">
-        <div class="section-label">${label}</div>
-        <div class="${cls} whitespace-pre-wrap">${text}</div>
-      </div>`;
-  };
+  useEffect(() => {
+    if (!record || isEditing) return;
+    let cancelled = false;
+    const doctorNames = (record.doctorName || '')
+      .split(/[,，、]/)
+      .filter((n) => n && n !== '未设置');
+    if (doctorNames.length === 0) doctorNames.push('乐可');
+    (async () => {
+      const dataUrls = await preloadSignatureDataUrls(doctorNames);
+      if (cancelled) return;
+      const html = buildPrintHtml(
+        record,
+        [],
+        undefined,
+        dataUrls,
+        { stamped: true },
+      );
+      setViewHtml(html);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [record, isEditing]);
 
   // 构建门诊病历 A4 文档 HTML（复用 clinic-print 共享模板）
   const handlePrint = () => {
@@ -503,101 +497,6 @@ const AdminClinicDetailPage: React.FC = () => {
       return a.categoryName.localeCompare(b.categoryName);
     });
     return list;
-  };
-
-  // ===== A4 视图数据映射 =====
-  const buildA4Content = (rec: ClinicRecord): OutpatientRecordA4Props['content'] => {
-    const pe = rec.physicalExam || ({} as ClinicRecord['physicalExam']);
-
-    // 神经精神检查子项
-    const neuroExamSource = [
-      { label: '意识', items: pe.consciousness, notes: pe.consciousnessNotes },
-      { label: '定向力', items: pe.orientation, notes: pe.orientationNotes },
-      { label: '感知觉', items: pe.perception, notes: pe.perceptionNotes },
-      { label: '思维', items: pe.thinking, notes: pe.thinkingNotes },
-      { label: '情感', items: pe.emotion, notes: pe.emotionNotes },
-      { label: '认知功能', items: pe.cognition, notes: pe.cognitionNotes },
-      { label: '意志行为', items: pe.behavior, notes: pe.behaviorNotes },
-    ].filter((item) => (item.items && item.items.length > 0) || item.notes);
-    const neuroExam: NeuroExamItem[] = neuroExamSource.map((item) => ({
-      label: item.label,
-      content:
-        (item.items || []).join('、') +
-        (item.notes ? ` ${item.notes}` : ''),
-    }));
-
-    // 专科检查
-    const specialtyExam = (pe.customSpecialtyExams || []).map((item) => ({
-      name: item.name,
-      result: item.result,
-    }));
-
-    // 体格检查汇总文本（一般状况 + 补充说明）
-    const peLines: string[] = [];
-    if (pe.general) peLines.push(`一般状况：${pe.general}`);
-    if (pe.notes) peLines.push(`补充说明：${pe.notes}`);
-    const physicalExamText = peLines.length > 0 ? peLines.join('\n') : '';
-
-    // 诊断
-    const diagnoses: PrintDiagnosisItem[] = (rec.diagnoses || []).map(
-      (d) => ({
-        name: d.displayName || d.diseaseKey,
-        icd10: d.icd10 || undefined,
-        isSuspected: d.isSuspected || false,
-      }),
-    );
-
-    // 处方
-    const prescriptions: PrintPrescriptionItem[] = (rec.prescriptions || []).map(
-      (p) => ({
-        drugName: p.drugName || p.drugKey,
-        spec: p.specLabel || undefined,
-        dosageForm: p.form || undefined,
-        quantity: p.quantity != null ? String(p.quantity) : undefined,
-        usage: p.usage || undefined,
-        frequency: p.frequency || undefined,
-        days: p.durationDays != null ? p.durationDays : undefined,
-        remark: p.remark || undefined,
-      }),
-    );
-
-    // 诊疗意见（非药物治疗 + 健康教育）
-    const treatmentItems: string[] = [];
-    if (rec.nonDrugTreatment) treatmentItems.push(rec.nonDrugTreatment);
-    if (rec.healthEducation) treatmentItems.push(rec.healthEducation);
-
-    return {
-      chiefComplaint: rec.chiefComplaint || undefined,
-      presentIllness: rec.presentIllness || undefined,
-      pastHistory: rec.pastHistory || undefined,
-      personalHistory: rec.personalHistory || undefined,
-      familyHistory: rec.familyHistory || undefined,
-      physicalExam: physicalExamText || undefined,
-      neuroExam: neuroExam.length > 0 ? neuroExam : undefined,
-      specialtyExam: specialtyExam.length > 0 ? specialtyExam : undefined,
-      auxiliaryExamText: rec.auxiliaryExam || undefined,
-      diagnoses: diagnoses.length > 0 ? diagnoses : undefined,
-      treatmentItems: treatmentItems.length > 0 ? treatmentItems : undefined,
-      prescriptions: prescriptions.length > 0 ? prescriptions : undefined,
-      healthEducationNumber: undefined,
-    };
-  };
-
-  const buildA4Signature = (
-    rec: ClinicRecord,
-  ): OutpatientRecordA4Props['signature'] => {
-    const doctorNames = (rec.doctorName || '')
-      .split(/[,，、]/)
-      .filter((n) => n && n !== '未设置');
-    const displayDoctors = doctorNames.length > 0 ? doctorNames : ['乐可'];
-    return {
-      doctors: displayDoctors.map((name) => ({
-        name,
-        signatureUrl: resolveSignatureUrl(name) || undefined,
-      })),
-      stamped: true,
-      date: rec.visitDate,
-    };
   };
 
   if (!isAdmin) return null;
@@ -1071,11 +970,7 @@ const AdminClinicDetailPage: React.FC = () => {
                      border: 'none',
                      display: 'block',
                    }}
-                   srcDoc={record ? buildPrintHtml(
-                     record,
-                     [],
-                     undefined,
-                   ) : ''}
+                   srcDoc={viewHtml}
                  />
                </div>
              </div>
