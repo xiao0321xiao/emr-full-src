@@ -7,7 +7,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
-import { eq, desc, and, ilike, count } from 'drizzle-orm';
+import { eq, desc, and, ilike, count, or, sql } from 'drizzle-orm';
 import * as nodemailer from 'nodemailer';
 import type { Transporter } from 'nodemailer';
 import * as dotenv from 'dotenv';
@@ -335,6 +335,14 @@ export class MailService implements OnModuleInit {
       };
     }
 
+    // 创建发送日志（测试发送也算一次发送）
+    const logId = await this.createLog({
+      recipientEmail: to,
+      documentType: 'smtp_test',
+      subject: '奶龙国第一人民医院 SMTP 测试',
+      trigger: 'test',
+    });
+
     try {
       const info = await this.transporter.sendMail({
         from: `"${this.fromName}" <${this.fromAddress}>`,
@@ -343,6 +351,7 @@ export class MailService implements OnModuleInit {
         text: '这是一封来自奶龙国第一人民医院邮件系统的测试邮件。',
       });
       this.logger.log(`测试邮件已发送: ${to} (messageId: ${info.messageId})`);
+      await this.markSuccess(logId, info.messageId);
       return {
         success: true,
         messageId: info.messageId,
@@ -351,6 +360,7 @@ export class MailService implements OnModuleInit {
     } catch (err) {
       const errMsg = this.formatSmtpError(err);
       this.logger.error(`测试邮件发送失败: ${to}`, err);
+      await this.markFailed(logId, errMsg);
       return {
         success: false,
         error: errMsg,
@@ -589,7 +599,28 @@ export class MailService implements OnModuleInit {
     const subject = this.renderTemplate(tpl.subject, data);
     const html = this.renderTemplate(tpl.bodyHtml, data);
 
-    return this.sendTemplateEmail({ to: recipient, subject, templateHtml: html });
+    // 创建发送日志（测试发送也算一次发送）
+    const logId = await this.createLog({
+      recipientEmail: recipient,
+      documentType: tpl.docType,
+      subject,
+      trigger: 'test',
+      templateId: id,
+    });
+
+    const result = await this.sendTemplateEmail({
+      to: recipient,
+      subject,
+      templateHtml: html,
+    });
+
+    if (result.success && result.messageId) {
+      await this.markSuccess(logId, result.messageId);
+    } else {
+      await this.markFailed(logId, result.error || '发送失败');
+    }
+
+    return result;
   }
 
   private renderTemplate(template: string, data: Record<string, string>): string {
@@ -788,6 +819,19 @@ export class MailService implements OnModuleInit {
       .select({ email: patientMaster.email })
       .from(patientMaster)
       .where(eq(patientMaster.patientKey, patientKey))
+      .limit(1);
+    return row?.email || null;
+  }
+
+  async getPatientEmailByNo(no: string): Promise<string | null> {
+    const [row] = await this.db
+      .select({ email: patientMaster.email })
+      .from(patientMaster)
+      .where(or(
+        eq(patientMaster.patientKey, no),
+        sql`${patientMaster.outpatientNos} @> ARRAY[${no}]::text[]`,
+        sql`${patientMaster.inpatientNos} @> ARRAY[${no}]::text[]`,
+      ))
       .limit(1);
     return row?.email || null;
   }

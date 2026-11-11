@@ -171,6 +171,7 @@ import type {
   EmailRule,
   UpdateEmailRuleRequest,
   SmtpConfigStatus,
+  EmailConfigStatus,
 } from '@shared/api.interface';
 import { MailService } from '../mail/mail.service';
 
@@ -3450,6 +3451,13 @@ export class HisController {
 
   // ====================== 邮件模板管理 ======================
 
+  @Get('email/patient-email-by-no')
+  async getPatientEmailByNo(@Query('no') no: string, @Req() req: Request): Promise<{ email: string | null }> {
+    await this.validateHisToken(req);
+    const email = await this.mailService.getPatientEmailByNo(no);
+    return { email };
+  }
+
   @Get('email/config-status')
   async getEmailConfigStatus(@Req() req: Request): Promise<SmtpConfigStatus> {
     await this.validateHisToken(req);
@@ -3536,6 +3544,16 @@ export class HisController {
   }
 
   // ====================== 患者联系邮箱 ======================
+
+  @Get('email/patient-emails/by-key/:patientKey')
+  async getPatientEmailByKey(
+    @Req() req: Request,
+    @Param('patientKey') patientKey: string,
+  ): Promise<{ email: string | null }> {
+    await this.validateHisToken(req);
+    const email = await this.mailService.getPatientEmailByKey(patientKey);
+    return { email };
+  }
 
   @Get('email/patient-emails')
   async listPatientEmails(

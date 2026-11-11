@@ -1464,7 +1464,7 @@ export default function ClinicRecordsPage() {
       assessmentResultsMap[record.id] || [],
       signatureVisible,
       undefined,
-      { autoPrint: false },
+      { autoPrint: false, stamped: recordStamped },
     );
 
     const doc = iframe.contentDocument || iframe.contentWindow?.document;
@@ -3465,6 +3465,8 @@ export default function ClinicRecordsPage() {
                       detailRecord,
                       detailAssessmentResults,
                       signatureVisible,
+                      undefined,
+                      { stamped: recordStamped },
                     ) : ''}
                   />
                 )}
