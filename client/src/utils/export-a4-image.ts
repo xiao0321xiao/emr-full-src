@@ -19,7 +19,11 @@ const preloadImagesToDataUrl = async (root: HTMLElement): Promise<void> => {
     promises.push(
       new Promise<void>((resolve) => {
         const loader = new Image();
-        loader.crossOrigin = 'anonymous';
+        const isDataUrl = originalSrc.startsWith('data:');
+        const isSameOrigin = originalSrc.startsWith(window.location.origin) || originalSrc.startsWith('/');
+        if (!isDataUrl && !isSameOrigin) {
+          loader.crossOrigin = 'anonymous';
+        }
         loader.onload = () => {
           try {
             const canvas = document.createElement('canvas');
@@ -1161,7 +1165,7 @@ export async function exportA4PagedImages(
       backgroundColor: '#ffffff',
       cacheBust: false,
       pixelRatio,
-      useCORS: true,
+      useCORS: false,
       imageTimeout: 10000,
       imagePlaceholder: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
       onImageErrorHandler: (event: Event) => {
@@ -1203,11 +1207,20 @@ export async function exportA4PagedImages(
     }
     overlay.appendChild(pageStage);
 
+    // 分页后再把所有图片转成 data URL，彻底避免 html-to-image 的跨域问题
+    for (const page of pages) {
+      try {
+        await preloadImagesToDataUrl(page);
+      } catch (_e) { /* ignore */ }
+    }
+
     // 等所有图片加载完成
     const stageImgs = pageStage.querySelectorAll('img');
     const imgLoadPromises: Promise<void>[] = [];
     stageImgs.forEach((img: HTMLImageElement) => {
       if (img.complete && img.naturalWidth > 0) return;
+      img.loading = 'eager';
+      img.decoding = 'sync';
       imgLoadPromises.push(
         new Promise<void>((resolve) => {
           img.onload = () => resolve();
