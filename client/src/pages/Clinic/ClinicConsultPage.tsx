@@ -8,6 +8,7 @@ import type { CreateClinicRecordRequest, ClinicDiagnosisItem, ClinicPrescription
 import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { getDoctorSignature, hasDoctorSignature } from '@client/src/utils/doctor-signature';
 import { Image } from '@client/src/components/ui/image';
@@ -722,13 +723,17 @@ const ClinicConsultPage = () => {
   };
 
   // 生成 A4 门诊咨询记录打印 HTML
-  const buildPrintHtml = (): string => {
+  const buildPrintHtml = (opts?: { stamped?: boolean }): string => {
     if (!record) return '';
+    const stamped = opts?.stamped ?? recordStamped;
     const hName = hospitalName || HOSPITAL_NAME;
     const hEn = hospitalEnName || HOSPITAL_EN;
     const emblemUrl = typeof window !== 'undefined'
       ? new URL(nailongEmblem, window.location.href).href
       : nailongEmblem;
+    const stampUrl = typeof window !== 'undefined'
+      ? new URL(hospitalStampImg, window.location.href).href
+      : hospitalStampImg;
 
     const isPsychology = record.department === 'psychology' ||
       record.department === 'psychiatry' ||
@@ -834,7 +839,8 @@ const ClinicConsultPage = () => {
   .print-info-item { display: flex; }
   .print-info-label { color: #64748b; flex-shrink: 0; }
   .print-info-value { color: #1a202c; flex: 1; }
-  .print-sign-area { display: flex; justify-content: flex-end; align-items: flex-end; margin-top: 32px; padding-top: 16px; border-top: 1px solid #e2e8f0; }
+  .print-sign-area { display: flex; justify-content: flex-end; align-items: flex-end; margin-top: 32px; padding-top: 16px; border-top: 1px solid #e2e8f0; position: relative; min-height: 80px; }
+  .print-stamp { position: absolute; right: 0; bottom: -8px; width: 90px; height: 90px; z-index: 0; opacity: 0.85; pointer-events: none; object-fit: contain; }
   .print-date { text-align: right; font-size: 13px; color: #475569; margin-top: 8px; padding-right: 11px; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
@@ -935,6 +941,7 @@ const ClinicConsultPage = () => {
 
   <div class="print-sign-area">
     ${signHtml}
+    ${stamped ? `<img src="${stampUrl}" class="print-stamp" alt="医院业务专用章"/>` : ''}
   </div>
   <div class="print-date">咨询时间：${escapeHtml(visitDateStr)}</div>
 <script>

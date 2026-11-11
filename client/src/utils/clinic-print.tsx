@@ -198,9 +198,9 @@ export function buildPrintHtml(
   assessmentResults?: ClinicAssessmentResult[],
   signatureVisible?: Record<string, boolean>,
   signatureDataUrls?: Record<string, string>,
-  options?: { autoPrint?: boolean; emblemDataUrl?: string },
+  options?: { autoPrint?: boolean; emblemDataUrl?: string; stamped?: boolean },
 ): string {
-  const { autoPrint = false, emblemDataUrl } = options ?? {};
+  const { autoPrint = false, emblemDataUrl, stamped = false } = options ?? {};
   // 从 auxiliaryExam 文本中解码心理测评量表（兼容后端无 auxiliaryExamScales 字段）
   // 同时清理 auxiliaryExam 文本，避免量表名重复显示
   const recordWithScales = record as ClinicRecord & { auxiliaryExamScales?: string[] };
@@ -743,7 +743,7 @@ export function buildPrintHtml(
           </div>`
       }
     </div>
-    ${displayDoctors.length > 0
+    ${stamped && displayDoctors.length > 0
       ? `<img src="${stampAbsUrl}" class="record-stamp" alt="医院业务专用章"/>`
       : ''
     }
@@ -1007,10 +1007,11 @@ export function buildPrintHtml(
          }
          .signature-item {
            display: grid;
-           grid-template-columns: 64px 42px 1fr;
+           grid-template-columns: auto auto auto;
+           justify-content: end;
            gap: 0 6px;
            align-items: center;
-           height: 40px;
+           height: 62px;
            line-height: 1;
            width: 100%;
            position: relative;
@@ -1021,8 +1022,8 @@ export function buildPrintHtml(
           font-size: 10.5pt;
            color: #1a202c;
           text-align: right;
-          height: 40px;
-          line-height: 40px;
+          height: 60px;
+          line-height: 60px;
           white-space: nowrap;
           overflow: visible;
         }
@@ -1030,9 +1031,9 @@ export function buildPrintHtml(
           font-size: 10.5pt;
           color: #1a202c;
           font-weight: 600;
-          text-align: center;
-          height: 40px;
-          line-height: 40px;
+          text-align: left;
+          height: 60px;
+          line-height: 60px;
           position: relative;
           z-index: 1;
         }
@@ -1040,24 +1041,24 @@ export function buildPrintHtml(
           display: flex;
           align-items: center;
           justify-content: center;
-          width: 140px;
-          max-width: 140px;
-          height: 38px;
+          width: auto;
+          min-width: 60px;
+          height: 60px;
           overflow: visible;
         }
         .signature-img {
-          max-height: 38px;
-          height: 38px;
-          width: 140px;
+          max-height: 60px;
+          height: 60px;
+          width: auto;
           object-fit: contain;
           vertical-align: middle;
           background: transparent;
-          filter: none;
+          filter: contrast(1.15) brightness(0.95);
         }
         .signature-blank {
           display: inline-block;
           width: 124px;
-          height: 38px;
+          height: 60px;
           border-bottom: 1px solid #2d3748;
           position: relative;
           z-index: 1;
@@ -1121,6 +1122,15 @@ export function buildPrintHtml(
       font-size: 9pt;
       color: #4a5568;
       margin-top: 2px;
+    }
+    .clinic-preview-scope * {
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
+    .clinic-preview-scope *::-webkit-scrollbar {
+      width: 0;
+      height: 0;
+      display: none;
     }
   </style>
 </head>

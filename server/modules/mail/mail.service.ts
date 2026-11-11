@@ -7,7 +7,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
-import { eq, desc, and, ilike, count } from 'drizzle-orm';
+import { eq, desc, and, ilike, count, or, sql } from 'drizzle-orm';
 import * as nodemailer from 'nodemailer';
 import type { Transporter } from 'nodemailer';
 import * as dotenv from 'dotenv';
@@ -788,6 +788,19 @@ export class MailService implements OnModuleInit {
       .select({ email: patientMaster.email })
       .from(patientMaster)
       .where(eq(patientMaster.patientKey, patientKey))
+      .limit(1);
+    return row?.email || null;
+  }
+
+  async getPatientEmailByNo(no: string): Promise<string | null> {
+    const [row] = await this.db
+      .select({ email: patientMaster.email })
+      .from(patientMaster)
+      .where(or(
+        eq(patientMaster.patientKey, no),
+        sql`${patientMaster.outpatientNos} @> ARRAY[${no}]::text[]`,
+        sql`${patientMaster.inpatientNos} @> ARRAY[${no}]::text[]`,
+      ))
       .limit(1);
     return row?.email || null;
   }
