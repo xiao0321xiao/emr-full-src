@@ -92,4 +92,23 @@ export function openPrintWindow(html: string, title: string): void {
   w.document.open();
   w.document.write(finalHtml);
   w.document.close();
+
+  setTimeout(() => {
+    try {
+      if (!w.document.body || w.document.body.children.length === 0) {
+        w.location.href = 'about:blank';
+        setTimeout(() => {
+          try {
+            w.document.open();
+            w.document.write(finalHtml);
+            w.document.close();
+          } catch (_) {
+            /* ignore */
+          }
+        }, 50);
+      }
+    } catch (_) {
+      /* cross-origin or closed, ignore */
+    }
+  }, 2000);
 }

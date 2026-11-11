@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Image } from '@client/src/components/ui/image';
 import { formatCnDateTime, formatCnDate } from '@client/src/utils/format-cn-datetime';
 
@@ -202,44 +202,43 @@ const SignatureImage: React.FC<{
   );
 };
 
-export const SignatureBlockV2: React.FC<SignatureBlockV2Props> = ({
-  items,
-  marginTop = 40,
-  gap = 16,
-  signatureWidth = 160,
-  signatureHeight = 48,
-  fontSize = 13,
-  fontFamily = '"SimSun", "宋体", serif',
-  alignRight = true,
-  direction = 'column',
-}) => {
-  const isRow = direction === 'row';
-  const sigW = signatureWidth;
-  const sigH = isRow ? 40 : signatureHeight;
-  const dateFontSize = isRow ? 11 : fontSize;
-  const containerGap = isRow ? 16 : gap;
-  const containerStyle: React.CSSProperties = isRow
-    ? {
-        marginTop,
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'flex-start',
-        gap: containerGap,
-        width: '100%',
+const SignatureBlockItem: React.FC<{
+  item: SignatureItemV2;
+  sigW: number;
+  sigH: number;
+  fontSize: number;
+  fontFamily: string;
+  isRow: boolean;
+  signatureWidth: number;
+  padding: string;
+}> = ({ item, sigW, sigH, fontSize, fontFamily, isRow, signatureWidth, padding }) => {
+  const blockRef = useRef<HTMLDivElement>(null);
+  const [dateFontSize, setDateFontSize] = useState<number>(isRow ? 11.5 : fontSize);
+
+  useEffect(() => {
+    if (!isRow) return;
+    const el = blockRef.current;
+    if (!el) return;
+    const updateSize = (): void => {
+      const w = el.clientWidth;
+      if (w < 720) {
+        setDateFontSize(10.5);
+      } else {
+        setDateFontSize(11.5);
       }
-    : {
-        marginTop,
-        display: 'flex',
-        flexDirection: 'column',
-        gap,
-        alignItems: alignRight ? 'flex-end' : 'flex-start',
-      };
+    };
+    updateSize();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => { updateSize(); });
+    ro.observe(el);
+    return () => { ro.disconnect(); };
+  }, [isRow]);
 
   const blockStyle: React.CSSProperties = isRow
     ? {
         flex: '1 1 0',
         minWidth: 0,
-        padding: '0 6px',
+        padding,
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
@@ -280,7 +279,7 @@ export const SignatureBlockV2: React.FC<SignatureBlockV2Props> = ({
     ? {
         width: '100%',
         whiteSpace: 'nowrap',
-        fontSize: 11,
+        fontSize: dateFontSize,
         textAlign: 'center',
         overflow: 'visible',
         fontFamily,
@@ -289,35 +288,79 @@ export const SignatureBlockV2: React.FC<SignatureBlockV2Props> = ({
       }
     : {
         fontFamily,
-        fontSize: dateFontSize,
+        fontSize,
         color: '#000',
         whiteSpace: 'nowrap',
         textAlign: 'left',
       };
 
   return (
+    <div ref={blockRef} style={blockStyle}>
+      <div style={labelRowStyle}>
+        <span>
+          {item.label}：{item.name || ''}
+        </span>
+      </div>
+      <SignatureImage
+        src={item.signatureUrl}
+        alt={`${item.name || item.label}签名`}
+        width={sigW}
+        height={sigH}
+        justify={isRow ? 'center' : 'flex-start'}
+      />
+      <div style={dateStyle}>
+        日期：{item.date ? formatCnDateTime(item.date) : ''}
+      </div>
+    </div>
+  );
+};
+
+export const SignatureBlockV2: React.FC<SignatureBlockV2Props> = ({
+  items,
+  marginTop = 40,
+  gap = 14,
+  signatureWidth = 160,
+  signatureHeight = 48,
+  fontSize = 13,
+  fontFamily = '"SimSun", "宋体", serif',
+  alignRight = true,
+  direction = 'column',
+}) => {
+  const isRow = direction === 'row';
+  const sigW = signatureWidth;
+  const sigH = isRow ? 40 : signatureHeight;
+  const containerGap = isRow ? 14 : gap;
+  const containerStyle: React.CSSProperties = isRow
+    ? {
+        marginTop,
+        display: 'flex',
+        justifyContent: 'space-between',
+        alignItems: 'flex-start',
+        gap: containerGap,
+        width: '100%',
+      }
+    : {
+        marginTop,
+        display: 'flex',
+        flexDirection: 'column',
+        gap,
+        alignItems: alignRight ? 'flex-end' : 'flex-start',
+      };
+
+  return (
     <div style={containerStyle} className="no-break-inside">
       {items.map((item: SignatureItemV2, idx: number) => (
-        <div key={idx} style={blockStyle}>
-          {/* 第1行：标签：姓名 */}
-          <div style={labelRowStyle}>
-            <span>
-              {item.label}：{item.name || ''}
-            </span>
-          </div>
-          {/* 第2行：签名图容器 */}
-          <SignatureImage
-            src={item.signatureUrl}
-            alt={`${item.name || item.label}签名`}
-            width={sigW}
-            height={sigH}
-            justify={isRow ? 'center' : 'flex-start'}
-          />
-          {/* 第3行：日期 */}
-          <div style={dateStyle}>
-            日期：{item.date ? formatCnDate(item.date) : ''}
-          </div>
-        </div>
+        <SignatureBlockItem
+          key={idx}
+          item={item}
+          sigW={sigW}
+          sigH={sigH}
+          fontSize={fontSize}
+          fontFamily={fontFamily}
+          isRow={isRow}
+          signatureWidth={signatureWidth}
+          padding="0 4px"
+        />
       ))}
     </div>
   );

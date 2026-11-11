@@ -13,7 +13,7 @@ import { toast } from 'sonner';
 import { getClinicRecord } from '@client/src/api/clinic';
 import { getAssessmentsByClinicRecordId } from '@client/src/api';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
-import { getDoctorSignature, hasDoctorSignature } from '@client/src/utils/doctor-signature';
+import { getDoctorSignature, hasDoctorSignature, getSignatureDataUrl, preloadSignatures } from '@client/src/utils/doctor-signature';
 import { buildPrintHtml as buildClinicPrintHtml, preloadSignatureDataUrls } from '@client/src/utils/clinic-print';
 import type { ClinicRecord as SharedClinicRecord } from '@shared/api.interface';
 import { useDoctors } from '@client/src/hooks/useDoctors';
@@ -460,58 +460,9 @@ const ClinicRecordPage = () => {
   // 打印病历：打开独立打印窗口，完全不受原页面 CSS 影响
   const handlePrint = () => {
     if (!record) return;
-
-    const printWin = window.open('', '_blank', 'width=900,height=1200');
-    if (!printWin) {
-      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
-      return;
-    }
-
-    // 打印脚本：等待所有图片 + 字体加载完成后再打印，避免空白/缺图/字体未就绪
-    const printScript = `
-<script>
-(function() {
-  function doPrint() {
-    try { window.focus(); window.print(); } catch(e) {}
-  }
-  function waitForReady() {
-    var imgs = document.images;
-    var imgPromises = [];
-    for (var i = 0; i < imgs.length; i++) {
-      (function(img) {
-        imgPromises.push(new Promise(function(resolve) {
-          if (img.complete && img.naturalWidth > 0) {
-            resolve();
-          } else {
-            img.onload = img.onerror = function() { resolve(); };
-          }
-          setTimeout(function() { resolve(); }, 3000);
-        }));
-      })(imgs[i]);
-    }
-    Promise.all(imgPromises).then(function() {
-      if (document.fonts && document.fonts.ready) {
-        return document.fonts.ready.catch(function() { return; });
-      }
-    }).then(function() {
-      requestAnimationFrame(function() {
-        setTimeout(doPrint, 100);
-      });
-    });
-    setTimeout(function() { doPrint(); }, 5000);
-  }
-  if (document.readyState === 'complete') {
-    waitForReady();
-  } else {
-    window.addEventListener('load', function() { waitForReady(); });
-  }
-})();
-<\/script>`;
-    const htmlWithPrint = buildPrintHtml().replace('</body>', `${printScript}</body>`);
-
-    printWin.document.open();
-    printWin.document.write(htmlWithPrint);
-    printWin.document.close();
+    const html = buildPrintHtml();
+    const { openPrintWindow } = require('@client/src/utils/print-window') as typeof import('@client/src/utils/print-window');
+    openPrintWindow(html, `门诊病历 - ${record.patientName || ''}`);
   };
 
    const handleExportImage = async (): Promise<void> => {
@@ -551,7 +502,7 @@ const ClinicRecordPage = () => {
         offscreen.appendChild(styleEl);
       }
 
-      // 注入内容
+        // 注入内容
       const contentDiv = document.createElement('div');
       contentDiv.innerHTML = bodyContent;
       offscreen.appendChild(contentDiv);
@@ -559,6 +510,30 @@ const ClinicRecordPage = () => {
       document.body.appendChild(offscreen);
 
       try {
+        // 签名图 preload 为 dataURL 并替换 src，避免 html-to-image 跨域/加载失败
+        const sigImgs = offscreen.querySelectorAll<HTMLImageElement>('img[alt$="签名"]');
+        const sigNames: string[] = [];
+        sigImgs.forEach((img: HTMLImageElement) => {
+          const name = img.alt.match(/^(.+?)\s+签名$/)?.[1];
+          if (name) sigNames.push(name);
+        });
+        if (sigNames.length > 0) {
+          await preloadSignatures(sigNames);
+          sigImgs.forEach((img: HTMLImageElement) => {
+            const name = img.alt.match(/^(.+?)\s+签名$/)?.[1];
+            if (name) {
+              const dataUrl = getSignatureDataUrl(name);
+              if (dataUrl) img.src = dataUrl;
+            }
+          });
+        }
+
+        // 所有 img 设 loading=eager 并取消懒加载
+        const allImgs = offscreen.querySelectorAll<HTMLImageElement>('img');
+        allImgs.forEach((img: HTMLImageElement) => {
+          img.loading = 'eager';
+        });
+
         // 等待所有图片加载完成
         const imgs = offscreen.querySelectorAll('img');
         await Promise.all(
