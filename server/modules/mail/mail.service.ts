@@ -1359,4 +1359,160 @@ export class MailService implements OnModuleInit {
       return false;
     }
   }
+
+  async sendDocToRecipient(params: {
+    docType: string;
+    recordId: string;
+    recordNo?: string;
+    recipientEmail: string;
+    patientName?: string;
+    trigger?: 'manual' | 'auto' | 'test';
+    fields: Record<string, string>;
+  }): Promise<EmailSendResult> {
+    const { docType, recordId, recordNo, recipientEmail, patientName, trigger = 'manual', fields } = params;
+
+    const tpl = await this.getTemplateByDocType(docType);
+    if (!tpl) {
+      return { success: false, error: `未找到 ${docType} 对应的邮件模板` };
+    }
+
+    let pngBuffer: Buffer | null = null;
+    let documentImageUrl = '';
+    let documentDownloadUrl = '';
+    if (this.IMAGE_SUPPORTED_DOC_TYPES.includes(docType as typeof this.IMAGE_SUPPORTED_DOC_TYPES[number])) {
+      try {
+        pngBuffer = await this.generateDocumentImage({
+          docType,
+          recordNo: recordNo || '',
+          patientName: patientName || fields.patientName || '患者',
+          patientGender: fields.gender || fields.patientGender || '—',
+          patientAge: fields.age || fields.patientAge || '—',
+          department:
+            fields.department ||
+            fields.appointmentDepartment ||
+            fields.examDepartment ||
+            '—',
+          doctorName:
+            fields.doctorName ||
+            fields.prescribingDoctorName ||
+            fields.requestingDoctor ||
+            '—',
+          date:
+            fields.visitDate ||
+            fields.requestTime ||
+            fields.outpatientDate ||
+            fields.dischargeDate ||
+            '',
+          diagnosis:
+            fields.preliminaryDiagnosis ||
+            fields.dischargeDiagnosis ||
+            fields.diagnosis ||
+            '',
+          visitDate:
+            fields.visitDate || fields.outpatientDate || '',
+          address: fields.address || '',
+          phone: fields.phone || '',
+          stampEnabled: false,
+        });
+      } catch (err) {
+        this.logger.warn(
+          `文书图片生成跳过: ${docType} / ${recordNo}`,
+          err instanceof Error ? err.message : String(err),
+        );
+      }
+
+      if (pngBuffer) {
+        try {
+          const docName = this.DOC_NAME_MAP[docType] || '文书';
+          const fileName = `${docName}-${recordNo || 'record'}.png`;
+          const uploadResult = await this.fileService.upload(pngBuffer, {
+            fileName,
+            contentType: 'image/png',
+          });
+          const downloadUrl =
+            (uploadResult as { downloadURL?: string; downloadUrl?: string })
+              .downloadURL ||
+            (uploadResult as { downloadURL?: string; downloadUrl?: string })
+              .downloadUrl ||
+            '';
+          if (downloadUrl) {
+            documentImageUrl = downloadUrl;
+            documentDownloadUrl = downloadUrl;
+          }
+        } catch (err) {
+          this.logger.warn(
+            `文书图片上传失败: ${docType} / ${recordNo}`,
+            err instanceof Error ? err.message : String(err),
+          );
+        }
+      }
+    }
+
+    const sendTime = this.formatDateTime(new Date());
+    const loginUrl = buildLoginUrl();
+    const viewUrl = recordId ? buildViewUrl(recordId) : '';
+    const renderData: Record<string, string> = {
+      patientName: patientName || '患者',
+      docName: tpl.docName || '',
+      viewUrl,
+      loginUrl,
+      department: fields.department || fields.appointmentDepartment || fields.examDepartment || '',
+      visitDate: fields.visitDate || fields.requestTime || fields.outpatientDate || '',
+      documentImageUrl,
+      documentDownloadUrl,
+      sendTime,
+      ...fields,
+      inpatientNo: fields.inpatientNo || '—',
+    };
+
+    const subject = this.renderTemplate(tpl.subject, renderData);
+    const html = this.renderTemplate(tpl.bodyHtml, renderData);
+
+    const attachments: Array<{
+      filename: string;
+      path?: string;
+      content?: Buffer;
+      contentType?: string;
+    }> = [];
+    if (pngBuffer && documentImageUrl) {
+      const docName = this.DOC_NAME_MAP[docType] || tpl.docName || '文书';
+      attachments.push({
+        filename: `${docName}-${recordNo || 'record'}.png`,
+        content: pngBuffer,
+        contentType: 'image/png',
+      });
+    } else if (documentImageUrl && !pngBuffer) {
+      attachments.push({
+        filename: `${tpl.docName || '文书'}.png`,
+        path: documentImageUrl,
+        contentType: 'image/png',
+      });
+    }
+
+    const logId = await this.createLog({
+      recipientEmail,
+      patientName,
+      documentType: docType,
+      recordId,
+      recordNo,
+      subject,
+      trigger,
+      templateId: tpl.id,
+    });
+
+    const result = await this.sendTemplateEmail({
+      to: recipientEmail,
+      subject,
+      templateHtml: html,
+      attachments: attachments.length ? attachments : undefined,
+    });
+
+    if (result.success && result.messageId) {
+      await this.markSuccess(logId, result.messageId);
+    } else {
+      await this.markFailed(logId, result.error || '发送失败');
+    }
+
+    return result;
+  }
 }
