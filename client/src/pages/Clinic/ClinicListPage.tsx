@@ -516,9 +516,8 @@ const ClinicListPage = () => {
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       toast.success('Word 文档已导出');
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : String(err);
       logger.error('导出Word失败', err);
-      toast.error(`导出Word失败：${msg}`);
+      toast.error('导出失败，请稍后重试');
     }
   };
 
