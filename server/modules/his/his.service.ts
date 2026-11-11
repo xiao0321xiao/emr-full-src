@@ -5092,6 +5092,7 @@ export class HisService implements OnModuleInit {
   async sendHospitalCertificateToPatient(
     id: string,
     recipientEmail: string,
+    imageBase64?: string,
   ): Promise<{ success: boolean; error?: string }> {
     const cert = await this.getHospitalCertificate(id);
     if (!cert) {
@@ -5105,6 +5106,7 @@ export class HisService implements OnModuleInit {
       recipientEmail,
       patientName: cert.patientName,
       trigger: 'manual',
+      imageBase64,
       fields: {
         patientName: cert.patientName,
         appointmentDepartment: cert.appointmentDepartment || '',

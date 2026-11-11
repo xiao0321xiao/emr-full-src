@@ -13,8 +13,8 @@ export function getDoctorSignature(doctorName: string, _doctorId?: string): stri
   const name = doctorName?.trim();
   if (!name) return '';
 
-  if (name === '乐可') return SIGNATURE_MAP[name] ?? lekeRealSig;
-  if (name === '乐平' || name === '乐坪') return SIGNATURE_MAP[name] ?? lepingRealSig;
+  if (name === '乐可') return lekeRealSig;
+  if (name === '乐平' || name === '乐坪') return lepingRealSig;
 
   const fallbackToLeke = ['乐铜', '乐理', '乐漂'];
   if (fallbackToLeke.includes(name)) {

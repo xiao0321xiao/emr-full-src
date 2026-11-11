@@ -729,7 +729,7 @@ export function buildPrintHtml(
               <span class="sig-name">${name}</span>
               ${showSig
                 ? `<span class="sig-image-box">
-                     <img src="${sigAbsUrl}" class="signature-img" alt="${name} 签名" onerror="this.style.display='none';var t=document.createElement('span');t.className='sig-name-fallback';t.textContent='${name}';t.style.fontSize='10.5pt';t.style.color='#1a202c';t.style.fontWeight='600';t.style.height='42px';t.style.lineHeight='42px';t.style.display='inline-block';this.parentNode.appendChild(t);"/>
+                     <img src="${sigAbsUrl}" class="signature-img" alt="${name} 签名" onerror="this.style.display='none';"/>
                    </span>`
                 : `<span class="signature-blank"></span>`
               }
@@ -761,10 +761,10 @@ export function buildPrintHtml(
   <style>
       @page {
          size: A4 portrait;
-         margin: 20mm;
+         margin: 0;
        }
        @page :first {
-         margin: 20mm;
+         margin: 0;
        }
      * {
        box-sizing: border-box;
@@ -787,7 +787,7 @@ export function buildPrintHtml(
        font-family: "SimSun", "宋体", "PingFang SC", "Microsoft YaHei", sans-serif;
        font-size: 10.5pt;
        line-height: 1.6;
-       color: #1a202c;
+       color: #000;
        -webkit-print-color-adjust: exact;
        print-color-adjust: exact;
        background: #fff;
@@ -839,7 +839,7 @@ export function buildPrintHtml(
     .hospital-name {
       font-size: 24pt;
       font-weight: bold;
-      color: #1a202c;
+      color: #000;
       line-height: 1.2;
       margin: 0;
       display: flex;
@@ -850,7 +850,7 @@ export function buildPrintHtml(
     }
     .hospital-en {
       font-size: 11pt;
-      color: #4a5568;
+      color: #000;
       font-family: Georgia, serif;
       margin-top: 4px;
       line-height: 1.2;
@@ -864,7 +864,7 @@ export function buildPrintHtml(
       font-size: 18pt;
       font-weight: bold;
       letter-spacing: 0.3em;
-      color: #1a202c;
+      color: #000;
       margin-top: 8px;
     }
     .patient-row {
@@ -905,7 +905,7 @@ export function buildPrintHtml(
      }
      .section-label {
        font-weight: normal;
-       color: #1a202c;
+       color: #000;
        display: inline-block;
        margin-bottom: 2px;
      }
@@ -924,7 +924,7 @@ export function buildPrintHtml(
      }
     .section-body {
       font-size: 10.5pt;
-      color: #1a202c;
+      color: #000;
       line-height: 1.35;
     }
     .indent-text {
@@ -974,7 +974,7 @@ export function buildPrintHtml(
     }
     .rx-remark {
       padding-left: 2em;
-      color: #4a5568;
+      color: #000;
       font-size: 10.5pt;
     }
     .neuro-list {
@@ -985,7 +985,7 @@ export function buildPrintHtml(
     }
     .neuro-notes {
       padding-left: 2em;
-      color: #4a5568;
+      color: #000;
       font-size: 10.5pt;
     }
     .total-notes {
@@ -1032,7 +1032,7 @@ export function buildPrintHtml(
          }
         .sig-label {
           font-size: 10.5pt;
-           color: #1a202c;
+           color: #000;
           text-align: right;
           height: 42px;
           line-height: 42px;
@@ -1041,7 +1041,7 @@ export function buildPrintHtml(
         }
         .sig-name {
           font-size: 10.5pt;
-          color: #1a202c;
+          color: #000;
           font-weight: 600;
           text-align: left;
           height: 42px;
@@ -1110,7 +1110,7 @@ export function buildPrintHtml(
        }
        .psych-result-item {
           padding: 1px 0;
-          color: #1a202c;
+          color: #000;
         }
     p {
       orphans: 2;
@@ -1145,7 +1145,7 @@ export function buildPrintHtml(
      }
     .treatment-qr-text {
       font-size: 9pt;
-      color: #4a5568;
+      color: #000;
       margin-top: 2px;
     }
     .clinic-preview-scope * {

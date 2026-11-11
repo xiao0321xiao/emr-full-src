@@ -23,6 +23,7 @@ import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
 import { toast } from 'sonner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
+import html2canvas from 'html2canvas';
 import { Input } from '@client/src/components/ui/input';
 import { Button } from '@client/src/components/ui/button';
 import {
@@ -1607,23 +1608,48 @@ export default function ClinicRecordsPage() {
         setEmailDialogOpen(true);
       }
     } catch (err) {
-      logger.error('查询患者邮箱失败', err);
-      toast.error('查询患者邮箱失败');
+      logger.error('发送住院证失败', err);
+      // sendCertByEmail 内部已针对截图失败弹出 toast，此处兜底
+      if (!(err instanceof Error && err.message === '未找到住院证纸张 DOM')) {
+        toast.error('发送失败，请重试');
+      }
     } finally {
       setSendingCert(false);
     }
   };
 
   const sendCertByEmail = async (certId: string, email: string): Promise<void> => {
-    // TODO: 后端接口待实现，先按约定路径调用
-    // 接口：POST /api/his/email/hospital-certificates/:id/send-to-patient
+    // 先截取住院证纸张 DOM 为图片
+    const paperEl = document.querySelector(
+      '[data-no-export-padding]',
+    ) as HTMLElement | null;
+    if (!paperEl) {
+      toast.error('文书图片生成失败');
+      throw new Error('未找到住院证纸张 DOM');
+    }
+
+    let imageBase64: string;
+    try {
+      const canvas = await html2canvas(paperEl, {
+        scale: 2,
+        backgroundColor: '#fff',
+        useCORS: true,
+        logging: false,
+      });
+      imageBase64 = canvas.toDataURL('image/png');
+    } catch (err) {
+      logger.error('住院证截图失败', err);
+      toast.error('文书图片生成失败');
+      throw err;
+    }
+
     const token = localStorage.getItem('his_token');
     const headers: Record<string, string> = token
       ? { 'x-his-token': token }
       : {};
     await axiosForBackend.post(
       `/api/his/email/hospital-certificates/${certId}/send-to-patient`,
-      { email },
+      { email, imageBase64 },
       { headers },
     );
   };
@@ -2263,7 +2289,7 @@ export default function ClinicRecordsPage() {
             )}
           </DialogHeader>
 
-          <div className={`flex-1 clinic-preview-scope ${editing ? '-mx-6 px-6 overflow-y-auto no-scrollbar' : 'p-6 min-h-0 overflow-y-auto overflow-x-hidden no-scrollbar'}`} style={!editing ? { backgroundColor: '#f1f5f9', paddingBottom: '96px' } : undefined}>
+          <div className={`flex-1 clinic-preview-scope ${editing ? '-mx-6 px-6 overflow-y-auto no-scrollbar' : ''}`} style={!editing ? { display: 'flex', justifyContent: 'center', alignItems: 'flex-start', padding: '24px 16px 96px', overflowX: 'hidden', overflowY: 'auto', backgroundColor: '#f1f5f9' } : undefined}>
             {detailLoading ? (
               <div className="flex items-center justify-center py-20 text-slate-400">
                 <Loader2 className="w-6 h-6 animate-spin mr-2" />
@@ -2277,7 +2303,7 @@ export default function ClinicRecordsPage() {
             ) : (
               <div className={editing ? 'space-y-5 pb-4' : 'a4-clinic-detail-paper'} style={!editing ? {
                 width: '794px',
-                maxWidth: '100%',
+                flex: '0 0 794px',
                 minHeight: '1123px',
                 padding: '20mm',
                 margin: '0 auto',

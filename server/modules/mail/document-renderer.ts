@@ -181,7 +181,7 @@ export function buildDocumentHtml(params: GenerateDocumentImageParams): string {
     font-family: "SimSun", "宋体", "PingFang SC", "Microsoft YaHei", sans-serif;
     font-size: 14px;
     line-height: 1.6;
-    color: #1a202c;
+    color: #000;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
@@ -231,7 +231,7 @@ export function buildDocumentHtml(params: GenerateDocumentImageParams): string {
   .hospital-name {
     font-size: 26px;
     font-weight: bold;
-    color: #1a202c;
+    color: #000;
     line-height: 1.2;
     display: flex;
     justify-content: space-between;
@@ -246,7 +246,7 @@ export function buildDocumentHtml(params: GenerateDocumentImageParams): string {
   }
   .hospital-en {
     font-size: 12px;
-    color: #4a5568;
+    color: #000;
     font-family: Georgia, 'Times New Roman', serif;
     margin-top: 4px;
     line-height: 1.2;
@@ -268,7 +268,7 @@ export function buildDocumentHtml(params: GenerateDocumentImageParams): string {
     font-size: 26px;
     font-weight: bold;
     letter-spacing: 0.3em;
-    color: #1a202c;
+    color: #000;
     margin-top: 12px;
     margin-bottom: 4px;
     font-family: "SimHei", "黑体", "STHeiti", sans-serif;
@@ -276,7 +276,7 @@ export function buildDocumentHtml(params: GenerateDocumentImageParams): string {
   .record-no-top {
     text-align: right;
     font-size: 12px;
-    color: #718096;
+    color: #000;
     margin-bottom: 8px;
   }
 
@@ -307,14 +307,14 @@ export function buildDocumentHtml(params: GenerateDocumentImageParams): string {
   }
   .info-label {
     background: #f7fafc;
-    color: #4a5568;
+    color: #000;
     width: 100px;
     text-align: right;
     font-weight: 500;
   }
   .info-value {
     background: #fff;
-    color: #1a202c;
+    color: #000;
   }
 
   /* ===== 正文占位 ===== */
@@ -323,7 +323,7 @@ export function buildDocumentHtml(params: GenerateDocumentImageParams): string {
     margin-bottom: 60px;
     font-size: 14px;
     line-height: 1.8;
-    color: #2d3748;
+    color: #000;
     min-height: 300px;
   }
   .doc-body .placeholder-line {
@@ -346,7 +346,7 @@ export function buildDocumentHtml(params: GenerateDocumentImageParams): string {
   }
   .signature-block .sig-label {
     font-size: 14px;
-    color: #4a5568;
+    color: #000;
     margin-bottom: 4px;
   }
   .doc-signature-img {
@@ -360,11 +360,11 @@ export function buildDocumentHtml(params: GenerateDocumentImageParams): string {
   .doc-signature-text {
     font-size: 20px;
     font-family: "STKaiti", "KaiTi", "楷体", serif;
-    color: #1a202c;
+    color: #000;
   }
   .signature-block .sig-date {
     font-size: 14px;
-    color: #4a5568;
+    color: #000;
     margin-top: 6px;
   }
 
@@ -380,7 +380,7 @@ export function buildDocumentHtml(params: GenerateDocumentImageParams): string {
     display: flex;
     align-items: center;
     justify-content: center;
-    color: #c53030;
+    color: #000;
     font-size: 16px;
     font-weight: bold;
     font-family: "SimHei", "黑体", sans-serif;
@@ -400,11 +400,11 @@ export function buildDocumentHtml(params: GenerateDocumentImageParams): string {
   }
   .doc-footer .footer-hospital {
     font-size: 13px;
-    color: #4a5568;
+    color: #000;
   }
   .doc-footer .footer-note {
     font-size: 11px;
-    color: #a0aec0;
+    color: #000;
     margin-top: 4px;
   }
 </style>
