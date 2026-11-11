@@ -2599,6 +2599,14 @@ export interface EmailSendResult {
   error?: string;
 }
 
+export interface SmtpConfigStatus {
+  configured: boolean;
+  host?: string;
+  port?: number;
+  user?: string;
+  secure?: boolean;
+}
+
 // --- 发送记录 ---
 
 export const EMAIL_LOG_STATUSES = ['pending', 'sent', 'failed'] as const;

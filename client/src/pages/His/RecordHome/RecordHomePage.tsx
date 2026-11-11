@@ -376,10 +376,11 @@ export default function RecordHomePage() {
   @page { size: A4 portrait; margin: 15mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
   .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; margin-bottom: 20px; border-bottom: 2px solid #334155; }
-  .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
-  .print-logo { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
-  .print-hospital-name { font-size: 26px; font-weight: bold; color: #1a365d; line-height: 1.2; }
-  .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.22em; margin-top: 2px; font-family: Georgia, serif; }
+  .print-logo-wrap { display: flex; align-items: center; gap: 10px; }
+  .print-logo { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
+  .print-hospital-text { display: flex; flex-direction: column; justify-content: center; }
+  .print-hospital-name { font-size: 26px; font-weight: bold; color: #1a365d; line-height: 1.2; display: inline-block; letter-spacing: 0; }
+  .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.08em; margin-top: 2px; font-family: Georgia, serif; white-space: nowrap; display: inline-block; }
   .print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
   .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 10px 0 24px 0; letter-spacing: 0.2em; }
   .print-section-title { font-size: 15px; font-weight: bold; color: #1e293b; margin: 16px 0 10px 0; padding-left: 8px; border-left: 3px solid #2563eb; }
@@ -408,7 +409,7 @@ export default function RecordHomePage() {
   <div class="print-header">
     <div class="print-logo-wrap">
       <img src="${emblemUrl}" class="print-logo" alt="院徽" />
-      <div>
+      <div class="print-hospital-text">
         <div class="print-hospital-name">${hName}</div>
         <div class="print-hospital-en">${hEn}</div>
       </div>
@@ -497,6 +498,86 @@ export default function RecordHomePage() {
       <div class="print-sign-name">${escapeHtml(signatures.chargeNurse || '')}</div>
     </div>
   </div>
+<script>
+(function() {
+  // 中英文院名运行时等宽对齐
+  function alignHospitalName() {
+    var cnEl = document.querySelector('.print-hospital-name');
+    var enEl = document.querySelector('.print-hospital-en');
+    if (!cnEl || !enEl) return;
+
+    // 重置
+    cnEl.style.letterSpacing = '0';
+    enEl.style.letterSpacing = '0.08em';
+
+    var wCn = cnEl.getBoundingClientRect().width;
+    var wEn = enEl.getBoundingClientRect().width;
+
+    // 阶段1：若中文 > 英文，迭代加宽英文字距（英文不压缩，只扩展）
+    if (wCn > wEn) {
+      var enText = (enEl.textContent || '').trim();
+      var enLen = enText.length;
+      if (enLen > 1) {
+        var enLS = 0.08 * parseFloat(getComputedStyle(enEl).fontSize) || 0;
+        var enStep = 1;
+        var maxIter = 50;
+        while (wEn < wCn && maxIter-- > 0) {
+          enLS += enStep;
+          enEl.style.letterSpacing = enLS + 'px';
+          wEn = enEl.getBoundingClientRect().width;
+          if (wEn > wCn + 2 && enStep > 0.1) {
+            enStep = enStep / 5;
+          }
+        }
+      }
+    }
+
+    // 阶段2：迭代调整中文字距，使中文宽 ≈ 英文宽（差值 ≤ 0.3px）
+    wCn = cnEl.getBoundingClientRect().width;
+    wEn = enEl.getBoundingClientRect().width;
+    var cnLS = 0;
+    var step = 2;
+    var iter = 40;
+
+    while (iter-- > 0 && Math.abs(wEn - wCn) > 0.3) {
+      var diff = wEn - wCn;
+      if (Math.abs(diff) < Math.abs(step) * 4) {
+        step = step / 4;
+      }
+      if (diff > 0) {
+        cnLS += step;
+      } else {
+        cnLS = Math.max(0, cnLS - step);
+      }
+      cnEl.style.letterSpacing = cnLS + 'px';
+      wCn = cnEl.getBoundingClientRect().width;
+    }
+  }
+
+  // DOMContentLoaded 时机
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', function() {
+      alignHospitalName();
+      requestAnimationFrame(function() {
+        requestAnimationFrame(alignHospitalName);
+      });
+    });
+  } else {
+    alignHospitalName();
+    requestAnimationFrame(function() {
+      requestAnimationFrame(alignHospitalName);
+    });
+  }
+
+  // fonts.ready 时机
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(function() {
+      alignHospitalName();
+      requestAnimationFrame(alignHospitalName);
+    }).catch(function() {});
+  }
+})();
+<\/script>
 </body></html>
     `;
   };

@@ -37,8 +37,11 @@ import {
   updateEmailTemplate,
   testSendEmailTemplate,
   toggleEmailTemplate,
+  listPatientEmails,
 } from '@client/src/api/email';
-import type { EmailTemplate } from '@shared/api.interface';
+import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
+import type { EmailTemplate, PatientEmailItem } from '@shared/api.interface';
+import type { Patient } from '@client/src/data/patients';
 
 const formatDateTime = (dateStr: string): string => {
   if (!dateStr) return '-';
@@ -76,6 +79,9 @@ export default function EmailTemplatesPage() {
   const [testRecipient, setTestRecipient] = useState('');
   const [testSending, setTestSending] = useState(false);
   const [testResult, setTestResult] = useState<string | null>(null);
+  const [testPatientKey, setTestPatientKey] = useState('');
+  const [patientEmails, setPatientEmails] = useState<PatientEmailItem[]>([]);
+  const [patientEmailsLoading, setPatientEmailsLoading] = useState(false);
 
   const fetchTemplates = useCallback(async () => {
     setLoading(true);
@@ -140,9 +146,36 @@ export default function EmailTemplatesPage() {
 
   const handleTestSend = (tpl: EmailTemplate) => {
     setTestTemplate(tpl);
+    setTestPatientKey('');
     setTestRecipient('');
     setTestResult(null);
     setTestOpen(true);
+    void loadPatientEmails();
+  };
+
+  const loadPatientEmails = async () => {
+    setPatientEmailsLoading(true);
+    try {
+      const data = await listPatientEmails({ page: 1, pageSize: 200 });
+      setPatientEmails(data.items || []);
+    } catch (err: unknown) {
+      logger.error('加载患者邮箱失败', err);
+    } finally {
+      setPatientEmailsLoading(false);
+    }
+  };
+
+  const handleTestPatientChange = (patient: Patient) => {
+    setTestPatientKey(patient.patientNo || patient.id);
+    const match = patientEmails.find(
+      (e: PatientEmailItem) =>
+        e.patientKey === patient.patientNo || e.patientKey === patient.id,
+    );
+    if (match?.email) {
+      setTestRecipient(match.email);
+    } else {
+      setTestRecipient('');
+    }
   };
 
   const handleDoTestSend = async () => {
@@ -404,7 +437,20 @@ export default function EmailTemplatesPage() {
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="test-recipient">收件邮箱</Label>
+              <Label>选择患者（自动填充邮箱）</Label>
+              <PatientSelect
+                value={testPatientKey}
+                onChange={handleTestPatientChange}
+                placeholder="搜索并选择患者"
+              />
+              {testPatientKey && !testRecipient && !patientEmailsLoading && (
+                <p className="text-xs text-amber-600">
+                  该患者未维护邮箱，请先到「患者联系邮箱」页填写。
+                </p>
+              )}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="test-recipient">收件邮箱（可手动修改）</Label>
               <Input
                 id="test-recipient"
                 value={testRecipient}
@@ -412,7 +458,7 @@ export default function EmailTemplatesPage() {
                 placeholder="请输入收件邮箱"
               />
               <p className="text-xs text-slate-500">
-                请填写测试收件邮箱地址，发送前请确认无误。
+                默认取患者维护的邮箱，也可手动输入。
               </p>
             </div>
             {testRecipient.trim() && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(testRecipient.trim()) && (

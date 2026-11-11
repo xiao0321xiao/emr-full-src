@@ -15,9 +15,15 @@ import type {
   EmailRule,
   EmailRuleListResponse,
   UpdateEmailRuleRequest,
+  SmtpConfigStatus,
 } from '@shared/api.interface';
 
 const PREFIX = '/api/his/email';
+
+export async function getSmtpConfigStatus(): Promise<SmtpConfigStatus> {
+  const res = await axiosForBackend.get(`${PREFIX}/config-status`);
+  return res.data;
+}
 
 function getHisHeaders(): Record<string, string> {
   const token = localStorage.getItem('his_token');

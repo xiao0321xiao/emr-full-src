@@ -265,7 +265,7 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
           {/* 医生签字 + 印章区：印章右下角绝对定位，5cm 直径完整显示不裁切 */}
           <div
             style={{
-              marginTop: 30,
+              marginTop: 8,
               position: 'relative',
               minHeight: '55mm',
               overflow: 'visible',
@@ -281,8 +281,9 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
                   gap: '16px',
                   position: 'relative',
                   zIndex: 1,
-                  paddingBottom: 8,
+                  paddingBottom: 2,
                   borderBottom: '3px solid #000',
+                  minWidth: '240px',
                 }}
               >
                 <span

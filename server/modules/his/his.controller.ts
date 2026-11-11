@@ -170,6 +170,7 @@ import type {
   EmailRuleListResponse,
   EmailRule,
   UpdateEmailRuleRequest,
+  SmtpConfigStatus,
 } from '@shared/api.interface';
 import { MailService } from '../mail/mail.service';
 
@@ -3448,6 +3449,12 @@ export class HisController {
   }
 
   // ====================== 邮件模板管理 ======================
+
+  @Get('email/config-status')
+  async getEmailConfigStatus(@Req() req: Request): Promise<SmtpConfigStatus> {
+    await this.validateHisToken(req);
+    return this.mailService.getSmtpConfigStatus();
+  }
 
   @Get('email/templates')
   async listEmailTemplates(
