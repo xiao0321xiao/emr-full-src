@@ -14,6 +14,13 @@
   letter-spacing: 0;
 }
 
+/* 按钮不换行：操作栏按钮文字压缩时保持单行 */
+.btn-nowrap {
+  white-space: nowrap;
+  flex-shrink: 0;
+  min-width: max-content;
+}
+
 /* 隐藏滚动条但仍可滚动（滚轮/触摸板） */
 .no-scrollbar {
   scrollbar-width: none;

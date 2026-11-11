@@ -1107,7 +1107,7 @@ export default function ProgressPage() {
                   <button
                     type="button"
                     onClick={handlePrint}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-slate-300 text-slate-600 text-sm rounded-md hover:bg-white transition-colors"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-slate-300 text-slate-600 text-sm rounded-md hover:bg-white transition-colors whitespace-nowrap flex-shrink-0"
                     aria-label="打印病程记录"
                   >
                     <Printer size={14} />
@@ -1116,7 +1116,7 @@ export default function ProgressPage() {
                   <button
                     type="button"
                     onClick={handleExportImage}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-slate-300 text-slate-600 text-sm rounded-md hover:bg-white transition-colors"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-slate-300 text-slate-600 text-sm rounded-md hover:bg-white transition-colors whitespace-nowrap flex-shrink-0"
                     aria-label="导出病程记录图片"
                   >
                     <ImageIcon size={14} />

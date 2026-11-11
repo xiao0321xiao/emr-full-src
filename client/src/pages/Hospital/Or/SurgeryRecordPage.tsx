@@ -55,6 +55,7 @@ import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentH
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import { INITIAL_ROOMS } from './constants';
+import { openPrintWindow } from '@client/src/utils/print-window';
 
 interface DiagnosisItem {
   key: string;
@@ -617,35 +618,13 @@ export default function SurgeryRecordPage() {
     </div>
   </div>
   </div>
-<script>
-(function() {
-  function doPrint() {
-    try { window.focus(); window.print(); } catch(e) {}
-  }
-  if (document.readyState === 'complete') {
-    setTimeout(doPrint, 150);
-  } else {
-    window.addEventListener('load', function() { setTimeout(doPrint, 150); });
-  }
-})();
-<\/script>
 </body></html>
 `;
   };
 
   const handlePrint = (r: SurgeryRecord) => {
-    toast.info('正在准备打印...');
-    const printWin = window.open('', '_blank', 'width=900,height=1200');
-    if (!printWin) {
-      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
-      return;
-    }
-
-    const htmlContent = buildPrintHtml(r);
-
-    printWin.document.open();
-    printWin.document.write(htmlContent);
-    printWin.document.close();
+    const html = buildPrintHtml(r);
+    openPrintWindow(html, `手术记录 - ${r.patient || ''}`);
   };
 
   const handleExportImage = async () => {

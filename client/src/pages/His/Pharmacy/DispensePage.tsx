@@ -1241,15 +1241,15 @@ export default function DispensePage() {
               </div>
             )}
           </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setPrintDialogOpen(false)}>
+          <DialogFooter className="flex-nowrap overflow-x-auto no-scrollbar">
+            <Button variant="outline" onClick={() => setPrintDialogOpen(false)} className="btn-nowrap">
               关闭
             </Button>
-            <Button variant="outline" onClick={handleExportPrintImage}>
+            <Button variant="outline" onClick={handleExportPrintImage} className="btn-nowrap">
               <ImageIcon size={16} className="mr-1.5" />
               导出图片
             </Button>
-            <Button onClick={handlePrintForm} className="bg-blue-600 hover:bg-blue-700">
+            <Button onClick={handlePrintForm} className="bg-blue-600 hover:bg-blue-700 btn-nowrap">
               <Printer size={16} className="mr-1.5" />
               打印
             </Button>

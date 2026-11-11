@@ -1,0 +1,95 @@
+export function openPrintWindow(html: string, title: string): void {
+  const w = window.open('', '_blank', 'width=900,height=1200');
+  if (!w) {
+    import('sonner').then(({ toast }) => {
+      toast.error('浏览器拦截了打印弹窗，请允许弹窗后重试');
+    });
+    return;
+  }
+
+  const toolbar = `
+    <div style="
+      position: sticky;
+      top: 0;
+      z-index: 9999;
+      background: #f1f5f9;
+      padding: 8px 16px;
+      border-bottom: 1px solid #cbd5e1;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    ">
+      <button type="button" onclick="window.print()" style="
+        padding: 6px 16px;
+        background: #2b6cb0;
+        color: #fff;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 14px;
+      ">打印</button>
+      <button type="button" onclick="window.close()" style="
+        padding: 6px 16px;
+        background: #fff;
+        color: #4a5568;
+        border: 1px solid #cbd5e1;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 14px;
+      ">关闭</button>
+      <span style="color: #718096; font-size: 12px;">
+        若未自动弹出打印对话框，请点击上方『打印』按钮
+      </span>
+    </div>
+  `;
+
+  const autoPrintScript = `
+    <script>
+    (function() {
+      function doPrint() {
+        try { window.focus(); window.print(); } catch(e) {}
+      }
+      function waitForResources() {
+        var fontsReady = (document.fonts && document.fonts.ready)
+          ? document.fonts.ready
+          : Promise.resolve();
+        var imgs = Array.prototype.slice.call(document.images);
+        var imgPromises = imgs.map(function(img) {
+          if (img.complete && img.naturalWidth > 0) {
+            return Promise.resolve();
+          }
+          return new Promise(function(resolve) {
+            img.onload = resolve;
+            img.onerror = resolve;
+          });
+        });
+        Promise.all([fontsReady].concat(imgPromises)).then(function() {
+          setTimeout(doPrint, 300);
+        }).catch(function() {
+          setTimeout(doPrint, 300);
+        });
+      }
+      if (document.readyState === 'complete') {
+        waitForResources();
+      } else {
+        window.addEventListener('load', waitForResources);
+      }
+    })();
+    <` + '/script>';
+
+  const bodyMatch = html.match(/<body[^>]*>([\s\S]*)<\/body>/i);
+  let bodyContent: string;
+  if (bodyMatch) {
+    bodyContent = bodyMatch[1];
+  } else {
+    bodyContent = html.replace(/<\/body>\s*<\/html>\s*$/i, '');
+  }
+
+  const finalHtml =
+    `<!DOCTYPE html><html><head><meta charSet="UTF-8" /><title>${title}</title></head><body>${toolbar}${bodyContent}${autoPrintScript}</body></html>`;
+
+  w.document.open();
+  w.document.write(finalHtml);
+  w.document.close();
+}

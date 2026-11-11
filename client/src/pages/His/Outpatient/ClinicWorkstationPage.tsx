@@ -126,6 +126,7 @@ import { Image } from '@client/src/components/ui/image';
 import { showConfirm } from '@lark-apaas/client-toolkit';
 import { numberToChinese } from '@client/src/utils/ward-name';
 import { formatAge } from '@shared/utils/age';
+import { openPrintWindow } from '@client/src/utils/print-window';
 
 interface Patient {
   id: string;
@@ -1848,16 +1849,8 @@ export default function ClinicWorkstationPage() {
   const handlePrintRecord = () => {
     if (!selectedPatient) return;
 
-    const printWin = window.open('', '_blank', 'width=900,height=1200');
-    if (!printWin) {
-      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
-      return;
-    }
-
     const printHtml = buildPrintHtml();
-    printWin.document.open();
-    printWin.document.write(printHtml);
-    printWin.document.close();
+    openPrintWindow(printHtml, '门诊病历');
   };
 
   // ========== 导出空白模板 ==========
@@ -2282,18 +2275,6 @@ export default function ClinicWorkstationPage() {
   ${treatmentHtml}
   ${prescriptionHtml}
   ${signaturesHtml}
-<script>
-(function() {
-  function doPrint() {
-    try { window.focus(); window.print(); } catch(e) {}
-  }
-  if (document.readyState === 'complete') {
-    setTimeout(doPrint, 150);
-  } else {
-    window.addEventListener('load', function() { setTimeout(doPrint, 150); });
-  }
-})();
-<\/script>
 </body>
 </html>
     `;
@@ -3843,7 +3824,7 @@ export default function ClinicWorkstationPage() {
           {/* 科室分类标签 */}
           <div className="px-6 pt-4 border-b border-slate-100">
             <Tabs value={auxCheckTab} onValueChange={setAuxCheckTab} className="w-full">
-              <TabsList className="flex flex-wrap h-auto gap-1 bg-transparent p-0">
+              <TabsList className="flex flex-nowrap h-auto gap-1 bg-transparent p-0 overflow-x-auto no-scrollbar">
                 {[...EXAM_CATEGORIES, '自定义'].map((cat) => (
                   <TabsTrigger
                     key={cat}
@@ -4158,7 +4139,7 @@ export default function ClinicWorkstationPage() {
                 variant="outline"
                 size="sm"
                 onClick={handlePrintRecord}
-                className="print:hidden"
+                className="print:hidden btn-nowrap"
                 aria-label="打印门诊病历"
               >
                 <Printer size={14} className="mr-1.5" />
@@ -4169,7 +4150,7 @@ export default function ClinicWorkstationPage() {
                 size="sm"
                 onClick={handleExportTemplate}
                 disabled={exporting}
-                className="print:hidden"
+                className="print:hidden btn-nowrap"
                 aria-label="导出空白模板"
               >
                 <FileText size={14} className="mr-1.5" />
@@ -6099,19 +6080,19 @@ export default function ClinicWorkstationPage() {
            </div>
 
            {/* ===== 底部操作按钮 ===== */}
-           <DialogFooter className="gap-2 print:hidden">
-            <Button variant="outline" onClick={() => setConsultOpen(false)}>
+           <DialogFooter className="gap-2 print:hidden flex-nowrap overflow-x-auto no-scrollbar">
+            <Button variant="outline" onClick={() => setConsultOpen(false)} className="btn-nowrap">
               取消
             </Button>
             <Button
               variant="secondary"
               onClick={handleConsultSaveDraft}
-              className="bg-slate-100 hover:bg-slate-200 text-slate-700"
+              className="bg-slate-100 hover:bg-slate-200 text-slate-700 btn-nowrap"
             >
               <Save size={14} className="mr-1.5" />
               暂存
             </Button>
-            <Button onClick={handleConsultComplete} className="bg-blue-600 hover:bg-blue-700">
+            <Button onClick={handleConsultComplete} className="bg-blue-600 hover:bg-blue-700 btn-nowrap">
               <CheckCircle2 size={14} className="mr-1.5" />
               完成接诊
             </Button>

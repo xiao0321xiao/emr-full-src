@@ -85,6 +85,7 @@ import type {
   HisSurgeryType,
 } from '@shared/api.interface';
 import { INITIAL_ROOMS } from './constants';
+import { openPrintWindow } from '@client/src/utils/print-window';
 
 type SurgeryTab = 'mine' | 'pending_approval' | 'scheduled' | 'all';
 
@@ -1032,148 +1033,13 @@ export default function SurgeryRequestPage() {
 
     <div style="border-bottom: 2px solid #000; margin-top: 40px;"></div>
   </div>
-${autoPrint ? `<script>
-(function() {
-  function doPrint() {
-    try { window.focus(); window.print(); } catch(e) {}
-  }
-  if (document.readyState === 'complete') {
-    setTimeout(doPrint, 150);
-  } else {
-    window.addEventListener('load', function() { setTimeout(doPrint, 150); });
-  }
-})();
-<\/script>` : ''}
 </body></html>
 `;
   };
 
   const handlePrint = (r: HisSurgeryRequest) => {
-    const genderText = r.patientGender === 'male' ? '男' : r.patientGender === 'female' ? '女' : '';
-    const printData: React.ComponentProps<typeof SurgeryRequestPrintNamed>['data'] = {
-      id: r.id,
-      patient: r.patientName,
-      gender: genderText,
-      age: r.patientAge || '',
-      dept: r.department || '',
-      bedNo: r.bedNo || '',
-      patientNo: r.inpatientId || '',
-      surgeries: [r.surgeryName || ''],
-      surgerySite: r.surgerySite || '',
-      surgeryPosition: r.surgeryPosition || '',
-      incisionType: r.incisionType || '',
-      needIcu: r.needIcu || '',
-      bloodPreparation: r.bloodPreparation || '',
-      bloodAmount: r.bloodAmount || '',
-      skinTest: r.skinTest || '',
-      level: SURGERY_LEVELS.find((l) => l.value === r.surgeryLevel)?.label || '',
-      date: r.scheduledDate || '',
-      doctor: r.surgeonName || '',
-      firstAssistant: r.assistantName || '',
-      anesthesiologist: r.anesthesiologistName || '',
-      operatingRoom: r.operatingRoom || '',
-      urgency: SURGERY_TYPES.find((t) => t.value === r.surgeryType)?.label || '择期',
-      anesthesiaType: r.anesthesiaType || '',
-      diagnosis: r.diagnosis
-        ? [{ key: 'd1', name: r.diagnosis, code: '' }]
-        : [],
-      surgeryIndication: r.indication || '',
-      surgeryPurpose: r.surgeryPurpose || '',
-      createdAt: r.createdAt,
-      directorSignName: r.deptApprover || '',
-      anesthesiologistSignName: r.anesthesiaApprover || '',
-      anesDate: r.anesthesiaApprovedAt || '',
-    };
-
-    try {
-      const htmlContent = ReactDOMServer.renderToString(
-        <SurgeryRequestPrintNamed data={printData} embedded />,
-      );
-
-      const iframe = document.createElement('iframe');
-      iframe.style.position = 'fixed';
-      iframe.style.left = '-9999px';
-      iframe.style.top = '0';
-      iframe.style.width = '794px';
-      iframe.style.height = '1123px';
-      iframe.style.border = '0';
-      iframe.style.visibility = 'hidden';
-      iframe.style.pointerEvents = 'none';
-      iframe.style.zIndex = '-1';
-      document.body.appendChild(iframe);
-
-      const fullHtml = `<!DOCTYPE html>
-<html>
-<head>
-<meta charset="utf-8">
-<title>手术申请单 - ${r.patientName || ''}</title>
-<style>
-  @page { size: A4; margin: 0; }
-  * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  body { margin: 0; padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .no-break-inside { page-break-inside: avoid; break-inside: avoid; }
-  .print-table { border: 1px solid #000; }
-  .print-table th, .print-table td { border: 1px solid #000; }
-</style>
-</head>
-<body>
-${htmlContent}
-</body>
-</html>`;
-
-      const cleanup = () => {
-        setTimeout(() => {
-          if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
-        }, 2000);
-      };
-
-      iframe.onload = () => {
-        try {
-          const iframeWin = iframe.contentWindow;
-          if (!iframeWin) throw new Error('iframe window unavailable');
-          // 等字体与图片加载完成
-          const tryPrint = () => {
-            try {
-              iframeWin.focus();
-              iframeWin.print();
-              cleanup();
-            } catch (printErr) {
-              logger.error('iframe 打印失败', printErr);
-              fallbackWindowOpen(r);
-              cleanup();
-            }
-          };
-          if (iframeWin.document.readyState === 'complete') {
-            setTimeout(tryPrint, 300);
-          } else {
-            iframeWin.addEventListener('load', () => setTimeout(tryPrint, 300));
-          }
-        } catch (e) {
-          logger.error('iframe 打印初始化失败', e);
-          fallbackWindowOpen(r);
-          cleanup();
-        }
-      };
-
-      iframe.srcdoc = fullHtml;
-    } catch (e) {
-      logger.error('打印渲染失败，降级到新窗口', e);
-      fallbackWindowOpen(r);
-    }
-  };
-
-  const fallbackWindowOpen = (r: HisSurgeryRequest) => {
-    const printWin = window.open('', '_blank');
-    if (!printWin) {
-      import('sonner').then(({ toast }) => {
-        toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
-      });
-      return;
-    }
-    const htmlContent = buildPrintHtml(r);
-    printWin.document.open();
-    printWin.document.write(htmlContent);
-    printWin.document.close();
+    const html = buildPrintHtml(r, false);
+    openPrintWindow(html, `手术申请单 - ${r.patientName || ''}`);
   };
 
   const handleExportImage = async () => {
@@ -2363,13 +2229,13 @@ ${htmlContent}
                 <Edit3 className="w-4 h-4 mr-1" /> 重新编辑
               </Button>
             )}
-            <Button variant="outline" onClick={handleExportTemplate}>
+            <Button variant="outline" onClick={handleExportTemplate} className="btn-nowrap">
               <FileText className="w-4 h-4 mr-1" /> 导出模板
             </Button>
-            <Button variant="outline" onClick={handleExportImage}>
+            <Button variant="outline" onClick={handleExportImage} className="btn-nowrap">
               <ImageIcon className="w-4 h-4 mr-1" /> 导出图片
             </Button>
-            <Button onClick={() => selectedRecord && handlePrint(selectedRecord)}>
+            <Button onClick={() => selectedRecord && handlePrint(selectedRecord)} className="btn-nowrap">
               <Printer className="w-4 h-4 mr-1" /> 打印
             </Button>
           </>
