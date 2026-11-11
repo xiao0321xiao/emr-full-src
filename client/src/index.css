@@ -707,7 +707,7 @@ textarea {
     background: transparent !important;
     box-shadow: none !important;
     outline: none !important;
-    color: #1a202c !important;
+    color: #000 !important;
     padding: 6px 8px !important;
     font-size: 10.5pt !important;
     line-height: 1.5 !important;
@@ -728,7 +728,7 @@ textarea {
   #print-content .print-table th.label-cell {
     white-space: nowrap !important;
     font-weight: normal !important;
-    color: #1a202c !important;
+    color: #000 !important;
     text-align: right;
     vertical-align: middle;
     padding-right: 4px;

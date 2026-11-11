@@ -213,26 +213,7 @@ const SignatureBlockItem: React.FC<{
   padding: string;
 }> = ({ item, sigW, sigH, fontSize, fontFamily, isRow, signatureWidth, padding }) => {
   const blockRef = useRef<HTMLDivElement>(null);
-  const [dateFontSize, setDateFontSize] = useState<number>(isRow ? 11.5 : fontSize);
-
-  useEffect(() => {
-    if (!isRow) return;
-    const el = blockRef.current;
-    if (!el) return;
-    const updateSize = (): void => {
-      const w = el.clientWidth;
-      if (w < 720) {
-        setDateFontSize(10.5);
-      } else {
-        setDateFontSize(11.5);
-      }
-    };
-    updateSize();
-    if (typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(() => { updateSize(); });
-    ro.observe(el);
-    return () => { ro.disconnect(); };
-  }, [isRow]);
+  const dateFontSize = isRow ? 10.5 : fontSize;
 
   const blockStyle: React.CSSProperties = isRow
     ? {
@@ -318,7 +299,7 @@ const SignatureBlockItem: React.FC<{
 export const SignatureBlockV2: React.FC<SignatureBlockV2Props> = ({
   items,
   marginTop = 40,
-  gap = 14,
+  gap = 12,
   signatureWidth = 160,
   signatureHeight = 48,
   fontSize = 13,
@@ -329,7 +310,7 @@ export const SignatureBlockV2: React.FC<SignatureBlockV2Props> = ({
   const isRow = direction === 'row';
   const sigW = signatureWidth;
   const sigH = isRow ? 40 : signatureHeight;
-  const containerGap = isRow ? 14 : gap;
+  const containerGap = isRow ? 12 : gap;
   const containerStyle: React.CSSProperties = isRow
     ? {
         marginTop,
@@ -359,7 +340,7 @@ export const SignatureBlockV2: React.FC<SignatureBlockV2Props> = ({
           fontFamily={fontFamily}
           isRow={isRow}
           signatureWidth={signatureWidth}
-          padding="0 4px"
+          padding="0 8px"
         />
       ))}
     </div>
