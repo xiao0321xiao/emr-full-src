@@ -1194,15 +1194,34 @@ export async function exportA4PagedImages(
       throw new Error('排版后无内容可导出');
     }
 
-    // 把所有页面放进离屏容器（设置 A4 高度，保证比例一致）
+    // 把所有页面放进离屏渲染容器（放在 overlay 内正常位置，确保 html-to-image 可正确渲染）
     const pageStage = document.createElement('div');
-    pageStage.style.cssText = 'position:fixed;left:-99999px;top:0;width:auto;height:auto;display:flex;flex-direction:column;gap:20px;background:#fff;visibility:visible;opacity:1;';
+    pageStage.style.cssText = 'position:relative;width:auto;height:auto;display:flex;flex-direction:column;gap:20px;background:#fff;visibility:visible;opacity:1;padding:20px 0;';
     for (const page of pages) {
       page.style.height = `${PAGE_HEIGHT_MM}mm`;
       pageStage.appendChild(page);
     }
     overlay.appendChild(pageStage);
 
+    // 等所有图片加载完成
+    const stageImgs = pageStage.querySelectorAll('img');
+    const imgLoadPromises: Promise<void>[] = [];
+    stageImgs.forEach((img: HTMLImageElement) => {
+      if (img.complete && img.naturalWidth > 0) return;
+      imgLoadPromises.push(
+        new Promise<void>((resolve) => {
+          img.onload = () => resolve();
+          img.onerror = () => resolve();
+        }),
+      );
+    });
+    if (imgLoadPromises.length > 0) {
+      try {
+        await Promise.all(imgLoadPromises);
+      } catch (_e) { /* ignore */ }
+    }
+
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
     const totalPages = pages.length;

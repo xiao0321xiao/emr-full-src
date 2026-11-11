@@ -56,6 +56,7 @@ import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import { INITIAL_ROOMS } from './constants';
 import { openPrintWindow } from '@client/src/utils/print-window';
+import { formatCnDateTime } from '@client/src/utils/format-cn-datetime';
 
 interface DiagnosisItem {
   key: string;
@@ -508,18 +509,15 @@ export default function SurgeryRecordPage() {
   .section-group { page-break-inside: auto; break-inside: auto; }
   .section-title { font-weight: bold; font-size: 15px; margin: 12px 0 6px; border-bottom: 1px solid #000; padding-bottom: 4px; page-break-after: avoid; break-after: avoid; }
   .content-box { border: 1px solid #000; padding: 12px; min-height: 80px; white-space: pre-wrap; background: #fff; page-break-inside: auto; break-inside: auto; line-height: 1.8; }
-  .signature-block { margin-top: 30px; display: flex; justify-content: space-between; gap: 20px; page-break-inside: avoid; break-inside: avoid; }
-  .signature-col { flex: 1; min-width: 0; }
+  .signature-block { margin-top: 30px; display: flex; justify-content: space-between; gap: 10px; page-break-inside: avoid; break-inside: avoid; }
+  .signature-col { flex: 1 1 0; min-width: 0; overflow: visible; }
   .signature-line-wrap { display: flex; align-items: flex-end; gap: 4px; }
   .signature-label { font-size: 14px; white-space: nowrap; flex-shrink: 0; }
   .signature-line { flex: 1; display: flex; align-items: flex-end; gap: 6px; min-height: 36px; border-bottom: 1px solid #000; padding-bottom: 2px; overflow: visible; }
-  .signature-img { max-width: 180px; max-height: 36px; width: auto; height: auto; object-fit: contain; opacity: 0.85; vertical-align: bottom; background: transparent; flex-shrink: 0; }
+  .signature-img { max-width: 180px; max-height: 36px; height: 36px; width: auto; object-fit: contain; opacity: 0.85; vertical-align: bottom; background: transparent; flex-shrink: 0; }
   .signature-name { display: inline-block; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #000; padding-left: 4px; line-height: 1.3; flex-shrink: 0; white-space: nowrap; }
-  .signature-date-wrap { display: flex; align-items: flex-end; gap: 4px; margin-top: 6px; }
-  .signature-date-label-placeholder { white-space: nowrap; flex-shrink: 0; visibility: hidden; font-size: 14px; }
-  .signature-date-inner { flex: 1; display: flex; align-items: flex-end; gap: 4px; }
-  .signature-date-label { white-space: nowrap; flex-shrink: 0; font-size: 14px; }
-  .signature-date-value { flex: 1; border-bottom: 1px solid #000; padding: 0 4px; font-size: 14px; min-height: 22px; }
+  .signature-date-wrap { margin-top: 6px; }
+  .signature-date-text { display: inline-block; white-space: nowrap; font-size: 10px; letter-spacing: 0; color: #000; border-bottom: 1px solid #000; padding: 0 4px; width: auto; min-height: 20px; line-height: 1.4; }
 </style></head><body>
   <div class="print-page" data-no-export-padding>
   ${buildPrintHeaderHtml({
@@ -577,11 +575,7 @@ export default function SurgeryRecordPage() {
         </span>
       </div>
       <div class="signature-date-wrap">
-        <span class="signature-date-label-placeholder">主刀医生签名：</span>
-        <span class="signature-date-inner">
-          <span class="signature-date-label">日　　期：</span>
-          <span class="signature-date-value">${r.date || ''}</span>
-        </span>
+        <span class="signature-date-text">日期：${r.date ? formatCnDateTime(r.date) : ''}</span>
       </div>
     </div>
     <div class="signature-col">
@@ -593,11 +587,7 @@ export default function SurgeryRecordPage() {
         </span>
       </div>
       <div class="signature-date-wrap">
-        <span class="signature-date-label-placeholder">麻醉医师签名：</span>
-        <span class="signature-date-inner">
-          <span class="signature-date-label">日　　期：</span>
-          <span class="signature-date-value">${r.date || ''}</span>
-        </span>
+        <span class="signature-date-text">日期：${r.date ? formatCnDateTime(r.date) : ''}</span>
       </div>
     </div>
     <div class="signature-col">
@@ -609,11 +599,7 @@ export default function SurgeryRecordPage() {
         </span>
       </div>
       <div class="signature-date-wrap">
-        <span class="signature-date-label-placeholder">巡回护士签名：</span>
-        <span class="signature-date-inner">
-          <span class="signature-date-label">日　　期：</span>
-          <span class="signature-date-value">${r.date || ''}</span>
-        </span>
+        <span class="signature-date-text">日期：${r.date ? formatCnDateTime(r.date) : ''}</span>
       </div>
     </div>
   </div>

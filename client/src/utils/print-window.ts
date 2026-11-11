@@ -7,19 +7,30 @@ export function openPrintWindow(html: string, title: string): void {
     return;
   }
 
+  const printStyle = `
+    <style>
+      @page { size: A4; margin: 20mm; }
+      @media print {
+        body { margin: 0 !important; padding: 0 !important; background: #fff !important; }
+        .print-toolbar, .print-toolbar * { display: none !important; }
+      }
+      .print-toolbar {
+        position: sticky;
+        top: 0;
+        z-index: 9999;
+        background: #f1f5f9;
+        padding: 8px 16px;
+        border-bottom: 1px solid #cbd5e1;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      }
+    </style>
+  `;
+
   const toolbar = `
-    <div style="
-      position: sticky;
-      top: 0;
-      z-index: 9999;
-      background: #f1f5f9;
-      padding: 8px 16px;
-      border-bottom: 1px solid #cbd5e1;
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    ">
+    <div class="print-toolbar">
       <button type="button" onclick="window.print()" style="
         padding: 6px 16px;
         background: #2b6cb0;
@@ -78,7 +89,11 @@ export function openPrintWindow(html: string, title: string): void {
     })();
     <` + '/script>';
 
-  const withToolbar = html.replace(
+  const withStyles = html.replace(
+    /<\/head>/i,
+    `${printStyle}</head>`,
+  );
+  const withToolbar = withStyles.replace(
     /<body([^>]*)>/i,
     `<body$1>${toolbar}`,
   );

@@ -174,7 +174,7 @@ const SignatureImage: React.FC<{
       style={{
         width: '100%',
         height,
-        overflow: 'hidden',
+        overflow: 'visible',
         display: 'flex',
         alignItems: 'center',
         justifyContent: justify,
@@ -188,10 +188,9 @@ const SignatureImage: React.FC<{
           loading="eager"
           onError={() => setHasError(true)}
           style={{
-            maxWidth: '100%',
-            maxHeight: '100%',
+            height: `${height - 2}px`,
             width: 'auto',
-            height: 'auto',
+            maxWidth: '100%',
             objectFit: 'contain',
             display: 'block',
             backgroundColor: 'transparent',
