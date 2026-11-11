@@ -19,6 +19,7 @@ import type { ClinicRecord as SharedClinicRecord } from '@shared/api.interface';
 import { useDoctors } from '@client/src/hooks/useDoctors';
 import { ErrorBoundary } from '@client/src/components/ErrorBoundary';
 import { openPrintWindow } from '@client/src/utils/print-window';
+import { exportHtmlAsA4Images } from '@client/src/utils/export-a4-image';
 import {
   Dialog,
   DialogContent,
@@ -472,150 +473,31 @@ const ClinicRecordPage = () => {
     setExporting(true);
     setExportError(null);
     try {
-      // 离屏 div 渲染，直接截完整长图（不分页）
       const fullHtml = buildPrintHtml();
+      const patientName = record.patientName || '';
 
-      // 提取 <style> 内容
-      const styleMatch = fullHtml.match(/<style[\s\S]*?>([\s\S]*?)<\/style>/i);
-      const styleContent = styleMatch ? styleMatch[1] : '';
-
-      // 提取 <body> innerHTML
-      const bodyMatch = fullHtml.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
-      const bodyContent = bodyMatch ? bodyMatch[1] : '';
-
-      // 创建离屏容器
-      const offscreen = document.createElement('div');
-      offscreen.style.position = 'fixed';
-      offscreen.style.left = '-9999px';
-      offscreen.style.top = '0';
-      offscreen.style.width = '794px';
-      offscreen.style.minHeight = '1123px';
-      offscreen.style.padding = '0';
-      offscreen.style.boxSizing = 'border-box';
-      offscreen.style.background = '#ffffff';
-      offscreen.style.visibility = 'hidden';
-      offscreen.style.pointerEvents = 'none';
-      offscreen.style.zIndex = '-1';
-      offscreen.style.overflow = 'visible';
-
-      // 注入 style
-      if (styleContent) {
-        const styleEl = document.createElement('style');
-        styleEl.textContent = styleContent;
-        offscreen.appendChild(styleEl);
-      }
-
-        // 注入内容
-      const contentDiv = document.createElement('div');
-      contentDiv.innerHTML = bodyContent;
-      offscreen.appendChild(contentDiv);
-
-      document.body.appendChild(offscreen);
-
-      try {
-        // 签名图 preload 为 dataURL 并替换 src，避免 html-to-image 跨域/加载失败
-        const sigImgs = offscreen.querySelectorAll<HTMLImageElement>('img[alt$="签名"]');
-        const sigNames: string[] = [];
-        sigImgs.forEach((img: HTMLImageElement) => {
-          const name = img.alt.match(/^(.+?)\s+签名$/)?.[1];
-          if (name) sigNames.push(name);
-        });
-        if (sigNames.length > 0) {
-          await preloadSignatures(sigNames);
+      await exportHtmlAsA4Images(fullHtml, {
+        fileName: `门诊病历记录_${patientName || '患者'}`,
+        onNodeReady: async (node: HTMLElement) => {
+          // 签名图预加载为 dataURL 并替换 src，避免 html-to-image 跨域/加载失败
+          const sigImgs = node.querySelectorAll<HTMLImageElement>('img[alt$="签名"]');
+          const sigNames: string[] = [];
           sigImgs.forEach((img: HTMLImageElement) => {
             const name = img.alt.match(/^(.+?)\s+签名$/)?.[1];
-            if (name) {
-              const dataUrl = getSignatureDataUrl(name);
-              if (dataUrl) img.src = dataUrl;
-            }
+            if (name) sigNames.push(name);
           });
-        }
-
-        // 所有 img 设 loading=eager 并取消懒加载
-        const allImgs = offscreen.querySelectorAll<HTMLImageElement>('img');
-        allImgs.forEach((img: HTMLImageElement) => {
-          img.loading = 'eager';
-        });
-
-        // 等待所有图片加载完成
-        const imgs = offscreen.querySelectorAll('img');
-        await Promise.all(
-          Array.from(imgs).map(
-            (img: HTMLImageElement) =>
-              new Promise<void>((resolve) => {
-                if (img.complete && img.naturalWidth > 0) {
-                  resolve();
-                  return;
-                }
-                img.onload = () => resolve();
-                img.onerror = () => resolve();
-              }),
-          ),
-        );
-
-        // 等待字体加载完成
-        if (document.fonts && document.fonts.ready) {
-          await document.fonts.ready;
-        }
-
-        // 额外等一帧确保渲染
-        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-
-        const SCALE = 3;
-        const PAGE_WIDTH_PX = 794;
-        const PAGE_HEIGHT_PX = 1123;
-
-        // 导入 toCanvas 截取完整长图（用canvas方便逐页裁切）
-        const { toCanvas } = await import('html-to-image');
-        const fullCanvas = await toCanvas(offscreen, {
-          pixelRatio: SCALE,
-          backgroundColor: '#ffffff',
-          cacheBust: true,
-        });
-
-        const pageWidth = PAGE_WIDTH_PX * SCALE;
-        const pageHeight = PAGE_HEIGHT_PX * SCALE;
-        const totalHeight = fullCanvas.height;
-        const totalPages = Math.max(1, Math.ceil(totalHeight / pageHeight));
-
-        const patientName = record.patientName || '';
-
-        for (let i = 0; i < totalPages; i += 1) {
-          const pageCanvas = document.createElement('canvas');
-          pageCanvas.width = pageWidth;
-          pageCanvas.height = pageHeight;
-          const ctx = pageCanvas.getContext('2d');
-          if (!ctx) continue;
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(0, 0, pageWidth, pageHeight);
-          const srcY = i * pageHeight;
-          const srcHeight = Math.min(pageHeight, totalHeight - srcY);
-          ctx.drawImage(
-            fullCanvas,
-            0,
-            srcY,
-            pageWidth,
-            srcHeight,
-            0,
-            0,
-            pageWidth,
-            srcHeight,
-          );
-          const pageDataUrl = pageCanvas.toDataURL('image/png');
-          const link = document.createElement('a');
-          link.download = `门诊病历记录_${patientName || '患者'}_第${i + 1}页.png`;
-          link.href = pageDataUrl;
-          document.body.appendChild(link);
-          link.click();
-          document.body.removeChild(link);
-          // 多文件下载间隔，避免浏览器拦截
-          if (i < totalPages - 1) {
-            await new Promise<void>((resolve) => setTimeout(resolve, 300));
+          if (sigNames.length > 0) {
+            await preloadSignatures(sigNames);
+            sigImgs.forEach((img: HTMLImageElement) => {
+              const name = img.alt.match(/^(.+?)\s+签名$/)?.[1];
+              if (name) {
+                const dataUrl = getSignatureDataUrl(name);
+                if (dataUrl) img.src = dataUrl;
+              }
+            });
           }
-        }
-      } finally {
-        document.body.removeChild(offscreen);
-      }
+        },
+      });
     } catch (e: unknown) {
       logger.error('导出图片失败', e);
       const msg = e instanceof Error ? e.message : '导出图片失败，请稍后重试';
