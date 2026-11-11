@@ -38,6 +38,7 @@ import {
 } from '@client/src/components/ui/dialog';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { Label } from '@client/src/components/ui/label';
+import { Switch } from '@client/src/components/ui/switch';
 import { Card, CardContent } from '@client/src/components/ui/card';
 import { Badge } from '@client/src/components/ui/badge';
 import {
@@ -362,7 +363,7 @@ export default function ClinicRecordsPage() {
   const [scaleDialogChecked, setScaleDialogChecked] = useState<Set<string>>(new Set());
   const [detailAssessmentLoading, setDetailAssessmentLoading] = useState(false);
   const [signatureVisible, setSignatureVisible] = useState<Record<string, boolean>>({});
-  const [recordStamped, setRecordStamped] = useState(false);
+  const [recordStamped, setRecordStamped] = useState(true);
 
   // 治疗计划编辑 Tab
   const [treatmentPlanTab, setTreatmentPlanTab] = useState<TreatmentPlanType>('drug');
@@ -1459,6 +1460,11 @@ export default function ClinicRecordsPage() {
     }
   };
 
+  const handlePrintCurrentRecord = (): void => {
+    if (!detailRecord) return;
+    handlePrintClinicRecord(detailRecord);
+  };
+
   const handleViewHospitalCert = async (certId: string): Promise<void> => {
     setCertViewLoading(true);
     setCertViewOpen(true);
@@ -2075,7 +2081,7 @@ export default function ClinicRecordsPage() {
             )}
           </DialogHeader>
 
-          <div className={`flex-1 overflow-y-auto ${editing ? '-mx-6 px-6' : 'p-6 min-h-0'}`} style={!editing ? { backgroundColor: '#f1f5f9' } : undefined}>
+          <div className={`flex-1 overflow-x-hidden ${editing ? '-mx-6 px-6 overflow-y-auto' : 'p-6 min-h-0 overflow-y-auto'}`} style={!editing ? { backgroundColor: '#f1f5f9' } : undefined}>
             {detailLoading ? (
               <div className="flex items-center justify-center py-20 text-slate-400">
                 <Loader2 className="w-6 h-6 animate-spin mr-2" />
@@ -2088,10 +2094,10 @@ export default function ClinicRecordsPage() {
               </div>
             ) : (
               <div className={editing ? 'space-y-5 pb-4' : 'a4-clinic-detail-paper'} style={!editing ? {
-                width: '210mm',
+                width: '794px',
                 maxWidth: '100%',
-                minHeight: '297mm',
-                padding: '15mm 18mm',
+                minHeight: '1123px',
+                padding: '20mm',
                 margin: '0 auto',
                 background: '#fff',
                 border: '1px solid #cbd5e1',
@@ -2101,6 +2107,8 @@ export default function ClinicRecordsPage() {
                 color: '#000',
                 fontSize: 12.5,
                 lineHeight: 1.6,
+                position: 'relative',
+                overflow: 'hidden',
               } : undefined}>
                 {editing ? (
                   <>
@@ -2127,7 +2135,9 @@ export default function ClinicRecordsPage() {
                             lineHeight: 1.2,
                             width: '100%',
                             maxWidth: '520px',
-                            textAlign: 'center',
+                            textAlign: 'justify',
+                            textAlignLast: 'justify',
+                            letterSpacing: '0.08em',
                           }}
                         >
                           奶龙国第一人民医院
@@ -2143,6 +2153,7 @@ export default function ClinicRecordsPage() {
                             width: '100%',
                             maxWidth: '520px',
                             textAlign: 'center',
+                            whiteSpace: 'nowrap',
                           }}
                         >
                           NAILONGGUO FIRST PEOPLE'S HOSPITAL
@@ -3164,7 +3175,7 @@ export default function ClinicRecordsPage() {
                 </div>
 
                   {/* 医生签名 */}
-                   <div className="pt-3 border-t border-slate-200">
+                   <div className="pt-3 border-t border-slate-200" style={{ position: 'relative' }}>
                      {editing ? (
                        <div className="w-full md:w-64 md:ml-auto">
                          <div className="text-xs text-slate-500 mb-1.5">医师签名（MDT多学科会诊，可多选）</div>
@@ -3238,7 +3249,7 @@ export default function ClinicRecordsPage() {
                                         alignItems: 'center',
                                         gap: '2px',
                                         whiteSpace: 'nowrap',
-                                        height: '26px',
+                                        height: '68px',
                                         lineHeight: 1,
                                         cursor: 'pointer',
                                         userSelect: 'none',
@@ -3280,13 +3291,13 @@ export default function ClinicRecordsPage() {
                                         {name}
                                       </span>
                                        {showSig ? (
-                                        <div
+ <div
                                           style={{
                                             display: 'inline-flex',
                                             alignItems: 'center',
                                             justifyContent: 'center',
-                                            height: '24px',
-                                            minWidth: '100px',
+                                            width: '200px',
+                                            height: '64px',
                                             flexShrink: 0,
                                             pointerEvents: 'none',
                                             overflow: 'hidden',
@@ -3299,8 +3310,8 @@ export default function ClinicRecordsPage() {
                                                (e.target as HTMLImageElement).style.display = 'none';
                                              }}
                                              style={{
-                                               maxHeight: '24px',
-                                               maxWidth: '120px',
+                                               maxWidth: '100%',
+                                               maxHeight: '100%',
                                                width: 'auto',
                                                height: 'auto',
                                                objectFit: 'contain',
@@ -3316,8 +3327,8 @@ export default function ClinicRecordsPage() {
                                         <span
                                           style={{
                                             display: 'inline-block',
-                                            width: '100px',
-                                            height: '24px',
+                                            width: '200px',
+                                            height: '64px',
                                             verticalAlign: 'middle',
                                             borderBottom: 'none',
                                           }}
@@ -3330,6 +3341,30 @@ export default function ClinicRecordsPage() {
                             </div>
                           );
                        })()
+                     )}
+                     {!editing && recordStamped && (
+                       <div
+                         style={{
+                           position: 'absolute',
+                           right: '10px',
+                           bottom: '-10px',
+                           width: '140px',
+                           height: '140px',
+                           zIndex: 2,
+                           pointerEvents: 'none',
+                           opacity: 0.85,
+                         }}
+                       >
+                         <Image
+                           src={hospitalStampImg}
+                           alt="医院业务专用章"
+                           style={{
+                             width: '100%',
+                             height: '100%',
+                             objectFit: 'contain',
+                           }}
+                         />
+                       </div>
                      )}
                     </div>
                   </>
@@ -3439,13 +3474,22 @@ export default function ClinicRecordsPage() {
               </>
             ) : (
               <div className="flex items-center gap-2 w-full justify-between">
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-2 text-sm text-slate-600">
+                    <Switch
+                      checked={recordStamped}
+                      onCheckedChange={setRecordStamped}
+                      id="stamp-switch"
+                    />
+                    <Label htmlFor="stamp-switch" className="cursor-pointer text-sm">盖章</Label>
+                  </div>
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => setRecordStamped((prev) => !prev)}
+                    onClick={handlePrintCurrentRecord}
                   >
-                    {recordStamped ? '取消盖章' : '盖章'}
+                    <Printer className="w-4 h-4 mr-2" />
+                    打印
                   </Button>
                 </div>
                 <Button variant="outline" onClick={handleClose}>
