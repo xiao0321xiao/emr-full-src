@@ -3,9 +3,7 @@ import type { HospitalCertificate } from '@shared/api.interface';
 import { Image } from '@client/src/components/ui/image';
 import { stripIcdCodeFromText } from '@client/src/utils/icd-diagnosis-map';
 import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
-import { getDoctorSignature } from '@client/src/utils/doctor-signature';
-import { SignatureBlockV2 } from '@client/src/components/print/SignatureRow';
-import { formatCnDate } from '@client/src/utils/format-cn-datetime';
+import { formatCnDate, formatCnDateTime } from '@client/src/utils/format-cn-datetime';
 import stampImg from '@client/src/assets/hospital-stamp.gif';
 
 interface HospitalCertificatePrintProps {
@@ -44,40 +42,43 @@ const formatDiagnosisList = (raw?: string): string => {
   return unique.join('； ');
 };
 
+/**
+ * 下划线填空样式的字段值
+ * 空值显示空白下划线（保持占位），不为"—"
+ */
+const UnderlineValue: React.FC<{
+  value: string;
+  width: number;
+  align?: 'left' | 'center';
+}> = ({ value, width, align = 'center' }) => (
+  <span
+    style={{
+      display: 'inline-block',
+      minWidth: width,
+      width,
+      borderBottom: '1px solid #000',
+      textAlign: align,
+      verticalAlign: 'baseline',
+      paddingBottom: 1,
+      lineHeight: 1.6,
+      whiteSpace: 'nowrap',
+      overflow: 'hidden',
+      textOverflow: 'ellipsis',
+    }}
+  >
+    {value || '\u00A0'}
+  </span>
+);
+
 export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> = ({
   data,
   className = '',
   embedded = false,
   stamped = false,
 }) => {
-  // 表头：院徽左 + 中英文院名居中（英文用 justify 与中文等宽）
-  const CN_NAME = '奶龙国第一人民医院';
-  const EN_NAME = DEFAULT_HOSPITAL_EN;
-  const CN_FONT_SIZE = 22;
-  const CN_LETTER_SPACING = 2; // px
-
-  const cnCharCount = CN_NAME.length;
-  const cnBlockWidth = cnCharCount * CN_FONT_SIZE + (cnCharCount - 1) * CN_LETTER_SPACING;
-
-  const EN_FONT_SIZE = 11;
-  const EN_FONT = '"Times New Roman", "Palatino Linotype", Georgia, "宋体", serif';
-  const CN_FONT = '"SimSun", "宋体", serif';
-
-  const enCharCount = EN_NAME.replace(/\s/g, '').length;
-  const enBaseWidth = enCharCount * EN_FONT_SIZE * 0.55;
-  const enLetterSpacing = enCharCount > 1
-    ? Math.min(Math.max((cnBlockWidth - enBaseWidth) / (enCharCount - 1), 0), 12)
-    : 0;
-
-  const FONT = CN_FONT;
-  const FONT_SIZE = 16;
-  const LINE_HEIGHT = 1.9;
-
-  // 医生签名图
-  const signatureImg = getDoctorSignature(
-    data.prescribingDoctorName || '',
-    data.prescribingDoctorId,
-  );
+  const FONT = '"SimSun", "宋体", serif';
+  const FONT_SIZE = 22;
+  const LINE_HEIGHT = 1.8;
 
   const outerStyle: React.CSSProperties = embedded
     ? {
@@ -87,345 +88,297 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
         color: '#000',
         boxSizing: 'border-box',
         position: 'relative',
-        WebkitPrintColorAdjust: 'exact',
-        printColorAdjust: 'exact',
       }
     : {
         width: '210mm',
         minHeight: '297mm',
-        padding: '20mm',
+        padding: '18mm 20mm',
         background: '#fff',
         color: '#000',
         margin: '0 auto',
         boxSizing: 'border-box',
         position: 'relative',
-        WebkitPrintColorAdjust: 'exact',
-        printColorAdjust: 'exact',
       };
 
-  const fieldRow = (label: string, value: string, extraValueStyle: React.CSSProperties = {}): React.ReactNode => (
-    <div style={{ display: 'flex', alignItems: 'baseline', gap: 0, whiteSpace: 'nowrap', flex: '1 1 0', minWidth: 0 }}>
-      <span style={{ fontFamily: FONT, fontSize: FONT_SIZE, color: '#000', flexShrink: 0, whiteSpace: 'nowrap' }}>
-        {label}
-      </span>
-      <span style={{ fontFamily: FONT, fontSize: FONT_SIZE, color: '#000', whiteSpace: 'nowrap', flex: 1, ...extraValueStyle }}>
-        {value}
-      </span>
-    </div>
-  );
+  // 表头：中文院名 + 英文院名等宽
+  const CN_FONT_SIZE = 32;
+  const CN_TEXT = '奶龙国第一人民医院';
+  const EN_TEXT = DEFAULT_HOSPITAL_EN;
+  // 中文宽度（近似）：字数 × 字号 × 字距系数
+  const CN_LETTER_SPACING = 4;
+  const cnBlockWidth = Math.round(CN_TEXT.length * CN_FONT_SIZE + (CN_TEXT.length - 1) * CN_LETTER_SPACING + 16);
 
-  const fieldRowUnderline = (label: string, value: string): React.ReactNode => (
-    <div style={{ display: 'flex', alignItems: 'baseline', gap: 0, whiteSpace: 'nowrap', flex: '1 1 0', minWidth: 0 }}>
-      <span style={{ fontFamily: FONT, fontSize: FONT_SIZE, color: '#000', flexShrink: 0, whiteSpace: 'nowrap' }}>
-        {label}
-      </span>
-      {value ? (
-        <span style={{ fontFamily: FONT, fontSize: FONT_SIZE, color: '#000', whiteSpace: 'nowrap', flex: 1 }}>
-          {value}
-        </span>
-      ) : (
-        <span
-          style={{
-            display: 'inline-block',
-            minWidth: 160,
-            borderBottom: '1px solid #000',
-            height: 1,
-            alignSelf: 'center',
-            marginLeft: 4,
-          }}
-        />
-      )}
-    </div>
-  );
+  const cnFontStyle: React.CSSProperties = {
+    fontFamily: 'SimHei, "微软雅黑", "黑体", sans-serif',
+    fontSize: CN_FONT_SIZE,
+    fontWeight: 'bold',
+    color: '#000',
+    letterSpacing: `${CN_LETTER_SPACING}px`,
+    lineHeight: 1.25,
+    textAlign: 'center',
+    width: cnBlockWidth,
+    display: 'block',
+    whiteSpace: 'nowrap',
+  };
+
+  // 英文：使用 justify + textAlignLast 实现两端对齐，与中文等宽
+  // 字号根据中英文宽度比近似计算，同时通过 justify 拉伸到与中文一致
+  const EN_FONT_SIZE = 15;
+  const enFontStyle: React.CSSProperties = {
+    fontFamily: "'Palatino', 'Palatino Linotype', 'Book Antiqua', Georgia, serif",
+    fontSize: EN_FONT_SIZE,
+    fontWeight: 500,
+    color: '#000',
+    fontStyle: 'italic',
+    lineHeight: 1.3,
+    marginTop: 3,
+    textAlign: 'justify',
+    textAlignLast: 'justify',
+    width: cnBlockWidth,
+    display: 'block',
+    height: Math.round(EN_FONT_SIZE * 1.4),
+    whiteSpace: 'nowrap',
+    overflow: 'visible',
+  };
 
   return (
     <div className={className} style={{ fontFamily: FONT }}>
       <div style={outerStyle}>
-        {/* 顶部区域：居中中英文院名 + 住院证标题 + 登记号 */}
-        <div style={{ position: 'relative', marginBottom: 4 }}>
-          {/* 中英文院名：水平居中，英文用 letter-spacing 精确填满与中文等宽 */}
-          <div style={{ marginBottom: 6 }}>
-            <div
-              style={{
-                width: cnBlockWidth,
-                margin: '0 auto',
-                fontFamily: CN_FONT,
-                fontSize: CN_FONT_SIZE,
-                fontWeight: 'bold',
-                color: '#000',
-                letterSpacing: `${CN_LETTER_SPACING}px`,
-                lineHeight: 1.2,
-                textAlign: 'center',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              {CN_NAME}
-            </div>
-            <div
-              style={{
-                width: cnBlockWidth,
-                margin: '4px auto 0',
-                fontFamily: EN_FONT,
-                fontSize: EN_FONT_SIZE,
-                color: '#000',
-                lineHeight: 1.2,
-                letterSpacing: `${enLetterSpacing}px`,
-                textAlign: 'center',
-                whiteSpace: 'nowrap',
-                fontStyle: 'normal',
-                fontWeight: 400,
-              }}
-            >
-              {EN_NAME}
-            </div>
-          </div>
+        {/* ===== 表头：无院徽，中文居中 + 英文一行等长 ===== */}
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginBottom: 16 }}>
+          <div style={cnFontStyle}>{CN_TEXT}</div>
+          <div style={enFontStyle}>{EN_TEXT}</div>
+        </div>
 
-          {/* 住院证标题 + 登记号：同一行，标题在左，登记号在右，均在横线上方 */}
+        {/* ===== 标题行：住院证（大字居中）+ 登记号（右对齐同行） ===== */}
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'flex-end',
+            marginBottom: 8,
+          }}
+        >
+          {/* 左侧占位，让标题居中 */}
+          <div style={{ width: 200, visibility: 'hidden' }} />
           <div
             style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'baseline',
-              gap: 24,
-              marginTop: 6,
+              fontFamily: 'SimHei, "微软雅黑", "黑体", sans-serif',
+              fontSize: 30,
+              fontWeight: 'bold',
+              color: '#000',
+              letterSpacing: '0.4em',
+              textAlign: 'center',
+              lineHeight: 1.3,
+              flex: 1,
             }}
           >
-            <div
-              style={{
-                fontFamily: FONT,
-                fontSize: 26,
-                fontWeight: 'bold',
-                color: '#000',
-                letterSpacing: '1em',
-                lineHeight: 1.4,
-                paddingLeft: '1em',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              住&nbsp;&nbsp;院&nbsp;&nbsp;证
-            </div>
-            <div
-              style={{
-                fontFamily: FONT,
-                fontSize: 14,
-                color: '#000',
-                whiteSpace: 'nowrap',
-                textAlign: 'right',
-              }}
-            >
-              登记号：{data.registrationNo || '—'}
-            </div>
+            住　　院　　证
+          </div>
+          <div
+            style={{
+              fontFamily: FONT,
+              fontSize: 16,
+              fontWeight: 'normal',
+              color: '#000',
+              whiteSpace: 'nowrap',
+              textAlign: 'right',
+              paddingBottom: 4,
+              width: 200,
+            }}
+          >
+            登记号：{data.registrationNo || ''}
           </div>
         </div>
 
-        {/* 顶部横线 */}
-        <div style={{ borderBottom: '1px solid #000', marginBottom: 14 }} />
+        {/* ===== 横线 ===== */}
+        <div style={{ borderBottom: '2px solid #000', marginBottom: 20 }} />
 
-        {/* 内容区：逐行字段，标签+值紧凑，块间用 space-between 分布 */}
+        {/* ===== 信息栏：标签带中文冒号，值为下划线填空样式 ===== */}
         <div style={{ color: '#000', fontSize: FONT_SIZE, fontFamily: FONT, lineHeight: LINE_HEIGHT }}>
           {/* 第1行：姓名 / 性别 / 年龄 */}
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'baseline',
-              gap: 12,
-              marginBottom: 8,
-            }}
-          >
-            {fieldRow('姓名：', data.patientName || '')}
-            {fieldRow('性别：', data.patientGender || '')}
-            {fieldRow('年龄：', data.patientAge ? `${data.patientAge}岁` : '')}
+          <div style={{ marginBottom: 14 }}>
+            <span style={{ marginRight: 4 }}>姓　名：</span>
+            <UnderlineValue value={data.patientName || ''} width={160} />
+            <span style={{ marginLeft: 24, marginRight: 4 }}>性别：</span>
+            <UnderlineValue value={data.patientGender || ''} width={120} />
+            <span style={{ marginLeft: 24, marginRight: 4 }}>年龄：</span>
+            <UnderlineValue value={data.patientAge ? `${data.patientAge}岁` : ''} width={140} />
           </div>
 
           {/* 第2行：联系电话 */}
-          <div style={{ marginBottom: 8 }}>
-            {fieldRowUnderline('联系电话：', data.contactPhone || '')}
+          <div style={{ marginBottom: 14 }}>
+            <span style={{ marginRight: 4 }}>联系电话：</span>
+            <UnderlineValue value={data.contactPhone || ''} width={400} />
           </div>
 
           {/* 第3行：联系人 / 联系人电话 */}
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'baseline',
-              gap: 12,
-              marginBottom: 8,
-            }}
-          >
-            {fieldRowUnderline('联系人：', data.contactPerson || '')}
-            {fieldRowUnderline('联系人电话：', data.contactPersonPhone || '')}
+          <div style={{ marginBottom: 14 }}>
+            <span style={{ marginRight: 4 }}>联系人：</span>
+            <UnderlineValue value={data.contactPerson || ''} width={160} />
+            <span style={{ marginLeft: 24, marginRight: 4 }}>联系人电话：</span>
+            <UnderlineValue value={data.contactPersonPhone || ''} width={280} />
           </div>
 
-          {/* 第4行：初步诊断（悬挂缩进：续行对齐到值起始位置） */}
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'flex-start',
-              gap: 0,
-              marginBottom: 8,
-            }}
-          >
+          {/* 初步诊断 */}
+          <div style={{ marginBottom: 14 }}>
+            <span style={{ marginRight: 4, verticalAlign: 'baseline' }}>初步诊断：</span>
             <span
               style={{
-                fontFamily: FONT,
-                fontSize: FONT_SIZE,
-                color: '#000',
-                flexShrink: 0,
-                whiteSpace: 'nowrap',
-                paddingTop: 2,
-              }}
-            >
-              初步诊断：
-            </span>
-            <span
-              style={{
-                fontFamily: FONT,
-                fontSize: FONT_SIZE,
-                color: '#000',
-                wordBreak: 'break-word',
-                flex: 1,
-                minWidth: 0,
+                display: 'inline-block',
+                width: 420,
+                borderBottom: '1px solid #000',
                 textAlign: 'left',
-                lineHeight: LINE_HEIGHT,
+                verticalAlign: 'baseline',
+                paddingBottom: 1,
+                lineHeight: 1.6,
+                minHeight: 36,
+                wordBreak: 'break-all',
               }}
             >
-              {formatDiagnosisList(data.preliminaryDiagnosis)}
+              {formatDiagnosisList(data.preliminaryDiagnosis) || '\u00A0'}
             </span>
           </div>
 
-          {/* 第5行：预约科室 / 预约病区 */}
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'baseline',
-              gap: 12,
-              marginBottom: 8,
-            }}
-          >
-            {fieldRowUnderline('预约科室：', data.appointmentDepartment || '')}
-            {fieldRowUnderline(
-              '预约病区：',
-              data.appointmentWard
-                ? `${data.appointmentWard}${data.appointmentBed ? ` ${data.appointmentBed}床` : ''}`
-                : '',
-            )}
+          {/* 预约科室 */}
+          <div style={{ marginBottom: 14 }}>
+            <span style={{ marginRight: 4 }}>预约科室：</span>
+            <UnderlineValue value={data.appointmentDepartment || ''} width={420} />
           </div>
 
-          {/* 第6行：门诊日期 / 病情 / 是否日间 */}
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'baseline',
-              gap: 12,
-              marginBottom: 8,
-            }}
-          >
-            {fieldRow('门诊日期：', formatCnDate(data.outpatientDate || data.createdAt))}
-            {fieldRow('病情：', conditionLabel(data.condition))}
-            {fieldRow('是否日间：', data.isDaycare ? '是' : '否')}
-          </div>
-
-          {/* 第7行：住院押金（值带下划线 + 元） */}
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'baseline',
-              gap: 0,
-              marginBottom: 8,
-              whiteSpace: 'nowrap',
-            }}
-          >
-            <span style={{ fontFamily: FONT, fontSize: FONT_SIZE, color: '#000', flexShrink: 0 }}>
-              住院押金：
-            </span>
-            {data.depositAmount != null ? (
-              <span
-                style={{
-                  fontFamily: FONT,
-                  fontSize: FONT_SIZE,
-                  color: '#000',
-                  borderBottom: '1px solid #000',
-                  minWidth: 60,
-                  textAlign: 'center',
-                  display: 'inline-block',
-                  padding: '0 4px',
-                }}
-              >
-                {data.depositAmount}
-              </span>
-            ) : (
-              <span
-                style={{
-                  flex: 0,
-                  minWidth: 60,
-                  borderBottom: '1px solid #000',
-                  height: 1,
-                  alignSelf: 'center',
-                }}
-              />
-            )}
-            <span style={{ fontFamily: FONT, fontSize: FONT_SIZE, color: '#000' }}>元</span>
-          </div>
-
-          {/* 第8行：申请科室 / 开证医师 */}
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'baseline',
-              gap: 12,
-              marginBottom: 8,
-            }}
-          >
-            {fieldRowUnderline('申请科室：', data.applyDepartment || '')}
-            {fieldRowUnderline('开证医师：', data.prescribingDoctorName || '')}
-          </div>
-
-          {/* 医生签字区：居右，签名图压在预留下划线上方，与末横线间距≥40px */}
-          <div
-            style={{
-              position: 'relative',
-            }}
-            className="no-break-inside"
-          >
-            <SignatureBlockV2
-              items={[
-                {
-                  label: '医师',
-                  name: data.prescribingDoctorName || '',
-                  signatureUrl: signatureImg || undefined,
-                  date: data.createdAt || '',
-                },
-              ]}
-              marginTop={0}
-              alignRight={true}
+          {/* 预约病区 */}
+          <div style={{ marginBottom: 14 }}>
+            <span style={{ marginRight: 4 }}>预约病区：</span>
+            <UnderlineValue
+              value={data.appointmentWard ? `${data.appointmentWard}${data.appointmentBed ? `  ${data.appointmentBed}床` : ''}` : ''}
+              width={420}
             />
-            {/* 医院业务专用章 */}
-            {stamped && (
-              <Image
-                src={stampImg}
-                alt="医院业务专用章"
-                style={{
-                  position: 'absolute',
-                  right: 0,
-                  bottom: '-30px',
-                  width: '45mm',
-                  height: '45mm',
-                  zIndex: 0,
-                  opacity: 0.85,
-                  pointerEvents: 'none',
-                  objectFit: 'contain',
-                }}
-              />
-            )}
+          </div>
+
+          {/* 门诊日期 / 病情 / 是否日间 */}
+          <div style={{ marginBottom: 14 }}>
+            <span style={{ marginRight: 4 }}>门诊日期：</span>
+            <UnderlineValue value={formatCnDate(data.outpatientDate)} width={180} />
+            <span style={{ marginLeft: 24, marginRight: 4 }}>病情：</span>
+            <UnderlineValue value={conditionLabel(data.condition)} width={120} />
+            <span style={{ marginLeft: 24, marginRight: 4 }}>是否日间：</span>
+            <UnderlineValue value={data.isDaycare ? '是' : '否'} width={120} />
+          </div>
+
+          {/* 住院押金 */}
+          <div style={{ marginBottom: 14 }}>
+            <span style={{ marginRight: 4 }}>住院押金：</span>
+            <UnderlineValue value={data.depositAmount != null ? String(data.depositAmount) : ''} width={180} />
+            <span style={{ marginLeft: 4 }}>元</span>
+          </div>
+
+          {/* 申请科室 / 开证医师 */}
+          <div style={{ marginBottom: 14 }}>
+            <span style={{ marginRight: 4 }}>申请科室：</span>
+            <UnderlineValue value={data.applyDepartment || ''} width={220} />
+            <span style={{ marginLeft: 24, marginRight: 4 }}>开证医师：</span>
+            <UnderlineValue value={data.prescribingDoctorName || ''} width={220} />
           </div>
         </div>
 
-        {/* 底部横线 */}
-        <div style={{ borderBottom: '1px solid #000' }} className="no-break-inside" />
+        {/* ===== 医生签字区 + 印章 ===== */}
+        <div
+          style={{
+            marginTop: 30,
+            position: 'relative',
+            minHeight: '55mm',
+            overflow: 'visible',
+          }}
+          className="no-break-inside"
+        >
+          {/* 医生签字：右下角，三行纵向 */}
+          <div style={{ display: 'flex', justifyContent: 'flex-end', position: 'relative', zIndex: 1 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              {/* 第一行：医师：姓名 （电子签名） */}
+              <div style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 16,
+                fontFamily: FONT,
+                fontSize: 13,
+                color: '#000',
+                fontWeight: 'normal',
+                whiteSpace: 'nowrap',
+                lineHeight: 1.4,
+              }}>
+                <span>医师：{data.prescribingDoctorName || ''}</span>
+                <span>（电子签名）</span>
+              </div>
+              {/* 第二行：签名图容器 160x48，等比缩放 */}
+              <div style={{
+                width: 160,
+                height: 48,
+                overflow: 'hidden',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}>
+                {data.doctorSignature ? (
+                  <Image
+                    src={data.doctorSignature}
+                    alt="医生签名"
+                    style={{
+                      maxWidth: '100%',
+                      maxHeight: '100%',
+                      width: 'auto',
+                      height: 'auto',
+                      objectFit: 'contain',
+                      backgroundColor: 'transparent',
+                      display: 'block',
+                    }}
+                  />
+                ) : (
+                  <span style={{
+                    fontFamily: '"Ma Shan Zheng", "KaiTi", "楷体", cursive',
+                    fontSize: 28,
+                    color: '#000',
+                    lineHeight: 1,
+                  }}>
+                    {data.prescribingDoctorName || ''}
+                  </span>
+                )}
+              </div>
+              {/* 第三行：日期 */}
+              <div style={{
+                fontFamily: FONT,
+                fontSize: 13,
+                color: '#000',
+                whiteSpace: 'nowrap',
+                textAlign: 'left',
+                lineHeight: 1.4,
+              }}>
+                日期：{formatCnDateTime(data.createdAt || data.outpatientDate)}
+              </div>
+            </div>
+          </div>
+
+          {/* 医院业务专用章：5cm 直径，右下角 */}
+          {stamped && (
+            <Image
+              src={stampImg}
+              alt="医院业务专用章"
+              style={{
+                position: 'absolute',
+                right: 0,
+                bottom: '-8mm',
+                width: '50mm',
+                height: '50mm',
+                zIndex: 0,
+                opacity: 0.9,
+                pointerEvents: 'none',
+                objectFit: 'contain',
+              }}
+            />
+          )}
+        </div>
+
+        {/* ===== 底部横线 ===== */}
+        <div style={{ borderBottom: '3px solid #000', marginTop: 20 }} className="no-break-inside" />
       </div>
     </div>
   );

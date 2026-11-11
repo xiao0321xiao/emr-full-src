@@ -204,8 +204,8 @@ export const SignatureBlockV2: React.FC<SignatureBlockV2Props> = ({
   items,
   marginTop = 40,
   gap = 16,
-  signatureWidth = 180,
-  signatureHeight = 56,
+  signatureWidth = 160,
+  signatureHeight = 48,
   fontSize = 13,
   fontFamily = '"SimSun", "宋体", serif',
   alignRight = true,
@@ -250,7 +250,7 @@ export const SignatureBlockV2: React.FC<SignatureBlockV2Props> = ({
               （电子签名）
             </span>
           </div>
-          {/* 第2行：签名图容器 180x56 等比缩放 */}
+          {/* 第2行：签名图容器 160x48 等比缩放 */}
           <SignatureImage
             src={item.signatureUrl}
             alt={`${item.name || item.label}签名`}

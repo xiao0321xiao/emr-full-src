@@ -1,4 +1,5 @@
 import { Image } from '@client/src/components/ui/image';
+import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 
 export interface PrintHeaderProps {
@@ -35,8 +36,7 @@ export interface PrintHeaderProps {
 }
 
 const DEFAULT_HOSPITAL_NAME = '奶龙国第一人民医院';
-const DEFAULT_HOSPITAL_EN = "NAILONGGUO FIRST PEOPLE'S HOSPITAL";
-const DEFAULT_HOSPITAL_EN_NAME = "NAILONGGUO FIRST PEOPLE'S HOSPITAL";
+const DEFAULT_HOSPITAL_EN_NAME = DEFAULT_HOSPITAL_EN;
 const DEFAULT_CN_FONT = 'SimHei, "微软雅黑", "黑体", sans-serif';
 const DEFAULT_EN_FONT = "'Palatino', 'Palatino Linotype', 'Book Antiqua', Georgia, serif";
 const DEFAULT_TITLE_FONT = 'SimHei, "微软雅黑", "黑体", sans-serif';
