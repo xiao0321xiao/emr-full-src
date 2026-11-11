@@ -51,7 +51,7 @@ const ENV_SMTP_SECURE = 'SMTP_SECURE';
 // 默认 SMTP 配置（163 邮箱），环境变量优先，缺省时使用默认值保证开发环境可用
 const DEFAULT_SMTP_HOST = 'smtp.163.com';
 const DEFAULT_SMTP_USER = 'nailongguodyrmyy@163.com';
-const DEFAULT_SMTP_PASS = 'SCkRM3BJg32WmTPf';
+const DEFAULT_SMTP_PASS = 'SSutqM8yhC8c7Umz';
 const DEFAULT_SMTP_FROM = 'nailongguodyrmyy@163.com';
 const DEFAULT_SMTP_FROM_NAME = '奶龙国第一人民医院';
 
@@ -171,6 +171,7 @@ export class MailService implements OnModuleInit {
   private fromAddress = '';
   private fromName = '';
   private configured = false;
+  private readonly smtpConfig = { host: '', port: 0, user: '', secure: false };
 
   constructor(
     @Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase,
@@ -227,6 +228,10 @@ export class MailService implements OnModuleInit {
 
         this.transporter = transporter;
         this.configured = true;
+        this.smtpConfig.host = host;
+        this.smtpConfig.port = candidate.port;
+        this.smtpConfig.user = user;
+        this.smtpConfig.secure = candidate.secure;
         this.logger.log(
           `SMTP 邮件服务已配置: ${host}:${candidate.port} (${candidate.label}, from: ${this.fromAddress})`,
         );
@@ -274,6 +279,38 @@ export class MailService implements OnModuleInit {
 
   isConfigured(): boolean {
     return this.configured;
+  }
+
+  getSmtpConfigStatus(): {
+    configured: boolean;
+    host?: string;
+    port?: number;
+    user?: string;
+    secure?: boolean;
+  } {
+    if (!this.configured) return { configured: false };
+    return {
+      configured: true,
+      host: this.smtpConfig.host,
+      port: this.smtpConfig.port,
+      user: this.smtpConfig.user,
+      secure: this.smtpConfig.secure,
+    };
+  }
+
+  async verifySmtpConnection(): Promise<{
+    success: boolean;
+    response?: string;
+    error?: string;
+  }> {
+    const t = this.ensureTransporter();
+    if (!t) return { success: false, error: 'SMTP 未配置' };
+    try {
+      const result = await t.verify();
+      return { success: true, response: result ? String(result) : '250 OK' };
+    } catch (err) {
+      return { success: false, error: this.formatSmtpError(err) };
+    }
   }
 
   /**
