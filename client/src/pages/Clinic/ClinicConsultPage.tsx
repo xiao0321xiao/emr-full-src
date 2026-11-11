@@ -2,10 +2,13 @@ import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
-import { exportA4PagedImages } from '@client/src/utils/export-a4-image';
+
 import { createClinicRecord, updateClinicRecord, getClinicRecord, createHospitalCertificate, listHospitalCertificatesByClinic } from '@client/src/api/clinic';
 import type { CreateClinicRecordRequest, ClinicDiagnosisItem, ClinicPrescriptionItem } from '@shared/api.interface';
 import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
+import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { getDoctorSignature, hasDoctorSignature } from '@client/src/utils/doctor-signature';
 import { Image } from '@client/src/components/ui/image';
 import {
@@ -30,6 +33,7 @@ import { Input } from '@client/src/components/ui/input';
     Settings,
     Printer,
     Download,
+    Eye,
     GripVertical,
     Brain,
     Stamp,
@@ -72,7 +76,10 @@ import {
   migrateSimpleToFlexible,
   migrateFlexibleToSimple,
   migrateSpecialtyExamsToAuxiliary,
-  type ClinicRecord as LocalClinicRecord,
+  SPECIALTY_PURPOSE_PRESETS,
+  SPECIALTY_SITE_PRESETS,
+  specialtyHasExamSite,
+  type ClinicRecord,
   type DiagnosisItem,
   type PrescriptionItem,
   type AuxExamChecked,
@@ -87,7 +94,7 @@ import {
   getClinicDepartmentDisplay as getDepartmentDisplay,
   isMultiConsult,
 } from '@client/src/data/departments-extra';
-import { searchIcd, type IcdEntry } from '@client/src/data/icd-search';
+import { searchIcdGrouped, formatDiagnosisDualCode, type GroupedIcdEntry } from '@client/src/data/icd-search';
 import { getDrugDisplayName as getDrugDisplayNameMap } from '@client/src/utils/drug-name-map';
 import { formatAge } from '@client/src/utils/format-age';
 
@@ -110,15 +117,14 @@ import type { SurgeryEntry } from '@client/src/data/surgery-loader';
 import { useDoctors } from '@client/src/hooks/useDoctors';
 import { updateUser } from '@client/src/api/his';
 import { USAGE_OPTIONS } from '@client/src/data/drug-database';
-import { EXTRA_DEPARTMENTS } from '@client/src/data/departments-extra';
+import { EXTRA_DEPARTMENTS, getDeptIconName } from '@client/src/data/departments-extra';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
+import { DeptIcon } from '@client/src/components/ui/dept-icon';
 import { DoctorSelect } from '@client/src/components/selectors';
 import { SearchableDeptSelect } from '@client/src/components/SearchableDeptSelect';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
 import HospitalCertificatePrint from '@client/src/components/HospitalCertificatePrint';
 import type { HospitalCertificate } from '@shared/api.interface';
-// ClinicConsultEditor 组件暂未接入，保留占位
-// import ClinicConsultEditor from '@client/src/components/ClinicConsultEditor/ClinicConsultEditor';
 import {
   Dialog,
   DialogContent,
@@ -163,8 +169,6 @@ import {
   searchCustomClinicDrugs,
   type CustomClinicDrug,
 } from '@client/src/utils/custom-clinic-drug-store';
-import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
-import type { Patient } from '@client/src/data/patients';
 import {
   SCALE_LIST_FOR_EXAM,
   SCALE_CATEGORIES,
@@ -177,6 +181,10 @@ import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
 import { numberToChinese } from '@client/src/utils/ward-name';
 import { getWardStatsByDepartment, getBedsByWard, type BedItem } from '@client/src/data/beds';
 import { exportHospitalCertificateToDocx } from '@client/src/utils/export-hospital-certificate-docx';
+import {
+  syncPatientFromClinicRecord,
+  notifyPatientStoreChanged,
+} from '@client/src/utils/patient-store';
 
 // 防抖 QR 码组件：只有 value 变化时才重算 QR 矩阵
 // （QRCodeSVG 每次渲染都会重新计算 QR 矩阵，CPU 密集，在列表中频繁重渲染会卡顿）
@@ -281,7 +289,7 @@ const ClinicConsultPage = () => {
   const navigate = useNavigate();
   const { profile } = useDoctorProfile();
   // 当前病历主数据：从挂号信息初始化，包含主诉/诊断/处方等全部字段
-  const [record, setRecord] = useState<LocalClinicRecord | null>(null);
+  const [record, setRecord] = useState<ClinicRecord | null>(null);
 
   // 文本框自动撑高：内容有多少框就多高，不出现滚动条；同时允许用户手动垂直拖拽拉大
   const pageRef = useRef<HTMLDivElement>(null);
@@ -349,6 +357,8 @@ const ClinicConsultPage = () => {
   const [diagnosisDialogTab, setDiagnosisDialogTab] = useState<'psych' | 'general'>('psych');
   const [diagnosisQuery, setDiagnosisQuery] = useState('');
   const [expandedDiagnosisCatKey, setExpandedDiagnosisCatKey] = useState<string | null>(null);
+  // 诊断弹窗目标：'preliminary'=加到初步印象，'final'=加到诊断
+  const [diagnosisTarget, setDiagnosisTarget] = useState<'preliminary' | 'final'>('final');
 
   // 诊断组合二级弹层：精神科诊断选择具体分型/严重程度/病程等细分选项
   // comboDraft 为正在编辑的诊断草稿，comboEditIndex 为其在诊断列表中的位置（null 表示新增）
@@ -468,12 +478,18 @@ const ClinicConsultPage = () => {
   const [customDiagnosisName, setCustomDiagnosisName] = useState('');
   const [customDiagnosisIcd10, setCustomDiagnosisIcd10] = useState('');
   const [customIcdDropdownOpen, setCustomIcdDropdownOpen] = useState(false);
+  // 自定义诊断ICD编码搜索：用分组搜索展示双码，便于用户同时看到两个版本的编码
   const customIcdResults = useMemo(() => {
     if (!customDiagnosisIcd10.trim() || !customIcdDropdownOpen) return [];
-    return searchIcd(customDiagnosisIcd10.trim(), { limit: 8 });
+    return searchIcdGrouped(customDiagnosisIcd10.trim(), { limit: 8, version: 'all' });
   }, [customDiagnosisIcd10, customIcdDropdownOpen]);
-  const handlePickCustomIcd = (entry: IcdEntry) => {
-    setCustomDiagnosisIcd10(entry.code);
+  const handlePickCustomIcd = (entry: GroupedIcdEntry) => {
+    // 选中后回填 ICD-10 编码到输入框（保持原有数据结构，customIcd10 存 ICD-10）
+    if (entry.icd10Code) {
+      setCustomDiagnosisIcd10(entry.icd10Code);
+    } else if (entry.icd11Code) {
+      setCustomDiagnosisIcd10(entry.icd11Code);
+    }
     if (!customDiagnosisName.trim()) {
       setCustomDiagnosisName(entry.name);
     }
@@ -610,6 +626,7 @@ const ClinicConsultPage = () => {
     try {
       const regNo = lastHospitalCert?.registrationNo || '';
       const baseName = regNo ? `住院证_${regNo}` : '住院证';
+      const { exportA4PagedImages } = await import('@client/src/utils/export-a4-image');
       await exportA4PagedImages(node, { fileName: baseName });
       toast.success('图片已导出');
     } catch (e: unknown) {
@@ -618,7 +635,7 @@ const ClinicConsultPage = () => {
     } finally {
       setCertExporting(false);
     }
-  };;
+  };
 
   const handleExportCertDocx = async (): Promise<void> => {
     if (!lastHospitalCert) return;
@@ -626,9 +643,8 @@ const ClinicConsultPage = () => {
       await exportHospitalCertificateToDocx(lastHospitalCert);
       toast.success('DOCX 导出成功');
     } catch (e: unknown) {
-      const msg = e instanceof Error ? e.message : String(e);
       logger.error('住院证导出DOCX失败', e);
-      toast.error(`导出DOCX失败：${msg}`);
+      toast.error('导出DOCX失败，请稍后重试');
     }
   };
 
@@ -661,67 +677,333 @@ const ClinicConsultPage = () => {
       );
       const printWin = window.open('', '_blank', 'width=900,height=700');
       if (printWin) {
-        printWin.document.open();
-        printWin.document.write(`<!DOCTYPE html>${html}`);
-        printWin.document.close();
-
-        let hasPrinted = false;
-        const tryPrint = (): void => {
-          if (printWin.closed || hasPrinted) return;
-          try {
-            if (!printWin.document.body) return;
-          } catch (_e) {
-            return;
-          }
-          try {
-            printWin.focus();
-            printWin.print();
-            hasPrinted = true;
-          } catch (e) {
-            logger.warn('住院证打印窗口打印失败', e);
-          }
-        };
-
-        // 等所有图片加载完成再打印，避免签名图未加载就打印
-        const waitForImagesAndPrint = (): void => {
-          try {
-            const imgs = printWin.document.querySelectorAll('img');
-            let pending = imgs.length;
-            if (pending === 0) {
-              tryPrint();
-              return;
+        const autoPrintScript = `
+          <script>
+          (function() {
+            function doPrint() {
+              try { window.focus(); window.print(); } catch(e) {}
             }
-            const done = (): void => {
-              pending -= 1;
-              if (pending <= 0) tryPrint();
-            };
-            imgs.forEach((img: HTMLImageElement) => {
-              if (img.complete) {
-                done();
-              } else {
-                img.addEventListener('load', done);
-                img.addEventListener('error', done);
-              }
-            });
-          } catch (_e) {
-            tryPrint();
-          }
-        };
-
-        printWin.onload = () => {
-          // 先等 100ms 让 CSS 排版稳定，再等图片
-          setTimeout(waitForImagesAndPrint, 100);
-        };
-        // 兜底：2 秒后强制打印
-        setTimeout(tryPrint, 2000);
+            if (document.readyState === 'complete') {
+              setTimeout(doPrint, 150);
+            } else {
+              window.addEventListener('load', function() { setTimeout(doPrint, 150); });
+            }
+          })();
+          <\/script>`;
+        const fullHtml = `<!DOCTYPE html>${html}`.replace('</body>', `${autoPrintScript}</body>`);
+        printWin.document.open();
+        printWin.document.write(fullHtml);
+        printWin.document.close();
       } else {
-        toast.error('请允许弹出窗口以打印住院证');
+        toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
       }
     } catch (err: unknown) {
       logger.error('打印住院证失败', err);
       toast.error('打印住院证失败');
     }
   };
+  // 查看模式（全屏 A4 文档预览）
+  const [viewMode, setViewMode] = useState(false);
+  const viewIframeRef = useRef<HTMLIFrameElement>(null);
+
+  const { hospitalName, hospitalEnName } = useHospitalName();
+  const HOSPITAL_NAME = '奶龙国第一人民医院';
+  const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
+
+  // HTML 转义
+  const escapeHtml = (str: string): string => {
+    if (!str) return '';
+    return str
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  };
+
+  // 生成 A4 门诊咨询记录打印 HTML
+  const buildPrintHtml = (): string => {
+    if (!record) return '';
+    const hName = hospitalName || HOSPITAL_NAME;
+    const hEn = hospitalEnName || HOSPITAL_EN;
+    const emblemUrl = typeof window !== 'undefined'
+      ? new URL(nailongEmblem, window.location.href).href
+      : nailongEmblem;
+
+    const isPsychology = record.department === 'psychology' ||
+      record.department === 'psychiatry' ||
+      record.department === 'psychotherapy-clinic' ||
+      (record.departments && record.departments.some((d: string) =>
+        d === 'psychology' || d === 'psychiatry' || d === 'psychotherapy-clinic'));
+    const docTitle = isPsychology ? '心理咨询记录' : '门诊咨询记录';
+
+    const deptName = getDepartmentDisplay(record.department, record.departments);
+
+    // 诊断列表
+    const diagnosisHtml = record.diagnoses && record.diagnoses.length > 0
+      ? record.diagnoses.map((d: DiagnosisItem, i: number) => {
+          const name = getDiagnosisDisplay(d);
+          const icd = getDiagnosisIcd10(d.diseaseKey);
+          return `<div style="margin-bottom:4px;">${i + 1}. ${escapeHtml(name)}${icd ? ` <span style="color:#64748b;font-size:12px;">(${escapeHtml(icd)})</span>` : ''}</div>`;
+        }).join('')
+      : '<div style="color:#94a3b8;">暂无</div>';
+
+    // 治疗方案
+    const planText = formatTreatmentPlanDisplay(record.treatmentPlan || []);
+    const planHtml = planText
+      ? `<pre class="print-pre">${escapeHtml(planText)}</pre>`
+      : '<div style="color:#94a3b8;">暂无</div>';
+
+    // 处方
+    const prescriptionHtml = record.prescriptions && record.prescriptions.length > 0
+      ? `<table style="width:100%;border-collapse:collapse;font-size:13px;margin-top:6px;">
+          <thead>
+            <tr style="background:#f1f5f9;">
+              <th style="border:1px solid #cbd5e1;padding:6px 8px;text-align:left;width:8%;">序号</th>
+              <th style="border:1px solid #cbd5e1;padding:6px 8px;text-align:left;width:30%;">药品名称</th>
+              <th style="border:1px solid #cbd5e1;padding:6px 8px;text-align:left;width:15%;">规格</th>
+              <th style="border:1px solid #cbd5e1;padding:6px 8px;text-align:left;width:12%;">数量</th>
+              <th style="border:1px solid #cbd5e1;padding:6px 8px;text-align:left;width:35%;">用法用量</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${record.prescriptions.map((p: PrescriptionItem, i: number) => {
+              const psychMed = medications[p.drugKey];
+              const genMed = GENERAL_MEDS_BY_KEY[p.drugKey];
+              const drugName = getDrugDisplayNameMap(p.customName || psychMed?.genericName || genMed?.name || p.drugKey);
+              const spec = p.specLabel || '';
+              const qty = p.quantity ? `${p.quantity} ${p.dosageUnit || ''}` : '';
+              const usage = formatPrescriptionDisplay(p).usageLine;
+              return `<tr>
+                <td style="border:1px solid #cbd5e1;padding:6px 8px;">${i + 1}</td>
+                <td style="border:1px solid #cbd5e1;padding:6px 8px;">${escapeHtml(drugName)}</td>
+                <td style="border:1px solid #cbd5e1;padding:6px 8px;">${escapeHtml(spec)}</td>
+                <td style="border:1px solid #cbd5e1;padding:6px 8px;">${escapeHtml(qty)}</td>
+                <td style="border:1px solid #cbd5e1;padding:6px 8px;">${escapeHtml(usage)}</td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>`
+      : '<div style="color:#94a3b8;">暂无处方</div>';
+
+    // 辅助检查（心理测评量表等）
+    let auxExamContent = record.auxiliaryExam || '';
+    if (record.auxiliaryExamScales && record.auxiliaryExamScales.length > 0) {
+      const scalesText = record.auxiliaryExamScales.join('、');
+      if (auxExamContent) {
+        auxExamContent = auxExamContent + '\n心理测评量表：' + scalesText;
+      } else {
+        auxExamContent = '心理测评量表：' + scalesText;
+      }
+    }
+
+    // 签名
+    const doctorNames = (record.doctorName || '').split(/[,，、]/).filter((n: string) => n && n !== '未设置');
+    const signHtml = doctorNames.length > 0
+      ? doctorNames.map((name: string) => {
+          const sigUrl = getSignatureByName(name, 'doctor');
+          return `<div style="display:inline-flex;flex-direction:column;align-items:center;margin-left:32px;">
+            <img src="${sigUrl}" alt="${escapeHtml(name)}签名" style="height:32px;width:auto;object-fit:contain;background:transparent;" />
+            <span style="font-size:12px;color:#475569;margin-top:2px;">${escapeHtml(name)}</span>
+          </div>`;
+        }).join('')
+      : '';
+
+    const visitDateStr = record.visitDate || new Date().toLocaleDateString('zh-CN');
+
+    return `
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<title>${docTitle}</title>
+<style>
+  @page { size: A4 portrait; margin: 15mm; }
+  body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
+  .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; margin-bottom: 20px; border-bottom: 2px solid #334155; }
+  .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
+  .print-logo { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
+  .print-hospital-name { font-size: 24px; font-weight: bold; color: #1a365d; line-height: 1.2; }
+  .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.15em; margin-top: 2px; font-family: Georgia, serif; }
+  .print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
+  .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 10px 0 24px 0; letter-spacing: 0.2em; }
+  .print-section { margin-bottom: 16px; }
+  .print-section-title { font-weight: bold; color: #1e293b; margin-bottom: 6px; font-size: 15px; border-left: 3px solid #2b6cb0; padding-left: 8px; }
+  .print-section-body { padding-left: 11px; font-size: 14px; line-height: 1.8; }
+  .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 4px 0; }
+  .print-info-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px 16px; font-size: 13px; }
+  .print-info-item { display: flex; }
+  .print-info-label { color: #64748b; flex-shrink: 0; }
+  .print-info-value { color: #1a202c; flex: 1; }
+  .print-sign-area { display: flex; justify-content: flex-end; align-items: flex-end; margin-top: 32px; padding-top: 16px; border-top: 1px solid #e2e8f0; }
+  .print-date { text-align: right; font-size: 13px; color: #475569; margin-top: 8px; padding-right: 11px; }
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
+  img { max-width: 100%; }
+  table { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; }
+</style></head><body>
+  <div class="print-header">
+    <div class="print-logo-wrap">
+      <img src="${emblemUrl}" class="print-logo" alt="院徽" />
+      <div>
+        <div class="print-hospital-name">${escapeHtml(hName)}</div>
+        <div class="print-hospital-en">${escapeHtml(hEn)}</div>
+      </div>
+    </div>
+    <div class="print-patient-info">
+      <div>姓名：${escapeHtml(record.patientName || '')} &nbsp; 性别：${escapeHtml(record.gender || '')} &nbsp; 年龄：${escapeHtml(record.age || '')}岁</div>
+      <div>科室：${escapeHtml(deptName)} &nbsp; 病历号：${escapeHtml(record.recordNo || '')}</div>
+      <div>就诊日期：${escapeHtml(visitDateStr)}</div>
+    </div>
+  </div>
+  <h1 class="print-title">${docTitle}</h1>
+
+  <div class="print-section">
+    <div class="print-section-title">患者基本信息</div>
+    <div class="print-section-body">
+      <div class="print-info-grid">
+        <div class="print-info-item"><span class="print-info-label">姓&#12288;&#12288;名：</span><span class="print-info-value">${escapeHtml(record.patientName || '')}</span></div>
+        <div class="print-info-item"><span class="print-info-label">性&#12288;&#12288;别：</span><span class="print-info-value">${escapeHtml(record.gender || '')}</span></div>
+        <div class="print-info-item"><span class="print-info-label">年&#12288;&#12288;龄：</span><span class="print-info-value">${escapeHtml(record.age || '')}岁</span></div>
+        <div class="print-info-item"><span class="print-info-label">民&#12288;&#12288;族：</span><span class="print-info-value">${escapeHtml(record.ethnicity || '-')}</span></div>
+        <div class="print-info-item"><span class="print-info-label">文化程度：</span><span class="print-info-value">${escapeHtml(record.education || '-')}</span></div>
+        <div class="print-info-item"><span class="print-info-label">职&#12288;&#12288;业：</span><span class="print-info-value">${escapeHtml(record.occupation || '-')}</span></div>
+        <div class="print-info-item"><span class="print-info-label">就诊方式：</span><span class="print-info-value">${escapeHtml(record.visitMethod || '-')}</span></div>
+        <div class="print-info-item"><span class="print-info-label">科&#12288;&#12288;室：</span><span class="print-info-value">${escapeHtml(deptName)}</span></div>
+        <div class="print-info-item"><span class="print-info-label">病历号：</span><span class="print-info-value">${escapeHtml(record.recordNo || '')}</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="print-section">
+    <div class="print-section-title">主&#12288;&#12288;诉</div>
+    <div class="print-section-body">
+      <pre class="print-pre">${escapeHtml(record.chiefComplaint || '暂无')}</pre>
+    </div>
+  </div>
+
+  <div class="print-section">
+    <div class="print-section-title">咨询问题 / 现病史</div>
+    <div class="print-section-body">
+      <pre class="print-pre">${escapeHtml(record.presentIllness || '暂无')}</pre>
+    </div>
+  </div>
+
+  <div class="print-section">
+    <div class="print-section-title">既往史</div>
+    <div class="print-section-body">
+      <pre class="print-pre">${escapeHtml(record.pastHistory || '暂无')}</pre>
+    </div>
+  </div>
+
+  <div class="print-section">
+    <div class="print-section-title">个人史 / 家族史</div>
+    <div class="print-section-body">
+      <div style="margin-bottom:8px;"><strong>个人史：</strong>${escapeHtml(record.personalHistory || '暂无')}</div>
+      <div><strong>家族史：</strong>${escapeHtml(record.familyHistory || '暂无')}</div>
+    </div>
+  </div>
+
+  <div class="print-section">
+    <div class="print-section-title">辅助检查 / 评估结果</div>
+    <div class="print-section-body">
+      <pre class="print-pre">${escapeHtml(auxExamContent || '暂无')}</pre>
+    </div>
+  </div>
+
+  <div class="print-section">
+    <div class="print-section-title">初步诊断</div>
+    <div class="print-section-body">
+      ${diagnosisHtml}
+    </div>
+  </div>
+
+  <div class="print-section">
+    <div class="print-section-title">建议方案</div>
+    <div class="print-section-body">
+      ${planHtml}
+      ${record.nonDrugTreatment ? `<div style="margin-top:8px;"><strong>非药物治疗：</strong>${escapeHtml(record.nonDrugTreatment)}</div>` : ''}
+      ${record.healthEducation ? `<div style="margin-top:6px;"><strong>健康教育：</strong>${escapeHtml(record.healthEducation)}</div>` : ''}
+    </div>
+  </div>
+
+  <div class="print-section">
+    <div class="print-section-title">处方明细</div>
+    <div class="print-section-body">
+      ${prescriptionHtml}
+    </div>
+  </div>
+
+  <div class="print-sign-area">
+    ${signHtml}
+  </div>
+  <div class="print-date">咨询时间：${escapeHtml(visitDateStr)}</div>
+<script>
+(function() {
+  function doPrint() {
+    try { window.focus(); window.print(); } catch(e) {}
+  }
+  if (document.readyState === 'complete') {
+    setTimeout(doPrint, 150);
+  } else {
+    window.addEventListener('load', function() { setTimeout(doPrint, 150); });
+  }
+})();
+<\/script>
+</body></html>
+    `;
+  };
+
+  // 打印
+  const handlePrint = (): void => {
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
+      return;
+    }
+    printWindow.document.open();
+    printWindow.document.write(buildPrintHtml());
+    printWindow.document.close();
+  };
+
+  // 导出图片
+  const handleExportImage = (): void => {
+    const html = buildPrintHtml();
+    const iframe = document.createElement('iframe');
+    iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentDocument;
+    if (!doc) {
+      document.body.removeChild(iframe);
+      return;
+    }
+    doc.open();
+    doc.write(html);
+    doc.close();
+
+    const doExport = (): void => {
+      if (!iframe.contentDocument || !iframe.contentDocument.body) return;
+      const body = iframe.contentDocument.body;
+      import('@client/src/utils/export-a4-image')
+        .then(({ exportA4PagedImages }) => {
+          return exportA4PagedImages(body, { fileName: '咨询记录' });
+        })
+        .then(() => { document.body.removeChild(iframe); })
+        .catch(() => { document.body.removeChild(iframe); });
+    };
+
+    iframe.onload = () => {
+      setTimeout(doExport, 300);
+    };
+    setTimeout(() => {
+      if (iframe.contentDocument?.body) doExport();
+    }, 1000);
+  };
+
+  // 查看模式切换
+  const toggleViewMode = (): void => {
+    setViewMode((prev) => !prev);
+  };
+
   // 住院证预约科室ID（SearchableDeptSelect 选中时保存，用于科室名称回显）
   const [appointmentDeptId, setAppointmentDeptId] = useState('');
   const [applyDeptId, setApplyDeptId] = useState('');
@@ -913,7 +1195,7 @@ const ClinicConsultPage = () => {
           try {
             const serverRecord = await getClinicRecord(editId);
             if (serverRecord && !cancelled) {
-              const localRecord: LocalClinicRecord = {
+              const localRecord: ClinicRecord = {
                 id: serverRecord.id,
                 recordNo: serverRecord.recordNo,
                 visitDate: serverRecord.visitDate,
@@ -958,19 +1240,34 @@ const ClinicConsultPage = () => {
                   general: serverRecord.physicalExam?.general ?? '',
                   notes: serverRecord.physicalExam?.notes ?? '',
                   customSpecialtyExams: Array.isArray((serverRecord.physicalExam as { customSpecialtyExams?: unknown })?.customSpecialtyExams)
-                    ? ((serverRecord.physicalExam as { customSpecialtyExams: { id?: string; category?: string; name?: string; result?: string }[] }).customSpecialtyExams)
+                    ? ((serverRecord.physicalExam as { customSpecialtyExams: { id?: string; category?: string; name?: string; result?: string; examSite?: string; examPurpose?: string; clinicalDiagnosis?: string }[] }).customSpecialtyExams)
                         .filter((e) => e && e.name)
                         .map((e) => ({
                           id: e.id ?? `custom-se-${Math.random().toString(36).slice(2, 9)}`,
                           category: e.category ?? '',
                           name: e.name ?? '',
                           result: e.result ?? '',
+                          examSite: e.examSite ?? '',
+                          examPurpose: e.examPurpose ?? '',
+                          clinicalDiagnosis: e.clinicalDiagnosis ?? '',
                         }))
                     : [],
                 },
                 auxiliaryExam: serverRecord.auxiliaryExam || '',
                 auxiliaryExamScales: (serverRecord as { auxiliaryExamScales?: string[] })?.auxiliaryExamScales ?? [],
-                auxiliaryExamSpecialtyExams: [],
+                auxiliaryExamSpecialtyExams: Array.isArray((serverRecord as { auxiliaryExamSpecialtyExams?: unknown })?.auxiliaryExamSpecialtyExams)
+                  ? ((serverRecord as { auxiliaryExamSpecialtyExams: { id?: string; category?: string; name?: string; result?: string; examSite?: string; examPurpose?: string; clinicalDiagnosis?: string }[] }).auxiliaryExamSpecialtyExams)
+                      .filter((e) => e && e.name)
+                      .map((e) => ({
+                        id: e.id ?? `aux-se-${Math.random().toString(36).slice(2, 9)}`,
+                        category: e.category ?? '',
+                        name: e.name ?? '',
+                        result: e.result ?? '',
+                        examSite: e.examSite ?? '',
+                        examPurpose: e.examPurpose ?? '',
+                        clinicalDiagnosis: e.clinicalDiagnosis ?? '',
+                      }))
+                  : [],
                 diagnoses: (serverRecord.diagnoses || []).map((d) => ({
                   diseaseKey: d.diseaseKey,
                   episodeType: d.episodeType,
@@ -1073,6 +1370,7 @@ const ClinicConsultPage = () => {
               const specMigrated = migrateSpecialtyExamsToAuxiliary(localRecord);
               localRecord.physicalExam = specMigrated.physicalExam;
               localRecord.auxiliaryExam = specMigrated.auxiliaryExam;
+              localRecord.auxiliaryExamSpecialtyExams = specMigrated.auxiliaryExamSpecialtyExams;
               // 缓存到本地，方便后续离线查看
               saveRecord(localRecord);
               setRecord(localRecord);
@@ -1127,23 +1425,6 @@ const ClinicConsultPage = () => {
     setRecord((prev) => (prev ? { ...prev, [field]: value } : prev));
   };
 
-  const handlePatientSelect = (p: Patient) => {
-    setRecord((prev) => {
-      if (!prev) return prev;
-      return {
-        ...prev,
-        patientKey: p.id,
-        patientId: p.id,
-        patientName: p.name,
-        gender: p.gender,
-        age: String(p.age || ''),
-        phone: p.phone || prev.phone,
-        address: p.address || prev.address,
-        department: p.department || prev.department,
-      };
-    });
-  };
-
   const updatePhysicalExam = (field: PhysicalExamStringField, value: string) => {
     if (!record) return;
     setRecord({
@@ -1185,10 +1466,14 @@ const ClinicConsultPage = () => {
     });
   };
 
-  const specialtyDeptOptions = EXTRA_DEPARTMENTS.map((d) => ({
-    value: d.name,
-    label: d.name,
-  }));
+  const specialtyDeptOptions = EXTRA_DEPARTMENTS.map((d) => {
+    const { icon, color } = getDeptIconName(d.name);
+    return {
+      value: d.name,
+      label: d.name,
+      icon: <DeptIcon iconName={icon} color={color} />,
+    };
+  });
 
   const addCustomSpecialtyExam = (category: string, name: string, result: string) => {
     setRecord((prev) => {
@@ -1198,6 +1483,9 @@ const ClinicConsultPage = () => {
         category: category || '其他',
         name: name.trim(),
         result: result.trim(),
+        examSite: '',
+        examPurpose: '',
+        clinicalDiagnosis: '',
       };
       if (!newItem.name) return prev;
       return {
@@ -1210,7 +1498,7 @@ const ClinicConsultPage = () => {
     });
   };
 
-  const updateCustomSpecialtyExam = (id: string, patch: Partial<{ category: string; name: string; result: string }>) => {
+  const updateCustomSpecialtyExam = (id: string, patch: Partial<{ category: string; name: string; result: string; examSite: string; examPurpose: string; clinicalDiagnosis: string }>) => {
     setRecord((prev) => {
       if (!prev) return prev;
       return {
@@ -1250,6 +1538,9 @@ const ClinicConsultPage = () => {
         category: specialtyDepartment.trim(),
         name: `${specialtyDepartment.trim()}专科检查`,
         result: specialtyResult.trim(),
+        examSite: '',
+        examPurpose: '',
+        clinicalDiagnosis: '',
       };
       return {
         ...prev,
@@ -1260,6 +1551,51 @@ const ClinicConsultPage = () => {
       };
     });
     setSpecialtyResult('');
+  };
+
+  // 辅助检查区-专科检查
+  const [auxSpecialtyDepartment, setAuxSpecialtyDepartment] = useState('泌尿外科');
+
+  const addAuxSpecialtyExam = () => {
+    if (!auxSpecialtyDepartment.trim()) return;
+    setRecord((prev) => {
+      if (!prev) return prev;
+      const newItem = {
+        id: `aux-se-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        category: auxSpecialtyDepartment.trim(),
+        name: `${auxSpecialtyDepartment.trim()}专科检查`,
+        result: '',
+        examSite: '',
+        examPurpose: '',
+        clinicalDiagnosis: '',
+      };
+      return {
+        ...prev,
+        auxiliaryExamSpecialtyExams: [...(prev.auxiliaryExamSpecialtyExams || []), newItem],
+      };
+    });
+  };
+
+  const removeAuxSpecialtyExam = (id: string) => {
+    setRecord((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        auxiliaryExamSpecialtyExams: (prev.auxiliaryExamSpecialtyExams || []).filter((item) => item.id !== id),
+      };
+    });
+  };
+
+  const updateAuxSpecialtyExam = (id: string, patch: Partial<{ category: string; name: string; result: string; examSite: string; examPurpose: string; clinicalDiagnosis: string }>) => {
+    setRecord((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        auxiliaryExamSpecialtyExams: (prev.auxiliaryExamSpecialtyExams || []).map((item) =>
+          item.id === id ? { ...item, ...patch } : item,
+        ),
+      };
+    });
   };
 
   // 所有可搜索的诊断（精神科组合 + 全科疾病）
@@ -1278,14 +1614,17 @@ const ClinicConsultPage = () => {
   const diseaseResults = useMemo(() => {
     if (!diagnosisQuery.trim()) return [];
     const q = diagnosisQuery.toLowerCase();
+     const targetDiags = diagnosisTarget === 'preliminary'
+       ? (record?.preliminaryDiagnoses ?? [])
+       : (record?.diagnoses ?? []);
      const selectedKeys = new Set(
-       record?.diagnoses.map((di: DiagnosisItem) => di.diseaseKey) ?? [],
+       targetDiags.map((di: DiagnosisItem) => di.diseaseKey),
      );
      // 自定义诊断按名称去重（因为每次添加都会生成新 key）
      const selectedCustomNames = new Set(
-       record?.diagnoses
+       targetDiags
          .filter((di: DiagnosisItem) => di.diseaseKey.startsWith('custom-user-'))
-         .map((di: DiagnosisItem) => (di.customName || '').toLowerCase()) ?? [],
+         .map((di: DiagnosisItem) => (di.customName || '').toLowerCase()),
      );
     type ResultItem = {
       key: string;
@@ -1336,31 +1675,33 @@ const ClinicConsultPage = () => {
         comboCount++;
       }
     }
-    // ICD 编码库搜索（最多 20 条，总结果上限 30）
+    // ICD 编码库搜索（按诊断名分组，同时携带ICD-10和ICD-11双码，总结果上限 30）
     const icdLimit = Math.max(0, 30 - results.length);
     if (icdLimit > 0) {
-      const icdHits = searchIcd(diagnosisQuery.trim(), { limit: icdLimit + 10 });
+      const icdHits = searchIcdGrouped(diagnosisQuery.trim(), { limit: icdLimit + 10, version: 'all' });
       for (const entry of icdHits) {
         if (results.length >= 30) break;
-        // 避免与已有结果重复（按编码近似判断）
-        const dup =
-          entry.version === 'ICD-10'
-            ? results.some((r) => r.icd10 === entry.code)
-            : results.some((r) => r.icd11 === entry.code);
+        // 避免与已有结果重复（按名称和编码近似判断）
+        const dup = results.some(
+          (r) =>
+            (entry.icd10Code && r.icd10 === entry.icd10Code) ||
+            (entry.icd11Code && r.icd11 === entry.icd11Code) ||
+            r.baseName === entry.name,
+        );
         if (dup) continue;
         const selected = selectedKeys.has(entry.key);
         results.push({
           key: entry.key,
           baseName: entry.name,
-          icd10: entry.version === 'ICD-10' ? entry.code : undefined,
-          icd11: entry.version === 'ICD-11' ? entry.code : undefined,
-          source: entry.version === 'ICD-10' ? 'icd10' : 'icd11',
+          icd10: entry.icd10Code,
+          icd11: entry.icd11Code,
+          source: entry.version === 'both' || entry.version === 'ICD-10' ? 'icd10' : 'icd11',
           selected,
-          icdVersion: entry.version,
-          icdCode: entry.code,
+          icdVersion: entry.version === 'both' ? 'ICD-10' : entry.version,
+          icdCode: entry.icd10Code || entry.icd11Code || '',
         });
-       }
-     }
+      }
+    }
      // 自定义诊断（排在官方数据之后）
      const customHits = searchCustomDiagnoses(diagnosisQuery.trim());
      for (const cd of customHits) {
@@ -1378,7 +1719,7 @@ const ClinicConsultPage = () => {
        });
      }
      return results;
-   }, [diagnosisQuery, record?.diagnoses, allSearchableDiagnoses]);
+   }, [diagnosisQuery, record?.diagnoses, record?.preliminaryDiagnoses, diagnosisTarget, allSearchableDiagnoses]);
 
   const hasComboOptions = (combo: DiagnosisCombo | undefined): boolean => {
     if (!combo) return false;
@@ -1414,11 +1755,16 @@ const ClinicConsultPage = () => {
   // 业务规则：1) 已存在则移除（支持取消勾选）；2) 若为精神科诊断组合（含亚型/严重程度等选项），先打开组合编辑弹窗
   const addDiagnosis = (diseaseKey: string) => {
     if (!record) return;
-    const existingIndex = record.diagnoses.findIndex(
+    const targetArr = diagnosisTarget === 'preliminary' ? record.preliminaryDiagnoses : record.diagnoses;
+    const existingIndex = targetArr.findIndex(
       (d: DiagnosisItem) => d.diseaseKey === diseaseKey,
     );
     if (existingIndex >= 0) {
-      removeDiagnosis(existingIndex);
+      if (diagnosisTarget === 'preliminary') {
+        removePreliminaryDiagnosis(existingIndex);
+      } else {
+        removeDiagnosis(existingIndex);
+      }
       return;
     }
     const resolvedKey = resolveComboKey(diseaseKey) ?? diseaseKey;
@@ -1427,6 +1773,56 @@ const ClinicConsultPage = () => {
       openComboModal(resolvedKey);
     } else {
       const item: DiagnosisItem = { diseaseKey: resolvedKey };
+      if (diagnosisTarget === 'preliminary') {
+        setRecord({
+          ...record,
+          preliminaryDiagnoses: [...record.preliminaryDiagnoses, item],
+        });
+      } else {
+        setRecord({
+          ...record,
+          diagnoses: [...record.diagnoses, item],
+        });
+      }
+    }
+  };
+
+  // 从 ICD 编码库直接添加诊断（支持双码：ICD-10 + ICD-11）
+  // ICD-10 编码存入 customIcd10；ICD-11 编码暂存到 subtype 字段（复用现有类型结构）
+  const addIcdDiagnosis = (entry: {
+    key: string;
+    name: string;
+    icd10Code?: string;
+    icd11Code?: string;
+  }) => {
+    if (!record) return;
+    const targetArr = diagnosisTarget === 'preliminary' ? record.preliminaryDiagnoses : record.diagnoses;
+    const existingIndex = targetArr.findIndex(
+      (d: DiagnosisItem) => d.diseaseKey === entry.key,
+    );
+    if (existingIndex >= 0) {
+      if (diagnosisTarget === 'preliminary') {
+        removePreliminaryDiagnosis(existingIndex);
+      } else {
+        removeDiagnosis(existingIndex);
+      }
+      return;
+    }
+    const item: DiagnosisItem = {
+      diseaseKey: entry.key,
+      customName: entry.name,
+      customIcd10: entry.icd10Code,
+    };
+    // 把 ICD-11 编码也捎带存：利用 subtype 字段暂存 icd11 编码（避免扩展类型）
+    if (entry.icd11Code) {
+      item.subtype = entry.icd11Code;
+    }
+    if (diagnosisTarget === 'preliminary') {
+      setRecord({
+        ...record,
+        preliminaryDiagnoses: [...record.preliminaryDiagnoses, item],
+      });
+    } else {
       setRecord({
         ...record,
         diagnoses: [...record.diagnoses, item],
@@ -1434,50 +1830,38 @@ const ClinicConsultPage = () => {
     }
   };
 
-  // 从 ICD 编码库直接添加诊断（ICD-10 或 ICD-11）
-  // ICD-10 编码存入 customIcd10；ICD-11 编码暂存到 subtype 字段（复用现有类型结构）
-  const addIcdDiagnosis = (entry: IcdEntry) => {
-    if (!record) return;
-    const existingIndex = record.diagnoses.findIndex(
-      (d: DiagnosisItem) => d.diseaseKey === entry.key,
-    );
-    if (existingIndex >= 0) {
-      removeDiagnosis(existingIndex);
-      return;
-    }
-    const item: DiagnosisItem = {
-      diseaseKey: entry.key,
-      customName: entry.name,
-      customIcd10: entry.version === 'ICD-10' ? entry.code : undefined,
-    };
-    // 把 ICD-11 编码也捎带存：利用 subtype 字段暂存 icd11 编码（避免扩展类型）
-    if (entry.version === 'ICD-11') {
-      item.subtype = entry.code;
-    }
-    setRecord({
-      ...record,
-      diagnoses: [...record.diagnoses, item],
-    });
-  };
-
   const confirmCombo = () => {
     if (!record || !comboDraft) return;
     if (comboEditIndex !== null) {
-      const newDiagnoses = [...record.diagnoses];
-      newDiagnoses[comboEditIndex] = comboDraft;
-      setRecord({ ...record, diagnoses: newDiagnoses });
+      if (diagnosisTarget === 'preliminary') {
+        const newArr = [...record.preliminaryDiagnoses];
+        newArr[comboEditIndex] = comboDraft;
+        setRecord({ ...record, preliminaryDiagnoses: newArr });
+      } else {
+        const newDiagnoses = [...record.diagnoses];
+        newDiagnoses[comboEditIndex] = comboDraft;
+        setRecord({ ...record, diagnoses: newDiagnoses });
+      }
     } else {
+      const targetArr = diagnosisTarget === 'preliminary' ? record.preliminaryDiagnoses : record.diagnoses;
       // 去重：已存在则不添加
-      if (record.diagnoses.some((d: DiagnosisItem) => d.diseaseKey === comboDraft.diseaseKey)) {
+      if (targetArr.some((d: DiagnosisItem) => d.diseaseKey === comboDraft.diseaseKey)) {
         setComboModalOpen(false);
         setComboDraft(null);
         setComboEditIndex(null);
         return;
       }
-      setRecord({
-        ...record,
-        diagnoses: [...record.diagnoses, comboDraft],
-      });
+      if (diagnosisTarget === 'preliminary') {
+        setRecord({
+          ...record,
+          preliminaryDiagnoses: [...record.preliminaryDiagnoses, comboDraft],
+        });
+      } else {
+        setRecord({
+          ...record,
+          diagnoses: [...record.diagnoses, comboDraft],
+        });
+      }
     }
     setComboModalOpen(false);
     setComboDraft(null);
@@ -1507,6 +1891,14 @@ const ClinicConsultPage = () => {
     setRecord({ ...record, diagnoses: newDiagnoses });
   };
 
+  // 删除指定位置的初步印象条目
+  const removePreliminaryDiagnosis = (index: number) => {
+    if (!record) return;
+    const newArr = [...record.preliminaryDiagnoses];
+    newArr.splice(index, 1);
+    setRecord({ ...record, preliminaryDiagnoses: newArr });
+  };
+
   // 切换诊断的"疑似"标记：用于表示该诊断为疑似诊断而非确诊
   const toggleDiagnosisSuspected = (index: number) => {
     if (!record) return;
@@ -1515,6 +1907,16 @@ const ClinicConsultPage = () => {
     item.isSuspected = !item.isSuspected;
     newDiagnoses[index] = item;
     setRecord({ ...record, diagnoses: newDiagnoses });
+  };
+
+  // 切换初步印象的"疑似"标记
+  const togglePreliminarySuspected = (index: number) => {
+    if (!record) return;
+    const newArr = [...record.preliminaryDiagnoses];
+    const item = { ...newArr[index] };
+    item.isSuspected = !item.isSuspected;
+    newArr[index] = item;
+    setRecord({ ...record, preliminaryDiagnoses: newArr });
   };
 
   const moveDiagnosis = (index: number, direction: 'up' | 'down') => {
@@ -1608,7 +2010,13 @@ const ClinicConsultPage = () => {
           clinicalDiagnosis:
             existing?.clinicalDiagnosis ??
             (record?.diagnoses[0]?.diseaseKey
-              ? getDiagnosisDisplay(record.diagnoses[0])
+              ? formatDiagnosisDualCode(
+                  getDiagnosisDisplay(record.diagnoses[0]),
+                  record.diagnoses[0].customIcd10 || getDiagnosisIcd10(record.diagnoses[0].diseaseKey),
+                  record.diagnoses[0].diseaseKey.startsWith('icd11:')
+                    ? (record.diagnoses[0].subtype || record.diagnoses[0].diseaseKey.slice(6))
+                    : getDiagnosisIcd11(record.diagnoses[0].diseaseKey),
+                )
               : ''),
         };
       }
@@ -2153,13 +2561,21 @@ const ClinicConsultPage = () => {
       customName: name,
       customIcd10: icd10,
     };
-    if (record.diagnoses.some((d: DiagnosisItem) => d.diseaseKey === customKey)) {
+    const targetArr = diagnosisTarget === 'preliminary' ? record.preliminaryDiagnoses : record.diagnoses;
+    if (targetArr.some((d: DiagnosisItem) => d.diseaseKey === customKey)) {
       return;
     }
-    setRecord({
-      ...record,
-      diagnoses: [...record.diagnoses, item],
-    });
+    if (diagnosisTarget === 'preliminary') {
+      setRecord({
+        ...record,
+        preliminaryDiagnoses: [...record.preliminaryDiagnoses, item],
+      });
+    } else {
+      setRecord({
+        ...record,
+        diagnoses: [...record.diagnoses, item],
+      });
+    }
     // 持久化到 localStorage，供下次搜索时复用
     saveCustomDiagnosis({
       key: customKey,
@@ -2244,7 +2660,13 @@ const ClinicConsultPage = () => {
         clinicalPurpose: '',
         clinicalDiagnosis:
           record?.diagnoses[0]?.diseaseKey
-            ? getDiagnosisDisplay(record.diagnoses[0])
+            ? formatDiagnosisDualCode(
+                getDiagnosisDisplay(record.diagnoses[0]),
+                record.diagnoses[0].customIcd10 || getDiagnosisIcd10(record.diagnoses[0].diseaseKey),
+                record.diagnoses[0].diseaseKey.startsWith('icd11:')
+                  ? (record.diagnoses[0].subtype || record.diagnoses[0].diseaseKey.slice(6))
+                  : getDiagnosisIcd11(record.diagnoses[0].diseaseKey),
+              )
             : '',
       },
     }));
@@ -2585,15 +3007,23 @@ const ClinicConsultPage = () => {
         const isIcd11 = di.diseaseKey.startsWith('icd11:');
         let displayName = '';
         if (isCustom && di.customName) {
-          displayName = di.customIcd10
-            ? `${di.customName}（${di.customIcd10}）`
-            : di.customName;
+          displayName = formatDiagnosisDualCode(
+            di.customName,
+            di.customIcd10,
+            undefined,
+          );
         } else if (isIcd10 || isIcd11) {
           const name = di.customName || di.diseaseKey;
-          const code = isIcd10 ? di.customIcd10 : di.subtype;
-          displayName = code ? `${name}（${code}）` : name;
+          displayName = formatDiagnosisDualCode(
+            name,
+            isIcd10 ? (di.customIcd10 || di.diseaseKey.slice(6)) : undefined,
+            isIcd11 ? (di.subtype || di.diseaseKey.slice(6)) : undefined,
+          );
         } else {
-          displayName = getDiagnosisDisplay(di);
+          const baseName = getDiagnosisDisplay(di);
+          const icd10 = di.customIcd10 ?? getDiagnosisIcd10(di.diseaseKey);
+          const icd11 = getDiagnosisIcd11(di.diseaseKey);
+          displayName = formatDiagnosisDualCode(baseName, icd10, icd11);
         }
         let icd10: string | undefined;
         let icd11: string | undefined;
@@ -2683,6 +3113,7 @@ const ClinicConsultPage = () => {
       familyHistory: record.familyHistory,
       physicalExam: record.physicalExam,
       auxiliaryExam: encodeAuxExamScalesIntoText(record.auxiliaryExam, record.auxiliaryExamScales),
+      auxiliaryExamSpecialtyExams: record.auxiliaryExamSpecialtyExams,
       diagnoses: apiDiagnoses,
       treatmentPlan: record.treatmentPlan,
       nonDrugTreatment: record.nonDrugTreatment,
@@ -2697,7 +3128,14 @@ const ClinicConsultPage = () => {
   const openHospitalCertDialog = (): void => {
     if (!record) return;
     const diagnosisText = record.diagnoses
-      .map((d: DiagnosisItem) => getDiagnosisDisplay(d) || '')
+      .map((d: DiagnosisItem) => {
+        const name = getDiagnosisDisplay(d) || '';
+        if (!name) return '';
+        const icd10 = d.customIcd10 || getDiagnosisIcd10(d.diseaseKey);
+        const isIcd11 = d.diseaseKey.startsWith('icd11:');
+        const icd11 = isIcd11 ? (d.subtype || d.diseaseKey.slice(6)) : getDiagnosisIcd11(d.diseaseKey);
+        return formatDiagnosisDualCode(name, icd10, icd11);
+      })
       .filter(Boolean)
       .join('；');
     const primaryDoctorName = displayDoctors[0] || profile.name || '';
@@ -2832,6 +3270,13 @@ const ClinicConsultPage = () => {
       if (isEditMode && UUID_REGEX.test(record.id)) {
         await updateClinicRecord(record.id, payload);
         saveRecord(record);
+        // 同步患者到全局存储
+        try {
+          syncPatientFromClinicRecord(record);
+          notifyPatientStoreChanged();
+        } catch (err) {
+          logger.warn('同步患者到全局存储失败', err);
+        }
         logger.info('病历已更新到后端', record.id);
         toast.success('保存成功（已同步）');
         setRecord(record);
@@ -2841,8 +3286,15 @@ const ClinicConsultPage = () => {
       } else {
         const result = await createClinicRecord(payload);
         const oldLocalId = record.id;
-        const updatedRecord: LocalClinicRecord = { ...record, id: result.id };
+        const updatedRecord: ClinicRecord = { ...record, id: result.id };
         saveRecord(updatedRecord);
+        // 同步患者到全局存储
+        try {
+          syncPatientFromClinicRecord(updatedRecord);
+          notifyPatientStoreChanged();
+        } catch (err) {
+          logger.warn('同步患者到全局存储失败', err);
+        }
         if (oldLocalId && oldLocalId !== result.id) {
           deleteRecord(oldLocalId);
         }
@@ -2947,16 +3399,6 @@ const ClinicConsultPage = () => {
         <div className="bg-white border-b border-[#bee3f8]">
           <div className="max-w-[960px] mx-auto px-4 md:px-6 py-2">
             <div className="grid grid-cols-2 md:grid-cols-3 gap-x-3 gap-y-2 text-xs">
-              <div>
-                <label className="text-[#718096] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>选择患者</label>
-                <PatientSelect
-                  patientType="all"
-                  value={(record as { patientKey?: string; patientId?: string }).patientKey || (record as { patientKey?: string; patientId?: string }).patientId || ''}
-                  onChange={handlePatientSelect}
-                  placeholder="搜索姓名/住院号/门诊号"
-                  allowCreate={true}
-                />
-              </div>
                <div>
                   <label className="text-[#718096] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>就诊方式</label>
                   <ComboboxSelect
@@ -3101,13 +3543,7 @@ const ClinicConsultPage = () => {
         </div>
 
 
-       {/* 门诊病历编辑器（新组件暂未接入，占位） */}
-       <div className="max-w-[960px] mx-auto px-4 md:px-6 py-5 pb-24">
-         <div />
-       </div>
-
-       {/* 原表单代码（已由 ClinicConsultEditor 替代，保留用于参考） */}
-       <main className="max-w-[960px] mx-auto px-4 md:px-6 py-5 pb-24" style={{ display: 'none' }}>
+       <main className="max-w-[960px] mx-auto px-4 md:px-6 py-5 pb-24">
          <div
            className="bg-white border border-[#bee3f8] rounded-[2px] overflow-hidden"
            style={{
@@ -3326,27 +3762,77 @@ const ClinicConsultPage = () => {
                  {(record.physicalExam.customSpecialtyExams || []).length > 0 && (
                    <div className="space-y-1.5">
                      {(record.physicalExam.customSpecialtyExams || []).map((item) => (
-                       <div key={item.id} className="flex items-center gap-1 flex-wrap">
-                         <span className="text-xs text-[#2d3748] flex-shrink-0 whitespace-nowrap" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-                           {item.name}：
-                         </span>
+                       <div
+                         key={item.id}
+                         className="px-2 py-1.5 bg-[#ebf4ff] border border-[#bee3f8] rounded-[2px] space-y-1.5"
+                       >
+                         <div className="flex items-center justify-between gap-2">
+                           <span className="text-xs text-[#3182ce] font-medium" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                             {item.name}
+                           </span>
+                           <button
+                             type="button"
+                             onClick={() => removeCustomSpecialtyExam(item.id)}
+                             className="text-[#3182ce]/60 hover:text-[#c53030] flex-shrink-0"
+                             aria-label={`删除${item.name}`}
+                           >
+                             <X className="w-3 h-3" />
+                           </button>
+                         </div>
                          <textarea
                            rows={1}
                            value={item.result}
                            onChange={(e) => updateCustomSpecialtyExam(item.id, { result: e.target.value })}
                            placeholder="请输入专科检查内容/结果"
-                           className={`${textareaClass} text-xs flex-1 min-w-[120px]`}
+                           className={`${textareaClass} text-xs`}
                            style={{ fontFamily: '"SimSun", "宋体", serif' }}
                          />
-                         <button
-                           type="button"
-                           onClick={() => removeCustomSpecialtyExam(item.id)}
-                           className="text-[#c53030] hover:text-[#9b2c2c] text-xs px-1.5 py-0.5 flex-shrink-0"
-                           style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                           aria-label={`删除${item.name}`}
-                         >
-                           删除
-                         </button>
+                         <div className="grid grid-cols-3 gap-1.5">
+                           {specialtyHasExamSite(item.category) && (
+                             <div>
+                               <label className="text-[10px] text-[#718096] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                                 检查部位
+                               </label>
+                               <ComboboxSelect
+                                 value={item.examSite || ''}
+                                 onChange={(val) => updateCustomSpecialtyExam(item.id, { examSite: val })}
+                                 options={(SPECIALTY_SITE_PRESETS[item.category] || []).map((s) => ({ value: s, label: s }))}
+                                 placeholder="请选择"
+                                 searchPlaceholder="输入或搜索..."
+                                 allowCustom={true}
+                                 size="sm"
+                               />
+                             </div>
+                           )}
+                           <div>
+                             <label className="text-[10px] text-[#718096] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                               检查目的
+                             </label>
+                             <ComboboxSelect
+                               value={item.examPurpose || ''}
+                               onChange={(val) => updateCustomSpecialtyExam(item.id, { examPurpose: val })}
+                               options={(SPECIALTY_PURPOSE_PRESETS[item.category] || []).map((s) => ({ value: s, label: s }))}
+                               placeholder="请选择"
+                               searchPlaceholder="输入或搜索..."
+                               allowCustom={true}
+                               size="sm"
+                             />
+                           </div>
+                           <div>
+                             <label className="text-[10px] text-[#718096] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                               临床诊断
+                             </label>
+                             <ComboboxSelect
+                               value={item.clinicalDiagnosis || ''}
+                               onChange={(val) => updateCustomSpecialtyExam(item.id, { clinicalDiagnosis: val })}
+                               options={allSearchableDiagnoses.map((d) => ({ value: d.name, label: d.name }))}
+                               placeholder="请选择"
+                               searchPlaceholder="输入诊断名搜索..."
+                               allowCustom={true}
+                               size="sm"
+                             />
+                           </div>
+                         </div>
                        </div>
                      ))}
                    </div>
@@ -3421,6 +3907,28 @@ const ClinicConsultPage = () => {
                  >
                    <Brain className="w-3.5 h-3.5" />
                    选择心理测评
+                 </button>
+               </div>
+               {/* 专科检查：科室选择 + 添加按钮 */}
+               <div className="flex items-center gap-2">
+                 <ComboboxSelect
+                   value={auxSpecialtyDepartment}
+                   onChange={(val) => setAuxSpecialtyDepartment(val || '')}
+                   options={specialtyDeptOptions}
+                   placeholder="选择科室"
+                   searchPlaceholder="输入科室名搜索..."
+                   allowCustom={true}
+                   size="sm"
+                   className="flex-1 min-w-[120px] max-w-[200px]"
+                 />
+                 <button
+                   type="button"
+                   onClick={addAuxSpecialtyExam}
+                   disabled={!auxSpecialtyDepartment.trim()}
+                   className="px-2.5 py-1 text-xs bg-[#38a169] text-white rounded-[2px] hover:bg-[#2f855a] transition-colors flex-shrink-0 whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
+                   style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                 >
+                   + 添加专科检查
                  </button>
                </div>
                {(selectedAuxExamItemsWithCustom.length > 0 || auxExamOther.trim()) && (
@@ -3520,7 +4028,7 @@ const ClinicConsultPage = () => {
                           </div>
                           <div>
                             <label className="text-[10px] text-[#718096] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-                              临床目的
+                              检查目的
                             </label>
                             <input
                               type="text"
@@ -3568,6 +4076,88 @@ const ClinicConsultPage = () => {
                        </button>
                      </span>
                    )}
+                 </div>
+               )}
+               {/* 辅助检查-专科检查 */}
+               {(record.auxiliaryExamSpecialtyExams || []).length > 0 && (
+                 <div className="space-y-1.5">
+                   <p className="text-xs text-[#2c5282] font-medium" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                     专科检查
+                   </p>
+                   {(record.auxiliaryExamSpecialtyExams || []).map((item) => (
+                     <div
+                       key={item.id}
+                       className="px-2 py-1.5 bg-[#ebf4ff] border border-[#bee3f8] rounded-[2px] space-y-1.5"
+                     >
+                       <div className="flex items-center justify-between gap-2">
+                         <span className="text-xs text-[#3182ce] font-medium" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                           {item.name}
+                         </span>
+                         <button
+                           type="button"
+                           onClick={() => removeAuxSpecialtyExam(item.id)}
+                           className="text-[#3182ce]/60 hover:text-[#c53030] flex-shrink-0"
+                           aria-label={`删除${item.name}`}
+                         >
+                           <X className="w-3 h-3" />
+                         </button>
+                       </div>
+                       <textarea
+                         rows={1}
+                         value={item.result}
+                         onChange={(e) => updateAuxSpecialtyExam(item.id, { result: e.target.value })}
+                         placeholder="请输入专科检查内容/结果"
+                         className={`${textareaClass} text-xs`}
+                         style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                       />
+                       <div className="grid grid-cols-3 gap-1.5">
+                         {specialtyHasExamSite(item.category) && (
+                           <div>
+                             <label className="text-[10px] text-[#718096] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                               检查部位
+                             </label>
+                             <ComboboxSelect
+                               value={item.examSite || ''}
+                               onChange={(val) => updateAuxSpecialtyExam(item.id, { examSite: val })}
+                               options={(SPECIALTY_SITE_PRESETS[item.category] || []).map((s) => ({ value: s, label: s }))}
+                               placeholder="请选择"
+                               searchPlaceholder="输入或搜索..."
+                               allowCustom={true}
+                               size="sm"
+                             />
+                           </div>
+                         )}
+                         <div>
+                           <label className="text-[10px] text-[#718096] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                             检查目的
+                           </label>
+                           <ComboboxSelect
+                             value={item.examPurpose || ''}
+                             onChange={(val) => updateAuxSpecialtyExam(item.id, { examPurpose: val })}
+                             options={(SPECIALTY_PURPOSE_PRESETS[item.category] || []).map((s) => ({ value: s, label: s }))}
+                             placeholder="请选择"
+                             searchPlaceholder="输入或搜索..."
+                             allowCustom={true}
+                             size="sm"
+                           />
+                         </div>
+                         <div>
+                           <label className="text-[10px] text-[#718096] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                             临床诊断
+                           </label>
+                           <ComboboxSelect
+                             value={item.clinicalDiagnosis || ''}
+                             onChange={(val) => updateAuxSpecialtyExam(item.id, { clinicalDiagnosis: val })}
+                             options={allSearchableDiagnoses.map((d) => ({ value: d.name, label: d.name }))}
+                             placeholder="请选择"
+                             searchPlaceholder="输入诊断名搜索..."
+                             allowCustom={true}
+                             size="sm"
+                           />
+                         </div>
+                       </div>
+                     </div>
+                   ))}
                  </div>
                )}
             </div>
@@ -3775,7 +4365,13 @@ const ClinicConsultPage = () => {
                                      clinicalPurpose: '',
                                      clinicalDiagnosis:
                                        record?.diagnoses[0]?.diseaseKey
-                                         ? getDiagnosisDisplay(record.diagnoses[0])
+                                         ? formatDiagnosisDualCode(
+                                             getDiagnosisDisplay(record.diagnoses[0]),
+                                             record.diagnoses[0].customIcd10 || getDiagnosisIcd10(record.diagnoses[0].diseaseKey),
+                                             record.diagnoses[0].diseaseKey.startsWith('icd11:')
+                                               ? (record.diagnoses[0].subtype || record.diagnoses[0].diseaseKey.slice(6))
+                                               : getDiagnosisIcd11(record.diagnoses[0].diseaseKey),
+                                           )
                                          : '',
                                    },
                                  }));
@@ -3853,6 +4449,87 @@ const ClinicConsultPage = () => {
             </DialogContent>
           </Dialog>
 
+          {/* 初步印象 */}
+           <div className="mt-1 mb-2 -mx-4 md:-mx-5 px-4 md:px-5 py-1 bg-[#fffaf0] border-y border-[#feebc8]">
+             <h3 className="text-sm font-bold text-[#c05621] pl-2 border-l-2 border-[#dd6b20]" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+               初步印象
+             </h3>
+           </div>
+           <div className="mb-2">
+            <p className="mb-1" style={labelStyle}>
+              初步印象：
+            </p>
+            <div className="pl-10 space-y-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setDiagnosisTarget('preliminary');
+                  setDiagnosisDialogOpen(true);
+                }}
+                className="px-3 py-1.5 text-sm border border-[#dd6b20] text-[#dd6b20] bg-white rounded-[2px] hover:bg-[#fffaf0] transition-colors inline-flex items-center gap-1"
+                style={{ fontFamily: '"SimSun", "宋体", serif' }}
+              >
+                <Plus className="w-3.5 h-3.5" />
+                添加初步印象
+              </button>
+
+                      {/* 已选初步印象 chip 列表 */}
+              {record.preliminaryDiagnoses.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {record.preliminaryDiagnoses.map((item, index) => {
+                    const name = getDiagnosisDisplay(item);
+                    const icd10 = item.customIcd10 || getDiagnosisIcd10(item.diseaseKey);
+                    const isIcd11 = item.diseaseKey.startsWith('icd11:');
+                    const icd11 = isIcd11 ? (item.subtype || item.diseaseKey.slice(6)) : getDiagnosisIcd11(item.diseaseKey);
+                    const displayName = formatDiagnosisDualCode(name, icd10, icd11);
+                    const isPrimary = index === 0;
+                    return (
+                        <span
+                          key={item.diseaseKey}
+                          className={`px-2 py-1 text-xs border rounded-[2px] inline-flex items-center gap-1 transition-all duration-150 select-none ${
+                            isPrimary
+                              ? 'bg-[#dd6b20] text-white border-[#dd6b20]'
+                              : 'bg-[#fffaf0] text-[#c05621] border-[#feebc8]'
+                          }`}
+                          style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                        >
+                        <span className="max-w-[180px] truncate" title={displayName}>
+                          {displayName}
+                        </span>
+                        <label className="inline-flex items-center gap-0.5 ml-0.5 cursor-pointer select-none">
+                          <input
+                            type="checkbox"
+                            checked={item.isSuspected ?? false}
+                            onChange={() => togglePreliminarySuspected(index)}
+                            className={`w-3 h-3 cursor-pointer ${isPrimary ? 'accent-white' : 'accent-[#dd6b20]'}`}
+                            aria-label="疑似"
+                          />
+                          <span className={`text-[10px] ${isPrimary ? 'text-orange-100' : 'text-[#7c2d12]'}`}>
+                            疑似？
+                          </span>
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => removePreliminaryDiagnosis(index)}
+                          className={`flex-shrink-0 ${isPrimary ? 'text-white/80 hover:text-white' : 'text-[#c05621]/60 hover:text-[#c53030]'}`}
+                          aria-label="删除初步印象"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </span>
+                    );
+                  })}
+                </div>
+              )}
+
+              {record.preliminaryDiagnoses.length === 0 && (
+                <p className="text-xs text-[#a0aec0]" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                  尚未添加初步印象
+                </p>
+              )}
+            </div>
+          </div>
+
           {/* 诊断 */}
            <div className="mt-1 mb-2 -mx-4 md:-mx-5 px-4 md:px-5 py-1 bg-[#ebf8ff] border-y border-[#bee3f8]">
              <h3 className="text-sm font-bold text-[#2c5282] pl-2 border-l-2 border-[#3182ce]" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
@@ -3866,7 +4543,10 @@ const ClinicConsultPage = () => {
             <div className="pl-10 space-y-2">
               <button
                 type="button"
-                onClick={() => setDiagnosisDialogOpen(true)}
+                onClick={() => {
+                  setDiagnosisTarget('final');
+                  setDiagnosisDialogOpen(true);
+                }}
                 className="px-3 py-1.5 text-sm border border-[#3182ce] text-[#3182ce] bg-white rounded-[2px] hover:bg-[#ebf4ff] transition-colors inline-flex items-center gap-1"
                 style={{ fontFamily: '"SimSun", "宋体", serif' }}
               >
@@ -3885,10 +4565,11 @@ const ClinicConsultPage = () => {
                   )}
                   {record.diagnoses.map((item, index) => {
                     const combo = DIAGNOSIS_COMBO_OPTIONS[item.diseaseKey];
-                    const displayName = getDiagnosisDisplay(item);
+                    const name = getDiagnosisDisplay(item);
                     const icd10 = item.customIcd10 || getDiagnosisIcd10(item.diseaseKey);
                     const isIcd11 = item.diseaseKey.startsWith('icd11:');
                     const icd11 = isIcd11 ? (item.subtype || item.diseaseKey.slice(6)) : getDiagnosisIcd11(item.diseaseKey);
+                    const displayName = formatDiagnosisDualCode(name, icd10, icd11);
                     const isPrimary = index === 0;
                     return (
                         <span
@@ -3916,11 +4597,6 @@ const ClinicConsultPage = () => {
                         <span className="max-w-[180px] truncate" title={displayName}>
                           {displayName}
                         </span>
-                        {(icd10 || icd11) && (
-                          <span className={`text-[10px] ${isPrimary ? 'text-blue-100' : 'text-[#718096]'}`}>
-                            （{[icd10 && `ICD-10：${icd10}`, icd11 && `ICD-11：${icd11}`].filter(Boolean).join('；')}）
-                          </span>
-                        )}
                         <label className="inline-flex items-center gap-0.5 ml-0.5 cursor-pointer select-none">
                           <input
                             type="checkbox"
@@ -4001,11 +4677,16 @@ const ClinicConsultPage = () => {
                           onClick={() => {
                             if (isCustom) {
                               if (!record) return;
-                              const existingIndex = record.diagnoses.findIndex(
+                              const targetArr = diagnosisTarget === 'preliminary' ? record.preliminaryDiagnoses : record.diagnoses;
+                              const existingIndex = targetArr.findIndex(
                                 (diag: DiagnosisItem) => diag.customName === d.baseName,
                               );
                               if (existingIndex >= 0) {
-                                removeDiagnosis(existingIndex);
+                                if (diagnosisTarget === 'preliminary') {
+                                  removePreliminaryDiagnosis(existingIndex);
+                                } else {
+                                  removeDiagnosis(existingIndex);
+                                }
                                 return;
                               }
                               const rand = Math.random().toString(36).slice(2, 8);
@@ -4014,16 +4695,23 @@ const ClinicConsultPage = () => {
                                 customName: d.baseName,
                                 customIcd10: d.icd10,
                               };
-                              setRecord({
-                                ...record,
-                                diagnoses: [...record.diagnoses, item],
-                              });
+                              if (diagnosisTarget === 'preliminary') {
+                                setRecord({
+                                  ...record,
+                                  preliminaryDiagnoses: [...record.preliminaryDiagnoses, item],
+                                });
+                              } else {
+                                setRecord({
+                                  ...record,
+                                  diagnoses: [...record.diagnoses, item],
+                                });
+                              }
                             } else if (isIcd) {
                               addIcdDiagnosis({
-                                code: d.icdCode || '',
-                                name: d.baseName,
-                                version: d.icdVersion as 'ICD-10' | 'ICD-11',
                                 key: d.key,
+                                name: d.baseName,
+                                icd10Code: d.icd10,
+                                icd11Code: d.icd11,
                               });
                             } else {
                               addDiagnosis(d.key);
@@ -4050,21 +4738,7 @@ const ClinicConsultPage = () => {
                                 自定义
                               </span>
                             )}
-                            {isIcd && d.icdVersion && (
-                              <span className="text-[10px] px-1 py-0.5 rounded-sm bg-[#ebf8ff] text-[#2b6cb0] flex-shrink-0">
-                                {d.icdVersion}
-                              </span>
-                            )}
-                            {d.icd10 && (
-                              <span className="text-xs text-[#a0aec0] flex-shrink-0">
-                                {d.icd10}
-                              </span>
-                            )}
-                            {d.icd11 && !d.icd10 && (
-                              <span className="text-xs text-[#a0aec0] flex-shrink-0">
-                                {d.icd11}
-                              </span>
-                            )}
+
                           </span>
                         </button>
                       );
@@ -4134,11 +4808,7 @@ const ClinicConsultPage = () => {
                                       >
                                         {selected && <Check className="w-3 h-3 text-[#2b6cb0]" />}
                                         <span>{combo.baseName}</span>
-                                        {combo.icd10 && (
-                                          <span className="text-[#a0aec0]">
-                                            {combo.icd10}
-                                          </span>
-                                        )}
+
                                       </button>
                                     );
                                   })}
@@ -4195,11 +4865,7 @@ const ClinicConsultPage = () => {
                                       >
                                         {selected && <Check className="w-3 h-3 text-[#38a169]" />}
                                         <span>{gen.name}</span>
-                                        {gen.icd10 && (
-                                          <span className="text-[#a0aec0]">
-                                            {gen.icd10}
-                                          </span>
-                                        )}
+
                                       </button>
                                     );
                                   })}
@@ -4256,12 +4922,7 @@ const ClinicConsultPage = () => {
                               style={{ fontFamily: '"SimSun", "宋体", serif' }}
                             >
                               <span className="flex-1 truncate">{entry.name}</span>
-                              <span className="flex items-center gap-1 flex-shrink-0">
-                                <span className="text-[10px] px-1 py-0.5 rounded-sm bg-[#ebf8ff] text-[#2b6cb0]">
-                                  {entry.version}
-                                </span>
-                                <span className="text-[#a0aec0]">{entry.code}</span>
-                              </span>
+
                             </button>
                           ))}
                         </div>
@@ -5217,8 +5878,7 @@ const ClinicConsultPage = () => {
                                <label className="text-xs text-[#4a5568] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
                                  备注（作用/用途）
                                </label>
-                               <input
-                                 type="text"
+                               <textarea
                                  value={p.remark || ''}
                                  onChange={(e) =>
                                    updatePrescriptionField(
@@ -5228,6 +5888,7 @@ const ClinicConsultPage = () => {
                                    )
                                  }
                                  placeholder="如：稳定心境、控制思维奔逸"
+                                 rows={1}
                                  className={inputClass}
                                  style={{ fontFamily: '"SimSun", "宋体", serif' }}
                                />
@@ -5436,11 +6097,6 @@ const ClinicConsultPage = () => {
                   style={{ fontFamily: '"SimSun", "宋体", serif' }}
                 >
                   {currentCombo.baseName}
-                  {currentCombo.icd10 && (
-                    <span className="text-xs text-[#a0aec0] ml-2 font-normal">
-                      ICD-10: {currentCombo.icd10}
-                    </span>
-                  )}
                 </DialogTitle>
                 <button
                   type="button"
@@ -5612,7 +6268,11 @@ const ClinicConsultPage = () => {
                     诊断名称预览：
                   </p>
                   <p className="text-sm text-[#1a202c]" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-                    {getDiagnosisDisplay(comboDraft, currentCombo.baseName)}
+                    {formatDiagnosisDualCode(
+                      getDiagnosisDisplay(comboDraft, currentCombo.baseName),
+                      getDiagnosisIcd10(comboDraft.diseaseKey),
+                      getDiagnosisIcd11(comboDraft.diseaseKey),
+                    )}
                   </p>
                 </div>
               </div>
@@ -5845,7 +6505,7 @@ const ClinicConsultPage = () => {
                       >
                         {visibleRows.map((row, rowIdx) => (
                           <div
-                            key={startIndex + rowIdx}
+                            key={`row-${startIndex + rowIdx}-${row.scales[0]?.key || 'empty'}`}
                             className="flex flex-wrap gap-1.5"
                             style={{ height: ROW_HEIGHT - ROW_GAP }}
                           >
@@ -6226,7 +6886,7 @@ const ClinicConsultPage = () => {
                   onChange={(e) => setHospitalCertForm((p) => ({ ...p, preliminaryDiagnosis: e.target.value }))}
                   placeholder="请输入初步诊断"
                   rows={2}
-                  className="w-full px-2 py-1.5 border border-slate-300 rounded text-sm focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/30 resize-none"
+                  className="w-full px-2 py-1.5 border border-slate-300 rounded text-sm focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/30"
                 />
               </div>
 
@@ -6381,9 +7041,11 @@ const ClinicConsultPage = () => {
                     />
                   </div>
                    {getDoctorSignature(hospitalCertForm.prescribingDoctorName || displayDoctors[0] || profile.name || '') && (
-                     <div style={{ minHeight: '36px', display: 'flex', alignItems: 'flex-end', overflow: 'visible' }}>
-                       <CertSignatureImage
+                     <div style={{ minHeight: '28px', display: 'flex', alignItems: 'flex-end', overflow: 'visible' }}>
+                       <Image
                          src={getDoctorSignature(hospitalCertForm.prescribingDoctorName || displayDoctors[0] || profile.name || '')}
+                         alt="签名"
+                         style={{ maxWidth: '100%', maxHeight: '24px', width: 'auto', height: 'auto', objectFit: 'contain', opacity: 0.85, backgroundColor: 'transparent' }}
                        />
                      </div>
                    )}
@@ -6669,7 +7331,14 @@ const ClinicConsultPage = () => {
                          {name}
                        </span>
                        {showSig ? (
-                         <DoctorSigBottomBar src={sigUrl} />
+                         <div className="relative">
+                           <Image
+                             src={sigUrl}
+                             alt={`${name} 签名`}
+                             className="h-6 w-auto object-contain"
+                             style={{ filter: 'brightness(0) invert(1)' }}
+                           />
+                         </div>
                        ) : (
                          <span
                            className="text-white/40 text-xs border border-dashed border-white/30 px-2 py-0.5 rounded hover:border-white/60 hover:text-white/60 transition-colors"
@@ -6773,6 +7442,30 @@ const ClinicConsultPage = () => {
                </Popover>
             </div>
             <button
+              onClick={toggleViewMode}
+              className="px-4 py-2 text-white rounded-[2px] transition-colors flex items-center gap-1.5 text-sm border border-white/20 bg-white/5 hover:bg-white/10 flex-shrink-0"
+              style={{ fontFamily: '"SimSun", "宋体", serif' }}
+            >
+              <Eye className="w-4 h-4" />
+              查看
+            </button>
+            <button
+              onClick={handlePrint}
+              className="px-4 py-2 text-white rounded-[2px] transition-colors flex items-center gap-1.5 text-sm border border-white/20 bg-white/5 hover:bg-white/10 flex-shrink-0"
+              style={{ fontFamily: '"SimSun", "宋体", serif' }}
+            >
+              <Printer className="w-4 h-4" />
+              打印
+            </button>
+            <button
+              onClick={handleExportImage}
+              className="px-4 py-2 text-white rounded-[2px] transition-colors flex items-center gap-1.5 text-sm border border-white/20 bg-white/5 hover:bg-white/10 flex-shrink-0"
+              style={{ fontFamily: '"SimSun", "宋体", serif' }}
+            >
+              <Download className="w-4 h-4" />
+              导出图片
+            </button>
+            <button
               onClick={() => setRecordStamped(!recordStamped)}
               className={`px-4 py-2 text-white rounded-[2px] transition-colors flex items-center gap-1.5 text-sm border border-white/20 flex-shrink-0 ${
                 recordStamped
@@ -6875,57 +7568,68 @@ const ClinicConsultPage = () => {
             </DialogFooter>
           </DialogContent>
         </Dialog>
+
+        {/* 查看模式：全屏 A4 文档预览 */}
+        {viewMode && (
+          <div
+            className="fixed inset-0 z-50 bg-slate-200/95 flex flex-col items-center"
+            style={{ overflowY: 'auto' }}
+          >
+            <div className="w-full flex items-center justify-between px-6 py-3 bg-white shadow-sm sticky top-0 z-10">
+              <div className="text-sm text-slate-600" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                A4 文档预览
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={handlePrint}
+                  className="px-3 py-1.5 text-sm bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors flex items-center gap-1.5"
+                >
+                  <Printer className="w-4 h-4" />
+                  打印
+                </button>
+                <button
+                  onClick={handleExportImage}
+                  className="px-3 py-1.5 text-sm bg-emerald-600 text-white rounded hover:bg-emerald-700 transition-colors flex items-center gap-1.5"
+                >
+                  <Download className="w-4 h-4" />
+                  导出图片
+                </button>
+                <button
+                  onClick={toggleViewMode}
+                  className="px-3 py-1.5 text-sm border border-slate-300 text-slate-700 rounded hover:bg-slate-50 transition-colors flex items-center gap-1.5"
+                >
+                  <X className="w-4 h-4" />
+                  关闭
+                </button>
+              </div>
+            </div>
+            <div className="flex-1 w-full flex justify-center py-6">
+              <div
+                style={{
+                  width: '794px',
+                  minHeight: '1123px',
+                  background: '#fff',
+                  boxShadow: '0 4px 24px rgba(0,0,0,0.12)',
+                }}
+              >
+                <iframe
+                  ref={viewIframeRef}
+                  title="A4 文档预览"
+                  srcDoc={buildPrintHtml()}
+                  style={{
+                    width: '100%',
+                    height: '100%',
+                    minHeight: '1123px',
+                    border: 'none',
+                    display: 'block',
+                  }}
+                />
+              </div>
+            </div>
+          </div>
+        )}
     </div>
   );
 };
 
 export default ClinicConsultPage;
-
-function DoctorSigBottomBar({ src }: { src: string }) {
-  const [loaded, setLoaded] = useState(false);
-  const [errored, setErrored] = useState(false);
-  if (!src || errored) return null;
-  return (
-    <div className="relative">
-      <Image
-        src={src}
-        alt=""
-        onLoad={() => setLoaded(true)}
-        onError={() => setErrored(true)}
-        style={{
-          height: '24px',
-          width: 'auto',
-          objectFit: 'contain',
-          display: loaded ? 'inline-block' : 'none',
-          verticalAlign: 'middle',
-          filter: 'brightness(0) invert(1)',
-          background: 'transparent',
-        }}
-      />
-    </div>
-  );
-}
-
-function CertSignatureImage({ src }: { src: string }) {
-  const [loaded, setLoaded] = useState(false);
-  const [errored, setErrored] = useState(false);
-  if (!src || errored) return null;
-  return (
-    <Image
-      src={src}
-      alt=""
-      onLoad={() => setLoaded(true)}
-      onError={() => setErrored(true)}
-      style={{
-        maxWidth: '100%',
-        maxHeight: '36px',
-        width: 'auto',
-        height: 'auto',
-        objectFit: 'contain',
-        opacity: 0.85,
-        display: loaded ? 'inline-block' : 'none',
-        background: 'transparent',
-      }}
-    />
-  );
-}

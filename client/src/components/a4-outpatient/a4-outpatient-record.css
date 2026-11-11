@@ -52,7 +52,7 @@
   padding: 12mm 15mm 15mm 15mm;
   margin: 0 auto;
   background: #fff;
-  color: #000;
+  color: #1a202c;
   font-family: "SimSun", "宋体", "Songti SC", "STSong", serif;
   font-size: 10.5pt;
   line-height: 1.6;
@@ -101,8 +101,8 @@
 }
 
 .a4-record-print .hospital-emblem {
-  width: 67px;
-  height: 67px;
+  width: 14mm;
+  height: 14mm;
   border-radius: 50%;
   object-fit: cover;
   flex-shrink: 0;
@@ -113,32 +113,31 @@
   flex-direction: column;
   justify-content: center;
   align-items: stretch;
-  width: 420px;
+  width: 52mm;
 }
 
 .a4-record-print .hospital-name-cn {
-  font-family: "SimHei", "微软雅黑", "黑体", "STHeiti", sans-serif;
-  font-size: 24px;
+  font-family: "SimHei", "黑体", "STHeiti", sans-serif;
+  font-size: 18pt;
   font-weight: bold;
-  line-height: 1.3;
-  letter-spacing: 3px;
-  color: #000;
+  line-height: 1.2;
+  letter-spacing: 2px;
   text-align: justify;
   text-align-last: justify;
   width: 100%;
 }
 
 .a4-record-print .hospital-name-en {
-  font-family: "Palatino Linotype", Palatino, "Apple Garamond", "ITC Zapf Chancery", "URW Chancery L", "Brush Script MT", "Lucida Calligraphy", "Edwardian Script ITC", cursive;
+  font-family: "Palatino", "Palatino Linotype", Georgia, "Times New Roman", serif;
   font-style: italic;
-  font-size: 13px;
-  font-weight: 600;
-  color: #000;
-  line-height: 1.4;
-  margin-top: 3px;
-  letter-spacing: 0.5px;
+  font-size: 9pt;
+  color: #4a5568;
+  line-height: 1.2;
+  margin-top: 2px;
+  letter-spacing: 1.5px;
   text-align: justify;
   text-align-last: justify;
+  padding-left: 2px;
   width: 100%;
 }
 
@@ -149,16 +148,16 @@
 
 .a4-record-print .record-title-cn {
   font-family: "SimHei", "黑体", "STHeiti", sans-serif;
-  font-size: 20px;
+  font-size: 16pt;
   font-weight: bold;
-  letter-spacing: 0.15em;
-  line-height: 1.5;
-  color: #000;
+  letter-spacing: 0.4em;
+  text-indent: 0.4em;
+  line-height: 1.2;
 }
 
 .a4-record-print .record-title-en {
   font-size: 8pt;
-  color: #000;
+  color: #4a5568;
   letter-spacing: 1px;
   margin-top: 2px;
   line-height: 1.2;
@@ -167,7 +166,7 @@
 
 .a4-record-print .header-divider {
   height: 1.5px;
-  background: #000;
+  background: #2d3748;
   margin-top: 2mm;
   margin-bottom: 2mm;
 }
@@ -176,7 +175,7 @@
 .a4-record-print .patient-info-table {
   width: 100%;
   border-collapse: collapse;
-  border: 1px solid #000;
+  border: 1px solid #2d3748;
   margin-bottom: 3mm;
   page-break-inside: avoid;
   break-inside: avoid;
@@ -184,18 +183,18 @@
 }
 
 .a4-record-print .patient-info-table td {
-  border: 1px solid #000;
+  border: 1px solid #2d3748;
   padding: 1.5mm 3mm;
   vertical-align: middle;
 }
 
 .a4-record-print .patient-info-table .label {
-  color: #000;
+  color: #4a5568;
   white-space: nowrap;
 }
 
 .a4-record-print .patient-info-table .value {
-  color: #000;
+  color: #1a202c;
   font-weight: 500;
 }
 
@@ -237,7 +236,7 @@
 .a4-record-print .underline-empty {
   display: inline-block;
   min-width: 8em;
-  border-bottom: 1px solid #94a3b8;
+  border-bottom: 1px solid #2d3748;
   vertical-align: baseline;
   margin-left: 0.5em;
 }
@@ -245,7 +244,7 @@
 .a4-record-print .section-block .underline-empty {
   display: block;
   width: 100%;
-  border-bottom: 1px solid #94a3b8;
+  border-bottom: 1px solid #2d3748;
   margin-top: 1mm;
   min-height: 1.6em;
 }
@@ -302,7 +301,7 @@
 
 .a4-record-print .numbered-list .item-icd {
   font-size: 9pt;
-  color: #000;
+  color: #718096;
   font-family: Consolas, Monaco, monospace;
   margin-left: 0.5em;
   flex-shrink: 0;
@@ -357,73 +356,7 @@
 
 .a4-record-print .aux-qr-label {
   font-size: 8pt;
-  color: #000;
-  text-align: center;
-  line-height: 1.2;
-}
-
-/* ---------- 诊疗意见子分区 ---------- */
-.a4-record-print .treatment-subsections {
-  padding-left: 2em;
-  text-indent: 0;
-}
-
-.a4-record-print .treatment-subsection {
-  margin-bottom: 1mm;
-  page-break-inside: auto;
-  break-inside: auto;
-}
-
-.a4-record-print .treatment-subtitle {
-  font-weight: bold;
-  font-size: 10.5pt;
-  page-break-after: avoid;
-  break-after: avoid;
-  margin-top: 0.5mm;
-  margin-bottom: 0.3mm;
-}
-
-.a4-record-print .treatment-assessment-body {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 4mm;
-}
-
-.a4-record-print .treatment-assessment-lines {
-  flex: 1;
-  min-width: 0;
-}
-
-.a4-record-print .treatment-qr-box {
-  flex-shrink: 0;
-  width: 24mm;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1mm;
-  page-break-inside: avoid;
-  break-inside: avoid;
-}
-
-.a4-record-print .treatment-qr-box svg,
-.a4-record-print .treatment-qr-box canvas,
-.a4-record-print .treatment-qr-box img {
-  width: 22mm;
-  height: 22mm;
-  display: block;
-}
-
-.a4-record-print .treatment-qr-label {
-  font-size: 8pt;
-  color: #000;
-  text-align: center;
-  line-height: 1.2;
-}
-
-.a4-record-print .treatment-qr-sublabel {
-  font-size: 7pt;
-  color: #000;
+  color: #4a5568;
   text-align: center;
   line-height: 1.2;
 }
@@ -447,7 +380,7 @@
 .a4-record-print .rx-table {
   width: 100%;
   border-collapse: collapse;
-  border: 1px solid #000;
+  border: 1px solid #2d3748;
   font-size: 10pt;
   page-break-inside: auto;
   break-inside: auto;
@@ -455,11 +388,10 @@
 
 .a4-record-print .rx-table th,
 .a4-record-print .rx-table td {
-  border: 1px solid #000;
+  border: 1px solid #2d3748;
   padding: 1mm 2mm;
   text-align: left;
   vertical-align: middle;
-  color: #000;
 }
 
 .a4-record-print .rx-table th {
@@ -481,12 +413,12 @@
 
 .a4-record-print .rx-usage {
   font-size: 9.5pt;
-  color: #000;
+  color: #2d3748;
 }
 
 .a4-record-print .rx-remark {
   font-size: 9pt;
-  color: #000;
+  color: #4a5568;
 }
 
 /* ---------- 神经精神检查 ---------- */
@@ -525,7 +457,6 @@
   width: 100%;
   min-height: 28mm;
   padding-bottom: 2mm;
-  color: #000;
 }
 
 .a4-record-print .signature-row {
@@ -548,8 +479,6 @@
 
 .a4-record-print .sig-label {
   font-size: 10.5pt;
-  font-weight: 500;
-  color: #000;
   white-space: nowrap;
   flex-shrink: 0;
   line-height: 1.4;
@@ -562,16 +491,14 @@
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  gap: 20px;
+  gap: 16px;
 }
 
 .a4-record-print .sig-name {
   font-size: 10.5pt;
   font-weight: 600;
-  color: #000;
   white-space: nowrap;
   line-height: 1;
-  margin-left: 20px;
 }
 
 .a4-record-print .sig-image {
@@ -607,8 +534,7 @@
 .a4-record-print .print-date {
   text-align: right;
   font-size: 9.5pt;
-  font-weight: 400;
-  color: #000;
+  color: #4a5568;
   margin-top: 2mm;
 }
 
