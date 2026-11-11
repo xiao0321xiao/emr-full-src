@@ -74,6 +74,8 @@ export interface BuildTemplateParams {
   documentImageUrl?: string;
   /** 文书图片下载链接（可选） */
   documentDownloadUrl?: string;
+  /** 文书整页图片 base64 data URI（可选，有则替换左右信息表为整页图片） */
+  documentImageDataUri?: string;
 }
 
 /**
@@ -113,6 +115,7 @@ export function buildEmailTemplateHtml(params: BuildTemplateParams): string {
     sendTime,
     documentImageUrl,
     documentDownloadUrl,
+    documentImageDataUri,
   } = params;
 
   const emblemUri = loadEmblemDataUri();
@@ -147,8 +150,28 @@ export function buildEmailTemplateHtml(params: BuildTemplateParams): string {
     </table>
   `;
 
+  // 文书整页图片（有则替换信息表，显示整页住院证图片）
+  const documentFullImageHtml = documentImageDataUri
+    ? `
+    <table width="100%" cellpadding="0" cellspacing="0" style="border-collapse: collapse;">
+      <tr>
+        <td style="padding: 8px 0 16px 0;">
+          <img src="${documentImageDataUri}" style="display:block;width:100%;max-width:640px;margin:0 auto;border:1px solid #e2e8f0;border-radius:4px;" alt="住院证" />
+          ${documentDownloadUrl ? `
+          <p style="margin: 8px 0 0 0; text-align: right;">
+            <a href="${escapeHtml(documentDownloadUrl)}" style="color: #2b6cb0; text-decoration: underline; font-size: 13px;">下载文书图片</a>
+          </p>` : ''}
+        </td>
+      </tr>
+    </table>
+  `
+    : infoTablesHtml;
+
   // 文书图片区域（模板模式：用 {{#if documentImageUrl}} 条件包裹）
-  const documentImageHtml = `
+  // 当 documentImageDataUri 存在时，整页图片已替代信息表，不再需要此区块
+  const documentImageHtml = documentImageDataUri
+    ? ''
+    : `
     {{#if documentImageUrl}}
     <tr>
       <td style="padding: 16px 30px;">
@@ -288,10 +311,10 @@ export function buildEmailTemplateHtml(params: BuildTemplateParams): string {
             </td>
           </tr>
 
-          <!-- 6. 左右信息表 -->
+          <!-- 6. 信息表 / 文书整页图片 -->
           <tr>
             <td style="padding: 8px 30px 16px 30px;">
-              ${infoTablesHtml}
+              ${documentFullImageHtml}
             </td>
           </tr>
 

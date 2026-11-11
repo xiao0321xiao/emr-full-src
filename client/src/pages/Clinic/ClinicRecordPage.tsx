@@ -191,6 +191,8 @@ const ClinicRecordPage = () => {
     (async () => {
       const result: Record<string, string> = {};
       const loadAsDataUrl = async (url: string): Promise<string> => {
+        if (!url) return '';
+        if (url.startsWith('data:')) return url;
         try {
           const res = await fetch(url);
           const blob = await res.blob();
@@ -491,7 +493,7 @@ const ClinicRecordPage = () => {
       offscreen.style.top = '0';
       offscreen.style.width = '794px';
       offscreen.style.minHeight = '1123px';
-      offscreen.style.padding = '20mm';
+      offscreen.style.padding = '0';
       offscreen.style.boxSizing = 'border-box';
       offscreen.style.background = '#ffffff';
       offscreen.style.visibility = 'hidden';

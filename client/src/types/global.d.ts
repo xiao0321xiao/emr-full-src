@@ -46,6 +46,11 @@ declare module '*.csv' {
   export default value;
 }
 
+declare module '*.png?inline' {
+  const value: string;
+  export default value;
+}
+
 interface ImportMetaEnv {
   readonly BASE_URL: string;
   readonly DEV: boolean;

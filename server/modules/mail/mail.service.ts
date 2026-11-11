@@ -1177,22 +1177,58 @@ export class MailService implements OnModuleInit {
       const sendTime = this.formatDateTime(new Date());
       const loginUrl = buildLoginUrl();
       const finalViewUrl = viewUrl || (recordId ? buildViewUrl(recordId) : '');
-      const renderData: Record<string, string> = {
-        patientName: patientName || '患者',
-        docName: rule.docName,
-        viewUrl: finalViewUrl,
-        loginUrl,
-        department: fields.department || fields.appointmentDepartment || fields.examDepartment || '',
-        visitDate: fields.visitDate || fields.requestTime || fields.outpatientDate || '',
-        documentImageUrl: fields.documentImageUrl || '',
-        documentDownloadUrl: fields.documentDownloadUrl || '',
-        sendTime,
-        ...fields,
-        inpatientNo: fields.inpatientNo || '—',
-      };
+      const resolvedPatientName = patientName || fields.patientName || '患者';
+      const resolvedDepartment =
+        fields.department || fields.appointmentDepartment || fields.examDepartment || '';
+      const resolvedVisitDate =
+        fields.visitDate || fields.requestTime || fields.outpatientDate || '';
 
-      const subject = this.renderTemplate(tpl.subject, renderData);
-      const html = this.renderTemplate(tpl.bodyHtml, renderData);
+      let html = '';
+      let subject = '';
+
+      // 住院证：有 PNG 时用整页图片替换信息表；失败时降级为原表格模板
+      const isInpatientCert = docType === 'inpatient_cert';
+      if (isInpatientCert && pngBuffer) {
+        const dataUri = `data:image/png;base64,${pngBuffer.toString('base64')}`;
+        subject = this.renderTemplate(tpl.subject, {
+          patientName: resolvedPatientName,
+          ...fields,
+        });
+        // 注：leftFields / rightFields 在 documentImageDataUri 存在时不会被渲染，
+        // 仅作为必填参数占位传入
+        html = buildEmailTemplateHtml({
+          title: tpl.subject.replace(/^【.*?】/, '').trim(),
+          patientName: resolvedPatientName,
+          docName: tpl.docName,
+          leftFields: [],
+          rightFields: [],
+          department: resolvedDepartment,
+          visitDate: resolvedVisitDate,
+          viewUrl: finalViewUrl,
+          loginUrl,
+          sendTime,
+          documentImageUrl: fields.documentImageUrl || '',
+          documentDownloadUrl: fields.documentDownloadUrl || '',
+          documentImageDataUri: dataUri,
+        });
+      } else {
+        const renderData: Record<string, string> = {
+          patientName: resolvedPatientName,
+          docName: rule.docName,
+          viewUrl: finalViewUrl,
+          loginUrl,
+          department: resolvedDepartment,
+          visitDate: resolvedVisitDate,
+          documentImageUrl: fields.documentImageUrl || '',
+          documentDownloadUrl: fields.documentDownloadUrl || '',
+          sendTime,
+          ...fields,
+          inpatientNo: fields.inpatientNo || '—',
+        };
+
+        subject = this.renderTemplate(tpl.subject, renderData);
+        html = this.renderTemplate(tpl.bodyHtml, renderData);
+      }
 
       // 文书图片附件（优先使用 Buffer，无 Buffer 时回退到 URL）
       const attachments: Array<{
@@ -1201,17 +1237,24 @@ export class MailService implements OnModuleInit {
         content?: Buffer;
         contentType?: string;
       }> = [];
-      if (pngBuffer && renderData.documentImageUrl) {
+      if (pngBuffer && fields.documentImageUrl) {
         const docName = this.DOC_NAME_MAP[docType] || tpl.docName || '文书';
+        let filename: string;
+        if (isInpatientCert) {
+          const dateStr = (resolvedVisitDate || '').replace(/\//g, '-');
+          filename = `住院证_${resolvedPatientName}_${dateStr || '日期'}.png`;
+        } else {
+          filename = `${docName}-${recordNo || 'record'}.png`;
+        }
         attachments.push({
-          filename: `${docName}-${recordNo || 'record'}.png`,
+          filename,
           content: pngBuffer,
           contentType: 'image/png',
         });
-      } else if (renderData.documentImageUrl && !pngBuffer) {
+      } else if (fields.documentImageUrl && !pngBuffer) {
         attachments.push({
           filename: `${tpl.docName || '文书'}.png`,
-          path: renderData.documentImageUrl,
+          path: fields.documentImageUrl,
           contentType: 'image/png',
         });
       }
@@ -1451,22 +1494,56 @@ export class MailService implements OnModuleInit {
     const sendTime = this.formatDateTime(new Date());
     const loginUrl = buildLoginUrl();
     const viewUrl = recordId ? buildViewUrl(recordId) : '';
-    const renderData: Record<string, string> = {
-      patientName: patientName || '患者',
-      docName: tpl.docName || '',
-      viewUrl,
-      loginUrl,
-      department: fields.department || fields.appointmentDepartment || fields.examDepartment || '',
-      visitDate: fields.visitDate || fields.requestTime || fields.outpatientDate || '',
-      documentImageUrl,
-      documentDownloadUrl,
-      sendTime,
-      ...fields,
-      inpatientNo: fields.inpatientNo || '—',
-    };
+    const resolvedPatientName = patientName || fields.patientName || '患者';
+    const resolvedDepartment =
+      fields.department || fields.appointmentDepartment || fields.examDepartment || '';
+    const resolvedVisitDate =
+      fields.visitDate || fields.requestTime || fields.outpatientDate || '';
 
-    const subject = this.renderTemplate(tpl.subject, renderData);
-    const html = this.renderTemplate(tpl.bodyHtml, renderData);
+    let html = '';
+    let subject = '';
+
+    // 住院证：有 PNG 时用整页图片替换信息表；失败时降级为原表格模板
+    const isInpatientCert = docType === 'inpatient_cert';
+    if (isInpatientCert && pngBuffer) {
+      const dataUri = `data:image/png;base64,${pngBuffer.toString('base64')}`;
+      subject = this.renderTemplate(tpl.subject, {
+        patientName: resolvedPatientName,
+        ...fields,
+      });
+      html = buildEmailTemplateHtml({
+        title: tpl.subject.replace(/^【.*?】/, '').trim(),
+        patientName: resolvedPatientName,
+        docName: tpl.docName,
+        leftFields: [],
+        rightFields: [],
+        department: resolvedDepartment,
+        visitDate: resolvedVisitDate,
+        viewUrl,
+        loginUrl,
+        sendTime,
+        documentImageUrl,
+        documentDownloadUrl,
+        documentImageDataUri: dataUri,
+      });
+    } else {
+      const renderData: Record<string, string> = {
+        patientName: resolvedPatientName,
+        docName: tpl.docName || '',
+        viewUrl,
+        loginUrl,
+        department: resolvedDepartment,
+        visitDate: resolvedVisitDate,
+        documentImageUrl,
+        documentDownloadUrl,
+        sendTime,
+        ...fields,
+        inpatientNo: fields.inpatientNo || '—',
+      };
+
+      subject = this.renderTemplate(tpl.subject, renderData);
+      html = this.renderTemplate(tpl.bodyHtml, renderData);
+    }
 
     const attachments: Array<{
       filename: string;
@@ -1475,9 +1552,16 @@ export class MailService implements OnModuleInit {
       contentType?: string;
     }> = [];
     if (pngBuffer && documentImageUrl) {
-      const docName = this.DOC_NAME_MAP[docType] || tpl.docName || '文书';
+      let filename: string;
+      if (isInpatientCert) {
+        const dateStr = (resolvedVisitDate || '').replace(/\//g, '-');
+        filename = `住院证_${resolvedPatientName}_${dateStr || '日期'}.png`;
+      } else {
+        const docName = this.DOC_NAME_MAP[docType] || tpl.docName || '文书';
+        filename = `${docName}-${recordNo || 'record'}.png`;
+      }
       attachments.push({
-        filename: `${docName}-${recordNo || 'record'}.png`,
+        filename,
         content: pngBuffer,
         contentType: 'image/png',
       });
