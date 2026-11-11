@@ -40,3 +40,5 @@
 - 打印/导出图片/查看 三态使用同一套 A4 文档版式（buildViewDocumentHtml）
 - 通用文书签名字段（type='doctor' 或 label 含"签名"）在打印模式下从 section body 移出，集中到底部 sign-grid 签名区渲染为电子签名图，无签名字段的模板保留固定医师签名兜底
 - 打印窗口统一用 `client/src/utils/print-window.ts` 的 `openPrintWindow(html, title)`：新窗口 + 顶部工具条（打印/关闭）+ document.write + fonts.ready + 图片 decode + 300ms延时后print；门诊病历/住院证/手术申请单/手术记录四处均调用，禁止本地 window.open 后同步 print
+- 前台签名 URL 优先级：本地内置签名（SIGNATURE_MAP）优先于 doctorList.signatureData（外部 CDN），避免外部图加载失败导致签名不可见
+- 纸张居中查看：iframe 模式下纸张容器 padding 须为 0（iframe 内部 print-page 已有 20mm padding），否则双重 padding 导致 iframe 向右溢出、视觉上整体偏右
