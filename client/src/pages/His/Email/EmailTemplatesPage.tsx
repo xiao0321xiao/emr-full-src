@@ -73,7 +73,7 @@ export default function EmailTemplatesPage() {
   // 测试发送弹窗
   const [testOpen, setTestOpen] = useState(false);
   const [testTemplate, setTestTemplate] = useState<EmailTemplate | null>(null);
-  const [testRecipient, setTestRecipient] = useState('leke2024@yeah.net');
+  const [testRecipient, setTestRecipient] = useState('');
   const [testSending, setTestSending] = useState(false);
   const [testResult, setTestResult] = useState<string | null>(null);
 
@@ -140,15 +140,20 @@ export default function EmailTemplatesPage() {
 
   const handleTestSend = (tpl: EmailTemplate) => {
     setTestTemplate(tpl);
-    setTestRecipient('leke2024@yeah.net');
+    setTestRecipient('');
     setTestResult(null);
     setTestOpen(true);
   };
 
   const handleDoTestSend = async () => {
     if (!testTemplate) return;
-    if (!testRecipient.trim()) {
+    const recipient = testRecipient.trim();
+    if (!recipient) {
       toast.error('请输入收件邮箱');
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) {
+      toast.error('邮箱格式不正确');
       return;
     }
     setTestSending(true);
@@ -406,7 +411,15 @@ export default function EmailTemplatesPage() {
                 onChange={(e) => setTestRecipient(e.target.value)}
                 placeholder="请输入收件邮箱"
               />
+              <p className="text-xs text-slate-500">
+                请填写测试收件邮箱地址，发送前请确认无误。
+              </p>
             </div>
+            {testRecipient.trim() && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(testRecipient.trim()) && (
+              <div className="p-3 rounded-lg bg-blue-50 text-blue-700 text-sm border border-blue-200">
+                本次将发送至：<span className="font-semibold">{testRecipient.trim()}</span>
+              </div>
+            )}
             {testResult && (
               <div
                 className={`p-3 rounded-lg text-sm ${

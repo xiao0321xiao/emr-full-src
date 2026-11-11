@@ -281,6 +281,8 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
                   gap: '16px',
                   position: 'relative',
                   zIndex: 1,
+                  paddingBottom: 8,
+                  borderBottom: '3px solid #000',
                 }}
               >
                 <span
@@ -346,9 +348,6 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
             )}
           </div>
         </div>
-
-        {/* 底部粗黑横线 */}
-        <div style={{ borderBottom: '3px solid #000', marginTop: 30 }} className="no-break-inside" />
       </div>
     </div>
   );

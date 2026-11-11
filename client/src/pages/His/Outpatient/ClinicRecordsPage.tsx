@@ -2163,7 +2163,7 @@ export default function ClinicRecordsPage() {
             )}
           </DialogHeader>
 
-          <div className={`flex-1 ${editing ? '-mx-6 px-6 overflow-y-auto no-scrollbar' : 'p-6 min-h-0 overflow-y-auto overflow-x-hidden no-scrollbar'}`} style={!editing ? { backgroundColor: '#f1f5f9' } : undefined}>
+          <div className={`flex-1 clinic-preview-scope ${editing ? '-mx-6 px-6 overflow-y-auto no-scrollbar' : 'p-6 min-h-0 overflow-y-auto overflow-x-hidden no-scrollbar'}`} style={!editing ? { backgroundColor: '#f1f5f9' } : undefined}>
             {detailLoading ? (
               <div className="flex items-center justify-center py-20 text-slate-400">
                 <Loader2 className="w-6 h-6 animate-spin mr-2" />
@@ -2197,15 +2197,16 @@ export default function ClinicRecordsPage() {
                     {/* 病历表头（仅查看模式显示） */}
                     {!editing && (
                   <div className="text-center mb-4 pb-3 border-b-2 border-gray-800">
-                    <div className="flex items-center justify-center gap-3 mb-1">
+                    <div className="flex items-center justify-center gap-[10px] mb-1">
                       <Image
                         src={nailongEmblem}
                         alt="医院院徽"
                         style={{
-                          height: '56px',
-                          width: '56px',
+                          height: '64px',
+                          width: '64px',
                           borderRadius: '50%',
                           objectFit: 'cover',
+                          flexShrink: 0,
                         }}
                       />
                       <div className="flex flex-col items-center">

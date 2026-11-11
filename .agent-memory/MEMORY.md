@@ -32,6 +32,9 @@
 
 ## 项目约定
 
+- 邮件管理四个子页（模板/发送记录/患者邮箱/自动发送规则）路由在 HIS 系统下（/his/email/*），对应后端接口为 /api/his/email/*，用 his_token + x-his-token header 认证，不要用 admin_token
+- HisModule 已导入 MailModule，邮件功能通过 HisController 暴露，不走 AdminController
+
 - EMR 病历数据：后端 `api/clinic/records/mine` 为主，localStorage 为兜底
 - DocFormPage 文书保存默认用 localStorage，后端接口另建
 - 打印/导出图片/查看 三态使用同一套 A4 文档版式（buildViewDocumentHtml）
