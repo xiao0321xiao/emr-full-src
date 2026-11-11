@@ -147,6 +147,45 @@ const resolveSurgeonName = (surgeon: string | undefined): string => {
   return surgeon;
 };
 
+function loadImageAsDataUrl(url: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = img.naturalWidth || 160;
+        canvas.height = img.naturalHeight || 48;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(url);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/png'));
+      } catch (e) {
+        resolve(url);
+      }
+    };
+    img.onerror = () => reject(new Error('图片加载失败'));
+    img.src = url;
+  });
+}
+
+export async function preloadSignatureDataUrls(names: string[]): Promise<Record<string, string>> {
+  const result: Record<string, string> = {};
+  const uniqueNames = [...new Set(names.filter(Boolean))];
+  const entries = uniqueNames
+    .map((name: string) => ({ name, url: getDoctorSignature(name) }))
+    .filter((e) => e.url);
+  if (entries.length === 0) return result;
+  const dataUrls = await Promise.all(entries.map((e) => loadImageAsDataUrl(e.url)));
+  entries.forEach((e, i) => {
+    result[e.name] = dataUrls[i];
+  });
+  return result;
+}
+
 /**
  * 构建病历打印/导出用的完整 HTML 字符串（含 <head> 样式和 <body> 内容）
  */
