@@ -1,0 +1,44 @@
+{
+  "cases": [
+    {
+      "id": 1,
+      "description": "HIS登录+导航：打开 /his/login，输入 admin/123456 登录 HIS 系统，验证成功进入首页",
+      "identity": { "mode": "auth" }
+    },
+    {
+      "id": 2,
+      "description": "手术记录签名日期不换行：进入住院部→手术管理，打开一条手术记录，查看手术记录打印/详情中的签名区日期，验证每块日期文字为单行（getClientRects().length === 1），且三块不重叠",
+      "identity": { "mode": "auth" }
+    },
+    {
+      "id": 3,
+      "description": "门诊病历纸张居右裁切修复：进入门诊医生站，打开任意一条病历查看详情，检查纸张在弹窗中左右居中、右侧内容完整可见不被裁切。量化：纸左到容器左 与 纸右到容器右 的差值 ≤ 5px",
+      "identity": { "mode": "auth" }
+    },
+    {
+      "id": 4,
+      "description": "门诊病历签名显示（后台）：在病历详情弹窗中检查医师签名图片是否正常显示（naturalWidth > 0，不是空白/破损图标）",
+      "identity": { "mode": "auth" }
+    },
+    {
+      "id": 5,
+      "description": "门诊前台病历签名显示：打开 /clinic/record/:id 前台病历详情页，检查医师签名图片正常显示（naturalWidth > 0，src 为 data:image/png;base64 开头）",
+      "identity": { "mode": "auth" }
+    },
+    {
+      "id": 6,
+      "description": "导出图片功能（前台）：在前台病历详情页点击「导出图片」按钮，验证不报错且触发了图片下载（检查 console 无错误）",
+      "identity": { "mode": "auth" }
+    },
+    {
+      "id": 7,
+      "description": "打印按钮弹新窗口：在前台病历详情页点击「打印」按钮，验证打开了新窗口且新窗口顶部有打印/关闭工具条",
+      "identity": { "mode": "auth" }
+    },
+    {
+      "id": 8,
+      "description": "底部操作按钮不换行：门诊病历详情弹窗底部所有操作按钮文字一行显示，不折行",
+      "identity": { "mode": "auth" }
+    }
+  ]
+}
