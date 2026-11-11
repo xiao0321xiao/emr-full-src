@@ -1,6 +1,5 @@
 import React from 'react';
 import { Image } from '@client/src/components/ui/image';
-import { isNurseName } from '@client/src/utils/doctor-signature';
 
 export interface SignatureRowProps {
   label: string;
@@ -265,22 +264,7 @@ export const SignatureBlockV2: React.FC<SignatureBlockV2Props> = ({
               </span>
             )}
           </div>
-          {/* 第2行：签名图容器（护士类无独立签名图时显示占位黑线+电子签名标注） */}
-          {isNurseName(item.name || '') && !item.signatureUrl && (
-            <div
-              style={{
-                width: signatureWidth,
-                textAlign: 'center',
-                fontSize: 10,
-                color: '#000',
-                fontFamily,
-                marginBottom: 2,
-                letterSpacing: 1,
-              }}
-            >
-              （电子签名）
-            </div>
-          )}
+          {/* 第2行：签名图容器 */}
           <SignatureImage
             src={item.signatureUrl}
             alt={`${item.name || item.label}签名`}
