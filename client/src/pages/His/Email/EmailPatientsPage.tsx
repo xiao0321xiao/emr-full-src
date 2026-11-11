@@ -3,7 +3,6 @@ import {
   UserPlus,
   Pencil,
   Trash2,
-  Star,
   Search,
   Loader2,
   ChevronLeft,
@@ -13,7 +12,6 @@ import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { Label } from '@client/src/components/ui/label';
-import { Textarea } from '@client/src/components/ui/textarea';
 import { Badge } from '@client/src/components/ui/badge';
 import {
   Dialog,
@@ -31,6 +29,7 @@ import {
   TableHead,
   TableCell,
 } from '@client/src/components/ui/table';
+import { PatientSelect } from '@client/src/components/selectors';
 import { toast } from 'sonner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import {
@@ -39,8 +38,11 @@ import {
   deletePatientEmail,
 } from '@client/src/api/email';
 import type { PatientEmailItem } from '@shared/api.interface';
+import type { Patient } from '@client/src/data/patients';
 
 const PAGE_SIZE = 20;
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function EmailPatientsPage() {
   const [items, setItems] = useState<PatientEmailItem[]>([]);
@@ -49,18 +51,16 @@ export default function EmailPatientsPage() {
   const [loading, setLoading] = useState(false);
   const [keyword, setKeyword] = useState('');
 
-  // 新增/编辑弹窗
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<PatientEmailItem | null>(null);
-  const [patientName, setPatientName] = useState('');
-  const [patientKey, setPatientKey] = useState('');
+  const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
   const [email, setEmail] = useState('');
+  const [emailError, setEmailError] = useState('');
   const [phone, setPhone] = useState('');
   const [gender, setGender] = useState('');
   const [age, setAge] = useState('');
   const [saving, setSaving] = useState(false);
 
-  // 删除确认
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<PatientEmailItem | null>(
     null,
@@ -96,9 +96,9 @@ export default function EmailPatientsPage() {
 
   const openCreate = () => {
     setEditingItem(null);
-    setPatientName('');
-    setPatientKey('');
+    setSelectedPatient(null);
     setEmail('');
+    setEmailError('');
     setPhone('');
     setGender('');
     setAge('');
@@ -107,31 +107,63 @@ export default function EmailPatientsPage() {
 
   const openEdit = (item: PatientEmailItem) => {
     setEditingItem(item);
-    setPatientName(item.name);
-    setPatientKey(item.patientKey);
+    setSelectedPatient({
+      id: '',
+      patientNo: item.patientKey,
+      name: item.name,
+      gender: (item.gender as '男' | '女' | '其他') || '男',
+      age: item.age ? Number(item.age) || 0 : 0,
+      phone: item.phone || '',
+      idCard: '',
+      address: '',
+      department: '',
+      bedNo: '',
+      patientType: '门诊',
+      diagnosis: '',
+    });
     setEmail(item.email || '');
+    setEmailError('');
     setPhone(item.phone || '');
     setGender(item.gender || '');
     setAge(item.age || '');
     setDialogOpen(true);
   };
 
+  const validateEmail = (value: string): boolean => {
+    if (!value.trim()) {
+      setEmailError('请输入邮箱地址');
+      return false;
+    }
+    if (!EMAIL_REGEX.test(value.trim())) {
+      setEmailError('邮箱格式不正确，必须包含 @');
+      return false;
+    }
+    setEmailError('');
+    return true;
+  };
+
+  const handlePatientSelect = (patient: Patient) => {
+    setSelectedPatient(patient);
+    setGender(patient.gender || '');
+    setAge(patient.age ? String(patient.age) : '');
+    setPhone(patient.phone || '');
+  };
+
   const handleSave = async () => {
-    if (!patientName.trim()) {
-      toast.error('请输入患者姓名');
+    if (!selectedPatient) {
+      toast.error('请选择患者');
       return;
     }
-    if (!email.trim()) {
-      toast.error('请输入邮箱地址');
+    if (!validateEmail(email)) {
       return;
     }
     setSaving(true);
     try {
-      const key = editingItem ? editingItem.patientKey : patientKey;
-      await updatePatientEmail(key, {
-        patientKey: key,
-        email,
-        name: patientName,
+      const patientKey = selectedPatient.patientNo || selectedPatient.outpatientNo || selectedPatient.inpatientNo || selectedPatient.id;
+      await updatePatientEmail(patientKey, {
+        patientKey,
+        email: email.trim(),
+        name: selectedPatient.name,
         phone: phone || undefined,
         gender: gender || undefined,
         age: age || undefined,
@@ -180,7 +212,6 @@ export default function EmailPatientsPage() {
         </p>
       </div>
 
-      {/* 筛选栏 */}
       <Card>
         <CardContent className="p-4 flex flex-wrap items-end gap-3">
           <div className="flex flex-col gap-1">
@@ -202,12 +233,11 @@ export default function EmailPatientsPage() {
           <div className="flex-1" />
           <Button onClick={openCreate}>
             <UserPlus className="w-4 h-4 mr-2" />
-            新增
+            新增患者邮箱
           </Button>
         </CardContent>
       </Card>
 
-      {/* 列表 */}
       <Card>
         <CardHeader className="flex flex-row items-center justify-between py-4">
           <CardTitle className="text-base font-semibold">
@@ -267,14 +297,22 @@ export default function EmailPatientsPage() {
                         <TableCell className="text-slate-600">
                           {item.phone || '-'}
                         </TableCell>
-                        <TableCell>{item.email || '-'}</TableCell>
+                        <TableCell>
+                          {item.email ? (
+                            <Badge variant="outline" className="font-normal">
+                              {item.email}
+                            </Badge>
+                          ) : (
+                            <span className="text-slate-400">未设置</span>
+                          )}
+                        </TableCell>
                         <TableCell className="text-right">
                           <div className="flex items-center justify-end gap-1">
                             <Button
                               size="sm"
                               variant="ghost"
                               onClick={() => openEdit(item)}
-                              aria-label="编辑"
+                              aria-label="编辑邮箱"
                             >
                               <Pencil className="w-4 h-4" />
                             </Button>
@@ -285,7 +323,7 @@ export default function EmailPatientsPage() {
                                 setDeleteTarget(item);
                                 setDeleteOpen(true);
                               }}
-                              aria-label="删除"
+                              aria-label="删除邮箱"
                             >
                               <Trash2 className="w-4 h-4 text-red-500" />
                             </Button>
@@ -297,7 +335,6 @@ export default function EmailPatientsPage() {
                 </TableBody>
               </Table>
 
-              {/* 分页 */}
               {total > 0 && (
                 <div className="flex items-center justify-between px-4 py-3 border-t">
                   <div className="text-sm text-slate-500">
@@ -328,9 +365,8 @@ export default function EmailPatientsPage() {
         </CardContent>
       </Card>
 
-      {/* 新增/编辑弹窗 */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle>
               {editingItem ? '编辑患者邮箱' : '新增患者邮箱'}
@@ -338,19 +374,12 @@ export default function EmailPatientsPage() {
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label>患者姓名</Label>
-              <Input
-                value={patientName}
-                onChange={(e) => setPatientName(e.target.value)}
-                placeholder="请输入患者姓名"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>门诊号/住院号</Label>
-              <Input
-                value={patientKey}
-                onChange={(e) => setPatientKey(e.target.value)}
-                placeholder="请输入患者标识"
+              <Label>选择患者</Label>
+              <PatientSelect
+                value={selectedPatient?.patientNo || ''}
+                onChange={handlePatientSelect}
+                placeholder="搜索患者姓名/病历号"
+                patientType="all"
                 disabled={!!editingItem}
               />
             </div>
@@ -381,13 +410,22 @@ export default function EmailPatientsPage() {
               />
             </div>
             <div className="space-y-2">
-              <Label>邮箱地址</Label>
+              <Label htmlFor="patient-email">邮箱地址</Label>
               <Input
+                id="patient-email"
                 type="email"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  if (emailError) validateEmail(e.target.value);
+                }}
+                onBlur={() => validateEmail(email)}
                 placeholder="example@hospital.com"
+                className={emailError ? 'border-red-400' : ''}
               />
+              {emailError && (
+                <p className="text-xs text-red-500">{emailError}</p>
+              )}
             </div>
           </div>
           <DialogFooter>
@@ -406,7 +444,6 @@ export default function EmailPatientsPage() {
         </DialogContent>
       </Dialog>
 
-      {/* 删除确认弹窗 */}
       <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <DialogContent className="max-w-sm">
           <DialogHeader>

@@ -3554,6 +3554,19 @@ export class HisController {
     return this.mailService.upsertPatientEmail(dto);
   }
 
+  @Patch('email/patient-emails/:patientKey')
+  async updatePatientEmail(
+    @Req() req: Request,
+    @Param('patientKey') patientKey: string,
+    @Body() dto: UpsertPatientEmailDto,
+  ): Promise<PatientEmailItem> {
+    await this.validateHisToken(req);
+    return this.mailService.upsertPatientEmail({
+      ...dto,
+      patientKey,
+    });
+  }
+
   @Delete('email/patient-emails/:patientKey')
   async clearPatientEmail(
     @Req() req: Request,

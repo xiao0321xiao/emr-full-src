@@ -25,6 +25,17 @@
   display: none;
 }
 
+/* 病历查看/预览范围内全局隐藏滚动条（滚轮仍可滚动）*/
+.clinic-preview-scope * {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+.clinic-preview-scope *::-webkit-scrollbar {
+  width: 0 !important;
+  height: 0 !important;
+  display: none !important;
+}
+
 /* 报告基础样式（与 ReportContent 一致） */
 #report-content {
   font-family: "SimSun", "宋体", "Microsoft YaHei", "Noto Serif SC", "Source Han Serif CN", serif;

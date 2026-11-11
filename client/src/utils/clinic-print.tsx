@@ -809,11 +809,11 @@ export function buildPrintHtml(
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 8px;
+      gap: 10px;
     }
     .hospital-logo {
-      height: 44px;
-      width: 44px;
+      height: 64px;
+      width: 64px;
       flex: 0 0 auto;
       border-radius: 50%;
       object-fit: cover;
@@ -1263,9 +1263,18 @@ export function buildPrintHtml(
     window.addEventListener('load', function() {
       waitForReady(${autoPrint ? 'function() { setTimeout(function() { try { window.focus(); window.print(); } catch(e) {} }, 100); }' : 'null'});
     });
+    document.addEventListener('DOMContentLoaded', function() {
+      alignHospitalName();
+      requestAnimationFrame(function() {
+        requestAnimationFrame(alignHospitalName);
+      });
+    });
   }
   if (document.fonts && document.fonts.ready) {
-    document.fonts.ready.then(alignHospitalName);
+    document.fonts.ready.then(function() {
+      alignHospitalName();
+      requestAnimationFrame(alignHospitalName);
+    });
   }
 })();
 <\script>
