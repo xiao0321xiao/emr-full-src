@@ -24,6 +24,42 @@ import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import { getDrugDisplayName } from './drug-name-map';
 import { formatAge } from './format-age';
+
+async function loadImageAsDataUrl(url: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = img.naturalWidth || img.width;
+        canvas.height = img.naturalHeight || img.height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) { resolve(url); return; }
+        ctx.drawImage(img, 0, 0);
+        resolve(canvas.toDataURL('image/png'));
+      } catch (e) {
+        resolve(url);
+      }
+    };
+    img.onerror = () => reject(new Error('图片加载失败'));
+    img.src = url;
+  });
+}
+
+export async function preloadSignatureDataUrls(names: string[]): Promise<Record<string, string>> {
+  const result: Record<string, string> = {};
+  const uniqueNames = [...new Set(names.filter(Boolean))];
+  const entries = uniqueNames
+    .map((name: string) => ({ name, url: getDoctorSignature(name) }))
+    .filter((e) => e.url);
+  if (entries.length === 0) return result;
+  const dataUrls = await Promise.all(entries.map((e) => loadImageAsDataUrl(e.url)));
+  entries.forEach((e, i) => {
+    result[e.name] = dataUrls[i];
+  });
+  return result;
+}
 import { PRINT_HEADER_CSS, buildPrintHeaderHtml } from '@client/src/utils/print-header';
 import { extractScaleKeysFromText, convertScaleDetailsToChinese, getAssessmentScaleDisplayName, decodeAuxExamScalesFromText, stripSelfClinicianSuffix, cleanPendingMarkers, normalizeAuxExamText } from '@client/src/data/clinic';
 
@@ -156,6 +192,8 @@ export function buildPrintHtml(
   record: ClinicRecord,
   assessmentResults?: ClinicAssessmentResult[],
   signatureVisible?: Record<string, boolean>,
+  signatureDataUrls?: Record<string, string>,
+  options?: { stamped?: boolean },
 ): string {
   // 从 auxiliaryExam 文本中解码心理测评量表（兼容后端无 auxiliaryExamScales 字段）
   // 同时清理 auxiliaryExam 文本，避免量表名重复显示
@@ -759,7 +797,8 @@ export function buildPrintHtml(
         ? displayDoctors
           .map((name: string) => {
             const sigUrl = getDoctorSignature(name);
-            const sigAbsUrl = sigUrl ? new URL(sigUrl, window.location.href).href : '';
+            const sigDataUrl = signatureDataUrls?.[name];
+            const sigSrc = sigDataUrl || (sigUrl ? new URL(sigUrl, window.location.href).href : '');
             const hasSig = hasDoctorSignature(name);
             const hiddenSet = new Set(record.signatureHidden ?? []);
             let visible: boolean;
@@ -773,8 +812,8 @@ export function buildPrintHtml(
               <div class="sig-name-line">医师：${name}　　（电子签名）</div>
               <div class="sig-img-box">
                 ${showSig
-                  ? `<img src="${sigAbsUrl}" class="signature-img" alt="${name} 签名" onerror="this.style.display='none'"/>`
-                  : ''
+                  ? `<img src="${sigSrc}" class="signature-img" alt="${name} 签名" onerror="this.style.display='none'"/>`
+                    : ''
                 }
               </div>
               <div class="sig-date-line">日期：${signatureDateStr}</div>
@@ -788,7 +827,7 @@ export function buildPrintHtml(
           </div>`
       }
     </div>
-    ${displayDoctors.length > 0
+    ${displayDoctors.length > 0 && options?.stamped !== false
       ? `<img src="${stampAbsUrl}" class="record-stamp" alt="医院业务专用章"/>`
       : ''
     }
@@ -1277,6 +1316,52 @@ export async function exportClinicRecordImage(
     await exportA4PagedImages(container, { fileName: '门诊病历记录' });
   } finally {
     if (container.parentNode) container.parentNode.removeChild(container);
+  }
+}
+
+export async function exportClinicRecordPdf(
+  record: ClinicRecord,
+  assessmentResults?: ClinicAssessmentResult[],
+  signatureVisible?: Record<string, boolean>,
+): Promise<void> {
+  const doctorNames = (record.doctorName || '')
+    .split(/[,，、]/)
+    .filter((n: string) => n && n !== '未设置');
+  const displayDoctors = doctorNames.length > 0 ? doctorNames : ['乐可'];
+  const signatureDataUrls = await preloadSignatureDataUrls(displayDoctors);
+  const fullHtml = buildPrintHtml(record, assessmentResults, signatureVisible, signatureDataUrls);
+
+  const iframe = document.createElement('iframe');
+  iframe.style.cssText =
+    'position:fixed;left:-9999px;top:0;width:794px;height:0;opacity:0;pointer-events:none;z-index:-1;';
+  iframe.title = '导出PDF-门诊病历';
+  document.body.appendChild(iframe);
+
+  const doc = iframe.contentDocument;
+  if (!doc) {
+    if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+    throw new Error('无法创建导出容器');
+  }
+  doc.open();
+  doc.write(fullHtml);
+  doc.close();
+
+  await new Promise<void>((resolve) => {
+    if (iframe.contentDocument?.readyState === 'complete') {
+      setTimeout(() => resolve(), 300);
+    } else {
+      iframe.onload = () => {
+        setTimeout(() => resolve(), 300);
+      };
+    }
+  });
+
+  try {
+    const { toast } = await import('sonner');
+    toast.error('PDF 导出暂不可用');
+    throw new Error('PDF 导出暂不可用');
+  } finally {
+    if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
   }
 }
 
