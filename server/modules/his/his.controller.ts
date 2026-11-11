@@ -2958,6 +2958,19 @@ export class HisController {
     return { success: true };
   }
 
+  @Post('email/hospital-certificates/:id/send-to-patient')
+  async sendHospitalCertificateToPatient(
+    @Req() req: Request,
+    @Param('id') id: string,
+    @Body() body: { email: string },
+  ): Promise<{ success: boolean; error?: string }> {
+    await this.validateHisToken(req);
+    if (!body?.email) {
+      throw new BadRequestException('收件人邮箱不能为空');
+    }
+    return this.hisService.sendHospitalCertificateToPatient(id, body.email);
+  }
+
   // 门诊排班列表，支持按科室、医生、星期几过滤
   @Get('schedules/outpatient')
   async listOutpatientSchedules(

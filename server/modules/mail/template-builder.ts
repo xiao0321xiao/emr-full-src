@@ -84,16 +84,16 @@ function buildFieldTable(fields: TemplateField[]): string {
     .map(
       (f: TemplateField) => `
     <tr>
-      <td style="border: 1px solid #e2e8f0; padding: 10px 14px; background: #f7fafc; width: 40%; color: #4a5568; font-size: 14px; text-align: right;">
+      <td style="border: 1px solid #e2e8f0; padding: 10px 14px; background: #f7fafc; width: 40%; color: #4a5568; font-size: 14px; text-align: right; word-break: break-all; word-wrap: break-word;">
         ${escapeHtml(f.label)}
       </td>
-      <td style="border: 1px solid #e2e8f0; padding: 10px 14px; color: #1a202c; font-size: 14px;">
+      <td style="border: 1px solid #e2e8f0; padding: 10px 14px; color: #1a202c; font-size: 14px; word-break: break-all; word-wrap: break-word;">
         ${escapeHtml(f.value)}
       </td>
     </tr>`,
     )
     .join('');
-  return `<table width="100%" cellpadding="0" cellspacing="0" style="border-collapse: collapse;">${rows}</table>`;
+  return `<table width="100%" cellpadding="0" cellspacing="0" style="border-collapse: collapse; table-layout: fixed; word-break: break-all; word-wrap: break-word;">${rows}</table>`;
 }
 
 /**

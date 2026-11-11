@@ -5071,7 +5071,7 @@ export class HisService implements OnModuleInit {
 
     // 触发自动发信（fire-and-forget，不阻塞响应）
     this.mailService.triggerAutoSend({
-      docType: 'hospital_certificate',
+      docType: 'inpatient_cert',
       recordId: cert.id,
       recordNo: cert.registrationNo,
       patientName: cert.patientName,
@@ -5087,6 +5087,35 @@ export class HisService implements OnModuleInit {
     });
 
     return cert;
+  }
+
+  async sendHospitalCertificateToPatient(
+    id: string,
+    recipientEmail: string,
+  ): Promise<{ success: boolean; error?: string }> {
+    const cert = await this.getHospitalCertificate(id);
+    if (!cert) {
+      return { success: false, error: '住院证不存在' };
+    }
+
+    const result = await this.mailService.sendDocToRecipient({
+      docType: 'inpatient_cert',
+      recordId: cert.id,
+      recordNo: cert.registrationNo,
+      recipientEmail,
+      patientName: cert.patientName,
+      trigger: 'manual',
+      fields: {
+        patientName: cert.patientName,
+        appointmentDepartment: cert.appointmentDepartment || '',
+        preliminaryDiagnosis: cert.preliminaryDiagnosis || '',
+        registrationNo: cert.registrationNo,
+        outpatientDate: cert.outpatientDate || '',
+        prescribingDoctorName: cert.prescribingDoctorName || '',
+      },
+    });
+
+    return result;
   }
 
   // 更新住院证

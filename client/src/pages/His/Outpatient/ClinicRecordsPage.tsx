@@ -15,11 +15,14 @@ import {
    CheckSquare,
    Square,
    Printer,
+   Send,
+   Mail,
  } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
 import { toast } from 'sonner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
+import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 import { Input } from '@client/src/components/ui/input';
 import { Button } from '@client/src/components/ui/button';
 import {
@@ -51,6 +54,7 @@ import {
      getHospitalCertificate,
   } from '@client/src/api/his/clinic-records';
 import { deleteHospitalCertificate } from '@client/src/api/his';
+import { listPatientEmails, updatePatientEmail } from '@client/src/api/email';
 import HospitalCertificatePrint from '@client/src/components/HospitalCertificatePrint';
 import { getAssessmentsByClinicRecordId } from '@client/src/api/index';
 import { useHisAuth } from '@client/src/contexts/HisAuthContext';
@@ -323,6 +327,9 @@ export default function ClinicRecordsPage() {
   const [certViewOpen, setCertViewOpen] = useState(false);
   const [viewingCert, setViewingCert] = useState<import('@shared/api.interface').HospitalCertificate | null>(null);
   const [certViewLoading, setCertViewLoading] = useState(false);
+  const [sendingCert, setSendingCert] = useState(false);
+  const [emailDialogOpen, setEmailDialogOpen] = useState(false);
+  const [patientEmailInput, setPatientEmailInput] = useState('');
   const [saving, setSaving] = useState(false);
   const [editForm, setEditForm] = useState<UpdateClinicRecordRequest>({});
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
@@ -1562,6 +1569,99 @@ export default function ClinicRecordsPage() {
     }
   };
 
+  const handleSendCertToPatient = async (): Promise<void> => {
+    if (!viewingCert) return;
+    const patientName = viewingCert.patientName || '';
+    if (!patientName) {
+      toast.error('患者姓名为空，无法发送');
+      return;
+    }
+
+    setSendingCert(true);
+    try {
+      // 按患者姓名查询邮箱
+      const res = await listPatientEmails({
+        page: 1,
+        pageSize: 10,
+        patientName,
+      });
+      const matched = res.items.find(
+        (item) => item.name === patientName && item.email,
+      );
+      const email = matched?.email || '';
+
+      if (email) {
+        // 有邮箱：弹确认框后发送
+        const confirmed = window.confirm(
+          `将把《住院证》发送至 ${email}`,
+        );
+        if (!confirmed) {
+          setSendingCert(false);
+          return;
+        }
+        await sendCertByEmail(viewingCert.id, email);
+        toast.success(`已发送至 ${email}`);
+      } else {
+        // 无邮箱：弹 Dialog 让用户填写
+        setPatientEmailInput('');
+        setEmailDialogOpen(true);
+      }
+    } catch (err) {
+      logger.error('查询患者邮箱失败', err);
+      toast.error('查询患者邮箱失败');
+    } finally {
+      setSendingCert(false);
+    }
+  };
+
+  const sendCertByEmail = async (certId: string, email: string): Promise<void> => {
+    // TODO: 后端接口待实现，先按约定路径调用
+    // 接口：POST /api/his/email/hospital-certificates/:id/send-to-patient
+    const token = localStorage.getItem('his_token');
+    const headers: Record<string, string> = token
+      ? { 'x-his-token': token }
+      : {};
+    await axiosForBackend.post(
+      `/api/his/email/hospital-certificates/${certId}/send-to-patient`,
+      { email },
+      { headers },
+    );
+  };
+
+  const handleSaveEmailAndSend = async (): Promise<void> => {
+    if (!viewingCert) return;
+    const email = patientEmailInput.trim();
+    if (!email) {
+      toast.error('请输入邮箱地址');
+      return;
+    }
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email)) {
+      toast.error('邮箱格式不正确');
+      return;
+    }
+
+    setSendingCert(true);
+    try {
+      // 保存患者邮箱
+      await updatePatientEmail(viewingCert.id, {
+        patientKey: viewingCert.id,
+        email,
+        name: viewingCert.patientName,
+        phone: viewingCert.contactPhone,
+      });
+      // 发送邮件
+      await sendCertByEmail(viewingCert.id, email);
+      setEmailDialogOpen(false);
+      toast.success(`已发送至 ${email}`);
+    } catch (err) {
+      logger.error('保存邮箱或发送失败', err);
+      toast.error('发送失败，请重试');
+    } finally {
+      setSendingCert(false);
+    }
+  };
+
   const renderField = (label: string, value: string) => (
     <div className="space-y-1">
       <Label className="text-xs text-slate-500">{label}</Label>
@@ -2163,7 +2263,7 @@ export default function ClinicRecordsPage() {
             )}
           </DialogHeader>
 
-          <div className={`flex-1 clinic-preview-scope ${editing ? '-mx-6 px-6 overflow-y-auto no-scrollbar' : 'p-6 min-h-0 overflow-y-auto overflow-x-hidden no-scrollbar'}`} style={!editing ? { backgroundColor: '#f1f5f9' } : undefined}>
+          <div className={`flex-1 clinic-preview-scope ${editing ? '-mx-6 px-6 overflow-y-auto no-scrollbar' : 'p-6 min-h-0 overflow-y-auto overflow-x-hidden no-scrollbar'}`} style={!editing ? { backgroundColor: '#f1f5f9', paddingBottom: '96px' } : undefined}>
             {detailLoading ? (
               <div className="flex items-center justify-center py-20 text-slate-400">
                 <Loader2 className="w-6 h-6 animate-spin mr-2" />
@@ -3701,7 +3801,7 @@ export default function ClinicRecordsPage() {
                </span>
              </DialogTitle>
            </DialogHeader>
-           <div className="flex-1 overflow-y-auto py-2">
+           <div className="flex-1 overflow-y-auto py-2" style={{ paddingBottom: '96px' }}>
              {certViewLoading ? (
                <div className="flex items-center justify-center py-16 text-slate-400 text-sm">
                  <Loader2 className="w-5 h-5 animate-spin mr-2" />
@@ -3723,9 +3823,68 @@ export default function ClinicRecordsPage() {
              ) : null}
            </div>
            <DialogFooter className="flex-shrink-0">
+             <Button
+               onClick={handleSendCertToPatient}
+               disabled={sendingCert || !viewingCert}
+             >
+               {sendingCert ? (
+                 <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+               ) : (
+                 <Send className="w-4 h-4 mr-2" />
+               )}
+               发送给患者
+             </Button>
              <Button variant="outline" onClick={() => setCertViewOpen(false)}>
                <X className="w-4 h-4 mr-2" />
                关闭
+             </Button>
+           </DialogFooter>
+         </DialogContent>
+       </Dialog>
+
+       {/* 设置患者邮箱弹窗 */}
+       <Dialog open={emailDialogOpen} onOpenChange={setEmailDialogOpen}>
+         <DialogContent className="sm:max-w-md">
+           <DialogHeader>
+             <DialogTitle className="text-base flex items-center gap-2">
+               <Mail size={18} className="text-blue-600" />
+               设置患者邮箱
+             </DialogTitle>
+           </DialogHeader>
+           <div className="space-y-3 py-2">
+             <div className="text-sm text-slate-600">
+               请输入患者的邮箱地址，《住院证》将发送至该邮箱。
+             </div>
+             <div className="space-y-1.5">
+               <Label htmlFor="patient-email-input">邮箱地址</Label>
+               <Input
+                 id="patient-email-input"
+                 type="email"
+                 placeholder="请输入邮箱地址"
+                 value={patientEmailInput}
+                 onChange={(e) => setPatientEmailInput(e.target.value)}
+                 onKeyDown={(e) => {
+                   if (e.key === 'Enter') {
+                     e.preventDefault();
+                     handleSaveEmailAndSend();
+                   }
+                 }}
+               />
+             </div>
+           </div>
+           <DialogFooter>
+             <Button
+               variant="outline"
+               onClick={() => setEmailDialogOpen(false)}
+               disabled={sendingCert}
+             >
+               取消
+             </Button>
+             <Button onClick={handleSaveEmailAndSend} disabled={sendingCert}>
+               {sendingCert ? (
+                 <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+               ) : null}
+               保存并发送
              </Button>
            </DialogFooter>
          </DialogContent>

@@ -272,7 +272,7 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
             }}
             className="no-break-inside"
           >
-            {/* 医生签字：横线居右，签名居中在横线内 */}
+            {/* 医生签字：居右，签名在右侧 */}
             <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
               <div
                 style={{
@@ -281,9 +281,6 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
                   gap: '16px',
                   position: 'relative',
                   zIndex: 1,
-                  paddingBottom: 2,
-                  borderBottom: '3px solid #000',
-                  minWidth: '240px',
                 }}
               >
                 <span
@@ -328,6 +325,15 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
                 )}
               </div>
             </div>
+
+            {/* 签字行下方整行细横线 */}
+            <div
+              style={{
+                width: '100%',
+                borderTop: '1px solid #000',
+                marginTop: '6px',
+              }}
+            />
 
             {/* 医院业务专用章：5cm 直径，右下角，不被任何容器裁切 */}
             {stamped && (
