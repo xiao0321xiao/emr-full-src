@@ -199,7 +199,7 @@ export const SurgeryRecordPrint: React.FC<SurgeryRecordPrintProps> = ({
         }}>{data.process || '—'}</div>
       </div>
 
-      {/* 签名区 - 三行纵向布局 */}
+      {/* 签名区 - 横排布局 */}
       <SignatureBlockV2
         items={[
           {
@@ -215,9 +215,10 @@ export const SurgeryRecordPrint: React.FC<SurgeryRecordPrintProps> = ({
             date: data.date || '',
           },
         ]}
+        direction="row"
         marginTop={40}
-        gap={16}
-        alignRight={true}
+        gap={32}
+        alignRight={false}
       />
     </div>
   );

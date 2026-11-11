@@ -130,7 +130,9 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
     fontWeight: 700,
     textAlign: 'center',
     verticalAlign: 'middle',
-    whiteSpace: 'nowrap',
+    whiteSpace: 'normal',
+    wordBreak: 'break-all',
+    overflowWrap: 'anywhere',
     backgroundColor: '#fff',
     color: '#000',
   };
@@ -138,7 +140,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
   const valueStyle: React.CSSProperties = {
     textAlign: 'center',
     verticalAlign: 'middle',
-    whiteSpace: 'pre-wrap',
+    whiteSpace: 'normal',
     wordBreak: 'break-all',
     overflowWrap: 'anywhere',
     lineHeight: 1.5,
@@ -150,9 +152,10 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
   const longValueStyle: React.CSSProperties = {
     textAlign: 'left',
     verticalAlign: 'top',
-    whiteSpace: 'pre-wrap',
+    whiteSpace: 'normal',
     wordBreak: 'break-all',
     overflowWrap: 'anywhere',
+    overflow: 'hidden',
     lineHeight: 1.5,
     padding: '4px 6px',
     minHeight: '60px',
@@ -242,7 +245,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
               <th style={labelStyle}>年龄</th>
               <td style={valueStyle}>{formatAge(data.age)}</td>
               <th style={{ ...labelStyle, width: '10%' }}>科室</th>
-              <td style={{ ...valueStyle, fontSize: '9pt', whiteSpace: 'normal', wordBreak: 'break-all' }}>{data.dept || ''}</td>
+              <td style={{ ...valueStyle, fontSize: '9pt' }}>{data.dept || ''}</td>
             </tr>
             {/* 第2行：床号 / 住院号 / 门诊号 / 病历号 */}
             <tr className="no-break-inside">
@@ -317,7 +320,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
               <th style={labelStyle}>手术间</th>
               <td style={valueStyle}>{data.operatingRoom || ''}</td>
               <th style={{ ...labelStyle, width: '12%' }}>手术日期</th>
-              <td style={{ ...valueStyle, fontFamily: DATE_FONT, whiteSpace: 'normal', wordBreak: 'break-word', fontSize: '9pt' }}>{data.date || ''}</td>
+              <td style={{ ...valueStyle, fontFamily: DATE_FONT, fontSize: '9pt' }}>{data.date || ''}</td>
             </tr>
             {/* 第9行：预计时长 / 备血 / 备血量 / 皮试 */}
             <tr className="no-break-inside">
@@ -438,9 +441,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
           ]}
           direction="row"
           marginTop={24}
-          gap={16}
-          signatureWidth={120}
-          signatureHeight={48}
+          gap={32}
           alignRight={false}
           fontFamily={FONT}
           fontSize={FONT_SIZE}
