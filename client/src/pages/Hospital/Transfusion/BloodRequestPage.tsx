@@ -604,33 +604,16 @@ export default function BloodRequestPage() {
 
     <div class="footer-date">日期：${mode === 'issue' ? issueDate : requestDate}</div>
   </div>
-<script>
-(function() {
-  function doPrint() {
-    try { window.focus(); window.print(); } catch(e) {}
-  }
-  if (document.readyState === 'complete') {
-    setTimeout(doPrint, 150);
-  } else {
-    window.addEventListener('load', function() { setTimeout(doPrint, 150); });
-  }
-})();
-<\/script>
 </body></html>
 `;
   };
 
   const handlePrint = (r: HisBloodRequest) => {
     toast.info('正在准备打印...');
-    const printWin = window.open('', '_blank', 'width=900,height=1200');
-    if (!printWin) {
-      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
-      return;
-    }
     const htmlContent = buildPrintHtml(r, printMode);
-    printWin.document.open();
-    printWin.document.write(htmlContent);
-    printWin.document.close();
+    const { openPrintWindow } = require('@client/src/utils/print-window') as typeof import('@client/src/utils/print-window');
+    const suffix = printMode === 'issue' ? '发血单' : '输血申请单';
+    openPrintWindow(htmlContent, `${suffix} - ${r.patientName || ''}`);
   };
 
   const handleExportImage = async () => {

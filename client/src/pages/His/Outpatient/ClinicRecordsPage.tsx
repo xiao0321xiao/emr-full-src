@@ -328,6 +328,8 @@ export default function ClinicRecordsPage() {
   const printIframeRef = useRef<HTMLIFrameElement>(null);
   const detailScrollRef = useRef<HTMLDivElement>(null);
   const [paperScale, setPaperScale] = useState(1);
+  const [paperContentHeight, setPaperContentHeight] = useState<number>(1123);
+  const paperRef = useRef<HTMLDivElement>(null);
    const [detailLoading, setDetailLoading] = useState(false);
   const [hospitalCerts, setHospitalCerts] = useState<import('@shared/api.interface').HospitalCertificate[]>([]);
   const [hospitalCertLoading, setHospitalCertLoading] = useState(false);
@@ -618,7 +620,7 @@ export default function ClinicRecordsPage() {
     }
     const container = detailScrollRef.current;
     const updateScale = (): void => {
-      const availableWidth = container.clientWidth - 48; // 左右各 24px padding
+      const availableWidth = container.clientWidth - 32;
       const k = Math.min(1, availableWidth / 794);
       setPaperScale(k);
     };
@@ -632,6 +634,13 @@ export default function ClinicRecordsPage() {
     ro.observe(container);
     return () => { ro.disconnect(); };
   }, [detailOpen, editing]);
+
+  useEffect(() => {
+    if (detailOpen && !editing && paperRef.current) {
+      const h = paperRef.current.scrollHeight;
+      if (h > 0) setPaperContentHeight(h);
+    }
+  }, [detailOpen, editing, detailRecord, paperScale]);
 
   const handleSearch = () => {
     setKeyword(searchInput);
@@ -2310,7 +2319,7 @@ export default function ClinicRecordsPage() {
             )}
           </DialogHeader>
 
-          <div ref={detailScrollRef} className={`flex-1 clinic-preview-scope ${editing ? '-mx-6 px-6 overflow-y-auto no-scrollbar' : ''}`} style={!editing ? { display: 'block', overflowX: 'hidden', overflowY: 'auto', padding: '24px 24px 96px', backgroundColor: '#f1f5f9' } : undefined}>
+          <div ref={detailScrollRef} className={`flex-1 clinic-preview-scope ${editing ? '-mx-6 px-6 overflow-y-auto no-scrollbar' : ''}`} style={!editing ? { display: 'flex', justifyContent: 'center', alignItems: 'flex-start', overflowX: 'hidden', overflowY: 'auto', padding: '16px 8px 96px', backgroundColor: '#f1f5f9' } : undefined}>
             {detailLoading ? (
               <div className="flex items-center justify-center py-20 text-slate-400">
                 <Loader2 className="w-6 h-6 animate-spin mr-2" />
@@ -2322,8 +2331,8 @@ export default function ClinicRecordsPage() {
                 病历不存在
               </div>
             ) : (
-              <div style={!editing ? { width: 794 * paperScale + 'px', height: 1123 * paperScale + 'px', margin: '0 auto', position: 'relative' } : undefined}>
-              <div className={editing ? 'space-y-5 pb-4' : 'a4-clinic-detail-paper'} style={!editing ? {
+              <div style={!editing ? { width: 794 * paperScale + 'px', height: paperContentHeight * paperScale + 'px', margin: '0 auto', position: 'relative', flexShrink: 0 } : undefined}>
+              <div ref={paperRef} className={editing ? 'space-y-5 pb-4' : 'a4-clinic-detail-paper'} style={!editing ? {
                 width: '794px',
                 minHeight: '1123px',
                 padding: '20mm',
@@ -2338,7 +2347,7 @@ export default function ClinicRecordsPage() {
                 position: 'absolute',
                 top: 0,
                 left: 0,
-                overflow: 'hidden',
+                overflow: 'visible',
                 transform: `scale(${paperScale})`,
                 transformOrigin: 'top left',
               } : undefined}>

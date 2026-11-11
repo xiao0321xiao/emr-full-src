@@ -676,28 +676,9 @@ const ClinicConsultPage = () => {
           </body>
         </html>
       );
-      const printWin = window.open('', '_blank', 'width=900,height=700');
-      if (printWin) {
-        const autoPrintScript = `
-          <script>
-          (function() {
-            function doPrint() {
-              try { window.focus(); window.print(); } catch(e) {}
-            }
-            if (document.readyState === 'complete') {
-              setTimeout(doPrint, 150);
-            } else {
-              window.addEventListener('load', function() { setTimeout(doPrint, 150); });
-            }
-          })();
-          <\/script>`;
-        const fullHtml = `<!DOCTYPE html>${html}`.replace('</body>', `${autoPrintScript}</body>`);
-        printWin.document.open();
-        printWin.document.write(fullHtml);
-        printWin.document.close();
-      } else {
-        toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
-      }
+      const fullHtml = `<!DOCTYPE html>${html}`;
+      const { openPrintWindow } = require('@client/src/utils/print-window') as typeof import('@client/src/utils/print-window');
+      openPrintWindow(fullHtml, `住院证 - ${lastHospitalCert.registrationNo}`);
     } catch (err: unknown) {
       logger.error('打印住院证失败', err);
       toast.error('打印住院证失败');
@@ -945,31 +926,15 @@ const ClinicConsultPage = () => {
   </div>
   <div class="print-date">咨询时间：${escapeHtml(visitDateStr)}</div>
 <script>
-(function() {
-  function doPrint() {
-    try { window.focus(); window.print(); } catch(e) {}
-  }
-  if (document.readyState === 'complete') {
-    setTimeout(doPrint, 150);
-  } else {
-    window.addEventListener('load', function() { setTimeout(doPrint, 150); });
-  }
-})();
-<\/script>
+</script>
 </body></html>
     `;
   };
 
   // 打印
   const handlePrint = (): void => {
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) {
-      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
-      return;
-    }
-    printWindow.document.open();
-    printWindow.document.write(buildPrintHtml());
-    printWindow.document.close();
+    const { openPrintWindow } = require('@client/src/utils/print-window') as typeof import('@client/src/utils/print-window');
+    openPrintWindow(buildPrintHtml(), '咨询记录');
   };
 
   // 导出图片
