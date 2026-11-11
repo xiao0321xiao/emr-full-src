@@ -1,0 +1,5 @@
+{"cases":[
+  {"id":1,"description":"复现生成病历单500：打开门诊编辑页（李仁杰 MZ202610242199），点底部「生成病历单」按钮，核对Network请求的URL、状态码、响应体，以及toast文案","identity":{"mode":"auth"}},
+  {"id":2,"description":"验证乐可签名两处显示：编辑页底部工具栏「签名：乐可」小部件、签名区医师签名，核对两处img的src前40字符、naturalWidth>0","identity":{"mode":"auth"}},
+  {"id":3,"description":"验证查看弹窗滚动条隐藏：打开病历查看弹窗，检查弹窗内容区域右侧是否有滚动条，同时确认滚轮还能滚动","identity":{"mode":"auth"}}
+]}

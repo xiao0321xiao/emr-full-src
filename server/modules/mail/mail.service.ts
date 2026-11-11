@@ -6,7 +6,13 @@ import {
   BadRequestException,
   NotFoundException,
 } from '@nestjs/common';
-import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
+import {
+  DRIZZLE_DATABASE,
+  FileService,
+  type PostgresJsDatabase,
+} from '@lark-apaas/fullstack-nestjs-core';
+import { Resvg } from '@resvg/resvg-js';
+import * as fs from 'fs';
 import { eq, desc, and, ilike, count, or, sql } from 'drizzle-orm';
 import * as nodemailer from 'nodemailer';
 import type { Transporter } from 'nodemailer';
@@ -22,6 +28,8 @@ import {
 } from '@server/database/schema';
 import {
   buildEmailTemplateHtml,
+  buildLoginUrl,
+  buildViewUrl,
   type TemplateField,
 } from './template-builder';
 import type {
@@ -50,7 +58,21 @@ const ENV_SMTP_FROM = 'SMTP_FROM';
 const ENV_SMTP_FROM_NAME = 'SMTP_FROM_NAME';
 const ENV_SMTP_SECURE = 'SMTP_SECURE';
 
-
+interface GenerateDocumentImageParams {
+  docType: string;
+  recordNo: string;
+  patientName: string;
+  patientGender: string;
+  patientAge: string;
+  department: string;
+  doctorName: string;
+  date: string;
+  diagnosis?: string;
+  visitDate?: string;
+  address?: string;
+  phone?: string;
+  stampEnabled?: boolean;
+}
 
 // 默认 SMTP 配置（163 邮箱），环境变量优先，缺省时使用默认值保证开发环境可用
 const DEFAULT_SMTP_HOST = 'smtp.163.com';
@@ -67,7 +89,7 @@ const DEFAULT_TEMPLATES: Array<{
   fields: TemplateField[];
 }> = [
   {
-    docType: 'hospital_certificate',
+    docType: 'inpatient_cert',
     docName: '住院证',
     subject: '【住院证】您的住院证已开具',
     fields: [
@@ -77,10 +99,11 @@ const DEFAULT_TEMPLATES: Array<{
       { label: '登记号', value: '{{registrationNo}}' },
       { label: '预约日期', value: '{{outpatientDate}}' },
       { label: '开证医生', value: '{{prescribingDoctorName}}' },
+      { label: '住院号', value: '{{inpatientNo}}' },
     ],
   },
   {
-    docType: 'outpatient_record',
+    docType: 'outpatient_emr',
     docName: '门诊病历',
     subject: '【门诊病历】您的门诊病历已完成',
     fields: [
@@ -89,6 +112,7 @@ const DEFAULT_TEMPLATES: Array<{
       { label: '就诊日期', value: '{{visitDate}}' },
       { label: '主诉', value: '{{chiefComplaint}}' },
       { label: '接诊医生', value: '{{doctorName}}' },
+      { label: '住院号', value: '{{inpatientNo}}' },
     ],
   },
   {
@@ -106,7 +130,7 @@ const DEFAULT_TEMPLATES: Array<{
   },
   {
     docType: 'exam_request',
-    docName: '检查申请',
+    docName: '检查申请单',
     subject: '【检查申请】您的检查申请已提交',
     fields: [
       { label: '患者姓名', value: '{{patientName}}' },
@@ -114,11 +138,12 @@ const DEFAULT_TEMPLATES: Array<{
       { label: '检查科室', value: '{{examDepartment}}' },
       { label: '申请医生', value: '{{doctorName}}' },
       { label: '申请时间', value: '{{requestTime}}' },
+      { label: '住院号', value: '{{inpatientNo}}' },
     ],
   },
   {
     docType: 'lab_request',
-    docName: '检验申请',
+    docName: '检验申请单',
     subject: '【检验申请】您的检验申请已提交',
     fields: [
       { label: '患者姓名', value: '{{patientName}}' },
@@ -126,6 +151,7 @@ const DEFAULT_TEMPLATES: Array<{
       { label: '申请科室', value: '{{department}}' },
       { label: '申请医生', value: '{{doctorName}}' },
       { label: '申请时间', value: '{{requestTime}}' },
+      { label: '住院号', value: '{{inpatientNo}}' },
     ],
   },
   {
@@ -138,12 +164,26 @@ const DEFAULT_TEMPLATES: Array<{
       { label: '总分', value: '{{totalScore}}' },
       { label: '结果等级', value: '{{resultLevel}}' },
       { label: '测评时间', value: '{{assessmentTime}}' },
+      { label: '住院号', value: '{{inpatientNo}}' },
     ],
   },
   {
-    docType: 'consultation_request',
-    docName: '会诊申请',
-    subject: '【会诊申请】您的会诊申请已提交',
+    docType: 'critical_value',
+    docName: '危急值提醒',
+    subject: '【危急值提醒】您的检验结果需紧急关注',
+    fields: [
+      { label: '患者姓名', value: '{{patientName}}' },
+      { label: '检验项目', value: '{{labItem}}' },
+      { label: '危急值', value: '{{criticalValue}}' },
+      { label: '参考范围', value: '{{referenceRange}}' },
+      { label: '报告时间', value: '{{reportTime}}' },
+      { label: '住院号', value: '{{inpatientNo}}' },
+    ],
+  },
+  {
+    docType: 'consultation',
+    docName: '会诊单',
+    subject: '【会诊单】您的会诊申请已提交',
     fields: [
       { label: '患者姓名', value: '{{patientName}}' },
       { label: '会诊类型', value: '{{consultationType}}' },
@@ -151,6 +191,7 @@ const DEFAULT_TEMPLATES: Array<{
       { label: '会诊科室', value: '{{toDepartment}}' },
       { label: '申请医生', value: '{{requestingDoctor}}' },
       { label: '申请时间', value: '{{requestTime}}' },
+      { label: '住院号', value: '{{inpatientNo}}' },
     ],
   },
 ];
@@ -179,6 +220,7 @@ export class MailService implements OnModuleInit {
 
   constructor(
     @Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase,
+    private readonly fileService: FileService,
   ) {}
 
   onModuleInit(): void {
@@ -373,30 +415,49 @@ export class MailService implements OnModuleInit {
    */
   private async seedDefaultTemplatesAndRules(): Promise<void> {
     try {
-      const [tplCountResult] = await this.db
+      const templateValues = DEFAULT_TEMPLATES.map(t => {
+        const mid = Math.ceil(t.fields.length / 2);
+        const leftFields = t.fields.slice(0, mid);
+        const rightFields = t.fields.slice(mid);
+        const bodyHtml = buildEmailTemplateHtml({
+          title: t.subject.replace(/^【.*?】/, '').trim(),
+          patientName: '{{patientName}}',
+          docName: t.docName,
+          leftFields,
+          rightFields,
+          department: '{{department}}',
+          visitDate: '{{visitDate}}',
+          viewUrl: '{{viewUrl}}',
+          loginUrl: '{{loginUrl}}',
+          sendTime: '{{sendTime}}',
+          documentImageUrl: '{{documentImageUrl}}',
+          documentDownloadUrl: '{{documentDownloadUrl}}',
+        });
+        return {
+          docType: t.docType,
+          docName: t.docName,
+          subject: t.subject,
+          bodyHtml,
+          isDefault: true,
+        };
+      });
+
+      const [existingCountResult] = await this.db
         .select({ count: count() })
         .from(emailTemplates);
-      const tplCount = Number(tplCountResult.count);
-      if (tplCount === 0) {
-        const templateValues = DEFAULT_TEMPLATES.map(t => {
-          const bodyHtml = buildEmailTemplateHtml({
-            title: t.subject.replace(/^【.*?】/, '').trim(),
-            patientName: '{{patientName}}',
-            docName: t.docName,
-            fields: t.fields,
-            viewUrl: '{{viewUrl}}',
-            sendTime: '{{sendTime}}',
-          });
-          return {
-            docType: t.docType,
-            docName: t.docName,
-            subject: t.subject,
-            bodyHtml,
-            isDefault: true,
-          };
-        });
+      const totalCount = Number(existingCountResult.count);
+
+      if (totalCount === 0) {
         await this.db.insert(emailTemplates).values(templateValues);
         this.logger.log(`已初始化 ${templateValues.length} 条默认邮件模板`);
+      } else {
+        for (const tpl of templateValues) {
+          await this.db
+            .update(emailTemplates)
+            .set({ bodyHtml: tpl.bodyHtml, subject: tpl.subject, docName: tpl.docName })
+            .where(and(eq(emailTemplates.docType, tpl.docType), eq(emailTemplates.isDefault, true)));
+        }
+        this.logger.log(`已更新 ${templateValues.length} 条默认邮件模板为新版结构`);
       }
 
       const [ruleCountResult] = await this.db
@@ -418,8 +479,14 @@ export class MailService implements OnModuleInit {
     to: string;
     subject: string;
     templateHtml: string;
+    attachments?: Array<{
+      filename: string;
+      path?: string;
+      content?: Buffer;
+      contentType?: string;
+    }>;
   }): Promise<EmailSendResult> {
-    const { to, subject, templateHtml } = params;
+    const { to, subject, templateHtml, attachments } = params;
 
     if (!this.configured || !this.transporter) {
       this.logger.warn(`[SMTP未配置] 跳过发送: ${to} / ${subject}`);
@@ -432,6 +499,7 @@ export class MailService implements OnModuleInit {
         to,
         subject,
         html: templateHtml,
+        attachments: attachments?.length ? attachments : undefined,
       });
       this.logger.log(`模板邮件已发送: ${to} (${subject})`);
       return { success: true, messageId: info.messageId };
@@ -599,6 +667,21 @@ export class MailService implements OnModuleInit {
     const subject = this.renderTemplate(tpl.subject, data);
     const html = this.renderTemplate(tpl.bodyHtml, data);
 
+    // 文书图片附件
+    const attachments: Array<{
+      filename: string;
+      path?: string;
+      content?: Buffer;
+      contentType?: string;
+    }> = [];
+    if (data.documentImageUrl) {
+      attachments.push({
+        filename: `${tpl.docName || '文书'}.png`,
+        path: data.documentImageUrl,
+        contentType: 'image/png',
+      });
+    }
+
     // 创建发送日志（测试发送也算一次发送）
     const logId = await this.createLog({
       recipientEmail: recipient,
@@ -612,6 +695,7 @@ export class MailService implements OnModuleInit {
       to: recipient,
       subject,
       templateHtml: html,
+      attachments: attachments.length ? attachments : undefined,
     });
 
     if (result.success && result.messageId) {
@@ -624,9 +708,30 @@ export class MailService implements OnModuleInit {
   }
 
   private renderTemplate(template: string, data: Record<string, string>): string {
-    return template.replace(/\{\{(\w+)\}\}/g, (_match, key: string) => {
+    let result = template;
+    // 递归从内向外处理条件块，避免嵌套 {{#if}} 时非贪婪匹配提前命中第一个 {{/if}}
+    let prev = '';
+    while (prev !== result) {
+      prev = result;
+      result = result.replace(
+        /\{\{#if\s+(\w+)\}\}((?:(?!\{\{#if)[\s\S])*?)\{\{\/if\}\}/g,
+        (_match, key: string, content: string) => {
+          return data[key] ? content : '';
+        },
+      );
+    }
+    // 替换简单变量
+    result = result.replace(/\{\{(\w+)\}\}/g, (_match, key: string) => {
       return data[key] ?? '';
     });
+    // 残渣检测与清理：防止未匹配的模板语法泄漏到邮件正文
+    if (/\{\{|\}\}/.test(result)) {
+      this.logger.warn(
+        `模板渲染后仍有未替换变量，已清理: ${result.slice(0, 200)}`,
+      );
+      result = result.replace(/\{\{[^}]*\}\}/g, '');
+    }
+    return result;
   }
 
   // ======== 发送记录列表 ========
@@ -890,6 +995,230 @@ export class MailService implements OnModuleInit {
     return this.mapRule(row);
   }
 
+  // ======== 文书图片生成 ========
+
+  /** 支持生成图片的文书类型 */
+  private readonly IMAGE_SUPPORTED_DOC_TYPES = [
+    'inpatient_cert',
+    'outpatient_emr',
+    'discharge_summary',
+    'exam_request',
+    'lab_request',
+    'consultation',
+  ] as const;
+
+  private readonly DOC_NAME_MAP: Record<string, string> = {
+    inpatient_cert: '住院证',
+    outpatient_emr: '门诊病历',
+    discharge_summary: '出院小结',
+    exam_request: '检查申请单',
+    lab_request: '检验申请单',
+    consultation: '会诊单',
+    scale_report: '量表报告',
+    critical_value: '危急值提醒',
+  };
+
+  /**
+   * 生成文书 PNG 图片
+   * 使用 SVG 字符串 + resvg-js 渲染
+   * 失败时返回 null，不影响主流程
+   */
+  async generateDocumentImage(
+    params: GenerateDocumentImageParams,
+  ): Promise<Buffer | null> {
+    try {
+      const svg = this.buildDocumentSvg(params);
+      const resvg = new Resvg(svg, {
+        fitTo: { mode: 'width', value: 794 },
+        font: {
+          defaultFontFamily:
+            "'PingFang SC', 'Microsoft YaHei', 'SimHei', 'Hiragino Sans GB', sans-serif",
+          sansSerifFamily:
+            "'PingFang SC', 'Microsoft YaHei', 'SimHei', 'Hiragino Sans GB', sans-serif",
+        },
+      });
+      const pngData = resvg.render();
+      return pngData.asPng();
+    } catch (err) {
+      this.logger.warn(
+        `文书图片生成失败: ${params.docType} / ${params.recordNo}`,
+        err instanceof Error ? err.message : String(err),
+      );
+      return null;
+    }
+  }
+
+  /**
+   * 构造文书 SVG 字符串（简化版住院证/门诊病历版式）
+   * 画布尺寸：794 x 1123（A4 @ 96dpi 比例）
+   */
+  private buildDocumentSvg(params: GenerateDocumentImageParams): string {
+    const {
+      docType,
+      recordNo,
+      patientName,
+      patientGender,
+      patientAge,
+      department,
+      doctorName,
+      date,
+      diagnosis = '',
+      visitDate = '',
+      address = '',
+      phone = '',
+    } = params;
+
+    const docName = this.DOC_NAME_MAP[docType] || '医疗文书';
+    const emblemUri = this.loadEmblemBase64();
+    const emblemImg = emblemUri
+      ? `<image x="40" y="28" width="56" height="56" href="${emblemUri}" />`
+      : '';
+
+    // 患者信息行（左侧标签 + 右侧值）
+    const infoRows: Array<{ label: string; value: string }> = [];
+    infoRows.push({ label: '患者姓名', value: patientName });
+    infoRows.push({ label: '性别', value: patientGender });
+    infoRows.push({ label: '年龄', value: patientAge });
+    infoRows.push({ label: '科室', value: department });
+
+    if (docType === 'inpatient_cert') {
+      infoRows.push({ label: '住院号', value: recordNo });
+      infoRows.push({ label: '预约日期', value: visitDate || date });
+      infoRows.push({ label: '初步诊断', value: diagnosis || '—' });
+      infoRows.push({ label: '开证医生', value: doctorName });
+    } else if (docType === 'outpatient_emr') {
+      infoRows.push({ label: '就诊日期', value: visitDate || date });
+      infoRows.push({ label: '病历号', value: recordNo });
+      infoRows.push({ label: '诊断', value: diagnosis || '—' });
+      infoRows.push({ label: '接诊医生', value: doctorName });
+    } else if (docType === 'discharge_summary') {
+      infoRows.push({ label: '住院号', value: recordNo });
+      infoRows.push({ label: '出院日期', value: date });
+      infoRows.push({ label: '出院诊断', value: diagnosis || '—' });
+      infoRows.push({ label: '主管医生', value: doctorName });
+    } else {
+      infoRows.push({ label: '单据编号', value: recordNo });
+      infoRows.push({ label: '日期', value: date });
+      infoRows.push({ label: '诊断', value: diagnosis || '—' });
+      infoRows.push({ label: '医师', value: doctorName });
+    }
+
+    // 联系信息（如有）
+    if (phone) infoRows.push({ label: '联系电话', value: phone });
+    if (address) infoRows.push({ label: '住址', value: address });
+
+    // 渲染信息表格行（两列布局）
+    const rowsPerCol = Math.ceil(infoRows.length / 2);
+    const leftRows = infoRows.slice(0, rowsPerCol);
+    const rightRows = infoRows.slice(rowsPerCol);
+
+    const rowHeight = 40;
+    const startY = 200;
+    const col1X = 60;
+    const col2X = 420;
+    const labelWidth = 100;
+    const valueWidth = 240;
+
+    let tableSvg = '';
+    for (let i = 0; i < rowsPerCol; i++) {
+      const y = startY + i * rowHeight;
+      const left = leftRows[i];
+      const right = rightRows[i];
+
+      // 左列
+      if (left) {
+        tableSvg += `
+      <rect x="${col1X}" y="${y}" width="${labelWidth}" height="${rowHeight}" fill="#f7fafc" stroke="#e2e8f0" stroke-width="1"/>
+      <text x="${col1X + labelWidth - 12}" y="${y + 25}" font-size="14" fill="#4a5568" text-anchor="end">${this.escapeXml(left.label)}</text>
+      <rect x="${col1X + labelWidth}" y="${y}" width="${valueWidth}" height="${rowHeight}" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+      <text x="${col1X + labelWidth + 12}" y="${y + 25}" font-size="14" fill="#1a202c">${this.escapeXml(left.value)}</text>`;
+      }
+
+      // 右列
+      if (right) {
+        tableSvg += `
+      <rect x="${col2X}" y="${y}" width="${labelWidth}" height="${rowHeight}" fill="#f7fafc" stroke="#e2e8f0" stroke-width="1"/>
+      <text x="${col2X + labelWidth - 12}" y="${y + 25}" font-size="14" fill="#4a5568" text-anchor="end">${this.escapeXml(right.label)}</text>
+      <rect x="${col2X + labelWidth}" y="${y}" width="${valueWidth}" height="${rowHeight}" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+      <text x="${col2X + labelWidth + 12}" y="${y + 25}" font-size="14" fill="#1a202c">${this.escapeXml(right.value)}</text>`;
+      }
+    }
+
+    const tableHeight = rowsPerCol * rowHeight;
+    const signatureY = startY + tableHeight + 60;
+
+    return `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="794" height="1123" viewBox="0 0 794 1123" style="font-family: 'PingFang SC', 'Microsoft YaHei', 'SimHei', sans-serif;">
+  <rect width="794" height="1123" fill="#ffffff"/>
+
+  <!-- 顶部院徽 + 院名 -->
+  ${emblemImg}
+  <text x="106" y="52" font-size="20" font-weight="bold" fill="#2b6cb0">奶龙国第一人民医院</text>
+  <text x="106" y="70" font-size="10" fill="#718096" font-family="'Times New Roman', serif">NAILONGGUO FIRST PEOPLE'S HOSPITAL</text>
+
+  <!-- 分隔线 -->
+  <line x1="40" y1="100" x2="754" y2="100" stroke="#e2e8f0" stroke-width="1"/>
+
+  <!-- 标题 -->
+  <text x="397" y="155" font-size="30" font-weight="bold" fill="#1a202c" text-anchor="middle">${this.escapeXml(docName)}</text>
+
+  <!-- 单据编号（右上角） -->
+  <text x="754" y="130" font-size="12" fill="#718096" text-anchor="end">编号：${this.escapeXml(recordNo)}</text>
+
+  <!-- 信息表格 -->
+  ${tableSvg}
+
+  <!-- 医师签名区 -->
+  <text x="600" y="${signatureY}" font-size="14" fill="#4a5568">申请医师：</text>
+  <text x="680" y="${signatureY}" font-size="14" fill="#1a202c" font-weight="500">${this.escapeXml(doctorName)}</text>
+  <line x1="680" y1="${signatureY + 3}" x2="754" y2="${signatureY + 3}" stroke="#1a202c" stroke-width="0.5"/>
+
+  <!-- 日期 -->
+  <text x="600" y="${signatureY + 30}" font-size="14" fill="#4a5568">日期：</text>
+  <text x="680" y="${signatureY + 30}" font-size="14" fill="#1a202c">${this.escapeXml(date)}</text>
+
+  <!-- 底部医院信息 -->
+  <line x1="40" y1="1060" x2="754" y2="1060" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="397" y="1085" font-size="13" fill="#4a5568" text-anchor="middle">奶龙国第一人民医院</text>
+  <text x="397" y="1105" font-size="11" fill="#a0aec0" text-anchor="middle">本图片仅供参考，以医院实际出具的纸质文书为准</text>
+</svg>`;
+  }
+
+  /**
+   * 读取院徽图片转为 base64 data URI（供 SVG 使用）
+   */
+  private emblemBase64Cache: string | null = null;
+  private emblemCacheLoaded = false;
+
+  private loadEmblemBase64(): string {
+    if (this.emblemCacheLoaded) return this.emblemBase64Cache || '';
+    this.emblemCacheLoaded = true;
+    try {
+      const emblemPath = join(
+        __dirname,
+        '../../assets/hospital/hospital-emblem-small.webp',
+      );
+      const buffer = fs.readFileSync(emblemPath);
+      const base64 = buffer.toString('base64');
+      this.emblemBase64Cache = `data:image/webp;base64,${base64}`;
+    } catch {
+      this.emblemBase64Cache = null;
+    }
+    return this.emblemBase64Cache || '';
+  }
+
+  /**
+   * XML 转义（用于 SVG 文本内容）
+   */
+  private escapeXml(str: string): string {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&apos;');
+  }
+
   // ======== 自动发信入口（供业务模块调用） ========
 
   /**
@@ -977,27 +1306,131 @@ export class MailService implements OnModuleInit {
         return;
       }
 
-      // 6. 渲染模板
+      // 6. 文书图片生成 + 上传
+      let pngBuffer: Buffer | null = null;
+      if (this.IMAGE_SUPPORTED_DOC_TYPES.includes(docType as typeof this.IMAGE_SUPPORTED_DOC_TYPES[number])) {
+        try {
+          pngBuffer = await this.generateDocumentImage({
+            docType,
+            recordNo: recordNo || '',
+            patientName: patientName || fields.patientName || '患者',
+            patientGender: fields.gender || fields.patientGender || '—',
+            patientAge: fields.age || fields.patientAge || '—',
+            department:
+              fields.department ||
+              fields.appointmentDepartment ||
+              fields.examDepartment ||
+              '—',
+            doctorName:
+              fields.doctorName ||
+              fields.prescribingDoctorName ||
+              fields.requestingDoctor ||
+              '—',
+            date:
+              fields.visitDate ||
+              fields.requestTime ||
+              fields.outpatientDate ||
+              fields.dischargeDate ||
+              '',
+            diagnosis:
+              fields.preliminaryDiagnosis ||
+              fields.dischargeDiagnosis ||
+              fields.diagnosis ||
+              '',
+            visitDate:
+              fields.visitDate || fields.outpatientDate || '',
+            address: fields.address || '',
+            phone: fields.phone || '',
+            stampEnabled: false,
+          });
+        } catch (err) {
+          this.logger.warn(
+            `自动发信图片生成跳过: ${docType} / ${recordNo}`,
+            err instanceof Error ? err.message : String(err),
+          );
+          pngBuffer = null;
+        }
+
+        // 上传到云存储
+        if (pngBuffer) {
+          try {
+            const docName = this.DOC_NAME_MAP[docType] || '文书';
+            const fileName = `${docName}-${recordNo || 'record'}.png`;
+            const uploadResult = await this.fileService.upload(pngBuffer, {
+              fileName,
+              contentType: 'image/png',
+            });
+            const downloadUrl =
+              (uploadResult as { downloadURL?: string; downloadUrl?: string })
+                .downloadURL ||
+              (uploadResult as { downloadURL?: string; downloadUrl?: string })
+                .downloadUrl ||
+              '';
+            if (downloadUrl) {
+              fields.documentImageUrl = downloadUrl;
+              fields.documentDownloadUrl = downloadUrl;
+            }
+          } catch (err) {
+            this.logger.warn(
+              `文书图片上传失败: ${docType} / ${recordNo}`,
+              err instanceof Error ? err.message : String(err),
+            );
+          }
+        }
+      }
+
+      // 7. 渲染模板
       const sendTime = this.formatDateTime(new Date());
+      const loginUrl = buildLoginUrl();
+      const finalViewUrl = viewUrl || (recordNo ? buildViewUrl(recordNo) : '');
       const renderData: Record<string, string> = {
         patientName: patientName || '患者',
         docName: rule.docName,
-        viewUrl: viewUrl || '',
+        viewUrl: finalViewUrl,
+        loginUrl,
+        department: fields.department || fields.appointmentDepartment || fields.examDepartment || '',
+        visitDate: fields.visitDate || fields.requestTime || fields.outpatientDate || '',
+        documentImageUrl: fields.documentImageUrl || '',
+        documentDownloadUrl: fields.documentDownloadUrl || '',
         sendTime,
         ...fields,
+        inpatientNo: fields.inpatientNo || '—',
       };
 
       const subject = this.renderTemplate(tpl.subject, renderData);
       const html = this.renderTemplate(tpl.bodyHtml, renderData);
 
-      // 7. 发送
+      // 文书图片附件（优先使用 Buffer，无 Buffer 时回退到 URL）
+      const attachments: Array<{
+        filename: string;
+        path?: string;
+        content?: Buffer;
+        contentType?: string;
+      }> = [];
+      if (pngBuffer && renderData.documentImageUrl) {
+        const docName = this.DOC_NAME_MAP[docType] || tpl.docName || '文书';
+        attachments.push({
+          filename: `${docName}-${recordNo || 'record'}.png`,
+          content: pngBuffer,
+          contentType: 'image/png',
+        });
+      } else if (renderData.documentImageUrl && !pngBuffer) {
+        attachments.push({
+          filename: `${tpl.docName || '文书'}.png`,
+          path: renderData.documentImageUrl,
+          contentType: 'image/png',
+        });
+      }
+
+      // 8. 发送
       const result = await this.sendTemplateEmail({
         to: recipientEmail,
         subject,
         templateHtml: html,
+        attachments: attachments.length ? attachments : undefined,
       });
 
-      // 8. 更新日志
+      // 9. 更新日志
       if (result.success && result.messageId) {
         await this.markSuccess(logId, result.messageId);
       } else {
@@ -1030,8 +1463,8 @@ export class MailService implements OnModuleInit {
   private formatDateTime(date: Date): string {
     const pad = (n: number): string => String(n).padStart(2, '0');
     return (
-      `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ` +
-      `${pad(date.getHours())}:${pad(date.getMinutes())}`
+      `${date.getFullYear()}年${pad(date.getMonth() + 1)}月${pad(date.getDate())}日 ` +
+      `${pad(date.getHours())}时${pad(date.getMinutes())}分`
     );
   }
 

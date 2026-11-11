@@ -2556,6 +2556,40 @@ export const PATIENT_TYPE_LABELS: Record<PatientType, string> = {
 
 // ========== 邮件模块 ==========
 
+// --- 邮件模板构建参数 ---
+
+export interface TemplateField {
+  label: string;
+  value: string;
+}
+
+export interface BuildTemplateParams {
+  /** 文书标题 */
+  title: string;
+  /** 患者姓名 */
+  patientName: string;
+  /** 文书名称 */
+  docName: string;
+  /** 左侧信息表（标签-值对） */
+  leftFields: TemplateField[];
+  /** 右侧信息表（标签-值对） */
+  rightFields: TemplateField[];
+  /** 就诊科室（在科室/日期行展示） */
+  department?: string;
+  /** 就诊/申请日期（YYYY-MM-DD） */
+  visitDate?: string;
+  /** 查看完整单据 URL */
+  viewUrl: string;
+  /** 登录医院系统 URL */
+  loginUrl: string;
+  /** 发送时间 */
+  sendTime: string;
+  /** 文书图片 URL（可选，有则内嵌显示） */
+  documentImageUrl?: string;
+  /** 文书图片下载链接（可选） */
+  documentDownloadUrl?: string;
+}
+
 // --- 邮件模板 ---
 
 export interface EmailTemplate {

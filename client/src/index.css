@@ -26,14 +26,28 @@
 }
 
 /* 病历查看/预览范围内全局隐藏滚动条（滚轮仍可滚动）*/
-.clinic-preview-scope * {
+html body .clinic-preview-scope,
+html body .clinic-preview-scope * {
   scrollbar-width: none !important;
   -ms-overflow-style: none !important;
+  scrollbar-gutter: stable none !important;
 }
-.clinic-preview-scope *::-webkit-scrollbar {
+html body .clinic-preview-scope::-webkit-scrollbar,
+html body .clinic-preview-scope *::-webkit-scrollbar {
   width: 0 !important;
   height: 0 !important;
   display: none !important;
+  background: transparent !important;
+}
+html body .clinic-preview-scope::-webkit-scrollbar-track,
+html body .clinic-preview-scope *::-webkit-scrollbar-track {
+  background: transparent !important;
+  display: none !important;
+}
+html body .clinic-preview-scope::-webkit-scrollbar-thumb,
+html body .clinic-preview-scope *::-webkit-scrollbar-thumb {
+  display: none !important;
+  background: transparent !important;
 }
 
 /* 报告基础样式（与 ReportContent 一致） */
