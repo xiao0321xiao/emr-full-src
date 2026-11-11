@@ -363,7 +363,7 @@ export default function ClinicRecordsPage() {
   const [scaleDialogChecked, setScaleDialogChecked] = useState<Set<string>>(new Set());
   const [detailAssessmentLoading, setDetailAssessmentLoading] = useState(false);
   const [signatureVisible, setSignatureVisible] = useState<Record<string, boolean>>({});
-  const [recordStamped, setRecordStamped] = useState(true);
+  const [recordStamped, setRecordStamped] = useState(false);
 
   // 治疗计划编辑 Tab
   const [treatmentPlanTab, setTreatmentPlanTab] = useState<TreatmentPlanType>('drug');
@@ -2163,7 +2163,7 @@ export default function ClinicRecordsPage() {
             )}
           </DialogHeader>
 
-          <div className={`flex-1 ${editing ? '-mx-6 px-6 overflow-y-auto' : 'p-6 min-h-0 overflow-y-auto overflow-x-hidden'}`} style={!editing ? { backgroundColor: '#f1f5f9' } : undefined}>
+          <div className={`flex-1 ${editing ? '-mx-6 px-6 overflow-y-auto no-scrollbar' : 'p-6 min-h-0 overflow-y-auto overflow-x-hidden no-scrollbar'}`} style={!editing ? { backgroundColor: '#f1f5f9' } : undefined}>
             {detailLoading ? (
               <div className="flex items-center justify-center py-20 text-slate-400">
                 <Loader2 className="w-6 h-6 animate-spin mr-2" />
@@ -3297,10 +3297,10 @@ export default function ClinicRecordsPage() {
                           return (
                              <div className="flex justify-end pt-1">
                                <div
-                                 className="grid"
+                                  className="grid"
                                  style={{
                                    gridTemplateColumns: 'repeat(2, 300px)',
-                                   gap: '8px 16px',
+                                   gap: '8px 24px',
                                    alignItems: 'center',
                                    justifyContent: 'end',
                                  }}

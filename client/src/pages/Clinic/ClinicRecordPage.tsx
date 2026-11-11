@@ -26,7 +26,7 @@ import { getAssessmentsByClinicRecordId } from '@client/src/api';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import { getDoctorSignature, hasDoctorSignature } from '@client/src/utils/doctor-signature';
-import { buildPrintHtml as buildClinicPrintHtml } from '@client/src/utils/clinic-print';
+import { buildPrintHtml as buildClinicPrintHtml, preloadSignatureDataUrls } from '@client/src/utils/clinic-print';
 import type { ClinicRecord as SharedClinicRecord } from '@shared/api.interface';
 import { Image } from '@client/src/components/ui/image';
 import { useDoctors } from '@client/src/hooks/useDoctors';
@@ -1531,7 +1531,14 @@ const ClinicRecordPage = () => {
                   {recordStamped ? '已盖章' : '盖章'}
                 </button>
                 <button
-                  onClick={() => setPrintViewMode(true)}
+                  onClick={async () => {
+                    const names = displayDoctors.filter((n: string) => resolveHasSignature(n));
+                    try {
+                      const dataUrls = await preloadSignatureDataUrls(names);
+                      setSignatureDataUrls(dataUrls);
+                    } catch (_e) { /* noop */ }
+                    setPrintViewMode(true);
+                  }}
                   className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-white border border-white/30 rounded-[2px] hover:bg-white/10 transition-colors"
                 >
                   查看
@@ -1589,14 +1596,14 @@ const ClinicRecordPage = () => {
                    {section.node}
                  </div>
                ))}
-                {/* 医师签名：grid 3列右对齐，单行紧凑，可点击切换 */}
+                {/* 医师签名：两列 grid 右对齐，可点击切换 */}
                     <div
                      style={{
                        display: 'flex',
                        justifyContent: 'flex-end',
+                       width: '100%',
                        marginTop: '40px',
                        paddingTop: '8px',
-                       paddingRight: '55mm',
                        paddingBottom: '20mm',
                        marginBottom: '12px',
                        breakInside: 'avoid',
@@ -1607,10 +1614,11 @@ const ClinicRecordPage = () => {
                     >
                    <div
                       style={{
-                        display: 'flex',
-                        flexWrap: 'wrap',
-                        justifyContent: 'flex-end',
-                        gap: '4px 20px',
+                         display: 'grid',
+                        gridTemplateColumns: 'repeat(2, 260px)',
+                        gap: '8px 16px',
+                        alignItems: 'center',
+                        justifyContent: 'end',
                          maxWidth: '100%',
                          position: 'relative',
                          overflow: 'visible',
@@ -1635,10 +1643,12 @@ const ClinicRecordPage = () => {
                           }}
                         />
                       )}
-                        {displayDoctors.map((name: string) => {
+                        {displayDoctors.map((name: string, idx: number) => {
                         const hasSig = resolveHasSignature(name);
                         const visible = signatureVisible[name] !== false;
                         const showSig = hasSig && visible;
+                        const total = displayDoctors.length;
+                        const isLastRowSingle = total % 2 !== 0 && idx === total - 1;
                          return (
                             <div
                               key={name}
@@ -1653,20 +1663,22 @@ const ClinicRecordPage = () => {
                                 }
                               }}
                               style={{
-                                display: 'flex',
-                                alignItems: 'baseline',
-                                gap: '4px',
+                                display: 'grid',
+                                gridTemplateColumns: '64px 42px 140px',
+                                gap: '0 4px',
+                                alignItems: 'center',
                                 height: '44px',
-                                minWidth: '180px',
+                                lineHeight: 1,
+                                width: '260px',
                                 cursor: 'pointer',
                                 userSelect: 'none',
                                 padding: '2px 6px',
                                 borderRadius: '2px',
                                 border: '1px dashed transparent',
                                 transition: 'border-color 0.15s, background-color 0.15s',
-                                flexShrink: 0,
                                 position: 'relative',
                                 zIndex: 2,
+                                ...(isLastRowSingle ? { gridColumnStart: 2 } : null),
                                }}
                               onMouseEnter={(e) => {
                                 e.currentTarget.style.borderColor = '#cbd5e0';
@@ -1677,37 +1689,43 @@ const ClinicRecordPage = () => {
                                 e.currentTarget.style.backgroundColor = 'transparent';
                               }}
                             >
-                               <span
+                                <span
                                 style={{
                                   fontSize: '13px',
                                   color: '#1a202c',
+                                  textAlign: 'right',
+                                  height: '40px',
+                                  lineHeight: '40px',
                                   whiteSpace: 'nowrap',
-                                  flexShrink: 0,
                                 }}
                               >
                                 医师签名：
                               </span>
-                               <span
+                                <span
                                 style={{
                                   fontSize: '13px',
                                   color: '#1a202c',
                                   fontWeight: 600,
+                                  textAlign: 'center',
+                                  height: '40px',
+                                  lineHeight: '40px',
+                                  position: 'relative',
+                                  zIndex: 1,
                                   whiteSpace: 'nowrap',
-                                  flexShrink: 0,
                                 }}
                                >
                                 {name}
-                               </span>
+                                </span>
                               {showSig ? (
                                   <div
                                       style={{
                                         display: 'flex',
-                                        alignItems: 'baseline',
+                                        alignItems: 'center',
                                         justifyContent: 'center',
-                                        height: '36px',
-                                        minWidth: '80px',
+                                        width: '140px',
+                                        maxWidth: '140px',
+                                        height: '38px',
                                         pointerEvents: 'none',
-                                         flexShrink: 0,
                                         padding: '0',
                                         overflow: 'visible',
                                       }}
@@ -1716,18 +1734,16 @@ const ClinicRecordPage = () => {
                                        src={resolveSignatureUrl(name)}
                                        alt={`${name} 签名`}
                                        style={{
-                                         display: 'block',
-                                         maxWidth: '140px',
-                                         maxHeight: '36px',
-                                         width: 'auto',
-                                         height: '36px',
+                                         maxHeight: '38px',
+                                         height: '38px',
+                                         width: '140px',
                                          objectFit: 'contain',
+                                         verticalAlign: 'middle',
                                          backgroundColor: 'transparent',
-                                         transform: 'none',
-                                         border: 'none',
+                                         filter: 'none',
                                           pointerEvents: 'none',
                                        }}
-                                     />
+                                      />
                                   </div>
                               ) : null}
                             </div>
@@ -1790,14 +1806,14 @@ const ClinicRecordPage = () => {
               </div>
             ))}
           </div>
-           {/* 医师签名：flex 右对齐，多行换行，标签不折行；预留印章空间 */}
+           {/* 医师签名：两列 grid 右对齐，标签不折行；预留印章空间 */}
            <div
               style={{
                 display: 'flex',
                 justifyContent: 'flex-end',
+                width: '100%',
                 marginTop: '40px',
                 paddingTop: '8px',
-                paddingRight: '55mm',
                 paddingBottom: '20mm',
                 position: 'relative',
                 overflow: 'visible',
@@ -1805,39 +1821,46 @@ const ClinicRecordPage = () => {
             >
                 <div
                   style={{
-                     display: 'flex',
-                     flexWrap: 'wrap',
-                     justifyContent: 'flex-end',
-                     gap: '4px 20px',
+                     display: 'grid',
+                     gridTemplateColumns: 'repeat(2, 260px)',
+                     gap: '8px 16px',
+                     alignItems: 'center',
+                     justifyContent: 'end',
                      maxWidth: '100%',
                      position: 'relative',
                      overflow: 'visible',
                    }}
                   >
-                    {displayDoctors.map((name: string) => {
+                    {displayDoctors.map((name: string, idx: number) => {
                        const hasSig = resolveHasSignature(name);
                        const visible = signatureVisible[name] !== false;
-                     const showSig = hasSig && visible;
+                       const showSig = hasSig && visible;
+                       const total = displayDoctors.length;
+                       const isLastRowSingle = total % 2 !== 0 && idx === total - 1;
                      return (
                        <div
                          key={name}
                          style={{
-                           display: 'flex',
-                           alignItems: 'baseline',
-                           gap: '4px',
-                             height: '44px',
-                            minWidth: '160px',
-                            flexShrink: 0,
+                           display: 'grid',
+                           gridTemplateColumns: '64px 42px 140px',
+                           gap: '0 4px',
+                           alignItems: 'center',
+                           height: '44px',
+                           lineHeight: 1,
+                           width: '260px',
+                           ...(isLastRowSingle ? { gridColumnStart: 2 } : null),
                          }}
                        >
                         <span
                           style={{
                             fontSize: '13px',
                              color: '#1a202c',
+                            textAlign: 'right',
+                            height: '40px',
+                            lineHeight: '40px',
                             whiteSpace: 'nowrap',
-                             flexShrink: 0,
                           }}
-                        >
+                         >
                           医师签名：
                         </span>
                         <span
@@ -1845,9 +1868,13 @@ const ClinicRecordPage = () => {
                             fontSize: '13px',
                              color: '#1a202c',
                              fontWeight: 600,
+                             textAlign: 'center',
+                             height: '40px',
+                             lineHeight: '40px',
+                             position: 'relative',
+                             zIndex: 1,
                              whiteSpace: 'nowrap',
-                             flexShrink: 0,
-                           }}
+                            }}
                          >
                            {name}
                          </span>
@@ -1855,11 +1882,11 @@ const ClinicRecordPage = () => {
                           <div
                                style={{
                                  display: 'flex',
-                                 alignItems: 'baseline',
+                                 alignItems: 'center',
                                  justifyContent: 'center',
-                                 height: '36px',
-                                 minWidth: '80px',
-                                 flexShrink: 0,
+                                 width: '140px',
+                                 maxWidth: '140px',
+                                 height: '38px',
                                  padding: '0',
                                  overflow: 'visible',
                                }}
@@ -1867,22 +1894,20 @@ const ClinicRecordPage = () => {
                                <Image
                                   src={resolveSignatureUrl(name)}
                                  alt={`${name} 签名`}
-                                 style={{
-                                   display: 'block',
-                                   maxWidth: '140px',
-                                   maxHeight: '36px',
-                                    width: 'auto',
-                                    height: '36px',
-                                    objectFit: 'contain',
+                                  style={{
+                                   maxHeight: '38px',
+                                   height: '38px',
+                                   width: '140px',
+                                   objectFit: 'contain',
+                                   verticalAlign: 'middle',
                                    backgroundColor: 'transparent',
-                                    transform: 'none',
-                                   border: 'none',
-                                 }}
+                                   filter: 'none',
+                                  }}
                                />
                            </div>
                         ) : null}
                       </div>
-                    );  
+                    );
                    })}
                    {recordStamped && (
                      <Image
@@ -1921,7 +1946,7 @@ const ClinicRecordPage = () => {
             </button>
           </div>
           <div
-            className="flex-1 bg-[#e2e8f0] py-4"
+            className="flex-1 bg-[#e2e8f0] py-4 no-scrollbar"
             style={{ width: '100%', overflowX: 'hidden', overflowY: 'auto' }}
           >
             <div style={{ width: '100%', maxWidth: '880px', margin: '0 auto', overflowX: 'hidden' }}>
