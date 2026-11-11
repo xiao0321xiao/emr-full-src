@@ -1042,11 +1042,10 @@ export function buildPrintHtml(
           z-index: 1;
         }
          .sig-image-box {
-          display: flex;
+           display: flex;
           align-items: center;
-          justify-content: center;
+          justify-content: flex-start;
           width: auto;
-          min-width: 60px;
           height: 42px;
           overflow: visible;
         }

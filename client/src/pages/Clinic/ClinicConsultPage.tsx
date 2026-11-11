@@ -807,8 +807,8 @@ const ClinicConsultPage = () => {
     const signHtml = doctorNames.length > 0
       ? doctorNames.map((name: string) => {
           const sigUrl = getSignatureByName(name, 'doctor');
-          return `<div style="display:inline-flex;flex-direction:column;align-items:center;margin-left:32px;">
-            <img src="${sigUrl}" alt="${escapeHtml(name)}签名" style="height:32px;width:auto;object-fit:contain;background:transparent;" />
+          return `<div style="display:inline-flex;flex-direction:column;align-items:center;margin-left:24px;">
+            <img src="${sigUrl}" alt="${escapeHtml(name)}签名" style="height:42px;width:auto;object-fit:contain;background:transparent;image-rendering:auto;filter:contrast(1.15) brightness(0.95);" />
             <span style="font-size:12px;color:#475569;margin-top:2px;">${escapeHtml(name)}</span>
           </div>`;
         }).join('')
@@ -824,9 +824,9 @@ const ClinicConsultPage = () => {
   @page { size: A4 portrait; margin: 15mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
   .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; margin-bottom: 20px; border-bottom: 2px solid #334155; }
-  .print-logo-wrap { display: flex; align-items: center; justify-content: center; width: 80%; margin: 0 auto; gap: 10px; }
+  .print-logo-wrap { display: flex; align-items: center; justify-content: center; width: 80%; margin: 0 auto; gap: 10px; flex-shrink: 0; }
   .print-logo { width: 64px; height: 64px; flex: 0 0 auto; border-radius: 50%; object-fit: cover; }
-  .print-hospital-text { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; }
+  .print-hospital-text { flex: 0 0 auto; width: calc(100% - 74px); display: flex; flex-direction: column; justify-content: center; }
   .print-hospital-name { font-size: 24px; font-weight: bold; color: #1a365d; line-height: 1.2; display: flex; justify-content: space-between; width: 100%; white-space: nowrap; }
   .print-hospital-en { font-size: 10px; color: #64748b; margin-top: 2px; font-family: Georgia, serif; display: flex; justify-content: space-between; width: 100%; white-space: nowrap; }
   .print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
@@ -839,7 +839,7 @@ const ClinicConsultPage = () => {
   .print-info-item { display: flex; }
   .print-info-label { color: #64748b; flex-shrink: 0; }
   .print-info-value { color: #1a202c; flex: 1; }
-  .print-sign-area { display: flex; justify-content: flex-end; align-items: flex-end; margin-top: 32px; padding-top: 16px; border-top: 1px solid #e2e8f0; position: relative; min-height: 80px; }
+  .print-sign-area { display: flex; justify-content: flex-end; align-items: flex-end; margin-top: 32px; padding-top: 16px; border-top: 1px solid #e2e8f0; position: relative; min-height: 80px; overflow: visible; }
   .print-stamp { position: absolute; right: 0; bottom: -8px; width: 90px; height: 90px; z-index: 0; opacity: 0.85; pointer-events: none; object-fit: contain; }
   .print-date { text-align: right; font-size: 13px; color: #475569; margin-top: 8px; padding-right: 11px; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
