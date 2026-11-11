@@ -228,3 +228,85 @@ export function translateDiagnosisString(diagnosisStr: string): string {
     return part;
   }).join('');
 }
+
+/**
+ * 诊断列表规范化：去重 + 过滤纯英文/编码条目 + 重编号
+ *
+ * 规则：
+ * 1. 去重：按最终显示名比较（trim + 去除全角/半角空格差异 + 忽略大小写），重复保留第一条
+ * 2. 过滤：name 仅含英文字母/数字/常用符号且不含中文时，尝试再映射一次；
+ *    映射后仍为纯英文/编码 → 整条丢弃
+ * 3. 重编号：结果按保留顺序从 1 开始（由调用方按数组索引渲染）
+ */
+export interface NormalizedDiagnosisItem {
+  name: string;
+  isSuspected: boolean;
+}
+
+const hasChinese = (s: string): boolean => /[\u4e00-\u9fa5]/.test(s);
+
+const isPureEnglishOrCode = (s: string): boolean => {
+  if (!s) return false;
+  if (hasChinese(s)) return false;
+  return /^[A-Za-z0-9\-\.\:_\/ ]+$/.test(s);
+};
+
+/** 归一化名称用于去重比较：trim + 去全角半角空格 + 转小写 */
+const normalizeNameForCompare = (name: string): string => {
+  return name
+    .trim()
+    .replace(/[\s\u3000]+/g, '')
+    .toLowerCase();
+};
+
+export function normalizeDiagnosisList(
+  diagnoses: Array<{
+    diseaseKey: string;
+    displayName?: string;
+    customName?: string;
+    icd10?: string;
+    isSuspected?: boolean;
+  }>,
+): NormalizedDiagnosisItem[] {
+  if (!diagnoses || diagnoses.length === 0) return [];
+
+  const seen = new Set<string>();
+  const result: NormalizedDiagnosisItem[] = [];
+
+  for (const item of diagnoses) {
+    // 用与 getDiseaseName 一致的逻辑取显示名：customName > displayName 映射 > diseaseKey 映射
+    let name: string;
+    if (item.customName) {
+      name = item.customName;
+    } else if (item.displayName && item.displayName !== item.diseaseKey) {
+      name = item.displayName;
+    } else {
+      name = getDiagnosisDisplayName(item.diseaseKey, item.displayName);
+    }
+
+    if (!name || !name.trim()) continue;
+
+    // 过滤纯英文/编码：再尝试一次映射
+    if (isPureEnglishOrCode(name)) {
+      const remapped = getDiagnosisDisplayName(name);
+      if (remapped && remapped !== name && !isPureEnglishOrCode(remapped)) {
+        name = remapped;
+      } else {
+        // 仍为纯英文/编码 → 丢弃
+        continue;
+      }
+    }
+
+    // 去重（按归一化后的 name）
+    const compareKey = normalizeNameForCompare(name);
+    if (seen.has(compareKey)) continue;
+    seen.add(compareKey);
+
+    result.push({
+      name,
+      isSuspected: Boolean(item.isSuspected),
+    });
+  }
+
+  return result;
+}

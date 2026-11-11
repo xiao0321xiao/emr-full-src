@@ -239,7 +239,7 @@ const ClinicRecordPage = () => {
     const updated: ClinicRecord = {
       ...record,
       doctorName,
-      updatedAt: new Date().toISOString(),
+      updatedAt: Date.now(),
     };
     saveRecord(updated);
     setRecord(updated);
@@ -258,7 +258,7 @@ const ClinicRecordPage = () => {
     const updated: ClinicRecord = {
       ...record,
       doctorName: '',
-      updatedAt: new Date().toISOString(),
+      updatedAt: Date.now(),
     };
     saveRecord(updated);
     setRecord(updated);
@@ -810,7 +810,7 @@ const ClinicRecordPage = () => {
                 if (doc) {
                   iframe.style.height = `${doc.body.scrollHeight}px`;
                   // 点击签名区域打开医生选择器
-                  const sigWrap = doc.querySelector('.signatures-wrap');
+                  const sigWrap = doc.querySelector('.signatures-wrap') as HTMLElement | null;
                   if (sigWrap) {
                     sigWrap.style.cursor = 'pointer';
                     sigWrap.addEventListener('click', (ev) => {

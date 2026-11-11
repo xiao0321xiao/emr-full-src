@@ -164,19 +164,20 @@ const SignatureImage: React.FC<{
   alt: string;
   width: number;
   height: number;
-}> = ({ src, alt, width, height }) => {
+  justify?: 'flex-start' | 'center';
+}> = ({ src, alt, width, height, justify = 'flex-start' }) => {
   const [hasError, setHasError] = React.useState(false);
   const showImg = !!src && !hasError;
 
   return (
     <div
       style={{
-        width,
+        width: '100%',
         height,
         overflow: 'hidden',
         display: 'flex',
         alignItems: 'center',
-        justifyContent: 'flex-start',
+        justifyContent: justify,
         flexShrink: 0,
       }}
     >
@@ -213,15 +214,18 @@ export const SignatureBlockV2: React.FC<SignatureBlockV2Props> = ({
   direction = 'column',
 }) => {
   const isRow = direction === 'row';
+  const sigW = signatureWidth;
+  const sigH = isRow ? 44 : signatureHeight;
+  const dateFontSize = isRow ? 12 : fontSize;
+  const containerGap = isRow ? 24 : gap;
   const containerStyle: React.CSSProperties = isRow
     ? {
         marginTop,
         display: 'flex',
-        flexDirection: 'row',
-        gap,
-        width: '100%',
-        justifyContent: alignRight ? 'flex-end' : 'flex-start',
+        justifyContent: 'space-between',
         alignItems: 'flex-start',
+        gap: containerGap,
+        width: '100%',
       }
     : {
         marginTop,
@@ -231,54 +235,85 @@ export const SignatureBlockV2: React.FC<SignatureBlockV2Props> = ({
         alignItems: alignRight ? 'flex-end' : 'flex-start',
       };
 
+  const blockStyle: React.CSSProperties = isRow
+    ? {
+        flex: '1 1 0',
+        minWidth: 220,
+        maxWidth: 240,
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        gap: 2,
+        overflow: 'hidden',
+      }
+    : {
+        width: signatureWidth,
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'flex-start',
+        gap: 4,
+      };
+
+  const labelRowStyle: React.CSSProperties = isRow
+    ? {
+        width: '100%',
+        display: 'flex',
+        justifyContent: 'center',
+        alignItems: 'center',
+        fontFamily,
+        fontSize,
+        color: '#000',
+        fontWeight: 'normal',
+        textAlign: 'center',
+      }
+    : {
+        display: 'flex',
+        alignItems: 'center',
+        gap: 16,
+        fontFamily,
+        fontSize,
+        color: '#000',
+        fontWeight: 'normal',
+      };
+
+  const dateStyle: React.CSSProperties = isRow
+    ? {
+        width: '100%',
+        whiteSpace: 'nowrap',
+        fontSize: 12,
+        textAlign: 'center',
+        overflow: 'hidden',
+        fontFamily,
+        color: '#000',
+      }
+    : {
+        fontFamily,
+        fontSize: dateFontSize,
+        color: '#000',
+        whiteSpace: 'nowrap',
+        textAlign: 'left',
+      };
+
   return (
     <div style={containerStyle} className="no-break-inside">
       {items.map((item: SignatureItemV2, idx: number) => (
-        <div
-          key={idx}
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 4,
-            width: isRow ? undefined : signatureWidth,
-            flex: isRow ? '1 1 0' : undefined,
-            maxWidth: isRow ? `${signatureWidth}px` : undefined,
-          }}
-        >
-          {/* 第1行：标签：姓名 （电子签名） */}
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 16,
-              fontFamily,
-              fontSize,
-              color: '#000',
-              whiteSpace: 'nowrap',
-              fontWeight: 'normal',
-            }}
-          >
-            <span style={{ whiteSpace: 'nowrap' }}>
+        <div key={idx} style={blockStyle}>
+          {/* 第1行：标签：姓名 */}
+          <div style={labelRowStyle}>
+            <span>
               {item.label}：{item.name || ''}
             </span>
           </div>
-          {/* 第2行：签名图容器 160x48 等比缩放 */}
+          {/* 第2行：签名图容器 */}
           <SignatureImage
             src={item.signatureUrl}
             alt={`${item.name || item.label}签名`}
-            width={signatureWidth}
-            height={signatureHeight}
+            width={sigW}
+            height={sigH}
+            justify={isRow ? 'center' : 'flex-start'}
           />
-          {/* 第3行：日期：YYYY年MM月DD日 HH时mm分 */}
-          <div
-            style={{
-              fontFamily,
-              fontSize,
-              color: '#000',
-              whiteSpace: 'nowrap',
-              textAlign: 'left',
-            }}
-          >
+          {/* 第3行：日期 */}
+          <div style={dateStyle}>
             日期：{item.date ? formatCnDateTime(item.date) : ''}
           </div>
         </div>

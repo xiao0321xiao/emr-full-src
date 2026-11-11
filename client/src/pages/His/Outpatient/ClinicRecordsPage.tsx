@@ -602,7 +602,7 @@ export default function ClinicRecordsPage() {
     };
   }, [records]);
 
-  // 计算纸张缩放比例：窄屏下缩放纸张保证完整可见
+  // 计算纸张缩放比例：窄屏下按宽度缩放纸张保证完整可见，用 transform:scale 实现
   useEffect(() => {
     if (!detailOpen || editing || !detailScrollRef.current) {
       setPaperScale(1);
@@ -610,10 +610,9 @@ export default function ClinicRecordsPage() {
     }
     const container = detailScrollRef.current;
     const updateScale = (): void => {
-      const containerWidth = container.clientWidth;
-      const availableWidth = containerWidth - 48; // 左右各 24px padding
-      const scale = availableWidth >= 794 ? 1 : availableWidth / 794;
-      setPaperScale(scale);
+      const availableWidth = container.clientWidth - 48; // 左右各 24px padding
+      const k = Math.min(1, availableWidth / 794);
+      setPaperScale(k);
     };
     updateScale();
     if (typeof ResizeObserver === 'undefined') {
@@ -776,7 +775,8 @@ export default function ClinicRecordsPage() {
   const toggleSignature = (name: string): void => {
     setSignatureVisible((prev) => ({
       ...prev,
-      [name]: !prev[name],
+      // 默认（undefined）视为显示，首次点击切为隐藏；之后正常互切
+      [name]: prev[name] === false ? true : false,
     }));
   };
 
@@ -1430,50 +1430,112 @@ export default function ClinicRecordsPage() {
     }
   };
 
+  // 打开带工具条的打印窗口，等待内容加载完成后自动触发打印
+  const openPrintWindow = (html: string, title: string): void => {
+    const w = window.open('', '_blank', 'width=900,height=1200');
+    if (!w) {
+      alert('浏览器拦截了打印弹窗，请允许弹窗后重试');
+      return;
+    }
+    const toolbar = `
+      <div style="
+        position: sticky;
+        top: 0;
+        z-index: 9999;
+        background: #f1f5f9;
+        padding: 8px 16px;
+        border-bottom: 1px solid #cbd5e1;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      ">
+        <button type="button" onclick="window.print()" style="
+          padding: 6px 16px;
+          background: #2b6cb0;
+          color: #fff;
+          border: none;
+          border-radius: 4px;
+          cursor: pointer;
+          font-size: 14px;
+        ">打印</button>
+        <button type="button" onclick="window.close()" style="
+          padding: 6px 16px;
+          background: #fff;
+          color: #4a5568;
+          border: 1px solid #cbd5e1;
+          border-radius: 4px;
+          cursor: pointer;
+          font-size: 14px;
+        ">关闭</button>
+        <span style="color: #718096; font-size: 12px;">
+          若未自动弹出打印对话框，请点击上方『打印』按钮
+        </span>
+      </div>
+    `;
+    // 自动打印脚本：等待 load + fonts + 所有图片 decode 后触发
+    const autoPrintScript = `
+      <script>
+      (function() {
+        function doPrint() {
+          try { window.focus(); window.print(); } catch(e) {}
+        }
+        function waitForResources() {
+          var fontsReady = (document.fonts && document.fonts.ready)
+            ? document.fonts.ready
+            : Promise.resolve();
+          var imgs = Array.prototype.slice.call(document.images);
+          var imgPromises = imgs.map(function(img) {
+            if (img.complete && img.naturalWidth > 0) {
+              return Promise.resolve();
+            }
+            return new Promise(function(resolve) {
+              img.onload = resolve;
+              img.onerror = resolve;
+            });
+          });
+          Promise.all([fontsReady].concat(imgPromises)).then(function() {
+            setTimeout(doPrint, 300);
+          }).catch(function() {
+            setTimeout(doPrint, 300);
+          });
+        }
+        if (document.readyState === 'complete') {
+          waitForResources();
+        } else {
+          window.addEventListener('load', waitForResources);
+        }
+      })();
+      <` + '/script>';
+    // 在 body 顶部插入工具条，在 body 末尾插入自动打印脚本
+    const fullHtml = `<!DOCTYPE html><html><head><meta charSet="UTF-8" /><title>${title}</title></head><body>${toolbar}${html.replace(/<\/body>\s*<\/html>\s*$/i, '')}${autoPrintScript}</body></html>`;
+    // 如果 html 本身已经是完整 HTML（含 <html> / <body>），则提取 body 内容再组装
+    const bodyMatch = html.match(/<body[^>]*>([\s\S]*)<\/body>/i);
+    const finalHtml = bodyMatch
+      ? `<!DOCTYPE html><html><head><meta charSet="UTF-8" /><title>${title}</title></head><body>${toolbar}${bodyMatch[1]}${autoPrintScript}</body></html>`
+      : fullHtml;
+    w.document.open();
+    w.document.write(finalHtml);
+    w.document.close();
+  };
+
   // 打印住院证
   const handlePrintHospitalCert = async (certId: string): Promise<void> => {
     try {
       const cert = await getHospitalCertificate(certId);
-      const HospitalCertificatePrint = (await import('@client/src/components/HospitalCertificatePrint')).default;
+      const HospitalCertificatePrintComponent = (await import('@client/src/components/HospitalCertificatePrint')).default;
       const { renderToStaticMarkup } = await import('react-dom/server');
       const html = renderToStaticMarkup(
-        <html>
-          <head>
-            <meta charSet="UTF-8" />
-            <title>住院证 - {cert.registrationNo}</title>
-            <style>{`
-              @page { size: A4; margin: 0; }
-              body { margin: 0; padding: 0; }
-              * { box-sizing: border-box; }
-            `}</style>
-          </head>
-          <body>
-            <HospitalCertificatePrint data={cert} />
-          </body>
-        </html>
+        <>
+          <style>{`
+            @page { size: A4; margin: 0; }
+            body { margin: 0; padding: 0; }
+            * { box-sizing: border-box; }
+          `}</style>
+          <HospitalCertificatePrintComponent data={cert} />
+        </>
       );
-      const printWin = window.open('', '_blank', 'width=900,height=700');
-      if (printWin) {
-        const autoPrintScript = `
-          <script>
-          (function() {
-            function doPrint() {
-              try { window.focus(); window.print(); } catch(e) {}
-            }
-            if (document.readyState === 'complete') {
-              setTimeout(doPrint, 150);
-            } else {
-              window.addEventListener('load', function() { setTimeout(doPrint, 150); });
-            }
-          })();
-          <\/script>`;
-        const fullHtml = `<!DOCTYPE html>${html}`.replace('</body>', `${autoPrintScript}</body>`);
-        printWin.document.open();
-        printWin.document.write(fullHtml);
-        printWin.document.close();
-      } else {
-        toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
-      }
+      openPrintWindow(html, `住院证 - ${cert.registrationNo}`);
     } catch (err) {
       logger.error('打印住院证失败', err);
       toast.error('打印住院证失败');
@@ -1489,123 +1551,8 @@ export default function ClinicRecordsPage() {
       undefined,
       { autoPrint: false, stamped: recordStamped },
     );
-
-    const iframe = document.createElement('iframe');
-    iframe.style.position = 'fixed';
-    iframe.style.left = '-9999px';
-    iframe.style.top = '0';
-    iframe.style.width = '794px';
-    iframe.style.height = '1123px';
-    iframe.style.border = '0';
-    iframe.style.visibility = 'hidden';
-    iframe.style.pointerEvents = 'none';
-    iframe.style.zIndex = '-1';
-    document.body.appendChild(iframe);
-
-    let printed = false;
-    const cleanup = (): void => {
-      setTimeout(() => {
-        if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
-      }, 2000);
-    };
-
-    const fallbackPrint = (): void => {
-      try {
-        const w = window.open('', '_blank', 'width=900,height=1200');
-        if (!w) {
-          alert('打印失败：浏览器阻止了弹窗，请允许弹窗后重试');
-          cleanup();
-          return;
-        }
-        w.document.open();
-        w.document.write(printHtml);
-        w.document.close();
-        w.onload = () => {
-          try { w.focus(); w.print(); } catch (e2: unknown) {
-            alert('打印失败：' + ((e2 as Error)?.message || '未知错误'));
-          }
-        };
-        cleanup();
-      } catch (e2: unknown) {
-        alert('打印失败：' + ((e2 as Error)?.message || '未知错误'));
-        cleanup();
-      }
-    };
-
-    const doPrint = (): void => {
-      if (printed) return;
-      printed = true;
-      try {
-        const win = iframe.contentWindow;
-        if (win) {
-          win.focus();
-          win.print();
-          cleanup();
-          return;
-        }
-        throw new Error('无法获取打印窗口');
-      } catch (e: unknown) {
-        logger.error('iframe 打印失败，尝试新窗口兜底', e);
-        fallbackPrint();
-      }
-    };
-
-    // 先绑定 onload，再写内容
-    iframe.onload = () => {
-      const win = iframe.contentWindow;
-      if (!win) { doPrint(); return; }
-      const imgs = win.document.images;
-      const total = imgs.length;
-      let loaded = 0;
-      let done = false;
-      const checkDone = (): void => {
-        if (done) return;
-        loaded += 1;
-        if (loaded >= total) {
-          done = true;
-          const doc = win.document;
-          if (doc.fonts && doc.fonts.ready) {
-            doc.fonts.ready
-              .then(() => { setTimeout(doPrint, 200); })
-              .catch(() => { setTimeout(doPrint, 200); });
-          } else {
-            setTimeout(doPrint, 200);
-          }
-        }
-      };
-
-      if (total === 0) {
-        const doc = win.document;
-        if (doc.fonts && doc.fonts.ready) {
-          doc.fonts.ready
-            .then(() => { setTimeout(doPrint, 200); })
-            .catch(() => { setTimeout(doPrint, 200); });
-        } else {
-          doPrint();
-        }
-        return;
-      }
-
-      for (let i = 0; i < total; i += 1) {
-        if (imgs[i].complete && imgs[i].naturalWidth > 0) {
-          checkDone();
-        } else {
-          imgs[i].onload = checkDone;
-          imgs[i].onerror = checkDone;
-        }
-      }
-      // 兜底：5秒后强制打印
-      setTimeout(() => { if (!done) { done = true; doPrint(); } }, 5000);
-    };
-
-    const doc = iframe.contentDocument;
-    if (doc) {
-      doc.open();
-      doc.write(printHtml);
-      doc.close();
-    } else {
-      iframe.srcdoc = printHtml;
-    }
+    const title = `门诊病历 - ${record.patientName || ''}`;
+    openPrintWindow(printHtml, title);
   };
 
   const handlePrintCurrentRecord = (): void => {
@@ -1625,6 +1572,38 @@ export default function ClinicRecordsPage() {
       setCertViewOpen(false);
     } finally {
       setCertViewLoading(false);
+    }
+  };
+
+  // 点击「查看住院证」按钮：已有数据直接打开第一条，无数据先拉取再决定
+  const handleViewHospitalCertClick = async (): Promise<void> => {
+    if (!detailRecord) return;
+    if (hospitalCerts.length > 0) {
+      handleViewHospitalCert(hospitalCerts[0].id);
+      return;
+    }
+    setHospitalCertLoading(true);
+    try {
+      const res = await listHospitalCertificates({
+        clinicRecordId: detailRecord.id,
+        page: 1,
+        pageSize: 50,
+      });
+      const certs = res.items || [];
+      setHospitalCerts(certs);
+      if (certs.length === 0) {
+        toast.info('该患者暂无住院证');
+        return;
+      }
+      handleViewHospitalCert(certs[0].id);
+    } catch (err: unknown) {
+      logger.error('查询住院证列表失败', err);
+      const msg =
+        (err as { response?: { data?: { error?: { message?: string } } } })
+          ?.response?.data?.error?.message || '查询住院证失败，请稍后重试';
+      toast.error(msg);
+    } finally {
+      setHospitalCertLoading(false);
     }
   };
 
@@ -2347,7 +2326,7 @@ export default function ClinicRecordsPage() {
             )}
           </DialogHeader>
 
-          <div ref={detailScrollRef} className={`flex-1 clinic-preview-scope ${editing ? '-mx-6 px-6 overflow-y-auto no-scrollbar' : ''}`} style={!editing ? { display: 'flex', justifyContent: 'center', alignItems: 'flex-start', padding: '24px 24px 96px', overflowX: 'hidden', overflowY: 'auto', backgroundColor: '#f1f5f9' } : undefined}>
+          <div ref={detailScrollRef} className={`flex-1 clinic-preview-scope ${editing ? '-mx-6 px-6 overflow-y-auto no-scrollbar' : ''}`} style={!editing ? { display: 'flex', justifyContent: 'center', alignItems: 'flex-start', padding: '24px 24px 96px', overflowX: 'auto', overflowY: 'auto', backgroundColor: '#f1f5f9' } : undefined}>
             {detailLoading ? (
               <div className="flex items-center justify-center py-20 text-slate-400">
                 <Loader2 className="w-6 h-6 animate-spin mr-2" />
@@ -2361,10 +2340,11 @@ export default function ClinicRecordsPage() {
             ) : (
               <div className={editing ? 'space-y-5 pb-4' : 'a4-clinic-detail-paper'} style={!editing ? {
                 width: '794px',
-                flex: '0 0 auto',
+                flex: '0 0 794px',
                 minHeight: '1123px',
                 padding: '20mm',
                 margin: '0 auto',
+                marginBottom: `${-(1 - paperScale) * 1123}px`,
                 background: '#fff',
                 border: '1px solid #cbd5e1',
                 boxShadow: '0 2px 12px rgba(0, 0, 0, 0.08)',
@@ -2375,7 +2355,8 @@ export default function ClinicRecordsPage() {
                 lineHeight: 1.6,
                 position: 'relative',
                 overflow: 'hidden',
-                zoom: paperScale,
+                transform: `scale(${paperScale})`,
+                transformOrigin: 'top center',
               } : undefined}>
                 {editing ? (
                   <>
@@ -3442,23 +3423,156 @@ export default function ClinicRecordsPage() {
                     : <p className="text-sm text-slate-800 whitespace-pre-wrap">{detailRecord.healthEducation || '-'}</p>}
                 </div>
 
-                  {/* 医生签名 */}
+                   {/* 医生签名 */}
                    <div className="pt-3 border-t border-slate-200" style={{ position: 'relative' }}>
                      {editing ? (
-                       <div className="w-full md:w-64 md:ml-auto">
-                         <div className="text-xs text-slate-500 mb-1.5">医师签名（MDT多学科会诊，可多选）</div>
-                            <DoctorSelect
-                              value=""
-                              multiValue={(editForm.doctorName || '').split(/[,，、]/).filter(Boolean)}
-                              onMultiChange={(docs) =>
-                                setEditForm((prev) => ({
-                                  ...prev,
-                                  doctorName: docs.map((d) => d.name).join('、'),
-                                }))
-                              }
-                              placeholder="选择医师（可多选）"
-                              multiple
-                            />
+                       <div>
+                         <div className="w-full md:w-64 md:ml-auto mb-2">
+                           <div className="text-xs text-slate-500 mb-1.5">医师签名（MDT多学科会诊，可多选）</div>
+                             <DoctorSelect
+                               value=""
+                               multiValue={(editForm.doctorName || '').split(/[,，、]/).filter(Boolean)}
+                               onMultiChange={(docs) =>
+                                 setEditForm((prev) => ({
+                                   ...prev,
+                                   doctorName: docs.map((d) => d.name).join('、'),
+                                 }))
+                               }
+                               placeholder="选择医师（可多选）"
+                               multiple
+                             />
+                         </div>
+                         {/* 编辑态下的签名预览：选择医师后自动出签名图，点击可切显隐 */}
+                         {(() => {
+                           const names = (editForm.doctorName || '')
+                             .split(/[,，、]/)
+                             .filter((n) => n && n !== '未设置');
+                           if (names.length === 0) return null;
+                           return (
+                             <div className="flex justify-end pt-1">
+                               <div
+                                 className="grid"
+                                 style={{
+                                   gridTemplateColumns: 'repeat(2, 300px)',
+                                   gap: '8px 24px',
+                                   alignItems: 'center',
+                                   justifyContent: 'end',
+                                 }}
+                               >
+                                 {names.map((name: string, idx: number) => {
+                                   const hasSig = hasDoctorSignature(name);
+                                   const visible = signatureVisible[name] !== false;
+                                   const showSig = hasSig && visible;
+                                   const total = names.length;
+                                   const lastRowCount = total % 2 === 0 ? 2 : total % 2;
+                                   const isLastRow = idx >= total - lastRowCount;
+                                   const colStart = isLastRow
+                                     ? (2 - lastRowCount + 1) + (idx - (total - lastRowCount))
+                                     : undefined;
+                                   return (
+                                     <div
+                                       key={name}
+                                       role="button"
+                                       tabIndex={0}
+                                       aria-label={`${name} 签名，点击${showSig ? '隐藏' : '显示'}`}
+                                       onClick={() => toggleSignature(name)}
+                                       onKeyDown={(e) => {
+                                         if (e.key === 'Enter' || e.key === ' ') {
+                                           e.preventDefault();
+                                           toggleSignature(name);
+                                         }
+                                       }}
+                                       style={{
+                                         display: 'flex',
+                                         alignItems: 'center',
+                                         gap: '2px',
+                                         whiteSpace: 'nowrap',
+                                         height: '64px',
+                                         lineHeight: 1,
+                                         cursor: 'pointer',
+                                         userSelect: 'none',
+                                         padding: '0 2px',
+                                         borderRadius: '2px',
+                                         border: '1px dashed transparent',
+                                         transition: 'border-color 0.15s, background-color 0.15s',
+                                         ...(isLastRow && total % 2 !== 0
+                                           ? { gridColumnStart: colStart }
+                                           : {}),
+                                       }}
+                                       onMouseEnter={(e) => {
+                                         e.currentTarget.style.borderColor = '#cbd5e0';
+                                         e.currentTarget.style.backgroundColor = '#f7fafc';
+                                       }}
+                                       onMouseLeave={(e) => {
+                                         e.currentTarget.style.borderColor = 'transparent';
+                                         e.currentTarget.style.backgroundColor = 'transparent';
+                                       }}
+                                     >
+                                       <span style={{ fontSize: '13px', color: '#1a202c', flexShrink: 0 }}>
+                                         医师签名：
+                                       </span>
+                                       <span
+                                         style={{
+                                           fontSize: '13px',
+                                           color: '#1a202c',
+                                           fontWeight: 600,
+                                           flexShrink: 0,
+                                           minWidth: '28px',
+                                         }}
+                                       >
+                                         {name}
+                                       </span>
+                                       {showSig ? (
+                                         <div
+                                           style={{
+                                             display: 'inline-flex',
+                                             alignItems: 'center',
+                                             justifyContent: 'center',
+                                             width: '200px',
+                                             height: '64px',
+                                             flexShrink: 0,
+                                             pointerEvents: 'none',
+                                             overflow: 'hidden',
+                                           }}
+                                         >
+                                           <Image
+                                             src={getDoctorSignature(name)}
+                                             alt={`${name} 签名`}
+                                             onError={(e) => {
+                                               (e.target as HTMLImageElement).style.display = 'none';
+                                             }}
+                                             style={{
+                                               maxWidth: '100%',
+                                               maxHeight: '100%',
+                                               width: 'auto',
+                                               height: 'auto',
+                                               objectFit: 'contain',
+                                               verticalAlign: 'middle',
+                                               backgroundColor: 'transparent',
+                                               border: 'none',
+                                               borderBottom: 'none',
+                                               pointerEvents: 'none',
+                                             }}
+                                           />
+                                         </div>
+                                       ) : (
+                                         <span
+                                           style={{
+                                             display: 'inline-block',
+                                             width: '200px',
+                                             height: '64px',
+                                             verticalAlign: 'middle',
+                                             borderBottom: 'none',
+                                           }}
+                                         />
+                                       )}
+                                     </div>
+                                   );
+                                 })}
+                               </div>
+                             </div>
+                           );
+                         })()}
                        </div>
                      ) : (
                        (() => {
@@ -3702,14 +3816,14 @@ export default function ClinicRecordsPage() {
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => {
-                      if (hospitalCerts.length > 0) {
-                        handleViewHospitalCert(hospitalCerts[0].id);
-                      }
-                    }}
-                    disabled={hospitalCertLoading || hospitalCerts.length === 0}
+                    onClick={handleViewHospitalCertClick}
+                    disabled={hospitalCertLoading}
                   >
-                    <FileText className="w-4 h-4 mr-2" />
+                    {hospitalCertLoading ? (
+                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                    ) : (
+                      <FileText className="w-4 h-4 mr-2" />
+                    )}
                     查看住院证
                   </Button>
                   <Button

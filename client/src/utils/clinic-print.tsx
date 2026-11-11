@@ -8,7 +8,6 @@ import { QRCodeSVG } from 'qrcode.react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type {
   ClinicRecord,
-  ClinicDiagnosisItem,
   ClinicPreliminaryImpressionItem,
   ClinicTreatmentItem,
   ClinicPrescriptionItem,
@@ -17,7 +16,7 @@ import type {
   ClinicSpecialtyExamItem,
 } from '@shared/api.interface';
 import { getDoctorSignature, hasDoctorSignature } from '@client/src/utils/doctor-signature';
-import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
+import { getDiagnosisDisplayName, normalizeDiagnosisList } from '@client/src/utils/icd-diagnosis-map';
 import { getDepartmentDisplayName } from './department-map';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
@@ -240,19 +239,15 @@ export function buildPrintHtml(
       : '';
 
   // 诊断列表 HTML
+  const normalizedDiagnoses = normalizeDiagnosisList(record.diagnoses || []);
   const diagnosesHtml =
-    record.diagnoses && record.diagnoses.length > 0
+    normalizedDiagnoses.length > 0
       ? `<div class="section">
            <div class="section-label">诊  断：</div>
            <div class="section-body indent-list number-list">
-              ${record.diagnoses
-                .map((item: ClinicDiagnosisItem, idx: number) => {
-                  const name = getDiseaseName({
-                    diseaseKey: item.diseaseKey,
-                    displayName: item.displayName,
-                    icd10: item.icd10,
-                  });
-                  return `<div><span class="diag-num">${idx + 1}.</span><span class="diag-name">${name}${item.isSuspected ? '？' : ''}</span></div>`;
+              ${normalizedDiagnoses
+                .map((item, idx: number) => {
+                  return `<div><span class="diag-num">${idx + 1}.</span><span class="diag-name">${item.name}${item.isSuspected ? '？' : ''}</span></div>`;
                 })
                 .join('')}
            </div>
