@@ -774,6 +774,14 @@ export function buildPrintHtml(
        padding: 0;
        height: auto;
        min-height: auto;
+       scrollbar-width: none;
+       -ms-overflow-style: none;
+     }
+     html::-webkit-scrollbar,
+     body::-webkit-scrollbar {
+       width: 0;
+       height: 0;
+       display: none;
      }
      body {
        font-family: "SimSun", "宋体", "PingFang SC", "Microsoft YaHei", sans-serif;

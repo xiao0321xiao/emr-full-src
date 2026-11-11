@@ -16,9 +16,9 @@ export function getAppBaseUrl(): string {
   return APP_BASE_URL;
 }
 
-export function buildViewUrl(recordNo: string): string {
+export function buildViewUrl(recordId: string): string {
   if (!APP_BASE_URL) return '#';
-  return `${APP_BASE_URL}/clinic/record/view?no=${encodeURIComponent(recordNo)}`;
+  return `${APP_BASE_URL}/clinic/record/${encodeURIComponent(recordId)}`;
 }
 
 export function buildLoginUrl(): string {
