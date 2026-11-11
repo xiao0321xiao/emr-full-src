@@ -10,6 +10,10 @@ import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack
 import { eq, desc, and, ilike, count } from 'drizzle-orm';
 import * as nodemailer from 'nodemailer';
 import type { Transporter } from 'nodemailer';
+import * as dotenv from 'dotenv';
+import { join } from 'path';
+
+dotenv.config({ path: join(process.cwd(), '.env'), override: true });
 import {
   emailTemplates,
   emailRules,

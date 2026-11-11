@@ -376,7 +376,7 @@ export default function EmailPatientsPage() {
             <div className="space-y-2">
               <Label>选择患者</Label>
               <PatientSelect
-                value={selectedPatient?.patientNo || ''}
+                value={selectedPatient?.id || ''}
                 onChange={handlePatientSelect}
                 placeholder="搜索患者姓名/病历号"
                 patientType="all"
