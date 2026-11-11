@@ -451,7 +451,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
           ]}
           direction="row"
           marginTop={24}
-          gap={32}
+          gap={12}
           alignRight={false}
           fontFamily={FONT}
           fontSize={FONT_SIZE}

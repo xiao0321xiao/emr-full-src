@@ -561,21 +561,58 @@ const ClinicRecordPage = () => {
         // 额外等一帧确保渲染
         await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
-        // 导入 toPng 并截取完整长图
-        const { toPng } = await import('html-to-image');
-        const dataUrl = await toPng(offscreen, {
-          pixelRatio: 3,
+        const SCALE = 3;
+        const PAGE_WIDTH_PX = 794;
+        const PAGE_HEIGHT_PX = 1123;
+
+        // 导入 toCanvas 截取完整长图（用canvas方便逐页裁切）
+        const { toCanvas } = await import('html-to-image');
+        const fullCanvas = await toCanvas(offscreen, {
+          pixelRatio: SCALE,
           backgroundColor: '#ffffff',
           cacheBust: true,
         });
 
-        // 下载 PNG
-        const link = document.createElement('a');
-        link.download = '门诊病历记录.png';
-        link.href = dataUrl;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
+        const pageWidth = PAGE_WIDTH_PX * SCALE;
+        const pageHeight = PAGE_HEIGHT_PX * SCALE;
+        const totalHeight = fullCanvas.height;
+        const totalPages = Math.max(1, Math.ceil(totalHeight / pageHeight));
+
+        const patientName = record.patientName || '';
+
+        for (let i = 0; i < totalPages; i += 1) {
+          const pageCanvas = document.createElement('canvas');
+          pageCanvas.width = pageWidth;
+          pageCanvas.height = pageHeight;
+          const ctx = pageCanvas.getContext('2d');
+          if (!ctx) continue;
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, pageWidth, pageHeight);
+          const srcY = i * pageHeight;
+          const srcHeight = Math.min(pageHeight, totalHeight - srcY);
+          ctx.drawImage(
+            fullCanvas,
+            0,
+            srcY,
+            pageWidth,
+            srcHeight,
+            0,
+            0,
+            pageWidth,
+            srcHeight,
+          );
+          const pageDataUrl = pageCanvas.toDataURL('image/png');
+          const link = document.createElement('a');
+          link.download = `门诊病历记录_${patientName || '患者'}_第${i + 1}页.png`;
+          link.href = pageDataUrl;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          // 多文件下载间隔，避免浏览器拦截
+          if (i < totalPages - 1) {
+            await new Promise<void>((resolve) => setTimeout(resolve, 300));
+          }
+        }
       } finally {
         document.body.removeChild(offscreen);
       }
@@ -678,7 +715,7 @@ const ClinicRecordPage = () => {
        {/* 顶部操作栏（打印时隐藏） */}
        <div className="bg-[#2c5282] text-white sticky top-0 z-10 print:hidden shadow-sm">
          <div className="max-w-[960px] mx-auto px-4 md:px-6 py-2.5 flex items-center justify-between">
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3 min-w-0">
                <Link
                  to="/hospital"
                  onClick={(e) => {
@@ -690,34 +727,26 @@ const ClinicRecordPage = () => {
                      navigate('/hospital');
                    }
                  }}
-                 className="text-white/70 hover:text-white flex items-center gap-1 text-sm transition-colors"
+                 className="text-white/70 hover:text-white inline-flex items-center gap-1 text-sm whitespace-nowrap flex-shrink-0 transition-colors"
                >
-                 ← 返回医院导航
+                 <ArrowLeft className="w-4 h-4" />
+                 返回医院导航
                </Link>
-              <span className="text-white/30">|</span>
-              <button
-                onClick={() => navigate(-1)}
-                className="flex items-center gap-1 text-white/90 hover:text-white transition-colors text-sm"
-                aria-label="返回"
-              >
-                <ArrowLeft className="w-4 h-4" />
-                <span className="hidden sm:inline">返回</span>
-              </button>
-              <span className="text-sm text-white/70">
+              <span className="text-sm text-white/70 whitespace-nowrap flex-shrink-0">
                病历号：{record.recordNo}
              </span>
            </div>
-           <div className="flex flex-col items-end gap-1">
-               <div className="flex items-center gap-2">
+            <div className="flex flex-col items-end gap-1 min-w-0 flex-1 justify-end">
+               <div className="flex items-center gap-2 flex-nowrap overflow-x-auto no-scrollbar w-full justify-end">
                  <button
                   onClick={() => setSigSelectorOpen(true)}
-                  className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-white border border-white/30 rounded-[2px] hover:bg-white/10 transition-colors"
+                  className="inline-flex items-center gap-1 px-[14px] h-[34px] text-[13px] text-white border border-white/30 rounded-[2px] hover:bg-white/10 transition-colors whitespace-nowrap flex-shrink-0"
                 >
                   <UserPen className="w-4 h-4" />
                   选择签名医生
                 </button>
                  <button
-                  onClick={() => {
+                   onClick={() => {
                     const allOn = displayDoctors.every(
                       (n: string) => signatureVisible[n],
                     );
@@ -727,7 +756,7 @@ const ClinicRecordPage = () => {
                     }
                     setSignatureVisible(next);
                   }}
-                  className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-white border border-white/30 rounded-[2px] hover:bg-white/10 transition-colors"
+                  className="inline-flex items-center gap-1 px-[14px] h-[34px] text-[13px] text-white border border-white/30 rounded-[2px] hover:bg-white/10 transition-colors whitespace-nowrap flex-shrink-0"
                 >
                   {displayDoctors.every((n: string) => signatureVisible[n])
                     ? '取消全部签名'
@@ -735,9 +764,9 @@ const ClinicRecordPage = () => {
                 </button>
                  <button
                   onClick={() => navigate(`/clinic/consult/${record.id}`)}
-                   className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-white border border-white/30 rounded-[2px] hover:bg-white/10 transition-colors"
+                   className="inline-flex items-center gap-1 px-[14px] h-[34px] text-[13px] text-white border border-white/30 rounded-[2px] hover:bg-white/10 transition-colors whitespace-nowrap flex-shrink-0"
                 >
-                  <Edit3 className="w-4 h-4" />
+                   <Edit3 className="w-4 h-4" />
                   编辑
                 </button>
                 <button
@@ -754,7 +783,7 @@ const ClinicRecordPage = () => {
                 </button>
                 <button
                   onClick={handlePrint}
-                  className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-white border border-white/30 rounded-[2px] hover:bg-white/10 transition-colors"
+                  className="inline-flex items-center gap-1 px-[14px] h-[34px] text-[13px] text-white border border-white/30 rounded-[2px] hover:bg-white/10 transition-colors whitespace-nowrap flex-shrink-0"
                 >
                   <Printer className="w-4 h-4" />
                   打印
@@ -762,7 +791,7 @@ const ClinicRecordPage = () => {
                 <button
                  onClick={handleExportImage}
                  disabled={exporting}
-                 className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-white bg-[#3182ce] border border-white/20 rounded-[2px] hover:bg-[#2a6bb0] transition-colors disabled:opacity-60"
+                 className="inline-flex items-center gap-1 px-[14px] h-[34px] text-[13px] text-white bg-[#3182ce] border border-white/20 rounded-[2px] hover:bg-[#2a6bb0] transition-colors disabled:opacity-60 whitespace-nowrap flex-shrink-0"
                >
                  <Download className="w-4 h-4" />
                  {exporting ? '导出中...' : '导出图片'}

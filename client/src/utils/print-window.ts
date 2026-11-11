@@ -78,16 +78,14 @@ export function openPrintWindow(html: string, title: string): void {
     })();
     <` + '/script>';
 
-  const bodyMatch = html.match(/<body[^>]*>([\s\S]*)<\/body>/i);
-  let bodyContent: string;
-  if (bodyMatch) {
-    bodyContent = bodyMatch[1];
-  } else {
-    bodyContent = html.replace(/<\/body>\s*<\/html>\s*$/i, '');
-  }
-
-  const finalHtml =
-    `<!DOCTYPE html><html><head><meta charSet="UTF-8" /><title>${title}</title></head><body>${toolbar}${bodyContent}${autoPrintScript}</body></html>`;
+  const withToolbar = html.replace(
+    /<body([^>]*)>/i,
+    `<body$1>${toolbar}`,
+  );
+  const hasBody = /<body/i.test(html);
+  const finalHtml = hasBody
+    ? withToolbar.replace('</body>', `${autoPrintScript}</body>`)
+    : `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${title}</title></head><body>${toolbar}${html}${autoPrintScript}</body></html>`;
 
   w.document.open();
   w.document.write(finalHtml);

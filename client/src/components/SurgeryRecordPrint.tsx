@@ -217,7 +217,7 @@ export const SurgeryRecordPrint: React.FC<SurgeryRecordPrintProps> = ({
         ]}
         direction="row"
         marginTop={40}
-        gap={32}
+        gap={12}
         alignRight={false}
       />
     </div>
