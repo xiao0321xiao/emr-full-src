@@ -81,9 +81,13 @@ export const PRINT_HEADER_CSS = `
     font-weight: 600;
     color: #000;
     font-style: italic;
+    letter-spacing: 1.5px;
+    word-spacing: 0.18em;
     line-height: 1.25;
     margin-top: 2px;
-    text-align: center;
+    text-align: justify;
+    text-align-last: justify;
+    text-justify: inter-word;
     width: 100%;
     display: block;
     height: 18px;
@@ -147,14 +151,6 @@ export function buildPrintHeaderHtml(opts: BuildPrintHeaderOptions): string {
   const cnHeight = Math.round(cnFontSize * 1.25);
   const enHeight = Math.round(enFontSize * 1.4);
 
-  const enText = hospitalEn;
-  const enCharCount = enText.replace(/\s/g, '').length;
-  const enBaseWidth = enCharCount * enFontSize * 0.55;
-  const calcEnLetterSpacing = enCharCount > 1
-    ? Math.min(Math.max((blockWidth - enBaseWidth) / (enCharCount - 1), 0), 12)
-    : 0;
-  const finalEnLetterSpacing = `${calcEnLetterSpacing.toFixed(2)}px`;
-
   const dividerHtml = showDivider
     ? `<div class="print-header-divider" style="border-bottom-width: ${dividerWidth};"></div>`
     : '';
@@ -165,7 +161,7 @@ export function buildPrintHeaderHtml(opts: BuildPrintHeaderOptions): string {
     <img src="${emblemUrl}" class="print-emblem" alt="院徽" style="width:${emblemSize}px;height:${emblemSize}px;" />
     <div class="hospital-block" style="width:${blockWidth}px;min-width:${blockWidth}px;">
       <div class="hospital-cn" style="font-size:${cnFontSize}px;letter-spacing:${cnLetterSpacing};font-family:${cnFontFamily};height:${cnHeight}px;min-width:${blockWidth}px;">${hospitalName}</div>
-      <div class="hospital-en" style="font-size:${enFontSize}px;letter-spacing:${finalEnLetterSpacing};font-family:${enFontFamily};margin-top:${cnEnGap}px;height:${enHeight}px;min-width:${blockWidth}px;">${hospitalEn}</div>
+      <div class="hospital-en" style="font-size:${enFontSize}px;letter-spacing:${enLetterSpacing};font-family:${enFontFamily};margin-top:${cnEnGap}px;height:${enHeight}px;min-width:${blockWidth}px;">${hospitalEn}</div>
     </div>
     ${rightContentHtml ? `<div class="print-header-right">${rightContentHtml}</div>` : ''}
   </div>

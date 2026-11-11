@@ -3,8 +3,6 @@
  * 用于在后台列表等地方直接打开打印预览
  * 逻辑与 ClinicRecordPage.tsx 中的 handlePrint 保持一致
  */
-import { logger } from '@lark-apaas/client-toolkit/logger';
-import { toast } from 'sonner';
 import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
 import { QRCodeSVG } from 'qrcode.react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -16,31 +14,37 @@ import type {
   ClinicPrescriptionItem,
   ClinicPhysicalExam,
   ClinicAssessmentResult,
+  ClinicSpecialtyExamItem,
 } from '@shared/api.interface';
 import { getDoctorSignature, hasDoctorSignature } from '@client/src/utils/doctor-signature';
-import { formatCnDate, formatCnDateTime } from '@client/src/utils/format-cn-datetime';
+import { formatCnDateTime } from '@client/src/utils/format-cn-datetime';
 import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
-import { lookupFallbackIcd } from '@client/src/utils/diagnosis-icd';
-import { getDiagnosisIcd10, getDiagnosisIcd11 } from '@client/src/data/clinic';
-import { getGeneralDiagnosis } from '@client/src/data/general-diagnoses';
 import { getDepartmentDisplayName } from './department-map';
-import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
-import hospitalStamp from '@client/src/assets/hospital-stamp.gif';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
+import { getDrugDisplayName } from './drug-name-map';
+import { formatAge } from './format-age';
 
 async function loadImageAsDataUrl(url: string): Promise<string> {
-  try {
-    const response = await fetch(url);
-    const blob = await response.blob();
-    return new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result as string);
-      reader.onerror = reject;
-      reader.readAsDataURL(blob);
-    });
-  } catch (e) {
-    logger.warn('签名图转 data URL 失败，回退原路径', e);
-    return url;
-  }
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = img.naturalWidth || img.width;
+        canvas.height = img.naturalHeight || img.height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) { resolve(url); return; }
+        ctx.drawImage(img, 0, 0);
+        resolve(canvas.toDataURL('image/png'));
+      } catch (e) {
+        resolve(url);
+      }
+    };
+    img.onerror = () => reject(new Error('图片加载失败'));
+    img.src = url;
+  });
 }
 
 export async function preloadSignatureDataUrls(names: string[]): Promise<Record<string, string>> {
@@ -56,9 +60,7 @@ export async function preloadSignatureDataUrls(names: string[]): Promise<Record<
   });
   return result;
 }
-import { buildPrintHeaderHtml, PRINT_HEADER_CSS, DEFAULT_HOSPITAL_NAME, DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
-import { getDrugDisplayName } from './drug-name-map';
-import { formatAge } from './format-age';
+import { PRINT_HEADER_CSS, buildPrintHeaderHtml } from '@client/src/utils/print-header';
 import { extractScaleKeysFromText, convertScaleDetailsToChinese, getAssessmentScaleDisplayName, decodeAuxExamScalesFromText, stripSelfClinicianSuffix, cleanPendingMarkers, normalizeAuxExamText } from '@client/src/data/clinic';
 
 const formatVisitDate = (dateStr: string): string => {
@@ -83,26 +85,6 @@ const getDiseaseName = (item: {
   episodeType?: string;
 }): string => {
   const base = item.customName || getDiagnosisDisplayName(item.diseaseKey, item.displayName);
-  let icd10 = item.icd10;
-  if (!icd10) {
-    icd10 = getDiagnosisIcd10(item.diseaseKey);
-  }
-  if (!icd10) {
-    const fallback = lookupFallbackIcd(item.customName || item.displayName || getDiagnosisDisplayName(item.diseaseKey));
-    if (fallback) icd10 = fallback;
-  }
-  let icd11: string | undefined;
-  if (item.diseaseKey?.startsWith('icd11:')) {
-    icd11 = item.subtype || item.diseaseKey.slice(6);
-  } else {
-    icd11 = getDiagnosisIcd11(item.diseaseKey) || getGeneralDiagnosis(item.diseaseKey)?.icd11;
-  }
-  const parts: string[] = [];
-  if (icd10) parts.push(`ICD-10：${icd10}`);
-  if (icd11) parts.push(`ICD-11：${icd11}`);
-  if (parts.length > 0) {
-    return `${base}（${parts.join('；')}）`;
-  }
   return base;
 };
 
@@ -211,7 +193,7 @@ export function buildPrintHtml(
   assessmentResults?: ClinicAssessmentResult[],
   signatureVisible?: Record<string, boolean>,
   signatureDataUrls?: Record<string, string>,
-  options?: { stamped?: boolean; stampDataUrl?: string },
+  options?: { stamped?: boolean },
 ): string {
   // 从 auxiliaryExam 文本中解码心理测评量表（兼容后端无 auxiliaryExamScales 字段）
   // 同时清理 auxiliaryExam 文本，避免量表名重复显示
@@ -230,21 +212,21 @@ export function buildPrintHtml(
 
   const visitDateStr = formatVisitDate(record.visitDate);
 
-  // 初步印象 HTML
+  // 初步印象 HTML（数字编号，与诊断一致）
   const preliminaryDiagnosesHtml =
     record.preliminaryImpressions && record.preliminaryImpressions.length > 0
       ? `<div class="section">
            <div class="section-label">初步印象：</div>
-           <div class="section-body indent-list">
+           <div class="section-body indent-list number-list">
               ${record.preliminaryImpressions
-                .map((item: ClinicPreliminaryImpressionItem) => {
+                .map((item: ClinicPreliminaryImpressionItem, idx: number) => {
                   const itemExt = item as ClinicPreliminaryImpressionItem & { diseaseName?: string; suspected?: boolean; displayName?: string };
                   const name = itemExt.diseaseName ||
                     getDiseaseName({
                       diseaseKey: item.diseaseKey,
                       displayName: itemExt.displayName,
                     });
-                  return `<div>${name}${itemExt.suspected ? '？' : ''}</div>`;
+                  return `<div><span class="diag-num">${idx + 1}.</span><span class="diag-name">${name}${itemExt.suspected ? '？' : ''}</span></div>`;
                 })
                .join('')}
            </div>
@@ -271,8 +253,11 @@ export function buildPrintHtml(
          </div>`
       : '';
 
-  // 诊疗意见 HTML：按治疗计划分类展示
-  const treatmentItems: string[] = [];
+  // 诊疗意见 HTML：分三小节——治疗计划 / 手术 / 心理测评
+  const treatmentPlanItems: string[] = [];
+  const surgeryItems: string[] = [];
+  const psychologicalAssessmentItems: string[] = [];
+
   const treatmentPlan = record.treatmentPlan ?? [];
   type TreatmentPlanType = 'drug' | 'surgery' | 'psychotherapy' | 'physical' | 'nursing' | 'assessment' | 'exam' | 'general';
 
@@ -299,22 +284,64 @@ export function buildPrintHtml(
     (t) => normalizeType(t) === 'general' && t.key !== 'psychological-assessment',
   );
 
+  // 治疗计划小节：药物、物理、护理、其他等
   if (drugs.length > 0) {
-    treatmentItems.push(
-      `<div>药物治疗：${drugs
+    treatmentPlanItems.push(
+      `药物治疗：${drugs
         .map((t: ClinicTreatmentItem) => {
           const d = t as { dosage?: string; usage?: string; frequency?: string; specLabel?: string };
           const spec = d.specLabel ? `（${d.specLabel}）` : '';
           const usage = [d.dosage, d.usage, d.frequency].filter(Boolean).join('，');
           return `${t.name}${spec}${usage ? `，${usage}` : ''}`;
         })
-        .join('、')}</div>`,
+        .join('、')}`,
     );
   }
 
+  if (psychotherapies.length > 0) {
+    treatmentPlanItems.push(
+      `心理治疗：${psychotherapies.map((t: ClinicTreatmentItem) => t.name).join('、')}`,
+    );
+  }
+
+  if (physicals.length > 0) {
+    treatmentPlanItems.push(
+      `物理治疗：${physicals.map((t: ClinicTreatmentItem) => t.name).join('、')}`,
+    );
+  }
+
+  if (nursings.length > 0) {
+    treatmentPlanItems.push(
+      `护理与照护：${nursings.map((t: ClinicTreatmentItem) => t.name).join('、')}`,
+    );
+  }
+
+  if (exams.length > 0) {
+    treatmentPlanItems.push(
+      `相关检查：${exams.map((t: ClinicTreatmentItem) => t.name).join('、')}`,
+    );
+  }
+
+  if (generals.length > 0) {
+    treatmentPlanItems.push(
+      `其他治疗：${generals
+        .map((t: ClinicTreatmentItem) => {
+          const extra = t as { refused?: boolean };
+          const suffix = extra.refused ? '（患者拒绝）' : '';
+          return `${t.name}${suffix}`;
+        })
+        .join('、')}`,
+    );
+  }
+
+  if (record.nonDrugTreatment) {
+    treatmentPlanItems.push(record.nonDrugTreatment);
+  }
+
+  // 手术小节
   if (surgeries.length > 0) {
-    treatmentItems.push(
-      `<div>手术：${surgeries
+    surgeryItems.push(
+      surgeries
         .map((s: ClinicTreatmentItem) => {
           const parts: string[] = [];
           const sd = s as {
@@ -332,77 +359,18 @@ export function buildPrintHtml(
             ? sd.departments.join('、')
             : sd.department;
           if (depts) parts.push(`${depts}`);
-          const base = parts.length > 0
-            ? `${s.name}（${parts.join('，')}）`
-            : s.name;
+          const base = parts.length > 0 ? `${s.name}（${parts.join('，')}）` : s.name;
           const suffix = sd.refused ? '（患者拒绝）' : '';
           return `${base}${suffix}`;
         })
-        .join('、')}</div>`,
+        .join('、'),
     );
   }
 
-  if (psychotherapies.length > 0) {
-    treatmentItems.push(
-      `<div>心理治疗：${psychotherapies
-        .map((t: ClinicTreatmentItem) => t.name)
-        .join('、')}</div>`,
-    );
-  }
-
-  if (physicals.length > 0) {
-    treatmentItems.push(
-      `<div>物理治疗：${physicals
-        .map((t: ClinicTreatmentItem) => t.name)
-        .join('、')}</div>`,
-    );
-  }
-
-  if (nursings.length > 0) {
-    treatmentItems.push(
-      `<div>护理与照护：${nursings
-        .map((t: ClinicTreatmentItem) => t.name)
-        .join('、')}</div>`,
-    );
-  }
-
-  if (exams.length > 0) {
-    treatmentItems.push(
-      `<div>相关检查：${exams
-        .map((t: ClinicTreatmentItem) => t.name)
-        .join('、')}</div>`,
-    );
-  }
-
-  if (generals.length > 0) {
-    treatmentItems.push(
-      `<div>其他治疗：${generals
-        .map((t: ClinicTreatmentItem) => {
-          const extra = t as { refused?: boolean };
-          const suffix = extra.refused ? '（患者拒绝）' : '';
-          return `${t.name}${suffix}`;
-        })
-        .join('、')}</div>`,
-    );
-  }
-
-  if (record.nonDrugTreatment) {
-    treatmentItems.push(
-      `<div class="whitespace-pre-wrap">${record.nonDrugTreatment}</div>`,
-    );
-  }
-  if (record.healthEducation) {
-    treatmentItems.push(
-      `<div class="whitespace-pre-wrap">${record.healthEducation}</div>`,
-    );
-  }
-
-  // 心理测评量表：整合进辅助检查（不再作为独立区块）
-  // 旧数据兼容：从 treatmentPlan 的 psychological-assessment 项读取量表
+  // 心理测评小节
   const psychItem = treatmentPlan.find(
     (t: ClinicTreatmentItem) => t.key === 'psychological-assessment',
   );
-  // 优先使用 auxiliaryExamScales 字段，兼容旧数据（从 treatmentPlan 的 psychological-assessment 项读取）
   let psychScaleKeys: string[] = effectiveAuxExamScales;
   if (psychScaleKeys.length === 0 && psychItem?.details) {
     const rawDetails = convertScaleDetailsToChinese(psychItem.details);
@@ -410,6 +378,77 @@ export function buildPrintHtml(
   }
   const safeResults = assessmentResults ?? [];
 
+  if (psychScaleKeys.length > 0) {
+    const scaleDisplayNames = psychScaleKeys.map((k: string) => {
+      const displayName = getAssessmentScaleDisplayName(k);
+      const resultText = appendResultsToScaleNames(displayName, safeResults);
+      if (resultText === displayName) {
+        return `【待测评】${displayName}`;
+      }
+      return resultText;
+    });
+    psychologicalAssessmentItems.push(`测评量表：${scaleDisplayNames.join('、')}`);
+  }
+
+  // 心理测评二维码（诊疗意见-心理测评小节右侧）
+  const allScaleKeys = Array.from(new Set([
+    ...effectiveAuxExamScales,
+    ...(psychItem?.details ? extractScaleKeysFromText(convertScaleDetailsToChinese(psychItem.details)) : []),
+  ]));
+  const allScalesCompleted =
+    allScaleKeys.length > 0 &&
+    allScaleKeys.filter((k: string) =>
+      safeResults.some((r: ClinicAssessmentResult) =>
+        r.scaleKey?.toLowerCase() === k.toLowerCase(),
+      ),
+    ).length === allScaleKeys.length;
+
+  let treatmentQrHtml = '';
+  if (allScaleKeys.length > 0 && !allScalesCompleted) {
+    const treatmentPatientParams = new URLSearchParams({
+      scales: allScaleKeys.join(','),
+      clinicRecordId: record.id,
+    });
+    if (record.patientName) treatmentPatientParams.set('name', record.patientName);
+    if (record.gender) treatmentPatientParams.set('gender', record.gender);
+    if (record.age) treatmentPatientParams.set('age', String(record.age));
+    if (record.department) treatmentPatientParams.set('department', record.department);
+    const treatmentBatchUrl = resolveAppUrl(
+      `/clinic/assessment-task?${treatmentPatientParams.toString()}`,
+    );
+    const treatmentQrSvg = renderToStaticMarkup(
+      <QRCodeSVG
+        value={treatmentBatchUrl}
+        size={200}
+        level="Q"
+        includeMargin={false}
+      />,
+    );
+    treatmentQrHtml = `
+      <div class="treatment-qr-block">
+        ${treatmentQrSvg}
+        <div class="treatment-qr-text">扫码完成全部测评</div>
+      </div>
+    `;
+  }
+
+  // 疾病知识宣教编号（兼容扩展字段，ClinicRecord 主类型中仅有 healthEducation）
+  const recordExt = record as ClinicRecord & { healthEducationNumber?: string };
+  let healthEducationHtml = '';
+  if (recordExt.healthEducationNumber) {
+    healthEducationHtml = `<div class="section">
+      <div class="section-label">疾病知识宣教：</div>
+      <div class="section-body">第 ${recordExt.healthEducationNumber} 号</div>
+    </div>`;
+  } else if (record.healthEducation && typeof record.healthEducation === 'string') {
+    // 兼容旧字段：纯文本健康宣教内容
+    healthEducationHtml = `<div class="section">
+      <div class="section-label">疾病知识宣教：</div>
+      <div class="section-body whitespace-pre-wrap">${record.healthEducation}</div>
+    </div>`;
+  }
+
+  // 心理测评量表：整合进辅助检查（复用诊疗意见区计算的 psychScaleKeys / safeResults）
   // 生成心理测评量表在辅助检查中的显示文本（含结果）
   let psychAuxExamLines: string[] = [];
   if (psychScaleKeys.length > 0) {
@@ -467,25 +506,51 @@ export function buildPrintHtml(
       return `${prefix}${strippedName}${rest}（扫码测评）`;
     })
     .filter((l) => l);
-  // 从辅助检查文本中提取所有心理测评量表keys（用于二维码判断）
   const auxExamScaleKeys = extractScaleKeysFromText(auxExamRaw || '');
   // 合并：只有当辅助检查文本中没有量表行时，才添加psychAuxExamLines（兼容旧数据）
   const extraPsychLines = auxExamScaleKeys.length > 0 ? [] : psychAuxExamLines;
   const allAuxExamLines = [...auxExamLines, ...extraPsychLines];
   const auxExamPrintText = allAuxExamLines.join('\n');
-  const allScaleKeys = Array.from(new Set([...auxExamScaleKeys, ...psychScaleKeys]));
-  const allScalesCompleted =
-    allScaleKeys.length > 0 &&
-    allScaleKeys.filter((k: string) =>
+
+  // 辅助检查-专科检查
+  const auxSpecialtyExamItems = (record as { auxiliaryExamSpecialtyExams?: ClinicSpecialtyExamItem[] }).auxiliaryExamSpecialtyExams ?? [];
+  const auxSpecialtyExamHtml = auxSpecialtyExamItems.length > 0
+    ? `<div class="neuro-section">专科检查：</div>
+      <div class="neuro-list">${
+        auxSpecialtyExamItems
+          .filter((e) => e.name)
+          .map((item) => {
+            const subFields: string[] = [];
+            if (item.examSite) subFields.push(`部位：${item.examSite}`);
+            if (item.examPurpose) subFields.push(`目的：${item.examPurpose}`);
+            if (item.clinicalDiagnosis) subFields.push(`诊断：${item.clinicalDiagnosis}`);
+            const subInfo = subFields.length > 0 ? `（${subFields.join('；')}）` : '';
+            return `<div class="neuro-item"><div>${item.name}：${item.result || '待查'}${subInfo}</div></div>`;
+          })
+          .join('')
+      }</div>`
+    : '';
+  // 诊疗意见区块：分治疗计划 / 手术 / 心理测评 三小节
+  const hasTreatmentPlan = treatmentPlanItems.length > 0;
+  const hasSurgery = surgeryItems.length > 0;
+  const hasPsychAssessment = psychologicalAssessmentItems.length > 0 || treatmentQrHtml !== '';
+  const hasTreatmentContent = hasTreatmentPlan || hasSurgery || hasPsychAssessment;
+
+  // 辅助检查区二维码（保留原位置，复用 psychScaleKeys / safeResults）
+  const auxExamScaleKeysForQr = extractScaleKeysFromText(auxExamRaw || '');
+  const allAuxExamScaleKeys = Array.from(new Set([...auxExamScaleKeysForQr, ...psychScaleKeys]));
+  const allAuxExamScalesCompleted =
+    allAuxExamScaleKeys.length > 0 &&
+    allAuxExamScaleKeys.filter((k: string) =>
       safeResults.some((r: ClinicAssessmentResult) =>
         r.scaleKey?.toLowerCase() === k.toLowerCase(),
       ),
-    ).length === allScaleKeys.length;
-  // 二维码：放到辅助检查区末尾
+    ).length === allAuxExamScaleKeys.length;
+
   let auxExamQrHtml = '';
-  if (allScaleKeys.length > 0 && !allScalesCompleted) {
+  if (allAuxExamScaleKeys.length > 0 && !allAuxExamScalesCompleted) {
     const auxPatientParams = new URLSearchParams({
-      scales: allScaleKeys.join(','),
+      scales: allAuxExamScaleKeys.join(','),
       clinicRecordId: record.id,
     });
     if (record.patientName) auxPatientParams.set('name', record.patientName);
@@ -511,13 +576,43 @@ export function buildPrintHtml(
     `;
   }
 
-  // 诊疗意见区块：心理测评已移至辅助检查区，诊疗意见区不再显示二维码
-  const hasTreatmentContent = treatmentItems.length > 0;
+  const treatmentSubsectionsHtml = [
+    hasTreatmentPlan
+      ? `<div class="treatment-subsection">
+           <div class="treatment-subtitle">治疗计划：</div>
+           <div class="treatment-subsection-body">
+             ${treatmentPlanItems.map((item: string) => `<div>${item}</div>`).join('')}
+           </div>
+         </div>`
+      : '',
+    hasSurgery
+      ? `<div class="treatment-subsection">
+           <div class="treatment-subtitle">手术：</div>
+           <div class="treatment-subsection-body">
+             ${surgeryItems.map((item: string) => `<div>${item}</div>`).join('')}
+           </div>
+         </div>`
+      : '',
+    hasPsychAssessment
+      ? `<div class="treatment-subsection">
+           <div class="treatment-subtitle">心理测评：</div>
+           <div class="treatment-assessment-row">
+             <div class="treatment-assessment-lines">
+               ${psychologicalAssessmentItems.length > 0
+                 ? psychologicalAssessmentItems.map((item: string) => `<div>${item}</div>`).join('')
+                 : '<div>—</div>'}
+             </div>
+             ${treatmentQrHtml}
+           </div>
+         </div>`
+      : '',
+  ].filter(Boolean).join('');
+
   const treatmentHtml = hasTreatmentContent
     ? `<div class="section">
          <div class="section-label">诊 疗 意 见：</div>
-         <div class="section-body indent-list">
-           ${treatmentItems.join('')}
+         <div class="section-body treatment-subsections">
+           ${treatmentSubsectionsHtml}
          </div>
        </div>`
     : '';
@@ -643,10 +738,17 @@ export function buildPrintHtml(
     .filter((e) => e.name);
   const specialtyExamHtml = specialtyExamItems.length > 0
     ? specialtyExamItems
-      .map((item) => `
+      .map((item) => {
+        const subFields: string[] = [];
+        if ((item as { examSite?: string }).examSite) subFields.push(`部位：${(item as { examSite?: string }).examSite}`);
+        if ((item as { examPurpose?: string }).examPurpose) subFields.push(`目的：${(item as { examPurpose?: string }).examPurpose}`);
+        if ((item as { clinicalDiagnosis?: string }).clinicalDiagnosis) subFields.push(`诊断：${(item as { clinicalDiagnosis?: string }).clinicalDiagnosis}`);
+        const subInfo = subFields.length > 0 ? `（${subFields.join('；')}）` : '';
+        return `
         <div class="neuro-item">
-          <div>${item.category ? `${item.category}：` : ''}${item.name}：${item.result || '待查'}</div>
-        </div>`)
+          <div>${item.category ? `${item.category}：` : ''}${item.name}：${item.result || '待查'}${subInfo}</div>
+        </div>`;
+      })
       .join('')
     : '';
 
@@ -682,624 +784,539 @@ export function buildPrintHtml(
   // 医生签名（支持多医生 MDT）——右对齐，三列 grid，每位医生内部用子 grid 固定列宽，确保各行严格垂直对齐
   const doctorNames = (record.doctorName || '')
     .split(/[,，、]/)
-    .filter((n: string) => n && n !== '未设置');
-  const displayDoctors = doctorNames.length > 0 ? doctorNames : ['乐可'];
+    .filter((n: string) => n && n !== '未设置' && n.trim());
+  const displayDoctors = doctorNames.length > 0 ? doctorNames : [];
+  const stampAbsUrl = new URL(hospitalStampImg, window.location.href).href;
+
+  // 签名日期（取就诊日期，中文完整格式）
+  const signatureDateStr = formatCnDateTime(record.visitDate) || formatCnDateTime(new Date());
+
+  const signaturesHtml = `<div class="signatures-wrap" style="position: relative; overflow: visible;">
+    <div class="signature-blocks">
+      ${displayDoctors.length > 0
+        ? displayDoctors
+          .map((name: string) => {
+            const sigUrl = getDoctorSignature(name);
+            const sigDataUrl = signatureDataUrls?.[name];
+            const sigSrc = sigDataUrl || (sigUrl ? new URL(sigUrl, window.location.href).href : '');
+            const hasSig = hasDoctorSignature(name);
+            const hiddenSet = new Set(record.signatureHidden ?? []);
+            let visible: boolean;
+            if (signatureVisible) {
+              visible = signatureVisible[name] !== false;
+            } else {
+              visible = hasSig && !hiddenSet.has(name);
+            }
+            const showSig = hasSig && visible;
+            return `<div class="signature-block">
+              <div class="sig-name-line">医师：${name}　　（电子签名）</div>
+              <div class="sig-img-box">
+                ${showSig
+                  ? `<img src="${sigSrc}" class="signature-img" alt="${name} 签名" onerror="this.style.display='none'"/>`
+                    : ''
+                }
+              </div>
+              <div class="sig-date-line">日期：${signatureDateStr}</div>
+            </div>`;
+          })
+          .join('')
+        : `<div class="signature-block">
+            <div class="sig-name-line">医师：　　　（电子签名）</div>
+            <div class="sig-img-box"></div>
+            <div class="sig-date-line">日期：${signatureDateStr}</div>
+          </div>`
+      }
+    </div>
+    ${displayDoctors.length > 0 && options?.stamped !== false
+      ? `<img src="${stampAbsUrl}" class="record-stamp" alt="医院业务专用章"/>`
+      : ''
+    }
+  </div>`;
 
    // 科室显示
    const deptDisplay = getDepartmentDisplayName(record.department);
 
-  // 信息区表格单元格工具函数：标签黑体 + 值宋体，无边框（整行靠表格外框和行横线）
-  const LABEL_FONT = '"SimHei", "微软雅黑", "黑体", sans-serif';
-  const VALUE_FONT = '"SimSun", "宋体", serif';
-
-  const tableCell = (label: string, valueHtml: string, colSpan = 1): string => `
-    <td style="border:none;padding:6px 10px;vertical-align:baseline;font-size:14px;line-height:1.8;" colspan="${colSpan}">
-      <span style="font-family:${LABEL_FONT};white-space:nowrap;color:#000;font-size:14px;">${label}</span><span style="font-family:${VALUE_FONT};color:#000;font-size:14px;word-break:break-word;">${valueHtml}</span>
-    </td>
-  `;
-
-  const sectionBlock = (label: string, bodyHtml: string, emptyFallback = true): string => {
-    const body = bodyHtml || (emptyFallback ? '<span style="color:#a0aec0;">—</span>' : '');
-    return `<div class="section" style="margin-bottom:6px;page-break-inside:auto;break-inside:auto;">
-      <div style="font-family:${LABEL_FONT};font-size:14px;font-weight:bold;color:#000;page-break-after:avoid;break-after:avoid;margin-bottom:2px;">${label}</div>
-      <div style="font-family:${VALUE_FONT};font-size:14px;line-height:1.8;color:#000;text-indent:2em;white-space:pre-wrap;word-break:break-word;">${body}</div>
-    </div>`;
-  };
-
-  const ageDisplay = record.age ? formatAge(record.age, '') : '';
-  const ethnicity = (record as ClinicRecord & { ethnicity?: string }).ethnicity || '';
-  const maritalStatus = (record as ClinicRecord & { maritalStatus?: string }).maritalStatus || '';
-  const occupation = record.occupation || '';
-  const nativePlace = (record as ClinicRecord & { nativePlace?: string }).nativePlace || '';
-  const address = record.address || '';
-  const phone = record.phone || '';
-  const visitMethod = record.visitMethod || '门诊';
-  const physExamExt = physExam as ClinicPhysicalExam & { cooperation?: string } | undefined;
-  const cooperationDisplay = physExamExt?.cooperation || record.cooperation || '合作';
-
-  // 页眉：院徽 + 院名 + 文书名，居中，横线在文书名下方
-  const headerHtml = buildPrintHeaderHtml({
-    emblemUrl: hospitalEmblem,
-    hospitalName: DEFAULT_HOSPITAL_NAME,
-    hospitalEn: DEFAULT_HOSPITAL_EN,
-    title: '门（急）诊病历',
-    titleFontSize: 26,
-    titleLetterSpacing: '0.2em',
-    cnFontSize: 30,
-    enFontSize: 13,
-    cnLetterSpacing: '0.2em',
-    showDivider: true,
-    dividerWidth: '1px',
-    hospitalBlockWidth: 360,
-    titleMarginTop: 10,
-    titleMarginBottom: 6,
-    cnEnGap: 2,
-  });
-
-  // 初步印象调整为 sectionBlock 风格
-  const preliminaryDiagnosesFinalHtml =
-    record.preliminaryImpressions && record.preliminaryImpressions.length > 0
-      ? `<div class="section" style="margin-bottom:6px;page-break-inside:auto;break-inside:auto;">
-           <div style="font-family:${LABEL_FONT};font-size:14px;font-weight:bold;color:#000;page-break-after:avoid;break-after:avoid;margin-bottom:2px;">初步诊断：</div>
-           <div style="font-family:${VALUE_FONT};font-size:14px;line-height:1.8;color:#000;padding-left:2em;">
-              ${record.preliminaryImpressions
-                .map((item: ClinicPreliminaryImpressionItem) => {
-                  const itemExt = item as ClinicPreliminaryImpressionItem & { diseaseName?: string; suspected?: boolean; displayName?: string };
-                  const name = itemExt.diseaseName ||
-                    getDiseaseName({
-                      diseaseKey: item.diseaseKey,
-                      displayName: itemExt.displayName,
-                    });
-                  return `<div style="padding:1px 0;">${name}${itemExt.suspected ? '？' : ''}</div>`;
-                })
-               .join('')}
-           </div>
-          </div>`
-      : '';
-
-  // 诊断列表调整为 sectionBlock 风格
-  const diagnosesFinalHtml =
-    record.diagnoses && record.diagnoses.length > 0
-      ? `<div class="section" style="margin-bottom:6px;page-break-inside:auto;break-inside:auto;">
-           <div style="font-family:${LABEL_FONT};font-size:14px;font-weight:bold;color:#000;page-break-after:avoid;break-after:avoid;margin-bottom:2px;">诊　　断：</div>
-           <div style="font-family:${VALUE_FONT};font-size:14px;line-height:1.8;color:#000;padding-left:2em;">
-              ${record.diagnoses
-                .map((item: ClinicDiagnosisItem, idx: number) => {
-                  const name = getDiseaseName({
-                    diseaseKey: item.diseaseKey,
-                    displayName: item.displayName,
-                    icd10: item.icd10,
-                  });
-                  return `<div style="display:flex;align-items:baseline;gap:4px;padding:1px 0;page-break-inside:avoid;"><span style="flex-shrink:0;min-width:1.5em;text-align:right;">${idx + 1}.</span><span style="flex:1;word-break:break-word;">${name}${item.isSuspected ? '？' : ''}</span></div>`;
-                })
-                .join('')}
-           </div>
-          </div>`
-      : '';
-
-  // 诊疗意见调整为 sectionBlock 风格
-  const treatmentFinalHtml = hasTreatmentContent
-    ? `<div class="section" style="margin-bottom:6px;page-break-inside:auto;break-inside:auto;">
-         <div style="font-family:${LABEL_FONT};font-size:14px;font-weight:bold;color:#000;page-break-after:avoid;break-after:avoid;margin-bottom:2px;">诊疗意见：</div>
-         <div style="font-family:${VALUE_FONT};font-size:14px;line-height:1.8;color:#000;padding-left:2em;word-break:break-word;">
-           ${treatmentItems.join('')}
-         </div>
-       </div>`
-    : '';
-
-  // 体格检查调整为 sectionBlock 风格
-  const physicalExamFinalHtml = hasPhysicalExamContent
-    ? `<div class="section" style="margin-bottom:6px;page-break-inside:auto;break-inside:auto;">
-    <div style="font-family:${LABEL_FONT};font-size:14px;font-weight:bold;color:#000;page-break-after:avoid;break-after:avoid;margin-bottom:2px;">体格检查：</div>
-    <div style="font-family:${VALUE_FONT};font-size:14px;line-height:1.8;color:#000;padding-left:2em;">
-      ${vitalSigns ? `<div style="padding:1px 0;">${vitalSigns}</div>` : ''}
-      ${neuroPsychHtmlItems.length > 0
-        ? `<div style="padding-top:2px;">神经精神检查：</div>
-        <div style="padding-left:1.5em;">${neuroPsychHtml}</div>`
-        : ''
-      }
-      ${specialtyExamHtml
-        ? `<div style="padding-top:2px;">专科检查：</div>
-        <div style="padding-left:1.5em;">${specialtyExamHtml}</div>`
-        : ''
-      }
-      ${physExam?.notes?.trim()
-        ? `<div style="padding-top:4px;padding-left:1.5em;">补充说明：${physExam.notes.trim()}</div>`
-        : ''
-      }
-    </div>
-  </div>`
-    : '';
-
-  // 辅助检查文本：【待查】橙色、【待作】蓝色
-  const colorizeAuxExamText = (text: string): string => {
-    if (!text) return '';
-    return text
-      .replace(/【待查】/g, '<span style="color:#dd6b20;">【待查】</span>')
-      .replace(/【待作】/g, '<span style="color:#3182ce;">【待作】</span>')
-      .replace(/\[待查\]/g, '<span style="color:#dd6b20;">[待查]</span>')
-      .replace(/\[待作\]/g, '<span style="color:#3182ce;">[待作]</span>');
-  };
-
-  const auxExamFinalHtml = `
-    <div class="section" style="margin-bottom:6px;page-break-inside:auto;break-inside:auto;">
-      <div style="font-family:${LABEL_FONT};font-size:14px;font-weight:bold;color:#000;page-break-after:avoid;break-after:avoid;margin-bottom:2px;">辅助检查：</div>
-      <div style="font-family:${VALUE_FONT};font-size:14px;line-height:1.8;color:#000;padding-left:2em;overflow:hidden;width:100%;">
-        ${auxExamQrHtml
-          ? `<div style="float:right;width:120px;margin-left:12px;margin-bottom:8px;text-align:center;page-break-inside:avoid;">
-              ${auxExamQrHtml}
-            </div>`
-          : ''
-        }
-        ${auxExamPrintText
-          ? `<div style="white-space:pre-wrap;word-break:break-word;">${colorizeAuxExamText(auxExamPrintText)}</div>`
-          : '<span style="color:#a0aec0;">—</span>'
-        }
-      </div>
-    </div>
-  `;
-
-  // 签名区：纵向排列（姓名行→签名图→日期行），多医师纵向堆叠 gap:16px
-  const doctorNamesFinal = (record.doctorName || '')
-    .split(/[,，、]/)
-    .filter((n: string) => n && n !== '未设置');
-  const displayDoctorsFinal = doctorNamesFinal.length > 0 ? doctorNamesFinal : ['乐可'];
-
-  const signatureDateStr = formatCnDateTime(record.visitDate) || formatCnDate(new Date());
-
-  const signatureItemsHtml = displayDoctorsFinal.map((name: string, idx: number) => {
-    const dataUrl = signatureDataUrls?.[name];
-    const sigSrc = dataUrl || getDoctorSignature(name);
-    const sigAbsUrl = sigSrc ? (sigSrc.startsWith('data:') ? sigSrc : new URL(sigSrc, window.location.href).href) : '';
-    const hasSig = hasDoctorSignature(name);
-    const hiddenSet = new Set(record.signatureHidden ?? []);
-    let visible: boolean;
-    if (signatureVisible) {
-      visible = signatureVisible[name] !== false;
-    } else {
-      visible = hasSig && !hiddenSet.has(name);
-    }
-    const showSig = hasSig && visible;
-
-    let sigImageHtml: string;
-    if (showSig && sigAbsUrl) {
-      sigImageHtml = `
-        <div style="width:180px;height:56px;overflow:hidden;display:flex;align-items:center;justify-content:flex-start;">
-          <img src="${sigAbsUrl}" alt="${name} 签名" style="max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;background:transparent;display:block;" onerror="this.style.display='none';" />
-        </div>
-      `;
-    } else {
-      sigImageHtml = `<div style="width:180px;height:56px;"></div>`;
-    }
-
-    return `
-      <div style="display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:normal;color:#000;page-break-inside:avoid;break-inside:avoid;align-items:flex-start;">
-        <div style="display:flex;align-items:center;gap:16px;font-family:${LABEL_FONT};white-space:nowrap;font-size:13px;font-weight:normal;color:#000;">
-          <span>医师：${name}</span>
-          <span>（电子签名）</span>
-        </div>
-        ${sigImageHtml}
-        <div style="font-family:${VALUE_FONT};font-size:13px;line-height:1;color:#000;white-space:nowrap;">日期：${signatureDateStr}</div>
-      </div>
-    `;
-  }).join('');
-
-  const signatureBlockHtml = `
-    <div style="margin-top:40px;position:relative;page-break-inside:avoid;break-inside:avoid;">
-      ${options?.stamped && (options.stampDataUrl || hospitalStamp) ? `
-        <img src="${options.stampDataUrl || hospitalStamp}" alt="医院公章" style="position:absolute;right:10mm;top:-15mm;width:55mm;height:55mm;z-index:10;opacity:0.75;pointer-events:none;object-fit:contain;transform:rotate(-15deg);" />
-      ` : ''}
-      <div style="display:flex;flex-direction:column;gap:16px;align-items:flex-end;position:relative;z-index:2;">
-        ${signatureItemsHtml}
-      </div>
-    </div>
-  `;
-
-  return `
+   return `
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
   <title>${record.recordNo}</title>
   <style>
-    ${PRINT_HEADER_CSS}
-    @page {
-      size: A4 portrait;
-      margin: 0;
+      @page {
+         size: A4 portrait;
+         margin: 8mm 15mm 15mm 15mm;
+       }
+       @page :first {
+         margin: 8mm 15mm 15mm 15mm;
+       }
+     * {
+       box-sizing: border-box;
+     }
+     html, body {
+       margin: 0;
+       padding: 0;
+       height: auto;
+       min-height: auto;
+     }
+     body {
+       font-family: "SimSun", "宋体", "PingFang SC", "Microsoft YaHei", sans-serif;
+       font-size: 10.5pt;
+       line-height: 1.6;
+       color: #000;
+       -webkit-print-color-adjust: exact;
+       print-color-adjust: exact;
+       background: #fff;
+     }
+${PRINT_HEADER_CSS}
+    .print-header {
+      margin-bottom: 4px;
+      break-after: avoid;
+      page-break-after: avoid;
     }
-    * {
+    .patient-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 0 0.5em;
+      font-size: 10pt;
+      line-height: 1.6;
+      padding: 3px 2px;
+      border-bottom: 1px solid #2d3748;
       box-sizing: border-box;
-    }
-    html, body {
-      margin: 0;
-      padding: 0;
-      height: auto;
-      min-height: auto;
-    }
-    body {
-      font-family: "SimSun", "宋体", serif;
-      font-size: 14px;
-      line-height: 1.8;
-      color: #000;
-      -webkit-print-color-adjust: exact;
-      print-color-adjust: exact;
-      background: #fff;
-      padding: 20mm;
-      width: 210mm;
-      min-height: 297mm;
-      box-sizing: border-box;
-    }
-    *::before, *::after {
-      content: none !important;
-    }
-    .clinic-record-page {
       width: 100%;
-      min-height: 100%;
-      display: block;
-      position: relative;
-      box-sizing: border-box;
-      background: #fff;
-      color: #000;
+      overflow: hidden;
+      word-break: break-all;
     }
-    .clinic-record-page .print-header { margin-bottom: 6px; }
-    .clinic-record-page .print-header-divider { margin-bottom: 14px; }
-    .clinic-body {
-      font-size: 14px;
+    .patient-row.second {
+      border-top: none;
+    }
+    .patient-row.first {
+      margin-top: 6px;
+    }
+    .patient-row span {
       line-height: 1.8;
+      flex-shrink: 1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .patient-row span::after {
+      content: '　';
+      display: inline;
+    }
+    .patient-row span:last-child::after {
+      content: '';
+    }
+    .patient-row .dept-cell {
+      flex: 1 1 auto;
+      min-width: 0;
+      line-height: 1.8;
+      word-break: break-all;
+      white-space: normal;
+      overflow: visible;
+      text-overflow: clip;
+    }
+     .section {
+       margin-bottom: 6px;
+       page-break-inside: auto;
+       break-inside: auto;
+     }
+     .section-label,
+     .section > div:first-child {
+       page-break-after: avoid;
+       break-after: avoid;
+     }
+     .section-label {
+       font-weight: normal;
+       color: #000;
+       display: inline-block;
+       margin-bottom: 2px;
+     }
+     h1, h2, h3, h4 {
+       page-break-after: avoid;
+       break-after: avoid;
+       page-break-inside: avoid;
+       break-inside: avoid;
+     }
+     table {
+       page-break-inside: avoid;
+       break-inside: avoid;
+     }
+    .section-body {
+      font-size: 10.5pt;
       color: #000;
-      font-family: "SimSun", "宋体", serif;
+      line-height: 1.35;
     }
-    p {
-      orphans: 2;
-      widows: 2;
-      margin: 0;
-      padding: 0;
+    .indent-text {
+      text-indent: 2em;
     }
-    .whitespace-pre-wrap {
-      white-space: pre-wrap;
+    .indent-list {
+      padding-left: 2em;
     }
-    .treatment-qr {
-      display: inline-block;
-      vertical-align: top;
-      text-align: center;
+    .indent-list > div {
+      padding: 1px 0;
+      break-inside: avoid;
+      page-break-inside: avoid;
     }
-    .treatment-qr svg {
-      width: 100px;
-      height: 100px;
+    .treatment-subsections {
+      padding-left: 2em;
+    }
+    .treatment-subsection {
+      margin-bottom: 3px;
+    }
+    .treatment-subtitle {
+      font-weight: bold;
+      font-size: 10.5pt;
+      margin-top: 2px;
+    }
+    .treatment-subsection-body {
+      padding-left: 2em;
+    }
+    .treatment-subsection-body > div {
+      padding: 1px 0;
+    }
+    .treatment-assessment-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      padding-left: 2em;
+    }
+    .treatment-assessment-lines {
+      flex: 1;
+      min-width: 0;
+    }
+    .treatment-assessment-lines > div {
+      padding: 1px 0;
+    }
+    .treatment-qr-block {
+      flex-shrink: 0;
+      width: 80px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+    }
+    .treatment-qr-block svg,
+    .treatment-qr-block canvas,
+    .treatment-qr-block img {
+      width: 72px !important;
+      height: 72px !important;
       display: block;
     }
-    .refused-item {
-      color: inherit;
-      text-decoration: none;
-    }
-    .treatment-qr-text {
-      font-size: 12px;
-      color: #a0aec0;
-      margin-top: 2px;
+    .treatment-qr-block .treatment-qr-text {
+      font-size: 9pt;
+      text-align: center;
       line-height: 1.2;
     }
-    /* 处方表格 */
-    .prescription-table {
-      width: 100%;
-      border-collapse: collapse;
-      border: 1px solid #000;
-      font-size: 13px;
-      margin-top: 4px;
+    .number-list {
+      padding-left: 0;
     }
-    .prescription-table th,
-    .prescription-table td {
-      border: 1px solid #000;
-      padding: 3px 6px;
-      text-align: left;
-      vertical-align: middle;
-      font-family: "SimSun", "宋体", serif;
+    .number-list > div {
+      display: flex;
+      align-items: baseline;
+      gap: 4px;
+      padding: 1px 0;
+      break-inside: avoid;
+      page-break-inside: avoid;
     }
-    .prescription-table th {
-      font-family: "SimHei", "微软雅黑", "黑体", sans-serif;
-      font-weight: bold;
-      background: #fff;
-      color: #000;
+    .number-list .diag-num {
+      flex-shrink: 0;
+      min-width: 1.5em;
+      text-align: right;
     }
-    .rx-label-section {
-      font-family: "SimHei", "微软雅黑", "黑体", sans-serif;
-      font-size: 14px;
-      color: #000;
-      margin-bottom: 2px;
+    .number-list .diag-name {
+      flex: 1;
     }
-    .neuro-item {
-      margin-bottom: 2px;
-    }
-    /* 处方样式 */
     .rx-label {
       font-weight: bold;
-      font-size: 14px;
-      margin: 4px 0 2px 0;
-      font-family: "SimHei", "微软雅黑", "黑体", sans-serif;
-      color: #000;
-    }
-    .section {
-      margin-bottom: 6px;
-      page-break-inside: auto;
-      break-inside: auto;
-    }
-    .section-body {
-      font-size: 14px;
-      color: #000;
-      line-height: 1.8;
-      font-family: "SimSun", "宋体", serif;
+      font-size: 12pt;
+      margin: 3px 0 1px 0;
+      font-family: Georgia, serif;
     }
     .prescription-list {
       padding-left: 1.5em;
     }
     .rx-item {
-      margin-bottom: 3px;
+      margin-bottom: 2px;
     }
     .rx-usage {
       padding-left: 2em;
     }
     .rx-remark {
       padding-left: 2em;
-      color: #a0aec0;
-      font-size: 13px;
+      color: #000;
+      font-size: 10.5pt;
+    }
+    .neuro-list {
+      padding-left: 1.5em;
+    }
+    .neuro-item {
+      margin-bottom: 2px;
+    }
+    .neuro-notes {
+      padding-left: 2em;
+      color: #000;
+      font-size: 10.5pt;
+    }
+    .total-notes {
+      margin-top: 4px;
+      padding-left: 1.5em;
+      font-style: italic;
+    }
+       .signatures-row {
+           margin-top: 12px;
+          margin-bottom: 4px;
+          padding-bottom: 28mm;
+          padding-right: 60px;
+          page-break-inside: avoid;
+          break-inside: avoid;
+          display: flex;
+          justify-content: flex-end;
+          width: 100%;
+          position: relative;
+          box-sizing: border-box;
+        }
+       .signatures-wrap {
+          display: inline-block;
+          text-align: left;
+          overflow: visible !important;
+          min-height: 30mm;
+          padding-bottom: 20mm;
+          position: relative;
+        }
+       .signature-blocks {
+           display: flex;
+           flex-direction: column;
+           gap: 10px;
+           align-items: flex-start;
+         }
+       .signature-block {
+           display: flex;
+           flex-direction: column;
+           gap: 4px;
+         }
+       .sig-name-line {
+           font-size: 13px;
+           color: #000;
+           white-space: nowrap;
+           line-height: 1.4;
+           font-weight: normal;
+         }
+       .sig-img-box {
+           width: 160px;
+           height: 48px;
+           overflow: hidden;
+           display: flex;
+           align-items: center;
+           justify-content: center;
+         }
+       .sig-date-line {
+           font-size: 13px;
+           color: #000;
+           white-space: nowrap;
+           line-height: 1.4;
+           text-align: left;
+         }
+        .signature-img {
+          max-width: 100%;
+          max-height: 100%;
+          width: auto;
+          height: auto;
+          object-fit: contain;
+          background: transparent;
+          display: block;
+        }
+       .record-stamp {
+         position: absolute;
+         top: -20px;
+         right: -50px;
+         width: 50mm;
+         height: 50mm;
+         z-index: 10;
+         opacity: 0.85;
+         transform: rotate(-15deg);
+         pointer-events: none;
+         object-fit: contain;
+       }
+       .psych-results {
+         padding-left: 2em;
+         margin-top: 2px;
+       }
+       .psych-result-item {
+          padding: 1px 0;
+          color: #000;
+        }
+    p {
+      orphans: 2;
+      widows: 2;
+      margin: 0;
+    }
+    .whitespace-pre-wrap {
+      white-space: pre-wrap;
+    }
+    .qr-line-break {
+      display: block;
+      margin-top: 6px;
+      text-align: left;
+    }
+    .treatment-qr {
+      display: inline-block;
+      vertical-align: top;
+      text-align: center;
+      margin-right: 12px;
+      margin-top: 4px;
+      margin-bottom: 2px;
+    }
+     .treatment-qr svg {
+       width: 100px;
+       height: 100px;
+       display: block;
+     }
+     /* 患者拒绝项目 — 普通文字显示，不加红不加删除线 */
+     .refused-item {
+       color: inherit;
+       text-decoration: none;
+     }
+    .treatment-qr-text {
+      font-size: 9pt;
+      color: #000;
+      margin-top: 2px;
     }
   </style>
 </head>
-<body style="visibility: visible !important; display: block !important;">
-  <div class="clinic-record-page">
-    <!-- 页眉 + 标题（使用 buildPrintHeaderHtml 统一构建，与住院证一致） -->
-    ${headerHtml}
+ <body style="visibility: visible !important; display: block !important;">
+   ${buildPrintHeaderHtml({
+    emblemUrl: nailongEmblem as unknown as string,
+    title: '门诊病历',
+    cnFontSize: 26,
+    enFontSize: 13,
+    titleFontSize: 24,
+    cnLetterSpacing: '4px',
+    titleLetterSpacing: '0.3em',
+    hospitalBlockWidth: 340,
+    titleMarginBottom: 6,
+    showDivider: true,
+  })}
 
-    <!-- 正文字段区 -->
-    <div class="clinic-body">
-
-      <!-- 信息栏（无边框，仅底部一条细横线） -->
-      <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:6px 16px;margin-bottom:6px;font-size:14px;line-height:1.8;">
-        <div style="white-space:nowrap;letter-spacing:0;"><span style="font-family:${LABEL_FONT};">姓名：</span><span style="font-family:${VALUE_FONT};">${record.patientName || '　'}</span></div>
-        <div style="white-space:nowrap;letter-spacing:0;"><span style="font-family:${LABEL_FONT};">年龄：</span><span style="font-family:${VALUE_FONT};">${ageDisplay || '　'}</span></div>
-        <div style="white-space:nowrap;letter-spacing:0;"><span style="font-family:${LABEL_FONT};">性别：</span><span style="font-family:${VALUE_FONT};">${record.gender || '　'}</span></div>
-        <div style="white-space:nowrap;letter-spacing:0;"><span style="font-family:${LABEL_FONT};">登记号：</span><span style="font-family:${VALUE_FONT};">${record.recordNo || '　'}</span></div>
-        <div style="white-space:nowrap;letter-spacing:0;"><span style="font-family:${LABEL_FONT};">就诊方式：</span><span style="font-family:${VALUE_FONT};">${visitMethod || '　'}</span></div>
-        <div style="white-space:nowrap;letter-spacing:0;"><span style="font-family:${LABEL_FONT};">查体合作度：</span><span style="font-family:${VALUE_FONT};">${cooperationDisplay || '　'}</span></div>
-        <div style="white-space:nowrap;letter-spacing:0;"><span style="font-family:${LABEL_FONT};">科别：</span><span style="font-family:${VALUE_FONT};">${deptDisplay || '　'}</span></div>
-        <div style="white-space:nowrap;letter-spacing:0;"><span style="font-family:${LABEL_FONT};">职业：</span><span style="font-family:${VALUE_FONT};">${occupation || '　'}</span></div>
-        <div style="white-space:nowrap;letter-spacing:0;grid-column:span 2;"><span style="font-family:${LABEL_FONT};">民族：</span><span style="font-family:${VALUE_FONT};">${ethnicity || '　'}</span></div>
-        <div style="white-space:nowrap;letter-spacing:0;grid-column:span 2;"><span style="font-family:${LABEL_FONT};">籍贯：</span><span style="font-family:${VALUE_FONT};">${nativePlace || '　'}</span></div>
-        <div style="white-space:nowrap;letter-spacing:0;grid-column:span 4;"><span style="font-family:${LABEL_FONT};">住址：</span><span style="font-family:${VALUE_FONT};word-break:break-word;white-space:normal;">${address || '　'}</span></div>
-        <div style="white-space:nowrap;letter-spacing:0;grid-column:span 2;"><span style="font-family:${LABEL_FONT};">就诊科室：</span><span style="font-family:${VALUE_FONT};">${deptDisplay}门诊</span></div>
-        <div style="white-space:nowrap;letter-spacing:0;grid-column:span 2;"><span style="font-family:${LABEL_FONT};">就诊日期：</span><span style="font-family:${VALUE_FONT};">${visitDateStr || '　'}</span></div>
-      </div>
-      <div style="border-bottom:1px solid #000;margin-bottom:10px;"></div>
-
-      <!-- 主诉 -->
-      ${sectionBlock('主　　诉：', record.chiefComplaint || '')}
-
-      <!-- 现病史 -->
-      ${sectionBlock('现病史：', record.presentIllness || '')}
-
-      <!-- 既往史 -->
-      ${sectionBlock('既往史：', record.pastHistory || '')}
-
-      <!-- 个人史 / 家族史 两列 -->
-      <div style="display:flex;gap:24px;page-break-inside:avoid;break-inside:avoid;margin-bottom:6px;">
-        <div style="flex:1;min-width:0;">
-          <div style="font-family:${LABEL_FONT};font-size:14px;font-weight:bold;color:#000;margin-bottom:2px;">个人史：</div>
-          <div style="font-family:${VALUE_FONT};font-size:14px;line-height:1.8;color:#000;text-indent:2em;white-space:pre-wrap;word-break:break-word;">${record.personalHistory || '<span style="color:#a0aec0;">—</span>'}</div>
-        </div>
-        <div style="flex:1;min-width:0;">
-          <div style="font-family:${LABEL_FONT};font-size:14px;font-weight:bold;color:#000;margin-bottom:2px;">家族史：</div>
-          <div style="font-family:${VALUE_FONT};font-size:14px;line-height:1.8;color:#000;text-indent:2em;white-space:pre-wrap;word-break:break-word;">${record.familyHistory || '<span style="color:#a0aec0;">—</span>'}</div>
-        </div>
-      </div>
-
-      <!-- 体格检查 -->
-      ${physicalExamFinalHtml}
-
-      <!-- 辅助检查 -->
-      ${auxExamFinalHtml}
-
-      <!-- 初步印象 -->
-      ${preliminaryDiagnosesFinalHtml}
-
-      <!-- 诊断 -->
-      ${diagnosesFinalHtml}
-
-      <!-- 处理意见 -->
-      ${treatmentFinalHtml}
-
-      <!-- 处方 -->
-      ${prescriptionHtml}
-
-      <!-- 签名区 -->
-      ${signatureBlockHtml}
-
-    </div>
+  <div class="patient-row">
+    <span>姓名：${record.patientName || '____________'}</span>
+    <span>年龄：${record.age ? formatAge(record.age, '') : '________'}</span>
+    <span style="white-space: nowrap;">性别：${record.gender || '____'}</span>
+    <span>登记号：${record.recordNo}</span>
   </div>
-</body>
-</html>
+     <div class="patient-row second">
+       <span class="dept-cell">就诊科室：${deptDisplay}门诊</span>
+       <span>就诊日期：${visitDateStr}</span>
+     </div>
+
+   ${textSection('主　　诉：', record.chiefComplaint, true)}
+  ${textSection('现　病　史：', record.presentIllness, true)}
+  ${textSection('既　往　史：', record.pastHistory, true)}
+  ${textSection('个　人　史：', record.personalHistory, true)}
+  ${textSection('家　族　史：', record.familyHistory, true)}
+  ${physicalExamHtml}
+   ${(() => {
+     const hasAuxText = !!auxExamPrintText;
+     const hasAuxSpecialty = auxSpecialtyExamItems.length > 0;
+     if (!hasAuxText && !hasAuxSpecialty) return '';
+     return `<div class="section">
+       <div class="section-label">辅 助 检 查：</div>
+       <div class="section-body indent-text">
+         ${hasAuxText ? `<div class="whitespace-pre-wrap">${auxExamPrintText}</div>` : ''}
+         ${hasAuxSpecialty ? auxSpecialtyExamHtml : ''}
+       </div>
+     </div>`;
+   })()}
+   ${auxExamQrHtml ? `<div class="section"><div class="section-body indent-list"><div class="qr-line-break">${auxExamQrHtml}</div></div></div>` : ''}
+  ${preliminaryDiagnosesHtml}
+  ${diagnosesHtml}
+  ${treatmentHtml}
+  ${healthEducationHtml}
+  ${prescriptionHtml}
+
+    <div class="signatures-row">
+      ${signaturesHtml}
+    </div>
+<script>
+(function() {
+  function doPrint() {
+    try { window.focus(); window.print(); } catch(e) {}
+  }
+  if (document.readyState === 'complete') {
+    setTimeout(doPrint, 150);
+  } else {
+    window.addEventListener('load', function() { setTimeout(doPrint, 150); });
+  }
+})();
+<\/script>
+  </body>
+ </html>
   `;
 }
 
 /**
  * 打开病历打印预览窗口
  */
-export async function printClinicRecord(
+export function printClinicRecord(
   record: ClinicRecord,
   assessmentResults?: ClinicAssessmentResult[],
   signatureVisible?: Record<string, boolean>,
-): Promise<void> {
+): void {
   const printWin = window.open('', '_blank', 'width=900,height=1200');
   if (!printWin) {
-    logger.warn('打印窗口被浏览器拦截');
-    window.print();
+    import('sonner').then(({ toast }) => {
+      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
+    });
     return;
   }
 
-  const doctorNames = (record.doctorName || '')
-    .split(/[,，、]/)
-    .filter((n: string) => n && n !== '未设置');
-  const displayDoctors = doctorNames.length > 0 ? doctorNames : ['乐可'];
-  const signatureDataUrls = await preloadSignatureDataUrls(displayDoctors);
-  const htmlContent = buildPrintHtml(record, assessmentResults, signatureVisible, signatureDataUrls);
+  const htmlContent = buildPrintHtml(record, assessmentResults, signatureVisible);
 
   printWin.document.open();
   printWin.document.write(htmlContent);
   printWin.document.close();
-
-  const tryPrint = (): void => {
-    if (printWin.closed) return;
-    // 内容未写入完成时不打印（防止空白页）
-    try {
-      if (!printWin.document.body || printWin.document.body.innerHTML.length < 50) {
-        return;
-      }
-    } catch (_e) {
-      return;
-    }
-    try {
-      printWin.focus();
-      printWin.print();
-    } catch (e) {
-      logger.warn('打印窗口打印失败', e);
-    }
-  };
-
-  // 即时尝试：document.close 后下一帧立即检查是否可打印
-  // （不会打印空白因为 tryPrint 会检查 body 内容长度）
-  setTimeout(tryPrint, 0);
-
-  let onloadTimer: ReturnType<typeof setTimeout> | null = null;
-  let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
-  let hasPrinted = false;
-
-  const cleanupAndClose = (): void => {
-    if (onloadTimer) {
-      clearTimeout(onloadTimer);
-      onloadTimer = null;
-    }
-    if (fallbackTimer) {
-      clearTimeout(fallbackTimer);
-      fallbackTimer = null;
-    }
-    try {
-      printWin.removeEventListener('afterprint', closeAfterPrint);
-    } catch (_e) {
-      // ignore
-    }
-    try {
-      printWin.close();
-    } catch (_e) {
-      // ignore
-    }
-  };
-
-  const closeAfterPrint = (): void => {
-    if (hasPrinted) return;
-    hasPrinted = true;
-    cleanupAndClose();
-  };
-
-  printWin.addEventListener('afterprint', closeAfterPrint);
-
-  printWin.onload = () => {
-    // 等待所有图片（含签名图）加载完成后再打印
-    const imgs = printWin.document.querySelectorAll('img');
-    let pending = imgs.length;
-    const tryPrintWhenReady = (): void => {
-      if (pending <= 0) {
-        tryPrint();
-        return;
-      }
-      // 有未加载的图片，等它们 onload
-      imgs.forEach((img) => {
-        if (img.complete) {
-          pending -= 1;
-        } else {
-          img.onload = () => {
-            pending -= 1;
-            if (pending <= 0) tryPrint();
-          };
-          img.onerror = () => {
-            pending -= 1;
-            if (pending <= 0) tryPrint();
-          };
-        }
-      });
-      // 所有都已 complete 的情况
-      if (pending <= 0) tryPrint();
-    };
-    // 最多等 2s，避免某张图卡住
-    onloadTimer = setTimeout(() => {
-      if (!hasPrinted) tryPrint();
-    }, 2000);
-    tryPrintWhenReady();
-  };
-  fallbackTimer = setTimeout(() => {
-    if (!printWin.closed) {
-      tryPrint();
-    }
-  }, 1500);
 }
 
 /**
  * 导出门诊病历为 A4 分页图片
- * 使用 iframe + srcDoc 渲染，与屏幕预览共用同一份 buildPrintHtml，
- * 确保 DOM / CSS / A4 尺寸 / 20mm 边距 / 页眉院徽印章位置完全一致。
  */
 export async function exportClinicRecordImage(
   record: ClinicRecord,
   assessmentResults?: ClinicAssessmentResult[],
   signatureVisible?: Record<string, boolean>,
 ): Promise<void> {
-  const doctorNames = (record.doctorName || '')
-    .split(/[,，、]/)
-    .filter((n: string) => n && n !== '未设置');
-  const displayDoctors = doctorNames.length > 0 ? doctorNames : ['乐可'];
-  const signatureDataUrls = await preloadSignatureDataUrls(displayDoctors);
-  const fullHtml = buildPrintHtml(record, assessmentResults, signatureVisible, signatureDataUrls);
+  const fullHtml = buildPrintHtml(record, assessmentResults, signatureVisible);
 
-  const iframe = document.createElement('iframe');
-  iframe.style.cssText =
-    'position:fixed;left:-9999px;top:0;width:794px;height:0;opacity:0;pointer-events:none;z-index:-1;';
-  iframe.title = '导出-门诊病历';
-  document.body.appendChild(iframe);
+  // 提取 <style> 内容和 <body> innerHTML
+  const styleMatch = fullHtml.match(/<style[\s\S]*?>([\s\S]*?)<\/style>/i);
+  const styleContent = styleMatch ? styleMatch[1] : '';
+  const bodyMatch = fullHtml.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
+  const bodyHtml = bodyMatch ? bodyMatch[1] : '';
 
-  const doc = iframe.contentDocument;
-  if (!doc) {
-    if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
-    throw new Error('无法创建导出容器');
+  const container = document.createElement('div');
+  container.style.cssText = 'position:absolute;left:-9999px;top:0;width:210mm;padding:18mm 20mm;box-sizing:border-box;background:#fff;';
+
+  if (styleContent) {
+    const styleEl = document.createElement('style');
+    styleEl.textContent = styleContent;
+    container.appendChild(styleEl);
   }
-  doc.open();
-  doc.write(fullHtml);
-  doc.close();
 
-  const doExport = async () => {
-    try {
-      const body = iframe.contentDocument?.body;
-      if (!body) throw new Error('导出内容未加载');
-      body.style.height = 'auto';
-      const { exportA4PagedImages } = await import('@client/src/utils/export-a4-image');
-      await exportA4PagedImages(body, { fileName: '门诊病历记录' });
-      toast.success('导出图片成功');
-    } catch (e: unknown) {
-      logger.error('导出病历图片失败', e);
-      toast.error('导出图片失败');
-      throw e;
-    } finally {
-      if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
-    }
-  };
+  const contentWrap = document.createElement('div');
+  contentWrap.innerHTML = bodyHtml;
+  container.appendChild(contentWrap);
 
-  await new Promise<void>((resolve) => {
-    if (iframe.contentDocument?.readyState === 'complete') {
-      setTimeout(() => resolve(), 300);
-    } else {
-      iframe.onload = () => {
-        setTimeout(() => resolve(), 300);
-      };
-    }
-  });
+  document.body.appendChild(container);
 
-  await doExport();
+  try {
+    const { exportA4PagedImages } = await import('@client/src/utils/export-a4-image');
+    await exportA4PagedImages(container, { fileName: '门诊病历记录' });
+  } finally {
+    if (container.parentNode) container.parentNode.removeChild(container);
+  }
 }
 
 export async function exportClinicRecordPdf(
@@ -1329,15 +1346,6 @@ export async function exportClinicRecordPdf(
   doc.write(fullHtml);
   doc.close();
 
-  const doExport = async () => {
-    try {
-      toast.error('PDF 导出暂不可用');
-      throw new Error('PDF 导出暂不可用');
-    } finally {
-      if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
-    }
-  };
-
   await new Promise<void>((resolve) => {
     if (iframe.contentDocument?.readyState === 'complete') {
       setTimeout(() => resolve(), 300);
@@ -1348,7 +1356,13 @@ export async function exportClinicRecordPdf(
     }
   });
 
-  await doExport();
+  try {
+    const { toast } = await import('sonner');
+    toast.error('PDF 导出暂不可用');
+    throw new Error('PDF 导出暂不可用');
+  } finally {
+    if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+  }
 }
 
 export default printClinicRecord;
