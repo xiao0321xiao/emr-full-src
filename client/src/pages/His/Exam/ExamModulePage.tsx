@@ -693,12 +693,12 @@ export default function ExamModulePage({
               variant="outline"
               onClick={handleExportImage}
               disabled={exportingImage}
-              className="border-amber-400 text-amber-600 hover:bg-amber-50"
+              className="border-amber-400 text-amber-600 hover:bg-amber-50 btn-nowrap"
             >
               <Download className="w-4 h-4 mr-1" />
               {exportingImage ? '导出中...' : '导出图片'}
             </Button>
-            <Button onClick={handlePrintRequest} className="bg-blue-600 hover:bg-blue-700">
+            <Button onClick={handlePrintRequest} className="bg-blue-600 hover:bg-blue-700 btn-nowrap">
               <Printer className="w-4 h-4 mr-1" />
               打印
             </Button>

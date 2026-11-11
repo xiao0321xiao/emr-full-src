@@ -67,6 +67,7 @@ import { generateWardName } from '@client/src/utils/ward-name';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import stampImg from '@client/src/assets/hospital-stamp.gif';
 import { Image } from '@client/src/components/ui/image';
+import { openPrintWindow } from '@client/src/utils/print-window';
 import type { HisAdmissionRequest, HisInpatient, HospitalCertificate } from '@shared/api.interface';
 import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
 
@@ -1507,18 +1508,6 @@ export default function AdmissionPage() {
 
   <div class="hc-bottom-line"></div>
 </body>
-<script>
-(function() {
-  function doPrint() {
-    try { window.focus(); window.print(); } catch(e) {}
-  }
-  if (document.readyState === 'complete') {
-    setTimeout(doPrint, 150);
-  } else {
-    window.addEventListener('load', function() { setTimeout(doPrint, 150); });
-  }
-})();
-<\/script>
 </html>
     `;
   };
@@ -1526,14 +1515,8 @@ export default function AdmissionPage() {
   // 新窗口打印住院证
   const handlePrintCert = (): void => {
     if (!printCertData) return;
-    const printWin = window.open('', '_blank', 'width=900,height=700');
-    if (!printWin) {
-      toast.error('浏览器阻止了打印弹窗，请允许弹窗后重试');
-      return;
-    }
-    printWin.document.open();
-    printWin.document.write(buildPrintHtml());
-    printWin.document.close();
+    const printHtml = buildPrintHtml();
+    openPrintWindow(printHtml, '住院证');
   };
 
   /**
@@ -2391,10 +2374,10 @@ export default function AdmissionPage() {
             </div>
           </div>
 
-          <div className="flex justify-end pt-3 border-t border-slate-100">
+          <div className="flex justify-end pt-3 border-t border-slate-100 overflow-x-auto no-scrollbar">
             <button
               type="button"
-              className="px-6 py-2 bg-blue-600 text-white text-sm font-medium rounded-md hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center"
+              className="px-6 py-2 bg-blue-600 text-white text-sm font-medium rounded-md hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center whitespace-nowrap flex-shrink-0"
               onClick={() => void handleSubmit()}
               disabled={submitting}
             >
@@ -2449,11 +2432,11 @@ export default function AdmissionPage() {
                </div>
              )}
            </div>
-           <DialogFooter>
+           <DialogFooter className="flex-nowrap overflow-x-auto no-scrollbar">
              <button
                type="button"
                onClick={() => setCertPrintOpen(false)}
-               className="px-4 py-2 text-sm border border-slate-300 text-slate-700 rounded hover:bg-slate-50 transition-colors"
+               className="px-4 py-2 text-sm border border-slate-300 text-slate-700 rounded hover:bg-slate-50 transition-colors whitespace-nowrap flex-shrink-0"
              >
                 关闭
              </button>
@@ -2464,7 +2447,7 @@ export default function AdmissionPage() {
                     const cert = pendingCerts.find((c) => c.id === printCertData?.id);
                     if (cert) handleEditCertificate(cert);
                   }}
-                  className="px-4 py-2 text-sm bg-slate-500 text-white rounded hover:bg-slate-600 transition-colors flex items-center gap-1.5"
+                  className="px-4 py-2 text-sm bg-slate-500 text-white rounded hover:bg-slate-600 transition-colors flex items-center gap-1.5 whitespace-nowrap flex-shrink-0"
                 >
                   <Pencil size={16} />
                   编辑
@@ -2472,7 +2455,7 @@ export default function AdmissionPage() {
                 <button
                   type="button"
                   onClick={() => setPrintViewMode(true)}
-                  className="px-4 py-2 text-sm bg-slate-600 text-white rounded hover:bg-slate-700 transition-colors flex items-center gap-1.5"
+                  className="px-4 py-2 text-sm bg-slate-600 text-white rounded hover:bg-slate-700 transition-colors flex items-center gap-1.5 whitespace-nowrap flex-shrink-0"
                 >
                   <Eye size={16} />
                   查看
@@ -2480,7 +2463,7 @@ export default function AdmissionPage() {
                 <button
                   type="button"
                   onClick={handlePrintCert}
-                  className="px-4 py-2 text-sm bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors flex items-center gap-1.5"
+                  className="px-4 py-2 text-sm bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors flex items-center gap-1.5 whitespace-nowrap flex-shrink-0"
                 >
                   <Printer size={16} />
                   打印住院证
@@ -2578,9 +2561,9 @@ export default function AdmissionPage() {
                 />
               </div>
             </div>
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setCertEditOpen(false)}>取消</Button>
-              <Button onClick={() => void handleEditCertSave()} disabled={certEditSaving}>
+            <DialogFooter className="flex-nowrap overflow-x-auto no-scrollbar">
+              <Button variant="outline" onClick={() => setCertEditOpen(false)} className="btn-nowrap">取消</Button>
+              <Button onClick={() => void handleEditCertSave()} disabled={certEditSaving} className="btn-nowrap">
                 {certEditSaving ? '保存中...' : '保存修改'}
               </Button>
             </DialogFooter>
@@ -2611,12 +2594,12 @@ export default function AdmissionPage() {
                 删除后无法恢复。
               </p>
             </div>
-            <DialogFooter>
+            <DialogFooter className="flex-nowrap overflow-x-auto no-scrollbar">
               <button
                 type="button"
                 onClick={() => setCertDeleteOpen(false)}
                 disabled={certDeleting}
-                className="px-4 py-2 text-sm border border-slate-300 text-slate-700 rounded hover:bg-slate-50 transition-colors disabled:opacity-50"
+                className="px-4 py-2 text-sm border border-slate-300 text-slate-700 rounded hover:bg-slate-50 transition-colors disabled:opacity-50 whitespace-nowrap flex-shrink-0"
               >
                 取消
               </button>
@@ -2624,7 +2607,7 @@ export default function AdmissionPage() {
                 type="button"
                 onClick={() => void handleDeleteCertConfirm()}
                 disabled={certDeleting}
-                className="px-4 py-2 text-sm bg-red-600 text-white rounded hover:bg-red-700 transition-colors disabled:opacity-50 flex items-center gap-1.5"
+                className="px-4 py-2 text-sm bg-red-600 text-white rounded hover:bg-red-700 transition-colors disabled:opacity-50 flex items-center gap-1.5 whitespace-nowrap flex-shrink-0"
               >
                 <Trash2 size={14} />
                 {certDeleting ? '删除中...' : '确认删除'}

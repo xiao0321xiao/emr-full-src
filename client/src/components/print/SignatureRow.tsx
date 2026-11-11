@@ -1,6 +1,6 @@
 import React from 'react';
 import { Image } from '@client/src/components/ui/image';
-import { formatCnDateTime } from '@client/src/utils/format-cn-datetime';
+import { formatCnDateTime, formatCnDate } from '@client/src/utils/format-cn-datetime';
 
 export interface SignatureRowProps {
   label: string;
@@ -215,9 +215,9 @@ export const SignatureBlockV2: React.FC<SignatureBlockV2Props> = ({
 }) => {
   const isRow = direction === 'row';
   const sigW = signatureWidth;
-  const sigH = isRow ? 44 : signatureHeight;
-  const dateFontSize = isRow ? 12 : fontSize;
-  const containerGap = isRow ? 24 : gap;
+  const sigH = isRow ? 40 : signatureHeight;
+  const dateFontSize = isRow ? 11 : fontSize;
+  const containerGap = isRow ? 16 : gap;
   const containerStyle: React.CSSProperties = isRow
     ? {
         marginTop,
@@ -238,13 +238,13 @@ export const SignatureBlockV2: React.FC<SignatureBlockV2Props> = ({
   const blockStyle: React.CSSProperties = isRow
     ? {
         flex: '1 1 0',
-        minWidth: 220,
-        maxWidth: 240,
+        minWidth: 0,
+        padding: '0 6px',
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
         gap: 2,
-        overflow: 'hidden',
+        overflow: 'visible',
       }
     : {
         width: signatureWidth,
@@ -280,11 +280,12 @@ export const SignatureBlockV2: React.FC<SignatureBlockV2Props> = ({
     ? {
         width: '100%',
         whiteSpace: 'nowrap',
-        fontSize: 12,
+        fontSize: 11,
         textAlign: 'center',
-        overflow: 'hidden',
+        overflow: 'visible',
         fontFamily,
         color: '#000',
+        letterSpacing: 0,
       }
     : {
         fontFamily,
@@ -314,7 +315,7 @@ export const SignatureBlockV2: React.FC<SignatureBlockV2Props> = ({
           />
           {/* 第3行：日期 */}
           <div style={dateStyle}>
-            日期：{item.date ? formatCnDateTime(item.date) : ''}
+            日期：{item.date ? formatCnDate(item.date) : ''}
           </div>
         </div>
       ))}

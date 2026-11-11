@@ -17,7 +17,8 @@ import {
    Printer,
    Send,
    Mail,
- } from 'lucide-react';
+   Image as ImageIcon,
+  } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
 import { toast } from 'sonner';
@@ -59,7 +60,13 @@ import { listPatientEmails, updatePatientEmail } from '@client/src/api/email';
 import HospitalCertificatePrint from '@client/src/components/HospitalCertificatePrint';
 import { getAssessmentsByClinicRecordId } from '@client/src/api/index';
 import { useHisAuth } from '@client/src/contexts/HisAuthContext';
-import { getDoctorSignature, hasDoctorSignature } from '@client/src/utils/doctor-signature';
+import {
+  getDoctorSignature,
+  hasDoctorSignature,
+  preloadSignatures,
+  getSignatureDataUrl,
+} from '@client/src/utils/doctor-signature';
+import { openPrintWindow } from '@client/src/utils/print-window';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import {
@@ -330,6 +337,7 @@ export default function ClinicRecordsPage() {
   const [certViewOpen, setCertViewOpen] = useState(false);
   const [viewingCert, setViewingCert] = useState<import('@shared/api.interface').HospitalCertificate | null>(null);
   const [certViewLoading, setCertViewLoading] = useState(false);
+  const [certListOpen, setCertListOpen] = useState(false);
   const [sendingCert, setSendingCert] = useState(false);
   const [emailDialogOpen, setEmailDialogOpen] = useState(false);
   const [patientEmailInput, setPatientEmailInput] = useState('');
@@ -1430,95 +1438,6 @@ export default function ClinicRecordsPage() {
     }
   };
 
-  // 打开带工具条的打印窗口，等待内容加载完成后自动触发打印
-  const openPrintWindow = (html: string, title: string): void => {
-    const w = window.open('', '_blank', 'width=900,height=1200');
-    if (!w) {
-      alert('浏览器拦截了打印弹窗，请允许弹窗后重试');
-      return;
-    }
-    const toolbar = `
-      <div style="
-        position: sticky;
-        top: 0;
-        z-index: 9999;
-        background: #f1f5f9;
-        padding: 8px 16px;
-        border-bottom: 1px solid #cbd5e1;
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      ">
-        <button type="button" onclick="window.print()" style="
-          padding: 6px 16px;
-          background: #2b6cb0;
-          color: #fff;
-          border: none;
-          border-radius: 4px;
-          cursor: pointer;
-          font-size: 14px;
-        ">打印</button>
-        <button type="button" onclick="window.close()" style="
-          padding: 6px 16px;
-          background: #fff;
-          color: #4a5568;
-          border: 1px solid #cbd5e1;
-          border-radius: 4px;
-          cursor: pointer;
-          font-size: 14px;
-        ">关闭</button>
-        <span style="color: #718096; font-size: 12px;">
-          若未自动弹出打印对话框，请点击上方『打印』按钮
-        </span>
-      </div>
-    `;
-    // 自动打印脚本：等待 load + fonts + 所有图片 decode 后触发
-    const autoPrintScript = `
-      <script>
-      (function() {
-        function doPrint() {
-          try { window.focus(); window.print(); } catch(e) {}
-        }
-        function waitForResources() {
-          var fontsReady = (document.fonts && document.fonts.ready)
-            ? document.fonts.ready
-            : Promise.resolve();
-          var imgs = Array.prototype.slice.call(document.images);
-          var imgPromises = imgs.map(function(img) {
-            if (img.complete && img.naturalWidth > 0) {
-              return Promise.resolve();
-            }
-            return new Promise(function(resolve) {
-              img.onload = resolve;
-              img.onerror = resolve;
-            });
-          });
-          Promise.all([fontsReady].concat(imgPromises)).then(function() {
-            setTimeout(doPrint, 300);
-          }).catch(function() {
-            setTimeout(doPrint, 300);
-          });
-        }
-        if (document.readyState === 'complete') {
-          waitForResources();
-        } else {
-          window.addEventListener('load', waitForResources);
-        }
-      })();
-      <` + '/script>';
-    // 在 body 顶部插入工具条，在 body 末尾插入自动打印脚本
-    const fullHtml = `<!DOCTYPE html><html><head><meta charSet="UTF-8" /><title>${title}</title></head><body>${toolbar}${html.replace(/<\/body>\s*<\/html>\s*$/i, '')}${autoPrintScript}</body></html>`;
-    // 如果 html 本身已经是完整 HTML（含 <html> / <body>），则提取 body 内容再组装
-    const bodyMatch = html.match(/<body[^>]*>([\s\S]*)<\/body>/i);
-    const finalHtml = bodyMatch
-      ? `<!DOCTYPE html><html><head><meta charSet="UTF-8" /><title>${title}</title></head><body>${toolbar}${bodyMatch[1]}${autoPrintScript}</body></html>`
-      : fullHtml;
-    w.document.open();
-    w.document.write(finalHtml);
-    w.document.close();
-  };
-
   // 打印住院证
   const handlePrintHospitalCert = async (certId: string): Promise<void> => {
     try {
@@ -1560,6 +1479,72 @@ export default function ClinicRecordsPage() {
     handlePrintClinicRecord(detailRecord);
   };
 
+  // 导出图片（编辑模式：从 DOM 截图）
+  const handleExportImage = async (): Promise<void> => {
+    if (!editing || !detailScrollRef.current) return;
+    const paperEl = detailScrollRef.current.querySelector(
+      '.a4-clinic-detail-paper, .space-y-5',
+    ) as HTMLElement | null;
+    if (!paperEl) {
+      toast.error('未找到纸张元素');
+      return;
+    }
+    try {
+      // 1. 找出所有签名图片，预加载为 base64 dataURL 并替换 src
+      const sigImgs = paperEl.querySelectorAll<HTMLImageElement>('img[alt$="签名"]');
+      const sigNames: string[] = [];
+      sigImgs.forEach((img: HTMLImageElement) => {
+        const name = img.alt.match(/^(.+?)\s+签名$/)?.[1];
+        if (name) sigNames.push(name);
+      });
+      if (sigNames.length > 0) {
+        await preloadSignatures(sigNames);
+        sigImgs.forEach((img: HTMLImageElement) => {
+          const name = img.alt.match(/^(.+?)\s+签名$/)?.[1];
+          if (name) {
+            const dataUrl = getSignatureDataUrl(name);
+            if (dataUrl) img.src = dataUrl;
+          }
+        });
+      }
+      // 2. 所有 img 设置 loading=eager，防止懒加载空白
+      const allImgs = paperEl.querySelectorAll<HTMLImageElement>('img');
+      allImgs.forEach((img: HTMLImageElement) => {
+        img.loading = 'eager';
+      });
+      // 等待图片加载完成
+      await Promise.all(
+        Array.from(allImgs).map(
+          (img: HTMLImageElement) =>
+            new Promise<void>((resolve) => {
+              if (img.complete && img.naturalWidth > 0) {
+                resolve();
+              } else {
+                img.onload = () => resolve();
+                img.onerror = () => resolve();
+              }
+            }),
+        ),
+      );
+      // 3. html2canvas 截图
+      const canvas = await html2canvas(paperEl, {
+        scale: 2,
+        useCORS: true,
+        allowTaint: true,
+        backgroundColor: '#fff',
+        logging: false,
+      });
+      const dataUrl = canvas.toDataURL('image/png');
+      const link = document.createElement('a');
+      link.download = `门诊病历-${detailRecord?.patientName || ''}-${formatDate(detailRecord?.visitDate || '')}.png`;
+      link.href = dataUrl;
+      link.click();
+    } catch (err) {
+      logger.error('导出图片失败', err);
+      toast.error('导出图片失败');
+    }
+  };
+
   const handleViewHospitalCert = async (certId: string): Promise<void> => {
     setCertViewLoading(true);
     setCertViewOpen(true);
@@ -1578,33 +1563,32 @@ export default function ClinicRecordsPage() {
   // 点击「查看住院证」按钮：已有数据直接打开第一条，无数据先拉取再决定
   const handleViewHospitalCertClick = async (): Promise<void> => {
     if (!detailRecord) return;
-    if (hospitalCerts.length > 0) {
-      handleViewHospitalCert(hospitalCerts[0].id);
-      return;
-    }
-    setHospitalCertLoading(true);
-    try {
-      const res = await listHospitalCertificates({
-        clinicRecordId: detailRecord.id,
-        page: 1,
-        pageSize: 50,
-      });
-      const certs = res.items || [];
-      setHospitalCerts(certs);
-      if (certs.length === 0) {
-        toast.info('该患者暂无住院证');
-        return;
+    if (hospitalCerts.length === 0) {
+      setHospitalCertLoading(true);
+      try {
+        const res = await listHospitalCertificates({
+          clinicRecordId: detailRecord.id,
+          page: 1,
+          pageSize: 50,
+        });
+        const certs = res.items || [];
+        setHospitalCerts(certs);
+      } catch (err: unknown) {
+        logger.error('查询住院证列表失败', err);
+        const msg =
+          (err as { response?: { data?: { error?: { message?: string } } } })
+            ?.response?.data?.error?.message || '查询住院证失败，请稍后重试';
+        toast.error(msg);
+      } finally {
+        setHospitalCertLoading(false);
       }
-      handleViewHospitalCert(certs[0].id);
-    } catch (err: unknown) {
-      logger.error('查询住院证列表失败', err);
-      const msg =
-        (err as { response?: { data?: { error?: { message?: string } } } })
-          ?.response?.data?.error?.message || '查询住院证失败，请稍后重试';
-      toast.error(msg);
-    } finally {
-      setHospitalCertLoading(false);
     }
+    setCertListOpen(true);
+  };
+
+  const handleViewCertFromList = (certId: string): void => {
+    setCertListOpen(false);
+    handleViewHospitalCert(certId);
   };
 
   const handleSendCertToPatient = async (): Promise<void> => {
@@ -2326,7 +2310,7 @@ export default function ClinicRecordsPage() {
             )}
           </DialogHeader>
 
-          <div ref={detailScrollRef} className={`flex-1 clinic-preview-scope ${editing ? '-mx-6 px-6 overflow-y-auto no-scrollbar' : ''}`} style={!editing ? { display: 'flex', justifyContent: 'center', alignItems: 'flex-start', padding: '24px 24px 96px', overflowX: 'auto', overflowY: 'auto', backgroundColor: '#f1f5f9' } : undefined}>
+          <div ref={detailScrollRef} className={`flex-1 clinic-preview-scope ${editing ? '-mx-6 px-6 overflow-y-auto no-scrollbar' : ''}`} style={!editing ? { display: 'block', overflowX: 'hidden', overflowY: 'auto', padding: '24px 24px 96px', backgroundColor: '#f1f5f9' } : undefined}>
             {detailLoading ? (
               <div className="flex items-center justify-center py-20 text-slate-400">
                 <Loader2 className="w-6 h-6 animate-spin mr-2" />
@@ -2338,13 +2322,11 @@ export default function ClinicRecordsPage() {
                 病历不存在
               </div>
             ) : (
+              <div style={!editing ? { width: 794 * paperScale + 'px', height: 1123 * paperScale + 'px', margin: '0 auto', position: 'relative' } : undefined}>
               <div className={editing ? 'space-y-5 pb-4' : 'a4-clinic-detail-paper'} style={!editing ? {
                 width: '794px',
-                flex: '0 0 794px',
                 minHeight: '1123px',
                 padding: '20mm',
-                margin: '0 auto',
-                marginBottom: `${-(1 - paperScale) * 1123}px`,
                 background: '#fff',
                 border: '1px solid #cbd5e1',
                 boxShadow: '0 2px 12px rgba(0, 0, 0, 0.08)',
@@ -2353,10 +2335,12 @@ export default function ClinicRecordsPage() {
                 color: '#000',
                 fontSize: 12.5,
                 lineHeight: 1.6,
-                position: 'relative',
+                position: 'absolute',
+                top: 0,
+                left: 0,
                 overflow: 'hidden',
                 transform: `scale(${paperScale})`,
-                transformOrigin: 'top center',
+                transformOrigin: 'top left',
               } : undefined}>
                 {editing ? (
                   <>
@@ -3787,25 +3771,26 @@ export default function ClinicRecordsPage() {
                   />
                 )}
               </div>
+              </div>
             )}
           </div>
 
-          <DialogFooter className={`flex-shrink-0 ${!editing ? 'px-5 py-3 border-t border-slate-200 gap-2' : ''}`}>
+          <DialogFooter className={`flex-shrink-0 ${!editing ? 'px-5 py-3 border-t border-slate-200 gap-2 flex-nowrap overflow-x-auto no-scrollbar' : ''}`}>
             {editing ? (
               <>
-                <Button variant="outline" onClick={() => setEditing(false)} disabled={saving}>
+                <Button className="btn-nowrap" variant="outline" onClick={() => setEditing(false)} disabled={saving}>
                   取消
                 </Button>
-                <Button onClick={handleSave} disabled={saving}>
+                <Button className="btn-nowrap" onClick={handleSave} disabled={saving}>
                   {saving && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
                   <Save className="w-4 h-4 mr-2" />
                   保存
                 </Button>
               </>
             ) : (
-              <div className="flex items-center gap-2 w-full justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="flex items-center gap-2 text-sm text-slate-600">
+              <div className="flex items-center gap-2 w-full justify-between flex-nowrap overflow-x-auto no-scrollbar">
+                <div className="flex items-center gap-3 flex-nowrap">
+                  <div className="flex items-center gap-2 text-sm text-slate-600 flex-nowrap">
                     <Switch
                       checked={recordStamped}
                       onCheckedChange={setRecordStamped}
@@ -3814,6 +3799,7 @@ export default function ClinicRecordsPage() {
                     <Label htmlFor="stamp-switch" className="cursor-pointer text-sm">盖章</Label>
                   </div>
                   <Button
+                    className="btn-nowrap"
                     variant="outline"
                     size="sm"
                     onClick={handleViewHospitalCertClick}
@@ -3827,6 +3813,7 @@ export default function ClinicRecordsPage() {
                     查看住院证
                   </Button>
                   <Button
+                    className="btn-nowrap"
                     variant="outline"
                     size="sm"
                     onClick={handlePrintCurrentRecord}
@@ -3834,8 +3821,17 @@ export default function ClinicRecordsPage() {
                     <Printer className="w-4 h-4 mr-2" />
                     打印
                   </Button>
+                  <Button
+                    className="btn-nowrap"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleExportImage}
+                  >
+                    <ImageIcon className="w-4 h-4 mr-2" />
+                    导出图片
+                  </Button>
                 </div>
-                <Button variant="outline" onClick={handleClose}>
+                <Button className="btn-nowrap" variant="outline" onClick={handleClose}>
                   <X className="w-4 h-4 mr-2" />
                   关闭
                 </Button>
@@ -3947,6 +3943,71 @@ export default function ClinicRecordsPage() {
          </DialogContent>
        </Dialog>
 
+       {/* 住院证历史列表弹窗 */}
+       <Dialog open={certListOpen} onOpenChange={setCertListOpen}>
+         <DialogContent className="sm:max-w-2xl max-h-[80vh] overflow-hidden flex flex-col">
+           <DialogHeader className="flex-shrink-0">
+             <DialogTitle className="text-lg flex items-center gap-2">
+               <FileText size={18} />
+               住院证历史记录
+             </DialogTitle>
+           </DialogHeader>
+           <div className="flex-1 overflow-y-auto">
+             {hospitalCertLoading ? (
+               <div className="flex items-center justify-center py-16 text-slate-400 text-sm">
+                 <Loader2 className="w-5 h-5 animate-spin mr-2" />
+                 加载中...
+               </div>
+             ) : hospitalCerts.length === 0 ? (
+               <div className="flex flex-col items-center justify-center py-16 text-slate-400 text-sm">
+                 <FileText className="w-10 h-10 mb-2 opacity-40" />
+                 暂无住院证记录
+               </div>
+             ) : (
+               <div className="divide-y divide-slate-100">
+                 {[...hospitalCerts]
+                   .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''))
+                   .map((cert) => (
+                     <div
+                       key={cert.id}
+                       className="flex items-center justify-between px-4 py-3 hover:bg-slate-50 transition-colors"
+                     >
+                       <div className="flex-1 min-w-0">
+                         <div className="text-sm font-medium text-slate-800 truncate">
+                           登记号：{cert.registrationNo || '-'}
+                         </div>
+                         <div className="text-xs text-slate-500 mt-1">
+                           开具时间：{cert.createdAt ? formatDate(cert.createdAt) : '-'}
+                         </div>
+                         {(cert as { status?: string }).status && (
+                           <Badge variant="outline" className="mt-1 text-xs">
+                             {(cert as { status?: string }).status}
+                           </Badge>
+                         )}
+                       </div>
+                       <Button
+                         variant="outline"
+                         size="sm"
+                         className="ml-3 btn-nowrap"
+                         onClick={() => handleViewCertFromList(cert.id)}
+                       >
+                         <Eye className="w-4 h-4 mr-1" />
+                         查看
+                       </Button>
+                     </div>
+                   ))}
+               </div>
+             )}
+           </div>
+           <DialogFooter className="flex-shrink-0">
+             <Button className="btn-nowrap" variant="outline" onClick={() => setCertListOpen(false)}>
+               <X className="w-4 h-4 mr-2" />
+               关闭
+             </Button>
+           </DialogFooter>
+         </DialogContent>
+       </Dialog>
+
        {/* 住院证查看弹窗 */}
        <Dialog open={certViewOpen} onOpenChange={setCertViewOpen}>
          <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
@@ -3980,8 +4041,9 @@ export default function ClinicRecordsPage() {
                </div>
              ) : null}
            </div>
-           <DialogFooter className="flex-shrink-0">
+           <DialogFooter className="flex-shrink-0 flex-nowrap overflow-x-auto no-scrollbar">
              <Button
+               className="btn-nowrap"
                onClick={handleSendCertToPatient}
                disabled={sendingCert || !viewingCert}
              >
@@ -3992,7 +4054,7 @@ export default function ClinicRecordsPage() {
                )}
                发送给患者
              </Button>
-             <Button variant="outline" onClick={() => setCertViewOpen(false)}>
+             <Button className="btn-nowrap" variant="outline" onClick={() => setCertViewOpen(false)}>
                <X className="w-4 h-4 mr-2" />
                关闭
              </Button>

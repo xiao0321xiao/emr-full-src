@@ -1,6 +1,7 @@
 import { useRef, forwardRef, useImperativeHandle } from 'react';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentHeader';
+import { openPrintWindow } from '@client/src/utils/print-window';
 
 export interface ExamRequestData {
   id: string;
@@ -89,17 +90,6 @@ export const ExamRequestPrint = forwardRef<
 
   useImperativeHandle(ref, () => ({
     handlePrint: () => {
-      const printWin = window.open(
-        '',
-        '_blank',
-        'width=800,height=1100',
-      );
-      if (!printWin) {
-        logger.warn('打印窗口被浏览器拦截');
-        window.print();
-        return;
-      }
-
       const contentEl = printRef.current;
       if (!contentEl) return;
 
@@ -109,9 +99,7 @@ export const ExamRequestPrint = forwardRef<
         contentEl.innerHTML,
       );
 
-      printWin.document.open();
-      printWin.document.write(htmlContent);
-      printWin.document.close();
+      openPrintWindow(htmlContent, requestTypeName);
     },
 
     handleExportImage: async () => {
@@ -119,11 +107,87 @@ export const ExamRequestPrint = forwardRef<
       if (!contentEl) return;
 
       try {
-        const { toPng } = await import('html-to-image');
-        const dataUrl = await toPng(contentEl, {
-          backgroundColor: '#ffffff',
-          pixelRatio: 2,
+        // 预加载所有非 dataURL 图片为 base64，避免 CORS / taint 问题
+        const imgs = contentEl.querySelectorAll('img');
+        const loadPromises: Promise<void>[] = [];
+        imgs.forEach((img: HTMLImageElement) => {
+          if (!img.src || img.src.startsWith('data:')) {
+            img.loading = 'eager';
+            return;
+          }
+          img.loading = 'eager';
+          const originalSrc = img.src;
+          loadPromises.push(
+            new Promise<void>((resolve) => {
+              const loader = new Image();
+              loader.crossOrigin = 'anonymous';
+              loader.onload = () => {
+                try {
+                  const canvas = document.createElement('canvas');
+                  canvas.width = loader.naturalWidth || img.width || 100;
+                  canvas.height = loader.naturalHeight || img.height || 40;
+                  const ctx = canvas.getContext('2d');
+                  if (ctx && canvas.width > 0 && canvas.height > 0) {
+                    ctx.drawImage(loader, 0, 0, canvas.width, canvas.height);
+                    img.src = canvas.toDataURL('image/png');
+                    if (img.srcset) img.srcset = '';
+                  }
+                } catch {
+                  img.src = originalSrc;
+                }
+                resolve();
+              };
+              loader.onerror = () => {
+                img.src = originalSrc;
+                resolve();
+              };
+              loader.src = originalSrc + (originalSrc.includes('?') ? '&' : '?') + `t=${Date.now()}`;
+            })
+          );
         });
+        try {
+          await Promise.all(loadPromises);
+        } catch (imgErr) {
+          logger.warn('部分图片预加载失败，继续导出', imgErr);
+        }
+
+        const { toPng } = await import('html-to-image');
+        let dataUrl = '';
+        let lastError: unknown = null;
+        const baseOptions = {
+          backgroundColor: '#ffffff',
+          pixelRatio: 3,
+          cacheBust: true,
+          imagePlaceholder: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
+        };
+        try {
+          dataUrl = await toPng(contentEl, baseOptions);
+        } catch (firstErr: unknown) {
+          lastError = firstErr;
+          logger.warn('导出图片首次失败，用 pixelRatio=2 降级重试', firstErr);
+          try {
+            dataUrl = await toPng(contentEl, { ...baseOptions, pixelRatio: 2 });
+          } catch (secondErr: unknown) {
+            lastError = secondErr;
+            logger.warn('导出图片降级重试也失败，用 pixelRatio=1 + skipAutoScale 最后尝试', secondErr);
+            try {
+              dataUrl = await toPng(contentEl, {
+                ...baseOptions,
+                pixelRatio: 1,
+                skipAutoScale: true,
+              });
+            } catch (thirdErr: unknown) {
+              lastError = thirdErr;
+              logger.error('导出图片所有重试均失败', thirdErr);
+              throw lastError;
+            }
+          }
+        }
+
+        if (!dataUrl || dataUrl.length < 100) {
+          throw new Error('导出图片数据为空');
+        }
+
         const link = document.createElement('a');
         link.download = `${requestTypeName}-${request.patientName || request.id.slice(0, 8)}.png`;
         link.href = dataUrl;
@@ -485,18 +549,6 @@ function buildPrintHtml(
 </head>
 <body>
   ${bodyHtml}
-<script>
-(function() {
-  function doPrint() {
-    try { window.focus(); window.print(); } catch(e) {}
-  }
-  if (document.readyState === 'complete') {
-    setTimeout(doPrint, 150);
-  } else {
-    window.addEventListener('load', function() { setTimeout(doPrint, 150); });
-  }
-})();
-<\/script>
 </body>
 </html>`;
 }
