@@ -172,6 +172,10 @@ function loadImageAsDataUrl(url: string): Promise<string> {
   });
 }
 
+export async function preloadEmblemDataUrl(): Promise<string> {
+  return loadImageAsDataUrl(nailongEmblem);
+}
+
 export async function preloadSignatureDataUrls(names: string[]): Promise<Record<string, string>> {
   const result: Record<string, string> = {};
   const uniqueNames = [...new Set(names.filter(Boolean))];
@@ -193,7 +197,10 @@ export function buildPrintHtml(
   record: ClinicRecord,
   assessmentResults?: ClinicAssessmentResult[],
   signatureVisible?: Record<string, boolean>,
+  signatureDataUrls?: Record<string, string>,
+  options?: { autoPrint?: boolean; emblemDataUrl?: string },
 ): string {
+  const { autoPrint = false, emblemDataUrl } = options ?? {};
   // 从 auxiliaryExam 文本中解码心理测评量表（兼容后端无 auxiliaryExamScales 字段）
   // 同时清理 auxiliaryExam 文本，避免量表名重复显示
   const recordWithScales = record as ClinicRecord & { auxiliaryExamScales?: string[] };
@@ -686,19 +693,23 @@ export function buildPrintHtml(
   </div>`
     : '';
 
-  // 医生签名（支持多医生 MDT）——右对齐，三列 grid，每位医生内部用子 grid 固定列宽，确保各行严格垂直对齐
+  // 医生签名（支持多医生 MDT）——右对齐，两列 grid，每位医生内部用子 grid 固定列宽，确保各行严格垂直对齐
   const doctorNames = (record.doctorName || '')
     .split(/[,，、]/)
     .filter((n: string) => n && n !== '未设置' && n.trim());
   const displayDoctors = doctorNames.length > 0 ? doctorNames : [];
   const stampAbsUrl = new URL(hospitalStampImg, window.location.href).href;
+  const resolveSigSrc = (name: string): string => {
+    if (signatureDataUrls?.[name]) return signatureDataUrls[name];
+    const sigUrl = getDoctorSignature(name);
+    return sigUrl ? new URL(sigUrl, window.location.href).href : '';
+  };
   const signaturesHtml = `<div class="signatures-wrap" style="position: relative; overflow: visible;">
     <div class="signatures-grid">
       ${displayDoctors.length > 0
         ? displayDoctors
           .map((name: string, idx: number) => {
-            const sigUrl = getDoctorSignature(name);
-            const sigAbsUrl = sigUrl ? new URL(sigUrl, window.location.href).href : '';
+            const sigAbsUrl = resolveSigSrc(name);
             const hasSig = hasDoctorSignature(name);
             const hiddenSet = new Set(record.signatureHidden ?? []);
             let visible: boolean;
@@ -709,11 +720,11 @@ export function buildPrintHtml(
             }
             const showSig = hasSig && visible;
             const total = displayDoctors.length;
-            // 最后一行右对齐：不足 3 个的行从右侧开始，与上行对齐
-            const lastRowCount = total % 3 === 0 ? 3 : total % 3;
+            // 最后一行右对齐：不足 2 个的行从右侧开始，与上行对齐
+            const lastRowCount = total % 2 === 0 ? 2 : total % 2;
             const isLastRow = idx >= total - lastRowCount;
-            const colStart = (3 - lastRowCount + 1) + (idx - (total - lastRowCount));
-            return `<div class="signature-item" ${isLastRow && total % 3 !== 0 ? `style="grid-column-start: ${colStart};"` : ''}>
+            const colStart = (2 - lastRowCount + 1) + (idx - (total - lastRowCount));
+            return `<div class="signature-item" ${isLastRow && total % 2 !== 0 ? `style="grid-column-start: ${colStart};"` : ''}>
               <span class="sig-label">医师签名：</span>
               <span class="sig-name">${name}</span>
               ${showSig
@@ -796,6 +807,8 @@ export function buildPrintHtml(
       display: flex;
       flex-direction: column;
       justify-content: center;
+      flex: 1;
+      width: 100%;
     }
     .hospital-name {
       font-size: 24pt;
@@ -803,14 +816,23 @@ export function buildPrintHtml(
       color: #1a202c;
       line-height: 1.2;
       margin: 0;
+      text-align: justify;
+      text-align-last: justify;
+      width: 100%;
+      letter-spacing: 0.45em;
+      padding-left: 0.225em;
+      font-family: "SimHei", "黑体", "STHeiti", sans-serif;
     }
     .hospital-en {
       font-size: 11pt;
       color: #4a5568;
-      letter-spacing: 0.18em;
+      letter-spacing: 0.08em;
       font-family: Georgia, serif;
       margin-top: 4px;
       line-height: 1.2;
+      white-space: nowrap;
+      width: 100%;
+      text-align: center;
     }
     .record-title {
       text-align: center;
@@ -871,6 +893,9 @@ export function buildPrintHtml(
      table {
        page-break-inside: avoid;
        break-inside: avoid;
+       table-layout: fixed;
+       width: 100%;
+       word-break: break-all;
      }
     .section-body {
       font-size: 10.5pt;
@@ -961,19 +986,19 @@ export function buildPrintHtml(
         }
        .signatures-grid {
            display: grid;
-           grid-template-columns: repeat(3, 180px);
-           gap: 2px 10px;
+           grid-template-columns: repeat(3, 300px);
+           gap: 8px 10px;
            align-items: center;
            justify-content: end;
          }
          .signature-item {
            display: grid;
-           grid-template-columns: 72px 48px 56px;
+           grid-template-columns: 72px 48px 200px;
            gap: 0 4px;
            align-items: center;
-           height: 28px;
+           height: 64px;
            line-height: 1;
-           width: 180px;
+           width: 300px;
            position: relative;
            z-index: 2;
            overflow: visible;
@@ -982,8 +1007,8 @@ export function buildPrintHtml(
           font-size: 10.5pt;
           color: #1a202c;
           text-align: right;
-          height: 28px;
-          line-height: 28px;
+          height: 64px;
+          line-height: 64px;
           white-space: nowrap;
           overflow: visible;
         }
@@ -992,24 +1017,24 @@ export function buildPrintHtml(
           color: #1a202c;
           font-weight: 600;
           text-align: center;
-          height: 28px;
-          line-height: 28px;
+          height: 64px;
+          line-height: 64px;
           position: relative;
           z-index: 1;
         }
-        .sig-image-box {
+         .sig-image-box {
           display: flex;
           align-items: center;
-          justify-content: flex-start;
-          height: 28px;
-          max-width: 80px;
+          justify-content: center;
+          width: 200px;
+          max-width: 200px;
+          height: 64px;
           overflow: visible;
         }
         .signature-img {
-          max-height: 22px;
-          max-width: 100%;
-          width: auto;
-          height: auto;
+          max-height: 64px;
+          height: 64px;
+          width: 200px;
           object-fit: contain;
           vertical-align: middle;
           background: transparent;
@@ -1017,8 +1042,8 @@ export function buildPrintHtml(
         }
         .signature-blank {
           display: inline-block;
-          width: 100%;
-          height: 28px;
+          width: 200px;
+          height: 64px;
           border-bottom: 1px solid #2d3748;
           position: relative;
           z-index: 1;
@@ -1026,7 +1051,7 @@ export function buildPrintHtml(
        .record-stamp {
          position: absolute;
          right: 0;
-         bottom: -15mm;
+         bottom: -10mm;
          width: 50mm;
          height: 50mm;
          z-index: 0;
@@ -1036,8 +1061,8 @@ export function buildPrintHtml(
        }
        .signatures-wrap {
          overflow: visible !important;
-         min-height: 30mm;
-         padding-bottom: 20mm;
+         min-height: 50mm;
+         padding-bottom: 30mm;
        }
        .psych-results {
          padding-left: 2em;
@@ -1087,8 +1112,8 @@ export function buildPrintHtml(
 </head>
  <body style="visibility: visible !important; display: block !important;">
    <div class="record-header">
-    <div class="hospital-row">
-      <img src="${nailongEmblem}" class="hospital-logo" alt="医院院徽" />
+     <div class="hospital-row">
+      <img src="${emblemDataUrl || nailongEmblem}" class="hospital-logo" alt="医院院徽" />
       <div class="hospital-text">
         <div class="hospital-name">奶龙国第一人民医院</div>
         <div class="hospital-en">NAILONGGUO FIRST PEOPLE'S HOSPITAL</div>
@@ -1135,18 +1160,38 @@ export function buildPrintHtml(
     <div class="signatures-row">
       ${signaturesHtml}
     </div>
-<script>
+ ${autoPrint ? `<script>
 (function() {
   function doPrint() {
     try { window.focus(); window.print(); } catch(e) {}
   }
+  function waitForImages() {
+    var imgs = document.images;
+    var loaded = 0;
+    var total = imgs.length;
+    if (total === 0) { setTimeout(doPrint, 300); return; }
+    for (var i = 0; i < total; i++) {
+      if (imgs[i].complete && imgs[i].naturalWidth > 0) {
+        loaded++;
+      } else {
+        (function(img) {
+          img.onload = img.onerror = function() {
+            loaded++;
+            if (loaded >= total) { setTimeout(doPrint, 300); }
+          };
+        })(imgs[i]);
+      }
+    }
+    if (loaded >= total) { setTimeout(doPrint, 300); return; }
+    setTimeout(function() { if (loaded < total) doPrint(); }, 5000);
+  }
   if (document.readyState === 'complete') {
-    setTimeout(doPrint, 150);
+    waitForImages();
   } else {
-    window.addEventListener('load', function() { setTimeout(doPrint, 150); });
+    window.addEventListener('load', function() { waitForImages(); });
   }
 })();
-<\/script>
+<\/script>` : ''}
   </body>
  </html>
   `;
@@ -1159,6 +1204,8 @@ export function printClinicRecord(
   record: ClinicRecord,
   assessmentResults?: ClinicAssessmentResult[],
   signatureVisible?: Record<string, boolean>,
+  signatureDataUrls?: Record<string, string>,
+  options?: { emblemDataUrl?: string },
 ): void {
   const printWin = window.open('', '_blank', 'width=900,height=1200');
   if (!printWin) {
@@ -1168,7 +1215,13 @@ export function printClinicRecord(
     return;
   }
 
-  const htmlContent = buildPrintHtml(record, assessmentResults, signatureVisible);
+  const htmlContent = buildPrintHtml(
+    record,
+    assessmentResults,
+    signatureVisible,
+    signatureDataUrls,
+    { autoPrint: true, emblemDataUrl: options?.emblemDataUrl },
+  );
 
   printWin.document.open();
   printWin.document.write(htmlContent);
@@ -1176,23 +1229,30 @@ export function printClinicRecord(
 }
 
 /**
- * 导出门诊病历为 A4 分页图片
+ * 导出门诊病历为图片（单张完整长图，格式与打印完全一致）
  */
 export async function exportClinicRecordImage(
   record: ClinicRecord,
   assessmentResults?: ClinicAssessmentResult[],
   signatureVisible?: Record<string, boolean>,
+  signatureDataUrls?: Record<string, string>,
+  options?: { emblemDataUrl?: string; fileName?: string },
 ): Promise<void> {
-  const fullHtml = buildPrintHtml(record, assessmentResults, signatureVisible);
+  const fullHtml = buildPrintHtml(
+    record,
+    assessmentResults,
+    signatureVisible,
+    signatureDataUrls,
+    { autoPrint: false, emblemDataUrl: options?.emblemDataUrl },
+  );
 
-  // 提取 <style> 内容和 <body> innerHTML
   const styleMatch = fullHtml.match(/<style[\s\S]*?>([\s\S]*?)<\/style>/i);
   const styleContent = styleMatch ? styleMatch[1] : '';
   const bodyMatch = fullHtml.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
   const bodyHtml = bodyMatch ? bodyMatch[1] : '';
 
   const container = document.createElement('div');
-  container.style.cssText = 'position:absolute;left:-9999px;top:0;width:210mm;padding:18mm 20mm;box-sizing:border-box;background:#fff;';
+  container.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;padding:20mm;box-sizing:border-box;background:#fff;z-index:-1;';
 
   if (styleContent) {
     const styleEl = document.createElement('style');
@@ -1207,8 +1267,40 @@ export async function exportClinicRecordImage(
   document.body.appendChild(container);
 
   try {
-    const { exportA4PagedImages } = await import('@client/src/utils/export-a4-image');
-    await exportA4PagedImages(container, { fileName: '门诊病历记录' });
+    const imgs = container.querySelectorAll('img');
+    await Promise.all(
+      Array.from(imgs).map(
+        (img: HTMLImageElement) =>
+          new Promise<void>((resolve) => {
+            if (img.complete && img.naturalWidth > 0) {
+              resolve();
+              return;
+            }
+            img.onload = () => resolve();
+            img.onerror = () => resolve();
+          }),
+      ),
+    );
+
+    if (document.fonts && document.fonts.ready) {
+      try { await document.fonts.ready; } catch (_e) { /* noop */ }
+    }
+
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    await new Promise<void>((resolve) => setTimeout(resolve, 300));
+
+    const { toPng } = await import('html-to-image');
+    const dataUrl = await toPng(container, {
+      pixelRatio: 3,
+      backgroundColor: '#ffffff',
+      cacheBust: true,
+    });
+
+    const fileName = options?.fileName || '门诊病历记录';
+    const link = document.createElement('a');
+    link.download = `${fileName}.png`;
+    link.href = dataUrl;
+    link.click();
   } finally {
     if (container.parentNode) container.parentNode.removeChild(container);
   }

@@ -8,7 +8,6 @@ import {
 } from 'react';
 import { useParams, useNavigate, Link, useLocation } from 'react-router-dom';
 import { ArrowLeft, Printer, Download, AlertCircle, LogIn, Edit3, Stamp } from 'lucide-react';
-import { exportA4PagedImages } from '@client/src/utils/export-a4-image';
 
 import { diseases } from '@client/src/data/encyclopedia';
 import { medications } from '@client/src/data/medications';
@@ -229,6 +228,7 @@ const ClinicRecordPage = () => {
   const [recordStamped, setRecordStamped] = useState(locationState?.stamped ?? false);
   const [assessmentResults, setAssessmentResults] = useState<ClinicAssessmentResult[]>([]);
   const [printViewMode, setPrintViewMode] = useState(false);
+  const [signatureDataUrls, setSignatureDataUrls] = useState<Record<string, string>>({});
 
   const { doctors: doctorList } = useDoctors();
   const { hospitalName, hospitalEnName } = useHospitalName();
@@ -388,6 +388,49 @@ const ClinicRecordPage = () => {
       [name]: !prev[name],
     }));
   };
+
+  // 预加载医生签名图为 base64 data URL（供 buildPrintHtml 内联使用，避免 iframe srcDoc 下破图）
+  useEffect(() => {
+    if (!record) return;
+    const names = displayDoctors.filter((n) => resolveHasSignature(n));
+    if (names.length === 0) {
+      setSignatureDataUrls({});
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      const result: Record<string, string> = {};
+      const loadAsDataUrl = async (url: string): Promise<string> => {
+        try {
+          const res = await fetch(url);
+          const blob = await res.blob();
+          return new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result as string);
+            reader.onerror = reject;
+            reader.readAsDataURL(blob);
+          });
+        } catch (e: unknown) {
+          logger.warn('签名预加载失败', url, e);
+          return url;
+        }
+      };
+      const urls = await Promise.all(
+        names.map((name: string) => {
+          const sigUrl = resolveSignatureUrl(name);
+          return sigUrl ? loadAsDataUrl(sigUrl) : Promise.resolve('');
+        }),
+      );
+      if (cancelled) return;
+      names.forEach((name: string, i: number) => {
+        result[name] = urls[i];
+      });
+      setSignatureDataUrls(result);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [record, displayDoctors, doctorList]);
 
   // 后端 ClinicRecord → 本地 ClinicRecord 格式转换（全字段兜底，避免旧数据字段缺失导致白屏）
   const convertApiToLocal = (apiRecord: import('@shared/api.interface').ClinicRecord): ClinicRecord => {
@@ -1293,7 +1336,7 @@ const ClinicRecordPage = () => {
      const stampAbsUrl = new URL(hospitalStampImg, window.location.href).href;
      const signItemsHtml = printDisplayDoctors
        .map((name: string, idx: number) => {
-         const sigUrl = resolveSignatureUrl(name);
+         const sigUrl = signatureDataUrls[name] || resolveSignatureUrl(name);
          const sigAbsUrl = sigUrl.startsWith('data:')
            ? sigUrl
            : new URL(sigUrl, window.location.href).href;
@@ -1520,9 +1563,12 @@ const ClinicRecordPage = () => {
         color: #1a202c;
         line-height: 1.25;
         margin: 0;
-        letter-spacing: 3px;
         font-family: "SimHei", "黑体", "STHeiti", sans-serif;
-        white-space: nowrap;
+        text-align: justify;
+        text-align-last: justify;
+        width: 100%;
+        letter-spacing: 0.45em;
+        padding-left: 0.225em;
       }
       .hospital-en {
         font-size: 9pt;
@@ -1530,15 +1576,11 @@ const ClinicRecordPage = () => {
         font-family: Georgia, serif;
         line-height: 1.25;
         white-space: nowrap;
-        display: inline-block;
-        /* 等宽对齐：通过 JS 计算 scaleX 值 */
-        transform-origin: center center;
-        letter-spacing: 1px;
-        text-align: center;
         width: 100%;
+        text-align: center;
       }
       .hospital-en-wrapper {
-        text-align: left;
+        width: 100%;
         white-space: nowrap;
         overflow: visible;
       }
@@ -1891,10 +1933,10 @@ const ClinicRecordPage = () => {
         align-items: flex-end;
         justify-content: center;
         flex: 1;
-        width: 32mm;
-        min-width: 32mm;
-        max-width: 32mm;
-        height: 8mm;
+        width: 200px;
+        min-width: 200px;
+        max-width: 200px;
+        height: 64px;
         overflow: visible;
         position: relative;
         z-index: 1;
@@ -1902,8 +1944,8 @@ const ClinicRecordPage = () => {
       }
       .signature-img {
         display: block;
-        max-width: 30mm;
-        max-height: 6.5mm;
+        max-width: 200px;
+        max-height: 64px;
         width: auto;
         height: auto;
         object-fit: contain;
@@ -1916,10 +1958,10 @@ const ClinicRecordPage = () => {
       }
       .signature-blank {
         flex: 1;
-        width: 32mm;
-        min-width: 32mm;
-        max-width: 32mm;
-        height: 8mm;
+        width: 200px;
+        min-width: 200px;
+        max-width: 200px;
+        height: 64px;
         border-bottom: 1px solid #2d3748;
         position: relative;
         z-index: 1;
@@ -1994,7 +2036,7 @@ const ClinicRecordPage = () => {
        <div class="hospital-text">
          <div class="hospital-name">${hospitalName}</div>
          <div class="hospital-en-wrapper">
-           <div class="hospital-en" style="transform: scaleX(${clampedEnScale.toFixed(3)}); transform-origin: center center;">${hospitalEnName}</div>
+           <div class="hospital-en">${hospitalEnName}</div>
          </div>
        </div>
      </div>
@@ -2042,18 +2084,6 @@ const ClinicRecordPage = () => {
   ${prescriptionHtml}
 
   ${signaturesHtml}
-<script>
-(function() {
-  function doPrint() {
-    try { window.focus(); window.print(); } catch(e) {}
-  }
-  if (document.readyState === 'complete') {
-    setTimeout(doPrint, 150);
-  } else {
-    window.addEventListener('load', function() { setTimeout(doPrint, 150); });
-  }
-})();
-<\/script>
    </body>
   </html>
      `;
@@ -2071,71 +2101,139 @@ const ClinicRecordPage = () => {
       return;
     }
 
+    // 打印脚本：等待所有图片加载完成后再打印，避免空白/缺图
+    const printScript = `
+<script>
+(function() {
+  function doPrint() {
+    try { window.focus(); window.print(); } catch(e) {}
+  }
+  function waitForImages() {
+    var imgs = document.images;
+    var loaded = 0;
+    var total = imgs.length;
+    if (total === 0) { setTimeout(doPrint, 300); return; }
+    for (var i = 0; i < total; i++) {
+      if (imgs[i].complete && imgs[i].naturalWidth > 0) {
+        loaded++;
+      } else {
+        (function(img) {
+          img.onload = img.onerror = function() {
+            loaded++;
+            if (loaded >= total) { setTimeout(doPrint, 300); }
+          };
+        })(imgs[i]);
+      }
+    }
+    if (loaded >= total) { setTimeout(doPrint, 300); return; }
+    setTimeout(function() { if (loaded < total) doPrint(); }, 5000);
+  }
+  if (document.readyState === 'complete') {
+    waitForImages();
+  } else {
+    window.addEventListener('load', function() { waitForImages(); });
+  }
+})();
+<\/script>`;
+    const htmlWithPrint = buildPrintHtml().replace('</body>', `${printScript}</body>`);
+
     printWin.document.open();
-    printWin.document.write(buildPrintHtml());
+    printWin.document.write(htmlWithPrint);
     printWin.document.close();
   };
-
-   const preloadImagesToDataUrl = async (root: HTMLElement): Promise<void> => {
-     const imgs = root.querySelectorAll('img');
-     const promises: Promise<void>[] = [];
-     imgs.forEach((img: HTMLImageElement) => {
-       if (!img.src || img.src.startsWith('data:')) return;
-       promises.push(
-         fetch(img.src)
-           .then((res) => res.blob())
-           .then((blob) => new Promise<string>((resolve, reject) => {
-             const reader = new FileReader();
-             reader.onload = () => resolve(reader.result as string);
-             reader.onerror = reject;
-             reader.readAsDataURL(blob);
-           }))
-           .then((dataUrl: string) => {
-             img.src = dataUrl;
-             if (img.srcset) img.srcset = '';
-           })
-           .catch((err: unknown) => {
-             logger.warn('预加载图片失败，跳过该图', img.src, err);
-           })
-       );
-     });
-     await Promise.all(promises);
-   };
 
    const handleExportImage = async (): Promise<void> => {
     setExporting(true);
     setExportError(null);
     try {
-      const iframe = document.createElement('iframe');
-      iframe.style.position = 'fixed';
-      iframe.style.left = '-9999px';
-      iframe.style.top = '0';
-      iframe.style.width = '794px';
-      iframe.style.height = '1123px';
-      iframe.style.visibility = 'hidden';
-      iframe.style.pointerEvents = 'none';
-      iframe.style.zIndex = '-1';
-      document.body.appendChild(iframe);
+      // 离屏 div 渲染，直接截完整长图（不分页）
+      const fullHtml = buildPrintHtml();
+
+      // 提取 <style> 内容
+      const styleMatch = fullHtml.match(/<style[\s\S]*?>([\s\S]*?)<\/style>/i);
+      const styleContent = styleMatch ? styleMatch[1] : '';
+
+      // 提取 <body> innerHTML
+      const bodyMatch = fullHtml.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
+      const bodyContent = bodyMatch ? bodyMatch[1] : '';
+
+      // 创建离屏容器
+      const offscreen = document.createElement('div');
+      offscreen.style.position = 'fixed';
+      offscreen.style.left = '-9999px';
+      offscreen.style.top = '0';
+      offscreen.style.width = '794px';
+      offscreen.style.minHeight = '1123px';
+      offscreen.style.padding = '20mm';
+      offscreen.style.boxSizing = 'border-box';
+      offscreen.style.background = '#ffffff';
+      offscreen.style.visibility = 'hidden';
+      offscreen.style.pointerEvents = 'none';
+      offscreen.style.zIndex = '-1';
+      offscreen.style.overflow = 'hidden';
+
+      // 注入 style
+      if (styleContent) {
+        const styleEl = document.createElement('style');
+        styleEl.textContent = styleContent;
+        offscreen.appendChild(styleEl);
+      }
+
+      // 注入内容
+      const contentDiv = document.createElement('div');
+      contentDiv.innerHTML = bodyContent;
+      offscreen.appendChild(contentDiv);
+
+      document.body.appendChild(offscreen);
+
       try {
-        const doc = iframe.contentDocument || iframe.contentWindow?.document;
-        if (!doc) throw new Error('无法创建打印文档');
-        doc.open();
-        doc.write(buildPrintHtml());
-        doc.close();
-        await new Promise<void>((resolve) => {
-          iframe.onload = () => resolve();
-          setTimeout(() => resolve(), 1000);
+        // 等待所有图片加载完成
+        const imgs = offscreen.querySelectorAll('img');
+        await Promise.all(
+          Array.from(imgs).map(
+            (img: HTMLImageElement) =>
+              new Promise<void>((resolve) => {
+                if (img.complete && img.naturalWidth > 0) {
+                  resolve();
+                  return;
+                }
+                img.onload = () => resolve();
+                img.onerror = () => resolve();
+              }),
+          ),
+        );
+
+        // 等待字体加载完成
+        if (document.fonts && document.fonts.ready) {
+          await document.fonts.ready;
+        }
+
+        // 额外等一帧确保渲染
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+
+        // 导入 toPng 并截取完整长图
+        const { toPng } = await import('html-to-image');
+        const dataUrl = await toPng(offscreen, {
+          pixelRatio: 3,
+          backgroundColor: '#ffffff',
+          cacheBust: true,
         });
-        const body = doc.body;
-        const { exportA4PagedImages: exportFn } = await import('@client/src/utils/export-a4-image');
-        await exportFn(body, { fileName: '门诊病历记录' });
+
+        // 下载 PNG
+        const link = document.createElement('a');
+        link.download = '门诊病历记录.png';
+        link.href = dataUrl;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
       } finally {
-        document.body.removeChild(iframe);
+        document.body.removeChild(offscreen);
       }
     } catch (e: unknown) {
       logger.error('导出图片失败', e);
       const msg = e instanceof Error ? e.message : '导出图片失败，请稍后重试';
       setExportError(msg);
+      toast.error(msg);
     } finally {
       setExporting(false);
     }
@@ -2631,7 +2729,7 @@ const ClinicRecordPage = () => {
           {/* 底部说明 */}
           <div className="max-w-[210mm] mx-auto mt-4 text-center text-xs text-[#a0aec0]">
             <p>
-              本病历由「LEKE门诊」生成。
+              本病历由「模拟门诊」生成。
               <Link
                 to="/clinic"
                  className="text-black hover:underline ml-1"
@@ -2798,7 +2896,7 @@ const ClinicRecordPage = () => {
       {printViewMode && (
         <div
           className="fixed inset-0 z-50 bg-white flex flex-col"
-          style={{ width: '100vw', height: '100vh' }}
+          style={{ width: '100%', height: '100vh', overflowX: 'hidden' }}
         >
           <div className="flex items-center justify-between px-4 py-2 bg-[#2c5282] text-white">
             <span className="text-sm">A4 文档视图</span>
@@ -2809,18 +2907,26 @@ const ClinicRecordPage = () => {
               关闭
             </button>
           </div>
-          <div className="flex-1 overflow-auto bg-[#e2e8f0] flex justify-center py-4">
-            <iframe
-              title="门诊病历记录预览"
-              srcDoc={buildPrintHtml()}
-              style={{
-                width: '794px',
-                minHeight: '1123px',
-                border: 'none',
-                boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
-                backgroundColor: '#fff',
-              }}
-            />
+          <div
+            className="flex-1 bg-[#e2e8f0] py-4"
+            style={{ width: '100%', overflowX: 'hidden', overflowY: 'auto' }}
+          >
+            <div style={{ width: '100%', maxWidth: '880px', margin: '0 auto', overflowX: 'hidden' }}>
+              <iframe
+                title="门诊病历记录预览"
+                srcDoc={buildPrintHtml()}
+                style={{
+                  width: '794px',
+                  height: 'auto',
+                  minHeight: '1123px',
+                  border: 'none',
+                  boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
+                  backgroundColor: '#fff',
+                  display: 'block',
+                  margin: '0 auto',
+                }}
+              />
+            </div>
           </div>
         </div>
       )}
