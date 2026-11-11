@@ -1411,8 +1411,19 @@ export class MailService implements OnModuleInit {
     patientName?: string;
     trigger?: 'manual' | 'auto' | 'test';
     fields: Record<string, string>;
+    /** 前端截图传来的 base64 data URL（data:image/png;base64,...） */
+    imageBase64?: string;
   }): Promise<EmailSendResult> {
-    const { docType, recordId, recordNo, recipientEmail, patientName, trigger = 'manual', fields } = params;
+    const {
+      docType,
+      recordId,
+      recordNo,
+      recipientEmail,
+      patientName,
+      trigger = 'manual',
+      fields,
+      imageBase64,
+    } = params;
 
     const tpl = await this.getTemplateByDocType(docType);
     if (!tpl) {
@@ -1422,7 +1433,51 @@ export class MailService implements OnModuleInit {
     let pngBuffer: Buffer | null = null;
     let documentImageUrl = '';
     let documentDownloadUrl = '';
-    if (this.IMAGE_SUPPORTED_DOC_TYPES.includes(docType as typeof this.IMAGE_SUPPORTED_DOC_TYPES[number])) {
+
+    // 优先使用前端传来的 base64 图片（住院证手动发送场景）
+    if (imageBase64) {
+      try {
+        const base64Data = imageBase64.replace(/^data:image\/png;base64,/, '');
+        pngBuffer = Buffer.from(base64Data, 'base64');
+      } catch (err) {
+        this.logger.warn(
+          `前端 base64 图片解码失败: ${docType} / ${recordNo}`,
+          err instanceof Error ? err.message : String(err),
+        );
+        pngBuffer = null;
+      }
+
+      if (pngBuffer) {
+        try {
+          const docName = this.DOC_NAME_MAP[docType] || '文书';
+          const fileName = `${docName}-${recordNo || 'record'}.png`;
+          const uploadResult = await this.fileService.upload(pngBuffer, {
+            fileName,
+            contentType: 'image/png',
+          });
+          const downloadUrl =
+            (uploadResult as { downloadURL?: string; downloadUrl?: string })
+              .downloadURL ||
+            (uploadResult as { downloadURL?: string; downloadUrl?: string })
+              .downloadUrl ||
+            '';
+          if (downloadUrl) {
+            documentImageUrl = downloadUrl;
+            documentDownloadUrl = downloadUrl;
+          }
+        } catch (err) {
+          this.logger.warn(
+            `文书图片上传失败: ${docType} / ${recordNo}`,
+            err instanceof Error ? err.message : String(err),
+          );
+        }
+      }
+    } else if (
+      this.IMAGE_SUPPORTED_DOC_TYPES.includes(
+        docType as typeof this.IMAGE_SUPPORTED_DOC_TYPES[number],
+      )
+    ) {
+      // 自动发信等无前端截图的场景，尝试服务端生成图片
       try {
         pngBuffer = await this.generateDocumentImage({
           docType,
@@ -1451,8 +1506,7 @@ export class MailService implements OnModuleInit {
             fields.dischargeDiagnosis ||
             fields.diagnosis ||
             '',
-          visitDate:
-            fields.visitDate || fields.outpatientDate || '',
+          visitDate: fields.visitDate || fields.outpatientDate || '',
           address: fields.address || '',
           phone: fields.phone || '',
           stampEnabled: false,
@@ -1503,9 +1557,12 @@ export class MailService implements OnModuleInit {
     let html = '';
     let subject = '';
 
-    // 住院证：有 PNG 时用整页图片替换信息表；失败时降级为原表格模板
+    // 住院证：有 PNG 时用整页图片替换信息表；无图片时直接报错，不降级表格
     const isInpatientCert = docType === 'inpatient_cert';
-    if (isInpatientCert && pngBuffer) {
+    if (isInpatientCert) {
+      if (!pngBuffer) {
+        return { success: false, error: '文书图片生成失败，未发送' };
+      }
       const dataUri = `data:image/png;base64,${pngBuffer.toString('base64')}`;
       subject = this.renderTemplate(tpl.subject, {
         patientName: resolvedPatientName,

@@ -68,13 +68,15 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
       }
     : {
         width: '210mm',
-        minHeight: '297mm',
+        height: 'auto',
+        minHeight: 0,
         padding: '18mm 20mm',
         background: '#fff',
         color: '#000',
         margin: '0 auto',
         boxSizing: 'border-box',
         position: 'relative',
+        overflow: 'hidden',
       };
 
   return (
@@ -105,8 +107,7 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
               fontFamily: "'Palatino', 'Palatino Linotype', Georgia, 'Times New Roman', serif",
               fontSize: 14,
               fontWeight: 'normal',
-              fontStyle: 'italic',
-              color: '#333',
+              color: '#000',
               letterSpacing: '1.5px',
               lineHeight: 1.4,
               textAlign: 'justify',
