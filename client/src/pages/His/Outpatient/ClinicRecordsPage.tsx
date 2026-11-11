@@ -1493,23 +1493,42 @@ export default function ClinicRecordsPage() {
       }, 1000);
     };
 
-    // 三重保险：load 事件 + 图片加载 + 超时兜底
+    // 三重保险：load 事件 + 图片加载 + 字体就绪 + 超时兜底
     iframe.onload = () => {
       const win = iframe.contentWindow;
       if (!win) { doPrint(); return; }
       const imgs = win.document.images;
       let loaded = 0;
       const total = imgs.length;
-      if (total === 0) { doPrint(); return; }
       let done = false;
       const checkDone = (): void => {
         if (done) return;
         loaded += 1;
         if (loaded >= total) {
           done = true;
-          setTimeout(doPrint, 200);
+          // 图片加载完成后再等字体就绪
+          const doc = win.document;
+          if (doc.fonts && doc.fonts.ready) {
+            doc.fonts.ready.then(() => {
+              setTimeout(doPrint, 200);
+            }).catch(() => {
+              setTimeout(doPrint, 200);
+            });
+          } else {
+            setTimeout(doPrint, 200);
+          }
         }
       };
+      if (total === 0) {
+        // 无图片时直接等字体
+        const doc = win.document;
+        if (doc.fonts && doc.fonts.ready) {
+          doc.fonts.ready.then(() => { setTimeout(doPrint, 200); }).catch(() => { setTimeout(doPrint, 200); });
+        } else {
+          doPrint();
+        }
+        return;
+      }
       for (let i = 0; i < total; i += 1) {
         if (imgs[i].complete && imgs[i].naturalWidth > 0) {
           checkDone();
