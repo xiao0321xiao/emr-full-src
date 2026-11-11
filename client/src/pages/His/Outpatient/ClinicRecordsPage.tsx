@@ -90,7 +90,7 @@ import {
 } from '@client/src/data/exam-items';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import SearchableSelect from '@client/src/components/SearchableSelect';
-import { buildPrintHtml, printClinicRecord } from '@client/src/utils/clinic-print';
+import { buildPrintHtml } from '@client/src/utils/clinic-print';
 import {
   DoctorSelect,
   DiagnosisSelect,
@@ -1448,16 +1448,79 @@ export default function ClinicRecordsPage() {
 
   // 打印门诊病历
   const handlePrintClinicRecord = (record: ClinicRecord): void => {
-    try {
-      printClinicRecord(
-        record,
-        assessmentResultsMap[record.id] || [],
-        signatureVisible,
-      );
-    } catch (err: unknown) {
-      logger.error('打印病历失败', err);
-      toast.error('打印失败');
+    const iframe = document.createElement('iframe');
+    iframe.style.position = 'fixed';
+    iframe.style.left = '-9999px';
+    iframe.style.top = '0';
+    iframe.style.width = '794px';
+    iframe.style.height = '1123px';
+    iframe.style.visibility = 'hidden';
+    iframe.style.pointerEvents = 'none';
+    iframe.style.zIndex = '-1';
+    document.body.appendChild(iframe);
+
+    const printHtml = buildPrintHtml(
+      record,
+      assessmentResultsMap[record.id] || [],
+      signatureVisible,
+      undefined,
+      { autoPrint: false },
+    );
+
+    const doc = iframe.contentDocument || iframe.contentWindow?.document;
+    if (!doc) {
+      document.body.removeChild(iframe);
+      toast.error('无法创建打印文档');
+      return;
     }
+
+    doc.open();
+    doc.write(printHtml);
+    doc.close();
+
+    let printed = false;
+    const doPrint = (): void => {
+      if (printed) return;
+      printed = true;
+      try {
+        iframe.contentWindow?.focus();
+        iframe.contentWindow?.print();
+      } catch (e: unknown) {
+        logger.error('打印失败', e);
+      }
+      setTimeout(() => {
+        if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+      }, 1000);
+    };
+
+    // 三重保险：load 事件 + 图片加载 + 超时兜底
+    iframe.onload = () => {
+      const win = iframe.contentWindow;
+      if (!win) { doPrint(); return; }
+      const imgs = win.document.images;
+      let loaded = 0;
+      const total = imgs.length;
+      if (total === 0) { doPrint(); return; }
+      let done = false;
+      const checkDone = (): void => {
+        if (done) return;
+        loaded += 1;
+        if (loaded >= total) {
+          done = true;
+          setTimeout(doPrint, 200);
+        }
+      };
+      for (let i = 0; i < total; i += 1) {
+        if (imgs[i].complete && imgs[i].naturalWidth > 0) {
+          checkDone();
+        } else {
+          imgs[i].onload = checkDone;
+          imgs[i].onerror = checkDone;
+        }
+      }
+      // 兜底：5秒后强制打印
+      setTimeout(() => { if (!done) { done = true; doPrint(); } }, 5000);
+    };
   };
 
   const handlePrintCurrentRecord = (): void => {
@@ -2061,7 +2124,7 @@ export default function ClinicRecordsPage() {
 
       {/* 详情/编辑弹窗 */}
       <Dialog open={detailOpen} onOpenChange={setDetailOpen}>
-        <DialogContent className={`${editing ? 'sm:max-w-4xl max-h-[90vh]' : 'max-w-[900px] max-h-[92vh] p-0'} overflow-hidden flex flex-col`}>
+        <DialogContent className={`${editing ? 'sm:max-w-4xl max-h-[90vh]' : 'max-h-[92vh] p-0'} overflow-hidden flex flex-col`} style={!editing ? { width: 'min(900px, 96vw)', maxWidth: 'none' } : undefined}>
           <DialogHeader className={`flex-shrink-0 ${editing ? '' : 'px-5 pt-4 pb-3 border-b border-slate-200'}`}>
              <div className="flex items-center gap-3 pr-8">
                <DialogTitle className={editing ? 'text-lg' : 'text-base font-medium'}>
@@ -2081,7 +2144,7 @@ export default function ClinicRecordsPage() {
             )}
           </DialogHeader>
 
-          <div className={`flex-1 overflow-x-hidden ${editing ? '-mx-6 px-6 overflow-y-auto' : 'p-6 min-h-0 overflow-y-auto'}`} style={!editing ? { backgroundColor: '#f1f5f9' } : undefined}>
+          <div className={`flex-1 ${editing ? '-mx-6 px-6 overflow-y-auto' : 'p-6 min-h-0 overflow-y-auto overflow-x-hidden'}`} style={!editing ? { backgroundColor: '#f1f5f9' } : undefined}>
             {detailLoading ? (
               <div className="flex items-center justify-center py-20 text-slate-400">
                 <Loader2 className="w-6 h-6 animate-spin mr-2" />
@@ -2134,10 +2197,11 @@ export default function ClinicRecordsPage() {
                             color: '#000',
                             lineHeight: 1.2,
                             width: '100%',
-                            maxWidth: '520px',
                             textAlign: 'justify',
                             textAlignLast: 'justify',
-                            letterSpacing: '0.08em',
+                            letterSpacing: '0.45em',
+                            paddingLeft: '0.225em',
+                            fontFamily: '"SimHei", "黑体", "STHeiti", sans-serif',
                           }}
                         >
                           奶龙国第一人民医院
@@ -2146,12 +2210,11 @@ export default function ClinicRecordsPage() {
                           style={{
                             fontSize: '10pt',
                             color: '#000',
-                            letterSpacing: '0.18em',
+                            letterSpacing: '0.08em',
                             fontFamily: 'Georgia, serif',
-                            marginTop: '3px',
+                            marginTop: '4px',
                             lineHeight: 1.2,
                             width: '100%',
-                            maxWidth: '520px',
                             textAlign: 'center',
                             whiteSpace: 'nowrap',
                           }}
@@ -3217,8 +3280,8 @@ export default function ClinicRecordsPage() {
                                <div
                                  className="grid"
                                  style={{
-                                   gridTemplateColumns: 'repeat(3, max-content)',
-                                   gap: '2px 14px',
+                                   gridTemplateColumns: 'repeat(2, 300px)',
+                                   gap: '8px 16px',
                                    alignItems: 'center',
                                    justifyContent: 'end',
                                  }}
@@ -3228,9 +3291,9 @@ export default function ClinicRecordsPage() {
                                    const visible = signatureVisible[name] !== false;
                                    const showSig = hasSig && visible;
                                    const total = validNames.length;
-                                   const lastRowCount = total % 3 === 0 ? 3 : total % 3;
+                                   const lastRowCount = total % 2 === 0 ? 2 : total % 2;
                                    const isLastRow = idx >= total - lastRowCount;
-                                   const colStart = isLastRow ? (3 - lastRowCount + 1) + (idx - (total - lastRowCount)) : undefined;
+                                   const colStart = isLastRow ? (2 - lastRowCount + 1) + (idx - (total - lastRowCount)) : undefined;
                                   return (
                                     <div
                                       key={name}
@@ -3249,7 +3312,7 @@ export default function ClinicRecordsPage() {
                                         alignItems: 'center',
                                         gap: '2px',
                                         whiteSpace: 'nowrap',
-                                        height: '68px',
+                                        height: '64px',
                                         lineHeight: 1,
                                         cursor: 'pointer',
                                         userSelect: 'none',
@@ -3257,9 +3320,9 @@ export default function ClinicRecordsPage() {
                                         borderRadius: '2px',
                                         border: '1px dashed transparent',
                                         transition: 'border-color 0.15s, background-color 0.15s',
-                                         ...(isLastRow && total % 3 !== 0
-                                           ? { gridColumnStart: colStart }
-                                           : {}),
+                                        ...(isLastRow && total % 2 !== 0
+                                          ? { gridColumnStart: colStart }
+                                          : {}),
                                       }}
                                       onMouseEnter={(e) => {
                                         e.currentTarget.style.borderColor = '#cbd5e0';

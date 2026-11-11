@@ -707,8 +707,8 @@ const ClinicConsultPage = () => {
   const viewIframeRef = useRef<HTMLIFrameElement>(null);
 
   const { hospitalName, hospitalEnName } = useHospitalName();
-  const HOSPITAL_NAME = '奶龙国第一人民医院';
-  const HOSPITAL_EN = "THE FIRST PEOPLE'S HOSPITAL OF NAILONG";
+  const HOSPITAL_NAME = hospitalName;
+  const HOSPITAL_EN = hospitalEnName;
 
   // HTML 转义
   const escapeHtml = (str: string): string => {
