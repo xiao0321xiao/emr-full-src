@@ -835,7 +835,7 @@ export default function PreopVisitPage() {
   .signature-date-placeholder { white-space: nowrap; flex-shrink: 0; visibility: hidden; font-size: 12px; color: #000; }
   .signature-date-inner { flex: 1; display: flex; align-items: flex-end; gap: 4px; }
   .signature-date-label { white-space: nowrap; flex-shrink: 0; font-size: 12px; color: #000; }
-  .signature-date-value { flex: 1; border-bottom: 1px solid #000; padding: 0 4px; font-size: 12px; min-height: 20px; }
+  .signature-date-value { flex: 1; padding: 0 4px; font-size: 12px; min-height: 20px; }
   /* 页码 */
   .page-num {
     position: absolute;
