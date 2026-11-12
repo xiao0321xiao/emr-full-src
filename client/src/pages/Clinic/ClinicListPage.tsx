@@ -28,11 +28,10 @@ import {
   batchDeleteRecords as batchDeleteLocalRecords,
   cleanupOrphanServerRecords,
   type ClinicRecord as LocalClinicRecord,
-  getDiagnosisWithIcdDisplay,
   syncHisOutpatientToClinicRecords,
 } from '@client/src/data/clinic';
 import { getClinicDepartmentDisplay as getDepartmentDisplay } from '@client/src/data/departments-extra';
-import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
+import { getDiagnosisDisplayName, normalizeDiagnosisList } from '@client/src/utils/icd-diagnosis-map';
 import { formatAge } from '@client/src/utils/format-age';
 import { getDrugDisplayName } from '@client/src/utils/drug-name-map';
 
@@ -357,9 +356,8 @@ const ClinicListPage = () => {
     const fileName = `门诊病历_${patientName}_${visitDate}.doc`;
 
     const diagnosesText = record.diagnoses?.length
-      ? record.diagnoses.map((d, i) => {
-          const name = getDiagnosisWithIcdDisplay(d);
-          return `${i + 1}. ${name}`;
+      ? normalizeDiagnosisList(record.diagnoses).map((item, i) => {
+          return `${i + 1}. ${item.name}${item.isSuspected ? '？' : ''}`;
         }).join('<br/>')
       : '无';
 
@@ -631,7 +629,7 @@ const ClinicListPage = () => {
       return '未填写诊断';
     }
     const first = record.diagnoses[0];
-    return getDiagnosisWithIcdDisplay(first);
+    return normalizeDiagnosisList([first])[0]?.name || '';
   };
 
   // 同步选中的本地病历到后台（一键上传选中）
@@ -662,8 +660,8 @@ const ClinicListPage = () => {
 
       for (const rec of toSync) {
         try {
-          const diagNames = (rec.diagnoses ?? [])
-            .map((d) => getDiagnosisDisplayName(d.diseaseKey, d.displayName))
+          const diagNames = normalizeDiagnosisList(rec.diagnoses ?? [])
+            .map((item) => item.name)
             .filter(Boolean);
           const diagnoses = diagNames.length > 0
             ? diagNames.map((name: string) => ({ diseaseKey: name, displayName: name }))

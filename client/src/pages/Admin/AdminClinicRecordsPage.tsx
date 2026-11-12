@@ -9,7 +9,7 @@ import {
   adminBatchDeleteClinicRecords,
 } from '@client/src/api/clinic';
 import type { ClinicRecord } from '@shared/api.interface';
-import { getDiagnosisWithIcdDisplay } from '@client/src/data/clinic';
+import { normalizeDiagnosisList } from '@client/src/utils/icd-diagnosis-map';
 import { getDepartmentDisplayName } from '@client/src/utils/department-map';
 import { formatAge } from '@client/src/utils/format-age';
 import { printClinicRecord } from '@client/src/utils/clinic-print';
@@ -64,7 +64,7 @@ const formatDateTime = (dateStr: string): string => {
 const getMainDiagnosis = (record: ClinicRecord): string => {
   if (!record.diagnoses || record.diagnoses.length === 0) return '-';
   const first = record.diagnoses[0];
-  return getDiagnosisWithIcdDisplay(first);
+  return normalizeDiagnosisList([first])[0]?.name || '-';
 };
 
 const AdminClinicRecordsPage: React.FC = () => {

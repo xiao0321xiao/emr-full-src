@@ -3,7 +3,7 @@ import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
 import { useAdminAuth } from '@client/src/hooks/useAdminAuth';
-import { getDiagnosisWithIcdDisplay, formatPrescriptionDisplay } from '@client/src/data/clinic';
+import { formatPrescriptionDisplay } from '@client/src/data/clinic';
 import {
   adminGetClinicRecord,
   adminUpdateClinicRecord,
@@ -33,6 +33,7 @@ import {
 } from 'lucide-react';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import { getDepartmentDisplayName } from '@client/src/utils/department-map';
+import { normalizeDiagnosisList } from '@client/src/utils/icd-diagnosis-map';
 import { formatAge } from '@shared/utils/age';
 import { AUXILIARY_EXAM_CATEGORIES } from '@client/src/data/auxiliary-exam';
 import { parseAuxExamText } from '@client/src/data/clinic';
@@ -1429,15 +1430,15 @@ const AdminClinicDetailPage: React.FC = () => {
                  </div>
                ) : record.diagnoses && record.diagnoses.length > 0 ? (
                  <div className="space-y-2">
-                   {record.diagnoses.map((d) => (
+                   {normalizeDiagnosisList(record.diagnoses).map((item, idx: number) => (
                       <div
-                        key={d.diseaseKey}
+                        key={idx}
                         className="bg-gray-50 rounded-md p-3 text-[14px]"
                       >
                         <span className="text-gray-800 font-medium">
-                          {getDiagnosisWithIcdDisplay(d)}
+                          {item.name}{item.isSuspected ? '？' : ''}
                         </span>
-                     </div>
+                      </div>
                    ))}
                  </div>
                ) : (

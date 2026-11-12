@@ -16,7 +16,7 @@ import type {
   ClinicSpecialtyExamItem,
 } from '@shared/api.interface';
 import { getDoctorSignature, hasDoctorSignature } from '@client/src/utils/doctor-signature';
-import { getDiagnosisDisplayName, normalizeDiagnosisList } from '@client/src/utils/icd-diagnosis-map';
+import { normalizeDiagnosisList } from '@client/src/utils/icd-diagnosis-map';
 import { getDepartmentDisplayName } from './department-map';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
@@ -45,7 +45,7 @@ const getDiseaseName = (item: {
   severity?: string;
   episodeType?: string;
 }): string => {
-  const base = item.customName || getDiagnosisDisplayName(item.diseaseKey, item.displayName);
+  const base = normalizeDiagnosisList([item])[0]?.name || '';
   return base;
 };
 
