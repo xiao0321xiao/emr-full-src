@@ -1037,9 +1037,39 @@ export default function SurgeryRequestPage() {
 `;
   };
 
-  const handlePrint = (r: HisSurgeryRequest) => {
-    const html = buildPrintHtml(r, false);
-    openPrintWindow(html, `手术申请单 - ${r.patientName || ''}`);
+  const handlePrint = () => {
+    const printEl = document.querySelector('.surgery-request-print > div') as HTMLElement | null;
+    if (!printEl) {
+      toast.error('未找到打印内容');
+      return;
+    }
+    const clone = printEl.cloneNode(true) as HTMLElement;
+    // 适配打印：去除固定宽高与内边距，由 @page margin 控制页边距
+    clone.style.width = '100%';
+    clone.style.minHeight = 'auto';
+    clone.style.padding = '0';
+    clone.style.margin = '0';
+
+    // 图片 src 转为绝对 URL，避免新窗口中相对路径失效
+    const imgs = clone.querySelectorAll('img');
+    imgs.forEach((img: HTMLImageElement) => {
+      if (img.src && !img.src.startsWith('data:')) {
+        img.setAttribute('src', img.src);
+      }
+    });
+
+    const extraCss = `
+      <style>
+        @page { size: A4; margin: 20mm; }
+        body { margin: 0; padding: 0; background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        .print-table { width: 100%; table-layout: auto; border-collapse: collapse; }
+        .no-break-inside { page-break-inside: avoid; break-inside: avoid; }
+      </style>
+    `;
+
+    const html = `<!DOCTYPE html><html><head><meta charset="UTF-8">${extraCss}</head><body>${clone.outerHTML}</body></html>`;
+    openPrintWindow(html, `手术申请单 - ${selectedRecord?.patientName || ''}`);
   };
 
   const handleExportImage = async () => {
@@ -1049,14 +1079,15 @@ export default function SurgeryRequestPage() {
     }
     toast.info('正在生成图片...');
     try {
-      const html = buildPrintHtml(selectedRecord);
-      const container = document.createElement('div');
-      container.innerHTML = html;
-      const printNode = container.querySelector('.print-page') as HTMLElement | null;
-      if (!printNode) {
-        toast.error('导出图片失败：内容构建失败');
+      // 复用详情弹窗里 SurgeryRequestPrint 渲染出的纸张 DOM，所见即所印
+      const printEl = document.querySelector('.surgery-request-print > div') as HTMLElement | null;
+      if (!printEl) {
+        toast.error('导出图片失败：未找到内容');
         return;
       }
+      const clone = printEl.cloneNode(true) as HTMLElement;
+      const container = document.createElement('div');
+      container.appendChild(clone);
       document.body.appendChild(container);
       container.style.position = 'fixed';
       container.style.left = '-99999px';
@@ -1067,7 +1098,7 @@ export default function SurgeryRequestPage() {
 
       const { exportA4PagedImages } = await import('@client/src/utils/export-a4-image');
       try {
-        await exportA4PagedImages(printNode, { fileName: `手术申请单_${selectedRecord.patientName}` });
+        await exportA4PagedImages(clone, { fileName: `手术申请单_${selectedRecord.patientName}` });
         toast.success('导出图片成功');
       } finally {
         if (container.parentNode) container.parentNode.removeChild(container);
@@ -1283,7 +1314,7 @@ export default function SurgeryRequestPage() {
                       >
                         <Eye className="w-3.5 h-3.5 mr-1" /> 查看
                       </Button>
-                      {item.status !== 'completed' && item.status !== 'cancelled' && (
+                      {item.status !== 'cancelled' && (
                         <Button
                           size="sm"
                           variant="ghost"
@@ -2218,7 +2249,7 @@ export default function SurgeryRequestPage() {
         paperPadding="0"
         footerActions={
           <>
-            {selectedRecord && selectedRecord.status !== 'completed' && selectedRecord.status !== 'cancelled' && (
+            {selectedRecord && selectedRecord.status !== 'cancelled' && (
               <Button
                 variant="outline"
                 onClick={() => {
@@ -2235,7 +2266,7 @@ export default function SurgeryRequestPage() {
             <Button variant="outline" onClick={handleExportImage} className="btn-nowrap">
               <ImageIcon className="w-4 h-4 mr-1" /> 导出图片
             </Button>
-            <Button onClick={() => selectedRecord && handlePrint(selectedRecord)} className="btn-nowrap">
+            <Button onClick={handlePrint} className="btn-nowrap">
               <Printer className="w-4 h-4 mr-1" /> 打印
             </Button>
           </>
@@ -2243,6 +2274,7 @@ export default function SurgeryRequestPage() {
       >
         {selectedRecord && (
           <SurgeryRequestPrint
+            className="surgery-request-print"
             data={{
               id: selectedRecord.id,
               patient: selectedRecord.patientName,

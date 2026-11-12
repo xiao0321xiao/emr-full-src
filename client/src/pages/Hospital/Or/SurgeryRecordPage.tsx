@@ -536,16 +536,16 @@ export default function SurgeryRecordPage() {
     <span class="info-sep">　</span>
     <span class="info-item"><span class="info-label">状态：</span><span class="info-value" style="min-width:50px;">${statusText}</span></span>
     <span class="info-sep">　</span>
-    <span class="info-item"><span class="info-label">患者姓名：</span><span class="info-value" style="min-width:60px;">${r.patient}</span></span>
+    <span class="info-item"><span class="info-label">患者：</span><span class="info-value" style="min-width:60px;">${r.patient}</span></span>
     <span class="info-sep">　</span>
     <span class="info-item"><span class="info-label">手术科室：</span><span class="info-value" style="min-width:80px;">${deptDisplay}</span></span>
     <span class="info-sep">　</span>
     <span class="info-item" style="width:100%;"><span class="info-label">手术名称：</span><span class="info-value" style="text-align:left;">${surgeriesText}</span></span>
-    <span class="info-item"><span class="info-label">麻醉方式：</span><span class="info-value" style="min-width:60px;">${r.anesthesiaType || '—'}</span></span>
-    <span class="info-sep">　</span>
     <span class="info-item"><span class="info-label">主刀医生：</span><span class="info-value" style="min-width:60px;">${r.surgeon || '—'}</span></span>
     <span class="info-sep">　</span>
     <span class="info-item"><span class="info-label">麻醉医师：</span><span class="info-value" style="min-width:60px;">${r.anesthetist || '—'}</span></span>
+    <span class="info-sep">　</span>
+    <span class="info-item"><span class="info-label">麻醉方式：</span><span class="info-value" style="min-width:60px;">${r.anesthesiaType || '—'}</span></span>
     <span class="info-sep">　</span>
     <span class="info-item"><span class="info-label">手术间：</span><span class="info-value" style="min-width:40px;">${r.room || '—'}</span></span>
     <span class="info-sep">　</span>
@@ -610,7 +610,7 @@ export default function SurgeryRecordPage() {
 
   const handlePrint = (r: SurgeryRecord) => {
     const html = buildPrintHtml(r);
-    openPrintWindow(html, `手术记录 - ${r.patient || ''}`);
+    openPrintWindow(html, `手术记录_${r.patient || ''}`);
   };
 
   const handleExportImage = async () => {
@@ -1317,7 +1317,7 @@ export default function SurgeryRecordPage() {
                   hospitalBlockWidth={340}
                 />
 
-                {/* 信息表格 */}
+                {/* 信息表格 — 字段顺序与编辑表单保持一致 */}
                 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5, fontFamily: '"Songti SC", "SimSun", "宋体", serif', lineHeight: 1.6, color: '#000' }}>
                   <tbody>
                     <tr>
@@ -1329,7 +1329,7 @@ export default function SurgeryRecordPage() {
                       </td>
                     </tr>
                     <tr>
-                      <td style={viewLabelStyle}>患者姓名</td>
+                      <td style={viewLabelStyle}>患者</td>
                       <td style={viewValueStyle}>{viewItem.patient || '—'}</td>
                       <td style={viewLabelStyle}>手术科室</td>
                       <td style={viewValueStyle}>
@@ -1350,14 +1350,14 @@ export default function SurgeryRecordPage() {
                       </td>
                     </tr>
                     <tr>
-                      <td style={viewLabelStyle}>麻醉方式</td>
-                      <td style={viewValueStyle}>{viewItem.anesthesiaType || '—'}</td>
                       <td style={viewLabelStyle}>主刀医生</td>
                       <td style={viewValueStyle}>{viewItem.surgeon || '—'}</td>
-                    </tr>
-                    <tr>
                       <td style={viewLabelStyle}>麻醉医师</td>
                       <td style={viewValueStyle}>{viewItem.anesthetist || '—'}</td>
+                    </tr>
+                    <tr>
+                      <td style={viewLabelStyle}>麻醉方式</td>
+                      <td style={viewValueStyle}>{viewItem.anesthesiaType || '—'}</td>
                       <td style={viewLabelStyle}>手术间</td>
                       <td style={viewValueStyle}>{viewItem.room || '—'}</td>
                     </tr>
@@ -1411,7 +1411,7 @@ export default function SurgeryRecordPage() {
                 {/* 签名区：每列含签名行 + 日期行 */}
                 <div style={{ marginTop: 36, display: 'flex', justifyContent: 'space-between', gap: 10 }}>
                   {[
-                    { label: '术者签名', name: viewItem.surgeonSign, date: viewItem.date, role: 'doctor' },
+                    { label: '主刀医生签名', name: viewItem.surgeonSign, date: viewItem.date, role: 'doctor' },
                     { label: '麻醉医师签名', name: viewItem.anesthetistSign, date: viewItem.date, role: 'doctor' },
                     { label: '巡回护士签名', name: viewItem.scrubNurseSign, date: viewItem.date, role: 'nurse' },
                   ].map((item, idx) => {
@@ -1497,16 +1497,12 @@ export default function SurgeryRecordPage() {
           </div>
           <DialogFooter className="px-5 py-3 border-t border-slate-200 gap-2 flex-shrink-0">
             <Button variant="outline" onClick={() => setShowViewDialog(false)}>关闭</Button>
-            {viewItem?.status === 'completed' && (
-              <Button variant="outline" onClick={handleExportImage}>
-                <ImageIcon className="w-4 h-4 mr-1" /> 导出图片
-              </Button>
-            )}
-            {viewItem?.status === 'completed' && (
-              <Button onClick={() => viewItem && handlePrint(viewItem)}>
-                <Printer className="w-4 h-4 mr-1" /> 打印
-              </Button>
-            )}
+            <Button variant="outline" onClick={handleExportImage}>
+              <ImageIcon className="w-4 h-4 mr-1" /> 导出图片
+            </Button>
+            <Button onClick={() => viewItem && handlePrint(viewItem)}>
+              <Printer className="w-4 h-4 mr-1" /> 打印
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

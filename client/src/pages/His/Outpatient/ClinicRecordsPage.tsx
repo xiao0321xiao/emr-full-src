@@ -76,6 +76,7 @@ import {
   batchDeleteRecords as batchDeleteLocalClinicRecords,
 } from '@client/src/data/clinic';
 import getDepartmentDisplayName from '@client/src/utils/department-map';
+import { normalizeDiagnosisList } from '@client/src/utils/icd-diagnosis-map';
 import { getDrugDisplayName } from '@client/src/utils/drug-name-map';
 import {
   extractScaleKeysFromText,
@@ -122,6 +123,7 @@ import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLi
 
 import { EXTRA_DEPARTMENTS } from '@client/src/data/departments-extra';
 import { Image } from '@client/src/components/ui/image';
+import { showConfirm } from '@lark-apaas/client-toolkit';
 
 const PAGE_SIZE = 10;
 
@@ -304,9 +306,8 @@ const formatDate = (dateStr: string): string => {
 
 const getDiagnosisDisplay = (record: ClinicRecord): string => {
   if (!record.diagnoses || record.diagnoses.length === 0) return '-';
-    return record.diagnoses
-    .map((d) => getDiagnosisWithIcdDisplay(d))
-    .filter(Boolean)
+  return normalizeDiagnosisList(record.diagnoses)
+    .map((d) => d.name)
     .join('、');
 };
 
@@ -519,8 +520,8 @@ export default function ClinicRecordsPage() {
         if (kw) {
           const nameMatch = r.patientName?.toLowerCase().includes(kw);
           const noMatch = r.recordNo?.toLowerCase().includes(kw);
-          const diagMatch = (r.diagnoses || [])
-            .some((d) => getDiagnosisWithIcdDisplay(d).toLowerCase().includes(kw));
+          const diagMatch = normalizeDiagnosisList(r.diagnoses || [])
+            .some((d) => d.name.toLowerCase().includes(kw));
           if (!nameMatch && !noMatch && !diagMatch) return false;
         }
         if (department && department !== '全部科室') {
@@ -1623,9 +1624,7 @@ export default function ClinicRecordsPage() {
 
       if (email) {
         // 有邮箱：弹确认框后发送
-        const confirmed = window.confirm(
-          `将把《住院证》发送至 ${email}`,
-        );
+        const confirmed = await showConfirm(`将把《住院证》发送至 ${email}`);
         if (!confirmed) {
           setSendingCert(false);
           return;
@@ -1758,9 +1757,9 @@ export default function ClinicRecordsPage() {
 
   const renderDiagnosisList = () => {
     if (!detailRecord?.diagnoses?.length) return '-';
-    return detailRecord.diagnoses.map((d, i) => (
+    return normalizeDiagnosisList(detailRecord.diagnoses).map((d, i) => (
       <Badge key={i} variant="secondary" className="mr-1 mb-1">
-        {getDiagnosisWithIcdDisplay(d)}
+        {d.name}
       </Badge>
     ));
   };
@@ -3768,9 +3767,9 @@ export default function ClinicRecordsPage() {
                           const sw = doc.documentElement.scrollWidth;
                           const cw = iframeEl.clientWidth;
                           if (sw > cw) {
-                            console.warn(`[病历预览] 内容横向溢出：scrollWidth=${sw}, clientWidth=${cw}`);
+                            logger.warn(`[病历预览] 内容横向溢出：scrollWidth=${sw}, clientWidth=${cw}`);
                           } else {
-                            console.log(`[病历预览] 宽度自检通过：scrollWidth=${sw}, clientWidth=${cw}`);
+                            logger.info(`[病历预览] 宽度自检通过：scrollWidth=${sw}, clientWidth=${cw}`);
                           }
                         }
                       } catch {
