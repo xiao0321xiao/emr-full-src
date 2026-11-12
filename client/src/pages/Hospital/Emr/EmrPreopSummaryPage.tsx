@@ -26,7 +26,7 @@ import { type Patient } from '@client/src/data/patients';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { useEmrPatientSafe } from './EmrPatientContext';
-import { EmrSignatureBlock, formatDateTime } from './components/EmrDocumentHeader';
+import { EmrSignatureBlock, formatDateTime, getNowDateTimeString } from './components/EmrDocumentHeader';
 import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
 
 
