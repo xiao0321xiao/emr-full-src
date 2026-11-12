@@ -260,12 +260,12 @@ body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8
 .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 10px 0 24px 0; letter-spacing: 0.15em; }
 .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
 .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; }
-.print-signature-block { margin-top: 40px; padding-top: 16px; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
-.print-signature-row { display: flex; align-items: flex-end; gap: 10px; }
-.print-signature-label { font-size: 14px; color: #475569; white-space: nowrap; }
-.print-signature-img { min-width: 120px; border-bottom: none; padding-bottom: 4px; height: 44px; display: flex; justify-content: flex-end; align-items: flex-end; overflow: hidden; }
-.print-signature-img img { width: 100%; height: 100%; object-fit: contain; }
-.print-signature-value { min-width: 120px; border-bottom: none; padding-bottom: 4px; font-size: 14px; text-align: right; }
+.print-sign-block { width: 62%; margin-left: auto; margin-top: 18px; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #000; }
+.print-sign-row { display: flex; align-items: flex-end; }
+.print-sign-label { width: 96px; flex: none; text-align: right; padding-right: 4px; white-space: nowrap; }
+.print-sign-value { flex: 1; border-bottom: 1px solid #000; padding: 0 4px 3px 4px; text-align: left; line-height: 22px; min-height: 24px; white-space: nowrap; }
+.print-sign-value img { height: 38px; width: auto; object-fit: contain; vertical-align: bottom; display: inline-block; }
+.print-sign-row + .print-sign-row { margin-top: 10px; }
 * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 img { max-width: 100%; }
 </style></head><body>
@@ -287,14 +287,14 @@ img { max-width: 100%; }
   <div class="print-body">
     <pre class="print-pre">${contentHtml}</pre>
   </div>
-  <div class="print-signature-block">
-    <div class="print-signature-row">
-      <span class="print-signature-label">麻醉医师：</span>
-      <span class="print-signature-img">${signImg ? `<img src="${signImg}" alt="麻醉医师签名" />` : ''}</span>
+  <div class="print-sign-block">
+    <div class="print-sign-row">
+      <span class="print-sign-label">麻醉医师：</span>
+      <div class="print-sign-value">${signingDoctor || ''}${signImg ? `<img src="${signImg}" alt="麻醉医师签名" />` : ''}</div>
     </div>
-    <div class="print-signature-row">
-      <span class="print-signature-label">日期：</span>
-      <span class="print-signature-value">${dateStr}</span>
+    <div class="print-sign-row">
+      <span class="print-sign-label">日　　　期：</span>
+      <div class="print-sign-value">${dateStr}</div>
     </div>
   </div>
 </div>
@@ -571,22 +571,23 @@ img { max-width: 100%; }
           <div className="print-body">
             <pre className="print-pre">{content}</pre>
           </div>
-          <div className="print-signature-block">
-            <div className="print-signature-row">
-              <div className="print-signature-label">麻醉医师：</div>
-              <div className="print-signature-img">
-               {signingDoctor && (
-                 <Image
-                   src={getSignatureByName(signingDoctor, 'anesthesia')}
-                   alt="麻醉医师签名"
-                   style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent' }}
-                 />
-               )}
+          <div className="print-sign-block">
+            <div className="print-sign-row">
+              <span className="print-sign-label">麻醉医师：</span>
+              <div className="print-sign-value">
+                {signingDoctor}
+                {signingDoctor && (
+                  <Image
+                    src={getSignatureByName(signingDoctor, 'anesthesia')}
+                    alt="麻醉医师签名"
+                    style={{ height: '38px', width: 'auto', objectFit: 'contain', verticalAlign: 'bottom', display: 'inline-block', backgroundColor: 'transparent' }}
+                  />
+                )}
               </div>
             </div>
-            <div className="print-signature-row">
-              <div className="print-signature-label">日期：</div>
-              <div className="print-signature-value">{printDate}</div>
+            <div className="print-sign-row">
+              <span className="print-sign-label">日　　　期：</span>
+              <div className="print-sign-value">{printDate}</div>
             </div>
           </div>
         </div>
@@ -676,40 +677,47 @@ img { max-width: 100%; }
             color: #1a202c !important;
             margin: 0 !important;
           }
-          .print-signature-block {
-            margin-top: 40px !important;
-            padding-top: 16px !important;
-            display: flex !important;
-            justify-content: flex-end !important;
-            gap: 40px !important;
+          .print-sign-block {
+            width: 62% !important;
+            margin-left: auto !important;
+            margin-top: 18px !important;
+            font-family: "SimSun", "宋体", serif !important;
+            font-size: 14px !important;
+            color: #000 !important;
           }
-          .print-signature-row {
+          .print-sign-row {
             display: flex !important;
             align-items: flex-end !important;
-            gap: 8px !important;
-            margin-bottom: 8px !important;
           }
-          .print-signature-label {
-            font-size: 14px !important;
-            color: #475569 !important;
-            white-space: nowrap !important;
-          }
-          .print-signature-img {
-            min-width: 100px !important;
-            border-bottom: none !important;
-            padding-bottom: 4px !important;
-            display: flex !important;
-            justify-content: flex-end !important;
-            height: 44px !important;
-            align-items: flex-end !important;
-            overflow: hidden !important;
-          }
-          .print-signature-value {
-            min-width: 120px !important;
-            border-bottom: none !important;
-            padding-bottom: 4px !important;
-            font-size: 14px !important;
+          .print-sign-label {
+            width: 96px !important;
+            flex: none !important;
             text-align: right !important;
+            padding-right: 4px !important;
+            white-space: nowrap !important;
+            font-size: 14px !important;
+            color: #000 !important;
+          }
+          .print-sign-value {
+            flex: 1 !important;
+            border-bottom: 1px solid #000 !important;
+            padding: 0 4px 3px 4px !important;
+            text-align: left !important;
+            line-height: 22px !important;
+            min-height: 24px !important;
+            white-space: nowrap !important;
+            font-size: 14px !important;
+            color: #000 !important;
+          }
+          .print-sign-value img {
+            height: 38px !important;
+            width: auto !important;
+            object-fit: contain !important;
+            vertical-align: bottom !important;
+            display: inline-block !important;
+          }
+          .print-sign-row + .print-sign-row {
+            margin-top: 10px !important;
           }
           body {
             overflow: visible !important;
