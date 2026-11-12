@@ -177,6 +177,13 @@ export default function SurgeryRequestPage() {
     surgeonTitle: '主治医师',
     assistantName: '',
     assistantTitle: '',
+    secondAssistantName: '',
+    anesthesiologistName: '',
+    scrubNurse: '',
+    circulatingNurse: '',
+    operatingRoom: '',
+    scheduledDate: '',
+    estimatedDuration: '',
     surgerySite: '',
     surgeryPosition: '',
     incisionType: '',
@@ -187,6 +194,20 @@ export default function SurgeryRequestPage() {
     isDaySurgery: '否',
     patientCondition: '',
     surgeryPurpose: '',
+    medicalRecordNo: '',
+    allergies: '',
+    pastHistory: '',
+    comorbidities: '',
+    surgeryCode: '',
+    implants: '',
+    preoperativeMeds: '',
+    preoperativePrep: '',
+    anesthesiaRequirements: '',
+    intraoperativeRequirements: '',
+    postoperativeNotes: '',
+    specialNotes: '',
+    deptApprovalOpinion: '',
+    anesthesiaOpinion: '',
   });
 
   // 患者选中 ID（用于 PatientSelect 回显）
@@ -509,7 +530,7 @@ export default function SurgeryRequestPage() {
       patientGender: genderCode as 'male' | 'female' | 'other',
       patientAge: String(patient.age || ''),
       department: patient.department || '',
-      surgeryDepartment: '',
+      surgeryDepartment: patient.department || '',
       ward: '',
       bedNo: patient.bedNo || '',
       inpatientNo: patient.inpatientNo || '',
@@ -518,7 +539,7 @@ export default function SurgeryRequestPage() {
       diagnosisItems: diagItems,
     }));
     setSelectedDeptId(matchedDept?.id || '');
-    setSelectedSurgeryDeptId('');
+    setSelectedSurgeryDeptId(matchedDept?.id || '');
     setSelectedDiagnosisIds(diagIds);
     setSelectedDiagnosisItems(diagItems);
     setSelectedBedId('');
@@ -609,6 +630,13 @@ export default function SurgeryRequestPage() {
       surgeonTitle: '主治医师',
       assistantName: '',
       assistantTitle: '',
+      secondAssistantName: '',
+      anesthesiologistName: '',
+      scrubNurse: '',
+      circulatingNurse: '',
+      operatingRoom: '',
+      scheduledDate: '',
+      estimatedDuration: '',
       surgerySite: '',
       surgeryPosition: '',
       incisionType: '',
@@ -619,6 +647,20 @@ export default function SurgeryRequestPage() {
       isDaySurgery: '否',
       patientCondition: '',
       surgeryPurpose: '',
+      medicalRecordNo: '',
+      allergies: '',
+      pastHistory: '',
+      comorbidities: '',
+      surgeryCode: '',
+      implants: '',
+      preoperativeMeds: '',
+      preoperativePrep: '',
+      anesthesiaRequirements: '',
+      intraoperativeRequirements: '',
+      postoperativeNotes: '',
+      specialNotes: '',
+      deptApprovalOpinion: '',
+      anesthesiaOpinion: '',
     });
     setSelectedPatientId('');
     setSelectedSurgeryId('');
@@ -729,7 +771,7 @@ export default function SurgeryRequestPage() {
       patientGender: record.patientGender || 'male',
       patientAge: record.patientAge || '',
       department: matchedDept?.name || record.department || '',
-      surgeryDepartment: record.surgeryDepartment || '',
+      surgeryDepartment: record.surgeryDepartment || record.department || '',
       ward: record.ward || '',
       bedNo: record.bedNo || '',
       inpatientNo: record.inpatientId || '',
@@ -745,6 +787,13 @@ export default function SurgeryRequestPage() {
       surgeonTitle: '',
       assistantName: record.assistantName || '',
       assistantTitle: '',
+      secondAssistantName: record.secondAssistantName || '',
+      anesthesiologistName: record.anesthesiologistName || '',
+      scrubNurse: record.scrubNurse || '',
+      circulatingNurse: record.circulatingNurse || '',
+      operatingRoom: record.operatingRoom || '',
+      scheduledDate: record.scheduledDate || '',
+      estimatedDuration: record.estimatedDuration || '',
       surgerySite: record.surgerySite || '',
       surgeryPosition: record.surgeryPosition || '',
       incisionType: record.incisionType || '',
@@ -755,6 +804,20 @@ export default function SurgeryRequestPage() {
       isDaySurgery: record.isDaySurgery || '否',
       patientCondition: record.patientCondition || '',
       surgeryPurpose: record.surgeryPurpose || '',
+      medicalRecordNo: record.medicalRecordNo || '',
+      allergies: record.allergies || '',
+      pastHistory: record.pastHistory || '',
+      comorbidities: record.comorbidities || '',
+      surgeryCode: record.surgeryCode || '',
+      implants: record.implants || '',
+      preoperativeMeds: record.preoperativeMeds || '',
+      preoperativePrep: record.preoperativePrep || '',
+      anesthesiaRequirements: record.anesthesiaRequirements || '',
+      intraoperativeRequirements: record.intraoperativeRequirements || '',
+      postoperativeNotes: record.postoperativeNotes || '',
+      specialNotes: record.specialNotes || '',
+      deptApprovalOpinion: record.deptApprovalOpinion || '',
+      anesthesiaOpinion: record.anesthesiaOpinion || '',
     });
 
     // 手术行：从已保存的手术名初始化
@@ -790,7 +853,7 @@ export default function SurgeryRequestPage() {
     setSelectedDiagnosisItems(diagItems);
     setSelectedBedId(matchedBedId);
     setSelectedDeptId(matchedDept?.id || '');
-    setSelectedSurgeryDeptId(matchedSurgeryDept?.id || '');
+    setSelectedSurgeryDeptId(matchedSurgeryDept?.id || matchedDept?.id || '');
     setEditOpen(true);
   };
 
@@ -824,6 +887,13 @@ export default function SurgeryRequestPage() {
         indication: form.indication,
         surgeonName: form.surgeonName,
         assistantName: form.assistantName,
+        secondAssistantName: form.secondAssistantName,
+        anesthesiologistName: form.anesthesiologistName,
+        scrubNurse: form.scrubNurse,
+        circulatingNurse: form.circulatingNurse,
+        operatingRoom: form.operatingRoom,
+        scheduledDate: form.scheduledDate,
+        estimatedDuration: form.estimatedDuration,
         surgerySite: form.surgerySite,
         surgeryPosition: form.surgeryPosition,
         incisionType: form.incisionType,
@@ -834,6 +904,20 @@ export default function SurgeryRequestPage() {
         isDaySurgery: form.isDaySurgery,
         patientCondition: form.patientCondition,
         surgeryPurpose: form.surgeryPurpose,
+        medicalRecordNo: form.medicalRecordNo,
+        allergies: form.allergies,
+        pastHistory: form.pastHistory,
+        comorbidities: form.comorbidities,
+        surgeryCode: form.surgeryCode,
+        implants: form.implants,
+        preoperativeMeds: form.preoperativeMeds,
+        preoperativePrep: form.preoperativePrep,
+        anesthesiaRequirements: form.anesthesiaRequirements,
+        intraoperativeRequirements: form.intraoperativeRequirements,
+        postoperativeNotes: form.postoperativeNotes,
+        specialNotes: form.specialNotes,
+        deptApprovalOpinion: form.deptApprovalOpinion,
+        anesthesiaOpinion: form.anesthesiaOpinion,
       });
     },
     retry: false,
@@ -1174,7 +1258,7 @@ export default function SurgeryRequestPage() {
     if (!selectedRecord) return;
     const patientName = selectedRecord.patientName || '患者';
     const defaultSubject = `【奶龙国第一人民医院】手术申请单 - ${patientName}`;
-    const defaultBody = `您好，${patientName}：\n\n您的手术申请单已提交，现将申请单信息告知如下：\n\n患者姓名：${patientName}\n手术名称：${selectedRecord.surgeryName || ''}\n申请科室：${selectedRecord.department || ''}\n主刀医生：${selectedRecord.surgeonName || ''}\n申请时间：${selectedRecord.createdAt || ''}\n\n如有疑问，请联系您的主治医生。\n\n奶龙国第一人民医院`;
+    const defaultBody = `您好，${patientName}：\n\n您的手术申请单已提交，现将申请单信息告知如下：\n\n患者姓名：${patientName}\n手术名称：${selectedRecord.surgeryName || ''}\n申请科室：${selectedRecord.department || ''}\n手术科室：${selectedRecord.surgeryDepartment || selectedRecord.department || ''}\n主刀医生：${selectedRecord.surgeonName || ''}\n申请时间：${selectedRecord.createdAt || ''}\n\n如有疑问，请联系您的主治医生。\n\n奶龙国第一人民医院`;
     setEmailForm({
       recipientEmail: '',
       subject: defaultSubject,
@@ -1390,6 +1474,7 @@ export default function SurgeryRequestPage() {
                 <TableHead>申请单号</TableHead>
                 <TableHead>患者</TableHead>
                 <TableHead>手术名称</TableHead>
+                <TableHead>手术科室</TableHead>
                 <TableHead>级别</TableHead>
                 <TableHead>类型</TableHead>
                 <TableHead>状态</TableHead>
@@ -1401,7 +1486,7 @@ export default function SurgeryRequestPage() {
             <TableBody>
               {isLoading && (
                 <TableRow>
-                  <TableCell colSpan={9} className="text-center py-8 text-slate-400 text-sm">
+                  <TableCell colSpan={10} className="text-center py-8 text-slate-400 text-sm">
                     <div className="flex items-center justify-center gap-2">
                       <Spinner className="w-4 h-4" />
                       加载中...
@@ -1411,7 +1496,7 @@ export default function SurgeryRequestPage() {
               )}
               {!isLoading && filteredItems.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={9} className="text-center py-8 text-slate-400 text-sm">
+                  <TableCell colSpan={10} className="text-center py-8 text-slate-400 text-sm">
                     暂无数据
                   </TableCell>
                 </TableRow>
@@ -1425,6 +1510,7 @@ export default function SurgeryRequestPage() {
                     {item.patientName}
                   </TableCell>
                   <TableCell className="text-sm text-slate-700">{item.surgeryName}</TableCell>
+                  <TableCell className="text-sm text-slate-600">{item.surgeryDepartment || '-'}</TableCell>
                   <TableCell className="text-sm text-slate-600">
                     {SURGERY_LEVELS.find((l) => l.value === item.surgeryLevel)?.label}
                   </TableCell>
@@ -1796,7 +1882,6 @@ export default function SurgeryRequestPage() {
                     value={form.surgeonName}
                     onChange={(d) => setForm({ ...form, surgeonName: d.name, surgeonTitle: d.title })}
                     placeholder="请选择术者"
-                    preferredDept={form.department || undefined}
                   />
                   {form.surgeonTitle && (
                     <div className="text-xs text-slate-400 mt-1">职称：{form.surgeonTitle}</div>
@@ -1808,7 +1893,6 @@ export default function SurgeryRequestPage() {
                     value={form.assistantName}
                     onChange={(d) => setForm({ ...form, assistantName: d.name, assistantTitle: d.title })}
                     placeholder="请选择助手"
-                    preferredDept={form.department || undefined}
                   />
                   {form.assistantTitle && (
                     <div className="text-xs text-slate-400 mt-1">职称：{form.assistantTitle}</div>
@@ -1971,6 +2055,149 @@ export default function SurgeryRequestPage() {
                 />
               </div>
               <div className="col-span-2 mt-3">
+                <Label className="text-sm text-slate-600 mb-1 block">既往史</Label>
+                <Textarea
+                  value={form.pastHistory}
+                  onChange={(e) => setForm({ ...form, pastHistory: e.target.value })}
+                  rows={2}
+                  placeholder="请描述既往病史"
+                />
+              </div>
+              <div className="col-span-2 mt-3">
+                <Label className="text-sm text-slate-600 mb-1 block">合并症</Label>
+                <Textarea
+                  value={form.comorbidities}
+                  onChange={(e) => setForm({ ...form, comorbidities: e.target.value })}
+                  rows={2}
+                  placeholder="请描述合并症"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3 mt-3">
+                <div>
+                  <Label className="text-sm text-slate-600 mb-1 block">手术编码</Label>
+                  <Input
+                    value={form.surgeryCode}
+                    onChange={(e) => setForm({ ...form, surgeryCode: e.target.value })}
+                    className="h-9"
+                    placeholder="请输入手术编码"
+                  />
+                </div>
+                <div>
+                  <Label className="text-sm text-slate-600 mb-1 block">手术间</Label>
+                  <SearchableSelect
+                    items={OPERATING_ROOMS.map((r) => ({ value: r, label: r }))}
+                    value={form.operatingRoom}
+                    onChange={(v) => setForm({ ...form, operatingRoom: (v as { value: string; label: string }).value })}
+                    searchKeys={['label']}
+                    labelKey="label"
+                    valueKey="value"
+                    placeholder="请选择或输入手术间"
+                    allowCreate
+                    onCreate={(kw) => setForm({ ...form, operatingRoom: kw })}
+                  />
+                </div>
+                <div>
+                  <Label className="text-sm text-slate-600 mb-1 block">手术日期</Label>
+                  <Input
+                    type="date"
+                    value={form.scheduledDate ? form.scheduledDate.slice(0, 10) : ''}
+                    onChange={(e) => setForm({ ...form, scheduledDate: e.target.value })}
+                    className="h-9"
+                  />
+                </div>
+                <div>
+                  <Label className="text-sm text-slate-600 mb-1 block">预计时长（分钟）</Label>
+                  <Input
+                    type="number"
+                    value={form.estimatedDuration}
+                    onChange={(e) => setForm({ ...form, estimatedDuration: e.target.value })}
+                    className="h-9"
+                    placeholder="请输入预计时长"
+                  />
+                </div>
+              </div>
+              <div className="col-span-2 mt-3">
+                <Label className="text-sm text-slate-600 mb-1 block">植入物/器材</Label>
+                <Textarea
+                  value={form.implants}
+                  onChange={(e) => setForm({ ...form, implants: e.target.value })}
+                  rows={2}
+                  placeholder="请描述植入物或器材"
+                />
+              </div>
+              <div className="col-span-2 mt-3">
+                <Label className="text-sm text-slate-600 mb-1 block">术前用药</Label>
+                <Textarea
+                  value={form.preoperativeMeds}
+                  onChange={(e) => setForm({ ...form, preoperativeMeds: e.target.value })}
+                  rows={2}
+                  placeholder="请描述术前用药"
+                />
+              </div>
+              <div className="col-span-2 mt-3">
+                <Label className="text-sm text-slate-600 mb-1 block">术前准备</Label>
+                <Textarea
+                  value={form.preoperativePrep}
+                  onChange={(e) => setForm({ ...form, preoperativePrep: e.target.value })}
+                  rows={2}
+                  placeholder="请描述术前准备"
+                />
+              </div>
+              <div className="col-span-2 mt-3">
+                <Label className="text-sm text-slate-600 mb-1 block">麻醉要求</Label>
+                <Textarea
+                  value={form.anesthesiaRequirements}
+                  onChange={(e) => setForm({ ...form, anesthesiaRequirements: e.target.value })}
+                  rows={2}
+                  placeholder="请描述麻醉要求"
+                />
+              </div>
+              <div className="col-span-2 mt-3">
+                <Label className="text-sm text-slate-600 mb-1 block">术中特殊要求</Label>
+                <Textarea
+                  value={form.intraoperativeRequirements}
+                  onChange={(e) => setForm({ ...form, intraoperativeRequirements: e.target.value })}
+                  rows={2}
+                  placeholder="请描述术中特殊要求"
+                />
+              </div>
+              <div className="col-span-2 mt-3">
+                <Label className="text-sm text-slate-600 mb-1 block">术后注意事项</Label>
+                <Textarea
+                  value={form.postoperativeNotes}
+                  onChange={(e) => setForm({ ...form, postoperativeNotes: e.target.value })}
+                  rows={2}
+                  placeholder="请描述术后注意事项"
+                />
+              </div>
+              <div className="col-span-2 mt-3">
+                <Label className="text-sm text-slate-600 mb-1 block">特殊注意</Label>
+                <Textarea
+                  value={form.specialNotes}
+                  onChange={(e) => setForm({ ...form, specialNotes: e.target.value })}
+                  rows={2}
+                  placeholder="请描述特殊注意事项"
+                />
+              </div>
+              <div className="col-span-2 mt-3">
+                <Label className="text-sm text-slate-600 mb-1 block">科主任意见</Label>
+                <Textarea
+                  value={form.deptApprovalOpinion}
+                  onChange={(e) => setForm({ ...form, deptApprovalOpinion: e.target.value })}
+                  rows={2}
+                  placeholder="请输入科主任意见"
+                />
+              </div>
+              <div className="col-span-2 mt-3">
+                <Label className="text-sm text-slate-600 mb-1 block">麻醉科意见</Label>
+                <Textarea
+                  value={form.anesthesiaOpinion}
+                  onChange={(e) => setForm({ ...form, anesthesiaOpinion: e.target.value })}
+                  rows={2}
+                  placeholder="请输入麻醉科意见"
+                />
+              </div>
+              <div className="col-span-2 mt-3">
                 <Label className="text-sm text-slate-600 mb-1 block">手术目的</Label>
                 <Textarea
                   value={form.surgeryPurpose}
@@ -2045,6 +2272,33 @@ export default function SurgeryRequestPage() {
                   value={form.inpatientNo}
                   onChange={(e) => setForm({ ...form, inpatientNo: e.target.value })}
                   className="h-9"
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-3 gap-3">
+              <div>
+                <Label className="text-sm text-slate-600 mb-1 block">门诊号</Label>
+                <Input
+                  value={form.outpatientNo}
+                  onChange={(e) => setForm({ ...form, outpatientNo: e.target.value })}
+                  className="h-9"
+                />
+              </div>
+              <div>
+                <Label className="text-sm text-slate-600 mb-1 block">病历号</Label>
+                <Input
+                  value={form.medicalRecordNo}
+                  onChange={(e) => setForm({ ...form, medicalRecordNo: e.target.value })}
+                  className="h-9"
+                />
+              </div>
+              <div>
+                <Label className="text-sm text-slate-600 mb-1 block">过敏史</Label>
+                <Input
+                  value={form.allergies}
+                  onChange={(e) => setForm({ ...form, allergies: e.target.value })}
+                  className="h-9"
+                  placeholder="如青霉素过敏等"
                 />
               </div>
             </div>
@@ -2225,7 +2479,6 @@ export default function SurgeryRequestPage() {
                       setForm({ ...form, surgeonName: d.name, surgeonTitle: d.title })
                     }
                     placeholder="请选择术者"
-                    preferredDept={form.department || undefined}
                   />
                 </div>
                 <div>
@@ -2236,7 +2489,44 @@ export default function SurgeryRequestPage() {
                       setForm({ ...form, assistantName: d.name, assistantTitle: d.title })
                     }
                     placeholder="请选择助手"
-                    preferredDept={form.department || undefined}
+                  />
+                </div>
+                <div>
+                  <Label className="text-sm text-slate-600 mb-1 block">第二助手</Label>
+                  <DoctorSelect
+                    value={form.secondAssistantName || ''}
+                    onChange={(d) =>
+                      setForm({ ...form, secondAssistantName: d.name })
+                    }
+                    placeholder="请选择第二助手"
+                  />
+                </div>
+                <div>
+                  <Label className="text-sm text-slate-600 mb-1 block">麻醉医师</Label>
+                  <AnesthesiologistSelect
+                    value={form.anesthesiologistName || ''}
+                    onChange={(d) => setForm({ ...form, anesthesiologistName: d.name })}
+                    placeholder="请选择麻醉医师"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3 mb-3">
+                <div>
+                  <Label className="text-sm text-slate-600 mb-1 block">洗手护士</Label>
+                  <Input
+                    value={form.scrubNurse}
+                    onChange={(e) => setForm({ ...form, scrubNurse: e.target.value })}
+                    className="h-9"
+                    placeholder="请输入洗手护士姓名"
+                  />
+                </div>
+                <div>
+                  <Label className="text-sm text-slate-600 mb-1 block">巡回护士</Label>
+                  <Input
+                    value={form.circulatingNurse}
+                    onChange={(e) => setForm({ ...form, circulatingNurse: e.target.value })}
+                    className="h-9"
+                    placeholder="请输入巡回护士姓名"
                   />
                 </div>
               </div>
@@ -2396,6 +2686,149 @@ export default function SurgeryRequestPage() {
                 />
               </div>
               <div className="col-span-2 mt-3">
+                <Label className="text-sm text-slate-600 mb-1 block">既往史</Label>
+                <Textarea
+                  value={form.pastHistory}
+                  onChange={(e) => setForm({ ...form, pastHistory: e.target.value })}
+                  rows={2}
+                  placeholder="请描述既往病史"
+                />
+              </div>
+              <div className="col-span-2 mt-3">
+                <Label className="text-sm text-slate-600 mb-1 block">合并症</Label>
+                <Textarea
+                  value={form.comorbidities}
+                  onChange={(e) => setForm({ ...form, comorbidities: e.target.value })}
+                  rows={2}
+                  placeholder="请描述合并症"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3 mt-3">
+                <div>
+                  <Label className="text-sm text-slate-600 mb-1 block">手术编码</Label>
+                  <Input
+                    value={form.surgeryCode}
+                    onChange={(e) => setForm({ ...form, surgeryCode: e.target.value })}
+                    className="h-9"
+                    placeholder="请输入手术编码"
+                  />
+                </div>
+                <div>
+                  <Label className="text-sm text-slate-600 mb-1 block">手术间</Label>
+                  <SearchableSelect
+                    items={OPERATING_ROOMS.map((r) => ({ value: r, label: r }))}
+                    value={form.operatingRoom}
+                    onChange={(v) => setForm({ ...form, operatingRoom: (v as { value: string; label: string }).value })}
+                    searchKeys={['label']}
+                    labelKey="label"
+                    valueKey="value"
+                    placeholder="请选择或输入手术间"
+                    allowCreate
+                    onCreate={(kw) => setForm({ ...form, operatingRoom: kw })}
+                  />
+                </div>
+                <div>
+                  <Label className="text-sm text-slate-600 mb-1 block">手术日期</Label>
+                  <Input
+                    type="date"
+                    value={form.scheduledDate ? form.scheduledDate.slice(0, 10) : ''}
+                    onChange={(e) => setForm({ ...form, scheduledDate: e.target.value })}
+                    className="h-9"
+                  />
+                </div>
+                <div>
+                  <Label className="text-sm text-slate-600 mb-1 block">预计时长（分钟）</Label>
+                  <Input
+                    type="number"
+                    value={form.estimatedDuration}
+                    onChange={(e) => setForm({ ...form, estimatedDuration: e.target.value })}
+                    className="h-9"
+                    placeholder="请输入预计时长"
+                  />
+                </div>
+              </div>
+              <div className="col-span-2 mt-3">
+                <Label className="text-sm text-slate-600 mb-1 block">植入物/器材</Label>
+                <Textarea
+                  value={form.implants}
+                  onChange={(e) => setForm({ ...form, implants: e.target.value })}
+                  rows={2}
+                  placeholder="请描述植入物或器材"
+                />
+              </div>
+              <div className="col-span-2 mt-3">
+                <Label className="text-sm text-slate-600 mb-1 block">术前用药</Label>
+                <Textarea
+                  value={form.preoperativeMeds}
+                  onChange={(e) => setForm({ ...form, preoperativeMeds: e.target.value })}
+                  rows={2}
+                  placeholder="请描述术前用药"
+                />
+              </div>
+              <div className="col-span-2 mt-3">
+                <Label className="text-sm text-slate-600 mb-1 block">术前准备</Label>
+                <Textarea
+                  value={form.preoperativePrep}
+                  onChange={(e) => setForm({ ...form, preoperativePrep: e.target.value })}
+                  rows={2}
+                  placeholder="请描述术前准备"
+                />
+              </div>
+              <div className="col-span-2 mt-3">
+                <Label className="text-sm text-slate-600 mb-1 block">麻醉要求</Label>
+                <Textarea
+                  value={form.anesthesiaRequirements}
+                  onChange={(e) => setForm({ ...form, anesthesiaRequirements: e.target.value })}
+                  rows={2}
+                  placeholder="请描述麻醉要求"
+                />
+              </div>
+              <div className="col-span-2 mt-3">
+                <Label className="text-sm text-slate-600 mb-1 block">术中特殊要求</Label>
+                <Textarea
+                  value={form.intraoperativeRequirements}
+                  onChange={(e) => setForm({ ...form, intraoperativeRequirements: e.target.value })}
+                  rows={2}
+                  placeholder="请描述术中特殊要求"
+                />
+              </div>
+              <div className="col-span-2 mt-3">
+                <Label className="text-sm text-slate-600 mb-1 block">术后注意事项</Label>
+                <Textarea
+                  value={form.postoperativeNotes}
+                  onChange={(e) => setForm({ ...form, postoperativeNotes: e.target.value })}
+                  rows={2}
+                  placeholder="请描述术后注意事项"
+                />
+              </div>
+              <div className="col-span-2 mt-3">
+                <Label className="text-sm text-slate-600 mb-1 block">特殊注意</Label>
+                <Textarea
+                  value={form.specialNotes}
+                  onChange={(e) => setForm({ ...form, specialNotes: e.target.value })}
+                  rows={2}
+                  placeholder="请描述特殊注意事项"
+                />
+              </div>
+              <div className="col-span-2 mt-3">
+                <Label className="text-sm text-slate-600 mb-1 block">科主任意见</Label>
+                <Textarea
+                  value={form.deptApprovalOpinion}
+                  onChange={(e) => setForm({ ...form, deptApprovalOpinion: e.target.value })}
+                  rows={2}
+                  placeholder="请输入科主任意见"
+                />
+              </div>
+              <div className="col-span-2 mt-3">
+                <Label className="text-sm text-slate-600 mb-1 block">麻醉科意见</Label>
+                <Textarea
+                  value={form.anesthesiaOpinion}
+                  onChange={(e) => setForm({ ...form, anesthesiaOpinion: e.target.value })}
+                  rows={2}
+                  placeholder="请输入麻醉科意见"
+                />
+              </div>
+              <div className="col-span-2 mt-3">
                 <Label className="text-sm text-slate-600 mb-1 block">手术目的</Label>
                 <Textarea
                   value={form.surgeryPurpose}
@@ -2464,7 +2897,7 @@ export default function SurgeryRequestPage() {
               gender: selectedRecord.patientGender === 'male' ? '男' : selectedRecord.patientGender === 'female' ? '女' : '',
               age: selectedRecord.patientAge || '',
               dept: selectedRecord.department || '',
-              surgeryDept: selectedRecord.surgeryDepartment || '',
+              surgeryDept: selectedRecord.surgeryDepartment || selectedRecord.department || '',
               bedNo: selectedRecord.bedNo || '',
               patientNo: selectedRecord.inpatientId || '',
               surgeries: [selectedRecord.surgeryName || ''],
@@ -2479,8 +2912,24 @@ export default function SurgeryRequestPage() {
               date: selectedRecord.scheduledDate || '',
               doctor: selectedRecord.surgeonName || '',
               firstAssistant: selectedRecord.assistantName || '',
+              secondAssistant: selectedRecord.secondAssistantName || '',
               anesthesiologist: selectedRecord.anesthesiologistName || '',
+              scrubNurse: selectedRecord.scrubNurse || '',
+              circulatingNurse: selectedRecord.circulatingNurse || '',
               operatingRoom: selectedRecord.operatingRoom || '',
+              estimatedDuration: selectedRecord.estimatedDuration || '',
+              pastMedicalHistory: selectedRecord.pastHistory || '',
+              comorbidities: selectedRecord.comorbidities || '',
+              surgeryCode: selectedRecord.surgeryCode || '',
+              implants: selectedRecord.implants || '',
+              preoperativeMeds: selectedRecord.preoperativeMeds || '',
+              preoperativePrep: selectedRecord.preoperativePrep || '',
+              anesthesiaRequirements: selectedRecord.anesthesiaRequirements || '',
+              intraoperativeRequirements: selectedRecord.intraoperativeRequirements || '',
+              postoperativeNotes: selectedRecord.postoperativeNotes || '',
+              specialNotes: selectedRecord.specialNotes || '',
+              directorOpinion: selectedRecord.deptApprovalOpinion || '',
+              anesthesiaOpinion: selectedRecord.anesthesiaOpinion || '',
               urgency: SURGERY_TYPES.find((t) => t.value === selectedRecord.surgeryType)?.label || '择期',
               anesthesiaType: selectedRecord.anesthesiaType || '',
               diagnosis: selectedRecord.diagnosis

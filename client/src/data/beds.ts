@@ -15,6 +15,8 @@ export interface BedItem {
   bedType: BedType;      // 床位类型
   status: BedStatus;     // 床位状态
   price: number;         // 床位日费（元）
+  patientName?: string;  // 占用患者姓名（occupied 状态）
+  reservedAt?: string;   // 预约时间（reserved 状态）
 }
 
 // 住院科室 → 该病区数量映射

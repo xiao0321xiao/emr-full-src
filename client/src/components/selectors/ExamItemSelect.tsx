@@ -442,26 +442,7 @@ export function ExamItemSelect({
   };
 
   // 弹窗列表滚动边界处理：滚到顶/底时阻止滚动穿透到外层页面
-  useEffect(() => {
-    if (!modalOpen) return;
-    const el = modalListRef.current;
-    if (!el) return;
-    const handleWheel = (e: WheelEvent) => {
-      const { scrollTop, scrollHeight, clientHeight } = el;
-      const goingDown = e.deltaY > 0;
-      const goingUp = e.deltaY < 0;
-      const atBottom = scrollTop + clientHeight >= scrollHeight - 1;
-      const atTop = scrollTop <= 0;
-      if ((goingDown && atBottom) || (goingUp && atTop)) {
-        e.preventDefault();
-        e.stopPropagation();
-      }
-    };
-    el.addEventListener('wheel', handleWheel, { passive: false });
-    return () => {
-      el.removeEventListener('wheel', handleWheel);
-    };
-  }, [modalOpen, modalFilteredItems.length]);
+
 
   const toggleModalItem = (item: ExamItem) => {
     setModalSelected((prev) => {
@@ -610,7 +591,8 @@ export function ExamItemSelect({
             {/* 项目列表 - 多选勾选 */}
             <div
               ref={modalListRef}
-              className="max-h-[40vh] overflow-y-auto border border-slate-200 rounded-md"
+              className="max-h-[40vh] overflow-y-auto overflow-x-hidden border border-slate-200 rounded-md overscroll-contain"
+              style={{ WebkitOverflowScrolling: 'touch' }}
             >
               {modalFilteredItems.length === 0 ? (
                 <div className="text-center py-8 text-slate-400 text-sm">
