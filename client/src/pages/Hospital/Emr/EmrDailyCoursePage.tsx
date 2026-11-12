@@ -264,7 +264,7 @@ export default function EmrDailyCoursePage() {
       toast.error('请填写日期时间');
       return;
     }
-    const sigTime = formatDateTime(new Date().toISOString());
+    const sigTime = new Date().toISOString();
 
     if (!editingNote) {
       // 新增模式
