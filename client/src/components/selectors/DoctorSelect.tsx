@@ -12,14 +12,16 @@ interface DoctorSelectProps {
   disabled?: boolean;
   allowCreate?: boolean;
   onCreate?: (keyword: string) => void;
-  /** 按科室过滤：只显示 departments 包含该科室的医生 */
-  deptFilter?: string;
+  /** 初始选中的科室（用于本科室优先排序），不传则全部科室无偏好 */
+  preferredDept?: string;
   /** 多选模式开关 */
   multiple?: boolean;
   /** 多选模式下的选中值（医生姓名数组） */
   multiValue?: string[];
   /** 多选模式下的变更回调 */
   onMultiChange?: (doctors: Doctor[]) => void;
+  /** 初始科室过滤值，不传则默认全部科室；与内部科室筛选 tab 联动 */
+  deptFilter?: string;
 }
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -32,12 +34,14 @@ export function DoctorSelect({
   disabled,
   allowCreate = true,
   onCreate,
-  deptFilter,
+  preferredDept,
   multiple = false,
   multiValue = [],
   onMultiChange,
+  deptFilter: initialDeptFilter = '全部科室',
 }: DoctorSelectProps) {
   const { doctors, loading, addDoctor } = useDoctors();
+  const [deptFilter, setDeptFilter] = useState<string>(initialDeptFilter);
 
   const idToNameMap = useMemo(() => {
     const map = new Map<string, string>();
@@ -57,14 +61,46 @@ export function DoctorSelect({
 
   const [searchKeyword, setSearchKeyword] = useState('');
 
+  // 所有科室列表（用于下拉筛选）
+  const departmentList = useMemo(() => {
+    const deptSet = new Set<string>();
+    for (const d of doctors) {
+      const depts = d.departments && d.departments.length > 0
+        ? d.departments
+        : [d.department];
+      for (const dept of depts) {
+        if (dept) deptSet.add(dept);
+      }
+    }
+    return Array.from(deptSet).sort();
+  }, [doctors]);
+
   const displayItems = useMemo(() => {
-    let baseDoctors = doctors;
-    if (deptFilter) {
-      baseDoctors = doctors.filter((d: Doctor) => {
+    let baseDoctors = [...doctors];
+    // 按科室筛选（仅在选择了具体科室时过滤，"全部科室" 不过滤）
+    if (deptFilter && deptFilter !== '全部科室') {
+      baseDoctors = baseDoctors.filter((d: Doctor) => {
         if (d.isAllDepartments) return true;
         const depts = d.departments && d.departments.length > 0 ? d.departments : [d.department];
         return depts.includes(deptFilter);
       });
+    }
+
+    // 本科室医生优先排序（preferredDept 或当前选中的筛选科室）
+    const priorityDept = (deptFilter && deptFilter !== '全部科室')
+      ? deptFilter
+      : preferredDept;
+    if (priorityDept) {
+      baseDoctors.sort((a: Doctor, b: Doctor) => {
+        const aDepts = a.departments && a.departments.length > 0 ? a.departments : [a.department];
+        const bDepts = b.departments && b.departments.length > 0 ? b.departments : [b.department];
+        const aInDept = a.isAllDepartments || aDepts.includes(priorityDept) ? 0 : 1;
+        const bInDept = b.isAllDepartments || bDepts.includes(priorityDept) ? 0 : 1;
+        if (aInDept !== bInDept) return aInDept - bInDept;
+        return a.name.localeCompare(b.name, 'zh-CN');
+      });
+    } else {
+      baseDoctors.sort((a: Doctor, b: Doctor) => a.name.localeCompare(b.name, 'zh-CN'));
     }
 
     // 确保已选项始终在列表中（避免回显原始 ID）
@@ -76,7 +112,7 @@ export function DoctorSelect({
       selIds.includes(d.id) && !baseDoctors.find((f) => f.id === d.id)
     );
     return [...baseDoctors, ...missing];
-  }, [doctors, deptFilter, value, multiple, multiValue, nameToIdMap]);
+  }, [doctors, deptFilter, preferredDept, value, multiple, multiValue, nameToIdMap]);
 
   // 搜索时展开多科室医生：每个科室显示为独立条目（带科室后缀）
   // 无搜索时保持原有单条展示（避免列表过长）
@@ -162,6 +198,33 @@ export function DoctorSelect({
     return expanded;
   }, [displayItems, searchKeyword]);
 
+  // 科室筛选下拉（headerExtra）
+  const deptFilterHeader = (
+    <div className="px-2 flex items-center gap-2">
+      <span className="text-xs text-slate-500 flex-shrink-0">科室：</span>
+      <div className="flex-1 flex gap-1 overflow-x-auto no-scrollbar pb-0.5 -mx-1 px-1">
+        {['全部科室', ...departmentList].map((dept) => {
+          const active = deptFilter === dept;
+          return (
+            <button
+              key={dept}
+              type="button"
+              onClick={() => setDeptFilter(dept)}
+              className={
+                'flex-shrink-0 px-2 py-1 text-xs font-medium rounded-md transition-colors ' +
+                (active
+                  ? 'bg-blue-600 text-white'
+                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200')
+              }
+            >
+              {dept}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+
   // 展开模式下的 id → 原始 doctor 映射（选择时还原为原始医生）
   const resolveDoctor = (item: Doctor): Doctor => {
     if (!item.id.includes('__')) return item;
@@ -246,13 +309,14 @@ export function DoctorSelect({
       width={width}
       disabled={disabled || loading}
       multiple={multiple}
-      emptyText={deptFilter ? '该科室暂无医生' : '无匹配医生'}
+      emptyText={deptFilter && deptFilter !== '全部科室' ? '该科室暂无医生' : '无匹配医生'}
       loading={loading}
       createText={(kw) => `新建医生：${kw}`}
       showChips={multiple}
       maxVisible={500}
       onSearch={setSearchKeyword}
       disableClientFilter
+      headerExtra={deptFilterHeader}
       renderSelectedLabel={(item) => {
         const real = resolveDoctor(item);
         return <span className="truncate">{real.name}</span>;

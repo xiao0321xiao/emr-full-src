@@ -16,6 +16,7 @@ import type {
   EmailRuleListResponse,
   UpdateEmailRuleRequest,
   SmtpConfigStatus,
+  SendDocEmailRequest,
 } from '@shared/api.interface';
 
 const PREFIX = '/api/his/email';
@@ -159,5 +160,31 @@ export async function updateEmailRule(
   const res = await axiosForBackend.patch(`${PREFIX}/rules/${id}`, data, {
     headers: getHisHeaders(),
   });
+  return res.data;
+}
+
+/** 手动发送手术申请单邮件 */
+export async function sendSurgeryRequestEmail(
+  id: string,
+  data: SendDocEmailRequest,
+): Promise<EmailSendResult> {
+  const res = await axiosForBackend.post(
+    `${PREFIX}/surgery-request/${id}/send`,
+    data,
+    { headers: getHisHeaders() },
+  );
+  return res.data;
+}
+
+/** 手动发送手术记录邮件 */
+export async function sendSurgeryRecordEmail(
+  id: string,
+  data: SendDocEmailRequest & { recordData?: Record<string, string> },
+): Promise<EmailSendResult> {
+  const res = await axiosForBackend.post(
+    `${PREFIX}/surgery-record/${id}/send`,
+    data,
+    { headers: getHisHeaders() },
+  );
   return res.data;
 }

@@ -32,6 +32,9 @@ export interface PrintHeaderProps {
   className?: string;
   titleMarginBottom?: number;
   titleMarginTop?: number;
+  /** 院名字块占内容区宽度比例，默认 0.8。传入 hospitalBlockWidth 时按旧逻辑适配（保留兼容） */
+  nameBlockWidthRatio?: number;
+  /** @deprecated 已废弃，使用 nameBlockWidthRatio 替代。保留兼容。 */
   hospitalBlockWidth?: number;
   cnEnGap?: number;
 }
@@ -48,12 +51,12 @@ export function PrintDocumentHeader({
   hospitalEnName,
   hospitalEn,
   title,
-  emblemSize = 67,
+  emblemSize = 44,
   cnFontSize = 24,
   enFontSize = 13,
   titleFontSize = 22,
-  cnLetterSpacing = '3px',
-  enLetterSpacing = '1px',
+  cnLetterSpacing = '0px',
+  enLetterSpacing = '0px',
   showDivider = true,
   dividerWidth = '2px',
   titleLetterSpacing = '0.15em',
@@ -65,57 +68,92 @@ export function PrintDocumentHeader({
   className = '',
   titleMarginBottom = 6,
   titleMarginTop = 3,
-  hospitalBlockWidth,
+  nameBlockWidthRatio,
   cnEnGap = 2,
+  hospitalBlockWidth,
   info,
 }: PrintHeaderProps) {
-  // hospitalEnName 优先，hospitalEn 作为向后兼容别名
   const resolvedHospitalEn = hospitalEnName ?? hospitalEn ?? DEFAULT_HOSPITAL_EN_NAME;
 
-  const resolvedBlockWidth = hospitalBlockWidth ?? cnFontSize * 9 + 24;
   const cnHeight = Math.round(cnFontSize * 1.25);
   const enHeight = Math.round(enFontSize * 1.4);
 
+  const targetWidthMode = useMemo(() => {
+    if (nameBlockWidthRatio !== undefined) return { type: 'ratio' as const, value: nameBlockWidthRatio };
+    if (hospitalBlockWidth !== undefined) return { type: 'fixed' as const, value: hospitalBlockWidth };
+    return { type: 'ratio' as const, value: 0.8 };
+  }, [nameBlockWidthRatio, hospitalBlockWidth]);
+
+  const containerRef = useRef<HTMLDivElement>(null);
   const cnRef = useRef<HTMLDivElement>(null);
   const enRef = useRef<HTMLDivElement>(null);
   const [adjustedCnLetterSpacing, setAdjustedCnLetterSpacing] = useState<string | null>(null);
-
-  // 把传入的 cnLetterSpacing（可能是 px/em 字符串）转为 px 数值
-  const baseCnSpacingPx = useMemo(() => {
-    const s = cnLetterSpacing?.trim() || '0';
-    if (s.endsWith('px')) return parseFloat(s);
-    if (s.endsWith('em')) return parseFloat(s) * cnFontSize;
-    const n = parseFloat(s);
-    return isNaN(n) ? 0 : n;
-  }, [cnLetterSpacing, cnFontSize]);
+  const [adjustedEnLetterSpacing, setAdjustedEnLetterSpacing] = useState<string | null>(null);
 
   useLayoutEffect(() => {
     const measure = () => {
+      const containerEl = containerRef.current;
       const cnEl = cnRef.current;
       const enEl = enRef.current;
-      const cnWidth = cnEl?.offsetWidth || 0;
-      const enWidth = enEl?.offsetWidth || 0;
-      if (cnWidth === 0 || enWidth === 0) return;
+      if (!containerEl || !cnEl || !enEl) return;
+
+      const contentWidth = containerEl.offsetWidth;
+      if (contentWidth === 0) return;
+
+      const targetWidth = targetWidthMode.type === 'fixed'
+        ? targetWidthMode.value
+        : contentWidth * targetWidthMode.value;
+      if (targetWidth <= 0) return;
+
+      // 先临时清零 letter-spacing，测量不加字距时的原生宽度
+      const originalCnLs = cnEl.style.letterSpacing;
+      const originalEnLs = enEl.style.letterSpacing;
+      cnEl.style.letterSpacing = '0px';
+      enEl.style.letterSpacing = '0px';
+
       const cnCharCount = hospitalName.length;
-      if (cnCharCount <= 1) return;
-      const gaps = cnCharCount - 1;
-      // 从 DOM 读取当前实际 letterSpacing（px），作为计算基准
-      const computedLs = cnEl ? parseFloat(getComputedStyle(cnEl).letterSpacing) : baseCnSpacingPx;
-      const currentLs = isNaN(computedLs) ? baseCnSpacingPx : computedLs;
-      const extraSpacing = (enWidth - cnWidth) / gaps;
-      const totalSpacing = currentLs + extraSpacing;
-      setAdjustedCnLetterSpacing(`${totalSpacing}px`);
+      const enCharCount = resolvedHospitalEn.length;
+
+      requestAnimationFrame(() => {
+        const cnWidth0 = cnEl.offsetWidth;
+        const enWidth0 = enEl.offsetWidth;
+
+        // 计算目标 letter-spacing
+        // 总宽度 = 原生宽度 + letterSpacing * (字符数 - 1)
+        // letterSpacing = (targetWidth - 原生宽度) / (字符数 - 1)
+        const cnGaps = Math.max(1, cnCharCount - 1);
+        const enGaps = Math.max(1, enCharCount - 1);
+
+        const cnLs = (targetWidth - cnWidth0) / cnGaps;
+        const enLs = (targetWidth - enWidth0) / enGaps;
+
+        setAdjustedCnLetterSpacing(`${cnLs}px`);
+        setAdjustedEnLetterSpacing(`${enLs}px`);
+
+        // 还原（state 更新后会重新渲染应用新值）
+        cnEl.style.letterSpacing = originalCnLs || '';
+        enEl.style.letterSpacing = originalEnLs || '';
+      });
     };
 
     measure();
 
-    // 字体加载完成后重测
+    let resizeObserver: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined' && containerRef.current) {
+      resizeObserver = new ResizeObserver(() => measure());
+      resizeObserver.observe(containerRef.current);
+    }
+
     if (typeof document !== 'undefined' && document.fonts?.ready) {
       document.fonts.ready.then(() => {
         measure();
       }).catch(() => { /* ignore */ });
     }
-  }, [hospitalName, resolvedHospitalEn, cnFontSize, enFontSize, cnLetterSpacing, enLetterSpacing, cnFontFamily, enFontFamily, baseCnSpacingPx]);
+
+    return () => {
+      if (resizeObserver) resizeObserver.disconnect();
+    };
+  }, [hospitalName, resolvedHospitalEn, cnFontSize, enFontSize, cnFontFamily, enFontFamily, targetWidthMode, hospitalBlockWidth]);
 
   const cnFontStyle: React.CSSProperties = {
     fontFamily: cnFontFamily,
@@ -126,7 +164,6 @@ export function PrintDocumentHeader({
     lineHeight: 1.25,
     textAlign: 'justify',
     textAlignLast: 'justify',
-    width: 'auto',
     display: 'inline-block',
     height: cnHeight,
     whiteSpace: 'nowrap',
@@ -140,7 +177,7 @@ export function PrintDocumentHeader({
     fontWeight: 500,
     color: '#000',
     fontStyle: 'italic',
-    letterSpacing: enLetterSpacing,
+    letterSpacing: adjustedEnLetterSpacing ?? enLetterSpacing,
     wordSpacing: 'normal',
     lineHeight: 1.25,
     marginTop: cnEnGap,
@@ -151,7 +188,7 @@ export function PrintDocumentHeader({
   };
 
   return (
-    <div className={className} style={{ position: 'relative', marginBottom: 12 }}>
+    <div ref={containerRef} className={className} style={{ position: 'relative', marginBottom: 12, width: '100%' }}>
       <div
         style={{
           position: 'relative',
@@ -169,12 +206,12 @@ export function PrintDocumentHeader({
             placeholder="empty"
             className="!bg-transparent"
             style={{
-              width: 44,
-              height: 44,
-              maxWidth: 44,
-              maxHeight: 44,
-              minWidth: 44,
-              minHeight: 44,
+              width: emblemSize,
+              height: emblemSize,
+              maxWidth: emblemSize,
+              maxHeight: emblemSize,
+              minWidth: emblemSize,
+              minHeight: emblemSize,
               borderRadius: '50%',
               objectFit: 'cover',
               flexShrink: 0,

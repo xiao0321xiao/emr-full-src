@@ -22,12 +22,14 @@ import {
   Edit3,
   Trash2,
   Calendar,
+  Mail,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
+import { SearchableTableSelect } from '@client/src/components/SearchableTableSelect';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { PatientSelect, DepartmentSelect, SurgerySelect, DiagnosisSelect, BedSelect, DoctorSelect } from '@client/src/components/selectors';
 import type { Patient } from '@client/src/data/patients';
@@ -64,6 +66,8 @@ import {
   DialogFooter,
 } from '@client/src/components/ui/dialog';
 import { Label } from '@client/src/components/ui/label';
+import { Checkbox } from '@client/src/components/ui/checkbox';
+import { sendSurgeryRequestEmail } from '@client/src/api/email';
 import {
   listSurgeryRequests,
   createSurgeryRequest,
@@ -78,6 +82,7 @@ import {
 } from '@client/src/api/his';
 import { getWardsByDepartment, BED_LIST } from '@client/src/data/beds';
 import { searchSurgeries } from '@client/src/data/surgery-search';
+import { SURGERY_SITES } from '@client/src/data/surgery-sites';
 import type {
   HisSurgeryRequest,
   HisSurgeryStatus,
@@ -156,6 +161,7 @@ export default function SurgeryRequestPage() {
     patientGender: 'male',
     patientAge: '',
     department: '',
+    surgeryDepartment: '',
     ward: '',
     bedNo: '',
     inpatientNo: '',
@@ -194,6 +200,18 @@ export default function SurgeryRequestPage() {
   const [selectedBedId, setSelectedBedId] = useState('');
   // 科室选中 ID（用于 DepartmentSelect 回显）
   const [selectedDeptId, setSelectedDeptId] = useState('');
+  // 手术科室选中 ID（用于 DepartmentSelect 回显）
+  const [selectedSurgeryDeptId, setSelectedSurgeryDeptId] = useState('');
+
+  // ===== 邮件相关 =====
+  const [emailDialogOpen, setEmailDialogOpen] = useState(false);
+  const [emailForm, setEmailForm] = useState({
+    recipientEmail: '',
+    subject: '',
+    body: '',
+    attachDocument: true,
+  });
+  const [emailSending, setEmailSending] = useState(false);
 
   // ===== 多手术支持 =====
   interface SurgeryRow {
@@ -491,6 +509,7 @@ export default function SurgeryRequestPage() {
       patientGender: genderCode as 'male' | 'female' | 'other',
       patientAge: String(patient.age || ''),
       department: patient.department || '',
+      surgeryDepartment: '',
       ward: '',
       bedNo: patient.bedNo || '',
       inpatientNo: patient.inpatientNo || '',
@@ -499,6 +518,7 @@ export default function SurgeryRequestPage() {
       diagnosisItems: diagItems,
     }));
     setSelectedDeptId(matchedDept?.id || '');
+    setSelectedSurgeryDeptId('');
     setSelectedDiagnosisIds(diagIds);
     setSelectedDiagnosisItems(diagItems);
     setSelectedBedId('');
@@ -573,6 +593,7 @@ export default function SurgeryRequestPage() {
       patientGender: 'male',
       patientAge: '',
       department: '',
+      surgeryDepartment: '',
       ward: '',
       bedNo: '',
       inpatientNo: '',
@@ -605,6 +626,7 @@ export default function SurgeryRequestPage() {
     setSelectedDiagnosisItems([]);
     setSelectedBedId('');
     setSelectedDeptId('');
+    setSelectedSurgeryDeptId('');
     setSurgeryRows([
       { id: `surg_row_${Date.now()}`, surgeryId: '', surgeryName: '', surgeryLevel: 'level_2', surgeryType: 'elective' },
     ]);
@@ -634,6 +656,26 @@ export default function SurgeryRequestPage() {
             (d) =>
               d.name.includes(record.department!) ||
               record.department!.includes(d.name),
+          ) || null;
+      }
+    }
+
+    // 尝试匹配手术科室 ID
+    let matchedSurgeryDept: { id: string; name: string } | null = null;
+    if (record.surgeryDepartment) {
+      matchedSurgeryDept = EXTRA_DEPARTMENTS.find((d) => d.id === record.surgeryDepartment) || null;
+      if (!matchedSurgeryDept) {
+        matchedSurgeryDept = EXTRA_DEPARTMENTS.find((d) => d.name === record.surgeryDepartment) || null;
+      }
+      if (!matchedSurgeryDept) {
+        matchedSurgeryDept = EXTRA_DEPARTMENTS.find((d) => d.code === record.surgeryDepartment) || null;
+      }
+      if (!matchedSurgeryDept) {
+        matchedSurgeryDept =
+          EXTRA_DEPARTMENTS.find(
+            (d) =>
+              d.name.includes(record.surgeryDepartment!) ||
+              record.surgeryDepartment!.includes(d.name),
           ) || null;
       }
     }
@@ -687,6 +729,7 @@ export default function SurgeryRequestPage() {
       patientGender: record.patientGender || 'male',
       patientAge: record.patientAge || '',
       department: matchedDept?.name || record.department || '',
+      surgeryDepartment: record.surgeryDepartment || '',
       ward: record.ward || '',
       bedNo: record.bedNo || '',
       inpatientNo: record.inpatientId || '',
@@ -747,6 +790,7 @@ export default function SurgeryRequestPage() {
     setSelectedDiagnosisItems(diagItems);
     setSelectedBedId(matchedBedId);
     setSelectedDeptId(matchedDept?.id || '');
+    setSelectedSurgeryDeptId(matchedSurgeryDept?.id || '');
     setEditOpen(true);
   };
 
@@ -769,6 +813,7 @@ export default function SurgeryRequestPage() {
         patientGender: form.patientGender,
         patientAge: form.patientAge,
         department: form.department,
+        surgeryDepartment: form.surgeryDepartment,
         ward: form.ward,
         bedNo: form.bedNo,
         surgeryName: surgeryNames || form.surgeryName,
@@ -937,10 +982,18 @@ export default function SurgeryRequestPage() {
       <tr>
         <td class="info-label">申请科室</td>
         <td>${r.department || ''}</td>
+        <td class="info-label">手术科室</td>
+        <td>${r.surgeryDepartment || ''}</td>
         <td class="info-label">病房</td>
         <td>${r.ward || ''}</td>
+      </tr>
+      <tr>
         <td class="info-label">床号</td>
         <td>${r.bedNo || ''}</td>
+        <td class="info-label"></td>
+        <td></td>
+        <td class="info-label"></td>
+        <td></td>
       </tr>
     </table>
 
@@ -1038,7 +1091,7 @@ export default function SurgeryRequestPage() {
   };
 
   const handlePrint = () => {
-    const printEl = document.querySelector('.surgery-request-print > div') as HTMLElement | null;
+    const printEl = document.getElementById('surgery-request-paper');
     if (!printEl) {
       toast.error('未找到打印内容');
       return;
@@ -1050,7 +1103,7 @@ export default function SurgeryRequestPage() {
     clone.style.padding = '0';
     clone.style.margin = '0';
 
-    // 图片 src 转为绝对 URL，避免新窗口中相对路径失效
+    // 图片 src 保持绝对 URL（clone 节点的 img.src 已被浏览器解析为绝对地址）
     const imgs = clone.querySelectorAll('img');
     imgs.forEach((img: HTMLImageElement) => {
       if (img.src && !img.src.startsWith('data:')) {
@@ -1058,30 +1111,7 @@ export default function SurgeryRequestPage() {
       }
     });
 
-    // 收集当前页面所有样式（style 标签 + link[rel=stylesheet] 的已计算规则）
-    const styleSheets: string[] = [];
-    // 1. 所有 <style> 标签内容
-    document.querySelectorAll('style').forEach((s: HTMLStyleElement) => {
-      styleSheets.push(s.textContent || '');
-    });
-    // 2. 所有 <link rel="stylesheet"> 的样式规则（尽量抓）
-    try {
-      for (let i = 0; i < document.styleSheets.length; i++) {
-        const sheet = document.styleSheets[i];
-        try {
-          const rules = sheet.cssRules;
-          if (rules) {
-            let cssText = '';
-            for (let j = 0; j < rules.length; j++) {
-              cssText += rules[j].cssText + '\n';
-            }
-            if (cssText) styleSheets.push(cssText);
-          }
-        } catch (_) { /* cross-origin sheet, skip */ }
-      }
-    } catch (_) { /* ignore */ }
-
-    const allStyles = styleSheets.map((s) => `<style>${s}</style>`).join('\n');
+    // 仅注入打印基础样式，不收集页面全局 style（避免 App 样式污染打印内容）
     const printBaseCss = `
       <style>
         @page { size: A4; margin: 20mm; }
@@ -1092,29 +1122,26 @@ export default function SurgeryRequestPage() {
           font-family: "SimSun","宋体",serif;
           font-size: 12.5px;
           color: #000;
-          -webkit-print-color-adjust: exact;
-          print-color-adjust: exact;
         }
-        * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         table { border-collapse: collapse; table-layout: fixed; width: 100%; }
         table th, table td {
-          border: 1px solid #000 !important;
-          padding: 2px 4px !important;
-          white-space: normal !important;
-          word-break: break-all !important;
-          font-family: "SimSun","宋体",serif !important;
-          font-size: 12.5px !important;
-          color: #000 !important;
-          vertical-align: middle !important;
+          border: 1px solid #000;
+          padding: 2px 4px;
+          font-family: "SimSun","宋体",serif;
+          font-size: 12.5px;
+          color: #000;
+          vertical-align: middle;
         }
-        .print-table { border-collapse: collapse !important; table-layout: fixed !important; width: 100% !important; }
-        .no-break-inside { page-break-inside: avoid !important; break-inside: avoid !important; }
+        th { background: #fff; font-weight: 700; }
+        * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         .print-toolbar { display: none !important; }
+        .no-break-inside { page-break-inside: avoid; break-inside: avoid; }
       </style>
     `;
 
-    const html = `<!DOCTYPE html><html><head><meta charset="UTF-8">${allStyles}${printBaseCss}</head><body>${clone.outerHTML}</body></html>`;
-    openPrintWindow(html, `手术申请单 - ${selectedRecord?.patientName || ''}`);
+    const html = `<!DOCTYPE html><html><head><meta charset="UTF-8">${printBaseCss}</head><body>${clone.outerHTML}</body></html>`;
+    const patientName = selectedRecord?.patientName || form.patientName || '';
+    openPrintWindow(html, `手术申请单 - ${patientName}`);
   };
 
   const handleExportImage = async () => {
@@ -1124,33 +1151,85 @@ export default function SurgeryRequestPage() {
     }
     toast.info('正在生成图片...');
     try {
-      // 复用详情弹窗里 SurgeryRequestPrint 渲染出的纸张 DOM，所见即所印
-      const printEl = document.querySelector('.surgery-request-print > div') as HTMLElement | null;
+      const printEl = document.getElementById('surgery-request-paper');
       if (!printEl) {
         toast.error('导出图片失败：未找到内容');
         return;
       }
-      const clone = printEl.cloneNode(true) as HTMLElement;
-      const container = document.createElement('div');
-      container.appendChild(clone);
-      document.body.appendChild(container);
-      container.style.position = 'fixed';
-      container.style.left = '-99999px';
-      container.style.top = '0';
-      container.style.opacity = '1';
-      container.style.pointerEvents = 'none';
-      container.style.zIndex = '-1';
 
       const { exportA4PagedImages } = await import('@client/src/utils/export-a4-image');
       try {
-        await exportA4PagedImages(clone, { fileName: `手术申请单_${selectedRecord.patientName}` });
+        await exportA4PagedImages(printEl, { fileName: `手术申请单_${selectedRecord.patientName}` });
         toast.success('导出图片成功');
-      } finally {
-        if (container.parentNode) container.parentNode.removeChild(container);
+      } catch (innerErr) {
+        logger.error('手术申请单导出图片失败', innerErr);
       }
     } catch (e) {
       logger.error('手术申请单导出图片失败', e);
-      // 错误已由 exportA4PagedImages 统一 toast
+    }
+  };
+
+  // 打开发送邮件弹窗
+  const openEmailDialog = () => {
+    if (!selectedRecord) return;
+    const patientName = selectedRecord.patientName || '患者';
+    const defaultSubject = `【奶龙国第一人民医院】手术申请单 - ${patientName}`;
+    const defaultBody = `您好，${patientName}：\n\n您的手术申请单已提交，现将申请单信息告知如下：\n\n患者姓名：${patientName}\n手术名称：${selectedRecord.surgeryName || ''}\n申请科室：${selectedRecord.department || ''}\n主刀医生：${selectedRecord.surgeonName || ''}\n申请时间：${selectedRecord.createdAt || ''}\n\n如有疑问，请联系您的主治医生。\n\n奶龙国第一人民医院`;
+    setEmailForm({
+      recipientEmail: '',
+      subject: defaultSubject,
+      body: defaultBody,
+      attachDocument: true,
+    });
+    setEmailDialogOpen(true);
+  };
+
+  // 发送手术申请单邮件
+  const handleSendEmail = async () => {
+    if (!selectedRecord || !emailForm.recipientEmail) {
+      toast.error('请填写收件人邮箱');
+      return;
+    }
+    setEmailSending(true);
+    try {
+      // 如需附上文书图片，从页面 DOM 生成
+      let imageBase64: string | undefined;
+      if (emailForm.attachDocument) {
+        const printEl = document.getElementById('surgery-request-paper');
+        if (printEl) {
+          try {
+            const html2canvas = (await import('html2canvas')).default;
+            const canvas = await html2canvas(printEl, {
+              scale: 2,
+              backgroundColor: '#ffffff',
+              useCORS: true,
+            });
+            imageBase64 = canvas.toDataURL('image/png');
+          } catch (imgErr) {
+            logger.warn('文书图片生成失败，将不附图片', imgErr);
+          }
+        }
+      }
+
+      const result = await sendSurgeryRequestEmail(selectedRecord.id, {
+        recipientEmail: emailForm.recipientEmail,
+        subject: emailForm.subject || undefined,
+        body: emailForm.body || undefined,
+        attachDocument: emailForm.attachDocument,
+        imageBase64,
+      });
+
+      if (result.success) {
+        toast.success('邮件发送成功');
+        setEmailDialogOpen(false);
+      } else {
+        toast.error(result.error || '邮件发送失败');
+      }
+    } catch (e) {
+      logger.error('发送手术申请单邮件失败', e);
+      toast.error('邮件发送失败，请稍后重试');
+    } finally {
+      setEmailSending(false);
     }
   };
 
@@ -1165,6 +1244,7 @@ export default function SurgeryRequestPage() {
         patientGender: '',
         patientAge: '',
         department: '',
+        surgeryDepartment: '',
         ward: '',
         bedNo: '',
         surgeryName: '',
@@ -1206,16 +1286,32 @@ export default function SurgeryRequestPage() {
       container.style.pointerEvents = 'none';
       container.style.zIndex = '-1';
 
-      const { exportA4PagedImages } = await import('@client/src/utils/export-a4-image');
+      const { exportNodeToDocx } = await import('@client/src/utils/export-html-to-docx');
       try {
-        await exportA4PagedImages(printNode, { fileName: '手术申请单_空白模板' });
-        toast.success('导出模板成功');
+        await exportNodeToDocx(printNode, { fileName: '手术申请单_空白模板.docx' });
       } finally {
         if (container.parentNode) container.parentNode.removeChild(container);
       }
     } catch (e) {
       logger.error('手术申请单导出模板失败', e);
-      // 错误已由 exportA4PagedImages 统一 toast
+      toast.error('导出模板失败，请稍后重试');
+    }
+  };
+
+  const handleExportDocx = async () => {
+    if (!selectedRecord) return;
+    try {
+      const printEl = document.getElementById('surgery-request-paper');
+      if (!printEl) {
+        toast.error('导出 Word 失败：未找到内容');
+        return;
+      }
+      const { exportNodeToDocx } = await import('@client/src/utils/export-html-to-docx');
+      await exportNodeToDocx(printEl, {
+        fileName: `手术申请单_${selectedRecord.patientName}.docx`,
+      });
+    } catch (e) {
+      logger.error('手术申请单导出 Word 失败', e);
     }
   };
 
@@ -1524,13 +1620,24 @@ export default function SurgeryRequestPage() {
                 />
               </div>
             </div>
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-4 gap-3">
               <div>
-                <Label className="text-sm text-slate-600 mb-1 block">科室</Label>
+                <Label className="text-sm text-slate-600 mb-1 block">申请科室</Label>
                 <DepartmentSelect
                   value={selectedDeptId}
                   onChange={handleDepartmentChange}
-                  placeholder="请选择科室"
+                  placeholder="请选择申请科室"
+                />
+              </div>
+              <div>
+                <Label className="text-sm text-slate-600 mb-1 block">手术科室</Label>
+                <DepartmentSelect
+                  value={selectedSurgeryDeptId}
+                  onChange={(dept) => {
+                    setSelectedSurgeryDeptId(dept.id);
+                    setForm((prev) => ({ ...prev, surgeryDepartment: dept.name }));
+                  }}
+                  placeholder="请选择手术科室"
                 />
               </div>
               <div>
@@ -1541,7 +1648,7 @@ export default function SurgeryRequestPage() {
                   disabled={!form.department}
                 >
                   <SelectTrigger className="h-9">
-                    <SelectValue placeholder={form.department ? '请选择病区' : '请先选择科室'} />
+                    <SelectValue placeholder={form.department ? '请选择病区' : '请先选择申请科室'} />
                   </SelectTrigger>
                   <SelectContent>
                     {wardOptions.map((w) => (
@@ -1688,9 +1795,8 @@ export default function SurgeryRequestPage() {
                   <DoctorSelect
                     value={form.surgeonName}
                     onChange={(d) => setForm({ ...form, surgeonName: d.name, surgeonTitle: d.title })}
-                    placeholder={form.department ? '请选择术者' : '请先选择科室'}
-                    deptFilter={form.department || undefined}
-                    disabled={!form.department}
+                    placeholder="请选择术者"
+                    preferredDept={form.department || undefined}
                   />
                   {form.surgeonTitle && (
                     <div className="text-xs text-slate-400 mt-1">职称：{form.surgeonTitle}</div>
@@ -1701,9 +1807,8 @@ export default function SurgeryRequestPage() {
                   <DoctorSelect
                     value={form.assistantName}
                     onChange={(d) => setForm({ ...form, assistantName: d.name, assistantTitle: d.title })}
-                    placeholder={form.department ? '请选择助手' : '请先选择科室'}
-                    deptFilter={form.department || undefined}
-                    disabled={!form.department}
+                    placeholder="请选择助手"
+                    preferredDept={form.department || undefined}
                   />
                   {form.assistantTitle && (
                     <div className="text-xs text-slate-400 mt-1">职称：{form.assistantTitle}</div>
@@ -1732,11 +1837,20 @@ export default function SurgeryRequestPage() {
               <div className="grid grid-cols-2 gap-3 mt-3">
                 <div>
                   <Label className="text-sm text-slate-600 mb-1 block">手术部位</Label>
-                  <Input
+                  <SearchableTableSelect
                     value={form.surgerySite}
-                    onChange={(e) => setForm({ ...form, surgerySite: e.target.value })}
-                    className="h-9"
-                    placeholder="请输入手术部位"
+                    onChange={(v) => setForm({ ...form, surgerySite: v })}
+                    options={SURGERY_SITES.map((s) => ({ ...s, value: s.name, label: s.name }))}
+                    columns={[
+                      { key: 'name', label: '部位名称', width: '40%' },
+                      { key: 'category', label: '分类', width: '25%' },
+                      { key: 'description', label: '说明' },
+                    ]}
+                    placeholder="请选择手术部位"
+                    searchPlaceholder="搜索部位名称/分类..."
+                    allowCustom={true}
+                    valueKey="value"
+                    labelKey="label"
                   />
                 </div>
                 <div>
@@ -1934,13 +2048,24 @@ export default function SurgeryRequestPage() {
                 />
               </div>
             </div>
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-4 gap-3">
               <div>
-                <Label className="text-sm text-slate-600 mb-1 block">科室</Label>
+                <Label className="text-sm text-slate-600 mb-1 block">申请科室</Label>
                 <DepartmentSelect
                   value={selectedDeptId}
                   onChange={handleDepartmentChange}
-                  placeholder="请选择科室"
+                  placeholder="请选择申请科室"
+                />
+              </div>
+              <div>
+                <Label className="text-sm text-slate-600 mb-1 block">手术科室</Label>
+                <DepartmentSelect
+                  value={selectedSurgeryDeptId}
+                  onChange={(dept) => {
+                    setSelectedSurgeryDeptId(dept.id);
+                    setForm((prev) => ({ ...prev, surgeryDepartment: dept.name }));
+                  }}
+                  placeholder="请选择手术科室"
                 />
               </div>
               <div>
@@ -1951,7 +2076,7 @@ export default function SurgeryRequestPage() {
                   disabled={!form.department}
                 >
                   <SelectTrigger className="h-9">
-                    <SelectValue placeholder={form.department ? '请选择病区' : '请先选择科室'} />
+                    <SelectValue placeholder={form.department ? '请选择病区' : '请先选择申请科室'} />
                   </SelectTrigger>
                   <SelectContent>
                     {wardOptions.map((w) => (
@@ -2099,9 +2224,8 @@ export default function SurgeryRequestPage() {
                     onChange={(d) =>
                       setForm({ ...form, surgeonName: d.name, surgeonTitle: d.title })
                     }
-                    placeholder={form.department ? '请选择术者' : '请先选择科室'}
-                    deptFilter={form.department || undefined}
-                    disabled={!form.department}
+                    placeholder="请选择术者"
+                    preferredDept={form.department || undefined}
                   />
                 </div>
                 <div>
@@ -2111,9 +2235,8 @@ export default function SurgeryRequestPage() {
                     onChange={(d) =>
                       setForm({ ...form, assistantName: d.name, assistantTitle: d.title })
                     }
-                    placeholder={form.department ? '请选择助手' : '请先选择科室'}
-                    deptFilter={form.department || undefined}
-                    disabled={!form.department}
+                    placeholder="请选择助手"
+                    preferredDept={form.department || undefined}
                   />
                 </div>
               </div>
@@ -2139,11 +2262,20 @@ export default function SurgeryRequestPage() {
               <div className="grid grid-cols-2 gap-3 mt-3">
                 <div>
                   <Label className="text-sm text-slate-600 mb-1 block">手术部位</Label>
-                  <Input
+                  <SearchableTableSelect
                     value={form.surgerySite}
-                    onChange={(e) => setForm({ ...form, surgerySite: e.target.value })}
-                    className="h-9"
-                    placeholder="请输入手术部位"
+                    onChange={(v) => setForm({ ...form, surgerySite: v })}
+                    options={SURGERY_SITES.map((s) => ({ ...s, value: s.name, label: s.name }))}
+                    columns={[
+                      { key: 'name', label: '部位名称', width: '40%' },
+                      { key: 'category', label: '分类', width: '25%' },
+                      { key: 'description', label: '说明' },
+                    ]}
+                    placeholder="请选择手术部位"
+                    searchPlaceholder="搜索部位名称/分类..."
+                    allowCustom={true}
+                    valueKey="value"
+                    labelKey="label"
                   />
                 </div>
                 <div>
@@ -2308,8 +2440,14 @@ export default function SurgeryRequestPage() {
             <Button variant="outline" onClick={handleExportTemplate} className="btn-nowrap">
               <FileText className="w-4 h-4 mr-1" /> 导出模板
             </Button>
+            <Button variant="outline" onClick={handleExportDocx} className="btn-nowrap">
+              <FileText className="w-4 h-4 mr-1" /> 导出Word
+            </Button>
             <Button variant="outline" onClick={handleExportImage} className="btn-nowrap">
               <ImageIcon className="w-4 h-4 mr-1" /> 导出图片
+            </Button>
+            <Button variant="outline" onClick={openEmailDialog} className="btn-nowrap">
+              <Mail className="w-4 h-4 mr-1" /> 发送邮件
             </Button>
             <Button onClick={handlePrint} className="btn-nowrap">
               <Printer className="w-4 h-4 mr-1" /> 打印
@@ -2326,6 +2464,7 @@ export default function SurgeryRequestPage() {
               gender: selectedRecord.patientGender === 'male' ? '男' : selectedRecord.patientGender === 'female' ? '女' : '',
               age: selectedRecord.patientAge || '',
               dept: selectedRecord.department || '',
+              surgeryDept: selectedRecord.surgeryDepartment || '',
               bedNo: selectedRecord.bedNo || '',
               patientNo: selectedRecord.inpatientId || '',
               surgeries: [selectedRecord.surgeryName || ''],
@@ -2358,6 +2497,70 @@ export default function SurgeryRequestPage() {
           />
         )}
       </A4DocumentDialog>
+
+      {/* 发送邮件对话框 */}
+      <Dialog open={emailDialogOpen} onOpenChange={setEmailDialogOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>发送手术申请单邮件</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="email-recipient">收件人邮箱 *</Label>
+              <Input
+                id="email-recipient"
+                type="email"
+                placeholder="请输入收件人邮箱"
+                value={emailForm.recipientEmail}
+                onChange={(e) => setEmailForm({ ...emailForm, recipientEmail: e.target.value })}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="email-subject">主题</Label>
+              <Input
+                id="email-subject"
+                placeholder="邮件主题"
+                value={emailForm.subject}
+                onChange={(e) => setEmailForm({ ...emailForm, subject: e.target.value })}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="email-body">正文</Label>
+              <Textarea
+                id="email-body"
+                placeholder="邮件正文"
+                value={emailForm.body}
+                onChange={(e) => setEmailForm({ ...emailForm, body: e.target.value })}
+                rows={8}
+                className="resize-y"
+              />
+            </div>
+            <div className="flex items-center space-x-2">
+              <Checkbox
+                id="email-attach"
+                checked={emailForm.attachDocument}
+                onCheckedChange={(checked) =>
+                  setEmailForm({ ...emailForm, attachDocument: Boolean(checked) })
+                }
+              />
+              <label
+                htmlFor="email-attach"
+                className="text-sm font-medium leading-none cursor-pointer text-slate-700"
+              >
+                附上文书图片
+              </label>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEmailDialogOpen(false)}>
+              取消
+            </Button>
+            <Button onClick={handleSendEmail} disabled={emailSending}>
+              {emailSending ? '发送中...' : '发送'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* 操作对话框 */}
       <Dialog open={actionDialog.open} onOpenChange={(o) => !o && setActionDialog({ type: '', open: false })}>
