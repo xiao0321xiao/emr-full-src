@@ -1085,10 +1085,30 @@ export default function SurgeryRequestPage() {
     const printBaseCss = `
       <style>
         @page { size: A4; margin: 20mm; }
-        body { margin: 0; padding: 0; background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        body {
+          margin: 0;
+          padding: 0;
+          background: #fff;
+          font-family: "SimSun","宋体",serif;
+          font-size: 12.5px;
+          color: #000;
+          -webkit-print-color-adjust: exact;
+          print-color-adjust: exact;
+        }
         * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-        .print-table { width: 100%; table-layout: auto; border-collapse: collapse; }
-        .no-break-inside { page-break-inside: avoid; break-inside: avoid; }
+        table { border-collapse: collapse; table-layout: fixed; width: 100%; }
+        table th, table td {
+          border: 1px solid #000 !important;
+          padding: 2px 4px !important;
+          white-space: normal !important;
+          word-break: break-all !important;
+          font-family: "SimSun","宋体",serif !important;
+          font-size: 12.5px !important;
+          color: #000 !important;
+          vertical-align: middle !important;
+        }
+        .print-table { border-collapse: collapse !important; table-layout: fixed !important; width: 100% !important; }
+        .no-break-inside { page-break-inside: avoid !important; break-inside: avoid !important; }
         .print-toolbar { display: none !important; }
       </style>
     `;
