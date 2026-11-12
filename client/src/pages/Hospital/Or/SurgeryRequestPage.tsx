@@ -1058,17 +1058,42 @@ export default function SurgeryRequestPage() {
       }
     });
 
-    const extraCss = `
+    // 收集当前页面所有样式（style 标签 + link[rel=stylesheet] 的已计算规则）
+    const styleSheets: string[] = [];
+    // 1. 所有 <style> 标签内容
+    document.querySelectorAll('style').forEach((s: HTMLStyleElement) => {
+      styleSheets.push(s.textContent || '');
+    });
+    // 2. 所有 <link rel="stylesheet"> 的样式规则（尽量抓）
+    try {
+      for (let i = 0; i < document.styleSheets.length; i++) {
+        const sheet = document.styleSheets[i];
+        try {
+          const rules = sheet.cssRules;
+          if (rules) {
+            let cssText = '';
+            for (let j = 0; j < rules.length; j++) {
+              cssText += rules[j].cssText + '\n';
+            }
+            if (cssText) styleSheets.push(cssText);
+          }
+        } catch (_) { /* cross-origin sheet, skip */ }
+      }
+    } catch (_) { /* ignore */ }
+
+    const allStyles = styleSheets.map((s) => `<style>${s}</style>`).join('\n');
+    const printBaseCss = `
       <style>
         @page { size: A4; margin: 20mm; }
         body { margin: 0; padding: 0; background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         .print-table { width: 100%; table-layout: auto; border-collapse: collapse; }
         .no-break-inside { page-break-inside: avoid; break-inside: avoid; }
+        .print-toolbar { display: none !important; }
       </style>
     `;
 
-    const html = `<!DOCTYPE html><html><head><meta charset="UTF-8">${extraCss}</head><body>${clone.outerHTML}</body></html>`;
+    const html = `<!DOCTYPE html><html><head><meta charset="UTF-8">${allStyles}${printBaseCss}</head><body>${clone.outerHTML}</body></html>`;
     openPrintWindow(html, `手术申请单 - ${selectedRecord?.patientName || ''}`);
   };
 
