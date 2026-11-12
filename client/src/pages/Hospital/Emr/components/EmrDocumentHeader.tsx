@@ -187,7 +187,7 @@ export function EmrSignatureBlock({
   signingDoctor,
   signatureImgSrc,
   signLabel = '医师签名',
-  dateLabel = '日　　　　期',
+  dateLabel = '日　　期',
   dateValue,
   showSeal = false,
   sealImgSrc,
@@ -198,156 +198,143 @@ export function EmrSignatureBlock({
   const dateTimeStr = dateValue ? formatDateTime(dateValue) : getNowDateTimeString();
   const dash = '—';
 
+  const labelWidth = '84px';
+  const valueWidth = '210px';
+
   return (
-    <div className="flex justify-end mt-8">
-      <div className="relative pr-4 pb-[30mm]">
-        {/* 签名+日期容器：宽度由第一行（签名行）撑开，日期行通过 width:0+minWidth:100% 跟随且不撑宽 */}
+    <div style={{ marginTop: '32px' }}>
+      <div className="relative" style={{ marginLeft: 'auto', marginRight: 0, width: 'fit-content', paddingRight: '16px', paddingBottom: '30mm' }}>
         <div
           style={{
-            display: 'inline-block',
+            display: 'flex',
+            flexDirection: 'column',
             fontFamily: 'SimSun, 宋体, serif',
             color: '#000',
             fontSize: '14px',
+            gap: '6px',
           }}
         >
-          {/* 签名行：标签 + 下划线区（打印体名字 + 电子签名图，居中显示） */}
           <div
             style={{
               display: 'flex',
               alignItems: 'flex-end',
-              minHeight: '36px',
               whiteSpace: 'nowrap',
               color: '#000',
-              gap: '4px',
             }}
           >
-            <span style={{ flexShrink: 0, whiteSpace: 'nowrap', color: '#000', fontSize: 14 }}>
+            <span style={{ width: labelWidth, flexShrink: 0, whiteSpace: 'nowrap', color: '#000', fontSize: 14, textAlign: 'right', paddingRight: '4px' }}>
               {signLabel}：
             </span>
-            <div style={{
-              width: '280px',
-              flexShrink: 0,
-              borderBottom: '1px solid #000',
-              minHeight: 36,
-              display: 'flex',
-              alignItems: 'flex-end',
-              justifyContent: 'center',
-              gap: '10px',
-              paddingBottom: 2,
-              overflow: 'visible',
-            }}>
-            {signingDoctor ? (
-              <>
-                <span
-                  style={{
-                    flexShrink: 0,
-                    whiteSpace: 'nowrap',
-                    color: '#000',
-                    fontWeight: 400,
-                    fontSize: 14,
-                    lineHeight: 1.3,
-                  }}
-                >
-                  {signingDoctor}
-                </span>
-                {signatureImgSrc && (
-                  <div
+            <div
+              style={{
+                width: valueWidth,
+                flexShrink: 0,
+                borderBottom: '1px solid #000',
+                minHeight: '28px',
+                display: 'flex',
+                alignItems: 'flex-end',
+                justifyContent: 'flex-start',
+                gap: '4px',
+                paddingBottom: '2px',
+                overflow: 'visible',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {signingDoctor ? (
+                <>
+                  <span
                     style={{
-                      display: 'flex',
-                      alignItems: 'flex-end',
-                      height: '36px',
                       flexShrink: 0,
+                      whiteSpace: 'nowrap',
+                      color: '#000',
+                      fontWeight: 400,
+                      fontSize: 14,
+                      lineHeight: 1.3,
                     }}
                   >
-                    <Image
-                      src={signatureImgSrc}
-                      alt="电子签名"
+                    {signingDoctor}
+                  </span>
+                  {signatureImgSrc && (
+                    <div
                       style={{
-                        height: '36px',
-                        width: 'auto',
-                        maxWidth: '140px',
-                        objectFit: 'contain',
-                        opacity: 0.9,
-                        backgroundColor: 'transparent',
-                        display: 'block',
+                        display: 'flex',
+                        alignItems: 'flex-end',
+                        height: '26px',
+                        flexShrink: 0,
                       }}
-                    />
-                  </div>
-                )}
-              </>
-            ) : editable ? (
-              <span
-                className="text-slate-400 cursor-pointer hover:text-blue-500"
-                style={{
-                  height: '28px',
-                  lineHeight: '28px',
-                  textAlign: 'center',
-                  transition: 'color 0.2s',
-                  padding: '0 4px',
-                }}
-                onClick={() => onSelectDoctor && onSelectDoctor('')}
-              >
-                点击选择医生
-              </span>
-            ) : (
-              <span style={{ color: '#94a3b8', padding: '0 4px' }}>{dash}</span>
-            )}
+                    >
+                      <Image
+                        src={signatureImgSrc}
+                        alt="电子签名"
+                        style={{
+                          height: '26px',
+                          width: 'auto',
+                          maxWidth: '120px',
+                          objectFit: 'contain',
+                          opacity: 0.9,
+                          backgroundColor: 'transparent',
+                          display: 'block',
+                        }}
+                      />
+                    </div>
+                  )}
+                </>
+              ) : editable ? (
+                <span
+                  className="text-slate-400 cursor-pointer hover:text-blue-500"
+                  style={{
+                    height: '22px',
+                    lineHeight: '22px',
+                    textAlign: 'left',
+                    transition: 'color 0.2s',
+                    padding: '0 2px',
+                    whiteSpace: 'nowrap',
+                  }}
+                  onClick={() => onSelectDoctor && onSelectDoctor('')}
+                >
+                  点击选择医生
+                </span>
+              ) : (
+                <span style={{ color: '#94a3b8', padding: '0 2px' }}>{dash}</span>
+              )}
             </div>
           </div>
-          {/* 日期行：日期标签 + 日期值下划线（横线与签名行等长对齐，内容居中） */}
           <div
             style={{
               display: 'flex',
-              marginTop: '6px',
+              alignItems: 'flex-end',
               whiteSpace: 'nowrap',
               color: '#000',
-              width: '0',
-              minWidth: '100%',
-              alignItems: 'flex-end',
-              gap: '4px',
             }}
           >
-            <span style={{ flexShrink: 0, whiteSpace: 'nowrap', color: '#000', fontSize: 14, visibility: 'hidden' }}>
-              {signLabel}：
+            <span style={{ width: labelWidth, flexShrink: 0, whiteSpace: 'nowrap', color: '#000', fontSize: 14, textAlign: 'right', paddingRight: '4px' }}>
+              {dateLabel}：
             </span>
-            <div style={{
-              width: '280px',
-              flexShrink: 0,
-              display: 'flex',
-              alignItems: 'flex-end',
-              justifyContent: 'center',
-              position: 'relative',
-            }}>
+            <div
+              style={{
+                width: valueWidth,
+                flexShrink: 0,
+                borderBottom: '1px solid #000',
+                minHeight: '22px',
+                display: 'flex',
+                alignItems: 'flex-end',
+                justifyContent: 'flex-start',
+                paddingBottom: '2px',
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+              }}
+            >
               <span
                 style={{
-                  width: '100%',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
                   whiteSpace: 'nowrap',
                   color: '#000',
                   fontWeight: 'normal',
                   fontSize: 14,
-                  borderBottom: '1px solid #000',
-                  padding: '0 4px',
-                  minHeight: 22,
-                  textAlign: 'center',
+                  padding: '0 2px',
                 }}
               >
                 {dateTimeStr}
-              </span>
-              {/* 日期标签：叠放在横线左侧上方，与横线左对齐 */}
-              <span
-                style={{
-                  position: 'absolute',
-                  left: 0,
-                  bottom: 2,
-                  whiteSpace: 'nowrap',
-                  color: '#000',
-                  fontSize: 14,
-                  pointerEvents: 'none',
-                }}
-              >
-                {dateLabel}：
               </span>
             </div>
           </div>
