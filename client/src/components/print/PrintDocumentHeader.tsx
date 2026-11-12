@@ -1,3 +1,4 @@
+import { useRef, useState, useLayoutEffect } from 'react';
 import { Image } from '@client/src/components/ui/image';
 import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
@@ -95,13 +96,44 @@ export function PrintDocumentHeader({
     flexShrink: 0,
   };
 
+  const cnRef = useRef<HTMLDivElement>(null);
+  const enRef = useRef<HTMLDivElement>(null);
+  const [adjustedEnLetterSpacing, setAdjustedEnLetterSpacing] = useState<string | null>(null);
+
+  useLayoutEffect(() => {
+    const measure = () => {
+      const cnWidth = cnRef.current?.offsetWidth || 0;
+      const enWidth = enRef.current?.offsetWidth || 0;
+      if (cnWidth === 0 || enWidth === 0) return;
+      const diff = cnWidth - enWidth;
+      // 英文本来就比中文宽或差值 ≤ 1px 时不调整，保持原 letterSpacing
+      if (diff <= 1) {
+        setAdjustedEnLetterSpacing(null);
+        return;
+      }
+      const charCount = resolvedHospitalEn.length;
+      if (charCount <= 1) return;
+      const spacing = diff / (charCount - 1);
+      setAdjustedEnLetterSpacing(`${spacing}px`);
+    };
+
+    measure();
+
+    // 字体加载完成后重测
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      document.fonts.ready.then(() => {
+        measure();
+      }).catch(() => { /* ignore */ });
+    }
+  }, [hospitalName, resolvedHospitalEn, cnFontSize, enFontSize, cnLetterSpacing, enLetterSpacing, cnFontFamily, enFontFamily]);
+
   const enFontStyle: React.CSSProperties = {
     fontFamily: enFontFamily,
     fontSize: enFontSize,
     fontWeight: 500,
     color: '#000',
     fontStyle: 'italic',
-    letterSpacing: enLetterSpacing,
+    letterSpacing: adjustedEnLetterSpacing ?? enLetterSpacing,
     wordSpacing: 'normal',
     lineHeight: 1.25,
     marginTop: cnEnGap,
@@ -165,10 +197,10 @@ export function PrintDocumentHeader({
             overflow: 'hidden',
           }}
         >
-          <div style={cnFontStyle}>
+          <div ref={cnRef} style={cnFontStyle}>
             {hospitalName}
           </div>
-          <div style={enFontStyle}>
+          <div ref={enRef} style={enFontStyle}>
             {resolvedHospitalEn}
           </div>
         </div>
