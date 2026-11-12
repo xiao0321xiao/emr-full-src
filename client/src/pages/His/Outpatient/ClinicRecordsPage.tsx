@@ -25,6 +25,7 @@ import { toast } from 'sonner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 import html2canvas from 'html2canvas';
+import { exportHtmlAsA4Images } from '@client/src/utils/export-a4-image';
 import { Input } from '@client/src/components/ui/input';
 import { Button } from '@client/src/components/ui/button';
 import {
@@ -1488,66 +1489,20 @@ export default function ClinicRecordsPage() {
     handlePrintClinicRecord(detailRecord);
   };
 
-  // 导出图片（编辑模式：从 DOM 截图）
+  // 导出图片：使用 buildPrintHtml 标准 A4 版式，通过 exportHtmlAsA4Images 分页导出
   const handleExportImage = async (): Promise<void> => {
-    if (!editing || !detailScrollRef.current) return;
-    const paperEl = detailScrollRef.current.querySelector(
-      '.a4-clinic-detail-paper, .space-y-5',
-    ) as HTMLElement | null;
-    if (!paperEl) {
-      toast.error('未找到纸张元素');
-      return;
-    }
+    if (!detailRecord) return;
     try {
-      // 1. 找出所有签名图片，预加载为 base64 dataURL 并替换 src
-      const sigImgs = paperEl.querySelectorAll<HTMLImageElement>('img[alt$="签名"]');
-      const sigNames: string[] = [];
-      sigImgs.forEach((img: HTMLImageElement) => {
-        const name = img.alt.match(/^(.+?)\s+签名$/)?.[1];
-        if (name) sigNames.push(name);
-      });
-      if (sigNames.length > 0) {
-        await preloadSignatures(sigNames);
-        sigImgs.forEach((img: HTMLImageElement) => {
-          const name = img.alt.match(/^(.+?)\s+签名$/)?.[1];
-          if (name) {
-            const dataUrl = getSignatureDataUrl(name);
-            if (dataUrl) img.src = dataUrl;
-          }
-        });
-      }
-      // 2. 所有 img 设置 loading=eager，防止懒加载空白
-      const allImgs = paperEl.querySelectorAll<HTMLImageElement>('img');
-      allImgs.forEach((img: HTMLImageElement) => {
-        img.loading = 'eager';
-      });
-      // 等待图片加载完成
-      await Promise.all(
-        Array.from(allImgs).map(
-          (img: HTMLImageElement) =>
-            new Promise<void>((resolve) => {
-              if (img.complete && img.naturalWidth > 0) {
-                resolve();
-              } else {
-                img.onload = () => resolve();
-                img.onerror = () => resolve();
-              }
-            }),
-        ),
+      const printHtml = buildPrintHtml(
+        detailRecord,
+        assessmentResultsMap[detailRecord.id] || [],
+        signatureVisible,
+        undefined,
+        { autoPrint: false, stamped: recordStamped },
       );
-      // 3. html2canvas 截图
-      const canvas = await html2canvas(paperEl, {
-        scale: 2,
-        useCORS: true,
-        allowTaint: true,
-        backgroundColor: '#fff',
-        logging: false,
+      await exportHtmlAsA4Images(printHtml, {
+        fileName: `门诊病历-${detailRecord.patientName || ''}-${formatDate(detailRecord.visitDate || '')}`,
       });
-      const dataUrl = canvas.toDataURL('image/png');
-      const link = document.createElement('a');
-      link.download = `门诊病历-${detailRecord?.patientName || ''}-${formatDate(detailRecord?.visitDate || '')}.png`;
-      link.href = dataUrl;
-      link.click();
     } catch (err) {
       logger.error('导出图片失败', err);
       toast.error('导出图片失败');

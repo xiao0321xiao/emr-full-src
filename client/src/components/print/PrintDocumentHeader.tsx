@@ -1,4 +1,4 @@
-import { useRef, useState, useLayoutEffect } from 'react';
+import { useRef, useState, useLayoutEffect, useMemo } from 'react';
 import { Image } from '@client/src/components/ui/image';
 import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
@@ -76,45 +76,30 @@ export function PrintDocumentHeader({
   const cnHeight = Math.round(cnFontSize * 1.25);
   const enHeight = Math.round(enFontSize * 1.4);
 
-  const cnFontStyle: React.CSSProperties = {
-    fontFamily: cnFontFamily,
-    fontSize: cnFontSize,
-    fontWeight: 'bold',
-    color: '#000',
-    letterSpacing: cnLetterSpacing,
-    lineHeight: 1.25,
-    textAlign: 'justify',
-    textAlignLast: 'justify',
-    width: resolvedBlockWidth,
-    minWidth: resolvedBlockWidth,
-    maxWidth: resolvedBlockWidth,
-    display: 'block',
-    height: cnHeight,
-    whiteSpace: 'nowrap',
-    overflow: 'hidden',
-    textOverflow: 'clip',
-    flexShrink: 0,
-  };
-
   const cnRef = useRef<HTMLDivElement>(null);
   const enRef = useRef<HTMLDivElement>(null);
-  const [adjustedEnLetterSpacing, setAdjustedEnLetterSpacing] = useState<string | null>(null);
+  const [adjustedCnLetterSpacing, setAdjustedCnLetterSpacing] = useState<string | null>(null);
+
+  // 把传入的 cnLetterSpacing（可能是 px/em 字符串）转为 px 数值
+  const baseCnSpacingPx = useMemo(() => {
+    const s = cnLetterSpacing?.trim() || '0';
+    if (s.endsWith('px')) return parseFloat(s);
+    if (s.endsWith('em')) return parseFloat(s) * cnFontSize;
+    const n = parseFloat(s);
+    return isNaN(n) ? 0 : n;
+  }, [cnLetterSpacing, cnFontSize]);
 
   useLayoutEffect(() => {
     const measure = () => {
       const cnWidth = cnRef.current?.offsetWidth || 0;
       const enWidth = enRef.current?.offsetWidth || 0;
       if (cnWidth === 0 || enWidth === 0) return;
-      const diff = cnWidth - enWidth;
-      // 英文本来就比中文宽或差值 ≤ 1px 时不调整，保持原 letterSpacing
-      if (diff <= 1) {
-        setAdjustedEnLetterSpacing(null);
-        return;
-      }
-      const charCount = resolvedHospitalEn.length;
-      if (charCount <= 1) return;
-      const spacing = diff / (charCount - 1);
-      setAdjustedEnLetterSpacing(`${spacing}px`);
+      const cnCharCount = hospitalName.length;
+      if (cnCharCount <= 1) return;
+      const gaps = cnCharCount - 1;
+      const extraSpacing = (enWidth - cnWidth) / gaps;
+      const totalSpacing = baseCnSpacingPx + extraSpacing;
+      setAdjustedCnLetterSpacing(`${totalSpacing}px`);
     };
 
     measure();
@@ -125,7 +110,24 @@ export function PrintDocumentHeader({
         measure();
       }).catch(() => { /* ignore */ });
     }
-  }, [hospitalName, resolvedHospitalEn, cnFontSize, enFontSize, cnLetterSpacing, enLetterSpacing, cnFontFamily, enFontFamily]);
+  }, [hospitalName, resolvedHospitalEn, cnFontSize, enFontSize, cnLetterSpacing, enLetterSpacing, cnFontFamily, enFontFamily, baseCnSpacingPx]);
+
+  const cnFontStyle: React.CSSProperties = {
+    fontFamily: cnFontFamily,
+    fontSize: cnFontSize,
+    fontWeight: 'bold',
+    color: '#000',
+    letterSpacing: adjustedCnLetterSpacing ?? cnLetterSpacing,
+    lineHeight: 1.25,
+    textAlign: 'justify',
+    textAlignLast: 'justify',
+    width: 'auto',
+    display: 'inline-block',
+    height: cnHeight,
+    whiteSpace: 'nowrap',
+    overflow: 'visible',
+    flexShrink: 0,
+  };
 
   const enFontStyle: React.CSSProperties = {
     fontFamily: enFontFamily,
@@ -133,21 +135,13 @@ export function PrintDocumentHeader({
     fontWeight: 500,
     color: '#000',
     fontStyle: 'italic',
-    letterSpacing: adjustedEnLetterSpacing ?? enLetterSpacing,
+    letterSpacing: enLetterSpacing,
     wordSpacing: 'normal',
     lineHeight: 1.25,
     marginTop: cnEnGap,
-    textAlign: 'justify',
-    textAlignLast: 'justify',
-    textJustify: 'inter-word',
-    width: resolvedBlockWidth,
-    minWidth: resolvedBlockWidth,
-    maxWidth: resolvedBlockWidth,
-    display: 'block',
+    display: 'inline-block',
     height: enHeight,
     whiteSpace: 'nowrap',
-    overflow: 'hidden',
-    textOverflow: 'clip',
     flexShrink: 0,
   };
 
@@ -159,7 +153,7 @@ export function PrintDocumentHeader({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          gap: 6,
+          gap: '8px',
           width: '100%',
         }}
       >
@@ -170,12 +164,12 @@ export function PrintDocumentHeader({
             placeholder="empty"
             className="!bg-transparent"
             style={{
-              width: emblemSize,
-              height: emblemSize,
-              maxWidth: emblemSize,
-              maxHeight: emblemSize,
-              minWidth: emblemSize,
-              minHeight: emblemSize,
+              width: 44,
+              height: 44,
+              maxWidth: 44,
+              maxHeight: 44,
+              minWidth: 44,
+              minHeight: 44,
               borderRadius: '50%',
               objectFit: 'cover',
               flexShrink: 0,
@@ -188,13 +182,9 @@ export function PrintDocumentHeader({
           style={{
             display: 'flex',
             flexDirection: 'column',
-            alignItems: 'stretch',
+            alignItems: 'flex-start',
             justifyContent: 'center',
-            width: resolvedBlockWidth,
-            minWidth: resolvedBlockWidth,
-            maxWidth: resolvedBlockWidth,
             flexShrink: 0,
-            overflow: 'hidden',
           }}
         >
           <div ref={cnRef} style={cnFontStyle}>

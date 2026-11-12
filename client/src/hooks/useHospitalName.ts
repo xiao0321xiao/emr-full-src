@@ -15,24 +15,11 @@ const BASE_NAME = '奶龙国第一人民医院';
 const BASE_EN_NAME = 'NAILONGGUO FIRST PEOPLE\'S HOSPITAL';
 
 export function getHospitalName(campusId?: string): string {
-  if (!campusId) return BASE_NAME;
-  const campus = CAMPUS_OPTIONS.find((c) => c.id === campusId);
-  if (!campus || !campus.id) return BASE_NAME;
-  return `${BASE_NAME}${campus.name}`;
+  return BASE_NAME;
 }
 
 export function getHospitalEnName(campusId?: string): string {
-  if (!campusId) return BASE_EN_NAME;
-  const campus = CAMPUS_OPTIONS.find((c) => c.id === campusId);
-  if (!campus || !campus.id) return BASE_EN_NAME;
-  const enMap: Record<string, string> = {
-    main: 'MAIN CAMPUS',
-    east: 'EAST CAMPUS',
-    west: 'WEST CAMPUS',
-    south: 'SOUTH CAMPUS',
-    north: 'NORTH CAMPUS',
-  };
-  return `${BASE_EN_NAME} ${enMap[campus.id] || ''}`.trim();
+  return BASE_EN_NAME;
 }
 
 export function getCampusName(campusId: string): string {
