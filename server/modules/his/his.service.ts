@@ -293,6 +293,13 @@ interface InMemoryStore {
 export class HisService implements OnModuleInit {
   private readonly logger = new Logger(HisService.name);
 
+  private formatDateTimeForMail(date: Date | string): string {
+    const d = typeof date === 'string' ? new Date(date) : date;
+    if (isNaN(d.getTime())) return '';
+    const pad = (n: number): string => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+
   private store: InMemoryStore = {
     purchaseOrders: [],
     requisitions: [],
@@ -4926,6 +4933,17 @@ export class HisService implements OnModuleInit {
     return `${prefix}${String(seq).padStart(4, '0')}`;
   }
 
+  // 提取 PostgreSQL 错误码（支持 drizzle cause 链）
+  private extractPgErrorCode(error: unknown): string | undefined {
+    let current: unknown = error;
+    for (let depth = 0; depth < 4 && current && typeof current === 'object'; depth += 1) {
+      const { code, cause } = current as { code?: unknown; cause?: unknown };
+      if (typeof code === 'string') return code;
+      current = cause;
+    }
+    return undefined;
+  }
+
   // 住院证列表
   async listHospitalCertificates(params: {
     page: number;
@@ -5038,55 +5056,106 @@ export class HisService implements OnModuleInit {
   async createHospitalCertificate(
     dto: CreateHospitalCertificateRequest,
   ): Promise<HospitalCertificate> {
-    const registrationNo = await this.generateRegistrationNo();
+    // ===== 前置参数校验 =====
+    if (!dto.patientName?.trim()) {
+      throw new BadRequestException('患者姓名不能为空');
+    }
 
-    const insertData: typeof hospitalCertificates.$inferInsert = {
-      registrationNo,
-      patientName: dto.patientName,
-      patientGender: dto.patientGender,
-      patientAge: dto.patientAge,
-      contactPhone: dto.contactPhone,
-      contactPerson: dto.contactPerson,
-      contactPersonPhone: dto.contactPersonPhone,
-      preliminaryDiagnosis: dto.preliminaryDiagnosis,
-      appointmentDepartment: dto.appointmentDepartment,
-      appointmentWard: dto.appointmentWard,
-      outpatientDate: dto.outpatientDate || undefined,
-      condition: dto.condition || 'normal',
-      isDaycare: dto.isDaycare ?? false,
-      depositAmount: String(dto.depositAmount ?? 0),
-      applyDepartment: dto.applyDepartment,
-      prescribingDoctorId: safeUuid(dto.prescribingDoctorId),
-      prescribingDoctorName: dto.prescribingDoctorName,
-      doctorSignature: dto.doctorSignature,
-      clinicRecordId: safeUuid(dto.clinicRecordId),
-    };
+    // 校验门诊日期格式（YYYY-MM-DD），非法则忽略（date 列传非法值会报 22008）
+    let outpatientDateVal: string | undefined = undefined;
+    if (dto.outpatientDate) {
+      const dateStr = dto.outpatientDate.trim();
+      // 兼容 YYYY-MM-DD 和 ISO 格式
+      const datePart = dateStr.includes('T') ? dateStr.split('T')[0] : dateStr.slice(0, 10);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(datePart)) {
+        const d = new Date(datePart + 'T00:00:00');
+        if (!isNaN(d.getTime())) {
+          outpatientDateVal = datePart;
+        }
+      }
+      // 格式不合法则不传，避免数据库报 22008
+    }
 
-    const [result] = await this.db
-      .insert(hospitalCertificates)
-      .values(insertData)
-      .returning({ id: hospitalCertificates.id });
+    // 押金金额：非法值 → 0
+    let depositVal = 0;
+    if (dto.depositAmount !== undefined && dto.depositAmount !== null) {
+      const num = Number(dto.depositAmount);
+      if (!isNaN(num) && isFinite(num)) {
+        depositVal = Math.max(0, num);
+      }
+    }
 
-    const cert = await this.getHospitalCertificate(result.id);
+    // ===== 插入（带 registration_no 唯一冲突重试）=====
+    const maxRetries = 5;
+    let lastError: unknown = null;
 
-    // 触发自动发信（fire-and-forget，不阻塞响应）
-    this.mailService.triggerAutoSend({
-      docType: 'inpatient_cert',
-      recordId: cert.id,
-      recordNo: cert.registrationNo,
-      patientName: cert.patientName,
-      docName: '住院证',
-      fields: {
-        patientName: cert.patientName,
-        appointmentDepartment: cert.appointmentDepartment || '',
-        preliminaryDiagnosis: cert.preliminaryDiagnosis || '',
-        registrationNo: cert.registrationNo,
-        outpatientDate: cert.outpatientDate || '',
-        prescribingDoctorName: cert.prescribingDoctorName || '',
-      },
-    });
+    for (let attempt = 0; attempt < maxRetries; attempt += 1) {
+      try {
+        const registrationNo = await this.generateRegistrationNo();
 
-    return cert;
+        const insertData: typeof hospitalCertificates.$inferInsert = {
+          registrationNo,
+          patientName: dto.patientName.trim(),
+          patientGender: dto.patientGender || undefined,
+          patientAge: dto.patientAge || undefined,
+          contactPhone: dto.contactPhone || undefined,
+          contactPerson: dto.contactPerson || undefined,
+          contactPersonPhone: dto.contactPersonPhone || undefined,
+          preliminaryDiagnosis: dto.preliminaryDiagnosis || undefined,
+          appointmentDepartment: dto.appointmentDepartment || undefined,
+          appointmentWard: dto.appointmentWard || undefined,
+          outpatientDate: outpatientDateVal,
+          condition: dto.condition || 'normal',
+          isDaycare: dto.isDaycare ?? false,
+          depositAmount: String(depositVal),
+          applyDepartment: dto.applyDepartment || undefined,
+          prescribingDoctorId: safeUuid(dto.prescribingDoctorId),
+          prescribingDoctorName: dto.prescribingDoctorName || undefined,
+          doctorSignature: dto.doctorSignature || undefined,
+          clinicRecordId: safeUuid(dto.clinicRecordId),
+        };
+
+        const [result] = await this.db
+          .insert(hospitalCertificates)
+          .values(insertData)
+          .returning({ id: hospitalCertificates.id });
+
+        const cert = await this.getHospitalCertificate(result.id);
+
+        // 触发自动发信（fire-and-forget，不阻塞响应）
+        this.mailService.triggerAutoSend({
+          docType: 'inpatient_cert',
+          recordId: cert.id,
+          recordNo: cert.registrationNo,
+          patientName: cert.patientName,
+          docName: '住院证',
+          fields: {
+            patientName: cert.patientName,
+            appointmentDepartment: cert.appointmentDepartment || '',
+            preliminaryDiagnosis: cert.preliminaryDiagnosis || '',
+            registrationNo: cert.registrationNo,
+            outpatientDate: cert.outpatientDate || '',
+            prescribingDoctorName: cert.prescribingDoctorName || '',
+          },
+        });
+
+        return cert;
+      } catch (err) {
+        lastError = err;
+        const pgCode = this.extractPgErrorCode(err);
+        // 23505 = unique_violation：登记号并发冲突，重试
+        if (pgCode === '23505') {
+          this.logger.warn(`住院证登记号唯一冲突，第 ${attempt + 1} 次重试`);
+          continue;
+        }
+        // 其他错误直接抛出
+        throw err;
+      }
+    }
+
+    // 所有重试都失败
+    this.logger.error('住院证创建失败，多次重试后登记号仍冲突', lastError as Error);
+    throw new ConflictException('住院证创建失败，请稍后重试');
   }
 
   async sendHospitalCertificateToPatient(
@@ -5118,6 +5187,178 @@ export class HisService implements OnModuleInit {
     });
 
     return result;
+  }
+
+  async sendSurgeryRequestToPatient(
+    id: string,
+    recipientEmail: string,
+    imageBase64?: string,
+  ): Promise<{ success: boolean; error?: string }> {
+    const request = await this.getSurgeryRequest(id);
+    if (!request) {
+      return { success: false, error: '手术申请单不存在' };
+    }
+
+    const result = await this.mailService.sendDocToRecipient({
+      docType: 'surgery_request',
+      recordId: request.id,
+      recordNo: request.requestNo,
+      recipientEmail,
+      patientName: request.patientName,
+      trigger: 'manual',
+      imageBase64,
+      fields: {
+        patientName: request.patientName,
+        department: request.department || '',
+        surgeryName: request.surgeryName || '',
+        surgerySite: request.surgerySite || '',
+        surgeon: request.surgeonName || '',
+        requestTime: request.createdAt ? this.formatDateTimeForMail(request.createdAt) : '',
+        inpatientNo: request.bedNo || '',
+      },
+    });
+
+    return result;
+  }
+
+  async sendSurgeryRecordToPatient(
+    id: string,
+    recipientEmail: string,
+    imageBase64?: string,
+    recordData?: {
+      patientName?: string;
+      surgeryName?: string;
+      surgeryDate?: string;
+      surgeon?: string;
+      anesthesiaType?: string;
+      department?: string;
+      inpatientNo?: string;
+      recordNo?: string;
+    },
+  ): Promise<{ success: boolean; error?: string }> {
+    // 优先从传入的 recordData 取（手术记录为前端 localStorage 数据时）
+    const patientName = recordData?.patientName || '';
+    const recordNo = recordData?.recordNo || id;
+
+    const result = await this.mailService.sendDocToRecipient({
+      docType: 'surgery_record',
+      recordId: id,
+      recordNo,
+      recipientEmail,
+      patientName,
+      trigger: 'manual',
+      imageBase64,
+      fields: {
+        patientName,
+        surgeryName: recordData?.surgeryName || '',
+        surgeryDate: recordData?.surgeryDate || '',
+        surgeon: recordData?.surgeon || '',
+        anesthesiaType: recordData?.anesthesiaType || '',
+        department: recordData?.department || '',
+        inpatientNo: recordData?.inpatientNo || '',
+      },
+    });
+
+    return result;
+  }
+
+  // ======== 手动发送文书邮件（支持自定义主题/正文） ========
+
+  /**
+   * 手动发送手术申请单邮件（支持自定义主题/正文、是否附文书图片）
+   */
+  async sendSurgeryRequestEmail(
+    id: string,
+    params: {
+      recipientEmail: string;
+      subject?: string;
+      body?: string;
+      attachDocument?: boolean;
+      imageBase64?: string;
+    },
+  ): Promise<{ success: boolean; logId?: string; error?: string }> {
+    const request = await this.getSurgeryRequest(id);
+    if (!request) {
+      return { success: false, error: '手术申请单不存在' };
+    }
+
+    return this.mailService.sendManualDocEmail({
+      docType: 'surgery_request',
+      recordId: request.id,
+      recordNo: request.requestNo,
+      recipientEmail: params.recipientEmail,
+      patientName: request.patientName,
+      subject: params.subject,
+      body: params.body,
+      attachDocument: params.attachDocument,
+      imageBase64: params.imageBase64,
+      fields: {
+        patientName: request.patientName,
+        department: request.department || '',
+        surgeryName: request.surgeryName || '',
+        surgerySite: request.surgerySite || '',
+        surgeon: request.surgeonName || '',
+        requestTime: request.createdAt ? this.formatDateTimeForMail(request.createdAt) : '',
+        inpatientNo: request.bedNo || '',
+        applyDepartment: request.department || '',
+        surgeryDepartment: request.surgeryDepartment || '',
+        scheduledDate: request.scheduledDate || '',
+        surgeonName: request.surgeonName || '',
+      },
+    });
+  }
+
+  /**
+   * 手动发送手术记录邮件（支持自定义主题/正文、是否附文书图片）
+   * recordData 为前端传入的手术记录数据（手术记录目前为前端 localStorage 存储）
+   */
+  async sendSurgeryRecordEmail(
+    id: string,
+    params: {
+      recipientEmail: string;
+      subject?: string;
+      body?: string;
+      attachDocument?: boolean;
+      imageBase64?: string;
+      recordData?: {
+        patientName?: string;
+        surgeryName?: string;
+        surgeryDate?: string;
+        surgeon?: string;
+        anesthesiaType?: string;
+        department?: string;
+        surgeryDepartment?: string;
+        inpatientNo?: string;
+        recordNo?: string;
+        surgeonName?: string;
+      };
+    },
+  ): Promise<{ success: boolean; logId?: string; error?: string }> {
+    const patientName = params.recordData?.patientName || '';
+    const recordNo = params.recordData?.recordNo || id;
+
+    return this.mailService.sendManualDocEmail({
+      docType: 'surgery_record',
+      recordId: id,
+      recordNo,
+      recipientEmail: params.recipientEmail,
+      patientName,
+      subject: params.subject,
+      body: params.body,
+      attachDocument: params.attachDocument,
+      imageBase64: params.imageBase64,
+      fields: {
+        patientName,
+        surgeryName: params.recordData?.surgeryName || '',
+        surgeryDate: params.recordData?.surgeryDate || '',
+        surgeon: params.recordData?.surgeon || params.recordData?.surgeonName || '',
+        surgeonName: params.recordData?.surgeonName || params.recordData?.surgeon || '',
+        anesthesiaType: params.recordData?.anesthesiaType || '',
+        department: params.recordData?.department || params.recordData?.surgeryDepartment || '',
+        surgeryDepartment: params.recordData?.surgeryDepartment || params.recordData?.department || '',
+        inpatientNo: params.recordData?.inpatientNo || '',
+      },
+    });
   }
 
   // 更新住院证
@@ -6963,6 +7204,7 @@ export class HisService implements OnModuleInit {
       patientGender: row.patientGender ?? undefined,
       patientAge: row.patientAge ?? undefined,
       department: row.department ?? undefined,
+      surgeryDepartment: row.surgeryDepartment ?? undefined,
       ward: row.ward ?? undefined,
       bedNo: row.bedNo ?? undefined,
       surgeryName: row.surgeryName,
@@ -7015,6 +7257,7 @@ export class HisService implements OnModuleInit {
       patientGender: dto.patientGender,
       patientAge: dto.patientAge,
       department: dto.department,
+      surgeryDepartment: dto.surgeryDepartment || undefined,
       ward: dto.ward,
       bedNo: dto.bedNo,
       surgeryName: dto.surgeryName,
@@ -7038,6 +7281,31 @@ export class HisService implements OnModuleInit {
       status,
       remark: dto.remark,
     }).returning({ id: hisSurgeryRequests.id });
+
+    // 触发自动发信（fire-and-forget，不阻塞响应）
+    const request = await this.getSurgeryRequest(result.id);
+    this.mailService.triggerAutoSend({
+      docType: 'surgery_request',
+      recordId: request.id,
+      recordNo: request.requestNo || '',
+      patientName: request.patientName,
+      patientId: request.inpatientId || '',
+      docName: '手术申请单',
+      fields: {
+        patientName: request.patientName,
+        requestNo: request.requestNo || '',
+        department: request.department || '',
+        applyDepartment: request.department || '',
+        surgeryDepartment: request.surgeryDepartment || '',
+        surgeryName: request.surgeryName || '',
+        surgerySite: request.surgerySite || '',
+        scheduledDate: request.scheduledDate || '',
+        surgeon: request.surgeonName || '',
+        surgeonName: request.surgeonName || '',
+        requestTime: request.createdAt ? this.formatDateTimeForMail(request.createdAt) : '',
+        inpatientNo: request.bedNo || '',
+      },
+    });
 
     return { id: result.id };
   }
@@ -7098,6 +7366,7 @@ export class HisService implements OnModuleInit {
     if (dto.patientGender !== undefined) patch.patientGender = dto.patientGender;
     if (dto.patientAge !== undefined) patch.patientAge = dto.patientAge;
     if (dto.department !== undefined) patch.department = dto.department;
+    if (dto.surgeryDepartment !== undefined) patch.surgeryDepartment = dto.surgeryDepartment;
     if (dto.ward !== undefined) patch.ward = dto.ward;
     if (dto.bedNo !== undefined) patch.bedNo = dto.bedNo;
     if (dto.surgeryName !== undefined) patch.surgeryName = dto.surgeryName;
@@ -7249,6 +7518,28 @@ export class HisService implements OnModuleInit {
       actualEndTime: endTime,
       surgerySummary: dto.surgerySummary,
     }).where(eq(hisSurgeryRequests.id, id));
+
+    // 手术完成后触发手术记录自动发信（fire-and-forget）
+    const record = await this.getSurgeryRequest(id);
+    this.mailService.triggerAutoSend({
+      docType: 'surgery_record',
+      recordId: record.id,
+      patientName: record.patientName,
+      patientId: record.inpatientId || '',
+      docName: '手术记录',
+      fields: {
+        patientName: record.patientName,
+        recordNo: record.requestNo || '',
+        surgeryName: record.surgeryName || '',
+        surgeryDate: record.actualEndTime ? this.formatDateTimeForMail(record.actualEndTime) : '',
+        surgeryDepartment: record.surgeryDepartment || record.department || '',
+        surgeon: record.surgeonName || '',
+        surgeonName: record.surgeonName || '',
+        anesthesiaType: record.anesthesiaType || '',
+        department: record.department || '',
+        inpatientNo: record.bedNo || '',
+      },
+    });
   }
 
   async cancelSurgeryRequest(id: string, reason?: string): Promise<void> {

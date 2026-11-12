@@ -196,6 +196,34 @@ const DEFAULT_TEMPLATES: Array<{
       { label: '住院号', value: '{{inpatientNo}}' },
     ],
   },
+  {
+    docType: 'surgery_request',
+    docName: '手术申请单',
+    subject: '【手术申请】您的手术申请已提交',
+    fields: [
+      { label: '患者姓名', value: '{{patientName}}' },
+      { label: '申请科室', value: '{{department}}' },
+      { label: '手术名称', value: '{{surgeryName}}' },
+      { label: '手术部位', value: '{{surgerySite}}' },
+      { label: '申请医生', value: '{{surgeon}}' },
+      { label: '申请时间', value: '{{requestTime}}' },
+      { label: '住院号', value: '{{inpatientNo}}' },
+    ],
+  },
+  {
+    docType: 'surgery_record',
+    docName: '手术记录',
+    subject: '【手术记录】您的手术记录已完成',
+    fields: [
+      { label: '患者姓名', value: '{{patientName}}' },
+      { label: '手术名称', value: '{{surgeryName}}' },
+      { label: '手术日期', value: '{{surgeryDate}}' },
+      { label: '主刀医生', value: '{{surgeon}}' },
+      { label: '麻醉方式', value: '{{anesthesiaType}}' },
+      { label: '手术科室', value: '{{department}}' },
+      { label: '住院号', value: '{{inpatientNo}}' },
+    ],
+  },
 ];
 
 // 默认规则种子数据
@@ -989,6 +1017,8 @@ export class MailService implements OnModuleInit {
     'exam_request',
     'lab_request',
     'consultation',
+    'surgery_request',
+    'surgery_record',
   ] as const;
 
   private readonly DOC_NAME_MAP: Record<string, string> = {
@@ -998,6 +1028,8 @@ export class MailService implements OnModuleInit {
     exam_request: '检查申请单',
     lab_request: '检验申请单',
     consultation: '会诊单',
+    surgery_request: '手术申请单',
+    surgery_record: '手术记录',
     scale_report: '量表报告',
     critical_value: '危急值提醒',
   };
@@ -1655,5 +1687,252 @@ export class MailService implements OnModuleInit {
     }
 
     return result;
+  }
+
+  /**
+   * 手动发送文书邮件（支持自定义主题/正文覆盖模板）
+   * 适用于页面「发送邮件」按钮手动触发场景
+   */
+  async sendManualDocEmail(params: {
+    docType: string;
+    recordId: string;
+    recordNo?: string;
+    recipientEmail: string;
+    patientName?: string;
+    /** 自定义主题，为空时用默认模板 */
+    subject?: string;
+    /** 自定义正文（纯文本或 HTML），为空时用默认模板渲染 */
+    body?: string;
+    /** 是否附上文书图片 */
+    attachDocument?: boolean;
+    /** 前端传来的文书图片 base64（attachDocument=true 时优先使用） */
+    imageBase64?: string;
+    fields: Record<string, string>;
+  }): Promise<EmailSendResult> {
+    const {
+      docType,
+      recordId,
+      recordNo,
+      recipientEmail,
+      patientName,
+      subject: customSubject,
+      body: customBody,
+      attachDocument,
+      imageBase64,
+      fields,
+    } = params;
+
+    const tpl = await this.getTemplateByDocType(docType);
+
+    // 准备附件
+    let pngBuffer: Buffer | null = null;
+    let documentImageUrl = '';
+    let documentDownloadUrl = '';
+    const attachments: Array<{
+      filename: string;
+      path?: string;
+      content?: Buffer;
+      contentType?: string;
+    }> = [];
+
+    if (attachDocument) {
+      // 优先使用前端截图
+      if (imageBase64) {
+        try {
+          const base64Data = imageBase64.replace(/^data:image\/png;base64,/, '');
+          pngBuffer = Buffer.from(base64Data, 'base64');
+        } catch (err) {
+          this.logger.warn(
+            `手动发信 base64 图片解码失败: ${docType} / ${recordNo}`,
+            err instanceof Error ? err.message : String(err),
+          );
+        }
+      } else if (
+        this.IMAGE_SUPPORTED_DOC_TYPES.includes(
+          docType as typeof this.IMAGE_SUPPORTED_DOC_TYPES[number],
+        )
+      ) {
+        // 服务端生成
+        try {
+          pngBuffer = await this.generateDocumentImage({
+            docType,
+            recordNo: recordNo || '',
+            patientName: patientName || fields.patientName || '患者',
+            patientGender: fields.gender || fields.patientGender || '—',
+            patientAge: fields.age || fields.patientAge || '—',
+            department:
+              fields.department ||
+              fields.appointmentDepartment ||
+              fields.examDepartment ||
+              fields.surgeryDepartment ||
+              '—',
+            doctorName:
+              fields.doctorName ||
+              fields.prescribingDoctorName ||
+              fields.requestingDoctor ||
+              fields.surgeonName ||
+              fields.surgeon ||
+              '—',
+            date:
+              fields.visitDate ||
+              fields.requestTime ||
+              fields.outpatientDate ||
+              fields.surgeryDate ||
+              fields.scheduledDate ||
+              '',
+            diagnosis:
+              fields.preliminaryDiagnosis ||
+              fields.dischargeDiagnosis ||
+              fields.diagnosis ||
+              '',
+            visitDate: fields.visitDate || fields.outpatientDate || '',
+            address: fields.address || '',
+            phone: fields.phone || '',
+            stampEnabled: false,
+          });
+        } catch (err) {
+          this.logger.warn(
+            `手动发信图片生成跳过: ${docType} / ${recordNo}`,
+            err instanceof Error ? err.message : String(err),
+          );
+        }
+      }
+
+      if (pngBuffer) {
+        try {
+          const docName = this.DOC_NAME_MAP[docType] || '文书';
+          const fileName = `${docName}-${recordNo || 'record'}.png`;
+          const uploadResult = await this.fileService.upload(pngBuffer, {
+            fileName,
+            contentType: 'image/png',
+          });
+          const downloadUrl =
+            (uploadResult as { downloadURL?: string; downloadUrl?: string })
+              .downloadURL ||
+            (uploadResult as { downloadURL?: string; downloadUrl?: string })
+              .downloadUrl ||
+            '';
+          if (downloadUrl) {
+            documentImageUrl = downloadUrl;
+            documentDownloadUrl = downloadUrl;
+          }
+          attachments.push({
+            filename: fileName,
+            content: pngBuffer,
+            contentType: 'image/png',
+          });
+        } catch (err) {
+          this.logger.warn(
+            `手动发信文书图片上传失败: ${docType} / ${recordNo}`,
+            err instanceof Error ? err.message : String(err),
+          );
+        }
+      }
+    }
+
+    // 构建主题和正文
+    const sendTime = this.formatDateTime(new Date());
+    const resolvedPatientName = patientName || fields.patientName || '患者';
+    const resolvedDepartment =
+      fields.department ||
+      fields.appointmentDepartment ||
+      fields.examDepartment ||
+      fields.surgeryDepartment ||
+      '';
+    const resolvedVisitDate =
+      fields.visitDate ||
+      fields.requestTime ||
+      fields.outpatientDate ||
+      fields.surgeryDate ||
+      fields.scheduledDate ||
+      '';
+
+    let subject: string;
+    let html: string;
+
+    if (customSubject) {
+      subject = customSubject;
+    } else if (tpl) {
+      subject = this.renderTemplate(tpl.subject, {
+        patientName: resolvedPatientName,
+        ...fields,
+      });
+    } else {
+      subject = `【${this.DOC_NAME_MAP[docType] || '文书'}】${resolvedPatientName}`;
+    }
+
+    if (customBody) {
+      // 自定义正文：用简单换行转 HTML 包裹在邮件框架中
+      const bodyHtml = customBody
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/\n/g, '<br />');
+      html = buildEmailTemplateHtml({
+        title: subject.replace(/^【.*?】/, '').trim(),
+        patientName: resolvedPatientName,
+        docName: tpl?.docName || this.DOC_NAME_MAP[docType] || '文书',
+        leftFields: [{ label: '正文内容', value: '' }],
+        rightFields: [],
+        department: resolvedDepartment,
+        visitDate: resolvedVisitDate,
+        viewUrl: recordId ? buildViewUrl(recordId) : '',
+        loginUrl: buildLoginUrl(),
+        sendTime,
+        documentImageUrl: attachDocument ? documentImageUrl : undefined,
+        documentDownloadUrl: attachDocument ? documentDownloadUrl : undefined,
+      });
+      // 将自定义正文插入到信息表的位置（替换掉 leftFields 表）
+      html = html.replace(
+        /<table width="100%"[^>]*>([\s\S]*?)<\/table>/,
+        `<div style="padding: 16px 20px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 6px; color: #1a202c; font-size: 14px; line-height: 1.8;">${bodyHtml}</div>`,
+      );
+    } else if (tpl) {
+      // 用默认模板渲染
+      const viewUrl = recordId ? buildViewUrl(recordId) : '';
+      const renderData: Record<string, string> = {
+        patientName: resolvedPatientName,
+        docName: tpl.docName || '',
+        viewUrl,
+        loginUrl: buildLoginUrl(),
+        department: resolvedDepartment,
+        visitDate: resolvedVisitDate,
+        documentImageUrl,
+        documentDownloadUrl,
+        sendTime,
+        ...fields,
+        inpatientNo: fields.inpatientNo || '—',
+      };
+      html = this.renderTemplate(tpl.bodyHtml, renderData);
+    } else {
+      html = `<p>您好，${resolvedPatientName}：</p><p>您的${this.DOC_NAME_MAP[docType] || '文书'}已生成。</p>`;
+    }
+
+    // 写日志
+    const logId = await this.createLog({
+      recipientEmail,
+      patientName,
+      documentType: docType,
+      recordId,
+      recordNo,
+      subject,
+      trigger: 'manual',
+      templateId: tpl?.id,
+    });
+
+    const result = await this.sendTemplateEmail({
+      to: recipientEmail,
+      subject,
+      templateHtml: html,
+      attachments: attachments.length ? attachments : undefined,
+    });
+
+    if (result.success && result.messageId) {
+      await this.markSuccess(logId, result.messageId);
+    } else {
+      await this.markFailed(logId, result.error || '发送失败');
+    }
+
+    return { ...result, logId };
   }
 }

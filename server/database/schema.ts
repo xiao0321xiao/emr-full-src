@@ -460,6 +460,7 @@ export const hisSurgeryRequests = pgTable("his_surgery_requests", {
   isDaySurgery: varchar("is_day_surgery", { length: 10 }).default('否'),
   patientCondition: text("patient_condition"),
   surgeryPurpose: text("surgery_purpose"),
+  surgeryDepartment: varchar("surgery_department", { length: 100 }),
   // System field: Creation time (auto-filled, do not modify)
   createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
   // System field: Creator (auto-filled, do not modify)

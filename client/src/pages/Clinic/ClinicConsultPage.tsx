@@ -117,7 +117,8 @@ import {
 import { SurgeryPicker } from '@client/src/components/SurgeryPicker';
 import type { SurgeryEntry } from '@client/src/data/surgery-loader';
 import { useDoctors } from '@client/src/hooks/useDoctors';
-import { updateUser } from '@client/src/api/his';
+import { updateUser, listBeds } from '@client/src/api/his';
+import type { HisBed } from '@shared/api.interface';
 import { USAGE_OPTIONS } from '@client/src/data/drug-database';
 import { EXTRA_DEPARTMENTS, getDeptIconName } from '@client/src/data/departments-extra';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
@@ -979,6 +980,9 @@ const ClinicConsultPage = () => {
   // 住院证预约科室ID（SearchableDeptSelect 选中时保存，用于科室名称回显）
   const [appointmentDeptId, setAppointmentDeptId] = useState('');
   const [applyDeptId, setApplyDeptId] = useState('');
+  // 床位选择弹窗的真实床位列表（从 /api/his/beds 获取）
+  const [wardBeds, setWardBeds] = useState<HisBed[]>([]);
+  const [wardBedsLoading, setWardBedsLoading] = useState(false);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -6918,12 +6922,41 @@ const ClinicConsultPage = () => {
                    <div className="text-sm font-medium text-slate-700">预约床位</div>
                    <button
                      type="button"
-                     onClick={() => {
-                       if (hospitalCertForm.appointmentWard) {
-                         setBedPickerOpen(true);
-                       } else {
+                     onClick={async () => {
+                       if (!hospitalCertForm.appointmentWard) {
                          toast.info('请先选择预约病区');
+                         return;
                        }
+                       // 从真实接口加载床位列表
+                       setWardBedsLoading(true);
+                       try {
+                         const params: Record<string, string | number> = {
+                           page: 1,
+                           pageSize: 200,
+                           ward: hospitalCertForm.appointmentWard,
+                         };
+                         if (appointmentDeptId) {
+                           params.deptId = appointmentDeptId;
+                         }
+                         const res = await listBeds(params);
+                         setWardBeds(res.items || []);
+                       } catch (e) {
+                         logger.warn('加载床位列表失败，使用本地床位数据', e);
+                         // 降级：使用 mock 数据
+                         const fallback = getBedsByWard(hospitalCertForm.appointmentWard).map((b) => ({
+                           id: b.id,
+                           deptId: '',
+                           bedNo: b.bedNo,
+                           ward: b.ward,
+                           roomNo: b.roomNo,
+                           bedType: b.bedType,
+                           status: b.status,
+                         })) as HisBed[];
+                         setWardBeds(fallback);
+                       } finally {
+                         setWardBedsLoading(false);
+                       }
+                       setBedPickerOpen(true);
                      }}
                      className="w-full px-2 py-1.5 border border-slate-300 rounded text-sm text-left focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/30 bg-white hover:bg-slate-50 transition-colors"
                    >
@@ -7071,14 +7104,18 @@ const ClinicConsultPage = () => {
               </DialogTitle>
             </DialogHeader>
             <div className="py-2">
-              <div className="flex items-center gap-4 mb-3 text-xs">
+              <div className="flex items-center gap-4 mb-3 text-xs flex-wrap">
                 <div className="flex items-center gap-1.5">
                   <span className="w-4 h-4 rounded bg-green-100 border border-green-300 inline-block" />
-                  <span className="text-slate-600">空闲</span>
+                  <span className="text-slate-600">空床</span>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <span className="w-4 h-4 rounded bg-red-100 border border-red-300 inline-block" />
                   <span className="text-slate-600">已占用</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span className="w-4 h-4 rounded bg-amber-100 border border-amber-300 inline-block" />
+                  <span className="text-slate-600">已预约</span>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <span className="w-4 h-4 rounded bg-yellow-100 border border-yellow-300 inline-block" />
@@ -7086,50 +7123,72 @@ const ClinicConsultPage = () => {
                 </div>
                 <div className="flex items-center gap-1.5">
                   <span className="w-4 h-4 rounded bg-slate-200 border border-slate-300 inline-block" />
-                  <span className="text-slate-600">维修</span>
+                  <span className="text-slate-600">维护中</span>
                 </div>
                 <div className="ml-auto text-slate-500">
-                  共 {getBedsByWard(hospitalCertForm.appointmentWard).length} 床，空闲 {getBedsByWard(hospitalCertForm.appointmentWard).filter((b) => b.status === 'empty').length}
+                  {wardBedsLoading ? '加载中...' : `共 ${wardBeds.length} 床，空闲 ${wardBeds.filter((b) => b.status === 'empty').length}`}
                 </div>
               </div>
-              <div className="grid grid-cols-10 gap-1.5">
-                {getBedsByWard(hospitalCertForm.appointmentWard).map((bed: BedItem) => {
-                  const isOccupied = bed.status === 'occupied';
-                  const isCleaning = bed.status === 'cleaning';
-                  const isMaintenance = bed.status === 'maintenance';
-                  const isSelected = hospitalCertForm.appointmentBed === bed.bedNo;
-                  const isDisabled = isOccupied || isMaintenance;
-                  return (
-                    <button
-                      key={bed.id}
-                      type="button"
-                      disabled={isDisabled}
-                      onClick={() => {
-                        setHospitalCertForm((p) => ({
-                          ...p,
-                          appointmentBed: bed.bedNo,
-                        }));
-                        setBedPickerOpen(false);
-                      }}
-                      className={
-                        'h-10 text-xs rounded border transition-all ' +
-                        (isMaintenance
-                          ? 'bg-slate-200 border-slate-300 text-slate-400 cursor-not-allowed'
-                          : isOccupied
-                          ? 'bg-red-50 border-red-200 text-red-400 cursor-not-allowed'
-                          : isCleaning
-                          ? 'bg-yellow-50 border-yellow-300 text-yellow-700 hover:bg-yellow-100 cursor-pointer'
-                          : isSelected
-                          ? 'bg-blue-600 border-blue-600 text-white cursor-pointer shadow-md'
-                          : 'bg-green-50 border-green-300 text-green-700 hover:bg-green-100 cursor-pointer')
-                      }
-                      title={`${bed.bedNo}床 · ${bed.status === 'empty' ? '空闲' : bed.status === 'occupied' ? '已占用' : bed.status === 'cleaning' ? '清扫中' : '维修中'} · ${bed.price}元/天`}
-                    >
-                      {bed.bedNo}
-                    </button>
-                  );
-                })}
-              </div>
+              {wardBedsLoading ? (
+                <div className="flex items-center justify-center py-12 text-slate-400 text-sm">
+                  加载床位中...
+                </div>
+              ) : wardBeds.length === 0 ? (
+                <div className="flex items-center justify-center py-12 text-slate-400 text-sm">
+                  该病区暂无床位数据
+                </div>
+              ) : (
+                <div className="grid grid-cols-10 gap-1.5">
+                  {wardBeds.map((bed: HisBed) => {
+                    const isOccupied = bed.status === 'occupied';
+                    const isReserved = bed.status === 'reserved';
+                    const isCleaning = bed.status === 'cleaning';
+                    const isMaintenance = bed.status === 'maintenance';
+                    const isSelected = hospitalCertForm.appointmentBed === bed.bedNo;
+                    // 已占用、已预约、维护中的床位不可选
+                    const isDisabled = isOccupied || isReserved || isMaintenance;
+                    const tooltipText = isOccupied
+                      ? '该床位已占用'
+                      : isReserved
+                      ? '该床位已预约'
+                      : isMaintenance
+                      ? '该床位维护中'
+                      : `${bed.bedNo}床 · 空床`;
+                    return (
+                      <button
+                        key={bed.id}
+                        type="button"
+                        disabled={isDisabled}
+                        onClick={() => {
+                          if (isDisabled) return;
+                          setHospitalCertForm((p) => ({
+                            ...p,
+                            appointmentBed: bed.bedNo,
+                          }));
+                          setBedPickerOpen(false);
+                        }}
+                        className={
+                          'h-10 text-xs rounded border transition-all relative ' +
+                          (isMaintenance
+                            ? 'bg-slate-200 border-slate-300 text-slate-400 cursor-not-allowed'
+                            : isOccupied
+                            ? 'bg-red-50 border-red-200 text-red-400 cursor-not-allowed'
+                            : isReserved
+                            ? 'bg-amber-50 border-amber-200 text-amber-500 cursor-not-allowed'
+                            : isCleaning
+                            ? 'bg-yellow-50 border-yellow-300 text-yellow-700 hover:bg-yellow-100 cursor-pointer'
+                            : isSelected
+                            ? 'bg-blue-600 border-blue-600 text-white cursor-pointer shadow-md'
+                            : 'bg-green-50 border-green-300 text-green-700 hover:bg-green-100 cursor-pointer')
+                        }
+                        title={tooltipText}
+                      >
+                        <span className="block">{bed.bedNo}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
             <DialogFooter>
               {hospitalCertForm.appointmentBed && (

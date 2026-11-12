@@ -2191,6 +2191,7 @@ export interface HisSurgeryRequest {
   patientGender?: string;
   patientAge?: string;
   department?: string;
+  surgeryDepartment?: string;
   ward?: string;
   bedNo?: string;
   surgeryName: string;
@@ -2237,6 +2238,7 @@ export interface CreateHisSurgeryRequestRequest {
   patientGender?: string;
   patientAge?: string;
   department?: string;
+  surgeryDepartment?: string;
   ward?: string;
   bedNo?: string;
   surgeryName: string;
@@ -2266,6 +2268,7 @@ export interface UpdateHisSurgeryRequestRequest {
   patientGender?: string;
   patientAge?: string;
   department?: string;
+  surgeryDepartment?: string;
   ward?: string;
   bedNo?: string;
   surgeryName?: string;
@@ -2630,7 +2633,18 @@ export interface TestEmailSendRequest {
 export interface EmailSendResult {
   success: boolean;
   messageId?: string;
+  logId?: string;
   error?: string;
+}
+
+/** 手动发送文书邮件请求 */
+export interface SendDocEmailRequest {
+  recipientEmail: string;
+  subject?: string;
+  body?: string;
+  attachDocument?: boolean;
+  /** 前端截图的 base64 data URL，attachDocument 为 true 时可用 */
+  imageBase64?: string;
 }
 
 export interface SmtpConfigStatus {

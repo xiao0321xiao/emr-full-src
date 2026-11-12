@@ -89,7 +89,22 @@ export function openPrintWindow(html: string, title: string): void {
     })();
     <` + '/script>';
 
-  const withStyles = html.replace(
+  const escapedTitle = title.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const titleTag = `<title>${escapedTitle}</title>`;
+
+  let withTitle: string;
+  if (/<head[^>]*>/i.test(html)) {
+    // 已有 head：把 title 注入到 <head> 末尾（在 </head> 之前）
+    withTitle = html.replace(/<\/head>/i, `${titleTag}</head>`);
+  } else if (/<html[^>]*>/i.test(html)) {
+    // 有 html 但无 head：在 <html> 后插入 <head>title</head>
+    withTitle = html.replace(/(<html[^>]*>)/i, `$1<head>${titleTag}</head>`);
+  } else {
+    // 没有 html 标签：由下方完整包装处理
+    withTitle = html;
+  }
+
+  const withStyles = withTitle.replace(
     /<\/head>/i,
     `${printStyle}</head>`,
   );
@@ -100,7 +115,7 @@ export function openPrintWindow(html: string, title: string): void {
   const hasBody = /<body/i.test(html);
   const finalHtml = hasBody
     ? withToolbar.replace('</body>', `${autoPrintScript}</body>`)
-    : `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${title}</title></head><body>${toolbar}${html}${autoPrintScript}</body></html>`;
+    : `<!DOCTYPE html><html><head><meta charset="UTF-8">${titleTag}${printStyle}</head><body>${toolbar}${html}${autoPrintScript}</body></html>`;
 
   w.document.open();
   w.document.write(finalHtml);

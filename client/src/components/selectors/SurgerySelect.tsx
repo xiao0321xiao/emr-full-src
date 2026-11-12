@@ -437,7 +437,7 @@ export function SurgerySelect({
             {/* 项目列表 - 多选勾选 */}
             <div
               ref={modalListRef}
-              className="max-h-[40vh] overflow-y-auto border border-slate-200 rounded-md"
+              className="max-h-[40vh] overflow-y-auto border border-slate-200 rounded-md overscroll-contain"
             >
               {isLoading && modalFilteredItems.length === 0 ? (
                 <div className="text-center py-8 text-slate-400 text-sm">

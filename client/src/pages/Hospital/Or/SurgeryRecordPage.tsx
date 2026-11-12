@@ -9,7 +9,7 @@ import {
   deleteSurgeryRecord,
   type SharedSurgeryRecord,
 } from '@client/src/data/shared-surgery-records';
-import { FileText, Plus, Search, Eye, Edit, Download, Save, Printer, X, Image as ImageIcon, Trash2 } from 'lucide-react';
+import { FileText, Plus, Search, Eye, Edit, Download, Save, Printer, X, Image as ImageIcon, Trash2, Mail } from 'lucide-react';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -39,6 +39,8 @@ import {
 } from '@client/src/components/ui/dialog';
 import { Label } from '@client/src/components/ui/label';
 import { Textarea } from '@client/src/components/ui/textarea';
+import { Checkbox } from '@client/src/components/ui/checkbox';
+import { sendSurgeryRecordEmail } from '@client/src/api/email';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
 import { DepartmentSelect } from '@client/src/components/selectors/DepartmentSelect';
@@ -180,6 +182,16 @@ export default function SurgeryRecordPage() {
   const [postDiagnosisSearch, setPostDiagnosisSearch] = useState('');
   const [postDiagnosisCandidates, setPostDiagnosisCandidates] = useState<GroupedIcdEntry[]>([]);
   const [surgeryPickerOpen, setSurgeryPickerOpen] = useState(false);
+
+  // 发送邮件弹窗状态
+  const [emailDialogOpen, setEmailDialogOpen] = useState(false);
+  const [emailForm, setEmailForm] = useState({
+    recipientEmail: '',
+    subject: '',
+    body: '',
+    attachDocument: true,
+  });
+  const [emailSending, setEmailSending] = useState(false);
 
   // 从共享数据层加载手术记录（与 EMR 端共用同一份数据）
   // 同时从旧 key 迁移（仅当共享 key 为空时）
@@ -683,6 +695,80 @@ export default function SurgeryRecordPage() {
     }
   };
 
+  // 打开发送邮件弹窗
+  const openEmailDialog = () => {
+    if (!viewItem) return;
+    const patientName = viewItem.patient || '患者';
+    const defaultSubject = `【奶龙国第一人民医院】手术记录 - ${patientName}`;
+    const defaultBody = `您好，${patientName}：\n\n您的手术记录已完成，现将手术信息告知如下：\n\n患者姓名：${patientName}\n手术名称：${viewItem.surgeries[0] || ''}\n手术科室：${viewItem.depts?.[0] || ''}\n主刀医生：${viewItem.surgeon || ''}\n手术日期：${viewItem.date || ''}\n\n如有疑问，请联系您的主治医生。\n\n奶龙国第一人民医院`;
+    setEmailForm({
+      recipientEmail: '',
+      subject: defaultSubject,
+      body: defaultBody,
+      attachDocument: true,
+    });
+    setEmailDialogOpen(true);
+  };
+
+  // 发送手术记录邮件
+  const handleSendEmail = async () => {
+    if (!viewItem || !emailForm.recipientEmail) {
+      toast.error('请填写收件人邮箱');
+      return;
+    }
+    setEmailSending(true);
+    try {
+      // 如需附上文书图片，从页面 DOM 生成
+      let imageBase64: string | undefined;
+      if (emailForm.attachDocument) {
+        const printEl = document.querySelector('.surgery-record-view-print > div') as HTMLElement;
+        if (printEl) {
+          try {
+            const html2canvas = (await import('html2canvas')).default;
+            const canvas = await html2canvas(printEl, {
+              scale: 2,
+              backgroundColor: '#ffffff',
+              useCORS: true,
+            });
+            imageBase64 = canvas.toDataURL('image/png');
+          } catch (imgErr) {
+            logger.warn('文书图片生成失败，将不附图片', imgErr);
+          }
+        }
+      }
+
+      const result = await sendSurgeryRecordEmail(viewItem.id, {
+        recipientEmail: emailForm.recipientEmail,
+        subject: emailForm.subject || undefined,
+        body: emailForm.body || undefined,
+        attachDocument: emailForm.attachDocument,
+        imageBase64,
+        recordData: {
+          patientName: viewItem.patient || '',
+          surgeryName: viewItem.surgeries[0] || '',
+          surgeryDate: viewItem.date || '',
+          surgeon: viewItem.surgeon || '',
+          department: viewItem.depts?.[0] || '',
+          surgeryDepartment: viewItem.depts?.[0] || '',
+          surgeonName: viewItem.surgeon || '',
+          recordNo: viewItem.id,
+        },
+      });
+
+      if (result.success) {
+        toast.success('邮件发送成功');
+        setEmailDialogOpen(false);
+      } else {
+        toast.error(result.error || '邮件发送失败');
+      }
+    } catch (e) {
+      logger.error('发送手术记录邮件失败', e);
+      toast.error('邮件发送失败，请稍后重试');
+    } finally {
+      setEmailSending(false);
+    }
+  };
+
   const validateForm = (): boolean => {
     if (!formData.patient.trim()) { toast.error('请输入患者姓名'); return false; }
     if (!formData.surgeries.length || !formData.surgeries[0]?.trim()) { toast.error('请输入至少一个手术名称'); return false; }
@@ -937,7 +1023,7 @@ export default function SurgeryRecordPage() {
                 <DepartmentSelect
                   multiple
                   value={formData.depts}
-                  onChange={(depts) => setFormData({ ...formData, depts })}
+                  onChange={(depts) => setFormData({ ...formData, depts: depts.map((d) => d.name) })}
                   placeholder="选择科室"
                   allowCreate
                 />
@@ -1472,8 +1558,8 @@ export default function SurgeryRecordPage() {
                       <tr>
                         <td style={{ ...viewLabelStyle, verticalAlign: 'top', paddingTop: 8 }}>术前诊断</td>
                         <td style={{ ...viewValueStyle, minHeight: 44, verticalAlign: 'top', paddingTop: 8 }} colSpan={3}>
-                          {viewItem.preDiagnosis && viewItem.preDiagnosis.length > 0
-                            ? viewItem.preDiagnosis.map((d: DiagnosisItem) =>
+                          {(viewItem.preDiagnosis || []).length > 0
+                            ? (viewItem.preDiagnosis || []).map((d: DiagnosisItem) =>
                                 formatDiagnosisDualCode(d.name, d.code, lookupIcd11ByName(d.name)),
                               ).join('、')
                             : '无'}
@@ -1482,8 +1568,8 @@ export default function SurgeryRecordPage() {
                       <tr>
                         <td style={{ ...viewLabelStyle, verticalAlign: 'top', paddingTop: 8 }}>术后诊断</td>
                         <td style={{ ...viewValueStyle, minHeight: 44, verticalAlign: 'top', paddingTop: 8 }} colSpan={3}>
-                          {viewItem.postDiagnosis && viewItem.postDiagnosis.length > 0
-                            ? viewItem.postDiagnosis.map((d: DiagnosisItem) =>
+                          {(viewItem.postDiagnosis || []).length > 0
+                            ? (viewItem.postDiagnosis || []).map((d: DiagnosisItem) =>
                                 formatDiagnosisDualCode(d.name, d.code, lookupIcd11ByName(d.name)),
                               ).join('、')
                             : '无'}
@@ -1516,7 +1602,7 @@ export default function SurgeryRecordPage() {
                       { label: '主刀医生签名', name: viewItem.surgeonSign, date: viewItem.date, role: 'doctor' as const, field: 'surgeonSign' as const },
                       { label: '麻醉医师签名', name: viewItem.anesthetistSign, date: viewItem.date, role: 'doctor' as const, field: 'anesthetistSign' as const },
                       { label: '巡回护士签名', name: viewItem.scrubNurseSign, date: viewItem.date, role: 'nurse' as const, field: 'scrubNurseSign' as const },
-                    ] as const).map((item) => {
+                    ] as const).map((item, idx) => {
                       const sigSrc = item.name
                         ? getSignatureByName(item.name, item.role)
                         : '';
@@ -1567,8 +1653,75 @@ export default function SurgeryRecordPage() {
             <Button variant="outline" onClick={handleExportImage}>
               <ImageIcon className="w-4 h-4 mr-1" /> 导出图片
             </Button>
+            <Button variant="outline" onClick={openEmailDialog}>
+              <Mail className="w-4 h-4 mr-1" /> 发送邮件
+            </Button>
             <Button onClick={handlePrint}>
               <Printer className="w-4 h-4 mr-1" /> 打印
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 发送邮件对话框 */}
+      <Dialog open={emailDialogOpen} onOpenChange={setEmailDialogOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>发送手术记录邮件</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="sr-email-recipient">收件人邮箱 *</Label>
+              <Input
+                id="sr-email-recipient"
+                type="email"
+                placeholder="请输入收件人邮箱"
+                value={emailForm.recipientEmail}
+                onChange={(e) => setEmailForm({ ...emailForm, recipientEmail: e.target.value })}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="sr-email-subject">主题</Label>
+              <Input
+                id="sr-email-subject"
+                placeholder="邮件主题"
+                value={emailForm.subject}
+                onChange={(e) => setEmailForm({ ...emailForm, subject: e.target.value })}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="sr-email-body">正文</Label>
+              <Textarea
+                id="sr-email-body"
+                placeholder="邮件正文"
+                value={emailForm.body}
+                onChange={(e) => setEmailForm({ ...emailForm, body: e.target.value })}
+                rows={8}
+                className="resize-y"
+              />
+            </div>
+            <div className="flex items-center space-x-2">
+              <Checkbox
+                id="sr-email-attach"
+                checked={emailForm.attachDocument}
+                onCheckedChange={(checked) =>
+                  setEmailForm({ ...emailForm, attachDocument: Boolean(checked) })
+                }
+              />
+              <label
+                htmlFor="sr-email-attach"
+                className="text-sm font-medium leading-none cursor-pointer text-slate-700"
+              >
+                附上文书图片
+              </label>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEmailDialogOpen(false)}>
+              取消
+            </Button>
+            <Button onClick={handleSendEmail} disabled={emailSending}>
+              {emailSending ? '发送中...' : '发送'}
             </Button>
           </DialogFooter>
         </DialogContent>

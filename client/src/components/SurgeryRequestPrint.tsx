@@ -22,6 +22,7 @@ interface SurgeryRequestPrintProps {
     birthDate?: string;
     phone?: string;
     dept: string;
+    surgeryDept?: string;
     bedNo: string;
     patientNo: string;
     medicalRecordNo?: string;
@@ -204,7 +205,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
 
   return (
     <div className={className} style={{ fontFamily: FONT }}>
-      <div style={outerStyle}>
+      <div id="surgery-request-paper" style={outerStyle}>
         <PrintDocumentHeader
           hospitalName="奶龙国第一人民医院"
           hospitalEnName="NAILONGGUO FIRST PEOPLE'S HOSPITAL"
@@ -254,7 +255,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
               <td style={valueStyle}>{data.gender || ''}</td>
               <th style={labelStyle}>年龄</th>
               <td style={valueStyle}>{formatAge(data.age)}</td>
-              <th style={labelStyle}>科室</th>
+              <th style={labelStyle}>申请科室</th>
               <td style={{ ...valueStyle, fontSize: '9pt' }}>{data.dept || ''}</td>
             </tr>
             {/* 第2行：床号 / 住院号 / 门诊号 / 病历号 */}
@@ -302,7 +303,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
             {/* 第6行：手术科室 / 手术级别 / 急诊类型 / 麻醉方式 */}
             <tr className="no-break-inside">
               <th style={labelStyle}>手术科室</th>
-              <td style={valueStyle}>{data.dept || ''}</td>
+              <td style={valueStyle}>{data.surgeryDept || data.dept || ''}</td>
               <th style={labelStyle}>手术级别</th>
               <td style={valueStyle}>{data.level || ''}</td>
               <th style={labelStyle}>急诊类型</th>

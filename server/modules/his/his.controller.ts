@@ -1008,6 +1008,11 @@ class CreateSurgeryRequestDto implements CreateHisSurgeryRequestRequest {
 
   @IsString()
   @IsOptional()
+  @MaxLength(100)
+  surgeryDepartment?: string;
+
+  @IsString()
+  @IsOptional()
   @MaxLength(50)
   ward?: string;
 
@@ -1131,6 +1136,11 @@ class UpdateSurgeryRequestDto implements UpdateHisSurgeryRequestRequest {
   @IsOptional()
   @MaxLength(100)
   department?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(100)
+  surgeryDepartment?: string;
 
   @IsString()
   @IsOptional()
@@ -1790,6 +1800,69 @@ class UpdateEmailRuleDto implements UpdateEmailRuleRequest {
   @IsOptional()
   @IsBoolean()
   fallbackGuardian?: boolean;
+}
+
+class SendSurgeryEmailDto {
+  @IsString()
+  @IsNotEmpty({ message: '收件人邮箱不能为空' })
+  @MaxLength(200)
+  recipientEmail!: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(200)
+  subject?: string;
+
+  @IsString()
+  @IsOptional()
+  body?: string;
+
+  @IsBoolean()
+  @IsOptional()
+  attachDocument?: boolean;
+
+  @IsString()
+  @IsOptional()
+  imageBase64?: string;
+}
+
+class SendSurgeryRecordEmailDto {
+  @IsString()
+  @IsNotEmpty({ message: '收件人邮箱不能为空' })
+  @MaxLength(200)
+  recipientEmail!: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(200)
+  subject?: string;
+
+  @IsString()
+  @IsOptional()
+  body?: string;
+
+  @IsBoolean()
+  @IsOptional()
+  attachDocument?: boolean;
+
+  @IsString()
+  @IsOptional()
+  imageBase64?: string;
+
+  @IsObject()
+  @IsOptional()
+  recordData?: {
+    patientName?: string;
+    surgeryName?: string;
+    surgeryDate?: string;
+    surgeon?: string;
+    anesthesiaType?: string;
+    department?: string;
+    surgeryDepartment?: string;
+    inpatientNo?: string;
+    recordNo?: string;
+    surgeonName?: string;
+  };
 }
 
 @Controller('api/his')
@@ -2973,6 +3046,47 @@ export class HisController {
       body.email,
       body.imageBase64,
     );
+  }
+
+  // 手动发送手术申请单邮件
+  @Post('email/surgery-request/:id/send')
+  async sendSurgeryRequestEmail(
+    @Req() req: Request,
+    @Param('id') id: string,
+    @Body() body: SendSurgeryEmailDto,
+  ): Promise<{ success: boolean; logId?: string; error?: string }> {
+    await this.validateHisToken(req);
+    if (!body?.recipientEmail) {
+      throw new BadRequestException('收件人邮箱不能为空');
+    }
+    return this.hisService.sendSurgeryRequestEmail(id, {
+      recipientEmail: body.recipientEmail,
+      subject: body.subject,
+      body: body.body,
+      attachDocument: body.attachDocument,
+      imageBase64: body.imageBase64,
+    });
+  }
+
+  // 手动发送手术记录邮件
+  @Post('email/surgery-record/:id/send')
+  async sendSurgeryRecordEmail(
+    @Req() req: Request,
+    @Param('id') id: string,
+    @Body() body: SendSurgeryRecordEmailDto,
+  ): Promise<{ success: boolean; logId?: string; error?: string }> {
+    await this.validateHisToken(req);
+    if (!body?.recipientEmail) {
+      throw new BadRequestException('收件人邮箱不能为空');
+    }
+    return this.hisService.sendSurgeryRecordEmail(id, {
+      recipientEmail: body.recipientEmail,
+      subject: body.subject,
+      body: body.body,
+      attachDocument: body.attachDocument,
+      imageBase64: body.imageBase64,
+      recordData: body.recordData,
+    });
   }
 
   // 门诊排班列表，支持按科室、医生、星期几过滤
