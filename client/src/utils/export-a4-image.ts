@@ -831,6 +831,47 @@ const distributeUnitsToPages = (
     pageStartIdx = pageEndIdx + 1;
   }
 
+  // ---- 孤儿页修复：避免中间页或末页只有极少量内容（如单独一个二维码） ----
+  // 如果某页内容总高度不足页面可用高度的 45%，且不是第一页，
+  // 就从前一页末尾逐个挪单元过来，直到达到阈值或前一页只剩1个单元或溢出。
+  // 从后往前扫描（末页优先保证足够内容）。
+  const MIN_PAGE_RATIO = 0.45;
+  for (let p = pages.length - 1; p >= 1; p -= 1) {
+    const page = pages[p];
+    if (page.length === 0) continue;
+    const prevPage = pages[p - 1];
+    if (prevPage.length <= 1) continue;
+
+    let firstTop = page[0].top;
+    let lastBottom = page[page.length - 1].top + page[page.length - 1].height;
+    let pageContentH = lastBottom - firstTop;
+    // 表格续页需加上表头高度
+    if (page[0].type === 'table-row' && page[0].tableGroup) {
+      const info = tableGroupInfo.get(page[0].tableGroup);
+      if (info) {
+        pageContentH = info.headerBlockHeight + info.headerToRowGap + pageContentH;
+      }
+    }
+
+    // 从前一页末尾逐个挪单元，直到够高或不能再挪
+    while (pageContentH < contentHeight * MIN_PAGE_RATIO && prevPage.length > 1) {
+      const lastUnitOfPrev = prevPage[prevPage.length - 1];
+      const newFirstTop = lastUnitOfPrev.top;
+      const newHeight = lastBottom - newFirstTop;
+      if (newHeight > contentHeight) break; // 挪过来会溢出，停止
+      prevPage.pop();
+      page.unshift(lastUnitOfPrev);
+      firstTop = newFirstTop;
+      pageContentH = lastBottom - firstTop;
+      if (page[0].type === 'table-row' && page[0].tableGroup) {
+        const info = tableGroupInfo.get(page[0].tableGroup);
+        if (info) {
+          pageContentH = info.headerBlockHeight + info.headerToRowGap + pageContentH;
+        }
+      }
+    }
+  }
+
   return pages;
 };
 
