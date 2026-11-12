@@ -1518,6 +1518,23 @@ export default function AdmissionPage() {
     openPrintWindow(printHtml, '住院证');
   };
 
+  const handleExportCertDocx = async (): Promise<void> => {
+    if (!printCertData) return;
+    try {
+      const printEl = document.getElementById('hospital-cert-print-area');
+      if (!printEl) {
+        toast.error('导出 Word 失败：未找到内容');
+        return;
+      }
+      const { exportNodeToDocx } = await import('@client/src/utils/export-html-to-docx');
+      await exportNodeToDocx(printEl, {
+        fileName: `住院证_${printCertData.patientName || '未命名'}.docx`,
+      });
+    } catch (e) {
+      logger.error('住院证导出 Word 失败', e);
+    }
+  };
+
   /**
    * 更新指定住院证的状态（写入 localStorage）
    * 入院登记成功后调用，将状态从 pending 改为 admitted
@@ -2458,6 +2475,14 @@ export default function AdmissionPage() {
                 >
                   <Eye size={16} />
                   查看
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExportCertDocx}
+                  className="px-4 py-2 text-sm bg-emerald-600 text-white rounded hover:bg-emerald-700 transition-colors flex items-center gap-1.5 whitespace-nowrap flex-shrink-0"
+                >
+                  <FileText size={16} />
+                  导出Word
                 </button>
                 <button
                   type="button"

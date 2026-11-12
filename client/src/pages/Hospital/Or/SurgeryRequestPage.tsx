@@ -1151,33 +1151,21 @@ export default function SurgeryRequestPage() {
     }
     toast.info('正在生成图片...');
     try {
-      // 复用详情弹窗里 SurgeryRequestPrint 渲染出的纸张 DOM，所见即所印
       const printEl = document.getElementById('surgery-request-paper');
       if (!printEl) {
         toast.error('导出图片失败：未找到内容');
         return;
       }
-      const clone = printEl.cloneNode(true) as HTMLElement;
-      const container = document.createElement('div');
-      container.appendChild(clone);
-      document.body.appendChild(container);
-      container.style.position = 'fixed';
-      container.style.left = '-99999px';
-      container.style.top = '0';
-      container.style.opacity = '1';
-      container.style.pointerEvents = 'none';
-      container.style.zIndex = '-1';
 
       const { exportA4PagedImages } = await import('@client/src/utils/export-a4-image');
       try {
-        await exportA4PagedImages(clone, { fileName: `手术申请单_${selectedRecord.patientName}` });
+        await exportA4PagedImages(printEl, { fileName: `手术申请单_${selectedRecord.patientName}` });
         toast.success('导出图片成功');
-      } finally {
-        if (container.parentNode) container.parentNode.removeChild(container);
+      } catch (innerErr) {
+        logger.error('手术申请单导出图片失败', innerErr);
       }
     } catch (e) {
       logger.error('手术申请单导出图片失败', e);
-      // 错误已由 exportA4PagedImages 统一 toast
     }
   };
 
@@ -1298,16 +1286,32 @@ export default function SurgeryRequestPage() {
       container.style.pointerEvents = 'none';
       container.style.zIndex = '-1';
 
-      const { exportA4PagedImages } = await import('@client/src/utils/export-a4-image');
+      const { exportNodeToDocx } = await import('@client/src/utils/export-html-to-docx');
       try {
-        await exportA4PagedImages(printNode, { fileName: '手术申请单_空白模板' });
-        toast.success('导出模板成功');
+        await exportNodeToDocx(printNode, { fileName: '手术申请单_空白模板.docx' });
       } finally {
         if (container.parentNode) container.parentNode.removeChild(container);
       }
     } catch (e) {
       logger.error('手术申请单导出模板失败', e);
-      // 错误已由 exportA4PagedImages 统一 toast
+      toast.error('导出模板失败，请稍后重试');
+    }
+  };
+
+  const handleExportDocx = async () => {
+    if (!selectedRecord) return;
+    try {
+      const printEl = document.getElementById('surgery-request-paper');
+      if (!printEl) {
+        toast.error('导出 Word 失败：未找到内容');
+        return;
+      }
+      const { exportNodeToDocx } = await import('@client/src/utils/export-html-to-docx');
+      await exportNodeToDocx(printEl, {
+        fileName: `手术申请单_${selectedRecord.patientName}.docx`,
+      });
+    } catch (e) {
+      logger.error('手术申请单导出 Word 失败', e);
     }
   };
 
@@ -2435,6 +2439,9 @@ export default function SurgeryRequestPage() {
             )}
             <Button variant="outline" onClick={handleExportTemplate} className="btn-nowrap">
               <FileText className="w-4 h-4 mr-1" /> 导出模板
+            </Button>
+            <Button variant="outline" onClick={handleExportDocx} className="btn-nowrap">
+              <FileText className="w-4 h-4 mr-1" /> 导出Word
             </Button>
             <Button variant="outline" onClick={handleExportImage} className="btn-nowrap">
               <ImageIcon className="w-4 h-4 mr-1" /> 导出图片

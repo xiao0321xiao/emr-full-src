@@ -128,8 +128,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
 
   const labelStyle: React.CSSProperties = {
     whiteSpace: 'nowrap',
-    minWidth: '76px',
-    width: '76px',
+    width: '110px',
     padding: '2px 4px',
     textAlign: 'center',
     verticalAlign: 'middle',
@@ -140,8 +139,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
 
   const wideLabelStyle: React.CSSProperties = {
     ...labelStyle,
-    width: '96px',
-    minWidth: '96px',
+    width: '110px',
   };
 
   const valueStyle: React.CSSProperties = {
@@ -211,14 +209,12 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
           hospitalEnName="NAILONGGUO FIRST PEOPLE'S HOSPITAL"
           title="手术申请单"
           cnFontSize={24}
-          cnLetterSpacing="3px"
           enFontSize={12}
-          enLetterSpacing="0.5px"
           titleFontSize={20}
           titleLetterSpacing="0.15em"
           showDivider={true}
           dividerWidth="2px"
-          hospitalBlockWidth={420}
+          nameBlockWidthRatio={0.8}
           subtitleContent={
             <div
               style={{
@@ -245,7 +241,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
         />
 
         {/* 信息表格 */}
-        <table className="print-table" style={{ width: '100%', tableLayout: 'auto', borderCollapse: 'collapse' }}>
+        <table className="print-table" style={{ width: '100%', tableLayout: 'fixed', borderCollapse: 'collapse' }}>
           <tbody>
             {/* 第1行：姓名 / 性别 / 年龄 / 出生日期 / 科室 / 联系电话 */}
             <tr className="no-break-inside">
