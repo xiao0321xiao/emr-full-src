@@ -218,13 +218,12 @@ export default function EmrInpatientRecordPage() {
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
   .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; }
   .print-empty { text-align: center; color: #94a3b8; padding: 40px 0; }
-  .print-signature-block { margin-top: 24px; display: flex; justify-content: flex-end; }
-  .print-signature-inner { position: relative; display: inline-flex; flex-direction: column; align-items: flex-start; }
-  .print-sign-row { display: flex; align-items: center; gap: 4px; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #1e293b; min-height: 28px; }
-  .print-sign-name { white-space: nowrap; flex-shrink: 0; margin-right: 6px; }
-  .print-sign-img { display: flex; align-items: center; justify-content: center; width: 90px; height: 28px; overflow: hidden; flex-shrink: 0; margin-left: 4px; }
-  .print-sign-img img { width: 100%; height: 100%; object-fit: contain; background: transparent; }
-  .print-sign-date-row { width: 100%; display: flex; justify-content: space-between; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #1e293b; margin-top: 2px; }
+  .print-sign-block { width: 62%; margin-left: auto; margin-top: 18px; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #000; }
+  .print-sign-row { display: flex; align-items: flex-end; }
+  .print-sign-label { width: 96px; flex: none; text-align: right; padding-right: 4px; white-space: nowrap; }
+  .print-sign-value { flex: 1; border-bottom: 1px solid #000; padding: 0 4px 3px 4px; text-align: left; line-height: 22px; min-height: 24px; white-space: nowrap; }
+  .print-sign-value img { height: 38px; width: auto; object-fit: contain; vertical-align: bottom; display: inline-block; }
+  .print-sign-row + .print-sign-row { margin-top: 10px; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   img { max-width: 100%; }
@@ -250,17 +249,14 @@ export default function EmrInpatientRecordPage() {
     </div>
   </div>
   <div class="print-body">${contentHtml}</div>
-  <div class="print-signature-block">
-    <div class="print-signature-inner">
-      <div class="print-sign-row">
-        <span>医师签名：</span>
-        <span class="print-sign-name">${signingDoctor || '＿＿＿'}</span>
-        ${sigUrl ? `<span class="print-sign-img"><img src="${sigUrl}" alt="医师签名" /></span>` : ''}
-      </div>
-      <div class="print-sign-date-row">
-        <span>日　　期</span>
-        <span>${today}</span>
-      </div>
+  <div class="print-sign-block">
+    <div class="print-sign-row">
+      <span class="print-sign-label">医师签名：</span>
+      <div class="print-sign-value">${signingDoctor || ''}${sigUrl ? `<img src="${sigUrl}" alt="医师签名" />` : ''}</div>
+    </div>
+    <div class="print-sign-row">
+      <span class="print-sign-label">日　　　期：</span>
+      <div class="print-sign-value">${today}</div>
     </div>
   </div>
 </body></html>
@@ -487,22 +483,23 @@ export default function EmrInpatientRecordPage() {
           </div>
 
           {/* 签名区 */}
-          <div className="print-signature-block">
-            <div className="print-signature-row">
-              <div className="print-signature-label">医师签名：</div>
-              <div className="print-signature-img">
+          <div className="print-sign-block">
+            <div className="print-sign-row">
+              <span className="print-sign-label">医师签名：</span>
+              <div className="print-sign-value">
+                {signingDoctor}
                 {signingDoctor && (
                   <Image
                     src={getSignatureByName(signingDoctor, 'doctor')}
                     alt="医师签名"
-                    style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent' }}
+                    style={{ height: '38px', width: 'auto', objectFit: 'contain', verticalAlign: 'bottom', display: 'inline-block', backgroundColor: 'transparent' }}
                   />
                 )}
               </div>
             </div>
-            <div className="print-signature-row print-seal-row">
-              <div className="print-signature-label">日期：</div>
-              <div className="print-signature-value print-seal-date-value">{printDate}</div>
+            <div className="print-sign-row">
+              <span className="print-sign-label">日　　　期：</span>
+              <div className="print-sign-value">{printDate}</div>
             </div>
           </div>
         </div>

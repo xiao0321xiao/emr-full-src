@@ -411,12 +411,12 @@ export default function EmrDailyCoursePage() {
   .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 6px 0; }
   .print-note-item { margin-bottom: 20px; padding-bottom: 14px; border-bottom: 1px dashed #cbd5e1; page-break-inside: auto; }
   .print-note-meta { display: flex; gap: 20px; font-size: 13px; color: #475569; margin-bottom: 6px; padding-bottom: 3px; border-bottom: 1px solid #e2e8f0; }
-  .print-note-sign-block { margin-left: auto; margin-right: 0; margin-top: 16px; width: fit-content; display: flex; flex-direction: column; gap: 6px; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #000; }
-  .print-sign-row { display: flex; align-items: flex-end; white-space: nowrap; }
-  .print-sign-label { width: 84px; flex-shrink: 0; white-space: nowrap; text-align: right; padding-right: 4px; }
-  .print-sign-value { width: 210px; flex-shrink: 0; border-bottom: 1px solid #000; min-height: 22px; white-space: nowrap; display: flex; align-items: flex-end; gap: 4px; padding-bottom: 2px; }
-  .print-sign-name { white-space: nowrap; flex-shrink: 0; }
-  .print-sign-img { height: 26px; width: auto; max-width: 120px; object-fit: contain; background: transparent; flex-shrink: 0; }
+  .print-note-sign-block { margin-left: auto; margin-right: 0; margin-top: 18px; width: 62%; display: flex; flex-direction: column; gap: 10px; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #000; }
+  .print-sign-row { display: flex; align-items: flex-end; }
+  .print-sign-label { width: 96px; flex: none; white-space: nowrap; text-align: right; padding-right: 4px; }
+  .print-sign-value { flex: 1; border-bottom: 1px solid #000; padding: 0 4px 3px 4px; text-align: left; line-height: 22px; min-height: 24px; white-space: nowrap; display: flex; align-items: flex-end; color: #000; }
+  .print-sign-name { white-space: nowrap; color: #000; font-size: 14px; line-height: 22px; }
+  .print-sign-img { height: 38px; width: auto; object-fit: contain; vertical-align: bottom; background: transparent; margin-left: 5px; }
   .print-empty { text-align: center; color: #94a3b8; padding: 40px 0; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }

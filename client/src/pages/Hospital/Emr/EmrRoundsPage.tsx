@@ -343,17 +343,14 @@ export default function EmrRoundsPage() {
                 <span>${formatDateTime(record.date)}</span>
               </div>
               <pre class="print-pre">${record.content.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>
-              <div class="print-note-sign-block">
-                <div class="print-note-sign-inner">
-                  <div class="print-note-sign-row">
-                    <span class="print-note-sign-label">医师签名：</span>
-                    <span class="print-note-sign-name">${record.doctor || '＿＿＿'}</span>
-                    ${sigUrl ? `<span class="print-note-sign-img"><img src="${sigUrl}" alt="医师签名" /></span>` : ''}
-                  </div>
-                  <div class="print-note-sign-date-row">
-                    <span>日　　期</span>
-                    <span>${sigDateFormatted}</span>
-                  </div>
+              <div class="print-sign-block">
+                <div class="print-sign-row">
+                  <span class="print-sign-label">医师签名：</span>
+                  <div class="print-sign-value">${record.doctor || ''}${sigUrl ? `<img src="${sigUrl}" alt="医师签名" />` : ''}</div>
+                </div>
+                <div class="print-sign-row">
+                  <span class="print-sign-label">日　　　期：</span>
+                  <div class="print-sign-value">${sigDateFormatted}</div>
                 </div>
               </div>
             </div>
@@ -376,14 +373,12 @@ export default function EmrRoundsPage() {
   .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 6px 0; }
   .print-note-item { margin-bottom: 20px; padding-bottom: 14px; border-bottom: 1px dashed #cbd5e1; page-break-inside: auto; }
   .print-note-meta { display: flex; gap: 20px; font-size: 13px; color: #475569; margin-bottom: 6px; padding-bottom: 3px; border-bottom: 1px solid #e2e8f0; }
-  .print-note-sign-block { display: flex; justify-content: flex-end; margin-top: 14px; }
-  .print-note-sign-inner { display: inline-flex; flex-direction: column; align-items: flex-start; }
-  .print-note-sign-row { display: flex; align-items: center; gap: 4px; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #1e293b; min-height: 28px; }
-  .print-note-sign-label { white-space: nowrap; flex-shrink: 0; }
-  .print-note-sign-name { white-space: nowrap; flex-shrink: 0; margin-right: 6px; }
-  .print-note-sign-img { display: flex; align-items: center; justify-content: center; width: 90px; height: 28px; overflow: hidden; flex-shrink: 0; margin-left: 4px; }
-  .print-note-sign-img img { width: 100%; height: 100%; object-fit: contain; background: transparent; }
-  .print-note-sign-date-row { width: 100%; display: flex; justify-content: space-between; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #1e293b; margin-top: 2px; }
+  .print-sign-block { width: 62%; margin-left: auto; margin-top: 14px; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #000; }
+  .print-sign-row { display: flex; align-items: flex-end; }
+  .print-sign-label { width: 96px; flex: none; text-align: right; padding-right: 4px; white-space: nowrap; }
+  .print-sign-value { flex: 1; border-bottom: 1px solid #000; padding: 0 4px 3px 4px; text-align: left; line-height: 22px; min-height: 24px; white-space: nowrap; }
+  .print-sign-value img { height: 38px; width: auto; object-fit: contain; vertical-align: bottom; display: inline-block; }
+  .print-sign-row + .print-sign-row { margin-top: 10px; }
   .print-empty { text-align: center; color: #94a3b8; padding: 40px 0; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }

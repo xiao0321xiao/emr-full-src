@@ -26,7 +26,7 @@ import { type Patient } from '@client/src/data/patients';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { useEmrPatientSafe } from './EmrPatientContext';
-import { formatDateTime } from './components/EmrDocumentHeader';
+import { EmrSignatureBlock, formatDateTime } from './components/EmrDocumentHeader';
 import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
 
 
@@ -162,14 +162,12 @@ export default function EmrPreopSummaryPage() {
   .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 10px 0 24px 0; letter-spacing: 0.15em; }
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
   .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; }
-  .print-signature-block { margin-top: 40px; padding-top: 16px; display: flex; justify-content: flex-end; gap: 40px; }
-  .print-signature-row { display: flex; align-items: flex-end; gap: 10px; margin-bottom: 8px; }
-  .print-signature-label { font-size: 14px; color: #475569; white-space: nowrap; }
-  .print-signature-img { min-width: 180px; border-bottom: none; padding-bottom: 4px; display: flex; justify-content: flex-end; height: 44px; align-items: flex-end; overflow: hidden; }
-  .print-signature-img img { width: 100%; height: 100%; object-fit: contain; background: transparent; }
-  .print-signature-value { min-width: 180px; border-bottom: none; padding-bottom: 4px; font-size: 14px; text-align: right; }
-  .print-seal-row { position: relative; overflow: visible; padding-right: 10mm; padding-bottom: 30mm; }
-  .print-seal-date-value { position: relative; z-index: 1; }
+  .print-sign-block { width: 62%; margin-left: auto; margin-top: 18px; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #000; }
+  .print-sign-row { display: flex; align-items: flex-end; }
+  .print-sign-label { width: 96px; flex: none; text-align: right; padding-right: 4px; white-space: nowrap; }
+  .print-sign-value { flex: 1; border-bottom: 1px solid #000; padding: 0 4px 3px 4px; text-align: left; line-height: 22px; min-height: 24px; white-space: nowrap; }
+  .print-sign-value img { height: 38px; width: auto; object-fit: contain; vertical-align: bottom; display: inline-block; }
+  .print-sign-row + .print-sign-row { margin-top: 10px; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   img { max-width: 100%; }
@@ -191,16 +189,14 @@ export default function EmrPreopSummaryPage() {
   <div class="print-body">
     <pre class="print-pre">${content.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>
   </div>
-  <div class="print-signature-block">
-    <div>
-      <div class="print-signature-row">
-        <div class="print-signature-label">医师签名：</div>
-        <div class="print-signature-img">${signImgUrl ? `<img src="${signImgUrl}" alt="医师签名" />` : ''}</div>
-      </div>
-      <div class="print-signature-row print-seal-row">
-        <div class="print-signature-label">日期：</div>
-        <div class="print-signature-value print-seal-date-value">${today}</div>
-      </div>
+  <div class="print-sign-block">
+    <div class="print-sign-row">
+      <span class="print-sign-label">医师签名：</span>
+      <div class="print-sign-value">${signingDoctor || ''}${signImgUrl ? `<img src="${signImgUrl}" alt="医师签名" />` : ''}</div>
+    </div>
+    <div class="print-sign-row">
+      <span class="print-sign-label">日　　　期：</span>
+      <div class="print-sign-value">${today}</div>
     </div>
   </div>
 </body></html>
@@ -362,26 +358,20 @@ export default function EmrPreopSummaryPage() {
                 {content}
               </pre>
             )}
-            <div className="flex justify-end mt-8 pt-4 border-t border-slate-100">
-              <div className="text-right relative pr-4 pb-[30mm]">
-                <SignatureSelect
-                  role="doctor"
-                  value={signingDoctor || undefined}
-                  label="医师签名"
-                  editable
-                  variant="text"
-                  onSelect={(doc) => {
-                    setSigningDoctor(doc.name);
-                    toast.success('医师签名成功');
-                  }}
-                  onRevoke={() => {
-                    setSigningDoctor('');
-                    toast.info('已撤销医师签名');
-                  }}
-                />
-                <div className="text-sm text-slate-600 mt-2 relative z-10">2024-01-10 11:30</div>
-              </div>
-            </div>
+            <EmrSignatureBlock
+              signingDoctor={signingDoctor}
+              signatureImgSrc={signingDoctor ? getSignatureByName(signingDoctor, 'doctor') : undefined}
+              dateValue={getNowDateTimeString()}
+              editable={!signingDoctor}
+              onSelectDoctor={(name: string) => {
+                setSigningDoctor(name);
+                toast.success('医师签名成功');
+              }}
+              onRevoke={() => {
+                setSigningDoctor('');
+                toast.info('已撤销医师签名');
+              }}
+            />
           </div>
         </CardContent>
       </Card>

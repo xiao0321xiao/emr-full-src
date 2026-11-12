@@ -25,6 +25,7 @@ import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
 import { DepartmentSelect } from '@client/src/components/selectors/DepartmentSelect';
 import { DiagnosisSelect } from '@client/src/components/selectors/DiagnosisSelect';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { EmrSignatureBlock, formatDateTime } from './components/EmrDocumentHeader';
 import { printDocument } from './utils/print-utils';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
@@ -218,11 +219,14 @@ export default function EmrTransferPage() {
   .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 8px 0; }
   .print-note-item { margin-bottom: 28px; padding-bottom: 20px; border-bottom: 1px dashed #cbd5e1; }
   .print-section { margin-bottom: 12px; }
-  .print-signature-block { margin-top: 40px; padding-top: 16px; display: flex; justify-content: flex-end; gap: 40px; flex-wrap: wrap; }
-  .print-signature-row { display: flex; align-items: flex-end; gap: 10px; margin-bottom: 8px; }
-  .print-signature-label { font-size: 14px; color: #475569; white-space: nowrap; }
-  .print-signature-img { min-width: 100px; border-bottom: none; padding-bottom: 4px; display: flex; justify-content: flex-end; height: 44px; align-items: flex-end; overflow: hidden; }
-  .print-signature-value { min-width: 120px; border-bottom: none; padding-bottom: 4px; font-size: 14px; text-align: right; }
+.print-signature-block { margin-top: 18px; display: flex; justify-content: space-between; gap: 20px; }
+.print-sign-group { width: 45%; }
+.print-sign-block { font-family: "SimSun", "宋体", serif; font-size: 14px; color: #000; width: 100%; }
+.print-sign-row { display: flex; align-items: flex-end; }
+.print-sign-label { width: 96px; flex: none; text-align: right; padding-right: 4px; white-space: nowrap; }
+.print-sign-value { flex: 1; border-bottom: 1px solid #000; padding: 0 4px 3px 4px; text-align: left; line-height: 22px; min-height: 24px; white-space: nowrap; }
+.print-sign-value img { height: 38px; width: auto; object-fit: contain; vertical-align: bottom; display: inline-block; }
+.print-sign-row + .print-sign-row { margin-top: 10px; }
   .print-note-sign { display: flex; justify-content: flex-end; align-items: flex-end; margin-top: 8px; height: 32px; overflow: hidden; }
   .print-empty { text-align: center; color: #94a3b8; padding: 40px 0; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -245,26 +249,28 @@ export default function EmrTransferPage() {
   <h1 class="print-title">转 科 记 录</h1>
   <div class="print-body">${recordsHtml}</div>
   <div class="print-signature-block">
-    <div>
-      <div class="print-signature-row">
-        <div class="print-signature-label">转出医师签名：</div>
-        <div class="print-signature-img">
-          ${signingFromDoctor ? `<img src="${fromSigUrl}" alt="转出医师签名" style="width:100%;height:100%;object-fit:contain;background:transparent;" />` : ''}
+    <div class="print-sign-group">
+      <div class="print-sign-block">
+        <div class="print-sign-row">
+          <span class="print-sign-label">转出医师：</span>
+          <div class="print-sign-value">${signingFromDoctor || ''}${fromSigUrl ? `<img src="${fromSigUrl}" alt="转出医师签名" />` : ''}</div>
+        </div>
+        <div class="print-sign-row">
+          <span class="print-sign-label">日　　　期：</span>
+          <div class="print-sign-value">${printDate}</div>
         </div>
       </div>
     </div>
-    <div>
-      <div class="print-signature-row">
-        <div class="print-signature-label">转入医师签名：</div>
-        <div class="print-signature-img">
-          ${signingToDoctor ? `<img src="${toSigUrl}" alt="转入医师签名" style="width:100%;height:100%;object-fit:contain;background:transparent;" />` : ''}
+    <div class="print-sign-group">
+      <div class="print-sign-block">
+        <div class="print-sign-row">
+          <span class="print-sign-label">转入医师：</span>
+          <div class="print-sign-value">${signingToDoctor || ''}${toSigUrl ? `<img src="${toSigUrl}" alt="转入医师签名" />` : ''}</div>
         </div>
-      </div>
-    </div>
-    <div>
-      <div class="print-signature-row">
-        <div class="print-signature-label">日期：</div>
-        <div class="print-signature-value">${printDate}</div>
+        <div class="print-sign-row">
+          <span class="print-sign-label">日　　　期：</span>
+          <div class="print-sign-value">${printDate}</div>
+        </div>
       </div>
     </div>
   </div>
@@ -494,39 +500,44 @@ export default function EmrTransferPage() {
         </Card>
       ))}
 
-      {/* 签名区 */}
       <Card>
-        <CardContent className="py-4 flex justify-between">
-          <SignatureSelect
-            role="doctor"
-            value={signingFromDoctor || undefined}
-            label="转出医师签名"
-            editable
-            variant="text"
-            onSelect={(doc) => {
-              setSigningFromDoctor(doc.name);
-              toast.success('转出医师签名成功');
-            }}
-            onRevoke={() => {
-              setSigningFromDoctor('');
-              toast.info('已撤销转出医师签名');
-            }}
-          />
-          <SignatureSelect
-            role="doctor"
-            value={signingToDoctor || undefined}
-            label="转入医师签名"
-            editable
-            variant="text"
-            onSelect={(doc) => {
-              setSigningToDoctor(doc.name);
-              toast.success('转入医师签名成功');
-            }}
-            onRevoke={() => {
-              setSigningToDoctor('');
-              toast.info('已撤销转入医师签名');
-            }}
-          />
+        <CardContent className="py-4">
+          <div className="flex justify-between items-start">
+            <div className="flex-1 max-w-[45%]">
+              <EmrSignatureBlock
+                signingDoctor={signingFromDoctor}
+                signatureImgSrc={signingFromDoctor ? getSignatureByName(signingFromDoctor, 'doctor') : undefined}
+                dateValue={new Date().toISOString()}
+                editable={!signingFromDoctor}
+                signLabel="转出医师签名"
+                onSelectDoctor={(name: string) => {
+                  setSigningFromDoctor(name);
+                  toast.success('转出医师签名成功');
+                }}
+                onRevoke={() => {
+                  setSigningFromDoctor('');
+                  toast.info('已撤销转出医师签名');
+                }}
+              />
+            </div>
+            <div className="flex-1 max-w-[45%]">
+              <EmrSignatureBlock
+                signingDoctor={signingToDoctor}
+                signatureImgSrc={signingToDoctor ? getSignatureByName(signingToDoctor, 'doctor') : undefined}
+                dateValue={new Date().toISOString()}
+                editable={!signingToDoctor}
+                signLabel="转入医师签名"
+                onSelectDoctor={(name: string) => {
+                  setSigningToDoctor(name);
+                  toast.success('转入医师签名成功');
+                }}
+                onRevoke={() => {
+                  setSigningToDoctor('');
+                  toast.info('已撤销转入医师签名');
+                }}
+              />
+            </div>
+          </div>
         </CardContent>
       </Card>
 

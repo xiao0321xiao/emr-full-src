@@ -187,7 +187,7 @@ export function EmrSignatureBlock({
   signingDoctor,
   signatureImgSrc,
   signLabel = '医师签名',
-  dateLabel = '日　　期',
+  dateLabel = '日　　　期',
   dateValue,
   showSeal = false,
   sealImgSrc,
@@ -198,12 +198,32 @@ export function EmrSignatureBlock({
   const dateTimeStr = dateValue ? formatDateTime(dateValue) : getNowDateTimeString();
   const dash = '—';
 
-  const labelWidth = '84px';
-  const valueWidth = '210px';
+  const labelStyle: React.CSSProperties = {
+    width: '96px',
+    flex: 'none',
+    whiteSpace: 'nowrap',
+    textAlign: 'right',
+    paddingRight: '4px',
+    color: '#000',
+    fontSize: 14,
+  };
+
+  const valueStyle: React.CSSProperties = {
+    flex: 1,
+    borderBottom: '1px solid #000',
+    padding: '0 4px 3px 4px',
+    textAlign: 'left',
+    lineHeight: '22px',
+    minHeight: '24px',
+    whiteSpace: 'nowrap',
+    display: 'flex',
+    alignItems: 'flex-end',
+    color: '#000',
+  };
 
   return (
-    <div style={{ marginTop: '32px' }}>
-      <div className="relative" style={{ marginLeft: 'auto', marginRight: 0, width: 'fit-content', paddingRight: '16px', paddingBottom: '30mm' }}>
+    <div style={{ marginTop: '18px' }}>
+      <div className="relative" style={{ width: '62%', marginLeft: 'auto', marginRight: 0, paddingBottom: '30mm' }}>
         <div
           style={{
             display: 'flex',
@@ -211,83 +231,55 @@ export function EmrSignatureBlock({
             fontFamily: 'SimSun, 宋体, serif',
             color: '#000',
             fontSize: '14px',
-            gap: '6px',
+            gap: '10px',
           }}
         >
           <div
             style={{
               display: 'flex',
               alignItems: 'flex-end',
-              whiteSpace: 'nowrap',
               color: '#000',
             }}
           >
-            <span style={{ width: labelWidth, flexShrink: 0, whiteSpace: 'nowrap', color: '#000', fontSize: 14, textAlign: 'right', paddingRight: '4px' }}>
+            <span style={labelStyle}>
               {signLabel}：
             </span>
-            <div
-              style={{
-                width: valueWidth,
-                flexShrink: 0,
-                borderBottom: '1px solid #000',
-                minHeight: '28px',
-                display: 'flex',
-                alignItems: 'flex-end',
-                justifyContent: 'flex-start',
-                gap: '4px',
-                paddingBottom: '2px',
-                overflow: 'visible',
-                whiteSpace: 'nowrap',
-              }}
-            >
+            <div style={valueStyle}>
               {signingDoctor ? (
                 <>
                   <span
                     style={{
-                      flexShrink: 0,
                       whiteSpace: 'nowrap',
                       color: '#000',
                       fontWeight: 400,
                       fontSize: 14,
-                      lineHeight: 1.3,
+                      lineHeight: '22px',
                     }}
                   >
                     {signingDoctor}
                   </span>
                   {signatureImgSrc && (
-                    <div
+                    <Image
+                      src={signatureImgSrc}
+                      alt="电子签名"
                       style={{
-                        display: 'flex',
-                        alignItems: 'flex-end',
-                        height: '26px',
-                        flexShrink: 0,
+                        height: '38px',
+                        width: 'auto',
+                        objectFit: 'contain',
+                        verticalAlign: 'bottom',
+                        backgroundColor: 'transparent',
+                        marginLeft: '5px',
                       }}
-                    >
-                      <Image
-                        src={signatureImgSrc}
-                        alt="电子签名"
-                        style={{
-                          height: '26px',
-                          width: 'auto',
-                          maxWidth: '120px',
-                          objectFit: 'contain',
-                          opacity: 0.9,
-                          backgroundColor: 'transparent',
-                          display: 'block',
-                        }}
-                      />
-                    </div>
+                    />
                   )}
                 </>
               ) : editable ? (
                 <span
                   className="text-slate-400 cursor-pointer hover:text-blue-500"
                   style={{
-                    height: '22px',
                     lineHeight: '22px',
                     textAlign: 'left',
                     transition: 'color 0.2s',
-                    padding: '0 2px',
                     whiteSpace: 'nowrap',
                   }}
                   onClick={() => onSelectDoctor && onSelectDoctor('')}
@@ -295,7 +287,7 @@ export function EmrSignatureBlock({
                   点击选择医生
                 </span>
               ) : (
-                <span style={{ color: '#94a3b8', padding: '0 2px' }}>{dash}</span>
+                <span style={{ color: '#94a3b8' }}>{dash}</span>
               )}
             </div>
           </div>
@@ -303,24 +295,15 @@ export function EmrSignatureBlock({
             style={{
               display: 'flex',
               alignItems: 'flex-end',
-              whiteSpace: 'nowrap',
               color: '#000',
             }}
           >
-            <span style={{ width: labelWidth, flexShrink: 0, whiteSpace: 'nowrap', color: '#000', fontSize: 14, textAlign: 'right', paddingRight: '4px' }}>
+            <span style={labelStyle}>
               {dateLabel}：
             </span>
             <div
               style={{
-                width: valueWidth,
-                flexShrink: 0,
-                borderBottom: '1px solid #000',
-                minHeight: '22px',
-                display: 'flex',
-                alignItems: 'flex-end',
-                justifyContent: 'flex-start',
-                paddingBottom: '2px',
-                whiteSpace: 'nowrap',
+                ...valueStyle,
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
               }}
@@ -331,7 +314,7 @@ export function EmrSignatureBlock({
                   color: '#000',
                   fontWeight: 'normal',
                   fontSize: 14,
-                  padding: '0 2px',
+                  lineHeight: '22px',
                 }}
               >
                 {dateTimeStr}
