@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { Search, Check, Loader2 } from 'lucide-react';
+import { Search, Check, Loader2, X } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -9,8 +9,8 @@ import {
   DialogFooter,
 } from '@client/src/components/ui/dialog';
 import { Button } from '@client/src/components/ui/button';
-import { Input } from '@client/src/components/ui/input';
 import { Badge } from '@client/src/components/ui/badge';
+import { cn } from '@client/src/lib/utils';
 import { searchIcd, loadIcd10, lookupIcd10ByName, lookupIcd11ByName, formatDiagnosisDualCode, loadIcd11 } from '@client/src/data/icd-search';
 import type { IcdEntry } from '@client/src/data/icd-search';
 import { formatDiagnosisWithCode } from '@client/src/utils/diagnosis-icd';
@@ -319,30 +319,7 @@ export function DiagnosisSelect(props: DiagnosisSelectProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [multiple]);
 
-  // 下拉列表滚动边界处理：滚到顶/底时阻止页面继续滚动
-  useEffect(() => {
-    if (!open) return;
-    const el = listRef.current;
-    if (!el) return;
-    // 找到内部的滚动容器（max-h-80 overflow-y-auto 的 div）
-    const scrollEl = el.querySelector('.diag-scroll-area') as HTMLDivElement | null;
-    if (!scrollEl) return;
-    const handleWheel = (e: WheelEvent) => {
-      const { scrollTop, scrollHeight, clientHeight } = scrollEl;
-      const goingDown = e.deltaY > 0;
-      const goingUp = e.deltaY < 0;
-      const atBottom = scrollTop + clientHeight >= scrollHeight - 1;
-      const atTop = scrollTop <= 0;
-      if ((goingDown && atBottom) || (goingUp && atTop)) {
-        e.preventDefault();
-        e.stopPropagation();
-      }
-    };
-    scrollEl.addEventListener('wheel', handleWheel, { passive: false });
-    return () => {
-      scrollEl.removeEventListener('wheel', handleWheel);
-    };
-  }, [open, results.length]);
+
 
   // 更新下拉列表位置（Portal + fixed 定位，避免被父容器裁剪）
   const updateDropdownPos = useCallback(() => {
@@ -388,26 +365,22 @@ export function DiagnosisSelect(props: DiagnosisSelectProps) {
     setOpen(false);
   };
 
+  // 多选模式下已确认的选中项（用于 tag 回显）
+  const confirmedSelectedItems = useMemo(() => {
+    if (!multiple) return [];
+    const selectedProp = (props as DiagnosisSelectMultiProps).selected;
+    if (selectedProp && selectedProp.length > 0) {
+      return selectedProp;
+    }
+    // 从 value 数组 + 搜索结果中还原（可能不完整，但尽量展示）
+    const vals = valueArr;
+    return results.filter((d) => vals.includes(d.id));
+  }, [multiple, props, results, valueArr]);
+
   const displayText = useMemo(() => {
     if (multiple) {
-      const valArr = valueArr;
-      if (valArr.length === 0) return '';
-      const selectedProp = (props as DiagnosisSelectMultiProps).selected;
-      if (selectedProp && selectedProp.length > 0) {
-        if (selectedProp.length <= 2) {
-          return selectedProp
-            .map((d) => dualCodeValue
-              ? getDualCodeText(d.name, d.icdType, d.code)
-              : formatDiagnosisWithCode(d.name, d.code))
-            .join('、');
-        }
-        const first = selectedProp[0];
-        const firstText = dualCodeValue
-          ? getDualCodeText(first.name, first.icdType, first.code)
-          : formatDiagnosisWithCode(first.name, first.code);
-        return `${firstText} 等${selectedProp.length}项`;
-      }
-      return valArr.length > 0 ? `已选 ${valArr.length} 项` : '';
+      // 多选 tag 模式下不显示文本，由 tags 替代
+      return '';
     }
     if (selectedDiagnosis) {
       return dualCodeValue
@@ -415,26 +388,86 @@ export function DiagnosisSelect(props: DiagnosisSelectProps) {
         : formatDiagnosisWithCode(selectedDiagnosis.name, selectedDiagnosis.code);
     }
     return '';
-  }, [selectedDiagnosis, multiple, valueArr, props, dualCodeValue]);
+  }, [selectedDiagnosis, multiple, dualCodeValue]);
+
+  // 多选模式下移除单个 tag
+  const handleRemoveTag = (item: DiagnosisItem, e: React.MouseEvent) => {
+    e.stopPropagation();
+    const multiProps = props as DiagnosisSelectMultiProps;
+    const next = multiProps.selected
+      ? multiProps.selected.filter((d) => d.id !== item.id)
+      : [];
+    multiProps.onChange(next);
+    if (multiProps.onConfirm) {
+      multiProps.onConfirm(next);
+    }
+  };
 
   return (
     <div className={`relative ${className}`}>
-      <div className="relative">
+      <div
+        className={cn(
+          'relative flex items-center bg-white border rounded-md',
+          'focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20',
+          'hover:border-slate-400',
+          disabled && 'opacity-50 cursor-not-allowed bg-slate-50',
+        )}
+        onClick={() => !disabled && inputRef.current?.focus()}
+      >
         <Search
           className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none"
         />
-        <Input
-          ref={inputRef}
-          className={`pl-9 ${isSearching ? 'pr-9' : ''}`}
-          placeholder={placeholder}
-          value={open ? keyword : displayText}
-          onChange={(e) => handleSearch(e.target.value)}
-          onFocus={handleFocus}
-          onKeyDown={handleKeyDown}
-          disabled={disabled}
-        />
+        {multiple && confirmedSelectedItems.length > 0 ? (
+          <div className="flex flex-wrap gap-1 pl-9 pr-9 py-1.5 flex-1 min-w-0">
+            {confirmedSelectedItems.map((item) => {
+              const label = dualCodeValue
+                ? getDualCodeText(item.name, item.icdType, item.code)
+                : formatDiagnosisWithCode(item.name, item.code);
+              return (
+                <Badge
+                  key={item.id}
+                  variant="secondary"
+                  className="flex items-center gap-1 h-6 py-0 px-2 text-xs font-normal flex-shrink-0"
+                >
+                  <span className="max-w-[160px] truncate">{label}</span>
+                  {!disabled && (
+                    <button
+                      type="button"
+                      onClick={(e) => handleRemoveTag(item, e)}
+                      className="ml-0.5 text-slate-500 hover:text-red-500 flex-shrink-0"
+                      aria-label={`移除${item.name}`}
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  )}
+                </Badge>
+              );
+            })}
+            <input
+              ref={inputRef}
+              className="flex-1 bg-transparent outline-none text-sm min-w-[80px] h-6"
+              placeholder={confirmedSelectedItems.length > 0 ? '' : placeholder}
+              value={open ? keyword : ''}
+              onChange={(e) => handleSearch(e.target.value)}
+              onFocus={handleFocus}
+              onKeyDown={handleKeyDown}
+              disabled={disabled}
+            />
+          </div>
+        ) : (
+          <input
+            ref={inputRef}
+            className="flex-1 bg-transparent outline-none text-sm pl-9 pr-9 h-9"
+            placeholder={placeholder}
+            value={open ? keyword : displayText}
+            onChange={(e) => handleSearch(e.target.value)}
+            onFocus={handleFocus}
+            onKeyDown={handleKeyDown}
+            disabled={disabled}
+          />
+        )}
         {isSearching && (
-          <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 animate-spin" />
+          <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 animate-spin pointer-events-none" />
         )}
       </div>
 
@@ -450,7 +483,10 @@ export function DiagnosisSelect(props: DiagnosisSelectProps) {
           }}
           onMouseDown={(e) => e.preventDefault()}
         >
-          <div className="diag-scroll-area max-h-[320px] overflow-y-auto">
+          <div
+            className="diag-scroll-area max-h-[320px] overflow-y-auto overflow-x-hidden overscroll-contain"
+            style={{ WebkitOverflowScrolling: 'touch' }}
+          >
             {results.length === 0 ? (
               isSearching ? (
                 <div className="p-4 text-center text-sm text-slate-400 flex items-center justify-center gap-2">

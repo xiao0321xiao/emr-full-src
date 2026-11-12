@@ -9,13 +9,6 @@ import * as api from '@client/src/api/his';
 import type { HisInpatient, PatientSearchItem } from '@shared/api.interface';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { cn } from '@client/src/lib/utils';
-import {
-  searchGlobalPatients,
-  upsertGlobalPatient,
-  subscribePatientStore,
-  notifyPatientStoreChanged,
-  type GlobalPatient,
-} from '@client/src/utils/patient-store';
 
 interface PatientSelectBaseProps {
   allowCreate?: boolean;
@@ -101,20 +94,9 @@ export function PatientSelect(props: PatientSelectProps) {
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [hasSearched, setHasSearched] = useState(false);
   const hasSearchedRef = useRef(false);
-  const [customItems, setCustomItems] = useState<Patient[]>([]);
   const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
-  // 全局患者存储版本号（用于触发重新搜索）
-  const [globalStoreVersion, setGlobalStoreVersion] = useState(0);
 
   const useStaticItems = items !== undefined;
-
-  // 订阅全局患者存储变化（跨页面实时同步）
-  useEffect(() => {
-    const unsubscribe = subscribePatientStore(() => {
-      setGlobalStoreVersion((v) => v + 1);
-    });
-    return unsubscribe;
-  }, []);
 
   const valueArr = useMemo(() => {
     if (!multiple) return props.value ? [props.value] : [];
@@ -128,11 +110,6 @@ export function PatientSelect(props: PatientSelectProps) {
         setSelectedPatient(null);
         return;
       }
-      const found = customItems.find((p) => p.id === val);
-      if (found) {
-        setSelectedPatient(found);
-        return;
-      }
       if (useStaticItems && items) {
         const p = items.find((x) => x.id === val);
         if (p) setSelectedPatient(p);
@@ -143,32 +120,26 @@ export function PatientSelect(props: PatientSelectProps) {
         setSelectedPatient(fromSearch);
       }
     }
-  }, [valueArr, customItems, useStaticItems, items, searchResults, multiple, props]);
+  }, [valueArr, useStaticItems, items, searchResults, multiple, props]);
 
   useEffect(() => {
     if (useStaticItems) return;
     if (debounceRef.current) clearTimeout(debounceRef.current);
     const kw = keyword.trim();
+    if (!kw) {
+      setSearchResults([]);
+      setLoading(false);
+      setHasSearched(false);
+      hasSearchedRef.current = false;
+      return;
+    }
     setLoading(true);
     debounceRef.current = setTimeout(async () => {
       const results: Patient[] = [];
       const seenIds = new Set<string>();
 
-      // 1. 先加入全局患者存储的搜索结果（前端离线兜底，确保一定有结果）
       try {
-        const globalResults = searchGlobalPatients(kw);
-        for (const gp of globalResults) {
-          if (!seenIds.has(gp.id)) {
-            seenIds.add(gp.id);
-            results.push(gp as Patient);
-          }
-        }
-      } catch (err) {
-        logger.warn('全局患者搜索失败', err);
-      }
-
-      try {
-        // 2. 门诊接口（有则补充）
+        // 1. 门诊接口
         if (patientType === 'all' || patientType === 'outpatient') {
           try {
             const res = await api.searchPatients({
@@ -181,20 +152,13 @@ export function PatientSelect(props: PatientSelectProps) {
               if (!seenIds.has(p.id)) {
                 seenIds.add(p.id);
                 results.push(p);
-                // 同步到全局存储
-                try {
-                  upsertGlobalPatient({
-                    ...p,
-                    source: 'his',
-                  } as GlobalPatient);
-                } catch { /* ignore */ }
               }
             }
           } catch (err) {
             logger.warn('搜索门诊患者失败', err);
           }
         }
-        // 3. 住院接口
+        // 2. 住院接口
         if (patientType === 'all' || patientType === 'inpatient') {
           try {
             const res = await api.listInpatients({
@@ -207,12 +171,6 @@ export function PatientSelect(props: PatientSelectProps) {
               if (!seenIds.has(p.id)) {
                 seenIds.add(p.id);
                 results.push(p);
-                try {
-                  upsertGlobalPatient({
-                    ...p,
-                    source: 'his',
-                  } as GlobalPatient);
-                } catch { /* ignore */ }
               }
             }
           } catch (err) {
@@ -222,8 +180,7 @@ export function PatientSelect(props: PatientSelectProps) {
         setSearchResults(results);
       } catch (err) {
         logger.error('搜索患者失败', err);
-        // 即使 API 全失败，至少保留全局存储结果
-        setSearchResults(results);
+        setSearchResults([]);
       } finally {
         setLoading(false);
         setHasSearched(true);
@@ -233,7 +190,7 @@ export function PatientSelect(props: PatientSelectProps) {
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
-  }, [keyword, patientType, useStaticItems, globalStoreVersion]);
+  }, [keyword, patientType, useStaticItems]);
 
   const allItems = useMemo(() => {
     const base = useStaticItems && items ? items : searchResults;
@@ -243,7 +200,7 @@ export function PatientSelect(props: PatientSelectProps) {
       const isIp = p.patientType === '住院' || p.patientType === 'inpatient';
       return filterType === 'inpatient' ? isIp : !isIp;
     });
-    const result = [...filtered, ...customItems];
+    const result = [...filtered];
     // 确保已选项在列表中
     const existingIds = new Set(result.map((p) => p.id));
     const selectedProp = multiple
@@ -257,48 +214,11 @@ export function PatientSelect(props: PatientSelectProps) {
       }
     }
     return result;
-  }, [useStaticItems, items, searchResults, customItems, selectedPatient, multiple, props, filterType]);
+  }, [useStaticItems, items, searchResults, selectedPatient, multiple, props, filterType]);
 
   const handleSearch = (kw: string) => {
     setKeyword(kw);
     if (onSearch) onSearch(kw);
-  };
-
-  const handleCreate = (kw: string) => {
-    const newPatient: Patient = {
-      id: `custom_patient_${Date.now()}`,
-      name: kw,
-      gender: '男',
-      age: 0,
-      patientNo: 'CUSTOM',
-      phone: '',
-      idCard: '',
-      address: '',
-      department: '',
-      bedNo: '',
-      patientType: '门诊',
-      diagnosis: '',
-    };
-    setCustomItems((prev) => [...prev, newPatient]);
-    // 同步到全局患者存储
-    try {
-      upsertGlobalPatient({
-        ...newPatient,
-        source: 'manual',
-        visitDate: new Date().toISOString().slice(0, 10),
-      } as GlobalPatient);
-      notifyPatientStoreChanged();
-    } catch { /* ignore */ }
-    if (multiple) {
-      const current = allItems.filter((p) => valueArr.includes(p.id));
-      (props as PatientSelectMultiProps).onChange([...current, newPatient]);
-    } else {
-      setSelectedPatient(newPatient);
-      (props as PatientSelectSingleProps).onChange(newPatient);
-    }
-    if (onCreate) {
-      onCreate(kw);
-    }
   };
 
   const handleChange = (v: Patient | Patient[]) => {
@@ -330,12 +250,10 @@ export function PatientSelect(props: PatientSelectProps) {
       placeholder={placeholder}
       loading={loading}
       allowCreate={allowCreate}
-      onCreate={handleCreate}
       width={width}
       disabled={disabled}
       emptyText={emptyText}
       multiple={multiple}
-      createText={(kw) => `新建患者：${kw}`}
       renderItem={(item, selected) => {
         const isIp = item.patientType === '住院' || item.patientType === 'inpatient';
         const typeLabel = isIp ? '住院' : '门诊';

@@ -96,7 +96,7 @@ export function BedSelect(props: BedSelectProps) {
         );
       }
     }
-    // 只显示空床
+    // onlyEmpty 模式：只显示空床；否则展示全量床位（已占用/已预约置灰不可选）
     if (onlyEmpty) {
       items = items.filter((bed) => bed.status === 'empty');
     }
@@ -149,11 +149,15 @@ export function BedSelect(props: BedSelectProps) {
   };
 
   const statusMap: Record<string, { label: string; color: string }> = {
-    empty: { label: '空闲', color: 'text-green-600 bg-green-50' },
-    reserved: { label: '已预约', color: 'text-amber-600 bg-amber-50' },
-    occupied: { label: '占用', color: 'text-red-600 bg-red-50' },
-    cleaning: { label: '打扫中', color: 'text-blue-600 bg-blue-50' },
-    maintenance: { label: '维修', color: 'text-slate-600 bg-slate-100' },
+    empty: { label: '可用', color: 'text-emerald-700 bg-emerald-50 border border-emerald-200' },
+    occupied: { label: '已占用', color: 'text-slate-500 bg-slate-100 border border-slate-200' },
+    reserved: { label: '已预约', color: 'text-amber-700 bg-amber-50 border border-amber-200' },
+    cleaning: { label: '清洁中', color: 'text-blue-700 bg-blue-50 border border-blue-200' },
+    maintenance: { label: '维修', color: 'text-slate-500 bg-slate-100 border border-slate-200' },
+  };
+
+  const isBedDisabled = (bed: BedItem): boolean => {
+    return bed.status === 'occupied' || bed.status === 'reserved' || bed.status === 'maintenance';
   };
 
   return (
@@ -172,19 +176,33 @@ export function BedSelect(props: BedSelectProps) {
       multiple={multiple}
       emptyText="无匹配床位"
       createText={(kw) => `新建床位：${kw}`}
+      isItemDisabled={isBedDisabled}
       renderSelectedLabel={(item) => formatBedNo(item.bedNo)}
       renderItem={(item) => {
         const status = statusMap[item.status] || statusMap.empty;
+        const disabled = isBedDisabled(item);
+        let tooltip = '';
+        if (item.status === 'occupied' && item.patientName) {
+          tooltip = `已占用：${item.patientName}`;
+        } else if (item.status === 'reserved') {
+          tooltip = item.reservedAt ? `已预约：${item.reservedAt}` : '已预约';
+        } else if (item.status === 'maintenance') {
+          tooltip = '维修中，暂不可用';
+        } else if (disabled) {
+          tooltip = `${status.label}，不可选择`;
+        }
         return (
-          <div className="flex items-center justify-between">
-            <div className="flex flex-col">
-              <span className="text-sm font-medium">{formatBedNo(item.bedNo)}</span>
-              <span className="text-xs text-slate-500">
-                {item.department} · {item.ward}
+          <div className="flex items-center justify-between w-full" title={tooltip}>
+            <div className="flex flex-col min-w-0">
+              <span className={`text-sm font-medium ${disabled ? 'text-slate-400 line-through decoration-slate-300' : ''}`}>
+                {formatBedNo(item.bedNo)}
+              </span>
+              <span className="text-xs text-slate-500 truncate">
+                {item.roomNo ? `${item.roomNo} · ` : ''}{item.ward}
               </span>
             </div>
             <span
-              className={`text-xs px-2 py-0.5 rounded-full font-medium ${status.color}`}
+              className={`text-xs px-2 py-0.5 rounded-full font-medium whitespace-nowrap flex-shrink-0 ${status.color}`}
             >
               {status.label}
             </span>

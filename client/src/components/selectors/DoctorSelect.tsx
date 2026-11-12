@@ -302,6 +302,14 @@ export function DoctorSelect({
       onChange={handleChange}
       searchKeys={['name', 'department', 'title']}
       labelKey="name"
+      renderSelectedLabel={(item) => (
+        <span className="text-sm truncate">
+          {item.name}
+          {item.department && item.department !== '全科室' && (
+            <span className="text-slate-400 ml-1">/ {item.department}</span>
+          )}
+        </span>
+      )}
       valueKey="id"
       placeholder={loading ? '加载中...' : placeholder}
       allowCreate={allowCreate}
@@ -317,10 +325,6 @@ export function DoctorSelect({
       onSearch={setSearchKeyword}
       disableClientFilter
       headerExtra={deptFilterHeader}
-      renderSelectedLabel={(item) => {
-        const real = resolveDoctor(item);
-        return <span className="truncate">{real.name}</span>;
-      }}
       renderItem={(item: Doctor) => (
         <div className="flex items-center gap-2">
           <div className="w-8 h-8 rounded-full bg-emerald-100 flex items-center justify-center flex-shrink-0">
@@ -333,7 +337,7 @@ export function DoctorSelect({
                 <span className="ml-1 text-xs text-amber-600 font-normal">（科主任）</span>
               )}
               {item.department && (
-                <span className="text-slate-400 font-normal">（{item.department}）</span>
+                <span className="text-slate-500 font-normal ml-1">/ {item.department}</span>
               )}
             </div>
           </div>

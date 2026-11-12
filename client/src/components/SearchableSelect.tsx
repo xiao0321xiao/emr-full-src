@@ -42,6 +42,8 @@ export interface SearchableSelectProps<T> {
   confirmMode?: boolean;
   /** 确认模式下的确认回调，未传则仍调用 onChange */
   onConfirm?: (items: T[]) => void;
+  /** 判断单个选项是否禁用（禁用项不可点击，视觉置灰） */
+  isItemDisabled?: (item: T) => boolean;
 }
 
 export function SearchableSelect<T extends object>({
@@ -71,6 +73,7 @@ export function SearchableSelect<T extends object>({
    maxVisible = 100,
    confirmMode = false,
    onConfirm,
+   isItemDisabled,
   }: SearchableSelectProps<T>) {
   const [open, setOpen] = useState(false);
    const [search, setSearch] = useState('');
@@ -137,6 +140,7 @@ export function SearchableSelect<T extends object>({
     workingValues.includes(String(getVal(item, valueKey)));
 
   const handleSelect = (item: T) => {
+    if (isItemDisabled && isItemDisabled(item)) return;
     if (multiple) {
       const current = (multiple && confirmMode ? tempValues : value) as string[];
       const itemVal = String(getVal(item, valueKey));
@@ -269,31 +273,7 @@ export function SearchableSelect<T extends object>({
      }
    }, [open]);
 
-  // 列表滚动边界处理：滚动到顶/底时阻止页面继续滚动（scroll chaining）
-  // 直接绑定在列表元素上，使用非捕获模式，确保列表自身可以正常滚动
-  useEffect(() => {
-    if (!open) return;
-    const el = listRef.current;
-    if (!el) return;
-    const handleWheel = (e: WheelEvent) => {
-      const { scrollTop, scrollHeight, clientHeight } = el;
-      // 没有滚动条时不拦截，让滚轮事件自然穿透到父级
-      if (scrollHeight <= clientHeight + 1) return;
-      const goingDown = e.deltaY > 0;
-      const goingUp = e.deltaY < 0;
-      const atBottom = scrollTop + clientHeight >= scrollHeight - 1;
-      const atTop = scrollTop <= 0;
-      // 到达边界时才阻止默认行为，防止滚动连带到页面
-      if ((goingDown && atBottom) || (goingUp && atTop)) {
-        e.preventDefault();
-        e.stopPropagation();
-      }
-    };
-    el.addEventListener('wheel', handleWheel, { passive: false });
-    return () => {
-      el.removeEventListener('wheel', handleWheel);
-    };
-  }, [open]);
+
 
   const visibleItems = useMemo(() => {
     if (filteredItems.length <= maxVisible) return filteredItems;
@@ -419,6 +399,7 @@ export function SearchableSelect<T extends object>({
          <div
              ref={listRef}
             className="overflow-y-auto overflow-x-hidden flex-1 min-h-0 px-2 py-1 bg-white overscroll-contain"
+             style={{ WebkitOverflowScrolling: 'touch' }}
              >
           {filteredItems.length === 0 && !showCreateOption ? (
             loading ? (
@@ -440,7 +421,10 @@ export function SearchableSelect<T extends object>({
                     key={String(getVal(item, valueKey))}
                     onClick={() => handleSelect(item)}
                     className={cn(
-                      'px-3 py-2 rounded-md cursor-pointer transition-colors',
+                      'px-3 py-2 rounded-md transition-colors',
+                      isItemDisabled && isItemDisabled(item)
+                        ? 'opacity-50 cursor-not-allowed pointer-events-none'
+                        : 'cursor-pointer',
                       selected
                         ? 'bg-blue-50 text-blue-700'
                         : 'hover:bg-slate-50 text-slate-700'

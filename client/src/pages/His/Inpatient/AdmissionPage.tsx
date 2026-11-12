@@ -561,12 +561,9 @@ export default function AdmissionPage() {
     }
     const load = async () => {
       try {
-        // 同时拉取空闲和已预约床位（都可选）
-        const [emptyRes, reservedRes] = await Promise.all([
-          api.his.listBeds({ deptId: selectedDeptId, status: 'empty', pageSize: 500 }),
-          api.his.listBeds({ deptId: selectedDeptId, status: 'reserved', pageSize: 500 }),
-        ]);
-        let bedList: HisBed[] = [...emptyRes.items, ...reservedRes.items];
+        // 拉取全量床位（含空闲/已占用/已预约/清洁中/维修），前端按状态展示徽标并禁用不可选床位
+        const res = await api.his.listBeds({ deptId: selectedDeptId, pageSize: 500 });
+        let bedList: HisBed[] = [...res.items];
         // 按所选病区过滤床位
         if (selectedWard) {
           bedList = bedList.filter((b) => b.ward === selectedWard);
@@ -667,6 +664,7 @@ export default function AdmissionPage() {
       bedType: b.bedType,
       status: b.status,
       price: 0,
+      patientName: b.patientName,
     }));
   }, [beds]);
 

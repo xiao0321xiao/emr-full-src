@@ -250,7 +250,7 @@ export function SearchableTableSelect({
 
           <div
             ref={listRef}
-            className="overflow-y-auto overscroll-contain"
+            className="overflow-y-auto overflow-x-hidden overscroll-contain"
             style={{
               maxHeight: '320px',
               WebkitOverflowScrolling: 'touch',
