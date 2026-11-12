@@ -1409,7 +1409,7 @@ export default function SurgeryRecordPage() {
                 </div>
 
                 {/* 签名区：每列含签名行 + 日期行 */}
-                <div style={{ marginTop: 36, display: 'flex', justifyContent: 'space-between', gap: 20 }}>
+                <div style={{ marginTop: 36, display: 'flex', justifyContent: 'space-between', gap: 10 }}>
                   {[
                     { label: '术者签名', name: viewItem.surgeonSign, date: viewItem.date, role: 'doctor' },
                     { label: '麻醉医师签名', name: viewItem.anesthetistSign, date: viewItem.date, role: 'doctor' },
@@ -1418,8 +1418,9 @@ export default function SurgeryRecordPage() {
                     const sigSrc = item.name
                       ? getSignatureByName(item.name, item.role as 'doctor' | 'nurse')
                       : '';
+                    const dateText = item.date ? formatCnDateTime(item.date) : '';
                     return (
-                      <div key={idx} style={{ flex: 1, minWidth: 0 }}>
+                      <div key={idx} style={{ flex: '1 1 0', minWidth: 0, overflow: 'visible' }}>
                         {/* 签名行 */}
                         <div style={{ display: 'flex', alignItems: 'flex-end', gap: 4 }}>
                           <span style={{ flexShrink: 0, whiteSpace: 'nowrap', fontSize: 12.5, fontWeight: 'normal', color: '#000', fontFamily: '"SimSun", "宋体", serif' }}>
@@ -1429,13 +1430,11 @@ export default function SurgeryRecordPage() {
                             flex: 1,
                             borderBottom: '1px solid #000',
                             minHeight: 28,
-                            position: 'relative',
                             paddingBottom: 2,
                             display: 'flex',
                             alignItems: 'flex-end',
                             gap: 6,
                           }}>
-                            {/* 打印体名字在签名图左边 */}
                             {item.name && (
                               <span style={{
                                 fontFamily: '"SimSun", "宋体", serif',
@@ -1455,45 +1454,40 @@ export default function SurgeryRecordPage() {
                                 src={sigSrc}
                                 alt={`${item.name}签名`}
                                 style={{
-                                  maxHeight: 28,
-                                  maxWidth: 140,
+                                  height: 28,
                                   width: 'auto',
-                                  height: 'auto',
+                                  maxWidth: '100%',
                                   objectFit: 'contain',
                                   opacity: 0.85,
                                   background: 'transparent',
                                   flexShrink: 0,
+                                  display: 'block',
                                 }}
                               />
                             ) : null}
                           </div>
                         </div>
-                        {/* 日期行：标签左对齐签名标签 */}
-                        <div style={{ display: 'flex', alignItems: 'flex-end', gap: 4, marginTop: 6 }}>
-                          <span style={{ flexShrink: 0, whiteSpace: 'nowrap', fontSize: 12.5, fontWeight: 'normal', color: '#000', fontFamily: '"SimSun", "宋体", serif', visibility: 'hidden' }}>
-                            {item.label}：
-                          </span>
-                          <div style={{
-                            flex: 1,
-                            display: 'flex',
-                            alignItems: 'flex-end',
-                            gap: 4,
-                          }}>
-                            <span style={{ flexShrink: 0, whiteSpace: 'nowrap', fontSize: 12.5, fontWeight: 'normal', color: '#000', fontFamily: '"SimSun", "宋体", serif' }}>
-                              日　　期：
-                            </span>
-                            <span style={{
-                              flex: 1,
-                              borderBottom: '1px solid #000',
-                              minHeight: 22,
-                              padding: '0 4px',
-                              fontFamily: '"SimSun", "宋体", serif',
-                              fontSize: 12.5,
+                        {/* 日期行：单元素 + nowrap + 下划线，去掉拆字格式 */}
+                        <div style={{ display: 'flex', marginTop: 6 }}>
+                          <span
+                            style={{
+                              flexShrink: 0,
+                              marginLeft: 0,
+                              whiteSpace: 'nowrap',
+                              fontSize: 10,
+                              letterSpacing: 0,
                               color: '#000',
-                            }}>
-                              {item.date || ''}
-                            </span>
-                          </div>
+                              fontFamily: '"SimSun", "宋体", serif',
+                              borderBottom: '1px solid #000',
+                              padding: '0 4px',
+                              display: 'inline-block',
+                              width: 'auto',
+                              minHeight: 20,
+                              lineHeight: 1.4,
+                            }}
+                          >
+                            {dateText ? `日期：${dateText}` : ''}
+                          </span>
                         </div>
                       </div>
                     );
