@@ -517,7 +517,7 @@ export default function SurgeryRecordPage() {
   .signature-img { max-width: 180px; max-height: 36px; height: 36px; width: auto; object-fit: contain; opacity: 0.85; vertical-align: bottom; background: transparent; flex-shrink: 0; }
   .signature-name { display: inline-block; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #000; padding-left: 4px; line-height: 1.3; flex-shrink: 0; white-space: nowrap; }
   .signature-date-wrap { margin-top: 6px; }
-  .signature-date-text { display: inline-block; white-space: nowrap; font-size: 10px; letter-spacing: 0; color: #000; border-bottom: 1px solid #000; padding: 0 4px; width: auto; min-height: 20px; line-height: 1.4; }
+  .signature-date-text { display: inline-block; white-space: nowrap; font-size: 10px; letter-spacing: 0; color: #000; padding: 0 4px; width: auto; min-height: 20px; line-height: 1.4; }
 </style></head><body>
   <div class="print-page" data-no-export-padding>
   ${buildPrintHeaderHtml({
@@ -1478,7 +1478,6 @@ export default function SurgeryRecordPage() {
                               letterSpacing: 0,
                               color: '#000',
                               fontFamily: '"SimSun", "宋体", serif',
-                              borderBottom: '1px solid #000',
                               padding: '0 4px',
                               display: 'inline-block',
                               width: 'auto',
