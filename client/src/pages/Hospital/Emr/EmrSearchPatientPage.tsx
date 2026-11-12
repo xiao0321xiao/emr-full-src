@@ -23,9 +23,10 @@ import {
 import type { Patient } from '@client/src/data/patients';
 import * as api from '@client/src/api/his';
 import { listClinicRecords } from '@client/src/api/his/clinic-records';
-import { getAllRecords, getDiagnosisWithIcdDisplay } from '@client/src/data/clinic';
+import { getAllRecords } from '@client/src/data/clinic';
 import type { PatientSearchItem, ClinicRecord } from '@shared/api.interface';
 import { logger } from '@lark-apaas/client-toolkit/logger';
+import { normalizeDiagnosisList } from '@client/src/utils/icd-diagnosis-map';
 import {
   isDiagnosisGenderMismatch,
   findGenderMismatchDiagnoses,
@@ -58,8 +59,10 @@ function clinicRecordToPatientRecord(
     ? record.diagnoses
     : [];
   const diagnosisText = diagnosesArr.length > 0
-    ? diagnosesArr
-        .map((d) => getDiagnosisWithIcdDisplay(d as { diseaseKey: string; customName?: string; customIcd10?: string; isSuspected?: boolean }))
+    ? normalizeDiagnosisList(
+        diagnosesArr as Array<{ diseaseKey: string; displayName?: string; customName?: string; isSuspected?: boolean }>,
+      )
+        .map((d) => d.name)
         .join('、')
     : ((record as { diagnosis?: string }).diagnosis || '');
   const gender = record.gender || patientGender || '';

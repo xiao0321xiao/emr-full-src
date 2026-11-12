@@ -70,7 +70,6 @@ import { openPrintWindow } from '@client/src/utils/print-window';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import {
-  getDiagnosisWithIcdDisplay,
   getAllRecords as getLocalClinicRecords,
   deleteRecord as deleteLocalClinicRecord,
   batchDeleteRecords as batchDeleteLocalClinicRecords,
@@ -2714,7 +2713,7 @@ export default function ClinicRecordsPage() {
                          ) : (
                            (editForm.diagnoses || []).map((d: ClinicDiagnosisItem, i: number) => (
                              <Badge key={i} variant="secondary" className="gap-1">
-                               {getDiagnosisWithIcdDisplay(d)}
+                           {normalizeDiagnosisList([d])[0]?.name || ''}
                                <button
                                  type="button"
                                  className="ml-1 text-slate-400 hover:text-slate-600"

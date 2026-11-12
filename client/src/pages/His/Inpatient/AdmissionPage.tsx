@@ -60,9 +60,8 @@ import { Input } from '@client/src/components/ui/input';
 import { Button } from '@client/src/components/ui/button';
 import { Label } from '@client/src/components/ui/label';
 import { Textarea } from '@client/src/components/ui/textarea';
-import { stripIcdCodeFromText } from '@client/src/utils/icd-diagnosis-map';
+import { stripIcdCodeFromText, normalizeDiagnosisList } from '@client/src/utils/icd-diagnosis-map';
 import { formatAge } from '@shared/utils/age';
-import { getDiagnosisWithIcdDisplay } from '@client/src/data/clinic';
 import { generateWardName } from '@client/src/utils/ward-name';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import stampImg from '@client/src/assets/hospital-stamp.gif';
@@ -632,8 +631,8 @@ export default function AdmissionPage() {
     setSelectedRecord(record);
     setPatientAge(record.age || '');
     if (record.diagnoses && record.diagnoses.length > 0) {
-      const diagText = record.diagnoses
-        .map((d) => getDiagnosisWithIcdDisplay(d))
+      const diagText = normalizeDiagnosisList(record.diagnoses)
+        .map((d) => d.name)
         .join('、');
       setDiagnosis(normalizeDiagnosisToList(diagText));
     }
@@ -684,7 +683,7 @@ export default function AdmissionPage() {
       department: r.department || '',
       bedNo: '',
       patientType: '门诊' as const,
-      diagnosis: r.diagnoses?.map((d) => getDiagnosisWithIcdDisplay(d)).join('、') || '',
+      diagnosis: normalizeDiagnosisList(r.diagnoses).map((d) => d.name).join('、') || '',
     }));
     // 加入转住院待入院患者
     const fromTransfers = pendingTransfers.map((r) => ({

@@ -29,10 +29,12 @@ export const ICD_DIAGNOSIS_MAP: Record<string, string> = {
   // 性偏好与冲动控制
   'pedophilic-disorder': '恋童障碍',
   'pedophilia': '恋童癖',
+  'pedophilic-disorder-female': '恋童障碍（女性指向）',
   'impulse-control-disorder': '冲动控制障碍',
   // 心境与双相
   'mood-disorder': '心境障碍',
   'bipolar-mixed': '双相情感障碍，目前为混合发作',
+  'mixed-episode': '混合发作',
   'bipolar-depressive': '双相情感障碍，目前为抑郁发作',
   'bipolar-manic': '双相情感障碍，目前为躁狂发作',
   // 神经发育与人格
@@ -113,7 +115,7 @@ export const ICD_DIAGNOSIS_MAP: Record<string, string> = {
   // 性功能补充
   'male-hypoactive': '男性性欲低下',
   'micropenis': '小阴茎',
-  'phimosis': '包茎',
+  'phimosis': '包皮过长',
   'sexual-masochism': '性受虐障碍',
   'pedophilia-male': '恋童障碍（男性指向）',
   // 外科/男科
