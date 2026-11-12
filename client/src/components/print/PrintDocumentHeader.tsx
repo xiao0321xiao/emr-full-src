@@ -91,14 +91,19 @@ export function PrintDocumentHeader({
 
   useLayoutEffect(() => {
     const measure = () => {
-      const cnWidth = cnRef.current?.offsetWidth || 0;
-      const enWidth = enRef.current?.offsetWidth || 0;
+      const cnEl = cnRef.current;
+      const enEl = enRef.current;
+      const cnWidth = cnEl?.offsetWidth || 0;
+      const enWidth = enEl?.offsetWidth || 0;
       if (cnWidth === 0 || enWidth === 0) return;
       const cnCharCount = hospitalName.length;
       if (cnCharCount <= 1) return;
       const gaps = cnCharCount - 1;
+      // 从 DOM 读取当前实际 letterSpacing（px），作为计算基准
+      const computedLs = cnEl ? parseFloat(getComputedStyle(cnEl).letterSpacing) : baseCnSpacingPx;
+      const currentLs = isNaN(computedLs) ? baseCnSpacingPx : computedLs;
       const extraSpacing = (enWidth - cnWidth) / gaps;
-      const totalSpacing = baseCnSpacingPx + extraSpacing;
+      const totalSpacing = currentLs + extraSpacing;
       setAdjustedCnLetterSpacing(`${totalSpacing}px`);
     };
 
