@@ -225,15 +225,16 @@ export function EmrSignatureBlock({
     setDateFontSize(size);
   }, [dateTimeStr]);
 
-  const labelWidth = '76px';
+  const labelWidth = '80px';
+  const labelGap = '8px';
   const valueWidth = '210px';
-  const blockWidth = '286px';
+  const blockWidth = '298px';
 
   const labelStyle: React.CSSProperties = {
     width: labelWidth,
     flex: 'none',
     whiteSpace: 'nowrap',
-    textAlign: 'left',
+    textAlign: 'right',
     color: '#000',
     fontSize: 14,
     lineHeight: '22px',
@@ -254,6 +255,13 @@ export function EmrSignatureBlock({
     color: '#000',
   };
 
+  const rowStyle: React.CSSProperties = {
+    display: 'flex',
+    alignItems: 'flex-end',
+    gap: labelGap,
+    color: '#000',
+  };
+
   return (
     <div style={{ marginTop: '18px' }}>
       <div className="relative" style={{ width: blockWidth, marginLeft: 'auto', marginRight: 0, paddingBottom: '30mm' }}>
@@ -267,13 +275,7 @@ export function EmrSignatureBlock({
             gap: '7px',
           }}
         >
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'flex-end',
-              color: '#000',
-            }}
-          >
+          <div style={rowStyle}>
             <span style={labelStyle}>
               {signLabel}：
             </span>
@@ -324,13 +326,7 @@ export function EmrSignatureBlock({
               )}
             </div>
           </div>
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'flex-end',
-              color: '#000',
-            }}
-          >
+          <div style={rowStyle}>
             <span style={labelStyle}>
               {dateLabel}：
             </span>
