@@ -243,8 +243,97 @@ const paginateByContinuousCrop = (
 };
 
 /**
- * 移除内容容器中所有会造成强制分页/固定高度/大留白的样式，
- * 让内容自然向下流动。
+ * 剥离内层 page box 的宽度 / padding / margin 等 box 属性。
+ *
+ * 背景：外层 node 已经设了 width:210mm + padding: 0 18mm + box-sizing:border-box
+ * 作为内容区容器；但 node 内部渲染的 HTML（.print-page / body / .document-body /
+ * .clinic-print-page 等）本身也带 width:210mm + padding: 15mm 18mm 等 box 属性，
+ * 导致内层内容比外层内容区更宽，右侧溢出被裁。
+ *
+ * 做法：清除内层「页面级容器选择器」的 width/min-width/max-width/padding/margin/
+ * page-break/min-height，同时清除带 style 属性元素上的同类内联样式。
+ */
+const stripInnerPageBoxStyles = (root: HTMLElement): void => {
+  // 1. 清除 style 标签中页面级容器选择器的 box 相关属性
+  const pageSelectors = [
+    '\\.print-page',
+    '\\.document-body',
+    '\\.clinic-print-page',
+    'body',
+  ];
+  const boxProps = [
+    'width',
+    'min-width',
+    'max-width',
+    'padding',
+    'padding-left',
+    'padding-right',
+    'padding-top',
+    'padding-bottom',
+    'margin',
+    'margin-left',
+    'margin-right',
+    'margin-top',
+    'margin-bottom',
+    'page-break-after',
+    'page-break-before',
+    'min-height',
+  ];
+
+  const styleEls = root.querySelectorAll('style');
+  styleEls.forEach((styleEl: HTMLStyleElement) => {
+    let css = styleEl.textContent || '';
+    const selectorPattern = pageSelectors.join('|');
+    for (const prop of boxProps) {
+      // 匹配页面级选择器规则块内的指定属性（贪婪匹配到下一个 }）
+      const regex = new RegExp(
+        `((?:^|\\}|\\{)[^}]*?(?:${selectorPattern}))` +
+        `([^{]*\\{[^}]*?)` +
+        `(${prop}\\s*:\\s*[^;]+;?)` +
+        `([^}]*\\})`,
+        'gi',
+      );
+      css = css.replace(regex, (_m, prefix: string, before: string, _decl: string, after: string) => {
+        return prefix + before + after;
+      });
+    }
+    styleEl.textContent = css;
+  });
+
+  // 2. 清除内联样式中的 box 相关属性（仅当值含 mm/px 且非 0 时，防止清掉 auto/百分比）
+  const hasLengthUnit = (v: string): boolean => {
+    if (!v || v === '0' || v === '0px' || v === '0mm') return false;
+    return /\d+(\.\d+)?\s*(mm|px)/.test(v);
+  };
+
+  const allEls = root.querySelectorAll('[style]');
+  allEls.forEach((el: Element) => {
+    const htmlEl = el as HTMLElement;
+    const style = htmlEl.style;
+
+    if (hasLengthUnit(style.width)) style.width = '100%';
+    if (hasLengthUnit(style.minWidth)) style.minWidth = '0';
+    if (hasLengthUnit(style.maxWidth)) style.maxWidth = 'none';
+
+    if (hasLengthUnit(style.padding)) style.padding = '0';
+    if (hasLengthUnit(style.paddingLeft)) style.paddingLeft = '0';
+    if (hasLengthUnit(style.paddingRight)) style.paddingRight = '0';
+    if (hasLengthUnit(style.paddingTop)) style.paddingTop = '0';
+    if (hasLengthUnit(style.paddingBottom)) style.paddingBottom = '0';
+
+    if (hasLengthUnit(style.margin)) style.margin = '0';
+    if (hasLengthUnit(style.marginLeft)) style.marginLeft = '0';
+    if (hasLengthUnit(style.marginRight)) style.marginRight = '0';
+    if (hasLengthUnit(style.marginTop)) style.marginTop = '0';
+    if (hasLengthUnit(style.marginBottom)) style.marginBottom = '0';
+
+    if (hasLengthUnit(style.minHeight)) style.minHeight = 'auto';
+  });
+};
+
+/**
+ * 移除内容容器中所有会造成强制分页/固定高度/大留白/内层重复 box 的样式，
+ * 让内容自然向下流动，并确保内层内容不超出外层内容区宽度。
  *
  * 只处理导出图片的克隆节点，不影响源节点和打印样式。
  */
@@ -271,6 +360,9 @@ const stripForcedPaginationStyles = (root: HTMLElement): void => {
     if (style.pageBreakAfter) style.pageBreakAfter = 'auto';
     if (style.pageBreakInside) style.pageBreakInside = 'auto';
   });
+
+  // 剥离内层 page box 的宽度 / padding / margin，防止内容溢出右侧被裁
+  stripInnerPageBoxStyles(root);
 };
 
 export async function exportA4PagedImages(
