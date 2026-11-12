@@ -43,6 +43,7 @@ import {
   EmrSignatureBlock,
   EmrA4Container,
   formatDateTime,
+  formatIsoDateTime,
 } from './components/EmrDocumentHeader';
 import * as hisApi from '@client/src/api/his';
 import { logger } from '@lark-apaas/client-toolkit/logger';
@@ -359,7 +360,7 @@ export default function EmrDailyCoursePage() {
       : sortedNotes.map((note: DailyCourseNote, idx: number) => {
           const sigUrl = getSignatureByName(note.doctor, 'doctor');
           const sigDate = note.signatureTime || note.date;
-          const sigDateFormatted = formatDateTime(sigDate);
+          const sigDateFormatted = formatIsoDateTime(sigDate);
           return `
             <div class="print-note-item">
               <div class="print-note-meta">
@@ -411,10 +412,10 @@ export default function EmrDailyCoursePage() {
   .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 6px 0; }
   .print-note-item { margin-bottom: 20px; padding-bottom: 14px; border-bottom: 1px dashed #cbd5e1; page-break-inside: auto; }
   .print-note-meta { display: flex; gap: 20px; font-size: 13px; color: #475569; margin-bottom: 6px; padding-bottom: 3px; border-bottom: 1px solid #e2e8f0; }
-  .print-note-sign-block { margin-left: auto; margin-right: 0; margin-top: 18px; width: 62%; display: flex; flex-direction: column; gap: 10px; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #000; }
+  .print-note-sign-block { margin-left: auto; margin-right: 0; margin-top: 18px; width: 286px; display: flex; flex-direction: column; gap: 7px; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #000; }
   .print-sign-row { display: flex; align-items: flex-end; }
-  .print-sign-label { width: 96px; flex: none; white-space: nowrap; text-align: right; padding-right: 4px; }
-  .print-sign-value { flex: 1; border-bottom: 1px solid #000; padding: 0 4px 3px 4px; text-align: left; line-height: 22px; min-height: 24px; white-space: nowrap; display: flex; align-items: flex-end; color: #000; }
+  .print-sign-label { width: 76px; flex: none; white-space: nowrap; text-align: left; color: #000; line-height: 22px; }
+  .print-sign-value { width: 210px; flex: none; border-bottom: 1px solid #000; padding: 0 4px 2px 4px; text-align: left; line-height: 22px; min-height: 24px; white-space: nowrap; display: flex; align-items: flex-end; color: #000; overflow: hidden; }
   .print-sign-name { white-space: nowrap; color: #000; font-size: 14px; line-height: 22px; }
   .print-sign-img { height: 38px; width: auto; object-fit: contain; vertical-align: bottom; background: transparent; margin-left: 5px; }
   .print-empty { text-align: center; color: #94a3b8; padding: 40px 0; }
@@ -605,7 +606,7 @@ export default function EmrDailyCoursePage() {
                   <EmrSignatureBlock
                     signingDoctor={note.doctor}
                     signatureImgSrc={getSignatureByName(note.doctor, 'doctor')}
-                    dateValue={formatDateTime(note.signatureTime || note.date).slice(0, 10)}
+                    dateValue={note.signatureTime || note.date}
                   />
                 </div>
               ))}
@@ -657,7 +658,7 @@ export default function EmrDailyCoursePage() {
                       <EmrSignatureBlock
                         signingDoctor={note.doctor}
                         signatureImgSrc={getSignatureByName(note.doctor, 'doctor')}
-                        dateValue={formatDateTime(note.signatureTime || note.date).slice(0, 10)}
+                        dateValue={note.signatureTime || note.date}
                       />
                     </CardContent>
                   </Card>
