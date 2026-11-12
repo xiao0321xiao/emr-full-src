@@ -178,7 +178,7 @@ export default function EmrFirstCoursePage() {
       toast.error('请选择签名医生');
       return;
     }
-    const sigTime = formatDateTime(new Date().toISOString());
+    const sigTime = new Date().toISOString();
     if (notes.length > 0) {
       // 更新第一条病程记录
       setNotes((prev) => {
