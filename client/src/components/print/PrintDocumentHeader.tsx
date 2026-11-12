@@ -94,12 +94,6 @@ export function PrintDocumentHeader({
       const cnWidth = cnRef.current?.offsetWidth || 0;
       const enWidth = enRef.current?.offsetWidth || 0;
       if (cnWidth === 0 || enWidth === 0) return;
-      // 英文宽度 ≤ 中文宽度+1px 时不调整，保持原 letterSpacing
-      if (enWidth <= cnWidth + 1) {
-        setAdjustedCnLetterSpacing(null);
-        return;
-      }
-      // 中文 9 个字符 → 8 个间隙
       const cnCharCount = hospitalName.length;
       if (cnCharCount <= 1) return;
       const gaps = cnCharCount - 1;

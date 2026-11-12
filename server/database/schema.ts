@@ -694,21 +694,21 @@ export const hisOutpatientSchedules = pgTable("his_outpatient_schedules", {
 export const hisAdmissionRequests = pgTable("his_admission_requests", {
   id: uuid("id").primaryKey().defaultRandom(),
   requestNo: varchar("request_no", { length: 30 }).notNull().unique(),
-  patientId: uuid("patient_id").notNull(),
+  patientId: varchar("patient_id", { length: 50 }).notNull(),
   patientName: varchar("patient_name", { length: 100 }).notNull(),
   gender: varchar("gender", { length: 10 }),
   age: varchar("age", { length: 20 }),
   phone: varchar("phone", { length: 20 }),
-  fromDepartmentId: uuid("from_department_id"),
+  fromDepartmentId: varchar("from_department_id", { length: 50 }),
   fromDepartment: varchar("from_department", { length: 100 }),
-  toDepartmentId: uuid("to_department_id").notNull(),
+  toDepartmentId: varchar("to_department_id", { length: 50 }).notNull(),
   toDepartment: varchar("to_department", { length: 100 }),
   admittingDoctor: varchar("admitting_doctor", { length: 50 }),
   admittingDoctorId: varchar("admitting_doctor_id", { length: 50 }),
   admissionReason: text("admission_reason"),
   preliminaryDiagnosis: varchar("preliminary_diagnosis", { length: 500 }),
   status: varchar("status", { length: 20 }).default('pending'),
-  clinicRecordId: uuid("clinic_record_id"),
+  clinicRecordId: varchar("clinic_record_id", { length: 50 }),
   priority: varchar("priority", { length: 20 }).default('normal'),
   // System field: Creation time (auto-filled, do not modify)
   createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
@@ -723,8 +723,8 @@ export const hisAdmissionRequests = pgTable("his_admission_requests", {
 }, (table) => [
   uniqueIndex("his_admission_requests_request_no_key").on(table.requestNo),
   index("idx_his_admission_status").on(table.status),
-  index("idx_his_admission_dept").on(table.toDepartmentId),
   index("idx_his_admission_patient").on(table.patientId),
+  index("idx_his_admission_dept").on(table.toDepartmentId),
 ]);
 
 export const hisPatients = pgTable("his_patients", {
