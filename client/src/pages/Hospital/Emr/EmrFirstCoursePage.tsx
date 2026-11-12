@@ -275,9 +275,9 @@ export default function EmrFirstCoursePage() {
   .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 6px 0; }
   .print-note-item { margin-bottom: 20px; padding-bottom: 14px; border-bottom: 1px dashed #cbd5e1; page-break-inside: auto; }
   .print-note-meta { display: flex; gap: 20px; font-size: 13px; color: #475569; margin-bottom: 6px; padding-bottom: 3px; border-bottom: 1px solid #e2e8f0; }
-  .print-note-sign-block { margin-left: auto; margin-right: 0; margin-top: 18px; width: 286px; display: flex; flex-direction: column; gap: 7px; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #000; }
-  .print-sign-row { display: flex; align-items: flex-end; }
-  .print-sign-label { width: 76px; flex: none; white-space: nowrap; text-align: left; color: #000; line-height: 22px; }
+  .print-note-sign-block { margin-left: auto; margin-right: 0; margin-top: 18px; width: 298px; display: flex; flex-direction: column; gap: 7px; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #000; }
+  .print-sign-row { display: flex; align-items: flex-end; gap: 8px; }
+  .print-sign-label { width: 80px; flex: none; white-space: nowrap; text-align: right; color: #000; line-height: 22px; }
   .print-sign-value { width: 210px; flex: none; border-bottom: 1px solid #000; padding: 0 4px 2px 4px; text-align: left; line-height: 22px; min-height: 24px; white-space: nowrap; display: flex; align-items: flex-end; color: #000; overflow: hidden; }
   .print-sign-name { white-space: nowrap; color: #000; font-size: 14px; line-height: 22px; }
   .print-sign-img { height: 38px; width: auto; object-fit: contain; vertical-align: bottom; background: transparent; margin-left: 5px; }
