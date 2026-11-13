@@ -9,11 +9,14 @@ export function openPrintWindow(html: string, title: string): void {
 
   const printStyle = `
     <style>
-      @page { size: A4; margin: 20mm; }
+      @page { size: A4; margin: 0; }
       @media print {
         body { margin: 0 !important; padding: 0 !important; background: #fff !important; }
         .print-toolbar, .print-toolbar * { display: none !important; }
+        .print-content { padding: 15mm 18mm; box-sizing: border-box; }
       }
+      body { margin: 0; padding: 0; background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
       .print-toolbar {
         position: sticky;
         top: 0;
@@ -25,6 +28,11 @@ export function openPrintWindow(html: string, title: string): void {
         align-items: center;
         gap: 12px;
         font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      }
+      .print-content {
+        padding: 20mm;
+        box-sizing: border-box;
+        min-height: calc(100vh - 49px);
       }
     </style>
   `;
@@ -113,9 +121,13 @@ export function openPrintWindow(html: string, title: string): void {
     `<body$1>${toolbar}`,
   );
   const hasBody = /<body/i.test(html);
-  const finalHtml = hasBody
-    ? withToolbar.replace('</body>', `${autoPrintScript}</body>`)
-    : `<!DOCTYPE html><html><head><meta charset="UTF-8">${titleTag}${printStyle}</head><body>${toolbar}${html}${autoPrintScript}</body></html>`;
+
+  let finalHtml: string;
+  if (hasBody) {
+    finalHtml = withToolbar.replace('</body>', `${autoPrintScript}</body>`);
+  } else {
+    finalHtml = `<!DOCTYPE html><html><head><meta charset="UTF-8">${titleTag}${printStyle}</head><body>${toolbar}<div class="print-content">${html}</div>${autoPrintScript}</body></html>`;
+  }
 
   w.document.open();
   w.document.write(finalHtml);

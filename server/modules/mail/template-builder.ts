@@ -17,12 +17,12 @@ export function getAppBaseUrl(): string {
 }
 
 export function buildViewUrl(recordId: string): string {
-  if (!APP_BASE_URL) return '#';
+  if (!APP_BASE_URL) return '';
   return `${APP_BASE_URL}/clinic/record/${encodeURIComponent(recordId)}`;
 }
 
 export function buildLoginUrl(): string {
-  if (!APP_BASE_URL) return '#';
+  if (!APP_BASE_URL) return '';
   return `${APP_BASE_URL}/clinic`;
 }
 
@@ -187,7 +187,8 @@ export function buildEmailTemplateHtml(params: BuildTemplateParams): string {
   `;
 
   // 两个按钮（主按钮 + 次按钮）
-  const buttonsHtml = `
+  const buttonsHtml = viewUrl
+    ? `
     <table width="100%" cellpadding="0" cellspacing="0" style="border-collapse: collapse;">
       <tr>
         <td align="center" style="padding: 8px 6px;">
@@ -214,14 +215,17 @@ export function buildEmailTemplateHtml(params: BuildTemplateParams): string {
         </td>
       </tr>
     </table>
-  `;
+  `
+    : '';
 
   // 小字链接提示
-  const tinyLinkHtml = `
+  const tinyLinkHtml = viewUrl
+    ? `
     <p style="margin: 0; font-size: 12px; color: #718096; text-align: center; word-break: break-all;">
       如按钮无法点击，请复制链接到浏览器打开：<a href="${escapeHtml(viewUrl)}" style="color: #2b6cb0; text-decoration: underline;">${escapeHtml(viewUrl)}</a>
     </p>
-  `;
+  `
+    : '';
 
   // 重要提示块
   const importantNoticeHtml = `
@@ -303,13 +307,13 @@ export function buildEmailTemplateHtml(params: BuildTemplateParams): string {
           </tr>
 
           <!-- 5. 点击查看详情 -->
-          <tr>
+          ${viewUrl ? `<tr>
             <td style="padding: 8px 30px 16px 30px;">
               <p style="margin: 0; font-size: 14px; color: #4a5568;">
                 <a href="${escapeHtml(viewUrl)}" style="color: #2b6cb0; text-decoration: underline; font-weight: 500;">点击查看详情 →</a>
               </p>
             </td>
-          </tr>
+          </tr>` : ''}
 
           <!-- 6. 信息表 / 文书整页图片 -->
           <tr>

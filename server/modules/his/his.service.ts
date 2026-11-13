@@ -5,6 +5,7 @@ import {
   UnauthorizedException,
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   OnModuleInit,
   Logger,
 } from '@nestjs/common';
@@ -293,6 +294,17 @@ interface InMemoryStore {
 @Injectable()
 export class HisService implements OnModuleInit {
   private readonly logger = new Logger(HisService.name);
+
+  // 从异常 cause 链中提取 PostgreSQL SQLSTATE
+  private extractPostgresErrorCode(error: unknown): string | undefined {
+    let current: unknown = error;
+    for (let depth = 0; depth < 6 && current && typeof current === 'object'; depth += 1) {
+      const { code, cause } = current as { code?: unknown; cause?: unknown };
+      if (typeof code === 'string' && /^[0-9A-Z]{5}$/.test(code)) return code;
+      current = cause;
+    }
+    return undefined;
+  }
 
   private formatDateTimeForMail(date: Date | string): string {
     const d = typeof date === 'string' ? new Date(date) : date;
@@ -1115,14 +1127,37 @@ export class HisService implements OnModuleInit {
 
   // 获取科室列表，deptType 可按类型过滤
   async listDepartments(deptType?: string): Promise<HisDepartment[]> {
-    const rows = deptType
-      ? await this.db.select().from(hisDepartments).where(eq(hisDepartments.deptType, deptType))
-      : await this.db.select().from(hisDepartments);
-    return rows as unknown as HisDepartment[];
+    try {
+      const rows = deptType
+        ? await this.db.select().from(hisDepartments).where(eq(hisDepartments.deptType, deptType))
+        : await this.db.select().from(hisDepartments);
+      return rows as unknown as HisDepartment[];
+    } catch (err) {
+      this.logger.error(`科室列表查询失败 deptType=${deptType ?? 'all'}: ${(err as Error).message}`);
+      return [];
+    }
   }
 
   // 分页查询床位列表，支持科室、状态、关键词筛选
   async listBeds(params: {
+    page: number;
+    pageSize: number;
+    deptId?: string;
+    ward?: string;
+    status?: string;
+    keyword?: string;
+  }): Promise<HisBedListResponse> {
+    try {
+      return this._listBeds(params);
+    } catch (err) {
+      this.logger.error(`床位列表查询失败: ${(err as Error).message}`);
+      const page = Math.max(1, params.page);
+      const pageSize = Math.min(Math.max(1, params.pageSize), 500);
+      return { items: [], total: 0, page, pageSize };
+    }
+  }
+
+  private async _listBeds(params: {
     page: number;
     pageSize: number;
     deptId?: string;
@@ -2613,22 +2648,27 @@ export class HisService implements OnModuleInit {
 
   // ========== HIS 账号管理 ==========
 
-  // 分页查询用户列表，可按角色、科室过滤
+  // 分页查询用户列表，可按角色、科室过滤（医生/护士等字典来源）
   async listUsers(role?: string, departmentId?: string): Promise<HisUserListResponse> {
-    const rows = await this.db.select().from(appUsers).orderBy(desc(appUsers.createdAt));
-    const ids = rows.map((r: any) => r.id);
-    const profileMap = await this.getUserProfileMap(ids);
+    try {
+      const rows = await this.db.select().from(appUsers).orderBy(desc(appUsers.createdAt));
+      const ids = rows.map((r: any) => r.id);
+      const profileMap = await this.getUserProfileMap(ids);
 
-    let items = rows.map((row: any) => this.mapToHisUser(row, profileMap.get(row.id)));
-    if (role) {
-      items = items.filter((u: HisUser) => u.roles.includes(role as HisUserRole));
+      let items = rows.map((row: any) => this.mapToHisUser(row, profileMap.get(row.id)));
+      if (role) {
+        items = items.filter((u: HisUser) => u.roles.includes(role as HisUserRole));
+      }
+      if (departmentId) {
+        items = items.filter((u: HisUser) =>
+          u.departmentId === departmentId || u.realName === '乐可'
+        );
+      }
+      return { items, total: items.length };
+    } catch (err) {
+      this.logger.error(`用户列表查询失败 role=${role ?? 'all'}: ${(err as Error).message}`);
+      return { items: [], total: 0 };
     }
-    if (departmentId) {
-      items = items.filter((u: HisUser) =>
-        u.departmentId === departmentId || u.realName === '乐可'
-      );
-    }
-    return { items, total: items.length };
   }
 
   // 创建新用户（医生/护士/药师/管理员等），含角色和职称信息
@@ -4620,35 +4660,50 @@ export class HisService implements OnModuleInit {
 
   // 删除门诊病历
   async deleteClinicRecord(id: string): Promise<void> {
-    await this.db.transaction(async (tx) => {
-      try {
-        await tx.execute(sql`DELETE FROM assessments WHERE clinic_record_id = ${id}::uuid`);
-      } catch { /* 无关联或无权限时跳过 */ }
-      try {
-        await tx.execute(sql`DELETE FROM his_examination_requests WHERE clinic_record_id = ${id}::uuid`);
-      } catch { /* 跳过 */ }
-      try {
-        await tx.execute(sql`DELETE FROM his_fee_records WHERE clinic_record_id = ${id}::uuid`);
-      } catch { /* 跳过 */ }
-      try {
-        await tx.execute(sql`DELETE FROM his_pharmacy_dispenses WHERE clinic_record_id = ${id}::uuid`);
-      } catch { /* 跳过 */ }
-      try {
-        await tx.execute(sql`DELETE FROM hospital_certificates WHERE clinic_record_id = ${id}::uuid`);
-      } catch { /* 跳过 */ }
-      // 住院记录只断开关联
-      try {
-        await tx.execute(sql`UPDATE his_inpatients SET clinic_record_id = NULL WHERE clinic_record_id = ${id}::uuid`);
-      } catch { /* 跳过 */ }
+    try {
+      await this.db.transaction(async (tx) => {
+        // 级联删除顺序：先子表后主表，避免外键约束报错
+        // 1. 手术申请
+        try { await tx.execute(sql`DELETE FROM his_surgery_requests WHERE clinic_record_id = ${id}::uuid`); } catch { /* 跳过 */ }
+        // 2. 用血申请
+        try { await tx.execute(sql`DELETE FROM his_blood_requests WHERE clinic_record_id = ${id}::uuid`); } catch { /* 跳过 */ }
+        // 3. 会诊申请
+        try { await tx.execute(sql`DELETE FROM his_consultations WHERE clinic_record_id = ${id}::uuid`); } catch { /* 跳过 */ }
+        // 4. 检查申请
+        try { await tx.execute(sql`DELETE FROM his_examination_requests WHERE clinic_record_id = ${id}::uuid`); } catch { /* 跳过 */ }
+        // 5. 处方（处方明细通过外键 cascade 自动清理）
+        try { await tx.execute(sql`DELETE FROM his_prescriptions WHERE clinic_record_id = ${id}::uuid`); } catch { /* 跳过 */ }
+        // 6. 发药/摆药
+        try { await tx.execute(sql`DELETE FROM his_pharmacy_dispenses WHERE clinic_record_id = ${id}::uuid`); } catch { /* 跳过 */ }
+        // 7. 收费记录
+        try { await tx.execute(sql`DELETE FROM his_fee_records WHERE clinic_record_id = ${id}::uuid`); } catch { /* 跳过 */ }
+        // 8. 住院证/诊断证明
+        try { await tx.execute(sql`DELETE FROM hospital_certificates WHERE clinic_record_id = ${id}::uuid`); } catch { /* 跳过 */ }
+        // 9. 心理测评记录
+        try { await tx.execute(sql`DELETE FROM assessments WHERE clinic_record_id = ${id}::uuid`); } catch { /* 跳过 */ }
+        // 10. 住院记录只断开关联（不删除住院主记录）
+        try { await tx.execute(sql`UPDATE his_inpatients SET clinic_record_id = NULL WHERE clinic_record_id = ${id}::uuid`); } catch { /* 跳过 */ }
 
-      const result = await tx
-        .delete(clinicRecords)
-        .where(eq(clinicRecords.id, id))
-        .returning({ id: clinicRecords.id });
-      if (result.length === 0) {
-        throw new NotFoundException('病历记录不存在');
+        const result = await tx
+          .delete(clinicRecords)
+          .where(eq(clinicRecords.id, id))
+          .returning({ id: clinicRecords.id });
+        if (result.length === 0) {
+          throw new NotFoundException('病历记录不存在');
+        }
+      });
+    } catch (err) {
+      if (err instanceof NotFoundException || err instanceof BadRequestException) throw err;
+      const sqlState = this.extractPostgresErrorCode(err);
+      this.logger.error(`HIS删除门诊病历失败 id=${id} sqlstate=${sqlState ?? 'unknown'}: ${(err as Error).message}`);
+      if (sqlState === '23503') {
+        throw new ConflictException('删除失败：该病历有关联数据无法删除');
       }
-    });
+      if (sqlState === '42501') {
+        throw new ForbiddenException('删除失败：权限不足');
+      }
+      throw new BadRequestException('删除失败，请稍后重试');
+    }
   }
 
   // 批量删除门诊病历
@@ -4658,32 +4713,45 @@ export class HisService implements OnModuleInit {
     }
     const idArraySql = sql.join(ids.map((i) => sql`${i}::uuid`), sql`, `);
 
-    const result = await this.db.transaction(async (tx) => {
-      try {
-        await tx.execute(sql`DELETE FROM assessments WHERE clinic_record_id = ANY(ARRAY[${idArraySql}])`);
-      } catch { /* 跳过 */ }
-      try {
-        await tx.execute(sql`DELETE FROM his_examination_requests WHERE clinic_record_id = ANY(ARRAY[${idArraySql}])`);
-      } catch { /* 跳过 */ }
-      try {
-        await tx.execute(sql`DELETE FROM his_fee_records WHERE clinic_record_id = ANY(ARRAY[${idArraySql}])`);
-      } catch { /* 跳过 */ }
-      try {
-        await tx.execute(sql`DELETE FROM his_pharmacy_dispenses WHERE clinic_record_id = ANY(ARRAY[${idArraySql}])`);
-      } catch { /* 跳过 */ }
-      try {
-        await tx.execute(sql`DELETE FROM hospital_certificates WHERE clinic_record_id = ANY(ARRAY[${idArraySql}])`);
-      } catch { /* 跳过 */ }
-      try {
-        await tx.execute(sql`UPDATE his_inpatients SET clinic_record_id = NULL WHERE clinic_record_id = ANY(ARRAY[${idArraySql}])`);
-      } catch { /* 跳过 */ }
+    try {
+      const result = await this.db.transaction(async (tx) => {
+        // 级联删除顺序：先子表后主表
+        // 1. 手术申请
+        try { await tx.execute(sql`DELETE FROM his_surgery_requests WHERE clinic_record_id = ANY(ARRAY[${idArraySql}])`); } catch { /* 跳过 */ }
+        // 2. 用血申请
+        try { await tx.execute(sql`DELETE FROM his_blood_requests WHERE clinic_record_id = ANY(ARRAY[${idArraySql}])`); } catch { /* 跳过 */ }
+        // 3. 会诊申请
+        try { await tx.execute(sql`DELETE FROM his_consultations WHERE clinic_record_id = ANY(ARRAY[${idArraySql}])`); } catch { /* 跳过 */ }
+        // 4. 检查申请
+        try { await tx.execute(sql`DELETE FROM his_examination_requests WHERE clinic_record_id = ANY(ARRAY[${idArraySql}])`); } catch { /* 跳过 */ }
+        // 5. 处方
+        try { await tx.execute(sql`DELETE FROM his_prescriptions WHERE clinic_record_id = ANY(ARRAY[${idArraySql}])`); } catch { /* 跳过 */ }
+        // 6. 发药/摆药
+        try { await tx.execute(sql`DELETE FROM his_pharmacy_dispenses WHERE clinic_record_id = ANY(ARRAY[${idArraySql}])`); } catch { /* 跳过 */ }
+        // 7. 收费记录
+        try { await tx.execute(sql`DELETE FROM his_fee_records WHERE clinic_record_id = ANY(ARRAY[${idArraySql}])`); } catch { /* 跳过 */ }
+        // 8. 住院证/诊断证明
+        try { await tx.execute(sql`DELETE FROM hospital_certificates WHERE clinic_record_id = ANY(ARRAY[${idArraySql}])`); } catch { /* 跳过 */ }
+        // 9. 心理测评记录
+        try { await tx.execute(sql`DELETE FROM assessments WHERE clinic_record_id = ANY(ARRAY[${idArraySql}])`); } catch { /* 跳过 */ }
+        // 10. 住院记录只断开关联
+        try { await tx.execute(sql`UPDATE his_inpatients SET clinic_record_id = NULL WHERE clinic_record_id = ANY(ARRAY[${idArraySql}])`); } catch { /* 跳过 */ }
 
-      return tx
-        .delete(clinicRecords)
-        .where(inArray(clinicRecords.id, ids))
-        .returning({ id: clinicRecords.id });
-    });
-    return result.length;
+        return tx
+          .delete(clinicRecords)
+          .where(inArray(clinicRecords.id, ids))
+          .returning({ id: clinicRecords.id });
+      });
+      return result.length;
+    } catch (err) {
+      if (err instanceof BadRequestException) throw err;
+      const sqlState = this.extractPostgresErrorCode(err);
+      this.logger.error(`HIS批量删除门诊病历失败 count=${ids.length} sqlstate=${sqlState ?? 'unknown'}: ${(err as Error).message}`);
+      if (sqlState === '23503') {
+        throw new ConflictException('删除失败：部分病历有关联数据无法删除');
+      }
+      throw new BadRequestException('批量删除失败，请稍后重试');
+    }
   }
 
   // 质控列表：按状态筛选门诊病历

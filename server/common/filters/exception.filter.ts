@@ -11,9 +11,45 @@ const PG_ERROR_MESSAGE_MAP: Record<string, string> = {
   '22P02': '参数格式错误',
   '42501': '权限不足，无法执行该操作',
   '42P01': '数据表不存在，请联系系统管理员',
-  '53300': '数据库连接繁忙，请稍后重试',
+  '53300': '数据库繁忙，请稍后再试',
   '57014': '查询超时，请稍后重试',
 };
+
+// 判断是否为连接池耗尽类错误（SQLSTATE 53300 或消息关键词匹配）
+function isConnectionExhaustedError(code: string | undefined, message: string): boolean {
+  if (code === '53300') return true;
+  const lower = message.toLowerCase();
+  return lower.includes('remaining connection slots') ||
+    lower.includes('too many connections') ||
+    lower.includes('connection pool exhausted') ||
+    lower.includes('no more connections');
+}
+
+// 判断是否包含原始 SQL/查询失败的泄露痕迹
+function containsRawSql(message: string): boolean {
+  const lower = message.toLowerCase();
+  return lower.includes('failed query:') ||
+    lower.includes('sql query:') ||
+    lower.includes('syntax error at or near') ||
+    lower.includes('relation "') ||
+    lower.includes('column "') ||
+    lower.includes('postgres') ||
+    lower.startsWith('select ') ||
+    lower.startsWith('insert ') ||
+    lower.startsWith('update ') ||
+    lower.startsWith('delete ');
+}
+
+// 安全截断错误消息，防止堆栈泄露
+function safeMessage(message: string, maxLen: number = 100): string {
+  if (!message) return '操作失败，请稍后重试';
+  const singleLine = message.replace(/\s+/g, ' ').trim();
+  // 含堆栈特征直接替换
+  if (singleLine.includes(' at ') && /:\d+:\d+/.test(singleLine)) {
+    return '操作失败，请稍后重试';
+  }
+  return singleLine.length > maxLen ? singleLine.slice(0, maxLen) + '...' : singleLine;
+}
 
 function extractPostgresErrorCode(error: unknown): string | undefined {
   let current: unknown = error;
@@ -26,7 +62,7 @@ function extractPostgresErrorCode(error: unknown): string | undefined {
 }
 
 function getPgErrorMessage(code: string): string {
-  return PG_ERROR_MESSAGE_MAP[code] ?? `操作失败，请稍后重试（${code}）`;
+  return PG_ERROR_MESSAGE_MAP[code] ?? '操作失败，请稍后重试';
 }
 
 // 全局异常过滤器，用于捕获所有未处理的异常
@@ -42,9 +78,12 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       return;
     }
 
+    let fullErrorDetail = '';
     if (!(exception instanceof HttpException) && !(exception instanceof BusinessException)) {
       const err = exception as Error;
-      this.logger.error(`未捕获异常: ${err.message || String(exception)}\n${err.stack || '无栈信息'}`);
+      const detail = err?.stack || err?.message || String(exception);
+      fullErrorDetail = detail;
+      this.logger.error(`未捕获异常: ${err?.message || String(exception)}`, err?.stack || '无栈信息');
     }
 
     let errorResponse: Omit<ApiErrorResponse, 'httpStatus'>;
@@ -91,26 +130,52 @@ export class GlobalExceptionFilter implements ExceptionFilter {
         },
       };
     } else {
-      // 未知异常：数据库原始错误禁止透到前端
-      const rawMessage = (exception as Error).message || '';
-      let message = '服务器内部错误';
+      // 未知异常：数据库原始错误 / SQL / 堆栈一律禁止透到前端
+      const rawMessage = (exception as Error)?.message || '';
       const pgCode = extractPostgresErrorCode(exception);
-      if (pgCode) {
-        message = getPgErrorMessage(pgCode);
-      } else if (rawMessage.startsWith('Failed query:')) {
-        message = '操作失败，请稍后重试';
-      } else if (rawMessage) {
-        message = rawMessage.length > 200 ? rawMessage.slice(0, 200) + '...' : rawMessage;
-      }
 
-      httpStatus = HttpStatus.INTERNAL_SERVER_ERROR;
-      errorResponse = {
-        error: {
-          code: ResponseCode.INTERNAL_ERROR,
-          message,
-          timestamp: Date.now(),
-        },
-      };
+      // 1. 连接池耗尽 → 503 + 中文提示
+      if (isConnectionExhaustedError(pgCode, rawMessage)) {
+        httpStatus = HttpStatus.SERVICE_UNAVAILABLE;
+        errorResponse = {
+          error: {
+            code: ResponseCode.SERVICE_UNAVAILABLE,
+            message: '数据库繁忙，请稍后再试',
+            timestamp: Date.now(),
+          },
+        };
+      } else if (pgCode) {
+        // 2. 已知 PostgreSQL 错误码 → 中文映射
+        const mapped = getPgErrorMessage(pgCode);
+        httpStatus = HttpStatus.INTERNAL_SERVER_ERROR;
+        errorResponse = {
+          error: {
+            code: ResponseCode.INTERNAL_ERROR,
+            message: mapped,
+            timestamp: Date.now(),
+          },
+        };
+      } else if (containsRawSql(rawMessage)) {
+        // 3. 含原始 SQL / 查询失败 → 统一中文兜底
+        httpStatus = HttpStatus.INTERNAL_SERVER_ERROR;
+        errorResponse = {
+          error: {
+            code: ResponseCode.INTERNAL_ERROR,
+            message: '操作失败，请稍后重试',
+            timestamp: Date.now(),
+          },
+        };
+      } else {
+        // 4. 其他未知异常 → 消息安全截断
+        httpStatus = HttpStatus.INTERNAL_SERVER_ERROR;
+        errorResponse = {
+          error: {
+            code: ResponseCode.INTERNAL_ERROR,
+            message: rawMessage ? safeMessage(rawMessage, 100) : '服务器内部错误',
+            timestamp: Date.now(),
+          },
+        };
+      }
     }
 
     response.status(httpStatus).json(errorResponse);

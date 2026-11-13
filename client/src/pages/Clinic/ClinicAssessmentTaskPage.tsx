@@ -1,11 +1,11 @@
 import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { Home, ChevronRight, CheckCircle2, Loader2, AlertTriangle } from 'lucide-react';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { Button } from '@client/src/components/ui/button';
 import { scales, type ScaleConfig, SCALE_LIST_FOR_EXAM } from '@client/src/data/scales';
 import { PSYCHOLOGICAL_ASSESSMENT_SCALES } from '@client/src/data/clinic';
-import { createAssessment } from '@client/src/api/index';
+import { createAssessment, getAssessmentCode } from '@client/src/api/index';
 import { getClinicRecord } from '@client/src/api/clinic';
 import { calculateScore } from '@client/src/utils/scoring';
 import { evaluateReliability } from '@client/src/utils/reliability';
@@ -114,6 +114,7 @@ const ClinicAssessmentTaskPage: React.FC = () => {
 
   const scaleKeysParam = searchParams.get('scales') || '';
   const clinicRecordId = searchParams.get('clinicRecordId') || '';
+  const assessmentCode = searchParams.get('code') || '';
   const nameParam = searchParams.get('name') || '';
   const genderParam = searchParams.get('gender') || '';
   const ageParam = searchParams.get('age') || '';
@@ -125,6 +126,43 @@ const ClinicAssessmentTaskPage: React.FC = () => {
     .filter(Boolean);
 
   const [exclusiveUsed, setExclusiveUsed] = useState<boolean>(false);
+  const [codeInfo, setCodeInfo] = useState<import('@shared/api.interface').GetAssessmentCodeResponse | null>(null);
+  const [codeLoading, setCodeLoading] = useState<boolean>(false);
+  const [codeError, setCodeError] = useState<string | null>(null);
+
+  // 测评码一次性校验（后端校验，优先级高于 localStorage）
+  useEffect(() => {
+    if (!assessmentCode) return;
+    let cancelled = false;
+    setCodeLoading(true);
+    setCodeError(null);
+    (async () => {
+      try {
+        const info = await getAssessmentCode(assessmentCode);
+        if (cancelled) return;
+        setCodeInfo(info);
+        if (info.used) {
+          setExclusiveUsed(true);
+        }
+        // 从测评码预填患者信息（优先级低于已有的 URL 参数）
+        if (info.patientName || info.patientKey) {
+          setUserInfo((prev) => ({
+            ...prev,
+            userName: prev.userName || info.patientName || '',
+          }));
+        }
+      } catch (err: unknown) {
+        if (cancelled) return;
+        const axiosErr = err as { response?: { data?: { error?: { message?: string } } } };
+        setCodeError(axiosErr.response?.data?.error?.message || '测评码校验失败');
+      } finally {
+        if (!cancelled) setCodeLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [assessmentCode]);
 
   // 专属码一次性检查 + 后台扫码自动带出患者信息
   useEffect(() => {
@@ -277,6 +315,7 @@ const ClinicAssessmentTaskPage: React.FC = () => {
           reliability,
           durationMs,
           ...(clinicRecordId ? { clinicRecordId } : {}),
+          ...(assessmentCode ? { assessmentCode } : {}),
         },
         userToken ?? undefined,
       );
@@ -312,14 +351,15 @@ const ClinicAssessmentTaskPage: React.FC = () => {
          }
          if (isLast) {
            setPhase('all-done');
-           const idsQuery = newIds.join(',');
-           navigate(`/task/clinic-composite/report?ids=${idsQuery}`);
+           // 全部完成后停留在当前页面展示报告入口，不再跳转到不存在的复合报告页
          } else {
            setPhase('scale-complete');
          }
       } catch (err) {
         logger.error('提交失败', err);
-        setSubmitError('提交失败，请稍后重试');
+        const axiosErr = err as { response?: { data?: { error?: { message?: string } } } };
+        const serverMsg = axiosErr.response?.data?.error?.message;
+        setSubmitError(serverMsg || '提交失败，请稍后重试');
         setPhase('quiz');
       }
     },
@@ -334,20 +374,63 @@ const ClinicAssessmentTaskPage: React.FC = () => {
     setPhase('quiz');
   }, []);
 
+  // 测评码加载中
+  if (codeLoading && assessmentCode) {
+    return (
+      <div className="min-h-screen bg-[#f7fafc] flex items-center justify-center p-6">
+        <div className="bg-white rounded-lg shadow-sm p-8 max-w-md text-center">
+          <Loader2 className="w-10 h-10 animate-spin mx-auto mb-3" style={{ color: '#3182ce' }} />
+          <p className="text-[#4a5568]">校验测评码中...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // 测评码校验错误
+  if (codeError && assessmentCode && !codeInfo) {
+    return (
+      <div className="min-h-screen bg-[#f7fafc] flex items-center justify-center p-6">
+        <div className="bg-white rounded-lg shadow-sm p-8 max-w-md text-center">
+          <AlertTriangle className="w-12 h-12 text-amber-500 mx-auto mb-3" />
+          <h2 className="text-lg font-bold text-[#1a202c] mb-2">测评码校验失败</h2>
+          <p className="text-sm text-[#4a5568] mb-6">{codeError}</p>
+          <Button onClick={() => navigate('/')}>
+            <Home className="w-4 h-4 mr-2" />
+            返回首页
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
   // 专属码已使用
   if (exclusiveUsed) {
     return (
       <div className="min-h-screen bg-[#f7fafc] flex items-center justify-center p-6">
         <div className="bg-white rounded-lg shadow-sm p-8 max-w-md text-center">
-          <AlertTriangle className="w-12 h-12 text-amber-500 mx-auto mb-3" />
-          <h2 className="text-lg font-bold text-[#1a202c] mb-2">该专属测评码已使用</h2>
+          <CheckCircle2 className="w-12 h-12 text-emerald-500 mx-auto mb-3" />
+          <h2 className="text-lg font-bold text-[#1a202c] mb-2">该测评码已完成测评，不可重复作答</h2>
           <p className="text-sm text-[#4a5568] mb-6">
             每份病历的专属测评码只能使用一次。如需重新测评，请联系医生开具新的测评单。
           </p>
-          <Button onClick={() => navigate('/')}>
-            <Home className="w-4 h-4 mr-2" />
-            返回首页
-          </Button>
+          <div className="flex flex-col gap-3">
+            {codeInfo?.assessmentId && (
+              <Button
+                onClick={() => navigate(`/report/${codeInfo.assessmentId}`)}
+                className="w-full"
+              >
+                查看报告
+              </Button>
+            )}
+            <Button
+              variant="outline"
+              onClick={() => navigate('/')}
+              className="w-full"
+            >
+              <Home className="w-4 h-4 mr-2" />
+              返回首页
+            </Button>
+          </div>
         </div>
       </div>
     );
@@ -467,10 +550,57 @@ const ClinicAssessmentTaskPage: React.FC = () => {
         )}
 
         {phase === 'all-done' && (
-          <div className="bg-white rounded-lg shadow-sm p-6 text-center">
-            <CheckCircle2 className="w-12 h-12 text-[#38a169] mx-auto mb-3" />
-            <h2 className="text-lg font-bold text-[#1a202c] mb-2">全部测评已完成</h2>
-            <p className="text-sm text-[#4a5568]">正在生成综合报告...</p>
+          <div className="bg-white rounded-lg shadow-sm p-6">
+            <div className="text-center mb-6">
+              <CheckCircle2 className="w-12 h-12 text-[#38a169] mx-auto mb-3" />
+              <h2 className="text-lg font-bold text-[#1a202c] mb-2">全部测评已完成</h2>
+              <p className="text-sm text-[#4a5568]">共完成 {completedIds.length} 个量表，点击下方查看各自报告</p>
+            </div>
+            <div className="space-y-2 mb-6">
+              {completedIds.map((id, idx) => {
+                const scale = scaleItems[idx]?.scale;
+                return (
+                  <div
+                    key={id}
+                    className="flex items-center justify-between p-3 bg-[#f7fafc] rounded-md hover:bg-[#ebf8ff] transition-colors"
+                  >
+                    <div className="flex items-center gap-3 flex-1 min-w-0">
+                      <span className="w-6 h-6 rounded-full bg-[#38a169] text-white text-xs flex items-center justify-center flex-shrink-0">
+                        {idx + 1}
+                      </span>
+                      <span className="text-sm font-medium text-[#1a202c] truncate">
+                        {scale?.name || `量表 ${idx + 1}`}
+                      </span>
+                    </div>
+                    <Link
+                      to={`/report/${id}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center gap-1 text-[13px] text-[#3182ce] hover:text-[#2c5282] font-medium flex-shrink-0 ml-3"
+                    >
+                      查看报告
+                      <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                      </svg>
+                    </Link>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="flex flex-col sm:flex-row gap-3 justify-center">
+              {clinicRecordId && (
+                <Button
+                  variant="outline"
+                  onClick={() => navigate(`/clinic/record/${clinicRecordId}`)}
+                >
+                  返回病历
+                </Button>
+              )}
+              <Button onClick={() => navigate('/')}>
+                <Home className="w-4 h-4 mr-2" />
+                返回首页
+              </Button>
+            </div>
           </div>
         )}
       </div>

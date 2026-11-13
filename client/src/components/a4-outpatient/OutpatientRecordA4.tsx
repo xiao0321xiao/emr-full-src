@@ -73,6 +73,8 @@ export interface OutpatientRecordA4Props {
     auxiliaryExam?: PrintAuxExamItem[];
     auxiliaryExamText?: string;
     preliminaryDiagnosis?: string;
+    /** 初步印象（等价于 preliminaryDiagnosis，兼容字段） */
+    preliminaryImpression?: string;
     diagnoses?: PrintDiagnosisItem[];
     treatmentPlan?: string;
     treatmentItems?: string[];
@@ -307,20 +309,20 @@ export function OutpatientRecordA4({
         </div>
       </div>
 
-      {/* 初步印象 */}
-      {content.preliminaryDiagnosis && (
-        <div className="record-section section-block keep-together">
-          <span className="section-label">初 步 印 象：</span>
-          <div className="section-content whitespace-pre-wrap">
-            {content.preliminaryDiagnosis}
-          </div>
+      {/* 初步印象（始终显示，空内容显示下划线占位） */}
+      <div className="record-section section-block keep-together">
+        <span className="section-label">初 步 印 象：</span>
+        <div className="section-content whitespace-pre-wrap">
+          {(content.preliminaryDiagnosis || content.preliminaryImpression) || (
+            <span className="underline-empty">&nbsp;</span>
+          )}
         </div>
-      )}
+      </div>
 
-      {/* 诊断（编号列表） */}
-      {content.diagnoses && content.diagnoses.length > 0 && (
-        <div className="record-section">
-          <span className="section-label">诊  断：</span>
+      {/* 诊断（始终显示标签栏，空内容显示下划线占位） */}
+      <div className="record-section">
+        <span className="section-label">诊  断：</span>
+        {content.diagnoses && content.diagnoses.length > 0 ? (
           <ol className="numbered-list">
             {content.diagnoses.map((d: PrintDiagnosisItem, idx: number) => (
               <li key={idx}>
@@ -332,8 +334,12 @@ export function OutpatientRecordA4({
               </li>
             ))}
           </ol>
-        </div>
-      )}
+        ) : (
+          <span className="section-content">
+            <span className="underline-empty">&nbsp;</span>
+          </span>
+        )}
+      </div>
 
       {/* 诊疗意见（编号列表） */}
       {renderTreatmentSection(content)}

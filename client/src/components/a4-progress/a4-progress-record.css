@@ -353,16 +353,8 @@
 
 .progress-signature-row {
   display: flex;
-  align-items: flex-end;
+  align-items: flex-start;
   gap: 6mm;
-}
-
-.progress-signature-item {
-  display: flex;
-  flex-direction: row;
-  align-items: flex-end;
-  gap: 16px;
-  min-width: auto;
 }
 
 /* 两位医生时各占一半宽度 */
@@ -370,92 +362,6 @@
   flex: 1;
   min-width: 0;
   width: 50%;
-}
-
-.progress-signature-label {
-  font-size: 9.5pt;
-  color: #000;
-  font-weight: 500;
-  margin-bottom: 0.5mm;
-  white-space: nowrap;
-}
-
-.progress-signature-line-box {
-  width: 100%;
-  position: relative;
-  min-height: 56px;
-  height: auto;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: visible;
-  border-bottom: none;
-}
-
-.progress-signature-image {
-  max-width: 100%;
-  max-height: 100%;
-  width: auto;
-  height: auto;
-  object-fit: contain;
-  background-color: transparent;
-  display: block;
-  margin: 0 auto;
-  opacity: 0.9;
-}
-
-.progress-signature-name {
-  font-size: 10pt;
-  color: #000;
-  white-space: nowrap;
-  font-family: "KaiTi", "楷体", cursive;
-}
-
-.progress-signature-title {
-  font-size: 8.5pt;
-  color: #000;
-  margin-left: 2mm;
-}
-
-/* 签名 + 印刷体姓名（职称）并排 */
-.progress-signature-line-box .sig-with-name {
-  display: flex;
-  align-items: flex-end;
-  gap: 2mm;
-  width: 100%;
-  justify-content: center;
-}
-
-.progress-signature-line-box .sig-image-wrap {
-  width: 160px;
-  min-width: 160px;
-  max-width: 160px;
-  height: 48px;
-  min-height: 48px;
-  max-height: 48px;
-  overflow: hidden;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  margin-left: 20px;
-}
-
-.progress-signature-line-box .sig-printed-name {
-  font-size: 9.5pt;
-  color: #000;
-  white-space: nowrap;
-  line-height: 1;
-  padding-bottom: 0.5mm;
-}
-
-.progress-sig-printed-name {
-  font-size: 10pt;
-  color: #000;
-  white-space: nowrap;
-  line-height: 1.2;
-  flex-shrink: 0;
-  margin-left: 20px;
 }
 
 /* ---------- 公章 ---------- */

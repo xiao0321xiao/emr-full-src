@@ -3,7 +3,6 @@ import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { formatSurgeriesList } from '@client/src/utils/surgery-code';
 import { formatAge } from '@shared/utils/age';
 import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentHeader';
-import { SignatureBlockV2 } from '@client/src/components/print/SignatureRow';
 import { lookupIcd11ByName, formatDiagnosisDualCode } from '@client/src/data/icd-search';
 
 
@@ -13,9 +12,17 @@ interface DiagnosisItem {
   code: string;
 }
 
+interface SurgeryItemRow {
+  name: string;
+  code: string;
+  level?: string;
+}
+
 interface SurgeryRequestPrintProps {
   data: {
     id: string;
+    /** 申请单编号（后端生成的正式编号，优先使用） */
+    requestNo?: string;
     patient: string;
     gender: string;
     age: number | string;
@@ -26,13 +33,15 @@ interface SurgeryRequestPrintProps {
     bedNo: string;
     patientNo: string;
     medicalRecordNo?: string;
+    outpatientNoDisplay?: string;
     patientType?: string;
     allergies?: string;
     pastSurgeryHistory?: string;
     pastMedicalHistory?: string;
     comorbidities?: string;
-    surgeries: string[];
+    surgeries: SurgeryItemRow[] | string[];
     surgeryCode?: string;
+    estimatedDurationDisplay?: string;
     surgerySite?: string;
     surgeryPosition?: string;
     incisionType?: string;
@@ -100,31 +109,16 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
     return true;
   };
 
-  const outerStyle: React.CSSProperties = embedded
-    ? {
-        width: '210mm',
-        minHeight: '297mm',
-        padding: '12mm 10mm',
-        background: '#fff',
-        color: '#000',
-        margin: '0 auto',
-        boxSizing: 'border-box',
-        position: 'relative',
-        WebkitPrintColorAdjust: 'exact',
-        printColorAdjust: 'exact',
-      }
-    : {
-        width: '210mm',
-        minHeight: '297mm',
-        padding: '12mm 10mm',
-        background: '#fff',
-        color: '#000',
-        margin: '0 auto',
-        boxSizing: 'border-box',
-        position: 'relative',
-        WebkitPrintColorAdjust: 'exact',
-        printColorAdjust: 'exact',
-      };
+  const outerStyle: React.CSSProperties = {
+    width: '100%',
+    boxSizing: 'border-box',
+    color: '#000',
+    fontFamily: FONT,
+    fontSize: FONT_SIZE,
+    lineHeight: LINE_HEIGHT,
+    WebkitPrintColorAdjust: 'exact',
+    printColorAdjust: 'exact',
+  };
 
   const labelStyle: React.CSSProperties = {
     whiteSpace: 'nowrap',
@@ -171,9 +165,30 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
   const diagnosisNames = data.diagnosis?.length
     ? formatDiagnosisWithCode(data.diagnosis)
     : '';
-  const surgeryNames = data.surgeries?.length
-    ? formatSurgeriesList(data.surgeries)
+
+  // UUID 正则：用于过滤住院号/门诊号/病历号中的 UUID
+  const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const safePatientNo = data.patientNo && !UUID_REGEX.test(data.patientNo) ? data.patientNo : '';
+  const safeMedicalRecordNo = data.medicalRecordNo && !UUID_REGEX.test(data.medicalRecordNo)
+    ? data.medicalRecordNo
     : '';
+
+  // 规范化手术项目为 SurgeryItemRow 数组
+  const surgeryRows: SurgeryItemRow[] = useMemo(() => {
+    if (!data.surgeries || data.surgeries.length === 0) return [];
+    return data.surgeries.map((s) => {
+      if (typeof s === 'string') {
+        return { name: s, code: '' };
+      }
+      return s;
+    });
+  }, [data.surgeries]);
+
+  // 预计时长显示格式
+  const durationDisplay = data.estimatedDurationDisplay
+    ?? (data.estimatedDuration
+      ? `${data.estimatedDuration}${/分钟/.test(String(data.estimatedDuration)) ? '' : ' 分钟'}`
+      : '');
 
   const directorSigSrc = data.directorSignName
     ? getSignatureByName(data.directorSignName, 'doctor')
@@ -185,18 +200,37 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
     ? getSignatureByName(data.doctor, 'doctor')
     : '';
 
-  const isInpatient = isInpatientByNo(data.patientNo || '');
+  const isInpatient = isInpatientByNo(safePatientNo || '');
   const noLabel = isInpatient ? '住院号' : '门诊号';
   const bedDisplay = isInpatient ? (data.bedNo || '') : '×';
-  const inpatientNoDisplay = isInpatient ? (data.patientNo || '') : '';
-  const outpatientNoDisplay = isInpatient ? '' : (data.patientNo || '');
+  const inpatientNoDisplay = isInpatient ? safePatientNo : '';
+  const outpatientNoDisplay = isInpatient
+    ? (data.outpatientNoDisplay && !UUID_REGEX.test(data.outpatientNoDisplay) ? data.outpatientNoDisplay : '')
+    : safePatientNo;
 
   const formatRequestNo = (id: string): string => {
+    // 优先使用后端返回的正式编号
+    if (data.requestNo && data.requestNo !== '预览' && data.requestNo.trim()) {
+      return data.requestNo;
+    }
     if (!id || id === '预览') return '';
-    const raw = id.replace(/^SR/, '');
     const date = data.date || new Date().toISOString().slice(0, 10);
-    const year = date.slice(0, 4);
-    return `SQ-${year}-${raw.slice(-6).padStart(6, '0')}`;
+    const ymd = date.replace(/-/g, ''); // YYYYMMDD
+    // 3 位序号：取 ID 末 3 位的数字或哈希（降级方案，以后端返回为准）
+    let hash = 0;
+    for (let i = 0; i < id.length; i++) {
+      hash = ((hash << 5) - hash + id.charCodeAt(i)) | 0;
+    }
+    const seq = String(Math.abs(hash) % 1000).padStart(3, '0');
+    // 5 位大写防伪码，剔除 O/0/I/1 易混淆字符
+    const ANTI_FORGERY_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let code = '';
+    let seed = Math.abs(hash);
+    for (let i = 0; i < 5; i++) {
+      code += ANTI_FORGERY_CHARS[seed % ANTI_FORGERY_CHARS.length];
+      seed = Math.floor(seed / ANTI_FORGERY_CHARS.length);
+    }
+    return `SQ${ymd}${seq}${code}`;
   };
 
 
@@ -276,24 +310,49 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
               <th style={labelStyle}>合并症</th>
               <td style={valueStyle}>{data.comorbidities || '无'}</td>
             </tr>
-            {/* 第4行：拟施手术 */}
+            {/* 第4行：拟施手术（多行 + 编码） */}
             <tr className="no-break-inside">
-              <th style={wideLabelStyle}>拟施手术</th>
-              <td style={{ ...longValueStyle, padding: '4px 8px', lineHeight: '1.7' }} colSpan={5}>
-                {data.surgeries && data.surgeries.length > 0 ? (
+              <th style={{ ...wideLabelStyle, verticalAlign: 'top' }}>拟施手术</th>
+              <td style={{ ...longValueStyle, padding: '4px 8px', lineHeight: '1.7' }} colSpan={7}>
+                {surgeryRows.length > 0 ? (
                   <div>
-                    {data.surgeries.map((s: string, i: number) => (
-                      <div key={i} className="surgery-row-item" style={{ whiteSpace: 'normal', wordBreak: 'break-all' }}>
-                        {s}
+                    {surgeryRows.map((item: SurgeryItemRow, i: number) => (
+                      <div
+                        key={i}
+                        className="surgery-row-item"
+                        style={{
+                          whiteSpace: 'normal',
+                          wordBreak: 'break-all',
+                          padding: '2px 0',
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'baseline',
+                          gap: '12px',
+                        }}
+                      >
+                        <span style={{ flex: '1 1 auto' }}>
+                          {i + 1}. {item.name}
+                        </span>
+                        {item.code && (
+                          <span
+                            style={{
+                              flex: '0 0 auto',
+                              fontFamily: 'Consolas, Monaco, monospace',
+                              fontSize: '11px',
+                              color: '#4a5568',
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
+                            ICD-9: {item.code}
+                          </span>
+                        )}
                       </div>
                     ))}
                   </div>
                 ) : (
-                  ''
+                  '\u00A0'
                 )}
               </td>
-              <th style={wideLabelStyle}>手术编码</th>
-              <td style={valueStyle}>{data.surgeryCode || ''}</td>
             </tr>
             {/* 第5行：手术部位 / 手术体位 / 切口类型 */}
             <tr className="no-break-inside">
@@ -341,8 +400,8 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
             </tr>
             {/* 第9行：预计时长 / 备血 / 备血量 / 皮试 */}
             <tr className="no-break-inside">
-              <th style={wideLabelStyle}>预计时长</th>
-              <td style={valueStyle}>{data.estimatedDuration ? `${data.estimatedDuration} 分钟` : ''}</td>
+              <th style={{ ...wideLabelStyle, verticalAlign: 'top' }}>预计时长</th>
+              <td style={valueStyle}>{durationDisplay}</td>
               <th style={labelStyle}>是否备血</th>
               <td style={valueStyle}>{data.bloodPreparation || '否'}</td>
               <th style={labelStyle}>备血量</th>
@@ -430,39 +489,356 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
           </tbody>
         </table>
 
-        {/* 审批签名区：横排均匀分布 */}
-        <SignatureBlockV2
-          items={[
-            {
-              label: '申请医师',
-              name: data.doctor,
-              signatureUrl: doctorSigSrc,
-              date: data.createdAt || data.date || '',
-              titleLabel: '职称',
-              titleValue: data.applicantTitle || '',
-            },
-            {
-              label: '科主任审批',
-              name: data.directorSignName,
-              signatureUrl: directorSigSrc,
-              date: data.createdAt || '',
-              titleLabel: '职称',
-              titleValue: data.directorTitle || '',
-            },
-            {
-              label: '麻醉科审批',
-              name: data.anesthesiologistSignName,
-              signatureUrl: anesSigSrc,
-              date: data.anesDate || '',
-            },
-          ]}
-          direction="row"
-          marginTop={24}
-          gap={12}
-          alignRight={false}
-          fontFamily={FONT}
-          fontSize={FONT_SIZE}
-        />
+        {/* 审批签名区：三列横排均匀分布，空间不足自动缩字号，标题与日期分散对齐 */}
+        <div
+          className="no-break-inside"
+          style={{
+            marginTop: 24,
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'flex-start',
+            gap: 0,
+            width: '100%',
+            fontFamily: FONT,
+            color: '#000',
+          }}
+        >
+          {/* 申请医师 */}
+          <div
+            style={{
+              flex: '0 0 33.33%',
+              width: '33.33%',
+              minWidth: 0,
+              padding: '0 8px',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'flex-start',
+              gap: 2,
+              boxSizing: 'border-box',
+            }}
+          >
+            <div
+              style={{
+                width: '100%',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                fontSize: 13,
+                fontWeight: 700,
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+              }}
+            >
+              <span
+                style={{
+                  flex: '0 0 auto',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  maxWidth: '65%',
+                }}
+              >
+                申请医师
+              </span>
+              <span
+                style={{
+                  flex: '0 0 auto',
+                  fontWeight: 400,
+                  fontSize: 11,
+                  color: '#4a5568',
+                }}
+              >
+                日期：
+              </span>
+            </div>
+            <div
+              style={{
+                width: '100%',
+                height: 42,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 8,
+              }}
+            >
+              <div
+                style={{
+                  flex: '1 1 auto',
+                  minWidth: 0,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'flex-start',
+                  overflow: 'hidden',
+                }}
+              >
+                {doctorSigSrc ? (
+                  <img
+                    src={doctorSigSrc}
+                    alt="申请医师签名"
+                    style={{
+                      height: '38px',
+                      width: 'auto',
+                      maxWidth: '100%',
+                      objectFit: 'contain',
+                    }}
+                  />
+                ) : data.doctor ? (
+                  <span
+                    style={{
+                      fontFamily: '"KaiTi", "楷体", "STKaiti", serif',
+                      fontSize: 20,
+                      color: '#000',
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      maxWidth: '100%',
+                    }}
+                  >
+                    {data.doctor}
+                  </span>
+                ) : null}
+              </div>
+              <div
+                style={{
+                  flex: '0 0 auto',
+                  fontSize: 11,
+                  color: '#4a5568',
+                  fontFamily: DATE_FONT,
+                  whiteSpace: 'nowrap',
+                  minWidth: '100px',
+                  textAlign: 'right',
+                  borderBottom: '1px solid #000',
+                  paddingBottom: '2px',
+                }}
+              >
+                {data.createdAt || data.date ? formatCnDateTime(data.createdAt || data.date || '') : ''}
+              </div>
+            </div>
+          </div>
+
+          {/* 科主任审批 */}
+          <div
+            style={{
+              flex: '0 0 33.33%',
+              width: '33.33%',
+              minWidth: 0,
+              padding: '0 8px',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'flex-start',
+              gap: 2,
+              boxSizing: 'border-box',
+            }}
+          >
+            <div
+              style={{
+                width: '100%',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                fontSize: 13,
+                fontWeight: 700,
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+              }}
+            >
+              <span
+                style={{
+                  flex: '0 0 auto',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  maxWidth: '65%',
+                }}
+              >
+                科主任审批
+              </span>
+              <span
+                style={{
+                  flex: '0 0 auto',
+                  fontWeight: 400,
+                  fontSize: 11,
+                  color: '#4a5568',
+                }}
+              >
+                日期：
+              </span>
+            </div>
+            <div
+              style={{
+                width: '100%',
+                height: 42,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 8,
+              }}
+            >
+              <div
+                style={{
+                  flex: '1 1 auto',
+                  minWidth: 0,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'flex-start',
+                  overflow: 'hidden',
+                }}
+              >
+                {directorSigSrc ? (
+                  <img
+                    src={directorSigSrc}
+                    alt="科主任签名"
+                    style={{
+                      height: '38px',
+                      width: 'auto',
+                      maxWidth: '100%',
+                      objectFit: 'contain',
+                    }}
+                  />
+                ) : data.directorSignName ? (
+                  <span
+                    style={{
+                      fontFamily: '"KaiTi", "楷体", "STKaiti", serif',
+                      fontSize: 20,
+                      color: '#000',
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      maxWidth: '100%',
+                    }}
+                  >
+                    {data.directorSignName}
+                  </span>
+                ) : null}
+              </div>
+              <div
+                style={{
+                  flex: '0 0 auto',
+                  fontSize: 11,
+                  color: '#4a5568',
+                  fontFamily: DATE_FONT,
+                  whiteSpace: 'nowrap',
+                  minWidth: '100px',
+                  textAlign: 'right',
+                  borderBottom: '1px solid #000',
+                  paddingBottom: '2px',
+                }}
+              >
+                {data.createdAt ? formatCnDateTime(data.createdAt) : ''}
+              </div>
+            </div>
+          </div>
+
+          {/* 麻醉科审批 */}
+          <div
+            style={{
+              flex: '0 0 33.33%',
+              width: '33.33%',
+              minWidth: 0,
+              padding: '0 8px',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'flex-start',
+              gap: 2,
+              boxSizing: 'border-box',
+            }}
+          >
+            <div
+              style={{
+                width: '100%',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                fontSize: 13,
+                fontWeight: 700,
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+              }}
+            >
+              <span
+                style={{
+                  flex: '0 0 auto',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  maxWidth: '65%',
+                }}
+              >
+                麻醉科审批
+              </span>
+              <span
+                style={{
+                  flex: '0 0 auto',
+                  fontWeight: 400,
+                  fontSize: 11,
+                  color: '#4a5568',
+                }}
+              >
+                日期：
+              </span>
+            </div>
+            <div
+              style={{
+                width: '100%',
+                height: 42,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 8,
+              }}
+            >
+              <div
+                style={{
+                  flex: '1 1 auto',
+                  minWidth: 0,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'flex-start',
+                  overflow: 'hidden',
+                }}
+              >
+                {anesSigSrc ? (
+                  <img
+                    src={anesSigSrc}
+                    alt="麻醉医师签名"
+                    style={{
+                      height: '38px',
+                      width: 'auto',
+                      maxWidth: '100%',
+                      objectFit: 'contain',
+                    }}
+                  />
+                ) : data.anesthesiologistSignName ? (
+                  <span
+                    style={{
+                      fontFamily: '"KaiTi", "楷体", "STKaiti", serif',
+                      fontSize: 20,
+                      color: '#000',
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      maxWidth: '100%',
+                    }}
+                  >
+                    {data.anesthesiologistSignName}
+                  </span>
+                ) : null}
+              </div>
+              <div
+                style={{
+                  flex: '0 0 auto',
+                  fontSize: 11,
+                  color: '#4a5568',
+                  fontFamily: DATE_FONT,
+                  whiteSpace: 'nowrap',
+                  minWidth: '100px',
+                  textAlign: 'right',
+                  borderBottom: '1px solid #000',
+                  paddingBottom: '2px',
+                }}
+              >
+                {data.anesDate ? formatCnDateTime(data.anesDate) : ''}
+              </div>
+            </div>
+          </div>
+        </div>
 
         {/* 底部粗黑横线 */}
         <div style={{ borderBottom: '2px solid #000', marginTop: 40 }} className="no-break-inside" />

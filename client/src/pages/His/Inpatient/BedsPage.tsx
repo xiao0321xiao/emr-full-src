@@ -54,11 +54,11 @@ function formatWardName(ward: string): string {
 }
 
 const statusMap: Record<string, { label: string; color: string; bg: string }> = {
-  empty: { label: '空床', color: 'text-green-700', bg: 'bg-green-100 border-green-200' },
-  occupied: { label: '已占', color: 'text-red-700', bg: 'bg-red-100 border-red-200' },
-  reserved: { label: '已预约', color: 'text-amber-700', bg: 'bg-amber-100 border-amber-200' },
-  cleaning: { label: '清扫中', color: 'text-amber-700', bg: 'bg-amber-100 border-amber-200' },
-  maintenance: { label: '维修中', color: 'text-slate-700', bg: 'bg-slate-100 border-slate-200' },
+  empty: { label: '可用', color: 'text-green-700', bg: 'bg-green-100 border-green-200' },
+  occupied: { label: '已占用', color: 'text-slate-600', bg: 'bg-slate-200 border-slate-300' },
+  reserved: { label: '已预约', color: 'text-amber-700', bg: 'bg-amber-100 border-amber-300' },
+  cleaning: { label: '清扫中', color: 'text-blue-700', bg: 'bg-blue-100 border-blue-200' },
+  maintenance: { label: '维修中', color: 'text-slate-600', bg: 'bg-slate-200 border-slate-300' },
 };
 
 export default function BedsPage() {
@@ -106,7 +106,7 @@ export default function BedsPage() {
     const load = async () => {
       try {
         const [bedList, inpatientRes] = await Promise.all([
-          api.his.listBeds({ deptId: selectedDeptId, pageSize: 500 }).then(r => r.items),
+          api.his.listBeds({ deptId: selectedDeptId, pageSize: 500, _t: Date.now() }).then(r => r.items),
           api.his.listInpatients({
             page: 1,
             pageSize: 100,
@@ -293,11 +293,11 @@ export default function BedsPage() {
                     key={bed.id}
                     className={`border rounded-lg p-4 transition-all hover:shadow-md ${
                       bed.status === 'occupied'
-                        ? 'border-red-200 bg-white'
+                        ? 'border-slate-300 bg-slate-100'
                         : bed.status === 'empty'
-                          ? 'border-green-200 bg-white'
+                          ? 'border-green-200 bg-green-50'
                           : bed.status === 'reserved'
-                            ? 'border-amber-200 bg-white'
+                            ? 'border-amber-300 bg-amber-50'
                             : 'border-slate-200 bg-white'
                     }`}
                   >

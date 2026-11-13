@@ -1377,6 +1377,15 @@ const ClinicListPage = () => {
                      >
                        <Edit3 className="w-3.5 h-3.5" />
                        重新编辑
+                    </button>
+                     <button
+                       onClick={(e) => {
+                         e.stopPropagation();
+                         navigate(`/clinic/record/${record.id}#assessments`);
+                       }}
+                       className="flex items-center gap-1 text-xs text-[#2b6cb0] hover:text-[#2c5282] transition-colors"
+                     >
+                       测评报告
                      </button>
                     {deleteConfirmId === record.id ? (
                       <div className="flex items-center gap-2">

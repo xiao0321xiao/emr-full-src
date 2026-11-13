@@ -1,10 +1,24 @@
-import { Inject, Injectable, Logger, NotFoundException, ConflictException } from '@nestjs/common';
+import {
+  Inject,
+  Injectable,
+  Logger,
+  NotFoundException,
+  ConflictException,
+  BadRequestException,
+} from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { eq, desc, and, like, count } from 'drizzle-orm';
-import { assessments, assessmentTasks, assessmentTaskRecords, userSessions } from '@server/database/schema';
+import {
+  assessments,
+  assessmentTasks,
+  assessmentTaskRecords,
+  userSessions,
+  assessmentCodes,
+} from '@server/database/schema';
 import type {
   CreateAssessmentRequest,
   GetAssessmentResponse,
+  GetAssessmentCodeResponse,
   ReliabilityResult,
   AssessmentTask,
   TaskSubmitAssessmentRequest,
@@ -20,6 +34,31 @@ export class AssessmentService {
   constructor(@Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase) {}
 
   async create(dto: CreateAssessmentRequest, appUserToken?: string): Promise<string> {
+    // 校验测评码（如果提供）：必须为 active 状态
+    let codeId: string | undefined;
+    if (dto.assessmentCode) {
+      const codeRow = await this.db
+        .select()
+        .from(assessmentCodes)
+        .where(eq(assessmentCodes.code, dto.assessmentCode))
+        .limit(1);
+      if (codeRow.length === 0) {
+        throw new BadRequestException('测评码不存在');
+      }
+      const code = codeRow[0];
+      codeId = code.id;
+      if (code.status === 'completed' || code.status === 'used') {
+        throw new BadRequestException('该测评码已完成测评，不可重复作答');
+      }
+      if (code.status !== 'active') {
+        throw new BadRequestException('该测评码不可用');
+      }
+      // 检查是否过期
+      if (code.expiresAt && code.expiresAt.getTime() < Date.now()) {
+        throw new BadRequestException('该测评码已过期');
+      }
+    }
+
     let appUserId: string | undefined;
     if (appUserToken) {
       try {
@@ -87,8 +126,69 @@ export class AssessmentService {
       throw new Error('创建测评记录失败');
     }
 
+    // 标记测评码为已使用
+    if (codeId) {
+      await this.db
+        .update(assessmentCodes)
+        .set({
+          status: 'completed',
+          usedAt: new Date(),
+          assessmentId: row.id,
+        })
+        .where(eq(assessmentCodes.id, codeId));
+    }
+
     this.logger.log(`测评记录已创建: ${row.id}`);
     return row.id;
+  }
+
+  /**
+   * 根据测评码获取码状态与关联信息
+   * 用于扫码进入测评页时的一次性校验
+   */
+  async getAssessmentCode(code: string): Promise<GetAssessmentCodeResponse> {
+    const rows = await this.db
+      .select()
+      .from(assessmentCodes)
+      .where(eq(assessmentCodes.code, code))
+      .limit(1);
+
+    if (rows.length === 0) {
+      throw new NotFoundException('测评码不存在');
+    }
+
+    const row = rows[0];
+    const isExpired = row.expiresAt && row.expiresAt.getTime() < Date.now();
+    const isUsed = row.status === 'completed' || row.status === 'used';
+
+    let status: 'active' | 'completed' | 'expired' = 'active';
+    let used = false;
+    let message: string | undefined;
+
+    if (isUsed) {
+      status = 'completed';
+      used = true;
+      message = '该测评码已完成测评，不可重复作答';
+    } else if (isExpired) {
+      status = 'expired';
+      used = false;
+      message = '该测评码已过期';
+    }
+
+    return {
+      code: row.code,
+      status,
+      used,
+      message,
+      scaleKey: row.scaleKey ?? undefined,
+      scaleName: row.scaleName ?? undefined,
+      patientName: row.patientName ?? undefined,
+      patientKey: row.patientKey ?? undefined,
+      assessmentId: row.assessmentId ?? undefined,
+      // assessment_codes 没有 clinic_record_id 字段，不从这里返回
+      expiresAt: row.expiresAt ? row.expiresAt.toISOString() : undefined,
+      usedAt: row.usedAt ? row.usedAt.toISOString() : undefined,
+    };
   }
 
   async findOne(id: string): Promise<GetAssessmentResponse> {

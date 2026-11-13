@@ -204,11 +204,8 @@ export const ExamRequestPrint = forwardRef<
       ref={printRef}
       className="exam-request-print"
       style={{
-        width: '210mm',
-        minHeight: '297mm',
-        padding: '20mm 18mm',
+        width: '100%',
         boxSizing: 'border-box',
-        background: '#ffffff',
         color: '#000',
         fontFamily:
           '"SimSun", "Songti SC", "Noto Serif CJK SC", serif',

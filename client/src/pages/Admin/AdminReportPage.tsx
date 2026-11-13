@@ -411,11 +411,10 @@ const AdminReportPage: React.FC = () => {
     }
   };
 
-  // 基本字段校验：旧记录可能缺关键字段
+  // 基本字段校验：仅当连总分都没有时才判定为不完整
+  // resultLevel / resultDiagnosis 为空时仍可展示基础报告（部分量表或早期记录）
   const isRecordIncomplete = record && (
-    typeof record.totalScore !== 'number' ||
-    !record.resultLevel ||
-    !record.resultDiagnosis
+    typeof record.totalScore !== 'number'
   );
 
   const scale = record ? scales[record.scaleKey] : null;

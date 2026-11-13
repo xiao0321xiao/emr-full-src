@@ -156,32 +156,121 @@ function parseFirstProgressSections(content: string): {
   return result;
 }
 
-/** 签名条目渲染 */
+/** 签名条目渲染（统一样式：标签固定宽度右对齐，签名/日期下划线长度一致） */
 function SignatureItem({
   doctorName,
   label = '医师签名',
+  date,
+  dateLabel = '日　　期',
 }: {
   doctorName: string;
   label?: string;
+  date?: string;
+  dateLabel?: string;
 }) {
   const sigUrl = doctorName ? getSignatureByName(doctorName, 'doctor') : '';
 
+  // 统一签名尺寸：标签固定宽度右对齐（冒号对齐），下划线长度一致
+  const labelWidth = 72;
+  const valueWidth = 160;
+  const minUnderlineWidth = 120;
+  const gap = 6;
+  const lineHeight = 26;
+
+  const labelStyle: React.CSSProperties = {
+    width: labelWidth,
+    minWidth: labelWidth,
+    flexShrink: 0,
+    whiteSpace: 'nowrap',
+    textAlign: 'right',
+    color: '#000',
+    fontSize: '10.5pt',
+    lineHeight: `${lineHeight}px`,
+    fontFamily: 'SimSun, "宋体", serif',
+  };
+
+  const valueStyle: React.CSSProperties = {
+    width: valueWidth,
+    minWidth: minUnderlineWidth,
+    maxWidth: valueWidth,
+    flexShrink: 0,
+    borderBottom: '1px solid #000',
+    textAlign: 'left',
+    lineHeight: `${lineHeight}px`,
+    height: lineHeight,
+    whiteSpace: 'nowrap',
+    overflow: 'hidden',
+    display: 'flex',
+    alignItems: 'flex-end',
+    color: '#000',
+    boxSizing: 'border-box',
+    paddingBottom: '1px',
+  };
+
+  const rowStyle: React.CSSProperties = {
+    display: 'flex',
+    alignItems: 'flex-end',
+    gap: `${gap}px`,
+    color: '#000',
+    marginBottom: '3px',
+  };
+
+  const formatDate = (iso: string): string => {
+    if (!iso) return '';
+    return iso.slice(0, 10);
+  };
+
   return (
     <div className="progress-signature-item">
-      <div className="progress-signature-label">{label}：</div>
-      <div className="progress-signature-line-box">
-        <span className="progress-sig-printed-name">
-          {doctorName || ''}
-        </span>
-        {sigUrl ? (
-          <div className="sig-image-wrap">
-            <Image
-              src={sigUrl}
-              alt={`${doctorName}签名`}
-              className="progress-signature-image"
-            />
-          </div>
-        ) : null}
+      <div style={rowStyle}>
+        <span style={labelStyle}>{label}：</span>
+        <div style={valueStyle}>
+          {doctorName ? (
+            <>
+              <span
+                style={{
+                  whiteSpace: 'nowrap',
+                  color: '#000',
+                  fontSize: '10.5pt',
+                  lineHeight: `${lineHeight}px`,
+                  fontFamily: 'SimSun, "宋体", serif',
+                }}
+              >
+                {doctorName}
+              </span>
+              {sigUrl ? (
+                <Image
+                  src={sigUrl}
+                  alt={`${doctorName}签名`}
+                  style={{
+                    height: '22px',
+                    width: 'auto',
+                    objectFit: 'contain',
+                    backgroundColor: 'transparent',
+                    marginLeft: '4px',
+                    display: 'block',
+                  }}
+                />
+              ) : null}
+            </>
+          ) : null}
+        </div>
+      </div>
+      <div style={rowStyle}>
+        <span style={labelStyle}>{dateLabel}：</span>
+        <div style={valueStyle}>
+          <span
+            style={{
+              whiteSpace: 'nowrap',
+              color: '#000',
+              fontSize: '10.5pt',
+              lineHeight: `${lineHeight}px`,
+              fontFamily: 'SimSun, "宋体", serif',
+            }}
+          >
+            {date ? formatDate(date) : ''}
+          </span>
+        </div>
       </div>
     </div>
   );
@@ -230,7 +319,7 @@ function FirstProgressBlock({ note }: { note: ProgressNoteItem }) {
       <div className="first-progress-sign">
         <div className="progress-signature-block">
           <div className="progress-signature-row">
-            <SignatureItem doctorName={note.doctorName || ''} />
+            <SignatureItem doctorName={note.doctorName || ''} date={note.noteTime} />
           </div>
         </div>
       </div>
@@ -254,8 +343,8 @@ function DailyProgressNote({ note }: { note: ProgressNoteItem }) {
       <div className="progress-note-body">{note.content}</div>
       <div className="progress-signature-block">
         <div className={`progress-signature-row ${hasSecondDoctor ? 'two-doctors' : ''}`}>
-          <SignatureItem doctorName={note.doctorName || ''} />
-          {note.secondDoctorName && <SignatureItem doctorName={note.secondDoctorName} />}
+          <SignatureItem doctorName={note.doctorName || ''} date={note.noteTime} />
+          {note.secondDoctorName && <SignatureItem doctorName={note.secondDoctorName} date={note.noteTime} />}
         </div>
       </div>
     </div>

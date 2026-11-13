@@ -9,13 +9,15 @@ interface DiagnosisItem {
   code: string;
 }
 
-export interface SurgeryRecordPrintData {
+interface SurgeryRecordPrintData {
   id: string;
   patient: string;
   depts: string[];
   surgeries: string[];
   surgeon: string;
   anesthetist: string;
+  scrubNurse: string;
+  circulatingNurse: string;
   room: string;
   date: string;
   duration: string;
@@ -27,6 +29,7 @@ export interface SurgeryRecordPrintData {
   surgeonSign: string;
   anesthetistSign: string;
   scrubNurseSign: string;
+  circulatingNurseSign: string;
 }
 
 interface SurgeryRecordPrintProps {
@@ -41,11 +44,8 @@ export const SurgeryRecordPrint: React.FC<SurgeryRecordPrintProps> = ({
   const FONT = '"SimSun", "宋体", serif';
 
   const pageStyle: React.CSSProperties = {
-    width: '210mm',
-    minHeight: '297mm',
-    padding: embedded ? 0 : '15mm 15mm 12mm 15mm',
+    width: '100%',
     boxSizing: 'border-box',
-    background: '#fff',
     color: '#000',
     fontFamily: FONT,
     fontSize: 14,
@@ -74,15 +74,18 @@ export const SurgeryRecordPrint: React.FC<SurgeryRecordPrintProps> = ({
 
   const surgeonSigSrc = data.surgeonSign ? getSignatureByName(data.surgeonSign, 'doctor') : '';
   const anesthetistSigSrc = data.anesthetistSign ? getSignatureByName(data.anesthetistSign, 'anesthesia') : '';
+  const circulatingNurseSigSrc = data.circulatingNurseSign || data.circulatingNurse
+    ? getSignatureByName(data.circulatingNurseSign || data.circulatingNurse, 'nurse')
+    : '';
 
   return (
     <div style={pageStyle}>
       <PrintDocumentHeader
         title="手术记录"
         cnFontSize={22}
-        cnLetterSpacing="2px"
+        cnLetterSpacing="0px"
         enFontSize={11}
-        enLetterSpacing="2.8px"
+        enLetterSpacing="0px"
         titleFontSize={20}
         titleLetterSpacing="0.15em"
         showDivider={true}
@@ -195,7 +198,7 @@ export const SurgeryRecordPrint: React.FC<SurgeryRecordPrintProps> = ({
         }}>{data.process || '—'}</div>
       </div>
 
-      {/* 签名区 - 横排布局 */}
+      {/* 签名区 - 横排三列布局 */}
       <SignatureBlockV2
         items={[
           {
@@ -208,6 +211,12 @@ export const SurgeryRecordPrint: React.FC<SurgeryRecordPrintProps> = ({
             label: '麻醉医师',
             name: data.anesthetist || '',
             signatureUrl: anesthetistSigSrc || undefined,
+            date: data.date || '',
+          },
+          {
+            label: '巡回护士',
+            name: data.circulatingNurse || '',
+            signatureUrl: circulatingNurseSigSrc || undefined,
             date: data.date || '',
           },
         ]}

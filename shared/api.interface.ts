@@ -50,10 +50,26 @@ export interface CreateAssessmentRequest {
   reliability: ReliabilityResult | null;
   durationMs: number;
   clinicRecordId?: string;
+  assessmentCode?: string;
 }
 
 export interface CreateAssessmentResponse {
   id: string;
+}
+
+export interface GetAssessmentCodeResponse {
+  code: string;
+  status: 'active' | 'completed' | 'expired';
+  used: boolean;
+  message?: string;
+  scaleKey?: string;
+  scaleName?: string;
+  patientName?: string;
+  patientKey?: string;
+  assessmentId?: string;
+  clinicRecordId?: string;
+  expiresAt?: string;
+  usedAt?: string;
 }
 
 export interface GetAssessmentResponse {
@@ -2257,6 +2273,8 @@ export interface HisSurgeryRequest {
 
 export interface CreateHisSurgeryRequestRequest {
   inpatientId?: string;
+  inpatientNo?: string;
+  outpatientNo?: string;
   clinicRecordId?: string;
   patientName: string;
   patientGender?: string;
@@ -2302,11 +2320,18 @@ export interface CreateHisSurgeryRequestRequest {
   intraoperativeRequirements?: string;
   postoperativeNotes?: string;
   specialNotes?: string;
+  deptApprovalOpinion?: string;
+  directorOpinion?: string;
+  anesthesiaOpinion?: string;
+  requestNo?: string;
   remark?: string;
   autoSubmit?: boolean;
 }
 
 export interface UpdateHisSurgeryRequestRequest {
+  inpatientId?: string;
+  inpatientNo?: string;
+  outpatientNo?: string;
   patientName?: string;
   patientGender?: string;
   patientAge?: string;
@@ -2355,7 +2380,9 @@ export interface UpdateHisSurgeryRequestRequest {
   postoperativeNotes?: string;
   specialNotes?: string;
   deptApprovalOpinion?: string;
+  directorOpinion?: string;
   anesthesiaOpinion?: string;
+  requestNo?: string;
   remark?: string;
 }
 
@@ -2381,6 +2408,7 @@ export interface ApproveSurgeryRequestRequest {
   approverName: string;
   opinion?: string;
   approved: boolean;
+  approvedAt?: string;
 }
 
 export interface ScheduleSurgeryRequest {

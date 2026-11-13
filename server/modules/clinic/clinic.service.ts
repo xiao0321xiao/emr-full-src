@@ -5,6 +5,7 @@ import {
   NotFoundException,
   ConflictException,
   ForbiddenException,
+  BadRequestException,
 } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { eq, desc, and, or, ilike, count, inArray, sql } from 'drizzle-orm';
@@ -504,8 +505,10 @@ export class ClinicService {
   }
 
   async delete(id: string, userId: string): Promise<void> {
-    const deleted = await this.db
-      .delete(clinicRecords)
+    // 先校验权限（记录存在且归属当前用户）
+    const existing = await this.db
+      .select({ id: clinicRecords.id })
+      .from(clinicRecords)
       .where(and(eq(clinicRecords.id, id), or(
         sql`(${clinicRecords.userId}).user_id = ${userId}`,
         sql`(${clinicRecords.userId}).user_id IS NULL`,
@@ -514,8 +517,27 @@ export class ClinicService {
         sql`(${clinicRecords.createdBy}).user_id IS NULL`,
         sql`(${clinicRecords.createdBy}).user_id = ''`,
       )))
-      .returning({ id: clinicRecords.id });
-    if (deleted.length === 0) throw new NotFoundException('病历不存在或无权限删除');
+      .limit(1);
+    if (existing.length === 0) throw new NotFoundException('病历不存在或无权限删除');
+
+    try {
+      const success = await this.deleteClinicRecordCascading(id);
+      if (!success) throw new NotFoundException('病历不存在或无权限删除');
+    } catch (err) {
+      if (err instanceof NotFoundException) throw err;
+      const sqlState = this.extractPostgresErrorCode(err);
+      this.logger.error(
+        `用户删除病历失败 id=${id} userId=${userId} sqlstate=${sqlState ?? 'unknown'}: ` +
+        (err instanceof Error ? err.message : String(err)),
+      );
+      if (sqlState === '23503') {
+        throw new ConflictException('删除失败：该病历有关联数据无法删除');
+      }
+      if (sqlState === '42501') {
+        throw new ForbiddenException('删除失败：权限不足');
+      }
+      throw new BadRequestException('删除失败，请稍后重试');
+    }
   }
 
   async batchDelete(
@@ -523,8 +545,11 @@ export class ClinicService {
     userId: string,
   ): Promise<BatchDeleteClinicRecordsResponse> {
     if (!ids || ids.length === 0) return { deletedCount: 0 };
-    const deleted = await this.db
-      .delete(clinicRecords)
+
+    // 先批量校验权限
+    const allowed = await this.db
+      .select({ id: clinicRecords.id })
+      .from(clinicRecords)
       .where(and(inArray(clinicRecords.id, ids), or(
         sql`(${clinicRecords.userId}).user_id = ${userId}`,
         sql`(${clinicRecords.userId}).user_id IS NULL`,
@@ -532,9 +557,25 @@ export class ClinicService {
         sql`(${clinicRecords.createdBy}).user_id = ${userId}`,
         sql`(${clinicRecords.createdBy}).user_id IS NULL`,
         sql`(${clinicRecords.createdBy}).user_id = ''`,
-      )))
-      .returning({ id: clinicRecords.id });
-    return { deletedCount: deleted.length };
+      )));
+    const allowedIds = allowed.map((row: { id: string }) => row.id);
+    if (allowedIds.length === 0) return { deletedCount: 0 };
+
+    let deletedCount = 0;
+    for (const id of allowedIds) {
+      try {
+        const success = await this.deleteClinicRecordCascading(id);
+        if (success) deletedCount += 1;
+      } catch (err) {
+        const sqlState = this.extractPostgresErrorCode(err);
+        this.logger.error(
+          `用户批量删除病历失败 id=${id} sqlstate=${sqlState ?? 'unknown'}: ` +
+          (err instanceof Error ? err.message : String(err)),
+        );
+        // 单条失败不中断整体流程，继续删其他
+      }
+    }
+    return { deletedCount };
   }
 
   async listAllForAdmin(

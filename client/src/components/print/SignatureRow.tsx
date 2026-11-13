@@ -165,7 +165,8 @@ const SignatureImage: React.FC<{
   width: number;
   height: number;
   justify?: 'flex-start' | 'center';
-}> = ({ src, alt, width, height, justify = 'flex-start' }) => {
+  showUnderline?: boolean;
+}> = ({ src, alt, width, height, justify = 'flex-start', showUnderline = true }) => {
   const [hasError, setHasError] = React.useState(false);
   const showImg = !!src && !hasError;
 
@@ -176,9 +177,10 @@ const SignatureImage: React.FC<{
         height,
         overflow: 'visible',
         display: 'flex',
-        alignItems: 'center',
+        alignItems: 'flex-end',
         justifyContent: justify,
         flexShrink: 0,
+        borderBottom: showUnderline && !showImg ? '1px solid #000' : 'none',
       }}
     >
       {showImg ? (
@@ -194,6 +196,7 @@ const SignatureImage: React.FC<{
             objectFit: 'contain',
             display: 'block',
             backgroundColor: 'transparent',
+            marginBottom: 2,
           }}
         />
       ) : null}
@@ -237,13 +240,13 @@ const SignatureBlockItem: React.FC<{
     ? {
         width: '100%',
         display: 'flex',
-        justifyContent: 'center',
+        justifyContent: 'space-between',
         alignItems: 'center',
         fontFamily,
-        fontSize,
+        fontSize: `clamp(10px, ${fontSize}px, 16px)`,
         color: '#000',
         fontWeight: 'normal',
-        textAlign: 'center',
+        textAlign: 'left',
       }
     : {
         display: 'flex',
@@ -259,12 +262,13 @@ const SignatureBlockItem: React.FC<{
     ? {
         width: '100%',
         whiteSpace: 'nowrap',
-        fontSize: dateFontSize,
-        textAlign: 'center',
+        fontSize: `clamp(10px, ${dateFontSize}px, 14px)`,
+        textAlign: 'right',
         overflow: 'visible',
         fontFamily,
         color: '#000',
         letterSpacing: 0,
+        marginTop: 4,
       }
     : {
         fontFamily,
@@ -286,7 +290,8 @@ const SignatureBlockItem: React.FC<{
         alt={`${item.name || item.label}签名`}
         width={sigW}
         height={sigH}
-        justify={isRow ? 'center' : 'flex-start'}
+        justify={isRow ? 'flex-start' : 'flex-start'}
+        showUnderline={isRow}
       />
       <div style={dateStyle}>
         日期：{item.date ? formatCnDateTime(item.date) : ''}

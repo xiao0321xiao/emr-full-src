@@ -1285,6 +1285,10 @@ class ApproveSurgeryRequestDto implements ApproveSurgeryRequestRequest {
   @IsOptional()
   @Type(() => Boolean)
   approved!: boolean;
+
+  @IsOptional()
+  @IsString()
+  approvedAt?: string;
 }
 
 class ScheduleSurgeryRequestDto implements ScheduleSurgeryRequest {
