@@ -88,6 +88,7 @@ import type {
   HisSurgeryType,
 } from '@shared/api.interface';
 import { INITIAL_ROOMS } from './constants';
+import { showConfirm } from '@lark-apaas/client-toolkit';
 
 type SurgeryTab = 'mine' | 'pending_approval' | 'scheduled' | 'all';
 
@@ -194,6 +195,7 @@ export default function SurgeryRequestPage() {
     medicalRecordNo: '',
     allergies: '',
     pastHistory: '',
+    pastSurgeryHistory: '',
     comorbidities: '',
     surgeryCode: '',
     implants: '',
@@ -564,8 +566,8 @@ export default function SurgeryRequestPage() {
   };
 
   // 点击「修改」申请科室：二次确认后进入可编辑状态
-  const handleModifyDept = () => {
-    if (window.confirm('申请科室应与患者住院科室一致，确认手动修改？')) {
+  const handleModifyDept = async () => {
+    if (await showConfirm('申请科室应与患者住院科室一致，确认手动修改？')) {
       setDeptEditable(true);
     }
   };
@@ -658,6 +660,7 @@ export default function SurgeryRequestPage() {
       medicalRecordNo: '',
       allergies: '',
       pastHistory: '',
+      pastSurgeryHistory: '',
       comorbidities: '',
       surgeryCode: '',
       implants: '',
@@ -816,6 +819,7 @@ export default function SurgeryRequestPage() {
       medicalRecordNo: record.medicalRecordNo || '',
       allergies: record.allergies || '',
       pastHistory: record.pastHistory || '',
+      pastSurgeryHistory: (record as HisSurgeryRequest & { pastSurgeryHistory?: string }).pastSurgeryHistory || '',
       comorbidities: record.comorbidities || '',
       surgeryCode: record.surgeryCode || '',
       implants: record.implants || '',
@@ -917,6 +921,7 @@ export default function SurgeryRequestPage() {
         medicalRecordNo: form.medicalRecordNo,
         allergies: form.allergies,
         pastHistory: form.pastHistory,
+        pastSurgeryHistory: form.pastSurgeryHistory,
         comorbidities: form.comorbidities,
         surgeryCode: form.surgeryCode,
         implants: form.implants,
@@ -1246,6 +1251,7 @@ export default function SurgeryRequestPage() {
         operatingRoom: '',
         estimatedDuration: '',
         pastMedicalHistory: '',
+        pastSurgeryHistory: '',
         comorbidities: '',
         surgeryCode: '',
         implants: '',
@@ -2001,6 +2007,15 @@ export default function SurgeryRequestPage() {
                 />
               </div>
               <div className="col-span-2 mt-3">
+                <Label className="text-sm text-slate-600 mb-1 block">既往手术史</Label>
+                <Textarea
+                  value={form.pastSurgeryHistory}
+                  onChange={(e) => setForm({ ...form, pastSurgeryHistory: e.target.value })}
+                  rows={2}
+                  placeholder="请描述既往手术史"
+                />
+              </div>
+              <div className="col-span-2 mt-3">
                 <Label className="text-sm text-slate-600 mb-1 block">合并症</Label>
                 <Textarea
                   value={form.comorbidities}
@@ -2648,6 +2663,15 @@ export default function SurgeryRequestPage() {
                 />
               </div>
               <div className="col-span-2 mt-3">
+                <Label className="text-sm text-slate-600 mb-1 block">既往手术史</Label>
+                <Textarea
+                  value={form.pastSurgeryHistory}
+                  onChange={(e) => setForm({ ...form, pastSurgeryHistory: e.target.value })}
+                  rows={2}
+                  placeholder="请描述既往手术史"
+                />
+              </div>
+              <div className="col-span-2 mt-3">
                 <Label className="text-sm text-slate-600 mb-1 block">合并症</Label>
                 <Textarea
                   value={form.comorbidities}
@@ -2872,6 +2896,7 @@ export default function SurgeryRequestPage() {
               operatingRoom: selectedRecord.operatingRoom || '',
               estimatedDuration: selectedRecord.estimatedDuration || '',
               pastMedicalHistory: selectedRecord.pastHistory || '',
+              pastSurgeryHistory: (selectedRecord as HisSurgeryRequest & { pastSurgeryHistory?: string }).pastSurgeryHistory || '',
               comorbidities: selectedRecord.comorbidities || '',
               surgeryCode: selectedRecord.surgeryCode || '',
               implants: selectedRecord.implants || '',
