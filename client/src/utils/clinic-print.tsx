@@ -218,41 +218,41 @@ export function buildPrintHtml(
   const visitDateStr = formatVisitDate(record.visitDate);
 
   // 初步印象 HTML
-  const preliminaryDiagnosesHtml =
-    record.preliminaryImpressions && record.preliminaryImpressions.length > 0
-      ? `<div class="section">
-           <div class="section-label">初步印象：</div>
-           <div class="section-body indent-list">
-              ${record.preliminaryImpressions
-                .map((item: ClinicPreliminaryImpressionItem) => {
-                  const itemExt = item as ClinicPreliminaryImpressionItem & { diseaseName?: string; suspected?: boolean; displayName?: string };
-                  const name = itemExt.diseaseName ||
-                    getDiseaseName({
-                      diseaseKey: item.diseaseKey,
-                      displayName: itemExt.displayName,
-                    });
-                  return `<div>${name}${itemExt.suspected ? '？' : ''}</div>`;
-                })
-               .join('')}
-           </div>
-         </div>`
-      : '';
+  const preliminaryList = (record.preliminaryImpressions ?? [])
+    .map((item: ClinicPreliminaryImpressionItem) => {
+      const itemExt = item as ClinicPreliminaryImpressionItem & { diseaseName?: string; suspected?: boolean; displayName?: string };
+      const name = itemExt.diseaseName ||
+        getDiseaseName({
+          diseaseKey: item.diseaseKey,
+          displayName: itemExt.displayName,
+        });
+      return `<div>${name}${itemExt.suspected ? '？' : ''}</div>`;
+    })
+    .join('');
+  const preliminaryDiagnosesHtml = `
+    <div class="section">
+      <div class="section-label">初步印象：</div>
+      <div class="section-body indent-list">
+        ${preliminaryList || '<div class="empty-placeholder">未填写</div>'}
+      </div>
+    </div>`;
 
   // 诊断列表 HTML
   const normalizedDiagnoses = normalizeDiagnosisList(record.diagnoses || []);
-  const diagnosesHtml =
-    normalizedDiagnoses.length > 0
-      ? `<div class="section">
-           <div class="section-label">诊  断：</div>
-           <div class="section-body indent-list number-list">
-              ${normalizedDiagnoses
-                .map((item, idx: number) => {
-                  return `<div><span class="diag-num">${idx + 1}.</span><span class="diag-name">${item.name}${item.isSuspected ? '？' : ''}</span></div>`;
-                })
-                .join('')}
-           </div>
-         </div>`
-      : '';
+  const diagnosisList = normalizedDiagnoses.length > 0
+    ? normalizedDiagnoses
+      .map((item, idx: number) => {
+        return `<div><span class="diag-num">${idx + 1}.</span><span class="diag-name">${item.name}${item.isSuspected ? '？' : ''}</span></div>`;
+      })
+      .join('')
+    : '<div class="empty-placeholder">未填写</div>';
+  const diagnosesHtml = `
+    <div class="section">
+      <div class="section-label">诊  断：</div>
+      <div class="section-body indent-list number-list">
+        ${diagnosisList}
+      </div>
+    </div>`;
 
   // 诊疗意见 HTML：按治疗计划分类展示
   const treatmentItems: string[] = [];
@@ -932,6 +932,10 @@ export function buildPrintHtml(
       padding: 1px 0;
       break-inside: avoid;
       page-break-inside: avoid;
+    }
+    .empty-placeholder {
+      color: #bbb;
+      font-style: normal;
     }
     .number-list {
       padding-left: 0;

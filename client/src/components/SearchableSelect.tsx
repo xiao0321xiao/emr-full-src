@@ -3,11 +3,6 @@ import { Search, ChevronDown, X, Plus, Check, Loader2 } from 'lucide-react';
 import { Input } from '@client/src/components/ui/input';
 import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
-import {
-  Popover,
-  PopoverTrigger,
-  PopoverContent,
-} from '@client/src/components/ui/popover';
 import { cn } from '@/lib/utils';
 
 export interface SearchableSelectProps<T> {
@@ -26,7 +21,6 @@ export interface SearchableSelectProps<T> {
   disabled?: boolean;
   emptyText?: string;
   createText?: (keyword: string) => string;
-  /** 加载状态，显示旋转动画 */
   loading?: boolean;
   renderItem?: (item: T, selected: boolean) => React.ReactNode;
   renderSelectedLabel?: (item: T) => React.ReactNode;
@@ -34,15 +28,10 @@ export interface SearchableSelectProps<T> {
   onSearch?: (keyword: string) => void;
   showChips?: boolean;
   disableClientFilter?: boolean;
-  /** 搜索框下方、列表上方的自定义内容区（如筛选按钮） */
   headerExtra?: React.ReactNode;
-  /** 最多渲染条数，默认 100；传 Infinity 表示全量显示 */
   maxVisible?: number;
-  /** 多选确认模式：打开后勾选不立即生效，点确认才提交，点取消则还原 */
   confirmMode?: boolean;
-  /** 确认模式下的确认回调，未传则仍调用 onChange */
   onConfirm?: (items: T[]) => void;
-  /** 判断单个选项是否禁用（禁用项不可点击，视觉置灰） */
   isItemDisabled?: (item: T) => boolean;
 }
 
@@ -65,27 +54,27 @@ export function SearchableSelect<T extends object>({
   createText = (kw: string) => `新建：${kw}`,
   renderItem,
   renderSelectedLabel,
-   align = 'start',
-   onSearch,
-   showChips = false,
-   disableClientFilter = false,
-   headerExtra,
-   maxVisible = 100,
-   confirmMode = false,
-   onConfirm,
-   isItemDisabled,
-  }: SearchableSelectProps<T>) {
+  align = 'start',
+  onSearch,
+  showChips = false,
+  disableClientFilter = false,
+  headerExtra,
+  maxVisible = 100,
+  confirmMode = false,
+  onConfirm,
+  isItemDisabled,
+}: SearchableSelectProps<T>) {
   const [open, setOpen] = useState(false);
-   const [search, setSearch] = useState('');
-   const [debouncedSearch, setDebouncedSearch] = useState('');
-   const searchInputRef = useRef<HTMLInputElement>(null);
-   const listRef = useRef<HTMLDivElement>(null);
-  // 多选确认模式下的临时选中项
+  const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const activeIndexRef = useRef(0);
   const [tempValues, setTempValues] = useState<string[]>([]);
-  // 是否刚打开过（用于同步初始 tempValues）
   const openedOnceRef = useRef(false);
 
-  // 搜索防抖：200ms 后才真正过滤，避免快速输入时每击键都重算
   useEffect(() => {
     if (disableClientFilter) {
       setDebouncedSearch(search);
@@ -102,7 +91,6 @@ export function SearchableSelect<T extends object>({
     [value, multiple]
   );
 
-  // 多选确认模式：当前操作的 values（打开弹窗期间的临时状态）
   const workingValues = multiple && confirmMode ? tempValues : valueArr;
 
   const getVal = (item: T, key: keyof T): unknown => item[key];
@@ -112,7 +100,6 @@ export function SearchableSelect<T extends object>({
     [items, valueArr, valueKey]
   );
 
-  // 确认模式下的临时选中 items
   const tempSelectedItems = useMemo(
     () => items.filter((item) => tempValues.includes(String(getVal(item, valueKey)))),
     [items, tempValues, valueKey]
@@ -129,7 +116,6 @@ export function SearchableSelect<T extends object>({
     );
   }, [items, debouncedSearch, searchKeys, disableClientFilter]);
 
-  // 通知外部搜索关键词变化（用于异步搜索）
   useEffect(() => {
     if (onSearch) {
       onSearch(search);
@@ -155,6 +141,7 @@ export function SearchableSelect<T extends object>({
         );
         onChange(nextItems);
       }
+      searchInputRef.current?.focus();
     } else {
       onChange(item);
       setOpen(false);
@@ -162,19 +149,33 @@ export function SearchableSelect<T extends object>({
     }
   };
 
-  // 确认模式：打开时同步初始值，取消时清空临时值
-  const handleOpenChange = (o: boolean) => {
+  const handleOpen = () => {
     if (disabled) return;
-    if (o && multiple && confirmMode) {
+    if (multiple && confirmMode && !openedOnceRef.current) {
       setTempValues(valueArr.slice());
       openedOnceRef.current = true;
     }
-    if (!o && multiple && confirmMode) {
-      // 外部点击关闭 → 视为取消，保留原值
-      // 不主动 setTempValues，保持关闭时状态一致
-    }
-    setOpen(o);
+    setOpen(true);
+    setTimeout(() => searchInputRef.current?.focus(), 0);
   };
+
+  const handleClose = useCallback(() => {
+    if (!open) return;
+    setOpen(false);
+    setSearch('');
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const handleDocClick = (e: MouseEvent) => {
+      if (!containerRef.current) return;
+      if (!containerRef.current.contains(e.target as Node)) {
+        handleClose();
+      }
+    };
+    document.addEventListener('mousedown', handleDocClick);
+    return () => document.removeEventListener('mousedown', handleDocClick);
+  }, [open, handleClose]);
 
   const handleConfirm = () => {
     if (!multiple || !confirmMode) return;
@@ -203,6 +204,7 @@ export function SearchableSelect<T extends object>({
     if (multiple && confirmMode) {
       setTempValues((prev) => [...prev, kw]);
     }
+    searchInputRef.current?.focus();
   };
 
   const handleRemove = (itemVal: string, e: React.MouseEvent) => {
@@ -213,7 +215,6 @@ export function SearchableSelect<T extends object>({
     const nextItems = items.filter((it) =>
       next.includes(String(getVal(it, valueKey)))
     );
-    // 保留自定义项（不在 items 中的 value）
     const itemValSet = new Set(items.map((it) => String(getVal(it, valueKey))));
     const customVals = next.filter((v) => !itemValSet.has(v));
     const customItems = customVals.map((v) => ({
@@ -228,12 +229,10 @@ export function SearchableSelect<T extends object>({
     if (selectedItems.length > 0) return null;
     const singleValue = value as string;
     if (!singleValue) return null;
-    // 不显示原始 ID/编码作为展示标签（避免显示 dept-xxx、SURG-xxx 等编码）
-    // 如果值看起来像 ID/编码（含连字符、UUID、纯数字+字母组合），返回 null 让 placeholder 兜底
-    const looksLikeId = /^[a-z]+[-_]/i.test(singleValue) ||  // dept-xxx、surg_xxx
-      /^[0-9a-f]{8}-/i.test(singleValue) ||                  // UUID
-      /^custom_/.test(singleValue) ||                          // 自定义项
-      /^[A-Z]+-\d/.test(singleValue);                          // SURG-001、ICD-xxx
+    const looksLikeId = /^[a-z]+[-_]/i.test(singleValue) ||
+      /^[0-9a-f]{8}-/i.test(singleValue) ||
+      /^custom_/.test(singleValue) ||
+      /^[A-Z]+-\d/.test(singleValue);
     if (looksLikeId) return null;
     return singleValue;
   }, [value, selectedItems, multiple]);
@@ -267,14 +266,6 @@ export function SearchableSelect<T extends object>({
 
   const totalSelected = selectedItems.length + customMultiCount;
 
-  useEffect(() => {
-     if (open && searchInputRef.current) {
-       setTimeout(() => searchInputRef.current?.focus(), 0);
-     }
-   }, [open]);
-
-
-
   const visibleItems = useMemo(() => {
     if (filteredItems.length <= maxVisible) return filteredItems;
     return filteredItems.slice(0, maxVisible);
@@ -283,189 +274,304 @@ export function SearchableSelect<T extends object>({
   const showCreateOption = allowCreate && search.trim().length > 0;
   const hasMoreItems = filteredItems.length > maxVisible;
 
+  const selectableItems = useMemo(() => {
+    const base = visibleItems.filter(
+      (item) => !(isItemDisabled && isItemDisabled(item))
+    );
+    if (showCreateOption) {
+      return [...base, null];
+    }
+    return base;
+  }, [visibleItems, showCreateOption, isItemDisabled]);
+
+  const [activeIndex, setActiveIndex] = useState(0);
+
+  useEffect(() => {
+    setActiveIndex(0);
+    activeIndexRef.current = 0;
+  }, [debouncedSearch, open]);
+
+  useEffect(() => {
+    if (!open || !listRef.current || selectableItems.length === 0) return;
+    const listEl = listRef.current;
+    const idx = Math.max(0, Math.min(activeIndex, selectableItems.length - 1));
+    const itemEl = listEl.querySelector<HTMLElement>(
+      `[data-option-index="${idx}"]`
+    );
+    if (itemEl) {
+      const listRect = listEl.getBoundingClientRect();
+      const itemRect = itemEl.getBoundingClientRect();
+      if (itemRect.top < listRect.top) {
+        listEl.scrollTop -= listRect.top - itemRect.top + 4;
+      } else if (itemRect.bottom > listRect.bottom) {
+        listEl.scrollTop += itemRect.bottom - listRect.bottom + 4;
+      }
+    }
+  }, [activeIndex, open, selectableItems.length]);
+
+  const handleKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLInputElement>) => {
+      if (!open) {
+        if (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          handleOpen();
+        }
+        return;
+      }
+      const total = selectableItems.length;
+      if (total === 0) {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          handleClose();
+        }
+        return;
+      }
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setActiveIndex((prev) => {
+          const next = (prev + 1) % total;
+          activeIndexRef.current = next;
+          return next;
+        });
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setActiveIndex((prev) => {
+          const next = (prev - 1 + total) % total;
+          activeIndexRef.current = next;
+          return next;
+        });
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        const idx = activeIndexRef.current;
+        const item = selectableItems[idx];
+        if (item === null) {
+          handleCreate();
+        } else if (item) {
+          handleSelect(item);
+        }
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        handleClose();
+      }
+    },
+    [open, selectableItems]
+  );
+
+  const handleItemMouseEnter = (idx: number) => {
+    setActiveIndex(idx);
+    activeIndexRef.current = idx;
+  };
+
   return (
-    <Popover open={open} onOpenChange={handleOpenChange}>
-      <PopoverTrigger asChild>
-        <Button
-          variant="outline"
-          role="combobox"
-          aria-expanded={open}
-          aria-disabled={disabled}
-           className={cn(
-             'justify-between bg-white font-normal w-full',
-             disabled && 'opacity-50 cursor-not-allowed',
-             (multiple && totalSelected > 0) && 'h-auto py-1.5',
-             (multiple && showChips && totalSelected > 0) && 'items-start'
-           )}
-           style={{ width: width || '100%' }}
-         >
-           {multiple && showChips ? (
-             <div className="flex flex-wrap gap-1 flex-1 min-w-0 pr-1">
-               {totalSelected === 0 ? (
-                 <span className="text-slate-400 text-sm">{placeholder}</span>
-               ) : (
-                 <>
-                   {selectedItems.map((item) => {
-                     const val = String(getVal(item, valueKey));
-                     const label = String(getVal(item, labelKey));
-                     return (
-                       <Badge
-                         key={val}
-                         variant="secondary"
-                         className="flex items-center gap-1 h-6 py-0 px-2 text-xs font-normal"
-                       >
-                         <span className="max-w-[120px] truncate">{label}</span>
-                         <button
-                           type="button"
-                           onClick={(e) => handleRemove(val, e)}
-                           className="ml-0.5 text-slate-500 hover:text-red-500 flex-shrink-0"
-                           aria-label={`移除${label}`}
-                         >
-                           <X className="w-3 h-3" />
-                         </button>
-                       </Badge>
-                     );
-                   })}
-                   {customMultiItems.map((val) => (
-                     <Badge
-                       key={val}
-                       variant="secondary"
-                       className="flex items-center gap-1 h-6 py-0 px-2 text-xs font-normal"
-                     >
-                       <span className="max-w-[120px] truncate">{val}</span>
-                       <button
-                         type="button"
-                         onClick={(e) => handleRemove(val, e)}
-                         className="ml-0.5 text-slate-500 hover:text-red-500 flex-shrink-0"
-                         aria-label={`移除${val}`}
-                       >
-                         <X className="w-3 h-3" />
-                       </button>
-                     </Badge>
-                   ))}
-                 </>
-               )}
-             </div>
-           ) : triggerLabel ? (
-             <span className="truncate text-left flex-1">{triggerLabel}</span>
-           ) : (
-             <span className="text-slate-400 truncate text-left flex-1">
-               {placeholder}
-             </span>
-           )}
-           <ChevronDown className="w-4 h-4 ml-2 flex-shrink-0 opacity-50" />
-        </Button>
-      </PopoverTrigger>
-       <PopoverContent
-           className="w-[var(--radix-popover-trigger-width)] p-0 z-[1000] bg-white shadow-lg border border-slate-200 flex flex-col overflow-hidden"
-          align={align}
-          side="bottom"
-          sideOffset={4}
-          avoidCollisions
-          collisionPadding={8}
+    <div
+      ref={containerRef}
+      className="relative"
+      style={{ width: width || '100%' }}
+    >
+      <Button
+        variant="outline"
+        role="combobox"
+        aria-expanded={open}
+        aria-disabled={disabled}
+        onClick={handleOpen}
+        className={cn(
+          'justify-between bg-white font-normal w-full',
+          disabled && 'opacity-50 cursor-not-allowed',
+          (multiple && totalSelected > 0) && 'h-auto py-1.5',
+          (multiple && showChips && totalSelected > 0) && 'items-start'
+        )}
+      >
+        {multiple && showChips ? (
+          <div className="flex flex-wrap gap-1 flex-1 min-w-0 pr-1">
+            {totalSelected === 0 ? (
+              <span className="text-slate-400 text-sm">{placeholder}</span>
+            ) : (
+              <>
+                {selectedItems.map((item) => {
+                  const val = String(getVal(item, valueKey));
+                  const label = String(getVal(item, labelKey));
+                  return (
+                    <Badge
+                      key={val}
+                      variant="secondary"
+                      className="flex items-center gap-1 h-6 py-0 px-2 text-xs font-normal"
+                    >
+                      <span className="max-w-[120px] truncate">{label}</span>
+                      <button
+                        type="button"
+                        onClick={(e) => handleRemove(val, e)}
+                        className="ml-0.5 text-slate-500 hover:text-red-500 flex-shrink-0"
+                        aria-label={`移除${label}`}
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </Badge>
+                  );
+                })}
+                {customMultiItems.map((val) => (
+                  <Badge
+                    key={val}
+                    variant="secondary"
+                    className="flex items-center gap-1 h-6 py-0 px-2 text-xs font-normal"
+                  >
+                    <span className="max-w-[120px] truncate">{val}</span>
+                    <button
+                      type="button"
+                      onClick={(e) => handleRemove(val, e)}
+                      className="ml-0.5 text-slate-500 hover:text-red-500 flex-shrink-0"
+                      aria-label={`移除${val}`}
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </Badge>
+                ))}
+              </>
+            )}
+          </div>
+        ) : triggerLabel ? (
+          <span className="truncate text-left flex-1">{triggerLabel}</span>
+        ) : (
+          <span className="text-slate-400 truncate text-left flex-1">
+            {placeholder}
+          </span>
+        )}
+        <ChevronDown className="w-4 h-4 ml-2 flex-shrink-0 opacity-50" />
+      </Button>
+
+      {open && (
+        <div
+          ref={panelRef}
+          className={cn(
+            'absolute z-[1000] bg-white shadow-lg border border-slate-200 rounded-md flex flex-col overflow-hidden',
+            align === 'center' && 'left-1/2 -translate-x-1/2',
+            align === 'end' && 'right-0',
+            align === 'start' && 'left-0'
+          )}
           style={{
-            width: 'var(--radix-popover-trigger-width)',
-            maxHeight: 'min(var(--radix-popover-content-available-height, 400px), 400px)',
-            backgroundColor: '#fff',
+            top: 'calc(100% + 4px)',
+            width: '100%',
+            maxHeight: '400px',
           }}
         >
-         <div className="flex items-center border-b border-slate-200 pb-2 mb-2 mx-2 mt-2 flex-shrink-0">
-          <Search className="w-4 h-4 text-slate-400 mr-2 flex-shrink-0" />
-          <Input
-            ref={searchInputRef}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="搜索..."
-            className="border-0 shadow-none h-8 px-0 text-sm focus-visible:ring-0"
-          />
-          {search && (
-            <button
-              type="button"
-              onClick={() => setSearch('')}
-              className="ml-1 p-1 text-slate-400 hover:text-slate-600"
-              aria-label="清空搜索"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          )}
-        </div>
-
-        {headerExtra && (
-          <div className="pb-2 mb-2 border-b border-slate-200 flex-shrink-0">
-            {headerExtra}
+          <div className="flex items-center border-b border-slate-200 pb-2 mb-2 mx-2 mt-2 flex-shrink-0">
+            <Search className="w-4 h-4 text-slate-400 mr-2 flex-shrink-0" />
+            <Input
+              ref={searchInputRef}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              onKeyDown={handleKeyDown}
+              placeholder="搜索..."
+              className="border-0 shadow-none h-8 px-0 text-sm focus-visible:ring-0"
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch('')}
+                className="ml-1 p-1 text-slate-400 hover:text-slate-600"
+                aria-label="清空搜索"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
           </div>
-        )}
 
-         <div
-             ref={listRef}
-            className="overflow-y-auto overflow-x-hidden flex-1 min-h-0 px-2 py-1 bg-white overscroll-contain"
-             style={{ maxHeight: '320px', WebkitOverflowScrolling: 'touch' }}
-             >
-          {filteredItems.length === 0 && !showCreateOption ? (
-            loading ? (
-              <div className="py-6 text-center text-sm text-slate-400 flex items-center justify-center gap-2">
-                <Loader2 className="w-4 h-4 animate-spin" />
-                加载中...
-              </div>
+          {headerExtra && (
+            <div className="pb-2 mb-2 border-b border-slate-200 flex-shrink-0">
+              {headerExtra}
+            </div>
+          )}
+
+          <div
+            ref={listRef}
+            className="overflow-y-auto overflow-x-hidden flex-1 min-h-0 px-2 py-1 bg-white"
+            style={{
+              maxHeight: '320px',
+              WebkitOverflowScrolling: 'touch',
+              overscrollBehavior: 'contain',
+            }}
+          >
+            {filteredItems.length === 0 && !showCreateOption ? (
+              loading ? (
+                <div className="py-6 text-center text-sm text-slate-400 flex items-center justify-center gap-2">
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  加载中...
+                </div>
+              ) : (
+                <div className="py-6 text-center text-sm text-slate-400">
+                  {emptyText}
+                </div>
+              )
             ) : (
-              <div className="py-6 text-center text-sm text-slate-400">
-                {emptyText}
-              </div>
-            )
-          ) : (
-            <>
-              {visibleItems.map((item) => {
-                const selected = isSelected(item);
-                return (
+              <>
+                {visibleItems.map((item) => {
+                  const selected = isSelected(item);
+                  const selectableIdx = selectableItems.indexOf(item as T);
+                  const isActive = selectableIdx === activeIndex;
+                  return (
+                    <div
+                      key={String(getVal(item, valueKey))}
+                      data-option-index={selectableIdx >= 0 ? selectableIdx : undefined}
+                      onClick={() => handleSelect(item)}
+                      onMouseEnter={() => {
+                        if (selectableIdx >= 0) handleItemMouseEnter(selectableIdx);
+                      }}
+                      className={cn(
+                        'px-3 py-2 rounded-md transition-colors',
+                        isItemDisabled && isItemDisabled(item)
+                          ? 'opacity-50 cursor-not-allowed pointer-events-none'
+                          : 'cursor-pointer',
+                        selected
+                          ? 'bg-blue-50 text-blue-700'
+                          : isActive
+                            ? 'bg-slate-100 text-slate-900'
+                            : 'hover:bg-slate-50 text-slate-700'
+                      )}
+                    >
+                      {renderItem ? (
+                        renderItem(item, selected)
+                      ) : (
+                        <div className="flex flex-col gap-0.5">
+                          <div className="text-sm font-medium">
+                            {String(getVal(item, labelKey))}
+                          </div>
+                          {subLabelKey && getVal(item, subLabelKey) != null && (
+                            <div className="text-xs text-slate-500">
+                              {String(getVal(item, subLabelKey))}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+                {showCreateOption && (
                   <div
-                    key={String(getVal(item, valueKey))}
-                    onClick={() => handleSelect(item)}
+                    data-option-index={selectableItems.length - 1}
+                    onClick={handleCreate}
+                    onMouseEnter={() => {
+                      setActiveIndex(selectableItems.length - 1);
+                      activeIndexRef.current = selectableItems.length - 1;
+                    }}
                     className={cn(
-                      'px-3 py-2 rounded-md transition-colors',
-                      isItemDisabled && isItemDisabled(item)
-                        ? 'opacity-50 cursor-not-allowed pointer-events-none'
-                        : 'cursor-pointer',
-                      selected
+                      'px-3 py-2 rounded-md cursor-pointer transition-colors flex items-center gap-2 text-sm font-medium',
+                      activeIndex === selectableItems.length - 1
                         ? 'bg-blue-50 text-blue-700'
-                        : 'hover:bg-slate-50 text-slate-700'
+                        : 'hover:bg-blue-50 text-blue-600'
                     )}
                   >
-                    {renderItem ? (
-                      renderItem(item, selected)
-                    ) : (
-                      <div className="flex flex-col gap-0.5">
-                        <div className="text-sm font-medium">
-                          {String(getVal(item, labelKey))}
-                        </div>
-                        {subLabelKey && getVal(item, subLabelKey) != null && (
-                          <div className="text-xs text-slate-500">
-                            {String(getVal(item, subLabelKey))}
-                          </div>
-                        )}
-                      </div>
-                    )}
+                    <Plus className="w-4 h-4" />
+                    {createText(search.trim())}
                   </div>
-                );
-              })}
-              {showCreateOption && (
-                <div
-                  onClick={handleCreate}
-                  className="px-3 py-2 rounded-md cursor-pointer transition-colors hover:bg-blue-50 text-blue-600 flex items-center gap-2 text-sm font-medium"
-                >
-                  <Plus className="w-4 h-4" />
-                  {createText(search.trim())}
-                </div>
-              )}
-              {hasMoreItems && !showCreateOption && (
-                <div className="px-3 py-2 text-center text-xs text-slate-400">
-                  共 {filteredItems.length} 条，仅显示前 {maxVisible} 条，继续输入关键词缩小范围
-                </div>
-              )}
-            </>
-          )}
-        </div>
+                )}
+                {hasMoreItems && !showCreateOption && (
+                  <div className="px-3 py-2 text-center text-xs text-slate-400">
+                    共 {filteredItems.length} 条，仅显示前 {maxVisible} 条，继续输入关键词缩小范围
+                  </div>
+                )}
+              </>
+            )}
+          </div>
 
-          {/* 多选确认模式底部操作栏 */}
           {multiple && confirmMode && (
             <div className="flex items-center justify-between px-3 py-2 border-t border-slate-200 bg-slate-50 flex-shrink-0">
               <span className="text-xs text-slate-500">
@@ -495,8 +601,9 @@ export function SearchableSelect<T extends object>({
               </div>
             </div>
           )}
-      </PopoverContent>
-    </Popover>
+        </div>
+      )}
+    </div>
   );
 }
 
