@@ -23,6 +23,12 @@ import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import { getDrugDisplayName } from './drug-name-map';
 import { formatAge } from './format-age';
 import { extractScaleKeysFromText, convertScaleDetailsToChinese, getAssessmentScaleDisplayName, decodeAuxExamScalesFromText, stripSelfClinicianSuffix, cleanPendingMarkers, normalizeAuxExamText } from '@client/src/data/clinic';
+import {
+  walkAndInlineStyles,
+  preloadImagesToDataUrl,
+  resetScroll,
+  waitForLayoutStable,
+} from './export-a4-image';
 
 const formatVisitDate = (dateStr: string): string => {
   const now = new Date();
@@ -1276,49 +1282,72 @@ export async function exportClinicRecordImage(
   const bodyMatch = fullHtml.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
   const bodyHtml = bodyMatch ? bodyMatch[1] : '';
 
-  const container = document.createElement('div');
-  container.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;padding:0;box-sizing:border-box;background:#fff;z-index:-1;';
+  const stage = document.createElement('div');
+  stage.style.cssText = [
+    'position:fixed',
+    'left:0',
+    'top:0',
+    'margin:0',
+    'padding:0',
+    'transform:none',
+    'width:794px',
+    'height:auto',
+    'min-height:1123px',
+    'box-sizing:border-box',
+    'background:#fff',
+    'z-index:-1',
+    'pointer-events:none',
+    'overflow:visible',
+  ].join(';') + ';';
 
   if (styleContent) {
     const styleEl = document.createElement('style');
     styleEl.textContent = styleContent;
-    container.appendChild(styleEl);
+    stage.appendChild(styleEl);
   }
 
   const contentWrap = document.createElement('div');
   contentWrap.innerHTML = bodyHtml;
-  container.appendChild(contentWrap);
+  stage.appendChild(contentWrap);
 
-  document.body.appendChild(container);
+  const printPaper = contentWrap.querySelector('.print-paper') as HTMLElement | null;
+  if (printPaper) {
+    printPaper.style.width = 'auto';
+    printPaper.style.margin = '0';
+    printPaper.style.padding = '0';
+    printPaper.style.minHeight = 'auto';
+  }
+
+  document.body.appendChild(stage);
 
   try {
-    const imgs = container.querySelectorAll('img');
-    await Promise.all(
-      Array.from(imgs).map(
-        (img: HTMLImageElement) =>
-          new Promise<void>((resolve) => {
-            if (img.complete && img.naturalWidth > 0) {
-              resolve();
-              return;
-            }
-            img.onload = () => resolve();
-            img.onerror = () => resolve();
-          }),
-      ),
-    );
-
     if (document.fonts && document.fonts.ready) {
       try { await document.fonts.ready; } catch (_e) { /* noop */ }
     }
 
-    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-    await new Promise<void>((resolve) => setTimeout(resolve, 300));
+    walkAndInlineStyles(contentWrap);
+
+    try {
+      await preloadImagesToDataUrl(contentWrap);
+    } catch (_e) { /* noop */ }
+
+    resetScroll();
+    await waitForLayoutStable();
+
+    const stageWidth = stage.offsetWidth;
+    const stageHeight = stage.offsetHeight;
 
     const { toPng } = await import('html-to-image');
-    const dataUrl = await toPng(container, {
+    const dataUrl = await toPng(stage, {
       pixelRatio: 3,
       backgroundColor: '#ffffff',
-      cacheBust: true,
+      cacheBust: false,
+      width: stageWidth,
+      height: stageHeight,
+      canvasWidth: stageWidth * 3,
+      canvasHeight: stageHeight * 3,
+      imagePlaceholder: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
+      onImageErrorHandler: () => {},
     });
 
     const fileName = options?.fileName || '门诊病历记录';
@@ -1327,7 +1356,7 @@ export async function exportClinicRecordImage(
     link.href = dataUrl;
     link.click();
   } finally {
-    if (container.parentNode) container.parentNode.removeChild(container);
+    if (stage.parentNode) stage.parentNode.removeChild(stage);
   }
 }
 

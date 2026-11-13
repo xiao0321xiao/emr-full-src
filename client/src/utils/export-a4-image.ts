@@ -31,7 +31,7 @@ const colorCache = new Map<string, string>();
  *   若返回 rgb → 转 hex；仍不行则降级为近似色
  * 带缓存，避免重复计算。
  */
-function convertColorToHex(colorStr: string): string {
+export function convertColorToHex(colorStr: string): string {
   if (!colorStr || colorStr === 'transparent' || colorStr === 'initial' || colorStr === 'inherit') {
     return colorStr;
   }
@@ -100,7 +100,7 @@ function convertColorToHex(colorStr: string): string {
  * 图片预加载：把所有 img 的 src 转成 base64 dataURL
  * ========================================================== */
 
-const preloadImagesToDataUrl = async (root: HTMLElement): Promise<void> => {
+export const preloadImagesToDataUrl = async (root: HTMLElement): Promise<void> => {
   const imgs = root.querySelectorAll('img');
   const promises: Promise<void>[] = [];
   imgs.forEach((img: HTMLImageElement) => {
@@ -203,7 +203,7 @@ const hasModernColorFn = (value: string): boolean => {
  * 递归遍历 root 下所有元素，把 computed style 内联到元素上，
  * 同时移除 class 和 style 标签，避免外部 CSS 干扰 html-to-image。
  */
-function walkAndInlineStyles(root: HTMLElement): void {
+export function walkAndInlineStyles(root: HTMLElement): void {
   const processElement = (el: HTMLElement): void => {
     const cs = getComputedStyle(el);
 
@@ -512,7 +512,7 @@ const paginateByContinuousCrop = (
  * 重置页面滚动
  * ========================================================== */
 
-function resetScroll(): void {
+export function resetScroll(): void {
   try {
     window.scrollTo(0, 0);
   } catch (_e) { /* noop */ }
@@ -530,7 +530,7 @@ function resetScroll(): void {
  * 等待布局稳定：两帧 rAF + setTimeout
  * ========================================================== */
 
-async function waitForLayoutStable(): Promise<void> {
+export async function waitForLayoutStable(): Promise<void> {
   await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
   await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
   await new Promise<void>((resolve) => setTimeout(resolve, 100));
@@ -623,8 +623,6 @@ export async function exportA4PagedImages(
       backgroundColor: '#ffffff',
       cacheBust: false,
       pixelRatio: PIXEL_RATIO,
-      useCORS: false,
-      imageTimeout: 10000,
       imagePlaceholder: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
       onImageErrorHandler: (event: Event) => {
         logger.warn('导出图片时图片加载失败', event);
@@ -766,9 +764,28 @@ export async function exportHtmlAsA4Images(
       bodyContent = bodyMatch[1];
     }
 
-    // 3. 创建内容容器（带 A4 padding）
+    // 3. 创建内容容器（不加 padding，由 HTML 内部的 A4 纸容器自身承担 padding）
+    //    注意：clinic-print 等调用方生成的 HTML 里已有 .print-paper { width:794px; padding:20mm }，
+    //    这里再加 padding 会导致两层叠加、内容整体偏右下。
     const contentWrap = document.createElement('div');
-    resetCloneBox(contentWrap); // 复用 clone 重置逻辑：794px + 20mm padding
+    contentWrap.style.margin = '0';
+    contentWrap.style.padding = '0';
+    contentWrap.style.boxSizing = 'border-box';
+    contentWrap.style.width = `${PAGE_WIDTH_PX}px`;
+    contentWrap.style.minWidth = '0';
+    contentWrap.style.maxWidth = 'none';
+    contentWrap.style.height = 'auto';
+    contentWrap.style.minHeight = 'auto';
+    contentWrap.style.maxHeight = 'none';
+    contentWrap.style.position = 'relative';
+    contentWrap.style.top = '0';
+    contentWrap.style.left = '0';
+    contentWrap.style.transform = 'none';
+    contentWrap.style.display = 'block';
+    contentWrap.style.visibility = 'visible';
+    contentWrap.style.opacity = '1';
+    contentWrap.style.overflow = 'visible';
+    contentWrap.style.background = '#fff';
 
     // 把 style 标签注入内容容器内（walkAndInlineStyles 前先让 CSS 生效）
     for (const sc of styleContents) {
@@ -821,14 +838,16 @@ export async function exportHtmlAsA4Images(
       throw new Error(`容器尺寸异常: ${width}x${height}`);
     }
 
-    // 9. 截图
+    // 9. 截图：明确按 stage 的实际尺寸渲染，x/y 从 0 开始，避免取到滚动视口
     setProgress('正在生成图片...');
+    const stageWidth = stage.offsetWidth;
+    const stageHeight = stage.offsetHeight;
     const pngOptions = {
       backgroundColor: '#ffffff',
       cacheBust: false,
       pixelRatio: PIXEL_RATIO,
-      useCORS: false,
-      imageTimeout: 10000,
+      width: stageWidth,
+      height: stageHeight,
       imagePlaceholder: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
       onImageErrorHandler: (event: Event) => {
         logger.warn('导出图片时图片加载失败', event);
@@ -850,14 +869,15 @@ export async function exportHtmlAsA4Images(
     const longDataUrl = await renderLongImage(stage, pngOptions);
 
     // 10. 分页
+    // 内容自带 A4 padding（HTML 内 .print-paper），直接按 A4 纸面尺寸切，不再做去padding重排
     setProgress('正在裁切分页...');
     const pageDataUrls = await paginateByContinuousCrop(
       longDataUrl,
       PAGE_WIDTH_PX,
       PAGE_HEIGHT_PX,
-      PADDING_PX,
-      PADDING_PX,
-      PADDING_PX,
+      0, // paddingTopPx: 内容自带 padding，裁切起点从 0 开始
+      0, // paddingBottomPx
+      0, // paddingSidePx
       PIXEL_RATIO,
     );
 
@@ -899,4 +919,126 @@ export async function exportHtmlAsA4Images(
   } finally {
     cleanup();
   }
+}
+
+/* ============================================================
+ * 自测工具：生成第一页 dataUrl 并返回，用于像素级边距对称性检测
+ * 仅用于开发自测，不供业务调用
+ * ========================================================== */
+export async function __selftest_exportHtmlGetFirstPage(
+  html: string,
+): Promise<{ firstPageDataUrl: string; pageWidth: number; pageHeight: number; pixelRatio: number }> {
+  let stage: HTMLElement | null = null;
+
+  const cleanup = (): void => {
+    if (stage && stage.parentNode) stage.parentNode.removeChild(stage);
+    stage = null;
+  };
+
+  try {
+    stage = createStage();
+
+    const styleMatches = html.match(/<style[\s\S]*?>([\s\S]*?)<\/style>/gi);
+    const styleContents: string[] = [];
+    if (styleMatches) {
+      for (const m of styleMatches) {
+        const inner = m.replace(/<style[\s\S]*?>/i, '').replace(/<\/style>/i, '');
+        styleContents.push(inner);
+      }
+    }
+
+    let bodyContent = html;
+    const bodyMatch = html.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
+    if (bodyMatch) {
+      bodyContent = bodyMatch[1];
+    }
+
+    const contentWrap = document.createElement('div');
+    contentWrap.style.margin = '0';
+    contentWrap.style.padding = '0';
+    contentWrap.style.boxSizing = 'border-box';
+    contentWrap.style.width = `${PAGE_WIDTH_PX}px`;
+    contentWrap.style.minWidth = '0';
+    contentWrap.style.maxWidth = 'none';
+    contentWrap.style.height = 'auto';
+    contentWrap.style.minHeight = 'auto';
+    contentWrap.style.maxHeight = 'none';
+    contentWrap.style.position = 'relative';
+    contentWrap.style.top = '0';
+    contentWrap.style.left = '0';
+    contentWrap.style.transform = 'none';
+    contentWrap.style.display = 'block';
+    contentWrap.style.visibility = 'visible';
+    contentWrap.style.opacity = '1';
+    contentWrap.style.overflow = 'visible';
+    contentWrap.style.background = '#fff';
+
+    for (const sc of styleContents) {
+      const styleEl = document.createElement('style');
+      styleEl.textContent = sc;
+      contentWrap.appendChild(styleEl);
+    }
+
+    const bodyEl = document.createElement('div');
+    bodyEl.innerHTML = bodyContent;
+    contentWrap.appendChild(bodyEl);
+
+    stage.appendChild(contentWrap);
+
+    if (typeof document !== 'undefined' && document.fonts) {
+      try {
+        await document.fonts.ready;
+      } catch (_e) { /* noop */ }
+    }
+
+    walkAndInlineStyles(contentWrap);
+
+    try {
+      await preloadImagesToDataUrl(contentWrap);
+    } catch (_e) { /* noop */ }
+
+    resetScroll();
+    await waitForLayoutStable();
+
+    const stageWidth = stage.offsetWidth;
+    const stageHeight = stage.offsetHeight;
+
+    const pngOptions = {
+      backgroundColor: '#ffffff',
+      cacheBust: false,
+      pixelRatio: PIXEL_RATIO,
+      width: stageWidth,
+      height: stageHeight,
+      imagePlaceholder: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
+      onImageErrorHandler: () => {},
+    };
+
+    const longDataUrl = await renderLongImage(stage, pngOptions);
+
+    const pageDataUrls = await paginateByContinuousCrop(
+      longDataUrl,
+      PAGE_WIDTH_PX,
+      PAGE_HEIGHT_PX,
+      0, 0, 0,
+      PIXEL_RATIO,
+    );
+
+    if (pageDataUrls.length === 0) {
+      throw new Error('裁切后无页面');
+    }
+
+    return {
+      firstPageDataUrl: pageDataUrls[0],
+      pageWidth: PAGE_WIDTH_PX * PIXEL_RATIO,
+      pageHeight: PAGE_HEIGHT_PX * PIXEL_RATIO,
+      pixelRatio: PIXEL_RATIO,
+    };
+  } finally {
+    cleanup();
+  }
+}
+
+/* 自测入口：挂到 window 上供 E2E 调用（仅开发自测用） */
+if (typeof window !== 'undefined') {
+  (window as unknown as { [key: string]: unknown })['__selftest_exportHtmlGetFirstPage'] = __selftest_exportHtmlGetFirstPage;
 }

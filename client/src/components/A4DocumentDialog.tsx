@@ -8,7 +8,7 @@ import {
 } from '@client/src/components/ui/dialog';
 import { Button } from '@client/src/components/ui/button';
 import { X } from 'lucide-react';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect } from 'react';
 
 export interface A4DocumentDialogProps {
   open: boolean;
@@ -21,6 +21,8 @@ export interface A4DocumentDialogProps {
   showCloseButton?: boolean;
 }
 
+const PAPER_WIDTH = 794;
+
 export function A4DocumentDialog({
   open,
   onOpenChange,
@@ -31,44 +33,12 @@ export function A4DocumentDialog({
   paperPadding = '15mm 18mm',
   showCloseButton = true,
 }: A4DocumentDialogProps) {
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const [paperScale, setPaperScale] = useState(1);
-  const PAPER_WIDTH = 794; // 210mm ≈ 794px @ 96dpi
-  const PAPER_HEIGHT = 1123; // 297mm ≈ 1123px @ 96dpi
-
   useEffect(() => {
-    if (!open || !scrollRef.current) {
-      setPaperScale(1);
-      return;
-    }
-    const container = scrollRef.current;
-    let scaleTimer: ReturnType<typeof setTimeout> | null = null;
-    const updateScale = (): void => {
-      const containerWidth = container.clientWidth;
-      const availableWidth = containerWidth - 48; // 左右 padding 各 24px
-      const scale = availableWidth >= PAPER_WIDTH ? 1 : availableWidth / PAPER_WIDTH;
-      setPaperScale(scale);
-    };
-    updateScale();
-    if (typeof ResizeObserver === 'undefined') {
-      const handleResize = (): void => {
-        if (scaleTimer) clearTimeout(scaleTimer);
-        scaleTimer = setTimeout(updateScale, 50);
-      };
-      window.addEventListener('resize', handleResize);
-      return () => {
-        window.removeEventListener('resize', handleResize);
-        if (scaleTimer) clearTimeout(scaleTimer);
-      };
-    }
-    const ro = new ResizeObserver(() => {
-      if (scaleTimer) clearTimeout(scaleTimer);
-      scaleTimer = setTimeout(updateScale, 50);
-    });
-    ro.observe(container);
+    if (!open) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     return () => {
-      ro.disconnect();
-      if (scaleTimer) clearTimeout(scaleTimer);
+      document.body.style.overflow = prevOverflow;
     };
   }, [open]);
 
@@ -86,11 +56,10 @@ export function A4DocumentDialog({
           <DialogDescription className="sr-only">{title}</DialogDescription>
         </DialogHeader>
         <div
-          ref={scrollRef}
           style={{
             maxHeight: 'calc(90vh - 120px)',
             overflowY: 'auto',
-            overflowX: 'hidden',
+            overflowX: 'auto',
             overscrollBehavior: 'contain',
             backgroundColor: '#f1f5f9',
             padding: '24px',
@@ -100,30 +69,19 @@ export function A4DocumentDialog({
           <div
             style={{
               width: `${PAPER_WIDTH}px`,
-              height: `${PAPER_HEIGHT * paperScale}px`,
-              position: 'relative',
+              minHeight: '1123px',
+              height: 'auto',
               margin: '0 auto',
               flexShrink: 0,
+              padding: paperPadding,
+              background: '#fff',
+              border: '1px solid #cbd5e1',
+              boxShadow: '0 2px 12px rgba(0, 0, 0, 0.08)',
+              boxSizing: 'border-box',
+              contain: 'layout paint',
             }}
           >
-            <div
-              style={{
-                position: 'absolute',
-                left: 0,
-                top: 0,
-                width: `${PAPER_WIDTH}px`,
-                minHeight: `${PAPER_HEIGHT}px`,
-                padding: paperPadding,
-                background: '#fff',
-                border: '1px solid #cbd5e1',
-                boxShadow: '0 2px 12px rgba(0, 0, 0, 0.08)',
-                boxSizing: 'border-box',
-                transform: `scale(${paperScale})`,
-                transformOrigin: 'top left',
-              }}
-            >
-              {children}
-            </div>
+            {children}
           </div>
         </div>
         <DialogFooter className="px-5 py-3 border-t border-slate-200 gap-2 flex-shrink-0">
