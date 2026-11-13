@@ -7577,6 +7577,8 @@ export class HisService implements OnModuleInit {
     if (dto.scheduledTime !== undefined) patch.scheduledTime = dto.scheduledTime;
     if (dto.operatingRoom !== undefined) patch.operatingRoom = dto.operatingRoom;
     if (dto.remark !== undefined) patch.remark = dto.remark;
+    if (dto.scrubNurse !== undefined) patch.scrubNurse = dto.scrubNurse;
+    if (dto.circulatingNurse !== undefined) patch.circulatingNurse = dto.circulatingNurse;
 
     if (Object.keys(patch).length === 0) return;
 

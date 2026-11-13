@@ -160,6 +160,14 @@ export function SearchableSelect<T extends object>({
     setTimeout(() => searchInputRef.current?.focus(), 0);
   };
 
+  const [portalContainer, setPortalContainer] = useState<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (!containerRef.current) return;
+    const el = containerRef.current.closest<HTMLElement>('[data-slot="dialog-content"]');
+    setPortalContainer(el ?? document.body);
+  }, []);
+
   const handleClose = useCallback(() => {
     if (!open) return;
     setOpen(false);
@@ -470,7 +478,7 @@ export function SearchableSelect<T extends object>({
         <ChevronDown className="w-4 h-4 ml-2 flex-shrink-0 opacity-50" />
       </Button>
 
-      {open && createPortal(
+      {open && portalContainer && createPortal(
         <div
           ref={panelRef}
           className="bg-white shadow-lg border border-slate-200 rounded-md flex flex-col overflow-hidden"
@@ -626,7 +634,7 @@ export function SearchableSelect<T extends object>({
             </div>
           )}
         </div>,
-        document.body
+        portalContainer
       )}
     </div>
   );

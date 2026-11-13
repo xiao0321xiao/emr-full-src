@@ -1266,6 +1266,16 @@ class UpdateSurgeryRequestDto implements UpdateHisSurgeryRequestRequest {
   @IsString()
   @IsOptional()
   remark?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
+  scrubNurse?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
+  circulatingNurse?: string;
 }
 
 class ApproveSurgeryRequestDto implements ApproveSurgeryRequestRequest {

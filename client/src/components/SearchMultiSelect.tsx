@@ -175,6 +175,14 @@ export function SearchMultiSelect<T extends object>({
     setSearch('');
   }, []);
 
+  const [portalContainer, setPortalContainer] = useState<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (!containerRef.current) return;
+    const el = containerRef.current.closest<HTMLElement>('[data-slot="dialog-content"]');
+    setPortalContainer(el ?? document.body);
+  }, []);
+
   // outside click: mousedown on document, close if target not inside panel or trigger
   useEffect(() => {
     if (!open) return;
@@ -515,7 +523,7 @@ export function SearchMultiSelect<T extends object>({
       </div>
 
       {/* Panel */}
-      {open && createPortal(
+      {open && portalContainer && createPortal(
         <div
           ref={panelRef}
           className="bg-white border border-slate-200 rounded-lg shadow-[0_4px_20px_rgba(0,0,0,0.12)] flex flex-col overflow-hidden"
@@ -666,7 +674,7 @@ export function SearchMultiSelect<T extends object>({
             </div>
           )}
         </div>,
-        document.body
+        portalContainer
       )}
     </div>
   );
