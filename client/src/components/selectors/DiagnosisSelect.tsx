@@ -481,7 +481,10 @@ export function DiagnosisSelect(props: DiagnosisSelectProps) {
             left: dropdownPos.left,
             width: dropdownPos.width,
           }}
-          onMouseDown={(e) => e.preventDefault()}
+          onMouseDown={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+          }}
         >
           <div
             className="diag-scroll-area max-h-[320px] overflow-y-auto overflow-x-hidden overscroll-contain"
@@ -520,7 +523,10 @@ export function DiagnosisSelect(props: DiagnosisSelectProps) {
                       className={`px-3 py-2 cursor-pointer border-b border-slate-50 last:border-b-0 ${
                         idx === activeIndex ? 'bg-blue-50' : 'hover:bg-slate-50'
                       } ${selected ? 'bg-blue-50/70' : ''}`}
-                      onMouseDown={(e) => e.preventDefault()}
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                      }}
                       onClick={() => handleSelect(item)}
                       onMouseEnter={() => setActiveIndex(idx)}
                     >
@@ -555,6 +561,10 @@ export function DiagnosisSelect(props: DiagnosisSelectProps) {
                     className={`px-3 py-2 cursor-pointer border-t border-slate-100 ${
                       activeIndex === results.length ? 'bg-blue-50' : 'hover:bg-slate-50'
                     }`}
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                    }}
                     onClick={handleAddCustom}
                     onMouseEnter={() => setActiveIndex(results.length)}
                   >
