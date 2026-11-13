@@ -7646,43 +7646,44 @@ export class HisService implements OnModuleInit {
     const existing = await this.db.select().from(hisSurgeryRequests).where(eq(hisSurgeryRequests.id, id));
     if (existing.length === 0) throw new NotFoundException('手术申请不存在');
 
-    const now = new Date();
     const record = existing[0];
-    const deptApprovedAt = dto.approvedAt ? new Date(dto.approvedAt) : now;
-    const anesthesiaApprovedAt = dto.approvedAt ? new Date(dto.approvedAt) : now;
+    const approvedAtVal = dto.approvedAt ? new Date(dto.approvedAt) : null;
 
     if (dto.approvalType === 'department') {
       if (record.status !== 'pending_dept_approval') {
         throw new BadRequestException('当前状态不可进行科室审批');
       }
+      const deptPatch: Record<string, unknown> = {
+        deptApprover: dto.approverName,
+        deptApprovalOpinion: dto.opinion ?? (dto.approved ? undefined : '科室审批拒绝'),
+      };
+      if (approvedAtVal) deptPatch.deptApprovedAt = approvedAtVal;
       if (dto.approved) {
-        await this.db.update(hisSurgeryRequests).set({
-          status: 'pending_anesthesia',
-          deptApprover: dto.approverName,
-          deptApprovedAt,
-          deptApprovalOpinion: dto.opinion,
-        }).where(eq(hisSurgeryRequests.id, id));
+        deptPatch.status = 'pending_anesthesia';
+        if (dto.opinion !== undefined) deptPatch.deptApprovalOpinion = dto.opinion;
       } else {
-        await this.db.update(hisSurgeryRequests).set({
-          status: 'cancelled',
-          deptApprover: dto.approverName,
-          deptApprovedAt,
-          deptApprovalOpinion: dto.opinion ?? '科室审批拒绝',
-        }).where(eq(hisSurgeryRequests.id, id));
+        deptPatch.status = 'cancelled';
+        deptPatch.deptApprovalOpinion = dto.opinion ?? '科室审批拒绝';
       }
+      await this.db.update(hisSurgeryRequests).set(deptPatch).where(eq(hisSurgeryRequests.id, id));
     } else if (dto.approvalType === 'anesthesia') {
       if (record.status !== 'pending_anesthesia') {
         throw new BadRequestException('当前状态不可进行麻醉审批');
       }
+      const anesPatch: Record<string, unknown> = {
+        anesthesiaApprover: dto.approverName,
+      };
+      if (approvedAtVal) anesPatch.anesthesiaApprovedAt = approvedAtVal;
       if (dto.approved) {
-        await this.db.update(hisSurgeryRequests).set({
-          status: 'approved',
-          anesthesiaApprover: dto.approverName,
-          anesthesiaApprovedAt,
-          anesthesiaOpinion: dto.opinion,
-        }).where(eq(hisSurgeryRequests.id, id));
+        anesPatch.status = 'approved';
+        anesPatch.anesthesiaOpinion = dto.opinion;
+      } else {
+        anesPatch.status = 'cancelled';
+        anesPatch.anesthesiaOpinion = dto.opinion ?? '麻醉审批拒绝';
+      }
+      await this.db.update(hisSurgeryRequests).set(anesPatch).where(eq(hisSurgeryRequests.id, id));
 
-        // 麻醉审批通过后触发手术申请单自动发信（fire-and-forget）
+      if (dto.approved) {
         const request = await this.getSurgeryRequest(id);
         this.mailService.triggerAutoSend({
           docType: 'surgery_request',
@@ -7706,13 +7707,6 @@ export class HisService implements OnModuleInit {
             inpatientNo: request.bedNo || '',
           },
         });
-      } else {
-        await this.db.update(hisSurgeryRequests).set({
-          status: 'cancelled',
-          anesthesiaApprover: dto.approverName,
-          anesthesiaApprovedAt,
-          anesthesiaOpinion: dto.opinion ?? '麻醉审批拒绝',
-        }).where(eq(hisSurgeryRequests.id, id));
       }
     } else {
       throw new BadRequestException('无效的审批类型');
