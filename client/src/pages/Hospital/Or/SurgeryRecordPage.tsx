@@ -632,14 +632,95 @@ export default function SurgeryRecordPage() {
 `;
   };
 
-  // ===== 打印：使用独立 HTML 字符串（含完整内联样式，避免 DOM 克隆样式丢失导致空白）=====
+  // ===== 打印：取纸面 DOM 写入隐藏 iframe，@page A4 margin:20mm =====
   const handlePrint = () => {
     if (!viewItem) {
       toast.error('未找到手术记录');
       return;
     }
-    const html = buildPrintHtml(viewItem);
-    openPrintWindow(html, `手术记录_${viewItem.patient || ''}`);
+    const printSource = document.querySelector('.surgery-record-view-print > div') as HTMLElement | null;
+    if (!printSource) {
+      toast.error('打印内容未找到，请打开查看弹窗后再打印');
+      return;
+    }
+
+    const iframe = document.createElement('iframe');
+    iframe.style.position = 'fixed';
+    iframe.style.left = '-99999px';
+    iframe.style.top = '0';
+    iframe.style.width = '210mm';
+    iframe.style.height = '297mm';
+    iframe.style.opacity = '0';
+    iframe.style.pointerEvents = 'none';
+    iframe.style.zIndex = '-1';
+    document.body.appendChild(iframe);
+
+    const iframeDoc = iframe.contentDocument;
+    if (!iframeDoc) {
+      document.body.removeChild(iframe);
+      toast.error('打印初始化失败');
+      return;
+    }
+
+    const clone = printSource.cloneNode(true) as HTMLElement;
+    clone.style.boxShadow = 'none';
+    clone.style.border = 'none';
+    clone.style.margin = '0';
+    clone.style.padding = '20mm';
+    clone.style.width = '100%';
+    clone.style.minHeight = 'auto';
+
+    iframeDoc.open();
+    iframeDoc.write(`<!DOCTYPE html><html><head><meta charset="utf-8">
+<title>手术记录_${viewItem.patient || ''}</title>
+<style>
+  @page { size: A4; margin: 0; }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { margin: 0; padding: 0; background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .print-content { padding: 0; }
+</style>
+</head><body><div class="print-content"></div></body></html>`);
+    iframeDoc.close();
+
+    const contentContainer = iframeDoc.querySelector('.print-content');
+    if (contentContainer) {
+      contentContainer.appendChild(clone);
+    }
+
+    const doPrint = (): void => {
+      try {
+        iframe.contentWindow?.focus();
+        iframe.contentWindow?.print();
+      } catch {
+        // ignore
+      }
+    };
+
+    const fontsReady = iframeDoc.fonts && iframeDoc.fonts.ready
+      ? iframeDoc.fonts.ready
+      : Promise.resolve();
+    const imgs = iframeDoc.images ? Array.from(iframeDoc.images) : [];
+    const imgPromises = imgs.map((img: HTMLImageElement) => {
+      if (img.complete && img.naturalWidth > 0) return Promise.resolve();
+      return new Promise<void>((resolve) => {
+        img.onload = () => resolve();
+        img.onerror = () => resolve();
+      });
+    });
+
+    Promise.all([fontsReady, ...imgPromises]).then(() => {
+      setTimeout(doPrint, 300);
+    }).catch(() => {
+      setTimeout(doPrint, 300);
+    });
+
+    const onAfterPrint = (): void => {
+      setTimeout(() => {
+        document.body.removeChild(iframe);
+        window.removeEventListener('afterprint', onAfterPrint);
+      }, 500);
+    };
+    window.addEventListener('afterprint', onAfterPrint);
   };
 
   // ===== 导出图片：复用查看弹窗 DOM =====
