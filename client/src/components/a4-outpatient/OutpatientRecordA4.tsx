@@ -1,5 +1,5 @@
-import { type ReactNode } from 'react';
-import { Image } from '@client/src/components/ui/image';
+import React, { type ReactNode } from 'react';
+import { DocumentPrintHeader } from '@client/src/components/print/DocumentPrintHeader';
 import './a4-outpatient-record.css';
 
 /** 诊断条目 */
@@ -130,31 +130,13 @@ export function OutpatientRecordA4({
   return (
     <div className={containerClass} data-a4-outpatient-record>
       {/* ===== 页眉 ===== */}
-      <div className="record-header">
-        <div className="header-top">
-          <div className="emblem-block">
-            {hospital.emblem && (
-              <Image
-                src={hospital.emblem}
-                alt="医院院徽"
-                className="hospital-emblem"
-              />
-            )}
-            <div className="hospital-names">
-              <div className="hospital-name-cn">{hospital.name}</div>
-              {hospital.enName && (
-                <div className="hospital-name-en">
-                  {hospital.enName}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-        <div className="record-title-block">
-          <div className="record-title-cn">门 诊 病 历</div>
-          <div className="record-title-en">OUTPATIENT MEDICAL RECORD</div>
-        </div>
-        <div className="header-divider" />
+      <DocumentPrintHeader
+        hospitalName={hospital.name}
+        hospitalEnName={hospital.enName}
+        title="门 诊 病 历"
+        titleEn="OUTPATIENT MEDICAL RECORD"
+        emblemUrl={hospital.emblem}
+      />
 
         {/* 患者信息表 */}
         <table className="patient-info-table">

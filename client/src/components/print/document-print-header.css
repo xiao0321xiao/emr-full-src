@@ -1,0 +1,99 @@
+/* ============================================================
+ * 统一文书页眉（抄自门诊病历 A4）
+ * 尺寸单位：mm / pt，保证打印与屏幕一致
+ * ============================================================ */
+
+.doc-print-header {
+  page-break-after: avoid;
+  break-after: avoid;
+  margin-bottom: 3mm;
+  position: relative;
+}
+
+.doc-print-header .header-top {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.doc-print-header .emblem-block {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3mm;
+}
+
+.doc-print-header .hospital-emblem {
+  width: 14mm;
+  height: 14mm;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+  display: block;
+  background: transparent;
+}
+
+.doc-print-header .hospital-names {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: stretch;
+  width: 52mm;
+}
+
+.doc-print-header .hospital-name-cn {
+  font-family: "SimHei", "黑体", "STHeiti", sans-serif;
+  font-size: 18pt;
+  font-weight: bold;
+  line-height: 1.2;
+  letter-spacing: 2px;
+  text-align: justify;
+  text-align-last: justify;
+  width: 100%;
+  color: #000;
+}
+
+.doc-print-header .hospital-name-en {
+  font-family: "Palatino", "Palatino Linotype", Georgia, "Times New Roman", serif;
+  font-style: italic;
+  font-size: 9pt;
+  color: #4a5568;
+  line-height: 1.2;
+  margin-top: 2px;
+  letter-spacing: 1.5px;
+  text-align: justify;
+  text-align-last: justify;
+  padding-left: 2px;
+  width: 100%;
+}
+
+.doc-print-header .record-title-block {
+  text-align: center;
+  margin-top: 2mm;
+}
+
+.doc-print-header .record-title-cn {
+  font-family: "SimHei", "黑体", "STHeiti", sans-serif;
+  font-size: 16pt;
+  font-weight: bold;
+  letter-spacing: 0.4em;
+  text-indent: 0.4em;
+  line-height: 1.2;
+  color: #000;
+}
+
+.doc-print-header .record-title-en {
+  font-size: 8pt;
+  color: #4a5568;
+  letter-spacing: 1px;
+  margin-top: 2px;
+  line-height: 1.2;
+  font-family: Georgia, "Times New Roman", serif;
+}
+
+.doc-print-header .header-divider {
+  height: 1.5px;
+  background: #2d3748;
+  margin-top: 2mm;
+  margin-bottom: 2mm;
+}

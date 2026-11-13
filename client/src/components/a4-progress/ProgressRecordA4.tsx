@@ -1,6 +1,7 @@
 import { type ReactNode, useMemo } from 'react';
 import { Image } from '@client/src/components/ui/image';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
+import DocumentPrintHeader from '@client/src/components/print/DocumentPrintHeader';
 import './a4-progress-record.css';
 
 export interface ProgressNoteItem {
@@ -377,24 +378,14 @@ export function ProgressRecordA4({
     <div className={containerClass} data-a4-progress-record>
       {/* ===== 页眉 ===== */}
       <div className="progress-page-header">
-        {/* 顶部居中：院徽 + 医院中英文 */}
-        <div className="progress-header-center">
-          {hospital.emblem && (
-            <Image
-              src={hospital.emblem}
-              alt="院徽"
-              className="progress-emblem"
-            />
-          )}
-          <div className="progress-hospital-block">
-            <div className="progress-hospital-cn">{hospital.name}</div>
-            <div className="progress-hospital-en">
-              {hospital.enName}
-            </div>
-          </div>
-        </div>
-        {/* 病程记录标题 */}
-        <div className="progress-record-title">病程记录</div>
+        {/* 顶部：统一文书表头（院徽 + 医院中英文 + 标题） */}
+        <DocumentPrintHeader
+          hospitalName={hospital.name}
+          hospitalEnName={hospital.enName}
+          title="病程记录"
+          emblemUrl={hospital.emblem}
+          showDivider={false}
+        />
         {/* 患者信息 */}
         <div className="progress-header-patient">
           {[

@@ -40,6 +40,7 @@ import { SearchableSelect } from '@client/src/components/SearchableSelect';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { A4DocumentDialog } from '@client/src/components/A4DocumentDialog';
 import SurgeryRequestPrint, { SurgeryRequestPrint as SurgeryRequestPrintNamed } from '@client/src/components/SurgeryRequestPrint';
+import { DOCUMENT_HEADER_CSS } from '@client/src/components/print/DocumentPrintHeader';
 import { Badge } from '@client/src/components/ui/badge';
 import {
   Table,
@@ -1209,6 +1210,7 @@ export default function SurgeryRequestPage() {
         .print-toolbar { display: none !important; }
         body { margin: 0 !important; padding: 0 !important; background: #fff !important; }
       }
+      ${DOCUMENT_HEADER_CSS}
     `;
 
     const toolbar = `

@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { formatSurgeriesList } from '@client/src/utils/surgery-code';
 import { formatAge } from '@shared/utils/age';
-import { HospitalPrintHeader } from '@client/src/components/print/HospitalPrintHeader';
+import { DocumentPrintHeader } from '@client/src/components/print/DocumentPrintHeader';
 import { lookupIcd11ByName, formatDiagnosisDualCode } from '@client/src/data/icd-search';
 
 
@@ -238,12 +238,9 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
   return (
     <div className={className} style={{ fontFamily: FONT }}>
       <div id="surgery-request-paper" style={outerStyle}>
-        <HospitalPrintHeader
-          hospitalName="奶龙国第一人民医院"
-          hospitalEnName="NAILONGGUO FIRST PEOPLE'S HOSPITAL"
+        <DocumentPrintHeader
           title="手术申请单"
           titleEn="SURGERY REQUEST FORM"
-          showDivider={true}
         />
         <div
           style={{
