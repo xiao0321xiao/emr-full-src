@@ -265,14 +265,13 @@ function createStage(): HTMLElement {
     'position:fixed',
     'left:0',
     'top:0',
-    'width:794px',
-    'min-height:1123px',
-    'height:auto',
-    'background:#fff',
-    'z-index:999999',
     'margin:0',
     'padding:0',
     'transform:none',
+    'width:794px',
+    'height:auto',
+    'background:#fff',
+    'z-index:999999',
     'border:none',
     'overflow:visible',
     'pointer-events:none',
@@ -765,8 +764,8 @@ export async function exportHtmlAsA4Images(
     }
 
     // 3. 创建内容容器（不加 padding，由 HTML 内部的 A4 纸容器自身承担 padding）
-    //    注意：clinic-print 等调用方生成的 HTML 里已有 .print-paper { width:794px; padding:20mm }，
-    //    这里再加 padding 会导致两层叠加、内容整体偏右下。
+    //    wrapper 与纸面同宽、padding 为 0，只承担定位作用；
+    //    真正的 20mm padding 由 .print-paper 负责（单层，无叠加）。
     const contentWrap = document.createElement('div');
     contentWrap.style.margin = '0';
     contentWrap.style.padding = '0';
@@ -777,7 +776,7 @@ export async function exportHtmlAsA4Images(
     contentWrap.style.height = 'auto';
     contentWrap.style.minHeight = 'auto';
     contentWrap.style.maxHeight = 'none';
-    contentWrap.style.position = 'relative';
+    contentWrap.style.position = 'fixed';
     contentWrap.style.top = '0';
     contentWrap.style.left = '0';
     contentWrap.style.transform = 'none';
@@ -838,16 +837,17 @@ export async function exportHtmlAsA4Images(
       throw new Error(`容器尺寸异常: ${width}x${height}`);
     }
 
-    // 9. 截图：明确按 stage 的实际尺寸渲染，x/y 从 0 开始，避免取到滚动视口
+    // 9. 截图：按纸面自身尺寸渲染，精确控制 width/height，排除滚动与变换偏移
     setProgress('正在生成图片...');
-    const stageWidth = stage.offsetWidth;
-    const stageHeight = stage.offsetHeight;
+    const paperWidth = PAGE_WIDTH_PX;
+    const paperHeight = contentWrap.offsetHeight;
     const pngOptions = {
       backgroundColor: '#ffffff',
       cacheBust: false,
       pixelRatio: PIXEL_RATIO,
-      width: stageWidth,
-      height: stageHeight,
+      width: paperWidth,
+      height: paperHeight,
+      style: { margin: '0', transform: 'none' },
       imagePlaceholder: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
       onImageErrorHandler: (event: Event) => {
         logger.warn('导出图片时图片加载失败', event);
@@ -858,7 +858,7 @@ export async function exportHtmlAsA4Images(
       || contentWrap.hasAttribute('data-single-page-cert');
 
     if (isSinglePageCert) {
-      const dataUrl = await renderLongImage(stage, pngOptions);
+      const dataUrl = await renderLongImage(contentWrap, pngOptions);
       downloadDataUrl(dataUrl, `${restOptions.fileName || '导出图片'}.png`);
       setProgress('导出完成');
       await new Promise<void>((resolve) => setTimeout(resolve, 300));
@@ -866,7 +866,7 @@ export async function exportHtmlAsA4Images(
     }
 
     setProgress('正在生成长图...');
-    const longDataUrl = await renderLongImage(stage, pngOptions);
+    const longDataUrl = await renderLongImage(contentWrap, pngOptions);
 
     // 10. 分页
     // 内容自带 A4 padding（HTML 内 .print-paper），直接按 A4 纸面尺寸切，不再做去padding重排
@@ -963,7 +963,7 @@ export async function __selftest_exportHtmlGetFirstPage(
     contentWrap.style.height = 'auto';
     contentWrap.style.minHeight = 'auto';
     contentWrap.style.maxHeight = 'none';
-    contentWrap.style.position = 'relative';
+    contentWrap.style.position = 'fixed';
     contentWrap.style.top = '0';
     contentWrap.style.left = '0';
     contentWrap.style.transform = 'none';
@@ -1000,20 +1000,21 @@ export async function __selftest_exportHtmlGetFirstPage(
     resetScroll();
     await waitForLayoutStable();
 
-    const stageWidth = stage.offsetWidth;
-    const stageHeight = stage.offsetHeight;
+    const paperWidth = PAGE_WIDTH_PX;
+    const paperHeight = contentWrap.offsetHeight;
 
     const pngOptions = {
       backgroundColor: '#ffffff',
       cacheBust: false,
       pixelRatio: PIXEL_RATIO,
-      width: stageWidth,
-      height: stageHeight,
+      width: paperWidth,
+      height: paperHeight,
+      style: { margin: '0', transform: 'none' },
       imagePlaceholder: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
       onImageErrorHandler: () => {},
     };
 
-    const longDataUrl = await renderLongImage(stage, pngOptions);
+    const longDataUrl = await renderLongImage(contentWrap, pngOptions);
 
     const pageDataUrls = await paginateByContinuousCrop(
       longDataUrl,
@@ -1038,7 +1039,111 @@ export async function __selftest_exportHtmlGetFirstPage(
   }
 }
 
+/* ============================================================
+ * 像素级自测：测量第一页非白包围盒的四周边距
+ * 返回 left/right/top/bottom 像素值（物理像素）
+ * ========================================================== */
+export async function __selftest_measureMargins(
+  html: string,
+): Promise<{
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+  totalPages: number;
+  firstPageDataUrl: string;
+  pixelRatio: number;
+}> {
+  const { firstPageDataUrl, pixelRatio } = await __selftest_exportHtmlGetFirstPage(html);
+
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = img.width;
+      canvas.height = img.height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        reject(new Error('canvas 2d 不可用'));
+        return;
+      }
+      ctx.drawImage(img, 0, 0);
+      const imageData = ctx.getImageData(0, 0, img.width, img.height);
+      const data = imageData.data;
+      const w = img.width;
+      const h = img.height;
+
+      const isNonWhite = (r: number, g: number, b: number, a: number): boolean => {
+        if (a < 10) return false;
+        return !(r > 250 && g > 250 && b > 250);
+      };
+
+      let top = 0;
+      let bottom = h - 1;
+      let left = 0;
+      let right = w - 1;
+
+      outerTop:
+      for (let y = 0; y < h; y += 1) {
+        for (let x = 0; x < w; x += 1) {
+          const idx = (y * w + x) * 4;
+          if (isNonWhite(data[idx], data[idx + 1], data[idx + 2], data[idx + 3])) {
+            top = y;
+            break outerTop;
+          }
+        }
+      }
+
+      outerBottom:
+      for (let y = h - 1; y >= 0; y -= 1) {
+        for (let x = 0; x < w; x += 1) {
+          const idx = (y * w + x) * 4;
+          if (isNonWhite(data[idx], data[idx + 1], data[idx + 2], data[idx + 3])) {
+            bottom = y;
+            break outerBottom;
+          }
+        }
+      }
+
+      outerLeft:
+      for (let x = 0; x < w; x += 1) {
+        for (let y = 0; y < h; y += 1) {
+          const idx = (y * w + x) * 4;
+          if (isNonWhite(data[idx], data[idx + 1], data[idx + 2], data[idx + 3])) {
+            left = x;
+            break outerLeft;
+          }
+        }
+      }
+
+      outerRight:
+      for (let x = w - 1; x >= 0; x -= 1) {
+        for (let y = 0; y < h; y += 1) {
+          const idx = (y * w + x) * 4;
+          if (isNonWhite(data[idx], data[idx + 1], data[idx + 2], data[idx + 3])) {
+            right = x;
+            break outerRight;
+          }
+        }
+      }
+
+      resolve({
+        left,
+        right: w - 1 - right,
+        top,
+        bottom: h - 1 - bottom,
+        totalPages: 1,
+        firstPageDataUrl,
+        pixelRatio,
+      });
+    };
+    img.onerror = () => reject(new Error('自测图片加载失败'));
+    img.src = firstPageDataUrl;
+  });
+}
+
 /* 自测入口：挂到 window 上供 E2E 调用（仅开发自测用） */
 if (typeof window !== 'undefined') {
   (window as unknown as { [key: string]: unknown })['__selftest_exportHtmlGetFirstPage'] = __selftest_exportHtmlGetFirstPage;
+  (window as unknown as { [key: string]: unknown })['__selftest_measureMargins'] = __selftest_measureMargins;
 }
