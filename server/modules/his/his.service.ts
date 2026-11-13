@@ -46,6 +46,7 @@ import {
   hisSurgeryRequests,
   hisBloodRequests,
   hisConsultations,
+  patientMaster,
 } from '@server/database/schema';
 import { MailService } from '@server/modules/mail/mail.service';
 import type {
@@ -1567,6 +1568,25 @@ export class HisService implements OnModuleInit {
       bedNo: bedNo ?? '',
       ward: ward ?? '',
     } as HisInpatient;
+  }
+
+  // 查询住院患者联系邮箱
+  async getInpatientEmail(id: string): Promise<{ email: string | null }> {
+    const rows = await this.db
+      .select({ inpatientNo: hisInpatients.inpatientNo })
+      .from(hisInpatients)
+      .where(eq(hisInpatients.id, id))
+      .limit(1);
+    if (rows.length === 0) throw new NotFoundException('患者不存在');
+    const inpatientNo = rows[0].inpatientNo;
+
+    const pmRows = await this.db
+      .select({ email: patientMaster.email })
+      .from(patientMaster)
+      .where(sql`${patientMaster.inpatientNos} @> ARRAY[${inpatientNo}]::text[]`)
+      .limit(1);
+
+    return { email: pmRows[0]?.email || null };
   }
 
   // 办理入院登记：生成住院号、关联床位、写入费用记录和预交金
@@ -7481,6 +7501,31 @@ export class HisService implements OnModuleInit {
           anesthesiaApprovedAt: now,
           anesthesiaOpinion: dto.opinion,
         }).where(eq(hisSurgeryRequests.id, id));
+
+        // 麻醉审批通过后触发手术申请单自动发信（fire-and-forget）
+        const request = await this.getSurgeryRequest(id);
+        this.mailService.triggerAutoSend({
+          docType: 'surgery_request',
+          recordId: request.id,
+          recordNo: request.requestNo || '',
+          patientName: request.patientName,
+          patientId: request.inpatientId || '',
+          docName: '手术申请单',
+          fields: {
+            patientName: request.patientName,
+            requestNo: request.requestNo || '',
+            department: request.department || '',
+            applyDepartment: request.department || '',
+            surgeryDepartment: request.surgeryDepartment || '',
+            surgeryName: request.surgeryName || '',
+            surgerySite: request.surgerySite || '',
+            scheduledDate: request.scheduledDate || '',
+            surgeon: request.surgeonName || '',
+            surgeonName: request.surgeonName || '',
+            requestTime: request.createdAt ? this.formatDateTimeForMail(request.createdAt) : '',
+            inpatientNo: request.bedNo || '',
+          },
+        });
       } else {
         await this.db.update(hisSurgeryRequests).set({
           status: 'cancelled',

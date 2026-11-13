@@ -1108,6 +1108,8 @@ export class MailService implements OnModuleInit {
       let recipientEmail = '';
       if (patientKey) {
         recipientEmail = (await this.getPatientEmailByKey(patientKey)) || '';
+      } else if (patientId) {
+        recipientEmail = (await this.getPatientEmailByNo(patientId)) || '';
       }
 
       // 4. 先建日志（pending）

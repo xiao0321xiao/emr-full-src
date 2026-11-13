@@ -145,6 +145,8 @@ const emptyForm: FormData = {
 // 完整115间手术室
 const ROOMS = INITIAL_ROOMS.map((r) => r.code);
 
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 export default function SurgeryRecordPage() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -699,7 +701,8 @@ export default function SurgeryRecordPage() {
   const openEmailDialog = () => {
     if (!viewItem) return;
     const patientName = viewItem.patient || '患者';
-    const defaultSubject = `【奶龙国第一人民医院】手术记录 - ${patientName}`;
+    const recordNo = viewItem.id || '';
+    const defaultSubject = `手术记录 - ${patientName} - ${recordNo}`;
     const defaultBody = `您好，${patientName}：\n\n您的手术记录已完成，现将手术信息告知如下：\n\n患者姓名：${patientName}\n手术名称：${viewItem.surgeries[0] || ''}\n手术科室：${viewItem.depts?.[0] || ''}\n主刀医生：${viewItem.surgeon || ''}\n手术日期：${viewItem.date || ''}\n\n如有疑问，请联系您的主治医生。\n\n奶龙国第一人民医院`;
     setEmailForm({
       recipientEmail: '',
@@ -714,6 +717,10 @@ export default function SurgeryRecordPage() {
   const handleSendEmail = async () => {
     if (!viewItem || !emailForm.recipientEmail) {
       toast.error('请填写收件人邮箱');
+      return;
+    }
+    if (!EMAIL_REGEX.test(emailForm.recipientEmail)) {
+      toast.error('邮箱格式不正确');
       return;
     }
     setEmailSending(true);
@@ -756,14 +763,15 @@ export default function SurgeryRecordPage() {
       });
 
       if (result.success) {
-        toast.success('邮件发送成功');
+        toast.success('已提交发送，可在邮件日志查看');
         setEmailDialogOpen(false);
       } else {
         toast.error(result.error || '邮件发送失败');
       }
-    } catch (e) {
+    } catch (e: any) {
       logger.error('发送手术记录邮件失败', e);
-      toast.error('邮件发送失败，请稍后重试');
+      const errMsg = e?.response?.data?.error?.message || e?.message || '邮件发送失败，请稍后重试';
+      toast.error(errMsg);
     } finally {
       setEmailSending(false);
     }
@@ -1700,8 +1708,8 @@ export default function SurgeryRecordPage() {
             <Button variant="outline" onClick={handleExportImage}>
               <ImageIcon className="w-4 h-4 mr-1" /> 导出图片
             </Button>
-            <Button variant="outline" onClick={openEmailDialog}>
-              <Mail className="w-4 h-4 mr-1" /> 发送邮件
+            <Button variant="outline" onClick={openEmailDialog} className="btn-nowrap">
+              <Mail className="w-4 h-4 mr-1" /> 发送到患者邮箱
             </Button>
             <Button onClick={handlePrint}>
               <Printer className="w-4 h-4 mr-1" /> 打印
@@ -1726,6 +1734,12 @@ export default function SurgeryRecordPage() {
                 value={emailForm.recipientEmail}
                 onChange={(e) => setEmailForm({ ...emailForm, recipientEmail: e.target.value })}
               />
+              {emailForm.recipientEmail && !EMAIL_REGEX.test(emailForm.recipientEmail) && (
+                <p className="text-xs text-red-500">邮箱格式不正确</p>
+              )}
+              {!emailForm.recipientEmail && (
+                <p className="text-xs text-red-500">请填写收件人邮箱</p>
+              )}
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="sr-email-subject">主题</Label>
@@ -1767,7 +1781,7 @@ export default function SurgeryRecordPage() {
             <Button variant="outline" onClick={() => setEmailDialogOpen(false)}>
               取消
             </Button>
-            <Button onClick={handleSendEmail} disabled={emailSending}>
+            <Button onClick={handleSendEmail} disabled={emailSending || !emailForm.recipientEmail || !EMAIL_REGEX.test(emailForm.recipientEmail)}>
               {emailSending ? '发送中...' : '发送'}
             </Button>
           </DialogFooter>
