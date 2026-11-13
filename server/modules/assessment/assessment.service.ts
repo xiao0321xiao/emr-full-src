@@ -15,6 +15,7 @@ import {
   userSessions,
   assessmentCodes,
   hisExaminationRequests,
+  clinicRecords,
 } from '@server/database/schema';
 import type {
   CreateAssessmentRequest,
@@ -311,6 +312,129 @@ export class AssessmentService {
     this.logger.log(
       `辅助检查结果已回写: examId=${examRow.id}, scale=${scaleName}, assessment=${assessmentId}`,
     );
+
+    // 同步回写病历 auxiliary_exam 文本（医生在病历详情页直接看到）
+    if (clinicRecordId) {
+      await this.writeBackClinicAuxiliaryExamText({
+        clinicRecordId,
+        scaleName,
+        scaleKey,
+        resultSummary,
+        assessmentId,
+      });
+    }
+  }
+
+  private async writeBackClinicAuxiliaryExamText(params: {
+    clinicRecordId: string;
+    scaleName: string;
+    scaleKey: string;
+    resultSummary: string;
+    assessmentId: string;
+  }): Promise<void> {
+    const { clinicRecordId, scaleName, resultSummary, assessmentId } = params;
+    try {
+      const rows = await this.db
+        .select({ auxiliaryExam: clinicRecords.auxiliaryExam })
+        .from(clinicRecords)
+        .where(eq(clinicRecords.id, clinicRecordId))
+        .limit(1);
+
+      if (rows.length === 0) return;
+
+      const currentText = rows[0].auxiliaryExam || '';
+      const newText = this.replaceAuxExamScaleResult(currentText, scaleName, resultSummary, assessmentId);
+
+      if (newText !== currentText) {
+        await this.db
+          .update(clinicRecords)
+          .set({ auxiliaryExam: newText })
+          .where(eq(clinicRecords.id, clinicRecordId));
+        this.logger.log(
+          `病历辅助检查文本已更新: clinicRecordId=${clinicRecordId}, scale=${scaleName}`,
+        );
+      }
+    } catch (err: unknown) {
+      this.logger.warn(
+        `回写病历辅助检查文本失败: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
+  }
+
+  private replaceAuxExamScaleResult(
+    text: string,
+    scaleName: string,
+    resultSummary: string,
+    assessmentId: string,
+  ): string {
+    if (!text) return `${scaleName}：${resultSummary} [报告ID:${assessmentId}]`;
+
+    const lines = text.split('\n');
+    let found = false;
+    const resultLine = `${scaleName}：${resultSummary} [报告ID:${assessmentId}]`;
+    const normalizedTarget = this.normalizeScaleName(scaleName);
+
+    const newLines = lines.map((line: string) => {
+      if (found) return line;
+      const trimmed = line.trim();
+      if (!trimmed) return line;
+
+      // 跳过【心理测评】汇总标记行
+      if (trimmed.startsWith('【心理测评】')) return line;
+
+      // 提取当前行的项目名
+      let itemName = '';
+      let hasPrefix = false;
+
+      // 【待查】量表名
+      const pendingMatch = trimmed.match(/^【待查】(.+)$/);
+      if (pendingMatch) {
+        itemName = pendingMatch[1].trim();
+        hasPrefix = true;
+      } else {
+        // 量表名：结果
+        const colonIdx = trimmed.indexOf('：');
+        if (colonIdx > 0) {
+          itemName = trimmed.slice(0, colonIdx).trim();
+          hasPrefix = true;
+        } else {
+          // 纯名称行
+          itemName = trimmed;
+        }
+      }
+
+      // 去掉扫码测评等后缀
+      const cleanItemName = itemName.replace(/（扫码测评）/g, '').trim();
+      const normalizedItem = this.normalizeScaleName(cleanItemName);
+
+      // 精确匹配 or 宽松匹配
+      const matches = normalizedItem === normalizedTarget ||
+        (normalizedItem.length > 2 && normalizedTarget.length > 2 &&
+          (normalizedItem.includes(normalizedTarget) || normalizedTarget.includes(normalizedItem)));
+
+      if (matches && hasPrefix) {
+        found = true;
+        return resultLine;
+      }
+      if (matches && !hasPrefix) {
+        // 纯名称行（不太可能是量表，保守跳过）
+      }
+
+      return line;
+    });
+
+    if (!found) {
+      newLines.push(resultLine);
+    }
+
+    return newLines.join('\n').trim();
+  }
+
+  private normalizeScaleName(name: string): string {
+    return name
+      .replace(/[（(][^）)]*[）)]/g, '')
+      .replace(/[-_\s]/g, '')
+      .toLowerCase();
   }
 
   async findOne(id: string): Promise<GetAssessmentResponse> {
