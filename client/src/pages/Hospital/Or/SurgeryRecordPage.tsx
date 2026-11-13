@@ -40,7 +40,7 @@ import {
 import { Label } from '@client/src/components/ui/label';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { Checkbox } from '@client/src/components/ui/checkbox';
-import { sendSurgeryRecordEmail } from '@client/src/api/email';
+import { sendSurgeryRecordEmail, listPatientEmails } from '@client/src/api/email';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
 import { AnesthesiologistSelect } from '@client/src/components/selectors/AnesthesiologistSelect';
@@ -682,19 +682,25 @@ export default function SurgeryRecordPage() {
   };
 
   // 打开发送邮件弹窗
-  const openEmailDialog = () => {
+  const openEmailDialog = async () => {
     if (!viewItem) return;
     const patientName = viewItem.patient || '患者';
     const recordNo = viewItem.id || '';
     const defaultSubject = `手术记录 - ${patientName} - ${recordNo}`;
     const defaultBody = `您好，${patientName}：\n\n您的手术记录已完成，现将手术信息告知如下：\n\n患者姓名：${patientName}\n手术名称：${viewItem.surgeries[0] || ''}\n手术科室：${viewItem.depts?.[0] || ''}\n主刀医生：${viewItem.surgeon || ''}\n手术日期：${viewItem.date || ''}\n\n如有疑问，请联系您的主治医生。\n\n奶龙国第一人民医院`;
-    // 从 viewItem 扩展字段中读取患者邮箱（如果有）
-    const rawRecord = rawRecords.find((r) => r.id === viewItem.id);
-    const patientEmail = (rawRecord as { patientEmail?: string; email?: string })?.patientEmail
-      || (rawRecord as { patientEmail?: string; email?: string })?.email
-      || '';
+    // 用患者姓名从后端查询邮箱并预填
+    let defaultEmail = '';
+    try {
+      const result = await listPatientEmails({ page: 1, pageSize: 5, patientName });
+      const match = result.items.find((item) => item.name === patientName);
+      if (match?.email) {
+        defaultEmail = match.email;
+      }
+    } catch (e) {
+      logger.warn('查询患者邮箱失败', e);
+    }
     setEmailForm({
-      recipientEmail: patientEmail,
+      recipientEmail: defaultEmail,
       subject: defaultSubject,
       body: defaultBody,
       attachDocument: true,

@@ -1155,6 +1155,11 @@ export class MailService implements OnModuleInit {
       }
 
       // 4. 先建日志（pending）
+      const logSubject = this.renderTemplate(tpl.subject, {
+        patientName: patientName || '患者',
+        docName: rule.docName,
+        ...fields,
+      });
       const logId = await this.createLog({
         recipientEmail: recipientEmail || 'unknown@unknown.com',
         patientName,
@@ -1163,7 +1168,7 @@ export class MailService implements OnModuleInit {
         documentType: docType,
         recordId,
         recordNo,
-        subject: tpl.subject,
+        subject: logSubject,
         trigger: 'auto',
         ruleId: rule.id,
         templateId: tpl.id,
@@ -1375,10 +1380,7 @@ export class MailService implements OnModuleInit {
 
   private formatDateTime(date: Date): string {
     const pad = (n: number): string => String(n).padStart(2, '0');
-    return (
-      `${date.getFullYear()}年${pad(date.getMonth() + 1)}月${pad(date.getDate())}日 ` +
-      `${pad(date.getHours())}时${pad(date.getMinutes())}分`
-    );
+    return `${date.getFullYear()}年${pad(date.getMonth() + 1)}月${pad(date.getDate())}日 ${pad(date.getHours())}:${pad(date.getMinutes())}`;
   }
 
   // ======== Mapper ========
@@ -1931,6 +1933,20 @@ export class MailService implements OnModuleInit {
         /<table width="100%"[^>]*>([\s\S]*?)<\/table>/,
         `<div style="padding: 16px 20px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 6px; color: #1a202c; font-size: 14px; line-height: 1.8;">${bodyHtml}</div>`,
       );
+      // 渲染模板条件块（文书图片、下载链接等）
+      html = this.renderTemplate(html, {
+        patientName: resolvedPatientName,
+        docName: tpl?.docName || this.DOC_NAME_MAP[docType] || '文书',
+        viewUrl: recordId ? buildViewUrl(recordId) : '',
+        loginUrl: buildLoginUrl(),
+        department: resolvedDepartment,
+        visitDate: resolvedVisitDate,
+        documentImageUrl: attachDocument ? documentImageUrl || '' : '',
+        documentDownloadUrl: attachDocument ? documentDownloadUrl || '' : '',
+        sendTime,
+        ...fields,
+        inpatientNo: fields.inpatientNo || '—',
+      });
     } else if (tpl) {
       // 用默认模板渲染
       const viewUrl = recordId ? buildViewUrl(recordId) : '';

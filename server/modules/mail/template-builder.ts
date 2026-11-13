@@ -255,10 +255,10 @@ export function buildEmailTemplateHtml(params: BuildTemplateParams): string {
   <title>${escapeHtml(title)}</title>
 </head>
 <body style="margin: 0; padding: 0; background: #f7fafc; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', Arial, sans-serif;">
-  <table width="100%" cellpadding="0" cellspacing="0" style="background: #f7fafc; padding: 30px 0;">
+  <table width="100%" cellpadding="0" cellspacing="0" style="background: #f7fafc; padding: 20px 0;">
     <tr>
       <td align="center">
-        <table width="600" cellpadding="0" cellspacing="0" style="background: #ffffff; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.08);">
+        <table width="600" cellpadding="0" cellspacing="0" style="background: #ffffff; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); max-width: 100%;" role="presentation">
 
           <!-- 1. 院徽 + 院名 -->
           <tr>
