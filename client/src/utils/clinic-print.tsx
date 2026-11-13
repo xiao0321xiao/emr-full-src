@@ -457,24 +457,6 @@ export function buildPrintHtml(
   const allAuxExamLines = [...auxExamLines, ...extraPsychLines];
   const auxExamPrintText = allAuxExamLines.join('\n');
 
-  // 辅助检查-专科检查
-  const auxSpecialtyExamItems = (record as { auxiliaryExamSpecialtyExams?: ClinicSpecialtyExamItem[] }).auxiliaryExamSpecialtyExams ?? [];
-  const auxSpecialtyExamHtml = auxSpecialtyExamItems.length > 0
-    ? `<div class="neuro-section">专科检查：</div>
-      <div class="neuro-list">${
-        auxSpecialtyExamItems
-          .filter((e) => e.name)
-          .map((item) => {
-            const subFields: string[] = [];
-            if (item.examSite) subFields.push(`部位：${item.examSite}`);
-            if (item.examPurpose) subFields.push(`目的：${item.examPurpose}`);
-            if (item.clinicalDiagnosis) subFields.push(`诊断：${item.clinicalDiagnosis}`);
-            const subInfo = subFields.length > 0 ? `（${subFields.join('；')}）` : '';
-            return `<div class="neuro-item"><div>${item.name}：${item.result || '待查'}${subInfo}</div></div>`;
-          })
-          .join('')
-      }</div>`
-    : '';
   const allScaleKeys = Array.from(new Set([...auxExamScaleKeys, ...psychScaleKeys]));
   const allScalesCompleted =
     allScaleKeys.length > 0 &&
@@ -1188,18 +1170,12 @@ export function buildPrintHtml(
   ${textSection('个　人　史：', record.personalHistory, true)}
   ${textSection('家　族　史：', record.familyHistory, true)}
   ${physicalExamHtml}
-   ${(() => {
-     const hasAuxText = !!auxExamPrintText;
-     const hasAuxSpecialty = auxSpecialtyExamItems.length > 0;
-     if (!hasAuxText && !hasAuxSpecialty) return '';
-     return `<div class="section">
-       <div class="section-label">辅 助 检 查：</div>
-       <div class="section-body indent-text">
-         ${hasAuxText ? `<div class="whitespace-pre-wrap">${auxExamPrintText}</div>` : ''}
-         ${hasAuxSpecialty ? auxSpecialtyExamHtml : ''}
-       </div>
-     </div>`;
-   })()}
+   ${auxExamPrintText ? `<div class="section">
+     <div class="section-label">辅 助 检 查：</div>
+     <div class="section-body indent-text">
+       <div class="whitespace-pre-wrap">${auxExamPrintText}</div>
+     </div>
+   </div>` : ''}
    ${auxExamQrHtml ? `<div class="section"><div class="section-body indent-list"><div class="qr-line-break">${auxExamQrHtml}</div></div></div>` : ''}
   ${preliminaryDiagnosesHtml}
   ${diagnosesHtml}
