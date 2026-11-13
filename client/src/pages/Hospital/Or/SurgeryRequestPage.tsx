@@ -1,6 +1,5 @@
 import { useState, useMemo } from 'react';
 import ReactDOMServer from 'react-dom/server';
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { Spinner } from '@client/src/components/ui/spinner';
 import {
   useQuery,
@@ -39,7 +38,6 @@ import { EXTRA_DEPARTMENTS } from '@client/src/data/departments-extra';
 import { AnesthesiologistSelect } from '@client/src/components/selectors/AnesthesiologistSelect';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
-import { PRINT_HEADER_CSS, buildPrintHeaderHtml } from '@client/src/utils/print-header';
 import { A4DocumentDialog } from '@client/src/components/A4DocumentDialog';
 import SurgeryRequestPrint, { SurgeryRequestPrint as SurgeryRequestPrintNamed } from '@client/src/components/SurgeryRequestPrint';
 import { Badge } from '@client/src/components/ui/badge';
@@ -993,185 +991,7 @@ export default function SurgeryRequestPage() {
     cancelMutation.isPending ||
     deleteMutation.isPending;
 
-  // 签名图 HTML 辅助
-  const buildSignatureImgHtml = (name: string, role: 'doctor' | 'anesthesia' | 'nurse' = 'doctor'): string => {
-    if (!name) return '';
-    const sigUrl = getSignatureByName(name, role);
-    return `<img src="${sigUrl}" class="signature-img" alt="${name}签名" onerror="this.style.display='none'" />`;
-  };
 
-  // ===== A4 文档版式 =====
-  const buildPrintHtml = (r: HisSurgeryRequest, autoPrint = true): string => {
-    const genderText = r.patientGender === 'male' ? '男' : r.patientGender === 'female' ? '女' : '';
-    const levelText = SURGERY_LEVELS.find((l) => l.value === r.surgeryLevel)?.label || '';
-    const typeText = SURGERY_TYPES.find((t) => t.value === r.surgeryType)?.label || '';
-    const requestDate = r.createdAt ? new Date(r.createdAt).toLocaleString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).replace(/\//g, '-') : '';
-    const emblemUrl = new URL(nailongEmblem, window.location.href).href;
-
-    return `
-<!DOCTYPE html>
-<html><head><meta charset="utf-8">
-<title>手术申请单 - ${r.patientName}</title>
-<style>
-  @page { size: A4; margin: 15mm 18mm; }
-  body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; margin: 0; padding: 0; }
-  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
-  .print-page { position: relative; width: 210mm; padding: 15mm 18mm; box-sizing: border-box; background: #fff; page-break-after: always; }
-  ${PRINT_HEADER_CSS}
-  .print-header-right { bottom: 4px; top: auto; transform: none; font-family: "SimSun", "宋体", serif; }
-  .print-header-divider { margin-bottom: 16px; }
-  .info-table { width: 100%; table-layout: fixed; border-collapse: collapse; margin-bottom: 14px; }
-  .info-table td { border: 1px solid #000; padding: 4px 6px; font-size: 14px; background: #fff; color: #000; word-break: break-word; overflow-wrap: anywhere; white-space: pre-wrap; line-height: 1.5; vertical-align: middle; }
-  .info-label { width: 90px; background: #fff !important; color: #000 !important; text-align: right; font-weight: bold; padding-right: 8px; white-space: nowrap; }
-  .info-label::after { content: "："; }
-  .section-title { font-weight: bold; font-size: 15px; margin: 14px 0 8px; border-bottom: 1px solid #000; padding-bottom: 4px; color: #000; }
-  .content-box { border: 1px solid #000; padding: 10px 12px; min-height: 60px; white-space: pre-wrap; line-height: 1.8; background: #fff; color: #000; word-break: break-word; overflow-wrap: anywhere; }
-  .signature-block-v2 { margin-top: 24px; display: flex; flex-direction: row; flex-wrap: wrap; gap: 12px 24px; justify-content: flex-end; page-break-inside: avoid; }
-  .signature-item-v2 { min-width: 160px; width: 160px; display: flex; flex-direction: column; gap: 4px; align-items: stretch; }
-  .signature-item-top { display: flex; align-items: baseline; justify-content: space-between; font-size: 13px; font-weight: 400; color: #000; white-space: nowrap; width: 100%; }
-  .signature-item-top .left-label { flex-shrink: 0; font-size: 13px; font-weight: 400; color: #000; }
-  .signature-item-top .right-title { flex-shrink: 0; font-size: 12px; }
-  .signature-img-wrap { width: 160px; height: 40px; display: flex; align-items: center; justify-content: center; margin-top: 2px; border-bottom: 1px solid #000; overflow: visible; }
-  .signature-img-wrap img { height: 38px; width: auto; max-width: 100%; object-fit: contain; background: transparent; display: block; }
-  .signature-item-date { font-size: 12px; color: #000; text-align: right; white-space: nowrap; }
-</style></head><body>
-  <div class="print-page">
-    ${buildPrintHeaderHtml({
-      emblemUrl,
-      title: '手 术 申 请 单',
-      cnFontSize: 22,
-      cnLetterSpacing: '4px',
-      enFontSize: 11,
-      enLetterSpacing: '0.5px',
-      titleFontSize: 24,
-      titleLetterSpacing: '0.25em',
-      titleMarginTop: 2,
-      titleMarginBottom: 4,
-      hospitalBlockWidth: 260,
-      cnEnGap: 0,
-      rightContentHtml: `<div>申请单号：${r.requestNo || ''}</div>`,
-    })}
-
-    <table class="info-table">
-      <tr>
-        <td class="info-label">患者姓名</td>
-        <td style="width: 28%;">${r.patientName || ''}</td>
-        <td class="info-label">性别</td>
-        <td style="width: 22%;">${genderText}</td>
-        <td class="info-label">年龄</td>
-        <td style="width: 20%;">${r.patientAge || ''} 岁</td>
-      </tr>
-      <tr>
-        <td class="info-label">申请科室</td>
-        <td>${r.department || ''}</td>
-        <td class="info-label">手术科室</td>
-        <td>${r.surgeryDepartment || ''}</td>
-        <td class="info-label">病房</td>
-        <td>${r.ward || ''}</td>
-      </tr>
-      <tr>
-        <td class="info-label">床号</td>
-        <td>${r.bedNo || ''}</td>
-        <td class="info-label"></td>
-        <td></td>
-        <td class="info-label"></td>
-        <td></td>
-      </tr>
-    </table>
-
-    <div class="section-title">术前诊断</div>
-    <div class="content-box">${r.diagnosis || ''}</div>
-
-    <div class="section-title">手术名称</div>
-    <div class="content-box">${r.surgeryName || ''}（${levelText} · ${typeText}）</div>
-
-    <div class="section-title">手术指征 / 理由</div>
-    <div class="content-box" style="min-height: 80px;">${r.indication || ''}</div>
-
-    <table class="info-table" style="margin-top: 14px;">
-      <tr>
-        <td class="info-label">手术部位</td>
-        <td style="width: 22%;">${r.surgerySite || ''}</td>
-        <td class="info-label">手术体位</td>
-        <td style="width: 22%;">${r.surgeryPosition || ''}</td>
-        <td class="info-label">切口类型</td>
-        <td style="width: 22%;">${r.incisionType || ''}</td>
-      </tr>
-      <tr>
-        <td class="info-label">是否ICU</td>
-        <td>${r.needIcu || '否'}</td>
-        <td class="info-label">是否备血</td>
-        <td>${r.bloodPreparation || '否'}</td>
-        <td class="info-label">备血量</td>
-        <td>${r.bloodAmount || ''}</td>
-      </tr>
-      <tr>
-        <td class="info-label">是否皮试</td>
-        <td>${r.skinTest || '否'}</td>
-        <td class="info-label">是否日间</td>
-        <td>${r.isDaySurgery || '否'}</td>
-        <td class="info-label"></td>
-        <td></td>
-      </tr>
-    </table>
-
-    <div class="section-title">病情</div>
-    <div class="content-box" style="min-height: 60px;">${r.patientCondition || ''}</div>
-
-    <div class="section-title">手术目的</div>
-    <div class="content-box" style="min-height: 60px;">${r.surgeryPurpose || ''}</div>
-
-    <table class="info-table" style="margin-top: 14px;">
-      <tr>
-        <td class="info-label">拟施麻醉方式</td>
-        <td style="width: 40%;">${r.anesthesiaType || ''}</td>
-        <td class="info-label">手术医师</td>
-        <td>${r.surgeonName || ''}</td>
-      </tr>
-      <tr>
-        <td class="info-label">助手</td>
-        <td>${r.assistantName || ''}</td>
-        <td class="info-label">麻醉医师</td>
-        <td>${r.anesthesiologistName || ''}</td>
-      </tr>
-    </table>
-
-    <div class="signature-block-v2">
-      <div class="signature-item-v2">
-        <div class="signature-item-top">
-          <span class="left-label">申请医师：${r.surgeonName || ''}</span>
-        </div>
-        <div class="signature-img-wrap">
-          ${buildSignatureImgHtml(r.surgeonName || '', 'doctor')}
-        </div>
-        <div class="signature-item-date">${requestDate}</div>
-      </div>
-      <div class="signature-item-v2">
-        <div class="signature-item-top">
-          <span class="left-label">科主任审批：${r.deptApprover || ''}</span>
-        </div>
-        <div class="signature-img-wrap">
-          ${buildSignatureImgHtml(r.deptApprover || '', 'doctor')}
-        </div>
-        <div class="signature-item-date">${requestDate}</div>
-      </div>
-      <div class="signature-item-v2">
-        <div class="signature-item-top">
-          <span class="left-label">麻醉科审批：${r.anesthesiologistName || ''}</span>
-        </div>
-        <div class="signature-img-wrap">
-          ${buildSignatureImgHtml(r.anesthesiologistName || '', 'anesthesia')}
-        </div>
-        <div class="signature-item-date">${requestDate}</div>
-      </div>
-    </div>
-
-    <div style="border-bottom: 2px solid #000; margin-top: 40px;"></div>
-  </div>
-</body></html>
-`;
-  };
 
   const handlePrint = () => {
     const printEl = document.getElementById('surgery-request-paper');
@@ -1385,22 +1205,16 @@ export default function SurgeryRequestPage() {
   const handleExportTemplate = async () => {
     toast.info('正在生成空白模板...');
     try {
-      const blankRecord: HisSurgeryRequest = {
+      const blankData = {
         id: 'template',
-        requestNo: '______________',
-        patientName: '',
-        patientGender: '',
-        patientAge: '',
-        department: '',
-        surgeryDepartment: '',
-        ward: '',
+        patient: '',
+        gender: '',
+        age: '',
+        dept: '',
+        surgeryDept: '',
         bedNo: '',
-        surgeryName: '',
-        surgeryLevel: 'level_2',
-        surgeryType: 'elective',
-        anesthesiaType: '',
-        diagnosis: '',
-        indication: '',
+        patientNo: '',
+        surgeries: [''],
         surgerySite: '',
         surgeryPosition: '',
         incisionType: '',
@@ -1408,20 +1222,48 @@ export default function SurgeryRequestPage() {
         bloodPreparation: '否',
         bloodAmount: '',
         skinTest: '否',
-        isDaySurgery: '否',
-        patientCondition: '',
+        level: '',
+        date: '',
+        doctor: '',
+        firstAssistant: '',
+        secondAssistant: '',
+        anesthesiologist: '',
+        scrubNurse: '',
+        circulatingNurse: '',
+        operatingRoom: '',
+        estimatedDuration: '',
+        pastMedicalHistory: '',
+        comorbidities: '',
+        surgeryCode: '',
+        implants: '',
+        preoperativeMeds: '',
+        preoperativePrep: '',
+        anesthesiaRequirements: '',
+        intraoperativeRequirements: '',
+        postoperativeNotes: '',
+        specialNotes: '',
+        directorOpinion: '',
+        anesthesiaOpinion: '',
+        urgency: '择期',
+        anesthesiaType: '',
+        diagnosis: [],
+        surgeryIndication: '',
         surgeryPurpose: '',
-        surgeonName: '',
-        assistantName: '',
-        anesthesiologistName: '',
-        status: 'draft',
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
+        createdAt: '',
+        directorSignName: '',
+        anesthesiologistSignName: '',
+        anesDate: '',
+        patientCondition: '',
+        isDaySurgery: '否',
       };
-      const html = buildPrintHtml(blankRecord);
+
+      const html = ReactDOMServer.renderToStaticMarkup(
+        <SurgeryRequestPrint data={blankData} embedded />,
+      );
+
       const container = document.createElement('div');
       container.innerHTML = html;
-      const printNode = container.querySelector('.print-page') as HTMLElement | null;
+      const printNode = container.querySelector('#surgery-request-paper') as HTMLElement | null;
       if (!printNode) {
         toast.error('导出模板失败：内容构建失败');
         return;
