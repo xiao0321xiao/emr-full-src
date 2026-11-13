@@ -49,7 +49,7 @@ import { exportToCsv } from '@client/src/utils/csv-export';
 import { SurgeryPicker } from '@client/src/components/SurgeryPicker';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
 import type { SurgeryEntry } from '@client/src/data/surgery-loader';
-import { searchIcd, searchIcdGrouped, type IcdEntry, type GroupedIcdEntry, lookupIcd11ByName, formatDiagnosisDualCode } from '@client/src/data/icd-search';
+import { searchIcd, searchIcdGrouped, type IcdEntry, type GroupedIcdEntry } from '@client/src/data/icd-search';
 import { User } from 'lucide-react';
 import SignatureSelect from '@client/src/components/SignatureSelect';
 import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentHeader';
@@ -465,10 +465,10 @@ export default function SurgeryRecordPage() {
     const statusText = r.status === 'completed' ? '已完成' : r.status === 'ongoing' ? '进行中' : r.status === 'scheduled' ? '已排程' : '草稿';
     const deptDisplay = r.depts && r.depts.length > 0 ? r.depts.join('、') : '—';
     const preDx = r.preDiagnosis && r.preDiagnosis.length > 0
-      ? r.preDiagnosis.map((d) => formatDiagnosisDualCode(d.name, d.code, lookupIcd11ByName(d.name))).join('、')
+      ? r.preDiagnosis.map((d) => d.name).join('、')
       : '无';
     const postDx = r.postDiagnosis && r.postDiagnosis.length > 0
-      ? r.postDiagnosis.map((d) => formatDiagnosisDualCode(d.name, d.code, lookupIcd11ByName(d.name))).join('、')
+      ? r.postDiagnosis.map((d) => d.name).join('、')
       : '无';
     const surgeonSigSrc = r.surgeonSign ? getSignatureByName(r.surgeonSign, 'doctor') : '';
     const anesthetistSigSrc = r.anesthetistSign ? getSignatureByName(r.anesthetistSign, 'doctor') : '';
@@ -1147,7 +1147,7 @@ export default function SurgeryRecordPage() {
                 <div className="flex flex-wrap gap-1 min-h-[28px] mb-1.5">
                   {formData.preDiagnosis.map((d: DiagnosisItem) => (
                     <Badge key={d.key} variant="secondary" className="text-[11px] font-normal h-5 gap-0.5">
-                      {formatDiagnosisDualCode(d.name, d.code, lookupIcd11ByName(d.name))}
+                      {d.name}
                       <button
                         className="ml-0.5 hover:text-red-500"
                         onClick={() => handleRemovePreDiagnosis(d.key)}
@@ -1190,7 +1190,7 @@ export default function SurgeryRecordPage() {
                 <div className="flex flex-wrap gap-1 min-h-[28px] mb-1.5">
                   {formData.postDiagnosis.map((d: DiagnosisItem) => (
                     <Badge key={d.key} variant="secondary" className="text-[11px] font-normal h-5 gap-0.5">
-                      {formatDiagnosisDualCode(d.name, d.code, lookupIcd11ByName(d.name))}
+                      {d.name}
                       <button
                         className="ml-0.5 hover:text-red-500"
                         onClick={() => handleRemovePostDiagnosis(d.key)}
@@ -1586,9 +1586,7 @@ export default function SurgeryRecordPage() {
                         <td style={{ ...viewLabelStyle, verticalAlign: 'top', paddingTop: 8 }}>术前诊断</td>
                         <td style={{ ...viewValueStyle, minHeight: 44, verticalAlign: 'top', paddingTop: 8 }} colSpan={3}>
                           {(viewItem.preDiagnosis || []).length > 0
-                            ? (viewItem.preDiagnosis || []).map((d: DiagnosisItem) =>
-                                formatDiagnosisDualCode(d.name, d.code, lookupIcd11ByName(d.name)),
-                              ).join('、')
+                            ? (viewItem.preDiagnosis || []).map((d: DiagnosisItem) => d.name).join('、')
                             : '无'}
                         </td>
                       </tr>
@@ -1596,9 +1594,7 @@ export default function SurgeryRecordPage() {
                         <td style={{ ...viewLabelStyle, verticalAlign: 'top', paddingTop: 8 }}>术后诊断</td>
                         <td style={{ ...viewValueStyle, minHeight: 44, verticalAlign: 'top', paddingTop: 8 }} colSpan={3}>
                           {(viewItem.postDiagnosis || []).length > 0
-                            ? (viewItem.postDiagnosis || []).map((d: DiagnosisItem) =>
-                                formatDiagnosisDualCode(d.name, d.code, lookupIcd11ByName(d.name)),
-                              ).join('、')
+                            ? (viewItem.postDiagnosis || []).map((d: DiagnosisItem) => d.name).join('、')
                             : '无'}
                         </td>
                       </tr>
