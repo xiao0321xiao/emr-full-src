@@ -7648,24 +7648,25 @@ export class HisService implements OnModuleInit {
 
     const now = new Date();
     const record = existing[0];
+    const deptApprovedAt = dto.approvedAt ? new Date(dto.approvedAt) : now;
+    const anesthesiaApprovedAt = dto.approvedAt ? new Date(dto.approvedAt) : now;
 
     if (dto.approvalType === 'department') {
       if (record.status !== 'pending_dept_approval') {
         throw new BadRequestException('当前状态不可进行科室审批');
       }
       if (dto.approved) {
-        // 科室审批通过 → dept_approved，然后进入 pending_anesthesia
         await this.db.update(hisSurgeryRequests).set({
           status: 'pending_anesthesia',
           deptApprover: dto.approverName,
-          deptApprovedAt: now,
+          deptApprovedAt,
           deptApprovalOpinion: dto.opinion,
         }).where(eq(hisSurgeryRequests.id, id));
       } else {
         await this.db.update(hisSurgeryRequests).set({
           status: 'cancelled',
           deptApprover: dto.approverName,
-          deptApprovedAt: now,
+          deptApprovedAt,
           deptApprovalOpinion: dto.opinion ?? '科室审批拒绝',
         }).where(eq(hisSurgeryRequests.id, id));
       }
@@ -7677,7 +7678,7 @@ export class HisService implements OnModuleInit {
         await this.db.update(hisSurgeryRequests).set({
           status: 'approved',
           anesthesiaApprover: dto.approverName,
-          anesthesiaApprovedAt: now,
+          anesthesiaApprovedAt,
           anesthesiaOpinion: dto.opinion,
         }).where(eq(hisSurgeryRequests.id, id));
 
@@ -7709,7 +7710,7 @@ export class HisService implements OnModuleInit {
         await this.db.update(hisSurgeryRequests).set({
           status: 'cancelled',
           anesthesiaApprover: dto.approverName,
-          anesthesiaApprovedAt: now,
+          anesthesiaApprovedAt,
           anesthesiaOpinion: dto.opinion ?? '麻醉审批拒绝',
         }).where(eq(hisSurgeryRequests.id, id));
       }

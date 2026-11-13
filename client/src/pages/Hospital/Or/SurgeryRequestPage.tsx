@@ -3259,6 +3259,7 @@ export default function SurgeryRequestPage() {
                   <Label className="text-sm text-slate-600 mb-1 block">审批日期</Label>
                   <Input
                     type="datetime-local"
+                    step="1"
                     value={actionForm.approvalDate || ''}
                     onChange={(e) =>
                       setActionForm({ ...actionForm, approvalDate: e.target.value })
