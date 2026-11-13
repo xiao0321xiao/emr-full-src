@@ -7428,6 +7428,14 @@ export class HisService implements OnModuleInit {
       actualEndTime: toDateStr(row.actualEndTime),
       surgerySummary: row.surgerySummary ?? undefined,
       remark: row.remark ?? undefined,
+      implants: row.implants ?? undefined,
+      preoperativeMeds: row.preoperativeMeds ?? undefined,
+      preoperativePrep: row.preoperativePrep ?? undefined,
+      anesthesiaRequirements: row.anesthesiaRequirements ?? undefined,
+      intraoperativeRequirements: row.intraoperativeRequirements ?? undefined,
+      postoperativeNotes: row.postoperativeNotes ?? undefined,
+      specialNotes: row.specialNotes ?? undefined,
+      estimatedDuration: row.estimatedDuration ?? undefined,
       createdAt: toDateStr(row.createdAt) ?? '',
       updatedAt: toDateStr(row.updatedAt) ?? '',
     };
@@ -7472,6 +7480,14 @@ export class HisService implements OnModuleInit {
       assistantName: dto.assistantName,
       status,
       remark: dto.remark,
+      implants: dto.implants,
+      preoperativeMeds: dto.preoperativeMeds,
+      preoperativePrep: dto.preoperativePrep,
+      anesthesiaRequirements: dto.anesthesiaRequirements,
+      intraoperativeRequirements: dto.intraoperativeRequirements,
+      postoperativeNotes: dto.postoperativeNotes,
+      specialNotes: dto.specialNotes,
+      estimatedDuration: dto.estimatedDuration,
     }).returning({ id: hisSurgeryRequests.id });
 
     // 触发自动发信（fire-and-forget，不阻塞响应）
@@ -7592,6 +7608,14 @@ export class HisService implements OnModuleInit {
     if (dto.remark !== undefined) patch.remark = dto.remark;
     if (dto.scrubNurse !== undefined) patch.scrubNurse = dto.scrubNurse;
     if (dto.circulatingNurse !== undefined) patch.circulatingNurse = dto.circulatingNurse;
+    if (dto.implants !== undefined) patch.implants = dto.implants;
+    if (dto.preoperativeMeds !== undefined) patch.preoperativeMeds = dto.preoperativeMeds;
+    if (dto.preoperativePrep !== undefined) patch.preoperativePrep = dto.preoperativePrep;
+    if (dto.anesthesiaRequirements !== undefined) patch.anesthesiaRequirements = dto.anesthesiaRequirements;
+    if (dto.intraoperativeRequirements !== undefined) patch.intraoperativeRequirements = dto.intraoperativeRequirements;
+    if (dto.postoperativeNotes !== undefined) patch.postoperativeNotes = dto.postoperativeNotes;
+    if (dto.specialNotes !== undefined) patch.specialNotes = dto.specialNotes;
+    if (dto.estimatedDuration !== undefined) patch.estimatedDuration = dto.estimatedDuration;
 
     if (Object.keys(patch).length === 0) return;
 

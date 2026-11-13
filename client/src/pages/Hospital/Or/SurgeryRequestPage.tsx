@@ -1909,6 +1909,12 @@ export default function SurgeryRequestPage() {
                           placeholder="搜索手术名称/编码"
                           enableModal={false}
                         />
+                        {row.surgeryName && (
+                          <div className="mt-1 text-xs text-slate-600 font-mono">
+                            {row.surgeryName}
+                            {row.surgeryCode && <span className="text-slate-500">（ICD-9: {row.surgeryCode}）</span>}
+                          </div>
+                        )}
                       </div>
                       <div>
                         <Label className="text-xs text-slate-500 mb-1 block">手术编码</Label>
@@ -2548,6 +2554,12 @@ export default function SurgeryRequestPage() {
                           placeholder="搜索手术名称/编码"
                           enableModal={false}
                         />
+                        {row.surgeryName && (
+                          <div className="mt-1 text-xs text-slate-600 font-mono">
+                            {row.surgeryName}
+                            {row.surgeryCode && <span className="text-slate-500">（ICD-9: {row.surgeryCode}）</span>}
+                          </div>
+                        )}
                       </div>
                       <div>
                         <Label className="text-xs text-slate-500 mb-1 block">手术编码</Label>
@@ -3132,6 +3144,7 @@ export default function SurgeryRequestPage() {
               createdAt: selectedRecord.createdAt,
               directorSignName: selectedRecord.deptApprover || '',
               directorTitle: '',
+              directorApprovedAt: selectedRecord.deptApprovedAt || '',
               anesthesiologistSignName: selectedRecord.anesthesiaApprover || '',
               anesDate: selectedRecord.anesthesiaApprovedAt || '',
               applicantTitle: '',

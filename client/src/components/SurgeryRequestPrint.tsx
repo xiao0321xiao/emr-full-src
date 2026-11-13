@@ -76,6 +76,7 @@ interface SurgeryRequestPrintProps {
     createdAt?: string;
     directorSignName?: string;
     directorTitle?: string;
+    directorApprovedAt?: string;
     anesthesiologistSignName?: string;
     anesDate?: string;
     applicantTitle?: string;
@@ -313,26 +314,20 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
                           whiteSpace: 'normal',
                           wordBreak: 'break-all',
                           padding: '2px 0',
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          alignItems: 'baseline',
-                          gap: '12px',
+                          lineHeight: '1.7',
                         }}
                       >
-                        <span style={{ flex: '1 1 auto' }}>
-                          {i + 1}. {item.name}
-                        </span>
+                        {i + 1}. {item.name}
                         {item.code && (
                           <span
                             style={{
-                              flex: '0 0 auto',
                               fontFamily: 'Consolas, Monaco, monospace',
-                              fontSize: '11px',
+                              fontSize: '11.5px',
                               color: '#4a5568',
-                              whiteSpace: 'nowrap',
+                              marginLeft: '6px',
                             }}
                           >
-                            ICD-9: {item.code}
+                            （ICD-9: {item.code}）
                           </span>
                         )}
                       </div>
@@ -658,7 +653,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
                 minHeight: '18px',
               }}
             >
-              日期：{data.createdAt ? formatCnDateTime(data.createdAt) : ''}
+              日期：{data.directorApprovedAt ? formatCnDateTime(data.directorApprovedAt) : ''}
             </div>
           </div>
 
