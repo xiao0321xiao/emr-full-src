@@ -105,6 +105,74 @@ export default function EmailTemplatesPage() {
     setPreviewOpen(true);
   };
 
+  const renderTemplatePreview = (html: string): string => {
+    const sampleData: Record<string, string> = {
+      patientName: '张三',
+      docName: '文书名称',
+      department: '内科',
+      visitDate: '2026年11月12日 10:30',
+      requestTime: '2026年11月12日 09:15',
+      reportTime: '2026年11月12日 11:00',
+      assessmentTime: '2026年11月12日 14:20',
+      surgeryDate: '2026年11月12日',
+      scheduledDate: '2026年11月13日',
+      doctorName: '李医生',
+      prescribingDoctorName: '王医生',
+      surgeon: '赵医生',
+      surgeonName: '赵医生',
+      requestingDoctor: '刘医生',
+      surgeryName: '腹腔镜胆囊切除术',
+      surgerySite: '右上腹',
+      surgeryDepartment: '普外科',
+      applyDepartment: '消化内科',
+      examItem: '腹部B超',
+      examDepartment: '超声科',
+      labItem: '血常规',
+      criticalValue: '白细胞 25×10⁹/L',
+      referenceRange: '4-10×10⁹/L',
+      consultationType: '普通会诊',
+      fromDepartment: '内科',
+      toDepartment: '外科',
+      chiefComplaint: '腹痛3天',
+      preliminaryDiagnosis: '胆囊结石',
+      dischargeDiagnosis: '急性胆囊炎',
+      admissionDate: '2026年11月10日',
+      dischargeDate: '2026年11月15日',
+      daysHospitalized: '5天',
+      registrationNo: 'REG202611001',
+      outpatientDate: '2026年11月12日',
+      inpatientNo: 'ZY202601001',
+      requestNo: 'SQ202611001',
+      scaleName: 'SCL-90症状自评量表',
+      totalScore: '156',
+      resultLevel: '轻度',
+      anesthesiaType: '全身麻醉',
+      sendTime: '2026年11月12日 17:57',
+      viewUrl: '#',
+      loginUrl: '#',
+      documentImageUrl: 'https://example.com/sample.png',
+      documentDownloadUrl: 'https://example.com/sample.png',
+    };
+    let result = html;
+    const renderIfBlocks = (str: string): string => {
+      const ifRegex = /\{\{#if\s+(\w+)\}\}([\s\S]*?)\{\{\/if\}\}/g;
+      let prev = '';
+      let curr = str;
+      while (prev !== curr) {
+        prev = curr;
+        curr = curr.replace(ifRegex, (_match, key: string, content: string) => {
+          return sampleData[key] ? renderIfBlocks(content) : '';
+        });
+      }
+      return curr;
+    };
+    result = renderIfBlocks(result);
+    result = result.replace(/\{\{(\w+)\}\}/g, (_match, key: string) => {
+      return sampleData[key] ?? `{{${key}}}`;
+    });
+    return result;
+  };
+
   const handleEdit = (tpl: EmailTemplate) => {
     setEditingTemplate(tpl);
     setEditSubject(tpl.subject);
@@ -369,7 +437,7 @@ export default function EmailTemplatesPage() {
               <div
                 className="prose prose-sm max-w-none"
                 dangerouslySetInnerHTML={{
-                  __html: previewTemplate.bodyHtml,
+                  __html: renderTemplatePreview(previewTemplate.bodyHtml),
                 }}
               />
             ) : (
