@@ -110,11 +110,19 @@ export function PrintDocumentHeader({
       const originalEnLs = enEl.style.letterSpacing;
       const originalCnFs = cnEl.style.fontSize;
       const originalEnFs = enEl.style.fontSize;
+      const originalCnDisplay = cnEl.style.display;
+      const originalEnDisplay = enEl.style.display;
+      const originalCnWidth = cnEl.style.width;
+      const originalEnWidth = enEl.style.width;
 
       cnEl.style.letterSpacing = '2px';
       enEl.style.letterSpacing = '0px';
       cnEl.style.fontSize = `${cnFontSize}px`;
       enEl.style.fontSize = `${enFontSize}px`;
+      cnEl.style.display = 'inline-block';
+      enEl.style.display = 'inline-block';
+      cnEl.style.width = 'auto';
+      enEl.style.width = 'auto';
 
       requestAnimationFrame(() => {
         const cnWidth0 = cnEl.offsetWidth;
@@ -126,7 +134,8 @@ export function PrintDocumentHeader({
 
         const enCharCount = resolvedHospitalEn.length;
         const enGaps = Math.max(1, enCharCount - 1);
-        const enLs = (nameBlockTarget - enWidth0 * (newCnFontSize / cnFontSize)) / enGaps;
+        const enScaledWidth = enWidth0 * (newCnFontSize / cnFontSize);
+        const enLs = (nameBlockTarget - enScaledWidth) / enGaps;
         const finalEnLs = Math.max(-1, Math.min(20, enLs));
 
         setScaledCnFontSize(roundedCnFontSize);
@@ -136,6 +145,10 @@ export function PrintDocumentHeader({
         enEl.style.letterSpacing = originalEnLs || '';
         cnEl.style.fontSize = originalCnFs || '';
         enEl.style.fontSize = originalEnFs || '';
+        cnEl.style.display = originalCnDisplay || '';
+        enEl.style.display = originalEnDisplay || '';
+        cnEl.style.width = originalCnWidth || '';
+        enEl.style.width = originalEnWidth || '';
       });
     };
 
@@ -161,6 +174,27 @@ export function PrintDocumentHeader({
     cnFontFamily, enFontFamily, targetWidthMode, hospitalBlockWidth,
     showEmblem, emblemSize,
   ]);
+
+  useEffect(() => {
+    const cnEl = cnRef.current;
+    const enEl = enRef.current;
+    if (!cnEl || !enEl) return;
+
+    const cnWidth = cnEl.offsetWidth;
+    const enWidth = enEl.offsetWidth;
+    const diff = cnWidth - enWidth;
+    if (Math.abs(diff) < 1) return;
+
+    const enCharCount = resolvedHospitalEn.length;
+    const enGaps = Math.max(1, enCharCount - 1);
+    const currentLs = parseFloat(adjustedEnLetterSpacing) || 0;
+    const adjustment = diff / enGaps;
+    const newLs = Math.max(-1, Math.min(20, currentLs + adjustment));
+
+    if (Math.abs(newLs - currentLs) > 0.1) {
+      setAdjustedEnLetterSpacing(`${newLs.toFixed(1)}px`);
+    }
+  }, [scaledCnFontSize, adjustedEnLetterSpacing, resolvedHospitalEn]);
 
   const cnHeight = Math.round(scaledCnFontSize * 1.25);
   const scaledEnFontSize = enFontSize * (scaledCnFontSize / cnFontSize);
