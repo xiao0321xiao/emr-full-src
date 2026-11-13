@@ -27,6 +27,7 @@ import {
   emailRules,
   emailSendLogs,
   patientMaster,
+  hisInpatients,
 } from '@server/database/schema';
 import {
   buildEmailTemplateHtml,
@@ -199,7 +200,7 @@ const DEFAULT_TEMPLATES: Array<{
   {
     docType: 'surgery_request',
     docName: '手术申请单',
-    subject: '【手术申请】您的手术申请已提交',
+    subject: '【奶龙国第一人民医院】手术申请单 - {{patientName}}',
     fields: [
       { label: '患者姓名', value: '{{patientName}}' },
       { label: '申请科室', value: '{{department}}' },
@@ -213,7 +214,7 @@ const DEFAULT_TEMPLATES: Array<{
   {
     docType: 'surgery_record',
     docName: '手术记录',
-    subject: '【手术记录】您的手术记录已完成',
+    subject: '【奶龙国第一人民医院】手术记录 - {{patientName}}',
     fields: [
       { label: '患者姓名', value: '{{patientName}}' },
       { label: '手术名称', value: '{{surgeryName}}' },
@@ -227,11 +228,13 @@ const DEFAULT_TEMPLATES: Array<{
 ];
 
 // 默认规则种子数据
+// 手术申请单 / 手术记录默认开启自动发送；其余默认关闭（手动发送）
+const AUTO_ENABLED_DOC_TYPES = new Set(['surgery_request', 'surgery_record']);
 const DEFAULT_RULES = DEFAULT_TEMPLATES.map(t => ({
   docType: t.docType,
   docName: t.docName,
-  enabled: false,
-  triggerMode: 'manual',
+  enabled: AUTO_ENABLED_DOC_TYPES.has(t.docType),
+  triggerMode: AUTO_ENABLED_DOC_TYPES.has(t.docType) ? 'auto' : 'manual',
   recipientSource: 'patient_email',
   attachPdf: true,
   retryCount: 3,
@@ -462,11 +465,14 @@ export class MailService implements OnModuleInit {
       } else {
         for (const tpl of templateValues) {
           await this.db
-            .update(emailTemplates)
-            .set({ bodyHtml: tpl.bodyHtml, subject: tpl.subject, docName: tpl.docName })
-            .where(and(eq(emailTemplates.docType, tpl.docType), eq(emailTemplates.isDefault, true)));
+            .insert(emailTemplates)
+            .values(tpl)
+            .onConflictDoUpdate({
+              target: [emailTemplates.docType],
+              set: { bodyHtml: tpl.bodyHtml, subject: tpl.subject, docName: tpl.docName },
+            });
         }
-        this.logger.log(`已更新 ${templateValues.length} 条默认邮件模板为新版结构`);
+        this.logger.log(`已幂等补齐/更新默认邮件模板，共 ${templateValues.length} 条`);
       }
 
       const [ruleCountResult] = await this.db
@@ -476,6 +482,14 @@ export class MailService implements OnModuleInit {
       if (ruleCount === 0) {
         await this.db.insert(emailRules).values(DEFAULT_RULES);
         this.logger.log(`已初始化 ${DEFAULT_RULES.length} 条默认邮件规则`);
+      } else {
+        for (const rule of DEFAULT_RULES) {
+          await this.db
+            .insert(emailRules)
+            .values(rule)
+            .onConflictDoNothing({ target: emailRules.docType });
+        }
+        this.logger.log(`已幂等补齐邮件规则，共 ${DEFAULT_RULES.length} 条`);
       }
     } catch (err) {
       this.logger.error('初始化邮件种子数据失败', err);
@@ -573,6 +587,16 @@ export class MailService implements OnModuleInit {
       .set({
         status: 'failed' as EmailLogStatus,
         errorMessage,
+      })
+      .where(eq(emailSendLogs.id, id));
+  }
+
+  async markSkipped(id: string, reason: string): Promise<void> {
+    await this.db
+      .update(emailSendLogs)
+      .set({
+        status: 'skipped' as EmailLogStatus,
+        errorMessage: reason,
       })
       .where(eq(emailSendLogs.id, id));
   }
@@ -950,7 +974,24 @@ export class MailService implements OnModuleInit {
         sql`${patientMaster.inpatientNos} @> ARRAY[${no}]::text[]`,
       ))
       .limit(1);
-    return row?.email || null;
+    if (row?.email) return row.email;
+
+    const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (!UUID_REGEX.test(no)) return null;
+
+    const [inpatientRow] = await this.db
+      .select({ inpatientNo: hisInpatients.inpatientNo })
+      .from(hisInpatients)
+      .where(eq(hisInpatients.id, no))
+      .limit(1);
+    if (!inpatientRow?.inpatientNo) return null;
+
+    const [masterRow] = await this.db
+      .select({ email: patientMaster.email })
+      .from(patientMaster)
+      .where(sql`${patientMaster.inpatientNos} @> ARRAY[${inpatientRow.inpatientNo}]::text[]`)
+      .limit(1);
+    return masterRow?.email || null;
   }
 
   // ======== 自动发送规则 ========
@@ -1127,9 +1168,9 @@ export class MailService implements OnModuleInit {
         templateId: tpl.id,
       });
 
-      // 5. 无邮箱 → 失败日志
+      // 5. 无邮箱 → 跳过日志
       if (!recipientEmail) {
-        await this.markFailed(logId, '患者未设置联系邮箱');
+        await this.markSkipped(logId, '患者无邮箱');
         this.logger.warn(`自动发信跳过（无收件邮箱）: ${docType} / ${patientKey}`);
         return;
       }
