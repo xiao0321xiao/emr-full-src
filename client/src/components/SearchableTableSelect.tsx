@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Input } from '@client/src/components/ui/input';
 import { Button } from '@client/src/components/ui/button';
 import { Search, Plus, X, Check, ChevronDown } from 'lucide-react';
@@ -229,7 +230,7 @@ export function SearchableTableSelect({
         </div>
       </div>
 
-      {open && (
+      {open && createPortal(
         <div
           ref={popoverRef}
           className="fixed bg-white border border-slate-200 rounded-md shadow-lg overflow-hidden"
@@ -339,7 +340,8 @@ export function SearchableTableSelect({
               </Button>
             </div>
           )}
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );
