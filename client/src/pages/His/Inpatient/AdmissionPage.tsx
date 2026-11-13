@@ -1527,6 +1527,7 @@ export default function AdmissionPage() {
       const { exportNodeToDocx } = await import('@client/src/utils/export-html-to-docx');
       await exportNodeToDocx(printEl, {
         fileName: `住院证_${printCertData.patientName || '未命名'}.docx`,
+        margins: { top: 1134, right: 1134, bottom: 1134, left: 1134 },
       });
     } catch (e) {
       logger.error('住院证导出 Word 失败', e);

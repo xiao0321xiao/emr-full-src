@@ -1442,27 +1442,11 @@ const ReportContent: React.FC<ReportContentProps> = ({
     <div id="report-content" style={reportStyles}>
       {/* 打印样式 */}
       <style>{`
+        @page {
+          size: A4 portrait;
+          margin: 0;
+        }
         @media print {
-          @page {
-            size: A4 portrait;
-            margin: 20mm 15mm 18mm 15mm;
-            @top-center {
-              content: "心理测评助手 · 测评报告";
-              font-size: 10pt;
-              color: #666;
-              border-bottom: 1px solid #ccc;
-              padding-bottom: 4mm;
-            }
-            @bottom-center {
-              content: "第 " counter(page) " 页 / 共 " counter(pages) " 页";
-              font-size: 9pt;
-              color: #666;
-            }
-          }
-          @page :first {
-            @top-center { content: ""; }
-            margin-top: 12mm;
-          }
           html, body {
             margin: 0 !important;
             padding: 0 !important;
@@ -1493,9 +1477,9 @@ const ReportContent: React.FC<ReportContentProps> = ({
           #report-content {
             box-shadow: none !important;
             margin: 0 !important;
-            padding: 0 !important;
-            width: 100% !important;
-            max-width: 100% !important;
+            padding: 20mm !important;
+            width: 210mm !important;
+            max-width: 210mm !important;
             min-height: auto !important;
             page-break-after: auto !important;
             page-break-inside: auto !important;
@@ -1503,6 +1487,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
             line-height: 1.6 !important;
             break-after: auto !important;
             break-inside: auto !important;
+            background: #fff !important;
           }
           /* 报告所有祖先容器重置 */
           body:has(#report-content),
@@ -1524,13 +1509,9 @@ const ReportContent: React.FC<ReportContentProps> = ({
              orphans: 1 !important;
              widows: 1 !important;
            }
-           /* 屏幕可见/打印可见工具类 */
-           .screen-only { display: inline !important; }
-           .print-only { display: none !important; }
-           @media print {
-             .screen-only { display: none !important; }
-             .print-only { display: inline-block !important; }
-           }
+           /* 屏幕可见/打印可见工具类（打印态） */
+           .screen-only { display: none !important; }
+           .print-only { display: inline-block !important; }
            /* 白名单：报告头部不跨页 */
            #report-content .report-header {
              page-break-inside: avoid !important;
@@ -1609,6 +1590,8 @@ const ReportContent: React.FC<ReportContentProps> = ({
           #report-content .signature-name {
             display: inline;
           }
+          .print-only { display: none !important; }
+          .screen-only { display: inline !important; }
         }
       `}</style>
 

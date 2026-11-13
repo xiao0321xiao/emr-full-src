@@ -278,6 +278,16 @@ class CreateClinicRecordDto implements CreateClinicRecordRequest {
    ids!: string[];
  }
 
+class MergeDuplicateClinicRecordsDto {
+  @IsString()
+  @IsNotEmpty({ message: 'groupKey 不能为空' })
+  groupKey!: string;
+
+  @IsString()
+  @IsNotEmpty({ message: 'keepId 不能为空' })
+  keepId!: string;
+}
+
  class CreatePatientDto implements CreatePatientRequest {
    @IsString()
    @IsOptional()
@@ -2805,6 +2815,29 @@ export class HisController {
       keyword,
       department,
     );
+  }
+
+  // 查询重复病历分组（静态路由必须在 :id 之前）
+  @NeedLogin()
+  @Get('clinic-records/duplicates')
+  async getDuplicateClinicRecords(
+    @Req() req: Request,
+  ): Promise<import('@shared/api.interface').DuplicateClinicRecordsResponse> {
+    const token = req.headers['x-his-token'] as string || req.headers['authorization']?.replace('Bearer ', '') || '';
+    await this.hisService.getCurrentUser(token);
+    return this.hisService.getDuplicateClinicRecords();
+  }
+
+  // 合并重复病历（静态路由必须在 :id 之前）
+  @NeedLogin()
+  @Post('clinic-records/merge')
+  async mergeDuplicateClinicRecords(
+    @Req() req: Request,
+    @Body() dto: MergeDuplicateClinicRecordsDto,
+  ): Promise<import('@shared/api.interface').MergeDuplicateClinicRecordsResponse> {
+    const token = req.headers['x-his-token'] as string || req.headers['authorization']?.replace('Bearer ', '') || '';
+    await this.hisService.getCurrentUser(token);
+    return this.hisService.mergeDuplicateClinicRecords(dto.groupKey, dto.keepId);
   }
 
   // 获取单条模拟门诊病历详情

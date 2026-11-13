@@ -702,6 +702,43 @@ export interface BatchDeleteClinicRecordsResponse {
   deletedCount: number;
 }
 
+// ========== 重复病历合并相关 ==========
+
+export interface DuplicateClinicRecordItem {
+  id: string;
+  recordNo: string;
+  patientName: string;
+  visitDate: string;
+  department: string;
+  createdAt: string;
+}
+
+export interface DuplicateClinicRecordGroup {
+  groupKey: string;
+  patientName: string;
+  visitDate: string;
+  department: string;
+  count: number;
+  records: DuplicateClinicRecordItem[];
+}
+
+export interface DuplicateClinicRecordsResponse {
+  groups: DuplicateClinicRecordGroup[];
+  totalGroups: number;
+  totalDuplicates: number;
+}
+
+export interface MergeDuplicateClinicRecordsRequest {
+  groupKey: string;
+  keepId: string;
+}
+
+export interface MergeDuplicateClinicRecordsResponse {
+  success: boolean;
+  deletedCount: number;
+  keptId: string;
+}
+
 // ========== 质控相关 ==========
 
 export const QC_STATUS_VALUES = ['pending', 'approved', 'rejected'] as const;

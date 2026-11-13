@@ -18,6 +18,7 @@ import {
    Send,
    Mail,
    Image as ImageIcon,
+   GitMerge,
   } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
@@ -47,7 +48,7 @@ import { Label } from '@client/src/components/ui/label';
 import { Switch } from '@client/src/components/ui/switch';
 import { Card, CardContent } from '@client/src/components/ui/card';
 import { Badge } from '@client/src/components/ui/badge';
-import {
+  import {
     listClinicRecords,
     getClinicRecord,
     updateClinicRecord,
@@ -55,6 +56,8 @@ import {
      batchDeleteClinicRecords,
      listHospitalCertificates,
      getHospitalCertificate,
+     getDuplicateClinicRecords,
+     mergeDuplicateClinicRecords,
   } from '@client/src/api/his/clinic-records';
 import { deleteHospitalCertificate } from '@client/src/api/his';
 import { listPatientEmails, updatePatientEmail } from '@client/src/api/email';
@@ -117,6 +120,7 @@ import type {
     ClinicTreatmentItem,
     ClinicPrescriptionItem,
     ClinicAssessmentResult,
+    DuplicateClinicRecordGroup,
   } from '@shared/api.interface';
 import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
 
@@ -353,6 +357,13 @@ export default function ClinicRecordsPage() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [batchDeleteOpen, setBatchDeleteOpen] = useState(false);
   const [batchDeleting, setBatchDeleting] = useState(false);
+
+  // 合并重复病历弹窗状态
+  const [mergeDialogOpen, setMergeDialogOpen] = useState(false);
+  const [mergeLoading, setMergeLoading] = useState(false);
+  const [mergeSubmitting, setMergeSubmitting] = useState(false);
+  const [duplicateGroups, setDuplicateGroups] = useState<DuplicateClinicRecordGroup[]>([]);
+  const [mergeSelectedKeepIds, setMergeSelectedKeepIds] = useState<Record<string, string>>({});
 
 
   const getCertAdmitStatus = (certId: string): 'admitted' | 'pending' => {
@@ -1017,6 +1028,87 @@ export default function ClinicRecordsPage() {
       toast.error(msg);
     } finally {
       setBatchDeleting(false);
+    }
+  };
+
+  // 打开合并重复弹窗并加载数据
+  const handleOpenMergeDialog = async () => {
+    setMergeDialogOpen(true);
+    setMergeLoading(true);
+    setDuplicateGroups([]);
+    setMergeSelectedKeepIds({});
+    try {
+      const result = await getDuplicateClinicRecords();
+      setDuplicateGroups(result.groups || []);
+      // 默认选中每组第一条（最新的，因为后端按创建时间倒序）
+      const initialSelections: Record<string, string> = {};
+      for (const g of result.groups || []) {
+        if (g.records.length > 0) {
+          initialSelections[g.groupKey] = g.records[0].id;
+        }
+      }
+      setMergeSelectedKeepIds(initialSelections);
+    } catch (error: unknown) {
+      logger.error('加载重复病历分组失败', error);
+      const msg =
+        (error as { response?: { data?: { error?: { message?: string } } } }).response
+          ?.data?.error?.message || '加载失败，请稍后重试';
+      toast.error(msg);
+    } finally {
+      setMergeLoading(false);
+    }
+  };
+
+  // 选择某组要保留的记录
+  const handleSelectKeepRecord = (groupKey: string, recordId: string) => {
+    setMergeSelectedKeepIds((prev) => ({
+      ...prev,
+      [groupKey]: recordId,
+    }));
+  };
+
+  // 确认合并（所有组依次执行）
+  const handleConfirmMerge = async () => {
+    if (duplicateGroups.length === 0) return;
+    setMergeSubmitting(true);
+    let totalDeleted = 0;
+    let successCount = 0;
+    let failCount = 0;
+
+    for (const group of duplicateGroups) {
+      const keepId = mergeSelectedKeepIds[group.groupKey];
+      if (!keepId) continue;
+      try {
+        const result = await mergeDuplicateClinicRecords({
+          groupKey: group.groupKey,
+          keepId,
+        });
+        if (result.success) {
+          totalDeleted += result.deletedCount;
+          successCount += 1;
+        } else {
+          failCount += 1;
+        }
+      } catch (error: unknown) {
+        failCount += 1;
+        logger.error(`合并重复病历失败 groupKey=${group.groupKey}`, error);
+      }
+    }
+
+    setMergeSubmitting(false);
+
+    if (failCount === 0) {
+      toast.success(`合并成功：共 ${successCount} 组，删除 ${totalDeleted} 条重复记录`);
+      setMergeDialogOpen(false);
+      setSelectedIds(new Set());
+      fetchRecords();
+    } else if (successCount > 0) {
+      toast.success(`部分合并成功：${successCount} 组成功，${failCount} 组失败`);
+      // 刷新列表和重复分组
+      fetchRecords();
+      handleOpenMergeDialog();
+    } else {
+      toast.error('合并失败，请稍后重试');
     }
   };
 
@@ -2052,15 +2144,26 @@ export default function ClinicRecordsPage() {
              查看和管理所有模拟门诊系统的病历记录
            </p>
          </div>
-         <Button
-           variant="destructive"
-           onClick={handleBatchDeleteClick}
-           disabled={selectedIds.size === 0 || loading}
-           className="gap-1 w-full md:w-auto"
-         >
-           <Trash2 className="w-4 h-4" />
-           批量删除（{selectedIds.size}条）
-         </Button>
+         <div className="flex flex-wrap gap-2 w-full md:w-auto">
+           <Button
+             variant="outline"
+             onClick={handleOpenMergeDialog}
+             disabled={loading}
+             className="gap-1"
+           >
+             <GitMerge className="w-4 h-4" />
+             合并重复
+           </Button>
+           <Button
+             variant="destructive"
+             onClick={handleBatchDeleteClick}
+             disabled={selectedIds.size === 0 || loading}
+             className="gap-1"
+           >
+             <Trash2 className="w-4 h-4" />
+             批量删除（{selectedIds.size}条）
+           </Button>
+         </div>
        </div>
 
        {/* 筛选栏 */}
@@ -4456,6 +4559,134 @@ export default function ClinicRecordsPage() {
                  <>
                    <Trash2 className="w-4 h-4 mr-1" />
                    确认删除
+                 </>
+               )}
+             </Button>
+           </DialogFooter>
+         </DialogContent>
+       </Dialog>
+
+       {/* 合并重复病历弹窗 */}
+       <Dialog open={mergeDialogOpen} onOpenChange={setMergeDialogOpen}>
+         <DialogContent className="max-w-2xl max-h-[80vh] overflow-hidden flex flex-col">
+           <DialogHeader>
+             <DialogTitle className="flex items-center gap-2">
+               <GitMerge className="w-5 h-5 text-blue-500" />
+               合并重复病历
+             </DialogTitle>
+           </DialogHeader>
+
+           <div className="flex-1 overflow-y-auto -mx-6 px-6">
+             {mergeLoading ? (
+               <div className="flex flex-col items-center justify-center py-12">
+                 <Loader2 className="w-8 h-8 text-blue-500 animate-spin" />
+                 <p className="text-sm text-slate-500 mt-3">正在检测重复病历...</p>
+               </div>
+             ) : duplicateGroups.length === 0 ? (
+               <div className="flex flex-col items-center justify-center py-12">
+                 <CheckSquare className="w-12 h-12 text-green-500" />
+                 <p className="text-sm text-slate-600 mt-3">
+                   未检测到重复病历
+                 </p>
+                 <p className="text-xs text-slate-400 mt-1">
+                   同一患者姓名 + 就诊日期 + 科室的记录仅有一条
+                 </p>
+               </div>
+             ) : (
+               <div className="space-y-4">
+                 <div className="text-sm text-slate-500">
+                   共检测到{' '}
+                   <span className="font-medium text-slate-700">
+                     {duplicateGroups.length}
+                   </span>{' '}
+                   组重复记录，涉及{' '}
+                   <span className="font-medium text-slate-700">
+                     {duplicateGroups.reduce((sum, g) => sum + g.count, 0)}
+                   </span>{' '}
+                   条病历（多余 {duplicateGroups.reduce((sum, g) => sum + g.count - 1, 0)} 条）
+                 </div>
+
+                 {duplicateGroups.map((group) => (
+                   <Card key={group.groupKey} className="border-slate-200">
+                     <CardContent className="p-4">
+                       <div className="flex items-center justify-between mb-3">
+                         <div className="font-medium text-slate-800">
+                           {group.patientName} · {group.visitDate} · {group.department}
+                         </div>
+                         <Badge variant="secondary" className="text-xs">
+                           {group.count} 条重复
+                         </Badge>
+                       </div>
+                       <div className="space-y-2">
+                         {group.records.map((record, idx) => (
+                           <label
+                             key={record.id}
+                             className={`flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${
+                               mergeSelectedKeepIds[group.groupKey] === record.id
+                                 ? 'border-blue-400 bg-blue-50'
+                                 : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50'
+                             }`}
+                           >
+                             <input
+                               type="radio"
+                               name={`keep-${group.groupKey}`}
+                               checked={mergeSelectedKeepIds[group.groupKey] === record.id}
+                               onChange={() => handleSelectKeepRecord(group.groupKey, record.id)}
+                               className="mt-1 w-4 h-4 text-blue-500"
+                             />
+                             <div className="flex-1 min-w-0">
+                               <div className="flex items-center gap-2">
+                                 <span className="text-sm font-medium text-slate-700">
+                                   {record.recordNo || '无病历号'}
+                                 </span>
+                                 {idx === 0 && (
+                                   <Badge variant="secondary" className="text-xs">最新</Badge>
+                                 )}
+                               </div>
+                               <div className="text-xs text-slate-400 mt-0.5">
+                                 创建时间：{record.createdAt ? new Date(record.createdAt).toLocaleString('zh-CN') : '未知'}
+                               </div>
+                               <div className="text-xs text-slate-400 mt-0.5">
+                                 ID：{record.id.slice(0, 8)}...
+                               </div>
+                             </div>
+                             {mergeSelectedKeepIds[group.groupKey] === record.id && (
+                               <span className="text-xs text-blue-600 font-medium shrink-0">
+                                 保留此条
+                               </span>
+                             )}
+                           </label>
+                         ))}
+                       </div>
+                     </CardContent>
+                   </Card>
+                 ))}
+               </div>
+             )}
+           </div>
+
+           <DialogFooter className="pt-4 border-t mt-4">
+             <Button
+               variant="outline"
+               onClick={() => setMergeDialogOpen(false)}
+               disabled={mergeSubmitting}
+             >
+               取消
+             </Button>
+             <Button
+               onClick={handleConfirmMerge}
+               disabled={mergeLoading || mergeSubmitting || duplicateGroups.length === 0}
+               className="gap-1"
+             >
+               {mergeSubmitting ? (
+                 <>
+                   <Loader2 className="w-4 h-4 mr-1 animate-spin" />
+                   合并中...
+                 </>
+               ) : (
+                 <>
+                   <GitMerge className="w-4 h-4" />
+                   确认合并
                  </>
                )}
              </Button>

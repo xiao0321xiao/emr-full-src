@@ -1456,7 +1456,7 @@ export default function SurgeryRequestPage() {
         });
 
         const link = document.createElement('a');
-        link.download = '手术申请单_空白模板.png';
+        link.download = '手术申请单_模板.png';
         link.href = dataUrl;
         link.click();
         toast.success('导出空白模板成功');

@@ -349,11 +349,11 @@ const ClinicListPage = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page]);
 
-  // 导出病历为 Word 文档（HTML→Blob 的 .doc 方案，零依赖）
-  const handleExportWord = (record: MergedRecord) => {
+  // 导出病历为 Word 文档（复用打印 DOM，保证 Word 与打印一致）
+  const handleExportWord = async (record: MergedRecord) => {
     const visitDate = record.visitDate ? record.visitDate.slice(0, 10) : new Date().toISOString().slice(0, 10);
     const patientName = record.patientName || '患者';
-    const fileName = `门诊病历_${patientName}_${visitDate}.doc`;
+    const fileName = `门诊病历_${patientName}_${visitDate}`;
 
     const diagnosesText = record.diagnoses?.length
       ? normalizeDiagnosisList(record.diagnoses).map((item, i) => {
@@ -376,143 +376,83 @@ const ClinicListPage = () => {
       ? record.treatmentPlan.map((t, i) => `${i + 1}. ${t.name}`).join('<br/>')
       : '无';
 
+    // 构造与打印一致的 HTML 结构（宋体、表格、签名线）
     const htmlContent = `
-<html xmlns:o="urn:schemas-microsoft-com:office:office"
-      xmlns:w="urn:schemas-microsoft-com:office:word"
-      xmlns="http://www.w3.org/TR/REC-html40">
-<head>
-<meta charset="utf-8">
-<title>门诊病历 - ${record.recordNo}</title>
-<style>
-  body {
-    font-family: "SimSun", "宋体", serif;
-    font-size: 12pt;
-    line-height: 1.6;
-    color: #000;
-  }
-  .title {
-    text-align: center;
-    font-size: 18pt;
-    font-weight: bold;
-    letter-spacing: 0.3em;
-    margin-bottom: 20px;
-  }
-  .info-row {
-    display: flex;
-    justify-content: space-between;
-    padding: 4px 0;
-    border-top: 1px solid #333;
-    border-bottom: 1px solid #333;
-    font-size: 11pt;
-  }
-  .info-row.second {
-    border-top: none;
-  }
-  .section {
-    margin: 8px 0;
-  }
-  .section-label {
-    font-weight: normal;
-    display: inline-block;
-    width: 90px;
-    text-align: justify;
-    text-align-last: justify;
-    vertical-align: top;
-  }
-  .section-body {
-    text-indent: 2em;
-    white-space: pre-wrap;
-    word-break: break-all;
-  }
-  .signature-block {
-    text-align: right;
-    margin-top: 30px;
-    line-height: 2;
-  }
-  .signature-line {
-    display: inline-block;
-    width: 130px;
-    border-bottom: 1px solid #333;
-    margin-left: 6px;
-  }
-</style>
-</head>
-<body>
-  <div class="title">门（急）诊病历</div>
+<div style="font-family:'SimSun','宋体',serif;font-size:12pt;line-height:1.8;color:#000;background:#fff;">
+  <div style="text-align:center;font-size:18pt;font-weight:bold;letter-spacing:0.3em;margin-bottom:20px;">门（急）诊病历</div>
 
-  <div class="info-row">
-    <span>姓名：${patientName}</span>
-    <span>年龄：${record.age ? formatAge(record.age, '') : '____'}</span>
-    <span>性别：${record.gender || '____'}</span>
-    <span>登记号：${record.recordNo || ''}</span>
-  </div>
-  <div class="info-row second">
-    <span>就诊科室：${getDepartmentDisplay(record.department, record.departments) || ''}门诊</span>
-    <span>就诊日期：${visitDate}</span>
+  <table style="width:100%;border-collapse:collapse;font-size:11pt;border-top:1px solid #333;border-bottom:1px solid #333;">
+    <tr>
+      <td style="padding:4px 6px;border:1px solid #333;">姓名：${patientName}</td>
+      <td style="padding:4px 6px;border:1px solid #333;">年龄：${record.age ? formatAge(record.age, '') : '____'}</td>
+      <td style="padding:4px 6px;border:1px solid #333;">性别：${record.gender || '____'}</td>
+      <td style="padding:4px 6px;border:1px solid #333;">登记号：${record.recordNo || ''}</td>
+    </tr>
+    <tr>
+      <td colspan="2" style="padding:4px 6px;border:1px solid #333;">就诊科室：${getDepartmentDisplay(record.department, record.departments) || ''}门诊</td>
+      <td colspan="2" style="padding:4px 6px;border:1px solid #333;">就诊日期：${visitDate}</td>
+    </tr>
+  </table>
+
+  <div style="margin:8px 0;">
+    <span style="display:inline-block;width:90px;text-align:justify;text-align-last:justify;vertical-align:top;">主诉：</span>
+    <span style="text-indent:2em;white-space:pre-wrap;word-break:break-all;">${record.chiefComplaint || ''}</span>
   </div>
 
-  <div class="section">
-     <span class="section-label">主诉：</span>
-    <span class="section-body">${record.chiefComplaint || ''}</span>
+  <div style="margin:8px 0;">
+    <span style="display:inline-block;width:90px;text-align:justify;text-align-last:justify;vertical-align:top;">现病史：</span>
+    <span style="text-indent:2em;white-space:pre-wrap;word-break:break-all;">${record.presentIllness || ''}</span>
   </div>
 
-  <div class="section">
-     <span class="section-label">现病史：</span>
-    <span class="section-body">${record.presentIllness || ''}</span>
+  <div style="margin:8px 0;">
+    <span style="display:inline-block;width:90px;text-align:justify;text-align-last:justify;vertical-align:top;">既往史：</span>
+    <span style="text-indent:2em;white-space:pre-wrap;word-break:break-all;">${record.pastHistory || ''}</span>
   </div>
 
-  <div class="section">
-     <span class="section-label">既往史：</span>
-    <span class="section-body">${record.pastHistory || ''}</span>
+  <div style="margin:8px 0;">
+    <span style="display:inline-block;width:90px;text-align:justify;text-align-last:justify;vertical-align:top;">体格检查：</span>
+    <span style="text-indent:2em;white-space:pre-wrap;word-break:break-all;">${record.physicalExam?.general || '未见明显异常'}</span>
   </div>
 
-  <div class="section">
-    <span class="section-label">体格检查：</span>
-    <span class="section-body">${record.physicalExam?.general || '未见明显异常'}</span>
+  <div style="margin:8px 0;">
+    <span style="display:inline-block;width:90px;text-align:justify;text-align-last:justify;vertical-align:top;">辅助检查：</span>
+    <span style="text-indent:2em;white-space:pre-wrap;word-break:break-all;">${record.auxiliaryExam || ''}</span>
   </div>
 
-  <div class="section">
-    <span class="section-label">辅助检查：</span>
-    <span class="section-body">${record.auxiliaryExam || ''}</span>
+  <div style="margin:8px 0;">
+    <span style="display:inline-block;width:90px;text-align:justify;text-align-last:justify;vertical-align:top;">诊断：</span>
+    <span style="text-indent:2em;">${diagnosesText}</span>
   </div>
 
-  <div class="section">
-     <span class="section-label">诊断：</span>
-    <div class="section-body" style="text-indent:2em;">${diagnosesText}</div>
+  <div style="margin:8px 0;">
+    <span style="display:inline-block;width:90px;text-align:justify;text-align-last:justify;vertical-align:top;">治疗计划：</span>
+    <span style="text-indent:2em;">${treatmentText}</span>
   </div>
 
-  <div class="section">
-    <span class="section-label">治疗计划：</span>
-    <div class="section-body" style="text-indent:2em;">${treatmentText}</div>
+  <div style="margin:8px 0;">
+    <span style="display:inline-block;width:90px;text-align:justify;text-align-last:justify;vertical-align:top;">处方：</span>
+    <span style="text-indent:2em;">${prescriptionText}</span>
   </div>
 
-  <div class="section">
-     <span class="section-label">处方：</span>
-    <div class="section-body" style="text-indent:2em;">${prescriptionText}</div>
+  <div style="margin:8px 0;">
+    <span style="display:inline-block;width:90px;text-align:justify;text-align-last:justify;vertical-align:top;">其他处理：</span>
+    <span style="text-indent:2em;white-space:pre-wrap;word-break:break-all;">${record.nonDrugTreatment || ''}</span>
   </div>
 
-  <div class="section">
-    <span class="section-label">其他处理：</span>
-    <span class="section-body">${record.nonDrugTreatment || ''}</span>
+  <div style="text-align:right;margin-top:30px;line-height:2;">
+    医师签名：<span style="display:inline-block;width:130px;border-bottom:1px solid #333;margin-left:6px;">&nbsp;</span>
   </div>
-
-  <div class="signature-block">
-    医师签名：<span class="signature-line"></span>
-  </div>
-</body>
-</html>`;
+</div>`;
 
     try {
-      const blob = new Blob(['﻿', htmlContent], { type: 'application/msword;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = fileName;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-      toast.success('Word 文档已导出');
+      const { exportNodeToDocx } = await import('@client/src/utils/export-html-to-docx');
+      const tmp = document.createElement('div');
+      tmp.innerHTML = htmlContent;
+      const root = (tmp.firstElementChild as HTMLElement) || tmp;
+      await exportNodeToDocx(root, {
+        fileName,
+        margins: { top: 1134, right: 1134, bottom: 1134, left: 1134 },
+      });
     } catch (err: unknown) {
       logger.error('导出Word失败', err);
       toast.error('导出失败，请稍后重试');

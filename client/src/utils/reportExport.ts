@@ -459,465 +459,155 @@ function getMaxCanvasHeight(): number {
 }
 
 /**
- * 导出 Word 文档（动态加载 docx + file-saver）
+ * 导出 Word 文档（复用打印 HTML，保证 Word 与打印一致）
+ * 使用 exportNodeToDocx 将打印 DOM 转为 Word，
+ * 表头、表格线、签名区、20mm 页边距均与打印预览一致。
  */
 export async function exportWord(
   scale: ScaleConfig,
   record: GetAssessmentResponse,
   doctorName = '',
+  printHtml = '',
 ): Promise<void> {
+  const { exportNodeToDocx } = await import('./export-html-to-docx');
+
+  // 构造导出根节点：用临时容器承载打印 HTML
+  const container = document.createElement('div');
+  container.innerHTML = printHtml || buildReportPrintHtml(scale, record, doctorName);
+
+  // 优先取 .rpt-page 或 body 的第一元素；无则用 container 本身
+  const root = container.querySelector('.rpt-page') as HTMLElement
+    || container.querySelector('body > *') as HTMLElement
+    || container;
+
+  // 20mm 页边距（与打印 @page margin 一致）
+  const margins20Mm = { top: 1134, right: 1134, bottom: 1134, left: 1134 };
+
+  await exportNodeToDocx(root, {
+    fileName: getFileName(scale, record, 'docx'),
+    margins: margins20Mm,
+  });
+}
+
+/**
+ * 从 scale + record 动态构建报告打印 HTML（与 ReportPage 的 buildPrintHtml 结构对齐）
+ * 当调用方未传入 printHtml 时作为兜底。
+ */
+function buildReportPrintHtml(
+  scale: ScaleConfig,
+  record: GetAssessmentResponse,
+  doctorName: string,
+): string {
   const factorScores = recalcFactorScores(scale, record);
-  const docx = await loadDocx();
-  const fileSaver = await loadFileSaver();
-
-  const {
-    Document,
-    Packer,
-    Paragraph,
-    TextRun,
-    Table,
-    TableRow,
-    TableCell,
-    WidthType,
-    AlignmentType,
-    BorderStyle,
-    HeadingLevel,
-    VerticalAlign,
-  } = docx;
-
+  const factorEntries = scale.factors ? Object.entries(scale.factors) : [];
   const isScl90 = scale.specialReport === 'scl90';
-  const children: any[] = [];
+  const userName = record.isAnonymous ? '匿名' : record.userName;
+  const testDate = formatDate(record.createdAt);
+  const totalScore = record.totalScore ?? 0;
+  const resultLevel = record.resultLevel || '-';
+  const resultDiagnosis = record.resultDiagnosis || '';
+  const resultSuggestion = record.resultSuggestion || '';
+  const levelColor = resultLevel.includes('重度') || resultLevel.includes('阳性') || resultLevel.includes('严重')
+    ? '#c53030'
+    : resultLevel.includes('轻度') || resultLevel.includes('中度') || resultLevel.includes('临界')
+    ? '#dd6b20'
+    : '#38a169';
 
-  // 标题
-  children.push(
-    new Paragraph({
-      alignment: AlignmentType.CENTER,
-      spacing: { after: 100 },
-      children: [
-        new TextRun({
-          text: scale.name,
-          bold: true,
-          size: 36,
-          font: '宋体',
-        }),
-      ],
-    })
-  );
-  children.push(
-    new Paragraph({
-      alignment: AlignmentType.CENTER,
-      spacing: { after: 400 },
-      border: {
-        bottom: { color: '1a4d8c', space: 10, style: BorderStyle.SINGLE, size: 12 },
-      },
-      children: [
-        new TextRun({
-          text: '测 评 报 告',
-          bold: true,
-          size: 28,
-          color: '1a4d8c',
-          font: '宋体',
-        }),
-      ],
-    })
-  );
+  const sigName = doctorName || '乐可';
 
-  // 基本信息
-  children.push(
-    new Paragraph({
-      spacing: { after: 200 },
-      children: [
-        new TextRun({ text: '姓名：', bold: true, size: 24, font: '宋体' }),
-        new TextRun({
-          text: record.isAnonymous ? '匿名' : record.userName,
-          size: 24,
-          font: '宋体',
-        }),
-        new TextRun({ text: '    性别：', bold: true, size: 24, font: '宋体' }),
-        new TextRun({ text: record.gender || '-', size: 24, font: '宋体' }),
-        new TextRun({ text: '    年龄：', bold: true, size: 24, font: '宋体' }),
-        new TextRun({ text: formatAge(record.age, '-'), size: 24, font: '宋体' }),
-      ],
-    })
-  );
-  children.push(
-    new Paragraph({
-      spacing: { after: 400 },
-      children: [
-        new TextRun({ text: '测评日期：', bold: true, size: 24, font: '宋体' }),
-        new TextRun({ text: formatDate(record.createdAt), size: 24, font: '宋体' }),
-      ],
-    })
-  );
-
-  // 诊断提示
-  children.push(
-    new Paragraph({
-      heading: HeadingLevel.HEADING_2,
-      spacing: { before: 200, after: 200 },
-      children: [
-        new TextRun({ text: '诊断结果', bold: true, size: 28, font: '宋体', color: '1a4d8c' }),
-      ],
-    })
-  );
-  children.push(
-    new Paragraph({
-      spacing: { after: 100 },
-      children: [
-        new TextRun({ text: '总分：', bold: true, size: 24, font: '宋体' }),
-        new TextRun({ text: String(record.totalScore), bold: true, size: 28, font: '宋体' }),
-      ],
-    })
-  );
-  children.push(
-    new Paragraph({
-      spacing: { after: 100 },
-      children: [
-        new TextRun({ text: '结果等级：', bold: true, size: 24, font: '宋体' }),
-        new TextRun({
-          text: record.resultLevel,
-          bold: true,
-          size: 26,
-          font: '宋体',
-          color: 'c53030',
-        }),
-      ],
-    })
-  );
-  children.push(
-    new Paragraph({
-      spacing: { after: 400 },
-      children: [
-        new TextRun({ text: '诊断说明：', size: 24, font: '宋体' }),
-        new TextRun({ text: record.resultDiagnosis, size: 24, font: '宋体' }),
-      ],
-    })
-  );
-
-  // 维度分析
-  children.push(
-    new Paragraph({
-      heading: HeadingLevel.HEADING_2,
-      spacing: { before: 200, after: 200 },
-      children: [
-        new TextRun({ text: '维度分析', bold: true, size: 28, font: '宋体', color: '1a4d8c' }),
-      ],
-    })
-  );
-
-  if (isScl90 && scale.factors) {
-    const factorEntries = Object.entries(scale.factors);
-    const headerRow = new TableRow({
-      tableHeader: true,
-      children: [
-        makeWordCell(TableCell, Paragraph, TextRun, AlignmentType, BorderStyle, VerticalAlign, '因子名称', true),
-        makeWordCell(TableCell, Paragraph, TextRun, AlignmentType, BorderStyle, VerticalAlign, '因子分', true),
-        makeWordCell(TableCell, Paragraph, TextRun, AlignmentType, BorderStyle, VerticalAlign, '均分', true),
-        makeWordCell(TableCell, Paragraph, TextRun, AlignmentType, BorderStyle, VerticalAlign, '参考常模', true),
-        makeWordCell(TableCell, Paragraph, TextRun, AlignmentType, BorderStyle, VerticalAlign, '结果解释', true),
-      ],
-    });
-    const bodyRows = factorEntries.map(([name, factor]: [string, ScaleFactor]) => {
-      const rawScore = factorScores[name] ?? 0;
-      const count = factor.count || 1;
-      const avgScore = rawScore / count;
-      const isPositive = avgScore >= 2;
-      return new TableRow({
-        children: [
-          makeWordCell(TableCell, Paragraph, TextRun, AlignmentType, BorderStyle, VerticalAlign, name),
-          makeWordCell(TableCell, Paragraph, TextRun, AlignmentType, BorderStyle, VerticalAlign, rawScore.toFixed(1)),
-          makeWordCell(TableCell, Paragraph, TextRun, AlignmentType, BorderStyle, VerticalAlign, avgScore.toFixed(2)),
-          makeWordCell(TableCell, Paragraph, TextRun, AlignmentType, BorderStyle, VerticalAlign, factor.normText || (factor.norm ?? '').toString()),
-          makeWordCell(TableCell, Paragraph, TextRun, AlignmentType, BorderStyle, VerticalAlign,
-            isPositive ? '筛查阳性' : '正常范围',
-            false,
-            isPositive ? 'c53030' : '2f855a'
-          ),
-        ],
-      });
-    });
-    const table = new Table({
-      width: { size: 100, type: WidthType.PERCENTAGE },
-      rows: [headerRow, ...bodyRows],
-    });
-    children.push(table);
-
-    // SCL-90 统计指标
-    const answers = record.answers;
-    let positiveItems = 0;
-    let positiveSymptomSum = 0;
-    for (const score of answers) {
-      if (score >= 1) {
-        positiveItems += 1;
-        positiveSymptomSum += score;
-      }
-    }
-    const totalAvg = answers.length > 0 ? record.totalScore / answers.length : 0;
-    const positiveAvg = positiveItems > 0 ? positiveSymptomSum / positiveItems : 0;
-
-    children.push(
-      new Paragraph({
-        spacing: { before: 200, after: 100 },
-        children: [
-          new TextRun({ text: `总分：${record.totalScore}    `, size: 24, font: '宋体' }),
-          new TextRun({ text: `总均分：${totalAvg.toFixed(2)}    `, size: 24, font: '宋体' }),
-          new TextRun({ text: `阳性项目数：${positiveItems}    `, size: 24, font: '宋体' }),
-          new TextRun({ text: `阳性症状均分：${positiveAvg.toFixed(2)}`, size: 24, font: '宋体' }),
-        ],
-      })
-    );
-    children.push(
-      new Paragraph({
-        spacing: { after: 400 },
-        children: [
-          new TextRun({
-            text: '注：因子分 ≥ 2 分提示可能存在该因子相关症状，筛查阳性。',
-            size: 20,
-            color: '718096',
-            font: '宋体',
-          }),
-        ],
-      })
-    );
-  } else if (scale.factors && Object.keys(scale.factors).length > 0) {
-    const factorEntries = Object.entries(scale.factors);
-    const hasAvg = factorEntries.some(([, f]) => f.count);
-    const hasNorm = factorEntries.some(([, f]) => f.normText);
-
-    const headerCells: any[] = [
-      makeWordCell(TableCell, Paragraph, TextRun, AlignmentType, BorderStyle, VerticalAlign, '因子名称', true),
-      makeWordCell(TableCell, Paragraph, TextRun, AlignmentType, BorderStyle, VerticalAlign, '原始分', true),
-    ];
-    if (hasAvg) headerCells.push(makeWordCell(TableCell, Paragraph, TextRun, AlignmentType, BorderStyle, VerticalAlign, '均分', true));
-    if (hasNorm) headerCells.push(makeWordCell(TableCell, Paragraph, TextRun, AlignmentType, BorderStyle, VerticalAlign, '参考常模', true));
-    headerCells.push(makeWordCell(TableCell, Paragraph, TextRun, AlignmentType, BorderStyle, VerticalAlign, '结果解释', true));
-
-    const headerRow = new TableRow({ tableHeader: true, children: headerCells });
-
-    const bodyRows = factorEntries.map(([name, factor]: [string, ScaleFactor]) => {
-      const rawScore = factorScores[name] ?? 0;
-      const avgScore = factor.count ? rawScore / factor.count : null;
-      let interpretation = '正常范围';
-      let color = '2f855a';
-      if (factor.norm !== undefined) {
-        const val = avgScore ?? rawScore;
-        if (val > factor.norm * 1.5) {
-          interpretation = '显著高于常模';
-          color = 'c53030';
-        } else if (val > factor.norm) {
-          interpretation = '高于常模';
-          color = 'dd6b20';
-        } else {
-          interpretation = '正常范围';
-          color = '2f855a';
+  // 因子表格行
+  const factorRows = factorEntries.length > 0
+    ? factorEntries.map(([name, factor]: [string, ScaleFactor]) => {
+        const raw = factorScores[name] ?? 0;
+        const count = factor.count || 1;
+        const avg = count > 0 ? raw / count : raw;
+        const norm = factor.normText || (factor.norm !== undefined ? String(factor.norm) : '-');
+        let level = '正常范围';
+        let lvlColor = '#38a169';
+        if (factor.norm !== undefined) {
+          const val = avg;
+          if (val > factor.norm * 1.5) { level = '显著高于常模'; lvlColor = '#c53030'; }
+          else if (val > factor.norm) { level = '高于常模'; lvlColor = '#dd6b20'; }
         }
-      }
-      const cells: any[] = [
-        makeWordCell(TableCell, Paragraph, TextRun, AlignmentType, BorderStyle, VerticalAlign, name),
-        makeWordCell(TableCell, Paragraph, TextRun, AlignmentType, BorderStyle, VerticalAlign, String(rawScore)),
-      ];
-      if (hasAvg) {
-        cells.push(makeWordCell(TableCell, Paragraph, TextRun, AlignmentType, BorderStyle, VerticalAlign,
-          avgScore !== null ? avgScore.toFixed(2) : '-'
-        ));
-      }
-      if (hasNorm) {
-        cells.push(makeWordCell(TableCell, Paragraph, TextRun, AlignmentType, BorderStyle, VerticalAlign,
-          factor.normText || '-'
-        ));
-      }
-      cells.push(makeWordCell(TableCell, Paragraph, TextRun, AlignmentType, BorderStyle, VerticalAlign,
-        factor.norm !== undefined ? interpretation : (factor.desc || '-'),
-        false,
-        color
-      ));
-      return new TableRow({ children: cells });
-    });
+        const scoreDisplay = isScl90
+          ? `${Math.round(raw * count)} <span style="color:#888;font-size:12px;">/ ${avg.toFixed(2)}</span>`
+          : Number.isInteger(raw) ? String(raw) : avg.toFixed(2);
+        return `<tr>
+          <td style="border:1px solid #a0aec0;padding:6px 10px;text-align:center;">${name}</td>
+          <td style="border:1px solid #a0aec0;padding:6px 10px;text-align:center;">${scoreDisplay}</td>
+          <td style="border:1px solid #a0aec0;padding:6px 10px;text-align:center;color:${lvlColor};">${level}</td>
+          <td style="border:1px solid #a0aec0;padding:6px 10px;text-align:left;font-size:12px;color:#555;">${factor.desc || '-'}</td>
+        </tr>`;
+      }).join('')
+    : '';
 
-    const table = new Table({
-      width: { size: 100, type: WidthType.PERCENTAGE },
-      rows: [headerRow, ...bodyRows],
-    });
-    children.push(table);
-    children.push(new Paragraph({ spacing: { after: 400 }, children: [] }));
-  }
+  return `
+<div class="rpt-page" style="font-family:'SimSun','宋体',serif;font-size:14px;line-height:1.7;color:#1a202c;background:#fff;">
+  <div style="display:flex;align-items:flex-end;justify-content:space-between;padding-bottom:12px;margin-bottom:24px;border-bottom:2px solid #2b6cb0;">
+    <div style="font-size:22px;font-weight:700;color:#2b6cb0;letter-spacing:1px;">心理测评报告</div>
+    <div style="text-align:right;font-size:13px;color:#4a5568;line-height:1.8;">
+      <div>报告编号：${generateReportNo()}</div>
+      <div>测评日期：${testDate}</div>
+    </div>
+  </div>
 
-  // 专业建议
-  children.push(
-    new Paragraph({
-      heading: HeadingLevel.HEADING_2,
-      spacing: { before: 200, after: 200 },
-      children: [
-        new TextRun({ text: '专业建议', bold: true, size: 28, font: '宋体', color: '1a4d8c' }),
-      ],
-    })
-  );
-  children.push(
-    new Paragraph({
-      spacing: { after: 400, line: 360 },
-      children: [new TextRun({ text: record.resultSuggestion, size: 24, font: '宋体' })],
-    })
-  );
+  <div style="text-align:center;font-size:24px;font-weight:700;margin:10px 0 24px;letter-spacing:4px;">${scale.name}</div>
 
-  // 可靠性评估
-  if (record.reliability) {
-    const rel = record.reliability;
-    const relText = rel.level === 'high' ? '高' : rel.level === 'medium' ? '中' : '低';
-    const avgTimeSec = (rel.avgTimePerQuestion / 1000).toFixed(1);
-    children.push(
-      new Paragraph({
-        heading: HeadingLevel.HEADING_2,
-        spacing: { before: 200, after: 200 },
-        children: [
-          new TextRun({
-            text: '作答可靠性评估',
-            bold: true,
-            size: 28,
-            font: '宋体',
-            color: '1a4d8c',
-          }),
-        ],
-      })
-    );
-    children.push(
-      new Paragraph({
-        spacing: { after: 100 },
-        children: [
-          new TextRun({ text: '可靠性等级：', bold: true, size: 24, font: '宋体' }),
-          new TextRun({ text: relText, bold: true, size: 24, font: '宋体', color: '2f855a' }),
-          new TextRun({ text: '    平均答题时间：', bold: true, size: 24, font: '宋体' }),
-          new TextRun({ text: `${avgTimeSec} 秒/题`, size: 24, font: '宋体' }),
-        ],
-      })
-    );
-    children.push(
-      new Paragraph({
-        spacing: { after: 400, line: 360 },
-        children: [new TextRun({ text: rel.details, size: 24, font: '宋体' })],
-      })
-    );
-  }
+  <div style="display:grid;grid-template-columns:1fr 1fr 1fr;border:1px solid #cbd5e0;border-bottom:none;font-size:13px;">
+    <div style="display:flex;border-bottom:1px solid #cbd5e0;"><div style="width:80px;padding:6px 10px;background:#f7fafc;font-weight:600;text-align:center;border-right:1px solid #cbd5e0;">姓名</div><div style="flex:1;padding:6px 10px;text-align:center;border-right:1px solid #cbd5e0;">${userName}</div></div>
+    <div style="display:flex;border-bottom:1px solid #cbd5e0;"><div style="width:80px;padding:6px 10px;background:#f7fafc;font-weight:600;text-align:center;border-right:1px solid #cbd5e0;">性别</div><div style="flex:1;padding:6px 10px;text-align:center;border-right:1px solid #cbd5e0;">${record.gender || '-'}</div></div>
+    <div style="display:flex;border-bottom:1px solid #cbd5e0;"><div style="width:80px;padding:6px 10px;background:#f7fafc;font-weight:600;text-align:center;">年龄</div><div style="flex:1;padding:6px 10px;text-align:center;">${formatAge(record.age, '-')}</div></div>
+  </div>
 
-  // 签名
-  children.push(
-    new Paragraph({
-      spacing: { before: 600, after: 100 },
-      alignment: AlignmentType.RIGHT,
-      border: { top: { color: 'cccccc', space: 10, style: BorderStyle.SINGLE, size: 6 } },
-      children: [
-        new TextRun({ text: `心理咨询师：${doctorName || '乐可'}`, size: 24, font: '宋体' }),
-      ],
-    })
-  );
-  children.push(
-    new Paragraph({
-      alignment: AlignmentType.RIGHT,
-      children: [
-        new TextRun({ text: `评定者：${doctorName || '乐可'}`, size: 24, font: '宋体' }),
-      ],
-    })
-  );
+  <div style="margin-bottom:20px;margin-top:20px;">
+    <div style="font-size:15px;font-weight:700;color:#2b6cb0;margin-bottom:8px;padding-left:8px;border-left:4px solid #2b6cb0;">诊断结果</div>
+    <div style="padding:10px 14px;background:#f7fafc;border:1px solid #e2e8f0;border-radius:4px;font-size:14px;line-height:1.8;">
+      <div><span style="font-weight:600;">总分：</span><span style="font-weight:700;font-size:18px;">${totalScore}</span></div>
+      <div><span style="font-weight:600;">结果等级：</span><span style="font-weight:700;color:${levelColor};">${resultLevel}</span></div>
+      <div><span style="font-weight:600;">诊断说明：</span>${resultDiagnosis}</div>
+    </div>
+  </div>
 
-  // 备注
-  if (scale.remark) {
-    children.push(
-      new Paragraph({
-        spacing: { before: 200, after: 100 },
-        alignment: AlignmentType.CENTER,
-        children: [
-          new TextRun({
-            text: scale.remark,
-            size: 20,
-            color: '718096',
-            font: '宋体',
-          }),
-        ],
-      })
-    );
-  }
+  ${factorEntries.length > 0 ? `
+  <div style="margin-bottom:20px;">
+    <div style="font-size:15px;font-weight:700;color:#2b6cb0;margin-bottom:8px;padding-left:8px;border-left:4px solid #2b6cb0;">维度分析</div>
+    <table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px;">
+      <thead>
+        <tr>
+          <th style="border:1px solid #a0aec0;padding:6px 10px;background:#edf2f7;font-weight:600;text-align:center;">因子名称</th>
+          <th style="border:1px solid #a0aec0;padding:6px 10px;background:#edf2f7;font-weight:600;text-align:center;">得分</th>
+          <th style="border:1px solid #a0aec0;padding:6px 10px;background:#edf2f7;font-weight:600;text-align:center;">结果</th>
+          <th style="border:1px solid #a0aec0;padding:6px 10px;background:#edf2f7;font-weight:600;text-align:center;">说明</th>
+        </tr>
+      </thead>
+      <tbody>${factorRows}</tbody>
+    </table>
+  </div>` : ''}
 
-  const doc = new Document({
-    sections: [
-      {
-        properties: {},
-        children,
-      },
-    ],
-  });
+  <div style="margin-bottom:20px;">
+    <div style="font-size:15px;font-weight:700;color:#2b6cb0;margin-bottom:8px;padding-left:8px;border-left:4px solid #2b6cb0;">专业建议</div>
+    <div style="padding:12px 16px;background:#f0fff4;border:1px solid #c6f6d5;border-radius:4px;font-size:14px;line-height:1.8;text-indent:2em;color:#22543d;">${resultSuggestion}</div>
+  </div>
 
-  const blob = await Packer.toBlob(doc);
-  fileSaver.saveAs(blob, getFileName(scale, record, 'docx'));
+  ${record.reliability ? `
+  <div style="margin-bottom:20px;">
+    <div style="font-size:15px;font-weight:700;color:#2b6cb0;margin-bottom:8px;padding-left:8px;border-left:4px solid #2b6cb0;">作答可靠性评估</div>
+    <div style="font-size:14px;line-height:1.8;">
+      <div>可靠性等级：<span style="font-weight:700;color:#38a169;">${record.reliability.level === 'high' ? '高' : record.reliability.level === 'medium' ? '中' : '低'}</span></div>
+      <div>平均答题时间：${((record.reliability.avgTimePerQuestion || 0) / 1000).toFixed(1)} 秒/题</div>
+      <div style="margin-top:4px;">${record.reliability.details || ''}</div>
+    </div>
+  </div>` : ''}
+
+  <div style="margin-top:48px;text-align:right;font-size:14px;line-height:2.4;">
+    <div>心理咨询师：<span style="display:inline-block;min-width:140px;border-bottom:1px solid #4a5568;padding-bottom:2px;margin-left:6px;">${sigName}</span></div>
+    <div>评定者：<span style="display:inline-block;min-width:140px;border-bottom:1px solid #4a5568;padding-bottom:2px;margin-left:6px;">${sigName}</span></div>
+    <div style="margin-top:8px;color:#4a5568;">日期：${testDate}</div>
+  </div>
+
+  ${scale.remark ? `
+  <div style="margin-top:24px;padding-top:12px;border-top:1px dashed #cbd5e0;font-size:12px;color:#a0aec0;text-align:center;line-height:1.6;">${scale.remark}</div>` : ''}
+</div>`;
 }
 
-function makeWordCell(
-  TableCell: any,
-  Paragraph: any,
-  TextRun: any,
-  AlignmentType: any,
-  BorderStyle: any,
-  VerticalAlign: any,
-  text: string,
-  isHeader = false,
-  color = '1a202c'
-): any {
-  return new TableCell({
-    verticalAlign: VerticalAlign.CENTER,
-    children: [
-      new Paragraph({
-        alignment: AlignmentType.CENTER,
-        children: [
-          new TextRun({
-            text,
-            bold: isHeader,
-            color: isHeader ? 'ffffff' : color,
-            size: isHeader ? 22 : 22,
-            font: '宋体',
-          }),
-        ],
-      }),
-    ],
-    shading: isHeader ? { fill: '1a4d8c' } : undefined,
-    borders: {
-      top: { style: BorderStyle.SINGLE, size: 4, color: 'cccccc' },
-      bottom: { style: BorderStyle.SINGLE, size: 4, color: 'cccccc' },
-      left: { style: BorderStyle.SINGLE, size: 4, color: 'cccccc' },
-      right: { style: BorderStyle.SINGLE, size: 4, color: 'cccccc' },
-    },
-  });
-}
 
-let docxCache: any = null;
-
-async function loadDocx(): Promise<any> {
-  if (docxCache) return docxCache;
-  try {
-    const mod = await import(/* @vite-ignore */ 'docx');
-    docxCache = mod;
-    return docxCache;
-  } catch {
-    throw new Error('docx 库未安装，无法导出 Word');
-  }
-}
-
-let fileSaverCache: any = null;
-
-async function loadFileSaver(): Promise<any> {
-  if (fileSaverCache) return fileSaverCache;
-  try {
-    const mod = await import(/* @vite-ignore */ 'file-saver');
-    fileSaverCache = mod;
-    return fileSaverCache;
-  } catch {
-    // CDN fallback
-    return new Promise((resolve, reject) => {
-      const script = document.createElement('script');
-      script.src = 'https://cdn.jsdelivr.net/npm/file-saver@2.0.5/dist/FileSaver.min.js';
-      script.onload = () => {
-        fileSaverCache = { saveAs: (window as any).saveAs };
-        resolve(fileSaverCache);
-      };
-      script.onerror = () => reject(new Error('file-saver 加载失败'));
-      document.head.appendChild(script);
-    });
-  }
-}
