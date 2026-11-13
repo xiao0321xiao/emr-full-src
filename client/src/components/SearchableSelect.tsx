@@ -399,7 +399,7 @@ export function SearchableSelect<T extends object>({
          <div
              ref={listRef}
             className="overflow-y-auto overflow-x-hidden flex-1 min-h-0 px-2 py-1 bg-white overscroll-contain"
-             style={{ WebkitOverflowScrolling: 'touch' }}
+             style={{ maxHeight: '320px', WebkitOverflowScrolling: 'touch' }}
              >
           {filteredItems.length === 0 && !showCreateOption ? (
             loading ? (

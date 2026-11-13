@@ -155,28 +155,6 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
     }
   }, [open]);
 
-  useEffect(() => {
-    if (!open) return;
-    const handleWheel = (e: WheelEvent) => {
-      const el = listRef.current;
-      if (!el) return;
-      if (!el.contains(e.target as Node)) return;
-      const { scrollTop, scrollHeight, clientHeight } = el;
-      const goingDown = e.deltaY > 0;
-      const goingUp = e.deltaY < 0;
-      const atBottom = scrollTop + clientHeight >= scrollHeight - 1;
-      const atTop = scrollTop <= 0;
-      if ((goingDown && atBottom) || (goingUp && atTop)) {
-        e.stopPropagation();
-        e.preventDefault();
-      }
-    };
-    document.addEventListener('wheel', handleWheel, { passive: false, capture: true });
-    return () => {
-      document.removeEventListener('wheel', handleWheel, { capture: true });
-    };
-  }, [open]);
-
   const handleScroll = useCallback(() => {
     if (!listRef.current) return;
     const { scrollTop, scrollHeight, clientHeight } = listRef.current;
@@ -448,6 +426,7 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
         <div
           ref={listRef}
           className="overflow-y-auto overflow-x-hidden space-y-0.5 flex-1 min-h-0 px-3"
+          style={{ maxHeight: '320px', overscrollBehavior: 'contain' }}
           onScroll={handleScroll}
         >
           {filteredList.length === 0 ? (
