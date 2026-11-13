@@ -133,6 +133,13 @@ export function PatientSelect(props: PatientSelectProps) {
       hasSearchedRef.current = false;
       return;
     }
+    if (kw.length < 2) {
+      setSearchResults([]);
+      setLoading(false);
+      setHasSearched(true);
+      hasSearchedRef.current = true;
+      return;
+    }
     setLoading(true);
     debounceRef.current = setTimeout(async () => {
       const results: Patient[] = [];
@@ -229,10 +236,13 @@ export function PatientSelect(props: PatientSelectProps) {
     }
   };
 
+  const kw = keyword.trim();
   const emptyText = useStaticItems
     ? '无匹配患者'
     : !hasSearched && searchResults.length === 0
-    ? '输入姓名或住院号搜索'
+    ? '请输入关键词搜索'
+    : kw.length > 0 && kw.length < 2
+    ? '请输入至少 2 个字符'
     : loading
     ? '搜索中...'
     : !loading && hasSearched && searchResults.length === 0
