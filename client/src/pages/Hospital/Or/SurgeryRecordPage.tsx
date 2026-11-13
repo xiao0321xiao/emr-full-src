@@ -54,7 +54,7 @@ import type { SurgeryEntry } from '@client/src/data/surgery-loader';
 import { searchIcd, searchIcdGrouped, type IcdEntry, type GroupedIcdEntry } from '@client/src/data/icd-search';
 import { User } from 'lucide-react';
 import SignatureSelect from '@client/src/components/SignatureSelect';
-import { HospitalPrintHeader, buildHospitalHeaderHtml } from '@client/src/components/print/HospitalPrintHeader';
+import { DocumentPrintHeader, buildDocumentHeaderHtml, DOCUMENT_HEADER_CSS } from '@client/src/components/print/DocumentPrintHeader';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { INITIAL_ROOMS } from './constants';
 import { openPrintWindow } from '@client/src/utils/print-window';
@@ -531,9 +531,10 @@ export default function SurgeryRecordPage() {
   .signature-name { display: inline-block; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #000; padding-left: 4px; line-height: 1.3; flex-shrink: 0; white-space: nowrap; }
   .signature-date-wrap { margin-top: 6px; }
   .signature-date-text { display: inline-block; white-space: nowrap; font-size: 10px; letter-spacing: 0; color: #000; padding: 0 4px; width: auto; min-height: 20px; line-height: 1.4; }
+  ${DOCUMENT_HEADER_CSS}
 </style></head><body>
   <div class="print-page" data-no-export-padding>
-  ${buildHospitalHeaderHtml({
+  ${buildDocumentHeaderHtml({
     emblemUrl: new URL(nailongEmblem, window.location.href).href,
     title: '手术记录',
     titleEn: 'SURGICAL RECORD',
@@ -943,7 +944,7 @@ export default function SurgeryRecordPage() {
 
     return (
       <div style={pageStyle}>
-        <HospitalPrintHeader
+        <DocumentPrintHeader
           title="手术记录"
           titleEn="SURGICAL RECORD"
         />
@@ -1535,7 +1536,7 @@ export default function SurgeryRecordPage() {
                     lineHeight: 1.6,
                   }}
                 >
-                  <HospitalPrintHeader
+                  <DocumentPrintHeader
                     title="手术记录"
                     titleEn="SURGICAL RECORD"
                   />

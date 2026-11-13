@@ -1,5 +1,5 @@
 import { getSignatureByName } from '@client/src/utils/signature-utils';
-import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentHeader';
+import { DocumentPrintHeader } from '@client/src/components/print/DocumentPrintHeader';
 
 import { SignatureBlockV2 } from '@client/src/components/print/SignatureRow';
 
@@ -80,16 +80,8 @@ export const SurgeryRecordPrint: React.FC<SurgeryRecordPrintProps> = ({
 
   return (
     <div style={pageStyle}>
-      <PrintDocumentHeader
+      <DocumentPrintHeader
         title="手术记录"
-        cnFontSize={22}
-        cnLetterSpacing="0px"
-        enFontSize={11}
-        enLetterSpacing="0px"
-        titleFontSize={20}
-        titleLetterSpacing="0.15em"
-        showDivider={true}
-        nameBlockWidthRatio={0.8}
         className="no-break-inside"
       />
 
