@@ -5,6 +5,7 @@ import type {
   CreateAssessmentRequest,
   CreateAssessmentResponse,
   GetAssessmentResponse,
+  GetAssessmentCodeResponse,
   ClinicAssessmentResult,
   SearchAssessmentsResponse,
 } from '@shared/api.interface';
@@ -46,6 +47,13 @@ export class AssessmentController {
     @Param('clinicRecordId') clinicRecordId: string,
   ): Promise<ClinicAssessmentResult[]> {
     return this.assessmentService.findByClinicRecordId(clinicRecordId);
+  }
+
+  @Get('codes/:code')
+  async getCode(
+    @Param('code') code: string,
+  ): Promise<GetAssessmentCodeResponse> {
+    return this.assessmentService.getAssessmentCode(code);
   }
 
   @Get(':id')

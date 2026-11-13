@@ -4,7 +4,7 @@ import {
   useMemo,
 } from 'react';
 import { useParams, useNavigate, Link, useLocation } from 'react-router-dom';
-import { ArrowLeft, Printer, Download, AlertCircle, LogIn, Edit3, Stamp, Search, UserPen } from 'lucide-react';
+import { ArrowLeft, Printer, Download, AlertCircle, AlertTriangle, LogIn, Edit3, Stamp, Search, UserPen, FileText } from 'lucide-react';
 
 import { getRecordById, saveRecord, deleteRecord, type ClinicRecord, type TreatmentPlanItem, migrateSpecialtyExamsToAuxiliary } from '@client/src/data/clinic';
 import type { ClinicAssessmentResult } from '@shared/api.interface';
@@ -50,6 +50,8 @@ const ClinicRecordPage = () => {
   const [sigSelectorOpen, setSigSelectorOpen] = useState(false);
   const [sigSearchQuery, setSigSearchQuery] = useState('');
   const [assessmentResults, setAssessmentResults] = useState<ClinicAssessmentResult[]>([]);
+  const [assessmentsLoading, setAssessmentsLoading] = useState(false);
+  const [assessmentsError, setAssessmentsError] = useState<string | null>(null);
   const [signatureDataUrls, setSignatureDataUrls] = useState<Record<string, string>>({});
 
   const { doctors: doctorList } = useDoctors();
@@ -161,13 +163,21 @@ const ClinicRecordPage = () => {
     // 非 uuid 格式的 id（本地临时 id）不打后端
     if (!UUID_REGEX.test(record.id)) return;
     let cancelled = false;
+    setAssessmentsLoading(true);
+    setAssessmentsError(null);
     (async () => {
       try {
         const results = await getAssessmentsByClinicRecordId(record.id);
         if (cancelled) return;
         setAssessmentResults(results || []);
       } catch (err: unknown) {
+        if (cancelled) return;
         logger.warn('获取病历测评结果失败', err);
+        const axiosErr = err as { response?: { data?: { error?: { message?: string } } } };
+        setAssessmentsError(axiosErr.response?.data?.error?.message || '加载测评结果失败');
+        setAssessmentResults([]);
+      } finally {
+        if (!cancelled) setAssessmentsLoading(false);
       }
     })();
     return () => {
@@ -685,6 +695,77 @@ const ClinicRecordPage = () => {
           </div>
         </div>
       </div>
+
+      {/* 测评结果入口 */}
+      <section id="assessments" className="max-w-[960px] mx-auto px-4 md:px-6 pt-6 print:hidden">
+        <div className="bg-white rounded-lg border border-[#bee3f8] shadow-sm">
+          <div className="px-5 py-3 border-b border-[#bee3f8] bg-[#f0f7ff] flex items-center justify-between">
+            <h2 className="text-base font-bold text-[#1a202c] flex items-center gap-2">
+              <span className="inline-block w-1 h-4 bg-[#3182ce] rounded-sm" />
+              测评报告 ({assessmentResults.length})
+            </h2>
+          </div>
+          <div className="p-4">
+            {assessmentsLoading ? (
+              <div className="space-y-2">
+                {[0, 1].map((i) => (
+                  <div key={i} className="flex items-center justify-between p-3 bg-[#f7fafc] rounded-md">
+                    <div className="flex-1 space-y-2">
+                      <div className="h-4 w-1/3 bg-[#e2e8f0] rounded animate-pulse" />
+                      <div className="h-3 w-1/2 bg-[#e2e8f0] rounded animate-pulse" />
+                    </div>
+                    <div className="h-4 w-16 bg-[#e2e8f0] rounded animate-pulse ml-3" />
+                  </div>
+                ))}
+              </div>
+            ) : assessmentsError ? (
+              <div className="text-center py-6 text-[#c53030] text-sm">
+                <AlertTriangle className="w-8 h-8 mx-auto mb-2 text-[#dd6b20]" />
+                <p>{assessmentsError}</p>
+              </div>
+            ) : assessmentResults.length === 0 ? (
+              <div className="text-center py-8 text-[#a0aec0] text-sm">
+                <FileText className="w-10 h-10 mx-auto mb-2 text-[#cbd5e0]" />
+                <p>暂无测评记录</p>
+                <p className="text-xs mt-1">患者扫码完成测评后，报告将显示在此处</p>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {assessmentResults.map((result) => (
+                <div
+                  key={result.id}
+                  className="flex items-center justify-between p-3 bg-[#f7fafc] rounded-md hover:bg-[#ebf8ff] transition-colors"
+                >
+                  <div className="flex-1 min-w-0">
+                    <div className="text-sm font-medium text-[#1a202c] truncate">
+                      {result.scaleName}
+                    </div>
+                    <div className="text-xs text-[#718096] mt-0.5 flex items-center gap-3">
+                      <span>总分：{result.totalScore}</span>
+                      <span style={{ color: result.resultLevel?.includes('重度') || result.resultLevel?.includes('明显') ? '#c53030' : result.resultLevel?.includes('中度') ? '#dd6b20' : '#38a169' }}>
+                        {result.resultLevel || '-'}
+                      </span>
+                      <span>
+                        {result.createdAt ? new Date(result.createdAt).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : ''}
+                      </span>
+                    </div>
+                  </div>
+                  <Link
+                    to={`/report/${result.id}`}
+                    className="flex items-center gap-1 text-[13px] text-[#3182ce] hover:text-[#2c5282] font-medium flex-shrink-0 ml-3"
+                  >
+                    查看报告
+                    <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                    </svg>
+                  </Link>
+                </div>
+              ))}
+             </div>
+            )}
+          </div>
+        </div>
+      </section>
 
       {/* A4 病历单 - iframe 渲染 buildPrintHtml，与后台查看弹窗同源 */}
         <main className="py-6 md:py-8 px-4 print:hidden">

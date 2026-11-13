@@ -1,4 +1,4 @@
-import { useRef, useState, useEffect, useLayoutEffect, useMemo } from 'react';
+import { useRef, useState, useLayoutEffect, useMemo } from 'react';
 import { Image } from '@client/src/components/ui/image';
 import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
@@ -59,7 +59,7 @@ export function PrintDocumentHeader({
   enLetterSpacing = '0px',
   showDivider = true,
   dividerWidth = '2px',
-  titleLetterSpacing = '0.15em',
+  titleLetterSpacing = '0em',
   rightContent,
   subtitleContent,
   cnFontFamily = DEFAULT_CN_FONT,
@@ -86,7 +86,7 @@ export function PrintDocumentHeader({
   const enRef = useRef<HTMLDivElement>(null);
 
   const [scaledCnFontSize, setScaledCnFontSize] = useState<number>(cnFontSize);
-  const [adjustedEnLetterSpacing, setAdjustedEnLetterSpacing] = useState<string>(enLetterSpacing);
+  const [scaledEnFontSize, setScaledEnFontSize] = useState<number>(enFontSize);
 
   useLayoutEffect(() => {
     const measure = () => {
@@ -115,8 +115,8 @@ export function PrintDocumentHeader({
       const originalCnWidth = cnEl.style.width;
       const originalEnWidth = enEl.style.width;
 
-      cnEl.style.letterSpacing = '2px';
-      enEl.style.letterSpacing = '0px';
+      cnEl.style.letterSpacing = cnLetterSpacing;
+      enEl.style.letterSpacing = enLetterSpacing;
       cnEl.style.fontSize = `${cnFontSize}px`;
       enEl.style.fontSize = `${enFontSize}px`;
       cnEl.style.display = 'inline-block';
@@ -128,18 +128,18 @@ export function PrintDocumentHeader({
         const cnWidth0 = cnEl.offsetWidth;
         const enWidth0 = enEl.offsetWidth;
 
-        const scale = cnWidth0 > 0 ? nameBlockTarget / cnWidth0 : 1;
-        const newCnFontSize = Math.max(14, Math.min(60, cnFontSize * scale));
+        // 中文名按目标宽度缩放字号
+        const cnScale = cnWidth0 > 0 ? nameBlockTarget / cnWidth0 : 1;
+        const newCnFontSize = Math.max(14, Math.min(60, cnFontSize * cnScale));
         const roundedCnFontSize = Math.round(newCnFontSize * 10) / 10;
 
-        const enCharCount = resolvedHospitalEn.length;
-        const enGaps = Math.max(1, enCharCount - 1);
-        const enScaledWidth = enWidth0 * (newCnFontSize / cnFontSize);
-        const enLs = (nameBlockTarget - enScaledWidth) / enGaps;
-        const finalEnLs = Math.max(-1, Math.min(20, enLs));
+        // 英文名同样按目标宽度缩放字号（纯字号控制，不用 letter-spacing 拉宽）
+        const enScale = enWidth0 > 0 ? nameBlockTarget / enWidth0 : 1;
+        const newEnFontSize = Math.max(9, Math.min(40, enFontSize * enScale));
+        const roundedEnFontSize = Math.round(newEnFontSize * 10) / 10;
 
         setScaledCnFontSize(roundedCnFontSize);
-        setAdjustedEnLetterSpacing(`${finalEnLs.toFixed(1)}px`);
+        setScaledEnFontSize(roundedEnFontSize);
 
         cnEl.style.letterSpacing = originalCnLs || '';
         enEl.style.letterSpacing = originalEnLs || '';
@@ -171,33 +171,13 @@ export function PrintDocumentHeader({
     };
   }, [
     hospitalName, resolvedHospitalEn, cnFontSize, enFontSize,
-    cnFontFamily, enFontFamily, targetWidthMode, hospitalBlockWidth,
-    showEmblem, emblemSize,
+    cnFontFamily, enFontFamily, cnLetterSpacing, enLetterSpacing,
+    targetWidthMode, hospitalBlockWidth, showEmblem, emblemSize,
   ]);
 
-  useEffect(() => {
-    const cnEl = cnRef.current;
-    const enEl = enRef.current;
-    if (!cnEl || !enEl) return;
 
-    const cnWidth = cnEl.offsetWidth;
-    const enWidth = enEl.offsetWidth;
-    const diff = cnWidth - enWidth;
-    if (Math.abs(diff) < 1) return;
-
-    const enCharCount = resolvedHospitalEn.length;
-    const enGaps = Math.max(1, enCharCount - 1);
-    const currentLs = parseFloat(adjustedEnLetterSpacing) || 0;
-    const adjustment = diff / enGaps;
-    const newLs = Math.max(-1, Math.min(20, currentLs + adjustment));
-
-    if (Math.abs(newLs - currentLs) > 0.1) {
-      setAdjustedEnLetterSpacing(`${newLs.toFixed(1)}px`);
-    }
-  }, [scaledCnFontSize, adjustedEnLetterSpacing, resolvedHospitalEn]);
 
   const cnHeight = Math.round(scaledCnFontSize * 1.25);
-  const scaledEnFontSize = enFontSize * (scaledCnFontSize / cnFontSize);
   const enHeight = Math.round(scaledEnFontSize * 1.4);
 
   const cnFontStyle: React.CSSProperties = {
@@ -205,7 +185,7 @@ export function PrintDocumentHeader({
     fontSize: scaledCnFontSize,
     fontWeight: 'bold',
     color: '#000',
-    letterSpacing: '2px',
+    letterSpacing: cnLetterSpacing,
     lineHeight: 1.25,
     textAlign: 'center',
     display: 'block',
@@ -220,7 +200,7 @@ export function PrintDocumentHeader({
     fontWeight: 500,
     color: '#000',
     fontStyle: 'italic',
-    letterSpacing: adjustedEnLetterSpacing,
+    letterSpacing: enLetterSpacing,
     wordSpacing: 'normal',
     lineHeight: 1.25,
     marginTop: cnEnGap,

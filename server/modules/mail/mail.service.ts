@@ -525,6 +525,7 @@ export class MailService implements OnModuleInit {
         to,
         subject,
         html: templateHtml,
+        textEncoding: 'base64',
         attachments: attachments?.length ? attachments : undefined,
       });
       this.logger.log(`模板邮件已发送: ${to} (${subject})`);

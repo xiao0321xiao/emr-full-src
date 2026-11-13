@@ -128,6 +128,7 @@ export async function listBeds(params: {
   ward?: string;
   status?: string;
   keyword?: string;
+  _t?: number;
 }): Promise<HisBedListResponse> {
   const res = await axiosForBackend.get('/api/his/beds', { params });
   return res.data;

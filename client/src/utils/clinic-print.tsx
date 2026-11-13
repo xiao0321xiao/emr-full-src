@@ -23,6 +23,12 @@ import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import { getDrugDisplayName } from './drug-name-map';
 import { formatAge } from './format-age';
 import { extractScaleKeysFromText, convertScaleDetailsToChinese, getAssessmentScaleDisplayName, decodeAuxExamScalesFromText, stripSelfClinicianSuffix, cleanPendingMarkers, normalizeAuxExamText } from '@client/src/data/clinic';
+import {
+  walkAndInlineStyles,
+  preloadImagesToDataUrl,
+  resetScroll,
+  waitForLayoutStable,
+} from './export-a4-image';
 
 const formatVisitDate = (dateStr: string): string => {
   const now = new Date();
@@ -218,41 +224,41 @@ export function buildPrintHtml(
   const visitDateStr = formatVisitDate(record.visitDate);
 
   // 初步印象 HTML
-  const preliminaryDiagnosesHtml =
-    record.preliminaryImpressions && record.preliminaryImpressions.length > 0
-      ? `<div class="section">
-           <div class="section-label">初步印象：</div>
-           <div class="section-body indent-list">
-              ${record.preliminaryImpressions
-                .map((item: ClinicPreliminaryImpressionItem) => {
-                  const itemExt = item as ClinicPreliminaryImpressionItem & { diseaseName?: string; suspected?: boolean; displayName?: string };
-                  const name = itemExt.diseaseName ||
-                    getDiseaseName({
-                      diseaseKey: item.diseaseKey,
-                      displayName: itemExt.displayName,
-                    });
-                  return `<div>${name}${itemExt.suspected ? '？' : ''}</div>`;
-                })
-               .join('')}
-           </div>
-         </div>`
-      : '';
+  const preliminaryList = (record.preliminaryImpressions ?? [])
+    .map((item: ClinicPreliminaryImpressionItem) => {
+      const itemExt = item as ClinicPreliminaryImpressionItem & { diseaseName?: string; suspected?: boolean; displayName?: string };
+      const name = itemExt.diseaseName ||
+        getDiseaseName({
+          diseaseKey: item.diseaseKey,
+          displayName: itemExt.displayName,
+        });
+      return `<div>${name}${itemExt.suspected ? '？' : ''}</div>`;
+    })
+    .join('');
+  const preliminaryDiagnosesHtml = `
+    <div class="section">
+      <div class="section-label">初步印象：</div>
+      <div class="section-body indent-list">
+        ${preliminaryList || '<div class="empty-placeholder">未填写</div>'}
+      </div>
+    </div>`;
 
   // 诊断列表 HTML
   const normalizedDiagnoses = normalizeDiagnosisList(record.diagnoses || []);
-  const diagnosesHtml =
-    normalizedDiagnoses.length > 0
-      ? `<div class="section">
-           <div class="section-label">诊  断：</div>
-           <div class="section-body indent-list number-list">
-              ${normalizedDiagnoses
-                .map((item, idx: number) => {
-                  return `<div><span class="diag-num">${idx + 1}.</span><span class="diag-name">${item.name}${item.isSuspected ? '？' : ''}</span></div>`;
-                })
-                .join('')}
-           </div>
-         </div>`
-      : '';
+  const diagnosisList = normalizedDiagnoses.length > 0
+    ? normalizedDiagnoses
+      .map((item, idx: number) => {
+        return `<div><span class="diag-num">${idx + 1}.</span><span class="diag-name">${item.name}${item.isSuspected ? '？' : ''}</span></div>`;
+      })
+      .join('')
+    : '<div class="empty-placeholder">未填写</div>';
+  const diagnosesHtml = `
+    <div class="section">
+      <div class="section-label">诊  断：</div>
+      <div class="section-body indent-list number-list">
+        ${diagnosisList}
+      </div>
+    </div>`;
 
   // 诊疗意见 HTML：按治疗计划分类展示
   const treatmentItems: string[] = [];
@@ -457,24 +463,6 @@ export function buildPrintHtml(
   const allAuxExamLines = [...auxExamLines, ...extraPsychLines];
   const auxExamPrintText = allAuxExamLines.join('\n');
 
-  // 辅助检查-专科检查
-  const auxSpecialtyExamItems = (record as { auxiliaryExamSpecialtyExams?: ClinicSpecialtyExamItem[] }).auxiliaryExamSpecialtyExams ?? [];
-  const auxSpecialtyExamHtml = auxSpecialtyExamItems.length > 0
-    ? `<div class="neuro-section">专科检查：</div>
-      <div class="neuro-list">${
-        auxSpecialtyExamItems
-          .filter((e) => e.name)
-          .map((item) => {
-            const subFields: string[] = [];
-            if (item.examSite) subFields.push(`部位：${item.examSite}`);
-            if (item.examPurpose) subFields.push(`目的：${item.examPurpose}`);
-            if (item.clinicalDiagnosis) subFields.push(`诊断：${item.clinicalDiagnosis}`);
-            const subInfo = subFields.length > 0 ? `（${subFields.join('；')}）` : '';
-            return `<div class="neuro-item"><div>${item.name}：${item.result || '待查'}${subInfo}</div></div>`;
-          })
-          .join('')
-      }</div>`
-    : '';
   const allScaleKeys = Array.from(new Set([...auxExamScaleKeys, ...psychScaleKeys]));
   const allScalesCompleted =
     allScaleKeys.length > 0 &&
@@ -933,6 +921,10 @@ export function buildPrintHtml(
       break-inside: avoid;
       page-break-inside: avoid;
     }
+    .empty-placeholder {
+      color: #bbb;
+      font-style: normal;
+    }
     .number-list {
       padding-left: 0;
     }
@@ -1184,18 +1176,12 @@ export function buildPrintHtml(
   ${textSection('个　人　史：', record.personalHistory, true)}
   ${textSection('家　族　史：', record.familyHistory, true)}
   ${physicalExamHtml}
-   ${(() => {
-     const hasAuxText = !!auxExamPrintText;
-     const hasAuxSpecialty = auxSpecialtyExamItems.length > 0;
-     if (!hasAuxText && !hasAuxSpecialty) return '';
-     return `<div class="section">
-       <div class="section-label">辅 助 检 查：</div>
-       <div class="section-body indent-text">
-         ${hasAuxText ? `<div class="whitespace-pre-wrap">${auxExamPrintText}</div>` : ''}
-         ${hasAuxSpecialty ? auxSpecialtyExamHtml : ''}
-       </div>
-     </div>`;
-   })()}
+   ${auxExamPrintText ? `<div class="section">
+     <div class="section-label">辅 助 检 查：</div>
+     <div class="section-body indent-text">
+       <div class="whitespace-pre-wrap">${auxExamPrintText}</div>
+     </div>
+   </div>` : ''}
    ${auxExamQrHtml ? `<div class="section"><div class="section-body indent-list"><div class="qr-line-break">${auxExamQrHtml}</div></div></div>` : ''}
   ${preliminaryDiagnosesHtml}
   ${diagnosesHtml}
@@ -1296,49 +1282,72 @@ export async function exportClinicRecordImage(
   const bodyMatch = fullHtml.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
   const bodyHtml = bodyMatch ? bodyMatch[1] : '';
 
-  const container = document.createElement('div');
-  container.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;padding:0;box-sizing:border-box;background:#fff;z-index:-1;';
+  const stage = document.createElement('div');
+  stage.style.cssText = [
+    'position:fixed',
+    'left:0',
+    'top:0',
+    'margin:0',
+    'padding:0',
+    'transform:none',
+    'width:794px',
+    'height:auto',
+    'min-height:1123px',
+    'box-sizing:border-box',
+    'background:#fff',
+    'z-index:-1',
+    'pointer-events:none',
+    'overflow:visible',
+  ].join(';') + ';';
 
   if (styleContent) {
     const styleEl = document.createElement('style');
     styleEl.textContent = styleContent;
-    container.appendChild(styleEl);
+    stage.appendChild(styleEl);
   }
 
   const contentWrap = document.createElement('div');
   contentWrap.innerHTML = bodyHtml;
-  container.appendChild(contentWrap);
+  stage.appendChild(contentWrap);
 
-  document.body.appendChild(container);
+  const printPaper = contentWrap.querySelector('.print-paper') as HTMLElement | null;
+  if (printPaper) {
+    printPaper.style.width = 'auto';
+    printPaper.style.margin = '0';
+    printPaper.style.padding = '0';
+    printPaper.style.minHeight = 'auto';
+  }
+
+  document.body.appendChild(stage);
 
   try {
-    const imgs = container.querySelectorAll('img');
-    await Promise.all(
-      Array.from(imgs).map(
-        (img: HTMLImageElement) =>
-          new Promise<void>((resolve) => {
-            if (img.complete && img.naturalWidth > 0) {
-              resolve();
-              return;
-            }
-            img.onload = () => resolve();
-            img.onerror = () => resolve();
-          }),
-      ),
-    );
-
     if (document.fonts && document.fonts.ready) {
       try { await document.fonts.ready; } catch (_e) { /* noop */ }
     }
 
-    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-    await new Promise<void>((resolve) => setTimeout(resolve, 300));
+    walkAndInlineStyles(contentWrap);
+
+    try {
+      await preloadImagesToDataUrl(contentWrap);
+    } catch (_e) { /* noop */ }
+
+    resetScroll();
+    await waitForLayoutStable();
+
+    const stageWidth = stage.offsetWidth;
+    const stageHeight = stage.offsetHeight;
 
     const { toPng } = await import('html-to-image');
-    const dataUrl = await toPng(container, {
+    const dataUrl = await toPng(stage, {
       pixelRatio: 3,
       backgroundColor: '#ffffff',
-      cacheBust: true,
+      cacheBust: false,
+      width: stageWidth,
+      height: stageHeight,
+      canvasWidth: stageWidth * 3,
+      canvasHeight: stageHeight * 3,
+      imagePlaceholder: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
+      onImageErrorHandler: () => {},
     });
 
     const fileName = options?.fileName || '门诊病历记录';
@@ -1347,7 +1356,7 @@ export async function exportClinicRecordImage(
     link.href = dataUrl;
     link.click();
   } finally {
-    if (container.parentNode) container.parentNode.removeChild(container);
+    if (stage.parentNode) stage.parentNode.removeChild(stage);
   }
 }
 

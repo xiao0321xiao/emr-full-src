@@ -95,24 +95,6 @@ export function BaseComboboxList<T>({
 
   const scrollAreaRef = useRef<HTMLDivElement>(null);
 
-  // 滚轮边界检测：只有滚到顶/底且继续同向时才拦截，防止滚动穿透
-  const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
-    // 找到实际滚动的 viewport 元素（Radix ScrollArea 的滚动容器）
-    const el = scrollAreaRef.current?.querySelector(
-      '[data-radix-scroll-area-viewport]',
-    ) as HTMLElement | null;
-    if (!el) return;
-    const { scrollTop, scrollHeight, clientHeight } = el;
-    const goingDown = e.deltaY > 0;
-    const goingUp = e.deltaY < 0;
-    const atBottom = scrollTop + clientHeight >= scrollHeight - 1;
-    const atTop = scrollTop <= 0;
-    if ((goingDown && atBottom) || (goingUp && atTop)) {
-      e.preventDefault();
-      e.stopPropagation();
-    }
-  };
-
   const content = (() => {
     if (shouldShowPlaceHolder) {
       return (
@@ -184,8 +166,7 @@ export function BaseComboboxList<T>({
       <div className="relative">
         <ScrollArea
           ref={scrollAreaRef}
-          className={`max-h-[300px] [&>[data-radix-scroll-area-viewport]>div]:block! ${size === 'xs' ? 'min-h-[54px]' : 'min-h-[58px]'}`}
-          onWheel={handleWheel}
+          className={`max-h-[300px] [&>[data-radix-scroll-area-viewport]>div]:block! overscroll-contain ${size === 'xs' ? 'min-h-[54px]' : 'min-h-[58px]'}`}
         >
           <CommandGroup className="w-full">{content}</CommandGroup>
         </ScrollArea>

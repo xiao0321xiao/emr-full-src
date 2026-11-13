@@ -1,4 +1,3 @@
-import { useState, useEffect, useRef } from 'react';
 import { Image } from '@client/src/components/ui/image';
 import { formatAge } from '@shared/utils/age';
 import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentHeader';
@@ -13,6 +12,8 @@ const DEFAULT_HOSPITAL_EN = "NAILONGGUO FIRST PEOPLE'S HOSPITAL";
 export function formatDateTime(dateStr: string | undefined | null): string {
   return formatCnDateTime(dateStr);
 }
+
+export const formatIsoDateTime = formatDateTime;
 
 export function formatDate(dateStr: string | undefined | null): string {
   return formatCnDate(dateStr);
@@ -69,12 +70,12 @@ export function EmrDocumentHeader({
         hospitalName={hName}
         hospitalEn={hEn}
         title={title}
-        cnFontSize={24}
-        enFontSize={13}
-        cnLetterSpacing="3px"
-        enLetterSpacing="0.5px"
+        cnFontSize={26}
+        enFontSize={15}
+        cnLetterSpacing="0px"
+        enLetterSpacing="0px"
         titleFontSize={24}
-        titleLetterSpacing="0.15em"
+        titleLetterSpacing="0.1em"
         nameBlockWidthRatio={0.8}
         showDivider={true}
         dividerWidth="1.5px"
@@ -184,12 +185,12 @@ interface EmrSignatureBlockProps {
   onRevoke?: () => void;
 }
 
-export function formatIsoDateTime(dateStr: string | undefined | null): string {
+export function formatIsoDate(dateStr: string | undefined | null): string {
   if (!dateStr) return '';
   const d = new Date(dateStr);
   if (isNaN(d.getTime())) return dateStr;
   const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
 export function EmrSignatureBlock({
@@ -204,55 +205,42 @@ export function EmrSignatureBlock({
   onSelectDoctor,
   onRevoke,
 }: EmrSignatureBlockProps) {
-  const dateTimeStr = dateValue ? formatIsoDateTime(dateValue) : getNowDateTimeString();
+  const dateStr = dateValue ? formatIsoDate(dateValue) : getTodayDateString();
   const dash = '—';
-  const [dateFontSize, setDateFontSize] = useState(14);
-  const dateSpanRef = useRef<HTMLSpanElement>(null);
 
-  useEffect(() => {
-    const el = dateSpanRef.current;
-    if (!el) return;
-    const parent = el.parentElement;
-    if (!parent) return;
-    let size = 14;
-    const check = () => {
-      if (el.scrollWidth <= parent.clientWidth - 8 || size <= 9) return;
-      size -= 0.5;
-      el.style.fontSize = `${size}px`;
-      requestAnimationFrame(check);
-    };
-    requestAnimationFrame(check);
-    setDateFontSize(size);
-  }, [dateTimeStr]);
-
-  const labelWidth = '80px';
-  const labelGap = '8px';
-  const valueWidth = '210px';
-  const blockWidth = '298px';
+  const labelWidth = 80;
+  const labelGap = 8;
+  const valueWidth = 210;
+  const blockWidth = labelWidth + labelGap + valueWidth;
 
   const labelStyle: React.CSSProperties = {
     width: labelWidth,
-    flex: 'none',
+    minWidth: labelWidth,
+    flexShrink: 0,
     whiteSpace: 'nowrap',
     textAlign: 'right',
     color: '#000',
     fontSize: 14,
-    lineHeight: '22px',
+    lineHeight: '28px',
+    fontFamily: 'SimSun, 宋体, serif',
   };
 
   const valueStyle: React.CSSProperties = {
     width: valueWidth,
-    flex: 'none',
+    minWidth: valueWidth,
+    maxWidth: valueWidth,
+    flexShrink: 0,
     borderBottom: '1px solid #000',
-    padding: '0 4px 2px 4px',
+    paddingBottom: '2px',
     textAlign: 'left',
-    lineHeight: '22px',
-    minHeight: '24px',
+    lineHeight: '28px',
+    height: '28px',
     whiteSpace: 'nowrap',
     overflow: 'hidden',
     display: 'flex',
     alignItems: 'flex-end',
     color: '#000',
+    boxSizing: 'border-box',
   };
 
   const rowStyle: React.CSSProperties = {
@@ -260,11 +248,12 @@ export function EmrSignatureBlock({
     alignItems: 'flex-end',
     gap: labelGap,
     color: '#000',
+    marginBottom: '4px',
   };
 
   return (
     <div style={{ marginTop: '18px' }}>
-      <div className="relative" style={{ width: blockWidth, marginLeft: 'auto', marginRight: 0, paddingBottom: '30mm' }}>
+      <div className="relative" style={{ width: blockWidth, marginLeft: 'auto', marginRight: 0 }}>
         <div
           style={{
             display: 'flex',
@@ -287,8 +276,8 @@ export function EmrSignatureBlock({
                       whiteSpace: 'nowrap',
                       color: '#000',
                       fontWeight: 400,
-                      fontSize: 14,
-                      lineHeight: '22px',
+                  fontSize: 14,
+                      lineHeight: '28px',
                     }}
                   >
                     {signingDoctor}
@@ -332,16 +321,16 @@ export function EmrSignatureBlock({
             </span>
             <div style={valueStyle}>
               <span
-                ref={dateSpanRef}
                 style={{
                   whiteSpace: 'nowrap',
                   color: '#000',
                   fontWeight: 'normal',
-                  fontSize: dateFontSize,
-                  lineHeight: '22px',
+                  fontSize: 14,
+                  lineHeight: '28px',
+                  fontFamily: 'SimSun, 宋体, serif',
                 }}
               >
-                {dateTimeStr}
+                {dateStr}
               </span>
             </div>
           </div>

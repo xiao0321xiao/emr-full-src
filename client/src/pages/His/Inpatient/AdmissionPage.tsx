@@ -562,7 +562,7 @@ export default function AdmissionPage() {
     const load = async () => {
       try {
         // 拉取全量床位（含空闲/已占用/已预约/清洁中/维修），前端按状态展示徽标并禁用不可选床位
-        const res = await api.his.listBeds({ deptId: selectedDeptId, pageSize: 500 });
+        const res = await api.his.listBeds({ deptId: selectedDeptId, pageSize: 500, _t: Date.now() });
         let bedList: HisBed[] = [...res.items];
         // 按所选病区过滤床位
         if (selectedWard) {

@@ -43,6 +43,8 @@ import { Checkbox } from '@client/src/components/ui/checkbox';
 import { sendSurgeryRecordEmail } from '@client/src/api/email';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
+import { AnesthesiologistSelect } from '@client/src/components/selectors/AnesthesiologistSelect';
+import { NurseSelect } from '@client/src/components/selectors/NurseSelect';
 import { DepartmentSelect } from '@client/src/components/selectors/DepartmentSelect';
 import { ANESTHESIA_TYPES } from '@client/src/data/surgery-library';
 import { exportToCsv } from '@client/src/utils/csv-export';
@@ -99,7 +101,10 @@ interface SurgeryRecord {
   postDiagnosis: DiagnosisItem[];
   surgeonSign: string;
   anesthetistSign: string;
+  scrubNurse: string;
   scrubNurseSign: string;
+  circulatingNurse: string;
+  circulatingNurseSign: string;
 }
 
 const MOCK_RECORDS: SurgeryRecord[] = [];
@@ -110,6 +115,8 @@ interface FormData {
   surgeries: string[];
   surgeon: string;
   anesthetist: string;
+  scrubNurse: string;
+  circulatingNurse: string;
   room: string;
   date: string;
   duration: string;
@@ -121,6 +128,7 @@ interface FormData {
   surgeonSign: string;
   anesthetistSign: string;
   scrubNurseSign: string;
+  circulatingNurseSign: string;
 }
 
 const emptyForm: FormData = {
@@ -129,6 +137,8 @@ const emptyForm: FormData = {
   surgeries: [],
   surgeon: '',
   anesthetist: '',
+  scrubNurse: '',
+  circulatingNurse: '',
   room: 'OR-01',
   date: new Date().toISOString().split('T')[0],
   duration: '',
@@ -140,6 +150,7 @@ const emptyForm: FormData = {
   surgeonSign: '',
   anesthetistSign: '',
   scrubNurseSign: '',
+  circulatingNurseSign: '',
 };
 
 // 完整115间手术室
@@ -356,7 +367,7 @@ export default function SurgeryRecordPage() {
 
   // ===== 查看态签名选择 =====
   const handleViewSignSelect = (
-    field: 'surgeonSign' | 'anesthetistSign' | 'scrubNurseSign',
+    field: 'surgeonSign' | 'anesthetistSign' | 'scrubNurseSign' | 'circulatingNurseSign',
     name: string,
   ) => {
     if (!viewItem) return;
@@ -378,7 +389,7 @@ export default function SurgeryRecordPage() {
   };
 
   const handleViewSignRevoke = (
-    field: 'surgeonSign' | 'anesthetistSign' | 'scrubNurseSign',
+    field: 'surgeonSign' | 'anesthetistSign' | 'scrubNurseSign' | 'circulatingNurseSign',
   ) => {
     if (!viewItem) return;
     const updated: SurgeryRecord = { ...viewItem, [field]: '' };
@@ -437,7 +448,10 @@ export default function SurgeryRecordPage() {
       postDiagnosis: r.postDiagnosis ? [...r.postDiagnosis] : [],
       surgeonSign: r.surgeonSign || '',
       anesthetistSign: r.anesthetistSign || '',
+      scrubNurse: r.scrubNurse || '',
       scrubNurseSign: r.scrubNurseSign || '',
+      circulatingNurse: r.circulatingNurse || '',
+      circulatingNurseSign: r.circulatingNurseSign || '',
     });
     setShowEditDialog(true);
   };
@@ -459,8 +473,7 @@ export default function SurgeryRecordPage() {
     toast.success('手术记录已保存并标记为完成');
   };
 
-  // buildPrintHtml 已废弃，打印改用查看弹窗 DOM 克隆（同手术申请单做法）
-  // 保留函数定义以避免其他潜在引用，不再被调用
+  // 构建独立 HTML 字符串用于打印（含完整内联样式，避免 DOM 克隆样式丢失导致空白）
   const buildPrintHtml = (r: SurgeryRecord): string => {
     const statusText = r.status === 'completed' ? '已完成' : r.status === 'ongoing' ? '进行中' : r.status === 'scheduled' ? '已排程' : '草稿';
     const deptDisplay = r.depts && r.depts.length > 0 ? r.depts.join('、') : '—';
@@ -472,7 +485,12 @@ export default function SurgeryRecordPage() {
       : '无';
     const surgeonSigSrc = r.surgeonSign ? getSignatureByName(r.surgeonSign, 'doctor') : '';
     const anesthetistSigSrc = r.anesthetistSign ? getSignatureByName(r.anesthetistSign, 'doctor') : '';
-    const nurseSigSrc = r.scrubNurseSign ? getSignatureByName(r.scrubNurseSign, 'nurse') : '';
+    const scrubNurseSigSrc = r.scrubNurseSign || r.scrubNurse
+      ? getSignatureByName(r.scrubNurseSign || r.scrubNurse, 'nurse')
+      : '';
+    const circulatingNurseSigSrc = r.circulatingNurseSign || r.circulatingNurse
+      ? getSignatureByName(r.circulatingNurseSign || r.circulatingNurse, 'nurse')
+      : '';
 
     const surgeriesText = r.surgeries.length > 0
       ? r.surgeries.map((s, i) =>
@@ -485,11 +503,15 @@ export default function SurgeryRecordPage() {
 <html><head><meta charset="utf-8">
 <title>手术记录 - ${r.patient}</title>
 <style>
-  @page { size: A4; margin: 15mm 18mm; }
+  @page { size: A4; margin: 0; }
   body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; visibility: visible !important; display: block !important; margin: 0; padding: 0; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
-  .print-page { position: relative; width: 210mm; padding: 15mm 18mm 12mm 18mm; box-sizing: border-box; background: #fff; }
+  .print-page { position: relative; width: 100%; padding: 15mm 18mm; box-sizing: border-box; background: #fff; }
+  @media print {
+    .print-page { padding: 15mm 18mm !important; }
+    .print-toolbar, .print-toolbar * { display: none !important; }
+  }
   ${PRINT_HEADER_CSS}
   .patient-info { display: flex; flex-wrap: wrap; row-gap: 2px; column-gap: 0; margin: 12px 0; font-size: 14px; }
   .info-item { flex-shrink: 0; display: flex; align-items: baseline; color: #000; }
@@ -517,9 +539,9 @@ export default function SurgeryRecordPage() {
     emblemUrl: new URL(nailongEmblem, window.location.href).href,
     title: '手术记录',
     cnFontSize: 22,
-    cnLetterSpacing: '2px',
+    cnLetterSpacing: '0px',
     enFontSize: 12,
-    enLetterSpacing: '1.5px',
+    enLetterSpacing: '0px',
     titleFontSize: 20,
     titleLetterSpacing: '0.15em',
     nameBlockWidthRatio: 0.8,
@@ -539,6 +561,10 @@ export default function SurgeryRecordPage() {
     <span class="info-item"><span class="info-label">麻醉医师：</span><span class="info-value" style="min-width:60px;">${r.anesthetist || '—'}</span></span>
     <span class="info-sep">　</span>
     <span class="info-item"><span class="info-label">麻醉方式：</span><span class="info-value" style="min-width:60px;">${r.anesthesiaType || '—'}</span></span>
+    <span class="info-sep">　</span>
+    <span class="info-item"><span class="info-label">洗手护士：</span><span class="info-value" style="min-width:60px;">${r.scrubNurse || '—'}</span></span>
+    <span class="info-sep">　</span>
+    <span class="info-item"><span class="info-label">巡回护士：</span><span class="info-value" style="min-width:60px;">${r.circulatingNurse || '—'}</span></span>
     <span class="info-sep">　</span>
     <span class="info-item"><span class="info-label">手术间：</span><span class="info-value" style="min-width:40px;">${r.room || '—'}</span></span>
     <span class="info-sep">　</span>
@@ -585,10 +611,22 @@ export default function SurgeryRecordPage() {
     </div>
     <div class="signature-col">
       <div class="signature-line-wrap">
+        <span class="signature-label">洗手护士签名：</span>
+        <span class="signature-line">
+          ${r.scrubNurse || r.scrubNurseSign ? `<span class="signature-name">${r.scrubNurseSign || r.scrubNurse}</span>` : ''}
+          ${scrubNurseSigSrc ? `<img src="${scrubNurseSigSrc}" class="signature-img" alt="洗手护士签名" />` : ''}
+        </span>
+      </div>
+      <div class="signature-date-wrap">
+        <span class="signature-date-text">日期：${r.date ? formatCnDateTime(r.date) : ''}</span>
+      </div>
+    </div>
+    <div class="signature-col">
+      <div class="signature-line-wrap">
         <span class="signature-label">巡回护士签名：</span>
         <span class="signature-line">
-          ${r.scrubNurseSign ? `<span class="signature-name">${r.scrubNurseSign}</span>` : ''}
-          ${nurseSigSrc ? `<img src="${nurseSigSrc}" class="signature-img" alt="巡回护士签名" />` : ''}
+          ${r.circulatingNurse || r.circulatingNurseSign ? `<span class="signature-name">${r.circulatingNurseSign || r.circulatingNurse}</span>` : ''}
+          ${circulatingNurseSigSrc ? `<img src="${circulatingNurseSigSrc}" class="signature-img" alt="巡回护士签名" />` : ''}
         </span>
       </div>
       <div class="signature-date-wrap">
@@ -601,61 +639,14 @@ export default function SurgeryRecordPage() {
 `;
   };
 
-  // ===== 打印：复用查看弹窗 DOM（同手术申请单做法）=====
+  // ===== 打印：使用独立 HTML 字符串（含完整内联样式，避免 DOM 克隆样式丢失导致空白）=====
   const handlePrint = () => {
-    const printEl = document.querySelector('.surgery-record-view-print > div') as HTMLElement | null;
-    if (!printEl) {
-      toast.error('未找到打印内容');
+    if (!viewItem) {
+      toast.error('未找到手术记录');
       return;
     }
-    const clone = printEl.cloneNode(true) as HTMLElement;
-    // 适配打印：去除固定宽高与内边距，由 @page margin 控制页边距
-    clone.style.width = '100%';
-    clone.style.minHeight = 'auto';
-    clone.style.padding = '0';
-    clone.style.margin = '0';
-
-    // 图片 src 转为绝对 URL，避免新窗口中相对路径失效
-    const imgs = clone.querySelectorAll('img');
-    imgs.forEach((img: HTMLImageElement) => {
-      if (img.src && !img.src.startsWith('data:')) {
-        img.setAttribute('src', img.src);
-      }
-    });
-
-    // 收集当前页面所有样式
-    const styleSheets: string[] = [];
-    document.querySelectorAll('style').forEach((s: HTMLStyleElement) => {
-      styleSheets.push(s.textContent || '');
-    });
-    try {
-      for (let i = 0; i < document.styleSheets.length; i++) {
-        const sheet = document.styleSheets[i];
-        try {
-          const rules = sheet.cssRules;
-          if (rules) {
-            let cssText = '';
-            for (let j = 0; j < rules.length; j++) {
-              cssText += rules[j].cssText + '\n';
-            }
-            if (cssText) styleSheets.push(cssText);
-          }
-        } catch (_) { /* cross-origin sheet, skip */ }
-      }
-    } catch (_) { /* ignore */ }
-
-    const allStyles = styleSheets.map((s) => `<style>${s}</style>`).join('\n');
-    const printBaseCss = `
-      <style>
-        @page { size: A4; margin: 15mm 18mm; }
-        body { margin: 0; padding: 0; background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-        * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-        .print-toolbar { display: none !important; }
-      </style>
-    `;
-
-    const html = `<!DOCTYPE html><html><head><meta charset="UTF-8">${allStyles}${printBaseCss}</head><body>${clone.outerHTML}</body></html>`;
-    openPrintWindow(html, `手术记录_${viewItem?.patient || ''}`);
+    const html = buildPrintHtml(viewItem);
+    openPrintWindow(html, `手术记录_${viewItem.patient || ''}`);
   };
 
   // ===== 导出图片：复用查看弹窗 DOM =====
@@ -704,8 +695,13 @@ export default function SurgeryRecordPage() {
     const recordNo = viewItem.id || '';
     const defaultSubject = `手术记录 - ${patientName} - ${recordNo}`;
     const defaultBody = `您好，${patientName}：\n\n您的手术记录已完成，现将手术信息告知如下：\n\n患者姓名：${patientName}\n手术名称：${viewItem.surgeries[0] || ''}\n手术科室：${viewItem.depts?.[0] || ''}\n主刀医生：${viewItem.surgeon || ''}\n手术日期：${viewItem.date || ''}\n\n如有疑问，请联系您的主治医生。\n\n奶龙国第一人民医院`;
+    // 从 viewItem 扩展字段中读取患者邮箱（如果有）
+    const rawRecord = rawRecords.find((r) => r.id === viewItem.id);
+    const patientEmail = (rawRecord as { patientEmail?: string; email?: string })?.patientEmail
+      || (rawRecord as { patientEmail?: string; email?: string })?.email
+      || '';
     setEmailForm({
-      recipientEmail: '',
+      recipientEmail: patientEmail,
       subject: defaultSubject,
       body: defaultBody,
       attachDocument: true,
@@ -1088,10 +1084,41 @@ export default function SurgeryRecordPage() {
               </td>
               <td style={editLabelStyle}>麻醉医师</td>
               <td style={editValueStyle}>
-                <DoctorSelect
+                <AnesthesiologistSelect
                   value={formData.anesthetist}
-                  onChange={(d) => setFormData({ ...formData, anesthetist: d.name })}
+                  onChange={(a) => setFormData({ ...formData, anesthetist: a.name })}
                   placeholder="选择麻醉医师"
+                  allowCreate
+                />
+              </td>
+            </tr>
+            {/* 行4-2：洗手护士｜巡回护士 */}
+            <tr>
+              <td style={editLabelStyle}>洗手护士</td>
+              <td style={editValueStyle}>
+                <NurseSelect
+                  value={formData.scrubNurse}
+                  onChange={(n) => {
+                    setFormData({ ...formData, scrubNurse: n.name });
+                    if (!formData.scrubNurseSign) {
+                      setFormData((p) => ({ ...p, scrubNurseSign: n.name }));
+                    }
+                  }}
+                  placeholder="选择洗手护士"
+                  allowCreate
+                />
+              </td>
+              <td style={editLabelStyle}>巡回护士</td>
+              <td style={editValueStyle}>
+                <NurseSelect
+                  value={formData.circulatingNurse}
+                  onChange={(n) => {
+                    setFormData({ ...formData, circulatingNurse: n.name });
+                    if (!formData.circulatingNurseSign) {
+                      setFormData((p) => ({ ...p, circulatingNurseSign: n.name }));
+                    }
+                  }}
+                  placeholder="选择巡回护士"
                   allowCreate
                 />
               </td>
@@ -1246,9 +1273,10 @@ export default function SurgeryRecordPage() {
         {/* 签名区：三列横排，每列签名行(带下划线)+日期行(无下划线) */}
         <div style={{ marginTop: 36, display: 'flex', gap: 32, flexWrap: 'wrap' }}>
           {[
-            { label: '主刀医生签名', name: formData.surgeonSign || formData.surgeon, date: formData.date },
-            { label: '麻醉医师签名', name: formData.anesthetistSign || formData.anesthetist, date: formData.date },
-            { label: '巡回护士签名', name: formData.scrubNurseSign, date: formData.date },
+            { label: '主刀医生签名', name: formData.surgeonSign || formData.surgeon, date: formData.date, role: 'doctor' as const, field: 'surgeonSign' as const },
+            { label: '麻醉医师签名', name: formData.anesthetistSign || formData.anesthetist, date: formData.date, role: 'doctor' as const, field: 'anesthetistSign' as const },
+            { label: '洗手护士签名', name: formData.scrubNurseSign || formData.scrubNurse, date: formData.date, role: 'nurse' as const, field: 'scrubNurseSign' as const },
+            { label: '巡回护士签名', name: formData.circulatingNurseSign || formData.circulatingNurse, date: formData.date, role: 'nurse' as const, field: 'circulatingNurseSign' as const },
           ].map((item, idx) => {
             const dateText = item.date ? formatIsoDateTime(item.date) : '';
             const LABEL_WIDTH = 76;
@@ -1524,9 +1552,9 @@ export default function SurgeryRecordPage() {
                   <PrintDocumentHeader
                     title="手术记录"
                     cnFontSize={22}
-                    cnLetterSpacing="2px"
+                    cnLetterSpacing="0px"
                     enFontSize={11}
-                    enLetterSpacing="1.5px"
+                    enLetterSpacing="0px"
                     titleFontSize={20}
                     titleLetterSpacing="0.15em"
                     nameBlockWidthRatio={0.8}
@@ -1619,37 +1647,34 @@ export default function SurgeryRecordPage() {
                     </div>
                   </div>
 
-                  {/* 签名区：三列横排，每列签名行(带下划线)+日期行(无下划线) */}
-                  <div style={{ marginTop: 36, display: 'flex', gap: 32, flexWrap: 'wrap' }}>
+                  {/* 签名区：三列横排，每列签名行(带下划线)+日期行(无下划线)，flex 三等分 */}
+                  <div style={{ marginTop: 36, display: 'flex', gap: 24, width: '100%', boxSizing: 'border-box' }}>
                     {([
-                      { label: '主刀医生签名', name: viewItem.surgeonSign, date: viewItem.date, role: 'doctor' as const, field: 'surgeonSign' as const },
-                      { label: '麻醉医师签名', name: viewItem.anesthetistSign, date: viewItem.date, role: 'doctor' as const, field: 'anesthetistSign' as const },
-                      { label: '巡回护士签名', name: viewItem.scrubNurseSign, date: viewItem.date, role: 'nurse' as const, field: 'scrubNurseSign' as const },
+                      { label: '主刀医生签名', name: viewItem.surgeonSign || viewItem.surgeon, date: viewItem.date, role: 'doctor' as const },
+                      { label: '麻醉医师签名', name: viewItem.anesthetistSign || viewItem.anesthetist, date: viewItem.date, role: 'doctor' as const },
+                      { label: '巡回护士签名', name: viewItem.circulatingNurseSign || viewItem.circulatingNurse, date: viewItem.date, role: 'nurse' as const },
                     ] as const).map((item, idx) => {
                       const sigSrc = item.name
                         ? getSignatureByName(item.name, item.role)
                         : '';
                       const dateText = item.date ? formatIsoDateTime(item.date) : '';
-                      const LABEL_WIDTH = 76;
-                      const VALUE_WIDTH = 210;
                       return (
-                        <div key={idx} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                          {/* 签名行 */}
-                          <div style={{ display: 'flex', alignItems: 'flex-end' }}>
+                        <div key={idx} style={{ flex: '1 1 0', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6, overflow: 'visible' }}>
+                          {/* 签名行：左标签 + 下划线签名区 */}
+                          <div style={{ display: 'flex', alignItems: 'flex-end', minHeight: 42, width: '100%' }}>
                             <span style={{
                               flexShrink: 0,
-                              width: LABEL_WIDTH,
                               whiteSpace: 'nowrap',
-                              fontSize: BASE_FONT_SIZE,
+                              fontSize: `clamp(10px, ${BASE_FONT_SIZE}px, 16px)`,
                               color: '#000',
                               fontFamily: FONT_FAMILY,
-                              textAlign: 'right',
-                              paddingRight: 8,
+                              paddingRight: 6,
                             }}>
                               {item.label}：
                             </span>
                             <div style={{
-                              width: VALUE_WIDTH,
+                              flex: '1 1 auto',
+                              minWidth: 0,
                               height: 42,
                               borderBottom: '1px solid #000',
                               display: 'flex',
@@ -1666,27 +1691,22 @@ export default function SurgeryRecordPage() {
                               )}
                             </div>
                           </div>
-                          {/* 日期行：无下划线 */}
-                          <div style={{ display: 'flex', alignItems: 'center' }}>
+                          {/* 日期行：左「日期：」 + 右日期值，两端对齐 */}
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                             <span style={{
-                              flexShrink: 0,
-                              width: LABEL_WIDTH,
-                              whiteSpace: 'nowrap',
-                              fontSize: 11,
+                              fontSize: 'clamp(10px, 11px, 14px)',
                               color: '#000',
                               fontFamily: FONT_FAMILY,
-                              textAlign: 'right',
-                              paddingRight: 8,
+                              whiteSpace: 'nowrap',
+                              flexShrink: 0,
                             }}>
                               日期：
                             </span>
                             <span style={{
-                              fontSize: 11,
+                              fontSize: 'clamp(10px, 11px, 14px)',
                               color: '#000',
                               fontFamily: FONT_FAMILY,
                               whiteSpace: 'nowrap',
-                              paddingLeft: 4,
-                              width: VALUE_WIDTH,
                             }}>
                               {dateText}
                             </span>

@@ -30,7 +30,7 @@ import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { SearchableTableSelect } from '@client/src/components/SearchableTableSelect';
 import { Textarea } from '@client/src/components/ui/textarea';
-import { PatientSelect, DepartmentSelect, SurgerySelect, DiagnosisSelect, BedSelect, DoctorSelect } from '@client/src/components/selectors';
+import { PatientSelect, DepartmentSelect, SurgerySelect, DiagnosisSelect, BedSelect, DoctorSelect, NurseSelect } from '@client/src/components/selectors';
 import type { Patient } from '@client/src/data/patients';
 import type { SurgeryItem } from '@client/src/data/surgery-catalog';
 import type { DiagnosisItem } from '@client/src/components/selectors/DiagnosisSelect';
@@ -321,6 +321,34 @@ export default function SurgeryRequestPage() {
       .join('、');
   }, [surgeryRows]);
 
+  // 生成申请单编号：SQ + YYYYMMDD + 3位序号 + 5位防伪码
+  // TODO: 3位序号应从后端取当日已申请数+1，当前用列表长度估算
+  const generateRequestNo = (): string => {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    const ymd = `${y}${m}${d}`;
+    // 前端估算序号：当前列表数量 + 1（仅作前端展示用，实际以后端生成的为准）
+    const seqNum = Math.min(999, (data?.items?.length ?? 0) + 1);
+    const seq = String(seqNum).padStart(3, '0');
+    // 5位防伪码：剔除 O/0/I/1 易混字符
+    const ANTI_FORGERY_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let code = '';
+    const randArr = new Uint32Array(5);
+    if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
+      crypto.getRandomValues(randArr);
+      for (let i = 0; i < 5; i++) {
+        code += ANTI_FORGERY_CHARS[randArr[i] % ANTI_FORGERY_CHARS.length];
+      }
+    } else {
+      for (let i = 0; i < 5; i++) {
+        code += ANTI_FORGERY_CHARS[Math.floor(Math.random() * ANTI_FORGERY_CHARS.length)];
+      }
+    }
+    return `SQ${ymd}${seq}${code}`;
+  };
+
   // 新建
   const createMutation = useMutation({
     mutationFn: () => {
@@ -332,8 +360,17 @@ export default function SurgeryRequestPage() {
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
       const { diagnosis: _diagIds, diagnosisItems, surgeonTitle: _st, assistantTitle: _at, surgeryCode: _sc, ...rest } = form;
       const primary = primarySurgery;
+      // 保存前过滤 UUID 格式的编号（住院号/门诊号/病历号）
+      const safeInpatientNo = UUID_REGEX.test(rest.inpatientNo || '') ? '' : rest.inpatientNo || '';
+      const safeOutpatientNo = UUID_REGEX.test(rest.outpatientNo || '') ? '' : rest.outpatientNo || '';
+      const safeMedicalRecordNo = UUID_REGEX.test(rest.medicalRecordNo || '') ? '' : rest.medicalRecordNo || '';
+      const generatedNo = generateRequestNo();
       return createSurgeryRequest({
         ...rest,
+        inpatientNo: safeInpatientNo,
+        outpatientNo: safeOutpatientNo,
+        medicalRecordNo: safeMedicalRecordNo,
+        requestNo: generatedNo,
         diagnosis: diagnosisStr,
         surgeryName: allSurgeryNamesStr || form.surgeryName || '未指定手术',
         surgeryCode: primary.surgeryCode || form.surgeryCode || '',
@@ -355,6 +392,15 @@ export default function SurgeryRequestPage() {
         isDaySurgery: form.isDaySurgery,
         patientCondition: form.patientCondition,
         surgeryPurpose: form.surgeryPurpose,
+        // 大文本字段确保都包含
+        directorOpinion: form.deptApprovalOpinion,
+        anesthesiaOpinion: form.anesthesiaOpinion,
+        intraoperativeRequirements: form.intraoperativeRequirements,
+        specialNotes: form.specialNotes,
+        postoperativeNotes: form.postoperativeNotes,
+        preoperativePrep: form.preoperativePrep,
+        preoperativeMeds: form.preoperativeMeds,
+        implants: form.implants,
       });
     },
     retry: false,
@@ -394,6 +440,7 @@ export default function SurgeryRequestPage() {
         approverName: actionForm.approverName || '审批人',
         opinion: actionForm.opinion,
         approved: actionForm.approved === 'true',
+        approvedAt: actionForm.approvalDate || undefined,
       }),
     retry: false,
     onSuccess: () => {
@@ -510,6 +557,35 @@ export default function SurgeryRequestPage() {
     '四级': 'level_4',
   };
 
+  const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+  // 如果是 UUID 则显示空，否则显示原值（住院号/门诊号等不应显示 UUID）
+  const hideIfUuid = (value: string | null | undefined): string => {
+    if (!value) return '';
+    if (UUID_REGEX.test(value)) return '';
+    return value;
+  };
+
+  // 科室编码/ID → 中文名解析
+  const resolveDeptName = (value: string | null | undefined): string => {
+    if (!value) return '';
+    // 已经是中文名（不含 dept- 前缀且不是纯大写编码）直接返回
+    if (!value.startsWith('dept-') && /[\u4e00-\u9fa5]/.test(value)) return value;
+    // 按 id / code / name 多种方式匹配
+    const d = EXTRA_DEPARTMENTS.find(
+      (x) => x.id === value || x.code === value || x.name === value,
+    );
+    if (d) return d.name;
+    // 模糊匹配：value 包含 dept 前缀时可能是其他来源的编码
+    if (value.startsWith('dept-')) {
+      const byFuzzy = EXTRA_DEPARTMENTS.find(
+        (x) => x.id.includes(value) || value.includes(x.id),
+      );
+      if (byFuzzy) return byFuzzy.name;
+    }
+    return value;
+  };
+
   // 患者选择联动：自动回填性别/年龄/科室/床号/住院号/门诊号/诊断（不自动选病区）
   const handlePatientChange = (patient: Patient) => {
     setSelectedPatientId(patient.id);
@@ -536,17 +612,21 @@ export default function SurgeryRequestPage() {
     }));
     const diagIds = diagItems.map((d) => d.id);
 
+    // 科室如果是 dept- 前缀的编码，翻译成中文名
+    const deptName = patient.department
+      ? resolveDeptName(patient.department)
+      : '';
     setForm((prev) => ({
       ...prev,
       patientName: patient.name,
       patientGender: genderCode as 'male' | 'female' | 'other',
       patientAge: String(patient.age || ''),
-      department: patient.department || '',
-      surgeryDepartment: patient.department || '',
+      department: deptName,
+      surgeryDepartment: deptName,
       ward: '',
       bedNo: patient.bedNo || '',
-      inpatientNo: patient.inpatientNo || '',
-      outpatientNo: patient.outpatientNo || '',
+      inpatientNo: hideIfUuid(patient.inpatientNo) || '',
+      outpatientNo: hideIfUuid(patient.outpatientNo) || '',
       diagnosis: diagIds,
       diagnosisItems: diagItems,
     }));
@@ -794,11 +874,11 @@ export default function SurgeryRequestPage() {
       patientGender: record.patientGender || 'male',
       patientAge: record.patientAge || '',
       department: matchedDept?.name || record.department || '',
-      surgeryDepartment: record.surgeryDepartment || record.department || '',
+      surgeryDepartment: matchedSurgeryDept?.name || record.surgeryDepartment || matchedDept?.name || record.department || '',
       ward: record.ward || '',
       bedNo: record.bedNo || '',
-      inpatientNo: record.inpatientId || '',
-      outpatientNo: record.clinicRecordId || '',
+      inpatientNo: hideIfUuid(record.inpatientId) || hideIfUuid((record as HisSurgeryRequest & { inpatientNo?: string }).inpatientNo) || '',
+      outpatientNo: hideIfUuid(record.clinicRecordId) || hideIfUuid((record as HisSurgeryRequest & { outpatientNo?: string }).outpatientNo) || '',
       surgeryName: firstSurgeryName,
       surgeryLevel: record.surgeryLevel || 'level_2',
       surgeryType: record.surgeryType || 'elective',
@@ -827,7 +907,7 @@ export default function SurgeryRequestPage() {
       isDaySurgery: record.isDaySurgery || '否',
       patientCondition: record.patientCondition || '',
       surgeryPurpose: record.surgeryPurpose || '',
-      medicalRecordNo: record.medicalRecordNo || '',
+      medicalRecordNo: hideIfUuid(record.medicalRecordNo) || '',
       allergies: record.allergies || '',
       pastHistory: record.pastHistory || '',
       pastSurgeryHistory: (record as HisSurgeryRequest & { pastSurgeryHistory?: string }).pastSurgeryHistory || '',
@@ -918,6 +998,10 @@ export default function SurgeryRequestPage() {
         .map((r) => r.surgeryName)
         .join('、');
       const primary = surgeryRows.find((r) => r.surgeryName) || surgeryRows[0];
+      // 保存前过滤 UUID 格式的编号
+      const safeInpatientNo = UUID_REGEX.test(form.inpatientNo || '') ? '' : form.inpatientNo || '';
+      const safeOutpatientNo = UUID_REGEX.test(form.outpatientNo || '') ? '' : form.outpatientNo || '';
+      const safeMedicalRecordNo = UUID_REGEX.test(form.medicalRecordNo || '') ? '' : form.medicalRecordNo || '';
       return updateSurgeryRequest(selectedRecord.id, {
         patientName: form.patientName,
         patientGender: form.patientGender,
@@ -926,6 +1010,8 @@ export default function SurgeryRequestPage() {
         surgeryDepartment: form.surgeryDepartment,
         ward: form.ward,
         bedNo: form.bedNo,
+        inpatientNo: safeInpatientNo,
+        outpatientNo: safeOutpatientNo,
         surgeryName: surgeryNames || form.surgeryName,
         surgeryCode: primary?.surgeryCode || form.surgeryCode || '',
         surgeryLevel: primary?.surgeryLevel || form.surgeryLevel,
@@ -958,7 +1044,7 @@ export default function SurgeryRequestPage() {
         isDaySurgery: form.isDaySurgery,
         patientCondition: form.patientCondition,
         surgeryPurpose: form.surgeryPurpose,
-        medicalRecordNo: form.medicalRecordNo,
+        medicalRecordNo: safeMedicalRecordNo,
         allergies: form.allergies,
         pastHistory: form.pastHistory,
         pastSurgeryHistory: form.pastSurgeryHistory,
@@ -972,6 +1058,8 @@ export default function SurgeryRequestPage() {
         specialNotes: form.specialNotes,
         deptApprovalOpinion: form.deptApprovalOpinion,
         anesthesiaOpinion: form.anesthesiaOpinion,
+        // 确保所有大文本字段都被提交
+        directorOpinion: form.deptApprovalOpinion,
       });
     },
     retry: false,
@@ -1503,8 +1591,8 @@ export default function SurgeryRequestPage() {
                     {item.patientName}
                   </TableCell>
                   <TableCell className="text-sm text-slate-700">{item.surgeryName}</TableCell>
-                  <TableCell className="text-sm text-slate-600">{item.department || '-'}</TableCell>
-                  <TableCell className="text-sm text-slate-600">{item.surgeryDepartment || item.department || '-'}</TableCell>
+                  <TableCell className="text-sm text-slate-600">{item.department ? resolveDeptName(item.department) : '-'}</TableCell>
+                  <TableCell className="text-sm text-slate-600">{resolveDeptName(item.surgeryDepartment || item.department) || '-'}</TableCell>
                   <TableCell className="text-sm text-slate-600">
                     {SURGERY_LEVELS.find((l) => l.value === item.surgeryLevel)?.label}
                   </TableCell>
@@ -2580,20 +2668,18 @@ export default function SurgeryRequestPage() {
               <div className="grid grid-cols-2 gap-3 mb-3">
                 <div>
                   <Label className="text-sm text-slate-600 mb-1 block">洗手护士</Label>
-                  <Input
+                  <NurseSelect
                     value={form.scrubNurse}
-                    onChange={(e) => setForm({ ...form, scrubNurse: e.target.value })}
-                    className="h-9"
-                    placeholder="请输入洗手护士姓名"
+                    onChange={(n) => setForm({ ...form, scrubNurse: n.name })}
+                    placeholder="请选择洗手护士"
                   />
                 </div>
                 <div>
                   <Label className="text-sm text-slate-600 mb-1 block">巡回护士</Label>
-                  <Input
+                  <NurseSelect
                     value={form.circulatingNurse}
-                    onChange={(e) => setForm({ ...form, circulatingNurse: e.target.value })}
-                    className="h-9"
-                    placeholder="请输入巡回护士姓名"
+                    onChange={(n) => setForm({ ...form, circulatingNurse: n.name })}
+                    placeholder="请选择巡回护士"
                   />
                 </div>
               </div>
@@ -2973,18 +3059,28 @@ export default function SurgeryRequestPage() {
             className="surgery-request-print"
             data={{
               id: selectedRecord.id,
+              requestNo: selectedRecord.requestNo,
               patient: selectedRecord.patientName,
               gender: selectedRecord.patientGender === 'male' ? '男' : selectedRecord.patientGender === 'female' ? '女' : '',
               age: selectedRecord.patientAge || '',
-              dept: selectedRecord.department || '',
-              surgeryDept: selectedRecord.surgeryDepartment || selectedRecord.department || '',
+              dept: resolveDeptName(selectedRecord.department),
+              surgeryDept: resolveDeptName(selectedRecord.surgeryDepartment || selectedRecord.department),
               bedNo: selectedRecord.bedNo || '',
-              patientNo: selectedRecord.inpatientId || '',
+              patientNo: hideIfUuid(selectedRecord.inpatientId)
+                || hideIfUuid((selectedRecord as HisSurgeryRequest & { inpatientNo?: string }).inpatientNo)
+                || hideIfUuid((selectedRecord as HisSurgeryRequest & { outpatientNo?: string }).outpatientNo)
+                || '',
+              medicalRecordNo: hideIfUuid(selectedRecord.medicalRecordNo) || '',
+              outpatientNoDisplay: hideIfUuid(selectedRecord.clinicRecordId)
+                || hideIfUuid((selectedRecord as HisSurgeryRequest & { outpatientNo?: string }).outpatientNo)
+                || '',
               surgeries: selectedRecord.surgeryItems && selectedRecord.surgeryItems.length > 0
-                ? selectedRecord.surgeryItems.map((item) =>
-                    item.code ? `${item.name}（${item.code}）` : item.name,
-                  )
-                : [selectedRecord.surgeryName || ''],
+                ? selectedRecord.surgeryItems.map((item) => ({
+                    name: item.name,
+                    code: item.code || '',
+                    level: item.level || '',
+                  }))
+                : [{ name: selectedRecord.surgeryName || '', code: selectedRecord.surgeryCode || '', level: '' }],
               surgerySite: selectedRecord.surgerySite || '',
               surgeryPosition: selectedRecord.surgeryPosition || '',
               incisionType: selectedRecord.incisionType || '',
@@ -3002,6 +3098,9 @@ export default function SurgeryRequestPage() {
               circulatingNurse: selectedRecord.circulatingNurse || '',
               operatingRoom: selectedRecord.operatingRoom || '',
               estimatedDuration: selectedRecord.estimatedDuration || '',
+              estimatedDurationDisplay: selectedRecord.estimatedDuration
+                ? `${selectedRecord.estimatedDuration}${/分钟/.test(String(selectedRecord.estimatedDuration)) ? '' : ' 分钟'}`
+                : '',
               pastMedicalHistory: selectedRecord.pastHistory || '',
               pastSurgeryHistory: (selectedRecord as HisSurgeryRequest & { pastSurgeryHistory?: string }).pastSurgeryHistory || '',
               comorbidities: selectedRecord.comorbidities || '',
@@ -3024,8 +3123,10 @@ export default function SurgeryRequestPage() {
               surgeryPurpose: selectedRecord.surgeryPurpose || '',
               createdAt: selectedRecord.createdAt,
               directorSignName: selectedRecord.deptApprover || '',
+              directorTitle: '',
               anesthesiologistSignName: selectedRecord.anesthesiaApprover || '',
               anesDate: selectedRecord.anesthesiaApprovedAt || '',
+              applicantTitle: '',
             }}
             embedded
           />
@@ -3132,6 +3233,18 @@ export default function SurgeryRequestPage() {
                     }
                     placeholder="请选择审批人"
                   />
+                </div>
+                <div>
+                  <Label className="text-sm text-slate-600 mb-1 block">审批日期</Label>
+                  <Input
+                    type="datetime-local"
+                    value={actionForm.approvalDate || ''}
+                    onChange={(e) =>
+                      setActionForm({ ...actionForm, approvalDate: e.target.value })
+                    }
+                    className="h-9"
+                  />
+                  <p className="text-xs text-slate-400 mt-1">请手动选择审批日期和时间（时分秒可编辑）</p>
                 </div>
                 <div>
                   <Label className="text-sm text-slate-600 mb-1 block">审批意见</Label>

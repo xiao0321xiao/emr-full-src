@@ -57,27 +57,15 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
   const FONT_SIZE = 22;
   const LINE_HEIGHT = 1.8;
 
-  const outerStyle: React.CSSProperties = embedded
-    ? {
-        width: '100%',
-        minHeight: '100%',
-        background: '#fff',
-        color: '#000',
-        boxSizing: 'border-box',
-        position: 'relative',
-      }
-    : {
-        width: '210mm',
-        height: 'auto',
-        minHeight: 0,
-        padding: '18mm 20mm',
-        background: '#fff',
-        color: '#000',
-        margin: '0 auto',
-        boxSizing: 'border-box',
-        position: 'relative',
-        overflow: 'hidden',
-      };
+  const outerStyle: React.CSSProperties = {
+    width: '100%',
+    boxSizing: 'border-box',
+    color: '#000',
+    fontFamily: FONT,
+    fontSize: FONT_SIZE,
+    lineHeight: LINE_HEIGHT,
+    position: 'relative',
+  };
 
   return (
     <div className={className} style={{ fontFamily: FONT }}>

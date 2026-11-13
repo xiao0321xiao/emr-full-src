@@ -105,6 +105,21 @@ export async function getAssessmentsByClinicRecordId(
   }
 }
 
+export async function getAssessmentCode(
+  code: string
+): Promise<import('@shared/api.interface').GetAssessmentCodeResponse> {
+  try {
+    const response = await axiosForBackend({
+      url: `/api/assessments/codes/${encodeURIComponent(code)}`,
+      method: 'GET',
+    });
+    return response.data;
+  } catch (error) {
+    logger.error('获取测评码状态失败', error);
+    throw error;
+  }
+}
+
 export async function adminLogin(
   data: AdminLoginRequest
 ): Promise<AdminLoginResponse> {
