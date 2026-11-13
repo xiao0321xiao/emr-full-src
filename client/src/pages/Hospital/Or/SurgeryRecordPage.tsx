@@ -884,7 +884,7 @@ export default function SurgeryRecordPage() {
     width: 76,
     textAlign: 'center',
     fontWeight: 'normal',
-    background: 'transparent',
+    background: '#f7f7f7',
     fontFamily: FONT_FAMILY,
     fontSize: BASE_FONT_SIZE,
     color: '#000',
@@ -912,7 +912,7 @@ export default function SurgeryRecordPage() {
     width: 76,
     textAlign: 'center',
     fontWeight: 'normal',
-    background: 'transparent',
+    background: '#f7f7f7',
     fontFamily: FONT_FAMILY,
     fontSize: BASE_FONT_SIZE,
     color: '#000',
@@ -1235,7 +1235,7 @@ export default function SurgeryRecordPage() {
           />
         </div>
 
-        {/* 签名区：三列横排，每列签名行+日期行，两条下划线等宽210px */}
+        {/* 签名区：三列横排，每列签名行(带下划线)+日期行(无下划线) */}
         <div style={{ marginTop: 36, display: 'flex', gap: 32, flexWrap: 'wrap' }}>
           {[
             { label: '主刀医生签名', name: formData.surgeonSign || formData.surgeon, date: formData.date },
@@ -1246,7 +1246,7 @@ export default function SurgeryRecordPage() {
             const LABEL_WIDTH = 76;
             const VALUE_WIDTH = 210;
             return (
-              <div key={idx} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              <div key={idx} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                 {/* 签名行 */}
                 <div style={{ display: 'flex', alignItems: 'flex-end' }}>
                   <span style={{
@@ -1263,7 +1263,7 @@ export default function SurgeryRecordPage() {
                   </span>
                   <div style={{
                     width: VALUE_WIDTH,
-                    height: 40,
+                    height: 42,
                     borderBottom: '1px solid #000',
                     display: 'flex',
                     alignItems: 'center',
@@ -1282,7 +1282,7 @@ export default function SurgeryRecordPage() {
                     )}
                   </div>
                 </div>
-                {/* 日期行 */}
+                {/* 日期行：无下划线 */}
                 <div style={{ display: 'flex', alignItems: 'center' }}>
                   <span style={{
                     flexShrink: 0,
@@ -1296,23 +1296,16 @@ export default function SurgeryRecordPage() {
                   }}>
                     日期：
                   </span>
-                  <div style={{
+                  <span style={{
+                    fontSize: 11,
+                    color: '#000',
+                    fontFamily: FONT_FAMILY,
+                    whiteSpace: 'nowrap',
+                    paddingLeft: 4,
                     width: VALUE_WIDTH,
-                    borderBottom: '1px solid #000',
-                    height: 22,
-                    display: 'flex',
-                    alignItems: 'center',
                   }}>
-                    <span style={{
-                      fontSize: 11,
-                      color: '#000',
-                      fontFamily: FONT_FAMILY,
-                      whiteSpace: 'nowrap',
-                      paddingLeft: 4,
-                    }}>
-                      {dateText}
-                    </span>
-                  </div>
+                    {dateText}
+                  </span>
                 </div>
               </div>
             );
@@ -1622,7 +1615,7 @@ export default function SurgeryRecordPage() {
                     </div>
                   </div>
 
-                  {/* 签名区：三列横排，每列签名行+日期行，两条下划线等宽210px */}
+                  {/* 签名区：三列横排，每列签名行(带下划线)+日期行(无下划线) */}
                   <div style={{ marginTop: 36, display: 'flex', gap: 32, flexWrap: 'wrap' }}>
                     {([
                       { label: '主刀医生签名', name: viewItem.surgeonSign, date: viewItem.date, role: 'doctor' as const, field: 'surgeonSign' as const },
@@ -1636,7 +1629,7 @@ export default function SurgeryRecordPage() {
                       const LABEL_WIDTH = 76;
                       const VALUE_WIDTH = 210;
                       return (
-                        <div key={idx} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                        <div key={idx} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                           {/* 签名行 */}
                           <div style={{ display: 'flex', alignItems: 'flex-end' }}>
                             <span style={{
@@ -1653,7 +1646,7 @@ export default function SurgeryRecordPage() {
                             </span>
                             <div style={{
                               width: VALUE_WIDTH,
-                              height: 40,
+                              height: 42,
                               borderBottom: '1px solid #000',
                               display: 'flex',
                               alignItems: 'center',
@@ -1663,13 +1656,13 @@ export default function SurgeryRecordPage() {
                               {sigSrc && (
                                 <img
                                   src={sigSrc}
-                                  alt={`${item.name}签名`}
-                                  style={{ height: 36, maxWidth: '100%', objectFit: 'contain', display: 'block' }}
+                                  alt={`${item.name || ''}签名`}
+                                  style={{ height: 38, width: 'auto', maxWidth: '100%', objectFit: 'contain', display: 'block' }}
                                 />
                               )}
                             </div>
                           </div>
-                          {/* 日期行 */}
+                          {/* 日期行：无下划线 */}
                           <div style={{ display: 'flex', alignItems: 'center' }}>
                             <span style={{
                               flexShrink: 0,
@@ -1683,23 +1676,16 @@ export default function SurgeryRecordPage() {
                             }}>
                               日期：
                             </span>
-                            <div style={{
+                            <span style={{
+                              fontSize: 11,
+                              color: '#000',
+                              fontFamily: FONT_FAMILY,
+                              whiteSpace: 'nowrap',
+                              paddingLeft: 4,
                               width: VALUE_WIDTH,
-                              borderBottom: '1px solid #000',
-                              height: 22,
-                              display: 'flex',
-                              alignItems: 'center',
                             }}>
-                              <span style={{
-                                fontSize: 11,
-                                color: '#000',
-                                fontFamily: FONT_FAMILY,
-                                whiteSpace: 'nowrap',
-                                paddingLeft: 4,
-                              }}>
-                                {dateText}
-                              </span>
-                            </div>
+                              {dateText}
+                            </span>
                           </div>
                         </div>
                       );
