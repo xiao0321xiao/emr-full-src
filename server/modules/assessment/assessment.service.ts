@@ -290,28 +290,27 @@ export class AssessmentService {
       }
     }
 
-    if (examRows.length === 0) {
+    if (examRows.length > 0) {
+      const examRow = examRows[0];
+      await this.db
+        .update(hisExaminationRequests)
+        .set({
+          status: 'completed',
+          result: resultSummary,
+          resultData: resultData as unknown as Record<string, unknown>,
+          resultTime: new Date(),
+        })
+        .where(eq(hisExaminationRequests.id, examRow.id));
+
+      this.logger.log(
+        `辅助检查结果已回写: examId=${examRow.id}, scale=${scaleName}, assessment=${assessmentId}`,
+      );
+    } else {
       this.logger.warn(
-        `未找到匹配的辅助检查记录，跳过回写: scale=${scaleName}, ` +
+        `未找到匹配的HIS辅助检查记录，仅回写病历文本: scale=${scaleName}, ` +
         `clinicRecordId=${clinicRecordId ?? 'N/A'}, patient=${codePatientName || patientName}`,
       );
-      return;
     }
-
-    const examRow = examRows[0];
-    await this.db
-      .update(hisExaminationRequests)
-      .set({
-        status: 'completed',
-        result: resultSummary,
-        resultData: resultData as unknown as Record<string, unknown>,
-        resultTime: new Date(),
-      })
-      .where(eq(hisExaminationRequests.id, examRow.id));
-
-    this.logger.log(
-      `辅助检查结果已回写: examId=${examRow.id}, scale=${scaleName}, assessment=${assessmentId}`,
-    );
 
     // 同步回写病历 auxiliary_exam 文本（医生在病历详情页直接看到）
     if (clinicRecordId) {
