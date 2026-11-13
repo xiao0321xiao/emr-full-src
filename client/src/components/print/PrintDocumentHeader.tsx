@@ -32,7 +32,7 @@ export interface PrintHeaderProps {
   className?: string;
   titleMarginBottom?: number;
   titleMarginTop?: number;
-  /** 院名字块占内容区宽度比例，默认 0.8。传入 hospitalBlockWidth 时按旧逻辑适配（保留兼容） */
+  /** 院名整体（院徽+院名字块）占内容区宽度比例，默认 0.8 */
   nameBlockWidthRatio?: number;
   /** @deprecated 已废弃，使用 nameBlockWidthRatio 替代。保留兼容。 */
   hospitalBlockWidth?: number;
@@ -75,9 +75,6 @@ export function PrintDocumentHeader({
 }: PrintHeaderProps) {
   const resolvedHospitalEn = hospitalEnName ?? hospitalEn ?? DEFAULT_HOSPITAL_EN_NAME;
 
-  const cnHeight = Math.round(cnFontSize * 1.25);
-  const enHeight = Math.round(enFontSize * 1.4);
-
   const targetWidthMode = useMemo(() => {
     if (nameBlockWidthRatio !== undefined) return { type: 'ratio' as const, value: nameBlockWidthRatio };
     if (hospitalBlockWidth !== undefined) return { type: 'fixed' as const, value: hospitalBlockWidth };
@@ -87,8 +84,9 @@ export function PrintDocumentHeader({
   const containerRef = useRef<HTMLDivElement>(null);
   const cnRef = useRef<HTMLDivElement>(null);
   const enRef = useRef<HTMLDivElement>(null);
-  const [adjustedCnLetterSpacing, setAdjustedCnLetterSpacing] = useState<string | null>(null);
-  const [adjustedEnLetterSpacing, setAdjustedEnLetterSpacing] = useState<string | null>(null);
+
+  const [scaledCnFontSize, setScaledCnFontSize] = useState<number>(cnFontSize);
+  const [adjustedEnLetterSpacing, setAdjustedEnLetterSpacing] = useState<string>(enLetterSpacing);
 
   useLayoutEffect(() => {
     const measure = () => {
@@ -100,39 +98,44 @@ export function PrintDocumentHeader({
       const contentWidth = containerEl.offsetWidth;
       if (contentWidth === 0) return;
 
-      const targetWidth = targetWidthMode.type === 'fixed'
-        ? targetWidthMode.value
+      const totalTargetWidth = targetWidthMode.type === 'fixed'
+        ? targetWidthMode.value + (showEmblem ? emblemSize + 8 : 0)
         : contentWidth * targetWidthMode.value;
-      if (targetWidth <= 0) return;
+      if (totalTargetWidth <= 0) return;
 
-      // 先临时清零 letter-spacing，测量不加字距时的原生宽度
+      const emblemAndGap = showEmblem ? emblemSize + 8 : 0;
+      const nameBlockTarget = Math.max(100, totalTargetWidth - emblemAndGap);
+
       const originalCnLs = cnEl.style.letterSpacing;
       const originalEnLs = enEl.style.letterSpacing;
-      cnEl.style.letterSpacing = '0px';
-      enEl.style.letterSpacing = '0px';
+      const originalCnFs = cnEl.style.fontSize;
+      const originalEnFs = enEl.style.fontSize;
 
-      const cnCharCount = hospitalName.length;
-      const enCharCount = resolvedHospitalEn.length;
+      cnEl.style.letterSpacing = '2px';
+      enEl.style.letterSpacing = '0px';
+      cnEl.style.fontSize = `${cnFontSize}px`;
+      enEl.style.fontSize = `${enFontSize}px`;
 
       requestAnimationFrame(() => {
         const cnWidth0 = cnEl.offsetWidth;
         const enWidth0 = enEl.offsetWidth;
 
-        // 计算目标 letter-spacing
-        // 总宽度 = 原生宽度 + letterSpacing * (字符数 - 1)
-        // letterSpacing = (targetWidth - 原生宽度) / (字符数 - 1)
-        const cnGaps = Math.max(1, cnCharCount - 1);
+        const scale = cnWidth0 > 0 ? nameBlockTarget / cnWidth0 : 1;
+        const newCnFontSize = Math.max(14, Math.min(60, cnFontSize * scale));
+        const roundedCnFontSize = Math.round(newCnFontSize * 10) / 10;
+
+        const enCharCount = resolvedHospitalEn.length;
         const enGaps = Math.max(1, enCharCount - 1);
+        const enLs = (nameBlockTarget - enWidth0 * (newCnFontSize / cnFontSize)) / enGaps;
+        const finalEnLs = Math.max(-1, Math.min(20, enLs));
 
-        const cnLs = (targetWidth - cnWidth0) / cnGaps;
-        const enLs = (targetWidth - enWidth0) / enGaps;
+        setScaledCnFontSize(roundedCnFontSize);
+        setAdjustedEnLetterSpacing(`${finalEnLs.toFixed(1)}px`);
 
-        setAdjustedCnLetterSpacing(`${cnLs}px`);
-        setAdjustedEnLetterSpacing(`${enLs}px`);
-
-        // 还原（state 更新后会重新渲染应用新值）
         cnEl.style.letterSpacing = originalCnLs || '';
         enEl.style.letterSpacing = originalEnLs || '';
+        cnEl.style.fontSize = originalCnFs || '';
+        enEl.style.fontSize = originalEnFs || '';
       });
     };
 
@@ -153,45 +156,50 @@ export function PrintDocumentHeader({
     return () => {
       if (resizeObserver) resizeObserver.disconnect();
     };
-  }, [hospitalName, resolvedHospitalEn, cnFontSize, enFontSize, cnFontFamily, enFontFamily, targetWidthMode, hospitalBlockWidth]);
+  }, [
+    hospitalName, resolvedHospitalEn, cnFontSize, enFontSize,
+    cnFontFamily, enFontFamily, targetWidthMode, hospitalBlockWidth,
+    showEmblem, emblemSize,
+  ]);
+
+  const cnHeight = Math.round(scaledCnFontSize * 1.25);
+  const scaledEnFontSize = enFontSize * (scaledCnFontSize / cnFontSize);
+  const enHeight = Math.round(scaledEnFontSize * 1.4);
 
   const cnFontStyle: React.CSSProperties = {
     fontFamily: cnFontFamily,
-    fontSize: cnFontSize,
+    fontSize: scaledCnFontSize,
     fontWeight: 'bold',
     color: '#000',
-    letterSpacing: adjustedCnLetterSpacing ?? cnLetterSpacing,
+    letterSpacing: '2px',
     lineHeight: 1.25,
-    textAlign: 'justify',
-    textAlignLast: 'justify',
-    display: 'inline-block',
+    textAlign: 'center',
+    display: 'block',
     height: cnHeight,
     whiteSpace: 'nowrap',
     overflow: 'visible',
-    flexShrink: 0,
   };
 
   const enFontStyle: React.CSSProperties = {
     fontFamily: enFontFamily,
-    fontSize: enFontSize,
+    fontSize: scaledEnFontSize,
     fontWeight: 500,
     color: '#000',
     fontStyle: 'italic',
-    letterSpacing: adjustedEnLetterSpacing ?? enLetterSpacing,
+    letterSpacing: adjustedEnLetterSpacing,
     wordSpacing: 'normal',
     lineHeight: 1.25,
     marginTop: cnEnGap,
-    display: 'inline-block',
+    display: 'block',
     height: enHeight,
     whiteSpace: 'nowrap',
-    flexShrink: 0,
+    textAlign: 'center',
   };
 
   return (
     <div ref={containerRef} className={className} style={{ position: 'relative', marginBottom: 12, width: '100%' }}>
       <div
         style={{
-          position: 'relative',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
@@ -221,18 +229,27 @@ export function PrintDocumentHeader({
           />
         )}
         <div
+          ref={(el) => {
+            if (el) {
+              (cnRef as React.MutableRefObject<HTMLDivElement | null>).current =
+                el.querySelector<HTMLDivElement>('.print-header-cn');
+              (enRef as React.MutableRefObject<HTMLDivElement | null>).current =
+                el.querySelector<HTMLDivElement>('.print-header-en');
+            }
+          }}
           style={{
             display: 'flex',
             flexDirection: 'column',
-            alignItems: 'flex-start',
+            alignItems: 'center',
             justifyContent: 'center',
             flexShrink: 0,
+            minWidth: 0,
           }}
         >
-          <div ref={cnRef} style={cnFontStyle}>
+          <div className="print-header-cn" ref={cnRef} style={cnFontStyle}>
             {hospitalName}
           </div>
-          <div ref={enRef} style={enFontStyle}>
+          <div className="print-header-en" ref={enRef} style={enFontStyle}>
             {resolvedHospitalEn}
           </div>
         </div>
@@ -253,7 +270,6 @@ export function PrintDocumentHeader({
         )}
       </div>
 
-      {/* 标题在横线上方 */}
       {title && (
         <div
           style={{
@@ -284,7 +300,6 @@ export function PrintDocumentHeader({
         />
       )}
 
-      {/* 患者信息栏 */}
       {info && (
         <div
           style={{

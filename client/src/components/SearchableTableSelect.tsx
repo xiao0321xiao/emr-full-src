@@ -25,22 +25,46 @@ interface SearchableTableSelectProps {
   className?: string;
   disabled?: boolean;
   ariaLabel?: string;
+  multiple?: false;
 }
 
-export function SearchableTableSelect({
-  value,
-  onChange,
-  options,
-  columns,
-  placeholder = '请选择',
-  searchPlaceholder = '搜索...',
-  allowCustom = true,
-  valueKey = 'value',
-  labelKey = 'label',
-  className,
-  disabled = false,
-  ariaLabel,
-}: SearchableTableSelectProps) {
+interface SearchableTableMultiSelectProps {
+  value: string[];
+  onChange: (value: string[]) => void;
+  options: TableSelectOption[];
+  columns: Array<{ key: string; label: string; width?: string }>;
+  placeholder?: string;
+  searchPlaceholder?: string;
+  allowCustom?: boolean;
+  valueKey?: string;
+  labelKey?: string;
+  className?: string;
+  disabled?: boolean;
+  ariaLabel?: string;
+  multiple: true;
+  maxTagCount?: number;
+}
+
+type Props = SearchableTableSelectProps | SearchableTableMultiSelectProps;
+
+function isMulti(props: Props): props is SearchableTableMultiSelectProps {
+  return props.multiple === true;
+}
+
+export function SearchableTableSelect(props: Props) {
+  const {
+    options,
+    columns,
+    placeholder = '请选择',
+    searchPlaceholder = '搜索...',
+    allowCustom = true,
+    valueKey = 'value',
+    labelKey = 'label',
+    className,
+    disabled = false,
+    ariaLabel,
+  } = props;
+
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
@@ -48,6 +72,19 @@ export function SearchableTableSelect({
   const popoverRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  const valueArr = useMemo<string[]>(() => {
+    if (isMulti(props)) return props.value;
+    return props.value ? [props.value] : [];
+  }, [props]);
+
+  const setValueArr = useCallback((next: string[]) => {
+    if (isMulti(props)) {
+      props.onChange(next);
+    } else {
+      props.onChange(next[0] ?? '');
+    }
+  }, [props]);
 
   const filteredOptions = useMemo(() => {
     if (!search.trim()) return options;
@@ -59,28 +96,59 @@ export function SearchableTableSelect({
     );
   }, [options, search]);
 
-  const displayValue = useMemo(() => {
-    if (!value) return '';
-    const found = options.find((o) => o[valueKey] === value);
-    return found ? found[labelKey] ?? '' : value;
-  }, [value, options, valueKey, labelKey]);
+  const getLabel = useCallback((val: string): string => {
+    const found = options.find((o) => o[valueKey] === val);
+    return found ? found[labelKey] ?? '' : val;
+  }, [options, valueKey, labelKey]);
+
+  const toggleOption = useCallback((optVal: string) => {
+    const exists = valueArr.includes(optVal);
+    if (exists) {
+      setValueArr(valueArr.filter((v) => v !== optVal));
+    } else {
+      setValueArr([...valueArr, optVal]);
+    }
+  }, [valueArr, setValueArr]);
 
   const handleSelect = useCallback(
     (option: TableSelectOption) => {
-      onChange(option[valueKey] ?? option[labelKey] ?? '');
-      setOpen(false);
-      setSearch('');
+      const optVal = option[valueKey] ?? option[labelKey] ?? '';
+      if (!optVal) return;
+      if (isMulti(props)) {
+        toggleOption(optVal);
+      } else {
+        setValueArr([optVal]);
+        setOpen(false);
+        setSearch('');
+      }
     },
-    [onChange, valueKey, labelKey],
+    [props, valueKey, labelKey, toggleOption, setValueArr],
   );
 
   const handleCustomConfirm = useCallback(() => {
     const trimmed = search.trim();
     if (!trimmed) return;
-    onChange(trimmed);
-    setOpen(false);
-    setSearch('');
-  }, [search, onChange]);
+    if (isMulti(props)) {
+      if (!valueArr.includes(trimmed)) {
+        props.onChange([...valueArr, trimmed]);
+      }
+      setSearch('');
+    } else {
+      props.onChange(trimmed);
+      setOpen(false);
+      setSearch('');
+    }
+  }, [search, props, valueArr]);
+
+  const handleRemoveTag = useCallback((e: React.MouseEvent, val: string) => {
+    e.stopPropagation();
+    setValueArr(valueArr.filter((v) => v !== val));
+  }, [valueArr, setValueArr]);
+
+  const handleClear = useCallback((e: React.MouseEvent) => {
+    e.stopPropagation();
+    setValueArr([]);
+  }, [setValueArr]);
 
   const positionPopover = useCallback(() => {
     if (!triggerRef.current || !popoverRef.current) return;
@@ -149,11 +217,11 @@ export function SearchableTableSelect({
       } else if (e.key === 'ArrowUp') {
         e.preventDefault();
         setActiveIndex((i) => Math.max(i - 1, 0));
-      } else if (e.key === 'Enter') {
+      } else if (e.key === ' ' || e.key === 'Enter') {
         e.preventDefault();
         if (filteredOptions[activeIndex]) {
           handleSelect(filteredOptions[activeIndex]);
-        } else if (allowCustom && search.trim()) {
+        } else if (allowCustom && search.trim() && isMulti(props)) {
           handleCustomConfirm();
         }
       } else if (e.key === 'Escape') {
@@ -161,7 +229,7 @@ export function SearchableTableSelect({
         setOpen(false);
       }
     },
-    [open, filteredOptions, activeIndex, handleSelect, allowCustom, search, handleCustomConfirm],
+    [open, filteredOptions, activeIndex, handleSelect, allowCustom, search, handleCustomConfirm, props],
   );
 
   useEffect(() => {
@@ -174,10 +242,18 @@ export function SearchableTableSelect({
     }
   }, [activeIndex, open]);
 
-  const handleClear = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    onChange('');
-  };
+  const maxTagCount = isMulti(props) ? (props.maxTagCount ?? 5) : 0;
+  const displayTags = useMemo(() => {
+    if (!isMulti(props)) return [];
+    if (valueArr.length <= maxTagCount) return valueArr.map((v) => ({ v, label: getLabel(v) }));
+    return [
+      ...valueArr.slice(0, maxTagCount).map((v) => ({ v, label: getLabel(v) })),
+      { v: '__more__', label: `+${valueArr.length - maxTagCount}` },
+    ];
+  }, [props, valueArr, maxTagCount, getLabel]);
+
+  const showTags = isMulti(props) && valueArr.length > 0;
+  const showInputPlaceholder = !open && (!showTags || valueArr.length === 0);
 
   return (
     <div className={cn('relative w-full', className)}>
@@ -187,19 +263,47 @@ export function SearchableTableSelect({
         aria-expanded={open}
         aria-label={ariaLabel}
         aria-haspopup="listbox"
+        aria-multiselectable={isMulti(props)}
         className={cn(
-          'flex items-center h-9 px-3 border rounded-md cursor-text bg-white',
+          'flex flex-wrap items-center gap-1.5 px-2.5 py-1.5 border rounded-md cursor-text bg-white min-h-9',
           disabled && 'opacity-50 cursor-not-allowed bg-slate-50',
           open ? 'border-primary ring-2 ring-primary/20' : 'border-input hover:border-slate-400',
         )}
         onClick={() => !disabled && setOpen(true)}
       >
+        {showTags && displayTags.map(({ v, label }) => (
+          v === '__more__' ? (
+            <span
+              key="more"
+              className="inline-flex items-center h-6 px-2 text-xs text-slate-500 bg-slate-100 rounded"
+            >
+              {label}
+            </span>
+          ) : (
+            <span
+              key={v}
+              className="inline-flex items-center h-6 px-2 text-xs text-slate-700 bg-slate-100 rounded gap-1"
+            >
+              <span className="max-w-[120px] truncate">{label}</span>
+              {!disabled && (
+                <button
+                  type="button"
+                  className="flex items-center justify-center text-slate-400 hover:text-slate-600"
+                  onClick={(e) => handleRemoveTag(e, v)}
+                  aria-label={`移除${label}`}
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              )}
+            </span>
+          )
+        ))}
         <input
           ref={inputRef}
           type="text"
-          className="flex-1 bg-transparent outline-none text-sm min-w-0"
-          value={open ? search : displayValue}
-          placeholder={displayValue || placeholder}
+          className="flex-1 min-w-[80px] bg-transparent outline-none text-sm"
+          value={open ? search : ''}
+          placeholder={showInputPlaceholder ? placeholder : ''}
           onChange={(e) => {
             setSearch(e.target.value);
             if (!open) setOpen(true);
@@ -209,8 +313,8 @@ export function SearchableTableSelect({
           disabled={disabled}
           readOnly={disabled}
         />
-        <div className="flex items-center gap-1 flex-shrink-0">
-          {value && !disabled && (
+        <div className="flex items-center gap-1 flex-shrink-0 ml-auto">
+          {valueArr.length > 0 && !disabled && (
             <Button
               size="icon"
               variant="ghost"
@@ -262,7 +366,7 @@ export function SearchableTableSelect({
                 <tr>
                   <th
                     className="text-left px-3 py-2 font-medium text-slate-600 border-b border-slate-200"
-                    style={{ width: '40px' }}
+                    style={{ width: '32px' }}
                   >
                     <span className="sr-only">选中</span>
                   </th>
@@ -291,11 +395,12 @@ export function SearchableTableSelect({
                   </tr>
                 ) : (
                   filteredOptions.map((opt, idx) => {
-                    const isSelected = opt[valueKey] === value;
+                    const optVal = opt[valueKey] ?? '';
+                    const isSelected = valueArr.includes(optVal);
                     const isActive = idx === activeIndex;
                     return (
                       <tr
-                        key={opt[valueKey] ?? `${idx}`}
+                        key={optVal || `${idx}`}
                         data-index={idx}
                         className={cn(
                           'cursor-pointer transition-colors',
@@ -305,10 +410,17 @@ export function SearchableTableSelect({
                         )}
                         onClick={() => handleSelect(opt)}
                       >
-                        <td className="px-3 py-2 border-b border-slate-100 w-10">
-                          {isSelected && (
-                            <Check className="h-4 w-4 text-primary" />
-                          )}
+                        <td className="px-3 py-2 border-b border-slate-100 w-8">
+                          <span
+                            className={cn(
+                              'inline-flex items-center justify-center w-4 h-4 rounded border text-white',
+                              isSelected
+                                ? 'bg-primary border-primary'
+                                : 'border-slate-300 bg-white',
+                            )}
+                          >
+                            {isSelected && <Check className="h-3 w-3" />}
+                          </span>
                         </td>
                         {columns.map((col) => (
                           <td
@@ -340,9 +452,26 @@ export function SearchableTableSelect({
               </Button>
             </div>
           )}
+
+          {isMulti(props) && (
+            <div className="flex items-center justify-between px-3 py-2 border-t border-slate-100 bg-slate-50/80">
+              <span className="text-xs text-slate-500">
+                已选 {valueArr.length} 项
+              </span>
+              <Button
+                size="sm"
+                className="h-7 text-xs"
+                onClick={() => setOpen(false)}
+              >
+                完成
+              </Button>
+            </div>
+          )}
         </div>,
-        document.body
+        document.body,
       )}
     </div>
   );
 }
+
+export default SearchableTableSelect;

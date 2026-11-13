@@ -185,7 +185,7 @@ export default function SurgeryRequestPage() {
     operatingRoom: '',
     scheduledDate: '',
     estimatedDuration: '',
-    surgerySite: '',
+    surgerySite: [] as string[],
     surgeryPosition: '',
     incisionType: '',
     needIcu: '否',
@@ -337,7 +337,7 @@ export default function SurgeryRequestPage() {
         surgeryName: allSurgeryNamesStr || form.surgeryName || '未指定手术',
         surgeryLevel: primary.surgeryLevel || form.surgeryLevel,
         surgeryType: primary.surgeryType || form.surgeryType,
-        surgerySite: form.surgerySite,
+        surgerySite: Array.isArray(form.surgerySite) ? form.surgerySite.join('、') : form.surgerySite,
         surgeryPosition: form.surgeryPosition,
         incisionType: form.incisionType,
         needIcu: form.needIcu,
@@ -650,7 +650,7 @@ export default function SurgeryRequestPage() {
       operatingRoom: '',
       scheduledDate: '',
       estimatedDuration: '',
-      surgerySite: '',
+      surgerySite: [] as string[],
       surgeryPosition: '',
       incisionType: '',
       needIcu: '否',
@@ -809,7 +809,7 @@ export default function SurgeryRequestPage() {
       operatingRoom: record.operatingRoom || '',
       scheduledDate: record.scheduledDate || '',
       estimatedDuration: record.estimatedDuration || '',
-      surgerySite: record.surgerySite || '',
+      surgerySite: (record.surgerySite || '').split('、').filter(Boolean),
       surgeryPosition: record.surgeryPosition || '',
       incisionType: record.incisionType || '',
       needIcu: record.needIcu || '否',
@@ -911,7 +911,7 @@ export default function SurgeryRequestPage() {
         operatingRoom: form.operatingRoom,
         scheduledDate: form.scheduledDate,
         estimatedDuration: form.estimatedDuration,
-        surgerySite: form.surgerySite,
+        surgerySite: Array.isArray(form.surgerySite) ? form.surgerySite.join('、') : form.surgerySite,
         surgeryPosition: form.surgeryPosition,
         incisionType: form.incisionType,
         needIcu: form.needIcu,
@@ -1240,7 +1240,7 @@ export default function SurgeryRequestPage() {
     }
   };
 
-  // 导出空白模板
+  // 导出空白模板（PNG 格式，A4 比例，无患者数据无签名）
   const handleExportTemplate = async () => {
     toast.info('正在生成空白模板...');
     try {
@@ -1316,9 +1316,19 @@ export default function SurgeryRequestPage() {
       container.style.pointerEvents = 'none';
       container.style.zIndex = '-1';
 
-      const { exportNodeToDocx } = await import('@client/src/utils/export-html-to-docx');
       try {
-        await exportNodeToDocx(printNode, { fileName: '手术申请单_空白模板.docx' });
+        const { toPng } = await import('html-to-image');
+        const dataUrl = await toPng(printNode, {
+          pixelRatio: 3,
+          cacheBust: true,
+          backgroundColor: '#ffffff',
+        });
+
+        const link = document.createElement('a');
+        link.download = '手术申请单_空白模板.png';
+        link.href = dataUrl;
+        link.click();
+        toast.success('导出空白模板成功');
       } finally {
         if (container.parentNode) container.parentNode.removeChild(container);
       }
@@ -1886,6 +1896,7 @@ export default function SurgeryRequestPage() {
                 <div>
                   <Label className="text-sm text-slate-600 mb-1 block">手术部位</Label>
                   <SearchableTableSelect
+                    multiple={true}
                     value={form.surgerySite}
                     onChange={(v) => setForm({ ...form, surgerySite: v })}
                     options={SURGERY_SITES.map((s) => ({ ...s, value: s.name, label: s.name }))}
@@ -1894,7 +1905,7 @@ export default function SurgeryRequestPage() {
                       { key: 'category', label: '分类', width: '25%' },
                       { key: 'description', label: '说明' },
                     ]}
-                    placeholder="请选择手术部位"
+                    placeholder="请选择手术部位（可多选）"
                     searchPlaceholder="搜索部位名称/分类..."
                     allowCustom={true}
                     valueKey="value"
@@ -2542,6 +2553,7 @@ export default function SurgeryRequestPage() {
                 <div>
                   <Label className="text-sm text-slate-600 mb-1 block">手术部位</Label>
                   <SearchableTableSelect
+                    multiple={true}
                     value={form.surgerySite}
                     onChange={(v) => setForm({ ...form, surgerySite: v })}
                     options={SURGERY_SITES.map((s) => ({ ...s, value: s.name, label: s.name }))}
@@ -2550,7 +2562,7 @@ export default function SurgeryRequestPage() {
                       { key: 'category', label: '分类', width: '25%' },
                       { key: 'description', label: '说明' },
                     ]}
-                    placeholder="请选择手术部位"
+                    placeholder="请选择手术部位（可多选）"
                     searchPlaceholder="搜索部位名称/分类..."
                     allowCustom={true}
                     valueKey="value"
