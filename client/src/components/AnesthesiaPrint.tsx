@@ -180,7 +180,7 @@ export const AnesthesiaPrint: React.FC<AnesthesiaPrintProps> = ({
           titleLetterSpacing="0.15em"
           showDivider={true}
           dividerWidth="3px"
-          hospitalBlockWidth={420}
+          nameBlockWidthRatio={0.8}
           subtitleContent={
             <div
               style={{

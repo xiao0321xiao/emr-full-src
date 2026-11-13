@@ -162,7 +162,7 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
           titleFontSize={20}
           titleLetterSpacing="0.15em"
           showDivider={false}
-          hospitalBlockWidth={420}
+          nameBlockWidthRatio={0.8}
           className="no-break-inside"
         />
 

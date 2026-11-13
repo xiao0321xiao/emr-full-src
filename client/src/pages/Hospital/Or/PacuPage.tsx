@@ -312,7 +312,7 @@ export default function PacuPage() {
     titleFontSize: 22,
     titleLetterSpacing: '0.3em',
     enLetterSpacing: '0.12em',
-    hospitalBlockWidth: 270,
+    nameBlockWidthRatio: 0.8,
     rightContentHtml: `<div class="print-patient-info"><div>姓名：${escapeHtml(r.patient)} &nbsp; 性别：${escapeHtml(r.gender)} &nbsp; 年龄：${r.age || ''}岁</div><div>${formatPatientLine({ department: '', bedNo: '', patientNo: '' })}</div></div>`,
     showDivider: true,
     titleMarginTop: 8,

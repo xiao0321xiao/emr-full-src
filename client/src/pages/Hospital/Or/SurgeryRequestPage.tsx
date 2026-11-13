@@ -243,17 +243,18 @@ export default function SurgeryRequestPage() {
     id: string;
     surgeryId: string;
     surgeryName: string;
+    surgeryCode: string;
     surgeryLevel: HisSurgeryLevel;
     surgeryType: HisSurgeryType;
   }
   const [surgeryRows, setSurgeryRows] = useState<SurgeryRow[]>([
-    { id: `surg_row_0`, surgeryId: '', surgeryName: '', surgeryLevel: 'level_2', surgeryType: 'elective' },
+    { id: `surg_row_0`, surgeryId: '', surgeryName: '', surgeryCode: '', surgeryLevel: 'level_2', surgeryType: 'elective' },
   ]);
 
   const addSurgeryRow = () => {
     setSurgeryRows((prev) => [
       ...prev,
-      { id: `surg_row_${Date.now()}`, surgeryId: '', surgeryName: '', surgeryLevel: 'level_2', surgeryType: 'elective' },
+      { id: `surg_row_${Date.now()}`, surgeryId: '', surgeryName: '', surgeryCode: '', surgeryLevel: 'level_2', surgeryType: 'elective' },
     ]);
   };
 
@@ -329,14 +330,21 @@ export default function SurgeryRequestPage() {
         .filter(Boolean)
         .join('、');
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      const { diagnosis: _diagIds, diagnosisItems, surgeonTitle: _st, assistantTitle: _at, ...rest } = form;
+      const { diagnosis: _diagIds, diagnosisItems, surgeonTitle: _st, assistantTitle: _at, surgeryCode: _sc, ...rest } = form;
       const primary = primarySurgery;
       return createSurgeryRequest({
         ...rest,
         diagnosis: diagnosisStr,
         surgeryName: allSurgeryNamesStr || form.surgeryName || '未指定手术',
+        surgeryCode: primary.surgeryCode || form.surgeryCode || '',
         surgeryLevel: primary.surgeryLevel || form.surgeryLevel,
         surgeryType: primary.surgeryType || form.surgeryType,
+        surgeryItems: surgeryRows.filter((r) => r.surgeryName).map((r) => ({
+          name: r.surgeryName,
+          code: r.surgeryCode,
+          level: r.surgeryLevel,
+          type: r.surgeryType,
+        })),
         surgerySite: Array.isArray(form.surgerySite) ? form.surgerySite.join('、') : form.surgerySite,
         surgeryPosition: form.surgeryPosition,
         incisionType: form.incisionType,
@@ -550,7 +558,7 @@ export default function SurgeryRequestPage() {
     setSelectedBedId('');
     // 重置手术行为空行
     setSurgeryRows([
-      { id: `surg_row_${Date.now()}`, surgeryId: '', surgeryName: '', surgeryLevel: 'level_2', surgeryType: 'elective' },
+      { id: `surg_row_${Date.now()}`, surgeryId: '', surgeryName: '', surgeryCode: '', surgeryLevel: 'level_2', surgeryType: 'elective' },
     ]);
     setSelectedSurgeryId('');
   };
@@ -605,10 +613,10 @@ export default function SurgeryRequestPage() {
     // 同时更新第一行手术
     setSurgeryRows((prev) => {
       if (prev.length === 0) {
-        return [{ id: `surg_row_${Date.now()}`, surgeryId: surgery.id, surgeryName: surgery.name, surgeryLevel: newLevel, surgeryType: 'elective' }];
+        return [{ id: `surg_row_${Date.now()}`, surgeryId: surgery.id, surgeryName: surgery.name, surgeryCode: surgery.icd9Code || '', surgeryLevel: newLevel, surgeryType: 'elective' }];
       }
       const updated = [...prev];
-      updated[0] = { ...updated[0], surgeryId: surgery.id, surgeryName: surgery.name, surgeryLevel: newLevel };
+      updated[0] = { ...updated[0], surgeryId: surgery.id, surgeryName: surgery.name, surgeryCode: surgery.icd9Code || '', surgeryLevel: newLevel };
       return updated;
     });
   };
@@ -685,7 +693,7 @@ export default function SurgeryRequestPage() {
     setSelectedSurgeryDeptId('');
     setDeptEditable(false);
     setSurgeryRows([
-      { id: `surg_row_${Date.now()}`, surgeryId: '', surgeryName: '', surgeryLevel: 'level_2', surgeryType: 'elective' },
+      { id: `surg_row_${Date.now()}`, surgeryId: '', surgeryName: '', surgeryCode: '', surgeryLevel: 'level_2', surgeryType: 'elective' },
     ]);
   };
 
@@ -836,8 +844,29 @@ export default function SurgeryRequestPage() {
       anesthesiaOpinion: record.anesthesiaOpinion || '',
     });
 
-    // 手术行：从已保存的手术名初始化
-    if (surgeryNamesFromRecord.length > 0) {
+    // 手术行：优先用后端返回的 surgeryItems 数组，否则从名称反查
+    if (record.surgeryItems && record.surgeryItems.length > 0) {
+      const rows: SurgeryRow[] = record.surgeryItems.map((item, idx) => {
+        let surgId = '';
+        try {
+          const results = searchSurgeries(item.name, { limit: 3, system: 'all' });
+          const exact = results.find((e) => e.name === item.name);
+          surgId = exact ? exact.key : results[0]?.key || '';
+        } catch (_e) {
+          surgId = '';
+        }
+        return {
+          id: `edit_surg_${idx}_${Date.now()}`,
+          surgeryId: surgId,
+          surgeryName: item.name,
+          surgeryCode: item.code || '',
+          surgeryLevel: (item.level as HisSurgeryLevel) || (idx === 0 ? (record.surgeryLevel || 'level_2') : 'level_2'),
+          surgeryType: (item.type as HisSurgeryType) || (idx === 0 ? (record.surgeryType || 'elective') : 'elective'),
+        };
+      });
+      setSurgeryRows(rows);
+      setSelectedSurgeryId(rows[0]?.surgeryId || matchedSurgeryId);
+    } else if (surgeryNamesFromRecord.length > 0) {
       const rows: SurgeryRow[] = surgeryNamesFromRecord.map((name, idx) => {
         let surgId = '';
         try {
@@ -851,6 +880,7 @@ export default function SurgeryRequestPage() {
           id: `edit_surg_${idx}_${Date.now()}`,
           surgeryId: surgId,
           surgeryName: name,
+          surgeryCode: '',
           surgeryLevel: idx === 0 ? (record.surgeryLevel || 'level_2') : 'level_2',
           surgeryType: idx === 0 ? (record.surgeryType || 'elective') : 'elective',
         };
@@ -859,7 +889,7 @@ export default function SurgeryRequestPage() {
       setSelectedSurgeryId(rows[0]?.surgeryId || matchedSurgeryId);
     } else {
       setSurgeryRows([
-        { id: `edit_surg_0_${Date.now()}`, surgeryId: matchedSurgeryId, surgeryName: firstSurgeryName, surgeryLevel: record.surgeryLevel || 'level_2', surgeryType: record.surgeryType || 'elective' },
+        { id: `edit_surg_0_${Date.now()}`, surgeryId: matchedSurgeryId, surgeryName: firstSurgeryName, surgeryCode: record.surgeryCode || '', surgeryLevel: record.surgeryLevel || 'level_2', surgeryType: record.surgeryType || 'elective' },
       ]);
       setSelectedSurgeryId(matchedSurgeryId);
     }
@@ -897,8 +927,15 @@ export default function SurgeryRequestPage() {
         ward: form.ward,
         bedNo: form.bedNo,
         surgeryName: surgeryNames || form.surgeryName,
+        surgeryCode: primary?.surgeryCode || form.surgeryCode || '',
         surgeryLevel: primary?.surgeryLevel || form.surgeryLevel,
         surgeryType: primary?.surgeryType || form.surgeryType,
+        surgeryItems: surgeryRows.filter((r) => r.surgeryName).map((r) => ({
+          name: r.surgeryName,
+          code: r.surgeryCode,
+          level: r.surgeryLevel,
+          type: r.surgeryType,
+        })),
         anesthesiaType: form.anesthesiaType,
         diagnosis: diagnosisStr,
         indication: form.indication,
@@ -926,7 +963,6 @@ export default function SurgeryRequestPage() {
         pastHistory: form.pastHistory,
         pastSurgeryHistory: form.pastSurgeryHistory,
         comorbidities: form.comorbidities,
-        surgeryCode: form.surgeryCode,
         implants: form.implants,
         preoperativeMeds: form.preoperativeMeds,
         preoperativePrep: form.preoperativePrep,
@@ -1761,21 +1797,35 @@ export default function SurgeryRequestPage() {
                         </Button>
                       )}
                     </div>
-                    <div className="grid grid-cols-2 gap-2">
-                      <div className="col-span-2">
+                    <div className="grid grid-cols-3 gap-2">
+                      <div className="col-span-3">
                         <SurgerySelect
                           value={row.surgeryId}
                           onChange={(s) => {
                             const item = s as SurgeryItem;
                             const newLevel = GRADE_TO_LEVEL[item.grade] || 'level_2';
-                            updateSurgeryRow(row.id, { surgeryId: item.id, surgeryName: item.name, surgeryLevel: newLevel });
+                            updateSurgeryRow(row.id, { surgeryId: item.id, surgeryName: item.name, surgeryCode: item.icd9Code || '', surgeryLevel: newLevel });
                             if (idx === 0) {
                               setSelectedSurgeryId(item.id);
-                              setForm((prev) => ({ ...prev, surgeryName: item.name, surgeryLevel: newLevel }));
+                              setForm((prev) => ({ ...prev, surgeryName: item.name, surgeryLevel: newLevel, surgeryCode: item.icd9Code || '' }));
                             }
                           }}
                           placeholder="搜索手术名称/编码"
                           enableModal={false}
+                        />
+                      </div>
+                      <div>
+                        <Label className="text-xs text-slate-500 mb-1 block">手术编码</Label>
+                        <Input
+                          value={row.surgeryCode}
+                          onChange={(e) => {
+                            updateSurgeryRow(row.id, { surgeryCode: e.target.value });
+                            if (idx === 0) {
+                              setForm((prev) => ({ ...prev, surgeryCode: e.target.value }));
+                            }
+                          }}
+                          placeholder="ICD-9-CM-3 编码"
+                          className="h-8 text-xs font-mono bg-slate-50"
                         />
                       </div>
                       <div>
@@ -2091,13 +2141,16 @@ export default function SurgeryRequestPage() {
                 </div>
                 <div>
                   <Label className="text-sm text-slate-600 mb-1 block">预计时长（分钟）</Label>
-                  <Input
-                    type="number"
-                    value={form.estimatedDuration}
-                    onChange={(e) => setForm({ ...form, estimatedDuration: e.target.value })}
-                    className="h-9"
-                    placeholder="请输入预计时长"
-                  />
+                  <div className="flex items-center">
+                    <Input
+                      type="number"
+                      value={form.estimatedDuration}
+                      onChange={(e) => setForm({ ...form, estimatedDuration: e.target.value })}
+                      className="h-9 flex-1 rounded-r-none border-r-0"
+                      placeholder="请输入预计时长"
+                    />
+                    <span className="flex h-9 items-center rounded-r-md border border-l-0 border-input bg-secondary/30 px-3 text-sm text-slate-500">分钟</span>
+                  </div>
                 </div>
               </div>
               <div className="col-span-2 mt-3">
@@ -2383,21 +2436,35 @@ export default function SurgeryRequestPage() {
                         </Button>
                       )}
                     </div>
-                    <div className="grid grid-cols-2 gap-2">
-                      <div className="col-span-2">
+                    <div className="grid grid-cols-3 gap-2">
+                      <div className="col-span-3">
                         <SurgerySelect
                           value={row.surgeryId}
                           onChange={(s) => {
                             const item = s as SurgeryItem;
                             const newLevel = GRADE_TO_LEVEL[item.grade] || 'level_2';
-                            updateSurgeryRow(row.id, { surgeryId: item.id, surgeryName: item.name, surgeryLevel: newLevel });
+                            updateSurgeryRow(row.id, { surgeryId: item.id, surgeryName: item.name, surgeryCode: item.icd9Code || '', surgeryLevel: newLevel });
                             if (idx === 0) {
                               setSelectedSurgeryId(item.id);
-                              setForm((prev) => ({ ...prev, surgeryName: item.name, surgeryLevel: newLevel }));
+                              setForm((prev) => ({ ...prev, surgeryName: item.name, surgeryLevel: newLevel, surgeryCode: item.icd9Code || '' }));
                             }
                           }}
                           placeholder="搜索手术名称/编码"
                           enableModal={false}
+                        />
+                      </div>
+                      <div>
+                        <Label className="text-xs text-slate-500 mb-1 block">手术编码</Label>
+                        <Input
+                          value={row.surgeryCode}
+                          onChange={(e) => {
+                            updateSurgeryRow(row.id, { surgeryCode: e.target.value });
+                            if (idx === 0) {
+                              setForm((prev) => ({ ...prev, surgeryCode: e.target.value }));
+                            }
+                          }}
+                          placeholder="ICD-9-CM-3 编码"
+                          className="h-8 text-xs font-mono bg-slate-50"
                         />
                       </div>
                       <div>
@@ -2748,13 +2815,16 @@ export default function SurgeryRequestPage() {
                 </div>
                 <div>
                   <Label className="text-sm text-slate-600 mb-1 block">预计时长（分钟）</Label>
-                  <Input
-                    type="number"
-                    value={form.estimatedDuration}
-                    onChange={(e) => setForm({ ...form, estimatedDuration: e.target.value })}
-                    className="h-9"
-                    placeholder="请输入预计时长"
-                  />
+                  <div className="flex items-center">
+                    <Input
+                      type="number"
+                      value={form.estimatedDuration}
+                      onChange={(e) => setForm({ ...form, estimatedDuration: e.target.value })}
+                      className="h-9 flex-1 rounded-r-none border-r-0"
+                      placeholder="请输入预计时长"
+                    />
+                    <span className="flex h-9 items-center rounded-r-md border border-l-0 border-input bg-secondary/30 px-3 text-sm text-slate-500">分钟</span>
+                  </div>
                 </div>
               </div>
               <div className="col-span-2 mt-3">
@@ -2910,7 +2980,11 @@ export default function SurgeryRequestPage() {
               surgeryDept: selectedRecord.surgeryDepartment || selectedRecord.department || '',
               bedNo: selectedRecord.bedNo || '',
               patientNo: selectedRecord.inpatientId || '',
-              surgeries: [selectedRecord.surgeryName || ''],
+              surgeries: selectedRecord.surgeryItems && selectedRecord.surgeryItems.length > 0
+                ? selectedRecord.surgeryItems.map((item) =>
+                    item.code ? `${item.name}（${item.code}）` : item.name,
+                  )
+                : [selectedRecord.surgeryName || ''],
               surgerySite: selectedRecord.surgerySite || '',
               surgeryPosition: selectedRecord.surgeryPosition || '',
               incisionType: selectedRecord.incisionType || '',
