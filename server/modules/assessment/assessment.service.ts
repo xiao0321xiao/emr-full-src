@@ -14,6 +14,7 @@ import {
   assessmentTaskRecords,
   userSessions,
   assessmentCodes,
+  hisExaminationRequests,
 } from '@server/database/schema';
 import type {
   CreateAssessmentRequest,
@@ -46,16 +47,16 @@ export class AssessmentService {
         throw new BadRequestException('测评码不存在');
       }
       const code = codeRow[0];
-      codeId = code.id;
+      codeId = codeRow[0].id;
       if (code.status === 'completed' || code.status === 'used') {
-        throw new BadRequestException('该测评码已完成测评，不可重复作答');
+        throw new ConflictException('该测评码已完成测评，不可重复作答');
       }
       if (code.status !== 'active') {
-        throw new BadRequestException('该测评码不可用');
+        throw new ConflictException('该测评码已失效');
       }
       // 检查是否过期
       if (code.expiresAt && code.expiresAt.getTime() < Date.now()) {
-        throw new BadRequestException('该测评码已过期');
+        throw new ConflictException('该测评码已过期');
       }
     }
 
@@ -127,16 +128,37 @@ export class AssessmentService {
     }
 
     // 标记测评码为已使用
+    let codeRow: typeof assessmentCodes.$inferSelect | undefined;
     if (codeId) {
-      await this.db
+      const [updated] = await this.db
         .update(assessmentCodes)
         .set({
           status: 'completed',
           usedAt: new Date(),
           assessmentId: row.id,
         })
-        .where(eq(assessmentCodes.id, codeId));
+        .where(eq(assessmentCodes.id, codeId))
+        .returning();
+      codeRow = updated;
     }
+
+    // 回写病历辅助检查（his_examination_requests）
+    this.writeBackExaminationResult({
+      assessmentId: row.id,
+      scaleKey: dto.scaleKey,
+      scaleName: dto.scaleName,
+      totalScore: dto.totalScore,
+      factorScores: dto.factorScores,
+      resultLevel: dto.resultLevel,
+      resultDiagnosis: dto.resultDiagnosis,
+      resultSuggestion: dto.resultSuggestion,
+      clinicRecordId: safeClinicRecordId,
+      patientName: dto.userName,
+      codePatientName: codeRow?.patientName ?? undefined,
+      codePatientKey: codeRow?.patientKey ?? undefined,
+    }).catch((err: unknown) => {
+      this.logger.warn('回写辅助检查结果失败', err instanceof Error ? err.message : String(err));
+    });
 
     this.logger.log(`测评记录已创建: ${row.id}`);
     return row.id;
@@ -161,25 +183,20 @@ export class AssessmentService {
     const isExpired = row.expiresAt && row.expiresAt.getTime() < Date.now();
     const isUsed = row.status === 'completed' || row.status === 'used';
 
-    let status: 'active' | 'completed' | 'expired' = 'active';
-    let used = false;
-    let message: string | undefined;
-
     if (isUsed) {
-      status = 'completed';
-      used = true;
-      message = '该测评码已完成测评，不可重复作答';
-    } else if (isExpired) {
-      status = 'expired';
-      used = false;
-      message = '该测评码已过期';
+      throw new ConflictException('该测评码已完成测评，不可重复作答');
+    }
+    if (isExpired) {
+      throw new ConflictException('该测评码已过期');
+    }
+    if (row.status !== 'active') {
+      throw new ConflictException('该测评码已失效');
     }
 
     return {
       code: row.code,
-      status,
-      used,
-      message,
+      status: 'active',
+      used: false,
       scaleKey: row.scaleKey ?? undefined,
       scaleName: row.scaleName ?? undefined,
       patientName: row.patientName ?? undefined,
@@ -189,6 +206,111 @@ export class AssessmentService {
       expiresAt: row.expiresAt ? row.expiresAt.toISOString() : undefined,
       usedAt: row.usedAt ? row.usedAt.toISOString() : undefined,
     };
+  }
+
+  /**
+   * 回写病历辅助检查结果
+   * 优先按 clinicRecordId + examItem 匹配，兜底按 patientName + examItem + status='pending' 匹配
+   * 找不到时仅打 warn 日志，不抛出异常
+   */
+  private async writeBackExaminationResult(params: {
+    assessmentId: string;
+    scaleKey: string;
+    scaleName: string;
+    totalScore: number;
+    factorScores: Record<string, number>;
+    resultLevel: string;
+    resultDiagnosis: string;
+    resultSuggestion: string;
+    clinicRecordId?: string;
+    patientName: string;
+    codePatientName?: string;
+    codePatientKey?: string;
+  }): Promise<void> {
+    const {
+      assessmentId,
+      scaleKey,
+      scaleName,
+      totalScore,
+      factorScores,
+      resultLevel,
+      resultDiagnosis,
+      resultSuggestion,
+      clinicRecordId,
+      patientName,
+      codePatientName,
+      codePatientKey,
+    } = params;
+
+    const resultSummary = `总分：${totalScore}，分级：${resultLevel}，结论：${resultDiagnosis}`;
+    const resultData = {
+      assessmentId,
+      totalScore,
+      factorScores,
+      resultLevel,
+      resultDiagnosis,
+      resultSuggestion,
+      scaleKey,
+      scaleName,
+    };
+
+    let examRows: typeof hisExaminationRequests.$inferSelect[] = [];
+
+    // 优先方案：按 clinicRecordId + examItem 匹配
+    if (clinicRecordId) {
+      examRows = await this.db
+        .select()
+        .from(hisExaminationRequests)
+        .where(
+          and(
+            eq(hisExaminationRequests.clinicRecordId, clinicRecordId),
+            eq(hisExaminationRequests.examItem, scaleName),
+          ),
+        )
+        .limit(1);
+    }
+
+    // 兜底方案：按 patientName + examItem + status='pending' 匹配
+    if (examRows.length === 0) {
+      const nameToMatch = codePatientName || patientName;
+      if (nameToMatch) {
+        examRows = await this.db
+          .select()
+          .from(hisExaminationRequests)
+          .where(
+            and(
+              eq(hisExaminationRequests.examItem, scaleName),
+              eq(hisExaminationRequests.status, 'pending'),
+              eq(hisExaminationRequests.patientName, nameToMatch),
+            ),
+          )
+          .orderBy(desc(hisExaminationRequests.createdAt))
+          .limit(1);
+      }
+    }
+
+    if (examRows.length === 0) {
+      this.logger.warn(
+        `未找到匹配的辅助检查记录，跳过回写: scale=${scaleName}, ` +
+        `clinicRecordId=${clinicRecordId ?? 'N/A'}, patient=${codePatientName || patientName}`,
+      );
+      return;
+    }
+
+    const examRow = examRows[0];
+    await this.db
+      .update(hisExaminationRequests)
+      .set({
+        status: 'completed',
+        result: resultSummary,
+        resultData: resultData as unknown as Record<string, unknown>,
+        resultTime: new Date(),
+      })
+      .where(eq(hisExaminationRequests.id, examRow.id));
+
+    this.logger.log(
+      `辅助检查结果已回写: examId=${examRow.id}, scale=${scaleName}, assessment=${assessmentId}`,
+    );
   }
 
   async findOne(id: string): Promise<GetAssessmentResponse> {

@@ -1,0 +1,95 @@
+.hospital-header {
+  page-break-after: avoid;
+  break-after: avoid;
+  margin-bottom: 3mm;
+  position: relative;
+}
+
+.hospital-header-top {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hospital-header-emblem-block {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3mm;
+  margin: 0 auto;
+}
+
+.hospital-header-emblem {
+  width: 14mm;
+  height: 14mm;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.hospital-header-names {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: stretch;
+  flex: 1;
+  min-width: 0;
+}
+
+.hospital-header-name-cn {
+  font-family: "SimHei", "黑体", "STHeiti", sans-serif;
+  font-size: 18pt;
+  font-weight: bold;
+  line-height: 1.2;
+  letter-spacing: 2px;
+  text-align: justify;
+  text-align-last: justify;
+  width: 100%;
+  color: #000;
+}
+
+.hospital-header-name-en {
+  font-family: "Palatino", "Palatino Linotype", Georgia, "Times New Roman", serif;
+  font-style: italic;
+  font-size: 9pt;
+  color: #4a5568;
+  line-height: 1.2;
+  margin-top: 2px;
+  letter-spacing: 1.5px;
+  text-align: justify;
+  text-align-last: justify;
+  padding-left: 2px;
+  width: 100%;
+  white-space: nowrap;
+}
+
+.hospital-header-title-block {
+  text-align: center;
+  margin-top: 2mm;
+}
+
+.hospital-header-title-cn {
+  font-family: "SimHei", "黑体", "STHeiti", sans-serif;
+  font-size: 16pt;
+  font-weight: bold;
+  letter-spacing: 0.4em;
+  text-indent: 0.4em;
+  line-height: 1.2;
+  color: #000;
+}
+
+.hospital-header-title-en {
+  font-size: 8pt;
+  color: #4a5568;
+  letter-spacing: 1px;
+  margin-top: 2px;
+  line-height: 1.2;
+  font-family: Georgia, "Times New Roman", serif;
+}
+
+.hospital-header-divider {
+  height: 1.5px;
+  background: #2d3748;
+  margin-top: 2mm;
+  margin-bottom: 2mm;
+}

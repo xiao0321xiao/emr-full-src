@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect } from 'react';
 import { Check } from 'lucide-react';
-import { SearchableSelect } from '@client/src/components/SearchableSelect';
+import { SearchMultiSelect } from '@client/src/components/SearchMultiSelect';
 import { searchIcd, loadIcd10, loadIcd11 } from '@client/src/data/icd-search';
 import type { IcdEntry } from '@client/src/data/icd-search';
 import { logger } from '@lark-apaas/client-toolkit/logger';
@@ -152,7 +152,7 @@ export function DiagnosisSelect(props: DiagnosisSelectProps) {
   };
 
   return (
-    <SearchableSelect<DiagnosisItem>
+    <SearchMultiSelect<DiagnosisItem>
       items={allItems}
       value={multiple ? valueArr : valueArr[0] ?? ''}
       onChange={handleChange}
@@ -168,11 +168,9 @@ export function DiagnosisSelect(props: DiagnosisSelectProps) {
       onConfirm={multiple ? (props as DiagnosisSelectMultiProps).onConfirm : undefined}
       loading={isSearching}
       onSearch={handleSearch}
-      disableClientFilter
-      showChips={multiple}
       emptyText="无匹配诊断"
       createText={(kw) => `+ 自定义诊断：${kw}`}
-      maxVisible={50}
+      maxHeight={320}
       renderItem={(item, selected) => (
         <div className="flex items-center gap-2">
           {multiple && (

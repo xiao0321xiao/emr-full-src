@@ -1,5 +1,6 @@
 import React, { type ReactNode } from 'react';
 import { DocumentPrintHeader } from '@client/src/components/print/DocumentPrintHeader';
+import { Image } from '@client/src/components/ui/image';
 import './a4-outpatient-record.css';
 
 /** 诊断条目 */
@@ -171,7 +172,6 @@ export function OutpatientRecordA4({
             </tr>
           </tbody>
         </table>
-      </div>
 
       {/* ===== 正文 ===== */}
 
