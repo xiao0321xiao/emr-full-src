@@ -7,6 +7,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { Search, ChevronDown, X, Plus, Check, Loader2 } from 'lucide-react';
 import { Input } from '@client/src/components/ui/input';
 import { Button } from '@client/src/components/ui/button';
@@ -174,6 +175,14 @@ export function SearchMultiSelect<T extends object>({
     setSearch('');
   }, []);
 
+  const [portalContainer, setPortalContainer] = useState<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (!containerRef.current) return;
+    const el = containerRef.current.closest<HTMLElement>('[data-slot="dialog-content"]');
+    setPortalContainer(el ?? document.body);
+  }, []);
+
   // outside click: mousedown on document, close if target not inside panel or trigger
   useEffect(() => {
     if (!open) return;
@@ -190,6 +199,30 @@ export function SearchMultiSelect<T extends object>({
     document.addEventListener('mousedown', handleDocMouseDown);
     return () => document.removeEventListener('mousedown', handleDocMouseDown);
   }, [open, handleClose]);
+
+  // ----- portal panel positioning -----
+  const positionPanel = useCallback(() => {
+    if (!containerRef.current || !panelRef.current) return;
+    const rect = containerRef.current.getBoundingClientRect();
+    const panel = panelRef.current;
+    panel.style.position = 'fixed';
+    panel.style.top = `${rect.bottom + 4}px`;
+    panel.style.left = `${rect.left}px`;
+    panel.style.width = `${rect.width}px`;
+    panel.style.zIndex = '9999';
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    positionPanel();
+    const handleReposition = () => positionPanel();
+    window.addEventListener('resize', handleReposition);
+    window.addEventListener('scroll', handleReposition, true);
+    return () => {
+      window.removeEventListener('resize', handleReposition);
+      window.removeEventListener('scroll', handleReposition, true);
+    };
+  }, [open, positionPanel]);
 
   // ----- selection logic -----
   const emitValueFromItems = (vals: string[]) => {
@@ -490,11 +523,12 @@ export function SearchMultiSelect<T extends object>({
       </div>
 
       {/* Panel */}
-      {open && (
+      {open && portalContainer && createPortal(
         <div
           ref={panelRef}
-          className="absolute left-0 right-0 z-50 bg-white border border-slate-200 rounded-lg shadow-[0_4px_20px_rgba(0,0,0,0.12)] flex flex-col overflow-hidden"
-          style={{ top: 'calc(100% + 4px)' }}
+          className="bg-white border border-slate-200 rounded-lg shadow-[0_4px_20px_rgba(0,0,0,0.12)] flex flex-col overflow-hidden"
+          style={{ position: 'fixed', zIndex: 9999 }}
+          onMouseDown={(e) => e.stopPropagation()}
         >
           {/* Search input */}
           <div className="flex items-center px-3 py-2 border-b border-slate-100 flex-shrink-0">
@@ -639,7 +673,8 @@ export function SearchMultiSelect<T extends object>({
               </div>
             </div>
           )}
-        </div>
+        </div>,
+        portalContainer
       )}
     </div>
   );
