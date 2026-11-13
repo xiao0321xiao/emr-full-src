@@ -1133,22 +1133,35 @@ export class HisService implements OnModuleInit {
     const pageSize = Math.min(Math.max(1, params.pageSize), 500);
     const offset = (page - 1) * pageSize;
 
-    // 科室有床位查询时，先自动补齐床位（空科室首次访问时生成 500 张）
+    let safeDeptId: string | undefined;
     if (params.deptId) {
-      const safeDeptId = safeUuid(params.deptId);
-      if (safeDeptId) {
-        const [{ cnt }] = await this.db
-          .select({ cnt: count() })
-          .from(hisBeds)
-          .where(eq(hisBeds.deptId, safeDeptId));
-        if (Number(cnt) < 500) {
-          await this.ensureBedsForDepartment(safeDeptId);
-        }
+      safeDeptId = safeUuid(params.deptId);
+      if (!safeDeptId) {
+        const [deptRow] = await this.db
+          .select({ id: hisDepartments.id })
+          .from(hisDepartments)
+          .where(or(
+            eq(hisDepartments.code, params.deptId),
+            ilike(hisDepartments.name, params.deptId),
+          ))
+          .limit(1);
+        if (deptRow) safeDeptId = deptRow.id;
+      }
+    }
+
+    // 科室有床位查询时，先自动补齐床位（空科室首次访问时生成 500 张）
+    if (safeDeptId) {
+      const [{ cnt }] = await this.db
+        .select({ cnt: count() })
+        .from(hisBeds)
+        .where(eq(hisBeds.deptId, safeDeptId));
+      if (Number(cnt) < 500) {
+        await this.ensureBedsForDepartment(safeDeptId);
       }
     }
 
     const conditions = [];
-    if (params.deptId) conditions.push(eq(hisBeds.deptId, params.deptId));
+    if (safeDeptId) conditions.push(eq(hisBeds.deptId, safeDeptId));
     if (params.ward) conditions.push(eq(hisBeds.ward, params.ward));
     if (params.status) conditions.push(eq(hisBeds.status, params.status));
     if (params.keyword) {
@@ -4787,16 +4800,28 @@ export class HisService implements OnModuleInit {
   ): Promise<{ id: string; requestNo: string }> {
     const requestNo = `RY${Date.now()}`;
 
+    const rawDeptId = dto.toDepartmentId;
+    let safeDeptId: string | undefined = safeUuid(rawDeptId);
+    if (!safeDeptId && rawDeptId && dto.toDepartment) {
+      const [deptByName] = await this.db
+        .select({ id: hisDepartments.id })
+        .from(hisDepartments)
+        .where(ilike(hisDepartments.name, dto.toDepartment.trim()))
+        .limit(1);
+      if (deptByName) safeDeptId = deptByName.id;
+    }
+
     let safeBedId: string | undefined;
-    if (dto.bedId) {
+    if (dto.bedId && safeDeptId) {
       safeBedId = safeUuid(dto.bedId);
-      if (!safeBedId && dto.toDepartmentId) {
+      if (!safeBedId) {
+        await this.ensureBedsForDepartment(safeDeptId);
         const [bedByNo] = await this.db
           .select({ id: hisBeds.id })
           .from(hisBeds)
           .where(and(
-            eq(hisBeds.deptId, dto.toDepartmentId),
-            eq(hisBeds.bedNo, dto.bedId),
+            eq(hisBeds.deptId, safeDeptId),
+            eq(hisBeds.bedNo, dto.bedId.trim()),
             eq(hisBeds.status, 'empty'),
           ))
           .limit(1);

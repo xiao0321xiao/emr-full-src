@@ -456,9 +456,14 @@ class CreateClinicRecordDto implements CreateClinicRecordRequest {
 
    @IsString()
    @IsOptional()
-   @MaxLength(20)
-   priority?: string;
- }
+    @MaxLength(20)
+    priority?: string;
+
+    @IsString()
+    @IsOptional()
+    @MaxLength(50)
+    bedId?: string;
+  }
 
 // ========== 住院证 DTO ==========
 
