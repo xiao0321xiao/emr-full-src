@@ -1,8 +1,10 @@
 import { Module } from '@nestjs/common';
 import { ClinicController, ClinicPatientsController } from './clinic.controller';
 import { ClinicService } from './clinic.service';
+import { DbHealthModule } from '../db-health/db-health.module';
 
 @Module({
+  imports: [DbHealthModule],
   controllers: [ClinicController, ClinicPatientsController],
   providers: [ClinicService],
   exports: [ClinicService],

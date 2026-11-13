@@ -787,6 +787,33 @@ export class ClinicService {
       // 2. 清理关联表（外键依赖，无 ON DELETE CASCADE）
       // 注意：按依赖顺序清理，避免外键约束报错
 
+      // 会诊申请
+      try {
+        await tx.execute(sql`
+          DELETE FROM his_consultations WHERE clinic_record_id = ${id}::uuid
+        `);
+      } catch {
+        // 表不存在或无权限时静默跳过
+      }
+
+      // 用血申请
+      try {
+        await tx.execute(sql`
+          DELETE FROM his_blood_requests WHERE clinic_record_id = ${id}::uuid
+        `);
+      } catch {
+        // 表不存在或无权限时静默跳过
+      }
+
+      // 住院证（clinic_record_id 是 varchar 类型）
+      try {
+        await tx.execute(sql`
+          DELETE FROM his_admission_requests WHERE clinic_record_id = ${id}
+        `);
+      } catch {
+        // 表不存在或无权限时静默跳过
+      }
+
       // 手术申请单
       try {
         await tx.execute(sql`

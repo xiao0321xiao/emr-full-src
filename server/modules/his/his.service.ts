@@ -50,6 +50,7 @@ import {
   patientMaster,
 } from '@server/database/schema';
 import { MailService } from '@server/modules/mail/mail.service';
+import { DbRetryService } from '@server/modules/db-health/db-retry.service';
 import type {
   DocumentRecordItem,
   ListDocumentRecordsRequest,
@@ -332,6 +333,7 @@ export class HisService implements OnModuleInit {
   constructor(
     @Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase,
     private readonly mailService: MailService,
+    private readonly dbRetryService: DbRetryService,
   ) {}
 
   // 系统初始化：建表、创建初始管理员、预置字典和医保政策
@@ -4530,11 +4532,13 @@ export class HisService implements OnModuleInit {
 
     if (Object.keys(patch).length === 0) return;
 
-    const updated = await this.db
-      .update(clinicRecords)
-      .set(patch)
-      .where(eq(clinicRecords.id, id))
-      .returning({ id: clinicRecords.id });
+    const updated = await this.dbRetryService.withRetry(async (db) => {
+      return db
+        .update(clinicRecords)
+        .set(patch)
+        .where(eq(clinicRecords.id, id))
+        .returning({ id: clinicRecords.id });
+    });
     if (updated.length === 0) throw new NotFoundException('病历不存在');
   }
 
@@ -4619,38 +4623,40 @@ export class HisService implements OnModuleInit {
       const deptValue = dto.departments && dto.departments.length > 0
         ? dto.departments.join(',')
         : dto.department || '';
-      const [result] = await this.db
-        .insert(clinicRecords)
-        .values({
-          recordNo,
-          patientName: dto.patientName || '未填写',
-          gender: dto.gender || '',
-          age: dto.age || '',
-          phone: dto.phone || '',
-          visitMethod: dto.visitMethod || '',
-          cooperation: dto.cooperation || '',
-          occupation: dto.occupation || '',
-          education: dto.education || '',
-          ethnicity: dto.ethnicity || '',
-          nativePlace: dto.nativePlace || '',
-          address: dto.address || '',
-          department: deptValue,
-          visitDate: dto.visitDate || '',
-          chiefComplaint: dto.chiefComplaint || '',
-          presentIllness: dto.presentIllness || '',
-          pastHistory: dto.pastHistory || '',
-          personalHistory: dto.personalHistory || '',
-          familyHistory: dto.familyHistory || '',
-          physicalExam: JSON.stringify(dto.physicalExam || {}) as any,
-          auxiliaryExam: dto.auxiliaryExam || '',
-          diagnoses: JSON.stringify(dto.diagnoses || []) as any,
-          treatmentPlan: JSON.stringify(dto.treatmentPlan || []) as any,
-          nonDrugTreatment: dto.nonDrugTreatment || '',
-          healthEducation: dto.healthEducation || '',
-          prescriptions: JSON.stringify(dto.prescriptions || []) as any,
-          doctorName: dto.doctorName || '',
-        })
-        .returning({ id: clinicRecords.id, recordNo: clinicRecords.recordNo });
+      const [result] = await this.dbRetryService.withRetry(async (db) => {
+        return db
+          .insert(clinicRecords)
+          .values({
+            recordNo,
+            patientName: dto.patientName || '未填写',
+            gender: dto.gender || '',
+            age: dto.age || '',
+            phone: dto.phone || '',
+            visitMethod: dto.visitMethod || '',
+            cooperation: dto.cooperation || '',
+            occupation: dto.occupation || '',
+            education: dto.education || '',
+            ethnicity: dto.ethnicity || '',
+            nativePlace: dto.nativePlace || '',
+            address: dto.address || '',
+            department: deptValue,
+            visitDate: dto.visitDate || '',
+            chiefComplaint: dto.chiefComplaint || '',
+            presentIllness: dto.presentIllness || '',
+            pastHistory: dto.pastHistory || '',
+            personalHistory: dto.personalHistory || '',
+            familyHistory: dto.familyHistory || '',
+            physicalExam: JSON.stringify(dto.physicalExam || {}) as any,
+            auxiliaryExam: dto.auxiliaryExam || '',
+            diagnoses: JSON.stringify(dto.diagnoses || []) as any,
+            treatmentPlan: JSON.stringify(dto.treatmentPlan || []) as any,
+            nonDrugTreatment: dto.nonDrugTreatment || '',
+            healthEducation: dto.healthEducation || '',
+            prescriptions: JSON.stringify(dto.prescriptions || []) as any,
+            doctorName: dto.doctorName || '',
+          })
+          .returning({ id: clinicRecords.id, recordNo: clinicRecords.recordNo });
+      });
       return { id: result.id, recordNo: result.recordNo };
     } catch (err: unknown) {
       this.logger.error('HIS创建门诊病历失败', JSON.stringify(err, Object.getOwnPropertyNames(err)));
@@ -4661,36 +4667,39 @@ export class HisService implements OnModuleInit {
   // 删除门诊病历
   async deleteClinicRecord(id: string): Promise<void> {
     try {
-      await this.db.transaction(async (tx) => {
-        // 级联删除顺序：先子表后主表，避免外键约束报错
-        // 1. 手术申请
-        try { await tx.execute(sql`DELETE FROM his_surgery_requests WHERE clinic_record_id = ${id}::uuid`); } catch { /* 跳过 */ }
-        // 2. 用血申请
-        try { await tx.execute(sql`DELETE FROM his_blood_requests WHERE clinic_record_id = ${id}::uuid`); } catch { /* 跳过 */ }
-        // 3. 会诊申请
-        try { await tx.execute(sql`DELETE FROM his_consultations WHERE clinic_record_id = ${id}::uuid`); } catch { /* 跳过 */ }
-        // 4. 检查申请
-        try { await tx.execute(sql`DELETE FROM his_examination_requests WHERE clinic_record_id = ${id}::uuid`); } catch { /* 跳过 */ }
-        // 5. 处方（处方明细通过外键 cascade 自动清理）
-        try { await tx.execute(sql`DELETE FROM his_prescriptions WHERE clinic_record_id = ${id}::uuid`); } catch { /* 跳过 */ }
-        // 6. 发药/摆药
-        try { await tx.execute(sql`DELETE FROM his_pharmacy_dispenses WHERE clinic_record_id = ${id}::uuid`); } catch { /* 跳过 */ }
-        // 7. 收费记录
-        try { await tx.execute(sql`DELETE FROM his_fee_records WHERE clinic_record_id = ${id}::uuid`); } catch { /* 跳过 */ }
-        // 8. 住院证/诊断证明
-        try { await tx.execute(sql`DELETE FROM hospital_certificates WHERE clinic_record_id = ${id}::uuid`); } catch { /* 跳过 */ }
-        // 9. 心理测评记录
-        try { await tx.execute(sql`DELETE FROM assessments WHERE clinic_record_id = ${id}::uuid`); } catch { /* 跳过 */ }
-        // 10. 住院记录只断开关联（不删除住院主记录）
-        try { await tx.execute(sql`UPDATE his_inpatients SET clinic_record_id = NULL WHERE clinic_record_id = ${id}::uuid`); } catch { /* 跳过 */ }
+      await this.dbRetryService.withRetry(async () => {
+        await this.db.transaction(async (tx) => {
+          // 级联删除顺序：先子表后主表，避免外键约束报错
+          // 1. 手术申请
+          try { await tx.execute(sql`DELETE FROM his_surgery_requests WHERE clinic_record_id = ${id}::uuid`); } catch { /* 跳过 */ }
+          // 2. 用血申请
+          try { await tx.execute(sql`DELETE FROM his_blood_requests WHERE clinic_record_id = ${id}::uuid`); } catch { /* 跳过 */ }
+          // 3. 会诊申请
+          try { await tx.execute(sql`DELETE FROM his_consultations WHERE clinic_record_id = ${id}::uuid`); } catch { /* 跳过 */ }
+          // 4. 检查申请
+          try { await tx.execute(sql`DELETE FROM his_examination_requests WHERE clinic_record_id = ${id}::uuid`); } catch { /* 跳过 */ }
+          // 5. 处方（处方明细通过外键 cascade 自动清理）
+          try { await tx.execute(sql`DELETE FROM his_prescriptions WHERE clinic_record_id = ${id}::uuid`); } catch { /* 跳过 */ }
+          // 6. 发药/摆药
+          try { await tx.execute(sql`DELETE FROM his_pharmacy_dispenses WHERE clinic_record_id = ${id}::uuid`); } catch { /* 跳过 */ }
+          // 7. 收费记录
+          try { await tx.execute(sql`DELETE FROM his_fee_records WHERE clinic_record_id = ${id}::uuid`); } catch { /* 跳过 */ }
+          // 8. 住院证/诊断证明
+          try { await tx.execute(sql`DELETE FROM his_admission_requests WHERE clinic_record_id = ${id}`); } catch { /* 跳过 */ }
+          try { await tx.execute(sql`DELETE FROM hospital_certificates WHERE clinic_record_id = ${id}::uuid`); } catch { /* 跳过 */ }
+          // 9. 心理测评记录
+          try { await tx.execute(sql`DELETE FROM assessments WHERE clinic_record_id = ${id}::uuid`); } catch { /* 跳过 */ }
+          // 10. 住院记录只断开关联（不删除住院主记录）
+          try { await tx.execute(sql`UPDATE his_inpatients SET clinic_record_id = NULL WHERE clinic_record_id = ${id}::uuid`); } catch { /* 跳过 */ }
 
-        const result = await tx
-          .delete(clinicRecords)
-          .where(eq(clinicRecords.id, id))
-          .returning({ id: clinicRecords.id });
-        if (result.length === 0) {
-          throw new NotFoundException('病历记录不存在');
-        }
+          const result = await tx
+            .delete(clinicRecords)
+            .where(eq(clinicRecords.id, id))
+            .returning({ id: clinicRecords.id });
+          if (result.length === 0) {
+            throw new NotFoundException('病历记录不存在');
+          }
+        });
       });
     } catch (err) {
       if (err instanceof NotFoundException || err instanceof BadRequestException) throw err;
@@ -4712,9 +4721,11 @@ export class HisService implements OnModuleInit {
       throw new BadRequestException('删除ID列表不能为空');
     }
     const idArraySql = sql.join(ids.map((i) => sql`${i}::uuid`), sql`, `);
+    const idStrArraySql = sql.join(ids.map((i) => sql`${i}`), sql`, `);
 
     try {
-      const result = await this.db.transaction(async (tx) => {
+      const result = await this.dbRetryService.withRetry(async () => {
+        return this.db.transaction(async (tx) => {
         // 级联删除顺序：先子表后主表
         // 1. 手术申请
         try { await tx.execute(sql`DELETE FROM his_surgery_requests WHERE clinic_record_id = ANY(ARRAY[${idArraySql}])`); } catch { /* 跳过 */ }
@@ -4731,16 +4742,18 @@ export class HisService implements OnModuleInit {
         // 7. 收费记录
         try { await tx.execute(sql`DELETE FROM his_fee_records WHERE clinic_record_id = ANY(ARRAY[${idArraySql}])`); } catch { /* 跳过 */ }
         // 8. 住院证/诊断证明
+        try { await tx.execute(sql`DELETE FROM his_admission_requests WHERE clinic_record_id = ANY(ARRAY[${idStrArraySql}]::text[])`); } catch { /* 跳过 */ }
         try { await tx.execute(sql`DELETE FROM hospital_certificates WHERE clinic_record_id = ANY(ARRAY[${idArraySql}])`); } catch { /* 跳过 */ }
         // 9. 心理测评记录
         try { await tx.execute(sql`DELETE FROM assessments WHERE clinic_record_id = ANY(ARRAY[${idArraySql}])`); } catch { /* 跳过 */ }
         // 10. 住院记录只断开关联
         try { await tx.execute(sql`UPDATE his_inpatients SET clinic_record_id = NULL WHERE clinic_record_id = ANY(ARRAY[${idArraySql}])`); } catch { /* 跳过 */ }
 
-        return tx
-          .delete(clinicRecords)
-          .where(inArray(clinicRecords.id, ids))
-          .returning({ id: clinicRecords.id });
+          return tx
+            .delete(clinicRecords)
+            .where(inArray(clinicRecords.id, ids))
+            .returning({ id: clinicRecords.id });
+        });
       });
       return result.length;
     } catch (err) {
