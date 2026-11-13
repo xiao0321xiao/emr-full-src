@@ -2334,6 +2334,7 @@ export interface UpdateHisSurgeryRequestRequest {
   medicalRecordNo?: string;
   allergies?: string;
   pastHistory?: string;
+  pastSurgeryHistory?: string;
   comorbidities?: string;
   surgeryCode?: string;
   implants?: string;
@@ -2717,7 +2718,7 @@ export interface EmailConfigStatus {
 
 // --- 发送记录 ---
 
-export const EMAIL_LOG_STATUSES = ['pending', 'sent', 'failed'] as const;
+export const EMAIL_LOG_STATUSES = ['pending', 'sent', 'failed', 'skipped'] as const;
 export type EmailLogStatus = (typeof EMAIL_LOG_STATUSES)[number];
 export const isEmailLogStatus = (v: string): v is EmailLogStatus =>
   (EMAIL_LOG_STATUSES as readonly string[]).includes(v);
@@ -2725,6 +2726,7 @@ export const EMAIL_LOG_STATUS_LABELS: Record<EmailLogStatus, string> = {
   pending: '待发送',
   sent: '已发送',
   failed: '发送失败',
+  skipped: '已跳过',
 };
 
 export interface EmailSendLog {
