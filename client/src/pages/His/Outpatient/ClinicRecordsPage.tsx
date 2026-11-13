@@ -1756,6 +1756,84 @@ export default function ClinicRecordsPage() {
     return 'text-slate-600 bg-slate-50 border-slate-200';
   };
 
+  const AuxExamReadOnlyView = ({ text, assessmentResults }: { text: string; assessmentResults: ClinicAssessmentResult[] }) => {
+    if (!text || !text.trim()) {
+      return <p className="text-sm text-slate-400">暂无辅助检查记录</p>;
+    }
+
+    const resultByScaleName = new Map<string, ClinicAssessmentResult>();
+    for (const r of assessmentResults) {
+      resultByScaleName.set(r.scaleName, r);
+    }
+
+    const lines = text.split('\n').filter((l) => l.trim());
+    const items: Array<{ name: string; isScale: boolean; result?: string; assessment?: ClinicAssessmentResult }> = [];
+
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (!trimmed) continue;
+
+      const scaleMatch = trimmed.match(/^【待查】(.+)$/);
+      if (scaleMatch) {
+        const name = scaleMatch[1].trim();
+        items.push({ name, isScale: true });
+        continue;
+      }
+
+      const resultMatch = trimmed.match(/^(.+?)：(.+)$/);
+      if (resultMatch) {
+        const name = resultMatch[1].trim();
+        const result = resultMatch[2].trim();
+        const assessment = resultByScaleName.get(name);
+        const isScale = !!assessment || name.includes('量表') || name.includes('测评') || name.includes('自评') || name.includes('问卷') || /[A-Z]{2,}/.test(name) || name.includes('SCL') || name.includes('SDS') || name.includes('SAS');
+        items.push({ name, isScale, result, assessment });
+        continue;
+      }
+
+      items.push({ name: trimmed, isScale: false });
+    }
+
+    if (items.length === 0) {
+      return <p className="text-sm text-slate-400">暂无辅助检查记录</p>;
+    }
+
+    return (
+      <div className="space-y-2">
+        {items.map((item, idx) => (
+          <div key={idx} className="flex items-start justify-between gap-2 text-sm">
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="text-slate-800">{item.name}</span>
+                {item.assessment ? (
+                  <span className="text-xs px-2 py-0.5 rounded-full bg-green-50 text-green-700 border border-green-200 flex-shrink-0">
+                    已查
+                  </span>
+                ) : item.isScale ? (
+                  <span className="text-xs px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 flex-shrink-0">
+                    待查
+                  </span>
+                ) : null}
+              </div>
+              {item.result && (
+                <p className="text-xs text-slate-500 mt-1">{item.result}</p>
+              )}
+            </div>
+            {item.assessment && (
+              <UniversalLink
+                to={resolveAppUrl(`/report/${item.assessment.id}`)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex-shrink-0 text-xs text-blue-600 hover:text-blue-700 underline"
+              >
+                查看报告
+              </UniversalLink>
+            )}
+          </div>
+        ))}
+      </div>
+    );
+  };
+
   const renderAssessmentResults = () => {
     if (detailAssessmentLoading) {
       return (
@@ -2595,7 +2673,10 @@ export default function ClinicRecordsPage() {
                       </div>
                     </div>
                   ) : (
-                    <p className="text-sm text-slate-800 whitespace-pre-wrap">{normalizeAuxExamText(detailRecord.auxiliaryExam || '') || '-'}</p>
+                    <AuxExamReadOnlyView
+                      text={detailRecord.auxiliaryExam || ''}
+                      assessmentResults={detailAssessmentResults}
+                    />
                   )}
                 </div>
 

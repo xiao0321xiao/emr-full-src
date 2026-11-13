@@ -70,7 +70,7 @@ const formatScaleResult = (
     ? new Date(result.createdAt).toISOString().slice(0, 10)
     : '';
   const dateSuffix = dateStr ? `（${dateStr}）` : '';
-  return `${displayName}：${result.totalScore}分 ${result.resultLevel}${dateSuffix}`;
+  return `【已查】${displayName}：${result.totalScore}分 ${result.resultLevel}${dateSuffix}`;
 };
 
 /**
@@ -411,7 +411,7 @@ export function buildPrintHtml(
       const resultText = appendResultsToScaleNames(displayName, safeResults);
       // 如果没有结果（名称未变化），标记为待测评
       if (resultText === displayName) {
-        return `【待测评】${displayName}（扫码测评）`;
+        return `【待查】${displayName}（扫码测评）`;
       }
       return `${resultText}（扫码测评）`;
     });
@@ -455,6 +455,12 @@ export function buildPrintHtml(
       } else if (pureName.startsWith('[待查]')) {
         prefix = '[待查]';
         pureName = pureName.slice(5);
+      } else if (pureName.startsWith('【已查】')) {
+        prefix = '【已查】';
+        pureName = pureName.slice(4);
+      } else if (rest) {
+        // 有结果但没有已查前缀，补上
+        prefix = '【已查】';
       }
       const strippedName = stripSelfClinicianSuffix(pureName);
       return `${prefix}${strippedName}${rest}（扫码测评）`;
