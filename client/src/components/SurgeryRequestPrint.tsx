@@ -481,14 +481,14 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
           </tbody>
         </table>
 
-        {/* 审批签名区：三列横排均匀分布，空间不足自动缩字号，标题与日期分散对齐 */}
+        {/* 审批签名区：三列等宽同行，每列标题在上、签名居中、日期在下 */}
         <div
           className="no-break-inside"
           style={{
-            marginTop: 24,
+            marginTop: 32,
             display: 'flex',
             justifyContent: 'space-between',
-            alignItems: 'flex-start',
+            alignItems: 'stretch',
             gap: 0,
             width: '100%',
             fontFamily: FONT,
@@ -498,336 +498,255 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
           {/* 申请医师 */}
           <div
             style={{
-              flex: '0 0 33.33%',
+              flex: '1 1 33.33%',
               width: '33.33%',
               minWidth: 0,
-              padding: '0 8px',
+              padding: '0 12px',
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'flex-start',
-              gap: 2,
+              gap: 6,
               boxSizing: 'border-box',
             }}
           >
             <div
               style={{
                 width: '100%',
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                fontSize: 13,
+                fontSize: 12,
                 fontWeight: 700,
                 whiteSpace: 'nowrap',
                 overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                textAlign: 'center',
               }}
             >
-              <span
-                style={{
-                  flex: '0 0 auto',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  maxWidth: '65%',
-                }}
-              >
-                申请医师
-              </span>
-              <span
-                style={{
-                  flex: '0 0 auto',
-                  fontWeight: 400,
-                  fontSize: 11,
-                  color: '#4a5568',
-                }}
-              >
-                日期：
-              </span>
+              申请医师：
             </div>
             <div
               style={{
                 width: '100%',
-                height: 42,
+                height: 50,
                 display: 'flex',
                 alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 8,
+                justifyContent: 'center',
+                overflow: 'hidden',
               }}
             >
-              <div
-                style={{
-                  flex: '1 1 auto',
-                  minWidth: 0,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'flex-start',
-                  overflow: 'hidden',
-                }}
-              >
-                {doctorSigSrc ? (
-                  <img
-                    src={doctorSigSrc}
-                    alt="申请医师签名"
-                    style={{
-                      height: '38px',
-                      width: 'auto',
-                      maxWidth: '100%',
-                      objectFit: 'contain',
-                    }}
-                  />
-                ) : data.doctor ? (
-                  <span
-                    style={{
-                      fontFamily: '"KaiTi", "楷体", "STKaiti", serif',
-                      fontSize: 20,
-                      color: '#000',
-                      whiteSpace: 'nowrap',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      maxWidth: '100%',
-                    }}
-                  >
-                    {data.doctor}
-                  </span>
-                ) : null}
-              </div>
-              <div
-                style={{
-                  flex: '0 0 auto',
-                  fontSize: 11,
-                  color: '#4a5568',
-                  fontFamily: DATE_FONT,
-                  whiteSpace: 'nowrap',
-                  minWidth: '100px',
-                  textAlign: 'right',
-                  borderBottom: '1px solid #000',
-                  paddingBottom: '2px',
-                }}
-              >
-                {data.createdAt || data.date ? formatCnDateTime(data.createdAt || data.date || '') : ''}
-              </div>
+              {doctorSigSrc ? (
+                <img
+                  src={doctorSigSrc}
+                  alt="申请医师签名"
+                  style={{
+                    height: '42px',
+                    width: 'auto',
+                    maxWidth: '100%',
+                    objectFit: 'contain',
+                  }}
+                />
+              ) : data.doctor ? (
+                <span
+                  style={{
+                    fontFamily: '"KaiTi", "楷体", "STKaiti", serif',
+                    fontSize: 22,
+                    color: '#000',
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    maxWidth: '100%',
+                  }}
+                >
+                  {data.doctor}
+                </span>
+              ) : (
+                <span style={{ fontSize: 11, color: '#a0aec0' }}>（签名）</span>
+              )}
+            </div>
+            <div
+              style={{
+                width: '100%',
+                fontSize: 11,
+                color: '#000',
+                fontFamily: DATE_FONT,
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                textAlign: 'center',
+                borderBottom: '1px solid #000',
+                paddingBottom: '2px',
+                minHeight: '18px',
+              }}
+            >
+              日期：{data.createdAt || data.date ? formatCnDateTime(data.createdAt || data.date || '') : ''}
             </div>
           </div>
 
           {/* 科主任审批 */}
           <div
             style={{
-              flex: '0 0 33.33%',
+              flex: '1 1 33.33%',
               width: '33.33%',
               minWidth: 0,
-              padding: '0 8px',
+              padding: '0 12px',
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'flex-start',
-              gap: 2,
+              gap: 6,
               boxSizing: 'border-box',
             }}
           >
             <div
               style={{
                 width: '100%',
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                fontSize: 13,
+                fontSize: 12,
                 fontWeight: 700,
                 whiteSpace: 'nowrap',
                 overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                textAlign: 'center',
               }}
             >
-              <span
-                style={{
-                  flex: '0 0 auto',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  maxWidth: '65%',
-                }}
-              >
-                科主任审批
-              </span>
-              <span
-                style={{
-                  flex: '0 0 auto',
-                  fontWeight: 400,
-                  fontSize: 11,
-                  color: '#4a5568',
-                }}
-              >
-                日期：
-              </span>
+              科主任审批：
             </div>
             <div
               style={{
                 width: '100%',
-                height: 42,
+                height: 50,
                 display: 'flex',
                 alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 8,
+                justifyContent: 'center',
+                overflow: 'hidden',
               }}
             >
-              <div
-                style={{
-                  flex: '1 1 auto',
-                  minWidth: 0,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'flex-start',
-                  overflow: 'hidden',
-                }}
-              >
-                {directorSigSrc ? (
-                  <img
-                    src={directorSigSrc}
-                    alt="科主任签名"
-                    style={{
-                      height: '38px',
-                      width: 'auto',
-                      maxWidth: '100%',
-                      objectFit: 'contain',
-                    }}
-                  />
-                ) : data.directorSignName ? (
-                  <span
-                    style={{
-                      fontFamily: '"KaiTi", "楷体", "STKaiti", serif',
-                      fontSize: 20,
-                      color: '#000',
-                      whiteSpace: 'nowrap',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      maxWidth: '100%',
-                    }}
-                  >
-                    {data.directorSignName}
-                  </span>
-                ) : null}
-              </div>
-              <div
-                style={{
-                  flex: '0 0 auto',
-                  fontSize: 11,
-                  color: '#4a5568',
-                  fontFamily: DATE_FONT,
-                  whiteSpace: 'nowrap',
-                  minWidth: '100px',
-                  textAlign: 'right',
-                  borderBottom: '1px solid #000',
-                  paddingBottom: '2px',
-                }}
-              >
-                {data.createdAt ? formatCnDateTime(data.createdAt) : ''}
-              </div>
+              {directorSigSrc ? (
+                <img
+                  src={directorSigSrc}
+                  alt="科主任签名"
+                  style={{
+                    height: '42px',
+                    width: 'auto',
+                    maxWidth: '100%',
+                    objectFit: 'contain',
+                  }}
+                />
+              ) : data.directorSignName ? (
+                <span
+                  style={{
+                    fontFamily: '"KaiTi", "楷体", "STKaiti", serif',
+                    fontSize: 22,
+                    color: '#000',
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    maxWidth: '100%',
+                  }}
+                >
+                  {data.directorSignName}
+                </span>
+              ) : (
+                <span style={{ fontSize: 11, color: '#a0aec0' }}>（签名）</span>
+              )}
+            </div>
+            <div
+              style={{
+                width: '100%',
+                fontSize: 11,
+                color: '#000',
+                fontFamily: DATE_FONT,
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                textAlign: 'center',
+                borderBottom: '1px solid #000',
+                paddingBottom: '2px',
+                minHeight: '18px',
+              }}
+            >
+              日期：{data.createdAt ? formatCnDateTime(data.createdAt) : ''}
             </div>
           </div>
 
           {/* 麻醉科审批 */}
           <div
             style={{
-              flex: '0 0 33.33%',
+              flex: '1 1 33.33%',
               width: '33.33%',
               minWidth: 0,
-              padding: '0 8px',
+              padding: '0 12px',
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'flex-start',
-              gap: 2,
+              gap: 6,
               boxSizing: 'border-box',
             }}
           >
             <div
               style={{
                 width: '100%',
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                fontSize: 13,
+                fontSize: 12,
                 fontWeight: 700,
                 whiteSpace: 'nowrap',
                 overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                textAlign: 'center',
               }}
             >
-              <span
-                style={{
-                  flex: '0 0 auto',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  maxWidth: '65%',
-                }}
-              >
-                麻醉科审批
-              </span>
-              <span
-                style={{
-                  flex: '0 0 auto',
-                  fontWeight: 400,
-                  fontSize: 11,
-                  color: '#4a5568',
-                }}
-              >
-                日期：
-              </span>
+              麻醉科审批：
             </div>
             <div
               style={{
                 width: '100%',
-                height: 42,
+                height: 50,
                 display: 'flex',
                 alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 8,
+                justifyContent: 'center',
+                overflow: 'hidden',
               }}
             >
-              <div
-                style={{
-                  flex: '1 1 auto',
-                  minWidth: 0,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'flex-start',
-                  overflow: 'hidden',
-                }}
-              >
-                {anesSigSrc ? (
-                  <img
-                    src={anesSigSrc}
-                    alt="麻醉医师签名"
-                    style={{
-                      height: '38px',
-                      width: 'auto',
-                      maxWidth: '100%',
-                      objectFit: 'contain',
-                    }}
-                  />
-                ) : data.anesthesiologistSignName ? (
-                  <span
-                    style={{
-                      fontFamily: '"KaiTi", "楷体", "STKaiti", serif',
-                      fontSize: 20,
-                      color: '#000',
-                      whiteSpace: 'nowrap',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      maxWidth: '100%',
-                    }}
-                  >
-                    {data.anesthesiologistSignName}
-                  </span>
-                ) : null}
-              </div>
-              <div
-                style={{
-                  flex: '0 0 auto',
-                  fontSize: 11,
-                  color: '#4a5568',
-                  fontFamily: DATE_FONT,
-                  whiteSpace: 'nowrap',
-                  minWidth: '100px',
-                  textAlign: 'right',
-                  borderBottom: '1px solid #000',
-                  paddingBottom: '2px',
-                }}
-              >
-                {data.anesDate ? formatCnDateTime(data.anesDate) : ''}
-              </div>
+              {anesSigSrc ? (
+                <img
+                  src={anesSigSrc}
+                  alt="麻醉医师签名"
+                  style={{
+                    height: '42px',
+                    width: 'auto',
+                    maxWidth: '100%',
+                    objectFit: 'contain',
+                  }}
+                />
+              ) : data.anesthesiologistSignName ? (
+                <span
+                  style={{
+                    fontFamily: '"KaiTi", "楷体", "STKaiti", serif',
+                    fontSize: 22,
+                    color: '#000',
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    maxWidth: '100%',
+                  }}
+                >
+                  {data.anesthesiologistSignName}
+                </span>
+              ) : (
+                <span style={{ fontSize: 11, color: '#a0aec0' }}>（签名）</span>
+              )}
+            </div>
+            <div
+              style={{
+                width: '100%',
+                fontSize: 11,
+                color: '#000',
+                fontFamily: DATE_FONT,
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                textAlign: 'center',
+                borderBottom: '1px solid #000',
+                paddingBottom: '2px',
+                minHeight: '18px',
+              }}
+            >
+              日期：{data.anesDate ? formatCnDateTime(data.anesDate) : ''}
             </div>
           </div>
         </div>

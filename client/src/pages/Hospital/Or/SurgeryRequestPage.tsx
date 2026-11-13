@@ -1158,7 +1158,7 @@ export default function SurgeryRequestPage() {
     });
 
     const css = `
-      @page { size: A4; margin: 15mm 12mm; }
+      @page { size: A4; margin: 20mm; }
       body {
         font-family: "SimSun","宋体",serif;
         font-size: 12px;
@@ -1432,6 +1432,11 @@ export default function SurgeryRequestPage() {
         toast.error('导出模板失败：内容构建失败');
         return;
       }
+      printNode.style.boxSizing = 'border-box';
+      printNode.style.width = '794px';
+      printNode.style.padding = '20mm';
+      printNode.style.background = '#fff';
+
       document.body.appendChild(container);
       container.style.position = 'fixed';
       container.style.left = '-99999px';
@@ -1473,6 +1478,7 @@ export default function SurgeryRequestPage() {
       const { exportNodeToDocx } = await import('@client/src/utils/export-html-to-docx');
       await exportNodeToDocx(printEl, {
         fileName: `手术申请单_${selectedRecord.patientName}.docx`,
+        margins: { top: 1134, right: 1134, bottom: 1134, left: 1134 },
       });
     } catch (e) {
       logger.error('手术申请单导出 Word 失败', e);
@@ -3022,7 +3028,7 @@ export default function SurgeryRequestPage() {
             </Badge>
           )
         }
-        paperPadding="0"
+        paperPadding="20mm"
         footerActions={
           <>
             {selectedRecord && selectedRecord.status !== 'cancelled' && (
