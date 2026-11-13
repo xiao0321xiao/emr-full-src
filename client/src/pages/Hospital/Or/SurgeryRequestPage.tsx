@@ -90,7 +90,6 @@ import type {
   HisSurgeryType,
 } from '@shared/api.interface';
 import { INITIAL_ROOMS } from './constants';
-import { openPrintWindow } from '@client/src/utils/print-window';
 
 type SurgeryTab = 'mine' | 'pending_approval' | 'scheduled' | 'all';
 
@@ -1181,13 +1180,11 @@ export default function SurgeryRequestPage() {
       return;
     }
     const clone = printEl.cloneNode(true) as HTMLElement;
-    // 适配打印：去除固定宽高与内边距，由 @page margin 控制页边距
     clone.style.width = '100%';
     clone.style.minHeight = 'auto';
     clone.style.padding = '0';
     clone.style.margin = '0';
 
-    // 图片 src 保持绝对 URL（clone 节点的 img.src 已被浏览器解析为绝对地址）
     const imgs = clone.querySelectorAll('img');
     imgs.forEach((img: HTMLImageElement) => {
       if (img.src && !img.src.startsWith('data:')) {
@@ -1195,37 +1192,104 @@ export default function SurgeryRequestPage() {
       }
     });
 
-    // 仅注入打印基础样式，不收集页面全局 style（避免 App 样式污染打印内容）
-    const printBaseCss = `
-      <style>
-        @page { size: A4; margin: 20mm; }
-        body {
-          margin: 0;
-          padding: 0;
-          background: #fff;
-          font-family: "SimSun","宋体",serif;
-          font-size: 12.5px;
-          color: #000;
-        }
-        table { border-collapse: collapse; table-layout: fixed; width: 100%; }
-        table th, table td {
-          border: 1px solid #000;
-          padding: 2px 4px;
-          font-family: "SimSun","宋体",serif;
-          font-size: 12.5px;
-          color: #000;
-          vertical-align: middle;
-        }
-        th { background: #fff; font-weight: 700; }
-        * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    const css = `
+      @page { size: A4; margin: 15mm 12mm; }
+      body {
+        font-family: "SimSun","宋体",serif;
+        font-size: 12px;
+        color: #000;
+        margin: 0;
+        background: #fff;
+        line-height: 1.4;
+      }
+      table { border-collapse: collapse; width: 100%; table-layout: fixed; }
+      th, td { border: 1px solid #000; padding: 3px 6px; font-size: 12px; font-family: "SimSun","宋体",serif; color: #000; vertical-align: middle; }
+      th { font-weight: 700; background: #fff; text-align: center; }
+      img { max-height: 38px; width: auto; object-fit: contain; vertical-align: bottom; }
+      * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .no-break-inside { page-break-inside: avoid; break-inside: avoid; }
+      .print-toolbar {
+        position: sticky;
+        top: 0;
+        z-index: 9999;
+        background: #f1f5f9;
+        padding: 8px 16px;
+        border-bottom: 1px solid #cbd5e1;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      }
+      .print-toolbar button {
+        padding: 6px 16px;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 14px;
+      }
+      .print-toolbar .btn-primary {
+        background: #2b6cb0;
+        color: #fff;
+      }
+      .print-toolbar .btn-secondary {
+        background: #fff;
+        color: #4a5568;
+        border: 1px solid #cbd5e1;
+      }
+      .print-toolbar .hint {
+        color: #718096;
+        font-size: 12px;
+      }
+      @media print {
         .print-toolbar { display: none !important; }
-        .no-break-inside { page-break-inside: avoid; break-inside: avoid; }
-      </style>
+        body { margin: 0 !important; padding: 0 !important; background: #fff !important; }
+      }
     `;
 
-    const html = `<!DOCTYPE html><html><head><meta charset="UTF-8">${printBaseCss}</head><body>${clone.outerHTML}</body></html>`;
+    const toolbar = `
+      <div class="print-toolbar">
+        <button type="button" class="btn-primary" onclick="window.print()">打印</button>
+        <button type="button" class="btn-secondary" onclick="window.close()">关闭</button>
+        <span class="hint">若未自动弹出打印对话框，请点击上方『打印』按钮</span>
+      </div>
+    `;
+
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${css}</style></head><body>${toolbar}${clone.outerHTML}</body></html>`;
     const patientName = selectedRecord?.patientName || form.patientName || '';
-    openPrintWindow(html, `手术申请单 - ${patientName}`);
+
+    const w = window.open('', '_blank', 'width=900,height=1200');
+    if (!w) {
+      toast.error('浏览器拦截了打印弹窗，请允许弹窗后重试');
+      return;
+    }
+    w.document.open();
+    w.document.write(html);
+    w.document.close();
+
+    const doPrint = (): void => {
+      try {
+        w.focus();
+        w.print();
+        w.close();
+      } catch (_) { /* ignore */ }
+    };
+
+    const fontsReady = w.document.fonts && w.document.fonts.ready
+      ? w.document.fonts.ready
+      : Promise.resolve();
+    const imgEls = Array.from(w.document.images);
+    const imgPromises = imgEls.map((img) => {
+      if (img.complete && img.naturalWidth > 0) return Promise.resolve();
+      return new Promise<void>((resolve) => {
+        img.onload = () => resolve();
+        img.onerror = () => resolve();
+      });
+    });
+    Promise.all([fontsReady, ...imgPromises]).then(() => {
+      setTimeout(doPrint, 200);
+    }).catch(() => {
+      setTimeout(doPrint, 200);
+    });
   };
 
   const handleExportImage = async () => {
