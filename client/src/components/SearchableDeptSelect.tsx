@@ -97,9 +97,9 @@ export function SearchableDeptSelect({
       return;
     }
     const load = async () => {
+      const deptType = source === 'clinical' ? 'clinical' : undefined;
       try {
         setLoading(true);
-        const deptType = source === 'clinical' ? 'clinical' : undefined;
         const list = await api.his.listDepartments(deptType);
         // 以 EXTRA_DEPARTMENTS 51 个为基准，merge 后端数据
         const merged = mergeWithExtraDepts(list);

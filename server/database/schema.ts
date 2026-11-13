@@ -468,6 +468,14 @@ export const hisSurgeryRequests = pgTable("his_surgery_requests", {
   surgeryCode: varchar("surgery_code", { length: 50 }),
   scrubNurse: varchar("scrub_nurse", { length: 50 }),
   circulatingNurse: varchar("circulating_nurse", { length: 50 }),
+  implants: text("implants"),
+  preoperativeMeds: text("preoperative_meds"),
+  preoperativePrep: text("preoperative_prep"),
+  anesthesiaRequirements: text("anesthesia_requirements"),
+  intraoperativeRequirements: text("intraoperative_requirements"),
+  postoperativeNotes: text("postoperative_notes"),
+  specialNotes: text("special_notes"),
+  estimatedDuration: varchar("estimated_duration", { length: 50 }),
   // System field: Creation time (auto-filled, do not modify)
   createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
   // System field: Creator (auto-filled, do not modify)

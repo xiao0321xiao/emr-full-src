@@ -1116,6 +1116,39 @@ class CreateSurgeryRequestDto implements CreateHisSurgeryRequestRequest {
   @IsOptional()
   remark?: string;
 
+  @IsString()
+  @IsOptional()
+  implants?: string;
+
+  @IsString()
+  @IsOptional()
+  preoperativeMeds?: string;
+
+  @IsString()
+  @IsOptional()
+  preoperativePrep?: string;
+
+  @IsString()
+  @IsOptional()
+  anesthesiaRequirements?: string;
+
+  @IsString()
+  @IsOptional()
+  intraoperativeRequirements?: string;
+
+  @IsString()
+  @IsOptional()
+  postoperativeNotes?: string;
+
+  @IsString()
+  @IsOptional()
+  specialNotes?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
+  estimatedDuration?: string;
+
   @IsOptional()
   @Type(() => Boolean)
   autoSubmit?: boolean;
@@ -1276,6 +1309,39 @@ class UpdateSurgeryRequestDto implements UpdateHisSurgeryRequestRequest {
   @IsOptional()
   @MaxLength(50)
   circulatingNurse?: string;
+
+  @IsString()
+  @IsOptional()
+  implants?: string;
+
+  @IsString()
+  @IsOptional()
+  preoperativeMeds?: string;
+
+  @IsString()
+  @IsOptional()
+  preoperativePrep?: string;
+
+  @IsString()
+  @IsOptional()
+  anesthesiaRequirements?: string;
+
+  @IsString()
+  @IsOptional()
+  intraoperativeRequirements?: string;
+
+  @IsString()
+  @IsOptional()
+  postoperativeNotes?: string;
+
+  @IsString()
+  @IsOptional()
+  specialNotes?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
+  estimatedDuration?: string;
 }
 
 class ApproveSurgeryRequestDto implements ApproveSurgeryRequestRequest {
