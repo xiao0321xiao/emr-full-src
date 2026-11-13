@@ -1978,6 +1978,16 @@ export class HisController {
     return this.hisService.getInpatient(id);
   }
 
+  // 获取住院患者联系邮箱
+  @Get('inpatients/:id/email')
+  async getInpatientEmail(
+    @Req() req: Request,
+    @Param('id') id: string,
+  ): Promise<{ email: string | null }> {
+    await this.validateHisToken(req);
+    return this.hisService.getInpatientEmail(id);
+  }
+
   // 办理入院登记，返回患者 id 和住院号
   @Post('inpatients')
   async admitInpatient(@Body() dto: CreateHisInpatientRequest) {

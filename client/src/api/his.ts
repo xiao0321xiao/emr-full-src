@@ -215,6 +215,18 @@ export async function getInpatient(id: string): Promise<HisInpatient> {
   return res.data;
 }
 
+function getHisHeaders(): Record<string, string> {
+  const token = localStorage.getItem('his_token');
+  return token ? { 'x-his-token': token } : {};
+}
+
+export async function getInpatientEmail(id: string): Promise<{ email: string | null }> {
+  const res = await axiosForBackend.get(`/api/his/inpatients/${id}/email`, {
+    headers: getHisHeaders(),
+  });
+  return res.data;
+}
+
 export async function admitInpatient(data: CreateHisInpatientRequest): Promise<{ id: string; inpatientNo: string }> {
   const res = await axiosForBackend.post('/api/his/inpatients', data);
   return res.data;

@@ -77,6 +77,7 @@ import {
   completeSurgery,
   cancelSurgeryRequest,
   deleteSurgeryRequest,
+  getInpatientEmail,
 } from '@client/src/api/his';
 import { getWardsByDepartment, BED_LIST } from '@client/src/data/beds';
 import { searchSurgeries } from '@client/src/data/surgery-search';
@@ -118,6 +119,8 @@ const STATUS_COLORS: Record<HisSurgeryStatus, string> = {
   completed: 'bg-emerald-100 text-emerald-700',
   cancelled: 'bg-red-100 text-red-700',
 };
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const SURGERY_LEVELS: { value: HisSurgeryLevel; label: string }[] = [
   { value: 'level_1', label: '一级' },
@@ -1156,13 +1159,26 @@ export default function SurgeryRequestPage() {
   };
 
   // 打开发送邮件弹窗
-  const openEmailDialog = () => {
+  const openEmailDialog = async () => {
     if (!selectedRecord) return;
     const patientName = selectedRecord.patientName || '患者';
-    const defaultSubject = `【奶龙国第一人民医院】手术申请单 - ${patientName}`;
+    const requestNo = selectedRecord.requestNo || '';
+    const defaultSubject = `手术申请单 - ${patientName} - ${requestNo}`;
     const defaultBody = `您好，${patientName}：\n\n您的手术申请单已提交，现将申请单信息告知如下：\n\n患者姓名：${patientName}\n手术名称：${selectedRecord.surgeryName || ''}\n申请科室：${selectedRecord.department || ''}\n手术科室：${selectedRecord.surgeryDepartment || selectedRecord.department || ''}\n主刀医生：${selectedRecord.surgeonName || ''}\n申请时间：${selectedRecord.createdAt || ''}\n\n如有疑问，请联系您的主治医生。\n\n奶龙国第一人民医院`;
+
+    // 默认邮箱：如果有住院号，从后端查询
+    let defaultEmail = '';
+    if (selectedRecord.inpatientId) {
+      try {
+        const result = await getInpatientEmail(selectedRecord.inpatientId);
+        defaultEmail = result.email || '';
+      } catch (e) {
+        logger.warn('查询住院患者邮箱失败', e);
+      }
+    }
+
     setEmailForm({
-      recipientEmail: '',
+      recipientEmail: defaultEmail,
       subject: defaultSubject,
       body: defaultBody,
       attachDocument: true,
@@ -1174,6 +1190,10 @@ export default function SurgeryRequestPage() {
   const handleSendEmail = async () => {
     if (!selectedRecord || !emailForm.recipientEmail) {
       toast.error('请填写收件人邮箱');
+      return;
+    }
+    if (!EMAIL_REGEX.test(emailForm.recipientEmail)) {
+      toast.error('邮箱格式不正确');
       return;
     }
     setEmailSending(true);
@@ -1206,14 +1226,15 @@ export default function SurgeryRequestPage() {
       });
 
       if (result.success) {
-        toast.success('邮件发送成功');
+        toast.success('已提交发送，可在邮件日志查看');
         setEmailDialogOpen(false);
       } else {
         toast.error(result.error || '邮件发送失败');
       }
-    } catch (e) {
+    } catch (e: any) {
       logger.error('发送手术申请单邮件失败', e);
-      toast.error('邮件发送失败，请稍后重试');
+      const errMsg = e?.response?.data?.error?.message || e?.message || '邮件发送失败，请稍后重试';
+      toast.error(errMsg);
     } finally {
       setEmailSending(false);
     }
@@ -2857,7 +2878,7 @@ export default function SurgeryRequestPage() {
               <ImageIcon className="w-4 h-4 mr-1" /> 导出图片
             </Button>
             <Button variant="outline" onClick={openEmailDialog} className="btn-nowrap">
-              <Mail className="w-4 h-4 mr-1" /> 发送邮件
+              <Mail className="w-4 h-4 mr-1" /> 发送到患者邮箱
             </Button>
             <Button onClick={handlePrint} className="btn-nowrap">
               <Printer className="w-4 h-4 mr-1" /> 打印
@@ -2941,6 +2962,12 @@ export default function SurgeryRequestPage() {
                 value={emailForm.recipientEmail}
                 onChange={(e) => setEmailForm({ ...emailForm, recipientEmail: e.target.value })}
               />
+              {emailForm.recipientEmail && !EMAIL_REGEX.test(emailForm.recipientEmail) && (
+                <p className="text-xs text-red-500">邮箱格式不正确</p>
+              )}
+              {!emailForm.recipientEmail && (
+                <p className="text-xs text-red-500">请填写收件人邮箱</p>
+              )}
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="email-subject">主题</Label>
@@ -2982,7 +3009,7 @@ export default function SurgeryRequestPage() {
             <Button variant="outline" onClick={() => setEmailDialogOpen(false)}>
               取消
             </Button>
-            <Button onClick={handleSendEmail} disabled={emailSending}>
+            <Button onClick={handleSendEmail} disabled={emailSending || !emailForm.recipientEmail || !EMAIL_REGEX.test(emailForm.recipientEmail)}>
               {emailSending ? '发送中...' : '发送'}
             </Button>
           </DialogFooter>
