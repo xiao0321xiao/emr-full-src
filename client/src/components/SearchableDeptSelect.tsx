@@ -109,9 +109,16 @@ export function SearchableDeptSelect({
         } else {
           setDepartments(merged);
         }
-        } catch (e: unknown) {
-          logger.error('加载科室列表失败', e);
-        } finally {
+      } catch (e: unknown) {
+        logger.error('加载科室列表失败', e);
+        // API 失败时用本地默认科室兜底，确保下拉可选
+        const fallback = mergeWithExtraDepts([]);
+        if (deptType === 'clinical') {
+          setDepartments(fallback.filter((d) => d.deptType === 'clinical'));
+        } else {
+          setDepartments(fallback);
+        }
+      } finally {
           setLoading(false);
         }
       };

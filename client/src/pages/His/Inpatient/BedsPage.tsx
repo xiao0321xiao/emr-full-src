@@ -53,12 +53,12 @@ function formatWardName(ward: string): string {
   return generateWardName(ward, 1);
 }
 
-const statusMap: Record<string, { label: string; color: string; bg: string }> = {
-  empty: { label: '可用', color: 'text-green-700', bg: 'bg-green-100 border-green-200' },
-  occupied: { label: '已占用', color: 'text-slate-600', bg: 'bg-slate-200 border-slate-300' },
-  reserved: { label: '已预约', color: 'text-amber-700', bg: 'bg-amber-100 border-amber-300' },
-  cleaning: { label: '清扫中', color: 'text-blue-700', bg: 'bg-blue-100 border-blue-200' },
-  maintenance: { label: '维修中', color: 'text-slate-600', bg: 'bg-slate-200 border-slate-300' },
+const statusMap: Record<string, { label: string; color: string; bg: string; border: string }> = {
+  empty: { label: '空闲', color: 'text-green-700', bg: 'bg-green-50', border: 'border-green-200' },
+  occupied: { label: '已占用', color: 'text-slate-600', bg: 'bg-slate-100', border: 'border-slate-300' },
+  reserved: { label: '已预约', color: 'text-slate-600', bg: 'bg-slate-100', border: 'border-slate-300' },
+  cleaning: { label: '清扫中', color: 'text-blue-700', bg: 'bg-blue-50', border: 'border-blue-200' },
+  maintenance: { label: '维修中', color: 'text-slate-600', bg: 'bg-slate-100', border: 'border-slate-300' },
 };
 
 export default function BedsPage() {
@@ -292,12 +292,10 @@ export default function BedsPage() {
                   <div
                     key={bed.id}
                     className={`border rounded-lg p-4 transition-all hover:shadow-md ${
-                      bed.status === 'occupied'
+                      bed.status === 'occupied' || bed.status === 'reserved'
                         ? 'border-slate-300 bg-slate-100'
                         : bed.status === 'empty'
                           ? 'border-green-200 bg-green-50'
-                          : bed.status === 'reserved'
-                            ? 'border-amber-300 bg-amber-50'
                             : 'border-slate-200 bg-white'
                     }`}
                   >
