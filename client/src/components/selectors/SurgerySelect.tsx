@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
+import { useState, useMemo, useEffect, useCallback, useRef, type ReactNode } from 'react';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
 import type { SurgeryItem } from '@client/src/data/surgery-catalog';
 import {
@@ -139,12 +139,31 @@ export function SurgerySelect({
   // 合并展示用的 items：
   // - 有关键词时：搜索结果 + 自定义项
   // - 无关键词时：精选目录 + 自定义项（保留原有快速浏览体验）
+  // 始终确保当前选中项在列表中（避免 baseItems 只有前500条导致回显失败）
   const items = useMemo(() => {
+    let base: SurgeryItem[];
     if (searchKeyword.trim()) {
-      return [...searchResultItems, ...customItems];
+      base = [...searchResultItems, ...customItems];
+    } else {
+      base = [...baseItems, ...customItems];
     }
-    return [...baseItems, ...customItems];
-  }, [searchKeyword, searchResultItems, baseItems, customItems]);
+    // 补全选中项
+    const values = Array.isArray(value) ? value : value ? [value as string] : [];
+    if (values.length > 0) {
+      const existingKeys = new Set(base.map((it) => it.id));
+      const missing = values.filter((v) => !existingKeys.has(v));
+      if (missing.length > 0) {
+        const icd9Data = getIcd9Data();
+        const icd10Data = getIcd10PcsData();
+        const allEntries = [...icd9Data, ...icd10Data];
+        for (const v of missing) {
+          const entry = allEntries.find((e) => e.key === v);
+          if (entry) base.push(entryToItem(entry));
+        }
+      }
+    }
+    return base;
+  }, [searchKeyword, searchResultItems, baseItems, customItems, value]);
 
   const handleSearch = useCallback((kw: string) => {
     setSearchKeyword(kw);
@@ -331,6 +350,15 @@ export function SurgerySelect({
       ? '数据加载失败'
       : '无匹配手术';
 
+  const renderSelectedLabel = useCallback((item: SurgeryItem): ReactNode => {
+    return (
+      <span className="truncate">
+        {item.name}
+        {item.icd9Code && <span className="text-slate-400 ml-1 text-xs">({item.icd9Code})</span>}
+      </span>
+    );
+  }, []);
+
   return (
     <div className="flex gap-2 items-start">
       <div className="flex-1 min-w-0">
@@ -351,6 +379,7 @@ export function SurgerySelect({
           emptyText={emptyText}
           createText={(kw) => `新建手术：${kw}`}
           renderItem={renderItem}
+          renderSelectedLabel={renderSelectedLabel}
           onSearch={handleSearch}
           disableClientFilter={true}
         />

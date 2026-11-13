@@ -4620,13 +4620,35 @@ export class HisService implements OnModuleInit {
 
   // 删除门诊病历
   async deleteClinicRecord(id: string): Promise<void> {
-    const result = await this.db
-      .delete(clinicRecords)
-      .where(eq(clinicRecords.id, id))
-      .returning({ id: clinicRecords.id });
-    if (result.length === 0) {
-      throw new NotFoundException('病历记录不存在');
-    }
+    await this.db.transaction(async (tx) => {
+      try {
+        await tx.execute(sql`DELETE FROM assessments WHERE clinic_record_id = ${id}::uuid`);
+      } catch { /* 无关联或无权限时跳过 */ }
+      try {
+        await tx.execute(sql`DELETE FROM his_examination_requests WHERE clinic_record_id = ${id}::uuid`);
+      } catch { /* 跳过 */ }
+      try {
+        await tx.execute(sql`DELETE FROM his_fee_records WHERE clinic_record_id = ${id}::uuid`);
+      } catch { /* 跳过 */ }
+      try {
+        await tx.execute(sql`DELETE FROM his_pharmacy_dispenses WHERE clinic_record_id = ${id}::uuid`);
+      } catch { /* 跳过 */ }
+      try {
+        await tx.execute(sql`DELETE FROM hospital_certificates WHERE clinic_record_id = ${id}::uuid`);
+      } catch { /* 跳过 */ }
+      // 住院记录只断开关联
+      try {
+        await tx.execute(sql`UPDATE his_inpatients SET clinic_record_id = NULL WHERE clinic_record_id = ${id}::uuid`);
+      } catch { /* 跳过 */ }
+
+      const result = await tx
+        .delete(clinicRecords)
+        .where(eq(clinicRecords.id, id))
+        .returning({ id: clinicRecords.id });
+      if (result.length === 0) {
+        throw new NotFoundException('病历记录不存在');
+      }
+    });
   }
 
   // 批量删除门诊病历
@@ -4634,10 +4656,33 @@ export class HisService implements OnModuleInit {
     if (!ids || ids.length === 0) {
       throw new BadRequestException('删除ID列表不能为空');
     }
-    const result = await this.db
-      .delete(clinicRecords)
-      .where(inArray(clinicRecords.id, ids))
-      .returning({ id: clinicRecords.id });
+    const idArraySql = sql.join(ids.map((i) => sql`${i}::uuid`), sql`, `);
+
+    const result = await this.db.transaction(async (tx) => {
+      try {
+        await tx.execute(sql`DELETE FROM assessments WHERE clinic_record_id = ANY(ARRAY[${idArraySql}])`);
+      } catch { /* 跳过 */ }
+      try {
+        await tx.execute(sql`DELETE FROM his_examination_requests WHERE clinic_record_id = ANY(ARRAY[${idArraySql}])`);
+      } catch { /* 跳过 */ }
+      try {
+        await tx.execute(sql`DELETE FROM his_fee_records WHERE clinic_record_id = ANY(ARRAY[${idArraySql}])`);
+      } catch { /* 跳过 */ }
+      try {
+        await tx.execute(sql`DELETE FROM his_pharmacy_dispenses WHERE clinic_record_id = ANY(ARRAY[${idArraySql}])`);
+      } catch { /* 跳过 */ }
+      try {
+        await tx.execute(sql`DELETE FROM hospital_certificates WHERE clinic_record_id = ANY(ARRAY[${idArraySql}])`);
+      } catch { /* 跳过 */ }
+      try {
+        await tx.execute(sql`UPDATE his_inpatients SET clinic_record_id = NULL WHERE clinic_record_id = ANY(ARRAY[${idArraySql}])`);
+      } catch { /* 跳过 */ }
+
+      return tx
+        .delete(clinicRecords)
+        .where(inArray(clinicRecords.id, ids))
+        .returning({ id: clinicRecords.id });
+    });
     return result.length;
   }
 
@@ -7243,7 +7288,7 @@ export class HisService implements OnModuleInit {
   }
 
   private generateSecureCode(length: number): string {
-    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     const bytes = randomBytes(length);
     let result = '';
     for (let i = 0; i < length; i += 1) {
