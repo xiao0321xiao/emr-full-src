@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { formatSurgeriesList } from '@client/src/utils/surgery-code';
 import { formatAge } from '@shared/utils/age';
-import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentHeader';
+import { HospitalPrintHeader } from '@client/src/components/print/HospitalPrintHeader';
 import { lookupIcd11ByName, formatDiagnosisDualCode } from '@client/src/data/icd-search';
 
 
@@ -238,41 +238,33 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
   return (
     <div className={className} style={{ fontFamily: FONT }}>
       <div id="surgery-request-paper" style={outerStyle}>
-        <PrintDocumentHeader
+        <HospitalPrintHeader
           hospitalName="奶龙国第一人民医院"
           hospitalEnName="NAILONGGUO FIRST PEOPLE'S HOSPITAL"
           title="手术申请单"
-          cnFontSize={24}
-          enFontSize={12}
-          titleFontSize={20}
-          titleLetterSpacing="0.15em"
+          titleEn="SURGERY REQUEST FORM"
           showDivider={true}
-          dividerWidth="2px"
-          nameBlockWidthRatio={0.8}
-          subtitleContent={
-            <div
-              style={{
-                width: '100%',
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                flexWrap: 'nowrap',
-                gap: '8px',
-                fontFamily: FONT,
-                fontSize: 12,
-                letterSpacing: 0,
-                color: '#000',
-                marginBottom: 8,
-              }}
-              className="no-break-inside"
-            >
-              <span style={{ whiteSpace: 'nowrap', flex: '0 0 auto' }}>申请单编号：{formatRequestNo(data.id)}</span>
-              <span style={{ whiteSpace: 'nowrap', flex: '0 0 auto' }}>申请科室：{data.dept || ''}</span>
-              <span style={{ whiteSpace: 'nowrap', flex: '0 0 auto', fontFamily: DATE_FONT }}>申请日期：{formatCnDate(data.createdAt) || formatCnDate(data.date)}</span>
-            </div>
-          }
-          className="no-break-inside"
         />
+        <div
+          style={{
+            width: '100%',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'nowrap',
+            gap: '8px',
+            fontFamily: FONT,
+            fontSize: 12,
+            letterSpacing: 0,
+            color: '#000',
+            marginBottom: 8,
+          }}
+          className="no-break-inside"
+        >
+          <span style={{ whiteSpace: 'nowrap', flex: '0 0 auto' }}>申请单编号：{formatRequestNo(data.id)}</span>
+          <span style={{ whiteSpace: 'nowrap', flex: '0 0 auto' }}>申请科室：{data.dept || ''}</span>
+          <span style={{ whiteSpace: 'nowrap', flex: '0 0 auto', fontFamily: DATE_FONT }}>申请日期：{formatCnDate(data.createdAt) || formatCnDate(data.date)}</span>
+        </div>
 
         {/* 信息表格 */}
         <table className="print-table" style={{ width: '100%', tableLayout: 'fixed', borderCollapse: 'collapse' }}>
