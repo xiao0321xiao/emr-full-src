@@ -11,6 +11,13 @@
 
 ## 构建问题根因记录
 
+### export-a4-image stripInnerPageBoxStyles 导致导出图片表格列宽崩坏
+
+- 现象：导出的 A4 图片中表格 label 列极宽、值列被压成竖排单字，列宽完全不对
+- 根因：`stripInnerPageBoxStyles` 把所有带 px/mm 单位的内联 width 都改成 100%，误伤了 th/td 的列宽设置（如 `style={{ width: '110px' }}`）
+- 修复：增加 `isTableCell` 判断（th/td/tr），跳过表格单元格的 width/padding/margin 清除，只清页面级容器的 box 样式
+- 位置：`client/src/utils/export-a4-image.ts` `stripInnerPageBoxStyles` 函数
+
 ### ExamItemSelect import 路径错误导致构建失败
 
 - 现象：发布构建失败，rolldown 找不到模块
