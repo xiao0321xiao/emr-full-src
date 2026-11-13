@@ -44,6 +44,7 @@ import {
   EmrSignatureBlock,
   EmrA4Container,
   formatDateTime,
+  formatIsoDateTime,
 } from './components/EmrDocumentHeader';
 import * as hisApi from '@client/src/api/his';
 import { logger } from '@lark-apaas/client-toolkit/logger';
@@ -334,7 +335,7 @@ export default function EmrRoundsPage() {
       : sortedRecords.map((record: RoundsRecord, idx: number) => {
           const sigUrl = getSignatureByName(record.doctor, 'doctor');
           const sigDate = record.signatureTime || record.date;
-          const sigDateFormatted = formatDateTime(sigDate);
+          const sigDateFormatted = formatIsoDateTime(sigDate);
           return `
             <div class="print-note-item">
               <div class="print-note-meta">
@@ -373,10 +374,10 @@ export default function EmrRoundsPage() {
   .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 6px 0; }
   .print-note-item { margin-bottom: 20px; padding-bottom: 14px; border-bottom: 1px dashed #cbd5e1; page-break-inside: auto; }
   .print-note-meta { display: flex; gap: 20px; font-size: 13px; color: #475569; margin-bottom: 6px; padding-bottom: 3px; border-bottom: 1px solid #e2e8f0; }
-  .print-sign-block { width: 62%; margin-left: auto; margin-top: 14px; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #000; }
-  .print-sign-row { display: flex; align-items: flex-end; }
-  .print-sign-label { width: 96px; flex: none; text-align: right; padding-right: 4px; white-space: nowrap; }
-  .print-sign-value { flex: 1; border-bottom: 1px solid #000; padding: 0 4px 3px 4px; text-align: left; line-height: 22px; min-height: 24px; white-space: nowrap; }
+  .print-sign-block { width: 298px; margin-left: auto; margin-top: 14px; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #000; }
+  .print-sign-row { display: flex; align-items: flex-end; gap: 8px; }
+  .print-sign-label { width: 80px; flex: none; text-align: right; white-space: nowrap; color: #000; line-height: 22px; }
+  .print-sign-value { width: 210px; flex: none; border-bottom: 1px solid #000; padding: 0 4px 2px 4px; text-align: left; line-height: 22px; min-height: 24px; white-space: nowrap; display: flex; align-items: flex-end; color: #000; overflow: hidden; }
   .print-sign-value img { height: 38px; width: auto; object-fit: contain; vertical-align: bottom; display: inline-block; }
   .print-sign-row + .print-sign-row { margin-top: 10px; }
   .print-empty { text-align: center; color: #94a3b8; padding: 40px 0; }
@@ -397,7 +398,7 @@ export default function EmrRoundsPage() {
       cnLetterSpacing: '2px',
       enLetterSpacing: '0.5px',
       titleLetterSpacing: '0.15em',
-      hospitalBlockWidth: 380,
+      nameBlockWidthRatio: 0.8,
     })}
     <div class="print-patient-bar">
       <span>姓名：${patient?.name || ''}　性别：${patient?.gender || ''}　年龄：${formatAge(patient?.age)}　科别：${patient?.department || ''}　病区：${ward || ''}　床号：${bedNo || ''}</span>

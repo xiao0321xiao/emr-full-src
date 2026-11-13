@@ -25,7 +25,7 @@ import { SignatureSelect } from '@client/src/components/SignatureSelect';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
-import { EmrSignatureBlock, formatDateTime } from './components/EmrDocumentHeader';
+import { EmrSignatureBlock, formatDateTime, getNowDateTimeString } from './components/EmrDocumentHeader';
 import { printDocument } from './utils/print-utils';
 import { Image } from '@client/src/components/ui/image';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
@@ -204,7 +204,7 @@ export default function EmrDeathDiscussionPage() {
   };
 
   const buildPrintHtml = (): string => {
-    const dateStr = new Date().toLocaleDateString('zh-CN');
+    const dateStr = getNowDateTimeString();
     const emblemUrl = new URL(nailongEmblem, window.location.href).href;
     const signImg = signingDoctor
       ? getSignatureByName(signingDoctor, 'doctor')
@@ -256,10 +256,10 @@ body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8
 .print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
 .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 10px 0 24px 0; letter-spacing: 0.15em; }
 .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
-.print-sign-block { width: 62%; margin-left: auto; margin-top: 18px; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #000; }
-.print-sign-row { display: flex; align-items: flex-end; }
-.print-sign-label { width: 96px; flex: none; text-align: right; padding-right: 4px; white-space: nowrap; }
-.print-sign-value { flex: 1; border-bottom: 1px solid #000; padding: 0 4px 3px 4px; text-align: left; line-height: 22px; min-height: 24px; white-space: nowrap; }
+.print-sign-block { width: 298px; margin-left: auto; margin-top: 18px; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #000; }
+.print-sign-row { display: flex; align-items: flex-end; gap: 8px; }
+.print-sign-label { width: 80px; flex: none; text-align: right; white-space: nowrap; color: #000; line-height: 22px; }
+.print-sign-value { width: 210px; flex: none; border-bottom: 1px solid #000; padding: 0 4px 2px 4px; text-align: left; line-height: 22px; min-height: 24px; white-space: nowrap; display: flex; align-items: flex-end; color: #000; overflow: hidden; }
 .print-sign-value img { height: 38px; width: auto; object-fit: contain; vertical-align: bottom; display: inline-block; }
 .print-sign-row + .print-sign-row { margin-top: 10px; }
 * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -635,7 +635,7 @@ img { max-width: 100%; }
             </div>
             <div className="print-sign-row">
               <span className="print-sign-label">日　　　期：</span>
-              <div className="print-sign-value">{new Date().toLocaleDateString('zh-CN')}</div>
+              <div className="print-sign-value">{getNowDateTimeString()}</div>
             </div>
           </div>
         </div>
@@ -679,7 +679,7 @@ img { max-width: 100%; }
           .print-meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 20px; margin-bottom: 20px; font-size: 13px; }
           .print-empty { text-align: center; color: #94a3b8; padding: 40px 0; }
           .print-sign-block {
-            width: 62% !important;
+            width: 298px !important;
             margin-left: auto !important;
             margin-top: 18px !important;
             font-family: "SimSun", "宋体", serif !important;
@@ -689,26 +689,31 @@ img { max-width: 100%; }
           .print-sign-row {
             display: flex !important;
             align-items: flex-end !important;
+            gap: 8px !important;
           }
           .print-sign-label {
-            width: 96px !important;
+            width: 80px !important;
             flex: none !important;
             text-align: right !important;
-            padding-right: 4px !important;
             white-space: nowrap !important;
             font-size: 14px !important;
             color: #000 !important;
+            line-height: 22px !important;
           }
           .print-sign-value {
-            flex: 1 !important;
+            width: 210px !important;
+            flex: none !important;
             border-bottom: 1px solid #000 !important;
-            padding: 0 4px 3px 4px !important;
+            padding: 0 4px 2px 4px !important;
             text-align: left !important;
             line-height: 22px !important;
             min-height: 24px !important;
             white-space: nowrap !important;
             font-size: 14px !important;
             color: #000 !important;
+            display: flex !important;
+            align-items: flex-end !important;
+            overflow: hidden !important;
           }
           .print-sign-value img {
             height: 38px !important;

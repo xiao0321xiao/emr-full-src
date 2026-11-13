@@ -75,7 +75,7 @@ export function EmrDocumentHeader({
         enLetterSpacing="0.5px"
         titleFontSize={24}
         titleLetterSpacing="0.15em"
-        hospitalBlockWidth={420}
+        nameBlockWidthRatio={0.8}
         showDivider={true}
         dividerWidth="1.5px"
         rightContent={showPageNo ? <div className="text-xs text-slate-500">第 1 页</div> : undefined}

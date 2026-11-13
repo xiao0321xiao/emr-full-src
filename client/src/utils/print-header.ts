@@ -18,6 +18,10 @@ export interface BuildPrintHeaderOptions {
   enFontFamily?: string;
   titleFontFamily?: string;
   hospitalBlockWidth?: number;
+  /** 院名字块占内容区宽度比例，默认 0.8。传入 hospitalBlockWidth 时按旧逻辑适配（保留兼容） */
+  nameBlockWidthRatio?: number;
+  /** 内容区总宽度（px），用于按 nameBlockWidthRatio 计算实际宽度。默认 642（A4 @page margin 15mm+18mm 下的内容区宽度近似值） */
+  contentWidth?: number;
   titleMarginBottom?: number;
   titleMarginTop?: number;
   cnEnGap?: number;
@@ -142,12 +146,21 @@ export function buildPrintHeaderHtml(opts: BuildPrintHeaderOptions): string {
     enFontFamily = DEFAULT_EN_FONT,
     titleFontFamily = DEFAULT_TITLE_FONT,
     hospitalBlockWidth,
+    nameBlockWidthRatio,
+    contentWidth = 642,
     titleMarginBottom = 6,
     titleMarginTop = 3,
     cnEnGap = 1,
   } = opts;
 
-  const blockWidth = hospitalBlockWidth ?? cnFontSize * 9 + 24;
+  let blockWidth: number;
+  if (nameBlockWidthRatio !== undefined) {
+    blockWidth = Math.round(contentWidth * nameBlockWidthRatio);
+  } else if (hospitalBlockWidth !== undefined) {
+    blockWidth = hospitalBlockWidth;
+  } else {
+    blockWidth = cnFontSize * 9 + 24;
+  }
   const cnHeight = Math.round(cnFontSize * 1.25);
   const enHeight = Math.round(enFontSize * 1.4);
 

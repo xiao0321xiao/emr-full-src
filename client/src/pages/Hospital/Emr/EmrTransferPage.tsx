@@ -25,7 +25,7 @@ import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
 import { DepartmentSelect } from '@client/src/components/selectors/DepartmentSelect';
 import { DiagnosisSelect } from '@client/src/components/selectors/DiagnosisSelect';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
-import { EmrSignatureBlock, formatDateTime } from './components/EmrDocumentHeader';
+import { EmrSignatureBlock, formatDateTime, getNowDateTimeString } from './components/EmrDocumentHeader';
 import { printDocument } from './utils/print-utils';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
@@ -160,7 +160,7 @@ export default function EmrTransferPage() {
     const emblemUrl = typeof window !== 'undefined'
       ? new URL(nailongEmblem, window.location.href).href
       : nailongEmblem;
-    const printDate = new Date().toLocaleDateString('zh-CN');
+    const printDate = getNowDateTimeString();
     const fromSigUrl = getSignatureByName(signingFromDoctor, 'doctor');
     const toSigUrl = getSignatureByName(signingToDoctor, 'doctor');
 
@@ -220,11 +220,11 @@ export default function EmrTransferPage() {
   .print-note-item { margin-bottom: 28px; padding-bottom: 20px; border-bottom: 1px dashed #cbd5e1; }
   .print-section { margin-bottom: 12px; }
 .print-signature-block { margin-top: 18px; display: flex; justify-content: space-between; gap: 20px; }
-.print-sign-group { width: 45%; }
-.print-sign-block { font-family: "SimSun", "宋体", serif; font-size: 14px; color: #000; width: 100%; }
-.print-sign-row { display: flex; align-items: flex-end; }
-.print-sign-label { width: 96px; flex: none; text-align: right; padding-right: 4px; white-space: nowrap; }
-.print-sign-value { flex: 1; border-bottom: 1px solid #000; padding: 0 4px 3px 4px; text-align: left; line-height: 22px; min-height: 24px; white-space: nowrap; }
+.print-sign-group { width: auto; }
+.print-sign-block { font-family: "SimSun", "宋体", serif; font-size: 14px; color: #000; width: 298px; }
+.print-sign-row { display: flex; align-items: flex-end; gap: 8px; }
+.print-sign-label { width: 80px; flex: none; text-align: right; white-space: nowrap; color: #000; line-height: 22px; }
+.print-sign-value { width: 210px; flex: none; border-bottom: 1px solid #000; padding: 0 4px 2px 4px; text-align: left; line-height: 22px; min-height: 24px; white-space: nowrap; display: flex; align-items: flex-end; color: #000; overflow: hidden; }
 .print-sign-value img { height: 38px; width: auto; object-fit: contain; vertical-align: bottom; display: inline-block; }
 .print-sign-row + .print-sign-row { margin-top: 10px; }
   .print-note-sign { display: flex; justify-content: flex-end; align-items: flex-end; margin-top: 8px; height: 32px; overflow: hidden; }

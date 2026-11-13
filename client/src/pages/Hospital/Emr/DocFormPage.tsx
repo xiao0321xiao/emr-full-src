@@ -3121,7 +3121,7 @@ function buildViewDocumentHtml(
     cnLetterSpacing: '3px',
     enLetterSpacing: '1.5px',
     titleLetterSpacing: '0.15em',
-    hospitalBlockWidth: 420,
+    nameBlockWidthRatio: 0.8,
     titleMarginTop: 10,
     titleMarginBottom: 6,
     showDivider: false,
