@@ -175,6 +175,27 @@ export function PrintDocumentHeader({
     showEmblem, emblemSize,
   ]);
 
+  useEffect(() => {
+    const cnEl = cnRef.current;
+    const enEl = enRef.current;
+    if (!cnEl || !enEl) return;
+
+    const cnWidth = cnEl.offsetWidth;
+    const enWidth = enEl.offsetWidth;
+    const diff = cnWidth - enWidth;
+    if (Math.abs(diff) < 1) return;
+
+    const enCharCount = resolvedHospitalEn.length;
+    const enGaps = Math.max(1, enCharCount - 1);
+    const currentLs = parseFloat(adjustedEnLetterSpacing) || 0;
+    const adjustment = diff / enGaps;
+    const newLs = Math.max(-1, Math.min(20, currentLs + adjustment));
+
+    if (Math.abs(newLs - currentLs) > 0.1) {
+      setAdjustedEnLetterSpacing(`${newLs.toFixed(1)}px`);
+    }
+  }, [scaledCnFontSize, adjustedEnLetterSpacing, resolvedHospitalEn]);
+
   const cnHeight = Math.round(scaledCnFontSize * 1.25);
   const scaledEnFontSize = enFontSize * (scaledCnFontSize / cnFontSize);
   const enHeight = Math.round(scaledEnFontSize * 1.4);
