@@ -86,7 +86,7 @@ export const SurgeryRecordPrint: React.FC<SurgeryRecordPrintProps> = ({
         titleFontSize={20}
         titleLetterSpacing="0.15em"
         showDivider={true}
-        hospitalBlockWidth={340}
+        nameBlockWidthRatio={0.8}
         className="no-break-inside"
       />
 

@@ -522,7 +522,7 @@ export default function SurgeryRecordPage() {
     enLetterSpacing: '1.5px',
     titleFontSize: 20,
     titleLetterSpacing: '0.15em',
-    hospitalBlockWidth: 340,
+    nameBlockWidthRatio: 0.8,
   })}
   <div class="patient-info">
     <span class="info-item"><span class="info-label">记录编号：</span><span class="info-value" style="min-width:80px;">${r.id}</span></span>
@@ -963,7 +963,7 @@ export default function SurgeryRecordPage() {
           enLetterSpacing="1.5px"
           titleFontSize={20}
           titleLetterSpacing="0.15em"
-          hospitalBlockWidth={340}
+          nameBlockWidthRatio={0.8}
         />
 
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: BASE_FONT_SIZE, fontFamily: FONT_FAMILY, lineHeight: 1.6, color: '#000', tableLayout: 'fixed' }}>
@@ -1529,7 +1529,7 @@ export default function SurgeryRecordPage() {
                     enLetterSpacing="1.5px"
                     titleFontSize={20}
                     titleLetterSpacing="0.15em"
-                    hospitalBlockWidth={340}
+                    nameBlockWidthRatio={0.8}
                   />
 
                   {/* 信息表格 — 字段顺序与编辑表单保持一致 */}
