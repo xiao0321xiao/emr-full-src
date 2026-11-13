@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useMemo, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { Search, ChevronDown, X, Plus, Check, Loader2 } from 'lucide-react';
 import { Input } from '@client/src/components/ui/input';
 import { Button } from '@client/src/components/ui/button';
@@ -168,14 +169,45 @@ export function SearchableSelect<T extends object>({
   useEffect(() => {
     if (!open) return;
     const handleDocClick = (e: MouseEvent) => {
-      if (!containerRef.current) return;
-      if (!containerRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      const insideTrigger = containerRef.current?.contains(target);
+      const insidePanel = panelRef.current?.contains(target);
+      if (!insideTrigger && !insidePanel) {
         handleClose();
       }
     };
     document.addEventListener('mousedown', handleDocClick);
     return () => document.removeEventListener('mousedown', handleDocClick);
   }, [open, handleClose]);
+
+  const positionPanel = useCallback(() => {
+    if (!containerRef.current || !panelRef.current) return;
+    const rect = containerRef.current.getBoundingClientRect();
+    const panel = panelRef.current;
+    panel.style.position = 'fixed';
+    panel.style.top = `${rect.bottom + 4}px`;
+    let left = rect.left;
+    if (align === 'center') {
+      left = rect.left + rect.width / 2 - panel.offsetWidth / 2;
+    } else if (align === 'end') {
+      left = rect.right - panel.offsetWidth;
+    }
+    panel.style.left = `${left}px`;
+    panel.style.minWidth = `${rect.width}px`;
+    panel.style.zIndex = '9999';
+  }, [align]);
+
+  useEffect(() => {
+    if (!open) return;
+    positionPanel();
+    const handleReposition = () => positionPanel();
+    window.addEventListener('resize', handleReposition);
+    window.addEventListener('scroll', handleReposition, true);
+    return () => {
+      window.removeEventListener('resize', handleReposition);
+      window.removeEventListener('scroll', handleReposition, true);
+    };
+  }, [open, positionPanel]);
 
   const handleConfirm = () => {
     if (!multiple || !confirmMode) return;
@@ -438,20 +470,12 @@ export function SearchableSelect<T extends object>({
         <ChevronDown className="w-4 h-4 ml-2 flex-shrink-0 opacity-50" />
       </Button>
 
-      {open && (
+      {open && createPortal(
         <div
           ref={panelRef}
-          className={cn(
-            'absolute z-[1000] bg-white shadow-lg border border-slate-200 rounded-md flex flex-col overflow-hidden',
-            align === 'center' && 'left-1/2 -translate-x-1/2',
-            align === 'end' && 'right-0',
-            align === 'start' && 'left-0'
-          )}
-          style={{
-            top: 'calc(100% + 4px)',
-            width: '100%',
-            maxHeight: '400px',
-          }}
+          className="bg-white shadow-lg border border-slate-200 rounded-md flex flex-col overflow-hidden"
+          style={{ position: 'fixed', zIndex: 9999 }}
+          onMouseDown={(e) => e.stopPropagation()}
         >
           <div className="flex items-center border-b border-slate-200 pb-2 mb-2 mx-2 mt-2 flex-shrink-0">
             <Search className="w-4 h-4 text-slate-400 mr-2 flex-shrink-0" />
@@ -601,7 +625,8 @@ export function SearchableSelect<T extends object>({
               </div>
             </div>
           )}
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );
