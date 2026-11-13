@@ -1,6 +1,6 @@
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentHeader';
-import { lookupIcd11ByName, formatDiagnosisDualCode } from '@client/src/data/icd-search';
+
 import { SignatureBlockV2 } from '@client/src/components/print/SignatureRow';
 
 interface DiagnosisItem {
@@ -65,15 +65,11 @@ export const SurgeryRecordPrint: React.FC<SurgeryRecordPrintProps> = ({
   })();
 
   const preDx = data.preDiagnosis && data.preDiagnosis.length > 0
-    ? data.preDiagnosis.map((d) =>
-        formatDiagnosisDualCode(d.name, d.code, lookupIcd11ByName(d.name)),
-      ).join('、')
+    ? data.preDiagnosis.map((d) => d.name).join('、')
     : '无';
 
   const postDx = data.postDiagnosis && data.postDiagnosis.length > 0
-    ? data.postDiagnosis.map((d) =>
-        formatDiagnosisDualCode(d.name, d.code, lookupIcd11ByName(d.name)),
-      ).join('、')
+    ? data.postDiagnosis.map((d) => d.name).join('、')
     : '无';
 
   const surgeonSigSrc = data.surgeonSign ? getSignatureByName(data.surgeonSign, 'doctor') : '';

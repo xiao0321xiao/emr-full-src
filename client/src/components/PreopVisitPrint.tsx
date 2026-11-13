@@ -3,7 +3,7 @@ import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { formatSurgeriesList } from '@client/src/utils/surgery-code';
 import { Image } from '@client/src/components/ui/image';
 import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentHeader';
-import { lookupIcd11ByName, formatDiagnosisDualCode } from '@client/src/data/icd-search';
+
 
 interface DiagnosisItem {
   key: string;
@@ -60,9 +60,7 @@ interface PreopVisitPrintProps {
 const DASH = '—';
 
 const formatDiagnosisWithCode = (diagnosis: DiagnosisItem[]): string =>
-  diagnosis.map((d) =>
-    formatDiagnosisDualCode(d.name, d.code, lookupIcd11ByName(d.name)),
-  ).join('、');
+  diagnosis.map((d) => d.name).join('、');
 
 import { formatCnDate } from '@client/src/utils/format-cn-datetime';
 

@@ -1519,7 +1519,7 @@ export default function AdmissionPage() {
   const handleExportCertDocx = async (): Promise<void> => {
     if (!printCertData) return;
     try {
-      const printEl = document.getElementById('hospital-cert-print-area');
+      const printEl = document.getElementById('admission-cert-paper');
       if (!printEl) {
         toast.error('导出 Word 失败：未找到内容');
         return;

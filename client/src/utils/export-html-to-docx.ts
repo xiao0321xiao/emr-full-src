@@ -122,6 +122,7 @@ function buildDocxHtml(node: HTMLElement): string {
     }
     table {
       border-collapse: collapse;
+      table-layout: fixed;
       width: 100%;
     }
     table td, table th {

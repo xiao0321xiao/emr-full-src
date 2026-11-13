@@ -50,7 +50,7 @@ import { ANESTHESIA_TYPES } from '@client/src/data/surgery-library';
 import { exportToCsv } from '@client/src/utils/csv-export';
 import type { Patient } from '@client/src/data/patients';
 import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
-import { searchIcd, searchIcdGrouped, type IcdEntry, type GroupedIcdEntry, lookupIcd11ByName, formatDiagnosisDualCode } from '@client/src/data/icd-search';
+import { searchIcd, searchIcdGrouped, type IcdEntry, type GroupedIcdEntry } from '@client/src/data/icd-search';
 import { PreopVisitPrint } from '@client/src/components/PreopVisitPrint';
 import { A4DocumentDialog } from '@client/src/components/A4DocumentDialog';
 import { formatSurgery, formatSurgeriesList } from '@client/src/utils/surgery-code';
@@ -1336,7 +1336,7 @@ export default function PreopVisitPage() {
           <div className="flex flex-wrap gap-1.5 min-h-[36px] p-2 border border-slate-200 rounded-md bg-slate-50/50 mb-2">
             {formData.diagnosis.map((d) => (
               <Badge key={d.key} variant="secondary" className="text-xs font-normal gap-1">
-                {formatDiagnosisDualCode(d.name, d.code, lookupIcd11ByName(d.name))}
+                {d.name}
                 <button
                   className="ml-0.5 hover:text-red-500"
                   onClick={() => handleRemoveDiagnosis(d.key)}
