@@ -436,7 +436,7 @@ export default function EmrDailyCoursePage() {
       cnLetterSpacing: '2px',
       enLetterSpacing: '0.5px',
       titleLetterSpacing: '0.15em',
-      hospitalBlockWidth: 380,
+      nameBlockWidthRatio: 0.8,
     })}
     <div class="print-patient-bar">
       <span>姓名：${patient?.name || ''}　性别：${patient?.gender || ''}　年龄：${formatAge(patient?.age)}　科别：${patient?.department || ''}　病区：${ward || ''}　床号：${bedNo || ''}</span>

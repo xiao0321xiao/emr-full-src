@@ -51,7 +51,7 @@ export function PrintDocumentHeader({
   hospitalEnName,
   hospitalEn,
   title,
-  emblemSize = 44,
+  emblemSize = 48,
   cnFontSize = 24,
   enFontSize = 13,
   titleFontSize = 22,
