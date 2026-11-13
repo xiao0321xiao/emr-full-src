@@ -220,6 +220,8 @@ export default function SurgeryRequestPage() {
   const [selectedDeptId, setSelectedDeptId] = useState('');
   // 手术科室选中 ID（用于 DepartmentSelect 回显）
   const [selectedSurgeryDeptId, setSelectedSurgeryDeptId] = useState('');
+  // 申请科室是否可编辑（默认只读，点「修改」后变可编辑）
+  const [deptEditable, setDeptEditable] = useState(false);
 
   // ===== 邮件相关 =====
   const [emailDialogOpen, setEmailDialogOpen] = useState(false);
@@ -537,6 +539,7 @@ export default function SurgeryRequestPage() {
     }));
     setSelectedDeptId(matchedDept?.id || '');
     setSelectedSurgeryDeptId(matchedDept?.id || '');
+    setDeptEditable(false);
     setSelectedDiagnosisIds(diagIds);
     setSelectedDiagnosisItems(diagItems);
     setSelectedBedId('');
@@ -547,7 +550,7 @@ export default function SurgeryRequestPage() {
     setSelectedSurgeryId('');
   };
 
-  // 科室选择联动：清空病区和床号，不自动选中病区
+  // 科室选择联动：清空病区和床号，不自动选中病区；选完后恢复只读
   const handleDepartmentChange = (dept: { id: string; name: string }) => {
     setSelectedDeptId(dept.id);
     setForm((prev) => ({
@@ -557,6 +560,14 @@ export default function SurgeryRequestPage() {
       bedNo: '',
     }));
     setSelectedBedId('');
+    setDeptEditable(false);
+  };
+
+  // 点击「修改」申请科室：二次确认后进入可编辑状态
+  const handleModifyDept = () => {
+    if (window.confirm('申请科室应与患者住院科室一致，确认手动修改？')) {
+      setDeptEditable(true);
+    }
   };
 
   // 病区选择
@@ -666,6 +677,7 @@ export default function SurgeryRequestPage() {
     setSelectedBedId('');
     setSelectedDeptId('');
     setSelectedSurgeryDeptId('');
+    setDeptEditable(false);
     setSurgeryRows([
       { id: `surg_row_${Date.now()}`, surgeryId: '', surgeryName: '', surgeryLevel: 'level_2', surgeryType: 'elective' },
     ]);
@@ -851,6 +863,7 @@ export default function SurgeryRequestPage() {
     setSelectedBedId(matchedBedId);
     setSelectedDeptId(matchedDept?.id || '');
     setSelectedSurgeryDeptId(matchedSurgeryDept?.id || matchedDept?.id || '');
+    setDeptEditable(false);
     setEditOpen(true);
   };
 
@@ -1380,6 +1393,7 @@ export default function SurgeryRequestPage() {
                 <TableHead>申请单号</TableHead>
                 <TableHead>患者</TableHead>
                 <TableHead>手术名称</TableHead>
+                <TableHead>申请科室</TableHead>
                 <TableHead>手术科室</TableHead>
                 <TableHead>级别</TableHead>
                 <TableHead>类型</TableHead>
@@ -1392,7 +1406,7 @@ export default function SurgeryRequestPage() {
             <TableBody>
               {isLoading && (
                 <TableRow>
-                  <TableCell colSpan={10} className="text-center py-8 text-slate-400 text-sm">
+                  <TableCell colSpan={11} className="text-center py-8 text-slate-400 text-sm">
                     <div className="flex items-center justify-center gap-2">
                       <Spinner className="w-4 h-4" />
                       加载中...
@@ -1402,7 +1416,7 @@ export default function SurgeryRequestPage() {
               )}
               {!isLoading && filteredItems.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={10} className="text-center py-8 text-slate-400 text-sm">
+                  <TableCell colSpan={11} className="text-center py-8 text-slate-400 text-sm">
                     暂无数据
                   </TableCell>
                 </TableRow>
@@ -1416,7 +1430,8 @@ export default function SurgeryRequestPage() {
                     {item.patientName}
                   </TableCell>
                   <TableCell className="text-sm text-slate-700">{item.surgeryName}</TableCell>
-                  <TableCell className="text-sm text-slate-600">{item.surgeryDepartment || '-'}</TableCell>
+                  <TableCell className="text-sm text-slate-600">{item.department || '-'}</TableCell>
+                  <TableCell className="text-sm text-slate-600">{item.surgeryDepartment || item.department || '-'}</TableCell>
                   <TableCell className="text-sm text-slate-600">
                     {SURGERY_LEVELS.find((l) => l.value === item.surgeryLevel)?.label}
                   </TableCell>
@@ -1615,11 +1630,27 @@ export default function SurgeryRequestPage() {
             <div className="grid grid-cols-4 gap-3">
               <div>
                 <Label className="text-sm text-slate-600 mb-1 block">申请科室</Label>
-                <DepartmentSelect
-                  value={selectedDeptId}
-                  onChange={handleDepartmentChange}
-                  placeholder="请选择申请科室"
-                />
+                {deptEditable ? (
+                  <DepartmentSelect
+                    value={selectedDeptId}
+                    onChange={handleDepartmentChange}
+                    placeholder="请选择申请科室"
+                  />
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <div className="flex-1 h-9 px-3 rounded-md bg-slate-50 border border-slate-200 text-sm text-slate-600 flex items-center cursor-not-allowed">
+                      {form.department || '请选择患者自动带出'}
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-9 text-xs text-blue-600 hover:text-blue-700 hover:bg-blue-50 px-3 flex-shrink-0"
+                      onClick={handleModifyDept}
+                    >
+                      修改
+                    </Button>
+                  </div>
+                )}
               </div>
               <div>
                 <Label className="text-sm text-slate-600 mb-1 block">手术科室</Label>
@@ -2211,11 +2242,27 @@ export default function SurgeryRequestPage() {
             <div className="grid grid-cols-4 gap-3">
               <div>
                 <Label className="text-sm text-slate-600 mb-1 block">申请科室</Label>
-                <DepartmentSelect
-                  value={selectedDeptId}
-                  onChange={handleDepartmentChange}
-                  placeholder="请选择申请科室"
-                />
+                {deptEditable ? (
+                  <DepartmentSelect
+                    value={selectedDeptId}
+                    onChange={handleDepartmentChange}
+                    placeholder="请选择申请科室"
+                  />
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <div className="flex-1 h-9 px-3 rounded-md bg-slate-50 border border-slate-200 text-sm text-slate-600 flex items-center cursor-not-allowed">
+                      {form.department || '请选择患者自动带出'}
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-9 text-xs text-blue-600 hover:text-blue-700 hover:bg-blue-50 px-3 flex-shrink-0"
+                      onClick={handleModifyDept}
+                    >
+                      修改
+                    </Button>
+                  </div>
+                )}
               </div>
               <div>
                 <Label className="text-sm text-slate-600 mb-1 block">手术科室</Label>
