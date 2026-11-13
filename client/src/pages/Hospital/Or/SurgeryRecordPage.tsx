@@ -54,9 +54,8 @@ import type { SurgeryEntry } from '@client/src/data/surgery-loader';
 import { searchIcd, searchIcdGrouped, type IcdEntry, type GroupedIcdEntry } from '@client/src/data/icd-search';
 import { User } from 'lucide-react';
 import SignatureSelect from '@client/src/components/SignatureSelect';
-import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentHeader';
+import { HospitalPrintHeader, buildHospitalHeaderHtml } from '@client/src/components/print/HospitalPrintHeader';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
-import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import { INITIAL_ROOMS } from './constants';
 import { openPrintWindow } from '@client/src/utils/print-window';
 import { formatCnDateTime, formatIsoDateTime } from '@client/src/utils/format-cn-datetime';
@@ -512,7 +511,6 @@ export default function SurgeryRecordPage() {
     .print-page { padding: 15mm 18mm !important; }
     .print-toolbar, .print-toolbar * { display: none !important; }
   }
-  ${PRINT_HEADER_CSS}
   .patient-info { display: flex; flex-wrap: wrap; row-gap: 2px; column-gap: 0; margin: 12px 0; font-size: 14px; }
   .info-item { flex-shrink: 0; display: flex; align-items: baseline; color: #000; }
   .info-label { flex-shrink: 0; white-space: nowrap; font-weight: bold; }
@@ -535,16 +533,10 @@ export default function SurgeryRecordPage() {
   .signature-date-text { display: inline-block; white-space: nowrap; font-size: 10px; letter-spacing: 0; color: #000; padding: 0 4px; width: auto; min-height: 20px; line-height: 1.4; }
 </style></head><body>
   <div class="print-page" data-no-export-padding>
-  ${buildPrintHeaderHtml({
+  ${buildHospitalHeaderHtml({
     emblemUrl: new URL(nailongEmblem, window.location.href).href,
     title: '手术记录',
-    cnFontSize: 22,
-    cnLetterSpacing: '0px',
-    enFontSize: 12,
-    enLetterSpacing: '0px',
-    titleFontSize: 20,
-    titleLetterSpacing: '0.15em',
-    nameBlockWidthRatio: 0.8,
+    titleEn: 'SURGICAL RECORD',
   })}
   <div class="patient-info">
     <span class="info-item"><span class="info-label">记录编号：</span><span class="info-value" style="min-width:80px;">${r.id}</span></span>
@@ -951,15 +943,9 @@ export default function SurgeryRecordPage() {
 
     return (
       <div style={pageStyle}>
-        <PrintDocumentHeader
+        <HospitalPrintHeader
           title="手术记录"
-          cnFontSize={22}
-          cnLetterSpacing="2px"
-          enFontSize={11}
-          enLetterSpacing="1.5px"
-          titleFontSize={20}
-          titleLetterSpacing="0.15em"
-          nameBlockWidthRatio={0.8}
+          titleEn="SURGICAL RECORD"
         />
 
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: BASE_FONT_SIZE, fontFamily: FONT_FAMILY, lineHeight: 1.6, color: '#000', tableLayout: 'fixed' }}>
@@ -1549,15 +1535,9 @@ export default function SurgeryRecordPage() {
                     lineHeight: 1.6,
                   }}
                 >
-                  <PrintDocumentHeader
+                  <HospitalPrintHeader
                     title="手术记录"
-                    cnFontSize={22}
-                    cnLetterSpacing="0px"
-                    enFontSize={11}
-                    enLetterSpacing="0px"
-                    titleFontSize={20}
-                    titleLetterSpacing="0.15em"
-                    nameBlockWidthRatio={0.8}
+                    titleEn="SURGICAL RECORD"
                   />
 
                   {/* 信息表格 — 字段顺序与编辑表单保持一致 */}
