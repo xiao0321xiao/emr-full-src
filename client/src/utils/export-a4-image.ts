@@ -309,23 +309,31 @@ const stripInnerPageBoxStyles = (root: HTMLElement): void => {
   const allEls = root.querySelectorAll('[style]');
   allEls.forEach((el: Element) => {
     const htmlEl = el as HTMLElement;
+    const tag = htmlEl.tagName.toLowerCase();
     const style = htmlEl.style;
+    const isTableCell = tag === 'th' || tag === 'td' || tag === 'tr';
 
-    if (hasLengthUnit(style.width)) style.width = '100%';
-    if (hasLengthUnit(style.minWidth)) style.minWidth = '0';
-    if (hasLengthUnit(style.maxWidth)) style.maxWidth = 'none';
+    if (!isTableCell) {
+      if (hasLengthUnit(style.width)) style.width = '100%';
+      if (hasLengthUnit(style.minWidth)) style.minWidth = '0';
+      if (hasLengthUnit(style.maxWidth)) style.maxWidth = 'none';
+    }
 
-    if (hasLengthUnit(style.padding)) style.padding = '0';
-    if (hasLengthUnit(style.paddingLeft)) style.paddingLeft = '0';
-    if (hasLengthUnit(style.paddingRight)) style.paddingRight = '0';
-    if (hasLengthUnit(style.paddingTop)) style.paddingTop = '0';
-    if (hasLengthUnit(style.paddingBottom)) style.paddingBottom = '0';
+    if (!isTableCell) {
+      if (hasLengthUnit(style.padding)) style.padding = '0';
+      if (hasLengthUnit(style.paddingLeft)) style.paddingLeft = '0';
+      if (hasLengthUnit(style.paddingRight)) style.paddingRight = '0';
+      if (hasLengthUnit(style.paddingTop)) style.paddingTop = '0';
+      if (hasLengthUnit(style.paddingBottom)) style.paddingBottom = '0';
+    }
 
-    if (hasLengthUnit(style.margin)) style.margin = '0';
-    if (hasLengthUnit(style.marginLeft)) style.marginLeft = '0';
-    if (hasLengthUnit(style.marginRight)) style.marginRight = '0';
-    if (hasLengthUnit(style.marginTop)) style.marginTop = '0';
-    if (hasLengthUnit(style.marginBottom)) style.marginBottom = '0';
+    if (!isTableCell) {
+      if (hasLengthUnit(style.margin)) style.margin = '0';
+      if (hasLengthUnit(style.marginLeft)) style.marginLeft = '0';
+      if (hasLengthUnit(style.marginRight)) style.marginRight = '0';
+      if (hasLengthUnit(style.marginTop)) style.marginTop = '0';
+      if (hasLengthUnit(style.marginBottom)) style.marginBottom = '0';
+    }
 
     if (hasLengthUnit(style.minHeight)) style.minHeight = 'auto';
   });
