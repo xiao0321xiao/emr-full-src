@@ -461,6 +461,11 @@ export const hisSurgeryRequests = pgTable("his_surgery_requests", {
   patientCondition: text("patient_condition"),
   surgeryPurpose: text("surgery_purpose"),
   surgeryDepartment: varchar("surgery_department", { length: 100 }),
+  /**
+   * @type { name: string, code: string, level?: string, type?: string }[]
+   */
+  surgeryItemsJson: jsonb("surgery_items_json"),
+  surgeryCode: varchar("surgery_code", { length: 50 }),
   // System field: Creation time (auto-filled, do not modify)
   createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
   // System field: Creator (auto-filled, do not modify)

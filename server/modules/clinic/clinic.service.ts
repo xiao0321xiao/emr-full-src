@@ -744,6 +744,17 @@ export class ClinicService {
       }
 
       // 2. 清理关联表（外键依赖，无 ON DELETE CASCADE）
+      // 注意：按依赖顺序清理，避免外键约束报错
+
+      // 手术申请单
+      try {
+        await tx.execute(sql`
+          DELETE FROM his_surgery_requests WHERE clinic_record_id = ${id}::uuid
+        `);
+      } catch {
+        // 表不存在或无权限时静默跳过
+      }
+
       // 检查申请单
       try {
         await tx.execute(sql`
@@ -753,10 +764,46 @@ export class ClinicService {
         // 表不存在或无权限时静默跳过
       }
 
+      // 处方
+      try {
+        await tx.execute(sql`
+          DELETE FROM his_prescriptions WHERE clinic_record_id = ${id}::uuid
+        `);
+      } catch {
+        // 表不存在或无权限时静默跳过
+      }
+
       // 发药记录
       try {
         await tx.execute(sql`
           DELETE FROM his_pharmacy_dispenses WHERE clinic_record_id = ${id}::uuid
+        `);
+      } catch {
+        // 表不存在或无权限时静默跳过
+      }
+
+      // 收费记录
+      try {
+        await tx.execute(sql`
+          DELETE FROM his_fee_records WHERE clinic_record_id = ${id}::uuid
+        `);
+      } catch {
+        // 表不存在或无权限时静默跳过
+      }
+
+      // 诊断证明
+      try {
+        await tx.execute(sql`
+          DELETE FROM hospital_certificates WHERE clinic_record_id = ${id}::uuid
+        `);
+      } catch {
+        // 表不存在或无权限时静默跳过
+      }
+
+      // 心理测评记录
+      try {
+        await tx.execute(sql`
+          DELETE FROM assessments WHERE clinic_record_id = ${id}::uuid
         `);
       } catch {
         // 表不存在或无权限时静默跳过

@@ -2182,6 +2182,13 @@ export type HisSurgeryStatus =
 export type HisSurgeryLevel = 'level_1' | 'level_2' | 'level_3' | 'level_4';
 export type HisSurgeryType = 'elective' | 'emergency';
 
+export interface SurgeryItemDto {
+  name: string;
+  code?: string;
+  level?: HisSurgeryLevel;
+  type?: HisSurgeryType;
+}
+
 export interface HisSurgeryRequest {
   id: string;
   requestNo: string;
@@ -2232,6 +2239,7 @@ export interface HisSurgeryRequest {
   pastHistory?: string;
   comorbidities?: string;
   surgeryCode?: string;
+  surgeryItems?: SurgeryItemDto[];
   implants?: string;
   preoperativeMeds?: string;
   preoperativePrep?: string;
@@ -2260,6 +2268,8 @@ export interface CreateHisSurgeryRequestRequest {
   surgeryName: string;
   surgeryLevel?: HisSurgeryLevel;
   surgeryType?: HisSurgeryType;
+  surgeryCode?: string;
+  surgeryItems?: SurgeryItemDto[];
   surgerySite?: string;
   surgeryPosition?: string;
   incisionType?: string;
@@ -2285,7 +2295,6 @@ export interface CreateHisSurgeryRequestRequest {
   allergies?: string;
   pastHistory?: string;
   comorbidities?: string;
-  surgeryCode?: string;
   implants?: string;
   preoperativeMeds?: string;
   preoperativePrep?: string;
@@ -2308,6 +2317,8 @@ export interface UpdateHisSurgeryRequestRequest {
   surgeryName?: string;
   surgeryLevel?: HisSurgeryLevel;
   surgeryType?: HisSurgeryType;
+  surgeryCode?: string;
+  surgeryItems?: SurgeryItemDto[];
   surgerySite?: string;
   surgeryPosition?: string;
   incisionType?: string;
@@ -2336,7 +2347,6 @@ export interface UpdateHisSurgeryRequestRequest {
   pastHistory?: string;
   pastSurgeryHistory?: string;
   comorbidities?: string;
-  surgeryCode?: string;
   implants?: string;
   preoperativeMeds?: string;
   preoperativePrep?: string;

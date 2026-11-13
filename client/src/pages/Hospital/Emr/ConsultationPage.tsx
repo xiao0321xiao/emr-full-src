@@ -175,7 +175,7 @@ function ConsultationPrintContent({ record }: { record: HisConsultation }) {
         enLetterSpacing="1.5px"
         titleFontSize={20}
         titleLetterSpacing="0.15em"
-        hospitalBlockWidth={340}
+        nameBlockWidthRatio={0.8}
         subtitleContent={
           <div style={{ fontSize: 11, letterSpacing: '3px', color: '#555', fontFamily: 'Georgia, serif', marginTop: 2, textAlign: 'center' }}>
             CONSULTATION FORM

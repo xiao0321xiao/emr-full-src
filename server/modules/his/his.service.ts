@@ -57,7 +57,7 @@ import type {
 } from '@shared/api.interface';
 import { DRUG_SEEDS } from '@server/data/drug-seeds';
 import { EXAM_ITEM_SEEDS, EXAM_CATEGORIES } from '@server/data/exam-item-seeds';
-import type { ExamItem, ExamItemListResponse } from '@shared/api.interface';
+import type { ExamItem, ExamItemListResponse, SurgeryItemDto } from '@shared/api.interface';
 import type {
   CreateHisSurgeryRequestRequest,
   UpdateHisSurgeryRequestRequest,
@@ -7219,11 +7219,11 @@ export class HisService implements OnModuleInit {
 
   private async generateSurgeryRequestNo(): Promise<string> {
     const now = new Date();
-    const yy = String(now.getFullYear()).slice(-2);
+    const yyyy = String(now.getFullYear());
     const mm = String(now.getMonth() + 1).padStart(2, '0');
     const dd = String(now.getDate()).padStart(2, '0');
-    const datePart = `${yy}${mm}${dd}`;
-    const prefix = `OP${datePart}`;
+    const datePart = `${yyyy}${mm}${dd}`;
+    const prefix = `SQ${datePart}`;
 
     const rows = await this.db.select({ maxNo: hisSurgeryRequests.requestNo })
       .from(hisSurgeryRequests)
@@ -7233,10 +7233,23 @@ export class HisService implements OnModuleInit {
 
     let seq = 1;
     if (rows.length > 0 && rows[0].maxNo) {
-      const seqStr = rows[0].maxNo.slice(prefix.length);
-      seq = parseInt(seqStr, 10) + 1;
+      const seqPart = rows[0].maxNo.slice(prefix.length, prefix.length + 3);
+      const parsed = parseInt(seqPart, 10);
+      if (!Number.isNaN(parsed)) seq = parsed + 1;
     }
-    return `${prefix}${String(seq).padStart(6, '0')}`;
+    const seqStr = String(seq).padStart(3, '0');
+    const secureCode = this.generateSecureCode(5);
+    return `${prefix}${seqStr}${secureCode}`;
+  }
+
+  private generateSecureCode(length: number): string {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
+    const bytes = randomBytes(length);
+    let result = '';
+    for (let i = 0; i < length; i += 1) {
+      result += chars.charAt(bytes[i] % chars.length);
+    }
+    return result;
   }
 
   private toSurgeryRequest(row: any): HisSurgeryRequest {
@@ -7255,6 +7268,10 @@ export class HisService implements OnModuleInit {
       surgeryName: row.surgeryName,
       surgeryLevel: (row.surgeryLevel ?? 'level_1') as HisSurgeryRequest['surgeryLevel'],
       surgeryType: (row.surgeryType ?? 'elective') as HisSurgeryRequest['surgeryType'],
+      surgeryCode: row.surgeryCode ?? undefined,
+      surgeryItems: row.surgeryItemsJson
+        ? (row.surgeryItemsJson as unknown as SurgeryItemDto[])
+        : undefined,
       surgerySite: row.surgerySite ?? undefined,
       surgeryPosition: row.surgeryPosition ?? undefined,
       incisionType: row.incisionType ?? undefined,
@@ -7306,8 +7323,12 @@ export class HisService implements OnModuleInit {
       ward: dto.ward,
       bedNo: dto.bedNo,
       surgeryName: dto.surgeryName,
+      surgeryCode: dto.surgeryCode,
       surgeryLevel: dto.surgeryLevel ?? 'level_1',
       surgeryType: dto.surgeryType ?? 'elective',
+      surgeryItemsJson: dto.surgeryItems && dto.surgeryItems.length > 0
+        ? (dto.surgeryItems as unknown)
+        : undefined,
       surgerySite: dto.surgerySite,
       surgeryPosition: dto.surgeryPosition,
       incisionType: dto.incisionType,
@@ -7415,8 +7436,14 @@ export class HisService implements OnModuleInit {
     if (dto.ward !== undefined) patch.ward = dto.ward;
     if (dto.bedNo !== undefined) patch.bedNo = dto.bedNo;
     if (dto.surgeryName !== undefined) patch.surgeryName = dto.surgeryName;
+    if (dto.surgeryCode !== undefined) patch.surgeryCode = dto.surgeryCode;
     if (dto.surgeryLevel !== undefined) patch.surgeryLevel = dto.surgeryLevel;
     if (dto.surgeryType !== undefined) patch.surgeryType = dto.surgeryType;
+    if (dto.surgeryItems !== undefined) {
+      patch.surgeryItemsJson = dto.surgeryItems.length > 0
+        ? (dto.surgeryItems as unknown)
+        : null;
+    }
     if (dto.surgerySite !== undefined) patch.surgerySite = dto.surgerySite;
     if (dto.surgeryPosition !== undefined) patch.surgeryPosition = dto.surgeryPosition;
     if (dto.incisionType !== undefined) patch.incisionType = dto.incisionType;

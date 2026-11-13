@@ -834,7 +834,7 @@ export default function BillingPage() {
     enFontSize: 10,
     titleFontSize: 22,
     titleLetterSpacing: '0.3em',
-    hospitalBlockWidth: 270,
+    nameBlockWidthRatio: 0.8,
     rightContentHtml: `<div class="print-patient-info"><div>姓名：${escapeHtml(bill.patient)} &nbsp; 性别：${escapeHtml(bill.gender)} &nbsp; 年龄：${bill.age || ''}岁</div><div>${formatPatientLine({ department: bill.dept, bedNo: bill.bedNo, patientNo: bill.patientNo })}</div></div>`,
     showDivider: true,
     titleMarginTop: 8,

@@ -279,8 +279,18 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
             {/* 第4行：拟施手术 */}
             <tr className="no-break-inside">
               <th style={wideLabelStyle}>拟施手术</th>
-              <td style={longValueStyle} colSpan={5}>
-                {surgeryNames}
+              <td style={{ ...longValueStyle, padding: '4px 8px', lineHeight: '1.7' }} colSpan={5}>
+                {data.surgeries && data.surgeries.length > 0 ? (
+                  <div>
+                    {data.surgeries.map((s: string, i: number) => (
+                      <div key={i} className="surgery-row-item" style={{ whiteSpace: 'normal', wordBreak: 'break-all' }}>
+                        {s}
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  ''
+                )}
               </td>
               <th style={wideLabelStyle}>手术编码</th>
               <td style={valueStyle}>{data.surgeryCode || ''}</td>
@@ -332,7 +342,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
             {/* 第9行：预计时长 / 备血 / 备血量 / 皮试 */}
             <tr className="no-break-inside">
               <th style={wideLabelStyle}>预计时长</th>
-              <td style={valueStyle}>{data.estimatedDuration || ''}</td>
+              <td style={valueStyle}>{data.estimatedDuration ? `${data.estimatedDuration} 分钟` : ''}</td>
               <th style={labelStyle}>是否备血</th>
               <td style={valueStyle}>{data.bloodPreparation || '否'}</td>
               <th style={labelStyle}>备血量</th>

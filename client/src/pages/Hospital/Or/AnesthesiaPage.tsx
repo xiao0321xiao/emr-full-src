@@ -466,7 +466,7 @@ export default function AnesthesiaPage() {
     enFontSize: 12,
     titleFontSize: 22,
     titleLetterSpacing: '0.3em',
-    hospitalBlockWidth: 320,
+    nameBlockWidthRatio: 0.8,
     rightContentHtml: `<div class="print-patient-info"><div>姓名：${escapeHtml(patient.name)} &nbsp; 性别：${escapeHtml(patient.gender)} &nbsp; 年龄：${patient.age || ''}岁</div><div>${formatPatientLine({ department: patient.dept, bedNo: '-', patientNo: '-' })}</div></div>`,
     showDivider: true,
     titleMarginTop: 6,
