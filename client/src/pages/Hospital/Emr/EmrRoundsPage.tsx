@@ -38,7 +38,11 @@ import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { useEmrPatient } from './EmrPatientContext';
-import { printDocument } from './utils/print-utils';
+import {
+  printDocument,
+  getPrintSignBlockCss,
+  buildPrintSignatureBlock,
+} from './utils/print-utils';
 import {
   EmrDocumentHeader,
   EmrSignatureBlock,
@@ -344,16 +348,7 @@ export default function EmrRoundsPage() {
                 <span>${formatDateTime(record.date)}</span>
               </div>
               <pre class="print-pre">${record.content.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>
-              <div class="print-sign-block">
-                <div class="print-sign-row">
-                  <span class="print-sign-label">医师签名：</span>
-                  <div class="print-sign-value">${record.doctor || ''}${sigUrl ? `<img src="${sigUrl}" alt="医师签名" />` : ''}</div>
-                </div>
-                <div class="print-sign-row">
-                  <span class="print-sign-label">日　　　期：</span>
-                  <div class="print-sign-value">${sigDateFormatted}</div>
-                </div>
-              </div>
+              ${buildPrintSignatureBlock(record.doctor, sigUrl, sigDateFormatted)}
             </div>
           `;
         }).join('');
@@ -374,12 +369,8 @@ export default function EmrRoundsPage() {
   .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 6px 0; }
   .print-note-item { margin-bottom: 20px; padding-bottom: 14px; border-bottom: 1px dashed #cbd5e1; page-break-inside: auto; }
   .print-note-meta { display: flex; gap: 20px; font-size: 13px; color: #475569; margin-bottom: 6px; padding-bottom: 3px; border-bottom: 1px solid #e2e8f0; }
-  .print-sign-block { width: 298px; margin-left: auto; margin-top: 14px; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #000; }
-  .print-sign-row { display: flex; align-items: flex-end; gap: 8px; }
-  .print-sign-label { width: 80px; flex: none; text-align: right; white-space: nowrap; color: #000; line-height: 22px; }
-  .print-sign-value { width: 210px; flex: none; border-bottom: 1px solid #000; padding: 0 4px 2px 4px; text-align: left; line-height: 22px; min-height: 24px; white-space: nowrap; display: flex; align-items: flex-end; color: #000; overflow: hidden; }
-  .print-sign-value img { height: 38px; width: auto; object-fit: contain; vertical-align: bottom; display: inline-block; }
-  .print-sign-row + .print-sign-row { margin-top: 10px; }
+  ${getPrintSignBlockCss()}
+  .print-note-item .print-sign-block { margin-top: 14px; }
   .print-empty { text-align: center; color: #94a3b8; padding: 40px 0; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }

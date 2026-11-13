@@ -101,6 +101,12 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
   const DATE_FONT = '"KaiTi", "楷体", "STKaiti", "Songti SC", "SimSun", serif';
   const FONT_SIZE = 12.5;
   const LINE_HEIGHT = 1.6;
+  // 签名列标题字号：默认 12px，空间不足时最小缩至 10px
+  const SIGN_COL_TITLE_FONT = 'clamp(10px, 1.6vw, 12px)';
+  // 签名姓名楷体字号：默认 22px，空间不足时最小缩至 14px（签字名不会太小）
+  const SIGN_NAME_FONT = 'clamp(14px, 2.8vw, 22px)';
+  // 日期行字号：默认 11px，空间不足时最小缩至 10px
+  const SIGN_DATE_FONT = 'clamp(10px, 1.4vw, 11px)';
 
   const isInpatientByNo = (no: string): boolean => {
     if (!no) return true;
@@ -473,7 +479,8 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
           </tbody>
         </table>
 
-        {/* 审批签名区：三列等宽同行，每列标题在上、签名居中、日期在下 */}
+        {/* 审批签名区：三列等宽同行，每列标题在上、签名居中、日期在下
+          列宽度自适应，内容放不下时自动缩字号（最小 10px） */}
         <div
           className="no-break-inside"
           style={{
@@ -485,6 +492,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
             width: '100%',
             fontFamily: FONT,
             color: '#000',
+            flexWrap: 'nowrap',
           }}
         >
           {/* 申请医师 */}
@@ -504,12 +512,13 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
             <div
               style={{
                 width: '100%',
-                fontSize: 12,
+                fontSize: SIGN_COL_TITLE_FONT,
                 fontWeight: 700,
                 whiteSpace: 'nowrap',
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
                 textAlign: 'center',
+                lineHeight: '1.4',
               }}
             >
               申请医师：
@@ -539,12 +548,13 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
                 <span
                   style={{
                     fontFamily: '"KaiTi", "楷体", "STKaiti", serif',
-                    fontSize: 22,
+                    fontSize: SIGN_NAME_FONT,
                     color: '#000',
                     whiteSpace: 'nowrap',
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
                     maxWidth: '100%',
+                    lineHeight: '1.2',
                   }}
                 >
                   {data.doctor}
@@ -556,7 +566,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
             <div
               style={{
                 width: '100%',
-                fontSize: 11,
+                fontSize: SIGN_DATE_FONT,
                 color: '#000',
                 fontFamily: DATE_FONT,
                 whiteSpace: 'nowrap',
@@ -566,6 +576,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
                 borderBottom: '1px solid #000',
                 paddingBottom: '2px',
                 minHeight: '18px',
+                lineHeight: '1.4',
               }}
             >
               日期：{data.createdAt || data.date ? formatCnDateTime(data.createdAt || data.date || '') : ''}
@@ -589,12 +600,13 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
             <div
               style={{
                 width: '100%',
-                fontSize: 12,
+                fontSize: SIGN_COL_TITLE_FONT,
                 fontWeight: 700,
                 whiteSpace: 'nowrap',
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
                 textAlign: 'center',
+                lineHeight: '1.4',
               }}
             >
               科主任审批：
@@ -624,12 +636,13 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
                 <span
                   style={{
                     fontFamily: '"KaiTi", "楷体", "STKaiti", serif',
-                    fontSize: 22,
+                    fontSize: SIGN_NAME_FONT,
                     color: '#000',
                     whiteSpace: 'nowrap',
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
                     maxWidth: '100%',
+                    lineHeight: '1.2',
                   }}
                 >
                   {data.directorSignName}
@@ -641,7 +654,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
             <div
               style={{
                 width: '100%',
-                fontSize: 11,
+                fontSize: SIGN_DATE_FONT,
                 color: '#000',
                 fontFamily: DATE_FONT,
                 whiteSpace: 'nowrap',
@@ -651,6 +664,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
                 borderBottom: '1px solid #000',
                 paddingBottom: '2px',
                 minHeight: '18px',
+                lineHeight: '1.4',
               }}
             >
               日期：{data.directorApprovedAt ? formatCnDateTime(data.directorApprovedAt) : ''}
@@ -674,12 +688,13 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
             <div
               style={{
                 width: '100%',
-                fontSize: 12,
+                fontSize: SIGN_COL_TITLE_FONT,
                 fontWeight: 700,
                 whiteSpace: 'nowrap',
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
                 textAlign: 'center',
+                lineHeight: '1.4',
               }}
             >
               麻醉科审批：
@@ -709,12 +724,13 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
                 <span
                   style={{
                     fontFamily: '"KaiTi", "楷体", "STKaiti", serif',
-                    fontSize: 22,
+                    fontSize: SIGN_NAME_FONT,
                     color: '#000',
                     whiteSpace: 'nowrap',
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
                     maxWidth: '100%',
+                    lineHeight: '1.2',
                   }}
                 >
                   {data.anesthesiologistSignName}
@@ -726,7 +742,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
             <div
               style={{
                 width: '100%',
-                fontSize: 11,
+                fontSize: SIGN_DATE_FONT,
                 color: '#000',
                 fontFamily: DATE_FONT,
                 whiteSpace: 'nowrap',
@@ -736,6 +752,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
                 borderBottom: '1px solid #000',
                 paddingBottom: '2px',
                 minHeight: '18px',
+                lineHeight: '1.4',
               }}
             >
               日期：{data.anesDate ? formatCnDateTime(data.anesDate) : ''}

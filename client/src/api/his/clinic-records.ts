@@ -1,4 +1,6 @@
-import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
+import {
+  axiosForBackend,
+} from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 import type {
   ClinicRecord,
   ClinicRecordListResponse,
@@ -7,6 +9,9 @@ import type {
   BatchDeleteClinicRecordsRequest,
   BatchDeleteClinicRecordsResponse,
   QcStatus,
+  DuplicateClinicRecordsResponse,
+  MergeDuplicateClinicRecordsRequest,
+  MergeDuplicateClinicRecordsResponse,
 } from '@shared/api.interface';
 
 function getHisToken(): string {
@@ -71,6 +76,24 @@ export async function batchDeleteClinicRecords(
 ): Promise<BatchDeleteClinicRecordsResponse> {
   const res = await axiosForBackend.delete('/api/his/clinic-records/batch', {
     data: { ids } satisfies BatchDeleteClinicRecordsRequest,
+    headers: getAuthHeaders(),
+  });
+  return res.data;
+}
+
+// ========== 重复病历合并相关 API ==========
+
+export async function getDuplicateClinicRecords(): Promise<DuplicateClinicRecordsResponse> {
+  const res = await axiosForBackend.get('/api/his/clinic-records/duplicates', {
+    headers: getAuthHeaders(),
+  });
+  return res.data;
+}
+
+export async function mergeDuplicateClinicRecords(
+  params: MergeDuplicateClinicRecordsRequest,
+): Promise<MergeDuplicateClinicRecordsResponse> {
+  const res = await axiosForBackend.post('/api/his/clinic-records/merge', params, {
     headers: getAuthHeaders(),
   });
   return res.data;

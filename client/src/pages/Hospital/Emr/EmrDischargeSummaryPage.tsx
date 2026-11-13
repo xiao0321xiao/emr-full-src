@@ -20,7 +20,11 @@ import { Badge } from '@client/src/components/ui/badge';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
-import { printDocument } from './utils/print-utils';
+import {
+  printDocument,
+  getPrintSignBlockCss,
+  buildPrintSignatureBlock,
+} from './utils/print-utils';
 import { showConfirm } from '@lark-apaas/client-toolkit';
 import { Image } from '@client/src/components/ui/image';
 import PatientSelect from '@client/src/components/PatientSelect';
@@ -122,12 +126,7 @@ export default function EmrDischargeSummaryPage() {
   .print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; margin-bottom: 16px; }
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
   .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; }
-  .print-sign-block { width: 298px; margin-left: auto; margin-top: 18px; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #000; }
-  .print-sign-row { display: flex; align-items: flex-end; gap: 8px; }
-  .print-sign-label { width: 80px; flex: none; text-align: right; white-space: nowrap; color: #000; line-height: 22px; }
-  .print-sign-value { width: 210px; flex: none; border-bottom: 1px solid #000; padding: 0 4px 2px 4px; text-align: left; line-height: 22px; min-height: 24px; white-space: nowrap; display: flex; align-items: flex-end; color: #000; overflow: hidden; }
-  .print-sign-value img { height: 38px; width: auto; object-fit: contain; vertical-align: bottom; display: inline-block; }
-  .print-sign-row + .print-sign-row { margin-top: 10px; }
+  ${getPrintSignBlockCss()}
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   img { max-width: 100%; }
@@ -140,16 +139,7 @@ export default function EmrDischargeSummaryPage() {
   <div class="print-body">
     <pre class="print-pre">${content.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>
   </div>
-  <div class="print-sign-block">
-    <div class="print-sign-row">
-      <span class="print-sign-label">医师签名：</span>
-      <div class="print-sign-value">${signingDoctor || ''}${signImgUrl ? `<img src="${signImgUrl}" alt="医师签名" />` : ''}</div>
-    </div>
-    <div class="print-sign-row">
-      <span class="print-sign-label">日　　　期：</span>
-      <div class="print-sign-value">${today}</div>
-    </div>
-  </div>
+  ${buildPrintSignatureBlock(signingDoctor, signImgUrl, today)}
 </body></html>
     `;
   };

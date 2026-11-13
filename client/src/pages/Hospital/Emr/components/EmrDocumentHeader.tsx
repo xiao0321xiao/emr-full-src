@@ -212,10 +212,12 @@ export function EmrSignatureBlock({
   const labelGap = 8;
   const valueWidth = 210;
   const blockWidth = labelWidth + labelGap + valueWidth;
+  const rowGap = 7;
 
   const labelStyle: React.CSSProperties = {
     width: labelWidth,
     minWidth: labelWidth,
+    maxWidth: labelWidth,
     flexShrink: 0,
     whiteSpace: 'nowrap',
     textAlign: 'right',
@@ -231,16 +233,18 @@ export function EmrSignatureBlock({
     maxWidth: valueWidth,
     flexShrink: 0,
     borderBottom: '1px solid #000',
-    paddingBottom: '2px',
+    padding: '0 4px 2px 4px',
     textAlign: 'left',
     lineHeight: '28px',
-    height: '28px',
+    minHeight: '30px',
     whiteSpace: 'nowrap',
-    overflow: 'hidden',
+    overflow: 'visible',
     display: 'flex',
     alignItems: 'flex-end',
     color: '#000',
     boxSizing: 'border-box',
+    fontSize: 14,
+    fontFamily: 'SimSun, 宋体, serif',
   };
 
   const rowStyle: React.CSSProperties = {
@@ -248,7 +252,6 @@ export function EmrSignatureBlock({
     alignItems: 'flex-end',
     gap: labelGap,
     color: '#000',
-    marginBottom: '4px',
   };
 
   return (
@@ -261,7 +264,7 @@ export function EmrSignatureBlock({
             fontFamily: 'SimSun, 宋体, serif',
             color: '#000',
             fontSize: '14px',
-            gap: '7px',
+            gap: `${rowGap}px`,
           }}
         >
           <div style={rowStyle}>

@@ -13,6 +13,8 @@ export interface ExportHtmlToDocxOptions {
     bottom?: number;
     left?: number;
   };
+  /** 传入原始 HTML 字符串时使用（可选，优先使用 node） */
+  htmlString?: string;
 }
 
 function downloadBlob(blob: Blob, fileName: string): void {
@@ -38,14 +40,24 @@ export async function exportNodeToDocx(
   const {
     fileName = '导出文档.docx',
     orientation = 'portrait',
-    margins = { top: 1440, right: 1440, bottom: 1440, left: 1440 },
+    margins = { top: 1134, right: 1134, bottom: 1134, left: 1134 }, // 20mm ≈ 1134 twips
+    htmlString,
   } = options;
 
   try {
-    const clone = node.cloneNode(true) as HTMLElement;
+    // 如果传入了 htmlString，用它构建根节点；否则克隆传入的 node
+    let sourceNode: HTMLElement;
+    if (htmlString) {
+      const tmp = document.createElement('div');
+      tmp.innerHTML = htmlString;
+      // 取第一个子元素作为根；若无则用 tmp 本身
+      sourceNode = (tmp.firstElementChild as HTMLElement) || tmp;
+    } else {
+      sourceNode = node.cloneNode(true) as HTMLElement;
+    }
 
     const wrapper = document.createElement('div');
-    wrapper.appendChild(clone);
+    wrapper.appendChild(sourceNode);
     document.body.appendChild(wrapper);
     wrapper.style.position = 'fixed';
     wrapper.style.left = '-99999px';
@@ -66,12 +78,12 @@ export async function exportNodeToDocx(
       await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
       await new Promise<void>((resolve) => setTimeout(resolve, 100));
 
-      const cloneEl = wrapper.firstElementChild as HTMLElement | null;
-      if (!cloneEl) {
-        throw new Error('克隆节点为空');
+      const rootEl = wrapper.firstElementChild as HTMLElement | null;
+      if (!rootEl) {
+        throw new Error('渲染节点为空');
       }
 
-      const html = buildDocxHtml(cloneEl);
+      const html = buildDocxHtml(rootEl);
 
       const docxBlob = await asBlob(html, {
         orientation,
@@ -159,16 +171,38 @@ function applyComputedStyles(src: HTMLElement, dst: HTMLElement): void {
   const dstStyle = dst.style;
 
   const propsToCopy = [
+    // 字体
     'fontFamily', 'fontSize', 'fontWeight', 'fontStyle',
-    'color', 'backgroundColor',
-    'textAlign', 'verticalAlign',
+    'fontVariant', 'fontStretch', 'fontSizeAdjust',
+    // 颜色 / 背景
+    'color', 'backgroundColor', 'background',
+    // 文本
+    'textAlign', 'textDecoration', 'textDecorationLine',
+    'textDecorationStyle', 'textDecorationColor',
+    'textIndent', 'textTransform',
+    'verticalAlign',
+    // 行高 / 字间距
+    'lineHeight', 'letterSpacing', 'wordSpacing',
+    // 空白 / 换行
+    'whiteSpace', 'wordBreak', 'wordWrap', 'overflowWrap',
+    // padding
     'padding', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft',
+    // margin
     'margin', 'marginTop', 'marginRight', 'marginBottom', 'marginLeft',
+    // border（含颜色和样式，Word 表格需明确）
     'border', 'borderTop', 'borderRight', 'borderBottom', 'borderLeft',
-    'borderCollapse',
-    'width', 'height', 'minWidth', 'minHeight',
-    'lineHeight', 'letterSpacing',
-    'whiteSpace', 'wordBreak',
+    'borderTopStyle', 'borderRightStyle', 'borderBottomStyle', 'borderLeftStyle',
+    'borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth',
+    'borderTopColor', 'borderRightColor', 'borderBottomColor', 'borderLeftColor',
+    'borderCollapse', 'borderSpacing',
+    // 尺寸
+    'width', 'height', 'minWidth', 'minHeight', 'maxWidth', 'maxHeight',
+    // 表格相关
+    'tableLayout',
+    // 显示
+    'display',
+    // 其他
+    'boxSizing', 'opacity',
   ];
 
   for (const prop of propsToCopy) {

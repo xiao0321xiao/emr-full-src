@@ -1944,7 +1944,7 @@ export default function ClinicWorkstationPage() {
     import('@client/src/utils/export-a4-image')
       .then(({ exportA4PagedImages }) => {
         exportA4PagedImages(exportContainer, {
-          fileName: '门诊病历-空白模板',
+          fileName: '门诊病历_模板',
         })
           .finally(() => {
             document.body.removeChild(exportContainer);

@@ -4614,7 +4614,7 @@ export class HisService implements OnModuleInit {
     };
   }
 
-  // 新增门诊病历
+  // 新增门诊病历（upsert：同患者+同日期+同科室只保留一条，重复时更新已有记录）
   async createClinicRecord(
     dto: CreateClinicRecordRequest,
   ): Promise<{ id: string; recordNo: string }> {
@@ -4623,39 +4623,92 @@ export class HisService implements OnModuleInit {
       const deptValue = dto.departments && dto.departments.length > 0
         ? dto.departments.join(',')
         : dto.department || '';
-      const [result] = await this.dbRetryService.withRetry(async (db) => {
-        return db
-          .insert(clinicRecords)
-          .values({
-            recordNo,
-            patientName: dto.patientName || '未填写',
-            gender: dto.gender || '',
-            age: dto.age || '',
-            phone: dto.phone || '',
-            visitMethod: dto.visitMethod || '',
-            cooperation: dto.cooperation || '',
-            occupation: dto.occupation || '',
-            education: dto.education || '',
-            ethnicity: dto.ethnicity || '',
-            nativePlace: dto.nativePlace || '',
-            address: dto.address || '',
-            department: deptValue,
-            visitDate: dto.visitDate || '',
-            chiefComplaint: dto.chiefComplaint || '',
-            presentIllness: dto.presentIllness || '',
-            pastHistory: dto.pastHistory || '',
-            personalHistory: dto.personalHistory || '',
-            familyHistory: dto.familyHistory || '',
-            physicalExam: JSON.stringify(dto.physicalExam || {}) as any,
-            auxiliaryExam: dto.auxiliaryExam || '',
-            diagnoses: JSON.stringify(dto.diagnoses || []) as any,
-            treatmentPlan: JSON.stringify(dto.treatmentPlan || []) as any,
-            nonDrugTreatment: dto.nonDrugTreatment || '',
-            healthEducation: dto.healthEducation || '',
-            prescriptions: JSON.stringify(dto.prescriptions || []) as any,
-            doctorName: dto.doctorName || '',
-          })
-          .returning({ id: clinicRecords.id, recordNo: clinicRecords.recordNo });
+      const patientName = dto.patientName || '未填写';
+      const visitDate = dto.visitDate || '';
+
+      const result = await this.dbRetryService.withRetry(async (db) => {
+        return db.transaction(async (tx) => {
+          // 1. 查询是否已存在同患者+同日期+同科室的记录
+          const existing = await tx
+            .select({ id: clinicRecords.id, recordNo: clinicRecords.recordNo })
+            .from(clinicRecords)
+            .where(and(
+              eq(clinicRecords.patientName, patientName),
+              eq(clinicRecords.visitDate, visitDate),
+              eq(clinicRecords.department, deptValue),
+            ))
+            .limit(1);
+
+          if (existing.length > 0) {
+            // 2. 存在匹配记录 → 更新该条记录（upsert 语义，避免重复行）
+            const existingId = existing[0].id;
+            await tx
+              .update(clinicRecords)
+              .set({
+                recordNo,
+                gender: dto.gender || '',
+                age: dto.age || '',
+                phone: dto.phone || '',
+                visitMethod: dto.visitMethod || '',
+                cooperation: dto.cooperation || '',
+                occupation: dto.occupation || '',
+                education: dto.education || '',
+                ethnicity: dto.ethnicity || '',
+                nativePlace: dto.nativePlace || '',
+                address: dto.address || '',
+                chiefComplaint: dto.chiefComplaint || '',
+                presentIllness: dto.presentIllness || '',
+                pastHistory: dto.pastHistory || '',
+                personalHistory: dto.personalHistory || '',
+                familyHistory: dto.familyHistory || '',
+                physicalExam: JSON.stringify(dto.physicalExam || {}) as any,
+                auxiliaryExam: dto.auxiliaryExam || '',
+                diagnoses: JSON.stringify(dto.diagnoses || []) as any,
+                treatmentPlan: JSON.stringify(dto.treatmentPlan || []) as any,
+                nonDrugTreatment: dto.nonDrugTreatment || '',
+                healthEducation: dto.healthEducation || '',
+                prescriptions: JSON.stringify(dto.prescriptions || []) as any,
+                doctorName: dto.doctorName || '',
+              })
+              .where(eq(clinicRecords.id, existingId));
+            return { id: existingId, recordNo: existing[0].recordNo || recordNo };
+          }
+
+          // 3. 无匹配 → 正常新建
+          const [inserted] = await tx
+            .insert(clinicRecords)
+            .values({
+              recordNo,
+              patientName,
+              gender: dto.gender || '',
+              age: dto.age || '',
+              phone: dto.phone || '',
+              visitMethod: dto.visitMethod || '',
+              cooperation: dto.cooperation || '',
+              occupation: dto.occupation || '',
+              education: dto.education || '',
+              ethnicity: dto.ethnicity || '',
+              nativePlace: dto.nativePlace || '',
+              address: dto.address || '',
+              department: deptValue,
+              visitDate,
+              chiefComplaint: dto.chiefComplaint || '',
+              presentIllness: dto.presentIllness || '',
+              pastHistory: dto.pastHistory || '',
+              personalHistory: dto.personalHistory || '',
+              familyHistory: dto.familyHistory || '',
+              physicalExam: JSON.stringify(dto.physicalExam || {}) as any,
+              auxiliaryExam: dto.auxiliaryExam || '',
+              diagnoses: JSON.stringify(dto.diagnoses || []) as any,
+              treatmentPlan: JSON.stringify(dto.treatmentPlan || []) as any,
+              nonDrugTreatment: dto.nonDrugTreatment || '',
+              healthEducation: dto.healthEducation || '',
+              prescriptions: JSON.stringify(dto.prescriptions || []) as any,
+              doctorName: dto.doctorName || '',
+            })
+            .returning({ id: clinicRecords.id, recordNo: clinicRecords.recordNo });
+          return { id: inserted.id, recordNo: inserted.recordNo };
+        });
       });
       return { id: result.id, recordNo: result.recordNo };
     } catch (err: unknown) {
@@ -4764,6 +4817,178 @@ export class HisService implements OnModuleInit {
         throw new ConflictException('删除失败：部分病历有关联数据无法删除');
       }
       throw new BadRequestException('批量删除失败，请稍后重试');
+    }
+  }
+
+  // 查询所有重复病历分组（按 patientName + visitDate + department 组合）
+  async getDuplicateClinicRecords(): Promise<{
+    groups: Array<{
+      groupKey: string;
+      patientName: string;
+      visitDate: string;
+      department: string;
+      count: number;
+      records: Array<{ id: string; recordNo: string; patientName: string; visitDate: string; department: string; createdAt: string }>;
+    }>;
+    totalGroups: number;
+    totalDuplicates: number;
+  }> {
+    // 1. 找出所有重复分组（同一患者+同日期+同科室的记录数 > 1）
+    const groupRows = await this.db.execute(sql`
+      SELECT
+        patient_name AS "patientName",
+        visit_date AS "visitDate",
+        department,
+        COUNT(*) AS cnt
+      FROM clinic_records
+      WHERE patient_name IS NOT NULL
+        AND patient_name <> ''
+        AND visit_date IS NOT NULL
+        AND visit_date <> ''
+        AND department IS NOT NULL
+        AND department <> ''
+      GROUP BY patient_name, visit_date, department
+      HAVING COUNT(*) > 1
+      ORDER BY cnt DESC, patient_name ASC, visit_date DESC
+    `);
+
+    const groupsRaw = (groupRows as unknown as { rows: Array<{ patientName: string; visitDate: string; department: string; cnt: string }> }).rows ?? [];
+
+    if (groupsRaw.length === 0) {
+      return { groups: [], totalGroups: 0, totalDuplicates: 0 };
+    }
+
+    // 2. 对每组查询详细记录（按创建时间倒序）
+    const groups: Array<{
+      groupKey: string;
+      patientName: string;
+      visitDate: string;
+      department: string;
+      count: number;
+      records: Array<{ id: string; recordNo: string; patientName: string; visitDate: string; department: string; createdAt: string }>;
+    }> = [];
+
+    let totalDuplicates = 0;
+
+    for (const g of groupsRaw) {
+      const records = await this.db
+        .select({
+          id: clinicRecords.id,
+          recordNo: clinicRecords.recordNo,
+          patientName: clinicRecords.patientName,
+          visitDate: clinicRecords.visitDate,
+          department: clinicRecords.department,
+          createdAt: clinicRecords.createdAt,
+        })
+        .from(clinicRecords)
+        .where(and(
+          eq(clinicRecords.patientName, g.patientName),
+          eq(clinicRecords.visitDate, g.visitDate),
+          eq(clinicRecords.department, g.department),
+        ))
+        .orderBy(desc(clinicRecords.createdAt));
+
+      const groupKey = `${g.patientName}|${g.visitDate}|${g.department}`;
+      groups.push({
+        groupKey,
+        patientName: g.patientName,
+        visitDate: g.visitDate,
+        department: g.department,
+        count: Number(g.cnt),
+        records: records.map((r) => ({
+          id: r.id,
+          recordNo: r.recordNo ?? '',
+          patientName: r.patientName ?? '',
+          visitDate: r.visitDate ?? '',
+          department: r.department ?? '',
+          createdAt: r.createdAt ? r.createdAt.toISOString() : '',
+        })),
+      });
+      totalDuplicates += Number(g.cnt) - 1;
+    }
+
+    return {
+      groups,
+      totalGroups: groups.length,
+      totalDuplicates,
+    };
+  }
+
+  // 合并重复病历：保留 keepId，删除同组其他记录
+  async mergeDuplicateClinicRecords(
+    groupKey: string,
+    keepId: string,
+  ): Promise<{ success: boolean; deletedCount: number; keptId: string }> {
+    if (!groupKey || !keepId) {
+      throw new BadRequestException('参数不完整：groupKey 和 keepId 均为必填');
+    }
+
+    const parts = groupKey.split('|');
+    if (parts.length !== 3) {
+      throw new BadRequestException('groupKey 格式无效');
+    }
+    const [patientName, visitDate, department] = parts as [string, string, string];
+
+    try {
+      const result = await this.dbRetryService.withRetry(async () => {
+        return this.db.transaction(async (tx) => {
+          // 1. 查询该组所有记录
+          const groupRecords = await tx
+            .select({ id: clinicRecords.id })
+            .from(clinicRecords)
+            .where(and(
+              eq(clinicRecords.patientName, patientName),
+              eq(clinicRecords.visitDate, visitDate),
+              eq(clinicRecords.department, department),
+            ));
+
+          const groupIds = groupRecords.map((r) => r.id);
+
+          if (groupIds.length <= 1) {
+            throw new BadRequestException('该组记录不足2条，无需合并');
+          }
+
+          if (!groupIds.includes(keepId)) {
+            throw new NotFoundException('要保留的记录不在该重复组中');
+          }
+
+          // 2. 需要删除的 ID（除 keepId 以外）
+          const idsToDelete = groupIds.filter((id) => id !== keepId);
+
+          // 3. 级联删除（复用批量删除的级联逻辑）
+          const idArraySql = sql.join(idsToDelete.map((i) => sql`${i}::uuid`), sql`, `);
+          const idStrArraySql = sql.join(idsToDelete.map((i) => sql`${i}`), sql`, `);
+
+          try { await tx.execute(sql`DELETE FROM his_surgery_requests WHERE clinic_record_id = ANY(ARRAY[${idArraySql}])`); } catch { /* 跳过 */ }
+          try { await tx.execute(sql`DELETE FROM his_blood_requests WHERE clinic_record_id = ANY(ARRAY[${idArraySql}])`); } catch { /* 跳过 */ }
+          try { await tx.execute(sql`DELETE FROM his_consultations WHERE clinic_record_id = ANY(ARRAY[${idArraySql}])`); } catch { /* 跳过 */ }
+          try { await tx.execute(sql`DELETE FROM his_examination_requests WHERE clinic_record_id = ANY(ARRAY[${idArraySql}])`); } catch { /* 跳过 */ }
+          try { await tx.execute(sql`DELETE FROM his_prescriptions WHERE clinic_record_id = ANY(ARRAY[${idArraySql}])`); } catch { /* 跳过 */ }
+          try { await tx.execute(sql`DELETE FROM his_pharmacy_dispenses WHERE clinic_record_id = ANY(ARRAY[${idArraySql}])`); } catch { /* 跳过 */ }
+          try { await tx.execute(sql`DELETE FROM his_fee_records WHERE clinic_record_id = ANY(ARRAY[${idArraySql}])`); } catch { /* 跳过 */ }
+          try { await tx.execute(sql`DELETE FROM his_admission_requests WHERE clinic_record_id = ANY(ARRAY[${idStrArraySql}]::text[])`); } catch { /* 跳过 */ }
+          try { await tx.execute(sql`DELETE FROM hospital_certificates WHERE clinic_record_id = ANY(ARRAY[${idArraySql}])`); } catch { /* 跳过 */ }
+          try { await tx.execute(sql`DELETE FROM assessments WHERE clinic_record_id = ANY(ARRAY[${idArraySql}])`); } catch { /* 跳过 */ }
+          try { await tx.execute(sql`UPDATE his_inpatients SET clinic_record_id = NULL WHERE clinic_record_id = ANY(ARRAY[${idArraySql}])`); } catch { /* 跳过 */ }
+
+          const deleted = await tx
+            .delete(clinicRecords)
+            .where(inArray(clinicRecords.id, idsToDelete))
+            .returning({ id: clinicRecords.id });
+
+          return { deletedCount: deleted.length, keptId: keepId };
+        });
+      });
+
+      return { success: true, ...result };
+    } catch (err) {
+      if (err instanceof BadRequestException || err instanceof NotFoundException) throw err;
+      const sqlState = this.extractPostgresErrorCode(err);
+      this.logger.error(`合并重复门诊病历失败 groupKey=${groupKey} keepId=${keepId} sqlstate=${sqlState ?? 'unknown'}: ${(err as Error).message}`);
+      if (sqlState === '23503') {
+        throw new ConflictException('合并失败：部分病历有关联数据无法删除');
+      }
+      throw new BadRequestException('合并失败，请稍后重试');
     }
   }
 
@@ -5760,6 +5985,25 @@ export class HisService implements OnModuleInit {
       })
       .returning();
 
+    // 同步到 patient_master（失败不影响主流程）
+    try {
+      await this.syncPatientToMaster({
+        patientNo: row.patientNo || '',
+        name: row.name || '',
+        gender: row.gender ?? undefined,
+        age: row.age ?? undefined,
+        phone: row.phone ?? undefined,
+        email: (row as any).email ?? undefined,
+        idCard: row.idCard ?? undefined,
+        patientType: row.patientType ?? undefined,
+      });
+    } catch (syncErr: unknown) {
+      this.logger.warn(
+        `同步患者到 patient_master 失败 (patientNo=${row.patientNo}): ` +
+        (syncErr instanceof Error ? syncErr.message : String(syncErr)),
+      );
+    }
+
     return {
       id: row.id,
       patientNo: row.patientNo || '',
@@ -5776,6 +6020,61 @@ export class HisService implements OnModuleInit {
       status: row.status ?? undefined,
       createdAt: row.createdAt ? new Date(row.createdAt).toISOString() : undefined,
     };
+  }
+
+  /**
+   * 同步患者信息到基础数据 patient_master 表（UPSERT）
+   * - patientKey: PM_<patientNo>，同一患者稳定可复现
+   * - 存在则更新基础字段，不存在则插入
+   * - 门诊号追加到 outpatientNos 数组（去重）
+   */
+  private async syncPatientToMaster(params: {
+    patientNo: string;
+    name: string;
+    gender?: string;
+    age?: string;
+    phone?: string;
+    email?: string;
+    idCard?: string;
+    patientType?: string;
+  }): Promise<void> {
+    const { patientNo, name, gender, age, phone, email, idCard, patientType } = params;
+    const patientKey = `PM_${patientNo}`;
+    const isOutpatient = !patientType || patientType === 'outpatient';
+
+    await this.db.execute(sql`
+      INSERT INTO patient_master (
+        patient_key, name, gender, age, phone, email, id_card,
+        outpatient_nos, _updated_at
+      ) VALUES (
+        ${patientKey}::varchar,
+        ${name}::varchar,
+        ${gender ?? null}::varchar,
+        ${age ?? null}::varchar,
+        ${phone ?? null}::varchar,
+        ${email ?? null}::varchar,
+        ${idCard ?? null}::varchar,
+        ${isOutpatient ? sql`ARRAY[${patientNo}]::text[]` : sql`ARRAY[]::text[]`},
+        CURRENT_TIMESTAMP
+      )
+      ON CONFLICT (patient_key) DO UPDATE SET
+        name = EXCLUDED.name,
+        gender = COALESCE(EXCLUDED.gender, patient_master.gender),
+        age = COALESCE(EXCLUDED.age, patient_master.age),
+        phone = COALESCE(EXCLUDED.phone, patient_master.phone),
+        email = COALESCE(EXCLUDED.email, patient_master.email),
+        id_card = COALESCE(EXCLUDED.id_card, patient_master.id_card),
+        outpatient_nos = CASE
+          WHEN ${isOutpatient ? sql`true` : sql`false`} THEN
+            array_cat(
+              patient_master.outpatient_nos,
+              ARRAY(SELECT unnest(EXCLUDED.outpatient_nos)
+                    EXCEPT SELECT unnest(patient_master.outpatient_nos))
+            )
+          ELSE patient_master.outpatient_nos
+        END,
+        _updated_at = CURRENT_TIMESTAMP
+    `);
   }
 
   // 更新患者
@@ -5805,6 +6104,25 @@ export class HisService implements OnModuleInit {
 
     if (!row) {
       throw new NotFoundException('患者不存在');
+    }
+
+    // 同步到 patient_master（失败不影响主流程）
+    try {
+      await this.syncPatientToMaster({
+        patientNo: row.patientNo || '',
+        name: row.name || '',
+        gender: row.gender ?? undefined,
+        age: row.age ?? undefined,
+        phone: row.phone ?? undefined,
+        email: (row as any).email ?? undefined,
+        idCard: row.idCard ?? undefined,
+        patientType: row.patientType ?? undefined,
+      });
+    } catch (syncErr: unknown) {
+      this.logger.warn(
+        `同步更新患者到 patient_master 失败 (patientNo=${row.patientNo}): ` +
+        (syncErr instanceof Error ? syncErr.message : String(syncErr)),
+      );
     }
 
     return {
