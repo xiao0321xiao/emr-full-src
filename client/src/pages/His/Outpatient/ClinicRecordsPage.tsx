@@ -1912,7 +1912,7 @@ export default function ClinicRecordsPage() {
             </div>
             {item.assessment && (
               <UniversalLink
-                to={resolveAppUrl(`/report/${item.assessment.id}`)}
+                to={resolveAppUrl(`/report/${item.assessment.id}?from=his`)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex-shrink-0 text-xs text-blue-600 hover:text-blue-700 underline"
@@ -1967,7 +1967,7 @@ export default function ClinicRecordsPage() {
               </div>
             )}
             <UniversalLink
-              to={resolveAppUrl(`/report/${result.id}`)}
+              to={resolveAppUrl(`/report/${result.id}?from=his`)}
               target="_blank"
               rel="noopener noreferrer"
               className="text-xs text-blue-600 hover:text-blue-700 underline"

@@ -298,16 +298,16 @@ export const AssessmentPage: React.FC = () => {
           setBatchState(null);
           const firstRecordId = nextState.recordIds[0] ?? response.id;
           const reportUrl = clinicRecordId
-            ? `/report/${firstRecordId}?clinicRecordId=${encodeURIComponent(clinicRecordId)}&batchDone=1`
-            : `/report/${firstRecordId}?batchDone=1`;
+            ? `/report/${firstRecordId}?from=clinic&clinicRecordId=${encodeURIComponent(clinicRecordId)}&batchDone=1`
+            : `/report/${firstRecordId}?from=assistant&batchDone=1`;
           navigate(reportUrl);
           return;
         }
 
         // 单量表模式：跳转到报告页
         const reportUrl = clinicRecordId
-          ? `/report/${response.id}?clinicRecordId=${encodeURIComponent(clinicRecordId)}`
-          : `/report/${response.id}`;
+          ? `/report/${response.id}?from=clinic&clinicRecordId=${encodeURIComponent(clinicRecordId)}`
+          : `/report/${response.id}?from=assistant`;
         navigate(reportUrl);
       } catch (error) {
         logger.error('提交测评失败', error);
