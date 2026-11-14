@@ -416,7 +416,7 @@ const ClinicAssessmentTaskPage: React.FC = () => {
           <div className="flex flex-col gap-3">
             {codeInfo?.assessmentId && (
               <Button
-                onClick={() => navigate(`/report/${codeInfo.assessmentId}`)}
+                onClick={() => navigate(`/report/${codeInfo.assessmentId}?from=clinic&clinicRecordId=${encodeURIComponent(clinicRecordId)}`)}
                 className="w-full"
               >
                 查看报告
@@ -573,7 +573,7 @@ const ClinicAssessmentTaskPage: React.FC = () => {
                       </span>
                     </div>
                     <Link
-                      to={`/report/${id}`}
+                      to={`/report/${id}?from=clinic&clinicRecordId=${encodeURIComponent(clinicRecordId)}`}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="flex items-center gap-1 text-[13px] text-[#3182ce] hover:text-[#2c5282] font-medium flex-shrink-0 ml-3"

@@ -205,7 +205,7 @@ const UserMyRecordsPage: React.FC = () => {
                         </div>
                       </div>
                       <button
-                        onClick={() => navigate(`/report/${record.id}`)}
+                        onClick={() => navigate(`/report/${record.id}?from=assistant`)}
                         className="flex items-center gap-1 text-[14px] text-[#3182ce] hover:text-[#2c5282] font-medium transition-colors flex-shrink-0"
                       >
                         查看报告

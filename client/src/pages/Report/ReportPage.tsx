@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { formatAge } from '@shared/utils/age';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { ErrorBoundary } from 'react-error-boundary';
 import { getAssessment, getPublicSettings } from '@client/src/api';
 import { scales, SCALE_LIST_FOR_EXAM } from '@client/src/data/scales';
@@ -17,7 +17,41 @@ import { ensureScaleWithQuestions } from '@client/src/utils/scale-generic-templa
 const ReportPage: React.FC = () => {
   const { recordId } = useParams<{ recordId: string }>();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { profile } = useDoctorProfile();
+
+  const from = searchParams.get('from') || '';
+  const clinicRecordId = searchParams.get('clinicRecordId') || '';
+  const fromLabel = from === 'clinic' ? '模拟门诊'
+    : from === 'his' ? '模拟门诊'
+    : from === 'admin' ? '管理后台'
+    : from === 'assistant' ? '心理测评助手'
+    : '';
+
+  const handleGoBack = () => {
+    if (from === 'clinic' || from === 'his') {
+      if (clinicRecordId) {
+        navigate(`/clinic/record/${clinicRecordId}`);
+        return;
+      }
+      navigate('/clinic/my-records');
+      return;
+    }
+    if (from === 'admin') {
+      if (clinicRecordId) {
+        navigate(`/admin/clinic/records/${clinicRecordId}`);
+        return;
+      }
+      navigate('/admin/records');
+      return;
+    }
+    if (from === 'assistant') {
+      navigate('/');
+      return;
+    }
+    navigate(-1);
+  };
+
   const [record, setRecord] = useState<GetAssessmentResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -167,10 +201,6 @@ const ReportPage: React.FC = () => {
     }
   };
 
-  const handleGoHome = () => {
-    navigate('/');
-  };
-
   if (loading) {
     return (
       <div className="min-h-screen bg-[#f7fafc] flex items-center justify-center">
@@ -188,11 +218,11 @@ const ReportPage: React.FC = () => {
         <div className="bg-white rounded-xl text-center max-w-md">
           <p className="text-gray-600 text-[16px] mb-6">{error || '报告不存在'}</p>
           <button
-            onClick={handleGoHome}
+            onClick={handleGoBack}
             className="inline-flex items-center gap-2 px-6 py-2.5 bg-[#3182ce] text-white rounded-lg hover:bg-[#2c5282] transition-colors"
           >
-            <Home className="w-4 h-4" />
-            返回首页
+            <ArrowLeft className="w-4 h-4" />
+            返回
           </button>
         </div>
       </div>
@@ -203,12 +233,57 @@ const ReportPage: React.FC = () => {
     <div className="min-h-screen bg-[#f7fafc] py-6 md:py-10 print:bg-white print:py-0">
       {/* 顶部操作栏 - 打印时隐藏 */}
       <div className="print:hidden max-w-[800px] mx-auto px-4 mb-6">
+        {fromLabel ? (
+          <nav className="flex items-center gap-2 text-[13px] text-gray-500 mb-3">
+            {from === 'clinic' || from === 'his' ? (
+              <>
+                <Link to="/clinic/my-records" className="hover:text-[#3182ce]">模拟门诊</Link>
+                <span className="text-gray-300">›</span>
+                {clinicRecordId ? (
+                  <>
+                    <Link to={`/clinic/record/${clinicRecordId}`} className="hover:text-[#3182ce]">病历详情</Link>
+                    <span className="text-gray-300">›</span>
+                  </>
+                ) : (
+                  <>
+                    <span>测评记录</span>
+                    <span className="text-gray-300">›</span>
+                  </>
+                )}
+                <span className="text-gray-700">报告</span>
+              </>
+            ) : from === 'admin' ? (
+              <>
+                <Link to="/admin/clinic/records" className="hover:text-[#3182ce]">管理后台</Link>
+                <span className="text-gray-300">›</span>
+                {clinicRecordId ? (
+                  <>
+                    <Link to={`/admin/clinic/records/${clinicRecordId}`} className="hover:text-[#3182ce]">病历详情</Link>
+                    <span className="text-gray-300">›</span>
+                  </>
+                ) : (
+                  <>
+                    <Link to="/admin/records" className="hover:text-[#3182ce]">测评记录</Link>
+                    <span className="text-gray-300">›</span>
+                  </>
+                )}
+                <span className="text-gray-700">报告详情</span>
+              </>
+            ) : (
+              <>
+                <Link to="/" className="hover:text-[#3182ce]">心理测评助手</Link>
+                <span className="text-gray-300">›</span>
+                <span className="text-gray-700">报告</span>
+              </>
+            )}
+          </nav>
+        ) : null}
         <button
-          onClick={handleGoHome}
+          onClick={handleGoBack}
           className="inline-flex items-center gap-2 text-gray-600 hover:text-[#3182ce] transition-colors text-[15px]"
         >
           <ArrowLeft className="w-4 h-4" />
-          返回首页
+          返回
         </button>
       </div>
 
@@ -253,11 +328,11 @@ const ReportPage: React.FC = () => {
       <div className="print:hidden max-w-[800px] mx-auto px-4 mt-8 mb-10">
         <div className="bg-white rounded-lg shadow-sm p-4 flex flex-wrap items-center justify-center gap-3">
           <button
-            onClick={handleGoHome}
+            onClick={handleGoBack}
             className="inline-flex items-center gap-2 px-5 py-2.5 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors text-[15px] font-medium"
           >
-            <Home className="w-4 h-4" />
-            返回首页
+            <ArrowLeft className="w-4 h-4" />
+            返回
           </button>
           <button
             onClick={() => setViewMode(true)}

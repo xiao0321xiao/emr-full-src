@@ -751,7 +751,7 @@ const ClinicRecordPage = () => {
                     </div>
                   </div>
                   <Link
-                    to={`/report/${result.id}`}
+                    to={`/report/${result.id}?from=clinic&clinicRecordId=${encodeURIComponent(id)}`}
                     className="flex items-center gap-1 text-[13px] text-[#3182ce] hover:text-[#2c5282] font-medium flex-shrink-0 ml-3"
                   >
                     查看报告

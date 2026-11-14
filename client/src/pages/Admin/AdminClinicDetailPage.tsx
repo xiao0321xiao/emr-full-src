@@ -7,13 +7,15 @@ import { formatPrescriptionDisplay } from '@client/src/data/clinic';
 import {
   adminGetClinicRecord,
   adminUpdateClinicRecord,
-} from '@client/src/api/clinic';
+ } from '@client/src/api/clinic';
+import { getAssessmentsByClinicRecordId } from '@client/src/api';
 import { buildPrintHtml, printClinicRecord } from '@client/src/utils/clinic-print';
 import type {
   ClinicRecord,
   UpdateClinicRecordRequest,
   ClinicDiagnosisItem,
   ClinicPrescriptionItem,
+  ClinicAssessmentResult,
 } from '@shared/api.interface';
 import {
   ArrowLeft,
@@ -21,6 +23,7 @@ import {
   Save,
   Loader2,
   AlertTriangle,
+  FileText,
   CheckCircle2,
   Printer,
   ThumbsUp,
@@ -163,6 +166,11 @@ const AdminClinicDetailPage: React.FC = () => {
   const [scaleDialogSearch, setScaleDialogSearch] = useState('');
   const [dialogSelected, setDialogSelected] = useState<Set<string>>(new Set());
 
+  // 心理测评记录
+  const [assessmentResults, setAssessmentResults] = useState<ClinicAssessmentResult[]>([]);
+  const [assessmentsLoading, setAssessmentsLoading] = useState(false);
+  const [assessmentsError, setAssessmentsError] = useState('');
+
   useEffect(() => {
     if (!isAdmin) {
       navigate('/admin/login', { replace: true });
@@ -217,6 +225,36 @@ const AdminClinicDetailPage: React.FC = () => {
       setLoading(false);
     }
   };
+
+  // 加载测评记录
+  useEffect(() => {
+    if (!id) return;
+    let cancelled = false;
+    setAssessmentsLoading(true);
+    setAssessmentsError('');
+    (async () => {
+      try {
+        const results = await getAssessmentsByClinicRecordId(id);
+        if (cancelled) return;
+        setAssessmentResults(results || []);
+      } catch (err: unknown) {
+        if (cancelled) return;
+        logger.error('获取测评记录失败', err);
+        const axiosErr = err as {
+          response?: { data?: { error?: { message?: string } } };
+        };
+        setAssessmentsError(
+          axiosErr.response?.data?.error?.message || '加载测评记录失败',
+        );
+        setAssessmentResults([]);
+      } finally {
+        if (!cancelled) setAssessmentsLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [id]);
 
   // 格式化就诊日期为"YYYY年MM月DD日 HH时MM分"
   const formatVisitDate = (dateStr: string): string => {
@@ -1355,9 +1393,108 @@ const AdminClinicDetailPage: React.FC = () => {
               </div>
             </div>
 
-             {/* 诊断 */}
+            {/* 心理测评记录 */}
+            <div className="p-5 border-b border-gray-100">
+              <h3 className="text-[16px] font-bold text-gray-800 mb-3 flex items-center gap-2">
+                <span
+                  className="w-1 h-4 rounded-full"
+                  style={{ backgroundColor: '#3182ce' }}
+                ></span>
+                心理测评记录 ({assessmentResults.length})
+              </h3>
+              {assessmentsLoading ? (
+                <div className="space-y-2">
+                  {[0, 1].map((i) => (
+                    <div
+                      key={i}
+                      className="flex items-center justify-between p-3 bg-gray-50 rounded-md"
+                    >
+                      <div className="flex-1 space-y-2">
+                        <div className="h-4 w-1/3 bg-gray-200 rounded animate-pulse" />
+                        <div className="h-3 w-1/2 bg-gray-200 rounded animate-pulse" />
+                      </div>
+                      <div className="h-4 w-16 bg-gray-200 rounded animate-pulse ml-3" />
+                    </div>
+                  ))}
+                </div>
+              ) : assessmentsError ? (
+                <div className="text-center py-6 text-[#c53030] text-sm">
+                  <AlertTriangle className="w-8 h-8 mx-auto mb-2 text-[#dd6b20]" />
+                  <p>{assessmentsError}</p>
+                </div>
+              ) : assessmentResults.length === 0 ? (
+                <div className="text-center py-8 text-gray-400 text-sm">
+                  <FileText className="w-10 h-10 mx-auto mb-2 text-gray-300" />
+                  <p>暂无测评记录</p>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {assessmentResults.map((result) => (
+                    <div
+                      key={result.id}
+                      className="flex items-center justify-between p-3 bg-gray-50 rounded-md hover:bg-blue-50 transition-colors"
+                    >
+                      <div className="flex-1 min-w-0">
+                        <div className="text-sm font-medium text-gray-800 truncate">
+                          {result.scaleName}
+                        </div>
+                        <div className="text-xs text-gray-500 mt-0.5 flex items-center gap-3">
+                          <span>总分：{result.totalScore}</span>
+                          <span
+                            style={{
+                              color:
+                                result.resultLevel?.includes('重度') ||
+                                result.resultLevel?.includes('明显')
+                                  ? '#c53030'
+                                  : result.resultLevel?.includes('中度')
+                                    ? '#dd6b20'
+                                    : '#38a169',
+                            }}
+                          >
+                            {result.resultLevel || '-'}
+                          </span>
+                          <span>
+                            {result.createdAt
+                              ? new Date(result.createdAt).toLocaleString('zh-CN', {
+                                  month: '2-digit',
+                                  day: '2-digit',
+                                  hour: '2-digit',
+                                  minute: '2-digit',
+                                })
+                              : ''}
+                          </span>
+                        </div>
+                      </div>
+                      <a
+                        href={`/report/${result.id}?from=admin&clinicRecordId=${encodeURIComponent(id || '')}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center gap-1 text-[13px] text-[#3182ce] hover:text-[#2c5282] font-medium flex-shrink-0 ml-3"
+                      >
+                        查看报告
+                        <svg
+                          className="w-3.5 h-3.5"
+                          fill="none"
+                          stroke="currentColor"
+                          viewBox="0 0 24 24"
+                        >
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth={2}
+                            d="M9 5l7 7-7 7"
+                          />
+                        </svg>
+                      </a>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* 诊断 */}
              <div className="p-5 border-b border-gray-100">
-               <h3 className="text-[16px] font-bold text-gray-800 mb-4 flex items-center gap-2">
+                <h3 className="text-[16px] font-bold text-gray-800 mb-4 flex items-center gap-2">
                  <span
                    className="w-1 h-4 rounded-full"
                    style={{ backgroundColor: '#3182ce' }}
