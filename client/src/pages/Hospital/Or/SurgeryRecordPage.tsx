@@ -1173,7 +1173,7 @@ export default function SurgeryRecordPage() {
             {/* 行2：患者｜手术科室 */}
             <tr>
               <td style={editLabelStyle}>患者</td>
-              <td style={editValueStyle}>
+              <td style={{ ...editValueStyle, overflow: 'visible' }}>
                 <SearchableSelect<SurgeryRequestSource>
                   items={approvedRequests}
                   value={formData.patient}
@@ -1210,7 +1210,7 @@ export default function SurgeryRecordPage() {
                 />
               </td>
               <td style={editLabelStyle}>手术科室</td>
-              <td style={editValueStyle}>
+              <td style={{ ...editValueStyle, overflow: 'visible' }}>
                 <DepartmentSelect
                   multiple
                   value={formData.depts}
@@ -1223,7 +1223,7 @@ export default function SurgeryRecordPage() {
             {/* 行3：手术名称（跨列） */}
             <tr>
               <td style={{ ...editLabelStyle, verticalAlign: 'top', paddingTop: 8 }}>手术名称</td>
-              <td style={{ ...editValueStyle, verticalAlign: 'top', paddingTop: 6 }} colSpan={3}>
+              <td style={{ ...editValueStyle, verticalAlign: 'top', paddingTop: 6, overflow: 'visible' }} colSpan={3}>
                 <button
                   type="button"
                   onClick={() => setSurgeryPickerOpen(true)}
@@ -1261,7 +1261,7 @@ export default function SurgeryRecordPage() {
             {/* 行4：主刀医生｜麻醉医师 */}
             <tr>
               <td style={editLabelStyle}>主刀医生</td>
-              <td style={editValueStyle}>
+              <td style={{ ...editValueStyle, overflow: 'visible' }}>
                 <DoctorSelect
                   value={formData.surgeon}
                   onChange={(d) => setFormData({ ...formData, surgeon: d.name })}
@@ -1270,7 +1270,7 @@ export default function SurgeryRecordPage() {
                 />
               </td>
               <td style={editLabelStyle}>麻醉医师</td>
-              <td style={editValueStyle}>
+              <td style={{ ...editValueStyle, overflow: 'visible' }}>
                 <AnesthesiologistSelect
                   value={formData.anesthetist}
                   onChange={(a) => setFormData({ ...formData, anesthetist: a.name })}
@@ -1282,7 +1282,7 @@ export default function SurgeryRecordPage() {
             {/* 行4-2：洗手护士｜巡回护士 */}
             <tr>
               <td style={editLabelStyle}>洗手护士</td>
-              <td style={editValueStyle}>
+              <td style={{ ...editValueStyle, overflow: 'visible' }}>
                 <NurseSelect
                   value={formData.scrubNurse}
                   onChange={(n) => {
@@ -1296,7 +1296,7 @@ export default function SurgeryRecordPage() {
                 />
               </td>
               <td style={editLabelStyle}>巡回护士</td>
-              <td style={editValueStyle}>
+              <td style={{ ...editValueStyle, overflow: 'visible' }}>
                 <NurseSelect
                   value={formData.circulatingNurse}
                   onChange={(n) => {
@@ -1313,7 +1313,7 @@ export default function SurgeryRecordPage() {
             {/* 行5：麻醉方式｜手术间 */}
             <tr>
               <td style={editLabelStyle}>麻醉方式</td>
-              <td style={editValueStyle}>
+              <td style={{ ...editValueStyle, overflow: 'visible' }}>
                 <ComboboxSelect
                   value={formData.anesthesiaType}
                   onChange={(v) => setFormData({ ...formData, anesthesiaType: v })}
@@ -1357,7 +1357,7 @@ export default function SurgeryRecordPage() {
             {/* 行7：术前诊断（跨列） */}
             <tr>
               <td style={{ ...editLabelStyle, verticalAlign: 'top', paddingTop: 8 }}>术前诊断</td>
-              <td style={{ ...editValueStyle, verticalAlign: 'top', paddingTop: 6 }} colSpan={3}>
+              <td style={{ ...editValueStyle, verticalAlign: 'top', paddingTop: 6, overflow: 'visible' }} colSpan={3}>
                 <div className="flex flex-wrap gap-1 min-h-[28px] mb-1.5">
                   {formData.preDiagnosis.map((d: DiagnosisItem) => (
                     <Badge key={d.key} variant="secondary" className="text-[11px] font-normal h-5 gap-0.5">
@@ -1400,7 +1400,7 @@ export default function SurgeryRecordPage() {
             {/* 行8：术后诊断（跨列） */}
             <tr>
               <td style={{ ...editLabelStyle, verticalAlign: 'top', paddingTop: 8 }}>术后诊断</td>
-              <td style={{ ...editValueStyle, verticalAlign: 'top', paddingTop: 6 }} colSpan={3}>
+              <td style={{ ...editValueStyle, verticalAlign: 'top', paddingTop: 6, overflow: 'visible' }} colSpan={3}>
                 <div className="flex flex-wrap gap-1 min-h-[28px] mb-1.5">
                   {formData.postDiagnosis.map((d: DiagnosisItem) => (
                     <Badge key={d.key} variant="secondary" className="text-[11px] font-normal h-5 gap-0.5">
@@ -1650,7 +1650,7 @@ export default function SurgeryRecordPage() {
           <DialogHeader className="px-5 pt-4 pb-2 border-b border-slate-200 flex-shrink-0">
             <DialogTitle className="text-base font-medium">新增手术记录</DialogTitle>
           </DialogHeader>
-          <div className="overflow-y-auto p-4 flex-1 min-h-0" style={{ backgroundColor: '#f1f5f9' }}>
+          <div className="overflow-y-auto overflow-x-visible p-4 flex-1 min-h-0" style={{ backgroundColor: '#f1f5f9' }}>
             {renderEditTable()}
           </div>
           <DialogFooter className="px-5 py-3 border-t border-slate-200 gap-2 flex-shrink-0">
@@ -1671,7 +1671,7 @@ export default function SurgeryRecordPage() {
               )}
             </DialogTitle>
           </DialogHeader>
-          <div className="overflow-y-auto p-6 flex-1 min-h-0" style={{ backgroundColor: '#f1f5f9' }}>
+          <div className="overflow-y-auto overflow-x-visible p-6 flex-1 min-h-0" style={{ backgroundColor: '#f1f5f9' }}>
             {viewItem && (
               <div className="surgery-record-view-print flex justify-center">
                 <div
@@ -1957,7 +1957,7 @@ export default function SurgeryRecordPage() {
           <DialogHeader className="px-5 pt-4 pb-2 border-b border-slate-200 flex-shrink-0">
             <DialogTitle className="text-base font-medium">编辑手术记录</DialogTitle>
           </DialogHeader>
-          <div className="overflow-y-auto p-4 flex-1 min-h-0" style={{ backgroundColor: '#f1f5f9' }}>
+          <div className="overflow-y-auto overflow-x-visible p-4 flex-1 min-h-0" style={{ backgroundColor: '#f1f5f9' }}>
             {renderEditTable()}
           </div>
           <DialogFooter className="px-5 py-3 border-t border-slate-200 gap-2 flex-shrink-0">
