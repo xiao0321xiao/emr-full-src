@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useRef } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { formatAge } from '@shared/utils/age';
 import { useNavigate, Link } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -6,7 +6,6 @@ import { logger } from '@lark-apaas/client-toolkit/logger';
 import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
 import { QRCodeSVG } from 'qrcode.react';
 import {
-  searchPatients,
   addPatient,
   updatePatient,
 } from '@client/src/store/patientStore';
@@ -17,14 +16,13 @@ import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
 import {
   FilePlus,
   User,
+  X,
   Save,
   CheckCircle,
   Search,
-  X,
   Stethoscope,
   Stamp,
   Pencil,
-  UserPlus,
   QrCode,
   ExternalLink,
   Printer,
@@ -44,6 +42,7 @@ import {
   SelectItem,
 } from '@client/src/components/ui/select';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
+import { PatientSelect } from '@client/src/components/selectors';
 import {
   Dialog,
   DialogContent,
@@ -90,12 +89,7 @@ interface EmrFormData {
 
 export default function EmrOutpatientNewPage() {
   const navigate = useNavigate();
-  const [searchKeyword, setSearchKeyword] = useState('');
   const [selectedPatient, setSelectedPatient] = useState<EmrPatient | null>(null);
-  const [showPatientList, setShowPatientList] = useState(false);
-  const [patientResults, setPatientResults] = useState<EmrPatient[]>([]);
-  const [searchingPatient, setSearchingPatient] = useState(false);
-  const searchTimerRef = useRef<number | null>(null);
   const [dept, setDept] = useState('gp'); // gp = 全科医学科
   // 心理测评二维码显示状态
   const [showPsychQr, setShowPsychQr] = useState(false);
@@ -608,33 +602,7 @@ export default function EmrOutpatientNewPage() {
     setAuxExamDialogOpen(false);
   };
 
-  // 患者搜索（防抖）
-  useEffect(() => {
-    if (searchTimerRef.current) {
-      window.clearTimeout(searchTimerRef.current);
-    }
-    const kw = searchKeyword.trim();
-    if (!kw) {
-      setPatientResults([]);
-      setShowPatientList(false);
-      return;
-    }
-    setSearchingPatient(true);
-    searchTimerRef.current = window.setTimeout(async () => {
-      try {
-        const results = await searchPatients(kw);
-        setPatientResults(results as EmrPatient[]);
-        setShowPatientList(true);
-      } catch {
-        setPatientResults([]);
-      } finally {
-        setSearchingPatient(false);
-      }
-    }, 300);
-    return () => {
-      if (searchTimerRef.current) window.clearTimeout(searchTimerRef.current);
-    };
-  }, [searchKeyword]);
+
 
   const handleInputChange = (field: keyof EmrFormData, value: string) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
@@ -642,21 +610,19 @@ export default function EmrOutpatientNewPage() {
 
   const handleSelectPatient = (patient: EmrPatient) => {
     setSelectedPatient(patient);
-    setSearchKeyword(patient.name);
-    setShowPatientList(false);
   };
 
-  const handleCreateNewPatient = async () => {
-    const name = searchKeyword.trim();
+  const handleCreatePatient = async (keyword: string) => {
+    const name = keyword.trim();
     if (!name) return;
     try {
       const newPatient = await addPatient({ name, gender: '未填', age: '', patientType: 'outpatient' });
       setSelectedPatient(newPatient as EmrPatient);
-      setSearchKeyword(name);
-      setShowPatientList(false);
       toast.success('新患者已加入患者库');
+      return newPatient as EmrPatient;
     } catch {
       toast.error('创建患者失败');
+      return undefined;
     }
   };
 
@@ -706,7 +672,6 @@ export default function EmrOutpatientNewPage() {
           maritalStatus: patientEditForm.maritalStatus,
         };
         setSelectedPatient(merged as unknown as EmrPatient);
-        setSearchKeyword(updated.name);
         toast.success('患者信息已更新');
       }
       setPatientEditOpen(false);
@@ -852,79 +817,19 @@ export default function EmrOutpatientNewPage() {
             {/* 患者搜索 */}
             <div>
               <label className="text-sm text-slate-600 mb-1.5 block">选择患者</label>
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                <Input
-                  placeholder="搜索患者姓名、病历号或手机号"
-                  className="pl-9"
-                  value={searchKeyword}
-                  onChange={(e) => {
-                    setSearchKeyword(e.target.value);
-                    setShowPatientList(true);
-                  }}
-                  onFocus={() => setShowPatientList(true)}
-                />
-                {searchKeyword.trim() && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSearchKeyword('');
-                      setSelectedPatient(null);
-                      setPatientResults([]);
-                      setShowPatientList(false);
-                    }}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                    aria-label="清空搜索"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                )}
-                {showPatientList && (
-                  <div className="absolute z-10 w-full mt-1 bg-white border border-slate-200 rounded-lg shadow-lg max-h-72 overflow-y-auto">
-                    {searchingPatient && (
-                      <div className="px-3 py-2 text-xs text-slate-400">搜索中...</div>
-                    )}
-                    {!searchingPatient && patientResults.length > 0 && patientResults.map((p) => (
-                      <div
-                        key={p.id}
-                        className="px-3 py-2 hover:bg-blue-50 cursor-pointer border-b border-slate-100 last:border-0"
-                        onClick={() => handleSelectPatient(p)}
-                      >
-                        <div className="flex items-center gap-2">
-                          <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center flex-shrink-0">
-                            <User className="w-4 h-4 text-blue-600" />
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <div className="text-sm font-medium text-slate-800">
-                              {p.name}
-                              <Badge variant="secondary" className="ml-1.5 text-[10px] align-middle">
-                                {p.gender || '未知'}
-                              </Badge>
-                            </div>
-                            <div className="text-xs text-slate-500 truncate">
-                              {p.patientNo || p.id} · {formatAge(p.age)}
-                              {p.phone ? ` · ${p.phone}` : ''}
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                    {/* 新增患者入口 */}
-                    {!searchingPatient && searchKeyword.trim() && (
-                      <div className="border-t border-slate-100">
-                        <button
-                          type="button"
-                          onClick={handleCreateNewPatient}
-                          className="w-full px-3 py-2 text-sm text-blue-600 hover:bg-blue-50 flex items-center gap-2 text-left"
-                        >
-                          <UserPlus className="w-4 h-4" />
-                          添加新患者：<span className="font-medium">{searchKeyword.trim()}</span>
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
+              <PatientSelect
+                value={selectedPatient?.id || ''}
+                onChange={(patient) => handleSelectPatient(patient)}
+                placeholder="搜索患者姓名、病历号或手机号"
+                allowCreate={true}
+                onCreate={(keyword) => handleCreatePatient(keyword)}
+                allowDelete={true}
+                onDeleted={(pid) => {
+                  if (selectedPatient?.id === pid) {
+                    setSelectedPatient(null);
+                  }
+                }}
+              />
             </div>
 
             {/* 就诊科室 */}
