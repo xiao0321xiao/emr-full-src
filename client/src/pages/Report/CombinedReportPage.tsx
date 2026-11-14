@@ -143,11 +143,11 @@ const CombinedReportPage: React.FC = () => {
 
   const firstRecord = records[0];
 
-  const patientName = patientNameParam || firstRecord?.patientName || '患者';
+  const patientName = patientNameParam || firstRecord?.userName || '患者';
   const gender = genderParam || firstRecord?.gender || '-';
   const age = ageParam || (firstRecord?.age ? `${firstRecord.age} 岁` : '-');
   const outpatientNoDisplay = outpatientNo || clinicRecordId || firstRecord?.clinicRecordId || '-';
-  const doctorName = applyDoctor || profile.name || firstRecord?.doctorName || '-';
+  const doctorName = applyDoctor || profile.name || '-';
   const testSite = FOOTER_LEFT;
   const testDate = firstRecord?.createdAt ? formatDate(firstRecord.createdAt) : '-';
   const testItemCount = records.length;
