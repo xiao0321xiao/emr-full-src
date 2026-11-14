@@ -916,7 +916,8 @@ export async function exportHtmlAsA4Images(
         break;
       }
 
-      // 计算偏移量：正值表示内容偏右/偏下，需要向左/上挪
+      // 计算偏移量：right>left 表示内容偏左，需要向右挪（left 增大）
+      // 所以 horizontalOffset = (right - left) / 2，方向为正→向右
       const horizontalOffset = (margins.right - margins.left) / 2;
       const verticalOffset = (margins.bottom - margins.top) / 2;
 
@@ -927,8 +928,8 @@ export async function exportHtmlAsA4Images(
           `offsetX=${horizontalOffset.toFixed(1)} offsetY=${verticalOffset.toFixed(1)}`,
       );
 
-      adjustedLeft -= horizontalOffset;
-      adjustedTop -= verticalOffset;
+      adjustedLeft += horizontalOffset;
+      adjustedTop += verticalOffset;
 
       // 最后一次尝试也不达标就继续往下走，不抛错
       if (attempt === MAX_RETRY) {
