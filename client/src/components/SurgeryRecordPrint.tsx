@@ -1,6 +1,7 @@
 import { getSignatureByName, hasRealSignature } from '@client/src/utils/signature-utils';
 import { DocumentPrintHeader } from '@client/src/components/print/DocumentPrintHeader';
 import { formatCnDateTime } from '@client/src/utils/format-cn-datetime';
+import { Image } from '@client/src/components/ui/image';
 
 interface DiagnosisItem {
   key: string;
@@ -260,7 +261,7 @@ export const SurgeryRecordPrint: React.FC<SurgeryRecordPrintProps> = ({
               }}
             >
               {item.sigSrc ? (
-                <img
+                <Image
                   src={item.sigSrc}
                   alt={`${item.name || item.label}签名`}
                   loading="eager"
