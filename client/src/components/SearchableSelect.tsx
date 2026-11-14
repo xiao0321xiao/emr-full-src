@@ -501,9 +501,7 @@ export function SearchableSelect<T extends object>({
           data-dropdown-panel
           className="bg-white shadow-lg border border-slate-200 rounded-md flex flex-col overflow-hidden pointer-events-auto"
           style={{ position: 'fixed', zIndex: 9999 }}
-          onMouseDown={(e) => e.stopPropagation()}
-          onPointerDown={(e) => e.stopPropagation()}
-          onTouchStart={(e) => e.stopPropagation()}
+
         >
           <div className="flex items-center border-b border-slate-200 pb-2 mb-2 mx-2 mt-2 flex-shrink-0">
             <Search className="w-4 h-4 text-slate-400 mr-2 flex-shrink-0" />
@@ -514,6 +512,7 @@ export function SearchableSelect<T extends object>({
               onKeyDown={handleKeyDown}
               placeholder="搜索..."
               className="border-0 shadow-none h-8 px-0 text-sm focus-visible:ring-0"
+              autoFocus
             />
             {search && (
               <button
