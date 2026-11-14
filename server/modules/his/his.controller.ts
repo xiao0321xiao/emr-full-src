@@ -1001,6 +1001,28 @@ class CancelPrescriptionDto {
 
 // ========== 手术申请 DTO ==========
 
+class SurgeryItemDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(200)
+  name!: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
+  code?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(20)
+  level?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(20)
+  type?: string;
+}
+
 class CreateSurgeryRequestDto implements CreateHisSurgeryRequestRequest {
   @IsString()
   @IsOptional()
@@ -1073,6 +1095,17 @@ class CreateSurgeryRequestDto implements CreateHisSurgeryRequestRequest {
   @IsString()
   @IsOptional()
   @MaxLength(50)
+  surgeryCode?: string;
+
+  @IsArray()
+  @IsOptional()
+  @ValidateNested({ each: true })
+  @Type(() => SurgeryItemDto)
+  surgeryItems?: SurgeryItemDto[];
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
   incisionType?: string;
 
   @IsString()
@@ -1089,6 +1122,11 @@ class CreateSurgeryRequestDto implements CreateHisSurgeryRequestRequest {
   @IsOptional()
   @MaxLength(100)
   bloodAmount?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(100)
+  bloodLoss?: string;
 
   @IsString()
   @IsOptional()
@@ -1135,6 +1173,36 @@ class CreateSurgeryRequestDto implements CreateHisSurgeryRequestRequest {
   @IsOptional()
   @MaxLength(50)
   secondAssistantName?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
+  anesthesiologistName?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(20)
+  scheduledDate?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(20)
+  scheduledTime?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
+  operatingRoom?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
+  scrubNurse?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
+  circulatingNurse?: string;
 
   @IsString()
   @IsOptional()
@@ -1215,6 +1283,14 @@ class CreateSurgeryRequestDto implements CreateHisSurgeryRequestRequest {
   @IsOptional()
   anesthesiaApproverSignedAt?: string | null;
 
+  @IsString()
+  @IsOptional()
+  deptApprovalOpinion?: string;
+
+  @IsString()
+  @IsOptional()
+  anesthesiaOpinion?: string;
+
   @IsOptional()
   @Type(() => Boolean)
   autoSubmit?: boolean;
@@ -1284,6 +1360,17 @@ class UpdateSurgeryRequestDto implements UpdateHisSurgeryRequestRequest {
   @IsString()
   @IsOptional()
   @MaxLength(50)
+  surgeryCode?: string;
+
+  @IsArray()
+  @IsOptional()
+  @ValidateNested({ each: true })
+  @Type(() => SurgeryItemDto)
+  surgeryItems?: SurgeryItemDto[];
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
   incisionType?: string;
 
   @IsString()
@@ -1300,6 +1387,11 @@ class UpdateSurgeryRequestDto implements UpdateHisSurgeryRequestRequest {
   @IsOptional()
   @MaxLength(100)
   bloodAmount?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(100)
+  bloodLoss?: string;
 
   @IsString()
   @IsOptional()
@@ -1444,6 +1536,10 @@ class UpdateSurgeryRequestDto implements UpdateHisSurgeryRequestRequest {
 
   @IsString()
   @IsOptional()
+  deptApprovalOpinion?: string;
+
+  @IsString()
+  @IsOptional()
   @MaxLength(50)
   anesthesiaApproverSignerName?: string;
 
@@ -1455,6 +1551,10 @@ class UpdateSurgeryRequestDto implements UpdateHisSurgeryRequestRequest {
   @IsString()
   @IsOptional()
   anesthesiaApproverSignedAt?: string | null;
+
+  @IsString()
+  @IsOptional()
+  anesthesiaOpinion?: string;
 }
 
 class ApproveSurgeryRequestDto implements ApproveSurgeryRequestRequest {

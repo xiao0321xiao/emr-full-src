@@ -400,6 +400,18 @@ export default function SurgeryRequestPage() {
   // 新建
   const createMutation = useMutation({
     mutationFn: () => {
+      // 前端必填校验
+      if (!form.patientName || !form.patientName.trim()) {
+        toast.error('请填写患者姓名');
+        return Promise.reject(new Error('patientName required'));
+      }
+      const hasSurgery = surgeryRows.some(
+        (r) => (r.surgeryName && r.surgeryName.trim()) || (r.surgeryCode && r.surgeryCode.trim()),
+      );
+      if (!hasSurgery) {
+        toast.error('请至少填写一项手术名称');
+        return Promise.reject(new Error('surgery required'));
+      }
       // 诊断多选数组 join 为逗号分隔字符串，兼容后端 diagnosis string 字段
       const diagnosisStr = form.diagnosisItems
         .map((d) => d.name)
@@ -424,12 +436,14 @@ export default function SurgeryRequestPage() {
         surgeryCode: primary.surgeryCode || form.surgeryCode || '',
         surgeryLevel: primary.surgeryLevel || form.surgeryLevel,
         surgeryType: primary.surgeryType || form.surgeryType,
-        surgeryItems: surgeryRows.filter((r) => r.surgeryName).map((r) => ({
-          name: r.surgeryName,
-          code: r.surgeryCode,
-          level: r.surgeryLevel,
-          type: r.surgeryType,
-        })),
+        surgeryItems: surgeryRows
+          .filter((r) => r.surgeryName || r.surgeryCode)
+          .map((r) => ({
+            name: r.surgeryName || (r.surgeryCode ? `手术编码 ${r.surgeryCode}` : ''),
+            code: r.surgeryCode,
+            level: r.surgeryLevel,
+            type: r.surgeryType,
+          })),
         surgerySite: Array.isArray(form.surgerySite) ? form.surgerySite.join('、') : form.surgerySite,
         surgeryPosition: form.surgeryPosition,
         incisionType: form.incisionType,
@@ -471,9 +485,18 @@ export default function SurgeryRequestPage() {
       setCreateOpen(false);
       resetForm();
     },
-    onError: (err) => {
+    onError: (err: any) => {
       logger.error('创建手术申请失败', err);
-      toast.error('创建失败');
+      const msg = err?.response?.data?.error?.message;
+      const fieldErrors = err?.response?.data?.error?.fieldErrors;
+      let fieldMsg = '';
+      if (fieldErrors && typeof fieldErrors === 'object') {
+        const firstKey = Object.keys(fieldErrors)[0];
+        if (firstKey && Array.isArray(fieldErrors[firstKey]) && fieldErrors[firstKey].length > 0) {
+          fieldMsg = fieldErrors[firstKey][0];
+        }
+      }
+      toast.error(msg || fieldMsg || '创建失败');
     },
   });
 
@@ -995,10 +1018,11 @@ export default function SurgeryRequestPage() {
     // 手术行：优先用后端返回的 surgeryItems 数组，否则从名称反查
     if (record.surgeryItems && record.surgeryItems.length > 0) {
       const rows: SurgeryRow[] = record.surgeryItems.map((item, idx) => {
+        const itemName = item.name || (item.code ? `手术编码 ${item.code}` : '');
         let surgId = '';
         try {
-          const results = searchSurgeries(item.name, { limit: 3, system: 'all' });
-          const exact = results.find((e) => e.name === item.name);
+          const results = searchSurgeries(itemName, { limit: 3, system: 'all' });
+          const exact = results.find((e) => e.name === itemName);
           surgId = exact ? exact.key : results[0]?.key || '';
         } catch (_e) {
           surgId = '';
@@ -1006,7 +1030,7 @@ export default function SurgeryRequestPage() {
         return {
           id: `edit_surg_${idx}_${Date.now()}`,
           surgeryId: surgId,
-          surgeryName: item.name,
+          surgeryName: itemName,
           surgeryCode: item.code || '',
           surgeryLevel: (item.level as HisSurgeryLevel) || (idx === 0 ? (record.surgeryLevel || 'level_2') : 'level_2'),
           surgeryType: (item.type as HisSurgeryType) || (idx === 0 ? (record.surgeryType || 'elective') : 'elective'),
@@ -1081,6 +1105,17 @@ export default function SurgeryRequestPage() {
   const editMutation = useMutation({
     mutationFn: () => {
       if (!selectedRecord) return Promise.reject(new Error('无记录'));
+      if (!form.patientName || !form.patientName.trim()) {
+        toast.error('请填写患者姓名');
+        return Promise.reject(new Error('patientName required'));
+      }
+      const hasSurgery = surgeryRows.some(
+        (r) => (r.surgeryName && r.surgeryName.trim()) || (r.surgeryCode && r.surgeryCode.trim()),
+      );
+      if (!hasSurgery) {
+        toast.error('请至少填写一项手术名称');
+        return Promise.reject(new Error('surgery required'));
+      }
       // 诊断多选数组 join 为逗号分隔字符串，兼容后端 diagnosis string 字段
       const diagnosisStr = form.diagnosisItems
         .map((d) => d.name)
@@ -1110,12 +1145,14 @@ export default function SurgeryRequestPage() {
         surgeryCode: primary?.surgeryCode || form.surgeryCode || '',
         surgeryLevel: primary?.surgeryLevel || form.surgeryLevel,
         surgeryType: primary?.surgeryType || form.surgeryType,
-        surgeryItems: surgeryRows.filter((r) => r.surgeryName).map((r) => ({
-          name: r.surgeryName,
-          code: r.surgeryCode,
-          level: r.surgeryLevel,
-          type: r.surgeryType,
-        })),
+        surgeryItems: surgeryRows
+          .filter((r) => r.surgeryName || r.surgeryCode)
+          .map((r) => ({
+            name: r.surgeryName || (r.surgeryCode ? `手术编码 ${r.surgeryCode}` : ''),
+            code: r.surgeryCode,
+            level: r.surgeryLevel,
+            type: r.surgeryType,
+          })),
         anesthesiaType: form.anesthesiaType,
         diagnosis: diagnosisStr,
         indication: form.indication,

@@ -80,6 +80,7 @@ export function SearchMultiSelect<T extends object>({
   const searchInputRef = useRef<HTMLInputElement>(null);
   const activeIndexRef = useRef(0);
   const openedOnceRef = useRef(false);
+  const justOpenedRef = useRef(false);
 
   const effectiveSearchKeys = searchKeys ?? [labelKey];
   const effectiveConfirmMode = multiple ? (confirmMode ?? false) : false;
@@ -172,12 +173,17 @@ export function SearchMultiSelect<T extends object>({
       setTempValues(valueArr.slice());
       openedOnceRef.current = true;
     }
-    // reset temp values from external value each time we open
     if (multiple && effectiveConfirmMode) {
       setTempValues(valueArr.slice());
     }
+    justOpenedRef.current = true;
     setOpen(true);
-    setTimeout(() => searchInputRef.current?.focus(), 0);
+    setTimeout(() => {
+      searchInputRef.current?.focus();
+    }, 0);
+    setTimeout(() => {
+      justOpenedRef.current = false;
+    }, 50);
   };
 
   const handleClose = useCallback(() => {
@@ -525,14 +531,25 @@ export function SearchMultiSelect<T extends object>({
       {/* Panel */}
       {open && typeof document !== 'undefined' && createPortal(
         <DismissableLayer
-            onDismiss={handleClose}
+            onDismiss={() => {
+              if (justOpenedRef.current) return;
+              handleClose();
+            }}
             onPointerDownOutside={(e) => {
+              if (justOpenedRef.current) {
+                e.preventDefault();
+                return;
+              }
               const target = e.target as Node;
               if (containerRef.current?.contains(target)) {
                 e.preventDefault();
               }
             }}
             onFocusOutside={(e) => {
+              if (justOpenedRef.current) {
+                e.preventDefault();
+                return;
+              }
               const target = e.target as Node;
               if (containerRef.current?.contains(target)) {
                 e.preventDefault();
@@ -556,7 +573,10 @@ export function SearchMultiSelect<T extends object>({
               onKeyDown={handleKeyDown}
               placeholder="搜索..."
               className="border-0 shadow-none h-8 px-0 text-sm focus-visible:ring-0 focus-visible:ring-offset-0"
-              autoFocus
+              onPointerDown={(e) => {
+                e.stopPropagation();
+                e.preventDefault();
+              }}
             />
             {search && (
               <button
@@ -611,7 +631,14 @@ export function SearchMultiSelect<T extends object>({
                       data-option-index={idx}
                       role="option"
                       aria-selected={selected}
-                      onClick={() => handleSelect(item)}
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                      }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleSelect(item);
+                      }}
                       onMouseEnter={() => handleItemMouseEnter(idx)}
                       className={cn(
                         'px-3 py-2 rounded-md cursor-pointer transition-colors w-max min-w-full',
@@ -644,10 +671,15 @@ export function SearchMultiSelect<T extends object>({
                   <div
                     data-option-index={filteredItems.length}
                     role="option"
-                    onClick={handleCreate}
-                    onMouseEnter={() =>
-                      handleItemMouseEnter(filteredItems.length)
-                    }
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      handleItemMouseEnter(filteredItems.length);
+                    }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleCreate();
+                    }}
                     className={cn(
                       'px-3 py-2 rounded-md cursor-pointer transition-colors flex items-center gap-2 text-sm font-medium w-max min-w-full',
                       activeIndex === filteredItems.length
