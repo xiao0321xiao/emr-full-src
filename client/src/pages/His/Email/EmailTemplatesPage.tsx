@@ -105,8 +105,7 @@ export default function EmailTemplatesPage() {
     setPreviewOpen(true);
   };
 
-  const renderTemplatePreview = (html: string): string => {
-    const sampleData: Record<string, string> = {
+  const sampleData: Record<string, string> = {
       patientName: '张三',
       docName: '文书名称',
       department: '内科',
@@ -151,8 +150,15 @@ export default function EmailTemplatesPage() {
       viewUrl: '#',
       loginUrl: '#',
       documentImageUrl: 'https://example.com/sample.png',
-      documentDownloadUrl: 'https://example.com/sample.png',
     };
+
+  const renderTemplateText = (text: string): string => {
+    return text.replace(/\{\{(\w+)\}\}/g, (_match, key: string) => {
+      return sampleData[key] ?? `{{${key}}}`;
+    });
+  };
+
+  const renderTemplatePreview = (html: string): string => {
     let result = html;
     const renderIfBlocks = (str: string): string => {
       const ifRegex = /\{\{#if\s+(\w+)\}\}([\s\S]*?)\{\{\/if\}\}/g;
@@ -429,7 +435,7 @@ export default function EmailTemplatesPage() {
               模板预览 — {previewTemplate?.docName}
             </DialogTitle>
             <DialogDescription>
-              主题：{previewTemplate?.subject}
+              主题：{previewTemplate?.subject ? renderTemplateText(previewTemplate.subject) : '-'}
             </DialogDescription>
           </DialogHeader>
           <div className="flex-1 overflow-auto border rounded-lg p-4 bg-white">
