@@ -49,7 +49,9 @@ export function DocumentPrintHeader({
 
   const cnTitleRef = useRef<HTMLDivElement>(null);
   const enTitleRef = useRef<HTMLDivElement>(null);
+  const namesRef = useRef<HTMLDivElement>(null);
   const [enScale, setEnScale] = useState<number | null>(null);
+  const [emblemHeight, setEmblemHeight] = useState<number>(EMBLEM_SIZE_PX);
 
   useEffect(() => {
     if (!titleEn || !cnTitleRef.current || !enTitleRef.current) return;
@@ -62,6 +64,12 @@ export function DocumentPrintHeader({
     }
   }, [title, titleEn]);
 
+  useEffect(() => {
+    if (!namesRef.current) return;
+    const h = namesRef.current.getBoundingClientRect().height;
+    if (h > 0) setEmblemHeight(h);
+  }, [hospitalName, hospitalEnName]);
+
   return (
     <div className={cls} style={{ width: `${HEADER_WIDTH_PX}px` }}>
       <div className="doc-header-row">
@@ -70,9 +78,14 @@ export function DocumentPrintHeader({
           alt="医院院徽"
           className="doc-hospital-emblem"
           placeholder="empty"
-          style={{ width: `${EMBLEM_SIZE_PX}px`, height: `${EMBLEM_SIZE_PX}px` }}
+          style={{
+            height: `${emblemHeight}px`,
+            width: 'auto',
+            flexShrink: 0,
+            objectFit: 'contain',
+          }}
         />
-        <div className="doc-hospital-names">
+        <div ref={namesRef} className="doc-hospital-names">
           <div className="doc-hospital-name-cn">
             {cnChars.map((ch: string, i: number) => (
               <span key={i}>{ch}</span>

@@ -1133,6 +1133,11 @@ class CreateSurgeryRequestDto implements CreateHisSurgeryRequestRequest {
 
   @IsString()
   @IsOptional()
+  @MaxLength(50)
+  secondAssistantName?: string;
+
+  @IsString()
+  @IsOptional()
   remark?: string;
 
   @IsString()
@@ -1336,6 +1341,11 @@ class UpdateSurgeryRequestDto implements UpdateHisSurgeryRequestRequest {
   @IsOptional()
   @MaxLength(50)
   assistantName?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
+  secondAssistantName?: string;
 
   @IsString()
   @IsOptional()
