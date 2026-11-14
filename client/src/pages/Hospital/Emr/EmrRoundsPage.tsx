@@ -16,7 +16,6 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
-import { Textarea } from '@client/src/components/ui/textarea';
 import { Input } from '@client/src/components/ui/input';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
 import PatientSelect from '@client/src/components/PatientSelect';
@@ -37,7 +36,7 @@ import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
-import { PaperEditable } from '@client/src/components/PaperEditable';
+import DCWriter from '@client/src/components/DCWriter';
 import { useEmrPatient } from './EmrPatientContext';
 import {
   printDocument,
@@ -91,6 +90,19 @@ function mapLevelToBackend(
 ): { noteType: 'senior_rounding'; title: string } {
   return { noteType: 'senior_rounding', title: `${level}查房记录` };
 }
+
+// ---------------------------------------------------------------------------
+// 工具：剥离 HTML 标签后判断内容是否为空
+// ---------------------------------------------------------------------------
+function isHtmlEmpty(html: string): boolean {
+  if (!html) return true;
+  const stripped = html
+    .replace(/<[^>]*>/g, '')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/\s+/g, '')
+    .trim();
+  return stripped.length === 0;
+}
  
 export default function EmrRoundsPage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
@@ -105,6 +117,9 @@ export default function EmrRoundsPage() {
   const [editorDoctor, setEditorDoctor] = useState('');
   const [editorDate, setEditorDate] = useState('');
   const [patient, setPatient] = useEmrPatient();
+  // 就地编辑：当前正在编辑的记录 ID（null = 全部只读）
+  const [editingInlineId, setEditingInlineId] = useState<string | null>(null);
+  const [inlineDraft, setInlineDraft] = useState<string>('');
   const STORAGE_KEY = 'emr_rounds';
 
   // 切换患者时加载（优先 localStorage，空时从后端加载 senior_rounding）
@@ -230,7 +245,7 @@ export default function EmrRoundsPage() {
   };
 
   const handleSaveEditor = () => {
-    if (!editorContent.trim()) {
+    if (isHtmlEmpty(editorContent)) {
       toast.error('请输入查房记录内容');
       return;
     }
@@ -319,9 +334,8 @@ export default function EmrRoundsPage() {
     setEditingRecord(null);
   };
 
-  const handleInlineSaveContent = async (recordId: string, newContent: string) => {
-    const trimmed = newContent.trim();
-    if (!trimmed) {
+  const handleInlineSaveContent = (recordId: string, newContent: string) => {
+    if (isHtmlEmpty(newContent)) {
       toast.error('查房内容不能为空');
       return;
     }
@@ -340,14 +354,24 @@ export default function EmrRoundsPage() {
 
     // 后端已有记录且有更新接口时，同步到后端
     if (patient?.inpatientNo && !recordId.startsWith('R-')) {
-      try {
-        await hisApi.updateProgressNote(recordId, { content: newContent });
-      } catch (err) {
-        logger.warn('就地编辑同步到后端失败', err);
-      }
+      hisApi
+        .updateProgressNote(recordId, { content: newContent })
+        .catch((err) => {
+          logger.warn('就地编辑同步到后端失败', err);
+        });
     }
 
     toast.success('已保存');
+    setEditingInlineId(null);
+  };
+
+  const handleInlineStartEdit = (record: RoundsRecord) => {
+    setEditingInlineId(record.id);
+    setInlineDraft(record.content);
+  };
+
+  const handleInlineBlur = (recordId: string) => {
+    handleInlineSaveContent(recordId, inlineDraft);
   };
 
   const buildPrintHtml = (): string => {
@@ -379,7 +403,7 @@ export default function EmrRoundsPage() {
                 <span>${record.level}查房</span>
                 <span>${formatDateTime(record.date)}</span>
               </div>
-              <pre class="print-pre">${record.content.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>
+              <div class="print-content">${record.content}</div>
               ${buildPrintSignatureBlock(record.doctor, sigUrl, sigDateFormatted)}
             </div>
           `;
@@ -398,7 +422,8 @@ export default function EmrRoundsPage() {
   .print-patient-bar { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; color: #1e293b; padding: 2px 0; line-height: 1.6; }
   .print-patient-bar span { white-space: nowrap; font-size: 12px; }
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
-  .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 6px 0; }
+  .print-content { font-size: 14px; line-height: 1.8; color: #1a202c; margin: 6px 0; }
+  .print-content p { margin: 0.4em 0; }
   .print-note-item { margin-bottom: 20px; padding-bottom: 14px; border-bottom: 1px dashed #cbd5e1; page-break-inside: auto; }
   .print-note-meta { display: flex; gap: 20px; font-size: 13px; color: #475569; margin-bottom: 6px; padding-bottom: 3px; border-bottom: 1px solid #e2e8f0; }
   ${getPrintSignBlockCss()}
@@ -570,14 +595,22 @@ export default function EmrRoundsPage() {
                       重新编辑
                     </Button>
                   </div>
-                  <PaperEditable
-                    value={record.content}
-                    onChange={() => { }}
-                    onSave={(val) => handleInlineSaveContent(record.id, val)}
-                    placeholder="点击编辑查房内容..."
-                    rows={1}
-                    debounceMs={800}
-                  />
+                  <div
+                    className="cursor-text"
+                    onClick={() => {
+                      if (editingInlineId !== record.id) handleInlineStartEdit(record);
+                    }}
+                  >
+                    <DCWriter
+                      value={editingInlineId === record.id ? inlineDraft : record.content}
+                      onChange={setInlineDraft}
+                      onBlur={() => handleInlineBlur(record.id)}
+                      readOnly={editingInlineId !== record.id}
+                      placeholder="点击编辑查房内容..."
+                      minHeight="48px"
+                      className="text-sm"
+                    />
+                  </div>
                   <EmrSignatureBlock
                     signingDoctor={record.doctor}
                     signatureImgSrc={getSignatureByName(record.doctor, 'doctor')}
@@ -624,15 +657,21 @@ export default function EmrRoundsPage() {
                       </div>
                     </CardHeader>
                     <CardContent className="py-3 px-4">
-                      <PaperEditable
-                        value={record.content}
-                        onChange={() => { }}
-                        onSave={(val) => handleInlineSaveContent(record.id, val)}
-                        placeholder="点击编辑查房内容..."
-                        rows={1}
-                        asDiv
-                        debounceMs={800}
-                      />
+                      <div
+                        className="cursor-text"
+                        onClick={() => {
+                          if (editingInlineId !== record.id) handleInlineStartEdit(record);
+                        }}
+                      >
+                        <DCWriter
+                          value={editingInlineId === record.id ? inlineDraft : record.content}
+                          onChange={setInlineDraft}
+                          onBlur={() => handleInlineBlur(record.id)}
+                          readOnly={editingInlineId !== record.id}
+                          placeholder="点击编辑查房内容..."
+                          minHeight="48px"
+                        />
+                      </div>
                       <EmrSignatureBlock
                         signingDoctor={record.doctor}
                         signatureImgSrc={getSignatureByName(record.doctor, 'doctor')}
@@ -670,11 +709,11 @@ export default function EmrRoundsPage() {
                 ))}
               </div>
             </div>
-            <Textarea
+            <DCWriter
               value={editorContent}
-              onChange={(e) => setEditorContent(e.target.value)}
-              className="min-h-[200px] text-sm whitespace-pre-wrap"
+              onChange={setEditorContent}
               placeholder="请输入查房记录内容..."
+              minHeight="260px"
             />
             <div className="flex items-center gap-3">
               <span className="text-sm text-slate-600 shrink-0">签名医生：</span>

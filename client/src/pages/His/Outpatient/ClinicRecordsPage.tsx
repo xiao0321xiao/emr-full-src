@@ -128,7 +128,7 @@ import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLi
 import { EXTRA_DEPARTMENTS } from '@client/src/data/departments-extra';
 import { Image } from '@client/src/components/ui/image';
 import { DocumentPrintHeader } from '@client/src/components/print/DocumentPrintHeader';
-import { PaperEditable } from '@client/src/components/PaperEditable';
+import DCWriter from '@client/src/components/DCWriter';
 import { showConfirm } from '@lark-apaas/client-toolkit';
 
 const PAGE_SIZE = 10;
@@ -331,6 +331,8 @@ export default function ClinicRecordsPage() {
 
   const [detailOpen, setDetailOpen] = useState(false);
   const [editing, setEditing] = useState(false);
+  // 当前正在就地编辑的富文本字段（null 表示全部只读）
+  const [activeRichField, setActiveRichField] = useState<string | null>(null);
   const [detailRecord, setDetailRecord] = useState<ClinicRecord | null>(null);
   const printIframeRef = useRef<HTMLIFrameElement>(null);
   const detailScrollRef = useRef<HTMLDivElement>(null);
@@ -916,6 +918,7 @@ export default function ClinicRecordsPage() {
       });
       setEditScaleKeys(getMergedScaleKeys(full));
       initAuxExamState(full.auxiliaryExam || '');
+      setActiveRichField(null);
       setEditing(true);
     } catch (err: unknown) {
       logger.error('加载病历详情失败', err);
@@ -934,6 +937,7 @@ export default function ClinicRecordsPage() {
 
   const handleEdit = () => {
     if (!detailRecord) return;
+    setActiveRichField(null);
     setEditing(true);
     setEditForm({
       patientName: detailRecord.patientName,
@@ -1521,6 +1525,7 @@ export default function ClinicRecordsPage() {
       await updateClinicRecord(detailRecord.id, saveData);
       toast.success('保存成功');
       setEditing(false);
+      setActiveRichField(null);
       // 刷新列表
       const updated = await getClinicRecord(detailRecord.id);
       setDetailRecord(updated);
@@ -1547,6 +1552,7 @@ export default function ClinicRecordsPage() {
     setDetailOpen(false);
     setDetailRecord(null);
     setEditing(false);
+    setActiveRichField(null);
     setHospitalCerts([]);
   };
 
@@ -1829,6 +1835,36 @@ export default function ClinicRecordsPage() {
     </div>
   );
 
+  // 富文本字段：只读态展示纸面样式，点击进入编辑态（显示工具栏），失焦保存回到只读态
+  const renderRichTextField = (
+    fieldKey: keyof UpdateClinicRecordRequest,
+    value: string,
+    minHeight: string,
+    placeholder: string,
+  ) => {
+    const isActive = activeRichField === fieldKey;
+    return (
+      <div
+        onClick={() => {
+          if (!isActive) setActiveRichField(fieldKey);
+        }}
+      >
+        <DCWriter
+          value={value || ''}
+          onChange={() => {}}
+          onBlur={(html) => {
+            handleSaveField(fieldKey, html);
+            setActiveRichField(null);
+          }}
+          placeholder={placeholder}
+          minHeight={minHeight}
+          readOnly={!isActive}
+          className="text-sm"
+        />
+      </div>
+    );
+  };
+
   const renderEditField = (
     label: string,
     key: keyof UpdateClinicRecordRequest,
@@ -1855,6 +1891,27 @@ export default function ClinicRecordsPage() {
           className="text-sm"
         />
       )}
+    </div>
+  );
+
+  // 全量编辑态的富文本编辑器（始终显示工具栏）
+  const renderRichEditField = (
+    label: string,
+    key: keyof UpdateClinicRecordRequest,
+    value: string,
+    minHeight: string,
+    placeholder: string,
+  ) => (
+    <div className="space-y-1.5">
+      <Label className="text-xs text-slate-500">{label}</Label>
+      <DCWriter
+        value={value || ''}
+        onChange={(html) =>
+          setEditForm((prev) => ({ ...prev, [key]: html }))
+        }
+        placeholder={placeholder}
+        minHeight={minHeight}
+      />
     </div>
   );
 
@@ -2434,6 +2491,7 @@ export default function ClinicRecordsPage() {
                               size="sm"
                               onClick={() => {
                                 handleView(record);
+                                setActiveRichField(null);
                                 setEditing(true);
                               }}
                               className="h-7 px-2 text-amber-600 hover:text-amber-700"
@@ -2619,16 +2677,8 @@ export default function ClinicRecordsPage() {
                     主诉
                   </h3>
                   {editing
-                    ? renderEditField('', 'chiefComplaint', editForm.chiefComplaint || '', true)
-                    : <PaperEditable
-                        value={detailRecord.chiefComplaint || ''}
-                        onChange={() => {}}
-                        onSave={(v) => handleSaveField('chiefComplaint', v)}
-                        placeholder="暂无"
-                        rows={1}
-                        asDiv
-                        className="text-sm text-slate-800"
-                      />}
+                    ? renderRichEditField('', 'chiefComplaint', editForm.chiefComplaint || '', '60px', '暂无')
+                    : renderRichTextField('chiefComplaint', detailRecord.chiefComplaint || '', '60px', '暂无')}
                 </div>
 
                 {/* 现病史 */}
@@ -2637,16 +2687,8 @@ export default function ClinicRecordsPage() {
                     现病史
                   </h3>
                   {editing
-                    ? renderEditField('', 'presentIllness', editForm.presentIllness || '', true)
-                    : <PaperEditable
-                        value={detailRecord.presentIllness || ''}
-                        onChange={() => {}}
-                        onSave={(v) => handleSaveField('presentIllness', v)}
-                        placeholder="暂无"
-                        rows={3}
-                        asDiv
-                        className="text-sm text-slate-800"
-                      />}
+                    ? renderRichEditField('', 'presentIllness', editForm.presentIllness || '', '150px', '暂无')
+                    : renderRichTextField('presentIllness', detailRecord.presentIllness || '', '150px', '暂无')}
                 </div>
 
                 {/* 既往史 */}
@@ -2655,16 +2697,8 @@ export default function ClinicRecordsPage() {
                     既往史
                   </h3>
                   {editing
-                    ? renderEditField('', 'pastHistory', editForm.pastHistory || '', true)
-                    : <PaperEditable
-                        value={detailRecord.pastHistory || ''}
-                        onChange={() => {}}
-                        onSave={(v) => handleSaveField('pastHistory', v)}
-                        placeholder="暂无"
-                        rows={2}
-                        asDiv
-                        className="text-sm text-slate-800"
-                      />}
+                    ? renderRichEditField('', 'pastHistory', editForm.pastHistory || '', '80px', '暂无')
+                    : renderRichTextField('pastHistory', detailRecord.pastHistory || '', '80px', '暂无')}
                 </div>
 
                 {/* 体格检查 */}
@@ -3646,16 +3680,8 @@ export default function ClinicRecordsPage() {
                     非药物治疗
                   </h3>
                   {editing
-                    ? renderEditField('', 'nonDrugTreatment', editForm.nonDrugTreatment || '', true)
-                    : <PaperEditable
-                        value={detailRecord.nonDrugTreatment || ''}
-                        onChange={() => {}}
-                        onSave={(v) => handleSaveField('nonDrugTreatment', v)}
-                        placeholder="暂无"
-                        rows={2}
-                        asDiv
-                        className="text-sm text-slate-800"
-                      />}
+                    ? renderRichEditField('', 'nonDrugTreatment', editForm.nonDrugTreatment || '', '80px', '暂无')
+                    : renderRichTextField('nonDrugTreatment', detailRecord.nonDrugTreatment || '', '80px', '暂无')}
                 </div>
 
                 <div className="pb-2">
@@ -3663,16 +3689,8 @@ export default function ClinicRecordsPage() {
                     健康教育
                   </h3>
                   {editing
-                    ? renderEditField('', 'healthEducation', editForm.healthEducation || '', true)
-                    : <PaperEditable
-                        value={detailRecord.healthEducation || ''}
-                        onChange={() => {}}
-                        onSave={(v) => handleSaveField('healthEducation', v)}
-                        placeholder="暂无"
-                        rows={2}
-                        asDiv
-                        className="text-sm text-slate-800"
-                      />}
+                    ? renderRichEditField('', 'healthEducation', editForm.healthEducation || '', '80px', '暂无')
+                    : renderRichTextField('healthEducation', detailRecord.healthEducation || '', '80px', '暂无')}
                 </div>
 
                    {/* 医生签名 */}

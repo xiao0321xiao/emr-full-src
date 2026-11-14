@@ -15,7 +15,6 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
-import { Textarea } from '@client/src/components/ui/textarea';
 import { Input } from '@client/src/components/ui/input';
 import {
   Dialog,
@@ -36,7 +35,7 @@ import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
-import { PaperEditable } from '@client/src/components/PaperEditable';
+import DCWriter from '@client/src/components/DCWriter';
 import { useEmrPatient } from './EmrPatientContext';
 import {
   printDocument,
@@ -100,6 +99,29 @@ function mapNoteToBackend(
   return { noteType: 'daily', title: '病程记录' };
 }
 
+// ---------------------------------------------------------------------------
+// 工具：剥离 HTML 标签后判断内容是否为空
+// ---------------------------------------------------------------------------
+function isHtmlEmpty(html: string): boolean {
+  if (!html) return true;
+  const stripped = html
+    .replace(/<[^>]*>/g, '')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/\s+/g, '')
+    .trim();
+  return stripped.length === 0;
+}
+
+// 工具：从 HTML 中提取纯文本（用于 trim 校验）
+function htmlTextLength(html: string): number {
+  if (!html) return 0;
+  return html
+    .replace(/<[^>]*>/g, '')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/\s+/g, '')
+    .trim().length;
+}
+
 export default function EmrDailyCoursePage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
   const [notes, setNotes] = useState<DailyCourseNote[]>([]);
@@ -114,6 +136,10 @@ export default function EmrDailyCoursePage() {
   const [editorDoctor, setEditorDoctor] = useState('');
   const [editorDate, setEditorDate] = useState('');
   const [patient, setPatient] = useEmrPatient();
+  // 就地编辑：当前正在编辑的病程 ID（null = 全部只读）
+  const [editingInlineId, setEditingInlineId] = useState<string | null>(null);
+  // 就地编辑的本地草稿（编辑态下实时变化，失焦时保存）
+  const [inlineDraft, setInlineDraft] = useState<string>('');
 
   const STORAGE_KEY = 'emr_daily_course';
 
@@ -253,7 +279,7 @@ export default function EmrDailyCoursePage() {
   };
 
   const handleSaveEditor = () => {
-    if (!editorContent.trim()) {
+    if (isHtmlEmpty(editorContent)) {
       toast.error('请输入病程内容');
       return;
     }
@@ -342,9 +368,8 @@ export default function EmrDailyCoursePage() {
     setEditingNote(null);
   };
 
-  const handleInlineSaveContent = async (noteId: string, newContent: string) => {
-    const trimmed = newContent.trim();
-    if (!trimmed) {
+  const handleInlineSaveContent = (noteId: string, newContent: string) => {
+    if (isHtmlEmpty(newContent)) {
       toast.error('病程内容不能为空');
       return;
     }
@@ -364,15 +389,25 @@ export default function EmrDailyCoursePage() {
 
     // 后端已有记录且有更新接口时，同步到后端
     if (patient?.inpatientNo && !noteId.startsWith('DC-')) {
-      try {
-        await hisApi.updateProgressNote(noteId, { content: newContent });
-      } catch (err) {
-        logger.warn('就地编辑同步到后端失败', err);
-        // 不回滚本地，避免用户看到已保存的内容丢失
-      }
+      hisApi
+        .updateProgressNote(noteId, { content: newContent })
+        .catch((err) => {
+          logger.warn('就地编辑同步到后端失败', err);
+          // 不回滚本地，避免用户看到已保存的内容丢失
+        });
     }
 
     toast.success('已保存');
+    setEditingInlineId(null);
+  };
+
+  const handleInlineStartEdit = (note: DailyCourseNote) => {
+    setEditingInlineId(note.id);
+    setInlineDraft(note.content);
+  };
+
+  const handleInlineBlur = (noteId: string) => {
+    handleInlineSaveContent(noteId, inlineDraft);
   };
 
 
@@ -406,7 +441,7 @@ export default function EmrDailyCoursePage() {
                 <span>${note.type}</span>
                 <span>${formatDateTime(note.date)}</span>
               </div>
-              <pre class="print-pre">${note.content.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>
+              <div class="print-content">${note.content}</div>
               ${buildPrintSignatureBlock(note.doctor, sigUrl, sigDateFormatted)}
             </div>
           `;
@@ -435,7 +470,8 @@ export default function EmrDailyCoursePage() {
   }
   .print-patient-bar span { white-space: nowrap; font-size: 11px; }
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
-  .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 6px 0; }
+  .print-content { font-size: 14px; line-height: 1.8; color: #1a202c; margin: 6px 0; }
+  .print-content p { margin: 0.4em 0; }
   .print-note-item { margin-bottom: 20px; padding-bottom: 14px; border-bottom: 1px dashed #cbd5e1; page-break-inside: auto; }
   .print-note-meta { display: flex; gap: 20px; font-size: 13px; color: #475569; margin-bottom: 6px; padding-bottom: 3px; border-bottom: 1px solid #e2e8f0; }
   ${getPrintSignBlockCss()}
@@ -619,14 +655,22 @@ export default function EmrDailyCoursePage() {
                       重新编辑
                     </Button>
                   </div>
-                  <PaperEditable
-                    value={note.content}
-                    onChange={() => { /* 本地立即在 save 时更新 */ }}
-                    onSave={(val) => handleInlineSaveContent(note.id, val)}
-                    placeholder="点击编辑病程内容..."
-                    rows={1}
-                    debounceMs={800}
-                  />
+                  <div
+                    className="cursor-text"
+                    onClick={() => {
+                      if (editingInlineId !== note.id) handleInlineStartEdit(note);
+                    }}
+                  >
+                    <DCWriter
+                      value={editingInlineId === note.id ? inlineDraft : note.content}
+                      onChange={setInlineDraft}
+                      onBlur={() => handleInlineBlur(note.id)}
+                      readOnly={editingInlineId !== note.id}
+                      placeholder="点击编辑病程内容..."
+                      minHeight="48px"
+                      className="text-sm"
+                    />
+                  </div>
                   <EmrSignatureBlock
                     signingDoctor={note.doctor}
                     signatureImgSrc={getSignatureByName(note.doctor, 'doctor')}
@@ -676,15 +720,21 @@ export default function EmrDailyCoursePage() {
                       </div>
                     </CardHeader>
                     <CardContent className="py-3 px-4">
-                      <PaperEditable
-                        value={note.content}
-                        onChange={() => { }}
-                        onSave={(val) => handleInlineSaveContent(note.id, val)}
-                        placeholder="点击编辑病程内容..."
-                        rows={1}
-                        asDiv
-                        debounceMs={800}
-                      />
+                      <div
+                        className="cursor-text"
+                        onClick={() => {
+                          if (editingInlineId !== note.id) handleInlineStartEdit(note);
+                        }}
+                      >
+                        <DCWriter
+                          value={editingInlineId === note.id ? inlineDraft : note.content}
+                          onChange={setInlineDraft}
+                          onBlur={() => handleInlineBlur(note.id)}
+                          readOnly={editingInlineId !== note.id}
+                          placeholder="点击编辑病程内容..."
+                          minHeight="48px"
+                        />
+                      </div>
                       <EmrSignatureBlock
                         signingDoctor={note.doctor}
                         signatureImgSrc={getSignatureByName(note.doctor, 'doctor')}
@@ -723,11 +773,11 @@ export default function EmrDailyCoursePage() {
                 ))}
               </div>
             </div>
-            <Textarea
+            <DCWriter
               value={editorContent}
-              onChange={(e) => setEditorContent(e.target.value)}
-              className="min-h-[200px] text-sm whitespace-pre-wrap"
+              onChange={setEditorContent}
               placeholder="请输入病程记录内容..."
+              minHeight="260px"
             />
             <div className="flex items-center gap-3">
               <span className="text-sm text-slate-600 shrink-0">签名医生：</span>
