@@ -17,6 +17,8 @@ import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { Label } from '@client/src/components/ui/label';
 import { Badge } from '@client/src/components/ui/badge';
+import { PatientSelect } from '@client/src/components/selectors';
+import type { Patient } from '@client/src/data/patients';
 import {
   Select,
   SelectContent,
@@ -83,6 +85,7 @@ export default function SurgeryManagementPage() {
 
   // 表单
   const [formPatient, setFormPatient] = useState('');
+  const [formPatientId, setFormPatientId] = useState('');
   const [formSurgery, setFormSurgery] = useState('');
   const [formDept, setFormDept] = useState('');
   const [formSurgeon, setFormSurgeon] = useState('');
@@ -104,6 +107,7 @@ export default function SurgeryManagementPage() {
 
   const resetForm = () => {
     setFormPatient('');
+    setFormPatientId('');
     setFormSurgery('');
     setFormDept('');
     setFormSurgeon('');
@@ -377,13 +381,18 @@ export default function SurgeryManagementPage() {
           </DialogHeader>
           <div className="space-y-4 py-2">
             <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
+              <div className="space-y-2 col-span-2">
                 <Label htmlFor="surg-patient">患者姓名 *</Label>
-                <Input
-                  id="surg-patient"
-                  value={formPatient}
-                  onChange={(e) => setFormPatient(e.target.value)}
-                  placeholder="请输入患者姓名"
+                <PatientSelect
+                  value={formPatientId}
+                  onChange={(p: Patient) => {
+                    setFormPatientId(p.id);
+                    setFormPatient(p.name);
+                  }}
+                  patientType="all"
+                  allowDelete={false}
+                  placeholder="搜索患者姓名"
+                  width="100%"
                 />
               </div>
               <div className="space-y-2">
