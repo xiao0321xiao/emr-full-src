@@ -7732,6 +7732,8 @@ export class HisService implements OnModuleInit {
       surgeonName: row.surgeonName ?? undefined,
       assistantName: row.assistantName ?? undefined,
       anesthesiologistName: row.anesthesiologistName ?? undefined,
+      scrubNurse: row.scrubNurse ?? undefined,
+      circulatingNurse: row.circulatingNurse ?? undefined,
       scheduledDate: row.scheduledDate ?? undefined,
       scheduledTime: row.scheduledTime ?? undefined,
       operatingRoom: row.operatingRoom ?? undefined,
@@ -7883,9 +7885,7 @@ export class HisService implements OnModuleInit {
   async updateSurgeryRequest(id: string, dto: UpdateHisSurgeryRequestRequest): Promise<void> {
     const existing = await this.db.select().from(hisSurgeryRequests).where(eq(hisSurgeryRequests.id, id));
     if (existing.length === 0) throw new NotFoundException('手术申请不存在');
-    if (existing[0].status !== 'draft') {
-      throw new BadRequestException('仅草稿状态可修改');
-    }
+    const wasDraft = existing[0].status === 'draft';
 
     const patch: Record<string, unknown> = {};
     if (dto.patientName !== undefined) patch.patientName = dto.patientName;
@@ -7935,7 +7935,11 @@ export class HisService implements OnModuleInit {
     if (dto.specialNotes !== undefined) patch.specialNotes = dto.specialNotes;
     if (dto.estimatedDuration !== undefined) patch.estimatedDuration = dto.estimatedDuration;
 
-    if (Object.keys(patch).length === 0) return;
+    if (Object.keys(patch).length === 0 && wasDraft) return;
+
+    if (!wasDraft) {
+      patch.status = 'draft';
+    }
 
     await this.db.update(hisSurgeryRequests).set(patch).where(eq(hisSurgeryRequests.id, id));
   }

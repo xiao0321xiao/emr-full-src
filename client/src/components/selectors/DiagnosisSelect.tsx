@@ -164,7 +164,7 @@ export function DiagnosisSelect(props: DiagnosisSelectProps) {
       allowCreate={allowCreate}
       onCreate={handleCreate}
       multiple={multiple}
-      confirmMode={multiple}
+      confirmMode={false}
       onConfirm={multiple ? (props as DiagnosisSelectMultiProps).onConfirm : undefined}
       loading={isSearching}
       onSearch={handleSearch}

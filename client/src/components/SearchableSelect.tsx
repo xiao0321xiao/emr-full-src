@@ -494,9 +494,13 @@ export function SearchableSelect<T extends object>({
       {open && portalContainer && createPortal(
         <div
           ref={panelRef}
-          className="bg-white shadow-lg border border-slate-200 rounded-md flex flex-col overflow-hidden"
+          data-dropdown-panel
+          className="bg-white shadow-lg border border-slate-200 rounded-md flex flex-col overflow-hidden pointer-events-auto"
           style={{ position: 'fixed', zIndex: 9999 }}
           onMouseDown={(e) => e.stopPropagation()}
+          onPointerDown={(e) => e.stopPropagation()}
+          onTouchStart={(e) => e.stopPropagation()}
+          onFocusIn={(e) => e.stopPropagation()}
         >
           <div className="flex items-center border-b border-slate-200 pb-2 mb-2 mx-2 mt-2 flex-shrink-0">
             <Search className="w-4 h-4 text-slate-400 mr-2 flex-shrink-0" />
@@ -511,7 +515,12 @@ export function SearchableSelect<T extends object>({
             {search && (
               <button
                 type="button"
-                onClick={() => setSearch('')}
+                onMouseDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setSearch('');
+                  searchInputRef.current?.focus();
+                }}
                 className="ml-1 p-1 text-slate-400 hover:text-slate-600"
                 aria-label="清空搜索"
               >

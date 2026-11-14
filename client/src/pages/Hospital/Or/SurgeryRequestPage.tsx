@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import ReactDOMServer from 'react-dom/server';
 import { Spinner } from '@client/src/components/ui/spinner';
 import {
@@ -37,6 +37,8 @@ import type { DiagnosisItem } from '@client/src/components/selectors/DiagnosisSe
 import { EXTRA_DEPARTMENTS } from '@client/src/data/departments-extra';
 import { AnesthesiologistSelect } from '@client/src/components/selectors/AnesthesiologistSelect';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
+import { useDoctors } from '@client/src/hooks/useDoctors';
+import { DEFAULT_DOCTORS } from '@client/src/data/doctors';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { A4DocumentDialog } from '@client/src/components/A4DocumentDialog';
 import SurgeryRequestPrint, { SurgeryRequestPrint as SurgeryRequestPrintNamed } from '@client/src/components/SurgeryRequestPrint';
@@ -155,6 +157,16 @@ export default function SurgeryRequestPage() {
   const [selectedRecord, setSelectedRecord] = useState<HisSurgeryRequest | null>(null);
   const [actionDialog, setActionDialog] = useState<{ type: string; open: boolean }>({ type: '', open: false });
   const [actionForm, setActionForm] = useState<Record<string, string>>({});
+
+  const { doctors } = useDoctors();
+  const anesthesiologists = useMemo(() => {
+    const list = doctors.length > 0 ? doctors : DEFAULT_DOCTORS;
+    return list.filter((d) => {
+      if (d.isAllDepartments) return true;
+      const depts = d.departments && d.departments.length > 0 ? d.departments : [d.department];
+      return depts.some((dept) => dept.includes('麻醉'));
+    });
+  }, [doctors]);
 
 
   // 表单状态
@@ -1066,7 +1078,11 @@ export default function SurgeryRequestPage() {
     retry: false,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['surgery-requests'] });
-      toast.success('手术申请更新成功');
+      if (selectedRecord && selectedRecord.status !== 'draft') {
+        toast.info('已撤销审批，请重新提交审批');
+      } else {
+        toast.success('手术申请更新成功');
+      }
       setEditOpen(false);
       resetForm();
     },
@@ -1091,6 +1107,24 @@ export default function SurgeryRequestPage() {
       setActionDialog({ type, open: true });
     }
   };
+
+  useEffect(() => {
+    if (!actionDialog.open) return;
+    const isApproval = actionDialog.type === 'dept_approve' || actionDialog.type === 'anesthesia_approve' || actionDialog.type === 'dept_reject';
+    if (!isApproval) return;
+    if (actionForm.approvalDate) return;
+    const now = new Date();
+    const localIso = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 19);
+    setActionForm((f) => ({ ...f, approvalDate: localIso }));
+  }, [actionDialog.open, actionDialog.type, actionForm.approvalDate]);
+
+  useEffect(() => {
+    if (!actionDialog.open || actionDialog.type !== 'anesthesia_approve') return;
+    if (actionForm.approverName) return;
+    if (anesthesiologists.length > 0) {
+      setActionForm((f) => ({ ...f, approverName: anesthesiologists[0].name }));
+    }
+  }, [actionDialog.open, actionDialog.type, anesthesiologists, actionForm.approverName]);
 
   const confirmAction = () => {
     if (!selectedRecord) return;
@@ -3247,13 +3281,23 @@ export default function SurgeryRequestPage() {
               <>
                 <div>
                   <Label className="text-sm text-slate-600 mb-1 block">审批人</Label>
-                  <DoctorSelect
-                    value={actionForm.approverName || ''}
-                    onChange={(d) =>
-                      setActionForm({ ...actionForm, approverName: d.name })
-                    }
-                    placeholder="请选择审批人"
-                  />
+                  {actionDialog.type === 'anesthesia_approve' ? (
+                    <AnesthesiologistSelect
+                      value={actionForm.approverName || ''}
+                      onChange={(a) =>
+                        setActionForm({ ...actionForm, approverName: a.name })
+                      }
+                      placeholder="请选择麻醉科审批人"
+                    />
+                  ) : (
+                    <DoctorSelect
+                      value={actionForm.approverName || ''}
+                      onChange={(d) =>
+                        setActionForm({ ...actionForm, approverName: d.name })
+                      }
+                      placeholder="请选择审批人"
+                    />
+                  )}
                 </div>
                 <div>
                   <Label className="text-sm text-slate-600 mb-1 block">审批日期</Label>

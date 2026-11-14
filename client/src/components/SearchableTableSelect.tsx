@@ -349,9 +349,13 @@ export function SearchableTableSelect(props: Props) {
       {open && createPortal(
         <div
           ref={popoverRef}
-          className="fixed bg-white border border-slate-200 rounded-md shadow-lg overflow-hidden"
+          data-dropdown-panel
+          className="fixed bg-white border border-slate-200 rounded-md shadow-lg overflow-hidden pointer-events-auto"
           style={{ zIndex: 9999 }}
           onMouseDown={(e) => e.stopPropagation()}
+          onPointerDown={(e) => e.stopPropagation()}
+          onTouchStart={(e) => e.stopPropagation()}
+          onFocusIn={(e) => e.stopPropagation()}
         >
           <div className="flex items-center gap-2 p-2 border-b border-slate-100 bg-slate-50/50">
             <Search className="h-4 w-4 text-slate-400 flex-shrink-0" />

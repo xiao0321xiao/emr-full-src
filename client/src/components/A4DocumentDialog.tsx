@@ -47,6 +47,18 @@ export function A4DocumentDialog({
       <DialogContent
         style={{ maxWidth: 900, maxHeight: '90vh' }}
         className="p-0 overflow-hidden flex flex-col overscroll-contain"
+        onFocusOutside={(e) => {
+          const target = e.target as HTMLElement;
+          if (target.closest('[data-dropdown-panel]')) {
+            e.preventDefault();
+          }
+        }}
+        onPointerDownOutside={(e) => {
+          const target = e.target as HTMLElement;
+          if (target.closest('[data-dropdown-panel]')) {
+            e.preventDefault();
+          }
+        }}
       >
         <DialogHeader className="px-5 pt-4 pb-3 border-b border-slate-200 flex-shrink-0">
           <DialogTitle className="text-base font-medium flex items-center gap-2">
