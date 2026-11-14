@@ -1,20 +1,23 @@
-import { useState, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { formatAge } from '@shared/utils/age';
 import {
   BedDouble,
   Search,
   Filter,
   UserRound,
-  Building2,
   AlertCircle,
   CheckCircle2,
   Clock,
 } from 'lucide-react';
+import { logger } from '@lark-apaas/client-toolkit/logger';
+import { toast } from 'sonner';
+import * as api from '@client/src/api';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { Label } from '@client/src/components/ui/label';
 import { Badge } from '@client/src/components/ui/badge';
+import { Skeleton } from '@client/src/components/ui/skeleton';
 import {
   Select,
   SelectContent,
@@ -23,6 +26,23 @@ import {
   SelectValue,
 } from '@client/src/components/ui/select';
 import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@client/src/components/ui/dialog';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@client/src/components/ui/alert-dialog';
+import {
   Table,
   TableHeader,
   TableBody,
@@ -30,78 +50,235 @@ import {
   TableHead,
   TableCell,
 } from '@client/src/components/ui/table';
-import { toast } from 'sonner';
+import type { HisBed, HisDepartment, HisInpatient } from '@shared/api.interface';
 
-type BedStatus = '空床' | '占床' | '入院中' | '出院待结算' | '维修中';
-
-interface BedRecord {
-  id: string;
-  bedNo: string;
-  department: string;
-  ward: string;
-  patientName: string | null;
-  patientAge: number | null;
-  patientGender: string | null;
-  diagnosis: string | null;
-  admissionDate: string | null;
-  status: BedStatus;
-  bedType: '普通床' | '监护床' | '隔离床' | 'ICU床';
-  nurse: string | null;
-}
-
-const mockBeds: BedRecord[] = [
-  { id: '1', bedNo: '001床', department: '内科', ward: '内科一病区', patientName: '张三', patientAge: 45, patientGender: '男', diagnosis: '冠心病', admissionDate: '2026-11-01', status: '占床', bedType: '普通床', nurse: '张护士' },
-  { id: '2', bedNo: '002床', department: '内科', ward: '内科一病区', patientName: null, patientAge: null, patientGender: null, diagnosis: null, admissionDate: null, status: '空床', bedType: '普通床', nurse: '李护士' },
-  { id: '3', bedNo: '003床', department: '内科', ward: '内科一病区', patientName: '王五', patientAge: 58, patientGender: '男', diagnosis: '高血压', admissionDate: '2026-10-28', status: '占床', bedType: '监护床', nurse: '王护士' },
-  { id: '4', bedNo: '004床', department: '外科', ward: '外科一病区', patientName: '李四', patientAge: 32, patientGender: '女', diagnosis: '急性阑尾炎术后', admissionDate: '2026-11-02', status: '占床', bedType: '普通床', nurse: '赵护士' },
-  { id: '5', bedNo: '005床', department: '外科', ward: '外科一病区', patientName: null, patientAge: null, patientGender: null, diagnosis: null, admissionDate: null, status: '出院待结算', bedType: '普通床', nurse: '钱护士' },
-  { id: '6', bedNo: '006床', department: '外科', ward: '外科二病区', patientName: null, patientAge: null, patientGender: null, diagnosis: null, admissionDate: null, status: '维修中', bedType: '普通床', nurse: null },
-  { id: '7', bedNo: '007床', department: '儿科', ward: '儿科病区', patientName: '小明', patientAge: 6, patientGender: '男', diagnosis: '支气管肺炎', admissionDate: '2026-11-03', status: '占床', bedType: '普通床', nurse: '孙护士' },
-  { id: '8', bedNo: 'ICU-01', department: 'ICU', ward: '重症监护室', patientName: '周八', patientAge: 72, patientGender: '男', diagnosis: '多器官功能衰竭', admissionDate: '2026-10-30', status: '占床', bedType: 'ICU床', nurse: '吴护士' },
-  { id: '9', bedNo: '010床', department: '妇产科', ward: '产科病区', patientName: '郑九', patientAge: 28, patientGender: '女', diagnosis: '待产', admissionDate: '2026-11-04', status: '入院中', bedType: '普通床', nurse: '冯护士' },
-  { id: '10', bedNo: '011床', department: '妇产科', ward: '产科病区', patientName: null, patientAge: null, patientGender: null, diagnosis: null, admissionDate: null, status: '空床', bedType: '普通床', nurse: '陈护士' },
-];
-
-const statusMap: Record<BedStatus, { label: string; className: string; dotColor: string }> = {
-  '空床': { label: '空床', className: 'bg-green-100 text-green-700', dotColor: 'bg-green-500' },
-  '占床': { label: '占床', className: 'bg-blue-100 text-blue-700', dotColor: 'bg-blue-500' },
-  '入院中': { label: '入院中', className: 'bg-amber-100 text-amber-700', dotColor: 'bg-amber-500' },
-  '出院待结算': { label: '出院待结算', className: 'bg-purple-100 text-purple-700', dotColor: 'bg-purple-500' },
-  '维修中': { label: '维修中', className: 'bg-slate-100 text-slate-500', dotColor: 'bg-slate-400' },
+const BED_STATUS_LABELS: Record<HisBed['status'], { label: string; className: string; dotColor: string }> = {
+  empty: { label: '空床', className: 'bg-green-100 text-green-700', dotColor: 'bg-green-500' },
+  occupied: { label: '占床', className: 'bg-blue-100 text-blue-700', dotColor: 'bg-blue-500' },
+  reserved: { label: '已预约', className: 'bg-amber-100 text-amber-700', dotColor: 'bg-amber-500' },
+  cleaning: { label: '清洁中', className: 'bg-purple-100 text-purple-700', dotColor: 'bg-purple-500' },
+  maintenance: { label: '维修中', className: 'bg-slate-100 text-slate-500', dotColor: 'bg-slate-400' },
 };
 
-const departments = ['全部', '内科', '外科', '儿科', '妇产科', 'ICU', '急诊科'];
-const wards = ['全部', '内科一病区', '外科一病区', '外科二病区', '儿科病区', '重症监护室', '产科病区'];
+const BED_TYPE_LABELS: Record<HisBed['bedType'], string> = {
+  general: '普通床',
+  icu: 'ICU床',
+  vip: 'VIP床',
+  isolation: '隔离床',
+  single: '单人间',
+  double: '双人间',
+};
+
+const STATUS_OPTIONS: { value: string; label: string }[] = [
+  { value: 'all', label: '全部状态' },
+  { value: 'empty', label: '空床' },
+  { value: 'occupied', label: '占床' },
+  { value: 'reserved', label: '已预约' },
+  { value: 'cleaning', label: '清洁中' },
+  { value: 'maintenance', label: '维修中' },
+];
+
+function parseAge(ageStr?: string): number | null {
+  if (!ageStr) return null;
+  const n = parseInt(ageStr, 10);
+  return isNaN(n) ? null : n;
+}
+
+function formatDate(dateStr?: string): string {
+  if (!dateStr) return '-';
+  const d = new Date(dateStr);
+  if (isNaN(d.getTime())) return dateStr.slice(0, 10);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function getErrorMessage(error: unknown): string {
+  if (error && typeof error === 'object' && 'response' in error) {
+    const resp = (error as { response?: { data?: { error?: { message?: string } } } }).response;
+    return resp?.data?.error?.message || '操作失败，请重试';
+  }
+  if (error instanceof Error) return error.message;
+  return '操作失败，请重试';
+}
 
 export default function BedManagementPage() {
-  const [searchText, setSearchText] = useState('');
-  const [deptFilter, setDeptFilter] = useState('全部');
-  const [wardFilter, setWardFilter] = useState('全部');
-  const [statusFilter, setStatusFilter] = useState('全部');
+  const [departments, setDepartments] = useState<HisDepartment[]>([]);
+  const [beds, setBeds] = useState<HisBed[]>([]);
+  const [inpatients, setInpatients] = useState<HisInpatient[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const filtered = useMemo(() => {
-    return mockBeds.filter((b) => {
-      if (searchText && !b.bedNo.includes(searchText) && !(b.patientName?.includes(searchText))) return false;
-      if (deptFilter !== '全部' && b.department !== deptFilter) return false;
-      if (wardFilter !== '全部' && b.ward !== wardFilter) return false;
-      if (statusFilter !== '全部' && b.status !== statusFilter) return false;
+  const [searchText, setSearchText] = useState('');
+  const [deptFilter, setDeptFilter] = useState('all');
+  const [wardFilter, setWardFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('all');
+
+  // 分配床位弹窗
+  const [assignDialogOpen, setAssignDialogOpen] = useState(false);
+  const [selectedBed, setSelectedBed] = useState<HisBed | null>(null);
+  const [selectedInpatientId, setSelectedInpatientId] = useState('');
+  const [assigning, setAssigning] = useState(false);
+
+  // 出院确认弹窗
+  const [dischargeDialogOpen, setDischargeDialogOpen] = useState(false);
+  const [dischargeBed, setDischargeBed] = useState<HisBed | null>(null);
+  const [discharging, setDischarging] = useState(false);
+
+  // 初始加载：科室 + 床位 + 在院患者
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      setLoading(true);
+      try {
+        const [deptList, bedRes, ipRes] = await Promise.all([
+          api.his.listDepartments(),
+          api.his.listBeds({ page: 1, pageSize: 500 }),
+          api.his.listInpatients({ page: 1, pageSize: 500, status: 'admitted' }),
+        ]);
+        if (!mounted) return;
+        setDepartments(deptList);
+        setBeds(bedRes.items);
+        setInpatients(ipRes.items);
+      } catch (error) {
+        logger.error('加载床位管理数据失败', error);
+        toast.error('加载失败，请刷新重试');
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  // 在院患者按 bedId 映射
+  const inpatientByBedId = useMemo(() => {
+    const map = new Map<string, HisInpatient>();
+    for (const ip of inpatients) {
+      if (ip.bedId) map.set(ip.bedId, ip);
+    }
+    return map;
+  }, [inpatients]);
+
+  // 病区列表（从床位数据中提取）
+  const wards = useMemo(() => {
+    const set = new Set<string>();
+    for (const bed of beds) {
+      if (bed.ward) set.add(bed.ward);
+    }
+    return Array.from(set);
+  }, [beds]);
+
+  // 筛选后的床位
+  const filteredBeds = useMemo(() => {
+    return beds.filter((bed) => {
+      // 状态筛选
+      if (statusFilter !== 'all' && bed.status !== statusFilter) return false;
+      // 科室筛选
+      if (deptFilter !== 'all' && bed.deptId !== deptFilter) return false;
+      // 病区筛选
+      if (wardFilter !== 'all' && bed.ward !== wardFilter) return false;
+      // 搜索：床号 / 患者姓名
+      if (searchText) {
+        const keyword = searchText.toLowerCase();
+        const bedNoMatch = bed.bedNo.toLowerCase().includes(keyword);
+        const patientMatch = bed.patientName?.toLowerCase().includes(keyword);
+        if (!bedNoMatch && !patientMatch) return false;
+      }
       return true;
     });
-  }, [searchText, deptFilter, wardFilter, statusFilter]);
+  }, [beds, statusFilter, deptFilter, wardFilter, searchText]);
 
-  const totalBeds = mockBeds.length;
-  const occupiedBeds = mockBeds.filter((b) => b.status === '占床' || b.status === '入院中').length;
-  const emptyBeds = mockBeds.filter((b) => b.status === '空床').length;
-  const maintenanceBeds = mockBeds.filter((b) => b.status === '维修中').length;
-  const occupancyRate = totalBeds > 0 ? Math.round((occupiedBeds / totalBeds) * 100) : 0;
+  // 统计数据（基于全量床位）
+  const stats = useMemo(() => {
+    const total = beds.length;
+    const occupied = beds.filter((b) => b.status === 'occupied').length;
+    const empty = beds.filter((b) => b.status === 'empty').length;
+    const maintenance = beds.filter((b) => b.status === 'maintenance').length;
+    const rate = total > 0 ? Math.round((occupied / total) * 100) : 0;
+    return { total, occupied, empty, maintenance, rate };
+  }, [beds]);
 
-  const handleBedAssign = (bedId: string) => {
-    toast.success('跳转至床位分配');
+  // 打开分配床位弹窗
+  const handleOpenAssign = (bed: HisBed) => {
+    setSelectedBed(bed);
+    setSelectedInpatientId('');
+    setAssignDialogOpen(true);
   };
 
-  const handleBedRelease = (bedId: string) => {
-    toast.success('跳转至床位释放');
+  // 分配床位提交
+  const handleAssignSubmit = async () => {
+    if (!selectedBed || !selectedInpatientId) return;
+    const inpatient = inpatients.find((ip) => ip.id === selectedInpatientId);
+    if (!inpatient) return;
+
+    setAssigning(true);
+    try {
+      await api.his.updateInpatientBed(selectedInpatientId, {
+        bedId: selectedBed.id,
+        bedNo: selectedBed.bedNo,
+        ward: selectedBed.ward,
+        deptId: selectedBed.deptId,
+        deptName: selectedBed.deptName || '',
+      });
+      toast.success('床位分配成功');
+      setAssignDialogOpen(false);
+
+      // 刷新数据
+      const [bedRes, ipRes] = await Promise.all([
+        api.his.listBeds({ page: 1, pageSize: 500 }),
+        api.his.listInpatients({ page: 1, pageSize: 500, status: 'admitted' }),
+      ]);
+      setBeds(bedRes.items);
+      setInpatients(ipRes.items);
+    } catch (error) {
+      logger.error('分配床位失败', error);
+      toast.error(getErrorMessage(error));
+    } finally {
+      setAssigning(false);
+    }
   };
+
+  // 打开出院确认
+  const handleOpenDischarge = (bed: HisBed) => {
+    setDischargeBed(bed);
+    setDischargeDialogOpen(true);
+  };
+
+  // 办理出院
+  const handleDischargeSubmit = async () => {
+    if (!dischargeBed) return;
+    const inpatient = inpatientByBedId.get(dischargeBed.id);
+    if (!inpatient) {
+      toast.error('未找到该床位对应的住院患者');
+      return;
+    }
+
+    setDischarging(true);
+    try {
+      await api.his.dischargeInpatient(inpatient.id, {
+        dischargeDate: new Date().toISOString(),
+        dischargeDiagnosis: '出院',
+      });
+      toast.success('已办理出院');
+      setDischargeDialogOpen(false);
+
+      // 刷新数据
+      const [bedRes, ipRes] = await Promise.all([
+        api.his.listBeds({ page: 1, pageSize: 500 }),
+        api.his.listInpatients({ page: 1, pageSize: 500, status: 'admitted' }),
+      ]);
+      setBeds(bedRes.items);
+      setInpatients(ipRes.items);
+    } catch (error) {
+      logger.error('办理出院失败', error);
+      toast.error(getErrorMessage(error));
+    } finally {
+      setDischarging(false);
+    }
+  };
+
+  const dischargePatientName = dischargeBed
+    ? inpatientByBedId.get(dischargeBed.id)?.patientName || dischargeBed.patientName || ''
+    : '';
 
   return (
     <div className="space-y-4">
@@ -126,7 +303,11 @@ export default function BedManagementPage() {
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <div className="text-2xl font-bold text-slate-800">{totalBeds}</div>
+                {loading ? (
+                  <Skeleton className="h-8 w-12" />
+                ) : (
+                  <div className="text-2xl font-bold text-slate-800">{stats.total}</div>
+                )}
                 <div className="text-xs text-slate-500 mt-0.5">总床位</div>
               </div>
               <div className="w-10 h-10 rounded-lg bg-slate-100 flex items-center justify-center">
@@ -139,7 +320,11 @@ export default function BedManagementPage() {
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <div className="text-2xl font-bold text-blue-600">{occupiedBeds}</div>
+                {loading ? (
+                  <Skeleton className="h-8 w-12" />
+                ) : (
+                  <div className="text-2xl font-bold text-blue-600">{stats.occupied}</div>
+                )}
                 <div className="text-xs text-slate-500 mt-0.5">已占用</div>
               </div>
               <div className="w-10 h-10 rounded-lg bg-blue-50 flex items-center justify-center">
@@ -152,7 +337,11 @@ export default function BedManagementPage() {
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <div className="text-2xl font-bold text-green-600">{emptyBeds}</div>
+                {loading ? (
+                  <Skeleton className="h-8 w-12" />
+                ) : (
+                  <div className="text-2xl font-bold text-green-600">{stats.empty}</div>
+                )}
                 <div className="text-xs text-slate-500 mt-0.5">空床</div>
               </div>
               <div className="w-10 h-10 rounded-lg bg-green-50 flex items-center justify-center">
@@ -165,7 +354,11 @@ export default function BedManagementPage() {
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <div className="text-2xl font-bold text-amber-600">{maintenanceBeds}</div>
+                {loading ? (
+                  <Skeleton className="h-8 w-12" />
+                ) : (
+                  <div className="text-2xl font-bold text-amber-600">{stats.maintenance}</div>
+                )}
                 <div className="text-xs text-slate-500 mt-0.5">维修中</div>
               </div>
               <div className="w-10 h-10 rounded-lg bg-amber-50 flex items-center justify-center">
@@ -178,7 +371,11 @@ export default function BedManagementPage() {
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <div className="text-2xl font-bold text-slate-800">{occupancyRate}%</div>
+                {loading ? (
+                  <Skeleton className="h-8 w-12" />
+                ) : (
+                  <div className="text-2xl font-bold text-slate-800">{stats.rate}%</div>
+                )}
                 <div className="text-xs text-slate-500 mt-0.5">床位使用率</div>
               </div>
               <div className="w-10 h-10 rounded-lg bg-purple-50 flex items-center justify-center">
@@ -218,8 +415,9 @@ export default function BedManagementPage() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
+                  <SelectItem value="all">全部科室</SelectItem>
                   {departments.map((d) => (
-                    <SelectItem key={d} value={d}>{d}</SelectItem>
+                    <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
@@ -231,6 +429,7 @@ export default function BedManagementPage() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
+                  <SelectItem value="all">全部病区</SelectItem>
                   {wards.map((w) => (
                     <SelectItem key={w} value={w}>{w}</SelectItem>
                   ))}
@@ -244,12 +443,9 @@ export default function BedManagementPage() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="全部">全部状态</SelectItem>
-                  <SelectItem value="空床">空床</SelectItem>
-                  <SelectItem value="占床">占床</SelectItem>
-                  <SelectItem value="入院中">入院中</SelectItem>
-                  <SelectItem value="出院待结算">出院待结算</SelectItem>
-                  <SelectItem value="维修中">维修中</SelectItem>
+                  {STATUS_OPTIONS.map((opt) => (
+                    <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
@@ -272,67 +468,179 @@ export default function BedManagementPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filtered.length === 0 ? (
+                {loading ? (
+                  Array.from({ length: 5 }).map((_, i) => (
+                    <TableRow key={i}>
+                      <TableCell><Skeleton className="h-4 w-12" /></TableCell>
+                      <TableCell><Skeleton className="h-4 w-16" /></TableCell>
+                      <TableCell><Skeleton className="h-4 w-20" /></TableCell>
+                      <TableCell><Skeleton className="h-5 w-14" /></TableCell>
+                      <TableCell><Skeleton className="h-4 w-16" /></TableCell>
+                      <TableCell><Skeleton className="h-4 w-20" /></TableCell>
+                      <TableCell><Skeleton className="h-4 w-20" /></TableCell>
+                      <TableCell><Skeleton className="h-4 w-12" /></TableCell>
+                      <TableCell><Skeleton className="h-5 w-16" /></TableCell>
+                      <TableCell className="text-right"><Skeleton className="h-6 w-20 ml-auto" /></TableCell>
+                    </TableRow>
+                  ))
+                ) : filteredBeds.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={10} className="text-center py-8 text-slate-400">
                       暂无符合条件的床位
                     </TableCell>
                   </TableRow>
                 ) : (
-                  filtered.map((b) => (
-                    <TableRow key={b.id}>
-                      <TableCell className="font-medium">{b.bedNo}</TableCell>
-                      <TableCell>{b.department}</TableCell>
-                      <TableCell>{b.ward}</TableCell>
-                      <TableCell>
-                        <Badge variant="outline" className="text-xs">
-                          {b.bedType}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        {b.patientName ? (
-                          <div>
-                            <div className="font-medium text-sm">{b.patientName}</div>
-                            <div className="text-xs text-slate-500">{b.patientGender} · {formatAge(b.patientAge)}</div>
-                          </div>
-                        ) : (
-                          <span className="text-slate-400">-</span>
-                        )}
-                      </TableCell>
-                      <TableCell className="max-w-[160px]">
-                        <div className="truncate text-sm">{b.diagnosis || '-'}</div>
-                      </TableCell>
-                      <TableCell className="text-sm text-slate-500">{b.admissionDate || '-'}</TableCell>
-                      <TableCell>{b.nurse || '-'}</TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-1.5">
-                          <div className={`w-2 h-2 rounded-full ${statusMap[b.status].dotColor}`} />
-                          <Badge className={statusMap[b.status].className}>
-                            {statusMap[b.status].label}
+                  filteredBeds.map((bed) => {
+                    const ip = inpatientByBedId.get(bed.id);
+                    const statusInfo = BED_STATUS_LABELS[bed.status];
+                    const patientAge = parseAge(ip?.age);
+                    return (
+                      <TableRow key={bed.id}>
+                        <TableCell className="font-medium">{bed.bedNo}</TableCell>
+                        <TableCell>{bed.deptName || '-'}</TableCell>
+                        <TableCell>{bed.ward || '-'}</TableCell>
+                        <TableCell>
+                          <Badge variant="outline" className="text-xs">
+                            {BED_TYPE_LABELS[bed.bedType]}
                           </Badge>
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        {b.status === '空床' ? (
-                          <Button variant="outline" size="sm" onClick={() => handleBedAssign(b.id)}>
-                            分配床位
-                          </Button>
-                        ) : b.status === '占床' ? (
-                          <Button variant="ghost" size="sm" onClick={() => handleBedRelease(b.id)}>
-                            办理出院
-                          </Button>
-                        ) : (
-                          <Button variant="ghost" size="sm">详情</Button>
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  ))
+                        </TableCell>
+                        <TableCell>
+                          {bed.patientName || ip?.patientName ? (
+                            <div>
+                              <div className="font-medium text-sm">
+                                {bed.patientName || ip?.patientName}
+                              </div>
+                              <div className="text-xs text-slate-500">
+                                {ip?.gender || '-'} · {patientAge !== null ? formatAge(patientAge) : '-'}
+                              </div>
+                            </div>
+                          ) : (
+                            <span className="text-slate-400">-</span>
+                          )}
+                        </TableCell>
+                        <TableCell className="max-w-[160px]">
+                          <div className="truncate text-sm">{ip?.diagnosis || '-'}</div>
+                        </TableCell>
+                        <TableCell className="text-sm text-slate-500">
+                          {formatDate(ip?.admissionDate)}
+                        </TableCell>
+                        <TableCell>{'-'}</TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-1.5">
+                            <div className={`w-2 h-2 rounded-full ${statusInfo.dotColor}`} />
+                            <Badge className={statusInfo.className}>
+                              {statusInfo.label}
+                            </Badge>
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          {bed.status === 'empty' ? (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => handleOpenAssign(bed)}
+                            >
+                              分配床位
+                            </Button>
+                          ) : bed.status === 'occupied' ? (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleOpenDischarge(bed)}
+                            >
+                              办理出院
+                            </Button>
+                          ) : (
+                            <Button variant="ghost" size="sm">详情</Button>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })
                 )}
               </TableBody>
             </Table>
           </div>
         </CardContent>
       </Card>
+
+      {/* 分配床位弹窗 */}
+      <Dialog open={assignDialogOpen} onOpenChange={setAssignDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>分配床位</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-1.5">
+              <Label className="text-xs">目标床位</Label>
+              <div className="text-sm text-slate-700">
+                {selectedBed?.bedNo}
+                <span className="text-slate-400 mx-2">·</span>
+                {selectedBed?.deptName}
+                <span className="text-slate-400 mx-2">·</span>
+                {selectedBed?.ward || '-'}
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs">选择在院患者</Label>
+              <Select value={selectedInpatientId} onValueChange={setSelectedInpatientId}>
+                <SelectTrigger>
+                  <SelectValue placeholder="请选择患者" />
+                </SelectTrigger>
+                <SelectContent>
+                  {inpatients
+                    .filter((ip) => !ip.bedId)
+                    .map((ip) => (
+                      <SelectItem key={ip.id} value={ip.id}>
+                        {ip.patientName} · {ip.currentDeptName || ''} · {ip.diagnosis || '暂无诊断'}
+                      </SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+              {inpatients.filter((ip) => !ip.bedId).length === 0 && (
+                <p className="text-xs text-slate-400">暂无可分配的在院患者</p>
+              )}
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setAssignDialogOpen(false)}>
+              取消
+            </Button>
+            <Button
+              onClick={handleAssignSubmit}
+              disabled={!selectedInpatientId || assigning}
+            >
+              {assigning ? '分配中...' : '确认分配'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 出院确认弹窗 */}
+      <AlertDialog open={dischargeDialogOpen} onOpenChange={setDischargeDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>确认办理出院</AlertDialogTitle>
+            <AlertDialogDescription>
+              确定将患者 <span className="font-medium text-slate-700">{dischargePatientName}</span> 办理出院吗？
+              出院后床位将自动释放为空床。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>取消</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => {
+                e.preventDefault();
+                handleDischargeSubmit();
+              }}
+              disabled={discharging}
+              className="bg-red-600 hover:bg-red-700"
+            >
+              {discharging ? '办理中...' : '确认出院'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

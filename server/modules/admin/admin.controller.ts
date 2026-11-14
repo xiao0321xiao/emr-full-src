@@ -74,6 +74,9 @@ import type {
   UpsertPatientEmailRequest,
   EmailRuleListResponse,
   UpdateEmailRuleRequest,
+  AdminCreateAssessmentCodeRequest,
+  AdminCreateAssessmentCodeResponse,
+  AdminListAssessmentCodesResponse,
 } from '@shared/api.interface';
 
 class LoginDto {
@@ -261,6 +264,36 @@ class UpdateEmailRuleDto implements UpdateEmailRuleRequest {
   fallbackGuardian?: boolean;
 }
 
+class CreateAssessmentCodeDto implements AdminCreateAssessmentCodeRequest {
+  @IsString()
+  @IsNotEmpty({ message: '量表key不能为空' })
+  @MaxLength(64)
+  scaleKey!: string;
+
+  @IsString()
+  @IsNotEmpty({ message: '量表名称不能为空' })
+  @MaxLength(100)
+  scaleName!: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  patientKey?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  patientName?: string;
+
+  @IsOptional()
+  @IsString()
+  expiresAt?: string;
+
+  @IsOptional()
+  @IsString()
+  remark?: string;
+}
+
 @Controller('api/admin')
 export class AdminController {
   constructor(
@@ -409,6 +442,47 @@ export class AdminController {
   async getDashboard(@Req() req: Request): Promise<AdminDashboardResponse> {
     await this.validateToken(req);
     return this.adminService.getDashboard();
+  }
+
+  // ===== Assessment Codes =====
+
+  @Post('assessment-codes')
+  async createAssessmentCode(
+    @Req() req: Request,
+    @Body() dto: CreateAssessmentCodeDto,
+  ): Promise<AdminCreateAssessmentCodeResponse> {
+    await this.validateToken(req);
+    const username = this.getAdminUsername(req);
+    return this.adminService.createAssessmentCode(dto, username);
+  }
+
+  @Get('assessment-codes')
+  async listAssessmentCodes(
+    @Req() req: Request,
+    @Query('page') page: string,
+    @Query('pageSize') pageSize: string,
+    @Query('scaleKey') scaleKey?: string,
+    @Query('status') status?: string,
+  ): Promise<AdminListAssessmentCodesResponse> {
+    await this.validateToken(req);
+    const pageNum = parseInt(page, 10) || 1;
+    const pageSizeNum = parseInt(pageSize, 10) || 20;
+    return this.adminService.listAssessmentCodes(
+      pageNum,
+      pageSizeNum,
+      scaleKey || undefined,
+      status || undefined,
+    );
+  }
+
+  @Delete('assessment-codes/:id')
+  async deleteAssessmentCode(
+    @Req() req: Request,
+    @Param('id') id: string,
+  ): Promise<{ success: boolean }> {
+    await this.validateToken(req);
+    await this.adminService.deleteAssessmentCode(id);
+    return { success: true };
   }
 
   // ===== Assessment Tasks =====
@@ -721,4 +795,12 @@ export class AdminController {
       throw new UnauthorizedException('认证令牌无效或已过期');
     }
   }
+
+  private getAdminUsername(req: Request): string {
+    const token = req.headers.authorization?.slice(7) ?? '';
+    // 从 session 中查用户名（简单降级，单管理员场景直接用常量）
+    return ADMIN_USERNAME_FALLBACK;
+  }
 }
+
+const ADMIN_USERNAME_FALLBACK = 'XYH';

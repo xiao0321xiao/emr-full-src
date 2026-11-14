@@ -30,6 +30,7 @@ import AdminTaskReportPage from './pages/Admin/AdminTaskReportPage';
 import AdminClinicRecordsPage from './pages/Admin/AdminClinicRecordsPage';
 import AdminClinicDetailPage from './pages/Admin/AdminClinicDetailPage';
 import AdminPatientManagePage from './pages/Admin/AdminPatientManagePage';
+import AdminAssessmentCodesPage from './pages/Admin/AdminAssessmentCodesPage';
 import TaskPage from './pages/Task/TaskPage';
 import TaskReportPage from './pages/Task/TaskReportPage';
 import EncyclopediaPage from './pages/Encyclopedia/EncyclopediaPage';
@@ -376,6 +377,7 @@ const PAGE_TITLE_MAP: Array<{ pattern: RegExp; title: string }> = [
   { pattern: /^\/admin\/settings$/, title: '系统设置' },
   { pattern: /^\/admin\/announcements$/, title: '公告管理' },
   { pattern: /^\/admin\/patients$/, title: '患者管理' },
+  { pattern: /^\/admin\/assessment-codes$/, title: '测评码管理' },
   { pattern: /^\/admin\/clinic\/records$/, title: '门诊病历管理' },
   { pattern: /^\/encyclopedia$/, title: '心理百科' },
   { pattern: /^\/encyclopedia\//, title: '心理百科' },
@@ -584,6 +586,7 @@ const RoutesComponent = () => {
         <Route path="tasks" element={<AdminTasksPage />} />
         <Route path="tasks/:taskId/records/:participantKey" element={<AdminTaskReportPage />} />
         <Route path="patients" element={<AdminPatientManagePage />} />
+        <Route path="assessment-codes" element={<AdminAssessmentCodesPage />} />
         <Route path="clinic/records" element={<AdminClinicRecordsPage />} />
         <Route path="clinic/records/:id" element={<AdminClinicDetailPage />} />
       </Route>

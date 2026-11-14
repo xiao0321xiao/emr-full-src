@@ -72,6 +72,44 @@ export interface GetAssessmentCodeResponse {
   usedAt?: string;
 }
 
+export interface AdminAssessmentCodeItem {
+  id: string;
+  code: string;
+  type: string;
+  scaleKey: string;
+  scaleName: string;
+  patientKey?: string;
+  patientName?: string;
+  status: 'active' | 'used' | 'completed';
+  expiresAt: string;
+  usedAt?: string;
+  assessmentId?: string;
+  createdByName?: string;
+  remark?: string;
+  createdAt: string;
+}
+
+export interface AdminCreateAssessmentCodeRequest {
+  scaleKey: string;
+  scaleName: string;
+  patientKey?: string;
+  patientName?: string;
+  expiresAt?: string;
+  remark?: string;
+}
+
+export interface AdminCreateAssessmentCodeResponse {
+  id: string;
+  code: string;
+}
+
+export interface AdminListAssessmentCodesResponse {
+  items: AdminAssessmentCodeItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
 export interface GetAssessmentResponse {
   id: string;
   scaleKey: string;
