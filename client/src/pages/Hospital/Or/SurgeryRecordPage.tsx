@@ -14,6 +14,7 @@ import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
+import { DatePicker } from '@client/src/components/ui/date-picker';
 import { Badge } from '@client/src/components/ui/badge';
 import {
   Table,
@@ -1373,11 +1374,11 @@ export default function SurgeryRecordPage() {
             <tr>
               <td style={editLabelStyle}>手术日期</td>
               <td style={editValueStyle}>
-                <Input
-                  type="date"
-                  className="h-8 text-xs"
+                <DatePicker
                   value={formData.date}
-                  onChange={(e) => setFormData({ ...formData, date: e.target.value })}
+                  onChange={(val) => setFormData({ ...formData, date: val })}
+                  placeholder="请选择手术日期"
+                  className="h-8 text-xs"
                 />
               </td>
               <td style={editLabelStyle}>手术时长</td>

@@ -28,6 +28,7 @@ import { logger } from '@lark-apaas/client-toolkit/logger';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
+import { DatePicker } from '@client/src/components/ui/date-picker';
 import { SearchableTableSelect } from '@client/src/components/SearchableTableSelect';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { PatientSelect, DepartmentSelect, SurgerySelect, DiagnosisSelect, BedSelect, DoctorSelect, NurseSelect } from '@client/src/components/selectors';
@@ -2498,10 +2499,10 @@ export default function SurgeryRequestPage() {
                 </div>
                 <div>
                   <Label className="text-sm text-slate-600 mb-1 block">手术日期</Label>
-                  <Input
-                    type="date"
+                  <DatePicker
                     value={form.scheduledDate ? form.scheduledDate.slice(0, 10) : ''}
-                    onChange={(e) => setForm({ ...form, scheduledDate: e.target.value })}
+                    onChange={(val) => setForm({ ...form, scheduledDate: val })}
+                    placeholder="请选择手术日期"
                     className="h-9"
                   />
                 </div>
@@ -3239,10 +3240,10 @@ export default function SurgeryRequestPage() {
                 </div>
                 <div>
                   <Label className="text-sm text-slate-600 mb-1 block">手术日期</Label>
-                  <Input
-                    type="date"
+                  <DatePicker
                     value={form.scheduledDate ? form.scheduledDate.slice(0, 10) : ''}
-                    onChange={(e) => setForm({ ...form, scheduledDate: e.target.value })}
+                    onChange={(val) => setForm({ ...form, scheduledDate: val })}
+                    placeholder="请选择手术日期"
                     className="h-9"
                   />
                 </div>
@@ -3679,17 +3680,14 @@ export default function SurgeryRequestPage() {
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <Label className="text-sm text-slate-600 mb-1 block">手术日期</Label>
-                    <div className="relative">
-                      <Input
-                        type="date"
-                        value={actionForm.scheduledDate || ''}
-                        onChange={(e) =>
-                          setActionForm({ ...actionForm, scheduledDate: e.target.value })
-                        }
-                        className="h-9 pr-10"
-                      />
-                      <Calendar className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    </div>
+                    <DatePicker
+                      value={actionForm.scheduledDate || ''}
+                      onChange={(val) =>
+                        setActionForm({ ...actionForm, scheduledDate: val })
+                      }
+                      placeholder="请选择手术日期"
+                      className="h-9"
+                    />
                   </div>
                   <div>
                     <Label className="text-sm text-slate-600 mb-1 block">手术时间</Label>

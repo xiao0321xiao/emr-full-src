@@ -18,6 +18,7 @@ import {
   PopoverTrigger,
 } from '@client/src/components/ui/popover';
 import { Input } from '@client/src/components/ui/input';
+import { DatePicker } from '@client/src/components/ui/date-picker';
 import { openPrintWindow } from '@client/src/utils/print-window';
   import {
    Stethoscope,
@@ -5067,13 +5068,13 @@ const ClinicConsultPage = () => {
                                 <label className="text-[10px] text-[#718096] block mb-0.5">
                                   手术日期
                                 </label>
-                                <input
-                                  type="date"
+                                <DatePicker
                                   value={item.surgeryDate ?? ''}
-                                  onChange={(e) =>
-                                    updateSurgeryItemField(item.key, 'surgeryDate', e.target.value)
+                                  onChange={(val) =>
+                                    updateSurgeryItemField(item.key, 'surgeryDate', val)
                                   }
-                                  className="w-full px-1 py-1 text-[11px] h-7 border border-[#cbd5e0] rounded-[2px] focus:outline-none focus:border-[#3182ce] bg-white text-[#1a202c]"
+                                  placeholder="请选择手术日期"
+                                  className="h-7 text-[11px]"
                                 />
                               </div>
                               {needsAnesthesia(item.name) && (
@@ -6450,12 +6451,11 @@ const ClinicConsultPage = () => {
                  <label className="text-xs text-[#4a5568] block mb-1" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
                    手术日期
                  </label>
-                 <input
-                   type="date"
+                 <DatePicker
                    value={surgeryDraft.surgeryDate}
-                   onChange={(e) => updateSurgeryDraftField('surgeryDate', e.target.value)}
-                   className="w-full px-2 py-1.5 text-sm border border-[#cbd5e0] rounded-[2px] focus:outline-none focus:border-[#3182ce] bg-white"
-                   style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                   onChange={(val) => updateSurgeryDraftField('surgeryDate', val)}
+                   placeholder="请选择手术日期"
+                   className="text-sm"
                  />
                </div>
                <div>
@@ -6795,12 +6795,12 @@ const ClinicConsultPage = () => {
                  </div>
                  <div className="space-y-1.5">
                    <div className="text-sm font-medium text-slate-700">门诊日期</div>
-                  <input
-                    type="date"
-                    value={hospitalCertForm.outpatientDate}
-                    onChange={(e) => setHospitalCertForm((p) => ({ ...p, outpatientDate: e.target.value }))}
-                    className="w-full px-2 py-1.5 border border-slate-300 rounded text-sm focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/30"
-                  />
+                  <DatePicker
+                     value={hospitalCertForm.outpatientDate}
+                     onChange={(val) => setHospitalCertForm((p) => ({ ...p, outpatientDate: val }))}
+                     placeholder="请选择门诊日期"
+                     className="text-sm"
+                   />
                 </div>
               </div>
 

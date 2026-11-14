@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { DatePicker } from '@client/src/components/ui/date-picker';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   FileText,
@@ -1468,11 +1469,11 @@ const ClinicListPage = () => {
                  <label className="block text-sm text-[#4a5568] mb-1">
                    就诊日期 <span className="text-red-500">*</span>
                  </label>
-                 <input
-                   type="date"
+                 <DatePicker
                    value={uploadForm.visitDate}
-                   onChange={(e) => setUploadForm({ ...uploadForm, visitDate: e.target.value })}
-                   className="w-full px-3 py-2 text-sm border border-[#cbd5e0] rounded focus:border-[#3182ce] focus:outline-none transition-colors"
+                   onChange={(val) => setUploadForm({ ...uploadForm, visitDate: val })}
+                   placeholder="请选择就诊日期"
+                   className="text-sm h-9"
                  />
                </div>
 
