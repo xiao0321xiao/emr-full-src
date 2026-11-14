@@ -8,7 +8,7 @@ import {
 } from '@client/src/components/ui/dialog';
 import { Button } from '@client/src/components/ui/button';
 import { X } from 'lucide-react';
-import React, { useEffect } from 'react';
+import React from 'react';
 
 export interface A4DocumentDialogProps {
   open: boolean;
@@ -33,20 +33,12 @@ export function A4DocumentDialog({
   paperPadding = '15mm 18mm',
   showCloseButton = true,
 }: A4DocumentDialogProps) {
-  useEffect(() => {
-    if (!open) return;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = prevOverflow;
-    };
-  }, [open]);
-
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        style={{ maxWidth: 900, maxHeight: '90vh' }}
+        style={{ maxWidth: 900, height: '90vh', maxHeight: '90vh' }}
         className="p-0 overflow-hidden flex flex-col overscroll-contain"
+        autoFocus={false}
         onFocusOutside={(e) => {
           const target = e.target as HTMLElement;
           if (target.closest('[data-dropdown-panel]')) {
@@ -69,9 +61,8 @@ export function A4DocumentDialog({
         </DialogHeader>
         <div
           style={{
-            maxHeight: 'calc(90vh - 120px)',
             overflowY: 'auto',
-            overflowX: 'auto',
+            overflowX: 'hidden',
             overscrollBehavior: 'contain',
             backgroundColor: '#f1f5f9',
             padding: '24px',
@@ -90,7 +81,7 @@ export function A4DocumentDialog({
               border: '1px solid #cbd5e1',
               boxShadow: '0 2px 12px rgba(0, 0, 0, 0.08)',
               boxSizing: 'border-box',
-              contain: 'layout paint',
+              contain: 'layout paint size',
             }}
           >
             {children}

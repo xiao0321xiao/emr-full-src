@@ -37,6 +37,18 @@
     padding: 0;
     page-break-after: always;
   }
+  /* 打印时签名区额外加左右内边距，兜底 @page margin 在绝对定位下可能失效的情况；
+     底部已由 base 样式的 padding-bottom 提供 */
+  .a4-record-print .signature-block {
+    padding-left: 15mm;
+    padding-right: 15mm;
+  }
+  .a4-record-print .signature-block.has-stamp {
+    padding-right: 58mm;
+  }
+  .a4-record-print .hospital-stamp {
+    right: 15mm;
+  }
   /* 打印时隐藏操作按钮、输入控件 */
   .print-hide,
   .no-print {
@@ -456,7 +468,7 @@
   position: relative;
   width: 100%;
   min-height: 28mm;
-  padding-bottom: 2mm;
+  padding-bottom: 15mm;
 }
 
 .a4-record-print .signature-row {
@@ -527,7 +539,7 @@
 .a4-record-print .signature-block.has-stamp {
   min-height: 55mm;
   padding-right: 58mm;
-  padding-bottom: 3mm;
+  padding-bottom: 15mm;
 }
 
 /* 打印日期：在签名行下方，右对齐 */
