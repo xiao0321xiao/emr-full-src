@@ -988,8 +988,8 @@ const SmartReportPage: React.FC = () => {
             }}>
               <span style={{ lineHeight: 1.2, marginBottom: '4px', whiteSpace: 'nowrap' }}>心理咨询师：</span>
               <span style={{ flex: 1, minHeight: '40px' }} />
-               <div style={{ height: '44px', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', overflow: 'hidden' }}>
-                 <Image src={getDoctorSignature('乐可')} alt="签名" style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent' }} />
+               <div style={{ height: '40px', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', overflow: 'hidden' }}>
+                 <Image src={getDoctorSignature('乐可')} alt="签名" style={{ maxHeight: '40px', maxWidth: '160px', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent' }} />
                </div>
              </span>
            </p>
@@ -1005,9 +1005,9 @@ const SmartReportPage: React.FC = () => {
             }}>
               <span style={{ lineHeight: 1.2, marginBottom: '4px', whiteSpace: 'nowrap' }}>评定者：</span>
               <span style={{ flex: 1, minHeight: '40px' }} />
-               <div style={{ height: '44px', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', overflow: 'hidden' }}>
-                 <Image src={getDoctorSignature('乐可')} alt="签名" style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent' }} />
-               </div>
+               <div style={{ height: '40px', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', overflow: 'hidden' }}>
+                 <Image src={getDoctorSignature('乐可')} alt="签名" style={{ maxHeight: '40px', maxWidth: '160px', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent' }} />
+                </div>
              </span>
            </p>
            <p style={{ marginTop: '12px' }}>报告日期：{reportDate}</p>

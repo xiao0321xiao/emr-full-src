@@ -1428,8 +1428,8 @@ const TaskReportPage: React.FC = () => {
               }}>
                 <span style={{ fontSize: '14px', lineHeight: 1.2, marginBottom: '4px', whiteSpace: 'nowrap' }}>主试人：</span>
                 <span style={{ flex: 1, minHeight: '40px' }} />
-                 <div style={{ height: '44px', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', overflow: 'hidden' }}>
-                   <Image src={getDoctorSignature('乐可')} alt="签名" style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent' }} />
+                 <div style={{ height: '40px', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', overflow: 'hidden' }}>
+                   <Image src={getDoctorSignature('乐可')} alt="签名" style={{ maxHeight: '40px', maxWidth: '160px', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent' }} />
                  </div>
               </div>
               <div style={{ marginTop: '12px' }}>报告日期：{formatDateTime(new Date().toISOString())}</div>
