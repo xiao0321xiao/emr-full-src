@@ -2238,8 +2238,8 @@ export type HisSurgeryType = 'elective' | 'emergency';
 export interface SurgeryItemDto {
   name: string;
   code?: string;
-  level?: HisSurgeryLevel;
-  type?: HisSurgeryType;
+  level?: string;
+  type?: string;
 }
 
 export interface HisSurgeryRequest {
@@ -2357,6 +2357,8 @@ export interface CreateHisSurgeryRequestRequest {
   circulatingNurse?: string;
   scheduledDate?: string;
   estimatedDuration?: string;
+  scheduledTime?: string;
+  operatingRoom?: string;
   medicalRecordNo?: string;
   allergies?: string;
   pastHistory?: string;
