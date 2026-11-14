@@ -542,10 +542,7 @@ export function SearchMultiSelect<T extends object>({
           data-dropdown-panel
           className="bg-white border border-slate-200 rounded-lg shadow-[0_4px_20px_rgba(0_0_0_0.12)] flex flex-col overflow-hidden pointer-events-auto"
           style={{ position: 'fixed', zIndex: 9999 }}
-          onMouseDown={(e) => e.stopPropagation()}
-          onPointerDown={(e) => e.stopPropagation()}
-          onTouchStart={(e) => e.stopPropagation()}
-          onFocusCapture={(e) => e.stopPropagation()}
+
         >
           {/* Search input */}
           <div className="flex items-center px-3 py-2 border-b border-slate-100 flex-shrink-0">
@@ -557,6 +554,7 @@ export function SearchMultiSelect<T extends object>({
               onKeyDown={handleKeyDown}
               placeholder="搜索..."
               className="border-0 shadow-none h-8 px-0 text-sm focus-visible:ring-0 focus-visible:ring-offset-0"
+              autoFocus
             />
             {search && (
               <button
