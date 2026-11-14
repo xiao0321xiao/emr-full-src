@@ -157,6 +157,15 @@ export function SearchMultiSelect<T extends object>({
   }, [filteredItems, showCreateOption]);
 
   // ----- open / close -----
+  const handleToggle = () => {
+    if (disabled) return;
+    if (open) {
+      handleClose();
+    } else {
+      handleOpen();
+    }
+  };
+
   const handleOpen = () => {
     if (disabled) return;
     if (multiple && effectiveConfirmMode && !openedOnceRef.current) {
@@ -430,7 +439,7 @@ export function SearchMultiSelect<T extends object>({
         role="combobox"
         aria-expanded={open}
         aria-haspopup="listbox"
-        onClick={handleOpen}
+        onClick={handleToggle}
         className={cn(
           'flex items-center gap-1 w-full min-h-9 px-2.5 py-1',
           'rounded-md border border-slate-200 bg-white',
@@ -515,7 +524,15 @@ export function SearchMultiSelect<T extends object>({
 
       {/* Panel */}
       {open && typeof document !== 'undefined' && createPortal(
-        <DismissableLayer onDismiss={handleClose}>
+        <DismissableLayer
+            onDismiss={handleClose}
+            onPointerDownOutside={(e) => {
+              const target = e.target as Node;
+              if (containerRef.current?.contains(target)) {
+                e.preventDefault();
+              }
+            }}
+          >
           <div
             ref={panelRef}
             data-dropdown-panel

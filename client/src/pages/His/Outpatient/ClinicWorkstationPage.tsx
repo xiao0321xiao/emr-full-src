@@ -2394,6 +2394,11 @@ export default function ClinicWorkstationPage() {
         },
         auxiliaryExam: auxExamText,
         diagnoses,
+        preliminaryImpressions: diagnoses.map((d) => ({
+          diseaseKey: d.diseaseKey,
+          diseaseName: d.displayName,
+          suspected: false,
+        })),
         treatmentPlan,
         nonDrugTreatment: treatmentOpinion,
         healthEducation: '',

@@ -4516,6 +4516,9 @@ export class HisService implements OnModuleInit {
     if (dto.diagnoses !== undefined) {
       patch.diagnoses = JSON.stringify(dto.diagnoses);
     }
+    if (dto.preliminaryImpressions !== undefined) {
+      patch.preliminaryImpressions = JSON.stringify(dto.preliminaryImpressions);
+    }
     if (dto.treatmentPlan !== undefined) {
       patch.treatmentPlan = JSON.stringify(dto.treatmentPlan);
     }
@@ -4663,7 +4666,9 @@ export class HisService implements OnModuleInit {
                 familyHistory: dto.familyHistory || '',
                 physicalExam: JSON.stringify(dto.physicalExam || {}) as any,
                 auxiliaryExam: dto.auxiliaryExam || '',
+                auxiliaryExamSpecialtyExams: JSON.stringify(dto.auxiliaryExamSpecialtyExams || []) as any,
                 diagnoses: JSON.stringify(dto.diagnoses || []) as any,
+                preliminaryImpressions: JSON.stringify(dto.preliminaryImpressions || []) as any,
                 treatmentPlan: JSON.stringify(dto.treatmentPlan || []) as any,
                 nonDrugTreatment: dto.nonDrugTreatment || '',
                 healthEducation: dto.healthEducation || '',
@@ -4699,7 +4704,9 @@ export class HisService implements OnModuleInit {
               familyHistory: dto.familyHistory || '',
               physicalExam: JSON.stringify(dto.physicalExam || {}) as any,
               auxiliaryExam: dto.auxiliaryExam || '',
+              auxiliaryExamSpecialtyExams: JSON.stringify(dto.auxiliaryExamSpecialtyExams || []) as any,
               diagnoses: JSON.stringify(dto.diagnoses || []) as any,
+              preliminaryImpressions: JSON.stringify(dto.preliminaryImpressions || []) as any,
               treatmentPlan: JSON.stringify(dto.treatmentPlan || []) as any,
               nonDrugTreatment: dto.nonDrugTreatment || '',
               healthEducation: dto.healthEducation || '',
