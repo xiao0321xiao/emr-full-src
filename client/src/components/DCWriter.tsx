@@ -300,7 +300,7 @@ const TableGridPicker: React.FC<TableGridPickerProps> = ({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>{trigger}</PopoverTrigger>
-      <PopoverContent className="w-auto p-3" align="start">
+      <PopoverContent className="w-auto p-3 z-[100]" align="start" sideOffset={8}>
         <div
           className="grid gap-0.5"
           style={{ gridTemplateColumns: `repeat(${cols}, 18px)` }}

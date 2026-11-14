@@ -5928,6 +5928,15 @@ export class HisService implements OnModuleInit {
         throw new BadRequestException(`当前状态为 ${request.status}，无法确认入院`);
       }
 
+      const [dept] = await tx
+        .select({ id: hisDepartments.id })
+        .from(hisDepartments)
+        .where(eq(hisDepartments.code, request.toDepartmentId))
+        .limit(1);
+      if (!dept) {
+        throw new BadRequestException('目标科室不存在');
+      }
+
       await tx
         .update(hisAdmissionRequests)
         .set({ status: 'confirmed' })
@@ -5940,8 +5949,8 @@ export class HisService implements OnModuleInit {
         gender: request.gender,
         age: request.age,
         phone: request.phone,
-        admittingDeptId: request.toDepartmentId,
-        currentDeptId: request.toDepartmentId,
+        admittingDeptId: dept.id,
+        currentDeptId: dept.id,
         admissionDate: new Date(),
         status: 'admitted',
         diagnosis: request.preliminaryDiagnosis,

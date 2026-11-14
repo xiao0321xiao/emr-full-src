@@ -235,8 +235,8 @@ const ReportContent: React.FC<ReportContentProps> = ({
 
   const factorScores = recalculatedFactors;
 
-  // 标准分计算
-  const standardScore = computeStandardScore(safeTotalScore, scale.scoreRule.toStandard);
+  // 标准分：有 toStandard 时 totalScore 本身就是标准分，无需二次转换
+  const standardScore: number | null = scale.scoreRule.toStandard ? safeTotalScore : null;
 
   // 维度列表（按 scale.factors 顺序），仅保留有 index 且能实际计分的因子
   const factorEntries = scale.factors
@@ -889,27 +889,29 @@ const ReportContent: React.FC<ReportContentProps> = ({
     const rawMax = getOverallMaxScore(scale);
     if (rawMax <= 0) return null;
 
-    // 若有标准分转换，仪表盘刻度最大值也用标准分，保证指针位置正确
     let finalMax = rawMax;
-    const rawScore = safeTotalScore;
-    let displayScore = rawScore;
+    let displayScore = safeTotalScore;
     if (standardScore !== null && scale.scoreRule.toStandard) {
       displayScore = Math.round(standardScore * 10) / 10;
-      try {
-        // eslint-disable-next-line no-new-func
-        const fn = new Function(`return ${scale.scoreRule.toStandard}`)();
-        if (typeof fn === 'function') {
-          const maxStandard = fn(rawMax);
-          if (
-            typeof maxStandard === 'number' &&
-            !Number.isNaN(maxStandard) &&
-            maxStandard > 0
-          ) {
-            finalMax = maxStandard;
+      if (typeof scale.scoreRule.maxScore === 'number' && scale.scoreRule.maxScore > 0) {
+        finalMax = scale.scoreRule.maxScore;
+      } else {
+        try {
+          // eslint-disable-next-line no-new-func
+          const fn = new Function(`return ${scale.scoreRule.toStandard}`)();
+          if (typeof fn === 'function') {
+            const maxStandard = fn(rawMax);
+            if (
+              typeof maxStandard === 'number' &&
+              !Number.isNaN(maxStandard) &&
+              maxStandard > 0
+            ) {
+              finalMax = maxStandard;
+            }
           }
+        } catch {
+          // ignore
         }
-      } catch {
-        // ignore
       }
     }
     const score = displayScore;
@@ -1080,7 +1082,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
         scale.key === 'sas';
       const scoreLabel = isSdsLike ? '标准分' : '标准分';
       parts.push(
-        `本次测评总分为 ${safeTotalScore} 分，换算${scoreLabel}为 ${Number.isInteger(standardScore) ? standardScore : standardScore.toFixed(1)} 分。`,
+        `本次测评${scoreLabel}为 ${Number.isInteger(standardScore) ? standardScore : standardScore.toFixed(1)} 分。`,
       );
     } else {
       parts.push(`本次测评总分为 ${safeTotalScore} 分。`);
