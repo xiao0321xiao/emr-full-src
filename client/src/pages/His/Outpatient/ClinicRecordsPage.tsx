@@ -365,6 +365,9 @@ export default function ClinicRecordsPage() {
   const [mergeSubmitting, setMergeSubmitting] = useState(false);
   const [duplicateGroups, setDuplicateGroups] = useState<DuplicateClinicRecordGroup[]>([]);
   const [mergeSelectedKeepIds, setMergeSelectedKeepIds] = useState<Record<string, string>>({});
+  // 重复病历 ID 集合（用于列表行上显示「重复」标记）
+  const [duplicateRecordIds, setDuplicateRecordIds] = useState<Set<string>>(new Set());
+  const [duplicateGroupsLoaded, setDuplicateGroupsLoaded] = useState(false);
 
 
   const getCertAdmitStatus = (certId: string): 'admitted' | 'pending' => {
@@ -583,7 +586,8 @@ export default function ClinicRecordsPage() {
   useEffect(() => {
     if (authLoading || !isAuthenticated) return;
     fetchRecords();
-  }, [fetchRecords, authLoading, isAuthenticated]);
+    loadDuplicateGroups();
+  }, [fetchRecords, loadDuplicateGroups, authLoading, isAuthenticated]);
 
   // 页面可见时刷新列表：从其他页面（如接诊台）新建病历后切回来能立即看到
   useEffect(() => {
@@ -1034,18 +1038,39 @@ export default function ClinicRecordsPage() {
     }
   };
 
+  // 加载重复病历分组（同时更新列表行标记）
+  const loadDuplicateGroups = useCallback(async () => {
+    try {
+      const result = await getDuplicateClinicRecords();
+      setDuplicateGroups(result.groups || []);
+      const ids = new Set<string>();
+      for (const g of result.groups || []) {
+        for (const r of g.records) {
+          ids.add(r.id);
+        }
+      }
+      setDuplicateRecordIds(ids);
+      setDuplicateGroupsLoaded(true);
+      return result.groups || [];
+    } catch (error: unknown) {
+      logger.error('加载重复病历分组失败', error);
+      setDuplicateGroupsLoaded(true);
+      return [];
+    }
+  }, []);
+
   // 打开合并重复弹窗并加载数据
   const handleOpenMergeDialog = async () => {
     setMergeDialogOpen(true);
     setMergeLoading(true);
-    setDuplicateGroups([]);
     setMergeSelectedKeepIds({});
     try {
-      const result = await getDuplicateClinicRecords();
-      setDuplicateGroups(result.groups || []);
+      const groups = duplicateGroupsLoaded && duplicateGroups.length > 0
+        ? duplicateGroups
+        : await loadDuplicateGroups();
       // 默认选中每组第一条（最新的，因为后端按创建时间倒序）
       const initialSelections: Record<string, string> = {};
-      for (const g of result.groups || []) {
+      for (const g of groups) {
         if (g.records.length > 0) {
           initialSelections[g.groupKey] = g.records[0].id;
         }
@@ -1105,11 +1130,14 @@ export default function ClinicRecordsPage() {
       setMergeDialogOpen(false);
       setSelectedIds(new Set());
       fetchRecords();
+      loadDuplicateGroups();
     } else if (successCount > 0) {
       toast.success(`部分合并成功：${successCount} 组成功，${failCount} 组失败`);
       // 刷新列表和重复分组
       fetchRecords();
-      handleOpenMergeDialog();
+      loadDuplicateGroups().then(() => {
+        if (mergeDialogOpen) handleOpenMergeDialog();
+      });
     } else {
       toast.error('合并失败，请稍后重试');
     }
@@ -2310,15 +2338,25 @@ export default function ClinicRecordsPage() {
                       <td className="px-4 py-3 text-slate-600">
                         {formatDate(record.visitDate)}
                       </td>
-                      <td className="px-4 py-3 text-slate-600 max-w-[180px] truncate">
-                         {getDiagnosisDisplay(record)}
-                         {assessmentResultsMap[record.id]?.length > 0 && (
-                           <div className="mt-1">
+      <td className="px-4 py-3 text-slate-600 max-w-[180px]">
+                         <div className="truncate">{getDiagnosisDisplay(record)}</div>
+                         <div className="flex flex-wrap gap-1 mt-1">
+                           {duplicateRecordIds.has(record.id) && (
+                             <Badge
+                               variant="outline"
+                               className="text-amber-600 border-amber-300 bg-amber-50 text-xs cursor-pointer hover:bg-amber-100"
+                               onClick={(e) => { e.stopPropagation(); handleOpenMergeDialog(); }}
+                             >
+                               <GitMerge className="w-3 h-3 mr-1" />
+                               重复
+                             </Badge>
+                           )}
+                           {assessmentResultsMap[record.id]?.length > 0 && (
                              <Badge variant="outline" className="text-emerald-600 border-emerald-300 bg-emerald-50 text-xs">
                                测评已完成 ({assessmentResultsMap[record.id].length})
                              </Badge>
-                           </div>
-                         )}
+                           )}
+                         </div>
                        </td>
                          <td className="px-4 py-3 text-slate-600">
                            {(() => {
