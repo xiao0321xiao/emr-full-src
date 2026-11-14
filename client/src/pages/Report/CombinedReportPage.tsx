@@ -1,10 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { getAssessment, adminGetAssessment } from '@client/src/api';
-import { scales } from '@client/src/data/scales';
 import type { GetAssessmentResponse } from '@shared/api.interface';
-import type { ScaleConfig } from '@client/src/data/scales';
-import ReportContent from '@client/src/components/ReportContent';
 import { exportA4PagedImages } from '@client/src/utils/export-a4-image';
 import { exportNodeToDocx } from '@client/src/utils/export-html-to-docx';
 import { Printer, Image, FileText, ArrowLeft, Loader2, AlertTriangle } from 'lucide-react';
@@ -12,6 +9,77 @@ import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
 import { generateReportNo } from '@client/src/utils/reportExport';
 import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
+import { getDoctorSignature } from '@client/src/utils/doctor-signature';
+
+const PAGE_PADDING_MM = 20;
+const PAGE_WIDTH_PX = 794;
+
+function formatDateStr(iso: string): string {
+  if (!iso) return '-';
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return iso;
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}年${m}月${day}日`;
+}
+
+function formatDateTimeStr(iso: string): string {
+  if (!iso) return '-';
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return iso;
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  return `${y}-${m}-${day} ${hh}:${mm}`;
+}
+
+function getLevelColor(level: string): string {
+  const lv = level || '';
+  if (lv.includes('重度') || lv.includes('严重') || lv.includes('极重')) return '#c53030';
+  if (lv.includes('中度')) return '#dd6b20';
+  if (lv.includes('轻度') || lv.includes('轻微') || lv.includes('可疑')) return '#d69e2e';
+  if (lv.includes('正常') || lv.includes('无') || lv.includes('阴性')) return '#38a169';
+  return '#2b6cb0';
+}
+
+function buildSummary(records: GetAssessmentResponse[]): string {
+  if (records.length === 0) return '';
+  const total = records.length;
+  const abnormal = records.filter((r) => {
+    const lv = r.resultLevel || '';
+    return lv.includes('轻度') || lv.includes('中度') || lv.includes('重度') || lv.includes('严重') || lv.includes('可疑') || lv.includes('阳性');
+  });
+  const normalCount = total - abnormal.length;
+  if (normalCount === total) {
+    return `本次共完成 ${total} 项心理测评，各量表结果均在正常范围内，未发现明显心理异常。建议保持健康的生活方式，定期进行心理自查。`;
+  }
+  const severe = abnormal.filter((r) => {
+    const lv = r.resultLevel || '';
+    return lv.includes('重度') || lv.includes('严重') || lv.includes('极重');
+  });
+  const moderate = abnormal.filter((r) => {
+    const lv = r.resultLevel || '';
+    return lv.includes('中度');
+  });
+  const mild = abnormal.filter((r) => {
+    const lv = r.resultLevel || '';
+    return lv.includes('轻度') || lv.includes('轻微') || lv.includes('可疑') || lv.includes('阳性');
+  });
+  const scaleNames = abnormal.slice(0, 3).map((r) => r.scaleName).join('、');
+  const more = abnormal.length > 3 ? `等 ${abnormal.length} 个量表` : '';
+  let detail = '';
+  if (severe.length > 0) {
+    detail = `其中 ${severe.map((r) => r.scaleName).join('、')} 提示重度水平，建议尽快寻求专业心理干预或精神科就诊。`;
+  } else if (moderate.length > 0) {
+    detail = `其中 ${moderate.map((r) => r.scaleName).join('、')} 提示中度水平，建议结合心理咨询进行系统干预。`;
+  } else if (mild.length > 0) {
+    detail = `以轻度症状为主，建议关注情绪变化，必要时寻求心理咨询支持。`;
+  }
+  return `本次共完成 ${total} 项心理测评，${scaleNames}${more}结果显示存在不同程度的心理症状。${detail}以上结果仅供临床参考，具体诊断请结合临床访谈。`;
+}
 
 const CombinedReportPage: React.FC = () => {
   const [searchParams] = useSearchParams();
@@ -64,19 +132,14 @@ const CombinedReportPage: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [idsParam]);
-
-  const scaleList = useMemo(() => {
-    return records
-      .map((record: GetAssessmentResponse) => {
-        const scale = scales[record.scaleKey];
-        return scale ? { record, scale } : null;
-      })
-      .filter((item): item is { record: GetAssessmentResponse; scale: ScaleConfig } => !!item);
-  }, [records]);
+  }, [idsParam, from]);
 
   const firstRecord = records[0] || null;
-  const reportNo = useMemo(() => generateReportNo(), [firstRecord]);
+  const reportNo = useMemo(() => generateReportNo(), [firstRecord?.id]);
+  const summary = useMemo(() => buildSummary(records), [records]);
+
+  const doctorName = profile?.name || '乐可';
+  const signatureUrl = getDoctorSignature(doctorName);
 
   const handleGoBack = () => {
     if (from === 'admin') {
@@ -99,7 +162,7 @@ const CombinedReportPage: React.FC = () => {
     setExporting('image');
     try {
       await exportA4PagedImages(reportRef.current, {
-        fileName: `${firstRecord?.userName || '患者'}-综合测评报告`,
+        fileName: `${firstRecord?.userName || '患者'}-心理测评综合报告`,
       });
     } catch (err: unknown) {
       logger.error('导出图片失败', err);
@@ -136,7 +199,7 @@ const CombinedReportPage: React.FC = () => {
         restores.push(() => parent.replaceChild(cv, img));
       }
       await exportNodeToDocx(reportRef.current, {
-        fileName: `${firstRecord?.userName || '患者'}-综合测评报告`,
+        fileName: `${firstRecord?.userName || '患者'}-心理测评综合报告`,
       });
     } catch (err: unknown) {
       logger.error('导出Word失败', err);
@@ -174,6 +237,7 @@ const CombinedReportPage: React.FC = () => {
   }
 
   const patientName = firstRecord.isAnonymous ? '匿名' : firstRecord.userName || '-';
+  const reportDateStr = formatDateStr(new Date().toISOString());
 
   return (
     <div className="min-h-screen bg-gray-50 pb-20">
@@ -220,117 +284,199 @@ const CombinedReportPage: React.FC = () => {
 
       {/* 报告内容 */}
       <div className="max-w-[960px] mx-auto pt-6 px-4">
-        <div ref={reportRef}>
-          {/* 综合报告头部 */}
+        <div
+          ref={reportRef}
+          style={{
+            background: '#fff',
+            borderRadius: '8px',
+            padding: `${PAGE_PADDING_MM}mm`,
+            boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
+            position: 'relative',
+            color: '#1a202c',
+            fontSize: '14px',
+            lineHeight: 1.8,
+          }}
+        >
+          {/* 编号 */}
+          <div style={{ textAlign: 'right', fontSize: '13px', color: '#718096', marginBottom: '8px' }}>
+            编号：{reportNo}
+          </div>
+
+          {/* 标题 */}
           <div
             style={{
-              background: '#fff',
-              borderRadius: '8px',
-              padding: '40px 60px 20px 60px',
-              boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
-              position: 'relative',
+              fontSize: '26px',
+              fontWeight: 'bold',
+              textAlign: 'center',
+              color: '#1a202c',
+              letterSpacing: '4px',
+              marginBottom: '20px',
             }}
           >
-            <div style={{ textAlign: 'right', fontSize: '13px', color: '#666', marginBottom: '8px' }}>
-              编号：{reportNo}
-            </div>
-            <div
-              style={{
-                fontSize: '26px',
-                fontWeight: 'bold',
-                textAlign: 'center',
-                color: '#1a202c',
-                letterSpacing: '4px',
-                marginBottom: '8px',
-              }}
-            >
-              心理测评综合报告单
-            </div>
+            心理测评综合报告
+          </div>
+
+          {/* 患者信息 */}
+          <div
+            style={{
+              fontSize: '14px',
+              color: '#2d3748',
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: '8px 32px',
+              borderBottom: '1px solid #e2e8f0',
+              paddingBottom: '16px',
+              marginBottom: '24px',
+            }}
+          >
+            <span>姓名：{patientName}</span>
+            <span>性别：{firstRecord.gender || '-'}</span>
+            <span>年龄：{firstRecord.age ? `${firstRecord.age} 岁` : '-'}</span>
+            <span>就诊号：{clinicRecordId || firstRecord.clinicRecordId || '-'}</span>
+          </div>
+
+          {/* 测评结果汇总表 */}
+          <div style={{ marginBottom: '28px' }}>
             <div
               style={{
                 fontSize: '16px',
-                textAlign: 'center',
-                color: '#4a5568',
-                marginBottom: '16px',
+                fontWeight: 'bold',
+                color: '#1a202c',
+                marginBottom: '12px',
               }}
             >
-              共 {scaleList.length} 个量表
+              一、测评结果汇总
+            </div>
+            <table
+              style={{
+                width: '100%',
+                borderCollapse: 'collapse',
+                fontSize: '13px',
+                lineHeight: 1.6,
+              }}
+            >
+              <thead>
+                <tr style={{ background: '#f7fafc' }}>
+                  <th style={thStyle}>序号</th>
+                  <th style={{ ...thStyle, textAlign: 'left' }}>量表名称</th>
+                  <th style={thStyle}>总分（标准分）</th>
+                  <th style={thStyle}>严重程度</th>
+                  <th style={{ ...thStyle, textAlign: 'left' }}>结果解读摘要</th>
+                  <th style={thStyle}>测评时间</th>
+                </tr>
+              </thead>
+              <tbody>
+                {records.map((record, idx) => {
+                  const levelColor = getLevelColor(record.resultLevel || '');
+                  return (
+                    <tr key={record.id}>
+                      <td style={tdStyleCenter}>{idx + 1}</td>
+                      <td style={tdStyleLeft}>{record.scaleName}</td>
+                      <td style={tdStyleCenter}>{record.totalScore}</td>
+                      <td style={{ ...tdStyleCenter, color: levelColor, fontWeight: 600 }}>
+                        {record.resultLevel || '-'}
+                      </td>
+                      <td style={{ ...tdStyleLeft, color: '#4a5568' }}>
+                        {record.resultDiagnosis || '-'}
+                      </td>
+                      <td style={{ ...tdStyleCenter, fontSize: '12px', color: '#718096' }}>
+                        {formatDateTimeStr(record.createdAt)}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          {/* 综合结论 */}
+          <div style={{ marginBottom: '40px' }}>
+            <div
+              style={{
+                fontSize: '16px',
+                fontWeight: 'bold',
+                color: '#1a202c',
+                marginBottom: '12px',
+              }}
+            >
+              二、综合结论
             </div>
             <div
               style={{
                 fontSize: '14px',
-                color: '#333',
-                display: 'flex',
-                flexWrap: 'wrap',
-                gap: '12px 24px',
-                borderBottom: '1px solid #e2e8f0',
-                paddingBottom: '16px',
+                color: '#2d3748',
+                lineHeight: 2,
+                textIndent: '2em',
+                padding: '12px 16px',
+                background: '#f7fafc',
+                borderRadius: '6px',
+                borderLeft: '3px solid #2b6cb0',
               }}
             >
-              <span>姓名：{patientName}</span>
-              <span>性别：{firstRecord.gender || '-'}</span>
-              <span>年龄：{firstRecord.age || '-'}</span>
-              <span>文化程度：{firstRecord.education || '-'}</span>
-              <span>婚姻状况：{firstRecord.maritalStatus || '-'}</span>
+              {summary}
             </div>
           </div>
 
-          {/* 各量表分节 */}
-          {scaleList.map((item: { record: GetAssessmentResponse; scale: ScaleConfig }, index: number) => {
-            const isLast = index === scaleList.length - 1;
-            return (
-              <div
-                key={item.record.id}
-                style={{
-                  background: '#fff',
-                  borderRadius: '8px',
-                  padding: '0 60px 20px 60px',
-                  boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
-                  marginTop: '-1px',
-                }}
-              >
-                {/* 量表分隔标题 */}
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '12px',
-                    padding: '20px 0 12px 0',
-                    pageBreakAfter: 'avoid',
-                    breakAfter: 'avoid',
-                  }}
-                >
-                  <div
+          {/* 签名区 */}
+          <div
+            style={{
+              marginTop: '28px',
+              paddingTop: '20px',
+              borderTop: '1px solid #e2e8f0',
+              display: 'flex',
+              justifyContent: 'center',
+            }}
+          >
+            <div
+              style={{
+                width: '480px',
+                padding: '12px 16px',
+                border: '1px solid #e2e8f0',
+                borderRadius: '4px',
+                background: '#fafafa',
+                fontSize: '14px',
+                color: '#2d3748',
+                display: 'flex',
+                alignItems: 'flex-start',
+              }}
+            >
+              {/* 标签列：两个标签各占一行，宽 96px */}
+              <div style={{ width: '96px', flexShrink: 0, display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <div style={{ height: '40px', lineHeight: '40px' }}>主试人：</div>
+                <div style={{ lineHeight: '20px' }}>报告日期：</div>
+              </div>
+              {/* 值列：签名图 + 日期文字，宽度由日期文字决定 */}
+              <div style={{ position: 'relative', display: 'inline-block', minWidth: 0 }}>
+                {/* 签名图：绝对定位在日期文字上方，居中于值列宽度（即日期文字宽度） */}
+                {signatureUrl && (
+                  <img
+                    src={signatureUrl}
+                    alt="签名"
                     style={{
-                      width: '4px',
-                      height: '20px',
-                      background: '#2b6cb0',
-                      borderRadius: '2px',
+                      position: 'absolute',
+                      bottom: '100%',
+                      left: '50%',
+                      transform: 'translateX(-50%)',
+                      maxHeight: '40px',
+                      maxWidth: 'none',
+                      height: '40px',
+                      objectFit: 'contain',
+                      pointerEvents: 'none',
+                      display: 'block',
+                      marginBottom: '2px',
+                    }}
+                    onError={(e) => {
+                      (e.target as HTMLImageElement).style.display = 'none';
                     }}
                   />
-                  <div
-                    style={{
-                      fontSize: '18px',
-                      fontWeight: 'bold',
-                      color: '#1a202c',
-                    }}
-                  >
-                    {index + 1}. {item.scale.name}（{item.scale.key}）
-                  </div>
+                )}
+                {/* 日期文字：决定值列宽度 */}
+                <div style={{ whiteSpace: 'nowrap', lineHeight: '20px', paddingTop: '24px' }}>
+                  {reportDateStr}
                 </div>
-                <ReportContent
-                  scaleKey={item.record.scaleKey}
-                  scale={item.scale}
-                  record={item.record}
-                  showReliability={true}
-                  hideHeader={true}
-                  hideFooter={!isLast}
-                  containerId={`report-content-${index}`}
-                  signDoctorName={profile?.name || '乐可'}
-                />
               </div>
-            );
-          })}
+            </div>
+          </div>
         </div>
       </div>
 
@@ -350,6 +496,31 @@ const CombinedReportPage: React.FC = () => {
       `}</style>
     </div>
   );
+};
+
+const thStyle: React.CSSProperties = {
+  padding: '8px 10px',
+  border: '1px solid #cbd5e0',
+  fontWeight: 600,
+  fontSize: '13px',
+  color: '#2d3748',
+  background: '#edf2f7',
+  textAlign: 'center',
+  whiteSpace: 'nowrap',
+};
+
+const tdStyleCenter: React.CSSProperties = {
+  padding: '8px 10px',
+  border: '1px solid #e2e8f0',
+  textAlign: 'center',
+  verticalAlign: 'middle',
+};
+
+const tdStyleLeft: React.CSSProperties = {
+  padding: '8px 10px',
+  border: '1px solid #e2e8f0',
+  textAlign: 'left',
+  verticalAlign: 'middle',
 };
 
 export default CombinedReportPage;

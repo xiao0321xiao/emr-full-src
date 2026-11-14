@@ -7984,6 +7984,7 @@ export class HisService implements OnModuleInit {
       needIcu: row.needIcu ?? undefined,
       bloodPreparation: row.bloodPreparation ?? undefined,
       bloodAmount: row.bloodAmount ?? undefined,
+      bloodLoss: row.bloodLoss ?? undefined,
       skinTest: row.skinTest ?? undefined,
       isDaySurgery: row.isDaySurgery ?? undefined,
       patientCondition: row.patientCondition ?? undefined,
@@ -7993,6 +7994,7 @@ export class HisService implements OnModuleInit {
       indication: row.indication ?? undefined,
       surgeonName: row.surgeonName ?? undefined,
       assistantName: row.assistantName ?? undefined,
+      secondAssistantName: row.secondAssistantName ?? undefined,
       anesthesiologistName: row.anesthesiologistName ?? undefined,
       scrubNurse: row.scrubNurse ?? undefined,
       circulatingNurse: row.circulatingNurse ?? undefined,
@@ -8060,6 +8062,7 @@ export class HisService implements OnModuleInit {
       needIcu: dto.needIcu,
       bloodPreparation: dto.bloodPreparation,
       bloodAmount: dto.bloodAmount,
+      bloodLoss: dto.bloodLoss,
       skinTest: dto.skinTest,
       isDaySurgery: dto.isDaySurgery,
       patientCondition: dto.patientCondition,
@@ -8069,6 +8072,7 @@ export class HisService implements OnModuleInit {
       indication: dto.indication,
       surgeonName: dto.surgeonName,
       assistantName: dto.assistantName,
+      secondAssistantName: dto.secondAssistantName,
       status,
       remark: dto.remark,
       implants: dto.implants,
@@ -8082,9 +8086,11 @@ export class HisService implements OnModuleInit {
       applicantSignerName: dto.applicantSignerName,
       applicantSignImageKey: dto.applicantSignImageKey,
       applicantSignedAt: dto.applicantSignedAt ? new Date(dto.applicantSignedAt) : undefined,
+      deptApprovalOpinion: dto.deptApprovalOpinion,
       deptApproverSignerName: dto.deptApproverSignerName,
       deptApproverSignImageKey: dto.deptApproverSignImageKey,
       deptApproverSignedAt: dto.deptApproverSignedAt ? new Date(dto.deptApproverSignedAt) : undefined,
+      anesthesiaOpinion: dto.anesthesiaOpinion,
       anesthesiaApproverSignerName: dto.anesthesiaApproverSignerName,
       anesthesiaApproverSignImageKey: dto.anesthesiaApproverSignImageKey,
       anesthesiaApproverSignedAt: dto.anesthesiaApproverSignedAt ? new Date(dto.anesthesiaApproverSignedAt) : undefined,
@@ -8190,6 +8196,7 @@ export class HisService implements OnModuleInit {
     if (dto.needIcu !== undefined) patch.needIcu = dto.needIcu;
     if (dto.bloodPreparation !== undefined) patch.bloodPreparation = dto.bloodPreparation;
     if (dto.bloodAmount !== undefined) patch.bloodAmount = dto.bloodAmount;
+    if (dto.bloodLoss !== undefined) patch.bloodLoss = dto.bloodLoss;
     if (dto.skinTest !== undefined) patch.skinTest = dto.skinTest;
     if (dto.isDaySurgery !== undefined) patch.isDaySurgery = dto.isDaySurgery;
     if (dto.patientCondition !== undefined) patch.patientCondition = dto.patientCondition;
@@ -8199,11 +8206,14 @@ export class HisService implements OnModuleInit {
     if (dto.indication !== undefined) patch.indication = dto.indication;
     if (dto.surgeonName !== undefined) patch.surgeonName = dto.surgeonName;
     if (dto.assistantName !== undefined) patch.assistantName = dto.assistantName;
+    if (dto.secondAssistantName !== undefined) patch.secondAssistantName = dto.secondAssistantName;
     if (dto.anesthesiologistName !== undefined) patch.anesthesiologistName = dto.anesthesiologistName;
     if (dto.scheduledDate !== undefined) patch.scheduledDate = dto.scheduledDate;
     if (dto.scheduledTime !== undefined) patch.scheduledTime = dto.scheduledTime;
     if (dto.operatingRoom !== undefined) patch.operatingRoom = dto.operatingRoom;
     if (dto.remark !== undefined) patch.remark = dto.remark;
+    if (dto.deptApprovalOpinion !== undefined) patch.deptApprovalOpinion = dto.deptApprovalOpinion;
+    if (dto.anesthesiaOpinion !== undefined) patch.anesthesiaOpinion = dto.anesthesiaOpinion;
     if (dto.scrubNurse !== undefined) patch.scrubNurse = dto.scrubNurse;
     if (dto.circulatingNurse !== undefined) patch.circulatingNurse = dto.circulatingNurse;
     if (dto.implants !== undefined) patch.implants = dto.implants;

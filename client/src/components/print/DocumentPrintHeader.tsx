@@ -16,7 +16,7 @@ export interface DocumentPrintHeaderProps {
 const DEFAULT_NAME = '奶龙国第一人民医院';
 const DEFAULT_EN = "NAILONGGUO FIRST PEOPLE'S HOSPITAL";
 
-const HEADER_WIDTH_PX = 510.16;
+const HEADER_WIDTH_PX = 642.844;
 const DIVIDER_WIDTH_PX = 642.844;
 const EMBLEM_SIZE_PX = 64;
 const EMBLEM_GAP_PX = 12;
