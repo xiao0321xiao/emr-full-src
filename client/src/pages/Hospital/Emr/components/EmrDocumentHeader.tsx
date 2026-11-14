@@ -158,11 +158,13 @@ interface EmrA4ContainerProps {
 export function EmrA4Container({ children, className = '' }: EmrA4ContainerProps) {
   return (
     <div
-      className={`mx-auto bg-white border border-slate-300 rounded-lg shadow-sm print:border-0 print:shadow-none ${className}`}
+      className={`mx-auto bg-white border border-slate-300 rounded-lg shadow-sm print:border-0 print:shadow-none print:h-auto print:max-h-none print:overflow-visible ${className}`}
       style={{
         width: '210mm',
         maxWidth: '100%',
-        minHeight: '297mm',
+        height: '297mm',
+        maxHeight: 'calc(100vh - 120px)',
+        overflow: 'auto',
         padding: '20mm 18mm',
         boxSizing: 'border-box',
       }}

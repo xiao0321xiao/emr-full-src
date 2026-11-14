@@ -128,15 +128,25 @@ export function PrintDocumentHeader({
         const cnWidth0 = cnEl.offsetWidth;
         const enWidth0 = enEl.offsetWidth;
 
-        // 中文名按目标宽度缩放字号
         const cnScale = cnWidth0 > 0 ? nameBlockTarget / cnWidth0 : 1;
         const newCnFontSize = Math.max(14, Math.min(60, cnFontSize * cnScale));
         const roundedCnFontSize = Math.round(newCnFontSize * 10) / 10;
 
-        // 英文名同样按目标宽度缩放字号（纯字号控制，不用 letter-spacing 拉宽）
         const enScale = enWidth0 > 0 ? nameBlockTarget / enWidth0 : 1;
         const newEnFontSize = Math.max(9, Math.min(40, enFontSize * enScale));
         const roundedEnFontSize = Math.round(newEnFontSize * 10) / 10;
+
+        if (Math.abs(roundedCnFontSize - scaledCnFontSize) < 0.5 && Math.abs(roundedEnFontSize - scaledEnFontSize) < 0.5) {
+          cnEl.style.letterSpacing = originalCnLs || '';
+          enEl.style.letterSpacing = originalEnLs || '';
+          cnEl.style.fontSize = originalCnFs || '';
+          enEl.style.fontSize = originalEnFs || '';
+          cnEl.style.display = originalCnDisplay || '';
+          enEl.style.display = originalEnDisplay || '';
+          cnEl.style.width = originalCnWidth || '';
+          enEl.style.width = originalEnWidth || '';
+          return;
+        }
 
         setScaledCnFontSize(roundedCnFontSize);
         setScaledEnFontSize(roundedEnFontSize);
