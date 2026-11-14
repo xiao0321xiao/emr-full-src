@@ -9,11 +9,11 @@ export function openPrintWindow(html: string, title: string): void {
 
   const printStyle = `
     <style>
-      @page { size: A4; margin: 0; }
+      @page { size: A4; margin: 20mm; }
       @media print {
         body { margin: 0 !important; padding: 0 !important; background: #fff !important; }
         .print-toolbar, .print-toolbar * { display: none !important; }
-        .print-content { padding: 15mm 18mm; box-sizing: border-box; }
+        .print-content { padding: 0 !important; margin: 0 !important; }
       }
       body { margin: 0; padding: 0; background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
       * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -30,7 +30,8 @@ export function openPrintWindow(html: string, title: string): void {
         font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       }
       .print-content {
-        padding: 20mm;
+        padding: 0;
+        margin: 0;
         box-sizing: border-box;
         min-height: calc(100vh - 49px);
       }

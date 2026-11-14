@@ -755,10 +755,7 @@ export function buildPrintHtml(
       ${DOCUMENT_HEADER_CSS}
       @page {
          size: A4 portrait;
-         margin: 0;
-       }
-       @page :first {
-         margin: 0;
+         margin: 20mm;
        }
      * {
        box-sizing: border-box;
@@ -1038,6 +1035,7 @@ export function buildPrintHtml(
            padding: 0;
            width: 100%;
            margin: 0;
+           background: transparent;
          }
        }
        .signatures-wrap {
