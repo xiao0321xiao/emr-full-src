@@ -268,7 +268,7 @@ export default function SurgeryRequestPage() {
       anesthesiaApprover: {
         signerName: '乐漂',
         signImageKey: '乐漂',
-        signedAt: '',
+        signedAt: new Date().toISOString(),
       },
     });
     setCreateOpen(true);
@@ -2478,12 +2478,14 @@ export default function SurgeryRequestPage() {
                     role="doctor"
                     value={signatures.deptApprover}
                     onChange={(v) => setSignatures((s) => ({ ...s, deptApprover: v }))}
+                    defaultDate={new Date().toISOString()}
                   />
                   <SignatureEditor
                     label="麻醉科审批签名"
                     role="anesthesia"
                     value={signatures.anesthesiaApprover}
                     onChange={(v) => setSignatures((s) => ({ ...s, anesthesiaApprover: v }))}
+                    defaultDate={new Date().toISOString()}
                   />
                 </div>
               </div>
@@ -3180,12 +3182,14 @@ export default function SurgeryRequestPage() {
                     role="doctor"
                     value={signatures.deptApprover}
                     onChange={(v) => setSignatures((s) => ({ ...s, deptApprover: v }))}
+                    defaultDate={new Date().toISOString()}
                   />
                   <SignatureEditor
                     label="麻醉科审批签名"
                     role="anesthesia"
                     value={signatures.anesthesiaApprover}
                     onChange={(v) => setSignatures((s) => ({ ...s, anesthesiaApprover: v }))}
+                    defaultDate={new Date().toISOString()}
                   />
                 </div>
               </div>
