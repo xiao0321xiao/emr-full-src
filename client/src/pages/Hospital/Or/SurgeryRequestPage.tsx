@@ -1395,6 +1395,14 @@ export default function SurgeryRequestPage() {
       }
     });
 
+    const emblem = clone.querySelector('.doc-hospital-emblem') as HTMLElement | null;
+    if (emblem) {
+      emblem.style.width = '68px';
+      emblem.style.height = '68px';
+      emblem.style.objectFit = 'contain';
+      emblem.style.verticalAlign = 'middle';
+    }
+
     const css = `
       @page { size: A4; margin: 20mm; }
       body {
@@ -1511,8 +1519,22 @@ export default function SurgeryRequestPage() {
 
       const { exportA4PagedImages } = await import('@client/src/utils/export-a4-image');
       try {
-        await exportA4PagedImages(printEl, { fileName: `手术申请单_${selectedRecord.patientName}` });
-        toast.success('导出图片成功');
+        const emblem = printEl.querySelector('.doc-hospital-emblem') as HTMLElement | null;
+        const prevCssText = emblem?.style.cssText || '';
+        if (emblem) {
+          emblem.style.width = '68px';
+          emblem.style.height = '68px';
+          emblem.style.objectFit = 'contain';
+          emblem.style.verticalAlign = 'middle';
+        }
+        try {
+          await exportA4PagedImages(printEl, { fileName: `手术申请单_${selectedRecord.patientName}` });
+          toast.success('导出图片成功');
+        } finally {
+          if (emblem) {
+            emblem.style.cssText = prevCssText;
+          }
+        }
       } catch (innerErr) {
         logger.error('手术申请单导出图片失败', innerErr);
       }
