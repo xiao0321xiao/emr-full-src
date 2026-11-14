@@ -438,12 +438,27 @@ export default function SurgeryRequestPage() {
         surgeryType: primary.surgeryType || form.surgeryType,
         surgeryItems: surgeryRows
           .filter((r) => r.surgeryName || r.surgeryCode)
-          .map((r) => ({
-            name: r.surgeryName || (r.surgeryCode ? `手术编码 ${r.surgeryCode}` : ''),
-            code: r.surgeryCode,
-            level: r.surgeryLevel,
-            type: r.surgeryType,
-          })),
+          .map((r) => {
+            const row = r;
+            let itemName = row.surgeryName || '';
+            const isPlaceholder = !itemName || itemName.startsWith('手术编码 ');
+            if (isPlaceholder && row.surgeryCode) {
+              try {
+                const results = searchSurgeries(row.surgeryCode, { limit: 10, system: 'all' });
+                const byCode = results.find((e) => e.code === row.surgeryCode);
+                if (byCode) itemName = byCode.name;
+              } catch (_e) {
+                // ignore
+              }
+            }
+            if (!itemName) itemName = row.surgeryCode ? `手术编码 ${row.surgeryCode}` : '';
+            return {
+              name: itemName,
+              code: row.surgeryCode,
+              level: row.surgeryLevel,
+              type: row.surgeryType,
+            };
+          }),
         surgerySite: Array.isArray(form.surgerySite) ? form.surgerySite.join('、') : form.surgerySite,
         surgeryPosition: form.surgeryPosition,
         incisionType: form.incisionType,
@@ -1019,18 +1034,33 @@ export default function SurgeryRequestPage() {
     if (record.surgeryItems && record.surgeryItems.length > 0) {
       const rows: SurgeryRow[] = record.surgeryItems.map((item, idx) => {
         const itemName = item.name || (item.code ? `手术编码 ${item.code}` : '');
+        const isPlaceholder = !item.name || item.name.startsWith('手术编码 ');
+        let resolvedName = item.name || '';
         let surgId = '';
         try {
-          const results = searchSurgeries(itemName, { limit: 3, system: 'all' });
-          const exact = results.find((e) => e.name === itemName);
-          surgId = exact ? exact.key : results[0]?.key || '';
+          const keyword = (isPlaceholder && item.code) ? item.code : itemName;
+          const results = searchSurgeries(keyword, { limit: 10, system: 'all' });
+          if (isPlaceholder && item.code) {
+            const byCode = results.find((e) => e.code === item.code);
+            if (byCode) {
+              resolvedName = byCode.name;
+              surgId = byCode.key;
+            } else {
+              resolvedName = item.name || `手术编码 ${item.code}`;
+            }
+          } else {
+            const exact = results.find((e) => e.name === itemName);
+            surgId = exact ? exact.key : results[0]?.key || '';
+          }
         } catch (_e) {
-          surgId = '';
+          if (isPlaceholder && item.code && !resolvedName) {
+            resolvedName = `手术编码 ${item.code}`;
+          }
         }
         return {
           id: `edit_surg_${idx}_${Date.now()}`,
           surgeryId: surgId,
-          surgeryName: itemName,
+          surgeryName: resolvedName || itemName,
           surgeryCode: item.code || '',
           surgeryLevel: (item.level as HisSurgeryLevel) || (idx === 0 ? (record.surgeryLevel || 'level_2') : 'level_2'),
           surgeryType: (item.type as HisSurgeryType) || (idx === 0 ? (record.surgeryType || 'elective') : 'elective'),
@@ -1147,12 +1177,27 @@ export default function SurgeryRequestPage() {
         surgeryType: primary?.surgeryType || form.surgeryType,
         surgeryItems: surgeryRows
           .filter((r) => r.surgeryName || r.surgeryCode)
-          .map((r) => ({
-            name: r.surgeryName || (r.surgeryCode ? `手术编码 ${r.surgeryCode}` : ''),
-            code: r.surgeryCode,
-            level: r.surgeryLevel,
-            type: r.surgeryType,
-          })),
+          .map((r) => {
+            const row = r;
+            let itemName = row.surgeryName || '';
+            const isPlaceholder = !itemName || itemName.startsWith('手术编码 ');
+            if (isPlaceholder && row.surgeryCode) {
+              try {
+                const results = searchSurgeries(row.surgeryCode, { limit: 10, system: 'all' });
+                const byCode = results.find((e) => e.code === row.surgeryCode);
+                if (byCode) itemName = byCode.name;
+              } catch (_e) {
+                // ignore
+              }
+            }
+            if (!itemName) itemName = row.surgeryCode ? `手术编码 ${row.surgeryCode}` : '';
+            return {
+              name: itemName,
+              code: row.surgeryCode,
+              level: row.surgeryLevel,
+              type: row.surgeryType,
+            };
+          }),
         anesthesiaType: form.anesthesiaType,
         diagnosis: diagnosisStr,
         indication: form.indication,
@@ -2081,10 +2126,10 @@ export default function SurgeryRequestPage() {
                           placeholder="搜索手术名称/编码"
                           enableModal={false}
                         />
-                        {row.surgeryName && (
+                        {(row.surgeryName || row.surgeryCode) && (
                           <div className="mt-1 text-xs text-slate-600 font-mono">
-                            {row.surgeryName}
-                            {row.surgeryCode && <span className="text-slate-500">（ICD-9: {row.surgeryCode}）</span>}
+                            {row.surgeryName || `手术编码 ${row.surgeryCode}`}
+                            {row.surgeryCode && <span className="text-slate-500">（{row.surgeryCode}）</span>}
                           </div>
                         )}
                       </div>
@@ -2779,10 +2824,10 @@ export default function SurgeryRequestPage() {
                           placeholder="搜索手术名称/编码"
                           enableModal={false}
                         />
-                        {row.surgeryName && (
+                        {(row.surgeryName || row.surgeryCode) && (
                           <div className="mt-1 text-xs text-slate-600 font-mono">
-                            {row.surgeryName}
-                            {row.surgeryCode && <span className="text-slate-500">（ICD-9: {row.surgeryCode}）</span>}
+                            {row.surgeryName || `手术编码 ${row.surgeryCode}`}
+                            {row.surgeryCode && <span className="text-slate-500">（{row.surgeryCode}）</span>}
                           </div>
                         )}
                       </div>
