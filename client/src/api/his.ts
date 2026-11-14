@@ -763,7 +763,7 @@ export async function deleteHospitalCertificate(id: string): Promise<void> {
 // ========== 全局患者搜索 ==========
 
 export async function searchPatients(params: {
-  keyword: string;
+  keyword?: string;
   patientType?: string;
   page?: number;
   pageSize?: number;
