@@ -81,7 +81,7 @@ export function SearchMultiSelect<T extends object>({
   const openedOnceRef = useRef(false);
 
   const effectiveSearchKeys = searchKeys ?? [labelKey];
-  const effectiveConfirmMode = multiple ? (confirmMode ?? true) : false;
+  const effectiveConfirmMode = multiple ? (confirmMode ?? false) : false;
   const isRemote = Boolean(onSearch);
 
   // ----- value helpers -----
@@ -539,9 +539,13 @@ export function SearchMultiSelect<T extends object>({
       {open && portalContainer && createPortal(
         <div
           ref={panelRef}
-          className="bg-white border border-slate-200 rounded-lg shadow-[0_4px_20px_rgba(0_0_0_0.12)] flex flex-col overflow-hidden"
+          data-dropdown-panel
+          className="bg-white border border-slate-200 rounded-lg shadow-[0_4px_20px_rgba(0_0_0_0.12)] flex flex-col overflow-hidden pointer-events-auto"
           style={{ position: 'fixed', zIndex: 9999 }}
           onMouseDown={(e) => e.stopPropagation()}
+          onPointerDown={(e) => e.stopPropagation()}
+          onTouchStart={(e) => e.stopPropagation()}
+          onFocusIn={(e) => e.stopPropagation()}
         >
           {/* Search input */}
           <div className="flex items-center px-3 py-2 border-b border-slate-100 flex-shrink-0">
@@ -557,7 +561,12 @@ export function SearchMultiSelect<T extends object>({
             {search && (
               <button
                 type="button"
-                onClick={() => setSearch('')}
+                onMouseDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setSearch('');
+                  searchInputRef.current?.focus();
+                }}
                 className="ml-1 p-1 text-slate-400 hover:text-slate-600"
                 aria-label="清空搜索"
               >
@@ -654,8 +663,8 @@ export function SearchMultiSelect<T extends object>({
             )}
           </div>
 
-          {/* Footer: confirm + clear (multi + confirmMode) */}
-          {multiple && effectiveConfirmMode && (
+          {/* Footer: confirm + clear (multi select) */}
+          {multiple && (
             <div className="flex items-center justify-between px-3 py-2 border-t border-slate-100 bg-slate-50 flex-shrink-0 pointer-events-auto">
               <Button
                 type="button"
@@ -670,15 +679,14 @@ export function SearchMultiSelect<T extends object>({
                 <span className="text-xs text-slate-500">
                   已选{' '}
                   <span className="font-semibold text-blue-600">
-                    {tempValues.length}
+                    {valueArr.length}
                   </span>{' '}
                   项
                 </span>
                 <Button
                   type="button"
                   size="sm"
-                  onClick={handleConfirm}
-                  disabled={tempValues.length === 0}
+                  onClick={() => setOpen(false)}
                   className="h-7 text-xs"
                 >
                   确定
