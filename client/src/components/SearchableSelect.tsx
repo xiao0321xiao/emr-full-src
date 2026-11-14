@@ -1,6 +1,7 @@
-import { useState, useRef, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { Search, ChevronDown, X, Plus, Check, Loader2 } from 'lucide-react';
+import { DismissableLayer } from '@radix-ui/react-dismissable-layer';
 import { Input } from '@client/src/components/ui/input';
 import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
@@ -166,78 +167,35 @@ export function SearchableSelect<T extends object>({
     });
   };
 
-  const [portalContainer, setPortalContainer] = useState<HTMLElement | null>(null);
-
-  useEffect(() => {
-    let target: HTMLElement | null = null;
-    const el = containerRef.current;
-    if (el) {
-      target = el.closest('[data-slot="dialog-content"], [role="dialog"]') as HTMLElement | null;
-    }
-    if (!target) target = document.body;
-    setPortalContainer(target);
-  }, []);
-
   const handleClose = useCallback(() => {
     if (!open) return;
     setOpen(false);
     setSearch('');
   }, [open]);
 
-  useEffect(() => {
-    if (!open) return;
-    const handleDocClick = (e: MouseEvent) => {
-      const target = e.target as Node;
-      const insideTrigger = containerRef.current?.contains(target);
-      const insidePanel = panelRef.current?.contains(target);
-      if (!insideTrigger && !insidePanel) {
-        handleClose();
-      }
-    };
-    document.addEventListener('mousedown', handleDocClick);
-    return () => document.removeEventListener('mousedown', handleDocClick);
-  }, [open, handleClose]);
-
   const positionPanel = useCallback(() => {
     if (!containerRef.current || !panelRef.current) return;
     const rect = containerRef.current.getBoundingClientRect();
     const panel = panelRef.current;
-    const isInDialog = portalContainer && portalContainer !== document.body;
-
-    if (isInDialog) {
-      panel.style.position = 'absolute';
-      const containerRect = portalContainer!.getBoundingClientRect();
-      panel.style.left = `${rect.left - containerRect.left}px`;
-      panel.style.width = `${rect.width}px`;
-      const panelHeight = panel.offsetHeight || 300;
-      const spaceBelow = containerRect.bottom - rect.bottom - 8;
-      const spaceAbove = rect.top - containerRect.top - 8;
-      if (spaceBelow < panelHeight && spaceAbove > spaceBelow) {
-        panel.style.top = `${rect.top - containerRect.top - panelHeight - 4}px`;
-      } else {
-        panel.style.top = `${rect.bottom - containerRect.top + 4}px`;
-      }
+    panel.style.position = 'fixed';
+    panel.style.width = `${rect.width}px`;
+    let left = rect.left;
+    if (align === 'center') {
+      left = rect.left + rect.width / 2 - panel.offsetWidth / 2;
+    } else if (align === 'end') {
+      left = rect.right - panel.offsetWidth;
+    }
+    panel.style.left = `${left}px`;
+    const panelHeight = panel.offsetHeight || 300;
+    const spaceBelow = window.innerHeight - rect.bottom - 8;
+    const spaceAbove = rect.top - 8;
+    if (spaceBelow < panelHeight && spaceAbove > spaceBelow) {
+      panel.style.top = `${rect.top - panelHeight - 4}px`;
     } else {
-      panel.style.position = 'fixed';
-      panel.style.width = `${rect.width}px`;
-      let left = rect.left;
-      if (align === 'center') {
-        left = rect.left + rect.width / 2 - panel.offsetWidth / 2;
-      } else if (align === 'end') {
-        left = rect.right - panel.offsetWidth;
-      }
-      panel.style.left = `${left}px`;
-      const panelHeight = panel.offsetHeight || 300;
-      const spaceBelow = window.innerHeight - rect.bottom - 8;
-      const spaceAbove = rect.top - 8;
-      if (spaceBelow < panelHeight && spaceAbove > spaceBelow) {
-        panel.style.top = `${rect.top - panelHeight - 4}px`;
-      } else {
-        panel.style.top = `${rect.bottom + 4}px`;
-      }
+      panel.style.top = `${rect.bottom + 4}px`;
     }
     panel.style.zIndex = '999999';
-  }, [align, portalContainer]);
+  }, [align]);
 
   useEffect(() => {
     if (!open) return;
@@ -520,12 +478,15 @@ export function SearchableSelect<T extends object>({
         <ChevronDown className="w-4 h-4 ml-2 flex-shrink-0 opacity-50" />
       </Button>
 
-      {open && portalContainer && createPortal(
-        <div
-          ref={panelRef}
-          data-dropdown-panel
-          className="bg-white shadow-lg border border-slate-200 rounded-md flex flex-col overflow-hidden pointer-events-auto"
-          style={{ position: 'fixed', zIndex: 9999 }}
+      {open && typeof document !== 'undefined' && createPortal(
+        <DismissableLayer
+          onDismiss={handleClose}
+        >
+          <div
+            ref={panelRef}
+            data-dropdown-panel
+            className="bg-white shadow-lg border border-slate-200 rounded-md flex flex-col overflow-hidden pointer-events-auto"
+            style={{ position: 'fixed', zIndex: 999999 }}
 
         >
           <div className="flex items-center border-b border-slate-200 pb-2 mb-2 mx-2 mt-2 flex-shrink-0">
@@ -682,8 +643,9 @@ export function SearchableSelect<T extends object>({
               </div>
             </div>
           )}
-        </div>,
-        portalContainer
+        </div>
+        </DismissableLayer>,
+        document.body
       )}
     </div>
   );

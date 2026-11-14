@@ -360,13 +360,13 @@ const ClinicListPage = () => {
           const name = item.diseaseName || item.displayName || item.diseaseKey || '';
           return `${name}${item.suspected ? '？' : ''}`;
         }).join('；')
-      : '未填写';
+      : '';
 
     const diagnosesText = record.diagnoses?.length
       ? normalizeDiagnosisList(record.diagnoses).map((item, i) => {
           return `${i + 1}. ${item.name}${item.isSuspected ? '？' : ''}`;
         }).join('<br/>')
-      : '未填写';
+      : '';
 
     const prescriptionText = record.prescriptions?.length
       ? record.prescriptions.map((p, i) => {

@@ -1087,6 +1087,7 @@ export default function BillingPage() {
                 onChange={(p) => setPatient(p.name)}
                 placeholder="选择或输入患者姓名"
                 allowCreate
+                allowDelete
               />
             </div>
             <div className="md:col-span-2 flex items-center justify-end gap-6">

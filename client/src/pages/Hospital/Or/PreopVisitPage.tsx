@@ -1222,6 +1222,7 @@ export default function PreopVisitPage() {
             onChange={handleSelectPatient}
             placeholder="搜索患者姓名/住院号..."
             allowCreate
+            allowDelete
           />
         </div>
         <div className="space-y-1">

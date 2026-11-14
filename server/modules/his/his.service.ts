@@ -6239,12 +6239,20 @@ export class HisService implements OnModuleInit {
 
   // 删除患者
   async deletePatient(id: string): Promise<void> {
-    const result = await this.db
-      .delete(hisPatients)
-      .where(eq(hisPatients.id, id))
-      .returning({ id: hisPatients.id });
-    if (result.length === 0) {
-      throw new NotFoundException('患者不存在');
+    try {
+      const result = await this.db
+        .delete(hisPatients)
+        .where(eq(hisPatients.id, id))
+        .returning({ id: hisPatients.id });
+      if (result.length === 0) {
+        throw new NotFoundException('患者不存在');
+      }
+    } catch (error: unknown) {
+      const code = this.extractPostgresErrorCode(error);
+      if (code === '23503') {
+        throw new ConflictException('该患者有病历/文书关联，禁止在此删除');
+      }
+      throw error;
     }
   }
 

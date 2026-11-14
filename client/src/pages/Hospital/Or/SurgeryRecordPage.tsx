@@ -41,6 +41,8 @@ import { Label } from '@client/src/components/ui/label';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { Checkbox } from '@client/src/components/ui/checkbox';
 import { sendSurgeryRecordEmail, listPatientEmails } from '@client/src/api/email';
+import { listSurgeryRequests } from '@client/src/api/his';
+import type { HisSurgeryRequest } from '@shared/api.interface';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
 import { AnesthesiologistSelect } from '@client/src/components/selectors/AnesthesiologistSelect';
@@ -256,25 +258,38 @@ export default function SurgeryRecordPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // 读取已批准手术申请
+  // 读取已批准手术申请（从后端API）
   useEffect(() => {
     if (!showAddDialog) return;
-    try {
-      const raw = window.localStorage.getItem('or_surgery_requests');
-      if (raw) {
-        const all = JSON.parse(raw) as (SurgeryRequestSource & { surgery?: string; patientName?: string })[];
-        const migrated: SurgeryRequestSource[] = all.map((r) => ({
-          ...r,
-          patient: r.patient || r.patientName || '',
-          surgeries: r.surgeries ?? (typeof r.surgery === 'string' && r.surgery ? [r.surgery] : []),
+    let cancelled = false;
+    const loadApproved = async () => {
+      try {
+        const res = await listSurgeryRequests({ status: 'approved', page: 1, pageSize: 50 });
+        if (cancelled) return;
+        const mapped: SurgeryRequestSource[] = (res.items || []).map((r: HisSurgeryRequest) => ({
+          id: r.id,
+          patient: r.patientName,
+          gender: r.patientGender || '男',
+          age: r.patientAge ? Number(r.patientAge) || 0 : 0,
+          dept: r.surgeryDepartment || r.department || '',
+          depts: r.surgeryDepartment ? [r.surgeryDepartment] : (r.department ? [r.department] : []),
+          bedNo: r.bedNo || '',
+          patientNo: r.medicalRecordNo || '',
+          surgeries: r.surgeryName ? [r.surgeryName] : [],
+          level: r.surgeryLevel || '',
+          diagnosis: r.diagnosis ? [{ key: r.diagnosis, code: '', name: r.diagnosis }] : [],
+          anesthesiaType: r.anesthesiaType || '',
+          doctor: r.surgeonName || '',
+          status: r.status || '',
         }));
-        setApprovedRequests(migrated);
-      } else {
+        setApprovedRequests(mapped);
+      } catch (err) {
+        logger.warn('加载已批准手术申请失败', err);
         setApprovedRequests([]);
       }
-    } catch {
-      setApprovedRequests([]);
-    }
+    };
+    loadApproved();
+    return () => { cancelled = true; };
   }, [showAddDialog]);
 
   const handleSelectRequestPatient = (item: SurgeryRequestSource) => {

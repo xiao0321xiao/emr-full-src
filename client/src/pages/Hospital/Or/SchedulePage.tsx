@@ -490,6 +490,7 @@ export default function SchedulePage() {
                   onChange={(p) => setFormData({ ...formData, patientName: p.name })}
                   placeholder="搜索或输入患者姓名"
                   allowCreate
+                  allowDelete
                 />
               </div>
               <div className="space-y-1">

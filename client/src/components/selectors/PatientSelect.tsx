@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { formatAge } from '@shared/utils/age';
-import { User } from 'lucide-react';
+import { User, Trash2 } from 'lucide-react';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
 import { Badge } from '@client/src/components/ui/badge';
 import { Button } from '@client/src/components/ui/button';
@@ -9,6 +9,7 @@ import * as api from '@client/src/api/his';
 import type { HisInpatient, PatientSearchItem } from '@shared/api.interface';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { cn } from '@client/src/lib/utils';
+import { toast } from 'sonner';
 import {
   getRecentPatients,
   searchGlobalPatients,
@@ -23,6 +24,8 @@ interface PatientSelectBaseProps {
   items?: Patient[];
   onSearch?: (keyword: string) => void;
   patientType?: 'inpatient' | 'outpatient' | 'all';
+  allowDelete?: boolean;
+  onDeleted?: (patientId: string) => void;
 }
 
 interface PatientSelectSingleProps extends PatientSelectBaseProps {
@@ -87,6 +90,8 @@ export function PatientSelect(props: PatientSelectProps) {
     items,
     onSearch,
     patientType = 'all',
+    allowDelete = false,
+    onDeleted,
   } = props;
 
   const multiple = props.multiple ?? false;
@@ -208,6 +213,26 @@ export function PatientSelect(props: PatientSelectProps) {
     if (onSearch) onSearch(kw);
   };
 
+  const handleDelete = async (e: React.MouseEvent, item: Patient) => {
+    e.stopPropagation();
+    if (!window.confirm(`确认删除该患者「${item.name}」？不可恢复`)) {
+      return;
+    }
+    try {
+      await api.deletePatient(item.id);
+      toast.success('删除成功');
+      setSearchResults((prev) => prev.filter((p) => p.id !== item.id));
+      if (onDeleted) onDeleted(item.id);
+      if (useStaticItems && items) {
+        const staticItems = items.filter((p) => p.id !== item.id);
+      }
+    } catch (err: unknown) {
+      const msg = (err as any)?.response?.data?.error?.message || '删除失败';
+      toast.error(msg);
+      logger.error('删除患者失败', err);
+    }
+  };
+
   const handleChange = (v: Patient | Patient[]) => {
     if (multiple) {
       (props as PatientSelectMultiProps).onChange(v as Patient[]);
@@ -252,7 +277,7 @@ export function PatientSelect(props: PatientSelectProps) {
         const noLabel = isIp ? '住院号' : '门诊号';
         const noTextClass = isIp ? 'text-blue-700' : 'text-emerald-700';
         return (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 w-full">
           <div className={cn(
             'w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0',
             isIp ? 'bg-blue-100' : 'bg-emerald-100',
@@ -281,6 +306,17 @@ export function PatientSelect(props: PatientSelectProps) {
               {isIp && item.bedNo ? <span>{item.bedNo}床</span> : ''}
             </div>
           </div>
+          {allowDelete && (
+            <Button
+              size="icon"
+              variant="ghost"
+              className="w-7 h-7 text-slate-400 hover:text-red-500 hover:bg-red-50 shrink-0"
+              onClick={(e) => handleDelete(e, item)}
+              aria-label={`删除患者${item.name}`}
+            >
+              <Trash2 className="w-4 h-4" />
+            </Button>
+          )}
         </div>
         );
       }}
