@@ -80,9 +80,10 @@ export function DocumentPrintHeader({
           placeholder="empty"
           style={{
             height: `${emblemHeight}px`,
-            width: 'auto',
+            width: `${emblemHeight}px`,
             flexShrink: 0,
             objectFit: 'contain',
+            display: 'block',
           }}
         />
         <div ref={namesRef} className="doc-hospital-names">

@@ -50,7 +50,17 @@
 - 前台签名 URL 优先级：本地内置签名（SIGNATURE_MAP）优先于 doctorList.signatureData（外部 CDN），避免外部图加载失败导致签名不可见
 - 纸张居中查看：iframe 模式下纸张容器 padding 须为 0（iframe 内部 print-page 已有 20mm padding），否则双重 padding 导致 iframe 向右溢出、视觉上整体偏右
 
+## 后端接口
+
+### DTO 缺少字段声明导致 whitelist 过滤（字段存不上）
+
+- 现象：前端传了字段但后端读不到、存不上，接口返回 200/201 但字段值为 null/空
+- 根因：NestJS ValidationPipe 全局开启 whitelist，DTO class 中未用 @IsXxx 装饰器声明的字段会被静默删除
+- 修复：在对应的 Create/Update DTO class 中为该字段加上正确的装饰器（@IsString @IsOptional @MaxLength 等）
+- 典型字段：手术申请的 secondAssistantName/bloodLoss/deptApprovalOpinion/anesthesiaOpinion/scheduledDate/surgeryItems 等曾因此丢失
+
 ## HIS 系统
 
 - 登录：自建工号密码体系，admin / 123456（管理员）；E2E 验收 HIS 模块时使用此账号
+- 认证：his_token 存在 localStorage，请求头带 x-his-token
 - 认证：his_token 存在 localStorage，请求头带 x-his-token
