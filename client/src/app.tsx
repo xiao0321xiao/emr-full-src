@@ -18,6 +18,7 @@ import Layout from './components/Layout';
 import HomePage from './pages/Home/HomePage';
 import AssessmentPage from './pages/Assessment/AssessmentPage';
 import ReportPage from './pages/Report/ReportPage';
+import CombinedReportPage from './pages/Report/CombinedReportPage';
 import AdminLoginPage from './pages/Admin/AdminLoginPage';
 import AdminRecordsPage from './pages/Admin/AdminRecordsPage';
 import AdminReportPage from './pages/Admin/AdminReportPage';
@@ -565,6 +566,7 @@ const RoutesComponent = () => {
         <Route path="assessment-home" element={<HomePage />} />
         <Route path="assessment/:scaleKey" element={<AssessmentPage />} />
         <Route path="report/:recordId" element={<ReportPage />} />
+        <Route path="report/combined" element={<CombinedReportPage />} />
       </Route>
       <Route path="user/login" element={<UserLoginPage />} />
       <Route path="user/forgot-password" element={<ForgotPasswordPage />} />

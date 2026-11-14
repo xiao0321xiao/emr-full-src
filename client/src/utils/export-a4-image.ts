@@ -154,7 +154,8 @@ const INLINE_PROPS: string[] = [
   // 文字
   'fontFamily', 'fontSize', 'fontWeight', 'fontStyle',
   'color', 'textAlign', 'textDecoration', 'lineHeight',
-  'letterSpacing', 'whiteSpace', 'wordBreak',
+  'letterSpacing', 'whiteSpace', 'wordBreak', 'textIndent',
+  'orphans', 'widows', 'wordWrap', 'overflowWrap',
   // 布局 / flex
   'display', 'flexDirection', 'flexWrap',
   'justifyContent', 'alignItems', 'alignSelf',
@@ -509,6 +510,191 @@ const paginateByContinuousCrop = (
 };
 
 /* ============================================================
+ * DOM 块级分页：按内容块边界切分，每页独立 A4 纸 + 重复表头
+ *
+ * 原理：
+ * 1. 识别 .print-paper 内的「表头块」和「内容块」
+ * 2. 测量各内容块高度
+ * 3. 按 A4 内容高度（页高 - 上下 padding - 表头高）将内容块分组，禁止在块内切
+ * 4. 每组克隆出一个独立的 A4 纸容器，包含 20mm padding + 表头 + 本组内容块
+ * ========================================================== */
+
+interface PagedPaperResult {
+  pages: HTMLElement[];
+  cleanup: () => void;
+}
+
+function buildPagedPapersByBlocks(paperEl: HTMLElement): PagedPaperResult {
+  const PAGE_W = PAGE_WIDTH_PX;
+  const PAGE_H = PAGE_HEIGHT_PX;
+  const PAD = PADDING_PX;
+  const CONTENT_H = PAGE_H - PAD * 2;
+
+  const createdPages: HTMLElement[] = [];
+
+  const cleanup = (): void => {
+    for (const p of createdPages) {
+      if (p.parentNode) p.parentNode.removeChild(p);
+    }
+  };
+
+  // 1. 找出表头块（doc-print-header）和患者信息行（patient-row）
+  //    患者信息行总是跟在表头后，视为「页眉附属区」，每页都有
+  const headerEl = paperEl.querySelector('.doc-print-header') as HTMLElement | null;
+  const patientRows = Array.from(paperEl.querySelectorAll('.patient-row')) as HTMLElement[];
+
+  // 2. 识别「内容块」：每个 .section、.signatures-row 等顶级内容节点
+  //    跳过表头和 patient-row（已作为页眉）
+  const contentBlocks: HTMLElement[] = [];
+  const children = Array.from(paperEl.children) as HTMLElement[];
+  for (const child of children) {
+    if (child.classList?.contains('doc-print-header')) continue;
+    if (child.classList?.contains('patient-row')) continue;
+    if (child.tagName === 'SCRIPT' || child.tagName === 'STYLE') continue;
+    contentBlocks.push(child);
+  }
+
+  // 3. 临时把 paper 放到测量容器里（无 padding），测量各块高度
+  const measureStage = document.createElement('div');
+  measureStage.style.cssText = [
+    'position:absolute',
+    'left:-9999px',
+    'top:0',
+    'width:' + PAGE_W + 'px',
+    'background:#fff',
+    'pointer-events:none',
+    'z-index:1',
+    'overflow:visible',
+  ].join(';');
+
+  // 克隆一份用于测量（避免修改原 paper）
+  const measurePaper = paperEl.cloneNode(true) as HTMLElement;
+  // 去掉 padding，纯内容测量
+  measurePaper.style.padding = '0';
+  measurePaper.style.boxSizing = 'border-box';
+  measurePaper.style.width = PAGE_W + 'px';
+  measurePaper.style.margin = '0';
+  measurePaper.style.overflow = 'visible';
+  measurePaper.style.position = 'relative';
+
+  measureStage.appendChild(measurePaper);
+  document.body.appendChild(measureStage);
+
+  try {
+    // 测量表头高度（含附属 patient-row）
+    let headerHeight = 0;
+    const mHeaderEl = measurePaper.querySelector('.doc-print-header') as HTMLElement | null;
+    if (mHeaderEl) headerHeight += mHeaderEl.offsetHeight;
+    const mPatientRows = Array.from(measurePaper.querySelectorAll('.patient-row')) as HTMLElement[];
+    for (const row of mPatientRows) headerHeight += row.offsetHeight;
+
+    // 测量各内容块高度
+    const mContentBlocks: HTMLElement[] = [];
+    const mChildren = Array.from(measurePaper.children) as HTMLElement[];
+    for (const child of mChildren) {
+      if (child.classList?.contains('doc-print-header')) continue;
+      if (child.classList?.contains('patient-row')) continue;
+      if (child.tagName === 'SCRIPT' || child.tagName === 'STYLE') continue;
+      mContentBlocks.push(child);
+    }
+
+    const blockHeights: number[] = mContentBlocks.map((el: HTMLElement) => {
+      const h = el.offsetHeight;
+      return h > 0 ? h : 1;
+    });
+
+    // 4. 按内容高度分页
+    //    每页可用内容高 = CONTENT_H - headerHeight
+    const availableH = CONTENT_H - headerHeight;
+    if (availableH < 50) {
+      // 极端情况：表头占满一页，退化为单页
+      const page = createOnePage(headerEl, patientRows, contentBlocks, 0, contentBlocks.length);
+      return { pages: [page], cleanup };
+    }
+
+    interface PageGroup { start: number; end: number; }
+    const groups: PageGroup[] = [];
+    let curStart = 0;
+    let curHeight = 0;
+
+    for (let i = 0; i < blockHeights.length; i += 1) {
+      const bh = blockHeights[i];
+      if (curHeight + bh > availableH) {
+        // 当前块放不下，开新页
+        if (curHeight > 0) {
+          groups.push({ start: curStart, end: i });
+          curStart = i;
+          curHeight = bh;
+        } else {
+          // 单个块就超出一页，也单独成页（允许溢出，总比截断好）
+          groups.push({ start: i, end: i + 1 });
+          curStart = i + 1;
+          curHeight = 0;
+        }
+      } else {
+        curHeight += bh;
+      }
+    }
+    if (curHeight > 0 || curStart < blockHeights.length) {
+      groups.push({ start: curStart, end: blockHeights.length });
+    }
+
+    if (groups.length === 0) {
+      groups.push({ start: 0, end: contentBlocks.length });
+    }
+
+    // 5. 为每组创建一个完整的 A4 页
+    for (const g of groups) {
+      const page = createOnePage(headerEl, patientRows, contentBlocks, g.start, g.end);
+      createdPages.push(page);
+    }
+
+    return { pages: createdPages, cleanup };
+  } finally {
+    // 清理测量用的 DOM
+    if (measureStage.parentNode) measureStage.parentNode.removeChild(measureStage);
+  }
+
+  function createOnePage(
+    headerEl: HTMLElement | null,
+    patientRows: HTMLElement[],
+    allBlocks: HTMLElement[],
+    startIdx: number,
+    endIdx: number,
+  ): HTMLElement {
+    const page = document.createElement('div');
+    page.style.cssText = [
+      'position:absolute',
+      'left:-9999px',
+      'top:0',
+      'width:' + PAGE_W + 'px',
+      'height:' + PAGE_H + 'px',
+      'padding:' + PAD + 'px',
+      'box-sizing:border-box',
+      'background:#fff',
+      'z-index:1',
+      'overflow:visible',
+      'pointer-events:none',
+    ].join(';');
+    page.className = 'a4-export-page';
+
+    if (headerEl) {
+      page.appendChild(headerEl.cloneNode(true));
+    }
+    for (const row of patientRows) {
+      page.appendChild(row.cloneNode(true));
+    }
+
+    for (let i = startIdx; i < endIdx && i < allBlocks.length; i += 1) {
+      page.appendChild(allBlocks[i].cloneNode(true));
+    }
+
+    document.body.appendChild(page);
+    return page;
+  }
+}
+
+/* ============================================================
  * 重置页面滚动
  * ========================================================== */
 
@@ -577,8 +763,48 @@ export async function exportA4PagedImages(
     document.body.appendChild(loadingText);
 
     // 2. 克隆源节点 → stage
+    //    先收集源节点内所有 canvas 的 dataURL（cloneNode 不会复制绘制内容）
+    const sourceCanvases = Array.from(node.querySelectorAll('canvas')) as HTMLCanvasElement[];
+    const canvasDataUrls: string[] = [];
+    for (const cv of sourceCanvases) {
+      try {
+        canvasDataUrls.push(cv.toDataURL('image/png'));
+      } catch (e) {
+        canvasDataUrls.push('');
+        logger.warn('canvas toDataURL 失败', e);
+      }
+    }
+
     const clone = node.cloneNode(true) as HTMLElement;
     stage.appendChild(clone);
+
+    // 2.1 把克隆体里的 canvas 替换成 <img>（保留原宽高和背景色）
+    if (canvasDataUrls.length > 0) {
+      const clonedCanvases = Array.from(clone.querySelectorAll('canvas')) as HTMLCanvasElement[];
+      for (let i = 0; i < clonedCanvases.length && i < canvasDataUrls.length; i += 1) {
+        const cv = clonedCanvases[i];
+        const dataUrl = canvasDataUrls[i];
+        if (!dataUrl || !cv.parentNode) continue;
+        const rect = cv.getBoundingClientRect();
+        const w = cv.width || rect.width || cv.offsetWidth || 200;
+        const h = cv.height || rect.height || cv.offsetHeight || 200;
+        const img = document.createElement('img');
+        img.src = dataUrl;
+        img.width = Number(w);
+        img.height = Number(h);
+        img.style.width = `${cv.offsetWidth || w}px`;
+        img.style.height = `${cv.offsetHeight || h}px`;
+        img.style.display = cv.style.display || 'block';
+        img.style.background = cv.style.background || '#ffffff';
+        for (let a = 0; a < cv.attributes.length; a += 1) {
+          const attr = cv.attributes[a];
+          if (attr.name === 'width' || attr.name === 'height' || attr.name === 'src') continue;
+          if (attr.name === 'style') continue;
+          img.setAttribute(attr.name, attr.value);
+        }
+        cv.parentNode.replaceChild(img, cv);
+      }
+    }
 
     // 3. 重置 clone 的 box 样式（先清零再重设 A4 尺寸 + 20mm padding）
     resetCloneBox(clone);
@@ -947,23 +1173,53 @@ export async function exportHtmlAsA4Images(
       return;
     }
 
-    setProgress('正在裁切分页...');
+    // 10. DOM 块级分页：识别 .print-paper，按内容块边界分页，每页独立渲染
+    setProgress('正在计算分页...');
 
-    // 10. 分页
-    // 内容自带 A4 padding（HTML 内 .print-paper），直接按 A4 纸面尺寸切，不再做去padding重排
-    setProgress('正在裁切分页...');
-    const pageDataUrls = await paginateByContinuousCrop(
-      longDataUrl,
-      PAGE_WIDTH_PX,
-      PAGE_HEIGHT_PX,
-      PADDING_PX, // paddingTopPx
-      PADDING_PX, // paddingBottomPx
-      PADDING_PX, // paddingSidePx
-      PIXEL_RATIO,
-    );
+    const paperEl = contentWrap.querySelector('.print-paper') as HTMLElement | null;
+    let pageDataUrls: string[] = [];
+
+    if (paperEl) {
+      const { pages, cleanup: cleanupPages } = buildPagedPapersByBlocks(paperEl);
+      try {
+        const totalPages = pages.length;
+        for (let pageIdx = 0; pageIdx < totalPages; pageIdx += 1) {
+          setProgress(`正在导出第 ${pageIdx + 1} / ${totalPages} 页...`);
+          const pageEl = pages[pageIdx];
+          const pngOptions = {
+            backgroundColor: '#ffffff',
+            cacheBust: false,
+            pixelRatio: PIXEL_RATIO,
+            width: PAGE_WIDTH_PX,
+            height: PAGE_HEIGHT_PX,
+            style: { margin: '0', padding: `${PADDING_PX}px`, transform: 'none' },
+            imagePlaceholder: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
+            onImageErrorHandler: (event: Event) => {
+              logger.warn('导出图片时图片加载失败', event);
+            },
+          };
+          const pageDataUrl = await renderLongImage(pageEl, pngOptions);
+          pageDataUrls.push(pageDataUrl);
+        }
+      } finally {
+        cleanupPages();
+      }
+    } else {
+      // 无 .print-paper 结构，退化为长图裁切
+      setProgress('正在裁切分页...');
+      pageDataUrls = await paginateByContinuousCrop(
+        longDataUrl,
+        PAGE_WIDTH_PX,
+        PAGE_HEIGHT_PX,
+        PADDING_PX,
+        PADDING_PX,
+        PADDING_PX,
+        PIXEL_RATIO,
+      );
+    }
 
     if (pageDataUrls.length === 0) {
-      throw new Error('裁切后无页面');
+      throw new Error('分页后无页面');
     }
 
     // 11. 下载

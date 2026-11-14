@@ -228,13 +228,6 @@ textarea {
   @page {
     size: A4 portrait;
     margin: 20mm 15mm 18mm 15mm;
-    @top-center {
-      content: "心理测评助手 · 测评报告";
-      font-size: 10pt;
-      color: #666;
-      border-bottom: 1px solid #ccc;
-      padding-bottom: 4mm;
-    }
     @bottom-center {
       content: "第 " counter(page) " 页 / 共 " counter(pages) " 页";
       font-size: 9pt;
@@ -243,7 +236,6 @@ textarea {
   }
 
   @page :first {
-    @top-center { content: ""; }
     margin-top: 12mm;
   }
 
@@ -641,6 +633,7 @@ textarea {
   #print-content .print-footer-block {
     font-size: 9pt !important;
     color: #999 !important;
+    display: none !important;
   }
 
   @page {

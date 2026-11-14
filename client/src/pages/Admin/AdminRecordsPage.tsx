@@ -21,6 +21,7 @@ import {
   Megaphone,
   BarChart3,
   ListTodo,
+  Merge,
 } from 'lucide-react';
 
 const PAGE_SIZE = 20;
@@ -68,6 +69,7 @@ const AdminRecordsPage: React.FC = () => {
   const [recordsTotal, setRecordsTotal] = useState(0);
   const [recordsPage, setRecordsPage] = useState(1);
   const [recordsLoading, setRecordsLoading] = useState(false);
+  const [selectedRecordIds, setSelectedRecordIds] = useState<string[]>([]);
 
   // 通用状态
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
@@ -385,10 +387,63 @@ const AdminRecordsPage: React.FC = () => {
               </div>
             ) : (
               <>
+                {/* 批量操作栏 */}
+                <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100 bg-gray-50">
+                  <div className="flex items-center gap-3">
+                    <label className="flex items-center gap-2 text-[13px] text-gray-600 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={selectedRecordIds.length === records.length && records.length > 0}
+                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
+                          if (e.target.checked) {
+                            setSelectedRecordIds(records.map((r: AssessmentRecord) => r.id));
+                          } else {
+                            setSelectedRecordIds([]);
+                          }
+                        }}
+                        className="w-4 h-4 accent-blue-600"
+                      />
+                      全选（当前页 {records.length} 条）
+                    </label>
+                    <span className="text-[13px] text-gray-500">
+                      已选 {selectedRecordIds.length} 条
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => {
+                        if (selectedRecordIds.length < 2) {
+                          return;
+                        }
+                        navigate(`/report/combined?ids=${selectedRecordIds.join(',')}&from=admin`);
+                      }}
+                      disabled={selectedRecordIds.length < 2}
+                      className="flex items-center gap-1 px-3 py-1.5 text-[13px] bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                    >
+                      <Merge className="w-4 h-4" />
+                      合并综合报告
+                    </button>
+                  </div>
+                </div>
+
                 <div className="overflow-x-auto">
                   <table className="w-full text-[14px]">
                     <thead>
                       <tr style={{ backgroundColor: '#f7fafc', borderBottom: '1px solid #e2e8f0' }}>
+                        <th className="px-4 py-3 text-center font-medium text-gray-600 whitespace-nowrap w-10">
+                          <input
+                            type="checkbox"
+                            checked={selectedRecordIds.length === records.length && records.length > 0}
+                            onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
+                              if (e.target.checked) {
+                                setSelectedRecordIds(records.map((r: AssessmentRecord) => r.id));
+                              } else {
+                                setSelectedRecordIds([]);
+                              }
+                            }}
+                            className="w-4 h-4 accent-blue-600"
+                          />
+                        </th>
                         <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">姓名</th>
                          <th className="px-4 py-3 text-center font-medium text-gray-600 whitespace-nowrap">性别</th>
                          <th className="px-4 py-3 text-center font-medium text-gray-600 whitespace-nowrap">年龄</th>
@@ -407,6 +462,20 @@ const AdminRecordsPage: React.FC = () => {
                           key={record.id}
                           className="border-b border-gray-100 hover:bg-gray-50 transition-colors"
                         >
+                          <td className="px-4 py-3 text-center">
+                            <input
+                              type="checkbox"
+                              checked={selectedRecordIds.includes(record.id)}
+                              onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
+                                if (e.target.checked) {
+                                  setSelectedRecordIds([...selectedRecordIds, record.id]);
+                                } else {
+                                  setSelectedRecordIds(selectedRecordIds.filter((id: string) => id !== record.id));
+                                }
+                              }}
+                              className="w-4 h-4 accent-blue-600"
+                            />
+                          </td>
                           <td className="px-4 py-3 text-gray-700">
                             {record.isAnonymous ? '匿名' : record.userName}
                           </td>

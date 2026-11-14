@@ -316,7 +316,7 @@ export function OutpatientRecordA4({
             ))}
           </ol>
         ) : (
-          <span className="section-content text-slate-400">未填写</span>
+          null
         )}
       </div>
 
@@ -416,7 +416,7 @@ function renderPreliminaryImpression(content: OutpatientRecordA4Props['content']
   }
   const text = content.preliminaryDiagnosis || content.preliminaryImpression;
   if (text) return text;
-  return <span className="text-slate-400">未填写</span>;
+  return null;
 }
 
 function renderAuxExamLines(content: OutpatientRecordA4Props['content']): ReactNode {

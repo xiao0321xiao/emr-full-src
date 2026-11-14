@@ -243,7 +243,7 @@ export function buildPrintHtml(
     <div class="section">
       <div class="section-label">初步印象：</div>
       <div class="section-body">
-        ${preliminaryText || '<div class="empty-placeholder">未填写</div>'}
+        ${preliminaryText || ''}
       </div>
     </div>`;
 
@@ -255,7 +255,7 @@ export function buildPrintHtml(
         return `<div><span class="diag-num">${idx + 1}.</span><span class="diag-name">${item.name}${item.isSuspected ? '？' : ''}</span></div>`;
       })
       .join('')
-    : '<div class="empty-placeholder">未填写</div>';
+    : '';
   const diagnosesHtml = `
     <div class="section">
       <div class="section-label">诊  断：</div>
@@ -934,7 +934,7 @@ export function buildPrintHtml(
        .signatures-row {
           margin-top: 12px;
           margin-bottom: 4px;
-          padding-bottom: 28mm;
+          padding-bottom: 20mm;
           page-break-inside: avoid;
           break-inside: avoid;
           display: flex;
@@ -942,11 +942,16 @@ export function buildPrintHtml(
           width: 100%;
           position: relative;
           box-sizing: border-box;
+          overflow: visible;
         }
        .signatures-wrap {
          display: block;
          width: 100%;
          text-align: left;
+         page-break-inside: avoid;
+         break-inside: avoid;
+         position: relative;
+         overflow: visible;
        }
        .signatures-grid {
          display: grid;
@@ -1015,7 +1020,7 @@ export function buildPrintHtml(
        .record-stamp {
          position: absolute;
          right: 0;
-         bottom: -8mm;
+         bottom: 4mm;
          width: 90px;
          height: 90px;
          z-index: 0;
@@ -1032,10 +1037,20 @@ export function buildPrintHtml(
        }
        @media print {
          .print-paper {
-           padding: 0;
+           padding: 0 0 18mm 0;
            width: 100%;
            margin: 0;
            background: transparent;
+           box-sizing: border-box;
+         }
+         .signatures-row,
+         .signatures-wrap,
+         .signature-item,
+         .sig-image-box {
+           overflow: visible !important;
+         }
+         .signatures-wrap {
+           padding-bottom: 32mm;
          }
        }
        .signatures-wrap {

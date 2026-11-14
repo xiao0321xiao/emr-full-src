@@ -3,7 +3,7 @@ import ReactECharts from 'echarts-for-react';
 import type { EChartsOption } from 'echarts';
 import type { CallbackDataParams } from 'echarts/types/dist/shared';
 import type { GetAssessmentResponse } from '@shared/api.interface';
-import type { ScaleConfig, ScaleFactor } from '@client/src/data/scales';
+import type { ScaleConfig, ScaleFactor, ScoreLevel } from '@client/src/data/scales';
 import { calculateScore } from '@client/src/utils/scoring';
 import { generateReportNo } from '@client/src/utils/reportExport';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
@@ -25,6 +25,12 @@ export interface ReportContentProps {
   onSignChange?: (doctorName: string | null) => void;
   /** 签名日期，editable 有签名时显示 */
   signDate?: string;
+  /** 隐藏报告头部（标题+患者信息），用于综合报告多量表拼接 */
+  hideHeader?: boolean;
+  /** 隐藏页脚签名区，用于综合报告中间量表 */
+  hideFooter?: boolean;
+  /** 自定义容器 id（替代默认 report-content，避免多实例冲突） */
+  containerId?: string;
 }
 
 const getLevelColor = (level: string): string => {
@@ -184,6 +190,9 @@ const ReportContent: React.FC<ReportContentProps> = ({
   signDoctorName,
   onSignChange,
   signDate,
+  hideHeader = false,
+  hideFooter = false,
+  containerId,
 }) => {
   // ===== 安全兜底：旧记录可能缺字段 =====
   const safeTotalScore: number =
@@ -1037,6 +1046,111 @@ const ReportContent: React.FC<ReportContentProps> = ({
     };
   }, [safeTotalScore, safeResultLevel, scale, levelColor, standardScore]);
 
+  // 当前分级对应的完整 level 配置（从 scale.scoreRule.levels 反查）
+  const currentLevelInfo = useMemo<ScoreLevel | null>(() => {
+    const levels = scale.scoreRule.levels ?? [];
+    if (levels.length === 0) return null;
+    // 优先按 level 名称匹配
+    const byName = levels.find((l) => l.level === safeResultLevel);
+    if (byName) return byName;
+    // 回退：按总分落在哪个区间匹配
+    const byRange = levels.find(
+      (l) => safeTotalScore >= l.min && safeTotalScore <= l.max,
+    );
+    if (byRange) return byRange;
+    // 再回退：如果有标准分，按标准分匹配
+    if (standardScore !== null) {
+      const byStd = levels.find(
+        (l) => standardScore >= l.min && standardScore <= l.max,
+      );
+      if (byStd) return byStd;
+    }
+    return levels[0] ?? null;
+  }, [scale.scoreRule.levels, safeResultLevel, safeTotalScore, standardScore]);
+
+  // 结果解读段落文本生成
+  const resultInterpretation = useMemo<string>(() => {
+    const parts: string[] = [];
+
+    // 1. 分数说明
+    if (standardScore !== null && scale.scoreRule.toStandard) {
+      const isSdsLike =
+        scale.scoreRule.toStandard.includes('1.25') ||
+        scale.key === 'sds' ||
+        scale.key === 'sas';
+      const scoreLabel = isSdsLike ? '标准分' : '标准分';
+      parts.push(
+        `本次测评总分为 ${safeTotalScore} 分，换算${scoreLabel}为 ${Number.isInteger(standardScore) ? standardScore : standardScore.toFixed(1)} 分。`,
+      );
+    } else {
+      parts.push(`本次测评总分为 ${safeTotalScore} 分。`);
+    }
+
+    // 2. 严重程度分级
+    if (safeResultLevel && safeResultLevel !== '未评定') {
+      parts.push(`测评结果属于【${safeResultLevel}】水平。`);
+    }
+
+    // 3. 核心解读：优先用 diagnosis，其次根据 level 文案生成
+    const diagnosis = currentLevelInfo?.diagnosis?.trim();
+    if (diagnosis) {
+      parts.push(diagnosis);
+    } else {
+      const lv = safeResultLevel || '未评定';
+      if (lv.includes('阴性') || lv.includes('无') || lv.includes('正常') || lv.includes('良好')) {
+        parts.push('整体心理状态较为平稳，未发现明显的症状表现，社会功能基本完好。');
+      } else if (lv.includes('轻度') || lv.includes('可能') || lv.includes('中等')) {
+        parts.push('存在一定程度的症状表现，对日常生活和情绪状态有轻度影响，但尚未严重损害社会功能。');
+      } else if (lv.includes('中度')) {
+        parts.push('症状表现较为明显，已经对日常功能和情绪状态造成中等程度的影响，需要引起重视。');
+      } else if (lv.includes('重度') || lv.includes('严重') || lv.includes('极重') || lv.includes('阳性')) {
+        parts.push('症状表现突出且严重，已对日常生活、工作学习和社会功能造成明显损害。');
+      } else {
+        parts.push('建议结合临床访谈和进一步评估以明确当前心理状态。');
+      }
+    }
+
+    // 4. 因子/维度分布要点（挑出得分最高的 1-2 个因子）
+    if (
+      displayFactorEntries.length >= 2 &&
+      factorScores &&
+      Object.keys(factorScores).length > 0
+    ) {
+      const sortedFactors = displayFactorEntries
+        .map(([name, f]) => ({
+          name,
+          score: factorScores[name] ?? 0,
+          desc: f?.desc ?? '',
+        }))
+        .filter((f) => f.score > 0)
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 2);
+
+      if (sortedFactors.length >= 1) {
+        const topNames = sortedFactors.map((f) => `「${f.name}」`).join('和');
+        const desc = sortedFactors[0].desc;
+        if (desc) {
+          parts.push(
+            `从各维度来看，${topNames}维度得分相对突出，主要表现为${desc}。`,
+          );
+        } else {
+          parts.push(`从各维度来看，${topNames}维度得分相对较高，建议重点关注。`);
+        }
+      }
+    }
+
+    return parts.join('');
+  }, [
+    safeTotalScore,
+    standardScore,
+    safeResultLevel,
+    currentLevelInfo,
+    scale.scoreRule.toStandard,
+    scale.key,
+    displayFactorEntries,
+    factorScores,
+  ]);
+
   // 计算每题实际得分（考虑反向计分、1-based/0-based等）
   const computeItemScoresForChart = (): number[] => {
     if (safeAnswers.length === 0 || !scale.questions) return [];
@@ -1439,7 +1553,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
   };
 
   return (
-    <div id="report-content" style={reportStyles}>
+    <div id={containerId || 'report-content'} className="report-content" style={reportStyles}>
       {/* 打印样式 */}
       <style>{`
         @page {
@@ -1474,7 +1588,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
             display: none !important;
           }
           /* 报告直接父容器清理 padding */
-          #report-content {
+          .report-content {
             box-shadow: none !important;
             margin: 0 !important;
             padding: 0 !important;
@@ -1490,16 +1604,16 @@ const ReportContent: React.FC<ReportContentProps> = ({
             background: #fff !important;
           }
           /* 报告所有祖先容器重置 */
-          body:has(#report-content),
-           #report-content,
-           #report-content * {
+          body:has(.report-content),
+           .report-content,
+           .report-content * {
              box-sizing: border-box;
            }
            /* ============================================
               打印分页核心策略：先全量reset，再白名单保护
               ============================================ */
-           #report-content,
-           #report-content * {
+           .report-content,
+           .report-content * {
              page-break-before: auto !important;
              page-break-after: auto !important;
              page-break-inside: auto !important;
@@ -1513,81 +1627,81 @@ const ReportContent: React.FC<ReportContentProps> = ({
            .screen-only { display: none !important; }
            .print-only { display: inline-block !important; }
            /* 白名单：报告头部不跨页 */
-           #report-content .report-header {
+           .report-content .report-header {
              page-break-inside: avoid !important;
              break-inside: avoid !important;
            }
            /* 白名单：表格行不切 */
-           #report-content tr {
+           .report-content tr {
              page-break-inside: avoid !important;
              break-inside: avoid !important;
            }
            /* 白名单：表头跨页重复 */
-           #report-content thead {
+           .report-content thead {
              display: table-header-group !important;
            }
            /* 白名单：图表块不跨页 */
-           #report-content .chart-block {
+           .report-content .chart-block {
              page-break-inside: avoid !important;
              break-inside: avoid !important;
              display: block !important;
              text-align: center !important;
            }
-           #report-content canvas,
-           #report-content img,
-           #report-content svg {
+           .report-content canvas,
+           .report-content img,
+           .report-content svg {
              page-break-inside: avoid !important;
              break-inside: avoid !important;
              max-width: 100% !important;
            }
            /* 白名单：页脚签名区不跨页 */
-           #report-content .report-footer {
+           .report-content .report-footer {
              page-break-inside: avoid !important;
              break-inside: avoid !important;
            }
            /* section间距微调 */
-           #report-content .report-section {
+           .report-content .report-section {
              margin-top: 6px !important;
              margin-bottom: 4px !important;
            }
            /* 表格字号 */
-           #report-content table {
+           .report-content table {
              font-size: 11pt !important;
            }
-           #report-content table th,
-           #report-content table td {
+           .report-content table th,
+           .report-content table td {
              padding: 4px 8px !important;
            }
            /* SCL-90 等多因子条形图：打印时压缩高度 */
-           #report-content .chart-bar-factors canvas {
+           .report-content .chart-bar-factors canvas {
              max-height: 200px !important;
            }
            /* 得分梯度仪表盘 */
-           #report-content .chart-gauge canvas {
+           .report-content .chart-gauge canvas {
              max-height: 180px !important;
            }
            /* 条目分布图 */
-           #report-content .chart-item-scores canvas {
+           .report-content .chart-item-scores canvas {
              max-height: 200px !important;
            }
            /* 打印时：隐藏签名名字，显示空白横线 */
-           #report-content .signature-name {
+           .report-content .signature-name {
              display: none !important;
            }
-           #report-content .signature-line {
+           .report-content .signature-line {
              display: inline-block !important;
            }
            /* 段落margin清零 */
-           #report-content p {
+           .report-content p {
              margin: 0 !important;
            }
         }
         /* 屏幕预览：显示签名名字，隐藏空白横线 */
         @media screen {
-          #report-content .signature-line {
+          .report-content .signature-line {
             display: none !important;
           }
-          #report-content .signature-name {
+          .report-content .signature-name {
             display: inline;
           }
           .print-only { display: none !important; }
@@ -1595,8 +1709,8 @@ const ReportContent: React.FC<ReportContentProps> = ({
         }
       `}</style>
 
-      {/* 报告头部 - 打印时不拆页 */}
-      <div className="report-header">
+      {!hideHeader && (
+        <div className="report-header">
         {/* 1. 右上角编号 */}
         <div style={reportIdStyle}>编号：{reportNo}</div>
 
@@ -1617,7 +1731,8 @@ const ReportContent: React.FC<ReportContentProps> = ({
           <span style={infoSpanStyle}>婚姻状况：{record.maritalStatus || '-'}</span>
           <span>测验耗时：{formatDuration(safeDurationMs)}</span>
         </div>
-      </div>
+        </div>
+      )}
 
       {/* 作答可靠性评估 */}
       {showReliability === true &&
@@ -2080,6 +2195,40 @@ const ReportContent: React.FC<ReportContentProps> = ({
             )}
           </div>
 
+          {/* EPQ 结果解读（气质类型总述） */}
+          {epqData.hasData && (
+            <div className="report-section">
+              <div style={sectionTitleStyle}>结果解读</div>
+              <div
+                style={{
+                  borderLeft: `5px solid ${PRIMARY_COLOR}`,
+                  backgroundColor: DIAGNOSIS_BG,
+                  padding: '10px 15px',
+                  margin: '4px 0 8px',
+                  fontSize: '14px',
+                  lineHeight: '1.7',
+                  color: '#333',
+                }}
+              >
+                <p style={{ margin: 0, textIndent: '2em' }}>
+                  根据 EPQ 艾森克人格问卷测评结果，您的气质类型为
+                  <span style={{ fontWeight: 'bold' }}>{epqData.temperament}</span>
+                  （E={typeof epqData.tScores?.E === 'number' ? epqData.tScores.E.toFixed(1) : '-'}，
+                  N={typeof epqData.tScores?.N === 'number' ? epqData.tScores.N.toFixed(1) : '-'}）。
+                  {epqData.temperament === '胆汁质'
+                    ? '您外向且情绪不稳定，精力旺盛、反应迅速，但情绪容易冲动，心境变化剧烈，适合需要行动力和爆发力的工作场景。'
+                    : epqData.temperament === '多血质'
+                    ? '您外向且情绪稳定，活泼好动、善于交际，思维敏捷、适应力强，但注意力容易转移，兴趣广泛而不够持久。'
+                    : epqData.temperament === '粘液质'
+                    ? '您内向且情绪稳定，安静稳重、善于克制，情绪不易外露，注意力稳定但灵活性稍差，做事踏实有条理。'
+                    : epqData.temperament === '抑郁质'
+                    ? '您内向且情绪不稳定，敏感细腻、体验深刻，观察力敏锐但情绪容易消沉，内心体验丰富而不轻易外露。'
+                    : '人格特征处于多种气质类型的过渡区域，具有综合性的行为倾向。'}
+                </p>
+              </div>
+            </div>
+          )}
+
           {/* 各维度详细解读 */}
           {epqData.hasData && epqData.interpretations && (
             <div className="report-section">
@@ -2356,6 +2505,26 @@ const ReportContent: React.FC<ReportContentProps> = ({
         </>
       )}
 
+      {/* 5.5 结果解读（通用模板：金赛/VIA/EPQ 有专用解读，跳过；SCL-90 在汇总表后单独插入） */}
+      {!kinseyData && !viaData && !epqData && !scl90Summary && (
+        <div>
+          <div style={sectionTitleStyle}>结果解读</div>
+          <div
+            style={{
+              borderLeft: `5px solid ${levelColor}`,
+              backgroundColor: DIAGNOSIS_BG,
+              padding: '10px 15px',
+              margin: '4px 0 8px',
+              fontSize: '14px',
+              lineHeight: '1.7',
+              color: '#333',
+            }}
+          >
+            <p style={{ margin: 0, textIndent: '2em' }}>{resultInterpretation}</p>
+          </div>
+        </div>
+      )}
+
       {/* 6. 临床诊断提示（金赛有专用解读，跳过通用） */}
       {!kinseyData && (
         <div>
@@ -2537,6 +2706,30 @@ const ReportContent: React.FC<ReportContentProps> = ({
                 opts={{ renderer: 'canvas' }}
               />
             </div>
+          </div>
+
+          {/* VIA 结果解读 */}
+          <div
+            style={{
+              borderLeft: `5px solid #38a169`,
+              backgroundColor: DIAGNOSIS_BG,
+              padding: '10px 15px',
+              margin: '12px 0 4px',
+              fontSize: '14px',
+              lineHeight: '1.7',
+              color: '#333',
+            }}
+          >
+            <p style={{ margin: 0, textIndent: '2em' }}>
+              本次 VIA 性格优势测评总分为 {viaData.totalScore} / {viaData.maxScore} 分，
+              得分率 {Math.round((viaData.totalScore / viaData.maxScore) * 100)}%。
+              您最突出的标志性优势是
+              {viaData.top5.slice(0, 3).map((item, i) => (i === 0 ? `「${item.name}」` : i === viaData.top5.length - 1 || i === 2 ? `和「${item.name}」` : `、「${item.name}」`)).slice(0, 2)}
+              等，
+              这些优势是您最核心的性格资源。在生活和工作中主动运用这些标志性优势，
+              能够帮助您提升幸福感、增强抗逆力并获得更高的成就感。
+              建议从日常小事入手，有意识地发挥您的 TOP 优势，逐步将其融入学习、工作与人际关系中。
+            </p>
           </div>
 
           <div style={{ ...sectionTitleStyle, marginTop: '20px' }}>六大美德汇总</div>
@@ -3014,8 +3207,8 @@ const ReportContent: React.FC<ReportContentProps> = ({
         </div>
       )}
 
-      {/* 10. 页脚 */}
-      <div className="report-section report-footer">
+      {!hideFooter && (
+        <div className="report-section report-footer">
         <div
           style={{
             borderTop: `1px solid ${BORDER_COLOR}`,
@@ -3026,10 +3219,9 @@ const ReportContent: React.FC<ReportContentProps> = ({
             justifyContent: 'space-between',
             gap: '16px',
             fontSize: '13px',
-            lineHeight: '40px',
+            lineHeight: 1.4,
             color: '#333',
-            minHeight: '56px',
-            overflow: 'hidden',
+            minHeight: '52px',
           }}
         >
            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -3051,8 +3243,8 @@ const ReportContent: React.FC<ReportContentProps> = ({
                 />
               </div>
             ) : (
-              <div style={{ height: '40px', display: 'flex', alignItems: 'center', overflow: 'hidden' }}>
-                <Image src={getDoctorSignature(signDoctorName || '乐可')} alt="签名" style={{ maxHeight: '40px', maxWidth: '160px', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent', backgroundImage: 'none' }} />
+              <div style={{ minHeight: '44px', display: 'flex', alignItems: 'center' }}>
+                <Image src={getDoctorSignature(signDoctorName || '乐可')} alt="签名" style={{ maxHeight: '44px', maxWidth: '180px', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent', backgroundImage: 'none' }} />
               </div>
             )}
           </div>
@@ -3075,8 +3267,8 @@ const ReportContent: React.FC<ReportContentProps> = ({
                 />
               </div>
             ) : (
-              <div style={{ height: '40px', display: 'flex', alignItems: 'center', overflow: 'hidden' }}>
-                <Image src={getDoctorSignature(signDoctorName || '乐可')} alt="签名" style={{ maxHeight: '40px', maxWidth: '160px', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent', backgroundImage: 'none' }} />
+              <div style={{ minHeight: '44px', display: 'flex', alignItems: 'center' }}>
+                <Image src={getDoctorSignature(signDoctorName || '乐可')} alt="签名" style={{ maxHeight: '44px', maxWidth: '180px', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent', backgroundImage: 'none' }} />
               </div>
             )}
           </div>
@@ -3098,7 +3290,8 @@ const ReportContent: React.FC<ReportContentProps> = ({
         >
           注：本报告仅为自评筛查参考，不构成最终临床诊断，异常请立即前往正规精神科/心理科就诊
         </div>
-      </div>
+        </div>
+      )}
     </div>
   );
 };
