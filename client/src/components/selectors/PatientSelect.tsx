@@ -13,6 +13,7 @@ import { toast } from 'sonner';
 import {
   getRecentPatients,
   searchGlobalPatients,
+  removeGlobalPatient,
 } from '@client/src/utils/patient-store';
 
 interface PatientSelectBaseProps {
@@ -191,7 +192,14 @@ export function PatientSelect(props: PatientSelectProps) {
   }, [keyword, activeType, useStaticItems]);
 
   const allItems = useMemo(() => {
-    const base = useStaticItems && items ? items : searchResults;
+    let base = useStaticItems && items ? items : searchResults;
+    // 按 activeType 过滤（静态 items 和远程搜索结果都生效）
+    if (activeType !== 'all') {
+      const typeLabel = activeType === 'inpatient' ? '住院' : '门诊';
+      base = base.filter(
+        (p: Patient) => p.patientType === typeLabel || p.patientType === activeType,
+      );
+    }
     // 确保已选项在列表中
     const result = [...base];
     const existingIds = new Set(result.map((p) => p.id));
@@ -206,7 +214,7 @@ export function PatientSelect(props: PatientSelectProps) {
       }
     }
     return result;
-  }, [useStaticItems, items, searchResults, selectedPatient, multiple, props]);
+  }, [useStaticItems, items, searchResults, selectedPatient, multiple, props, activeType]);
 
   const handleSearch = (kw: string) => {
     setKeyword(kw);
@@ -220,12 +228,22 @@ export function PatientSelect(props: PatientSelectProps) {
     }
     try {
       await api.deletePatient(item.id);
-      toast.success('删除成功');
+      toast.success('已删除');
+      removeGlobalPatient(item.id);
       setSearchResults((prev) => prev.filter((p) => p.id !== item.id));
-      if (onDeleted) onDeleted(item.id);
-      if (useStaticItems && items) {
-        const staticItems = items.filter((p) => p.id !== item.id);
+      if (multiple) {
+        const val = (props as PatientSelectMultiProps).value;
+        if (val?.includes(item.id)) {
+          (props as PatientSelectMultiProps).onChange(val.filter((v) => v !== item.id));
+        }
+      } else {
+        const val = (props as PatientSelectSingleProps).value;
+        if (val === item.id) {
+          (props as PatientSelectSingleProps).onChange('');
+          setSelectedPatient(null);
+        }
       }
+      if (onDeleted) onDeleted(item.id);
     } catch (err: unknown) {
       const msg = (err as any)?.response?.data?.error?.message || '删除失败';
       toast.error(msg);
@@ -263,6 +281,8 @@ export function PatientSelect(props: PatientSelectProps) {
       placeholder={placeholder}
       loading={loading}
       allowCreate={allowCreate}
+      onCreate={onCreate}
+      createText={(kw: string) => `新增并使用该患者「${kw}」`}
       width={width}
       disabled={disabled}
       emptyText={emptyText}

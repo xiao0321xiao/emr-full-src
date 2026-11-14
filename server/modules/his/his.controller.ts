@@ -33,6 +33,7 @@ import {
 import { Type } from 'class-transformer';
 import type { Request, Response } from 'express';
 import { NeedLogin } from '@lark-apaas/fullstack-nestjs-core';
+import { Logger } from '@nestjs/common';
 import { HisService } from './his.service';
 import type {
   CreateHisInpatientRequest,
@@ -3134,6 +3135,7 @@ export class HisController {
   ): Promise<{ success: boolean }> {
     const token = req.headers['x-his-token'] as string || req.headers['authorization']?.replace('Bearer ', '') || '';
     await this.hisService.getCurrentUser(token);
+    Logger.log(`deletePatient 请求，id: ${id}`, 'HisController');
     await this.hisService.deletePatient(id);
     return { success: true };
   }

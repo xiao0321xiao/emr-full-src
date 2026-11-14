@@ -612,6 +612,17 @@ export function upsertGlobalPatient(patient: GlobalPatient): void {
   writePatients(all);
 }
 
+/** 从全局存储中移除一个患者 */
+export function removeGlobalPatient(id: string): void {
+  ensureInitialized();
+  const all = readPatients();
+  const filtered = all.filter((p) => p.id !== id);
+  if (filtered.length !== all.length) {
+    writePatients(filtered);
+    notifyPatientStoreChanged();
+  }
+}
+
 /** 按姓名+身份证/手机号找已存在患者（避免重复创建） */
 export function findExistingPatient(name: string, phone?: string, idCard?: string): GlobalPatient | null {
   const all = getAllGlobalPatients();

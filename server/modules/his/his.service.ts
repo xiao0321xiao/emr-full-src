@@ -8,6 +8,7 @@ import {
   ForbiddenException,
   OnModuleInit,
   Logger,
+  HttpException,
 } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { eq, desc, and, or, ilike, like, count, sql, inArray, gte, lt, asc } from 'drizzle-orm';
@@ -6244,23 +6245,175 @@ export class HisService implements OnModuleInit {
     };
   }
 
-  // 删除患者
-  async deletePatient(id: string): Promise<void> {
+  // 删除患者（级联删除所有关联数据，事务内完成）
+  async deletePatient(id: string): Promise<{ deleted: Record<string, number> }> {
+    this.logger.log(`deletePatient 请求，id: ${id}`);
+
+    // 查患者
+    const patient = await this.db
+      .select({
+        id: hisPatients.id,
+        name: hisPatients.name,
+        patientNo: hisPatients.patientNo,
+        patientType: hisPatients.patientType,
+      })
+      .from(hisPatients)
+      .where(eq(hisPatients.id, id))
+      .limit(1);
+    if (patient.length === 0) {
+      throw new NotFoundException('患者不存在');
+    }
+    const p = patient[0];
+
+    // 保护名单
+    const PROTECTED_NAMES = ['李仁杰', '雷琪媛', '风渐绝'];
+    if (PROTECTED_NAMES.includes(p.name)) {
+      throw new ConflictException('该患者为系统预置数据，无法删除');
+    }
+
+    // 病历拦截
+    const crCountRows = await this.db
+      .select({ count: count() })
+      .from(clinicRecords)
+      .where(eq(clinicRecords.patientName, p.name));
+    const crCount: number = Number(crCountRows[0]?.count ?? 0);
+    if (crCount > 0) {
+      throw new ConflictException('该患者存在病历，无法删除');
+    }
+
+    const deleted: Record<string, number> = {};
+
     try {
-      const result = await this.db
-        .delete(hisPatients)
-        .where(eq(hisPatients.id, id))
-        .returning({ id: hisPatients.id });
-      if (result.length === 0) {
-        throw new NotFoundException('患者不存在');
-      }
+      await this.db.transaction(async (tx) => {
+        // ========== 门诊类（按 patientName 删）==========
+
+        // 处方
+        const pr = await tx.delete(hisPrescriptions)
+          .where(eq(hisPrescriptions.patientName, p.name))
+          .returning({ id: hisPrescriptions.id });
+        deleted.prescriptions = pr.length;
+
+        // 手术申请
+        const sr = await tx.delete(hisSurgeryRequests)
+          .where(eq(hisSurgeryRequests.patientName, p.name))
+          .returning({ id: hisSurgeryRequests.id });
+        deleted.surgeryRequests = sr.length;
+
+        // 会诊记录
+        const co = await tx.delete(hisConsultations)
+          .where(eq(hisConsultations.patientName, p.name))
+          .returning({ id: hisConsultations.id });
+        deleted.consultations = co.length;
+
+        // 输血申请
+        const br = await tx.delete(hisBloodRequests)
+          .where(eq(hisBloodRequests.patientName, p.name))
+          .returning({ id: hisBloodRequests.id });
+        deleted.bloodRequests = br.length;
+
+        // 检查申请
+        const er = await tx.delete(hisExaminationRequests)
+          .where(eq(hisExaminationRequests.patientName, p.name))
+          .returning({ id: hisExaminationRequests.id });
+        deleted.examinationRequests = er.length;
+
+        // 入院申请（按 patientName，patientId 是 varchar 不与 his_patients.id 关联）
+        const ar = await tx.delete(hisAdmissionRequests)
+          .where(eq(hisAdmissionRequests.patientName, p.name))
+          .returning({ id: hisAdmissionRequests.id });
+        deleted.admissionRequests = ar.length;
+
+        // ========== 住院类（先查住院 ID，再按 inpatientId 删）==========
+
+        const inpatientRows = await tx
+          .select({ id: hisInpatients.id })
+          .from(hisInpatients)
+          .where(eq(hisInpatients.patientName, p.name));
+        const inpatientIds: string[] = inpatientRows.map(
+          (row: { id: string }) => row.id,
+        );
+        deleted.inpatients = inpatientIds.length;
+
+        if (inpatientIds.length > 0) {
+          // 缴费记录
+          const fe = await tx.delete(hisFeeRecords)
+            .where(inArray(hisFeeRecords.inpatientId, inpatientIds))
+            .returning({ id: hisFeeRecords.id });
+          deleted.feeRecords = fe.length;
+
+          // 押金记录
+          const dp = await tx.delete(hisDeposits)
+            .where(inArray(hisDeposits.inpatientId, inpatientIds))
+            .returning({ id: hisDeposits.id });
+          deleted.deposits = dp.length;
+
+          // 药房发药记录
+          const pd = await tx.delete(hisPharmacyDispenses)
+            .where(inArray(hisPharmacyDispenses.inpatientId, inpatientIds))
+            .returning({ id: hisPharmacyDispenses.id });
+          deleted.pharmacyDispenses = pd.length;
+
+          // 护理记录
+          const nr = await tx.delete(hisNursingRecords)
+            .where(inArray(hisNursingRecords.inpatientId, inpatientIds))
+            .returning({ id: hisNursingRecords.id });
+          deleted.nursingRecords = nr.length;
+
+          // 生命体征
+          const vs = await tx.delete(hisVitalSigns)
+            .where(inArray(hisVitalSigns.inpatientId, inpatientIds))
+            .returning({ id: hisVitalSigns.id });
+          deleted.vitalSigns = vs.length;
+
+          // 病程记录
+          const pn = await tx.delete(hisProgressNotes)
+            .where(inArray(hisProgressNotes.inpatientId, inpatientIds))
+            .returning({ id: hisProgressNotes.id });
+          deleted.progressNotes = pn.length;
+
+          // 医嘱
+          const od = await tx.delete(hisOrders)
+            .where(inArray(hisOrders.inpatientId, inpatientIds))
+            .returning({ id: hisOrders.id });
+          deleted.orders = od.length;
+
+          // 出院小结
+          const ds = await tx.delete(hisDischargeSummaries)
+            .where(inArray(hisDischargeSummaries.inpatientId, inpatientIds))
+            .returning({ id: hisDischargeSummaries.id });
+          deleted.dischargeSummaries = ds.length;
+
+          // 转科记录
+          const tr = await tx.delete(hisTransfers)
+            .where(inArray(hisTransfers.inpatientId, inpatientIds))
+            .returning({ id: hisTransfers.id });
+          deleted.transfers = tr.length;
+
+          // 住院记录（最后删，避免外键约束）
+          await tx.delete(hisInpatients)
+            .where(eq(hisInpatients.patientName, p.name));
+        }
+
+        // ========== 患者主记录 ==========
+        const result = await tx.delete(hisPatients)
+          .where(eq(hisPatients.id, id))
+          .returning({ id: hisPatients.id });
+        if (result.length === 0) {
+          throw new NotFoundException('患者不存在');
+        }
+        deleted.patients = result.length;
+      });
     } catch (error: unknown) {
+      if (error instanceof HttpException) throw error;
       const code = this.extractPostgresErrorCode(error);
       if (code === '23503') {
-        throw new ConflictException('该患者有病历/文书关联，禁止在此删除');
+        throw new ConflictException('删除失败：该患者存在未清理的关联数据，请联系管理员');
       }
-      throw error;
+      this.logger.error('删除患者失败', error as Error);
+      throw new BadRequestException('删除失败，请稍后重试');
     }
+
+    return { deleted };
   }
 
   // 预置门诊病历初始数据
