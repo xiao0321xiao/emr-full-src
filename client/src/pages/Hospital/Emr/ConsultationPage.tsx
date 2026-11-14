@@ -24,6 +24,8 @@ import {
   FileText,
   Edit3,
   Sparkles,
+  Trash2,
+  AlertCircle,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
@@ -67,6 +69,7 @@ import {
   listConsultations,
   createConsultation,
   updateConsultation,
+  deleteConsultation,
   submitConsultation,
   replyConsultation,
   cancelConsultation,
@@ -349,6 +352,7 @@ export default function ConsultationPage() {
   const [selectedRecord, setSelectedRecord] = useState<HisConsultation | null>(null);
   const [actionDialog, setActionDialog] = useState<{ type: string; open: boolean }>({ type: '', open: false });
   const [actionForm, setActionForm] = useState<Record<string, string>>({});
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
 
   const [form, setForm] = useState({
     patientName: '',
@@ -476,6 +480,35 @@ export default function ConsultationPage() {
       toast.error('取消失败');
     },
   });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => deleteConsultation(id),
+    retry: false,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['consultations'] });
+      toast.success('删除成功');
+      setDeleteConfirmOpen(false);
+      setSelectedRecord(null);
+      setDetailOpen(false);
+    },
+    onError: (err) => {
+      logger.error('删除会诊单失败', err);
+      const msg =
+        (err as { response?: { data?: { error?: { message?: string } } } }).response
+          ?.data?.error?.message || '删除失败，请稍后重试';
+      toast.error(msg);
+    },
+  });
+
+  const handleDeleteClick = (record: HisConsultation) => {
+    setSelectedRecord(record);
+    setDeleteConfirmOpen(true);
+  };
+
+  const handleConfirmDelete = () => {
+    if (!selectedRecord) return;
+    deleteMutation.mutate(selectedRecord.id);
+  };
 
   const resetForm = () => {
     setForm({
@@ -1096,6 +1129,15 @@ export default function ConsultationPage() {
                           <X className="w-3.5 h-3.5" />
                         </Button>
                       )}
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 text-xs text-red-500 hover:text-red-600 hover:bg-red-50"
+                        onClick={() => handleDeleteClick(item)}
+                        aria-label="删除"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </Button>
                     </div>
                   </TableCell>
                 </TableRow>
@@ -1467,6 +1509,13 @@ export default function ConsultationPage() {
             <Button variant="outline" onClick={handleExportTemplate}>
               <FileText className="w-4 h-4 mr-1" /> 导出模板
             </Button>
+            <Button
+              variant="outline"
+              className="text-red-500 hover:text-red-600 hover:bg-red-50 border-red-200"
+              onClick={() => selectedRecord && handleDeleteClick(selectedRecord)}
+            >
+              <Trash2 className="w-4 h-4 mr-1" /> 删除
+            </Button>
             <Button onClick={() => selectedRecord && handlePrint(selectedRecord)}>
               <Printer className="w-4 h-4 mr-1" /> 打印
             </Button>
@@ -1553,6 +1602,50 @@ export default function ConsultationPage() {
               disabled={isActionPending}
             >
               <Check className="w-4 h-4 mr-1" /> 确认
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 删除确认对话框 */}
+      <Dialog open={deleteConfirmOpen} onOpenChange={(o) => !o && setDeleteConfirmOpen(false)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <AlertCircle className="w-5 h-5 text-red-500" />
+              确认删除
+            </DialogTitle>
+          </DialogHeader>
+          <div className="py-2">
+            <p className="text-sm text-slate-600">
+              确定要删除这条会诊单吗？删除后不可恢复。
+            </p>
+            {selectedRecord && (
+              <div className="mt-3 p-3 bg-slate-50 rounded-lg text-sm">
+                <div className="text-slate-500">申请单号：<span className="font-mono text-slate-700">{selectedRecord.requestNo}</span></div>
+                <div className="text-slate-500 mt-1">患者：<span className="text-slate-700">{selectedRecord.patientName}</span></div>
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDeleteConfirmOpen(false)}>
+              取消
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={handleConfirmDelete}
+              disabled={deleteMutation.isPending}
+              className="bg-red-500 hover:bg-red-600"
+            >
+              {deleteMutation.isPending ? (
+                <>
+                  <Spinner className="w-4 h-4 mr-1" /> 删除中...
+                </>
+              ) : (
+                <>
+                  <Trash2 className="w-4 h-4 mr-1" /> 确认删除
+                </>
+              )}
             </Button>
           </DialogFooter>
         </DialogContent>

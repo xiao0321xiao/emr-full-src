@@ -82,6 +82,7 @@ interface SurgeryRequestSource {
   level: string;
   diagnosis: DiagnosisItem[];
   anesthesiaType: string;
+  anesthesiologistName: string;
   doctor: string;
   status: string;
 }
@@ -180,6 +181,23 @@ const emptyForm: FormData = {
   scrubNurseSign: '',
   circulatingNurseSign: '',
 };
+
+// 手术申请单粗分类麻醉方式 → 手术记录细分类麻醉方式映射
+const ANESTHESIA_TYPE_COARSE_TO_FINE: Record<string, string> = {
+  '全身麻醉': '全身麻醉（气管插管全麻）',
+  '椎管内麻醉': '椎管内麻醉-腰硬联合',
+  '神经阻滞麻醉': '神经阻滞麻醉-臂丛神经阻滞',
+  '局部麻醉': '局部浸润麻醉',
+  '静脉麻醉': '全身麻醉（静脉全麻）',
+  '吸入麻醉': '全身麻醉（吸入全麻）',
+  '复合麻醉': '复合麻醉',
+};
+
+// 将申请单粗分类麻醉方式映射为记录页细分类值；找不到匹配时原样返回
+function mapCoarseAnesthesiaToFine(coarse: string): string {
+  if (!coarse) return '';
+  return ANESTHESIA_TYPE_COARSE_TO_FINE[coarse] ?? coarse;
+}
 
 // 完整115间手术室
 const ROOMS = INITIAL_ROOMS.map((r) => r.code);
@@ -280,6 +298,7 @@ export default function SurgeryRecordPage() {
           level: r.surgeryLevel || '',
           diagnosis: r.diagnosis ? [{ key: r.diagnosis, code: '', name: r.diagnosis }] : [],
           anesthesiaType: r.anesthesiaType || '',
+          anesthesiologistName: r.anesthesiologistName || '',
           doctor: r.surgeonName || '',
           status: r.status || '',
         }));
@@ -300,7 +319,8 @@ export default function SurgeryRecordPage() {
       depts: item.depts && item.depts.length > 0 ? [...item.depts] : (item.dept ? [item.dept] : formData.depts),
       surgeries: item.surgeries && item.surgeries.length > 0 ? [...item.surgeries] : formData.surgeries,
       surgeon: item.doctor || formData.surgeon,
-      anesthesiaType: item.anesthesiaType || formData.anesthesiaType,
+      anesthesiaType: mapCoarseAnesthesiaToFine(item.anesthesiaType) || formData.anesthesiaType,
+      anesthetist: item.anesthesiologistName || formData.anesthetist,
       preDiagnosis: Array.isArray(item.diagnosis) ? [...item.diagnosis] : formData.preDiagnosis,
     });
   };

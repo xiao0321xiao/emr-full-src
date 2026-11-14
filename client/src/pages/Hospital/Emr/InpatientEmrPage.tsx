@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { formatAge } from '@shared/utils/age';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { getPatientNoLabel } from '@client/src/utils/patient-info';
+import { deriveWardFromDept, getPatientNoLabel } from '@client/src/utils/patient-info';
 import { toast } from 'sonner';
 import {
   FileText,
@@ -19,6 +19,7 @@ import {
   Save,
   FileCheck,
   Edit3,
+  Printer,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -40,6 +41,9 @@ import { showConfirm } from '@lark-apaas/client-toolkit';
 import { Image } from '@client/src/components/ui/image';
 import { SAMPLE_PATIENTS, type Patient } from '@client/src/data/patients';
 import { useEmrPatientSafe } from './EmrPatientContext';
+import { printFullHtml } from './utils/print-utils';
+import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
+import { getSignatureByName } from '@client/src/utils/signature-utils';
 
 interface InpatientRecord {
   id: string;
@@ -264,6 +268,123 @@ export default function InpatientEmrPage() {
 
   const handleSave = () => {
     toast.success('病历已保存');
+  };
+
+  const getNowDateTimeString = (): string => {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  };
+
+  const buildPrintHtml = (): string => {
+    if (!selectedPatient) return '';
+    const today = getNowDateTimeString();
+    const emblemUrl = typeof window !== 'undefined'
+      ? new URL(nailongEmblem, window.location.href).href
+      : nailongEmblem;
+    const ward = deriveWardFromDept(selectedPatient.dept);
+    const bedNo = selectedPatient.bedNo || '';
+    const patientNo = selectedPatient.patientId || '';
+    const patientNoLabel = getPatientNoLabel(patientNo);
+    const signImgUrl = getSignatureByName('乐可', 'doctor');
+
+    let title = '';
+    let bodyContent = '';
+
+    if (activeTab === 'admission') {
+      title = '入院记录';
+      const safeContent = admissionNote
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+      bodyContent = `
+        <pre style="white-space: pre-wrap; word-wrap: break-word; font-family: 'SimSun', '宋体', 'SimHei', Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0;">${safeContent || '暂无入院记录'}</pre>
+      `;
+    } else if (activeTab === 'operation') {
+      title = '手术记录';
+      const safeContent = (MOCK_OPERATION_NOTE || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+      bodyContent = `
+        <pre style="white-space: pre-wrap; word-wrap: break-word; font-family: 'SimSun', '宋体', 'SimHei', Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0;">${safeContent || '暂无手术记录'}</pre>
+      `;
+    } else {
+      title = '出院小结';
+      const safeContent = (MOCK_DISCHARGE_SUMMARY || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+      bodyContent = `
+        <pre style="white-space: pre-wrap; word-wrap: break-word; font-family: 'SimSun', '宋体', 'SimHei', Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0;">${safeContent || '暂无出院小结'}</pre>
+      `;
+    }
+
+    const showSign = (activeTab === 'admission' && admissionSigned)
+      || (activeTab === 'operation' && operationSigned)
+      || (activeTab === 'discharge' && dischargeSigned);
+
+    return `
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<title>${title}</title>
+<style>
+  @page { size: A4 portrait; margin: 12mm 15mm 18mm 18mm; }
+  @page { @bottom-center { content: "第 " counter(page) " 页 / 共 " counter(pages) " 页"; font-size: 9pt; color: #666; } }
+  body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
+  ${PRINT_HEADER_CSS}
+  .print-letterhead { position: relative; padding-bottom: 4px; margin-bottom: 14px; border-bottom: 1.5px solid #334155; }
+  .print-patient-bar { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: #1e293b; padding: 4px 0; line-height: 1.6; }
+  .print-patient-bar span { white-space: nowrap; font-size: 12px; }
+  .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
+  .print-sign-block { width: 298px; margin-left: auto; margin-top: 18px; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #000; }
+  .print-sign-row { display: flex; align-items: flex-end; gap: 8px; }
+  .print-sign-label { width: 80px; flex: none; text-align: right; white-space: nowrap; color: #000; line-height: 22px; }
+  .print-sign-value { width: 210px; flex: none; border-bottom: 1px solid #000; padding: 0 4px 2px 4px; text-align: left; line-height: 22px; min-height: 24px; white-space: nowrap; display: flex; align-items: flex-end; color: #000; overflow: hidden; }
+  .print-sign-value img { height: 38px; width: auto; object-fit: contain; vertical-align: bottom; display: inline-block; }
+  .print-sign-row + .print-sign-row { margin-top: 10px; }
+  body, * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  img { max-width: 100%; }
+</style></head><body>
+  <div class="print-letterhead">
+    ${buildPrintHeaderHtml({
+      emblemUrl,
+      title,
+      showDivider: false,
+    })}
+    <div class="print-patient-bar">
+      <span>姓名：${selectedPatient.name}　性别：${selectedPatient.gender}　年龄：${formatAge(selectedPatient.age)}　科别：${selectedPatient.dept}　病区：${ward}　床号：${bedNo}</span>
+      <span>${patientNoLabel}：${patientNo}　入院日期：${selectedPatient.admitDate}</span>
+    </div>
+  </div>
+  <div class="print-body">${bodyContent}</div>
+  <div class="print-sign-block">
+    <div class="print-sign-row">
+      <span class="print-sign-label">医师签名：</span>
+      <div class="print-sign-value">${showSign ? '乐可' : ''}${showSign && signImgUrl ? `<img src="${signImgUrl}" alt="医师签名" />` : ''}</div>
+    </div>
+    <div class="print-sign-row">
+      <span class="print-sign-label">日　　期：</span>
+      <div class="print-sign-value">${today}</div>
+    </div>
+  </div>
+</body></html>
+    `;
+  };
+
+  const handlePrint = () => {
+    if (!selectedPatient) {
+      toast.info('请先选择患者');
+      return;
+    }
+    const titleMap: Record<string, string> = {
+      admission: '入院记录',
+      operation: '手术记录',
+      discharge: '出院小结',
+    };
+    printFullHtml(buildPrintHtml(), titleMap[activeTab] || '住院病历');
   };
 
   return (
@@ -509,6 +630,10 @@ export default function InpatientEmrPage() {
                     </div>
                   </div>
                   <div className="flex justify-end gap-2 mt-4 print:hidden flex-wrap">
+                    <Button variant="outline" size="sm" onClick={handlePrint}>
+                      <Printer className="w-4 h-4 mr-1" />
+                      打印记录
+                    </Button>
                     <Button variant="outline" size="sm">
                       <FileCheck className="w-4 h-4 mr-1" />
                       查看质控
@@ -626,7 +751,10 @@ export default function InpatientEmrPage() {
                     </div>
                   </div>
                   <div className="flex justify-end gap-2 mt-4 print:hidden flex-wrap">
-                    <Button variant="outline" size="sm">打印记录</Button>
+                    <Button variant="outline" size="sm" onClick={handlePrint}>
+                      <Printer className="w-4 h-4 mr-1" />
+                      打印记录
+                    </Button>
                     <Button variant="default" size="sm">
                       <Save className="w-4 h-4 mr-1" />
                       编辑
@@ -674,7 +802,10 @@ export default function InpatientEmrPage() {
                     </div>
                   </div>
                   <div className="flex justify-end gap-2 mt-4 print:hidden flex-wrap">
-                    <Button variant="outline" size="sm">预览打印</Button>
+                    <Button variant="outline" size="sm" onClick={handlePrint}>
+                      <Printer className="w-4 h-4 mr-1" />
+                      预览打印
+                    </Button>
                     <Button variant="default" size="sm">
                       <CheckCircle className="w-4 h-4 mr-1" />
                       审核签发
@@ -698,6 +829,9 @@ export default function InpatientEmrPage() {
             visibility: visible !important;
             overflow: visible !important;
           }
+          [data-print-content] * {
+            visibility: visible !important;
+          }
           [data-print-content] img {
             -webkit-print-color-adjust: exact;
             print-color-adjust: exact;
@@ -705,7 +839,9 @@ export default function InpatientEmrPage() {
           body { overflow: visible !important; }
           .overflow-hidden, .card { overflow: visible !important; }
           * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-          @page { margin: 10mm; size: A4 portrait; }
+          @page { margin: 12mm 15mm 18mm 18mm; size: A4 portrait; }
+          @page { @bottom-center { content: "第 " counter(page) " 页 / 共 " counter(pages) " 页"; font-size: 9pt; color: #666; } }
+          @page :first { margin-top: 12mm; }
           section { break-inside: avoid; page-break-inside: auto; }
         }
       `}</style>

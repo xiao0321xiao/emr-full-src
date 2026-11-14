@@ -152,6 +152,17 @@ const ANESTHESIA_TYPES = [
   '复合麻醉',
 ];
 
+// 麻醉方式 → 麻醉要求模板（单向带出，用户可手动修改）
+const ANESTHESIA_REQUIREMENT_TEMPLATES: Record<string, string> = {
+  '全身麻醉': '气管插管全身麻醉',
+  '椎管内麻醉': '腰麻/硬膜外麻醉',
+  '神经阻滞麻醉': '',
+  '局部麻醉': '',
+  '静脉麻醉': '',
+  '吸入麻醉': '',
+  '复合麻醉': '',
+};
+
 export default function SurgeryRequestPage() {
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<SurgeryTab>('mine');
@@ -259,6 +270,16 @@ export default function SurgeryRequestPage() {
     deptApprover: { ...EMPTY_SIGNATURE },
     anesthesiaApprover: { ...EMPTY_SIGNATURE },
   });
+
+  // 麻醉方式切换：带出对应麻醉要求模板（单向带出，用户可手动修改）
+  const handleAnesthesiaTypeChange = (type: string) => {
+    const template = ANESTHESIA_REQUIREMENT_TEMPLATES[type] ?? '';
+    setForm({
+      ...form,
+      anesthesiaType: type,
+      anesthesiaRequirements: template,
+    });
+  };
 
   const openCreate = () => {
     setSignatures({
@@ -2205,7 +2226,7 @@ export default function SurgeryRequestPage() {
                 <Label className="text-sm text-slate-600 mb-1 block">麻醉方式</Label>
                 <Select
                   value={form.anesthesiaType}
-                  onValueChange={(v) => setForm({ ...form, anesthesiaType: v })}
+                  onValueChange={handleAnesthesiaTypeChange}
                 >
                   <SelectTrigger className="h-9">
                     <SelectValue />
@@ -2932,7 +2953,7 @@ export default function SurgeryRequestPage() {
                 <Label className="text-sm text-slate-600 mb-1 block">麻醉方式</Label>
                 <Select
                   value={form.anesthesiaType}
-                  onValueChange={(v) => setForm({ ...form, anesthesiaType: v })}
+                  onValueChange={handleAnesthesiaTypeChange}
                 >
                   <SelectTrigger className="h-9">
                     <SelectValue />
