@@ -32,10 +32,10 @@
 }
 
 .doc-print-header .doc-hospital-emblem {
-  width: 64px;
-  height: 64px;
+  height: 100%;
+  width: auto;
   border-radius: 50%;
-  object-fit: cover;
+  object-fit: contain;
   flex-shrink: 0;
   display: block;
   background: transparent;

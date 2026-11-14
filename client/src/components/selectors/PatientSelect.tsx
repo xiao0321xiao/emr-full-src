@@ -234,12 +234,17 @@ export function PatientSelect(props: PatientSelectProps) {
       if (multiple) {
         const val = (props as PatientSelectMultiProps).value;
         if (val?.includes(item.id)) {
-          (props as PatientSelectMultiProps).onChange(val.filter((v) => v !== item.id));
+          const remaining = val.filter((v) => v !== item.id);
+          const remainingPatients: Patient[] = remaining
+            .map((id) => searchResults.find((p) => p.id === id)
+              || (items && items.find((p) => p.id === id))
+              || { id, name: id, patientNo: '' })
+            .filter(Boolean) as Patient[];
+          (props as PatientSelectMultiProps).onChange(remainingPatients);
         }
       } else {
         const val = (props as PatientSelectSingleProps).value;
         if (val === item.id) {
-          (props as PatientSelectSingleProps).onChange('');
           setSelectedPatient(null);
         }
       }
