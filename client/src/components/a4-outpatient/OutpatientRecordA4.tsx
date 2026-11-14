@@ -76,6 +76,7 @@ export interface OutpatientRecordA4Props {
     preliminaryDiagnosis?: string;
     /** 初步印象（等价于 preliminaryDiagnosis，兼容字段） */
     preliminaryImpression?: string;
+    preliminaryImpressions?: { diseaseKey?: string; diseaseName?: string; displayName?: string; suspected?: boolean }[];
     diagnoses?: PrintDiagnosisItem[];
     treatmentPlan?: string;
     treatmentItems?: string[];
@@ -291,14 +292,12 @@ export function OutpatientRecordA4({
         </div>
       </div>
 
-      {/* 初步印象（始终显示，空内容显示下划线占位） */}
+      {/* 初步印象（始终显示标题，空内容显示浅灰未填写） */}
       <div className="record-section section-block keep-together">
         <span className="section-label">初 步 印 象：</span>
-        <div className="section-content whitespace-pre-wrap">
-          {(content.preliminaryDiagnosis || content.preliminaryImpression) || (
-            <span className="underline-empty">&nbsp;</span>
-          )}
-        </div>
+        <span className="section-content">
+          {renderPreliminaryImpression(content)}
+        </span>
       </div>
 
       {/* 诊断（始终显示标签栏，空内容显示下划线占位） */}
@@ -317,9 +316,7 @@ export function OutpatientRecordA4({
             ))}
           </ol>
         ) : (
-          <span className="section-content">
-            <span className="underline-empty">&nbsp;</span>
-          </span>
+          <span className="section-content text-slate-400">未填写</span>
         )}
       </div>
 
@@ -407,6 +404,20 @@ export function OutpatientRecordA4({
 }
 
 /* ---------- 辅助渲染函数 ---------- */
+
+function renderPreliminaryImpression(content: OutpatientRecordA4Props['content']): ReactNode {
+  if (content.preliminaryImpressions && content.preliminaryImpressions.length > 0) {
+    return content.preliminaryImpressions
+      .map((item) => {
+        const name = item.diseaseName || item.displayName || item.diseaseKey || '';
+        return `${name}${item.suspected ? '？' : ''}`;
+      })
+      .join('；');
+  }
+  const text = content.preliminaryDiagnosis || content.preliminaryImpression;
+  if (text) return text;
+  return <span className="text-slate-400">未填写</span>;
+}
 
 function renderAuxExamLines(content: OutpatientRecordA4Props['content']): ReactNode {
   // 优先用结构化的 items

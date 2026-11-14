@@ -228,7 +228,7 @@ export function buildPrintHtml(
   const visitDateStr = formatVisitDate(record.visitDate);
 
   // 初步印象 HTML
-  const preliminaryList = (record.preliminaryImpressions ?? [])
+  const prelimItems = (record.preliminaryImpressions ?? [])
     .map((item: ClinicPreliminaryImpressionItem) => {
       const itemExt = item as ClinicPreliminaryImpressionItem & { diseaseName?: string; suspected?: boolean; displayName?: string };
       const name = itemExt.diseaseName ||
@@ -236,14 +236,14 @@ export function buildPrintHtml(
           diseaseKey: item.diseaseKey,
           displayName: itemExt.displayName,
         });
-      return `<div>${name}${itemExt.suspected ? '？' : ''}</div>`;
-    })
-    .join('');
+      return `${name}${itemExt.suspected ? '？' : ''}`;
+    });
+  const preliminaryText = prelimItems.join('；');
   const preliminaryDiagnosesHtml = `
     <div class="section">
       <div class="section-label">初步印象：</div>
-      <div class="section-body indent-list">
-        ${preliminaryList || '<div class="empty-placeholder">未填写</div>'}
+      <div class="section-body">
+        ${preliminaryText || '<div class="empty-placeholder">未填写</div>'}
       </div>
     </div>`;
 
@@ -259,7 +259,7 @@ export function buildPrintHtml(
   const diagnosesHtml = `
     <div class="section">
       <div class="section-label">诊  断：</div>
-      <div class="section-body indent-list number-list">
+      <div class="section-body number-list">
         ${diagnosisList}
       </div>
     </div>`;
