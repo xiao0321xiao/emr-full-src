@@ -94,6 +94,7 @@ import { DrugSelect, PatientSelect, DepartmentSelect, DoctorSelect } from '@clie
 import type { Patient as PatientItem } from '@client/src/data/patients';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
+import { getIcd10Entries, type IcdEntry, loadIcd10 } from '@client/src/data/icd-search';
 import type { HisDepartment } from '@shared/api.interface';
 import { EXTRA_DEPARTMENTS } from '@client/src/data/departments-extra';
 import { ExamRequestModal } from '@client/src/components/ExamRequestModal';
@@ -297,6 +298,54 @@ interface HistoryRecord {
   chiefComplaint?: string;
   presentIllness?: string;
   treatmentPlan?: string;
+}
+
+interface DiagnosisOption {
+  key: string;
+  name: string;
+  code: string;
+}
+
+function isSubcategory(name: string): boolean {
+  if (!name) return false;
+  if (name.startsWith('伴') || name.startsWith('伴有') || name.startsWith('不伴')) return true;
+  if (['轻度', '中度', '重度', '极重度'].includes(name)) return true;
+  if (name.endsWith('起病')) return true;
+  if (name.endsWith('指向')) return true;
+  if (name.startsWith('以') && name.endsWith('为主')) return true;
+  if (['发作性', '持续性', '间歇性', '慢性', '急性', '亚急性'].includes(name)) return true;
+  return false;
+}
+
+function mergeDiagnosisSubcategories(items: DiagnosisOption[]): DiagnosisOption[] {
+  if (!items || items.length === 0) return [];
+  const result: DiagnosisOption[] = [];
+  for (const item of items) {
+    const last = result[result.length - 1];
+    if (last && isSubcategory(item.name)) {
+      let mergedName: string;
+      const lastEndsWithOpenParen = last.name.endsWith('（');
+      const itemHasCloseParen = item.name.includes('）');
+      if (lastEndsWithOpenParen && itemHasCloseParen) {
+        const inner = item.name.startsWith('（') ? item.name.slice(1) : item.name;
+        mergedName = last.name + inner;
+      } else if (last.name.includes('（') && last.name.endsWith('）')) {
+        const idx = last.name.lastIndexOf('）');
+        mergedName = last.name.slice(0, idx) + '，' + item.name + last.name.slice(idx);
+      } else {
+        mergedName = last.name + '（' + item.name + '）';
+      }
+      const mergedCode = last.code || item.code;
+      result[result.length - 1] = {
+        key: last.key,
+        name: mergedName,
+        code: mergedCode,
+      };
+    } else {
+      result.push({ ...item });
+    }
+  }
+  return result;
 }
 
 // 手术治疗条目
@@ -734,19 +783,66 @@ export default function ClinicWorkstationPage() {
 
   // 诊断
   const [consultDiagnosis, setConsultDiagnosis] = useState('');
+  const [diagnosisOptions, setDiagnosisOptions] = useState<DiagnosisOption[]>([]);
+  const [customDiagnoses, setCustomDiagnoses] = useState<DiagnosisOption[]>([]);
+  const [icd10Loaded, setIcd10Loaded] = useState(false);
+  const isSettingFromOptionsRef = useRef(false);
 
-  // 诊断自动编号：将每行诊断前加上 1. 2. 3.
-  const numberDiagnoses = (text: string): string => {
-    const lines = text
-      .split('\n')
-      .map((line) => line.replace(/^\d+\.\s*/, '').trim())
-      .filter((line) => line.length > 0);
-    return lines.map((line, idx) => `${idx + 1}. ${line}`).join('\n');
+  useEffect(() => {
+    loadIcd10()
+      .then(() => setIcd10Loaded(true))
+      .catch(() => setIcd10Loaded(true));
+  }, []);
+
+  const allDiagnosisOptions = useMemo(() => {
+    const icdItems: DiagnosisOption[] = getIcd10Entries().map((entry: IcdEntry) => ({
+      key: entry.key,
+      name: entry.name,
+      code: entry.code,
+    }));
+    const customMap = new Map<string, DiagnosisOption>();
+    for (const c of customDiagnoses) customMap.set(c.key, c);
+    for (const it of icdItems) {
+      if (!customMap.has(it.key)) customMap.set(it.key, it);
+    }
+    return Array.from(customMap.values());
+  }, [customDiagnoses, icd10Loaded]);
+
+  const handleDiagnosisOptionsChange = (items: DiagnosisOption | DiagnosisOption[]) => {
+    const arr = Array.isArray(items) ? items : [items];
+    isSettingFromOptionsRef.current = true;
+    setDiagnosisOptions(arr);
+    // 同步格式化为编号字符串写回 consultDiagnosis
+    const merged = mergeDiagnosisSubcategories(arr);
+    const str = merged.map((item: DiagnosisOption, i: number) => `${i + 1}. ${item.name}`).join('\n');
+    setConsultDiagnosis(str);
+    // 微任务后重置标记，确保外部 setConsultDiagnosis 仍能触发同步
+    queueMicrotask(() => {
+      isSettingFromOptionsRef.current = false;
+    });
   };
 
-  const handleDiagnosisChange = (value: string) => {
-    setConsultDiagnosis(numberDiagnoses(value));
-  };
+  // 从字符串初始化 diagnosisOptions（当外部设置 consultDiagnosis 时）
+  useEffect(() => {
+    if (isSettingFromOptionsRef.current) return;
+    if (!consultDiagnosis.trim()) {
+      setDiagnosisOptions([]);
+      return;
+    }
+    const lines = consultDiagnosis.split('\n').filter((line: string) => line.trim());
+    const icdMap = new Map<string, DiagnosisOption>();
+    for (const entry of getIcd10Entries()) {
+      icdMap.set(entry.name, { key: entry.key, name: entry.name, code: entry.code });
+    }
+    const opts: DiagnosisOption[] = lines.map((line: string, i: number) => {
+      const name = line.replace(/^\d+\.\s*/, '').trim();
+      const matched = icdMap.get(name);
+      if (matched) return matched;
+      return { key: `init-custom-${i}-${name}`, name, code: '' };
+    });
+    setDiagnosisOptions(mergeDiagnosisSubcategories(opts));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [consultDiagnosis, icd10Loaded]);
 
   // 诊疗意见
   const [treatmentOpinion, setTreatmentOpinion] = useState('');
@@ -4730,19 +4826,39 @@ export default function ClinicWorkstationPage() {
                  </div>
                </div>
 
-            {/* ===== 8. 诊断（ICD搜索 + 自动编号） ===== */}
+            {/* ===== 8. 诊断 ===== */}
             <div>
               <SectionTitle icon={<FileText size={14} />} title="门诊诊断" />
               <div className="mt-3">
-                <IcdSearchInput
-                  label="搜索诊断（ICD-10/ICD-11）"
-                  value={consultDiagnosis}
-                  onChange={handleDiagnosisChange}
-                  placeholder="输入疾病名称或ICD编码搜索，选中后自动追加，多条诊断会自动编号"
-                  rows={4}
+                <SearchableSelect<DiagnosisOption>
+                  items={allDiagnosisOptions}
+                  value={diagnosisOptions.map((it: DiagnosisOption) => it.key)}
+                  onChange={handleDiagnosisOptionsChange}
+                  searchKeys={['name', 'code']}
+                  labelKey="name"
+                  valueKey="key"
+                  subLabelKey="code"
+                  placeholder="搜索诊断名称或ICD编码，如：抑郁症、焦虑症、F32、F41"
+                  multiple
+                  showChips
+                  allowCreate
+                  onCreate={(keyword: string) => {
+                    const newItem: DiagnosisOption = {
+                      key: `custom-${Date.now()}-${keyword}`,
+                      name: keyword,
+                      code: '',
+                    };
+                    setCustomDiagnoses((prev: DiagnosisOption[]) => [...prev, newItem]);
+                    setDiagnosisOptions((prev: DiagnosisOption[]) => [...prev, newItem]);
+                  }}
+                  renderItem={(item: DiagnosisOption, _selected: boolean) => (
+                    <span className="text-sm font-medium text-slate-800 truncate">
+                      {item.name}
+                    </span>
+                  )}
                 />
                 <p className="text-xs text-slate-400 mt-1">
-                  提示：多条诊断每行一条，保存时会自动按 1. 2. 3. 编号
+                  提示：点击选项即添加为诊断，多条诊断保存时自动按 1. 2. 3. 编号；支持手输自定义诊断
                 </p>
               </div>
             </div>
