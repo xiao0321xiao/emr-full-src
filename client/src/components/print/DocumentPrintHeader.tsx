@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import './document-print-header.css';
@@ -47,6 +47,21 @@ export function DocumentPrintHeader({
   const cnChars = splitCnChars(hospitalName);
   const enWords = splitEnWords(hospitalEnName);
 
+  const cnTitleRef = useRef<HTMLDivElement>(null);
+  const enTitleRef = useRef<HTMLDivElement>(null);
+  const [enScale, setEnScale] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!titleEn || !cnTitleRef.current || !enTitleRef.current) return;
+    const cnW = cnTitleRef.current.getBoundingClientRect().width;
+    const enW = enTitleRef.current.getBoundingClientRect().width;
+    if (cnW > 0 && enW > 0 && enW > cnW) {
+      setEnScale(cnW / enW);
+    } else {
+      setEnScale(1);
+    }
+  }, [title, titleEn]);
+
   return (
     <div className={cls} style={{ width: `${HEADER_WIDTH_PX}px` }}>
       <div className="doc-header-row">
@@ -65,17 +80,26 @@ export function DocumentPrintHeader({
           </div>
           {hospitalEnName && (
             <div className="doc-hospital-name-en">
-              {enWords.map((word: string, i: number) => (
-                <span key={i}>{word}</span>
+              {enWords.map((w: string, i: number) => (
+                <span key={i}>{w}</span>
               ))}
             </div>
           )}
         </div>
       </div>
       <div className="doc-record-title-wrap">
-        <div className="doc-record-title">{title}</div>
+        <div ref={cnTitleRef} className="doc-record-title">{title}</div>
         {titleEn && (
-          <div className="doc-record-title-en">{titleEn}</div>
+          <div
+            ref={enTitleRef}
+            className="doc-record-title-en"
+            style={{
+              transform: enScale !== null && enScale < 1 ? `scaleX(${enScale})` : undefined,
+              transformOrigin: 'center top',
+            }}
+          >
+            {titleEn}
+          </div>
         )}
       </div>
     </div>
@@ -108,7 +132,32 @@ export function buildDocumentHeaderHtml(
 
   const titleCnHtml = title;
   const titleEnHtml = titleEn
-    ? `<div class="doc-record-title-en">${titleEn}</div>`
+    ? `<div class="doc-record-title-en" data-role="en-title">${titleEn}</div>`
+    : '';
+
+  const autoScaleScript = titleEn
+    ? `<script>
+(function(){
+  function tryFit(){
+    var header = document.currentScript ? document.currentScript.parentElement : document.querySelector('.doc-print-header');
+    if(!header) return;
+    var cnEl = header.querySelector('.doc-record-title');
+    var enEl = header.querySelector('[data-role="en-title"]');
+    if(!cnEl || !enEl) return;
+    var cw = cnEl.getBoundingClientRect().width;
+    var ew = enEl.getBoundingClientRect().width;
+    if(cw > 0 && ew > 0 && ew > cw){
+      enEl.style.transform = 'scaleX(' + (cw / ew) + ')';
+      enEl.style.transformOrigin = 'center top';
+    }
+  }
+  if(document.readyState === 'complete'){
+    tryFit();
+  } else {
+    window.addEventListener('load', tryFit);
+  }
+})();
+<\/script>`
     : '';
 
   return `
@@ -121,9 +170,10 @@ export function buildDocumentHeaderHtml(
     </div>
   </div>
   <div class="doc-record-title-wrap">
-    <div class="doc-record-title">${titleCnHtml}</div>
+    <div class="doc-record-title" data-role="cn-title">${titleCnHtml}</div>
     ${titleEnHtml}
   </div>
+  ${autoScaleScript}
 </div>`;
 }
 
@@ -140,7 +190,7 @@ export const DOCUMENT_HEADER_CSS = `
 .doc-print-header .doc-hospital-name-en > span { display: inline-block; flex: 0 0 auto; }
 .doc-print-header .doc-record-title-wrap { display: flex; flex-direction: column; align-items: center; margin-top: 6px; }
 .doc-print-header .doc-record-title { display: inline-block; font-size: 16pt; font-weight: bold; color: #000; font-family: "SimHei", "黑体", "STHeiti", sans-serif; line-height: 1.3; text-align: center; letter-spacing: normal; white-space: nowrap; }
-.doc-print-header .doc-record-title-en { display: block; width: 100%; font-size: 10pt; color: #000; margin-top: 4px; font-family: Georgia, serif; line-height: 1.3; text-align: center; letter-spacing: normal; }
+.doc-print-header .doc-record-title-en { display: block; font-size: 10pt; color: #000; margin-top: 4px; font-family: Georgia, serif; line-height: 1.3; text-align: center; letter-spacing: normal; white-space: nowrap; }
 `;
 
 export default DocumentPrintHeader;
