@@ -95,6 +95,7 @@ export function PatientSelect(props: PatientSelectProps) {
   const [hasSearched, setHasSearched] = useState(false);
   const hasSearchedRef = useRef(false);
   const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
+  const [searchError, setSearchError] = useState<string>('');
 
   const useStaticItems = items !== undefined;
 
@@ -126,74 +127,64 @@ export function PatientSelect(props: PatientSelectProps) {
     if (useStaticItems) return;
     if (debounceRef.current) clearTimeout(debounceRef.current);
     const kw = keyword.trim();
-    if (!kw) {
-      setSearchResults([]);
-      setLoading(false);
-      setHasSearched(false);
-      hasSearchedRef.current = false;
-      return;
-    }
-    if (kw.length < 2) {
-      setSearchResults([]);
-      setLoading(false);
-      setHasSearched(true);
-      hasSearchedRef.current = true;
-      return;
-    }
     setLoading(true);
+    setSearchError('');
     debounceRef.current = setTimeout(async () => {
       const results: Patient[] = [];
       const seenIds = new Set<string>();
+      let failedCount = 0;
+      let targetCount = 0;
 
-      try {
-        // 1. 门诊接口
-        if (patientType === 'all' || patientType === 'outpatient') {
-          try {
-            const res = await api.searchPatients({
-              keyword: kw,
-              page: 1,
-              pageSize: 50,
-            });
-            for (const item of res.items) {
-              const p = searchItemToPatient(item);
-              if (!seenIds.has(p.id)) {
-                seenIds.add(p.id);
-                results.push(p);
-              }
+      // 1. 门诊接口
+      if (patientType === 'all' || patientType === 'outpatient') {
+        targetCount += 1;
+        try {
+          const res = await api.searchPatients({
+            keyword: kw || undefined,
+            page: 1,
+            pageSize: kw ? 50 : 20,
+          });
+          for (const item of res.items) {
+            const p = searchItemToPatient(item);
+            if (!seenIds.has(p.id)) {
+              seenIds.add(p.id);
+              results.push(p);
             }
-          } catch (err) {
-            logger.warn('搜索门诊患者失败', err);
           }
+        } catch (err) {
+          logger.warn('搜索门诊患者失败', err);
+          failedCount += 1;
         }
-        // 2. 住院接口
-        if (patientType === 'all' || patientType === 'inpatient') {
-          try {
-            const res = await api.listInpatients({
-              page: 1,
-              pageSize: 50,
-              keyword: kw,
-            });
-            for (const item of res.items) {
-              const p = inpatientToPatient(item);
-              if (!seenIds.has(p.id)) {
-                seenIds.add(p.id);
-                results.push(p);
-              }
-            }
-          } catch (err) {
-            logger.warn('搜索住院患者失败', err);
-          }
-        }
-        setSearchResults(results);
-      } catch (err) {
-        logger.error('搜索患者失败', err);
-        setSearchResults([]);
-      } finally {
-        setLoading(false);
-        setHasSearched(true);
-        hasSearchedRef.current = true;
       }
-    }, 300);
+      // 2. 住院接口
+      if (patientType === 'all' || patientType === 'inpatient') {
+        targetCount += 1;
+        try {
+          const res = await api.listInpatients({
+            page: 1,
+            pageSize: kw ? 50 : 20,
+            keyword: kw || undefined,
+          });
+          for (const item of res.items) {
+            const p = inpatientToPatient(item);
+            if (!seenIds.has(p.id)) {
+              seenIds.add(p.id);
+              results.push(p);
+            }
+          }
+        } catch (err) {
+          logger.warn('搜索住院患者失败', err);
+          failedCount += 1;
+        }
+      }
+      if (targetCount > 0 && failedCount === targetCount) {
+        setSearchError('患者搜索服务暂不可用，请稍后重试');
+      }
+      setSearchResults(results);
+      setLoading(false);
+      setHasSearched(true);
+      hasSearchedRef.current = true;
+    }, kw ? 300 : 0);
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
@@ -239,13 +230,11 @@ export function PatientSelect(props: PatientSelectProps) {
   const kw = keyword.trim();
   const emptyText = useStaticItems
     ? '无匹配患者'
-    : !hasSearched && searchResults.length === 0
-    ? '请输入关键词搜索'
-    : kw.length > 0 && kw.length < 2
-    ? '请输入至少 2 个字符'
-    : loading
-    ? '搜索中...'
-    : !loading && hasSearched && searchResults.length === 0
+    : loading || !hasSearched
+    ? '加载中...'
+    : searchError
+    ? searchError
+    : searchResults.length === 0
     ? '无匹配患者'
     : '';
 
