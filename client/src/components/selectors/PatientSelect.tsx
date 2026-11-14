@@ -9,6 +9,10 @@ import * as api from '@client/src/api/his';
 import type { HisInpatient, PatientSearchItem } from '@shared/api.interface';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { cn } from '@client/src/lib/utils';
+import {
+  getRecentPatients,
+  searchGlobalPatients,
+} from '@client/src/utils/patient-store';
 
 interface PatientSelectBaseProps {
   allowCreate?: boolean;
@@ -132,7 +136,8 @@ export function PatientSelect(props: PatientSelectProps) {
     debounceRef.current = setTimeout(async () => {
       const results: Patient[] = [];
       const seenIds = new Set<string>();
-      let failedCount = 0;
+      let apiFailed = false;
+      let apiEmpty = false;
 
       try {
         const res = await api.searchPatients({
@@ -148,14 +153,28 @@ export function PatientSelect(props: PatientSelectProps) {
             results.push(p);
           }
         }
+        apiEmpty = results.length === 0;
       } catch (err) {
-        logger.warn('搜索患者失败', err);
-        failedCount += 1;
+        logger.warn('搜索患者失败，使用本地兜底', err);
+        apiFailed = true;
       }
 
-      if (failedCount > 0) {
-        setSearchError('患者搜索服务暂不可用，请稍后重试');
+      // 后端不可用或结果为空时，使用本地 patient-store 兜底
+      if (apiFailed || apiEmpty) {
+        const localResults: Patient[] = kw
+          ? searchGlobalPatients(kw, activeType as 'all' | 'inpatient' | 'outpatient').slice(0, 20)
+          : getRecentPatients(20, activeType as 'all' | 'inpatient' | 'outpatient');
+        for (const p of localResults) {
+          if (!seenIds.has(p.id)) {
+            seenIds.add(p.id);
+            results.push(p);
+          }
+        }
+        if (apiFailed) {
+          setSearchError('');
+        }
       }
+
       setSearchResults(results);
       setLoading(false);
       setHasSearched(true);

@@ -3091,6 +3091,7 @@ const ClinicConsultPage = () => {
       physicalExam: record.physicalExam,
       auxiliaryExam: encodeAuxExamScalesIntoText(record.auxiliaryExam, record.auxiliaryExamScales),
       auxiliaryExamSpecialtyExams: record.auxiliaryExamSpecialtyExams,
+      preliminaryImpressions: record.preliminaryImpressions ?? [],
       diagnoses: apiDiagnoses,
       treatmentPlan: record.treatmentPlan,
       nonDrugTreatment: record.nonDrugTreatment,
