@@ -8,10 +8,19 @@ export function printDocument(bodyHtml: string, title = '打印'): void {
 <title>${title}</title>
 <style>
 @page { size: A4 portrait; margin: 0; }
-html, body { margin: 0; padding: 0; width: 210mm; min-height: 297mm; }
-body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.6; color: #1a1a1a; background: #fff; }
+html, body { margin: 0; padding: 0; }
+body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.6; color: #1a1a1a; background: #fff; width: 210mm; }
 * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 img { max-width: 100%; }
+input, textarea, select {
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
+  -webkit-appearance: none !important;
+  appearance: none !important;
+  color: #000 !important;
+}
 </style>
 </head>
 <body>

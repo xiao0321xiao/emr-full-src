@@ -2425,7 +2425,7 @@ function renderFormSections(
             className={`font-bold doc-section-title ${titleClass}`}
             style={{ fontSize: '15px', marginTop: '16px', marginBottom: '8px' }}
           >
-            {secNumberPrefix}{section.name}
+            {section.name}
           </div>
         )}
         {showPatientInfoInSection && (
@@ -3263,9 +3263,8 @@ function buildPrintSections(
       const isFirstSameName = si === 0 && section.name === template.name;
       const firstSectionPatientHtml = si === 0 && section.name === '基本信息' && template.id === 9 ? patientInfoHtml : '';
       const secIdx = getVisibleSecIndex(si);
-      const secPrefix = isFirstSameName ? '' : `${numToCn(secIdx)}、`;
       return `
-        ${isFirstSameName ? '' : `<div class="section-title ${sectionBodyClass}">${secPrefix}${section.name}</div>`}
+        ${isFirstSameName ? '' : `<div class="section-title ${sectionBodyClass}">${section.name}</div>`}
         ${firstSectionPatientHtml}
         <div class="section-body ${sectionBodyClass}">
           ${shortRows.join('')}
