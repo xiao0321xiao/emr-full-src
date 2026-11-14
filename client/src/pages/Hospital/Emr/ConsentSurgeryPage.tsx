@@ -27,7 +27,9 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
+import DocumentPrintHeader from '@client/src/components/print/DocumentPrintHeader';
 import { Input } from '@client/src/components/ui/input';
+import { DatePicker } from '@client/src/components/ui/date-picker';
 import { Checkbox } from '@client/src/components/ui/checkbox';
 import { Textarea } from '@client/src/components/ui/textarea';
 import {
@@ -1312,11 +1314,11 @@ export default function ConsentSurgeryPage() {
                          {familyRelation !== '本人' && (
                            <div className="ml-24 mt-2">
                              <label className="text-xs text-slate-600 mb-1 block">签字日期</label>
-                             <Input
-                               type="date"
+                             <DatePicker
                                value={familySignDate}
-                               onChange={(e) => setFamilySignDate(e.target.value)}
-                               className="text-sm w-40"
+                               onChange={setFamilySignDate}
+                               placeholder="请选择签字日期"
+                               className="text-sm w-40 h-9"
                              />
                            </div>
                          )}
@@ -1361,11 +1363,11 @@ export default function ConsentSurgeryPage() {
                             <Calendar className="w-3.5 h-3.5 inline mr-1" />
                             日期时间
                           </label>
-                          <Input
-                            type="date"
+                          <DatePicker
                             value={consentDate}
-                            onChange={(e) => setConsentDate(e.target.value)}
-                            className="relative z-10 text-sm w-44"
+                            onChange={setConsentDate}
+                            placeholder="请选择日期"
+                            className="relative z-10 text-sm w-44 h-9"
                           />
                         </div>
                       </div>
@@ -1498,27 +1500,13 @@ export default function ConsentSurgeryPage() {
         }}
       >
         {/* 抬头 */}
-        <div style={{ textAlign: 'center', marginBottom: '20px' }}>
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '12px' }}>
-            <Image
-              src={nailongEmblem}
-              alt="院徽"
-              style={{ width: '48px', height: '48px', borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }}
-            />
-            <div style={{ textAlign: 'center', minWidth: '340px' }}>
-              <div style={{ fontSize: '26px', fontWeight: 'bold', letterSpacing: '3px', textAlign: 'center', lineHeight: 1.2 }}>
-                {hospitalName}
-              </div>
-              <div style={{ fontSize: '11px', letterSpacing: '2px', color: '#555', marginTop: '5px', textAlign: 'center', fontFamily: 'Georgia, "Times New Roman", serif' }}>
-                {hospitalEnName}
-              </div>
-            </div>
-          </div>
-          <div style={{ fontSize: '22px', fontWeight: 'bold', margin: '10px 0 5px', letterSpacing: '4px' }}>
-            手术知情同意书
-          </div>
-          <div style={{ borderBottom: '2px solid #000', margin: '10px 0 20px' }} />
-        </div>
+        <DocumentPrintHeader
+          hospitalName={hospitalName}
+          hospitalEnName={hospitalEnName}
+          title="手术知情同意书"
+          titleEn="SURGICAL CONSENT FORM"
+          showDivider={true}
+        />
 
         {/* 患者信息 */}
         <div

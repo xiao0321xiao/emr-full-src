@@ -140,9 +140,9 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
 
   const labelStyle: React.CSSProperties = {
     whiteSpace: 'nowrap',
-    width: '110px',
-    padding: '2px 4px',
-    textAlign: 'center',
+    minWidth: '72px',
+    padding: '2px 6px 2px 8px',
+    textAlign: 'left',
     verticalAlign: 'middle',
     fontWeight: 700,
     backgroundColor: '#fff',
@@ -151,11 +151,11 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
 
   const wideLabelStyle: React.CSSProperties = {
     ...labelStyle,
-    width: '110px',
+    minWidth: '88px',
   };
 
   const valueStyle: React.CSSProperties = {
-    textAlign: 'center',
+    textAlign: 'left',
     verticalAlign: 'middle',
     whiteSpace: 'normal',
     wordBreak: 'break-all',
@@ -164,6 +164,12 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
     backgroundColor: '#fff',
     color: '#000',
     padding: '4px 6px',
+  };
+
+  const valueNumStyle: React.CSSProperties = {
+    ...valueStyle,
+    textAlign: 'right',
+    fontVariantNumeric: 'tabular-nums',
   };
 
   const longValueStyle: React.CSSProperties = {
@@ -300,7 +306,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
         </div>
 
         {/* 信息表格 */}
-        <table className="print-table" style={{ width: '100%', tableLayout: 'fixed', borderCollapse: 'collapse' }}>
+        <table className="print-table" style={{ width: '100%', tableLayout: 'auto', borderCollapse: 'collapse' }}>
           <tbody>
             {/* 第1行：姓名 / 性别 / 年龄 / 出生日期 / 科室 / 联系电话 */}
             <tr className="no-break-inside">
@@ -309,7 +315,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
               <th style={labelStyle}>性别</th>
               <td style={valueStyle}>{data.gender || ''}</td>
               <th style={labelStyle}>年龄</th>
-              <td style={valueStyle}>{formatAge(data.age)}</td>
+              <td style={valueNumStyle}>{formatAge(data.age)}</td>
               <th style={labelStyle}>申请科室</th>
               <td style={{ ...valueStyle, fontSize: '9pt' }}>{data.dept || ''}</td>
             </tr>
@@ -424,9 +430,9 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
               <th style={labelStyle}>是否备血</th>
               <td style={valueStyle}>{data.bloodPreparation || '否'}</td>
               <th style={labelStyle}>备血量</th>
-              <td style={valueStyle}>{data.bloodAmount || ''}</td>
-              <th style={labelStyle}>预计出血量</th>
-              <td style={valueStyle}>{data.bloodLoss || ''}</td>
+              <td style={valueNumStyle}>{data.bloodAmount || ''}</td>
+              <th style={{ ...wideLabelStyle, textAlign: 'left' }}>预计出血量</th>
+              <td style={valueNumStyle}>{data.bloodLoss || ''}</td>
               <th style={labelStyle}>是否皮试</th>
               <td style={valueStyle}>{data.skinTest || '否'}</td>
             </tr>

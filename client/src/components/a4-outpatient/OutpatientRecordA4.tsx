@@ -344,7 +344,7 @@ export function OutpatientRecordA4({
                     <strong>{p.drugName}</strong>
                   </td>
                   <td>{p.spec || p.dosageForm || '—'}</td>
-                  <td>{p.quantity || '—'}</td>
+                  <td className="rx-qty">{p.quantity || '—'}</td>
                   <td className="rx-usage">
                     {p.usage || p.frequency
                       ? `${p.usage || ''} ${p.frequency || ''}`.trim()
