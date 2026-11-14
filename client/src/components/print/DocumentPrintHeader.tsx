@@ -49,9 +49,7 @@ export function DocumentPrintHeader({
 
   const cnTitleRef = useRef<HTMLDivElement>(null);
   const enTitleRef = useRef<HTMLDivElement>(null);
-  const namesRef = useRef<HTMLDivElement>(null);
   const [enScale, setEnScale] = useState<number | null>(null);
-  const [emblemHeight, setEmblemHeight] = useState<number>(EMBLEM_SIZE_PX);
 
   useEffect(() => {
     if (!titleEn || !cnTitleRef.current || !enTitleRef.current) return;
@@ -64,12 +62,6 @@ export function DocumentPrintHeader({
     }
   }, [title, titleEn]);
 
-  useEffect(() => {
-    if (!namesRef.current) return;
-    const h = namesRef.current.getBoundingClientRect().height;
-    if (h > 0) setEmblemHeight(h);
-  }, [hospitalName, hospitalEnName]);
-
   return (
     <div className={cls} style={{ width: `${HEADER_WIDTH_PX}px` }}>
       <div className="doc-header-row">
@@ -79,14 +71,11 @@ export function DocumentPrintHeader({
           className="doc-hospital-emblem"
           placeholder="empty"
           style={{
-            height: `${emblemHeight}px`,
-            width: `${emblemHeight}px`,
-            flexShrink: 0,
-            objectFit: 'contain',
-            display: 'block',
+            width: `${EMBLEM_SIZE_PX}px`,
+            height: `${EMBLEM_SIZE_PX}px`,
           }}
         />
-        <div ref={namesRef} className="doc-hospital-names">
+        <div className="doc-hospital-names">
           <div className="doc-hospital-name-cn">
             {cnChars.map((ch: string, i: number) => (
               <span key={i}>{ch}</span>
@@ -205,6 +194,8 @@ export const DOCUMENT_HEADER_CSS = `
 .doc-print-header .doc-record-title-wrap { display: flex; flex-direction: column; align-items: center; margin-top: 6px; }
 .doc-print-header .doc-record-title { display: inline-block; font-size: 16pt; font-weight: bold; color: #000; font-family: "SimHei", "黑体", "STHeiti", sans-serif; line-height: 1.3; text-align: center; letter-spacing: normal; white-space: nowrap; }
 .doc-print-header .doc-record-title-en { display: block; font-size: 10pt; color: #000; margin-top: 4px; font-family: Georgia, serif; line-height: 1.3; text-align: center; letter-spacing: normal; white-space: nowrap; }
+@media print { .doc-print-header .doc-hospital-emblem { width: 68px !important; height: 68px !important; object-fit: contain !important; } }
+.export-mode .doc-print-header .doc-hospital-emblem { width: 68px !important; height: 68px !important; object-fit: contain !important; }
 `;
 
 export default DocumentPrintHeader;

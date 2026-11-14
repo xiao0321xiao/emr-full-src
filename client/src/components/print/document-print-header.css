@@ -35,7 +35,7 @@
   width: 64px;
   height: 64px;
   border-radius: 50%;
-  object-fit: contain;
+  object-fit: cover;
   flex-shrink: 0;
   display: block;
   background: transparent;
@@ -113,4 +113,18 @@
   text-align: center;
   letter-spacing: normal;
   white-space: nowrap;
+}
+
+@media print {
+  .doc-print-header .doc-hospital-emblem {
+    width: 68px !important;
+    height: 68px !important;
+    object-fit: contain !important;
+  }
+}
+
+.export-mode .doc-print-header .doc-hospital-emblem {
+  width: 68px !important;
+  height: 68px !important;
+  object-fit: contain !important;
 }
