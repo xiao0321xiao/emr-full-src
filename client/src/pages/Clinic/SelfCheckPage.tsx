@@ -1,6 +1,7 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Button } from '@client/src/components/ui/button';
 import { SurgeryRequestPrint } from '@client/src/components/SurgeryRequestPrint';
+import { useSearchParams } from 'react-router-dom';
 
 interface CheckResult {
   name: string;
@@ -57,8 +58,19 @@ const mockSurgeryData = {
 const SelfCheckPage: React.FC = () => {
   const [results, setResults] = useState<CheckResult[]>([]);
   const [running, setRunning] = useState(false);
+  const [searchParams] = useSearchParams();
+  const autoRun = searchParams.get('auto') === '1';
   const measureRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const hasRunRef = useRef(false);
+
+  useEffect(() => {
+    if (autoRun && !hasRunRef.current) {
+      hasRunRef.current = true;
+      void runAllChecks();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoRun]);
 
   const runAllChecks = async () => {
     setRunning(true);
@@ -130,22 +142,21 @@ const SelfCheckPage: React.FC = () => {
     try {
       const paper = measureRef.current?.querySelector('#surgery-request-paper') as HTMLElement | null;
       if (paper) {
-        const { exportA4PagedImages } = await import('@client/src/utils/export-a4-image');
         const origPaperDisplay = paper.style.display;
         paper.style.display = 'block';
         try {
           const canvas = await exportFirstPageToCanvas(paper);
           if (canvas) {
-            const { leftPx, rightPx, topPx, bottomPx, nonWhiteCount, width, height } = analyzeCanvas(canvas);
+            const { leftPx, rightPx, topPx, bottomPx, nonWhiteCount, width, height, edgeProfile } = analyzeCanvas(canvas);
             const leftMargin = leftPx;
             const rightMargin = width - rightPx - 1;
             const centerDiff = Math.abs(leftMargin - rightMargin);
             const isCentered = centerDiff < 30;
-            const notClipped = leftPx > 10 && rightPx < width - 10;
+            const notClipped = leftPx > 50 && rightPx < width - 50;
             allResults.push({
               name: '导出图片左边界与居中',
               passed: notClipped && isCentered,
-              value: `画布${width}×${height}px，内容左边界${leftPx}px、右边界${rightPx}px，左右边距差${centerDiff}px`,
+              value: `画布${width}×${height}px，内容左边界${leftPx}px、右边界${rightPx}px，边距差${centerDiff}px，非白像素${nonWhiteCount}个 | 边缘:${edgeProfile}`,
               detail: notClipped
                 ? `未裁切，${isCentered ? '基本居中' : '有偏移'}`
                 : '存在裁切',
@@ -202,13 +213,58 @@ const SelfCheckPage: React.FC = () => {
 
   const exportFirstPageToCanvas = async (el: HTMLElement): Promise<HTMLCanvasElement | null> => {
     try {
-      const { toPng, toCanvas } = await import('html-to-image');
-      const canvas = await toCanvas(el, {
-        pixelRatio: 2,
-        cacheBust: true,
-        backgroundColor: '#ffffff',
-      });
-      return canvas as HTMLCanvasElement;
+      const { toPng } = await import('html-to-image');
+      const PAGE_WIDTH_PX = 794;
+      const PAGE_PADDING_PX = 76;
+
+      const clone = el.cloneNode(true) as HTMLElement;
+      clone.style.margin = '0';
+      clone.style.padding = `${PAGE_PADDING_PX}px`;
+      clone.style.boxSizing = 'border-box';
+      clone.style.width = `${PAGE_WIDTH_PX}px`;
+      clone.style.minWidth = '0';
+      clone.style.maxWidth = 'none';
+      clone.style.minHeight = 'auto';
+      clone.style.maxHeight = 'none';
+      clone.style.height = 'auto';
+      clone.style.position = 'relative';
+      clone.style.top = '0';
+      clone.style.left = '0';
+      clone.style.display = 'block';
+      clone.style.visibility = 'visible';
+      clone.style.opacity = '1';
+      clone.style.overflow = 'visible';
+      clone.style.background = '#fff';
+      clone.style.marginLeft = '0';
+      clone.style.marginRight = '0';
+
+      const stage = document.createElement('div');
+      stage.style.cssText = 'position:fixed;left:0;top:0;margin:0;padding:0;transform:none;width:794px;height:auto;background:#fff;z-index:999999;border:none;overflow:visible;pointer-events:none;box-sizing:border-box;';
+      stage.appendChild(clone);
+      document.body.appendChild(stage);
+
+      try {
+        const dataUrl = await toPng(stage, {
+          pixelRatio: 2,
+          cacheBust: true,
+          backgroundColor: '#ffffff',
+        });
+        const img = new Image();
+        img.src = dataUrl;
+        await new Promise<void>((resolve, reject) => {
+          img.onload = () => resolve();
+          img.onerror = () => reject(new Error('图片加载失败'));
+        });
+        const canvas = document.createElement('canvas');
+        canvas.width = img.naturalWidth;
+        canvas.height = img.naturalHeight;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return null;
+        ctx.drawImage(img, 0, 0);
+        return canvas;
+      } finally {
+        if (stage.parentNode) stage.parentNode.removeChild(stage);
+      }
     } catch {
       return null;
     }
@@ -216,7 +272,7 @@ const SelfCheckPage: React.FC = () => {
 
   const analyzeCanvas = (canvas: HTMLCanvasElement) => {
     const ctx = canvas.getContext('2d');
-    if (!ctx) return { leftPx: 0, rightPx: 0, topPx: 0, bottomPx: 0, nonWhiteCount: 0, width: canvas.width, height: canvas.height };
+    if (!ctx) return { leftPx: 0, rightPx: 0, topPx: 0, bottomPx: 0, nonWhiteCount: 0, width: canvas.width, height: canvas.height, edgeProfile: '' };
     const w = canvas.width;
     const h = canvas.height;
     const imgData = ctx.getImageData(0, 0, w, h);
@@ -226,6 +282,8 @@ const SelfCheckPage: React.FC = () => {
     let topPx = h;
     let bottomPx = -1;
     let nonWhiteCount = 0;
+
+    const colCounts: number[] = new Array(Math.min(200, w)).fill(0);
 
     for (let y = 0; y < h; y += 2) {
       for (let x = 0; x < w; x += 2) {
@@ -241,9 +299,16 @@ const SelfCheckPage: React.FC = () => {
           if (x > rightPx) rightPx = x;
           if (y < topPx) topPx = y;
           if (y > bottomPx) bottomPx = y;
+          if (x < colCounts.length) colCounts[x]++;
         }
       }
     }
+
+    const edgeCols: string[] = [];
+    for (let i = 0; i < Math.min(20, colCounts.length); i++) {
+      if (colCounts[i] > 0) edgeCols.push(`x${i}:${colCounts[i]}`);
+    }
+    const edgeProfile = edgeCols.length > 0 ? edgeCols.join(',') : '前20列均为纯白';
 
     return {
       leftPx: leftPx === w ? 0 : leftPx,
@@ -253,15 +318,30 @@ const SelfCheckPage: React.FC = () => {
       nonWhiteCount,
       width: w,
       height: h,
+      edgeProfile,
     };
   };
 
   const passedCount = results.filter((r: CheckResult) => r.passed).length;
   const totalCount = results.length;
 
+  const plainText = results.length > 0
+    ? results.map((r: CheckResult, i: number) =>
+        `${i + 1}. [${r.passed ? 'PASS' : 'FAIL'}] ${r.name} = ${r.value}${r.detail ? ` | ${r.detail}` : ''}`,
+      ).join('\n')
+    : '';
+
   return (
     <div className="min-h-screen bg-slate-50 p-6">
       <div className="max-w-4xl mx-auto">
+        {plainText && (
+          <pre
+            data-testid="self-check-result"
+            className="bg-black text-green-400 p-4 rounded-lg mb-6 font-mono text-sm whitespace-pre-wrap leading-relaxed"
+          >
+            {plainText}
+          </pre>
+        )}
         <h1 className="text-2xl font-bold mb-2">内部自检工具</h1>
         <p className="text-gray-500 text-sm mb-6">一键检测打印与导出的关键指标，仅开发/管理员使用</p>
 
