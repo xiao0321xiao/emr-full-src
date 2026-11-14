@@ -1,6 +1,5 @@
-import { useState, useMemo, useEffect, useCallback } from 'react';
-import { Check } from 'lucide-react';
-import { SearchMultiSelect } from '@client/src/components/SearchMultiSelect';
+import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
+import { X, Search, ChevronDown } from 'lucide-react';
 import { searchIcd, loadIcd10, loadIcd11 } from '@client/src/data/icd-search';
 import type { IcdEntry } from '@client/src/data/icd-search';
 import { logger } from '@lark-apaas/client-toolkit/logger';
@@ -59,7 +58,10 @@ export function DiagnosisSelect(props: DiagnosisSelectProps) {
   } = props;
 
   const multiple = props.multiple ?? false;
+  const wrapperRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
+  const [open, setOpen] = useState(false);
   const [keyword, setKeyword] = useState('');
   const [results, setResults] = useState<DiagnosisItem[]>([]);
   const [isSearching, setIsSearching] = useState(false);
@@ -92,7 +94,7 @@ export function DiagnosisSelect(props: DiagnosisSelectProps) {
       logger.error('ICD搜索失败', err);
       setResults([]);
     }
-    setTimeout(() => setIsSearching(false), 100);
+    setTimeout(() => setIsSearching(false), 50);
   }, [icdVersion]);
 
   useEffect(() => {
@@ -121,45 +123,6 @@ export function DiagnosisSelect(props: DiagnosisSelectProps) {
     return (props as DiagnosisSelectMultiProps).value ?? [];
   }, [multiple, props]);
 
-  const handleSearch = async (kw: string) => {
-    setKeyword(kw);
-    if (!icdLoaded) return;
-    doSearch(kw);
-  };
-
-  const handleCreate = (kw: string) => {
-    const customDiag: DiagnosisItem = {
-      id: `custom_diag_${Date.now()}`,
-      name: kw.trim(),
-      code: 'CUSTOM',
-      icdType: 'ICD-10',
-    };
-    setCustomItems((prev) => [...prev, customDiag]);
-    if (multiple) {
-      const current = [...valueArr, customDiag.id];
-      const items = allItems.filter((d) => current.includes(d.id));
-      const missing = current.filter((v) => !items.some((i) => i.id === v));
-      const missingItems = missing.map((v) => ({
-        id: v,
-        name: v.startsWith('custom_diag_') ? v : v,
-        code: 'CUSTOM',
-        icdType: 'ICD-10' as const,
-      }));
-      const allSelected = [...items, ...missingItems];
-      (props as DiagnosisSelectMultiProps).onChange(allSelected);
-    } else {
-      (props as DiagnosisSelectSingleProps).onChange(customDiag);
-    }
-  };
-
-  const handleChange = (val: DiagnosisItem | DiagnosisItem[]) => {
-    if (multiple) {
-      (props as DiagnosisSelectMultiProps).onChange(val as DiagnosisItem[]);
-    } else {
-      (props as DiagnosisSelectSingleProps).onChange(val as DiagnosisItem);
-    }
-  };
-
   const displayLabel = (item: DiagnosisItem): string => {
     if (dualCodeDisplay && item.code && item.code !== 'CUSTOM') {
       return `${item.name}（${item.code}）`;
@@ -167,53 +130,269 @@ export function DiagnosisSelect(props: DiagnosisSelectProps) {
     return item.name;
   };
 
+  const selectedItems = useMemo(() => {
+    const allMap = new Map<string, DiagnosisItem>();
+    [...allItems, ...customItems, ...selectedProp].forEach((d) => {
+      allMap.set(d.id, d);
+    });
+    return valueArr
+      .map((id) => allMap.get(id))
+      .filter(Boolean) as DiagnosisItem[];
+  }, [valueArr, allItems, customItems, selectedProp]);
+
+  const handleToggle = () => {
+    if (disabled) return;
+    const next = !open;
+    setOpen(next);
+    setKeyword('');
+    if (next) {
+      setTimeout(() => searchInputRef.current?.focus(), 0);
+    }
+  };
+
+  const handleClose = useCallback(() => {
+    setOpen(false);
+    setKeyword('');
+  }, []);
+
+  const handleSelectItem = (item: DiagnosisItem) => {
+    if (multiple) {
+      const ids = valueArr.includes(item.id)
+        ? valueArr.filter((v) => v !== item.id)
+        : [...valueArr, item.id];
+      const allMap = new Map<string, DiagnosisItem>();
+      [...allItems, ...customItems, ...selectedProp].forEach((d) => {
+        allMap.set(d.id, d);
+      });
+      const items = ids
+        .map((id) => allMap.get(id))
+        .filter(Boolean) as DiagnosisItem[];
+      (props as DiagnosisSelectMultiProps).onChange(items);
+      setKeyword('');
+      setTimeout(() => searchInputRef.current?.focus(), 0);
+    } else {
+      (props as DiagnosisSelectSingleProps).onChange(item);
+      handleClose();
+    }
+  };
+
+  const handleRemove = (id: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (multiple) {
+      const ids = valueArr.filter((v) => v !== id);
+      const allMap = new Map<string, DiagnosisItem>();
+      [...allItems, ...customItems, ...selectedProp].forEach((d) => {
+        allMap.set(d.id, d);
+      });
+      const items = ids
+        .map((_id) => allMap.get(_id))
+        .filter(Boolean) as DiagnosisItem[];
+      (props as DiagnosisSelectMultiProps).onChange(items);
+    } else {
+      (props as DiagnosisSelectSingleProps).onChange({
+        id: '',
+        name: '',
+        code: '',
+        icdType: 'ICD-10',
+      });
+    }
+  };
+
+  const handleCreate = () => {
+    const trimmed = keyword.trim();
+    if (!trimmed || !allowCreate) return;
+    const customDiag: DiagnosisItem = {
+      id: `custom_diag_${Date.now()}`,
+      name: trimmed,
+      code: 'CUSTOM',
+      icdType: 'ICD-10',
+    };
+    setCustomItems((prev) => [...prev, customDiag]);
+    if (multiple) {
+      const ids = [...valueArr, customDiag.id];
+      const allMap = new Map<string, DiagnosisItem>();
+      [...allItems, ...customItems, customDiag, ...selectedProp].forEach((d) => {
+        allMap.set(d.id, d);
+      });
+      const items = ids
+        .map((id) => allMap.get(id))
+        .filter(Boolean) as DiagnosisItem[];
+      (props as DiagnosisSelectMultiProps).onChange(items);
+      setKeyword('');
+      setTimeout(() => searchInputRef.current?.focus(), 0);
+    } else {
+      (props as DiagnosisSelectSingleProps).onChange(customDiag);
+      handleClose();
+    }
+  };
+
+  const handlePanelMouseDown = (e: React.MouseEvent) => {
+    e.stopPropagation();
+  };
+
+  const handleInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Escape') {
+      e.stopPropagation();
+      handleClose();
+    }
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if (allowCreate && keyword.trim() && allItems.length === 0) {
+        handleCreate();
+      } else if (allItems.length > 0) {
+        handleSelectItem(allItems[0]);
+      }
+    }
+  };
+
+  const hasSelected = selectedItems.length > 0;
+
   return (
-    <SearchMultiSelect<DiagnosisItem>
-      items={allItems}
-      value={multiple ? valueArr : valueArr[0] ?? ''}
-      onChange={handleChange}
-      searchKeys={['name', 'code']}
-      labelKey="name"
-      valueKey="id"
-      placeholder={placeholder}
-      disabled={disabled}
-      allowCreate={allowCreate}
-      onCreate={handleCreate}
-      multiple={multiple}
-      confirmMode={false}
-      onConfirm={multiple ? (props as DiagnosisSelectMultiProps).onConfirm : undefined}
-      loading={isSearching}
-      onSearch={handleSearch}
-      emptyText="无匹配诊断"
-      createText={(kw) => `+ 自定义诊断：${kw}`}
-      maxHeight={320}
-      renderItem={(item, selected) => (
-        <div className="flex items-center gap-2">
-          {multiple && (
-            <div
-              className={`flex-shrink-0 w-4 h-4 rounded border-2 flex items-center justify-center ${
-                selected
-                  ? 'border-blue-500 bg-blue-500 text-white'
-                  : 'border-slate-300'
-              }`}
-            >
-              {selected && <Check className="w-3 h-3" />}
-            </div>
-          )}
-          <div className="flex-1 min-w-0">
-            <div className="text-sm font-medium text-slate-800 truncate flex items-center gap-2">
-              {item.name}
-              {item.code && item.code !== 'CUSTOM' && (
-                <span className="text-xs text-slate-400 font-normal flex-shrink-0">
-                  ({item.code})
+    <div ref={wrapperRef} className="relative w-full">
+      <button
+        type="button"
+        onClick={handleToggle}
+        disabled={disabled}
+        className={`w-full flex items-center gap-2 min-h-[36px] px-3 py-1.5 border rounded-md text-left transition-colors ${
+          disabled
+            ? 'bg-slate-50 border-slate-200 text-slate-400 cursor-not-allowed'
+            : 'bg-white border-slate-300 text-slate-700 hover:border-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-400 focus:border-transparent'
+        }`}
+      >
+        {hasSelected ? (
+          <div className="flex-1 flex flex-wrap gap-1">
+            {selectedItems.map((item) => (
+              <span
+                key={item.id}
+                className="inline-flex items-center gap-1 px-2 py-0.5 bg-blue-50 text-blue-700 rounded text-sm"
+              >
+                <span className="truncate max-w-[180px]">
+                  {displayLabel(item)}
                 </span>
+                {!disabled && (
+                  <X
+                    className="w-3.5 h-3.5 flex-shrink-0 cursor-pointer hover:text-blue-900"
+                    onClick={(e) => handleRemove(item.id, e)}
+                  />
+                )}
+              </span>
+            ))}
+          </div>
+        ) : (
+          <span className="flex-1 text-slate-400 text-sm">{placeholder}</span>
+        )}
+        <ChevronDown
+          className={`w-4 h-4 flex-shrink-0 text-slate-400 transition-transform ${
+            open ? 'rotate-180' : ''
+          }`}
+        />
+      </button>
+
+      {open && (
+        <>
+          <div
+            className="fixed inset-0 z-50 bg-transparent"
+            onClick={handleClose}
+          />
+          <div
+            className="absolute left-0 right-0 top-full mt-1 z-[60] bg-white border border-slate-200 rounded-md shadow-lg overflow-hidden"
+            onMouseDown={handlePanelMouseDown}
+            onPointerDown={handlePanelMouseDown}
+          >
+            <div className="px-3 py-2 border-b border-slate-100">
+              <div className="flex items-center gap-2">
+                <Search className="w-4 h-4 text-slate-400 flex-shrink-0" />
+                <input
+                  ref={searchInputRef}
+                  type="text"
+                  value={keyword}
+                  onChange={(e) => setKeyword(e.target.value)}
+                  onKeyDown={handleInputKeyDown}
+                  onMouseDown={(e) => {
+                    e.stopPropagation();
+                  }}
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
+                  }}
+                  placeholder="搜索诊断名称或ICD编码..."
+                  className="flex-1 text-sm outline-none bg-transparent text-slate-700 placeholder:text-slate-400"
+                />
+              </div>
+            </div>
+
+            <div
+              className="max-h-[320px] overflow-y-auto"
+              onMouseDown={(e) => e.stopPropagation()}
+            >
+              {isSearching && (
+                <div className="py-6 text-center text-sm text-slate-400">
+                  搜索中...
+                </div>
+              )}
+
+              {!isSearching && keyword.trim() && allItems.length === 0 && (
+                <div className="py-6 text-center">
+                  <div className="text-sm text-slate-400 mb-2">无匹配诊断</div>
+                  {allowCreate && (
+                    <button
+                      type="button"
+                      onClick={handleCreate}
+                      className="text-sm text-blue-600 hover:text-blue-700 font-medium"
+                    >
+                      + 自定义诊断：{keyword.trim()}
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {!isSearching && !keyword.trim() && (
+                <div className="py-6 text-center text-sm text-slate-400">
+                  输入关键词搜索
+                </div>
+              )}
+
+              {!isSearching && allItems.length > 0 && (
+                <div>
+                  {allItems.map((item) => {
+                    const selected = valueArr.includes(item.id);
+                    return (
+                      <div
+                        key={item.id}
+                        onClick={() => handleSelectItem(item)}
+                        className={`px-3 py-2 cursor-pointer transition-colors ${
+                          selected
+                            ? 'bg-blue-50 text-blue-700'
+                            : 'hover:bg-slate-50 text-slate-700'
+                        }`}
+                      >
+                        <div className="text-sm font-medium truncate flex items-center gap-2">
+                          {item.name}
+                          {item.code && item.code !== 'CUSTOM' && (
+                            <span className="text-xs font-normal text-slate-400 flex-shrink-0">
+                              ({item.code})
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                  {allowCreate && keyword.trim() && (
+                    <div
+                      onClick={handleCreate}
+                      className="px-3 py-2 cursor-pointer hover:bg-slate-50 text-blue-600 border-t border-slate-100"
+                    >
+                      <div className="text-sm font-medium">
+                        + 自定义诊断：{keyword.trim()}
+                      </div>
+                    </div>
+                  )}
+                </div>
               )}
             </div>
           </div>
-        </div>
+        </>
       )}
-      renderSelectedLabel={(item) => displayLabel(item)}
-    />
+    </div>
   );
 }
 
