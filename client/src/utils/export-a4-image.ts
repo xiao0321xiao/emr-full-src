@@ -186,6 +186,7 @@ const COLOR_PROPS = new Set([
   'borderRightColor',
   'borderBottomColor',
   'borderLeftColor',
+  'borderColor',
   'outlineColor',
   'fill',
   'stroke',
@@ -725,6 +726,7 @@ export async function exportHtmlAsA4Images(
 
   let stage: HTMLElement | null = null;
   let loadingText: HTMLElement | null = null;
+  let contentWrap: HTMLElement | null = null;
 
   const setProgress = (text: string): void => {
     if (loadingText) loadingText.textContent = text;
@@ -733,13 +735,15 @@ export async function exportHtmlAsA4Images(
 
   const cleanup = (): void => {
     if (stage && stage.parentNode) stage.parentNode.removeChild(stage);
+    if (contentWrap && contentWrap.parentNode) contentWrap.parentNode.removeChild(contentWrap);
     if (loadingText && loadingText.parentNode) loadingText.parentNode.removeChild(loadingText);
     stage = null;
+    contentWrap = null;
     loadingText = null;
   };
 
   try {
-    // 1. 创建离屏 stage
+    // 1. 创建离屏 stage（仅作为占位，内容容器直接挂 body）
     stage = createStage();
 
     loadingText = document.createElement('div');
@@ -766,7 +770,7 @@ export async function exportHtmlAsA4Images(
     // 3. 创建内容容器（不加 padding，由 HTML 内部的 A4 纸容器自身承担 padding）
     //    wrapper 与纸面同宽、padding 为 0，只承担定位作用；
     //    真正的 20mm padding 由 .print-paper 负责（单层，无叠加）。
-    const contentWrap = document.createElement('div');
+    contentWrap = document.createElement('div');
     contentWrap.style.margin = '0';
     contentWrap.style.padding = '0';
     contentWrap.style.boxSizing = 'border-box';
@@ -785,6 +789,7 @@ export async function exportHtmlAsA4Images(
     contentWrap.style.opacity = '1';
     contentWrap.style.overflow = 'visible';
     contentWrap.style.background = '#fff';
+    contentWrap.style.zIndex = '999999';
 
     // 把 style 标签注入内容容器内（walkAndInlineStyles 前先让 CSS 生效）
     for (const sc of styleContents) {
@@ -798,7 +803,8 @@ export async function exportHtmlAsA4Images(
     bodyEl.innerHTML = bodyContent;
     contentWrap.appendChild(bodyEl);
 
-    stage.appendChild(contentWrap);
+    // 内容容器直接挂到 body 下，不嵌套在 stage 里，避免任何父级样式干扰
+    document.body.appendChild(contentWrap);
 
     // 4. onNodeReady 回调（用户可在样式内联前操作 DOM）
     if (onNodeReady) {
@@ -837,36 +843,110 @@ export async function exportHtmlAsA4Images(
       throw new Error(`容器尺寸异常: ${width}x${height}`);
     }
 
-    // 9. 截图：按纸面自身尺寸渲染，精确控制 width/height，排除滚动与变换偏移
+    // 9. 截图 + 自动偏移补偿：第一次导出后检测四边距，不达标则调整 left/top 重试
     setProgress('正在生成图片...');
     const paperWidth = PAGE_WIDTH_PX;
-    const paperHeight = contentWrap.offsetHeight;
-    const pngOptions = {
+
+    const buildPngOptions = (node: HTMLElement) => ({
       backgroundColor: '#ffffff',
       cacheBust: false,
       pixelRatio: PIXEL_RATIO,
       width: paperWidth,
-      height: paperHeight,
-      style: { margin: '0', transform: 'none' },
+      height: node.offsetHeight,
+      style: { margin: '0', padding: '0', transform: 'none' },
       imagePlaceholder: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
       onImageErrorHandler: (event: Event) => {
         logger.warn('导出图片时图片加载失败', event);
       },
-    };
+    });
+
+    const MAX_RETRY = 3;
+    const MARGIN_TOLERANCE = 2; // px, CSS 像素
+    let longDataUrl = '';
+    let adjustedLeft = 0; // CSS 像素
+    let adjustedTop = 0;
+
+    if (!contentWrap) throw new Error('内容容器未创建');
+
+    for (let attempt = 0; attempt <= MAX_RETRY; attempt += 1) {
+      if (attempt > 0) {
+        setProgress(`正在校准偏移（第 ${attempt} / ${MAX_RETRY} 次）...`);
+        contentWrap.style.left = `${adjustedLeft}px`;
+        contentWrap.style.top = `${adjustedTop}px`;
+        await waitForLayoutStable();
+      }
+
+      const pngOptions = buildPngOptions(contentWrap);
+      longDataUrl = await renderLongImage(contentWrap, pngOptions);
+
+      // 用第一张页面的裁切结果测量边距（长图顶部即第一页顶部）
+      const firstPageHeight = PAGE_HEIGHT_PX * PIXEL_RATIO;
+      const firstPageDataUrl = await ((): Promise<string> =>
+        new Promise<string>((resolve, reject) => {
+          const img = new Image();
+          img.onload = (): void => {
+            const canvas = document.createElement('canvas');
+            canvas.width = img.width;
+            canvas.height = Math.min(firstPageHeight, img.height);
+            const ctx = canvas.getContext('2d');
+            if (!ctx) {
+              reject(new Error('canvas 2d 不可用'));
+              return;
+            }
+            ctx.drawImage(img, 0, 0);
+            resolve(canvas.toDataURL('image/png'));
+          };
+          img.onerror = (): void => reject(new Error('长图加载失败'));
+          img.src = longDataUrl;
+        }))();
+
+      const margins = await measurePngMargins(firstPageDataUrl, PIXEL_RATIO);
+
+      const horizontalDiff = Math.abs(margins.left - margins.right);
+      const verticalDiff = Math.abs(margins.top - margins.bottom);
+      const isCropped =
+        margins.left < 0 || margins.right < 0 || margins.top < 0 || margins.bottom < 0;
+
+      if (!isCropped && horizontalDiff <= MARGIN_TOLERANCE && verticalDiff <= MARGIN_TOLERANCE) {
+        logger.info(
+          `PNG 边距校准完成（第 ${attempt + 1} 次）`,
+          `L=${margins.left.toFixed(1)} R=${margins.right.toFixed(1)} ` +
+            `T=${margins.top.toFixed(1)} B=${margins.bottom.toFixed(1)}`,
+        );
+        break;
+      }
+
+      // 计算偏移量：正值表示内容偏右/偏下，需要向左/上挪
+      const horizontalOffset = (margins.right - margins.left) / 2;
+      const verticalOffset = (margins.bottom - margins.top) / 2;
+
+      logger.warn(
+        `PNG 边距不达标，第 ${attempt + 1} 次补偿`,
+        `L=${margins.left.toFixed(1)} R=${margins.right.toFixed(1)} ` +
+          `T=${margins.top.toFixed(1)} B=${margins.bottom.toFixed(1)} ` +
+          `offsetX=${horizontalOffset.toFixed(1)} offsetY=${verticalOffset.toFixed(1)}`,
+      );
+
+      adjustedLeft -= horizontalOffset;
+      adjustedTop -= verticalOffset;
+
+      // 最后一次尝试也不达标就继续往下走，不抛错
+      if (attempt === MAX_RETRY) {
+        logger.warn('PNG 边距校准达到最大重试次数，使用最终结果');
+      }
+    }
 
     const isSinglePageCert = contentWrap.querySelector('[data-single-page-cert="true"]')
       || contentWrap.hasAttribute('data-single-page-cert');
 
     if (isSinglePageCert) {
-      const dataUrl = await renderLongImage(contentWrap, pngOptions);
-      downloadDataUrl(dataUrl, `${restOptions.fileName || '导出图片'}.png`);
+      downloadDataUrl(longDataUrl, `${restOptions.fileName || '导出图片'}.png`);
       setProgress('导出完成');
       await new Promise<void>((resolve) => setTimeout(resolve, 300));
       return;
     }
 
-    setProgress('正在生成长图...');
-    const longDataUrl = await renderLongImage(contentWrap, pngOptions);
+    setProgress('正在裁切分页...');
 
     // 10. 分页
     // 内容自带 A4 padding（HTML 内 .print-paper），直接按 A4 纸面尺寸切，不再做去padding重排
@@ -919,6 +999,239 @@ export async function exportHtmlAsA4Images(
   } finally {
     cleanup();
   }
+}
+
+/* ============================================================
+ * 像素级边距测量工具
+ * 扫描 PNG dataUrl，找到第一个非纯白像素的位置，计算四周边距
+ * 返回值单位为 CSS 像素（物理像素 / pixelRatio）
+ * ========================================================== */
+
+export interface PngMarginInfo {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+  contentWidth: number;
+  contentHeight: number;
+}
+
+const isPixelNonWhite = (
+  data: Uint8ClampedArray,
+  idx: number,
+): boolean => {
+  const r = data[idx];
+  const g = data[idx + 1];
+  const b = data[idx + 2];
+  const a = data[idx + 3];
+  if (a < 10) return false;
+  return !(r > 250 && g > 250 && b > 250);
+};
+
+/**
+ * 扫描 PNG 图片，测量四边到第一个非白像素的距离。
+ * - 纯白判定：r > 250 && g > 250 && b > 250（考虑抗锯齿）
+ * - 左右方向扫上 1/4、中、下 3/4 三条线，取最小边距
+ * - 上下方向扫左 1/4、中、右 3/4 三条线，取最小边距
+ */
+export async function measurePngMargins(
+  dataUrl: string,
+  pixelRatio: number,
+): Promise<PngMarginInfo> {
+  return new Promise<PngMarginInfo>((resolve, reject) => {
+    const img = new Image();
+    img.onload = (): void => {
+      const w = img.width;
+      const h = img.height;
+      if (w === 0 || h === 0) {
+        reject(new Error('measurePngMargins: 图片尺寸为 0'));
+        return;
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        reject(new Error('measurePngMargins: canvas 2d 不可用'));
+        return;
+      }
+      ctx.drawImage(img, 0, 0);
+      const imageData = ctx.getImageData(0, 0, w, h);
+      const data = imageData.data;
+
+      // 先快速扫描整个内容的上下边界（逐行）
+      let topRow = -1;
+      for (let y = 0; y < h; y += 1) {
+        let rowHasContent = false;
+        for (let x = 0; x < w; x += 1) {
+          if (isPixelNonWhite(data, (y * w + x) * 4)) {
+            rowHasContent = true;
+            break;
+          }
+        }
+        if (rowHasContent) {
+          topRow = y;
+          break;
+        }
+      }
+
+      let bottomRow = -1;
+      for (let y = h - 1; y >= 0; y -= 1) {
+        let rowHasContent = false;
+        for (let x = 0; x < w; x += 1) {
+          if (isPixelNonWhite(data, (y * w + x) * 4)) {
+            rowHasContent = true;
+            break;
+          }
+        }
+        if (rowHasContent) {
+          bottomRow = y;
+          break;
+        }
+      }
+
+      // 如果全白，返回 0 边距
+      if (topRow < 0 || bottomRow < 0) {
+        resolve({
+          left: 0,
+          right: 0,
+          top: 0,
+          bottom: 0,
+          contentWidth: 0,
+          contentHeight: 0,
+        });
+        return;
+      }
+
+      // 左右方向扫三条水平线（上 1/4、中、下 3/4），取最小左边界 & 最大右边界
+      const contentHeightPx = bottomRow - topRow + 1;
+      const scanY1 = topRow + Math.floor(contentHeightPx * 0.25);
+      const scanY2 = topRow + Math.floor(contentHeightPx * 0.5);
+      const scanY3 = topRow + Math.floor(contentHeightPx * 0.75);
+      const scanRows = [scanY1, scanY2, scanY3];
+
+      let leftCol = w; // 最小左边界（最靠左的非白像素 x）
+      let rightCol = -1; // 最大右边界（最靠右的非白像素 x）
+
+      for (const y of scanRows) {
+        // 从左往右
+        for (let x = 0; x < w; x += 1) {
+          if (isPixelNonWhite(data, (y * w + x) * 4)) {
+            if (x < leftCol) leftCol = x;
+            break;
+          }
+        }
+        // 从右往左
+        for (let x = w - 1; x >= 0; x -= 1) {
+          if (isPixelNonWhite(data, (y * w + x) * 4)) {
+            if (x > rightCol) rightCol = x;
+            break;
+          }
+        }
+      }
+
+      // 上下方向再做一次精确三线扫描（确认 top/bottom，避免单行噪声）
+      const contentLeft = leftCol < w ? leftCol : 0;
+      const contentRight = rightCol >= 0 ? rightCol : w - 1;
+      const contentWidthPx = contentRight - contentLeft + 1;
+      const scanX1 = contentLeft + Math.floor(contentWidthPx * 0.25);
+      const scanX2 = contentLeft + Math.floor(contentWidthPx * 0.5);
+      const scanX3 = contentLeft + Math.floor(contentWidthPx * 0.75);
+      const scanCols = [scanX1, scanX2, scanX3];
+
+      let topCol = h;
+      let bottomCol = -1;
+
+      for (const x of scanCols) {
+        // 从上往下
+        for (let y = 0; y < h; y += 1) {
+          if (isPixelNonWhite(data, (y * w + x) * 4)) {
+            if (y < topCol) topCol = y;
+            break;
+          }
+        }
+        // 从下往上
+        for (let y = h - 1; y >= 0; y -= 1) {
+          if (isPixelNonWhite(data, (y * w + x) * 4)) {
+            if (y > bottomCol) bottomCol = y;
+            break;
+          }
+        }
+      }
+
+      const finalTop = topCol < h ? topCol : 0;
+      const finalBottom = bottomCol >= 0 ? bottomCol : h - 1;
+      const finalLeft = leftCol < w ? leftCol : 0;
+      const finalRight = rightCol >= 0 ? rightCol : w - 1;
+
+      resolve({
+        left: finalLeft / pixelRatio,
+        right: (w - 1 - finalRight) / pixelRatio,
+        top: finalTop / pixelRatio,
+        bottom: (h - 1 - finalBottom) / pixelRatio,
+        contentWidth: (finalRight - finalLeft + 1) / pixelRatio,
+        contentHeight: (finalBottom - finalTop + 1) / pixelRatio,
+      });
+    };
+    img.onerror = (): void => reject(new Error('measurePngMargins: 图片加载失败'));
+    img.src = dataUrl;
+  });
+}
+
+/**
+ * 调试函数：诊断一张 PNG 图片的边距与偏移情况。
+ * 自动从图片宽度推断 pixelRatio（A4 宽约 794 CSS px）。
+ */
+export async function __diagnoseMargins(
+  dataUrl: string,
+): Promise<{
+  margins: PngMarginInfo;
+  pixelRatio: number;
+  imageWidth: number;
+  imageHeight: number;
+  horizontalDiff: number;
+  verticalDiff: number;
+  horizontalOffset: number;
+  verticalOffset: number;
+  isBalanced: boolean;
+}> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = async (): Promise<void> => {
+      const imageWidth = img.width;
+      const imageHeight = img.height;
+      const pixelRatio = Math.max(1, Math.round(imageWidth / PAGE_WIDTH_PX));
+      try {
+        const margins = await measurePngMargins(dataUrl, pixelRatio);
+        const horizontalDiff = Math.abs(margins.left - margins.right);
+        const verticalDiff = Math.abs(margins.top - margins.bottom);
+        const horizontalOffset = (margins.right - margins.left) / 2;
+        const verticalOffset = (margins.bottom - margins.top) / 2;
+        const isBalanced =
+          horizontalDiff <= 2 &&
+          verticalDiff <= 2 &&
+          margins.left >= 0 &&
+          margins.right >= 0 &&
+          margins.top >= 0 &&
+          margins.bottom >= 0;
+        resolve({
+          margins,
+          pixelRatio,
+          imageWidth,
+          imageHeight,
+          horizontalDiff,
+          verticalDiff,
+          horizontalOffset,
+          verticalOffset,
+          isBalanced,
+        });
+      } catch (e) {
+        reject(e);
+      }
+    };
+    img.onerror = (): void => reject(new Error('__diagnoseMargins: 图片加载失败'));
+    img.src = dataUrl;
+  });
 }
 
 /* ============================================================
@@ -1146,4 +1459,6 @@ export async function __selftest_measureMargins(
 if (typeof window !== 'undefined') {
   (window as unknown as { [key: string]: unknown })['__selftest_exportHtmlGetFirstPage'] = __selftest_exportHtmlGetFirstPage;
   (window as unknown as { [key: string]: unknown })['__selftest_measureMargins'] = __selftest_measureMargins;
+  (window as unknown as { [key: string]: unknown })['measurePngMargins'] = measurePngMargins;
+  (window as unknown as { [key: string]: unknown })['__diagnoseMargins'] = __diagnoseMargins;
 }
