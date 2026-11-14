@@ -799,15 +799,15 @@ function buildPagedPapersByBlocks(paperEl: HTMLElement): PagedPaperResult {
   ): HTMLElement {
     const page = document.createElement('div');
     page.style.cssText = [
-      'position:absolute',
-      'left:-9999px',
-      'top:0',
+      'position:fixed',
+      'left:0',
+      'top:-99999px',
       'width:' + PAGE_W + 'px',
       'height:' + PAGE_H + 'px',
       'padding:' + PAD + 'px',
       'box-sizing:border-box',
       'background:#fff',
-      'z-index:1',
+      'z-index:999999',
       'overflow:visible',
       'pointer-events:none',
     ].join(';');
@@ -1079,15 +1079,15 @@ function buildPagedNodesBySections(root: HTMLElement): PagedNodesResult {
   function createOneA4Page(): HTMLElement {
     const page = document.createElement('div');
     page.style.cssText = [
-      'position:absolute',
-      'left:-9999px',
-      'top:0',
+      'position:fixed',
+      'left:0',
+      'top:-99999px',
       'width:' + PAGE_W + 'px',
       'height:' + PAGE_H + 'px',
       'padding:' + PAD + 'px',
       'box-sizing:border-box',
       'background:#fff',
-      'z-index:1',
+      'z-index:999999',
       'overflow:visible',
       'pointer-events:none',
     ].join(';');
@@ -1294,6 +1294,8 @@ export async function exportA4PagedImages(
         for (let pageIdx = 0; pageIdx < totalPages; pageIdx += 1) {
           setProgress(`正在导出第 ${pageIdx + 1} / ${totalPages} 页...`);
           const pageEl = pages[pageIdx];
+          pageEl.style.top = '0px';
+          await waitForLayoutStable();
           const pagePngOptions = {
             backgroundColor: '#ffffff',
             cacheBust: false,
@@ -1308,6 +1310,7 @@ export async function exportA4PagedImages(
           };
           const pageDataUrl = await renderLongImage(pageEl, pagePngOptions);
           pageDataUrls.push(pageDataUrl);
+          pageEl.style.top = '-99999px';
         }
       } finally {
         cleanupPages();
