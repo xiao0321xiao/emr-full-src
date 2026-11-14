@@ -178,9 +178,7 @@ export function SearchMultiSelect<T extends object>({
   const [portalContainer, setPortalContainer] = useState<HTMLElement | null>(null);
 
   useEffect(() => {
-    if (!containerRef.current) return;
-    const el = containerRef.current.closest<HTMLElement>('[data-slot="dialog-content"]');
-    setPortalContainer(el ?? document.body);
+    setPortalContainer(document.body);
   }, []);
 
   // outside click: mousedown on document, close if target not inside panel or trigger
@@ -206,10 +204,17 @@ export function SearchMultiSelect<T extends object>({
     const rect = containerRef.current.getBoundingClientRect();
     const panel = panelRef.current;
     panel.style.position = 'fixed';
-    panel.style.top = `${rect.bottom + 4}px`;
-    panel.style.left = `${rect.left}px`;
     panel.style.width = `${rect.width}px`;
-    panel.style.zIndex = '9999';
+    panel.style.left = `${rect.left}px`;
+    const panelHeight = panel.offsetHeight || 300;
+    const spaceBelow = window.innerHeight - rect.bottom - 8;
+    const spaceAbove = rect.top - 8;
+    if (spaceBelow < panelHeight && spaceAbove > spaceBelow) {
+      panel.style.top = `${rect.top - panelHeight - 4}px`;
+    } else {
+      panel.style.top = `${rect.bottom + 4}px`;
+    }
+    panel.style.zIndex = '999999';
   }, []);
 
   useEffect(() => {

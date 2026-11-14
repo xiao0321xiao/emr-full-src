@@ -155,11 +155,17 @@ export function SearchableTableSelect(props: Props) {
     const rect = triggerRef.current.getBoundingClientRect();
     const pop = popoverRef.current;
     pop.style.position = 'fixed';
-    pop.style.top = `${rect.bottom + window.scrollY + 4}px`;
-    pop.style.left = `${rect.left + window.scrollX}px`;
-    const minWidth = 280;
-    pop.style.width = `${Math.max(rect.width, minWidth)}px`;
-    pop.style.zIndex = '9999';
+    pop.style.width = `${rect.width}px`;
+    pop.style.left = `${rect.left}px`;
+    const popHeight = pop.offsetHeight || 320;
+    const spaceBelow = window.innerHeight - rect.bottom - 8;
+    const spaceAbove = rect.top - 8;
+    if (spaceBelow < popHeight && spaceAbove > spaceBelow) {
+      pop.style.top = `${rect.top - popHeight - 4}px`;
+    } else {
+      pop.style.top = `${rect.bottom + 4}px`;
+    }
+    pop.style.zIndex = '999999';
   }, []);
 
   useEffect(() => {
