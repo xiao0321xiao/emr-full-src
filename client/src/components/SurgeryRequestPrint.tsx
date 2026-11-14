@@ -423,7 +423,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
               <th style={labelStyle}>手术日期</th>
               <td style={{ ...valueStyle, fontFamily: DATE_FONT, fontSize: '9pt' }}>{data.date || ''}</td>
             </tr>
-            {/* 第9行：预计时长 / 备血 / 备血量 / 皮试 */}
+            {/* 第9行：预计时长 / 是否备血 / 备血量 / 是否皮试 */}
             <tr className="no-break-inside">
               <th style={{ ...wideLabelStyle, verticalAlign: 'top' }}>预计时长</th>
               <td style={valueStyle}>{durationDisplay}</td>
@@ -431,10 +431,13 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
               <td style={valueStyle}>{data.bloodPreparation || '否'}</td>
               <th style={labelStyle}>备血量</th>
               <td style={valueNumStyle}>{data.bloodAmount || ''}</td>
-              <th style={{ ...wideLabelStyle, textAlign: 'left' }}>预计出血量</th>
-              <td style={valueNumStyle}>{data.bloodLoss || ''}</td>
               <th style={labelStyle}>是否皮试</th>
               <td style={valueStyle}>{data.skinTest || '否'}</td>
+            </tr>
+            {/* 第9.5行：预计出血量（单独一行保持8列对齐） */}
+            <tr className="no-break-inside">
+              <th style={{ ...wideLabelStyle, verticalAlign: 'top' }}>预计出血量</th>
+              <td style={longValueStyle} colSpan={7}>{data.bloodLoss || ''}</td>
             </tr>
             {/* 第10行：植入物/器材 / 术前用药 */}
             <tr className="no-break-inside">
