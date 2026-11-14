@@ -57,6 +57,7 @@ import {
   TabsTrigger,
   TabsContent,
 } from '@client/src/components/ui/tabs';
+import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
 
 
 const DEPARTMENT_OPTIONS = [
@@ -1465,8 +1466,8 @@ const AdminClinicDetailPage: React.FC = () => {
                           </span>
                         </div>
                       </div>
-                      <a
-                        href={`/report/${result.id}?from=admin&clinicRecordId=${encodeURIComponent(id || '')}`}
+                      <UniversalLink
+                        to={`/report/${result.id}?from=admin&clinicRecordId=${encodeURIComponent(id || '')}`}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="flex items-center gap-1 text-[13px] text-[#3182ce] hover:text-[#2c5282] font-medium flex-shrink-0 ml-3"
@@ -1485,7 +1486,7 @@ const AdminClinicDetailPage: React.FC = () => {
                             d="M9 5l7 7-7 7"
                           />
                         </svg>
-                      </a>
+                      </UniversalLink>
                     </div>
                   ))}
                 </div>
