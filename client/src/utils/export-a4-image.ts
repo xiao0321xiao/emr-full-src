@@ -402,122 +402,19 @@ const downloadDataUrl = (dataUrl: string, fileName: string): void => {
  * 第一页起点 y = paddingTop（clone 的顶部 padding 之后才是内容起点）
  * ========================================================== */
 
-const detectContentBounds = (
-  img: HTMLImageElement,
-): { left: number; right: number } => {
-  const canvas = document.createElement('canvas');
-  canvas.width = img.width;
-  canvas.height = Math.min(img.height, 4);
-  const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  if (!ctx) {
-    return { left: 0, right: img.width };
-  }
-  const sampleY = [
-    Math.floor(img.height * 0.1),
-    Math.floor(img.height * 0.3),
-    Math.floor(img.height * 0.5),
-    Math.floor(img.height * 0.7),
-    Math.floor(img.height * 0.9),
-  ];
-  let minLeft = img.width;
-  let maxRight = 0;
-  for (const y of sampleY) {
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(img, 0, -y);
-    const imageData = ctx.getImageData(0, 0, img.width, 1);
-    const data = imageData.data;
-    let rowLeft = img.width;
-    let rowRight = 0;
-    for (let x = 0; x < img.width; x += 1) {
-      const idx = x * 4;
-      const r = data[idx];
-      const g = data[idx + 1];
-      const b = data[idx + 2];
-      const a = data[idx + 3];
-      if (a > 10 && (r < 252 || g < 252 || b < 252)) {
-        rowLeft = x;
-        break;
-      }
-    }
-    for (let x = img.width - 1; x >= 0; x -= 1) {
-      const idx = x * 4;
-      const r = data[idx];
-      const g = data[idx + 1];
-      const b = data[idx + 2];
-      const a = data[idx + 3];
-      if (a > 10 && (r < 252 || g < 252 || b < 252)) {
-        rowRight = x;
-        break;
-      }
-    }
-    if (rowLeft < minLeft) minLeft = rowLeft;
-    if (rowRight > maxRight) maxRight = rowRight;
-  }
-  if (minLeft >= maxRight) {
-    return { left: 0, right: img.width };
-  }
-  return { left: minLeft, right: maxRight };
-};
-
 const autoCenterLongImage = async (
   longDataUrl: string,
   pageWidthPx: number,
   paddingSidePx: number,
   pixelRatio: number,
 ): Promise<string> => {
-  return new Promise((resolve) => {
-    const img = new Image();
-    img.onload = () => {
-      const bounds = detectContentBounds(img);
-      const pageW = pageWidthPx * pixelRatio;
-      const padSide = paddingSidePx * pixelRatio;
-      const actualContentW = bounds.right - bounds.left;
-      const expectedContentW = pageW - padSide * 2;
-      const expectedLeft = padSide;
-      const actualLeft = bounds.left;
-      const diffPx = actualLeft - expectedLeft;
-      const diffAbs = Math.abs(diffPx);
-      const thresholdPx = 2 * pixelRatio;
-      if (diffAbs <= thresholdPx || actualContentW > expectedContentW + 2 * pixelRatio) {
-        resolve(longDataUrl);
-        return;
-      }
-      const canvas = document.createElement('canvas');
-      canvas.width = pageW;
-      canvas.height = img.height;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) {
-        resolve(longDataUrl);
-        return;
-      }
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, pageW, img.height);
-      const targetContentW = Math.min(actualContentW, expectedContentW);
-      const targetLeft = padSide + (expectedContentW - targetContentW) / 2;
-      ctx.drawImage(
-        img,
-        bounds.left,
-        0,
-        actualContentW,
-        img.height,
-        targetLeft,
-        0,
-        targetContentW,
-        img.height,
-      );
-      logger.info('导出图片水平居中补偿', {
-        actualLeftPx: actualLeft / pixelRatio,
-        expectedLeftPx: expectedLeft / pixelRatio,
-        diffPx: diffPx / pixelRatio,
-        action: diffPx > 0 ? '左移' : '右移',
-      });
-      resolve(canvas.toDataURL('image/png'));
-    };
-    img.onerror = () => {
-      resolve(longDataUrl);
-    };
-    img.src = longDataUrl;
-  });
+  // 水平方向采用固定左对齐（x=0）策略，不再做居中补偿。
+  // 当 body 有默认 margin 或容器有额外间距时，居中补偿会误判边界
+  // 导致左侧被裁、整体视觉偏右下；改为左对齐后由截图自身的 padding 提供留白。
+  if (!longDataUrl) {
+    logger.warn('长图数据为空，跳过水平补偿', { pageWidthPx, paddingSidePx, pixelRatio });
+  }
+  return longDataUrl;
 };
 
 const paginateByContinuousCrop = (
@@ -532,16 +429,19 @@ const paginateByContinuousCrop = (
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = async () => {
-      const contentWidthPx = pageWidthPx - paddingSidePx * 2;
       const contentHeightPx = pageHeightPx - paddingTopPx - paddingBottomPx;
 
       const fullW = img.width;
       const fullH = img.height;
 
-      const contentW = contentWidthPx * pixelRatio;
+      // 水平方向：sx=0 / dx=0 / 宽度=整页宽，保留截图原始左对齐，
+      // 不再裁掉左侧 padding 再重绘，避免 body/容器间距导致的左侧误裁。
+      // paddingSidePx 参数保留以兼容外部调用签名，水平方向统一左对齐。
+      void paddingSidePx;
+      const contentW = pageWidthPx * pixelRatio;
       const contentH = contentHeightPx * pixelRatio;
       const padTopPx = paddingTopPx * pixelRatio;
-      const padSidePx = paddingSidePx * pixelRatio;
+      const padSidePx = 0;
       const pageW = pageWidthPx * pixelRatio;
       const pageH = pageHeightPx * pixelRatio;
 
@@ -571,11 +471,11 @@ const paginateByContinuousCrop = (
 
         ctx.drawImage(
           img,
-          padSidePx,     // sx: 跳过左侧 padding
+          0,             // sx: 从最左侧开始（固定左对齐）
           y,             // sy: 当前内容起点
-          contentW,      // sWidth: 内容区宽度
+          contentW,      // sWidth: 整页宽度
           srcH,          // sHeight: 本段内容高度
-          padSidePx,     // dx: 画在画布左侧 padding 处
+          0,             // dx: 画在画布最左侧
           padTopPx,      // dy: 画在画布顶部 padding 处
           contentW,      // dWidth
           srcH,          // dHeight
@@ -615,11 +515,11 @@ const paginateByContinuousCrop = (
           if (srcH > 0) {
             ctx.drawImage(
               img,
-              padSidePx,
+              0,
               newStartY,
               contentW,
               srcH,
-              padSidePx,
+              0,
               padTopPx,
               contentW,
               srcH,
@@ -633,12 +533,13 @@ const paginateByContinuousCrop = (
       if (pages.length >= 2) {
         const lastIdx = pages.length - 1;
         const lastPageDataUrl = pages[lastIdx];
+        // 水平方向为整页宽，检测空白时用 padSidePx=0 + 全宽内容区
         const isBlank = await checkPageBlank(lastPageDataUrl, {
           pageW,
           pageH,
           padTopPx,
-          padSidePx,
-          contentW,
+          padSidePx: 0,
+          contentW: pageW,
           contentH,
         });
         if (isBlank) {
