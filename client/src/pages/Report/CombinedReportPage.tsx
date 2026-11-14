@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
-import { getAssessment } from '@client/src/api';
+import { getAssessment, adminGetAssessment } from '@client/src/api';
 import { scales } from '@client/src/data/scales';
 import type { GetAssessmentResponse } from '@shared/api.interface';
 import type { ScaleConfig } from '@client/src/data/scales';
@@ -40,7 +40,9 @@ const CombinedReportPage: React.FC = () => {
     setLoading(true);
     setError(null);
 
-    Promise.all(ids.map((id: string) => getAssessment(id)))
+    const fetchFn = from === 'admin' ? adminGetAssessment : getAssessment;
+
+    Promise.all(ids.map((id: string) => fetchFn(id)))
       .then((results: GetAssessmentResponse[]) => {
         if (cancelled) return;
         const valid = results.filter((r: GetAssessmentResponse | null) => !!r);
