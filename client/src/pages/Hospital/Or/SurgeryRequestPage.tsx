@@ -191,7 +191,7 @@ export default function SurgeryRequestPage() {
     diagnosis: [] as string[],
     diagnosisItems: [] as DiagnosisItem[],
     indication: '',
-    surgeonName: '乐可',
+    surgeonName: '乐海',
     surgeonTitle: '主治医师',
     assistantName: '',
     assistantTitle: '',
@@ -321,7 +321,7 @@ export default function SurgeryRequestPage() {
 
   // 当前登录用户（主刀医师默认值）
   const currentUser = useCurrentUserProfile();
-  const defaultSurgeonName = currentUser?.userName || '乐可';
+  const defaultSurgeonName = '乐海';
 
   const tabStatusFilter = useMemo(() => {
     switch (activeTab) {
@@ -2223,7 +2223,17 @@ export default function SurgeryRequestPage() {
                   <Label className="text-sm text-slate-600 mb-1 block">术者</Label>
                   <DoctorSelect
                     value={form.surgeonName}
-                    onChange={(d) => setForm({ ...form, surgeonName: d.name, surgeonTitle: d.title })}
+                    onChange={(d) => {
+                      setForm({ ...form, surgeonName: d.name, surgeonTitle: d.title });
+                      setSignatures((s) => ({
+                        ...s,
+                        applicant: {
+                          signerName: d.name,
+                          signImageKey: d.name,
+                          signedAt: s.applicant.signedAt || new Date().toISOString(),
+                        },
+                      }));
+                    }}
                     placeholder="请选择术者"
                   />
                   {form.surgeonTitle && (
@@ -2255,7 +2265,17 @@ export default function SurgeryRequestPage() {
                   <Label className="text-sm text-slate-600 mb-1 block">麻醉医师</Label>
                   <AnesthesiologistSelect
                     value={form.anesthesiologistName || ''}
-                    onChange={(d) => setForm({ ...form, anesthesiologistName: d.name })}
+                    onChange={(d) => {
+                      setForm({ ...form, anesthesiologistName: d.name });
+                      setSignatures((s) => ({
+                        ...s,
+                        anesthesiaApprover: {
+                          signerName: d.name,
+                          signImageKey: d.name,
+                          signedAt: s.anesthesiaApprover.signedAt || new Date().toISOString(),
+                        },
+                      }));
+                    }}
                     placeholder="请选择麻醉医师"
                   />
                 </div>
@@ -2596,7 +2616,12 @@ export default function SurgeryRequestPage() {
                     label="申请医师签名"
                     role="doctor"
                     value={signatures.applicant}
-                    onChange={(v) => setSignatures((s) => ({ ...s, applicant: v }))}
+                    onChange={(v) => {
+                      setSignatures((s) => ({ ...s, applicant: v }));
+                      if (v.signerName && v.signerName !== form.surgeonName) {
+                        setForm((f) => ({ ...f, surgeonName: v.signerName }));
+                      }
+                    }}
                     defaultDate={new Date().toISOString()}
                   />
                   <SignatureEditor
@@ -2610,7 +2635,12 @@ export default function SurgeryRequestPage() {
                     label="麻醉科审批签名"
                     role="anesthesia"
                     value={signatures.anesthesiaApprover}
-                    onChange={(v) => setSignatures((s) => ({ ...s, anesthesiaApprover: v }))}
+                    onChange={(v) => {
+                      setSignatures((s) => ({ ...s, anesthesiaApprover: v }));
+                      if (v.signerName && v.signerName !== form.anesthesiologistName) {
+                        setForm((f) => ({ ...f, anesthesiologistName: v.signerName }));
+                      }
+                    }}
                     defaultDate={new Date().toISOString()}
                   />
                 </div>
@@ -2920,9 +2950,17 @@ export default function SurgeryRequestPage() {
                   <Label className="text-sm text-slate-600 mb-1 block">术者</Label>
                   <DoctorSelect
                     value={form.surgeonName || ''}
-                    onChange={(d) =>
-                      setForm({ ...form, surgeonName: d.name, surgeonTitle: d.title })
-                    }
+                    onChange={(d) => {
+                      setForm({ ...form, surgeonName: d.name, surgeonTitle: d.title });
+                      setSignatures((s) => ({
+                        ...s,
+                        applicant: {
+                          signerName: d.name,
+                          signImageKey: d.name,
+                          signedAt: s.applicant.signedAt || new Date().toISOString(),
+                        },
+                      }));
+                    }}
                     placeholder="请选择术者"
                   />
                 </div>
@@ -2950,7 +2988,17 @@ export default function SurgeryRequestPage() {
                   <Label className="text-sm text-slate-600 mb-1 block">麻醉医师</Label>
                   <AnesthesiologistSelect
                     value={form.anesthesiologistName || ''}
-                    onChange={(d) => setForm({ ...form, anesthesiologistName: d.name })}
+                    onChange={(d) => {
+                      setForm({ ...form, anesthesiologistName: d.name });
+                      setSignatures((s) => ({
+                        ...s,
+                        anesthesiaApprover: {
+                          signerName: d.name,
+                          signImageKey: d.name,
+                          signedAt: s.anesthesiaApprover.signedAt || new Date().toISOString(),
+                        },
+                      }));
+                    }}
                     placeholder="请选择麻醉医师"
                   />
                 </div>
@@ -3309,7 +3357,12 @@ export default function SurgeryRequestPage() {
                     label="申请医师签名"
                     role="doctor"
                     value={signatures.applicant}
-                    onChange={(v) => setSignatures((s) => ({ ...s, applicant: v }))}
+                    onChange={(v) => {
+                      setSignatures((s) => ({ ...s, applicant: v }));
+                      if (v.signerName && v.signerName !== form.surgeonName) {
+                        setForm((f) => ({ ...f, surgeonName: v.signerName }));
+                      }
+                    }}
                     defaultDate={new Date().toISOString()}
                   />
                   <SignatureEditor
@@ -3323,7 +3376,12 @@ export default function SurgeryRequestPage() {
                     label="麻醉科审批签名"
                     role="anesthesia"
                     value={signatures.anesthesiaApprover}
-                    onChange={(v) => setSignatures((s) => ({ ...s, anesthesiaApprover: v }))}
+                    onChange={(v) => {
+                      setSignatures((s) => ({ ...s, anesthesiaApprover: v }));
+                      if (v.signerName && v.signerName !== form.anesthesiologistName) {
+                        setForm((f) => ({ ...f, anesthesiologistName: v.signerName }));
+                      }
+                    }}
                     defaultDate={new Date().toISOString()}
                   />
                 </div>

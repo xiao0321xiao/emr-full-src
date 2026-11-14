@@ -1264,7 +1264,17 @@ export default function SurgeryRecordPage() {
               <td style={{ ...editValueStyle, overflow: 'visible' }}>
                 <DoctorSelect
                   value={formData.surgeon}
-                  onChange={(d) => setFormData({ ...formData, surgeon: d.name })}
+                  onChange={(d) => {
+                    setFormData({ ...formData, surgeon: d.name });
+                    setSignatures((prev) => ({
+                      ...prev,
+                      surgeon: {
+                        signerName: d.name,
+                        signImageKey: d.name,
+                        signedAt: prev.surgeon.signedAt || (formData.date ? new Date(formData.date).toISOString() : new Date().toISOString()),
+                      },
+                    }));
+                  }}
                   placeholder="选择主刀医生"
                   allowCreate
                 />
@@ -1273,7 +1283,17 @@ export default function SurgeryRecordPage() {
               <td style={{ ...editValueStyle, overflow: 'visible' }}>
                 <AnesthesiologistSelect
                   value={formData.anesthetist}
-                  onChange={(a) => setFormData({ ...formData, anesthetist: a.name })}
+                  onChange={(a) => {
+                    setFormData({ ...formData, anesthetist: a.name });
+                    setSignatures((prev) => ({
+                      ...prev,
+                      anesthesiologist: {
+                        signerName: a.name,
+                        signImageKey: a.name,
+                        signedAt: prev.anesthesiologist.signedAt || (formData.date ? new Date(formData.date).toISOString() : new Date().toISOString()),
+                      },
+                    }));
+                  }}
                   placeholder="选择麻醉医师"
                   allowCreate
                 />
@@ -1290,6 +1310,14 @@ export default function SurgeryRecordPage() {
                     if (!formData.scrubNurseSign) {
                       setFormData((p) => ({ ...p, scrubNurseSign: n.name }));
                     }
+                    setSignatures((prev) => ({
+                      ...prev,
+                      scrubNurse: {
+                        signerName: n.name,
+                        signImageKey: n.name,
+                        signedAt: prev.scrubNurse.signedAt || (formData.date ? new Date(formData.date).toISOString() : new Date().toISOString()),
+                      },
+                    }));
                   }}
                   placeholder="选择洗手护士"
                   allowCreate
@@ -1304,6 +1332,14 @@ export default function SurgeryRecordPage() {
                     if (!formData.circulatingNurseSign) {
                       setFormData((p) => ({ ...p, circulatingNurseSign: n.name }));
                     }
+                    setSignatures((prev) => ({
+                      ...prev,
+                      circulatingNurse: {
+                        signerName: n.name,
+                        signImageKey: n.name,
+                        signedAt: prev.circulatingNurse.signedAt || (formData.date ? new Date(formData.date).toISOString() : new Date().toISOString()),
+                      },
+                    }));
                   }}
                   placeholder="选择巡回护士"
                   allowCreate
@@ -1463,7 +1499,12 @@ export default function SurgeryRecordPage() {
             label="主刀医生签名"
             role="doctor"
             value={signatures.surgeon}
-            onChange={(v) => setSignatures((prev) => ({ ...prev, surgeon: v }))}
+            onChange={(v) => {
+              setSignatures((prev) => ({ ...prev, surgeon: v }));
+              if (v.signerName && v.signerName !== formData.surgeon) {
+                setFormData((p) => ({ ...p, surgeon: v.signerName }));
+              }
+            }}
             departmentFilter={formData.depts?.[0]}
             defaultDate={formData.date ? new Date(formData.date).toISOString() : new Date().toISOString()}
           />
@@ -1471,21 +1512,36 @@ export default function SurgeryRecordPage() {
             label="麻醉医师签名"
             role="anesthesia"
             value={signatures.anesthesiologist}
-            onChange={(v) => setSignatures((prev) => ({ ...prev, anesthesiologist: v }))}
+            onChange={(v) => {
+              setSignatures((prev) => ({ ...prev, anesthesiologist: v }));
+              if (v.signerName && v.signerName !== formData.anesthetist) {
+                setFormData((p) => ({ ...p, anesthetist: v.signerName }));
+              }
+            }}
             defaultDate={formData.date ? new Date(formData.date).toISOString() : new Date().toISOString()}
           />
           <SignatureEditor
             label="洗手护士签名"
             role="nurse"
             value={signatures.scrubNurse}
-            onChange={(v) => setSignatures((prev) => ({ ...prev, scrubNurse: v }))}
+            onChange={(v) => {
+              setSignatures((prev) => ({ ...prev, scrubNurse: v }));
+              if (v.signerName && v.signerName !== formData.scrubNurse) {
+                setFormData((p) => ({ ...p, scrubNurse: v.signerName }));
+              }
+            }}
             defaultDate={formData.date ? new Date(formData.date).toISOString() : new Date().toISOString()}
           />
           <SignatureEditor
             label="巡回护士签名"
             role="nurse"
             value={signatures.circulatingNurse}
-            onChange={(v) => setSignatures((prev) => ({ ...prev, circulatingNurse: v }))}
+            onChange={(v) => {
+              setSignatures((prev) => ({ ...prev, circulatingNurse: v }));
+              if (v.signerName && v.signerName !== formData.circulatingNurse) {
+                setFormData((p) => ({ ...p, circulatingNurse: v.signerName }));
+              }
+            }}
             defaultDate={formData.date ? new Date(formData.date).toISOString() : new Date().toISOString()}
           />
         </div>
