@@ -7,7 +7,7 @@ import {
 } from '@client/src/components/ui/popover';
 import { Input } from '@client/src/components/ui/input';
 import { Button } from '@client/src/components/ui/button';
-import { Search, User, X, Loader2, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Search, User, X, Loader2, ChevronLeft, ChevronRight, Trash2, Plus } from 'lucide-react';
 import type { Patient } from '@client/src/data/patients';
 import { cn } from '@client/src/lib/utils';
 import * as api from '@client/src/api/his';
@@ -24,6 +24,14 @@ interface PatientSelectProps {
   patientType?: 'inpatient' | 'outpatient' | 'all';
   /** 是否与全局患者上下文同步（默认 true） */
   useGlobal?: boolean;
+  /** 是否显示每行删除按钮 */
+  allowDelete?: boolean;
+  /** 删除回调 */
+  onDelete?: (patientId: string) => void;
+  /** 是否允许手输新建患者 */
+  allowCreate?: boolean;
+  /** 新建回调 */
+  onCreate?: (keyword: string) => void;
 }
 
 const PAGE_SIZE = 20;
@@ -74,6 +82,10 @@ export default function PatientSelect({
   disabled,
   patientType = 'all',
   useGlobal = true,
+  allowDelete = false,
+  onDelete,
+  allowCreate = false,
+  onCreate,
 }: PatientSelectProps) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
@@ -211,6 +223,21 @@ export default function PatientSelect({
     setSearch('');
   };
 
+  const handleDelete = (e: React.MouseEvent, patient: Patient) => {
+    e.stopPropagation();
+    if (!window.confirm('确定要删除该患者吗？')) return;
+    setSearchResults((prev) => prev.filter((p) => p.id !== patient.id));
+    if (onDelete) onDelete(patient.id);
+  };
+
+  const handleCreate = () => {
+    const kw = search.trim();
+    if (!kw) return;
+    if (onCreate) onCreate(kw);
+    setOpen(false);
+    setSearch('');
+  };
+
   useEffect(() => {
     if (open && inputRef.current) {
       inputRef.current.focus();
@@ -335,7 +362,8 @@ export default function PatientSelect({
                   <div className="col-span-1 truncate">性别</div>
                   <div className="col-span-1 truncate">年龄</div>
                   <div className="col-span-3 truncate">科室</div>
-                  <div className="col-span-3 truncate">就诊日期</div>
+                  <div className={cn('truncate', allowDelete ? 'col-span-2' : 'col-span-3')}>就诊日期</div>
+                  {allowDelete && <div className="col-span-1" />}
                 </div>
               </div>
               {/* 数据行 */}
@@ -365,13 +393,39 @@ export default function PatientSelect({
                       <div className="col-span-3 truncate text-slate-600">
                         {patient.department || '—'}
                       </div>
-                      <div className="col-span-3 truncate text-slate-500 text-xs">
+                      <div className={cn('truncate text-slate-500 text-xs', allowDelete ? 'col-span-2' : 'col-span-3')}>
                         {formatDate(getVisitDate(patient))}
                       </div>
+                      {allowDelete && (
+                        <div className="col-span-1 flex justify-end">
+                          <button
+                            type="button"
+                            className="opacity-50 hover:opacity-100 text-muted-foreground hover:text-red-500 transition-opacity"
+                            onClick={(e) => handleDelete(e, patient)}
+                            aria-label={`删除患者${patient.name}`}
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      )}
                     </div>
                   </div>
                 ))}
               </div>
+
+              {/* 新建患者入口 */}
+              {allowCreate && search.trim() && (
+                <div>
+                  <div className="border-t border-slate-100" />
+                  <div
+                    className="px-4 py-2.5 cursor-pointer transition-colors hover:bg-slate-50 flex items-center gap-2 text-primary font-medium"
+                    onClick={handleCreate}
+                  >
+                    <Plus className="w-4 h-4 shrink-0" />
+                    <span className="text-sm">新建患者：{search.trim()}</span>
+                  </div>
+                </div>
+              )}
             </>
           )}
         </div>
