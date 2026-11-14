@@ -128,6 +128,7 @@ import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLi
 import { EXTRA_DEPARTMENTS } from '@client/src/data/departments-extra';
 import { Image } from '@client/src/components/ui/image';
 import { DocumentPrintHeader } from '@client/src/components/print/DocumentPrintHeader';
+import { PaperEditable } from '@client/src/components/PaperEditable';
 import { showConfirm } from '@lark-apaas/client-toolkit';
 
 const PAGE_SIZE = 10;
@@ -1413,6 +1414,31 @@ export default function ClinicRecordsPage() {
     return [];
   };
 
+  const handleSaveField = async (field: keyof UpdateClinicRecordRequest, value: string) => {
+    if (!detailRecord) return;
+    try {
+      await updateClinicRecord(detailRecord.id, { [field]: value } as UpdateClinicRecordRequest);
+      // 刷新详情
+      const updated = await getClinicRecord(detailRecord.id);
+      setDetailRecord(updated);
+      fetchRecords();
+      toast.success('保存成功');
+    } catch (err: unknown) {
+      logger.error('保存字段失败', field, err);
+      const status =
+        (err as { response?: { status?: number } })?.response?.status ?? 0;
+      if (status === 401) {
+        toast.error('登录已过期，请重新登录');
+        navigate('/his/login', { replace: true });
+        return;
+      }
+      const msg =
+        (err as { response?: { data?: { error?: { message?: string } } } })
+          ?.response?.data?.error?.message || '保存失败，请稍后重试';
+      toast.error(msg);
+    }
+  };
+
   const handleSave = async () => {
     if (!detailRecord) return;
     setSaving(true);
@@ -2594,7 +2620,15 @@ export default function ClinicRecordsPage() {
                   </h3>
                   {editing
                     ? renderEditField('', 'chiefComplaint', editForm.chiefComplaint || '', true)
-                    : <p className="text-sm text-slate-800 whitespace-pre-wrap">{detailRecord.chiefComplaint || '-'}</p>}
+                    : <PaperEditable
+                        value={detailRecord.chiefComplaint || ''}
+                        onChange={() => {}}
+                        onSave={(v) => handleSaveField('chiefComplaint', v)}
+                        placeholder="暂无"
+                        rows={1}
+                        asDiv
+                        className="text-sm text-slate-800"
+                      />}
                 </div>
 
                 {/* 现病史 */}
@@ -2604,7 +2638,15 @@ export default function ClinicRecordsPage() {
                   </h3>
                   {editing
                     ? renderEditField('', 'presentIllness', editForm.presentIllness || '', true)
-                    : <p className="text-sm text-slate-800 whitespace-pre-wrap">{detailRecord.presentIllness || '-'}</p>}
+                    : <PaperEditable
+                        value={detailRecord.presentIllness || ''}
+                        onChange={() => {}}
+                        onSave={(v) => handleSaveField('presentIllness', v)}
+                        placeholder="暂无"
+                        rows={3}
+                        asDiv
+                        className="text-sm text-slate-800"
+                      />}
                 </div>
 
                 {/* 既往史 */}
@@ -2614,7 +2656,15 @@ export default function ClinicRecordsPage() {
                   </h3>
                   {editing
                     ? renderEditField('', 'pastHistory', editForm.pastHistory || '', true)
-                    : <p className="text-sm text-slate-800 whitespace-pre-wrap">{detailRecord.pastHistory || '-'}</p>}
+                    : <PaperEditable
+                        value={detailRecord.pastHistory || ''}
+                        onChange={() => {}}
+                        onSave={(v) => handleSaveField('pastHistory', v)}
+                        placeholder="暂无"
+                        rows={2}
+                        asDiv
+                        className="text-sm text-slate-800"
+                      />}
                 </div>
 
                 {/* 体格检查 */}
@@ -3597,7 +3647,15 @@ export default function ClinicRecordsPage() {
                   </h3>
                   {editing
                     ? renderEditField('', 'nonDrugTreatment', editForm.nonDrugTreatment || '', true)
-                    : <p className="text-sm text-slate-800 whitespace-pre-wrap">{detailRecord.nonDrugTreatment || '-'}</p>}
+                    : <PaperEditable
+                        value={detailRecord.nonDrugTreatment || ''}
+                        onChange={() => {}}
+                        onSave={(v) => handleSaveField('nonDrugTreatment', v)}
+                        placeholder="暂无"
+                        rows={2}
+                        asDiv
+                        className="text-sm text-slate-800"
+                      />}
                 </div>
 
                 <div className="pb-2">
@@ -3606,7 +3664,15 @@ export default function ClinicRecordsPage() {
                   </h3>
                   {editing
                     ? renderEditField('', 'healthEducation', editForm.healthEducation || '', true)
-                    : <p className="text-sm text-slate-800 whitespace-pre-wrap">{detailRecord.healthEducation || '-'}</p>}
+                    : <PaperEditable
+                        value={detailRecord.healthEducation || ''}
+                        onChange={() => {}}
+                        onSave={(v) => handleSaveField('healthEducation', v)}
+                        placeholder="暂无"
+                        rows={2}
+                        asDiv
+                        className="text-sm text-slate-800"
+                      />}
                 </div>
 
                    {/* 医生签名 */}

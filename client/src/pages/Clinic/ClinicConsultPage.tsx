@@ -126,6 +126,7 @@ import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import { DeptIcon } from '@client/src/components/ui/dept-icon';
 import { DoctorSelect } from '@client/src/components/selectors';
 import { SearchableDeptSelect } from '@client/src/components/SearchableDeptSelect';
+import { PaperEditable } from '@client/src/components/PaperEditable';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
 import HospitalCertificatePrint from '@client/src/components/HospitalCertificatePrint';
 import type { HospitalCertificate } from '@shared/api.interface';
@@ -3467,17 +3468,16 @@ const ClinicConsultPage = () => {
              <div className="flex items-start gap-2">
                <span className="flex-shrink-0 pt-1" style={labelStyle}>
                  主&#12288;&#12288;诉：
-               </span>
-               <textarea
+                </span>
+               <PaperEditable
                  value={record.chiefComplaint}
-                 onChange={(e) => updateField('chiefComplaint', e.target.value)}
+                 onChange={(v) => updateField('chiefComplaint', v)}
                  rows={1}
-                 className={textareaClass + ' flex-1'}
+                 className="flex-1 pt-1"
                  placeholder="请填写主诉，如：情绪低落3个月，加重1周"
-                 style={{ fontFamily: '"SimSun", "宋体", serif' }}
                />
              </div>
-           </div>
+            </div>
 
           {/* 现病史 */}
            <div className="mb-2">
@@ -3485,19 +3485,17 @@ const ClinicConsultPage = () => {
                现&#12288;病&#12288;史：
              </p>
              <div className="pl-10">
-               <textarea
+               <PaperEditable
                  value={record.presentIllness}
-                 onChange={(e) => updateField('presentIllness', e.target.value)}
+                 onChange={(v) => updateField('presentIllness', v)}
                  rows={3}
-                 className={textareaClass}
                  placeholder={`起病时间：
 诱因：
 主要症状特点：
 加重/缓解因素：
 伴随症状：`}
-                 style={{ fontFamily: '"SimSun", "宋体", serif' }}
                />
-             </div>
+              </div>
            </div>
 
           {/* 既往史 */}
@@ -3506,30 +3504,28 @@ const ClinicConsultPage = () => {
                <span className="flex-shrink-0 pt-1" style={labelStyle}>
                  既&#12288;往&#12288;史：
                </span>
-               <textarea
+               <PaperEditable
                  value={record.pastHistory}
-                 onChange={(e) => updateField('pastHistory', e.target.value)}
+                 onChange={(v) => updateField('pastHistory', v)}
                  rows={2}
-                 className={textareaClass + ' flex-1'}
+                 className="flex-1 pt-1"
                  placeholder="既往疾病史、手术外伤史、过敏史、预防接种史..."
-                 style={{ fontFamily: '"SimSun", "宋体", serif' }}
                />
              </div>
            </div>
 
-          {/* 个人史 */}
+           {/* 个人史 */}
            <div className="mb-2">
              <div className="flex items-start gap-2">
                <span className="flex-shrink-0 pt-1" style={labelStyle}>
                  个&#12288;人&#12288;史：
                </span>
-               <textarea
+               <PaperEditable
                  value={record.personalHistory}
-                 onChange={(e) => updateField('personalHistory', e.target.value)}
+                 onChange={(v) => updateField('personalHistory', v)}
                  rows={2}
-                 className={textareaClass + ' flex-1'}
+                 className="flex-1 pt-1"
                  placeholder="生活习惯、烟酒嗜好、月经史（女）、婚姻生育史、学习/工作情况..."
-                 style={{ fontFamily: '"SimSun", "宋体", serif' }}
                />
              </div>
            </div>
@@ -3540,13 +3536,12 @@ const ClinicConsultPage = () => {
                <span className="flex-shrink-0 pt-1" style={labelStyle}>
                  家&#12288;族&#12288;史：
                </span>
-               <textarea
+               <PaperEditable
                  value={record.familyHistory}
-                 onChange={(e) => updateField('familyHistory', e.target.value)}
+                 onChange={(v) => updateField('familyHistory', v)}
                  rows={1}
-                 className={textareaClass + ' flex-1'}
+                 className="flex-1 pt-1"
                  placeholder="家族中有无精神疾病史、遗传病史、近亲婚配史..."
-                 style={{ fontFamily: '"SimSun", "宋体", serif' }}
                />
              </div>
            </div>
@@ -3562,19 +3557,16 @@ const ClinicConsultPage = () => {
               体 格 检 查：
             </p>
              <div className="pl-10 space-y-1">
-               <div className="flex items-start gap-2">
+                 <div className="flex items-start gap-2">
                  <span className="flex-shrink-0 pt-0.5 text-sm" style={labelStyle}>
                    一般情况：
                  </span>
-                 <textarea
+                 <PaperEditable
                    value={record.physicalExam.general}
-                   onChange={(e) =>
-                     updatePhysicalExam('general', e.target.value)
-                   }
+                   onChange={(v) => updatePhysicalExam('general', v)}
                    rows={1}
-                   className={textareaClass + ' flex-1'}
+                   className="flex-1 pt-0.5"
                    placeholder="体温、脉搏、呼吸、血压、神志..."
-                   style={{ fontFamily: '"SimSun", "宋体", serif' }}
                  />
                </div>
 
@@ -3667,15 +3659,12 @@ const ClinicConsultPage = () => {
                      <label className="text-xs text-[#4a5568] w-16 flex-shrink-0 pt-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
                        补充说明：
                      </label>
-                     <textarea
+                     <PaperEditable
                        value={record.physicalExam.notes}
-                       onChange={(e) =>
-                         updatePhysicalExam('notes', e.target.value)
-                       }
+                       onChange={(v) => updatePhysicalExam('notes', v)}
                        rows={1}
-                       className={textareaClass + ' flex-1'}
+                       className="flex-1 pt-0.5"
                        placeholder="其他体格检查发现或补充说明..."
-                       style={{ fontFamily: '"SimSun", "宋体", serif' }}
                      />
                    </div>
                 </div>
@@ -5766,15 +5755,11 @@ const ClinicConsultPage = () => {
                  <label className="block text-xs text-[#4a5568] mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
                    非药物治疗/其他建议
                  </label>
-                 <textarea
+                 <PaperEditable
                    value={record.nonDrugTreatment}
-                   onChange={(e) =>
-                     updateField('nonDrugTreatment', e.target.value)
-                   }
+                   onChange={(v) => updateField('nonDrugTreatment', v)}
                    rows={2}
-                   className={textareaClass}
                    placeholder="如心理治疗、休息建议、生活方式调整等..."
-                   style={{ fontFamily: '"SimSun", "宋体", serif' }}
                  />
                </div>
             </div>
@@ -5787,17 +5772,16 @@ const ClinicConsultPage = () => {
              </h3>
            </div>
            <div className="mb-2">
-            <div className="flex items-start gap-2">
+             <div className="flex items-start gap-2">
               <span className="flex-shrink-0 pt-1" style={labelStyle}>
                 健康宣教：
               </span>
-               <textarea
+               <PaperEditable
                  value={record.healthEducation}
-                 onChange={(e) => updateField('healthEducation', e.target.value)}
+                 onChange={(v) => updateField('healthEducation', v)}
                  rows={2}
-                 className={textareaClass + ' flex-1'}
+                 className="flex-1 pt-1"
                  placeholder="用药注意事项、生活建议、复诊时间等..."
-                 style={{ fontFamily: '"SimSun", "宋体", serif' }}
                />
             </div>
           </div>
