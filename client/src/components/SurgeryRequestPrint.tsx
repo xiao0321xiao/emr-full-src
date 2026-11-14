@@ -91,6 +91,7 @@ const formatDiagnosisWithCode = (diagnosis: DiagnosisItem[]): string =>
   ).join('、');
 
 import { formatCnDateTime, formatCnDate } from '@client/src/utils/format-cn-datetime';
+import { Image } from '@client/src/components/ui/image';
 
 export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
   data,
@@ -534,7 +535,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
               }}
             >
               {doctorSigSrc ? (
-                <img
+                <Image
                   src={doctorSigSrc}
                   alt="申请医师签名"
                   style={{
@@ -622,7 +623,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
               }}
             >
               {directorSigSrc ? (
-                <img
+                <Image
                   src={directorSigSrc}
                   alt="科主任签名"
                   style={{
@@ -710,7 +711,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
               }}
             >
               {anesSigSrc ? (
-                <img
+                <Image
                   src={anesSigSrc}
                   alt="麻醉医师签名"
                   style={{
