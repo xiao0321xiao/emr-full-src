@@ -1332,9 +1332,9 @@ const ReportContent: React.FC<ReportContentProps> = ({
         },
       },
       legend: {
-        orient: 'vertical' as const,
-        left: 'left',
-        top: 'middle',
+        orient: 'horizontal' as const,
+        bottom: 0,
+        left: 'center',
         itemWidth: 12,
         itemHeight: 12,
         textStyle: { fontSize: 12, color: '#333' },
@@ -1348,8 +1348,8 @@ const ReportContent: React.FC<ReportContentProps> = ({
       series: [
         {
           type: 'pie',
-          radius: ['45%', '70%'],
-          center: ['62%', '50%'],
+          radius: ['42%', '65%'],
+          center: ['50%', '42%'],
           avoidLabelOverlap: true,
           itemStyle: {
             borderColor: '#fff',
@@ -2935,7 +2935,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
             {itemSeverityOption && (
               <div
                 className="chart-block chart-item-severity"
-                style={{ flex: '1 1 220px', minWidth: 0, textAlign: 'center' }}
+                style={{ flex: '1 1 260px', minWidth: 0, textAlign: 'center', padding: '12px' }}
               >
                 <div
                   style={{
@@ -3026,9 +3026,10 @@ const ReportContent: React.FC<ReportContentProps> = ({
             justifyContent: 'space-between',
             gap: '16px',
             fontSize: '13px',
-            lineHeight: '1.8',
+            lineHeight: '40px',
             color: '#333',
             minHeight: '56px',
+            overflow: 'hidden',
           }}
         >
            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -3050,8 +3051,8 @@ const ReportContent: React.FC<ReportContentProps> = ({
                 />
               </div>
             ) : (
-              <div style={{ height: '48px', display: 'flex', alignItems: 'center', overflow: 'visible' }}>
-                <Image src={getDoctorSignature('乐可')} alt="签名" style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent', backgroundImage: 'none' }} />
+              <div style={{ height: '40px', display: 'flex', alignItems: 'center', overflow: 'hidden' }}>
+                <Image src={getDoctorSignature(signDoctorName || '乐可')} alt="签名" style={{ maxHeight: '40px', maxWidth: '160px', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent', backgroundImage: 'none' }} />
               </div>
             )}
           </div>
@@ -3074,8 +3075,8 @@ const ReportContent: React.FC<ReportContentProps> = ({
                 />
               </div>
             ) : (
-              <div style={{ height: '48px', display: 'flex', alignItems: 'center', overflow: 'visible' }}>
-                <Image src={getDoctorSignature('乐可')} alt="签名" style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent', backgroundImage: 'none' }} />
+              <div style={{ height: '40px', display: 'flex', alignItems: 'center', overflow: 'hidden' }}>
+                <Image src={getDoctorSignature(signDoctorName || '乐可')} alt="签名" style={{ maxHeight: '40px', maxWidth: '160px', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent', backgroundImage: 'none' }} />
               </div>
             )}
           </div>

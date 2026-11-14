@@ -1015,7 +1015,7 @@ const AdminTaskReportPage: React.FC = () => {
               height: '56px',
             }}>
               <span style={{ fontSize: '14px', lineHeight: 1.2, marginBottom: '4px', whiteSpace: 'nowrap' }}>主试人：</span>
-              <span style={{ flex: 1, minHeight: '40px', display: 'flex', alignItems: 'center', justifyContent: 'flex-end' }}>
+              <span style={{ flex: 1, minHeight: '40px', height: '40px', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', overflow: 'hidden' }}>
                 <DoctorSignature
                   doctorName={signDoctorName || '乐可'}
                   showImage={!!signDoctorName}
