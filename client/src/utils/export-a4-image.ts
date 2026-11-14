@@ -316,7 +316,7 @@ function resetCloneBox(clone: HTMLElement): void {
   // 重设 A4 尺寸 + 统一 padding
   clone.style.boxSizing = 'border-box';
   clone.style.width = `${PAGE_WIDTH_PX}px`;
-  clone.style.padding = '0';
+  clone.style.padding = `${PAGE_PADDING_MM}mm`;
 }
 
 /* ============================================================

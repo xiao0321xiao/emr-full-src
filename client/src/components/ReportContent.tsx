@@ -1444,7 +1444,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
       <style>{`
         @page {
           size: A4 portrait;
-          margin: 0;
+          margin: 20mm;
         }
         @media print {
           html, body {
@@ -1477,9 +1477,9 @@ const ReportContent: React.FC<ReportContentProps> = ({
           #report-content {
             box-shadow: none !important;
             margin: 0 !important;
-            padding: 20mm !important;
-            width: 210mm !important;
-            max-width: 210mm !important;
+            padding: 0 !important;
+            width: 100% !important;
+            max-width: 100% !important;
             min-height: auto !important;
             page-break-after: auto !important;
             page-break-inside: auto !important;
