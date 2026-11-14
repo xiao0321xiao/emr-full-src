@@ -1876,6 +1876,7 @@ export default function SurgeryRequestPage() {
                 onChange={handlePatientChange}
                 placeholder="搜索患者姓名/住院号/门诊号"
                 patientType="all"
+                allowDelete
               />
             </div>
             <div className="grid grid-cols-3 gap-3">

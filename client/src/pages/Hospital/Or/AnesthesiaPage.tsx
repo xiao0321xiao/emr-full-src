@@ -1296,6 +1296,7 @@ export default function AnesthesiaPage() {
                  onChange={handlePickPatient}
                  placeholder="搜索患者姓名/住院号..."
                  allowCreate
+                 allowDelete
                />
              </div>
            </div>

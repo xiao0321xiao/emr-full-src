@@ -292,12 +292,12 @@ export function OutpatientRecordA4({
         </div>
       </div>
 
-      {/* 初步印象（始终显示标题，空内容显示浅灰未填写） */}
+      {/* 初步印象（始终显示标题，空内容留空） */}
       <div className="record-section section-block keep-together">
         <span className="section-label">初 步 印 象：</span>
-        <span className="section-content">
+        <div className="section-content" style={{ textIndent: 0 }}>
           {renderPreliminaryImpression(content)}
-        </span>
+        </div>
       </div>
 
       {/* 诊断（始终显示标签栏，空内容显示下划线占位） */}

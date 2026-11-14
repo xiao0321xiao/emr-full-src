@@ -483,6 +483,7 @@ export default function PacuPage() {
             onChange={(p) => handleSelectPatient({ name: p.name, gender: p.gender, age: p.age, department: p.department })}
             placeholder="搜索或输入患者姓名"
             allowCreate
+            allowDelete
           />
         </div>
         <div className="space-y-1">

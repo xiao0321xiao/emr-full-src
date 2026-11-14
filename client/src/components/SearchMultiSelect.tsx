@@ -8,6 +8,7 @@ import {
   type MouseEvent as ReactMouseEvent,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { DismissableLayer } from '@radix-ui/react-dismissable-layer';
 import { Search, ChevronDown, X, Plus, Check, Loader2 } from 'lucide-react';
 import { Input } from '@client/src/components/ui/input';
 import { Button } from '@client/src/components/ui/button';
@@ -175,70 +176,24 @@ export function SearchMultiSelect<T extends object>({
     setSearch('');
   }, []);
 
-  const [portalContainer, setPortalContainer] = useState<HTMLElement | null>(null);
-
-  useEffect(() => {
-    let target: HTMLElement | null = null;
-    const el = containerRef.current;
-    if (el) {
-      target = el.closest('[data-slot="dialog-content"], [role="dialog"]') as HTMLElement | null;
-    }
-    if (!target) target = document.body;
-    setPortalContainer(target);
-  }, []);
-
-  // outside click: mousedown on document, close if target not inside panel or trigger
-  useEffect(() => {
-    if (!open) return;
-    const handleDocMouseDown = (e: MouseEvent) => {
-      const target = e.target as Node;
-      const insidePanel =
-        panelRef.current && panelRef.current.contains(target);
-      const insideTrigger =
-        containerRef.current && containerRef.current.contains(target);
-      if (!insidePanel && !insideTrigger) {
-        handleClose();
-      }
-    };
-    document.addEventListener('mousedown', handleDocMouseDown);
-    return () => document.removeEventListener('mousedown', handleDocMouseDown);
-  }, [open, handleClose]);
-
   // ----- portal panel positioning -----
   const positionPanel = useCallback(() => {
     if (!containerRef.current || !panelRef.current) return;
     const rect = containerRef.current.getBoundingClientRect();
     const panel = panelRef.current;
-    const isInDialog = portalContainer && portalContainer !== document.body;
-
-    if (isInDialog) {
-      panel.style.position = 'absolute';
-      const containerRect = portalContainer!.getBoundingClientRect();
-      panel.style.left = `${rect.left - containerRect.left}px`;
-      panel.style.width = `${rect.width}px`;
-      const panelHeight = panel.offsetHeight || maxHeight + 60;
-      const spaceBelow = containerRect.bottom - rect.bottom - 8;
-      const spaceAbove = rect.top - containerRect.top - 8;
-      if (spaceBelow < panelHeight && spaceAbove > spaceBelow) {
-        panel.style.top = `${rect.top - containerRect.top - panelHeight - 4}px`;
-      } else {
-        panel.style.top = `${rect.bottom - containerRect.top + 4}px`;
-      }
+    panel.style.position = 'fixed';
+    panel.style.width = `${rect.width}px`;
+    panel.style.left = `${rect.left}px`;
+    const panelHeight = panel.offsetHeight || maxHeight + 60;
+    const spaceBelow = window.innerHeight - rect.bottom - 8;
+    const spaceAbove = rect.top - 8;
+    if (spaceBelow < panelHeight && spaceAbove > spaceBelow) {
+      panel.style.top = `${rect.top - panelHeight - 4}px`;
     } else {
-      panel.style.position = 'fixed';
-      panel.style.width = `${rect.width}px`;
-      panel.style.left = `${rect.left}px`;
-      const panelHeight = panel.offsetHeight || maxHeight + 60;
-      const spaceBelow = window.innerHeight - rect.bottom - 8;
-      const spaceAbove = rect.top - 8;
-      if (spaceBelow < panelHeight && spaceAbove > spaceBelow) {
-        panel.style.top = `${rect.top - panelHeight - 4}px`;
-      } else {
-        panel.style.top = `${rect.bottom + 4}px`;
-      }
+      panel.style.top = `${rect.bottom + 4}px`;
     }
     panel.style.zIndex = '999999';
-  }, [portalContainer, maxHeight]);
+  }, [maxHeight]);
 
   useEffect(() => {
     if (!open) return;
@@ -559,14 +514,15 @@ export function SearchMultiSelect<T extends object>({
       </div>
 
       {/* Panel */}
-      {open && portalContainer && createPortal(
-        <div
-          ref={panelRef}
-          data-dropdown-panel
-          className="bg-white border border-slate-200 rounded-lg shadow-[0_4px_20px_rgba(0_0_0_0.12)] flex flex-col overflow-hidden pointer-events-auto"
-          style={{ position: 'fixed', zIndex: 9999 }}
+      {open && typeof document !== 'undefined' && createPortal(
+        <DismissableLayer onDismiss={handleClose}>
+          <div
+            ref={panelRef}
+            data-dropdown-panel
+            className="bg-white border border-slate-200 rounded-lg shadow-[0_4px_20px_rgba(0_0_0_0.12)] flex flex-col overflow-hidden pointer-events-auto"
+            style={{ position: 'fixed', zIndex: 999999 }}
 
-        >
+          >
           {/* Search input */}
           <div className="flex items-center px-3 py-2 border-b border-slate-100 flex-shrink-0">
             <Search className="w-4 h-4 text-slate-400 mr-2 flex-shrink-0" />
@@ -715,8 +671,9 @@ export function SearchMultiSelect<T extends object>({
               </div>
             </div>
           )}
-        </div>,
-        portalContainer
+          </div>
+        </DismissableLayer>,
+        document.body
       )}
     </div>
   );
