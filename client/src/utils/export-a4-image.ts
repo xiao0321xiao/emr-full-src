@@ -117,7 +117,7 @@ export const preloadImagesToDataUrl = async (root: HTMLElement): Promise<void> =
         if (!isDataUrl && !isSameOrigin) {
           loader.crossOrigin = 'anonymous';
         }
-        loader.onload = () => {
+        loader.onload = async () => {
           try {
             const canvas = document.createElement('canvas');
             canvas.width = loader.naturalWidth;
@@ -128,6 +128,12 @@ export const preloadImagesToDataUrl = async (root: HTMLElement): Promise<void> =
               const dataUrl = canvas.toDataURL('image/png');
               img.src = dataUrl;
               if (img.srcset) img.srcset = '';
+              // 等待图片解码完成，确保像素已经渲染到布局系统
+              if (typeof img.decode === 'function') {
+                try {
+                  await img.decode();
+                } catch (_d) { /* decode 失败不阻塞导出 */ }
+              }
             }
           } catch (_e) {
             img.src = originalSrc;
@@ -143,6 +149,8 @@ export const preloadImagesToDataUrl = async (root: HTMLElement): Promise<void> =
     );
   });
   await Promise.all(promises);
+  // 再等一帧布局重排，确保所有 base64 图片替换后整体布局稳定
+  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 };
 
 /* ============================================================
@@ -318,6 +326,9 @@ function resetCloneBox(clone: HTMLElement): void {
   clone.style.boxSizing = 'border-box';
   clone.style.width = `${PAGE_WIDTH_PX}px`;
   clone.style.padding = `${PAGE_PADDING_MM}mm`;
+  // 显式清零左右 margin，防止继承样式导致内容水平偏移/右侧被裁
+  clone.style.marginLeft = '0';
+  clone.style.marginRight = '0';
 }
 
 /* ============================================================
@@ -520,7 +531,7 @@ const paginateByContinuousCrop = (
 ): Promise<string[]> => {
   return new Promise((resolve, reject) => {
     const img = new Image();
-    img.onload = () => {
+    img.onload = async () => {
       const contentWidthPx = pageWidthPx - paddingSidePx * 2;
       const contentHeightPx = pageHeightPx - paddingTopPx - paddingBottomPx;
 
@@ -618,6 +629,23 @@ const paginateByContinuousCrop = (
         }
       }
 
+      // 尾页空白检测：扫描最后一页内容区，若全白则丢弃
+      if (pages.length >= 2) {
+        const lastIdx = pages.length - 1;
+        const lastPageDataUrl = pages[lastIdx];
+        const isBlank = await checkPageBlank(lastPageDataUrl, {
+          pageW,
+          pageH,
+          padTopPx,
+          padSidePx,
+          contentW,
+          contentH,
+        });
+        if (isBlank) {
+          pages.pop();
+        }
+      }
+
       resolve(pages);
     };
     img.onerror = () => {
@@ -626,6 +654,81 @@ const paginateByContinuousCrop = (
     img.src = longDataUrl;
   });
 };
+
+/**
+ * 检测一页 PNG dataURL 的内容区是否全白（用于空白页过滤）。
+ * 采样内容区上中下三条线，有任一非白像素即认为非空。
+ */
+function checkPageBlank(
+  dataUrl: string,
+  opts: {
+    pageW: number;
+    pageH: number;
+    padTopPx: number;
+    padSidePx: number;
+    contentW: number;
+    contentH: number;
+  },
+): Promise<boolean> {
+  return new Promise<boolean>((resolve) => {
+    const { pageW, pageH, padTopPx, padSidePx, contentW, contentH } = opts;
+    const img = new Image();
+    img.onload = () => {
+      if (img.width !== pageW || img.height !== pageH) {
+        resolve(false);
+        return;
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = pageW;
+      canvas.height = pageH;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      if (!ctx) {
+        resolve(false);
+        return;
+      }
+      ctx.drawImage(img, 0, 0);
+
+      // 采样内容区：横向取中线，纵向取上 1/4、中、下 3/4 三条线
+      const contentLeft = padSidePx;
+      const contentTop = padTopPx;
+      const contentRight = padSidePx + contentW;
+      const contentBottom = padTopPx + contentH;
+
+      // 内容高度极小，直接认为空白
+      if (contentH < 10) {
+        resolve(true);
+        return;
+      }
+
+      const sampleYs = [
+        contentTop + Math.floor(contentH * 0.25),
+        contentTop + Math.floor(contentH * 0.5),
+        contentTop + Math.floor(contentH * 0.75),
+      ];
+
+      for (const y of sampleYs) {
+        if (y < contentTop || y >= contentBottom) continue;
+        const imageData = ctx.getImageData(contentLeft, y, contentW, 1);
+        const data = imageData.data;
+        for (let x = 0; x < contentW; x += 1) {
+          const idx = x * 4;
+          const r = data[idx];
+          const g = data[idx + 1];
+          const b = data[idx + 2];
+          const a = data[idx + 3];
+          if (a > 10 && (r < 252 || g < 252 || b < 252)) {
+            resolve(false); // 有非白像素，非空白
+            return;
+          }
+        }
+      }
+
+      resolve(true); // 三条线全白，认为是空白页
+    };
+    img.onerror = () => resolve(false);
+    img.src = dataUrl;
+  });
+}
 
 /* ============================================================
  * DOM 块级分页：按内容块边界切分，每页独立 A4 纸 + 重复表头
@@ -706,7 +809,7 @@ function buildPagedPapersByBlocks(paperEl: HTMLElement): PagedPaperResult {
     const mPatientRows = Array.from(measurePaper.querySelectorAll('.patient-row')) as HTMLElement[];
     for (const row of mPatientRows) headerHeight += row.offsetHeight;
 
-    // 测量各内容块高度
+    // 收集测量用的内容块
     const mContentBlocks: HTMLElement[] = [];
     const mChildren = Array.from(measurePaper.children) as HTMLElement[];
     for (const child of mChildren) {
@@ -716,10 +819,23 @@ function buildPagedPapersByBlocks(paperEl: HTMLElement): PagedPaperResult {
       mContentBlocks.push(child);
     }
 
-    const blockHeights: number[] = mContentBlocks.map((el: HTMLElement) => {
-      const h = el.offsetHeight;
-      return h > 0 ? h : 1;
-    });
+    // 过滤掉高度 <= 4px 的空块（避免微小 margin/空元素产生空白页），
+    // 同步过滤测量用与原始内容块，保证索引一一对应
+    const filteredMBlocks: HTMLElement[] = [];
+    const filteredOrigBlocks: HTMLElement[] = [];
+    const blockHeights: number[] = [];
+    for (let i = 0; i < mContentBlocks.length && i < contentBlocks.length; i += 1) {
+      const h = mContentBlocks[i].offsetHeight;
+      if (h > 4) {
+        filteredMBlocks.push(mContentBlocks[i]);
+        filteredOrigBlocks.push(contentBlocks[i]);
+        blockHeights.push(h);
+      }
+    }
+    mContentBlocks.length = 0;
+    mContentBlocks.push(...filteredMBlocks);
+    contentBlocks.length = 0;
+    contentBlocks.push(...filteredOrigBlocks);
 
     // 4. 按内容高度分页
     //    每页可用内容高 = CONTENT_H - headerHeight
@@ -813,6 +929,275 @@ function buildPagedPapersByBlocks(paperEl: HTMLElement): PagedPaperResult {
 }
 
 /* ============================================================
+ * 通用 DOM 块级分页：按 root 直接子元素作为内容块分页
+ *
+ * 适用场景：没有 .print-paper 结构的任意容器，按块级边界切分，
+ * 避免文字/表格行被拦腰截断。
+ *
+ * 原理：
+ * 1. 识别 root 直接子元素中的「块级内容单元」（跳过 script/style/link 等）
+ * 2. 空块（offsetHeight <= 4px）直接忽略
+ * 3. table 元素：整表能放下就整表走；单表超一页则拆成 tr 行级别，thead 每页重复
+ * 4. 测量各块高度，按 A4 可用内容高度从上往下装块，装不下就开新页
+ * 5. 每页是独立的 A4 容器：宽 794px，padding 20mm，box-sizing: border-box，白底
+ * ========================================================== */
+
+interface PagedNodesResult {
+  pages: HTMLElement[];
+  cleanup: () => void;
+}
+
+/**
+ * 通用块级分页：把 root 的直接子元素按 A4 内容高度分组，
+ * 每组形成一个独立的 A4 页面 DOM 节点。
+ */
+function buildPagedNodesBySections(root: HTMLElement): PagedNodesResult {
+  const PAGE_W = PAGE_WIDTH_PX;
+  const PAGE_H = PAGE_HEIGHT_PX;
+  const PAD = PADDING_PX;
+  const CONTENT_H = PAGE_H - PAD * 2; // ≈ 972px
+
+  const createdPages: HTMLElement[] = [];
+
+  const cleanup = (): void => {
+    for (const p of createdPages) {
+      if (p.parentNode) p.parentNode.removeChild(p);
+    }
+  };
+
+  // 1. 初步识别内容块：root 的直接子元素
+  const rawChildren = Array.from(root.children) as HTMLElement[];
+  const contentBlocks: HTMLElement[] = [];
+  for (const child of rawChildren) {
+    const tag = child.tagName;
+    if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'LINK' || tag === 'META') continue;
+    contentBlocks.push(child);
+  }
+
+  if (contentBlocks.length === 0) {
+    const page = createOneA4Page();
+    return { pages: [page], cleanup };
+  }
+
+  // 2. 创建测量容器，克隆整棵子树，测量各块高度
+  const measureStage = document.createElement('div');
+  measureStage.style.cssText = [
+    'position:absolute',
+    'left:-9999px',
+    'top:0',
+    'width:' + PAGE_W + 'px',
+    'background:#fff',
+    'pointer-events:none',
+    'z-index:1',
+    'overflow:visible',
+  ].join(';');
+
+  const measureRoot = root.cloneNode(true) as HTMLElement;
+  measureRoot.style.padding = '0';
+  measureRoot.style.boxSizing = 'border-box';
+  measureRoot.style.width = PAGE_W + 'px';
+  measureRoot.style.margin = '0';
+  measureRoot.style.overflow = 'visible';
+  measureRoot.style.position = 'relative';
+
+  measureStage.appendChild(measureRoot);
+  document.body.appendChild(measureStage);
+
+  try {
+    // 3. 展开分页项：普通块走整块；超长 table 拆成 thead + 各行
+    interface PageItem {
+      kind: 'block' | 'table-row';
+      sourceIdx: number;       // 对应 contentBlocks 的索引（table 行也对应整张表的 idx）
+      height: number;          // 该项自身高度（不含 thead）
+      tableThead?: HTMLElement | null;
+      tableRowEl?: HTMLElement;
+      tableTemplate?: HTMLElement; // 完整 table 克隆模板（复制样式用）
+    }
+
+    const items: PageItem[] = [];
+    const mChildren = Array.from(measureRoot.children) as HTMLElement[];
+    const mContentBlocks: HTMLElement[] = [];
+    for (const child of mChildren) {
+      const tag = child.tagName;
+      if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'LINK' || tag === 'META') continue;
+      mContentBlocks.push(child);
+    }
+
+    for (let i = 0; i < mContentBlocks.length && i < contentBlocks.length; i += 1) {
+      const mEl = mContentBlocks[i];
+      const h = mEl.offsetHeight;
+
+      // 跳过空块
+      if (h <= 4) continue;
+
+      // table 特殊处理：单表超过一页时拆成行
+      if (mEl.tagName === 'TABLE' && h > CONTENT_H) {
+        const tbl = mEl as HTMLTableElement;
+        const theadEl = tbl.querySelector('thead') as HTMLElement | null;
+        const tbodyEl = tbl.querySelector('tbody') as HTMLElement | null;
+        const theadH = theadEl?.offsetHeight || 0;
+
+        // 收集 tbody 下的 tr（不含 thead 里的）
+        const rowEls: HTMLElement[] = [];
+        const trCollection = tbodyEl
+          ? Array.from(tbodyEl.querySelectorAll('tr'))
+          : Array.from(tbl.querySelectorAll('tr'));
+        for (const tr of trCollection) {
+          if (theadEl && theadEl.contains(tr)) continue;
+          rowEls.push(tr as HTMLElement);
+        }
+
+        if (rowEls.length <= 1) {
+          // 行数太少或整表其实接近一页，按整块处理
+          items.push({ kind: 'block', sourceIdx: i, height: h });
+          continue;
+        }
+
+        // 保存完整 table 作为模板（克隆时复制样式）
+        const tableTemplate = tbl.cloneNode(false) as HTMLElement;
+
+        for (const tr of rowEls) {
+          const trH = tr.offsetHeight;
+          if (trH > 4) {
+            items.push({
+              kind: 'table-row',
+              sourceIdx: i,
+              height: trH,
+              tableThead: theadEl,
+              tableRowEl: tr,
+              tableTemplate,
+            });
+          }
+        }
+        // 单页可用高度扣掉 thead 后的余量
+        // （这里只记录信息，真正分页时再算）
+        void theadH;
+      } else {
+        items.push({ kind: 'block', sourceIdx: i, height: h });
+      }
+    }
+
+    if (items.length === 0) {
+      const page = createOneA4Page();
+      return { pages: [page], cleanup };
+    }
+
+    // 4. 按内容高度贪心分页
+    interface PageGroup { items: PageItem[]; height: number; }
+    const groups: PageGroup[] = [];
+    let currentGroup: PageGroup = { items: [], height: 0 };
+
+    for (const item of items) {
+      // table-row 第一行需要加 thead 高度
+      const isFirstRowInPage =
+        item.kind === 'table-row' &&
+        (currentGroup.items.length === 0 ||
+         currentGroup.items[currentGroup.items.length - 1].kind !== 'table-row' ||
+         currentGroup.items[currentGroup.items.length - 1].sourceIdx !== item.sourceIdx);
+
+      const theadH = isFirstRowInPage && item.tableThead ? item.tableThead.offsetHeight : 0;
+      const addedHeight = currentGroup.height === 0
+        ? item.height + theadH
+        : item.height + (isFirstRowInPage ? theadH : 0);
+
+      if (currentGroup.height > 0 && currentGroup.height + addedHeight > CONTENT_H) {
+        // 当前页放不下，开新页
+        groups.push(currentGroup);
+        const newTheadH = item.kind === 'table-row' && item.tableThead
+          ? item.tableThead.offsetHeight
+          : 0;
+        currentGroup = {
+          items: [item],
+          height: item.height + newTheadH,
+        };
+      } else {
+        currentGroup.items.push(item);
+        currentGroup.height += addedHeight;
+      }
+    }
+
+    if (currentGroup.items.length > 0) {
+      groups.push(currentGroup);
+    }
+
+    if (groups.length === 0) {
+      const page = createOneA4Page();
+      return { pages: [page], cleanup };
+    }
+
+    // 5. 为每组创建独立的 A4 页 DOM
+    for (let gi = 0; gi < groups.length; gi += 1) {
+      const group = groups[gi];
+      const page = createOneA4Page();
+
+      // 把同一 sourceIdx 的连续 table-row 合并到同一个 table 里
+      let lastTableIdx = -1;
+      let currentTableEl: HTMLTableElement | null = null;
+      let currentTbody: HTMLTableSectionElement | null = null;
+
+      for (const item of group.items) {
+        if (item.kind === 'block') {
+          // 普通块：直接从原始 contentBlocks 克隆
+          const orig = contentBlocks[item.sourceIdx];
+          if (orig) {
+            page.appendChild(orig.cloneNode(true));
+          }
+          currentTableEl = null;
+          currentTbody = null;
+          lastTableIdx = -1;
+        } else if (item.kind === 'table-row' && item.tableRowEl && item.tableTemplate) {
+          // table 行：与同一张表的连续行合并
+          if (lastTableIdx !== item.sourceIdx) {
+            // 新 table 开始
+            const tbl = item.tableTemplate.cloneNode(false) as HTMLTableElement;
+            // 复制 thead
+            if (item.tableThead) {
+              tbl.appendChild(item.tableThead.cloneNode(true));
+            }
+            const tbody = document.createElement('tbody');
+            tbl.appendChild(tbody);
+            page.appendChild(tbl);
+            currentTableEl = tbl;
+            currentTbody = tbody;
+            lastTableIdx = item.sourceIdx;
+          }
+          if (currentTbody) {
+            currentTbody.appendChild(item.tableRowEl.cloneNode(true));
+          }
+        }
+      }
+
+      createdPages.push(page);
+    }
+
+    return { pages: createdPages, cleanup };
+  } finally {
+    if (measureStage.parentNode) measureStage.parentNode.removeChild(measureStage);
+  }
+
+  function createOneA4Page(): HTMLElement {
+    const page = document.createElement('div');
+    page.style.cssText = [
+      'position:absolute',
+      'left:-9999px',
+      'top:0',
+      'width:' + PAGE_W + 'px',
+      'height:' + PAGE_H + 'px',
+      'padding:' + PAD + 'px',
+      'box-sizing:border-box',
+      'background:#fff',
+      'z-index:1',
+      'overflow:visible',
+      'pointer-events:none',
+    ].join(';');
+    page.className = 'a4-export-page';
+    document.body.appendChild(page);
+    createdPages.push(page);
+    return page;
+  }
+}
+
+/* ============================================================
  * 重置页面滚动
  * ========================================================== */
 
@@ -870,7 +1255,15 @@ export async function exportA4PagedImages(
     loadingText = null;
   };
 
+  // 保存 body 原始样式，导出期间临时清零 margin/padding
+  const savedBodyMargin = document.body.style.margin;
+  const savedBodyPadding = document.body.style.padding;
+
   try {
+    // 临时清零 body 边距，避免 html-to-image 受 body 默认边距影响
+    document.body.style.margin = '0';
+    document.body.style.padding = '0';
+
     // 1. 创建离屏 stage
     stage = createStage();
 
@@ -986,31 +1379,64 @@ export async function exportA4PagedImages(
       return;
     }
 
-    setProgress('正在生成长图...');
-    const longDataUrl = await renderLongImage(stage, pngOptions);
+    // 10. 优先 DOM 块级分页；失败时 fallback 到像素裁切
+    setProgress('正在计算分页...');
+    let pageDataUrls: string[] = [];
 
-    // 10. 裁切分页
-    setProgress('正在裁切分页...');
+    try {
+      const { pages, cleanup: cleanupPages } = buildPagedNodesBySections(clone);
+      try {
+        const totalPages = pages.length;
+        if (totalPages === 0) {
+          throw new Error('DOM 块级分页结果为空');
+        }
+        for (let pageIdx = 0; pageIdx < totalPages; pageIdx += 1) {
+          setProgress(`正在导出第 ${pageIdx + 1} / ${totalPages} 页...`);
+          const pageEl = pages[pageIdx];
+          const pagePngOptions = {
+            backgroundColor: '#ffffff',
+            cacheBust: false,
+            pixelRatio: PIXEL_RATIO,
+            width: PAGE_WIDTH_PX,
+            height: PAGE_HEIGHT_PX,
+            style: { margin: '0', padding: `${PADDING_PX}px`, transform: 'none' },
+            imagePlaceholder: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
+            onImageErrorHandler: (event: Event) => {
+              logger.warn('导出图片时图片加载失败', event);
+            },
+          };
+          const pageDataUrl = await renderLongImage(pageEl, pagePngOptions);
+          pageDataUrls.push(pageDataUrl);
+        }
+      } finally {
+        cleanupPages();
+      }
+    } catch (domErr: unknown) {
+      logger.warn('DOM 块级分页失败，降级到像素裁切', domErr);
+      setProgress('正在裁切分页...');
 
-    const centeredDataUrl = await autoCenterLongImage(
-      longDataUrl,
-      PAGE_WIDTH_PX,
-      PADDING_PX,
-      PIXEL_RATIO,
-    );
+      const longDataUrl = await renderLongImage(stage, pngOptions);
 
-    const pageDataUrls = await paginateByContinuousCrop(
-      centeredDataUrl,
-      PAGE_WIDTH_PX,
-      PAGE_HEIGHT_PX,
-      PADDING_PX,
-      PADDING_PX,
-      PADDING_PX,
-      PIXEL_RATIO,
-    );
+      const centeredDataUrl = await autoCenterLongImage(
+        longDataUrl,
+        PAGE_WIDTH_PX,
+        PADDING_PX,
+        PIXEL_RATIO,
+      );
+
+      pageDataUrls = await paginateByContinuousCrop(
+        centeredDataUrl,
+        PAGE_WIDTH_PX,
+        PAGE_HEIGHT_PX,
+        PADDING_PX,
+        PADDING_PX,
+        PADDING_PX,
+        PIXEL_RATIO,
+      );
+    }
 
     if (pageDataUrls.length === 0) {
-      throw new Error('裁切后无页面');
+      throw new Error('分页后无页面');
     }
 
     // 11. 逐页下载
@@ -1045,6 +1471,9 @@ export async function exportA4PagedImages(
     throw err;
   } finally {
     cleanup();
+    // 恢复 body 原始边距
+    document.body.style.margin = savedBodyMargin;
+    document.body.style.padding = savedBodyPadding;
   }
 }
 
@@ -1095,7 +1524,15 @@ export async function exportHtmlAsA4Images(
     loadingText = null;
   };
 
+  // 保存 body 原始样式，导出期间临时清零 margin/padding
+  const savedBodyMargin = document.body.style.margin;
+  const savedBodyPadding = document.body.style.padding;
+
   try {
+    // 临时清零 body 边距，避免 html-to-image 受 body 默认边距影响
+    document.body.style.margin = '0';
+    document.body.style.padding = '0';
+
     // 1. 创建离屏 stage（仅作为占位，内容容器直接挂 body）
     stage = createStage();
 
@@ -1382,6 +1819,9 @@ export async function exportHtmlAsA4Images(
     throw err;
   } finally {
     cleanup();
+    // 恢复 body 原始边距
+    document.body.style.margin = savedBodyMargin;
+    document.body.style.padding = savedBodyPadding;
   }
 }
 
