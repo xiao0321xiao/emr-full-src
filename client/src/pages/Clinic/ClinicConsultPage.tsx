@@ -1302,12 +1302,16 @@ const ClinicConsultPage = () => {
                     department: extra.department ?? '',
                   };
                 }),
-                preliminaryDiagnoses: [],
+                preliminaryDiagnoses: (serverRecord.preliminaryImpressions || []).map((p) => ({
+                  diseaseKey: p.diseaseKey || `custom-user-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                  customName: p.diseaseName || '',
+                  isSuspected: p.suspected ?? false,
+                })),
                  preliminaryImpressions: (serverRecord.preliminaryImpressions || []).map((p) => ({
                    diseaseKey: p.diseaseKey,
                    diseaseName: p.diseaseName || p.diseaseKey,
                    suspected: p.suspected ?? true,
-                 })),
+                  })),
                  nonDrugTreatment: serverRecord.nonDrugTreatment || '',
                  healthEducation: serverRecord.healthEducation || '',
                  signatureHidden: serverRecord.signatureHidden || [],
@@ -3091,7 +3095,11 @@ const ClinicConsultPage = () => {
       physicalExam: record.physicalExam,
       auxiliaryExam: encodeAuxExamScalesIntoText(record.auxiliaryExam, record.auxiliaryExamScales),
       auxiliaryExamSpecialtyExams: record.auxiliaryExamSpecialtyExams,
-      preliminaryImpressions: record.preliminaryImpressions ?? [],
+      preliminaryImpressions: (record.preliminaryDiagnoses ?? []).map((d) => ({
+        diseaseKey: d.diseaseKey,
+        diseaseName: d.customName || d.diseaseKey,
+        suspected: d.isSuspected ?? false,
+      })),
       diagnoses: apiDiagnoses,
       treatmentPlan: record.treatmentPlan,
       nonDrugTreatment: record.nonDrugTreatment,

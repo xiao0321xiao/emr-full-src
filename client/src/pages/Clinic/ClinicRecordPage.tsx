@@ -366,6 +366,7 @@ const ClinicRecordPage = () => {
         : [],
       diagnoses: safeDiagnoses.map((d) => ({
         diseaseKey: d.diseaseKey ?? '',
+        displayName: d.displayName ?? '',
         severity: d.severity,
         subtype: d.subtype,
         course: d.course,

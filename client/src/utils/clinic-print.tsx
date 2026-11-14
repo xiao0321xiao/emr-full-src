@@ -436,7 +436,7 @@ export function buildPrintHtml(
         }
         return line;
       }
-      // 心理测评量表行：去掉名称中的（自评）（他评）后缀
+      // 心理测评量表行：根据真实测评结果更新状态与摘要
       const cleanLine = line.replace('（扫码测评）', '').trim();
       let name = '';
       let rest = '';
@@ -447,23 +447,20 @@ export function buildPrintHtml(
       } else {
         name = cleanLine;
       }
-      let prefix = '';
       let pureName = name;
       if (pureName.startsWith('【待查】')) {
-        prefix = '【待查】';
         pureName = pureName.slice(4);
       } else if (pureName.startsWith('[待查]')) {
-        prefix = '[待查]';
         pureName = pureName.slice(5);
       } else if (pureName.startsWith('【已查】')) {
-        prefix = '【已查】';
         pureName = pureName.slice(4);
-      } else if (rest) {
-        // 有结果但没有已查前缀，补上
-        prefix = '【已查】';
       }
-      const strippedName = stripSelfClinicianSuffix(pureName);
-      return `${prefix}${strippedName}${rest}（扫码测评）`;
+      // 用真实测评结果匹配：有结果则替换为已查+摘要，无结果保持待查
+      const resultText = appendResultsToScaleNames(pureName, safeResults);
+      const hasResult = resultText !== pureName;
+      const prefix = hasResult ? '【已查】' : '【待查】';
+      const displayName = hasResult ? resultText : stripSelfClinicianSuffix(pureName);
+      return `${prefix}${displayName}（扫码测评）`;
     })
     .filter((l) => l);
   // 从辅助检查文本中提取所有心理测评量表keys（用于二维码判断）
