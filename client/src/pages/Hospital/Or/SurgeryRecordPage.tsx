@@ -1751,7 +1751,7 @@ export default function SurgeryRecordPage() {
                               overflow: 'visible',
                             }}>
                               {sigSrc && (
-                                <img
+                                <Image
                                   src={sigSrc}
                                   alt={`${item.name || ''}签名`}
                                   style={{ height: 38, width: 'auto', maxWidth: '100%', objectFit: 'contain', display: 'block' }}

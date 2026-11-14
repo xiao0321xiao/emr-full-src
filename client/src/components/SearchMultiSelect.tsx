@@ -526,7 +526,7 @@ export function SearchMultiSelect<T extends object>({
       {open && portalContainer && createPortal(
         <div
           ref={panelRef}
-          className="bg-white border border-slate-200 rounded-lg shadow-[0_4px_20px_rgba(0,0,0,0.12)] flex flex-col overflow-hidden"
+          className="bg-white border border-slate-200 rounded-lg shadow-[0_4px_20px_rgba(0_0_0_0.12)] flex flex-col overflow-hidden"
           style={{ position: 'fixed', zIndex: 9999 }}
           onMouseDown={(e) => e.stopPropagation()}
         >
