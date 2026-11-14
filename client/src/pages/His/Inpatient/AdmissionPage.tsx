@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState, useMemo, useRef } from 'react';
 import ListLoader from '@client/src/components/ListLoader';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -25,7 +25,7 @@ import * as clinicApi from '@client/src/api/clinic';
 import type { ClinicRecord, HisDepartment, HisBed } from '@shared/api.interface';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
-import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
+import { getIcd10Entries, type IcdEntry, loadIcd10 } from '@client/src/data/icd-search';
 import { DoctorSignature } from '@client/src/components/DoctorSignature';
 import { DoctorSelect, PatientSelect, BedSelect } from '@client/src/components/selectors';
 import type { Doctor } from '@client/src/data/doctors';
@@ -77,6 +77,54 @@ const ADMISSION_SOURCE_OPTIONS = [
   '其他医疗机构转入',
   '其他',
 ] as const;
+
+interface DiagnosisOption {
+  key: string;
+  name: string;
+  code: string;
+}
+
+function isSubcategory(name: string): boolean {
+  if (!name) return false;
+  if (name.startsWith('伴') || name.startsWith('伴有') || name.startsWith('不伴')) return true;
+  if (['轻度', '中度', '重度', '极重度'].includes(name)) return true;
+  if (name.endsWith('起病')) return true;
+  if (name.endsWith('指向')) return true;
+  if (name.startsWith('以') && name.endsWith('为主')) return true;
+  if (['发作性', '持续性', '间歇性', '慢性', '急性', '亚急性'].includes(name)) return true;
+  return false;
+}
+
+function mergeDiagnosisSubcategories(items: DiagnosisOption[]): DiagnosisOption[] {
+  if (!items || items.length === 0) return [];
+  const result: DiagnosisOption[] = [];
+  for (const item of items) {
+    const last = result[result.length - 1];
+    if (last && isSubcategory(item.name)) {
+      let mergedName: string;
+      const lastEndsWithOpenParen = last.name.endsWith('（');
+      const itemHasCloseParen = item.name.includes('）');
+      if (lastEndsWithOpenParen && itemHasCloseParen) {
+        const inner = item.name.startsWith('（') ? item.name.slice(1) : item.name;
+        mergedName = last.name + inner;
+      } else if (last.name.includes('（') && last.name.endsWith('）')) {
+        const idx = last.name.lastIndexOf('）');
+        mergedName = last.name.slice(0, idx) + '，' + item.name + last.name.slice(idx);
+      } else {
+        mergedName = last.name + '（' + item.name + '）';
+      }
+      const mergedCode = last.code || item.code;
+      result[result.length - 1] = {
+        key: last.key,
+        name: mergedName,
+        code: mergedCode,
+      };
+    } else {
+      result.push({ ...item });
+    }
+  }
+  return result;
+}
 
 // 住院证本地存储 key，与门诊工作站共享，实现数据流通
 const ADMISSION_CERT_STORAGE_KEY = 'his_admission_certificates';
@@ -143,6 +191,10 @@ export default function AdmissionPage() {
   const [includeInpatients, setIncludeInpatients] = useState(true);
 
   const [diagnosis, setDiagnosis] = useState('');
+  const [diagnosisOptions, setDiagnosisOptions] = useState<DiagnosisOption[]>([]);
+  const [customDiagnoses, setCustomDiagnoses] = useState<DiagnosisOption[]>([]);
+  const [icd10Loaded, setIcd10Loaded] = useState(false);
+  const isSettingFromOptionsRef = useRef(false);
   const [admissionReason, setAdmissionReason] = useState('');
 
   /**
@@ -257,6 +309,62 @@ export default function AdmissionPage() {
   const [nursingGrade, setNursingGrade] = useState('二级');
   const [admissionSource, setAdmissionSource] = useState('门诊');
   const [deposit, setDeposit] = useState<string>('');
+
+  // 诊断选项数据加载
+  useEffect(() => {
+    loadIcd10()
+      .then(() => setIcd10Loaded(true))
+      .catch(() => setIcd10Loaded(true));
+  }, []);
+
+  const allDiagnosisOptions = useMemo(() => {
+    const icdItems: DiagnosisOption[] = getIcd10Entries().map((entry: IcdEntry) => ({
+      key: entry.key,
+      name: entry.name,
+      code: entry.code,
+    }));
+    const customMap = new Map<string, DiagnosisOption>();
+    for (const c of customDiagnoses) customMap.set(c.key, c);
+    for (const it of icdItems) {
+      if (!customMap.has(it.key)) customMap.set(it.key, it);
+    }
+    return Array.from(customMap.values());
+  }, [customDiagnoses, icd10Loaded]);
+
+  const handleDiagnosisOptionsChange = (items: DiagnosisOption | DiagnosisOption[]) => {
+    const arr = Array.isArray(items) ? items : [items];
+    isSettingFromOptionsRef.current = true;
+    setDiagnosisOptions(arr);
+    // 同步格式化为编号字符串写回 diagnosis
+    const merged = mergeDiagnosisSubcategories(arr);
+    const str = merged.map((item: DiagnosisOption, i: number) => `${i + 1}. ${item.name}`).join('\n');
+    setDiagnosis(str);
+    queueMicrotask(() => {
+      isSettingFromOptionsRef.current = false;
+    });
+  };
+
+  // 从字符串初始化 diagnosisOptions（当外部设置 diagnosis 时）
+  useEffect(() => {
+    if (isSettingFromOptionsRef.current) return;
+    if (!diagnosis.trim()) {
+      setDiagnosisOptions([]);
+      return;
+    }
+    const lines = diagnosis.split('\n').filter((line: string) => line.trim());
+    const icdMap = new Map<string, DiagnosisOption>();
+    for (const entry of getIcd10Entries()) {
+      icdMap.set(entry.name, { key: entry.key, name: entry.name, code: entry.code });
+    }
+    const opts: DiagnosisOption[] = lines.map((line: string, i: number) => {
+      const name = line.replace(/^\d+\.\s*/, '').trim();
+      const matched = icdMap.get(name);
+      if (matched) return matched;
+      return { key: `init-custom-${i}-${name}`, name, code: '' };
+    });
+    setDiagnosisOptions(mergeDiagnosisSubcategories(opts));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [diagnosis, icd10Loaded]);
 
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -2358,12 +2466,32 @@ export default function AdmissionPage() {
                  );
                })()}
                <div className="col-span-2">
-                 <IcdSearchInput
-                   label="入院诊断"
-                   value={diagnosis}
-                   onChange={setDiagnosis}
+                 <SearchableSelect<DiagnosisOption>
+                   items={allDiagnosisOptions}
+                   value={diagnosisOptions.map((it: DiagnosisOption) => it.key)}
+                   onChange={handleDiagnosisOptionsChange}
+                   searchKeys={['name', 'code']}
+                   labelKey="name"
+                   valueKey="key"
+                   subLabelKey="code"
                    placeholder="搜索诊断名称或ICD编码，如：高血压、糖尿病、F32、I10"
-                   rows={2}
+                   multiple
+                   showChips
+                   allowCreate
+                   onCreate={(keyword: string) => {
+                     const newItem: DiagnosisOption = {
+                       key: `custom-${Date.now()}-${keyword}`,
+                       name: keyword,
+                       code: '',
+                     };
+                     setCustomDiagnoses((prev: DiagnosisOption[]) => [...prev, newItem]);
+                     setDiagnosisOptions((prev: DiagnosisOption[]) => [...prev, newItem]);
+                   }}
+                   renderItem={(item: DiagnosisOption, _selected: boolean) => (
+                     <span className="text-sm font-medium text-slate-800 truncate">
+                       {item.name}
+                     </span>
+                   )}
                  />
                </div>
               <div className="col-span-2">

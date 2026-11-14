@@ -37,6 +37,8 @@ import {
 } from '@client/src/components/ui/dialog';
 import { Input } from '@client/src/components/ui/input';
 import { Label } from '@client/src/components/ui/label';
+import { PatientSelect } from '@client/src/components/selectors';
+import type { Patient } from '@client/src/data/patients';
 import {
   Select,
   SelectContent,
@@ -101,6 +103,7 @@ const AdminAssessmentCodesPage: React.FC = () => {
   const [createForm, setCreateForm] = useState({
     scaleKey: '',
     scaleName: '',
+    patientId: '',
     patientKey: '',
     patientName: '',
     expiresAt: '',
@@ -181,6 +184,7 @@ const AdminAssessmentCodesPage: React.FC = () => {
       setCreateForm({
         scaleKey: '',
         scaleName: '',
+        patientId: '',
         patientKey: '',
         patientName: '',
         expiresAt: '',
@@ -545,27 +549,31 @@ const AdminAssessmentCodesPage: React.FC = () => {
                 </SelectContent>
               </Select>
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-2">
-                <Label>患者标识</Label>
-                <Input
-                  placeholder="选填，如病历号"
-                  value={createForm.patientKey}
-                  onChange={(e) =>
-                    setCreateForm((prev) => ({ ...prev, patientKey: e.target.value }))
-                  }
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>患者姓名</Label>
-                <Input
-                  placeholder="选填"
-                  value={createForm.patientName}
-                  onChange={(e) =>
-                    setCreateForm((prev) => ({ ...prev, patientName: e.target.value }))
-                  }
-                />
-              </div>
+            <div className="space-y-2">
+              <Label>患者</Label>
+              <PatientSelect
+                patientType="all"
+                value={createForm.patientId}
+                onChange={(patient: Patient) => {
+                  setCreateForm((prev) => ({
+                    ...prev,
+                    patientId: patient.id,
+                    patientName: patient.name,
+                    patientKey: patient.patientNo || patient.id,
+                  }));
+                }}
+                allowDelete
+                onDeleted={() => {
+                  setCreateForm((prev) => ({
+                    ...prev,
+                    patientId: '',
+                    patientName: '',
+                    patientKey: '',
+                  }));
+                }}
+                placeholder="搜索患者姓名或就诊号"
+              />
+              <p className="text-[12px] text-gray-500">选填，搜索后选中患者自动回填姓名和就诊号</p>
             </div>
             <div className="space-y-2">
               <Label>有效期至</Label>
