@@ -450,7 +450,7 @@ export function SearchMultiSelect<T extends object>({
         )}
       >
         {multiple && hasValue ? (
-          <div className="flex flex-wrap gap-1 flex-1 min-w-0 pr-1">
+          <div className="flex flex-wrap gap-1.5 flex-1 min-w-0 pr-1 max-h-24 overflow-y-auto">
             {selectedItems.map((item) => {
               const val = getVal(item, valueKey);
               const label = renderSelectedLabel
@@ -462,7 +462,7 @@ export function SearchMultiSelect<T extends object>({
                   variant="secondary"
                   className="flex items-center gap-1 h-6 py-0 px-2 text-xs font-normal"
                 >
-                  <span className="max-w-[140px] truncate">{label}</span>
+                  <span className="text-xs whitespace-nowrap">{label}</span>
                   <button
                     type="button"
                     onClick={(e) => handleRemoveTag(val, e)}
@@ -480,7 +480,7 @@ export function SearchMultiSelect<T extends object>({
                 variant="secondary"
                 className="flex items-center gap-1 h-6 py-0 px-2 text-xs font-normal"
               >
-                <span className="max-w-[140px] truncate">{val}</span>
+                <span className="text-xs whitespace-nowrap">{val}</span>
                 <button
                   type="button"
                   onClick={(e) => handleRemoveTag(val, e)}
@@ -527,6 +527,12 @@ export function SearchMultiSelect<T extends object>({
         <DismissableLayer
             onDismiss={handleClose}
             onPointerDownOutside={(e) => {
+              const target = e.target as Node;
+              if (containerRef.current?.contains(target)) {
+                e.preventDefault();
+              }
+            }}
+            onFocusOutside={(e) => {
               const target = e.target as Node;
               if (containerRef.current?.contains(target)) {
                 e.preventDefault();
@@ -583,7 +589,7 @@ export function SearchMultiSelect<T extends object>({
           <div
             ref={listRef}
             role="listbox"
-            className="overflow-y-auto overflow-x-hidden px-2 py-1"
+            className="overflow-y-auto overflow-x-auto px-2 py-1"
             style={{
               maxHeight: `${maxHeight}px`,
               overscrollBehavior: 'contain',
@@ -608,7 +614,7 @@ export function SearchMultiSelect<T extends object>({
                       onClick={() => handleSelect(item)}
                       onMouseEnter={() => handleItemMouseEnter(idx)}
                       className={cn(
-                        'px-3 py-2 rounded-md cursor-pointer transition-colors',
+                        'px-3 py-2 rounded-md cursor-pointer transition-colors w-max min-w-full',
                         selected
                           ? 'bg-blue-50 text-blue-700'
                           : isActive
@@ -643,7 +649,7 @@ export function SearchMultiSelect<T extends object>({
                       handleItemMouseEnter(filteredItems.length)
                     }
                     className={cn(
-                      'px-3 py-2 rounded-md cursor-pointer transition-colors flex items-center gap-2 text-sm font-medium',
+                      'px-3 py-2 rounded-md cursor-pointer transition-colors flex items-center gap-2 text-sm font-medium w-max min-w-full',
                       activeIndex === filteredItems.length
                         ? 'bg-blue-50 text-blue-700'
                         : 'hover:bg-blue-50 text-blue-600'

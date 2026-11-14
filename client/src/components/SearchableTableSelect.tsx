@@ -69,6 +69,7 @@ export function SearchableTableSelect(props: Props) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
+  const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLDivElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -254,7 +255,7 @@ export function SearchableTableSelect(props: Props) {
   const showInputPlaceholder = !open && (!showTags || valueArr.length === 0);
 
   return (
-    <div className={cn('relative w-full', className)}>
+    <div ref={containerRef} className={cn('relative w-full', className)}>
       <div
         ref={triggerRef}
         role="combobox"
@@ -333,7 +334,21 @@ export function SearchableTableSelect(props: Props) {
       </div>
 
       {open && typeof document !== 'undefined' && createPortal(
-        <DismissableLayer onDismiss={() => setOpen(false)}>
+        <DismissableLayer
+          onDismiss={() => setOpen(false)}
+          onPointerDownOutside={(e) => {
+            const target = e.target as Node;
+            if (containerRef.current?.contains(target)) {
+              e.preventDefault();
+            }
+          }}
+          onFocusOutside={(e) => {
+            const target = e.target as Node;
+            if (containerRef.current?.contains(target)) {
+              e.preventDefault();
+            }
+          }}
+        >
           <div
             ref={popoverRef}
             data-dropdown-panel
@@ -412,6 +427,7 @@ export function SearchableTableSelect(props: Props) {
                       >
                         <td className="px-3 py-2 border-b border-slate-100 w-8">
                           <span
+                            onClick={(e) => e.stopPropagation()}
                             className={cn(
                               'inline-flex items-center justify-center w-4 h-4 rounded border text-white',
                               isSelected

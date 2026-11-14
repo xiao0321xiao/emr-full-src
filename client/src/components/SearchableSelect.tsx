@@ -421,7 +421,7 @@ export function SearchableSelect<T extends object>({
         )}
       >
         {multiple && showChips ? (
-          <div className="flex flex-wrap gap-1 flex-1 min-w-0 pr-1">
+          <div className="flex flex-wrap gap-1.5 flex-1 min-w-0 pr-1 max-h-24 overflow-y-auto">
             {totalSelected === 0 ? (
               <span className="text-slate-400 text-sm">{placeholder}</span>
             ) : (
@@ -435,7 +435,7 @@ export function SearchableSelect<T extends object>({
                       variant="secondary"
                       className="flex items-center gap-1 h-6 py-0 px-2 text-xs font-normal"
                     >
-                      <span className="max-w-[120px] truncate">{label}</span>
+                      <span className="text-xs whitespace-nowrap">{label}</span>
                       <button
                         type="button"
                         onClick={(e) => handleRemove(val, e)}
@@ -453,7 +453,7 @@ export function SearchableSelect<T extends object>({
                     variant="secondary"
                     className="flex items-center gap-1 h-6 py-0 px-2 text-xs font-normal"
                   >
-                    <span className="max-w-[120px] truncate">{val}</span>
+                    <span className="text-xs whitespace-nowrap">{val}</span>
                     <button
                       type="button"
                       onClick={(e) => handleRemove(val, e)}
@@ -520,7 +520,7 @@ export function SearchableSelect<T extends object>({
 
           <div
             ref={listRef}
-            className="overflow-y-auto overflow-x-hidden flex-1 min-h-0 px-2 py-1 bg-white"
+            className="overflow-y-auto overflow-x-auto flex-1 min-h-0 px-2 py-1 bg-white"
             style={{
               maxHeight: '320px',
               WebkitOverflowScrolling: 'touch',
@@ -553,7 +553,7 @@ export function SearchableSelect<T extends object>({
                         if (selectableIdx >= 0) handleItemMouseEnter(selectableIdx);
                       }}
                       className={cn(
-                        'px-3 py-2 rounded-md transition-colors',
+                        'px-3 py-2 rounded-md transition-colors w-max min-w-full',
                         isItemDisabled && isItemDisabled(item)
                           ? 'opacity-50 cursor-not-allowed pointer-events-none'
                           : 'cursor-pointer',
@@ -590,7 +590,7 @@ export function SearchableSelect<T extends object>({
                       activeIndexRef.current = selectableItems.length - 1;
                     }}
                     className={cn(
-                      'px-3 py-2 rounded-md cursor-pointer transition-colors flex items-center gap-2 text-sm font-medium',
+                      'px-3 py-2 rounded-md cursor-pointer transition-colors flex items-center gap-2 text-sm font-medium w-max min-w-full',
                       activeIndex === selectableItems.length - 1
                         ? 'bg-blue-50 text-blue-700'
                         : 'hover:bg-blue-50 text-blue-600'
