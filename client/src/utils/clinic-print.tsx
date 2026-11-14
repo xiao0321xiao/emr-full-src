@@ -559,6 +559,16 @@ export function buildPrintHtml(
          </div>`
       : '';
 
+  // HTML 转义（纯文本用）
+  const escapeHtml = (str: string): string => {
+    return str
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  };
+
   // 判断是否为 HTML 内容（用于富文本向后兼容纯文本）
   const isHtmlContent = (text: string): boolean => {
     if (!text) return false;
@@ -575,9 +585,10 @@ export function buildPrintHtml(
     const cls = indent ? 'section-body indent-text' : 'section-body';
     const html = isHtmlContent(text);
     const wrapperCls = html ? cls : `${cls} whitespace-pre-wrap`;
+    const content = html ? text : escapeHtml(text);
     return `<div class="section">
       <div class="section-label">${label}</div>
-      <div class="${wrapperCls}">${text}</div>
+      <div class="${wrapperCls}">${content}</div>
     </div>`;
   };
 
