@@ -171,7 +171,13 @@ export function SearchableTableSelect(props: Props) {
   useEffect(() => {
     if (open) {
       positionPopover();
+      const raf1 = requestAnimationFrame(() => {
+        positionPopover();
+        const raf2 = requestAnimationFrame(() => positionPopover());
+        return () => cancelAnimationFrame(raf2);
+      });
       setTimeout(() => inputRef.current?.focus(), 0);
+      return () => cancelAnimationFrame(raf1);
     }
   }, [open, positionPopover]);
 
