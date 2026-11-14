@@ -17,6 +17,7 @@ import {
   announcements,
   assessmentTasks,
   assessmentTaskRecords,
+  assessmentCodes,
 } from '@server/database/schema';
 import type {
   AdminListAssessmentsResponse,
@@ -43,6 +44,10 @@ import type {
    TaskParticipantAssessmentsResponse,
    TaskParticipantItem,
    TaskParticipantListResponse,
+   AdminAssessmentCodeItem,
+   AdminCreateAssessmentCodeRequest,
+   AdminCreateAssessmentCodeResponse,
+   AdminListAssessmentCodesResponse,
  } from '@shared/api.interface';
 
 const ADMIN_USERNAME = 'XYH';
@@ -347,6 +352,134 @@ export class AdminService {
 
   private generateToken(): string {
     return randomBytes(32).toString('hex');
+  }
+
+  // ===== Assessment Codes =====
+
+  private generateAssessmentCode(): string {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let code = '';
+    for (let i = 0; i < 8; i += 1) {
+      const randomIndex = Math.floor(Math.random() * chars.length);
+      code += chars[randomIndex];
+    }
+    return code;
+  }
+
+  async createAssessmentCode(
+    dto: AdminCreateAssessmentCodeRequest,
+    adminUsername: string,
+  ): Promise<AdminCreateAssessmentCodeResponse> {
+    const defaultExpiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+    const expiresAt = dto.expiresAt ? new Date(dto.expiresAt) : defaultExpiresAt;
+
+    // 生成唯一 code，最多重试 5 次
+    let code = '';
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      code = this.generateAssessmentCode();
+      const existing = await this.db
+        .select({ id: assessmentCodes.id })
+        .from(assessmentCodes)
+        .where(eq(assessmentCodes.code, code))
+        .limit(1);
+      if (existing.length === 0) break;
+    }
+
+    const [row] = await this.db
+      .insert(assessmentCodes)
+      .values({
+        code,
+        type: 'single',
+        scaleKey: dto.scaleKey,
+        scaleName: dto.scaleName,
+        patientKey: dto.patientKey ?? null,
+        patientName: dto.patientName ?? null,
+        status: 'active',
+        expiresAt,
+        createdByName: adminUsername,
+        remark: dto.remark ?? null,
+      })
+      .returning({ id: assessmentCodes.id, code: assessmentCodes.code });
+
+    if (!row) {
+      throw new Error('创建测评码失败');
+    }
+
+    this.logger.log(`测评码已创建: ${row.code} (${dto.scaleName})`);
+    return { id: row.id, code: row.code };
+  }
+
+  async listAssessmentCodes(
+    page: number,
+    pageSize: number,
+    scaleKey?: string,
+    status?: string,
+  ): Promise<AdminListAssessmentCodesResponse> {
+    const whereConditions = [];
+    if (scaleKey) {
+      whereConditions.push(eq(assessmentCodes.scaleKey, scaleKey));
+    }
+    if (status) {
+      whereConditions.push(eq(assessmentCodes.status, status));
+    }
+
+    const whereClause = whereConditions.length > 0
+      ? and(...whereConditions)
+      : undefined;
+
+    const offset = (page - 1) * pageSize;
+
+    const [rows, countResult] = await Promise.all([
+      this.db
+        .select()
+        .from(assessmentCodes)
+        .where(whereClause)
+        .orderBy(desc(assessmentCodes.createdAt))
+        .limit(pageSize)
+        .offset(offset),
+      this.db
+        .select({ count: count() })
+        .from(assessmentCodes)
+        .where(whereClause),
+    ]);
+
+    const total = Number(countResult[0]?.count ?? 0);
+    const items: AdminAssessmentCodeItem[] = rows.map((row) => ({
+      id: row.id,
+      code: row.code,
+      type: row.type,
+      scaleKey: row.scaleKey,
+      scaleName: row.scaleName,
+      patientKey: row.patientKey ?? undefined,
+      patientName: row.patientName ?? undefined,
+      status: row.status as 'active' | 'used' | 'completed',
+      expiresAt: row.expiresAt.toISOString(),
+      usedAt: row.usedAt ? row.usedAt.toISOString() : undefined,
+      assessmentId: row.assessmentId ?? undefined,
+      createdByName: row.createdByName ?? undefined,
+      remark: row.remark ?? undefined,
+      createdAt: row.createdAt.toISOString(),
+    }));
+
+    return {
+      items,
+      total,
+      page,
+      pageSize,
+    };
+  }
+
+  async deleteAssessmentCode(id: string): Promise<void> {
+    const deleted = await this.db
+      .delete(assessmentCodes)
+      .where(eq(assessmentCodes.id, id))
+      .returning({ id: assessmentCodes.id });
+
+    if (deleted.length === 0) {
+      throw new NotFoundException('测评码不存在');
+    }
+
+    this.logger.log(`测评码已删除: ${id}`);
   }
 
   // ===== Announcements =====

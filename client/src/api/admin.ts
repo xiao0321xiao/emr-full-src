@@ -8,6 +8,9 @@ import type {
   AdminUpdateSettingsRequest,
   GetAssessmentResponse,
   PublicSettingsResponse,
+  AdminCreateAssessmentCodeRequest,
+  AdminCreateAssessmentCodeResponse,
+  AdminListAssessmentCodesResponse,
 } from '@shared/api.interface';
 
 function getAdminHeaders(): Record<string, string> | undefined {
@@ -153,6 +156,63 @@ export async function updateSettings(
     return response.data;
   } catch (error) {
     logger.error('更新管理员设置失败', error);
+    throw error;
+  }
+}
+
+// ===== Assessment Codes =====
+
+export async function createAssessmentCode(
+  data: AdminCreateAssessmentCodeRequest
+): Promise<AdminCreateAssessmentCodeResponse> {
+  try {
+    const response = await axiosForBackend({
+      url: '/api/admin/assessment-codes',
+      method: 'POST',
+      data,
+      headers: getAdminHeaders(),
+    });
+    return response.data;
+  } catch (error) {
+    logger.error('创建测评码失败', error);
+    throw error;
+  }
+}
+
+export async function listAssessmentCodes(
+  page: number,
+  pageSize: number,
+  scaleKey?: string,
+  status?: string
+): Promise<AdminListAssessmentCodesResponse> {
+  try {
+    const params = new URLSearchParams({
+      page: String(page),
+      pageSize: String(pageSize),
+    });
+    if (scaleKey) params.append('scaleKey', scaleKey);
+    if (status) params.append('status', status);
+    const response = await axiosForBackend({
+      url: `/api/admin/assessment-codes?${params.toString()}`,
+      method: 'GET',
+      headers: getAdminHeaders(),
+    });
+    return response.data;
+  } catch (error) {
+    logger.error('获取测评码列表失败', error);
+    throw error;
+  }
+}
+
+export async function deleteAssessmentCode(id: string): Promise<void> {
+  try {
+    await axiosForBackend({
+      url: `/api/admin/assessment-codes/${id}`,
+      method: 'DELETE',
+      headers: getAdminHeaders(),
+    });
+  } catch (error) {
+    logger.error('删除测评码失败', error);
     throw error;
   }
 }

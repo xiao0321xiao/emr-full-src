@@ -38,6 +38,7 @@ import {
   ListChecks,
   Download,
   QrCode,
+  Ticket,
 } from 'lucide-react';
 import { scales, SCALE_CATEGORIES } from '@client/src/data/scales';
 import { QRCodeCanvas } from 'qrcode.react';
@@ -432,6 +433,14 @@ const AdminTasksPage: React.FC = () => {
             >
               <Megaphone className="w-4 h-4 mr-1" />
               <span className="hidden md:inline">公告管理</span>
+            </Button>
+            <Button
+              onClick={() => navigate('/admin/assessment-codes')}
+              variant="outline"
+              className="h-9"
+            >
+              <Ticket className="w-4 h-4 mr-1" />
+              <span className="hidden md:inline">测评码管理</span>
             </Button>
             {viewMode === 'list' && (
               <Button

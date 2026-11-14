@@ -13,7 +13,7 @@ import {
 } from '@client/src/components/ui/dialog';
 import { scales, SCALE_LIST_FOR_EXAM } from '@client/src/data/scales';
 import { ensureScaleWithQuestions } from '@client/src/utils/scale-generic-template';
-import { createAssessment, getPublicSettings, getUserProfile } from '@client/src/api/index';
+import { createAssessment, getPublicSettings, getUserProfile, getAssessmentCode } from '@client/src/api/index';
 import { getClinicRecord } from '@client/src/api/clinic';
 import { calculateScore } from '@client/src/utils/scoring';
 import { evaluateReliability } from '@client/src/utils/reliability';
@@ -34,6 +34,7 @@ export const AssessmentPage: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const clinicRecordId = searchParams.get('clinicRecordId');
+  const assessmentCode = searchParams.get('code');
 
   const scale = useMemo(() => {
     if (!scaleKey) return undefined;
@@ -87,6 +88,18 @@ export const AssessmentPage: React.FC = () => {
   const [clinicRecordLoaded, setClinicRecordLoaded] = useState(!clinicRecordId);
   const [infoReadOnly, setInfoReadOnly] = useState(false);
   const [batchState, setBatchState] = useState<BatchState | null>(null);
+
+  // 测评码状态
+  const [codeInfo, setCodeInfo] = useState<{
+    code: string;
+    scaleKey?: string;
+    scaleName?: string;
+    patientName?: string;
+    expiresAt?: string;
+  } | null>(null);
+  const [codeError, setCodeError] = useState<string | null>(null);
+  const [codeLoading, setCodeLoading] = useState(!!assessmentCode);
+  const [codeScaleMismatch, setCodeScaleMismatch] = useState(false);
   const userInfoRef = useRef(userInfo);
   useEffect(() => {
     userInfoRef.current = userInfo;
@@ -182,6 +195,52 @@ export const AssessmentPage: React.FC = () => {
     setBatchState(restored);
   }, [searchParams, scaleKey]);
 
+  // 加载测评码信息
+  useEffect(() => {
+    if (!assessmentCode) {
+      setCodeLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+    setCodeLoading(true);
+    setCodeError(null);
+
+    getAssessmentCode(assessmentCode)
+      .then((info) => {
+        if (cancelled) return;
+        // 检查量表是否匹配
+        if (info.scaleKey && scaleKey && info.scaleKey !== scaleKey) {
+          setCodeScaleMismatch(true);
+          setCodeInfo(info);
+          setCodeLoading(false);
+          return;
+        }
+        setCodeInfo(info);
+        // 有患者姓名时自动填充并锁定只读
+        if (info.patientName) {
+          setUserInfo((prev) => ({
+            ...prev,
+            userName: info.patientName || prev.userName,
+            isAnonymous: false,
+          }));
+          setInfoReadOnly(true);
+        }
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        const axiosErr = err as { response?: { data?: { error?: { message?: string } } } };
+        setCodeError(axiosErr.response?.data?.error?.message || '测评码无效');
+      })
+      .finally(() => {
+        if (!cancelled) setCodeLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [assessmentCode, scaleKey]);
+
   // 加载全局设置
   useEffect(() => {
     let cancelled = false;
@@ -274,6 +333,7 @@ export const AssessmentPage: React.FC = () => {
              reliability,
              durationMs,
              ...(clinicRecordId ? { clinicRecordId } : {}),
+             ...(assessmentCode ? { assessmentCode } : {}),
            },
            userToken ?? undefined,
          );
@@ -315,7 +375,7 @@ export const AssessmentPage: React.FC = () => {
         setPhase('quiz');
       }
     },
-     [scale, navigate, clinicRecordId, batchState],
+     [scale, navigate, clinicRecordId, batchState, assessmentCode],
   );
 
   const handleBackHome = useCallback(() => {
@@ -356,7 +416,7 @@ export const AssessmentPage: React.FC = () => {
     );
   }
 
-  if (settingsLoading || !clinicRecordLoaded || !profileLoaded) {
+  if (settingsLoading || !clinicRecordLoaded || !profileLoaded || codeLoading) {
     return (
       <div className="mx-auto max-w-[960px] px-4 py-8">
         <div className="rounded-lg bg-white p-12 text-center shadow-sm flex flex-col items-center gap-3">
@@ -367,8 +427,90 @@ export const AssessmentPage: React.FC = () => {
     );
   }
 
+  // 测评码错误态（已使用/已过期/不存在）
+  if (codeError) {
+    return (
+      <div className="mx-auto max-w-[960px] px-4 py-8">
+        <div className="rounded-lg bg-white p-8 text-center shadow-sm">
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-amber-50">
+            <AlertCircle className="h-7 w-7" style={{ color: '#dd6b20' }} />
+          </div>
+          <h2 className="text-lg font-semibold text-gray-900">{codeError}</h2>
+          <p className="mt-2 text-sm text-gray-500">
+            该测评码不可用，请联系管理员获取新的测评码
+          </p>
+          <Button
+            variant="default"
+            className="mt-6"
+            onClick={() => navigate('/')}
+            style={{ backgroundColor: '#2b6cb0' }}
+          >
+            <Home className="mr-2 h-4 w-4" />
+            返回首页
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  // 测评码与当前量表不匹配
+  if (codeScaleMismatch && codeInfo?.scaleKey) {
+    return (
+      <div className="mx-auto max-w-[960px] px-4 py-8">
+        <div className="rounded-lg bg-white p-8 text-center shadow-sm">
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-amber-50">
+            <AlertCircle className="h-7 w-7" style={{ color: '#dd6b20' }} />
+          </div>
+          <h2 className="text-lg font-semibold text-gray-900">测评码与当前量表不匹配</h2>
+          <p className="mt-2 text-sm text-gray-500">
+            该测评码对应量表为「{codeInfo.scaleName || codeInfo.scaleKey}」，请使用正确的链接进入
+          </p>
+          <Button
+            variant="default"
+            className="mt-6"
+            onClick={() => navigate(`/assessment/${codeInfo.scaleKey}?code=${assessmentCode}`)}
+            style={{ backgroundColor: '#2b6cb0' }}
+          >
+            前往正确的测评页
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto max-w-[960px] px-4 py-6 sm:py-8">
+      {/* 测评码信息条 */}
+      {codeInfo && !codeScaleMismatch && (
+        <div
+          style={{
+            backgroundColor: '#ebf8ff',
+            color: '#2c5282',
+            padding: '12px 16px',
+            marginBottom: '12px',
+            borderRadius: '8px',
+            fontSize: '14px',
+            border: '1px solid #bee3f8',
+          }}
+          className="flex flex-wrap items-center justify-between gap-2"
+        >
+          <div>
+            <span className="font-medium">测评码：</span>
+            <span className="font-mono tracking-wide">{codeInfo.code}</span>
+            {codeInfo.patientName && (
+              <span className="ml-4">
+                <span className="font-medium">患者：</span>{codeInfo.patientName}
+              </span>
+            )}
+            {codeInfo.expiresAt && (
+              <span className="ml-4">
+                <span className="font-medium">有效期至：</span>
+                {new Date(codeInfo.expiresAt).toLocaleDateString('zh-CN')}
+              </span>
+            )}
+          </div>
+        </div>
+      )}
       {batchState && batchState.scales.length > 1 && (
         <div
           style={{

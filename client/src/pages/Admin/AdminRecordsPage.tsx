@@ -22,6 +22,7 @@ import {
   BarChart3,
   ListTodo,
   Merge,
+  Ticket,
 } from 'lucide-react';
 
 const PAGE_SIZE = 20;
@@ -220,6 +221,13 @@ const AdminRecordsPage: React.FC = () => {
             >
               <ListTodo className="w-4 h-4" />
               <span className="hidden md:inline">测评任务</span>
+            </button>
+            <button
+              onClick={() => navigate('/admin/assessment-codes')}
+              className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-lg hover:border-[#3182ce] transition-all"
+            >
+              <Ticket className="w-4 h-4" />
+              <span className="hidden md:inline">测评码管理</span>
             </button>
             <button
               onClick={() => navigate('/admin/patients')}
