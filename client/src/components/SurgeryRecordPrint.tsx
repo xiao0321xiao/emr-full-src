@@ -96,6 +96,7 @@ export const SurgeryRecordPrint: React.FC<SurgeryRecordPrintProps> = ({
     <div style={pageStyle}>
       <DocumentPrintHeader
         title="手术记录"
+        titleEn="SURGICAL RECORD"
         className="no-break-inside"
       />
 
