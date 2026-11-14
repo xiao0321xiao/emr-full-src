@@ -220,10 +220,18 @@ export function SearchMultiSelect<T extends object>({
   useEffect(() => {
     if (!open) return;
     positionPanel();
+    let raf1 = 0;
+    let raf2 = 0;
+    raf1 = requestAnimationFrame(() => {
+      positionPanel();
+      raf2 = requestAnimationFrame(() => positionPanel());
+    });
     const handleReposition = () => positionPanel();
     window.addEventListener('resize', handleReposition);
     window.addEventListener('scroll', handleReposition, true);
     return () => {
+      cancelAnimationFrame(raf1);
+      cancelAnimationFrame(raf2);
       window.removeEventListener('resize', handleReposition);
       window.removeEventListener('scroll', handleReposition, true);
     };
