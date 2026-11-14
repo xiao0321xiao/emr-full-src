@@ -296,7 +296,7 @@ export function OutpatientRecordA4({
       <div className="record-section section-block keep-together">
         <span className="section-label">初 步 印 象：</span>
         <div className="section-content" style={{ textIndent: 0 }}>
-          {renderPreliminaryImpression(content)}
+          {renderPreliminaryImpression(content) || <span className="text-slate-400">未填写</span>}
         </div>
       </div>
 
@@ -406,8 +406,11 @@ export function OutpatientRecordA4({
 /* ---------- 辅助渲染函数 ---------- */
 
 function renderPreliminaryImpression(content: OutpatientRecordA4Props['content']): ReactNode {
-  if (content.preliminaryImpressions && content.preliminaryImpressions.length > 0) {
-    return content.preliminaryImpressions
+  const arr = content.preliminaryImpressions?.length
+    ? content.preliminaryImpressions
+    : (content as { preliminaryDiagnoses?: Array<{ diseaseName?: string; displayName?: string; diseaseKey?: string; suspected?: boolean }> }).preliminaryDiagnoses;
+  if (arr && arr.length > 0) {
+    return arr
       .map((item) => {
         const name = item.diseaseName || item.displayName || item.diseaseKey || '';
         return `${name}${item.suspected ? '？' : ''}`;
