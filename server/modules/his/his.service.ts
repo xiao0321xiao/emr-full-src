@@ -5113,53 +5113,147 @@ export class HisService implements OnModuleInit {
     const safePage = Math.max(1, page || 1);
     const safePageSize = Math.min(100, Math.max(1, pageSize || 20));
     const offset = (safePage - 1) * safePageSize;
+    const kw = keyword?.trim() || '';
+    const type = (patientType && patientType !== 'all') ? patientType : undefined;
 
-    const conditions = [];
-    if (keyword) {
-      conditions.push(or(
-        ilike(hisPatients.name, `%${keyword}%`),
-        ilike(hisPatients.phone, `%${keyword}%`),
-        ilike(hisPatients.patientNo, `%${keyword}%`),
-        ilike(hisPatients.idCard, `%${keyword}%`),
-      ));
+    const allItems: PatientSearchItem[] = [];
+    const seenKeys = new Set<string>();
+
+    const addItem = (item: PatientSearchItem): void => {
+      const key = `${item.name}|${item.phone || ''}|${item.idCard || ''}`.toLowerCase();
+      if (seenKeys.has(key)) return;
+      seenKeys.add(key);
+      allItems.push(item);
+    };
+
+    // 1. 住院患者（只在 type=inpatient 或 all 时查）
+    if (!type || type === 'inpatient') {
+      const ipConditions = [];
+      if (kw) {
+        ipConditions.push(or(
+          ilike(hisInpatients.patientName, `%${kw}%`),
+          ilike(hisInpatients.phone, `%${kw}%`),
+          ilike(hisInpatients.inpatientNo, `%${kw}%`),
+          ilike(hisInpatients.idCard, `%${kw}%`),
+        ));
+      }
+      ipConditions.push(eq(hisInpatients.status, 'active'));
+      const ipWhere = and(...ipConditions);
+      const ipRows = await this.db
+        .select()
+        .from(hisInpatients)
+        .where(ipWhere)
+        .orderBy(desc(hisInpatients.createdAt))
+        .limit(safePageSize * 2)
+        .offset(0);
+      for (const row of ipRows) {
+        addItem({
+          id: row.id,
+          patientNo: row.inpatientNo || '',
+          inpatientNo: row.inpatientNo || '',
+          name: row.patientName || '',
+          gender: row.gender || '',
+          age: row.age || '',
+          phone: row.phone || '',
+          idCard: row.idCard || '',
+          address: row.address || '',
+          department: '',
+          diagnosis: row.diagnosis || '',
+          patientType: 'inpatient',
+          status: 'active',
+        });
+      }
     }
-    if (patientType && patientType !== 'all') {
-      conditions.push(eq(hisPatients.patientType, patientType));
+
+    // 2. HIS 门诊患者（type=outpatient 或 all 时查）
+    if (!type || type === 'outpatient') {
+      const opConditions = [];
+      if (kw) {
+        opConditions.push(or(
+          ilike(hisPatients.name, `%${kw}%`),
+          ilike(hisPatients.phone, `%${kw}%`),
+          ilike(hisPatients.patientNo, `%${kw}%`),
+          ilike(hisPatients.idCard, `%${kw}%`),
+        ));
+      }
+      opConditions.push(eq(hisPatients.patientType, 'outpatient'));
+      opConditions.push(eq(hisPatients.status, 'active'));
+      const opWhere = and(...opConditions);
+      const opRows = await this.db
+        .select()
+        .from(hisPatients)
+        .where(opWhere)
+        .orderBy(desc(hisPatients.createdAt))
+        .limit(safePageSize * 2)
+        .offset(0);
+      for (const row of opRows) {
+        addItem({
+          id: row.id,
+          patientNo: row.patientNo || '',
+          outpatientNo: row.patientNo || '',
+          name: row.name || '',
+          gender: row.gender || '',
+          age: row.age || '',
+          birthDate: row.birthDate ? String(row.birthDate) : '',
+          phone: row.phone || '',
+          idCard: row.idCard || '',
+          address: row.address || '',
+          department: (row as any).department || '',
+          diagnosis: (row as any).diagnosis || '',
+          patientType: 'outpatient',
+          status: 'active',
+        });
+      }
     }
-    const whereCondition = conditions.length > 0 ? and(...conditions) : undefined;
 
-    const [countResult] = await this.db
-      .select({ count: count() })
-      .from(hisPatients)
-      .where(whereCondition);
+    // 3. 门诊病历中的患者（clinic_records）——门诊患者补充源（type=outpatient 或 all 时查）
+    if (!type || type === 'outpatient') {
+      const crConditions = [];
+      if (kw) {
+        crConditions.push(or(
+          ilike(clinicRecords.patientName, `%${kw}%`),
+          ilike(clinicRecords.phone, `%${kw}%`),
+        ));
+      }
+      const crWhere = crConditions.length > 0 ? and(...crConditions) : undefined;
+      const crRows = await this.db
+        .select({
+          id: clinicRecords.id,
+          patientName: clinicRecords.patientName,
+          gender: clinicRecords.gender,
+          age: clinicRecords.age,
+          phone: clinicRecords.phone,
+          department: clinicRecords.department,
+          visitDate: clinicRecords.visitDate,
+        })
+        .from(clinicRecords)
+        .where(crWhere)
+        .orderBy(desc(clinicRecords.createdAt))
+        .limit(safePageSize * 2)
+        .offset(0);
+      for (const row of crRows) {
+        addItem({
+          id: `cr_${row.id}`,
+          patientNo: '',
+          outpatientNo: row.visitDate ? `MZ${row.visitDate.replace(/-/g, '').slice(0, 8)}` : '',
+          name: row.patientName || '',
+          gender: row.gender || '',
+          age: row.age || '',
+          phone: row.phone || '',
+          address: '',
+          department: row.department || '',
+          patientType: 'outpatient',
+          status: 'active',
+        });
+      }
+    }
 
-    const rows = await this.db
-      .select()
-      .from(hisPatients)
-      .where(whereCondition)
-      .orderBy(desc(hisPatients.createdAt))
-      .limit(safePageSize)
-      .offset(offset);
-
-    const items: PatientSearchItem[] = rows.map((row) => ({
-      id: row.id,
-      patientNo: row.patientNo || '',
-      name: row.name || '',
-      gender: row.gender || '',
-      age: row.age || '',
-      birthDate: row.birthDate ? String(row.birthDate) : '',
-      phone: row.phone || '',
-      idCard: row.idCard || '',
-      address: row.address || '',
-      department: (row as any).department || '',
-      diagnosis: (row as any).diagnosis || '',
-      patientType: row.patientType || 'outpatient',
-      status: row.status || 'active',
-    }));
+    const total = allItems.length;
+    const paginated = allItems.slice(offset, offset + safePageSize);
 
     return {
-      items,
-      total: Number(countResult.count),
+      items: paginated,
+      total,
       page: safePage,
       pageSize: safePageSize,
     };

@@ -90,7 +90,7 @@ export function PatientSelect(props: PatientSelectProps) {
   const [searchResults, setSearchResults] = useState<Patient[]>([]);
   const [loading, setLoading] = useState(false);
   const [keyword, setKeyword] = useState('');
-  const [filterType, setFilterType] = useState<'inpatient' | 'outpatient' | 'all'>('all');
+  const [activeType, setActiveType] = useState<'inpatient' | 'outpatient' | 'all'>(patientType);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [hasSearched, setHasSearched] = useState(false);
   const hasSearchedRef = useRef(false);
@@ -133,51 +133,27 @@ export function PatientSelect(props: PatientSelectProps) {
       const results: Patient[] = [];
       const seenIds = new Set<string>();
       let failedCount = 0;
-      let targetCount = 0;
 
-      // 1. 门诊接口
-      if (patientType === 'all' || patientType === 'outpatient') {
-        targetCount += 1;
-        try {
-          const res = await api.searchPatients({
-            keyword: kw || undefined,
-            page: 1,
-            pageSize: kw ? 50 : 20,
-          });
-          for (const item of res.items) {
-            const p = searchItemToPatient(item);
-            if (!seenIds.has(p.id)) {
-              seenIds.add(p.id);
-              results.push(p);
-            }
+      try {
+        const res = await api.searchPatients({
+          keyword: kw || undefined,
+          patientType: activeType,
+          page: 1,
+          pageSize: 20,
+        });
+        for (const item of res.items) {
+          const p = searchItemToPatient(item);
+          if (!seenIds.has(p.id)) {
+            seenIds.add(p.id);
+            results.push(p);
           }
-        } catch (err) {
-          logger.warn('搜索门诊患者失败', err);
-          failedCount += 1;
         }
+      } catch (err) {
+        logger.warn('搜索患者失败', err);
+        failedCount += 1;
       }
-      // 2. 住院接口
-      if (patientType === 'all' || patientType === 'inpatient') {
-        targetCount += 1;
-        try {
-          const res = await api.listInpatients({
-            page: 1,
-            pageSize: kw ? 50 : 20,
-            keyword: kw || undefined,
-          });
-          for (const item of res.items) {
-            const p = inpatientToPatient(item);
-            if (!seenIds.has(p.id)) {
-              seenIds.add(p.id);
-              results.push(p);
-            }
-          }
-        } catch (err) {
-          logger.warn('搜索住院患者失败', err);
-          failedCount += 1;
-        }
-      }
-      if (targetCount > 0 && failedCount === targetCount) {
+
+      if (failedCount > 0) {
         setSearchError('患者搜索服务暂不可用，请稍后重试');
       }
       setSearchResults(results);
@@ -188,18 +164,12 @@ export function PatientSelect(props: PatientSelectProps) {
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
-  }, [keyword, patientType, useStaticItems]);
+  }, [keyword, activeType, useStaticItems]);
 
   const allItems = useMemo(() => {
     const base = useStaticItems && items ? items : searchResults;
-    // 按筛选类型过滤
-    const filtered = base.filter((p: Patient) => {
-      if (filterType === 'all') return true;
-      const isIp = p.patientType === '住院' || p.patientType === 'inpatient';
-      return filterType === 'inpatient' ? isIp : !isIp;
-    });
-    const result = [...filtered];
     // 确保已选项在列表中
+    const result = [...base];
     const existingIds = new Set(result.map((p) => p.id));
     const selectedProp = multiple
       ? (props as PatientSelectMultiProps).value
@@ -212,7 +182,7 @@ export function PatientSelect(props: PatientSelectProps) {
       }
     }
     return result;
-  }, [useStaticItems, items, searchResults, selectedPatient, multiple, props, filterType]);
+  }, [useStaticItems, items, searchResults, selectedPatient, multiple, props]);
 
   const handleSearch = (kw: string) => {
     setKeyword(kw);
@@ -299,7 +269,7 @@ export function PatientSelect(props: PatientSelectProps) {
         <div className="flex gap-1">
           {(['all', 'inpatient', 'outpatient'] as const).map((type) => {
             const label = type === 'inpatient' ? '住院' : type === 'outpatient' ? '门诊' : '全部';
-            const active = filterType === type;
+            const active = activeType === type;
             return (
               <Button
                 key={type}
@@ -309,7 +279,7 @@ export function PatientSelect(props: PatientSelectProps) {
                   'flex-1 h-7 text-xs font-normal',
                   active ? 'bg-blue-600 hover:bg-blue-700 text-white' : 'text-slate-600',
                 )}
-                onClick={() => setFilterType(type)}
+                onClick={() => setActiveType(type)}
               >
                 {label}
               </Button>

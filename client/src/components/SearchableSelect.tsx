@@ -157,7 +157,9 @@ export function SearchableSelect<T extends object>({
       openedOnceRef.current = true;
     }
     setOpen(true);
+    searchInputRef.current?.focus();
     requestAnimationFrame(() => {
+      searchInputRef.current?.focus();
       requestAnimationFrame(() => {
         searchInputRef.current?.focus();
       });
@@ -167,7 +169,13 @@ export function SearchableSelect<T extends object>({
   const [portalContainer, setPortalContainer] = useState<HTMLElement | null>(null);
 
   useEffect(() => {
-    setPortalContainer(document.body);
+    let target: HTMLElement | null = null;
+    const el = containerRef.current;
+    if (el) {
+      target = el.closest('[data-slot="dialog-content"], [role="dialog"]') as HTMLElement | null;
+    }
+    if (!target) target = document.body;
+    setPortalContainer(target);
   }, []);
 
   const handleClose = useCallback(() => {
