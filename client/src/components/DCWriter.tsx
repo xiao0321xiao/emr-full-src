@@ -765,7 +765,7 @@ const ToolbarFontFamily: React.FC<{ editor: Editor }> = ({ editor }) => {
             editor
               .chain()
               .focus()
-              .updateMark('textStyle', { fontFamily: null })
+              .unsetMark('textStyle')
               .run();
             return;
           }
@@ -805,7 +805,7 @@ const ToolbarFontSize: React.FC<{ editor: Editor }> = ({ editor }) => {
           editor
             .chain()
             .focus()
-            .updateMark('textStyle', { fontSize: null })
+            .unsetMark('textStyle')
             .run();
           return;
         }

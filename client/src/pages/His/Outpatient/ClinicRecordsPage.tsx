@@ -578,6 +578,27 @@ export default function ClinicRecordsPage() {
     }
   }, [page, keyword, department, navigate]);
 
+  // 加载重复病历分组（同时更新列表行标记）
+  const loadDuplicateGroups = useCallback(async () => {
+    try {
+      const result = await getDuplicateClinicRecords();
+      setDuplicateGroups(result.groups || []);
+      const ids = new Set<string>();
+      for (const g of result.groups || []) {
+        for (const r of g.records) {
+          ids.add(r.id);
+        }
+      }
+      setDuplicateRecordIds(ids);
+      setDuplicateGroupsLoaded(true);
+      return result.groups || [];
+    } catch (error: unknown) {
+      logger.error('加载重复病历分组失败', error);
+      setDuplicateGroupsLoaded(true);
+      return [];
+    }
+  }, []);
+
   // 未登录时跳转到登录页
   useEffect(() => {
     if (authLoading) return;
@@ -1043,28 +1064,7 @@ export default function ClinicRecordsPage() {
     }
   };
 
-  // 加载重复病历分组（同时更新列表行标记）
-  const loadDuplicateGroups = useCallback(async () => {
-    try {
-      const result = await getDuplicateClinicRecords();
-      setDuplicateGroups(result.groups || []);
-      const ids = new Set<string>();
-      for (const g of result.groups || []) {
-        for (const r of g.records) {
-          ids.add(r.id);
-        }
-      }
-      setDuplicateRecordIds(ids);
-      setDuplicateGroupsLoaded(true);
-      return result.groups || [];
-    } catch (error: unknown) {
-      logger.error('加载重复病历分组失败', error);
-      setDuplicateGroupsLoaded(true);
-      return [];
-    }
-  }, []);
-
-  // 打开合并重复弹窗并加载数据
+  // 未登录时跳转到登录页
   const handleOpenMergeDialog = async () => {
     setMergeDialogOpen(true);
     setMergeLoading(true);
