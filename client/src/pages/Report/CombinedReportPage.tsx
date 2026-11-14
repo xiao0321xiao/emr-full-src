@@ -76,6 +76,15 @@ function getScaleShortName(scaleKey: string): string {
   return m ? m[1] : '';
 }
 
+function getLevelInterpretation(scaleKey: string, totalScore: number): string | null {
+  const cfg = scales[scaleKey];
+  if (!cfg?.scoreRule?.levels || cfg.scoreRule.levels.length === 0) return null;
+  const level = cfg.scoreRule.levels.find(
+    (l) => totalScore >= l.min && totalScore <= l.max,
+  );
+  return level?.interpretation ?? null;
+}
+
 const CombinedReportPage: React.FC = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -521,7 +530,18 @@ const CombinedReportPage: React.FC = () => {
                       <span>用　　时：{duration}</span>
                     </div>
 
-                    {/* 临床解释段（如有） */}
+                    {/* 结果解读 */}
+                    <div
+                      style={{
+                        fontWeight: 'bold',
+                        fontSize: '14px',
+                        color: '#1a202c',
+                        marginTop: '12px',
+                        marginBottom: '4px',
+                      }}
+                    >
+                      结果解读
+                    </div>
                     {record.resultDiagnosis && (
                       <div
                         style={{
@@ -529,10 +549,10 @@ const CombinedReportPage: React.FC = () => {
                           color: '#2d3748',
                           lineHeight: 1.8,
                           textIndent: '2em',
-                          marginTop: '8px',
+                          marginTop: '4px',
                         }}
                       >
-                        {record.resultDiagnosis}
+                        {getLevelInterpretation(record.scaleKey, record.totalScore ?? 0) || record.resultDiagnosis}
                       </div>
                     )}
                     {record.resultSuggestion && (

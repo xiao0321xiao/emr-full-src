@@ -1091,9 +1091,12 @@ const ReportContent: React.FC<ReportContentProps> = ({
       parts.push(`测评结果属于【${safeResultLevel}】水平。`);
     }
 
-    // 3. 核心解读：优先用 diagnosis，其次根据 level 文案生成
+    // 3. 核心解读：优先用 interpretation，其次用 diagnosis，再其次根据 level 文案生成
+    const interpretation = currentLevelInfo?.interpretation?.trim();
     const diagnosis = currentLevelInfo?.diagnosis?.trim();
-    if (diagnosis) {
+    if (interpretation) {
+      parts.push(interpretation);
+    } else if (diagnosis) {
       parts.push(diagnosis);
     } else {
       const lv = safeResultLevel || '未评定';
