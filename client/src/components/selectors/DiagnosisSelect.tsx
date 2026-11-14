@@ -361,7 +361,7 @@ export function DiagnosisSelect(props: DiagnosisSelectProps) {
                         onClick={() => handleSelectItem(item)}
                         className={`px-3 py-2 cursor-pointer transition-colors ${
                           selected
-                            ? 'bg-blue-50 text-blue-700'
+                            ? 'bg-blue-600 text-white'
                             : 'hover:bg-slate-50 text-slate-700'
                         }`}
                       >

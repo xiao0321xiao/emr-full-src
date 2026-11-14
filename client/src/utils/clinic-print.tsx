@@ -66,11 +66,7 @@ const formatScaleResult = (
   displayName: string,
   result: ClinicAssessmentResult,
 ): string => {
-  const dateStr = result.createdAt
-    ? new Date(result.createdAt).toISOString().slice(0, 10)
-    : '';
-  const dateSuffix = dateStr ? `（${dateStr}）` : '';
-  return `【已查】${displayName}：${result.totalScore}分 ${result.resultLevel}${dateSuffix}`;
+  return `【已查】${displayName}：本次测评总分${result.totalScore}分，结果属于【${result.resultLevel}】水平。`;
 };
 
 /**
@@ -228,7 +224,12 @@ export function buildPrintHtml(
   const visitDateStr = formatVisitDate(record.visitDate);
 
   // 初步印象 HTML
-  const prelimItems = (record.preliminaryImpressions ?? [])
+  const prelimRaw = record.preliminaryImpressions?.length
+    ? record.preliminaryImpressions
+    : (record as unknown as { preliminaryDiagnoses?: ClinicPreliminaryImpressionItem[] }).preliminaryDiagnoses?.length
+    ? (record as unknown as { preliminaryDiagnoses: ClinicPreliminaryImpressionItem[] }).preliminaryDiagnoses
+    : [];
+  const prelimItems = prelimRaw
     .map((item: ClinicPreliminaryImpressionItem) => {
       const itemExt = item as ClinicPreliminaryImpressionItem & { diseaseName?: string; suspected?: boolean; displayName?: string };
       const name = itemExt.diseaseName ||
@@ -243,7 +244,7 @@ export function buildPrintHtml(
     <div class="section">
       <div class="section-label">初步印象：</div>
       <div class="section-body">
-        ${preliminaryText || ''}
+        ${preliminaryText || '<span style="color:#94a3b8;">未填写</span>'}
       </div>
     </div>`;
 
@@ -416,11 +417,9 @@ export function buildPrintHtml(
     psychAuxExamLines = psychScaleKeys.map((k: string) => {
       const displayName = getAssessmentScaleDisplayName(k);
       const resultText = appendResultsToScaleNames(displayName, safeResults);
-      // 如果没有结果（名称未变化），标记为待测评
       if (resultText === displayName) {
-        return `【待查】${displayName}（扫码测评）`;
+        return `【待查】${displayName}`;
       }
-      // 已查：去掉"扫码测评"字样，只显示结果
       return resultText;
     });
   }
@@ -466,10 +465,9 @@ export function buildPrintHtml(
       // 用真实测评结果匹配：有结果则替换为已查+摘要，无结果保持待查
       const resultText = appendResultsToScaleNames(pureName, safeResults);
       const hasResult = resultText !== pureName;
-      const prefix = hasResult ? '【已查】' : '【待查】';
-      const displayName = hasResult ? resultText : stripSelfClinicianSuffix(pureName);
-      // 已查的去掉"扫码测评"，待查的保留
-      return hasResult ? `${prefix}${displayName}` : `${prefix}${displayName}（扫码测评）`;
+      if (hasResult) return resultText;
+      const displayName = stripSelfClinicianSuffix(pureName);
+      return `【待查】${displayName}`;
     })
     .filter((l) => l);
   // 从辅助检查文本中提取所有心理测评量表keys（用于二维码判断）

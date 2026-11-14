@@ -121,6 +121,7 @@ import type {
     ClinicPrescriptionItem,
     ClinicAssessmentResult,
     DuplicateClinicRecordGroup,
+    ClinicPreliminaryImpressionItem,
   } from '@shared/api.interface';
 import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
 
@@ -836,6 +837,7 @@ export default function ClinicRecordsPage() {
         healthEducation: full.healthEducation,
         doctorName: full.doctorName,
         diagnoses: full.diagnoses,
+        preliminaryImpressions: full.preliminaryImpressions,
         prescriptions: full.prescriptions,
         treatmentPlan: full.treatmentPlan,
       });
@@ -946,6 +948,7 @@ export default function ClinicRecordsPage() {
       healthEducation: detailRecord.healthEducation,
       doctorName: detailRecord.doctorName,
       diagnoses: detailRecord.diagnoses,
+      preliminaryImpressions: detailRecord.preliminaryImpressions,
       prescriptions: detailRecord.prescriptions,
       treatmentPlan: detailRecord.treatmentPlan,
     });
@@ -1867,16 +1870,17 @@ export default function ClinicRecordsPage() {
 
       const scaleMatch = trimmed.match(/^【待查】(.+)$/);
       if (scaleMatch) {
-        const name = scaleMatch[1].trim();
+        const name = scaleMatch[1].trim().replace(/（扫码测评）$/, '').replace(/\(扫码测评\)$/, '');
         items.push({ name, isScale: true });
         continue;
       }
 
       const resultMatch = trimmed.match(/^(.+?)：(.+)$/);
       if (resultMatch) {
-        const name = resultMatch[1].trim();
+        const rawName = resultMatch[1].trim();
+        const name = rawName.replace(/（扫码测评）$/, '').replace(/\(扫码测评\)$/, '').replace(/^【已查】/, '').replace(/^\[已查\]/, '');
         const result = resultMatch[2].trim();
-        const assessment = resultByScaleName.get(name);
+        const assessment = resultByScaleName.get(name) || resultByScaleName.get(rawName);
         const isScale = !!assessment || name.includes('量表') || name.includes('测评') || name.includes('自评') || name.includes('问卷') || /[A-Z]{2,}/.test(name) || name.includes('SCL') || name.includes('SDS') || name.includes('SAS');
         items.push({ name, isScale, result, assessment });
         continue;
@@ -2783,6 +2787,76 @@ export default function ClinicRecordsPage() {
                   )}
                 </div>
 
+                {/* 初步印象 */}
+                 <div className="border-b border-slate-200 pb-4">
+                   <h3 className="font-semibold text-slate-700 mb-2 text-sm">
+                     初步印象
+                   </h3>
+                   {editing ? (
+                     <div className="space-y-2">
+                       <div className="flex flex-wrap gap-1.5">
+                         {(editForm.preliminaryImpressions || []).length === 0 ? (
+                           <span className="text-sm text-slate-400">暂无初步印象</span>
+                         ) : (
+                           (editForm.preliminaryImpressions || []).map((d: ClinicPreliminaryImpressionItem, i: number) => (
+                             <Badge key={i} variant="secondary" className="gap-1">
+                               {d.diseaseName || d.diseaseKey || ''}
+                               {d.suspected && <span className="text-amber-600 text-xs">（疑似）</span>}
+                               <button
+                                 type="button"
+                                 className="ml-1 text-xs text-slate-400 hover:text-slate-600"
+                                 onClick={() => {
+                                   setEditForm((prev) => ({
+                                     ...prev,
+                                     preliminaryImpressions: (prev.preliminaryImpressions || []).filter((_, idx) => idx !== i),
+                                   }));
+                                 }}
+                                 aria-label="删除初步印象"
+                               >
+                                 ×
+                               </button>
+                             </Badge>
+                           ))
+                         )}
+                       </div>
+                       <DiagnosisSelect
+                         multiple
+                         value={[]}
+                         onChange={(diags) => {
+                           const existingKeys = new Set(
+                             (editForm.preliminaryImpressions || []).map((d) => d.diseaseKey)
+                           );
+                           const newItems: ClinicPreliminaryImpressionItem[] = diags
+                             .filter((diag) => !existingKeys.has(diag.id))
+                             .map((diag) => ({
+                               diseaseKey: diag.id,
+                               diseaseName: diag.name,
+                               suspected: false,
+                             }));
+                           if (newItems.length > 0) {
+                             setEditForm((prev) => ({
+                               ...prev,
+                               preliminaryImpressions: [...(prev.preliminaryImpressions || []), ...newItems],
+                             }));
+                           }
+                         }}
+                         placeholder="搜索并添加初步印象..."
+                       />
+                       <div className="text-xs text-slate-500">提示：点击诊断名称旁可标记为「疑似」</div>
+                     </div>
+                   ) : (
+                     detailRecord?.preliminaryImpressions?.length ? (
+                       <div className="text-sm text-slate-700 leading-relaxed">
+                         {detailRecord.preliminaryImpressions
+                           .map((d) => `${d.diseaseName || d.diseaseKey || ''}${d.suspected ? '（疑似）' : ''}`)
+                           .join('；')}
+                       </div>
+                     ) : (
+                       <span className="text-sm text-slate-400">未填写</span>
+                     )
+                   )}
+                 </div>
+
                 {/* 诊断 */}
                  <div className="border-b border-slate-200 pb-4">
                    <h3 className="font-semibold text-slate-700 mb-2 text-sm">
@@ -2815,15 +2889,15 @@ export default function ClinicRecordsPage() {
                          )}
                        </div>
                        <DiagnosisSelect
-                         value={''}
-                         onChange={(diag) => {
-                           const newDiag: ClinicDiagnosisItem = {
-                             diseaseKey: diag.id,
-                             displayName: diag.name,
-                           };
+                         multiple
+                         value={(editForm.diagnoses || []).map((d) => d.diseaseKey).filter(Boolean)}
+                         onChange={(diags) => {
                            setEditForm((prev) => ({
                              ...prev,
-                             diagnoses: [...(prev.diagnoses || []), newDiag],
+                             diagnoses: diags.map((diag) => ({
+                               diseaseKey: diag.id,
+                               displayName: diag.name,
+                             })),
                            }));
                          }}
                          placeholder="搜索并添加诊断..."
