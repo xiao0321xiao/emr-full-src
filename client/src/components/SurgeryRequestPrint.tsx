@@ -62,6 +62,7 @@ interface SurgeryRequestPrintProps {
     estimatedDuration?: string;
     bloodPreparation?: string;
     bloodAmount?: string;
+    bloodLoss?: string;
     skinTest?: string;
     implants?: string;
     preoperativeMeds?: string;
@@ -424,6 +425,8 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
               <td style={valueStyle}>{data.bloodPreparation || '否'}</td>
               <th style={labelStyle}>备血量</th>
               <td style={valueStyle}>{data.bloodAmount || ''}</td>
+              <th style={labelStyle}>预计出血量</th>
+              <td style={valueStyle}>{data.bloodLoss || ''}</td>
               <th style={labelStyle}>是否皮试</th>
               <td style={valueStyle}>{data.skinTest || '否'}</td>
             </tr>

@@ -2263,6 +2263,7 @@ export interface HisSurgeryRequest {
   needIcu?: string;
   bloodPreparation?: string;
   bloodAmount?: string;
+  bloodLoss?: string;
   skinTest?: string;
   isDaySurgery?: string;
   patientCondition?: string;
@@ -2340,6 +2341,7 @@ export interface CreateHisSurgeryRequestRequest {
   needIcu?: string;
   bloodPreparation?: string;
   bloodAmount?: string;
+  bloodLoss?: string;
   skinTest?: string;
   isDaySurgery?: string;
   patientCondition?: string;
@@ -2405,6 +2407,7 @@ export interface UpdateHisSurgeryRequestRequest {
   needIcu?: string;
   bloodPreparation?: string;
   bloodAmount?: string;
+  bloodLoss?: string;
   skinTest?: string;
   isDaySurgery?: string;
   patientCondition?: string;

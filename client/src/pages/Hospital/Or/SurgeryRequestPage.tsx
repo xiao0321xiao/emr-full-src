@@ -76,6 +76,7 @@ import {
   listSurgeryRequests,
   createSurgeryRequest,
   updateSurgeryRequest,
+  getSurgeryRequest,
   submitSurgeryRequest,
   approveSurgeryRequest,
   scheduleSurgery,
@@ -207,6 +208,7 @@ export default function SurgeryRequestPage() {
     needIcu: '否',
     bloodPreparation: '否',
     bloodAmount: '',
+    bloodLoss: '',
     skinTest: '否',
     isDaySurgery: '否',
     patientCondition: '',
@@ -434,12 +436,16 @@ export default function SurgeryRequestPage() {
         needIcu: form.needIcu,
         bloodPreparation: form.bloodPreparation,
         bloodAmount: form.bloodPreparation === '是' ? form.bloodAmount : '',
+        bloodLoss: form.bloodLoss,
+        scheduledDate: form.scheduledDate,
+        secondAssistantName: form.secondAssistantName,
+        anesthesiologistName: form.anesthesiologistName,
         skinTest: form.skinTest,
         isDaySurgery: form.isDaySurgery,
         patientCondition: form.patientCondition,
         surgeryPurpose: form.surgeryPurpose,
         // 大文本字段确保都包含
-        directorOpinion: form.deptApprovalOpinion,
+        deptApprovalOpinion: form.deptApprovalOpinion,
         anesthesiaOpinion: form.anesthesiaOpinion,
         intraoperativeRequirements: form.intraoperativeRequirements,
         specialNotes: form.specialNotes,
@@ -799,6 +805,7 @@ export default function SurgeryRequestPage() {
       needIcu: '否',
       bloodPreparation: '否',
       bloodAmount: '',
+      bloodLoss: '',
       skinTest: '否',
       isDaySurgery: '否',
       patientCondition: '',
@@ -963,6 +970,7 @@ export default function SurgeryRequestPage() {
       needIcu: record.needIcu || '否',
       bloodPreparation: record.bloodPreparation || '否',
       bloodAmount: record.bloodAmount || '',
+      bloodLoss: record.bloodLoss || '',
       skinTest: record.skinTest || '否',
       isDaySurgery: record.isDaySurgery || '否',
       patientCondition: record.patientCondition || '',
@@ -1126,6 +1134,7 @@ export default function SurgeryRequestPage() {
         needIcu: form.needIcu,
         bloodPreparation: form.bloodPreparation,
         bloodAmount: form.bloodPreparation === '是' ? form.bloodAmount : '',
+        bloodLoss: form.bloodLoss,
         skinTest: form.skinTest,
         isDaySurgery: form.isDaySurgery,
         patientCondition: form.patientCondition,
@@ -1144,8 +1153,6 @@ export default function SurgeryRequestPage() {
         specialNotes: form.specialNotes,
         deptApprovalOpinion: form.deptApprovalOpinion,
         anesthesiaOpinion: form.anesthesiaOpinion,
-        // 确保所有大文本字段都被提交
-        directorOpinion: form.deptApprovalOpinion,
         applicantSignerName: signatures.applicant.signerName,
         applicantSignImageKey: signatures.applicant.signImageKey,
         applicantSignedAt: signatures.applicant.signedAt,
@@ -1158,8 +1165,16 @@ export default function SurgeryRequestPage() {
       });
     },
     retry: false,
-    onSuccess: () => {
+    onSuccess: async () => {
       queryClient.invalidateQueries({ queryKey: ['surgery-requests'] });
+      if (selectedRecord) {
+        try {
+          const fresh = await getSurgeryRequest(selectedRecord.id);
+          setSelectedRecord(fresh);
+        } catch (_e) {
+          // ignore
+        }
+      }
       if (selectedRecord && selectedRecord.status !== 'draft') {
         toast.info('已撤销审批，请重新提交审批');
       } else {
@@ -1504,6 +1519,7 @@ export default function SurgeryRequestPage() {
         needIcu: '否',
         bloodPreparation: '否',
         bloodAmount: '',
+        bloodLoss: '',
         skinTest: '否',
         level: '',
         date: '',
@@ -2143,6 +2159,24 @@ export default function SurgeryRequestPage() {
                     <div className="text-xs text-slate-400 mt-1">职称：{form.assistantTitle}</div>
                   )}
                 </div>
+                <div>
+                  <Label className="text-sm text-slate-600 mb-1 block">第二助手</Label>
+                  <DoctorSelect
+                    value={form.secondAssistantName || ''}
+                    onChange={(d) =>
+                      setForm({ ...form, secondAssistantName: d.name })
+                    }
+                    placeholder="请选择第二助手"
+                  />
+                </div>
+                <div>
+                  <Label className="text-sm text-slate-600 mb-1 block">麻醉医师</Label>
+                  <AnesthesiologistSelect
+                    value={form.anesthesiologistName || ''}
+                    onChange={(d) => setForm({ ...form, anesthesiologistName: d.name })}
+                    placeholder="请选择麻醉医师"
+                  />
+                </div>
               </div>
               <div className="mb-3">
                 <Label className="text-sm text-slate-600 mb-1 block">术前诊断（可多选）</Label>
@@ -2260,8 +2294,17 @@ export default function SurgeryRequestPage() {
                     />
                   </div>
                 )}
-                <div>
-                  <Label className="text-sm text-slate-600 mb-1 block">是否皮试</Label>
+                  <div>
+                    <Label className="text-sm text-slate-600 mb-1 block">预计出血量</Label>
+                    <Input
+                      value={form.bloodLoss}
+                      onChange={(e) => setForm({ ...form, bloodLoss: e.target.value })}
+                      className="h-9"
+                      placeholder="请输入预计出血量"
+                    />
+                  </div>
+                  <div>
+                    <Label className="text-sm text-slate-600 mb-1 block">是否皮试</Label>
                   <Select
                     value={form.skinTest}
                     onValueChange={(v) => setForm({ ...form, skinTest: v })}
@@ -2964,8 +3007,17 @@ export default function SurgeryRequestPage() {
                     />
                   </div>
                 )}
-                <div>
-                  <Label className="text-sm text-slate-600 mb-1 block">是否皮试</Label>
+                  <div>
+                    <Label className="text-sm text-slate-600 mb-1 block">预计出血量</Label>
+                    <Input
+                      value={form.bloodLoss}
+                      onChange={(e) => setForm({ ...form, bloodLoss: e.target.value })}
+                      className="h-9"
+                      placeholder="请输入预计出血量"
+                    />
+                  </div>
+                  <div>
+                    <Label className="text-sm text-slate-600 mb-1 block">是否皮试</Label>
                   <Select
                     value={form.skinTest}
                     onValueChange={(v) => setForm({ ...form, skinTest: v })}
@@ -3278,6 +3330,7 @@ export default function SurgeryRequestPage() {
               needIcu: selectedRecord.needIcu || '',
               bloodPreparation: selectedRecord.bloodPreparation || '',
               bloodAmount: selectedRecord.bloodAmount || '',
+              bloodLoss: selectedRecord.bloodLoss || '',
               skinTest: selectedRecord.skinTest || '',
               level: SURGERY_LEVELS.find((l) => l.value === selectedRecord.surgeryLevel)?.label || '',
               date: selectedRecord.scheduledDate || '',
