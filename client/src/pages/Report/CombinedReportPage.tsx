@@ -143,11 +143,11 @@ const CombinedReportPage: React.FC = () => {
 
   const firstRecord = records[0];
 
-  const patientName = patientNameParam || firstRecord?.userName || '患者';
+  const patientName = patientNameParam || firstRecord?.patientName || '患者';
   const gender = genderParam || firstRecord?.gender || '-';
   const age = ageParam || (firstRecord?.age ? `${firstRecord.age} 岁` : '-');
   const outpatientNoDisplay = outpatientNo || clinicRecordId || firstRecord?.clinicRecordId || '-';
-  const doctorName = applyDoctor || profile.name || '-';
+  const doctorName = applyDoctor || profile.name || firstRecord?.doctorName || '-';
   const testSite = FOOTER_LEFT;
   const testDate = firstRecord?.createdAt ? formatDate(firstRecord.createdAt) : '-';
   const testItemCount = records.length;
@@ -309,7 +309,7 @@ const CombinedReportPage: React.FC = () => {
             }}
           >
             <div style={{ width: '64px', flexShrink: 0, visibility: 'hidden' }}>
-              <img src={nailongEmblem} alt="" className="report-emblem" style={{ width: '64px', height: '64px' }} />
+              <img src={nailongEmblem} alt="" style={{ width: '64px', height: '64px' }} />
             </div>
             <div
               style={{
@@ -356,7 +356,6 @@ const CombinedReportPage: React.FC = () => {
               <img
                 src={nailongEmblem}
                 alt="院徽"
-                className="report-emblem"
                 style={{ width: '64px', height: '64px', objectFit: 'contain' }}
               />
             </div>
@@ -528,7 +527,7 @@ const CombinedReportPage: React.FC = () => {
                         style={{
                           fontSize: '13px',
                           color: '#2d3748',
-                          lineHeight: 1.6,
+                          lineHeight: 1.8,
                           textIndent: '2em',
                           marginTop: '8px',
                         }}
@@ -541,7 +540,7 @@ const CombinedReportPage: React.FC = () => {
                         style={{
                           fontSize: '13px',
                           color: '#2d3748',
-                          lineHeight: 1.6,
+                          lineHeight: 1.8,
                           textIndent: '2em',
                           marginTop: '4px',
                         }}
@@ -677,13 +676,6 @@ const CombinedReportPage: React.FC = () => {
             margin: 0 !important;
             page-break-after: avoid;
             break-after: avoid;
-          }
-          .a4-report-page table {
-            border-collapse: collapse !important;
-          }
-          .a4-report-page .report-emblem {
-            width: 68px !important;
-            height: 68px !important;
           }
           .a4-report-page table {
             border-collapse: collapse !important;
