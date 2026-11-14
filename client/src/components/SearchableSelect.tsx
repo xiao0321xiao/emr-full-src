@@ -202,25 +202,42 @@ export function SearchableSelect<T extends object>({
     if (!containerRef.current || !panelRef.current) return;
     const rect = containerRef.current.getBoundingClientRect();
     const panel = panelRef.current;
-    panel.style.position = 'fixed';
-    panel.style.width = `${rect.width}px`;
-    let left = rect.left;
-    if (align === 'center') {
-      left = rect.left + rect.width / 2 - panel.offsetWidth / 2;
-    } else if (align === 'end') {
-      left = rect.right - panel.offsetWidth;
-    }
-    panel.style.left = `${left}px`;
-    const panelHeight = panel.offsetHeight || 300;
-    const spaceBelow = window.innerHeight - rect.bottom - 8;
-    const spaceAbove = rect.top - 8;
-    if (spaceBelow < panelHeight && spaceAbove > spaceBelow) {
-      panel.style.top = `${rect.top - panelHeight - 4}px`;
+    const isInDialog = portalContainer && portalContainer !== document.body;
+
+    if (isInDialog) {
+      panel.style.position = 'absolute';
+      const containerRect = portalContainer!.getBoundingClientRect();
+      panel.style.left = `${rect.left - containerRect.left}px`;
+      panel.style.width = `${rect.width}px`;
+      const panelHeight = panel.offsetHeight || 300;
+      const spaceBelow = containerRect.bottom - rect.bottom - 8;
+      const spaceAbove = rect.top - containerRect.top - 8;
+      if (spaceBelow < panelHeight && spaceAbove > spaceBelow) {
+        panel.style.top = `${rect.top - containerRect.top - panelHeight - 4}px`;
+      } else {
+        panel.style.top = `${rect.bottom - containerRect.top + 4}px`;
+      }
     } else {
-      panel.style.top = `${rect.bottom + 4}px`;
+      panel.style.position = 'fixed';
+      panel.style.width = `${rect.width}px`;
+      let left = rect.left;
+      if (align === 'center') {
+        left = rect.left + rect.width / 2 - panel.offsetWidth / 2;
+      } else if (align === 'end') {
+        left = rect.right - panel.offsetWidth;
+      }
+      panel.style.left = `${left}px`;
+      const panelHeight = panel.offsetHeight || 300;
+      const spaceBelow = window.innerHeight - rect.bottom - 8;
+      const spaceAbove = rect.top - 8;
+      if (spaceBelow < panelHeight && spaceAbove > spaceBelow) {
+        panel.style.top = `${rect.top - panelHeight - 4}px`;
+      } else {
+        panel.style.top = `${rect.bottom + 4}px`;
+      }
     }
     panel.style.zIndex = '999999';
-  }, [align]);
+  }, [align, portalContainer]);
 
   useEffect(() => {
     if (!open) return;

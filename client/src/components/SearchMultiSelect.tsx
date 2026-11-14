@@ -178,7 +178,13 @@ export function SearchMultiSelect<T extends object>({
   const [portalContainer, setPortalContainer] = useState<HTMLElement | null>(null);
 
   useEffect(() => {
-    setPortalContainer(document.body);
+    let target: HTMLElement | null = null;
+    const el = containerRef.current;
+    if (el) {
+      target = el.closest('[data-slot="dialog-content"], [role="dialog"]') as HTMLElement | null;
+    }
+    if (!target) target = document.body;
+    setPortalContainer(target);
   }, []);
 
   // outside click: mousedown on document, close if target not inside panel or trigger
@@ -203,19 +209,36 @@ export function SearchMultiSelect<T extends object>({
     if (!containerRef.current || !panelRef.current) return;
     const rect = containerRef.current.getBoundingClientRect();
     const panel = panelRef.current;
-    panel.style.position = 'fixed';
-    panel.style.width = `${rect.width}px`;
-    panel.style.left = `${rect.left}px`;
-    const panelHeight = panel.offsetHeight || 300;
-    const spaceBelow = window.innerHeight - rect.bottom - 8;
-    const spaceAbove = rect.top - 8;
-    if (spaceBelow < panelHeight && spaceAbove > spaceBelow) {
-      panel.style.top = `${rect.top - panelHeight - 4}px`;
+    const isInDialog = portalContainer && portalContainer !== document.body;
+
+    if (isInDialog) {
+      panel.style.position = 'absolute';
+      const containerRect = portalContainer!.getBoundingClientRect();
+      panel.style.left = `${rect.left - containerRect.left}px`;
+      panel.style.width = `${rect.width}px`;
+      const panelHeight = panel.offsetHeight || maxHeight + 60;
+      const spaceBelow = containerRect.bottom - rect.bottom - 8;
+      const spaceAbove = rect.top - containerRect.top - 8;
+      if (spaceBelow < panelHeight && spaceAbove > spaceBelow) {
+        panel.style.top = `${rect.top - containerRect.top - panelHeight - 4}px`;
+      } else {
+        panel.style.top = `${rect.bottom - containerRect.top + 4}px`;
+      }
     } else {
-      panel.style.top = `${rect.bottom + 4}px`;
+      panel.style.position = 'fixed';
+      panel.style.width = `${rect.width}px`;
+      panel.style.left = `${rect.left}px`;
+      const panelHeight = panel.offsetHeight || maxHeight + 60;
+      const spaceBelow = window.innerHeight - rect.bottom - 8;
+      const spaceAbove = rect.top - 8;
+      if (spaceBelow < panelHeight && spaceAbove > spaceBelow) {
+        panel.style.top = `${rect.top - panelHeight - 4}px`;
+      } else {
+        panel.style.top = `${rect.bottom + 4}px`;
+      }
     }
     panel.style.zIndex = '999999';
-  }, []);
+  }, [portalContainer, maxHeight]);
 
   useEffect(() => {
     if (!open) return;

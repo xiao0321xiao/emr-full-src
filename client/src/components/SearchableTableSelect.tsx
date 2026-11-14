@@ -65,6 +65,18 @@ export function SearchableTableSelect(props: Props) {
     ariaLabel,
   } = props;
 
+  const [portalContainer, setPortalContainer] = useState<HTMLElement | null>(null);
+
+  useEffect(() => {
+    let target: HTMLElement | null = null;
+    const el = triggerRef.current;
+    if (el) {
+      target = el.closest('[data-slot="dialog-content"], [role="dialog"]') as HTMLElement | null;
+    }
+    if (!target) target = document.body;
+    setPortalContainer(target);
+  }, []);
+
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
@@ -154,19 +166,36 @@ export function SearchableTableSelect(props: Props) {
     if (!triggerRef.current || !popoverRef.current) return;
     const rect = triggerRef.current.getBoundingClientRect();
     const pop = popoverRef.current;
-    pop.style.position = 'fixed';
-    pop.style.width = `${rect.width}px`;
-    pop.style.left = `${rect.left}px`;
-    const popHeight = pop.offsetHeight || 320;
-    const spaceBelow = window.innerHeight - rect.bottom - 8;
-    const spaceAbove = rect.top - 8;
-    if (spaceBelow < popHeight && spaceAbove > spaceBelow) {
-      pop.style.top = `${rect.top - popHeight - 4}px`;
+    const isInDialog = portalContainer && portalContainer !== document.body;
+
+    if (isInDialog) {
+      pop.style.position = 'absolute';
+      const containerRect = portalContainer!.getBoundingClientRect();
+      pop.style.left = `${rect.left - containerRect.left}px`;
+      pop.style.width = `${rect.width}px`;
+      const popHeight = pop.offsetHeight || 320;
+      const spaceBelow = containerRect.bottom - rect.bottom - 8;
+      const spaceAbove = rect.top - containerRect.top - 8;
+      if (spaceBelow < popHeight && spaceAbove > spaceBelow) {
+        pop.style.top = `${rect.top - containerRect.top - popHeight - 4}px`;
+      } else {
+        pop.style.top = `${rect.bottom - containerRect.top + 4}px`;
+      }
     } else {
-      pop.style.top = `${rect.bottom + 4}px`;
+      pop.style.position = 'fixed';
+      pop.style.width = `${rect.width}px`;
+      pop.style.left = `${rect.left}px`;
+      const popHeight = pop.offsetHeight || 320;
+      const spaceBelow = window.innerHeight - rect.bottom - 8;
+      const spaceAbove = rect.top - 8;
+      if (spaceBelow < popHeight && spaceAbove > spaceBelow) {
+        pop.style.top = `${rect.top - popHeight - 4}px`;
+      } else {
+        pop.style.top = `${rect.bottom + 4}px`;
+      }
     }
     pop.style.zIndex = '999999';
-  }, []);
+  }, [portalContainer]);
 
   useEffect(() => {
     if (open) {
@@ -346,11 +375,11 @@ export function SearchableTableSelect(props: Props) {
         </div>
       </div>
 
-      {open && createPortal(
+      {open && portalContainer && createPortal(
         <div
           ref={popoverRef}
           data-dropdown-panel
-          className="fixed bg-white border border-slate-200 rounded-md shadow-lg overflow-hidden pointer-events-auto"
+          className="bg-white border border-slate-200 rounded-md shadow-lg overflow-hidden pointer-events-auto"
           style={{ zIndex: 9999 }}
 
         >
@@ -481,7 +510,7 @@ export function SearchableTableSelect(props: Props) {
             </div>
           )}
         </div>,
-        document.body,
+        portalContainer,
       )}
     </div>
   );
