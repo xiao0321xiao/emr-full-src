@@ -1,7 +1,5 @@
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
-import { createPortal } from 'react-dom';
 import { Search, ChevronDown, X, Plus, Check, Loader2 } from 'lucide-react';
-import { DismissableLayer } from '@radix-ui/react-dismissable-layer';
 import { Input } from '@client/src/components/ui/input';
 import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
@@ -151,6 +149,15 @@ export function SearchableSelect<T extends object>({
     }
   };
 
+  const handleToggle = () => {
+    if (disabled) return;
+    if (open) {
+      handleClose();
+    } else {
+      handleOpen();
+    }
+  };
+
   const handleOpen = () => {
     if (disabled) return;
     if (multiple && confirmMode && !openedOnceRef.current) {
@@ -173,49 +180,21 @@ export function SearchableSelect<T extends object>({
     setSearch('');
   }, [open]);
 
-  const positionPanel = useCallback(() => {
-    if (!containerRef.current || !panelRef.current) return;
-    const rect = containerRef.current.getBoundingClientRect();
-    const panel = panelRef.current;
-    panel.style.position = 'fixed';
-    panel.style.width = `${rect.width}px`;
-    let left = rect.left;
-    if (align === 'center') {
-      left = rect.left + rect.width / 2 - panel.offsetWidth / 2;
-    } else if (align === 'end') {
-      left = rect.right - panel.offsetWidth;
-    }
-    panel.style.left = `${left}px`;
-    const panelHeight = panel.offsetHeight || 300;
-    const spaceBelow = window.innerHeight - rect.bottom - 8;
-    const spaceAbove = rect.top - 8;
-    if (spaceBelow < panelHeight && spaceAbove > spaceBelow) {
-      panel.style.top = `${rect.top - panelHeight - 4}px`;
-    } else {
-      panel.style.top = `${rect.bottom + 4}px`;
-    }
-    panel.style.zIndex = '999999';
-  }, [align]);
-
   useEffect(() => {
     if (!open) return;
-    positionPanel();
-    let raf1 = 0;
-    let raf2 = 0;
-    raf1 = requestAnimationFrame(() => {
-      positionPanel();
-      raf2 = requestAnimationFrame(() => positionPanel());
-    });
-    const handleReposition = () => positionPanel();
-    window.addEventListener('resize', handleReposition);
-    window.addEventListener('scroll', handleReposition, true);
-    return () => {
-      cancelAnimationFrame(raf1);
-      cancelAnimationFrame(raf2);
-      window.removeEventListener('resize', handleReposition);
-      window.removeEventListener('scroll', handleReposition, true);
+    const handlePointerDown = (e: MouseEvent | TouchEvent) => {
+      const target = e.target as Node;
+      if (containerRef.current && !containerRef.current.contains(target)) {
+        handleClose();
+      }
     };
-  }, [open, positionPanel]);
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('touchstart', handlePointerDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('touchstart', handlePointerDown);
+    };
+  }, [open, handleClose]);
 
   const handleConfirm = () => {
     if (!multiple || !confirmMode) return;
@@ -413,7 +392,7 @@ export function SearchableSelect<T extends object>({
         role="combobox"
         aria-expanded={open}
         aria-disabled={disabled}
-        onClick={handleOpen}
+        onClick={handleToggle}
         className={cn(
           'justify-between bg-white font-normal w-full',
           disabled && 'opacity-50 cursor-not-allowed',
@@ -478,15 +457,11 @@ export function SearchableSelect<T extends object>({
         <ChevronDown className="w-4 h-4 ml-2 flex-shrink-0 opacity-50" />
       </Button>
 
-      {open && typeof document !== 'undefined' && createPortal(
-        <DismissableLayer
-          onDismiss={handleClose}
-        >
-          <div
-            ref={panelRef}
-            data-dropdown-panel
-            className="bg-white shadow-lg border border-slate-200 rounded-md flex flex-col overflow-hidden pointer-events-auto"
-            style={{ position: 'fixed', zIndex: 999999 }}
+      {open && (
+        <div
+          ref={panelRef}
+          data-dropdown-panel
+          className="absolute left-0 top-full mt-1 w-full bg-white shadow-lg border border-slate-200 rounded-md flex flex-col overflow-hidden z-[60]"
 
         >
           <div className="flex items-center border-b border-slate-200 pb-2 mb-2 mx-2 mt-2 flex-shrink-0">
@@ -644,8 +619,6 @@ export function SearchableSelect<T extends object>({
             </div>
           )}
         </div>
-        </DismissableLayer>,
-        document.body
       )}
     </div>
   );
