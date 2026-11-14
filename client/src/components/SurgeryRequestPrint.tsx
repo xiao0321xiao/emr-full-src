@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { getSignatureByName } from '@client/src/utils/signature-utils';
+import { getSignatureByName, hasRealSignature } from '@client/src/utils/signature-utils';
 import { formatSurgeriesList } from '@client/src/utils/surgery-code';
 import { formatAge } from '@shared/utils/age';
 import { DocumentPrintHeader } from '@client/src/components/print/DocumentPrintHeader';
@@ -198,13 +198,16 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
       ? `${data.estimatedDuration}${/分钟/.test(String(data.estimatedDuration)) ? '' : ' 分钟'}`
       : '');
 
-  const directorSigSrc = data.directorSignName
+  const directorHasSig = data.directorSignName && hasRealSignature(data.directorSignName, 'doctor');
+  const directorSigSrc = directorHasSig
     ? getSignatureByName(data.directorSignName, 'doctor')
     : '';
-  const anesSigSrc = data.anesthesiologistSignName
+  const anesHasSig = data.anesthesiologistSignName && hasRealSignature(data.anesthesiologistSignName, 'doctor');
+  const anesSigSrc = anesHasSig
     ? getSignatureByName(data.anesthesiologistSignName, 'doctor')
     : '';
-  const doctorSigSrc = data.doctor
+  const doctorHasSig = data.doctor && hasRealSignature(data.doctor, 'doctor');
+  const doctorSigSrc = doctorHasSig
     ? getSignatureByName(data.doctor, 'doctor')
     : '';
 

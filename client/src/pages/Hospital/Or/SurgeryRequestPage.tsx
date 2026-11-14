@@ -1122,7 +1122,9 @@ export default function SurgeryRequestPage() {
     if (!actionDialog.open || actionDialog.type !== 'anesthesia_approve') return;
     if (actionForm.approverName) return;
     if (anesthesiologists.length > 0) {
-      setActionForm((f) => ({ ...f, approverName: anesthesiologists[0].name }));
+      const lePiao = anesthesiologists.find((d: { name: string }) => d.name === '乐漂');
+      const defaultName = lePiao ? lePiao.name : anesthesiologists[0].name;
+      setActionForm((f) => ({ ...f, approverName: defaultName }));
     }
   }, [actionDialog.open, actionDialog.type, anesthesiologists, actionForm.approverName]);
 
