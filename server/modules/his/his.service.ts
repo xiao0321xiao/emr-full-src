@@ -7744,6 +7744,15 @@ export class HisService implements OnModuleInit {
       anesthesiaApprover: row.anesthesiaApprover ?? undefined,
       anesthesiaApprovedAt: toDateStr(row.anesthesiaApprovedAt),
       anesthesiaOpinion: row.anesthesiaOpinion ?? undefined,
+      applicantSignerName: row.applicantSignerName ?? undefined,
+      applicantSignImageKey: row.applicantSignImageKey ?? undefined,
+      applicantSignedAt: toDateStr(row.applicantSignedAt),
+      deptApproverSignerName: row.deptApproverSignerName ?? undefined,
+      deptApproverSignImageKey: row.deptApproverSignImageKey ?? undefined,
+      deptApproverSignedAt: toDateStr(row.deptApproverSignedAt),
+      anesthesiaApproverSignerName: row.anesthesiaApproverSignerName ?? undefined,
+      anesthesiaApproverSignImageKey: row.anesthesiaApproverSignImageKey ?? undefined,
+      anesthesiaApproverSignedAt: toDateStr(row.anesthesiaApproverSignedAt),
       actualStartTime: toDateStr(row.actualStartTime),
       actualEndTime: toDateStr(row.actualEndTime),
       surgerySummary: row.surgerySummary ?? undefined,
@@ -7808,6 +7817,15 @@ export class HisService implements OnModuleInit {
       postoperativeNotes: dto.postoperativeNotes,
       specialNotes: dto.specialNotes,
       estimatedDuration: dto.estimatedDuration,
+      applicantSignerName: dto.applicantSignerName,
+      applicantSignImageKey: dto.applicantSignImageKey,
+      applicantSignedAt: dto.applicantSignedAt ? new Date(dto.applicantSignedAt) : undefined,
+      deptApproverSignerName: dto.deptApproverSignerName,
+      deptApproverSignImageKey: dto.deptApproverSignImageKey,
+      deptApproverSignedAt: dto.deptApproverSignedAt ? new Date(dto.deptApproverSignedAt) : undefined,
+      anesthesiaApproverSignerName: dto.anesthesiaApproverSignerName,
+      anesthesiaApproverSignImageKey: dto.anesthesiaApproverSignImageKey,
+      anesthesiaApproverSignedAt: dto.anesthesiaApproverSignedAt ? new Date(dto.anesthesiaApproverSignedAt) : undefined,
     }).returning({ id: hisSurgeryRequests.id });
 
     // 触发自动发信（fire-and-forget，不阻塞响应）
@@ -7934,6 +7952,21 @@ export class HisService implements OnModuleInit {
     if (dto.postoperativeNotes !== undefined) patch.postoperativeNotes = dto.postoperativeNotes;
     if (dto.specialNotes !== undefined) patch.specialNotes = dto.specialNotes;
     if (dto.estimatedDuration !== undefined) patch.estimatedDuration = dto.estimatedDuration;
+    if (dto.applicantSignerName !== undefined) patch.applicantSignerName = dto.applicantSignerName;
+    if (dto.applicantSignImageKey !== undefined) patch.applicantSignImageKey = dto.applicantSignImageKey;
+    if (dto.applicantSignedAt !== undefined) {
+      patch.applicantSignedAt = dto.applicantSignedAt ? new Date(dto.applicantSignedAt) : null;
+    }
+    if (dto.deptApproverSignerName !== undefined) patch.deptApproverSignerName = dto.deptApproverSignerName;
+    if (dto.deptApproverSignImageKey !== undefined) patch.deptApproverSignImageKey = dto.deptApproverSignImageKey;
+    if (dto.deptApproverSignedAt !== undefined) {
+      patch.deptApproverSignedAt = dto.deptApproverSignedAt ? new Date(dto.deptApproverSignedAt) : null;
+    }
+    if (dto.anesthesiaApproverSignerName !== undefined) patch.anesthesiaApproverSignerName = dto.anesthesiaApproverSignerName;
+    if (dto.anesthesiaApproverSignImageKey !== undefined) patch.anesthesiaApproverSignImageKey = dto.anesthesiaApproverSignImageKey;
+    if (dto.anesthesiaApproverSignedAt !== undefined) {
+      patch.anesthesiaApproverSignedAt = dto.anesthesiaApproverSignedAt ? new Date(dto.anesthesiaApproverSignedAt) : null;
+    }
 
     if (Object.keys(patch).length === 0 && wasDraft) return;
 
@@ -7970,6 +8003,7 @@ export class HisService implements OnModuleInit {
 
     const record = existing[0];
     const approvedAtVal = dto.approvedAt ? new Date(dto.approvedAt) : null;
+    const approvedAtValid = approvedAtVal && !isNaN(approvedAtVal.getTime()) ? approvedAtVal : null;
 
     if (dto.approvalType === 'department') {
       if (record.status !== 'pending_dept_approval') {
@@ -7977,9 +8011,14 @@ export class HisService implements OnModuleInit {
       }
       const deptPatch: Record<string, unknown> = {
         deptApprover: dto.approverName,
+        deptApproverSignerName: dto.approverName,
+        deptApproverSignImageKey: dto.approverName,
         deptApprovalOpinion: dto.opinion ?? (dto.approved ? undefined : '科室审批拒绝'),
       };
-      if (approvedAtVal) deptPatch.deptApprovedAt = approvedAtVal;
+      if (approvedAtValid) {
+        deptPatch.deptApprovedAt = approvedAtValid;
+        deptPatch.deptApproverSignedAt = approvedAtValid;
+      }
       if (dto.approved) {
         deptPatch.status = 'pending_anesthesia';
         if (dto.opinion !== undefined) deptPatch.deptApprovalOpinion = dto.opinion;
@@ -7994,8 +8033,13 @@ export class HisService implements OnModuleInit {
       }
       const anesPatch: Record<string, unknown> = {
         anesthesiaApprover: dto.approverName,
+        anesthesiaApproverSignerName: dto.approverName,
+        anesthesiaApproverSignImageKey: dto.approverName,
       };
-      if (approvedAtVal) anesPatch.anesthesiaApprovedAt = approvedAtVal;
+      if (approvedAtValid) {
+        anesPatch.anesthesiaApprovedAt = approvedAtValid;
+        anesPatch.anesthesiaApproverSignedAt = approvedAtValid;
+      }
       if (dto.approved) {
         anesPatch.status = 'approved';
         anesPatch.anesthesiaOpinion = dto.opinion;
