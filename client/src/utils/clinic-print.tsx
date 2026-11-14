@@ -403,6 +403,13 @@ export function buildPrintHtml(
   }
   const safeResults = assessmentResults ?? [];
 
+  // 兜底：无量表配置但已有测评结果时，从结果中反推量表列表
+  if (psychScaleKeys.length === 0 && safeResults.length > 0) {
+    psychScaleKeys = safeResults
+      .filter((r: ClinicAssessmentResult) => r.scaleKey)
+      .map((r: ClinicAssessmentResult) => r.scaleKey!);
+  }
+
   // 生成心理测评量表在辅助检查中的显示文本（含结果）
   let psychAuxExamLines: string[] = [];
   if (psychScaleKeys.length > 0) {
@@ -413,7 +420,8 @@ export function buildPrintHtml(
       if (resultText === displayName) {
         return `【待查】${displayName}（扫码测评）`;
       }
-      return `${resultText}（扫码测评）`;
+      // 已查：去掉"扫码测评"字样，只显示结果
+      return resultText;
     });
   }
 
@@ -460,7 +468,8 @@ export function buildPrintHtml(
       const hasResult = resultText !== pureName;
       const prefix = hasResult ? '【已查】' : '【待查】';
       const displayName = hasResult ? resultText : stripSelfClinicianSuffix(pureName);
-      return `${prefix}${displayName}（扫码测评）`;
+      // 已查的去掉"扫码测评"，待查的保留
+      return hasResult ? `${prefix}${displayName}` : `${prefix}${displayName}（扫码测评）`;
     })
     .filter((l) => l);
   // 从辅助检查文本中提取所有心理测评量表keys（用于二维码判断）

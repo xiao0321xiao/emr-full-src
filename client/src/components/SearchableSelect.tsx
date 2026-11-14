@@ -182,17 +182,37 @@ export function SearchableSelect<T extends object>({
 
   useEffect(() => {
     if (!open) return;
+    let mounted = true;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+
     const handlePointerDown = (e: MouseEvent | TouchEvent) => {
       const target = e.target as Node;
-      if (containerRef.current && !containerRef.current.contains(target)) {
+      const container = containerRef.current;
+      const panel = panelRef.current;
+      const insideContainer = container?.contains(target);
+      const insidePanel = panel?.contains(target);
+      if (!insideContainer && !insidePanel) {
         handleClose();
       }
     };
-    document.addEventListener('pointerdown', handlePointerDown);
-    document.addEventListener('touchstart', handlePointerDown);
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') handleClose();
+    };
+
+    timer = setTimeout(() => {
+      if (!mounted) return;
+      document.addEventListener('pointerdown', handlePointerDown);
+      document.addEventListener('touchstart', handlePointerDown);
+      document.addEventListener('keydown', handleKeyDown);
+    }, 0);
+
     return () => {
+      mounted = false;
+      if (timer) clearTimeout(timer);
       document.removeEventListener('pointerdown', handlePointerDown);
       document.removeEventListener('touchstart', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
     };
   }, [open, handleClose]);
 

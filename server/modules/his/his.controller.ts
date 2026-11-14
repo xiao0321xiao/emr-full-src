@@ -269,6 +269,14 @@ class CreateClinicRecordDto implements CreateClinicRecordRequest {
    @IsOptional()
    @MaxLength(50)
    doctorName!: string;
+
+  @IsArray()
+  @IsOptional()
+  preliminaryImpressions!: any[];
+
+  @IsArray()
+  @IsOptional()
+  auxiliaryExamSpecialtyExams!: any[];
  }
 
   class BatchDeleteClinicRecordsDto implements BatchDeleteClinicRecordsRequest {
