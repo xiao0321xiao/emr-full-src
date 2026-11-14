@@ -13,6 +13,12 @@ export interface SurgeryDiagnosisItem {
   code: string;
 }
 
+export interface SurgerySignature {
+  signerName: string;
+  signImageKey: string;
+  signedAt: string;
+}
+
 /**
  * 统一的手术记录数据结构（以 OR 端结构为基础扩展）
  */
@@ -56,12 +62,20 @@ export interface SharedSurgeryRecord {
   preDiagnosis: SurgeryDiagnosisItem[];
   /** 术后诊断 */
   postDiagnosis: SurgeryDiagnosisItem[];
-  /** 术者签名 */
+  /** 术者签名（旧字段，保留兼容） */
   surgeonSign: string;
-  /** 麻醉师签名 */
+  /** 麻醉师签名（旧字段，保留兼容） */
   anesthetistSign: string;
-  /** 洗手护士签名 */
+  /** 洗手护士签名（旧字段，保留兼容） */
   scrubNurseSign: string;
+  /** 主刀医生签名 */
+  surgeonSignature?: SurgerySignature;
+  /** 麻醉医师签名 */
+  anesthesiologistSignature?: SurgerySignature;
+  /** 洗手护士签名 */
+  scrubNurseSignature?: SurgerySignature;
+  /** 巡回护士签名 */
+  circulatingNurseSignature?: SurgerySignature;
   /** EMR 端自由文本内容（兼容 EMR 旧数据） */
   content?: string;
   /** 签名医生名（EMR 端） */

@@ -1159,6 +1159,48 @@ class CreateSurgeryRequestDto implements CreateHisSurgeryRequestRequest {
   @MaxLength(50)
   estimatedDuration?: string;
 
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
+  applicantSignerName?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(100)
+  applicantSignImageKey?: string;
+
+  @IsString()
+  @IsOptional()
+  applicantSignedAt?: string | null;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
+  deptApproverSignerName?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(100)
+  deptApproverSignImageKey?: string;
+
+  @IsString()
+  @IsOptional()
+  deptApproverSignedAt?: string | null;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
+  anesthesiaApproverSignerName?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(100)
+  anesthesiaApproverSignImageKey?: string;
+
+  @IsString()
+  @IsOptional()
+  anesthesiaApproverSignedAt?: string | null;
+
   @IsOptional()
   @Type(() => Boolean)
   autoSubmit?: boolean;
@@ -1352,6 +1394,48 @@ class UpdateSurgeryRequestDto implements UpdateHisSurgeryRequestRequest {
   @IsOptional()
   @MaxLength(50)
   estimatedDuration?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
+  applicantSignerName?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(100)
+  applicantSignImageKey?: string;
+
+  @IsString()
+  @IsOptional()
+  applicantSignedAt?: string | null;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
+  deptApproverSignerName?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(100)
+  deptApproverSignImageKey?: string;
+
+  @IsString()
+  @IsOptional()
+  deptApproverSignedAt?: string | null;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
+  anesthesiaApproverSignerName?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(100)
+  anesthesiaApproverSignImageKey?: string;
+
+  @IsString()
+  @IsOptional()
+  anesthesiaApproverSignedAt?: string | null;
 }
 
 class ApproveSurgeryRequestDto implements ApproveSurgeryRequestRequest {

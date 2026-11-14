@@ -53,12 +53,12 @@ import { SearchableSelect } from '@client/src/components/SearchableSelect';
 import type { SurgeryEntry } from '@client/src/data/surgery-loader';
 import { searchIcd, searchIcdGrouped, type IcdEntry, type GroupedIcdEntry } from '@client/src/data/icd-search';
 import { User } from 'lucide-react';
-import SignatureSelect from '@client/src/components/SignatureSelect';
+import { SignatureEditor, type SignatureEditorValue } from '@client/src/components/SignatureEditor';
 import { DocumentPrintHeader, buildDocumentHeaderHtml, DOCUMENT_HEADER_CSS } from '@client/src/components/print/DocumentPrintHeader';
 import { getSignatureByName, hasRealSignature } from '@client/src/utils/signature-utils';
 import { INITIAL_ROOMS } from './constants';
 import { openPrintWindow } from '@client/src/utils/print-window';
-import { formatCnDateTime, formatIsoDateTime } from '@client/src/utils/format-cn-datetime';
+import { formatCnDateTime } from '@client/src/utils/format-cn-datetime';
 
 interface DiagnosisItem {
   key: string;
@@ -104,7 +104,33 @@ interface SurgeryRecord {
   scrubNurseSign: string;
   circulatingNurse: string;
   circulatingNurseSign: string;
+  surgeonSignature?: SurgerySignature;
+  anesthesiologistSignature?: SurgerySignature;
+  scrubNurseSignature?: SurgerySignature;
+  circulatingNurseSignature?: SurgerySignature;
 }
+
+interface SurgerySignature {
+  signerName: string;
+  signImageKey: string;
+  signedAt: string;
+}
+
+interface RecordSignatures {
+  surgeon: SignatureEditorValue;
+  anesthesiologist: SignatureEditorValue;
+  scrubNurse: SignatureEditorValue;
+  circulatingNurse: SignatureEditorValue;
+}
+
+const EMPTY_SIG: SignatureEditorValue = { signerName: '', signImageKey: '', signedAt: '' };
+
+const emptySignatures: RecordSignatures = {
+  surgeon: { ...EMPTY_SIG },
+  anesthesiologist: { ...EMPTY_SIG },
+  scrubNurse: { ...EMPTY_SIG },
+  circulatingNurse: { ...EMPTY_SIG },
+};
 
 const MOCK_RECORDS: SurgeryRecord[] = [];
 
@@ -187,6 +213,7 @@ export default function SurgeryRecordPage() {
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [deletingRecord, setDeletingRecord] = useState<SurgeryRecord | null>(null);
   const [formData, setFormData] = useState<FormData>(emptyForm);
+  const [signatures, setSignatures] = useState<RecordSignatures>({ ...emptySignatures });
   const [approvedRequests, setApprovedRequests] = useState<SurgeryRequestSource[]>([]);
   const [patientSearch, setPatientSearch] = useState('');
   const [preDiagnosisSearch, setPreDiagnosisSearch] = useState('');
@@ -362,7 +389,10 @@ export default function SurgeryRecordPage() {
     return <Badge className={`text-xs ${cfg.className}`}>{cfg.label}</Badge>;
   };
 
-  const resetForm = () => setFormData(emptyForm);
+  const resetForm = () => {
+    setFormData(emptyForm);
+    setSignatures({ ...emptySignatures });
+  };
 
   // ===== 查看态签名选择 =====
   const handleViewSignSelect = (
@@ -408,7 +438,41 @@ export default function SurgeryRecordPage() {
     }
   };
 
-  const handleAdd = () => { resetForm(); setShowAddDialog(true); };
+  const initSignaturesFromRecord = (r: SurgeryRecord): RecordSignatures => {
+    const nowIso = new Date().toISOString();
+    // 主刀：优先新字段，回退到老字段 surgeonSign，再回退到 surgeon 姓名
+    const surgeonSig = r.surgeonSignature ?? {
+      signerName: r.surgeonSign || r.surgeon || '',
+      signImageKey: r.surgeonSign || r.surgeon || '',
+      signedAt: r.date ? new Date(r.date).toISOString() : nowIso,
+    };
+    // 麻醉：优先新字段，回退到老字段 anesthetistSign，再回退到 anesthetist 姓名
+    const anesthesiologistSig = r.anesthesiologistSignature ?? {
+      signerName: r.anesthetistSign || r.anesthetist || '',
+      signImageKey: r.anesthetistSign || r.anesthetist || '',
+      signedAt: r.date ? new Date(r.date).toISOString() : nowIso,
+    };
+    // 洗手护士：优先新字段，回退到老字段 scrubNurseSign，再回退到 scrubNurse 姓名
+    const scrubNurseSig = r.scrubNurseSignature ?? {
+      signerName: r.scrubNurseSign || r.scrubNurse || '',
+      signImageKey: r.scrubNurseSign || r.scrubNurse || '',
+      signedAt: r.date ? new Date(r.date).toISOString() : nowIso,
+    };
+    // 巡回护士：优先新字段，回退到老字段 circulatingNurseSign，再回退到 circulatingNurse 姓名
+    const circulatingNurseSig = r.circulatingNurseSignature ?? {
+      signerName: r.circulatingNurseSign || r.circulatingNurse || '',
+      signImageKey: r.circulatingNurseSign || r.circulatingNurse || '',
+      signedAt: r.date ? new Date(r.date).toISOString() : nowIso,
+    };
+    return {
+      surgeon: surgeonSig,
+      anesthesiologist: anesthesiologistSig,
+      scrubNurse: scrubNurseSig,
+      circulatingNurse: circulatingNurseSig,
+    };
+  };
+
+  const handleAdd = () => { resetForm(); setSignatures({ ...emptySignatures }); setShowAddDialog(true); };
   const handleView = (r: SurgeryRecord) => { setViewItem(r); setShowViewDialog(true); };
 
   const handleDeleteClick = (r: SurgeryRecord) => {
@@ -452,6 +516,7 @@ export default function SurgeryRecordPage() {
       circulatingNurse: r.circulatingNurse || '',
       circulatingNurseSign: r.circulatingNurseSign || '',
     });
+    setSignatures(initSignaturesFromRecord(r));
     setShowEditDialog(true);
   };
 
@@ -482,22 +547,31 @@ export default function SurgeryRecordPage() {
     const postDx = r.postDiagnosis && r.postDiagnosis.length > 0
       ? r.postDiagnosis.map((d) => d.name).join('、')
       : '无';
-    const surgeonName = r.surgeonSign || r.surgeon;
-    const surgeonSigSrc = surgeonName && hasRealSignature(surgeonName, 'doctor')
-      ? getSignatureByName(surgeonName, 'doctor')
+    const sigs = initSignaturesFromRecord(r);
+
+    const surgeonSigSrc = sigs.surgeon.signImageKey && hasRealSignature(sigs.surgeon.signImageKey, 'doctor')
+      ? getSignatureByName(sigs.surgeon.signImageKey, 'doctor')
       : '';
-    const anesthetistName = r.anesthetistSign || r.anesthetist;
-    const anesthetistSigSrc = anesthetistName && hasRealSignature(anesthetistName, 'doctor')
-      ? getSignatureByName(anesthetistName, 'doctor')
+    const surgeonSignerName = sigs.surgeon.signerName || '';
+    const surgeonSignDate = sigs.surgeon.signedAt ? formatCnDateTime(sigs.surgeon.signedAt) : '';
+
+    const anesSigSrc = sigs.anesthesiologist.signImageKey && hasRealSignature(sigs.anesthesiologist.signImageKey, 'anesthesia')
+      ? getSignatureByName(sigs.anesthesiologist.signImageKey, 'anesthesia')
       : '';
-    const scrubNurseName = r.scrubNurseSign || r.scrubNurse;
-    const scrubNurseSigSrc = scrubNurseName && hasRealSignature(scrubNurseName, 'nurse')
-      ? getSignatureByName(scrubNurseName, 'nurse')
+    const anesSignerName = sigs.anesthesiologist.signerName || '';
+    const anesSignDate = sigs.anesthesiologist.signedAt ? formatCnDateTime(sigs.anesthesiologist.signedAt) : '';
+
+    const scrubSigSrc = sigs.scrubNurse.signImageKey && hasRealSignature(sigs.scrubNurse.signImageKey, 'nurse')
+      ? getSignatureByName(sigs.scrubNurse.signImageKey, 'nurse')
       : '';
-    const circulatingNurseName = r.circulatingNurseSign || r.circulatingNurse;
-    const circulatingNurseSigSrc = circulatingNurseName && hasRealSignature(circulatingNurseName, 'nurse')
-      ? getSignatureByName(circulatingNurseName, 'nurse')
+    const scrubSignerName = sigs.scrubNurse.signerName || '';
+    const scrubSignDate = sigs.scrubNurse.signedAt ? formatCnDateTime(sigs.scrubNurse.signedAt) : '';
+
+    const circSigSrc = sigs.circulatingNurse.signImageKey && hasRealSignature(sigs.circulatingNurse.signImageKey, 'nurse')
+      ? getSignatureByName(sigs.circulatingNurse.signImageKey, 'nurse')
       : '';
+    const circSignerName = sigs.circulatingNurse.signerName || '';
+    const circSignDate = sigs.circulatingNurse.signedAt ? formatCnDateTime(sigs.circulatingNurse.signedAt) : '';
 
     const surgeriesText = r.surgeries.length > 0
       ? r.surgeries.map((s, i) =>
@@ -591,44 +665,44 @@ export default function SurgeryRecordPage() {
       <div class="signature-line-wrap">
         <span class="signature-label">主刀医生签名：</span>
         <span class="signature-line">
-          ${surgeonSigSrc ? `<img src="${surgeonSigSrc}" class="signature-img" alt="主刀医生签名" />` : (r.surgeonSign || r.surgeon) ? `<span class="signature-name">${r.surgeonSign || r.surgeon}</span>` : '<span class="signature-placeholder">（签名）</span>'}
+          ${surgeonSigSrc ? `<img src="${surgeonSigSrc}" class="signature-img" alt="主刀医生签名" />` : surgeonSignerName ? `<span class="signature-name">${surgeonSignerName}</span>` : '<span class="signature-placeholder">（签名）</span>'}
         </span>
       </div>
       <div class="signature-date-wrap">
-        <span class="signature-date-text">日期：${r.date ? formatCnDateTime(r.date) : ''}</span>
+        <span class="signature-date-text">日期：${surgeonSignDate}</span>
       </div>
     </div>
     <div class="signature-col">
       <div class="signature-line-wrap">
         <span class="signature-label">麻醉医师签名：</span>
         <span class="signature-line">
-          ${anesthetistSigSrc ? `<img src="${anesthetistSigSrc}" class="signature-img" alt="麻醉医师签名" />` : (r.anesthetistSign || r.anesthetist) ? `<span class="signature-name">${r.anesthetistSign || r.anesthetist}</span>` : '<span class="signature-placeholder">（签名）</span>'}
+          ${anesSigSrc ? `<img src="${anesSigSrc}" class="signature-img" alt="麻醉医师签名" />` : anesSignerName ? `<span class="signature-name">${anesSignerName}</span>` : '<span class="signature-placeholder">（签名）</span>'}
         </span>
       </div>
       <div class="signature-date-wrap">
-        <span class="signature-date-text">日期：${r.date ? formatCnDateTime(r.date) : ''}</span>
+        <span class="signature-date-text">日期：${anesSignDate}</span>
       </div>
     </div>
     <div class="signature-col">
       <div class="signature-line-wrap">
         <span class="signature-label">洗手护士签名：</span>
         <span class="signature-line">
-          ${scrubNurseSigSrc ? `<img src="${scrubNurseSigSrc}" class="signature-img" alt="洗手护士签名" />` : (r.scrubNurseSign || r.scrubNurse) ? `<span class="signature-name">${r.scrubNurseSign || r.scrubNurse}</span>` : '<span class="signature-placeholder">（签名）</span>'}
+          ${scrubSigSrc ? `<img src="${scrubSigSrc}" class="signature-img" alt="洗手护士签名" />` : scrubSignerName ? `<span class="signature-name">${scrubSignerName}</span>` : '<span class="signature-placeholder">（签名）</span>'}
         </span>
       </div>
       <div class="signature-date-wrap">
-        <span class="signature-date-text">日期：${r.date ? formatCnDateTime(r.date) : ''}</span>
+        <span class="signature-date-text">日期：${scrubSignDate}</span>
       </div>
     </div>
     <div class="signature-col">
       <div class="signature-line-wrap">
         <span class="signature-label">巡回护士签名：</span>
         <span class="signature-line">
-          ${circulatingNurseSigSrc ? `<img src="${circulatingNurseSigSrc}" class="signature-img" alt="巡回护士签名" />` : (r.circulatingNurseSign || r.circulatingNurse) ? `<span class="signature-name">${r.circulatingNurseSign || r.circulatingNurse}</span>` : '<span class="signature-placeholder">（签名）</span>'}
+          ${circSigSrc ? `<img src="${circSigSrc}" class="signature-img" alt="巡回护士签名" />` : circSignerName ? `<span class="signature-name">${circSignerName}</span>` : '<span class="signature-placeholder">（签名）</span>'}
         </span>
       </div>
       <div class="signature-date-wrap">
-        <span class="signature-date-text">日期：${r.date ? formatCnDateTime(r.date) : ''}</span>
+        <span class="signature-date-text">日期：${circSignDate}</span>
       </div>
     </div>
   </div>
@@ -879,6 +953,10 @@ export default function SurgeryRecordPage() {
       ...formData,
       content: formData.process,
       signingDoctor: formData.surgeon,
+      surgeonSignature: signatures.surgeon,
+      anesthesiologistSignature: signatures.anesthesiologist,
+      scrubNurseSignature: signatures.scrubNurse,
+      circulatingNurseSignature: signatures.circulatingNurse,
     };
     setRecords((prev) => [...prev, newRecord as SurgeryRecord]);
     // 同步写入共享数据层（EMR 端可见）
@@ -894,7 +972,14 @@ export default function SurgeryRecordPage() {
 
   const handleSubmitEdit = () => {
     if (!validateForm() || !editItem) return;
-    const updated = { ...editItem, ...formData };
+    const updated = {
+      ...editItem,
+      ...formData,
+      surgeonSignature: signatures.surgeon,
+      anesthesiologistSignature: signatures.anesthesiologist,
+      scrubNurseSignature: signatures.scrubNurse,
+      circulatingNurseSignature: signatures.circulatingNurse,
+    };
     setRecords((prev) => prev.map((item) => item.id === editItem.id ? updated : item));
     // 同步写入共享数据层（EMR 端可见）
     try {
@@ -906,6 +991,10 @@ export default function SurgeryRecordPage() {
           ...formData,
           content: formData.process,
           signingDoctor: formData.surgeon,
+          surgeonSignature: signatures.surgeon,
+          anesthesiologistSignature: signatures.anesthesiologist,
+          scrubNurseSignature: signatures.scrubNurse,
+          circulatingNurseSignature: signatures.circulatingNurse,
         });
       } else {
         saveSurgeryRecord({
@@ -920,6 +1009,10 @@ export default function SurgeryRecordPage() {
           ...formData,
           content: formData.process,
           signingDoctor: formData.surgeon,
+          surgeonSignature: signatures.surgeon,
+          anesthesiologistSignature: signatures.anesthesiologist,
+          scrubNurseSignature: signatures.scrubNurse,
+          circulatingNurseSignature: signatures.circulatingNurse,
         });
       }
     } catch {
@@ -1349,82 +1442,37 @@ export default function SurgeryRecordPage() {
           />
         </div>
 
-        {/* 签名区：三列横排，每列签名行(带下划线)+日期行(无下划线) */}
-        <div style={{ marginTop: 36, display: 'flex', gap: 32, flexWrap: 'wrap' }}>
-          {[
-            { label: '主刀医生签名', name: formData.surgeonSign || formData.surgeon, date: formData.date, role: 'doctor' as const, field: 'surgeonSign' as const },
-            { label: '麻醉医师签名', name: formData.anesthetistSign || formData.anesthetist, date: formData.date, role: 'doctor' as const, field: 'anesthetistSign' as const },
-            { label: '洗手护士签名', name: formData.scrubNurseSign || formData.scrubNurse, date: formData.date, role: 'nurse' as const, field: 'scrubNurseSign' as const },
-            { label: '巡回护士签名', name: formData.circulatingNurseSign || formData.circulatingNurse, date: formData.date, role: 'nurse' as const, field: 'circulatingNurseSign' as const },
-          ].map((item, idx) => {
-            const dateText = item.date ? formatIsoDateTime(item.date) : '';
-            const LABEL_WIDTH = 76;
-            const VALUE_WIDTH = 210;
-            return (
-              <div key={idx} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                {/* 签名行 */}
-                <div style={{ display: 'flex', alignItems: 'flex-end' }}>
-                  <span style={{
-                    flexShrink: 0,
-                    width: LABEL_WIDTH,
-                    whiteSpace: 'nowrap',
-                    fontSize: BASE_FONT_SIZE,
-                    color: '#000',
-                    fontFamily: FONT_FAMILY,
-                    textAlign: 'right',
-                    paddingRight: 8,
-                  }}>
-                    {item.label}：
-                  </span>
-                  <div style={{
-                    width: VALUE_WIDTH,
-                    height: 42,
-                    borderBottom: '1px solid #000',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    overflow: 'visible',
-                  }}>
-                    {item.name && (
-                      <span style={{
-                        fontFamily: FONT_FAMILY,
-                        fontSize: 13,
-                        color: '#000',
-                        whiteSpace: 'nowrap',
-                      }}>
-                        {item.name}
-                      </span>
-                    )}
-                  </div>
-                </div>
-                {/* 日期行：无下划线 */}
-                <div style={{ display: 'flex', alignItems: 'center' }}>
-                  <span style={{
-                    flexShrink: 0,
-                    width: LABEL_WIDTH,
-                    whiteSpace: 'nowrap',
-                    fontSize: 11,
-                    color: '#000',
-                    fontFamily: FONT_FAMILY,
-                    textAlign: 'right',
-                    paddingRight: 8,
-                  }}>
-                    日期：
-                  </span>
-                  <span style={{
-                    fontSize: 11,
-                    color: '#000',
-                    fontFamily: FONT_FAMILY,
-                    whiteSpace: 'nowrap',
-                    paddingLeft: 4,
-                    width: VALUE_WIDTH,
-                  }}>
-                    {dateText}
-                  </span>
-                </div>
-              </div>
-            );
-          })}
+        {/* 签名区：4个 SignatureEditor 横向排列 */}
+        <div style={{ marginTop: 36, display: 'flex', gap: 24, flexWrap: 'wrap' }}>
+          <SignatureEditor
+            label="主刀医生签名"
+            role="doctor"
+            value={signatures.surgeon}
+            onChange={(v) => setSignatures((prev) => ({ ...prev, surgeon: v }))}
+            departmentFilter={formData.depts?.[0]}
+            defaultDate={formData.date ? new Date(formData.date).toISOString() : new Date().toISOString()}
+          />
+          <SignatureEditor
+            label="麻醉医师签名"
+            role="anesthesia"
+            value={signatures.anesthesiologist}
+            onChange={(v) => setSignatures((prev) => ({ ...prev, anesthesiologist: v }))}
+            defaultDate={formData.date ? new Date(formData.date).toISOString() : new Date().toISOString()}
+          />
+          <SignatureEditor
+            label="洗手护士签名"
+            role="nurse"
+            value={signatures.scrubNurse}
+            onChange={(v) => setSignatures((prev) => ({ ...prev, scrubNurse: v }))}
+            defaultDate={formData.date ? new Date(formData.date).toISOString() : new Date().toISOString()}
+          />
+          <SignatureEditor
+            label="巡回护士签名"
+            role="nurse"
+            value={signatures.circulatingNurse}
+            onChange={(v) => setSignatures((prev) => ({ ...prev, circulatingNurse: v }))}
+            defaultDate={formData.date ? new Date(formData.date).toISOString() : new Date().toISOString()}
+          />
         </div>
       </div>
     );
@@ -1720,17 +1768,21 @@ export default function SurgeryRecordPage() {
                     </div>
                   </div>
 
-                  {/* 签名区：三列横排，每列签名行(带下划线)+日期行(无下划线)，flex 三等分 */}
+                  {/* 签名区：四列横排，使用新签名字段，新字段为空时从老字段回退 */}
                   <div style={{ marginTop: 36, display: 'flex', gap: 24, width: '100%', boxSizing: 'border-box' }}>
-                    {([
-                      { label: '主刀医生签名', name: viewItem.surgeonSign || viewItem.surgeon, date: viewItem.date, role: 'doctor' as const },
-                      { label: '麻醉医师签名', name: viewItem.anesthetistSign || viewItem.anesthetist, date: viewItem.date, role: 'doctor' as const },
-                      { label: '洗手护士签名', name: viewItem.scrubNurseSign || viewItem.scrubNurse, date: viewItem.date, role: 'nurse' as const },
-                      { label: '巡回护士签名', name: viewItem.circulatingNurseSign || viewItem.circulatingNurse, date: viewItem.date, role: 'nurse' as const },
-                    ] as const).map((item, idx) => {
-                      const hasSig = item.name && hasRealSignature(item.name, item.role);
-                      const sigSrc = hasSig ? getSignatureByName(item.name, item.role) : '';
-                      const dateText = item.date ? formatIsoDateTime(item.date) : '';
+                    {(() => {
+                      const viewSigs = initSignaturesFromRecord(viewItem);
+                      return ([
+                        { label: '主刀医生签名', sig: viewSigs.surgeon, role: 'doctor' as const },
+                        { label: '麻醉医师签名', sig: viewSigs.anesthesiologist, role: 'anesthesia' as const },
+                        { label: '洗手护士签名', sig: viewSigs.scrubNurse, role: 'nurse' as const },
+                        { label: '巡回护士签名', sig: viewSigs.circulatingNurse, role: 'nurse' as const },
+                      ] as const).map((item, idx) => {
+                        const sigValue = item.sig;
+                        const hasSigImg = sigValue?.signImageKey && hasRealSignature(sigValue.signImageKey, item.role);
+                        const sigSrc = hasSigImg ? getSignatureByName(sigValue.signImageKey, item.role) : '';
+                        const dateText = sigValue?.signedAt ? formatCnDateTime(sigValue.signedAt) : '';
+                        const signerName = sigValue?.signerName || '';
                       return (
                         <div key={idx} style={{ flex: '1 1 0', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6, overflow: 'visible' }}>
                           {/* 签名行：左标签 + 下划线签名区 */}
@@ -1758,12 +1810,12 @@ export default function SurgeryRecordPage() {
                               {sigSrc ? (
                                 <Image
                                   src={sigSrc}
-                                  alt={`${item.name || ''}签名`}
+                                  alt={`${signerName || ''}签名`}
                                   style={{ height: 38, width: 'auto', maxWidth: '100%', objectFit: 'contain', display: 'block' }}
                                 />
-                              ) : item.name ? (
+                              ) : signerName ? (
                                 <span style={{ fontFamily: '"KaiTi", "楷体", "STKaiti", serif', fontSize: 16, color: '#000' }}>
-                                  {item.name}
+                                  {signerName}
                                 </span>
                               ) : (
                                 <span style={{ fontSize: 11, color: '#a0aec0' }}>（签名）</span>
@@ -1792,7 +1844,8 @@ export default function SurgeryRecordPage() {
                           </div>
                         </div>
                       );
-                    })}
+                      });
+                    })()}
                   </div>
                 </div>
               </div>

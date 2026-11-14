@@ -1,5 +1,4 @@
 import { getSignatureByName, hasRealSignature } from '@client/src/utils/signature-utils';
-import Image from 'next/image';
 import { DocumentPrintHeader } from '@client/src/components/print/DocumentPrintHeader';
 import { formatCnDateTime } from '@client/src/utils/format-cn-datetime';
 
@@ -261,7 +260,7 @@ export const SurgeryRecordPrint: React.FC<SurgeryRecordPrintProps> = ({
               }}
             >
               {item.sigSrc ? (
-                <Image
+                <img
                   src={item.sigSrc}
                   alt={`${item.name || item.label}签名`}
                   loading="eager"

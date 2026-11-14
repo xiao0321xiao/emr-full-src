@@ -2287,6 +2287,15 @@ export interface HisSurgeryRequest {
   anesthesiaApprover?: string;
   anesthesiaApprovedAt?: string;
   anesthesiaOpinion?: string;
+  applicantSignerName?: string;
+  applicantSignImageKey?: string;
+  applicantSignedAt?: string;
+  deptApproverSignerName?: string;
+  deptApproverSignImageKey?: string;
+  deptApproverSignedAt?: string;
+  anesthesiaApproverSignerName?: string;
+  anesthesiaApproverSignImageKey?: string;
+  anesthesiaApproverSignedAt?: string;
   medicalRecordNo?: string;
   allergies?: string;
   pastHistory?: string;
@@ -2360,6 +2369,15 @@ export interface CreateHisSurgeryRequestRequest {
   deptApprovalOpinion?: string;
   directorOpinion?: string;
   anesthesiaOpinion?: string;
+  applicantSignerName?: string;
+  applicantSignImageKey?: string;
+  applicantSignedAt?: string;
+  deptApproverSignerName?: string;
+  deptApproverSignImageKey?: string;
+  deptApproverSignedAt?: string;
+  anesthesiaApproverSignerName?: string;
+  anesthesiaApproverSignImageKey?: string;
+  anesthesiaApproverSignedAt?: string;
   requestNo?: string;
   remark?: string;
   autoSubmit?: boolean;
@@ -2419,6 +2437,15 @@ export interface UpdateHisSurgeryRequestRequest {
   deptApprovalOpinion?: string;
   directorOpinion?: string;
   anesthesiaOpinion?: string;
+  applicantSignerName?: string;
+  applicantSignImageKey?: string;
+  applicantSignedAt?: string;
+  deptApproverSignerName?: string;
+  deptApproverSignImageKey?: string;
+  deptApproverSignedAt?: string;
+  anesthesiaApproverSignerName?: string;
+  anesthesiaApproverSignImageKey?: string;
+  anesthesiaApproverSignedAt?: string;
   requestNo?: string;
   remark?: string;
 }

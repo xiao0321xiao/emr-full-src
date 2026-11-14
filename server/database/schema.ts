@@ -476,6 +476,15 @@ export const hisSurgeryRequests = pgTable("his_surgery_requests", {
   postoperativeNotes: text("postoperative_notes"),
   specialNotes: text("special_notes"),
   estimatedDuration: varchar("estimated_duration", { length: 50 }),
+  applicantSignerName: varchar("applicant_signer_name", { length: 50 }),
+  applicantSignImageKey: varchar("applicant_sign_image_key", { length: 100 }),
+  applicantSignedAt: customTimestamptz("applicant_signed_at", { precision: 3 }),
+  deptApproverSignerName: varchar("dept_approver_signer_name", { length: 50 }),
+  deptApproverSignImageKey: varchar("dept_approver_sign_image_key", { length: 100 }),
+  deptApproverSignedAt: customTimestamptz("dept_approver_signed_at", { precision: 3 }),
+  anesthesiaApproverSignerName: varchar("anesthesia_approver_signer_name", { length: 50 }),
+  anesthesiaApproverSignImageKey: varchar("anesthesia_approver_sign_image_key", { length: 100 }),
+  anesthesiaApproverSignedAt: customTimestamptz("anesthesia_approver_signed_at", { precision: 3 }),
   // System field: Creation time (auto-filled, do not modify)
   createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
   // System field: Creator (auto-filled, do not modify)

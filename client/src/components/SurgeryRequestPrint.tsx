@@ -80,6 +80,15 @@ interface SurgeryRequestPrintProps {
     anesthesiologistSignName?: string;
     anesDate?: string;
     applicantTitle?: string;
+    applicantSignerName?: string;
+    applicantSignImageKey?: string;
+    applicantSignedAt?: string;
+    deptApproverSignerName?: string;
+    deptApproverSignImageKey?: string;
+    deptApproverSignedAt?: string;
+    anesthesiaApproverSignerName?: string;
+    anesthesiaApproverSignImageKey?: string;
+    anesthesiaApproverSignedAt?: string;
   };
   embedded?: boolean;
   className?: string;
@@ -198,17 +207,32 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
       ? `${data.estimatedDuration}${/分钟/.test(String(data.estimatedDuration)) ? '' : ' 分钟'}`
       : '');
 
-  const directorHasSig = data.directorSignName && hasRealSignature(data.directorSignName, 'doctor');
-  const directorSigSrc = directorHasSig
-    ? getSignatureByName(data.directorSignName, 'doctor')
+  // 申请医师签名（新字段优先，回退到老字段 doctor）
+  const applicantSigner = data.applicantSignerName || data.doctor || '';
+  const applicantSignImageKey = data.applicantSignImageKey || (data.doctor && hasRealSignature(data.doctor, 'doctor') ? data.doctor : '') || '';
+  const applicantSignedAt = data.applicantSignedAt || data.createdAt || data.date || '';
+  const applicantSigSrc = applicantSignImageKey && hasRealSignature(applicantSignImageKey, 'doctor')
+    ? getSignatureByName(applicantSignImageKey, 'doctor')
     : '';
-  const anesHasSig = data.anesthesiologistSignName && hasRealSignature(data.anesthesiologistSignName, 'doctor');
-  const anesSigSrc = anesHasSig
-    ? getSignatureByName(data.anesthesiologistSignName, 'doctor')
+
+  // 科主任审批签名（新字段优先，回退到老字段 directorSignName）
+  const deptApproverSigner = data.deptApproverSignerName || data.directorSignName || '';
+  const deptApproverSignImageKey = data.deptApproverSignImageKey
+    || (data.directorSignName && hasRealSignature(data.directorSignName, 'doctor') ? data.directorSignName : '')
+    || '';
+  const deptApproverSignedAt = data.deptApproverSignedAt || data.directorApprovedAt || '';
+  const deptApproverSigSrc = deptApproverSignImageKey && hasRealSignature(deptApproverSignImageKey, 'doctor')
+    ? getSignatureByName(deptApproverSignImageKey, 'doctor')
     : '';
-  const doctorHasSig = data.doctor && hasRealSignature(data.doctor, 'doctor');
-  const doctorSigSrc = doctorHasSig
-    ? getSignatureByName(data.doctor, 'doctor')
+
+  // 麻醉科审批签名（新字段优先，回退到老字段 anesthesiologistSignName）
+  const anesthesiaApproverSigner = data.anesthesiaApproverSignerName || data.anesthesiologistSignName || '';
+  const anesthesiaApproverSignImageKey = data.anesthesiaApproverSignImageKey
+    || (data.anesthesiologistSignName && hasRealSignature(data.anesthesiologistSignName, 'anesthesia') ? data.anesthesiologistSignName : '')
+    || '';
+  const anesthesiaApproverSignedAt = data.anesthesiaApproverSignedAt || data.anesDate || '';
+  const anesthesiaApproverSigSrc = anesthesiaApproverSignImageKey && hasRealSignature(anesthesiaApproverSignImageKey, 'anesthesia')
+    ? getSignatureByName(anesthesiaApproverSignImageKey, 'anesthesia')
     : '';
 
   const isInpatient = isInpatientByNo(safePatientNo || '');
@@ -537,9 +561,9 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
                 overflow: 'hidden',
               }}
             >
-              {doctorSigSrc ? (
+              {applicantSigSrc ? (
                 <Image
-                  src={doctorSigSrc}
+                  src={applicantSigSrc}
                   alt="申请医师签名"
                   style={{
                     height: '42px',
@@ -548,7 +572,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
                     objectFit: 'contain',
                   }}
                 />
-              ) : data.doctor ? (
+              ) : applicantSigner ? (
                 <span
                   style={{
                     fontFamily: '"KaiTi", "楷体", "STKaiti", serif',
@@ -561,7 +585,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
                     lineHeight: '1.2',
                   }}
                 >
-                  {data.doctor}
+                  {applicantSigner}
                 </span>
               ) : (
                 <span style={{ fontSize: 11, color: '#a0aec0' }}>（签名）</span>
@@ -583,7 +607,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
                 lineHeight: '1.4',
               }}
             >
-              日期：{data.createdAt || data.date ? formatCnDateTime(data.createdAt || data.date || '') : ''}
+              日期：{applicantSignedAt ? formatCnDateTime(applicantSignedAt) : ''}
             </div>
           </div>
 
@@ -625,9 +649,9 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
                 overflow: 'hidden',
               }}
             >
-              {directorSigSrc ? (
+              {deptApproverSigSrc ? (
                 <Image
-                  src={directorSigSrc}
+                  src={deptApproverSigSrc}
                   alt="科主任签名"
                   style={{
                     height: '42px',
@@ -636,7 +660,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
                     objectFit: 'contain',
                   }}
                 />
-              ) : data.directorSignName ? (
+              ) : deptApproverSigner ? (
                 <span
                   style={{
                     fontFamily: '"KaiTi", "楷体", "STKaiti", serif',
@@ -649,7 +673,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
                     lineHeight: '1.2',
                   }}
                 >
-                  {data.directorSignName}
+                  {deptApproverSigner}
                 </span>
               ) : (
                 <span style={{ fontSize: 11, color: '#a0aec0' }}>（签名）</span>
@@ -671,7 +695,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
                 lineHeight: '1.4',
               }}
             >
-              日期：{data.directorApprovedAt ? formatCnDateTime(data.directorApprovedAt) : ''}
+              日期：{deptApproverSignedAt ? formatCnDateTime(deptApproverSignedAt) : ''}
             </div>
           </div>
 
@@ -713,9 +737,9 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
                 overflow: 'hidden',
               }}
             >
-              {anesSigSrc ? (
+              {anesthesiaApproverSigSrc ? (
                 <Image
-                  src={anesSigSrc}
+                  src={anesthesiaApproverSigSrc}
                   alt="麻醉医师签名"
                   style={{
                     height: '42px',
@@ -724,7 +748,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
                     objectFit: 'contain',
                   }}
                 />
-              ) : data.anesthesiologistSignName ? (
+              ) : anesthesiaApproverSigner ? (
                 <span
                   style={{
                     fontFamily: '"KaiTi", "楷体", "STKaiti", serif',
@@ -737,7 +761,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
                     lineHeight: '1.2',
                   }}
                 >
-                  {data.anesthesiologistSignName}
+                  {anesthesiaApproverSigner}
                 </span>
               ) : (
                 <span style={{ fontSize: 11, color: '#a0aec0' }}>（签名）</span>
@@ -759,7 +783,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
                 lineHeight: '1.4',
               }}
             >
-              日期：{data.anesDate ? formatCnDateTime(data.anesDate) : ''}
+              日期：{anesthesiaApproverSignedAt ? formatCnDateTime(anesthesiaApproverSignedAt) : ''}
             </div>
           </div>
         </div>

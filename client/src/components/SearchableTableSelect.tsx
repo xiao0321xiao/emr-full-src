@@ -355,7 +355,7 @@ export function SearchableTableSelect(props: Props) {
           onMouseDown={(e) => e.stopPropagation()}
           onPointerDown={(e) => e.stopPropagation()}
           onTouchStart={(e) => e.stopPropagation()}
-          onFocusIn={(e) => e.stopPropagation()}
+          onFocusCapture={(e) => e.stopPropagation()}
         >
           <div className="flex items-center gap-2 p-2 border-b border-slate-100 bg-slate-50/50">
             <Search className="h-4 w-4 text-slate-400 flex-shrink-0" />

@@ -40,7 +40,10 @@ import { SearchableSelect } from '@client/src/components/SearchableSelect';
 import { useDoctors } from '@client/src/hooks/useDoctors';
 import { DEFAULT_DOCTORS } from '@client/src/data/doctors';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
+import { SignatureEditor } from '@client/src/components/SignatureEditor';
+import type { SignatureEditorValue } from '@client/src/components/SignatureEditor';
 import { A4DocumentDialog } from '@client/src/components/A4DocumentDialog';
+import { Image } from '@client/src/components/ui/image';
 import SurgeryRequestPrint, { SurgeryRequestPrint as SurgeryRequestPrintNamed } from '@client/src/components/SurgeryRequestPrint';
 import { DOCUMENT_HEADER_CSS } from '@client/src/components/print/DocumentPrintHeader';
 import { Badge } from '@client/src/components/ui/badge';
@@ -241,6 +244,36 @@ export default function SurgeryRequestPage() {
   // 申请科室是否可编辑（默认只读，点「修改」后变可编辑）
   const [deptEditable, setDeptEditable] = useState(false);
 
+  // 签名状态
+  interface SurgeryRequestSignatures {
+    applicant: SignatureEditorValue;
+    deptApprover: SignatureEditorValue;
+    anesthesiaApprover: SignatureEditorValue;
+  }
+  const EMPTY_SIGNATURE: SignatureEditorValue = { signerName: '', signImageKey: '', signedAt: '' };
+  const [signatures, setSignatures] = useState<SurgeryRequestSignatures>({
+    applicant: { ...EMPTY_SIGNATURE },
+    deptApprover: { ...EMPTY_SIGNATURE },
+    anesthesiaApprover: { ...EMPTY_SIGNATURE },
+  });
+
+  const openCreate = () => {
+    setSignatures({
+      applicant: {
+        signerName: form.surgeonName || defaultSurgeonName,
+        signImageKey: form.surgeonName || defaultSurgeonName,
+        signedAt: new Date().toISOString(),
+      },
+      deptApprover: { ...EMPTY_SIGNATURE },
+      anesthesiaApprover: {
+        signerName: '乐漂',
+        signImageKey: '乐漂',
+        signedAt: '',
+      },
+    });
+    setCreateOpen(true);
+  };
+
   // ===== 邮件相关 =====
   const [emailDialogOpen, setEmailDialogOpen] = useState(false);
   const [emailForm, setEmailForm] = useState({
@@ -414,6 +447,15 @@ export default function SurgeryRequestPage() {
         preoperativePrep: form.preoperativePrep,
         preoperativeMeds: form.preoperativeMeds,
         implants: form.implants,
+        applicantSignerName: signatures.applicant.signerName,
+        applicantSignImageKey: signatures.applicant.signImageKey,
+        applicantSignedAt: signatures.applicant.signedAt,
+        deptApproverSignerName: signatures.deptApprover.signerName,
+        deptApproverSignImageKey: signatures.deptApprover.signImageKey,
+        deptApproverSignedAt: signatures.deptApprover.signedAt,
+        anesthesiaApproverSignerName: signatures.anesthesiaApprover.signerName,
+        anesthesiaApproverSignImageKey: signatures.anesthesiaApprover.signImageKey,
+        anesthesiaApproverSignedAt: signatures.anesthesiaApprover.signedAt,
       });
     },
     retry: false,
@@ -785,6 +827,11 @@ export default function SurgeryRequestPage() {
     setSelectedDeptId('');
     setSelectedSurgeryDeptId('');
     setDeptEditable(false);
+    setSignatures({
+      applicant: { ...EMPTY_SIGNATURE },
+      deptApprover: { ...EMPTY_SIGNATURE },
+      anesthesiaApprover: { ...EMPTY_SIGNATURE },
+    });
     setSurgeryRows([
       { id: `surg_row_${Date.now()}`, surgeryId: '', surgeryName: '', surgeryCode: '', surgeryLevel: 'level_2', surgeryType: 'elective' },
     ]);
@@ -994,6 +1041,32 @@ export default function SurgeryRequestPage() {
     setSelectedDeptId(matchedDept?.id || '');
     setSelectedSurgeryDeptId(matchedSurgeryDept?.id || matchedDept?.id || '');
     setDeptEditable(false);
+
+    // 初始化签名状态
+    const deptAllEmpty = !record.deptApproverSignerName && !record.deptApproverSignImageKey && !record.deptApproverSignedAt;
+    const anesAllEmpty = !record.anesthesiaApproverSignerName && !record.anesthesiaApproverSignImageKey && !record.anesthesiaApproverSignedAt;
+    setSignatures({
+      applicant: {
+        signerName: record.applicantSignerName || '',
+        signImageKey: record.applicantSignImageKey || '',
+        signedAt: record.applicantSignedAt || '',
+      },
+      deptApprover: deptAllEmpty && record.deptApprover
+        ? { signerName: record.deptApprover, signImageKey: record.deptApprover, signedAt: record.deptApprovedAt || '' }
+        : {
+            signerName: record.deptApproverSignerName || '',
+            signImageKey: record.deptApproverSignImageKey || '',
+            signedAt: record.deptApproverSignedAt || '',
+          },
+      anesthesiaApprover: anesAllEmpty && record.anesthesiaApprover
+        ? { signerName: record.anesthesiaApprover, signImageKey: record.anesthesiaApprover, signedAt: record.anesthesiaApprovedAt || '' }
+        : {
+            signerName: record.anesthesiaApproverSignerName || '',
+            signImageKey: record.anesthesiaApproverSignImageKey || '',
+            signedAt: record.anesthesiaApproverSignedAt || '',
+          },
+    });
+
     setEditOpen(true);
   };
 
@@ -1073,6 +1146,15 @@ export default function SurgeryRequestPage() {
         anesthesiaOpinion: form.anesthesiaOpinion,
         // 确保所有大文本字段都被提交
         directorOpinion: form.deptApprovalOpinion,
+        applicantSignerName: signatures.applicant.signerName,
+        applicantSignImageKey: signatures.applicant.signImageKey,
+        applicantSignedAt: signatures.applicant.signedAt,
+        deptApproverSignerName: signatures.deptApprover.signerName,
+        deptApproverSignImageKey: signatures.deptApprover.signImageKey,
+        deptApproverSignedAt: signatures.deptApprover.signedAt,
+        anesthesiaApproverSignerName: signatures.anesthesiaApprover.signerName,
+        anesthesiaApproverSignImageKey: signatures.anesthesiaApprover.signImageKey,
+        anesthesiaApproverSignedAt: signatures.anesthesiaApprover.signedAt,
       });
     },
     retry: false,
@@ -1545,7 +1627,7 @@ export default function SurgeryRequestPage() {
         </div>
         <Button
           className="bg-[#2b6cb0] hover:bg-[#2c5282]"
-          onClick={() => setCreateOpen(true)}
+          onClick={openCreate}
         >
           <Plus className="w-4 h-4 mr-1" /> 新建申请
         </Button>
@@ -2381,6 +2463,30 @@ export default function SurgeryRequestPage() {
                   placeholder="请描述手术目的"
                 />
               </div>
+              <div className="col-span-2 mt-4 pt-4 border-t border-dashed border-slate-200">
+                <Label className="text-sm font-semibold text-slate-700 mb-3 block">签名</Label>
+                <div className="grid grid-cols-3 gap-3">
+                  <SignatureEditor
+                    label="申请医师签名"
+                    role="doctor"
+                    value={signatures.applicant}
+                    onChange={(v) => setSignatures((s) => ({ ...s, applicant: v }))}
+                    defaultDate={new Date().toISOString()}
+                  />
+                  <SignatureEditor
+                    label="科主任审批签名"
+                    role="doctor"
+                    value={signatures.deptApprover}
+                    onChange={(v) => setSignatures((s) => ({ ...s, deptApprover: v }))}
+                  />
+                  <SignatureEditor
+                    label="麻醉科审批签名"
+                    role="anesthesia"
+                    value={signatures.anesthesiaApprover}
+                    onChange={(v) => setSignatures((s) => ({ ...s, anesthesiaApprover: v }))}
+                  />
+                </div>
+              </div>
             </div>
           </div>
       </A4DocumentDialog>
@@ -3059,6 +3165,30 @@ export default function SurgeryRequestPage() {
                   placeholder="请描述手术目的"
                 />
               </div>
+              <div className="col-span-2 mt-4 pt-4 border-t border-dashed border-slate-200">
+                <Label className="text-sm font-semibold text-slate-700 mb-3 block">签名</Label>
+                <div className="grid grid-cols-3 gap-3">
+                  <SignatureEditor
+                    label="申请医师签名"
+                    role="doctor"
+                    value={signatures.applicant}
+                    onChange={(v) => setSignatures((s) => ({ ...s, applicant: v }))}
+                    defaultDate={new Date().toISOString()}
+                  />
+                  <SignatureEditor
+                    label="科主任审批签名"
+                    role="doctor"
+                    value={signatures.deptApprover}
+                    onChange={(v) => setSignatures((s) => ({ ...s, deptApprover: v }))}
+                  />
+                  <SignatureEditor
+                    label="麻醉科审批签名"
+                    role="anesthesia"
+                    value={signatures.anesthesiaApprover}
+                    onChange={(v) => setSignatures((s) => ({ ...s, anesthesiaApprover: v }))}
+                  />
+                </div>
+              </div>
             </div>
           </div>
       </A4DocumentDialog>
@@ -3184,6 +3314,15 @@ export default function SurgeryRequestPage() {
               anesthesiologistSignName: selectedRecord.anesthesiaApprover || '',
               anesDate: selectedRecord.anesthesiaApprovedAt || '',
               applicantTitle: '',
+              applicantSignerName: selectedRecord.applicantSignerName || '',
+              applicantSignImageKey: selectedRecord.applicantSignImageKey || '',
+              applicantSignedAt: selectedRecord.applicantSignedAt || '',
+              deptApproverSignerName: selectedRecord.deptApproverSignerName || '',
+              deptApproverSignImageKey: selectedRecord.deptApproverSignImageKey || '',
+              deptApproverSignedAt: selectedRecord.deptApproverSignedAt || '',
+              anesthesiaApproverSignerName: selectedRecord.anesthesiaApproverSignerName || '',
+              anesthesiaApproverSignImageKey: selectedRecord.anesthesiaApproverSignImageKey || '',
+              anesthesiaApproverSignedAt: selectedRecord.anesthesiaApproverSignedAt || '',
             }}
             embedded
           />
@@ -3301,6 +3440,16 @@ export default function SurgeryRequestPage() {
                     />
                   )}
                 </div>
+                {actionForm.approverName && (
+                  <div className="flex items-center gap-3 px-3 py-2 bg-slate-50 border border-dashed border-slate-200 rounded-md">
+                    <Image
+                      src={getSignatureByName(actionForm.approverName, actionDialog.type === 'anesthesia_approve' ? 'anesthesia' : 'doctor')}
+                      alt={`${actionForm.approverName}签名预览`}
+                      className="h-8 w-auto max-w-[140px] object-contain opacity-90"
+                    />
+                    <span className="text-xs text-slate-500">签名将使用该人签名图</span>
+                  </div>
+                )}
                 <div>
                   <Label className="text-sm text-slate-600 mb-1 block">审批日期</Label>
                   <Input
