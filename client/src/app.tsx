@@ -44,6 +44,7 @@ import ClinicConsultPage from './pages/Clinic/ClinicConsultPage';
 import ClinicRecordPage from './pages/Clinic/ClinicRecordPage';
 import ClinicListPage from './pages/Clinic/ClinicListPage';
 import ClinicAssessmentTaskPage from './pages/Clinic/ClinicAssessmentTaskPage';
+import SelfCheckPage from './pages/Clinic/SelfCheckPage';
 import HisLayout from './components/HisLayout';
 import HisDashboardPage from './pages/His/Dashboard/HisDashboardPage';
 import AdmissionPage from './pages/His/Inpatient/AdmissionPage';
@@ -386,6 +387,7 @@ const PAGE_TITLE_MAP: Array<{ pattern: RegExp; title: string }> = [
   { pattern: /^\/clinic\/record\//, title: '模拟门诊 - 病历详情' },
   { pattern: /^\/clinic\/my-records$/, title: '模拟门诊 - 我的病历' },
   { pattern: /^\/clinic\/assessment-task$/, title: '模拟门诊 - 测评任务' },
+  { pattern: /^\/clinic\/self-check$/, title: '内部自检工具' },
   { pattern: /^\/clinic\//, title: '模拟门诊' },
   { pattern: /^\/task\//, title: '测评任务' },
   { pattern: /^\/smart-select$/, title: '智能推荐' },
@@ -600,6 +602,7 @@ const RoutesComponent = () => {
         <Route path="clinic/record/:id" element={<ClinicRecordPage />} />
         <Route path="clinic/my-records" element={<ClinicListPage />} />
         <Route path="clinic/assessment-task" element={<ClinicAssessmentTaskPage />} />
+        <Route path="clinic/self-check" element={<SelfCheckPage />} />
         <Route path="his/login" element={<HisLoginPage />} />
         <Route path="his" element={<HisAuthGuard><HisLayout /></HisAuthGuard>}>
           <Route index element={<HisDashboardPage />} />
