@@ -316,7 +316,7 @@ function resetCloneBox(clone: HTMLElement): void {
   // 重设 A4 尺寸 + 统一 padding
   clone.style.boxSizing = 'border-box';
   clone.style.width = `${PAGE_WIDTH_PX}px`;
-  clone.style.padding = `${PAGE_PADDING_MM}mm`;
+  clone.style.padding = '0';
 }
 
 /* ============================================================
@@ -956,9 +956,9 @@ export async function exportHtmlAsA4Images(
       longDataUrl,
       PAGE_WIDTH_PX,
       PAGE_HEIGHT_PX,
-      0, // paddingTopPx: 内容自带 padding，裁切起点从 0 开始
-      0, // paddingBottomPx
-      0, // paddingSidePx
+      PADDING_PX, // paddingTopPx
+      PADDING_PX, // paddingBottomPx
+      PADDING_PX, // paddingSidePx
       PIXEL_RATIO,
     );
 
