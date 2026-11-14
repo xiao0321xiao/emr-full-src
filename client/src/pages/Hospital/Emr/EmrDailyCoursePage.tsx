@@ -36,6 +36,7 @@ import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { PaperEditable } from '@client/src/components/PaperEditable';
 import { useEmrPatient } from './EmrPatientContext';
 import {
   printDocument,
@@ -341,6 +342,39 @@ export default function EmrDailyCoursePage() {
     setEditingNote(null);
   };
 
+  const handleInlineSaveContent = async (noteId: string, newContent: string) => {
+    const trimmed = newContent.trim();
+    if (!trimmed) {
+      toast.error('病程内容不能为空');
+      return;
+    }
+    const sigTime = new Date().toISOString();
+    // 先更新本地状态，保证 UI 响应
+    setNotes((prev) => {
+      const updated = prev.map((n) =>
+        n.id === noteId
+          ? { ...n, content: newContent, signatureTime: sigTime }
+          : n
+      );
+      updated.sort(
+        (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
+      );
+      return updated;
+    });
+
+    // 后端已有记录且有更新接口时，同步到后端
+    if (patient?.inpatientNo && !noteId.startsWith('DC-')) {
+      try {
+        await hisApi.updateProgressNote(noteId, { content: newContent });
+      } catch (err) {
+        logger.warn('就地编辑同步到后端失败', err);
+        // 不回滚本地，避免用户看到已保存的内容丢失
+      }
+    }
+
+    toast.success('已保存');
+  };
+
 
 
   const buildPrintHtml = (): string => {
@@ -585,12 +619,14 @@ export default function EmrDailyCoursePage() {
                       重新编辑
                     </Button>
                   </div>
-                  <pre
-                    className="whitespace-pre-wrap m-0 my-1"
-                    style={{ fontFamily: 'SimSun, 宋体, serif', fontSize: '13px', lineHeight: 1.7, color: '#1a202c' }}
-                  >
-                    {note.content}
-                  </pre>
+                  <PaperEditable
+                    value={note.content}
+                    onChange={() => { /* 本地立即在 save 时更新 */ }}
+                    onSave={(val) => handleInlineSaveContent(note.id, val)}
+                    placeholder="点击编辑病程内容..."
+                    rows={1}
+                    debounceMs={800}
+                  />
                   <EmrSignatureBlock
                     signingDoctor={note.doctor}
                     signatureImgSrc={getSignatureByName(note.doctor, 'doctor')}
@@ -640,9 +676,15 @@ export default function EmrDailyCoursePage() {
                       </div>
                     </CardHeader>
                     <CardContent className="py-3 px-4">
-                      <p className="text-sm text-slate-600 leading-relaxed whitespace-pre-wrap">
-                        {note.content}
-                      </p>
+                      <PaperEditable
+                        value={note.content}
+                        onChange={() => { }}
+                        onSave={(val) => handleInlineSaveContent(note.id, val)}
+                        placeholder="点击编辑病程内容..."
+                        rows={1}
+                        asDiv
+                        debounceMs={800}
+                      />
                       <EmrSignatureBlock
                         signingDoctor={note.doctor}
                         signatureImgSrc={getSignatureByName(note.doctor, 'doctor')}

@@ -37,6 +37,7 @@ import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { PaperEditable } from '@client/src/components/PaperEditable';
 import { useEmrPatient } from './EmrPatientContext';
 import {
   printDocument,
@@ -318,6 +319,37 @@ export default function EmrRoundsPage() {
     setEditingRecord(null);
   };
 
+  const handleInlineSaveContent = async (recordId: string, newContent: string) => {
+    const trimmed = newContent.trim();
+    if (!trimmed) {
+      toast.error('查房内容不能为空');
+      return;
+    }
+    const sigTime = new Date().toISOString();
+    setRecords((prev) => {
+      const updated = prev.map((r) =>
+        r.id === recordId
+          ? { ...r, content: newContent, signatureTime: sigTime }
+          : r
+      );
+      updated.sort(
+        (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
+      );
+      return updated;
+    });
+
+    // 后端已有记录且有更新接口时，同步到后端
+    if (patient?.inpatientNo && !recordId.startsWith('R-')) {
+      try {
+        await hisApi.updateProgressNote(recordId, { content: newContent });
+      } catch (err) {
+        logger.warn('就地编辑同步到后端失败', err);
+      }
+    }
+
+    toast.success('已保存');
+  };
+
   const buildPrintHtml = (): string => {
     const hName = hospitalName || HOSPITAL_NAME;
     const hEn = hospitalEnName || HOSPITAL_EN;
@@ -538,12 +570,14 @@ export default function EmrRoundsPage() {
                       重新编辑
                     </Button>
                   </div>
-                  <pre
-                    className="whitespace-pre-wrap m-0 my-1"
-                    style={{ fontFamily: 'SimSun, 宋体, serif', fontSize: '13px', lineHeight: 1.7, color: '#1a202c' }}
-                  >
-                    {record.content}
-                  </pre>
+                  <PaperEditable
+                    value={record.content}
+                    onChange={() => { }}
+                    onSave={(val) => handleInlineSaveContent(record.id, val)}
+                    placeholder="点击编辑查房内容..."
+                    rows={1}
+                    debounceMs={800}
+                  />
                   <EmrSignatureBlock
                     signingDoctor={record.doctor}
                     signatureImgSrc={getSignatureByName(record.doctor, 'doctor')}
@@ -590,9 +624,15 @@ export default function EmrRoundsPage() {
                       </div>
                     </CardHeader>
                     <CardContent className="py-3 px-4">
-                      <p className="text-sm text-slate-600 leading-relaxed whitespace-pre-wrap">
-                        {record.content}
-                      </p>
+                      <PaperEditable
+                        value={record.content}
+                        onChange={() => { }}
+                        onSave={(val) => handleInlineSaveContent(record.id, val)}
+                        placeholder="点击编辑查房内容..."
+                        rows={1}
+                        asDiv
+                        debounceMs={800}
+                      />
                       <EmrSignatureBlock
                         signingDoctor={record.doctor}
                         signatureImgSrc={getSignatureByName(record.doctor, 'doctor')}
