@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useCallback } from 'react';
 import { Check } from 'lucide-react';
 import { SearchMultiSelect } from '@client/src/components/SearchMultiSelect';
 import { searchIcd, loadIcd10, loadIcd11 } from '@client/src/data/icd-search';
@@ -63,12 +63,43 @@ export function DiagnosisSelect(props: DiagnosisSelectProps) {
   const [keyword, setKeyword] = useState('');
   const [results, setResults] = useState<DiagnosisItem[]>([]);
   const [isSearching, setIsSearching] = useState(false);
+  const [icdLoaded, setIcdLoaded] = useState(false);
   const [customItems, setCustomItems] = useState<DiagnosisItem[]>([]);
 
   useEffect(() => {
-    void loadIcd10();
-    void loadIcd11();
+    Promise.all([loadIcd10(), loadIcd11()])
+      .then(() => setIcdLoaded(true))
+      .catch((err) => {
+        logger.error('ICD数据加载失败', err);
+        setIcdLoaded(true);
+      });
   }, []);
+
+  const doSearch = useCallback((kw: string) => {
+    const trimmed = kw.trim();
+    if (!trimmed) {
+      setResults([]);
+      return;
+    }
+    setIsSearching(true);
+    try {
+      const entries = searchIcd(trimmed, {
+        version: icdVersion === 'all' ? undefined : icdVersion,
+        limit: 50,
+      });
+      setResults(entries.map(icdEntryToDiagnosis));
+    } catch (err) {
+      logger.error('ICD搜索失败', err);
+      setResults([]);
+    }
+    setTimeout(() => setIsSearching(false), 100);
+  }, [icdVersion]);
+
+  useEffect(() => {
+    if (icdLoaded && keyword.trim()) {
+      doSearch(keyword);
+    }
+  }, [icdLoaded, keyword, doSearch]);
 
   const selectedProp = multiple
     ? (props as DiagnosisSelectMultiProps).selected ?? []
@@ -92,23 +123,8 @@ export function DiagnosisSelect(props: DiagnosisSelectProps) {
 
   const handleSearch = async (kw: string) => {
     setKeyword(kw);
-    const trimmed = kw.trim();
-    if (!trimmed) {
-      setResults([]);
-      return;
-    }
-    setIsSearching(true);
-    try {
-      const entries = await searchIcd(trimmed, {
-        version: icdVersion === 'all' ? undefined : icdVersion,
-        limit: 50,
-      });
-      setResults(entries.map(icdEntryToDiagnosis));
-    } catch (err) {
-      logger.error('ICD搜索失败', err);
-      setResults([]);
-    }
-    setTimeout(() => setIsSearching(false), 150);
+    if (!icdLoaded) return;
+    doSearch(kw);
   };
 
   const handleCreate = (kw: string) => {
