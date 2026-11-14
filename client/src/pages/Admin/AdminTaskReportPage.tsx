@@ -8,20 +8,22 @@ import {
   ArrowLeft,
   Loader2,
   Printer,
+  Image as ImageIcon,
+  FileText,
 } from 'lucide-react';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { Button } from '@client/src/components/ui/button';
 import { scales, type ScaleConfig } from '@client/src/data/scales';
 import { getTaskParticipantAssessments, getTask } from '@client/src/api/index';
-import { getSignatureByName } from '@client/src/utils/signature-utils';
-import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
 import type {
   AssessmentTask,
   GetAssessmentResponse,
 } from '@shared/api.interface';
 import DoctorSignature from '@client/src/components/DoctorSignature';
 import type { Doctor } from '@client/src/data/doctors';
-import { Eye, X } from 'lucide-react';
+import { exportA4PagedImages } from '@client/src/utils/export-a4-image';
+import { exportNodeToDocx } from '@client/src/utils/export-html-to-docx';
+import { toast } from 'sonner';
 
 const formatDate = (dateStr: string): string => {
   const d = new Date(dateStr);
@@ -62,12 +64,32 @@ const getLevelSeverityRank = (level: string): number => {
   return 1;
 };
 
-const formatDuration = (ms: number): string => {
-  const sec = Math.floor(ms / 1000);
-  if (sec < 60) return `${sec}秒`;
-  const min = Math.floor(sec / 60);
-  const remainSec = sec % 60;
-  return `${min}分${remainSec}秒`;
+const buildSummaryConclusion = (records: GetAssessmentResponse[]): string => {
+  if (records.length === 0) return '';
+  const levels = records.map((r: GetAssessmentResponse) => r.resultLevel);
+  const maxRank = Math.max(...levels.map((l: string) => getLevelSeverityRank(l)));
+  const severeCount = records.filter(
+    (r: GetAssessmentResponse) => getLevelSeverityRank(r.resultLevel) >= 3
+  ).length;
+  const totalCount = records.length;
+
+  let levelDesc = '整体心理状态良好';
+  if (maxRank >= 4) levelDesc = '存在较明显的心理症状';
+  else if (maxRank >= 3) levelDesc = '存在一定程度的心理症状';
+  else if (maxRank >= 2) levelDesc = '存在轻度心理困扰';
+
+  const severeNames = records
+    .filter((r: GetAssessmentResponse) => getLevelSeverityRank(r.resultLevel) >= 3)
+    .map((r: GetAssessmentResponse) => {
+      const scale = scales[r.scaleKey] as ScaleConfig | undefined;
+      return scale?.name || r.scaleName;
+    })
+    .join('、');
+
+  if (severeCount > 0 && severeNames) {
+    return `本次共完成 ${totalCount} 项心理测评，${levelDesc}。其中${severeNames}等 ${severeCount} 项量表结果提示需重点关注，建议结合临床面谈进一步评估，必要时寻求专业心理干预或精神科诊疗。其余量表结果在正常范围内，总体可作为当前心理状态的参考依据。`;
+  }
+  return `本次共完成 ${totalCount} 项心理测评，${levelDesc}。各量表结果均在正常或轻度范围内，受测者当前心理状态基本稳定。建议保持规律作息与良好心态，定期关注自身心理健康，必要时可进行复查。`;
 };
 
 const AdminTaskReportPage: React.FC = () => {
@@ -79,11 +101,11 @@ const AdminTaskReportPage: React.FC = () => {
   const [task, setTask] = useState<AssessmentTask | null>(null);
   const [records, setRecords] = useState<GetAssessmentResponse[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [viewMode, setViewMode] = useState(false);
-  const [signDoctorName, setSignDoctorName] = useState<string | null>('乐可');
+  const [signDoctorName, setSignDoctorName] = useState<string>('乐可');
+  const [exportingImage, setExportingImage] = useState(false);
+  const [exportingWord, setExportingWord] = useState(false);
 
   const adminToken = typeof window !== 'undefined' ? localStorage.getItem('admin_token') || '' : '';
-  const { profile } = useDoctorProfile();
 
   useEffect(() => {
     if (!taskId || !participantKey || !adminToken) {
@@ -138,301 +160,60 @@ const AdminTaskReportPage: React.FC = () => {
     };
   }, [taskId, participantKey, adminToken]);
 
-  const userName = records[0]?.userName || '';
-  const gender = records[0]?.gender || '';
-  const age = records[0]?.age || '';
-  const testDate = records.length > 0 ? formatDate(records[0].createdAt) : '';
+  const firstRecord = records[0] ?? null;
+  const userName = firstRecord?.userName || '';
+  const gender = firstRecord?.gender || '';
+  const age = firstRecord?.age || '';
+  const patientNo = firstRecord?.id?.slice(-8) || '-';
+  const testDate = firstRecord ? formatDate(firstRecord.createdAt) : '';
+  const reportDate = formatDate(new Date().toISOString());
 
-  // 找出最严重的量表，用于综合建议
-  const mostSevere = records.reduce<GetAssessmentResponse | null>((prev, curr) => {
-    if (!prev) return curr;
-    return getLevelSeverityRank(curr.resultLevel) > getLevelSeverityRank(prev.resultLevel) ? curr : prev;
-  }, null);
-
-  const escapeHtml = (str: string | number | undefined | null): string => {
-    if (str === undefined || str === null) return '';
-    return String(str)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
-  };
-
-  const buildPrintHtml = (): string => {
-    const sigUrl = getSignatureByName(profile.name || '乐可', 'doctor');
-    const totalScales = task?.scaleKeys?.length ?? 0;
-    const completionRate = totalScales > 0
-      ? `${records.length}/${totalScales}`
-      : '-';
-
-    const scaleCardsHtml = records.map((record, index) => {
-      const scale = scales[record.scaleKey] as ScaleConfig | undefined;
-      const levelColor = getLevelColor(record.resultLevel);
-      const scaleName = scale?.name || record.scaleName;
-      const totalScore = record.totalScore ?? 0;
-      const maxScore = scale?.scoreRule?.maxScore
-        ?? (scale?.questions?.length ?? 0) * Math.max((typeof scale?.optionType === 'number' ? scale.optionType : 2) - 1, 1);
-
-      const factorScores = record.factorScores || {};
-      const factorEntries = scale?.factors
-        ? Object.entries(scale.factors).filter(([, f]: [string, { index?: number[]; desc?: string }]) =>
-            Array.isArray(f.index) && f.index.length > 0
-          )
-        : [];
-      const hasFactors = factorEntries.length >= 2;
-
-      const factorRowsHtml = hasFactors
-        ? factorEntries.slice(0, 8).map(([name, f]) => {
-            const score = factorScores[name] ?? 0;
-            let sevLevel = '';
-            let sevColor = '#28a745';
-            const itemCount = (f as { index?: number[] })?.index?.length ?? 1;
-            const opt = typeof scale?.optionType === 'number' ? scale.optionType : 4;
-            const perItemMax = Math.max(opt - 1, 1);
-            const maxScore_ = itemCount * perItemMax;
-            const ratio = maxScore_ > 0 ? score / maxScore_ : 0;
-            if (ratio >= 0.67) { sevLevel = '重度'; sevColor = '#dc3545'; }
-            else if (ratio >= 0.34) { sevLevel = '中度'; sevColor = '#fd7e14'; }
-            else if (ratio >= 0.17) { sevLevel = '轻度'; sevColor = '#ffc107'; }
-            else { sevLevel = '无/轻微'; }
-            const scoreDisplay = Number.isInteger(score) ? score : score.toFixed(2);
-            const desc = (f as { desc?: string })?.desc?.slice(0, 30) || '-';
-            return `
-              <tr>
-                <td class="rpt-td">${escapeHtml(name)}</td>
-                <td class="rpt-td rpt-num">${scoreDisplay}</td>
-                <td class="rpt-td rpt-num" style="color:${sevColor};font-weight:600;">${escapeHtml(sevLevel)}</td>
-                <td class="rpt-td rpt-desc">${escapeHtml(desc)}</td>
-              </tr>`;
-          }).join('')
-        : '';
-
-      return `
-        <div class="rpt-card">
-          <div class="rpt-card-header">
-            <span class="rpt-card-index">${index + 1}</span>
-            <span class="rpt-card-name">${escapeHtml(scaleName)}</span>
-            <span class="rpt-card-level" style="background-color:${levelColor};">${escapeHtml(record.resultLevel)}</span>
-          </div>
-          <div class="rpt-card-body">
-            <table class="rpt-table" style="margin-bottom:8px;">
-              <thead>
-                <tr>
-                  <th class="rpt-th">总分</th>
-                  <th class="rpt-th">得分范围</th>
-                  <th class="rpt-th">临床判断</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td class="rpt-td rpt-num" style="font-size:20px;font-weight:700;color:${levelColor};">${totalScore}</td>
-                  <td class="rpt-td rpt-num" style="color:#555;">0 - ${maxScore}</td>
-                  <td class="rpt-td rpt-num" style="font-weight:600;color:${levelColor};">${escapeHtml(record.resultLevel)}</td>
-                </tr>
-              </tbody>
-            </table>
-            ${hasFactors ? `
-              <div class="rpt-factor-title">各维度得分</div>
-              <table class="rpt-table" style="margin-bottom:6px;">
-                <thead>
-                  <tr>
-                    <th class="rpt-th" style="width:28%;">维度/因子</th>
-                    <th class="rpt-th" style="width:20%;">得分</th>
-                    <th class="rpt-th" style="width:18%;">程度</th>
-                    <th class="rpt-th">简要说明</th>
-                  </tr>
-                </thead>
-                <tbody>${factorRowsHtml}</tbody>
-              </table>` : ''}
-            ${record.resultDiagnosis ? `
-              <div class="rpt-diagnosis-line"><span class="rpt-label">结论：</span>${escapeHtml(record.resultDiagnosis)}</div>` : ''}
-            <div class="rpt-finish-time">完成时间：${escapeHtml(formatDateTime(record.createdAt))}</div>
-          </div>
-        </div>`;
-    }).join('');
-
-    const mostSevereLevelColor = mostSevere ? getLevelColor(mostSevere.resultLevel) : '#3182ce';
-    const suggestion = mostSevere?.resultSuggestion || records[0]?.resultSuggestion || '本次测评结果整体良好，建议保持规律作息，维持良好的心态，定期关注自身心理状态。';
-
-    return `
-<!DOCTYPE html>
-<html><head><meta charset="utf-8">
-<title>心理测评综合报告</title>
-<style>
-  @page { size: A4 portrait; margin: 20mm; }
-  * { box-sizing: border-box; }
-  body {
-    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", "SimSun", serif;
-    font-size: 14px; line-height: 1.7; color: #1a202c; margin: 0; padding: 0;
-    -webkit-print-color-adjust: exact; print-color-adjust: exact;
-  }
-  .rpt-page { width: 100%; min-height: 1123px; padding: 0; background: #fff; }
-  .rpt-header {
-    display: flex; align-items: flex-end; justify-content: space-between;
-    padding-bottom: 12px; margin-bottom: 24px; border-bottom: 2px solid #2b6cb0;
-  }
-  .rpt-header-title { font-size: 22px; font-weight: 700; color: #2b6cb0; letter-spacing: 1px; }
-  .rpt-header-meta { text-align: right; font-size: 13px; color: #4a5568; line-height: 1.8; }
-  .rpt-title {
-    text-align: center; font-size: 24px; font-weight: 700; color: #1a202c;
-    margin: 10px 0 24px 0; letter-spacing: 4px;
-  }
-  .rpt-section { margin-bottom: 18px; }
-  .rpt-section-title {
-    font-size: 15px; font-weight: 700; color: #2b6cb0;
-    margin-bottom: 8px; padding-left: 8px; border-left: 4px solid #2b6cb0;
-  }
-  .rpt-info-grid {
-    display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0;
-    border: 1px solid #cbd5e0; border-bottom: none; font-size: 13px;
-  }
-  .rpt-info-item { display: flex; border-bottom: 1px solid #cbd5e0; }
-  .rpt-info-label {
-    width: 80px; padding: 6px 10px; background: #f7fafc;
-    font-weight: 600; color: #4a5568; text-align: center;
-    border-right: 1px solid #cbd5e0;
-  }
-  .rpt-info-value {
-    flex: 1; padding: 6px 10px; text-align: center; color: #1a202c;
-    border-right: 1px solid #cbd5e0;
-  }
-  .rpt-info-item:nth-child(3n) .rpt-info-label,
-  .rpt-info-item:nth-child(3n) .rpt-info-value { border-right: none; }
-  .rpt-card {
-    border: 1px solid #a0aec0; margin-bottom: 14px; border-radius: 4px; overflow: hidden;
-  }
-  .rpt-card-header {
-    display: flex; align-items: center; gap: 10px;
-    padding: 8px 12px; background: #eef3f9;
-    border-bottom: 1px solid #a0aec0;
-    font-size: 14px; font-weight: 700;
-  }
-  .rpt-card-index {
-    display: inline-flex; align-items: center; justify-content: center;
-    width: 24px; height: 24px; border-radius: 50%;
-    background: #3182ce; color: #fff; font-size: 12px;
-    flex-shrink: 0;
-  }
-  .rpt-card-name { flex: 1; min-width: 0; line-height: 1.4; }
-  .rpt-card-level {
-    flex-shrink: 0; padding: 3px 12px; border-radius: 14px;
-    color: #fff; font-size: 12px; font-weight: 600;
-    line-height: 1.6; text-align: center;
-  }
-  .rpt-card-body { padding: 10px 12px; font-size: 13px; }
-  .rpt-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 13px; }
-  .rpt-th {
-    border: 1px solid #a0aec0; padding: 5px 8px; background: #edf2f7;
-    font-weight: 600; text-align: center; color: #2d3748; vertical-align: middle;
-  }
-  .rpt-td {
-    border: 1px solid #a0aec0; padding: 5px 8px; text-align: center; vertical-align: middle; color: #1a202c;
-  }
-  .rpt-num { font-weight: 500; }
-  .rpt-desc { text-align: left; font-size: 12px; color: #555; }
-  .rpt-factor-title { font-size: 13px; font-weight: 600; margin: 8px 0 4px; color: #2d3748; }
-  .rpt-diagnosis-line { font-size: 13px; color: #333; margin: 6px 0; line-height: 1.7; }
-  .rpt-label { font-weight: 600; display: inline-block; min-width: 52px; }
-  .rpt-finish-time { font-size: 12px; color: #888; margin: 4px 0 2px; text-align: right; }
-  .rpt-suggestion {
-    padding: 12px 16px; background: #f0fff4; border: 1px solid #c6f6d5;
-    border-radius: 4px; font-size: 13px; line-height: 1.8; color: #22543d;
-    text-indent: 2em;
-  }
-  .rpt-suggestion-note { color: #c53030; font-weight: 600; display: block; margin-top: 6px; text-indent: 0; }
-  .rpt-sign-block { margin-top: 40px; text-align: right; font-size: 14px; line-height: 2.4; }
-  .rpt-sign-line {
-    display: inline-flex; align-items: flex-end; gap: 6px;
-    border-bottom: 1px solid #4a5568; padding-bottom: 2px;
-    min-width: 280px; height: 48px;
-  }
-  .rpt-sign-label { font-size: 14px; margin-bottom: 2px; color: #2d3748; }
-  .rpt-sign-img { height: 40px; width: auto; object-fit: contain; background: transparent; }
-  .rpt-date { margin-top: 8px; color: #4a5568; }
-  .rpt-footer {
-    margin-top: 20px; padding-top: 12px; border-top: 1px dashed #cbd5e0;
-    font-size: 12px; color: #a0aec0; text-align: center; line-height: 1.6;
-  }
-</style></head><body>
-  <div class="rpt-page">
-    <div class="rpt-header">
-      <div class="rpt-header-title">心理测评报告</div>
-      <div class="rpt-header-meta">
-        <div>${escapeHtml(task?.name || '综合测评')}</div>
-        <div>测评日期：${escapeHtml(testDate)}</div>
-      </div>
-    </div>
-    <h1 class="rpt-title">任务完成报告</h1>
-
-    <div class="rpt-section">
-      <div class="rpt-section-title">基本信息</div>
-      <div class="rpt-info-grid">
-        <div class="rpt-info-item">
-          <div class="rpt-info-label">姓名</div>
-          <div class="rpt-info-value">${escapeHtml(userName || '-')}</div>
-        </div>
-        <div class="rpt-info-item">
-          <div class="rpt-info-label">性别</div>
-          <div class="rpt-info-value">${escapeHtml(gender || '-')}</div>
-        </div>
-        <div class="rpt-info-item">
-          <div class="rpt-info-label">年龄</div>
-          <div class="rpt-info-value">${escapeHtml(formatAge(age))}</div>
-        </div>
-        <div class="rpt-info-item">
-          <div class="rpt-info-label">任务名称</div>
-          <div class="rpt-info-value">${escapeHtml(task?.name || '-')}</div>
-        </div>
-        <div class="rpt-info-item">
-          <div class="rpt-info-label">量表数量</div>
-          <div class="rpt-info-value">${records.length} 项</div>
-        </div>
-        <div class="rpt-info-item">
-          <div class="rpt-info-label">完成率</div>
-          <div class="rpt-info-value">${escapeHtml(completionRate)}</div>
-        </div>
-      </div>
-    </div>
-
-    <div class="rpt-section">
-      <div class="rpt-section-title">测评结果</div>
-      ${scaleCardsHtml}
-    </div>
-
-    <div class="rpt-section">
-      <div class="rpt-section-title">综合建议</div>
-      <div class="rpt-suggestion">
-        ${escapeHtml(suggestion)}
-        <span class="rpt-suggestion-note">注：本测评结果仅供心理评估参考，不能替代专业精神科诊断。如有需要请及时前往正规医院心理科/精神科就诊，或寻求专业心理咨询师的帮助。</span>
-      </div>
-    </div>
-
-    <div class="rpt-sign-block">
-      <div class="rpt-sign-line">
-        <span class="rpt-sign-label">主试人：</span>
-        <span style="flex:1;"></span>
-        <img src="${sigUrl}" class="rpt-sign-img" alt="签名" />
-      </div>
-      <div class="rpt-date">报告日期：${escapeHtml(testDate || '-')}</div>
-    </div>
-
-    <div class="rpt-footer">
-      说明：本报告由心理测评系统自动生成，所有测评结果均基于受测者的自我报告。<br/>
-      测评结果仅供临床参考，不作为诊断依据。心理诊断应由专业精神科医生结合面谈和临床观察综合判断。
-    </div>
-  </div>
-</body></html>`;
-  };
+  const summaryConclusion = buildSummaryConclusion(records);
 
   const handlePrint = useCallback(() => {
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) return;
-    printWindow.document.write(buildPrintHtml());
-    printWindow.document.close();
-    printWindow.onload = () => {
-      setTimeout(() => { printWindow.print(); }, 200);
-    };
+    window.print();
+  }, []);
+
+  const handleExportImage = useCallback(async () => {
+    if (!reportRef.current) return;
+    setExportingImage(true);
+    try {
+      await exportA4PagedImages(reportRef.current, {
+        fileName: `心理测评综合报告_${userName || '未命名'}.png`,
+      });
+      toast.success('导出图片成功');
+    } catch (err: unknown) {
+      logger.error('导出图片失败', err);
+      toast.error('导出图片失败，请稍后重试');
+    } finally {
+      setExportingImage(false);
+    }
+  }, [userName]);
+
+  const handleExportWord = useCallback(async () => {
+    if (!reportRef.current) return;
+    setExportingWord(true);
+    try {
+      await exportNodeToDocx(reportRef.current, {
+        fileName: `心理测评综合报告_${userName || '未命名'}.docx`,
+        orientation: 'portrait',
+        margins: { top: 1134, right: 1134, bottom: 1134, left: 1134 },
+      });
+      toast.success('导出 Word 成功');
+    } catch (err: unknown) {
+      logger.error('导出 Word 失败', err);
+      toast.error('导出 Word 失败，请稍后重试');
+    } finally {
+      setExportingWord(false);
+    }
+  }, [userName]);
+
+  const handleSignSelect = useCallback((doc: Doctor) => {
+    setSignDoctorName(doc.name);
+  }, []);
+
+  const handleSignRevoke = useCallback(() => {
+    setSignDoctorName('');
   }, []);
 
   if (loading) {
@@ -460,10 +241,8 @@ const AdminTaskReportPage: React.FC = () => {
     );
   }
 
-  const reportNo = `BG${taskId ? taskId.slice(0, 8).toUpperCase() : '00000000'}`;
-
   return (
-    <div className="min-h-screen py-6 px-4 print:py-0 print:bg-white" style={{ backgroundColor: '#e8e8e8' }}>
+    <div className="combined-report-page min-h-screen py-6 px-4" style={{ backgroundColor: '#e8e8e8' }}>
       {/* 操作栏 */}
       <div className="mx-auto mb-4 flex justify-between gap-2 print:hidden" style={{ maxWidth: '800px' }}>
         <Button variant="outline" size="sm" onClick={() => navigate('/admin/tasks')}>
@@ -471,21 +250,25 @@ const AdminTaskReportPage: React.FC = () => {
           返回任务管理
         </Button>
         <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={() => setViewMode(true)}>
-            <Eye className="h-4 w-4 mr-1" />
-            查看
-          </Button>
           <Button variant="outline" size="sm" onClick={handlePrint}>
             <Printer className="h-4 w-4 mr-1" />
             打印
           </Button>
+          <Button variant="outline" size="sm" onClick={handleExportImage} disabled={exportingImage}>
+            <ImageIcon className="h-4 w-4 mr-1" />
+            {exportingImage ? '导出中...' : '导出图片'}
+          </Button>
+          <Button variant="outline" size="sm" onClick={handleExportWord} disabled={exportingWord}>
+            <FileText className="h-4 w-4 mr-1" />
+            {exportingWord ? '导出中...' : '导出Word'}
+          </Button>
         </div>
       </div>
 
-      {/* 报告单主体 — A4 风格 */}
+      {/* 报告单主体 — A4 风格，显示/打印/导出图片/导出 Word 共用此 DOM */}
       <div
         ref={reportRef}
-        className="mx-auto bg-white shadow-lg print:shadow-none print:m-0 print:w-full"
+        className="combined-report mx-auto bg-white shadow-lg"
         style={{
           width: '100%',
           maxWidth: '800px',
@@ -493,600 +276,500 @@ const AdminTaskReportPage: React.FC = () => {
           padding: '48px 56px',
           fontFamily: '"SimSun", "宋体", serif',
           color: '#1a1a1a',
+          boxSizing: 'border-box',
         }}
       >
-        {/* 顶部标题区 */}
-        <div
-          className="text-center mb-8"
+        {/* 顶部标题 */}
+        <h1
           style={{
-            borderBottom: '2px solid #1a1a1a',
-            paddingBottom: '16px',
+            fontSize: '26px',
+            fontWeight: 700,
             textAlign: 'center',
+            letterSpacing: '4px',
+            marginBottom: '24px',
+            marginTop: 0,
+            color: '#1a1a1a',
           }}
         >
-          <h1 style={{
-            fontSize: '28px',
-            fontWeight: 700,
-            letterSpacing: '4px',
-            marginBottom: '4px',
-            textAlign: 'center',
-          }}>
-            心理测评结果报告单
-          </h1>
-          <p style={{
+          心理测评综合报告
+        </h1>
+
+        {/* 患者信息行 */}
+        <table
+          style={{
+            width: '100%',
+            borderCollapse: 'collapse',
             fontSize: '14px',
-            color: '#555',
-            letterSpacing: '2px',
-            textAlign: 'center',
-          }}>
-            PSYCHOLOGICAL ASSESSMENT REPORT
-          </p>
-          <div className="flex justify-between mt-3" style={{ fontSize: '13px', color: '#333' }}>
-            <span>报告编号：{reportNo}</span>
-            <span>第 1 页 / 共 1 页</span>
-          </div>
-        </div>
+            tableLayout: 'fixed',
+            marginBottom: '24px',
+          }}
+        >
+          <tbody>
+            <tr>
+              <td
+                style={{
+                  border: '1px solid #999',
+                  padding: '8px 12px',
+                  width: '12%',
+                  backgroundColor: '#f5f5f5',
+                  fontWeight: 600,
+                  textAlign: 'center',
+                  verticalAlign: 'middle',
+                }}
+              >
+                姓名
+              </td>
+              <td
+                style={{
+                  border: '1px solid #999',
+                  padding: '8px 12px',
+                  width: '20%',
+                  textAlign: 'center',
+                  verticalAlign: 'middle',
+                }}
+              >
+                {userName || '-'}
+              </td>
+              <td
+                style={{
+                  border: '1px solid #999',
+                  padding: '8px 12px',
+                  width: '10%',
+                  backgroundColor: '#f5f5f5',
+                  fontWeight: 600,
+                  textAlign: 'center',
+                  verticalAlign: 'middle',
+                }}
+              >
+                性别
+              </td>
+              <td
+                style={{
+                  border: '1px solid #999',
+                  padding: '8px 12px',
+                  width: '10%',
+                  textAlign: 'center',
+                  verticalAlign: 'middle',
+                }}
+              >
+                {gender || '-'}
+              </td>
+              <td
+                style={{
+                  border: '1px solid #999',
+                  padding: '8px 12px',
+                  width: '10%',
+                  backgroundColor: '#f5f5f5',
+                  fontWeight: 600,
+                  textAlign: 'center',
+                  verticalAlign: 'middle',
+                }}
+              >
+                年龄
+              </td>
+              <td
+                style={{
+                  border: '1px solid #999',
+                  padding: '8px 12px',
+                  width: '10%',
+                  textAlign: 'center',
+                  verticalAlign: 'middle',
+                }}
+              >
+                {formatAge(age)}
+              </td>
+              <td
+                style={{
+                  border: '1px solid #999',
+                  padding: '8px 12px',
+                  width: '12%',
+                  backgroundColor: '#f5f5f5',
+                  fontWeight: 600,
+                  textAlign: 'center',
+                  verticalAlign: 'middle',
+                }}
+              >
+                就诊号
+              </td>
+              <td
+                style={{
+                  border: '1px solid #999',
+                  padding: '8px 12px',
+                  width: '16%',
+                  textAlign: 'center',
+                  verticalAlign: 'middle',
+                }}
+              >
+                {patientNo}
+              </td>
+            </tr>
+            <tr>
+              <td
+                style={{
+                  border: '1px solid #999',
+                  padding: '8px 12px',
+                  backgroundColor: '#f5f5f5',
+                  fontWeight: 600,
+                  textAlign: 'center',
+                  verticalAlign: 'middle',
+                }}
+              >
+                报告日期
+              </td>
+              <td
+                style={{
+                  border: '1px solid #999',
+                  padding: '8px 12px',
+                  textAlign: 'center',
+                  verticalAlign: 'middle',
+                }}
+                colSpan={3}
+              >
+                {reportDate}
+              </td>
+              <td
+                style={{
+                  border: '1px solid #999',
+                  padding: '8px 12px',
+                  backgroundColor: '#f5f5f5',
+                  fontWeight: 600,
+                  textAlign: 'center',
+                  verticalAlign: 'middle',
+                }}
+              >
+                测评项目
+              </td>
+              <td
+                style={{
+                  border: '1px solid #999',
+                  padding: '8px 12px',
+                  textAlign: 'center',
+                  verticalAlign: 'middle',
+                }}
+                colSpan={3}
+              >
+                {task?.name || '心理测评综合'}（共 {records.length} 项）
+              </td>
+            </tr>
+          </tbody>
+        </table>
 
-        {/* 个人信息区块 */}
-        <div className="mb-6">
-          <h2 style={{
-            fontSize: '16px',
-            fontWeight: 700,
-            marginBottom: '8px',
-            paddingLeft: '8px',
-            borderLeft: '4px solid #3182ce',
-          }}>
-            【个人信息】
+        {/* 汇总表 */}
+        <div style={{ marginBottom: '24px' }}>
+          <h2
+            style={{
+              fontSize: '16px',
+              fontWeight: 700,
+              marginBottom: '8px',
+              paddingLeft: '8px',
+              borderLeft: '4px solid #3182ce',
+            }}
+          >
+            测评结果汇总
           </h2>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '14px', tableLayout: 'fixed' }}>
-             <tbody>
-               <tr>
-                 <td style={{ border: '1px solid #999', padding: '8px 12px', width: '14%', backgroundColor: '#f5f5f5', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>姓名</td>
-                 <td style={{ border: '1px solid #999', padding: '8px 12px', width: '19%', textAlign: 'center', verticalAlign: 'middle' }}>{userName || '-'}</td>
-                 <td style={{ border: '1px solid #999', padding: '8px 12px', width: '14%', backgroundColor: '#f5f5f5', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>性别</td>
-                 <td style={{ border: '1px solid #999', padding: '8px 12px', width: '19%', textAlign: 'center', verticalAlign: 'middle' }}>{gender || '-'}</td>
-                 <td style={{ border: '1px solid #999', padding: '8px 12px', width: '14%', backgroundColor: '#f5f5f5', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>年龄</td>
-                 <td style={{ border: '1px solid #999', padding: '8px 12px', width: '20%', textAlign: 'center', verticalAlign: 'middle' }}>{formatAge(age)}</td>
-               </tr>
-               <tr>
-                 <td style={{ border: '1px solid #999', padding: '8px 12px', backgroundColor: '#f5f5f5', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>测查项目</td>
-                 <td style={{ border: '1px solid #999', padding: '8px 12px', textAlign: 'center', verticalAlign: 'middle' }} colSpan={3}>
-                   {task?.name || '心理测评综合'}（共 {records.length} 项）
-                 </td>
-                 <td style={{ border: '1px solid #999', padding: '8px 12px', backgroundColor: '#f5f5f5', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>测评日期</td>
-                 <td style={{ border: '1px solid #999', padding: '8px 12px', textAlign: 'center', verticalAlign: 'middle' }}>{testDate || '-'}</td>
-               </tr>
-               <tr>
-                 <td style={{ border: '1px solid #999', padding: '8px 12px', backgroundColor: '#f5f5f5', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>测试地点</td>
-                 <td style={{ border: '1px solid #999', padding: '8px 12px', textAlign: 'center', verticalAlign: 'middle' }} colSpan={2}>在线自评</td>
-                 <td style={{ border: '1px solid #999', padding: '8px 12px', backgroundColor: '#f5f5f5', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>报告日期</td>
-                 <td style={{ border: '1px solid #999', padding: '8px 12px', textAlign: 'center', verticalAlign: 'middle' }} colSpan={2}>{testDate || '-'}</td>
-               </tr>
-             </tbody>
-           </table>
-        </div>
-
-        {/* 测评结果区块 */}
-        <div className="mb-6">
-          <h2 style={{
-            fontSize: '16px',
-            fontWeight: 700,
-            marginBottom: '8px',
-            paddingLeft: '8px',
-            borderLeft: '4px solid #3182ce',
-          }}>
-            【测评结果】
-          </h2>
-
-          {records.length === 0 ? (
-            <p className="text-gray-500 text-center py-8">暂无测评记录</p>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          <table
+            style={{
+              width: '100%',
+              borderCollapse: 'collapse',
+              fontSize: '13px',
+              tableLayout: 'fixed',
+            }}
+          >
+            <thead>
+              <tr style={{ backgroundColor: '#f0f0f0' }}>
+                <th
+                  style={{
+                    border: '1px solid #999',
+                    padding: '6px 4px',
+                    width: '6%',
+                    fontWeight: 600,
+                    textAlign: 'center',
+                    verticalAlign: 'middle',
+                  }}
+                >
+                  序号
+                </th>
+                <th
+                  style={{
+                    border: '1px solid #999',
+                    padding: '6px 6px',
+                    width: '20%',
+                    fontWeight: 600,
+                    textAlign: 'center',
+                    verticalAlign: 'middle',
+                  }}
+                >
+                  量表名称
+                </th>
+                <th
+                  style={{
+                    border: '1px solid #999',
+                    padding: '6px 4px',
+                    width: '14%',
+                    fontWeight: 600,
+                    textAlign: 'center',
+                    verticalAlign: 'middle',
+                  }}
+                >
+                  总分/标准分
+                </th>
+                <th
+                  style={{
+                    border: '1px solid #999',
+                    padding: '6px 4px',
+                    width: '14%',
+                    fontWeight: 600,
+                    textAlign: 'center',
+                    verticalAlign: 'middle',
+                  }}
+                >
+                  严重程度
+                </th>
+                <th
+                  style={{
+                    border: '1px solid #999',
+                    padding: '6px 6px',
+                    width: '30%',
+                    fontWeight: 600,
+                    textAlign: 'center',
+                    verticalAlign: 'middle',
+                  }}
+                >
+                  结果解读摘要
+                </th>
+                <th
+                  style={{
+                    border: '1px solid #999',
+                    padding: '6px 4px',
+                    width: '16%',
+                    fontWeight: 600,
+                    textAlign: 'center',
+                    verticalAlign: 'middle',
+                  }}
+                >
+                  测评时间
+                </th>
+              </tr>
+            </thead>
+            <tbody>
               {records.map((record, index) => {
                 const scale = scales[record.scaleKey] as ScaleConfig | undefined;
-                const levelColor = getLevelColor(record.resultLevel);
                 const scaleName = scale?.name || record.scaleName;
                 const totalScore = record.totalScore ?? 0;
-                const scl90Special = scale?.specialReport === 'scl90';
-                const epqSpecial = scale?.specialReport === 'epq';
-
-                // EPQ 四维度 + 气质类型 + E-N图
-                let epqData: { raw: Record<string, number>; t: Record<string, number>; temperament: string } | null = null;
-                if (epqSpecial && scale?.scoring && record.answers && record.answers.length > 0) {
-                  const answers = record.answers;
-                  const scoring = scale.scoring;
-                  const keys = ['P', 'E', 'N', 'L'] as const;
-                  const raw: Record<string, number> = {};
-                  for (const k of keys) {
-                    const sf = (scoring as Record<string, { positive: number[]; reverse: number[] }>)[k];
-                    if (!sf) continue;
-                    let s = 0;
-                    for (const idx of sf.positive) {
-                      if (answers[idx] === 1) s += 1;
-                    }
-                    for (const idx of sf.reverse) {
-                      if (answers[idx] === 0) s += 1;
-                    }
-                    raw[k] = s;
-                  }
-                  const t: Record<string, number> = {};
-                  const fs = record.factorScores || {};
-                  for (const k of keys) {
-                    if (typeof fs[k] === 'number') t[k] = fs[k];
-                  }
-                  let temperament = '';
-                  if (typeof t.E === 'number' && typeof t.N === 'number') {
-                    if (t.E > 50 && t.N > 50) temperament = '胆汁质（外向不稳定）';
-                    else if (t.E > 50 && t.N <= 50) temperament = '多血质（外向稳定）';
-                    else if (t.E <= 50 && t.N > 50) temperament = '抑郁质（内向不稳定）';
-                    else temperament = '粘液质（内向稳定）';
-                  }
-                  epqData = { raw, t, temperament };
-                }
-
-                // 计算 SCL-90 汇总
-                let scl90Summary: { totalAvg: number; positiveItems: number; positiveSymptomAvg: number } | null = null;
-                if (scl90Special && record.answers && record.answers.length > 0) {
-                  const total = record.answers.reduce((s: number, v: number) => s + v, 0);
-                  const totalAvg = total / 90;
-                  const positiveItems = record.answers.filter((s: number) => s >= 2).length;
-                  const positiveSum = record.answers
-                    .filter((s: number) => s >= 2)
-                    .reduce((s: number, v: number) => s + v, 0);
-                  const positiveSymptomAvg = positiveItems > 0 ? positiveSum / positiveItems : 0;
-                  scl90Summary = { totalAvg, positiveItems, positiveSymptomAvg };
-                }
-
-                // 因子分
-                const factorScores = record.factorScores || {};
-                const factorEntries = scale?.factors
-                  ? Object.entries(scale.factors).filter(([, f]: [string, { index?: number[]; desc?: string }]) =>
-                      Array.isArray(f.index) && f.index.length > 0
-                    )
-                  : [];
-                const hasFactors = factorEntries.length >= 2;
-
-                // 计算判断标准文字
-                const levels = scale?.scoreRule.levels ?? [];
-                const judgmentStandard = levels.length > 0
-                  ? levels.map((l: { min?: number; max?: number; level: string }) =>
-                      `${l.min ?? 0}-${l.max ?? ''}分：${l.level}`
-                    ).join('；')
-                  : '';
+                const levelColor = getLevelColor(record.resultLevel);
+                const summary = record.resultDiagnosis
+                  || record.resultSuggestion?.slice(0, 60)
+                  || '结果在正常范围内';
+                const testTime = formatDateTime(record.createdAt);
 
                 return (
-                  <div
-                    key={record.id}
-                    style={{
-                      border: '1px solid #888',
-                      pageBreakInside: 'avoid',
-                    }}
-                  >
-                    {/* 量表标题行 */}
-                    <div style={{
-                      padding: '8px 12px',
-                      backgroundColor: '#eef3f9',
-                      borderBottom: '1px solid #888',
-                      fontSize: '15px',
-                      fontWeight: 700,
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '8px',
-                    }}>
-                      <span style={{
-                         display: 'block',
-                         width: '24px',
-                         height: '24px',
-                         lineHeight: '24px',
-                         textAlign: 'center',
-                         borderRadius: '50%',
-                         backgroundColor: '#3182ce',
-                         color: '#fff',
-                         fontSize: '13px',
-                         fontWeight: 700,
-                         flexShrink: 0,
-                       }}>
-                         {index + 1}
-                       </span>
-                      <span>{scaleName}</span>
-                       <span style={{
-                         marginLeft: 'auto',
-                         padding: '2px 10px',
-                         borderRadius: '3px',
-                         fontSize: '13px',
-                         fontWeight: 600,
-                         color: '#fff',
-                         backgroundColor: levelColor,
-                         lineHeight: '20px',
-                         display: 'inline-block',
-                         textAlign: 'center',
-                         flexShrink: 0,
-                       }}>
-                         {record.resultLevel}
-                       </span>
-                    </div>
-
-                    <div style={{ padding: '10px 12px', fontSize: '14px' }}>
-                      {epqSpecial && epqData ? (
-                        <>
-                          {epqData.temperament && (
-                            <div style={{ marginBottom: '8px', fontSize: '15px', fontWeight: 600, color: '#3182ce', textAlign: 'center' }}>
-                              气质类型：{epqData.temperament}
-                            </div>
-                          )}
-                          {typeof epqData.t.E === 'number' && typeof epqData.t.N === 'number' && (
-                            <div style={{ margin: '8px 0' }}>
-                              <div style={{ fontSize: '13px', fontWeight: 600, textAlign: 'center', marginBottom: '4px' }}>
-                                E-N 人格剖面图
-                              </div>
-                              <div style={{ textAlign: 'center' }}>
-                                <svg
-                                  viewBox="0 0 320 320"
-                                  style={{ width: '100%', maxWidth: '280px', height: 'auto', display: 'block', margin: '0 auto' }}
-                                  preserveAspectRatio="xMidYMid meet"
-                                >
-                                  {(() => {
-                                    const left = 40;
-                                    const top = 20;
-                                    const w = 260;
-                                    const h = 260;
-                                    const eT = Math.max(0, Math.min(100, epqData.t.E));
-                                    const nT = Math.max(0, Math.min(100, epqData.t.N));
-                                    const px = left + (eT / 100) * w;
-                                    const py = top + h - (nT / 100) * h;
-                                    const ticks = [0, 38.5, 50, 61.5, 100];
-                                    return (
-                                      <>
-                                        <rect x={left + w / 2} y={top} width={w / 2} height={h / 2} fill="#fff4e6" />
-                                        <rect x={left} y={top} width={w / 2} height={h / 2} fill="#f0edf4" />
-                                        <rect x={left + w / 2} y={top + h / 2} width={w / 2} height={h / 2} fill="#e8f5e9" />
-                                        <rect x={left} y={top + h / 2} width={w / 2} height={h / 2} fill="#e3f2fd" />
-                                        <rect x={left} y={top} width={w} height={h} fill="none" stroke="#333" strokeWidth="1" />
-                                        {ticks.map((tick) => {
-                                          const x = left + (tick / 100) * w;
-                                          const isMid = tick === 50;
-                                          const isSd = tick === 38.5 || tick === 61.5;
-                                          return (
-                                            <line
-                                              key={`xt-${tick}`}
-                                              x1={x}
-                                              y1={top}
-                                              x2={x}
-                                              y2={top + h}
-                                              stroke={isMid ? '#333' : isSd ? '#999' : '#ccc'}
-                                              strokeWidth={isMid ? 1.2 : 0.8}
-                                              strokeDasharray={isMid ? '4,3' : isSd ? '2,3' : 'none'}
-                                            />
-                                          );
-                                        })}
-                                        {ticks.map((tick) => {
-                                          const y = top + h - (tick / 100) * h;
-                                          const isMid = tick === 50;
-                                          const isSd = tick === 38.5 || tick === 61.5;
-                                          return (
-                                            <line
-                                              key={`yt-${tick}`}
-                                              x1={left}
-                                              y1={y}
-                                              x2={left + w}
-                                              y2={y}
-                                              stroke={isMid ? '#333' : isSd ? '#999' : '#ccc'}
-                                              strokeWidth={isMid ? 1.2 : 0.8}
-                                              strokeDasharray={isMid ? '4,3' : isSd ? '2,3' : 'none'}
-                                            />
-                                          );
-                                        })}
-                                        <text x={left} y={top + h + 14} fontSize="10" textAnchor="middle" fill="#666">0</text>
-                                        <text x={left + w / 2} y={top + h + 14} fontSize="10" textAnchor="middle" fill="#333">E 50</text>
-                                        <text x={left + w} y={top + h + 14} fontSize="10" textAnchor="middle" fill="#666">100</text>
-                                        <text x={left - 6} y={top + 4} fontSize="10" textAnchor="end" fill="#666">100</text>
-                                        <text x={left - 6} y={top + h / 2 + 4} fontSize="10" textAnchor="end" fill="#333">N 50</text>
-                                        <text x={left - 6} y={top + h + 4} fontSize="10" textAnchor="end" fill="#666">0</text>
-                                        <circle cx={px} cy={py} r="6" fill="#dc3545" stroke="#fff" strokeWidth="2" />
-                                        <text x={left + w * 0.75} y={top + 14} fontSize="9" textAnchor="middle" fill="#999">胆汁质</text>
-                                        <text x={left + w * 0.25} y={top + 14} fontSize="9" textAnchor="middle" fill="#999">抑郁质</text>
-                                        <text x={left + w * 0.75} y={top + h - 4} fontSize="9" textAnchor="middle" fill="#999">多血质</text>
-                                        <text x={left + w * 0.25} y={top + h - 4} fontSize="9" textAnchor="middle" fill="#999">粘液质</text>
-                                      </>
-                                    );
-                                  })()}
-                                </svg>
-                              </div>
-                            </div>
-                          )}
-                          <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: '8px', tableLayout: 'fixed' }}>
-                            <thead>
-                              <tr style={{ backgroundColor: '#f0f0f0' }}>
-                                <th style={{ border: '1px solid #aaa', padding: '5px 8px', width: '30%', fontSize: '13px', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>维度</th>
-                                <th style={{ border: '1px solid #aaa', padding: '5px 8px', width: '18%', fontSize: '13px', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>原始分</th>
-                                <th style={{ border: '1px solid #aaa', padding: '5px 8px', width: '22%', fontSize: '13px', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>标准分(T)</th>
-                                <th style={{ border: '1px solid #aaa', padding: '5px 8px', fontSize: '13px', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>水平</th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {[
-                                { key: 'P', name: 'P 精神质' },
-                                { key: 'E', name: 'E 内外向' },
-                                { key: 'N', name: 'N 神经质' },
-                                { key: 'L', name: 'L 掩饰性' },
-                              ].map(({ key, name }) => {
-                                const raw = epqData.raw[key] ?? 0;
-                                const tScore = epqData.t[key];
-                                let level = '-';
-                                let color = '#333';
-                                if (typeof tScore === 'number') {
-                                  if (tScore >= 61.5) { level = key === 'E' ? '偏外向' : key === 'N' ? '情绪不稳定' : key === 'P' ? '偏高' : '掩饰性高'; color = '#dc3545'; }
-                                  else if (tScore <= 38.5) { level = key === 'E' ? '偏内向' : key === 'N' ? '情绪稳定' : key === 'P' ? '偏低' : '掩饰性低'; color = '#28a745'; }
-                                  else { level = '中间型'; color = '#555'; }
-                                }
-                                return (
-                                  <tr key={key}>
-                                    <td style={{ border: '1px solid #aaa', padding: '5px 8px', fontSize: '13px', textAlign: 'center', verticalAlign: 'middle' }}>{name}</td>
-                                    <td style={{ border: '1px solid #aaa', padding: '5px 8px', textAlign: 'center', verticalAlign: 'middle', fontSize: '13px' }}>{raw}</td>
-                                    <td style={{ border: '1px solid #aaa', padding: '5px 8px', textAlign: 'center', verticalAlign: 'middle', fontSize: '13px', fontWeight: 600 }}>
-                                      {typeof tScore === 'number' ? tScore.toFixed(1) : '-'}
-                                    </td>
-                                    <td style={{ border: '1px solid #aaa', padding: '5px 8px', textAlign: 'center', verticalAlign: 'middle', fontSize: '13px', fontWeight: 600, color }}>{level}</td>
-                                  </tr>
-                                );
-                              })}
-                            </tbody>
-                          </table>
-                        </>
-                      ) : scl90Special && scl90Summary ? (
-                        <>
-                          {/* SCL-90 汇总指标 */}
-                          <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: '8px', tableLayout: 'fixed' }}>
-                            <tbody>
-                              <tr>
-                                <th style={{ border: '1px solid #aaa', padding: '5px 8px', backgroundColor: '#f0f0f0', width: '16.66%', fontSize: '13px', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>总分</th>
-                                <td style={{ border: '1px solid #aaa', padding: '5px 8px', width: '16.67%', textAlign: 'center', verticalAlign: 'middle' }}>{totalScore}</td>
-                                <th style={{ border: '1px solid #aaa', padding: '5px 8px', backgroundColor: '#f0f0f0', width: '16.67%', fontSize: '13px', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>总均分</th>
-                                <td style={{ border: '1px solid #aaa', padding: '5px 8px', width: '16.67%', textAlign: 'center', verticalAlign: 'middle' }}>{scl90Summary.totalAvg.toFixed(2)}</td>
-                                <th style={{ border: '1px solid #aaa', padding: '5px 8px', backgroundColor: '#f0f0f0', width: '16.67%', fontSize: '13px', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>阳性项目数</th>
-                                <td style={{ border: '1px solid #aaa', padding: '5px 8px', width: '16.66%', textAlign: 'center', verticalAlign: 'middle' }}>{scl90Summary.positiveItems}</td>
-                              </tr>
-                              <tr>
-                                <th style={{ border: '1px solid #aaa', padding: '5px 8px', backgroundColor: '#f0f0f0', fontSize: '13px', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>阴性项目数</th>
-                                <td style={{ border: '1px solid #aaa', padding: '5px 8px', textAlign: 'center', verticalAlign: 'middle' }}>{90 - scl90Summary.positiveItems}</td>
-                                <th style={{ border: '1px solid #aaa', padding: '5px 8px', backgroundColor: '#f0f0f0', fontSize: '13px', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>阳性症状均分</th>
-                                <td style={{ border: '1px solid #aaa', padding: '5px 8px', textAlign: 'center', verticalAlign: 'middle' }} colSpan={3}>{scl90Summary.positiveSymptomAvg.toFixed(2)}</td>
-                              </tr>
-                            </tbody>
-                          </table>
-
-                          {/* 因子分对照表 */}
-                          {hasFactors && (
-                            <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: '8px', tableLayout: 'fixed' }}>
-                              <thead>
-                                <tr style={{ backgroundColor: '#f0f0f0' }}>
-                                  <th style={{ border: '1px solid #aaa', padding: '5px 8px', width: '22%', fontSize: '13px', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>因子名称</th>
-                                  <th style={{ border: '1px solid #aaa', padding: '5px 8px', width: '20%', fontSize: '13px', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>因子分</th>
-                                  <th style={{ border: '1px solid #aaa', padding: '5px 8px', width: '15%', fontSize: '13px', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>程度</th>
-                                  <th style={{ border: '1px solid #aaa', padding: '5px 8px', fontSize: '13px', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>简要说明</th>
-                                </tr>
-                              </thead>
-                              <tbody>
-                                {factorEntries.slice(0, 9).map(([name, f]) => {
-                                  const avg = factorScores[name] ?? 0;
-                                  const itemCount = (f as { index?: number[] }).index?.length ?? 0;
-                                  const raw = Math.round(avg * itemCount);
-                                  const isHigh = avg >= 2;
-                                  let sevLevel = '阴性';
-                                  let sevColor = '#28a745';
-                                  if (avg >= 4) { sevLevel = '重度'; sevColor = '#dc3545'; }
-                                  else if (avg >= 3) { sevLevel = '中度'; sevColor = '#fd7e14'; }
-                                  else if (avg >= 2) { sevLevel = '轻度'; sevColor = '#ffc107'; }
-                                  return (
-                                    <tr key={name}>
-                                      <td style={{ border: '1px solid #aaa', padding: '5px 8px', fontSize: '13px', textAlign: 'center', verticalAlign: 'middle' }}>{name}</td>
-                                      <td style={{ border: '1px solid #aaa', padding: '5px 8px', textAlign: 'center', verticalAlign: 'middle', fontSize: '13px' }}>
-                                        {raw}
-                                        <span style={{ color: '#888', fontSize: '12px' }}> / {avg.toFixed(2)}</span>
-                                      </td>
-                                      <td style={{
-                                        border: '1px solid #aaa',
-                                        padding: '5px 8px',
-                                        textAlign: 'center',
-                                        verticalAlign: 'middle',
-                                        fontSize: '13px',
-                                        fontWeight: 600,
-                                        color: sevColor,
-                                      }}>
-                                        {isHigh ? sevLevel : '阴性'}
-                                      </td>
-                                      <td style={{ border: '1px solid #aaa', padding: '5px 8px', fontSize: '12px', color: '#555', textAlign: 'left', verticalAlign: 'middle' }}>
-                                        {(f as { desc?: string }).desc?.slice(0, 30) || '-'}
-                                      </td>
-                                    </tr>
-                                  );
-                                })}
-                              </tbody>
-                            </table>
-                          )}
-                        </>
-                      ) : (
-                        <>
-                          {/* 通用量表结果表 */}
-                          <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: '6px', tableLayout: 'fixed' }}>
-                            <thead>
-                              <tr style={{ backgroundColor: '#f0f0f0' }}>
-                                <th style={{ border: '1px solid #aaa', padding: '6px 8px', width: '33.33%', fontSize: '13px', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>总分</th>
-                                <th style={{ border: '1px solid #aaa', padding: '6px 8px', width: '33.33%', fontSize: '13px', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>得分范围</th>
-                                <th style={{ border: '1px solid #aaa', padding: '6px 8px', width: '33.34%', fontSize: '13px', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>临床判断</th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              <tr>
-                                <td style={{ border: '1px solid #aaa', padding: '8px 8px', textAlign: 'center', verticalAlign: 'middle', fontSize: '20px', fontWeight: 700, color: levelColor, lineHeight: 1.2 }}>
-                                  {totalScore}
-                                </td>
-                                <td style={{ border: '1px solid #aaa', padding: '6px 8px', textAlign: 'center', verticalAlign: 'middle', fontSize: '13px', color: '#555' }}>
-                                  0 - {scale?.scoreRule.maxScore ?? (scale?.questions?.length ?? 0) * Math.max((typeof scale?.optionType === 'number' ? scale.optionType : 2) - 1, 1)}
-                                </td>
-                                <td style={{ border: '1px solid #aaa', padding: '6px 8px', textAlign: 'center', verticalAlign: 'middle', fontSize: '14px', fontWeight: 600, color: levelColor }}>
-                                  {record.resultLevel}
-                                </td>
-                              </tr>
-                            </tbody>
-                          </table>
-                        </>
-                      )}
-
-                      {/* 诊断描述 */}
-                      {record.resultDiagnosis && (
-                        <div style={{ fontSize: '13px', color: '#333', margin: '6px 0', lineHeight: 1.7, paddingLeft: '2px' }}>
-                          <span style={{ fontWeight: 600, display: 'inline-block', minWidth: '52px' }}>结论：</span>
-                          {record.resultDiagnosis}
-                        </div>
-                      )}
-
-                      {/* 判断标准 */}
-                      {judgmentStandard && (
-                        <div style={{ fontSize: '12px', color: '#777', margin: '4px 0', lineHeight: 1.6, paddingLeft: '2px' }}>
-                          <span style={{ fontWeight: 600, display: 'inline-block', minWidth: '64px' }}>判断标准：</span>
-                          {judgmentStandard}
-                        </div>
-                      )}
-
-                      {/* 完成时间 */}
-                      <div style={{ fontSize: '12px', color: '#888', margin: '4px 0 2px', textAlign: 'right' }}>
-                        完成时间：{formatDateTime(record.createdAt)}
-                        {record.durationMs ? `   用时：${formatDuration(record.durationMs)}` : ''}
-                      </div>
-                    </div>
-                  </div>
+                  <tr key={record.id} style={{ pageBreakInside: 'avoid' }}>
+                    <td
+                      style={{
+                        border: '1px solid #999',
+                        padding: '6px 4px',
+                        textAlign: 'center',
+                        verticalAlign: 'middle',
+                      }}
+                    >
+                      {index + 1}
+                    </td>
+                    <td
+                      style={{
+                        border: '1px solid #999',
+                        padding: '6px 6px',
+                        textAlign: 'center',
+                        verticalAlign: 'middle',
+                        fontWeight: 600,
+                        fontSize: '13px',
+                        lineHeight: 1.4,
+                      }}
+                    >
+                      {scaleName}
+                    </td>
+                    <td
+                      style={{
+                        border: '1px solid #999',
+                        padding: '6px 4px',
+                        textAlign: 'center',
+                        verticalAlign: 'middle',
+                        fontWeight: 600,
+                        fontSize: '14px',
+                        color: levelColor,
+                      }}
+                    >
+                      {totalScore}
+                    </td>
+                    <td
+                      style={{
+                        border: '1px solid #999',
+                        padding: '6px 4px',
+                        textAlign: 'center',
+                        verticalAlign: 'middle',
+                        fontWeight: 600,
+                        color: levelColor,
+                      }}
+                    >
+                      {record.resultLevel}
+                    </td>
+                    <td
+                      style={{
+                        border: '1px solid #999',
+                        padding: '6px 8px',
+                        textAlign: 'left',
+                        verticalAlign: 'middle',
+                        fontSize: '12px',
+                        lineHeight: 1.6,
+                        color: '#333',
+                      }}
+                    >
+                      {summary}
+                    </td>
+                    <td
+                      style={{
+                        border: '1px solid #999',
+                        padding: '6px 4px',
+                        textAlign: 'center',
+                        verticalAlign: 'middle',
+                        fontSize: '12px',
+                        color: '#555',
+                        lineHeight: 1.4,
+                      }}
+                    >
+                      {testTime}
+                    </td>
+                  </tr>
                 );
               })}
-            </div>
-          )}
+            </tbody>
+          </table>
         </div>
 
-        {/* 综合建议 */}
-        <div className="mb-6">
-          <h2 style={{
-            fontSize: '16px',
-            fontWeight: 700,
-            marginBottom: '8px',
-            paddingLeft: '8px',
-            borderLeft: '4px solid #3182ce',
-          }}>
-            【综合建议】
+        {/* 综合结论 */}
+        <div style={{ marginBottom: '32px' }}>
+          <h2
+            style={{
+              fontSize: '16px',
+              fontWeight: 700,
+              marginBottom: '8px',
+              paddingLeft: '8px',
+              borderLeft: '4px solid #3182ce',
+            }}
+          >
+            综合结论
           </h2>
-          <div style={{
-            border: '1px solid #888',
-            padding: '12px 16px',
-            fontSize: '14px',
-            lineHeight: 1.8,
-            color: '#333',
-            textAlign: 'left',
-            width: '100%',
-            boxSizing: 'border-box',
-          }}>
-            {mostSevere?.resultSuggestion || records[0]?.resultSuggestion || (
-              <>本次测评结果整体良好，建议保持规律作息，维持良好的心态，定期关注自身心理状态。</>
-            )}
+          <div
+            style={{
+              border: '1px solid #999',
+              padding: '12px 16px',
+              fontSize: '14px',
+              lineHeight: 1.8,
+              color: '#333',
+              textIndent: '2em',
+              backgroundColor: '#fafafa',
+            }}
+          >
+            {summaryConclusion}
             <br />
-            <span style={{ color: '#c53030', fontWeight: 600 }}>
-              注：本测评结果仅供心理评估参考，不能替代专业精神科诊断。
-              如有需要请及时前往正规医院心理科/精神科就诊，或寻求专业心理咨询师的帮助。
+            <span style={{ color: '#c53030', fontWeight: 600, textIndent: 0, display: 'block', marginTop: '6px' }}>
+              注：本测评结果仅供心理评估参考，不能替代专业精神科诊断。如有需要请及时前往正规医院心理科/精神科就诊，或寻求专业心理咨询师的帮助。
             </span>
           </div>
         </div>
 
-        {/* 底部签名区 */}
-        <div style={{
-          display: 'flex',
-          justifyContent: 'flex-end',
-          paddingTop: '40px',
-          paddingBottom: '24px',
-          marginTop: '24px',
-          borderTop: '1px solid #999',
-          fontSize: '14px',
-        }}>
-          <div style={{ textAlign: 'right', lineHeight: 2.2 }}>
-            <div style={{
-              display: 'inline-flex',
-              alignItems: 'flex-end',
-              gap: '8px',
-              borderBottom: '1px solid #333',
-              paddingBottom: '4px',
-              minWidth: '320px',
-              height: '56px',
-            }}>
-              <span style={{ fontSize: '14px', lineHeight: 1.2, marginBottom: '4px', whiteSpace: 'nowrap' }}>主试人：</span>
-              <span style={{ flex: 1, minHeight: '40px', height: '40px', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', overflow: 'hidden' }}>
-                <DoctorSignature
-                  doctorName={signDoctorName || '乐可'}
-                  showImage={!!signDoctorName}
-                  editable
-                  buttonMode
-                  label="选择主试人"
-                  onSelect={(doc: Doctor) => {
-                    setSignDoctorName(doc.name);
-                  }}
-                  onRevoke={() => {
-                    setSignDoctorName(null);
-                  }}
-                />
-              </span>
+        {/* 签名区 — 主试人标题与报告日期同一行顶部对齐，无下横线，签名紧贴标题 */}
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'flex-start',
+            paddingTop: '16px',
+            marginTop: 'auto',
+            fontSize: '14px',
+            pageBreakInside: 'avoid',
+          }}
+        >
+          {/* 左：主试人 + 签名（无横线） */}
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
+            <span style={{ fontWeight: 600, color: '#1a1a1a', marginBottom: '4px', lineHeight: 1.2 }}>
+              主试人：
+            </span>
+            <div style={{ display: 'flex', alignItems: 'center', minHeight: '36px' }}>
+              <DoctorSignature
+                doctorName={signDoctorName || ''}
+                showImage={!!signDoctorName}
+                editable
+                buttonMode
+                label="选择主试人"
+                size="md"
+                onSelect={handleSignSelect}
+                onRevoke={handleSignRevoke}
+              />
             </div>
-            <div style={{ marginTop: '12px' }}>报告日期：{testDate || '-'}</div>
+          </div>
+          {/* 右：报告日期 — 与主试人同一基线顶部对齐 */}
+          <div style={{ lineHeight: 1.2, color: '#333', paddingTop: 0 }}>
+            <span style={{ fontWeight: 600 }}>报告日期：</span>
+            {reportDate}
           </div>
         </div>
 
-        {/* 底部备注 */}
-        <div style={{
-          marginTop: '16px',
-          padding: '8px 12px',
-          backgroundColor: '#fafafa',
-          borderLeft: '3px solid #999',
-          fontSize: '12px',
-          color: '#666',
-          lineHeight: 1.7,
-        }}>
-          说明：本报告由心理测评系统自动生成，所有测评结果均基于受测者的自我报告。
-          测评结果仅供临床参考，不作为诊断依据。心理诊断应由专业精神科医生结合面谈和临床观察综合判断。
+        {/* 底部说明 */}
+        <div
+          style={{
+            marginTop: '24px',
+            padding: '8px 12px',
+            backgroundColor: '#fafafa',
+            borderLeft: '3px solid #999',
+            fontSize: '12px',
+            color: '#666',
+            lineHeight: 1.6,
+          }}
+        >
+          说明：本报告由心理测评系统自动生成，所有测评结果均基于受测者的自我报告。测评结果仅供临床参考，不作为诊断依据。心理诊断应由专业精神科医生结合面谈和临床观察综合判断。
         </div>
       </div>
 
-      {/* 查看模式全屏 A4 文档 */}
-      {viewMode && (
-        <div
-          className="fixed inset-0 z-50 flex flex-col items-center"
-          style={{ backgroundColor: 'rgba(26,32,44,0.85)' }}
-        >
-          <div className="w-full flex justify-between items-center px-4 py-3 bg-white/10 backdrop-blur-sm">
-            <span className="text-white text-sm">A4 文档版式预览</span>
-            <button
-              onClick={() => setViewMode(false)}
-              className="inline-flex items-center gap-1 px-3 py-1.5 text-white border border-white/30 rounded hover:bg-white/10 transition-colors text-sm"
-              aria-label="关闭查看"
-            >
-              <X className="w-4 h-4" />
-              关闭
-            </button>
-          </div>
-          <div
-            className="flex-1 w-full overflow-auto flex justify-center py-6"
-            style={{ scrollBehavior: 'smooth' }}
-          >
-            <iframe
-              title="报告预览"
-              srcDoc={buildPrintHtml()}
-              style={{
-                width: '794px',
-                minHeight: '1123px',
-                border: 'none',
-                borderRadius: '4px',
-                boxShadow: '0 4px 24px rgba(0,0,0,0.3)',
-                background: '#fff',
-              }}
-              sandbox="allow-same-origin"
-            />
-          </div>
-        </div>
-      )}
+      {/* 打印样式 — 与显示页 DOM 共用，只加页面级样式 */}
+      <style>{`
+        @media print {
+          @page {
+            size: A4 portrait;
+            margin: 20mm;
+          }
+          body {
+            background: #fff !important;
+            margin: 0;
+            padding: 0;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+          }
+          .combined-report-page {
+            background: #fff !important;
+            padding: 0 !important;
+            margin: 0 !important;
+            min-height: auto !important;
+          }
+          .combined-report-page .print\\:hidden {
+            display: none !important;
+          }
+          .combined-report {
+            box-shadow: none !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            min-height: auto !important;
+            padding: 0 !important;
+            margin: 0 !important;
+          }
+          .combined-report table {
+            page-break-inside: auto;
+          }
+          .combined-report tr {
+            page-break-inside: avoid;
+            page-break-after: auto;
+          }
+        }
+      `}</style>
     </div>
   );
 };
