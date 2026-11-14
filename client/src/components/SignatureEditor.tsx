@@ -99,6 +99,16 @@ export const SignatureEditor: React.FC<SignatureEditorProps> = ({
           title: d.title,
           department: d.department,
         }));
+      if (role === 'anesthesia') {
+        if (!list.some((p) => p.name === '乐漂')) {
+          list.push({
+            id: 'special-yuepiao',
+            name: '乐漂',
+            title: '麻醉科医师',
+            department: '麻醉科',
+          });
+        }
+      }
     } else if (role === 'nurse') {
       list = nurseUsers;
     }
