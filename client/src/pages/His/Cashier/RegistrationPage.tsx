@@ -15,6 +15,8 @@ import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { Label } from '@client/src/components/ui/label';
 import { Badge } from '@client/src/components/ui/badge';
+import { PatientSelect } from '@client/src/components/selectors';
+import type { Patient } from '@client/src/data/patients';
 import {
   Select,
   SelectContent,
@@ -89,6 +91,7 @@ export default function RegistrationPage() {
 
   // 表单状态
   const [formName, setFormName] = useState('');
+  const [formPatientId, setFormPatientId] = useState('');
   const [formGender, setFormGender] = useState<'男' | '女'>('男');
   const [formAge, setFormAge] = useState('');
   const [formDept, setFormDept] = useState('');
@@ -109,6 +112,7 @@ export default function RegistrationPage() {
 
   const resetForm = () => {
     setFormName('');
+    setFormPatientId('');
     setFormGender('男');
     setFormAge('');
     setFormDept('');
@@ -133,7 +137,7 @@ export default function RegistrationPage() {
     const fee = REG_TYPE_FEES[formRegType];
     const now = new Date();
     const newRecord: RegistrationRecord = {
-      id: `reg_${Date.now()}`,
+      id: formPatientId || `reg_${Date.now()}`,
       regNo: `MZ${now.toISOString().slice(0, 10).replace(/-/g, '')}${String(records.length + 1).padStart(3, '0')}`,
       patientName: formName.trim(),
       gender: formGender,
@@ -347,13 +351,28 @@ export default function RegistrationPage() {
             <DialogTitle>新建挂号</DialogTitle>
           </DialogHeader>
           <div className="grid grid-cols-2 gap-4 py-2">
-            <div className="space-y-2">
+            <div className="space-y-2 col-span-2">
               <Label htmlFor="reg-name">患者姓名 *</Label>
-              <Input
-                id="reg-name"
-                value={formName}
-                onChange={(e) => setFormName(e.target.value)}
-                placeholder="请输入姓名"
+              <PatientSelect
+                value={formPatientId}
+                onChange={(p: Patient) => {
+                  setFormPatientId(p.id);
+                  setFormName(p.name);
+                  if (p.gender === '男' || p.gender === '女') {
+                    setFormGender(p.gender);
+                  }
+                  if (p.age) {
+                    setFormAge(String(p.age));
+                  }
+                }}
+                patientType="outpatient"
+                allowCreate
+                onCreate={(name: string) => {
+                  setFormPatientId('');
+                  setFormName(name);
+                }}
+                placeholder="搜索或输入患者姓名"
+                width="100%"
               />
             </div>
             <div className="space-y-2">

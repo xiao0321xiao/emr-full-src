@@ -3,7 +3,6 @@ import { formatAge } from '@shared/utils/age';
 import { getPatientNoLabel } from '@client/src/utils/patient-info';
 import {
   FileCheck,
-  Search,
   User,
   CheckCircle,
   Clock,
@@ -100,6 +99,7 @@ export default function ReportPage() {
   const [reports, setReports] = useState<Report[]>(INITIAL_REPORTS);
   const [selectedId, setSelectedId] = useState('R20240115001');
   const [searchKeyword, setSearchKeyword] = useState('');
+  const [filterPatientId, setFilterPatientId] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [isEditing, setIsEditing] = useState(false);
   const [editedItems, setEditedItems] = useState<ReportItem[]>([]);
@@ -575,12 +575,16 @@ export default function ReportPage() {
             </Button>
           </CardTitle>
           <div className="relative">
-            <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-            <Input
-              placeholder="搜索报告/患者"
-              className="pl-8 text-sm h-8"
-              value={searchKeyword}
-              onChange={(e) => setSearchKeyword(e.target.value)}
+            <PatientSelect
+              value={filterPatientId}
+              onChange={(p: Patient) => {
+                setFilterPatientId(p.id);
+                setSearchKeyword(p.name);
+              }}
+              patientType="all"
+              placeholder="搜索患者姓名筛选报告"
+              width="100%"
+              allowDelete={false}
             />
           </div>
           <div className="flex gap-1">

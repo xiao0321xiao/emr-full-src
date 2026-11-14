@@ -51,6 +51,8 @@ import {
   TableCell,
 } from '@client/src/components/ui/table';
 import type { HisBed, HisDepartment, HisInpatient } from '@shared/api.interface';
+import { PatientSelect } from '@client/src/components/selectors';
+import type { Patient } from '@client/src/data/patients';
 
 const BED_STATUS_LABELS: Record<HisBed['status'], { label: string; className: string; dotColor: string }> = {
   empty: { label: '空床', className: 'bg-green-100 text-green-700', dotColor: 'bg-green-500' },
@@ -583,20 +585,32 @@ export default function BedManagementPage() {
             </div>
             <div className="space-y-1.5">
               <Label className="text-xs">选择在院患者</Label>
-              <Select value={selectedInpatientId} onValueChange={setSelectedInpatientId}>
-                <SelectTrigger>
-                  <SelectValue placeholder="请选择患者" />
-                </SelectTrigger>
-                <SelectContent>
-                  {inpatients
-                    .filter((ip) => !ip.bedId)
-                    .map((ip) => (
-                      <SelectItem key={ip.id} value={ip.id}>
-                        {ip.patientName} · {ip.currentDeptName || ''} · {ip.diagnosis || '暂无诊断'}
-                      </SelectItem>
-                    ))}
-                </SelectContent>
-              </Select>
+              <PatientSelect
+                value={selectedInpatientId}
+                onChange={(p: Patient) => setSelectedInpatientId(p.id)}
+                patientType="inpatient"
+                items={inpatients
+                  .filter((ip) => !ip.bedId)
+                  .map((ip) => ({
+                    id: ip.id,
+                    patientNo: ip.inpatientNo,
+                    inpatientNo: ip.inpatientNo,
+                    name: ip.patientName,
+                    gender: (ip.gender as '男' | '女' | '其他') || '男',
+                    age: ip.age ? Number(ip.age) || 0 : 0,
+                    phone: ip.phone || '',
+                    idCard: ip.idCard || '',
+                    address: ip.address || '',
+                    department: ip.currentDeptName || ip.admittingDeptName || '',
+                    bedNo: ip.bedNo || '',
+                    patientType: '住院',
+                    admissionDate: ip.admissionDate,
+                    diagnosis: ip.diagnosis || '',
+                  }))}
+                placeholder="请选择患者"
+                width="100%"
+                allowDelete={false}
+              />
               {inpatients.filter((ip) => !ip.bedId).length === 0 && (
                 <p className="text-xs text-slate-400">暂无可分配的在院患者</p>
               )}

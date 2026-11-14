@@ -91,6 +91,7 @@ import {
   searchDrugSpecs,
 } from '@client/src/data/drugs';
 import { DrugSelect, PatientSelect, DepartmentSelect, DoctorSelect } from '@client/src/components/selectors';
+import type { Patient as PatientItem } from '@client/src/data/patients';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
 import type { HisDepartment } from '@shared/api.interface';
@@ -327,6 +328,7 @@ interface ScaleTask {
   scaleKey: string;
   scaleName: string;
   patientName: string;
+  patientId?: string;
   createdAt: string;
   qrCodeUrl: string;
   testUrl: string;
@@ -870,6 +872,7 @@ export default function ClinicWorkstationPage() {
   const [scaleModalOpen, setScaleModalOpen] = useState(false);
   const [selectedScaleKeys, setSelectedScaleKeys] = useState<string[]>([]);
   const [scalePatientName, setScalePatientName] = useState('');
+  const [scalePatientId, setScalePatientId] = useState('');
   const [generatedScaleTasks, setGeneratedScaleTasks] = useState<ScaleTask[]>([]);
   const [scaleSearchText, setScaleSearchText] = useState('');
   const [scaleCategoryFilter, setScaleCategoryFilter] = useState<string>('all');
@@ -1303,6 +1306,7 @@ export default function ClinicWorkstationPage() {
         scaleKey: key,
         scaleName: scale.name,
         patientName: scalePatientName.trim(),
+        patientId: scalePatientId || undefined,
         createdAt: new Date().toISOString(),
         qrCodeUrl: fullUrl,
         testUrl: fullUrl,
@@ -6338,10 +6342,15 @@ export default function ClinicWorkstationPage() {
               <>
                 <div className="space-y-1.5">
                   <Label className="text-sm font-medium text-slate-700">受检者姓名</Label>
-                  <Input
-                    value={scalePatientName}
-                    onChange={(e) => setScalePatientName(e.target.value)}
-                    placeholder="请输入受检者姓名"
+                  <PatientSelect
+                    value={scalePatientId}
+                    onChange={(p: PatientItem) => {
+                      setScalePatientId(p.id);
+                      setScalePatientName(p.name);
+                    }}
+                    patientType="outpatient"
+                    placeholder="搜索或输入受检者姓名"
+                    width="100%"
                   />
                 </div>
                   <div className="space-y-2">
