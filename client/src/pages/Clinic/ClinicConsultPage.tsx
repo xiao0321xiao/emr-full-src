@@ -126,7 +126,7 @@ import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import { DeptIcon } from '@client/src/components/ui/dept-icon';
 import { DoctorSelect } from '@client/src/components/selectors';
 import { SearchableDeptSelect } from '@client/src/components/SearchableDeptSelect';
-import { PaperEditable } from '@client/src/components/PaperEditable';
+import DCWriter from '@client/src/components/DCWriter';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
 import HospitalCertificatePrint from '@client/src/components/HospitalCertificatePrint';
 import type { HospitalCertificate } from '@shared/api.interface';
@@ -819,6 +819,13 @@ const ClinicConsultPage = () => {
   .print-section-title { font-weight: bold; color: #1e293b; margin-bottom: 6px; font-size: 15px; border-left: 3px solid #2b6cb0; padding-left: 8px; }
   .print-section-body { padding-left: 11px; font-size: 14px; line-height: 1.8; }
   .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 4px 0; }
+  .print-rich { font-size: 14px; line-height: 1.8; color: #1a202c; margin: 4px 0; word-wrap: break-word; }
+  .print-rich p { margin: 0 0 6px 0; }
+  .print-rich p:last-child { margin-bottom: 0; }
+  .print-rich ul, .print-rich ol { margin: 6px 0; padding-left: 24px; }
+  .print-rich li { margin: 2px 0; }
+  .print-rich-inline { display: inline; }
+  .print-rich-inline p { display: inline; margin: 0; }
   .print-info-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px 16px; font-size: 13px; }
   .print-info-item { display: flex; }
   .print-info-label { color: #64748b; flex-shrink: 0; }
@@ -867,29 +874,29 @@ const ClinicConsultPage = () => {
   <div class="print-section">
     <div class="print-section-title">主&#12288;&#12288;诉</div>
     <div class="print-section-body">
-      <pre class="print-pre">${escapeHtml(record.chiefComplaint || '暂无')}</pre>
+      <div class="print-rich">${record.chiefComplaint || '<span style="color:#94a3b8;">暂无</span>'}</div>
     </div>
   </div>
 
   <div class="print-section">
     <div class="print-section-title">咨询问题 / 现病史</div>
     <div class="print-section-body">
-      <pre class="print-pre">${escapeHtml(record.presentIllness || '暂无')}</pre>
+      <div class="print-rich">${record.presentIllness || '<span style="color:#94a3b8;">暂无</span>'}</div>
     </div>
   </div>
 
   <div class="print-section">
     <div class="print-section-title">既往史</div>
     <div class="print-section-body">
-      <pre class="print-pre">${escapeHtml(record.pastHistory || '暂无')}</pre>
+      <div class="print-rich">${record.pastHistory || '<span style="color:#94a3b8;">暂无</span>'}</div>
     </div>
   </div>
 
   <div class="print-section">
     <div class="print-section-title">个人史 / 家族史</div>
     <div class="print-section-body">
-      <div style="margin-bottom:8px;"><strong>个人史：</strong>${escapeHtml(record.personalHistory || '暂无')}</div>
-      <div><strong>家族史：</strong>${escapeHtml(record.familyHistory || '暂无')}</div>
+      <div style="margin-bottom:8px;"><strong>个人史：</strong><span class="print-rich-inline">${record.personalHistory || '<span style="color:#94a3b8;">暂无</span>'}</span></div>
+      <div><strong>家族史：</strong><span class="print-rich-inline">${record.familyHistory || '<span style="color:#94a3b8;">暂无</span>'}</span></div>
     </div>
   </div>
 
@@ -911,8 +918,8 @@ const ClinicConsultPage = () => {
     <div class="print-section-title">建议方案</div>
     <div class="print-section-body">
       ${planHtml}
-      ${record.nonDrugTreatment ? `<div style="margin-top:8px;"><strong>非药物治疗：</strong>${escapeHtml(record.nonDrugTreatment)}</div>` : ''}
-      ${record.healthEducation ? `<div style="margin-top:6px;"><strong>健康教育：</strong>${escapeHtml(record.healthEducation)}</div>` : ''}
+      ${record.nonDrugTreatment ? `<div style="margin-top:8px;"><strong>非药物治疗：</strong><span class="print-rich-inline">${record.nonDrugTreatment}</span></div>` : ''}
+      ${record.healthEducation ? `<div style="margin-top:6px;"><strong>健康教育：</strong><span class="print-rich-inline">${record.healthEducation}</span></div>` : ''}
     </div>
   </div>
 
@@ -3469,12 +3476,13 @@ const ClinicConsultPage = () => {
                <span className="flex-shrink-0 pt-1" style={labelStyle}>
                  主&#12288;&#12288;诉：
                 </span>
-               <PaperEditable
+               <DCWriter
                  value={record.chiefComplaint}
                  onChange={(v) => updateField('chiefComplaint', v)}
-                 rows={1}
-                 className="flex-1 pt-1"
                  placeholder="请填写主诉，如：情绪低落3个月，加重1周"
+                 minHeight="60px"
+                 className="flex-1 border-0 bg-transparent shadow-none"
+                 toolbarItems={['bold', 'italic', 'underline', 'list', 'history']}
                />
              </div>
             </div>
@@ -3485,15 +3493,17 @@ const ClinicConsultPage = () => {
                现&#12288;病&#12288;史：
              </p>
              <div className="pl-10">
-               <PaperEditable
+               <DCWriter
                  value={record.presentIllness}
                  onChange={(v) => updateField('presentIllness', v)}
-                 rows={3}
                  placeholder={`起病时间：
 诱因：
 主要症状特点：
 加重/缓解因素：
 伴随症状：`}
+                 minHeight="150px"
+                 className="border-0 bg-transparent shadow-none"
+                 toolbarItems={['bold', 'italic', 'underline', 'list', 'history']}
                />
               </div>
            </div>
@@ -3504,12 +3514,13 @@ const ClinicConsultPage = () => {
                <span className="flex-shrink-0 pt-1" style={labelStyle}>
                  既&#12288;往&#12288;史：
                </span>
-               <PaperEditable
+               <DCWriter
                  value={record.pastHistory}
                  onChange={(v) => updateField('pastHistory', v)}
-                 rows={2}
-                 className="flex-1 pt-1"
                  placeholder="既往疾病史、手术外伤史、过敏史、预防接种史..."
+                 minHeight="80px"
+                 className="flex-1 border-0 bg-transparent shadow-none"
+                 toolbarItems={['bold', 'italic', 'underline', 'list', 'history']}
                />
              </div>
            </div>
@@ -3520,12 +3531,13 @@ const ClinicConsultPage = () => {
                <span className="flex-shrink-0 pt-1" style={labelStyle}>
                  个&#12288;人&#12288;史：
                </span>
-               <PaperEditable
+               <DCWriter
                  value={record.personalHistory}
                  onChange={(v) => updateField('personalHistory', v)}
-                 rows={2}
-                 className="flex-1 pt-1"
                  placeholder="生活习惯、烟酒嗜好、月经史（女）、婚姻生育史、学习/工作情况..."
+                 minHeight="80px"
+                 className="flex-1 border-0 bg-transparent shadow-none"
+                 toolbarItems={['bold', 'italic', 'underline', 'list', 'history']}
                />
              </div>
            </div>
@@ -3536,12 +3548,13 @@ const ClinicConsultPage = () => {
                <span className="flex-shrink-0 pt-1" style={labelStyle}>
                  家&#12288;族&#12288;史：
                </span>
-               <PaperEditable
+               <DCWriter
                  value={record.familyHistory}
                  onChange={(v) => updateField('familyHistory', v)}
-                 rows={1}
-                 className="flex-1 pt-1"
                  placeholder="家族中有无精神疾病史、遗传病史、近亲婚配史..."
+                 minHeight="80px"
+                 className="flex-1 border-0 bg-transparent shadow-none"
+                 toolbarItems={['bold', 'italic', 'underline', 'list', 'history']}
                />
              </div>
            </div>
@@ -3561,12 +3574,13 @@ const ClinicConsultPage = () => {
                  <span className="flex-shrink-0 pt-0.5 text-sm" style={labelStyle}>
                    一般情况：
                  </span>
-                 <PaperEditable
+                 <DCWriter
                    value={record.physicalExam.general}
                    onChange={(v) => updatePhysicalExam('general', v)}
-                   rows={1}
-                   className="flex-1 pt-0.5"
                    placeholder="体温、脉搏、呼吸、血压、神志..."
+                   minHeight="60px"
+                   className="flex-1 border-0 bg-transparent shadow-none"
+                   toolbarItems={['bold', 'italic', 'underline', 'list', 'history']}
                  />
                </div>
 
@@ -3659,12 +3673,13 @@ const ClinicConsultPage = () => {
                      <label className="text-xs text-[#4a5568] w-16 flex-shrink-0 pt-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
                        补充说明：
                      </label>
-                     <PaperEditable
+                     <DCWriter
                        value={record.physicalExam.notes}
                        onChange={(v) => updatePhysicalExam('notes', v)}
-                       rows={1}
-                       className="flex-1 pt-0.5"
                        placeholder="其他体格检查发现或补充说明..."
+                       minHeight="60px"
+                       className="flex-1 border-0 bg-transparent shadow-none"
+                       toolbarItems={['bold', 'italic', 'underline', 'list', 'history']}
                      />
                    </div>
                 </div>
@@ -5755,11 +5770,13 @@ const ClinicConsultPage = () => {
                  <label className="block text-xs text-[#4a5568] mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
                    非药物治疗/其他建议
                  </label>
-                 <PaperEditable
+                 <DCWriter
                    value={record.nonDrugTreatment}
                    onChange={(v) => updateField('nonDrugTreatment', v)}
-                   rows={2}
                    placeholder="如心理治疗、休息建议、生活方式调整等..."
+                   minHeight="80px"
+                   className="border-0 bg-transparent shadow-none"
+                   toolbarItems={['bold', 'italic', 'underline', 'list', 'history']}
                  />
                </div>
             </div>
@@ -5776,12 +5793,13 @@ const ClinicConsultPage = () => {
               <span className="flex-shrink-0 pt-1" style={labelStyle}>
                 健康宣教：
               </span>
-               <PaperEditable
+               <DCWriter
                  value={record.healthEducation}
                  onChange={(v) => updateField('healthEducation', v)}
-                 rows={2}
-                 className="flex-1 pt-1"
                  placeholder="用药注意事项、生活建议、复诊时间等..."
+                 minHeight="80px"
+                 className="flex-1 border-0 bg-transparent shadow-none"
+                 toolbarItems={['bold', 'italic', 'underline', 'list', 'history']}
                />
             </div>
           </div>

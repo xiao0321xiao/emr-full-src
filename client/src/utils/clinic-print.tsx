@@ -381,13 +381,15 @@ export function buildPrintHtml(
   }
 
   if (record.nonDrugTreatment) {
+    const isHtml = /^\s*</.test(record.nonDrugTreatment);
     treatmentItems.push(
-      `<div class="whitespace-pre-wrap">${record.nonDrugTreatment}</div>`,
+      `<div class="${isHtml ? '' : 'whitespace-pre-wrap'}">${record.nonDrugTreatment}</div>`,
     );
   }
   if (record.healthEducation) {
+    const isHtml = /^\s*</.test(record.healthEducation);
     treatmentItems.push(
-      `<div class="whitespace-pre-wrap">${record.healthEducation}</div>`,
+      `<div class="${isHtml ? '' : 'whitespace-pre-wrap'}">${record.healthEducation}</div>`,
     );
   }
 
@@ -557,7 +559,13 @@ export function buildPrintHtml(
          </div>`
       : '';
 
-  // 纯文本段落
+  // 判断是否为 HTML 内容（用于富文本向后兼容纯文本）
+  const isHtmlContent = (text: string): boolean => {
+    if (!text) return false;
+    return /^\s*</.test(text);
+  };
+
+  // 段落文本：HTML 内容直接渲染，纯文本保留 whitespace-pre-wrap
   const textSection = (
     label: string,
     text: string,
@@ -565,9 +573,11 @@ export function buildPrintHtml(
   ): string => {
     if (!text) return '';
     const cls = indent ? 'section-body indent-text' : 'section-body';
+    const html = isHtmlContent(text);
+    const wrapperCls = html ? cls : `${cls} whitespace-pre-wrap`;
     return `<div class="section">
       <div class="section-label">${label}</div>
-      <div class="${cls} whitespace-pre-wrap">${text}</div>
+      <div class="${wrapperCls}">${text}</div>
     </div>`;
   };
 
@@ -1078,6 +1088,39 @@ export function buildPrintHtml(
     .whitespace-pre-wrap {
       white-space: pre-wrap;
     }
+    /* 富文本内容样式（DCWriter 输出的 HTML） */
+    .section-body p { margin: 0.4em 0; }
+    .section-body ul,
+    .section-body ol {
+      padding-left: 1.5em;
+      margin: 0.4em 0;
+    }
+    .section-body ul { list-style: disc; }
+    .section-body ol { list-style: decimal; }
+    .section-body blockquote {
+      border-left: 3px solid #ccc;
+      padding-left: 1em;
+      margin: 0.4em 0;
+      color: #666;
+    }
+    .section-body table {
+      border-collapse: collapse;
+      width: 100%;
+      margin: 0.4em 0;
+    }
+    .section-body table td,
+    .section-body table th {
+      border: 1px solid #999;
+      padding: 4px 6px;
+    }
+    .section-body table th {
+      background: #f5f5f5;
+      font-weight: bold;
+    }
+    .section-body img { max-width: 100%; height: auto; }
+    .section-body h1 { font-size: 18pt; font-weight: bold; margin: 0.6em 0; }
+    .section-body h2 { font-size: 15pt; font-weight: bold; margin: 0.6em 0; }
+    .section-body h3 { font-size: 12pt; font-weight: bold; margin: 0.5em 0; }
     .qr-line-break {
       display: block;
       margin-top: 6px;
