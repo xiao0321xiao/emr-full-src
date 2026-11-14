@@ -1,5 +1,5 @@
 .doc-print-header {
-  width: 642.844px;
+  width: 510.16px;
   margin: 0 auto 16px;
   padding-bottom: 12px;
   page-break-after: avoid;
@@ -76,20 +76,37 @@
 }
 
 .doc-print-header .doc-record-title {
-  text-align: center;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
   font-size: 16pt;
   font-weight: bold;
-  letter-spacing: 0.3em;
   color: #000;
   margin-top: 6px;
   font-family: "SimHei", "黑体", "STHeiti", sans-serif;
+  width: 100%;
+  line-height: 1.3;
+}
+
+.doc-print-header .doc-record-title > span {
+  display: inline-block;
+  text-align: center;
+  flex: 0 0 auto;
 }
 
 .doc-print-header .doc-record-title-en {
-  text-align: center;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
   font-size: 10pt;
-  letter-spacing: 0.2em;
   color: #000;
   margin-top: 4px;
   font-family: Georgia, serif;
+  width: 100%;
+  line-height: 1.3;
+}
+
+.doc-print-header .doc-record-title-en > span {
+  display: inline-block;
+  flex: 0 0 auto;
 }

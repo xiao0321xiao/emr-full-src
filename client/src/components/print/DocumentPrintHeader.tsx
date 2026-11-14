@@ -16,7 +16,7 @@ export interface DocumentPrintHeaderProps {
 const DEFAULT_NAME = '奶龙国第一人民医院';
 const DEFAULT_EN = "NAILONGGUO FIRST PEOPLE'S HOSPITAL";
 
-const HEADER_WIDTH_PX = 642.844;
+const HEADER_WIDTH_PX = 510.16;
 const EMBLEM_SIZE_PX = 64;
 const EMBLEM_GAP_PX = 12;
 
@@ -71,8 +71,18 @@ export function DocumentPrintHeader({
           )}
         </div>
       </div>
-      <div className="doc-record-title">{title}</div>
-      {titleEn && <div className="doc-record-title-en">{titleEn}</div>}
+      <div className="doc-record-title">
+            {splitCnChars(title).map((ch: string, i: number) => (
+              <span key={i}>{ch}</span>
+            ))}
+          </div>
+          {titleEn && (
+            <div className="doc-record-title-en">
+              {splitEnWords(titleEn).map((word: string, i: number) => (
+                <span key={i}>{word}</span>
+              ))}
+            </div>
+          )}
     </div>
   );
 }
@@ -101,8 +111,11 @@ export function buildDocumentHeaderHtml(
     .map((word: string) => `<span>${word}</span>`)
     .join('');
 
+  const titleCnHtml = splitCnChars(title)
+    .map((ch: string) => `<span>${ch}</span>`)
+    .join('');
   const titleEnHtml = titleEn
-    ? `<div class="doc-record-title-en">${titleEn}</div>`
+    ? `<div class="doc-record-title-en">${splitEnWords(titleEn).map((w: string) => `<span>${w}</span>`).join('')}</div>`
     : '';
 
   return `
@@ -114,7 +127,7 @@ export function buildDocumentHeaderHtml(
       ${hospitalEnName ? `<div class="doc-hospital-name-en">${enSpansHtml}</div>` : ''}
     </div>
   </div>
-  <div class="doc-record-title">${title}</div>
+  <div class="doc-record-title">${titleCnHtml}</div>
   ${titleEnHtml}
 </div>`;
 }
@@ -130,8 +143,10 @@ export const DOCUMENT_HEADER_CSS = `
 .doc-print-header .doc-hospital-name-cn > span { display: inline-block; text-align: center; flex: 0 0 auto; }
 .doc-print-header .doc-hospital-name-en { display: flex; justify-content: space-between; align-items: center; font-size: 10pt; color: #000; font-family: Georgia, serif; line-height: 1.2; width: 100%; }
 .doc-print-header .doc-hospital-name-en > span { display: inline-block; flex: 0 0 auto; }
-.doc-print-header .doc-record-title { text-align: center; font-size: 16pt; font-weight: bold; letter-spacing: 0.3em; color: #000; margin-top: 6px; font-family: "SimHei", "黑体", "STHeiti", sans-serif; }
-.doc-print-header .doc-record-title-en { text-align: center; font-size: 10pt; letter-spacing: 0.2em; color: #000; margin-top: 4px; font-family: Georgia, serif; }
+.doc-print-header .doc-record-title { display: flex; justify-content: space-between; align-items: center; font-size: 16pt; font-weight: bold; color: #000; margin-top: 6px; font-family: "SimHei", "黑体", "STHeiti", sans-serif; width: 100%; line-height: 1.3; }
+.doc-print-header .doc-record-title > span { display: inline-block; text-align: center; flex: 0 0 auto; }
+.doc-print-header .doc-record-title-en { display: flex; justify-content: space-between; align-items: center; font-size: 10pt; color: #000; margin-top: 4px; font-family: Georgia, serif; width: 100%; line-height: 1.3; }
+.doc-print-header .doc-record-title-en > span { display: inline-block; flex: 0 0 auto; }
 `;
 
 export default DocumentPrintHeader;
