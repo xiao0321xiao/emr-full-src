@@ -191,12 +191,12 @@ export function DepartmentSelect(props: DepartmentSelectProps) {
       emptyText="无匹配科室"
       createText={(kw) => `新建科室：${kw}`}
       renderItem={(item) => (
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between w-full whitespace-nowrap">
           <span className="text-sm font-medium text-slate-700">{item.name}</span>
         </div>
       )}
       renderSelectedLabel={(item) => (
-        <span className="truncate">{item.name}</span>
+        <span className="text-xs whitespace-nowrap">{item.name}</span>
       )}
     />
   );
