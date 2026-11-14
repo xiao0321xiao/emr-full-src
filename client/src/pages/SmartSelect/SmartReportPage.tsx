@@ -255,14 +255,14 @@ const SmartReportPage: React.FC = () => {
 <html><head><meta charset="utf-8">
 <title>智能测评报告</title>
 <style>
-  @page { size: A4 portrait; margin: 15mm 18mm; }
+  @page { size: A4 portrait; margin: 20mm; }
   * { box-sizing: border-box; }
   body {
     font-family: -apple-system, "PingFang SC", "Microsoft YaHei", "SimSun", serif;
     font-size: 14px; line-height: 1.7; color: #1a202c; margin: 0; padding: 0;
     -webkit-print-color-adjust: exact; print-color-adjust: exact;
   }
-  .rpt-page { width: 100%; min-height: 1123px; padding: 30px 40px; background: #fff; }
+  .rpt-page { width: 100%; min-height: 1123px; padding: 0; background: #fff; }
   .rpt-header {
     display: flex; align-items: flex-end; justify-content: space-between;
     padding-bottom: 12px; margin-bottom: 24px; border-bottom: 2px solid #2b6cb0;

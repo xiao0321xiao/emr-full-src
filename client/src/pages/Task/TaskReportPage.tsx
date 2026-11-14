@@ -320,14 +320,14 @@ const TaskReportPage: React.FC = () => {
 <html><head><meta charset="utf-8">
 <title>心理测评综合报告</title>
 <style>
-  @page { size: A4 portrait; margin: 15mm 18mm; }
+  @page { size: A4 portrait; margin: 20mm; }
   * { box-sizing: border-box; }
   body {
     font-family: -apple-system, "PingFang SC", "Microsoft YaHei", "SimSun", serif;
     font-size: 14px; line-height: 1.7; color: #1a202c; margin: 0; padding: 0;
     -webkit-print-color-adjust: exact; print-color-adjust: exact;
   }
-  .rpt-page { width: 100%; min-height: 1123px; padding: 30px 40px; background: #fff; }
+  .rpt-page { width: 100%; min-height: 1123px; padding: 0; background: #fff; }
   .rpt-header {
     display: flex; align-items: flex-end; justify-content: space-between;
     padding-bottom: 12px; margin-bottom: 24px; border-bottom: 2px solid #2b6cb0;
@@ -636,7 +636,7 @@ const TaskReportPage: React.FC = () => {
         @media print {
           @page {
             size: A4 portrait;
-            margin: 20mm 15mm 18mm 15mm;
+            margin: 20mm;
             @top-center {
               content: "心理测评助手 · 综合报告";
               font-size: 10pt;
@@ -654,7 +654,6 @@ const TaskReportPage: React.FC = () => {
           }
           @page :first {
             @top-center { content: ""; }
-            margin-top: 12mm;
           }
           html, body {
             margin: 0 !important;
