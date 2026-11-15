@@ -12,6 +12,7 @@ import { useRoleUsers } from '@client/src/hooks/useRoleUsers';
 import type { Doctor } from '@client/src/data/doctors';
 import { getSignatureByName, hasRealSignature, type SignatureRole } from '@client/src/utils/signature-utils';
 import { Image } from '@client/src/components/ui/image';
+import { Button } from '@client/src/components/ui/button';
 
 export interface SignaturePerson {
   id: string;
@@ -74,6 +75,7 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
   const [searchKeyword, setSearchKeyword] = useState('');
   const [debouncedKeyword, setDebouncedKeyword] = useState('');
   const [visibleCount, setVisibleCount] = useState(50);
+  const [activeRoleFilter, setActiveRoleFilter] = useState<SignatureRole | 'all'>('all');
   const listRef = useRef<HTMLDivElement>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
 
@@ -169,18 +171,31 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
   const showSignature = editable ? isSigned : isSigned;
 
   const filteredList = useMemo(() => {
-    if (!debouncedKeyword.trim()) return personList;
+    let list = personList;
+    if (activeRoleFilter !== 'all') {
+      list = list.filter((p) => p.role === activeRoleFilter);
+    }
+    if (!debouncedKeyword.trim()) return list;
     const kw = debouncedKeyword.toLowerCase();
-    return personList.filter((p) =>
+    return list.filter((p) =>
       p.name.toLowerCase().includes(kw) ||
       p.department.toLowerCase().includes(kw) ||
       p.title.toLowerCase().includes(kw)
     );
-  }, [personList, debouncedKeyword]);
+  }, [personList, debouncedKeyword, activeRoleFilter]);
 
   const visibleList = useMemo(() => {
     return filteredList.slice(0, visibleCount);
   }, [filteredList, visibleCount]);
+
+  const roleTabLabel = (r: SignatureRole | 'all'): string => {
+    if (r === 'all') return '全部';
+    if (r === 'doctor' || r === 'anesthesia') return '医师';
+    if (r === 'nurse') return '护士';
+    if (r === 'technician') return '医技';
+    if (r === 'therapist') return '治疗师';
+    return '全部';
+  };
 
   const hasMore = visibleCount < filteredList.length;
 
@@ -197,6 +212,7 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
       setVisibleCount(50);
       setSearchKeyword('');
       setDebouncedKeyword('');
+      setActiveRoleFilter('all');
     }
   }, [open]);
 
@@ -349,10 +365,10 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
 
   if (!editable && variant === 'text') {
     return (
-      <span className={`text-sm text-slate-700 inline-flex items-center gap-2 ${className}`}>
-        {defaultLabel}：
+      <span className={`text-sm text-slate-700 inline-flex items-center gap-2 ${className}`} style={{ whiteSpace: 'nowrap', flex: '0 0 auto' }}>
+        <span style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>{defaultLabel}：</span>
         <span
-          className="inline-flex items-center justify-center border-b border-slate-400 h-9 pb-0.5 overflow-visible"
+          className="inline-flex items-center justify-center h-9 overflow-visible"
           style={{ width: width || 120, minWidth: 120 }}
         >
           <SignatureGroup />
@@ -370,7 +386,7 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
             aria-label={`更换${defaultLabel}，当前为${displayName}`}
           >
             <span
-              className="inline-flex items-center justify-center border-b border-slate-400 min-h-9 pb-0.5 overflow-visible"
+              className="inline-flex items-center justify-center min-h-9 overflow-visible"
               style={{ width: width || 'auto', minWidth: 120 }}
             >
               <SignatureGroup />
@@ -389,10 +405,10 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
         )
       )
     : (
-      <span className={`text-sm text-slate-700 inline-flex items-center gap-2 cursor-pointer hover:text-blue-600 ${className}`}>
-        {defaultLabel}：
+      <span className={`text-sm text-slate-700 inline-flex items-center gap-2 cursor-pointer hover:text-blue-600 ${className}`} style={{ whiteSpace: 'nowrap', flex: '0 0 auto' }}>
+        <span style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>{defaultLabel}：</span>
         <span
-          className="inline-flex items-center justify-center border-b border-slate-400 h-9 pb-0.5 overflow-visible"
+          className="inline-flex items-center justify-center h-9 overflow-visible"
           style={{ width }}
         >
           <SignatureGroup />
@@ -419,6 +435,31 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
             {multiple && <span className="text-blue-500 ml-1">（可多选）</span>}
           </div>
         </div>
+
+        {/* 角色筛选 tabs（仅 mixedRoles 多角色模式显示） */}
+        {mixedRoles && mixedRoles.length > 1 && (
+          <div className="px-3 pb-2 flex-shrink-0 flex items-center gap-1 flex-wrap">
+            <Button
+              variant={activeRoleFilter === 'all' ? 'default' : 'ghost'}
+              size="sm"
+              className="h-7 px-2 text-xs"
+              onClick={() => setActiveRoleFilter('all')}
+            >
+              全部
+            </Button>
+            {mixedRoles.map((r) => (
+              <Button
+                key={r}
+                variant={activeRoleFilter === r ? 'default' : 'ghost'}
+                size="sm"
+                className="h-7 px-2 text-xs"
+                onClick={() => setActiveRoleFilter(r)}
+              >
+                {roleTabLabel(r)}
+              </Button>
+            ))}
+          </div>
+        )}
 
         {/* 已选医生列表 */}
         {multiple && selectedNames.length > 0 && (

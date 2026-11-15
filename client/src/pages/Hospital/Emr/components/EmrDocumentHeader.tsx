@@ -38,6 +38,7 @@ interface EmrDocumentHeaderProps {
   extraRightInfo?: string;
   admissionDateLabel?: string;
   admissionDateValue?: string;
+  dischargeDateValue?: string;
 }
 
 export function EmrDocumentHeader({
@@ -47,22 +48,26 @@ export function EmrDocumentHeader({
   extraRightInfo = '',
   admissionDateLabel = '入院日期',
   admissionDateValue,
+  dischargeDateValue,
 }: EmrDocumentHeaderProps) {
   const { hospitalName, hospitalEnName } = useHospitalName();
   const hName = hospitalName || DEFAULT_HOSPITAL_NAME;
   const hEn = hospitalEnName || DEFAULT_HOSPITAL_EN;
 
-  const bedNo = patient?.bedNo || '—';
-  const patientNo = patient?.patientNo || '—';
+  const bedNo = patient?.bedNo || '';
+  const patientNo = patient?.patientNo || '';
   const patientNoLabel = getPatientNoLabel(patient?.patientNo || '');
-  const dept = patient?.department || '—';
+  const dept = patient?.department || '';
   const ward = patient?.ward || deriveWardFromDept(patient?.department || '');
-  const wardDisplay = ward || '—';
+  const wardDisplay = ward || '';
   const admitDate = admissionDateValue
     ? formatDateTime(admissionDateValue)
     : formatDateTime(patient?.admissionDate);
+  const dischargeDate = dischargeDateValue
+    ? formatDateTime(dischargeDateValue)
+    : formatDateTime(patient?.dischargeDate);
 
-  const dash = '—';
+  const dash = '';
 
   return (
     <div className="relative mb-4">
@@ -91,7 +96,7 @@ export function EmrDocumentHeader({
           marginTop: '2px',
         }}
       >
-        {/* 第一行：姓名 / 性别 / 年龄 / 科别 / 病区 —— 两端对齐 */}
+        {/* 第一行：姓名 / 性别 / 年龄 / 科别 / 病区 / 床号 */}
         <div
           style={{
             display: 'flex',
@@ -101,26 +106,30 @@ export function EmrDocumentHeader({
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap', flex: 1 }}>
-            姓名：<span style={{ display: 'inline-block', flex: 1, minWidth: '3em', maxWidth: '6em', borderBottom: '1px solid #94a3b8', padding: '0 2px', lineHeight: '1.4', textAlign: 'center' }}>{patient?.name || dash}</span>
+            姓名：<span style={{ display: 'inline-block', flex: 1, minWidth: '3em', maxWidth: '6em', padding: '0 2px', lineHeight: '1.4', textAlign: 'center' }}>{patient?.name || dash}</span>
           </div>
           <span style={{ margin: '0 4px', flexShrink: 0 }}>　</span>
           <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap', flex: 1 }}>
-            性别：<span style={{ display: 'inline-block', flex: 1, minWidth: '3em', maxWidth: '6em', borderBottom: '1px solid #94a3b8', padding: '0 2px', lineHeight: '1.4', textAlign: 'center' }}>{patient?.gender || dash}</span>
+            性别：<span style={{ display: 'inline-block', flex: 1, minWidth: '3em', maxWidth: '6em', padding: '0 2px', lineHeight: '1.4', textAlign: 'center' }}>{patient?.gender || dash}</span>
           </div>
           <span style={{ margin: '0 4px', flexShrink: 0 }}>　</span>
           <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap', flex: 1 }}>
-            年龄：<span style={{ display: 'inline-block', flex: 1, minWidth: '3em', maxWidth: '6em', borderBottom: '1px solid #94a3b8', padding: '0 2px', lineHeight: '1.4', textAlign: 'center' }}>{patient?.age ? formatAge(patient.age) : dash}</span>
+            年龄：<span style={{ display: 'inline-block', flex: 1, minWidth: '3em', maxWidth: '6em', padding: '0 2px', lineHeight: '1.4', textAlign: 'center' }}>{patient?.age ? formatAge(patient.age) : dash}</span>
           </div>
           <span style={{ margin: '0 4px', flexShrink: 0 }}>　</span>
           <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap', flex: 1.5 }}>
-            科别：<span style={{ display: 'inline-block', flex: 1, minWidth: '5em', borderBottom: '1px solid #94a3b8', padding: '0 2px', lineHeight: '1.4', textAlign: 'center', overflow: 'hidden', textOverflow: 'ellipsis' }}>{dept}</span>
+            科别：<span style={{ display: 'inline-block', flex: 1, minWidth: '5em', padding: '0 2px', lineHeight: '1.4', textAlign: 'center', overflow: 'hidden', textOverflow: 'ellipsis' }}>{dept}</span>
           </div>
           <span style={{ margin: '0 4px', flexShrink: 0 }}>　</span>
           <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap', flex: 1.5 }}>
-            病区：<span style={{ display: 'inline-block', flex: 1, minWidth: '5em', borderBottom: '1px solid #94a3b8', padding: '0 2px', lineHeight: '1.4', textAlign: 'center', overflow: 'hidden', textOverflow: 'ellipsis' }}>{wardDisplay}</span>
+            病区：<span style={{ display: 'inline-block', flex: 1, minWidth: '5em', padding: '0 2px', lineHeight: '1.4', textAlign: 'center', overflow: 'hidden', textOverflow: 'ellipsis' }}>{wardDisplay}</span>
+          </div>
+          <span style={{ margin: '0 4px', flexShrink: 0 }}>　</span>
+          <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap', flex: 1 }}>
+            床号：<span style={{ display: 'inline-block', flex: 1, minWidth: '3em', maxWidth: '6em', padding: '0 2px', lineHeight: '1.4', textAlign: 'center' }}>{bedNo}</span>
           </div>
         </div>
-        {/* 第二行：床号 / 住院号 / 入院日期 —— 两端对齐 */}
+        {/* 第二行：住院号 / 入院日期 / 出院日期 */}
         <div
           style={{
             display: 'flex',
@@ -128,22 +137,22 @@ export function EmrDocumentHeader({
             justifyContent: 'space-between',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap', flex: 1 }}>
-            床号：<span style={{ display: 'inline-block', flex: 1, minWidth: '3em', maxWidth: '6em', borderBottom: '1px solid #94a3b8', padding: '0 2px', lineHeight: '1.4', textAlign: 'center' }}>{bedNo}</span>
+          <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap', flex: 2 }}>
+            {patientNoLabel}：<span style={{ display: 'inline-block', flex: 1, minWidth: '8em', padding: '0 2px', lineHeight: '1.4', textAlign: 'center', overflow: 'hidden', textOverflow: 'ellipsis' }}>{patientNo}</span>
           </div>
           <span style={{ margin: '0 4px', flexShrink: 0 }}>　</span>
-          <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap', flex: 2 }}>
-            {patientNoLabel}：<span style={{ display: 'inline-block', flex: 1, minWidth: '8em', borderBottom: '1px solid #94a3b8', padding: '0 2px', lineHeight: '1.4', textAlign: 'center', overflow: 'hidden', textOverflow: 'ellipsis' }}>{patientNo}</span>
-          </div>
           {extraRightInfo && (
             <>
-              <span style={{ margin: '0 4px', flexShrink: 0 }}>　</span>
               <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap', flex: 1 }}>{extraRightInfo}</div>
+              <span style={{ margin: '0 4px', flexShrink: 0 }}>　</span>
             </>
           )}
+          <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap', flex: 3 }}>
+            {admissionDateLabel}：<span style={{ display: 'inline-block', flex: 1, minWidth: '12em', padding: '0 2px', lineHeight: '1.4', textAlign: 'center', overflow: 'hidden', textOverflow: 'ellipsis' }}>{admitDate}</span>
+          </div>
           <span style={{ margin: '0 4px', flexShrink: 0 }}>　</span>
           <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap', flex: 3 }}>
-            {admissionDateLabel}：<span style={{ display: 'inline-block', flex: 1, minWidth: '12em', borderBottom: '1px solid #94a3b8', padding: '0 2px', lineHeight: '1.4', textAlign: 'center', overflow: 'hidden', textOverflow: 'ellipsis' }}>{admitDate}</span>
+            出院日期：<span style={{ display: 'inline-block', flex: 1, minWidth: '12em', padding: '0 2px', lineHeight: '1.4', textAlign: 'center', overflow: 'hidden', textOverflow: 'ellipsis' }}>{dischargeDate}</span>
           </div>
         </div>
       </div>
@@ -209,7 +218,7 @@ export function EmrSignatureBlock({
   onRevoke,
 }: EmrSignatureBlockProps) {
   const dateStr = dateValue ? formatIsoDate(dateValue) : getTodayDateString();
-  const dash = '—';
+  const dash = '';
 
   const labelWidth = 80;
   const labelGap = 8;
@@ -235,15 +244,14 @@ export function EmrSignatureBlock({
     minWidth: valueWidth,
     maxWidth: valueWidth,
     flexShrink: 0,
-    borderBottom: '1px solid #000',
-    padding: '0 4px 2px 4px',
+    padding: '0 4px',
     textAlign: 'left',
     lineHeight: '28px',
     minHeight: '30px',
     whiteSpace: 'nowrap',
     overflow: 'visible',
     display: 'flex',
-    alignItems: 'flex-end',
+    alignItems: 'center',
     color: '#000',
     boxSizing: 'border-box',
     fontSize: 14,
