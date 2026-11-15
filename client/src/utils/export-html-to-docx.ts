@@ -1,6 +1,7 @@
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
 import { asBlob } from 'html-docx-js-typescript';
+import { walkAndInlineStyles } from './export-a4-image';
 
 export interface ExportHtmlToDocxOptions {
   fileName?: string;
@@ -116,8 +117,10 @@ export async function exportNodeToDocx(
  * 3. 用 MHTML 格式保证 Word 能正确解析
  */
 function buildDocxHtml(node: HTMLElement): string {
+  // 克隆节点后使用 walkAndInlineStyles 内联全部计算样式
+  // （与导出图片共用同一套样式内联逻辑，保证 docx 与显示页同源）
   const clone = node.cloneNode(true) as HTMLElement;
-  applyComputedStyles(node, clone);
+  walkAndInlineStyles(clone);
 
   const html = `<!DOCTYPE html>
 <html lang="zh-CN">
@@ -162,65 +165,4 @@ ${clone.outerHTML}
   return html;
 }
 
-/**
- * 将源节点的计算样式（关键属性）应用到克隆节点的内联样式上。
- * html-docx-js 只识别内联样式和 style 标签，不读外部 CSS。
- */
-function applyComputedStyles(src: HTMLElement, dst: HTMLElement): void {
-  const srcStyle = getComputedStyle(src);
-  const dstStyle = dst.style;
 
-  const propsToCopy = [
-    // 字体
-    'fontFamily', 'fontSize', 'fontWeight', 'fontStyle',
-    'fontVariant', 'fontStretch', 'fontSizeAdjust',
-    // 颜色 / 背景
-    'color', 'backgroundColor', 'background',
-    // 文本
-    'textAlign', 'textDecoration', 'textDecorationLine',
-    'textDecorationStyle', 'textDecorationColor',
-    'textIndent', 'textTransform',
-    'verticalAlign',
-    // 行高 / 字间距
-    'lineHeight', 'letterSpacing', 'wordSpacing',
-    // 空白 / 换行
-    'whiteSpace', 'wordBreak', 'wordWrap', 'overflowWrap',
-    // padding
-    'padding', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft',
-    // margin
-    'margin', 'marginTop', 'marginRight', 'marginBottom', 'marginLeft',
-    // border（含颜色和样式，Word 表格需明确）
-    'border', 'borderTop', 'borderRight', 'borderBottom', 'borderLeft',
-    'borderTopStyle', 'borderRightStyle', 'borderBottomStyle', 'borderLeftStyle',
-    'borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth',
-    'borderTopColor', 'borderRightColor', 'borderBottomColor', 'borderLeftColor',
-    'borderCollapse', 'borderSpacing',
-    // 尺寸
-    'width', 'height', 'minWidth', 'minHeight', 'maxWidth', 'maxHeight',
-    // 表格相关
-    'tableLayout',
-    // 显示
-    'display',
-    // 其他
-    'boxSizing', 'opacity',
-  ];
-
-  for (const prop of propsToCopy) {
-    const val = srcStyle[prop as keyof CSSStyleDeclaration];
-    if (val && typeof val === 'string' && val !== '' && val !== 'normal' && val !== 'auto') {
-      try {
-        (dstStyle as unknown as Record<string, string>)[prop] = val;
-      } catch {
-        // 某些属性设置可能失败，忽略
-      }
-    }
-  }
-
-  const srcChildren = src.children;
-  const dstChildren = dst.children;
-  for (let i = 0; i < srcChildren.length; i++) {
-    if (dstChildren[i]) {
-      applyComputedStyles(srcChildren[i] as HTMLElement, dstChildren[i] as HTMLElement);
-    }
-  }
-}

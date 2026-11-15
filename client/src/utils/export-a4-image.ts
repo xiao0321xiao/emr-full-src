@@ -685,18 +685,45 @@ function checkPageBlank(
 }
 
 /* ============================================================
- * DOM 块级分页：按内容块边界切分，每页独立 A4 纸 + 重复表头
+ * DOM 块级分页：按**行级最小内容单元**拆块分页，每页独立 A4 纸 + 重复表头
  *
- * 原理：
- * 1. 识别 .print-paper 内的「表头块」和「内容块」
- * 2. 测量各内容块高度
- * 3. 按 A4 内容高度（页高 - 上下 padding - 表头高）将内容块分组，禁止在块内切
- * 4. 每组克隆出一个独立的 A4 纸容器，包含 20mm padding + 表头 + 本组内容块
+ * 拆分粒度：
+ * - 每一段文字 / 标题行 / 普通块级元素 = 一个独立块
+ * - 表格的每一行 <tr> = 一个独立块
+ *   - <thead> 内的行 = 表头行（isTableHeader = true）
+ *   - <tbody> 或直接 <tr> = 表体行
+ *   - 表格跨页时，下一页顶部自动重复表头行
+ * - 签名区的每一行 = 独立块
+ * - 页脚 = 独立块
+ *
+ * 分页算法：
+ * 1. 逐块累计高度，写满当前页就把当前放不下的那块整块移到下一页
+ * 2. 表格跨页：若新页第一块是表体行且前一页放了同一张表的表体行，
+ *    新页开头先插入该表的表头行（重复表头）
+ * 3. 单个块高度 > 一页可用高度：单独占一页，允许溢出（不截断）
+ * 4. 每页四边 20mm padding，末页也保留
+ *
+ * 页眉（doc-print-header + patient-row）每页重复的逻辑保留。
  * ========================================================== */
 
 interface PagedPaperResult {
   pages: HTMLElement[];
   cleanup: () => void;
+}
+
+interface RowBlock {
+  /** 块对应的 DOM 元素（原始 paperEl 中的引用，用于 cloneNode） */
+  element: HTMLElement;
+  /** 块自身高度（px，测量值） */
+  height: number;
+  /** 是否为表格表头行（thead 里的 tr） */
+  isTableHeader?: boolean;
+  /** 同一张表的唯一标识（用于判断跨页时是否需要重复表头） */
+  tableId?: string;
+  /** 表格模板（浅克隆 <table> 标签，含样式/colgroup 等，用于重拼表格） */
+  tableTemplate?: HTMLTableElement;
+  /** 表头行集合（同表共享，用于跨页重复） */
+  tableHeaderRows?: RowBlock[];
 }
 
 function buildPagedPapersByBlocks(paperEl: HTMLElement): PagedPaperResult {
@@ -713,23 +740,12 @@ function buildPagedPapersByBlocks(paperEl: HTMLElement): PagedPaperResult {
     }
   };
 
-  // 1. 找出表头块（doc-print-header）和患者信息行（patient-row）
+  // 1. 找出页眉块（doc-print-header）和患者信息行（patient-row）
   //    患者信息行总是跟在表头后，视为「页眉附属区」，每页都有
   const headerEl = paperEl.querySelector('.doc-print-header') as HTMLElement | null;
   const patientRows = Array.from(paperEl.querySelectorAll('.patient-row')) as HTMLElement[];
 
-  // 2. 识别「内容块」：每个 .section、.signatures-row 等顶级内容节点
-  //    跳过表头和 patient-row（已作为页眉）
-  const contentBlocks: HTMLElement[] = [];
-  const children = Array.from(paperEl.children) as HTMLElement[];
-  for (const child of children) {
-    if (child.classList?.contains('doc-print-header')) continue;
-    if (child.classList?.contains('patient-row')) continue;
-    if (child.tagName === 'SCRIPT' || child.tagName === 'STYLE') continue;
-    contentBlocks.push(child);
-  }
-
-  // 3. 临时把 paper 放到测量容器里（无 padding），测量各块高度
+  // 2. 创建测量容器，克隆整棵子树
   const measureStage = document.createElement('div');
   measureStage.style.cssText = [
     'position:absolute',
@@ -742,9 +758,7 @@ function buildPagedPapersByBlocks(paperEl: HTMLElement): PagedPaperResult {
     'overflow:visible',
   ].join(';');
 
-  // 克隆一份用于测量（避免修改原 paper）
   const measurePaper = paperEl.cloneNode(true) as HTMLElement;
-  // 去掉 padding，纯内容测量
   measurePaper.style.padding = '0';
   measurePaper.style.boxSizing = 'border-box';
   measurePaper.style.width = PAGE_W + 'px';
@@ -756,99 +770,262 @@ function buildPagedPapersByBlocks(paperEl: HTMLElement): PagedPaperResult {
   document.body.appendChild(measureStage);
 
   try {
-    // 测量表头高度（含附属 patient-row）
+    // 3. 测量页眉总高度
     let headerHeight = 0;
     const mHeaderEl = measurePaper.querySelector('.doc-print-header') as HTMLElement | null;
     if (mHeaderEl) headerHeight += mHeaderEl.offsetHeight;
     const mPatientRows = Array.from(measurePaper.querySelectorAll('.patient-row')) as HTMLElement[];
     for (const row of mPatientRows) headerHeight += row.offsetHeight;
 
-    // 收集测量用的内容块
-    const mContentBlocks: HTMLElement[] = [];
-    const mChildren = Array.from(measurePaper.children) as HTMLElement[];
-    for (const child of mChildren) {
-      if (child.classList?.contains('doc-print-header')) continue;
-      if (child.classList?.contains('patient-row')) continue;
-      if (child.tagName === 'SCRIPT' || child.tagName === 'STYLE') continue;
-      mContentBlocks.push(child);
-    }
-
-    // 过滤掉高度 <= 4px 的空块（避免微小 margin/空元素产生空白页），
-    // 同步过滤测量用与原始内容块，保证索引一一对应
-    const filteredMBlocks: HTMLElement[] = [];
-    const filteredOrigBlocks: HTMLElement[] = [];
-    const blockHeights: number[] = [];
-    for (let i = 0; i < mContentBlocks.length && i < contentBlocks.length; i += 1) {
-      const h = mContentBlocks[i].offsetHeight;
-      if (h > 4) {
-        filteredMBlocks.push(mContentBlocks[i]);
-        filteredOrigBlocks.push(contentBlocks[i]);
-        blockHeights.push(h);
-      }
-    }
-    mContentBlocks.length = 0;
-    mContentBlocks.push(...filteredMBlocks);
-    contentBlocks.length = 0;
-    contentBlocks.push(...filteredOrigBlocks);
-
-    // 4. 按内容高度分页
-    //    每页可用内容高 = CONTENT_H - headerHeight
     const availableH = CONTENT_H - headerHeight;
     if (availableH < 50) {
       // 极端情况：表头占满一页，退化为单页
-      const page = createOnePage(headerEl, patientRows, contentBlocks, 0, contentBlocks.length);
+      const page = createOnePage(headerEl, patientRows, [], [], false);
       return { pages: [page], cleanup };
     }
 
-    interface PageGroup { start: number; end: number; }
-    const groups: PageGroup[] = [];
-    let curStart = 0;
-    let curHeight = 0;
+    // 4. 把顶级内容节点展开成行级最小块
+    //    同时收集原始 paperEl 中的对应元素（用于最终 clone）
+    const topChildren = Array.from(paperEl.children) as HTMLElement[];
+    const mTopChildren = Array.from(measurePaper.children) as HTMLElement[];
 
-    for (let i = 0; i < blockHeights.length; i += 1) {
-      const bh = blockHeights[i];
-      if (curHeight + bh > availableH) {
-        // 当前块放不下，开新页
-        if (curHeight > 0) {
-          groups.push({ start: curStart, end: i });
-          curStart = i;
-          curHeight = bh;
+    // 过滤掉页眉 / patient-row / script/style
+    const origTopBlocks: HTMLElement[] = [];
+    const mTopBlocks: HTMLElement[] = [];
+    for (let i = 0; i < topChildren.length && i < mTopChildren.length; i += 1) {
+      const orig = topChildren[i];
+      const m = mTopChildren[i];
+      if (orig.classList?.contains('doc-print-header')) continue;
+      if (orig.classList?.contains('patient-row')) continue;
+      if (orig.tagName === 'SCRIPT' || orig.tagName === 'STYLE') continue;
+      origTopBlocks.push(orig);
+      mTopBlocks.push(m);
+    }
+
+    // 展开成行级块
+    const rowBlocks: RowBlock[] = [];
+    let tableCounter = 0;
+
+    for (let bi = 0; bi < origTopBlocks.length && bi < mTopBlocks.length; bi += 1) {
+      const origBlock = origTopBlocks[bi];
+      const mBlock = mTopBlocks[bi];
+
+      // 跳过空块
+      if (mBlock.offsetHeight <= 4) continue;
+
+      // 块内部是 table → 拆成 tr 行级子块
+      const origTable = origBlock.tagName === 'TABLE'
+        ? (origBlock as HTMLTableElement)
+        : (origBlock.querySelector(':scope > table') as HTMLTableElement | null);
+      const mTable = mBlock.tagName === 'TABLE'
+        ? (mBlock as HTMLTableElement)
+        : (mBlock.querySelector(':scope > table') as HTMLTableElement | null);
+
+      if (origTable && mTable) {
+        tableCounter += 1;
+        const tableId = `tbl_${tableCounter}`;
+
+        // 表格模板：浅克隆 <table> 标签本身（保留样式 / colgroup / table-layout 等）
+        const tableTemplate = origTable.cloneNode(false) as HTMLTableElement;
+
+        // 表头行
+        const origThead = origTable.querySelector('thead');
+        const mThead = mTable.querySelector('thead');
+        const headerRows: RowBlock[] = [];
+        if (origThead && mThead) {
+          const origTrs = Array.from(origThead.querySelectorAll('tr')) as HTMLElement[];
+          const mTrs = Array.from(mThead.querySelectorAll('tr')) as HTMLElement[];
+          for (let ri = 0; ri < origTrs.length && ri < mTrs.length; ri += 1) {
+            const h = mTrs[ri].offsetHeight;
+            if (h > 4) {
+              headerRows.push({
+                element: origTrs[ri],
+                height: h,
+                isTableHeader: true,
+                tableId,
+                tableTemplate,
+              });
+            }
+          }
+        }
+
+        // 表体行（优先 tbody 下的 tr；没有 tbody 就取 table 直接子 tr 或所有不在 thead 里的 tr）
+        const origTbody = origTable.querySelector('tbody');
+        const mTbody = mTable.querySelector('tbody');
+        let origBodyTrs: HTMLElement[] = [];
+        let mBodyTrs: HTMLElement[] = [];
+
+        if (origTbody && mTbody) {
+          origBodyTrs = Array.from(origTbody.querySelectorAll(':scope > tr')) as HTMLElement[];
+          mBodyTrs = Array.from(mTbody.querySelectorAll(':scope > tr')) as HTMLElement[];
         } else {
-          // 单个块就超出一页，也单独成页（允许溢出，总比截断好）
-          groups.push({ start: i, end: i + 1 });
-          curStart = i + 1;
-          curHeight = 0;
+          // 没有 tbody：取所有不在 thead 里的 tr
+          const allOrigTrs = Array.from(origTable.querySelectorAll('tr')) as HTMLElement[];
+          const allMTrs = Array.from(mTable.querySelectorAll('tr')) as HTMLElement[];
+          origBodyTrs = allOrigTrs.filter((tr) => !origThead?.contains(tr));
+          mBodyTrs = allMTrs.filter((tr) => !mThead?.contains(tr));
+        }
+
+        // 先把表头行加入 blocks（仅第一张表的开头会自然出现；跨页重复由分页逻辑控制）
+        for (const hr of headerRows) {
+          rowBlocks.push(hr);
+        }
+
+        // 表体行
+        for (let ri = 0; ri < origBodyTrs.length && ri < mBodyTrs.length; ri += 1) {
+          const h = mBodyTrs[ri].offsetHeight;
+          if (h > 4) {
+            rowBlocks.push({
+              element: origBodyTrs[ri],
+              height: h,
+              isTableHeader: false,
+              tableId,
+              tableTemplate,
+              tableHeaderRows: headerRows,
+            });
+          }
         }
       } else {
-        curHeight += bh;
+        // 非表格块：检查是否有内部可拆分的结构（列表 / 签名行等）
+        // 简单策略：如果块内部是连续的块级子元素且高度较大，尝试按直接子元素拆分
+        const mChildCount = mBlock.children.length;
+        const origChildCount = origBlock.children.length;
+        const blockH = mBlock.offsetHeight;
+
+        // 整块比较小（< 可用高度的 1/3）或子元素太少，就当整块处理
+        const THRESHOLD = availableH / 3;
+        if (blockH <= THRESHOLD || mChildCount < 2 || origChildCount < 2) {
+          rowBlocks.push({
+            element: origBlock,
+            height: blockH,
+          });
+          continue;
+        }
+
+        // 检查子元素是否都是块级（display 为 block/flex/table 等）
+        // 如果是，按子元素拆分
+        let allBlockChildren = true;
+        const origChildren = Array.from(origBlock.children) as HTMLElement[];
+        const mChildren = Array.from(mBlock.children) as HTMLElement[];
+        for (const mChild of mChildren) {
+          const disp = getComputedStyle(mChild).display;
+          if (!disp || disp === 'inline' || disp === 'inline-block' || disp === 'inline-flex') {
+            allBlockChildren = false;
+            break;
+          }
+        }
+
+        if (allBlockChildren && origChildren.length === mChildren.length && origChildren.length > 0) {
+          for (let ci = 0; ci < origChildren.length; ci += 1) {
+            const h = mChildren[ci].offsetHeight;
+            if (h > 4) {
+              rowBlocks.push({
+                element: origChildren[ci],
+                height: h,
+              });
+            }
+          }
+        } else {
+          rowBlocks.push({
+            element: origBlock,
+            height: blockH,
+          });
+        }
       }
     }
-    if (curHeight > 0 || curStart < blockHeights.length) {
-      groups.push({ start: curStart, end: blockHeights.length });
+
+    if (rowBlocks.length === 0) {
+      const page = createOnePage(headerEl, patientRows, [], [], false);
+      return { pages: [page], cleanup };
     }
 
-    if (groups.length === 0) {
-      groups.push({ start: 0, end: contentBlocks.length });
+    // 5. 按行级块贪心分页，支持表格跨页重复表头
+    interface PageLayout {
+      blocks: RowBlock[];
+      /** 当前页累计已用高度（不含页眉） */
+      usedHeight: number;
     }
 
-    // 5. 为每组创建一个完整的 A4 页
-    for (const g of groups) {
-      const page = createOnePage(headerEl, patientRows, contentBlocks, g.start, g.end);
+    const pages: PageLayout[] = [];
+    let currentPage: PageLayout = { blocks: [], usedHeight: 0 };
+
+    for (let i = 0; i < rowBlocks.length; i += 1) {
+      const block = rowBlocks[i];
+
+      // 判断当前块放入当前页需要增加的高度
+      // 如果是表体行且当前页没有同表内容（跨页），需要先加表头行
+      let prependHeaders: RowBlock[] = [];
+      let prependHeight = 0;
+
+      if (block.tableId && !block.isTableHeader) {
+        const sameTableInCurrentPage = currentPage.blocks.some(
+          (b) => b.tableId === block.tableId,
+        );
+        if (!sameTableInCurrentPage && block.tableHeaderRows && block.tableHeaderRows.length > 0) {
+          prependHeaders = block.tableHeaderRows;
+          for (const hb of prependHeaders) prependHeight += hb.height;
+        }
+      }
+
+      const totalAdded = prependHeight + block.height;
+
+      // 当前页已有内容，且加上新块（含可能的表头）后超出 → 开新页
+      if (currentPage.usedHeight > 0 && currentPage.usedHeight + totalAdded > availableH) {
+        // 跳过只有表头行没有内容的页（理论上不会出现，但防御一下）
+        const hasNonHeaderContent = currentPage.blocks.some((b) => !b.isTableHeader);
+        if (hasNonHeaderContent) {
+          pages.push(currentPage);
+        }
+        currentPage = { blocks: [], usedHeight: 0 };
+
+        // 新页开头先放表头行（如果需要）
+        if (prependHeaders.length > 0) {
+          for (const hb of prependHeaders) {
+            currentPage.blocks.push(hb);
+            currentPage.usedHeight += hb.height;
+          }
+        }
+      } else if (prependHeaders.length > 0 && currentPage.usedHeight === 0) {
+        // 当前页是空的，且需要表头 → 先放表头
+        for (const hb of prependHeaders) {
+          currentPage.blocks.push(hb);
+          currentPage.usedHeight += hb.height;
+        }
+      }
+
+      // 放入当前块（即使超出也放，单块超页就允许溢出）
+      currentPage.blocks.push(block);
+      currentPage.usedHeight += block.height;
+    }
+
+    // 收尾最后一页（只有当含有非表头内容时才保留）
+    const hasNonHeaderContent = currentPage.blocks.some((b) => !b.isTableHeader);
+    if (hasNonHeaderContent) {
+      pages.push(currentPage);
+    }
+
+    if (pages.length === 0) {
+      const page = createOnePage(headerEl, patientRows, [], [], false);
+      return { pages: [page], cleanup };
+    }
+
+    // 6. 为每一页组装完整的 A4 页面 DOM
+    for (const pageLayout of pages) {
+      const page = createOnePage(headerEl, patientRows, pageLayout.blocks, [], true);
       createdPages.push(page);
     }
 
     return { pages: createdPages, cleanup };
   } finally {
-    // 清理测量用的 DOM
     if (measureStage.parentNode) measureStage.parentNode.removeChild(measureStage);
   }
 
   function createOnePage(
-    headerEl: HTMLElement | null,
-    patientRows: HTMLElement[],
-    allBlocks: HTMLElement[],
-    startIdx: number,
-    endIdx: number,
+    pageHeaderEl: HTMLElement | null,
+    pagePatientRows: HTMLElement[],
+    blocks: RowBlock[],
+    _extraHeaderBlocks: RowBlock[],
+    _useRowBlocks: boolean,
   ): HTMLElement {
     const page = document.createElement('div');
     page.style.cssText = [
@@ -866,15 +1043,53 @@ function buildPagedPapersByBlocks(paperEl: HTMLElement): PagedPaperResult {
     ].join(';');
     page.className = 'a4-export-page';
 
-    if (headerEl) {
-      page.appendChild(headerEl.cloneNode(true));
+    // 页眉
+    if (pageHeaderEl) {
+      page.appendChild(pageHeaderEl.cloneNode(true));
     }
-    for (const row of patientRows) {
+    for (const row of pagePatientRows) {
       page.appendChild(row.cloneNode(true));
     }
 
-    for (let i = startIdx; i < endIdx && i < allBlocks.length; i += 1) {
-      page.appendChild(allBlocks[i].cloneNode(true));
+    // 内容块：将连续的同表行合并成一个 table 元素
+    let currentTableEl: HTMLTableElement | null = null;
+    let currentTbody: HTMLTableSectionElement | null = null;
+    let currentThead: HTMLTableSectionElement | null = null;
+    let lastTableId: string | undefined;
+
+    for (const block of blocks) {
+      if (block.tableId && block.tableTemplate) {
+        // 表格行：合并到同一张表
+        if (lastTableId !== block.tableId) {
+          // 新表开始
+          const tbl = block.tableTemplate.cloneNode(false) as HTMLTableElement;
+          // 强制 table-layout: fixed 保证列宽一致
+          tbl.style.tableLayout = 'fixed';
+          tbl.style.width = '100%';
+          currentThead = document.createElement('thead');
+          currentTbody = document.createElement('tbody');
+          tbl.appendChild(currentThead);
+          tbl.appendChild(currentTbody);
+          page.appendChild(tbl);
+          currentTableEl = tbl;
+          lastTableId = block.tableId;
+        }
+
+        // 克隆行并放入 thead 或 tbody
+        const rowClone = block.element.cloneNode(true) as HTMLElement;
+        if (block.isTableHeader && currentThead) {
+          currentThead.appendChild(rowClone);
+        } else if (currentTbody) {
+          currentTbody.appendChild(rowClone);
+        }
+      } else {
+        // 普通块：直接克隆追加
+        page.appendChild(block.element.cloneNode(true));
+        currentTableEl = null;
+        currentTbody = null;
+        currentThead = null;
+        lastTableId = undefined;
+      }
     }
 
     document.body.appendChild(page);
