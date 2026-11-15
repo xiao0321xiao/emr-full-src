@@ -72,6 +72,8 @@ const renderNodeToPng = async (
     pixelRatio: number;
     imagePlaceholder: string;
     onImageErrorHandler: (event: Event) => void;
+    width?: number;
+    height?: number;
   },
 ): Promise<string> => {
   let dataUrl = '';
@@ -585,7 +587,7 @@ export async function exportA4PagedImages(
   const prevStyle = node.getAttribute('style') || '';
 
   const overlay = document.createElement('div');
-  overlay.style.cssText = 'position:fixed;inset:0;background:#fff;z-index:99999;display:flex;align-items:flex-start;justify-content:center;overflow:auto;';
+  overlay.style.cssText = 'position:fixed;left:-20000px;top:0;width:auto;height:auto;max-height:none;overflow:visible;background:#fff;z-index:99999;';
   const loadingText = document.createElement('div');
   loadingText.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);font-size:14px;color:#4a5568;z-index:100000;';
   loadingText.textContent = '正在生成图片...';
@@ -678,7 +680,15 @@ export async function exportA4PagedImages(
     };
 
     setProgress('正在生成长图...');
-    const longImageDataUrl = await renderNodeToPng(node, pngOptions);
+
+    const nodeScrollW = node.scrollWidth;
+    const nodeScrollH = node.scrollHeight;
+
+    const longImageDataUrl = await renderNodeToPng(node, {
+      ...pngOptions,
+      width: nodeScrollW,
+      height: nodeScrollH,
+    } as Parameters<typeof renderNodeToPng>[1]);
 
     setProgress('正在切分页面...');
     const longImg = await loadImageFromDataUrl(longImageDataUrl);
@@ -755,7 +765,7 @@ export async function exportHtmlAsA4Images(
   const { fileName = '导出图片', styleText, onProgress, onNodeReady } = options;
 
   const overlay = document.createElement('div');
-  overlay.style.cssText = 'position:fixed;inset:0;background:#fff;z-index:99999;display:flex;align-items:flex-start;justify-content:center;overflow:auto;';
+  overlay.style.cssText = 'position:fixed;left:-20000px;top:0;width:auto;height:auto;max-height:none;overflow:visible;background:#fff;z-index:99999;';
   const loadingText = document.createElement('div');
   loadingText.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);font-size:14px;color:#4a5568;z-index:100000;';
   loadingText.textContent = '正在生成图片...';
@@ -844,7 +854,13 @@ export async function exportHtmlAsA4Images(
 
     setProgress('正在生成长图...');
     const safeCutLines = collectSafeCutLines(container, PIXEL_RATIO);
-    const longImageDataUrl = await renderNodeToPng(container, pngOptions);
+    const containerScrollW = container.scrollWidth;
+    const containerScrollH = container.scrollHeight;
+    const longImageDataUrl = await renderNodeToPng(container, {
+      ...pngOptions,
+      width: containerScrollW,
+      height: containerScrollH,
+    } as Parameters<typeof renderNodeToPng>[1]);
 
     setProgress('正在切分页面...');
     const longImg = await loadImageFromDataUrl(longImageDataUrl);

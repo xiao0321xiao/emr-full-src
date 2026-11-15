@@ -388,44 +388,43 @@ export function normalizeDiagnosisList(
   for (const item of diagnoses) {
     const isCustom = isCustomDiagnosisKey(item.diseaseKey);
 
-    // 取显示名，优先级：displayName > name > customName > diseaseName > 字典映射
-    let name: string;
-    const explicitName =
+    const recordName =
       item.displayName && item.displayName !== item.diseaseKey
         ? item.displayName
-        : item.name && item.name !== item.diseaseKey
+        : item.name
         ? item.name
         : item.customName
         ? item.customName
-        : item.diseaseName && item.diseaseName !== item.diseaseKey
+        : item.diseaseName
         ? item.diseaseName
         : '';
+
+    let name = '';
+
+    if (recordName) {
+      name = recordName;
+    }
 
     if (isCustom) {
       const lookedUp = options?.customNameLookup?.(item.diseaseKey);
       if (lookedUp && lookedUp !== item.diseaseKey && !isCustomDiagnosisKey(lookedUp)) {
         name = lookedUp;
-      } else if (explicitName) {
-        name = explicitName;
-      } else {
+      }
+      if (!name) {
         continue;
       }
-    } else if (explicitName) {
-      name = explicitName;
     } else {
-      name = getDiagnosisDisplayName(item.diseaseKey, item.displayName);
-    }
-
-    if (!name || !name.trim()) continue;
-
-    // 自定义诊断：名称是权威值，跳过纯英文/编码过滤（用户手输英文病名也保留）
-    if (!isCustom && isPureEnglishOrCode(name)) {
-      const remapped = getDiagnosisDisplayName(name);
-      if (remapped && remapped !== name && !isPureEnglishOrCode(remapped)) {
-        name = remapped;
-      } else {
-        // 仍为纯英文/编码 → 丢弃
+      if (!name) {
+        name = getDiagnosisDisplayName(item.diseaseKey, item.displayName);
+      }
+      if (!name || !name.trim()) {
         continue;
+      }
+      if (isPureEnglishOrCode(name)) {
+        const remapped = getDiagnosisDisplayName(name);
+        if (remapped && remapped !== name && !isPureEnglishOrCode(remapped)) {
+          name = remapped;
+        }
       }
     }
 

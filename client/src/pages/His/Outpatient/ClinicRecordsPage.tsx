@@ -1922,12 +1922,19 @@ export default function ClinicRecordsPage() {
   );
 
   const renderDiagnosisList = () => {
-    if (!detailRecord?.diagnoses?.length) return '-';
-    return normalizeDiagnosisList(detailRecord.diagnoses).map((d, i) => (
-      <Badge key={i} variant="secondary" className="mr-1 mb-1">
-        {d.name}
-      </Badge>
-    ));
+    if (!detailRecord?.diagnoses?.length) return null;
+    const items = normalizeDiagnosisList(detailRecord.diagnoses, { customNameLookup });
+    if (items.length === 0) return null;
+    return (
+      <div className="text-sm text-slate-700 leading-relaxed space-y-1">
+        {items.map((d, i) => (
+          <div key={i} className="flex items-start gap-1">
+            <span className="flex-shrink-0 min-w-[20px]">{i + 1}.</span>
+            <span className="flex-1 break-all">{d.name}{d.isSuspected ? '（疑似）' : ''}</span>
+          </div>
+        ))}
+      </div>
+    );
   };
 
   const renderPrescriptionList = () => {
@@ -2240,20 +2247,82 @@ export default function ClinicRecordsPage() {
   };
 
   const renderPhysicalExam = () => {
-    if (!detailRecord?.physicalExam) return '-';
-    const exam = detailRecord.physicalExam;
-    const parts = [
-      exam.general ? `一般情况：${exam.general}` : null,
-      exam.consciousness?.length ? `意识：${exam.consciousness.join('、')}` : null,
-      exam.orientation?.length ? `定向力：${exam.orientation.join('、')}` : null,
-      exam.perception?.length ? `感知觉：${exam.perception.join('、')}` : null,
-      exam.thinking?.length ? `思维：${exam.thinking.join('、')}` : null,
-      exam.emotion?.length ? `情感：${exam.emotion.join('、')}` : null,
-      exam.cognition?.length ? `认知：${exam.cognition.join('、')}` : null,
-      exam.behavior?.length ? `行为：${exam.behavior.join('、')}` : null,
-      exam.notes ? `备注：${exam.notes}` : null,
-    ].filter(Boolean);
-    return parts.length > 0 ? parts.join('；') : '-';
+    const exam = detailRecord?.physicalExam;
+    if (!exam) return null;
+
+    const neuroItems = [
+      { label: '意识', value: exam.consciousness, notes: exam.consciousnessNotes },
+      { label: '定向力', value: exam.orientation, notes: exam.orientationNotes },
+      { label: '感知觉', value: exam.perception, notes: exam.perceptionNotes },
+      { label: '思维', value: exam.thinking, notes: exam.thinkingNotes },
+      { label: '情感', value: exam.emotion, notes: exam.emotionNotes },
+      { label: '认知功能', value: exam.cognition, notes: exam.cognitionNotes },
+      { label: '意志行为', value: exam.behavior, notes: exam.behaviorNotes },
+    ];
+
+    const hasItems = (arr: string[] | undefined): boolean =>
+      Array.isArray(arr) && arr.some((s) => s && s.trim().length > 0);
+    const hasNotes = (n: string | undefined): boolean =>
+      !!n && n.trim().length > 0;
+
+    const neuroVisibleItems = neuroItems.filter(
+      (item) => hasItems(item.value) || hasNotes(item.notes)
+    );
+
+    const hasNeuroContent = neuroVisibleItems.length > 0 || hasTotalNotes;
+
+    const hasGeneral = hasNotes(exam.general);
+    const hasTotalNotes = hasNotes(exam.notes);
+    const hasSpecialty = (exam.customSpecialtyExams || []).some((e) => e.name);
+
+    if (!hasGeneral && !hasNeuroContent && !hasTotalNotes && !hasSpecialty) {
+      return null;
+    }
+
+    return (
+      <div className="text-sm text-slate-800 space-y-1.5">
+        {hasGeneral && (
+          <div>一般情况：{exam.general.trim()}</div>
+        )}
+        {hasNeuroContent && (
+          <div>
+            <div className="text-slate-700 font-medium text-xs">神经精神检查：</div>
+            <div className="pl-4 space-y-1 mt-1">
+              {neuroVisibleItems.map((item) => {
+                const mainContent = item.value?.filter((s) => s.trim()).join('、') || '';
+                const fullContent = item.notes
+                  ? mainContent
+                    ? `${mainContent}，${item.notes}`
+                    : item.notes
+                  : mainContent;
+                return (
+                  <div key={item.label}>
+                    {item.label}：{fullContent}
+                  </div>
+                );
+              })}
+              {hasTotalNotes && (
+                <div>补充说明：{exam.notes.trim()}</div>
+              )}
+            </div>
+          </div>
+        )}
+        {hasSpecialty && (
+          <div>
+            <div className="text-slate-700 font-medium text-xs">专科检查：</div>
+            <div className="pl-4 space-y-1 mt-1">
+              {(exam.customSpecialtyExams || [])
+                .filter((e) => e.name)
+                .map((item, idx) => (
+                  <div key={idx}>
+                    {item.category ? `${item.category}：` : ''}{item.name}：{item.result || '待查'}
+                  </div>
+                ))}
+            </div>
+          </div>
+        )}
+      </div>
+    );
   };
 
   return (
@@ -2730,14 +2799,18 @@ export default function ClinicRecordsPage() {
                 </div>
 
                 {/* 体格检查 */}
-                <div className="border-b border-slate-200 pb-4">
-                  <h3 className="font-semibold text-slate-700 mb-2 text-sm">
-                    体格检查
-                  </h3>
-                  <p className="text-sm text-slate-800 whitespace-pre-wrap">
-                    {renderPhysicalExam()}
-                  </p>
-                </div>
+                {(() => {
+                  const content = renderPhysicalExam();
+                  if (!content) return null;
+                  return (
+                    <div className="border-b border-slate-200 pb-4">
+                      <h3 className="font-semibold text-slate-700 mb-2 text-sm">
+                        体格检查
+                      </h3>
+                      {content}
+                    </div>
+                  );
+                })()}
 
                 {/* 辅助检查 */}
                 <div className="border-b border-slate-200 pb-4">
@@ -2938,6 +3011,10 @@ export default function ClinicRecordsPage() {
                 </div>
 
                 {/* 初步印象 */}
+                 {(() => {
+                   const hasPrelim = editing || (detailRecord?.preliminaryImpressions?.length ?? 0) > 0;
+                   if (!hasPrelim) return null;
+                   return (
                  <div className="border-b border-slate-200 pb-4">
                    <h3 className="font-semibold text-slate-700 mb-2 text-sm">
                      初步印象
@@ -3010,9 +3087,15 @@ export default function ClinicRecordsPage() {
                        ) : null
                       )
                     }
-                 </div>
+                  </div>
+                   );
+                 })()}
 
                 {/* 诊断 */}
+                 {(() => {
+                   const hasDiags = editing || detailRecord?.diagnoses?.length > 0;
+                   if (!hasDiags) return null;
+                   return (
                  <div className="border-b border-slate-200 pb-4">
                    <h3 className="font-semibold text-slate-700 mb-2 text-sm">
                      诊断
@@ -3062,6 +3145,8 @@ export default function ClinicRecordsPage() {
                      renderDiagnosisList()
                    )}
                  </div>
+                   );
+                 })()}
 
                  {/* 心理测评结果 */}
                  {!editing && (

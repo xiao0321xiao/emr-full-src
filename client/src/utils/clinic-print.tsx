@@ -267,13 +267,15 @@ export function buildPrintHtml(
       })
       .join('')
     : '';
-  const preliminaryDiagnosesHtml = `
+  const preliminaryDiagnosesHtml = normalizedPrelim.length > 0
+    ? `
     <div class="section">
       <div class="section-label">初步印象：</div>
       <div class="section-body number-list">
         ${prelimListHtml}
       </div>
-    </div>`;
+    </div>`
+    : '';
 
   // 诊断列表 HTML
   const normalizedDiagnoses = normalizeDiagnosisList(record.diagnoses || [], { customNameLookup });
@@ -284,13 +286,15 @@ export function buildPrintHtml(
       })
       .join('')
     : '';
-  const diagnosesHtml = `
+  const diagnosesHtml = normalizedDiagnoses.length > 0
+    ? `
     <div class="section">
       <div class="section-label">诊  断：</div>
       <div class="section-body number-list">
         ${diagnosisList}
       </div>
-    </div>`;
+    </div>`
+    : '';
 
   // 诊疗意见 HTML：按治疗计划分类展示
   const treatmentItems: string[] = [];
@@ -718,29 +722,38 @@ export function buildPrintHtml(
       .join('')
     : '';
 
+  const hasTotalNotes = !!physExam?.notes?.trim();
+  const showNeuroSection = neuroPsychHtmlItems.length > 0 || hasTotalNotes;
+  const neuroPsychWithNotesHtml = showNeuroSection
+    ? [
+        neuroPsychHtml,
+        hasTotalNotes
+          ? `
+        <div class="neuro-item">
+          <div>补充说明：${physExam!.notes!.trim()}</div>
+        </div>`
+          : '',
+      ].join('')
+    : '';
+
   const hasPhysicalExamContent =
     !!vitalSigns
-    || neuroPsychHtmlItems.length > 0
-    || specialtyExamItems.length > 0
-    || !!physExam?.notes?.trim();
+    || showNeuroSection
+    || specialtyExamItems.length > 0;
 
   const physicalExamHtml = hasPhysicalExamContent
     ? `<div class="section">
     <div class="section-label">体 格 检 查：</div>
     <div class="section-body indent-text">
       ${vitalSigns ? `<div>${vitalSigns}</div>` : ''}
-      ${neuroPsychHtmlItems.length > 0
+      ${showNeuroSection
         ? `<div class="neuro-section">神经精神检查：</div>
-        <div class="neuro-list">${neuroPsychHtml}</div>`
+        <div class="neuro-list">${neuroPsychWithNotesHtml}</div>`
         : ''
       }
       ${specialtyExamHtml
         ? `<div class="neuro-section">专科检查：</div>
         <div class="neuro-list">${specialtyExamHtml}</div>`
-        : ''
-      }
-      ${physExam?.notes?.trim()
-        ? `<div class="total-notes">补充说明：${physExam.notes.trim()}</div>`
         : ''
       }
     </div>
