@@ -360,10 +360,11 @@ const ClinicListPage = () => {
       ? record.preliminaryImpressions.map((item: { diseaseName?: string; displayName?: string; diseaseKey?: string; suspected?: boolean }) => {
           const name = item.diseaseName || item.displayName
             || getDiagnosisDisplayName(item.diseaseKey || '', item.displayName)
+            || item.diseaseKey
             || '';
           return `${name}${item.suspected ? '？' : ''}`;
-        }).join('；')
-      : '';
+        }).join('、')
+      : '—';
 
     const diagnosesText = record.diagnoses?.length
       ? normalizeDiagnosisList(record.diagnoses).map((item, i) => {

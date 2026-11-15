@@ -252,10 +252,12 @@ export function buildPrintHtml(
         getDiseaseName({
           diseaseKey: item.diseaseKey,
           displayName: itemExt.displayName,
-        });
+        }) ||
+        item.diseaseKey ||
+        '';
       return `${name}${itemExt.suspected ? '？' : ''}`;
     });
-  const preliminaryText = prelimItems.join('；');
+  const preliminaryText = prelimItems.length > 0 ? prelimItems.join('、') : '—';
   const preliminaryDiagnosesHtml = `
     <div class="section">
       <div class="section-label">初步印象：</div>
