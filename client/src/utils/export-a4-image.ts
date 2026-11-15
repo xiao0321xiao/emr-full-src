@@ -708,6 +708,7 @@ const hidePrintOnlyElements = (node: HTMLElement): {
   iconEls: HTMLElement[];
   printValueEls: HTMLElement[];
   borderBottomEls: HTMLElement[];
+  exportHideFooterEls: HTMLElement[];
 } => {
   const underlineSelectors = [
     '[class*="fill-line"]',
@@ -751,7 +752,14 @@ const hidePrintOnlyElements = (node: HTMLElement): {
     el.style.display = 'none';
   });
 
-  return { underlineEls, iconEls, printValueEls, borderBottomEls };
+  const exportHideFooterEls: HTMLElement[] = [];
+  node.querySelectorAll<HTMLElement>('.export-hide-footer').forEach((el) => {
+    exportHideFooterEls.push(el);
+    (el as HTMLElement & { _origDisplay?: string })._origDisplay = el.style.display;
+    el.style.display = 'none';
+  });
+
+  return { underlineEls, iconEls, printValueEls, borderBottomEls, exportHideFooterEls };
 };
 
 const restorePrintOnlyElements = (info: {
@@ -759,6 +767,7 @@ const restorePrintOnlyElements = (info: {
   iconEls: HTMLElement[];
   printValueEls: HTMLElement[];
   borderBottomEls: HTMLElement[];
+  exportHideFooterEls: HTMLElement[];
 }): void => {
   info.underlineEls.forEach((el) => {
     el.style.display = '';
@@ -779,6 +788,14 @@ const restorePrintOnlyElements = (info: {
     }
   });
   info.iconEls.forEach((el) => {
+    const orig = (el as HTMLElement & { _origDisplay?: string })._origDisplay;
+    if (orig !== undefined) {
+      el.style.display = orig;
+    } else {
+      el.style.display = '';
+    }
+  });
+  info.exportHideFooterEls.forEach((el) => {
     const orig = (el as HTMLElement & { _origDisplay?: string })._origDisplay;
     if (orig !== undefined) {
       el.style.display = orig;

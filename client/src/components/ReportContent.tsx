@@ -35,10 +35,16 @@ export interface ReportContentProps {
 
 const getLevelColor = (level: string): string => {
   const l = level;
-  if (l.includes('阴性') || l.includes('无') || l.includes('正常') || l.includes('良好')) {
+  if (
+    l.includes('阴性') || l.includes('无') || l.includes('正常') || l.includes('良好')
+    || l.includes('中间型') || l.includes('稳定') || l.includes('偏低') || l.includes('偏低')
+  ) {
     return '#28a745';
   }
-  if (l.includes('轻度') || l.includes('中等') || l.includes('中度') || l.includes('可能')) {
+  if (
+    l.includes('轻度') || l.includes('中等') || l.includes('中度') || l.includes('可能')
+    || l.includes('偏高') || l.includes('不稳定') || l.includes('外向') || l.includes('内向')
+  ) {
     return '#f0a020';
   }
   if (l.includes('重度') || l.includes('严重') || l.includes('阳性') || l.includes('高') || l.includes('极重')) {
@@ -102,6 +108,15 @@ const PRIMARY_COLOR = '#000';
 const BORDER_COLOR = '#000';
 const TABLE_HEAD_BG = '#f5f5f5';
 const DIAGNOSIS_BG = '#e6f0fa';
+
+const STAMP_DATA_URL = (() => {
+  const size = 170;
+  const cx = size / 2;
+  const cy = size / 2;
+  const r = size / 2 - 4;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}"><circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#dc2626" stroke-width="4"/><text x="${cx}" y="${cy - 8}" text-anchor="middle" font-size="14" font-family="SimHei, sans-serif" fill="#dc2626" font-weight="bold">奶龙国第一人民医院</text><text x="${cx}" y="${cy + 14}" text-anchor="middle" font-size="16" font-family="SimHei, sans-serif" fill="#dc2626" font-weight="bold">临床心理测评中心</text><text x="${cx}" y="${cy + 36}" text-anchor="middle" font-size="11" font-family="SimSun, serif" fill="#dc2626">★</text></svg>`;
+  return `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(svg)))}`;
+})();
 
 const computeStandardScore = (raw: number, toStandard?: string): number | null => {
   if (!toStandard) return null;
@@ -2145,6 +2160,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
                     const raw = epqData.rawScores[key] ?? 0;
                     const t = epqData.tScores[key];
                     const level = epqData.levels?.[key] ?? '-';
+                    const dimColor = getLevelColor(level);
                     return (
                       <tr key={key}>
                         <td
@@ -2183,7 +2199,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
                             padding: '6px 4px',
                             textAlign: 'center',
                             fontWeight: 'bold',
-                            color: levelColor,
+                            color: dimColor,
                           }}
                         >
                           {level}
@@ -3229,7 +3245,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
             minHeight: '52px',
           }}
         >
-           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', position: 'relative' }}>
             <span style={{ fontSize: '13px', lineHeight: 1.2, whiteSpace: 'nowrap' }}>心理咨询师：</span>
             {editable ? (
               <div style={{ minHeight: '48px', minWidth: '120px', display: 'flex', alignItems: 'center' }}>
@@ -3251,6 +3267,25 @@ const ReportContent: React.FC<ReportContentProps> = ({
               <div style={{ minHeight: '44px', display: 'flex', alignItems: 'center' }}>
                 <Image src={getDoctorSignature(signDoctorName || '乐可')} alt="签名" style={{ maxHeight: '44px', maxWidth: '180px', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent', backgroundImage: 'none' }} />
               </div>
+            )}
+            {/* 红色圆章：直径6cm，盖在心理咨询师签名处居中叠加 */}
+            {!editable && (
+              <img
+                src={STAMP_DATA_URL}
+                alt="印章"
+                className="report-stamp"
+                style={{
+                  position: 'absolute',
+                  right: '-15mm',
+                  top: '50%',
+                  transform: 'translateY(-50%)',
+                  width: '60mm',
+                  height: '60mm',
+                  opacity: 0.85,
+                  pointerEvents: 'none',
+                  zIndex: 1,
+                }}
+              />
             )}
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
