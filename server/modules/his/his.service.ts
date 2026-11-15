@@ -5491,6 +5491,7 @@ export class HisService implements OnModuleInit {
       preliminaryDiagnosis: row.preliminaryDiagnosis ?? undefined,
       appointmentDepartment: row.appointmentDepartment ?? undefined,
       appointmentWard: row.appointmentWard ?? undefined,
+      appointmentBed: row.appointmentBed ?? undefined,
       outpatientDate: row.outpatientDate ? String(row.outpatientDate) : undefined,
       condition: (row.condition as 'normal' | 'urgent') ?? undefined,
       isDaycare: row.isDaycare ?? undefined,
@@ -5536,6 +5537,7 @@ export class HisService implements OnModuleInit {
       preliminaryDiagnosis: row.preliminaryDiagnosis ?? undefined,
       appointmentDepartment: row.appointmentDepartment ?? undefined,
       appointmentWard: row.appointmentWard ?? undefined,
+      appointmentBed: row.appointmentBed ?? undefined,
       outpatientDate: row.outpatientDate ? String(row.outpatientDate) : undefined,
       condition: (row.condition as 'normal' | 'urgent') ?? undefined,
       isDaycare: row.isDaycare ?? undefined,
@@ -5602,6 +5604,7 @@ export class HisService implements OnModuleInit {
           preliminaryDiagnosis: dto.preliminaryDiagnosis || undefined,
           appointmentDepartment: dto.appointmentDepartment || undefined,
           appointmentWard: dto.appointmentWard || undefined,
+          appointmentBed: dto.appointmentBed || undefined,
           outpatientDate: outpatientDateVal,
           condition: dto.condition || 'normal',
           isDaycare: dto.isDaycare ?? false,
@@ -5874,6 +5877,7 @@ export class HisService implements OnModuleInit {
     if (dto.preliminaryDiagnosis !== undefined) patch.preliminaryDiagnosis = dto.preliminaryDiagnosis;
     if (dto.appointmentDepartment !== undefined) patch.appointmentDepartment = dto.appointmentDepartment;
     if (dto.appointmentWard !== undefined) patch.appointmentWard = dto.appointmentWard;
+    if (dto.appointmentBed !== undefined) patch.appointmentBed = dto.appointmentBed;
     if (dto.outpatientDate !== undefined) patch.outpatientDate = dto.outpatientDate || null;
     if (dto.condition !== undefined) patch.condition = dto.condition;
     if (dto.isDaycare !== undefined) patch.isDaycare = dto.isDaycare;

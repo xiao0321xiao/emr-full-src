@@ -607,6 +607,7 @@ export const hospitalCertificates = pgTable("hospital_certificates", {
   prescribingDoctorName: varchar("prescribing_doctor_name", { length: 50 }),
   doctorSignature: varchar("doctor_signature", { length: 500 }),
   registrationNo: varchar("registration_no", { length: 30 }).notNull().unique(),
+  appointmentBed: varchar("appointment_bed", { length: 50 }),
   // System field: Creation time (auto-filled, do not modify)
   createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
   // System field: Creator (auto-filled, do not modify)
