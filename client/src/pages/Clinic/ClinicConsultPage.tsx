@@ -4357,11 +4357,7 @@ const ClinicConsultPage = () => {
                 </div>
               )}
 
-              {record.preliminaryDiagnoses.length === 0 && (
-                <p className="text-xs text-[#a0aec0]" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-                  尚未添加初步印象
-                </p>
-              )}
+
             </div>
           </div>
 
@@ -4553,7 +4549,7 @@ const ClinicConsultPage = () => {
                           }}
                           className={`w-full px-2 py-1.5 text-left text-sm flex items-center gap-2 border-b border-[#e2e8f0] last:border-b-0 transition-colors ${
                             d.selected
-                              ? 'bg-[#ebf8ff] text-[#2b6cb0] hover:bg-[#bee3f8]'
+                              ? 'bg-[#eff6ff] text-[#2563eb] border-l-[3px] border-l-[#2563eb]'
                               : 'hover:bg-[#f7fafc] text-[#1a202c]'
                           }`}
                           style={{ fontFamily: '"SimSun", "宋体", serif' }}
@@ -4624,7 +4620,8 @@ const ClinicConsultPage = () => {
                                 <div className="px-2 py-1.5 flex flex-wrap gap-1 border-t border-[#e2e8f0]">
                                   {cat.diseaseKeys.map((dk) => {
                                     const combo = DIAGNOSIS_COMBO_OPTIONS[dk];
-                                    const selected = record.diagnoses.some(
+                                    const targetArr = diagnosisTarget === 'preliminary' ? record.preliminaryDiagnoses : record.diagnoses;
+                                    const selected = targetArr.some(
                                       (di) => di.diseaseKey === dk,
                                     );
                                     if (!combo) return null;
@@ -4633,14 +4630,14 @@ const ClinicConsultPage = () => {
                                         key={dk}
                                         type="button"
                                         onClick={() => addDiagnosis(dk)}
-                                        className={`px-1.5 py-0.5 text-xs border rounded-[2px] transition-colors flex items-center gap-1 ${
+                                        className={`px-1.5 py-0.5 text-xs border-2 rounded-[2px] transition-colors flex items-center gap-1 ${
                                           selected
-                                            ? 'bg-[#bee3f8] text-[#2b6cb0] border-[#3182ce] hover:bg-[#90cdf4]'
-                                            : 'bg-white text-[#1a202c] border-[#cbd5e0] hover:border-[#3182ce] hover:text-[#3182ce]'
+                                            ? 'bg-[#eff6ff] text-[#2563eb] border-[#2563eb]'
+                                            : 'bg-white text-[#1a202c] border-[#cbd5e0] hover:border-[#2563eb] hover:text-[#2563eb]'
                                         }`}
                                         style={{ fontFamily: '"SimSun", "宋体", serif' }}
                                       >
-                                        {selected && <Check className="w-3 h-3 text-[#2b6cb0]" />}
+                                        {selected && <Check className="w-3 h-3 text-[#2563eb]" />}
                                         <span>{combo.baseName}</span>
 
                                       </button>
@@ -4681,7 +4678,8 @@ const ClinicConsultPage = () => {
                                 <div className="px-2 py-1.5 flex flex-wrap gap-1 border-t border-[#e2e8f0]">
                                   {dept.diseaseKeys.map((dk) => {
                                     const gen = allSearchableDiagnoses.find((dd) => dd.key === dk);
-                                    const selected = record.diagnoses.some(
+                                    const targetArr = diagnosisTarget === 'preliminary' ? record.preliminaryDiagnoses : record.diagnoses;
+                                    const selected = targetArr.some(
                                       (di) => di.diseaseKey === dk,
                                     );
                                     if (!gen) return null;
@@ -4690,14 +4688,14 @@ const ClinicConsultPage = () => {
                                         key={dk}
                                         type="button"
                                         onClick={() => addDiagnosis(dk)}
-                                        className={`px-1.5 py-0.5 text-xs border rounded-[2px] transition-colors flex items-center gap-1 ${
+                                        className={`px-1.5 py-0.5 text-xs border-2 rounded-[2px] transition-colors flex items-center gap-1 ${
                                           selected
-                                            ? 'bg-[#c6f6d5] text-[#276749] border-[#38a169] hover:bg-[#9ae6b4]'
-                                            : 'bg-white text-[#1a202c] border-[#cbd5e0] hover:border-[#38a169] hover:text-[#38a169]'
+                                            ? 'bg-[#eff6ff] text-[#2563eb] border-[#2563eb]'
+                                            : 'bg-white text-[#1a202c] border-[#cbd5e0] hover:border-[#2563eb] hover:text-[#2563eb]'
                                         }`}
                                         style={{ fontFamily: '"SimSun", "宋体", serif' }}
                                       >
-                                        {selected && <Check className="w-3 h-3 text-[#38a169]" />}
+                                        {selected && <Check className="w-3 h-3 text-[#2563eb]" />}
                                         <span>{gen.name}</span>
 
                                       </button>

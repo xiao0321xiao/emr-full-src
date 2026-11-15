@@ -297,7 +297,7 @@ export function OutpatientRecordA4({
       <div className="record-section section-block keep-together">
         <span className="section-label">初 步 印 象：</span>
         <div className="section-content" style={{ textIndent: 0 }}>
-          {renderPreliminaryImpression(content) || <span className="text-slate-400">—</span>}
+          {renderPreliminaryImpression(content)}
         </div>
       </div>
 
