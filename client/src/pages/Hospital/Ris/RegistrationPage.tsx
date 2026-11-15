@@ -609,7 +609,7 @@ export default function RegistrationPage() {
                     ...editForm,
                     id: p.id,
                     name: p.name,
-                    age: p.age || Number(editForm.age) || 0,
+                    age: Number(p.age) || Number(editForm.age) || 0,
                     gender: p.gender || editForm.gender,
                   });
                 }}
