@@ -530,7 +530,7 @@ export default function StudyListPage() {
                     patientId: p.id,
                     patientName: p.name,
                     gender: p.gender || editForm.gender,
-                    age: p.age || Number(editForm.age) || 0,
+                    age: Number(p.age) || Number(editForm.age) || 0,
                   });
                 }}
                 allowCreate

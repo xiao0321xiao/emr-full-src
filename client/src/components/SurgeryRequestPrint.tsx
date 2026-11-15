@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { getSignatureByName, hasRealSignature } from '@client/src/utils/signature-utils';
 import { formatSurgeriesList } from '@client/src/utils/surgery-code';
 import { formatAge } from '@shared/utils/age';
@@ -127,6 +127,25 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
     return true;
   };
 
+  const headerWrapRef = useRef<HTMLDivElement>(null);
+  const [enNameScale, setEnNameScale] = useState<number>(1);
+
+  useEffect(() => {
+    if (!headerWrapRef.current) return;
+    const cnEl = headerWrapRef.current.querySelector(
+      '.surgery-request-header .doc-hospital-name-cn',
+    ) as HTMLElement | null;
+    const enEl = headerWrapRef.current.querySelector(
+      '.surgery-request-header .doc-hospital-name-en',
+    ) as HTMLElement | null;
+    if (!cnEl || !enEl) return;
+    const cnW = cnEl.getBoundingClientRect().width;
+    const enW = enEl.getBoundingClientRect().width;
+    if (cnW > 0 && enW > 0) {
+      setEnNameScale(cnW / enW);
+    }
+  }, []);
+
   const outerStyle: React.CSSProperties = {
     width: '100%',
     boxSizing: 'border-box',
@@ -136,6 +155,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
     lineHeight: LINE_HEIGHT,
     WebkitPrintColorAdjust: 'exact',
     printColorAdjust: 'exact',
+    ['--en-name-scale' as string]: enNameScale,
   };
 
   const labelStyle: React.CSSProperties = {
@@ -280,24 +300,62 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
   return (
     <div className={className} style={{ fontFamily: FONT }}>
       <div id="surgery-request-paper" style={outerStyle}>
-        <DocumentPrintHeader
-          title="手术申请单"
-          titleEn="SURGERY REQUEST FORM"
-          className="surgery-request-header"
-        />
+        <div ref={headerWrapRef}>
+          <DocumentPrintHeader
+            title="手术申请单"
+            titleEn="SURGERY REQUEST FORM"
+            className="surgery-request-header"
+          />
+        </div>
         <style>{`
+          .surgery-request-header { margin: 0 auto 16px !important; width: 642.844px !important; }
           .surgery-request-header .doc-header-row {
-            transform-origin: center top;
+            justify-content: center !important;
+            gap: 7px !important;
           }
           .surgery-request-header .doc-hospital-emblem {
-            width: 52.2px !important;
-            height: 52.2px !important;
+            width: 64px !important;
+            height: 64px !important;
+            object-fit: contain !important;
+            flex-shrink: 0 !important;
+            overflow: visible !important;
+            border-radius: 0 !important;
+          }
+          .surgery-request-header .doc-hospital-names {
+            flex: 0 0 auto !important;
+            width: auto !important;
           }
           .surgery-request-header .doc-hospital-name-cn {
-            font-size: 18pt !important;
+            display: block !important;
+            font-size: 19.8pt !important;
+            font-weight: 700 !important;
+            letter-spacing: 0.5px !important;
+            text-align: center !important;
+            white-space: nowrap !important;
+            width: auto !important;
+          }
+          .surgery-request-header .doc-hospital-name-cn > span {
+            display: inline !important;
+            flex: none !important;
           }
           .surgery-request-header .doc-hospital-name-en {
-            font-size: 8.1pt !important;
+            font-size: 9pt !important;
+            font-weight: 700 !important;
+            white-space: nowrap !important;
+            display: block !important;
+            text-align: center !important;
+            width: auto !important;
+            transform: scaleX(var(--en-name-scale, 1)) !important;
+            transform-origin: center center !important;
+          }
+          .surgery-request-header .doc-hospital-name-en > span {
+            display: inline !important;
+            flex: none !important;
+          }
+          .surgery-request-header.with-divider::after {
+            width: 642.844px !important;
+            left: 0 !important;
+            transform: none !important;
           }
         `}</style>
         <div
