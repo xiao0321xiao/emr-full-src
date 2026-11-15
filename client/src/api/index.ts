@@ -20,6 +20,7 @@ import type {
   AdminSettingsResponse,
   SearchAssessmentsParams,
   SearchAssessmentsResponse,
+  GetCompletedScaleKeysResponse,
   Announcement,
   AdminListAnnouncementsResponse,
   AdminCreateAnnouncementRequest,
@@ -101,6 +102,21 @@ export async function getAssessmentsByClinicRecordId(
     return response.data;
   } catch (error) {
     logger.error('获取病历测评结果失败', error);
+    throw error;
+  }
+}
+
+export async function getCompletedScaleKeys(
+  clinicRecordId: string
+): Promise<GetCompletedScaleKeysResponse> {
+  try {
+    const response = await axiosForBackend({
+      url: `/api/assessments/completed-scales?clinicRecordId=${encodeURIComponent(clinicRecordId)}`,
+      method: 'GET',
+    });
+    return response.data;
+  } catch (error) {
+    logger.error('获取已完成量表列表失败', error);
     throw error;
   }
 }

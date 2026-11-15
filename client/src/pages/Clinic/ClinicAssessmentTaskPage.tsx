@@ -5,7 +5,7 @@ import { logger } from '@lark-apaas/client-toolkit/logger';
 import { Button } from '@client/src/components/ui/button';
 import { scales, type ScaleConfig, SCALE_LIST_FOR_EXAM } from '@client/src/data/scales';
 import { PSYCHOLOGICAL_ASSESSMENT_SCALES } from '@client/src/data/clinic';
-import { createAssessment, getAssessmentCode } from '@client/src/api/index';
+import { createAssessment, getAssessmentCode, getCompletedScaleKeys } from '@client/src/api/index';
 import { getClinicRecord } from '@client/src/api/clinic';
 import { calculateScore } from '@client/src/utils/scoring';
 import { evaluateReliability } from '@client/src/utils/reliability';
@@ -129,6 +129,8 @@ const ClinicAssessmentTaskPage: React.FC = () => {
   const [codeInfo, setCodeInfo] = useState<import('@shared/api.interface').GetAssessmentCodeResponse | null>(null);
   const [codeLoading, setCodeLoading] = useState<boolean>(false);
   const [codeError, setCodeError] = useState<string | null>(null);
+  const [completedScaleKeys, setCompletedScaleKeys] = useState<Set<string>>(new Set());
+  const [completedScalesLoaded, setCompletedScalesLoaded] = useState<boolean>(false);
 
   // 测评码一次性校验（后端校验，优先级高于 localStorage）
   useEffect(() => {
@@ -164,7 +166,7 @@ const ClinicAssessmentTaskPage: React.FC = () => {
     };
   }, [assessmentCode]);
 
-  // 专属码一次性检查 + 后台扫码自动带出患者信息
+  // 专属码一次性检查 + 后台扫码自动带出患者信息 + 拉取已完成量表
   useEffect(() => {
     if (!clinicRecordId) return;
 
@@ -182,8 +184,9 @@ const ClinicAssessmentTaskPage: React.FC = () => {
       // ignore parse error
     }
 
-    // 后台扫码：根据病历记录自动填充患者信息
     let cancelled = false;
+
+    // 后台扫码：根据病历记录自动填充患者信息
     (async () => {
       try {
         const rec = await getClinicRecord(clinicRecordId);
@@ -202,6 +205,20 @@ const ClinicAssessmentTaskPage: React.FC = () => {
         logger.warn('获取病历信息失败', err);
       }
     })();
+
+    // 拉取该病历下已完成的量表 key，用于过滤掉已测过的量表
+    (async () => {
+      try {
+        const res = await getCompletedScaleKeys(clinicRecordId);
+        if (cancelled) return;
+        setCompletedScaleKeys(new Set(res.scaleKeys));
+      } catch (err: unknown) {
+        logger.warn('获取已完成量表列表失败', err);
+      } finally {
+        if (!cancelled) setCompletedScalesLoaded(true);
+      }
+    })();
+
     return () => {
       cancelled = true;
     };
@@ -212,7 +229,7 @@ const ClinicAssessmentTaskPage: React.FC = () => {
     clinicRecordId || nameParam || genderParam || ageParam || departmentParam || educationParam,
   );
 
-  type TaskScaleItem = { scale: ScaleConfig; hasQuestions: boolean };
+  type TaskScaleItem = { scale: ScaleConfig; hasQuestions: boolean; completed: boolean };
 
   const scaleItems: TaskScaleItem[] = useMemo(() => {
     const result: TaskScaleItem[] = [];
@@ -224,22 +241,29 @@ const ClinicAssessmentTaskPage: React.FC = () => {
         seenKeys.add(s.key);
         // 用通用模板补全：确保每个量表都有题目和计分规则
         const enhanced = ensureScaleWithQuestions(s);
-        result.push({ scale: enhanced, hasQuestions: true });
+        const completed = completedScaleKeys.has(s.key);
+        result.push({ scale: enhanced, hasQuestions: true, completed });
       } else {
         logger.warn(`[ClinicAssessmentTask] 未找到量表："${key}"`);
       }
     }
     return result;
-  }, [scaleKeyList]);
+  }, [scaleKeyList, completedScaleKeys]);
 
-  const validScales = scaleItems.map((it) => it.scale);
-  const questionIndexMap = useMemo(() => {
-    const map = new Map<number, number>();
-    for (let i = 0; i < scaleItems.length; i++) {
-      map.set(i, i);
-    }
-    return map;
-  }, [scaleItems]);
+  const pendingScaleItems = useMemo(
+    () => scaleItems.filter((it) => !it.completed),
+    [scaleItems],
+  );
+  const completedScaleItems = useMemo(
+    () => scaleItems.filter((it) => it.completed),
+    [scaleItems],
+  );
+  // 全部量表都已完成（需要等已完成列表加载完毕再判断）
+  const allCompleted = clinicRecordId && completedScalesLoaded
+    ? scaleItems.length > 0 && pendingScaleItems.length === 0
+    : false;
+
+  const validScales = pendingScaleItems.map((it) => it.scale);
 
   const [phase, setPhase] = useState<Phase>('intro');
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -268,8 +292,7 @@ const ClinicAssessmentTaskPage: React.FC = () => {
 
   const currentScale = validScales[currentIndex];
   const isLast = currentIndex === validScales.length - 1;
-  const totalDisplayIndex =
-    currentScale !== undefined ? (questionIndexMap.get(currentIndex) ?? currentIndex) : 0;
+  const totalScales = pendingScaleItems.length;
 
   const handleStart = useCallback(() => {
     setPhase('info');
@@ -436,6 +459,25 @@ const ClinicAssessmentTaskPage: React.FC = () => {
     );
   }
 
+  // 全部量表都已完成
+  if (allCompleted) {
+    return (
+      <div className="min-h-screen bg-[#f7fafc] flex items-center justify-center p-6">
+        <div className="bg-white rounded-lg shadow-sm p-8 max-w-md text-center">
+          <CheckCircle2 className="w-12 h-12 text-emerald-500 mx-auto mb-3" />
+          <h2 className="text-lg font-bold text-[#1a202c] mb-2">该患者已完成全部量表</h2>
+          <p className="text-sm text-[#4a5568] mb-6">
+            本次开具的 {scaleItems.length} 个量表均已完成测评。如需重新测评，请联系医生开具新的测评单。
+          </p>
+          <Button onClick={() => navigate('/')}>
+            <Home className="w-4 h-4 mr-2" />
+            返回首页
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
   if (scaleItems.length === 0) {
     return (
       <div className="min-h-screen bg-[#f7fafc] flex items-center justify-center p-6">
@@ -450,7 +492,7 @@ const ClinicAssessmentTaskPage: React.FC = () => {
     );
   }
 
-  const totalQuestions = scaleItems.reduce(
+  const totalQuestions = pendingScaleItems.reduce(
     (sum, it) => sum + (it.scale.total ?? 0),
     0,
   );
@@ -462,11 +504,16 @@ const ClinicAssessmentTaskPage: React.FC = () => {
           <div className="bg-white rounded-lg shadow-sm p-6">
             <h1 className="text-xl font-bold text-[#1a202c] mb-3">综合心理测评</h1>
              <p className="text-sm text-[#4a5568] mb-4">
-               本次测评共包含 {scaleItems.length} 个量表，
-               总计约 {totalQuestions} 道题，预计用时 15-30 分钟。
+               本次测评共 {pendingScaleItems.length} 个量表待完成，
+               总计约 {totalQuestions} 道题，预计用时 10-25 分钟。
+               {completedScaleItems.length > 0 && (
+                 <span className="block mt-1 text-emerald-600">
+                   您已完成 {completedScaleItems.length} 个量表，无需重复作答。
+                 </span>
+               )}
              </p>
              <div className="space-y-2 mb-6">
-               {scaleItems.map((item, i) => (
+               {pendingScaleItems.map((item, i) => (
                  <div
                    key={item.scale.key}
                    className="flex items-center gap-3 p-3 bg-[#f7fafc] rounded text-sm"
@@ -481,6 +528,22 @@ const ClinicAssessmentTaskPage: React.FC = () => {
                    </div>
                  </div>
                ))}
+               {completedScaleItems.length > 0 && (
+                 <div className="pt-2 mt-2 border-t border-slate-200">
+                   <div className="text-xs text-slate-400 mb-2">已完成的量表</div>
+                   {completedScaleItems.map((item) => (
+                     <div
+                       key={item.scale.key}
+                       className="flex items-center gap-3 p-2 bg-emerald-50/60 rounded text-sm"
+                     >
+                       <CheckCircle2 className="w-5 h-5 text-emerald-500 flex-shrink-0" />
+                       <div className="flex-1 min-w-0 text-emerald-700">
+                         {item.scale.name}
+                       </div>
+                     </div>
+                   ))}
+                 </div>
+               )}
              </div>
             <p className="text-xs text-[#718096] mb-5">
               请在安静环境下完成，所有题目均为必答。测评完成后将生成综合报告。
@@ -506,7 +569,7 @@ const ClinicAssessmentTaskPage: React.FC = () => {
           <div>
             <div className="bg-white rounded-lg shadow-sm mb-3 p-3 flex items-center justify-between text-sm">
               <span className="text-[#4a5568]">
-                 第 {totalDisplayIndex + 1} / {scaleItems.length} 个量表
+                 第 {currentIndex + 1} / {totalScales} 个量表
                </span>
               <span className="text-[#2c5282] font-medium">{currentScale.name}</span>
             </div>
@@ -558,7 +621,7 @@ const ClinicAssessmentTaskPage: React.FC = () => {
             </div>
             <div className="space-y-2 mb-6">
               {completedIds.map((id, idx) => {
-                const scale = scaleItems[idx]?.scale;
+                const scale = pendingScaleItems[idx]?.scale;
                 return (
                   <div
                     key={id}

@@ -1242,7 +1242,7 @@ const ClinicConsultPage = () => {
                   subtype: d.subtype,
                   course: d.course,
                   specifiers: d.specifiers,
-                  customName: d.displayName,
+                  customName: d.customName || d.displayName,
                   isSuspected: d.isSuspected,
                 })),
                 prescriptions: (serverRecord.prescriptions || []).map((p) => ({
@@ -3006,6 +3006,7 @@ const ClinicConsultPage = () => {
         return {
           diseaseKey: di.diseaseKey,
           displayName,
+          customName: di.customName,
           episodeType: di.episodeType,
           severity: di.severity,
           subtype: di.subtype,
@@ -3090,6 +3091,7 @@ const ClinicConsultPage = () => {
           displayName: d.customName,
           customName: d.customName,
         }) || d.customName || '',
+        customName: d.customName,
         suspected: d.isSuspected ?? false,
       })),
       diagnoses: apiDiagnoses,
@@ -3753,7 +3755,7 @@ const ClinicConsultPage = () => {
                    </div>
                   ))}
 
-               <div className="flex items-start gap-2">
+                   <div className="flex items-start gap-2">
                      <label className="text-xs text-[#4a5568] w-16 flex-shrink-0 pt-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
                        补充说明：
                      </label>
@@ -3768,6 +3770,110 @@ const ClinicConsultPage = () => {
                    </div>
                 </div>
               </div>
+               {/* 专科检查：科室选择 + 添加按钮 */}
+               <div className="flex items-center gap-2">
+                 <span className="flex-shrink-0 text-sm" style={labelStyle}>
+                   专科检查：
+                 </span>
+                 <ComboboxSelect
+                   value={auxSpecialtyDepartment}
+                   onChange={(val) => setAuxSpecialtyDepartment(val || '')}
+                   options={specialtyDeptOptions}
+                   placeholder="选择科室"
+                   searchPlaceholder="输入科室名搜索..."
+                   allowCustom={true}
+                   size="sm"
+                   className="flex-1 min-w-[120px] max-w-[200px]"
+                 />
+                 <button
+                   type="button"
+                   onClick={addAuxSpecialtyExam}
+                   disabled={!auxSpecialtyDepartment.trim()}
+                   className="px-2.5 py-1 text-xs bg-[#38a169] text-white rounded-[2px] hover:bg-[#2f855a] transition-colors flex-shrink-0 whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
+                   style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                 >
+                   + 添加专科检查
+                 </button>
+               </div>
+               {/* 专科检查列表 */}
+               {(record.auxiliaryExamSpecialtyExams || []).length > 0 && (
+                 <div className="space-y-1.5">
+                   {(record.auxiliaryExamSpecialtyExams || []).map((item) => (
+                     <div
+                       key={item.id}
+                       className="px-2 py-1.5 bg-[#ebf4ff] border border-[#bee3f8] rounded-[2px] space-y-1.5"
+                     >
+                       <div className="flex items-center justify-between gap-2">
+                         <span className="text-xs text-[#3182ce] font-medium" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                           {item.name}
+                         </span>
+                         <button
+                           type="button"
+                           onClick={() => removeAuxSpecialtyExam(item.id)}
+                           className="text-[#3182ce]/60 hover:text-[#c53030] flex-shrink-0"
+                           aria-label={`删除${item.name}`}
+                         >
+                           <X className="w-3 h-3" />
+                         </button>
+                       </div>
+                       <textarea
+                         rows={1}
+                         value={item.result}
+                         onChange={(e) => updateAuxSpecialtyExam(item.id, { result: e.target.value })}
+                         placeholder="请输入专科检查内容/结果"
+                         className={`${textareaClass} text-xs`}
+                         style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                       />
+                       <div className="grid grid-cols-3 gap-1.5">
+                         {specialtyHasExamSite(item.category) && (
+                           <div>
+                             <label className="text-[10px] text-[#718096] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                               检查部位
+                             </label>
+                             <ComboboxSelect
+                               value={item.examSite || ''}
+                               onChange={(val) => updateAuxSpecialtyExam(item.id, { examSite: val })}
+                               options={(SPECIALTY_SITE_PRESETS[item.category] || []).map((s) => ({ value: s, label: s }))}
+                               placeholder="请选择"
+                               searchPlaceholder="输入或搜索..."
+                               allowCustom={true}
+                               size="sm"
+                             />
+                           </div>
+                         )}
+                         <div>
+                           <label className="text-[10px] text-[#718096] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                             检查目的
+                           </label>
+                           <ComboboxSelect
+                             value={item.examPurpose || ''}
+                             onChange={(val) => updateAuxSpecialtyExam(item.id, { examPurpose: val })}
+                             options={(SPECIALTY_PURPOSE_PRESETS[item.category] || []).map((s) => ({ value: s, label: s }))}
+                             placeholder="请选择"
+                             searchPlaceholder="输入或搜索..."
+                             allowCustom={true}
+                             size="sm"
+                           />
+                         </div>
+                         <div>
+                           <label className="text-[10px] text-[#718096] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                             临床诊断
+                           </label>
+                           <ComboboxSelect
+                             value={item.clinicalDiagnosis || ''}
+                             onChange={(val) => updateAuxSpecialtyExam(item.id, { clinicalDiagnosis: val })}
+                             options={allSearchableDiagnoses.map((d) => ({ value: d.name, label: d.name }))}
+                             placeholder="请选择"
+                             searchPlaceholder="输入诊断名搜索..."
+                             allowCustom={true}
+                             size="sm"
+                           />
+                         </div>
+                       </div>
+                     </div>
+                   ))}
+                 </div>
+               )}
             </div>
           </div>
 
@@ -3801,28 +3907,7 @@ const ClinicConsultPage = () => {
                    选择心理测评
                  </button>
                </div>
-               {/* 专科检查：科室选择 + 添加按钮 */}
-               <div className="flex items-center gap-2">
-                 <ComboboxSelect
-                   value={auxSpecialtyDepartment}
-                   onChange={(val) => setAuxSpecialtyDepartment(val || '')}
-                   options={specialtyDeptOptions}
-                   placeholder="选择科室"
-                   searchPlaceholder="输入科室名搜索..."
-                   allowCustom={true}
-                   size="sm"
-                   className="flex-1 min-w-[120px] max-w-[200px]"
-                 />
-                 <button
-                   type="button"
-                   onClick={addAuxSpecialtyExam}
-                   disabled={!auxSpecialtyDepartment.trim()}
-                   className="px-2.5 py-1 text-xs bg-[#38a169] text-white rounded-[2px] hover:bg-[#2f855a] transition-colors flex-shrink-0 whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
-                   style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                 >
-                   + 添加专科检查
-                 </button>
-               </div>
+
                {(selectedAuxExamItemsWithCustom.length > 0 || auxExamOther.trim()) && (
                  <div className="space-y-1.5">
                    {selectedAuxExamItemsWithCustom.map((item) => {
@@ -3970,88 +4055,7 @@ const ClinicConsultPage = () => {
                    )}
                  </div>
                )}
-               {/* 辅助检查-专科检查 */}
-               {(record.auxiliaryExamSpecialtyExams || []).length > 0 && (
-                 <div className="space-y-1.5">
-                   <p className="text-xs text-[#2c5282] font-medium" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-                     专科检查
-                   </p>
-                   {(record.auxiliaryExamSpecialtyExams || []).map((item) => (
-                     <div
-                       key={item.id}
-                       className="px-2 py-1.5 bg-[#ebf4ff] border border-[#bee3f8] rounded-[2px] space-y-1.5"
-                     >
-                       <div className="flex items-center justify-between gap-2">
-                         <span className="text-xs text-[#3182ce] font-medium" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-                           {item.name}
-                         </span>
-                         <button
-                           type="button"
-                           onClick={() => removeAuxSpecialtyExam(item.id)}
-                           className="text-[#3182ce]/60 hover:text-[#c53030] flex-shrink-0"
-                           aria-label={`删除${item.name}`}
-                         >
-                           <X className="w-3 h-3" />
-                         </button>
-                       </div>
-                       <textarea
-                         rows={1}
-                         value={item.result}
-                         onChange={(e) => updateAuxSpecialtyExam(item.id, { result: e.target.value })}
-                         placeholder="请输入专科检查内容/结果"
-                         className={`${textareaClass} text-xs`}
-                         style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                       />
-                       <div className="grid grid-cols-3 gap-1.5">
-                         {specialtyHasExamSite(item.category) && (
-                           <div>
-                             <label className="text-[10px] text-[#718096] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-                               检查部位
-                             </label>
-                             <ComboboxSelect
-                               value={item.examSite || ''}
-                               onChange={(val) => updateAuxSpecialtyExam(item.id, { examSite: val })}
-                               options={(SPECIALTY_SITE_PRESETS[item.category] || []).map((s) => ({ value: s, label: s }))}
-                               placeholder="请选择"
-                               searchPlaceholder="输入或搜索..."
-                               allowCustom={true}
-                               size="sm"
-                             />
-                           </div>
-                         )}
-                         <div>
-                           <label className="text-[10px] text-[#718096] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-                             检查目的
-                           </label>
-                           <ComboboxSelect
-                             value={item.examPurpose || ''}
-                             onChange={(val) => updateAuxSpecialtyExam(item.id, { examPurpose: val })}
-                             options={(SPECIALTY_PURPOSE_PRESETS[item.category] || []).map((s) => ({ value: s, label: s }))}
-                             placeholder="请选择"
-                             searchPlaceholder="输入或搜索..."
-                             allowCustom={true}
-                             size="sm"
-                           />
-                         </div>
-                         <div>
-                           <label className="text-[10px] text-[#718096] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-                             临床诊断
-                           </label>
-                           <ComboboxSelect
-                             value={item.clinicalDiagnosis || ''}
-                             onChange={(val) => updateAuxSpecialtyExam(item.id, { clinicalDiagnosis: val })}
-                             options={allSearchableDiagnoses.map((d) => ({ value: d.name, label: d.name }))}
-                             placeholder="请选择"
-                             searchPlaceholder="输入诊断名搜索..."
-                             allowCustom={true}
-                             size="sm"
-                           />
-                         </div>
-                       </div>
-                     </div>
-                   ))}
-                 </div>
-               )}
+
             </div>
           </div>
 
@@ -4578,7 +4582,7 @@ const ClinicConsultPage = () => {
                                 return;
                               }
                               const item: DiagnosisItem = {
-                                diseaseKey: `cust:${crypto.randomUUID()}`,
+                                diseaseKey: d.key,
                                 customName: d.baseName,
                                 customIcd10: d.icd10,
                               };

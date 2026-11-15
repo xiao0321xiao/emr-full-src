@@ -677,8 +677,16 @@ export function buildPrintHtml(
     ? `一般状况：${physExam.general.trim()}`
     : '';
 
-  const specialtyExamItems = (physExam?.customSpecialtyExams ?? [])
-    .filter((e) => e.name);
+  // 合并 auxiliaryExamSpecialtyExams（新字段）和 customSpecialtyExams（旧字段，兼容旧数据），按 name 去重，auxiliary 优先
+  const auxSpecialty = record.auxiliaryExamSpecialtyExams ?? [];
+  const oldSpecialty = physExam?.customSpecialtyExams ?? [];
+  const seenSpecialtyNames = new Set<string>();
+  const specialtyExamItems = [...auxSpecialty, ...oldSpecialty].filter((e) => {
+    if (!e.name) return false;
+    if (seenSpecialtyNames.has(e.name)) return false;
+    seenSpecialtyNames.add(e.name);
+    return true;
+  });
   const specialtyExamHtml = specialtyExamItems.length > 0
     ? specialtyExamItems
       .map((item) => {
