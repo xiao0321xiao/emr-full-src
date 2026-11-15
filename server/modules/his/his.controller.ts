@@ -537,6 +537,11 @@ class CreateHospitalCertificateDto implements CreateHospitalCertificateRequest {
 
   @IsString()
   @IsOptional()
+  @MaxLength(50)
+  appointmentBed?: string;
+
+  @IsString()
+  @IsOptional()
   outpatientDate?: string;
 
   @IsString()
@@ -616,6 +621,11 @@ class UpdateHospitalCertificateDto implements UpdateHospitalCertificateRequest {
   @IsOptional()
   @MaxLength(100)
   appointmentWard?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
+  appointmentBed?: string;
 
   @IsString()
   @IsOptional()

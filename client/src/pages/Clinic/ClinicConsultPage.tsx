@@ -3163,9 +3163,10 @@ const ClinicConsultPage = () => {
       setHospitalCertOpen(false);
       setIsHistoryCertView(false);
       setHospitalCertPrintOpen(true);
-    } catch (err) {
+    } catch (err: unknown) {
       logger.error('开具住院证失败', err);
-      toast.error('开具住院证失败，请重试');
+      const msg = (err as { response?: { data?: { error?: { message?: string } } } })?.response?.data?.error?.message;
+      toast.error(msg ? `开具住院证失败：${msg}` : '开具住院证失败，请重试');
     } finally {
       setHospitalCertSubmitting(false);
     }
