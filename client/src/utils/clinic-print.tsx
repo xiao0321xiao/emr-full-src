@@ -28,7 +28,7 @@ import {
 } from '@client/src/components/print/DocumentPrintHeader';
 import { getDrugDisplayName } from './drug-name-map';
 import { formatAge } from './format-age';
-import { extractScaleKeysFromText, convertScaleDetailsToChinese, getAssessmentScaleDisplayName, decodeAuxExamScalesFromText, stripSelfClinicianSuffix, cleanPendingMarkers, normalizeAuxExamText, formatPrescriptionDisplay } from '@client/src/data/clinic';
+import { extractScaleKeysFromText, convertScaleDetailsToChinese, getAssessmentScaleDisplayName, decodeAuxExamScalesFromText, stripSelfClinicianSuffix, cleanPendingMarkers, normalizeAuxExamText, formatPrescriptionDisplay, type PrescriptionItem } from '@client/src/data/clinic';
 import {
   walkAndInlineStyles,
   preloadImagesToDataUrl,
@@ -572,7 +572,7 @@ export function buildPrintHtml(
                  const manufacturer = String(p.manufacturer ?? pAny.factory ?? pAny.producer ?? '').trim();
                  const spec = String(pAny.specification ?? pAny.spec ?? p.specLabel ?? '').trim();
                  const qtyUnit = p.quantityUnit || (p.quantity ? '盒' : '');
-                 const display = formatPrescriptionDisplay(p);
+                 const display = formatPrescriptionDisplay(p as unknown as PrescriptionItem);
                  const usageLine = display.usageLine || '';
                  return `
                    <div class="rx-item">
