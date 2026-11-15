@@ -63,6 +63,7 @@ import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
+import { DocumentPrintHeader } from '@client/src/components/print/DocumentPrintHeader';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import {
   docTemplates,
@@ -1406,22 +1407,35 @@ export default function DocFormPage() {
               {record.formData.psychotropicCategory?.includes('第一类') ? '精一' : '精二'}
             </Badge>
           )}
-          <HospitalHeader
-            hospitalName={hospitalName}
-            hospitalEnName={hospitalEnName}
-            title={template.name}
-            titleColor={template.id === 54 ? '#b91c1c' : template.id === 55 ? '#be185d' : '#000'}
-            showPatientInfo={template.id !== 9}
-            patientInfo={{
-              department: String(record.formData.department || record.formData.dept || ''),
-              ward: String(record.formData.ward || ''),
-              bedNo: String(record.formData.bedNo || ''),
-              inpatientNo: String(record.formData.inpatientNo || record.formData.patientNo || ''),
-              patientName: record.patientName || String(record.formData.patientName || ''),
-              gender: String(record.formData.gender || ''),
-              age: String(record.formData.age || ''),
-            }}
-          />
+          <div style={{ display: 'flex', justifyContent: 'center' }}>
+            <DocumentPrintHeader
+              hospitalName={hospitalName}
+              hospitalEnName={hospitalEnName}
+              title={template.name}
+              showDivider
+              emblemMode="fixed"
+            />
+          </div>
+          {/* 患者信息行（表头下方） */}
+          {template.id !== 9 && (
+            <div style={{
+              width: '100%',
+              maxWidth: '642.844px',
+              margin: '0 auto 8px',
+              fontSize: '13px',
+              display: 'flex',
+              flexWrap: 'wrap',
+              justifyContent: 'space-between',
+              gap: '4px 16px',
+            }}>
+              <span>科　　别：{record.formData.department || record.formData.dept || '___________'}</span>
+              <span>床　　号：{record.formData.bedNo || '___________'}</span>
+              <span>姓　　名：{record.patientName || record.formData.patientName || '___________'}</span>
+              <span>性　　别：{record.formData.gender || '___________'}</span>
+              <span>年　　龄：{record.formData.age || '___________'}</span>
+              <span>住院号：{record.formData.inpatientNo || record.formData.patientNo || '___________'}</span>
+            </div>
+          )}
               {template.id === 54 && (
                 <div className="text-red-600 font-medium text-center" style={{ fontSize: '12px', marginTop: '4px' }}>
                   麻醉药品专用处方 处方编号：{record.formData.prescriptionNo || '____________'}
@@ -1685,6 +1699,15 @@ function isDepartmentField(field: DocField): boolean {
   return false;
 }
 
+// 判断字段是否为评估者字段（混合医师+治疗师）
+function isAssessorField(field: DocField): boolean {
+  if (field.type === 'assessor') return true;
+  if (field.type !== 'text') return false;
+  if (field.label === '评估者' || field.label === '评估者签名') return true;
+  if (/^assessor/i.test(field.key)) return true;
+  return false;
+}
+
 // 判断字段是否为医师类字段（自动渲染为医生下拉选择）
 function isDoctorField(field: DocField): boolean {
   if (field.type === 'doctor') return true;
@@ -1767,13 +1790,14 @@ function InlineDepartmentSelect({
       </PopoverTrigger>
       <PopoverContent className="w-[280px] p-2" align="start" side="bottom" sideOffset={2}>
         <div className="relative mb-2">
-          <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
+          <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 inline-search-icon" />
           <Input
             ref={inputRef}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="搜索科室"
             className="pl-7 h-8 text-sm"
+            style={{ paddingLeft: '28px' }}
           />
         </div>
         <div className="max-h-[280px] overflow-y-auto">
@@ -1870,13 +1894,14 @@ function InlineDoctorSelect({
       </PopoverTrigger>
       <PopoverContent className="w-[300px] p-2" align="start" side="bottom" sideOffset={2}>
         <div className="relative mb-2">
-          <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
+          <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 inline-search-icon" />
           <Input
             ref={inputRef}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="搜索医生姓名/科室/职称"
             className="pl-7 h-8 text-sm"
+            style={{ paddingLeft: '28px' }}
           />
         </div>
         <div className="max-h-[300px] overflow-y-auto">
@@ -1985,9 +2010,10 @@ function renderFormSections(
         />
       );
     }
-    // type='doctor' 字段：签名样式（多医生 + 姓名+签名图并排 + 日期在下方）
-    if (field.type === 'doctor') {
+    // type='doctor' 或评估者字段：签名样式（多选 + 姓名+签名图并排 + 日期在下方）
+    if (field.type === 'doctor' || isAssessorField(field)) {
       const names = getArr(field.key);
+      const isAssessor = isAssessorField(field);
       // 找同 section 的签名字段配对日期
       const dateField = findSignDateField(sectionFields, field);
       const dateVal = dateField ? getStr(dateField.key) : '';
@@ -2078,95 +2104,82 @@ function renderFormSections(
 
       return (
         <div className="flex-1 w-full">
-          <div className="flex items-center gap-3 flex-wrap">
+          <div className="flex items-center justify-between flex-wrap gap-2">
             <SignatureSelect
-              role="doctor"
+              role={isAssessor ? 'doctor' : 'doctor'}
+              mixedRoles={isAssessor ? ['doctor', 'therapist'] : undefined}
               label={field.label}
               values={names}
               onChange={(vals) => updateFieldArray(field.key, vals)}
               editable
               multiple
               variant="text"
-              width={160}
+              width={isAssessor ? 320 : 280}
             />
           </div>
-          {/* 已选签名展示（独立展示行，右对齐；内部左对齐：日期标签与签名标签左对齐，宽度=姓名+签名图宽） */}
-          {names.length > 0 && (
+          {/* 签名日期行（与签名选择器配套，右对齐） */}
+          {names.length > 0 && dateField && (
             <div className="mt-1" style={{ display: 'flex', justifyContent: 'flex-end' }}>
               <div
                 style={{
-                  display: 'inline-flex',
-                  flexDirection: 'column',
-                  alignItems: 'flex-start',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
                   minWidth: 0,
                 }}
               >
-                {renderSignatures()}
-                {/* 日期时间：在签名行正下方，日期标签与签名标签左对齐，日期行宽度=签名行宽度 */}
-                {dateField && (
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      marginTop: '4px',
-                      width: '100%',
-                      gap: '6px',
-                    }}
-                  >
-                    <span
-                      style={{
-                        fontSize: '12px',
-                        color: '#64748b',
-                        whiteSpace: 'nowrap',
-                        flexShrink: 0,
-                        fontFamily: 'SimSun, "宋体", serif',
-                        letterSpacing: '0',
-                      }}
-                    >
-                      日　　期：
-                    </span>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flex: 1, minWidth: 0 }}>
-                      <Popover>
-                        <PopoverTrigger asChild>
-                          <button
-                            type="button"
-                            className={`text-xs text-left px-1 bg-transparent border-0 focus:outline-none focus:border-blue-500 hover:border-slate-400 transition-colors ${!dateVal ? 'text-slate-400' : 'text-slate-700'}`}
-                            style={{ minWidth: '100px', fontFamily: '"SimSun", "宋体", serif' }}
-                          >
-                            {splitDateTime(dateVal).date || '请选择日期'}
-                          </button>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-auto p-0" align="start" side="bottom" sideOffset={2}>
-                          <Calendar
-                            mode="single"
-                            selected={dateVal ? new Date(splitDateTime(dateVal).date) : undefined}
-                            onSelect={(d) => {
-                              if (d) {
-                                const { time } = splitDateTime(dateVal);
-                                updateField(dateField.key, `${formatDate(d)} ${time || '00:00'}`);
-                              }
-                            }}
-                            initialFocus
-                          />
-                        </PopoverContent>
-                      </Popover>
-                      <input
-                        type="time"
-                        value={splitDateTime(dateVal).time || '00:00'}
-                        onChange={(e) => {
-                          const { date } = splitDateTime(dateVal);
-                          if (date) {
-                            updateField(dateField.key, `${date} ${e.target.value}`);
-                          } else {
-                            updateField(dateField.key, `${formatDate(new Date())} ${e.target.value}`);
+                <span
+                  style={{
+                    fontSize: '12px',
+                    color: '#64748b',
+                    whiteSpace: 'nowrap',
+                    flexShrink: 0,
+                    fontFamily: 'SimSun, "宋体", serif',
+                    letterSpacing: '0',
+                  }}
+                >
+                  日　　期：
+                </span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flex: 1, minWidth: 0 }}>
+                  <Popover>
+                    <PopoverTrigger asChild>
+                      <button
+                        type="button"
+                        className={`text-xs text-left px-1 bg-transparent border-0 focus:outline-none focus:border-blue-500 hover:border-slate-400 transition-colors ${!dateVal ? 'text-slate-400' : 'text-slate-700'}`}
+                        style={{ minWidth: '100px', fontFamily: '"SimSun", "宋体", serif' }}
+                      >
+                        {splitDateTime(dateVal).date || '请选择日期'}
+                      </button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto p-0" align="start" side="bottom" sideOffset={2}>
+                      <Calendar
+                        mode="single"
+                        selected={dateVal ? new Date(splitDateTime(dateVal).date) : undefined}
+                        onSelect={(d) => {
+                          if (d) {
+                            const { time } = splitDateTime(dateVal);
+                            updateField(dateField.key, `${formatDate(d)} ${time || '00:00'}`);
                           }
                         }}
-                        className="text-xs px-1 bg-transparent border-0 focus:outline-none focus:border-blue-500 hover:border-slate-400 transition-colors text-slate-700 w-16"
-                        style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                        initialFocus
                       />
-                    </div>
-                  </div>
-                )}
+                    </PopoverContent>
+                  </Popover>
+                  <input
+                    type="time"
+                    value={splitDateTime(dateVal).time || '00:00'}
+                    onChange={(e) => {
+                      const { date } = splitDateTime(dateVal);
+                      if (date) {
+                        updateField(dateField.key, `${date} ${e.target.value}`);
+                      } else {
+                        updateField(dateField.key, `${formatDate(new Date())} ${e.target.value}`);
+                      }
+                    }}
+                    className="text-xs px-1 bg-transparent border-0 focus:outline-none focus:border-blue-500 hover:border-slate-400 transition-colors text-slate-700 w-16"
+                    style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                  />
+                </div>
               </div>
             </div>
           )}
@@ -2287,19 +2300,18 @@ function renderFormSections(
       const val = getStr(field.key);
       const { date: datePart, time: timePart } = splitDateTime(val);
       const dateObj = datePart ? new Date(datePart) : undefined;
-      const displayText = val || '请选择日期';
       return (
         <div className="flex-1 w-full flex items-center gap-2 min-w-0">
           <Popover>
             <PopoverTrigger asChild>
               <button
                 type="button"
-                className={`flex-1 h-7 text-sm text-left px-1 bg-transparent border-0 focus:outline-none hover:border-slate-500 transition-colors ${!val ? 'text-slate-400' : 'text-slate-800'}`}
-                style={{ fontFamily: '"SimSun", "宋体", serif', minWidth: 0 }}
+                className={`relative flex-1 h-7 text-sm text-left bg-transparent border-0 focus:outline-none hover:border-slate-500 transition-colors ${!val ? 'text-slate-400' : 'text-slate-800'}`}
+                style={{ fontFamily: '"SimSun", "宋体", serif', minWidth: 0, paddingLeft: '4px', paddingRight: '26px' }}
               >
-                <span className="inline-flex items-center gap-1 w-full">
+                <span className="inline-flex items-center w-full h-full">
                   <span className="flex-1 truncate">{datePart || '请选择日期'}</span>
-                  <CalendarIcon size={12} className="text-slate-400 flex-shrink-0 print-calendar-icon" />
+                  <CalendarIcon size={12} className="text-slate-400 flex-shrink-0 print-calendar-icon absolute" style={{ right: '6px', top: '50%', transform: 'translateY(-50%)' }} />
                 </span>
               </button>
             </PopoverTrigger>
@@ -3044,7 +3056,7 @@ function buildViewDocumentHtml(
   `;
 
   const signFields = template.fields.filter(
-    (f: DocField) => f.type === 'doctor' || f.label.includes('签名')
+    (f: DocField) => f.type === 'doctor' || f.type === 'assessor' || f.label.includes('签名') || f.label === '评估者'
   );
 
   let signatureAreaHtml: string;
@@ -3188,7 +3200,7 @@ function buildPrintSections(
   };
 
   const isSignField = (f: DocField): boolean =>
-    f.type === 'doctor' || f.label.includes('签名');
+    f.type === 'doctor' || f.type === 'assessor' || f.label.includes('签名') || f.label === '评估者';
 
   const numToCn = (n: number): string => {
     const digits = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];

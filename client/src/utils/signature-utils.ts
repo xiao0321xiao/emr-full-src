@@ -2,7 +2,7 @@ import { getDoctorSignature, hasDoctorSignature } from './doctor-signature';
 import { NURSE_SIGNATURE_MAP } from './nurse-signature-map';
 import { TECH_SIGNATURE_MAP } from './tech-signature-map';
 
-export type SignatureRole = 'doctor' | 'nurse' | 'anesthesia' | 'technician';
+export type SignatureRole = 'doctor' | 'nurse' | 'anesthesia' | 'technician' | 'therapist';
 
 const BASE_URL = import.meta.env.BASE_URL || '/';
 
@@ -30,7 +30,7 @@ export function getSignatureByName(name: string, role: SignatureRole = 'doctor')
   const trimmed = name?.trim();
   if (!trimmed) return '';
 
-  if (role === 'doctor' || role === 'anesthesia') {
+  if (role === 'doctor' || role === 'anesthesia' || role === 'therapist') {
     const docSig = getDoctorSignature(trimmed);
     if (docSig) return docSig;
   }
@@ -50,7 +50,7 @@ export function getSignatureByName(name: string, role: SignatureRole = 'doctor')
 export function hasRealSignature(name: string, role: SignatureRole = 'doctor'): boolean {
   const trimmed = name?.trim();
   if (!trimmed) return false;
-  if (role === 'doctor' || role === 'anesthesia') return hasDoctorSignature(trimmed);
+  if (role === 'doctor' || role === 'anesthesia' || role === 'therapist') return hasDoctorSignature(trimmed);
   if (role === 'nurse') return hasNurseSignature(trimmed);
   if (role === 'technician') return hasTechSignature(trimmed);
   return false;

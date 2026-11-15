@@ -18,6 +18,7 @@ export interface SignaturePerson {
   name: string;
   title: string;
   department: string;
+  role?: SignatureRole;
 }
 
 export interface SignatureSelectProps {
@@ -44,6 +45,8 @@ export interface SignatureSelectProps {
   width?: number;
   /** 是否允许多个医生签名 */
   multiple?: boolean;
+  /** 混合角色模式：同时展示多种角色人员（如评估者=医师+治疗师） */
+  mixedRoles?: SignatureRole[];
 }
 
 const FULL_WIDTH_SPACES = '\u3000\u3000\u3000\u3000\u3000';
@@ -61,10 +64,12 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
   className = '',
   width = 90,
   multiple = false,
+  mixedRoles,
 }) => {
   const { doctors } = useDoctors();
   const { users: nurseUsers } = useRoleUsers({ role: 'nurse' });
   const { users: medtechUsers } = useRoleUsers({ role: 'medtech' });
+  const { users: therapistUsers } = useRoleUsers({ role: 'therapist' });
   const [open, setOpen] = useState(false);
   const [searchKeyword, setSearchKeyword] = useState('');
   const [debouncedKeyword, setDebouncedKeyword] = useState('');
@@ -90,16 +95,55 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
   }, [label, role]);
 
   const personList = useMemo(() => {
+    if (mixedRoles && mixedRoles.length > 0) {
+      const list: SignaturePerson[] = [];
+      for (const r of mixedRoles) {
+        if (r === 'doctor' || r === 'anesthesia') {
+          const src = r === 'anesthesia'
+            ? doctors.filter((d: Doctor) => {
+                if (d.isAllDepartments) return true;
+                const depts = d.departments?.length ? d.departments : [d.department];
+                return depts.some((dept: string) =>
+                  dept === '麻醉科' || (dept.includes('麻醉') && dept.includes('科')),
+                );
+              })
+            : doctors;
+          for (const d of src) {
+            list.push({
+              id: d.id,
+              name: d.name,
+              title: d.title,
+              department: d.department,
+              role: 'doctor',
+            });
+          }
+        } else if (r === 'nurse') {
+          for (const u of nurseUsers) {
+            list.push({ ...u, role: 'nurse' });
+          }
+        } else if (r === 'therapist') {
+          for (const u of therapistUsers) {
+            list.push({ ...u, role: 'therapist' });
+          }
+        } else if (r === 'technician') {
+          for (const u of medtechUsers) {
+            list.push({ ...u, role: 'technician' });
+          }
+        }
+      }
+      return list;
+    }
     if (role === 'doctor') {
       return doctors.map((d: Doctor) => ({
         id: d.id,
         name: d.name,
         title: d.title,
         department: d.department,
+        role: 'doctor' as SignatureRole,
       }));
     }
     if (role === 'nurse') {
-      return nurseUsers;
+      return nurseUsers.map((u) => ({ ...u, role: 'nurse' as SignatureRole }));
     }
     if (role === 'anesthesia') {
       return doctors
@@ -115,10 +159,11 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
           name: d.name,
           title: d.title,
           department: d.department,
+          role: 'anesthesia' as SignatureRole,
         }));
     }
-    return medtechUsers;
-  }, [role, doctors, nurseUsers, medtechUsers]);
+    return medtechUsers.map((u) => ({ ...u, role: 'technician' as SignatureRole }));
+  }, [role, doctors, nurseUsers, medtechUsers, therapistUsers, mixedRoles]);
 
   const displayName = selectedNames.join('、');
   const showSignature = editable ? isSigned : isSigned;
@@ -250,11 +295,11 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
   });
   SignatureThumbnail.displayName = 'SignatureThumbnail';
 
-  const SignatureImg = ({ name }: { name: string }) => {
+  const SignatureImg = ({ name, role: r }: { name: string; role: SignatureRole }) => {
     if (!name) {
       return <span className="text-slate-300 text-xs">{FULL_WIDTH_SPACES}</span>;
     }
-    const url = getSignatureByName(name, role);
+    const url = getSignatureByName(name, r);
     if (url) {
       return (
         <Image
@@ -266,44 +311,38 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
         />
       );
     }
-    return (
-      <span
-        className="font-bold text-slate-800 text-base"
-        style={{ fontFamily: '"Ma Shan Zheng", "KaiTi", "楷体", cursive' }}
-      >
-        {name}
-      </span>
-    );
+    return null;
   };
 
-  // 展示一组医生签名：打印体姓名在左，签名图在右，多医生用 / 分隔姓名，签名图并排
+  const getPersonRole = (name: string): SignatureRole => {
+    const p = personList.find((x) => x.name === name);
+    return p?.role || (mixedRoles ? mixedRoles[0] : role);
+  };
+
   const SignatureGroup = () => {
     if (!showSignature || selectedNames.length === 0) {
       return <span className="text-slate-300 text-xs">{FULL_WIDTH_SPACES}</span>;
     }
     return (
-      <div className="flex items-center justify-between w-full gap-2" style={{ minHeight: '40px' }}>
-        {/* 左侧：打印体姓名 */}
-        <div className="flex items-center gap-1 flex-shrink-0">
-          {selectedNames.map((name, idx) => (
-            <span key={name + '-n-' + idx} className="flex items-center gap-1">
+      <div className="flex items-center gap-2 flex-wrap w-full" style={{ minHeight: '40px' }}>
+        {selectedNames.map((name, idx) => {
+          const personRole = getPersonRole(name);
+          const sigUrl = getSignatureByName(name, personRole);
+          return (
+            <span key={name + '-n-' + idx} className="flex items-center gap-1.5 flex-shrink-0">
               {idx > 0 && <span className="text-slate-400 text-sm">/</span>}
               <span className="text-sm text-slate-700 whitespace-nowrap font-medium">{name}</span>
+              {sigUrl && (
+                <span
+                  className="inline-flex items-center justify-center flex-shrink-0 overflow-visible"
+                  style={{ height: '32px', width: '60px' }}
+                >
+                  <SignatureImg name={name} role={personRole} />
+                </span>
+              )}
             </span>
-          ))}
-        </div>
-        {/* 右侧：签名图并排 */}
-        <div className="flex items-center gap-2 flex-1 justify-end flex-wrap overflow-visible">
-          {selectedNames.map((name, idx) => (
-            <span
-              key={name + '-s-' + idx}
-              className="inline-flex items-center justify-center flex-shrink-0 overflow-visible"
-              style={{ minWidth: '140px', maxWidth: '200px', width: 'auto', height: '40px' }}
-            >
-              <SignatureImg name={name} />
-            </span>
-          ))}
-        </div>
+          );
+        })}
       </div>
     );
   };
@@ -431,9 +470,52 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
         >
           {filteredList.length === 0 ? (
             <div className="text-center py-4 text-xs text-slate-400">无匹配结果</div>
+          ) : mixedRoles && mixedRoles.length > 1 ? (
+            mixedRoles.map((groupRole) => {
+              const groupItems = visibleList.filter((p) => p.role === groupRole);
+              if (groupItems.length === 0) return null;
+              const groupLabel = groupRole === 'doctor' ? '医师' : groupRole === 'therapist' ? '治疗师' : groupRole === 'nurse' ? '护士' : '技师';
+              const groupAvatarBg = groupRole === 'nurse' ? 'bg-pink-100' : groupRole === 'anesthesia' ? 'bg-purple-100' : groupRole === 'technician' ? 'bg-amber-100' : groupRole === 'therapist' ? 'bg-teal-100' : 'bg-emerald-100';
+              const groupAvatarText = groupRole === 'nurse' ? 'text-pink-600' : groupRole === 'anesthesia' ? 'text-purple-600' : groupRole === 'technician' ? 'text-amber-600' : groupRole === 'therapist' ? 'text-teal-600' : 'text-emerald-600';
+              return (
+                <div key={groupRole} className="mb-1">
+                  <div className="text-xs text-slate-400 px-2 py-1 font-medium">{groupLabel}（{groupItems.length}）</div>
+                  {groupItems.map((person) => {
+                    const isSelected = selectedNames.includes(person.name);
+                    const personRole = person.role || groupRole;
+                    return (
+                      <button
+                        key={person.id}
+                        type="button"
+                        onClick={() => handleSelect(person)}
+                        className={`w-full flex items-center gap-2 px-2 py-2 rounded-md text-sm text-left hover:bg-blue-50 transition-colors ${
+                          isSelected ? 'bg-blue-50 ring-1 ring-blue-300' : ''
+                        }`}
+                      >
+                        <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${groupAvatarBg}`}>
+                          <span className={`text-xs font-medium ${groupAvatarText}`}>
+                            {person.name.charAt(0)}
+                          </span>
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="text-slate-800 font-medium truncate">{person.name}</div>
+                          <div className="text-xs text-slate-400 truncate">
+                            {person.title} · {person.department}
+                          </div>
+                        </div>
+                        <SignatureThumbnail name={person.name} role={personRole} />
+                      </button>
+                    );
+                  })}
+                </div>
+              );
+            })
           ) : (
             visibleList.map((person) => {
               const isSelected = selectedNames.includes(person.name);
+              const personRole = person.role || role;
+              const avatarBg = personRole === 'nurse' ? 'bg-pink-100' : personRole === 'anesthesia' ? 'bg-purple-100' : personRole === 'technician' ? 'bg-amber-100' : personRole === 'therapist' ? 'bg-teal-100' : 'bg-emerald-100';
+              const avatarText = personRole === 'nurse' ? 'text-pink-600' : personRole === 'anesthesia' ? 'text-purple-600' : personRole === 'technician' ? 'text-amber-600' : personRole === 'therapist' ? 'text-teal-600' : 'text-emerald-600';
               return (
                 <button
                   key={person.id}
@@ -443,12 +525,8 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
                     isSelected ? 'bg-blue-50 ring-1 ring-blue-300' : ''
                   }`}
                 >
-                  <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${
-                     role === 'nurse' ? 'bg-pink-100' : role === 'anesthesia' ? 'bg-purple-100' : role === 'technician' ? 'bg-amber-100' : 'bg-emerald-100'
-                  }`}>
-                    <span className={`text-xs font-medium ${
-                       role === 'nurse' ? 'text-pink-600' : role === 'anesthesia' ? 'text-purple-600' : role === 'technician' ? 'text-amber-600' : 'text-emerald-600'
-                    }`}>
+                  <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${avatarBg}`}>
+                    <span className={`text-xs font-medium ${avatarText}`}>
                       {person.name.charAt(0)}
                     </span>
                   </div>
@@ -458,7 +536,7 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
                       {person.title} · {person.department}
                     </div>
                   </div>
-                  <SignatureThumbnail name={person.name} role={role} />
+                  <SignatureThumbnail name={person.name} role={personRole} />
                 </button>
               );
             })
