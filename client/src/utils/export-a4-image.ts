@@ -646,7 +646,7 @@ interface PagedPaperResult {
   cleanup: () => void;
 }
 
-function buildPagedPapersByBlocks(paperEl: HTMLElement): PagedPaperResult {
+async function buildPagedPapersByBlocks(paperEl: HTMLElement): Promise<PagedPaperResult> {
   const PAGE_W = PAGE_WIDTH_PX;
   const PAGE_H = PAGE_HEIGHT_PX;
   const PAD = PADDING_PX;
@@ -701,6 +701,30 @@ function buildPagedPapersByBlocks(paperEl: HTMLElement): PagedPaperResult {
 
   measureStage.appendChild(measurePaper);
   document.body.appendChild(measureStage);
+
+  // 等待克隆节点中的所有图片解码完成，确保 offsetHeight 测量准确
+  const measureImgs = measurePaper.querySelectorAll('img');
+  const imgDecodePromises: Promise<void>[] = [];
+  measureImgs.forEach((img: HTMLImageElement) => {
+    if (img.complete && img.naturalWidth > 0) return; // 已加载完成跳过
+    imgDecodePromises.push(
+      new Promise<void>((resolve) => {
+        const onDone = (): void => { resolve(); };
+        img.onload = onDone;
+        img.onerror = onDone;
+        if (typeof img.decode === 'function') {
+          img.decode().then(onDone).catch(onDone);
+        }
+        // 安全超时：最多等 2 秒，防止某张图挂死
+        setTimeout(onDone, 2000);
+      }),
+    );
+  });
+  if (imgDecodePromises.length > 0) {
+    await Promise.all(imgDecodePromises);
+    // 再等一帧布局稳定
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+  }
 
   try {
     // 测量表头高度（含附属 patient-row）
@@ -1648,7 +1672,7 @@ export async function exportHtmlAsA4Images(
     let pageDataUrls: string[] = [];
 
     if (paperEl) {
-      const { pages, cleanup: cleanupPages } = buildPagedPapersByBlocks(paperEl);
+      const { pages, cleanup: cleanupPages } = await buildPagedPapersByBlocks(paperEl);
       try {
         const totalPages = pages.length;
         for (let pageIdx = 0; pageIdx < totalPages; pageIdx += 1) {

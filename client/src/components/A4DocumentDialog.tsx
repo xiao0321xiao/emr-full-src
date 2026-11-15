@@ -37,7 +37,7 @@ export function A4DocumentDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         style={{ maxWidth: 900, height: '90vh', maxHeight: '90vh' }}
-        className="p-0 overflow-hidden flex flex-col overscroll-contain"
+        className="!p-0 !overflow-hidden !flex !flex-col !gap-0 overscroll-contain"
         autoFocus={false}
         onFocusOutside={(e) => {
           const target = e.target as HTMLElement;
@@ -81,7 +81,7 @@ export function A4DocumentDialog({
               border: '1px solid #cbd5e1',
               boxShadow: '0 2px 12px rgba(0, 0, 0, 0.08)',
               boxSizing: 'border-box',
-              contain: 'layout paint size',
+              contain: 'layout paint',
             }}
           >
             {children}

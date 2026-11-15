@@ -66,7 +66,20 @@ const formatScaleResult = (
   displayName: string,
   result: ClinicAssessmentResult,
 ): string => {
-  return `【已查】${displayName}：本次测评总分${result.totalScore}分，结果属于【${result.resultLevel}】水平。`;
+  // 剥离重复的【已查】/[已查] 前缀
+  let cleanName = displayName;
+  while (cleanName.startsWith('【已查】') || cleanName.startsWith('[已查]')) {
+    if (cleanName.startsWith('【已查】')) {
+      cleanName = cleanName.slice(4);
+    } else {
+      cleanName = cleanName.slice(5);
+    }
+  }
+  const dateStr = result.createdAt
+    ? result.createdAt.slice(0, 10)
+    : '';
+  const dateSuffix = dateStr ? `（${dateStr}）` : '';
+  return `【已查】${cleanName}：${result.totalScore}分 ${result.resultLevel}${dateSuffix}`;
 };
 
 /**
@@ -244,7 +257,7 @@ export function buildPrintHtml(
     <div class="section">
       <div class="section-label">初步印象：</div>
       <div class="section-body">
-        ${preliminaryText || '<span style="color:#94a3b8;">未填写</span>'}
+        ${preliminaryText || ''}
       </div>
     </div>`;
 
@@ -457,12 +470,16 @@ export function buildPrintHtml(
         name = cleanLine;
       }
       let pureName = name;
-      if (pureName.startsWith('【待查】')) {
-        pureName = pureName.slice(4);
-      } else if (pureName.startsWith('[待查]')) {
-        pureName = pureName.slice(5);
-      } else if (pureName.startsWith('【已查】')) {
-        pureName = pureName.slice(4);
+      while (pureName.startsWith('【待查】') || pureName.startsWith('[待查]') || pureName.startsWith('【已查】') || pureName.startsWith('[已查]')) {
+        if (pureName.startsWith('【待查】')) {
+          pureName = pureName.slice(4);
+        } else if (pureName.startsWith('[待查]')) {
+          pureName = pureName.slice(5);
+        } else if (pureName.startsWith('【已查】')) {
+          pureName = pureName.slice(4);
+        } else if (pureName.startsWith('[已查]')) {
+          pureName = pureName.slice(5);
+        }
       }
       // 用真实测评结果匹配：有结果则替换为已查+摘要，无结果保持待查
       const resultText = appendResultsToScaleNames(pureName, safeResults);
@@ -638,14 +655,19 @@ export function buildPrintHtml(
       items: behavior,
       notes: physExam?.behaviorNotes ?? '',
     },
-  ].filter((item) => item.items.length > 0 || item.notes);
+  ].filter((item) => {
+    const hasItems = item.items.some((s: string) => s.trim().length > 0);
+    const hasNotes = !!(item.notes && item.notes.trim().length > 0);
+    return hasItems || hasNotes;
+  });
 
   const neuroPsychHtml =
     neuroPsychHtmlItems.length > 0
       ? neuroPsychHtmlItems
           .map(
             (item) => {
-              const mainContent = item.items.join('、') || '';
+              const validItems = item.items.filter((s: string) => s.trim().length > 0);
+              const mainContent = validItems.join('、') || '';
               const fullContent = item.notes
                 ? mainContent
                   ? `${mainContent}，${item.notes}`
@@ -723,7 +745,7 @@ export function buildPrintHtml(
     return sigUrl ? new URL(sigUrl, window.location.href).href : '';
   };
   const signaturesHtml = `<div class="signatures-wrap" style="position: relative; overflow: visible;">
-    <div class="signatures-grid">
+    <div class="signatures-grid" style="display:flex;flex-wrap:wrap;gap:8px 24px;align-items:center;width:100%;">
       ${displayDoctors.length > 0
         ? displayDoctors
           .map((name: string, idx: number) => {
@@ -741,23 +763,40 @@ export function buildPrintHtml(
             // 最后一行右对齐：不足 2 个的行从右侧开始，与上行对齐
             const lastRowCount = total % 2 === 0 ? 2 : total % 2;
             const isLastRow = idx >= total - lastRowCount;
-            const colStart = (2 - lastRowCount + 1) + (idx - (total - lastRowCount));
-            return `<div class="signature-item" ${isLastRow && total % 2 !== 0 ? `style="grid-column-start: ${colStart};"` : ''}>
-              <span class="sig-label">医师签名：</span>
-              <span class="sig-name">${name}</span>
+            const isLastSingle = isLastRow && total % 2 !== 0;
+            const itemStyle = [
+              'display:flex',
+              'align-items:center',
+              'justify-content:flex-end',
+              'gap:6px',
+              'height:44px',
+              'line-height:1',
+              'white-space:nowrap',
+              'word-break:keep-all',
+              'writing-mode:horizontal-tb',
+              'flex-wrap:nowrap',
+              'position:relative',
+              'z-index:2',
+              'overflow:visible',
+              `flex:0 0 calc(50% - 12px)`,
+              isLastSingle ? 'margin-left:auto' : '',
+            ].filter(Boolean).join(';');
+            return `<div class="signature-item" style="${itemStyle};">
+              <span class="sig-label" style="flex-shrink:0;font-size:10.5pt;color:#000;text-align:right;height:42px;line-height:42px;white-space:nowrap;overflow:visible;">医师签名：</span>
+              <span class="sig-name" style="flex-shrink:0;font-size:10.5pt;color:#000;font-weight:600;text-align:left;height:42px;line-height:42px;position:relative;z-index:1;">${name}</span>
               ${showSig
-                ? `<span class="sig-image-box">
-                     <img src="${sigAbsUrl}" class="signature-img" alt="${name} 签名" onerror="this.style.display='none';"/>
+                ? `<span class="sig-image-box" style="flex-shrink:0;display:inline-flex;align-items:center;justify-content:flex-start;width:auto;height:42px;overflow:visible;">
+                     <img src="${sigAbsUrl}" class="signature-img" style="height:36px;width:auto;display:block;object-fit:contain;vertical-align:middle;background:transparent;filter:contrast(1.15) brightness(0.95);" alt="${name} 签名" onerror="this.style.display='none';"/>
                    </span>`
-                : `<span class="signature-blank"></span>`
+                : `<span class="signature-blank" style="display:inline-block;width:124px;height:42px;border-bottom:1px solid #2d3748;position:relative;z-index:1;"></span>`
               }
             </div>`;
           })
           .join('')
-        : `<div class="signature-item">
-            <span class="sig-label">医师签名：</span>
-            <span class="sig-name">&nbsp;</span>
-            <span class="signature-blank"></span>
+        : `<div class="signature-item" style="display:flex;align-items:center;justify-content:flex-end;gap:6px;height:44px;line-height:1;white-space:nowrap;word-break:keep-all;writing-mode:horizontal-tb;flex-wrap:nowrap;position:relative;z-index:2;overflow:visible;flex:0 0 calc(50% - 12px);margin-left:auto;">
+            <span class="sig-label" style="flex-shrink:0;font-size:10.5pt;color:#000;text-align:right;height:42px;line-height:42px;white-space:nowrap;overflow:visible;">医师签名：</span>
+            <span class="sig-name" style="flex-shrink:0;font-size:10.5pt;color:#000;font-weight:600;text-align:left;height:42px;line-height:42px;position:relative;z-index:1;">&nbsp;</span>
+            <span class="signature-blank" style="display:inline-block;width:124px;height:42px;border-bottom:1px solid #2d3748;position:relative;z-index:1;"></span>
           </div>`
       }
     </div>

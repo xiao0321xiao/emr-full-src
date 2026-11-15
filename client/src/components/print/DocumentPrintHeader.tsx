@@ -184,12 +184,12 @@ export const DOCUMENT_HEADER_CSS = `
 .doc-print-header { width: ${HEADER_WIDTH_PX}px; margin: 0 auto 16px; padding-bottom: 12px; page-break-after: avoid; break-after: avoid; position: relative; }
 .doc-print-header.with-divider::after { content: ''; position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); width: ${DIVIDER_WIDTH_PX}px; height: 2px; background: #1f2937; display: block; }
 .doc-print-header.no-divider::after { display: none; }
-.doc-print-header .doc-header-row { display: flex; align-items: center; justify-content: flex-start; gap: ${EMBLEM_GAP_PX}px; margin-bottom: 4px; }
+.doc-print-header .doc-header-row { display: flex; align-items: center; justify-content: flex-start; gap: ${EMBLEM_GAP_PX}px; margin-bottom: 4px; min-height: ${EMBLEM_SIZE_PX}px; }
 .doc-print-header .doc-hospital-emblem { width: ${EMBLEM_SIZE_PX}px; height: ${EMBLEM_SIZE_PX}px; border-radius: 50%; object-fit: cover; flex-shrink: 0; display: block; background: transparent; }
 .doc-print-header .doc-hospital-names { display: flex; flex-direction: column; justify-content: center; flex: 1 1 auto; min-width: 0; gap: 4px; }
-.doc-print-header .doc-hospital-name-cn { display: flex; justify-content: space-between; align-items: center; font-family: "SimHei", "黑体", "STHeiti", sans-serif; font-size: 22pt; font-weight: bold; color: #000; line-height: 1.2; width: 100%; }
+.doc-print-header .doc-hospital-name-cn { display: flex; justify-content: space-between; align-items: center; font-family: "SimHei", "黑体", "STHeiti", sans-serif; font-size: 22pt; font-weight: bold; color: #000; line-height: 1.2; width: 100%; min-height: 1.2em; }
 .doc-print-header .doc-hospital-name-cn > span { display: inline-block; text-align: center; flex: 0 0 auto; }
-.doc-print-header .doc-hospital-name-en { display: flex; justify-content: space-between; align-items: center; font-size: 10pt; color: #000; font-family: Georgia, serif; line-height: 1.2; width: 100%; }
+.doc-print-header .doc-hospital-name-en { display: flex; justify-content: center; align-items: center; gap: 0.35em; font-size: 10pt; color: #000; font-family: Georgia, serif; line-height: 1.2; width: 100%; }
 .doc-print-header .doc-hospital-name-en > span { display: inline-block; flex: 0 0 auto; }
 .doc-print-header .doc-record-title-wrap { display: flex; flex-direction: column; align-items: center; margin-top: 6px; }
 .doc-print-header .doc-record-title { display: inline-block; font-size: 16pt; font-weight: bold; color: #000; font-family: "SimHei", "黑体", "STHeiti", sans-serif; line-height: 1.3; text-align: center; letter-spacing: normal; white-space: nowrap; }
