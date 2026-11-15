@@ -963,18 +963,34 @@ textarea.print-input {
   resize: vertical !important;
 }
 
-/* --- 所有 input[type="text"][data-print-input] 及文字输入框：统一底部边框样式 --- */
-/* 注意：DocFormPage 中单行输入使用底部下划线式（border-0 border-b），保持底框 1px */
+/* --- 所有单行文本/数字输入框：小方框样式 --- */
 [data-print-content] input[type="text"],
-[data-print-content] input[type="number"] {
-  border-bottom: 1px solid #64748b !important;
-  padding: 2px 4px !important;
+[data-print-content] input[type="number"],
+[data-print-content] textarea.doc-field-input {
+  border: 1px solid #cbd5e1 !important;
+  border-radius: 3px !important;
+  padding: 2px 6px !important;
   font-size: 14px !important;
   line-height: 1.5 !important;
   min-height: 26px !important;
   box-sizing: border-box !important;
   color: #1a202c !important;
-  background: transparent !important;
+  background: #fff !important;
+  white-space: normal !important;
+  overflow: hidden !important;
+  resize: none !important;
+}
+
+/* 分数/数字类输入框：固定宽度 */
+[data-print-content] .doc-field-score {
+  width: 64px !important;
+  flex: 0 0 64px !important;
+}
+
+/* 短文本输入框：默认 flex-1，但在两列布局中保持合理宽度 */
+[data-print-content] .doc-field-text {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
 }
 
 /* --- 所有下拉选择器：与文本输入框高度、边框一致 --- */
@@ -1016,10 +1032,18 @@ textarea.print-input {
     print-color-adjust: exact !important;
   }
   [data-print-content] input[type="text"],
-  [data-print-content] input[type="number"] {
-    border-bottom: 1px solid #1a202c !important;
+  [data-print-content] input[type="number"],
+  [data-print-content] textarea.doc-field-input {
+    border: none !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
     color: #1a202c !important;
     background: transparent !important;
+    box-shadow: none !important;
+    outline: none !important;
+    width: auto !important;
+    min-height: 1.5em !important;
+    resize: none !important;
   }
   [data-print-content] .section-title,
   [data-print-content] > div > div.mb-5 > div.font-bold {
