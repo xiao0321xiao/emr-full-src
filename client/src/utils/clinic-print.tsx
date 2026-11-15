@@ -16,7 +16,7 @@ import type {
   ClinicSpecialtyExamItem,
 } from '@shared/api.interface';
 import { getDoctorSignature, hasDoctorSignature } from '@client/src/utils/doctor-signature';
-import { normalizeDiagnosisList } from '@client/src/utils/icd-diagnosis-map';
+import { normalizeDiagnosisList, getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
 import { getDepartmentDisplayName } from './department-map';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
@@ -49,14 +49,17 @@ const formatVisitDate = (dateStr: string): string => {
 const getDiseaseName = (item: {
   diseaseKey: string;
   displayName?: string;
+  name?: string;
   customName?: string;
+  diseaseName?: string;
   icd10?: string;
   subtype?: string;
   severity?: string;
   episodeType?: string;
 }): string => {
-  const base = normalizeDiagnosisList([item])[0]?.name || '';
-  return base;
+  const fallback = item.displayName || item.name || item.customName || item.diseaseName;
+  const base = getDiagnosisDisplayName(item.diseaseKey, fallback);
+  return base || fallback || '';
 };
 
 /**

@@ -57,6 +57,7 @@ import {
   TabsContent,
 } from '@client/src/components/ui/tabs';
 import { DoctorSignature } from '@client/src/components/DoctorSignature';
+import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 import { Switch } from '@client/src/components/ui/switch';
 import { Image } from '@client/src/components/ui/image';
 import hospitalSeal from '@client/src/assets/hospital/hospital-seal-new.gif';
@@ -85,6 +86,7 @@ interface EmrFormData {
   preliminaryDiagnosis: string;
   diagnosis: string;
   treatmentPlan: string;
+  doctorSigners: string[];
 }
 
 export default function EmrOutpatientNewPage() {
@@ -119,6 +121,7 @@ export default function EmrOutpatientNewPage() {
     preliminaryDiagnosis: '',
     diagnosis: '',
     treatmentPlan: '',
+    doctorSigners: ['乐可'],
   });
 
   // 开具辅助检查弹窗
@@ -250,14 +253,32 @@ export default function EmrOutpatientNewPage() {
       : '<div style="text-indent:2em;">—</div>';
 
     const today = new Date().toLocaleDateString('zh-CN');
+    // 多医师签名：每个医师显示姓名（楷体）+ 签名图（有则显示，无则横线占位）
+    const signatureItemsHtml = formData.doctorSigners.length > 0
+      ? formData.doctorSigners.map((name) => {
+          const sigUrl = getDoctorSignature(name);
+          if (sigUrl) {
+            return `
+              <div style="display:flex;flex-direction:column;align-items:center;gap:1mm;min-width:35mm;flex-shrink:0;">
+                <span style="font-family:'KaiTi','楷体','STKaiti',serif;font-size:11pt;color:#1a202c;white-space:nowrap;">${escapeHtml(name)}</span>
+                <img src="${sigUrl}" alt="${escapeHtml(name)}签名" style="height:10mm;width:auto;max-width:40mm;object-fit:contain;opacity:0.85;" />
+              </div>
+            `;
+          }
+          return `
+            <div style="display:flex;flex-direction:column;align-items:center;gap:1mm;min-width:35mm;flex-shrink:0;">
+              <span style="font-family:'KaiTi','楷体','STKaiti',serif;font-size:11pt;color:#1a202c;white-space:nowrap;">${escapeHtml(name)}</span>
+              <div style="width:30mm;border-bottom:1px solid #2d3748;height:8mm;"></div>
+            </div>
+          `;
+        }).join('')
+      : '';
+
     const signaturesHtml = `
-      <div style="margin-top:8mm;page-break-inside:avoid;position:relative;width:100%;min-height:${showSeal ? '50mm' : '28mm'};${showSeal ? 'padding-right:55mm;padding-bottom:12mm;' : ''}overflow:visible;">
+      <div style="margin-top:8mm;page-break-inside:avoid;position:relative;width:100%;min-height:${showSeal ? '50mm' : '30mm'};${showSeal ? 'padding-right:55mm;padding-bottom:12mm;' : ''}overflow:visible;">
         ${showSeal ? `<img src="${stampUrl}" alt="医院公章" style="position:absolute;right:0;bottom:-5mm;width:50mm;height:50mm;z-index:1;opacity:0.75;pointer-events:none;object-fit:contain;" />` : ''}
-        <div style="display:flex;justify-content:flex-end;align-items:flex-end;gap:8mm;flex-wrap:wrap;position:relative;z-index:2;">
-          <div style="display:flex;align-items:flex-end;gap:2mm;min-width:55mm;flex-shrink:0;">
-            <span style="font-size:10.5pt;white-space:nowrap;flex-shrink:0;">医师签名：</span>
-            <div style="flex:1;min-width:30mm;border-bottom:1px solid #2d3748;height:8mm;"></div>
-          </div>
+        <div style="display:flex;justify-content:flex-end;align-items:flex-end;gap:6mm;flex-wrap:wrap;position:relative;z-index:2;">
+          ${signatureItemsHtml || '<div style="min-width:30mm;border-bottom:1px solid #2d3748;height:8mm;"></div>'}
         </div>
         <div style="text-align:right;font-size:9.5pt;color:#4a5568;margin-top:2mm;">日期：${today}</div>
       </div>
@@ -312,13 +333,13 @@ export default function EmrOutpatientNewPage() {
     .header-top { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; }
     .emblem-block { display: flex; align-items: center; gap: 3mm; }
     .hospital-emblem { width: 67px; height: 67px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
-    .hospital-names { display: flex; flex-direction: column; justify-content: center; min-width: 380px; }
+    .hospital-names { display: flex; flex-direction: column; justify-content: center; min-width: auto; }
     .hospital-name-cn { font-family: "SimHei", "黑体", "STHeiti", sans-serif; font-size: 24px; font-weight: bold; line-height: 1.25; letter-spacing: 3px; white-space: nowrap; text-align: justify; text-align-last: justify; width: 100%; color: #000; height: 30px; }
-    .hospital-name-en { font-family: 'Palatino, "Palatino Linotype", Georgia, "Times New Roman", serif'; font-size: 13px; color: #000; line-height: 1.25; margin-top: 2px; letter-spacing: 1.5px; word-spacing: 0.18em; font-style: italic; font-weight: 600; text-align: justify; text-align-last: justify; width: 100%; }
+    .hospital-name-en { display: inline-block; white-space: nowrap; font-family: 'Palatino, "Palatino Linotype", Georgia, "Times New Roman", serif'; font-size: 13px; color: #000; line-height: 1.25; margin-top: 2px; letter-spacing: 1.5px; word-spacing: 0.18em; font-style: italic; font-weight: 600; transform-origin: left center; }
     .record-title-block { text-align: center; margin-top: 4px; }
     .record-title-cn { font-family: "SimHei", "黑体", "STHeiti", sans-serif; font-size: 22px; font-weight: bold; letter-spacing: 0.15em; text-indent: 0.15em; line-height: 1.3; }
     .record-title-en { font-size: 9pt; color: #4a5568; letter-spacing: 1px; margin-top: 2px; line-height: 1.2; font-family: 'Palatino, "Palatino Linotype", Georgia, serif'; font-style: italic; }
-    .header-divider { height: 2px; background: #000; margin-top: 8px; margin-bottom: 6px; }
+    .header-divider { height: 2px; background: #000; margin-top: 8px; margin-bottom: 6px; max-width: 642.844px; margin-left: auto; margin-right: auto; }
     .patient-info-table { width: 100%; border-collapse: collapse; border: 1px solid #2d3748; margin-top: 6px; margin-bottom: 3mm; page-break-inside: auto; font-size: 10.5pt; }
     .patient-info-table td { border: 1px solid #2d3748; padding: 1.5mm 3mm; vertical-align: middle; }
     .patient-info-table .label { color: #4a5568; white-space: nowrap; }
@@ -333,9 +354,35 @@ export default function EmrOutpatientNewPage() {
       <img src="${emblemUrl}" class="hospital-emblem" alt="医院院徽" />
       <div class="hospital-names">
         <div class="hospital-name-cn">奶龙国第一人民医院</div>
-        <div class="hospital-name-en">${DEFAULT_HOSPITAL_EN}</div>
+        <div class="hospital-name-en" data-role="hospital-name-en">${DEFAULT_HOSPITAL_EN}</div>
       </div>
     </div>
+    <script>
+    (function(){
+      function fit(){
+        var cn = document.querySelector('.hospital-name-cn');
+        var en = document.querySelector('.hospital-name-en');
+        if(!cn || !en) return;
+        var cnW = cn.getBoundingClientRect().width;
+        en.style.transform = 'none';
+        var enW = en.getBoundingClientRect().width;
+        if(cnW > 0 && enW > 0){
+          en.style.display = 'inline-block';
+          en.style.width = cnW + 'px';
+          en.style.transform = 'scaleX(' + (cnW/enW) + ')';
+          en.style.transformOrigin = 'left center';
+        }
+      }
+      if(document.readyState === 'loading'){
+        document.addEventListener('DOMContentLoaded', fit);
+      } else {
+        fit();
+      }
+      if(document.fonts && document.fonts.ready){
+        document.fonts.ready.then(function(){ requestAnimationFrame(fit); });
+      }
+    })();
+    <\/script>
     <div class="record-title-block">
       <div class="record-title-cn">门 诊 病 历</div>
       <div class="record-title-en">OUTPATIENT MEDICAL RECORD</div>
@@ -1044,11 +1091,40 @@ export default function EmrOutpatientNewPage() {
                     />
                   )}
                     <div className="relative z-10">
-                    <DoctorSignature doctorName="乐可" showImage size="lg" className="whitespace-nowrap" />
-                  </div>
-                  <div className="relative z-10 text-xs text-slate-500 mt-2">
-                    {new Date().toLocaleDateString('zh-CN')}
-                  </div>
+                      <DoctorSignature
+                        doctorNames={formData.doctorSigners}
+                        multiple
+                        editable
+                        buttonMode
+                        showImage
+                        size="lg"
+                        onChange={(names) => setFormData((prev) => ({ ...prev, doctorSigners: names }))}
+                        label="选择签名医师"
+                      />
+                    </div>
+                    {/* 签名展示区：多个医师并排 */}
+                    {formData.doctorSigners.length > 0 && (
+                      <div className="relative z-10 mt-4">
+                        <div className="flex items-end justify-center gap-6 flex-wrap">
+                          {formData.doctorSigners.map((name, idx) => (
+                            <div
+                              key={name + idx}
+                              className="flex flex-col items-center gap-1"
+                            >
+                              <DoctorSignature
+                                doctorName={name}
+                                showImage
+                                size="lg"
+                              />
+                              <div className="text-xs text-slate-600">{name}</div>
+                            </div>
+                          ))}
+                        </div>
+                        <div className="text-center text-xs text-slate-500 mt-3">
+                          {new Date().toLocaleDateString('zh-CN')}
+                        </div>
+                      </div>
+                    )}
                 </div>
               </div>
             </div>

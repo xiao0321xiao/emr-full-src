@@ -117,7 +117,7 @@ export const preloadImagesToDataUrl = async (root: HTMLElement): Promise<void> =
         if (!isDataUrl && !isSameOrigin) {
           loader.crossOrigin = 'anonymous';
         }
-        loader.onload = async () => {
+        loader.onload = () => {
           try {
             const canvas = document.createElement('canvas');
             canvas.width = loader.naturalWidth;
@@ -128,12 +128,6 @@ export const preloadImagesToDataUrl = async (root: HTMLElement): Promise<void> =
               const dataUrl = canvas.toDataURL('image/png');
               img.src = dataUrl;
               if (img.srcset) img.srcset = '';
-              // 等待图片解码完成，确保像素已经渲染到布局系统
-              if (typeof img.decode === 'function') {
-                try {
-                  await img.decode();
-                } catch (_d) { /* decode 失败不阻塞导出 */ }
-              }
             }
           } catch (_e) {
             img.src = originalSrc;
@@ -149,8 +143,6 @@ export const preloadImagesToDataUrl = async (root: HTMLElement): Promise<void> =
     );
   });
   await Promise.all(promises);
-  // 再等一帧布局重排，确保所有 base64 图片替换后整体布局稳定
-  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 };
 
 /* ============================================================
@@ -162,8 +154,7 @@ const INLINE_PROPS: string[] = [
   // 文字
   'fontFamily', 'fontSize', 'fontWeight', 'fontStyle',
   'color', 'textAlign', 'textDecoration', 'lineHeight',
-  'letterSpacing', 'whiteSpace', 'wordBreak', 'textIndent',
-  'orphans', 'widows', 'wordWrap', 'overflowWrap',
+  'letterSpacing', 'whiteSpace', 'wordBreak',
   // 布局 / flex
   'display', 'flexDirection', 'flexWrap',
   'justifyContent', 'alignItems', 'alignSelf',
@@ -326,9 +317,6 @@ function resetCloneBox(clone: HTMLElement): void {
   clone.style.boxSizing = 'border-box';
   clone.style.width = `${PAGE_WIDTH_PX}px`;
   clone.style.padding = `${PAGE_PADDING_MM}mm`;
-  // 显式清零左右 margin，防止继承样式导致内容水平偏移/右侧被裁
-  clone.style.marginLeft = '0';
-  clone.style.marginRight = '0';
 }
 
 /* ============================================================
@@ -392,92 +380,16 @@ const downloadDataUrl = (dataUrl: string, fileName: string): void => {
   document.body.removeChild(link);
 };
 
-interface TableInfo {
-  topPx: number;
-  bottomPx: number;
-  theadHeightPx: number;
-  leftPx: number;
-  widthPx: number;
-}
-
-const collectTableInfos = (root: HTMLElement): TableInfo[] => {
-  const tables: TableInfo[] = [];
-  const rootRect = root.getBoundingClientRect();
-  const tableEls = root.querySelectorAll('table');
-  for (let i = 0; i < tableEls.length; i += 1) {
-    const table = tableEls[i] as HTMLTableElement;
-    const tRect = table.getBoundingClientRect();
-    const thead = table.querySelector('thead');
-    let theadHeight = 0;
-    if (thead) {
-      const thRect = thead.getBoundingClientRect();
-      theadHeight = thRect.height;
-    } else {
-      const firstRow = table.querySelector('tr');
-      if (firstRow && firstRow.querySelector('th')) {
-        const rRect = firstRow.getBoundingClientRect();
-        theadHeight = rRect.height;
-      }
-    }
-    if (tRect.height < 20 || theadHeight <= 0) continue;
-    tables.push({
-      topPx: tRect.top - rootRect.top,
-      bottomPx: tRect.bottom - rootRect.top,
-      theadHeightPx: theadHeight,
-      leftPx: tRect.left - rootRect.left,
-      widthPx: tRect.width,
-    });
-  }
-  return tables;
-};
-
 /* ============================================================
  * 连续流像素裁切分页
  *
  * 长图 = stage 截图，stage 内含一个带 20mm padding 的 clone。
- * 每页：从长图中裁出「内容区高度」的一段，贴到白底 A4 画布的
- * 上下留白位置，左右留白也由画布提供。
+ * 每页：从长图中裁出「内容区高度」的一段，贴到白底画布的
+ * 上下留白位置。画布宽度 = 内容宽度（不留左右白边），
+ * 内容从 x=0 开始紧贴左边缘。
  *
  * 第一页起点 y = paddingTop（clone 的顶部 padding 之后才是内容起点）
  * ========================================================== */
-
-const autoCenterLongImage = async (
-  longDataUrl: string,
-  pageWidthPx: number,
-  paddingSidePx: number,
-  pixelRatio: number,
-): Promise<string> => {
-  if (!longDataUrl) {
-    logger.warn('长图数据为空，跳过水平补偿', { pageWidthPx, paddingSidePx, pixelRatio });
-    return longDataUrl;
-  }
-  return new Promise((resolve) => {
-    const img = new Image();
-    img.onload = () => {
-      const contentTargetW = (pageWidthPx - paddingSidePx * 2) * pixelRatio;
-      const srcW = img.width;
-      const srcH = img.height;
-      if (srcW <= contentTargetW + 1) {
-        resolve(longDataUrl);
-        return;
-      }
-      const canvas = document.createElement('canvas');
-      canvas.width = srcW;
-      canvas.height = srcH;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) {
-        resolve(longDataUrl);
-        return;
-      }
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, srcW, srcH);
-      ctx.drawImage(img, 0, 0);
-      resolve(canvas.toDataURL('image/png'));
-    };
-    img.onerror = () => resolve(longDataUrl);
-    img.src = longDataUrl;
-  });
-};
 
 const paginateByContinuousCrop = (
   longDataUrl: string,
@@ -487,13 +399,12 @@ const paginateByContinuousCrop = (
   paddingBottomPx: number,
   paddingSidePx: number,
   pixelRatio: number,
-  tableInfos: TableInfo[] = [],
 ): Promise<string[]> => {
   return new Promise((resolve, reject) => {
     const img = new Image();
-    img.onload = async () => {
-      const contentHeightPx = pageHeightPx - paddingTopPx - paddingBottomPx;
+    img.onload = () => {
       const contentWidthPx = pageWidthPx - paddingSidePx * 2;
+      const contentHeightPx = pageHeightPx - paddingTopPx - paddingBottomPx;
 
       const fullW = img.width;
       const fullH = img.height;
@@ -501,27 +412,18 @@ const paginateByContinuousCrop = (
       const contentW = contentWidthPx * pixelRatio;
       const contentH = contentHeightPx * pixelRatio;
       const padTopPx = paddingTopPx * pixelRatio;
-      const padBottomPx = paddingBottomPx * pixelRatio;
       const padSidePx = paddingSidePx * pixelRatio;
-      const pageW = pageWidthPx * pixelRatio;
       const pageH = pageHeightPx * pixelRatio;
 
-      const offsetX = Math.max(0, Math.floor((fullW - contentW) / 2));
-
-      const imgTables = tableInfos.map((t) => ({
-        topY: t.topPx * pixelRatio,
-        bottomY: t.bottomPx * pixelRatio,
-        theadH: t.theadHeightPx * pixelRatio,
-        leftX: t.leftPx * pixelRatio,
-        width: t.widthPx * pixelRatio,
-      }));
-
-      const pageCanvases: HTMLCanvasElement[] = [];
+      const pages: string[] = [];
+      // 第一页从 clone 的 top padding 之后开始（内容起点）
       let y = padTopPx;
 
-      while (y < fullH - padBottomPx + 0.5) {
+      while (y < fullH - padTopPx + 1) {
+        // 减去上方 padTopPx 的偏移：真正可用于内容的纵向像素是 fullH - padTopPx - padBottomPx
+        // 但为了简化，只要 y < fullH 就继续，srcH 取 min
         const canvas = document.createElement('canvas');
-        canvas.width = pageW;
+        canvas.width = contentW;
         canvas.height = pageH;
         const ctx = canvas.getContext('2d');
         if (!ctx) {
@@ -530,970 +432,81 @@ const paginateByContinuousCrop = (
         }
 
         ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, 0, pageW, pageH);
+        ctx.fillRect(0, 0, contentW, pageH);
 
-        const remaining = fullH - padBottomPx - y;
-        let srcH = Math.min(contentH, Math.max(0, remaining));
+        const remaining = fullH - y - (padTopPx > 0 ? 0 : 0);
+        // 实际能裁出的内容高度：不超过 contentH，也不越过图片底部
+        const srcH = Math.min(contentH, remaining);
         if (srcH <= 0) break;
-
-        let pageContentStartY = y;
-        let extraHeaderH = 0;
-
-        for (const tbl of imgTables) {
-          if (y > tbl.topY + tbl.theadH && y < tbl.bottomY) {
-            extraHeaderH = tbl.theadH;
-            break;
-          }
-        }
-
-        if (extraHeaderH > 0) {
-          srcH = Math.min(contentH - extraHeaderH, remaining);
-          if (srcH <= 0) {
-            y += contentH;
-            continue;
-          }
-        }
-
-        const srcX = Math.max(0, Math.min(offsetX, fullW - contentW));
-        const srcWActual = Math.min(contentW, fullW - srcX);
-        const dstX = padSidePx + (contentW - srcWActual) / 2;
-
-        const contentDstY = padTopPx + extraHeaderH;
 
         ctx.drawImage(
           img,
-          srcX,
-          pageContentStartY,
-          srcWActual,
-          srcH,
-          dstX,
-          contentDstY,
-          srcWActual,
-          srcH,
+          padSidePx,     // sx: 跳过左侧 padding
+          y,             // sy: 当前内容起点
+          contentW,      // sWidth: 内容区宽度
+          srcH,          // sHeight: 本段内容高度
+          0,             // dx: 内容从 x=0 开始，画布宽=内容宽
+          padTopPx,      // dy: 画在画布顶部 padding 处
+          contentW,      // dWidth
+          srcH,          // dHeight
         );
 
-        if (extraHeaderH > 0) {
-          for (const tbl of imgTables) {
-            if (y > tbl.topY + tbl.theadH && y < tbl.bottomY) {
-              const hdrSrcX = Math.max(0, Math.min(tbl.leftX, fullW - tbl.width));
-              const hdrSrcW = Math.min(tbl.width, fullW - hdrSrcX);
-              const hdrDstX = padSidePx + (tbl.leftX - offsetX);
-              if (hdrDstX + hdrSrcW > 0 && hdrDstX < pageW) {
-                ctx.drawImage(
-                  img,
-                  hdrSrcX,
-                  tbl.topY,
-                  hdrSrcW,
-                  tbl.theadH,
-                  hdrDstX,
-                  padTopPx,
-                  hdrSrcW,
-                  tbl.theadH,
-                );
-              }
-              break;
-            }
-          }
-        }
+        pages.push(canvas.toDataURL('image/png'));
+        y += contentH;
 
-        // 表格跨页断口：补横线封口
-        const pageBottomY = pageContentStartY + srcH;
-
-        // 顶部续表线：内容区顶部落在表格主体内（非表头区域）
-        for (const tbl of imgTables) {
-          if (
-            pageContentStartY > tbl.topY + tbl.theadH
-            && pageContentStartY < tbl.bottomY
-          ) {
-            const lineX = padSidePx + (tbl.leftX - offsetX);
-            const lineY = contentDstY; // 重复表头底部 = 内容区最顶部
-            const lineW = tbl.width;
-            ctx.strokeStyle = '#000000';
-            ctx.lineWidth = 1;
-            ctx.beginPath();
-            ctx.moveTo(lineX, lineY + 0.5);
-            ctx.lineTo(lineX + lineW, lineY + 0.5);
-            ctx.stroke();
-            // 左右竖线小延伸
-            ctx.beginPath();
-            ctx.moveTo(lineX + 0.5, lineY - 1);
-            ctx.lineTo(lineX + 0.5, lineY + 2);
-            ctx.stroke();
-            ctx.beginPath();
-            ctx.moveTo(lineX + lineW - 0.5, lineY - 1);
-            ctx.lineTo(lineX + lineW - 0.5, lineY + 2);
-            ctx.stroke();
-            break;
-          }
-        }
-
-        // 底部未完线：内容区底部落在表格内
-        for (const tbl of imgTables) {
-          if (
-            pageBottomY > tbl.topY
-            && pageBottomY < tbl.bottomY
-            && pageBottomY > tbl.topY + tbl.theadH
-          ) {
-            const lineX = padSidePx + (tbl.leftX - offsetX);
-            const lineY = contentDstY + srcH; // 内容区底部
-            const lineW = tbl.width;
-            ctx.strokeStyle = '#000000';
-            ctx.lineWidth = 1;
-            ctx.beginPath();
-            ctx.moveTo(lineX, lineY - 0.5);
-            ctx.lineTo(lineX + lineW, lineY - 0.5);
-            ctx.stroke();
-            // 左右竖线小延伸
-            ctx.beginPath();
-            ctx.moveTo(lineX + 0.5, lineY - 2);
-            ctx.lineTo(lineX + 0.5, lineY + 1);
-            ctx.stroke();
-            ctx.beginPath();
-            ctx.moveTo(lineX + lineW - 0.5, lineY - 2);
-            ctx.lineTo(lineX + lineW - 0.5, lineY + 1);
-            ctx.stroke();
-            break;
-          }
-        }
-
-        pageCanvases.push(canvas);
-        y += contentH - extraHeaderH;
-
-        if (y >= fullH - padBottomPx) break;
+        if (y >= fullH) break;
       }
 
-      // 第二遍：给每页加页脚（此时 totalPages 已知）
-      const totalPages = pageCanvases.length;
-      const footerFontSize = Math.round(11 * pixelRatio);
-      const footerY = pageH - padBottomPx / 2;
-
-      for (let i = 0; i < pageCanvases.length; i += 1) {
-        const c = pageCanvases[i];
-        const cctx = c.getContext('2d');
-        if (!cctx) continue;
-
-        cctx.fillStyle = '#333333';
-        cctx.font = `${footerFontSize}px sans-serif`;
-        cctx.textBaseline = 'alphabetic';
-
-        // 左侧：单位名称
-        cctx.textAlign = 'left';
-        cctx.fillText(
-          '奶龙国第一人民医院临床心理测评中心',
-          padSidePx,
-          footerY,
-        );
-
-        // 右侧：页码
-        cctx.textAlign = 'right';
-        cctx.fillText(
-          `第 ${i + 1} 页 共 ${totalPages} 页`,
-          pageW - padSidePx,
-          footerY,
-        );
+      if (pages.length <= 1) {
+        resolve(pages);
+        return;
       }
 
-      const pages: string[] = pageCanvases.map((c) => c.toDataURL('image/png'));
+      // 尾页保护：如果最后一页内容占比 < 15%，把裁切起点上移，
+      // 让尾页和前一页尾部重叠，保证尾页有足够内容。
+      const totalContentH = fullH - padTopPx * 2; // 总内容高度
+      if (totalContentH > 0) {
+        const lastPageContentRatio = (totalContentH % contentH) / contentH;
+        if (lastPageContentRatio > 0 && lastPageContentRatio < 0.15) {
+          const lastIdx = pages.length - 1;
+          const newStartY = Math.max(padTopPx, fullH - contentH - padTopPx);
+
+          const canvas = document.createElement('canvas');
+          canvas.width = contentW;
+          canvas.height = pageH;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            resolve(pages);
+            return;
+          }
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, contentW, pageH);
+          const srcH = fullH - newStartY - padTopPx;
+          if (srcH > 0) {
+            ctx.drawImage(
+              img,
+              padSidePx,
+              newStartY,
+              contentW,
+              srcH,
+              0,
+              padTopPx,
+              contentW,
+              srcH,
+            );
+          }
+          pages[lastIdx] = canvas.toDataURL('image/png');
+        }
+      }
+
       resolve(pages);
     };
-    img.onerror = () => reject(new Error('长图加载失败'));
+    img.onerror = () => {
+      reject(new Error('长图加载失败，无法裁切分页'));
+    };
     img.src = longDataUrl;
   });
 };
-
-/**
- * 检测一页 PNG dataURL 的内容区是否全白（用于空白页过滤）。
- * 采样内容区上中下三条线，有任一非白像素即认为非空。
- */
-function checkPageBlank(
-  dataUrl: string,
-  opts: {
-    pageW: number;
-    pageH: number;
-    padTopPx: number;
-    padSidePx: number;
-    contentW: number;
-    contentH: number;
-  },
-): Promise<boolean> {
-  return new Promise<boolean>((resolve) => {
-    const { pageW, pageH, padTopPx, padSidePx, contentW, contentH } = opts;
-    const img = new Image();
-    img.onload = () => {
-      if (img.width !== pageW || img.height !== pageH) {
-        resolve(false);
-        return;
-      }
-      const canvas = document.createElement('canvas');
-      canvas.width = pageW;
-      canvas.height = pageH;
-      const ctx = canvas.getContext('2d', { willReadFrequently: true });
-      if (!ctx) {
-        resolve(false);
-        return;
-      }
-      ctx.drawImage(img, 0, 0);
-
-      // 采样内容区：横向取中线，纵向取上 1/4、中、下 3/4 三条线
-      const contentLeft = padSidePx;
-      const contentTop = padTopPx;
-      const contentRight = padSidePx + contentW;
-      const contentBottom = padTopPx + contentH;
-
-      // 内容高度极小，直接认为空白
-      if (contentH < 10) {
-        resolve(true);
-        return;
-      }
-
-      const sampleYs = [
-        contentTop + Math.floor(contentH * 0.25),
-        contentTop + Math.floor(contentH * 0.5),
-        contentTop + Math.floor(contentH * 0.75),
-      ];
-
-      for (const y of sampleYs) {
-        if (y < contentTop || y >= contentBottom) continue;
-        const imageData = ctx.getImageData(contentLeft, y, contentW, 1);
-        const data = imageData.data;
-        for (let x = 0; x < contentW; x += 1) {
-          const idx = x * 4;
-          const r = data[idx];
-          const g = data[idx + 1];
-          const b = data[idx + 2];
-          const a = data[idx + 3];
-          if (a > 10 && (r < 252 || g < 252 || b < 252)) {
-            resolve(false); // 有非白像素，非空白
-            return;
-          }
-        }
-      }
-
-      resolve(true); // 三条线全白，认为是空白页
-    };
-    img.onerror = () => resolve(false);
-    img.src = dataUrl;
-  });
-}
-
-/* ============================================================
- * DOM 块级分页：按**行级最小内容单元**拆块分页，每页独立 A4 纸 + 重复表头
- *
- * 拆分粒度：
- * - 每一段文字 / 标题行 / 普通块级元素 = 一个独立块
- * - 表格的每一行 <tr> = 一个独立块
- *   - <thead> 内的行 = 表头行（isTableHeader = true）
- *   - <tbody> 或直接 <tr> = 表体行
- *   - 表格跨页时，下一页顶部自动重复表头行
- * - 签名区的每一行 = 独立块
- * - 页脚 = 独立块
- *
- * 分页算法：
- * 1. 逐块累计高度，写满当前页就把当前放不下的那块整块移到下一页
- * 2. 表格跨页：若新页第一块是表体行且前一页放了同一张表的表体行，
- *    新页开头先插入该表的表头行（重复表头）
- * 3. 单个块高度 > 一页可用高度：单独占一页，允许溢出（不截断）
- * 4. 每页四边 20mm padding，末页也保留
- *
- * 页眉（doc-print-header + patient-row）每页重复的逻辑保留。
- * ========================================================== */
-
-interface PagedPaperResult {
-  pages: HTMLElement[];
-  cleanup: () => void;
-}
-
-interface RowBlock {
-  /** 块对应的 DOM 元素（原始 paperEl 中的引用，用于 cloneNode） */
-  element: HTMLElement;
-  /** 块自身高度（px，测量值） */
-  height: number;
-  /** 是否为表格表头行（thead 里的 tr） */
-  isTableHeader?: boolean;
-  /** 同一张表的唯一标识（用于判断跨页时是否需要重复表头） */
-  tableId?: string;
-  /** 表格模板（浅克隆 <table> 标签，含样式/colgroup 等，用于重拼表格） */
-  tableTemplate?: HTMLTableElement;
-  /** 表头行集合（同表共享，用于跨页重复） */
-  tableHeaderRows?: RowBlock[];
-}
-
-function buildPagedPapersByBlocks(paperEl: HTMLElement): PagedPaperResult {
-  const PAGE_W = PAGE_WIDTH_PX;
-  const PAGE_H = PAGE_HEIGHT_PX;
-  const PAD = PADDING_PX;
-  const CONTENT_H = PAGE_H - PAD * 2;
-
-  const createdPages: HTMLElement[] = [];
-
-  const cleanup = (): void => {
-    for (const p of createdPages) {
-      if (p.parentNode) p.parentNode.removeChild(p);
-    }
-  };
-
-  // 1. 找出页眉块（doc-print-header）和患者信息行（patient-row）
-  //    患者信息行总是跟在表头后，视为「页眉附属区」，每页都有
-  const headerEl = paperEl.querySelector('.doc-print-header') as HTMLElement | null;
-  const patientRows = Array.from(paperEl.querySelectorAll('.patient-row')) as HTMLElement[];
-
-  // 2. 创建测量容器，克隆整棵子树
-  const measureStage = document.createElement('div');
-  measureStage.style.cssText = [
-    'position:absolute',
-    'left:-9999px',
-    'top:0',
-    'width:' + PAGE_W + 'px',
-    'background:#fff',
-    'pointer-events:none',
-    'z-index:1',
-    'overflow:visible',
-  ].join(';');
-
-  const measurePaper = paperEl.cloneNode(true) as HTMLElement;
-  measurePaper.style.padding = '0';
-  measurePaper.style.boxSizing = 'border-box';
-  measurePaper.style.width = PAGE_W + 'px';
-  measurePaper.style.margin = '0';
-  measurePaper.style.overflow = 'visible';
-  measurePaper.style.position = 'relative';
-
-  measureStage.appendChild(measurePaper);
-  document.body.appendChild(measureStage);
-
-  try {
-    // 3. 测量页眉总高度
-    let headerHeight = 0;
-    const mHeaderEl = measurePaper.querySelector('.doc-print-header') as HTMLElement | null;
-    if (mHeaderEl) headerHeight += mHeaderEl.offsetHeight;
-    const mPatientRows = Array.from(measurePaper.querySelectorAll('.patient-row')) as HTMLElement[];
-    for (const row of mPatientRows) headerHeight += row.offsetHeight;
-
-    const availableH = CONTENT_H - headerHeight;
-    if (availableH < 50) {
-      // 极端情况：表头占满一页，退化为单页
-      const page = createOnePage(headerEl, patientRows, [], [], false);
-      return { pages: [page], cleanup };
-    }
-
-    // 4. 把顶级内容节点展开成行级最小块
-    //    同时收集原始 paperEl 中的对应元素（用于最终 clone）
-    const topChildren = Array.from(paperEl.children) as HTMLElement[];
-    const mTopChildren = Array.from(measurePaper.children) as HTMLElement[];
-
-    // 过滤掉页眉 / patient-row / script/style
-    const origTopBlocks: HTMLElement[] = [];
-    const mTopBlocks: HTMLElement[] = [];
-    for (let i = 0; i < topChildren.length && i < mTopChildren.length; i += 1) {
-      const orig = topChildren[i];
-      const m = mTopChildren[i];
-      if (orig.classList?.contains('doc-print-header')) continue;
-      if (orig.classList?.contains('patient-row')) continue;
-      if (orig.tagName === 'SCRIPT' || orig.tagName === 'STYLE') continue;
-      origTopBlocks.push(orig);
-      mTopBlocks.push(m);
-    }
-
-    // 展开成行级块
-    const rowBlocks: RowBlock[] = [];
-    let tableCounter = 0;
-
-    for (let bi = 0; bi < origTopBlocks.length && bi < mTopBlocks.length; bi += 1) {
-      const origBlock = origTopBlocks[bi];
-      const mBlock = mTopBlocks[bi];
-
-      // 跳过空块
-      if (mBlock.offsetHeight <= 4) continue;
-
-      // 块内部是 table → 拆成 tr 行级子块
-      const origTable = origBlock.tagName === 'TABLE'
-        ? (origBlock as HTMLTableElement)
-        : (origBlock.querySelector(':scope > table') as HTMLTableElement | null);
-      const mTable = mBlock.tagName === 'TABLE'
-        ? (mBlock as HTMLTableElement)
-        : (mBlock.querySelector(':scope > table') as HTMLTableElement | null);
-
-      if (origTable && mTable) {
-        tableCounter += 1;
-        const tableId = `tbl_${tableCounter}`;
-
-        // 表格模板：浅克隆 <table> 标签本身（保留样式 / colgroup / table-layout 等）
-        const tableTemplate = origTable.cloneNode(false) as HTMLTableElement;
-
-        // 表头行
-        const origThead = origTable.querySelector('thead');
-        const mThead = mTable.querySelector('thead');
-        const headerRows: RowBlock[] = [];
-        if (origThead && mThead) {
-          const origTrs = Array.from(origThead.querySelectorAll('tr')) as HTMLElement[];
-          const mTrs = Array.from(mThead.querySelectorAll('tr')) as HTMLElement[];
-          for (let ri = 0; ri < origTrs.length && ri < mTrs.length; ri += 1) {
-            const h = mTrs[ri].offsetHeight;
-            if (h > 4) {
-              headerRows.push({
-                element: origTrs[ri],
-                height: h,
-                isTableHeader: true,
-                tableId,
-                tableTemplate,
-              });
-            }
-          }
-        }
-
-        // 表体行（优先 tbody 下的 tr；没有 tbody 就取 table 直接子 tr 或所有不在 thead 里的 tr）
-        const origTbody = origTable.querySelector('tbody');
-        const mTbody = mTable.querySelector('tbody');
-        let origBodyTrs: HTMLElement[] = [];
-        let mBodyTrs: HTMLElement[] = [];
-
-        if (origTbody && mTbody) {
-          origBodyTrs = Array.from(origTbody.querySelectorAll(':scope > tr')) as HTMLElement[];
-          mBodyTrs = Array.from(mTbody.querySelectorAll(':scope > tr')) as HTMLElement[];
-        } else {
-          // 没有 tbody：取所有不在 thead 里的 tr
-          const allOrigTrs = Array.from(origTable.querySelectorAll('tr')) as HTMLElement[];
-          const allMTrs = Array.from(mTable.querySelectorAll('tr')) as HTMLElement[];
-          origBodyTrs = allOrigTrs.filter((tr) => !origThead?.contains(tr));
-          mBodyTrs = allMTrs.filter((tr) => !mThead?.contains(tr));
-        }
-
-        // 先把表头行加入 blocks（仅第一张表的开头会自然出现；跨页重复由分页逻辑控制）
-        for (const hr of headerRows) {
-          rowBlocks.push(hr);
-        }
-
-        // 表体行
-        for (let ri = 0; ri < origBodyTrs.length && ri < mBodyTrs.length; ri += 1) {
-          const h = mBodyTrs[ri].offsetHeight;
-          if (h > 4) {
-            rowBlocks.push({
-              element: origBodyTrs[ri],
-              height: h,
-              isTableHeader: false,
-              tableId,
-              tableTemplate,
-              tableHeaderRows: headerRows,
-            });
-          }
-        }
-      } else {
-        // 非表格块：检查是否有内部可拆分的结构（列表 / 签名行等）
-        // 简单策略：如果块内部是连续的块级子元素且高度较大，尝试按直接子元素拆分
-        const mChildCount = mBlock.children.length;
-        const origChildCount = origBlock.children.length;
-        const blockH = mBlock.offsetHeight;
-
-        // 整块比较小（< 可用高度的 1/3）或子元素太少，就当整块处理
-        const THRESHOLD = availableH / 3;
-        if (blockH <= THRESHOLD || mChildCount < 2 || origChildCount < 2) {
-          rowBlocks.push({
-            element: origBlock,
-            height: blockH,
-          });
-          continue;
-        }
-
-        // 检查子元素是否都是块级（display 为 block/flex/table 等）
-        // 如果是，按子元素拆分
-        let allBlockChildren = true;
-        const origChildren = Array.from(origBlock.children) as HTMLElement[];
-        const mChildren = Array.from(mBlock.children) as HTMLElement[];
-        for (const mChild of mChildren) {
-          const disp = getComputedStyle(mChild).display;
-          if (!disp || disp === 'inline' || disp === 'inline-block' || disp === 'inline-flex') {
-            allBlockChildren = false;
-            break;
-          }
-        }
-
-        if (allBlockChildren && origChildren.length === mChildren.length && origChildren.length > 0) {
-          for (let ci = 0; ci < origChildren.length; ci += 1) {
-            const h = mChildren[ci].offsetHeight;
-            if (h > 4) {
-              rowBlocks.push({
-                element: origChildren[ci],
-                height: h,
-              });
-            }
-          }
-        } else {
-          rowBlocks.push({
-            element: origBlock,
-            height: blockH,
-          });
-        }
-      }
-    }
-
-    if (rowBlocks.length === 0) {
-      const page = createOnePage(headerEl, patientRows, [], [], false);
-      return { pages: [page], cleanup };
-    }
-
-    // 5. 按行级块贪心分页，支持表格跨页重复表头
-    interface PageLayout {
-      blocks: RowBlock[];
-      /** 当前页累计已用高度（不含页眉） */
-      usedHeight: number;
-    }
-
-    const pages: PageLayout[] = [];
-    let currentPage: PageLayout = { blocks: [], usedHeight: 0 };
-
-    for (let i = 0; i < rowBlocks.length; i += 1) {
-      const block = rowBlocks[i];
-
-      // 判断当前块放入当前页需要增加的高度
-      // 如果是表体行且当前页没有同表内容（跨页），需要先加表头行
-      let prependHeaders: RowBlock[] = [];
-      let prependHeight = 0;
-
-      if (block.tableId && !block.isTableHeader) {
-        const sameTableInCurrentPage = currentPage.blocks.some(
-          (b) => b.tableId === block.tableId,
-        );
-        if (!sameTableInCurrentPage && block.tableHeaderRows && block.tableHeaderRows.length > 0) {
-          prependHeaders = block.tableHeaderRows;
-          for (const hb of prependHeaders) prependHeight += hb.height;
-        }
-      }
-
-      const totalAdded = prependHeight + block.height;
-
-      // 当前页已有内容，且加上新块（含可能的表头）后超出 → 开新页
-      if (currentPage.usedHeight > 0 && currentPage.usedHeight + totalAdded > availableH) {
-        // 跳过只有表头行没有内容的页（理论上不会出现，但防御一下）
-        const hasNonHeaderContent = currentPage.blocks.some((b) => !b.isTableHeader);
-        if (hasNonHeaderContent) {
-          pages.push(currentPage);
-        }
-        currentPage = { blocks: [], usedHeight: 0 };
-
-        // 新页开头先放表头行（如果需要）
-        if (prependHeaders.length > 0) {
-          for (const hb of prependHeaders) {
-            currentPage.blocks.push(hb);
-            currentPage.usedHeight += hb.height;
-          }
-        }
-      } else if (prependHeaders.length > 0 && currentPage.usedHeight === 0) {
-        // 当前页是空的，且需要表头 → 先放表头
-        for (const hb of prependHeaders) {
-          currentPage.blocks.push(hb);
-          currentPage.usedHeight += hb.height;
-        }
-      }
-
-      // 放入当前块（即使超出也放，单块超页就允许溢出）
-      currentPage.blocks.push(block);
-      currentPage.usedHeight += block.height;
-    }
-
-    // 收尾最后一页（只有当含有非表头内容时才保留）
-    const hasNonHeaderContent = currentPage.blocks.some((b) => !b.isTableHeader);
-    if (hasNonHeaderContent) {
-      pages.push(currentPage);
-    }
-
-    if (pages.length === 0) {
-      const page = createOnePage(headerEl, patientRows, [], [], false);
-      return { pages: [page], cleanup };
-    }
-
-    // 6. 为每一页组装完整的 A4 页面 DOM
-    for (const pageLayout of pages) {
-      const page = createOnePage(headerEl, patientRows, pageLayout.blocks, [], true);
-      createdPages.push(page);
-    }
-
-    return { pages: createdPages, cleanup };
-  } finally {
-    if (measureStage.parentNode) measureStage.parentNode.removeChild(measureStage);
-  }
-
-  function createOnePage(
-    pageHeaderEl: HTMLElement | null,
-    pagePatientRows: HTMLElement[],
-    blocks: RowBlock[],
-    _extraHeaderBlocks: RowBlock[],
-    _useRowBlocks: boolean,
-  ): HTMLElement {
-    const page = document.createElement('div');
-    page.style.cssText = [
-      'position:fixed',
-      'left:0',
-      'top:-99999px',
-      'width:' + PAGE_W + 'px',
-      'height:' + PAGE_H + 'px',
-      'padding:' + PAD + 'px',
-      'box-sizing:border-box',
-      'background:#fff',
-      'z-index:999999',
-      'overflow:visible',
-      'pointer-events:none',
-    ].join(';');
-    page.className = 'a4-export-page';
-
-    // 页眉
-    if (pageHeaderEl) {
-      page.appendChild(pageHeaderEl.cloneNode(true));
-    }
-    for (const row of pagePatientRows) {
-      page.appendChild(row.cloneNode(true));
-    }
-
-    // 内容块：将连续的同表行合并成一个 table 元素
-    let currentTableEl: HTMLTableElement | null = null;
-    let currentTbody: HTMLTableSectionElement | null = null;
-    let currentThead: HTMLTableSectionElement | null = null;
-    let lastTableId: string | undefined;
-
-    for (const block of blocks) {
-      if (block.tableId && block.tableTemplate) {
-        // 表格行：合并到同一张表
-        if (lastTableId !== block.tableId) {
-          // 新表开始
-          const tbl = block.tableTemplate.cloneNode(false) as HTMLTableElement;
-          // 强制 table-layout: fixed 保证列宽一致
-          tbl.style.tableLayout = 'fixed';
-          tbl.style.width = '100%';
-          currentThead = document.createElement('thead');
-          currentTbody = document.createElement('tbody');
-          tbl.appendChild(currentThead);
-          tbl.appendChild(currentTbody);
-          page.appendChild(tbl);
-          currentTableEl = tbl;
-          lastTableId = block.tableId;
-        }
-
-        // 克隆行并放入 thead 或 tbody
-        const rowClone = block.element.cloneNode(true) as HTMLElement;
-        if (block.isTableHeader && currentThead) {
-          currentThead.appendChild(rowClone);
-        } else if (currentTbody) {
-          currentTbody.appendChild(rowClone);
-        }
-      } else {
-        // 普通块：直接克隆追加
-        page.appendChild(block.element.cloneNode(true));
-        currentTableEl = null;
-        currentTbody = null;
-        currentThead = null;
-        lastTableId = undefined;
-      }
-    }
-
-    document.body.appendChild(page);
-    return page;
-  }
-}
-
-/* ============================================================
- * 通用 DOM 块级分页：按 root 直接子元素作为内容块分页
- *
- * 适用场景：没有 .print-paper 结构的任意容器，按块级边界切分，
- * 避免文字/表格行被拦腰截断。
- *
- * 原理：
- * 1. 识别 root 直接子元素中的「块级内容单元」（跳过 script/style/link 等）
- * 2. 空块（offsetHeight <= 4px）直接忽略
- * 3. table 元素：整表能放下就整表走；单表超一页则拆成 tr 行级别，thead 每页重复
- * 4. 测量各块高度，按 A4 可用内容高度从上往下装块，装不下就开新页
- * 5. 每页是独立的 A4 容器：宽 794px，padding 20mm，box-sizing: border-box，白底
- * ========================================================== */
-
-interface PagedNodesResult {
-  pages: HTMLElement[];
-  cleanup: () => void;
-}
-
-/**
- * 通用块级分页：把 root 的直接子元素按 A4 内容高度分组，
- * 每组形成一个独立的 A4 页面 DOM 节点。
- */
-function buildPagedNodesBySections(
-  root: HTMLElement,
-  opts?: { footerHeight?: number },
-): PagedNodesResult {
-  const PAGE_W = PAGE_WIDTH_PX;
-  const PAGE_H = PAGE_HEIGHT_PX;
-  const PAD = PADDING_PX;
-  const footerH = opts?.footerHeight ?? 0;
-  const CONTENT_H = PAGE_H - PAD * 2 - footerH;
-
-  const createdPages: HTMLElement[] = [];
-
-  const cleanup = (): void => {
-    for (const p of createdPages) {
-      if (p.parentNode) p.parentNode.removeChild(p);
-    }
-  };
-
-  // 1. 初步识别内容块：root 的直接子元素
-  const rawChildren = Array.from(root.children) as HTMLElement[];
-  const contentBlocks: HTMLElement[] = [];
-  for (const child of rawChildren) {
-    const tag = child.tagName;
-    if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'LINK' || tag === 'META') continue;
-    contentBlocks.push(child);
-  }
-
-  if (contentBlocks.length === 0) {
-    const page = createOneA4Page();
-    return { pages: [page], cleanup };
-  }
-
-  // 2. 创建测量容器，克隆整棵子树，测量各块高度
-  const measureStage = document.createElement('div');
-  measureStage.style.cssText = [
-    'position:absolute',
-    'left:-9999px',
-    'top:0',
-    'width:' + PAGE_W + 'px',
-    'background:#fff',
-    'pointer-events:none',
-    'z-index:1',
-    'overflow:visible',
-  ].join(';');
-
-  const measureRoot = root.cloneNode(true) as HTMLElement;
-  measureRoot.style.padding = '0';
-  measureRoot.style.boxSizing = 'border-box';
-  measureRoot.style.width = PAGE_W + 'px';
-  measureRoot.style.margin = '0';
-  measureRoot.style.overflow = 'visible';
-  measureRoot.style.position = 'relative';
-
-  measureStage.appendChild(measureRoot);
-  document.body.appendChild(measureStage);
-
-  try {
-    // 3. 展开分页项：普通块走整块；超长 table 拆成 thead + 各行
-    interface PageItem {
-      kind: 'block' | 'table-row';
-      sourceIdx: number;       // 对应 contentBlocks 的索引（table 行也对应整张表的 idx）
-      height: number;          // 该项自身高度（不含 thead）
-      tableThead?: HTMLElement | null;
-      tableRowEl?: HTMLElement;
-      tableTemplate?: HTMLElement; // 完整 table 克隆模板（复制样式用）
-    }
-
-    const items: PageItem[] = [];
-    const mChildren = Array.from(measureRoot.children) as HTMLElement[];
-    const mContentBlocks: HTMLElement[] = [];
-    for (const child of mChildren) {
-      const tag = child.tagName;
-      if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'LINK' || tag === 'META') continue;
-      mContentBlocks.push(child);
-    }
-
-    for (let i = 0; i < mContentBlocks.length && i < contentBlocks.length; i += 1) {
-      const mEl = mContentBlocks[i];
-      const h = mEl.offsetHeight;
-
-      // 跳过空块
-      if (h <= 4) continue;
-
-      // table 特殊处理：单表超过一页时拆成行
-      if (mEl.tagName === 'TABLE' && h > CONTENT_H) {
-        const tbl = mEl as HTMLTableElement;
-        const theadEl = tbl.querySelector('thead') as HTMLElement | null;
-        const tbodyEl = tbl.querySelector('tbody') as HTMLElement | null;
-        const theadH = theadEl?.offsetHeight || 0;
-
-        // 收集 tbody 下的 tr（不含 thead 里的）
-        const rowEls: HTMLElement[] = [];
-        const trCollection = tbodyEl
-          ? Array.from(tbodyEl.querySelectorAll('tr'))
-          : Array.from(tbl.querySelectorAll('tr'));
-        for (const tr of trCollection) {
-          if (theadEl && theadEl.contains(tr)) continue;
-          rowEls.push(tr as HTMLElement);
-        }
-
-        if (rowEls.length <= 1) {
-          // 行数太少或整表其实接近一页，按整块处理
-          items.push({ kind: 'block', sourceIdx: i, height: h });
-          continue;
-        }
-
-        // 保存完整 table 作为模板（克隆时复制样式）
-        const tableTemplate = tbl.cloneNode(false) as HTMLElement;
-
-        for (const tr of rowEls) {
-          const trH = tr.offsetHeight;
-          if (trH > 4) {
-            items.push({
-              kind: 'table-row',
-              sourceIdx: i,
-              height: trH,
-              tableThead: theadEl,
-              tableRowEl: tr,
-              tableTemplate,
-            });
-          }
-        }
-        // 单页可用高度扣掉 thead 后的余量
-        // （这里只记录信息，真正分页时再算）
-        void theadH;
-      } else {
-        items.push({ kind: 'block', sourceIdx: i, height: h });
-      }
-    }
-
-    if (items.length === 0) {
-      const page = createOneA4Page();
-      return { pages: [page], cleanup };
-    }
-
-    // 4. 按内容高度贪心分页
-    interface PageGroup { items: PageItem[]; height: number; }
-    const groups: PageGroup[] = [];
-    let currentGroup: PageGroup = { items: [], height: 0 };
-
-    for (const item of items) {
-      // table-row 第一行需要加 thead 高度
-      const isFirstRowInPage =
-        item.kind === 'table-row' &&
-        (currentGroup.items.length === 0 ||
-         currentGroup.items[currentGroup.items.length - 1].kind !== 'table-row' ||
-         currentGroup.items[currentGroup.items.length - 1].sourceIdx !== item.sourceIdx);
-
-      const theadH = isFirstRowInPage && item.tableThead ? item.tableThead.offsetHeight : 0;
-      const addedHeight = currentGroup.height === 0
-        ? item.height + theadH
-        : item.height + (isFirstRowInPage ? theadH : 0);
-
-      if (currentGroup.height > 0 && currentGroup.height + addedHeight > CONTENT_H) {
-        // 当前页放不下，开新页
-        groups.push(currentGroup);
-        const newTheadH = item.kind === 'table-row' && item.tableThead
-          ? item.tableThead.offsetHeight
-          : 0;
-        currentGroup = {
-          items: [item],
-          height: item.height + newTheadH,
-        };
-      } else {
-        currentGroup.items.push(item);
-        currentGroup.height += addedHeight;
-      }
-    }
-
-    if (currentGroup.items.length > 0) {
-      groups.push(currentGroup);
-    }
-
-    if (groups.length === 0) {
-      const page = createOneA4Page();
-      return { pages: [page], cleanup };
-    }
-
-    // 5. 为每组创建独立的 A4 页 DOM
-    for (let gi = 0; gi < groups.length; gi += 1) {
-      const group = groups[gi];
-      const page = createOneA4Page();
-
-      // 把同一 sourceIdx 的连续 table-row 合并到同一个 table 里
-      let lastTableIdx = -1;
-      let currentTableEl: HTMLTableElement | null = null;
-      let currentTbody: HTMLTableSectionElement | null = null;
-
-      for (const item of group.items) {
-        if (item.kind === 'block') {
-          // 普通块：直接从原始 contentBlocks 克隆
-          const orig = contentBlocks[item.sourceIdx];
-          if (orig) {
-            page.appendChild(orig.cloneNode(true));
-          }
-          currentTableEl = null;
-          currentTbody = null;
-          lastTableIdx = -1;
-        } else if (item.kind === 'table-row' && item.tableRowEl && item.tableTemplate) {
-          // table 行：与同一张表的连续行合并
-          if (lastTableIdx !== item.sourceIdx) {
-            // 新 table 开始
-            const tbl = item.tableTemplate.cloneNode(false) as HTMLTableElement;
-            tbl.setAttribute('data-source-idx', String(item.sourceIdx));
-            // 复制 thead
-            if (item.tableThead) {
-              tbl.appendChild(item.tableThead.cloneNode(true));
-            }
-            const tbody = document.createElement('tbody');
-            tbl.appendChild(tbody);
-            page.appendChild(tbl);
-            currentTableEl = tbl;
-            currentTbody = tbody;
-            lastTableIdx = item.sourceIdx;
-          }
-          if (currentTbody) {
-            currentTbody.appendChild(item.tableRowEl.cloneNode(true));
-          }
-        }
-      }
-
-      // 表格封口：拆页断口处补上/下横线，保证左右竖线也在断口处闭合
-      const pageTables = Array.from(page.querySelectorAll('table[data-source-idx]')) as HTMLTableElement[];
-      for (const tbl of pageTables) {
-        const tIdx = Number(tbl.getAttribute('data-source-idx'));
-        const hasPrev = gi > 0 &&
-          groups[gi - 1].items.some((it) => it.kind === 'table-row' && it.sourceIdx === tIdx);
-        const hasNext = gi < groups.length - 1 &&
-          groups[gi + 1].items.some((it) => it.kind === 'table-row' && it.sourceIdx === tIdx);
-
-        if (hasPrev) {
-          const firstRow = tbl.querySelector('tr');
-          if (firstRow) {
-            const cells = Array.from(firstRow.children) as HTMLElement[];
-            for (const cell of cells) {
-              cell.style.borderTop = '1px solid #000';
-            }
-          }
-          tbl.style.borderTop = '1px solid #000';
-        }
-        if (hasNext) {
-          const allRows = Array.from(tbl.querySelectorAll('tr'));
-          const lastRow = allRows[allRows.length - 1];
-          if (lastRow) {
-            const cells = Array.from(lastRow.children) as HTMLElement[];
-            for (const cell of cells) {
-              cell.style.borderBottom = '1px solid #000';
-            }
-          }
-          tbl.style.borderBottom = '1px solid #000';
-        }
-      }
-
-      createdPages.push(page);
-    }
-
-    return { pages: createdPages, cleanup };
-  } finally {
-    if (measureStage.parentNode) measureStage.parentNode.removeChild(measureStage);
-  }
-
-  function createOneA4Page(): HTMLElement {
-    const page = document.createElement('div');
-    page.style.cssText = [
-      'position:fixed',
-      'left:0',
-      'top:-99999px',
-      'width:' + PAGE_W + 'px',
-      'height:' + PAGE_H + 'px',
-      'padding:' + PAD + 'px',
-      'box-sizing:border-box',
-      'background:#fff',
-      'z-index:999999',
-      'overflow:visible',
-      'pointer-events:none',
-    ].join(';');
-    page.className = 'a4-export-page';
-    document.body.appendChild(page);
-    createdPages.push(page);
-    return page;
-  }
-}
 
 /* ============================================================
  * 重置页面滚动
@@ -1553,15 +566,7 @@ export async function exportA4PagedImages(
     loadingText = null;
   };
 
-  // 保存 body 原始样式，导出期间临时清零 margin/padding
-  const savedBodyMargin = document.body.style.margin;
-  const savedBodyPadding = document.body.style.padding;
-
   try {
-    // 临时清零 body 边距，避免 html-to-image 受 body 默认边距影响
-    document.body.style.margin = '0';
-    document.body.style.padding = '0';
-
     // 1. 创建离屏 stage
     stage = createStage();
 
@@ -1572,52 +577,8 @@ export async function exportA4PagedImages(
     document.body.appendChild(loadingText);
 
     // 2. 克隆源节点 → stage
-    //    先收集源节点内所有 canvas 的 dataURL（cloneNode 不会复制绘制内容）
-    const sourceCanvases = Array.from(node.querySelectorAll('canvas')) as HTMLCanvasElement[];
-    const canvasDataUrls: string[] = [];
-    for (const cv of sourceCanvases) {
-      try {
-        canvasDataUrls.push(cv.toDataURL('image/png'));
-      } catch (e) {
-        canvasDataUrls.push('');
-        logger.warn('canvas toDataURL 失败', e);
-      }
-    }
-
     const clone = node.cloneNode(true) as HTMLElement;
-    clone.classList.add('export-mode');
-    clone.querySelectorAll('[data-edit-only]').forEach((n) => {
-      if (n.parentNode) n.parentNode.removeChild(n);
-    });
     stage.appendChild(clone);
-
-    // 2.1 把克隆体里的 canvas 替换成 <img>（保留原宽高和背景色）
-    if (canvasDataUrls.length > 0) {
-      const clonedCanvases = Array.from(clone.querySelectorAll('canvas')) as HTMLCanvasElement[];
-      for (let i = 0; i < clonedCanvases.length && i < canvasDataUrls.length; i += 1) {
-        const cv = clonedCanvases[i];
-        const dataUrl = canvasDataUrls[i];
-        if (!dataUrl || !cv.parentNode) continue;
-        const rect = cv.getBoundingClientRect();
-        const w = cv.width || rect.width || cv.offsetWidth || 200;
-        const h = cv.height || rect.height || cv.offsetHeight || 200;
-        const img = document.createElement('img');
-        img.src = dataUrl;
-        img.width = Number(w);
-        img.height = Number(h);
-        img.style.width = `${cv.offsetWidth || w}px`;
-        img.style.height = `${cv.offsetHeight || h}px`;
-        img.style.display = cv.style.display || 'block';
-        img.style.background = cv.style.background || '#ffffff';
-        for (let a = 0; a < cv.attributes.length; a += 1) {
-          const attr = cv.attributes[a];
-          if (attr.name === 'width' || attr.name === 'height' || attr.name === 'src') continue;
-          if (attr.name === 'style') continue;
-          img.setAttribute(attr.name, attr.value);
-        }
-        cv.parentNode.replaceChild(img, cv);
-      }
-    }
 
     // 3. 重置 clone 的 box 样式（先清零再重设 A4 尺寸 + 20mm padding）
     resetCloneBox(clone);
@@ -1656,9 +617,6 @@ export async function exportA4PagedImages(
       throw new Error(`容器尺寸异常: ${width}x${height}`);
     }
 
-    // 8.5 收集表格位置信息（用于裁切时表头重复）
-    const tableInfos = collectTableInfos(clone);
-
     // 9. 截图
     setProgress('正在生成图片...');
     const pngOptions = {
@@ -1683,64 +641,40 @@ export async function exportA4PagedImages(
       return;
     }
 
-    // 10. DOM 块级分页：按内容块拆页，表格跨页拆行+重复表头+封口，每页独立 A4 DOM
-    setProgress('正在分页...');
+    setProgress('正在生成长图...');
+    const longDataUrl = await renderLongImage(stage, pngOptions);
 
-    const FOOTER_HEIGHT = 28;
-    const pagedResult = buildPagedNodesBySections(clone, { footerHeight: FOOTER_HEIGHT });
-    const totalPages = pagedResult.pages.length;
+    // 10. 裁切分页
+    setProgress('正在裁切分页...');
+    const pageDataUrls = await paginateByContinuousCrop(
+      longDataUrl,
+      PAGE_WIDTH_PX,
+      PAGE_HEIGHT_PX,
+      PADDING_PX,
+      PADDING_PX,
+      PADDING_PX,
+      PIXEL_RATIO,
+    );
 
-    if (totalPages === 0) {
-      throw new Error('分页后无页面');
+    if (pageDataUrls.length === 0) {
+      throw new Error('裁切后无页面');
     }
 
-    // 给每页加页脚：左侧机构名，右侧「第 X 页 共 N 页」
-    for (let pi = 0; pi < totalPages; pi += 1) {
-      const page = pagedResult.pages[pi];
-      const footer = document.createElement('div');
-      footer.style.cssText = [
-        'position:absolute',
-        'left:' + PADDING_PX + 'px',
-        'right:' + PADDING_PX + 'px',
-        'bottom:' + (PADDING_PX / 2) + 'px',
-        'display:flex',
-        'justify-content:space-between',
-        'align-items:center',
-        'font-size:10pt',
-        'color:#000',
-        'font-family:"SimSun", "宋体", serif',
-        'line-height:1.2',
-        'border-top:1px solid #999',
-        'padding-top:4px',
-      ].join(';');
-      const leftSpan = document.createElement('span');
-      leftSpan.textContent = '奶龙国第一人民医院临床心理测评中心';
-      const rightSpan = document.createElement('span');
-      rightSpan.textContent = `第 ${pi + 1} 页 共 ${totalPages} 页`;
-      footer.appendChild(leftSpan);
-      footer.appendChild(rightSpan);
-      page.appendChild(footer);
-    }
-
-    // 11. 逐页截图下载
+    // 11. 逐页下载
+    const totalPages = pageDataUrls.length;
     for (let pageIdx = 0; pageIdx < totalPages; pageIdx += 1) {
       setProgress(`正在导出第 ${pageIdx + 1} / ${totalPages} 页...`);
 
-      const pageEl = pagedResult.pages[pageIdx];
-      const pageDataUrl = await renderLongImage(pageEl, pngOptions);
       const pageNum = pageIdx + 1;
       const pageFileName = totalPages > 1
         ? `${fileName}_第${pageNum}页.png`
         : `${fileName}.png`;
-      downloadDataUrl(pageDataUrl, pageFileName);
+      downloadDataUrl(pageDataUrls[pageIdx], pageFileName);
 
       if (pageIdx < totalPages - 1) {
         await new Promise<void>((resolve) => setTimeout(resolve, 100));
       }
     }
-
-    // 清理分页 DOM
-    pagedResult.cleanup();
 
     setProgress('导出完成');
     await new Promise<void>((resolve) => setTimeout(resolve, 300));
@@ -1758,9 +692,6 @@ export async function exportA4PagedImages(
     throw err;
   } finally {
     cleanup();
-    // 恢复 body 原始边距
-    document.body.style.margin = savedBodyMargin;
-    document.body.style.padding = savedBodyPadding;
   }
 }
 
@@ -1811,15 +742,7 @@ export async function exportHtmlAsA4Images(
     loadingText = null;
   };
 
-  // 保存 body 原始样式，导出期间临时清零 margin/padding
-  const savedBodyMargin = document.body.style.margin;
-  const savedBodyPadding = document.body.style.padding;
-
   try {
-    // 临时清零 body 边距，避免 html-to-image 受 body 默认边距影响
-    document.body.style.margin = '0';
-    document.body.style.padding = '0';
-
     // 1. 创建离屏 stage（仅作为占位，内容容器直接挂 body）
     stage = createStage();
 
@@ -1993,8 +916,7 @@ export async function exportHtmlAsA4Images(
         break;
       }
 
-      // 计算偏移量：right>left 表示内容偏左，需要向右挪（left 增大）
-      // 所以 horizontalOffset = (right - left) / 2，方向为正→向右
+      // 计算偏移量：正值表示内容偏右/偏下，需要向左/上挪
       const horizontalOffset = (margins.right - margins.left) / 2;
       const verticalOffset = (margins.bottom - margins.top) / 2;
 
@@ -2005,8 +927,8 @@ export async function exportHtmlAsA4Images(
           `offsetX=${horizontalOffset.toFixed(1)} offsetY=${verticalOffset.toFixed(1)}`,
       );
 
-      adjustedLeft += horizontalOffset;
-      adjustedTop += verticalOffset;
+      adjustedLeft -= horizontalOffset;
+      adjustedTop -= verticalOffset;
 
       // 最后一次尝试也不达标就继续往下走，不抛错
       if (attempt === MAX_RETRY) {
@@ -2024,31 +946,23 @@ export async function exportHtmlAsA4Images(
       return;
     }
 
-    // 10. 像素裁切分页（整页克隆 + 逐页裁切，水平居中，四边 20mm 页边距）
     setProgress('正在裁切分页...');
 
-    const htmlTableInfos = contentWrap ? collectTableInfos(contentWrap) : [];
-
-    const centeredDataUrl = await autoCenterLongImage(
+    // 10. 分页
+    // 内容自带 A4 padding（HTML 内 .print-paper），直接按 A4 纸面尺寸切，不再做去padding重排
+    setProgress('正在裁切分页...');
+    const pageDataUrls = await paginateByContinuousCrop(
       longDataUrl,
       PAGE_WIDTH_PX,
-      PADDING_PX,
-      PIXEL_RATIO,
-    );
-
-    const pageDataUrls = await paginateByContinuousCrop(
-      centeredDataUrl,
-      PAGE_WIDTH_PX,
       PAGE_HEIGHT_PX,
-      PADDING_PX,
-      PADDING_PX,
-      PADDING_PX,
+      0, // paddingTopPx: 内容自带 padding，裁切起点从 0 开始
+      0, // paddingBottomPx
+      0, // paddingSidePx
       PIXEL_RATIO,
-      htmlTableInfos,
     );
 
     if (pageDataUrls.length === 0) {
-      throw new Error('分页后无页面');
+      throw new Error('裁切后无页面');
     }
 
     // 11. 下载
@@ -2084,9 +998,6 @@ export async function exportHtmlAsA4Images(
     throw err;
   } finally {
     cleanup();
-    // 恢复 body 原始边距
-    document.body.style.margin = savedBodyMargin;
-    document.body.style.padding = savedBodyPadding;
   }
 }
 
