@@ -29,8 +29,10 @@ import {
   Max,
   IsBoolean,
   ValidateNested,
+  IsNumber,
+  Matches,
 } from 'class-validator';
-import { Type } from 'class-transformer';
+import { Type, Transform } from 'class-transformer';
 import type { Request, Response } from 'express';
 import { NeedLogin } from '@lark-apaas/fullstack-nestjs-core';
 import { Logger } from '@nestjs/common';
@@ -542,6 +544,7 @@ class CreateHospitalCertificateDto implements CreateHospitalCertificateRequest {
 
   @IsString()
   @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: '门诊日期格式必须为 YYYY-MM-DD' })
   outpatientDate?: string;
 
   @IsString()
@@ -551,10 +554,22 @@ class CreateHospitalCertificateDto implements CreateHospitalCertificateRequest {
   condition?: 'normal' | 'urgent';
 
   @IsOptional()
+  @Transform(({ obj, key }) => {
+    const raw = obj[key];
+    if (typeof raw === 'boolean') return raw;
+    if (typeof raw === 'string') {
+      if (raw === '是' || raw === 'true' || raw === '1' || raw === 'yes') return true;
+      if (raw === '否' || raw === 'false' || raw === '0' || raw === 'no' || raw === '') return false;
+    }
+    return Boolean(raw);
+  })
+  @IsBoolean()
   isDaycare?: boolean;
 
   @IsOptional()
   @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 }, { message: '押金金额必须是数字' })
+  @Min(0, { message: '押金金额不能为负数' })
   depositAmount?: number;
 
   @IsString()
@@ -629,6 +644,7 @@ class UpdateHospitalCertificateDto implements UpdateHospitalCertificateRequest {
 
   @IsString()
   @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: '门诊日期格式必须为 YYYY-MM-DD' })
   outpatientDate?: string;
 
   @IsString()
@@ -638,10 +654,22 @@ class UpdateHospitalCertificateDto implements UpdateHospitalCertificateRequest {
   condition?: 'normal' | 'urgent';
 
   @IsOptional()
+  @Transform(({ obj, key }) => {
+    const raw = obj[key];
+    if (typeof raw === 'boolean') return raw;
+    if (typeof raw === 'string') {
+      if (raw === '是' || raw === 'true' || raw === '1' || raw === 'yes') return true;
+      if (raw === '否' || raw === 'false' || raw === '0' || raw === 'no' || raw === '') return false;
+    }
+    return Boolean(raw);
+  })
+  @IsBoolean()
   isDaycare?: boolean;
 
   @IsOptional()
   @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 }, { message: '押金金额必须是数字' })
+  @Min(0, { message: '押金金额不能为负数' })
   depositAmount?: number;
 
   @IsString()

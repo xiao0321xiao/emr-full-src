@@ -144,18 +144,48 @@ function getGeneralDiagnosisMap(): Record<string, string> {
 
 /**
  * 判断是否为自定义诊断 key
- * 支持 cust:、custom-user-、custom- 三种前缀
+ * 支持 cust:、custom-user-、custom-、custom_diag_ 等前缀
  */
 export function isCustomDiagnosisKey(key: string): boolean {
   if (!key) return false;
-  return key.startsWith('cust:') || key.startsWith('custom-user-') || key.startsWith('custom-');
+  return (
+    key.startsWith('cust:') ||
+    key.startsWith('custom-user-') ||
+    key.startsWith('custom_diag_') ||
+    key.startsWith('custom-')
+  );
+}
+
+/** UUID 格式检测：cust: 后跟随标准 UUID 或纯数字时间戳 */
+const CUSTOM_UUID_PATTERN = /^(cust:[0-9a-f]{8}-|custom_diag_\d+$)/i;
+
+/**
+ * 从自定义诊断 key 中剥离前缀，获取纯 ID 部分
+ */
+export function stripCustomDiagnosisPrefix(key: string): string {
+  return key
+    .replace(/^cust:/, '')
+    .replace(/^custom-user-/, '')
+    .replace(/^custom_diag_/, '')
+    .replace(/^custom-/, '');
+}
+
+/**
+ * 判断自定义诊断 key 是否是 uuid / 数字 id 形式（即没有中文名称含义）
+ */
+export function isCustomUuidKey(key: string): boolean {
+  if (!key) return false;
+  if (!isCustomDiagnosisKey(key)) return false;
+  const stripped = stripCustomDiagnosisPrefix(key);
+  // 标准 UUID 或纯数字时间戳或短 hash
+  return /^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(stripped) || /^\d+$/.test(stripped) || /^[0-9a-f]{8,}$/i.test(stripped);
 }
 
 /**
  * 获取诊断展示名
  * 查找优先级（保存什么显示什么，别名仅用于搜索命中）：
  * 1. fallback（即 displayName）：调用方传入的用户保存名称，直接返回（最高优先级）
- * 2. 自定义诊断：优先用 fallback/customName，没有时返回去前缀的原始文本（绝不留空）
+ * 2. 自定义诊断：优先用 fallback/customName，名称为空且 key 是 uuid 形式时返回「自定义诊断」，否则返回去前缀的原始文本
  * 3. ICD_DIAGNOSIS_MAP 精确匹配 diseaseKey
  * 4. 去掉 custom- 前缀后再查 ICD_DIAGNOSIS_MAP
  * 5. GENERAL_DIAGNOSES 精确匹配
@@ -165,15 +195,16 @@ export function isCustomDiagnosisKey(key: string): boolean {
 export function getDiagnosisDisplayName(diseaseKey: string, fallback?: string): string {
   if (!diseaseKey) return fallback || '';
 
-  // 自定义诊断：优先用 fallback/customName，名称为空则返回去前缀的原始文本（绝不留空）
   if (isCustomDiagnosisKey(diseaseKey)) {
     if (fallback && fallback !== diseaseKey && !isCustomDiagnosisKey(fallback)) {
       return fallback;
     }
-    return diseaseKey
-      .replace(/^cust:/, '')
-      .replace(/^custom-user-/, '')
-      .replace(/^custom-/, '');
+    const stripped = stripCustomDiagnosisPrefix(diseaseKey);
+    // 纯 uuid / 数字 id 无实际含义，返回友好兜底
+    if (isCustomUuidKey(diseaseKey)) {
+      return '自定义诊断';
+    }
+    return stripped;
   }
 
   // displayName / fallback 最高优先级：保存什么显示什么
@@ -278,6 +309,64 @@ const normalizeNameForCompare = (name: string): string => {
     .replace(/[\s\u3000]+/g, '')
     .toLowerCase();
 };
+
+/**
+ * 统一诊断条目名称解析
+ * 所有「初步印象」「诊断」「门诊诊断」「入院诊断」等诊断字段统一使用本函数
+ * 优先级：diseaseName > displayName > name > customName > 字典映射 > 自定义诊断兜底
+ * 空值返回空字符串，由调用方决定显示「—」还是其他占位
+ */
+export function resolveDiagnosisItemName(item: {
+  diseaseKey?: string;
+  diseaseName?: string;
+  displayName?: string;
+  name?: string;
+  customName?: string;
+}): string {
+  if (!item) return '';
+  const key = item.diseaseKey || '';
+  // 逐个读取显式名称字段，取第一个非空且不等于 key 的
+  const candidates = [
+    item.diseaseName,
+    item.displayName,
+    item.name,
+    item.customName,
+  ];
+  for (const c of candidates) {
+    if (c && c !== key && !isCustomDiagnosisKey(c)) {
+      return c;
+    }
+  }
+  // 兜底：走字典映射 / 自定义诊断逻辑
+  return getDiagnosisDisplayName(key, item.displayName);
+}
+
+/**
+ * 统一诊断列表渲染：解析名称 + 用「、」连接 + 空值显示「—」
+ * 支持疑似标记（可选）
+ */
+export function formatDiagnosisList(
+  list: Array<{
+    diseaseKey?: string;
+    diseaseName?: string;
+    displayName?: string;
+    name?: string;
+    customName?: string;
+    suspected?: boolean;
+    isSuspected?: boolean;
+  }>,
+  options: { separator?: string; emptyText?: string; showSuspected?: boolean } = {},
+): string {
+  const { separator = '、', emptyText = '—', showSuspected = true } = options;
+  if (!list || list.length === 0) return emptyText;
+  return list
+    .map((item) => {
+      const name = resolveDiagnosisItemName(item) || emptyText;
+      const suspected = item.suspected ?? item.isSuspected ?? false;
+      return showSuspected && suspected ? `${name}（疑似）` : name;
+    })
+    .join(separator);
+}
 
 export function normalizeDiagnosisList(
   diagnoses: Array<{

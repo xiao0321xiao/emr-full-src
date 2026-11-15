@@ -3102,8 +3102,20 @@ const ClinicConsultPage = () => {
   // 提交住院证
   const handleHospitalCertSubmit = async (): Promise<void> => {
     if (!record || hospitalCertSubmitting) return;
-    if (!hospitalCertForm.patientName.trim()) {
-      toast.error('患者姓名不能为空');
+    const requiredFields: Array<[keyof typeof hospitalCertForm, string]> = [
+      ['patientName', '患者姓名'],
+      ['patientGender', '患者性别'],
+      ['patientAge', '患者年龄'],
+      ['appointmentDepartment', '预约科室'],
+      ['appointmentWard', '预约病区'],
+      ['preliminaryDiagnosis', '初步诊断'],
+      ['prescribingDoctorName', '开证医师'],
+    ];
+    const emptyFields: string[] = requiredFields
+      .filter(([key, label]) => !String(hospitalCertForm[key] || '').trim())
+      .map(([, label]) => label);
+    if (emptyFields.length > 0) {
+      toast.error(`请填写必填项：${emptyFields.join('、')}`);
       return;
     }
     setHospitalCertSubmitting(true);
@@ -3165,8 +3177,18 @@ const ClinicConsultPage = () => {
       setHospitalCertPrintOpen(true);
     } catch (err: unknown) {
       logger.error('开具住院证失败', err);
-      const msg = (err as { response?: { data?: { error?: { message?: string } } } })?.response?.data?.error?.message;
-      toast.error(msg ? `开具住院证失败：${msg}` : '开具住院证失败，请重试');
+      const errData = (err as { response?: { data?: { error?: { message?: string; fieldErrors?: Record<string, string[]>; code?: string } } } })?.response?.data?.error;
+      const msg = errData?.message;
+      const fieldErrors = errData?.fieldErrors;
+      let detail = '';
+      if (fieldErrors && Object.keys(fieldErrors).length > 0) {
+        detail = Object.entries(fieldErrors)
+          .map(([field, errs]) => `${field}：${(errs || []).join('，')}`)
+          .join('；');
+      }
+      toast.error(detail
+        ? `开具住院证失败（${msg || '参数错误'}）：${detail}`
+        : (msg ? `开具住院证失败：${msg}` : '开具住院证失败，请重试'));
     } finally {
       setHospitalCertSubmitting(false);
     }
