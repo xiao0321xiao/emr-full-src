@@ -1517,26 +1517,7 @@ export default function SurgeryRequestPage() {
       </div>
     `;
 
-    const scaleScript = `<script>
-(function(){
-  function fitEnName(){
-    var header = document.querySelector('.surgery-request-header');
-    if(!header) return;
-    var cnEl = header.querySelector('.doc-hospital-name-cn');
-    var enEl = header.querySelector('.doc-hospital-name-en');
-    if(!cnEl || !enEl) return;
-    var cw = cnEl.getBoundingClientRect().width;
-    var ew = enEl.getBoundingClientRect().width;
-    if(cw > 0 && ew > 0){
-      enEl.style.transform = 'scaleX(' + (cw / ew) + ')';
-    }
-  }
-  if(document.readyState === 'complete'){ fitEnName(); }
-  else { window.addEventListener('load', fitEnName); }
-})();
-<\/script>`;
-
-    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${css}</style></head><body>${toolbar}${clone.outerHTML}${scaleScript}</body></html>`;
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${css}</style></head><body>${toolbar}${clone.outerHTML}</body></html>`;
     const patientName = selectedRecord?.patientName || form.patientName || '';
 
     const w = window.open('', '_blank', 'width=900,height=1200');
