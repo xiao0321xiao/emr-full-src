@@ -117,6 +117,26 @@ export const fileAttachmentArray = customType<{
   },
 });
 
+export const customDiagnoses = pgTable("custom_diagnoses", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  department: text("department"),
+  deletedAt: customTimestamptz("_deleted_at", { precision: 3 }),
+  // System field: Creation time (auto-filled, do not modify)
+  createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Creator (auto-filled, do not modify)
+  createdBy: userProfile("_created_by").default(sql`CASE
+    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
+  // System field: Update time (auto-filled, do not modify)
+  updatedAt: customTimestamptz("_updated_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Updater (auto-filled, do not modify)
+  updatedBy: userProfile("_updated_by").default(sql`CASE
+    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
+}, (table) => [
+  index("idx_custom_diagnoses_name").on(table.name),
+  index("idx_custom_diagnoses_deleted_at").on(table.deletedAt),
+]);
+
 export const assessmentCodes = pgTable("assessment_codes", {
   id: uuid("id").primaryKey().defaultRandom(),
   code: varchar("code", { length: 32 }).notNull().unique(),
@@ -1681,6 +1701,7 @@ export const assessmentTaskRecordsTable = assessmentTaskRecords;
 export const assessmentTasksTable = assessmentTasks;
 export const assessmentsTable = assessments;
 export const clinicRecordsTable = clinicRecords;
+export const customDiagnosesTable = customDiagnoses;
 export const docRecordsTable = docRecords;
 export const emailRulesTable = emailRules;
 export const emailSendLogsTable = emailSendLogs;

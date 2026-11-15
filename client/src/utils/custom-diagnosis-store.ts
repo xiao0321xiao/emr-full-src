@@ -1,120 +1,142 @@
-/**
- * 自定义诊断 localStorage 持久化
- * key: clinic_custom_diagnoses
- */
+import { logger } from '@lark-apaas/client-toolkit/logger';
+import {
+  listCustomDiagnoses,
+  createCustomDiagnosis,
+  updateCustomDiagnosis as apiUpdate,
+  deleteCustomDiagnosis as apiDelete,
+} from '@client/src/api/clinic-custom-diagnoses';
+import type { CustomDiagnosis } from '@shared/api.interface';
 
 const STORAGE_KEY = 'clinic_custom_diagnoses';
+const MIGRATE_FLAG_KEY = 'clinic_custom_diagnoses_migrated';
 
-export interface CustomDiagnosisItem {
-  /** 唯一 key，格式 cust:<uuid> 或 custom-user-<hash> */
+export interface LegacyCustomDiagnosisItem {
   key: string;
-  /** 疾病名称 */
   name: string;
-  /** ICD-10 编码（选填） */
   icd10?: string;
-  /** 添加时间戳 */
   createdAt: number;
 }
 
-/**
- * 从 localStorage 加载自定义诊断列表
- */
-export function loadCustomDiagnoses(): CustomDiagnosisItem[] {
+let cache: CustomDiagnosis[] | null = null;
+let cachePromise: Promise<CustomDiagnosis[]> | null = null;
+
+function loadLegacy(): LegacyCustomDiagnosisItem[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed)) return parsed as CustomDiagnosisItem[];
+    if (Array.isArray(parsed)) return parsed as LegacyCustomDiagnosisItem[];
     return [];
   } catch {
     return [];
   }
 }
 
-/**
- * 保存一个自定义诊断到 localStorage（按名称去重，不区分大小写）
- */
-export function saveCustomDiagnosis(item: Omit<CustomDiagnosisItem, 'createdAt'>): void {
-  const list = loadCustomDiagnoses();
-  // 按名称去重（大小写不敏感）
-  const existingIdx = list.findIndex(
-    (d) => d.name.toLowerCase() === item.name.toLowerCase(),
-  );
-  if (existingIdx >= 0) {
-    // 更新已有项（刷新时间戳 + 更新 icd10）
-    list[existingIdx] = {
-      ...list[existingIdx],
-      icd10: item.icd10,
-      createdAt: Date.now(),
-    };
-  } else {
-    list.unshift({ ...item, createdAt: Date.now() });
-  }
+async function migrateLegacyIfNeeded(): Promise<void> {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
-  } catch {
-    // storage 满或不可用时静默失败
+    const flag = localStorage.getItem(MIGRATE_FLAG_KEY);
+    if (flag === '1') return;
+    const legacy = loadLegacy();
+    if (legacy.length > 0) {
+      for (const item of legacy) {
+        try {
+          await createCustomDiagnosis({ name: item.name });
+        } catch (e) {
+          logger.error('迁移自定义诊断失败', item.name, e);
+        }
+      }
+    }
+    localStorage.setItem(MIGRATE_FLAG_KEY, '1');
+  } catch (e) {
+    logger.error('检查自定义诊断迁移状态失败', e);
   }
 }
 
-/**
- * 搜索自定义诊断：按名称或 ICD 编码模糊匹配
- */
-export function searchCustomDiagnoses(keyword: string): CustomDiagnosisItem[] {
-  const list = loadCustomDiagnoses();
-  const trimmed = keyword.trim().toLowerCase();
-  if (!trimmed) return list;
-  return list.filter(
-    (d) =>
-      d.name.toLowerCase().includes(trimmed) ||
-      (d.icd10 && d.icd10.toLowerCase().includes(trimmed)),
-  );
+export async function getAllCustomDiagnoses(department?: string): Promise<CustomDiagnosis[]> {
+  if (cache && !department) return cache;
+  if (cachePromise && !department) return cachePromise;
+
+  const promise = (async () => {
+    try {
+      await migrateLegacyIfNeeded();
+      const items = await listCustomDiagnoses(department);
+      if (!department) {
+        cache = items;
+      }
+      return items;
+    } catch (e) {
+      cachePromise = null;
+      throw e;
+    }
+  })();
+
+  if (!department) {
+    cachePromise = promise;
+    promise.finally(() => {
+      cachePromise = null;
+    });
+  }
+  return promise;
 }
 
-/**
- * 按 key 查找自定义诊断
- */
-export function getCustomDiagnosisByKey(key: string): CustomDiagnosisItem | undefined {
+export function invalidateCustomDiagnosesCache(): void {
+  cache = null;
+  cachePromise = null;
+}
+
+export async function addCustomDiagnosis(
+  name: string,
+  department?: string,
+): Promise<CustomDiagnosis> {
+  const item = await createCustomDiagnosis({ name, department });
+  invalidateCustomDiagnosesCache();
+  return item;
+}
+
+export async function updateCustomDiagnosisName(
+  id: string,
+  name: string,
+): Promise<CustomDiagnosis> {
+  const item = await apiUpdate(id, { name });
+  invalidateCustomDiagnosesCache();
+  return item;
+}
+
+export async function removeCustomDiagnosisById(id: string): Promise<void> {
+  await apiDelete(id);
+  invalidateCustomDiagnosesCache();
+}
+
+export function getCustomDiagnosisById(list: CustomDiagnosis[], id: string): CustomDiagnosis | undefined {
+  return list.find((d) => d.id === id);
+}
+
+export function customDiagnosisKeyToId(key: string): string | null {
+  if (!key) return null;
+  if (key.startsWith('cust:')) {
+    return key.slice(5);
+  }
+  return null;
+}
+
+export function customDiagnosisIdToKey(id: string): string {
+  return `cust:${id}`;
+}
+
+export function lookupCustomDiagnosisName(
+  list: CustomDiagnosis[],
+  key: string,
+): string | undefined {
   if (!key) return undefined;
-  const list = loadCustomDiagnoses();
-  return list.find((d) => d.key === key);
+  const id = customDiagnosisKeyToId(key);
+  if (!id) return undefined;
+  const item = list.find((d) => d.id === id);
+  return item?.name;
 }
 
-/**
- * 更新一个自定义诊断的名称和 ICD 编码
- */
-export function updateCustomDiagnosis(key: string, patch: { name?: string; icd10?: string }): boolean {
-  const list = loadCustomDiagnoses();
-  const idx = list.findIndex((d) => d.key === key);
-  if (idx < 0) return false;
-  list[idx] = { ...list[idx], ...patch, createdAt: Date.now() };
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
-    return true;
-  } catch {
-    return false;
-  }
+export function isCustomDiagnosisKey(key: string): boolean {
+  if (!key) return false;
+  return key.startsWith('cust:') || key.startsWith('custom-user-');
 }
 
-/**
- * 删除一个自定义诊断
- */
-export function removeCustomDiagnosis(key: string): void {
-  const list = loadCustomDiagnoses().filter((d) => d.key !== key);
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
-  } catch {
-    // ignore
-  }
-}
-
-/**
- * 清除所有自定义诊断
- */
-export function clearCustomDiagnoses(): void {
-  try {
-    localStorage.removeItem(STORAGE_KEY);
-  } catch {
-    // ignore
-  }
-}
+export { loadLegacy as loadLegacyCustomDiagnoses };

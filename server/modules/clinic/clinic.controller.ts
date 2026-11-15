@@ -33,6 +33,10 @@ import type {
   PatientSearchResponse,
   SyncPatientRequest,
   SyncPatientResponse,
+  CustomDiagnosis,
+  ListCustomDiagnosesResponse,
+  CreateCustomDiagnosisRequest,
+  UpdateCustomDiagnosisRequest,
 } from '@shared/api.interface';
 
 class CreateClinicRecordDto implements CreateClinicRecordRequest {
@@ -464,5 +468,73 @@ export class ClinicPatientsController {
     @Body() dto: SyncPatientDto,
   ): Promise<SyncPatientResponse> {
     return this.clinicService.syncPatient(dto);
+  }
+}
+
+// ========== 自定义诊断 ==========
+
+class CreateCustomDiagnosisDto implements CreateCustomDiagnosisRequest {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(200)
+  name!: string;
+
+  @IsOptional()
+  @IsString()
+  department?: string;
+}
+
+class UpdateCustomDiagnosisDto implements UpdateCustomDiagnosisRequest {
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  name?: string;
+
+  @IsOptional()
+  @IsString()
+  department?: string;
+}
+
+@Controller('api/clinic/custom-diagnoses')
+export class ClinicCustomDiagnosesController {
+  constructor(private readonly clinicService: ClinicService) {}
+
+  @Get()
+  async list(
+    @Query('department') department?: string,
+  ): Promise<ListCustomDiagnosesResponse> {
+    const items = await this.clinicService.listCustomDiagnoses(department);
+    return { items };
+  }
+
+  @NeedLogin()
+  @Post()
+  async create(
+    @Req() req: Request,
+    @Body() dto: CreateCustomDiagnosisDto,
+  ): Promise<CustomDiagnosis> {
+    const { userId } = req.userContext;
+    return this.clinicService.createCustomDiagnosis(userId, dto);
+  }
+
+  @NeedLogin()
+  @Patch(':id')
+  async update(
+    @Req() req: Request,
+    @Param('id') id: string,
+    @Body() dto: UpdateCustomDiagnosisDto,
+  ): Promise<CustomDiagnosis> {
+    const { userId } = req.userContext;
+    return this.clinicService.updateCustomDiagnosis(userId, id, dto);
+  }
+
+  @NeedLogin()
+  @Delete(':id')
+  async remove(
+    @Req() req: Request,
+    @Param('id') id: string,
+  ): Promise<void> {
+    const { userId } = req.userContext;
+    await this.clinicService.deleteCustomDiagnosis(userId, id);
   }
 }

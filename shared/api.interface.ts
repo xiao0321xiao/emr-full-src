@@ -2976,3 +2976,27 @@ export interface UpdateEmailRuleRequest {
   fallbackGuardian?: boolean;
 }
 
+// ==== Custom Diagnoses (自定义诊断) ====
+
+export interface CustomDiagnosis {
+  id: string;
+  name: string;
+  department?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ListCustomDiagnosesResponse {
+  items: CustomDiagnosis[];
+}
+
+export interface CreateCustomDiagnosisRequest {
+  name: string;
+  department?: string;
+}
+
+export interface UpdateCustomDiagnosisRequest {
+  name?: string;
+  department?: string;
+}
+
