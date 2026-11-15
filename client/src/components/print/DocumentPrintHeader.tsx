@@ -187,7 +187,7 @@ export function buildDocumentHeaderHtml(
   <div class="doc-header-row-wrap" data-role="header-row-wrap">
     <div class="doc-header-row" data-role="header-row">
       <span class="doc-emblem-wrap" data-role="emblem-wrap">
-        <img src="${emblemUrl}" alt="医院院徽" class="doc-hospital-emblem print-emblem-visible" onerror="this.style.opacity='0';" style="width:${EMBLEM_DEFAULT_PX}px;height:${EMBLEM_DEFAULT_PX}px;display:block !important;visibility:visible !important;opacity:1 !important;background:transparent;object-fit:contain;border-radius:50%;flex-shrink:0;-webkit-print-color-adjust:exact;print-color-adjust:exact;" />
+        <img src="${emblemUrl}" alt="医院院徽" class="doc-hospital-emblem print-emblem-visible" data-emblem="true" onerror="this.style.opacity='0';" style="width:${EMBLEM_DEFAULT_PX}px;height:${EMBLEM_DEFAULT_PX}px;display:block !important;visibility:visible !important;opacity:1 !important;background:transparent;object-fit:contain;border-radius:50%;flex-shrink:0;-webkit-print-color-adjust:exact;print-color-adjust:exact;" />
       </span>
       <div class="doc-hospital-names" data-role="hospital-names">
         <div class="doc-hospital-name-cn" data-role="cn-name">${cnSpansHtml}</div>
