@@ -186,6 +186,14 @@ const CombinedReportPage: React.FC = () => {
   const doctorName = applyDoctor || profile.name || '乐可';
   const testSite = '线上测试';
   const testDate = firstRecord?.createdAt ? formatDate(firstRecord.createdAt) : '-';
+  const testItemCount = displayRecords.length;
+  const testTime = (() => {
+    if (!firstRecord?.createdAt) return '-';
+    const d = new Date(firstRecord.createdAt);
+    const h = String(d.getHours()).padStart(2, '0');
+    const min = String(d.getMinutes()).padStart(2, '0');
+    return `${h}:${min}`;
+  })();
   const testTimeWithCount = firstRecord?.createdAt
     ? `${testTime}（${testItemCount}项）`
     : `${testTime}`;
@@ -200,7 +208,6 @@ const CombinedReportPage: React.FC = () => {
     const s = String(d.getSeconds()).padStart(2, '0');
     return `${y}年${m}月${day}日 ${h}:${min}:${s}`;
   })();
-  const testItemCount = displayRecords.length;
 
   const signatureUrl = getDoctorSignature(doctorName);
 
