@@ -12,7 +12,6 @@ import {
   FileText,
   History,
   Quote,
-  Calendar as CalendarIcon,
   RotateCcw,
   Search,
   Eye,
@@ -192,8 +191,16 @@ const formatChineseDate = (dateStr: string): string => {
 };
 
 const formatChineseDateTime = (dtStr: string): string => {
-  // 统一改为 yyyy-MM-dd HH:mm:ss 格式
-  return formatDateTimeFull(dtStr);
+  if (!dtStr) return '';
+  const { date, time } = splitDateTime(dtStr);
+  const cnDate = formatChineseDate(date);
+  // 显示只到分（HH:mm），丢弃秒
+  let hhmm = '';
+  if (time && time.length >= 5) {
+    hhmm = time.substring(0, 5);
+  }
+  if (cnDate && hhmm) return `${cnDate}　${hhmm}`;
+  return cnDate || hhmm || '';
 };
 
 const parseChineseDate = (dateStr: string): Date | undefined => {
@@ -2290,15 +2297,15 @@ function renderFormSections(
                 >
                   日　　期：
                 </span>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flex: 1, minWidth: 0 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0', flex: 1, minWidth: 0 }}>
                   <Popover>
                     <PopoverTrigger asChild>
                       <button
                         type="button"
                         className={`text-xs text-left px-1 bg-transparent border-0 focus:outline-none focus:border-blue-500 hover:border-slate-400 transition-colors ${!dateVal ? 'text-slate-400' : 'text-slate-700'}`}
-                        style={{ minWidth: '100px', fontFamily: '"SimSun", "宋体", serif' }}
+                        style={{ minWidth: '120px', fontFamily: '"SimSun", "宋体", serif' }}
                       >
-                        {splitDateTime(dateVal).date || '请选择日期'}
+                        {formatChineseDate(splitDateTime(dateVal).date) || '请选择日期'}
                       </button>
                     </PopoverTrigger>
                     <PopoverContent className="w-auto p-0" align="start" side="bottom" sideOffset={2}>
@@ -2315,19 +2322,47 @@ function renderFormSections(
                       />
                     </PopoverContent>
                   </Popover>
+                  <span style={{ color: '#0f172a', fontSize: '12px', fontFamily: '"SimSun", "宋体", serif', padding: '0 2px', flexShrink: 0 }}>　</span>
                   <input
-                    type="time"
-                    value={splitDateTime(dateVal).time || '00:00'}
+                    type="text"
+                    value={(() => {
+                      const t = splitDateTime(dateVal).time || '';
+                      return t && t.length >= 5 ? t.substring(0, 5) : '';
+                    })()}
                     onChange={(e) => {
                       const { date } = splitDateTime(dateVal);
-                      if (date) {
-                        updateField(dateField.key, `${date} ${e.target.value}`);
-                      } else {
-                        updateField(dateField.key, `${formatDate(new Date())} ${e.target.value}`);
-                      }
+                      const d = date || formatDate(new Date());
+                      updateField(dateField.key, `${d} ${e.target.value}`);
                     }}
-                    className="text-xs px-1 bg-transparent border-0 focus:outline-none focus:border-blue-500 hover:border-slate-400 transition-colors text-slate-700 w-16"
-                    style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                    onFocus={(e) => {
+                      const t = splitDateTime(dateVal).time || '00:00:00';
+                      const full = t && t.length >= 5 ? (t.length === 5 ? t + ':00' : t) : '00:00:00';
+                      e.target.value = full;
+                      e.target.style.width = '84px';
+                    }}
+                    onBlur={(e) => {
+                      let v = e.target.value.trim();
+                      if (!v) v = '00:00:00';
+                      if (/^\d{1,2}:\d{1,2}$/.test(v)) v = v + ':00';
+                      if (/^\d{1,2}:\d{1,2}:\d{1,2}$/.test(v)) {
+                        const parts = v.split(':');
+                        const hh = String(Number(parts[0])).padStart(2, '0');
+                        const mm = String(Number(parts[1])).padStart(2, '0');
+                        const ss = String(Number(parts[2])).padStart(2, '0');
+                        const normalized = `${hh}:${mm}:${ss}`;
+                        const { date } = splitDateTime(dateVal);
+                        const d = date || formatDate(new Date());
+                        const oldFull = splitDateTime(dateVal).time || '00:00:00';
+                        if (normalized !== oldFull) {
+                          updateField(dateField.key, `${d} ${normalized}`);
+                        }
+                      }
+                      e.target.value = v.substring(0, 5);
+                      e.target.style.width = '64px';
+                    }}
+                    className="text-xs px-1 bg-transparent border-0 focus:outline-none focus:border-blue-500 hover:border-slate-400 transition-colors text-slate-700"
+                    style={{ fontFamily: '"SimSun", "宋体", serif', width: '64px' }}
+                    placeholder="HH:mm"
                   />
                 </div>
               </div>
@@ -2450,6 +2485,7 @@ function renderFormSections(
       const val = getStr(field.key);
       const { date: datePart, time: timePart } = splitDateTime(val);
       const dateObj = datePart ? new Date(datePart) : undefined;
+      const cnDate = formatChineseDate(datePart);
       const fullTime = timePart && timePart.length >= 5 ? timePart + (timePart.length === 5 ? ':00' : '') : '00:00:00';
       return (
         <div className="flex-1 min-w-0">
@@ -2459,9 +2495,9 @@ function renderFormSections(
                 <button
                   type="button"
                   className={`h-7 text-sm text-left bg-transparent border-0 focus:outline-none hover:underline-offset-2 transition-colors ${!val ? 'text-slate-400' : 'text-slate-800'}`}
-                  style={{ fontFamily: '"SimSun", "宋体", serif', padding: '2px 0', minWidth: '92px' }}
+                  style={{ fontFamily: '"SimSun", "宋体", serif', padding: '2px 0', minWidth: '112px' }}
                 >
-                  {datePart || '请选择日期'}
+                  {cnDate || '请选择日期'}
                 </button>
               </PopoverTrigger>
               <PopoverContent className="w-auto p-0" align="start" side="bottom" sideOffset={2}>
@@ -2478,34 +2514,45 @@ function renderFormSections(
                 />
               </PopoverContent>
             </Popover>
-            <span style={{ color: '#0f172a', fontSize: '14px', fontFamily: '"SimSun", "宋体", serif', padding: '0 1px' }}>&nbsp;</span>
+            <span style={{ color: '#0f172a', fontSize: '14px', fontFamily: '"SimSun", "宋体", serif', padding: '0 1px' }}>　</span>
             <input
               type="text"
-              value={fullTime}
+              value={timePart && timePart.length >= 5 ? timePart.substring(0, 5) : ''}
               onChange={(e) => {
+                // 编辑时允许 HH:mm 或 HH:mm:ss，失焦时统一处理
                 const newTime = e.target.value;
                 const existingDate = datePart || formatDate(new Date());
+                // 如果已经是 HH:mm:ss 格式，直接保存；否则先存 HH:mm
                 updateField(field.key, `${existingDate} ${newTime}`);
+              }}
+              onFocus={(e) => {
+                // 聚焦时显示完整时分秒，方便编辑秒
+                e.target.value = fullTime;
+                e.target.style.width = '84px';
               }}
               onBlur={(e) => {
                 let v = e.target.value.trim();
                 if (!v) v = '00:00:00';
                 if (/^\d{1,2}:\d{1,2}$/.test(v)) v = v + ':00';
+                let normalized = v;
                 if (/^\d{1,2}:\d{1,2}:\d{1,2}$/.test(v)) {
                   const parts = v.split(':');
                   const hh = String(Number(parts[0])).padStart(2, '0');
                   const mm = String(Number(parts[1])).padStart(2, '0');
                   const ss = String(Number(parts[2])).padStart(2, '0');
-                  const normalized = `${hh}:${mm}:${ss}`;
-                  if (normalized !== v) {
-                    const existingDate = datePart || formatDate(new Date());
+                  normalized = `${hh}:${mm}:${ss}`;
+                  const existingDate = datePart || formatDate(new Date());
+                  if (normalized !== fullTime) {
                     updateField(field.key, `${existingDate} ${normalized}`);
                   }
                 }
+                // 失焦时显示只到分
+                e.target.value = normalized.substring(0, 5);
+                e.target.style.width = '72px';
               }}
               className="h-7 text-sm bg-transparent border-0 focus:outline-none focus:border-blue-500 hover:border-slate-500 transition-colors text-slate-800"
               style={{ fontFamily: '"SimSun", "宋体", serif', width: '72px', padding: '2px 0', textAlign: 'left' }}
-              placeholder="HH:mm:ss"
+              placeholder="HH:mm"
             />
           </div>
         </div>
@@ -2784,7 +2831,7 @@ function renderSurgerySafetyForm(
                             className={`flex-1 h-7 text-sm text-left px-1 bg-transparent border-0 focus:outline-none focus:border-blue-500 hover:border-slate-500 transition-colors ${!formData[field.key] ? 'text-slate-400' : 'text-slate-800'}`}
                             style={{ fontFamily: '"SimSun", "宋体", serif', minWidth: 0 }}
                           >
-                            {splitDateTime(String(formData[field.key] || '')).date || '请选择日期'}
+                            {formatChineseDate(splitDateTime(String(formData[field.key] || '')).date) || '请选择日期'}
                           </button>
                         </PopoverTrigger>
                         <PopoverContent className="w-auto p-0" align="start" side="bottom" sideOffset={2}>
@@ -2802,36 +2849,48 @@ function renderSurgerySafetyForm(
                           />
                         </PopoverContent>
                       </Popover>
-                      <span style={{ color: '#0f172a', fontSize: '14px', flexShrink: 0, padding: '0 2px' }}> </span>
+                      <span style={{ color: '#0f172a', fontSize: '14px', flexShrink: 0, padding: '0 1px' }}>　</span>
                       <input
                         type="text"
                         value={(() => {
                           const t = splitDateTime(String(formData[field.key] || '')).time || '';
-                          return t && t.length >= 5 ? t + (t.length === 5 ? ':00' : '') : '00:00:00';
+                          return t && t.length >= 5 ? t.substring(0, 5) : '';
                         })()}
                         onChange={(e) => {
                           const { date } = splitDateTime(String(formData[field.key] || ''));
                           const d = date || formatDate(new Date());
                           updateField(field.key, `${d} ${e.target.value}`);
                         }}
+                        onFocus={(e) => {
+                          const t = splitDateTime(String(formData[field.key] || '')).time || '00:00:00';
+                          const full = t && t.length >= 5 ? (t.length === 5 ? t + ':00' : t) : '00:00:00';
+                          e.target.value = full;
+                          e.target.style.width = '84px';
+                        }}
                         onBlur={(e) => {
                           let v = e.target.value.trim();
                           if (!v) v = '00:00:00';
                           if (/^\d{1,2}:\d{1,2}$/.test(v)) v = v + ':00';
+                          let normalized = v;
                           if (/^\d{1,2}:\d{1,2}:\d{1,2}$/.test(v)) {
                             const parts = v.split(':');
                             const hh = String(Number(parts[0])).padStart(2, '0');
                             const mm = String(Number(parts[1])).padStart(2, '0');
                             const ss = String(Number(parts[2])).padStart(2, '0');
-                            const normalized = `${hh}:${mm}:${ss}`;
+                            normalized = `${hh}:${mm}:${ss}`;
                             const { date } = splitDateTime(String(formData[field.key] || ''));
                             const d = date || formatDate(new Date());
-                            if (normalized !== v) updateField(field.key, `${d} ${normalized}`);
+                            const oldFull = splitDateTime(String(formData[field.key] || '')).time || '00:00:00';
+                            if (normalized !== oldFull) {
+                              updateField(field.key, `${d} ${normalized}`);
+                            }
                           }
+                          e.target.value = normalized.substring(0, 5);
+                          e.target.style.width = '72px';
                         }}
                         className="h-7 text-sm bg-transparent border-0 focus:outline-none focus:border-blue-500 hover:border-slate-500 transition-colors text-slate-800 flex-shrink-0"
                         style={{ fontFamily: '"SimSun", "宋体", serif', width: '72px', padding: '2px 4px', textAlign: 'left' }}
-                        placeholder="HH:mm:ss"
+                        placeholder="HH:mm"
                       />
                     </div>
                   ) : (
@@ -2956,6 +3015,8 @@ function buildPatientInfoRowHtml(opts: PatientInfoRowOptions): string {
     patientDischargeDate,
   } = opts;
   const dash = '—';
+  const admissionDisplay = patientAdmissionDate ? formatChineseDateTime(patientAdmissionDate) : dash;
+  const dischargeDisplay = patientDischargeDate ? formatChineseDateTime(patientDischargeDate) : dash;
   const item = (label: string, value: string, flexRatio: number): string =>
     `<div style="display:flex;align-items:center;white-space:nowrap;min-width:0;flex:${flexRatio};">${label}：<span style="flex:1;min-width:0;padding:0 2px;line-height:1.4;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${value || dash}</span></div>`;
   return `
@@ -2970,8 +3031,8 @@ function buildPatientInfoRowHtml(opts: PatientInfoRowOptions): string {
       </div>
       <div style="display:flex;align-items:center;justify-content:space-between;width:100%;">
         ${item('住院号', patientInpatientNo, 2)}
-        ${item('入院日期', patientAdmissionDate, 3)}
-        ${item('出院日期', patientDischargeDate, 3)}
+        ${item('入院日期', admissionDisplay, 3)}
+        ${item('出院日期', dischargeDisplay, 3)}
       </div>
     </div>
   `;
@@ -2992,7 +3053,7 @@ function buildViewDocumentHtml(
     (f) => f.key === 'issueDate' || f.key === 'visitDate' || f.key === 'admissionDate' || f.key === 'startTime' || f.key === 'noticeDateTime'
   );
   const dateVal = dateField ? String(formData[dateField.key] || '') : '';
-  const signDateStr = formatDateTimeFull(dateVal || formatDateTime(new Date()));
+  const signDateStr = formatChineseDateTime(dateVal || formatDateTime(new Date()));
 
   const isNarcotic = template.id === 54;
   const isPsychotropic = template.id === 55;
@@ -3395,12 +3456,12 @@ function buildPrintSections(
     ? 'print-section-psychotropic'
     : '';
 
-  // 获取打印值：日期字段格式化为 yyyy-MM-dd HH:mm:ss
+  // 获取打印值：日期字段格式化为 yyyy年MM月dd日　HH:mm
   const getPrintValue = (field: DocField): string => {
     const raw = formData[field.key];
     const val = Array.isArray(raw) ? raw.join('、') : (raw || '');
     if (field.type === 'date' && val) {
-      return formatDateTimeFull(val);
+      return formatChineseDateTime(val);
     }
     return val;
   };
@@ -3440,11 +3501,12 @@ function buildPrintSections(
         .map((field) => {
         const span = field.span || 1;
         const value = getPrintValue(field);
+        const displayValue = value || '—';
         const isLong = field.type === 'textarea' || span === 2 || field.fullWidth;
         if (isLong) {
           return `<div class="form-row full">
             <span class="form-label">${field.label}：</span>
-            <span class="form-value">${value || ''}</span>
+            <span class="form-value">${displayValue}</span>
           </div>`;
         }
         return null;
@@ -3460,17 +3522,17 @@ function buildPrintSections(
         if (!b) {
           shortRows.push(`<div class="form-row">
             <span class="form-label">${a.label}：</span>
-            <span class="form-value">${getPrintValue(a)}</span>
+            <span class="form-value">${getPrintValue(a) || '—'}</span>
           </div>`);
         } else {
           shortRows.push(`<div class="grid-row grid-2">
             <div class="form-row">
               <span class="form-label">${a.label}：</span>
-              <span class="form-value">${getPrintValue(a)}</span>
+              <span class="form-value">${getPrintValue(a) || '—'}</span>
             </div>
             <div class="form-row">
               <span class="form-label">${b.label}：</span>
-              <span class="form-value">${getPrintValue(b)}</span>
+              <span class="form-value">${getPrintValue(b) || '—'}</span>
             </div>
           </div>`);
         }
@@ -3524,13 +3586,13 @@ function buildSurgerySafetyPrint(
       const a = shortFields[i];
       const b = shortFields[i + 1];
       if (!b) {
-        shortRows.push(`<div class="form-row"><span class="form-label">${a.label}：</span><span class="form-value">${String(formData[a.key] || '')}</span></div>`);
+        shortRows.push(`<div class="form-row"><span class="form-label">${a.label}：</span><span class="form-value">${String(formData[a.key] || '—')}</span></div>`);
       } else {
-        shortRows.push(`<div class="grid-row grid-2"><div class="form-row"><span class="form-label">${a.label}：</span><span class="form-value">${String(formData[a.key] || '')}</span></div><div class="form-row"><span class="form-label">${b.label}：</span><span class="form-value">${String(formData[b.key] || '')}</span></div></div>`);
+        shortRows.push(`<div class="grid-row grid-2"><div class="form-row"><span class="form-label">${a.label}：</span><span class="form-value">${String(formData[a.key] || '—')}</span></div><div class="form-row"><span class="form-label">${b.label}：</span><span class="form-value">${String(formData[b.key] || '—')}</span></div></div>`);
       }
     }
     const longRows = longFields.map((f) =>
-      `<div class="form-row full"><span class="form-label">${f.label}：</span><span class="form-value">${String(formData[f.key] || '')}</span></div>`
+      `<div class="form-row full"><span class="form-label">${f.label}：</span><span class="form-value">${String(formData[f.key] || '—')}</span></div>`
     ).join('');
     basicHtml = `<div class="section-title">基本信息</div>${shortRows.join('')}${longRows}`;
   }
@@ -3542,7 +3604,7 @@ function buildSurgerySafetyPrint(
       const isGood = val && val !== '有误' && val !== '未执行' && val !== '未签署' && val !== '未完成' && val !== '不合格' && val !== '不齐全' && val !== '未建立';
       return `<div style="display:flex;justify-content:space-between;align-items:flex-start;padding:4px 0;border-bottom:1px solid #000;font-size:12px;">
         <span style="flex:1;color:#000;">${f.label}</span>
-        <span style="flex-shrink:0;margin-left:8px;text-align:right;max-width:45%;word-break:break-all;color:#000;">${val || '-'}</span>
+        <span style="flex-shrink:0;margin-left:8px;text-align:right;max-width:45%;word-break:break-all;color:#000;">${val || '—'}</span>
       </div>`;
     }).join('');
     return `<div style="background:#fafafa;display:flex;flex-direction:column;page-break-inside:auto;break-inside:auto;">

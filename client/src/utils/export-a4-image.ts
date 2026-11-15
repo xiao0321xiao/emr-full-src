@@ -197,6 +197,84 @@ const isRangeAllWhite = (
   return true;
 };
 
+/**
+ * 测量长图中实际内容的左右边界（排除左右纯白区域）
+ * 返回 { contentLeft, contentRight, contentWidth }
+ */
+const measureContentWidth = (
+  img: HTMLImageElement,
+  threshold: number,
+): { contentLeft: number; contentRight: number; contentWidth: number } => {
+  const canvas = document.createElement('canvas');
+  canvas.width = img.naturalWidth;
+  canvas.height = img.naturalHeight;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    return {
+      contentLeft: 0,
+      contentRight: img.naturalWidth,
+      contentWidth: img.naturalWidth,
+    };
+  }
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(img, 0, 0);
+
+  const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const data = imageData.data;
+  const width = canvas.width;
+  const height = canvas.height;
+
+  const isColumnAllWhite = (x: number): boolean => {
+    for (let y = 0; y < height; y += 2) {
+      const idx = (y * width + x) * 4;
+      const a = data[idx + 3];
+      if (a === 0) continue;
+      const r = data[idx];
+      const g = data[idx + 1];
+      const b = data[idx + 2];
+      const brightness = (r + g + b) / 3;
+      if (brightness < threshold) {
+        return false;
+      }
+    }
+    return true;
+  };
+
+  // 从左往右扫，找到第一列非全白
+  let contentLeft = 0;
+  for (let x = 0; x < width; x += 1) {
+    if (!isColumnAllWhite(x)) {
+      contentLeft = x;
+      break;
+    }
+  }
+
+  // 从右往左扫，找到第一列非全白
+  let contentRight = width;
+  for (let x = width - 1; x >= 0; x -= 1) {
+    if (!isColumnAllWhite(x)) {
+      contentRight = x + 1;
+      break;
+    }
+  }
+
+  // 极端情况：全白图
+  if (contentLeft >= contentRight) {
+    return {
+      contentLeft: 0,
+      contentRight: width,
+      contentWidth: width,
+    };
+  }
+
+  return {
+    contentLeft,
+    contentRight,
+    contentWidth: contentRight - contentLeft,
+  };
+};
+
 const loadImageFromDataUrl = (dataUrl: string): Promise<HTMLImageElement> => {
   return new Promise<HTMLImageElement>((resolve, reject) => {
     const img = new Image();
@@ -351,13 +429,21 @@ const FOOTER_BOTTOM = 80;
 const composeA4Pages = (
   longImg: HTMLImageElement,
   slices: { startY: number; endY: number }[],
-  longWidth: number,
+  _longWidth: number,
 ): string[] => {
   const results: string[] = [];
   const totalPages = slices.length;
   const contentMaxW = A4_WIDTH_PX_AT_2X - PADDING_PX_AT_2X * 2;
-  const scale = longWidth > contentMaxW ? contentMaxW / longWidth : 1;
-  const drawW = longWidth * scale;
+
+  // 测量实际内容宽度（去掉左右留白）
+  const { contentLeft, contentWidth } = measureContentWidth(
+    longImg,
+    BLANK_ROW_BRIGHTNESS,
+  );
+
+  // 用实际内容宽度计算 scale
+  const scale = contentWidth > contentMaxW ? contentMaxW / contentWidth : 1;
+  const drawW = contentWidth * scale;
   const offsetX = Math.round((A4_WIDTH_PX_AT_2X - drawW) / 2);
 
   for (let i = 0; i < totalPages; i += 1) {
@@ -376,9 +462,9 @@ const composeA4Pages = (
 
     outCtx.drawImage(
       longImg,
-      0,
+      contentLeft,
       slice.startY,
-      longWidth,
+      contentWidth,
       sliceH,
       offsetX,
       PADDING_PX_AT_2X,

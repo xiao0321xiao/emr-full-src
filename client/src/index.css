@@ -118,6 +118,28 @@ textarea {
   min-height: 4rem;
 }
 
+/* 隐藏原生 date/time/color 输入框的下拉小图标 */
+input[type="date"]::-webkit-calendar-picker-indicator,
+input[type="datetime-local"]::-webkit-calendar-picker-indicator,
+input[type="time"]::-webkit-calendar-picker-indicator,
+input[type="month"]::-webkit-calendar-picker-indicator {
+  display: none !important;
+  -webkit-appearance: none !important;
+  opacity: 0 !important;
+  width: 0 !important;
+  height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+input[type="date"],
+input[type="datetime-local"],
+input[type="time"],
+input[type="month"] {
+  -webkit-appearance: none !important;
+  appearance: none !important;
+  background-position: right center;
+}
+
 /* 打印时 textarea 不允许拉伸（保持编辑后的高度打印即可） */
 @media print {
   textarea {
