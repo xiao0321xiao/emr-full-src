@@ -13,7 +13,7 @@
  * 查看 / 打印 / 导出图片都调用同一套 HTML。
  */
 
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { NAILONG_EMBLEM_DATA_URL } from '@client/src/utils/emblem-data-url';
 import { PRINT_HEADER_CSS, buildPrintHeaderHtml } from '@client/src/utils/print-header';
 
 /** 构建湘雅版式的全局 CSS（A4 打印规范） */
@@ -438,14 +438,9 @@ export function formatDateChinese(dateStr: string): string {
   return `${year} 年 ${month} 月 ${day} 日`;
 }
 
-/** 获取院徽 URL（兼容 SSR 和浏览器环境） */
+/** 获取院徽 URL（直接返回 base64 data URL，避免离屏 iframe 加载失败） */
 export function getEmblemUrl(): string {
-  // nailongEmblem 是 Vite 处理后的 URL 字符串
-  // 在浏览器 iframe 中需要绝对 URL
-  if (typeof window !== 'undefined' && window.location) {
-    return new URL(nailongEmblem, window.location.href).href;
-  }
-  return nailongEmblem as unknown as string;
+  return NAILONG_EMBLEM_DATA_URL;
 }
 
 /**

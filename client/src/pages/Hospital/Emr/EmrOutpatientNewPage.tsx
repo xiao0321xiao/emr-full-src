@@ -61,7 +61,7 @@ import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 import { Switch } from '@client/src/components/ui/switch';
 import { Image } from '@client/src/components/ui/image';
 import hospitalSeal from '@client/src/assets/hospital/hospital-seal-new.gif';
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { NAILONG_EMBLEM_DATA_URL, NAILONG_EMBLEM_SIZE } from '@client/src/utils/emblem-data-url';
 import { printFullHtml } from './utils/print-utils';
 import { exportA4PagedImages } from '@client/src/utils/export-a4-image';
 import {
@@ -163,6 +163,23 @@ export default function EmrOutpatientNewPage() {
           iframe.onload = () => resolve();
           setTimeout(() => resolve(), 1500);
         });
+        // 断言院徽图片已加载完成，重试最多 3 次
+        const assertEmblemLoaded = async (retries = 3): Promise<boolean> => {
+          const imgs = doc.querySelectorAll<HTMLImageElement>('img[data-emblem]');
+          if (imgs.length === 0) return false;
+          let allLoaded = true;
+          imgs.forEach((img) => {
+            if (!img.complete || img.naturalWidth <= 0) allLoaded = false;
+          });
+          if (allLoaded) return true;
+          if (retries <= 0) {
+            logger.error('院徽图片加载失败，naturalWidth=0', { count: imgs.length });
+            return false;
+          }
+          await new Promise((r) => setTimeout(r, 300));
+          return assertEmblemLoaded(retries - 1);
+        };
+        await assertEmblemLoaded();
         await exportA4PagedImages(doc.body, { fileName: '门诊病历' });
         toast.success('图片已导出');
       } finally {
@@ -193,7 +210,7 @@ export default function EmrOutpatientNewPage() {
       return div.innerHTML;
     };
 
-    const emblemUrl = new URL(nailongEmblem, window.location.href).href;
+    const emblemUrl = NAILONG_EMBLEM_DATA_URL;
     const stampUrl = new URL(hospitalSeal, window.location.href).href;
 
     // 诊断条目（每行一个，去重）
@@ -351,7 +368,7 @@ export default function EmrOutpatientNewPage() {
 <body>
   <div class="record-header">
     <div class="header-top">
-      <img src="${emblemUrl}" class="hospital-emblem" alt="医院院徽" />
+      <img src="${emblemUrl}" class="hospital-emblem" alt="医院院徽" data-emblem="true" style="display:block !important;visibility:visible !important;opacity:1 !important;" crossorigin="anonymous" />
       <div class="hospital-names">
         <div class="hospital-name-cn">奶龙国第一人民医院</div>
         <div class="hospital-name-en" data-role="hospital-name-en">${DEFAULT_HOSPITAL_EN}</div>

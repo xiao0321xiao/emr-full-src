@@ -387,7 +387,15 @@ const ClinicListPage = () => {
           const dosage = p.dosage || '';
           const frequency = p.frequency || '';
           const quantity = p.quantity || '';
-          return `${i + 1}. ${drugName}${quantity ? ` × ${quantity}` : ''}<br/>&nbsp;&nbsp;&nbsp;&nbsp;用法：${dosage} ${frequency}`;
+          const pAny = p as unknown as Record<string, unknown>;
+          const manufacturer = String(p.manufacturer ?? pAny.factory ?? pAny.producer ?? '').trim();
+          const spec = String(pAny.specification ?? pAny.spec ?? p.specLabel ?? '').trim();
+          const lines: string[] = [];
+          lines.push(`${i + 1}. ${drugName}${quantity ? ` × ${quantity}${p.quantityUnit || ''}` : ''}`);
+          if (spec) lines.push(`&nbsp;&nbsp;&nbsp;&nbsp;规格：${spec}`);
+          if (manufacturer) lines.push(`&nbsp;&nbsp;&nbsp;&nbsp;厂家：${manufacturer}`);
+          if (dosage || frequency) lines.push(`&nbsp;&nbsp;&nbsp;&nbsp;用法：${dosage} ${frequency}`.trim());
+          return lines.join('<br/>');
         }).join('<br/>')
       : '无';
 

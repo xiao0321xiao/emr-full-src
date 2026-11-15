@@ -7,7 +7,7 @@ import { createClinicRecord, updateClinicRecord, getClinicRecord, createHospital
 import type { CreateClinicRecordRequest, ClinicDiagnosisItem, ClinicPrescriptionItem } from '@shared/api.interface';
 import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { NAILONG_EMBLEM_DATA_URL } from '@client/src/utils/emblem-data-url';
 import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { getDoctorSignature, hasDoctorSignature } from '@client/src/utils/doctor-signature';
@@ -698,9 +698,7 @@ const ClinicConsultPage = () => {
     const stamped = opts?.stamped ?? recordStamped;
     const hName = hospitalName || HOSPITAL_NAME;
     const hEn = hospitalEnName || HOSPITAL_EN;
-    const emblemUrl = typeof window !== 'undefined'
-      ? new URL(nailongEmblem, window.location.href).href
-      : nailongEmblem;
+    const emblemUrl = NAILONG_EMBLEM_DATA_URL;
     const stampUrl = typeof window !== 'undefined'
       ? new URL(hospitalStampImg, window.location.href).href
       : hospitalStampImg;
@@ -5442,28 +5440,31 @@ const ClinicConsultPage = () => {
                       <label className="text-xs text-[#4a5568] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
                         数量
                       </label>
-                      <div className="flex gap-1">
+                      <div className="flex items-center gap-2 flex-nowrap overflow-visible" style={{ minWidth: 0 }}>
                         <input
                           type="text"
                           value={customDrugQuantity}
                           onChange={(e) => setCustomDrugQuantity(e.target.value)}
                           placeholder="如 2"
-                          className={inputClass + ' flex-1'}
-                          style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '13px' }}
+                          className={inputClass + ' text-center flex-shrink-0'}
+                          style={{ width: '96px', minWidth: '88px', fontFamily: '"SimSun", "宋体", serif', fontSize: '14px' }}
                         />
-                        <select
-                          value={customDrugUnit}
-                          onChange={(e) => setCustomDrugUnit(e.target.value)}
-                          className={inputClass + ' w-16 flex-shrink-0'}
-                          style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '13px' }}
-                        >
-                          <option value="瓶">瓶</option>
-                          <option value="盒">盒</option>
-                          <option value="支">支</option>
-                          <option value="片">片</option>
-                          <option value="袋">袋</option>
-                          <option value="ml">ml</option>
-                        </select>
+                        <div className="relative flex-shrink-0" style={{ width: '84px', minWidth: '84px' }}>
+                          <select
+                            value={customDrugUnit}
+                            onChange={(e) => setCustomDrugUnit(e.target.value)}
+                            className={inputClass + ' appearance-none cursor-pointer'}
+                            style={{ width: '84px', minWidth: '84px', paddingRight: '24px', fontFamily: '"SimSun", "宋体", serif', fontSize: '14px' }}
+                          >
+                            <option value="瓶">瓶</option>
+                            <option value="盒">盒</option>
+                            <option value="支">支</option>
+                            <option value="片">片</option>
+                            <option value="袋">袋</option>
+                            <option value="ml">ml</option>
+                          </select>
+                          <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 text-xs" aria-hidden="true">▾</span>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -5792,7 +5793,7 @@ const ClinicConsultPage = () => {
                                  <label className="text-xs text-[#4a5568] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
                                    数量
                                  </label>
-                                 <div className="flex gap-1">
+                                <div className="flex items-center gap-2 flex-nowrap overflow-visible" style={{ minWidth: 0 }}>
                                    <input
                                      type="text"
                                      value={p.quantity || ''}
@@ -5804,28 +5805,31 @@ const ClinicConsultPage = () => {
                                        )
                                      }
                                      placeholder="如 2"
-                                     className={inputClass + ' flex-1'}
-                                     style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                                     className={inputClass + ' text-center flex-shrink-0'}
+                                     style={{ width: '96px', minWidth: '88px', fontFamily: '"SimSun", "宋体", serif', fontSize: '14px' }}
                                    />
-                                   <select
-                                     value={p.quantityUnit || '盒'}
-                                     onChange={(e) =>
-                                       updatePrescriptionField(
-                                         index,
-                                         'quantityUnit',
-                                         e.target.value,
-                                       )
-                                     }
-                                     className={inputClass + ' w-14 flex-shrink-0'}
-                                     style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '12px' }}
-                                   >
-                                     <option value="瓶">瓶</option>
-                                     <option value="盒">盒</option>
-                                     <option value="支">支</option>
-                                     <option value="片">片</option>
-                                     <option value="袋">袋</option>
-                                     <option value="ml">ml</option>
-                                   </select>
+                                   <div className="relative flex-shrink-0" style={{ width: '84px', minWidth: '84px' }}>
+                                     <select
+                                       value={p.quantityUnit || '盒'}
+                                       onChange={(e) =>
+                                         updatePrescriptionField(
+                                           index,
+                                           'quantityUnit',
+                                           e.target.value,
+                                         )
+                                       }
+                                       className={inputClass + ' appearance-none cursor-pointer'}
+                                       style={{ width: '84px', minWidth: '84px', paddingRight: '24px', fontFamily: '"SimSun", "宋体", serif', fontSize: '14px' }}
+                                     >
+                                       <option value="瓶">瓶</option>
+                                       <option value="盒">盒</option>
+                                       <option value="支">支</option>
+                                       <option value="片">片</option>
+                                       <option value="袋">袋</option>
+                                       <option value="ml">ml</option>
+                                     </select>
+                                     <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 text-xs" aria-hidden="true">▾</span>
+                                   </div>
                                  </div>
                                </div>
                               </div>

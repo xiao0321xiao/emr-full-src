@@ -20,7 +20,7 @@ import { normalizeDiagnosisList, resolveDiagnosisItemName } from '@client/src/ut
 import type { CustomDiagnosis } from '@shared/api.interface';
 import { buildCustomNameLookup } from '@client/src/hooks/use-custom-diagnoses';
 import { getDepartmentDisplayName } from './department-map';
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { NAILONG_EMBLEM_DATA_URL } from '@client/src/utils/emblem-data-url';
 import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import {
   buildDocumentHeaderHtml,
@@ -194,7 +194,7 @@ function loadImageAsDataUrl(url: string): Promise<string> {
 }
 
 export async function preloadEmblemDataUrl(): Promise<string> {
-  return loadImageAsDataUrl(nailongEmblem);
+  return loadImageAsDataUrl(NAILONG_EMBLEM_DATA_URL);
 }
 
 export async function preloadSignatureDataUrls(names: string[]): Promise<Record<string, string>> {
@@ -568,6 +568,9 @@ export function buildPrintHtml(
              ${record.prescriptions
                .map((p: ClinicPrescriptionItem, index: number) => {
                  const drugName = getDrugDisplayName(p.drugKey, p.drugName);
+                 const pAny = p as unknown as Record<string, unknown>;
+                 const manufacturer = String(p.manufacturer ?? pAny.factory ?? pAny.producer ?? '').trim();
+                 const spec = String(pAny.specification ?? pAny.spec ?? p.specLabel ?? '').trim();
                  const usageLine = [p.usage, p.dosage, p.frequency]
                    .filter(Boolean)
                    .join('，');
@@ -576,6 +579,8 @@ export function buildPrintHtml(
                       <div>${index + 1}. ${drugName}${
                     p.quantity ? ` × ${p.quantity}${p.quantityUnit || ''}` : ''
                   }</div>
+                     ${spec ? `<div class="rx-spec">规格：${spec}</div>` : ''}
+                     ${manufacturer ? `<div class="rx-manufacturer">厂家：${manufacturer}</div>` : ''}
                      ${p.remark ? `<div class="rx-remark">（${p.remark}）</div>` : ''}
                      ${
                        usageLine
@@ -1205,7 +1210,7 @@ export function buildPrintHtml(
    ${buildDocumentHeaderHtml({
      title: '门（急）诊病历',
      showDivider: false,
-     emblemUrl: emblemDataUrl || nailongEmblem,
+     emblemUrl: emblemDataUrl || NAILONG_EMBLEM_DATA_URL,
    })}
 
   <div class="patient-row">
@@ -1382,6 +1387,28 @@ export async function exportClinicRecordImage(
 
     resetScroll();
     await waitForLayoutStable();
+
+    // 断言院徽图片已加载完成（最多重试 3 次，每次 300ms）
+    const assertEmblemLoaded = async (retries = 3): Promise<boolean> => {
+      const imgs = contentWrap.querySelectorAll<HTMLImageElement>('img[data-emblem], img.doc-hospital-emblem, img.print-emblem-visible');
+      if (imgs.length === 0) {
+        // 没找到院徽节点，可能是老模板，跳过检查
+        return true;
+      }
+      let allLoaded = true;
+      imgs.forEach((img: HTMLImageElement) => {
+        if (!img.complete || img.naturalWidth <= 0) allLoaded = false;
+      });
+      if (allLoaded) return true;
+      if (retries <= 0) {
+        // 失败：控制台报错，不阻断导出（用占位）
+        console.error('[export] 院徽图片加载失败，naturalWidth=0，count=', imgs.length);
+        return false;
+      }
+      await new Promise((r) => setTimeout(r, 300));
+      return assertEmblemLoaded(retries - 1);
+    };
+    await assertEmblemLoaded();
 
     const stageWidth = stage.offsetWidth;
     const stageHeight = stage.offsetHeight;
