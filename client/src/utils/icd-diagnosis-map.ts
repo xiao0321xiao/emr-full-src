@@ -401,15 +401,17 @@ export function normalizeDiagnosisList(
         ? item.diseaseName
         : '';
 
-    if (explicitName) {
-      name = explicitName;
-    } else if (isCustom) {
+    if (isCustom) {
       const lookedUp = options?.customNameLookup?.(item.diseaseKey);
       if (lookedUp && lookedUp !== item.diseaseKey && !isCustomDiagnosisKey(lookedUp)) {
         name = lookedUp;
+      } else if (explicitName) {
+        name = explicitName;
       } else {
         continue;
       }
+    } else if (explicitName) {
+      name = explicitName;
     } else {
       name = getDiagnosisDisplayName(item.diseaseKey, item.displayName);
     }

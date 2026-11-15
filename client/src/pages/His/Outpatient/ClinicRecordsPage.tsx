@@ -81,6 +81,7 @@ import {
 } from '@client/src/data/clinic';
 import getDepartmentDisplayName from '@client/src/utils/department-map';
 import { getDiagnosisDisplayName, normalizeDiagnosisList, formatDiagnosisList } from '@client/src/utils/icd-diagnosis-map';
+import { getCustomDiagnosisByKey } from '@client/src/utils/custom-diagnosis-store';
 import { getDrugDisplayName } from '@client/src/utils/drug-name-map';
 import {
   extractScaleKeysFromText,
@@ -2997,7 +2998,7 @@ export default function ClinicRecordsPage() {
                              diseaseName: p.diseaseName,
                              displayName: (p as { displayName?: string }).displayName,
                              isSuspected: p.suspected ?? false,
-                           }))).map((item, i) => (
+                           })), { customNameLookup: (key: string) => getCustomDiagnosisByKey(key)?.name }).map((item, i) => (
                              <div key={i} className="flex items-start gap-1">
                                <span className="flex-shrink-0 min-w-[20px]">{i + 1}.</span>
                                <span className="flex-1 break-all">{item.name}{item.isSuspected ? '（疑似）' : ''}</span>
