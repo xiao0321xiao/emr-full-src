@@ -15,11 +15,15 @@ export interface PrintDiagnosisItem {
 /** 处方条目 */
 export interface PrintPrescriptionItem {
   drugName: string;
+  manufacturer?: string;
   spec?: string;
   dosageForm?: string;
   quantity?: string;
+  quantityUnit?: string;
+  dosageAmount?: string;
   usage?: string;
   frequency?: string;
+  route?: string;
   days?: number | string;
   remark?: string;
 }
@@ -328,39 +332,38 @@ export function OutpatientRecordA4({
       {/* 诊疗意见（编号列表） */}
       {renderTreatmentSection(content)}
 
-      {/* 处方（Rx 表格） */}
+      {/* 处方（Rx 单行格式） */}
       {content.prescriptions && content.prescriptions.length > 0 && (
         <div className="record-section rx-section">
-          <div className="rx-label">Rx</div>
-          <table className="rx-table">
-            <thead>
-              <tr>
-                <th style={{ width: '30%' }}>药品名称</th>
-                <th style={{ width: '15%' }}>规格</th>
-                <th style={{ width: '10%' }}>数量</th>
-                <th style={{ width: '30%' }}>用法用量</th>
-                <th style={{ width: '15%' }}>备注</th>
-              </tr>
-            </thead>
-            <tbody>
-              {content.prescriptions.map((p: PrintPrescriptionItem, idx: number) => (
-                <tr key={idx}>
-                  <td>
-                    <strong>{p.drugName}</strong>
-                  </td>
-                  <td>{p.spec || p.dosageForm || '—'}</td>
-                  <td className="rx-qty">{p.quantity || '—'}</td>
-                  <td className="rx-usage">
-                    {p.usage || p.frequency
-                      ? `${p.usage || ''} ${p.frequency || ''}`.trim()
-                      : '—'}
-                    {p.days ? ` × ${p.days}天` : ''}
-                  </td>
-                  <td className="rx-remark">{p.remark || '—'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="rx-label">Rⅹ</div>
+          <div className="rx-list">
+            {content.prescriptions.map((p: PrintPrescriptionItem, idx: number) => {
+              const manufacturer = p.manufacturer || '';
+              const spec = p.spec || p.dosageForm || '';
+              const qty = p.quantity || '';
+              const qtyUnit = p.quantityUnit || (qty ? '盒' : '');
+              const firstLine =
+                `${p.drugName}` +
+                `${manufacturer ? `[${manufacturer}]` : ''}` +
+                `${spec ? `[${spec}]` : ''}` +
+                `${qty ? ` X ${qty}${qtyUnit}` : ''}`;
+              const usageParts: string[] = [];
+              if (p.dosageAmount) usageParts.push(`每次${p.dosageAmount}`);
+              if (p.frequency) usageParts.push(p.frequency);
+              if (p.route) usageParts.push(p.route);
+              if (p.days) usageParts.push(`${p.days}天`);
+              const usageLine = usageParts.join('  ') || p.usage || '遵医嘱';
+              return (
+                <div key={idx} className="rx-item">
+                  <div className="rx-line1">
+                    <span className="rx-index">{idx + 1}.</span>
+                    <span className="rx-line1-content">{firstLine}</span>
+                  </div>
+                  <div className="rx-line2">用法：{usageLine}</div>
+                </div>
+              );
+            })}
+          </div>
         </div>
       )}
 

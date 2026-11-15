@@ -686,6 +686,8 @@ export function getDiagnosisDepartmentsForBrowse(): { key: string; name: string;
 export interface PrescriptionDisplay {
   nameLine: string;
   usageLine: string;
+  firstLine: string;
+  usageLineTwoSpaces: string;
 }
 
 export function formatTreatmentPlanDisplay(items: TreatmentPlanItem[]): string {
@@ -1034,7 +1036,17 @@ export function formatPrescriptionDisplay(
       ? `${p.dosage}${p.duration ? '，' + p.duration : ''}`
       : '遵医嘱';
 
-  return { nameLine, usageLine };
+  const usageLineTwoSpaces = usageLine.replace(/，/g, '  ');
+
+  const qtyVal = p.quantity || '';
+  const qtyUnit = p.quantityUnit || (qtyVal ? '盒' : '');
+  const firstLine =
+    `${genericName}` +
+    `${manufacturer ? `[${manufacturer}]` : ''}` +
+    `${specLabel ? `[${specLabel}]` : ''}` +
+    `${qtyVal ? ` X ${qtyVal}${qtyUnit}` : ''}`;
+
+  return { nameLine, usageLine, firstLine, usageLineTwoSpaces };
 }
 
 // 根据频次预设获取对应时段字段列表

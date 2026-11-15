@@ -389,56 +389,41 @@
   break-after: avoid;
 }
 
-.a4-record-print .rx-table {
-  width: 100%;
-  border-collapse: collapse;
-  border: 1px solid #2d3748;
-  font-size: 10pt;
+.a4-record-print .rx-list {
+  font-size: 10.5pt;
+  line-height: 1.6;
   page-break-inside: auto;
   break-inside: auto;
-  table-layout: auto;
 }
 
-.a4-record-print .rx-table th,
-.a4-record-print .rx-table td {
-  border: 1px solid #2d3748;
-  padding: 1mm 2mm;
-  text-align: left;
-  vertical-align: middle;
-}
-
-.a4-record-print .rx-table th {
-  font-weight: bold;
-  background: #f7fafc;
-  font-family: "SimHei", "黑体", "STHeiti", sans-serif;
-  font-size: 9.5pt;
-  text-align: center;
-}
-
-.a4-record-print .rx-table thead {
-  display: table-header-group;
-}
-
-/* 表格表头在每页顶部重复（浏览器打印原生支持） */
-.a4-record-print .rx-table tr {
+.a4-record-print .rx-item {
   page-break-inside: avoid;
   break-inside: avoid;
+  margin-bottom: 1mm;
 }
 
-.a4-record-print .rx-usage {
-  font-size: 9.5pt;
-  color: #2d3748;
+.a4-record-print .rx-line1 {
+  display: flex;
+  align-items: flex-start;
+  gap: 0;
 }
 
-.a4-record-print .rx-table .rx-qty {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
+.a4-record-print .rx-index {
+  flex: 0 0 auto;
+  width: 2.2em;
+  text-align: left;
   white-space: nowrap;
 }
 
-.a4-record-print .rx-remark {
-  font-size: 9pt;
-  color: #4a5568;
+.a4-record-print .rx-line1-content {
+  flex: 1 1 auto;
+  min-width: 0;
+  word-break: break-all;
+}
+
+.a4-record-print .rx-line2 {
+  padding-left: 2.2em;
+  color: #2d3748;
 }
 
 /* ---------- 神经精神检查 ---------- */
