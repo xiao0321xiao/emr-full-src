@@ -183,7 +183,7 @@ import {
 import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
 import { QRCodeSVG } from 'qrcode.react';
 import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
-import { getDiagnosisDisplayName, resolveDiagnosisItemName } from '@client/src/utils/icd-diagnosis-map';
+import { getDiagnosisDisplayName, isCustomDiagnosisKey, resolveDiagnosisItemName } from '@client/src/utils/icd-diagnosis-map';
 import { numberToChinese } from '@client/src/utils/ward-name';
 import { getWardStatsByDepartment, getBedsByWard, type BedItem } from '@client/src/data/beds';
 import { exportHospitalCertificateToDocx } from '@client/src/utils/export-hospital-certificate-docx';
@@ -1292,11 +1292,16 @@ const ClinicConsultPage = () => {
                     department: extra.department ?? '',
                   };
                 }),
-                preliminaryDiagnoses: (serverRecord.preliminaryImpressions || []).map((p) => ({
-                  diseaseKey: p.diseaseKey || `cust:${crypto.randomUUID()}`,
-                  customName: p.diseaseName || '',
-                  isSuspected: p.suspected ?? false,
-                })),
+                preliminaryDiagnoses: (serverRecord.preliminaryImpressions || []).map((p) => {
+                  const dKey = p.diseaseKey || `cust:${crypto.randomUUID()}`;
+                  const custom = isCustomDiagnosisKey(dKey);
+                  return {
+                    diseaseKey: dKey,
+                    customName: custom ? (p.diseaseName || '') : undefined,
+                    displayName: custom ? undefined : (p.diseaseName && p.diseaseName !== dKey ? p.diseaseName : undefined),
+                    isSuspected: p.suspected ?? false,
+                  };
+                }),
                  preliminaryImpressions: (serverRecord.preliminaryImpressions || []).map((p) => ({
                    diseaseKey: p.diseaseKey,
                    diseaseName: p.diseaseName || p.diseaseKey,
