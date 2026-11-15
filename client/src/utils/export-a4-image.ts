@@ -5,8 +5,10 @@ import { toast } from 'sonner';
 const PAGE_WIDTH_MM = 210;
 const PAGE_HEIGHT_MM = 297;
 const PAGE_PADDING_MM = 20;
-
 const PIXEL_RATIO = 2;
+
+const TRANSPARENT_GIF =
+  'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 
 export const preloadImagesToDataUrl = async (root: HTMLElement): Promise<void> => {
   const imgs = root.querySelectorAll('img');
@@ -61,9 +63,6 @@ const renderPageToPng = async (
     pixelRatio: number;
     imagePlaceholder: string;
     onImageErrorHandler: (event: Event) => void;
-    width?: number;
-    height?: number;
-    style?: Record<string, string>;
   },
 ): Promise<string> => {
   let dataUrl = '';
@@ -109,12 +108,6 @@ const downloadDataUrl = (dataUrl: string, fileName: string): void => {
   document.body.removeChild(link);
 };
 
-/**
- * 将每页 PNG 做水平居中处理：
- * 内容从 x=0 开始，画布宽=内容宽，外层容器水平居中。
- * 做法：在每一页 PNG 左右两侧补等宽白底，使最终图片宽度 = A4 页宽，
- * 内容水平居中于 A4 画布中。
- */
 const centerPngHorizontally = async (
   dataUrl: string,
   contentWidthPx: number,
@@ -171,16 +164,13 @@ export function walkAndInlineStyles(root: HTMLElement): void {
     const props = [
       'font-size', 'font-weight', 'font-family', 'line-height',
       'color', 'background-color', 'text-align',
-      'margin-top', 'margin-right', 'margin-bottom', 'margin-left',
-      'padding-top', 'padding-right', 'padding-bottom', 'padding-left',
-      'border-width', 'border-style', 'border-color', 'border-radius',
-      'width', 'height',
+      'margin', 'padding', 'border', 'width', 'height',
     ];
     for (const p of props) {
       const v = computed.getPropertyValue(p);
       if (v) inline += `${p}:${v};`;
     }
-    if (inline) el.setAttribute('style', inline + el.getAttribute('style') || '');
+    if (inline) el.setAttribute('style', inline + (el.getAttribute('style') || ''));
     for (let i = 0; i < el.children.length; i++) {
       walk(el.children[i]);
     }
@@ -208,15 +198,6 @@ export async function waitForLayoutStable(): Promise<void> {
   await new Promise<void>((resolve) => setTimeout(resolve, 200));
 }
 
-/**
- * 视口裁剪分页方案：
- * - 把源节点内容克隆到一个 A4 宽度、高度自适应的长容器
- * - 计算总高度，按内容区高度计算页数
- * - 每页创建一个 A4 大小的视口容器（overflow: hidden），
- *   内部放完整内容的克隆，用 transform 偏移显示对应页内容
- *
- * 优点：不需要手动拆分内容单元，不会劈字，逻辑简单，所有模板通用
- */
 const paginateByViewport = (
   sourceNode: HTMLElement,
   paddingTopPx: number,
@@ -225,7 +206,6 @@ const paginateByViewport = (
   pageHeightPx: number,
 ): HTMLElement[] => {
   const contentHeight = pageHeightPx - paddingTopPx - paddingBottomPx;
-
   const cs = getComputedStyle(sourceNode);
   const srcPadTop = parseFloat(cs.paddingTop);
   const srcPadBottom = parseFloat(cs.paddingBottom);
@@ -236,43 +216,17 @@ const paginateByViewport = (
   }
 
   const totalPages = Math.max(1, Math.ceil(totalContentHeight / contentHeight));
-
   const pages: HTMLElement[] = [];
 
-  for (let pageIdx = 0; pageIdx < totalPages; pageIdx += 1) {
+  for (let i = 0; i < totalPages; i++) {
     const page = document.createElement('div');
-    page.style.cssText = [
-      `width: ${PAGE_WIDTH_MM}mm`,
-      `height: ${PAGE_HEIGHT_MM}mm`,
-      'box-sizing: border-box',
-      'background: #fff',
-      'position: relative',
-      'overflow: hidden',
-      `padding-top: ${paddingTopPx}px`,
-      `padding-bottom: ${paddingBottomPx}px`,
-      `padding-left: ${paddingSidePx}px`,
-      `padding-right: ${paddingSidePx}px`,
-    ].join(';');
+    page.style.cssText = `width:${PAGE_WIDTH_MM}mm;height:${PAGE_HEIGHT_MM}mm;box-sizing:border-box;background:#fff;position:relative;overflow:hidden;padding-top:${paddingTopPx}px;padding-bottom:${paddingBottomPx}px;padding-left:${paddingSidePx}px;padding-right:${paddingSidePx}px`;
 
     const viewport = document.createElement('div');
-    viewport.style.cssText = [
-      'position: relative',
-      'width: 100%',
-      `height: ${contentHeight}px`,
-      'overflow: hidden',
-      'background: #fff',
-    ].join(';');
+    viewport.style.cssText = `position:relative;width:100%;height:${contentHeight}px;overflow:hidden;background:#fff`;
 
     const contentLayer = document.createElement('div');
-    contentLayer.style.cssText = [
-      'position: absolute',
-      'left: 0',
-      'right: 0',
-      'top: 0',
-      'width: 100%',
-      `transform: translateY(-${pageIdx * contentHeight}px)`,
-      'background: #fff',
-    ].join(';');
+    contentLayer.style.cssText = `position:absolute;left:0;right:0;top:0;width:100%;transform:translateY(-${i * contentHeight}px);background:#fff`;
 
     for (const child of Array.from(sourceNode.childNodes)) {
       contentLayer.appendChild(child.cloneNode(true));
@@ -330,28 +284,13 @@ export async function exportA4PagedImages(
     overlay.appendChild(node);
 
     node.style.setProperty('display', 'block', 'important');
-    node.style.setProperty('position', 'relative', 'important');
     node.style.setProperty('visibility', 'visible', 'important');
     node.style.setProperty('opacity', '1', 'important');
-    node.style.setProperty('z-index', '1', 'important');
-    node.style.setProperty('pointer-events', 'none', 'important');
-    node.style.setProperty('clip-path', 'none', 'important');
     node.style.setProperty('transform', 'none', 'important');
     node.style.setProperty('filter', 'none', 'important');
-    node.style.setProperty('height', 'auto', 'important');
-    node.style.setProperty('overflow', 'visible', 'important');
-    node.style.setProperty('background-color', '#ffffff', 'important');
-    node.style.setProperty('box-sizing', 'border-box', 'important');
-    node.style.setProperty('color', '#1a202c', 'important');
     node.style.setProperty('width', `${PAGE_WIDTH_MM}mm`, 'important');
+    node.style.setProperty('padding', `${PAGE_PADDING_MM}mm`, 'important');
     node.style.setProperty('margin', '0 auto', 'important');
-    node.style.setProperty('max-width', 'none', 'important');
-
-    node.style.setProperty(
-      'padding',
-      `${PAGE_PADDING_MM}mm`,
-      'important',
-    );
 
     if (typeof document !== 'undefined' && document.fonts) {
       try {
@@ -386,7 +325,7 @@ export async function exportA4PagedImages(
       backgroundColor: '#ffffff',
       cacheBust: false,
       pixelRatio: PIXEL_RATIO,
-      imagePlaceholder: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
+      imagePlaceholder: TRANSPARENT_GIF,
       onImageErrorHandler: (event: Event) => {
         logger.warn('导出图片时图片加载失败', event);
       },
@@ -481,10 +420,6 @@ export interface ExportHtmlA4ImageOptions extends ExportA4ImageOptions {
   onNodeReady?: (node: HTMLElement) => void | Promise<void>;
 }
 
-/**
- * 从 HTML 字符串导出 A4 分页图片。
- * 把 HTML 渲染到离屏容器，再走 exportA4PagedImages 的视口裁剪分页。
- */
 export async function exportHtmlAsA4Images(
   html: string,
   options: ExportHtmlA4ImageOptions = {},
@@ -572,7 +507,7 @@ export async function exportHtmlAsA4Images(
       backgroundColor: '#ffffff',
       cacheBust: false,
       pixelRatio: PIXEL_RATIO,
-      imagePlaceholder: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
+      imagePlaceholder: TRANSPARENT_GIF,
       onImageErrorHandler: () => {},
     };
 

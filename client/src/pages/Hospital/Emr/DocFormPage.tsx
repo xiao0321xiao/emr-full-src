@@ -2348,19 +2348,39 @@ function renderFormSections(
         />
       );
     }
+    const isScoreField = field.type === 'number' || /得分|总分|分数|得分.*MMSE|得分.*MoCA|校正/.test(field.label);
+    const fieldClass = isScoreField ? 'doc-field-score' : 'doc-field-text';
     return (
-      <Input
-        type="text"
+      <Textarea
         value={formData[field.key] || ''}
-        onChange={(e) => updateField(field.key, e.target.value)}
+        onChange={(e) => {
+          updateField(field.key, e.target.value);
+          const ta = e.target as HTMLTextAreaElement;
+          ta.style.height = 'auto';
+          ta.style.height = ta.scrollHeight + 'px';
+        }}
+        onInput={(e) => {
+          const ta = e.currentTarget as HTMLTextAreaElement;
+          ta.style.height = 'auto';
+          ta.style.height = ta.scrollHeight + 'px';
+        }}
         placeholder={field.placeholder || '请输入'}
-        className="flex-1 w-full text-sm border-0 rounded-none bg-transparent focus-visible:ring-0 doc-field-input"
+        className={`doc-field-input ${fieldClass} w-full text-sm focus-visible:ring-0`}
         style={{
           fontFamily: '"SimSun", "宋体", serif',
-          height: '26px',
-          padding: '2px 4px',
-          lineHeight: '22px',
+          minHeight: '26px',
+          padding: '2px 6px',
+          lineHeight: '20px',
           boxSizing: 'border-box',
+          resize: 'none',
+          overflow: 'hidden',
+          whiteSpace: 'normal',
+        }}
+        ref={(el) => {
+          if (el) {
+            el.style.height = 'auto';
+            el.style.height = Math.max(26, el.scrollHeight) + 'px';
+          }
         }}
       />
     );
