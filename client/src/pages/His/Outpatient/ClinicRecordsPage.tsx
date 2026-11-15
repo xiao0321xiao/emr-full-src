@@ -2942,9 +2942,7 @@ export default function ClinicRecordsPage() {
                    {editing ? (
                      <div className="space-y-2">
                        <div className="flex flex-wrap gap-1.5">
-                         {(editForm.preliminaryImpressions || []).length === 0 ? (
-                           <span className="text-sm text-slate-400">暂无初步印象</span>
-                         ) : (
+                         {(editForm.preliminaryImpressions || []).length > 0 && (
                            (editForm.preliminaryImpressions || []).map((d: ClinicPreliminaryImpressionItem, i: number) => (
                              <Badge key={i} variant="secondary" className="gap-1">
                                {d.diseaseName || getDiagnosisDisplayName(d.diseaseKey || '', d.diseaseName) || ''}
@@ -2991,25 +2989,23 @@ export default function ClinicRecordsPage() {
                        />
                        <div className="text-xs text-slate-500">提示：点击诊断名称旁可标记为「疑似」</div>
                      </div>
-                   ) : (
-                     detailRecord?.preliminaryImpressions?.length ? (
-                       <div className="text-sm text-slate-700 leading-relaxed space-y-1">
-                         {normalizeDiagnosisList(detailRecord.preliminaryImpressions.map((p) => ({
-                           diseaseKey: p.diseaseKey || '',
-                           diseaseName: p.diseaseName,
-                           displayName: (p as { displayName?: string }).displayName,
-                           isSuspected: p.suspected ?? false,
-                         }))).map((item, i) => (
-                           <div key={i} className="flex items-start gap-1">
-                             <span className="flex-shrink-0 min-w-[20px]">{i + 1}.</span>
-                             <span className="flex-1 break-all">{item.name}{item.isSuspected ? '（疑似）' : ''}</span>
-                           </div>
-                         ))}
-                       </div>
                      ) : (
-                       <span className="text-sm text-slate-400">—</span>
+                       detailRecord?.preliminaryImpressions?.length ? (
+                         <div className="text-sm text-slate-700 leading-relaxed space-y-1">
+                           {normalizeDiagnosisList(detailRecord.preliminaryImpressions.map((p) => ({
+                             diseaseKey: p.diseaseKey || '',
+                             diseaseName: p.diseaseName,
+                             displayName: (p as { displayName?: string }).displayName,
+                             isSuspected: p.suspected ?? false,
+                           }))).map((item, i) => (
+                             <div key={i} className="flex items-start gap-1">
+                               <span className="flex-shrink-0 min-w-[20px]">{i + 1}.</span>
+                               <span className="flex-1 break-all">{item.name}{item.isSuspected ? '（疑似）' : ''}</span>
+                             </div>
+                           ))}
+                         </div>
+                       ) : null
                      )
-                   )}
                  </div>
 
                 {/* 诊断 */}
