@@ -9,16 +9,16 @@ import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
 import { generateReportNo } from '@client/src/utils/reportExport';
 import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
-import { getDoctorSignature } from '@client/src/utils/doctor-signature';
+import { getDoctorSignature, preloadSignatures } from '@client/src/utils/doctor-signature';
 import { scales } from '@client/src/data/scales';
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { Image as UIImage } from '@client/src/components/ui/image';
 
 const PAGE_PADDING_MM = 20;
 
-const HOSPITAL_NAME = '北京大学第六医院';
-const HOSPITAL_EN_NAME = 'Peking University Sixth Hospital';
+const HOSPITAL_NAME = '奶龙国第一人民医院';
+const HOSPITAL_EN_NAME = 'NAILONGGUO FIRST PEOPLE\'S HOSPITAL';
 const REPORT_TITLE = '心理测评结果报告单';
-const FOOTER_LEFT = '北京大学第六医院 · 临床心理测评中心';
+const FOOTER_LEFT = '奶龙国第一人民医院 · 临床心理测评中心';
 
 function formatDate(iso: string): string {
   if (!iso) return '';
@@ -155,8 +155,8 @@ const CombinedReportPage: React.FC = () => {
   const patientName = patientNameParam || firstRecord?.userName || '患者';
   const gender = genderParam || firstRecord?.gender || '-';
   const age = ageParam || (firstRecord?.age ? `${firstRecord.age} 岁` : '-');
-  const outpatientNoDisplay = outpatientNo || clinicRecordId || firstRecord?.clinicRecordId || '-';
-  const doctorName = applyDoctor || profile.name || '-';
+  const outpatientNoDisplay = outpatientNo || '-';
+  const doctorName = applyDoctor || profile.name || '乐可';
   const testSite = FOOTER_LEFT;
   const testDate = firstRecord?.createdAt ? formatDate(firstRecord.createdAt) : '-';
   const testItemCount = records.length;
@@ -167,7 +167,12 @@ const CombinedReportPage: React.FC = () => {
     navigate(-1);
   };
 
-  const handlePrint = () => {
+  const handlePrint = async () => {
+    await preloadSignatures([doctorName]);
+    if (document.fonts && document.fonts.ready) {
+      await document.fonts.ready;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 200));
     window.print();
   };
 
@@ -289,62 +294,41 @@ const CombinedReportPage: React.FC = () => {
             boxSizing: 'border-box',
           }}
         >
-          {/* 页眉行：姓名|性别|年龄|门诊号 右对齐 */}
-          <div
-            style={{
-              textAlign: 'right',
-              fontSize: '12px',
-              color: '#4a5568',
-              marginBottom: '12px',
-            }}
-          >
-            <span>姓名：{patientName}</span>
-            <span style={{ margin: '0 8px', color: '#cbd5e0' }}>|</span>
-            <span>性别：{gender}</span>
-            <span style={{ margin: '0 8px', color: '#cbd5e0' }}>|</span>
-            <span>年龄：{age}</span>
-            <span style={{ margin: '0 8px', color: '#cbd5e0' }}>|</span>
-            <span>门诊号：{outpatientNoDisplay}</span>
-          </div>
-
-          {/* 表头：院徽 + 院名 + 二级标题 */}
+          {/* 表头：院名 + 二级标题（无院徽） */}
           <div
             style={{
               display: 'flex',
-              alignItems: 'center',
               justifyContent: 'center',
               marginBottom: '20px',
-              position: 'relative',
             }}
           >
-            <div style={{ width: '64px', flexShrink: 0, visibility: 'hidden' }}>
-              <img src={nailongEmblem} alt="" style={{ width: '64px', height: '64px' }} />
-            </div>
             <div
               style={{
-                flex: 1,
+                width: '642.844px',
                 textAlign: 'center',
-                maxWidth: '642.844px',
               }}
             >
               <div
                 style={{
+                  fontFamily: '"SimHei", "黑体", "STHeiti", sans-serif',
                   fontSize: '22pt',
                   fontWeight: 'bold',
-                  color: '#1a202c',
+                  color: '#000',
                   letterSpacing: '4px',
-                  lineHeight: 1.3,
+                  lineHeight: 1.2,
                 }}
               >
                 {HOSPITAL_NAME}
               </div>
               <div
                 style={{
+                  fontFamily: 'Georgia, serif',
                   fontSize: '10pt',
-                  color: '#718096',
+                  color: '#000',
                   letterSpacing: '2px',
                   marginTop: '4px',
                   textTransform: 'uppercase',
+                  lineHeight: 1.2,
                 }}
               >
                 {HOSPITAL_EN_NAME}
@@ -360,13 +344,6 @@ const CombinedReportPage: React.FC = () => {
               >
                 {REPORT_TITLE}
               </div>
-            </div>
-            <div style={{ width: '64px', flexShrink: 0 }}>
-              <img
-                src={nailongEmblem}
-                alt="院徽"
-                style={{ width: '64px', height: '64px', objectFit: 'contain' }}
-              />
             </div>
           </div>
 
@@ -589,48 +566,53 @@ const CombinedReportPage: React.FC = () => {
                   display: 'flex',
                   justifyContent: 'space-between',
                   alignItems: 'center',
-                  padding: '8px 12px',
+                  padding: '6px 12px',
                   borderBottom: '1px solid #e2e8f0',
+                  minHeight: '44px',
                 }}
               >
-                <span style={{ color: '#4a5568' }}>主 试 人：</span>
-                <span style={{ textAlign: 'right' }}>{doctorName}</span>
+                <span style={{ color: '#4a5568', flexShrink: 0 }}>主 试 人：</span>
+                <div style={{ flex: 1, display: 'flex', justifyContent: 'flex-end', alignItems: 'center', minHeight: '32px' }}>
+                  {signatureUrl ? (
+                    <UIImage
+                      src={signatureUrl}
+                      alt="主试人签名"
+                      style={{
+                        height: '28px',
+                        maxWidth: '140px',
+                        objectFit: 'contain',
+                        pointerEvents: 'none',
+                      }}
+                      onError={(e) => {
+                        (e.target as HTMLImageElement).style.display = 'none';
+                      }}
+                    />
+                  ) : (
+                    <span style={{ fontFamily: 'KaiTi, STKaiti, serif', fontSize: '18px', color: '#2d3748' }}>
+                      {doctorName}
+                    </span>
+                  )}
+                </div>
               </div>
               <div
                 style={{
-                  padding: '8px 12px',
-                  textAlign: 'center',
-                  position: 'relative',
+                  padding: '8px 12px 10px',
                 }}
               >
-                {signatureUrl && (
-                  <img
-                    src={signatureUrl}
-                    alt="签名"
+                <div style={{ display: 'flex', alignItems: 'flex-end', gap: '8px' }}>
+                  <span style={{ color: '#4a5568', flexShrink: 0, whiteSpace: 'nowrap' }}>报告日期：</span>
+                  <span
                     style={{
-                      position: 'absolute',
-                      bottom: '28px',
-                      left: '50%',
-                      transform: 'translateX(-50%)',
-                      height: '36px',
-                      objectFit: 'contain',
-                      pointerEvents: 'none',
+                      flex: 1,
+                      borderBottom: '1px solid #2d3748',
+                      paddingBottom: '2px',
+                      textAlign: 'left',
+                      whiteSpace: 'nowrap',
+                      color: '#2d3748',
                     }}
-                    onError={(e) => {
-                      (e.target as HTMLImageElement).style.display = 'none';
-                    }}
-                  />
-                )}
-                <div
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    paddingTop: signatureUrl ? '20px' : 0,
-                  }}
-                >
-                  <span style={{ color: '#4a5568' }}>报告日期：</span>
-                  <span>{reportDateStr}</span>
+                  >
+                    {reportDateStr}
+                  </span>
                 </div>
               </div>
             </div>
@@ -690,6 +672,9 @@ const CombinedReportPage: React.FC = () => {
           }
           .report-page-wrap .pb-20 {
             padding-bottom: 0 !important;
+          }
+          .report-page-wrap.min-h-screen {
+            min-height: auto !important;
           }
           .a4-report-page {
             box-shadow: none !important;
