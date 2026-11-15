@@ -4,6 +4,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { Label } from '@client/src/components/ui/label';
+import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
+import type { Patient } from '@client/src/data/patients';
 import {
   Tabs,
   TabsList,
@@ -156,6 +158,7 @@ function genSettleNo(): string {
 export default function InsuranceSettlePage() {
   const [tab, setTab] = useState('simulate');
   const [patientId, setPatientId] = useState('');
+  const [patientName, setPatientName] = useState('');
   const [totalAmount, setTotalAmount] = useState('');
   const [insuranceType, setInsuranceType] = useState('urban');
   const [result, setResult] = useState<{
@@ -406,12 +409,16 @@ export default function InsuranceSettlePage() {
                   </CardHeader>
                   <CardContent className="pt-0 space-y-4">
                     <div className="space-y-2">
-                      <Label htmlFor="patient-id">患者姓名/ID</Label>
-                      <Input
-                        id="patient-id"
-                        placeholder="请输入患者姓名或ID"
-                        value={patientId}
-                        onChange={(e) => setPatientId(e.target.value)}
+                      <Label>患者姓名/ID</Label>
+                      <PatientSelect
+                        value={patientId || ''}
+                        onChange={(p: Patient) => {
+                          setPatientId(p.id);
+                          setPatientName(p.name);
+                        }}
+                        allowCreate
+                        placeholder="搜索或输入患者姓名"
+                        patientType="inpatient"
                       />
                     </div>
                     <div className="space-y-2">

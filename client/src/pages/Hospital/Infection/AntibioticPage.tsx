@@ -17,6 +17,8 @@ import { Input } from '@client/src/components/ui/input';
 import { Badge } from '@client/src/components/ui/badge';
 import { Button } from '@client/src/components/ui/button';
 import { Label } from '@client/src/components/ui/label';
+import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
+import type { Patient } from '@client/src/data/patients';
 import { Textarea } from '@client/src/components/ui/textarea';
 import {
   Table,
@@ -100,6 +102,7 @@ export default function AntibioticPage() {
 
   // 表单
   const [patientName, setPatientName] = useState('');
+  const [patientId, setPatientId] = useState('');
   const [selectedDrug, setSelectedDrug] = useState<{ id: string; name: string } | null>(null);
   const [selectedDept, setSelectedDept] = useState<HisDepartment | null>(null);
   const [selectedDoctor, setSelectedDoctor] = useState<Doctor | null>(null);
@@ -154,6 +157,7 @@ export default function AntibioticPage() {
 
   const resetForm = () => {
     setPatientName('');
+    setPatientId('');
     setSelectedDrug(null);
     setSelectedDept(null);
     setSelectedDoctor(null);
@@ -431,11 +435,15 @@ export default function AntibioticPage() {
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label className="text-xs">患者姓名 <span className="text-red-500">*</span></Label>
-                <Input
-                  className="h-9 text-sm"
-                  value={patientName}
-                  onChange={(e) => setPatientName(e.target.value)}
-                  placeholder="请输入患者姓名"
+                <PatientSelect
+                  value={patientId || ''}
+                  onChange={(p: Patient) => {
+                    setPatientId(p.id);
+                    setPatientName(p.name);
+                  }}
+                  allowCreate
+                  placeholder="搜索或输入患者姓名"
+                  patientType="inpatient"
                 />
               </div>
               <div className="space-y-1">

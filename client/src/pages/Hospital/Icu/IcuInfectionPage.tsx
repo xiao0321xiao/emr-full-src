@@ -7,6 +7,8 @@ import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
+import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
+import type { Patient } from '@client/src/data/patients';
 import { Badge } from '@client/src/components/ui/badge';
 import {
   Table,
@@ -94,6 +96,7 @@ export default function IcuInfectionPage() {
 
   const [form, setForm] = useState({
     date: '',
+    patientId: '',
     patientName: '',
     bed: '',
     type: '呼吸机相关肺炎(VAP)',
@@ -396,7 +399,7 @@ export default function IcuInfectionPage() {
     setCases((prev) => [newCase, ...prev]);
     setShowAddDialog(false);
     setForm({
-      date: '', patientName: '', bed: '',
+      date: '', patientId: '', patientName: '', bed: '',
       type: '呼吸机相关肺炎(VAP)', pathogen: '未明确',
       risk: '中', reporterId: '', reporterName: '',
       measure: '',
@@ -631,10 +634,19 @@ export default function IcuInfectionPage() {
             </div>
             <div className="space-y-1">
               <Label className="text-sm">患者姓名</Label>
-              <Input
-                value={form.patientName}
-                onChange={(e) => setForm((f) => ({ ...f, patientName: e.target.value }))}
-                className="h-9 text-sm"
+              <PatientSelect
+                value={form.patientId || ''}
+                onChange={(p: Patient) => {
+                  setForm((f) => ({
+                    ...f,
+                    patientId: p.id,
+                    patientName: p.name,
+                    bed: p.bedNo || f.bed,
+                  }));
+                }}
+                allowCreate
+                placeholder="搜索或输入患者姓名"
+                patientType="inpatient"
               />
             </div>
             <div className="grid grid-cols-2 gap-3">

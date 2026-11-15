@@ -40,6 +40,8 @@ import {
   DialogDescription,
 } from '@client/src/components/ui/dialog';
 import { Label } from '@client/src/components/ui/label';
+import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
+import type { Patient } from '@client/src/data/patients';
 import {
   Select,
   SelectTrigger,
@@ -600,9 +602,20 @@ export default function RegistrationPage() {
           <div className="grid grid-cols-2 gap-3 py-2">
             <div className="space-y-2">
               <Label>患者姓名</Label>
-              <Input
-                value={editForm.name || ''}
-                onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
+              <PatientSelect
+                value={editForm.id || ''}
+                onChange={(p: Patient) => {
+                  setEditForm({
+                    ...editForm,
+                    id: p.id,
+                    name: p.name,
+                    age: p.age || Number(editForm.age) || 0,
+                    gender: p.gender || editForm.gender,
+                  });
+                }}
+                allowCreate
+                placeholder="搜索或输入患者姓名"
+                patientType="all"
               />
             </div>
             <div className="space-y-2">

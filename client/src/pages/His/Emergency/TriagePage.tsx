@@ -6,6 +6,8 @@ import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
 import { Input } from '@client/src/components/ui/input';
 import { Label } from '@client/src/components/ui/label';
+import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
+import type { Patient } from '@client/src/data/patients';
 import { Textarea } from '@client/src/components/ui/textarea';
 import {
   Select,
@@ -102,6 +104,7 @@ export default function EmergencyTriagePage() {
   const [addDialogOpen, setAddDialogOpen] = useState(false);
   const [addMode, setAddMode] = useState<'normal' | 'ambulance'>('normal');
   const [addForm, setAddForm] = useState({
+    patientId: '',
     name: '',
     gender: 'male' as 'male' | 'female',
     age: '',
@@ -152,6 +155,7 @@ export default function EmergencyTriagePage() {
   const openAddDialog = (mode: 'normal' | 'ambulance') => {
     setAddMode(mode);
     setAddForm({
+      patientId: '',
       name: '',
       gender: 'male',
       age: '',
@@ -440,10 +444,20 @@ export default function EmergencyTriagePage() {
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label>患者姓名 <span className="text-red-500">*</span></Label>
-                <Input
-                  value={addForm.name}
-                  onChange={(e) => setAddForm({ ...addForm, name: e.target.value })}
-                  placeholder="请输入姓名"
+                <PatientSelect
+                  value={addForm.patientId || ''}
+                  onChange={(p: Patient) => {
+                    setAddForm({
+                      ...addForm,
+                      patientId: p.id,
+                      name: p.name,
+                      gender: p.gender === '女' ? 'female' : p.gender === '男' ? 'male' : addForm.gender,
+                      age: p.age ? String(p.age) : addForm.age,
+                    });
+                  }}
+                  allowCreate
+                  placeholder="搜索或输入患者姓名"
+                  patientType="outpatient"
                 />
               </div>
               <div className="space-y-1">

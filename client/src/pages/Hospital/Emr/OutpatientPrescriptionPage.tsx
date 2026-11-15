@@ -54,6 +54,8 @@ import {
 import { Textarea } from '@client/src/components/ui/textarea';
 import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
 import { Label } from '@client/src/components/ui/label';
+import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
+import type { Patient } from '@client/src/data/patients';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
@@ -108,6 +110,7 @@ type DraftItem = Omit<HisPrescriptionItem, 'id' | 'prescriptionId'> & {
 };
 
 function emptyDraft(): {
+  patientId: string;
   patientName: string;
   patientGender: string;
   patientAge: string;
@@ -118,6 +121,7 @@ function emptyDraft(): {
   remark: string;
 } {
   return {
+    patientId: '',
     patientName: '',
     patientGender: '男',
     patientAge: '',
@@ -709,15 +713,30 @@ export default function OutpatientPrescriptionPage() {
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                   <div>
                     <Label className="text-xs text-slate-500 mb-1 block">患者姓名</Label>
-                    <Input
-                      size={14 as any}
-                      value={isCreating ? draft.patientName : detail?.patientName || ''}
-                      onChange={(e) =>
-                        isCreating && setDraft((d) => ({ ...d, patientName: e.target.value }))
-                      }
-                      readOnly={!isCreating && !isDetailDraft}
-                      className="h-9"
-                    />
+                    {isCreating ? (
+                      <PatientSelect
+                        value={draft.patientId || ''}
+                        onChange={(p: Patient) => {
+                          setDraft((d) => ({
+                            ...d,
+                            patientId: p.id,
+                            patientName: p.name,
+                            patientGender: p.gender || d.patientGender,
+                            patientAge: p.age ? String(p.age) : d.patientAge,
+                          }));
+                        }}
+                        allowCreate
+                        placeholder="搜索或输入患者姓名"
+                        patientType="outpatient"
+                      />
+                    ) : (
+                      <Input
+                        size={14 as any}
+                        value={detail?.patientName || ''}
+                        readOnly={!isDetailDraft}
+                        className="h-9"
+                      />
+                    )}
                   </div>
                   <div>
                     <Label className="text-xs text-slate-500 mb-1 block">性别</Label>

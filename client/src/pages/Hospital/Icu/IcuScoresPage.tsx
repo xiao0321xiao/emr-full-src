@@ -22,6 +22,8 @@ import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
 import { Label } from '@client/src/components/ui/label';
 import { Input } from '@client/src/components/ui/input';
+import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
+import type { Patient } from '@client/src/data/patients';
 import {
   Select,
   SelectTrigger,
@@ -216,6 +218,7 @@ export default function IcuScoresPage() {
   const [evaluatorId, setEvaluatorId] = useState('');
   const [evaluatorName, setEvaluatorName] = useState('');
   const [patientName, setPatientName] = useState('');
+  const [patientId, setPatientId] = useState('');
 
   // APACHE II state
   const [apacheState, setApacheState] = useState({
@@ -546,6 +549,7 @@ export default function IcuScoresPage() {
     setRecords((prev) => [record, ...prev]);
     setShowCalcDialog(false);
     setPatientName('');
+    setPatientId('');
     setEvaluatorId('');
     setEvaluatorName('');
     toast.success('评分记录已保存');
@@ -717,11 +721,15 @@ export default function IcuScoresPage() {
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label className="text-xs">患者姓名</Label>
-                <Input
-                  className="h-8 text-sm"
-                  placeholder="请输入患者姓名"
-                  value={patientName}
-                  onChange={(e) => setPatientName(e.target.value)}
+                <PatientSelect
+                  value={patientId || ''}
+                  onChange={(p: Patient) => {
+                    setPatientId(p.id);
+                    setPatientName(p.name);
+                  }}
+                  allowCreate
+                  placeholder="搜索或输入患者姓名"
+                  patientType="inpatient"
                 />
               </div>
               <div className="space-y-1">

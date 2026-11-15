@@ -16,6 +16,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { Badge } from '@client/src/components/ui/badge';
+import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
+import type { Patient } from '@client/src/data/patients';
 import {
   Table,
   TableHeader,
@@ -483,11 +485,19 @@ export default function SettlementPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <Label className="text-xs">患者姓名 <span className="text-red-500">*</span></Label>
-                  <Input
-                    className="h-9 text-sm"
-                    placeholder="请输入患者姓名"
-                    value={formData.patientName}
-                    onChange={(e) => setFormData({ ...formData, patientName: e.target.value })}
+                  <PatientSelect
+                    value={formData.patientId || ''}
+                    onChange={(p: Patient) => {
+                      setFormData({
+                        ...formData,
+                        patientId: p.id,
+                        patientName: p.name,
+                        department: p.department || formData.department,
+                      });
+                    }}
+                    allowCreate
+                    placeholder="搜索或输入患者姓名"
+                    patientType="inpatient"
                   />
                 </div>
                 <div className="space-y-1">
