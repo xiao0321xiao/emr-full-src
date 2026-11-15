@@ -80,7 +80,7 @@ import {
   batchDeleteRecords as batchDeleteLocalClinicRecords,
 } from '@client/src/data/clinic';
 import getDepartmentDisplayName from '@client/src/utils/department-map';
-import { getDiagnosisDisplayName, normalizeDiagnosisList } from '@client/src/utils/icd-diagnosis-map';
+import { getDiagnosisDisplayName, normalizeDiagnosisList, formatDiagnosisList } from '@client/src/utils/icd-diagnosis-map';
 import { getDrugDisplayName } from '@client/src/utils/drug-name-map';
 import {
   extractScaleKeysFromText,
@@ -2994,14 +2994,7 @@ export default function ClinicRecordsPage() {
                    ) : (
                      detailRecord?.preliminaryImpressions?.length ? (
                        <div className="text-sm text-slate-700 leading-relaxed">
-                         {detailRecord.preliminaryImpressions
-                           .map((d) => {
-                             const dExt = d as ClinicPreliminaryImpressionItem & { displayName?: string; name?: string; customName?: string };
-                             const fallback = dExt.displayName || dExt.name || dExt.customName || d.diseaseName;
-                             const diagName = getDiagnosisDisplayName(d.diseaseKey || '', fallback) || fallback || d.diseaseName || '';
-                             return `${diagName}${d.suspected ? '（疑似）' : ''}`;
-                           })
-                           .join('；')}
+                         {formatDiagnosisList(detailRecord.preliminaryImpressions, { separator: '；' })}
                        </div>
                      ) : (
                        <span className="text-sm text-slate-400">未填写</span>
