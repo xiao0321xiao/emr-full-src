@@ -31,6 +31,15 @@ function splitCnChars(text: string): string[] {
   return chars;
 }
 
+interface HeaderMeasureResult {
+  emblemSize: number;
+  enNameScale: number;
+  enTitleScale: number;
+  rowHeight: number;
+  cnWidth: number;
+  enWidth: number;
+}
+
 export function DocumentPrintHeader({
   hospitalName = DEFAULT_NAME,
   hospitalEnName = DEFAULT_EN,
@@ -56,16 +65,18 @@ export function DocumentPrintHeader({
   const measuredRef = useRef(false);
   const fontsDoneRef = useRef(false);
 
-  const [emblemSize, setEmblemSize] = useState<number>(EMBLEM_DEFAULT_PX);
-  const [enNameScale, setEnNameScale] = useState<number>(1);
-  const [enTitleScale, setEnTitleScale] = useState<number>(1);
-  const [rowHeight, setRowHeight] = useState<number>(EMBLEM_DEFAULT_PX + 4);
-  const [cnNameWidth, setCnNameWidth] = useState<number>(0);
-  const [enNameWidth, setEnNameWidth] = useState<number>(0);
+  const [measure, setMeasure] = useState<HeaderMeasureResult>({
+    emblemSize: EMBLEM_DEFAULT_PX,
+    enNameScale: 1,
+    enTitleScale: 1,
+    rowHeight: EMBLEM_DEFAULT_PX + 4,
+    cnWidth: 0,
+    enWidth: 0,
+  });
   const [isMeasured, setIsMeasured] = useState(false);
 
-  const runMeasure = () => {
-    if (!headerRowRef.current || !namesContainerRef.current || !cnNameRef.current) return;
+  const runMeasure = (): HeaderMeasureResult | null => {
+    if (!headerRowRef.current || !namesContainerRef.current || !cnNameRef.current) return null;
 
     const rowEl = headerRowRef.current;
     const namesEl = namesContainerRef.current;
@@ -89,42 +100,50 @@ export function DocumentPrintHeader({
     const cnW = cnEl.getBoundingClientRect().width;
     const enW = enEl ? enEl.getBoundingClientRect().width : 0;
 
-    setCnNameWidth(cnW);
-    setEnNameWidth(enW);
-
+    let newEmblemSize = EMBLEM_DEFAULT_PX;
     if (namesH > 0 && emblemMode === 'measure') {
-      setEmblemSize(namesH);
+      newEmblemSize = namesH;
+      if (cnEl) {
+        cnEl.style.width = `${cnW}px`;
+      }
     }
 
+    let newEnNameScale = 1;
     if (enEl && enW > 0 && cnW > 0) {
-      const scale = cnW / enW;
-      setEnNameScale(scale);
-      enEl.style.transform = `scaleX(${scale})`;
-    } else if (enEl && prevEnTransform) {
-      enEl.style.transform = prevEnTransform;
+      newEnNameScale = cnW / enW;
     }
 
+    let newEnTitleScale = 1;
     if (cnTitleRef.current && enTitleRef.current) {
       const cw = cnTitleRef.current.getBoundingClientRect().width;
       const ew = enTitleRef.current.getBoundingClientRect().width;
       if (cw > 0 && ew > 0 && ew > cw) {
-        setEnTitleScale(cw / ew);
+        newEnTitleScale = cw / ew;
       }
+    }
+
+    let newRowHeight = EMBLEM_DEFAULT_PX + 4;
+    const rowRect = rowEl.getBoundingClientRect();
+    if (rowRect.height > 0) {
+      newRowHeight = rowRect.height;
     }
 
     if (nameRowScale !== 1) {
-      const newH = rowEl.getBoundingClientRect().height;
-      if (newH > 0) {
-        setRowHeight(newH);
-      }
       rowEl.style.transform = prevTransform;
       rowEl.style.transformOrigin = prevTransformOrigin;
-    } else {
-      const newH = rowEl.getBoundingClientRect().height;
-      if (newH > 0) setRowHeight(newH);
+    }
+    if (enEl && prevEnTransform) {
+      enEl.style.transform = prevEnTransform;
     }
 
-    setIsMeasured(true);
+    return {
+      emblemSize: newEmblemSize,
+      enNameScale: newEnNameScale,
+      enTitleScale: newEnTitleScale,
+      rowHeight: newRowHeight,
+      cnWidth: cnW,
+      enWidth: enW,
+    };
   };
 
   useLayoutEffect(() => {
@@ -141,8 +160,12 @@ export function DocumentPrintHeader({
         }
         return;
       }
-      measuredRef.current = true;
-      runMeasure();
+      const result = runMeasure();
+      if (result) {
+        setMeasure(result);
+        setIsMeasured(true);
+        measuredRef.current = true;
+      }
     };
 
     rafId = requestAnimationFrame(tryMeasure);
@@ -150,7 +173,12 @@ export function DocumentPrintHeader({
     const fontsReady = () => {
       if (fontsDoneRef.current) return;
       fontsDoneRef.current = true;
-      runMeasure();
+      const result = runMeasure();
+      if (result) {
+        setMeasure(result);
+        setIsMeasured(true);
+        measuredRef.current = true;
+      }
     };
 
     if (document.fonts && document.fonts.ready) {
@@ -169,8 +197,11 @@ export function DocumentPrintHeader({
     const onResize = () => {
       if (resizeTimer) clearTimeout(resizeTimer);
       resizeTimer = setTimeout(() => {
-        runMeasure();
-      }, 200);
+        const result = runMeasure();
+        if (result) {
+          setMeasure(result);
+        }
+      }, 250);
     };
 
     window.addEventListener('resize', onResize);
@@ -182,10 +213,18 @@ export function DocumentPrintHeader({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const wrapHeight = nameRowScale !== 1 ? rowHeight * nameRowScale : rowHeight;
+  const wrapHeight = nameRowScale !== 1 ? measure.rowHeight * nameRowScale : measure.rowHeight;
 
   return (
-    <div className={cls} style={{ width: `${HEADER_WIDTH_PX}px` }} data-measured={isMeasured ? 'true' : 'false'} data-cn-width={cnNameWidth} data-en-width={enNameWidth} data-emblem-size={emblemSize}>
+    <div
+      className={cls}
+      style={{ width: `${HEADER_WIDTH_PX}px` }}
+      data-measured={isMeasured ? 'true' : 'false'}
+      data-cn-width={measure.cnWidth.toFixed(2)}
+      data-en-width={measure.enWidth.toFixed(2)}
+      data-en-scaled-width={(measure.enWidth * measure.enNameScale).toFixed(2)}
+      data-emblem-size={measure.emblemSize.toFixed(2)}
+    >
       <div
         className="doc-header-row-wrap"
         style={{
@@ -214,8 +253,8 @@ export function DocumentPrintHeader({
             className="doc-hospital-emblem"
             placeholder="empty"
             style={{
-              width: `${emblemMode === 'fixed' ? EMBLEM_DEFAULT_PX : emblemSize}px`,
-              height: `${emblemMode === 'fixed' ? EMBLEM_DEFAULT_PX : emblemSize}px`,
+              width: `${emblemMode === 'fixed' ? EMBLEM_DEFAULT_PX : measure.emblemSize}px`,
+              height: `${emblemMode === 'fixed' ? EMBLEM_DEFAULT_PX : measure.emblemSize}px`,
               objectFit: 'contain',
               flexShrink: 0,
             }}
@@ -233,9 +272,9 @@ export function DocumentPrintHeader({
                 style={{
                   display: 'inline-block',
                   whiteSpace: 'nowrap',
-                  transform: `scaleX(${enNameScale})`,
+                  width: measure.enWidth > 0 ? `${measure.cnWidth}px` : undefined,
+                  transform: `scaleX(${measure.enNameScale})`,
                   transformOrigin: 'left center',
-                  width: enNameWidth > 0 ? `${cnNameWidth}px` : undefined,
                 }}
               >
                 {hospitalEnName}
@@ -251,7 +290,7 @@ export function DocumentPrintHeader({
             ref={enTitleRef}
             className="doc-record-title-en"
             style={{
-              transform: enTitleScale < 1 ? `scaleX(${enTitleScale})` : undefined,
+              transform: measure.enTitleScale < 1 ? `scaleX(${measure.enTitleScale})` : undefined,
               transformOrigin: 'center top',
             }}
           >
@@ -341,8 +380,9 @@ export function buildDocumentHeaderHtml(
       cnW = cnRect.width;
     }
 
+    var enW = 0;
     if(enNameEl && cnW > 0){
-      var enW = enNameEl.getBoundingClientRect().width;
+      enW = enNameEl.getBoundingClientRect().width;
       if(enW > 0){
         enNameEl.style.display = 'inline-block';
         enNameEl.style.whiteSpace = 'nowrap';
@@ -374,6 +414,10 @@ export function buildDocumentHeaderHtml(
     }
 
     header.setAttribute('data-measured', 'true');
+    header.setAttribute('data-cn-width', cnW.toFixed(2));
+    header.setAttribute('data-en-width', enW.toFixed(2));
+    header.setAttribute('data-en-scaled-width', cnW.toFixed(2));
+    header.setAttribute('data-emblem-size', namesH.toFixed(2));
   }
 
   function run(){
@@ -390,7 +434,7 @@ export function buildDocumentHeaderHtml(
 
   function onResize(){
     if(resizeTimer) clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(function(){ measure(); }, 200);
+    resizeTimer = setTimeout(function(){ measure(); }, 250);
   }
 
   requestAnimationFrame(function(){ requestAnimationFrame(run); });
