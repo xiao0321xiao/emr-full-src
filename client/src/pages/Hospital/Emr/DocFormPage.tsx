@@ -505,35 +505,29 @@ function HospitalHeader({
           }}
         >
           <div
-            className="flex items-center"
             style={{
-              fontSize: '12px',
+              fontSize: '11px',
               fontFamily: 'SimSun, "宋体", serif',
               color: '#000',
-              rowGap: '3px',
-              columnGap: '0',
-              flexWrap: 'wrap',
-              justifyContent: 'flex-start',
               width: '100%',
-              lineHeight: '1.6',
+              lineHeight: '1.8',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '2px',
             }}
           >
-            {/* 8字段可换行：姓名/性别/年龄/科别/病区/床号/住院号/入院日期，全角空格隔开 */}
-            <PatientInfoItem label="姓名" value={patientInfo.patientName} />
-            <span style={{ margin: '0 2px' }}>　</span>
-            <PatientInfoItem label="性别" value={patientInfo.gender} />
-            <span style={{ margin: '0 2px' }}>　</span>
-            <PatientInfoItem label="年龄" value={formatAge(patientInfo.age)} />
-            <span style={{ margin: '0 2px' }}>　</span>
-            <PatientInfoItem label="科别" value={patientInfo.department} />
-            <span style={{ margin: '0 2px' }}>　</span>
-            <PatientInfoItem label="病区" value={patientInfo.ward} />
-            <span style={{ margin: '0 2px' }}>　</span>
-            <PatientInfoItem label="床号" value={patientInfo.bedNo} />
-            <span style={{ margin: '0 2px' }}>　</span>
-            <PatientInfoItem label="住院号" value={patientInfo.inpatientNo} />
-            <span style={{ margin: '0 2px' }}>　</span>
-            <PatientInfoItem label="入院日期" value={patientInfo.admissionDate} minWidth="12em" />
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
+              <PatientInfoItem label="姓名" value={patientInfo.patientName} flex={1} />
+              <PatientInfoItem label="性别" value={patientInfo.gender} flex={1} />
+              <PatientInfoItem label="年龄" value={formatAge(patientInfo.age)} flex={1} />
+              <PatientInfoItem label="科别" value={patientInfo.department} flex={1.5} />
+              <PatientInfoItem label="病区" value={patientInfo.ward} flex={1.5} />
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
+              <PatientInfoItem label="床号" value={patientInfo.bedNo} flex={1} />
+              <PatientInfoItem label="住院号" value={patientInfo.inpatientNo} flex={2} />
+              <PatientInfoItem label="入院日期" value={patientInfo.admissionDate} flex={3} />
+            </div>
           </div>
         </div>
       )}
@@ -541,20 +535,29 @@ function HospitalHeader({
   );
 }
 
-function PatientInfoItem({ label, value, minWidth = '3em' }: { label: string; value?: string; minWidth?: string }) {
+function PatientInfoItem({ label, value, flex = 1 }: { label: string; value?: string; flex?: number | string }) {
   return (
-    <div className="flex items-center" style={{ flexShrink: 0 }}>
-      <span style={{ whiteSpace: 'nowrap', flexShrink: 0, fontSize: '12px' }}>{label}：</span>
+    <div
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        whiteSpace: 'nowrap',
+        flex,
+        minWidth: 0,
+      }}
+    >
+      <span style={{ whiteSpace: 'nowrap', flexShrink: 0, fontSize: '11px' }}>{label}：</span>
       <span
         style={{
-          minWidth,
+          flex: 1,
+          minWidth: 0,
           padding: '0 2px',
           lineHeight: '1.4',
           textAlign: 'left',
           whiteSpace: 'nowrap',
-          flexShrink: 0,
-          fontSize: '12px',
-          maxWidth: 'none',
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+          fontSize: '11px',
         }}
       >
         {value || '—'}
@@ -1164,7 +1167,8 @@ export default function DocFormPage() {
           /* 打印时隐藏纯交互按钮（不包含值文本的按钮）、图标等 */
           [data-print-content] [data-slot="select-trigger"] svg:last-child,
           [data-print-content] .print-calendar-icon,
-          [data-print-content] .inline-search-icon {
+          [data-print-content] .inline-search-icon,
+          [data-print-content] [data-edit-only] {
             display: none !important;
           }
           /* Select / SignatureSelect / DoctorSelect 等触发器：去除边框和背景，模拟静态文本 */
@@ -2708,20 +2712,21 @@ function buildPatientInfoRowHtml(opts: PatientInfoRowOptions): string {
     patientAdmissionDate,
   } = opts;
   const dash = '—';
-  const item = (label: string, value: string, minW: string): string =>
-    `<span style="display:flex;align-items:center;white-space:nowrap;flex:0 0 auto;">${label}：<span style="display:inline-block;min-width:${minW};padding:0 2px;line-height:1.4;text-align:left;">${value || dash}</span></span>`;
-  const gap = '<span style="margin:0 2px;flex:0 0 auto;">　</span>';
+  const item = (label: string, value: string, flexRatio: number): string =>
+    `<div style="display:flex;align-items:center;white-space:nowrap;min-width:0;flex:${flexRatio};">${label}：<span style="flex:1;min-width:0;padding:0 2px;line-height:1.4;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${value || dash}</span></div>`;
   return `
-    <div style="margin-top:8px;width:100%;max-width:100%;overflow:hidden;padding:0 2px;box-sizing:border-box;">
-      <div style="display:flex;align-items:center;flex-wrap:wrap;row-gap:3px;column-gap:0;font-size:12px;font-family:SimSun,'Songti SC',serif;color:#000;line-height:1.6;width:100%;">
-        ${item('姓名', patientName, '3em')}${gap}
-        ${item('性别', patientGender, '3em')}${gap}
-        ${item('年龄', patientAge, '3em')}${gap}
-        ${item('科别', patientDepartment, '5em')}${gap}
-        ${item('病区', patientWard, '5em')}${gap}
-        ${item('床号', patientBedNo, '3em')}${gap}
-        ${item('住院号', patientInpatientNo, '8em')}${gap}
-        ${item('入院日期', patientAdmissionDate, '12em')}
+    <div style="margin-top:8px;width:100%;box-sizing:border-box;font-family:SimSun,'Songti SC',serif;color:#000;line-height:1.8;font-size:11px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:2px;">
+        ${item('姓名', patientName, 1)}
+        ${item('性别', patientGender, 1)}
+        ${item('年龄', patientAge, 1)}
+        ${item('科别', patientDepartment, 1.5)}
+        ${item('病区', patientWard, 1.5)}
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;width:100%;">
+        ${item('床号', patientBedNo, 1)}
+        ${item('住院号', patientInpatientNo, 2)}
+        ${item('入院日期', patientAdmissionDate, 3)}
       </div>
     </div>
   `;

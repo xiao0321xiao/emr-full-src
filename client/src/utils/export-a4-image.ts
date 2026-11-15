@@ -1586,6 +1586,9 @@ export async function exportA4PagedImages(
 
     const clone = node.cloneNode(true) as HTMLElement;
     clone.classList.add('export-mode');
+    clone.querySelectorAll('[data-edit-only]').forEach((n) => {
+      if (n.parentNode) n.parentNode.removeChild(n);
+    });
     stage.appendChild(clone);
 
     // 2.1 把克隆体里的 canvas 替换成 <img>（保留原宽高和背景色）

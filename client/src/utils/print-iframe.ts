@@ -159,6 +159,9 @@ export function printElement(el: HTMLElement, options: PrintOptions = {}): void 
   } = options;
 
   const clone = el.cloneNode(true) as HTMLElement;
+  clone.querySelectorAll('[data-edit-only]').forEach((node) => {
+    if (node.parentNode) node.parentNode.removeChild(node);
+  });
   const size = orientation === 'landscape' ? 'A4 landscape' : 'A4 portrait';
 
   const styleTexts: string[] = [];
