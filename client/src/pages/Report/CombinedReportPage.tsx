@@ -279,8 +279,8 @@ const CombinedReportPage: React.FC = () => {
       }
       * {
         box-sizing: border-box;
-        -webkit-print-color-adjust: exact;
-        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
       }
       html, body {
         margin: 0;
@@ -583,14 +583,15 @@ const CombinedReportPage: React.FC = () => {
             </div>
           </div>
 
-          {/* 表头下方分隔线（用border-bottom确保打印可见） */}
+          {/* 表头下方分隔线（实体div确保打印可见） */}
           <div
             style={{
               width: '100%',
-              borderBottom: '2px solid #1f2937',
+              height: '2px',
+              background: '#1f2937',
               margin: '0 0 12px',
+              WebkitPrintColorAdjust: 'exact',
               printColorAdjust: 'exact',
-              WebkitPrintColorAdjust: 'exact' as const,
             }}
           />
 
@@ -752,7 +753,8 @@ const CombinedReportPage: React.FC = () => {
                       marginBottom: idx === displayRecords.length - 1 ? 0 : '24px',
                     }}
                   >
-                    {/* 节标题：1 （北）xx量表（XXX） */}
+                    {/* 不可拆分单元：标题+表格 */}
+                    <div style={{ breakInside: 'avoid', pageBreakInside: 'avoid' }}>
                     <div
                       style={{
                         textAlign: 'center',
@@ -817,8 +819,10 @@ const CombinedReportPage: React.FC = () => {
                         </tr>
                       </tbody>
                     </table>
+                    </div>
+                    {/* /不可拆分单元 */}
 
-                    {/* 结果解读 */}
+                    {/* 结果解读（可跨页续排） */}
                     <div
                       style={{
                         fontWeight: 'bold',
@@ -921,6 +925,8 @@ const CombinedReportPage: React.FC = () => {
             background: #fff !important;
             margin: 0 !important;
             padding: 0 !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
           }
           .print-hide,
           .sticky {
