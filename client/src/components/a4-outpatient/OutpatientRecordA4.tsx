@@ -301,7 +301,7 @@ export function OutpatientRecordA4({
       <div className="record-section section-block keep-together">
         <span className="section-label">初 步 印 象：</span>
         <div className="section-content" style={{ textIndent: 0 }}>
-          {renderPreliminaryImpression(content)}
+          {renderPreliminaryImpression(content, customNameLookup)}
         </div>
       </div>
 
@@ -410,7 +410,10 @@ export function OutpatientRecordA4({
 
 /* ---------- 辅助渲染函数 ---------- */
 
-function renderPreliminaryImpression(content: OutpatientRecordA4Props['content']): ReactNode {
+function renderPreliminaryImpression(
+  content: OutpatientRecordA4Props['content'],
+  customNameLookup?: (key: string) => string | undefined,
+): ReactNode {
   const arr = content.preliminaryImpressions?.length
     ? content.preliminaryImpressions
     : (content as { preliminaryDiagnoses?: Array<{ diseaseName?: string; displayName?: string; diseaseKey?: string; suspected?: boolean }> }).preliminaryDiagnoses;
