@@ -118,6 +118,19 @@ export function DocumentPrintHeader({
           </div>
         )}
       </div>
+      {showDivider && (
+        <div
+          className="doc-header-divider"
+          style={{
+            width: DIVIDER_WIDTH_PX,
+            height: 2,
+            margin: '0 auto',
+            background: '#1f2937',
+            display: 'block',
+            marginTop: 12,
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -165,13 +178,13 @@ export function buildDocumentHeaderHtml(
     <div class="doc-record-title" data-role="cn-title">${title}</div>
     ${titleEnHtml}
   </div>
+  ${showDivider ? `<div class="doc-header-divider" style="width:${DIVIDER_WIDTH_PX}px;height:2px;margin:12px auto 0;background:#1f2937;display:block;"></div>` : ''}
 </div>`;
 }
 
 export const DOCUMENT_HEADER_CSS = `
-.doc-print-header { width: ${HEADER_WIDTH_PX}px; margin: 0 auto 16px; padding-bottom: 12px; page-break-after: avoid; break-after: avoid; position: relative; box-sizing: border-box; transition: none !important; }
-.doc-print-header.with-divider::after { content: ''; position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); width: ${DIVIDER_WIDTH_PX}px; height: 2px; background: #1f2937; display: block; }
-.doc-print-header.no-divider::after { display: none; }
+.doc-print-header { width: ${HEADER_WIDTH_PX}px; margin: 0 auto 16px; page-break-after: avoid; break-after: avoid; box-sizing: border-box; transition: none !important; }
+.doc-print-header .doc-header-divider { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .doc-print-header .doc-header-row-wrap { width: 100%; display: flex; justify-content: center; overflow: visible; visibility: visible; opacity: 1; transition: none !important; }
 .doc-print-header .doc-header-row { display: flex; align-items: center; justify-content: flex-start; gap: ${EMBLEM_GAP_PX}px; margin-bottom: 4px; transition: none !important; }
 .doc-print-header .doc-emblem-wrap { flex-shrink: 0; display: block; transition: none !important; }
