@@ -33,6 +33,7 @@ export interface SearchableSelectProps<T> {
   confirmMode?: boolean;
   onConfirm?: (items: T[]) => void;
   isItemDisabled?: (item: T) => boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
 export function SearchableSelect<T extends object>({
@@ -63,6 +64,7 @@ export function SearchableSelect<T extends object>({
   confirmMode = false,
   onConfirm,
   isItemDisabled,
+  onOpenChange,
 }: SearchableSelectProps<T>) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
@@ -165,6 +167,7 @@ export function SearchableSelect<T extends object>({
       openedOnceRef.current = true;
     }
     setOpen(true);
+    onOpenChange?.(true);
     searchInputRef.current?.focus();
     requestAnimationFrame(() => {
       searchInputRef.current?.focus();
@@ -178,7 +181,8 @@ export function SearchableSelect<T extends object>({
     if (!open) return;
     setOpen(false);
     setSearch('');
-  }, [open]);
+    onOpenChange?.(false);
+  }, [open, onOpenChange]);
 
   useEffect(() => {
     if (!open) return;

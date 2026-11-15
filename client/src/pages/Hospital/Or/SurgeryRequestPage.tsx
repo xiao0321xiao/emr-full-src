@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import ReactDOMServer from 'react-dom/server';
 import { Spinner } from '@client/src/components/ui/spinner';
 import {
@@ -163,6 +163,45 @@ const ANESTHESIA_REQUIREMENT_TEMPLATES: Record<string, string> = {
   '复合麻醉': '',
 };
 
+// ===== localStorage 草稿缓存（仅缓存三个大文本字段，用于网络异常或未保存就关闭时兜底） =====
+const LOCAL_STORAGE_KEY_PREFIX = 'surgery_request_draft_';
+const DRAFT_FIELDS = ['postoperativeNotes', 'specialNotes', 'deptApprovalOpinion'] as const;
+type DraftFieldName = (typeof DRAFT_FIELDS)[number];
+type DraftFormData = { [K in DraftFieldName]?: string };
+
+function saveDraftToLocalStorage(requestId: string, formData: DraftFormData): void {
+  try {
+    const key = LOCAL_STORAGE_KEY_PREFIX + requestId;
+    const existing = localStorage.getItem(key);
+    const existingData = existing ? (JSON.parse(existing) as DraftFormData & { updatedAt?: number }) : {};
+    localStorage.setItem(
+      key,
+      JSON.stringify({ ...existingData, ...formData, updatedAt: Date.now() }),
+    );
+  } catch (_e) {
+    // ignore
+  }
+}
+
+function getDraftFromLocalStorage(requestId: string): DraftFormData | null {
+  try {
+    const key = LOCAL_STORAGE_KEY_PREFIX + requestId;
+    const data = localStorage.getItem(key);
+    return data ? (JSON.parse(data) as DraftFormData) : null;
+  } catch (_e) {
+    return null;
+  }
+}
+
+function clearDraftFromLocalStorage(requestId: string): void {
+  try {
+    const key = LOCAL_STORAGE_KEY_PREFIX + requestId;
+    localStorage.removeItem(key);
+  } catch (_e) {
+    // ignore
+  }
+}
+
 export default function SurgeryRequestPage() {
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<SurgeryTab>('mine');
@@ -241,6 +280,27 @@ export default function SurgeryRequestPage() {
     deptApprovalOpinion: '',
     anesthesiaOpinion: '',
   });
+
+  // localStorage 草稿缓存相关
+  const draftDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const currentDraftRequestIdRef = useRef<string>('');
+
+  const autosaveDraftDebounced = (requestId: string, patch: DraftFormData): void => {
+    currentDraftRequestIdRef.current = requestId;
+    if (draftDebounceRef.current) clearTimeout(draftDebounceRef.current);
+    draftDebounceRef.current = setTimeout(() => {
+      saveDraftToLocalStorage(requestId, patch);
+    }, 500);
+  };
+
+  // 编辑态下三个文本域变更：更新 form + 防抖写入 localStorage
+  const handleDraftFieldChange = (field: DraftFieldName, value: string): void => {
+    setForm({ ...form, [field]: value });
+    const draftId = selectedRecord?.id || currentDraftRequestIdRef.current;
+    if (draftId && editOpen) {
+      autosaveDraftDebounced(draftId, { [field]: value } as DraftFormData);
+    }
+  };
 
   // 患者选中 ID（用于 PatientSelect 回显）
   const [selectedPatientId, setSelectedPatientId] = useState('');
@@ -1052,6 +1112,28 @@ export default function SurgeryRequestPage() {
       anesthesiaOpinion: record.anesthesiaOpinion || '',
     });
 
+    // localStorage 草稿兜底：服务端为空时，从本地缓存恢复（仅这三个文本域）
+    try {
+      const draft = getDraftFromLocalStorage(record.id);
+      if (draft) {
+        setForm((prev) => {
+          const next = { ...prev };
+          if (!prev.postoperativeNotes && draft.postoperativeNotes) {
+            next.postoperativeNotes = draft.postoperativeNotes;
+          }
+          if (!prev.specialNotes && draft.specialNotes) {
+            next.specialNotes = draft.specialNotes;
+          }
+          if (!prev.deptApprovalOpinion && draft.deptApprovalOpinion) {
+            next.deptApprovalOpinion = draft.deptApprovalOpinion;
+          }
+          return next;
+        });
+      }
+    } catch (_e) {
+      // ignore
+    }
+
     // 手术行：优先用后端返回的 surgeryItems 数组，否则从名称反查
     if (record.surgeryItems && record.surgeryItems.length > 0) {
       const rows: SurgeryRow[] = record.surgeryItems.map((item, idx) => {
@@ -1284,6 +1366,8 @@ export default function SurgeryRequestPage() {
       } else {
         toast.success('手术申请更新成功');
       }
+      // 保存成功后清除本地草稿缓存
+      if (selectedRecord?.id) clearDraftFromLocalStorage(selectedRecord.id);
       setEditOpen(false);
       resetForm();
     },
@@ -2761,7 +2845,7 @@ export default function SurgeryRequestPage() {
                 <Label className="text-sm text-slate-600 mb-1 block">术后注意事项</Label>
                 <Textarea
                   value={form.postoperativeNotes}
-                  onChange={(e) => setForm({ ...form, postoperativeNotes: e.target.value })}
+                  onChange={(e) => handleDraftFieldChange('postoperativeNotes', e.target.value)}
                   rows={2}
                   placeholder="请描述术后注意事项"
                 />
@@ -2770,7 +2854,7 @@ export default function SurgeryRequestPage() {
                 <Label className="text-sm text-slate-600 mb-1 block">特殊注意</Label>
                 <Textarea
                   value={form.specialNotes}
-                  onChange={(e) => setForm({ ...form, specialNotes: e.target.value })}
+                  onChange={(e) => handleDraftFieldChange('specialNotes', e.target.value)}
                   rows={2}
                   placeholder="请描述特殊注意事项"
                 />
@@ -2779,7 +2863,7 @@ export default function SurgeryRequestPage() {
                 <Label className="text-sm text-slate-600 mb-1 block">科主任意见</Label>
                 <Textarea
                   value={form.deptApprovalOpinion}
-                  onChange={(e) => setForm({ ...form, deptApprovalOpinion: e.target.value })}
+                  onChange={(e) => handleDraftFieldChange('deptApprovalOpinion', e.target.value)}
                   rows={2}
                   placeholder="请输入科主任意见"
                 />
@@ -3502,7 +3586,7 @@ export default function SurgeryRequestPage() {
                 <Label className="text-sm text-slate-600 mb-1 block">术后注意事项</Label>
                 <Textarea
                   value={form.postoperativeNotes}
-                  onChange={(e) => setForm({ ...form, postoperativeNotes: e.target.value })}
+                  onChange={(e) => handleDraftFieldChange('postoperativeNotes', e.target.value)}
                   rows={2}
                   placeholder="请描述术后注意事项"
                 />
@@ -3511,7 +3595,7 @@ export default function SurgeryRequestPage() {
                 <Label className="text-sm text-slate-600 mb-1 block">特殊注意</Label>
                 <Textarea
                   value={form.specialNotes}
-                  onChange={(e) => setForm({ ...form, specialNotes: e.target.value })}
+                  onChange={(e) => handleDraftFieldChange('specialNotes', e.target.value)}
                   rows={2}
                   placeholder="请描述特殊注意事项"
                 />
@@ -3520,7 +3604,7 @@ export default function SurgeryRequestPage() {
                 <Label className="text-sm text-slate-600 mb-1 block">科主任意见</Label>
                 <Textarea
                   value={form.deptApprovalOpinion}
-                  onChange={(e) => setForm({ ...form, deptApprovalOpinion: e.target.value })}
+                  onChange={(e) => handleDraftFieldChange('deptApprovalOpinion', e.target.value)}
                   rows={2}
                   placeholder="请输入科主任意见"
                 />
@@ -3687,9 +3771,15 @@ export default function SurgeryRequestPage() {
               preoperativePrep: selectedRecord.preoperativePrep || '',
               anesthesiaRequirements: selectedRecord.anesthesiaRequirements || '',
               intraoperativeRequirements: selectedRecord.intraoperativeRequirements || '',
-              postoperativeNotes: selectedRecord.postoperativeNotes || '',
-              specialNotes: selectedRecord.specialNotes || '',
-              directorOpinion: selectedRecord.deptApprovalOpinion || '',
+              postoperativeNotes: selectedRecord.postoperativeNotes
+                || getDraftFromLocalStorage(selectedRecord.id)?.postoperativeNotes
+                || '',
+              specialNotes: selectedRecord.specialNotes
+                || getDraftFromLocalStorage(selectedRecord.id)?.specialNotes
+                || '',
+              directorOpinion: selectedRecord.deptApprovalOpinion
+                || getDraftFromLocalStorage(selectedRecord.id)?.deptApprovalOpinion
+                || '',
               anesthesiaOpinion: selectedRecord.anesthesiaOpinion || '',
               urgency: SURGERY_TYPES.find((t) => t.value === selectedRecord.surgeryType)?.label || '择期',
               anesthesiaType: selectedRecord.anesthesiaType || '',

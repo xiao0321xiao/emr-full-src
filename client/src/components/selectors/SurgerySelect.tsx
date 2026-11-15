@@ -74,7 +74,6 @@ export function SurgerySelect({
 }: SurgerySelectProps) {
   // 加载状态（用于显示加载提示）
   const [loading, setLoading] = useState(true);
-  const [, forceUpdate] = useState(0);
 
   // 组件 mount 时预加载 ICD-9-CM-3（主要使用的库）
   useEffect(() => {
@@ -82,7 +81,8 @@ export function SurgerySelect({
     void loadSurgeryIcd9().then(() => {
       if (mounted) {
         setLoading(false);
-        forceUpdate((n) => n + 1);
+        // 立即更新 dataTick 以触发 baseItems 重算，避免 loading 已变 false 但列表仍为空
+        setDataTick((t) => t + 1);
       }
     });
     // ICD-10-PCS 后台静默加载
@@ -382,6 +382,18 @@ export function SurgerySelect({
           renderSelectedLabel={renderSelectedLabel}
           onSearch={handleSearch}
           disableClientFilter={true}
+          onOpenChange={(open) => {
+            if (open) {
+              // 打开下拉时确保数据正在加载（已加载/加载中则复用缓存 promise）
+              const status = getSurgeryIcd9Status();
+              if (!status.loaded) {
+                void loadSurgeryIcd9().then(() => {
+                  setLoading(false);
+                  setDataTick((t) => t + 1);
+                });
+              }
+            }
+          }}
         />
         {(icd9Status.loaded || icd10PcsStatus.loaded) && (
           <div className="text-[11px] text-slate-400 mt-1 px-1">
