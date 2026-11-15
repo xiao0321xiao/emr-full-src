@@ -693,7 +693,8 @@ const CombinedReportPage: React.FC = () => {
                 <span style={{ color: '#4a5568', flexShrink: 0 }}>主 试 人：</span>
                 <div style={{ flex: 1, display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '32px' }}>
                   {signatureUrl ? (
-                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '2px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '7px' }}>
+                      <span style={{ fontSize: '13px', color: '#2b6cb0', fontWeight: 500, whiteSpace: 'nowrap' }}>{doctorName}</span>
                       <UIImage
                         src={signatureUrl}
                         alt="主试人签名"
@@ -707,7 +708,6 @@ const CombinedReportPage: React.FC = () => {
                           (e.target as HTMLImageElement).style.display = 'none';
                         }}
                       />
-                      <span style={{ fontSize: '11px', color: '#4a5568' }}>{doctorName}</span>
                     </div>
                   ) : (
                     <span style={{ fontFamily: 'KaiTi, STKaiti, serif', fontSize: '18px', color: '#2d3748' }}>
