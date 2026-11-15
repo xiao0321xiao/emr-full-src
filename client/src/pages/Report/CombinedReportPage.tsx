@@ -544,7 +544,38 @@ const CombinedReportPage: React.FC = () => {
             </div>
           </div>
 
+          {/* 表头下方分隔线 */}
+          <div
+            style={{
+              width: '100%',
+              height: '2px',
+              background: '#1a202c',
+              marginBottom: '12px',
+            }}
+          />
+
           {/* 【个人信息】区块 */}
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              fontSize: '14px',
+              color: '#1a202c',
+              lineHeight: 1.6,
+              marginBottom: '16px',
+              flexWrap: 'wrap',
+              gap: '8px 16px',
+            }}
+          >
+            <span>姓名：{patientName || '-'}</span>
+            <span>性别：{gender || '-'}</span>
+            <span>年龄：{age ? `${age}岁` : '-'}</span>
+            <span>登记号：{outpatientNoDisplay || '-'}</span>
+            <span>测评日期：{testDate || '-'}</span>
+            <span>测评项目：{testItemCount}项</span>
+          </div>
+
           {/* 【测评结果】区块 */}
           <div style={{ marginBottom: '24px' }}>
             <div
