@@ -2,6 +2,8 @@ import { useState, useEffect, useMemo } from 'react';
 import { Syringe } from 'lucide-react';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
 import { useDoctors } from '@client/src/hooks/useDoctors';
+import { useDepartmentSearch } from '@client/src/hooks/useHospitalData';
+import { Skeleton } from '@client/src/components/ui/skeleton';
 import { DEFAULT_DOCTORS } from '@client/src/data/doctors';
 import type { Doctor } from '@client/src/data/doctors';
 
@@ -55,7 +57,30 @@ export function AnesthesiologistSelect(props: AnesthesiologistSelectProps) {
   const multiple = props.multiple ?? false;
   const value = multiple ? props.value : props.value;
   const { doctors, loading } = useDoctors();
+  const { departments: allDepartments, loading: deptLoading } = useDepartmentSearch();
   const [customAnes, setCustomAnes] = useState<AnesthesiologistItem[]>([]);
+  const [deptFilter, setDeptFilter] = useState<string>('全部科室');
+  const [searchKeyword, setSearchKeyword] = useState('');
+  const hasSearch = searchKeyword.trim().length > 0;
+
+  // 麻醉相关科室列表
+  const departmentList = useMemo(() => {
+    return allDepartments
+      .map((d) => d.name)
+      .filter((name) => name.includes('麻醉'))
+      .sort((a, b) => a.localeCompare(b, 'zh-CN'));
+  }, [allDepartments]);
+
+  // 搜索词匹配麻醉科室名时，自动切回「全部科室」
+  useEffect(() => {
+    const kw = searchKeyword.trim().toLowerCase();
+    if (!kw) return;
+    if (deptFilter === '全部科室') return;
+    const matched = departmentList.some((d) => d.toLowerCase().includes(kw));
+    if (matched) {
+      setDeptFilter('全部科室');
+    }
+  }, [searchKeyword, departmentList, deptFilter]);
 
   const allAnes = useMemo(() => {
     // 过滤：科室含"麻醉"或全科室医生
@@ -68,7 +93,7 @@ export function AnesthesiologistSelect(props: AnesthesiologistSelectProps) {
   }, [doctors, customAnes]);
 
   // 兜底：如果医生列表为空（API 失败/无权限），使用 DEFAULT_DOCTORS 中的麻醉科医生
-  const displayItems = useMemo(() => {
+  const baseItems = useMemo(() => {
     if (allAnes.length > 0) return allAnes;
     const fallback = DEFAULT_DOCTORS.filter((d) => {
       if (d.isAllDepartments) return true;
@@ -77,6 +102,47 @@ export function AnesthesiologistSelect(props: AnesthesiologistSelectProps) {
     });
     return fallback.map(doctorToAnesthesiologist);
   }, [allAnes]);
+
+  // 按科室筛选（搜索状态下跨科室）
+  const displayItems = useMemo(() => {
+    if (hasSearch || !deptFilter || deptFilter === '全部科室') return baseItems;
+    return baseItems.filter((a) => a.department === deptFilter || a.department === '全科室');
+  }, [baseItems, deptFilter, hasSearch]);
+
+  // 科室筛选 chips（headerExtra）
+  const deptFilterHeader = (
+    <div className="px-2 flex items-center gap-2">
+      <span className="text-xs text-slate-500 flex-shrink-0">科室：</span>
+      <div className="flex-1 flex gap-1 overflow-x-auto no-scrollbar pb-0.5 -mx-1 px-1 min-h-[24px]">
+        {deptLoading ? (
+          <>
+            <Skeleton className="flex-shrink-0 h-5 w-14 rounded-md" />
+            <Skeleton className="flex-shrink-0 h-5 w-16 rounded-md" />
+            <Skeleton className="flex-shrink-0 h-5 w-20 rounded-md" />
+          </>
+        ) : (
+          ['全部科室', ...departmentList].map((dept) => {
+            const active = deptFilter === dept;
+            return (
+              <button
+                key={dept}
+                type="button"
+                onClick={() => setDeptFilter(dept)}
+                className={
+                  'flex-shrink-0 px-2 py-1 text-xs font-medium rounded-md transition-colors ' +
+                  (active
+                    ? 'bg-orange-600 text-white'
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200')
+                }
+              >
+                {dept}
+              </button>
+            );
+          })
+        )}
+      </div>
+    </div>
+  );
 
   const valueArr = useMemo(
     () => (multiple ? (value as string[]) : value ? [value as string] : []),
@@ -122,8 +188,10 @@ export function AnesthesiologistSelect(props: AnesthesiologistSelectProps) {
       width={width}
       disabled={disabled || loading}
       multiple={multiple}
-      emptyText="无匹配麻醉医师"
+      emptyText={deptFilter && deptFilter !== '全部科室' ? '该科室暂无麻醉医师' : '无匹配麻醉医师'}
       createText={(kw) => `新建麻醉医师：${kw}`}
+      headerExtra={deptFilterHeader}
+      onSearch={setSearchKeyword}
       renderItem={(item) => (
         <div className="flex items-center gap-2">
           <div className="w-8 h-8 rounded-full bg-orange-100 flex items-center justify-center flex-shrink-0">
