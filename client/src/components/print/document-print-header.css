@@ -1,7 +1,6 @@
 .doc-print-header {
   width: 642.844px;
   margin: 0 auto 16px;
-  padding-bottom: 12px;
   page-break-after: avoid;
   break-after: avoid;
   position: relative;
@@ -9,20 +8,13 @@
   transition: none !important;
 }
 
-.doc-print-header.with-divider::after {
-  content: '';
-  position: absolute;
-  left: 50%;
-  bottom: 0;
-  transform: translateX(-50%);
-  width: 642.844px;
+.doc-print-header .doc-header-divider {
+  display: block;
   height: 2px;
   background: #1f2937;
-  display: block;
-}
-
-.doc-print-header.no-divider::after {
-  display: none;
+  margin: 12px auto 0;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
 }
 
 .doc-print-header .doc-header-row-wrap {
@@ -42,7 +34,7 @@
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  gap: 12px;
+  gap: 16px;
   margin-bottom: 4px;
   transition: none !important;
 }
@@ -125,7 +117,7 @@
 
 .doc-print-header .doc-record-title-en {
   display: block;
-  font-size: 10pt;
+  font-size: 8pt;
   color: #000;
   margin-top: 4px;
   font-family: Georgia, serif;

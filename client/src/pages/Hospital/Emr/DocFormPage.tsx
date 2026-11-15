@@ -986,6 +986,62 @@ export default function DocFormPage() {
       title: template?.name || '病历文书',
       orientation: 'portrait',
       pageMargin: '20mm',
+      extraCss: `
+        /* 打印容器清零：顶部不留多余空白，由 @page margin 控制 */
+        [data-print-content] {
+          padding: 0 !important;
+          margin: 0 !important;
+          min-height: auto !important;
+          box-shadow: none !important;
+          background: #fff !important;
+        }
+        /* 移除强制换页，内容自然分页 */
+        [data-print-content] [style*="pageBreakInside: avoid"],
+        [data-print-content] [style*="break-inside: avoid"] {
+          page-break-inside: auto !important;
+          break-inside: auto !important;
+        }
+        [data-print-content] .mb-5,
+        [data-print-content] .sign-block,
+        [data-print-content] .sign-grid {
+          page-break-inside: auto !important;
+          break-inside: auto !important;
+        }
+        /* 段落、section 允许跨页；表格行、标题保持不分页 */
+        [data-print-content] tr,
+        [data-print-content] .doc-print-header,
+        [data-print-content] .section-title + * {
+          page-break-inside: avoid !important;
+          break-inside: avoid !important;
+        }
+        [data-print-content] .section-title {
+          page-break-after: avoid !important;
+          break-after: avoid !important;
+        }
+        /* 小标题去蓝化：黑字加粗无背景无边框 */
+        [data-print-content] .doc-section-title,
+        [data-print-content] .section-title {
+          color: #000 !important;
+          background: transparent !important;
+          border: none !important;
+          border-left: none !important;
+          border-bottom: none !important;
+          padding-left: 0 !important;
+          font-weight: 700 !important;
+        }
+        [data-print-content] .bg-blue-50,
+        [data-print-content] [class*="bg-blue"] {
+          background: transparent !important;
+        }
+        [data-print-content] .text-blue-600,
+        [data-print-content] .text-blue-700,
+        [data-print-content] [class*="text-blue"] {
+          color: #000 !important;
+        }
+        [data-print-content] [class*="border-blue"] {
+          border-color: #000 !important;
+        }
+      `,
     });
   };
 
@@ -1273,6 +1329,29 @@ export default function DocFormPage() {
           /* patient info bar 打印时保持样式 */
           [data-print-content] .patient-info-bar * {
             visibility: visible;
+          }
+          /* 小标题去蓝化：黑字加粗无背景无边框 */
+          [data-print-content] .doc-section-title,
+          [data-print-content] .section-title {
+            color: #000 !important;
+            background: transparent !important;
+            border: none !important;
+            border-left: none !important;
+            border-bottom: none !important;
+            padding-left: 0 !important;
+            font-weight: 700 !important;
+          }
+          [data-print-content] .bg-blue-50,
+          [data-print-content] [class*="bg-blue"] {
+            background: transparent !important;
+          }
+          [data-print-content] .text-blue-600,
+          [data-print-content] .text-blue-700,
+          [data-print-content] [class*="text-blue"] {
+            color: #000 !important;
+          }
+          [data-print-content] [class*="border-blue"] {
+            border-color: #000 !important;
           }
         }
       `}</style>
@@ -2955,7 +3034,7 @@ function buildViewDocumentHtml(
       align-items: flex-end;
       margin: 6px 0;
       page-break-inside: auto;
-      break-inside: avoid;
+      break-inside: auto;
     }
     .form-row.full { margin: 8px 0; }
     .form-label {
@@ -3021,7 +3100,7 @@ function buildViewDocumentHtml(
       gap: 16px 32px;
       margin-top: 36px;
       page-break-inside: auto;
-      break-inside: avoid;
+      break-inside: auto;
     }
     .sign-item {
       display: flex;
@@ -3057,8 +3136,8 @@ function buildViewDocumentHtml(
       margin-top: 36px;
       display: flex;
       justify-content: flex-end;
-      page-break-inside: avoid;
-      break-inside: avoid;
+      page-break-inside: auto;
+      break-inside: auto;
     }
     .sign-block-inner {
       display: inline-flex;
@@ -3247,7 +3326,7 @@ function buildViewDocumentHtml(
       ${viewStyles}
       * { background: #fff !important; color: #000 !important; }
     </style>
-    <div style="position:relative;padding:56px 60px 40px;box-sizing:border-box;min-height:100%;background:#fff !important;font-family:SimSun,'Songti SC',serif;color:#000 !important;">
+    <div style="position:relative;padding:0;box-sizing:border-box;min-height:100%;background:#fff !important;font-family:SimSun,'Songti SC',serif;color:#000 !important;">
       ${stamped && stampUrl ? `<img src="${stampUrl}" alt="医院公章" style="position:absolute;right:40px;top:60px;width:110px;height:110px;z-index:10;opacity:0.85;pointer-events:none;object-fit:contain;transform:rotate(-15deg);" />` : ''}
       ${cornerBadge}
       ${headerHtml}
@@ -3436,7 +3515,7 @@ function buildSurgerySafetyPrint(
         <span style="flex-shrink:0;margin-left:8px;text-align:right;max-width:45%;word-break:break-all;color:#000;">${val || '-'}</span>
       </div>`;
     }).join('');
-    return `<div style="background:#fafafa;display:flex;flex-direction:column;page-break-inside:avoid;">
+    return `<div style="background:#fafafa;display:flex;flex-direction:column;page-break-inside:auto;break-inside:auto;">
       <div style="color:#000;text-align:center;padding:6px 8px;font-weight:bold;font-size:13px;border-bottom:2px solid #000;">${phase.name}</div>
       <div style="padding:6px 8px;">${rows}</div>
     </div>`;
@@ -3466,7 +3545,7 @@ function buildSurgerySafetyPrint(
 
   return `${basicHtml}
     <div class="section-title">三次安全核查</div>
-    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:6px;page-break-inside:avoid;">
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:6px;page-break-inside:auto;break-inside:auto;">
       ${renderPhaseCol(phase1, '#2563eb')}
       ${renderPhaseCol(phase2, '#d97706')}
       ${renderPhaseCol(phase3, '#059669')}
