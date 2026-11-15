@@ -559,6 +559,22 @@ export function buildPrintHtml(
        </div>`
     : '';
 
+  // HTML 转义（纯文本用）
+  const escapeHtml = (str: string): string => {
+    return str
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  };
+
+  // 判断是否为 HTML 内容（用于富文本向后兼容纯文本）
+  const isHtmlContent = (text: string): boolean => {
+    if (!text) return false;
+    return /^\s*</.test(text);
+  };
+
   // 处方 HTML
   const prescriptionHtml =
     record.prescriptions && record.prescriptions.length > 0
@@ -593,22 +609,6 @@ export function buildPrintHtml(
            </div>
          </div>`
       : '';
-
-  // HTML 转义（纯文本用）
-  const escapeHtml = (str: string): string => {
-    return str
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
-  };
-
-  // 判断是否为 HTML 内容（用于富文本向后兼容纯文本）
-  const isHtmlContent = (text: string): boolean => {
-    if (!text) return false;
-    return /^\s*</.test(text);
-  };
 
   // 段落文本：HTML 内容直接渲染，纯文本保留 whitespace-pre-wrap
   const textSection = (
