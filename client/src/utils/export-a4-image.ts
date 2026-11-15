@@ -269,11 +269,15 @@ export function walkAndInlineStyles(root: HTMLElement): void {
     if (!(el instanceof HTMLElement)) return;
     const computed = window.getComputedStyle(el);
     let inline = '';
+    const isImg = el.tagName === 'IMG';
     const props = [
       'font-size', 'font-weight', 'font-family', 'line-height',
       'color', 'background-color', 'text-align',
-      'margin', 'padding', 'border', 'width', 'height',
+      'margin', 'padding', 'border',
     ];
+    if (!isImg) {
+      props.push('width', 'height');
+    }
     for (const p of props) {
       const v = computed.getPropertyValue(p);
       if (v) inline += `${p}:${v};`;
@@ -1009,8 +1013,6 @@ export async function exportHtmlAsA4Images(
       } catch (_e) { /* noop */ }
     }
 
-    walkAndInlineStyles(container);
-
     if (onNodeReady) {
       const maybePromise = onNodeReady(container);
       if (maybePromise && typeof maybePromise.then === 'function') {
@@ -1021,6 +1023,8 @@ export async function exportHtmlAsA4Images(
     try {
       await preloadImagesToDataUrl(container);
     } catch (_e) { /* noop */ }
+
+    walkAndInlineStyles(container);
 
     resetScroll();
     await waitForLayoutStable();

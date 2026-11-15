@@ -391,11 +391,14 @@ const ClinicListPage = () => {
           const spec = String(pAny.specification ?? pAny.spec ?? p.specLabel ?? '').trim();
           const qtyUnit = p.quantityUnit || (p.quantity ? '盒' : '');
           const display = formatPrescriptionDisplay(p as unknown as PrescriptionItem);
-          const usageLine = display.usageLine || '';
+          const usageLine = display.usageLineTwoSpaces || '';
+          const firstLine =
+            `${drugName}` +
+            `${manufacturer ? `[${manufacturer}]` : ''}` +
+            `${spec ? `[${spec}]` : ''}` +
+            `${p.quantity ? ` X ${p.quantity}${qtyUnit}` : ''}`;
           const lines: string[] = [];
-          lines.push(`${i + 1}. ${drugName}${p.quantity ? ` × ${p.quantity}${qtyUnit}` : ''}`);
-          if (spec) lines.push(`&nbsp;&nbsp;&nbsp;&nbsp;规格：${spec}`);
-          if (manufacturer) lines.push(`&nbsp;&nbsp;&nbsp;&nbsp;厂家：${manufacturer}`);
+          lines.push(`${i + 1}. ${firstLine}`);
           if (usageLine) lines.push(`&nbsp;&nbsp;&nbsp;&nbsp;用法：${usageLine}`);
           return lines.join('<br/>');
         }).join('<br/>')

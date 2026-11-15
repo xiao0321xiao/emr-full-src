@@ -729,34 +729,33 @@ const ClinicConsultPage = () => {
 
     // 处方
     const prescriptionHtml = record.prescriptions && record.prescriptions.length > 0
-      ? `<table style="width:100%;border-collapse:collapse;font-size:13px;margin-top:6px;">
-          <thead>
-            <tr style="background:#f1f5f9;">
-              <th style="border:1px solid #cbd5e1;padding:6px 8px;text-align:left;width:8%;">序号</th>
-              <th style="border:1px solid #cbd5e1;padding:6px 8px;text-align:left;width:30%;">药品名称</th>
-              <th style="border:1px solid #cbd5e1;padding:6px 8px;text-align:left;width:15%;">规格</th>
-              <th style="border:1px solid #cbd5e1;padding:6px 8px;text-align:left;width:12%;">数量</th>
-              <th style="border:1px solid #cbd5e1;padding:6px 8px;text-align:left;width:35%;">用法用量</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${record.prescriptions.map((p: PrescriptionItem, i: number) => {
+      ? `<div style="margin-top:6px;font-size:13px;line-height:1.6;">
+          <div style="font-family:Georgia,serif;font-weight:bold;font-size:15px;margin-bottom:4px;">Rⅹ</div>
+          ${record.prescriptions.map((p: PrescriptionItem, i: number) => {
               const psychMed = medications[p.drugKey];
               const genMed = GENERAL_MEDS_BY_KEY[p.drugKey];
               const drugName = getDrugDisplayNameMap(p.customName || psychMed?.genericName || genMed?.name || p.drugKey);
               const spec = p.specLabel || '';
-              const qty = p.quantity ? `${p.quantity} ${p.dosageUnit || ''}` : '';
-              const usage = formatPrescriptionDisplay(p).usageLine;
-              return `<tr>
-                <td style="border:1px solid #cbd5e1;padding:6px 8px;">${i + 1}</td>
-                <td style="border:1px solid #cbd5e1;padding:6px 8px;">${escapeHtml(drugName)}</td>
-                <td style="border:1px solid #cbd5e1;padding:6px 8px;">${escapeHtml(spec)}</td>
-                <td style="border:1px solid #cbd5e1;padding:6px 8px;">${escapeHtml(qty)}</td>
-                <td style="border:1px solid #cbd5e1;padding:6px 8px;">${escapeHtml(usage)}</td>
-              </tr>`;
+              const manufacturer = p.manufacturer || '';
+              const qty = p.quantity || '';
+              const qtyUnit = p.quantityUnit || (qty ? '盒' : '');
+              const display = formatPrescriptionDisplay(p);
+              const usageLine = display.usageLineTwoSpaces;
+              const firstLine =
+                `${drugName}` +
+                `${manufacturer ? `[${manufacturer}]` : ''}` +
+                `${spec ? `[${spec}]` : ''}` +
+                `${qty ? ` X ${qty}${qtyUnit}` : ''}`;
+              return `
+                <div style="margin-bottom:4px;page-break-inside:avoid;">
+                  <div style="display:flex;align-items:flex-start;">
+                    <span style="flex:0 0 auto;width:2.2em;white-space:nowrap;">${i + 1}.</span>
+                    <span style="flex:1 1 auto;min-width:0;word-break:break-all;">${escapeHtml(firstLine)}</span>
+                  </div>
+                  ${usageLine ? `<div style="padding-left:2.2em;">用法：${escapeHtml(usageLine)}</div>` : ''}
+                </div>`;
             }).join('')}
-          </tbody>
-        </table>`
+        </div>`
       : '<div style="color:#94a3b8;">暂无处方</div>';
 
     // 辅助检查（心理测评量表等）

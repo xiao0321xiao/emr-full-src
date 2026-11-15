@@ -563,7 +563,7 @@ export function buildPrintHtml(
   const prescriptionHtml =
     record.prescriptions && record.prescriptions.length > 0
       ? `<div class="section">
-           <div class="rx-label">Rx:</div>
+           <div class="rx-label">Rⅹ</div>
            <div class="section-body prescription-list">
              ${record.prescriptions
                .map((p: ClinicPrescriptionItem, index: number) => {
@@ -573,21 +573,20 @@ export function buildPrintHtml(
                  const spec = String(pAny.specification ?? pAny.spec ?? p.specLabel ?? '').trim();
                  const qtyUnit = p.quantityUnit || (p.quantity ? '盒' : '');
                  const display = formatPrescriptionDisplay(p as unknown as PrescriptionItem);
-                 const usageLine = display.usageLine || '';
+                 const usageLine = display.usageLineTwoSpaces || '';
+                 const firstLine =
+                   `${drugName}` +
+                   `${manufacturer ? `[${manufacturer}]` : ''}` +
+                   `${spec ? `[${spec}]` : ''}` +
+                   `${p.quantity ? ` X ${p.quantity}${qtyUnit}` : ''}`;
                  return `
                    <div class="rx-item">
-                      <div>${index + 1}. ${drugName}${
-                    p.quantity ? ` × ${p.quantity}${qtyUnit}` : ''
-                  }</div>
-                     ${spec ? `<div class="rx-spec">规格：${spec}</div>` : ''}
-                     ${manufacturer ? `<div class="rx-manufacturer">厂家：${manufacturer}</div>` : ''}
-                     ${p.remark ? `<div class="rx-remark">（${p.remark}）</div>` : ''}
-                     ${
-                       usageLine
-                         ? `<div class="rx-usage">用法：${usageLine}</div>`
-                         : ''
-                     }
-                    </div>
+                      <div class="rx-line1">
+                        <span class="rx-index">${index + 1}.</span>
+                        <span class="rx-line1-content">${escapeHtml(firstLine)}</span>
+                      </div>
+                      ${usageLine ? `<div class="rx-line2">用法：${escapeHtml(usageLine)}</div>` : ''}
+                   </div>
                  `;
                })
                .join('')}
@@ -961,18 +960,30 @@ export function buildPrintHtml(
       font-family: Georgia, serif;
     }
     .prescription-list {
-      padding-left: 1.5em;
+      padding-left: 0;
+      font-size: 10.5pt;
+      line-height: 1.6;
     }
     .rx-item {
       margin-bottom: 2px;
+      page-break-inside: avoid;
     }
-    .rx-usage {
-      padding-left: 2em;
+    .rx-line1 {
+      display: flex;
+      align-items: flex-start;
     }
-    .rx-remark {
-      padding-left: 2em;
-      color: #000;
-      font-size: 10.5pt;
+    .rx-index {
+      flex: 0 0 auto;
+      width: 2.2em;
+      white-space: nowrap;
+    }
+    .rx-line1-content {
+      flex: 1 1 auto;
+      min-width: 0;
+      word-break: break-all;
+    }
+    .rx-line2 {
+      padding-left: 2.2em;
     }
     .neuro-list {
       padding-left: 1.5em;
@@ -1379,11 +1390,11 @@ export async function exportClinicRecordImage(
       try { await document.fonts.ready; } catch (_e) { /* noop */ }
     }
 
-    walkAndInlineStyles(contentWrap);
-
     try {
       await preloadImagesToDataUrl(contentWrap);
     } catch (_e) { /* noop */ }
+
+    walkAndInlineStyles(contentWrap);
 
     resetScroll();
     await waitForLayoutStable();
