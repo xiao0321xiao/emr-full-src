@@ -186,9 +186,9 @@ const CombinedReportPage: React.FC = () => {
   const doctorName = applyDoctor || profile.name || '乐可';
   const testSite = '线上测试';
   const testDate = firstRecord?.createdAt ? formatDate(firstRecord.createdAt) : '-';
-  const testTime = firstRecord?.createdAt
-    ? new Date(firstRecord.createdAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false })
-    : '-';
+  const testTimeWithCount = firstRecord?.createdAt
+    ? `${testTime}（${testItemCount}项）`
+    : `${testTime}`;
   const reportDateText = (() => {
     if (!firstRecord?.createdAt) return '-';
     const d = new Date(firstRecord.createdAt);
@@ -618,106 +618,106 @@ const CombinedReportPage: React.FC = () => {
                 <span
                   style={{
                     display: 'inline-block',
-                    width: '6em',
+                    width: '4.6em',
                     textAlign: 'justify',
                     textAlignLast: 'justify',
                   }}
                 >
                   姓　名：
                 </span>
-                <span style={{ whiteSpace: 'nowrap' }}>{patientName || '-'}</span>
+                <span style={{ marginLeft: '0.5em', whiteSpace: 'nowrap' }}>{patientName || '-'}</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap' }}>
                 <span
                   style={{
                     display: 'inline-block',
-                    width: '6em',
+                    width: '4.6em',
                     textAlign: 'justify',
                     textAlignLast: 'justify',
                   }}
                 >
                   性　别：
                 </span>
-                <span style={{ whiteSpace: 'nowrap' }}>{gender || '-'}</span>
+                <span style={{ marginLeft: '0.5em', whiteSpace: 'nowrap' }}>{gender || '-'}</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap' }}>
                 <span
                   style={{
                     display: 'inline-block',
-                    width: '6em',
+                    width: '4.6em',
                     textAlign: 'justify',
                     textAlignLast: 'justify',
                   }}
                 >
                   年　龄：
                 </span>
-                <span style={{ whiteSpace: 'nowrap' }}>{age || '-'}</span>
+                <span style={{ marginLeft: '0.5em', whiteSpace: 'nowrap' }}>{age || '-'}</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap' }}>
                 <span
                   style={{
                     display: 'inline-block',
-                    width: '6em',
+                    width: '4.6em',
                     textAlign: 'justify',
                     textAlignLast: 'justify',
                   }}
                 >
                   门诊号：
                 </span>
-                <span style={{ whiteSpace: 'nowrap' }}>{outpatientNoDisplay || '-'}</span>
+                <span style={{ marginLeft: '0.5em', whiteSpace: 'nowrap' }}>{outpatientNoDisplay || '-'}</span>
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap' }}>
                 <span
                   style={{
                     display: 'inline-block',
-                    width: '6em',
+                    width: '4.6em',
                     textAlign: 'justify',
                     textAlignLast: 'justify',
                   }}
                 >
                   测评日期：
                 </span>
-                <span style={{ whiteSpace: 'nowrap' }}>{testDate || '-'}</span>
+                <span style={{ marginLeft: '0.5em', whiteSpace: 'nowrap' }}>{testDate || '-'}</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap' }}>
                 <span
                   style={{
                     display: 'inline-block',
-                    width: '6em',
+                    width: '4.6em',
                     textAlign: 'justify',
                     textAlignLast: 'justify',
                   }}
                 >
                   申请医师：
                 </span>
-                <span style={{ whiteSpace: 'nowrap' }}>{doctorName || '-'}</span>
+                <span style={{ marginLeft: '0.5em', whiteSpace: 'nowrap' }}>{doctorName || '-'}</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap' }}>
                 <span
                   style={{
                     display: 'inline-block',
-                    width: '6em',
+                    width: '4.6em',
                     textAlign: 'justify',
                     textAlignLast: 'justify',
                   }}
                 >
                   测试地点：
                 </span>
-                <span style={{ whiteSpace: 'nowrap' }}>{testSite}</span>
+                <span style={{ marginLeft: '0.5em', whiteSpace: 'nowrap' }}>{testSite}</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap' }}>
                 <span
                   style={{
                     display: 'inline-block',
-                    width: '6em',
+                    width: '4.6em',
                     textAlign: 'justify',
                     textAlignLast: 'justify',
                   }}
                 >
                   测评时段：
                 </span>
-                <span style={{ whiteSpace: 'nowrap' }}>{testTime}</span>
+                <span style={{ marginLeft: '0.5em', whiteSpace: 'nowrap' }}>{testTime}</span>
               </div>
             </div>
           </div>
