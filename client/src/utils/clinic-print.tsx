@@ -265,7 +265,7 @@ export function buildPrintHtml(
     <div class="section">
       <div class="section-label">初步印象：</div>
       <div class="section-body number-list">
-        ${prelimListHtml || '<span class="empty-text">—</span>'}
+        ${prelimListHtml}
       </div>
     </div>`;
 
