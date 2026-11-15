@@ -77,6 +77,29 @@ function getScaleShortName(scaleKey: string): string {
   return m ? m[1] : '';
 }
 
+const SCALE_JUDGE_STANDARDS: Record<string, string> = {
+  sds: '0–52 无抑郁症状；53–62 轻度抑郁；63–72 中度抑郁；≥73 重度抑郁',
+  sas: '0–49 无焦虑症状；50–59 轻度焦虑；60–69 中度焦虑；≥70 重度焦虑',
+  scl90: '总分＜160 筛查阴性；160–225 轻度症状；226–299 中度症状；≥300 重度症状；阳性项目数≥43 提示阳性',
+  brms: '0–5 无明显躁狂症状；6–10 轻度躁狂症状；11–17 中度躁狂症状；≥18 重度躁狂症状',
+  phq9: '0–4 无抑郁；5–9 轻度；10–14 中度；15–19 中重度；20–27 重度',
+  gad7: '0–4 无焦虑；5–9 轻度；10–14 中度；15–21 重度',
+  epds: '0–12 正常；13–19 可能存在抑郁情绪，建议咨询；≥20 严重抑郁风险，建议就医',
+  hcl32: '0–13 无明显双相特质；≥14 提示可能存在轻躁狂/双相谱系特质',
+  des: '0–15 正常范围；16–30 轻度解离体验；31–50 中度解离症状；＞50 明显解离症状，需进一步评估',
+  pcl5: '0–33 轻度创伤后应激反应；34–48 中度；≥49 重度，建议专业评估',
+  hamd: '0–7 正常；8–17 轻度抑郁；18–24 中度抑郁；≥25 重度抑郁',
+  hama: '0–6 无焦虑；7–14 可能有焦虑；15–21 肯定有焦虑；22–29 明显焦虑；≥30 严重焦虑',
+};
+
+function getScaleJudgeStandard(scaleKey: string): string {
+  if (SCALE_JUDGE_STANDARDS[scaleKey]) return SCALE_JUDGE_STANDARDS[scaleKey];
+  const cfg = scales[scaleKey];
+  if (!cfg?.scoreRule?.levels || cfg.scoreRule.levels.length === 0) return '';
+  const levels = cfg.scoreRule.levels;
+  return levels.map((l) => `${l.min}–${l.max} ${l.level}`).join('；');
+}
+
 function getLevelInterpretation(scaleKey: string, totalScore: number): string | null {
   const cfg = scales[scaleKey];
   if (!cfg?.scoreRule?.levels || cfg.scoreRule.levels.length === 0) return null;
@@ -547,33 +570,37 @@ const CombinedReportPage: React.FC = () => {
           {/* 表头下方分隔线 */}
           <div
             style={{
-              width: '100%',
+              width: '642.844px',
               height: '2px',
               background: '#1a202c',
-              marginBottom: '12px',
+              margin: '0 auto 12px',
             }}
           />
 
           {/* 【个人信息】区块 */}
           <div
             style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
+              width: '642.844px',
+              margin: '0 auto 16px',
               fontSize: '14px',
               color: '#1a202c',
-              lineHeight: 1.6,
-              marginBottom: '16px',
-              flexWrap: 'wrap',
-              gap: '8px 16px',
+              lineHeight: 1.8,
             }}
           >
-            <span>姓名：{patientName || '-'}</span>
-            <span>性别：{gender || '-'}</span>
-            <span>年龄：{age ? `${age}岁` : '-'}</span>
-            <span>登记号：{outpatientNoDisplay || '-'}</span>
-            <span>测评日期：{testDate || '-'}</span>
-            <span>测评项目：{testItemCount}项</span>
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(3, 1fr)',
+                gap: '4px 16px',
+              }}
+            >
+              <span>姓名：{patientName || '-'}</span>
+              <span>性别：{gender || '-'}</span>
+              <span>年龄：{age || '-'}</span>
+              <span>病历号：{outpatientNoDisplay || '-'}</span>
+              <span>就诊科室：{testSite || '-'}</span>
+              <span>测评日期：{testDate || '-'}</span>
+            </div>
           </div>
 
           {/* 【测评结果】区块 */}
@@ -593,9 +620,8 @@ const CombinedReportPage: React.FC = () => {
             <div style={{ border: '1px solid #cbd5e0', borderTop: 'none', padding: '16px 12px' }}>
               {displayRecords.map((record, idx) => {
                 const cfg = scales[record.scaleKey];
-                const shortName = getScaleShortName(record.scaleKey);
                 const scoreRange = getScoreRange(record.scaleKey);
-                const remark = getScaleRemark(record.scaleKey);
+                const judgeStandard = getScaleJudgeStandard(record.scaleKey);
                 const duration = cfg ? calcDuration(record.createdAt, cfg.total) : '-';
                 const clinicalConclusion = record.resultDiagnosis || record.resultLevel || '-';
 
@@ -619,7 +645,6 @@ const CombinedReportPage: React.FC = () => {
                       }}
                     >
                       {idx + 1} {record.scaleName}
-                      {shortName && `（${shortName}）`}
                     </div>
 
                     {/* 三行表格 */}
@@ -656,7 +681,7 @@ const CombinedReportPage: React.FC = () => {
                               background: '#f7fafc',
                             }}
                           >
-                            判断标准：{remark || '—'}
+                            判断标准：{judgeStandard || '—'}
                           </td>
                         </tr>
                       </tbody>
