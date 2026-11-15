@@ -295,7 +295,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
         <DocumentPrintHeader
           title="手术申请单"
           titleEn="SURGERY REQUEST FORM"
-          nameRowScale={0.8}
+          nameRowScale={1}
           emblemMode="measure"
         />
         <div

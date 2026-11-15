@@ -980,7 +980,7 @@ export default function DocFormPage() {
     printElement(printRef.current, {
       title: template?.name || '病历文书',
       orientation: 'portrait',
-      pageMargin: '0',
+      pageMargin: '20mm',
     });
   };
 
@@ -1134,7 +1134,7 @@ export default function DocFormPage() {
       <style>{`
         @page {
           size: A4 portrait;
-          margin: 0;
+          margin: 20mm;
         }
         @media print {
           html, body {
@@ -1157,10 +1157,10 @@ export default function DocFormPage() {
             left: 0;
             top: 0;
             margin: 0 !important;
-            padding: 20mm !important;
+            padding: 0 !important;
             box-sizing: border-box !important;
-            width: 210mm !important;
-            min-height: 297mm !important;
+            width: 100% !important;
+            min-height: auto !important;
             box-shadow: none !important;
             background: #fff !important;
           }
