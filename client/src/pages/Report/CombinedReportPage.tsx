@@ -279,6 +279,8 @@ const CombinedReportPage: React.FC = () => {
       }
       * {
         box-sizing: border-box;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
       }
       html, body {
         margin: 0;
@@ -581,13 +583,14 @@ const CombinedReportPage: React.FC = () => {
             </div>
           </div>
 
-          {/* 表头下方分隔线 */}
+          {/* 表头下方分隔线（用border-bottom确保打印可见） */}
           <div
             style={{
               width: '100%',
-              height: '2px',
-              background: '#1a202c',
+              borderBottom: '2px solid #1f2937',
               margin: '0 0 12px',
+              printColorAdjust: 'exact',
+              WebkitPrintColorAdjust: 'exact' as const,
             }}
           />
 
@@ -747,8 +750,6 @@ const CombinedReportPage: React.FC = () => {
                     key={record.id}
                     style={{
                       marginBottom: idx === displayRecords.length - 1 ? 0 : '24px',
-                      breakInside: 'avoid',
-                      pageBreakInside: 'avoid',
                     }}
                   >
                     {/* 节标题：1 （北）xx量表（XXX） */}
