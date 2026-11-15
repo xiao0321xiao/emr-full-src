@@ -5,6 +5,8 @@
   page-break-after: avoid;
   break-after: avoid;
   position: relative;
+  box-sizing: border-box;
+  transition: none !important;
 }
 
 .doc-print-header.with-divider::after {
@@ -28,6 +30,12 @@
   display: flex;
   justify-content: center;
   overflow: visible;
+  visibility: hidden;
+  transition: none !important;
+}
+
+.doc-print-header.is-ready .doc-header-row-wrap {
+  visibility: visible;
 }
 
 .doc-print-header .doc-header-row {
@@ -36,6 +44,13 @@
   justify-content: flex-start;
   gap: 12px;
   margin-bottom: 4px;
+  transition: none !important;
+}
+
+.doc-print-header .doc-emblem-wrap {
+  flex-shrink: 0;
+  display: block;
+  transition: none !important;
 }
 
 .doc-print-header .doc-hospital-emblem {
@@ -46,51 +61,47 @@
   flex-shrink: 0;
   display: block;
   background: transparent;
+  transition: none !important;
 }
 
 .doc-print-header .doc-hospital-names {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  flex: 1 1 auto;
-  min-width: 0;
   gap: 4px;
+  flex: 0 0 auto;
+  min-width: 0;
+  transition: none !important;
 }
 
 .doc-print-header .doc-hospital-name-cn {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-start;
   align-items: center;
   font-family: "SimHei", "黑体", "STHeiti", sans-serif;
   font-size: 22pt;
   font-weight: bold;
   color: #000;
   line-height: 1.2;
-  width: 100%;
+  letter-spacing: normal;
+  white-space: nowrap;
+  transition: none !important;
 }
 
 .doc-print-header .doc-hospital-name-cn > span {
   display: inline-block;
-  text-align: center;
   flex: 0 0 auto;
 }
 
 .doc-print-header .doc-hospital-name-en {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 0.35em;
+  display: inline-block;
   font-size: 10pt;
   color: #000;
   font-family: Georgia, serif;
   line-height: 1.2;
-  width: 100%;
   white-space: nowrap;
-}
-
-.doc-print-header .doc-hospital-name-en > span {
-  display: inline-block;
-  flex: 0 0 auto;
+  transform-origin: left center;
+  transition: none !important;
 }
 
 .doc-print-header .doc-record-title-wrap {
@@ -122,6 +133,5 @@
   text-align: center;
   letter-spacing: normal;
   white-space: nowrap;
+  transform-origin: center top;
 }
-
-
