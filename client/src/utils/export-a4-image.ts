@@ -218,10 +218,10 @@ const collectSafeCutLines = (
 ): number[] => {
   const lines: Set<number> = new Set();
   const nodeRect = node.getBoundingClientRect();
-  const nodeTop = nodeRect.top + node.scrollTop;
+  const scrollTop = node.scrollTop || 0;
 
   const addY = (y: number): void => {
-    const relativeY = y - nodeTop;
+    const relativeY = y - nodeRect.top + scrollTop;
     if (relativeY > 0 && relativeY < node.scrollHeight) {
       lines.add(Math.round(relativeY * pixelRatio));
     }
@@ -237,15 +237,15 @@ const collectSafeCutLines = (
     });
   });
 
-  const directChildren = node.children;
-  for (let i = 0; i < directChildren.length; i += 1) {
-    const child = directChildren[i];
-    if (child instanceof HTMLElement && child.tagName !== 'TABLE') {
-      const rect = child.getBoundingClientRect();
-      addY(rect.top);
-      addY(rect.bottom);
-    }
-  }
+  const blockSelector = 'p, div, section, article, h1, h2, h3, h4, h5, h6, ul, ol, li, blockquote, pre';
+  const blocks = node.querySelectorAll<HTMLElement>(blockSelector);
+  blocks.forEach((el: HTMLElement) => {
+    const rect = el.getBoundingClientRect();
+    const h = rect.bottom - rect.top;
+    if (h < 8) return;
+    addY(rect.top);
+    addY(rect.bottom);
+  });
 
   const result = Array.from(lines).sort((a, b) => a - b);
   return result;
@@ -309,27 +309,27 @@ const sliceLongImageByBlankRows = (
 
     let cutY = idealEnd;
     const backtrackLimit = Math.max(currentStart + 10, idealEnd - maxBacktrackPx);
-    let foundBlank = false;
+    let foundCut = false;
 
     if (safeCutLines.length > 0) {
-      const safeCut = findBestSafeCut(safeCutLines, idealEnd, SAFE_CUT_BACKTRACK_PX);
-      if (safeCut !== null && safeCut > currentStart + 10) {
+      const safeCut = findBestSafeCut(safeCutLines, idealEnd, maxBacktrackPx);
+      if (safeCut !== null && safeCut > currentStart + 20 && safeCut <= idealEnd) {
         cutY = safeCut;
-        foundBlank = true;
+        foundCut = true;
       }
     }
 
-    if (!foundBlank) {
+    if (!foundCut) {
       for (let y = idealEnd; y >= backtrackLimit; y -= 1) {
         if (isRowAllWhite(data, width, y, blankThreshold)) {
           cutY = y + 1;
-          foundBlank = true;
+          foundCut = true;
           break;
         }
       }
     }
 
-    if (!foundBlank) {
+    if (!foundCut) {
       cutY = idealEnd;
     }
 

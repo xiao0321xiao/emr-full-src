@@ -505,7 +505,6 @@ const CombinedReportPage: React.FC = () => {
           style={{
             background: '#fff',
             padding: '20mm',
-            boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
             color: '#1a202c',
             fontSize: '14px',
             lineHeight: 1.6,
@@ -517,107 +516,148 @@ const CombinedReportPage: React.FC = () => {
           {/* 表头：院名 + 二级标题（无院徽） */}
           <div
             style={{
-              display: 'flex',
-              justifyContent: 'center',
+              width: '100%',
+              textAlign: 'center',
               marginBottom: '20px',
+              boxSizing: 'border-box',
             }}
           >
             <div
               style={{
-                width: '642.844px',
-                textAlign: 'center',
+                fontFamily: '"SimHei", "黑体", "STHeiti", sans-serif',
+                fontSize: '22pt',
+                fontWeight: 'bold',
+                color: '#000',
+                letterSpacing: '4px',
+                lineHeight: 1.2,
               }}
             >
-              <div
-                style={{
-                  fontFamily: '"SimHei", "黑体", "STHeiti", sans-serif',
-                  fontSize: '22pt',
-                  fontWeight: 'bold',
-                  color: '#000',
-                  letterSpacing: '4px',
-                  lineHeight: 1.2,
-                }}
-              >
-                {HOSPITAL_NAME}
-              </div>
-              <div
-                style={{
-                  fontFamily: 'Georgia, serif',
-                  fontSize: '10pt',
-                  color: '#000',
-                  letterSpacing: '2px',
-                  marginTop: '4px',
-                  textTransform: 'uppercase',
-                  lineHeight: 1.2,
-                }}
-              >
-                {HOSPITAL_EN_NAME}
-              </div>
-              <div
-                style={{
-                  fontSize: '18px',
-                  fontWeight: 'bold',
-                  color: '#1a202c',
-                  marginTop: '12px',
-                  letterSpacing: '6px',
-                }}
-              >
-                {REPORT_TITLE}
-              </div>
+              {HOSPITAL_NAME}
+            </div>
+            <div
+              style={{
+                fontFamily: 'Georgia, serif',
+                fontSize: '10pt',
+                color: '#000',
+                letterSpacing: '2px',
+                marginTop: '4px',
+                textTransform: 'uppercase',
+                lineHeight: 1.2,
+              }}
+            >
+              {HOSPITAL_EN_NAME}
+            </div>
+            <div
+              style={{
+                fontSize: '18px',
+                fontWeight: 'bold',
+                color: '#1a202c',
+                marginTop: '12px',
+                letterSpacing: '6px',
+              }}
+            >
+              {REPORT_TITLE}
             </div>
           </div>
 
           {/* 表头下方分隔线 */}
           <div
             style={{
-              width: '642.844px',
+              width: '100%',
               height: '2px',
               background: '#1a202c',
-              margin: '0 auto 12px',
+              margin: '0 0 12px',
             }}
           />
 
           {/* 【个人信息】区块 */}
           <div
             style={{
-              width: '642.844px',
-              margin: '0 auto 16px',
-              fontSize: '14px',
+              width: '100%',
+              margin: '0 0 16px',
+              fontSize: '12pt',
               color: '#1a202c',
-              lineHeight: 1.8,
             }}
           >
             <div
               style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(3, 1fr)',
-                gap: '4px 16px',
+                fontSize: '14pt',
+                fontWeight: 'bold',
+                marginBottom: '8px',
+                color: '#1a202c',
               }}
             >
-              <span>姓名：{patientName || '-'}</span>
-              <span>性别：{gender || '-'}</span>
-              <span>年龄：{age || '-'}</span>
-              <span>病历号：{outpatientNoDisplay || '-'}</span>
-              <span>就诊科室：{testSite || '-'}</span>
-              <span>测评日期：{testDate || '-'}</span>
+              【个人信息】
+            </div>
+            <div
+              style={{
+                borderTop: '1.5px solid #1a202c',
+                borderBottom: '1px solid #1a202c',
+                padding: '6px 0',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '6px',
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  width: '100%',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', flex: 1, marginRight: '24px' }}>
+                  <span>姓　名：</span>
+                  <span>{patientName || '-'}</span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', flex: 1, marginRight: '24px' }}>
+                  <span>性　别：</span>
+                  <span>{gender || '-'}</span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', flex: 1, marginRight: '24px' }}>
+                  <span>年　龄：</span>
+                  <span>{age || '-'}</span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', flex: 1 }}>
+                  <span>门诊号：</span>
+                  <span>{outpatientNoDisplay || '-'}</span>
+                </div>
+              </div>
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  width: '100%',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', flex: 1, marginRight: '24px' }}>
+                  <span>测查项目：</span>
+                  <span>{testItemCount}项</span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', flex: 1, marginRight: '24px' }}>
+                  <span>申请医师：</span>
+                  <span>{doctorName || '-'}</span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', flex: 1, marginRight: '24px' }}>
+                  <span>测试地点：</span>
+                  <span>昌平院区</span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', flex: 1 }}>
+                  <span>测评日期：</span>
+                  <span>{testDate || '-'}</span>
+                </div>
+              </div>
             </div>
           </div>
 
           {/* 【测评结果】区块 */}
           <div style={{ marginBottom: '24px' }}>
-            <div
-              style={{
-                background: '#edf2f7',
-                padding: '6px 12px',
-                fontWeight: 600,
-                color: '#2d3748',
-                border: '1px solid #cbd5e0',
-                borderBottom: 'none',
-              }}
-            >
-              测评结果
+            <div style={{ fontWeight: 600, color: '#1a202c', marginBottom: '12px', fontSize: '14pt' }}>
+              【测评结果】
             </div>
-            <div style={{ border: '1px solid #cbd5e0', borderTop: 'none', padding: '16px 12px' }}>
+            <div style={{ padding: '0 0 16px' }}>
               {displayRecords.map((record, idx) => {
                 const cfg = scales[record.scaleKey];
                 const scoreRange = getScoreRange(record.scaleKey);
@@ -678,29 +718,27 @@ const CombinedReportPage: React.FC = () => {
                               ...tableTdLeft,
                               fontSize: '12px',
                               color: '#718096',
-                              background: '#f7fafc',
+                              background: '#fff',
                             }}
                           >
                             判断标准：{judgeStandard || '—'}
                           </td>
                         </tr>
+                        <tr>
+                          <td
+                            colSpan={3}
+                            style={{
+                              ...tableTdLeft,
+                              fontSize: '12px',
+                              color: '#718096',
+                              background: '#fff',
+                            }}
+                          >
+                            医嘱时间：{record.createdAt ? formatDate(record.createdAt) : '-'}　　本地完成时间：{record.createdAt ? formatDate(record.createdAt) : '-'}　　用　　时：{duration}
+                          </td>
+                        </tr>
                       </tbody>
                     </table>
-
-                    {/* 医嘱时间行：医嘱时间 / 本地完成时间 / 用时 */}
-                    <div
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        fontSize: '12px',
-                        color: '#718096',
-                        marginBottom: '8px',
-                      }}
-                    >
-                      <span>医嘱时间：{record.createdAt ? formatDateTime(record.createdAt) : '-'}</span>
-                      <span>本地完成时间：{record.createdAt ? formatDateTime(record.createdAt) : '-'}</span>
-                      <span>用　　时：{duration}</span>
-                    </div>
 
                     {/* 结果解读 */}
                     <div
@@ -747,72 +785,30 @@ const CombinedReportPage: React.FC = () => {
           </div>
 
           {/* 右下签名区 */}
-          <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '28px' }}>
-            <div
-              style={{
-                width: '260px',
-                border: '1px solid #cbd5e0',
-                fontSize: '13px',
-                color: '#2d3748',
-              }}
-            >
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  padding: '6px 12px',
-                  borderBottom: '1px solid #e2e8f0',
-                  minHeight: '44px',
-                }}
-              >
-                <span style={{ color: '#4a5568', flexShrink: 0 }}>主 试 人：</span>
-                <div style={{ flex: 1, display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '32px' }}>
-                  {signatureUrl ? (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '7px' }}>
-                      <span style={{ fontSize: '13px', color: '#2b6cb0', fontWeight: 500, whiteSpace: 'nowrap' }}>{doctorName}</span>
-                      <UIImage
-                        src={signatureUrl}
-                        alt="主试人签名"
-                        style={{
-                          height: '26px',
-                          maxWidth: '120px',
-                          objectFit: 'contain',
-                          pointerEvents: 'none',
-                        }}
-                        onError={(e) => {
-                          (e.target as HTMLImageElement).style.display = 'none';
-                        }}
-                      />
-                    </div>
-                  ) : (
-                    <span style={{ fontFamily: 'KaiTi, STKaiti, serif', fontSize: '18px', color: '#2d3748' }}>
-                      {doctorName}
-                    </span>
-                  )}
-                </div>
-              </div>
-              <div
-                style={{
-                  padding: '8px 12px 10px',
-                }}
-              >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', width: '100%' }}>
-                    <span style={{ color: '#4a5568', flexShrink: 0, whiteSpace: 'nowrap' }}>报告日期：</span>
-                    <span
-                      style={{
-                        flex: 1,
-                        textAlign: 'center',
-                        whiteSpace: 'nowrap',
-                        color: '#2d3748',
-                        minWidth: 0,
-                        fontSize: '12px',
-                      }}
-                    >
-                      {reportDateStr}
-                    </span>
-                  </div>
-              </div>
+          <div style={{ textAlign: 'right', marginTop: '28px', fontSize: '14px', color: '#1a202c' }}>
+            <div style={{ marginBottom: '4px', display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '8px' }}>
+              <span style={{ color: '#1a202c' }}>主试人：</span>
+              <span style={{ fontWeight: 500, display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                {doctorName}
+                {signatureUrl && (
+                  <UIImage
+                    src={signatureUrl}
+                    alt="主试人签名"
+                    style={{
+                      height: '28px',
+                      maxWidth: '120px',
+                      objectFit: 'contain',
+                      pointerEvents: 'none',
+                    }}
+                    onError={(e) => {
+                      (e.target as HTMLImageElement).style.display = 'none';
+                    }}
+                  />
+                )}
+              </span>
+            </div>
+            <div style={{ fontSize: '12px', color: '#4a5568' }}>
+              测评结果仅供参考，请以临床医生判断为准！
             </div>
           </div>
 
