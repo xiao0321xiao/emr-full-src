@@ -19,6 +19,9 @@ const SAFE_CUT_BACKTRACK_PX = 350;
 const TRANSPARENT_GIF =
   'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 
+const SEGMENT_HEIGHT_PX = 8000;
+const MAX_SINGLE_SHOT_PX = 32000;
+
 export const preloadImagesToDataUrl = async (root: HTMLElement): Promise<void> => {
   const imgs = root.querySelectorAll('img');
   const promises: Promise<void>[] = [];
@@ -108,6 +111,83 @@ const renderNodeToPng = async (
     throw new Error('导出图片数据为空或过小');
   }
   return dataUrl;
+};
+
+const stitchSegmentsToLongImage = async (
+  segments: string[],
+  fullWidth: number,
+  fullHeight: number,
+): Promise<string> => {
+  const canvas = document.createElement('canvas');
+  canvas.width = fullWidth;
+  canvas.height = fullHeight;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    throw new Error('无法创建拼接 canvas 上下文');
+  }
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, fullWidth, fullHeight);
+
+  let currentY = 0;
+  for (const segDataUrl of segments) {
+    const img = await loadImageFromDataUrl(segDataUrl);
+    ctx.drawImage(img, 0, currentY);
+    currentY += img.naturalHeight;
+  }
+
+  return canvas.toDataURL('image/png');
+};
+
+const renderLongNodeToPng = async (
+  node: HTMLElement,
+  baseOptions: {
+    backgroundColor: string;
+    cacheBust: boolean;
+    pixelRatio: number;
+    imagePlaceholder: string;
+    onImageErrorHandler: (event: Event) => void;
+    width: number;
+    height: number;
+  },
+): Promise<string> => {
+  const { width, height, pixelRatio } = baseOptions;
+  const logicalHeight = height / pixelRatio;
+
+  if (height <= MAX_SINGLE_SHOT_PX) {
+    return renderNodeToPng(node, baseOptions);
+  }
+
+  const segmentHeightPx = SEGMENT_HEIGHT_PX / pixelRatio;
+  const segments: string[] = [];
+  const origTransform = node.style.transform;
+  const origWillChange = node.style.willChange;
+
+  try {
+    node.style.willChange = 'transform';
+    let remaining = logicalHeight;
+    let offsetY = 0;
+
+    while (remaining > 0) {
+      const segH = Math.min(segmentHeightPx, remaining);
+      node.style.transform = `translateY(${-offsetY}px)`;
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+
+      const segDataUrl = await renderNodeToPng(node, {
+        ...baseOptions,
+        height: segH * pixelRatio,
+      });
+      segments.push(segDataUrl);
+
+      offsetY += segH;
+      remaining -= segH;
+    }
+  } finally {
+    node.style.transform = origTransform;
+    node.style.willChange = origWillChange;
+  }
+
+  return stitchSegmentsToLongImage(segments, width, height);
 };
 
 const downloadDataUrl = (dataUrl: string, fileName: string): void => {
@@ -621,6 +701,22 @@ export async function exportA4PagedImages(
   try {
     overlay.appendChild(node);
 
+    const ownerDoc = node.ownerDocument || document;
+    const ownerWin = ownerDoc.defaultView || window;
+
+    if (ownerDoc.documentElement) {
+      ownerDoc.documentElement.style.setProperty('height', 'auto', 'important');
+      ownerDoc.documentElement.style.setProperty('overflow', 'visible', 'important');
+      ownerDoc.documentElement.style.setProperty('max-height', 'none', 'important');
+    }
+    if (ownerDoc.body) {
+      ownerDoc.body.style.setProperty('height', 'auto', 'important');
+      ownerDoc.body.style.setProperty('overflow', 'visible', 'important');
+      ownerDoc.body.style.setProperty('max-height', 'none', 'important');
+      ownerDoc.body.style.setProperty('margin', '0', 'important');
+      ownerDoc.body.style.setProperty('padding', '0', 'important');
+    }
+
     const contentWidthMm = PAGE_WIDTH_MM - PAGE_PADDING_MM * 2;
     node.style.setProperty('width', `${contentWidthMm}mm`, 'important');
     node.style.setProperty('padding', '0', 'important');
@@ -629,14 +725,17 @@ export async function exportA4PagedImages(
     node.style.setProperty('visibility', 'visible', 'important');
     node.style.setProperty('opacity', '1', 'important');
     node.style.setProperty('height', 'auto', 'important');
+    node.style.setProperty('max-height', 'none', 'important');
     node.style.setProperty('overflow', 'visible', 'important');
     node.style.setProperty('transform', 'none', 'important');
     node.style.setProperty('filter', 'none', 'important');
     node.style.setProperty('background', '#fff', 'important');
+    node.style.setProperty('position', 'relative', 'important');
 
-    if (typeof document !== 'undefined' && document.fonts) {
+    if (ownerWin && typeof (ownerWin as typeof window).document !== 'undefined'
+        && (ownerWin as typeof window).document.fonts) {
       try {
-        await document.fonts.ready;
+        await (ownerWin as typeof window).document.fonts.ready;
       } catch (fontErr: unknown) {
         logger.warn('等待字体加载失败', fontErr);
       }
@@ -651,7 +750,7 @@ export async function exportA4PagedImages(
     }
 
     const width = Math.ceil(node.getBoundingClientRect().width);
-    const height = node.offsetHeight;
+    const height = node.scrollHeight;
     if (width < 100 || height < 100) {
       throw new Error(`容器尺寸异常: ${width}x${height}`);
     }
@@ -681,14 +780,16 @@ export async function exportA4PagedImages(
 
     setProgress('正在生成长图...');
 
-    const nodeScrollW = node.scrollWidth;
-    const nodeScrollH = node.scrollHeight;
+    const nodeScrollW = Math.ceil(node.scrollWidth);
+    const nodeScrollH = Math.ceil(node.scrollHeight);
+    const pixelW = Math.ceil(nodeScrollW * PIXEL_RATIO);
+    const pixelH = Math.ceil(nodeScrollH * PIXEL_RATIO);
 
-    const longImageDataUrl = await renderNodeToPng(node, {
+    const longImageDataUrl = await renderLongNodeToPng(node, {
       ...pngOptions,
-      width: nodeScrollW,
-      height: nodeScrollH,
-    } as Parameters<typeof renderNodeToPng>[1]);
+      width: pixelW,
+      height: pixelH,
+    });
 
     setProgress('正在切分页面...');
     const longImg = await loadImageFromDataUrl(longImageDataUrl);
@@ -854,13 +955,15 @@ export async function exportHtmlAsA4Images(
 
     setProgress('正在生成长图...');
     const safeCutLines = collectSafeCutLines(container, PIXEL_RATIO);
-    const containerScrollW = container.scrollWidth;
-    const containerScrollH = container.scrollHeight;
-    const longImageDataUrl = await renderNodeToPng(container, {
+    const containerScrollW = Math.ceil(container.scrollWidth);
+    const containerScrollH = Math.ceil(container.scrollHeight);
+    const pixelW = Math.ceil(containerScrollW * PIXEL_RATIO);
+    const pixelH = Math.ceil(containerScrollH * PIXEL_RATIO);
+    const longImageDataUrl = await renderLongNodeToPng(container, {
       ...pngOptions,
-      width: containerScrollW,
-      height: containerScrollH,
-    } as Parameters<typeof renderNodeToPng>[1]);
+      width: pixelW,
+      height: pixelH,
+    });
 
     setProgress('正在切分页面...');
     const longImg = await loadImageFromDataUrl(longImageDataUrl);
