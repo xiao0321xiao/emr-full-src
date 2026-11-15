@@ -607,6 +607,7 @@ export interface ClinicPrescriptionItem {
   usage?: string;
   durationDays?: number;
   quantity?: number;
+  quantityUnit?: string;
   dosageMode?: 'simple' | 'flexible';
   morningDosage?: string;
   noonDosage?: string;

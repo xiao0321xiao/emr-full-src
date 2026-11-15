@@ -574,7 +574,7 @@ export function buildPrintHtml(
                  return `
                    <div class="rx-item">
                       <div>${index + 1}. ${drugName}${
-                    p.quantity ? ` × ${p.quantity}` : ''
+                    p.quantity ? ` × ${p.quantity}${p.quantityUnit || ''}` : ''
                   }</div>
                      ${p.remark ? `<div class="rx-remark">（${p.remark}）</div>` : ''}
                      ${

@@ -217,6 +217,7 @@ export interface PhysicalExam {
 export interface PrescriptionItem {
   drugKey: string;
   customName?: string;
+  drugName?: string;
   form?: string;
   specLabel?: string;
   manufacturer?: string;
@@ -227,6 +228,7 @@ export interface PrescriptionItem {
   usage?: string;
   durationDays?: string;
   quantity?: string;
+  quantityUnit?: string;
   dosage: string;
   duration: string;
   dosageUnit?: string;
