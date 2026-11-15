@@ -345,7 +345,6 @@ const sliceLongImageByBlankRows = (
   return { pages, longWidth: width, longHeight: height };
 };
 
-const FOOTER_LEFT_TEXT = '奶龙国第一人民医院·临床心理测评中心';
 const FOOTER_FONT_SIZE = 20;
 const FOOTER_BOTTOM = 80;
 
@@ -353,7 +352,6 @@ const composeA4Pages = (
   longImg: HTMLImageElement,
   slices: { startY: number; endY: number }[],
   longWidth: number,
-  options?: { footerLeft?: string },
 ): string[] => {
   const results: string[] = [];
   const totalPages = slices.length;
@@ -361,7 +359,6 @@ const composeA4Pages = (
   const scale = longWidth > contentMaxW ? contentMaxW / longWidth : 1;
   const drawW = longWidth * scale;
   const offsetX = Math.round((A4_WIDTH_PX_AT_2X - drawW) / 2);
-  const footerLeft = options?.footerLeft ?? FOOTER_LEFT_TEXT;
 
   for (let i = 0; i < totalPages; i += 1) {
     const slice = slices[i];
