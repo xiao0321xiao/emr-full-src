@@ -1385,10 +1385,10 @@ export default function SurgeryRequestPage() {
 
     // 从屏幕 DOM 读取 JS 计算后的表头样式，写到 clone 的内联 style 上
     // 保证打印预览与屏幕显示一致
-    const headerEl = printEl.querySelector('.surgery-request-header') as HTMLElement | null;
-    const emblemEl = printEl.querySelector('.surgery-request-header .doc-hospital-emblem') as HTMLElement | null;
-    const cnEl = printEl.querySelector('.surgery-request-header .doc-hospital-name-cn') as HTMLElement | null;
-    const enEl = printEl.querySelector('.surgery-request-header .doc-hospital-name-en') as HTMLElement | null;
+    const headerEl = printEl.querySelector('.doc-print-header') as HTMLElement | null;
+    const emblemEl = printEl.querySelector('.doc-print-header .doc-hospital-emblem') as HTMLElement | null;
+    const cnEl = printEl.querySelector('.doc-print-header .doc-hospital-name-cn') as HTMLElement | null;
+    const enEl = printEl.querySelector('.doc-print-header .doc-hospital-name-en') as HTMLElement | null;
 
     const emblemStyle = emblemEl ? getComputedStyle(emblemEl) : null;
     const cnStyle = cnEl ? getComputedStyle(cnEl) : null;
@@ -1409,7 +1409,7 @@ export default function SurgeryRequestPage() {
     });
 
     // 将屏幕上计算出的表头样式写入 clone 内联 style
-    const cloneHeader = clone.querySelector('.surgery-request-header') as HTMLElement | null;
+    const cloneHeader = clone.querySelector('.doc-print-header') as HTMLElement | null;
     const cloneEmblem = clone.querySelector('.doc-hospital-emblem') as HTMLElement | null;
     const cloneCn = clone.querySelector('.doc-hospital-name-cn') as HTMLElement | null;
     const cloneEn = clone.querySelector('.doc-hospital-name-en') as HTMLElement | null;
@@ -1456,17 +1456,17 @@ export default function SurgeryRequestPage() {
         background: #fff;
         line-height: 1.4;
       }
-      table { border-collapse: collapse; width: 100%; table-layout: auto; }
+      table { border-collapse: collapse; width: 100%; max-width: 642.844px; table-layout: auto; }
       th, td { border: 1px solid #000; padding: 2px 4px; font-size: 9.5pt; font-family: "SimSun","宋体",serif; color: #000; vertical-align: middle; text-align: center; }
       th { font-weight: 700; background: #fff; text-align: center; }
       td.long-value, .long-value { text-align: left; white-space: normal; vertical-align: top; }
       ${DOCUMENT_HEADER_CSS}
-      .surgery-request-header { margin: 0 auto 16px; overflow: visible; }
-      .surgery-request-header .doc-header-row { justify-content: center; gap: 8.4px; }
-      .surgery-request-header.with-divider::after { width: 642.844px; left: 0; transform: none; }
-      .surgery-request-header .doc-hospital-names { flex: 0 0 auto; width: auto; }
-      .surgery-request-header .doc-hospital-name-cn > span { display: inline; flex: none; }
-      .surgery-request-header .doc-hospital-name-en > span { display: inline; flex: none; }
+      .surgery-request-print .doc-print-header { margin: 0 auto 16px; overflow: visible; }
+      .surgery-request-print .doc-print-header .doc-header-row { justify-content: center; gap: 8.4px; }
+      .surgery-request-print .doc-print-header.with-divider::after { width: 642.844px; left: 0; transform: none; }
+      .surgery-request-print .doc-print-header .doc-hospital-names { flex: 0 0 auto; width: auto; }
+      .surgery-request-print .doc-print-header .doc-hospital-name-cn > span { display: inline; flex: none; }
+      .surgery-request-print .doc-print-header .doc-hospital-name-en { display: inline-block; white-space: nowrap; }
       img { max-height: 38px; width: auto; object-fit: contain; vertical-align: bottom; }
       .doc-hospital-emblem { max-height: none !important; }
       * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }

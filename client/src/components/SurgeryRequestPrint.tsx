@@ -170,10 +170,9 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
   const valueStyle: React.CSSProperties = {
     textAlign: 'left',
     verticalAlign: 'middle',
-    whiteSpace: 'nowrap',
-    overflow: 'hidden',
-    textOverflow: 'ellipsis',
-    lineHeight: 1.5,
+    whiteSpace: 'normal',
+    wordBreak: 'break-word',
+    lineHeight: 1.4,
     backgroundColor: '#fff',
     color: '#000',
     padding: '2px',
@@ -189,10 +188,9 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
     textAlign: 'left',
     verticalAlign: 'middle',
     whiteSpace: 'normal',
-    wordBreak: 'break-all',
+    wordBreak: 'break-word',
     overflowWrap: 'anywhere',
-    overflow: 'hidden',
-    lineHeight: 1.5,
+    lineHeight: 1.4,
     padding: '4px 6px',
     minHeight: '60px',
     backgroundColor: '#fff',
@@ -322,7 +320,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
         </div>
 
         {/* 信息表格 */}
-        <table className="print-table" style={{ width: '100%', tableLayout: 'fixed', borderCollapse: 'collapse' }}>
+        <table className="print-table" style={{ width: '100%', maxWidth: `${HEADER_WIDTH_PX}px`, tableLayout: 'auto', borderCollapse: 'collapse' }}>
           <tbody>
             {/* 第1行：姓名 / 性别 / 年龄 / 出生日期 / 科室 / 联系电话 */}
             <tr className="no-break-inside">
