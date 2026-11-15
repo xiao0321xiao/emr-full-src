@@ -17,6 +17,7 @@ import type {
 } from '@shared/api.interface';
 import { getDoctorSignature, hasDoctorSignature } from '@client/src/utils/doctor-signature';
 import { normalizeDiagnosisList, resolveDiagnosisItemName } from '@client/src/utils/icd-diagnosis-map';
+import { getCustomDiagnosisByKey, loadCustomDiagnoses } from '@client/src/utils/custom-diagnosis-store';
 import { getDepartmentDisplayName } from './department-map';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
@@ -245,14 +246,17 @@ export function buildPrintHtml(
     : [];
   const normalizedPrelim = normalizeDiagnosisList(
     prelimRaw.map((item: ClinicPreliminaryImpressionItem) => {
-      const ext = item as ClinicPreliminaryImpressionItem & { displayName?: string; diseaseName?: string; suspected?: boolean; isSuspected?: boolean };
+      const ext = item as ClinicPreliminaryImpressionItem & { displayName?: string; diseaseName?: string; suspected?: boolean; isSuspected?: boolean; customName?: string; name?: string };
       return {
         diseaseKey: item.diseaseKey || '',
         diseaseName: ext.diseaseName,
         displayName: ext.displayName,
+        name: ext.name,
+        customName: ext.customName,
         isSuspected: ext.suspected ?? ext.isSuspected ?? false,
       };
     }),
+    { customNameLookup: (key: string) => getCustomDiagnosisByKey(key)?.name },
   );
   const prelimListHtml = normalizedPrelim.length > 0
     ? normalizedPrelim

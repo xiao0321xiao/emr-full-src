@@ -6,7 +6,7 @@
 const STORAGE_KEY = 'clinic_custom_diagnoses';
 
 export interface CustomDiagnosisItem {
-  /** 唯一 key，格式 custom-diag-<hash> */
+  /** 唯一 key，格式 cust:<uuid> 或 custom-user-<hash> */
   key: string;
   /** 疾病名称 */
   name: string;
@@ -69,6 +69,31 @@ export function searchCustomDiagnoses(keyword: string): CustomDiagnosisItem[] {
       d.name.toLowerCase().includes(trimmed) ||
       (d.icd10 && d.icd10.toLowerCase().includes(trimmed)),
   );
+}
+
+/**
+ * 按 key 查找自定义诊断
+ */
+export function getCustomDiagnosisByKey(key: string): CustomDiagnosisItem | undefined {
+  if (!key) return undefined;
+  const list = loadCustomDiagnoses();
+  return list.find((d) => d.key === key);
+}
+
+/**
+ * 更新一个自定义诊断的名称和 ICD 编码
+ */
+export function updateCustomDiagnosis(key: string, patch: { name?: string; icd10?: string }): boolean {
+  const list = loadCustomDiagnoses();
+  const idx = list.findIndex((d) => d.key === key);
+  if (idx < 0) return false;
+  list[idx] = { ...list[idx], ...patch, createdAt: Date.now() };
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**

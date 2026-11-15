@@ -33,6 +33,7 @@ import {
 } from '@client/src/data/clinic';
 import { getClinicDepartmentDisplay as getDepartmentDisplay } from '@client/src/data/departments-extra';
 import { getDiagnosisDisplayName, normalizeDiagnosisList } from '@client/src/utils/icd-diagnosis-map';
+import { getCustomDiagnosisByKey } from '@client/src/utils/custom-diagnosis-store';
 import { formatAge } from '@client/src/utils/format-age';
 import { getDrugDisplayName } from '@client/src/utils/drug-name-map';
 
@@ -357,12 +358,15 @@ const ClinicListPage = () => {
     const fileName = `门诊病历_${patientName}_${visitDate}`;
 
     const prelimNormalized = normalizeDiagnosisList(
-      (record.preliminaryImpressions || []).map((item: { diseaseKey?: string; diseaseName?: string; displayName?: string; suspected?: boolean; isSuspected?: boolean }) => ({
+      (record.preliminaryImpressions || []).map((item: { diseaseKey?: string; diseaseName?: string; displayName?: string; suspected?: boolean; isSuspected?: boolean; customName?: string; name?: string }) => ({
         diseaseKey: item.diseaseKey || '',
         diseaseName: item.diseaseName,
         displayName: item.displayName,
+        customName: item.customName,
+        name: item.name,
         isSuspected: item.suspected ?? item.isSuspected ?? false,
       })),
+      { customNameLookup: (key: string) => getCustomDiagnosisByKey(key)?.name },
     );
     const preliminaryText = prelimNormalized.length > 0
       ? prelimNormalized.map((item, i) => `${i + 1}. ${item.name}${item.isSuspected ? '？' : ''}`).join('<br/>')

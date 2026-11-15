@@ -378,6 +378,7 @@ export function normalizeDiagnosisList(
     icd10?: string;
     isSuspected?: boolean;
   }>,
+  options?: { customNameLookup?: (key: string) => string | undefined },
 ): NormalizedDiagnosisItem[] {
   if (!diagnoses || diagnoses.length === 0) return [];
 
@@ -402,9 +403,14 @@ export function normalizeDiagnosisList(
 
     if (explicitName) {
       name = explicitName;
+    } else if (isCustom) {
+      const lookedUp = options?.customNameLookup?.(item.diseaseKey);
+      if (lookedUp && lookedUp !== item.diseaseKey && !isCustomDiagnosisKey(lookedUp)) {
+        name = lookedUp;
+      } else {
+        continue;
+      }
     } else {
-      // 自定义诊断且无显式名称 → 整条丢弃，不显示编码也不显示占位
-      if (isCustom) continue;
       name = getDiagnosisDisplayName(item.diseaseKey, item.displayName);
     }
 
