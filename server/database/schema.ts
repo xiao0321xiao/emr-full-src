@@ -487,6 +487,10 @@ export const hisSurgeryRequests = pgTable("his_surgery_requests", {
   anesthesiaApproverSignedAt: customTimestamptz("anesthesia_approver_signed_at", { precision: 3 }),
   secondAssistantName: varchar("second_assistant_name", { length: 50 }),
   bloodLoss: varchar("blood_loss", { length: 100 }),
+  deletedAt: customTimestamptz("deleted_at", { precision: 3 }),
+  pastHistory: text("past_history"),
+  pastSurgeryHistory: text("past_surgery_history"),
+  comorbidities: text("comorbidities"),
   // System field: Creation time (auto-filled, do not modify)
   createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
   // System field: Creator (auto-filled, do not modify)
@@ -502,6 +506,7 @@ export const hisSurgeryRequests = pgTable("his_surgery_requests", {
   index("idx_his_surgery_requests_status").on(table.status),
   index("idx_his_surgery_requests_patient").on(table.patientName),
   index("idx_his_surgery_requests_scheduled_date").on(table.scheduledDate),
+  index("idx_his_surgery_requests_deleted_at").on(table.deletedAt),
 ]);
 
 export const hisPrescriptionItems = pgTable("his_prescription_items", {

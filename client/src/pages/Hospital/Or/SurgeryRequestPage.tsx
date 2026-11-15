@@ -1924,7 +1924,7 @@ export default function SurgeryRequestPage() {
         circulatingNurse: '',
         operatingRoom: '',
         estimatedDuration: '',
-        pastMedicalHistory: '',
+        pastHistory: '',
         pastSurgeryHistory: '',
         comorbidities: '',
         surgeryCode: '',
@@ -3914,7 +3914,7 @@ export default function SurgeryRequestPage() {
               estimatedDurationDisplay: selectedRecord.estimatedDuration
                 ? `${selectedRecord.estimatedDuration}${/分钟/.test(String(selectedRecord.estimatedDuration)) ? '' : ' 分钟'}`
                 : '',
-              pastMedicalHistory: selectedRecord.pastHistory || '',
+              pastHistory: selectedRecord.pastHistory || '',
               pastSurgeryHistory: (selectedRecord as HisSurgeryRequest & { pastSurgeryHistory?: string }).pastSurgeryHistory || '',
               comorbidities: selectedRecord.comorbidities || '',
               patientCondition: selectedRecord.patientCondition || '',

@@ -2338,6 +2338,7 @@ export interface HisSurgeryRequest {
   medicalRecordNo?: string;
   allergies?: string;
   pastHistory?: string;
+  pastSurgeryHistory?: string;
   comorbidities?: string;
   surgeryCode?: string;
   surgeryItems?: SurgeryItemDto[];
@@ -2400,6 +2401,7 @@ export interface CreateHisSurgeryRequestRequest {
   medicalRecordNo?: string;
   allergies?: string;
   pastHistory?: string;
+  pastSurgeryHistory?: string;
   comorbidities?: string;
   implants?: string;
   preoperativeMeds?: string;

@@ -191,17 +191,17 @@ export default function EmrAdmissionNotePage() {
 <html><head><meta charset="utf-8">
 <title>入院记录</title>
 <style>
-  @page { size: A4 portrait; margin: 12mm 15mm 15mm 18mm; }
+  @page { size: A4 portrait; margin: 20mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
   ${EMR_HEADER_CSS}
-  .print-letterhead { position: relative; padding-bottom: 4px; margin-bottom: 14px; border-bottom: 1.5px solid #334155; }
+  .print-letterhead { position: relative; padding-bottom: 4px; margin-bottom: 12px; border-bottom: 1.5px solid #334155; }
   .print-title { color: #1e293b; }
   .print-patient-bar { display: flex; justify-content: space-between; align-items: stretch; font-size: 11.5px; color: #1a202c; padding: 4px 0; line-height: 1.5; font-family: "SimSun", "宋体", serif; gap: 0; border-bottom: 1.5px solid #334155; }
   .print-patient-bar .print-info-item { flex: 1 1 0; border: 1px solid #334155; border-right: none; padding: 2px 6px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11.5px; line-height: 1.5; box-sizing: border-box; display: flex; align-items: center; justify-content: center; }
   .print-patient-bar .print-info-item:first-child { border-left: 1px solid #334155; }
   .print-patient-bar .print-info-label { font-weight: 700; margin-right: 2px; }
   .print-patient-bar .print-info-value { flex: none; }
-  .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
+  .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; margin-top: 0; padding-top: 0; }
   .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; }
   .print-sign-block { width: 298px; margin-left: auto; margin-top: 18px; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #000; }
   .print-sign-row { display: flex; align-items: flex-end; gap: 8px; }

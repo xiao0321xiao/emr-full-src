@@ -140,7 +140,8 @@ export function getPrintHeaderCss(): string {
 
 export function getPrintA4Css(): string {
   return `
-  @page { size: A4 portrait; margin: 12mm 15mm 15mm 18mm; }
+  @page { size: A4 portrait; margin: 20mm; }
+  @page { @bottom-center { content: "第 " counter(page) " 页 共 " counter(pages) " 页"; font-size: 9pt; color: #666; } }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
   body, * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   img { max-width: 100%; }

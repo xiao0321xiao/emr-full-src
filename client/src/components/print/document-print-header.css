@@ -39,7 +39,7 @@
 .doc-print-header .doc-header-row {
   display: flex;
   align-items: center;
-  justify-content: flex-start;
+  justify-content: center;
   gap: 16px;
   margin-bottom: 4px;
   transition: none !important;
@@ -47,7 +47,8 @@
 
 .doc-print-header .doc-emblem-wrap {
   flex-shrink: 0;
-  display: block;
+  display: flex;
+  align-items: center;
   overflow: visible;
   visibility: visible;
   opacity: 1;

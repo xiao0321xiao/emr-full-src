@@ -37,7 +37,7 @@ interface SurgeryRequestPrintProps {
     patientType?: string;
     allergies?: string;
     pastSurgeryHistory?: string;
-    pastMedicalHistory?: string;
+    pastHistory?: string;
     comorbidities?: string;
     patientCondition?: string;
     surgeries: SurgeryItemRow[] | string[];
@@ -350,11 +350,11 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
               <th style={labelStyle}>过敏史</th>
               <td style={valueStyle}>{data.allergies || '无'}</td>
               <th style={labelStyle}>既往史</th>
-              <td style={valueStyle}>{data.pastMedicalHistory || '无'}</td>
+              <td style={valueStyle}>{data.pastHistory || '—'}</td>
               <th style={labelStyle}>既往手术史</th>
-              <td style={valueStyle}>{data.pastSurgeryHistory || '无'}</td>
+              <td style={valueStyle}>{data.pastSurgeryHistory || '—'}</td>
               <th style={labelStyle}>合并症</th>
-              <td style={valueStyle}>{data.comorbidities || '无'}</td>
+              <td style={valueStyle}>{data.comorbidities || '—'}</td>
             </tr>
             {/* 第3.5行：病情 */}
             <tr className="no-break-inside">

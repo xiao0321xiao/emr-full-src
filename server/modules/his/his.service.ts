@@ -11,7 +11,7 @@ import {
   HttpException,
 } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
-import { eq, desc, and, or, ilike, like, count, sql, inArray, gte, lt, asc } from 'drizzle-orm';
+import { eq, desc, and, or, ilike, like, count, sql, inArray, gte, lt, asc, isNull } from 'drizzle-orm';
 import { randomBytes, pbkdf2Sync } from 'crypto';
 import {
   hisDepartments,
@@ -7997,6 +7997,9 @@ export class HisService implements OnModuleInit {
       skinTest: row.skinTest ?? undefined,
       isDaySurgery: row.isDaySurgery ?? undefined,
       patientCondition: row.patientCondition ?? undefined,
+      pastHistory: row.pastHistory ?? undefined,
+      pastSurgeryHistory: row.pastSurgeryHistory ?? undefined,
+      comorbidities: row.comorbidities ?? undefined,
       surgeryPurpose: row.surgeryPurpose ?? undefined,
       anesthesiaType: row.anesthesiaType ?? undefined,
       diagnosis: row.diagnosis ?? undefined,
@@ -8075,6 +8078,9 @@ export class HisService implements OnModuleInit {
       skinTest: dto.skinTest,
       isDaySurgery: dto.isDaySurgery,
       patientCondition: dto.patientCondition,
+      pastHistory: dto.pastHistory,
+      pastSurgeryHistory: dto.pastSurgeryHistory,
+      comorbidities: dto.comorbidities,
       surgeryPurpose: dto.surgeryPurpose,
       anesthesiaType: dto.anesthesiaType,
       diagnosis: dto.diagnosis,
@@ -8140,7 +8146,7 @@ export class HisService implements OnModuleInit {
   }
 
   async getSurgeryRequest(id: string): Promise<HisSurgeryRequest> {
-    const rows = await this.db.select().from(hisSurgeryRequests).where(eq(hisSurgeryRequests.id, id));
+    const rows = await this.db.select().from(hisSurgeryRequests).where(and(eq(hisSurgeryRequests.id, id), isNull(hisSurgeryRequests.deletedAt)));
     if (rows.length === 0) throw new NotFoundException('手术申请不存在');
     return this.toSurgeryRequest(rows[0]);
   }
@@ -8150,6 +8156,7 @@ export class HisService implements OnModuleInit {
     const pageSize = params.pageSize || 20;
 
     const conditions = [];
+    conditions.push(isNull(hisSurgeryRequests.deletedAt));
     if (params.status) conditions.push(eq(hisSurgeryRequests.status, params.status));
     if (params.patientName) conditions.push(ilike(hisSurgeryRequests.patientName, `%${params.patientName}%`));
     if (params.department) conditions.push(eq(hisSurgeryRequests.department, params.department));
@@ -8215,6 +8222,9 @@ export class HisService implements OnModuleInit {
     if (dto.skinTest !== undefined) patch.skinTest = dto.skinTest;
     if (dto.isDaySurgery !== undefined) patch.isDaySurgery = dto.isDaySurgery;
     if (dto.patientCondition !== undefined) patch.patientCondition = dto.patientCondition;
+    if (dto.pastHistory !== undefined) patch.pastHistory = dto.pastHistory;
+    if (dto.pastSurgeryHistory !== undefined) patch.pastSurgeryHistory = dto.pastSurgeryHistory;
+    if (dto.comorbidities !== undefined) patch.comorbidities = dto.comorbidities;
     if (dto.surgeryPurpose !== undefined) patch.surgeryPurpose = dto.surgeryPurpose;
     if (dto.anesthesiaType !== undefined) patch.anesthesiaType = dto.anesthesiaType;
     if (dto.diagnosis !== undefined) patch.diagnosis = dto.diagnosis;
@@ -8265,9 +8275,9 @@ export class HisService implements OnModuleInit {
   }
 
   async deleteSurgeryRequest(id: string): Promise<void> {
-    const existing = await this.db.select().from(hisSurgeryRequests).where(eq(hisSurgeryRequests.id, id));
+    const existing = await this.db.select().from(hisSurgeryRequests).where(and(eq(hisSurgeryRequests.id, id), isNull(hisSurgeryRequests.deletedAt)));
     if (existing.length === 0) throw new NotFoundException('手术申请不存在');
-    await this.db.delete(hisSurgeryRequests).where(eq(hisSurgeryRequests.id, id));
+    await this.db.update(hisSurgeryRequests).set({ deletedAt: new Date() }).where(eq(hisSurgeryRequests.id, id));
   }
 
   async submitSurgeryRequest(id: string): Promise<void> {
