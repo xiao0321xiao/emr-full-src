@@ -396,46 +396,43 @@ export function normalizeDiagnosisList(
   const result: NormalizedDiagnosisItem[] = [];
 
   for (const item of diagnoses) {
-    const isCustom = isCustomDiagnosisKey(item.diseaseKey);
-
-    const recordName =
-      item.diseaseName && item.diseaseName !== item.diseaseKey
-        ? item.diseaseName
-        : item.displayName && item.displayName !== item.diseaseKey
-        ? item.displayName
-        : item.name && item.name !== item.diseaseKey
-        ? item.name
-        : item.customName && item.customName !== item.diseaseKey
-        ? item.customName
-        : '';
+    const key = item.diseaseKey || '';
+    const isCustom = isCustomDiagnosisKey(key);
 
     let name = '';
 
-    if (recordName) {
-      name = recordName;
+    // ① 记录里显式保存的名称（不等于 key 时直接用）
+    const savedName =
+      (item.diseaseName && item.diseaseName !== key && !isCustomDiagnosisKey(item.diseaseName) && item.diseaseName) ||
+      (item.displayName && item.displayName !== key && !isCustomDiagnosisKey(item.displayName) && item.displayName) ||
+      (item.name && item.name !== key && !isCustomDiagnosisKey(item.name) && item.name) ||
+      (item.customName && item.customName !== key && !isCustomDiagnosisKey(item.customName) && item.customName) ||
+      '';
+
+    if (savedName && !isPureEnglishOrCode(savedName)) {
+      name = savedName;
     }
 
-    if (isCustom) {
-      const lookedUp = options?.customNameLookup?.(item.diseaseKey);
-      if (lookedUp && lookedUp !== item.diseaseKey && !isCustomDiagnosisKey(lookedUp)) {
+    // ② 预设字典：ICD map → 精神科 combo → 全科 general
+    //    无论 savedName 是否为空，只要 name 还是英文或空，就查预设字典
+    if (!name || isPureEnglishOrCode(name)) {
+      const mapped = getDiagnosisDisplayName(key);
+      if (mapped && mapped !== key && !isPureEnglishOrCode(mapped) && !isCustomDiagnosisKey(mapped)) {
+        name = mapped;
+      }
+    }
+
+    // ③ 自定义诊断字典（按 key 查）
+    if (isCustom && !name) {
+      const lookedUp = options?.customNameLookup?.(key);
+      if (lookedUp && lookedUp !== key && !isCustomDiagnosisKey(lookedUp)) {
         name = lookedUp;
       }
-      if (!name) {
-        continue;
-      }
-    } else {
-      if (!name) {
-        name = getDiagnosisDisplayName(item.diseaseKey, item.displayName);
-      }
-      if (!name || !name.trim()) {
-        continue;
-      }
-      if (isPureEnglishOrCode(name)) {
-        const remapped = getDiagnosisDisplayName(name);
-        if (remapped && remapped !== name && !isPureEnglishOrCode(remapped)) {
-          name = remapped;
-        }
-      }
+    }
+
+    // ④ 全空才丢弃
+    if (!name || !name.trim()) {
+      continue;
     }
 
     // 去重（按归一化后的 name）
