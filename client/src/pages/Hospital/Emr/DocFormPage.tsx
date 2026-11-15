@@ -1219,6 +1219,18 @@ export default function DocFormPage() {
             border-bottom: none !important;
             color: #000 !important;
             background: transparent !important;
+            padding-right: 4px !important;
+            flex: 0 0 auto !important;
+            width: auto !important;
+          }
+          /* 日期字段容器：打印时日期与时间紧邻 */
+          [data-print-content] .doc-date-field {
+            gap: 0 !important;
+          }
+          [data-print-content] .doc-date-field input[type="time"] {
+            width: auto !important;
+            padding: 0 !important;
+            margin-left: 0 !important;
           }
           /* shadcn Select trigger 的箭头隐藏 */
           [data-print-content] [data-slot="select-trigger"] svg {
@@ -2301,7 +2313,7 @@ function renderFormSections(
       const { date: datePart, time: timePart } = splitDateTime(val);
       const dateObj = datePart ? new Date(datePart) : undefined;
       return (
-        <div className="flex-1 w-full flex items-center gap-2 min-w-0">
+        <div className="flex-1 w-full flex items-center gap-2 min-w-0 doc-date-field">
           <Popover>
             <PopoverTrigger asChild>
               <button

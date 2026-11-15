@@ -297,7 +297,7 @@ export function OutpatientRecordA4({
       <div className="record-section section-block keep-together">
         <span className="section-label">初 步 印 象：</span>
         <div className="section-content" style={{ textIndent: 0 }}>
-          {renderPreliminaryImpression(content) || <span className="text-slate-400">未填写</span>}
+          {renderPreliminaryImpression(content) || <span className="text-slate-400">—</span>}
         </div>
       </div>
 
@@ -413,12 +413,14 @@ function renderPreliminaryImpression(content: OutpatientRecordA4Props['content']
   if (arr && arr.length > 0) {
     return arr
       .map((item) => {
-        const name = item.diseaseName || item.displayName
+        const name = item.diseaseName
+          || item.displayName
           || getDiagnosisDisplayName(item.diseaseKey || '', item.displayName)
+          || item.diseaseKey
           || '';
         return `${name}${item.suspected ? '？' : ''}`;
       })
-      .join('；');
+      .join('、');
   }
   const text = content.preliminaryDiagnosis || content.preliminaryImpression;
   if (text) return text;

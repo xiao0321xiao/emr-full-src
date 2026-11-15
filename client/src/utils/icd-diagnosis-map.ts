@@ -155,7 +155,7 @@ export function isCustomDiagnosisKey(key: string): boolean {
  * 获取诊断展示名
  * 查找优先级（保存什么显示什么，别名仅用于搜索命中）：
  * 1. fallback（即 displayName）：调用方传入的用户保存名称，直接返回（最高优先级）
- * 2. 自定义诊断：优先用 fallback/customName，没有时返回空字符串（不显示原始 key）
+ * 2. 自定义诊断：优先用 fallback/customName，没有时返回去前缀的原始文本（绝不留空）
  * 3. ICD_DIAGNOSIS_MAP 精确匹配 diseaseKey
  * 4. 去掉 custom- 前缀后再查 ICD_DIAGNOSIS_MAP
  * 5. GENERAL_DIAGNOSES 精确匹配
@@ -165,12 +165,15 @@ export function isCustomDiagnosisKey(key: string): boolean {
 export function getDiagnosisDisplayName(diseaseKey: string, fallback?: string): string {
   if (!diseaseKey) return fallback || '';
 
-  // 自定义诊断：优先用 fallback/customName，名称为空则返回空字符串
+  // 自定义诊断：优先用 fallback/customName，名称为空则返回去前缀的原始文本（绝不留空）
   if (isCustomDiagnosisKey(diseaseKey)) {
     if (fallback && fallback !== diseaseKey && !isCustomDiagnosisKey(fallback)) {
       return fallback;
     }
-    return '';
+    return diseaseKey
+      .replace(/^cust:/, '')
+      .replace(/^custom-user-/, '')
+      .replace(/^custom-/, '');
   }
 
   // displayName / fallback 最高优先级：保存什么显示什么
