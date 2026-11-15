@@ -47,47 +47,45 @@ export const SignatureRow: React.FC<SignatureRowProps> = ({
         {label}
       </span>
 
-      {/* 签名图容器 */}
+      {/* 签名区：姓名在左，签名图在右，同行垂直居中 */}
       <div
         style={{
-          width: 160,
-          height: 48,
-          minWidth: 160,
-          maxWidth: 160,
-          overflow: 'hidden',
           display: 'flex',
           alignItems: 'center',
-          justifyContent: 'center',
+          justifyContent: 'flex-start',
+          gap: '8px',
           flexShrink: 0,
+          height: 48,
+          minWidth: 160,
         }}
       >
+        {fallbackName ? (
+          <span
+            style={{
+              fontFamily,
+              fontSize,
+              color: '#000',
+              whiteSpace: 'nowrap',
+              lineHeight: 1,
+            }}
+          >
+            {fallbackName}
+          </span>
+        ) : null}
         {signatureUrl ? (
           <Image
             src={signatureUrl}
             alt={`${fallbackName || ''}签名`}
             style={{
-              maxWidth: '100%',
-              maxHeight: '100%',
+              maxWidth: '160px',
+              maxHeight: '48px',
               width: 'auto',
               height: 'auto',
               objectFit: 'contain',
               backgroundColor: 'transparent',
               display: 'block',
-              margin: '0 auto',
             }}
           />
-        ) : fallbackName ? (
-          <span
-            style={{
-              fontFamily: '"KaiTi", "楷体", "STKaiti", serif',
-              fontSize: 22,
-              color: '#000',
-              whiteSpace: 'nowrap',
-              lineHeight: 1.2,
-            }}
-          >
-            {fallbackName}
-          </span>
         ) : null}
       </div>
 
@@ -282,17 +280,41 @@ const SignatureBlockItem: React.FC<{
     <div ref={blockRef} style={blockStyle}>
       <div style={labelRowStyle}>
         <span>
-          {item.label}：{item.name || ''}
+          {item.label}：
         </span>
       </div>
-      <SignatureImage
-        src={item.signatureUrl}
-        alt={`${item.name || item.label}签名`}
-        width={sigW}
-        height={sigH}
-        justify={isRow ? 'flex-start' : 'flex-start'}
-        showUnderline={isRow}
-      />
+      <div
+        style={{
+          width: '100%',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'flex-start',
+          gap: '7px',
+          minHeight: sigH,
+        }}
+      >
+        {item.name ? (
+          <span
+            style={{
+              fontFamily,
+              fontSize: `clamp(10px, ${fontSize}px, 16px)`,
+              color: '#000',
+              whiteSpace: 'nowrap',
+              lineHeight: 1,
+            }}
+          >
+            {item.name}
+          </span>
+        ) : null}
+        <SignatureImage
+          src={item.signatureUrl}
+          alt={`${item.name || item.label}签名`}
+          width={sigW}
+          height={sigH}
+          justify="flex-start"
+          showUnderline={isRow}
+        />
+      </div>
       <div style={dateStyle}>
         日期：{item.date ? formatCnDateTime(item.date) : ''}
       </div>

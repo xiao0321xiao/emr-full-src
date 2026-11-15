@@ -516,7 +516,7 @@ const paginateByContinuousCrop = (
         width: t.widthPx * pixelRatio,
       }));
 
-      const pages: string[] = [];
+      const pageCanvases: HTMLCanvasElement[] = [];
       let y = padTopPx;
 
       while (y < fullH - padBottomPx + 0.5) {
@@ -596,12 +596,104 @@ const paginateByContinuousCrop = (
           }
         }
 
-        pages.push(canvas.toDataURL('image/png'));
+        // 表格跨页断口：补横线封口
+        const pageBottomY = pageContentStartY + srcH;
+
+        // 顶部续表线：内容区顶部落在表格主体内（非表头区域）
+        for (const tbl of imgTables) {
+          if (
+            pageContentStartY > tbl.topY + tbl.theadH
+            && pageContentStartY < tbl.bottomY
+          ) {
+            const lineX = padSidePx + (tbl.leftX - offsetX);
+            const lineY = contentDstY; // 重复表头底部 = 内容区最顶部
+            const lineW = tbl.width;
+            ctx.strokeStyle = '#000000';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(lineX, lineY + 0.5);
+            ctx.lineTo(lineX + lineW, lineY + 0.5);
+            ctx.stroke();
+            // 左右竖线小延伸
+            ctx.beginPath();
+            ctx.moveTo(lineX + 0.5, lineY - 1);
+            ctx.lineTo(lineX + 0.5, lineY + 2);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(lineX + lineW - 0.5, lineY - 1);
+            ctx.lineTo(lineX + lineW - 0.5, lineY + 2);
+            ctx.stroke();
+            break;
+          }
+        }
+
+        // 底部未完线：内容区底部落在表格内
+        for (const tbl of imgTables) {
+          if (
+            pageBottomY > tbl.topY
+            && pageBottomY < tbl.bottomY
+            && pageBottomY > tbl.topY + tbl.theadH
+          ) {
+            const lineX = padSidePx + (tbl.leftX - offsetX);
+            const lineY = contentDstY + srcH; // 内容区底部
+            const lineW = tbl.width;
+            ctx.strokeStyle = '#000000';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(lineX, lineY - 0.5);
+            ctx.lineTo(lineX + lineW, lineY - 0.5);
+            ctx.stroke();
+            // 左右竖线小延伸
+            ctx.beginPath();
+            ctx.moveTo(lineX + 0.5, lineY - 2);
+            ctx.lineTo(lineX + 0.5, lineY + 1);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(lineX + lineW - 0.5, lineY - 2);
+            ctx.lineTo(lineX + lineW - 0.5, lineY + 1);
+            ctx.stroke();
+            break;
+          }
+        }
+
+        pageCanvases.push(canvas);
         y += contentH - extraHeaderH;
 
         if (y >= fullH - padBottomPx) break;
       }
 
+      // 第二遍：给每页加页脚（此时 totalPages 已知）
+      const totalPages = pageCanvases.length;
+      const footerFontSize = Math.round(11 * pixelRatio);
+      const footerY = pageH - padBottomPx / 2;
+
+      for (let i = 0; i < pageCanvases.length; i += 1) {
+        const c = pageCanvases[i];
+        const cctx = c.getContext('2d');
+        if (!cctx) continue;
+
+        cctx.fillStyle = '#333333';
+        cctx.font = `${footerFontSize}px sans-serif`;
+        cctx.textBaseline = 'alphabetic';
+
+        // 左侧：单位名称
+        cctx.textAlign = 'left';
+        cctx.fillText(
+          '奶龙国第一人民医院临床心理测评中心',
+          padSidePx,
+          footerY,
+        );
+
+        // 右侧：页码
+        cctx.textAlign = 'right';
+        cctx.fillText(
+          `第 ${i + 1} 页 共 ${totalPages} 页`,
+          pageW - padSidePx,
+          footerY,
+        );
+      }
+
+      const pages: string[] = pageCanvases.map((c) => c.toDataURL('image/png'));
       resolve(pages);
     };
     img.onerror = () => reject(new Error('长图加载失败'));
