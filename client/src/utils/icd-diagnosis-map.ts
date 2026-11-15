@@ -280,7 +280,9 @@ export function normalizeDiagnosisList(
   diagnoses: Array<{
     diseaseKey: string;
     displayName?: string;
+    name?: string;
     customName?: string;
+    diseaseName?: string;
     icd10?: string;
     isSuspected?: boolean;
   }>,
@@ -293,20 +295,28 @@ export function normalizeDiagnosisList(
   for (const item of diagnoses) {
     const isCustom = isCustomDiagnosisKey(item.diseaseKey);
 
-    // 用与 getDiseaseName 一致的逻辑取显示名：customName > displayName 映射 > diseaseKey 映射
+    // 取显示名，优先级：displayName > name > customName > diseaseName > 字典映射
     let name: string;
-    if (item.customName) {
-      name = item.customName;
-    } else if (item.displayName && item.displayName !== item.diseaseKey) {
-      name = item.displayName;
+    const explicitName =
+      item.displayName && item.displayName !== item.diseaseKey
+        ? item.displayName
+        : item.name && item.name !== item.diseaseKey
+        ? item.name
+        : item.customName
+        ? item.customName
+        : item.diseaseName && item.diseaseName !== item.diseaseKey
+        ? item.diseaseName
+        : '';
+
+    if (explicitName) {
+      name = explicitName;
     } else {
       name = getDiagnosisDisplayName(item.diseaseKey, item.displayName);
     }
 
     if (!name || !name.trim()) continue;
 
-    // 自定义诊断：customName/displayName 是权威名称，跳过纯英文/编码过滤
-    // （用户可能手输英文病名也应保留）
+    // 自定义诊断：名称是权威值，跳过纯英文/编码过滤（用户手输英文病名也保留）
     if (!isCustom && isPureEnglishOrCode(name)) {
       const remapped = getDiagnosisDisplayName(name);
       if (remapped && remapped !== name && !isPureEnglishOrCode(remapped)) {

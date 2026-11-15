@@ -222,6 +222,16 @@ const CombinedReportPage: React.FC = () => {
       @page {
         size: A4 portrait;
         margin: 20mm;
+        @bottom-left {
+          content: "${FOOTER_LEFT}";
+          font-size: 10px;
+          color: #a0aec0;
+        }
+        @bottom-right {
+          content: "第 " counter(page) " 页 共 " counter(pages) " 页";
+          font-size: 10px;
+          color: #a0aec0;
+        }
       }
       * {
         box-sizing: border-box;
@@ -247,11 +257,21 @@ const CombinedReportPage: React.FC = () => {
         min-height: auto;
       }
       .a4-report-page table {
-        border-collapse: collapse;
+        border-collapse: collapse !important;
+      }
+      .a4-report-page table thead {
+        display: table-header-group;
+      }
+      .a4-report-page table tr {
+        page-break-inside: avoid;
+        break-inside: avoid;
       }
       .a4-report-page table th,
       .a4-report-page table td {
         border: 1px solid #cbd5e0;
+      }
+      .report-footer-static {
+        display: none !important;
       }
       img {
         max-width: 100%;
@@ -742,6 +762,7 @@ const CombinedReportPage: React.FC = () => {
 
           {/* 页脚：仅显示一次 */}
           <div
+            className="report-footer-static"
             style={{
               marginTop: '28px',
               paddingTop: '12px',

@@ -23,6 +23,13 @@
   display: none;
 }
 
+.doc-print-header .doc-header-row-wrap {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  overflow: visible;
+}
+
 .doc-print-header .doc-header-row {
   display: flex;
   align-items: center;

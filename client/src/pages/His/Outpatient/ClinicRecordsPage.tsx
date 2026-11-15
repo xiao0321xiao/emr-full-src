@@ -2995,7 +2995,12 @@ export default function ClinicRecordsPage() {
                      detailRecord?.preliminaryImpressions?.length ? (
                        <div className="text-sm text-slate-700 leading-relaxed">
                          {detailRecord.preliminaryImpressions
-                           .map((d) => `${d.diseaseName || getDiagnosisDisplayName(d.diseaseKey || '', d.diseaseName) || ''}${d.suspected ? '（疑似）' : ''}`)
+                           .map((d) => {
+                             const dExt = d as ClinicPreliminaryImpressionItem & { displayName?: string; name?: string; customName?: string };
+                             const fallback = dExt.displayName || dExt.name || dExt.customName || d.diseaseName;
+                             const diagName = getDiagnosisDisplayName(d.diseaseKey || '', fallback) || fallback || d.diseaseName || '';
+                             return `${diagName}${d.suspected ? '（疑似）' : ''}`;
+                           })
                            .join('；')}
                        </div>
                      ) : (
