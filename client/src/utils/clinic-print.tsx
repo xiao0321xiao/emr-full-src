@@ -629,76 +629,53 @@ export function buildPrintHtml(
 
   // 体格检查
   const physExam = record.physicalExam as ClinicPhysicalExam | undefined;
-  const consciousness = physExam?.consciousness ?? [];
-  const orientation = physExam?.orientation ?? [];
-  const perception = physExam?.perception ?? [];
-  const thinking = physExam?.thinking ?? [];
-  const emotion = physExam?.emotion ?? [];
-  const cognition = physExam?.cognition ?? [];
-  const behavior = physExam?.behavior ?? [];
 
-  const neuroPsychHtmlItems = [
-    {
-      label: '意识',
-      items: consciousness,
-      notes: physExam?.consciousnessNotes ?? '',
-    },
-    {
-      label: '定向力',
-      items: orientation,
-      notes: physExam?.orientationNotes ?? '',
-    },
-    {
-      label: '感知觉',
-      items: perception,
-      notes: physExam?.perceptionNotes ?? '',
-    },
-    {
-      label: '思维',
-      items: thinking,
-      notes: physExam?.thinkingNotes ?? '',
-    },
-    {
-      label: '情感',
-      items: emotion,
-      notes: physExam?.emotionNotes ?? '',
-    },
-    {
-      label: '认知功能',
-      items: cognition,
-      notes: physExam?.cognitionNotes ?? '',
-    },
-    {
-      label: '意志行为',
-      items: behavior,
-      notes: physExam?.behaviorNotes ?? '',
-    },
-  ].filter((item) => {
-    const hasItems = item.items.some((s: string) => s.trim().length > 0);
-    const hasNotes = !!(item.notes && item.notes.trim().length > 0);
-    return hasItems || hasNotes;
-  });
+  const neuroPsychFields = [
+    { label: '意识', items: physExam?.consciousness ?? [], notes: physExam?.consciousnessNotes ?? '' },
+    { label: '定向力', items: physExam?.orientation ?? [], notes: physExam?.orientationNotes ?? '' },
+    { label: '感知觉', items: physExam?.perception ?? [], notes: physExam?.perceptionNotes ?? '' },
+    { label: '思维', items: physExam?.thinking ?? [], notes: physExam?.thinkingNotes ?? '' },
+    { label: '情感', items: physExam?.emotion ?? [], notes: physExam?.emotionNotes ?? '' },
+    { label: '认知功能', items: physExam?.cognition ?? [], notes: physExam?.cognitionNotes ?? '' },
+    { label: '意志行为', items: physExam?.behavior ?? [], notes: physExam?.behaviorNotes ?? '' },
+  ];
 
-  const neuroPsychHtml =
-    neuroPsychHtmlItems.length > 0
-      ? neuroPsychHtmlItems
-          .map(
-            (item) => {
-              const validItems = item.items.filter((s: string) => s.trim().length > 0);
-              const mainContent = validItems.join('、') || '';
-              const fullContent = item.notes
-                ? mainContent
-                  ? `${mainContent}，${item.notes}`
-                  : item.notes
-                : mainContent;
-              return `
+  const fieldHasValue = (items: string[], notes: string): boolean => {
+    return items.some((s: string) => s.trim().length > 0) || (notes?.trim().length > 0 ?? false);
+  };
+
+  const neuroPsychItems = neuroPsychFields.filter((f) => fieldHasValue(f.items, f.notes));
+  const hasSupplementary = !!(physExam?.notes && physExam.notes.trim().length > 0);
+
+  const showNeuroBlock = neuroPsychItems.length > 0 || hasSupplementary;
+
+  const neuroPsychListHtml = neuroPsychItems
+    .map((item) => {
+      const validItems = item.items.filter((s: string) => s.trim().length > 0);
+      const mainContent = validItems.join('、') || '';
+      const fullContent = item.notes && item.notes.trim()
+        ? mainContent
+          ? `${mainContent}，${item.notes.trim()}`
+          : item.notes.trim()
+        : mainContent;
+      return `
         <div class="neuro-item">
           <div>${item.label}：${fullContent}</div>
         </div>`;
-            },
-          )
-          .join('')
-      : '';
+    })
+    .join('');
+
+  const supplementaryHtml = hasSupplementary
+    ? `
+        <div class="neuro-item">
+          <div>补充说明：${physExam!.notes!.trim()}</div>
+        </div>`
+    : '';
+
+  const neuroPsychHtml = showNeuroBlock
+    ? `<div class="neuro-section">神经精神检查：</div>
+        <div class="neuro-list">${neuroPsychListHtml}${supplementaryHtml}</div>`
+    : '';
 
   const vitalSigns = physExam?.general?.trim()
     ? `一般状况：${physExam.general.trim()}`
@@ -722,23 +699,9 @@ export function buildPrintHtml(
       .join('')
     : '';
 
-  const hasTotalNotes = !!physExam?.notes?.trim();
-  const showNeuroSection = neuroPsychHtmlItems.length > 0 || hasTotalNotes;
-  const neuroPsychWithNotesHtml = showNeuroSection
-    ? [
-        neuroPsychHtml,
-        hasTotalNotes
-          ? `
-        <div class="neuro-item">
-          <div>补充说明：${physExam!.notes!.trim()}</div>
-        </div>`
-          : '',
-      ].join('')
-    : '';
-
   const hasPhysicalExamContent =
     !!vitalSigns
-    || showNeuroSection
+    || showNeuroBlock
     || specialtyExamItems.length > 0;
 
   const physicalExamHtml = hasPhysicalExamContent
@@ -746,11 +709,7 @@ export function buildPrintHtml(
     <div class="section-label">体 格 检 查：</div>
     <div class="section-body indent-text">
       ${vitalSigns ? `<div>${vitalSigns}</div>` : ''}
-      ${showNeuroSection
-        ? `<div class="neuro-section">神经精神检查：</div>
-        <div class="neuro-list">${neuroPsychWithNotesHtml}</div>`
-        : ''
-      }
+      ${neuroPsychHtml}
       ${specialtyExamHtml
         ? `<div class="neuro-section">专科检查：</div>
         <div class="neuro-list">${specialtyExamHtml}</div>`
