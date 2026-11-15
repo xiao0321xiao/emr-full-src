@@ -26,37 +26,101 @@ export const preloadImagesToDataUrl = async (root: HTMLElement): Promise<void> =
   const imgs = root.querySelectorAll('img');
   const promises: Promise<void>[] = [];
   imgs.forEach((img: HTMLImageElement) => {
-    if (!img.src || img.src.startsWith('data:')) return;
+    if (!img.src) {
+      return;
+    }
+    if (img.src.startsWith('data:')) {
+      img.loading = 'eager';
+      img.decoding = 'sync';
+      if (img.srcset) img.srcset = '';
+      img.style.display = 'inline-block';
+      img.style.visibility = 'visible';
+      promises.push(
+        new Promise<void>((resolve) => {
+          if (img.complete && img.naturalWidth > 0) {
+            resolve();
+            return;
+          }
+          const onDone = (): void => {
+            img.removeEventListener('load', onDone);
+            img.removeEventListener('error', onDone);
+            resolve();
+          };
+          img.addEventListener('load', onDone);
+          img.addEventListener('error', onDone);
+        }),
+      );
+      return;
+    }
     const originalSrc = img.src;
+    const originalDisplay = img.style.display;
+    const originalVisibility = img.style.visibility;
     img.loading = 'eager';
     img.decoding = 'sync';
+    img.style.display = 'inline-block';
+    img.style.visibility = 'visible';
+    if (img.srcset) img.srcset = '';
     promises.push(
       new Promise<void>((resolve) => {
         const loader = new Image();
         loader.crossOrigin = 'anonymous';
-        loader.onload = () => {
+        const finishWithFallback = (): void => {
           try {
+            const w = img.clientWidth || img.width || 100;
+            const h = img.clientHeight || img.height || 100;
             const canvas = document.createElement('canvas');
-            canvas.width = loader.naturalWidth;
-            canvas.height = loader.naturalHeight;
+            canvas.width = Math.max(1, Math.round(w * PIXEL_RATIO));
+            canvas.height = Math.max(1, Math.round(h * PIXEL_RATIO));
             const ctx = canvas.getContext('2d');
-            if (ctx && canvas.width > 0 && canvas.height > 0) {
-              ctx.drawImage(loader, 0, 0);
-              const dataUrl = canvas.toDataURL('image/png');
-              img.src = dataUrl;
-              if (img.srcset) img.srcset = '';
+            if (ctx) {
+              ctx.fillStyle = '#f1f5f9';
+              ctx.fillRect(0, 0, canvas.width, canvas.height);
+              ctx.strokeStyle = '#cbd5e1';
+              ctx.lineWidth = 2;
+              ctx.strokeRect(1, 1, canvas.width - 2, canvas.height - 2);
+              const placeholder = canvas.toDataURL('image/png');
+              img.src = placeholder;
+            } else {
+              img.src = originalSrc;
+              img.style.display = originalDisplay;
+              img.style.visibility = originalVisibility;
             }
           } catch (_e) {
             img.src = originalSrc;
+            img.style.display = originalDisplay;
+            img.style.visibility = originalVisibility;
           }
           resolve();
         };
+        loader.onload = () => {
+          if (loader.naturalWidth > 0 && loader.naturalHeight > 0) {
+            try {
+              const canvas = document.createElement('canvas');
+              canvas.width = loader.naturalWidth;
+              canvas.height = loader.naturalHeight;
+              const ctx = canvas.getContext('2d');
+              if (ctx && canvas.width > 0 && canvas.height > 0) {
+                ctx.drawImage(loader, 0, 0);
+                const dataUrl = canvas.toDataURL('image/png');
+                if (dataUrl && dataUrl.length > 100) {
+                  img.src = dataUrl;
+                  resolve();
+                  return;
+                }
+              }
+              finishWithFallback();
+            } catch (_e) {
+              finishWithFallback();
+            }
+          } else {
+            finishWithFallback();
+          }
+        };
         loader.onerror = () => {
-          img.src = originalSrc;
-          resolve();
+          finishWithFallback();
         };
         loader.src = originalSrc;
-      })
+      }),
     );
   });
   await Promise.all(promises);
@@ -357,6 +421,30 @@ const measureContentWidth = (
   };
 };
 
+const measureContentTop = (
+  img: HTMLImageElement,
+  threshold: number,
+): number => {
+  const canvas = document.createElement('canvas');
+  canvas.width = img.naturalWidth;
+  canvas.height = img.naturalHeight;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return 0;
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(img, 0, 0);
+  const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const data = imageData.data;
+  const width = canvas.width;
+  const height = canvas.height;
+  for (let y = 0; y < height; y += 1) {
+    if (!isRowAllWhite(data, width, y, threshold)) {
+      return Math.max(0, y);
+    }
+  }
+  return 0;
+};
+
 const loadImageFromDataUrl = (dataUrl: string): Promise<HTMLImageElement> => {
   return new Promise<HTMLImageElement>((resolve, reject) => {
     const img = new Image();
@@ -433,6 +521,7 @@ const sliceLongImageByBlankRows = (
   maxBacktrackPx: number,
   blankThreshold: number,
   safeCutLines: number[] = [],
+  originY = 0,
 ): SliceResult => {
   const canvas = document.createElement('canvas');
   canvas.width = img.naturalWidth;
@@ -455,7 +544,7 @@ const sliceLongImageByBlankRows = (
   const height = canvas.height;
 
   const pages: { startY: number; endY: number }[] = [];
-  let currentStart = 0;
+  let currentStart = Math.max(0, originY);
 
   while (currentStart < height) {
     const idealEnd = currentStart + pageContentHeight;
@@ -794,12 +883,15 @@ export async function exportA4PagedImages(
     setProgress('正在切分页面...');
     const longImg = await loadImageFromDataUrl(longImageDataUrl);
 
+    const originY = measureContentTop(longImg, BLANK_ROW_BRIGHTNESS);
+
     const sliceResult = sliceLongImageByBlankRows(
       longImg,
       CONTENT_HEIGHT_AT_2X,
       MAX_BACKTRACK_PX,
       BLANK_ROW_BRIGHTNESS,
       safeCutLines,
+      originY,
     );
 
     if (sliceResult.pages.length === 0) {
@@ -968,12 +1060,15 @@ export async function exportHtmlAsA4Images(
     setProgress('正在切分页面...');
     const longImg = await loadImageFromDataUrl(longImageDataUrl);
 
+    const originY = measureContentTop(longImg, BLANK_ROW_BRIGHTNESS);
+
     const sliceResult = sliceLongImageByBlankRows(
       longImg,
       CONTENT_HEIGHT_AT_2X,
       MAX_BACKTRACK_PX,
       BLANK_ROW_BRIGHTNESS,
       safeCutLines,
+      originY,
     );
 
     if (sliceResult.pages.length === 0) {

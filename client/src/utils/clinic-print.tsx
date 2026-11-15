@@ -641,7 +641,7 @@ export function buildPrintHtml(
   ];
 
   const fieldHasValue = (items: string[], notes: string): boolean => {
-    return items.some((s: string) => s.trim().length > 0) || (notes?.trim().length > 0 ?? false);
+    return items.some((s: string) => s.trim().length > 0) || (notes?.trim().length ?? 0) > 0;
   };
 
   const neuroPsychItems = neuroPsychFields.filter((f) => fieldHasValue(f.items, f.notes));
