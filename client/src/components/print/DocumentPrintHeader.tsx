@@ -12,13 +12,15 @@ export interface DocumentPrintHeaderProps {
   emblemUrl?: string;
   className?: string;
   emblemMode?: 'fixed' | 'measure';
+  /** 院徽+院名行的整体缩放比例（默认1；0.8=缩至80%），二级标题和横线不受影响 */
+  nameRowScale?: number;
 }
 
 const DEFAULT_NAME = '奶龙国第一人民医院';
 const DEFAULT_EN = "NAILONGGUO FIRST PEOPLE'S HOSPITAL";
 
-const HEADER_WIDTH_PX = 642.844;
-const DIVIDER_WIDTH_PX = 642.844;
+export const HEADER_WIDTH_PX = 642.844;
+export const DIVIDER_WIDTH_PX = 642.844;
 const EMBLEM_DEFAULT_PX = 64;
 const EMBLEM_GAP_PX = 12;
 
@@ -30,9 +32,7 @@ function splitCnChars(text: string): string[] {
   return chars;
 }
 
-function splitEnWords(text: string): string[] {
-  return text.split(/\s+/).filter(Boolean);
-}
+
 
 export function DocumentPrintHeader({
   hospitalName = DEFAULT_NAME,
@@ -43,11 +43,11 @@ export function DocumentPrintHeader({
   emblemUrl,
   className = '',
   emblemMode = 'fixed',
+  nameRowScale = 1,
 }: DocumentPrintHeaderProps): React.ReactNode {
   const cls = 'doc-print-header' + (showDivider ? ' with-divider' : ' no-divider') + ' ' + className;
   const emblemSrc = emblemUrl || nailongEmblem;
   const cnChars = splitCnChars(hospitalName);
-  const enWords = splitEnWords(hospitalEnName);
 
   // 医院名相关 refs（用于测量院徽尺寸和英文院名缩放）
   const namesContainerRef = useRef<HTMLDivElement>(null);
@@ -64,6 +64,39 @@ export function DocumentPrintHeader({
   );
   const [enNameScale, setEnNameScale] = useState<number | null>(null);
   const [enTitleScale, setEnTitleScale] = useState<number | null>(null);
+  const [headerRowHeight, setHeaderRowHeight] = useState<number>(
+    EMBLEM_DEFAULT_PX + 4,
+  );
+  const headerRowRef = useRef<HTMLDivElement>(null);
+
+  // 测量 header-row 原始高度（用于缩放后 wrapper 高度计算）
+  useEffect(() => {
+    if (!headerRowRef.current || nameRowScale === 1) return;
+    const el = headerRowRef.current;
+    let rafId = 0;
+    let attempt = 0;
+    const measure = (): void => {
+      const h = el.getBoundingClientRect().height;
+      if (h <= 0) {
+        attempt += 1;
+        if (attempt < 3) {
+          rafId = requestAnimationFrame(measure);
+        }
+        return;
+      }
+      setHeaderRowHeight(h);
+    };
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => {
+        rafId = requestAnimationFrame(measure);
+      });
+    } else {
+      rafId = requestAnimationFrame(measure);
+    }
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+    };
+  }, [nameRowScale, hospitalName, hospitalEnName, emblemMode, emblemSize]);
 
   // 测量医院名区域：measure 模式下院徽边长 = 文字总高；英文院名 = 中文院名宽度（scaleX）
   useEffect(() => {
@@ -79,7 +112,7 @@ export function DocumentPrintHeader({
       const enEl = enNameRef.current;
       if (!namesEl || !cnEl) return;
 
-      const namesH = namesEl.getBoundingClientRect().height;
+      const namesH = namesEl.offsetHeight;
       const cnW = cnEl.getBoundingClientRect().width;
       const enW = enEl ? enEl.getBoundingClientRect().width : 0;
 
@@ -172,42 +205,62 @@ export function DocumentPrintHeader({
 
   return (
     <div className={cls} style={{ width: `${HEADER_WIDTH_PX}px` }}>
-      <div className="doc-header-row">
-        <Image
-          src={emblemSrc}
-          alt="医院院徽"
-          className="doc-hospital-emblem"
-          placeholder="empty"
+      <div
+        className="doc-header-row-wrap"
+        style={{
+          width: '100%',
+          display: 'flex',
+          justifyContent: 'center',
+          height: nameRowScale === 1 ? 'auto' : `${headerRowHeight * nameRowScale}px`,
+          overflow: 'visible',
+          marginBottom: nameRowScale === 1 ? 0 : '4px',
+        }}
+      >
+        <div
+          ref={headerRowRef}
+          className="doc-header-row"
           style={{
-            width: emblemMode === 'fixed' ? `${EMBLEM_DEFAULT_PX}px` : `${emblemSize}px`,
-            height: emblemMode === 'fixed' ? `${EMBLEM_DEFAULT_PX}px` : `${emblemSize}px`,
-            objectFit: 'contain',
+            transform: nameRowScale !== 1 ? `scale(${nameRowScale})` : undefined,
+            transformOrigin: 'center top',
+            width: `${HEADER_WIDTH_PX}px`,
+            flexShrink: 0,
+            marginBottom: 0,
           }}
-        />
-        <div ref={namesContainerRef} className="doc-hospital-names">
-          <div ref={cnNameRef} className="doc-hospital-name-cn">
-            {cnChars.map((ch: string, i: number) => (
-              <span key={i}>{ch}</span>
-            ))}
-          </div>
-          {hospitalEnName && (
-            <div
-              ref={enNameRef}
-              className="doc-hospital-name-en"
-              style={{
-                transform:
-                  enNameScale !== null
-                    ? `scaleX(${enNameScale})`
-                    : undefined,
-                transformOrigin: 'left center',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              {enWords.map((w: string, i: number) => (
-                <span key={i}>{w}</span>
+        >
+          <Image
+            src={emblemSrc}
+            alt="医院院徽"
+            className="doc-hospital-emblem"
+            placeholder="empty"
+            style={{
+              width: emblemMode === 'fixed' ? `${EMBLEM_DEFAULT_PX}px` : `${emblemSize}px`,
+              height: emblemMode === 'fixed' ? `${EMBLEM_DEFAULT_PX}px` : `${emblemSize}px`,
+              objectFit: 'contain',
+            }}
+          />
+          <div ref={namesContainerRef} className="doc-hospital-names">
+            <div ref={cnNameRef} className="doc-hospital-name-cn">
+              {cnChars.map((ch: string, i: number) => (
+                <span key={i}>{ch}</span>
               ))}
             </div>
-          )}
+            {hospitalEnName && (
+              <div
+                ref={enNameRef}
+                className="doc-hospital-name-en"
+                style={{
+                  transform:
+                    enNameScale !== null
+                      ? `scaleX(${enNameScale})`
+                      : undefined,
+                  transformOrigin: 'left center',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {hospitalEnName}
+              </div>
+            )}
+          </div>
         </div>
       </div>
       <div className="doc-record-title-wrap">
@@ -244,17 +297,14 @@ export function buildDocumentHeaderHtml(
     emblemUrl,
     className = '',
     emblemMode = 'fixed',
+    nameRowScale = 1,
   } = opts;
 
   const cls = 'doc-print-header' + (showDivider ? ' with-divider' : ' no-divider') + ' ' + className;
   const cnChars = splitCnChars(hospitalName);
-  const enWords = splitEnWords(hospitalEnName);
 
   const cnSpansHtml = cnChars
     .map((ch: string) => `<span>${ch}</span>`)
-    .join('');
-  const enSpansHtml = enWords
-    .map((word: string) => `<span>${word}</span>`)
     .join('');
 
   const titleCnHtml = title;
@@ -262,12 +312,14 @@ export function buildDocumentHeaderHtml(
     ? `<div class="doc-record-title-en" data-role="en-title">${titleEn}</div>`
     : '';
 
-  // autoFit 脚本：mount 后自动设置英文 scaleX；measure 模式下还设置院徽尺寸 = 文字总高
+  // autoFit 脚本：mount 后自动设置英文 scaleX；measure 模式下还设置院徽尺寸 = 文字总高；nameRowScale 时整体缩放院徽+院名行
   const autoFitScript = `<script>
 (function(){
   function tryFit(){
     var header = document.currentScript ? document.currentScript.parentElement : document.querySelector('.doc-print-header');
     if(!header) return;
+    var rowWrap = header.querySelector('[data-role="header-row-wrap"]');
+    var rowEl = header.querySelector('[data-role="header-row"]');
     var namesEl = header.querySelector('[data-role="hospital-names"]');
     var cnNameEl = header.querySelector('[data-role="cn-name"]');
     var enNameEl = header.querySelector('[data-role="en-name"]');
@@ -275,15 +327,24 @@ export function buildDocumentHeaderHtml(
     var cnTitleEl = header.querySelector('[data-role="cn-title"]');
     var enTitleEl = header.querySelector('[data-role="en-title"]');
     var isMeasure = header.getAttribute('data-emblem-mode') === 'measure';
+    var scale = parseFloat(header.getAttribute('data-name-row-scale') || '1');
 
     // 医院名区域测量
     if(namesEl && cnNameEl){
-      var namesH = namesEl.getBoundingClientRect().height;
+      // 先确保 row 是原始尺寸（去掉 scale 再测）
+      var originalTransform = rowEl ? rowEl.style.transform : '';
+      if(rowEl && scale !== 1) rowEl.style.transform = 'none';
+
+      var namesH = namesEl.offsetHeight;
       var cnNameW = cnNameEl.getBoundingClientRect().width;
+
       // measure 模式：院徽边长 = 文字总高 H
       if(isMeasure && emblemEl && namesH > 0){
         emblemEl.style.width = namesH + 'px';
         emblemEl.style.height = namesH + 'px';
+        // 重新测量
+        namesH = namesEl.getBoundingClientRect().height;
+        cnNameW = cnNameEl.getBoundingClientRect().width;
       }
       // 英文院名等宽于中文院名（始终scaleX校正）
       if(enNameEl && cnNameW > 0){
@@ -292,6 +353,16 @@ export function buildDocumentHeaderHtml(
           enNameEl.style.transform = 'scaleX(' + (cnNameW / enNameW) + ')';
           enNameEl.style.transformOrigin = 'left center';
         }
+      }
+
+      // nameRowScale：整体缩放 row，调整 wrap 高度
+      if(rowEl && rowWrap && scale !== 1){
+        var rowH = rowEl.getBoundingClientRect().height;
+        rowEl.style.transform = 'scale(' + scale + ')';
+        rowEl.style.transformOrigin = 'center top';
+        rowWrap.style.height = (rowH * scale) + 'px';
+      } else if(rowEl && originalTransform){
+        rowEl.style.transform = originalTransform;
       }
     }
 
@@ -323,12 +394,14 @@ export function buildDocumentHeaderHtml(
 <\/script>`;
 
   return `
-<div class="${cls}" style="width:${HEADER_WIDTH_PX}px;" data-emblem-mode="${emblemMode}">
-  <div class="doc-header-row">
-    <img src="${emblemUrl}" alt="医院院徽" class="doc-hospital-emblem" style="width:${EMBLEM_DEFAULT_PX}px;height:${EMBLEM_DEFAULT_PX}px;display:block;background:transparent;object-fit:contain;border-radius:50%;flex-shrink:0;" />
-    <div class="doc-hospital-names" data-role="hospital-names">
-      <div class="doc-hospital-name-cn" data-role="cn-name">${cnSpansHtml}</div>
-      ${hospitalEnName ? `<div class="doc-hospital-name-en" data-role="en-name" style="white-space:nowrap;">${enSpansHtml}</div>` : ''}
+<div class="${cls}" style="width:${HEADER_WIDTH_PX}px;" data-emblem-mode="${emblemMode}" data-name-row-scale="${nameRowScale}">
+  <div class="doc-header-row-wrap" data-role="header-row-wrap" style="width:100%;display:flex;justify-content:center;overflow:visible;${nameRowScale !== 1 ? 'margin-bottom:4px;' : ''}">
+    <div class="doc-header-row" data-role="header-row" style="width:${HEADER_WIDTH_PX}px;flex-shrink:0;${nameRowScale !== 1 ? 'transform:scale(' + nameRowScale + ');transform-origin:center top;' : ''}">
+      <img src="${emblemUrl}" alt="医院院徽" class="doc-hospital-emblem" style="width:${EMBLEM_DEFAULT_PX}px;height:${EMBLEM_DEFAULT_PX}px;display:block;background:transparent;object-fit:contain;border-radius:50%;flex-shrink:0;" />
+      <div class="doc-hospital-names" data-role="hospital-names">
+        <div class="doc-hospital-name-cn" data-role="cn-name">${cnSpansHtml}</div>
+        ${hospitalEnName ? `<div class="doc-hospital-name-en" data-role="en-name" style="white-space:nowrap;">${hospitalEnName}</div>` : ''}
+      </div>
     </div>
   </div>
   <div class="doc-record-title-wrap">
@@ -348,8 +421,7 @@ export const DOCUMENT_HEADER_CSS = `
 .doc-print-header .doc-hospital-names { display: flex; flex-direction: column; justify-content: center; flex: 1 1 auto; min-width: 0; gap: 4px; }
 .doc-print-header .doc-hospital-name-cn { display: flex; justify-content: flex-start; align-items: center; font-family: "SimHei", "黑体", "STHeiti", sans-serif; font-size: 22pt; font-weight: bold; color: #000; line-height: 1.2; letter-spacing: normal; min-height: 1.2em; }
 .doc-print-header .doc-hospital-name-cn > span { display: inline-block; }
-.doc-print-header .doc-hospital-name-en { display: inline-flex; justify-content: flex-start; align-items: center; gap: 0.35em; font-size: 10pt; color: #000; font-family: Georgia, serif; line-height: 1.2; white-space: nowrap; }
-.doc-print-header .doc-hospital-name-en > span { display: inline-block; }
+.doc-print-header .doc-hospital-name-en { display: inline-block; font-size: 10pt; color: #000; font-family: Georgia, serif; line-height: 1.2; white-space: nowrap; }
 .doc-print-header .doc-record-title-wrap { display: flex; flex-direction: column; align-items: center; margin-top: 6px; }
 .doc-print-header .doc-record-title { display: inline-block; font-size: 16pt; font-weight: bold; color: #000; font-family: "SimHei", "黑体", "STHeiti", sans-serif; line-height: 1.3; text-align: center; letter-spacing: normal; white-space: nowrap; }
 .doc-print-header .doc-record-title-en { display: block; font-size: 10pt; color: #000; margin-top: 4px; font-family: Georgia, serif; line-height: 1.3; text-align: center; letter-spacing: normal; white-space: nowrap; }

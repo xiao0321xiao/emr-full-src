@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { getSignatureByName, hasRealSignature } from '@client/src/utils/signature-utils';
 import { formatSurgeriesList } from '@client/src/utils/surgery-code';
 import { formatAge } from '@shared/utils/age';
-import { DocumentPrintHeader } from '@client/src/components/print/DocumentPrintHeader';
+import { DocumentPrintHeader, HEADER_WIDTH_PX } from '@client/src/components/print/DocumentPrintHeader';
 import { lookupIcd11ByName, formatDiagnosisDualCode } from '@client/src/data/icd-search';
 
 
@@ -128,7 +128,8 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
   };
 
   const outerStyle: React.CSSProperties = {
-    width: '100%',
+    width: `${HEADER_WIDTH_PX}px`,
+    margin: '0 auto',
     boxSizing: 'border-box',
     color: '#000',
     fontFamily: FONT,
@@ -167,9 +168,11 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
   };
 
   const valueStyle: React.CSSProperties = {
-    textAlign: 'center',
+    textAlign: 'left',
     verticalAlign: 'middle',
     whiteSpace: 'nowrap',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
     lineHeight: 1.5,
     backgroundColor: '#fff',
     color: '#000',
@@ -183,7 +186,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
   };
 
   const longValueStyle: React.CSSProperties = {
-    textAlign: 'center',
+    textAlign: 'left',
     verticalAlign: 'middle',
     whiteSpace: 'normal',
     wordBreak: 'break-all',
@@ -294,6 +297,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
         <DocumentPrintHeader
           title="手术申请单"
           titleEn="SURGERY REQUEST FORM"
+          nameRowScale={0.8}
           emblemMode="measure"
         />
         <div
@@ -318,7 +322,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
         </div>
 
         {/* 信息表格 */}
-        <table className="print-table" style={{ width: '100%', tableLayout: 'auto', borderCollapse: 'collapse' }}>
+        <table className="print-table" style={{ width: '100%', tableLayout: 'fixed', borderCollapse: 'collapse' }}>
           <tbody>
             {/* 第1行：姓名 / 性别 / 年龄 / 出生日期 / 科室 / 联系电话 */}
             <tr className="no-break-inside">
