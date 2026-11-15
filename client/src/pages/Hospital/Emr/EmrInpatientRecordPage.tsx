@@ -25,7 +25,7 @@ import { Image } from '@client/src/components/ui/image';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
-import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
+import { buildPrintHeaderHtml, EMR_HEADER_CSS } from '@client/src/utils/print-header';
 import {
   EmrSignatureBlock,
   formatDateTime,
@@ -210,7 +210,7 @@ export default function EmrInpatientRecordPage() {
 <style>
   @page { size: A4 portrait; margin: 12mm 15mm 15mm 18mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
-  ${PRINT_HEADER_CSS}
+  ${EMR_HEADER_CSS}
   .print-letterhead { position: relative; padding-bottom: 4px; margin-bottom: 14px; border-bottom: 1.5px solid #334155; }
   .print-title { color: #1e293b; }
   .print-patient-bar { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; color: #1e293b; padding: 2px 0; line-height: 1.6; }

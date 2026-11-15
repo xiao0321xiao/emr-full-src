@@ -22,6 +22,8 @@ export interface Patient {
   patientType: string;
   /** 入院日期（住院患者有） */
   admissionDate?: string;
+  /** 出院日期（住院患者有） */
+  dischargeDate?: string;
   diagnosis: string;
   /** 状态：active / inactive 等 */
   status?: string;

@@ -54,6 +54,13 @@ export const DEFAULT_HOSPITAL_EN = "NAILONGGUO FIRST PEOPLE'S HOSPITAL";
 
 export const PRINT_HEADER_CSS = DOCUMENT_HEADER_CSS;
 
+export const EMR_HEADER_CSS = DOCUMENT_HEADER_CSS + `
+.doc-print-header .doc-hospital-name-cn { font-size: 24pt; }
+.doc-print-header .doc-hospital-name-en { font-size: 11pt; }
+.doc-print-header .doc-record-title { font-size: 16pt; }
+.doc-print-header.with-divider::after { height: 2px; }
+`;
+
 export function buildPrintHeaderHtml(opts: BuildPrintHeaderOptions): string {
   const {
     emblemUrl,

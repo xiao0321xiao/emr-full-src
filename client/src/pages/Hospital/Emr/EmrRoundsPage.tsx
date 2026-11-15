@@ -34,7 +34,7 @@ import {
 import { Calendar } from '@client/src/components/ui/calendar';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
-import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
+import { buildPrintHeaderHtml, EMR_HEADER_CSS } from '@client/src/utils/print-header';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import DCWriter from '@client/src/components/DCWriter';
 import { useEmrPatient } from './EmrPatientContext';
@@ -110,6 +110,10 @@ export default function EmrRoundsPage() {
   const [records, setRecords] = useState<RoundsRecord[]>([]);
   const [signingDoctor, setSigningDoctor] = useState('');
   const [loadingBackend, setLoadingBackend] = useState(false);
+  const [viewMode, setViewMode] = useState<'a4' | 'timeline'>(() => {
+    const saved = typeof window !== 'undefined' ? localStorage.getItem('emr_rounds_view_mode') : null;
+    return (saved === 'timeline' ? 'timeline' : 'a4');
+  });
   // 统一编辑器状态（新增 + 编辑共用）
   const [showEditor, setShowEditor] = useState(false);
   const [editingRecord, setEditingRecord] = useState<RoundsRecord | null>(null);
@@ -123,7 +127,11 @@ export default function EmrRoundsPage() {
   const [inlineDraft, setInlineDraft] = useState<string>('');
   const STORAGE_KEY = 'emr_rounds';
 
-  // 切换患者时加载（优先 localStorage，空时从后端加载 senior_rounding）
+  useEffect(() => {
+    localStorage.setItem('emr_rounds_view_mode', viewMode);
+  }, [viewMode]);
+
+  // 切换患者时加载对应查房记录（优先 localStorage，空时从后端加载）
   useEffect(() => {
     if (!patient) {
       setRecords([]);
@@ -417,7 +425,7 @@ export default function EmrRoundsPage() {
 <style>
   @page { size: A4 portrait; margin: 12mm 15mm 15mm 18mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
-  ${PRINT_HEADER_CSS}
+  ${EMR_HEADER_CSS}
   .print-letterhead { position: relative; padding-bottom: 4px; margin-bottom: 14px; border-bottom: 1.5px solid #334155; }
   .print-title { color: #1e293b; }
   .print-patient-bar { display: flex; justify-content: space-between; align-items: stretch; font-size: 11.5px; color: #1a202c; padding: 4px 0; line-height: 1.5; font-family: "SimSun", "宋体", serif; gap: 0; border-bottom: 1.5px solid #334155; }
@@ -556,6 +564,32 @@ export default function EmrRoundsPage() {
               patientType="inpatient"
             />
           </div>
+          <div className="flex items-center bg-slate-100 rounded-md p-0.5 mr-2" role="tablist" aria-label="视图切换">
+            <Button
+              variant="ghost"
+              size="sm"
+              className={`h-7 text-xs px-3 rounded ${viewMode === 'a4' ? 'bg-white shadow-sm text-purple-600 font-medium' : 'text-slate-500 hover:text-slate-700'}`}
+              onClick={() => setViewMode('a4')}
+              role="tab"
+              aria-selected={viewMode === 'a4'}
+              title="纯文书视图"
+            >
+              <FileText className="w-3.5 h-3.5 mr-1" />
+              文书视图
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              className={`h-7 text-xs px-3 rounded ${viewMode === 'timeline' ? 'bg-white shadow-sm text-purple-600 font-medium' : 'text-slate-500 hover:text-slate-700'}`}
+              onClick={() => setViewMode('timeline')}
+              role="tab"
+              aria-selected={viewMode === 'timeline'}
+              title="时间线视图"
+            >
+              <Clock className="w-3.5 h-3.5 mr-1" />
+              时间线
+            </Button>
+          </div>
           <Button variant="outline" onClick={handlePrint}>
             <Printer className="w-4 h-4 mr-1" />
             打印
@@ -576,6 +610,7 @@ export default function EmrRoundsPage() {
       </div>
 
       {/* A4 文档视图：表头 + 内容 */}
+      {viewMode === 'a4' && (
       <EmrA4Container className="print:hidden">
         <EmrDocumentHeader title="上级医师查房记录" patient={patient} />
         <div className="text-sm text-slate-800" style={{ fontFamily: 'SimSun, 宋体, serif', lineHeight: 1.7 }}>
@@ -632,7 +667,9 @@ export default function EmrRoundsPage() {
           )}
         </div>
       </EmrA4Container>
+      )}
 
+      {viewMode === 'timeline' && (
       <Card className="print:hidden">
         <CardContent className="py-5">
           <div className="relative max-w-4xl mx-auto">
@@ -695,14 +732,16 @@ export default function EmrRoundsPage() {
           </div>
         </CardContent>
       </Card>
+      )}
 
       {/* 编辑器对话框（新增 + 编辑共用） */}
       <Dialog open={showEditor} onOpenChange={(open) => !open && setShowEditor(false)}>
-        <DialogContent className="max-w-2xl">
-          <DialogHeader>
+        <DialogContent className="max-w-2xl max-h-[calc(100vh-48px)] p-0 overflow-hidden flex flex-col">
+          <DialogHeader className="px-5 pt-4 pb-2 flex-shrink-0">
             <DialogTitle>{editingRecord ? '编辑查房记录' : '新增查房记录'}</DialogTitle>
           </DialogHeader>
-          <div className="space-y-4">
+          <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4">
+            <div className="space-y-4">
             <div className="flex items-center gap-3">
               <span className="text-sm text-slate-600 shrink-0">查房级别：</span>
               <div className="flex gap-2">
@@ -765,8 +804,9 @@ export default function EmrRoundsPage() {
                 className="w-56 text-sm"
               />
             </div>
+            </div>
           </div>
-          <DialogFooter>
+          <DialogFooter className="px-5 py-3 border-t border-slate-200 gap-2 flex-shrink-0">
             <Button variant="outline" onClick={() => setShowEditor(false)}>
               取消
             </Button>

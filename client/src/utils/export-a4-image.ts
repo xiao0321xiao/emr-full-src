@@ -393,13 +393,10 @@ const composeA4Pages = (
     outCtx.fillStyle = '#94a3b8';
     outCtx.textBaseline = 'alphabetic';
 
-    outCtx.textAlign = 'left';
-    outCtx.fillText(footerLeft, PADDING_PX_AT_2X, A4_HEIGHT_PX_AT_2X - FOOTER_BOTTOM);
-
-    outCtx.textAlign = 'right';
+    outCtx.textAlign = 'center';
     outCtx.fillText(
       `第 ${i + 1} 页 共 ${totalPages} 页`,
-      A4_WIDTH_PX_AT_2X - PADDING_PX_AT_2X,
+      A4_WIDTH_PX_AT_2X / 2,
       A4_HEIGHT_PX_AT_2X - FOOTER_BOTTOM,
     );
 

@@ -67,9 +67,11 @@ function inpatientToPatient(ip: HisInpatient): Patient {
     idCard: ip.idCard || '',
     address: ip.address || '',
     department: ip.currentDeptName || ip.admittingDeptName || '',
+    ward: ip.ward || '',
     bedNo: ip.bedNo || '',
     patientType: '住院',
     admissionDate: ip.admissionDate,
+    dischargeDate: ip.dischargeDate,
     diagnosis: ip.diagnosis || '',
   };
 }
