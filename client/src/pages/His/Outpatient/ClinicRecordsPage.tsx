@@ -437,6 +437,7 @@ export default function ClinicRecordsPage() {
         familyHistory: r.familyHistory || '',
         physicalExam: r.physicalExam as ClinicRecord['physicalExam'],
         auxiliaryExam: r.auxiliaryExam || '',
+        auxiliaryExamSpecialtyExams: r.auxiliaryExamSpecialtyExams || [],
         diagnoses: (r.diagnoses || []).map((d) => ({
           diseaseKey: d.diseaseKey || '',
           displayName: d.customName || d.diseaseKey || '',
@@ -2271,7 +2272,17 @@ export default function ClinicRecordsPage() {
 
     const hasGeneral = hasNotes(exam.general);
     const hasTotalNotes = hasNotes(exam.notes);
-    const hasSpecialty = (exam.customSpecialtyExams || []).some((e) => e.name);
+    // 合并 auxiliaryExamSpecialtyExams（新字段）和 customSpecialtyExams（旧字段，兼容旧数据），按 name 去重
+    const auxSpecialty = detailRecord?.auxiliaryExamSpecialtyExams ?? [];
+    const oldSpecialty = exam.customSpecialtyExams ?? [];
+    const seenNames = new Set<string>();
+    const mergedSpecialtyExams = [...auxSpecialty, ...oldSpecialty].filter((e) => {
+      if (!e.name) return false;
+      if (seenNames.has(e.name)) return false;
+      seenNames.add(e.name);
+      return true;
+    });
+    const hasSpecialty = mergedSpecialtyExams.length > 0;
 
     const hasNeuroContent = neuroVisibleItems.length > 0 || hasTotalNotes;
 
@@ -2311,8 +2322,7 @@ export default function ClinicRecordsPage() {
           <div>
             <div className="text-slate-700 font-medium text-xs">专科检查：</div>
             <div className="pl-4 space-y-1 mt-1">
-              {(exam.customSpecialtyExams || [])
-                .filter((e) => e.name)
+              {mergedSpecialtyExams
                 .map((item, idx) => (
                   <div key={idx}>
                     {item.category ? `${item.category}：` : ''}{item.name}：{item.result || '待查'}

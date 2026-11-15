@@ -108,7 +108,7 @@ import {
   type AnesthesiaOption,
 } from '@client/src/data/anesthesia-options';
 import * as api from '@client/src/api';
-import { getAssessmentsByClinicRecordId } from '@client/src/api';
+import { getAssessmentsByClinicRecordId, getCompletedScaleKeys } from '@client/src/api';
 import type { ClinicAssessmentResult } from '@shared/api.interface';
 import { createClinicRecord, updateClinicRecord } from '@client/src/api/his/clinic-records';
 import {
@@ -991,6 +991,8 @@ export default function ClinicWorkstationPage() {
   const [generatedScaleTasks, setGeneratedScaleTasks] = useState<ScaleTask[]>([]);
   const [scaleSearchText, setScaleSearchText] = useState('');
   const [scaleCategoryFilter, setScaleCategoryFilter] = useState<string>('all');
+  const [completedScaleKeys, setCompletedScaleKeys] = useState<Set<string>>(new Set());
+  const [completedScalesLoading, setCompletedScalesLoading] = useState<boolean>(false);
 
   // 心理测评结果 + 报告查看
   const [assessmentResults, setAssessmentResults] = useState<ClinicAssessmentResult[]>([]);
@@ -3560,12 +3562,28 @@ export default function ClinicWorkstationPage() {
                        <span className="text-sm font-medium">开转住院医嘱</span>
                        <span className="text-xs opacity-80">转科住院治疗</span>
                      </Button>
-                     <Button
+                       <Button
                         onClick={() => {
                           setScalePatientName(selectedPatient?.name || '');
                           setSelectedScaleKeys([]);
                           setGeneratedScaleTasks([]);
+                          setCompletedScaleKeys(new Set());
                           setScaleModalOpen(true);
+                          // 如果当前有已保存的病历（真实 UUID），拉取该病历下已完成的量表
+                          if (editingRecordId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(editingRecordId)) {
+                            setCompletedScalesLoading(true);
+                            getCompletedScaleKeys(editingRecordId)
+                              .then((res) => {
+                                setCompletedScaleKeys(new Set(res.scaleKeys));
+                              })
+                              .catch((err: unknown) => {
+                                logger.warn('获取已完成量表列表失败', err);
+                                setCompletedScaleKeys(new Set());
+                              })
+                              .finally(() => {
+                                setCompletedScalesLoading(false);
+                              });
+                          }
                         }}
                        className="h-20 flex-col gap-1.5 bg-purple-600 hover:bg-purple-700"
                        disabled={!selectedPatient}
@@ -6503,6 +6521,10 @@ export default function ClinicWorkstationPage() {
                       <Label className="text-sm font-medium text-slate-700">选择量表（可多选）</Label>
                       <span className="text-xs text-slate-500">
                         共 {availableScales.length} 项 · 已选 {selectedScaleKeys.length} 项
+                        {completedScaleKeys.size > 0 && (
+                          <span className="ml-2 text-emerald-600">已完成 {completedScaleKeys.size} 项</span>
+                        )}
+                        {completedScalesLoading && <span className="ml-2 text-slate-400">（同步中…）</span>}
                       </span>
                     </div>
                     <div className="flex gap-2">
@@ -6530,6 +6552,7 @@ export default function ClinicWorkstationPage() {
                       <div className="divide-y divide-slate-100">
                       {availableScales.map((s) => {
                         const checked = selectedScaleKeys.includes(s.key);
+                        const isCompleted = completedScaleKeys.has(s.key);
                         const subtitle = s.aliases.length > 0
                           ? s.aliases.slice(0, 3).join('、')
                           : s.categoryName;
@@ -6547,6 +6570,8 @@ export default function ClinicWorkstationPage() {
                             className={`w-full flex items-start gap-3 px-3 py-2.5 text-left transition-colors border-l-4 ${
                               checked
                                 ? 'bg-blue-50/60 border-blue-500'
+                                : isCompleted
+                                ? 'bg-slate-50 border-transparent opacity-70'
                                 : 'bg-white border-transparent hover:bg-slate-50'
                             }`}
                           >
@@ -6574,9 +6599,14 @@ export default function ClinicWorkstationPage() {
                             </div>
                             <div className="flex-1 min-w-0">
                               <div className={`text-sm font-medium truncate ${
-                                checked ? 'text-slate-900' : 'text-slate-800'
+                                checked ? 'text-slate-900' : isCompleted ? 'text-slate-500' : 'text-slate-800'
                               }`}>
                                 {s.name}
+                                {isCompleted && (
+                                  <span className="ml-2 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-emerald-100 text-emerald-700 align-middle">
+                                    已完成
+                                  </span>
+                                )}
                               </div>
                               {subtitle && (
                                 <div className="text-xs text-slate-400 truncate mt-0.5">
@@ -6585,7 +6615,9 @@ export default function ClinicWorkstationPage() {
                               )}
                             </div>
                             <div className="flex-shrink-0 text-right pt-0.5">
-                              <div className="text-sm font-medium text-amber-600">
+                              <div className={`text-sm font-medium ${
+                                isCompleted ? 'text-slate-400' : 'text-amber-600'
+                              }`}>
                                 ¥{s.price}
                               </div>
                               <div className="text-xs text-slate-400">{s.categoryName}</div>

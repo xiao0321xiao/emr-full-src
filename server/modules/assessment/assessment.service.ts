@@ -607,6 +607,24 @@ export class AssessmentService {
     };
   }
 
+  async getCompletedScaleKeysByClinicRecordId(clinicRecordId: string): Promise<string[]> {
+    if (!this.isValidUuid(clinicRecordId)) {
+      return [];
+    }
+    const rows = await this.db
+      .select({
+        scaleKey: assessments.scaleKey,
+      })
+      .from(assessments)
+      .where(eq(assessments.clinicRecordId, clinicRecordId));
+
+    const keys = new Set<string>();
+    for (const row of rows) {
+      if (row.scaleKey) keys.add(row.scaleKey);
+    }
+    return Array.from(keys);
+  }
+
   async findByClinicRecordId(clinicRecordId: string): Promise<ClinicAssessmentResult[]> {
     if (!this.isValidUuid(clinicRecordId)) {
       return [];

@@ -8,6 +8,7 @@ import type {
   GetAssessmentCodeResponse,
   ClinicAssessmentResult,
   SearchAssessmentsResponse,
+  GetCompletedScaleKeysResponse,
 } from '@shared/api.interface';
 
 @Controller('api/assessments')
@@ -47,6 +48,16 @@ export class AssessmentController {
     @Param('clinicRecordId') clinicRecordId: string,
   ): Promise<ClinicAssessmentResult[]> {
     return this.assessmentService.findByClinicRecordId(clinicRecordId);
+  }
+
+  @Get('completed-scales')
+  async getCompletedScaleKeys(
+    @Query('clinicRecordId') clinicRecordId?: string,
+  ): Promise<GetCompletedScaleKeysResponse> {
+    const keys = clinicRecordId
+      ? await this.assessmentService.getCompletedScaleKeysByClinicRecordId(clinicRecordId)
+      : [];
+    return { scaleKeys: keys };
   }
 
   @Get('codes/:code')

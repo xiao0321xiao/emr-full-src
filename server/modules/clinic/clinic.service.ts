@@ -1191,6 +1191,32 @@ export class ClinicService {
     userId: string,
     dto: CreateCustomDiagnosisRequest,
   ): Promise<CustomDiagnosis> {
+    // 按名称 + 科室去重：已存在则直接返回，不重复插入
+    const existing = await this.db
+      .select()
+      .from(customDiagnoses)
+      .where(
+        and(
+          eq(customDiagnoses.name, dto.name),
+          dto.department
+            ? eq(customDiagnoses.department, dto.department)
+            : isNull(customDiagnoses.department),
+          isNull(customDiagnoses.deletedAt),
+        ),
+      )
+      .limit(1);
+
+    if (existing.length > 0) {
+      const row = existing[0];
+      return {
+        id: row.id,
+        name: row.name,
+        department: row.department ?? undefined,
+        createdAt: row.createdAt ? row.createdAt.toISOString() : '',
+        updatedAt: row.updatedAt ? row.updatedAt.toISOString() : '',
+      };
+    }
+
     const [row] = await this.db
       .insert(customDiagnoses)
       .values({

@@ -203,6 +203,10 @@ export interface UpdateDocRecordRequest {
   status?: DocRecordStatus;
 }
 
+export interface GetCompletedScaleKeysResponse {
+  scaleKeys: string[];
+}
+
 export interface ClinicAssessmentResult {
   id: string;
   scaleKey: string;
@@ -562,6 +566,7 @@ export interface ClinicPhysicalExam {
 export interface ClinicDiagnosisItem {
   diseaseKey: string;
   displayName: string;
+  customName?: string;
   episodeType?: string;
   severity?: string;
   subtype?: string;
@@ -575,6 +580,7 @@ export interface ClinicDiagnosisItem {
 export interface ClinicPreliminaryImpressionItem {
   diseaseKey: string;
   diseaseName: string;
+  customName?: string;
   suspected: boolean;
 }
 
