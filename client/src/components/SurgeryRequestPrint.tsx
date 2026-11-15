@@ -39,6 +39,7 @@ interface SurgeryRequestPrintProps {
     pastSurgeryHistory?: string;
     pastMedicalHistory?: string;
     comorbidities?: string;
+    patientCondition?: string;
     surgeries: SurgeryItemRow[] | string[];
     surgeryCode?: string;
     estimatedDurationDisplay?: string;
@@ -354,6 +355,11 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
               <td style={valueStyle}>{data.pastSurgeryHistory || '无'}</td>
               <th style={labelStyle}>合并症</th>
               <td style={valueStyle}>{data.comorbidities || '无'}</td>
+            </tr>
+            {/* 第3.5行：病情 */}
+            <tr className="no-break-inside">
+              <th style={wideLabelStyle}>病情</th>
+              <td style={longValueStyle} colSpan={7}>{data.patientCondition || '—'}</td>
             </tr>
             {/* 第4行：拟施手术（多行 + 编码） */}
             <tr className="no-break-inside">
