@@ -498,6 +498,7 @@ const ClinicConsultPage = () => {
   const [customDrugRoute, setCustomDrugRoute] = useState('');
   const [customDrugDuration, setCustomDrugDuration] = useState('');
   const [customDrugQuantity, setCustomDrugQuantity] = useState('1');
+  const [customDrugUnit, setCustomDrugUnit] = useState('盒');
 
   // 辅助检查自定义项（开具弹窗用）
   const [auxExamCustomName, setAuxExamCustomName] = useState('');
@@ -2576,6 +2577,7 @@ const ClinicConsultPage = () => {
         usage: customDrugUsage,
        durationDays: customDrugDuration.trim(),
        quantity: customDrugQuantity.trim() || '1',
+       quantityUnit: customDrugUnit || '盒',
        dosage: '',
        duration: '',
        dosageMode: 'simple',
@@ -3049,6 +3051,7 @@ const ClinicConsultPage = () => {
            usage: p.usage,
           durationDays: durationDaysNum,
           quantity: quantityNum,
+          quantityUnit: p.quantityUnit || '盒',
           dosageMode: p.dosageMode,
           morningDosage: p.morningDosage,
           noonDosage: p.noonDosage,
@@ -5437,16 +5440,31 @@ const ClinicConsultPage = () => {
                     </div>
                     <div>
                       <label className="text-xs text-[#4a5568] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-                        数量（盒）
+                        数量
                       </label>
-                      <input
-                        type="text"
-                        value={customDrugQuantity}
-                        onChange={(e) => setCustomDrugQuantity(e.target.value)}
-                        placeholder="如 2"
-                        className={inputClass}
-                        style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '13px' }}
-                      />
+                      <div className="flex gap-1">
+                        <input
+                          type="text"
+                          value={customDrugQuantity}
+                          onChange={(e) => setCustomDrugQuantity(e.target.value)}
+                          placeholder="如 2"
+                          className={inputClass + ' flex-1'}
+                          style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '13px' }}
+                        />
+                        <select
+                          value={customDrugUnit}
+                          onChange={(e) => setCustomDrugUnit(e.target.value)}
+                          className={inputClass + ' w-16 flex-shrink-0'}
+                          style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '13px' }}
+                        >
+                          <option value="瓶">瓶</option>
+                          <option value="盒">盒</option>
+                          <option value="支">支</option>
+                          <option value="片">片</option>
+                          <option value="袋">袋</option>
+                          <option value="ml">ml</option>
+                        </select>
+                      </div>
                     </div>
                   </div>
                   <button
@@ -5482,7 +5500,7 @@ const ClinicConsultPage = () => {
                            </span>
                            <div className="flex-1 min-w-0">
                              <span className="text-sm text-[#1a202c] block" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-                               {drugDisplayName}
+                               {drugDisplayName}{p.quantity ? ` × ${p.quantity}${p.quantityUnit || '盒'}` : ''}
                              </span>
                              {(p.manufacturer || p.specLabel) && (
                                <span className="text-xs text-[#718096] block truncate" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
@@ -5772,22 +5790,43 @@ const ClinicConsultPage = () => {
                                </div>
                                <div>
                                  <label className="text-xs text-[#4a5568] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-                                   盒数
+                                   数量
                                  </label>
-                                 <input
-                                   type="text"
-                                   value={p.quantity || ''}
-                                   onChange={(e) =>
-                                     updatePrescriptionField(
-                                       index,
-                                       'quantity',
-                                       e.target.value,
-                                     )
-                                   }
-                                   placeholder="如 2"
-                                   className={inputClass}
-                                   style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                                 />
+                                 <div className="flex gap-1">
+                                   <input
+                                     type="text"
+                                     value={p.quantity || ''}
+                                     onChange={(e) =>
+                                       updatePrescriptionField(
+                                         index,
+                                         'quantity',
+                                         e.target.value,
+                                       )
+                                     }
+                                     placeholder="如 2"
+                                     className={inputClass + ' flex-1'}
+                                     style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                                   />
+                                   <select
+                                     value={p.quantityUnit || '盒'}
+                                     onChange={(e) =>
+                                       updatePrescriptionField(
+                                         index,
+                                         'quantityUnit',
+                                         e.target.value,
+                                       )
+                                     }
+                                     className={inputClass + ' w-14 flex-shrink-0'}
+                                     style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '12px' }}
+                                   >
+                                     <option value="瓶">瓶</option>
+                                     <option value="盒">盒</option>
+                                     <option value="支">支</option>
+                                     <option value="片">片</option>
+                                     <option value="袋">袋</option>
+                                     <option value="ml">ml</option>
+                                   </select>
+                                 </div>
                                </div>
                               </div>
 
@@ -5820,7 +5859,7 @@ const ClinicConsultPage = () => {
                                <p className="text-xs text-[#1a202c]" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
                                  {drugDisplayName}
                                  {p.manufacturer ? `[${p.manufacturer}]` : ''}
-                                 {p.specLabel ? `[${p.specLabel}]` : ''} X {p.quantity || '1'}{p.specLabel && p.specLabel.includes('瓶') ? '瓶' : p.specLabel && p.specLabel.includes('支') ? '支' : p.specLabel && p.specLabel.includes('板') ? '板' : p.specLabel && p.specLabel.includes('袋') ? '袋' : '盒'}
+                                 {p.specLabel ? `[${p.specLabel}]` : ''} X {p.quantity || '1'}{p.quantityUnit || (p.specLabel && p.specLabel.includes('瓶') ? '瓶' : p.specLabel && p.specLabel.includes('支') ? '支' : p.specLabel && p.specLabel.includes('板') ? '板' : p.specLabel && p.specLabel.includes('袋') ? '袋' : '盒')}
                                </p>
                               <p className="text-xs text-[#4a5568]" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
                                 {display.usageLine}

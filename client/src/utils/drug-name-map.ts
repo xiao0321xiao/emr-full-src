@@ -1,3 +1,5 @@
+import { loadCustomClinicDrugs } from '@client/src/utils/custom-clinic-drug-store';
+
 const DRUG_KEY_TO_GENERIC_NAME: Record<string, string> = {
   'sodium-valproate': '丙戊酸钠',
   'magnesium-valproate': '丙戊酸镁缓释片',
@@ -121,10 +123,33 @@ const DRUG_KEY_TO_GENERIC_NAME: Record<string, string> = {
   'st-johns-wort': '圣约翰草',
 };
 
+export function getCustomClinicDrugName(
+  drugKey: string,
+): string | undefined {
+  const rawKey = (drugKey || '').trim();
+  if (!rawKey || !rawKey.startsWith('custom-drug-')) return undefined;
+  const list = loadCustomClinicDrugs();
+  const found = list.find((d) => d.key === rawKey);
+  return found?.name;
+}
+
 export function getDrugDisplayName(
   drugKey: string,
   drugName?: string,
 ): string {
+  // custom-drug- 前缀：优先返回已有中文名，否则查自定义药物表
+  if (drugKey && drugKey.startsWith('custom-drug-')) {
+    if (
+      drugName &&
+      drugName.trim() &&
+      (/[\u4e00-\u9fa5]/.test(drugName.trim()) || !drugName.trim().startsWith('custom-drug-'))
+    ) {
+      return drugName.trim();
+    }
+    const customName = getCustomClinicDrugName(drugKey);
+    if (customName) return customName;
+  }
+
   // 已有明确中文名称直接返回
   if (drugName && drugName.trim() && !/^[a-z][a-z0-9-]*$/i.test(drugName.trim())) {
     return drugName.trim();

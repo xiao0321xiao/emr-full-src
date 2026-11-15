@@ -74,6 +74,7 @@ import {
 } from '@client/src/utils/doctor-signature';
 import { openPrintWindow } from '@client/src/utils/print-window';
 import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import {
   getAllRecords as getLocalClinicRecords,
   deleteRecord as deleteLocalClinicRecord,
@@ -448,7 +449,7 @@ export default function ClinicRecordsPage() {
         })) as ClinicRecord['diagnoses'],
         prescriptions: (r.prescriptions || []).map((p) => ({
           drugKey: p.drugKey || '',
-          drugName: p.customName || p.drugKey || '',
+          drugName: p.customName || p.drugName || p.drugKey || '',
           form: p.form || '',
           specLabel: p.specLabel || '',
           manufacturer: p.manufacturer || '',
@@ -459,6 +460,7 @@ export default function ClinicRecordsPage() {
           usage: p.usage || '',
           durationDays: p.durationDays ? Number(p.durationDays) : undefined,
           quantity: p.quantity ? Number(p.quantity) : undefined,
+          quantityUnit: p.quantityUnit || '',
           dosageMode: p.dosageMode,
           morningDosage: p.morningDosage,
           noonDosage: p.noonDosage,
@@ -1640,7 +1642,7 @@ export default function ClinicRecordsPage() {
       assessmentResultsMap[record.id] || [],
       signatureVisible,
       undefined,
-      { autoPrint: false, stamped: recordStamped, customDiagnoses },
+      { autoPrint: false, stamped: recordStamped, customDiagnoses, emblemDataUrl: new URL(nailongEmblem, window.location.href).href },
     );
     const title = `门诊病历 - ${record.patientName || ''}`;
     openPrintWindow(printHtml, title);
@@ -1660,7 +1662,7 @@ export default function ClinicRecordsPage() {
         assessmentResultsMap[detailRecord.id] || [],
         signatureVisible,
         undefined,
-        { autoPrint: false, stamped: recordStamped, customDiagnoses },
+        { autoPrint: false, stamped: recordStamped, customDiagnoses, emblemDataUrl: new URL(nailongEmblem, window.location.href).href },
       );
       await exportHtmlAsA4Images(printHtml, {
         fileName: `门诊病历-${detailRecord.patientName || ''}-${formatDate(detailRecord.visitDate || '')}`,
