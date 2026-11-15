@@ -45,6 +45,7 @@ import { Textarea } from '@client/src/components/ui/textarea';
 import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
 import SignatureSelect from '@client/src/components/SignatureSelect';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
+import type { SignatureRole } from '@client/src/utils/signature-utils';
 import { printElement } from '@client/src/utils/print-iframe';
 import SurgerySelect from '@client/src/components/SurgerySelect';
 import ExamItemSelect from '@client/src/components/selectors/ExamItemSelect';
@@ -161,6 +162,16 @@ const splitDateTime = (dtStr: string): { date: string; time: string } => {
     time: parts[1] || '00:00',
   };
 };
+
+const SIGNATURE_ROLES: SignatureRole[] = ['doctor', 'nurse', 'technician', 'therapist'];
+
+function getSignatureByAnyRole(name: string): string {
+  for (const role of SIGNATURE_ROLES) {
+    const url = getSignatureByName(name, role);
+    if (url) return url;
+  }
+  return '';
+}
 
 const splitDate = (dateStr: string) => {
   if (!dateStr) return { year: '____', month: '__', day: '__' };
@@ -585,6 +596,217 @@ function getFieldPlaceholder(label: string, section?: string): string {
   }
   // 3. 兜底
   return section ? `请输入${section}相关${label}内容` : `请输入${label}内容`;
+}
+
+function EditablePatientField({
+  label,
+  value,
+  onChange,
+  type = 'text',
+  options = [],
+  flex = 1,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  type?: 'text' | 'select';
+  options?: string[];
+  flex?: number;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [editVal, setEditVal] = useState(value);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    setEditVal(value);
+  }, [value]);
+
+  useEffect(() => {
+    if (editing && inputRef.current) {
+      inputRef.current.focus();
+      inputRef.current.select();
+    }
+  }, [editing]);
+
+  const save = () => {
+    setEditing(false);
+    if (editVal !== value) {
+      onChange(editVal);
+    }
+  };
+
+  return (
+    <div
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        flex,
+        minWidth: 0,
+        gap: '2px',
+      }}
+    >
+      <span
+        style={{
+          flexShrink: 0,
+          whiteSpace: 'nowrap',
+          width: '5em',
+          textAlign: 'justify',
+          textAlignLast: 'justify',
+          fontSize: '13px',
+        }}
+      >
+        {label}：
+      </span>
+      {editing && type === 'select' ? (
+        <select
+          value={editVal}
+          onChange={(e) => {
+            setEditVal(e.target.value);
+            onChange(e.target.value);
+            setEditing(false);
+          }}
+          onBlur={() => setEditing(false)}
+          autoFocus
+          style={{
+            flex: 1,
+            minWidth: 0,
+            fontSize: '13px',
+            fontFamily: '"SimSun", "宋体", serif',
+            border: 'none',
+            borderBottom: '1px solid #3b82f6',
+            outline: 'none',
+            background: 'transparent',
+            padding: '1px 0',
+            color: '#000',
+          }}
+        >
+          <option value="">　</option>
+          {options.map((opt) => (
+            <option key={opt} value={opt}>{opt}</option>
+          ))}
+        </select>
+      ) : editing ? (
+        <input
+          ref={inputRef}
+          type="text"
+          value={editVal}
+          onChange={(e) => setEditVal(e.target.value)}
+          onBlur={save}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') save();
+            if (e.key === 'Escape') {
+              setEditVal(value);
+              setEditing(false);
+            }
+          }}
+          style={{
+            flex: 1,
+            minWidth: 0,
+            fontSize: '13px',
+            fontFamily: '"SimSun", "宋体", serif',
+            border: 'none',
+            borderBottom: '1px solid #3b82f6',
+            outline: 'none',
+            background: 'transparent',
+            padding: '1px 0',
+            color: '#000',
+          }}
+        />
+      ) : (
+        <span
+          onClick={() => setEditing(true)}
+          style={{
+            flex: 1,
+            minWidth: 0,
+            cursor: 'text',
+            whiteSpace: 'nowrap',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            fontSize: '13px',
+            color: '#000',
+            padding: '1px 0',
+            borderBottom: value ? '1px dashed transparent' : '1px solid #94a3b8',
+            display: 'inline-block',
+          }}
+        >
+          {value || (editing ? '' : '　　　　　')}
+        </span>
+      )}
+    </div>
+  );
+}
+
+function EditableDateInline({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const [editing, setEditing] = useState(false);
+  const [editVal, setEditVal] = useState(value);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    setEditVal(value);
+  }, [value]);
+
+  useEffect(() => {
+    if (editing && inputRef.current) {
+      inputRef.current.focus();
+      inputRef.current.select();
+    }
+  }, [editing]);
+
+  const save = () => {
+    setEditing(false);
+    const v = editVal.trim();
+    if (v && v !== value) {
+      onChange(v);
+    }
+  };
+
+  const displayDate = formatChineseDate(splitDateTime(value).date) || '__________';
+
+  return editing ? (
+    <input
+      ref={inputRef}
+      type="text"
+      value={splitDateTime(editVal).date || editVal}
+      onChange={(e) => setEditVal(e.target.value)}
+      onBlur={save}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') save();
+        if (e.key === 'Escape') {
+          setEditVal(value);
+          setEditing(false);
+        }
+      }}
+      style={{
+        fontSize: '12px',
+        fontFamily: '"SimSun", "宋体", serif',
+        border: 'none',
+        borderBottom: '1px solid #3b82f6',
+        outline: 'none',
+        background: 'transparent',
+        padding: '1px 0',
+        color: '#475569',
+        width: '110px',
+        textAlign: 'left',
+      }}
+      placeholder="yyyy-mm-dd"
+    />
+  ) : (
+    <span
+      onClick={() => setEditing(true)}
+      style={{
+        cursor: 'text',
+        whiteSpace: 'nowrap',
+        color: '#475569',
+        padding: '1px 0',
+        borderBottom: value ? '1px dashed transparent' : '1px solid #94a3b8',
+        display: 'inline-block',
+        minWidth: '110px',
+        textAlign: 'left',
+      }}
+    >
+      {displayDate}
+    </span>
+  );
 }
 
 function isConsentTemplate(template: DocTemplate): boolean {
@@ -1580,17 +1802,67 @@ export default function DocFormPage() {
               maxWidth: '642.844px',
               margin: '0 auto 8px',
               fontSize: '13px',
+              fontFamily: '"SimSun", "宋体", serif',
               display: 'flex',
-              flexWrap: 'wrap',
-              justifyContent: 'space-between',
-              gap: '4px 16px',
+              flexDirection: 'column',
+              gap: '2px',
             }}>
-              <span>科　　别：{record.formData.department || record.formData.dept || '___________'}</span>
-              <span>床　　号：{record.formData.bedNo || '___________'}</span>
-              <span>姓　　名：{record.patientName || record.formData.patientName || '___________'}</span>
-              <span>性　　别：{record.formData.gender || '___________'}</span>
-              <span>年　　龄：{record.formData.age || '___________'}</span>
-              <span>住院号：{record.formData.inpatientNo || record.formData.patientNo || '___________'}</span>
+              {/* 第一行：姓名/性别/年龄/科别 */}
+              <div style={{ display: 'flex', width: '100%', gap: '1em' }}>
+                <EditablePatientField
+                  label="姓　　名"
+                  value={String(record.patientName || record.formData.patientName || '')}
+                  onChange={(v) => {
+                    updateField('patientName', v);
+                    setRecord((prev) => {
+                      if (!prev) return prev;
+                      return { ...prev, patientName: v };
+                    });
+                  }}
+                  flex={1}
+                />
+                <EditablePatientField
+                  label="性　　别"
+                  value={String(record.formData.gender || '')}
+                  onChange={(v) => updateField('gender', v)}
+                  type="select"
+                  options={['男', '女']}
+                  flex={1}
+                />
+                <EditablePatientField
+                  label="年　　龄"
+                  value={String(record.formData.age || '')}
+                  onChange={(v) => updateField('age', v)}
+                  flex={1}
+                />
+                <EditablePatientField
+                  label="科　　别"
+                  value={String(record.formData.department || record.formData.dept || '')}
+                  onChange={(v) => {
+                    updateField('department', v);
+                    updateField('dept', v);
+                  }}
+                  flex={1}
+                />
+              </div>
+              {/* 第二行：床号/住院号 */}
+              <div style={{ display: 'flex', width: '100%', gap: '1em' }}>
+                <EditablePatientField
+                  label="床　　号"
+                  value={String(record.formData.bedNo || '')}
+                  onChange={(v) => updateField('bedNo', v)}
+                  flex={1}
+                />
+                <EditablePatientField
+                  label="住 院 号"
+                  value={String(record.formData.inpatientNo || record.formData.patientNo || '')}
+                  onChange={(v) => {
+                    updateField('inpatientNo', v);
+                    updateField('patientNo', v);
+                  }}
+                  flex={2}
+                />
+              </div>
             </div>
           )}
               {template.id === 54 && (
@@ -1604,8 +1876,31 @@ export default function DocFormPage() {
                 </div>
               )}
               {template.id !== 54 && template.id !== 55 && !isConsentTemplate(template) && (
-                <div className="text-slate-500 text-center" style={{ fontSize: '12px', marginTop: '4px' }}>
-                  {template.desc}
+                <div style={{ fontSize: '12px', marginTop: '4px', position: 'relative' }}>
+                  <div className="text-slate-500 text-center" style={{ lineHeight: '1.5' }}>
+                    {template.desc}
+                  </div>
+                  {record.formData.assessmentDate !== undefined && (
+                    <div
+                      style={{
+                        position: 'absolute',
+                        right: 0,
+                        top: 0,
+                        fontSize: '12px',
+                        color: '#475569',
+                        fontFamily: '"SimSun", "宋体", serif',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '2px',
+                      }}
+                    >
+                      <span style={{ whiteSpace: 'nowrap' }}>测评日期：</span>
+                      <EditableDateInline
+                        value={String(record.formData.assessmentDate || '')}
+                        onChange={(v) => updateField('assessmentDate', v)}
+                      />
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -1627,35 +1922,40 @@ export default function DocFormPage() {
                 : renderFormSections(template.fields, record.formData, updateField, updateFieldArray, template.id, template.name,
                     template.id === 9 ? (
                       <div style={{ width: '100%', maxWidth: '100%', overflow: 'hidden', padding: '0 2px', boxSizing: 'border-box', fontSize: '12px', fontFamily: 'SimSun, "宋体", serif' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', rowGap: '3px', fontSize: '12px', color: '#000', lineHeight: '1.6', width: '100%' }}>
-                          <span style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
-                            <span style={{ whiteSpace: 'nowrap' }}>姓名：</span>
-                            <span style={{ minWidth: '3em', padding: '0 2px', textAlign: 'left', whiteSpace: 'nowrap', flexShrink: 0 }}>{record.patientName || String(record.formData.patientName || '—')}</span>
+                        <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', rowGap: '3px', fontSize: '12px', color: '#000', lineHeight: '1.6', width: '100%', justifyContent: 'space-between' }}>
+                          <span style={{ display: 'flex', alignItems: 'center', flex: 1, minWidth: 0 }}>
+                            <span style={{ whiteSpace: 'nowrap', flex: '0 0 auto' }}>姓名：</span>
+                            <span style={{ flex: '1 1 auto', minWidth: 0, padding: '0 2px', textAlign: 'left', whiteSpace: 'nowrap' }}>{record.patientName || String(record.formData.patientName || '')}</span>
                           </span>
-                          <span style={{ margin: '0 2px' }}>　</span>
-                          <span style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
-                            <span style={{ whiteSpace: 'nowrap' }}>性别：</span>
-                            <span style={{ minWidth: '3em', padding: '0 2px', textAlign: 'left', whiteSpace: 'nowrap', flexShrink: 0 }}>{String(record.formData.gender || '—')}</span>
+                          <span style={{ flex: '0 0 1em' }}>　</span>
+                          <span style={{ display: 'flex', alignItems: 'center', flex: 1, minWidth: 0 }}>
+                            <span style={{ whiteSpace: 'nowrap', flex: '0 0 auto' }}>性别：</span>
+                            <span style={{ flex: '1 1 auto', minWidth: 0, padding: '0 2px', textAlign: 'left', whiteSpace: 'nowrap' }}>{String(record.formData.gender || '')}</span>
                           </span>
-                          <span style={{ margin: '0 2px' }}>　</span>
-                          <span style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
-                            <span style={{ whiteSpace: 'nowrap' }}>年龄：</span>
-                            <span style={{ minWidth: '3em', padding: '0 2px', textAlign: 'left', whiteSpace: 'nowrap', flexShrink: 0 }}>{record.formData.age ? formatAge(Array.isArray(record.formData.age) ? record.formData.age.join('') : record.formData.age) : '—'}</span>
+                          <span style={{ flex: '0 0 1em' }}>　</span>
+                          <span style={{ display: 'flex', alignItems: 'center', flex: 1, minWidth: 0 }}>
+                            <span style={{ whiteSpace: 'nowrap', flex: '0 0 auto' }}>年龄：</span>
+                            <span style={{ flex: '1 1 auto', minWidth: 0, padding: '0 2px', textAlign: 'left', whiteSpace: 'nowrap' }}>{record.formData.age ? formatAge(Array.isArray(record.formData.age) ? record.formData.age.join('') : record.formData.age) : ''}</span>
                           </span>
-                          <span style={{ margin: '0 2px' }}>　</span>
-                          <span style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
-                            <span style={{ whiteSpace: 'nowrap' }}>科别：</span>
-                            <span style={{ minWidth: '5em', padding: '0 2px', textAlign: 'left', whiteSpace: 'nowrap', flexShrink: 0 }}>{String(record.formData.department || record.formData.dept || '—')}</span>
+                          <span style={{ flex: '0 0 1em' }}>　</span>
+                          <span style={{ display: 'flex', alignItems: 'center', flex: 1.5, minWidth: 0 }}>
+                            <span style={{ whiteSpace: 'nowrap', flex: '0 0 auto' }}>科别：</span>
+                            <span style={{ flex: '1 1 auto', minWidth: 0, padding: '0 2px', textAlign: 'left', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{String(record.formData.department || record.formData.dept || '')}</span>
                           </span>
-                          <span style={{ margin: '0 2px' }}>　</span>
-                          <span style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
-                            <span style={{ whiteSpace: 'nowrap' }}>床号：</span>
-                            <span style={{ minWidth: '3em', padding: '0 2px', textAlign: 'left', whiteSpace: 'nowrap', flexShrink: 0 }}>{String(record.formData.bedNo || '—')}</span>
+                          <span style={{ flex: '0 0 1em' }}>　</span>
+                          <span style={{ display: 'flex', alignItems: 'center', flex: 1.5, minWidth: 0 }}>
+                            <span style={{ whiteSpace: 'nowrap', flex: '0 0 auto' }}>病区：</span>
+                            <span style={{ flex: '1 1 auto', minWidth: 0, padding: '0 2px', textAlign: 'left', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{String(record.formData.ward || '')}</span>
                           </span>
-                          <span style={{ margin: '0 2px' }}>　</span>
-                          <span style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
-                            <span style={{ whiteSpace: 'nowrap' }}>住院号：</span>
-                            <span style={{ minWidth: '8em', padding: '0 2px', textAlign: 'left', whiteSpace: 'nowrap', flexShrink: 0 }}>{String(record.formData.inpatientNo || record.formData.patientNo || '—')}</span>
+                          <span style={{ flex: '0 0 1em' }}>　</span>
+                          <span style={{ display: 'flex', alignItems: 'center', flex: 1, minWidth: 0 }}>
+                            <span style={{ whiteSpace: 'nowrap', flex: '0 0 auto' }}>床号：</span>
+                            <span style={{ flex: '1 1 auto', minWidth: 0, padding: '0 2px', textAlign: 'left', whiteSpace: 'nowrap' }}>{String(record.formData.bedNo || '')}</span>
+                          </span>
+                          <span style={{ flex: '0 0 1em' }}>　</span>
+                          <span style={{ display: 'flex', alignItems: 'center', flex: 2, minWidth: 0 }}>
+                            <span style={{ whiteSpace: 'nowrap', flex: '0 0 auto' }}>住院号：</span>
+                            <span style={{ flex: '1 1 auto', minWidth: 0, padding: '0 2px', textAlign: 'left', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{String(record.formData.inpatientNo || record.formData.patientNo || '')}</span>
                           </span>
                         </div>
                       </div>
@@ -1826,6 +2126,7 @@ export default function DocFormPage() {
 // 判断字段是否为诊断类字段（用ICD搜索下拉替代普通文本输入）
 function isDiagnosisField(field: DocField): boolean {
   if (field.type !== 'textarea' && field.type !== 'text') return false;
+  if (field.label === '诊断依据') return false;
   return /诊断|初步印象|鉴别诊断/.test(field.label);
 }
 
@@ -1885,9 +2186,9 @@ function isStackedField(field: DocField): boolean {
   if (field.fullWidth) return true;
   if (field.type === 'textarea') return true;
   if ((field.span || 1) === 2) return true;
-  // 标签超过6个汉字（含标点）则换行
-  const labelLen = field.label.replace(/[^\u4e00-\u9fa5]/g, '').length;
-  if (labelLen > 6) return true;
+  // 标签过长（含括号/字母后总长度较大）则独占行，避免挤压输入框
+  const labelLen = field.label.length;
+  if (labelLen > 12) return true;
   return false;
 }
 
@@ -2167,8 +2468,11 @@ function renderFormSections(
         />
       );
     }
-    // type='doctor' 或评估者字段：签名样式（多选 + 姓名+签名图并排 + 日期在下方）
-    if (field.type === 'doctor' || isAssessorField(field)) {
+    // type='doctor'、评估者字段、或label含"签名"的text字段：签名样式（多选 + 姓名+签名图并排 + 日期在下方）
+    const isSignatureField =
+      field.type === 'doctor' || isAssessorField(field) ||
+      (field.type === 'text' && /签名|签字/.test(field.label));
+    if (isSignatureField) {
       const names = getArr(field.key);
       const isAssessor = isAssessorField(field);
       // 找同 section 的签名字段配对日期
@@ -2211,7 +2515,7 @@ function renderFormSections(
               {/* 签名图紧挨姓名右侧 */}
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                 {names.map((name: string, idx: number) => {
-                  const sigUrl = getSignatureByName(name, 'doctor');
+                  const sigUrl = getSignatureByAnyRole(name);
                   return (
                     <span
                       key={name + '-sig-' + idx}
@@ -2263,8 +2567,8 @@ function renderFormSections(
         <div className="flex-1 w-full">
           <div className="flex items-center justify-between flex-wrap gap-2">
             <SignatureSelect
-              role={isAssessor ? 'doctor' : 'doctor'}
-              mixedRoles={isAssessor ? ['doctor', 'therapist'] : undefined}
+              role="doctor"
+              mixedRoles={isAssessor ? ['doctor', 'therapist'] : ['doctor', 'nurse', 'technician', 'therapist']}
               label={field.label}
               values={names}
               onChange={(vals) => updateFieldArray(field.key, vals)}
@@ -2559,18 +2863,39 @@ function renderFormSections(
       );
     }
     if (field.type === 'textarea') {
+      const val = formData[field.key] || '';
       return (
         <Textarea
-          value={formData[field.key] || ''}
-          onChange={(e) => updateField(field.key, e.target.value)}
+          value={val}
+          onChange={(e) => {
+            updateField(field.key, e.target.value);
+            const ta = e.target as HTMLTextAreaElement;
+            ta.style.height = 'auto';
+            ta.style.height = ta.scrollHeight + 'px';
+          }}
+          onInput={(e) => {
+            const ta = e.currentTarget as HTMLTextAreaElement;
+            ta.style.height = 'auto';
+            ta.style.height = ta.scrollHeight + 'px';
+          }}
           placeholder={field.placeholder || getFieldPlaceholder(field.label, field.section)}
           className="w-full text-sm border-0 bg-transparent focus-visible:ring-0 resize-y doc-field-textarea"
           style={{
             fontFamily: '"SimSun", "宋体", serif',
-            lineHeight: '1.7',
-            minHeight: '80px',
-            padding: '6px 0',
+            lineHeight: '1.6',
+            minHeight: '1.6em',
+            height: val ? undefined : '1.6em',
+            padding: '2px 4px',
             boxSizing: 'border-box',
+            resize: 'vertical',
+            overflow: 'hidden',
+          }}
+          ref={(el) => {
+            if (el) {
+              el.style.height = 'auto';
+              const oneLineH = Math.ceil(parseFloat(getComputedStyle(el).fontSize || '14') * 1.6) + 4;
+              el.style.height = Math.max(oneLineH, el.scrollHeight) + 'px';
+            }
           }}
         />
       );
@@ -2593,20 +2918,22 @@ function renderFormSections(
         }}
         placeholder={field.placeholder || '请输入'}
         className={`doc-field-input ${fieldClass} w-full text-sm focus-visible:ring-0`}
-        style={{
-          fontFamily: '"SimSun", "宋体", serif',
-          minHeight: '64px',
-          padding: '6px 8px',
-          lineHeight: '1.6',
-          boxSizing: 'border-box',
-          resize: 'vertical',
-          overflow: 'hidden',
-          whiteSpace: 'normal',
-        }}
+          style={{
+            fontFamily: '"SimSun", "宋体", serif',
+            minHeight: '1.6em',
+            height: getStr(field.key) ? undefined : '1.6em',
+            padding: '2px 4px',
+            lineHeight: '1.6',
+            boxSizing: 'border-box',
+            resize: 'vertical',
+            overflow: 'hidden',
+            whiteSpace: isScoreField ? 'nowrap' : 'normal',
+          }}
         ref={(el) => {
           if (el) {
             el.style.height = 'auto';
-            el.style.height = Math.max(64, el.scrollHeight) + 'px';
+            const oneLineH = Math.ceil(parseFloat(getComputedStyle(el).fontSize || '14') * 1.6) + 4;
+            el.style.height = Math.max(oneLineH, el.scrollHeight) + 'px';
           }
         }}
       />
@@ -2634,15 +2961,186 @@ function renderFormSections(
     return String(n);
   };
 
-  return sections.map((section, si) => {
+  const hasCertInfo = sections.some((s) => s.name === '证明信息');
+  const hasPatientSupplement = sections.some((s) => s.name === '患者补充信息');
+  const sideBySidePair = hasCertInfo && hasPatientSupplement;
+
+  const renderFieldRow = (field: DocField, sectionFields: DocField[]): React.ReactNode => {
+    const stacked = isStackedField(field);
+    return (
+      <div
+        key={field.key}
+        style={{
+          display: 'flex',
+          flexWrap: 'nowrap',
+          alignItems: 'flex-start',
+          gap: 0,
+          width: '100%',
+          minWidth: 0,
+        }}
+      >
+        {field.type !== 'doctor' && !stacked && !field.fullWidth && (
+          <span
+            className="text-slate-700"
+            style={{ flex: '0 0 auto', whiteSpace: 'nowrap' }}
+          >
+            {field.label}：
+          </span>
+        )}
+        {field.type !== 'doctor' && (stacked || field.fullWidth) && (
+          <span
+            className="text-slate-700 text-sm font-bold w-full block"
+            style={{ flex: '0 0 auto', whiteSpace: 'nowrap' }}
+          >
+            {field.label}：
+          </span>
+        )}
+        <div
+          style={stacked || field.fullWidth
+            ? { width: '100%', minWidth: 0 }
+            : { flex: '1 1 auto', minWidth: 0, display: 'flex', alignItems: 'flex-start', gap: 0 }}
+        >
+          {renderFieldInput(field, sectionFields)}
+        </div>
+      </div>
+    );
+  };
+
+  const renderSectionBody = (section: { name: string; fields: DocField[] }) => {
+    const rows: React.ReactNode[] = [];
+    let i = 0;
+    const fields = section.fields;
+    while (i < fields.length) {
+      const field = fields[i];
+      const span = field.span || 1;
+      const fullWidth = field.fullWidth || span === 2;
+      const stacked = isStackedField(field);
+
+      if (fullWidth || stacked) {
+        rows.push(
+          <div
+            key={`row-${field.key}`}
+            style={{
+              display: 'flex',
+              flexWrap: 'nowrap',
+              alignItems: 'flex-start',
+              gap: 0,
+              width: '100%',
+              minWidth: 0,
+            }}
+          >
+            {renderFieldRow(field, section.fields)}
+          </div>
+        );
+        i++;
+        continue;
+      }
+
+      let nextField: DocField | undefined;
+      if (i + 1 < fields.length) {
+        const next = fields[i + 1];
+        const nextSpan = next.span || 1;
+        if (!next.fullWidth && nextSpan === 1 && !isStackedField(next)) {
+          nextField = next;
+        }
+      }
+
+      if (nextField) {
+        rows.push(
+          <div
+            key={`row-${field.key}-${nextField.key}`}
+            style={{
+              display: 'flex',
+              flexWrap: 'nowrap',
+              alignItems: 'flex-start',
+              gap: 0,
+              width: '100%',
+              minWidth: 0,
+            }}
+          >
+            <div style={{ flex: '1 1 0', minWidth: 0, display: 'flex', alignItems: 'flex-start', gap: 0 }}>
+              {renderFieldRow(field, section.fields)}
+            </div>
+            <div style={{ flex: '0 0 1em', minWidth: '1em', whiteSpace: 'nowrap' }}>　</div>
+            <div style={{ flex: '1 1 0', minWidth: 0, display: 'flex', alignItems: 'flex-start', gap: 0 }}>
+              {renderFieldRow(nextField, section.fields)}
+            </div>
+          </div>
+        );
+        i += 2;
+      } else {
+        rows.push(
+          <div
+            key={`row-${field.key}`}
+            style={{
+              display: 'flex',
+              flexWrap: 'nowrap',
+              alignItems: 'flex-start',
+              gap: 0,
+              width: '100%',
+              minWidth: 0,
+            }}
+          >
+            {renderFieldRow(field, section.fields)}
+          </div>
+        );
+        i++;
+      }
+    }
+
+    return (
+      <div className={cardBgClass} style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+        {rows}
+      </div>
+    );
+  };
+
+  const result: React.ReactNode[] = [];
+  for (let si = 0; si < sections.length; si++) {
+    const section = sections[si];
     const isFirstSectionWithSameName = si === 0 && section.name === templateName;
     const isBasicInfoSection =
       section.name === '基本信息' || section.name === '患者基本信息' || section.name === '患者信息';
-    if (isBasicInfoSection && templateId !== 9) return null;
+    if (isBasicInfoSection && templateId !== 9) continue;
+
+    if (sideBySidePair && section.name === '患者补充信息') continue;
+
     const showPatientInfoInSection = si === 0 && section.name === '基本信息' && patientInfoBar && templateId === 9;
     const secNum = visibleSectionIndex(si);
     const secNumberPrefix = isFirstSectionWithSameName ? '' : `${numberToChinese(secNum)}、`;
-    return (
+
+    if (sideBySidePair && section.name === '证明信息') {
+      const patientSec = sections.find((s) => s.name === '患者补充信息');
+      result.push(
+        <div key={'pair-' + si} className="mb-5 grid grid-cols-2 gap-4 items-start" style={{ pageBreakInside: 'avoid', breakInside: 'avoid' }}>
+          <div>
+            {!isFirstSectionWithSameName && (
+              <div
+                className={`font-semibold doc-section-title ${titleClass}`}
+                style={{ fontSize: '14px', marginTop: '12px', marginBottom: '6px' }}
+              >
+                {section.name}
+              </div>
+            )}
+            {renderSectionBody(section)}
+          </div>
+          {patientSec && (
+            <div>
+              <div
+                className={`font-semibold doc-section-title ${titleClass}`}
+                style={{ fontSize: '14px', marginTop: '12px', marginBottom: '6px' }}
+              >
+                {patientSec.name}
+              </div>
+              {renderSectionBody(patientSec)}
+            </div>
+          )}
+        </div>
+      );
+      continue;
+    }
+
+    result.push(
       <div key={si} className="mb-5" style={{ pageBreakInside: 'avoid', breakInside: 'avoid' }}>
         {!isFirstSectionWithSameName && (
           <div
@@ -2657,34 +3155,11 @@ function renderFormSections(
             {patientInfoBar}
           </div>
         )}
-      <div className={`grid grid-cols-2 gap-x-4 gap-y-2 ${cardBgClass}`}>
-        {section.fields.map((field) => {
-          const span = field.span || 1;
-          const stacked = isStackedField(field);
-          return (
-            <div
-              key={field.key}
-              className={`${span === 2 ? 'col-span-2' : ''} ${field.fullWidth ? 'col-span-2' : ''} ${stacked ? 'flex flex-col gap-1' : 'flex items-baseline'}`}
-            >
-              {/* doctor 类型字段的 label 由 SignatureSelect 内部渲染，避免重复 */}
-              {field.type !== 'doctor' && (
-                <span
-                  className={`text-slate-700 whitespace-nowrap flex-shrink-0 ${stacked || field.fullWidth ? 'text-sm font-bold' : ''} ${field.fullWidth ? 'w-full block' : ''}`}
-                  style={!stacked && !field.fullWidth ? { width: '100px', textAlign: 'right', paddingRight: '8px' } : undefined}
-                >
-                  {field.label}：
-                </span>
-              )}
-              <div className={stacked ? 'w-full' : 'flex-1 min-w-0 flex items-baseline'}>
-                {renderFieldInput(field, section.fields)}
-              </div>
-            </div>
-          );
-        })}
+        {renderSectionBody(section)}
       </div>
-    </div>
-  );
-});
+    );
+  }
+  return result;
 }
 
 function renderSurgerySafetyForm(
@@ -2768,10 +3243,35 @@ function renderSurgerySafetyForm(
                   {field.type === 'textarea' ? (
                     <Textarea
                       value={String(formData[field.key] || '')}
-                      onChange={(e) => updateField(field.key, e.target.value)}
+                      onChange={(e) => {
+                        updateField(field.key, e.target.value);
+                        const ta = e.target as HTMLTextAreaElement;
+                        ta.style.height = 'auto';
+                        ta.style.height = ta.scrollHeight + 'px';
+                      }}
+                      onInput={(e) => {
+                        const ta = e.currentTarget as HTMLTextAreaElement;
+                        ta.style.height = 'auto';
+                        ta.style.height = ta.scrollHeight + 'px';
+                      }}
                       placeholder={field.placeholder || '请输入'}
-                      className="flex-1 ml-2 min-h-[60px] text-sm border-0 rounded-none px-1 bg-transparent focus-visible:ring-0 resize-y"
-                      style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                      className="flex-1 ml-2 text-sm border-0 rounded-none px-1 bg-transparent focus-visible:ring-0 resize-y"
+                      style={{
+                        fontFamily: '"SimSun", "宋体", serif',
+                        minHeight: 'calc(1.6em + 12px)',
+                        padding: '6px 0',
+                        lineHeight: '1.6',
+                        boxSizing: 'border-box',
+                        resize: 'vertical',
+                        overflow: 'hidden',
+                      }}
+                      ref={(el) => {
+                        if (el) {
+                          el.style.height = 'auto';
+                          const minH = parseFloat(getComputedStyle(el).lineHeight || '25.6') + 12;
+                          el.style.height = Math.max(minH, el.scrollHeight) + 'px';
+                        }
+                      }}
                     />
                   ) : field.type === 'surgery' ? (
                     <div className="flex-1 ml-2">
@@ -2911,7 +3411,7 @@ function renderSurgerySafetyForm(
                       className="flex-1 ml-2 text-sm border-0 bg-transparent focus-visible:ring-0"
                       style={{
                         fontFamily: '"SimSun", "宋体", serif',
-                        minHeight: '64px',
+                        minHeight: 'calc(1.6em + 12px)',
                         padding: '6px 8px',
                         lineHeight: '1.6',
                         boxSizing: 'border-box',
@@ -2922,7 +3422,8 @@ function renderSurgerySafetyForm(
                       ref={(el) => {
                         if (el) {
                           el.style.height = 'auto';
-                          el.style.height = Math.max(64, el.scrollHeight) + 'px';
+                          const minH = parseFloat(getComputedStyle(el).lineHeight || '25.6') + 12;
+                          el.style.height = Math.max(minH, el.scrollHeight) + 'px';
                         }
                       }}
                     />
@@ -3014,7 +3515,7 @@ function buildPatientInfoRowHtml(opts: PatientInfoRowOptions): string {
     patientAdmissionDate,
     patientDischargeDate,
   } = opts;
-  const dash = '—';
+  const dash = '';
   const admissionDisplay = patientAdmissionDate ? formatChineseDateTime(patientAdmissionDate) : dash;
   const dischargeDisplay = patientDischargeDate ? formatChineseDateTime(patientDischargeDate) : dash;
   const item = (label: string, value: string, flexRatio: number): string =>
@@ -3349,7 +3850,7 @@ function buildViewDocumentHtml(
         : '';
       const sigsHtml = names.length > 0
         ? names.map((name) => {
-            const imgUrl = getSignatureByName(name, 'doctor');
+            const imgUrl = getSignatureByAnyRole(name);
             return `<span class="sign-img-wrap">${imgUrl ? `<img src="${imgUrl}" alt="${name}签名" class="sign-img" onerror="this.style.display='none';var fb=this.nextElementSibling;if(fb){fb.style.display='inline';}"/><span class="sign-img-fallback" style="display:none;font-family:'Ma Shan Zheng',KaiTi,'楷体',cursive;font-weight:bold;font-size:14px;color:#000;">${name}</span>` : `<span class="sign-text">${name}</span>`}</span>`;
           }).join('')
         : '';
