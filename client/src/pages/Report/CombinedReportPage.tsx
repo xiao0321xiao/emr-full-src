@@ -866,31 +866,33 @@ const CombinedReportPage: React.FC = () => {
             </div>
           </div>
 
-          {/* 右下签名区：主试人 + 报告日期，上下两行，无框无底色 */}
-          <div style={{ textAlign: 'right', marginTop: '28px', fontSize: '14px', color: '#1a202c' }}>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
-              <span>主试人：</span>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                {doctorName}
-                {signatureUrl && (
-                  <UIImage
-                    src={signatureUrl}
-                    alt="主试人签名"
-                    style={{
-                      height: '28px',
-                      maxWidth: '120px',
-                      objectFit: 'contain',
-                      pointerEvents: 'none',
-                    }}
-                    onError={(e) => {
-                      (e.target as HTMLImageElement).style.display = 'none';
-                    }}
-                  />
-                )}
-              </span>
-            </div>
-            <div style={{ fontSize: '13px', color: '#1a202c' }}>
-              报告日期：{reportDateText}
+          {/* 右下签名区：日期行在上决定宽度，姓名签名行在下居中于日期宽度，两行右对齐 */}
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', marginTop: '28px', fontSize: '14px', color: '#1a202c' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', width: 'max-content' }}>
+              <div style={{ fontSize: '13px', color: '#1a202c', whiteSpace: 'nowrap' }}>
+                报告日期：{reportDateText}
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '6px', width: '100%' }}>
+                <span style={{ fontSize: '14px' }}>主试人：</span>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                  {doctorName}
+                  {signatureUrl && (
+                    <UIImage
+                      src={signatureUrl}
+                      alt="主试人签名"
+                      style={{
+                        height: '28px',
+                        maxWidth: '120px',
+                        objectFit: 'contain',
+                        pointerEvents: 'none',
+                      }}
+                      onError={(e) => {
+                        (e.target as HTMLImageElement).style.display = 'none';
+                      }}
+                    />
+                  )}
+                </span>
+              </div>
             </div>
           </div>
 
