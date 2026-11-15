@@ -1399,30 +1399,60 @@ export default function SurgeryRequestPage() {
       }
     };
 
-    const inlineImages = async (root: HTMLElement): Promise<void[]> => {
+    const imageToBase64 = async (src: string): Promise<string> => {
+      if (!src || src.startsWith('data:')) return src;
+      try {
+        const resp = await fetch(src, { cache: 'force-cache' });
+        const blob = await resp.blob();
+        return new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onloadend = () => resolve(reader.result as string);
+          reader.onerror = reject;
+          reader.readAsDataURL(blob);
+        });
+      } catch (_) {
+        return src;
+      }
+    };
+
+    const waitForImages = (root: HTMLElement): Promise<void[]> => {
       const imgs = Array.from(root.querySelectorAll('img'));
       return Promise.all(
         imgs.map((img: HTMLImageElement) => new Promise<void>((resolve) => {
-          try {
-            const canvas = document.createElement('canvas');
-            canvas.width = img.naturalWidth || img.width || 100;
-            canvas.height = img.naturalHeight || img.height || 100;
-            const ctx = canvas.getContext('2d');
-            if (ctx) {
-              ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-              img.src = canvas.toDataURL('image/png');
-              if (img.srcset) img.srcset = '';
-            }
-          } catch (_) { /* 失败保留原src */ }
-          resolve();
+          if (img.complete && img.naturalWidth > 0) {
+            resolve();
+            return;
+          }
+          img.onload = () => resolve();
+          img.onerror = () => resolve();
         })),
       );
     };
 
-    const clone = printEl.cloneNode(true) as HTMLElement;
-    inlineStyles(printEl, clone);
+    const embedImagesBase64 = async (root: HTMLElement): Promise<void> => {
+      const imgs = Array.from(root.querySelectorAll('img'));
+      const tasks = imgs.map(async (img: HTMLImageElement) => {
+        const src = img.currentSrc || img.src;
+        if (!src || src.startsWith('data:')) return;
+        try {
+          const b64 = await imageToBase64(src);
+          if (b64 && b64.startsWith('data:')) {
+            img.src = b64;
+            if (img.srcset) img.srcset = '';
+            img.style.display = 'block';
+            img.style.visibility = 'visible';
+            img.style.opacity = '1';
+          }
+        } catch (_) { /* 失败保留原src */ }
+      });
+      await Promise.all(tasks);
+    };
 
-    inlineImages(clone).then(() => {
+    waitForImages(printEl).then(() => {
+      const clone = printEl.cloneNode(true) as HTMLElement;
+      inlineStyles(printEl, clone);
+
+      embedImagesBase64(clone).then(() => {
       const css = `
         @page { size: A4; margin: 20mm 20mm 20mm 20mm; }
         html, body {
@@ -1527,6 +1557,28 @@ export default function SurgeryRequestPage() {
           table.print-table thead {
             display: table-header-group !important;
           }
+          img {
+            display: block !important;
+            visibility: visible !important;
+            opacity: 1 !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+          }
+          .doc-hospital-emblem,
+          .print-emblem-visible {
+            display: block !important;
+            visibility: visible !important;
+            opacity: 1 !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+          }
+          .doc-emblem-wrap {
+            display: block !important;
+            visibility: visible !important;
+            opacity: 1 !important;
+            overflow: visible !important;
+            filter: none !important;
+          }
         }
       `;
 
@@ -1611,6 +1663,7 @@ export default function SurgeryRequestPage() {
       w.document.open();
       w.document.write(html);
       w.document.close();
+      });
     });
   };
 

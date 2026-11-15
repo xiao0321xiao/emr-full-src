@@ -1058,14 +1058,14 @@ export default function DocFormPage() {
 
     const doctorField = template.fields.find((f: DocField) => f.type === 'doctor');
     const exportDoctorName = doctorField
-      ? (Array.isArray(formData[doctorField.key]) ? (formData[doctorField.key] as string[])[0] || '' : String(formData[doctorField.key] || ''))
+      ? (Array.isArray(record.formData[doctorField.key]) ? (record.formData[doctorField.key] as string[])[0] || '' : String(record.formData[doctorField.key] || ''))
       : '';
     const stampUrl = isStampEnabled && stamped
       ? new URL(hospitalStampImg, window.location.href).href
       : '';
     const html = buildViewDocumentHtml(
       template,
-      formData as Record<string, string | string[]>,
+      record.formData as Record<string, string | string[]>,
       exportDoctorName,
       !!exportDoctorName,
       hospitalName,

@@ -17,6 +17,12 @@
   print-color-adjust: exact;
 }
 
+.doc-print-header .doc-header-divider::before,
+.doc-print-header .doc-header-divider::after {
+  content: none !important;
+  display: none !important;
+}
+
 .doc-print-header .doc-header-row-wrap {
   width: 100%;
   display: flex;
@@ -42,7 +48,12 @@
 .doc-print-header .doc-emblem-wrap {
   flex-shrink: 0;
   display: block;
+  overflow: visible;
+  visibility: visible;
+  opacity: 1;
   transition: none !important;
+  filter: none;
+  content-visibility: auto;
 }
 
 .doc-print-header .doc-hospital-emblem {
@@ -52,8 +63,18 @@
   object-fit: contain;
   flex-shrink: 0;
   display: block;
+  visibility: visible;
+  opacity: 1;
   background: transparent;
   transition: none !important;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.doc-print-header .print-emblem-visible {
+  display: block !important;
+  visibility: visible !important;
+  opacity: 1 !important;
 }
 
 .doc-print-header .doc-hospital-names {
