@@ -286,21 +286,18 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
           className="surgery-request-header"
         />
         <style>{`
-          .surgery-request-header {
-            width: 578.56px !important;
-          }
-          .surgery-request-header::after {
-            width: 578.56px !important;
+          .surgery-request-header .doc-header-row {
+            transform-origin: center top;
           }
           .surgery-request-header .doc-hospital-emblem {
-            width: 58px !important;
-            height: 58px !important;
+            width: 52.2px !important;
+            height: 52.2px !important;
           }
           .surgery-request-header .doc-hospital-name-cn {
-            font-size: 20pt !important;
+            font-size: 18pt !important;
           }
           .surgery-request-header .doc-hospital-name-en {
-            font-size: 9pt !important;
+            font-size: 8.1pt !important;
           }
         `}</style>
         <div

@@ -87,10 +87,36 @@ export function translateScaleKeysInText(text: string): string {
 }
 
 /**
- * 统一清理辅助检查文本：去重待查标记 + 量表key转中文名
+ * 清理辅助检查文本中重复的【已查】/[已查]标记。
+ * - 每行开头的连续重复标记只保留一个
+ * - 行内嵌入的已查标记全部移除
+ */
+export function cleanCheckedMarkers(text: string): string {
+  if (!text) return '';
+  const lines = text.split('\n');
+  const cleaned = lines.map((line) => {
+    const trimmed = line.trim();
+    if (!trimmed) return line;
+    if (/^\[[^\]]+\]$/.test(trimmed)) return line;
+    if (trimmed.startsWith('【心理测评】')) return line;
+    const isChecked =
+      trimmed.startsWith('【已查】') || trimmed.startsWith('[已查]');
+    let pure = trimmed
+      .replace(/【已查】/g, '')
+      .replace(/\[已查\]/g, '')
+      .trim();
+    pure = pure.replace(/\s+/g, ' ');
+    if (!pure) return '';
+    return isChecked ? `【已查】${pure}` : pure;
+  });
+  return cleaned.filter((l) => l !== '').join('\n');
+}
+
+/**
+ * 统一清理辅助检查文本：去重待查标记 + 去重已查标记 + 量表key转中文名
  */
 export function normalizeAuxExamText(text: string): string {
-  return translateScaleKeysInText(cleanPendingMarkers(text));
+  return translateScaleKeysInText(cleanCheckedMarkers(cleanPendingMarkers(text)));
 }
 
 /**
