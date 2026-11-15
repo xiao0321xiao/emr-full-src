@@ -31,6 +31,7 @@ import {
   type ClinicRecord as LocalClinicRecord,
   syncHisOutpatientToClinicRecords,
   formatPrescriptionDisplay,
+  type PrescriptionItem,
 } from '@client/src/data/clinic';
 import { getClinicDepartmentDisplay as getDepartmentDisplay } from '@client/src/data/departments-extra';
 import { getDiagnosisDisplayName, normalizeDiagnosisList } from '@client/src/utils/icd-diagnosis-map';
@@ -389,7 +390,7 @@ const ClinicListPage = () => {
           const manufacturer = String(p.manufacturer ?? pAny.factory ?? pAny.producer ?? '').trim();
           const spec = String(pAny.specification ?? pAny.spec ?? p.specLabel ?? '').trim();
           const qtyUnit = p.quantityUnit || (p.quantity ? '盒' : '');
-          const display = formatPrescriptionDisplay(p);
+          const display = formatPrescriptionDisplay(p as unknown as PrescriptionItem);
           const usageLine = display.usageLine || '';
           const lines: string[] = [];
           lines.push(`${i + 1}. ${drugName}${p.quantity ? ` × ${p.quantity}${qtyUnit}` : ''}`);
