@@ -517,74 +517,69 @@ const CombinedReportPage: React.FC = () => {
           {/* 表头：院名 + 二级标题（无院徽） */}
           <div
             style={{
-              display: 'flex',
-              justifyContent: 'center',
+              width: '100%',
+              textAlign: 'center',
               marginBottom: '20px',
+              boxSizing: 'border-box',
             }}
           >
             <div
               style={{
-                width: '642.844px',
-                textAlign: 'center',
+                fontFamily: '"SimHei", "黑体", "STHeiti", sans-serif',
+                fontSize: '22pt',
+                fontWeight: 'bold',
+                color: '#000',
+                letterSpacing: '4px',
+                lineHeight: 1.2,
               }}
             >
-              <div
-                style={{
-                  fontFamily: '"SimHei", "黑体", "STHeiti", sans-serif',
-                  fontSize: '22pt',
-                  fontWeight: 'bold',
-                  color: '#000',
-                  letterSpacing: '4px',
-                  lineHeight: 1.2,
-                }}
-              >
-                {HOSPITAL_NAME}
-              </div>
-              <div
-                style={{
-                  fontFamily: 'Georgia, serif',
-                  fontSize: '10pt',
-                  color: '#000',
-                  letterSpacing: '2px',
-                  marginTop: '4px',
-                  textTransform: 'uppercase',
-                  lineHeight: 1.2,
-                }}
-              >
-                {HOSPITAL_EN_NAME}
-              </div>
-              <div
-                style={{
-                  fontSize: '18px',
-                  fontWeight: 'bold',
-                  color: '#1a202c',
-                  marginTop: '12px',
-                  letterSpacing: '6px',
-                }}
-              >
-                {REPORT_TITLE}
-              </div>
+              {HOSPITAL_NAME}
+            </div>
+            <div
+              style={{
+                fontFamily: 'Georgia, serif',
+                fontSize: '10pt',
+                color: '#000',
+                letterSpacing: '2px',
+                marginTop: '4px',
+                textTransform: 'uppercase',
+                lineHeight: 1.2,
+              }}
+            >
+              {HOSPITAL_EN_NAME}
+            </div>
+            <div
+              style={{
+                fontSize: '18px',
+                fontWeight: 'bold',
+                color: '#1a202c',
+                marginTop: '12px',
+                letterSpacing: '6px',
+              }}
+            >
+              {REPORT_TITLE}
             </div>
           </div>
 
           {/* 表头下方分隔线 */}
           <div
             style={{
-              width: '642.844px',
+              width: '100%',
               height: '2px',
               background: '#1a202c',
-              margin: '0 auto 12px',
+              margin: '0 0 12px',
             }}
           />
 
           {/* 【个人信息】区块 */}
           <div
             style={{
-              width: '642.844px',
-              margin: '0 auto 16px',
-              fontSize: '14px',
+              width: '100%',
+              margin: '0 0 16px',
+              fontSize: '12pt',
               color: '#1a202c',
               lineHeight: 1.8,
+              padding: '8px 0',
             }}
           >
             <div
@@ -594,12 +589,12 @@ const CombinedReportPage: React.FC = () => {
                 gap: '4px 16px',
               }}
             >
-              <span>姓名：{patientName || '-'}</span>
-              <span>性别：{gender || '-'}</span>
-              <span>年龄：{age || '-'}</span>
-              <span>病历号：{outpatientNoDisplay || '-'}</span>
-              <span>就诊科室：{testSite || '-'}</span>
-              <span>测评日期：{testDate || '-'}</span>
+              <span style={{ wordBreak: 'break-all' }}>姓名：{patientName || '-'}</span>
+              <span style={{ wordBreak: 'break-all' }}>性别：{gender || '-'}</span>
+              <span style={{ wordBreak: 'break-all' }}>年龄：{age || '-'}</span>
+              <span style={{ wordBreak: 'break-all' }}>病历号：{outpatientNoDisplay || '-'}</span>
+              <span style={{ wordBreak: 'break-all' }}>就诊科室：{testSite || '-'}</span>
+              <span style={{ wordBreak: 'break-all' }}>测评日期：{testDate || '-'}</span>
             </div>
           </div>
 
