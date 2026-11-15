@@ -33,7 +33,7 @@ import { SignatureSelect } from '@client/src/components/SignatureSelect';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
-import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
+import { buildPrintHeaderHtml, EMR_HEADER_CSS } from '@client/src/utils/print-header';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import DCWriter from '@client/src/components/DCWriter';
 import { useEmrPatient } from './EmrPatientContext';
@@ -128,7 +128,10 @@ export default function EmrDailyCoursePage() {
   const [notes, setNotes] = useState<DailyCourseNote[]>([]);
   const [signingDoctor, setSigningDoctor] = useState('');
   const [loadingBackend, setLoadingBackend] = useState(false);
-  const [viewMode, setViewMode] = useState<'a4' | 'timeline'>('a4');
+  const [viewMode, setViewMode] = useState<'a4' | 'timeline'>(() => {
+    const saved = typeof window !== 'undefined' ? localStorage.getItem('emr_daily_course_view_mode') : null;
+    return (saved === 'timeline' ? 'timeline' : 'a4');
+  });
   // 统一编辑器状态（新增 + 编辑共用）
   const [showEditor, setShowEditor] = useState(false);
   const [editingNote, setEditingNote] = useState<DailyCourseNote | null>(null);
@@ -143,6 +146,10 @@ export default function EmrDailyCoursePage() {
   const [inlineDraft, setInlineDraft] = useState<string>('');
 
   const STORAGE_KEY = 'emr_daily_course';
+
+  useEffect(() => {
+    localStorage.setItem('emr_daily_course_view_mode', viewMode);
+  }, [viewMode]);
 
   // 切换患者时加载对应病程记录（优先 localStorage，空时从后端加载）
   useEffect(() => {
@@ -455,7 +462,7 @@ export default function EmrDailyCoursePage() {
 <style>
   @page { size: A4 portrait; margin: 12mm 15mm 15mm 18mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
-  ${PRINT_HEADER_CSS}
+  ${EMR_HEADER_CSS}
   .print-letterhead { position: relative; padding-bottom: 4px; margin-bottom: 14px; border-bottom: 1.5px solid #334155; }
   .print-title { color: #1e293b; }
   .print-patient-bar { display: flex; justify-content: space-between; align-items: stretch; font-size: 11.5px; color: #1a202c; padding: 4px 0; line-height: 1.5; font-family: "SimSun", "宋体", serif; gap: 0; border-bottom: 1.5px solid #334155; }
@@ -752,11 +759,12 @@ export default function EmrDailyCoursePage() {
 
       {/* 编辑器对话框（新增 + 编辑共用） */}
       <Dialog open={showEditor} onOpenChange={(open) => !open && setShowEditor(false)}>
-        <DialogContent className="max-w-2xl">
-          <DialogHeader>
+        <DialogContent className="max-w-2xl max-h-[calc(100vh-48px)] p-0 overflow-hidden flex flex-col">
+          <DialogHeader className="px-5 pt-4 pb-2 flex-shrink-0">
             <DialogTitle>{editingNote ? '编辑病程记录' : '新增病程记录'}</DialogTitle>
           </DialogHeader>
-          <div className="space-y-4">
+          <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4">
+            <div className="space-y-4">
             <div className="flex items-center gap-3">
               <span className="text-sm text-slate-600 shrink-0">记录类型：</span>
               <div className="flex gap-2">
@@ -819,8 +827,9 @@ export default function EmrDailyCoursePage() {
                 className="w-56 text-sm"
               />
             </div>
+            </div>
           </div>
-          <DialogFooter>
+          <DialogFooter className="px-5 py-3 border-t border-slate-200 gap-2 flex-shrink-0">
             <Button variant="outline" onClick={() => setShowEditor(false)}>
               取消
             </Button>

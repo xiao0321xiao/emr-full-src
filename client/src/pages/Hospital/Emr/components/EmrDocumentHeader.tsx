@@ -70,15 +70,16 @@ export function EmrDocumentHeader({
         hospitalName={hName}
         hospitalEn={hEn}
         title={title}
-        cnFontSize={26}
+        emblemSize={64}
+        cnFontSize={32}
         enFontSize={15}
         cnLetterSpacing="0px"
         enLetterSpacing="0px"
-        titleFontSize={24}
+        titleFontSize={21}
         titleLetterSpacing="0.1em"
         nameBlockWidthRatio={0.8}
         showDivider={true}
-        dividerWidth="1.5px"
+        dividerWidth="2px"
         rightContent={showPageNo ? <div className="text-xs text-slate-500">第 1 页</div> : undefined}
       />
       <div

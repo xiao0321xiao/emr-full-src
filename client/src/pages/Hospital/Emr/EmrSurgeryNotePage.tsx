@@ -274,10 +274,10 @@ img { max-width: 100%; }
   width: 100%;
 }
 .print-emblem {
-  width: 67px;
-  height: 67px;
+  width: 64px;
+  height: 64px;
   border-radius: 50%;
-  object-fit: cover;
+  object-fit: contain;
   flex-shrink: 0;
   display: block;
   background: transparent;
@@ -293,35 +293,30 @@ img { max-width: 100%; }
 }
 .hospital-cn {
   font-family: "SimHei", "微软雅黑", "黑体", sans-serif;
-  font-size: 24px;
+  font-size: 24pt;
   font-weight: bold;
   color: #000;
-  letter-spacing: 3px;
-  line-height: 1.25;
-  text-align: justify;
-  text-align-last: justify;
-  width: 100%;
+  letter-spacing: normal;
+  line-height: 1.2;
+  text-align: left;
+  width: auto;
   display: block;
-  height: 30px;
   white-space: nowrap !important;
   flex-shrink: 0;
 }
 .hospital-en {
-  font-family: "Palatino Linotype", Palatino, "Apple Garamond", "ITC Zapf Chancery", "URW Chancery L", "Brush Script MT", "Lucida Calligraphy", "Edwardian Script ITC", cursive;
-  font-size: 13px;
-  font-weight: 600;
+  font-family: Georgia, serif;
+  font-size: 11pt;
+  font-weight: normal;
   color: #000;
-  font-style: italic;
-  letter-spacing: 1.5px;
-  word-spacing: 0.18em;
-  line-height: 1.25;
-  margin-top: 2px;
-  text-align: justify;
-  text-align-last: justify;
-  text-justify: inter-word;
-  width: 100%;
+  font-style: normal;
+  letter-spacing: normal;
+  word-spacing: normal;
+  line-height: 1.2;
+  margin-top: 4px;
+  text-align: left;
+  width: auto;
   display: block;
-  height: 18px;
   white-space: nowrap !important;
   overflow: visible !important;
   flex-shrink: 0;
@@ -337,13 +332,13 @@ img { max-width: 100%; }
   font-family: "SimSun", "宋体", serif;
 }
 .print-title {
-  font-size: 22px;
+  font-size: 16pt;
   font-weight: bold;
   text-align: center;
-  letter-spacing: 0.15em;
-  font-family: "SimHei", "微软雅黑", "黑体", sans-serif;
+  letter-spacing: normal;
+  font-family: "SimHei", "黑体", "STHeiti", sans-serif;
   color: #000;
-  margin-top: 3px;
+  margin-top: 6px;
   margin-bottom: 6px;
   line-height: 1.3;
 }

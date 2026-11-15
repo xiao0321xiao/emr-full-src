@@ -62,7 +62,7 @@ import { useEmrPatientSafe } from './EmrPatientContext';
 import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
-import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
+import { buildPrintHeaderHtml, EMR_HEADER_CSS } from '@client/src/utils/print-header';
 import { DocumentPrintHeader } from '@client/src/components/print/DocumentPrintHeader';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import {
@@ -2931,7 +2931,7 @@ function buildViewDocumentHtml(
     : '';
   const sections = buildPrintSections(template, formData, patientRowHtml);
   const viewStyles = `
-    ${PRINT_HEADER_CSS}
+    ${EMR_HEADER_CSS}
     .section-title {
       font-weight: 600;
       font-size: 14px;
