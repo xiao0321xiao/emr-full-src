@@ -2269,11 +2269,11 @@ export default function ClinicRecordsPage() {
       (item) => hasItems(item.value) || hasNotes(item.notes)
     );
 
-    const hasNeuroContent = neuroVisibleItems.length > 0 || hasTotalNotes;
-
     const hasGeneral = hasNotes(exam.general);
     const hasTotalNotes = hasNotes(exam.notes);
     const hasSpecialty = (exam.customSpecialtyExams || []).some((e) => e.name);
+
+    const hasNeuroContent = neuroVisibleItems.length > 0 || hasTotalNotes;
 
     if (!hasGeneral && !hasNeuroContent && !hasTotalNotes && !hasSpecialty) {
       return null;
@@ -3012,7 +3012,15 @@ export default function ClinicRecordsPage() {
 
                 {/* 初步印象 */}
                  {(() => {
-                   const hasPrelim = editing || (detailRecord?.preliminaryImpressions?.length ?? 0) > 0;
+                   const prelimNormalized = detailRecord?.preliminaryImpressions?.length
+                     ? normalizeDiagnosisList(detailRecord.preliminaryImpressions.map((p) => ({
+                         diseaseKey: p.diseaseKey || '',
+                         diseaseName: p.diseaseName,
+                         displayName: (p as { displayName?: string }).displayName,
+                         isSuspected: p.suspected ?? false,
+                       })), { customNameLookup })
+                     : [];
+                   const hasPrelim = editing || prelimNormalized.length > 0;
                    if (!hasPrelim) return null;
                    return (
                  <div className="border-b border-slate-200 pb-4">
@@ -3070,21 +3078,16 @@ export default function ClinicRecordsPage() {
                        <div className="text-xs text-slate-500">提示：点击诊断名称旁可标记为「疑似」</div>
                      </div>
                      ) : (
-                       detailRecord?.preliminaryImpressions?.length ? (
+                       prelimNormalized.length > 0 && (
                          <div className="text-sm text-slate-700 leading-relaxed space-y-1">
-                           {normalizeDiagnosisList(detailRecord.preliminaryImpressions.map((p) => ({
-                             diseaseKey: p.diseaseKey || '',
-                             diseaseName: p.diseaseName,
-                             displayName: (p as { displayName?: string }).displayName,
-                             isSuspected: p.suspected ?? false,
-                            })), { customNameLookup }).map((item, i) => (
+                           {prelimNormalized.map((item, i) => (
                              <div key={i} className="flex items-start gap-1">
                                <span className="flex-shrink-0 min-w-[20px]">{i + 1}.</span>
                                <span className="flex-1 break-all">{item.name}{item.isSuspected ? '（疑似）' : ''}</span>
                              </div>
                            ))}
                          </div>
-                       ) : null
+                       )
                       )
                     }
                   </div>
@@ -3093,7 +3096,10 @@ export default function ClinicRecordsPage() {
 
                 {/* 诊断 */}
                  {(() => {
-                   const hasDiags = editing || detailRecord?.diagnoses?.length > 0;
+                   const diagNormalized = detailRecord?.diagnoses?.length
+                     ? normalizeDiagnosisList(detailRecord.diagnoses, { customNameLookup })
+                     : [];
+                   const hasDiags = editing || diagNormalized.length > 0;
                    if (!hasDiags) return null;
                    return (
                  <div className="border-b border-slate-200 pb-4">
