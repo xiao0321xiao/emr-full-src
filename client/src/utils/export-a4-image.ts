@@ -7,6 +7,14 @@ const PAGE_HEIGHT_MM = 297;
 const PAGE_PADDING_MM = 20;
 const PIXEL_RATIO = 2;
 
+const A4_WIDTH_PX_AT_2X = 1588;
+const A4_HEIGHT_PX_AT_2X = 2247;
+const PADDING_PX_AT_2X = 151;
+const CONTENT_HEIGHT_AT_2X = A4_HEIGHT_PX_AT_2X - PADDING_PX_AT_2X * 2;
+
+const BLANK_ROW_BRIGHTNESS = 245;
+const MAX_BACKTRACK_PX = 300;
+
 const TRANSPARENT_GIF =
   'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 
@@ -55,8 +63,8 @@ export interface ExportA4ImageOptions {
   onProgress?: (text: string) => void;
 }
 
-const renderPageToPng = async (
-  page: HTMLElement,
+const renderNodeToPng = async (
+  node: HTMLElement,
   baseOptions: {
     backgroundColor: string;
     cacheBust: boolean;
@@ -68,18 +76,18 @@ const renderPageToPng = async (
   let dataUrl = '';
   let lastError: unknown = null;
   try {
-    dataUrl = await toPng(page, baseOptions);
+    dataUrl = await toPng(node, baseOptions);
   } catch (firstErr: unknown) {
     lastError = firstErr;
     logger.warn('导出图片首次失败，用 pixelRatio=1.5 降级重试', firstErr);
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
     try {
-      dataUrl = await toPng(page, { ...baseOptions, pixelRatio: 1.5 });
+      dataUrl = await toPng(node, { ...baseOptions, pixelRatio: 1.5 });
     } catch (secondErr: unknown) {
       lastError = secondErr;
       logger.warn('导出图片降级重试也失败，最后用 skipAutoScale 尝试', secondErr);
       try {
-        dataUrl = await toPng(page, {
+        dataUrl = await toPng(node, {
           ...baseOptions,
           pixelRatio: 1,
           skipAutoScale: true,
@@ -106,103 +114,6 @@ const downloadDataUrl = (dataUrl: string, fileName: string): void => {
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
-};
-
-const A4_WIDTH_PX_AT_2X = 1588;
-const A4_HEIGHT_PX_AT_2X = 2247;
-
-const getContentBoundingBox = (
-  ctx: CanvasRenderingContext2D,
-  width: number,
-  height: number,
-): { left: number; top: number; right: number; bottom: number } => {
-  const imageData = ctx.getImageData(0, 0, width, height);
-  const data = imageData.data;
-
-  let left = width;
-  let right = 0;
-  let top = height;
-  let bottom = 0;
-  let found = false;
-
-  const step = 2;
-  for (let y = 0; y < height; y += step) {
-    for (let x = 0; x < width; x += step) {
-      const idx = (y * width + x) * 4;
-      const r = data[idx];
-      const g = data[idx + 1];
-      const b = data[idx + 2];
-      const a = data[idx + 3];
-      const isWhite = r > 250 && g > 250 && b > 250;
-      if (a > 0 && !isWhite) {
-        found = true;
-        if (x < left) left = x;
-        if (x > right) right = x;
-        if (y < top) top = y;
-        if (y > bottom) bottom = y;
-      }
-    }
-  }
-
-  if (!found) {
-    return { left: 0, top: 0, right: width, bottom: height };
-  }
-
-  return { left, top, right: right + step, bottom: bottom + step };
-};
-
-const centerPngToA4 = async (dataUrl: string): Promise<string> => {
-  return new Promise<string>((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => {
-      const srcW = img.naturalWidth;
-      const srcH = img.naturalHeight;
-
-      const scanCanvas = document.createElement('canvas');
-      scanCanvas.width = srcW;
-      scanCanvas.height = srcH;
-      const scanCtx = scanCanvas.getContext('2d');
-      if (!scanCtx) {
-        resolve(dataUrl);
-        return;
-      }
-      scanCtx.fillStyle = '#ffffff';
-      scanCtx.fillRect(0, 0, srcW, srcH);
-      scanCtx.drawImage(img, 0, 0);
-
-      const box = getContentBoundingBox(scanCtx, srcW, srcH);
-      const contentW = box.right - box.left;
-      const contentH = box.bottom - box.top;
-
-      const outCanvas = document.createElement('canvas');
-      outCanvas.width = A4_WIDTH_PX_AT_2X;
-      outCanvas.height = A4_HEIGHT_PX_AT_2X;
-      const outCtx = outCanvas.getContext('2d');
-      if (!outCtx) {
-        resolve(dataUrl);
-        return;
-      }
-
-      outCtx.fillStyle = '#ffffff';
-      outCtx.fillRect(0, 0, A4_WIDTH_PX_AT_2X, A4_HEIGHT_PX_AT_2X);
-
-      const offsetX = Math.round((A4_WIDTH_PX_AT_2X - contentW) / 2) - box.left;
-      const offsetY = Math.round((A4_HEIGHT_PX_AT_2X - contentH) / 2) - box.top;
-
-      outCtx.drawImage(img, offsetX, offsetY);
-
-      try {
-        const result = outCanvas.toDataURL('image/png');
-        resolve(result);
-      } catch (err: unknown) {
-        reject(err);
-      }
-    };
-    img.onerror = () => {
-      resolve(dataUrl);
-    };
-    img.src = dataUrl;
-  });
 };
 
 export function walkAndInlineStyles(root: HTMLElement): void {
@@ -248,46 +159,250 @@ export async function waitForLayoutStable(): Promise<void> {
   await new Promise<void>((resolve) => setTimeout(resolve, 200));
 }
 
-const paginateByViewport = (
-  sourceNode: HTMLElement,
-  paddingTopPx: number,
-  paddingBottomPx: number,
-  paddingSidePx: number,
-  pageHeightPx: number,
-): HTMLElement[] => {
-  const contentHeight = pageHeightPx - paddingTopPx - paddingBottomPx;
-  const cs = getComputedStyle(sourceNode);
-  const srcPadTop = parseFloat(cs.paddingTop);
-  const srcPadBottom = parseFloat(cs.paddingBottom);
-  const totalContentHeight = sourceNode.scrollHeight - srcPadTop - srcPadBottom;
-
-  if (totalContentHeight <= 0) {
-    return [];
+const isRowAllWhite = (
+  data: Uint8ClampedArray,
+  width: number,
+  y: number,
+  threshold: number,
+): boolean => {
+  const startIdx = y * width * 4;
+  const endIdx = startIdx + width * 4;
+  for (let i = startIdx; i < endIdx; i += 4) {
+    const a = data[i + 3];
+    if (a === 0) continue;
+    const r = data[i];
+    const g = data[i + 1];
+    const b = data[i + 2];
+    const brightness = (r + g + b) / 3;
+    if (brightness < threshold) {
+      return false;
+    }
   }
+  return true;
+};
 
-  const totalPages = Math.max(1, Math.ceil(totalContentHeight / contentHeight));
-  const pages: HTMLElement[] = [];
+const isRangeAllWhite = (
+  data: Uint8ClampedArray,
+  width: number,
+  startY: number,
+  endY: number,
+  threshold: number,
+): boolean => {
+  for (let y = startY; y < endY; y += 2) {
+    if (!isRowAllWhite(data, width, y, threshold)) {
+      return false;
+    }
+  }
+  return true;
+};
 
-  for (let i = 0; i < totalPages; i++) {
-    const page = document.createElement('div');
-    page.style.cssText = `width:${PAGE_WIDTH_MM}mm;height:${PAGE_HEIGHT_MM}mm;box-sizing:border-box;background:#fff;position:relative;overflow:hidden;padding-top:${paddingTopPx}px;padding-bottom:${paddingBottomPx}px;padding-left:${paddingSidePx}px;padding-right:${paddingSidePx}px`;
+const loadImageFromDataUrl = (dataUrl: string): Promise<HTMLImageElement> => {
+  return new Promise<HTMLImageElement>((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = reject;
+    img.src = dataUrl;
+  });
+};
 
-    const viewport = document.createElement('div');
-    viewport.style.cssText = `position:relative;width:100%;height:${contentHeight}px;overflow:hidden;background:#fff`;
+interface SliceResult {
+  pages: { startY: number; endY: number }[];
+  longWidth: number;
+  longHeight: number;
+}
 
-    const contentLayer = document.createElement('div');
-    contentLayer.style.cssText = `position:absolute;left:0;right:0;top:0;width:100%;transform:translateY(-${i * contentHeight}px);background:#fff`;
+const sliceLongImageByBlankRows = (
+  img: HTMLImageElement,
+  pageContentHeight: number,
+  maxBacktrackPx: number,
+  blankThreshold: number,
+): SliceResult => {
+  const canvas = document.createElement('canvas');
+  canvas.width = img.naturalWidth;
+  canvas.height = img.naturalHeight;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    return {
+      pages: [{ startY: 0, endY: img.naturalHeight }],
+      longWidth: img.naturalWidth,
+      longHeight: img.naturalHeight,
+    };
+  }
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(img, 0, 0);
 
-    for (const child of Array.from(sourceNode.childNodes)) {
-      contentLayer.appendChild(child.cloneNode(true));
+  const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const data = imageData.data;
+  const width = canvas.width;
+  const height = canvas.height;
+
+  const pages: { startY: number; endY: number }[] = [];
+  let currentStart = 0;
+
+  while (currentStart < height) {
+    const idealEnd = currentStart + pageContentHeight;
+
+    if (idealEnd >= height) {
+      if (!isRangeAllWhite(data, width, currentStart, height, blankThreshold)) {
+        pages.push({ startY: currentStart, endY: height });
+      }
+      break;
     }
 
-    viewport.appendChild(contentLayer);
-    page.appendChild(viewport);
-    pages.push(page);
+    let cutY = idealEnd;
+    const backtrackLimit = Math.max(currentStart + 10, idealEnd - maxBacktrackPx);
+    let foundBlank = false;
+
+    for (let y = idealEnd; y >= backtrackLimit; y -= 1) {
+      if (isRowAllWhite(data, width, y, blankThreshold)) {
+        cutY = y + 1;
+        foundBlank = true;
+        break;
+      }
+    }
+
+    if (!foundBlank) {
+      cutY = idealEnd;
+    }
+
+    if (isRangeAllWhite(data, width, currentStart, cutY, blankThreshold)) {
+      currentStart = cutY;
+      continue;
+    }
+
+    pages.push({ startY: currentStart, endY: cutY });
+    currentStart = cutY;
   }
 
-  return pages;
+  return { pages, longWidth: width, longHeight: height };
+};
+
+const composeA4Pages = (
+  longImg: HTMLImageElement,
+  slices: { startY: number; endY: number }[],
+  longWidth: number,
+): string[] => {
+  const results: string[] = [];
+  const contentMaxW = A4_WIDTH_PX_AT_2X - PADDING_PX_AT_2X * 2;
+  const scale = longWidth > contentMaxW ? contentMaxW / longWidth : 1;
+  const drawW = longWidth * scale;
+  const offsetX = Math.round((A4_WIDTH_PX_AT_2X - drawW) / 2);
+
+  for (const slice of slices) {
+    const sliceH = slice.endY - slice.startY;
+    const drawH = sliceH * scale;
+
+    const outCanvas = document.createElement('canvas');
+    outCanvas.width = A4_WIDTH_PX_AT_2X;
+    outCanvas.height = A4_HEIGHT_PX_AT_2X;
+    const outCtx = outCanvas.getContext('2d');
+    if (!outCtx) continue;
+
+    outCtx.fillStyle = '#ffffff';
+    outCtx.fillRect(0, 0, A4_WIDTH_PX_AT_2X, A4_HEIGHT_PX_AT_2X);
+
+    outCtx.drawImage(
+      longImg,
+      0,
+      slice.startY,
+      longWidth,
+      sliceH,
+      offsetX,
+      PADDING_PX_AT_2X,
+      drawW,
+      drawH,
+    );
+
+    results.push(outCanvas.toDataURL('image/png'));
+  }
+
+  return results;
+};
+
+const hidePrintOnlyElements = (node: HTMLElement): {
+  underlineEls: HTMLElement[];
+  iconEls: HTMLElement[];
+  printValueEls: HTMLElement[];
+  borderBottomEls: HTMLElement[];
+} => {
+  const underlineSelectors = [
+    '[class*="fill-line"]',
+    '[class*="blank-line"]',
+    '[class*="underline-blank"]',
+    '[class*="dotted-blank"]',
+    '[class*="fill-blank"]',
+    '.print-value-underline',
+  ];
+
+  const underlineEls: HTMLElement[] = [];
+  node.querySelectorAll<HTMLElement>(underlineSelectors.join(',')).forEach((el) => {
+    underlineEls.push(el);
+    el.style.display = 'none';
+  });
+
+  const printValueEls: HTMLElement[] = [];
+  node.querySelectorAll<HTMLElement>('.print-value').forEach((el) => {
+    printValueEls.push(el);
+    (el as HTMLElement & { _origBorderBottom?: string })._origBorderBottom = el.style.borderBottom;
+    el.style.borderBottom = 'none';
+    el.style.borderBottomStyle = 'none';
+  });
+
+  const borderBottomEls: HTMLElement[] = [];
+  node.querySelectorAll<HTMLElement>('[style*="border-bottom"]').forEach((el) => {
+    const h = el.offsetHeight;
+    const txt = (el.textContent || '').trim();
+    const hasChildren = el.children.length > 0;
+    if (h <= 6 && !txt && !hasChildren) {
+      borderBottomEls.push(el);
+      (el as HTMLElement & { _origDisplay?: string })._origDisplay = el.style.display;
+      el.style.display = 'none';
+    }
+  });
+
+  const iconEls: HTMLElement[] = [];
+  node.querySelectorAll<HTMLElement>('.print-calendar-icon, .inline-search-icon, .search-icon-left').forEach((el) => {
+    iconEls.push(el);
+    (el as HTMLElement & { _origDisplay?: string })._origDisplay = el.style.display;
+    el.style.display = 'none';
+  });
+
+  return { underlineEls, iconEls, printValueEls, borderBottomEls };
+};
+
+const restorePrintOnlyElements = (info: {
+  underlineEls: HTMLElement[];
+  iconEls: HTMLElement[];
+  printValueEls: HTMLElement[];
+  borderBottomEls: HTMLElement[];
+}): void => {
+  info.underlineEls.forEach((el) => {
+    el.style.display = '';
+  });
+  info.printValueEls.forEach((el) => {
+    const orig = (el as HTMLElement & { _origBorderBottom?: string })._origBorderBottom;
+    if (orig !== undefined) {
+      el.style.borderBottom = orig;
+    } else {
+      el.style.borderBottom = '';
+      el.style.borderBottomStyle = '';
+    }
+  });
+  info.borderBottomEls.forEach((el) => {
+    const orig = (el as HTMLElement & { _origDisplay?: string })._origDisplay;
+    if (orig !== undefined) {
+      el.style.display = orig;
+    }
+  });
+  info.iconEls.forEach((el) => {
+    const orig = (el as HTMLElement & { _origDisplay?: string })._origDisplay;
+    if (orig !== undefined) {
+      el.style.display = orig;
+    } else {
+      el.style.display = '';
+    }
+  });
 };
 
 export async function exportA4PagedImages(
@@ -330,17 +445,23 @@ export async function exportA4PagedImages(
     if (loadingText.parentNode) loadingText.parentNode.removeChild(loadingText);
   };
 
+  let hiddenInfo: ReturnType<typeof hidePrintOnlyElements> | null = null;
+
   try {
     overlay.appendChild(node);
 
+    const contentWidthMm = PAGE_WIDTH_MM - PAGE_PADDING_MM * 2;
+    node.style.setProperty('width', `${contentWidthMm}mm`, 'important');
+    node.style.setProperty('padding', '0', 'important');
+    node.style.setProperty('margin', '0 auto', 'important');
     node.style.setProperty('display', 'block', 'important');
     node.style.setProperty('visibility', 'visible', 'important');
     node.style.setProperty('opacity', '1', 'important');
+    node.style.setProperty('height', 'auto', 'important');
+    node.style.setProperty('overflow', 'visible', 'important');
     node.style.setProperty('transform', 'none', 'important');
     node.style.setProperty('filter', 'none', 'important');
-    node.style.setProperty('width', `${PAGE_WIDTH_MM}mm`, 'important');
-    node.style.setProperty('padding', `${PAGE_PADDING_MM}mm`, 'important');
-    node.style.setProperty('margin', '0 auto', 'important');
+    node.style.setProperty('background', '#fff', 'important');
 
     if (typeof document !== 'undefined' && document.fonts) {
       try {
@@ -358,7 +479,7 @@ export async function exportA4PagedImages(
       await new Promise<void>((resolve) => setTimeout(resolve, 300));
     }
 
-    const width = node.offsetWidth;
+    const width = Math.ceil(node.getBoundingClientRect().width);
     const height = node.offsetHeight;
     if (width < 100 || height < 100) {
       throw new Error(`容器尺寸异常: ${width}x${height}`);
@@ -371,6 +492,10 @@ export async function exportA4PagedImages(
       logger.warn('图片预加载部分失败，继续导出', imgErr);
     }
 
+    hiddenInfo = hidePrintOnlyElements(node);
+
+    await waitForLayoutStable();
+
     const pngOptions = {
       backgroundColor: '#ffffff',
       cacheBust: false,
@@ -381,52 +506,35 @@ export async function exportA4PagedImages(
       },
     };
 
-    const cs = getComputedStyle(node);
-    const paddingTopPx = parseFloat(cs.paddingTop);
-    const paddingBottomPx = parseFloat(cs.paddingBottom);
-    const paddingSidePx = parseFloat(cs.paddingLeft);
+    setProgress('正在生成长图...');
+    const longImageDataUrl = await renderNodeToPng(node, pngOptions);
 
-    const pageHeightPx = width * (PAGE_HEIGHT_MM / PAGE_WIDTH_MM);
+    setProgress('正在切分页面...');
+    const longImg = await loadImageFromDataUrl(longImageDataUrl);
 
-    setProgress('正在排版分页...');
-
-    const pages = paginateByViewport(
-      node,
-      paddingTopPx,
-      paddingBottomPx,
-      paddingSidePx,
-      pageHeightPx,
+    const sliceResult = sliceLongImageByBlankRows(
+      longImg,
+      CONTENT_HEIGHT_AT_2X,
+      MAX_BACKTRACK_PX,
+      BLANK_ROW_BRIGHTNESS,
     );
 
-    if (pages.length === 0) {
+    if (sliceResult.pages.length === 0) {
       throw new Error('排版后无内容可导出');
     }
 
-    const pageStage = document.createElement('div');
-    pageStage.style.cssText = 'position:fixed;left:-99999px;top:0;display:flex;flex-direction:column;gap:20px;background:#fff;';
-    for (const page of pages) {
-      page.style.height = `${PAGE_HEIGHT_MM}mm`;
-      pageStage.appendChild(page);
-    }
-    overlay.appendChild(pageStage);
+    setProgress('正在合成 A4 页面...');
+    const pageDataUrls = composeA4Pages(longImg, sliceResult.pages, sliceResult.longWidth);
 
-    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-
-    const totalPages = pages.length;
-    const contentWidthPx = width - paddingSidePx * 2;
-
+    const totalPages = pageDataUrls.length;
     for (let pageIdx = 0; pageIdx < totalPages; pageIdx += 1) {
-      setProgress(`正在生成第 ${pageIdx + 1} / ${totalPages} 页...`);
-
-      let pageDataUrl = await renderPageToPng(pages[pageIdx], pngOptions);
-
-      pageDataUrl = await centerPngToA4(pageDataUrl);
+      setProgress(`正在下载第 ${pageIdx + 1} / ${totalPages} 页...`);
 
       const pageNum = pageIdx + 1;
       const pageFileName = totalPages > 1
         ? `${fileName}_第${pageNum}页.png`
         : `${fileName}.png`;
-      downloadDataUrl(pageDataUrl, pageFileName);
+      downloadDataUrl(pageDataUrls[pageIdx], pageFileName);
 
       if (pageIdx < totalPages - 1) {
         await new Promise<void>((resolve) => setTimeout(resolve, 100));
@@ -434,7 +542,7 @@ export async function exportA4PagedImages(
     }
 
     setProgress('导出完成');
-    toast.success('导出图片成功');
+    toast.success(`导出图片成功（共 ${totalPages} 页）`);
     await new Promise<void>((resolve) => setTimeout(resolve, 300));
   } catch (err: unknown) {
     logger.error('导出图片失败', err);
@@ -442,6 +550,9 @@ export async function exportA4PagedImages(
     toast.error(`导出图片失败：${msg}`);
     throw err;
   } finally {
+    if (hiddenInfo) {
+      restorePrintOnlyElements(hiddenInfo);
+    }
     restore();
   }
 }
@@ -490,16 +601,19 @@ export async function exportHtmlAsA4Images(
   };
 
   try {
+    const contentWidthMm = PAGE_WIDTH_MM - PAGE_PADDING_MM * 2;
     const container = document.createElement('div');
     container.style.cssText = [
-      `width: ${PAGE_WIDTH_MM}mm`,
+      `width: ${contentWidthMm}mm`,
       'box-sizing: border-box',
       'background: #fff',
       'margin: 0 auto',
-      `padding: ${PAGE_PADDING_MM}mm`,
+      'padding: 0',
       'color: #1a202c',
       'font-size: 14px',
       'line-height: 1.6',
+      'height: auto',
+      'overflow: visible',
     ].join(';');
 
     if (styleText) {
@@ -540,7 +654,7 @@ export async function exportHtmlAsA4Images(
       await new Promise<void>((resolve) => setTimeout(resolve, 300));
     }
 
-    const width = container.offsetWidth;
+    const width = Math.ceil(container.getBoundingClientRect().width);
     const height = container.offsetHeight;
     if (width < 100 || height < 100) {
       throw new Error(`容器尺寸异常: ${width}x${height}`);
@@ -556,52 +670,35 @@ export async function exportHtmlAsA4Images(
       onImageErrorHandler: () => {},
     };
 
-    const cs = getComputedStyle(container);
-    const paddingTopPx = parseFloat(cs.paddingTop);
-    const paddingBottomPx = parseFloat(cs.paddingBottom);
-    const paddingSidePx = parseFloat(cs.paddingLeft);
+    setProgress('正在生成长图...');
+    const longImageDataUrl = await renderNodeToPng(container, pngOptions);
 
-    const pageHeightPx = width * (PAGE_HEIGHT_MM / PAGE_WIDTH_MM);
+    setProgress('正在切分页面...');
+    const longImg = await loadImageFromDataUrl(longImageDataUrl);
 
-    setProgress('正在排版分页...');
-
-    const pages = paginateByViewport(
-      container,
-      paddingTopPx,
-      paddingBottomPx,
-      paddingSidePx,
-      pageHeightPx,
+    const sliceResult = sliceLongImageByBlankRows(
+      longImg,
+      CONTENT_HEIGHT_AT_2X,
+      MAX_BACKTRACK_PX,
+      BLANK_ROW_BRIGHTNESS,
     );
 
-    if (pages.length === 0) {
+    if (sliceResult.pages.length === 0) {
       throw new Error('排版后无内容可导出');
     }
 
-    const pageStage = document.createElement('div');
-    pageStage.style.cssText = 'position:fixed;left:-99999px;top:0;display:flex;flex-direction:column;gap:20px;background:#fff;';
-    for (const page of pages) {
-      page.style.height = `${PAGE_HEIGHT_MM}mm`;
-      pageStage.appendChild(page);
-    }
-    overlay.appendChild(pageStage);
+    setProgress('正在合成 A4 页面...');
+    const pageDataUrls = composeA4Pages(longImg, sliceResult.pages, sliceResult.longWidth);
 
-    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-
-    const totalPages = pages.length;
-    const contentWidthPx = width - paddingSidePx * 2;
-
+    const totalPages = pageDataUrls.length;
     for (let pageIdx = 0; pageIdx < totalPages; pageIdx += 1) {
-      setProgress(`正在生成第 ${pageIdx + 1} / ${totalPages} 页...`);
-
-      let pageDataUrl = await renderPageToPng(pages[pageIdx], pngOptions);
-
-      pageDataUrl = await centerPngToA4(pageDataUrl);
+      setProgress(`正在下载第 ${pageIdx + 1} / ${totalPages} 页...`);
 
       const pageNum = pageIdx + 1;
       const pageFileName = totalPages > 1
         ? `${fileName}_第${pageNum}页.png`
         : `${fileName}.png`;
-      downloadDataUrl(pageDataUrl, pageFileName);
+      downloadDataUrl(pageDataUrls[pageIdx], pageFileName);
 
       if (pageIdx < totalPages - 1) {
         await new Promise<void>((resolve) => setTimeout(resolve, 100));
@@ -609,7 +706,7 @@ export async function exportHtmlAsA4Images(
     }
 
     setProgress('导出完成');
-    toast.success('导出图片成功');
+    toast.success(`导出图片成功（共 ${totalPages} 页）`);
     await new Promise<void>((resolve) => setTimeout(resolve, 300));
   } catch (err: unknown) {
     logger.error('导出图片失败', err);
