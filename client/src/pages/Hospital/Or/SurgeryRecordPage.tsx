@@ -1168,6 +1168,7 @@ export default function SurgeryRecordPage() {
         <DocumentPrintHeader
           title="手术记录"
           titleEn="SURGICAL RECORD"
+          emblemMode="measure"
         />
 
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: BASE_FONT_SIZE, fontFamily: FONT_FAMILY, lineHeight: 1.6, color: '#000', tableLayout: 'fixed' }}>
@@ -1771,6 +1772,7 @@ export default function SurgeryRecordPage() {
                   <DocumentPrintHeader
                     title="手术记录"
                     titleEn="SURGICAL RECORD"
+                    emblemMode="measure"
                   />
 
                   {/* 信息表格 — 字段顺序与编辑表单保持一致 */}

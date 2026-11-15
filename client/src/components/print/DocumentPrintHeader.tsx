@@ -57,7 +57,8 @@ export function DocumentPrintHeader({
 
   const measuredRef = useRef(false);
   const fontsDoneRef = useRef(false);
-  const [isReady, setIsReady] = useState(false);
+  const [isReady, setIsReady] = useState(true);
+  const [emblemFailed, setEmblemFailed] = useState(false);
 
   const getEmblemImg = (): HTMLImageElement | null => {
     return emblemWrapRef.current?.querySelector('img') ?? null;
@@ -161,37 +162,60 @@ export function DocumentPrintHeader({
     let rafId = 0;
     let attempts = 0;
     const MAX_ATTEMPTS = 5;
+    let timeoutId: ReturnType<typeof setTimeout> | null = null;
 
     const tryMeasure = (): void => {
-      const cnEl = cnNameRef.current;
-      if (!cnEl || cnEl.getBoundingClientRect().width <= 0) {
-        attempts += 1;
-        if (attempts < MAX_ATTEMPTS) {
-          rafId = requestAnimationFrame(tryMeasure);
-        } else {
-          setIsReady(true);
+      try {
+        const cnEl = cnNameRef.current;
+        if (!cnEl || cnEl.getBoundingClientRect().width <= 0) {
+          attempts += 1;
+          if (attempts < MAX_ATTEMPTS) {
+            rafId = requestAnimationFrame(tryMeasure);
+          } else {
+            if (!measuredRef.current) {
+              measuredRef.current = true;
+              setIsReady(true);
+            }
+          }
+          return;
         }
-        return;
-      }
-      measure();
-      if (!measuredRef.current) {
-        measuredRef.current = true;
-        setIsReady(true);
-      }
-    };
-
-    rafId = requestAnimationFrame(tryMeasure);
-
-    const handleFontsReady = (): void => {
-      if (fontsDoneRef.current) return;
-      fontsDoneRef.current = true;
-      requestAnimationFrame(() => {
         measure();
         if (!measuredRef.current) {
           measuredRef.current = true;
           setIsReady(true);
         }
-      });
+      } catch {
+        if (!measuredRef.current) {
+          measuredRef.current = true;
+          setIsReady(true);
+        }
+      }
+    };
+
+    rafId = requestAnimationFrame(tryMeasure);
+
+    timeoutId = setTimeout(() => {
+      if (!measuredRef.current) {
+        measuredRef.current = true;
+        setIsReady(true);
+      }
+    }, 500);
+
+    const handleFontsReady = (): void => {
+      if (fontsDoneRef.current) return;
+      fontsDoneRef.current = true;
+      try {
+        measure();
+        if (!measuredRef.current) {
+          measuredRef.current = true;
+          setIsReady(true);
+        }
+      } catch {
+        if (!measuredRef.current) {
+          measuredRef.current = true;
+          setIsReady(true);
+        }
+      }
     };
 
     if (document.fonts && document.fonts.ready) {
@@ -200,6 +224,7 @@ export function DocumentPrintHeader({
 
     return () => {
       if (rafId) cancelAnimationFrame(rafId);
+      if (timeoutId) clearTimeout(timeoutId);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -229,20 +254,23 @@ export function DocumentPrintHeader({
     <div className={containerCls} style={{ width: `${HEADER_WIDTH_PX}px` }}>
       <div ref={rowWrapRef} className="doc-header-row-wrap">
         <div ref={headerRowRef} className="doc-header-row" data-role="header-row">
-          <span ref={emblemWrapRef} className="doc-emblem-wrap" data-role="emblem-wrap">
-            <Image
-              src={emblemSrc}
-              alt="医院院徽"
-              className="doc-hospital-emblem"
-              placeholder="empty"
-              style={{
-                width: EMBLEM_DEFAULT_PX,
-                height: EMBLEM_DEFAULT_PX,
-                objectFit: 'contain',
-                flexShrink: 0,
-              }}
-            />
-          </span>
+          {!emblemFailed && (
+            <span ref={emblemWrapRef} className="doc-emblem-wrap" data-role="emblem-wrap">
+              <Image
+                src={emblemSrc}
+                alt="医院院徽"
+                className="doc-hospital-emblem"
+                placeholder="empty"
+                onError={() => setEmblemFailed(true)}
+                style={{
+                  width: EMBLEM_DEFAULT_PX,
+                  height: EMBLEM_DEFAULT_PX,
+                  objectFit: 'contain',
+                  flexShrink: 0,
+                }}
+              />
+            </span>
+          )}
           <div
             ref={namesContainerRef}
             className="doc-hospital-names"
@@ -409,38 +437,48 @@ export function buildDocumentHeaderHtml(
 
   var runAttempts = 0;
   var RUN_MAX_ATTEMPTS = 5;
+  var fallbackTimer = null;
   function run(){
-    var header = getHeader();
-    if(!header) return;
-    var cnEl = header.querySelector('[data-role="cn-name"]');
-    if(!cnEl || cnEl.getBoundingClientRect().width <= 0){
-      runAttempts += 1;
-      if(runAttempts < RUN_MAX_ATTEMPTS){
-        requestAnimationFrame(run);
-      } else {
+    try {
+      var header = getHeader();
+      if(!header) return;
+      var cnEl = header.querySelector('[data-role="cn-name"]');
+      if(!cnEl || cnEl.getBoundingClientRect().width <= 0){
+        runAttempts += 1;
+        if(runAttempts < RUN_MAX_ATTEMPTS){
+          requestAnimationFrame(run);
+        } else if(!measured){
+          measured = true;
+          header.classList.add('is-ready');
+        }
+        return;
+      }
+      measure(header);
+      if(!measured){
+        measured = true;
         header.classList.add('is-ready');
       }
-      return;
-    }
-    measure(header);
-    if(!measured){
-      measured = true;
-      header.classList.add('is-ready');
+    } catch(e) {
+      var h2 = getHeader();
+      if(h2 && !measured){ measured = true; h2.classList.add('is-ready'); }
     }
   }
 
   function runFonts(){
     if(fontsDone) return;
     fontsDone = true;
-    var header = getHeader();
-    if(!header) return;
-    requestAnimationFrame(function(){
+    try {
+      var header = getHeader();
+      if(!header) return;
       measure(header);
       if(!measured){
         measured = true;
         header.classList.add('is-ready');
       }
-    });
+    } catch(e) {
+      var h3 = getHeader();
+      if(h3 && !measured){ measured = true; h3.classList.add('is-ready'); }
+    }
   }
 
   function onResize(){
@@ -452,6 +490,11 @@ export function buildDocumentHeaderHtml(
   }
 
   requestAnimationFrame(function(){ requestAnimationFrame(run); });
+
+  fallbackTimer = setTimeout(function(){
+    var h = getHeader();
+    if(h && !measured){ measured = true; h.classList.add('is-ready'); }
+  }, 500);
 
   if(document.fonts && document.fonts.ready){
     document.fonts.ready.then(function(){
@@ -468,7 +511,7 @@ export function buildDocumentHeaderHtml(
   <div class="doc-header-row-wrap" data-role="header-row-wrap">
     <div class="doc-header-row" data-role="header-row">
       <span class="doc-emblem-wrap" data-role="emblem-wrap">
-        <img src="${emblemUrl}" alt="医院院徽" class="doc-hospital-emblem" style="width:${EMBLEM_DEFAULT_PX}px;height:${EMBLEM_DEFAULT_PX}px;display:block;background:transparent;object-fit:contain;border-radius:50%;flex-shrink:0;" />
+        <img src="${emblemUrl}" alt="医院院徽" class="doc-hospital-emblem" onerror="this.closest('.doc-emblem-wrap').style.display='none';" style="width:${EMBLEM_DEFAULT_PX}px;height:${EMBLEM_DEFAULT_PX}px;display:block;background:transparent;object-fit:contain;border-radius:50%;flex-shrink:0;" />
       </span>
       <div class="doc-hospital-names" data-role="hospital-names">
         <div class="doc-hospital-name-cn" data-role="cn-name">${cnSpansHtml}</div>
