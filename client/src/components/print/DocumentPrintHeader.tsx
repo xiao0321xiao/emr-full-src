@@ -31,15 +31,6 @@ function splitCnChars(text: string): string[] {
   return chars;
 }
 
-interface HeaderMeasureResult {
-  emblemSize: number;
-  enNameScale: number;
-  enTitleScale: number;
-  rowHeight: number;
-  cnWidth: number;
-  enWidth: number;
-}
-
 export function DocumentPrintHeader({
   hospitalName = DEFAULT_NAME,
   hospitalEnName = DEFAULT_EN,
@@ -56,133 +47,153 @@ export function DocumentPrintHeader({
   const cnChars = splitCnChars(hospitalName);
 
   const headerRowRef = useRef<HTMLDivElement>(null);
+  const rowWrapRef = useRef<HTMLDivElement>(null);
   const namesContainerRef = useRef<HTMLDivElement>(null);
   const cnNameRef = useRef<HTMLDivElement>(null);
   const enNameRef = useRef<HTMLDivElement>(null);
+  const emblemWrapRef = useRef<HTMLSpanElement>(null);
   const cnTitleRef = useRef<HTMLDivElement>(null);
   const enTitleRef = useRef<HTMLDivElement>(null);
 
   const measuredRef = useRef(false);
   const fontsDoneRef = useRef(false);
+  const [isReady, setIsReady] = useState(false);
 
-  const [measure, setMeasure] = useState<HeaderMeasureResult>({
-    emblemSize: EMBLEM_DEFAULT_PX,
-    enNameScale: 1,
-    enTitleScale: 1,
-    rowHeight: EMBLEM_DEFAULT_PX + 4,
-    cnWidth: 0,
-    enWidth: 0,
-  });
-  const [isMeasured, setIsMeasured] = useState(false);
+  const getEmblemImg = (): HTMLImageElement | null => {
+    return emblemWrapRef.current?.querySelector('img') ?? null;
+  };
 
-  const runMeasure = (): HeaderMeasureResult | null => {
-    if (!headerRowRef.current || !namesContainerRef.current || !cnNameRef.current) return null;
-
+  const measure = (): void => {
     const rowEl = headerRowRef.current;
+    const rowWrapEl = rowWrapRef.current;
     const namesEl = namesContainerRef.current;
     const cnEl = cnNameRef.current;
     const enEl = enNameRef.current;
+    const emblemEl = getEmblemImg();
 
-    const prevTransform = rowEl.style.transform;
-    const prevTransformOrigin = rowEl.style.transformOrigin;
-    if (nameRowScale !== 1) {
-      rowEl.style.transform = 'none';
-      rowEl.style.transformOrigin = '';
-    }
+    if (!rowEl || !namesEl || !cnEl) return;
 
-    const prevEnTransform = enEl ? enEl.style.transform : '';
+    // 1. 清除所有变换，获取自然尺寸
+    rowEl.style.transform = 'none';
+    rowEl.style.transformOrigin = '';
     if (enEl) {
       enEl.style.transform = 'none';
+      enEl.style.width = '';
+    }
+    if (emblemEl && emblemMode === 'measure') {
+      emblemEl.style.width = '';
+      emblemEl.style.height = '';
     }
 
-    const namesRect = namesEl.getBoundingClientRect();
-    const namesH = namesRect.height;
-    const cnW = cnEl.getBoundingClientRect().width;
-    const enW = enEl ? enEl.getBoundingClientRect().width : 0;
+    // 2. 院徽尺寸 = names 容器总高度（中英文两行 + gap）
+    let namesH = namesEl.getBoundingClientRect().height;
+    if (emblemEl && emblemMode === 'measure' && namesH > 0) {
+      emblemEl.style.width = `${namesH}px`;
+      emblemEl.style.height = `${namesH}px`;
+      // 院徽改变后 names 高度可能微调，重新读取一次
+      namesH = namesEl.getBoundingClientRect().height;
+    }
 
-    let newEmblemSize = EMBLEM_DEFAULT_PX;
-    if (namesH > 0 && emblemMode === 'measure') {
-      newEmblemSize = namesH;
-      if (cnEl) {
-        cnEl.style.width = `${cnW}px`;
+    // 3. 英文院名 scaleX 拉伸到与中文同宽，左对齐
+    const cnW = cnEl.getBoundingClientRect().width;
+    let enW = 0;
+    if (enEl && cnW > 0) {
+      enW = enEl.getBoundingClientRect().width;
+      if (enW > 0) {
+        enEl.style.display = 'inline-block';
+        enEl.style.whiteSpace = 'nowrap';
+        enEl.style.width = `${cnW}px`;
+        enEl.style.transform = `scaleX(${cnW / enW})`;
+        enEl.style.transformOrigin = 'left center';
       }
     }
 
-    let newEnNameScale = 1;
-    if (enEl && enW > 0 && cnW > 0) {
-      newEnNameScale = cnW / enW;
+    // 4. 整块宽度不超过 642.844px，超出则整体等比缩小
+    const rowRect = rowEl.getBoundingClientRect();
+    const rowW = rowRect.width;
+    const rowH = rowRect.height;
+
+    const autoScale = rowW > 0 && rowW > HEADER_WIDTH_PX
+      ? HEADER_WIDTH_PX / rowW
+      : 1;
+    const finalScale = autoScale * nameRowScale;
+
+    if (finalScale !== 1) {
+      rowEl.style.transform = `scale(${finalScale})`;
+      rowEl.style.transformOrigin = 'center top';
+      if (rowWrapEl) {
+        rowWrapEl.style.height = `${rowH * finalScale}px`;
+      }
+    } else {
+      rowEl.style.transform = 'none';
+      if (rowWrapEl) {
+        rowWrapEl.style.height = `${rowH}px`;
+      }
     }
 
-    let newEnTitleScale = 1;
+    // 5. 标题英文自适应（保持原逻辑，scaleX 到中文标题宽度）
     if (cnTitleRef.current && enTitleRef.current) {
       const cw = cnTitleRef.current.getBoundingClientRect().width;
       const ew = enTitleRef.current.getBoundingClientRect().width;
       if (cw > 0 && ew > 0 && ew > cw) {
-        newEnTitleScale = cw / ew;
+        enTitleRef.current.style.transform = `scaleX(${cw / ew})`;
+        enTitleRef.current.style.transformOrigin = 'center top';
       }
     }
 
-    let newRowHeight = EMBLEM_DEFAULT_PX + 4;
-    const rowRect = rowEl.getBoundingClientRect();
-    if (rowRect.height > 0) {
-      newRowHeight = rowRect.height;
+    // 记录测量值（调试用 data-* 属性）
+    const header = rowEl.closest('.doc-print-header') as HTMLElement | null;
+    if (header) {
+      header.setAttribute('data-measured', 'true');
+      header.setAttribute('data-cn-width', cnW.toFixed(2));
+      header.setAttribute('data-en-width', enW.toFixed(2));
+      header.setAttribute('data-en-scaled-width', cnW.toFixed(2));
+      header.setAttribute(
+        'data-emblem-size',
+        (emblemEl ? parseFloat(emblemEl.style.width) : EMBLEM_DEFAULT_PX).toFixed(2),
+      );
+      header.setAttribute('data-auto-scale', autoScale.toFixed(4));
+      header.setAttribute('data-final-scale', finalScale.toFixed(4));
     }
-
-    if (nameRowScale !== 1) {
-      rowEl.style.transform = prevTransform;
-      rowEl.style.transformOrigin = prevTransformOrigin;
-    }
-    if (enEl && prevEnTransform) {
-      enEl.style.transform = prevEnTransform;
-    }
-
-    return {
-      emblemSize: newEmblemSize,
-      enNameScale: newEnNameScale,
-      enTitleScale: newEnTitleScale,
-      rowHeight: newRowHeight,
-      cnWidth: cnW,
-      enWidth: enW,
-    };
   };
 
   useLayoutEffect(() => {
     let rafId = 0;
-    let attempt = 0;
-    const MAX_ATTEMPTS = 3;
+    let attempts = 0;
+    const MAX_ATTEMPTS = 5;
 
-    const tryMeasure = () => {
+    const tryMeasure = (): void => {
       const cnEl = cnNameRef.current;
       if (!cnEl || cnEl.getBoundingClientRect().width <= 0) {
-        attempt += 1;
-        if (attempt < MAX_ATTEMPTS) {
+        attempts += 1;
+        if (attempts < MAX_ATTEMPTS) {
           rafId = requestAnimationFrame(tryMeasure);
         }
         return;
       }
-      const result = runMeasure();
-      if (result) {
-        setMeasure(result);
-        setIsMeasured(true);
+      measure();
+      if (!measuredRef.current) {
         measuredRef.current = true;
+        setIsReady(true);
       }
     };
 
     rafId = requestAnimationFrame(tryMeasure);
 
-    const fontsReady = () => {
+    const handleFontsReady = (): void => {
       if (fontsDoneRef.current) return;
       fontsDoneRef.current = true;
-      const result = runMeasure();
-      if (result) {
-        setMeasure(result);
-        setIsMeasured(true);
-        measuredRef.current = true;
-      }
+      requestAnimationFrame(() => {
+        measure();
+        if (!measuredRef.current) {
+          measuredRef.current = true;
+          setIsReady(true);
+        }
+      });
     };
 
     if (document.fonts && document.fonts.ready) {
-      document.fonts.ready.then(fontsReady);
+      document.fonts.ready.then(handleFontsReady);
     }
 
     return () => {
@@ -194,13 +205,10 @@ export function DocumentPrintHeader({
   useLayoutEffect(() => {
     let resizeTimer: ReturnType<typeof setTimeout> | null = null;
 
-    const onResize = () => {
+    const onResize = (): void => {
       if (resizeTimer) clearTimeout(resizeTimer);
       resizeTimer = setTimeout(() => {
-        const result = runMeasure();
-        if (result) {
-          setMeasure(result);
-        }
+        measure();
       }, 250);
     };
 
@@ -213,54 +221,32 @@ export function DocumentPrintHeader({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const wrapHeight = nameRowScale !== 1 ? measure.rowHeight * nameRowScale : measure.rowHeight;
+  const containerCls = cls + (isReady ? ' is-ready' : '');
 
   return (
-    <div
-      className={cls}
-      style={{ width: `${HEADER_WIDTH_PX}px` }}
-      data-measured={isMeasured ? 'true' : 'false'}
-      data-cn-width={measure.cnWidth.toFixed(2)}
-      data-en-width={measure.enWidth.toFixed(2)}
-      data-en-scaled-width={(measure.enWidth * measure.enNameScale).toFixed(2)}
-      data-emblem-size={measure.emblemSize.toFixed(2)}
-    >
-      <div
-        className="doc-header-row-wrap"
-        style={{
-          width: '100%',
-          display: 'flex',
-          justifyContent: 'center',
-          height: `${wrapHeight}px`,
-          overflow: 'visible',
-          marginBottom: nameRowScale === 1 ? 0 : '4px',
-        }}
-      >
-        <div
-          ref={headerRowRef}
-          className="doc-header-row"
-          style={{
-            transform: nameRowScale !== 1 ? `scale(${nameRowScale})` : undefined,
-            transformOrigin: 'center top',
-            width: `${HEADER_WIDTH_PX}px`,
-            flexShrink: 0,
-            marginBottom: 0,
-          }}
-        >
-          <Image
-            src={emblemSrc}
-            alt="医院院徽"
-            className="doc-hospital-emblem"
-            placeholder="empty"
-            style={{
-              width: `${emblemMode === 'fixed' ? EMBLEM_DEFAULT_PX : measure.emblemSize}px`,
-              height: `${emblemMode === 'fixed' ? EMBLEM_DEFAULT_PX : measure.emblemSize}px`,
-              objectFit: 'contain',
-              flexShrink: 0,
-            }}
-          />
-          <div ref={namesContainerRef} className="doc-hospital-names">
-            <div ref={cnNameRef} className="doc-hospital-name-cn">
+    <div className={containerCls} style={{ width: `${HEADER_WIDTH_PX}px` }}>
+      <div ref={rowWrapRef} className="doc-header-row-wrap">
+        <div ref={headerRowRef} className="doc-header-row" data-role="header-row">
+          <span ref={emblemWrapRef} className="doc-emblem-wrap" data-role="emblem-wrap">
+            <Image
+              src={emblemSrc}
+              alt="医院院徽"
+              className="doc-hospital-emblem"
+              placeholder="empty"
+              style={{
+                width: EMBLEM_DEFAULT_PX,
+                height: EMBLEM_DEFAULT_PX,
+                objectFit: 'contain',
+                flexShrink: 0,
+              }}
+            />
+          </span>
+          <div
+            ref={namesContainerRef}
+            className="doc-hospital-names"
+            data-role="hospital-names"
+          >
+            <div ref={cnNameRef} className="doc-hospital-name-cn" data-role="cn-name">
               {cnChars.map((ch: string, i: number) => (
                 <span key={i}>{ch}</span>
               ))}
@@ -269,13 +255,7 @@ export function DocumentPrintHeader({
               <div
                 ref={enNameRef}
                 className="doc-hospital-name-en"
-                style={{
-                  display: 'inline-block',
-                  whiteSpace: 'nowrap',
-                  width: measure.enWidth > 0 ? `${measure.cnWidth}px` : undefined,
-                  transform: `scaleX(${measure.enNameScale})`,
-                  transformOrigin: 'left center',
-                }}
+                data-role="en-name"
               >
                 {hospitalEnName}
               </div>
@@ -284,15 +264,14 @@ export function DocumentPrintHeader({
         </div>
       </div>
       <div className="doc-record-title-wrap">
-        <div ref={cnTitleRef} className="doc-record-title">{title}</div>
+        <div ref={cnTitleRef} className="doc-record-title" data-role="cn-title">
+          {title}
+        </div>
         {titleEn && (
           <div
             ref={enTitleRef}
             className="doc-record-title-en"
-            style={{
-              transform: measure.enTitleScale < 1 ? `scaleX(${measure.enTitleScale})` : undefined,
-              transformOrigin: 'center top',
-            }}
+            data-role="en-title"
           >
             {titleEn}
           </div>
@@ -324,7 +303,6 @@ export function buildDocumentHeaderHtml(
     .map((ch: string) => `<span>${ch}</span>`)
     .join('');
 
-  const titleCnHtml = title;
   const titleEnHtml = titleEn
     ? `<div class="doc-record-title-en" data-role="en-title">${titleEn}</div>`
     : '';
@@ -335,51 +313,50 @@ export function buildDocumentHeaderHtml(
   var fontsDone = false;
   var resizeTimer = null;
 
-  function measure(){
-    var header = document.currentScript ? document.currentScript.parentElement : document.querySelector('.doc-print-header');
+  function getHeader(){
+    var scripts = document.getElementsByTagName('script');
+    var s = scripts[scripts.length - 1];
+    return s && s.parentElement ? s.parentElement : document.querySelector('.doc-print-header');
+  }
+
+  function measure(header){
     if(!header) return;
     var rowWrap = header.querySelector('[data-role="header-row-wrap"]');
     var rowEl = header.querySelector('[data-role="header-row"]');
     var namesEl = header.querySelector('[data-role="hospital-names"]');
     var cnNameEl = header.querySelector('[data-role="cn-name"]');
     var enNameEl = header.querySelector('[data-role="en-name"]');
-    var emblemEl = header.querySelector('.doc-hospital-emblem');
+    var emblemWrap = header.querySelector('[data-role="emblem-wrap"]');
+    var emblemEl = emblemWrap ? emblemWrap.querySelector('img') : null;
     var cnTitleEl = header.querySelector('[data-role="cn-title"]');
     var enTitleEl = header.querySelector('[data-role="en-title"]');
     var isMeasure = header.getAttribute('data-emblem-mode') === 'measure';
     var scale = parseFloat(header.getAttribute('data-name-row-scale') || '1');
 
-    if(!namesEl || !cnNameEl) return;
+    if(!rowEl || !namesEl || !cnNameEl) return;
 
-    var prevTransform = '';
-    var prevOrigin = '';
-    if(rowEl && scale !== 1){
-      prevTransform = rowEl.style.transform || '';
-      prevOrigin = rowEl.style.transformOrigin || '';
-      rowEl.style.transform = 'none';
-      rowEl.style.transformOrigin = '';
-    }
-
-    var prevEnTransform = '';
+    // 1. 清除所有变换
+    rowEl.style.transform = 'none';
+    rowEl.style.transformOrigin = '';
     if(enNameEl){
-      prevEnTransform = enNameEl.style.transform || '';
       enNameEl.style.transform = 'none';
+      enNameEl.style.width = '';
+    }
+    if(emblemEl && isMeasure){
+      emblemEl.style.width = '';
+      emblemEl.style.height = '';
     }
 
-    var namesRect = namesEl.getBoundingClientRect();
-    var namesH = namesRect.height;
-    var cnRect = cnNameEl.getBoundingClientRect();
-    var cnW = cnRect.width;
-
-    if(isMeasure && emblemEl && namesH > 0){
+    // 2. 院徽尺寸 = names 容器总高度
+    var namesH = namesEl.getBoundingClientRect().height;
+    if(emblemEl && isMeasure && namesH > 0){
       emblemEl.style.width = namesH + 'px';
       emblemEl.style.height = namesH + 'px';
-      namesRect = namesEl.getBoundingClientRect();
-      cnRect = cnNameEl.getBoundingClientRect();
-      namesH = namesRect.height;
-      cnW = cnRect.width;
+      namesH = namesEl.getBoundingClientRect().height;
     }
 
+    // 3. 英文 scaleX 到中文宽度，左对齐
+    var cnW = cnNameEl.getBoundingClientRect().width;
     var enW = 0;
     if(enNameEl && cnW > 0){
       enW = enNameEl.getBoundingClientRect().width;
@@ -390,10 +367,26 @@ export function buildDocumentHeaderHtml(
         enNameEl.style.transform = 'scaleX(' + (cnW / enW) + ')';
         enNameEl.style.transformOrigin = 'left center';
       }
-    } else if(enNameEl && prevEnTransform){
-      enNameEl.style.transform = prevEnTransform;
     }
 
+    // 4. 整块超宽则整体等比缩小
+    var rowRect = rowEl.getBoundingClientRect();
+    var rowW = rowRect.width;
+    var rowH = rowRect.height;
+
+    var autoScale = (rowW > 0 && rowW > ${HEADER_WIDTH_PX}) ? (${HEADER_WIDTH_PX} / rowW) : 1;
+    var finalScale = autoScale * scale;
+
+    if(finalScale !== 1){
+      rowEl.style.transform = 'scale(' + finalScale + ')';
+      rowEl.style.transformOrigin = 'center top';
+      if(rowWrap) rowWrap.style.height = (rowH * finalScale) + 'px';
+    } else {
+      rowEl.style.transform = 'none';
+      if(rowWrap) rowWrap.style.height = rowH + 'px';
+    }
+
+    // 5. 标题英文自适应
     if(cnTitleEl && enTitleEl){
       var cw = cnTitleEl.getBoundingClientRect().width;
       var ew = enTitleEl.getBoundingClientRect().width;
@@ -403,38 +396,50 @@ export function buildDocumentHeaderHtml(
       }
     }
 
-    if(rowEl && rowWrap && scale !== 1){
-      var rowH = rowEl.getBoundingClientRect().height;
-      rowEl.style.transform = 'scale(' + scale + ')';
-      rowEl.style.transformOrigin = 'center top';
-      rowWrap.style.height = (rowH * scale) + 'px';
-    } else if(rowEl && prevTransform){
-      rowEl.style.transform = prevTransform;
-      rowEl.style.transformOrigin = prevOrigin;
-    }
-
     header.setAttribute('data-measured', 'true');
     header.setAttribute('data-cn-width', cnW.toFixed(2));
     header.setAttribute('data-en-width', enW.toFixed(2));
     header.setAttribute('data-en-scaled-width', cnW.toFixed(2));
     header.setAttribute('data-emblem-size', namesH.toFixed(2));
+    header.setAttribute('data-auto-scale', autoScale.toFixed(4));
+    header.setAttribute('data-final-scale', finalScale.toFixed(4));
   }
 
   function run(){
-    if(measured) return;
-    measured = true;
-    measure();
+    var header = getHeader();
+    if(!header) return;
+    var cnEl = header.querySelector('[data-role="cn-name"]');
+    if(!cnEl || cnEl.getBoundingClientRect().width <= 0){
+      requestAnimationFrame(run);
+      return;
+    }
+    measure(header);
+    if(!measured){
+      measured = true;
+      header.classList.add('is-ready');
+    }
   }
 
   function runFonts(){
     if(fontsDone) return;
     fontsDone = true;
-    measure();
+    var header = getHeader();
+    if(!header) return;
+    requestAnimationFrame(function(){
+      measure(header);
+      if(!measured){
+        measured = true;
+        header.classList.add('is-ready');
+      }
+    });
   }
 
   function onResize(){
     if(resizeTimer) clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(function(){ measure(); }, 250);
+    resizeTimer = setTimeout(function(){
+      var header = document.querySelector('.doc-print-header');
+      if(header) measure(header);
+    }, 250);
   }
 
   requestAnimationFrame(function(){ requestAnimationFrame(run); });
@@ -451,17 +456,19 @@ export function buildDocumentHeaderHtml(
 
   return `
 <div class="${cls}" style="width:${HEADER_WIDTH_PX}px;" data-emblem-mode="${emblemMode}" data-name-row-scale="${nameRowScale}" data-measured="false">
-  <div class="doc-header-row-wrap" data-role="header-row-wrap" style="width:100%;display:flex;justify-content:center;overflow:visible;">
-    <div class="doc-header-row" data-role="header-row" style="width:${HEADER_WIDTH_PX}px;flex-shrink:0;${nameRowScale !== 1 ? 'transform:scale(' + nameRowScale + ');transform-origin:center top;' : ''}">
-      <img src="${emblemUrl}" alt="医院院徽" class="doc-hospital-emblem" style="width:${EMBLEM_DEFAULT_PX}px;height:${EMBLEM_DEFAULT_PX}px;display:block;background:transparent;object-fit:contain;border-radius:50%;flex-shrink:0;" />
+  <div class="doc-header-row-wrap" data-role="header-row-wrap">
+    <div class="doc-header-row" data-role="header-row">
+      <span class="doc-emblem-wrap" data-role="emblem-wrap">
+        <img src="${emblemUrl}" alt="医院院徽" class="doc-hospital-emblem" style="width:${EMBLEM_DEFAULT_PX}px;height:${EMBLEM_DEFAULT_PX}px;display:block;background:transparent;object-fit:contain;border-radius:50%;flex-shrink:0;" />
+      </span>
       <div class="doc-hospital-names" data-role="hospital-names">
         <div class="doc-hospital-name-cn" data-role="cn-name">${cnSpansHtml}</div>
-        ${hospitalEnName ? `<div class="doc-hospital-name-en" data-role="en-name" style="display:inline-block;white-space:nowrap;">${hospitalEnName}</div>` : ''}
+        ${hospitalEnName ? `<div class="doc-hospital-name-en" data-role="en-name">${hospitalEnName}</div>` : ''}
       </div>
     </div>
   </div>
   <div class="doc-record-title-wrap">
-    <div class="doc-record-title" data-role="cn-title">${titleCnHtml}</div>
+    <div class="doc-record-title" data-role="cn-title">${title}</div>
     ${titleEnHtml}
   </div>
   ${autoFitScript}
@@ -469,18 +476,21 @@ export function buildDocumentHeaderHtml(
 }
 
 export const DOCUMENT_HEADER_CSS = `
-.doc-print-header { width: ${HEADER_WIDTH_PX}px; margin: 0 auto 16px; padding-bottom: 12px; page-break-after: avoid; break-after: avoid; position: relative; box-sizing: border-box; }
+.doc-print-header { width: ${HEADER_WIDTH_PX}px; margin: 0 auto 16px; padding-bottom: 12px; page-break-after: avoid; break-after: avoid; position: relative; box-sizing: border-box; transition: none !important; }
 .doc-print-header.with-divider::after { content: ''; position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); width: ${DIVIDER_WIDTH_PX}px; height: 2px; background: #1f2937; display: block; }
 .doc-print-header.no-divider::after { display: none; }
-.doc-print-header .doc-header-row { display: flex; align-items: center; justify-content: flex-start; gap: ${EMBLEM_GAP_PX}px; margin-bottom: 4px; }
-.doc-print-header .doc-hospital-emblem { width: ${EMBLEM_DEFAULT_PX}px; height: ${EMBLEM_DEFAULT_PX}px; border-radius: 50%; object-fit: contain; flex-shrink: 0; display: block; background: transparent; }
-.doc-print-header .doc-hospital-names { display: flex; flex-direction: column; justify-content: center; gap: 4px; flex: 0 1 auto; min-width: 0; }
-.doc-print-header .doc-hospital-name-cn { display: flex; justify-content: flex-start; align-items: center; font-family: "SimHei", "黑体", "STHeiti", sans-serif; font-size: 22pt; font-weight: bold; color: #000; line-height: 1.2; letter-spacing: normal; min-height: 1.2em; }
-.doc-print-header .doc-hospital-name-cn > span { display: inline-block; }
-.doc-print-header .doc-hospital-name-en { display: inline-block; font-size: 10pt; color: #000; font-family: Georgia, serif; line-height: 1.2; white-space: nowrap; }
+.doc-print-header .doc-header-row-wrap { width: 100%; display: flex; justify-content: center; overflow: visible; visibility: hidden; transition: none !important; }
+.doc-print-header.is-ready .doc-header-row-wrap { visibility: visible; }
+.doc-print-header .doc-header-row { display: flex; align-items: center; justify-content: flex-start; gap: ${EMBLEM_GAP_PX}px; margin-bottom: 4px; transition: none !important; }
+.doc-print-header .doc-emblem-wrap { flex-shrink: 0; display: block; transition: none !important; }
+.doc-print-header .doc-hospital-emblem { width: ${EMBLEM_DEFAULT_PX}px; height: ${EMBLEM_DEFAULT_PX}px; border-radius: 50%; object-fit: contain; flex-shrink: 0; display: block; background: transparent; transition: none !important; }
+.doc-print-header .doc-hospital-names { display: flex; flex-direction: column; justify-content: center; gap: 4px; flex: 0 0 auto; min-width: 0; transition: none !important; }
+.doc-print-header .doc-hospital-name-cn { display: flex; justify-content: flex-start; align-items: center; font-family: "SimHei", "黑体", "STHeiti", sans-serif; font-size: 22pt; font-weight: bold; color: #000; line-height: 1.2; letter-spacing: normal; white-space: nowrap; transition: none !important; }
+.doc-print-header .doc-hospital-name-cn > span { display: inline-block; flex: 0 0 auto; }
+.doc-print-header .doc-hospital-name-en { display: inline-block; font-size: 10pt; color: #000; font-family: Georgia, serif; line-height: 1.2; white-space: nowrap; transform-origin: left center; transition: none !important; }
 .doc-print-header .doc-record-title-wrap { display: flex; flex-direction: column; align-items: center; margin-top: 6px; }
 .doc-print-header .doc-record-title { display: inline-block; font-size: 16pt; font-weight: bold; color: #000; font-family: "SimHei", "黑体", "STHeiti", sans-serif; line-height: 1.3; text-align: center; letter-spacing: normal; white-space: nowrap; }
-.doc-print-header .doc-record-title-en { display: block; font-size: 10pt; color: #000; margin-top: 4px; font-family: Georgia, serif; line-height: 1.3; text-align: center; letter-spacing: normal; white-space: nowrap; }
+.doc-print-header .doc-record-title-en { display: block; font-size: 10pt; color: #000; margin-top: 4px; font-family: Georgia, serif; line-height: 1.3; text-align: center; letter-spacing: normal; white-space: nowrap; transform-origin: center top; }
 `;
 
 export default DocumentPrintHeader;
