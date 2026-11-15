@@ -28,7 +28,7 @@ import {
 } from '@client/src/components/print/DocumentPrintHeader';
 import { getDrugDisplayName } from './drug-name-map';
 import { formatAge } from './format-age';
-import { extractScaleKeysFromText, convertScaleDetailsToChinese, getAssessmentScaleDisplayName, decodeAuxExamScalesFromText, stripSelfClinicianSuffix, cleanPendingMarkers, normalizeAuxExamText } from '@client/src/data/clinic';
+import { extractScaleKeysFromText, convertScaleDetailsToChinese, getAssessmentScaleDisplayName, decodeAuxExamScalesFromText, stripSelfClinicianSuffix, cleanPendingMarkers, normalizeAuxExamText, formatPrescriptionDisplay } from '@client/src/data/clinic';
 import {
   walkAndInlineStyles,
   preloadImagesToDataUrl,
@@ -571,13 +571,13 @@ export function buildPrintHtml(
                  const pAny = p as unknown as Record<string, unknown>;
                  const manufacturer = String(p.manufacturer ?? pAny.factory ?? pAny.producer ?? '').trim();
                  const spec = String(pAny.specification ?? pAny.spec ?? p.specLabel ?? '').trim();
-                 const usageLine = [p.usage, p.dosage, p.frequency]
-                   .filter(Boolean)
-                   .join('，');
+                 const qtyUnit = p.quantityUnit || (p.quantity ? '盒' : '');
+                 const display = formatPrescriptionDisplay(p);
+                 const usageLine = display.usageLine || '';
                  return `
                    <div class="rx-item">
                       <div>${index + 1}. ${drugName}${
-                    p.quantity ? ` × ${p.quantity}${p.quantityUnit || ''}` : ''
+                    p.quantity ? ` × ${p.quantity}${qtyUnit}` : ''
                   }</div>
                      ${spec ? `<div class="rx-spec">规格：${spec}</div>` : ''}
                      ${manufacturer ? `<div class="rx-manufacturer">厂家：${manufacturer}</div>` : ''}
@@ -587,7 +587,7 @@ export function buildPrintHtml(
                          ? `<div class="rx-usage">用法：${usageLine}</div>`
                          : ''
                      }
-                   </div>
+                    </div>
                  `;
                })
                .join('')}

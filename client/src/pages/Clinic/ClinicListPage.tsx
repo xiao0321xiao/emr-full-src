@@ -30,6 +30,7 @@ import {
   cleanupOrphanServerRecords,
   type ClinicRecord as LocalClinicRecord,
   syncHisOutpatientToClinicRecords,
+  formatPrescriptionDisplay,
 } from '@client/src/data/clinic';
 import { getClinicDepartmentDisplay as getDepartmentDisplay } from '@client/src/data/departments-extra';
 import { getDiagnosisDisplayName, normalizeDiagnosisList } from '@client/src/utils/icd-diagnosis-map';
@@ -384,17 +385,17 @@ const ClinicListPage = () => {
       ? record.prescriptions.map((p, i) => {
           const customName = (p as { customName?: string }).customName;
           const drugName = customName || getDrugDisplayName(p.drugKey, p.drugName);
-          const dosage = p.dosage || '';
-          const frequency = p.frequency || '';
-          const quantity = p.quantity || '';
           const pAny = p as unknown as Record<string, unknown>;
           const manufacturer = String(p.manufacturer ?? pAny.factory ?? pAny.producer ?? '').trim();
           const spec = String(pAny.specification ?? pAny.spec ?? p.specLabel ?? '').trim();
+          const qtyUnit = p.quantityUnit || (p.quantity ? '盒' : '');
+          const display = formatPrescriptionDisplay(p);
+          const usageLine = display.usageLine || '';
           const lines: string[] = [];
-          lines.push(`${i + 1}. ${drugName}${quantity ? ` × ${quantity}${p.quantityUnit || ''}` : ''}`);
+          lines.push(`${i + 1}. ${drugName}${p.quantity ? ` × ${p.quantity}${qtyUnit}` : ''}`);
           if (spec) lines.push(`&nbsp;&nbsp;&nbsp;&nbsp;规格：${spec}`);
           if (manufacturer) lines.push(`&nbsp;&nbsp;&nbsp;&nbsp;厂家：${manufacturer}`);
-          if (dosage || frequency) lines.push(`&nbsp;&nbsp;&nbsp;&nbsp;用法：${dosage} ${frequency}`.trim());
+          if (usageLine) lines.push(`&nbsp;&nbsp;&nbsp;&nbsp;用法：${usageLine}`);
           return lines.join('<br/>');
         }).join('<br/>')
       : '无';
