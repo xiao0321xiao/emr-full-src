@@ -39,7 +39,8 @@ function formatDateTime(iso: string): string {
   const day = String(d.getDate()).padStart(2, '0');
   const hh = String(d.getHours()).padStart(2, '0');
   const mm = String(d.getMinutes()).padStart(2, '0');
-  return `${y}-${m}-${day} ${hh}:${mm}`;
+  const ss = String(d.getSeconds()).padStart(2, '0');
+  return `${y}年${m}月${day}日 ${hh}:${mm}:${ss}`;
 }
 
 function calcDuration(createdAt: string, totalQuestions: number): string {
@@ -106,7 +107,7 @@ const CombinedReportPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [exporting, setExporting] = useState<'image' | 'word' | null>(null);
-  const [selectedRecordId, setSelectedRecordId] = useState<string>('');
+  const [selectedRecordIds, setSelectedRecordIds] = useState<string[]>([]);
 
   const reportNo = useMemo(() => generateReportNo(), []);
   const reportDateStr = useMemo(() => formatDateTime(new Date().toISOString()), []);
@@ -137,7 +138,7 @@ const CombinedReportPage: React.FC = () => {
           (a.createdAt || '').localeCompare(b.createdAt || '')
         );
         setRecords(sorted);
-        setSelectedRecordId(sorted[0]?.id || '');
+        setSelectedRecordIds(sorted.map((r: GetAssessmentResponse) => r.id));
         setLoading(false);
       })
       .catch((err: unknown) => {
@@ -153,8 +154,7 @@ const CombinedReportPage: React.FC = () => {
   }, [ids, from]);
 
   const firstRecord = records[0];
-  const selectedRecord = records.find((r) => r.id === selectedRecordId) || firstRecord;
-  const displayRecords = selectedRecord ? [selectedRecord] : [];
+  const displayRecords = records.filter((r) => selectedRecordIds.includes(r.id));
 
   const patientName = patientNameParam || firstRecord?.userName || '患者';
   const gender = genderParam || firstRecord?.gender || '-';
@@ -167,33 +167,137 @@ const CombinedReportPage: React.FC = () => {
 
   const signatureUrl = getDoctorSignature(doctorName);
 
+  const toggleRecord = (id: string) => {
+    setSelectedRecordIds((prev) => {
+      if (prev.includes(id)) {
+        return prev.filter((x) => x !== id);
+      }
+      const orderMap = new Map(records.map((r, i) => [r.id, i]));
+      const next = [...prev, id];
+      next.sort((a, b) => (orderMap.get(a) ?? 0) - (orderMap.get(b) ?? 0));
+      return next;
+    });
+  };
+
+  const selectAll = () => {
+    setSelectedRecordIds(records.map((r) => r.id));
+  };
+
+  const clearAll = () => {
+    setSelectedRecordIds([]);
+  };
+
   const handleGoBack = () => {
     navigate(-1);
   };
 
   const handlePrint = async () => {
     await preloadSignatures([doctorName]);
-    if (document.fonts && document.fonts.ready) {
-      await document.fonts.ready;
+    if (!reportRef.current) return;
+
+    const srcNode = reportRef.current;
+    const clone = srcNode.cloneNode(true) as HTMLElement;
+    clone.style.margin = '0';
+    clone.style.boxShadow = 'none';
+
+    const iframe = document.createElement('iframe');
+    iframe.style.position = 'fixed';
+    iframe.style.top = '-9999px';
+    iframe.style.left = '0';
+    iframe.style.width = '210mm';
+    iframe.style.height = '297mm';
+    iframe.style.border = 'none';
+    iframe.style.opacity = '0';
+    iframe.style.pointerEvents = 'none';
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentDocument;
+    const win = iframe.contentWindow;
+    if (!doc || !win) {
+      document.body.removeChild(iframe);
+      return;
     }
-    const imgs: NodeListOf<HTMLImageElement> | undefined = reportRef.current?.querySelectorAll('img');
-    if (imgs && imgs.length > 0) {
+
+    const printStyles = `
+      @page {
+        size: A4 portrait;
+        margin: 20mm;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html, body {
+        margin: 0;
+        padding: 0;
+        background: #fff;
+      }
+      body {
+        width: 100%;
+        color: #1a202c;
+        font-size: 14px;
+        line-height: 1.6;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      }
+      .a4-report-page {
+        width: 100%;
+        padding: 0 !important;
+        margin: 0 !important;
+        background: #fff;
+        box-shadow: none !important;
+        min-height: auto;
+      }
+      .a4-report-page table {
+        border-collapse: collapse;
+      }
+      .a4-report-page table th,
+      .a4-report-page table td {
+        border: 1px solid #cbd5e0;
+      }
+      img {
+        max-width: 100%;
+      }
+    `;
+
+    doc.open();
+    doc.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>心理测评综合报告</title><style>${printStyles}</style></head><body></body></html>`);
+    doc.close();
+
+    doc.body.appendChild(clone);
+
+    const waitReady = async (): Promise<void> => {
+      if (document.fonts && document.fonts.ready) {
+        try { await document.fonts.ready; } catch { /* ignore */ }
+      }
+      const imgs = clone.querySelectorAll('img');
       await Promise.all(
         Array.from(imgs).map(
-          (img: HTMLImageElement) =>
+          (img) =>
             new Promise<void>((resolve) => {
               if (img.complete && img.naturalWidth > 0) {
                 resolve();
               } else {
                 img.onload = () => resolve();
                 img.onerror = () => resolve();
+                setTimeout(resolve, 3000);
               }
             }),
         ),
       );
+      await new Promise((r) => setTimeout(r, 300));
+    };
+
+    try {
+      await waitReady();
+      win.focus();
+      win.print();
+    } catch (err: unknown) {
+      logger.error('打印失败', err);
+      toast.error('打印失败');
+    } finally {
+      setTimeout(() => {
+        document.body.removeChild(iframe);
+      }, 500);
     }
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    window.print();
   };
 
   const handleExportImage = async () => {
@@ -297,19 +401,50 @@ const CombinedReportPage: React.FC = () => {
         </div>
         {records.length > 1 && (
           <div className="max-w-[960px] mx-auto mt-3 pt-3 border-t border-gray-100">
-            <div className="text-xs text-gray-500 mb-2">选择量表（单选，仅展示所选量表）</div>
+            <div className="flex items-center justify-between mb-2">
+              <div className="text-xs text-gray-500">
+                已选 {selectedRecordIds.length} / {records.length} 个量表，按勾选顺序展示
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={selectAll}
+                  className="text-xs text-blue-600 hover:text-blue-700"
+                >
+                  全选
+                </button>
+                <span className="text-gray-300">|</span>
+                <button
+                  onClick={clearAll}
+                  className="text-xs text-gray-500 hover:text-gray-700"
+                >
+                  清空
+                </button>
+              </div>
+            </div>
             <div className="flex flex-wrap gap-2">
               {records.map((record, idx) => {
-                const selected = record.id === selectedRecordId;
+                const selected = selectedRecordIds.includes(record.id);
                 return (
                   <button
                     key={record.id}
-                    onClick={() => setSelectedRecordId(record.id)}
-                    className={`px-3 py-1.5 text-[13px] rounded-md border transition-colors ${selected
+                    onClick={() => toggleRecord(record.id)}
+                    className={`px-3 py-1.5 text-[13px] rounded-md border transition-colors flex items-center gap-1.5 ${selected
                       ? 'bg-blue-600 border-blue-600 text-white'
                       : 'bg-white border-gray-300 text-gray-600 hover:border-blue-400 hover:text-blue-600'
                     }`}
                   >
+                    <span
+                      className={`w-3.5 h-3.5 border rounded flex items-center justify-center flex-shrink-0 ${selected
+                        ? 'border-white bg-white/20'
+                        : 'border-gray-400'
+                      }`}
+                    >
+                      {selected && (
+                        <svg viewBox="0 0 12 12" className="w-2.5 h-2.5" fill="currentColor">
+                          <path d="M10.2 3.2 4.8 8.6 1.8 5.6" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
+                      )}
+                    </span>
                     {idx + 1}. {record.scaleName}
                   </button>
                 );
@@ -417,7 +552,7 @@ const CombinedReportPage: React.FC = () => {
                   <div
                     key={record.id}
                     style={{
-                      marginBottom: idx === records.length - 1 ? 0 : '24px',
+                      marginBottom: idx === displayRecords.length - 1 ? 0 : '24px',
                       breakInside: 'avoid',
                       pageBreakInside: 'avoid',
                     }}
@@ -586,23 +721,21 @@ const CombinedReportPage: React.FC = () => {
                   padding: '8px 12px 10px',
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', width: '100%' }}>
-                  <span style={{ color: '#4a5568', flexShrink: 0, whiteSpace: 'nowrap' }}>报告日期：</span>
-                  <span
-                    style={{
-                      flex: 1,
-                      borderBottom: '1px solid #2d3748',
-                      paddingBottom: '2px',
-                      textAlign: 'center',
-                      whiteSpace: 'nowrap',
-                      color: '#2d3748',
-                      minWidth: 0,
-                      fontSize: '12px',
-                    }}
-                  >
-                    {reportDateStr}
-                  </span>
-                </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', width: '100%' }}>
+                    <span style={{ color: '#4a5568', flexShrink: 0, whiteSpace: 'nowrap' }}>报告日期：</span>
+                    <span
+                      style={{
+                        flex: 1,
+                        textAlign: 'center',
+                        whiteSpace: 'nowrap',
+                        color: '#2d3748',
+                        minWidth: 0,
+                        fontSize: '12px',
+                      }}
+                    >
+                      {reportDateStr}
+                    </span>
+                  </div>
               </div>
             </div>
           </div>
@@ -621,7 +754,7 @@ const CombinedReportPage: React.FC = () => {
             }}
           >
             <span>{FOOTER_LEFT}</span>
-            <span>第 1 页 共 1 页</span>
+                    <span>第 1 页</span>
           </div>
         </div>
       </div>
