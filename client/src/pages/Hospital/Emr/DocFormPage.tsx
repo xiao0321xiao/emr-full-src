@@ -987,40 +987,79 @@ export default function DocFormPage() {
       orientation: 'portrait',
       pageMargin: '20mm',
       extraCss: `
+        /* A4 20mm 四边统一边距；页码仅底部中间 */
+        @page {
+          size: A4 portrait;
+          margin: 20mm !important;
+          @bottom-left { content: none !important; }
+          @bottom-right { content: none !important; }
+          @bottom-center {
+            content: "第 " counter(page) " 页 共 " counter(pages) " 页";
+            font-size: 9pt;
+            color: #666;
+          }
+        }
+        @page :first {
+          margin-top: 20mm !important;
+        }
         /* 打印容器清零：顶部不留多余空白，由 @page margin 控制 */
         [data-print-content] {
           padding: 0 !important;
           margin: 0 !important;
-          min-height: auto !important;
+          min-height: 0 !important;
           box-shadow: none !important;
           background: #fff !important;
         }
-        /* 移除强制换页，内容自然分页 */
+        /* 清空所有可能把正文下推的顶部间距 */
+        [data-print-content] > *,
+        [data-print-content] > div > *:first-child {
+          margin-top: 0 !important;
+          padding-top: 0 !important;
+        }
+        /* 表头下方间距收紧为 12px，正文紧跟 */
+        [data-print-content] .doc-print-header {
+          margin: 0 auto 12px !important;
+          padding-top: 0 !important;
+        }
+        /* 正文首段顶部无额外间距 */
+        [data-print-content] .section-title:first-of-type,
+        [data-print-content] .doc-section-title:first-of-type {
+          margin-top: 0 !important;
+          padding-top: 0 !important;
+        }
+        /* 移除所有强制换页，内容自然分页 */
         [data-print-content] [style*="pageBreakInside: avoid"],
-        [data-print-content] [style*="break-inside: avoid"] {
+        [data-print-content] [style*="break-inside: avoid"],
+        [data-print-content] [style*="pageBreakBefore: always"],
+        [data-print-content] [style*="break-before: page"] {
           page-break-inside: auto !important;
           break-inside: auto !important;
+          page-break-before: auto !important;
+          break-before: auto !important;
         }
         [data-print-content] .mb-5,
         [data-print-content] .sign-block,
-        [data-print-content] .sign-grid {
+        [data-print-content] .sign-grid,
+        [data-print-content] .section-body,
+        [data-print-content] .form-row,
+        [data-print-content] .form-row.full,
+        [data-print-content] .grid-row {
           page-break-inside: auto !important;
           break-inside: auto !important;
         }
-        /* 段落、section 允许跨页；表格行、标题保持不分页 */
-        [data-print-content] tr,
-        [data-print-content] .doc-print-header,
-        [data-print-content] .section-title + * {
+        [data-print-content] tr {
           page-break-inside: avoid !important;
           break-inside: avoid !important;
         }
+        [data-print-content] .doc-print-header,
         [data-print-content] .section-title {
           page-break-after: avoid !important;
           break-after: avoid !important;
         }
         /* 小标题去蓝化：黑字加粗无背景无边框 */
         [data-print-content] .doc-section-title,
-        [data-print-content] .section-title {
+        [data-print-content] .section-title,
+        [data-print-content] > div > div.mb-5 > div.font-bold {
           color: #000 !important;
           background: transparent !important;
           border: none !important;
@@ -3012,7 +3051,7 @@ function buildViewDocumentHtml(
   const viewStyles = `
     ${EMR_HEADER_CSS}
     .section-title {
-      font-weight: 600;
+      font-weight: 700;
       font-size: 14px;
       margin: 12px 0 6px;
       padding: 0;
@@ -3021,6 +3060,7 @@ function buildViewDocumentHtml(
       break-after: avoid;
       color: #000;
       letter-spacing: 0;
+      background: transparent;
     }
     .print-section-narcotic .section-title { color: #000; }
     .print-section-psychotropic .section-title { color: #000; }
@@ -3301,17 +3341,7 @@ function buildViewDocumentHtml(
     hospitalName,
     hospitalEn: hospitalEnName,
     title: template.name,
-    cnFontSize: 24,
-    enFontSize: 13,
-    titleFontSize: 20,
-    cnLetterSpacing: '3px',
-    enLetterSpacing: '1.5px',
-    titleLetterSpacing: '0.15em',
-    nameBlockWidthRatio: 0.8,
-    titleMarginTop: 10,
-    titleMarginBottom: 6,
-    showDivider: false,
-    titleFontFamily: `SimHei, 'Microsoft YaHei', sans-serif`,
+    showDivider: true,
   });
   // 麻醉/精神药品处方标题上色
   if (titleColor !== '#000') {

@@ -208,12 +208,12 @@ export const DOCUMENT_HEADER_CSS = `
 .doc-print-header { width: ${HEADER_WIDTH_PX}px; margin: 0 auto 16px; page-break-after: avoid; break-after: avoid; box-sizing: border-box; transition: none !important; }
 .doc-print-header .doc-header-divider { display: block; height: 2px; background: #1f2937; margin: 12px auto 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .doc-print-header .doc-header-row-wrap { width: 100%; display: flex; justify-content: center; overflow: visible; visibility: visible; opacity: 1; transition: none !important; }
-.doc-print-header .doc-header-row { display: flex; align-items: center; justify-content: flex-start; gap: ${EMBLEM_GAP_PX}px; margin-bottom: 4px; transition: none !important; }
-.doc-print-header .doc-emblem-wrap { flex-shrink: 0; display: block; overflow: visible; visibility: visible; opacity: 1; transition: none !important; filter: none; content-visibility: auto; }
+.doc-print-header .doc-header-row { display: flex; align-items: center; justify-content: center; gap: ${EMBLEM_GAP_PX}px; margin-bottom: 4px; transition: none !important; }
+.doc-print-header .doc-emblem-wrap { flex-shrink: 0; display: flex; align-items: center; overflow: visible; visibility: visible; opacity: 1; transition: none !important; filter: none; content-visibility: auto; }
 .doc-print-header .doc-hospital-emblem { width: ${EMBLEM_DEFAULT_PX}px; height: ${EMBLEM_DEFAULT_PX}px; border-radius: 50%; object-fit: contain; flex-shrink: 0; display: block; background: transparent; transition: none !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .doc-print-header .print-emblem-visible { display: block !important; visibility: visible !important; opacity: 1 !important; }
 @media print {
-  .doc-print-header .doc-emblem-wrap { display: block !important; visibility: visible !important; opacity: 1 !important; overflow: visible !important; }
+  .doc-print-header .doc-emblem-wrap { display: flex !important; align-items: center !important; visibility: visible !important; opacity: 1 !important; overflow: visible !important; }
   .doc-print-header .doc-hospital-emblem { display: block !important; visibility: visible !important; opacity: 1 !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
   .doc-print-header .print-emblem-visible { display: block !important; visibility: visible !important; opacity: 1 !important; }
 }

@@ -1144,6 +1144,18 @@ class CreateSurgeryRequestDto implements CreateHisSurgeryRequestRequest {
 
   @IsString()
   @IsOptional()
+  pastHistory?: string;
+
+  @IsString()
+  @IsOptional()
+  pastSurgeryHistory?: string;
+
+  @IsString()
+  @IsOptional()
+  comorbidities?: string;
+
+  @IsString()
+  @IsOptional()
   surgeryPurpose?: string;
 
   @IsString()
@@ -1406,6 +1418,18 @@ class UpdateSurgeryRequestDto implements UpdateHisSurgeryRequestRequest {
   @IsString()
   @IsOptional()
   patientCondition?: string;
+
+  @IsString()
+  @IsOptional()
+  pastHistory?: string;
+
+  @IsString()
+  @IsOptional()
+  pastSurgeryHistory?: string;
+
+  @IsString()
+  @IsOptional()
+  comorbidities?: string;
 
   @IsString()
   @IsOptional()
