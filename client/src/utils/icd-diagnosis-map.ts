@@ -129,6 +129,7 @@ export const ICD_DIAGNOSIS_MAP: Record<string, string> = {
 };
 
 import { GENERAL_DIAGNOSES } from '@client/src/data/general-diagnoses';
+import { DIAGNOSIS_COMBO_OPTIONS } from '@client/src/data/diagnosis-combo';
 
 let generalDiagnosisMap: Record<string, string> | null = null;
 
@@ -214,9 +215,17 @@ export function getDiagnosisDisplayName(diseaseKey: string, fallback?: string): 
 
   if (ICD_DIAGNOSIS_MAP[diseaseKey]) return ICD_DIAGNOSIS_MAP[diseaseKey];
 
+  // DIAGNOSIS_COMBO_OPTIONS 精确匹配（取 baseName）
+  if (DIAGNOSIS_COMBO_OPTIONS[diseaseKey]) return DIAGNOSIS_COMBO_OPTIONS[diseaseKey].baseName;
+
   const noCustomPrefix = diseaseKey.replace(/^custom-/, '');
   if (noCustomPrefix !== diseaseKey && ICD_DIAGNOSIS_MAP[noCustomPrefix]) {
     return ICD_DIAGNOSIS_MAP[noCustomPrefix];
+  }
+
+  // 去掉 custom- 前缀后查 combo
+  if (noCustomPrefix !== diseaseKey && DIAGNOSIS_COMBO_OPTIONS[noCustomPrefix]) {
+    return DIAGNOSIS_COMBO_OPTIONS[noCustomPrefix].baseName;
   }
 
   const generalMap = getGeneralDiagnosisMap();
@@ -229,6 +238,7 @@ export function getDiagnosisDisplayName(diseaseKey: string, fallback?: string): 
   if (fallback && fallback.startsWith('custom-') && fallback !== diseaseKey) {
     const fallbackNoCustom = fallback.replace(/^custom-/, '');
     if (ICD_DIAGNOSIS_MAP[fallbackNoCustom]) return ICD_DIAGNOSIS_MAP[fallbackNoCustom];
+    if (DIAGNOSIS_COMBO_OPTIONS[fallbackNoCustom]) return DIAGNOSIS_COMBO_OPTIONS[fallbackNoCustom].baseName;
     if (generalMap[fallbackNoCustom]) return generalMap[fallbackNoCustom];
   }
 
@@ -389,14 +399,14 @@ export function normalizeDiagnosisList(
     const isCustom = isCustomDiagnosisKey(item.diseaseKey);
 
     const recordName =
-      item.displayName && item.displayName !== item.diseaseKey
-        ? item.displayName
-        : item.name
-        ? item.name
-        : item.customName
-        ? item.customName
-        : item.diseaseName
+      item.diseaseName && item.diseaseName !== item.diseaseKey
         ? item.diseaseName
+        : item.displayName && item.displayName !== item.diseaseKey
+        ? item.displayName
+        : item.name && item.name !== item.diseaseKey
+        ? item.name
+        : item.customName && item.customName !== item.diseaseKey
+        ? item.customName
         : '';
 
     let name = '';
