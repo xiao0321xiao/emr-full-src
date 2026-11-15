@@ -267,15 +267,13 @@ export function buildPrintHtml(
       })
       .join('')
     : '';
-  const preliminaryDiagnosesHtml = normalizedPrelim.length > 0
-    ? `
+  const preliminaryDiagnosesHtml = `
     <div class="section">
       <div class="section-label">初步印象：</div>
       <div class="section-body number-list">
         ${prelimListHtml}
       </div>
-    </div>`
-    : '';
+    </div>`;
 
   // 诊断列表 HTML
   const normalizedDiagnoses = normalizeDiagnosisList(record.diagnoses || [], { customNameLookup });
@@ -286,15 +284,13 @@ export function buildPrintHtml(
       })
       .join('')
     : '';
-  const diagnosesHtml = normalizedDiagnoses.length > 0
-    ? `
+  const diagnosesHtml = `
     <div class="section">
       <div class="section-label">诊  断：</div>
       <div class="section-body number-list">
         ${diagnosisList}
       </div>
-    </div>`
-    : '';
+    </div>`;
 
   // 诊疗意见 HTML：按治疗计划分类展示
   const treatmentItems: string[] = [];
