@@ -373,7 +373,7 @@ const ClinicRecordPage = () => {
         isSuspected: d.isSuspected ?? false,
         specifiers: [],
         customName:
-          (d.diseaseKey?.startsWith('custom-user-') || d.diseaseKey?.startsWith('icd10:') || d.diseaseKey?.startsWith('icd11:')) && d.displayName
+          (d.diseaseKey?.startsWith('cust:') || d.diseaseKey?.startsWith('custom-user-') || d.diseaseKey?.startsWith('icd10:') || d.diseaseKey?.startsWith('icd11:')) && d.displayName
             ? d.displayName
             : undefined,
         customIcd10: d.icd10,
@@ -389,7 +389,7 @@ const ClinicRecordPage = () => {
           isSuspected: d.isSuspected ?? false,
           specifiers: [],
           customName:
-            (d.diseaseKey?.startsWith('custom-user-') || d.diseaseKey?.startsWith('icd10:') || d.diseaseKey?.startsWith('icd11:')) && d.displayName
+            (d.diseaseKey?.startsWith('cust:') || d.diseaseKey?.startsWith('custom-user-') || d.diseaseKey?.startsWith('icd10:') || d.diseaseKey?.startsWith('icd11:')) && d.displayName
               ? d.displayName
               : undefined,
           customIcd10: d.icd10,

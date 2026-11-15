@@ -358,7 +358,9 @@ const ClinicListPage = () => {
 
     const preliminaryText = record.preliminaryImpressions?.length
       ? record.preliminaryImpressions.map((item: { diseaseName?: string; displayName?: string; diseaseKey?: string; suspected?: boolean }) => {
-          const name = item.diseaseName || item.displayName || item.diseaseKey || '';
+          const name = item.diseaseName || item.displayName
+            || getDiagnosisDisplayName(item.diseaseKey || '', item.displayName)
+            || '';
           return `${name}${item.suspected ? '？' : ''}`;
         }).join('；')
       : '';

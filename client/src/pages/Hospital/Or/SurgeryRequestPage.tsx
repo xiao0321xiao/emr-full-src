@@ -1397,8 +1397,8 @@ export default function SurgeryRequestPage() {
 
     const emblem = clone.querySelector('.doc-hospital-emblem') as HTMLElement | null;
     if (emblem) {
-      emblem.style.width = '68px';
-      emblem.style.height = '68px';
+      emblem.style.width = '58px';
+      emblem.style.height = '58px';
       emblem.style.objectFit = 'contain';
       emblem.style.verticalAlign = 'middle';
     }
@@ -1413,9 +1413,14 @@ export default function SurgeryRequestPage() {
         background: #fff;
         line-height: 1.4;
       }
-      table { border-collapse: collapse; width: 100%; table-layout: fixed; }
+      table { border-collapse: collapse; width: 100%; table-layout: auto; }
       th, td { border: 1px solid #000; padding: 3px 6px; font-size: 12px; font-family: "SimSun","宋体",serif; color: #000; vertical-align: middle; }
       th { font-weight: 700; background: #fff; text-align: center; }
+      .surgery-request-header { width: 578.56px !important; }
+      .surgery-request-header.with-divider::after { width: 578.56px !important; }
+      .surgery-request-header .doc-hospital-emblem { width: 58px !important; height: 58px !important; }
+      .surgery-request-header .doc-hospital-name-cn { font-size: 20pt !important; }
+      .surgery-request-header .doc-hospital-name-en { font-size: 9pt !important; }
       img { max-height: 38px; width: auto; object-fit: contain; vertical-align: bottom; }
       * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
       .no-break-inside { page-break-inside: avoid; break-inside: avoid; }
@@ -1522,8 +1527,8 @@ export default function SurgeryRequestPage() {
         const emblem = printEl.querySelector('.doc-hospital-emblem') as HTMLElement | null;
         const prevCssText = emblem?.style.cssText || '';
         if (emblem) {
-          emblem.style.width = '68px';
-          emblem.style.height = '68px';
+          emblem.style.width = '58px';
+          emblem.style.height = '58px';
           emblem.style.objectFit = 'contain';
           emblem.style.verticalAlign = 'middle';
         }

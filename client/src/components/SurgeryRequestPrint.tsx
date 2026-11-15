@@ -283,7 +283,26 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
         <DocumentPrintHeader
           title="手术申请单"
           titleEn="SURGERY REQUEST FORM"
+          className="surgery-request-header"
         />
+        <style>{`
+          .surgery-request-header {
+            width: 578.56px !important;
+          }
+          .surgery-request-header::after {
+            width: 578.56px !important;
+          }
+          .surgery-request-header .doc-hospital-emblem {
+            width: 58px !important;
+            height: 58px !important;
+          }
+          .surgery-request-header .doc-hospital-name-cn {
+            font-size: 20pt !important;
+          }
+          .surgery-request-header .doc-hospital-name-en {
+            font-size: 9pt !important;
+          }
+        `}</style>
         <div
           style={{
             width: '100%',
@@ -524,7 +543,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
         <div
           className="no-break-inside"
           style={{
-            marginTop: 32,
+            marginTop: '6mm',
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'stretch',
