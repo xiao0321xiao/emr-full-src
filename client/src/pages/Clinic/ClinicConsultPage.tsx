@@ -1312,7 +1312,7 @@ const ClinicConsultPage = () => {
                   };
                 }),
                 preliminaryDiagnoses: (serverRecord.preliminaryImpressions || []).map((p) => ({
-                  diseaseKey: p.diseaseKey || `custom-user-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                  diseaseKey: p.diseaseKey || `cust:${crypto.randomUUID()}`,
                   customName: p.diseaseName || '',
                   isSuspected: p.suspected ?? false,
                 })),
@@ -1535,7 +1535,7 @@ const ClinicConsultPage = () => {
      // 自定义诊断按名称去重（因为每次添加都会生成新 key）
      const selectedCustomNames = new Set(
        targetDiags
-         .filter((di: DiagnosisItem) => di.diseaseKey.startsWith('custom-user-'))
+         .filter((di: DiagnosisItem) => di.diseaseKey.startsWith('cust:') || di.diseaseKey.startsWith('custom-user-'))
          .map((di: DiagnosisItem) => (di.customName || '').toLowerCase()),
      );
     type ResultItem = {
@@ -2464,8 +2464,7 @@ const ClinicConsultPage = () => {
   // ===== 自定义诊断 =====
   const addCustomDiagnosis = () => {
     if (!record || !customDiagnosisName.trim()) return;
-    const rand = Math.random().toString(36).slice(2, 8);
-    const customKey = `custom-user-${rand}`;
+    const customKey = `cust:${crypto.randomUUID()}`;
     const name = customDiagnosisName.trim();
     const icd10 = customDiagnosisIcd10.trim() || undefined;
     const item: DiagnosisItem = {
@@ -2914,7 +2913,7 @@ const ClinicConsultPage = () => {
     // 映射诊断：本地 DiagnosisItem → API ClinicDiagnosisItem
     const apiDiagnoses: ClinicDiagnosisItem[] = record.diagnoses.map(
       (di) => {
-        const isCustom = di.diseaseKey.startsWith('custom-user-');
+        const isCustom = di.diseaseKey.startsWith('cust:') || di.diseaseKey.startsWith('custom-user-');
         const isIcd10 = di.diseaseKey.startsWith('icd10:');
         const isIcd11 = di.diseaseKey.startsWith('icd11:');
         let displayName = '';
@@ -4497,9 +4496,8 @@ const ClinicConsultPage = () => {
                                 }
                                 return;
                               }
-                              const rand = Math.random().toString(36).slice(2, 8);
                               const item: DiagnosisItem = {
-                                diseaseKey: `custom-user-${rand}`,
+                                diseaseKey: `cust:${crypto.randomUUID()}`,
                                 customName: d.baseName,
                                 customIcd10: d.icd10,
                               };

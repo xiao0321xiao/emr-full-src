@@ -143,20 +143,38 @@ function getGeneralDiagnosisMap(): Record<string, string> {
 }
 
 /**
+ * 判断是否为自定义诊断 key
+ * 支持 cust:、custom-user-、custom- 三种前缀
+ */
+export function isCustomDiagnosisKey(key: string): boolean {
+  if (!key) return false;
+  return key.startsWith('cust:') || key.startsWith('custom-user-') || key.startsWith('custom-');
+}
+
+/**
  * 获取诊断展示名
  * 查找优先级（保存什么显示什么，别名仅用于搜索命中）：
  * 1. fallback（即 displayName）：调用方传入的用户保存名称，直接返回（最高优先级）
- * 2. ICD_DIAGNOSIS_MAP 精确匹配 diseaseKey
- * 3. 去掉 custom- 前缀后再查 ICD_DIAGNOSIS_MAP
- * 4. GENERAL_DIAGNOSES 精确匹配
- * 5. 去掉 custom- 前缀后查 GENERAL_DIAGNOSES
- * 6. custom-user- 前缀去掉后显示原文
+ * 2. 自定义诊断：优先用 fallback/customName，没有时返回空字符串（不显示原始 key）
+ * 3. ICD_DIAGNOSIS_MAP 精确匹配 diseaseKey
+ * 4. 去掉 custom- 前缀后再查 ICD_DIAGNOSIS_MAP
+ * 5. GENERAL_DIAGNOSES 精确匹配
+ * 6. 去掉 custom- 前缀后查 GENERAL_DIAGNOSES
  * 7. 去掉 custom- 前缀后的 key（兜底显示至少去掉前缀）
  */
 export function getDiagnosisDisplayName(diseaseKey: string, fallback?: string): string {
   if (!diseaseKey) return fallback || '';
+
+  // 自定义诊断：优先用 fallback/customName，名称为空则返回空字符串
+  if (isCustomDiagnosisKey(diseaseKey)) {
+    if (fallback && fallback !== diseaseKey && !isCustomDiagnosisKey(fallback)) {
+      return fallback;
+    }
+    return '';
+  }
+
   // displayName / fallback 最高优先级：保存什么显示什么
-  if (fallback && fallback !== diseaseKey && !fallback.startsWith('custom-')) {
+  if (fallback && fallback !== diseaseKey && !fallback.startsWith('custom-') && !fallback.startsWith('cust:')) {
     return fallback;
   }
 
@@ -180,9 +198,6 @@ export function getDiagnosisDisplayName(diseaseKey: string, fallback?: string): 
     if (generalMap[fallbackNoCustom]) return generalMap[fallbackNoCustom];
   }
 
-  if (diseaseKey.startsWith('custom-user-')) {
-    return diseaseKey.replace(/^custom-user-/, '');
-  }
   return noCustomPrefix || diseaseKey;
 }
 
@@ -276,6 +291,8 @@ export function normalizeDiagnosisList(
   const result: NormalizedDiagnosisItem[] = [];
 
   for (const item of diagnoses) {
+    const isCustom = isCustomDiagnosisKey(item.diseaseKey);
+
     // 用与 getDiseaseName 一致的逻辑取显示名：customName > displayName 映射 > diseaseKey 映射
     let name: string;
     if (item.customName) {
@@ -288,8 +305,9 @@ export function normalizeDiagnosisList(
 
     if (!name || !name.trim()) continue;
 
-    // 过滤纯英文/编码：再尝试一次映射
-    if (isPureEnglishOrCode(name)) {
+    // 自定义诊断：customName/displayName 是权威名称，跳过纯英文/编码过滤
+    // （用户可能手输英文病名也应保留）
+    if (!isCustom && isPureEnglishOrCode(name)) {
       const remapped = getDiagnosisDisplayName(name);
       if (remapped && remapped !== name && !isPureEnglishOrCode(remapped)) {
         name = remapped;

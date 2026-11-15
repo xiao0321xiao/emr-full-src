@@ -78,7 +78,7 @@ import {
   batchDeleteRecords as batchDeleteLocalClinicRecords,
 } from '@client/src/data/clinic';
 import getDepartmentDisplayName from '@client/src/utils/department-map';
-import { normalizeDiagnosisList } from '@client/src/utils/icd-diagnosis-map';
+import { getDiagnosisDisplayName, normalizeDiagnosisList } from '@client/src/utils/icd-diagnosis-map';
 import { getDrugDisplayName } from '@client/src/utils/drug-name-map';
 import {
   extractScaleKeysFromText,
@@ -2922,7 +2922,7 @@ export default function ClinicRecordsPage() {
                          ) : (
                            (editForm.preliminaryImpressions || []).map((d: ClinicPreliminaryImpressionItem, i: number) => (
                              <Badge key={i} variant="secondary" className="gap-1">
-                               {d.diseaseName || d.diseaseKey || ''}
+                               {d.diseaseName || getDiagnosisDisplayName(d.diseaseKey || '', d.diseaseName) || ''}
                                {d.suspected && <span className="text-amber-600 text-xs">（疑似）</span>}
                                <button
                                  type="button"
@@ -2970,7 +2970,7 @@ export default function ClinicRecordsPage() {
                      detailRecord?.preliminaryImpressions?.length ? (
                        <div className="text-sm text-slate-700 leading-relaxed">
                          {detailRecord.preliminaryImpressions
-                           .map((d) => `${d.diseaseName || d.diseaseKey || ''}${d.suspected ? '（疑似）' : ''}`)
+                           .map((d) => `${d.diseaseName || getDiagnosisDisplayName(d.diseaseKey || '', d.diseaseName) || ''}${d.suspected ? '（疑似）' : ''}`)
                            .join('；')}
                        </div>
                      ) : (

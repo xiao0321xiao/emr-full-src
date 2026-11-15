@@ -16,6 +16,7 @@ import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Badge } from '@client/src/components/ui/badge';
+import { normalizeDiagnosisList } from '@client/src/utils/icd-diagnosis-map';
 import {
   Dialog,
   DialogContent,
@@ -377,7 +378,7 @@ export default function ClinicQcPage() {
                 <p className="mt-1">
                   {Array.isArray(currentRecord.diagnoses) && currentRecord.diagnoses.length > 0
                     ? currentRecord.diagnoses
-                        .map((d) => d.displayName || d.diseaseKey || '')
+                        .map((d) => normalizeDiagnosisList([d])[0]?.name || '')
                         .filter(Boolean)
                         .join('、')
                     : '无'}

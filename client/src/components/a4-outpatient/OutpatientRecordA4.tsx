@@ -1,5 +1,6 @@
 import React, { type ReactNode } from 'react';
 import { DocumentPrintHeader } from '@client/src/components/print/DocumentPrintHeader';
+import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
 import { Image } from '@client/src/components/ui/image';
 import './a4-outpatient-record.css';
 
@@ -412,7 +413,9 @@ function renderPreliminaryImpression(content: OutpatientRecordA4Props['content']
   if (arr && arr.length > 0) {
     return arr
       .map((item) => {
-        const name = item.diseaseName || item.displayName || item.diseaseKey || '';
+        const name = item.diseaseName || item.displayName
+          || getDiagnosisDisplayName(item.diseaseKey || '', item.displayName)
+          || '';
         return `${name}${item.suspected ? '？' : ''}`;
       })
       .join('；');
