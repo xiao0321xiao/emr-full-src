@@ -392,6 +392,45 @@ const downloadDataUrl = (dataUrl: string, fileName: string): void => {
   document.body.removeChild(link);
 };
 
+interface TableInfo {
+  topPx: number;
+  bottomPx: number;
+  theadHeightPx: number;
+  leftPx: number;
+  widthPx: number;
+}
+
+const collectTableInfos = (root: HTMLElement): TableInfo[] => {
+  const tables: TableInfo[] = [];
+  const rootRect = root.getBoundingClientRect();
+  const tableEls = root.querySelectorAll('table');
+  for (let i = 0; i < tableEls.length; i += 1) {
+    const table = tableEls[i] as HTMLTableElement;
+    const tRect = table.getBoundingClientRect();
+    const thead = table.querySelector('thead');
+    let theadHeight = 0;
+    if (thead) {
+      const thRect = thead.getBoundingClientRect();
+      theadHeight = thRect.height;
+    } else {
+      const firstRow = table.querySelector('tr');
+      if (firstRow && firstRow.querySelector('th')) {
+        const rRect = firstRow.getBoundingClientRect();
+        theadHeight = rRect.height;
+      }
+    }
+    if (tRect.height < 20 || theadHeight <= 0) continue;
+    tables.push({
+      topPx: tRect.top - rootRect.top,
+      bottomPx: tRect.bottom - rootRect.top,
+      theadHeightPx: theadHeight,
+      leftPx: tRect.left - rootRect.left,
+      widthPx: tRect.width,
+    });
+  }
+  return tables;
+};
+
 /* ============================================================
  * 连续流像素裁切分页
  *
@@ -408,13 +447,36 @@ const autoCenterLongImage = async (
   paddingSidePx: number,
   pixelRatio: number,
 ): Promise<string> => {
-  // 水平方向采用固定左对齐（x=0）策略，不再做居中补偿。
-  // 当 body 有默认 margin 或容器有额外间距时，居中补偿会误判边界
-  // 导致左侧被裁、整体视觉偏右下；改为左对齐后由截图自身的 padding 提供留白。
   if (!longDataUrl) {
     logger.warn('长图数据为空，跳过水平补偿', { pageWidthPx, paddingSidePx, pixelRatio });
+    return longDataUrl;
   }
-  return longDataUrl;
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const contentTargetW = (pageWidthPx - paddingSidePx * 2) * pixelRatio;
+      const srcW = img.width;
+      const srcH = img.height;
+      if (srcW <= contentTargetW + 1) {
+        resolve(longDataUrl);
+        return;
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = srcW;
+      canvas.height = srcH;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        resolve(longDataUrl);
+        return;
+      }
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, srcW, srcH);
+      ctx.drawImage(img, 0, 0);
+      resolve(canvas.toDataURL('image/png'));
+    };
+    img.onerror = () => resolve(longDataUrl);
+    img.src = longDataUrl;
+  });
 };
 
 const paginateByContinuousCrop = (
@@ -425,33 +487,39 @@ const paginateByContinuousCrop = (
   paddingBottomPx: number,
   paddingSidePx: number,
   pixelRatio: number,
+  tableInfos: TableInfo[] = [],
 ): Promise<string[]> => {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = async () => {
       const contentHeightPx = pageHeightPx - paddingTopPx - paddingBottomPx;
+      const contentWidthPx = pageWidthPx - paddingSidePx * 2;
 
       const fullW = img.width;
       const fullH = img.height;
 
-      // 水平方向：sx=0 / dx=0 / 宽度=整页宽，保留截图原始左对齐，
-      // 不再裁掉左侧 padding 再重绘，避免 body/容器间距导致的左侧误裁。
-      // paddingSidePx 参数保留以兼容外部调用签名，水平方向统一左对齐。
-      void paddingSidePx;
-      const contentW = pageWidthPx * pixelRatio;
+      const contentW = contentWidthPx * pixelRatio;
       const contentH = contentHeightPx * pixelRatio;
       const padTopPx = paddingTopPx * pixelRatio;
-      const padSidePx = 0;
+      const padBottomPx = paddingBottomPx * pixelRatio;
+      const padSidePx = paddingSidePx * pixelRatio;
       const pageW = pageWidthPx * pixelRatio;
       const pageH = pageHeightPx * pixelRatio;
 
+      const offsetX = Math.max(0, Math.floor((fullW - contentW) / 2));
+
+      const imgTables = tableInfos.map((t) => ({
+        topY: t.topPx * pixelRatio,
+        bottomY: t.bottomPx * pixelRatio,
+        theadH: t.theadHeightPx * pixelRatio,
+        leftX: t.leftPx * pixelRatio,
+        width: t.widthPx * pixelRatio,
+      }));
+
       const pages: string[] = [];
-      // 第一页从 clone 的 top padding 之后开始（内容起点）
       let y = padTopPx;
 
-      while (y < fullH - padTopPx + 1) {
-        // 减去上方 padTop 的偏移：真正可用于内容的纵向像素是 fullH - padTopPx - padBottomPx
-        // 但为了简化，只要 y < fullH 就继续，srcH 取 min
+      while (y < fullH - padBottomPx + 0.5) {
         const canvas = document.createElement('canvas');
         canvas.width = pageW;
         canvas.height = pageH;
@@ -464,94 +532,79 @@ const paginateByContinuousCrop = (
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(0, 0, pageW, pageH);
 
-        const remaining = fullH - y - (padTopPx > 0 ? 0 : 0);
-        // 实际能裁出的内容高度：不超过 contentH，也不越过图片底部
-        const srcH = Math.min(contentH, remaining);
+        const remaining = fullH - padBottomPx - y;
+        let srcH = Math.min(contentH, Math.max(0, remaining));
         if (srcH <= 0) break;
+
+        let pageContentStartY = y;
+        let extraHeaderH = 0;
+
+        for (const tbl of imgTables) {
+          if (y > tbl.topY + tbl.theadH && y < tbl.bottomY) {
+            extraHeaderH = tbl.theadH;
+            break;
+          }
+        }
+
+        if (extraHeaderH > 0) {
+          srcH = Math.min(contentH - extraHeaderH, remaining);
+          if (srcH <= 0) {
+            y += contentH;
+            continue;
+          }
+        }
+
+        const srcX = Math.max(0, Math.min(offsetX, fullW - contentW));
+        const srcWActual = Math.min(contentW, fullW - srcX);
+        const dstX = padSidePx + (contentW - srcWActual) / 2;
+
+        const contentDstY = padTopPx + extraHeaderH;
 
         ctx.drawImage(
           img,
-          0,             // sx: 从最左侧开始（固定左对齐）
-          y,             // sy: 当前内容起点
-          contentW,      // sWidth: 整页宽度
-          srcH,          // sHeight: 本段内容高度
-          0,             // dx: 画在画布最左侧
-          padTopPx,      // dy: 画在画布顶部 padding 处
-          contentW,      // dWidth
-          srcH,          // dHeight
+          srcX,
+          pageContentStartY,
+          srcWActual,
+          srcH,
+          dstX,
+          contentDstY,
+          srcWActual,
+          srcH,
         );
 
+        if (extraHeaderH > 0) {
+          for (const tbl of imgTables) {
+            if (y > tbl.topY + tbl.theadH && y < tbl.bottomY) {
+              const hdrSrcX = Math.max(0, Math.min(tbl.leftX, fullW - tbl.width));
+              const hdrSrcW = Math.min(tbl.width, fullW - hdrSrcX);
+              const hdrDstX = padSidePx + (tbl.leftX - offsetX);
+              if (hdrDstX + hdrSrcW > 0 && hdrDstX < pageW) {
+                ctx.drawImage(
+                  img,
+                  hdrSrcX,
+                  tbl.topY,
+                  hdrSrcW,
+                  tbl.theadH,
+                  hdrDstX,
+                  padTopPx,
+                  hdrSrcW,
+                  tbl.theadH,
+                );
+              }
+              break;
+            }
+          }
+        }
+
         pages.push(canvas.toDataURL('image/png'));
-        y += contentH;
+        y += contentH - extraHeaderH;
 
-        if (y >= fullH) break;
-      }
-
-      if (pages.length <= 1) {
-        resolve(pages);
-        return;
-      }
-
-      // 尾页保护：如果最后一页内容占比 < 15%，把裁切起点上移，
-      // 让尾页和前一页尾部重叠，保证尾页有足够内容。
-      const totalContentH = fullH - padTopPx * 2; // 总内容高度
-      if (totalContentH > 0) {
-        const lastPageContentRatio = (totalContentH % contentH) / contentH;
-        if (lastPageContentRatio > 0 && lastPageContentRatio < 0.15) {
-          const lastIdx = pages.length - 1;
-          const newStartY = Math.max(padTopPx, fullH - contentH - padTopPx);
-
-          const canvas = document.createElement('canvas');
-          canvas.width = pageW;
-          canvas.height = pageH;
-          const ctx = canvas.getContext('2d');
-          if (!ctx) {
-            resolve(pages);
-            return;
-          }
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(0, 0, pageW, pageH);
-          const srcH = fullH - newStartY - padTopPx;
-          if (srcH > 0) {
-            ctx.drawImage(
-              img,
-              0,
-              newStartY,
-              contentW,
-              srcH,
-              0,
-              padTopPx,
-              contentW,
-              srcH,
-            );
-          }
-          pages[lastIdx] = canvas.toDataURL('image/png');
-        }
-      }
-
-      // 尾页空白检测：扫描最后一页内容区，若全白则丢弃
-      if (pages.length >= 2) {
-        const lastIdx = pages.length - 1;
-        const lastPageDataUrl = pages[lastIdx];
-        // 水平方向为整页宽，检测空白时用 padSidePx=0 + 全宽内容区
-        const isBlank = await checkPageBlank(lastPageDataUrl, {
-          pageW,
-          pageH,
-          padTopPx,
-          padSidePx: 0,
-          contentW: pageW,
-          contentH,
-        });
-        if (isBlank) {
-          pages.pop();
-        }
+        if (y >= fullH - padBottomPx) break;
       }
 
       resolve(pages);
     };
-    img.onerror = () => {
-      reject(new Error('长图加载失败，无法裁切分页'));
-    };
+    img.onerror = () => reject(new Error('长图加载失败'));
     img.src = longDataUrl;
   });
 };
@@ -646,7 +699,7 @@ interface PagedPaperResult {
   cleanup: () => void;
 }
 
-async function buildPagedPapersByBlocks(paperEl: HTMLElement): Promise<PagedPaperResult> {
+function buildPagedPapersByBlocks(paperEl: HTMLElement): PagedPaperResult {
   const PAGE_W = PAGE_WIDTH_PX;
   const PAGE_H = PAGE_HEIGHT_PX;
   const PAD = PADDING_PX;
@@ -701,30 +754,6 @@ async function buildPagedPapersByBlocks(paperEl: HTMLElement): Promise<PagedPape
 
   measureStage.appendChild(measurePaper);
   document.body.appendChild(measureStage);
-
-  // 等待克隆节点中的所有图片解码完成，确保 offsetHeight 测量准确
-  const measureImgs = measurePaper.querySelectorAll('img');
-  const imgDecodePromises: Promise<void>[] = [];
-  measureImgs.forEach((img: HTMLImageElement) => {
-    if (img.complete && img.naturalWidth > 0) return; // 已加载完成跳过
-    imgDecodePromises.push(
-      new Promise<void>((resolve) => {
-        const onDone = (): void => { resolve(); };
-        img.onload = onDone;
-        img.onerror = onDone;
-        if (typeof img.decode === 'function') {
-          img.decode().then(onDone).catch(onDone);
-        }
-        // 安全超时：最多等 2 秒，防止某张图挂死
-        setTimeout(onDone, 2000);
-      }),
-    );
-  });
-  if (imgDecodePromises.length > 0) {
-    await Promise.all(imgDecodePromises);
-    // 再等一帧布局稳定
-    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-  }
 
   try {
     // 测量表头高度（含附属 patient-row）
@@ -1280,6 +1309,9 @@ export async function exportA4PagedImages(
       throw new Error(`容器尺寸异常: ${width}x${height}`);
     }
 
+    // 8.5 收集表格位置信息（用于裁切时表头重复）
+    const tableInfos = collectTableInfos(clone);
+
     // 9. 截图
     setProgress('正在生成图片...');
     const pngOptions = {
@@ -1304,64 +1336,28 @@ export async function exportA4PagedImages(
       return;
     }
 
-    // 10. 优先 DOM 块级分页；失败时 fallback 到像素裁切
-    setProgress('正在计算分页...');
-    let pageDataUrls: string[] = [];
+    // 10. 像素裁切分页（整页克隆 + 逐页裁切，水平居中，四边 20mm 页边距）
+    setProgress('正在裁切分页...');
 
-    try {
-      const { pages, cleanup: cleanupPages } = buildPagedNodesBySections(clone);
-      try {
-        const totalPages = pages.length;
-        if (totalPages === 0) {
-          throw new Error('DOM 块级分页结果为空');
-        }
-        for (let pageIdx = 0; pageIdx < totalPages; pageIdx += 1) {
-          setProgress(`正在导出第 ${pageIdx + 1} / ${totalPages} 页...`);
-          const pageEl = pages[pageIdx];
-          pageEl.style.top = '0px';
-          await waitForLayoutStable();
-          const pagePngOptions = {
-            backgroundColor: '#ffffff',
-            cacheBust: false,
-            pixelRatio: PIXEL_RATIO,
-            width: PAGE_WIDTH_PX,
-            height: PAGE_HEIGHT_PX,
-            style: { margin: '0', padding: `${PADDING_PX}px`, transform: 'none' },
-            imagePlaceholder: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
-            onImageErrorHandler: (event: Event) => {
-              logger.warn('导出图片时图片加载失败', event);
-            },
-          };
-          const pageDataUrl = await renderLongImage(pageEl, pagePngOptions);
-          pageDataUrls.push(pageDataUrl);
-          pageEl.style.top = '-99999px';
-        }
-      } finally {
-        cleanupPages();
-      }
-    } catch (domErr: unknown) {
-      logger.warn('DOM 块级分页失败，降级到像素裁切', domErr);
-      setProgress('正在裁切分页...');
+    const longDataUrl = await renderLongImage(stage, pngOptions);
 
-      const longDataUrl = await renderLongImage(stage, pngOptions);
+    const centeredDataUrl = await autoCenterLongImage(
+      longDataUrl,
+      PAGE_WIDTH_PX,
+      PADDING_PX,
+      PIXEL_RATIO,
+    );
 
-      const centeredDataUrl = await autoCenterLongImage(
-        longDataUrl,
-        PAGE_WIDTH_PX,
-        PADDING_PX,
-        PIXEL_RATIO,
-      );
-
-      pageDataUrls = await paginateByContinuousCrop(
-        centeredDataUrl,
-        PAGE_WIDTH_PX,
-        PAGE_HEIGHT_PX,
-        PADDING_PX,
-        PADDING_PX,
-        PADDING_PX,
-        PIXEL_RATIO,
-      );
-    }
+    const pageDataUrls = await paginateByContinuousCrop(
+      centeredDataUrl,
+      PAGE_WIDTH_PX,
+      PAGE_HEIGHT_PX,
+      PADDING_PX,
+      PADDING_PX,
+      PADDING_PX,
+      PIXEL_RATIO,
+      tableInfos,
+    );
 
     if (pageDataUrls.length === 0) {
       throw new Error('分页后无页面');
@@ -1665,50 +1661,28 @@ export async function exportHtmlAsA4Images(
       return;
     }
 
-    // 10. DOM 块级分页：识别 .print-paper，按内容块边界分页，每页独立渲染
-    setProgress('正在计算分页...');
+    // 10. 像素裁切分页（整页克隆 + 逐页裁切，水平居中，四边 20mm 页边距）
+    setProgress('正在裁切分页...');
 
-    const paperEl = contentWrap.querySelector('.print-paper') as HTMLElement | null;
-    let pageDataUrls: string[] = [];
+    const htmlTableInfos = contentWrap ? collectTableInfos(contentWrap) : [];
 
-    if (paperEl) {
-      const { pages, cleanup: cleanupPages } = await buildPagedPapersByBlocks(paperEl);
-      try {
-        const totalPages = pages.length;
-        for (let pageIdx = 0; pageIdx < totalPages; pageIdx += 1) {
-          setProgress(`正在导出第 ${pageIdx + 1} / ${totalPages} 页...`);
-          const pageEl = pages[pageIdx];
-          const pngOptions = {
-            backgroundColor: '#ffffff',
-            cacheBust: false,
-            pixelRatio: PIXEL_RATIO,
-            width: PAGE_WIDTH_PX,
-            height: PAGE_HEIGHT_PX,
-            style: { margin: '0', padding: `${PADDING_PX}px`, transform: 'none' },
-            imagePlaceholder: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
-            onImageErrorHandler: (event: Event) => {
-              logger.warn('导出图片时图片加载失败', event);
-            },
-          };
-          const pageDataUrl = await renderLongImage(pageEl, pngOptions);
-          pageDataUrls.push(pageDataUrl);
-        }
-      } finally {
-        cleanupPages();
-      }
-    } else {
-      // 无 .print-paper 结构，退化为长图裁切
-      setProgress('正在裁切分页...');
-      pageDataUrls = await paginateByContinuousCrop(
-        longDataUrl,
-        PAGE_WIDTH_PX,
-        PAGE_HEIGHT_PX,
-        PADDING_PX,
-        PADDING_PX,
-        PADDING_PX,
-        PIXEL_RATIO,
-      );
-    }
+    const centeredDataUrl = await autoCenterLongImage(
+      longDataUrl,
+      PAGE_WIDTH_PX,
+      PADDING_PX,
+      PIXEL_RATIO,
+    );
+
+    const pageDataUrls = await paginateByContinuousCrop(
+      centeredDataUrl,
+      PAGE_WIDTH_PX,
+      PAGE_HEIGHT_PX,
+      PADDING_PX,
+      PADDING_PX,
+      PADDING_PX,
+      PIXEL_RATIO,
+      htmlTableInfos,
+    );
 
     if (pageDataUrls.length === 0) {
       throw new Error('分页后无页面');
