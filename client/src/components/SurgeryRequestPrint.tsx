@@ -183,8 +183,8 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
   };
 
   const longValueStyle: React.CSSProperties = {
-    textAlign: 'left',
-    verticalAlign: 'top',
+    textAlign: 'center',
+    verticalAlign: 'middle',
     whiteSpace: 'normal',
     wordBreak: 'break-all',
     overflowWrap: 'anywhere',
@@ -448,14 +448,14 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
             </tr>
             {/* 第9.5行：预计出血量（单独一行保持8列对齐） */}
             <tr className="no-break-inside">
-              <th style={{ ...wideLabelStyle, verticalAlign: 'top' }}>预计出血量</th>
+              <th style={wideLabelStyle}>预计出血量</th>
               <td style={longValueStyle} colSpan={7}>{data.bloodLoss || ''}</td>
             </tr>
             {/* 第10行：植入物/器材 / 术前用药 */}
             <tr className="no-break-inside">
               <th style={wideSectionLabelStyle}>植入物/器材</th>
               <td style={longValueStyle} colSpan={3}>{data.implants || '无'}</td>
-              <th style={{ ...wideLabelStyle, verticalAlign: 'top' }}>术前用药</th>
+              <th style={wideLabelStyle}>术前用药</th>
               <td style={longValueStyle} colSpan={3}>{data.preoperativeMeds || '无'}</td>
             </tr>
             {/* 第11行：手术指征 */}
