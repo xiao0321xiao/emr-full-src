@@ -1397,8 +1397,8 @@ export default function SurgeryRequestPage() {
 
     const emblem = clone.querySelector('.doc-hospital-emblem') as HTMLElement | null;
     if (emblem) {
-      emblem.style.width = '58px';
-      emblem.style.height = '58px';
+      emblem.style.width = '76.8px';
+      emblem.style.height = '76.8px';
       emblem.style.objectFit = 'contain';
       emblem.style.verticalAlign = 'middle';
     }
@@ -1416,18 +1416,19 @@ export default function SurgeryRequestPage() {
       table { border-collapse: collapse; width: 100%; table-layout: auto; }
       th, td { border: 1px solid #000; padding: 3px 6px; font-size: 12px; font-family: "SimSun","宋体",serif; color: #000; vertical-align: middle; }
       th { font-weight: 700; background: #fff; text-align: center; }
-      .surgery-request-header { margin: 0 auto 16px !important; width: 578.56px !important; }
-      .surgery-request-header .doc-header-row { justify-content: center !important; gap: 7px !important; }
+      ${DOCUMENT_HEADER_CSS}
+      .surgery-request-header { margin: 0 auto 16px !important; width: 578.56px !important; overflow: visible !important; }
+      .surgery-request-header .doc-header-row { justify-content: center !important; gap: 8.4px !important; }
       .surgery-request-header.with-divider::after { width: 578.56px !important; left: 0 !important; transform: none !important; }
       .surgery-request-header .doc-hospital-emblem {
-        width: 58px !important; height: 58px !important;
+        width: 76.8px !important; height: 76.8px !important;
         object-fit: contain !important; flex-shrink: 0 !important;
         border-radius: 0 !important; overflow: visible !important;
       }
       .surgery-request-header .doc-hospital-names { flex: 0 0 auto !important; width: auto !important; }
       .surgery-request-header .doc-hospital-name-cn {
         display: block !important;
-        font-size: 19.8pt !important;
+        font-size: 23.76pt !important;
         font-weight: 700 !important;
         letter-spacing: 0.5px !important;
         text-align: center !important;
@@ -1437,7 +1438,7 @@ export default function SurgeryRequestPage() {
       .surgery-request-header .doc-hospital-name-cn > span { display: inline !important; flex: none !important; }
       .surgery-request-header .doc-hospital-name-en {
         display: block !important;
-        font-size: 9pt !important;
+        font-size: 10.8pt !important;
         font-weight: 700 !important;
         white-space: nowrap !important;
         text-align: center !important;
@@ -1484,7 +1485,6 @@ export default function SurgeryRequestPage() {
         .print-toolbar { display: none !important; }
         body { margin: 0 !important; padding: 0 !important; background: #fff !important; }
       }
-      ${DOCUMENT_HEADER_CSS}
     `;
 
     const toolbar = `
@@ -1570,8 +1570,8 @@ export default function SurgeryRequestPage() {
         const emblem = printEl.querySelector('.doc-hospital-emblem') as HTMLElement | null;
         const prevCssText = emblem?.style.cssText || '';
         if (emblem) {
-          emblem.style.width = '58px';
-          emblem.style.height = '58px';
+          emblem.style.width = '76.8px';
+          emblem.style.height = '76.8px';
           emblem.style.objectFit = 'contain';
           emblem.style.verticalAlign = 'middle';
         }

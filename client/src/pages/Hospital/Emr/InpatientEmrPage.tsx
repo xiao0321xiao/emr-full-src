@@ -41,7 +41,7 @@ import { showConfirm } from '@lark-apaas/client-toolkit';
 import { Image } from '@client/src/components/ui/image';
 import { SAMPLE_PATIENTS, type Patient } from '@client/src/data/patients';
 import { useEmrPatientSafe } from './EmrPatientContext';
-import { printFullHtml } from './utils/print-utils';
+import { printFullHtml, buildPrintInfoBar } from './utils/print-utils';
 import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 
@@ -336,8 +336,11 @@ export default function InpatientEmrPage() {
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
   ${PRINT_HEADER_CSS}
   .print-letterhead { position: relative; padding-bottom: 4px; margin-bottom: 14px; border-bottom: 1.5px solid #334155; }
-  .print-patient-bar { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: #1e293b; padding: 4px 0; line-height: 1.6; }
-  .print-patient-bar span { white-space: nowrap; font-size: 12px; }
+  .print-patient-bar { display: flex; justify-content: space-between; align-items: stretch; font-size: 11.5px; color: #1a202c; padding: 4px 0; line-height: 1.5; font-family: "SimSun", "宋体", serif; gap: 0; border-bottom: 1.5px solid #334155; }
+  .print-patient-bar .print-info-item { flex: 1 1 0; border: 1px solid #334155; border-right: none; padding: 2px 6px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11.5px; line-height: 1.5; box-sizing: border-box; display: flex; align-items: center; justify-content: center; }
+  .print-patient-bar .print-info-item:first-child { border-left: 1px solid #334155; }
+  .print-patient-bar .print-info-label { font-weight: 700; margin-right: 2px; }
+  .print-patient-bar .print-info-value { flex: none; }
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
   .print-sign-block { width: 298px; margin-left: auto; margin-top: 18px; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #000; }
   .print-sign-row { display: flex; align-items: flex-end; gap: 8px; }
@@ -354,10 +357,16 @@ export default function InpatientEmrPage() {
       title,
       showDivider: false,
     })}
-    <div class="print-patient-bar">
-      <span>姓名：${selectedPatient.name}　性别：${selectedPatient.gender}　年龄：${formatAge(selectedPatient.age)}　科别：${selectedPatient.dept}　病区：${ward}　床号：${bedNo}</span>
-      <span>${patientNoLabel}：${patientNo}　入院日期：${selectedPatient.admitDate}</span>
-    </div>
+    ${buildPrintInfoBar([
+      { label: '姓名', value: selectedPatient.name },
+      { label: '性别', value: selectedPatient.gender },
+      { label: '年龄', value: formatAge(selectedPatient.age) },
+      { label: '科别', value: selectedPatient.dept },
+      { label: '病区', value: ward },
+      { label: '床号', value: bedNo },
+      { label: patientNoLabel, value: patientNo },
+      { label: '入院日期', value: selectedPatient.admitDate },
+    ])}
   </div>
   <div class="print-body">${bodyContent}</div>
   <div class="print-sign-block">

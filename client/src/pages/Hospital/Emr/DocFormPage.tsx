@@ -46,6 +46,7 @@ import { Textarea } from '@client/src/components/ui/textarea';
 import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
 import SignatureSelect from '@client/src/components/SignatureSelect';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
+import { printElement } from '@client/src/utils/print-iframe';
 import SurgerySelect from '@client/src/components/SurgerySelect';
 import ExamItemSelect from '@client/src/components/selectors/ExamItemSelect';
 import DrugSelect from '@client/src/components/DrugSelect';
@@ -973,38 +974,10 @@ export default function DocFormPage() {
     }
     if (!printRef.current || !record) return;
 
-    // 等待字体和图片加载完成后再打印，确保输出完整
-    const doPrint = () => {
-      try {
-        window.focus();
-        window.print();
-      } catch (e) {
-        logger.error('打印失败', e);
-      }
-    };
-
-    const waitForImages = async (): Promise<void> => {
-      const imgs = printRef.current?.querySelectorAll('img');
-      if (!imgs || imgs.length === 0) return;
-      await Promise.all(
-        Array.from(imgs).map((img: HTMLImageElement) => {
-          if (img.complete && img.naturalWidth > 0) return Promise.resolve();
-          return new Promise<void>((resolve) => {
-            img.addEventListener('load', () => resolve(), { once: true });
-            img.addEventListener('error', () => resolve(), { once: true });
-          });
-        })
-      );
-    };
-
-    Promise.all([
-      document.fonts ? document.fonts.ready : Promise.resolve(),
-      waitForImages(),
-    ]).then(() => {
-      // 再等一帧确保布局稳定
-      requestAnimationFrame(() => {
-        setTimeout(doPrint, 100);
-      });
+    printElement(printRef.current, {
+      title: template?.name || '病历文书',
+      orientation: 'portrait',
+      pageMargin: '0',
     });
   };
 

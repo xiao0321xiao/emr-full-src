@@ -174,6 +174,17 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
     minWidth: '88px',
   };
 
+  const sectionLabelStyle: React.CSSProperties = {
+    ...labelStyle,
+    textAlign: 'center',
+  };
+
+  const wideSectionLabelStyle: React.CSSProperties = {
+    ...wideLabelStyle,
+    textAlign: 'center',
+    verticalAlign: 'middle',
+  };
+
   const valueStyle: React.CSSProperties = {
     textAlign: 'left',
     verticalAlign: 'middle',
@@ -308,14 +319,14 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
           />
         </div>
         <style>{`
-          .surgery-request-header { margin: 0 auto 16px !important; width: 642.844px !important; }
+          .surgery-request-header { margin: 0 auto 16px !important; width: 642.844px !important; overflow: visible !important; }
           .surgery-request-header .doc-header-row {
             justify-content: center !important;
-            gap: 7px !important;
+            gap: 8.4px !important;
           }
           .surgery-request-header .doc-hospital-emblem {
-            width: 64px !important;
-            height: 64px !important;
+            width: 76.8px !important;
+            height: 76.8px !important;
             object-fit: contain !important;
             flex-shrink: 0 !important;
             overflow: visible !important;
@@ -327,7 +338,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
           }
           .surgery-request-header .doc-hospital-name-cn {
             display: block !important;
-            font-size: 19.8pt !important;
+            font-size: 23.76pt !important;
             font-weight: 700 !important;
             letter-spacing: 0.5px !important;
             text-align: center !important;
@@ -339,7 +350,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
             flex: none !important;
           }
           .surgery-request-header .doc-hospital-name-en {
-            font-size: 9pt !important;
+            font-size: 10.8pt !important;
             font-weight: 700 !important;
             white-space: nowrap !important;
             display: block !important;
@@ -417,7 +428,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
             </tr>
             {/* 第4行：拟施手术（多行 + 编码） */}
             <tr className="no-break-inside">
-              <th style={{ ...wideLabelStyle, verticalAlign: 'top' }}>拟施手术</th>
+              <th style={wideSectionLabelStyle}>拟施手术</th>
               <td style={{ ...longValueStyle, padding: '4px 8px', lineHeight: '1.7' }} colSpan={7}>
                 {surgeryRows.length > 0 ? (
                   <div>
@@ -455,7 +466,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
             </tr>
             {/* 第5行：手术部位 / 手术体位 / 切口类型 */}
             <tr className="no-break-inside">
-              <th style={labelStyle}>手术部位</th>
+              <th style={sectionLabelStyle}>手术部位</th>
               <td style={valueStyle}>{data.surgerySite || ''}</td>
               <th style={labelStyle}>手术体位</th>
               <td style={valueStyle}>{data.surgeryPosition || ''}</td>
@@ -466,7 +477,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
             </tr>
             {/* 第6行：手术科室 / 手术级别 / 急诊类型 / 麻醉方式 */}
             <tr className="no-break-inside">
-              <th style={labelStyle}>手术科室</th>
+              <th style={sectionLabelStyle}>手术科室</th>
               <td style={valueStyle}>{data.surgeryDept || data.dept || ''}</td>
               <th style={labelStyle}>手术级别</th>
               <td style={valueStyle}>{data.level || ''}</td>
@@ -477,7 +488,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
             </tr>
             {/* 第7行：手术医师 / 第一助手 / 第二助手 / 麻醉医师 */}
             <tr className="no-break-inside">
-              <th style={labelStyle}>手术医师</th>
+              <th style={sectionLabelStyle}>手术医师</th>
               <td style={valueStyle}>{data.doctor || ''}</td>
               <th style={wideLabelStyle}>第一助手</th>
               <td style={valueStyle}>{data.firstAssistant || ''}</td>
@@ -488,7 +499,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
             </tr>
             {/* 第8行：洗手护士 / 巡回护士 / 手术间 / 手术日期 */}
             <tr className="no-break-inside">
-              <th style={labelStyle}>洗手护士</th>
+              <th style={sectionLabelStyle}>洗手护士</th>
               <td style={valueStyle}>{data.scrubNurse || ''}</td>
               <th style={labelStyle}>巡回护士</th>
               <td style={valueStyle}>{data.circulatingNurse || ''}</td>
@@ -499,13 +510,13 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
             </tr>
             {/* 第9行：预计时长 / 是否备血 / 备血量 / 是否皮试 */}
             <tr className="no-break-inside">
-              <th style={{ ...wideLabelStyle, verticalAlign: 'top' }}>预计时长</th>
+              <th style={wideSectionLabelStyle}>预计时长</th>
               <td style={valueStyle}>{durationDisplay}</td>
-              <th style={labelStyle}>是否备血</th>
+              <th style={sectionLabelStyle}>是否备血</th>
               <td style={valueStyle}>{data.bloodPreparation || '否'}</td>
-              <th style={labelStyle}>备血量</th>
+              <th style={sectionLabelStyle}>备血量</th>
               <td style={valueNumStyle}>{data.bloodAmount || ''}</td>
-              <th style={labelStyle}>是否皮试</th>
+              <th style={sectionLabelStyle}>是否皮试</th>
               <td style={valueStyle}>{data.skinTest || '否'}</td>
             </tr>
             {/* 第9.5行：预计出血量（单独一行保持8列对齐） */}
@@ -515,78 +526,78 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
             </tr>
             {/* 第10行：植入物/器材 / 术前用药 */}
             <tr className="no-break-inside">
-              <th style={{ ...wideLabelStyle, verticalAlign: 'top' }}>植入物/器材</th>
+              <th style={wideSectionLabelStyle}>植入物/器材</th>
               <td style={longValueStyle} colSpan={3}>{data.implants || '无'}</td>
               <th style={{ ...wideLabelStyle, verticalAlign: 'top' }}>术前用药</th>
               <td style={longValueStyle} colSpan={3}>{data.preoperativeMeds || '无'}</td>
             </tr>
             {/* 第11行：手术指征 */}
             <tr className="no-break-inside">
-              <th style={{ ...wideLabelStyle, verticalAlign: 'top' }}>手术指征</th>
+              <th style={wideSectionLabelStyle}>手术指征</th>
               <td style={longValueStyle} colSpan={7}>
                 {data.surgeryIndication || '\u00A0'}
               </td>
             </tr>
             {/* 第12行：手术目的 */}
             <tr className="no-break-inside">
-              <th style={{ ...wideLabelStyle, verticalAlign: 'top' }}>手术目的</th>
+              <th style={wideSectionLabelStyle}>手术目的</th>
               <td style={longValueStyle} colSpan={7}>
                 {data.surgeryPurpose || '\u00A0'}
               </td>
             </tr>
             {/* 第13行：术前诊断 */}
             <tr className="no-break-inside">
-              <th style={{ ...wideLabelStyle, verticalAlign: 'top' }}>术前诊断</th>
+              <th style={wideSectionLabelStyle}>术前诊断</th>
               <td style={longValueStyle} colSpan={7}>
                 {diagnosisNames || '\u00A0'}
               </td>
             </tr>
             {/* 第14行：术前准备 */}
             <tr className="no-break-inside">
-              <th style={{ ...wideLabelStyle, verticalAlign: 'top' }}>术前准备</th>
+              <th style={wideSectionLabelStyle}>术前准备</th>
               <td style={longValueStyle} colSpan={7}>
                 {data.preoperativePrep || '\u00A0'}
               </td>
             </tr>
             {/* 第15行：麻醉要求 */}
             <tr className="no-break-inside">
-              <th style={{ ...wideLabelStyle, verticalAlign: 'top' }}>麻醉要求</th>
+              <th style={wideSectionLabelStyle}>麻醉要求</th>
               <td style={longValueStyle} colSpan={7}>
                 {data.anesthesiaRequirements || '\u00A0'}
               </td>
             </tr>
             {/* 第16行：术中特殊要求 */}
             <tr className="no-break-inside">
-              <th style={{ ...wideLabelStyle, verticalAlign: 'top' }}>术中特殊要求</th>
+              <th style={wideSectionLabelStyle}>术中特殊要求</th>
               <td style={longValueStyle} colSpan={7}>
                 {data.intraoperativeRequirements || '\u00A0'}
               </td>
             </tr>
             {/* 第17行：术后注意事项 */}
             <tr className="no-break-inside">
-              <th style={{ ...wideLabelStyle, verticalAlign: 'top' }}>术后注意事项</th>
+              <th style={wideSectionLabelStyle}>术后注意事项</th>
               <td style={longValueStyle} colSpan={7}>
                 {data.postoperativeNotes || '\u00A0'}
               </td>
             </tr>
             {/* 第18行：特殊注意 */}
             <tr className="no-break-inside">
-              <th style={{ ...wideLabelStyle, verticalAlign: 'top' }}>特殊注意</th>
+              <th style={wideSectionLabelStyle}>特殊注意</th>
               <td style={{ ...longValueStyle, minHeight: '48px' }} colSpan={7}>
                 {data.specialNotes || '\u00A0'}
               </td>
             </tr>
             {/* 第19行：科主任意见 */}
             <tr className="no-break-inside">
-              <th style={{ ...wideLabelStyle, verticalAlign: 'top' }}>科主任意见</th>
-              <td style={{ ...longValueStyle, fontFamily: DATE_FONT }} colSpan={7}>
+              <th style={wideSectionLabelStyle}>科主任意见</th>
+              <td style={longValueStyle} colSpan={7}>
                 {data.directorOpinion || '\u00A0'}
               </td>
             </tr>
             {/* 第20行：麻醉科意见 */}
             <tr className="no-break-inside">
-              <th style={{ ...wideLabelStyle, verticalAlign: 'top' }}>麻醉科意见</th>
-              <td style={{ ...longValueStyle, fontFamily: DATE_FONT }} colSpan={7}>
+              <th style={wideSectionLabelStyle}>麻醉科意见</th>
+              <td style={longValueStyle} colSpan={7}>
                 {data.anesthesiaOpinion || '\u00A0'}
               </td>
             </tr>
