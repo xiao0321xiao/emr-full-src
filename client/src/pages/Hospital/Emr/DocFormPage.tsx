@@ -2184,11 +2184,8 @@ function isDoctorField(field: DocField): boolean {
 // 判断字段是否需要换行布局（标签独占一行，输入框通栏）
 function isStackedField(field: DocField): boolean {
   if (field.fullWidth) return true;
-  if (field.type === 'textarea') return true;
   if ((field.span || 1) === 2) return true;
-  // 标签过长（含括号/字母后总长度较大）则独占行，避免挤压输入框
-  const labelLen = field.label.length;
-  if (labelLen > 12) return true;
+  if (field.type === 'textarea') return true;
   return false;
 }
 
@@ -3061,7 +3058,7 @@ function renderFormSections(
             <div style={{ flex: '1 1 0', minWidth: 0, display: 'flex', alignItems: 'flex-start', gap: 0 }}>
               {renderFieldRow(field, section.fields)}
             </div>
-            <div style={{ flex: '0 0 1em', minWidth: '1em', whiteSpace: 'nowrap' }}>　</div>
+            <div style={{ flex: '0 0 auto', whiteSpace: 'nowrap', lineHeight: '1.6' }}>　</div>
             <div style={{ flex: '1 1 0', minWidth: 0, display: 'flex', alignItems: 'flex-start', gap: 0 }}>
               {renderFieldRow(nextField, section.fields)}
             </div>
