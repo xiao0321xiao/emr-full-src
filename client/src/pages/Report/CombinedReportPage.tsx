@@ -106,6 +106,7 @@ const CombinedReportPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [exporting, setExporting] = useState<'image' | 'word' | null>(null);
+  const [selectedRecordId, setSelectedRecordId] = useState<string>('');
 
   const reportNo = useMemo(() => generateReportNo(), []);
   const reportDateStr = useMemo(() => formatDate(new Date().toISOString()), []);
@@ -136,6 +137,7 @@ const CombinedReportPage: React.FC = () => {
           (a.createdAt || '').localeCompare(b.createdAt || '')
         );
         setRecords(sorted);
+        setSelectedRecordId(sorted[0]?.id || '');
         setLoading(false);
       })
       .catch((err: unknown) => {
@@ -151,6 +153,8 @@ const CombinedReportPage: React.FC = () => {
   }, [ids, from]);
 
   const firstRecord = records[0];
+  const selectedRecord = records.find((r) => r.id === selectedRecordId) || firstRecord;
+  const displayRecords = selectedRecord ? [selectedRecord] : [];
 
   const patientName = patientNameParam || firstRecord?.userName || '患者';
   const gender = genderParam || firstRecord?.gender || '-';
@@ -159,7 +163,7 @@ const CombinedReportPage: React.FC = () => {
   const doctorName = applyDoctor || profile.name || '乐可';
   const testSite = FOOTER_LEFT;
   const testDate = firstRecord?.createdAt ? formatDate(firstRecord.createdAt) : '-';
-  const testItemCount = records.length;
+  const testItemCount = displayRecords.length;
 
   const signatureUrl = getDoctorSignature(doctorName);
 
@@ -291,6 +295,28 @@ const CombinedReportPage: React.FC = () => {
             </button>
           </div>
         </div>
+        {records.length > 1 && (
+          <div className="max-w-[960px] mx-auto mt-3 pt-3 border-t border-gray-100">
+            <div className="text-xs text-gray-500 mb-2">选择量表（单选，仅展示所选量表）</div>
+            <div className="flex flex-wrap gap-2">
+              {records.map((record, idx) => {
+                const selected = record.id === selectedRecordId;
+                return (
+                  <button
+                    key={record.id}
+                    onClick={() => setSelectedRecordId(record.id)}
+                    className={`px-3 py-1.5 text-[13px] rounded-md border transition-colors ${selected
+                      ? 'bg-blue-600 border-blue-600 text-white'
+                      : 'bg-white border-gray-300 text-gray-600 hover:border-blue-400 hover:text-blue-600'
+                    }`}
+                  >
+                    {idx + 1}. {record.scaleName}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* 报告内容 */}
@@ -379,7 +405,7 @@ const CombinedReportPage: React.FC = () => {
               测评结果
             </div>
             <div style={{ border: '1px solid #cbd5e0', borderTop: 'none', padding: '16px 12px' }}>
-              {records.map((record, idx) => {
+              {displayRecords.map((record, idx) => {
                 const cfg = scales[record.scaleKey];
                 const shortName = getScaleShortName(record.scaleKey);
                 const scoreRange = getScoreRange(record.scaleKey);

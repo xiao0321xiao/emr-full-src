@@ -129,21 +129,79 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
 
   const headerWrapRef = useRef<HTMLDivElement>(null);
   const [enNameScale, setEnNameScale] = useState<number>(1);
+  const [headerReady, setHeaderReady] = useState<boolean>(false);
+  const DIVIDER_W = 642.844;
+  const NAME_BLOCK_RATIO = 0.8;
+  const EMBLEM_GAP = 8.4;
 
   useEffect(() => {
     if (!headerWrapRef.current) return;
+    const headerEl = headerWrapRef.current.querySelector(
+      '.surgery-request-header',
+    ) as HTMLElement | null;
+    const rowEl = headerWrapRef.current.querySelector(
+      '.surgery-request-header .doc-header-row',
+    ) as HTMLElement | null;
+    const namesEl = headerWrapRef.current.querySelector(
+      '.surgery-request-header .doc-hospital-names',
+    ) as HTMLElement | null;
+    const emblemEl = headerWrapRef.current.querySelector(
+      '.surgery-request-header .doc-hospital-emblem',
+    ) as HTMLElement | null;
     const cnEl = headerWrapRef.current.querySelector(
       '.surgery-request-header .doc-hospital-name-cn',
     ) as HTMLElement | null;
     const enEl = headerWrapRef.current.querySelector(
       '.surgery-request-header .doc-hospital-name-en',
     ) as HTMLElement | null;
-    if (!cnEl || !enEl) return;
-    const cnW = cnEl.getBoundingClientRect().width;
-    const enW = enEl.getBoundingClientRect().width;
-    if (cnW > 0 && enW > 0) {
-      setEnNameScale(cnW / enW);
-    }
+    if (!headerEl || !rowEl || !namesEl || !emblemEl || !cnEl || !enEl) return;
+
+    let iteration = 0;
+    let cnFontPt = 24;
+
+    const fit = (): void => {
+      iteration += 1;
+      if (iteration > 5) {
+        setHeaderReady(true);
+        return;
+      }
+
+      cnEl.style.fontSize = `${cnFontPt}pt`;
+
+      const namesRect = namesEl.getBoundingClientRect();
+      const cnRect = cnEl.getBoundingClientRect();
+      const enRect = enEl.getBoundingClientRect();
+      const textBlockH = namesRect.height;
+      const cnW = cnRect.width;
+      const enW = enRect.width;
+
+      if (textBlockH <= 0 || cnW <= 0 || enW <= 0) {
+        requestAnimationFrame(fit);
+        return;
+      }
+
+      emblemEl.style.width = `${textBlockH}px`;
+      emblemEl.style.height = `${textBlockH}px`;
+
+      const enScale = cnW / enW;
+      enEl.style.transform = `scaleX(${enScale})`;
+      enEl.style.transformOrigin = 'center center';
+
+      const targetBlockW = DIVIDER_W * NAME_BLOCK_RATIO;
+      const currentBlockW = textBlockH + EMBLEM_GAP + cnW;
+
+      if (Math.abs(currentBlockW - targetBlockW) / targetBlockW < 0.01) {
+        setEnNameScale(enScale);
+        setHeaderReady(true);
+        return;
+      }
+
+      const scaleRatio = (targetBlockW - EMBLEM_GAP) / (textBlockH + cnW);
+      cnFontPt = cnFontPt * scaleRatio;
+      requestAnimationFrame(fit);
+    };
+
+    requestAnimationFrame(fit);
   }, []);
 
   const outerStyle: React.CSSProperties = {
@@ -156,22 +214,25 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
     WebkitPrintColorAdjust: 'exact',
     printColorAdjust: 'exact',
     ['--en-name-scale' as string]: enNameScale,
+    opacity: headerReady ? 1 : 0,
+    transition: 'opacity 0.1s ease-out',
   };
 
   const labelStyle: React.CSSProperties = {
     whiteSpace: 'nowrap',
-    minWidth: '72px',
-    padding: '2px 6px 2px 8px',
-    textAlign: 'left',
+    minWidth: '56px',
+    padding: '2px',
+    textAlign: 'center',
     verticalAlign: 'middle',
     fontWeight: 700,
     backgroundColor: '#fff',
     color: '#000',
+    fontSize: '9.5pt',
   };
 
   const wideLabelStyle: React.CSSProperties = {
     ...labelStyle,
-    minWidth: '88px',
+    minWidth: '72px',
   };
 
   const sectionLabelStyle: React.CSSProperties = {
@@ -186,20 +247,18 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
   };
 
   const valueStyle: React.CSSProperties = {
-    textAlign: 'left',
+    textAlign: 'center',
     verticalAlign: 'middle',
-    whiteSpace: 'normal',
-    wordBreak: 'break-all',
-    overflowWrap: 'anywhere',
+    whiteSpace: 'nowrap',
     lineHeight: 1.5,
     backgroundColor: '#fff',
     color: '#000',
-    padding: '4px 6px',
+    padding: '2px',
+    fontSize: '9.5pt',
   };
 
   const valueNumStyle: React.CSSProperties = {
     ...valueStyle,
-    textAlign: 'right',
     fontVariantNumeric: 'tabular-nums',
   };
 
@@ -215,6 +274,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
     minHeight: '60px',
     backgroundColor: '#fff',
     color: '#000',
+    fontSize: '9.5pt',
   };
 
   const diagnosisNames = data.diagnosis?.length
@@ -325,8 +385,6 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
             gap: 8.4px !important;
           }
           .surgery-request-header .doc-hospital-emblem {
-            width: 76.8px !important;
-            height: 76.8px !important;
             object-fit: contain !important;
             flex-shrink: 0 !important;
             overflow: visible !important;
@@ -338,7 +396,6 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
           }
           .surgery-request-header .doc-hospital-name-cn {
             display: block !important;
-            font-size: 23.76pt !important;
             font-weight: 700 !important;
             letter-spacing: 0.5px !important;
             text-align: center !important;
@@ -350,13 +407,11 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
             flex: none !important;
           }
           .surgery-request-header .doc-hospital-name-en {
-            font-size: 10.8pt !important;
             font-weight: 700 !important;
             white-space: nowrap !important;
             display: block !important;
             text-align: center !important;
             width: auto !important;
-            transform: scaleX(var(--en-name-scale, 1)) !important;
             transform-origin: center center !important;
           }
           .surgery-request-header .doc-hospital-name-en > span {
