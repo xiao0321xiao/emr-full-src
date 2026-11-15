@@ -20,6 +20,22 @@ const HOSPITAL_EN_NAME = 'NAILONGGUO FIRST PEOPLE\'S HOSPITAL';
 const REPORT_TITLE = '心理测评结果报告单';
 const FOOTER_LEFT = '奶龙国第一人民医院 · 临床心理测评中心';
 
+// 红色圆章 base64（直径约 170px ≈ 6cm@96dpi 偏保守，实际按 CSS 尺寸控制）
+function buildStampSvgDataUrl(name: string): string {
+  const size = 170;
+  const cx = size / 2;
+  const cy = size / 2;
+  const r = size / 2 - 4;
+  const svg = `
+<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
+  <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#dc2626" stroke-width="4"/>
+  <text x="${cx}" y="${cy - 8}" text-anchor="middle" font-size="14" font-family="SimHei, sans-serif" fill="#dc2626" font-weight="bold">奶龙国第一人民医院</text>
+  <text x="${cx}" y="${cy + 14}" text-anchor="middle" font-size="16" font-family="SimHei, sans-serif" fill="#dc2626" font-weight="bold">临床心理测评中心</text>
+  <text x="${cx}" y="${cy + 36}" text-anchor="middle" font-size="11" font-family="SimSun, serif" fill="#dc2626">★</text>
+</svg>`.trim();
+  return `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(svg)))}`;
+}
+
 function formatDate(iso: string): string {
   if (!iso) return '';
   const d = new Date(iso);
@@ -107,6 +123,173 @@ function getLevelInterpretation(scaleKey: string, totalScore: number): string | 
     (l) => totalScore >= l.min && totalScore <= l.max,
   );
   return level?.interpretation ?? null;
+}
+
+const SCL90_FACTOR_ORDER = [
+  '躯体化', '强迫症状', '人际关系敏感', '抑郁', '焦虑',
+  '敌对', '恐怖', '偏执', '精神病性', '其它',
+];
+
+function getScl90FactorColor(avg: number): string {
+  if (avg < 1.5) return '#28a745';
+  if (avg < 2) return '#f0a020';
+  if (avg < 3) return '#dd6b20';
+  return '#dc3545';
+}
+
+function getScl90FactorLevel(avg: number): string {
+  if (avg < 1.5) return '正常';
+  if (avg < 2) return '轻度';
+  if (avg < 3) return '中度';
+  return '重度';
+}
+
+interface Scl90FactorRow {
+  name: string;
+  avg: number;
+  norm: string;
+  level: string;
+  color: string;
+  desc: string;
+}
+
+function getScl90FactorRows(record: GetAssessmentResponse): Scl90FactorRow[] {
+  const cfg = scales.scl90;
+  if (!cfg?.factors) return [];
+  const factorScores = record.factorScores || {};
+  const rows: Scl90FactorRow[] = [];
+  for (const name of SCL90_FACTOR_ORDER) {
+    const f = cfg.factors[name];
+    if (!f) continue;
+    const raw = typeof factorScores[name] === 'number' ? factorScores[name] : 0;
+    const avg = f.count > 0 ? raw / f.count : 0;
+    rows.push({
+      name,
+      avg: Math.round(avg * 100) / 100,
+      norm: f.normText || '-',
+      level: getScl90FactorLevel(avg),
+      color: getScl90FactorColor(avg),
+      desc: f.desc || '',
+    });
+  }
+  return rows;
+}
+
+function getScl90PositiveSummary(record: GetAssessmentResponse): { positiveItems: number; positiveAvg: number; isPositive: boolean } {
+  const answers = Array.isArray((record as unknown as { answers?: number[] }).answers)
+    ? (record as unknown as { answers: number[] }).answers
+    : [];
+  let positiveItems = 0;
+  let positiveSum = 0;
+  for (const a of answers) {
+    const v = typeof a === 'number' ? a : 0;
+    if (v >= 2) {
+      positiveItems += 1;
+      positiveSum += v;
+    }
+  }
+  // 如果答案数组不可用，从总分估算
+  if (answers.length === 0) {
+    const total = record.totalScore ?? 0;
+    positiveItems = Math.max(0, Math.round(total / 3 - 20));
+    positiveSum = Math.max(0, total - 90);
+  }
+  const positiveAvg = positiveItems > 0 ? positiveSum / positiveItems : 0;
+  const isPositive = (record.totalScore ?? 0) >= 160 || positiveItems >= 43;
+  return {
+    positiveItems,
+    positiveAvg: Math.round(positiveAvg * 100) / 100,
+    isPositive,
+  };
+}
+
+interface EpqResult {
+  hasData: boolean;
+  rawScores: Record<string, number>;
+  tScores: Record<string, number>;
+  temperament: string;
+  levels: Record<string, string>;
+  interpretations: Record<string, string>;
+}
+
+function calcEpqResult(record: GetAssessmentResponse): EpqResult {
+  const factorScores = record.factorScores || {};
+  const factorKeys = ['P', 'E', 'N', 'L'] as const;
+  const rawScores: Record<string, number> = {};
+  const tScores: Record<string, number> = {};
+
+  for (const key of factorKeys) {
+    if (typeof factorScores[key] === 'number') {
+      tScores[key] = factorScores[key];
+    } else {
+      const cnKey = Object.keys(factorScores).find(
+        (k: string) => k.startsWith(key) || k.includes(key),
+      );
+      if (cnKey && typeof factorScores[cnKey] === 'number') {
+        tScores[key] = factorScores[cnKey];
+      }
+    }
+    rawScores[key] = 0;
+  }
+
+  const hasData = factorKeys.every((k) => typeof tScores[k] === 'number');
+  if (!hasData) {
+    return { hasData: false, rawScores, tScores: {}, temperament: '', levels: {}, interpretations: {} };
+  }
+
+  const eT = tScores.E;
+  const nT = tScores.N;
+
+  let temperament = '';
+  if (eT > 50 && nT > 50) temperament = '胆汁质（外向、情绪不稳定）';
+  else if (eT > 50 && nT <= 50) temperament = '多血质（外向、情绪稳定）';
+  else if (eT <= 50 && nT > 50) temperament = '抑郁质（内向、情绪不稳定）';
+  else temperament = '粘液质（内向、情绪稳定）';
+
+  const levels: Record<string, string> = {};
+  const interpretations: Record<string, string> = {};
+  for (const key of factorKeys) {
+    const t = tScores[key];
+    if (t >= 61.5) {
+      if (key === 'P') { levels[key] = '偏高'; interpretations[key] = '精神质（倔强性）高分：您可能较为孤独，不太关心他人，较难适应外部环境，有时不近人情、感觉迟钝。建议在人际互动中多体察他人感受，学习温和的表达方式。'; }
+      else if (key === 'E') { levels[key] = '典型外向'; interpretations[key] = '外向高分：您性格外向、热情开朗，善于与人交往，喜欢热闹的环境和新鲜的刺激，精力充沛、反应迅速。但有时注意力容易转移，兴趣不够持久。'; }
+      else if (key === 'N') { levels[key] = '情绪不稳定'; interpretations[key] = '神经质高分：您的情绪波动较大，容易焦虑、紧张、担心，对外界刺激反应强烈，遇到压力时更容易出现情绪困扰。建议学习情绪调节和放松技巧。'; }
+      else if (key === 'L') { levels[key] = '掩饰性高'; interpretations[key] = '掩饰性高分：您在回答问题时可能存在一定的掩饰倾向，倾向于给他人留下好印象，或者对自我的认知较为理想化。'; }
+    } else if (t <= 38.5) {
+      if (key === 'P') { levels[key] = '偏低'; interpretations[key] = '精神质低分：您性格温和、善于与人相处，关心他人，有较好的同理心和适应性，能够较好地融入社会环境。'; }
+      else if (key === 'E') { levels[key] = '典型内向'; interpretations[key] = '内向高分：您性格内向、稳重安静，喜欢独处或小范围的深入交往，做事踏实认真、注意力集中。在社交场合可能较为谨慎，不善于主动表达。'; }
+      else if (key === 'N') { levels[key] = '情绪稳定'; interpretations[key] = '神经质低分：您的情绪比较稳定，遇到压力和挫折时能够保持冷静和理性，不容易出现大的情绪波动，适应能力较好。'; }
+      else if (key === 'L') { levels[key] = '掩饰性低'; interpretations[key] = '掩饰性低分：您回答较为坦诚真实，能够客观地看待自己，不刻意掩饰自己的真实想法和感受。'; }
+    } else {
+      if (key === 'P') { levels[key] = '中间型'; interpretations[key] = '精神质处于中间水平：您在倔强性维度上处于正常范围，既有一定的独立性，也能保持良好的人际适应。'; }
+      else if (key === 'E') { levels[key] = '中间型'; interpretations[key] = '内外向处于中间水平：您的性格介于外向与内向之间，既能与人交往，也能享受独处，适应能力较为均衡。'; }
+      else if (key === 'N') { levels[key] = '中间型'; interpretations[key] = '情绪稳定性处于中间水平：您的情绪状态整体平稳，在一般情况下能保持良好的心境，遇到重大事件时可能出现情绪波动。'; }
+      else if (key === 'L') { levels[key] = '中间型'; interpretations[key] = '掩饰性处于中间水平：您在回答问题时基本真实客观，偶尔会有社会赞许性倾向，属于正常范围。'; }
+    }
+  }
+
+  return { hasData, rawScores, tScores, temperament, levels, interpretations };
+}
+
+function getClinicalColor(conclusion: string, scaleKey: string): string {
+  const text = conclusion || '';
+  if (scaleKey === 'epq') {
+    // EPQ 无阴阳性，正常/中间型为绿色
+    if (text.includes('正常') || text.includes('稳定') || text.includes('中间型')) return '#28a745';
+    if (text.includes('偏高') || text.includes('不稳定') || text.includes('内向') || text.includes('外向')) return '#f0a020';
+    return '#333';
+  }
+  // 通用规则：阴性/正常/无 → 绿；轻度/可能/中等 → 橙；重度/严重/阳性 → 红
+  if (text.includes('阴性') || text.includes('无') || text.includes('正常') || text.includes('良好')) {
+    return '#28a745';
+  }
+  if (text.includes('轻度') || text.includes('可能') || text.includes('中度') || text.includes('中等')) {
+    return '#f0a020';
+  }
+  if (text.includes('重度') || text.includes('严重') || text.includes('阳性') || text.includes('高')) {
+    return '#dc3545';
+  }
+  return '#c53030';
 }
 
 const CombinedReportPage: React.FC = () => {
@@ -764,7 +947,7 @@ const CombinedReportPage: React.FC = () => {
                         marginBottom: '10px',
                       }}
                     >
-                      {idx + 1} {record.scaleName}
+                      {idx + 1}. {record.scaleName}
                     </div>
 
                     {/* 三行表格 */}
@@ -787,7 +970,7 @@ const CombinedReportPage: React.FC = () => {
                         <tr>
                           <td style={tableTdCenter}>{record.totalScore}</td>
                           <td style={tableTdCenter}>{scoreRange}</td>
-                          <td style={{ ...tableTdLeft, color: '#c53030', fontWeight: 600 }}>
+                          <td style={{ ...tableTdLeft, color: getClinicalColor(clinicalConclusion, record.scaleKey), fontWeight: 600 }}>
                             {clinicalConclusion}
                           </td>
                         </tr>
@@ -821,6 +1004,163 @@ const CombinedReportPage: React.FC = () => {
                     </table>
                     </div>
                     {/* /不可拆分单元 */}
+
+                    {/* SCL-90 专用：十因子分表 */}
+                    {record.scaleKey === 'scl90' && (() => {
+                      const factorRows = getScl90FactorRows(record);
+                      const pos = getScl90PositiveSummary(record);
+                      if (factorRows.length === 0) return null;
+                      return (
+                        <div style={{ breakInside: 'avoid', pageBreakInside: 'avoid', marginTop: '12px' }}>
+                          <div style={{ fontWeight: 'bold', fontSize: '13px', color: '#1a202c', marginBottom: '6px' }}>
+                            因子分分析
+                          </div>
+                          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px', marginBottom: '8px' }}>
+                            <thead>
+                              <tr>
+                                <th style={sclFactorThStyle}>因子名称</th>
+                                <th style={sclFactorThStyle}>因子均分</th>
+                                <th style={sclFactorThStyle}>常模参考</th>
+                                <th style={sclFactorThStyle}>严重程度</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {factorRows.map((row) => (
+                                <tr key={row.name}>
+                                  <td style={{ ...sclFactorTdLeft, fontWeight: 600 }}>{row.name}</td>
+                                  <td style={sclFactorTdCenter}>{row.avg.toFixed(2)}</td>
+                                  <td style={sclFactorTdCenter}>{row.norm}</td>
+                                  <td style={{ ...sclFactorTdCenter, color: row.color, fontWeight: 600 }}>{row.level}</td>
+                                </tr>
+                              ))}
+                              <tr>
+                                <td style={{ ...sclFactorTdLeft, fontWeight: 600 }}>阳性项目数</td>
+                                <td style={sclFactorTdCenter}>{pos.positiveItems}</td>
+                                <td style={sclFactorTdCenter}>常模 24.92±18.41</td>
+                                <td style={{ ...sclFactorTdCenter, color: pos.positiveItems >= 43 ? '#dc3545' : '#28a745', fontWeight: 600 }}>
+                                  {pos.positiveItems >= 43 ? '阳性' : '正常'}
+                                </td>
+                              </tr>
+                              <tr>
+                                <td style={{ ...sclFactorTdLeft, fontWeight: 600 }}>阳性症状均分</td>
+                                <td style={sclFactorTdCenter}>{pos.positiveAvg.toFixed(2)}</td>
+                                <td style={sclFactorTdCenter}>—</td>
+                                <td style={sclFactorTdCenter}>—</td>
+                              </tr>
+                            </tbody>
+                          </table>
+                          <div style={{ fontSize: '11px', color: '#718096', marginTop: '2px' }}>
+                            因子均分 ≥1.5 为轻度、≥2 为中度、≥3 为重度；阳性项目数 ≥43 提示筛查阳性
+                          </div>
+                        </div>
+                      );
+                    })()}
+
+                    {/* EPQ 专用：四维度结果 + 气质类型 + 柱状图 */}
+                    {record.scaleKey === 'epq' && (() => {
+                      const epq = calcEpqResult(record);
+                      if (!epq.hasData) return null;
+                      const dims = ['E', 'P', 'N', 'L'];
+                      const dimNames: Record<string, string> = {
+                        E: 'E 内外向', P: 'P 精神质', N: 'N 神经质', L: 'L 掩饰性',
+                      };
+                      const barMax = 100;
+                      return (
+                        <>
+                          <div style={{ breakInside: 'avoid', pageBreakInside: 'avoid', marginTop: '12px' }}>
+                            <div style={{ fontWeight: 'bold', fontSize: '13px', color: '#1a202c', marginBottom: '6px' }}>
+                              人格维度分析
+                            </div>
+                            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px', marginBottom: '8px' }}>
+                              <thead>
+                                <tr>
+                                  <th style={sclFactorThStyle}>维度</th>
+                                  <th style={sclFactorThStyle}>T 分</th>
+                                  <th style={sclFactorThStyle}>结果类型</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {dims.map((key) => (
+                                  <tr key={key}>
+                                    <td style={{ ...sclFactorTdLeft, fontWeight: 600 }}>{dimNames[key] || key}</td>
+                                    <td style={sclFactorTdCenter}>
+                                      {typeof epq.tScores[key] === 'number' ? epq.tScores[key].toFixed(1) : '-'}
+                                    </td>
+                                    <td style={{ ...sclFactorTdCenter, color: '#28a745', fontWeight: 600 }}>
+                                      {epq.levels[key] || '-'}
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                            <div
+                              style={{
+                                textAlign: 'center',
+                                fontSize: '14px',
+                                fontWeight: 'bold',
+                                color: '#1a1a1a',
+                                margin: '4px 0 8px',
+                              }}
+                            >
+                              气质类型：{epq.temperament}
+                            </div>
+                          </div>
+
+                          {/* EPQ 维度柱状图（整块不跨页） */}
+                          <div
+                            className="epq-chart-block"
+                            style={{ breakInside: 'avoid', pageBreakInside: 'avoid', marginTop: '8px' }}
+                          >
+                            <div style={{ fontSize: '12px', fontWeight: 600, color: '#1a202c', marginBottom: '6px', textAlign: 'center' }}>
+                              维度剖面图（T 分）
+                            </div>
+                            <div
+                              style={{
+                                display: 'flex',
+                                alignItems: 'flex-end',
+                                justifyContent: 'space-around',
+                                height: '140px',
+                                padding: '0 16px 20px',
+                                position: 'relative',
+                                borderBottom: '1px solid #cbd5e0',
+                              }}
+                            >
+                              {/* 参考线：T=50 和 T=38.5 和 T=61.5 */}
+                              <div style={{ position: 'absolute', left: 0, right: 0, bottom: 70, borderTop: '1px dashed #a0aec0', opacity: 0.6 }} />
+                              <div style={{ position: 'absolute', left: 0, right: 0, bottom: 111, borderTop: '1px dashed #cbd5e0', opacity: 0.5 }} />
+                              <div style={{ position: 'absolute', left: 0, right: 0, bottom: 29, borderTop: '1px dashed #cbd5e0', opacity: 0.5 }} />
+                              {dims.map((key) => {
+                                const t = epq.tScores[key];
+                                const h = typeof t === 'number' ? Math.max(4, (t / barMax) * 140) : 4;
+                                const color = typeof t === 'number' && (t <= 38.5 || t >= 61.5) ? '#dd6b20' : '#3182ce';
+                                return (
+                                  <div key={key} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', flex: 1 }}>
+                                    <div style={{ fontSize: '11px', color: '#4a5568', marginBottom: '2px', fontWeight: 600 }}>
+                                      {typeof t === 'number' ? t.toFixed(0) : '-'}
+                                    </div>
+                                    <div
+                                      style={{
+                                        width: '32px',
+                                        height: `${h}px`,
+                                        background: color,
+                                        borderRadius: '3px 3px 0 0',
+                                        minHeight: '4px',
+                                      }}
+                                    />
+                                    <div style={{ fontSize: '11px', color: '#2d3748', marginTop: '4px', fontWeight: 600 }}>
+                                      {dimNames[key]?.split(' ')[0] || key}
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                            <div style={{ fontSize: '11px', color: '#a0aec0', textAlign: 'center', marginTop: '4px' }}>
+                              虚线：T=38.5 / 50 / 61.5 参考线；中间型 38.5–61.5
+                            </div>
+                          </div>
+                        </>
+                      );
+                    })()}
 
                     {/* 结果解读（可跨页续排） */}
                     <div
@@ -868,8 +1208,8 @@ const CombinedReportPage: React.FC = () => {
 
           {/* 右下签名区：主试人在上、日期在下，标签等宽两端对齐（左端/冒号/右端三处对齐），块整体右贴容器边界 */}
           <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '28px', fontSize: '14px', color: '#1a202c' }}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 }}>
-              <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0, position: 'relative' }}>
+              <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap', position: 'relative' }}>
                 <span style={{ display: 'inline-block', width: '4.6em', textAlign: 'justify', textAlignLast: 'justify', fontSize: '14px' }}>主 试 人：</span>
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                   {doctorName}
@@ -889,6 +1229,23 @@ const CombinedReportPage: React.FC = () => {
                     />
                   )}
                 </span>
+                {/* 红色圆章：直径6cm，盖在医师签名处居中叠加 */}
+                <img
+                  src={buildStampSvgDataUrl(doctorName)}
+                  alt="印章"
+                  className="report-stamp"
+                  style={{
+                    position: 'absolute',
+                    right: '-18mm',
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    width: '60mm',
+                    height: '60mm',
+                    opacity: 0.85,
+                    pointerEvents: 'none',
+                    zIndex: 1,
+                  }}
+                />
               </div>
               <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap', fontSize: '13px' }}>
                 <span style={{ display: 'inline-block', width: '4.6em', textAlign: 'justify', textAlignLast: 'justify', fontSize: '13px' }}>报告日期：</span>
@@ -897,9 +1254,9 @@ const CombinedReportPage: React.FC = () => {
             </div>
           </div>
 
-          {/* 页脚：仅显示一次 */}
+          {/* 页脚：仅显示一次；导出图片时隐藏（export-hide-footer），由导出逻辑统一绘制页码 */}
           <div
-            className="report-footer-static"
+            className="report-footer-static export-hide-footer"
             style={{
               marginTop: '28px',
               paddingTop: '12px',
@@ -1019,6 +1376,33 @@ const tableTdLeft: React.CSSProperties = {
   textAlign: 'left',
   verticalAlign: 'middle',
   fontSize: '13px',
+};
+
+const sclFactorThStyle: React.CSSProperties = {
+  padding: '5px 8px',
+  border: '1px solid #cbd5e0',
+  fontWeight: 600,
+  fontSize: '12px',
+  color: '#2d3748',
+  background: '#edf2f7',
+  textAlign: 'center',
+  whiteSpace: 'nowrap',
+};
+
+const sclFactorTdCenter: React.CSSProperties = {
+  padding: '5px 8px',
+  border: '1px solid #cbd5e0',
+  textAlign: 'center',
+  verticalAlign: 'middle',
+  fontSize: '12px',
+};
+
+const sclFactorTdLeft: React.CSSProperties = {
+  padding: '5px 8px',
+  border: '1px solid #cbd5e0',
+  textAlign: 'left',
+  verticalAlign: 'middle',
+  fontSize: '12px',
 };
 
 export default CombinedReportPage;

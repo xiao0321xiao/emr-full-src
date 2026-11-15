@@ -35,6 +35,7 @@ import {
   resetScroll,
   waitForLayoutStable,
 } from './export-a4-image';
+import type { OverlayImage } from './export-a4-image';
 
 const formatVisitDate = (dateStr: string): string => {
   const now = new Date();
@@ -195,6 +196,44 @@ function loadImageAsDataUrl(url: string): Promise<string> {
 
 export async function preloadEmblemDataUrl(): Promise<string> {
   return loadImageAsDataUrl(NAILONG_EMBLEM_DATA_URL);
+}
+
+async function overlayEmblemOnPng(pngDataUrl: string, canvasWidth: number, canvasHeight: number): Promise<string> {
+  return new Promise<string>((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvasWidth;
+      canvas.height = canvasHeight;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        resolve(pngDataUrl);
+        return;
+      }
+      ctx.drawImage(img, 0, 0, canvasWidth, canvasHeight);
+
+      const emblemImg = new Image();
+      emblemImg.onload = () => {
+        if (emblemImg.naturalWidth > 0) {
+          // 院徽坐标：按 A4 页眉左侧位置，pixelRatio=3 时换算
+          // 64px (CSS) * 3 = 192px (canvas)，位置 x≈151*(canvasWidth/794) 附近
+          const pixelRatio = canvasWidth / 794;
+          const emblemSize = Math.round(64 * pixelRatio);
+          const emblemX = Math.round(60 * pixelRatio);
+          const emblemY = Math.round(52 * pixelRatio);
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.drawImage(emblemImg, emblemX, emblemY, emblemSize, emblemSize);
+        }
+        resolve(canvas.toDataURL('image/png'));
+      };
+      emblemImg.onerror = () => {
+        resolve(canvas.toDataURL('image/png'));
+      };
+      emblemImg.src = NAILONG_EMBLEM_DATA_URL;
+    };
+    img.onerror = () => resolve(pngDataUrl);
+    img.src = pngDataUrl;
+  });
 }
 
 export async function preloadSignatureDataUrls(names: string[]): Promise<Record<string, string>> {
@@ -592,7 +631,7 @@ export function buildPrintHtml(
                  const usageLine = display.usageLineTwoSpaces || '';
                  const firstLine =
                    `${drugName}` +
-                   `${manufacturer ? `[${manufacturer}]` : ''}` +
+                   `${manufacturer ? ` [${manufacturer}]` : ''}` +
                    `${spec ? `[${spec}]` : ''}` +
                    `${p.quantity ? ` X ${p.quantity}${qtyUnit}` : ''}`;
                  return `
@@ -1437,10 +1476,13 @@ export async function exportClinicRecordImage(
       onImageErrorHandler: () => {},
     });
 
+    // 院徽 canvas 叠加（双保险：即使 DOM 图片丢失，成品也一定有院徽）
+    const finalDataUrl = await overlayEmblemOnPng(dataUrl, stageWidth * 3, stageHeight * 3);
+
     const fileName = options?.fileName || '门诊病历记录';
     const link = document.createElement('a');
     link.download = `${fileName}.png`;
-    link.href = dataUrl;
+    link.href = finalDataUrl;
     link.click();
   } finally {
     if (stage.parentNode) stage.parentNode.removeChild(stage);

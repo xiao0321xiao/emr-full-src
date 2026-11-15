@@ -743,7 +743,7 @@ const ClinicConsultPage = () => {
               const usageLine = display.usageLineTwoSpaces;
               const firstLine =
                 `${drugName}` +
-                `${manufacturer ? `[${manufacturer}]` : ''}` +
+                `${manufacturer ? ` [${manufacturer}]` : ''}` +
                 `${spec ? `[${spec}]` : ''}` +
                 `${qty ? ` X ${qty}${qtyUnit}` : ''}`;
               return `

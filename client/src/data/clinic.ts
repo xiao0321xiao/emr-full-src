@@ -980,7 +980,7 @@ export function formatPrescriptionDisplay(
   const specLabel = p.specLabel || '';
   const qty = p.quantity || '1';
   const nameLine =
-    `${genericName}${manufacturer ? `[${manufacturer}]` : ''}` +
+    `${genericName}${manufacturer ? ` [${manufacturer}]` : ''}` +
     `${specLabel ? `[${specLabel}]` : ''} X ${qty}盒`;
 
   const days = p.durationDays ? `${p.durationDays}天` : '';
@@ -1042,7 +1042,7 @@ export function formatPrescriptionDisplay(
   const qtyUnit = p.quantityUnit || (qtyVal ? '盒' : '');
   const firstLine =
     `${genericName}` +
-    `${manufacturer ? `[${manufacturer}]` : ''}` +
+    `${manufacturer ? ` [${manufacturer}]` : ''}` +
     `${specLabel ? `[${specLabel}]` : ''}` +
     `${qtyVal ? ` X ${qtyVal}${qtyUnit}` : ''}`;
 

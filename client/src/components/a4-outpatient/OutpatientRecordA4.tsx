@@ -344,7 +344,7 @@ export function OutpatientRecordA4({
               const qtyUnit = p.quantityUnit || (qty ? '盒' : '');
               const firstLine =
                 `${p.drugName}` +
-                `${manufacturer ? `[${manufacturer}]` : ''}` +
+                `${manufacturer ? ` [${manufacturer}]` : ''}` +
                 `${spec ? `[${spec}]` : ''}` +
                 `${qty ? ` X ${qty}${qtyUnit}` : ''}`;
               const usageParts: string[] = [];
