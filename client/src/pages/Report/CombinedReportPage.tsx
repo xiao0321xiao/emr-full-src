@@ -866,31 +866,34 @@ const CombinedReportPage: React.FC = () => {
             </div>
           </div>
 
-          {/* 右下签名区：主试人在上、日期在下，两行右端对齐同一竖线，整体右贴容器边界 */}
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', marginTop: '28px', fontSize: '14px', color: '#1a202c' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', whiteSpace: 'nowrap' }}>
-              <span style={{ fontSize: '14px' }}>主 试 人：</span>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                {doctorName}
-                {signatureUrl && (
-                  <UIImage
-                    src={signatureUrl}
-                    alt="主试人签名"
-                    style={{
-                      height: '28px',
-                      maxWidth: '120px',
-                      objectFit: 'contain',
-                      pointerEvents: 'none',
-                    }}
-                    onError={(e) => {
-                      (e.target as HTMLImageElement).style.display = 'none';
-                    }}
-                  />
-                )}
-              </span>
-            </div>
-            <div style={{ fontSize: '13px', color: '#1a202c', whiteSpace: 'nowrap' }}>
-              报告日期：{reportDateText}
+          {/* 右下签名区：主试人在上、日期在下，标签等宽两端对齐（左端/冒号/右端三处对齐），块整体右贴容器边界 */}
+          <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '28px', fontSize: '14px', color: '#1a202c' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 }}>
+              <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap' }}>
+                <span style={{ display: 'inline-block', width: '4.6em', textAlign: 'justify', textAlignLast: 'justify', fontSize: '14px' }}>主 试 人：</span>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                  {doctorName}
+                  {signatureUrl && (
+                    <UIImage
+                      src={signatureUrl}
+                      alt="主试人签名"
+                      style={{
+                        height: '28px',
+                        maxWidth: '120px',
+                        objectFit: 'contain',
+                        pointerEvents: 'none',
+                      }}
+                      onError={(e) => {
+                        (e.target as HTMLImageElement).style.display = 'none';
+                      }}
+                    />
+                  )}
+                </span>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap', fontSize: '13px' }}>
+                <span style={{ display: 'inline-block', width: '4.6em', textAlign: 'justify', textAlignLast: 'justify', fontSize: '13px' }}>报告日期：</span>
+                <span>{reportDateText}</span>
+              </div>
             </div>
           </div>
 
