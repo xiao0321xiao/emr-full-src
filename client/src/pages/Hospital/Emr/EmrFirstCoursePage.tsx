@@ -31,6 +31,7 @@ import {
   printDocument,
   getPrintSignBlockCss,
   buildPrintSignatureBlock,
+  buildPrintInfoBar,
 } from './utils/print-utils';
 import {
   EmrDocumentHeader,
@@ -257,12 +258,11 @@ export default function EmrFirstCoursePage() {
   ${PRINT_HEADER_CSS}
   .print-letterhead { position: relative; padding-bottom: 4px; margin-bottom: 14px; border-bottom: 1.5px solid #334155; }
   .print-title { color: #1e293b; }
-  .print-patient-bar {
-    display: flex; justify-content: space-between; align-items: center;
-    font-size: 12.5px; color: #1e293b;
-    padding: 2px 0; line-height: 1.6;
-  }
-  .print-patient-bar span { white-space: nowrap; font-size: 12px; }
+  .print-patient-bar { display: flex; justify-content: space-between; align-items: stretch; font-size: 11.5px; color: #1a202c; padding: 4px 0; line-height: 1.5; font-family: "SimSun", "宋体", serif; gap: 0; border-bottom: 1.5px solid #334155; }
+  .print-patient-bar .print-info-item { flex: 1 1 0; border: 1px solid #334155; border-right: none; padding: 2px 6px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11.5px; line-height: 1.5; box-sizing: border-box; display: flex; align-items: center; justify-content: center; }
+  .print-patient-bar .print-info-item:first-child { border-left: 1px solid #334155; }
+  .print-patient-bar .print-info-label { font-weight: 700; margin-right: 2px; }
+  .print-patient-bar .print-info-value { flex: none; }
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
   .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 6px 0; }
   .print-note-item { margin-bottom: 20px; padding-bottom: 14px; border-bottom: 1px dashed #cbd5e1; page-break-inside: auto; }
@@ -288,10 +288,16 @@ export default function EmrFirstCoursePage() {
       titleLetterSpacing: '0.15em',
       nameBlockWidthRatio: 0.8,
     })}
-    <div class="print-patient-bar">
-      <span>姓名：${patient?.name || ''}　性别：${patient?.gender || ''}　年龄：${formatAge(patient?.age)}　科别：${patient?.department || ''}　病区：${ward || ''}　床号：${bedNo || ''}</span>
-      <span>${patientNoLabel}：${patientNo || ''}　入院日期：${admitDateStr || ''}</span>
-    </div>
+    ${buildPrintInfoBar([
+      { label: '姓名', value: patient?.name || '' },
+      { label: '性别', value: patient?.gender || '' },
+      { label: '年龄', value: formatAge(patient?.age) },
+      { label: '科别', value: patient?.department || '' },
+      { label: '病区', value: ward || '' },
+      { label: '床号', value: bedNo || '' },
+      { label: patientNoLabel, value: patientNo || '' },
+      { label: '入院日期', value: admitDateStr || '' },
+    ])}
   </div>
   <div class="print-body">${notesHtml}</div>
 </body></html>

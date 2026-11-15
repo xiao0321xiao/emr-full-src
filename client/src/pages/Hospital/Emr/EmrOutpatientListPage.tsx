@@ -54,6 +54,7 @@ import {
 } from '@client/src/api/clinic';
 import { getRecordById } from '@client/src/data/clinic';
 import { buildPrintHtml, exportClinicRecordImage } from '@client/src/utils/clinic-print';
+import { printHtml } from '@client/src/utils/print-iframe';
 import type { ClinicRecord } from '@shared/api.interface';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import {
@@ -238,10 +239,8 @@ export default function EmrOutpatientListPage() {
   };
 
   const handlePrintDialog = () => {
-    const iframe = document.getElementById('emr-view-iframe') as HTMLIFrameElement | null;
-    if (iframe?.contentWindow) {
-      iframe.contentWindow.print();
-    }
+    if (!currentViewRecord || !viewHtml) return;
+    printHtml(viewHtml, { title: '门诊病历', pageMargin: '0' });
   };
 
   const handleExportDialog = async () => {

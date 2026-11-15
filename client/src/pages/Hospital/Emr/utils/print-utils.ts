@@ -1,37 +1,86 @@
-import { openPrintWindow } from '@client/src/utils/print-window';
+import { printHtml } from '@client/src/utils/print-iframe';
 
 export function printDocument(bodyHtml: string, title = '打印'): void {
-  const fullHtml = `<!DOCTYPE html>
-<html>
-<head>
-<meta charset="utf-8">
-<title>${title}</title>
-<style>
-@page { size: A4 portrait; margin: 0; }
-html, body { margin: 0; padding: 0; }
+  const trimmed = bodyHtml.trim();
+  const isFullHtml = /^<!DOCTYPE\s|<html[\s>]/i.test(trimmed);
+
+  if (isFullHtml) {
+    printFullHtml(bodyHtml, title);
+    return;
+  }
+
+  const extraCss = `
 body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.6; color: #1a1a1a; background: #fff; width: 210mm; }
-* { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 img { max-width: 100%; }
-input, textarea, select {
-  border: none !important;
-  background: transparent !important;
-  box-shadow: none !important;
-  outline: none !important;
-  -webkit-appearance: none !important;
-  appearance: none !important;
-  color: #000 !important;
-}
-</style>
-</head>
-<body>
-${bodyHtml}
-</body>
-</html>`;
-  openPrintWindow(fullHtml, title);
+  `;
+  printHtml(bodyHtml, { title, extraCss, removeInputBorders: true });
 }
 
 export function printFullHtml(fullHtml: string, title = '打印'): void {
-  openPrintWindow(fullHtml, title);
+  const iframe = document.createElement('iframe');
+  iframe.style.position = 'fixed';
+  iframe.style.left = '-9999px';
+  iframe.style.top = '0';
+  iframe.style.width = '210mm';
+  iframe.style.height = '297mm';
+  iframe.style.zIndex = '-1';
+  iframe.style.opacity = '0';
+  iframe.style.pointerEvents = 'none';
+  document.body.appendChild(iframe);
+
+  const doc = iframe.contentDocument;
+  const win = iframe.contentWindow;
+  if (!doc || !win) {
+    document.body.removeChild(iframe);
+    return;
+  }
+
+  doc.open();
+  doc.write(fullHtml);
+  doc.close();
+
+  const doPrint = (): void => {
+    try {
+      win.focus();
+      win.print();
+    } catch (_) { /* ignore */ }
+    setTimeout(() => {
+      if (iframe.parentNode) {
+        iframe.parentNode.removeChild(iframe);
+      }
+    }, 500);
+  };
+
+  const waitForAll = (): void => {
+    const fontsReady = doc.fonts && doc.fonts.ready
+      ? doc.fonts.ready
+      : Promise.resolve();
+
+    const imgs = Array.from(doc.images);
+    const imgPromises = imgs.map((img: HTMLImageElement) => {
+      if (img.complete && img.naturalWidth > 0) return Promise.resolve();
+      return new Promise<void>((resolve) => {
+        img.onload = () => resolve();
+        img.onerror = () => resolve();
+      });
+    });
+
+    Promise.all([fontsReady, ...imgPromises])
+      .then(() => {
+        setTimeout(doPrint, 200);
+      })
+      .catch(() => {
+        setTimeout(doPrint, 300);
+      });
+  };
+
+  if (doc.readyState === 'complete') {
+    setTimeout(waitForAll, 100);
+  } else {
+    iframe.onload = () => {
+      setTimeout(waitForAll, 100);
+    };
+  }
 }
 
 export function getPrintHeaderCss(): string {
@@ -66,20 +115,26 @@ export function getPrintHeaderCss(): string {
     font-weight: 500;
     padding-left: 2px;
   }
-  .print-patient-bar {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    font-size: 11.5px;
-    color: #334155;
-    padding: 4px 0;
-    line-height: 1.6;
-    font-family: "SimSun", "宋体", serif;
-    gap: 6px;
-    border-bottom: 1.5px solid #334155;
+  .print-patient-bar { display: flex; justify-content: space-between; align-items: stretch; font-size: 11.5px; color: #1a202c; padding: 4px 0; line-height: 1.5; font-family: "SimSun", "宋体", serif; gap: 0; border-bottom: 1.5px solid #334155; }
+  .print-patient-bar .print-info-item {
+    flex: 1 1 0;
+    border: 1px solid #334155;
+    border-right: none;
+    padding: 2px 6px;
+    text-align: center;
+    white-space: nowrap;
     overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 11.5px;
+    line-height: 1.5;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
   }
-  .print-patient-bar span { white-space: nowrap; }
+  .print-patient-bar .print-info-item:first-child { border-left: 1px solid #334155; }
+  .print-patient-bar .print-info-label { font-weight: 700; margin-right: 2px; }
+  .print-patient-bar .print-info-value { flex: none; }
   `;
 }
 
@@ -200,4 +255,20 @@ export function buildPrintSignatureBlock(
       </div>
     </div>
   `;
+}
+
+export interface PrintInfoItem {
+  label: string;
+  value: string | number;
+}
+
+export function buildPrintInfoBar(items: PrintInfoItem[]): string {
+  if (!items || items.length === 0) return '';
+  const cells = items.map((item: PrintInfoItem): string => `
+    <div class="print-info-item">
+      <span class="print-info-label">${item.label}：</span>
+      <span class="print-info-value">${item.value ?? ''}</span>
+    </div>
+  `).join('');
+  return `<div class="print-patient-bar">${cells}</div>`;
 }
