@@ -108,41 +108,91 @@ const downloadDataUrl = (dataUrl: string, fileName: string): void => {
   document.body.removeChild(link);
 };
 
-const centerPngHorizontally = async (
-  dataUrl: string,
-  contentWidthPx: number,
-  pageWidthPx: number,
-  pixelRatio: number,
-): Promise<string> => {
+const A4_WIDTH_PX_AT_2X = 1588;
+const A4_HEIGHT_PX_AT_2X = 2247;
+
+const getContentBoundingBox = (
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+): { left: number; top: number; right: number; bottom: number } => {
+  const imageData = ctx.getImageData(0, 0, width, height);
+  const data = imageData.data;
+
+  let left = width;
+  let right = 0;
+  let top = height;
+  let bottom = 0;
+  let found = false;
+
+  const step = 2;
+  for (let y = 0; y < height; y += step) {
+    for (let x = 0; x < width; x += step) {
+      const idx = (y * width + x) * 4;
+      const r = data[idx];
+      const g = data[idx + 1];
+      const b = data[idx + 2];
+      const a = data[idx + 3];
+      const isWhite = r > 250 && g > 250 && b > 250;
+      if (a > 0 && !isWhite) {
+        found = true;
+        if (x < left) left = x;
+        if (x > right) right = x;
+        if (y < top) top = y;
+        if (y > bottom) bottom = y;
+      }
+    }
+  }
+
+  if (!found) {
+    return { left: 0, top: 0, right: width, bottom: height };
+  }
+
+  return { left, top, right: right + step, bottom: bottom + step };
+};
+
+const centerPngToA4 = async (dataUrl: string): Promise<string> => {
   return new Promise<string>((resolve, reject) => {
     const img = new Image();
     img.onload = () => {
-      const contentW = contentWidthPx * pixelRatio;
-      const pageW = pageWidthPx * pixelRatio;
-      const pageH = img.naturalHeight;
+      const srcW = img.naturalWidth;
+      const srcH = img.naturalHeight;
 
-      if (contentW >= pageW) {
+      const scanCanvas = document.createElement('canvas');
+      scanCanvas.width = srcW;
+      scanCanvas.height = srcH;
+      const scanCtx = scanCanvas.getContext('2d');
+      if (!scanCtx) {
+        resolve(dataUrl);
+        return;
+      }
+      scanCtx.fillStyle = '#ffffff';
+      scanCtx.fillRect(0, 0, srcW, srcH);
+      scanCtx.drawImage(img, 0, 0);
+
+      const box = getContentBoundingBox(scanCtx, srcW, srcH);
+      const contentW = box.right - box.left;
+      const contentH = box.bottom - box.top;
+
+      const outCanvas = document.createElement('canvas');
+      outCanvas.width = A4_WIDTH_PX_AT_2X;
+      outCanvas.height = A4_HEIGHT_PX_AT_2X;
+      const outCtx = outCanvas.getContext('2d');
+      if (!outCtx) {
         resolve(dataUrl);
         return;
       }
 
-      const canvas = document.createElement('canvas');
-      canvas.width = pageW;
-      canvas.height = pageH;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) {
-        resolve(dataUrl);
-        return;
-      }
+      outCtx.fillStyle = '#ffffff';
+      outCtx.fillRect(0, 0, A4_WIDTH_PX_AT_2X, A4_HEIGHT_PX_AT_2X);
 
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, pageW, pageH);
+      const offsetX = Math.round((A4_WIDTH_PX_AT_2X - contentW) / 2) - box.left;
+      const offsetY = Math.round((A4_HEIGHT_PX_AT_2X - contentH) / 2) - box.top;
 
-      const offsetX = (pageW - contentW) / 2;
-      ctx.drawImage(img, offsetX, 0);
+      outCtx.drawImage(img, offsetX, offsetY);
 
       try {
-        const result = canvas.toDataURL('image/png');
+        const result = outCanvas.toDataURL('image/png');
         resolve(result);
       } catch (err: unknown) {
         reject(err);
@@ -370,12 +420,7 @@ export async function exportA4PagedImages(
 
       let pageDataUrl = await renderPageToPng(pages[pageIdx], pngOptions);
 
-      pageDataUrl = await centerPngHorizontally(
-        pageDataUrl,
-        contentWidthPx,
-        width,
-        PIXEL_RATIO,
-      );
+      pageDataUrl = await centerPngToA4(pageDataUrl);
 
       const pageNum = pageIdx + 1;
       const pageFileName = totalPages > 1
@@ -550,12 +595,7 @@ export async function exportHtmlAsA4Images(
 
       let pageDataUrl = await renderPageToPng(pages[pageIdx], pngOptions);
 
-      pageDataUrl = await centerPngHorizontally(
-        pageDataUrl,
-        contentWidthPx,
-        width,
-        PIXEL_RATIO,
-      );
+      pageDataUrl = await centerPngToA4(pageDataUrl);
 
       const pageNum = pageIdx + 1;
       const pageFileName = totalPages > 1

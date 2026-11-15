@@ -1383,7 +1383,6 @@ export default function SurgeryRequestPage() {
       return;
     }
 
-    // 递归内联化：把 computed style 写进 inline style，保证新窗口没有 CSS 文件也一致
     const inlineStyles = (src: HTMLElement, dst: HTMLElement): void => {
       const cs = getComputedStyle(src);
       let styleStr = '';
@@ -1400,7 +1399,6 @@ export default function SurgeryRequestPage() {
       }
     };
 
-    // 图片转 base64 dataURL，避免新窗口跨域/加载问题
     const inlineImages = async (root: HTMLElement): Promise<void[]> => {
       const imgs = Array.from(root.querySelectorAll('img'));
       return Promise.all(
@@ -1426,11 +1424,13 @@ export default function SurgeryRequestPage() {
 
     inlineImages(clone).then(() => {
       const css = `
-        @page { size: A4; margin: 20mm; }
-        body {
+        @page { size: A4; margin: 0; }
+        html, body {
           margin: 0;
           padding: 0;
           background: #fff;
+          height: auto;
+          overflow: visible;
         }
         * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         .print-toolbar {
@@ -1465,9 +1465,28 @@ export default function SurgeryRequestPage() {
           color: #718096;
           font-size: 12px;
         }
+        .print-page {
+          width: 210mm;
+          min-height: 297mm;
+          padding: 15mm 20mm;
+          box-sizing: border-box;
+          background: #fff;
+          margin: 0 auto;
+          overflow: visible;
+          transform-origin: top center;
+        }
+        .print-page .print-content {
+          width: 100%;
+          height: auto;
+          transform-origin: top center;
+        }
         @media print {
           .print-toolbar { display: none !important; }
           body { margin: 0 !important; padding: 0 !important; background: #fff !important; }
+          .print-page {
+            margin: 0 !important;
+            page-break-after: always;
+          }
         }
       `;
 
@@ -1479,7 +1498,72 @@ export default function SurgeryRequestPage() {
         </div>
       `;
 
-      const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${css}</style></head><body>${toolbar}${clone.outerHTML}</body></html>`;
+      const contentHtml = clone.outerHTML;
+
+      const fitScript = `
+        <script>
+        (function() {
+          function doPrint() {
+            try { window.focus(); window.print(); } catch(e) {}
+          }
+
+          function fitToPage() {
+            var page = document.querySelector('.print-page');
+            var content = document.querySelector('.print-content');
+            if (!page || !content) return;
+
+            var pageStyle = getComputedStyle(page);
+            var padTop = parseFloat(pageStyle.paddingTop);
+            var padBottom = parseFloat(pageStyle.paddingBottom);
+            var pageH = page.offsetHeight;
+            var availH = pageH - padTop - padBottom;
+            var contentH = content.offsetHeight;
+
+            if (contentH > availH) {
+              var scale = availH / contentH;
+              if (scale < 0.85) scale = 0.85;
+              content.style.transform = 'scale(' + scale + ')';
+              content.style.transformOrigin = 'top center';
+              content.style.width = (100 / scale) + '%';
+            }
+          }
+
+          function waitForResources() {
+            var fontsReady = (document.fonts && document.fonts.ready)
+              ? document.fonts.ready
+              : Promise.resolve();
+            var imgs = Array.prototype.slice.call(document.images);
+            var imgPromises = imgs.map(function(img) {
+              if (img.complete && img.naturalWidth > 0) {
+                return Promise.resolve();
+              }
+              return new Promise(function(resolve) {
+                img.onload = resolve;
+                img.onerror = resolve;
+              });
+            });
+            Promise.all([fontsReady].concat(imgPromises)).then(function() {
+              requestAnimationFrame(function() {
+                requestAnimationFrame(function() {
+                  fitToPage();
+                  setTimeout(doPrint, 100);
+                });
+              });
+            }).catch(function() {
+              setTimeout(doPrint, 300);
+            });
+          }
+
+          if (document.readyState === 'complete') {
+            waitForResources();
+          } else {
+            window.addEventListener('load', waitForResources);
+          }
+        })();
+        <\/script>
+      `;
+
+      const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${css}</style></head><body>${toolbar}<div class="print-page"><div class="print-content">${contentHtml}</div></div>${fitScript}</body></html>`;
       const patientName = selectedRecord?.patientName || form.patientName || '';
 
       const w = window.open('', '_blank', 'width=900,height=1200');
@@ -1490,31 +1574,6 @@ export default function SurgeryRequestPage() {
       w.document.open();
       w.document.write(html);
       w.document.close();
-
-      const doPrint = (): void => {
-        try {
-          w.focus();
-          w.print();
-          w.close();
-        } catch (_) { /* ignore */ }
-      };
-
-      const fontsReady = w.document.fonts && w.document.fonts.ready
-        ? w.document.fonts.ready
-        : Promise.resolve();
-      const imgEls = Array.from(w.document.images);
-      const imgPromises = imgEls.map((img) => {
-        if (img.complete && img.naturalWidth > 0) return Promise.resolve();
-        return new Promise<void>((resolve) => {
-          img.onload = () => resolve();
-          img.onerror = () => resolve();
-        });
-      });
-      Promise.all([fontsReady, ...imgPromises]).then(() => {
-        setTimeout(doPrint, 200);
-      }).catch(() => {
-        setTimeout(doPrint, 200);
-      });
     });
   };
 

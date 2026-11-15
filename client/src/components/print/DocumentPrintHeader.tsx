@@ -168,6 +168,8 @@ export function DocumentPrintHeader({
         attempts += 1;
         if (attempts < MAX_ATTEMPTS) {
           rafId = requestAnimationFrame(tryMeasure);
+        } else {
+          setIsReady(true);
         }
         return;
       }
@@ -405,12 +407,19 @@ export function buildDocumentHeaderHtml(
     header.setAttribute('data-final-scale', finalScale.toFixed(4));
   }
 
+  var runAttempts = 0;
+  var RUN_MAX_ATTEMPTS = 5;
   function run(){
     var header = getHeader();
     if(!header) return;
     var cnEl = header.querySelector('[data-role="cn-name"]');
     if(!cnEl || cnEl.getBoundingClientRect().width <= 0){
-      requestAnimationFrame(run);
+      runAttempts += 1;
+      if(runAttempts < RUN_MAX_ATTEMPTS){
+        requestAnimationFrame(run);
+      } else {
+        header.classList.add('is-ready');
+      }
       return;
     }
     measure(header);
