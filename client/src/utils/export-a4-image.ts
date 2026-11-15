@@ -278,18 +278,26 @@ const sliceLongImageByBlankRows = (
   return { pages, longWidth: width, longHeight: height };
 };
 
+const FOOTER_LEFT_TEXT = '奶龙国第一人民医院·临床心理测评中心';
+const FOOTER_FONT_SIZE = 20;
+const FOOTER_BOTTOM = 80;
+
 const composeA4Pages = (
   longImg: HTMLImageElement,
   slices: { startY: number; endY: number }[],
   longWidth: number,
+  options?: { footerLeft?: string },
 ): string[] => {
   const results: string[] = [];
+  const totalPages = slices.length;
   const contentMaxW = A4_WIDTH_PX_AT_2X - PADDING_PX_AT_2X * 2;
   const scale = longWidth > contentMaxW ? contentMaxW / longWidth : 1;
   const drawW = longWidth * scale;
   const offsetX = Math.round((A4_WIDTH_PX_AT_2X - drawW) / 2);
+  const footerLeft = options?.footerLeft ?? FOOTER_LEFT_TEXT;
 
-  for (const slice of slices) {
+  for (let i = 0; i < totalPages; i += 1) {
+    const slice = slices[i];
     const sliceH = slice.endY - slice.startY;
     const drawH = sliceH * scale;
 
@@ -312,6 +320,20 @@ const composeA4Pages = (
       PADDING_PX_AT_2X,
       drawW,
       drawH,
+    );
+
+    outCtx.font = `${FOOTER_FONT_SIZE}px -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif`;
+    outCtx.fillStyle = '#94a3b8';
+    outCtx.textBaseline = 'alphabetic';
+
+    outCtx.textAlign = 'left';
+    outCtx.fillText(footerLeft, PADDING_PX_AT_2X, A4_HEIGHT_PX_AT_2X - FOOTER_BOTTOM);
+
+    outCtx.textAlign = 'right';
+    outCtx.fillText(
+      `第 ${i + 1} 页 共 ${totalPages} 页`,
+      A4_WIDTH_PX_AT_2X - PADDING_PX_AT_2X,
+      A4_HEIGHT_PX_AT_2X - FOOTER_BOTTOM,
     );
 
     results.push(outCanvas.toDataURL('image/png'));
