@@ -1,6 +1,7 @@
 import React, { type ReactNode } from 'react';
 import { DocumentPrintHeader } from '@client/src/components/print/DocumentPrintHeader';
 import { resolveDiagnosisItemName, normalizeDiagnosisList } from '@client/src/utils/icd-diagnosis-map';
+import { getCustomDiagnosisByKey } from '@client/src/utils/custom-diagnosis-store';
 import { Image } from '@client/src/components/ui/image';
 import './a4-outpatient-record.css';
 
@@ -416,8 +417,11 @@ function renderPreliminaryImpression(content: OutpatientRecordA4Props['content']
         diseaseKey: item.diseaseKey || '',
         diseaseName: item.diseaseName,
         displayName: item.displayName,
+        customName: (item as { customName?: string }).customName,
+        name: (item as { name?: string }).name,
         isSuspected: item.suspected ?? false,
       })),
+      { customNameLookup: (key: string) => getCustomDiagnosisByKey(key)?.name },
     );
     if (normalized.length > 0) {
       return (
