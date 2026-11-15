@@ -53,7 +53,6 @@ export function DocumentPrintHeader({
 
   const [nameScaleX, setNameScaleX] = useState<number>(1);
   const [titleScaleX, setTitleScaleX] = useState<number>(1);
-  const [emblemFailed, setEmblemFailed] = useState(false);
 
   // 测量中文院名与英文院名宽度，将英文院名 scaleX 到与中文等宽
   useEffect(() => {
@@ -81,14 +80,12 @@ export function DocumentPrintHeader({
     <div className={containerCls} style={{ width: '100%' }}>
       <div className="doc-header-row-wrap">
         <div className="doc-header-row" data-role="header-row">
-          {!emblemFailed && (
-            <span className="doc-emblem-wrap" data-role="emblem-wrap">
+          <span className="doc-emblem-wrap" data-role="emblem-wrap">
               <Image
                 src={emblemSrc}
                 alt="医院院徽"
                 className="doc-hospital-emblem print-emblem-visible"
                 placeholder="empty"
-                onError={() => setEmblemFailed(true)}
                 style={{
                   width: EMBLEM_DEFAULT_PX,
                   height: EMBLEM_DEFAULT_PX,
@@ -102,7 +99,6 @@ export function DocumentPrintHeader({
                 }}
               />
             </span>
-          )}
           <div
             className="doc-hospital-names"
             data-role="hospital-names"
