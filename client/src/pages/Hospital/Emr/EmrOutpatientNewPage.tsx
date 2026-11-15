@@ -524,7 +524,8 @@ export default function EmrOutpatientNewPage() {
         if (!targetKey) continue;
         const cleanVal = stripQuoteContent(value);
         if (!cleanVal) continue;
-        const current = formData[targetKey] || '';
+        const currentVal = formData[targetKey] || '';
+        const current = Array.isArray(currentVal) ? currentVal.join('\n') : currentVal;
         // 按行去重：只追加当前内容中不存在的行
         if (current) {
           const existingLines = current

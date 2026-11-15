@@ -79,7 +79,7 @@
   justify-content: flex-start;
   align-items: center;
   font-family: "SimHei", "黑体", "STHeiti", sans-serif;
-  font-size: 22pt;
+  font-size: 24pt;
   font-weight: bold;
   color: #000;
   line-height: 1.2;
@@ -95,7 +95,7 @@
 
 .doc-print-header .doc-hospital-name-en {
   display: inline-block;
-  font-size: 10pt;
+  font-size: 11pt;
   color: #000;
   font-family: Georgia, serif;
   line-height: 1.2;

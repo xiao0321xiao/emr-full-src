@@ -1383,175 +1383,138 @@ export default function SurgeryRequestPage() {
       return;
     }
 
-    // 从屏幕 DOM 读取 JS 计算后的表头样式，写到 clone 的内联 style 上
-    // 保证打印预览与屏幕显示一致
-    const headerEl = printEl.querySelector('.doc-print-header') as HTMLElement | null;
-    const emblemEl = printEl.querySelector('.doc-print-header .doc-hospital-emblem') as HTMLElement | null;
-    const cnEl = printEl.querySelector('.doc-print-header .doc-hospital-name-cn') as HTMLElement | null;
-    const enEl = printEl.querySelector('.doc-print-header .doc-hospital-name-en') as HTMLElement | null;
-
-    const emblemStyle = emblemEl ? getComputedStyle(emblemEl) : null;
-    const cnStyle = cnEl ? getComputedStyle(cnEl) : null;
-    const enStyle = enEl ? getComputedStyle(enEl) : null;
-    const headerStyle = headerEl ? getComputedStyle(headerEl) : null;
-
-    const clone = printEl.cloneNode(true) as HTMLElement;
-    clone.style.width = '100%';
-    clone.style.minHeight = 'auto';
-    clone.style.padding = '0';
-    clone.style.margin = '0';
-
-    const imgs = clone.querySelectorAll('img');
-    imgs.forEach((img: HTMLImageElement) => {
-      if (img.src && !img.src.startsWith('data:')) {
-        img.setAttribute('src', img.src);
+    // 递归内联化：把 computed style 写进 inline style，保证新窗口没有 CSS 文件也一致
+    const inlineStyles = (src: HTMLElement, dst: HTMLElement): void => {
+      const cs = getComputedStyle(src);
+      let styleStr = '';
+      for (let i = 0; i < cs.length; i++) {
+        const prop = cs[i];
+        styleStr += `${prop}:${cs.getPropertyValue(prop)};`;
       }
-    });
+      dst.setAttribute('style', styleStr);
 
-    // 将屏幕上计算出的表头样式写入 clone 内联 style
-    const cloneHeader = clone.querySelector('.doc-print-header') as HTMLElement | null;
-    const cloneEmblem = clone.querySelector('.doc-hospital-emblem') as HTMLElement | null;
-    const cloneCn = clone.querySelector('.doc-hospital-name-cn') as HTMLElement | null;
-    const cloneEn = clone.querySelector('.doc-hospital-name-en') as HTMLElement | null;
-
-    if (cloneHeader && headerStyle) {
-      cloneHeader.style.setProperty('width', headerStyle.width, 'important');
-      cloneHeader.style.setProperty('margin', headerStyle.margin, 'important');
-    }
-    if (cloneEmblem && emblemStyle) {
-      cloneEmblem.style.setProperty('width', emblemStyle.width, 'important');
-      cloneEmblem.style.setProperty('height', emblemStyle.height, 'important');
-      cloneEmblem.style.setProperty('object-fit', emblemStyle.objectFit, 'important');
-      cloneEmblem.style.setProperty('flex-shrink', '0', 'important');
-      cloneEmblem.style.setProperty('border-radius', '0', 'important');
-      cloneEmblem.style.setProperty('display', 'block', 'important');
-    }
-    if (cloneCn && cnStyle) {
-      cloneCn.style.setProperty('font-size', cnStyle.fontSize, 'important');
-      cloneCn.style.setProperty('font-weight', '700', 'important');
-      cloneCn.style.setProperty('text-align', 'center', 'important');
-      cloneCn.style.setProperty('white-space', 'nowrap', 'important');
-      cloneCn.style.setProperty('display', 'block', 'important');
-    }
-    if (cloneEn && enStyle) {
-      cloneEn.style.setProperty('font-size', enStyle.fontSize, 'important');
-      cloneEn.style.setProperty('font-weight', '700', 'important');
-      cloneEn.style.setProperty('text-align', 'center', 'important');
-      cloneEn.style.setProperty('white-space', 'nowrap', 'important');
-      cloneEn.style.setProperty('display', 'block', 'important');
-      // 从屏幕 DOM 的 inline style 读 transform（JS 写入的）
-      if (enEl?.style.transform) {
-        cloneEn.style.setProperty('transform', enEl.style.transform, 'important');
-        cloneEn.style.setProperty('transform-origin', enEl.style.transformOrigin || 'center center', 'important');
+      const srcChildren = Array.from(src.children) as HTMLElement[];
+      const dstChildren = Array.from(dst.children) as HTMLElement[];
+      for (let i = 0; i < srcChildren.length && i < dstChildren.length; i++) {
+        inlineStyles(srcChildren[i], dstChildren[i]);
       }
-    }
-
-    const css = `
-      @page { size: A4; margin: 20mm; }
-      body {
-        font-family: "SimSun","宋体",serif;
-        font-size: 12px;
-        color: #000;
-        margin: 0;
-        background: #fff;
-        line-height: 1.4;
-      }
-      table { border-collapse: collapse; width: 100%; max-width: 642.844px; table-layout: auto; }
-      th, td { border: 1px solid #000; padding: 2px 4px; font-size: 9.5pt; font-family: "SimSun","宋体",serif; color: #000; vertical-align: middle; text-align: center; }
-      th { font-weight: 700; background: #fff; text-align: center; }
-      td.long-value, .long-value { text-align: left; white-space: normal; vertical-align: top; }
-      ${DOCUMENT_HEADER_CSS}
-      .surgery-request-print .doc-print-header { margin: 0 auto 16px; overflow: visible; }
-      .surgery-request-print .doc-print-header .doc-header-row { justify-content: center; gap: 8.4px; }
-      .surgery-request-print .doc-print-header.with-divider::after { width: 642.844px; left: 0; transform: none; }
-      .surgery-request-print .doc-print-header .doc-hospital-names { flex: 0 0 auto; width: auto; }
-      .surgery-request-print .doc-print-header .doc-hospital-name-cn > span { display: inline; flex: none; }
-      .surgery-request-print .doc-print-header .doc-hospital-name-en { display: inline-block; white-space: nowrap; }
-      img { max-height: 38px; width: auto; object-fit: contain; vertical-align: bottom; }
-      .doc-hospital-emblem { max-height: none !important; }
-      * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-      .no-break-inside { page-break-inside: avoid; break-inside: avoid; }
-      .print-toolbar {
-        position: sticky;
-        top: 0;
-        z-index: 9999;
-        background: #f1f5f9;
-        padding: 8px 16px;
-        border-bottom: 1px solid #cbd5e1;
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      }
-      .print-toolbar button {
-        padding: 6px 16px;
-        border: none;
-        border-radius: 4px;
-        cursor: pointer;
-        font-size: 14px;
-      }
-      .print-toolbar .btn-primary {
-        background: #2b6cb0;
-        color: #fff;
-      }
-      .print-toolbar .btn-secondary {
-        background: #fff;
-        color: #4a5568;
-        border: 1px solid #cbd5e1;
-      }
-      .print-toolbar .hint {
-        color: #718096;
-        font-size: 12px;
-      }
-      @media print {
-        .print-toolbar { display: none !important; }
-        body { margin: 0 !important; padding: 0 !important; background: #fff !important; }
-      }
-    `;
-
-    const toolbar = `
-      <div class="print-toolbar">
-        <button type="button" class="btn-primary" onclick="window.print()">打印</button>
-        <button type="button" class="btn-secondary" onclick="window.close()">关闭</button>
-        <span class="hint">若未自动弹出打印对话框，请点击上方『打印』按钮</span>
-      </div>
-    `;
-
-    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${css}</style></head><body>${toolbar}${clone.outerHTML}</body></html>`;
-    const patientName = selectedRecord?.patientName || form.patientName || '';
-
-    const w = window.open('', '_blank', 'width=900,height=1200');
-    if (!w) {
-      toast.error('浏览器拦截了打印弹窗，请允许弹窗后重试');
-      return;
-    }
-    w.document.open();
-    w.document.write(html);
-    w.document.close();
-
-    const doPrint = (): void => {
-      try {
-        w.focus();
-        w.print();
-        w.close();
-      } catch (_) { /* ignore */ }
     };
 
-    const fontsReady = w.document.fonts && w.document.fonts.ready
-      ? w.document.fonts.ready
-      : Promise.resolve();
-    const imgEls = Array.from(w.document.images);
-    const imgPromises = imgEls.map((img) => {
-      if (img.complete && img.naturalWidth > 0) return Promise.resolve();
-      return new Promise<void>((resolve) => {
-        img.onload = () => resolve();
-        img.onerror = () => resolve();
+    // 图片转 base64 dataURL，避免新窗口跨域/加载问题
+    const inlineImages = async (root: HTMLElement): Promise<void[]> => {
+      const imgs = Array.from(root.querySelectorAll('img'));
+      return Promise.all(
+        imgs.map((img: HTMLImageElement) => new Promise<void>((resolve) => {
+          try {
+            const canvas = document.createElement('canvas');
+            canvas.width = img.naturalWidth || img.width || 100;
+            canvas.height = img.naturalHeight || img.height || 100;
+            const ctx = canvas.getContext('2d');
+            if (ctx) {
+              ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+              img.src = canvas.toDataURL('image/png');
+              if (img.srcset) img.srcset = '';
+            }
+          } catch (_) { /* 失败保留原src */ }
+          resolve();
+        })),
+      );
+    };
+
+    const clone = printEl.cloneNode(true) as HTMLElement;
+    inlineStyles(printEl, clone);
+
+    inlineImages(clone).then(() => {
+      const css = `
+        @page { size: A4; margin: 20mm; }
+        body {
+          margin: 0;
+          padding: 0;
+          background: #fff;
+        }
+        * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        .print-toolbar {
+          position: sticky;
+          top: 0;
+          z-index: 9999;
+          background: #f1f5f9;
+          padding: 8px 16px;
+          border-bottom: 1px solid #cbd5e1;
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        }
+        .print-toolbar button {
+          padding: 6px 16px;
+          border: none;
+          border-radius: 4px;
+          cursor: pointer;
+          font-size: 14px;
+        }
+        .print-toolbar .btn-primary {
+          background: #2b6cb0;
+          color: #fff;
+        }
+        .print-toolbar .btn-secondary {
+          background: #fff;
+          color: #4a5568;
+          border: 1px solid #cbd5e1;
+        }
+        .print-toolbar .hint {
+          color: #718096;
+          font-size: 12px;
+        }
+        @media print {
+          .print-toolbar { display: none !important; }
+          body { margin: 0 !important; padding: 0 !important; background: #fff !important; }
+        }
+      `;
+
+      const toolbar = `
+        <div class="print-toolbar">
+          <button type="button" class="btn-primary" onclick="window.print()">打印</button>
+          <button type="button" class="btn-secondary" onclick="window.close()">关闭</button>
+          <span class="hint">若未自动弹出打印对话框，请点击上方『打印』按钮</span>
+        </div>
+      `;
+
+      const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${css}</style></head><body>${toolbar}${clone.outerHTML}</body></html>`;
+      const patientName = selectedRecord?.patientName || form.patientName || '';
+
+      const w = window.open('', '_blank', 'width=900,height=1200');
+      if (!w) {
+        toast.error('浏览器拦截了打印弹窗，请允许弹窗后重试');
+        return;
+      }
+      w.document.open();
+      w.document.write(html);
+      w.document.close();
+
+      const doPrint = (): void => {
+        try {
+          w.focus();
+          w.print();
+          w.close();
+        } catch (_) { /* ignore */ }
+      };
+
+      const fontsReady = w.document.fonts && w.document.fonts.ready
+        ? w.document.fonts.ready
+        : Promise.resolve();
+      const imgEls = Array.from(w.document.images);
+      const imgPromises = imgEls.map((img) => {
+        if (img.complete && img.naturalWidth > 0) return Promise.resolve();
+        return new Promise<void>((resolve) => {
+          img.onload = () => resolve();
+          img.onerror = () => resolve();
+        });
       });
-    });
-    Promise.all([fontsReady, ...imgPromises]).then(() => {
-      setTimeout(doPrint, 200);
-    }).catch(() => {
-      setTimeout(doPrint, 200);
+      Promise.all([fontsReady, ...imgPromises]).then(() => {
+        setTimeout(doPrint, 200);
+      }).catch(() => {
+        setTimeout(doPrint, 200);
+      });
     });
   };
 
