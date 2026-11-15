@@ -35,7 +35,7 @@
   width: 64px;
   height: 64px;
   border-radius: 50%;
-  object-fit: cover;
+  object-fit: contain;
   flex-shrink: 0;
   display: block;
   background: transparent;
@@ -70,13 +70,15 @@
 
 .doc-print-header .doc-hospital-name-en {
   display: flex;
-  justify-content: space-between;
+  justify-content: center;
   align-items: center;
+  gap: 0.35em;
   font-size: 10pt;
   color: #000;
   font-family: Georgia, serif;
   line-height: 1.2;
   width: 100%;
+  white-space: nowrap;
 }
 
 .doc-print-header .doc-hospital-name-en > span {
@@ -115,16 +117,4 @@
   white-space: nowrap;
 }
 
-@media print {
-  .doc-print-header .doc-hospital-emblem {
-    width: 68px !important;
-    height: 68px !important;
-    object-fit: contain !important;
-  }
-}
 
-.export-mode .doc-print-header .doc-hospital-emblem {
-  width: 68px !important;
-  height: 68px !important;
-  object-fit: contain !important;
-}

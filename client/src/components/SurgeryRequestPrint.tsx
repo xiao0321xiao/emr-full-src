@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo } from 'react';
 import { getSignatureByName, hasRealSignature } from '@client/src/utils/signature-utils';
 import { formatSurgeriesList } from '@client/src/utils/surgery-code';
 import { formatAge } from '@shared/utils/age';
@@ -127,83 +127,6 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
     return true;
   };
 
-  const headerWrapRef = useRef<HTMLDivElement>(null);
-  const [enNameScale, setEnNameScale] = useState<number>(1);
-  const [headerReady, setHeaderReady] = useState<boolean>(false);
-  const DIVIDER_W = 642.844;
-  const NAME_BLOCK_RATIO = 0.8;
-  const EMBLEM_GAP = 8.4;
-
-  useEffect(() => {
-    if (!headerWrapRef.current) return;
-    const headerEl = headerWrapRef.current.querySelector(
-      '.surgery-request-header',
-    ) as HTMLElement | null;
-    const rowEl = headerWrapRef.current.querySelector(
-      '.surgery-request-header .doc-header-row',
-    ) as HTMLElement | null;
-    const namesEl = headerWrapRef.current.querySelector(
-      '.surgery-request-header .doc-hospital-names',
-    ) as HTMLElement | null;
-    const emblemEl = headerWrapRef.current.querySelector(
-      '.surgery-request-header .doc-hospital-emblem',
-    ) as HTMLElement | null;
-    const cnEl = headerWrapRef.current.querySelector(
-      '.surgery-request-header .doc-hospital-name-cn',
-    ) as HTMLElement | null;
-    const enEl = headerWrapRef.current.querySelector(
-      '.surgery-request-header .doc-hospital-name-en',
-    ) as HTMLElement | null;
-    if (!headerEl || !rowEl || !namesEl || !emblemEl || !cnEl || !enEl) return;
-
-    let iteration = 0;
-    let cnFontPt = 24;
-
-    const fit = (): void => {
-      iteration += 1;
-      if (iteration > 5) {
-        setHeaderReady(true);
-        return;
-      }
-
-      cnEl.style.fontSize = `${cnFontPt}pt`;
-
-      const namesRect = namesEl.getBoundingClientRect();
-      const cnRect = cnEl.getBoundingClientRect();
-      const enRect = enEl.getBoundingClientRect();
-      const textBlockH = namesRect.height;
-      const cnW = cnRect.width;
-      const enW = enRect.width;
-
-      if (textBlockH <= 0 || cnW <= 0 || enW <= 0) {
-        requestAnimationFrame(fit);
-        return;
-      }
-
-      emblemEl.style.width = `${textBlockH}px`;
-      emblemEl.style.height = `${textBlockH}px`;
-
-      const enScale = cnW / enW;
-      enEl.style.transform = `scaleX(${enScale})`;
-      enEl.style.transformOrigin = 'center center';
-
-      const targetBlockW = DIVIDER_W * NAME_BLOCK_RATIO;
-      const currentBlockW = textBlockH + EMBLEM_GAP + cnW;
-
-      if (Math.abs(currentBlockW - targetBlockW) / targetBlockW < 0.01) {
-        setEnNameScale(enScale);
-        setHeaderReady(true);
-        return;
-      }
-
-      const scaleRatio = (targetBlockW - EMBLEM_GAP) / (textBlockH + cnW);
-      cnFontPt = cnFontPt * scaleRatio;
-      requestAnimationFrame(fit);
-    };
-
-    requestAnimationFrame(fit);
-  }, []);
-
   const outerStyle: React.CSSProperties = {
     width: '100%',
     boxSizing: 'border-box',
@@ -213,9 +136,6 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
     lineHeight: LINE_HEIGHT,
     WebkitPrintColorAdjust: 'exact',
     printColorAdjust: 'exact',
-    ['--en-name-scale' as string]: enNameScale,
-    opacity: headerReady ? 1 : 0,
-    transition: 'opacity 0.1s ease-out',
   };
 
   const labelStyle: React.CSSProperties = {
@@ -371,59 +291,11 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
   return (
     <div className={className} style={{ fontFamily: FONT }}>
       <div id="surgery-request-paper" style={outerStyle}>
-        <div ref={headerWrapRef}>
-          <DocumentPrintHeader
-            title="手术申请单"
-            titleEn="SURGERY REQUEST FORM"
-            className="surgery-request-header"
-          />
-        </div>
-        <style>{`
-          .surgery-request-header { margin: 0 auto 16px !important; width: 642.844px !important; overflow: visible !important; }
-          .surgery-request-header .doc-header-row {
-            justify-content: center !important;
-            gap: 8.4px !important;
-          }
-          .surgery-request-header .doc-hospital-emblem {
-            object-fit: contain !important;
-            flex-shrink: 0 !important;
-            overflow: visible !important;
-            border-radius: 0 !important;
-          }
-          .surgery-request-header .doc-hospital-names {
-            flex: 0 0 auto !important;
-            width: auto !important;
-          }
-          .surgery-request-header .doc-hospital-name-cn {
-            display: block !important;
-            font-weight: 700 !important;
-            letter-spacing: 0.5px !important;
-            text-align: center !important;
-            white-space: nowrap !important;
-            width: auto !important;
-          }
-          .surgery-request-header .doc-hospital-name-cn > span {
-            display: inline !important;
-            flex: none !important;
-          }
-          .surgery-request-header .doc-hospital-name-en {
-            font-weight: 700 !important;
-            white-space: nowrap !important;
-            display: block !important;
-            text-align: center !important;
-            width: auto !important;
-            transform-origin: center center !important;
-          }
-          .surgery-request-header .doc-hospital-name-en > span {
-            display: inline !important;
-            flex: none !important;
-          }
-          .surgery-request-header.with-divider::after {
-            width: 642.844px !important;
-            left: 0 !important;
-            transform: none !important;
-          }
-        `}</style>
+        <DocumentPrintHeader
+          title="手术申请单"
+          titleEn="SURGERY REQUEST FORM"
+          emblemMode="measure"
+        />
         <div
           style={{
             width: '100%',
