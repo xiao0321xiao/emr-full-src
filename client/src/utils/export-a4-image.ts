@@ -13,7 +13,8 @@ const PADDING_PX_AT_2X = 151;
 const CONTENT_HEIGHT_AT_2X = A4_HEIGHT_PX_AT_2X - PADDING_PX_AT_2X * 2;
 
 const BLANK_ROW_BRIGHTNESS = 245;
-const MAX_BACKTRACK_PX = 300;
+const MAX_BACKTRACK_PX = 350;
+const SAFE_CUT_BACKTRACK_PX = 350;
 
 const TRANSPARENT_GIF =
   'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
@@ -211,11 +212,67 @@ interface SliceResult {
   longHeight: number;
 }
 
+const collectSafeCutLines = (
+  node: HTMLElement,
+  pixelRatio: number,
+): number[] => {
+  const lines: Set<number> = new Set();
+  const nodeRect = node.getBoundingClientRect();
+  const nodeTop = nodeRect.top + node.scrollTop;
+
+  const addY = (y: number): void => {
+    const relativeY = y - nodeTop;
+    if (relativeY > 0 && relativeY < node.scrollHeight) {
+      lines.add(Math.round(relativeY * pixelRatio));
+    }
+  };
+
+  const tables = node.querySelectorAll('table');
+  tables.forEach((table: HTMLTableElement) => {
+    const trs = table.querySelectorAll('tr');
+    trs.forEach((tr: HTMLTableRowElement) => {
+      const rect = tr.getBoundingClientRect();
+      addY(rect.top);
+      addY(rect.bottom);
+    });
+  });
+
+  const directChildren = node.children;
+  for (let i = 0; i < directChildren.length; i += 1) {
+    const child = directChildren[i];
+    if (child instanceof HTMLElement && child.tagName !== 'TABLE') {
+      const rect = child.getBoundingClientRect();
+      addY(rect.top);
+      addY(rect.bottom);
+    }
+  }
+
+  const result = Array.from(lines).sort((a, b) => a - b);
+  return result;
+};
+
+const findBestSafeCut = (
+  safeCutLines: number[],
+  idealCut: number,
+  backtrackPx: number,
+): number | null => {
+  const lowerBound = idealCut - backtrackPx;
+  let best: number | null = null;
+  for (const line of safeCutLines) {
+    if (line > idealCut) break;
+    if (line >= lowerBound) {
+      best = line;
+    }
+  }
+  return best;
+};
+
 const sliceLongImageByBlankRows = (
   img: HTMLImageElement,
   pageContentHeight: number,
   maxBacktrackPx: number,
   blankThreshold: number,
+  safeCutLines: number[] = [],
 ): SliceResult => {
   const canvas = document.createElement('canvas');
   canvas.width = img.naturalWidth;
@@ -254,11 +311,21 @@ const sliceLongImageByBlankRows = (
     const backtrackLimit = Math.max(currentStart + 10, idealEnd - maxBacktrackPx);
     let foundBlank = false;
 
-    for (let y = idealEnd; y >= backtrackLimit; y -= 1) {
-      if (isRowAllWhite(data, width, y, blankThreshold)) {
-        cutY = y + 1;
+    if (safeCutLines.length > 0) {
+      const safeCut = findBestSafeCut(safeCutLines, idealEnd, SAFE_CUT_BACKTRACK_PX);
+      if (safeCut !== null && safeCut > currentStart + 10) {
+        cutY = safeCut;
         foundBlank = true;
-        break;
+      }
+    }
+
+    if (!foundBlank) {
+      for (let y = idealEnd; y >= backtrackLimit; y -= 1) {
+        if (isRowAllWhite(data, width, y, blankThreshold)) {
+          cutY = y + 1;
+          foundBlank = true;
+          break;
+        }
       }
     }
 
@@ -518,6 +585,8 @@ export async function exportA4PagedImages(
 
     await waitForLayoutStable();
 
+    const safeCutLines = collectSafeCutLines(node, PIXEL_RATIO);
+
     const pngOptions = {
       backgroundColor: '#ffffff',
       cacheBust: false,
@@ -539,6 +608,7 @@ export async function exportA4PagedImages(
       CONTENT_HEIGHT_AT_2X,
       MAX_BACKTRACK_PX,
       BLANK_ROW_BRIGHTNESS,
+      safeCutLines,
     );
 
     if (sliceResult.pages.length === 0) {
@@ -693,6 +763,7 @@ export async function exportHtmlAsA4Images(
     };
 
     setProgress('正在生成长图...');
+    const safeCutLines = collectSafeCutLines(container, PIXEL_RATIO);
     const longImageDataUrl = await renderNodeToPng(container, pngOptions);
 
     setProgress('正在切分页面...');
@@ -703,6 +774,7 @@ export async function exportHtmlAsA4Images(
       CONTENT_HEIGHT_AT_2X,
       MAX_BACKTRACK_PX,
       BLANK_ROW_BRIGHTNESS,
+      safeCutLines,
     );
 
     if (sliceResult.pages.length === 0) {
