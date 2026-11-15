@@ -43,6 +43,8 @@ import {
   DialogDescription,
 } from '@client/src/components/ui/dialog';
 import { Label } from '@client/src/components/ui/label';
+import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
+import type { Patient } from '@client/src/data/patients';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
 
 // 检查部位列表
@@ -520,9 +522,20 @@ export default function StudyListPage() {
           <div className="grid grid-cols-2 gap-4 py-2">
             <div className="space-y-2">
               <Label>患者姓名</Label>
-              <Input
-                value={editForm.patientName || ''}
-                onChange={(e) => setEditForm({ ...editForm, patientName: e.target.value })}
+              <PatientSelect
+                value={editForm.patientId || ''}
+                onChange={(p: Patient) => {
+                  setEditForm({
+                    ...editForm,
+                    patientId: p.id,
+                    patientName: p.name,
+                    gender: p.gender || editForm.gender,
+                    age: p.age || Number(editForm.age) || 0,
+                  });
+                }}
+                allowCreate
+                placeholder="搜索或输入患者姓名"
+                patientType="all"
               />
             </div>
             <div className="space-y-2">

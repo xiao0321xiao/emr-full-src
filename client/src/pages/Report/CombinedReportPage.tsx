@@ -172,7 +172,23 @@ const CombinedReportPage: React.FC = () => {
     if (document.fonts && document.fonts.ready) {
       await document.fonts.ready;
     }
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    const imgs: NodeListOf<HTMLImageElement> | undefined = reportRef.current?.querySelectorAll('img');
+    if (imgs && imgs.length > 0) {
+      await Promise.all(
+        Array.from(imgs).map(
+          (img: HTMLImageElement) =>
+            new Promise<void>((resolve) => {
+              if (img.complete && img.naturalWidth > 0) {
+                resolve();
+              } else {
+                img.onload = () => resolve();
+                img.onerror = () => resolve();
+              }
+            }),
+        ),
+      );
+    }
+    await new Promise((resolve) => setTimeout(resolve, 300));
     window.print();
   };
 
@@ -348,64 +364,6 @@ const CombinedReportPage: React.FC = () => {
           </div>
 
           {/* 【个人信息】区块 */}
-          <div
-            style={{
-              border: '1px solid #cbd5e0',
-              marginBottom: '20px',
-              fontSize: '13px',
-            }}
-          >
-            <div
-              style={{
-                background: '#edf2f7',
-                padding: '6px 12px',
-                fontWeight: 600,
-                color: '#2d3748',
-                borderBottom: '1px solid #cbd5e0',
-              }}
-            >
-              个人信息
-            </div>
-            <div style={{ padding: '8px 12px', display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '6px 16px' }}>
-              <div style={{ display: 'flex' }}>
-                <span style={{ color: '#718096', flexShrink: 0 }}>姓　　名：</span>
-                <span style={{ color: '#1a202c' }}>{patientName}</span>
-              </div>
-              <div style={{ display: 'flex' }}>
-                <span style={{ color: '#718096', flexShrink: 0 }}>性　　别：</span>
-                <span style={{ color: '#1a202c' }}>{gender}</span>
-              </div>
-              <div style={{ display: 'flex' }}>
-                <span style={{ color: '#718096', flexShrink: 0 }}>年　　龄：</span>
-                <span style={{ color: '#1a202c' }}>{age}</span>
-              </div>
-              <div style={{ display: 'flex' }}>
-                <span style={{ color: '#718096', flexShrink: 0 }}>门 诊 号：</span>
-                <span style={{ color: '#1a202c' }}>{outpatientNoDisplay}</span>
-              </div>
-              <div style={{ display: 'flex' }}>
-                <span style={{ color: '#718096', flexShrink: 0 }}>测查项目：</span>
-                <span style={{ color: '#1a202c' }}>{testItemCount} 项</span>
-              </div>
-              <div style={{ display: 'flex' }}>
-                <span style={{ color: '#718096', flexShrink: 0 }}>申请医师：</span>
-                <span style={{ color: '#1a202c' }}>{doctorName}</span>
-              </div>
-              <div style={{ display: 'flex' }}>
-                <span style={{ color: '#718096', flexShrink: 0 }}>测试地点：</span>
-                <span style={{ color: '#1a202c' }}>{testSite}</span>
-              </div>
-              <div style={{ display: 'flex' }}>
-                <span style={{ color: '#718096', flexShrink: 0 }}>测评日期：</span>
-                <span style={{ color: '#1a202c' }}>{testDate}</span>
-              </div>
-              <div style={{ display: 'flex' }}>
-                <span style={{ color: '#718096', flexShrink: 0 }}>报告编号：</span>
-                <span style={{ color: '#1a202c' }}>{reportNo}</span>
-              </div>
-            </div>
-          </div>
-
           {/* 【测评结果】区块 */}
           <div style={{ marginBottom: '24px' }}>
             <div
@@ -599,7 +557,7 @@ const CombinedReportPage: React.FC = () => {
                   padding: '8px 12px 10px',
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'flex-end', gap: '8px' }}>
+                <div style={{ display: 'flex', alignItems: 'flex-end', gap: '8px', width: '100%' }}>
                   <span style={{ color: '#4a5568', flexShrink: 0, whiteSpace: 'nowrap' }}>报告日期：</span>
                   <span
                     style={{
@@ -609,6 +567,7 @@ const CombinedReportPage: React.FC = () => {
                       textAlign: 'left',
                       whiteSpace: 'nowrap',
                       color: '#2d3748',
+                      minWidth: 0,
                     }}
                   >
                     {reportDateStr}
@@ -688,6 +647,22 @@ const CombinedReportPage: React.FC = () => {
           .a4-report-page table th,
           .a4-report-page table td {
             border: 1px solid #cbd5e0 !important;
+          }
+          .a4-report-page > *:empty,
+          .a4-report-page > div:empty {
+            display: none !important;
+          }
+          body * {
+            visibility: hidden;
+          }
+          .report-page-wrap, .report-page-wrap * {
+            visibility: visible;
+          }
+          .report-page-wrap {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 100%;
           }
         }
       `}</style>

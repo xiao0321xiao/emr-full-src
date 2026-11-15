@@ -15,6 +15,7 @@ import {
 import SignatureSelect from '@client/src/components/SignatureSelect';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import PatientSelect from '@client/src/components/PatientSelect';
+import { PatientSelect as PatientSelectV2 } from '@client/src/components/selectors/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
 import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
@@ -558,13 +559,20 @@ export default function ConsentNarcoticsPage() {
               <div className="flex justify-between gap-6">
                 <div className="flex items-baseline flex-1">
                   <span className="whitespace-nowrap">患者姓名：</span>
-                  <Input
-                    value={form.patientName}
-                    onChange={(e) =>
-                      updateField('patientName', e.target.value)
-                    }
-                    className="flex-1 h-7 text-sm border-0 border-b border-slate-400 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500 font-simsun"
-                    style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                  <PatientSelectV2
+                    value={form.selectedPatientId || ''}
+                    onChange={(p: Patient) => {
+                      setForm((prev) => ({
+                        ...prev,
+                        selectedPatientId: p.id,
+                        patientName: p.name,
+                        idCardNo: p.idCard || prev.idCardNo,
+                        patientNo: p.patientNo || prev.patientNo,
+                      }));
+                    }}
+                    allowCreate
+                    placeholder="搜索或输入患者姓名"
+                    patientType="all"
                   />
                 </div>
                 <div className="flex items-baseline flex-1">

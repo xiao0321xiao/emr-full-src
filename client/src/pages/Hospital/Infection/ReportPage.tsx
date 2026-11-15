@@ -16,6 +16,8 @@ import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { Badge } from '@client/src/components/ui/badge';
 import { Label } from '@client/src/components/ui/label';
+import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
+import type { Patient } from '@client/src/data/patients';
 import { Textarea } from '@client/src/components/ui/textarea';
 import {
   Table,
@@ -87,6 +89,7 @@ export default function ReportPage() {
 
   // 表单
   const [formData, setFormData] = useState({
+    patientId: '',
     patientName: '',
     gender: '男',
     age: '',
@@ -150,6 +153,7 @@ export default function ReportPage() {
 
   const resetForm = () => {
     setFormData({
+      patientId: '',
       patientName: '',
       gender: '男',
       age: '',
@@ -385,10 +389,20 @@ export default function ReportPage() {
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label className="text-xs">患者姓名 <span className="text-red-500">*</span></Label>
-                <Input
-                  className="h-9 text-sm"
-                  value={formData.patientName}
-                  onChange={(e) => setFormData({ ...formData, patientName: e.target.value })}
+                <PatientSelect
+                  value={formData.patientId || ''}
+                  onChange={(p: Patient) => {
+                    setFormData({
+                      ...formData,
+                      patientId: p.id,
+                      patientName: p.name,
+                      gender: p.gender || formData.gender,
+                      age: p.age ? String(p.age) : formData.age,
+                    });
+                  }}
+                  allowCreate
+                  placeholder="搜索或输入患者姓名"
+                  patientType="inpatient"
                 />
               </div>
               <div className="space-y-1">

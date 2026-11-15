@@ -14,6 +14,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { Label } from '@client/src/components/ui/label';
+import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
+import type { Patient } from '@client/src/data/patients';
 import { Badge } from '@client/src/components/ui/badge';
 import {
   Select,
@@ -83,6 +85,7 @@ export default function OutpatientPrescriptionPage() {
 
   // 处方表单
   const [formPatient, setFormPatient] = useState('');
+  const [formPatientId, setFormPatientId] = useState('');
   const [formDept, setFormDept] = useState('');
   const [formDoctor, setFormDoctor] = useState('');
   const [selectedDrugs, setSelectedDrugs] = useState<{ name: string; dosage: string; quantity: number }[]>([]);
@@ -122,6 +125,7 @@ export default function OutpatientPrescriptionPage() {
 
   const resetForm = () => {
     setFormPatient('');
+    setFormPatientId('');
     setFormDept('');
     setFormDoctor('');
     setSelectedDrugs([]);
@@ -351,11 +355,15 @@ export default function OutpatientPrescriptionPage() {
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="rx-patient">患者姓名 *</Label>
-                <Input
-                  id="rx-patient"
-                  value={formPatient}
-                  onChange={(e) => setFormPatient(e.target.value)}
-                  placeholder="请输入患者姓名"
+                <PatientSelect
+                  value={formPatientId || ''}
+                  onChange={(p: Patient) => {
+                    setFormPatientId(p.id);
+                    setFormPatient(p.name);
+                  }}
+                  allowCreate
+                  placeholder="搜索或输入患者姓名"
+                  patientType="outpatient"
                 />
               </div>
               <div className="space-y-2">

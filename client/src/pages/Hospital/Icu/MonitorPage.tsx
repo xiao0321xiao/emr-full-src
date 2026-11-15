@@ -25,6 +25,8 @@ import {
 } from '@client/src/components/ui/dialog';
 import { Label } from '@client/src/components/ui/label';
 import { Input } from '@client/src/components/ui/input';
+import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
+import type { Patient } from '@client/src/data/patients';
 import {
   Select,
   SelectTrigger,
@@ -134,6 +136,7 @@ export default function MonitorPage() {
 
   // 新增患者表单
   const [patientForm, setPatientForm] = useState({
+    patientId: '',
     no: '',
     name: '',
     age: '',
@@ -180,7 +183,7 @@ export default function MonitorPage() {
     };
     setPatients((prev) => [...prev, newPatient]);
     setSelectedPatient(newPatient.id);
-    setPatientForm({ no: '', name: '', age: '', gender: '男', level: 'stable', diagnosis: '' });
+    setPatientForm({ patientId: '', no: '', name: '', age: '', gender: '男', level: 'stable', diagnosis: '' });
     setShowAddPatientDialog(false);
     toast.success('患者已添加');
   };
@@ -566,11 +569,20 @@ export default function MonitorPage() {
               </div>
               <div className="space-y-1">
                 <Label className="text-xs">姓名</Label>
-                <Input
-                  className="h-9 text-sm"
-                  placeholder="患者姓名"
-                  value={patientForm.name}
-                  onChange={(e) => setPatientForm({ ...patientForm, name: e.target.value })}
+                <PatientSelect
+                  value={patientForm.patientId || ''}
+                  onChange={(p: Patient) => {
+                    setPatientForm({
+                      ...patientForm,
+                      patientId: p.id,
+                      name: p.name,
+                      age: p.age ? String(p.age) : patientForm.age,
+                      gender: p.gender || patientForm.gender,
+                    });
+                  }}
+                  allowCreate
+                  placeholder="搜索或输入患者姓名"
+                  patientType="inpatient"
                 />
               </div>
             </div>

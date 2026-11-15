@@ -45,6 +45,8 @@ import {
 } from '@client/src/components/ui/dialog';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { Label } from '@client/src/components/ui/label';
+import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
+import type { Patient } from '@client/src/data/patients';
 import { Switch } from '@client/src/components/ui/switch';
 import { Card, CardContent } from '@client/src/components/ui/card';
 import { Badge } from '@client/src/components/ui/badge';
@@ -354,6 +356,7 @@ export default function ClinicRecordsPage() {
   const [patientEmailInput, setPatientEmailInput] = useState('');
   const [saving, setSaving] = useState(false);
   const [editForm, setEditForm] = useState<UpdateClinicRecordRequest>({});
+  const [editPatientId, setEditPatientId] = useState('');
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [deletingRecord, setDeletingRecord] = useState<ClinicRecord | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -2628,7 +2631,29 @@ export default function ClinicRecordsPage() {
                   <div className="grid grid-cols-2 md:grid-cols-3 gap-x-4 gap-y-3">
                     {editing ? (
                       <>
-                        {renderEditField('患者姓名', 'patientName', editForm.patientName || '')}
+                        {editing ? (
+                          <div className="space-y-1.5">
+                            <Label className="text-xs text-slate-500">患者姓名</Label>
+                            <PatientSelect
+                              value={editPatientId || ''}
+                              onChange={(p: Patient) => {
+                                setEditPatientId(p.id);
+                                setEditForm((prev) => ({
+                                  ...prev,
+                                  patientName: p.name,
+                                  gender: p.gender || prev.gender,
+                                  age: p.age ? String(p.age) : prev.age,
+                                  department: p.department || prev.department,
+                                }));
+                              }}
+                              allowCreate
+                              placeholder="搜索或输入患者姓名"
+                              patientType="outpatient"
+                            />
+                          </div>
+                        ) : (
+                          renderField('患者姓名', detailRecord.patientName)
+                        )}
                         {renderEditField('性别', 'gender', editForm.gender || '')}
                         {renderEditField('年龄', 'age', editForm.age || '')}
                         {renderEditField('联系电话', 'phone', editForm.phone || '')}

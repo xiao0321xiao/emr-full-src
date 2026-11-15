@@ -120,6 +120,7 @@ export default function IcuOrdersPage() {
 
   // 新增患者表单
   const [patientForm, setPatientForm] = useState({
+    patientId: '',
     name: '',
     bed: '',
   });
@@ -147,7 +148,7 @@ export default function IcuOrdersPage() {
       bed: patientForm.bed,
     };
     setPatients((prev) => [...prev, newPatient]);
-    setPatientForm({ name: '', bed: '' });
+    setPatientForm({ patientId: '', name: '', bed: '' });
     setShowAddPatientDialog(false);
     toast.success('患者已添加');
   };
@@ -660,11 +661,19 @@ export default function IcuOrdersPage() {
           <div className="space-y-3">
             <div className="space-y-1">
               <Label className="text-xs">患者姓名</Label>
-              <Input
-                className="h-9 text-sm"
-                placeholder="患者姓名"
-                value={patientForm.name}
-                onChange={(e) => setPatientForm({ ...patientForm, name: e.target.value })}
+              <PatientSelect
+                value={patientForm.patientId || ''}
+                onChange={(p: Patient) => {
+                  setPatientForm({
+                    ...patientForm,
+                    patientId: p.id,
+                    name: p.name,
+                    bed: p.bedNo || patientForm.bed,
+                  });
+                }}
+                allowCreate
+                placeholder="搜索或输入患者姓名"
+                patientType="inpatient"
               />
             </div>
             <div className="space-y-1">

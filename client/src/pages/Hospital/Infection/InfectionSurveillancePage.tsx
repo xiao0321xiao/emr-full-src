@@ -16,6 +16,8 @@ import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
 import { Input } from '@client/src/components/ui/input';
 import { Label } from '@client/src/components/ui/label';
+import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
+import type { Patient } from '@client/src/data/patients';
 import {
   Select,
   SelectTrigger,
@@ -92,6 +94,7 @@ export default function InfectionSurveillancePage() {
 
   // 表单
   const [formPatient, setFormPatient] = useState('');
+  const [formPatientId, setFormPatientId] = useState('');
   const [formSeverity, setFormSeverity] = useState<'mild' | 'moderate' | 'severe'>('moderate');
   const [formStatus, setFormStatus] = useState<'active' | 'recovered' | 'monitoring'>('active');
   const [formPathogen, setFormPathogen] = useState('');
@@ -129,6 +132,7 @@ export default function InfectionSurveillancePage() {
 
   const resetForm = () => {
     setFormPatient('');
+    setFormPatientId('');
     setFormSeverity('moderate');
     setFormStatus('active');
     setFormPathogen('');
@@ -374,11 +378,15 @@ export default function InfectionSurveillancePage() {
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label className="text-xs">患者姓名 <span className="text-red-500">*</span></Label>
-                <Input
-                  className="h-9 text-sm"
-                  value={formPatient}
-                  onChange={(e) => setFormPatient(e.target.value)}
-                  placeholder="请输入患者姓名"
+                <PatientSelect
+                  value={formPatientId || ''}
+                  onChange={(p: Patient) => {
+                    setFormPatientId(p.id);
+                    setFormPatient(p.name);
+                  }}
+                  allowCreate
+                  placeholder="搜索或输入患者姓名"
+                  patientType="inpatient"
                 />
               </div>
               <div className="space-y-1">
