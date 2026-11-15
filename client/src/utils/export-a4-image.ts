@@ -1212,11 +1212,15 @@ interface PagedNodesResult {
  * 通用块级分页：把 root 的直接子元素按 A4 内容高度分组，
  * 每组形成一个独立的 A4 页面 DOM 节点。
  */
-function buildPagedNodesBySections(root: HTMLElement): PagedNodesResult {
+function buildPagedNodesBySections(
+  root: HTMLElement,
+  opts?: { footerHeight?: number },
+): PagedNodesResult {
   const PAGE_W = PAGE_WIDTH_PX;
   const PAGE_H = PAGE_HEIGHT_PX;
   const PAD = PADDING_PX;
-  const CONTENT_H = PAGE_H - PAD * 2; // ≈ 972px
+  const footerH = opts?.footerHeight ?? 0;
+  const CONTENT_H = PAGE_H - PAD * 2 - footerH;
 
   const createdPages: HTMLElement[] = [];
 
@@ -1411,6 +1415,7 @@ function buildPagedNodesBySections(root: HTMLElement): PagedNodesResult {
           if (lastTableIdx !== item.sourceIdx) {
             // 新 table 开始
             const tbl = item.tableTemplate.cloneNode(false) as HTMLTableElement;
+            tbl.setAttribute('data-source-idx', String(item.sourceIdx));
             // 复制 thead
             if (item.tableThead) {
               tbl.appendChild(item.tableThead.cloneNode(true));
@@ -1425,6 +1430,38 @@ function buildPagedNodesBySections(root: HTMLElement): PagedNodesResult {
           if (currentTbody) {
             currentTbody.appendChild(item.tableRowEl.cloneNode(true));
           }
+        }
+      }
+
+      // 表格封口：拆页断口处补上/下横线，保证左右竖线也在断口处闭合
+      const pageTables = Array.from(page.querySelectorAll('table[data-source-idx]')) as HTMLTableElement[];
+      for (const tbl of pageTables) {
+        const tIdx = Number(tbl.getAttribute('data-source-idx'));
+        const hasPrev = gi > 0 &&
+          groups[gi - 1].items.some((it) => it.kind === 'table-row' && it.sourceIdx === tIdx);
+        const hasNext = gi < groups.length - 1 &&
+          groups[gi + 1].items.some((it) => it.kind === 'table-row' && it.sourceIdx === tIdx);
+
+        if (hasPrev) {
+          const firstRow = tbl.querySelector('tr');
+          if (firstRow) {
+            const cells = Array.from(firstRow.children) as HTMLElement[];
+            for (const cell of cells) {
+              cell.style.borderTop = '1px solid #000';
+            }
+          }
+          tbl.style.borderTop = '1px solid #000';
+        }
+        if (hasNext) {
+          const allRows = Array.from(tbl.querySelectorAll('tr'));
+          const lastRow = allRows[allRows.length - 1];
+          if (lastRow) {
+            const cells = Array.from(lastRow.children) as HTMLElement[];
+            for (const cell of cells) {
+              cell.style.borderBottom = '1px solid #000';
+            }
+          }
+          tbl.style.borderBottom = '1px solid #000';
         }
       }
 
@@ -1643,48 +1680,64 @@ export async function exportA4PagedImages(
       return;
     }
 
-    // 10. 像素裁切分页（整页克隆 + 逐页裁切，水平居中，四边 20mm 页边距）
-    setProgress('正在裁切分页...');
+    // 10. DOM 块级分页：按内容块拆页，表格跨页拆行+重复表头+封口，每页独立 A4 DOM
+    setProgress('正在分页...');
 
-    const longDataUrl = await renderLongImage(stage, pngOptions);
+    const FOOTER_HEIGHT = 28;
+    const pagedResult = buildPagedNodesBySections(clone, { footerHeight: FOOTER_HEIGHT });
+    const totalPages = pagedResult.pages.length;
 
-    const centeredDataUrl = await autoCenterLongImage(
-      longDataUrl,
-      PAGE_WIDTH_PX,
-      PADDING_PX,
-      PIXEL_RATIO,
-    );
-
-    const pageDataUrls = await paginateByContinuousCrop(
-      centeredDataUrl,
-      PAGE_WIDTH_PX,
-      PAGE_HEIGHT_PX,
-      PADDING_PX,
-      PADDING_PX,
-      PADDING_PX,
-      PIXEL_RATIO,
-      tableInfos,
-    );
-
-    if (pageDataUrls.length === 0) {
+    if (totalPages === 0) {
       throw new Error('分页后无页面');
     }
 
-    // 11. 逐页下载
-    const totalPages = pageDataUrls.length;
+    // 给每页加页脚：左侧机构名，右侧「第 X 页 共 N 页」
+    for (let pi = 0; pi < totalPages; pi += 1) {
+      const page = pagedResult.pages[pi];
+      const footer = document.createElement('div');
+      footer.style.cssText = [
+        'position:absolute',
+        'left:' + PADDING_PX + 'px',
+        'right:' + PADDING_PX + 'px',
+        'bottom:' + (PADDING_PX / 2) + 'px',
+        'display:flex',
+        'justify-content:space-between',
+        'align-items:center',
+        'font-size:10pt',
+        'color:#000',
+        'font-family:"SimSun", "宋体", serif',
+        'line-height:1.2',
+        'border-top:1px solid #999',
+        'padding-top:4px',
+      ].join(';');
+      const leftSpan = document.createElement('span');
+      leftSpan.textContent = '奶龙国第一人民医院临床心理测评中心';
+      const rightSpan = document.createElement('span');
+      rightSpan.textContent = `第 ${pi + 1} 页 共 ${totalPages} 页`;
+      footer.appendChild(leftSpan);
+      footer.appendChild(rightSpan);
+      page.appendChild(footer);
+    }
+
+    // 11. 逐页截图下载
     for (let pageIdx = 0; pageIdx < totalPages; pageIdx += 1) {
       setProgress(`正在导出第 ${pageIdx + 1} / ${totalPages} 页...`);
 
+      const pageEl = pagedResult.pages[pageIdx];
+      const pageDataUrl = await renderLongImage(pageEl, pngOptions);
       const pageNum = pageIdx + 1;
       const pageFileName = totalPages > 1
         ? `${fileName}_第${pageNum}页.png`
         : `${fileName}.png`;
-      downloadDataUrl(pageDataUrls[pageIdx], pageFileName);
+      downloadDataUrl(pageDataUrl, pageFileName);
 
       if (pageIdx < totalPages - 1) {
         await new Promise<void>((resolve) => setTimeout(resolve, 100));
       }
     }
+
+    // 清理分页 DOM
+    pagedResult.cleanup();
 
     setProgress('导出完成');
     await new Promise<void>((resolve) => setTimeout(resolve, 300));
