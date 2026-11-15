@@ -1424,7 +1424,7 @@ export default function SurgeryRequestPage() {
 
     inlineImages(clone).then(() => {
       const css = `
-        @page { size: A4; margin: 0; }
+        @page { size: A4; margin: 20mm 20mm 20mm 20mm; }
         html, body {
           margin: 0;
           padding: 0;
@@ -1466,9 +1466,9 @@ export default function SurgeryRequestPage() {
           font-size: 12px;
         }
         .print-page {
-          width: 210mm;
-          min-height: 297mm;
-          padding: 15mm 20mm;
+          width: 170mm;
+          min-height: 257mm;
+          padding: 0;
           box-sizing: border-box;
           background: #fff;
           margin: 0 auto;
@@ -1480,12 +1480,52 @@ export default function SurgeryRequestPage() {
           height: auto;
           transform-origin: top center;
         }
+        .print-page #surgery-request-paper,
+        .print-page [id$="-paper"] {
+          width: 100% !important;
+          max-width: 100% !important;
+          margin: 0 !important;
+          padding: 0 !important;
+        }
+        .no-break-inside {
+          break-inside: avoid;
+          page-break-inside: avoid;
+        }
+        table.print-table {
+          width: 100%;
+          border-collapse: collapse;
+          table-layout: auto;
+        }
+        table.print-table thead {
+          display: table-header-group;
+        }
+        table.print-table th,
+        table.print-table td {
+          border: 1px solid #000;
+          padding: 2px;
+          vertical-align: middle;
+          font-size: 9.5pt;
+        }
+        table.print-table th {
+          font-weight: 700;
+          text-align: center;
+          background: #fff;
+          white-space: nowrap;
+        }
         @media print {
           .print-toolbar { display: none !important; }
           body { margin: 0 !important; padding: 0 !important; background: #fff !important; }
           .print-page {
             margin: 0 !important;
-            page-break-after: always;
+            width: 100%;
+            min-height: auto;
+          }
+          .no-break-inside {
+            break-inside: avoid !important;
+            page-break-inside: avoid !important;
+          }
+          table.print-table thead {
+            display: table-header-group !important;
           }
         }
       `;
@@ -1512,11 +1552,8 @@ export default function SurgeryRequestPage() {
             var content = document.querySelector('.print-content');
             if (!page || !content) return;
 
-            var pageStyle = getComputedStyle(page);
-            var padTop = parseFloat(pageStyle.paddingTop);
-            var padBottom = parseFloat(pageStyle.paddingBottom);
-            var pageH = page.offsetHeight;
-            var availH = pageH - padTop - padBottom;
+            var pageH = page.offsetHeight || (297 * 3.78 - 2 * 20 * 3.78);
+            var availH = pageH;
             var contentH = content.offsetHeight;
 
             if (contentH > availH) {
