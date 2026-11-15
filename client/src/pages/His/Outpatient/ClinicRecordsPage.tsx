@@ -2993,11 +2993,21 @@ export default function ClinicRecordsPage() {
                      </div>
                    ) : (
                      detailRecord?.preliminaryImpressions?.length ? (
-                       <div className="text-sm text-slate-700 leading-relaxed">
-                         {formatDiagnosisList(detailRecord.preliminaryImpressions, { separator: '；' })}
+                       <div className="text-sm text-slate-700 leading-relaxed space-y-1">
+                         {normalizeDiagnosisList(detailRecord.preliminaryImpressions.map((p) => ({
+                           diseaseKey: p.diseaseKey || '',
+                           diseaseName: p.diseaseName,
+                           displayName: (p as { displayName?: string }).displayName,
+                           isSuspected: p.suspected ?? false,
+                         }))).map((item, i) => (
+                           <div key={i} className="flex items-start gap-1">
+                             <span className="flex-shrink-0 min-w-[20px]">{i + 1}.</span>
+                             <span className="flex-1 break-all">{item.name}{item.isSuspected ? '（疑似）' : ''}</span>
+                           </div>
+                         ))}
                        </div>
                      ) : (
-                       <span className="text-sm text-slate-400">未填写</span>
+                       <span className="text-sm text-slate-400">—</span>
                      )
                    )}
                  </div>

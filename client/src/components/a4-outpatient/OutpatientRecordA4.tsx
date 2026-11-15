@@ -1,6 +1,6 @@
 import React, { type ReactNode } from 'react';
 import { DocumentPrintHeader } from '@client/src/components/print/DocumentPrintHeader';
-import { resolveDiagnosisItemName } from '@client/src/utils/icd-diagnosis-map';
+import { resolveDiagnosisItemName, normalizeDiagnosisList } from '@client/src/utils/icd-diagnosis-map';
 import { Image } from '@client/src/components/ui/image';
 import './a4-outpatient-record.css';
 
@@ -411,12 +411,26 @@ function renderPreliminaryImpression(content: OutpatientRecordA4Props['content']
     ? content.preliminaryImpressions
     : (content as { preliminaryDiagnoses?: Array<{ diseaseName?: string; displayName?: string; diseaseKey?: string; suspected?: boolean }> }).preliminaryDiagnoses;
   if (arr && arr.length > 0) {
-    return arr
-      .map((item) => {
-        const name = resolveDiagnosisItemName(item) || item.diseaseKey || '';
-        return `${name}${item.suspected ? '？' : ''}`;
-      })
-      .join('、');
+    const normalized = normalizeDiagnosisList(
+      arr.map((item) => ({
+        diseaseKey: item.diseaseKey || '',
+        diseaseName: item.diseaseName,
+        displayName: item.displayName,
+        isSuspected: item.suspected ?? false,
+      })),
+    );
+    if (normalized.length > 0) {
+      return (
+        <div className="diag-number-list">
+          {normalized.map((item, idx) => (
+            <div key={idx} className="diag-line">
+              <span className="diag-num">{idx + 1}.</span>
+              <span className="diag-name">{item.name}{item.isSuspected ? '？' : ''}</span>
+            </div>
+          ))}
+        </div>
+      );
+    }
   }
   const text = content.preliminaryDiagnosis || content.preliminaryImpression;
   if (text) return text;

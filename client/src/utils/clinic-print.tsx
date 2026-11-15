@@ -243,24 +243,29 @@ export function buildPrintHtml(
     : (record as unknown as { preliminaryDiagnoses?: ClinicPreliminaryImpressionItem[] }).preliminaryDiagnoses?.length
     ? (record as unknown as { preliminaryDiagnoses: ClinicPreliminaryImpressionItem[] }).preliminaryDiagnoses
     : [];
-  const prelimItems = prelimRaw
-    .map((item: ClinicPreliminaryImpressionItem) => {
-      const itemExt = item as ClinicPreliminaryImpressionItem & { diseaseName?: string; suspected?: boolean; displayName?: string };
-      const name = itemExt.diseaseName ||
-        getDiseaseName({
-          diseaseKey: item.diseaseKey,
-          displayName: itemExt.displayName,
-        }) ||
-        item.diseaseKey ||
-        '';
-      return `${name}${itemExt.suspected ? '？' : ''}`;
-    });
-  const preliminaryText = prelimItems.length > 0 ? prelimItems.join('、') : '—';
+  const normalizedPrelim = normalizeDiagnosisList(
+    prelimRaw.map((item: ClinicPreliminaryImpressionItem) => {
+      const ext = item as ClinicPreliminaryImpressionItem & { displayName?: string; diseaseName?: string; suspected?: boolean; isSuspected?: boolean };
+      return {
+        diseaseKey: item.diseaseKey || '',
+        diseaseName: ext.diseaseName,
+        displayName: ext.displayName,
+        isSuspected: ext.suspected ?? ext.isSuspected ?? false,
+      };
+    }),
+  );
+  const prelimListHtml = normalizedPrelim.length > 0
+    ? normalizedPrelim
+      .map((item, idx: number) => {
+        return `<div><span class="diag-num">${idx + 1}.</span><span class="diag-name">${item.name}${item.isSuspected ? '？' : ''}</span></div>`;
+      })
+      .join('')
+    : '';
   const preliminaryDiagnosesHtml = `
     <div class="section">
       <div class="section-label">初步印象：</div>
-      <div class="section-body">
-        ${preliminaryText || ''}
+      <div class="section-body number-list">
+        ${prelimListHtml || '<span class="empty-text">—</span>'}
       </div>
     </div>`;
 
