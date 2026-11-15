@@ -1,7 +1,7 @@
 import React, { type ReactNode } from 'react';
 import { DocumentPrintHeader } from '@client/src/components/print/DocumentPrintHeader';
 import { resolveDiagnosisItemName, normalizeDiagnosisList } from '@client/src/utils/icd-diagnosis-map';
-import { getCustomDiagnosisByKey } from '@client/src/utils/custom-diagnosis-store';
+import { useCustomDiagnoses, buildCustomNameLookup } from '@client/src/hooks/use-custom-diagnoses';
 import { Image } from '@client/src/components/ui/image';
 import './a4-outpatient-record.css';
 
@@ -126,6 +126,9 @@ export function OutpatientRecordA4({
   mode = 'screen',
   className = '',
 }: OutpatientRecordA4Props): ReactNode {
+  const { data: customDiagnoses } = useCustomDiagnoses();
+  const customNameLookup = buildCustomNameLookup(customDiagnoses);
+
   const containerClass =
     'a4-record-print ' +
     (mode === 'export' ? 'export-mode ' : '') +
@@ -421,7 +424,7 @@ function renderPreliminaryImpression(content: OutpatientRecordA4Props['content']
         name: (item as { name?: string }).name,
         isSuspected: item.suspected ?? false,
       })),
-      { customNameLookup: (key: string) => getCustomDiagnosisByKey(key)?.name },
+      { customNameLookup },
     );
     if (normalized.length > 0) {
       return (

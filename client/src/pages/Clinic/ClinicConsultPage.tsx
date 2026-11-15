@@ -98,7 +98,7 @@ import {
   getClinicDepartmentDisplay as getDepartmentDisplay,
   isMultiConsult,
 } from '@client/src/data/departments-extra';
-import { searchIcdGrouped, formatDiagnosisDualCode, type GroupedIcdEntry } from '@client/src/data/icd-search';
+import { searchIcdGrouped, formatDiagnosisDualCode } from '@client/src/data/icd-search';
 import { getDrugDisplayName as getDrugDisplayNameMap } from '@client/src/utils/drug-name-map';
 import { formatAge } from '@client/src/utils/format-age';
 
@@ -160,14 +160,10 @@ import {
   extractDoseUnitFromStrength,
 } from '@client/src/data/prescription-meta';
 import {
-  saveCustomDiagnosis,
-  searchCustomDiagnoses,
-  getCustomDiagnosisByKey,
-  updateCustomDiagnosis,
-  removeCustomDiagnosis,
-  loadCustomDiagnoses,
-  type CustomDiagnosisItem,
-} from '@client/src/utils/custom-diagnosis-store';
+  useCustomDiagnoses,
+  useCustomDiagnosisActions,
+  customDiagnosisIdToKey,
+} from '@client/src/hooks/use-custom-diagnoses';
 import {
   saveCustomExamItem,
   loadCustomExamItems,
@@ -484,29 +480,11 @@ const ClinicConsultPage = () => {
   const [selectedManufacturer, setSelectedManufacturer] = useState<string>('');
   const [manufacturerSelectEditIndex, setManufacturerSelectEditIndex] = useState<number | null>(null);
 
-  // 自定义诊断：用户手动输入疾病名称和 ICD-10 编码时的临时状态
+  // 自定义诊断：后端 API 存储
+  const { data: customDiagnosisList } = useCustomDiagnoses();
+  const customDiagActions = useCustomDiagnosisActions();
   const [customDiagnosisName, setCustomDiagnosisName] = useState('');
-  const [customDiagnosisIcd10, setCustomDiagnosisIcd10] = useState('');
-  const [customIcdDropdownOpen, setCustomIcdDropdownOpen] = useState(false);
-  const [editingCustomKey, setEditingCustomKey] = useState<string | null>(null);
-  const [customDiagListVersion, setCustomDiagListVersion] = useState(0);
-  // 自定义诊断ICD编码搜索：用分组搜索展示双码，便于用户同时看到两个版本的编码
-  const customIcdResults = useMemo(() => {
-    if (!customDiagnosisIcd10.trim() || !customIcdDropdownOpen) return [];
-    return searchIcdGrouped(customDiagnosisIcd10.trim(), { limit: 8, version: 'all' });
-  }, [customDiagnosisIcd10, customIcdDropdownOpen]);
-  const handlePickCustomIcd = (entry: GroupedIcdEntry) => {
-    // 选中后回填 ICD-10 编码到输入框（保持原有数据结构，customIcd10 存 ICD-10）
-    if (entry.icd10Code) {
-      setCustomDiagnosisIcd10(entry.icd10Code);
-    } else if (entry.icd11Code) {
-      setCustomDiagnosisIcd10(entry.icd11Code);
-    }
-    if (!customDiagnosisName.trim()) {
-      setCustomDiagnosisName(entry.name);
-    }
-    setCustomIcdDropdownOpen(false);
-  };
+  const [editingCustomId, setEditingCustomId] = useState<string | null>(null);
 
   // 自定义药物
   const [customDrugFormOpen, setCustomDrugFormOpen] = useState(false);
@@ -1154,10 +1132,6 @@ const ClinicConsultPage = () => {
         clearTimeout(auxSyncDebounceRef.current);
         auxSyncDebounceRef.current = null;
       }
-      if (icdBlurTimerRef.current) {
-        clearTimeout(icdBlurTimerRef.current);
-        icdBlurTimerRef.current = null;
-      }
     };
   }, []);
 
@@ -1622,23 +1596,24 @@ const ClinicConsultPage = () => {
       }
     }
      // 自定义诊断（排在官方数据之后）
-     const customHits = searchCustomDiagnoses(diagnosisQuery.trim());
+     const keyword = diagnosisQuery.trim().toLowerCase();
+     const customHits = keyword
+       ? (customDiagnosisList?.filter((d) => d.name.toLowerCase().includes(keyword)) ?? [])
+       : (customDiagnosisList ?? []);
      for (const cd of customHits) {
        if (results.length >= 30) break;
-       const selected = selectedKeys.has(cd.key) || selectedCustomNames.has(cd.name.toLowerCase());
-       // 避免与 ICD 结果重复（按 ICD-10 编码）
-       if (cd.icd10 && results.some((r) => r.icd10 === cd.icd10)) continue;
+       const diseaseKey = customDiagnosisIdToKey(cd.id);
+       const selected = selectedKeys.has(diseaseKey) || selectedCustomNames.has(cd.name.toLowerCase());
        results.push({
-         key: cd.key,
+         key: diseaseKey,
          baseName: cd.name,
-         icd10: cd.icd10,
          source: 'custom',
          selected,
          isCustom: true,
        });
      }
      return results;
-   }, [diagnosisQuery, record?.diagnoses, record?.preliminaryDiagnoses, diagnosisTarget, allSearchableDiagnoses]);
+   }, [diagnosisQuery, record?.diagnoses, record?.preliminaryDiagnoses, diagnosisTarget, allSearchableDiagnoses, customDiagnosisList]);
 
   const hasComboOptions = (combo: DiagnosisCombo | undefined): boolean => {
     if (!combo) return false;
@@ -2472,105 +2447,108 @@ const ClinicConsultPage = () => {
   const addCustomDiagnosis = () => {
     if (!record || !customDiagnosisName.trim()) return;
     const name = customDiagnosisName.trim();
-    const icd10 = customDiagnosisIcd10.trim() || undefined;
 
     // 编辑模式：更新已有自定义诊断
-    if (editingCustomKey) {
-      const key = editingCustomKey;
-      updateCustomDiagnosis(key, { name, icd10 });
-      // 同步更新已选诊断/初步印象中的名称
-      const updateItem = (arr: DiagnosisItem[]): DiagnosisItem[] =>
-        arr.map((d: DiagnosisItem) =>
-          d.diseaseKey === key
-            ? { ...d, customName: name, customIcd10: icd10 }
-            : d,
-        );
-      if (diagnosisTarget === 'preliminary') {
-        setRecord({
-          ...record,
-          preliminaryDiagnoses: updateItem(record.preliminaryDiagnoses),
-          diagnoses: updateItem(record.diagnoses),
-        });
-      } else {
-        setRecord({
-          ...record,
-          diagnoses: updateItem(record.diagnoses),
-          preliminaryDiagnoses: updateItem(record.preliminaryDiagnoses),
-        });
-      }
-      setCustomDiagListVersion((v) => v + 1);
-      setEditingCustomKey(null);
-      setCustomDiagnosisName('');
-      setCustomDiagnosisIcd10('');
+    if (editingCustomId) {
+      const id = editingCustomId;
+      const diseaseKey = customDiagnosisIdToKey(id);
+      customDiagActions.update.mutate(
+        { id, name },
+        {
+          onSuccess: () => {
+            // 同步更新已选诊断/初步印象中的名称
+            const updateItem = (arr: DiagnosisItem[]): DiagnosisItem[] =>
+              arr.map((d: DiagnosisItem) =>
+                d.diseaseKey === diseaseKey
+                  ? { ...d, customName: name }
+                  : d,
+              );
+            setRecord({
+              ...record,
+              diagnoses: updateItem(record.diagnoses),
+              preliminaryDiagnoses: updateItem(record.preliminaryDiagnoses),
+            });
+            setEditingCustomId(null);
+            setCustomDiagnosisName('');
+          },
+          onError: (err) => {
+            toast.error('更新失败：' + (err as Error).message);
+          },
+        },
+      );
       return;
     }
 
     // 新增模式
-    const customKey = `cust:${crypto.randomUUID()}`;
-    const item: DiagnosisItem = {
-      diseaseKey: customKey,
-      customName: name,
-      customIcd10: icd10,
-    };
-    const targetArr = diagnosisTarget === 'preliminary' ? record.preliminaryDiagnoses : record.diagnoses;
-    if (targetArr.some((d: DiagnosisItem) => d.diseaseKey === customKey)) {
-      return;
-    }
-    if (diagnosisTarget === 'preliminary') {
-      setRecord({
-        ...record,
-        preliminaryDiagnoses: [...record.preliminaryDiagnoses, item],
-      });
-    } else {
-      setRecord({
-        ...record,
-        diagnoses: [...record.diagnoses, item],
-      });
-    }
-    // 持久化到 localStorage，供下次搜索时复用
-    saveCustomDiagnosis({
-      key: customKey,
-      name,
-      icd10,
-    });
-    setCustomDiagListVersion((v) => v + 1);
-    setCustomDiagnosisName('');
-    setCustomDiagnosisIcd10('');
+    customDiagActions.create.mutate(
+      { name },
+      {
+        onSuccess: (newDiag) => {
+          const diseaseKey = customDiagnosisIdToKey(newDiag.id);
+          const item: DiagnosisItem = {
+            diseaseKey,
+            customName: name,
+          };
+          const targetArr = diagnosisTarget === 'preliminary' ? record.preliminaryDiagnoses : record.diagnoses;
+          if (targetArr.some((d: DiagnosisItem) => d.diseaseKey === diseaseKey)) {
+            return;
+          }
+          if (diagnosisTarget === 'preliminary') {
+            setRecord({
+              ...record,
+              preliminaryDiagnoses: [...record.preliminaryDiagnoses, item],
+            });
+          } else {
+            setRecord({
+              ...record,
+              diagnoses: [...record.diagnoses, item],
+            });
+          }
+          setCustomDiagnosisName('');
+        },
+        onError: (err) => {
+          toast.error('添加失败：' + (err as Error).message);
+        },
+      },
+    );
   };
 
-  const handleEditCustomDiagnosis = (key: string): void => {
-    const found = getCustomDiagnosisByKey(key);
+  const handleEditCustomDiagnosis = (id: string): void => {
+    const found = customDiagnosisList?.find((d) => d.id === id);
     if (!found) return;
-    setEditingCustomKey(key);
+    setEditingCustomId(id);
     setCustomDiagnosisName(found.name);
-    setCustomDiagnosisIcd10(found.icd10 || '');
   };
 
-  const handleDeleteCustomDiagnosis = (key: string): void => {
+  const handleDeleteCustomDiagnosis = (id: string): void => {
     if (!record) return;
-    removeCustomDiagnosis(key);
-    // 同步从已选诊断/初步印象中移除
-    setRecord({
-      ...record,
-      preliminaryDiagnoses: record.preliminaryDiagnoses.filter(
-        (d: DiagnosisItem) => d.diseaseKey !== key,
-      ),
-      diagnoses: record.diagnoses.filter(
-        (d: DiagnosisItem) => d.diseaseKey !== key,
-      ),
+    const diseaseKey = customDiagnosisIdToKey(id);
+    customDiagActions.remove.mutate(id, {
+      onSuccess: () => {
+        // 同步从已选诊断/初步印象中移除
+        setRecord({
+          ...record,
+          preliminaryDiagnoses: record.preliminaryDiagnoses.filter(
+            (d: DiagnosisItem) => d.diseaseKey !== diseaseKey,
+          ),
+          diagnoses: record.diagnoses.filter(
+            (d: DiagnosisItem) => d.diseaseKey !== diseaseKey,
+          ),
+        });
+        if (editingCustomId === id) {
+          setEditingCustomId(null);
+          setCustomDiagnosisName('');
+        }
+      },
+      onError: (err) => {
+        toast.error('删除失败：' + (err as Error).message);
+      },
     });
-    setCustomDiagListVersion((v) => v + 1);
-    if (editingCustomKey === key) {
-      setEditingCustomKey(null);
-      setCustomDiagnosisName('');
-      setCustomDiagnosisIcd10('');
-    }
   };
 
   const cancelEditCustomDiagnosis = (): void => {
-    setEditingCustomKey(null);
+    setEditingCustomId(null);
     setCustomDiagnosisName('');
-    setCustomDiagnosisIcd10('');
   };
 
   // ===== 自定义药物 =====
@@ -2669,8 +2647,6 @@ const ClinicConsultPage = () => {
   // 防抖定时器：辅助检查字段编辑时，避免每次按键都同步到 record
   // （每次同步都触发 setRecord → 整页重渲染 + QR 码重算）
   const auxSyncDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // ICD 下拉 blur 定时器引用，用于清理
-  const icdBlurTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const syncAuxExamToRecordWithCustom = (
     checked: AuxExamChecked,
@@ -4802,111 +4778,73 @@ const ClinicConsultPage = () => {
                     style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '14px' }}
                   />
                   <div className="flex gap-2 items-start">
-                    <div className="relative w-60 flex-shrink-0">
-                      <input
-                        type="text"
-                        value={customDiagnosisIcd10}
-                        onChange={(e) => {
-                          setCustomDiagnosisIcd10(e.target.value);
-                          setCustomIcdDropdownOpen(true);
-                        }}
-                        onFocus={() => setCustomIcdDropdownOpen(true)}
-                        onBlur={() => {
-                          if (icdBlurTimerRef.current) clearTimeout(icdBlurTimerRef.current);
-                          icdBlurTimerRef.current = setTimeout(() => setCustomIcdDropdownOpen(false), 150);
-                        }}
-                        placeholder="ICD-10/11编码（选填，可搜索）"
-                        className={`${inputClass} w-full`}
-                        style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '13px' }}
-                      />
-                      {customIcdResults.length > 0 && (
-                        <div className="absolute top-full left-0 right-0 mt-1 max-h-60 overflow-y-auto bg-white border border-[#e2e8f0] rounded-[2px] shadow-sm z-50">
-                          {customIcdResults.map((entry) => (
-                            <button
-                              key={entry.key}
-                              type="button"
-                              onMouseDown={(e) => { e.preventDefault(); handlePickCustomIcd(entry); }}
-                              className="w-full px-2 py-1.5 text-left text-xs flex items-center gap-2 border-b border-[#edf2f7] last:border-b-0 hover:bg-[#ebf8ff]"
-                              style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                            >
-                              <span className="flex-1 truncate">{entry.name}</span>
-
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
                     <button
                       type="button"
                       onClick={addCustomDiagnosis}
-                      disabled={!customDiagnosisName.trim()}
+                      disabled={!customDiagnosisName.trim() || customDiagActions.create.isPending || customDiagActions.update.isPending}
                       className="px-4 py-1.5 text-sm bg-[#3182ce] text-white rounded-sm hover:bg-[#2c5282] transition-colors flex-shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
                       style={{ fontFamily: '"SimSun", "宋体", serif' }}
                     >
-                      {editingCustomKey ? '更新' : '添加'}
+                      {customDiagActions.create.isPending || customDiagActions.update.isPending
+                        ? '保存中...'
+                        : editingCustomId ? '更新' : '添加'}
                     </button>
                   </div>
 
-                  {(() => {
-                    const saved = loadCustomDiagnoses();
-                    if (saved.length === 0) return null;
-                    return (
-                      <div className="mt-3 pt-3 border-t border-dashed border-[#e2e8f0]">
-                        <div className="text-xs text-[#4a5568] mb-2 flex items-center justify-between">
-                          <span>已保存的自定义诊断（{saved.length}）</span>
-                          {editingCustomKey && (
+                  {(customDiagnosisList?.length ?? 0) > 0 && (
+                    <div className="mt-3 pt-3 border-t border-dashed border-[#e2e8f0]">
+                      <div className="text-xs text-[#4a5568] mb-2 flex items-center justify-between">
+                        <span>已保存的自定义诊断（{customDiagnosisList!.length}）</span>
+                        {editingCustomId && (
+                          <button
+                            type="button"
+                            onClick={cancelEditCustomDiagnosis}
+                            className="text-[11px] text-[#3182ce] hover:underline"
+                            style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                          >
+                            取消编辑
+                          </button>
+                        )}
+                      </div>
+                      <div className="max-h-40 overflow-y-auto space-y-1 pr-1">
+                        {customDiagnosisList!.map((item) => (
+                          <div
+                            key={item.id}
+                            className={`flex items-center gap-2 px-2 py-1.5 rounded-sm text-xs transition-colors ${
+                              editingCustomId === item.id
+                                ? 'bg-[#eff6ff] border border-[#3182ce]'
+                                : 'hover:bg-[#f7fafc] border border-transparent'
+                            }`}
+                            style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                          >
+                            <span className="flex-1 truncate text-[#1a202c]">
+                              {item.name}
+                            </span>
+                            <span className="text-[10px] px-1 py-0.5 rounded-sm bg-[#fef3c7] text-[#92400e] flex-shrink-0">
+                              自定义
+                            </span>
                             <button
                               type="button"
-                              onClick={cancelEditCustomDiagnosis}
-                              className="text-[11px] text-[#3182ce] hover:underline"
-                              style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                              onClick={() => handleEditCustomDiagnosis(item.id)}
+                              className="flex-shrink-0 w-6 h-6 flex items-center justify-center text-[#4a5568] hover:text-[#3182ce] hover:bg-[#ebf8ff] rounded-sm"
+                              aria-label={`编辑 ${item.name}`}
                             >
-                              取消编辑
+                              <Pencil className="w-3.5 h-3.5" />
                             </button>
-                          )}
-                        </div>
-                        <div className="max-h-40 overflow-y-auto space-y-1 pr-1">
-                          {saved.map((item: CustomDiagnosisItem) => (
-                            <div
-                              key={item.key}
-                              className={`flex items-center gap-2 px-2 py-1.5 rounded-sm text-xs transition-colors ${
-                                editingCustomKey === item.key
-                                  ? 'bg-[#eff6ff] border border-[#3182ce]'
-                                  : 'hover:bg-[#f7fafc] border border-transparent'
-                              }`}
-                              style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteCustomDiagnosis(item.id)}
+                              disabled={customDiagActions.remove.isPending}
+                              className="flex-shrink-0 w-6 h-6 flex items-center justify-center text-[#718096] hover:text-[#c53030] hover:bg-[#fff5f5] rounded-sm disabled:opacity-50"
+                              aria-label={`删除 ${item.name}`}
                             >
-                              <span className="flex-1 truncate text-[#1a202c]">
-                                {item.name}
-                                {item.icd10 && (
-                                  <span className="text-[10px] text-[#718096] ml-1">({item.icd10})</span>
-                                )}
-                              </span>
-                              <span className="text-[10px] px-1 py-0.5 rounded-sm bg-[#fef3c7] text-[#92400e] flex-shrink-0">
-                                自定义
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => handleEditCustomDiagnosis(item.key)}
-                                className="flex-shrink-0 w-6 h-6 flex items-center justify-center text-[#4a5568] hover:text-[#3182ce] hover:bg-[#ebf8ff] rounded-sm"
-                                aria-label={`编辑 ${item.name}`}
-                              >
-                                <Pencil className="w-3.5 h-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteCustomDiagnosis(item.key)}
-                                className="flex-shrink-0 w-6 h-6 flex items-center justify-center text-[#718096] hover:text-[#c53030] hover:bg-[#fff5f5] rounded-sm"
-                                aria-label={`删除 ${item.name}`}
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
-                          ))}
-                        </div>
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        ))}
                       </div>
-                    );
-                  })()}
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -4917,7 +4855,7 @@ const ClinicConsultPage = () => {
                     if (customDiagnosisName.trim()) {
                       addCustomDiagnosis();
                     }
-                    setEditingCustomKey(null);
+                    setEditingCustomId(null);
                     setDiagnosisDialogOpen(false);
                   }}
                   className="px-4 py-1.5 text-sm bg-[#3182ce] text-white rounded-[2px] hover:bg-[#2c5282] transition-colors"

@@ -17,7 +17,8 @@ import type {
 } from '@shared/api.interface';
 import { getDoctorSignature, hasDoctorSignature } from '@client/src/utils/doctor-signature';
 import { normalizeDiagnosisList, resolveDiagnosisItemName } from '@client/src/utils/icd-diagnosis-map';
-import { getCustomDiagnosisByKey, loadCustomDiagnoses } from '@client/src/utils/custom-diagnosis-store';
+import type { CustomDiagnosis } from '@shared/api.interface';
+import { buildCustomNameLookup } from '@client/src/hooks/use-custom-diagnoses';
 import { getDepartmentDisplayName } from './department-map';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
@@ -218,9 +219,10 @@ export function buildPrintHtml(
   assessmentResults?: ClinicAssessmentResult[],
   signatureVisible?: Record<string, boolean>,
   signatureDataUrls?: Record<string, string>,
-  options?: { autoPrint?: boolean; emblemDataUrl?: string; stamped?: boolean },
+  options?: { autoPrint?: boolean; emblemDataUrl?: string; stamped?: boolean; customDiagnoses?: CustomDiagnosis[] },
 ): string {
-  const { autoPrint = false, emblemDataUrl, stamped = false } = options ?? {};
+  const { autoPrint = false, emblemDataUrl, stamped = false, customDiagnoses } = options ?? {};
+  const customNameLookup = buildCustomNameLookup(customDiagnoses);
   // 从 auxiliaryExam 文本中解码心理测评量表（兼容后端无 auxiliaryExamScales 字段）
   // 同时清理 auxiliaryExam 文本，避免量表名重复显示
   const recordWithScales = record as ClinicRecord & { auxiliaryExamScales?: string[] };
@@ -256,7 +258,7 @@ export function buildPrintHtml(
         isSuspected: ext.suspected ?? ext.isSuspected ?? false,
       };
     }),
-    { customNameLookup: (key: string) => getCustomDiagnosisByKey(key)?.name },
+    { customNameLookup },
   );
   const prelimListHtml = normalizedPrelim.length > 0
     ? normalizedPrelim
@@ -274,7 +276,7 @@ export function buildPrintHtml(
     </div>`;
 
   // 诊断列表 HTML
-  const normalizedDiagnoses = normalizeDiagnosisList(record.diagnoses || []);
+  const normalizedDiagnoses = normalizeDiagnosisList(record.diagnoses || [], { customNameLookup });
   const diagnosisList = normalizedDiagnoses.length > 0
     ? normalizedDiagnoses
       .map((item, idx: number) => {

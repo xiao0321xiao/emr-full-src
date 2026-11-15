@@ -7,6 +7,7 @@ import { useParams, useNavigate, Link, useLocation } from 'react-router-dom';
 import { ArrowLeft, Printer, Download, AlertCircle, AlertTriangle, LogIn, Edit3, Stamp, Search, UserPen, FileText } from 'lucide-react';
 
 import { getRecordById, saveRecord, deleteRecord, type ClinicRecord, type TreatmentPlanItem, migrateSpecialtyExamsToAuxiliary } from '@client/src/data/clinic';
+import { useCustomDiagnoses } from '@client/src/hooks/use-custom-diagnoses';
 import type { ClinicAssessmentResult } from '@shared/api.interface';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
@@ -55,6 +56,7 @@ const ClinicRecordPage = () => {
   const [signatureDataUrls, setSignatureDataUrls] = useState<Record<string, string>>({});
 
   const { doctors: doctorList } = useDoctors();
+  const { data: customDiagnoses } = useCustomDiagnoses();
   const [loading, setLoading] = useState(true);
   const [errorType, setErrorType] = useState<ErrorType | null>(null);
 
@@ -469,7 +471,7 @@ const ClinicRecordPage = () => {
       assessmentResults,
       signatureVisible,
       signatureDataUrls,
-      { autoPrint: false, emblemDataUrl, stamped: recordStamped },
+      { autoPrint: false, emblemDataUrl, stamped: recordStamped, customDiagnoses },
     );
   };
 

@@ -33,7 +33,7 @@ import {
 } from '@client/src/data/clinic';
 import { getClinicDepartmentDisplay as getDepartmentDisplay } from '@client/src/data/departments-extra';
 import { getDiagnosisDisplayName, normalizeDiagnosisList } from '@client/src/utils/icd-diagnosis-map';
-import { getCustomDiagnosisByKey } from '@client/src/utils/custom-diagnosis-store';
+import { useCustomDiagnoses, buildCustomNameLookup } from '@client/src/hooks/use-custom-diagnoses';
 import { formatAge } from '@client/src/utils/format-age';
 import { getDrugDisplayName } from '@client/src/utils/drug-name-map';
 
@@ -47,6 +47,8 @@ type MergedRecord = ClinicRecord & { _isLocal?: boolean };
 
 const ClinicListPage = () => {
   const navigate = useNavigate();
+  const { data: customDiagnoses } = useCustomDiagnoses();
+  const customNameLookup = buildCustomNameLookup(customDiagnoses);
   const [records, setRecords] = useState<MergedRecord[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -366,7 +368,7 @@ const ClinicListPage = () => {
         name: item.name,
         isSuspected: item.suspected ?? item.isSuspected ?? false,
       })),
-      { customNameLookup: (key: string) => getCustomDiagnosisByKey(key)?.name },
+      { customNameLookup },
     );
     const preliminaryText = prelimNormalized.length > 0
       ? prelimNormalized.map((item, i) => `${i + 1}. ${item.name}${item.isSuspected ? '？' : ''}`).join('<br/>')

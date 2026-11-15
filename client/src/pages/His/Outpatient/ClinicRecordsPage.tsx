@@ -81,7 +81,7 @@ import {
 } from '@client/src/data/clinic';
 import getDepartmentDisplayName from '@client/src/utils/department-map';
 import { getDiagnosisDisplayName, normalizeDiagnosisList, formatDiagnosisList } from '@client/src/utils/icd-diagnosis-map';
-import { getCustomDiagnosisByKey } from '@client/src/utils/custom-diagnosis-store';
+import { useCustomDiagnoses, buildCustomNameLookup } from '@client/src/hooks/use-custom-diagnoses';
 import { getDrugDisplayName } from '@client/src/utils/drug-name-map';
 import {
   extractScaleKeysFromText,
@@ -323,6 +323,8 @@ const getDiagnosisDisplay = (record: ClinicRecord): string => {
 export default function ClinicRecordsPage() {
   const navigate = useNavigate();
   const { isAuthenticated, loading: authLoading } = useHisAuth();
+  const { data: customDiagnoses } = useCustomDiagnoses();
+  const customNameLookup = buildCustomNameLookup(customDiagnoses);
 
   const [records, setRecords] = useState<ClinicRecord[]>([]);
   const [total, setTotal] = useState(0);
@@ -1637,7 +1639,7 @@ export default function ClinicRecordsPage() {
       assessmentResultsMap[record.id] || [],
       signatureVisible,
       undefined,
-      { autoPrint: false, stamped: recordStamped },
+      { autoPrint: false, stamped: recordStamped, customDiagnoses },
     );
     const title = `门诊病历 - ${record.patientName || ''}`;
     openPrintWindow(printHtml, title);
@@ -1657,7 +1659,7 @@ export default function ClinicRecordsPage() {
         assessmentResultsMap[detailRecord.id] || [],
         signatureVisible,
         undefined,
-        { autoPrint: false, stamped: recordStamped },
+        { autoPrint: false, stamped: recordStamped, customDiagnoses },
       );
       await exportHtmlAsA4Images(printHtml, {
         fileName: `门诊病历-${detailRecord.patientName || ''}-${formatDate(detailRecord.visitDate || '')}`,
@@ -2998,7 +3000,7 @@ export default function ClinicRecordsPage() {
                              diseaseName: p.diseaseName,
                              displayName: (p as { displayName?: string }).displayName,
                              isSuspected: p.suspected ?? false,
-                           })), { customNameLookup: (key: string) => getCustomDiagnosisByKey(key)?.name }).map((item, i) => (
+                            })), { customNameLookup }).map((item, i) => (
                              <div key={i} className="flex items-start gap-1">
                                <span className="flex-shrink-0 min-w-[20px]">{i + 1}.</span>
                                <span className="flex-1 break-all">{item.name}{item.isSuspected ? '（疑似）' : ''}</span>
@@ -4066,7 +4068,7 @@ export default function ClinicRecordsPage() {
                       detailAssessmentResults,
                       signatureVisible,
                       undefined,
-                      { stamped: recordStamped },
+                      { stamped: recordStamped, customDiagnoses },
                     ) : ''}
                     onLoad={(e) => {
                       const iframeEl = e.currentTarget;

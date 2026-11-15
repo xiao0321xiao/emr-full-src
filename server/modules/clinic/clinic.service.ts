@@ -8,8 +8,8 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
-import { eq, desc, and, or, ilike, count, inArray, sql } from 'drizzle-orm';
-import { clinicRecords, hisPatients, hisExaminationRequests } from '@server/database/schema';
+import { eq, desc, and, or, ilike, count, inArray, sql, isNull } from 'drizzle-orm';
+import { clinicRecords, hisPatients, hisExaminationRequests, customDiagnoses } from '@server/database/schema';
 import type {
   CreateClinicRecordRequest,
   UpdateClinicRecordRequest,
@@ -21,6 +21,9 @@ import type {
   PatientSearchResponse,
   SyncPatientRequest,
   SyncPatientResponse,
+  CustomDiagnosis,
+  CreateCustomDiagnosisRequest,
+  UpdateCustomDiagnosisRequest,
 } from '@shared/api.interface';
 
 @Injectable()
@@ -1161,5 +1164,91 @@ export class ClinicService {
       createdAt: row.createdAt ? row.createdAt.toISOString() : '',
       updatedAt: row.updatedAt ? row.updatedAt.toISOString() : '',
     };
+  }
+
+  // ========== 自定义诊断 ==========
+
+  async listCustomDiagnoses(department?: string): Promise<CustomDiagnosis[]> {
+    const conditions = [isNull(customDiagnoses.deletedAt)];
+    if (department) {
+      conditions.push(eq(customDiagnoses.department, department));
+    }
+    const rows = await this.db
+      .select()
+      .from(customDiagnoses)
+      .where(and(...conditions))
+      .orderBy(desc(customDiagnoses.updatedAt));
+    return rows.map((row: typeof customDiagnoses.$inferSelect): CustomDiagnosis => ({
+      id: row.id,
+      name: row.name,
+      department: row.department ?? undefined,
+      createdAt: row.createdAt ? row.createdAt.toISOString() : '',
+      updatedAt: row.updatedAt ? row.updatedAt.toISOString() : '',
+    }));
+  }
+
+  async createCustomDiagnosis(
+    userId: string,
+    dto: CreateCustomDiagnosisRequest,
+  ): Promise<CustomDiagnosis> {
+    const [row] = await this.db
+      .insert(customDiagnoses)
+      .values({
+        name: dto.name,
+        department: dto.department ?? null,
+        createdBy: userId,
+        updatedBy: userId,
+      } as typeof customDiagnoses.$inferInsert)
+      .returning();
+    return {
+      id: row.id,
+      name: row.name,
+      department: row.department ?? undefined,
+      createdAt: row.createdAt ? row.createdAt.toISOString() : '',
+      updatedAt: row.updatedAt ? row.updatedAt.toISOString() : '',
+    };
+  }
+
+  async updateCustomDiagnosis(
+    userId: string,
+    id: string,
+    dto: UpdateCustomDiagnosisRequest,
+  ): Promise<CustomDiagnosis> {
+    const patch: Partial<typeof customDiagnoses.$inferInsert> = {};
+    if (dto.name !== undefined) patch.name = dto.name;
+    if (dto.department !== undefined) patch.department = dto.department;
+    if (Object.keys(patch).length === 0) {
+      throw new BadRequestException('未提供可更新字段');
+    }
+    patch.updatedAt = new Date();
+    patch.updatedBy = userId;
+
+    const [row] = await this.db
+      .update(customDiagnoses)
+      .set(patch)
+      .where(and(eq(customDiagnoses.id, id), isNull(customDiagnoses.deletedAt)))
+      .returning();
+    if (!row) throw new NotFoundException('自定义诊断不存在');
+
+    return {
+      id: row.id,
+      name: row.name,
+      department: row.department ?? undefined,
+      createdAt: row.createdAt ? row.createdAt.toISOString() : '',
+      updatedAt: row.updatedAt ? row.updatedAt.toISOString() : '',
+    };
+  }
+
+  async deleteCustomDiagnosis(userId: string, id: string): Promise<void> {
+    const updated = await this.db
+      .update(customDiagnoses)
+      .set({
+        deletedAt: new Date(),
+        updatedAt: new Date(),
+        updatedBy: userId,
+      })
+      .where(and(eq(customDiagnoses.id, id), isNull(customDiagnoses.deletedAt)))
+      .returning({ id: customDiagnoses.id });
+    if (updated.length === 0) throw new NotFoundException('自定义诊断不存在');
   }
 }
