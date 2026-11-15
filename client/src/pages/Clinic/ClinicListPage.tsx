@@ -394,7 +394,7 @@ const ClinicListPage = () => {
           const usageLine = display.usageLineTwoSpaces || '';
           const firstLine =
             `${drugName}` +
-            `${manufacturer ? `[${manufacturer}]` : ''}` +
+            `${manufacturer ? ` [${manufacturer}]` : ''}` +
             `${spec ? `[${spec}]` : ''}` +
             `${p.quantity ? ` X ${p.quantity}${qtyUnit}` : ''}`;
           const lines: string[] = [];

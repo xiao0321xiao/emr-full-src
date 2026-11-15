@@ -19,6 +19,15 @@ const SAFE_CUT_BACKTRACK_PX = 350;
 const TRANSPARENT_GIF =
   'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 
+export interface OverlayImage {
+  dataUrl: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  pageIndex?: number;
+}
+
 const SEGMENT_HEIGHT_PX = 8000;
 const MAX_SINGLE_SHOT_PX = 32000;
 
@@ -129,6 +138,7 @@ export const preloadImagesToDataUrl = async (root: HTMLElement): Promise<void> =
 export interface ExportA4ImageOptions {
   fileName?: string;
   onProgress?: (text: string) => void;
+  overlayImages?: OverlayImage[];
 }
 
 const renderNodeToPng = async (
@@ -601,11 +611,12 @@ const sliceLongImageByBlankRows = (
 const FOOTER_FONT_SIZE = 20;
 const FOOTER_BOTTOM = 80;
 
-const composeA4Pages = (
+const composeA4Pages = async (
   longImg: HTMLImageElement,
   slices: { startY: number; endY: number }[],
   _longWidth: number,
-): string[] => {
+  overlayImages?: OverlayImage[],
+): Promise<string[]> => {
   const results: string[] = [];
   const totalPages = slices.length;
   const contentMaxW = A4_WIDTH_PX_AT_2X - PADDING_PX_AT_2X * 2;
@@ -620,6 +631,22 @@ const composeA4Pages = (
   const scale = contentWidth > contentMaxW ? contentMaxW / contentWidth : 1;
   const drawW = contentWidth * scale;
   const offsetX = Math.round((A4_WIDTH_PX_AT_2X - drawW) / 2);
+
+  // 预加载叠加图片
+  let overlayImgElements: HTMLImageElement[] = [];
+  if (overlayImages && overlayImages.length > 0) {
+    overlayImgElements = await Promise.all(
+      overlayImages.map(
+        (ov: OverlayImage) =>
+          new Promise<HTMLImageElement>((resolve, reject) => {
+            const img = new Image();
+            img.onload = () => resolve(img);
+            img.onerror = reject;
+            img.src = ov.dataUrl;
+          }),
+      ),
+    );
+  }
 
   for (let i = 0; i < totalPages; i += 1) {
     const slice = slices[i];
@@ -646,6 +673,18 @@ const composeA4Pages = (
       drawW,
       drawH,
     );
+
+    // 叠加图片（院徽等）
+    if (overlayImages && overlayImgElements.length > 0) {
+      outCtx.globalCompositeOperation = 'source-over';
+      overlayImages.forEach((ov: OverlayImage, idx: number) => {
+        if (ov.pageIndex !== undefined && ov.pageIndex !== i) return;
+        const img = overlayImgElements[idx];
+        if (img && img.naturalWidth > 0) {
+          outCtx.drawImage(img, ov.x, ov.y, ov.width, ov.height);
+        }
+      });
+    }
 
     outCtx.font = `${FOOTER_FONT_SIZE}px -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif`;
     outCtx.fillStyle = '#94a3b8';
@@ -903,7 +942,7 @@ export async function exportA4PagedImages(
     }
 
     setProgress('正在合成 A4 页面...');
-    const pageDataUrls = composeA4Pages(longImg, sliceResult.pages, sliceResult.longWidth);
+    const pageDataUrls = await composeA4Pages(longImg, sliceResult.pages, sliceResult.longWidth, options.overlayImages);
 
     const totalPages = pageDataUrls.length;
     for (let pageIdx = 0; pageIdx < totalPages; pageIdx += 1) {
@@ -1080,7 +1119,7 @@ export async function exportHtmlAsA4Images(
     }
 
     setProgress('正在合成 A4 页面...');
-    const pageDataUrls = composeA4Pages(longImg, sliceResult.pages, sliceResult.longWidth);
+    const pageDataUrls = await composeA4Pages(longImg, sliceResult.pages, sliceResult.longWidth, options.overlayImages);
 
     const totalPages = pageDataUrls.length;
     for (let pageIdx = 0; pageIdx < totalPages; pageIdx += 1) {
