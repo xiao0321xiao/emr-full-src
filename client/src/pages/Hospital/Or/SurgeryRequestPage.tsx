@@ -206,6 +206,7 @@ export default function SurgeryRequestPage() {
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<SurgeryTab>('mine');
   const [search, setSearch] = useState('');
+  const [deptFilter, setDeptFilter] = useState<string>('all');
   const [createOpen, setCreateOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [detailOpen, setDetailOpen] = useState(false);
@@ -222,6 +223,36 @@ export default function SurgeryRequestPage() {
       return depts.some((dept) => dept.includes('麻醉'));
     });
   }, [doctors]);
+
+  const deptList = useMemo(() => {
+    const set = new Set<string>();
+    doctors.forEach((d: { departments?: string[]; department?: string }) => {
+      if (d.departments && d.departments.length > 0) {
+        d.departments.forEach((dept: string) => set.add(dept));
+      } else if (d.department) {
+        set.add(d.department);
+      }
+    });
+    return Array.from(set).sort();
+  }, [doctors]);
+
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(false);
+  const isDraggingRef = useRef(false);
+  const dragStartXRef = useRef(0);
+  const dragScrollLeftRef = useRef(0);
+
+  const checkScrollState = (): void => {
+    const el = scrollRef.current;
+    if (!el) return;
+    setCanScrollLeft(el.scrollLeft > 0);
+    setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 1);
+  };
+
+  useEffect(() => {
+    checkScrollState();
+  }, [deptList]);
 
 
   // 表单状态
@@ -434,8 +465,11 @@ export default function SurgeryRequestPage() {
     if (activeTab === 'mine') {
       items = items.filter((i) => i.status === 'draft' || i.status === 'pending_dept_approval');
     }
+    if (deptFilter !== 'all') {
+      items = items.filter((i) => i.department === deptFilter || i.surgeryDepartment === deptFilter);
+    }
     return items;
-  }, [data, tabStatusFilter, activeTab]);
+  }, [data, tabStatusFilter, activeTab, deptFilter]);
 
   // 手术行 → 主手术信息（取第一行）
   const primarySurgery = useMemo(() => {
@@ -1989,6 +2023,25 @@ export default function SurgeryRequestPage() {
 
   return (
     <div className="space-y-4">
+      <style>{`
+        .dept-chips-container {
+          scrollbar-width: thin;
+          scrollbar-color: #9aa4b2 transparent;
+        }
+        .dept-chips-container::-webkit-scrollbar {
+          height: 8px;
+        }
+        .dept-chips-container::-webkit-scrollbar-track {
+          background: transparent;
+        }
+        .dept-chips-container::-webkit-scrollbar-thumb {
+          background-color: #9aa4b2;
+          border-radius: 4px;
+        }
+        .dept-chips-container::-webkit-scrollbar-thumb:hover {
+          background-color: #718096;
+        }
+      `}</style>
       {/* 顶部标题 */}
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div className="flex items-center gap-3">
@@ -2037,6 +2090,103 @@ export default function SurgeryRequestPage() {
           </div>
         </CardContent>
       </Card>
+
+      {/* 科室筛选 chips */}
+      <div className="flex items-center gap-2 px-4 py-2 bg-white rounded-lg shadow-sm border border-slate-200 mb-4">
+        <span className="text-sm text-slate-600 shrink-0 font-medium">科室：</span>
+        <button
+          type="button"
+          className="w-7 h-7 rounded-full flex items-center justify-center text-slate-500 hover:bg-slate-100 shrink-0 disabled:opacity-30 disabled:cursor-not-allowed text-lg"
+          aria-label="向左滚动"
+          disabled={!canScrollLeft}
+          onClick={() => {
+            const el = scrollRef.current;
+            if (el) el.scrollBy({ left: -200, behavior: 'smooth' });
+          }}
+        >
+          ‹
+        </button>
+        <div
+          ref={scrollRef}
+          className="flex-1 flex gap-2 overflow-x-auto overflow-y-hidden whitespace-nowrap flex-nowrap pb-1 dept-chips-container"
+          onScroll={() => checkScrollState()}
+          onWheel={(e) => {
+            if (e.shiftKey) return;
+            const el = scrollRef.current;
+            if (!el) return;
+            if (e.deltaY !== 0) {
+              el.scrollLeft += e.deltaY;
+              e.preventDefault();
+            }
+          }}
+          onMouseDown={(e) => {
+            const el = scrollRef.current;
+            if (!el) return;
+            isDraggingRef.current = true;
+            dragStartXRef.current = e.pageX - el.offsetLeft;
+            dragScrollLeftRef.current = el.scrollLeft;
+            el.style.cursor = 'grabbing';
+          }}
+          onMouseMove={(e) => {
+            if (!isDraggingRef.current) return;
+            const el = scrollRef.current;
+            if (!el) return;
+            e.preventDefault();
+            const x = e.pageX - el.offsetLeft;
+            const walk = x - dragStartXRef.current;
+            el.scrollLeft = dragScrollLeftRef.current - walk;
+          }}
+          onMouseUp={() => {
+            isDraggingRef.current = false;
+            const el = scrollRef.current;
+            if (el) el.style.cursor = 'grab';
+          }}
+          onMouseLeave={() => {
+            isDraggingRef.current = false;
+            const el = scrollRef.current;
+            if (el) el.style.cursor = 'grab';
+          }}
+          style={{ cursor: 'grab' }}
+        >
+          <button
+            type="button"
+            className={`px-4 py-1.5 rounded-full text-sm whitespace-nowrap shrink-0 transition-colors ${
+              deptFilter === 'all'
+                ? 'bg-[#2b6cb0] text-white'
+                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+            }`}
+            onClick={() => setDeptFilter('all')}
+          >
+            全部科室
+          </button>
+          {deptList.map((dept) => (
+            <button
+              key={dept}
+              type="button"
+              className={`px-4 py-1.5 rounded-full text-sm whitespace-nowrap shrink-0 transition-colors ${
+                deptFilter === dept
+                  ? 'bg-[#2b6cb0] text-white'
+                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+              }`}
+              onClick={() => setDeptFilter(dept)}
+            >
+              {dept}
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          className="w-7 h-7 rounded-full flex items-center justify-center text-slate-500 hover:bg-slate-100 shrink-0 disabled:opacity-30 disabled:cursor-not-allowed text-lg"
+          aria-label="向右滚动"
+          disabled={!canScrollRight}
+          onClick={() => {
+            const el = scrollRef.current;
+            if (el) el.scrollBy({ left: 200, behavior: 'smooth' });
+          }}
+        >
+          ›
+        </button>
+      </div>
 
       {/* 列表 */}
       <Card className="overflow-hidden rounded-lg shadow-sm">
@@ -2204,15 +2354,17 @@ export default function SurgeryRequestPage() {
                           <X className="w-3.5 h-3.5" />
                         </Button>
                       )}
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="h-7 text-xs text-red-600"
-                        onClick={() => handleAction('delete', item)}
-                        aria-label="删除手术申请"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </Button>
+                      {item.status === 'cancelled' && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-7 text-xs text-red-600"
+                          onClick={() => handleAction('delete', item)}
+                          aria-label="删除手术申请"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </Button>
+                      )}
                     </div>
                   </TableCell>
                 </TableRow>
@@ -3765,6 +3917,7 @@ export default function SurgeryRequestPage() {
               pastMedicalHistory: selectedRecord.pastHistory || '',
               pastSurgeryHistory: (selectedRecord as HisSurgeryRequest & { pastSurgeryHistory?: string }).pastSurgeryHistory || '',
               comorbidities: selectedRecord.comorbidities || '',
+              patientCondition: selectedRecord.patientCondition || '',
               surgeryCode: selectedRecord.surgeryCode || '',
               implants: selectedRecord.implants || '',
               preoperativeMeds: selectedRecord.preoperativeMeds || '',
@@ -4070,7 +4223,7 @@ export default function SurgeryRequestPage() {
             )}
             {actionDialog.type === 'delete' && (
               <p className="text-sm text-slate-600">
-                确定删除该手术申请？删除后无法恢复。
+                确认删除该申请记录？删除后不可恢复。
                 {selectedRecord && (
                   <span className="block mt-2 text-xs text-slate-500">
                     患者：{selectedRecord.patientName}｜手术：{selectedRecord.surgeryName}｜编号：{selectedRecord.requestNo}
@@ -4092,7 +4245,15 @@ export default function SurgeryRequestPage() {
               onClick={confirmAction}
               disabled={isActionPending}
             >
-              <Check className="w-4 h-4 mr-1" /> 确认
+              {actionDialog.type === 'delete' ? (
+                <>
+                  <Trash2 className="w-4 h-4 mr-1" /> 删除
+                </>
+              ) : (
+                <>
+                  <Check className="w-4 h-4 mr-1" /> 确认
+                </>
+              )}
             </Button>
           </DialogFooter>
         </DialogContent>
