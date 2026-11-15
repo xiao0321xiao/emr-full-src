@@ -3005,7 +3005,8 @@ export default function ClinicRecordsPage() {
                            ))}
                          </div>
                        ) : null
-                     )
+                      )
+                    }
                  </div>
 
                 {/* 诊断 */}
