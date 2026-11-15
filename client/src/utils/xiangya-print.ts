@@ -134,45 +134,40 @@ ${PRINT_HEADER_CSS}
     .xy-signature-line,
     .print-signature-line {
       flex: 1;
-      display: inline-block;
+      display: flex;
+      align-items: center;
       min-height: 40px;
-      position: relative;
       margin-left: 10px;
       vertical-align: baseline;
-      border-bottom: 1px solid #94a3b8;
     }
-    /* 签名图：靠右放置于横线上方 */
+    /* 签名图：紧跟姓名右侧 */
     .xy-signature-img,
     .print-signature-img {
-      position: absolute;
-      bottom: 2px;
-      right: 4px;
       max-width: 60%;
       max-height: 36px;
       width: auto;
       height: auto;
       object-fit: contain;
       background: transparent;
+      margin-left: 8px;
+      flex-shrink: 0;
     }
-    /* 打印体名字：靠左显示在横线上方 */
+    /* 打印体名字：靠左显示 */
     .xy-signature-name,
     .print-signature-name {
-      position: absolute;
-      bottom: 2px;
-      left: 6px;
       font-family: "SimSun", "宋体", serif;
       font-size: 14px;
       color: #000;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
     /* 日期文本：在横线上，左对齐，底部贴线 */
     .xy-date-inline,
     .print-date-inline {
-      position: absolute;
-      bottom: 2px;
-      left: 6px;
       font-size: 13px;
       font-family: "SimSun", "宋体", serif;
       white-space: nowrap;
+      flex-shrink: 0;
     }
     .xy-signature-sub,
     .print-signature-sub {

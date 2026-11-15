@@ -190,11 +190,8 @@ export function getPrintSignBlockCss(): string {
     font-family: "SimSun", "宋体", serif;
   }
   .print-sign-value {
-    width: 210px;
-    min-width: 210px;
-    max-width: 210px;
-    flex: none;
-    border-bottom: 1px solid #000;
+    flex: 1;
+    min-width: 0;
     padding: 0 4px 2px 4px;
     text-align: left;
     line-height: 28px;
@@ -205,7 +202,6 @@ export function getPrintSignBlockCss(): string {
     color: #000;
     font-size: 14px;
     font-family: "SimSun", "宋体", serif;
-    overflow: visible;
     box-sizing: border-box;
   }
   .print-sign-name {
