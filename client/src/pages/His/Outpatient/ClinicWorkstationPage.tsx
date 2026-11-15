@@ -298,6 +298,25 @@ interface HistoryRecord {
   chiefComplaint?: string;
   presentIllness?: string;
   treatmentPlan?: string;
+  pastDisease?: string;
+  pastSurgery?: string;
+  pastTransfusion?: string;
+  pastAllergy?: string;
+  personalHistory?: string;
+  familyHistory?: string;
+  peGeneral?: string;
+  peHead?: string;
+  peNeck?: string;
+  peChest?: string;
+  peAbdomen?: string;
+  peExtremities?: string;
+  peNervous?: string;
+  treatmentOpinion?: string;
+  treatDrug?: string;
+  treatSurgery?: string;
+  treatPsychology?: string;
+  treatRehab?: string;
+  treatOther?: string;
 }
 
 interface DiagnosisOption {
@@ -1195,6 +1214,25 @@ export default function ClinicWorkstationPage() {
           chiefComplaint: r.chiefComplaint,
           presentIllness: r.presentIllness,
           treatmentPlan: r.treatmentOpinion,
+          pastDisease: r.pastHistory?.diseaseHistory,
+          pastSurgery: r.pastHistory?.surgeryHistory,
+          pastTransfusion: r.pastHistory?.transfusionHistory,
+          pastAllergy: r.pastHistory?.allergyHistory,
+          personalHistory: r.personalHistory,
+          familyHistory: r.familyHistory,
+          peGeneral: r.physicalExam?.general,
+          peHead: r.physicalExam?.head,
+          peNeck: r.physicalExam?.neck,
+          peChest: r.physicalExam?.chest,
+          peAbdomen: r.physicalExam?.abdomen,
+          peExtremities: r.physicalExam?.extremities,
+          peNervous: r.physicalExam?.nervous,
+          treatmentOpinion: r.treatmentOpinion,
+          treatDrug: r.treatmentPlan?.drug,
+          treatSurgery: r.treatmentPlan?.surgery,
+          treatPsychology: r.treatmentPlan?.psychology,
+          treatRehab: r.treatmentPlan?.rehab,
+          treatOther: typeof r.treatmentPlan?.other === 'string' ? r.treatmentPlan.other : '',
         }));
       setHistoryRecords(patientRecords);
     } catch {
@@ -2705,54 +2743,45 @@ export default function ClinicWorkstationPage() {
 
   const handleQuoteHistory = (record: HistoryRecord) => {
     let appliedCount = 0;
-    // 主诉 → 主诉
-    if (record.chiefComplaint) {
-      const cleanVal = stripQuoteContent(record.chiefComplaint);
-      if (cleanVal) {
-        setChiefComplaint((prev) => {
-          const merged = mergeDedupLines(prev, cleanVal);
-          if (merged === prev) return prev;
-          appliedCount += 1;
-          return merged;
-        });
-      }
-    }
-    // 现病史 → 现病史
-    if (record.presentIllness) {
-      const cleanVal = stripQuoteContent(record.presentIllness);
-      if (cleanVal) {
-        setPresentIllness((prev) => {
-          const merged = mergeDedupLines(prev, cleanVal);
-          if (merged === prev) return prev;
-          appliedCount += 1;
-          return merged;
-        });
-      }
-    }
-    // 诊断 / 初步诊断 → 门诊诊断（语义映射：历史诊断填入当前门诊诊断字段）
-    if (record.diagnosis) {
-      const cleanVal = stripQuoteContent(record.diagnosis);
-      if (cleanVal) {
-        setConsultDiagnosis((prev) => {
-          const merged = mergeDedupLines(prev, cleanVal);
-          if (merged === prev) return prev;
-          appliedCount += 1;
-          return merged;
-        });
-      }
-    }
-    // 治疗方案 → 诊疗意见（处置计划）
-    if (record.treatmentPlan) {
-      const cleanVal = stripQuoteContent(record.treatmentPlan);
-      if (cleanVal) {
-        setTreatmentOpinion((prev) => {
-          const merged = mergeDedupLines(prev, cleanVal);
-          if (merged === prev) return prev;
-          appliedCount += 1;
-          return merged;
-        });
-      }
-    }
+
+    const applyField = (
+      value: string | undefined,
+      setter: React.Dispatch<React.SetStateAction<string>>,
+    ): void => {
+      if (!value) return;
+      const cleanVal = stripQuoteContent(value);
+      if (!cleanVal) return;
+      setter((prev) => {
+        const merged = mergeDedupLines(prev, cleanVal);
+        if (merged === prev) return prev;
+        appliedCount += 1;
+        return merged;
+      });
+    };
+
+    applyField(record.chiefComplaint, setChiefComplaint);
+    applyField(record.presentIllness, setPresentIllness);
+    applyField(record.pastDisease, setPastDisease);
+    applyField(record.pastSurgery, setPastSurgery);
+    applyField(record.pastTransfusion, setPastTransfusion);
+    applyField(record.pastAllergy, setPastAllergy);
+    applyField(record.personalHistory, setPersonalHistory);
+    applyField(record.familyHistory, setFamilyHistory);
+    applyField(record.peGeneral, setPeGeneral);
+    applyField(record.peHead, setPeHead);
+    applyField(record.peNeck, setPeNeck);
+    applyField(record.peChest, setPeChest);
+    applyField(record.peAbdomen, setPeAbdomen);
+    applyField(record.peExtremities, setPeExtremities);
+    applyField(record.peNervous, setPeNervous);
+    applyField(record.diagnosis, setConsultDiagnosis);
+    applyField(record.treatmentOpinion, setTreatmentOpinion);
+    applyField(record.treatDrug, setTreatDrug);
+    applyField(record.treatSurgery, setTreatSurgery);
+    applyField(record.treatPsychology, setTreatPsychology);
+    applyField(record.treatRehab, setTreatRehab);
+    applyField(record.treatOther, setTreatOther);
+
     if (appliedCount > 0) {
       toast.success(`已引用历史病历内容（${appliedCount} 个字段）`);
     } else {
