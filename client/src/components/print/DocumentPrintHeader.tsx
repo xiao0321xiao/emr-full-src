@@ -19,7 +19,7 @@ const DEFAULT_NAME = '奶龙国第一人民医院';
 const DEFAULT_EN = "NAILONGGUO FIRST PEOPLE'S HOSPITAL";
 
 export const HEADER_WIDTH_PX = 642.844;
-export const DIVIDER_WIDTH_PX = 642.844;
+export const DIVIDER_WIDTH_PX = '100%';
 const EMBLEM_DEFAULT_PX = 64;
 const EMBLEM_GAP_PX = 16;
 
@@ -78,7 +78,7 @@ export function DocumentPrintHeader({
   const containerCls = cls + ' is-ready';
 
   return (
-    <div className={containerCls} style={{ width: `${HEADER_WIDTH_PX}px` }}>
+    <div className={containerCls} style={{ width: '100%' }}>
       <div className="doc-header-row-wrap">
         <div className="doc-header-row" data-role="header-row">
           {!emblemFailed && (
@@ -144,12 +144,11 @@ export function DocumentPrintHeader({
         <div
           className="doc-header-divider"
           style={{
-            width: DIVIDER_WIDTH_PX,
+            width: '100%',
             height: 2,
-            margin: '0 auto',
+            margin: '12px 0 0',
             background: '#1f2937',
             display: 'block',
-            marginTop: 12,
           }}
         />
       )}
@@ -184,7 +183,7 @@ export function buildDocumentHeaderHtml(
     : '';
 
   return `
-<div class="${cls} is-ready" style="width:${HEADER_WIDTH_PX}px;display:block;visibility:visible;opacity:1;" data-emblem-mode="${emblemMode}" data-name-row-scale="${nameRowScale}" data-measured="true">
+<div class="${cls} is-ready" style="width:100%;display:block;visibility:visible;opacity:1;" data-emblem-mode="${emblemMode}" data-name-row-scale="${nameRowScale}" data-measured="true">
   <div class="doc-header-row-wrap" data-role="header-row-wrap">
     <div class="doc-header-row" data-role="header-row">
       <span class="doc-emblem-wrap" data-role="emblem-wrap">
@@ -200,13 +199,13 @@ export function buildDocumentHeaderHtml(
     <div class="doc-record-title" data-role="cn-title">${title}</div>
     ${titleEnHtml}
   </div>
-  ${showDivider ? `<div class="doc-header-divider" style="width:${DIVIDER_WIDTH_PX}px;height:2px;margin:12px auto 0;background:#1f2937;display:block;"></div>` : ''}
+  ${showDivider ? `<div class="doc-header-divider" style="width:100%;height:2px;margin:12px 0 0;background:#1f2937;display:block;"></div>` : ''}
 </div>`;
 }
 
 export const DOCUMENT_HEADER_CSS = `
-.doc-print-header { width: ${HEADER_WIDTH_PX}px; margin: 0 auto 16px; page-break-after: avoid; break-after: avoid; box-sizing: border-box; transition: none !important; }
-.doc-print-header .doc-header-divider { display: block; height: 2px; background: #1f2937; margin: 12px auto 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.doc-print-header { width: 100%; margin: 0 0 16px; page-break-after: avoid; break-after: avoid; box-sizing: border-box; transition: none !important; }
+.doc-print-header .doc-header-divider { display: block; height: 2px; background: #1f2937; margin: 12px 0 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .doc-print-header .doc-header-row-wrap { width: 100%; display: flex; justify-content: center; overflow: visible; visibility: visible; opacity: 1; transition: none !important; }
 .doc-print-header .doc-header-row { display: flex; align-items: center; justify-content: center; gap: ${EMBLEM_GAP_PX}px; margin-bottom: 4px; transition: none !important; }
 .doc-print-header .doc-emblem-wrap { flex-shrink: 0; display: flex; align-items: center; overflow: visible; visibility: visible; opacity: 1; transition: none !important; filter: none; content-visibility: auto; }
