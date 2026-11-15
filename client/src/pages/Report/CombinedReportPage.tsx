@@ -109,7 +109,7 @@ const CombinedReportPage: React.FC = () => {
   const [selectedRecordId, setSelectedRecordId] = useState<string>('');
 
   const reportNo = useMemo(() => generateReportNo(), []);
-  const reportDateStr = useMemo(() => formatDate(new Date().toISOString()), []);
+  const reportDateStr = useMemo(() => formatDateTime(new Date().toISOString()), []);
 
   useEffect(() => {
     if (ids.length < 1) {
@@ -470,7 +470,7 @@ const CombinedReportPage: React.FC = () => {
                               background: '#f7fafc',
                             }}
                           >
-                            判断标准：{remark || '暂无'}
+                            判断标准：{remark || '—'}
                           </td>
                         </tr>
                       </tbody>
@@ -556,21 +556,24 @@ const CombinedReportPage: React.FC = () => {
                 }}
               >
                 <span style={{ color: '#4a5568', flexShrink: 0 }}>主 试 人：</span>
-                <div style={{ flex: 1, display: 'flex', justifyContent: 'flex-end', alignItems: 'center', minHeight: '32px' }}>
+                <div style={{ flex: 1, display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '32px' }}>
                   {signatureUrl ? (
-                    <UIImage
-                      src={signatureUrl}
-                      alt="主试人签名"
-                      style={{
-                        height: '28px',
-                        maxWidth: '140px',
-                        objectFit: 'contain',
-                        pointerEvents: 'none',
-                      }}
-                      onError={(e) => {
-                        (e.target as HTMLImageElement).style.display = 'none';
-                      }}
-                    />
+                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '2px' }}>
+                      <UIImage
+                        src={signatureUrl}
+                        alt="主试人签名"
+                        style={{
+                          height: '26px',
+                          maxWidth: '120px',
+                          objectFit: 'contain',
+                          pointerEvents: 'none',
+                        }}
+                        onError={(e) => {
+                          (e.target as HTMLImageElement).style.display = 'none';
+                        }}
+                      />
+                      <span style={{ fontSize: '11px', color: '#4a5568' }}>{doctorName}</span>
+                    </div>
                   ) : (
                     <span style={{ fontFamily: 'KaiTi, STKaiti, serif', fontSize: '18px', color: '#2d3748' }}>
                       {doctorName}
@@ -583,17 +586,18 @@ const CombinedReportPage: React.FC = () => {
                   padding: '8px 12px 10px',
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'flex-end', gap: '8px', width: '100%' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', width: '100%' }}>
                   <span style={{ color: '#4a5568', flexShrink: 0, whiteSpace: 'nowrap' }}>报告日期：</span>
                   <span
                     style={{
                       flex: 1,
                       borderBottom: '1px solid #2d3748',
                       paddingBottom: '2px',
-                      textAlign: 'left',
+                      textAlign: 'center',
                       whiteSpace: 'nowrap',
                       color: '#2d3748',
                       minWidth: 0,
+                      fontSize: '12px',
                     }}
                   >
                     {reportDateStr}
