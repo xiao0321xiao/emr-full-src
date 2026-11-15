@@ -356,14 +356,16 @@ const ClinicListPage = () => {
     const patientName = record.patientName || '患者';
     const fileName = `门诊病历_${patientName}_${visitDate}`;
 
-    const preliminaryText = record.preliminaryImpressions?.length
-      ? record.preliminaryImpressions.map((item: { diseaseName?: string; displayName?: string; diseaseKey?: string; suspected?: boolean }) => {
-          const name = item.diseaseName || item.displayName
-            || getDiagnosisDisplayName(item.diseaseKey || '', item.displayName)
-            || item.diseaseKey
-            || '';
-          return `${name}${item.suspected ? '？' : ''}`;
-        }).join('、')
+    const prelimNormalized = normalizeDiagnosisList(
+      (record.preliminaryImpressions || []).map((item: { diseaseKey?: string; diseaseName?: string; displayName?: string; suspected?: boolean; isSuspected?: boolean }) => ({
+        diseaseKey: item.diseaseKey || '',
+        diseaseName: item.diseaseName,
+        displayName: item.displayName,
+        isSuspected: item.suspected ?? item.isSuspected ?? false,
+      })),
+    );
+    const preliminaryText = prelimNormalized.length > 0
+      ? prelimNormalized.map((item, i) => `${i + 1}. ${item.name}${item.isSuspected ? '？' : ''}`).join('<br/>')
       : '—';
 
     const diagnosesText = record.diagnoses?.length

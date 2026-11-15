@@ -403,6 +403,8 @@ export function normalizeDiagnosisList(
     if (explicitName) {
       name = explicitName;
     } else {
+      // 自定义诊断且无显式名称 → 整条丢弃，不显示编码也不显示占位
+      if (isCustom) continue;
       name = getDiagnosisDisplayName(item.diseaseKey, item.displayName);
     }
 

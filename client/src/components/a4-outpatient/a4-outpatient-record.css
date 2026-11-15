@@ -586,3 +586,30 @@
 .a4-record-print .text-indent-2 {
   text-indent: 2em;
 }
+
+.a4-record-print .diag-number-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.a4-record-print .diag-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  line-height: 1.6;
+  font-size: 14px;
+  font-family: SimSun, '宋体', serif;
+  color: #000;
+}
+.a4-record-print .diag-num {
+  flex-shrink: 0;
+  min-width: 20px;
+  font-family: SimSun, '宋体', serif;
+  color: #000;
+}
+.a4-record-print .diag-name {
+  flex: 1;
+  word-break: break-all;
+  font-family: SimSun, '宋体', serif;
+  color: #000;
+}

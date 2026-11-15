@@ -182,7 +182,7 @@ import {
 import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
 import { QRCodeSVG } from 'qrcode.react';
 import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
-import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
+import { getDiagnosisDisplayName, resolveDiagnosisItemName } from '@client/src/utils/icd-diagnosis-map';
 import { numberToChinese } from '@client/src/utils/ward-name';
 import { getWardStatsByDepartment, getBedsByWard, type BedItem } from '@client/src/data/beds';
 import { exportHospitalCertificateToDocx } from '@client/src/utils/export-hospital-certificate-docx';
@@ -3027,7 +3027,12 @@ const ClinicConsultPage = () => {
       auxiliaryExamSpecialtyExams: record.auxiliaryExamSpecialtyExams,
       preliminaryImpressions: (record.preliminaryDiagnoses ?? []).map((d) => ({
         diseaseKey: d.diseaseKey,
-        diseaseName: d.customName || d.diseaseKey,
+        diseaseName: resolveDiagnosisItemName({
+          diseaseKey: d.diseaseKey,
+          diseaseName: d.customName,
+          displayName: d.customName,
+          customName: d.customName,
+        }) || d.customName || '',
         suspected: d.isSuspected ?? false,
       })),
       diagnoses: apiDiagnoses,
