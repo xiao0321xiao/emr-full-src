@@ -12,6 +12,7 @@ import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
 import { getDoctorSignature, preloadSignatures } from '@client/src/utils/doctor-signature';
 import { scales } from '@client/src/data/scales';
 import { Image as UIImage } from '@client/src/components/ui/image';
+import hospitalEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 
 const PAGE_PADDING_MM = 20;
 
@@ -114,11 +115,43 @@ const SCL90_FACTOR_ORDER = [
   '敌对', '恐怖', '偏执', '精神病性', '其它',
 ];
 
-function getScl90FactorColor(avg: number): string {
-  if (avg < 1.5) return '#28a745';
-  if (avg < 2) return '#f0a020';
-  if (avg < 3) return '#dd6b20';
-  return '#dc3545';
+function getLevelColor(level: string): string {
+  const text = level || '';
+  // 绿色：正常/阴性/无/良好/稳定/中间型
+  if (
+    text.includes('阴性') ||
+    text.includes('正常') ||
+    text.includes('无') ||
+    text.includes('良好') ||
+    text.includes('稳定') ||
+    text.includes('中间型')
+  ) {
+    return '#28a745';
+  }
+  // 橙色：轻度/可能/中度/中等/偏高/不稳定/内向/外向/掩饰
+  if (
+    text.includes('轻度') ||
+    text.includes('可能') ||
+    text.includes('中度') ||
+    text.includes('中等') ||
+    text.includes('偏高') ||
+    text.includes('不稳定') ||
+    text.includes('内向') ||
+    text.includes('外向') ||
+    text.includes('掩饰')
+  ) {
+    return '#dd6b20';
+  }
+  // 红色：阳性/重度/严重/高
+  if (
+    text.includes('阳性') ||
+    text.includes('重度') ||
+    text.includes('严重') ||
+    text.includes('高')
+  ) {
+    return '#dc3545';
+  }
+  return '#718096';
 }
 
 function getScl90FactorLevel(avg: number): string {
@@ -152,7 +185,7 @@ function getScl90FactorRows(record: GetAssessmentResponse): Scl90FactorRow[] {
       avg: Math.round(avg * 100) / 100,
       norm: f.normText || '-',
       level: getScl90FactorLevel(avg),
-      color: getScl90FactorColor(avg),
+      color: getLevelColor(getScl90FactorLevel(avg)),
       desc: f.desc || '',
     });
   }
@@ -255,26 +288,7 @@ function calcEpqResult(record: GetAssessmentResponse): EpqResult {
   return { hasData, rawScores, tScores, temperament, levels, interpretations };
 }
 
-function getClinicalColor(conclusion: string, scaleKey: string): string {
-  const text = conclusion || '';
-  if (scaleKey === 'epq') {
-    // EPQ 无阴阳性，正常/中间型为绿色
-    if (text.includes('正常') || text.includes('稳定') || text.includes('中间型')) return '#28a745';
-    if (text.includes('偏高') || text.includes('不稳定') || text.includes('内向') || text.includes('外向')) return '#f0a020';
-    return '#333';
-  }
-  // 通用规则：阴性/正常/无 → 绿；轻度/可能/中等 → 橙；重度/严重/阳性 → 红
-  if (text.includes('阴性') || text.includes('无') || text.includes('正常') || text.includes('良好')) {
-    return '#28a745';
-  }
-  if (text.includes('轻度') || text.includes('可能') || text.includes('中度') || text.includes('中等')) {
-    return '#f0a020';
-  }
-  if (text.includes('重度') || text.includes('严重') || text.includes('阳性') || text.includes('高')) {
-    return '#dc3545';
-  }
-  return '#c53030';
-}
+
 
 const CombinedReportPage: React.FC = () => {
   const [searchParams] = useSearchParams();
@@ -539,6 +553,16 @@ const CombinedReportPage: React.FC = () => {
     try {
       await exportA4PagedImages(reportRef.current, {
         fileName: `心理测评综合报告_${patientName}_${reportDateStr}`,
+        overlayImages: [
+          {
+            dataUrl: hospitalEmblem,
+            x: 151,
+            y: 151,
+            width: 128,
+            height: 128,
+            circular: true,
+          },
+        ],
       });
       toast.success('导出图片成功');
     } catch (err: unknown) {
@@ -703,15 +727,31 @@ const CombinedReportPage: React.FC = () => {
             boxSizing: 'border-box',
           }}
         >
-          {/* 表头：院名 + 二级标题（无院徽） */}
+          {/* 表头：院徽 + 院名 + 二级标题 */}
           <div
             style={{
               width: '100%',
               textAlign: 'center',
               marginBottom: '20px',
               boxSizing: 'border-box',
+              position: 'relative',
+              minHeight: '64px',
             }}
           >
+            <img
+              src={hospitalEmblem}
+              alt="院徽"
+              style={{
+                position: 'absolute',
+                left: 0,
+                top: 0,
+                width: '64px',
+                height: '64px',
+                borderRadius: '50%',
+                objectFit: 'contain',
+                pointerEvents: 'none',
+              }}
+            />
             <div
               style={{
                 fontFamily: '"SimHei", "黑体", "STHeiti", sans-serif',
@@ -931,7 +971,7 @@ const CombinedReportPage: React.FC = () => {
                         marginBottom: '10px',
                       }}
                     >
-                      {idx + 1}. {record.scaleName}
+                      {idx + 1}. {record.scaleName} .
                     </div>
 
                     {/* 三行表格 */}
@@ -954,7 +994,7 @@ const CombinedReportPage: React.FC = () => {
                         <tr>
                           <td style={tableTdCenter}>{record.totalScore}</td>
                           <td style={tableTdCenter}>{scoreRange}</td>
-                          <td style={{ ...tableTdLeft, color: getClinicalColor(clinicalConclusion, record.scaleKey), fontWeight: 600 }}>
+                          <td style={{ ...tableTdLeft, color: getLevelColor(clinicalConclusion), fontWeight: 600 }}>
                             {clinicalConclusion}
                           </td>
                         </tr>
@@ -1006,6 +1046,7 @@ const CombinedReportPage: React.FC = () => {
                                 <th style={sclFactorThStyle}>因子均分</th>
                                 <th style={sclFactorThStyle}>常模参考</th>
                                 <th style={sclFactorThStyle}>严重程度</th>
+                                <th style={{ ...sclFactorThStyle, textAlign: 'left' }}>解读</th>
                               </tr>
                             </thead>
                             <tbody>
@@ -1014,22 +1055,25 @@ const CombinedReportPage: React.FC = () => {
                                   <td style={{ ...sclFactorTdLeft, fontWeight: 600 }}>{row.name}</td>
                                   <td style={sclFactorTdCenter}>{row.avg.toFixed(2)}</td>
                                   <td style={sclFactorTdCenter}>{row.norm}</td>
-                                  <td style={{ ...sclFactorTdCenter, color: row.color, fontWeight: 600 }}>{row.level}</td>
+                                  <td style={{ ...sclFactorTdCenter, color: getLevelColor(row.level), fontWeight: 600 }}>{row.level}</td>
+                                  <td style={{ ...sclFactorTdLeft, fontSize: '11px', color: '#4a5568' }}>{row.desc}</td>
                                 </tr>
                               ))}
                               <tr>
                                 <td style={{ ...sclFactorTdLeft, fontWeight: 600 }}>阳性项目数</td>
                                 <td style={sclFactorTdCenter}>{pos.positiveItems}</td>
                                 <td style={sclFactorTdCenter}>常模 24.92±18.41</td>
-                                <td style={{ ...sclFactorTdCenter, color: pos.positiveItems >= 43 ? '#dc3545' : '#28a745', fontWeight: 600 }}>
+                                <td style={{ ...sclFactorTdCenter, color: getLevelColor(pos.positiveItems >= 43 ? '阳性' : '正常'), fontWeight: 600 }}>
                                   {pos.positiveItems >= 43 ? '阳性' : '正常'}
                                 </td>
+                                <td style={{ ...sclFactorTdLeft, fontSize: '11px', color: '#4a5568' }}>阳性项目数 ≥43 提示筛查阳性</td>
                               </tr>
                               <tr>
                                 <td style={{ ...sclFactorTdLeft, fontWeight: 600 }}>阳性症状均分</td>
                                 <td style={sclFactorTdCenter}>{pos.positiveAvg.toFixed(2)}</td>
                                 <td style={sclFactorTdCenter}>—</td>
                                 <td style={sclFactorTdCenter}>—</td>
+                                <td style={{ ...sclFactorTdLeft, fontSize: '11px', color: '#4a5568' }}>阳性项目的平均严重程度</td>
                               </tr>
                             </tbody>
                           </table>
@@ -1070,7 +1114,7 @@ const CombinedReportPage: React.FC = () => {
                                     <td style={sclFactorTdCenter}>
                                       {typeof epq.tScores[key] === 'number' ? epq.tScores[key].toFixed(1) : '-'}
                                     </td>
-                                    <td style={{ ...sclFactorTdCenter, color: '#28a745', fontWeight: 600 }}>
+                                    <td style={{ ...sclFactorTdCenter, color: getLevelColor(epq.levels[key] || ''), fontWeight: 600 }}>
                                       {epq.levels[key] || '-'}
                                     </td>
                                   </tr>
@@ -1116,7 +1160,7 @@ const CombinedReportPage: React.FC = () => {
                               {dims.map((key) => {
                                 const t = epq.tScores[key];
                                 const h = typeof t === 'number' ? Math.max(4, (t / barMax) * 140) : 4;
-                                const color = typeof t === 'number' && (t <= 38.5 || t >= 61.5) ? '#dd6b20' : '#3182ce';
+                                const color = getLevelColor(epq.levels[key] || '');
                                 return (
                                   <div key={key} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', flex: 1 }}>
                                     <div style={{ fontSize: '11px', color: '#4a5568', marginBottom: '2px', fontWeight: 600 }}>
