@@ -233,7 +233,7 @@ const FONT_FAMILIES = ['宋体', '仿宋', '黑体', '楷体', '微软雅黑'];
 const FONT_SIZES = [12, 14, 16, 18, 20, 22, 24, 28, 32, 36, 42, 48];
 const LINE_HEIGHTS = [1.0, 1.2, 1.5, 1.75, 2.0, 2.5, 3.0];
 const MARGIN_PRESETS = [
-  { label: '普通', top: 2.54, bottom: 2.54, left: 3.17, right: 3.17 },
+  { label: '普通', top: 1.27, bottom: 1.27, left: 1.37, right: 1.37 },
   { label: '窄', top: 1.27, bottom: 1.27, left: 1.27, right: 1.27 },
   { label: '宽', top: 3.81, bottom: 3.81, left: 5.08, right: 5.08 },
 ];
@@ -999,11 +999,18 @@ ${content}
         display: 'flex',
         flexDirection: 'column',
         height: '100vh',
-        backgroundColor: '#e5e7eb',
+        backgroundColor: '#eceff3',
         overflow: 'hidden',
         fontFamily: '"Microsoft YaHei", sans-serif',
       }}
     >
+      <style>{`
+        .template-editor-scroll::-webkit-scrollbar { width: 10px; height: 10px; }
+        .template-editor-scroll::-webkit-scrollbar-track { background: #f1f3f6; }
+        .template-editor-scroll::-webkit-scrollbar-thumb { background: #c7ced8; border-radius: 5px; }
+        .template-editor-scroll::-webkit-scrollbar-thumb:hover { background: #aab4c1; }
+        .template-editor-scroll { scrollbar-width: thin; scrollbar-color: #c7ced8 #f1f3f6; }
+      `}</style>
       {/* Title bar */}
       <div
         style={{
@@ -1377,13 +1384,14 @@ ${content}
       >
         {/* Editor area with ruler and line numbers */}
         <div
+          className="template-editor-scroll"
           style={{
             flex: 1,
             overflow: 'auto',
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
-            padding: '20px 20px 40px',
+            padding: '20px 0 40px',
           }}
         >
           {/* Horizontal ruler + vertical ruler + editor stack */}
@@ -1391,9 +1399,10 @@ ${content}
             style={{
               display: 'flex',
               flexDirection: 'column',
-              boxShadow: '0 2px 8px rgba(0,0,0,0.15)',
+              boxShadow: '0 1px 8px rgba(0,0,0,0.14)',
               transform: `scale(${zoom / 100})`,
               transformOrigin: 'top center',
+              margin: '0 26px',
             }}
           >
             {/* Top spacer + horizontal ruler */}

@@ -503,10 +503,24 @@ export default function EmrWorkbenchPage() {
                             fontSize: '13px',
                             fontWeight: 500,
                             color: '#303133',
-                            background: 'none',
+                            background: 'transparent',
                             border: 'none',
                             cursor: 'pointer',
                             textAlign: 'left',
+                            transition: 'none',
+                            boxShadow: 'none',
+                          }}
+                          onMouseEnter={(e) => {
+                            e.currentTarget.style.background = 'transparent';
+                            e.currentTarget.style.color = '#303133';
+                            e.currentTarget.style.boxShadow = 'none';
+                            e.currentTarget.style.transform = 'none';
+                          }}
+                          onMouseLeave={(e) => {
+                            e.currentTarget.style.background = 'transparent';
+                            e.currentTarget.style.color = '#303133';
+                            e.currentTarget.style.boxShadow = 'none';
+                            e.currentTarget.style.transform = 'none';
                           }}
                         >
                           {expandedGroups.has(group.key) ? (
@@ -546,15 +560,32 @@ export default function EmrWorkbenchPage() {
                                     selectedTemplateKey === tpl.key
                                       ? '#2b6cb0'
                                       : '#606266',
-                                  background:
-                                    selectedTemplateKey === tpl.key
-                                      ? '#ecf5ff'
-                                      : 'transparent',
+                                  background: 'transparent',
                                   border: 'none',
                                   borderRadius: '4px',
                                   cursor: 'pointer',
                                   textAlign: 'left',
                                   margin: '1px 6px 1px 0',
+                                  transition: 'none',
+                                  boxShadow: 'none',
+                                }}
+                                onMouseEnter={(e) => {
+                                  e.currentTarget.style.background = 'transparent';
+                                  e.currentTarget.style.color =
+                                    selectedTemplateKey === tpl.key
+                                      ? '#2b6cb0'
+                                      : '#606266';
+                                  e.currentTarget.style.boxShadow = 'none';
+                                  e.currentTarget.style.transform = 'none';
+                                }}
+                                onMouseLeave={(e) => {
+                                  e.currentTarget.style.background = 'transparent';
+                                  e.currentTarget.style.color =
+                                    selectedTemplateKey === tpl.key
+                                      ? '#2b6cb0'
+                                      : '#606266';
+                                  e.currentTarget.style.boxShadow = 'none';
+                                  e.currentTarget.style.transform = 'none';
                                 }}
                               >
                                 <File size={12} style={{ flexShrink: 0 }} />
@@ -606,7 +637,7 @@ export default function EmrWorkbenchPage() {
               minWidth: 0,
               position: 'relative',
               overflow: 'hidden',
-              background: '#f3f5f7',
+              background: '#eceff3',
             }}
           >
             {/* 编辑器画布外框（模拟A4纸在区域内） */}

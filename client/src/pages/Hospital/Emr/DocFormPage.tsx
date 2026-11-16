@@ -558,29 +558,29 @@ function HospitalHeader({
               width: '100%',
               lineHeight: '1.8',
               display: 'grid',
-              gridTemplateColumns: 'repeat(4, 1fr)',
-              gap: '0 8px',
-              rowGap: '2px',
+              gridTemplateColumns: 'repeat(5, 1fr)',
+              gap: '4px 12px',
             }}
           >
             <PatientInfoItem label="姓 名" value={patientInfo.patientName} />
             <PatientInfoItem label="性 别" value={patientInfo.gender} />
             <PatientInfoItem label="年 龄" value={formatAge(patientInfo.age)} />
             <PatientInfoItem label="科 别" value={patientInfo.department} />
-            {/* 第2行：病区+床号(第1列) + 住院号(第2列) + 入院日期(第3列) + 出院日期(第4列) */}
-            <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap', minWidth: 0, width: '100%' }}>
-              <span style={{ whiteSpace: 'nowrap', flexShrink: 0, fontSize: '11px', minWidth: '44px', textAlign: 'justify', textAlignLast: 'justify' }}>病 区：</span>
-              <span style={{ flex: '0 1 auto', minWidth: 0, padding: '0 2px', lineHeight: '1.4', textAlign: 'left', whiteSpace: 'nowrap', overflow: 'visible', fontSize: '11px', borderBottom: '1px solid #333', maxWidth: '120px', width: '120px' }}>
-                {patientInfo.ward || ''}
-              </span>
-              <span style={{ whiteSpace: 'nowrap', flexShrink: 0, fontSize: '11px', marginLeft: '6px', minWidth: '44px', textAlign: 'justify', textAlignLast: 'justify' }}>床 号：</span>
-              <span style={{ flex: '0 1 auto', minWidth: 0, padding: '0 2px', lineHeight: '1.4', textAlign: 'left', whiteSpace: 'nowrap', overflow: 'visible', fontSize: '11px', borderBottom: '1px solid #333', maxWidth: '80px' }}>
-                {patientInfo.bedNo || ''}
-              </span>
+            <PatientInfoItem label="床 号" value={patientInfo.bedNo} />
+            {/* 第2行：病区 + 住院号 + 入院日期 + 出院日期（比例 1:1:1.45:1.45） */}
+            <div
+              style={{
+                gridColumn: '1 / -1',
+                display: 'grid',
+                gridTemplateColumns: '1fr 1fr 1.45fr 1.45fr',
+                columnGap: '12px',
+              }}
+            >
+              <PatientInfoItem label="病 区" value={patientInfo.ward} />
+              <PatientInfoItem label="住院号" value={patientInfo.inpatientNo} noEllipsis />
+              <PatientInfoItem label="入院日期" value={patientInfo.admissionDate} noEllipsis />
+              <PatientInfoItem label="出院日期" value={patientInfo.dischargeDate} noEllipsis />
             </div>
-            <PatientInfoItem label="住院号" value={patientInfo.inpatientNo} noEllipsis />
-            <PatientInfoItem label="入院日期" value={patientInfo.admissionDate} />
-            <PatientInfoItem label="出院日期" value={patientInfo.dischargeDate} />
           </div>
         </div>
       )}
@@ -2081,12 +2081,12 @@ export default function DocFormPage() {
               fontSize: '13px',
               fontFamily: '"SimSun", "宋体", serif',
               display: 'grid',
-              gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+              gridTemplateColumns: 'repeat(5, minmax(0, 1fr))',
               gridAutoRows: 'auto',
-              columnGap: 0,
-              rowGap: '2px',
+              columnGap: '12px',
+              rowGap: '4px',
             }}>
-              {/* 第1行：姓名、性别、年龄、科别 */}
+              {/* 第1行：姓名、性别、年龄、科别、床号 */}
               <EditablePatientField
                 label="姓 名"
                 value={String(record.patientName || record.formData.patientName || '')}
@@ -2118,87 +2118,45 @@ export default function DocFormPage() {
                   updateField('dept', v);
                 }}
               />
-              {/* 第2行：病区+床号、住院号、入院日期、出院日期（住院号与上行性别同列对齐） */}
-              {/* 第1列：病区 + 床号 并排 */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '2px', minWidth: 0 }}>
-                <span style={{
-                  display: 'inline-block',
-                  width: '5em',
-                  textAlign: 'justify',
-                  textAlignLast: 'justify',
-                  whiteSpace: 'nowrap',
-                  flex: '0 0 auto',
-                  paddingRight: '4px',
-                  fontSize: '13px',
-                }}>
-                  病 区：
-                </span>
-                <span
-                  onClick={() => {}}
-                  style={{
-                    flex: '0 0 auto',
-                    minWidth: 0,
-                    width: '120px',
-                    cursor: 'text',
-                    whiteSpace: 'nowrap',
-                    overflow: 'visible',
-                    fontSize: '13px',
-                    color: '#000',
-                    padding: '1px 0',
-                    borderBottom: '1px solid #94a3b8',
-                    display: 'inline-block',
-                    maxWidth: '120px',
+              <EditablePatientField
+                label="床 号"
+                value={String(record.formData.bedNo || '')}
+                onChange={(v) => updateField('bedNo', v)}
+              />
+              {/* 第2行：病区 + 住院号 + 入院日期 + 出院日期（比例 1:1:1.45:1.45） */}
+              <div style={{
+                gridColumn: '1 / -1',
+                display: 'grid',
+                gridTemplateColumns: '1fr 1fr 1.45fr 1.45fr',
+                columnGap: '12px',
+              }}>
+                <EditablePatientField
+                  label="病 区"
+                  value={String(record.formData.ward || '')}
+                  onChange={(v) => updateField('ward', v)}
+                />
+                <EditablePatientField
+                  label="住院号"
+                  value={String(record.formData.inpatientNo || record.formData.patientNo || '')}
+                  onChange={(v) => {
+                    updateField('inpatientNo', v);
+                    updateField('patientNo', v);
                   }}
-                >
-                  {String(record.formData.ward || '')}
-                </span>
-                <span style={{
-                  display: 'inline-block',
-                  marginLeft: '6px',
-                  whiteSpace: 'nowrap',
-                  flex: '0 0 auto',
-                  fontSize: '13px',
-                }}>
-                  床 号：
-                </span>
-                <span
-                  style={{
-                    flex: '0 0 auto',
-                    minWidth: 0,
-                    width: '80px',
-                    whiteSpace: 'nowrap',
-                    overflow: 'visible',
-                    fontSize: '13px',
-                    color: '#000',
-                    padding: '1px 0',
-                    borderBottom: '1px solid #94a3b8',
-                    display: 'inline-block',
-                    maxWidth: '80px',
-                  }}
-                >
-                  {String(record.formData.bedNo || '')}
-                </span>
+                  noEllipsis
+                />
+                <EditablePatientField
+                  label="入院日期"
+                  value={String(record.formData.admissionDate || '')}
+                  onChange={(v) => updateField('admissionDate', v)}
+                  noEllipsis
+                />
+                <EditablePatientField
+                  label="出院日期"
+                  value={String(record.formData.dischargeDate || '')}
+                  onChange={(v) => updateField('dischargeDate', v)}
+                  noEllipsis
+                />
               </div>
-              <EditablePatientField
-                label="住院号"
-                value={String(record.formData.inpatientNo || record.formData.patientNo || '')}
-                onChange={(v) => {
-                  updateField('inpatientNo', v);
-                  updateField('patientNo', v);
-                }}
-                noEllipsis
-              />
-              <EditablePatientField
-                label="入院日期"
-                value={String(record.formData.admissionDate || '')}
-                onChange={(v) => updateField('admissionDate', v)}
-              />
-              <EditablePatientField
-                label="出院日期"
-                value={String(record.formData.dischargeDate || '')}
-                onChange={(v) => updateField('dischargeDate', v)}
-              />
-              {/* 注意：顺序已调整为「入院日期、出院日期」，与编辑态一致 */}
             </div>
           )}
               {template.id === 54 && (
@@ -3013,34 +2971,25 @@ function renderFormSections(
           }}
           placeholder={field.placeholder || getFieldPlaceholder(field.label, field.section)}
           rows={1}
-          className="w-full text-sm bg-transparent focus-visible:ring-0 focus-visible:outline-none resize-y doc-field-textarea doc-diagnosis-textarea"
+          className="w-full text-sm focus-visible:ring-0 focus-visible:outline-none resize-y doc-field-textarea doc-diagnosis-textarea"
           style={{
             fontFamily: '"SimSun", "宋体", serif',
-            lineHeight: '1.8',
-            minHeight: '1.8em',
+            lineHeight: '1.6',
+            minHeight: '1.6em',
             height: 'auto',
-            padding: '2px 4px',
+            padding: '4px 6px',
             boxSizing: 'border-box',
             resize: 'vertical',
             overflow: 'auto',
-            border: 'none',
-            borderBottom: '1px dashed #9aa3af',
-            borderRadius: 0,
-            background: 'transparent',
+            border: '1px solid #cbd5e1',
+            borderRadius: '4px',
+            background: '#fff',
             outline: 'none',
-          }}
-          onFocus={(e) => {
-            e.currentTarget.style.outline = '1px solid #94a3b8';
-            e.currentTarget.style.outlineOffset = '1px';
-          }}
-          onBlur={(e) => {
-            e.currentTarget.style.outline = 'none';
-            e.currentTarget.style.outlineOffset = '0';
           }}
           ref={(el) => {
             if (el) {
               el.style.height = 'auto';
-              const oneLineH = Math.ceil(parseFloat(getComputedStyle(el).fontSize || '14') * 1.8) + 4;
+              const oneLineH = Math.ceil(parseFloat(getComputedStyle(el).fontSize || '14') * 1.6) + 8;
               el.style.height = Math.max(oneLineH, el.scrollHeight) + 'px';
             }
           }}
@@ -3223,32 +3172,25 @@ function renderFormSections(
           }}
           placeholder={field.placeholder || getFieldPlaceholder(field.label, field.section)}
           rows={1}
-          className="w-full text-sm bg-transparent focus-visible:ring-0 focus-visible:outline-none resize-y doc-field-textarea"
+          className="w-full text-sm focus-visible:ring-0 focus-visible:outline-none resize-y doc-field-textarea"
           style={{
             fontFamily: '"SimSun", "宋体", serif',
-            lineHeight: '1.8',
-            minHeight: '1.8em',
+            lineHeight: '1.6',
+            minHeight: '1.6em',
             height: 'auto',
-            padding: '6px 8px',
+            padding: '4px 6px',
             boxSizing: 'border-box',
             resize: 'vertical',
             overflow: 'auto',
             border: '1px solid #cbd5e1',
             borderRadius: '4px',
+            background: '#fff',
             outline: 'none',
-          }}
-          onFocus={(e) => {
-            e.currentTarget.style.outline = '1px solid #94a3b8';
-            e.currentTarget.style.outlineOffset = '1px';
-          }}
-          onBlur={(e) => {
-            e.currentTarget.style.outline = 'none';
-            e.currentTarget.style.outlineOffset = '0';
           }}
           ref={(el) => {
             if (el) {
               el.style.height = 'auto';
-              const oneLineH = Math.ceil(parseFloat(getComputedStyle(el).fontSize || '14') * 1.8) + 12;
+              const oneLineH = Math.ceil(parseFloat(getComputedStyle(el).fontSize || '14') * 1.6) + 8;
               el.style.height = Math.max(oneLineH, el.scrollHeight) + 'px';
             }
           }}
@@ -3273,35 +3215,26 @@ function renderFormSections(
         }}
         placeholder={field.placeholder || '请输入'}
         rows={1}
-        className={`doc-field-input ${fieldClass} w-full text-sm focus-visible:ring-0 focus-visible:outline-none doc-underline-field`}
+        className={`doc-field-input ${fieldClass} w-full text-sm focus-visible:ring-0 focus-visible:outline-none`}
           style={{
             fontFamily: '"SimSun", "宋体", serif',
-            minHeight: '1.8em',
+            minHeight: '1.6em',
             height: 'auto',
-            padding: '2px 4px',
-            lineHeight: '1.8',
+            padding: '6px 8px',
+            lineHeight: '1.6',
             boxSizing: 'border-box',
             resize: 'vertical',
             overflow: 'auto',
             whiteSpace: isScoreField ? 'pre-wrap' : 'normal',
-            border: 'none',
-            borderBottom: '1px dashed #9aa3af',
-            borderRadius: 0,
-            background: 'transparent',
+            border: '1px solid #d5dbe5',
+            borderRadius: '4px',
+            background: '#fff',
             outline: 'none',
-          }}
-          onFocus={(e) => {
-            e.currentTarget.style.outline = '1px solid #94a3b8';
-            e.currentTarget.style.outlineOffset = '1px';
-          }}
-          onBlur={(e) => {
-            e.currentTarget.style.outline = 'none';
-            e.currentTarget.style.outlineOffset = '0';
           }}
         ref={(el) => {
           if (el) {
             el.style.height = 'auto';
-            const oneLineH = Math.ceil(parseFloat(getComputedStyle(el).fontSize || '14') * 1.8) + 4;
+            const oneLineH = Math.ceil(parseFloat(getComputedStyle(el).fontSize || '14') * 1.6) + 12;
             el.style.height = Math.max(oneLineH, el.scrollHeight) + 'px';
           }
         }}
@@ -3351,7 +3284,7 @@ function renderFormSections(
           display: 'flex',
           flexWrap: stacked ? 'wrap' : 'nowrap',
           flexDirection: stacked ? 'column' : 'row',
-          alignItems: stacked ? 'flex-start' : 'baseline',
+          alignItems: 'flex-start',
           gap: stacked ? '2px' : '4px',
           width: '100%',
           minWidth: 0,
@@ -3368,7 +3301,8 @@ function renderFormSections(
               flex: '0 0 auto',
               whiteSpace: 'nowrap',
               userSelect: 'none',
-              lineHeight: '1.8',
+              paddingTop: field.type === 'textarea' || isDiagnosisField(field) ? '5px' : '7px',
+              lineHeight: '1.6',
               fontSize: '14px',
             }}
           >
@@ -3421,7 +3355,7 @@ function renderFormSections(
             style={{
               display: 'flex',
               flexWrap: 'nowrap',
-              alignItems: 'baseline',
+              alignItems: 'flex-start',
               gap: 0,
               width: '100%',
               minWidth: 0,
@@ -3452,7 +3386,7 @@ function renderFormSections(
             style={{
               display: 'flex',
               flexWrap: 'nowrap',
-              alignItems: 'baseline',
+              alignItems: 'flex-start',
               gap: '16px',
               width: '100%',
               minWidth: 0,
@@ -3476,7 +3410,7 @@ function renderFormSections(
             style={{
               display: 'flex',
               flexWrap: 'nowrap',
-              alignItems: 'baseline',
+              alignItems: 'flex-start',
               gap: 0,
               width: '100%',
               minWidth: 0,
@@ -4051,24 +3985,20 @@ function buildPatientInfoRowHtml(opts: PatientInfoRowOptions): string {
     `<div style="display:flex;align-items:baseline;white-space:nowrap;min-width:0;"><span style="white-space:nowrap;flex-shrink:0;width:5em;text-align:justify;text-align-last:justify;padding-right:4px;font-size:10px;">${label}：</span><span style="flex:0 1 auto;min-width:0;width:auto;padding:0 2px;line-height:1.6;text-align:left;white-space:normal;overflow:visible;border-bottom:1px solid #333;font-size:10px;">${value || dash}</span></div>`;
   const itemNoEllipsis = (label: string, value: string): string =>
     `<div style="display:flex;align-items:baseline;white-space:nowrap;min-width:0;"><span style="white-space:nowrap;flex-shrink:0;width:5em;text-align:justify;text-align-last:justify;padding-right:4px;font-size:10px;">${label}：</span><span style="flex:0 0 auto;min-width:0;width:max-content;padding:0 2px;line-height:1.6;text-align:left;white-space:normal;border-bottom:1px solid #333;font-size:10px;">${value || dash}</span></div>`;
-  const wardBedItem = (): string =>
-    `<div style="display:flex;align-items:baseline;white-space:nowrap;min-width:0;font-size:11px;">
-      <span style="white-space:nowrap;flex-shrink:0;width:5em;text-align:justify;text-align-last:justify;padding-right:4px;">病 区：</span>
-      <span style="flex:0 0 auto;min-width:0;width:120px;padding:0 2px;line-height:1.6;text-align:left;white-space:nowrap;overflow:visible;border-bottom:1px solid #333;max-width:120px;">${patientWard || dash}</span>
-      <span style="white-space:nowrap;flex-shrink:0;margin-left:4px;">床 号：</span>
-      <span style="flex:0 0 auto;min-width:0;width:80px;padding:0 2px;line-height:1.6;text-align:left;white-space:nowrap;overflow:visible;border-bottom:1px solid #333;max-width:80px;">${patientBedNo || dash}</span>
-    </div>`;
   return `
       <div style="margin-top:8px;width:100%;box-sizing:border-box;font-family:SimSun,'Songti SC',serif;color:#000;line-height:1.8;font-size:10px;">
-      <div style="display:grid;grid-template-columns:repeat(4, 1fr);gap:0 8px;width:100%;margin-bottom:2px;">
+      <div style="display:grid;grid-template-columns:repeat(5, 1fr);gap:4px 12px;width:100%;margin-bottom:2px;">
         ${item('姓 名', patientName)}
         ${item('性 别', patientGender)}
         ${item('年 龄', patientAge)}
         ${item('科 别', patientDepartment)}
-        ${wardBedItem()}
-        ${itemNoEllipsis('住院号', patientInpatientNo)}
-        ${item('入院日期', admissionDisplay)}
-        ${item('出院日期', dischargeDisplay)}
+        ${item('床 号', patientBedNo)}
+        <div style="grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr 1.45fr 1.45fr;gap:0 12px;">
+          ${item('病 区', patientWard)}
+          ${itemNoEllipsis('住院号', patientInpatientNo)}
+          ${itemNoEllipsis('入院日期', admissionDisplay)}
+          ${itemNoEllipsis('出院日期', dischargeDisplay)}
+        </div>
       </div>
     </div>
   `;

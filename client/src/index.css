@@ -947,8 +947,8 @@ textarea.print-input {
 
 /* --- 字段行（非 stacked）：标签与框基线对齐，框顶不高于标签 --- */
 [data-print-content] .grid > div.items-baseline {
-  min-height: 28px;
-  align-items: baseline !important;
+  align-items: flex-start !important;
+  gap: 4px !important;
 }
 
 /* --- 字段行（stacked / textarea / 长标签）：标签独占一行，输入框通栏 --- */
@@ -964,11 +964,11 @@ textarea.print-input {
 
 /* --- 所有 textarea：统一边框 1px、统一内边距 6px 8px、行高一致 --- */
 [data-print-content] textarea {
-  border: 1px solid #64748b !important;
-  border-radius: 3px !important;
+  border: 1px solid #d5dbe5 !important;
+  border-radius: 4px !important;
   padding: 6px 8px !important;
   font-size: 14px !important;
-  line-height: 1.7 !important;
+  line-height: 1.6 !important;
   background: #fff !important;
   color: #1a202c !important;
   box-sizing: border-box !important;
@@ -981,12 +981,12 @@ textarea.print-input {
 [data-print-content] input[type="text"],
 [data-print-content] input[type="number"],
 [data-print-content] textarea.doc-field-input {
-  border: 1px solid #cbd5e1 !important;
-  border-radius: 3px !important;
-  padding: 2px 6px !important;
+  border: 1px solid #d5dbe5 !important;
+  border-radius: 4px !important;
+  padding: 6px 8px !important;
   font-size: 14px !important;
-  line-height: 1.5 !important;
-  min-height: 26px !important;
+  line-height: 1.6 !important;
+  min-height: auto !important;
   box-sizing: border-box !important;
   color: #1a202c !important;
   background: #fff !important;
@@ -1014,19 +1014,20 @@ textarea.print-input {
 /* --- 所有下拉选择器：与文本输入框高度、边框一致 --- */
 [data-print-content] [data-radix-select-trigger],
 [data-print-content] [role="combobox"] {
-  border-bottom: 1px solid #64748b !important;
-  min-height: 26px !important;
+  border: 1px solid #d5dbe5 !important;
+  border-radius: 4px !important;
+  min-height: auto !important;
   font-size: 14px !important;
-  padding: 2px 4px !important;
-  line-height: 1.5 !important;
+  padding: 6px 8px !important;
+  line-height: 1.6 !important;
   box-sizing: border-box !important;
 }
 
 /* --- 标签文字：基线与框内首行文字对齐，不上飘 --- */
 [data-print-content] .grid > div > span:first-child,
 [data-print-content] .grid > div > span.text-slate-700 {
-  padding-top: 2px;
-  line-height: 24px;
+  padding-top: 7px;
+  line-height: 1.6;
   font-size: 14px;
   color: #334155 !important;
   flex-shrink: 0;
