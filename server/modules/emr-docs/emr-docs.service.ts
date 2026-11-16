@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger, NotFoundException, BadRequestException } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
-import { eq, desc, and } from 'drizzle-orm';
+import { eq, desc, and, isNull, count } from 'drizzle-orm';
 import { docRecords } from '@server/database/schema';
 import type {
   DocRecord,
@@ -17,32 +17,42 @@ export class EmrDocsService {
   constructor(@Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase) {}
 
   async list(params: ListDocRecordsParams): Promise<DocRecord[]> {
-    const conditions = [];
+    const conditions = [isNull(docRecords.deletedAt)];
     if (params.patientId) {
       conditions.push(eq(docRecords.patientId, params.patientId));
     }
     if (params.docId !== undefined) {
       conditions.push(eq(docRecords.docId, params.docId));
     }
-    const rows = conditions.length > 0
-      ? await this.db
-          .select()
-          .from(docRecords)
-          .where(and(...conditions))
-          .orderBy(desc(docRecords.updatedAt))
-      : await this.db
-          .select()
-          .from(docRecords)
-          .orderBy(desc(docRecords.updatedAt));
+    const rows = await this.db
+      .select()
+      .from(docRecords)
+      .where(and(...conditions))
+      .orderBy(desc(docRecords.updatedAt));
 
     return rows.map((row) => this.toDocRecord(row));
+  }
+
+  async count(params: ListDocRecordsParams): Promise<number> {
+    const conditions = [isNull(docRecords.deletedAt)];
+    if (params.patientId) {
+      conditions.push(eq(docRecords.patientId, params.patientId));
+    }
+    if (params.docId !== undefined) {
+      conditions.push(eq(docRecords.docId, params.docId));
+    }
+    const [{ value }] = await this.db
+      .select({ value: count() })
+      .from(docRecords)
+      .where(and(...conditions));
+    return Number(value);
   }
 
   async findOne(id: string): Promise<DocRecord> {
     const [row] = await this.db
       .select()
       .from(docRecords)
-      .where(eq(docRecords.id, id))
+      .where(and(eq(docRecords.id, id), isNull(docRecords.deletedAt)))
       .limit(1);
     if (!row) {
       throw new NotFoundException('文书记录不存在');
@@ -105,11 +115,12 @@ export class EmrDocsService {
   }
 
   async remove(id: string): Promise<void> {
-    const deleted = await this.db
-      .delete(docRecords)
-      .where(eq(docRecords.id, id))
+    const updated = await this.db
+      .update(docRecords)
+      .set({ deletedAt: new Date() })
+      .where(and(eq(docRecords.id, id), isNull(docRecords.deletedAt)))
       .returning({ id: docRecords.id });
-    if (deleted.length === 0) {
+    if (updated.length === 0) {
       throw new NotFoundException('文书记录不存在');
     }
   }

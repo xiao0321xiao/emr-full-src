@@ -18,6 +18,9 @@ import {
   Eye,
   Pencil,
   Info,
+  CheckCircle,
+  Edit3,
+  Trash2,
 } from 'lucide-react';
 import {
   Dialog,
@@ -75,6 +78,7 @@ import {
   createNewRecord,
   getDocRecord,
   saveDocRecord,
+  deleteDocRecord,
   getDocHistory,
   type DocRecord,
   isCloudId,
@@ -909,6 +913,24 @@ export default function DocFormPage() {
   }, [recordLoading]);
   const [showHistory, setShowHistory] = useState(false);
   const [history, setHistory] = useState<DocRecord[]>([]);
+
+  const refetchHistory = async () => {
+    if (!template || !record) return;
+    try {
+      const list = await getDocHistory(template.id, record.patientId);
+      const seen = new Set<string>();
+      const deduped: DocRecord[] = [];
+      for (const item of list) {
+        if (item.id && !seen.has(item.id)) {
+          seen.add(item.id);
+          deduped.push(item);
+        }
+      }
+      setHistory(deduped);
+    } catch {
+      setHistory([]);
+    }
+  };
   const [scaleFillCount, setScaleFillCount] = useState<number>(0);
   const [scaleFillLoading, setScaleFillLoading] = useState<boolean>(false);
   const scaleFillTriggerRef = useRef<string>('');
@@ -1140,6 +1162,44 @@ export default function DocFormPage() {
     }
     if (!isMountedRef.current) return;
     toast.success('已撤回，可重新编辑');
+  };
+
+  const handleHistoryAudit = async (h: DocRecord) => {
+    if (!window.confirm(`确定将「${h.patientName || '未关联患者'}」的记录提交审核？`)) return;
+    try {
+      await saveDocRecord({ ...h, status: 'pending_review' });
+      toast.success('已提交审核');
+      refetchHistory();
+    } catch {
+      toast.error('提交审核失败');
+    }
+  };
+
+  const handleHistoryRevoke = async (h: DocRecord) => {
+    if (!window.confirm(`确定撤回「${h.patientName || '未关联患者'}」的记录为草稿？`)) return;
+    try {
+      await saveDocRecord({ ...h, status: 'draft' });
+      toast.success('已撤回为草稿');
+      refetchHistory();
+    } catch {
+      toast.error('撤回失败');
+    }
+  };
+
+  const handleHistoryEdit = (h: DocRecord) => {
+    navigate(`${listPath}/${template.id}/${h.id}`);
+    setShowHistory(false);
+  };
+
+  const handleHistoryDelete = async (h: DocRecord) => {
+    if (!window.confirm(`确定删除该记录？删除后列表不再显示。\n「${h.patientName || '未关联患者'}」`)) return;
+    try {
+      await deleteDocRecord(h.id);
+      toast.success('已删除');
+      refetchHistory();
+    } catch {
+      toast.error('删除失败');
+    }
   };
 
   const stripQuoteContent = (text: string, fieldLabel?: string): string => {
@@ -1835,13 +1895,7 @@ export default function DocFormPage() {
                   key={h.id}
                   className="flex items-center justify-between px-3 py-2 rounded hover:bg-slate-50 gap-2"
                 >
-                  <button
-                    onClick={() => {
-                      navigate(`${listPath}/${template.id}/${h.id}`);
-                      setShowHistory(false);
-                    }}
-                    className="flex-1 text-left min-w-0 flex items-center justify-between"
-                  >
+                  <div className="flex-1 text-left min-w-0 flex items-center justify-between">
                     <span className="truncate">{h.patientName || '未关联患者'}</span>
                     <span className="text-xs text-slate-400 flex items-center gap-2 flex-shrink-0 ml-2">
                       {h.updatedAt ? formatDateTime(new Date(h.updatedAt)) : ''}
@@ -1849,16 +1903,56 @@ export default function DocFormPage() {
                         {getStatusLabel(h.status)}
                       </span>
                     </span>
-                  </button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="h-7 px-2 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 flex-shrink-0 gap-1"
-                    onClick={() => handleQuoteHistory(h)}
-                  >
-                    <Quote size={13} />
-                    引用
-                  </Button>
+                  </div>
+                  <div className="flex items-center gap-1 flex-shrink-0">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-6 w-6 p-0 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 hover:border-emerald-300 border-slate-200"
+                      title="提交审核"
+                      onClick={() => handleHistoryAudit(h)}
+                      disabled={h.status === 'pending_review' || h.status === 'qc_pending' || h.status === 'qc_done'}
+                    >
+                      <CheckCircle size={13} />
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-6 w-6 p-0 text-slate-600 hover:text-slate-700 hover:bg-slate-50 border-slate-200"
+                      title="撤回为草稿"
+                      onClick={() => handleHistoryRevoke(h)}
+                      disabled={h.status === 'draft'}
+                    >
+                      <RotateCcw size={13} />
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-6 w-6 p-0 text-blue-600 hover:text-blue-700 hover:bg-blue-50 hover:border-blue-300 border-slate-200"
+                      title="编辑"
+                      onClick={() => handleHistoryEdit(h)}
+                    >
+                      <Edit3 size={13} />
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-6 w-6 p-0 text-red-600 hover:text-red-700 hover:bg-red-50 hover:border-red-300 border-slate-200"
+                      title="删除"
+                      onClick={() => handleHistoryDelete(h)}
+                    >
+                      <Trash2 size={13} />
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-6 px-2 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 flex-shrink-0 gap-1"
+                      onClick={() => handleQuoteHistory(h)}
+                    >
+                      <Quote size={13} />
+                      引用
+                    </Button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -2799,9 +2893,9 @@ function renderFormSections(
             value={getStr(field.key)}
             onChange={(v) => updateField(field.key, v)}
             placeholder={field.placeholder || getFieldPlaceholder(field.label, field.section)}
-            rows={field.type === 'textarea' ? 4 : 1}
+            rows={1}
             enableNumbering
-            className="text-sm"
+            className="doc-icd-input text-sm"
           />
         </div>
       );
@@ -3070,7 +3164,7 @@ function renderFormSections(
           display: 'flex',
           flexWrap: stacked ? 'wrap' : 'nowrap',
           flexDirection: stacked ? 'column' : 'row',
-          alignItems: 'flex-start',
+          alignItems: stacked ? 'flex-start' : 'baseline',
           gap: stacked ? '2px' : 0,
           width: '100%',
           minWidth: 0,
@@ -3087,7 +3181,6 @@ function renderFormSections(
               paddingRight: '4px',
               userSelect: 'none',
               lineHeight: '1.6',
-              paddingTop: '2px',
             }}
           >
             {field.label}：
@@ -3134,7 +3227,7 @@ function renderFormSections(
             style={{
               display: 'flex',
               flexWrap: 'nowrap',
-              alignItems: 'flex-start',
+              alignItems: 'baseline',
               gap: 0,
               width: '100%',
               minWidth: 0,
@@ -3165,7 +3258,7 @@ function renderFormSections(
             style={{
               display: 'flex',
               flexWrap: 'nowrap',
-              alignItems: 'flex-start',
+              alignItems: 'baseline',
               gap: 0,
               width: '100%',
               minWidth: 0,
@@ -3190,7 +3283,7 @@ function renderFormSections(
             style={{
               display: 'flex',
               flexWrap: 'nowrap',
-              alignItems: 'flex-start',
+              alignItems: 'baseline',
               gap: 0,
               width: '100%',
               minWidth: 0,
@@ -3376,8 +3469,8 @@ function renderSurgerySafetyForm(
                       className="flex-1 ml-2 text-sm border-0 rounded-none px-1 bg-transparent focus-visible:ring-0 resize-y"
                       style={{
                         fontFamily: '"SimSun", "宋体", serif',
-                        minHeight: 'calc(1.6em + 12px)',
-                        padding: '6px 0',
+                        minHeight: '1.6em',
+                        padding: '2px 4px',
                         lineHeight: '1.6',
                         boxSizing: 'border-box',
                         resize: 'vertical',
@@ -3386,8 +3479,10 @@ function renderSurgerySafetyForm(
                       ref={(el) => {
                         if (el) {
                           el.style.height = 'auto';
-                          const minH = parseFloat(getComputedStyle(el).lineHeight || '25.6') + 12;
-                          el.style.height = Math.max(minH, el.scrollHeight) + 'px';
+                          el.style.height = Math.max(
+                            parseFloat(getComputedStyle(el).lineHeight || '25.6') * 1.6,
+                            el.scrollHeight
+                          ) + 'px';
                         }
                       }}
                     />
@@ -3526,11 +3621,11 @@ function renderSurgerySafetyForm(
                         ta.style.height = ta.scrollHeight + 'px';
                       }}
                       placeholder={field.placeholder || '请输入'}
-                      className="flex-1 ml-2 text-sm border-0 bg-transparent focus-visible:ring-0"
+                      className="flex-1 ml-2 text-sm border-0 bg-transparent focus-visible:ring-0 resize-y"
                       style={{
                         fontFamily: '"SimSun", "宋体", serif',
-                        minHeight: 'calc(1.6em + 12px)',
-                        padding: '6px 8px',
+                        minHeight: '1.6em',
+                        padding: '2px 4px',
                         lineHeight: '1.6',
                         boxSizing: 'border-box',
                         resize: 'vertical',
@@ -3540,8 +3635,10 @@ function renderSurgerySafetyForm(
                       ref={(el) => {
                         if (el) {
                           el.style.height = 'auto';
-                          const minH = parseFloat(getComputedStyle(el).lineHeight || '25.6') + 12;
-                          el.style.height = Math.max(minH, el.scrollHeight) + 'px';
+                          el.style.height = Math.max(
+                            parseFloat(getComputedStyle(el).lineHeight || '25.6') * 1.6,
+                            el.scrollHeight
+                          ) + 'px';
                         }
                       }}
                     />
@@ -3639,23 +3736,25 @@ function buildPatientInfoRowHtml(opts: PatientInfoRowOptions): string {
   const admissionDisplay = patientAdmissionDate ? formatChineseDateTime(patientAdmissionDate) : dash;
   const dischargeDisplay = patientDischargeDate ? formatChineseDateTime(patientDischargeDate) : dash;
   const assessmentDisplay = assessmentDate ? formatChineseDateTime(assessmentDate) : dash;
-  const item = (label: string, value: string, flexRatio: number): string =>
-    `<div style="display:flex;align-items:center;white-space:nowrap;min-width:0;flex:${flexRatio};">${label}：<span style="flex:1;min-width:0;padding:0 2px;line-height:1.4;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${value || dash}</span></div>`;
+  const item = (label: string, value: string): string =>
+    `<div style="display:flex;align-items:baseline;white-space:nowrap;min-width:0;"><span style="white-space:nowrap;flex-shrink:0;">${label}：</span><span style="flex:1;min-width:0;padding:0 2px;line-height:1.6;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${value || dash}</span></div>`;
   return `
-    <div style="margin-top:8px;width:100%;box-sizing:border-box;font-family:SimSun,'Songti SC',serif;color:#000;line-height:1.8;font-size:11px;">
-      <div style="display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:2px;">
-        ${item('姓名', patientName, 1)}
-        ${item('性别', patientGender, 1)}
-        ${item('年龄', patientAge, 1)}
-        ${item('科别', patientDepartment, 1.5)}
-        ${item('病区', patientWard, 1.5)}
-        ${item('床号', patientBedNo, 1)}
+    <div style="margin-top:8px;width:100%;box-sizing:border-box;font-family:SimSun,'Songti SC',serif;color:#000;line-height:1.6;font-size:11px;">
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1.5fr 1.5fr 1fr;gap:0 12px;width:100%;margin-bottom:2px;">
+        ${item('姓名', patientName)}
+        ${item('性别', patientGender)}
+        ${item('年龄', patientAge)}
+        ${item('科别', patientDepartment)}
+        ${item('病区', patientWard)}
+        ${item('床号', patientBedNo)}
       </div>
-      <div style="display:flex;align-items:center;justify-content:space-between;width:100%;">
-        ${item('住院号', patientInpatientNo, 2)}
-        ${assessmentDate ? item('测评日期', assessmentDisplay, 2.5) : ''}
-        ${item('入院日期', admissionDisplay, 3)}
-        ${item('出院日期', dischargeDisplay, 3)}
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1.5fr 1.5fr 1fr;gap:0 12px;width:100%;">
+        <div></div>
+        ${item('住院号', patientInpatientNo)}
+        ${item('出院日期', dischargeDisplay)}
+        ${item('入院日期', admissionDisplay)}
+        <div></div>
+        <div></div>
       </div>
     </div>
   `;
@@ -3762,6 +3861,11 @@ function buildViewDocumentHtml(
         assessmentDate: patientAssessmentDate,
       })
     : '';
+  const assessmentDisplay = patientAssessmentDate ? formatChineseDateTime(patientAssessmentDate) : '';
+  const assessmentDateHtml = patientAssessmentDate
+    ? `<div style="text-align:right;font-family:SimSun,'Songti SC',serif;font-size:12px;color:#000;line-height:1;margin-top:-14px;margin-bottom:4px;padding-right:0;">测评日期：${assessmentDisplay}</div>`
+    : '';
+
   const sections = buildPrintSections(template, formData, patientRowHtml);
   const viewStyles = `
     ${EMR_HEADER_CSS}
@@ -3786,7 +3890,7 @@ function buildViewDocumentHtml(
     }
     .form-row {
       display: flex;
-      align-items: flex-end;
+      align-items: baseline;
       margin: 6px 0;
       page-break-inside: auto;
       break-inside: auto;
@@ -3797,15 +3901,14 @@ function buildViewDocumentHtml(
       flex-shrink: 0;
       font-weight: 500;
       color: #000;
-      line-height: 26px;
+      line-height: 1.8;
       font-size: 14px;
       font-family: SimSun, 'Songti SC', serif;
     }
     .form-value {
       flex: 1;
       margin: 0 4px 0 6px;
-      min-height: 26px;
-      line-height: 26px;
+      line-height: 1.8;
       padding: 0 2px;
       word-break: break-all;
       font-size: 14px;
@@ -3992,12 +4095,45 @@ function buildViewDocumentHtml(
 
   let signatureAreaHtml: string;
   if (signFields.length > 0) {
-    const signBlocksHtml = signFields.map((f: DocField) => {
+    const groups: Array<{ label: string; names: string[] }> = [];
+    let doctorGroup: { label: string; names: string[] } | null = null;
+    let assessorGroup: { label: string; names: string[] } | null = null;
+
+    signFields.forEach((f: DocField) => {
       const rawVal = formData[f.key];
-      const names: string[] = rawVal
+      const fieldNames: string[] = rawVal
         ? (Array.isArray(rawVal) ? rawVal : [rawVal])
         : [];
-      // 第1行：标签 + 打印体姓名 + 紧跟其后的签名图
+      const isAssessor = f.type === 'assessor' || f.label.includes('评估者') || f.label.includes('评定人');
+      const isDoctor = f.type === 'doctor' || (!isAssessor && (f.label.includes('医师') || f.label.includes('医生') || f.label.includes('签名')));
+
+      if (isAssessor) {
+        if (!assessorGroup) {
+          assessorGroup = { label: '评估者签名', names: [] };
+          groups.push(assessorGroup);
+        }
+        fieldNames.forEach((n) => {
+          if (n && assessorGroup && !assessorGroup.names.includes(n)) {
+            assessorGroup.names.push(n);
+          }
+        });
+      } else if (isDoctor) {
+        if (!doctorGroup) {
+          doctorGroup = { label: '医师签名', names: [] };
+          groups.push(doctorGroup);
+        }
+        fieldNames.forEach((n) => {
+          if (n && doctorGroup && !doctorGroup.names.includes(n)) {
+            doctorGroup.names.push(n);
+          }
+        });
+      } else {
+        groups.push({ label: f.label, names: fieldNames.filter(Boolean) });
+      }
+    });
+
+    const signBlocksHtml = groups.map((g) => {
+      const names = g.names;
       const namesHtml = names.length > 0
         ? names.map((n, i) => i > 0 ? `<span class="sign-sep">/</span><span class="sign-name">${n}</span>` : `<span class="sign-name">${n}</span>`).join('')
         : '';
@@ -4010,7 +4146,7 @@ function buildViewDocumentHtml(
       return `<div class="sign-block">
         <div class="sign-block-inner">
           <div class="sign-row">
-            <span class="sign-label">${f.label}：</span>
+            <span class="sign-label">${g.label}：</span>
             <span class="sign-names">${namesHtml}</span>
             ${sigsHtml}
           </div>
@@ -4075,6 +4211,7 @@ function buildViewDocumentHtml(
       ${stamped && stampUrl ? `<img src="${stampUrl}" alt="医院公章" style="position:absolute;right:40px;top:60px;width:110px;height:110px;z-index:10;opacity:0.85;pointer-events:none;object-fit:contain;transform:rotate(-15deg);" />` : ''}
       ${cornerBadge}
       ${headerHtml}
+      ${assessmentDateHtml}
       ${isConsent ? subtitleHtml : ''}
       ${sections}
       ${signatureAreaHtml}

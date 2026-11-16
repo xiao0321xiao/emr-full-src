@@ -28,11 +28,17 @@ export class EmrDocsController {
     @Query('patientId') patientId?: string,
     @Query('docId') docId?: string,
   ): Promise<ListDocRecordsResponse> {
-    const items = await this.emrDocsService.list({
-      patientId: patientId || undefined,
-      docId: docId || undefined,
-    });
-    return { items };
+    const [items, total] = await Promise.all([
+      this.emrDocsService.list({
+        patientId: patientId || undefined,
+        docId: docId || undefined,
+      }),
+      this.emrDocsService.count({
+        patientId: patientId || undefined,
+        docId: docId || undefined,
+      }),
+    ]);
+    return { items, total };
   }
 
   @Get(':id')

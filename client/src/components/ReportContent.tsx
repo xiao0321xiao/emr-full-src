@@ -90,6 +90,12 @@ const formatDate = (dateStr: string): string => {
   return `${year}-${month}-${day} ${hour}:${minute}:${second}`;
 };
 
+const formatChineseDate = (dateStr: string): string => {
+  const d = new Date(dateStr);
+  if (isNaN(d.getTime())) return '-';
+  return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
+};
+
 const formatDuration = (ms: number): string => {
   const totalSeconds = Math.floor(ms / 1000);
   const h = Math.floor(totalSeconds / 3600);
@@ -1561,15 +1567,36 @@ const ReportContent: React.FC<ReportContentProps> = ({
     textAlign: 'center',
   };
 
-  const infoRowStyle: React.CSSProperties = {
+  const headerDividerStyle: React.CSSProperties = {
+    position: 'relative',
+    borderBottom: '2px solid #333',
+    marginTop: '4px',
+    marginBottom: '12px',
+  };
+
+  const assessDateStyle: React.CSSProperties = {
+    position: 'absolute',
+    right: 0,
+    bottom: '6px',
+    fontSize: '13px',
+    color: '#333',
+    whiteSpace: 'nowrap',
+    lineHeight: 1,
+  };
+
+  const infoGridStyle: React.CSSProperties = {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(4, 1fr)',
+    gap: '2px 0',
     fontSize: '13px',
     lineHeight: '2',
     marginBottom: '8px',
     color: '#333',
   };
 
-  const infoSpanStyle: React.CSSProperties = {
-    marginRight: '20px',
+  const infoLabelStyle: React.CSSProperties = {
+    whiteSpace: 'nowrap',
+    fontWeight: 'normal',
   };
 
   return (
@@ -1740,16 +1767,23 @@ const ReportContent: React.FC<ReportContentProps> = ({
         {/* 3. 量表名称 */}
         <div style={subTitleStyle}>{scale.name}</div>
 
-        {/* 4. 信息行 */}
-        <div style={infoRowStyle}>
-          <span style={infoSpanStyle}>
+        {/* 4. 分隔线 + 测评日期（右上角） */}
+        <div style={headerDividerStyle}>
+          <span style={assessDateStyle}>测评日期：{formatChineseDate(safeCreatedAt)}</span>
+        </div>
+
+        {/* 5. 患者信息栏（4列grid，两行） */}
+        <div style={infoGridStyle}>
+          <div style={infoLabelStyle}>
             姓名：{record.isAnonymous ? '匿名' : record.userName || '-'}
-          </span>
-          <span style={infoSpanStyle}>性别：{record.gender || '-'}</span>
-          <span style={infoSpanStyle}>年龄：{record.age ? formatAge(record.age, '-') : '-'}</span>
-          <span style={infoSpanStyle}>文化程度：{record.education || '-'}</span>
-          <span style={infoSpanStyle}>婚姻状况：{record.maritalStatus || '-'}</span>
-          <span>测验耗时：{formatDuration(safeDurationMs)}</span>
+          </div>
+          <div style={infoLabelStyle}>性别：{record.gender || '-'}</div>
+          <div style={infoLabelStyle}>年龄：{record.age ? formatAge(record.age, '-') : '-'}</div>
+          <div style={infoLabelStyle}>文化程度：{record.education || '-'}</div>
+          <div style={infoLabelStyle}>婚姻状况：{record.maritalStatus || '-'}</div>
+          <div style={infoLabelStyle}>住院号：{record.inpatientNo || '-'}</div>
+          <div style={infoLabelStyle}>出院日期：{record.dischargeDate ? formatChineseDate(record.dischargeDate) : '-'}</div>
+          <div style={infoLabelStyle}>入院日期：{record.admissionDate ? formatChineseDate(record.admissionDate) : '-'}</div>
         </div>
         </div>
       )}

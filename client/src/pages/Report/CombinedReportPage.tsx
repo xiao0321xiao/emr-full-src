@@ -803,7 +803,7 @@ const CombinedReportPage: React.FC = () => {
                 >
                   姓　名：
                 </span>
-                <span style={{ marginLeft: '0.5em', whiteSpace: 'nowrap' }}>{patientName || '-'}</span>
+                <span style={{ marginLeft: '0.5em', whiteSpace: 'nowrap' }}>{patientName || ''}</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap' }}>
                 <span
@@ -816,7 +816,7 @@ const CombinedReportPage: React.FC = () => {
                 >
                   性　别：
                 </span>
-                <span style={{ marginLeft: '0.5em', whiteSpace: 'nowrap' }}>{gender || '-'}</span>
+                <span style={{ marginLeft: '0.5em', whiteSpace: 'nowrap' }}>{gender || ''}</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap' }}>
                 <span
@@ -829,7 +829,7 @@ const CombinedReportPage: React.FC = () => {
                 >
                   年　龄：
                 </span>
-                <span style={{ marginLeft: '0.5em', whiteSpace: 'nowrap' }}>{age || '-'}</span>
+                <span style={{ marginLeft: '0.5em', whiteSpace: 'nowrap' }}>{age || ''}</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap' }}>
                 <span
@@ -842,7 +842,7 @@ const CombinedReportPage: React.FC = () => {
                 >
                   门诊号：
                 </span>
-                <span style={{ marginLeft: '0.5em', whiteSpace: 'nowrap' }}>{outpatientNoDisplay || '-'}</span>
+                <span style={{ marginLeft: '0.5em', whiteSpace: 'nowrap' }}>{outpatientNoDisplay || ''}</span>
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap' }}>
@@ -856,7 +856,7 @@ const CombinedReportPage: React.FC = () => {
                 >
                   测评日期：
                 </span>
-                <span style={{ marginLeft: '0.5em', whiteSpace: 'nowrap' }}>{testDate || '-'}</span>
+                <span style={{ marginLeft: '0.5em', whiteSpace: 'nowrap' }}>{testDate || ''}</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap' }}>
                 <span
@@ -869,7 +869,7 @@ const CombinedReportPage: React.FC = () => {
                 >
                   申请医师：
                 </span>
-                <span style={{ marginLeft: '0.5em', whiteSpace: 'nowrap' }}>{doctorName || '-'}</span>
+                <span style={{ marginLeft: '0.5em', whiteSpace: 'nowrap' }}>{doctorName || ''}</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap' }}>
                 <span
