@@ -325,6 +325,7 @@ export const docRecords = pgTable("doc_records", {
   patientKey: varchar("patient_key", { length: 64 }),
   mrNo: varchar("mr_no", { length: 64 }).unique(),
   richHtml: text("rich_html"),
+  deletedAt: customTimestamptz("deleted_at", { precision: 3 }),
   // System field: Creation time (auto-filled, do not modify)
   createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
   // System field: Creator (auto-filled, do not modify)
@@ -343,6 +344,7 @@ export const docRecords = pgTable("doc_records", {
   index("idx_doc_records_qc_status").on(table.qcStatus),
   index("idx_doc_records_patient_key").on(table.patientKey),
   uniqueIndex("idx_doc_records_mr_no").on(table.mrNo),
+  index("idx_doc_records_deleted_at").on(table.deletedAt),
 ]);
 
 export const hisConsultations = pgTable("his_consultations", {

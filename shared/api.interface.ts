@@ -130,6 +130,9 @@ export interface GetAssessmentResponse {
   education: string;
   maritalStatus: string;
   clinicRecordId?: string;
+  inpatientNo?: string;
+  admissionDate?: string;
+  dischargeDate?: string;
   createdAt: string;
 }
 
@@ -177,6 +180,7 @@ export interface ListDocRecordsParams {
 
 export interface ListDocRecordsResponse {
   items: DocRecord[];
+  total: number;
 }
 
 export interface CreateDocRecordRequest {
