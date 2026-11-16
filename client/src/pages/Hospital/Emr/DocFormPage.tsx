@@ -99,6 +99,7 @@ import {
   collectScaleKeys,
   type ScaleFieldMapping,
 } from '@client/src/utils/doc-scale-mapping';
+import { showConfirm } from '@lark-apaas/client-toolkit';
 
 const STATUS_LABELS: Record<DocRecord['status'], string> = {
   draft: '草稿',
@@ -640,6 +641,8 @@ function EditablePatientField({
   type = 'text',
   options = [],
   noEllipsis = false,
+  autoShrink = false,
+  hideEmptyBorder = false,
 }: {
   label: string;
   value: string;
@@ -647,6 +650,8 @@ function EditablePatientField({
   type?: 'text' | 'select';
   options?: string[];
   noEllipsis?: boolean;
+  autoShrink?: boolean;
+  hideEmptyBorder?: boolean;
 }) {
   const [editing, setEditing] = useState(false);
   const [editVal, setEditVal] = useState(value);
@@ -763,10 +768,13 @@ function EditablePatientField({
             whiteSpace: 'nowrap',
             overflow: 'visible',
             textOverflow: 'clip',
-            fontSize: '11px',
+            fontSize: autoShrink && value.length > 4 ? '12px' : '11px',
+            letterSpacing: autoShrink && value.length > 4 ? '-0.2px' : 'normal',
             color: '#000',
             padding: '1px 0',
-            borderBottom: value ? '1px dashed transparent' : '1px solid #94a3b8',
+            borderBottom: hideEmptyBorder
+              ? '1px dashed transparent'
+              : value ? '1px dashed transparent' : '1px solid #94a3b8',
             display: 'inline-block',
           }}
         >
@@ -1190,7 +1198,7 @@ export default function DocFormPage() {
   };
 
   const handleHistoryAudit = async (h: DocRecord) => {
-    if (!window.confirm(`确定将「${h.patientName || '未关联患者'}」的记录提交审核？`)) return;
+    if (!await showConfirm(`确定将「${h.patientName || '未关联患者'}」的记录提交审核？`)) return;
     try {
       await saveDocRecord({ ...h, status: 'pending_review' });
       toast.success('已提交审核');
@@ -1201,7 +1209,7 @@ export default function DocFormPage() {
   };
 
   const handleHistoryRevoke = async (h: DocRecord) => {
-    if (!window.confirm(`确定撤回「${h.patientName || '未关联患者'}」的记录为草稿？`)) return;
+    if (!await showConfirm(`确定撤回「${h.patientName || '未关联患者'}」的记录为草稿？`)) return;
     try {
       await saveDocRecord({ ...h, status: 'draft' });
       toast.success('已撤回为草稿');
@@ -1217,7 +1225,7 @@ export default function DocFormPage() {
   };
 
   const handleHistoryDelete = async (h: DocRecord) => {
-    if (!window.confirm(`确定删除该记录？删除后列表不再显示。\n「${h.patientName || '未关联患者'}」`)) return;
+    if (!await showConfirm(`确定删除该记录？删除后列表不再显示。\n「${h.patientName || '未关联患者'}」`)) return;
     try {
       await deleteDocRecord(h.id);
       toast.success('已删除');
@@ -1812,6 +1820,9 @@ export default function DocFormPage() {
             visibility: visible;
           }
           /* 小标题去蓝化：黑字加粗无背景无边框 */
+          [data-print-content] .doc-selector-label {
+            display: none !important;
+          }
           [data-print-content] .doc-section-title,
           [data-print-content] .section-title,
           [data-print-content] .doc-record-title,
@@ -2117,6 +2128,7 @@ export default function DocFormPage() {
                   updateField('department', v);
                   updateField('dept', v);
                 }}
+                autoShrink
               />
               <EditablePatientField
                 label="床 号"
@@ -2134,6 +2146,7 @@ export default function DocFormPage() {
                   label="病 区"
                   value={String(record.formData.ward || '')}
                   onChange={(v) => updateField('ward', v)}
+                  hideEmptyBorder
                 />
                 <EditablePatientField
                   label="住院号"
@@ -2207,7 +2220,7 @@ export default function DocFormPage() {
                           <span style={{ flex: '0 0 1em' }}>　</span>
                           <span style={{ display: 'flex', alignItems: 'center', flex: 1.5, minWidth: 0 }}>
                             <span style={{ whiteSpace: 'nowrap', flex: '0 0 auto' }}>科 别：</span>
-                            <span style={{ flex: '1 1 auto', minWidth: 0, padding: '0 2px', textAlign: 'left', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{String(record.formData.department || record.formData.dept || '')}</span>
+                            <span style={{ flex: '1 1 auto', minWidth: 0, padding: '0 2px', textAlign: 'left', whiteSpace: 'nowrap', overflow: 'visible', fontSize: String(record.formData.department || record.formData.dept || '').length > 4 ? '12px' : 'inherit', letterSpacing: String(record.formData.department || record.formData.dept || '').length > 4 ? '-0.2px' : 'normal' }}>{String(record.formData.department || record.formData.dept || '')}</span>
                           </span>
                           <span style={{ flex: '0 0 1em' }}>　</span>
                           <span style={{ display: 'flex', alignItems: 'center', flex: 1.5, minWidth: 0 }}>
@@ -2974,10 +2987,10 @@ function renderFormSections(
           className="w-full text-sm focus-visible:ring-0 focus-visible:outline-none resize-y doc-field-textarea doc-diagnosis-textarea"
           style={{
             fontFamily: '"SimSun", "宋体", serif',
-            lineHeight: '1.6',
-            minHeight: '1.6em',
+            lineHeight: '1.35',
+            minHeight: '1.35em',
             height: 'auto',
-            padding: '0 6px 4px',
+            padding: '0 6px 0',
             boxSizing: 'border-box',
             resize: 'vertical',
             overflow: 'auto',
@@ -2989,7 +3002,7 @@ function renderFormSections(
           ref={(el) => {
             if (el) {
               el.style.height = 'auto';
-              const oneLineH = Math.ceil(parseFloat(getComputedStyle(el).fontSize || '14') * 1.6) + 4;
+              const oneLineH = Math.ceil(parseFloat(getComputedStyle(el).fontSize || '14') * 1.35);
               el.style.height = Math.max(oneLineH, el.scrollHeight) + 'px';
             }
           }}
@@ -3175,10 +3188,10 @@ function renderFormSections(
           className="w-full text-sm focus-visible:ring-0 focus-visible:outline-none resize-y doc-field-textarea"
           style={{
             fontFamily: '"SimSun", "宋体", serif',
-            lineHeight: '1.6',
-            minHeight: '1.6em',
+            lineHeight: '1.35',
+            minHeight: '1.35em',
             height: 'auto',
-            padding: '0 6px 4px',
+            padding: '0 6px 0',
             boxSizing: 'border-box',
             resize: 'vertical',
             overflow: 'auto',
@@ -3190,7 +3203,7 @@ function renderFormSections(
           ref={(el) => {
             if (el) {
               el.style.height = 'auto';
-              const oneLineH = Math.ceil(parseFloat(getComputedStyle(el).fontSize || '14') * 1.6) + 4;
+              const oneLineH = Math.ceil(parseFloat(getComputedStyle(el).fontSize || '14') * 1.35);
               el.style.height = Math.max(oneLineH, el.scrollHeight) + 'px';
             }
           }}
@@ -3218,10 +3231,10 @@ function renderFormSections(
         className={`doc-field-input ${fieldClass} w-full text-sm focus-visible:ring-0 focus-visible:outline-none`}
           style={{
             fontFamily: '"SimSun", "宋体", serif',
-            minHeight: '1.6em',
+            minHeight: '1.35em',
             height: 'auto',
-            padding: '6px 8px',
-            lineHeight: '1.6',
+            padding: '0 6px 0',
+            lineHeight: '1.35',
             boxSizing: 'border-box',
             resize: 'vertical',
             overflow: 'auto',
@@ -3234,7 +3247,7 @@ function renderFormSections(
         ref={(el) => {
           if (el) {
             el.style.height = 'auto';
-            const oneLineH = Math.ceil(parseFloat(getComputedStyle(el).fontSize || '14') * 1.6) + 12;
+            const oneLineH = Math.ceil(parseFloat(getComputedStyle(el).fontSize || '14') * 1.35);
             el.style.height = Math.max(oneLineH, el.scrollHeight) + 'px';
           }
         }}
@@ -3270,6 +3283,11 @@ function renderFormSections(
   const renderFieldRow = (field: DocField, sectionFields: DocField[]): React.ReactNode => {
     const stacked = isStackedField(field);
     const isFullRow = field.fullWidth || (field.span || 1) === 2 || field.type === 'textarea';
+    const isSelectorField =
+      field.type === 'surgery' ||
+      field.type === 'date' ||
+      field.type === 'select' ||
+      isDiagnosisField(field);
     const isShortField = !isFullRow && !stacked &&
       field.type !== 'textarea' &&
       (field.span || 1) === 1 &&
@@ -3295,15 +3313,16 @@ function renderFormSections(
       >
         {!stacked && (
           <span
-            className="text-slate-700"
+            className={`text-slate-700 ${isSelectorField ? 'doc-selector-label' : ''}`}
             contentEditable={false}
             style={{
               flex: '0 0 auto',
               whiteSpace: 'nowrap',
               userSelect: 'none',
               paddingTop: 0,
-              lineHeight: '1',
-              fontSize: '14px',
+              lineHeight: isSelectorField ? '1.35' : '1',
+              fontSize: isSelectorField ? '13px' : '14px',
+              color: isSelectorField ? '#2563eb' : undefined,
             }}
           >
             {field.label}：

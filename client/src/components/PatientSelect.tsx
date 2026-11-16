@@ -14,6 +14,7 @@ import * as api from '@client/src/api/his';
 import type { HisInpatient, PatientSearchItem } from '@shared/api.interface';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { useEmrPatientSafe } from '@client/src/pages/Hospital/Emr/EmrPatientContext';
+import { showConfirm } from '@lark-apaas/client-toolkit';
 
 interface PatientSelectProps {
   value?: string;
@@ -225,9 +226,9 @@ export default function PatientSelect({
     setSearch('');
   };
 
-  const handleDelete = (e: React.MouseEvent, patient: Patient) => {
+  const handleDelete = async (e: React.MouseEvent, patient: Patient) => {
     e.stopPropagation();
-    if (!window.confirm('确定要删除该患者吗？')) return;
+    if (!await showConfirm('确定要删除该患者吗？')) return;
     setSearchResults((prev) => prev.filter((p) => p.id !== patient.id));
     if (onDelete) onDelete(patient.id);
   };

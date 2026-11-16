@@ -36,6 +36,7 @@ import {
   waitForLayoutStable,
 } from './export-a4-image';
 import type { OverlayImage } from './export-a4-image';
+import { logger } from '@lark-apaas/client-toolkit/logger';
 
 const formatVisitDate = (dateStr: string): string => {
   const now = new Date();
@@ -1457,7 +1458,7 @@ export async function exportClinicRecordImage(
       if (allLoaded) return true;
       if (retries <= 0) {
         // 失败：控制台报错，不阻断导出（用占位）
-        console.error('[export] 院徽图片加载失败，naturalWidth=0，count=', imgs.length);
+        logger.error('[export] 院徽图片加载失败，naturalWidth=0，count=', String(imgs.length));
         return false;
       }
       await new Promise((r) => setTimeout(r, 300));

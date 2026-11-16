@@ -21,7 +21,8 @@ const DEFAULT_EN = "NAILONGGUO FIRST PEOPLE'S HOSPITAL";
 export const HEADER_WIDTH_PX = 642.844;
 export const DIVIDER_WIDTH_PX = '100%';
 const EMBLEM_DEFAULT_PX = 64;
-const EMBLEM_GAP_PX = 16;
+const EMBLEM_GAP_PX = 2;
+const HOSPITAL_NAME_WIDTH_PX = 330;
 
 function splitCnChars(text: string): string[] {
   const chars: string[] = [];
@@ -212,10 +213,10 @@ export const DOCUMENT_HEADER_CSS = `
   .doc-print-header .doc-hospital-emblem { display: block !important; visibility: visible !important; opacity: 1 !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
   .doc-print-header .print-emblem-visible { display: block !important; visibility: visible !important; opacity: 1 !important; }
 }
-.doc-print-header .doc-hospital-names { display: flex; flex-direction: column; justify-content: center; gap: 4px; flex: 0 0 auto; min-width: 0; transition: none !important; }
-.doc-print-header .doc-hospital-name-cn { display: flex; justify-content: flex-start; align-items: center; font-family: "SimHei", "黑体", "STHeiti", sans-serif; font-size: 24pt; font-weight: 700; color: #000; line-height: 1.2; letter-spacing: normal; white-space: nowrap; transition: none !important; }
+.doc-print-header .doc-hospital-names { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 4px; flex: 0 0 auto; min-width: 0; width: ${HOSPITAL_NAME_WIDTH_PX}px; transition: none !important; }
+.doc-print-header .doc-hospital-name-cn { display: flex; justify-content: center; align-items: center; font-family: "SimHei", "黑体", "STHeiti", sans-serif; font-size: 30px; font-weight: 700; color: #000; line-height: 1.2; letter-spacing: normal; white-space: nowrap; width: ${HOSPITAL_NAME_WIDTH_PX}px; transition: none !important; }
 .doc-print-header .doc-hospital-name-cn > span { display: inline-block; flex: 0 0 auto; }
-.doc-print-header .doc-hospital-name-en { display: inline-block; font-size: 11pt; color: #000; font-family: Georgia, serif; line-height: 1.2; white-space: nowrap; transform-origin: left center; transition: none !important; }
+.doc-print-header .doc-hospital-name-en { display: block; width: ${HOSPITAL_NAME_WIDTH_PX}px; margin: 0 auto; text-align: center; font-size: 11pt; color: #000; font-family: Georgia, serif; line-height: 1.2; white-space: nowrap; transform-origin: center center; transition: none !important; }
 .doc-print-header .doc-record-title-wrap { display: flex; flex-direction: column; align-items: center; margin-top: 6px; }
 .doc-print-header .doc-record-title { display: inline-block; font-size: 16pt; font-weight: bold; color: #000; font-family: "SimHei", "黑体", "STHeiti", sans-serif; line-height: 1.3; text-align: center; letter-spacing: normal; white-space: nowrap; }
 .doc-print-header .doc-record-title-en { display: block; font-size: 8pt; color: #000; margin-top: 4px; font-family: Georgia, serif; line-height: 1.3; text-align: center; letter-spacing: normal; white-space: nowrap; transform-origin: center top; }

@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Button } from '@client/src/components/ui/button';
 import { SurgeryRequestPrint } from '@client/src/components/SurgeryRequestPrint';
 import { useSearchParams } from 'react-router-dom';
+import { Image as UIImage } from '@client/src/components/ui/image';
 
 interface CheckResult {
   name: string;
@@ -410,7 +411,7 @@ const SelfCheckPage: React.FC = () => {
         {canvasRef.current && (
           <div className="bg-white rounded-lg shadow p-6">
             <h3 className="font-semibold mb-3">导出图片预览（首页缩略）</h3>
-            <img
+            <UIImage
               src={canvasRef.current.toDataURL('image/png')}
               alt="导出预览"
               className="max-w-full border border-gray-200 rounded"

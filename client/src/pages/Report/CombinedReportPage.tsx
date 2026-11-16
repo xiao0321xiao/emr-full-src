@@ -13,6 +13,7 @@ import { getDoctorSignature, preloadSignatures } from '@client/src/utils/doctor-
 import { scales } from '@client/src/data/scales';
 import { Image as UIImage } from '@client/src/components/ui/image';
 import hospitalEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { Image as _UIImage } from '@client/src/components/ui/image';
 
 const PAGE_PADDING_MM = 20;
 
@@ -738,7 +739,7 @@ const CombinedReportPage: React.FC = () => {
               minHeight: '64px',
             }}
           >
-            <img
+            <_UIImage
               src={hospitalEmblem}
               alt="院徽"
               style={{

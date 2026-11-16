@@ -7,6 +7,7 @@ import {
   createTemplate,
   getTemplateFields,
 } from '@client/src/data/emr-templates';
+import type { TemplateField } from '@client/src/data/emr-templates';
 import {
   Bold,
   Italic,
@@ -38,6 +39,10 @@ import {
   ZoomOut,
   X,
   Type,
+  Stethoscope,
+  Calendar,
+  Scissors,
+  FormInput,
 } from 'lucide-react';
 
 // ---------- Field Library Data ----------
@@ -240,6 +245,33 @@ const MARGIN_PRESETS = [
 const ZOOM_LEVELS = [75, 100, 125, 150, 200];
 
 // ---------- Initial Content ----------
+function generateContentFromFields(fields: TemplateField[], title: string): string {
+  const groups: Record<string, TemplateField[]> = {};
+  for (const f of fields) {
+    const cat = f.category || '其他';
+    if (!groups[cat]) groups[cat] = [];
+    groups[cat].push(f);
+  }
+  let html = `<h1 style="text-align:center; font-size:22px; margin-bottom:16px; font-family:'SimHei','黑体',sans-serif;">${title}</h1>`;
+  const catNames = Object.keys(groups);
+  for (let gi = 0; gi < catNames.length; gi++) {
+    const cat = catNames[gi];
+    const catFields = groups[cat];
+    const sectionNum = gi + 1;
+    html += `<h2 style="font-size:16px; margin-top:16px; margin-bottom:8px; font-family:'SimHei','黑体',sans-serif;">${sectionNum}、${cat}</h2>`;
+    for (const f of catFields) {
+      if (f.type === 'textarea') {
+        html += `<p style="text-indent:2em; line-height:1.8; margin:4px 0;">${f.name}：<span class="field-placeholder" data-field="${f.key}" data-type="${f.type}">【${f.name}】</span></p>`;
+      } else {
+        html += `<p style="line-height:1.8; margin:4px 0;">${f.name}：<span class="field-placeholder" data-field="${f.key}" data-type="${f.type}">【${f.name}】</span></p>`;
+      }
+    }
+  }
+  html += `<p style="margin-top:32px; text-align:right; line-height:2;">医师签名：____________</p>`;
+  html += `<p style="text-align:right; line-height:2;">日期：____________</p>`;
+  return html;
+}
+
 const getInitialContent = (): string => `
 <h1 style="text-align:center; font-size:22px; margin-bottom:8px;">入院记录</h1>
 <p style="text-align:center; color:#666; margin-bottom:20px;">
@@ -610,7 +642,13 @@ export default function TemplateEditorPage() {
     if (templateId && editorRef.current) {
       const tmpl = getTemplateById(templateId);
       if (tmpl) {
-        editorRef.current.innerHTML = tmpl.content || getInitialContent();
+        if (tmpl.content && tmpl.content.trim().length > 0) {
+          editorRef.current.innerHTML = tmpl.content;
+        } else if (tmpl.fields && tmpl.fields.length > 0) {
+          editorRef.current.innerHTML = generateContentFromFields(tmpl.fields, tmpl.name);
+        } else {
+          editorRef.current.innerHTML = getInitialContent();
+        }
         setTemplateName(tmpl.name || '新建模板');
         setFontFamily(tmpl.fontFamily || '宋体');
         setFontSize(String(tmpl.fontSize || 14));
@@ -751,6 +789,26 @@ export default function TemplateEditorPage() {
     const now = new Date();
     const dateStr = `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日`;
     execCmd('insertText', dateStr);
+  };
+
+  const handleInsertInput = () => {
+    const html = '<span class="field-placeholder input-field" data-type="text" style="display:inline-block; min-width:100px; border-bottom:1px solid #94a3b8; padding:0 4px; color:#64748b;">输入框</span>&nbsp;';
+    execCmd('insertHTML', html);
+  };
+
+  const handleInsertDiagnosis = () => {
+    const html = '<span class="field-placeholder diagnosis-field" data-type="diagnosis" style="display:inline-block; min-width:200px; border:1px solid #93c5fd; background:#eff6ff; padding:2px 6px; color:#2563eb; border-radius:4px; font-size:13px;">[诊断选择器]</span>&nbsp;';
+    execCmd('insertHTML', html);
+  };
+
+  const handleInsertSurgery = () => {
+    const html = '<span class="field-placeholder surgery-field" data-type="surgery" style="display:inline-block; min-width:200px; border:1px solid #93c5fd; background:#eff6ff; padding:2px 6px; color:#2563eb; border-radius:4px; font-size:13px;">[手术选择器]</span>&nbsp;';
+    execCmd('insertHTML', html);
+  };
+
+  const handleInsertDatePicker = () => {
+    const html = '<span class="field-placeholder date-field" data-type="date" style="display:inline-block; min-width:120px; border:1px solid #93c5fd; background:#eff6ff; padding:2px 6px; color:#2563eb; border-radius:4px; font-size:13px;">[日期选择器]</span>&nbsp;';
+    execCmd('insertHTML', html);
   };
 
   // Insert page break
@@ -1317,6 +1375,26 @@ ${content}
           icon={<Tag size={16} />}
           onClick={() => toast.info('请从右侧字段库选择要插入的字段')}
           title="插入字段"
+        />
+        <ToolButton
+          icon={<FormInput size={16} />}
+          onClick={handleInsertInput}
+          title="插入输入框"
+        />
+        <ToolButton
+          icon={<Stethoscope size={16} />}
+          onClick={handleInsertDiagnosis}
+          title="插入诊断选择"
+        />
+        <ToolButton
+          icon={<Scissors size={16} />}
+          onClick={handleInsertSurgery}
+          title="插入手术选择"
+        />
+        <ToolButton
+          icon={<Calendar size={16} />}
+          onClick={handleInsertDatePicker}
+          title="插入日期选择"
         />
 
         <Divider />
