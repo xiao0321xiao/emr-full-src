@@ -160,6 +160,7 @@ export interface DocRecord {
   patientId?: string;
   patientName?: string;
   formData: Record<string, string | string[]>;
+  richHtml?: string;
   doctorName?: string;
   doctorSigned: boolean;
   status: DocRecordStatus;
@@ -184,6 +185,7 @@ export interface CreateDocRecordRequest {
   patientId?: string;
   patientName?: string;
   formData: Record<string, string | string[]>;
+  richHtml?: string;
   doctorName?: string;
   doctorSigned?: boolean;
   status?: DocRecordStatus;
@@ -198,6 +200,7 @@ export interface UpdateDocRecordRequest {
   patientId?: string;
   patientName?: string;
   formData?: Record<string, string | string[]>;
+  richHtml?: string;
   doctorName?: string;
   doctorSigned?: boolean;
   status?: DocRecordStatus;

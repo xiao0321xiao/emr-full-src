@@ -771,12 +771,12 @@ const ClinicConsultPage = () => {
 
     // 签名
     const doctorNames = (record.doctorName || '').split(/[,，、]/).filter((n: string) => n && n !== '未设置');
-    const signHtml = doctorNames.length > 0
+    const doctorsHtml = doctorNames.length > 0
       ? doctorNames.map((name: string) => {
           const sigUrl = getSignatureByName(name, 'doctor');
-          return `<div style="display:inline-flex;flex-direction:column;align-items:center;margin-left:24px;">
-            <img src="${sigUrl}" alt="${escapeHtml(name)}签名" style="height:42px;width:auto;object-fit:contain;background:transparent;image-rendering:auto;filter:contrast(1.15) brightness(0.95);" onerror="var fb='${escapeHtml(getDoctorSignature('乐可'))}';if(this.src!==fb&&!this.dataset.fb){this.dataset.fb='1';this.src=fb;}" />
-            <span style="font-size:12px;color:#475569;margin-top:2px;">${escapeHtml(name)}</span>
+          return `<div class="print-sign-doctor">
+            <img src="${sigUrl}" alt="${escapeHtml(name)}签名" onerror="var fb='${escapeHtml(getDoctorSignature('乐可'))}';if(this.src!==fb&&!this.dataset.fb){this.dataset.fb='1';this.src=fb;}" />
+            <span>${escapeHtml(name)}</span>
           </div>`;
         }).join('')
       : '';
@@ -813,8 +813,14 @@ const ClinicConsultPage = () => {
   .print-info-item { display: flex; }
   .print-info-label { color: #64748b; flex-shrink: 0; }
   .print-info-value { color: #1a202c; flex: 1; }
-  .print-sign-area { display: flex; justify-content: flex-end; align-items: flex-end; margin-top: 32px; padding-top: 16px; border-top: 1px solid #e2e8f0; position: relative; min-height: 80px; overflow: visible; }
-  .print-stamp { position: absolute; right: 0; bottom: -8px; width: 90px; height: 90px; z-index: 0; opacity: 0.85; pointer-events: none; object-fit: contain; }
+  .print-sign-area { margin-top: 32px; padding-top: 16px; border-top: 1px solid #e2e8f0; position: relative; overflow: visible; }
+  .print-sign-label { font-size: 14px; color: #1a202c; flex: 0 0 auto; margin-right: 12px; padding-top: 8px; }
+  .print-sign-block { display: flex; align-items: flex-start; position: relative; }
+  .print-sign-doctors { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; flex: 1 1 auto; min-height: 60px; }
+  .print-sign-doctor { display: inline-flex; flex-direction: column; align-items: center; }
+  .print-sign-doctor img { height: 42px; width: auto; object-fit: contain; background: transparent; image-rendering: auto; filter: contrast(1.15) brightness(0.95); }
+  .print-sign-doctor span { font-size: 12px; color: #475569; margin-top: 2px; }
+  .print-stamp { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 454px; height: 454px; max-width: none !important; z-index: 0; opacity: 0.85; pointer-events: none; object-fit: contain; }
   .print-date { text-align: right; font-size: 13px; color: #475569; margin-top: 8px; padding-right: 11px; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
@@ -914,8 +920,13 @@ const ClinicConsultPage = () => {
   </div>
 
   <div class="print-sign-area">
-    ${signHtml}
-    ${stamped ? `<img src="${stampUrl}" class="print-stamp" alt="医院业务专用章"/>` : ''}
+    <div class="print-sign-block">
+      <div class="print-sign-label">医师签名：</div>
+      <div class="print-sign-doctors">
+        ${doctorsHtml}
+      </div>
+      ${stamped ? `<img src="${stampUrl}" class="print-stamp" alt="医院业务专用章"/>` : ''}
+    </div>
   </div>
   <div class="print-date">咨询时间：${escapeHtml(visitDateStr)}</div>
 <script>

@@ -27,6 +27,7 @@ import type { ExamItem } from '@client/src/data/exam-items';
 import { enrichDiagnosisText } from '@client/src/data/icd-search';
 import { Pill, Stethoscope, Heart, Sparkles, X, Syringe, AlertTriangle, CheckCircle2, Clock, DollarSign, Zap, ClipboardList, Printer, Eye, FileText, X as XIcon } from 'lucide-react';
 import { SurgeryPicker } from '@client/src/components/SurgeryPicker';
+import { Textarea } from '@client/src/components/ui/textarea';
 import { MedicationEditor, type MedicationItem } from '@client/src/components/medication/MedicationEditor';
 import type { SurgeryEntry } from '@client/src/data/surgery-loader';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
@@ -1645,12 +1646,10 @@ export default function OrdersPage() {
                     <label className="block text-sm font-medium text-slate-700 mb-1.5">
                       备注
                     </label>
-                    <textarea
+                    <Textarea
                       value={remark}
                       onChange={(e) => setRemark(e.target.value)}
                       placeholder="其他需要说明的内容"
-                      rows={2}
-                      className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-[#3182ce]/40 focus:border-[#3182ce]"
                     />
                   </div>
                   <div>

@@ -4,6 +4,7 @@ import { logger } from '@lark-apaas/client-toolkit/logger';
 import * as api from '@client/src/api';
 import type { HisInpatient, HisNursingRecord } from '@shared/api.interface';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
+import { Textarea } from '@client/src/components/ui/textarea';
 
 const recordTypeOptions: { value: HisNursingRecord['recordType']; label: string }[] = [
   { value: 'general', label: '基础护理' },
@@ -224,12 +225,10 @@ export default function NursingPage() {
                 </div>
                 <div className="col-span-2">
                   <label className="block text-sm text-slate-600 mb-1">记录内容</label>
-                  <textarea
+                  <Textarea
                     value={content}
                     onChange={(e) => setContent(e.target.value)}
-                    rows={4}
                     placeholder="请输入护理记录内容..."
-                    className="w-full border border-slate-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#3182ce] focus:border-transparent"
                     required
                   />
                 </div>

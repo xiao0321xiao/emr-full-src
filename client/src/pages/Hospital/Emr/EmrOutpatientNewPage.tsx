@@ -271,37 +271,32 @@ export default function EmrOutpatientNewPage() {
       : '<div style="text-indent:2em;">—</div>';
 
     const today = new Date().toLocaleDateString('zh-CN');
-    // 多医师签名：每个医师显示姓名（楷体）+ 签名图（有则显示，无则横线占位）
-    const signatureItemsHtml = formData.doctorSigners.length > 0
+    // 多医师签名：每医师一行，医师签名：标签 + 签名区（姓名+签名图+章居中）
+    const signatureRowsHtml = formData.doctorSigners.length > 0
       ? formData.doctorSigners.map((name) => {
           const sigUrl = getDoctorSignature(name);
           const sealImg = showSeal
             ? `<img src="${stampUrl}" alt="医院公章" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:60mm;height:60mm;z-index:1;opacity:0.75;pointer-events:none;object-fit:contain;" />`
             : '';
-          if (sigUrl) {
-            return `
-              <div style="position:relative;display:flex;flex-direction:column;align-items:center;gap:1mm;min-width:35mm;flex-shrink:0;overflow:visible;">
+          const sigContent = sigUrl
+            ? `<img src="${sigUrl}" alt="${escapeHtml(name)}签名" style="height:10mm;width:auto;max-width:40mm;object-fit:contain;opacity:0.9;" />`
+            : `<div style="width:35mm;border-bottom:1px solid #2d3748;height:8mm;"></div>`;
+          return `
+            <div style="display:flex;align-items:flex-end;justify-content:flex-end;gap:3mm;margin-bottom:2mm;page-break-inside:avoid;position:relative;overflow:visible;">
+              <span style="font-size:10.5pt;color:#1a202c;white-space:nowrap;flex-shrink:0;position:relative;z-index:3;">医师签名：</span>
+              <div style="position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:1mm;min-width:80mm;min-height:28mm;overflow:visible;flex-shrink:0;">
                 ${sealImg}
                 <span style="position:relative;z-index:2;font-family:'KaiTi','楷体','STKaiti',serif;font-size:11pt;color:#1a202c;white-space:nowrap;">${escapeHtml(name)}</span>
-                <img src="${sigUrl}" alt="${escapeHtml(name)}签名" style="position:relative;z-index:2;height:10mm;width:auto;max-width:40mm;object-fit:contain;opacity:0.85;" />
+                <div style="position:relative;z-index:2;display:flex;justify-content:center;align-items:flex-end;">${sigContent}</div>
               </div>
-            `;
-          }
-          return `
-            <div style="position:relative;display:flex;flex-direction:column;align-items:center;gap:1mm;min-width:35mm;flex-shrink:0;overflow:visible;">
-              ${sealImg}
-              <span style="position:relative;z-index:2;font-family:'KaiTi','楷体','STKaiti',serif;font-size:11pt;color:#1a202c;white-space:nowrap;">${escapeHtml(name)}</span>
-              <div style="position:relative;z-index:2;width:30mm;border-bottom:1px solid #2d3748;height:8mm;"></div>
             </div>
           `;
         }).join('')
       : '';
 
     const signaturesHtml = `
-      <div style="margin-top:8mm;page-break-inside:avoid;position:relative;width:100%;min-height:${showSeal ? '50mm' : '30mm'};overflow:visible;">
-        <div style="display:flex;justify-content:flex-end;align-items:flex-end;gap:6mm;flex-wrap:wrap;position:relative;z-index:2;">
-          ${signatureItemsHtml || '<div style="min-width:30mm;border-bottom:1px solid #2d3748;height:8mm;"></div>'}
-        </div>
+      <div style="margin-top:8mm;page-break-inside:avoid;position:relative;width:100%;overflow:visible;">
+        ${signatureRowsHtml || '<div style="min-width:30mm;border-bottom:1px solid #2d3748;height:8mm;margin-left:auto;"></div>'}
         <div style="text-align:right;font-size:9.5pt;color:#4a5568;margin-top:2mm;">日期：${today}</div>
       </div>
     `;
@@ -1107,15 +1102,28 @@ export default function EmrOutpatientNewPage() {
                         label="选择签名医师"
                       />
                     </div>
-                    {/* 签名展示区：多个医师并排 */}
+                    {/* 签名展示区：多个医师每行一个 */}
                     {formData.doctorSigners.length > 0 && (
-                      <div className="relative z-10 mt-4">
-                        <div className="flex items-end justify-center gap-6 flex-wrap">
-                          {formData.doctorSigners.map((name, idx) => (
+                      <div className="relative z-10 mt-4 space-y-3">
+                        {formData.doctorSigners.map((name, idx) => (
+                          <div
+                            key={name + idx}
+                            className="flex items-end justify-end gap-3"
+                            style={{ overflow: 'visible' }}
+                          >
+                            <span
+                              className="text-sm text-slate-700 flex-shrink-0 relative z-10"
+                              style={{ lineHeight: '20px' }}
+                            >
+                              医师签名：
+                            </span>
                             <div
-                              key={name + idx}
-                              className="relative flex flex-col items-center gap-1"
-                              style={{ overflow: 'visible' }}
+                              className="relative flex items-end gap-2"
+                              style={{
+                                minWidth: '80mm',
+                                minHeight: '28mm',
+                                overflow: 'visible',
+                              }}
                             >
                               {showSeal && (
                                 <Image
@@ -1128,14 +1136,14 @@ export default function EmrOutpatientNewPage() {
                                     transform: 'translate(-50%, -50%)',
                                     width: '60mm',
                                     height: '60mm',
-                                    opacity: 0.85,
+                                    opacity: 0.8,
                                     pointerEvents: 'none',
                                     objectFit: 'contain',
                                     zIndex: 0,
                                   }}
                                 />
                               )}
-                              <div className="relative z-10 flex flex-col items-center gap-1">
+                              <div className="relative z-10 flex flex-col items-center gap-1 flex-1 justify-end">
                                 <DoctorSignature
                                   doctorName={name}
                                   showImage
@@ -1144,10 +1152,10 @@ export default function EmrOutpatientNewPage() {
                                 <div className="text-xs text-slate-600">{name}</div>
                               </div>
                             </div>
-                          ))}
-                        </div>
-                        <div className="text-center text-xs text-slate-500 mt-3">
-                          {new Date().toLocaleDateString('zh-CN')}
+                          </div>
+                        ))}
+                        <div className="text-right text-xs text-slate-500 mt-3 pr-4">
+                          日期：{new Date().toLocaleDateString('zh-CN')}
                         </div>
                       </div>
                     )}

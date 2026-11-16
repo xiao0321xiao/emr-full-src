@@ -1154,7 +1154,7 @@ export default function ProgressPage() {
                           <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
                           主诉
                         </label>
-                        <textarea
+                        <Textarea
                           value={admissionForm.chiefComplaint}
                           onChange={(e) => updateAdmissionField('chiefComplaint', e.target.value)}
                           rows={2}
@@ -1169,7 +1169,7 @@ export default function ProgressPage() {
                           <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
                           现病史
                         </label>
-                        <textarea
+                        <Textarea
                           value={admissionForm.presentIllness}
                           onChange={(e) => updateAdmissionField('presentIllness', e.target.value)}
                           rows={4}
@@ -1182,7 +1182,7 @@ export default function ProgressPage() {
                       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                         <div>
                           <label className="block text-sm font-medium text-slate-700 mb-1.5">既往史</label>
-                          <textarea
+                          <Textarea
                             value={admissionForm.pastHistory}
                             onChange={(e) => updateAdmissionField('pastHistory', e.target.value)}
                             rows={3}
@@ -1192,7 +1192,7 @@ export default function ProgressPage() {
                         </div>
                         <div>
                           <label className="block text-sm font-medium text-slate-700 mb-1.5">个人史</label>
-                          <textarea
+                          <Textarea
                             value={admissionForm.personalHistory}
                             onChange={(e) => updateAdmissionField('personalHistory', e.target.value)}
                             rows={3}
@@ -1202,7 +1202,7 @@ export default function ProgressPage() {
                         </div>
                         <div>
                           <label className="block text-sm font-medium text-slate-700 mb-1.5">家族史</label>
-                          <textarea
+                          <Textarea
                             value={admissionForm.familyHistory}
                             onChange={(e) => updateAdmissionField('familyHistory', e.target.value)}
                             rows={3}
@@ -1221,7 +1221,7 @@ export default function ProgressPage() {
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 bg-slate-50 p-3 rounded-lg">
                           <div>
                             <label className="text-xs text-slate-500 mb-1 block">一般情况</label>
-                            <textarea
+                            <Textarea
                               value={admissionForm.generalExam}
                               onChange={(e) => updateAdmissionField('generalExam', e.target.value)}
                               placeholder="神志、精神、面容等"
@@ -1233,7 +1233,7 @@ export default function ProgressPage() {
                             <label className="text-xs text-slate-500 mb-1 block flex items-center gap-1">
                               <Heart size={11} /> 心血管系统
                             </label>
-                            <textarea
+                            <Textarea
                               value={admissionForm.cardiovascularExam}
                               onChange={(e) => updateAdmissionField('cardiovascularExam', e.target.value)}
                               placeholder="心率、心律、心音、杂音等"
@@ -1245,7 +1245,7 @@ export default function ProgressPage() {
                             <label className="text-xs text-slate-500 mb-1 block flex items-center gap-1">
                               <Wind size={11} /> 呼吸系统
                             </label>
-                            <textarea
+                            <Textarea
                               value={admissionForm.respiratoryExam}
                               onChange={(e) => updateAdmissionField('respiratoryExam', e.target.value)}
                               placeholder="呼吸音、啰音等"
@@ -1257,7 +1257,7 @@ export default function ProgressPage() {
                             <label className="text-xs text-slate-500 mb-1 block flex items-center gap-1">
                               <Droplets size={11} /> 腹部
                             </label>
-                            <textarea
+                            <Textarea
                               value={admissionForm.abdominalExam}
                               onChange={(e) => updateAdmissionField('abdominalExam', e.target.value)}
                               placeholder="腹软、压痛、肝脾等"
@@ -1269,7 +1269,7 @@ export default function ProgressPage() {
                             <label className="text-xs text-slate-500 mb-1 block flex items-center gap-1">
                               <Brain size={11} /> 神经系统
                             </label>
-                            <textarea
+                            <Textarea
                               value={admissionForm.neurologicalExam}
                               onChange={(e) => updateAdmissionField('neurologicalExam', e.target.value)}
                               placeholder="生理反射、病理征等"
@@ -1281,7 +1281,7 @@ export default function ProgressPage() {
                             <label className="text-xs text-slate-500 mb-1 block flex items-center gap-1">
                               <Bone size={11} /> 脊柱四肢
                             </label>
-                            <textarea
+                            <Textarea
                               value={admissionForm.musculoskeletalExam}
                               onChange={(e) => updateAdmissionField('musculoskeletalExam', e.target.value)}
                               placeholder="脊柱、关节、活动度等"
@@ -1293,7 +1293,7 @@ export default function ProgressPage() {
                             <label className="text-xs text-slate-500 mb-1 block flex items-center gap-1">
                               <Activity size={11} /> 其他
                             </label>
-                            <textarea
+                            <Textarea
                               value={admissionForm.otherExam}
                               onChange={(e) => updateAdmissionField('otherExam', e.target.value)}
                               placeholder="皮肤黏膜、淋巴结、头颈部等其他检查"
@@ -1310,7 +1310,7 @@ export default function ProgressPage() {
                           <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
                           辅助检查
                         </label>
-                        <textarea
+                        <Textarea
                           value={admissionForm.auxiliaryExam}
                           onChange={(e) => updateAdmissionField('auxiliaryExam', e.target.value)}
                           rows={3}
@@ -1342,7 +1342,7 @@ export default function ProgressPage() {
                           <label className="block text-sm font-medium text-slate-700 mb-1.5">
                             诊断依据
                           </label>
-                          <textarea
+                          <Textarea
                             value={admissionForm.diagnosticBasis}
                             onChange={(e) => updateAdmissionField('diagnosticBasis', e.target.value)}
                             rows={3}
@@ -1354,7 +1354,7 @@ export default function ProgressPage() {
                           <label className="block text-sm font-medium text-slate-700 mb-1.5">
                             鉴别诊断
                           </label>
-                          <textarea
+                          <Textarea
                             value={admissionForm.differentialDiagnosis}
                             onChange={(e) => updateAdmissionField('differentialDiagnosis', e.target.value)}
                             rows={3}
@@ -1370,7 +1370,7 @@ export default function ProgressPage() {
                           <span className="w-1.5 h-1.5 rounded-full bg-green-500" />
                           诊疗计划
                         </label>
-                        <textarea
+                        <Textarea
                           value={admissionForm.treatmentPlan}
                           onChange={(e) => updateAdmissionField('treatmentPlan', e.target.value)}
                           rows={3}
@@ -1451,7 +1451,7 @@ export default function ProgressPage() {
                         <label className="block text-sm font-medium text-slate-700 mb-1.5">
                           {getNoteTypeLabel(noteType)}内容 <span className="text-red-500">*</span>
                         </label>
-                        <textarea
+                        <Textarea
                           value={content}
                           onChange={(e) => setContent(e.target.value)}
                           placeholder="请详细记录病程内容..."

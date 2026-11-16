@@ -17,7 +17,7 @@ const STORAGE_PREFIX = 'doc_center_record_';
  * 判断 id 是否为云端 UUID 格式（36 位含连字符的标准 UUID）
  * 本地记录 id 格式为 doc_<docId>_<timestamp>
  */
-function isCloudId(id: string): boolean {
+export function isCloudId(id: string): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
 }
 
@@ -175,6 +175,7 @@ export async function saveDocRecord(record: DocRecord): Promise<DocRecord> {
         doctorName: toSave.doctorName,
         doctorSigned: toSave.doctorSigned,
         status: toSave.status as DocRecordStatus,
+        richHtml: toSave.richHtml,
       });
     } catch (error) {
       logger.warn(`云端更新文书失败 id=${record.id}，仅保存到本地`, error);
@@ -191,6 +192,7 @@ export async function saveDocRecord(record: DocRecord): Promise<DocRecord> {
         doctorName: toSave.doctorName,
         doctorSigned: toSave.doctorSigned,
         status: toSave.status as DocRecordStatus,
+        richHtml: toSave.richHtml,
       });
       // 删除旧的本地记录（旧 id）
       deleteLocal(record.id);

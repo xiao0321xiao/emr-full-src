@@ -16,6 +16,7 @@ import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
 import { Input } from '@client/src/components/ui/input';
 import { Label } from '@client/src/components/ui/label';
+import { Textarea } from '@client/src/components/ui/textarea';
 import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
 import type { Patient } from '@client/src/data/patients';
 import {
@@ -462,8 +463,8 @@ export default function InfectionSurveillancePage() {
             </div>
             <div className="space-y-1">
               <Label className="text-xs">病例描述</Label>
-              <textarea
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 min-h-[60px]"
+              <Textarea
+                className="w-full min-h-[60px]"
                 placeholder="病情描述、诊疗经过..."
                 value={formDesc}
                 onChange={(e) => setFormDesc(e.target.value)}
