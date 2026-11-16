@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { Copy, ExternalLink, X, FileType } from 'lucide-react';
 import { formatAge } from '@shared/utils/age';
 import PageLoader from '@client/src/components/PageLoader';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
@@ -89,6 +90,7 @@ import {
   formDataToHtml,
   getRichEditMode,
   setRichEditMode,
+  extractLabelsFromHtml,
 } from '@client/src/utils/rich-doc-utils';
 import {
   getScaleMappingsForTemplate,
@@ -878,9 +880,9 @@ export default function DocFormPage() {
 
   const [record, setRecord] = useState<DocRecord | null>(null);
   const [recordLoading, setRecordLoading] = useState<boolean>(true);
-  const [editMode, setEditMode] = useState<'form' | 'rich'>('form');
-  const richEditorRef = useRef<{ getHtml: () => string } | null>(null);
+  const [editMode, setEditMode] = useState<'form' | 'official'>('form');
   const richHtmlRef = useRef<string>('');
+  const [showOfficialEditor, setShowOfficialEditor] = useState<boolean>(false);
 
   const { data: customDiags = [] } = useCustomDiagnoses();
   const diagnosisOptions: DiagnosisOption[] = useMemo(() => {
@@ -907,8 +909,8 @@ export default function DocFormPage() {
   useEffect(() => {
     if (recordLoading || !template || !record) return;
     const saved = getRichEditMode(String(template.id));
-    if (saved === 'rich' || record.richHtml) {
-      setEditMode('rich');
+    if (saved === 'rich' || saved === 'official' || record.richHtml) {
+      setEditMode('official');
       richHtmlRef.current = record.richHtml || formDataToHtml(template, record.formData);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1108,8 +1110,9 @@ export default function DocFormPage() {
     const targetLevel = STATUS_LEVELS[status];
     const finalStatus = targetLevel > currentLevel ? status : record.status;
     const toSave = { ...record, status: finalStatus };
-    if (editMode === 'rich') {
-      toSave.richHtml = richHtmlRef.current || formDataToHtml(template, record.formData);
+    if (editMode === 'official') {
+      const html = richHtmlRef.current || formDataToHtml(template, record.formData);
+      toSave.richHtml = html;
     }
     try {
       const saved = await saveDocRecord(toSave);
@@ -1136,15 +1139,39 @@ export default function DocFormPage() {
     toast.success(msgMap[finalStatus] || '已保存');
   };
 
-  const handleModeSwitch = (mode: 'form' | 'rich') => {
-    if (!template || !record) return;
+  const handleModeSwitch = (mode: 'form' | 'official') => {
     if (mode === editMode) return;
-    if (mode === 'rich') {
+    if (mode === 'official') {
       richHtmlRef.current = record.richHtml || formDataToHtml(template, record.formData);
+      setShowOfficialEditor(true);
     }
     setEditMode(mode);
-    setRichEditMode(String(template.id), mode);
+    if (template) setRichEditMode(String(template.id), mode);
   };
+
+  const handleCopyToClipboard = useCallback(async () => {
+    if (!template || !record) return;
+    const html = record.richHtml || formDataToHtml(template, record.formData);
+    const tmp = document.createElement('div');
+    tmp.innerHTML = html;
+    const text = tmp.innerText || tmp.textContent || '';
+    try {
+      await navigator.clipboard.writeText(text);
+      toast.success('文书内容已复制到剪贴板，可粘贴到官方编辑器中');
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      toast.success('文书内容已复制到剪贴板，可粘贴到官方编辑器中');
+    }
+  }, [template, record]);
+
+  const handleOpenOfficialNewWindow = useCallback(() => {
+    window.open('https://editor.huimei.com/#/demo', '_blank', 'noopener,noreferrer');
+  }, []);
 
   const handleRevokeSubmit = async () => {
     if (!record) return;
@@ -1280,6 +1307,7 @@ export default function DocFormPage() {
           record.doctorSigned || false,
           hospitalName,
           hospitalEnName,
+          NAILONG_EMBLEM_DATA_URL,
         ),
       };
     }
@@ -1305,7 +1333,7 @@ export default function DocFormPage() {
     }
     if (!record) return;
 
-    if (editMode === 'rich' || record.richHtml) {
+    if (editMode === 'official' || record.richHtml) {
       const html = buildRichViewHtml(
         record.richHtml || richHtmlRef.current || formDataToHtml(template, record.formData),
         template.name,
@@ -1314,6 +1342,7 @@ export default function DocFormPage() {
         record.doctorSigned || false,
         hospitalName,
         hospitalEnName,
+        NAILONG_EMBLEM_DATA_URL,
       );
       printHtml(html, {
         title: template.name,
@@ -1460,7 +1489,7 @@ export default function DocFormPage() {
     const stampUrl = isStampEnabled && stamped
       ? new URL(hospitalStampImg, window.location.href).href
       : '';
-    const html = (editMode === 'rich' || record.richHtml) && (record.richHtml || richHtmlRef.current)
+    const html = (editMode === 'official' || record.richHtml) && (record.richHtml || richHtmlRef.current)
       ? buildRichViewHtml(
           record.richHtml || richHtmlRef.current,
           template.name,
@@ -1469,6 +1498,7 @@ export default function DocFormPage() {
           record.doctorSigned || false,
           hospitalName,
           hospitalEnName,
+          NAILONG_EMBLEM_DATA_URL,
         )
       : buildViewDocumentHtml(
           template,
@@ -1790,14 +1820,14 @@ export default function DocFormPage() {
             </button>
             <button
               type="button"
-              onClick={() => handleModeSwitch('rich')}
+              onClick={() => handleModeSwitch('official')}
               className={`px-3 py-1 text-xs transition-colors ${
-                editMode === 'rich'
+                editMode === 'official'
                   ? 'bg-blue-600 text-white'
                   : 'bg-white text-slate-600 hover:bg-slate-50'
               }`}
             >
-              富文本模式
+              富文本模式（官网编辑器）
             </button>
           </div>
         </div>
@@ -1955,6 +1985,7 @@ export default function DocFormPage() {
               hospitalEnName={hospitalEnName}
               title={template.name}
               showDivider
+              emblemUrl={NAILONG_EMBLEM_DATA_URL}
               emblemMode="fixed"
             />
           </div>
@@ -2079,18 +2110,71 @@ export default function DocFormPage() {
 
 
 
-            {editMode === 'rich' ? (
-              <div className="rich-doc-edit-container" style={{ minHeight: '600px' }}>
-                <RichTextEditor
-                  value={richHtmlRef.current}
-                  onChange={(html) => { richHtmlRef.current = html; }}
-                  placeholder="开始书写病历..."
-                  diagnosisOptions={diagnosisOptions}
-                  signatureImage={signatureImage}
-                  signatureLabel={currentDoctorName}
-                  emblemImage={NAILONG_EMBLEM_DATA_URL}
-                  onNoSignature={() => toast.warning(`${currentDoctorName} 未上传签名`)}
-                />
+            {editMode === 'official' ? (
+              <div className="rich-doc-edit-container" style={{ display: 'flex', flexDirection: 'column', minHeight: 'calc(100vh - 200px)', width: '100%' }}>
+                <div style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  padding: '6px 12px',
+                  background: '#f1f5f9',
+                  borderBottom: '1px solid #e2e8f0',
+                  fontSize: '12px',
+                }}>
+                  <FileType size={14} className="text-slate-500" />
+                  <span className="text-slate-600">官方编辑器（惠每开源 hm-editor）</span>
+                  <div style={{ flex: 1 }} />
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={handleCopyToClipboard}
+                    className="gap-1 h-7 text-xs"
+                  >
+                    <Copy size={12} />
+                    把当前文书内容复制到剪贴板
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={handleOpenOfficialNewWindow}
+                    className="gap-1 h-7 text-xs"
+                  >
+                    <ExternalLink size={12} />
+                    新窗口打开
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleModeSwitch('form')}
+                    className="gap-1 h-7 text-xs"
+                  >
+                    <X size={12} />
+                    返回表单模式
+                  </Button>
+                </div>
+                <div style={{ flex: 1, width: '100%', minHeight: 0, background: '#e5e7eb' }}>
+                  <iframe
+                    src="https://editor.huimei.com/#/demo"
+                    title="hm-editor 官方编辑器"
+                    allow="clipboard-read; clipboard-write"
+                    referrerPolicy="no-referrer"
+                    style={{
+                      width: '100%',
+                      height: 'calc(100vh - 260px)',
+                      border: 'none',
+                      display: 'block',
+                    }}
+                  />
+                </div>
+                <div style={{
+                  padding: '6px 12px',
+                  background: '#fffbeb',
+                  borderTop: '1px solid #fde68a',
+                  fontSize: '11px',
+                  color: '#92400e',
+                }}>
+                  提示：官方编辑器为跨域 iframe，无法自动写入或读取内容。请使用"复制到剪贴板"按钮将当前文书内容带入，编辑后手动复制回表单模式保存。
+                </div>
               </div>
             ) : (
               <div style={{ fontSize: '14px', lineHeight: '1.8' }}>
@@ -2880,7 +2964,7 @@ function renderFormSections(
     }
     if (field.type === 'surgery') {
       return (
-        <div className="flex-1 w-full">
+        <div className="flex-1 w-full doc-underline-field" style={{ borderBottom: '1px solid #333' }}>
           <SurgerySelect
             value={getStr(field.key)}
             onChange={(s: SurgeryItem | null) =>
@@ -2894,7 +2978,7 @@ function renderFormSections(
     if (field.type === 'exam') {
       const val = formData[field.key] ? getStr(field.key).split('\n').filter(Boolean) : [];
       return (
-        <div className="flex-1 w-full">
+        <div className="flex-1 w-full doc-underline-field" style={{ borderBottom: '1px solid #333' }}>
           <ExamItemSelect
             value={val}
             onChange={(items: ExamItem[]) =>
@@ -2907,7 +2991,7 @@ function renderFormSections(
     }
     if (field.type === 'drug') {
       return (
-        <div className="flex-1 w-full">
+        <div className="flex-1 w-full doc-underline-field" style={{ borderBottom: '1px solid #333' }}>
           <DrugSelect
             value={getStr(field.key)}
             onChange={(drug: DrugSpecItem | null) =>
@@ -2926,7 +3010,7 @@ function renderFormSections(
           onValueChange={(v) => updateField(field.key, v)}
         >
           <SelectTrigger
-            className="flex-1 w-full text-sm border-0 rounded-none bg-transparent focus:ring-0 doc-field-select"
+            className="flex-1 w-full text-sm border-0 rounded-none bg-transparent focus:ring-0 doc-field-select doc-underline-field"
             style={{
               fontFamily: '"SimSun", "宋体", serif',
               minHeight: '1.6em',
@@ -2934,6 +3018,9 @@ function renderFormSections(
               padding: '2px 28px 2px 4px',
               lineHeight: '1.6',
               boxSizing: 'border-box',
+              borderBottom: '1px solid #333',
+              borderBottomWidth: '1px',
+              borderBottomStyle: 'solid',
             }}
           >
             <SelectValue placeholder="请选择" />
@@ -2956,7 +3043,7 @@ function renderFormSections(
       const fullTime = timePart && timePart.length >= 5 ? timePart + (timePart.length === 5 ? ':00' : '') : '00:00:00';
       return (
         <div className="flex-1 min-w-0">
-          <div className="inline-flex items-center gap-0 doc-date-field" style={{ whiteSpace: 'nowrap' }}>
+          <div className="inline-flex items-center gap-0 doc-date-field doc-underline-field" style={{ whiteSpace: 'nowrap', borderBottom: '1px solid #333' }}>
             <Popover>
               <PopoverTrigger asChild>
                 <button
@@ -3080,7 +3167,7 @@ function renderFormSections(
           ta.style.height = ta.scrollHeight + 'px';
         }}
         placeholder={field.placeholder || '请输入'}
-        className={`doc-field-input ${fieldClass} w-full text-sm focus-visible:ring-0`}
+        className={`doc-field-input ${fieldClass} w-full text-sm focus-visible:ring-0 doc-underline-field`}
           style={{
             fontFamily: '"SimSun", "宋体", serif',
             minHeight: '1.6em',
@@ -3091,6 +3178,7 @@ function renderFormSections(
             resize: 'vertical',
             overflow: 'auto',
             whiteSpace: isScoreField ? 'pre-wrap' : 'normal',
+            borderBottom: '1px solid #333',
           }}
         ref={(el) => {
           if (el) {
@@ -3150,12 +3238,10 @@ function renderFormSections(
           <span
             className="text-slate-700"
             style={{
-              flex: '0 0 6em',
-              width: '6em',
+              flex: '0 0 auto',
               whiteSpace: 'nowrap',
-              display: 'inline-block',
-              textAlign: 'justify',
-              textAlignLast: 'justify',
+              paddingRight: '4px',
+              userSelect: 'none',
               lineHeight: '1.6',
               paddingTop: '2px',
             }}
@@ -3166,7 +3252,7 @@ function renderFormSections(
         {stacked && (
           <span
             className="text-slate-700 text-sm font-bold block"
-            style={{ flex: '0 0 auto', whiteSpace: 'nowrap', width: '100%' }}
+            style={{ flex: '0 0 auto', whiteSpace: 'nowrap', width: '100%', userSelect: 'none' }}
           >
             {field.label}：
           </span>
@@ -3736,21 +3822,15 @@ function buildRichViewHtml(
   doctorSigned: boolean,
   hospitalName: string,
   hospitalEnName: string,
+  emblemUrl: string,
 ): string {
-  const headerHtml = buildPrintHeaderHtml(hospitalName, hospitalEnName);
-  const signatureImgUrl = doctorSigned && doctorName
-    ? getSignatureByName(doctorName, 'doctor')
-    : '';
-  const signHtml = signatureImgUrl
-    ? `<div style="text-align:right;margin-top:40px;">
-        <div style="display:inline-block;text-align:right;">
-          <img src="${signatureImgUrl}" style="height:48px;display:block;margin-left:auto;" alt="签名" />
-          <div style="font-size:12px;color:#333;margin-top:4px;">${doctorName}</div>
-        </div>
-      </div>`
-    : doctorName
-      ? `<div style="text-align:right;margin-top:40px;font-size:14px;">医师签名：${doctorName}</div>`
-      : '';
+  const headerHtml = buildPrintHeaderHtml({
+    emblemUrl,
+    hospitalName,
+    hospitalEn: hospitalEnName,
+    title,
+    showDivider: true,
+  });
 
   return `
     <div style="width:100%;box-sizing:border-box;font-family:'SimSun','宋体',serif;font-size:14px;line-height:1.8;color:#000;">
@@ -3760,7 +3840,6 @@ function buildRichViewHtml(
       <div class="rich-doc-body" style="word-break:break-word;">
         ${richHtml}
       </div>
-      ${signHtml}
     </div>
   `;
 }
@@ -4116,7 +4195,7 @@ function buildViewDocumentHtml(
       </div>`;
   }
 
-  const emblemUrl = new URL(nailongEmblem, window.location.href).href;
+  const emblemUrl = NAILONG_EMBLEM_DATA_URL;
 
   // 构建表头 HTML
   let headerHtml: string;
