@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { useEditor, EditorContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Underline from '@tiptap/extension-underline';
@@ -12,6 +12,24 @@ import TableRow from '@tiptap/extension-table-row';
 import TableCell from '@tiptap/extension-table-cell';
 import TableHeader from '@tiptap/extension-table-header';
 import Placeholder from '@tiptap/extension-placeholder';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '@client/src/components/ui/dialog';
+import { Input } from '@client/src/components/ui/input';
+import { Button } from '@client/src/components/ui/button';
+import { Checkbox } from '@client/src/components/ui/checkbox';
+import { Search } from 'lucide-react';
+
+export interface DiagnosisOption {
+  id: string;
+  name: string;
+  source: 'preset' | 'custom';
+  department?: string;
+}
 
 export interface RichTextEditorProps {
   value: string;
@@ -19,6 +37,11 @@ export interface RichTextEditorProps {
   placeholder?: string;
   editable?: boolean;
   className?: string;
+  diagnosisOptions?: DiagnosisOption[];
+  signatureImage?: string;
+  signatureLabel?: string;
+  emblemImage?: string;
+  onNoSignature?: () => void;
 }
 
 const FONT_SIZES = ['12px', '14px', '16px', '18px', '20px', '24px', '28px', '32px'];
@@ -59,6 +82,11 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
   placeholder = '开始书写...',
   editable = true,
   className = '',
+  diagnosisOptions = [],
+  signatureImage,
+  signatureLabel,
+  emblemImage,
+  onNoSignature,
 }) => {
   const editor = useEditor({
     extensions: [
@@ -96,6 +124,10 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
     },
   });
 
+  const [diagOpen, setDiagOpen] = useState(false);
+  const [diagSearch, setDiagSearch] = useState('');
+  const [diagSelected, setDiagSelected] = useState<Set<string>>(new Set());
+
   useEffect(() => {
     if (!editor) return;
     if (value !== editor.getHTML()) {
@@ -108,6 +140,14 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
       editor.setEditable(editable);
     }
   }, [editable, editor]);
+
+  const filteredDiagnoses = useMemo(() => {
+    if (!diagSearch.trim()) return diagnosisOptions.slice(0, 100);
+    const q = diagSearch.trim().toLowerCase();
+    return diagnosisOptions
+      .filter((d) => d.name.toLowerCase().includes(q) || (d.department || '').includes(q))
+      .slice(0, 200);
+  }, [diagSearch, diagnosisOptions]);
 
   if (!editor) return null;
 
@@ -144,6 +184,36 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
 
   const setFontFamily = (family: string) => {
     editor.chain().focus().setMark('textStyle', { fontFamily: family }).run();
+  };
+
+  const handleInsertDiagnosis = () => {
+    if (diagSelected.size === 0) return;
+    const sorted = diagnosisOptions.filter((d) => diagSelected.has(d.id));
+    const text = sorted.map((d, i) => `${i + 1}. ${d.name}`).join('\n');
+    editor.chain().focus().insertContent(`<p>${text.replace(/\n/g, '<br>')}</p>`).run();
+    setDiagOpen(false);
+    setDiagSelected(new Set());
+    setDiagSearch('');
+  };
+
+  const handleInsertSignature = () => {
+    if (!signatureImage) {
+      onNoSignature?.();
+      return;
+    }
+    editor.chain().focus().setImage({ src: signatureImage, alt: signatureLabel || '医师签名' }).run();
+  };
+
+  const handleInsertEmblem = () => {
+    if (!emblemImage) return;
+    editor.chain().focus().setImage({ src: emblemImage, alt: '院徽' }).run();
+  };
+
+  const toggleDiag = (id: string) => {
+    const next = new Set(diagSelected);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    setDiagSelected(next);
   };
 
   return (
@@ -318,6 +388,27 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
             图片
           </ToolbarButton>
           <ToolbarDivider />
+          {diagnosisOptions.length > 0 && (
+            <>
+              <ToolbarButton title="插入诊断" onClick={() => setDiagOpen(true)}>
+                诊断
+              </ToolbarButton>
+            </>
+          )}
+          {signatureImage !== undefined && (
+            <ToolbarButton
+              title={signatureImage ? '插入医师签名' : '该医师未上传签名'}
+              onClick={handleInsertSignature}
+            >
+              签名
+            </ToolbarButton>
+          )}
+          {emblemImage && (
+            <ToolbarButton title="插入院徽" onClick={handleInsertEmblem}>
+              院徽
+            </ToolbarButton>
+          )}
+          <ToolbarDivider />
           <ToolbarButton
             title="清除格式"
             onClick={() => editor.chain().focus().clearNodes().unsetAllMarks().run()}
@@ -329,6 +420,62 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
       <div className="rich-editor-content">
         <EditorContent editor={editor} />
       </div>
+
+      <Dialog open={diagOpen} onOpenChange={setDiagOpen}>
+        <DialogContent className="max-w-xl max-h-[80vh] flex flex-col">
+          <DialogHeader>
+            <DialogTitle>插入诊断</DialogTitle>
+          </DialogHeader>
+          <div className="relative mb-3">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+            <Input
+              placeholder="搜索诊断名称或科室..."
+              value={diagSearch}
+              onChange={(e) => setDiagSearch(e.target.value)}
+              className="pl-9"
+              autoFocus
+            />
+          </div>
+          <div className="flex-1 overflow-y-auto border border-slate-200 rounded-md">
+            {filteredDiagnoses.length === 0 ? (
+              <div className="p-8 text-center text-slate-400 text-sm">无匹配诊断</div>
+            ) : (
+              <div className="divide-y divide-slate-100">
+                {filteredDiagnoses.map((d) => (
+                  <label
+                    key={d.id}
+                    className="flex items-start gap-3 px-3 py-2 hover:bg-slate-50 cursor-pointer"
+                  >
+                    <Checkbox
+                      checked={diagSelected.has(d.id)}
+                      onCheckedChange={() => toggleDiag(d.id)}
+                      className="mt-0.5"
+                    />
+                    <div className="flex-1 min-w-0">
+                      <div className="text-sm text-slate-800">{d.name}</div>
+                      <div className="text-xs text-slate-400">
+                        {d.department || '通用'}
+                        {d.source === 'custom' && ' · 自定义'}
+                      </div>
+                    </div>
+                  </label>
+                ))}
+              </div>
+            )}
+          </div>
+          <DialogFooter className="mt-3">
+            <div className="text-xs text-slate-500 mr-auto">
+              已选 {diagSelected.size} 项
+            </div>
+            <Button variant="outline" size="sm" onClick={() => setDiagOpen(false)}>
+              取消
+            </Button>
+            <Button size="sm" onClick={handleInsertDiagnosis} disabled={diagSelected.size === 0}>
+              插入
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
