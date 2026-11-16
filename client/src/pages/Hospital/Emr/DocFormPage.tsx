@@ -3937,24 +3937,27 @@ function buildPatientInfoRowHtml(opts: PatientInfoRowOptions): string {
   const dischargeDisplay = patientDischargeDate ? formatChineseDateTime(patientDischargeDate) : dash;
   const assessmentDisplay = assessmentDate ? formatChineseDateTime(assessmentDate) : dash;
   const item = (label: string, value: string): string =>
-    `<div style="display:flex;align-items:baseline;white-space:nowrap;min-width:0;"><span style="white-space:nowrap;flex-shrink:0;">${label}：</span><span style="flex:1;min-width:0;padding:0 2px;line-height:1.6;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${value || dash}</span></div>`;
+    `<div style="display:flex;align-items:baseline;white-space:nowrap;min-width:0;"><span style="white-space:nowrap;flex-shrink:0;width:5em;text-align:justify;text-align-last:justify;padding-right:4px;">${label}：</span><span style="flex:1;min-width:0;padding:0 2px;line-height:1.6;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${value || dash}</span></div>`;
+  const itemNoFlex = (label: string, value: string): string =>
+    `<div style="display:flex;align-items:baseline;white-space:nowrap;min-width:0;"><span style="white-space:nowrap;flex-shrink:0;width:5em;text-align:justify;text-align-last:justify;padding-right:4px;">${label}：</span><span style="flex:0 1 auto;min-width:0;width:auto;padding:0 2px;line-height:1.6;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-bottom:1px solid #333;">${value || dash}</span></div>`;
+  const wardBedItem = (): string =>
+    `<div style="display:flex;align-items:baseline;white-space:nowrap;min-width:0;font-size:11px;">
+      <span style="white-space:nowrap;flex-shrink:0;width:5em;text-align:justify;text-align-last:justify;padding-right:4px;">病区：</span>
+      <span style="flex:0 1 auto;min-width:0;width:auto;padding:0 2px;line-height:1.6;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-bottom:1px solid #333;max-width:70px;">${patientWard || dash}</span>
+      <span style="white-space:nowrap;flex-shrink:0;margin-left:4px;">床号：</span>
+      <span style="flex:0 1 auto;min-width:0;width:auto;padding:0 2px;line-height:1.6;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-bottom:1px solid #333;max-width:40px;">${patientBedNo || dash}</span>
+    </div>`;
   return `
-    <div style="margin-top:8px;width:100%;box-sizing:border-box;font-family:SimSun,'Songti SC',serif;color:#000;line-height:1.6;font-size:11px;">
-      <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1.5fr 1.5fr 1fr;gap:0 12px;width:100%;margin-bottom:2px;">
+    <div style="margin-top:8px;width:100%;box-sizing:border-box;font-family:SimSun,'Songti SC',serif;color:#000;line-height:1.8;font-size:11px;">
+      <div style="display:grid;grid-template-columns:repeat(4, 1fr);gap:0 8px;width:100%;margin-bottom:2px;">
         ${item('姓名', patientName)}
         ${item('性别', patientGender)}
         ${item('年龄', patientAge)}
         ${item('科别', patientDepartment)}
-        ${item('病区', patientWard)}
-        ${item('床号', patientBedNo)}
-      </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1.5fr 1.5fr 1fr;gap:0 12px;width:100%;">
-        <div></div>
-        ${item('住院号', patientInpatientNo)}
+        ${wardBedItem()}
+        ${itemNoFlex('住院号', patientInpatientNo)}
         ${item('出院日期', dischargeDisplay)}
         ${item('入院日期', admissionDisplay)}
-        <div></div>
-        <div></div>
       </div>
     </div>
   `;
