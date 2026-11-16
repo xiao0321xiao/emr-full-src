@@ -155,7 +155,11 @@ const renderNodeToPng = async (
 ): Promise<string> => {
   let dataUrl = '';
   let lastError: unknown = null;
+  const origPrintColorAdjust = node.style.printColorAdjust;
+  const origWebkitPrintColorAdjust = node.style.webkitPrintColorAdjust;
   try {
+    node.style.printColorAdjust = 'exact';
+    node.style.webkitPrintColorAdjust = 'exact';
     dataUrl = await toPng(node, baseOptions);
   } catch (firstErr: unknown) {
     lastError = firstErr;
@@ -179,6 +183,9 @@ const renderNodeToPng = async (
         throw lastError;
       }
     }
+  } finally {
+    node.style.printColorAdjust = origPrintColorAdjust;
+    node.style.webkitPrintColorAdjust = origWebkitPrintColorAdjust;
   }
 
   if (!dataUrl || dataUrl.length < 1000) {
