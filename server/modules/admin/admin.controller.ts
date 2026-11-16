@@ -77,6 +77,7 @@ import type {
   AdminCreateAssessmentCodeRequest,
   AdminCreateAssessmentCodeResponse,
   AdminListAssessmentCodesResponse,
+  GetPatientAssessedScalesResponse,
 } from '@shared/api.interface';
 
 class LoginDto {
@@ -265,15 +266,25 @@ class UpdateEmailRuleDto implements UpdateEmailRuleRequest {
 }
 
 class CreateAssessmentCodeDto implements AdminCreateAssessmentCodeRequest {
+  @IsOptional()
   @IsString()
-  @IsNotEmpty({ message: '量表key不能为空' })
   @MaxLength(64)
-  scaleKey!: string;
+  scaleKey?: string;
 
+  @IsOptional()
   @IsString()
-  @IsNotEmpty({ message: '量表名称不能为空' })
   @MaxLength(100)
-  scaleName!: string;
+  scaleName?: string;
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  scaleKeys?: string[];
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  scaleNames?: string[];
 
   @IsOptional()
   @IsString()
@@ -483,6 +494,19 @@ export class AdminController {
     await this.validateToken(req);
     await this.adminService.deleteAssessmentCode(id);
     return { success: true };
+  }
+
+  @Get('patient-assessed-scales')
+  async getPatientAssessedScales(
+    @Req() req: Request,
+    @Query('patientKey') patientKey?: string,
+  ): Promise<GetPatientAssessedScalesResponse> {
+    await this.validateToken(req);
+    if (!patientKey) {
+      return { assessedScales: [] };
+    }
+    const scales = await this.adminService.getPatientAssessedScales(patientKey);
+    return { assessedScales: scales };
   }
 
   // ===== Assessment Tasks =====

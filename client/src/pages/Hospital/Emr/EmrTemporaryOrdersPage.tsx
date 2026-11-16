@@ -309,7 +309,7 @@ export default function EmrTemporaryOrdersPage() {
 <style>
   @page { size: A4 landscape; margin: 12mm 10mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 13px; line-height: 1.6; color: #1a202c; margin: 0; padding: 0; }
-  .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 10px; margin-bottom: 16px; border-bottom: 2px solid #334155; }
+  .print-header { display: flex; align-items: center; justify-content: space-between; }
   .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
   .print-logo { width: 67px; height: 67px; border-radius: 50%; object-fit: cover; }
   .print-hospital-name { font-size: 24px; font-weight: bold; color: #1a365d; line-height: 1.2; letter-spacing: 1px; }
@@ -341,6 +341,7 @@ export default function EmrTemporaryOrdersPage() {
       <div>${formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo })}</div>
     </div>
   </div>
+  <div style="width:100%;height:2px;background:#1f2937;margin:10px 0 16px;display:block;-webkit-print-color-adjust:exact;print-color-adjust:exact;"></div>
   <h1 class="print-title">临时医嘱单</h1>
   <div class="print-patient-bar">
     <span>姓名：${patient?.name || '-'}　性别：${patient?.gender || '-'}　年龄：${formatAge(patient?.age)}　科别：${patient?.department || '-'}　病区：${deriveWardFromDept(patient?.department || '') || '-'}　床号：${patient?.bedNo || '-'}　诊断：${patient?.diagnosis || '-'}　共 ${orders.length} 条</span>
@@ -470,7 +471,7 @@ export default function EmrTemporaryOrdersPage() {
       </div>
 
       <div className="max-w-4xl mx-auto" data-print-content>
-        <div className="print-header hidden items-center justify-between mb-4 pb-3 border-b-2 border-slate-700">
+        <div className="print-header hidden items-center justify-between mb-3">
           <div className="flex items-center gap-3">
             <Image
               src={nailongEmblem}
@@ -487,14 +488,15 @@ export default function EmrTemporaryOrdersPage() {
                  style={{ letterSpacing: '0.22em', textAlign: 'justify', textAlignLast: 'justify' }}
                >
                  {HOSPITAL_EN}
-               </div>
+                </div>
             </div>
           </div>
           <div className="text-right text-xs text-slate-500">
             <div>临时医嘱单</div>
-            <div>病案号：{patient?.patientNo || '-'}</div>
+             <div>病案号：{patient?.patientNo || '-'}</div>
           </div>
         </div>
+        <div className="hidden print:block h-[2px] w-full bg-[#1f2937] mb-4" style={{ printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }} />
 
         <div className="hidden print:block mb-4 p-3 border border-slate-300 bg-slate-50 text-sm">
           <div className="grid grid-cols-4 gap-2">

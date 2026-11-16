@@ -1,7 +1,17 @@
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
-import { asBlob } from 'html-docx-js-typescript';
 import { walkAndInlineStyles } from './export-a4-image';
+
+// html-docx-js-typescript 按需加载（首次导出 Word 时才引入）
+type AsBlobFn = (html: string, options?: Record<string, unknown>) => Promise<Blob | Buffer>;
+let asBlobCached: AsBlobFn | null = null;
+
+async function getAsBlob(): Promise<AsBlobFn> {
+  if (asBlobCached) return asBlobCached;
+  const mod = await import('html-docx-js-typescript');
+  asBlobCached = mod.asBlob as AsBlobFn;
+  return asBlobCached;
+}
 
 export interface ExportHtmlToDocxOptions {
   fileName?: string;
@@ -86,6 +96,7 @@ export async function exportNodeToDocx(
 
       const html = buildDocxHtml(rootEl);
 
+      const asBlob = await getAsBlob();
       const docxBlob = await asBlob(html, {
         orientation,
         margins,

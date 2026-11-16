@@ -3,8 +3,12 @@ import { useNavigate } from 'react-router-dom';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { admin } from '@client/src/api';
 import { useAdminAuth } from '@client/src/hooks/useAdminAuth';
+import { usePageLoadTimer } from '@client/src/hooks/usePageLoadTimer';
 import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
-import type { AdminAssessmentCodeItem } from '@shared/api.interface';
+import type {
+  AdminAssessmentCodeItem,
+  AdminCreateAssessmentCodeItem,
+} from '@shared/api.interface';
 import { scales } from '@client/src/data/scales';
 import {
   Shield,
@@ -25,6 +29,8 @@ import {
   Users,
   Settings,
   Ticket,
+  Search,
+  CheckCircle2,
 } from 'lucide-react';
 import { Button } from '@client/src/components/ui/button';
 import {
@@ -46,6 +52,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@client/src/components/ui/select';
+import { Checkbox } from '@client/src/components/ui/checkbox';
+import { Badge } from '@client/src/components/ui/badge';
 
 const PAGE_SIZE = 20;
 
@@ -72,7 +80,6 @@ const formatDate = (dateStr: string): string => {
 const getCodeStatusInfo = (
   code: AdminAssessmentCodeItem,
 ): { label: string; color: string; bgColor: string } => {
-  // 先判断是否过期
   const isExpired = code.expiresAt && new Date(code.expiresAt).getTime() < Date.now();
   if (isExpired && code.status === 'active') {
     return { label: '已过期', color: '#dd6b20', bgColor: '#fff5eb' };
@@ -83,7 +90,14 @@ const getCodeStatusInfo = (
   return { label: '已使用', color: '#718096', bgColor: '#f7fafc' };
 };
 
+interface QrCodeBatchData {
+  batchId: string;
+  codes: AdminCreateAssessmentCodeItem[];
+  patientName?: string;
+}
+
 const AdminAssessmentCodesPage: React.FC = () => {
+  usePageLoadTimer('admin/assessment-codes');
   const navigate = useNavigate();
   const { isAdmin, logout } = useAdminAuth();
 
@@ -100,9 +114,10 @@ const AdminAssessmentCodesPage: React.FC = () => {
   // 生成弹窗
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [selectedScaleKeys, setSelectedScaleKeys] = useState<string[]>([]);
+  const [assessedScaleKeys, setAssessedScaleKeys] = useState<string[]>([]);
+  const [scaleSearch, setScaleSearch] = useState('');
   const [createForm, setCreateForm] = useState({
-    scaleKey: '',
-    scaleName: '',
     patientId: '',
     patientKey: '',
     patientName: '',
@@ -110,9 +125,10 @@ const AdminAssessmentCodesPage: React.FC = () => {
     remark: '',
   });
 
-  // 二维码弹窗
-  const [qrCodeDialogCode, setQrCodeDialogCode] = useState<string | null>(null);
+  // 二维码弹窗（支持批量）
+  const [qrDialogData, setQrDialogData] = useState<QrCodeBatchData | null>(null);
   const [copied, setCopied] = useState(false);
+  const [copiedLink, setCopiedLink] = useState('');
 
   // 删除确认
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
@@ -121,6 +137,18 @@ const AdminAssessmentCodesPage: React.FC = () => {
   const scaleOptions = useMemo(() => {
     return Object.values(scales).map((s) => ({ key: s.key, name: s.name }));
   }, []);
+
+  const filteredScales = useMemo(() => {
+    if (!scaleSearch.trim()) return scaleOptions;
+    const q = scaleSearch.trim().toLowerCase();
+    return scaleOptions.filter(
+      (s) => s.name.toLowerCase().includes(q) || s.key.toLowerCase().includes(q),
+    );
+  }, [scaleOptions, scaleSearch]);
+
+  const selectedScales = useMemo(() => {
+    return scaleOptions.filter((s) => selectedScaleKeys.includes(s.key));
+  }, [scaleOptions, selectedScaleKeys]);
 
   const fetchCodes = useCallback(async () => {
     if (!isAdmin) return;
@@ -159,21 +187,82 @@ const AdminAssessmentCodesPage: React.FC = () => {
     fetchCodes();
   }, [isAdmin, navigate, fetchCodes]);
 
+  const fetchAssessedScales = useCallback(async (patientKey: string) => {
+    if (!patientKey || !isAdmin) return;
+    try {
+      const result = await admin.getPatientAssessedScales(patientKey);
+      setAssessedScaleKeys(result.assessedScales || []);
+      // 清除已测量表的选中状态
+      setSelectedScaleKeys((prev) =>
+        prev.filter((k) => !(result.assessedScales || []).includes(k)),
+      );
+    } catch (err: unknown) {
+      logger.error('获取患者已测量表失败', err);
+      setAssessedScaleKeys([]);
+    }
+  }, [isAdmin]);
+
   const handleLogout = () => {
     logout();
     navigate('/admin/login', { replace: true });
   };
 
+  const toggleScale = (key: string) => {
+    setSelectedScaleKeys((prev) =>
+      prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key],
+    );
+  };
+
+  const removeScale = (key: string) => {
+    setSelectedScaleKeys((prev) => prev.filter((k) => k !== key));
+  };
+
+  const selectAllVisible = () => {
+    const visibleKeys = filteredScales
+      .filter((s) => !assessedScaleKeys.includes(s.key))
+      .map((s) => s.key);
+    setSelectedScaleKeys((prev) => {
+      const set = new Set(prev);
+      visibleKeys.forEach((k) => set.add(k));
+      return Array.from(set);
+    });
+  };
+
+  const invertVisible = () => {
+    const visibleKeys = filteredScales
+      .filter((s) => !assessedScaleKeys.includes(s.key))
+      .map((s) => s.key);
+    setSelectedScaleKeys((prev) => {
+      const set = new Set(prev);
+      const result = new Set(prev);
+      visibleKeys.forEach((k) => {
+        if (set.has(k)) result.delete(k);
+        else result.add(k);
+      });
+      return Array.from(result);
+    });
+  };
+
+  const clearAllScales = () => {
+    setSelectedScaleKeys([]);
+  };
+
   const handleCreate = async () => {
-    if (!createForm.scaleKey) {
-      setError('请选择量表');
+    const selectableKeys = selectedScaleKeys.filter(
+      (k) => !assessedScaleKeys.includes(k),
+    );
+    if (selectableKeys.length === 0) {
+      setError('请至少选择一个未测量表');
       return;
     }
     setCreating(true);
     try {
+      const selectedNames = selectedScales
+        .filter((s) => !assessedScaleKeys.includes(s.key))
+        .map((s) => s.name);
       const result = await admin.createAssessmentCode({
-        scaleKey: createForm.scaleKey,
-        scaleName: createForm.scaleName,
+        scaleKeys: selectableKeys,
+        scaleNames: selectedNames,
         patientKey: createForm.patientKey || undefined,
         patientName: createForm.patientName || undefined,
         expiresAt: createForm.expiresAt || undefined,
@@ -181,17 +270,22 @@ const AdminAssessmentCodesPage: React.FC = () => {
       });
       setShowCreateDialog(false);
       // 重置表单
+      setSelectedScaleKeys([]);
+      setAssessedScaleKeys([]);
+      setScaleSearch('');
       setCreateForm({
-        scaleKey: '',
-        scaleName: '',
         patientId: '',
         patientKey: '',
         patientName: '',
         expiresAt: '',
         remark: '',
       });
-      // 显示二维码
-      setQrCodeDialogCode(result.code);
+      // 显示二维码弹窗（批量）
+      setQrDialogData({
+        batchId: result.batchId,
+        codes: result.codes,
+        patientName: createForm.patientName || undefined,
+      });
       // 刷新列表
       if (page === 1) {
         fetchCodes();
@@ -226,19 +320,33 @@ const AdminAssessmentCodesPage: React.FC = () => {
     }
   };
 
-  const handleCopyLink = async () => {
-    if (!qrCodeDialogCode) return;
-    const url = resolveAppUrl(
-      `/assessment/${
-        codes.find((c) => c.code === qrCodeDialogCode)?.scaleKey || ''
-      }?code=${qrCodeDialogCode}`,
-    );
+  const handleShowQrForCode = (code: string) => {
+    const item = codes.find((c) => c.code === code);
+    if (!item) return;
+    setQrDialogData({
+      batchId: item.batchId || '',
+      codes: [
+        {
+          id: item.id,
+          code: item.code,
+          scaleKey: item.scaleKey,
+          scaleName: item.scaleName,
+        },
+      ],
+      patientName: item.patientName,
+    });
+  };
+
+  const handleCopyLink = async (url: string) => {
     try {
       await navigator.clipboard.writeText(url);
       setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      setCopiedLink(url);
+      setTimeout(() => {
+        setCopied(false);
+        setCopiedLink('');
+      }, 2000);
     } catch {
-      // 降级：用选中文本的方式
       const textarea = document.createElement('textarea');
       textarea.value = url;
       document.body.appendChild(textarea);
@@ -246,27 +354,29 @@ const AdminAssessmentCodesPage: React.FC = () => {
       document.execCommand('copy');
       document.body.removeChild(textarea);
       setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      setCopiedLink(url);
+      setTimeout(() => {
+        setCopied(false);
+        setCopiedLink('');
+      }, 2000);
     }
   };
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
-  const qrCodeUrl = useMemo(() => {
-    if (!qrCodeDialogCode) return '';
-    const codeItem = codes.find((c) => c.code === qrCodeDialogCode);
-    if (!codeItem) return '';
-    const url = resolveAppUrl(`/assessment/${codeItem.scaleKey}?code=${qrCodeDialogCode}`);
-    // 使用公共二维码API生成
+  const getQrUrl = (item: AdminCreateAssessmentCodeItem): string => {
+    const url = resolveAppUrl(`/assessment/${item.scaleKey}?code=${item.code}`);
     return `https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=10&data=${encodeURIComponent(url)}`;
-  }, [qrCodeDialogCode, codes]);
+  };
 
-  const qrAssessmentUrl = useMemo(() => {
-    if (!qrCodeDialogCode) return '';
-    const codeItem = codes.find((c) => c.code === qrCodeDialogCode);
-    if (!codeItem) return '';
-    return resolveAppUrl(`/assessment/${codeItem.scaleKey}?code=${qrCodeDialogCode}`);
-  }, [qrCodeDialogCode, codes]);
+  const getAssessmentUrl = (item: AdminCreateAssessmentCodeItem): string => {
+    return resolveAppUrl(`/assessment/${item.scaleKey}?code=${item.code}`);
+  };
+
+  const batchEntryUrl = useMemo(() => {
+    if (!qrDialogData?.batchId) return '';
+    return resolveAppUrl(`/assessment-batch/${qrDialogData.batchId}`);
+  }, [qrDialogData]);
 
   if (!isAdmin) return null;
 
@@ -412,6 +522,7 @@ const AdminAssessmentCodesPage: React.FC = () => {
                     >
                       <th className="px-4 py-3 font-medium">测评码</th>
                       <th className="px-4 py-3 font-medium">量表</th>
+                      <th className="px-4 py-3 font-medium">批次</th>
                       <th className="px-4 py-3 font-medium">患者</th>
                       <th className="px-4 py-3 font-medium">状态</th>
                       <th className="px-4 py-3 font-medium">有效期</th>
@@ -436,6 +547,18 @@ const AdminAssessmentCodesPage: React.FC = () => {
                             </span>
                           </td>
                           <td className="px-4 py-3 text-gray-700">{code.scaleName}</td>
+                          <td className="px-4 py-3">
+                            {code.batchId ? (
+                              <span
+                                className="font-mono text-[12px] text-gray-500"
+                                title={code.batchId}
+                              >
+                                {code.batchId.slice(0, 8)}...
+                              </span>
+                            ) : (
+                              <span className="text-gray-400 text-[12px]">-</span>
+                            )}
+                          </td>
                           <td className="px-4 py-3 text-gray-600">
                             {code.patientName || code.patientKey || '-'}
                           </td>
@@ -459,7 +582,7 @@ const AdminAssessmentCodesPage: React.FC = () => {
                           <td className="px-4 py-3 text-right">
                             <div className="flex items-center justify-end gap-1">
                               <button
-                                onClick={() => setQrCodeDialogCode(code.code)}
+                                onClick={() => handleShowQrForCode(code.code)}
                                 className="p-2 text-gray-500 hover:text-[#3182ce] hover:bg-blue-50 rounded-md transition-colors"
                                 title="查看二维码"
                                 aria-label={`查看${code.code}二维码`}
@@ -516,51 +639,160 @@ const AdminAssessmentCodesPage: React.FC = () => {
 
       {/* 生成测评码弹窗 */}
       <Dialog open={showCreateDialog} onOpenChange={setShowCreateDialog}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-lg max-h-[85vh] flex flex-col">
           <DialogHeader>
             <DialogTitle>生成测评码</DialogTitle>
             <DialogDescription>
-              选择量表并填写信息，生成一次性测评码
+              选择量表并填写信息，可多选批量生成
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4 py-4">
+          <div className="space-y-4 py-4 overflow-y-auto">
+            {/* 量表多选 */}
             <div className="space-y-2">
-              <Label>量表 <span className="text-red-500">*</span></Label>
-              <Select
-                value={createForm.scaleKey}
-                onValueChange={(value) => {
-                  const scale = Object.values(scales).find((s) => s.key === value);
-                  setCreateForm((prev) => ({
-                    ...prev,
-                    scaleKey: value,
-                    scaleName: scale?.name || '',
-                  }));
-                }}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="请选择量表" />
-                </SelectTrigger>
-                <SelectContent>
-                  {scaleOptions.map((s) => (
-                    <SelectItem key={s.key} value={s.key}>
+              <div className="flex items-center justify-between">
+                <Label>量表 <span className="text-red-500">*</span></Label>
+                <span className="text-[12px] text-gray-500">
+                  已选 {selectedScaleKeys.length} 个
+                </span>
+              </div>
+
+              {/* 已选量表标签 */}
+              {selectedScales.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 p-2 border rounded-lg bg-gray-50 min-h-[40px]">
+                  {selectedScales.map((s) => (
+                    <Badge
+                      key={s.key}
+                      variant="secondary"
+                      className="cursor-pointer hover:bg-gray-200"
+                      onClick={() => removeScale(s.key)}
+                    >
                       {s.name}
-                    </SelectItem>
+                      <X className="w-3 h-3 ml-1" />
+                    </Badge>
                   ))}
-                </SelectContent>
-              </Select>
+                </div>
+              )}
+
+              {/* 已测量表提示 */}
+              {createForm.patientKey && assessedScaleKeys.length > 0 && (
+                <div
+                  className="flex items-center gap-2 px-3 py-2 rounded-lg text-[13px]"
+                  style={{ backgroundColor: '#ebf8ff', color: '#2b6cb0' }}
+                >
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                  <span>
+                    已选择患者：{createForm.patientName}，已自动剔除 {assessedScaleKeys.length} 个已测量表
+                  </span>
+                </div>
+              )}
+
+              {/* 搜索框 + 全选/反选 */}
+              <div className="flex items-center gap-2">
+                <div className="relative flex-1">
+                  <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                  <Input
+                    placeholder="搜索量表名称"
+                    value={scaleSearch}
+                    onChange={(e) => setScaleSearch(e.target.value)}
+                    className="pl-8"
+                  />
+                </div>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={selectAllVisible}
+                  type="button"
+                >
+                  全选
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={invertVisible}
+                  type="button"
+                >
+                  反选
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={clearAllScales}
+                  type="button"
+                >
+                  清空
+                </Button>
+              </div>
+
+              {/* 量表列表 */}
+              <div
+                className="border rounded-lg p-2 max-h-[240px] overflow-y-auto"
+                style={{ backgroundColor: '#fafbfc' }}
+              >
+                {filteredScales.length === 0 ? (
+                  <div className="py-8 text-center text-gray-400 text-[13px]">
+                    未找到匹配的量表
+                  </div>
+                ) : createForm.patientKey &&
+                  assessedScaleKeys.length > 0 &&
+                  scaleOptions.every((s) => assessedScaleKeys.includes(s.key)) ? (
+                  <div
+                    className="py-6 px-3 text-center text-[13px] rounded-lg"
+                    style={{ backgroundColor: '#fffbeb', color: '#b7791f' }}
+                  >
+                    该患者已完成全部可测量表
+                  </div>
+                ) : (
+                  <div className="space-y-1">
+                    {filteredScales.map((s) => {
+                      const isAssessed = assessedScaleKeys.includes(s.key);
+                      return (
+                        <label
+                          key={s.key}
+                          className={`flex items-center gap-2.5 px-2 py-1.5 rounded-md transition-colors ${
+                            isAssessed
+                              ? 'opacity-60 cursor-not-allowed'
+                              : 'hover:bg-white cursor-pointer'
+                          }`}
+                        >
+                          <Checkbox
+                            checked={selectedScaleKeys.includes(s.key)}
+                            disabled={isAssessed}
+                            onCheckedChange={() => !isAssessed && toggleScale(s.key)}
+                          />
+                          <span className="text-[14px] text-gray-700">
+                            {s.name}
+                            {isAssessed && (
+                              <span
+                                className="ml-1.5 text-[12px]"
+                                style={{ color: '#a0aec0' }}
+                              >
+                                （已测）
+                              </span>
+                            )}
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
             </div>
+
+            {/* 患者选择 */}
             <div className="space-y-2">
               <Label>患者</Label>
               <PatientSelect
                 patientType="all"
                 value={createForm.patientId}
                 onChange={(patient: Patient) => {
+                  const key = patient.patientNo || patient.id;
                   setCreateForm((prev) => ({
                     ...prev,
                     patientId: patient.id,
                     patientName: patient.name,
-                    patientKey: patient.patientNo || patient.id,
+                    patientKey: key,
                   }));
+                  void fetchAssessedScales(key);
                 }}
                 allowDelete
                 onDeleted={() => {
@@ -570,11 +802,14 @@ const AdminAssessmentCodesPage: React.FC = () => {
                     patientName: '',
                     patientKey: '',
                   }));
+                  setAssessedScaleKeys([]);
                 }}
                 placeholder="搜索患者姓名或就诊号"
               />
               <p className="text-[12px] text-gray-500">选填，搜索后选中患者自动回填姓名和就诊号</p>
             </div>
+
+            {/* 有效期 */}
             <div className="space-y-2">
               <Label>有效期至</Label>
               <Input
@@ -586,6 +821,8 @@ const AdminAssessmentCodesPage: React.FC = () => {
               />
               <p className="text-[12px] text-gray-500">不填则默认 30 天后过期</p>
             </div>
+
+            {/* 备注 */}
             <div className="space-y-2">
               <Label>备注</Label>
               <Input
@@ -603,7 +840,7 @@ const AdminAssessmentCodesPage: React.FC = () => {
             </Button>
             <Button
               onClick={handleCreate}
-              disabled={creating || !createForm.scaleKey}
+              disabled={creating || selectedScaleKeys.length === 0}
               style={{ backgroundColor: '#2b6cb0' }}
             >
               {creating && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
@@ -613,62 +850,123 @@ const AdminAssessmentCodesPage: React.FC = () => {
         </DialogContent>
       </Dialog>
 
-      {/* 二维码弹窗 */}
-      <Dialog open={!!qrCodeDialogCode} onOpenChange={(open) => !open && setQrCodeDialogCode(null)}>
-        <DialogContent className="sm:max-w-md">
+      {/* 二维码弹窗（支持批量） */}
+      <Dialog open={!!qrDialogData} onOpenChange={(open) => !open && setQrDialogData(null)}>
+        <DialogContent className="sm:max-w-xl max-h-[90vh] flex flex-col">
           <DialogHeader>
-            <DialogTitle>测评码二维码</DialogTitle>
+            <DialogTitle>
+              测评码二维码
+              {qrDialogData && qrDialogData.codes.length > 1 && (
+                <span className="ml-2 text-[13px] font-normal text-gray-500">
+                  （共 {qrDialogData.codes.length} 个量表）
+                </span>
+              )}
+            </DialogTitle>
             <DialogDescription>
               扫描二维码即可进入测评页面
             </DialogDescription>
           </DialogHeader>
-          <div className="flex flex-col items-center py-4">
-            <div className="p-4 bg-white border rounded-lg">
-              {qrCodeUrl ? (
-                <img
-                  src={qrCodeUrl}
-                  alt="测评码二维码"
-                  width={200}
-                  height={200}
-                  className="w-[200px] h-[200px]"
-                />
-              ) : (
-                <div className="w-[200px] h-[200px] flex items-center justify-center bg-gray-100">
-                  <Loader2 className="w-8 h-8 animate-spin" style={{ color: '#3182ce' }} />
+
+          <div className="flex-1 overflow-y-auto py-4">
+            {/* 批量入口链接 */}
+            {qrDialogData && qrDialogData.batchId && qrDialogData.codes.length > 1 && (
+              <div
+                className="mb-4 p-3 rounded-lg border"
+                style={{ backgroundColor: '#f0f9ff', borderColor: '#bee3f8' }}
+              >
+                <Label className="text-[13px]" style={{ color: '#2b6cb0' }}>
+                  📋 批量测评入口（扫码完成全部测评）
+                </Label>
+                <div className="flex items-center gap-2 mt-2">
+                  <Input
+                    readOnly
+                    value={batchEntryUrl}
+                    className="text-[12px] font-mono"
+                  />
+                  <Button
+                    size="icon"
+                    variant="outline"
+                    onClick={() => handleCopyLink(batchEntryUrl)}
+                    aria-label="复制批量链接"
+                  >
+                    {copied && copiedLink === batchEntryUrl ? (
+                      <Check className="w-4 h-4 text-green-600" />
+                    ) : (
+                      <Copy className="w-4 h-4" />
+                    )}
+                  </Button>
                 </div>
-              )}
-            </div>
-            <div className="mt-4 text-center">
-              <p className="font-mono text-lg font-semibold tracking-wider" style={{ color: '#2b6cb0' }}>
-                {qrCodeDialogCode}
-              </p>
-            </div>
-            <div className="mt-3 w-full">
-              <Label>测评链接</Label>
-              <div className="flex items-center gap-2 mt-1">
-                <Input
-                  readOnly
-                  value={qrAssessmentUrl}
-                  className="text-[12px] font-mono"
-                />
-                <Button
-                  size="icon"
-                  variant="outline"
-                  onClick={handleCopyLink}
-                  aria-label="复制链接"
-                >
-                  {copied ? (
-                    <Check className="w-4 h-4 text-green-600" />
-                  ) : (
-                    <Copy className="w-4 h-4" />
-                  )}
-                </Button>
               </div>
-            </div>
+            )}
+
+            {/* 二维码网格 */}
+            {qrDialogData && (
+              <div
+                className={
+                  qrDialogData.codes.length === 1
+                    ? 'flex flex-col items-center'
+                    : 'grid grid-cols-2 gap-4'
+                }
+              >
+                {qrDialogData.codes.map((item) => {
+                  const url = getAssessmentUrl(item);
+                  return (
+                    <div
+                      key={item.id}
+                      className="flex flex-col items-center p-3 border rounded-lg bg-white"
+                    >
+                      <div className="text-[14px] font-medium text-gray-700 mb-2 text-center">
+                        {item.scaleName}
+                      </div>
+                      <div className="p-2 bg-white border rounded-lg">
+                        <img
+                          src={getQrUrl(item)}
+                          alt={`${item.scaleName}二维码`}
+                          width={140}
+                          height={140}
+                          className="w-[140px] h-[140px]"
+                        />
+                      </div>
+                      <div className="mt-2 text-center">
+                        <span
+                          className="font-mono text-sm font-semibold tracking-wider"
+                          style={{ color: '#2b6cb0' }}
+                        >
+                          {item.code}
+                        </span>
+                      </div>
+                      <div className="mt-2 w-full">
+                        <div className="flex items-center gap-1">
+                          <Input
+                            readOnly
+                            value={url}
+                            className="text-[10px] font-mono flex-1 min-w-0"
+                          />
+                          <Button
+                            size="icon"
+                            variant="outline"
+                            className="shrink-0"
+                            onClick={() => handleCopyLink(url)}
+                            aria-label={`复制${item.scaleName}链接`}
+                          >
+                            {copied && copiedLink === url ? (
+                              <Check className="w-3.5 h-3.5 text-green-600" />
+                            ) : (
+                              <Copy className="w-3.5 h-3.5" />
+                            )}
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
+
           <DialogFooter>
             <Button
-              onClick={() => setQrCodeDialogCode(null)}
+              onClick={() => setQrDialogData(null)}
               style={{ backgroundColor: '#2b6cb0' }}
             >
               关闭

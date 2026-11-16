@@ -370,43 +370,76 @@ export class AdminService {
     dto: AdminCreateAssessmentCodeRequest,
     adminUsername: string,
   ): Promise<AdminCreateAssessmentCodeResponse> {
+    // 归一化 scaleKeys / scaleNames：兼容旧的单量表字段
+    let scaleKeys: string[] = [];
+    let scaleNames: string[] = [];
+    if (dto.scaleKeys && dto.scaleKeys.length > 0) {
+      scaleKeys = dto.scaleKeys;
+      scaleNames = dto.scaleNames && dto.scaleNames.length === scaleKeys.length
+        ? dto.scaleNames
+        : scaleKeys.map((k: string) => k);
+    } else if (dto.scaleKey) {
+      scaleKeys = [dto.scaleKey];
+      scaleNames = [dto.scaleName || dto.scaleKey];
+    }
+    if (scaleKeys.length === 0) {
+      throw new BadRequestException('请至少选择一个量表');
+    }
+
     const defaultExpiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
     const expiresAt = dto.expiresAt ? new Date(dto.expiresAt) : defaultExpiresAt;
 
-    // 生成唯一 code，最多重试 5 次
-    let code = '';
-    for (let attempt = 0; attempt < 5; attempt += 1) {
-      code = this.generateAssessmentCode();
-      const existing = await this.db
-        .select({ id: assessmentCodes.id })
-        .from(assessmentCodes)
-        .where(eq(assessmentCodes.code, code))
-        .limit(1);
-      if (existing.length === 0) break;
+    // 生成 batchId（时间戳 + 随机串）
+    const batchId = this.generateBatchId();
+
+    const codes: Array<{ id: string; code: string; scaleKey: string; scaleName: string }> = [];
+
+    for (let i = 0; i < scaleKeys.length; i += 1) {
+      const key = scaleKeys[i];
+      const name = scaleNames[i];
+      // 生成唯一 code，最多重试 5 次
+      let code = '';
+      for (let attempt = 0; attempt < 5; attempt += 1) {
+        code = this.generateAssessmentCode();
+        const existing = await this.db
+          .select({ id: assessmentCodes.id })
+          .from(assessmentCodes)
+          .where(eq(assessmentCodes.code, code))
+          .limit(1);
+        if (existing.length === 0) break;
+      }
+
+      const [row] = await this.db
+        .insert(assessmentCodes)
+        .values({
+          code,
+          type: scaleKeys.length > 1 ? 'batch' : 'single',
+          batchId,
+          scaleKey: key,
+          scaleName: name,
+          patientKey: dto.patientKey ?? null,
+          patientName: dto.patientName ?? null,
+          status: 'active',
+          expiresAt,
+          createdByName: adminUsername,
+          remark: dto.remark ?? null,
+        })
+        .returning({ id: assessmentCodes.id, code: assessmentCodes.code });
+
+      if (!row) {
+        throw new Error('创建测评码失败');
+      }
+      codes.push({ id: row.id, code: row.code, scaleKey: key, scaleName: name });
+      this.logger.log(`测评码已创建: ${row.code} (${name}) batch=${batchId}`);
     }
 
-    const [row] = await this.db
-      .insert(assessmentCodes)
-      .values({
-        code,
-        type: 'single',
-        scaleKey: dto.scaleKey,
-        scaleName: dto.scaleName,
-        patientKey: dto.patientKey ?? null,
-        patientName: dto.patientName ?? null,
-        status: 'active',
-        expiresAt,
-        createdByName: adminUsername,
-        remark: dto.remark ?? null,
-      })
-      .returning({ id: assessmentCodes.id, code: assessmentCodes.code });
+    return { batchId, codes };
+  }
 
-    if (!row) {
-      throw new Error('创建测评码失败');
-    }
-
-    this.logger.log(`测评码已创建: ${row.code} (${dto.scaleName})`);
-    return { id: row.id, code: row.code };
+  private generateBatchId(): string {
+    const ts = Date.now().toString(36);
+    const rand = randomBytes(4).toString('hex');
+    return `B${ts}${rand}`.toUpperCase();
   }
 
   async listAssessmentCodes(
@@ -448,6 +481,7 @@ export class AdminService {
       id: row.id,
       code: row.code,
       type: row.type,
+      batchId: row.batchId ?? undefined,
       scaleKey: row.scaleKey,
       scaleName: row.scaleName,
       patientKey: row.patientKey ?? undefined,
@@ -480,6 +514,26 @@ export class AdminService {
     }
 
     this.logger.log(`测评码已删除: ${id}`);
+  }
+
+  async getPatientAssessedScales(patientKey: string): Promise<string[]> {
+    const rows = await this.db
+      .select({ scaleKey: assessmentCodes.scaleKey })
+      .from(assessmentCodes)
+      .innerJoin(
+        assessments,
+        eq(assessmentCodes.assessmentId, assessments.id),
+      )
+      .where(
+        and(
+          eq(assessmentCodes.patientKey, patientKey),
+          eq(assessmentCodes.status, 'completed'),
+          isNull(assessments.deletedAt),
+        ),
+      )
+      .groupBy(assessmentCodes.scaleKey);
+
+    return rows.map((row) => row.scaleKey);
   }
 
   // ===== Announcements =====

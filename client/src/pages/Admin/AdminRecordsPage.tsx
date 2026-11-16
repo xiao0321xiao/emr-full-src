@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { admin } from '@client/src/api';
 import { useAdminAuth } from '@client/src/hooks/useAdminAuth';
+import { usePageLoadTimer } from '@client/src/hooks/usePageLoadTimer';
 import type { AdminUserItem, AssessmentRecord } from '@shared/api.interface';
 import {
   Shield,
@@ -52,6 +53,7 @@ const getLevelColor = (level: string): string => {
 };
 
 const AdminRecordsPage: React.FC = () => {
+  usePageLoadTimer('admin/records');
   const navigate = useNavigate();
   const { isAdmin, logout } = useAdminAuth();
 

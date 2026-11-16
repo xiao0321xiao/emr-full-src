@@ -13,6 +13,7 @@ import { ClinicModule } from './modules/clinic/clinic.module';
 import { HisModule } from './modules/his/his.module';
 import { EmrDocsModule } from './modules/emr-docs/emr-docs.module';
 import { DbHealthModule } from './modules/db-health/db-health.module';
+import { SharedModule } from './modules/shared/shared.module';
 
 @Module({
   imports: [
@@ -28,6 +29,7 @@ import { DbHealthModule } from './modules/db-health/db-health.module';
     HisModule,
     EmrDocsModule,
     DbHealthModule,
+    SharedModule,
     // ====== @route-section: business-modules END ======
 
     // ⚠️ @route-order: last

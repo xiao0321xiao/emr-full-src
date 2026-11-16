@@ -790,9 +790,7 @@ export default function ConsentSurgeryPage() {
            }
             .print-header {
              text-align: center !important;
-             margin-bottom: 16px !important;
-             padding-bottom: 12px !important;
-             border-bottom: 2px solid #334155 !important;
+             margin-bottom: 12px !important;
              display: block !important;
              justify-content: normal !important;
            }
@@ -896,7 +894,7 @@ export default function ConsentSurgeryPage() {
         }
       >
         <div className="w-full" data-print-content>
-          <div className="print-header hidden flex-col items-center mb-4 pb-3 border-b-2 border-slate-700">
+          <div className="print-header hidden flex-col items-center mb-3">
             <div className="flex items-center gap-3">
               <Image
                 src={nailongEmblem}
@@ -907,7 +905,7 @@ export default function ConsentSurgeryPage() {
                <div style={{ textAlign: 'center', minWidth: '340px' }}>
                  <div className="text-3xl font-bold text-slate-800" style={{ letterSpacing: '3px', textAlign: 'center' }}>
                    {hospitalName}
-                 </div>
+                  </div>
                  <div className="text-slate-500" style={{ fontSize: '11px', letterSpacing: '2px', marginTop: '5px', textAlign: 'center', fontFamily: 'Georgia, "Times New Roman", serif' }}>
                    {hospitalEnName}
                  </div>
@@ -921,6 +919,7 @@ export default function ConsentSurgeryPage() {
               扫码查看病历
             </div>
           </div>
+          <div className="hidden print:block h-[2px] w-full bg-[#1f2937] mb-4" style={{ printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }} />
 
         <Card className="overflow-hidden">
           <CardContent className="p-0">

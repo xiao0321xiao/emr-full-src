@@ -482,7 +482,6 @@ function HospitalHeader({
               textAlign: 'justify',
               textAlignLast: 'justify',
               width: '100%',
-              paddingLeft: '2px',
               whiteSpace: 'nowrap',
               height: '28px',
             }}
@@ -501,7 +500,6 @@ function HospitalHeader({
               letterSpacing: '1.5px',
               wordSpacing: '0.18em',
               width: '100%',
-              paddingLeft: '2px',
               whiteSpace: 'nowrap',
               overflow: 'visible',
               height: '16px',
@@ -550,8 +548,6 @@ function HospitalHeader({
             width: '100%',
             maxWidth: '100%',
             overflow: 'hidden',
-            padding: '0 2px',
-            boxSizing: 'border-box',
           }}
         >
           <div
@@ -567,25 +563,24 @@ function HospitalHeader({
               rowGap: '2px',
             }}
           >
-            <PatientInfoItem label="姓名" value={patientInfo.patientName} />
-            <PatientInfoItem label="性别" value={patientInfo.gender} />
-            <PatientInfoItem label="年龄" value={formatAge(patientInfo.age)} />
-            <PatientInfoItem label="科别" value={patientInfo.department} />
-            {/* 第2行第1列：病区+床号 */}
+            <PatientInfoItem label="姓 名" value={patientInfo.patientName} />
+            <PatientInfoItem label="性 别" value={patientInfo.gender} />
+            <PatientInfoItem label="年 龄" value={formatAge(patientInfo.age)} />
+            <PatientInfoItem label="科 别" value={patientInfo.department} />
+            {/* 第2行：病区+床号(第1列) + 住院号(第2列) + 入院日期(第3列) + 出院日期(第4列) */}
             <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap', minWidth: 0, width: '100%' }}>
-              <span style={{ whiteSpace: 'nowrap', flexShrink: 0, fontSize: '11px', minWidth: '40px', textAlign: 'justify', textAlignLast: 'justify' }}>病区：</span>
-              <span style={{ flex: '0 1 auto', minWidth: 0, padding: '0 2px', lineHeight: '1.4', textAlign: 'left', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontSize: '11px', borderBottom: '1px solid #333', maxWidth: '70px' }}>
+              <span style={{ whiteSpace: 'nowrap', flexShrink: 0, fontSize: '11px', minWidth: '44px', textAlign: 'justify', textAlignLast: 'justify' }}>病 区：</span>
+              <span style={{ flex: '0 1 auto', minWidth: 0, padding: '0 2px', lineHeight: '1.4', textAlign: 'left', whiteSpace: 'nowrap', overflow: 'visible', fontSize: '11px', borderBottom: '1px solid #333', maxWidth: '120px', width: '120px' }}>
                 {patientInfo.ward || ''}
               </span>
-              <span style={{ whiteSpace: 'nowrap', flexShrink: 0, fontSize: '11px', marginLeft: '4px' }}>床号：</span>
-              <span style={{ flex: '0 1 auto', minWidth: 0, padding: '0 2px', lineHeight: '1.4', textAlign: 'left', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontSize: '11px', borderBottom: '1px solid #333', maxWidth: '40px' }}>
+              <span style={{ whiteSpace: 'nowrap', flexShrink: 0, fontSize: '11px', marginLeft: '6px', minWidth: '44px', textAlign: 'justify', textAlignLast: 'justify' }}>床 号：</span>
+              <span style={{ flex: '0 1 auto', minWidth: 0, padding: '0 2px', lineHeight: '1.4', textAlign: 'left', whiteSpace: 'nowrap', overflow: 'visible', fontSize: '11px', borderBottom: '1px solid #333', maxWidth: '80px' }}>
                 {patientInfo.bedNo || ''}
               </span>
             </div>
-            <PatientInfoItem label="住院号" value={patientInfo.inpatientNo} noFlex noEllipsis />
+            <PatientInfoItem label="住院号" value={patientInfo.inpatientNo} noEllipsis />
             <PatientInfoItem label="入院日期" value={patientInfo.admissionDate} />
             <PatientInfoItem label="出院日期" value={patientInfo.dischargeDate} />
-            {/* 注意：当前网格为 4 列，第2行顺序：病区床号 | 住院号 | 入院日期 | 出院日期 */}
           </div>
         </div>
       )}
@@ -765,7 +760,7 @@ function EditablePatientField({
             minWidth: 0,
             width: noEllipsis ? 'max-content' : 'auto',
             cursor: 'text',
-            whiteSpace: 'normal',
+            whiteSpace: 'nowrap',
             overflow: 'visible',
             textOverflow: 'clip',
             fontSize: '11px',
@@ -2082,8 +2077,7 @@ export default function DocFormPage() {
           {template.id !== 9 && (
             <div style={{
               width: '100%',
-              maxWidth: '642.844px',
-              margin: '0 auto 8px',
+              marginBottom: '8px',
               fontSize: '13px',
               fontFamily: '"SimSun", "宋体", serif',
               display: 'grid',
@@ -2094,7 +2088,7 @@ export default function DocFormPage() {
             }}>
               {/* 第1行：姓名、性别、年龄、科别 */}
               <EditablePatientField
-                label="姓名"
+                label="姓 名"
                 value={String(record.patientName || record.formData.patientName || '')}
                 onChange={(v) => {
                   updateField('patientName', v);
@@ -2105,19 +2099,19 @@ export default function DocFormPage() {
                 }}
               />
               <EditablePatientField
-                label="性别"
+                label="性 别"
                 value={String(record.formData.gender || '')}
                 onChange={(v) => updateField('gender', v)}
                 type="select"
                 options={['男', '女']}
               />
               <EditablePatientField
-                label="年龄"
+                label="年 龄"
                 value={String(record.formData.age || '')}
                 onChange={(v) => updateField('age', v)}
               />
               <EditablePatientField
-                label="科别"
+                label="科 别"
                 value={String(record.formData.department || record.formData.dept || '')}
                 onChange={(v) => {
                   updateField('department', v);
@@ -2137,24 +2131,23 @@ export default function DocFormPage() {
                   paddingRight: '4px',
                   fontSize: '13px',
                 }}>
-                  病区：
+                  病 区：
                 </span>
                 <span
                   onClick={() => {}}
                   style={{
-                    flex: '0 1 auto',
+                    flex: '0 0 auto',
                     minWidth: 0,
-                    width: 'auto',
+                    width: '120px',
                     cursor: 'text',
                     whiteSpace: 'nowrap',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
+                    overflow: 'visible',
                     fontSize: '13px',
                     color: '#000',
                     padding: '1px 0',
                     borderBottom: '1px solid #94a3b8',
                     display: 'inline-block',
-                    maxWidth: '80px',
+                    maxWidth: '120px',
                   }}
                 >
                   {String(record.formData.ward || '')}
@@ -2166,22 +2159,21 @@ export default function DocFormPage() {
                   flex: '0 0 auto',
                   fontSize: '13px',
                 }}>
-                  床号：
+                  床 号：
                 </span>
                 <span
                   style={{
-                    flex: '0 1 auto',
+                    flex: '0 0 auto',
                     minWidth: 0,
-                    width: 'auto',
+                    width: '80px',
                     whiteSpace: 'nowrap',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
+                    overflow: 'visible',
                     fontSize: '13px',
                     color: '#000',
                     padding: '1px 0',
                     borderBottom: '1px solid #94a3b8',
                     display: 'inline-block',
-                    maxWidth: '60px',
+                    maxWidth: '80px',
                   }}
                 >
                   {String(record.formData.bedNo || '')}
@@ -2241,32 +2233,32 @@ export default function DocFormPage() {
                       <div style={{ width: '100%', maxWidth: '100%', overflow: 'hidden', padding: '0 2px', boxSizing: 'border-box', fontSize: '12px', fontFamily: 'SimSun, "宋体", serif' }}>
                         <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', rowGap: '3px', fontSize: '12px', color: '#000', lineHeight: '1.6', width: '100%', justifyContent: 'space-between' }}>
                           <span style={{ display: 'flex', alignItems: 'center', flex: 1, minWidth: 0 }}>
-                            <span style={{ whiteSpace: 'nowrap', flex: '0 0 auto' }}>姓名：</span>
+                            <span style={{ whiteSpace: 'nowrap', flex: '0 0 auto' }}>姓 名：</span>
                             <span style={{ flex: '1 1 auto', minWidth: 0, padding: '0 2px', textAlign: 'left', whiteSpace: 'nowrap' }}>{record.patientName || String(record.formData.patientName || '')}</span>
                           </span>
                           <span style={{ flex: '0 0 1em' }}>　</span>
                           <span style={{ display: 'flex', alignItems: 'center', flex: 1, minWidth: 0 }}>
-                            <span style={{ whiteSpace: 'nowrap', flex: '0 0 auto' }}>性别：</span>
+                            <span style={{ whiteSpace: 'nowrap', flex: '0 0 auto' }}>性 别：</span>
                             <span style={{ flex: '1 1 auto', minWidth: 0, padding: '0 2px', textAlign: 'left', whiteSpace: 'nowrap' }}>{String(record.formData.gender || '')}</span>
                           </span>
                           <span style={{ flex: '0 0 1em' }}>　</span>
                           <span style={{ display: 'flex', alignItems: 'center', flex: 1, minWidth: 0 }}>
-                            <span style={{ whiteSpace: 'nowrap', flex: '0 0 auto' }}>年龄：</span>
+                            <span style={{ whiteSpace: 'nowrap', flex: '0 0 auto' }}>年 龄：</span>
                             <span style={{ flex: '1 1 auto', minWidth: 0, padding: '0 2px', textAlign: 'left', whiteSpace: 'nowrap' }}>{record.formData.age ? formatAge(Array.isArray(record.formData.age) ? record.formData.age.join('') : record.formData.age) : ''}</span>
                           </span>
                           <span style={{ flex: '0 0 1em' }}>　</span>
                           <span style={{ display: 'flex', alignItems: 'center', flex: 1.5, minWidth: 0 }}>
-                            <span style={{ whiteSpace: 'nowrap', flex: '0 0 auto' }}>科别：</span>
+                            <span style={{ whiteSpace: 'nowrap', flex: '0 0 auto' }}>科 别：</span>
                             <span style={{ flex: '1 1 auto', minWidth: 0, padding: '0 2px', textAlign: 'left', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{String(record.formData.department || record.formData.dept || '')}</span>
                           </span>
                           <span style={{ flex: '0 0 1em' }}>　</span>
                           <span style={{ display: 'flex', alignItems: 'center', flex: 1.5, minWidth: 0 }}>
-                            <span style={{ whiteSpace: 'nowrap', flex: '0 0 auto' }}>病区：</span>
-                            <span style={{ flex: '1 1 auto', minWidth: 0, padding: '0 2px', textAlign: 'left', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{String(record.formData.ward || '')}</span>
+                            <span style={{ whiteSpace: 'nowrap', flex: '0 0 auto' }}>病 区：</span>
+                            <span style={{ flex: '1 1 auto', minWidth: 0, padding: '0 2px', textAlign: 'left', whiteSpace: 'nowrap', overflow: 'visible' }}>{String(record.formData.ward || '')}</span>
                           </span>
                           <span style={{ flex: '0 0 1em' }}>　</span>
                           <span style={{ display: 'flex', alignItems: 'center', flex: 1, minWidth: 0 }}>
-                            <span style={{ whiteSpace: 'nowrap', flex: '0 0 auto' }}>床号：</span>
+                            <span style={{ whiteSpace: 'nowrap', flex: '0 0 auto' }}>床 号：</span>
                             <span style={{ flex: '1 1 auto', minWidth: 0, padding: '0 2px', textAlign: 'left', whiteSpace: 'nowrap' }}>{String(record.formData.bedNo || '')}</span>
                           </span>
                           <span style={{ flex: '0 0 1em' }}>　</span>
@@ -2415,6 +2407,7 @@ export default function DocFormPage() {
                   minHeight: '1123px',
                   flexShrink: 0,
                   background: '#fff',
+                  padding: '48px 52px',
                   boxShadow: '0 4px 20px rgba(0,0,0,0.12)',
                   boxSizing: 'border-box',
                 }}
@@ -4060,18 +4053,18 @@ function buildPatientInfoRowHtml(opts: PatientInfoRowOptions): string {
     `<div style="display:flex;align-items:baseline;white-space:nowrap;min-width:0;"><span style="white-space:nowrap;flex-shrink:0;width:5em;text-align:justify;text-align-last:justify;padding-right:4px;font-size:10px;">${label}：</span><span style="flex:0 0 auto;min-width:0;width:max-content;padding:0 2px;line-height:1.6;text-align:left;white-space:normal;border-bottom:1px solid #333;font-size:10px;">${value || dash}</span></div>`;
   const wardBedItem = (): string =>
     `<div style="display:flex;align-items:baseline;white-space:nowrap;min-width:0;font-size:11px;">
-      <span style="white-space:nowrap;flex-shrink:0;width:5em;text-align:justify;text-align-last:justify;padding-right:4px;">病区：</span>
-      <span style="flex:0 1 auto;min-width:0;width:auto;padding:0 2px;line-height:1.6;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-bottom:1px solid #333;max-width:70px;">${patientWard || dash}</span>
-      <span style="white-space:nowrap;flex-shrink:0;margin-left:4px;">床号：</span>
-      <span style="flex:0 1 auto;min-width:0;width:auto;padding:0 2px;line-height:1.6;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-bottom:1px solid #333;max-width:40px;">${patientBedNo || dash}</span>
+      <span style="white-space:nowrap;flex-shrink:0;width:5em;text-align:justify;text-align-last:justify;padding-right:4px;">病 区：</span>
+      <span style="flex:0 0 auto;min-width:0;width:120px;padding:0 2px;line-height:1.6;text-align:left;white-space:nowrap;overflow:visible;border-bottom:1px solid #333;max-width:120px;">${patientWard || dash}</span>
+      <span style="white-space:nowrap;flex-shrink:0;margin-left:4px;">床 号：</span>
+      <span style="flex:0 0 auto;min-width:0;width:80px;padding:0 2px;line-height:1.6;text-align:left;white-space:nowrap;overflow:visible;border-bottom:1px solid #333;max-width:80px;">${patientBedNo || dash}</span>
     </div>`;
   return `
       <div style="margin-top:8px;width:100%;box-sizing:border-box;font-family:SimSun,'Songti SC',serif;color:#000;line-height:1.8;font-size:10px;">
       <div style="display:grid;grid-template-columns:repeat(4, 1fr);gap:0 8px;width:100%;margin-bottom:2px;">
-        ${item('姓名', patientName)}
-        ${item('性别', patientGender)}
-        ${item('年龄', patientAge)}
-        ${item('科别', patientDepartment)}
+        ${item('姓 名', patientName)}
+        ${item('性 别', patientGender)}
+        ${item('年 龄', patientAge)}
+        ${item('科 别', patientDepartment)}
         ${wardBedItem()}
         ${itemNoEllipsis('住院号', patientInpatientNo)}
         ${item('入院日期', admissionDisplay)}

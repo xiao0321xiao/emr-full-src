@@ -32,6 +32,7 @@ import type {
   ForgotPasswordVerifyResponse,
   ForgotPasswordResetRequest,
   ForgotPasswordResetResponse,
+  GetAssessmentBatchResponse,
 } from '@shared/api.interface';
 
 export async function createAssessment(
@@ -132,6 +133,21 @@ export async function getAssessmentCode(
     return response.data;
   } catch (error) {
     logger.error('获取测评码状态失败', error);
+    throw error;
+  }
+}
+
+export async function getAssessmentBatch(
+  batchId: string
+): Promise<GetAssessmentBatchResponse> {
+  try {
+    const response = await axiosForBackend({
+      url: `/api/assessments/codes/batch/${encodeURIComponent(batchId)}`,
+      method: 'GET',
+    });
+    return response.data;
+  } catch (error) {
+    logger.error('获取测评码批次失败', error);
     throw error;
   }
 }

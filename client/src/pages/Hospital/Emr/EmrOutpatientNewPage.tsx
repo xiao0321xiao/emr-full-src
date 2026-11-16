@@ -356,7 +356,7 @@ export default function EmrOutpatientNewPage() {
     .record-title-block { text-align: center; margin-top: 4px; }
     .record-title-cn { font-family: "SimHei", "黑体", "STHeiti", sans-serif; font-size: 22px; font-weight: bold; letter-spacing: 0.15em; text-indent: 0.15em; line-height: 1.3; }
     .record-title-en { font-size: 9pt; color: #4a5568; letter-spacing: 1px; margin-top: 2px; line-height: 1.2; font-family: 'Palatino, "Palatino Linotype", Georgia, serif'; font-style: italic; }
-    .header-divider { height: 2px; background: #000; margin-top: 8px; margin-bottom: 6px; max-width: 642.844px; margin-left: auto; margin-right: auto; }
+    .header-divider { height: 2px; background: #1f2937; margin-top: 8px; margin-bottom: 6px; width: 100%; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     .patient-info-table { width: 100%; border-collapse: collapse; border: 1px solid #2d3748; margin-top: 6px; margin-bottom: 3mm; page-break-inside: auto; font-size: 10.5pt; }
     .patient-info-table td { border: 1px solid #2d3748; padding: 1.5mm 3mm; vertical-align: middle; }
     .patient-info-table .label { color: #4a5568; white-space: nowrap; }

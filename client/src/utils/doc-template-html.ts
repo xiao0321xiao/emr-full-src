@@ -299,7 +299,7 @@ export function generateFullDocumentHtml(
   const body = renderBodySections(template);
 
   return (
-    `<div class="doc-full-document" style="width: 794px; margin: 0 auto; background: #fff; padding: 40px 76px; box-sizing: border-box; font-family: 'SimSun', 'Songti SC', serif; font-size: 14px; color: #1a202c; line-height: 1.8;">` +
+    `<div class="doc-full-document" style="width: 794px; margin: 0 auto; background: #fff; padding: 48px 52px; box-sizing: border-box; font-family: 'SimSun', 'Songti SC', serif; font-size: 14px; color: #1a202c; line-height: 1.8;">` +
     `<style>${DOC_STYLES}</style>` +
     header +
     patientInfoHtml +
@@ -321,7 +321,7 @@ const DOC_STYLES = `
   min-height: 1123px;
   margin: 0 auto;
   background: #fff;
-  padding: 40px 76px;
+  padding: 48px 52px;
   box-sizing: border-box;
   font-family: "SimSun", "Songti SC", serif;
   font-size: 14px;

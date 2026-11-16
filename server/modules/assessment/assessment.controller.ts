@@ -9,6 +9,7 @@ import type {
   ClinicAssessmentResult,
   SearchAssessmentsResponse,
   GetCompletedScaleKeysResponse,
+  GetAssessmentBatchResponse,
 } from '@shared/api.interface';
 
 @Controller('api/assessments')
@@ -58,6 +59,13 @@ export class AssessmentController {
       ? await this.assessmentService.getCompletedScaleKeysByClinicRecordId(clinicRecordId)
       : [];
     return { scaleKeys: keys };
+  }
+
+  @Get('codes/batch/:batchId')
+  async getBatch(
+    @Param('batchId') batchId: string,
+  ): Promise<GetAssessmentBatchResponse> {
+    return this.assessmentService.getAssessmentBatch(batchId);
   }
 
   @Get('codes/:code')

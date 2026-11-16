@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { logger } from '@lark-apaas/client-toolkit/logger';
+import { usePageLoadTimer } from '@client/src/hooks/usePageLoadTimer';
 import {
   Users,
   Stethoscope,
@@ -78,6 +79,7 @@ function getRankBadgeColor(rank: number): string {
 }
 
 export default function HisDashboardPage() {
+  usePageLoadTimer('his/dashboard');
   // 统计概览数据，无数据时为 null
   const [stats, setStats] = useState<HisStatisticsOverview | null>(null);
   const [loading, setLoading] = useState(false);

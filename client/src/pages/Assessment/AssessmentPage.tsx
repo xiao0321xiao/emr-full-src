@@ -17,6 +17,7 @@ import { createAssessment, getPublicSettings, getUserProfile, getAssessmentCode 
 import { getClinicRecord } from '@client/src/api/clinic';
 import { calculateScore } from '@client/src/utils/scoring';
 import { evaluateReliability } from '@client/src/utils/reliability';
+import { usePageLoadTimer } from '@client/src/hooks/usePageLoadTimer';
 import { InfoForm, type UserInfo, type PublicSettings } from './InfoForm';
 import { QuizView } from './QuizView';
 import {
@@ -30,6 +31,7 @@ import {
 type AssessmentPhase = 'info' | 'quiz' | 'submitting';
 
 export const AssessmentPage: React.FC = () => {
+  usePageLoadTimer('assessment');
   const { scaleKey } = useParams<{ scaleKey: string }>();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();

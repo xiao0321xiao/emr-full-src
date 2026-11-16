@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { usePageLoadTimer } from '@client/src/hooks/usePageLoadTimer';
 import {
   FileText,
   AlertTriangle,
@@ -86,6 +87,7 @@ const MOCK_REMINDERS: {
 }[] = [];
 
 export default function EmrDashboardPage() {
+  usePageLoadTimer('emr/dashboard');
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<'pending' | 'quality' | 'reminder'>('pending');
 

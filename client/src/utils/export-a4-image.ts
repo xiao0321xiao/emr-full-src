@@ -1,6 +1,16 @@
-import { toPng } from 'html-to-image';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
+
+// html-to-image 按需加载，首次导出时才引入（约 200KB+）
+type ToPngFn = (node: HTMLElement, options?: Record<string, unknown>) => Promise<string>;
+let toPngCached: ToPngFn | null = null;
+
+async function getToPng(): Promise<ToPngFn> {
+  if (toPngCached) return toPngCached;
+  const mod = await import('html-to-image');
+  toPngCached = mod.toPng as ToPngFn;
+  return toPngCached;
+}
 
 const PAGE_WIDTH_MM = 210;
 const PAGE_HEIGHT_MM = 297;
@@ -159,6 +169,7 @@ const renderNodeToPng = async (
   const origPrintColorAdjust = node.style.printColorAdjust;
   node.style.printColorAdjust = 'exact';
   node.style.setProperty('-webkit-print-color-adjust', 'exact');
+  const toPng = await getToPng();
   try {
     dataUrl = await toPng(node, baseOptions);
   } catch (firstErr: unknown) {

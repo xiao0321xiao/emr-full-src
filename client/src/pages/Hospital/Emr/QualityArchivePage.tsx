@@ -121,7 +121,7 @@ export default function QualityArchivePage() {
 <style>
   @page { size: A4 portrait; margin: 15mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
-  .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; margin-bottom: 20px; border-bottom: 2px solid #334155; }
+  .print-header { display: flex; align-items: center; justify-content: space-between; }
   .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
   .print-logo { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; }
   .print-hospital-name { font-size: 26px; font-weight: bold; color: #1a365d; line-height: 1.2; }
@@ -156,6 +156,7 @@ export default function QualityArchivePage() {
       <div>统计日期：${today}</div>
     </div>
   </div>
+  <div style="width:100%;height:2px;background:#1f2937;margin:12px 0 20px;display:block;-webkit-print-color-adjust:exact;print-color-adjust:exact;"></div>
   <h1 class="print-title">归档质控检查</h1>
   <div class="print-summary">
     <span>总病历数：<strong>${records.length}</strong> 份</span>
@@ -347,7 +348,7 @@ export default function QualityArchivePage() {
       </div>
 
       <div className="max-w-6xl mx-auto" data-print-content>
-        <div className="print-header hidden items-center justify-between mb-4 pb-3 border-b-2 border-slate-700">
+        <div className="print-header hidden items-center justify-between mb-3">
           <div className="flex items-center gap-3">
             <Image
               src={nailongEmblem}
@@ -372,6 +373,7 @@ export default function QualityArchivePage() {
             <div>统计日期：{new Date().toLocaleDateString('zh-CN')}</div>
           </div>
         </div>
+        <div className="hidden print:block h-[2px] w-full bg-[#1f2937] mb-4" style={{ printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }} />
 
         <Card className="overflow-hidden">
           <CardHeader className="py-3 px-4 border-b bg-slate-50 print:bg-white print:hidden">

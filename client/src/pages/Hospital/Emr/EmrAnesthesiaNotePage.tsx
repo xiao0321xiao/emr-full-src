@@ -251,7 +251,7 @@ export default function EmrAnesthesiaNotePage() {
 <style>
 @page { size: A4 portrait; margin: 15mm; }
 body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; margin: 0; padding: 0; }
-.print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; margin-bottom: 20px; border-bottom: 2px solid #334155; }
+.print-header { display: flex; align-items: center; justify-content: space-between; }
 .print-emblem-col { display: flex; align-items: center; gap: 12px; }
 .print-emblem { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; }
 .print-hospital-name { font-size: 26px; font-weight: bold; color: #1a365d; line-height: 1.2; }
@@ -283,6 +283,7 @@ img { max-width: 100%; }
       <div>科室：${patient?.department || ''} &nbsp; 手术：${escapeHtml(surgeryDisplayText || '-')} &nbsp; ${getPatientNoLabel(patient?.patientNo || '')}：${patient?.patientNo || ''}</div>
     </div>
   </div>
+  <div style="width:100%;height:2px;background:#1f2937;margin:12px 0 20px;display:block;-webkit-print-color-adjust:exact;print-color-adjust:exact;"></div>
   <h1 class="print-title">麻 醉 记 录</h1>
   <div class="print-body">
     <pre class="print-pre">${contentHtml}</pre>
@@ -567,6 +568,7 @@ img { max-width: 100%; }
               <div>科室：{patient?.department || '-'} &nbsp; 手术：{surgeryDisplayText || '-'} &nbsp; {getPatientNoLabel(patient?.patientNo || '')}：{patient?.patientNo || '-'}</div>
             </div>
           </div>
+          <div className="hidden print:block h-[2px] w-full bg-[#1f2937] mb-5" style={{ printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }} />
           <h1 className="print-title">麻 醉 记 录</h1>
           <div className="print-body">
             <pre className="print-pre">{content}</pre>
@@ -624,9 +626,7 @@ img { max-width: 100%; }
             display: flex !important;
             align-items: center !important;
             justify-content: space-between !important;
-            padding-bottom: 12px !important;
-            margin-bottom: 20px !important;
-            border-bottom: 2px solid #334155 !important;
+            margin-bottom: 12px !important;
           }
           .print-logo {
             width: 48px !important;

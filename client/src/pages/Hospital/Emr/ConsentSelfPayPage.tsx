@@ -245,7 +245,7 @@ export default function ConsentSelfPayPage() {
         .print-emblem { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; margin: 0 auto; display: block; }
         .print-title { font-size: 22px; font-weight: bold; margin: 10px 0 5px; letter-spacing: 0.15em; }
         .print-subtitle { font-size: 12px; color: #666; margin-bottom: 10px; }
-        .print-divider { border-bottom: 2px solid #000; margin: 10px 0 20px; }
+        .print-divider { height: 2px; background: #1f2937; margin: 10px 0 20px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         .section-title { font-weight: bold; font-size: 16px; margin: 16px 0 8px; border-bottom: 1px solid #ccc; padding-bottom: 4px; }
         /* 患者基本信息栏：print-label-row + print-label + print-value */
         .patient-info { margin-bottom: 16px; }
@@ -544,10 +544,10 @@ export default function ConsentSelfPayPage() {
         }
       >
         <div className="w-full" data-print-content>
-         <div className="print-header hidden flex-col items-center mb-4 pb-3 border-b-2 border-slate-700">
+         <div className="print-header hidden flex-col items-center mb-3">
            <div className="flex items-center gap-3">
              <Image
-               src={nailongEmblem}
+                src={nailongEmblem}
                alt="医院院徽"
                className="print-header-logo rounded-full object-cover"
                style={{ height: '52px', width: '52px' }}
@@ -565,6 +565,7 @@ export default function ConsentSelfPayPage() {
              <div>病案号：{form.patientNo}</div>
            </div>
          </div>
+         <div className="hidden print:block h-[2px] w-full bg-[#1f2937] mb-4" style={{ printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }} />
 
         <Card className="overflow-hidden">
           <CardContent className="p-8">

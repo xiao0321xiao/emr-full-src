@@ -24,11 +24,20 @@
   border: 1px solid #e2e8f0;
   min-height: 400px;
   background: #fff;
+  overflow: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.rich-editor-content::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
 }
 
 .rich-editor-content .ProseMirror {
   min-height: 400px;
-  padding: 20mm;
+  padding: 0;
   outline: none;
   font-size: 14px;
   line-height: 1.8;

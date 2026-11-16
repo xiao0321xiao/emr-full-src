@@ -371,6 +371,8 @@ img { max-width: 100%; }
             </div>
           </div>
 
+          <div className="hidden print:block h-[2px] w-full bg-[#1f2937] mb-5" style={{ printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }} />
+
           {/* 文书标题 */}
           <h1 className="print-title">术后首次病程记录</h1>
 
@@ -434,9 +436,7 @@ img { max-width: 100%; }
             display: flex !important;
             align-items: center !important;
             justify-content: space-between !important;
-            padding-bottom: 12px !important;
-            margin-bottom: 20px !important;
-            border-bottom: 2px solid #334155 !important;
+            margin-bottom: 12px !important;
           }
           .print-logo {
             width: 48px !important;

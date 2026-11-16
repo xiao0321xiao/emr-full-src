@@ -441,7 +441,7 @@ export default function OutpatientPrescriptionPage() {
   thead { display: table-header-group; }
   tr { page-break-inside: auto; }
   .print-patient-bar, .print-sign-row, .print-footer { page-break-inside: auto; }
-  .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 10px; margin-bottom: 16px; border-bottom: 2px solid #334155; }
+  .print-header { display: flex; align-items: center; justify-content: space-between; }
   .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
   .print-logo { width: 67px; height: 67px; border-radius: 50%; object-fit: cover; }
   .print-hospital-name { font-size: 26px; font-weight: bold; color: #1a365d; line-height: 1.2; letter-spacing: 1px; }
@@ -476,6 +476,7 @@ export default function OutpatientPrescriptionPage() {
       <div>处方类型：门诊处方</div>
     </div>
   </div>
+  <div style="width:100%;height:2px;background:#1f2937;margin:10px 0 16px;display:block;-webkit-print-color-adjust:exact;print-color-adjust:exact;"></div>
   <h1 class="print-title">门诊处方笺</h1>
   <div class="print-patient-bar">
     <span>姓名：${escapeHtml(source.patientName || '-')}　性别：${escapeHtml(source.patientGender || '-')}　年龄：${escapeHtml(formatAge(source.patientAge))}岁　科别：${escapeHtml(source.department || '-')}　门诊号：—　诊断：${escapeHtml(source.diagnosis || '-')}　开具日期：${printDate}</span>
