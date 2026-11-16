@@ -1,3 +1,5 @@
+process.env.BODY_SIZE_LIMIT = '50mb';
+
 import { APP_FILTER } from '@nestjs/core';
 import { Module } from '@nestjs/common';
 import { PlatformModule } from '@lark-apaas/fullstack-nestjs-core';
