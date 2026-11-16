@@ -48,7 +48,7 @@ export function formDataToHtml(
 
       if (field.type === 'textarea') {
         const lines = val.split(/\r?\n/).filter((l: string) => l.trim());
-        htmlParts.push(`<p><strong>${field.label}：</strong></p>`);
+        htmlParts.push(`<p><span class="field-label" contenteditable="false" style="user-select:none;font-weight:bold;">${field.label}：</span></p>`);
         if (lines.length === 0) {
           htmlParts.push('<p>&nbsp;</p>');
         } else {
@@ -59,7 +59,7 @@ export function formDataToHtml(
       } else if (field.type === 'surgery' || field.type === 'exam' || field.type === 'drug') {
         const arr = Array.isArray(formData[field.key]) ? formData[field.key] as string[] : [];
         if (arr.length > 0) {
-          htmlParts.push(`<p><strong>${field.label}：</strong></p>`);
+          htmlParts.push(`<p><span class="field-label" contenteditable="false" style="user-select:none;font-weight:bold;">${field.label}：</span></p>`);
           htmlParts.push('<ol>');
           for (const item of arr) {
             htmlParts.push(`<li>${escapeHtml(item)}</li>`);
@@ -68,7 +68,7 @@ export function formDataToHtml(
         }
       } else {
         htmlParts.push(
-          `<p><strong>${field.label}：</strong>${escapeHtml(val) || '________'}</p>`
+          `<p><span class="field-label" contenteditable="false" style="user-select:none;font-weight:bold;">${field.label}：</span>${escapeHtml(val) || '________'}</p>`
         );
       }
     }
@@ -80,12 +80,20 @@ export function formDataToHtml(
     for (const field of signatureFields) {
       const val = getStr(field.key);
       htmlParts.push(
-        `<p style="text-align: right;"><strong>${field.label}：</strong>${escapeHtml(val) || '____________'}</p>`
+        `<p style="text-align: right;"><span class="field-label" contenteditable="false" style="user-select:none;font-weight:bold;">${field.label}：</span>${escapeHtml(val) || '____________'}</p>`
       );
     }
   }
 
   return htmlParts.join('\n');
+}
+
+/** 从富文本 HTML 中提取所有 .field-label 的文本内容（用于校验标签完整性） */
+export function extractLabelsFromHtml(html: string): string[] {
+  const div = document.createElement('div');
+  div.innerHTML = html;
+  const labels = div.querySelectorAll('.field-label');
+  return Array.from(labels).map((el) => (el.textContent || '').trim());
 }
 
 export function htmlToPlainText(html: string): string {
@@ -112,19 +120,19 @@ function escapeHtml(s: string): string {
 
 export const RICH_EDIT_MODE_KEY = 'emr_rich_edit_mode';
 
-export function getRichEditMode(docId: string): 'form' | 'rich' {
+export function getRichEditMode(docId: string): 'form' | 'rich' | 'official' {
   try {
     const stored = localStorage.getItem(`${RICH_EDIT_MODE_KEY}_${docId}`);
-    if (stored === 'rich' || stored === 'form') return stored;
+    if (stored === 'rich' || stored === 'official' || stored === 'form') return stored;
     const global = localStorage.getItem(RICH_EDIT_MODE_KEY);
-    if (global === 'rich' || global === 'form') return global;
+    if (global === 'rich' || global === 'official' || global === 'form') return global;
   } catch {
     // ignore
   }
   return 'form';
 }
 
-export function setRichEditMode(docId: string, mode: 'form' | 'rich'): void {
+export function setRichEditMode(docId: string, mode: 'form' | 'rich' | 'official'): void {
   try {
     localStorage.setItem(`${RICH_EDIT_MODE_KEY}_${docId}`, mode);
     localStorage.setItem(RICH_EDIT_MODE_KEY, mode);

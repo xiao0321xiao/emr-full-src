@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   FileText,
@@ -7,6 +7,8 @@ import {
   ChevronRight,
   Clock,
   Plus,
+  ExternalLink,
+  Copy,
 } from 'lucide-react';
 import { Input } from '@client/src/components/ui/input';
 import { Card, CardContent } from '@client/src/components/ui/card';
@@ -18,6 +20,8 @@ import {
 } from '@client/src/data/doc-templates';
 import { getDocHistory } from '@client/src/utils/doc-storage';
 import type { DocRecord } from '@shared/api.interface';
+import { formDataToHtml } from '@client/src/utils/rich-doc-utils';
+import { toast } from 'sonner';
 
 interface CategoryDocListProps {
   categories?: string[];
@@ -119,6 +123,28 @@ export default function CategoryDocList({
       doc.desc.includes(searchText);
     return matchCat && matchSearch;
   });
+
+  const handleOpenInOfficial = useCallback(async (doc: DocTemplate) => {
+    const html = formDataToHtml(doc, {});
+    const tmp = document.createElement('div');
+    tmp.innerHTML = html;
+    const text = tmp.innerText || tmp.textContent || '';
+    const fullText = `【${doc.name}】\n\n${text}\n`;
+    try {
+      await navigator.clipboard.writeText(fullText);
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = fullText;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+    toast.success(`${doc.name} 模板内容已复制，即将打开官方编辑器`);
+    setTimeout(() => {
+      window.open('https://editor.huimei.com/#/demo', '_blank', 'noopener,noreferrer');
+    }, 300);
+  }, []);
 
   const catCounts = visibleCats.reduce(
     (acc: Record<string, number>, cat: string) => {
@@ -270,24 +296,39 @@ export default function CategoryDocList({
                       <p className="text-xs text-slate-500 line-clamp-2 mb-3 h-8">
                         {doc.desc}
                       </p>
-                      <div className="flex items-center justify-between pt-2 border-t border-slate-100">
+                        <div className="flex items-center justify-between pt-2 border-t border-slate-100">
                         <div className="flex items-center gap-1 text-xs text-slate-400">
                           <Clock size={12} />
                           {historyCount > 0
                             ? `${historyCount} 份历史`
                             : '暂无记录'}
                         </div>
-                        <Button
-                          size="sm"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            navigate(`${basePath}/${doc.id}/new`);
-                          }}
-                          className="gap-1"
-                        >
-                          <Plus size={14} />
-                          新建
-                        </Button>
+                        <div className="flex items-center gap-1">
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleOpenInOfficial(doc);
+                            }}
+                            className="gap-1 h-7 text-xs text-blue-600 hover:text-blue-700 hover:bg-blue-50"
+                            title="在官方编辑器中打开"
+                          >
+                            <ExternalLink size={12} />
+                            官方编辑器
+                          </Button>
+                          <Button
+                            size="sm"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              navigate(`${basePath}/${doc.id}/new`);
+                            }}
+                            className="gap-1"
+                          >
+                            <Plus size={14} />
+                            新建
+                          </Button>
+                        </div>
                       </div>
                     </CardContent>
                   </Card>
