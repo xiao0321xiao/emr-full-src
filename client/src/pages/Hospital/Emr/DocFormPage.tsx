@@ -2977,7 +2977,7 @@ function renderFormSections(
             lineHeight: '1.6',
             minHeight: '1.6em',
             height: 'auto',
-            padding: '4px 6px',
+            padding: '0 6px 4px',
             boxSizing: 'border-box',
             resize: 'vertical',
             overflow: 'auto',
@@ -2989,7 +2989,7 @@ function renderFormSections(
           ref={(el) => {
             if (el) {
               el.style.height = 'auto';
-              const oneLineH = Math.ceil(parseFloat(getComputedStyle(el).fontSize || '14') * 1.6) + 8;
+              const oneLineH = Math.ceil(parseFloat(getComputedStyle(el).fontSize || '14') * 1.6) + 4;
               el.style.height = Math.max(oneLineH, el.scrollHeight) + 'px';
             }
           }}
@@ -3178,7 +3178,7 @@ function renderFormSections(
             lineHeight: '1.6',
             minHeight: '1.6em',
             height: 'auto',
-            padding: '4px 6px',
+            padding: '0 6px 4px',
             boxSizing: 'border-box',
             resize: 'vertical',
             overflow: 'auto',
@@ -3190,7 +3190,7 @@ function renderFormSections(
           ref={(el) => {
             if (el) {
               el.style.height = 'auto';
-              const oneLineH = Math.ceil(parseFloat(getComputedStyle(el).fontSize || '14') * 1.6) + 8;
+              const oneLineH = Math.ceil(parseFloat(getComputedStyle(el).fontSize || '14') * 1.6) + 4;
               el.style.height = Math.max(oneLineH, el.scrollHeight) + 'px';
             }
           }}
@@ -3301,8 +3301,8 @@ function renderFormSections(
               flex: '0 0 auto',
               whiteSpace: 'nowrap',
               userSelect: 'none',
-              paddingTop: field.type === 'textarea' || isDiagnosisField(field) ? '5px' : '7px',
-              lineHeight: '1.6',
+              paddingTop: 0,
+              lineHeight: '1',
               fontSize: '14px',
             }}
           >
