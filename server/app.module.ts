@@ -12,13 +12,28 @@ import { UsersModule } from './modules/users/users.module';
 import { ClinicModule } from './modules/clinic/clinic.module';
 import { HisModule } from './modules/his/his.module';
 import { EmrDocsModule } from './modules/emr-docs/emr-docs.module';
+import { SyncModule } from './modules/sync/sync.module';
 import { DbHealthModule } from './modules/db-health/db-health.module';
 import { SharedModule } from './modules/shared/shared.module';
 
 @Module({
   imports: [
     // 平台 Module，提供平台能力
-    PlatformModule.forRoot(),
+    PlatformModule.forRoot({
+      csrfRoutes: [
+        '/api/admin/*',
+        '/api/app-settings/*',
+        '/api/assessments/*',
+        '/api/clinic/*',
+        '/api/debug/*',
+        '/api/emr-docs/*',
+        '/api/hello/*',
+        '/api/his/*',
+        '/api/shared/*',
+        '/api/tasks/*',
+        '/api/users/*',
+      ],
+    }),
     // ====== @route-section: business-modules START ======
     AssessmentModule,
     AdminModule,
@@ -28,6 +43,7 @@ import { SharedModule } from './modules/shared/shared.module';
      ClinicModule,
     HisModule,
     EmrDocsModule,
+    SyncModule,
     DbHealthModule,
     SharedModule,
     // ====== @route-section: business-modules END ======
