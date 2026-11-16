@@ -2095,26 +2095,8 @@ export default function DocFormPage() {
                   updateField('dept', v);
                 }}
               />
-              {/* 第2行：住院号、出院日期、入院日期、病区+床号 */}
-              <EditablePatientField
-                label="住院号"
-                value={String(record.formData.inpatientNo || record.formData.patientNo || '')}
-                onChange={(v) => {
-                  updateField('inpatientNo', v);
-                  updateField('patientNo', v);
-                }}
-              />
-              <EditablePatientField
-                label="出院日期"
-                value={String(record.formData.dischargeDate || '')}
-                onChange={(v) => updateField('dischargeDate', v)}
-              />
-              <EditablePatientField
-                label="入院日期"
-                value={String(record.formData.admissionDate || '')}
-                onChange={(v) => updateField('admissionDate', v)}
-              />
-              {/* 第4列：病区 + 床号 并排 */}
+              {/* 第2行：病区+床号、住院号、出院日期、入院日期（住院号与上行性别同列对齐） */}
+              {/* 第1列：病区 + 床号 并排 */}
               <div style={{ display: 'flex', alignItems: 'center', gap: '2px', minWidth: 0 }}>
                 <span style={{
                   display: 'inline-block',
@@ -2176,6 +2158,24 @@ export default function DocFormPage() {
                   {String(record.formData.bedNo || '')}
                 </span>
               </div>
+              <EditablePatientField
+                label="住院号"
+                value={String(record.formData.inpatientNo || record.formData.patientNo || '')}
+                onChange={(v) => {
+                  updateField('inpatientNo', v);
+                  updateField('patientNo', v);
+                }}
+              />
+              <EditablePatientField
+                label="出院日期"
+                value={String(record.formData.dischargeDate || '')}
+                onChange={(v) => updateField('dischargeDate', v)}
+              />
+              <EditablePatientField
+                label="入院日期"
+                value={String(record.formData.admissionDate || '')}
+                onChange={(v) => updateField('admissionDate', v)}
+              />
             </div>
           )}
               {template.id === 54 && (

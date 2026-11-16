@@ -444,24 +444,28 @@ const DOC_STYLES = `
 /* ---------- 字段行 ---------- */
 .doc-field-row {
   display: flex;
-  align-items: flex-start;
-  gap: 4px;
+  align-items: baseline;
+  gap: 0;
   font-size: 14px;
   line-height: 1.8;
 }
 .doc-field-label {
-  flex-shrink: 0;
+  flex: 0 0 auto;
   color: #334155;
   white-space: nowrap;
-  padding-top: 2px;
+  margin-right: 4px;
   user-select: none;
+  line-height: 1.8;
 }
 .doc-field {
-  flex: 1;
+  flex: 1 1 auto;
   min-width: 0;
   outline: none;
   display: inline-block;
-  vertical-align: bottom;
+  vertical-align: baseline;
+  background: transparent;
+  box-shadow: none;
+  line-height: 1.8;
 }
 
 /* 单行字段：下划线样式 */
@@ -477,10 +481,33 @@ const DOC_STYLES = `
 .doc-field-assessor,
 .doc-field-diagnosis,
 .doc-field-signature {
-  border-bottom: 1px solid #cbd5e1;
-  min-height: 22px;
+  border-bottom: 1px dashed #9aa3af;
+  min-height: 1.6em;
+  height: 1.6em;
   padding: 0 4px;
+  margin: 0;
   color: #1a202c;
+  background: transparent;
+  box-sizing: border-box;
+  box-shadow: none;
+  line-height: 1.8;
+}
+
+.doc-field-text:focus,
+.doc-field-date:focus,
+.doc-field-select:focus,
+.doc-field-number:focus,
+.doc-field-surgery:focus,
+.doc-field-exam:focus,
+.doc-field-drug:focus,
+.doc-field-doctor:focus,
+.doc-field-department:focus,
+.doc-field-assessor:focus,
+.doc-field-diagnosis:focus,
+.doc-field-signature:focus {
+  outline: 1px solid #2b6cb0;
+  outline-offset: -1px;
+  border-bottom-color: #2b6cb0;
 }
 
 /* textarea 多行字段 */
@@ -576,7 +603,7 @@ const DOC_STYLES = `
   .doc-field-assessor,
   .doc-field-diagnosis,
   .doc-field-signature {
-    border-bottom-color: #1a202c;
+    border-bottom: 1px solid #1a202c;
   }
 }
 `;

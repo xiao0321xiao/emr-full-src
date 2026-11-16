@@ -156,10 +156,9 @@ const renderNodeToPng = async (
   let dataUrl = '';
   let lastError: unknown = null;
   const origPrintColorAdjust = node.style.printColorAdjust;
-  const origWebkitPrintColorAdjust = node.style.webkitPrintColorAdjust;
+  node.style.printColorAdjust = 'exact';
+  node.style.setProperty('-webkit-print-color-adjust', 'exact');
   try {
-    node.style.printColorAdjust = 'exact';
-    node.style.webkitPrintColorAdjust = 'exact';
     dataUrl = await toPng(node, baseOptions);
   } catch (firstErr: unknown) {
     lastError = firstErr;
@@ -185,7 +184,7 @@ const renderNodeToPng = async (
     }
   } finally {
     node.style.printColorAdjust = origPrintColorAdjust;
-    node.style.webkitPrintColorAdjust = origWebkitPrintColorAdjust;
+    node.style.removeProperty('-webkit-print-color-adjust');
   }
 
   if (!dataUrl || dataUrl.length < 1000) {
