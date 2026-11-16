@@ -79,8 +79,12 @@ import {
   isCloudId,
 } from '@client/src/utils/doc-storage';
 import { getBatchAssessmentResults } from '@client/src/utils/assessment-helper';
-import RichTextEditor from '@client/src/components/RichTextEditor';
+import RichTextEditor, { type DiagnosisOption } from '@client/src/components/RichTextEditor';
 import '@client/src/components/rich-text-editor.css';
+import { GENERAL_DIAGNOSES } from '@client/src/data/general-diagnoses';
+import { useCustomDiagnoses } from '@client/src/hooks/use-custom-diagnoses';
+import { getDoctorSignature, hasDoctorSignature } from '@client/src/utils/doctor-signature';
+import { NAILONG_EMBLEM_DATA_URL } from '@client/src/utils/emblem-data-url';
 import {
   formDataToHtml,
   getRichEditMode,
@@ -877,6 +881,28 @@ export default function DocFormPage() {
   const [editMode, setEditMode] = useState<'form' | 'rich'>('form');
   const richEditorRef = useRef<{ getHtml: () => string } | null>(null);
   const richHtmlRef = useRef<string>('');
+
+  const { data: customDiags = [] } = useCustomDiagnoses();
+  const diagnosisOptions: DiagnosisOption[] = useMemo(() => {
+    const preset: DiagnosisOption[] = GENERAL_DIAGNOSES.map((d) => ({
+      id: `preset:${d.key}`,
+      name: d.name,
+      source: 'preset' as const,
+      department: d.department,
+    }));
+    const custom: DiagnosisOption[] = customDiags.map((d) => ({
+      id: `custom:${d.id}`,
+      name: d.name,
+      source: 'custom' as const,
+      department: d.department,
+    }));
+    return [...custom, ...preset];
+  }, [customDiags]);
+
+  const currentDoctorName = record?.doctorName || '乐可';
+  const signatureImage = hasDoctorSignature(currentDoctorName)
+    ? getDoctorSignature(currentDoctorName)
+    : '';
 
   useEffect(() => {
     if (recordLoading || !template || !record) return;
@@ -2059,6 +2085,11 @@ export default function DocFormPage() {
                   value={richHtmlRef.current}
                   onChange={(html) => { richHtmlRef.current = html; }}
                   placeholder="开始书写病历..."
+                  diagnosisOptions={diagnosisOptions}
+                  signatureImage={signatureImage}
+                  signatureLabel={currentDoctorName}
+                  emblemImage={NAILONG_EMBLEM_DATA_URL}
+                  onNoSignature={() => toast.warning(`${currentDoctorName} 未上传签名`)}
                 />
               </div>
             ) : (
