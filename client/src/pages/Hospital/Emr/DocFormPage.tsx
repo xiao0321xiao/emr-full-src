@@ -528,22 +528,20 @@ function HospitalHeader({
         {title}
       </div>
 
-      {/* 第三行：横线分隔 + 测评日期 */}
-      <div style={{ position: 'relative', height: '2px', width: '100%', marginTop: '4px', marginBottom: '8px' }}>
-        <div style={{ height: '2px', background: '#1f2937', width: '100%', display: 'block' }} />
-        {assessmentDate && (
-          <span style={{
-            position: 'absolute',
-            right: 0,
-            top: '-20px',
-            fontSize: '13px',
-            fontFamily: 'SimSun, serif',
-            color: '#000',
-          }}>
-            测评日期：{assessmentDate}
-          </span>
-        )}
-      </div>
+      {/* 第三行：测评日期 + 横线分隔 */}
+      {assessmentDate && (
+        <div style={{
+          textAlign: 'right',
+          fontSize: '13px',
+          fontFamily: 'SimSun, serif',
+          color: '#000',
+          marginBottom: '6px',
+          lineHeight: 1,
+        }}>
+          测评日期：{assessmentDate}
+        </div>
+      )}
+      <div style={{ height: '2px', background: '#1f2937', width: '100%', display: 'block', marginTop: '4px', marginBottom: '8px' }} />
 
       {/* 第四行：患者信息行（上下不超横线范围，左右留距） */}
       {patientInfo && showPatientInfo && (
@@ -584,9 +582,10 @@ function HospitalHeader({
                 {patientInfo.bedNo || ''}
               </span>
             </div>
-            <PatientInfoItem label="住院号" value={patientInfo.inpatientNo} noFlex />
-            <PatientInfoItem label="出院日期" value={patientInfo.dischargeDate} />
+            <PatientInfoItem label="住院号" value={patientInfo.inpatientNo} noFlex noEllipsis />
             <PatientInfoItem label="入院日期" value={patientInfo.admissionDate} />
+            <PatientInfoItem label="出院日期" value={patientInfo.dischargeDate} />
+            {/* 注意：当前网格为 4 列，第2行顺序：病区床号 | 住院号 | 入院日期 | 出院日期 */}
           </div>
         </div>
       )}
@@ -594,7 +593,7 @@ function HospitalHeader({
   );
 }
 
-function PatientInfoItem({ label, value, bedWidth = false, noFlex = false }: { label: string; value?: string; bedWidth?: boolean; noFlex?: boolean }) {
+function PatientInfoItem({ label, value, bedWidth = false, noFlex = false, noEllipsis = false }: { label: string; value?: string; bedWidth?: boolean; noFlex?: boolean; noEllipsis?: boolean }) {
   return (
     <div
       style={{
@@ -605,20 +604,20 @@ function PatientInfoItem({ label, value, bedWidth = false, noFlex = false }: { l
         width: '100%',
       }}
     >
-      <span style={{ whiteSpace: 'nowrap', flexShrink: 0, fontSize: '11px', width: '5em', textAlign: 'justify', textAlignLast: 'justify', paddingRight: '4px' }}>{label}：</span>
+      <span style={{ whiteSpace: 'nowrap', flexShrink: 0, fontSize: '10px', width: '5em', textAlign: 'justify', textAlignLast: 'justify', paddingRight: '4px' }}>{label}：</span>
       <span
         style={{
-          flex: noFlex ? '0 1 auto' : 1,
+          flex: noEllipsis ? '0 0 auto' : noFlex ? '0 1 auto' : 1,
           minWidth: 0,
           maxWidth: bedWidth ? '120px' : undefined,
-          width: noFlex ? 'auto' : undefined,
+          width: noEllipsis ? 'max-content' : noFlex ? 'auto' : undefined,
           padding: '0 2px',
           lineHeight: '1.4',
           textAlign: 'left',
-          whiteSpace: 'nowrap',
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
-          fontSize: '11px',
+          whiteSpace: 'normal',
+          overflow: 'visible',
+          textOverflow: 'clip',
+          fontSize: '10px',
           borderBottom: '1px solid #333',
         }}
       >
@@ -645,12 +644,14 @@ function EditablePatientField({
   onChange,
   type = 'text',
   options = [],
+  noEllipsis = false,
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
   type?: 'text' | 'select';
   options?: string[];
+  noEllipsis?: boolean;
 }) {
   const [editing, setEditing] = useState(false);
   const [editVal, setEditVal] = useState(value);
@@ -760,14 +761,14 @@ function EditablePatientField({
         <span
           onClick={() => setEditing(true)}
           style={{
-            flex: '0 1 auto',
+            flex: noEllipsis ? '0 0 auto' : '0 1 auto',
             minWidth: 0,
-            width: 'auto',
+            width: noEllipsis ? 'max-content' : 'auto',
             cursor: 'text',
-            whiteSpace: 'nowrap',
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            fontSize: '13px',
+            whiteSpace: 'normal',
+            overflow: 'visible',
+            textOverflow: 'clip',
+            fontSize: '11px',
             color: '#000',
             padding: '1px 0',
             borderBottom: value ? '1px dashed transparent' : '1px solid #94a3b8',
@@ -1693,13 +1694,18 @@ export default function DocFormPage() {
           size: A4 portrait;
           margin: 20mm;
         }
-        @media print {
+          @media print {
+          * {
+            color: #000 !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+          }
           html, body {
             margin: 0 !important;
             padding: 0 !important;
             background: #fff !important;
-            -webkit-print-color-adjust: exact;
-            print-color-adjust: exact;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
           }
           /* 隐藏非打印区域：只显示 A4 纸张内容 */
           body * {
@@ -1812,7 +1818,11 @@ export default function DocFormPage() {
           }
           /* 小标题去蓝化：黑字加粗无背景无边框 */
           [data-print-content] .doc-section-title,
-          [data-print-content] .section-title {
+          [data-print-content] .section-title,
+          [data-print-content] .doc-record-title,
+          [data-print-content] .doc-hospital-name-cn,
+          [data-print-content] .doc-hospital-name-en,
+          [data-print-content] .print-title {
             color: #000 !important;
             background: transparent !important;
             border: none !important;
@@ -2033,30 +2043,40 @@ export default function DocFormPage() {
               {record.formData.psychotropicCategory?.includes('第一类') ? '精一' : '精二'}
             </Badge>
           )}
-          <div style={{ position: 'relative', width: '100%', maxWidth: '642.844px', margin: '0 auto' }}>
+          <div style={{ width: '100%', margin: '0 auto' }}>
             <div style={{ display: 'flex', justifyContent: 'center' }}>
               <DocumentPrintHeader
                 hospitalName={hospitalName}
                 hospitalEnName={hospitalEnName}
                 title={template.name}
-                showDivider
+                showDivider={false}
                 emblemUrl={NAILONG_EMBLEM_DATA_URL}
                 emblemMode="fixed"
               />
             </div>
             {record.formData.assessmentDate !== undefined && (
-              <span style={{
-                position: 'absolute',
-                right: 0,
-                bottom: '8px',
+              <div style={{
+                textAlign: 'right',
                 fontSize: '13px',
                 fontFamily: 'SimSun, serif',
                 color: '#000',
-                zIndex: 1,
+                marginBottom: '6px',
+                lineHeight: 1,
               }}>
                 测评日期：{String(record.formData.assessmentDate || '')}
-              </span>
+              </div>
             )}
+            <div
+              style={{
+                width: '100%',
+                height: '2px',
+                background: '#1f2937',
+                display: 'block',
+                margin: '4px 0 8px',
+                printColorAdjust: 'exact',
+                WebkitPrintColorAdjust: 'exact',
+              }}
+            />
           </div>
           {/* 患者信息行（表头下方） */}
           {template.id !== 9 && (
@@ -2104,7 +2124,7 @@ export default function DocFormPage() {
                   updateField('dept', v);
                 }}
               />
-              {/* 第2行：病区+床号、住院号、出院日期、入院日期（住院号与上行性别同列对齐） */}
+              {/* 第2行：病区+床号、住院号、入院日期、出院日期（住院号与上行性别同列对齐） */}
               {/* 第1列：病区 + 床号 并排 */}
               <div style={{ display: 'flex', alignItems: 'center', gap: '2px', minWidth: 0 }}>
                 <span style={{
@@ -2174,17 +2194,19 @@ export default function DocFormPage() {
                   updateField('inpatientNo', v);
                   updateField('patientNo', v);
                 }}
-              />
-              <EditablePatientField
-                label="出院日期"
-                value={String(record.formData.dischargeDate || '')}
-                onChange={(v) => updateField('dischargeDate', v)}
+                noEllipsis
               />
               <EditablePatientField
                 label="入院日期"
                 value={String(record.formData.admissionDate || '')}
                 onChange={(v) => updateField('admissionDate', v)}
               />
+              <EditablePatientField
+                label="出院日期"
+                value={String(record.formData.dischargeDate || '')}
+                onChange={(v) => updateField('dischargeDate', v)}
+              />
+              {/* 注意：顺序已调整为「入院日期、出院日期」，与编辑态一致 */}
             </div>
           )}
               {template.id === 54 && (
@@ -2250,7 +2272,7 @@ export default function DocFormPage() {
                           <span style={{ flex: '0 0 1em' }}>　</span>
                           <span style={{ display: 'flex', alignItems: 'center', flex: 2, minWidth: 0 }}>
                             <span style={{ whiteSpace: 'nowrap', flex: '0 0 auto' }}>住院号：</span>
-                            <span style={{ flex: '1 1 auto', minWidth: 0, padding: '0 2px', textAlign: 'left', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{String(record.formData.inpatientNo || record.formData.patientNo || '')}</span>
+                            <span style={{ flex: '0 0 auto', width: 'max-content', padding: '0 2px', textAlign: 'left', whiteSpace: 'nowrap' }}>{String(record.formData.inpatientNo || record.formData.patientNo || '')}</span>
                           </span>
                         </div>
                       </div>
@@ -3162,21 +3184,23 @@ function renderFormSections(
           }}
           placeholder={field.placeholder || getFieldPlaceholder(field.label, field.section)}
           rows={1}
-          className="w-full text-sm border-0 bg-transparent focus-visible:ring-0 resize-y doc-field-textarea"
+          className="w-full text-sm bg-transparent focus-visible:ring-0 focus-visible:outline-none resize-y doc-field-textarea"
           style={{
             fontFamily: '"SimSun", "宋体", serif',
             lineHeight: '1.6',
             minHeight: '1.6em',
             height: 'auto',
-            padding: '2px 4px',
+            padding: '3px 6px',
             boxSizing: 'border-box',
             resize: 'vertical',
             overflow: 'auto',
+            border: '1px solid #cbd5e1',
+            borderRadius: '4px',
           }}
           ref={(el) => {
             if (el) {
               el.style.height = 'auto';
-              const oneLineH = Math.ceil(parseFloat(getComputedStyle(el).fontSize || '14') * 1.6) + 4;
+              const oneLineH = Math.ceil(parseFloat(getComputedStyle(el).fontSize || '14') * 1.6) + 6;
               el.style.height = Math.max(oneLineH, el.scrollHeight) + 'px';
             }
           }}
@@ -3201,23 +3225,24 @@ function renderFormSections(
         }}
         placeholder={field.placeholder || '请输入'}
         rows={1}
-        className={`doc-field-input ${fieldClass} w-full text-sm focus-visible:ring-0 doc-underline-field`}
+        className={`doc-field-input ${fieldClass} w-full text-sm focus-visible:ring-0 focus-visible:outline-none doc-underline-field`}
           style={{
             fontFamily: '"SimSun", "宋体", serif',
             minHeight: '1.6em',
             height: 'auto',
-            padding: '2px 4px',
+            padding: '3px 6px',
             lineHeight: '1.6',
             boxSizing: 'border-box',
             resize: 'vertical',
             overflow: 'auto',
             whiteSpace: isScoreField ? 'pre-wrap' : 'normal',
-            borderBottom: '1px solid #333',
+            border: '1px solid #cbd5e1',
+            borderRadius: '4px',
           }}
         ref={(el) => {
           if (el) {
             el.style.height = 'auto';
-            const oneLineH = Math.ceil(parseFloat(getComputedStyle(el).fontSize || '14') * 1.6) + 4;
+            const oneLineH = Math.ceil(parseFloat(getComputedStyle(el).fontSize || '14') * 1.6) + 6;
             el.style.height = Math.max(oneLineH, el.scrollHeight) + 'px';
           }
         }}
@@ -3497,13 +3522,12 @@ function renderFormSections(
       }
     });
 
-    const renderSigRow = (label: string, names: string[]) => {
+    const renderSigGroup = (label: string, names: string[]) => {
       if (names.length === 0) return null;
       return (
-        <div style={{ display: 'flex', alignItems: 'center', marginBottom: '8px' }}>
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: '4px', flexShrink: 0 }}>
           <span style={{
             whiteSpace: 'nowrap',
-            marginRight: '8px',
             fontSize: '14px',
             fontFamily: 'SimSun, "宋体", serif',
             color: '#000',
@@ -3511,55 +3535,64 @@ function renderFormSections(
           }}>
             {label}：
           </span>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap' }}>
-            {names.map((name: string, idx: number) => {
-              const sigUrl = getSignatureByAnyRole(name);
-              return (
-                <span key={name + '-' + idx} style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                  {idx > 0 && <span style={{ color: '#64748b' }}>/</span>}
-                  <span style={{ fontSize: '14px', color: '#334155', whiteSpace: 'nowrap', fontFamily: 'SimSun, serif', fontWeight: 500 }}>
+          {names.map((name: string, idx: number) => {
+            const sigUrl = getSignatureByAnyRole(name);
+            return (
+              <span key={name + '-' + idx} style={{ display: 'flex', alignItems: 'baseline', gap: '4px' }}>
+                {idx > 0 && <span style={{ color: '#64748b' }}>/</span>}
+                <span style={{ fontSize: '14px', color: '#334155', whiteSpace: 'nowrap', fontFamily: 'SimSun, serif', fontWeight: 500 }}>
+                  {name}
+                </span>
+                {sigUrl ? (
+                  <Image
+                    src={sigUrl}
+                    alt={`${name}签名`}
+                    loading="eager"
+                    style={{
+                      maxWidth: '80px',
+                      maxHeight: '40px',
+                      width: 'auto',
+                      height: 'auto',
+                      objectFit: 'contain',
+                      display: 'inline-block',
+                      verticalAlign: 'baseline',
+                      opacity: 0.85,
+                      backgroundColor: 'transparent',
+                    }}
+                  />
+                ) : (
+                  <span style={{
+                    fontWeight: 'bold',
+                    color: '#334155',
+                    fontSize: '16px',
+                    fontFamily: '"Ma Shan Zheng", KaiTi, "楷体", cursive',
+                  }}>
                     {name}
                   </span>
-                  {sigUrl ? (
-                    <Image
-                      src={sigUrl}
-                      alt={`${name}签名`}
-                      loading="eager"
-                      style={{
-                        maxWidth: '80px',
-                        maxHeight: '36px',
-                        width: 'auto',
-                        height: 'auto',
-                        objectFit: 'contain',
-                        display: 'inline-block',
-                        verticalAlign: 'middle',
-                        opacity: 0.85,
-                        backgroundColor: 'transparent',
-                      }}
-                    />
-                  ) : (
-                    <span style={{
-                      fontWeight: 'bold',
-                      color: '#334155',
-                      fontSize: '16px',
-                      fontFamily: '"Ma Shan Zheng", KaiTi, "楷体", cursive',
-                    }}>
-                      {name}
-                    </span>
-                  )}
-                </span>
-              );
-            })}
-          </div>
+                )}
+              </span>
+            );
+          })}
         </div>
       );
     };
 
-    if (assessorNames.length > 0 || doctorNames.length > 0) {
+    const assessorGroup = renderSigGroup('评估者签名', assessorNames);
+    const doctorGroup = renderSigGroup('医师签名', doctorNames);
+
+    if (assessorGroup || doctorGroup) {
       result.push(
-        <div key="signature-block" className="sign-block" style={{ marginTop: '24px', pageBreakInside: 'avoid', breakInside: 'avoid' }}>
-          {renderSigRow('评估者签名', assessorNames)}
-          {renderSigRow('医师签名', doctorNames)}
+        <div key="signature-block" style={{
+          marginTop: '24px',
+          pageBreakInside: 'avoid',
+          breakInside: 'avoid',
+          display: 'flex',
+          flexWrap: 'nowrap',
+          alignItems: 'flex-end',
+          gap: '32px',
+        }}>
+          {assessorGroup}
+          {doctorGroup}
         </div>
       );
     }
@@ -3663,16 +3696,18 @@ function renderSurgerySafetyForm(
                       }}
                       placeholder={field.placeholder || '请输入'}
                       rows={1}
-                      className="flex-1 ml-2 text-sm border-0 rounded-none px-1 bg-transparent focus-visible:ring-0 resize-y"
+                      className="flex-1 ml-2 text-sm rounded-none bg-transparent focus-visible:ring-0 focus-visible:outline-none resize-y"
                       style={{
                         fontFamily: '"SimSun", "宋体", serif',
                         minHeight: '1.6em',
                         height: 'auto',
-                        padding: '2px 4px',
+                        padding: '3px 6px',
                         lineHeight: '1.6',
                         boxSizing: 'border-box',
                         resize: 'vertical',
                         overflow: 'auto',
+                        border: '1px solid #cbd5e1',
+                        borderRadius: '4px',
                       }}
                       ref={(el) => {
                         if (el) {
@@ -3820,17 +3855,19 @@ function renderSurgerySafetyForm(
                       }}
                       placeholder={field.placeholder || '请输入'}
                       rows={1}
-                      className="flex-1 ml-2 text-sm border-0 bg-transparent focus-visible:ring-0 resize-y"
+                      className="flex-1 ml-2 text-sm bg-transparent focus-visible:ring-0 focus-visible:outline-none resize-y"
                       style={{
                         fontFamily: '"SimSun", "宋体", serif',
                         minHeight: '1.6em',
                         height: 'auto',
-                        padding: '2px 4px',
+                        padding: '3px 6px',
                         lineHeight: '1.6',
                         boxSizing: 'border-box',
                         resize: 'vertical',
                         overflow: 'auto',
                         whiteSpace: 'normal',
+                        border: '1px solid #cbd5e1',
+                        borderRadius: '4px',
                       }}
                       ref={(el) => {
                         if (el) {
@@ -3937,9 +3974,11 @@ function buildPatientInfoRowHtml(opts: PatientInfoRowOptions): string {
   const dischargeDisplay = patientDischargeDate ? formatChineseDateTime(patientDischargeDate) : dash;
   const assessmentDisplay = assessmentDate ? formatChineseDateTime(assessmentDate) : dash;
   const item = (label: string, value: string): string =>
-    `<div style="display:flex;align-items:baseline;white-space:nowrap;min-width:0;"><span style="white-space:nowrap;flex-shrink:0;width:5em;text-align:justify;text-align-last:justify;padding-right:4px;">${label}：</span><span style="flex:1;min-width:0;padding:0 2px;line-height:1.6;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${value || dash}</span></div>`;
+    `<div style="display:flex;align-items:baseline;white-space:nowrap;min-width:0;font-size:10px;"><span style="white-space:nowrap;flex-shrink:0;width:5em;text-align:justify;text-align-last:justify;padding-right:4px;font-size:10px;">${label}：</span><span style="flex:1;min-width:0;padding:0 2px;line-height:1.6;text-align:left;white-space:normal;overflow:visible;text-overflow:clip;font-size:10px;">${value || dash}</span></div>`;
   const itemNoFlex = (label: string, value: string): string =>
-    `<div style="display:flex;align-items:baseline;white-space:nowrap;min-width:0;"><span style="white-space:nowrap;flex-shrink:0;width:5em;text-align:justify;text-align-last:justify;padding-right:4px;">${label}：</span><span style="flex:0 1 auto;min-width:0;width:auto;padding:0 2px;line-height:1.6;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-bottom:1px solid #333;">${value || dash}</span></div>`;
+    `<div style="display:flex;align-items:baseline;white-space:nowrap;min-width:0;"><span style="white-space:nowrap;flex-shrink:0;width:5em;text-align:justify;text-align-last:justify;padding-right:4px;font-size:10px;">${label}：</span><span style="flex:0 1 auto;min-width:0;width:auto;padding:0 2px;line-height:1.6;text-align:left;white-space:normal;overflow:visible;border-bottom:1px solid #333;font-size:10px;">${value || dash}</span></div>`;
+  const itemNoEllipsis = (label: string, value: string): string =>
+    `<div style="display:flex;align-items:baseline;white-space:nowrap;min-width:0;"><span style="white-space:nowrap;flex-shrink:0;width:5em;text-align:justify;text-align-last:justify;padding-right:4px;font-size:10px;">${label}：</span><span style="flex:0 0 auto;min-width:0;width:max-content;padding:0 2px;line-height:1.6;text-align:left;white-space:normal;border-bottom:1px solid #333;font-size:10px;">${value || dash}</span></div>`;
   const wardBedItem = (): string =>
     `<div style="display:flex;align-items:baseline;white-space:nowrap;min-width:0;font-size:11px;">
       <span style="white-space:nowrap;flex-shrink:0;width:5em;text-align:justify;text-align-last:justify;padding-right:4px;">病区：</span>
@@ -3948,16 +3987,16 @@ function buildPatientInfoRowHtml(opts: PatientInfoRowOptions): string {
       <span style="flex:0 1 auto;min-width:0;width:auto;padding:0 2px;line-height:1.6;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-bottom:1px solid #333;max-width:40px;">${patientBedNo || dash}</span>
     </div>`;
   return `
-    <div style="margin-top:8px;width:100%;box-sizing:border-box;font-family:SimSun,'Songti SC',serif;color:#000;line-height:1.8;font-size:11px;">
+      <div style="margin-top:8px;width:100%;box-sizing:border-box;font-family:SimSun,'Songti SC',serif;color:#000;line-height:1.8;font-size:10px;">
       <div style="display:grid;grid-template-columns:repeat(4, 1fr);gap:0 8px;width:100%;margin-bottom:2px;">
         ${item('姓名', patientName)}
         ${item('性别', patientGender)}
         ${item('年龄', patientAge)}
         ${item('科别', patientDepartment)}
         ${wardBedItem()}
-        ${itemNoFlex('住院号', patientInpatientNo)}
-        ${item('出院日期', dischargeDisplay)}
+        ${itemNoEllipsis('住院号', patientInpatientNo)}
         ${item('入院日期', admissionDisplay)}
+        ${item('出院日期', dischargeDisplay)}
       </div>
     </div>
   `;
@@ -4117,13 +4156,16 @@ function buildViewDocumentHtml(
     }
     .form-value:empty::after { content: ''; }
     .form-row.full .form-value {
-      padding: 4px 2px 8px;
+      padding: 3px 6px;
       background: #fff;
-      min-height: 60px;
-      line-height: 1.8;
+      min-height: 1.6em;
+      line-height: 1.6;
       white-space: pre-wrap;
       display: block;
       text-indent: 2em;
+      border: 1px solid #cbd5e1;
+      border-radius: 4px;
+      font-size: 14px;
     }
     .grid-row { display: grid; gap: 16px 24px; }
     .grid-2 { grid-template-columns: 1fr 1fr; }
@@ -4187,25 +4229,45 @@ function buildViewDocumentHtml(
       vertical-align: middle;
       background: transparent;
     }
-    /* 两行签名布局：第1行 医师签名：姓名 + 签名图；第2行 日　　期 + 日期时间（到秒） */
+    /* 签名布局：所有签名组在同一行，日期在签名区下方单独一行 */
     .sign-block {
       margin-top: 36px;
-      display: flex;
-      justify-content: flex-end;
+      display: inline-flex;
+      flex-wrap: nowrap;
+      align-items: flex-end;
+      justify-content: flex-start;
       page-break-inside: auto;
       break-inside: auto;
     }
+    .sign-block-single {
+      display: flex;
+      flex-wrap: nowrap;
+      align-items: flex-end;
+      justify-content: flex-start;
+      gap: 32px;
+      width: 100%;
+      margin-top: 36px;
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+    .sign-group {
+      display: inline-flex;
+      flex-wrap: nowrap;
+      align-items: flex-end;
+      gap: 4px;
+      flex-shrink: 0;
+    }
     .sign-block-inner {
       display: inline-flex;
-      flex-direction: column;
-      align-items: flex-start;
+      flex-direction: row;
+      align-items: flex-end;
       min-width: 0;
     }
     .sign-row {
-      display: flex;
+      display: inline-flex;
       align-items: center;
       gap: 4px;
-      min-height: 36px;
+      min-height: 20px;
       font-size: 14px;
       font-family: SimSun, 'Songti SC', serif;
       color: #000;
@@ -4238,19 +4300,19 @@ function buildViewDocumentHtml(
     }
     .sign-img-wrap {
       display: inline-block;
-      vertical-align: middle;
+      vertical-align: baseline;
       flex-shrink: 0;
-      margin-left: 20px;
+      margin-left: 8px;
       background: transparent;
     }
     .sign-img {
       max-width: 25%;
-      max-height: 48px;
+      max-height: 40px;
       width: auto;
       height: auto;
       object-fit: contain;
       display: inline-block;
-      vertical-align: middle;
+      vertical-align: baseline;
       opacity: 0.9;
       background: transparent;
     }
@@ -4330,7 +4392,7 @@ function buildViewDocumentHtml(
       }
     });
 
-    const signBlocksHtml = groups.map((g) => {
+    const groupsHtml = groups.map((g) => {
       const names = g.names;
       const namesHtml = names.length > 0
         ? names.map((n, i) => i > 0 ? `<span class="sign-sep">/</span><span class="sign-name">${n}</span>` : `<span class="sign-name">${n}</span>`).join('')
@@ -4341,40 +4403,34 @@ function buildViewDocumentHtml(
             return `<span class="sign-img-wrap">${imgUrl ? `<img src="${imgUrl}" alt="${name}签名" class="sign-img" onerror="this.style.display='none';var fb=this.nextElementSibling;if(fb){fb.style.display='inline';}"/><span class="sign-img-fallback" style="display:none;font-family:'Ma Shan Zheng',KaiTi,'楷体',cursive;font-weight:bold;font-size:14px;color:#000;">${name}</span>` : `<span class="sign-text">${name}</span>`}</span>`;
           }).join('')
         : '';
-      return `<div class="sign-block">
-        <div class="sign-block-inner">
-          <div class="sign-row">
-            <span class="sign-label">${g.label}：</span>
-            <span class="sign-names">${namesHtml}</span>
-            ${sigsHtml}
-          </div>
-          <div class="sign-date-row">
-            <span class="sign-date-label">日　　期：</span>
-            <span class="sign-date-val">${signDateStr}</span>
-          </div>
-        </div>
+      return `<div class="sign-group">
+        <span class="sign-label">${g.label}：</span>
+        <span class="sign-names">${namesHtml}</span>
+        ${sigsHtml}
       </div>`;
     }).join('');
-    signatureAreaHtml = signBlocksHtml;
+    signatureAreaHtml = `<div class="sign-block-single">${groupsHtml}</div>
+      <div class="sign-date-row">
+        <span class="sign-date-label">日　　期：</span>
+        <span class="sign-date-val">${signDateStr}</span>
+      </div>`;
   } else {
-    signatureAreaHtml = `<div class="sign-block">
-        <div class="sign-block-inner">
-          <div class="sign-row">
-            <span class="sign-label">医师签名：</span>
-            <span class="sign-names">
-              <span class="sign-name">${doctorName || ''}</span>
-            </span>
-            <span class="sign-img-wrap">
-              ${signatureImgUrl
-                ? `<img src="${signatureImgUrl}" alt="医师签名" class="sign-img" onerror="this.style.display='none';var fb=this.nextElementSibling;if(fb){fb.style.display='inline';}"/><span class="sign-img-fallback" style="display:none;font-family:'Ma Shan Zheng',KaiTi,'楷体',cursive;font-weight:bold;font-size:14px;color:#000;">${doctorName || ''}</span>`
-                : ''}
-            </span>
-          </div>
-          <div class="sign-date-row">
-            <span class="sign-date-label">日　　期：</span>
-            <span class="sign-date-val">${signDateStr}</span>
-          </div>
+    signatureAreaHtml = `<div class="sign-block-single">
+        <div class="sign-group">
+          <span class="sign-label">医师签名：</span>
+          <span class="sign-names">
+            <span class="sign-name">${doctorName || ''}</span>
+          </span>
+          <span class="sign-img-wrap">
+            ${signatureImgUrl
+              ? `<img src="${signatureImgUrl}" alt="医师签名" class="sign-img" onerror="this.style.display='none';var fb=this.nextElementSibling;if(fb){fb.style.display='inline';}"/><span class="sign-img-fallback" style="display:none;font-family:'Ma Shan Zheng',KaiTi,'楷体',cursive;font-weight:bold;font-size:14px;color:#000;">${doctorName || ''}</span>`
+              : ''}
+          </span>
         </div>
+      </div>
+      <div class="sign-date-row">
+        <span class="sign-date-label">日　　期：</span>
+        <span class="sign-date-val">${signDateStr}</span>
       </div>`;
   }
 
@@ -4401,7 +4457,7 @@ function buildViewDocumentHtml(
   }
 
   if (patientAssessmentDate) {
-    const assessmentHeaderHtml = `<div style="text-align:right;font-family:SimSun,'Songti SC',serif;font-size:12px;color:#000;line-height:1;margin-bottom:4px;">测评日期：${formatChineseDateTime(patientAssessmentDate)}</div>`;
+    const assessmentHeaderHtml = `<div style="text-align:right;font-family:SimSun,'Songti SC',serif;font-size:12px;color:#000;line-height:1;margin-bottom:6px;">测评日期：${formatChineseDateTime(patientAssessmentDate)}</div>`;
     headerHtml = headerHtml.replace(
       '<div class="doc-header-divider"',
       assessmentHeaderHtml + '<div class="doc-header-divider"'
@@ -4411,7 +4467,12 @@ function buildViewDocumentHtml(
   return `
     <style>
       ${viewStyles}
-      * { background: #fff !important; color: #000 !important; }
+      * { background: #fff !important; color: #000 !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+      .doc-print-header .doc-record-title,
+      .doc-print-header .doc-hospital-name-cn,
+      .doc-print-header .doc-hospital-name-en,
+      .print-title { color: #000 !important; }
+      .doc-header-divider { width: 100% !important; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
     </style>
     <div style="position:relative;padding:0;box-sizing:border-box;min-height:100%;background:#fff !important;font-family:SimSun,'Songti SC',serif;color:#000 !important;">
       ${stamped && stampUrl ? `<img src="${stampUrl}" alt="医院公章" style="position:absolute;right:40px;top:60px;width:110px;height:110px;z-index:10;opacity:0.85;pointer-events:none;object-fit:contain;transform:rotate(-15deg);" />` : ''}
