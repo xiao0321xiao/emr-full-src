@@ -54,6 +54,7 @@ import {
 } from '@client/src/components/ui/select';
 import { Checkbox } from '@client/src/components/ui/checkbox';
 import { Badge } from '@client/src/components/ui/badge';
+import { Image } from '@client/src/components/ui/image';
 
 const PAGE_SIZE = 20;
 
@@ -919,7 +920,7 @@ const AdminAssessmentCodesPage: React.FC = () => {
                         {item.scaleName}
                       </div>
                       <div className="p-2 bg-white border rounded-lg">
-                        <img
+                        <Image
                           src={getQrUrl(item)}
                           alt={`${item.scaleName}二维码`}
                           width={140}

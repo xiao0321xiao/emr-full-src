@@ -3304,7 +3304,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
             )}
             {/* 红色圆章：直径6cm，盖在心理咨询师签名处居中叠加 */}
             {!editable && (
-              <img
+              <Image
                 src={STAMP_DATA_URL}
                 alt="印章"
                 className="report-stamp"

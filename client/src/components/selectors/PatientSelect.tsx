@@ -15,6 +15,7 @@ import {
   searchGlobalPatients,
   removeGlobalPatient,
 } from '@client/src/utils/patient-store';
+import { showConfirm } from '@lark-apaas/client-toolkit';
 
 interface PatientSelectBaseProps {
   allowCreate?: boolean;
@@ -223,7 +224,7 @@ export function PatientSelect(props: PatientSelectProps) {
 
   const handleDelete = async (e: React.MouseEvent, item: Patient) => {
     e.stopPropagation();
-    if (!window.confirm(`确认删除该患者「${item.name}」？不可恢复`)) {
+    if (!await showConfirm(`确认删除该患者「${item.name}」？不可恢复`)) {
       return;
     }
     try {
