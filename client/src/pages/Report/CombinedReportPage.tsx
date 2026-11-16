@@ -20,22 +20,6 @@ const HOSPITAL_EN_NAME = 'NAILONGGUO FIRST PEOPLE\'S HOSPITAL';
 const REPORT_TITLE = '心理测评结果报告单';
 const FOOTER_LEFT = '奶龙国第一人民医院 · 临床心理测评中心';
 
-// 红色圆章 base64（直径约 170px ≈ 6cm@96dpi 偏保守，实际按 CSS 尺寸控制）
-function buildStampSvgDataUrl(name: string): string {
-  const size = 170;
-  const cx = size / 2;
-  const cy = size / 2;
-  const r = size / 2 - 4;
-  const svg = `
-<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
-  <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#dc2626" stroke-width="4"/>
-  <text x="${cx}" y="${cy - 8}" text-anchor="middle" font-size="14" font-family="SimHei, sans-serif" fill="#dc2626" font-weight="bold">奶龙国第一人民医院</text>
-  <text x="${cx}" y="${cy + 14}" text-anchor="middle" font-size="16" font-family="SimHei, sans-serif" fill="#dc2626" font-weight="bold">临床心理测评中心</text>
-  <text x="${cx}" y="${cy + 36}" text-anchor="middle" font-size="11" font-family="SimSun, serif" fill="#dc2626">★</text>
-</svg>`.trim();
-  return `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(svg)))}`;
-}
-
 function formatDate(iso: string): string {
   if (!iso) return '';
   const d = new Date(iso);
@@ -1208,8 +1192,8 @@ const CombinedReportPage: React.FC = () => {
 
           {/* 右下签名区：主试人在上、日期在下，标签等宽两端对齐（左端/冒号/右端三处对齐），块整体右贴容器边界 */}
           <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '28px', fontSize: '14px', color: '#1a202c' }}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0, position: 'relative' }}>
-              <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap', position: 'relative' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 }}>
+              <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap' }}>
                 <span style={{ display: 'inline-block', width: '4.6em', textAlign: 'justify', textAlignLast: 'justify', fontSize: '14px' }}>主 试 人：</span>
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                   {doctorName}
@@ -1229,23 +1213,6 @@ const CombinedReportPage: React.FC = () => {
                     />
                   )}
                 </span>
-                {/* 红色圆章：直径6cm，盖在医师签名处居中叠加 */}
-                <img
-                  src={buildStampSvgDataUrl(doctorName)}
-                  alt="印章"
-                  className="report-stamp"
-                  style={{
-                    position: 'absolute',
-                    right: '-18mm',
-                    top: '50%',
-                    transform: 'translateY(-50%)',
-                    width: '60mm',
-                    height: '60mm',
-                    opacity: 0.85,
-                    pointerEvents: 'none',
-                    zIndex: 1,
-                  }}
-                />
               </div>
               <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap', fontSize: '13px' }}>
                 <span style={{ display: 'inline-block', width: '4.6em', textAlign: 'justify', textAlignLast: 'justify', fontSize: '13px' }}>报告日期：</span>

@@ -581,7 +581,7 @@ function PatientInfoItem({ label, value, flex = 1 }: { label: string; value?: st
           fontSize: '11px',
         }}
       >
-        {value || '—'}
+        {value || ''}
       </span>
     </div>
   );
@@ -729,7 +729,7 @@ function EditablePatientField({
             display: 'inline-block',
           }}
         >
-          {value || (editing ? '' : '　　　　　')}
+          {value || ''}
         </span>
       )}
     </div>
@@ -4020,17 +4020,17 @@ function buildPrintSections(
         if (!b) {
           shortRows.push(`<div class="form-row">
             <span class="form-label">${a.label}：</span>
-            <span class="form-value">${getPrintValue(a) || '—'}</span>
+            <span class="form-value">${getPrintValue(a) || ''}</span>
           </div>`);
         } else {
           shortRows.push(`<div class="grid-row grid-2">
             <div class="form-row">
               <span class="form-label">${a.label}：</span>
-              <span class="form-value">${getPrintValue(a) || '—'}</span>
+              <span class="form-value">${getPrintValue(a) || ''}</span>
             </div>
             <div class="form-row">
               <span class="form-label">${b.label}：</span>
-              <span class="form-value">${getPrintValue(b) || '—'}</span>
+              <span class="form-value">${getPrintValue(b) || ''}</span>
             </div>
           </div>`);
         }
@@ -4084,13 +4084,13 @@ function buildSurgerySafetyPrint(
       const a = shortFields[i];
       const b = shortFields[i + 1];
       if (!b) {
-        shortRows.push(`<div class="form-row"><span class="form-label">${a.label}：</span><span class="form-value">${String(formData[a.key] || '—')}</span></div>`);
+        shortRows.push(`<div class="form-row"><span class="form-label">${a.label}：</span><span class="form-value">${String(formData[a.key] || '')}</span></div>`);
       } else {
-        shortRows.push(`<div class="grid-row grid-2"><div class="form-row"><span class="form-label">${a.label}：</span><span class="form-value">${String(formData[a.key] || '—')}</span></div><div class="form-row"><span class="form-label">${b.label}：</span><span class="form-value">${String(formData[b.key] || '—')}</span></div></div>`);
+        shortRows.push(`<div class="grid-row grid-2"><div class="form-row"><span class="form-label">${a.label}：</span><span class="form-value">${String(formData[a.key] || '')}</span></div><div class="form-row"><span class="form-label">${b.label}：</span><span class="form-value">${String(formData[b.key] || '')}</span></div></div>`);
       }
     }
     const longRows = longFields.map((f) =>
-      `<div class="form-row full"><span class="form-label">${f.label}：</span><span class="form-value">${String(formData[f.key] || '—')}</span></div>`
+      `<div class="form-row full"><span class="form-label">${f.label}：</span><span class="form-value">${String(formData[f.key] || '')}</span></div>`
     ).join('');
     basicHtml = `<div class="section-title">基本信息</div>${shortRows.join('')}${longRows}`;
   }
