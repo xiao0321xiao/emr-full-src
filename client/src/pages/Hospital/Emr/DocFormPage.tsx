@@ -4064,11 +4064,6 @@ function buildViewDocumentHtml(
         assessmentDate: patientAssessmentDate,
       })
     : '';
-  const assessmentDisplay = patientAssessmentDate ? formatChineseDateTime(patientAssessmentDate) : '';
-  const assessmentDateHtml = patientAssessmentDate
-    ? `<div style="text-align:right;font-family:SimSun,'Songti SC',serif;font-size:12px;color:#000;line-height:1;margin-top:-14px;margin-bottom:4px;padding-right:0;">测评日期：${assessmentDisplay}</div>`
-    : '';
-
   const sections = buildPrintSections(template, formData, patientRowHtml);
   const viewStyles = `
     ${EMR_HEADER_CSS}
@@ -4405,6 +4400,14 @@ function buildViewDocumentHtml(
     );
   }
 
+  if (patientAssessmentDate) {
+    const assessmentHeaderHtml = `<div style="text-align:right;font-family:SimSun,'Songti SC',serif;font-size:12px;color:#000;line-height:1;margin-bottom:4px;">测评日期：${formatChineseDateTime(patientAssessmentDate)}</div>`;
+    headerHtml = headerHtml.replace(
+      '<div class="doc-header-divider"',
+      assessmentHeaderHtml + '<div class="doc-header-divider"'
+    );
+  }
+
   return `
     <style>
       ${viewStyles}
@@ -4414,7 +4417,6 @@ function buildViewDocumentHtml(
       ${stamped && stampUrl ? `<img src="${stampUrl}" alt="医院公章" style="position:absolute;right:40px;top:60px;width:110px;height:110px;z-index:10;opacity:0.85;pointer-events:none;object-fit:contain;transform:rotate(-15deg);" />` : ''}
       ${cornerBadge}
       ${headerHtml}
-      ${assessmentDateHtml}
       ${isConsent ? subtitleHtml : ''}
       ${sections}
       ${signatureAreaHtml}
