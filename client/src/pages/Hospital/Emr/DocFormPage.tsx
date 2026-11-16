@@ -3003,22 +3003,60 @@ function renderFormSections(
       );
     }
     if (isDiagnosisField(field)) {
+      const val = getStr(field.key);
       return (
-        <div className="flex-1 w-full">
-          <IcdSearchInput
-            value={getStr(field.key)}
-            onChange={(v) => updateField(field.key, v)}
-            placeholder={field.placeholder || getFieldPlaceholder(field.label, field.section)}
-            rows={1}
-            enableNumbering
-            className="doc-icd-input text-sm"
-          />
-        </div>
+        <Textarea
+          value={val}
+          onChange={(e) => {
+            updateField(field.key, e.target.value);
+            const ta = e.target as HTMLTextAreaElement;
+            ta.style.height = 'auto';
+            ta.style.height = ta.scrollHeight + 'px';
+          }}
+          onInput={(e) => {
+            const ta = e.currentTarget as HTMLTextAreaElement;
+            ta.style.height = 'auto';
+            ta.style.height = ta.scrollHeight + 'px';
+          }}
+          placeholder={field.placeholder || getFieldPlaceholder(field.label, field.section)}
+          rows={1}
+          className="w-full text-sm bg-transparent focus-visible:ring-0 focus-visible:outline-none resize-y doc-field-textarea doc-diagnosis-textarea"
+          style={{
+            fontFamily: '"SimSun", "宋体", serif',
+            lineHeight: '1.8',
+            minHeight: '1.8em',
+            height: 'auto',
+            padding: '2px 4px',
+            boxSizing: 'border-box',
+            resize: 'vertical',
+            overflow: 'auto',
+            border: 'none',
+            borderBottom: '1px dashed #9aa3af',
+            borderRadius: 0,
+            background: 'transparent',
+            outline: 'none',
+          }}
+          onFocus={(e) => {
+            e.currentTarget.style.outline = '1px solid #94a3b8';
+            e.currentTarget.style.outlineOffset = '1px';
+          }}
+          onBlur={(e) => {
+            e.currentTarget.style.outline = 'none';
+            e.currentTarget.style.outlineOffset = '0';
+          }}
+          ref={(el) => {
+            if (el) {
+              el.style.height = 'auto';
+              const oneLineH = Math.ceil(parseFloat(getComputedStyle(el).fontSize || '14') * 1.8) + 4;
+              el.style.height = Math.max(oneLineH, el.scrollHeight) + 'px';
+            }
+          }}
+        />
       );
     }
     if (field.type === 'surgery') {
       return (
-        <div className="flex-1 w-full doc-underline-field" style={{ borderBottom: '1px solid #333' }}>
+        <div className="flex-1 w-full doc-underline-field" style={{ borderBottom: '1px dashed #9aa3af', lineHeight: '1.8' }}>
           <SurgerySelect
             value={getStr(field.key)}
             onChange={(s: SurgeryItem | null) =>
@@ -3032,7 +3070,7 @@ function renderFormSections(
     if (field.type === 'exam') {
       const val = formData[field.key] ? getStr(field.key).split('\n').filter(Boolean) : [];
       return (
-        <div className="flex-1 w-full doc-underline-field" style={{ borderBottom: '1px solid #333' }}>
+        <div className="flex-1 w-full doc-underline-field" style={{ borderBottom: '1px dashed #9aa3af', lineHeight: '1.8' }}>
           <ExamItemSelect
             value={val}
             onChange={(items: ExamItem[]) =>
@@ -3045,7 +3083,7 @@ function renderFormSections(
     }
     if (field.type === 'drug') {
       return (
-        <div className="flex-1 w-full doc-underline-field" style={{ borderBottom: '1px solid #333' }}>
+        <div className="flex-1 w-full doc-underline-field" style={{ borderBottom: '1px dashed #9aa3af', lineHeight: '1.8' }}>
           <DrugSelect
             value={getStr(field.key)}
             onChange={(drug: DrugSpecItem | null) =>
@@ -3067,14 +3105,22 @@ function renderFormSections(
             className="flex-1 w-full text-sm border-0 rounded-none bg-transparent focus:ring-0 doc-field-select doc-underline-field"
             style={{
               fontFamily: '"SimSun", "宋体", serif',
-              minHeight: '1.6em',
+              minHeight: '1.8em',
               height: 'auto',
               padding: '2px 28px 2px 4px',
-              lineHeight: '1.6',
+              lineHeight: '1.8',
               boxSizing: 'border-box',
-              borderBottom: '1px solid #333',
+              borderBottom: '1px dashed #9aa3af',
               borderBottomWidth: '1px',
-              borderBottomStyle: 'solid',
+              borderBottomStyle: 'dashed',
+            }}
+            onFocus={(e) => {
+              e.currentTarget.style.outline = '1px solid #94a3b8';
+              e.currentTarget.style.outlineOffset = '1px';
+            }}
+            onBlur={(e) => {
+              e.currentTarget.style.outline = 'none';
+              e.currentTarget.style.outlineOffset = '0';
             }}
           >
             <SelectValue placeholder="请选择" />
@@ -3097,7 +3143,7 @@ function renderFormSections(
       const fullTime = timePart && timePart.length >= 5 ? timePart + (timePart.length === 5 ? ':00' : '') : '00:00:00';
       return (
         <div className="flex-1 min-w-0">
-          <div className="inline-flex items-center gap-0 doc-date-field doc-underline-field" style={{ whiteSpace: 'nowrap', borderBottom: '1px solid #333' }}>
+          <div className="inline-flex items-center gap-0 doc-date-field doc-underline-field" style={{ whiteSpace: 'nowrap', borderBottom: '1px dashed #9aa3af', lineHeight: '1.8' }}>
             <Popover>
               <PopoverTrigger asChild>
                 <button
@@ -3187,20 +3233,29 @@ function renderFormSections(
           className="w-full text-sm bg-transparent focus-visible:ring-0 focus-visible:outline-none resize-y doc-field-textarea"
           style={{
             fontFamily: '"SimSun", "宋体", serif',
-            lineHeight: '1.6',
-            minHeight: '1.6em',
+            lineHeight: '1.8',
+            minHeight: '1.8em',
             height: 'auto',
-            padding: '3px 6px',
+            padding: '6px 8px',
             boxSizing: 'border-box',
             resize: 'vertical',
             overflow: 'auto',
             border: '1px solid #cbd5e1',
             borderRadius: '4px',
+            outline: 'none',
+          }}
+          onFocus={(e) => {
+            e.currentTarget.style.outline = '1px solid #94a3b8';
+            e.currentTarget.style.outlineOffset = '1px';
+          }}
+          onBlur={(e) => {
+            e.currentTarget.style.outline = 'none';
+            e.currentTarget.style.outlineOffset = '0';
           }}
           ref={(el) => {
             if (el) {
               el.style.height = 'auto';
-              const oneLineH = Math.ceil(parseFloat(getComputedStyle(el).fontSize || '14') * 1.6) + 6;
+              const oneLineH = Math.ceil(parseFloat(getComputedStyle(el).fontSize || '14') * 1.8) + 12;
               el.style.height = Math.max(oneLineH, el.scrollHeight) + 'px';
             }
           }}
@@ -3228,21 +3283,32 @@ function renderFormSections(
         className={`doc-field-input ${fieldClass} w-full text-sm focus-visible:ring-0 focus-visible:outline-none doc-underline-field`}
           style={{
             fontFamily: '"SimSun", "宋体", serif',
-            minHeight: '1.6em',
+            minHeight: '1.8em',
             height: 'auto',
-            padding: '3px 6px',
-            lineHeight: '1.6',
+            padding: '2px 4px',
+            lineHeight: '1.8',
             boxSizing: 'border-box',
             resize: 'vertical',
             overflow: 'auto',
             whiteSpace: isScoreField ? 'pre-wrap' : 'normal',
-            border: '1px solid #cbd5e1',
-            borderRadius: '4px',
+            border: 'none',
+            borderBottom: '1px dashed #9aa3af',
+            borderRadius: 0,
+            background: 'transparent',
+            outline: 'none',
+          }}
+          onFocus={(e) => {
+            e.currentTarget.style.outline = '1px solid #94a3b8';
+            e.currentTarget.style.outlineOffset = '1px';
+          }}
+          onBlur={(e) => {
+            e.currentTarget.style.outline = 'none';
+            e.currentTarget.style.outlineOffset = '0';
           }}
         ref={(el) => {
           if (el) {
             el.style.height = 'auto';
-            const oneLineH = Math.ceil(parseFloat(getComputedStyle(el).fontSize || '14') * 1.6) + 6;
+            const oneLineH = Math.ceil(parseFloat(getComputedStyle(el).fontSize || '14') * 1.8) + 4;
             el.style.height = Math.max(oneLineH, el.scrollHeight) + 'px';
           }
         }}
@@ -3278,6 +3344,13 @@ function renderFormSections(
   const renderFieldRow = (field: DocField, sectionFields: DocField[]): React.ReactNode => {
     const stacked = isStackedField(field);
     const isFullRow = field.fullWidth || (field.span || 1) === 2 || field.type === 'textarea';
+    const isShortField = !isFullRow && !stacked &&
+      field.type !== 'textarea' &&
+      (field.span || 1) === 1 &&
+      !field.fullWidth &&
+      field.type !== 'surgery' &&
+      field.type !== 'exam' &&
+      field.type !== 'drug';
     return (
       <div
         key={field.key}
@@ -3286,22 +3359,24 @@ function renderFormSections(
           flexWrap: stacked ? 'wrap' : 'nowrap',
           flexDirection: stacked ? 'column' : 'row',
           alignItems: stacked ? 'flex-start' : 'baseline',
-          gap: stacked ? '2px' : 0,
+          gap: stacked ? '2px' : '4px',
           width: '100%',
           minWidth: 0,
           overflow: 'hidden',
           boxSizing: 'border-box',
+          lineHeight: '1.8',
         }}
       >
         {!stacked && (
           <span
             className="text-slate-700"
+            contentEditable={false}
             style={{
               flex: '0 0 auto',
               whiteSpace: 'nowrap',
-              paddingRight: '4px',
               userSelect: 'none',
-              lineHeight: '1.6',
+              lineHeight: '1.8',
+              fontSize: '14px',
             }}
           >
             {field.label}：
@@ -3310,19 +3385,21 @@ function renderFormSections(
         {stacked && (
           <span
             className="text-slate-700 text-sm font-bold block"
-            style={{ flex: '0 0 auto', whiteSpace: 'nowrap', width: '100%', userSelect: 'none' }}
+            contentEditable={false}
+            style={{ flex: '0 0 auto', whiteSpace: 'nowrap', width: '100%', userSelect: 'none', lineHeight: '1.8' }}
           >
             {field.label}：
           </span>
         )}
         <div
           style={{
-            flex: stacked ? '0 0 auto' : '1 1 auto',
-            width: stacked ? '100%' : undefined,
+            flex: stacked ? '0 0 auto' : (isShortField ? '0 0 auto' : '1 1 auto'),
+            width: stacked ? '100%' : (isShortField ? 'auto' : undefined),
             minWidth: 0,
             maxWidth: '100%',
             overflow: 'hidden',
             boxSizing: 'border-box',
+            background: 'transparent',
           }}
         >
           {renderFieldInput(field, sectionFields)}
@@ -3383,7 +3460,7 @@ function renderFormSections(
               display: 'flex',
               flexWrap: 'nowrap',
               alignItems: 'baseline',
-              gap: 0,
+              gap: '16px',
               width: '100%',
               minWidth: 0,
               overflow: 'hidden',
@@ -3393,7 +3470,6 @@ function renderFormSections(
             <div style={{ flex: '1 1 0', minWidth: 0, overflow: 'hidden', boxSizing: 'border-box' }}>
               {renderFieldRow(field, section.fields)}
             </div>
-            <div style={{ flex: '0 0 1em', width: '1em', minWidth: '1em' }} />
             <div style={{ flex: '1 1 0', minWidth: 0, overflow: 'hidden', boxSizing: 'border-box' }}>
               {renderFieldRow(nextField, section.fields)}
             </div>
@@ -3451,6 +3527,7 @@ function renderFormSections(
             {!isFirstSectionWithSameName && (
               <div
                 className={`font-bold doc-section-title ${titleClass}`}
+                contentEditable={false}
                 style={{ fontSize: '14px', marginTop: '12px', marginBottom: '6px' }}
               >
                 {section.name}
@@ -3462,6 +3539,7 @@ function renderFormSections(
             <div>
               <div
                 className={`font-bold doc-section-title ${titleClass}`}
+                contentEditable={false}
                 style={{ fontSize: '14px', marginTop: '12px', marginBottom: '6px' }}
               >
                 {patientSec.name}
@@ -3479,6 +3557,7 @@ function renderFormSections(
         {!isFirstSectionWithSameName && (
           <div
             className={`font-bold doc-section-title ${titleClass}`}
+            contentEditable={false}
             style={{ fontSize: '14px', marginTop: '12px', marginBottom: '6px' }}
           >
             {section.name}
@@ -4153,19 +4232,23 @@ function buildViewDocumentHtml(
       color: #000;
       display: inline-block;
       vertical-align: baseline;
+      border-bottom: 1px solid #111;
+      min-height: 1.8em;
+      box-sizing: border-box;
     }
     .form-value:empty::after { content: ''; }
     .form-row.full .form-value {
-      padding: 3px 6px;
+      padding: 6px 8px;
       background: #fff;
-      min-height: 1.6em;
-      line-height: 1.6;
+      min-height: 1.8em;
+      line-height: 1.8;
       white-space: pre-wrap;
       display: block;
       text-indent: 2em;
-      border: 1px solid #cbd5e1;
+      border: 1px solid #111;
       border-radius: 4px;
       font-size: 14px;
+      border-bottom: 1px solid #111;
     }
     .grid-row { display: grid; gap: 16px 24px; }
     .grid-2 { grid-template-columns: 1fr 1fr; }
@@ -4548,14 +4631,14 @@ function buildPrintSections(
     return count;
   };
 
-  return sections
-    .map((section, si) => {
-      const isBasicInfo =
-        section.name === '基本信息' || section.name === '患者基本信息' || section.name === '患者信息';
-      if (isBasicInfo && template.id !== 9) return '';
-      const rows = section.fields
-        .filter((f) => !isSignField(f))
-        .map((field) => {
+  const hasCertInfoPrint = sections.some((s) => s.name === '证明信息');
+  const hasPatientSupplementPrint = sections.some((s) => s.name === '患者补充信息');
+  const sideBySidePrint = hasCertInfoPrint && hasPatientSupplementPrint;
+
+  const renderPrintSectionBody = (section: { name: string; fields: DocField[] }): string => {
+    const fields = section.fields.filter((f) => !isSignField(f));
+    const longRows = fields
+      .map((field) => {
         const span = field.span || 1;
         const value = getPrintValue(field);
         const displayValue = value || '—';
@@ -4569,20 +4652,20 @@ function buildPrintSections(
         return null;
       }).filter(Boolean);
 
-      const shortFields = section.fields.filter(
-        (f) => f.type !== 'textarea' && (f.span || 1) === 1 && !f.fullWidth && !isSignField(f)
-      );
-      const shortRows: string[] = [];
-      for (let i = 0; i < shortFields.length; i += 2) {
-        const a = shortFields[i];
-        const b = shortFields[i + 1];
-        if (!b) {
-          shortRows.push(`<div class="form-row">
+    const shortFields = fields.filter(
+      (f) => f.type !== 'textarea' && (f.span || 1) === 1 && !f.fullWidth
+    );
+    const shortRows: string[] = [];
+    for (let i = 0; i < shortFields.length; i += 2) {
+      const a = shortFields[i];
+      const b = shortFields[i + 1];
+      if (!b) {
+        shortRows.push(`<div class="form-row">
             <span class="form-label">${a.label}：</span>
             <span class="form-value">${getPrintValue(a) || ''}</span>
           </div>`);
-        } else {
-          shortRows.push(`<div class="grid-row grid-2">
+      } else {
+        shortRows.push(`<div class="grid-row grid-2">
             <div class="form-row">
               <span class="form-label">${a.label}：</span>
               <span class="form-value">${getPrintValue(a) || ''}</span>
@@ -4592,19 +4675,48 @@ function buildPrintSections(
               <span class="form-value">${getPrintValue(b) || ''}</span>
             </div>
           </div>`);
-        }
       }
+    }
+    return shortRows.join('') + longRows.join('');
+  };
+
+  return sections
+    .map((section, si) => {
+      const isBasicInfo =
+        section.name === '基本信息' || section.name === '患者基本信息' || section.name === '患者信息';
+      if (isBasicInfo && template.id !== 9) return '';
+      if (sideBySidePrint && section.name === '患者补充信息') return '';
 
       const isFirstSameName = si === 0 && section.name === template.name;
       const firstSectionPatientHtml = si === 0 && section.name === '基本信息' && template.id === 9 ? patientInfoHtml : '';
-      const secIdx = getVisibleSecIndex(si);
+      const titleHtml = isFirstSameName ? '' : `<div class="section-title ${sectionBodyClass}">${section.name}</div>`;
+      const bodyHtml = `<div class="section-body ${sectionBodyClass}">${renderPrintSectionBody(section)}</div>`;
+
+      // 证明信息 + 患者补充信息：左右并排
+      if (sideBySidePrint && section.name === '证明信息') {
+        const patientSec = sections.find((s) => s.name === '患者补充信息');
+        if (patientSec) {
+          const patientTitleHtml = `<div class="section-title ${sectionBodyClass}">${patientSec.name}</div>`;
+          const patientBodyHtml = `<div class="section-body ${sectionBodyClass}">${renderPrintSectionBody(patientSec)}</div>`;
+          return `
+            <div style="display:flex;gap:16px;align-items:flex-start;page-break-inside:auto;break-inside:auto;">
+              <div style="flex:1 1 0;min-width:0;">
+                ${titleHtml}
+                ${bodyHtml}
+              </div>
+              <div style="flex:1 1 0;min-width:0;">
+                ${patientTitleHtml}
+                ${patientBodyHtml}
+              </div>
+            </div>
+          `;
+        }
+      }
+
       return `
-        ${isFirstSameName ? '' : `<div class="section-title ${sectionBodyClass}">${section.name}</div>`}
+        ${titleHtml}
         ${firstSectionPatientHtml}
-        <div class="section-body ${sectionBodyClass}">
-          ${shortRows.join('')}
-          ${rows.join('')}
-        </div>
+        ${bodyHtml}
       `;
     })
     .join('');
