@@ -20,6 +20,13 @@ export const TABLE_WHITELIST = [
   'his_nurse_schedules',
 ] as const;
 
+/**
+ * 逻辑表名到真实表名的映射（导入时请求体可能传逻辑名如 'icd'）。
+ */
+const TABLE_ALIAS_MAP: Record<string, WhitelistedTable> = {
+  icd: 'custom_diagnoses',
+};
+
 export type WhitelistedTable = (typeof TABLE_WHITELIST)[number];
 
 /**
@@ -194,7 +201,11 @@ export class SyncService {
       const action = change.action;
       const rows = change.rows;
 
-      if (typeof table !== 'string' || !TABLE_WHITELIST.includes(table as WhitelistedTable)) {
+      const realTable: WhitelistedTable | undefined =
+        TABLE_WHITELIST.includes(table as WhitelistedTable)
+          ? (table as WhitelistedTable)
+          : TABLE_ALIAS_MAP[table];
+      if (!realTable) {
         throw new BadRequestException(`table not allowed: ${String(table)}`);
       }
       if (action !== 'upsert' && action !== 'delete') {
@@ -206,11 +217,11 @@ export class SyncService {
       if (rows.length === 0) continue;
 
       if (action === 'upsert') {
-        await this.upsertRows(table as WhitelistedTable, rows as Record<string, unknown>[]);
-        applied += rows.length;
+        const n = await this.upsertRows(realTable, rows as Record<string, unknown>[]);
+        applied += n;
       } else {
         // delete
-        await this.deleteRows(table as WhitelistedTable, rows as Record<string, unknown>[]);
+        await this.deleteRows(realTable, rows as Record<string, unknown>[]);
         applied += rows.length;
       }
     }
@@ -280,12 +291,64 @@ export class SyncService {
   }
 
   /**
-   * 批量 upsert。动态取第一行的 keys 作为列名，使用 ON CONFLICT (id) DO UPDATE。
+   * 批量 upsert。返回实际写入的行数。
+   * - custom_diagnoses（icd）：按 name 去重，只取 name 列，多余字段忽略
+   * - 其他表：按 id 主键 upsert（ON CONFLICT (id) DO UPDATE）
+   */
+  private async upsertRows(table: WhitelistedTable, rows: Record<string, unknown>[]): Promise<number> {
+    if (rows.length === 0) return 0;
+
+    if (table === 'custom_diagnoses') {
+      return this.upsertDiagnoses(rows);
+    }
+
+    await this.upsertRowsById(table, rows);
+    return rows.length;
+  }
+
+  /**
+   * ICD 诊断字典专用 upsert：按 name 去重，只写入 name 字段。
+   * - 先在内存中按 name 去重（同批内）
+   * - 再查库过滤已存在的 name
+   * - 批量插入新记录
+   */
+  private async upsertDiagnoses(rows: Record<string, unknown>[]): Promise<number> {
+    const uniqueNames = new Set<string>();
+    for (const row of rows) {
+      const name = row.name;
+      if (typeof name === 'string' && name.trim().length > 0) {
+        uniqueNames.add(name.trim());
+      }
+    }
+    const names = Array.from(uniqueNames);
+    if (names.length === 0) return 0;
+
+    const nameElements = names.map((n: string) => sql`${n}`);
+    const nameArraySql = sql`ARRAY[${sql.join(nameElements, sql`, `)}]::text[]`;
+
+    const existingResult = await this.db.execute(
+      sql`SELECT name FROM custom_diagnoses WHERE name = ANY(${nameArraySql})`,
+    );
+    const existingRows = this.extractRows(existingResult) as Array<{ name: string }>;
+    const existingNames = new Set(existingRows.map((r: { name: string }) => r.name));
+
+    const newNames = names.filter((n: string) => !existingNames.has(n));
+    if (newNames.length === 0) return 0;
+
+    const valueSqls = newNames.map((n: string) => sql`(${sql`${n}`})`);
+    await this.db.execute(sql`
+      INSERT INTO custom_diagnoses (name)
+      VALUES ${sql.join(valueSqls, sql`, `)}
+    `);
+
+    return newNames.length;
+  }
+
+  /**
+   * 按 id 主键批量 upsert（通用逻辑）。动态取第一行的 keys 作为列名，使用 ON CONFLICT (id) DO UPDATE。
    * 所有值通过参数化传入。
    */
-  private async upsertRows(table: WhitelistedTable, rows: Record<string, unknown>[]): Promise<void> {
-    if (rows.length === 0) return;
-
+  private async upsertRowsById(table: WhitelistedTable, rows: Record<string, unknown>[]): Promise<void> {
     const columns = Object.keys(rows[0]);
     if (columns.length === 0) return;
 
