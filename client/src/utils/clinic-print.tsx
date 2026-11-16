@@ -306,13 +306,15 @@ export function buildPrintHtml(
       })
       .join('')
     : '';
-  const preliminaryDiagnosesHtml = `
+  const preliminaryDiagnosesHtml = normalizedPrelim.length > 0
+    ? `
     <div class="section">
       <div class="section-label">初步印象：</div>
       <div class="section-body number-list">
         ${prelimListHtml}
       </div>
-    </div>`;
+    </div>`
+    : '';
 
   // 诊断列表 HTML
   const normalizedDiagnoses = normalizeDiagnosisList(record.diagnoses || [], { customNameLookup });
@@ -323,13 +325,15 @@ export function buildPrintHtml(
       })
       .join('')
     : '';
-  const diagnosesHtml = `
+  const diagnosesHtml = normalizedDiagnoses.length > 0
+    ? `
     <div class="section">
       <div class="section-label">诊  断：</div>
       <div class="section-body number-list">
         ${diagnosisList}
       </div>
-    </div>`;
+    </div>`
+    : '';
 
   // 诊疗意见 HTML：按治疗计划分类展示
   const treatmentItems: string[] = [];
@@ -818,10 +822,14 @@ export function buildPrintHtml(
               <span class="sig-label" style="flex-shrink:0;font-size:10.5pt;color:#000;text-align:right;height:42px;line-height:42px;white-space:nowrap;overflow:visible;">医师签名：</span>
               <span class="sig-name" style="flex-shrink:0;font-size:10.5pt;color:#000;font-weight:600;text-align:left;height:42px;line-height:42px;position:relative;z-index:1;">${name}</span>
               ${showSig
-                ? `<span class="sig-image-box" style="flex-shrink:0;display:inline-flex;align-items:center;justify-content:flex-start;width:auto;height:42px;overflow:visible;">
+                ? `<span class="sig-image-box" style="flex-shrink:0;display:inline-flex;align-items:center;justify-content:flex-start;width:auto;height:42px;overflow:visible;position:relative;">
                      <img src="${sigAbsUrl}" class="signature-img" style="height:36px;width:auto;display:block;object-fit:contain;vertical-align:middle;background:transparent;filter:contrast(1.15) brightness(0.95);" alt="${name} 签名" onerror="this.style.display='none';"/>
+                     ${stamped ? `<img src="${stampAbsUrl}" class="per-sig-stamp" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:227px;height:227px;z-index:5;opacity:0.85;pointer-events:none;object-fit:contain;" alt="医院业务专用章"/>` : ''}
                    </span>`
-                : `<span class="signature-blank" style="display:inline-block;width:124px;height:42px;border-bottom:1px solid #2d3748;position:relative;z-index:1;"></span>`
+                : `<span class="sig-image-box" style="flex-shrink:0;display:inline-flex;align-items:center;justify-content:flex-start;width:124px;height:42px;overflow:visible;position:relative;">
+                     <span class="signature-blank" style="display:inline-block;width:124px;height:42px;border-bottom:1px solid #2d3748;position:relative;z-index:1;"></span>
+                     ${stamped ? `<img src="${stampAbsUrl}" class="per-sig-stamp" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:227px;height:227px;z-index:5;opacity:0.85;pointer-events:none;object-fit:contain;" alt="医院业务专用章"/>` : ''}
+                   </span>`
               }
             </div>`;
           })
@@ -833,10 +841,7 @@ export function buildPrintHtml(
           </div>`
       }
     </div>
-    ${stamped && displayDoctors.length > 0
-      ? `<img src="${stampAbsUrl}" class="record-stamp" alt="医院业务专用章"/>`
-      : ''
-    }
+
   </div>`;
 
    // 科室显示

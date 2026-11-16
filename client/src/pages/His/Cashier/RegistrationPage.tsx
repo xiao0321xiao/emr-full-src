@@ -56,6 +56,11 @@ interface RegistrationRecord {
   fee: number;
   status: RegStatus;
   regTime: string;
+  outpatientNo?: string;
+  inpatientNo?: string;
+  ward?: string;
+  bedNo?: string;
+  admissionDate?: string;
 }
 
 const REG_TYPE_FEES: Record<RegType, number> = {
@@ -97,6 +102,11 @@ export default function RegistrationPage() {
   const [formDept, setFormDept] = useState('');
   const [formDoctor, setFormDoctor] = useState('');
   const [formRegType, setFormRegType] = useState<RegType>('普通号');
+  const [formOutpatientNo, setFormOutpatientNo] = useState('');
+  const [formInpatientNo, setFormInpatientNo] = useState('');
+  const [formWard, setFormWard] = useState('');
+  const [formBedNo, setFormBedNo] = useState('');
+  const [formAdmissionDate, setFormAdmissionDate] = useState('');
 
   const filtered = useMemo(() => {
     return records.filter((r) => {
@@ -118,6 +128,11 @@ export default function RegistrationPage() {
     setFormDept('');
     setFormDoctor('');
     setFormRegType('普通号');
+    setFormOutpatientNo('');
+    setFormInpatientNo('');
+    setFormWard('');
+    setFormBedNo('');
+    setFormAdmissionDate('');
   };
 
   const handleSubmit = () => {
@@ -148,6 +163,11 @@ export default function RegistrationPage() {
       fee,
       status: '已挂号',
       regTime: now.toISOString().slice(0, 16).replace('T', ' '),
+      outpatientNo: formOutpatientNo || undefined,
+      inpatientNo: formInpatientNo || undefined,
+      ward: formWard || undefined,
+      bedNo: formBedNo || undefined,
+      admissionDate: formAdmissionDate || undefined,
     };
     setRecords((prev) => [newRecord, ...prev]);
     toast.success(`挂号成功！${formName} - ${formRegType}，挂号费 ¥${fee}`);
@@ -364,8 +384,21 @@ export default function RegistrationPage() {
                   if (p.age) {
                     setFormAge(String(p.age));
                   }
+                  const isInpatient = p.patientType === '住院' || p.patientType === 'inpatient';
+                  if (isInpatient) {
+                    // 住院患者：填入病区、床号、科别、住院号、入院日期（只填空缺字段）
+                    if (p.ward && !formWard.trim()) setFormWard(p.ward);
+                    if (p.bedNo && !formBedNo.trim()) setFormBedNo(p.bedNo);
+                    if (p.department && !formDept) setFormDept(p.department);
+                    if (p.inpatientNo && !formInpatientNo.trim()) setFormInpatientNo(p.inpatientNo);
+                    if (p.admissionDate && !formAdmissionDate.trim()) setFormAdmissionDate(p.admissionDate);
+                  } else {
+                    // 门诊患者：填入门诊号、科别（科别为空时不填；只填空缺字段）
+                    if (p.outpatientNo && !formOutpatientNo.trim()) setFormOutpatientNo(p.outpatientNo);
+                    if (p.department && !formDept) setFormDept(p.department);
+                  }
                 }}
-                patientType="outpatient"
+                patientType="all"
                 allowCreate
                 onCreate={(name: string) => {
                   setFormPatientId('');
@@ -395,6 +428,51 @@ export default function RegistrationPage() {
                 value={formAge}
                 onChange={(e) => setFormAge(e.target.value)}
                 placeholder="请输入年龄"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="reg-outpatient-no">门诊号</Label>
+              <Input
+                id="reg-outpatient-no"
+                value={formOutpatientNo}
+                onChange={(e) => setFormOutpatientNo(e.target.value)}
+                placeholder="请输入门诊号"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="reg-inpatient-no">住院号</Label>
+              <Input
+                id="reg-inpatient-no"
+                value={formInpatientNo}
+                onChange={(e) => setFormInpatientNo(e.target.value)}
+                placeholder="请输入住院号"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="reg-ward">病区</Label>
+              <Input
+                id="reg-ward"
+                value={formWard}
+                onChange={(e) => setFormWard(e.target.value)}
+                placeholder="请输入病区"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="reg-bed-no">床号</Label>
+              <Input
+                id="reg-bed-no"
+                value={formBedNo}
+                onChange={(e) => setFormBedNo(e.target.value)}
+                placeholder="请输入床号"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="reg-admission-date">入院日期</Label>
+              <Input
+                id="reg-admission-date"
+                value={formAdmissionDate}
+                onChange={(e) => setFormAdmissionDate(e.target.value)}
+                placeholder="YYYY-MM-DD"
               />
             </div>
             <div className="space-y-2">
