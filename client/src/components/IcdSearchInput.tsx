@@ -367,6 +367,7 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
           onFocus={() => setFocused(true)}
           placeholder={placeholder}
           className="w-full border border-slate-300 rounded-md pl-7 pr-9 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+          style={{ paddingLeft: '30px', paddingRight: '32px' }}
         />
         {query && (
           <button
