@@ -27,6 +27,7 @@ import type {
   ClinicAssessmentResult,
   SearchAssessmentsResponse,
   AssessmentRecord,
+  GetAssessmentBatchResponse,
 } from '@shared/api.interface';
 
 @Injectable()
@@ -206,6 +207,51 @@ export class AssessmentService {
       // assessment_codes 没有 clinic_record_id 字段，不从这里返回
       expiresAt: row.expiresAt ? row.expiresAt.toISOString() : undefined,
       usedAt: row.usedAt ? row.usedAt.toISOString() : undefined,
+    };
+  }
+
+  /**
+   * 按 batchId 获取该批次下所有测评码及状态
+   */
+  async getAssessmentBatch(batchId: string): Promise<GetAssessmentBatchResponse> {
+    const rows = await this.db
+      .select()
+      .from(assessmentCodes)
+      .where(eq(assessmentCodes.batchId, batchId))
+      .orderBy(assessmentCodes.scaleKey);
+
+    if (rows.length === 0) {
+      throw new NotFoundException('测评码批次不存在');
+    }
+
+    const now = Date.now();
+    const items = rows.map((row) => {
+      const isExpired = row.expiresAt && row.expiresAt.getTime() < now;
+      const isCompleted = row.status === 'completed' || row.status === 'used';
+      let status: 'active' | 'completed' | 'expired';
+      if (isCompleted) {
+        status = 'completed';
+      } else if (isExpired) {
+        status = 'expired';
+      } else {
+        status = 'active';
+      }
+      return {
+        code: row.code,
+        scaleKey: row.scaleKey,
+        scaleName: row.scaleName,
+        status,
+      };
+    });
+
+    const allCompleted = items.every((it) => it.status === 'completed');
+    const patientName = rows[0].patientName ?? undefined;
+
+    return {
+      batchId,
+      patientName,
+      items,
+      allCompleted,
     };
   }
 

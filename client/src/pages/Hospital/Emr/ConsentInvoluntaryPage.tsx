@@ -500,7 +500,7 @@ export default function ConsentInvoluntaryPage() {
         }
       >
         <div className="w-full" data-print-content>
-        <div className="print-header hidden flex-col items-center mb-4 pb-3 border-b-2 border-slate-700">
+        <div className="print-header hidden flex-col items-center mb-3">
           <div className="flex items-center gap-3">
             <Image
               src={nailongEmblem}
@@ -517,11 +517,12 @@ export default function ConsentInvoluntaryPage() {
                </div>
              </div>
            </div>
-           <div className="text-right text-xs text-slate-600 mt-2 w-full">
+            <div className="text-right text-xs text-slate-600 mt-2 w-full">
             <div>姓名：{patientName} &nbsp; 性别：{patientGender} &nbsp; 年龄：{formatAge(patientAge)}</div>
             <div>{formatPatientLine({ department, bedNo, patientNo })}</div>
           </div>
         </div>
+        <div className="hidden print:block h-[2px] w-full bg-[#1f2937] mb-4" style={{ printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }} />
 
         <Card>
           <CardContent className="p-8">

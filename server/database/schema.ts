@@ -117,6 +117,26 @@ export const fileAttachmentArray = customType<{
   },
 });
 
+export const sharedApiTokens = pgTable("shared_api_tokens", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  token: varchar("token", { length: 255 }).notNull().unique(),
+  name: varchar("name", { length: 100 }).notNull(),
+  isActive: boolean("is_active").notNull().default(true),
+  lastUsedAt: customTimestamptz("last_used_at", { precision: 6 }),
+  // System field: Creation time (auto-filled, do not modify)
+  createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Creator (auto-filled, do not modify)
+  createdBy: userProfile("_created_by").default(sql`CASE
+    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
+  // System field: Update time (auto-filled, do not modify)
+  updatedAt: customTimestamptz("_updated_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Updater (auto-filled, do not modify)
+  updatedBy: userProfile("_updated_by").default(sql`CASE
+    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
+}, (table) => [
+  uniqueIndex("shared_api_tokens_token_key").on(table.token),
+]);
+
 export const customDiagnoses = pgTable("custom_diagnoses", {
   id: uuid("id").primaryKey().defaultRandom(),
   name: text("name").notNull(),
@@ -152,6 +172,7 @@ export const assessmentCodes = pgTable("assessment_codes", {
   assessmentId: uuid("assessment_id"),
   createdByName: varchar("created_by_name", { length: 100 }),
   remark: text("remark"),
+  deletedAt: customTimestamptz("deleted_at", { precision: 6 }),
   // System field: Creation time (auto-filled, do not modify)
   createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
   // System field: Creator (auto-filled, do not modify)
@@ -253,6 +274,7 @@ export const patientMaster = pgTable("patient_master", {
   outpatientNos: text("outpatient_nos").array().notNull().default([]),
   inpatientNos: text("inpatient_nos").array().notNull().default([]),
   extra: jsonb("extra"),
+  deletedAt: customTimestamptz("deleted_at", { precision: 6 }),
   // System field: Creation time (auto-filled, do not modify)
   createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
   // System field: Creator (auto-filled, do not modify)
@@ -290,6 +312,7 @@ export const emailSendLogs = pgTable("email_send_logs", {
   ruleId: uuid("rule_id"),
   templateId: uuid("template_id"),
   attachments: jsonb("attachments"),
+  deletedAt: customTimestamptz("deleted_at", { precision: 6 }),
   // System field: Creation time (auto-filled, do not modify)
   createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
   // System field: Creator (auto-filled, do not modify)
@@ -631,6 +654,7 @@ export const hospitalCertificates = pgTable("hospital_certificates", {
   doctorSignature: varchar("doctor_signature", { length: 500 }),
   registrationNo: varchar("registration_no", { length: 30 }).notNull().unique(),
   appointmentBed: varchar("appointment_bed", { length: 50 }),
+  deletedAt: customTimestamptz("deleted_at", { precision: 6 }),
   // System field: Creation time (auto-filled, do not modify)
   createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
   // System field: Creator (auto-filled, do not modify)
@@ -766,6 +790,7 @@ export const hisAdmissionRequests = pgTable("his_admission_requests", {
   status: varchar("status", { length: 20 }).default('pending'),
   clinicRecordId: varchar("clinic_record_id", { length: 50 }),
   priority: varchar("priority", { length: 20 }).default('normal'),
+  deletedAt: customTimestamptz("deleted_at", { precision: 6 }),
   // System field: Creation time (auto-filled, do not modify)
   createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
   // System field: Creator (auto-filled, do not modify)
@@ -804,6 +829,7 @@ export const hisPatients = pgTable("his_patients", {
   diagnosis: text("diagnosis"),
   birthDate: date("birth_date"),
   email: varchar("email", { length: 100 }),
+  deletedAt: customTimestamptz("deleted_at", { precision: 6 }),
   // System field: Creation time (auto-filled, do not modify)
   createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
   // System field: Creator (auto-filled, do not modify)
@@ -1668,6 +1694,7 @@ export const assessments = pgTable("assessments", {
   education: varchar("education", { length: 20 }).notNull(),
   maritalStatus: varchar("marital_status", { length: 20 }).notNull(),
   clinicRecordId: uuid("clinic_record_id"),
+  deletedAt: customTimestamptz("deleted_at", { precision: 6 }),
   // System field: Creation time (auto-filled, do not modify)
   createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
   // System field: Creator (auto-filled, do not modify)
@@ -1739,4 +1766,5 @@ export const hospitalCertificatesTable = hospitalCertificates;
 export const passwordResetCodesTable = passwordResetCodes;
 export const patientMasterTable = patientMaster;
 export const patientReassignLogsTable = patientReassignLogs;
+export const sharedApiTokensTable = sharedApiTokens;
 export const userSessionsTable = userSessions;

@@ -248,7 +248,7 @@ export default function EmrDeathDiscussionPage() {
 <style>
 @page { size: A4 portrait; margin: 15mm; }
 body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; margin: 0; padding: 0; }
-.print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; margin-bottom: 20px; border-bottom: 2px solid #334155; }
+.print-header { display: flex; align-items: center; justify-content: space-between; }
 .print-emblem-col { display: flex; align-items: center; gap: 12px; }
 .print-emblem { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; }
 .print-hospital-name { font-size: 26px; font-weight: bold; color: #1a365d; line-height: 1.2; }
@@ -279,6 +279,7 @@ img { max-width: 100%; }
       <div>共 ${records.length} 条死亡讨论记录</div>
     </div>
   </div>
+  <div style="width:100%;height:2px;background:#1f2937;margin:12px 0 20px;display:block;-webkit-print-color-adjust:exact;print-color-adjust:exact;"></div>
   <h1 class="print-title">死亡病例讨论记录</h1>
   <div class="print-body">
     ${recordsHtml}
@@ -583,6 +584,7 @@ img { max-width: 100%; }
               <div>共 {records.length} 条死亡讨论记录</div>
             </div>
           </div>
+          <div className="hidden print:block h-[2px] w-full bg-[#1f2937] mb-5" style={{ printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }} />
           <h1 className="print-title">死亡病例讨论记录</h1>
           <div className="print-body">
             {records.length === 0 ? (
@@ -657,8 +659,7 @@ img { max-width: 100%; }
           }
           .print-header {
             display: flex !important; align-items: center !important; justify-content: space-between !important;
-            padding-bottom: 12px !important; margin-bottom: 20px !important;
-            border-bottom: 2px solid #334155 !important;
+            margin-bottom: 12px !important;
           }
           .print-logo { width: 48px !important; height: 48px !important; border-radius: 50% !important; object-fit: cover !important; }
            .print-hospital-name { font-size: 26px !important; font-weight: bold !important; color: #1a365d !important; line-height: 1.2 !important; }

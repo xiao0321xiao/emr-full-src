@@ -343,8 +343,11 @@ img { max-width: 100%; }
   line-height: 1.3;
 }
 .print-header-divider {
-  border-bottom: 2px solid #000;
+  height: 2px;
+  background: #1f2937;
   margin-bottom: 12px;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
 }
 .print-body { font-size: 14px; line-height: 1.8; color: #000; }
 .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; margin: 0; }
@@ -810,8 +813,12 @@ img { max-width: 100%; }
             font-family: "SimHei", "微软雅黑", "黑体", sans-serif !important;
           }
           .print-header-divider {
-            border-bottom: 2px solid #000 !important;
+            height: 2px !important;
+            background: #1f2937 !important;
+            border-bottom: none !important;
             margin-bottom: 12px !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
           }
           .print-body {
             font-size: 14px !important;

@@ -290,7 +290,7 @@ export default function EmrPrescriptionPage() {
 <style>
   @page { size: A4 portrait; margin: 15mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
-  .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 10px; margin-bottom: 16px; border-bottom: 2px solid #334155; }
+  .print-header { display: flex; align-items: center; justify-content: space-between; }
   .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
   .print-logo { width: 67px; height: 67px; border-radius: 50%; object-fit: cover; }
   .print-hospital-name { font-size: 26px; font-weight: bold; color: #1a365d; line-height: 1.2; letter-spacing: 1px; }
@@ -324,6 +324,7 @@ export default function EmrPrescriptionPage() {
       <div>处方类型：${patient?.patientType || '门诊'}处方</div>
     </div>
   </div>
+  <div style="width:100%;height:2px;background:#1f2937;margin:10px 0 16px;display:block;-webkit-print-color-adjust:exact;print-color-adjust:exact;"></div>
   <h1 class="print-title">处方笺</h1>
   <div class="print-patient-bar">
     <span>姓名：${patient?.name || '-'}　性别：${patient?.gender || '-'}　年龄：${formatAge(patient?.age)}　科别：${patient?.department || '-'}${patient?.patientType === '住院' || (patient?.patientNo || '').startsWith('ZY') ? `　病区：${deriveWardFromDept(patient?.department || '') || '-'}` : ''}　${patientNoLabel}：${patient?.patientNo || '-'}　诊断：${patient?.diagnosis || '-'}　开具日期：${printDate}</span>

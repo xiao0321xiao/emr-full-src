@@ -368,7 +368,7 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
   const [symbolOpen, setSymbolOpen] = useState(false);
 
   const [marginOpen, setMarginOpen] = useState(false);
-  const [pageMargin, setPageMargin] = useState('20mm');
+  const [pageMargin, setPageMargin] = useState('0');
 
   const [showMarks, setShowMarks] = useState(false);
   const [isEditable, setIsEditable] = useState(editable);

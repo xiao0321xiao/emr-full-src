@@ -403,10 +403,10 @@ export default function ConsentCriticalPage() {
         }
       >
         <div data-print-content className="w-full">
-         <div className="print-header hidden flex-col items-center mb-4 pb-3 border-b-2 border-slate-700">
+         <div className="print-header hidden flex-col items-center mb-3">
            <div className="flex items-center gap-3">
              <Image
-               src={nailongEmblem}
+                src={nailongEmblem}
                alt="医院院徽"
                className="print-header-logo rounded-full object-cover"
                style={{ height: '52px', width: '52px' }}
@@ -417,13 +417,14 @@ export default function ConsentCriticalPage() {
                 </div>
                 <div className="text-slate-500" style={{ fontSize: '11px', letterSpacing: '2px', marginTop: '5px', textAlign: 'center', fontFamily: 'Georgia, "Times New Roman", serif' }}>
                   {hospitalEnName}
-                </div>
+                 </div>
               </div>
             </div>
             <div className="text-right text-xs text-slate-500 mt-2 w-full">
              <div>病案号：{form.patientNo}</div>
            </div>
          </div>
+         <div className="hidden print:block h-[2px] w-full bg-[#1f2937] mb-4" style={{ printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }} />
 
             <div className="text-center mb-6">
               <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-red-100 text-red-700 mb-3">

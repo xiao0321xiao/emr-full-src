@@ -11,6 +11,7 @@ import type {
   AdminCreateAssessmentCodeRequest,
   AdminCreateAssessmentCodeResponse,
   AdminListAssessmentCodesResponse,
+  GetPatientAssessedScalesResponse,
 } from '@shared/api.interface';
 
 function getAdminHeaders(): Record<string, string> | undefined {
@@ -213,6 +214,22 @@ export async function deleteAssessmentCode(id: string): Promise<void> {
     });
   } catch (error) {
     logger.error('删除测评码失败', error);
+    throw error;
+  }
+}
+
+export async function getPatientAssessedScales(
+  patientKey: string
+): Promise<GetPatientAssessedScalesResponse> {
+  try {
+    const response = await axiosForBackend({
+      url: `/api/admin/patient-assessed-scales?patientKey=${encodeURIComponent(patientKey)}`,
+      method: 'GET',
+      headers: getAdminHeaders(),
+    });
+    return response.data;
+  } catch (error) {
+    logger.error('获取患者已测量表列表失败', error);
     throw error;
   }
 }

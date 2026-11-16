@@ -4313,7 +4313,7 @@ export default function ClinicWorkstationPage() {
 
            <div id="print-content" className="space-y-3 print:space-y-1.5 py-2 print:text-[11px] leading-relaxed">
              {/* ===== 打印抬头：医院logo + 名称 + 门诊病历标题 ===== */}
-             <div className="print-header flex items-center justify-between pb-3 border-b-2 border-slate-700 mb-1">
+             <div className="print-header flex items-center justify-between pb-3 mb-1">
                 <div className="flex items-center gap-3">
                   <Image
                     src={nailongEmblem}
@@ -4337,8 +4337,9 @@ export default function ClinicWorkstationPage() {
                   <div className="text-xs text-slate-500 mt-1">
                     OUTPATIENT MEDICAL RECORD
                   </div>
-                </div>
-              </div>
+               </div>
+             </div>
+             <div className="print:h-[2px] h-[2px] w-full bg-[#1f2937] mb-1 print:mb-1" style={{ printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }} />
 
              {/* ===== 患者信息栏 ===== */}
              {editingPatientInfo ? (

@@ -790,7 +790,7 @@ const ClinicConsultPage = () => {
 <style>
   @page { size: A4 portrait; margin: 15mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
-  .print-header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; margin-bottom: 20px; border-bottom: 2px solid #334155; }
+  .print-header { display: flex; align-items: center; justify-content: space-between; }
   .print-logo-wrap { display: flex; align-items: center; justify-content: center; width: 80%; margin: 0 auto; gap: 10px; flex-shrink: 0; }
   .print-logo { width: 64px; height: 64px; flex: 0 0 auto; border-radius: 50%; object-fit: cover; }
   .print-hospital-text { flex: 0 0 auto; width: calc(100% - 74px); display: flex; flex-direction: column; justify-content: center; }
@@ -841,6 +841,7 @@ const ClinicConsultPage = () => {
       <div>就诊日期：${escapeHtml(visitDateStr)}</div>
     </div>
   </div>
+  <div style="width:100%;height:2px;background:#1f2937;margin:12px 0 20px;display:block;print-color-adjust:exact;-webkit-print-color-adjust:exact;"></div>
   <h1 class="print-title">${docTitle}</h1>
 
   <div class="print-section">

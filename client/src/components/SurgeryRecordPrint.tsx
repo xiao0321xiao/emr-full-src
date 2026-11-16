@@ -1,5 +1,5 @@
 import { getSignatureByName, hasRealSignature } from '@client/src/utils/signature-utils';
-import { DocumentPrintHeader, HEADER_WIDTH_PX } from '@client/src/components/print/DocumentPrintHeader';
+import { DocumentPrintHeader } from '@client/src/components/print/DocumentPrintHeader';
 import { formatCnDateTime } from '@client/src/utils/format-cn-datetime';
 import { Image } from '@client/src/components/ui/image';
 
@@ -44,7 +44,7 @@ export const SurgeryRecordPrint: React.FC<SurgeryRecordPrintProps> = ({
   const FONT = '"SimSun", "宋体", serif';
 
   const pageStyle: React.CSSProperties = {
-    width: `${HEADER_WIDTH_PX}px`,
+    width: '100%',
     margin: '0 auto',
     boxSizing: 'border-box',
     color: '#000',

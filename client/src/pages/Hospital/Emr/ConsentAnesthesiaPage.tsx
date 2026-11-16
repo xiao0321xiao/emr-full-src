@@ -491,7 +491,7 @@ export default function ConsentAnesthesiaPage() {
       >
         <div className="w-full" data-print-content>
          {/* 打印抬头 */}
-         <div className="print-header hidden flex-col items-center mb-4 pb-3 border-b-2 border-slate-700">
+         <div className="print-header hidden flex-col items-center mb-3">
            <div className="flex items-center gap-3">
              <Image
                src={nailongEmblem}
@@ -513,6 +513,7 @@ export default function ConsentAnesthesiaPage() {
               <div>{formatPatientLine({ department: form.department, bedNo: form.bedNo, patientNo: form.patientNo })}</div>
            </div>
          </div>
+         <div className="hidden print:block h-[2px] w-full bg-[#1f2937] mb-4" style={{ printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }} />
         <Card>
           <CardContent className="p-8">
             <h1 className="text-2xl font-bold text-center text-slate-800 mb-6">麻醉知情同意书</h1>

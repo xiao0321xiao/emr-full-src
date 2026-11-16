@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { getSignatureByName, hasRealSignature } from '@client/src/utils/signature-utils';
 import { formatSurgeriesList } from '@client/src/utils/surgery-code';
 import { formatAge } from '@shared/utils/age';
-import { DocumentPrintHeader, HEADER_WIDTH_PX } from '@client/src/components/print/DocumentPrintHeader';
+import { DocumentPrintHeader } from '@client/src/components/print/DocumentPrintHeader';
 import { lookupIcd11ByName, formatDiagnosisDualCode } from '@client/src/data/icd-search';
 
 
@@ -129,7 +129,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
   };
 
   const outerStyle: React.CSSProperties = {
-    width: `${HEADER_WIDTH_PX}px`,
+    width: '100%',
     margin: '0 auto',
     boxSizing: 'border-box',
     color: '#000',
@@ -321,7 +321,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
         </div>
 
         {/* 信息表格 */}
-        <table className="print-table" style={{ width: '100%', maxWidth: `${HEADER_WIDTH_PX}px`, tableLayout: 'auto', borderCollapse: 'collapse' }}>
+        <table className="print-table" style={{ width: '100%', tableLayout: 'auto', borderCollapse: 'collapse' }}>
           <tbody>
             {/* 第1行：姓名 / 性别 / 年龄 / 出生日期 / 科室 / 联系电话 */}
             <tr className="no-break-inside">

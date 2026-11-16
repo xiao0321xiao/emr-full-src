@@ -1,22 +1,32 @@
-import {
-  Document,
-  Packer,
-  Paragraph,
-  TextRun,
-  AlignmentType,
-  BorderStyle,
-  ImageRun,
-  convertInchesToTwip,
-  Table,
-  TableRow,
-  TableCell,
-  WidthType,
-  VerticalAlign,
-  TableLayoutType,
-} from 'docx';
 import type { HospitalCertificate } from '@shared/api.interface';
 import { stripIcdCodeFromText } from '@client/src/utils/icd-diagnosis-map';
 import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
+
+// docx 库按需加载（首次导出住院证 Word 时才引入，约 300KB+）
+interface DocxModule {
+  Document: new (options: unknown) => unknown;
+  Packer: { toBlob: (doc: unknown) => Promise<Blob> };
+  Paragraph: new (options: unknown) => unknown;
+  TextRun: new (options: unknown) => unknown;
+  AlignmentType: { CENTER: string; RIGHT: string; LEFT: string; JUSTIFIED: string };
+  BorderStyle: { SINGLE: string; NIL: string; NONE: string };
+  ImageRun: new (options: unknown) => unknown;
+  convertInchesToTwip: (inches: number) => number;
+  Table: new (options: unknown) => unknown;
+  TableRow: new (options: unknown) => unknown;
+  TableCell: new (options: unknown) => unknown;
+  WidthType: { PERCENTAGE: string; DXA: string; AUTO: string };
+  VerticalAlign: { CENTER: string; BOTTOM: string; TOP: string };
+  TableLayoutType: { FIXED: string; AUTO: string };
+}
+
+let docxModule: DocxModule | null = null;
+async function getDocx(): Promise<DocxModule> {
+  if (docxModule) return docxModule;
+  const mod = await import('docx');
+  docxModule = mod as unknown as DocxModule;
+  return docxModule;
+}
 
 const FONT_SONG = 'SimSun';
 const BODY_SIZE = 24; // 12pt ≈ 16px visual
@@ -82,16 +92,34 @@ async function loadImageBase64(url: string): Promise<{ data: string; width: numb
   });
 }
 
-const nilBorder = {
-  top: { style: BorderStyle.NIL, size: 0, color: 'FFFFFF' },
-  bottom: { style: BorderStyle.NIL, size: 0, color: 'FFFFFF' },
-  left: { style: BorderStyle.NIL, size: 0, color: 'FFFFFF' },
-  right: { style: BorderStyle.NIL, size: 0, color: 'FFFFFF' },
-};
-
 export async function exportHospitalCertificateToDocx(data: HospitalCertificate): Promise<void> {
+  const docx = await getDocx();
+  const {
+    Document,
+    Packer,
+    Paragraph,
+    TextRun,
+    AlignmentType,
+    BorderStyle,
+    ImageRun,
+    convertInchesToTwip,
+    Table,
+    TableRow,
+    TableCell,
+    WidthType,
+    VerticalAlign,
+    TableLayoutType,
+  } = docx;
+
+  const nilBorder = {
+    top: { style: BorderStyle.NIL, size: 0, color: 'FFFFFF' },
+    bottom: { style: BorderStyle.NIL, size: 0, color: 'FFFFFF' },
+    left: { style: BorderStyle.NIL, size: 0, color: 'FFFFFF' },
+    right: { style: BorderStyle.NIL, size: 0, color: 'FFFFFF' },
+  };
+
   // children can be Paragraph or Table
-  const children: (Paragraph | Table)[] = [];
+  const children: unknown[] = [];
 
   // ========== 医院名 ==========
   children.push(
@@ -338,7 +366,7 @@ export async function exportHospitalCertificateToDocx(data: HospitalCertificate)
   );
 
   // ========== 医生签字区（表格实现：一条横线 + 签名在横线上方） ==========
-  let signatureContent: Paragraph;
+  let signatureContent: unknown;
   if (data.doctorSignature) {
     try {
       const sig = await loadImageBase64(data.doctorSignature);

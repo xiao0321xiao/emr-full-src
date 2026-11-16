@@ -740,7 +740,8 @@ export default function ConsultationPage() {
   .print-emblem { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; }
   .hospital-name { font-size: 22px; font-weight: bold; letter-spacing: 3px; text-align: justify; text-align-last: justify; line-height: 1.2; width: 280px; }
   .hospital-en { font-size: 10.5px; letter-spacing: 0.5px; color: #000; margin-top: 2px; text-align: justify; text-align-last: justify; text-justify: inter-word; font-family: Georgia, 'Times New Roman', serif; width: 280px; height: 14px; line-height: 14px; }
-  .header-right { font-size: 12px; color: #333; display: flex; flex-direction: row; justify-content: center; align-items: center; gap: 16px; white-space: nowrap; margin-top: 6px; line-height: 1.6; width: 100%; border-bottom: 2px solid #000; padding-bottom: 10px; }
+  .header-right { font-size: 12px; color: #333; display: flex; flex-direction: row; justify-content: center; align-items: center; gap: 16px; white-space: nowrap; margin-top: 6px; line-height: 1.6; width: 100%; padding-bottom: 10px; }
+  .header-divider { height: 2px; background: #1f2937; width: 100%; margin-bottom: 4px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .header-right .header-right-item { white-space: nowrap; }
   .print-title { font-size: 24px; font-weight: bold; text-align: center; letter-spacing: 0.15em; margin: 4px 0 2px; }
   .print-subtitle { text-align: center; font-size: 11px; color: #555; letter-spacing: 3px; margin-bottom: 12px; font-family: Georgia, serif; }
@@ -775,6 +776,7 @@ export default function ConsultationPage() {
         <span class="header-right-item">类型：${typeText}</span>
       </div>
     </div>
+    <div class="header-divider"></div>
     <div class="print-title">会 诊 单</div>
     <div class="print-subtitle">CONSULTATION FORM</div>
 
