@@ -26,6 +26,7 @@ export interface OverlayImage {
   width: number;
   height: number;
   pageIndex?: number;
+  circular?: boolean;
 }
 
 const SEGMENT_HEIGHT_PX = 8000;
@@ -687,7 +688,41 @@ const composeA4Pages = async (
         if (ov.pageIndex !== undefined && ov.pageIndex !== i) return;
         const img = overlayImgElements[idx];
         if (img && img.naturalWidth > 0) {
-          outCtx.drawImage(img, ov.x, ov.y, ov.width, ov.height);
+          if (ov.circular) {
+            outCtx.save();
+            outCtx.beginPath();
+            outCtx.arc(
+              ov.x + ov.width / 2,
+              ov.y + ov.height / 2,
+              Math.min(ov.width, ov.height) / 2,
+              0,
+              Math.PI * 2,
+            );
+            outCtx.closePath();
+            outCtx.clip();
+            // object-fit: contain 模式：等比缩放居中绘制
+            const imgRatio = img.naturalWidth / img.naturalHeight;
+            const targetRatio = ov.width / ov.height;
+            let drawW: number;
+            let drawH: number;
+            let drawX: number;
+            let drawY: number;
+            if (imgRatio > targetRatio) {
+              drawW = ov.width;
+              drawH = ov.width / imgRatio;
+              drawX = ov.x;
+              drawY = ov.y + (ov.height - drawH) / 2;
+            } else {
+              drawH = ov.height;
+              drawW = ov.height * imgRatio;
+              drawX = ov.x + (ov.width - drawW) / 2;
+              drawY = ov.y;
+            }
+            outCtx.drawImage(img, drawX, drawY, drawW, drawH);
+            outCtx.restore();
+          } else {
+            outCtx.drawImage(img, ov.x, ov.y, ov.width, ov.height);
+          }
         }
       });
     }
@@ -759,7 +794,7 @@ const hidePrintOnlyElements = (node: HTMLElement): {
   });
 
   const exportHideFooterEls: HTMLElement[] = [];
-  node.querySelectorAll<HTMLElement>('.export-hide-footer').forEach((el) => {
+  node.querySelectorAll<HTMLElement>('.export-hide-footer, .report-footer-static').forEach((el) => {
     exportHideFooterEls.push(el);
     (el as HTMLElement & { _origDisplay?: string })._origDisplay = el.style.display;
     el.style.display = 'none';
