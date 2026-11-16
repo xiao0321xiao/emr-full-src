@@ -1,7 +1,7 @@
 export interface DocField {
   key: string;
   label: string;
-  type: 'text' | 'textarea' | 'date' | 'select' | 'radio' | 'number' | 'surgery' | 'exam' | 'drug' | 'doctor' | 'department' | 'assessor';
+  type: 'text' | 'textarea' | 'date' | 'select' | 'radio' | 'number' | 'surgery' | 'exam' | 'drug' | 'doctor' | 'department' | 'assessor' | 'checkbox' | 'signature' | 'diagnosis';
   placeholder?: string;
   options?: string[];
   span?: 1 | 2;

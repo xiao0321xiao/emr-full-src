@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import { Copy, ExternalLink, X, FileType } from 'lucide-react';
+import { X } from 'lucide-react';
 import { formatAge } from '@shared/utils/age';
 import PageLoader from '@client/src/components/PageLoader';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
@@ -88,8 +88,6 @@ import { getDoctorSignature, hasDoctorSignature } from '@client/src/utils/doctor
 import { NAILONG_EMBLEM_DATA_URL } from '@client/src/utils/emblem-data-url';
 import {
   formDataToHtml,
-  getRichEditMode,
-  setRichEditMode,
   extractLabelsFromHtml,
 } from '@client/src/utils/rich-doc-utils';
 import {
@@ -545,24 +543,22 @@ function HospitalHeader({
               color: '#000',
               width: '100%',
               lineHeight: '1.8',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '2px',
+              display: 'grid',
+              gridTemplateColumns: 'repeat(5, 1fr)',
+              gap: '0 8px',
+              rowGap: '2px',
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
-              <PatientInfoItem label="姓名" value={patientInfo.patientName} flex={1} />
-              <PatientInfoItem label="性别" value={patientInfo.gender} flex={1} />
-              <PatientInfoItem label="年龄" value={formatAge(patientInfo.age)} flex={1} />
-              <PatientInfoItem label="科别" value={patientInfo.department} flex={1.5} />
-              <PatientInfoItem label="病区" value={patientInfo.ward} flex={1.5} />
-              <PatientInfoItem label="床号" value={patientInfo.bedNo} flex={1} />
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
-              <PatientInfoItem label="住院号" value={patientInfo.inpatientNo} flex={2} />
-              <PatientInfoItem label="入院日期" value={patientInfo.admissionDate} flex={3} />
-              <PatientInfoItem label="出院日期" value={patientInfo.dischargeDate} flex={3} />
-            </div>
+            <PatientInfoItem label="姓名" value={patientInfo.patientName} />
+            <PatientInfoItem label="性别" value={patientInfo.gender} />
+            <PatientInfoItem label="年龄" value={formatAge(patientInfo.age)} />
+            <PatientInfoItem label="科别" value={patientInfo.department} />
+            <div />
+            <PatientInfoItem label="入院日期" value={patientInfo.admissionDate} />
+            <PatientInfoItem label="出院日期" value={patientInfo.dischargeDate} />
+            <PatientInfoItem label="病区" value={patientInfo.ward} />
+            <PatientInfoItem label="床号" value={patientInfo.bedNo} bedWidth />
+            <PatientInfoItem label="住院号" value={patientInfo.inpatientNo} />
           </div>
         </div>
       )}
@@ -570,22 +566,23 @@ function HospitalHeader({
   );
 }
 
-function PatientInfoItem({ label, value, flex = 1 }: { label: string; value?: string; flex?: number | string }) {
+function PatientInfoItem({ label, value, bedWidth = false }: { label: string; value?: string; bedWidth?: boolean }) {
   return (
     <div
       style={{
         display: 'flex',
         alignItems: 'center',
         whiteSpace: 'nowrap',
-        flex,
         minWidth: 0,
+        width: '100%',
       }}
     >
-      <span style={{ whiteSpace: 'nowrap', flexShrink: 0, fontSize: '11px' }}>{label}：</span>
+      <span style={{ whiteSpace: 'nowrap', flexShrink: 0, fontSize: '11px', minWidth: '56px', textAlign: 'justify', textAlignLast: 'justify' }}>{label}：</span>
       <span
         style={{
           flex: 1,
           minWidth: 0,
+          maxWidth: bedWidth ? '120px' : undefined,
           padding: '0 2px',
           lineHeight: '1.4',
           textAlign: 'left',
@@ -593,6 +590,7 @@ function PatientInfoItem({ label, value, flex = 1 }: { label: string; value?: st
           overflow: 'hidden',
           textOverflow: 'ellipsis',
           fontSize: '11px',
+          borderBottom: '1px solid #333',
         }}
       >
         {value || ''}
@@ -880,9 +878,7 @@ export default function DocFormPage() {
 
   const [record, setRecord] = useState<DocRecord | null>(null);
   const [recordLoading, setRecordLoading] = useState<boolean>(true);
-  const [editMode, setEditMode] = useState<'form' | 'official'>('form');
   const richHtmlRef = useRef<string>('');
-  const [showOfficialEditor, setShowOfficialEditor] = useState<boolean>(false);
 
   const { data: customDiags = [] } = useCustomDiagnoses();
   const diagnosisOptions: DiagnosisOption[] = useMemo(() => {
@@ -908,11 +904,7 @@ export default function DocFormPage() {
 
   useEffect(() => {
     if (recordLoading || !template || !record) return;
-    const saved = getRichEditMode(String(template.id));
-    if (saved === 'rich' || saved === 'official' || record.richHtml) {
-      setEditMode('official');
-      richHtmlRef.current = record.richHtml || formDataToHtml(template, record.formData);
-    }
+    richHtmlRef.current = record.richHtml || formDataToHtml(template, record.formData);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recordLoading]);
   const [showHistory, setShowHistory] = useState(false);
@@ -1110,10 +1102,6 @@ export default function DocFormPage() {
     const targetLevel = STATUS_LEVELS[status];
     const finalStatus = targetLevel > currentLevel ? status : record.status;
     const toSave = { ...record, status: finalStatus };
-    if (editMode === 'official') {
-      const html = richHtmlRef.current || formDataToHtml(template, record.formData);
-      toSave.richHtml = html;
-    }
     try {
       const saved = await saveDocRecord(toSave);
       if (!isMountedRef.current) return;
@@ -1138,40 +1126,6 @@ export default function DocFormPage() {
     };
     toast.success(msgMap[finalStatus] || '已保存');
   };
-
-  const handleModeSwitch = (mode: 'form' | 'official') => {
-    if (mode === editMode) return;
-    if (mode === 'official') {
-      richHtmlRef.current = record.richHtml || formDataToHtml(template, record.formData);
-      setShowOfficialEditor(true);
-    }
-    setEditMode(mode);
-    if (template) setRichEditMode(String(template.id), mode);
-  };
-
-  const handleCopyToClipboard = useCallback(async () => {
-    if (!template || !record) return;
-    const html = record.richHtml || formDataToHtml(template, record.formData);
-    const tmp = document.createElement('div');
-    tmp.innerHTML = html;
-    const text = tmp.innerText || tmp.textContent || '';
-    try {
-      await navigator.clipboard.writeText(text);
-      toast.success('文书内容已复制到剪贴板，可粘贴到官方编辑器中');
-    } catch {
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand('copy');
-      document.body.removeChild(ta);
-      toast.success('文书内容已复制到剪贴板，可粘贴到官方编辑器中');
-    }
-  }, [template, record]);
-
-  const handleOpenOfficialNewWindow = useCallback(() => {
-    window.open('https://editor.huimei.com/#/demo', '_blank', 'noopener,noreferrer');
-  }, []);
 
   const handleRevokeSubmit = async () => {
     if (!record) return;
@@ -1302,7 +1256,7 @@ export default function DocFormPage() {
         __html: buildRichViewHtml(
           record.richHtml,
           template.name,
-          template.desc,
+          '',
           record.doctorName || '',
           record.doctorSigned || false,
           hospitalName,
@@ -1333,11 +1287,11 @@ export default function DocFormPage() {
     }
     if (!record) return;
 
-    if (editMode === 'official' || record.richHtml) {
+    if (record.richHtml) {
       const html = buildRichViewHtml(
-        record.richHtml || richHtmlRef.current || formDataToHtml(template, record.formData),
+        record.richHtml,
         template.name,
-        template.desc,
+        '',
         record.doctorName || '',
         record.doctorSigned || false,
         hospitalName,
@@ -1489,11 +1443,11 @@ export default function DocFormPage() {
     const stampUrl = isStampEnabled && stamped
       ? new URL(hospitalStampImg, window.location.href).href
       : '';
-    const html = (editMode === 'official' || record.richHtml) && (record.richHtml || richHtmlRef.current)
+    const html = record.richHtml
       ? buildRichViewHtml(
-          record.richHtml || richHtmlRef.current,
+          record.richHtml,
           template.name,
-          template.desc,
+          '',
           record.doctorName || '',
           record.doctorSigned || false,
           hospitalName,
@@ -1806,30 +1760,7 @@ export default function DocFormPage() {
             <h1 className="text-lg font-semibold text-slate-800">{template.name}</h1>
             <p className="text-xs text-slate-500">{template.cat} · #{template.id}</p>
           </div>
-          <div className="flex items-center rounded-md border border-slate-200 overflow-hidden ml-2">
-            <button
-              type="button"
-              onClick={() => handleModeSwitch('form')}
-              className={`px-3 py-1 text-xs transition-colors ${
-                editMode === 'form'
-                  ? 'bg-blue-600 text-white'
-                  : 'bg-white text-slate-600 hover:bg-slate-50'
-              }`}
-            >
-              表单模式
-            </button>
-            <button
-              type="button"
-              onClick={() => handleModeSwitch('official')}
-              className={`px-3 py-1 text-xs transition-colors ${
-                editMode === 'official'
-                  ? 'bg-blue-600 text-white'
-                  : 'bg-white text-slate-600 hover:bg-slate-50'
-              }`}
-            >
-              富文本模式（官网编辑器）
-            </button>
-          </div>
+
         </div>
         <div className="flex items-center gap-2">
           <Button
@@ -2039,7 +1970,7 @@ export default function DocFormPage() {
                   flex={1}
                 />
               </div>
-              {/* 第二行：床号/住院号 */}
+              {/* 第二行：床号/住院号/测评日期 */}
               <div style={{ display: 'flex', width: '100%', gap: '1em' }}>
                 <EditablePatientField
                   label="床　　号"
@@ -2056,6 +1987,14 @@ export default function DocFormPage() {
                   }}
                   flex={2}
                 />
+                {record.formData.assessmentDate !== undefined && (
+                  <EditablePatientField
+                    label="测评日期"
+                    value={String(record.formData.assessmentDate || '')}
+                    onChange={(v) => updateField('assessmentDate', v)}
+                    flex={1.5}
+                  />
+                )}
               </div>
             </div>
           )}
@@ -2069,34 +2008,7 @@ export default function DocFormPage() {
                   {record.formData.psychotropicCategory || '精神药品'}专用处方 处方编号：{record.formData.prescriptionNo || '____________'}
                 </div>
               )}
-              {template.id !== 54 && template.id !== 55 && !isConsentTemplate(template) && (
-                <div style={{ fontSize: '12px', marginTop: '4px', position: 'relative' }}>
-                  <div className="text-slate-500 text-center" style={{ lineHeight: '1.5' }}>
-                    {template.desc}
-                  </div>
-                  {record.formData.assessmentDate !== undefined && (
-                    <div
-                      style={{
-                        position: 'absolute',
-                        right: 0,
-                        top: 0,
-                        fontSize: '12px',
-                        color: '#475569',
-                        fontFamily: '"SimSun", "宋体", serif',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '2px',
-                      }}
-                    >
-                      <span style={{ whiteSpace: 'nowrap' }}>测评日期：</span>
-                      <EditableDateInline
-                        value={String(record.formData.assessmentDate || '')}
-                        onChange={(v) => updateField('assessmentDate', v)}
-                      />
-                    </div>
-                  )}
-                </div>
-              )}
+
 
               {scaleFillCount > 0 && (
                 <div
@@ -2110,74 +2022,7 @@ export default function DocFormPage() {
 
 
 
-            {editMode === 'official' ? (
-              <div className="rich-doc-edit-container" style={{ display: 'flex', flexDirection: 'column', minHeight: 'calc(100vh - 200px)', width: '100%' }}>
-                <div style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                  padding: '6px 12px',
-                  background: '#f1f5f9',
-                  borderBottom: '1px solid #e2e8f0',
-                  fontSize: '12px',
-                }}>
-                  <FileType size={14} className="text-slate-500" />
-                  <span className="text-slate-600">官方编辑器（惠每开源 hm-editor）</span>
-                  <div style={{ flex: 1 }} />
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={handleCopyToClipboard}
-                    className="gap-1 h-7 text-xs"
-                  >
-                    <Copy size={12} />
-                    把当前文书内容复制到剪贴板
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={handleOpenOfficialNewWindow}
-                    className="gap-1 h-7 text-xs"
-                  >
-                    <ExternalLink size={12} />
-                    新窗口打开
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => handleModeSwitch('form')}
-                    className="gap-1 h-7 text-xs"
-                  >
-                    <X size={12} />
-                    返回表单模式
-                  </Button>
-                </div>
-                <div style={{ flex: 1, width: '100%', minHeight: 0, background: '#e5e7eb' }}>
-                  <iframe
-                    src="https://editor.huimei.com/#/demo"
-                    title="hm-editor 官方编辑器"
-                    allow="clipboard-read; clipboard-write"
-                    referrerPolicy="no-referrer"
-                    style={{
-                      width: '100%',
-                      height: 'calc(100vh - 260px)',
-                      border: 'none',
-                      display: 'block',
-                    }}
-                  />
-                </div>
-                <div style={{
-                  padding: '6px 12px',
-                  background: '#fffbeb',
-                  borderTop: '1px solid #fde68a',
-                  fontSize: '11px',
-                  color: '#92400e',
-                }}>
-                  提示：官方编辑器为跨域 iframe，无法自动写入或读取内容。请使用"复制到剪贴板"按钮将当前文书内容带入，编辑后手动复制回表单模式保存。
-                </div>
-              </div>
-            ) : (
-              <div style={{ fontSize: '14px', lineHeight: '1.8' }}>
+            <div style={{ fontSize: '14px', lineHeight: '1.8' }}>
               {template.id === 79
                 ? renderSurgerySafetyForm(template.fields, record.formData, updateField)
                 : renderFormSections(template.fields, record.formData, updateField, updateFieldArray, template.id, template.name,
@@ -2223,7 +2068,6 @@ export default function DocFormPage() {
                     ) : undefined
                   )}
             </div>
-            )}
 
             <div
               className="mt-8 pt-4 border-t border-slate-200 flex items-center justify-between print:hidden"
@@ -3775,6 +3619,7 @@ interface PatientInfoRowOptions {
   patientInpatientNo: string;
   patientAdmissionDate: string;
   patientDischargeDate: string;
+  assessmentDate?: string;
 }
 
 function buildPatientInfoRowHtml(opts: PatientInfoRowOptions): string {
@@ -3788,10 +3633,12 @@ function buildPatientInfoRowHtml(opts: PatientInfoRowOptions): string {
     patientInpatientNo,
     patientAdmissionDate,
     patientDischargeDate,
+    assessmentDate = '',
   } = opts;
   const dash = '';
   const admissionDisplay = patientAdmissionDate ? formatChineseDateTime(patientAdmissionDate) : dash;
   const dischargeDisplay = patientDischargeDate ? formatChineseDateTime(patientDischargeDate) : dash;
+  const assessmentDisplay = assessmentDate ? formatChineseDateTime(assessmentDate) : dash;
   const item = (label: string, value: string, flexRatio: number): string =>
     `<div style="display:flex;align-items:center;white-space:nowrap;min-width:0;flex:${flexRatio};">${label}：<span style="flex:1;min-width:0;padding:0 2px;line-height:1.4;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${value || dash}</span></div>`;
   return `
@@ -3806,6 +3653,7 @@ function buildPatientInfoRowHtml(opts: PatientInfoRowOptions): string {
       </div>
       <div style="display:flex;align-items:center;justify-content:space-between;width:100%;">
         ${item('住院号', patientInpatientNo, 2)}
+        ${assessmentDate ? item('测评日期', assessmentDisplay, 2.5) : ''}
         ${item('入院日期', admissionDisplay, 3)}
         ${item('出院日期', dischargeDisplay, 3)}
       </div>
@@ -3836,7 +3684,6 @@ function buildRichViewHtml(
     <div style="width:100%;box-sizing:border-box;font-family:'SimSun','宋体',serif;font-size:14px;line-height:1.8;color:#000;">
       ${headerHtml}
       <h1 style="text-align:center;font-size:20px;font-weight:bold;margin:16px 0 8px;font-family:'SimHei','黑体',sans-serif;">${title}</h1>
-      <div style="text-align:center;color:#666;font-size:12px;margin-bottom:16px;">${subtitle || ''}</div>
       <div class="rich-doc-body" style="word-break:break-word;">
         ${richHtml}
       </div>
@@ -3869,7 +3716,7 @@ function buildViewDocumentHtml(
     ? `<div style="text-align:center;color:#dc2626;font-size:13px;font-weight:bold;margin-top:4px;">麻醉药品专用处方 处方编号：${formData.prescriptionNo || '____________'}</div>`
     : isPsychotropic
     ? `<div style="text-align:center;color:#db2777;font-size:13px;font-weight:bold;margin-top:4px;">${formData.psychotropicCategory || '精神药品'}专用处方 处方编号：${formData.prescriptionNo || '____________'}</div>`
-    : `<div style="text-align:center;color:#666;font-size:12px;margin-bottom:12px;">${template.desc}</div>`;
+    : '';
 
   const cornerBadge = isNarcotic
     ? '<div style="position:absolute;top:20px;right:20px;width:48px;height:48px;border:3px solid #dc2626;color:#dc2626;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:bold;font-family:SimSun,serif;">麻</div>'
@@ -3899,6 +3746,7 @@ function buildViewDocumentHtml(
   const patientInpatientNo = String(formData.inpatientNo || formData.patientNo || '');
   const patientAdmissionDate = String(formData.admissionDate || '');
   const patientDischargeDate = String(formData.dischargeDate || '');
+  const patientAssessmentDate = String(formData.assessmentDate || '');
   const hasPatientInfo = !!(patientName || patientWard || patientInpatientNo);
   const patientRowHtml = hasPatientInfo
     ? buildPatientInfoRowHtml({
@@ -3911,6 +3759,7 @@ function buildViewDocumentHtml(
         patientInpatientNo,
         patientAdmissionDate,
         patientDischargeDate,
+        assessmentDate: patientAssessmentDate,
       })
     : '';
   const sections = buildPrintSections(template, formData, patientRowHtml);

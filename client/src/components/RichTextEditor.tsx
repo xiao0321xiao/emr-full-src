@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo, useRef, useCallback } from 'react';
 import { useEditor, EditorContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Underline from '@tiptap/extension-underline';
@@ -12,6 +12,50 @@ import TableRow from '@tiptap/extension-table-row';
 import TableCell from '@tiptap/extension-table-cell';
 import TableHeader from '@tiptap/extension-table-header';
 import Placeholder from '@tiptap/extension-placeholder';
+import Subscript from '@tiptap/extension-subscript';
+import Superscript from '@tiptap/extension-superscript';
+import {
+  Bold,
+  Italic,
+  Underline as UnderlineIcon,
+  Strikethrough,
+  Superscript as SupIcon,
+  Subscript as SubIcon,
+  AlignLeft,
+  AlignCenter,
+  AlignRight,
+  AlignJustify,
+  IndentIncrease,
+  IndentDecrease,
+  ListOrdered,
+  List,
+  Table as TableIcon,
+  Image as ImageIcon,
+  Stethoscope,
+  Signature,
+  Award,
+  Undo2,
+  Redo2,
+  Search,
+  Pilcrow,
+  Type,
+  Palette,
+  Highlighter,
+  Eraser,
+  Omega,
+  Printer,
+  Settings,
+  Eye,
+  Edit3,
+  Layout,
+  Plus,
+  Minus,
+  Trash2,
+  Merge,
+  Split,
+  X,
+  ChevronDown,
+} from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -22,7 +66,6 @@ import {
 import { Input } from '@client/src/components/ui/input';
 import { Button } from '@client/src/components/ui/button';
 import { Checkbox } from '@client/src/components/ui/checkbox';
-import { Search } from 'lucide-react';
 
 export interface DiagnosisOption {
   id: string;
@@ -53,28 +96,211 @@ const FONT_FAMILIES = [
   { label: '微软雅黑', value: '"Microsoft YaHei", "PingFang SC", sans-serif' },
 ];
 
+const LINE_HEIGHTS = ['1.0', '1.2', '1.5', '1.8', '2.0', '2.5', '3.0'];
+
+const HEADING_STYLES = [
+  { label: '正文', value: 'paragraph' },
+  { label: '标题1', value: 'heading1' },
+  { label: '标题2', value: 'heading2' },
+  { label: '标题3', value: 'heading3' },
+  { label: '引用', value: 'blockquote' },
+];
+
+const SYMBOLS = [
+  'Ω', 'α', 'β', 'γ', 'δ', 'ε', 'θ', 'λ', 'μ', 'π',
+  'σ', 'τ', 'φ', 'ω', '±', '×', '÷', '≤', '≥', '≠',
+  '≈', '∞', '∠', '⊥', '∥', '△', '□', '○', '☆', '★',
+  '→', '←', '↑', '↓', '↔', '⇐', '⇒', '⇔', '①', '②',
+  '③', '④', '⑤', '⑥', '⑦', '⑧', '⑨', '⑩', '‰', '℃',
+  '℉', '㎡', '㎎', '㎏', '㎜', '㎝', '㎞', '㏄', 'μ', '§',
+  '¶', '№', '©', '®', '™', '✓', '✗', '✕', '※', '※',
+];
+
+/* ---------- Draggable Hook ---------- */
+
+interface DraggableState {
+  x: number;
+  y: number;
+  dragging: boolean;
+}
+
+function useDraggable(initialX = 0, initialY = 0) {
+  const [pos, setPos] = useState<DraggableState>({ x: initialX, y: initialY, dragging: false });
+  const startRef = useRef<{ startX: number; startY: number; origX: number; origY: number } | null>(null);
+
+  const onMouseDown = useCallback((e: React.MouseEvent) => {
+    startRef.current = {
+      startX: e.clientX,
+      startY: e.clientY,
+      origX: pos.x,
+      origY: pos.y,
+    };
+    setPos((p) => ({ ...p, dragging: true }));
+
+    const onMove = (ev: MouseEvent) => {
+      if (!startRef.current) return;
+      const dx = ev.clientX - startRef.current.startX;
+      const dy = ev.clientY - startRef.current.startY;
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const newX = Math.max(-Math.abs(startRef.current.origX + dx) + 100, Math.min(vw - 200, startRef.current.origX + dx));
+      const newY = Math.max(0, Math.min(vh - 80, startRef.current.origY + dy));
+      setPos({ x: newX, y: newY, dragging: true });
+    };
+
+    const onUp = () => {
+      setPos((p) => ({ ...p, dragging: false }));
+      startRef.current = null;
+      document.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mouseup', onUp);
+    };
+
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onUp);
+  }, [pos.x, pos.y]);
+
+  const reset = useCallback(() => {
+    setPos({ x: 0, y: 0, dragging: false });
+  }, []);
+
+  return { pos, onMouseDown, reset };
+}
+
+/* ---------- Toolbar Primitives ---------- */
+
 const ToolbarButton: React.FC<{
   active?: boolean;
   onClick: () => void;
   title: string;
   children: React.ReactNode;
-}> = ({ active, onClick, title, children }) => (
+  size?: 'sm' | 'md';
+}> = ({ active, onClick, title, children, size = 'md' }) => (
   <button
     type="button"
     title={title}
     onMouseDown={(e) => { e.preventDefault(); onClick(); }}
-    className={`px-2 py-1 text-sm rounded hover:bg-slate-100 border border-transparent ${
-      active ? 'bg-blue-50 text-blue-600 border-blue-200' : 'text-slate-700'
-    }`}
-    style={{ minWidth: '28px' }}
+    className={`rte-toolbar-btn ${
+      size === 'sm' ? 'rte-toolbar-btn-sm' : ''
+    } ${active ? 'rte-toolbar-btn-active' : ''}`}
   >
     {children}
   </button>
 );
 
 const ToolbarDivider: React.FC = () => (
-  <div className="w-px h-5 bg-slate-200 mx-1" />
+  <div className="rte-toolbar-divider" />
 );
+
+const ToolbarSelect: React.FC<{
+  value: string;
+  onChange: (val: string) => void;
+  options: { label: string; value: string }[];
+  title: string;
+  width?: string;
+}> = ({ value, onChange, options, title, width = '90px' }) => (
+  <select
+    className="rte-toolbar-select"
+    title={title}
+    style={{ width }}
+    onMouseDown={(e) => e.stopPropagation()}
+    value={value}
+    onChange={(e) => { e.preventDefault(); onChange(e.target.value); }}
+  >
+    {options.map((o) => (
+      <option key={o.value} value={o.value}>{o.label}</option>
+    ))}
+  </select>
+);
+
+const ToolbarColorPicker: React.FC<{
+  title: string;
+  defaultValue?: string;
+  onChange: (color: string) => void;
+  icon: React.ReactNode;
+}> = ({ title, defaultValue = '#000000', onChange, icon }) => {
+  const inputRef = useRef<HTMLInputElement>(null);
+  return (
+    <button
+      type="button"
+      title={title}
+      className="rte-toolbar-btn relative"
+      onMouseDown={(e) => { e.preventDefault(); inputRef.current?.click(); }}
+    >
+      {icon}
+      <input
+        ref={inputRef}
+        type="color"
+        className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
+        defaultValue={defaultValue}
+        onInput={(e) => {
+          onChange((e.target as HTMLInputElement).value);
+        }}
+      />
+    </button>
+  );
+};
+
+/* ---------- Draggable Modal ---------- */
+
+interface DraggableModalProps {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  children: React.ReactNode;
+  width?: number;
+  footer?: React.ReactNode;
+}
+
+const DraggableModal: React.FC<DraggableModalProps> = ({
+  open, onClose, title, children, width = 440, footer,
+}) => {
+  const { pos, onMouseDown, reset } = useDraggable(0, 0);
+
+  useEffect(() => {
+    if (open) reset();
+  }, [open, reset]);
+
+  if (!open) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/30 pt-20"
+         onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div
+        className="bg-white rounded-lg shadow-2xl flex flex-col overflow-hidden"
+        style={{
+          width,
+          transform: `translate(${pos.x}px, ${pos.y}px)`,
+          userSelect: pos.dragging ? 'none' : 'auto',
+        }}
+      >
+        <div
+          className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 cursor-move flex items-center justify-between"
+          onMouseDown={onMouseDown}
+        >
+          <span className="text-sm font-medium text-slate-700">{title}</span>
+          <button
+            type="button"
+            className="text-slate-400 hover:text-slate-600 p-0.5 rounded"
+            onClick={onClose}
+            aria-label="关闭"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+        <div className="p-4 overflow-auto" style={{ maxHeight: '60vh' }}>
+          {children}
+        </div>
+        {footer && (
+          <div className="px-4 py-3 border-t border-slate-200 bg-slate-50">
+            {footer}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+/* ---------- Main Component ---------- */
 
 const RichTextEditor: React.FC<RichTextEditorProps> = ({
   value,
@@ -116,6 +342,8 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
       Placeholder.configure({
         placeholder,
       }),
+      Subscript,
+      Superscript,
     ],
     content: value || '',
     editable,
@@ -124,9 +352,32 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
     },
   });
 
+  // Dialog states
   const [diagOpen, setDiagOpen] = useState(false);
   const [diagSearch, setDiagSearch] = useState('');
   const [diagSelected, setDiagSelected] = useState<Set<string>>(new Set());
+
+  const [findOpen, setFindOpen] = useState(false);
+  const [findQuery, setFindQuery] = useState('');
+  const [replaceQuery, setReplaceQuery] = useState('');
+
+  const [tableDialogOpen, setTableDialogOpen] = useState(false);
+  const [tableRows, setTableRows] = useState('3');
+  const [tableCols, setTableCols] = useState('3');
+
+  const [symbolOpen, setSymbolOpen] = useState(false);
+
+  const [marginOpen, setMarginOpen] = useState(false);
+  const [pageMargin, setPageMargin] = useState('20mm');
+
+  const [showMarks, setShowMarks] = useState(false);
+  const [isEditable, setIsEditable] = useState(editable);
+
+  // Heading / font / line-height current value states (display only)
+  const [currentHeading, setCurrentHeading] = useState('paragraph');
+  const [currentFont, setCurrentFont] = useState('');
+  const [currentFontSize, setCurrentFontSize] = useState('');
+  const [currentLineHeight, setCurrentLineHeight] = useState('1.8');
 
   useEffect(() => {
     if (!editor) return;
@@ -138,8 +389,40 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
   useEffect(() => {
     if (editor && editable !== editor.isEditable) {
       editor.setEditable(editable);
+      setIsEditable(editable);
     }
   }, [editable, editor]);
+
+  // Update toolbar state when selection changes
+  useEffect(() => {
+    if (!editor) return;
+    const updateState = () => {
+      if (editor.isActive('heading', { level: 1 })) setCurrentHeading('heading1');
+      else if (editor.isActive('heading', { level: 2 })) setCurrentHeading('heading2');
+      else if (editor.isActive('heading', { level: 3 })) setCurrentHeading('heading3');
+      else if (editor.isActive('blockquote')) setCurrentHeading('blockquote');
+      else setCurrentHeading('paragraph');
+
+      const attrs = editor.getAttributes('textStyle');
+      if (attrs.fontFamily) setCurrentFont(attrs.fontFamily);
+      if (attrs.fontSize) setCurrentFontSize(attrs.fontSize);
+      if (attrs.lineHeight) setCurrentLineHeight(attrs.lineHeight);
+    };
+    editor.on('selectionUpdate', updateState);
+    editor.on('transaction', updateState);
+    return () => {
+      editor.off('selectionUpdate', updateState);
+      editor.off('transaction', updateState);
+    };
+  }, [editor]);
+
+  // Page margin effect
+  useEffect(() => {
+    const prose = document.querySelector('.rich-editor-content .ProseMirror') as HTMLElement | null;
+    if (prose) {
+      prose.style.padding = pageMargin;
+    }
+  }, [pageMargin, editor]);
 
   const filteredDiagnoses = useMemo(() => {
     if (!diagSearch.trim()) return diagnosisOptions.slice(0, 100);
@@ -150,6 +433,8 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
   }, [diagSearch, diagnosisOptions]);
 
   if (!editor) return null;
+
+  /* ------ Handlers ------ */
 
   const insertImageBase64 = () => {
     const input = document.createElement('input');
@@ -168,22 +453,37 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
     input.click();
   };
 
-  const insertTable = () => {
-    const rowsStr = window.prompt('行数：', '3');
-    if (!rowsStr) return;
-    const colsStr = window.prompt('列数：', '3');
-    if (!colsStr) return;
-    const rows = Math.min(20, Math.max(1, parseInt(rowsStr, 10) || 3));
-    const cols = Math.min(10, Math.max(1, parseInt(colsStr, 10) || 3));
+  const handleInsertTable = () => {
+    const rows = Math.min(20, Math.max(1, parseInt(tableRows, 10) || 3));
+    const cols = Math.min(10, Math.max(1, parseInt(tableCols, 10) || 3));
     editor.chain().focus().insertTable({ rows, cols, withHeaderRow: true }).run();
+    setTableDialogOpen(false);
   };
 
   const setFontSize = (size: string) => {
+    setCurrentFontSize(size);
     editor.chain().focus().setMark('textStyle', { fontSize: size }).run();
   };
 
   const setFontFamily = (family: string) => {
+    setCurrentFont(family);
     editor.chain().focus().setMark('textStyle', { fontFamily: family }).run();
+  };
+
+  const setLineHeight = (lh: string) => {
+    setCurrentLineHeight(lh);
+    editor.chain().focus().setMark('textStyle', { lineHeight: lh }).run();
+  };
+
+  const setHeading = (h: string) => {
+    setCurrentHeading(h);
+    const chain = editor.chain().focus();
+    if (h === 'paragraph') chain.setParagraph();
+    else if (h === 'heading1') chain.toggleHeading({ level: 1 });
+    else if (h === 'heading2') chain.toggleHeading({ level: 2 });
+    else if (h === 'heading3') chain.toggleHeading({ level: 3 });
+    else if (h === 'blockquote') chain.toggleBlockquote();
+    chain.run();
   };
 
   const handleInsertDiagnosis = () => {
@@ -216,216 +516,423 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
     setDiagSelected(next);
   };
 
+  const handleHighlight = (color: string) => {
+    editor.chain().focus().toggleHighlight({ color }).run();
+  };
+
+  const handleToggleEditable = () => {
+    const next = !isEditable;
+    setIsEditable(next);
+    editor.setEditable(next);
+  };
+
+  const handleFind = () => {
+    if (!findQuery) return;
+    // Use tiptap find via commands - simple scroll to first match
+    const found = (editor.chain().focus() as any).find(findQuery);
+    // find returns a chain, we just run it
+    try {
+      found.run();
+    } catch {
+      // find might not be available; fall back to text search
+      const text = editor.getText();
+      const idx = text.indexOf(findQuery);
+      if (idx >= 0) {
+        editor.commands.setTextSelection({ from: idx + 1, to: idx + 1 + findQuery.length });
+      }
+    }
+  };
+
+  const handleReplace = () => {
+    if (!findQuery) return;
+    // Simple replace: find first and replace
+    const { state } = editor;
+    const docText = state.doc.textBetween(0, state.doc.content.size);
+    const from = docText.indexOf(findQuery);
+    if (from >= 0) {
+      editor
+        .chain()
+        .focus()
+        .setTextSelection({ from: from + 1, to: from + 1 + findQuery.length })
+        .insertContent(replaceQuery)
+        .run();
+    }
+  };
+
+  const handleReplaceAll = () => {
+    if (!findQuery) return;
+    const { state } = editor;
+    const docText = state.doc.textBetween(0, state.doc.content.size);
+    if (docText.indexOf(findQuery) === -1) return;
+    // Do a loop of find + replace
+    let count = 0;
+    const maxIter = 1000;
+    const chain = editor.chain().focus();
+    let currentText = editor.getText();
+    while (currentText.includes(findQuery) && count < maxIter) {
+      const idx = currentText.indexOf(findQuery);
+      editor.commands.setTextSelection({ from: idx + 1, to: idx + 1 + findQuery.length });
+      editor.commands.insertContent(replaceQuery);
+      currentText = editor.getText();
+      count += 1;
+    }
+    void chain;
+  };
+
+  const insertSymbol = (sym: string) => {
+    editor.chain().focus().insertContent(sym).run();
+  };
+
+  const handlePrint = () => {
+    window.print();
+  };
+
+  const handleIndentIncrease = () => {
+    // Try list indent first; for paragraph, use textStyle margin-left
+    if (editor.isActive('listItem')) {
+      editor.chain().focus().sinkListItem('listItem').run();
+    } else {
+      // Use setMark with textStyle and paddingLeft as fallback
+      const attrs = editor.getAttributes('textStyle');
+      const currentIndent = attrs.marginLeft ? parseInt(attrs.marginLeft, 10) : 0;
+      const newIndent = Math.min(200, currentIndent + 28);
+      editor.chain().focus().setMark('textStyle', { marginLeft: `${newIndent}px` }).run();
+    }
+  };
+
+  const handleIndentDecrease = () => {
+    if (editor.isActive('listItem')) {
+      editor.chain().focus().liftListItem('listItem').run();
+    } else {
+      const attrs = editor.getAttributes('textStyle');
+      const currentIndent = attrs.marginLeft ? parseInt(attrs.marginLeft, 10) : 0;
+      const newIndent = Math.max(0, currentIndent - 28);
+      if (newIndent === 0) {
+        (editor.chain().focus() as any).removeMark('textStyle', 'marginLeft').run();
+      } else {
+        editor.chain().focus().setMark('textStyle', { marginLeft: `${newIndent}px` }).run();
+      }
+    }
+  };
+
+  /* ------ Render ------ */
+
   return (
-    <div className={`rich-editor-wrapper ${className}`}>
+    <div className={`rich-editor-wrapper rte-wrapper ${className}`}>
       {editable && (
-        <div className="rich-editor-toolbar" data-edit-only="true">
-          <ToolbarButton
-            title="撤销"
-            onClick={() => editor.chain().focus().undo().run()}
-          >
-            ↶
-          </ToolbarButton>
-          <ToolbarButton
-            title="重做"
-            onClick={() => editor.chain().focus().redo().run()}
-          >
-            ↷
-          </ToolbarButton>
-          <ToolbarDivider />
-          <select
-            className="text-sm px-1 py-1 border border-slate-200 rounded"
-            onMouseDown={(e) => e.stopPropagation()}
-            onChange={(e) => { e.preventDefault(); setFontSize(e.target.value); }}
-            defaultValue=""
-            title="字号"
-          >
-            <option value="" disabled>字号</option>
-            {FONT_SIZES.map((s) => (
-              <option key={s} value={s}>{s}</option>
-            ))}
-          </select>
-          <select
-            className="text-sm px-1 py-1 border border-slate-200 rounded"
-            onChange={(e) => { e.preventDefault(); setFontFamily(e.target.value); }}
-            defaultValue=""
-            title="字体"
-          >
-            <option value="" disabled>字体</option>
-            {FONT_FAMILIES.map((f) => (
-              <option key={f.value} value={f.value}>{f.label}</option>
-            ))}
-          </select>
-          <ToolbarDivider />
-          <ToolbarButton
-            active={editor.isActive('bold')}
-            title="加粗"
-            onClick={() => editor.chain().focus().toggleBold().run()}
-          >
-            <strong>B</strong>
-          </ToolbarButton>
-          <ToolbarButton
-            active={editor.isActive('italic')}
-            title="斜体"
-            onClick={() => editor.chain().focus().toggleItalic().run()}
-          >
-            <em>I</em>
-          </ToolbarButton>
-          <ToolbarButton
-            active={editor.isActive('underline')}
-            title="下划线"
-            onClick={() => editor.chain().focus().toggleUnderline().run()}
-          >
-            <u>U</u>
-          </ToolbarButton>
-          <ToolbarDivider />
-          <input
-            type="color"
-            title="文字颜色"
-            className="w-7 h-7 p-0 border border-slate-200 rounded cursor-pointer"
-            onInput={(e) => {
-              const color = (e.target as HTMLInputElement).value;
-              editor.chain().focus().setColor(color).run();
-            }}
-            defaultValue="#000000"
-          />
-          <ToolbarDivider />
-          <ToolbarButton
-            active={editor.isActive({ textAlign: 'left' })}
-            title="左对齐"
-            onClick={() => editor.chain().focus().setTextAlign('left').run()}
-          >
-            ⬅
-          </ToolbarButton>
-          <ToolbarButton
-            active={editor.isActive({ textAlign: 'center' })}
-            title="居中"
-            onClick={() => editor.chain().focus().setTextAlign('center').run()}
-          >
-            ⬌
-          </ToolbarButton>
-          <ToolbarButton
-            active={editor.isActive({ textAlign: 'right' })}
-            title="右对齐"
-            onClick={() => editor.chain().focus().setTextAlign('right').run()}
-          >
-            ➡
-          </ToolbarButton>
-          <ToolbarDivider />
-          <ToolbarButton
-            title="增加缩进"
-            onClick={() => editor.chain().focus().sinkListItem('listItem').run()}
-          >
-            ⇥
-          </ToolbarButton>
-          <ToolbarButton
-            title="减少缩进"
-            onClick={() => editor.chain().focus().liftListItem('listItem').run()}
-          >
-            ⇤
-          </ToolbarButton>
-          <ToolbarDivider />
-          <ToolbarButton
-            active={editor.isActive('orderedList')}
-            title="有序列表"
-            onClick={() => editor.chain().focus().toggleOrderedList().run()}
-          >
-            1.
-          </ToolbarButton>
-          <ToolbarButton
-            active={editor.isActive('bulletList')}
-            title="无序列表"
-            onClick={() => editor.chain().focus().toggleBulletList().run()}
-          >
-            •
-          </ToolbarButton>
-          <ToolbarDivider />
-          <ToolbarButton title="插入表格" onClick={insertTable}>
-            表格
-          </ToolbarButton>
-          {editor.isActive('table') && (
-            <>
-              <ToolbarButton
-                title="上方插入行"
-                onClick={() => editor.chain().focus().addRowBefore().run()}
-              >
-                行↑
-              </ToolbarButton>
-              <ToolbarButton
-                title="下方插入行"
-                onClick={() => editor.chain().focus().addRowAfter().run()}
-              >
-                行↓
-              </ToolbarButton>
-              <ToolbarButton
-                title="左侧插入列"
-                onClick={() => editor.chain().focus().addColumnBefore().run()}
-              >
-                列←
-              </ToolbarButton>
-              <ToolbarButton
-                title="右侧插入列"
-                onClick={() => editor.chain().focus().addColumnAfter().run()}
-              >
-                列→
-              </ToolbarButton>
-              <ToolbarButton
-                title="删除行"
-                onClick={() => editor.chain().focus().deleteRow().run()}
-              >
-                删行
-              </ToolbarButton>
-              <ToolbarButton
-                title="删除列"
-                onClick={() => editor.chain().focus().deleteColumn().run()}
-              >
-                删列
-              </ToolbarButton>
-            </>
-          )}
-          <ToolbarDivider />
-          <ToolbarButton title="插入图片" onClick={insertImageBase64}>
-            图片
-          </ToolbarButton>
-          <ToolbarDivider />
-          {diagnosisOptions.length > 0 && (
-            <>
-              <ToolbarButton title="插入诊断" onClick={() => setDiagOpen(true)}>
-                诊断
-              </ToolbarButton>
-            </>
-          )}
-          {signatureImage !== undefined && (
+        <div className="rte-toolbar-container" data-edit-only="true">
+          {/* Row 1 */}
+          <div className="rte-toolbar-row">
             <ToolbarButton
-              title={signatureImage ? '插入医师签名' : '该医师未上传签名'}
-              onClick={handleInsertSignature}
+              active={showMarks}
+              title="显示/隐藏编辑标记"
+              onClick={() => {
+                setShowMarks((s) => !s);
+                document.querySelector('.rte-wrapper')?.classList.toggle('rte-show-marks');
+              }}
             >
-              签名
+              <Pilcrow className="w-4 h-4" />
             </ToolbarButton>
-          )}
-          {emblemImage && (
-            <ToolbarButton title="插入院徽" onClick={handleInsertEmblem}>
-              院徽
+
+            <ToolbarSelect
+              value={currentHeading}
+              onChange={setHeading}
+              options={HEADING_STYLES}
+              title="样式"
+              width="80px"
+            />
+
+            <ToolbarSelect
+              value={currentFont || ''}
+              onChange={setFontFamily}
+              options={[
+                { label: '字体', value: '' },
+                ...FONT_FAMILIES.map((f) => ({ label: f.label, value: f.value })),
+              ]}
+              title="字体"
+              width="90px"
+            />
+
+            <ToolbarSelect
+              value={currentFontSize || ''}
+              onChange={setFontSize}
+              options={[
+                { label: '字号', value: '' },
+                ...FONT_SIZES.map((s) => ({ label: s, value: s })),
+              ]}
+              title="字号"
+              width="72px"
+            />
+
+            <ToolbarDivider />
+
+            <ToolbarButton
+              active={editor.isActive('bold')}
+              title="加粗"
+              onClick={() => editor.chain().focus().toggleBold().run()}
+            >
+              <Bold className="w-4 h-4" />
             </ToolbarButton>
-          )}
-          <ToolbarDivider />
-          <ToolbarButton
-            title="清除格式"
-            onClick={() => editor.chain().focus().clearNodes().unsetAllMarks().run()}
-          >
-            清除
-          </ToolbarButton>
+            <ToolbarButton
+              active={editor.isActive('italic')}
+              title="斜体"
+              onClick={() => editor.chain().focus().toggleItalic().run()}
+            >
+              <Italic className="w-4 h-4" />
+            </ToolbarButton>
+            <ToolbarButton
+              active={editor.isActive('underline')}
+              title="下划线"
+              onClick={() => editor.chain().focus().toggleUnderline().run()}
+            >
+              <UnderlineIcon className="w-4 h-4" />
+            </ToolbarButton>
+            <ToolbarButton
+              active={editor.isActive('strike')}
+              title="删除线"
+              onClick={() => editor.chain().focus().toggleStrike().run()}
+            >
+              <Strikethrough className="w-4 h-4" />
+            </ToolbarButton>
+
+            <ToolbarButton
+              active={editor.isActive('superscript')}
+              title="上标"
+              onClick={() => editor.chain().focus().toggleSuperscript().run()}
+            >
+              <SupIcon className="w-4 h-4" />
+            </ToolbarButton>
+            <ToolbarButton
+              active={editor.isActive('subscript')}
+              title="下标"
+              onClick={() => editor.chain().focus().toggleSubscript().run()}
+            >
+              <SubIcon className="w-4 h-4" />
+            </ToolbarButton>
+
+            <ToolbarDivider />
+
+            <ToolbarColorPicker
+              title="文字颜色"
+              defaultValue="#000000"
+              onChange={(c) => editor.chain().focus().setColor(c).run()}
+              icon={<Type className="w-4 h-4" />}
+            />
+            <ToolbarColorPicker
+              title="背景色"
+              defaultValue="#fef08a"
+              onChange={handleHighlight}
+              icon={<Highlighter className="w-4 h-4" />}
+            />
+
+            <ToolbarButton
+              title="清除格式"
+              onClick={() => editor.chain().focus().clearNodes().unsetAllMarks().run()}
+            >
+              <Eraser className="w-4 h-4" />
+            </ToolbarButton>
+
+            <ToolbarButton
+              title="查找替换"
+              onClick={() => setFindOpen(true)}
+            >
+              <Search className="w-4 h-4" />
+            </ToolbarButton>
+          </div>
+
+          {/* Row 2 */}
+          <div className="rte-toolbar-row rte-toolbar-row-2">
+            <ToolbarButton
+              active={editor.isActive({ textAlign: 'left' })}
+              title="左对齐"
+              onClick={() => editor.chain().focus().setTextAlign('left').run()}
+            >
+              <AlignLeft className="w-4 h-4" />
+            </ToolbarButton>
+            <ToolbarButton
+              active={editor.isActive({ textAlign: 'center' })}
+              title="居中"
+              onClick={() => editor.chain().focus().setTextAlign('center').run()}
+            >
+              <AlignCenter className="w-4 h-4" />
+            </ToolbarButton>
+            <ToolbarButton
+              active={editor.isActive({ textAlign: 'right' })}
+              title="右对齐"
+              onClick={() => editor.chain().focus().setTextAlign('right').run()}
+            >
+              <AlignRight className="w-4 h-4" />
+            </ToolbarButton>
+            <ToolbarButton
+              active={editor.isActive({ textAlign: 'justify' })}
+              title="两端对齐"
+              onClick={() => editor.chain().focus().setTextAlign('justify').run()}
+            >
+              <AlignJustify className="w-4 h-4" />
+            </ToolbarButton>
+
+            <ToolbarButton
+              title="减少缩进"
+              onClick={handleIndentDecrease}
+            >
+              <IndentDecrease className="w-4 h-4" />
+            </ToolbarButton>
+            <ToolbarButton
+              title="增加缩进"
+              onClick={handleIndentIncrease}
+            >
+              <IndentIncrease className="w-4 h-4" />
+            </ToolbarButton>
+
+            <ToolbarSelect
+              value={currentLineHeight || '1.8'}
+              onChange={setLineHeight}
+              options={LINE_HEIGHTS.map((l) => ({ label: l, value: l }))}
+              title="行距"
+              width="64px"
+            />
+
+            <ToolbarDivider />
+
+            <ToolbarButton
+              active={editor.isActive('orderedList')}
+              title="有序列表"
+              onClick={() => editor.chain().focus().toggleOrderedList().run()}
+            >
+              <ListOrdered className="w-4 h-4" />
+            </ToolbarButton>
+            <ToolbarButton
+              active={editor.isActive('bulletList')}
+              title="无序列表"
+              onClick={() => editor.chain().focus().toggleBulletList().run()}
+            >
+              <List className="w-4 h-4" />
+            </ToolbarButton>
+
+            <ToolbarButton title="插入表格" onClick={() => setTableDialogOpen(true)}>
+              <TableIcon className="w-4 h-4" />
+            </ToolbarButton>
+            {editor.isActive('table') && (
+              <div className="flex items-center gap-0.5 ml-0.5">
+                <ToolbarButton size="sm" title="上方插入行" onClick={() => editor.chain().focus().addRowBefore().run()}>
+                  <Plus className="w-3 h-3" />↑
+                </ToolbarButton>
+                <ToolbarButton size="sm" title="下方插入行" onClick={() => editor.chain().focus().addRowAfter().run()}>
+                  <Plus className="w-3 h-3" />↓
+                </ToolbarButton>
+                <ToolbarButton size="sm" title="左侧插入列" onClick={() => editor.chain().focus().addColumnBefore().run()}>
+                  ←<Plus className="w-3 h-3" />
+                </ToolbarButton>
+                <ToolbarButton size="sm" title="右侧插入列" onClick={() => editor.chain().focus().addColumnAfter().run()}>
+                  <Plus className="w-3 h-3" />→
+                </ToolbarButton>
+                <ToolbarButton size="sm" title="删除行" onClick={() => editor.chain().focus().deleteRow().run()}>
+                  <Trash2 className="w-3 h-3" />行
+                </ToolbarButton>
+                <ToolbarButton size="sm" title="删除列" onClick={() => editor.chain().focus().deleteColumn().run()}>
+                  <Trash2 className="w-3 h-3" />列
+                </ToolbarButton>
+                <ToolbarButton size="sm" title="合并单元格" onClick={() => {
+                  try { editor.chain().focus().mergeCells().run(); } catch { /* noop */ }
+                }}>
+                  <Merge className="w-3 h-3" />
+                </ToolbarButton>
+                <ToolbarButton size="sm" title="拆分单元格" onClick={() => {
+                  try { editor.chain().focus().splitCell().run(); } catch { /* noop */ }
+                }}>
+                  <Split className="w-3 h-3" />
+                </ToolbarButton>
+              </div>
+            )}
+
+            <ToolbarButton title="插入符号" onClick={() => setSymbolOpen(true)}>
+              <Omega className="w-4 h-4" />
+            </ToolbarButton>
+
+            <ToolbarDivider />
+
+            <ToolbarButton title="插入图片" onClick={insertImageBase64}>
+              <ImageIcon className="w-4 h-4" />
+            </ToolbarButton>
+            {diagnosisOptions.length > 0 && (
+              <ToolbarButton title="插入诊断" onClick={() => setDiagOpen(true)}>
+                <Stethoscope className="w-4 h-4" />
+              </ToolbarButton>
+            )}
+            {signatureImage !== undefined && (
+              <ToolbarButton
+                title={signatureImage ? '插入医师签名' : '该医师未上传签名'}
+                onClick={handleInsertSignature}
+              >
+                <Signature className="w-4 h-4" />
+              </ToolbarButton>
+            )}
+            {emblemImage && (
+              <ToolbarButton title="插入院徽" onClick={handleInsertEmblem}>
+                <Award className="w-4 h-4" />
+              </ToolbarButton>
+            )}
+
+            <ToolbarDivider />
+
+            <ToolbarButton
+              title="撤销"
+              onClick={() => editor.chain().focus().undo().run()}
+            >
+              <Undo2 className="w-4 h-4" />
+            </ToolbarButton>
+            <ToolbarButton
+              title="重做"
+              onClick={() => editor.chain().focus().redo().run()}
+            >
+              <Redo2 className="w-4 h-4" />
+            </ToolbarButton>
+
+            <ToolbarDivider />
+
+            <ToolbarButton
+              active={isEditable}
+              title={isEditable ? '编辑态（点击切换只读）' : '只读态（点击切换编辑）'}
+              onClick={handleToggleEditable}
+            >
+              {isEditable ? <Edit3 className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+            </ToolbarButton>
+
+            <ToolbarButton title="页边距设置" onClick={() => setMarginOpen(true)}>
+              <Layout className="w-4 h-4" />
+            </ToolbarButton>
+
+            <ToolbarButton title="打印预览" onClick={handlePrint}>
+              <Printer className="w-4 h-4" />
+            </ToolbarButton>
+          </div>
         </div>
       )}
       <div className="rich-editor-content">
         <EditorContent editor={editor} />
       </div>
 
-      <Dialog open={diagOpen} onOpenChange={setDiagOpen}>
-        <DialogContent className="max-w-xl max-h-[80vh] flex flex-col">
-          <DialogHeader>
-            <DialogTitle>插入诊断</DialogTitle>
-          </DialogHeader>
+      {/* Diagnosis Dialog (kept using shadcn Dialog, but also draggable via wrapper) */}
+      {diagnosisOptions.length > 0 && (
+        <DraggableModal
+          open={diagOpen}
+          onClose={() => setDiagOpen(false)}
+          title="插入诊断"
+          width={560}
+          footer={
+            <div className="flex items-center justify-between">
+              <span className="text-xs text-slate-500">已选 {diagSelected.size} 项</span>
+              <div className="flex gap-2">
+                <Button variant="outline" size="sm" onClick={() => setDiagOpen(false)}>
+                  取消
+                </Button>
+                <Button size="sm" onClick={handleInsertDiagnosis} disabled={diagSelected.size === 0}>
+                  插入
+                </Button>
+              </div>
+            </div>
+          }
+        >
           <div className="relative mb-3">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
             <Input
@@ -436,7 +943,7 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
               autoFocus
             />
           </div>
-          <div className="flex-1 overflow-y-auto border border-slate-200 rounded-md">
+          <div className="overflow-y-auto border border-slate-200 rounded-md max-h-80">
             {filteredDiagnoses.length === 0 ? (
               <div className="p-8 text-center text-slate-400 text-sm">无匹配诊断</div>
             ) : (
@@ -463,19 +970,154 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
               </div>
             )}
           </div>
-          <DialogFooter className="mt-3">
-            <div className="text-xs text-slate-500 mr-auto">
-              已选 {diagSelected.size} 项
-            </div>
-            <Button variant="outline" size="sm" onClick={() => setDiagOpen(false)}>
+        </DraggableModal>
+      )}
+
+      {/* Find & Replace Dialog */}
+      <DraggableModal
+        open={findOpen}
+        onClose={() => setFindOpen(false)}
+        title="查找和替换"
+        width={420}
+      >
+        <div className="space-y-3">
+          <div>
+            <label className="block text-xs text-slate-500 mb-1">查找内容</label>
+            <Input
+              value={findQuery}
+              onChange={(e) => setFindQuery(e.target.value)}
+              placeholder="输入要查找的文本"
+              autoFocus
+            />
+          </div>
+          <div>
+            <label className="block text-xs text-slate-500 mb-1">替换为</label>
+            <Input
+              value={replaceQuery}
+              onChange={(e) => setReplaceQuery(e.target.value)}
+              placeholder="输入替换文本"
+            />
+          </div>
+          <div className="flex gap-2 pt-2">
+            <Button size="sm" variant="outline" onClick={handleFind}>
+              查找下一个
+            </Button>
+            <Button size="sm" variant="outline" onClick={handleReplace}>
+              替换
+            </Button>
+            <Button size="sm" onClick={handleReplaceAll}>
+              全部替换
+            </Button>
+          </div>
+          <p className="text-xs text-slate-400 pt-1">
+            提示：查找基于纯文本匹配，不区分样式。
+          </p>
+        </div>
+      </DraggableModal>
+
+      {/* Insert Table Dialog */}
+      <DraggableModal
+        open={tableDialogOpen}
+        onClose={() => setTableDialogOpen(false)}
+        title="插入表格"
+        width={360}
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" size="sm" onClick={() => setTableDialogOpen(false)}>
               取消
             </Button>
-            <Button size="sm" onClick={handleInsertDiagnosis} disabled={diagSelected.size === 0}>
+            <Button size="sm" onClick={handleInsertTable}>
               插入
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </div>
+        }
+      >
+        <div className="space-y-3">
+          <div>
+            <label className="block text-xs text-slate-500 mb-1">行数</label>
+            <Input
+              type="number"
+              min={1}
+              max={20}
+              value={tableRows}
+              onChange={(e) => setTableRows(e.target.value)}
+            />
+          </div>
+          <div>
+            <label className="block text-xs text-slate-500 mb-1">列数</label>
+            <Input
+              type="number"
+              min={1}
+              max={10}
+              value={tableCols}
+              onChange={(e) => setTableCols(e.target.value)}
+            />
+          </div>
+        </div>
+      </DraggableModal>
+
+      {/* Symbol Panel */}
+      <DraggableModal
+        open={symbolOpen}
+        onClose={() => setSymbolOpen(false)}
+        title="符号"
+        width={440}
+      >
+        <div className="grid grid-cols-10 gap-1">
+          {SYMBOLS.map((s, i) => (
+            <button
+              key={i}
+              type="button"
+              className="h-9 flex items-center justify-center border border-slate-200 rounded hover:bg-blue-50 hover:border-blue-300 hover:text-blue-600 text-base font-serif transition-colors"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                insertSymbol(s);
+                setSymbolOpen(false);
+              }}
+              title={s}
+            >
+              {s}
+            </button>
+          ))}
+        </div>
+      </DraggableModal>
+
+      {/* Page Margin Dialog */}
+      <DraggableModal
+        open={marginOpen}
+        onClose={() => setMarginOpen(false)}
+        title="页边距设置"
+        width={380}
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" size="sm" onClick={() => setMarginOpen(false)}>
+              关闭
+            </Button>
+          </div>
+        }
+      >
+        <div className="space-y-3">
+          <div>
+            <label className="block text-xs text-slate-500 mb-1">页边距</label>
+            <div className="flex gap-2">
+              <select
+                className="flex-1 text-sm px-2 py-1.5 border border-slate-200 rounded focus:outline-none focus:border-blue-400"
+                value={pageMargin}
+                onChange={(e) => setPageMargin(e.target.value)}
+              >
+                <option value="10mm">窄 (10mm)</option>
+                <option value="15mm">普通 (15mm)</option>
+                <option value="20mm">宽 (20mm)</option>
+                <option value="25mm">特宽 (25mm)</option>
+                <option value="30mm">超宽 (30mm)</option>
+              </select>
+            </div>
+          </div>
+          <p className="text-xs text-slate-400">
+            设置编辑器内容区域的内边距，影响打印效果。
+          </p>
+        </div>
+      </DraggableModal>
     </div>
   );
 };
