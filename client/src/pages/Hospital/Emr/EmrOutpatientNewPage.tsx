@@ -58,9 +58,10 @@ import {
 } from '@client/src/components/ui/tabs';
 import { DoctorSignature } from '@client/src/components/DoctorSignature';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
+
+const HOSPITAL_STAMP_DATA_URL = 'data:image/gif;base64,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';
 import { Switch } from '@client/src/components/ui/switch';
 import { Image } from '@client/src/components/ui/image';
-import hospitalSeal from '@client/src/assets/hospital/hospital-seal-new.gif';
 import { NAILONG_EMBLEM_DATA_URL, NAILONG_EMBLEM_SIZE } from '@client/src/utils/emblem-data-url';
 import { printFullHtml } from './utils/print-utils';
 import { exportA4PagedImages } from '@client/src/utils/export-a4-image';
@@ -211,7 +212,7 @@ export default function EmrOutpatientNewPage() {
     };
 
     const emblemUrl = NAILONG_EMBLEM_DATA_URL;
-    const stampUrl = new URL(hospitalSeal, window.location.href).href;
+    const stampUrl = HOSPITAL_STAMP_DATA_URL;
 
     // 诊断条目（每行一个，去重）
     const diagnosisRawLines = formData.diagnosis
@@ -274,26 +275,30 @@ export default function EmrOutpatientNewPage() {
     const signatureItemsHtml = formData.doctorSigners.length > 0
       ? formData.doctorSigners.map((name) => {
           const sigUrl = getDoctorSignature(name);
+          const sealImg = showSeal
+            ? `<img src="${stampUrl}" alt="医院公章" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:60mm;height:60mm;z-index:1;opacity:0.75;pointer-events:none;object-fit:contain;" />`
+            : '';
           if (sigUrl) {
             return `
-              <div style="display:flex;flex-direction:column;align-items:center;gap:1mm;min-width:35mm;flex-shrink:0;">
-                <span style="font-family:'KaiTi','楷体','STKaiti',serif;font-size:11pt;color:#1a202c;white-space:nowrap;">${escapeHtml(name)}</span>
-                <img src="${sigUrl}" alt="${escapeHtml(name)}签名" style="height:10mm;width:auto;max-width:40mm;object-fit:contain;opacity:0.85;" />
+              <div style="position:relative;display:flex;flex-direction:column;align-items:center;gap:1mm;min-width:35mm;flex-shrink:0;overflow:visible;">
+                ${sealImg}
+                <span style="position:relative;z-index:2;font-family:'KaiTi','楷体','STKaiti',serif;font-size:11pt;color:#1a202c;white-space:nowrap;">${escapeHtml(name)}</span>
+                <img src="${sigUrl}" alt="${escapeHtml(name)}签名" style="position:relative;z-index:2;height:10mm;width:auto;max-width:40mm;object-fit:contain;opacity:0.85;" />
               </div>
             `;
           }
           return `
-            <div style="display:flex;flex-direction:column;align-items:center;gap:1mm;min-width:35mm;flex-shrink:0;">
-              <span style="font-family:'KaiTi','楷体','STKaiti',serif;font-size:11pt;color:#1a202c;white-space:nowrap;">${escapeHtml(name)}</span>
-              <div style="width:30mm;border-bottom:1px solid #2d3748;height:8mm;"></div>
+            <div style="position:relative;display:flex;flex-direction:column;align-items:center;gap:1mm;min-width:35mm;flex-shrink:0;overflow:visible;">
+              ${sealImg}
+              <span style="position:relative;z-index:2;font-family:'KaiTi','楷体','STKaiti',serif;font-size:11pt;color:#1a202c;white-space:nowrap;">${escapeHtml(name)}</span>
+              <div style="position:relative;z-index:2;width:30mm;border-bottom:1px solid #2d3748;height:8mm;"></div>
             </div>
           `;
         }).join('')
       : '';
 
     const signaturesHtml = `
-      <div style="margin-top:8mm;page-break-inside:avoid;position:relative;width:100%;min-height:${showSeal ? '50mm' : '30mm'};${showSeal ? 'padding-right:55mm;padding-bottom:12mm;' : ''}overflow:visible;">
-        ${showSeal ? `<img src="${stampUrl}" alt="医院公章" style="position:absolute;right:0;bottom:-5mm;width:50mm;height:50mm;z-index:1;opacity:0.75;pointer-events:none;object-fit:contain;" />` : ''}
+      <div style="margin-top:8mm;page-break-inside:avoid;position:relative;width:100%;min-height:${showSeal ? '50mm' : '30mm'};overflow:visible;">
         <div style="display:flex;justify-content:flex-end;align-items:flex-end;gap:6mm;flex-wrap:wrap;position:relative;z-index:2;">
           ${signatureItemsHtml || '<div style="min-width:30mm;border-bottom:1px solid #2d3748;height:8mm;"></div>'}
         </div>
@@ -1090,25 +1095,7 @@ export default function EmrOutpatientNewPage() {
                     overflow: 'visible',
                   }}
                 >
-                  {showSeal && (
-                    <Image
-                      src={hospitalSeal}
-                      alt="医院公章"
-                      style={{
-                        position: 'absolute',
-                        left: '50%',
-                        top: '45%',
-                        transform: 'translate(-50%, -50%)',
-                        width: '50mm',
-                        height: '50mm',
-                        opacity: 1,
-                        pointerEvents: 'none',
-                        objectFit: 'contain',
-                        zIndex: 0,
-                      }}
-                    />
-                  )}
-                    <div className="relative z-10">
+                  <div className="relative z-10">
                       <DoctorSignature
                         doctorNames={formData.doctorSigners}
                         multiple
@@ -1127,14 +1114,35 @@ export default function EmrOutpatientNewPage() {
                           {formData.doctorSigners.map((name, idx) => (
                             <div
                               key={name + idx}
-                              className="flex flex-col items-center gap-1"
+                              className="relative flex flex-col items-center gap-1"
+                              style={{ overflow: 'visible' }}
                             >
-                              <DoctorSignature
-                                doctorName={name}
-                                showImage
-                                size="lg"
-                              />
-                              <div className="text-xs text-slate-600">{name}</div>
+                              {showSeal && (
+                                <Image
+                                  src={HOSPITAL_STAMP_DATA_URL}
+                                  alt="医院公章"
+                                  style={{
+                                    position: 'absolute',
+                                    left: '50%',
+                                    top: '50%',
+                                    transform: 'translate(-50%, -50%)',
+                                    width: '60mm',
+                                    height: '60mm',
+                                    opacity: 0.85,
+                                    pointerEvents: 'none',
+                                    objectFit: 'contain',
+                                    zIndex: 0,
+                                  }}
+                                />
+                              )}
+                              <div className="relative z-10 flex flex-col items-center gap-1">
+                                <DoctorSignature
+                                  doctorName={name}
+                                  showImage
+                                  size="lg"
+                                />
+                                <div className="text-xs text-slate-600">{name}</div>
+                              </div>
                             </div>
                           ))}
                         </div>
