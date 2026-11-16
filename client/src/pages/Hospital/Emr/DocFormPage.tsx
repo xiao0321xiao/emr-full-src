@@ -2182,10 +2182,10 @@ function isDoctorField(field: DocField): boolean {
 }
 
 // 判断字段是否需要换行布局（标签独占一行，输入框通栏）
+// 仅 fullWidth 的 textarea 才垂直堆叠（标签在上，框在下）
+// span=2 的短字段 / select / number 均为行内布局（标签+框同一行，框拉满整行）
 function isStackedField(field: DocField): boolean {
-  if (field.fullWidth) return true;
-  if ((field.span || 1) === 2) return true;
-  if (field.type === 'textarea') return true;
+  if (field.fullWidth && field.type === 'textarea') return true;
   return false;
 }
 
@@ -2764,9 +2764,10 @@ function renderFormSections(
             className="flex-1 w-full text-sm border-0 rounded-none bg-transparent focus:ring-0 doc-field-select"
             style={{
               fontFamily: '"SimSun", "宋体", serif',
-              height: '26px',
+              minHeight: '1.6em',
+              height: 'auto',
               padding: '2px 28px 2px 4px',
-              lineHeight: '22px',
+              lineHeight: '1.6',
               boxSizing: 'border-box',
             }}
           >
@@ -2885,7 +2886,7 @@ function renderFormSections(
             padding: '2px 4px',
             boxSizing: 'border-box',
             resize: 'vertical',
-            overflow: 'hidden',
+            overflow: 'auto',
           }}
           ref={(el) => {
             if (el) {
@@ -2923,8 +2924,8 @@ function renderFormSections(
             lineHeight: '1.6',
             boxSizing: 'border-box',
             resize: 'vertical',
-            overflow: 'hidden',
-            whiteSpace: isScoreField ? 'nowrap' : 'normal',
+            overflow: 'auto',
+            whiteSpace: isScoreField ? 'pre-wrap' : 'normal',
           }}
         ref={(el) => {
           if (el) {
@@ -2964,38 +2965,56 @@ function renderFormSections(
 
   const renderFieldRow = (field: DocField, sectionFields: DocField[]): React.ReactNode => {
     const stacked = isStackedField(field);
+    const isFullRow = field.fullWidth || (field.span || 1) === 2 || field.type === 'textarea';
     return (
       <div
         key={field.key}
         style={{
           display: 'flex',
-          flexWrap: 'nowrap',
+          flexWrap: stacked ? 'wrap' : 'nowrap',
+          flexDirection: stacked ? 'column' : 'row',
           alignItems: 'flex-start',
-          gap: 0,
+          gap: stacked ? '2px' : 0,
           width: '100%',
           minWidth: 0,
+          overflow: 'hidden',
+          boxSizing: 'border-box',
         }}
       >
-        {field.type !== 'doctor' && !stacked && !field.fullWidth && (
+        {!stacked && (
           <span
             className="text-slate-700"
-            style={{ flex: '0 0 auto', whiteSpace: 'nowrap' }}
+            style={{
+              flex: '0 0 6em',
+              width: '6em',
+              whiteSpace: 'nowrap',
+              display: 'inline-block',
+              textAlign: 'justify',
+              textAlignLast: 'justify',
+              lineHeight: '1.6',
+              paddingTop: '2px',
+            }}
           >
             {field.label}：
           </span>
         )}
-        {field.type !== 'doctor' && (stacked || field.fullWidth) && (
+        {stacked && (
           <span
-            className="text-slate-700 text-sm font-bold w-full block"
-            style={{ flex: '0 0 auto', whiteSpace: 'nowrap' }}
+            className="text-slate-700 text-sm font-bold block"
+            style={{ flex: '0 0 auto', whiteSpace: 'nowrap', width: '100%' }}
           >
             {field.label}：
           </span>
         )}
         <div
-          style={stacked || field.fullWidth
-            ? { width: '100%', minWidth: 0 }
-            : { flex: '1 1 auto', minWidth: 0, display: 'flex', alignItems: 'flex-start', gap: 0 }}
+          style={{
+            flex: stacked ? '0 0 auto' : '1 1 auto',
+            width: stacked ? '100%' : undefined,
+            minWidth: 0,
+            maxWidth: '100%',
+            overflow: 'hidden',
+            boxSizing: 'border-box',
+          }}
         >
           {renderFieldInput(field, sectionFields)}
         </div>
@@ -3010,10 +3029,10 @@ function renderFormSections(
     while (i < fields.length) {
       const field = fields[i];
       const span = field.span || 1;
-      const fullWidth = field.fullWidth || span === 2;
+      const isFullRow = field.fullWidth || span === 2 || field.type === 'textarea';
       const stacked = isStackedField(field);
 
-      if (fullWidth || stacked) {
+      if (isFullRow) {
         rows.push(
           <div
             key={`row-${field.key}`}
@@ -3024,6 +3043,8 @@ function renderFormSections(
               gap: 0,
               width: '100%',
               minWidth: 0,
+              overflow: 'hidden',
+              boxSizing: 'border-box',
             }}
           >
             {renderFieldRow(field, section.fields)}
@@ -3037,7 +3058,7 @@ function renderFormSections(
       if (i + 1 < fields.length) {
         const next = fields[i + 1];
         const nextSpan = next.span || 1;
-        if (!next.fullWidth && nextSpan === 1 && !isStackedField(next)) {
+        if (!next.fullWidth && nextSpan === 1 && !isStackedField(next) && next.type !== 'textarea') {
           nextField = next;
         }
       }
@@ -3053,13 +3074,15 @@ function renderFormSections(
               gap: 0,
               width: '100%',
               minWidth: 0,
+              overflow: 'hidden',
+              boxSizing: 'border-box',
             }}
           >
-            <div style={{ flex: '1 1 0', minWidth: 0, display: 'flex', alignItems: 'flex-start', gap: 0 }}>
+            <div style={{ flex: '1 1 0', minWidth: 0, overflow: 'hidden', boxSizing: 'border-box' }}>
               {renderFieldRow(field, section.fields)}
             </div>
-            <div style={{ flex: '0 0 auto', whiteSpace: 'nowrap', lineHeight: '1.6' }}>　</div>
-            <div style={{ flex: '1 1 0', minWidth: 0, display: 'flex', alignItems: 'flex-start', gap: 0 }}>
+            <div style={{ flex: '0 0 1em', width: '1em', minWidth: '1em' }} />
+            <div style={{ flex: '1 1 0', minWidth: 0, overflow: 'hidden', boxSizing: 'border-box' }}>
               {renderFieldRow(nextField, section.fields)}
             </div>
           </div>
@@ -3076,6 +3099,8 @@ function renderFormSections(
               gap: 0,
               width: '100%',
               minWidth: 0,
+              overflow: 'hidden',
+              boxSizing: 'border-box',
             }}
           >
             {renderFieldRow(field, section.fields)}
@@ -3086,7 +3111,7 @@ function renderFormSections(
     }
 
     return (
-      <div className={cardBgClass} style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+      <div className={cardBgClass} style={{ display: 'flex', flexDirection: 'column', gap: '4px', overflowX: 'hidden', width: '100%', boxSizing: 'border-box' }}>
         {rows}
       </div>
     );
@@ -3233,6 +3258,7 @@ function renderSurgerySafetyForm(
                 <div
                   key={field.key}
                   className={`flex items-baseline ${span === 2 ? 'col-span-2' : ''}`}
+                  style={{ minWidth: 0, overflow: 'hidden' }}
                 >
                   <span className="whitespace-nowrap text-slate-700 flex-shrink-0">
                     {field.label}：
@@ -3260,7 +3286,7 @@ function renderSurgerySafetyForm(
                         lineHeight: '1.6',
                         boxSizing: 'border-box',
                         resize: 'vertical',
-                        overflow: 'hidden',
+                        overflow: 'auto',
                       }}
                       ref={(el) => {
                         if (el) {
@@ -3413,7 +3439,7 @@ function renderSurgerySafetyForm(
                         lineHeight: '1.6',
                         boxSizing: 'border-box',
                         resize: 'vertical',
-                        overflow: 'hidden',
+                        overflow: 'auto',
                         whiteSpace: 'normal',
                       }}
                       ref={(el) => {
