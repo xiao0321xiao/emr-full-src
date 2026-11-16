@@ -27,6 +27,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components
 import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
 import { Input } from '@client/src/components/ui/input';
+import { Textarea } from '@client/src/components/ui/textarea';
 import {
   Select,
   SelectTrigger,
@@ -770,8 +771,8 @@ export default function IcuOrdersPage() {
             </div>
             <div className="space-y-1">
               <Label className="text-xs">医嘱内容</Label>
-              <textarea
-                className="w-full min-h-[60px] px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+              <Textarea
+                className="w-full min-h-[60px]"
                 placeholder="请输入医嘱内容..."
                 value={form.content}
                 onChange={(e) => setForm({ ...form, content: e.target.value })}
@@ -867,8 +868,8 @@ export default function IcuOrdersPage() {
             </div>
             <div className="space-y-1">
               <Label className="text-xs">停止原因</Label>
-              <textarea
-                className="w-full min-h-[60px] px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+              <Textarea
+                className="w-full min-h-[60px]"
                 placeholder="请填写停止原因..."
                 value={stopReason}
                 onChange={(e) => setStopReason(e.target.value)}

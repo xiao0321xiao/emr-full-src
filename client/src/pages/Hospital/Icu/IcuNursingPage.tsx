@@ -27,6 +27,7 @@ import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
 import { Label } from '@client/src/components/ui/label';
 import { Input } from '@client/src/components/ui/input';
+import { Textarea } from '@client/src/components/ui/textarea';
 import {
   Select,
   SelectTrigger,
@@ -752,8 +753,8 @@ export default function IcuNursingPage() {
                     </div>
                     <div className="space-y-1">
                       <Label className="text-xs">护理措施</Label>
-                      <textarea
-                        className="w-full min-h-[60px] px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                      <Textarea
+                        className="w-full min-h-[60px]"
                         placeholder="请输入护理措施..."
                         value={newRecord.measure}
                         onChange={(e) => setNewRecord({ ...newRecord, measure: e.target.value })}
@@ -761,8 +762,8 @@ export default function IcuNursingPage() {
                     </div>
                     <div className="space-y-1">
                       <Label className="text-xs">效果评价</Label>
-                      <textarea
-                        className="w-full min-h-[50px] px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                      <Textarea
+                        className="w-full min-h-[50px]"
                         placeholder="请输入效果评价..."
                         value={newRecord.effect}
                         onChange={(e) => setNewRecord({ ...newRecord, effect: e.target.value })}
@@ -1219,8 +1220,8 @@ export default function IcuNursingPage() {
                 <div>
                   <div className="text-sm font-medium text-slate-700 mb-2">营养支持方案</div>
                   {isEditing ? (
-                    <textarea
-                      className="w-full min-h-[80px] px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                    <Textarea
+                      className="w-full min-h-[80px]"
                       placeholder="请输入营养支持方案..."
                       value={nutritionAssess.supportPlan}
                       onChange={(e) => setNutritionAssess({ ...nutritionAssess, supportPlan: e.target.value })}

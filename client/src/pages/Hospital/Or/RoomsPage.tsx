@@ -26,6 +26,7 @@ import {
   DialogDescription,
 } from '@client/src/components/ui/dialog';
 import { Label } from '@client/src/components/ui/label';
+import { Textarea } from '@client/src/components/ui/textarea';
 import {
   Popover,
   PopoverTrigger,
@@ -617,8 +618,8 @@ export default function RoomsPage() {
             </div>
             <div className="space-y-1">
               <Label className="text-xs">备注</Label>
-              <textarea
-                className="w-full min-h-[60px] px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+              <Textarea
+                className="w-full min-h-[60px]"
                 placeholder="请输入备注信息..."
                 value={formData.remark}
                 onChange={(e) => setFormData({ ...formData, remark: e.target.value })}

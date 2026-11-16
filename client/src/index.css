@@ -995,16 +995,20 @@ textarea.print-input {
   resize: none !important;
 }
 
-/* 分数/数字类输入框：固定宽度 */
+/* 分数/数字类输入框：拉满列宽 */
 [data-print-content] .doc-field-score {
-  width: 64px !important;
-  flex: 0 0 64px !important;
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
 }
 
-/* 短文本输入框：默认 flex-1，但在两列布局中保持合理宽度 */
+/* 短文本输入框：默认 flex-1，拉满列宽 */
 [data-print-content] .doc-field-text {
   flex: 1 1 auto !important;
   min-width: 0 !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
 }
 
 /* --- 所有下拉选择器：与文本输入框高度、边框一致 --- */

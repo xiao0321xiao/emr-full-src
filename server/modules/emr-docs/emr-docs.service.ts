@@ -57,6 +57,7 @@ export class EmrDocsService {
       patientId: dto.patientId ?? null,
       patientName: dto.patientName ?? null,
       formData: dto.formData as unknown as typeof docRecords.$inferInsert.formData,
+      richHtml: dto.richHtml ?? null,
       doctorName: dto.doctorName ?? null,
       doctorSigned: dto.doctorSigned ?? false,
       status: dto.status ?? 'draft',
@@ -76,6 +77,9 @@ export class EmrDocsService {
     if (dto.patientName !== undefined) patch.patientName = dto.patientName;
     if (dto.formData !== undefined) {
       patch.formData = dto.formData as unknown as Record<string, unknown>;
+    }
+    if (dto.richHtml !== undefined) {
+      patch.richHtml = dto.richHtml;
     }
     if (dto.doctorName !== undefined) patch.doctorName = dto.doctorName;
     if (dto.doctorSigned !== undefined) patch.doctorSigned = dto.doctorSigned;
@@ -120,6 +124,7 @@ export class EmrDocsService {
       patientId: row.patientId ?? undefined,
       patientName: row.patientName ?? undefined,
       formData,
+      richHtml: row.richHtml ?? undefined,
       doctorName: row.doctorName ?? undefined,
       doctorSigned: row.doctorSigned,
       status,

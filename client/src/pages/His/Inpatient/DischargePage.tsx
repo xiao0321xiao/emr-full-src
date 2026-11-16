@@ -17,6 +17,7 @@ import {
 } from '@client/src/components/ui/select';
 import SearchableSelect from '@client/src/components/SearchableSelect';
 import { Label } from '@client/src/components/ui/label';
+import { Textarea } from '@client/src/components/ui/textarea';
 import { Badge } from '@client/src/components/ui/badge';
 import { DRUG_LIST, searchDrugs, USAGE_OPTIONS, FREQUENCY_OPTIONS, type DrugItem } from '@client/src/data/drug-database';
 import { EXTRA_DEPARTMENTS } from '@client/src/data/departments-extra';
@@ -654,9 +655,7 @@ export default function DischargePage() {
               {/* 出院医嘱 */}
               <div>
                 <Label className="text-sm font-medium text-slate-700 mb-1 block">出院医嘱</Label>
-                <textarea
-                  className="w-full border border-slate-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                  rows={3}
+                <Textarea
                   value={dischargeOrder}
                   onChange={(e) => setDischargeOrder(e.target.value)}
                   placeholder="请输入出院医嘱，如：注意休息、定期复查、不适随诊等"

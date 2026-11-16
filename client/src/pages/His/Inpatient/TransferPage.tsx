@@ -12,6 +12,7 @@ import type { BedItem } from '@client/src/data/beds';
 import { getWardsByDepartment } from '@client/src/data/beds';
 import { generateWardName } from '@client/src/utils/ward-name';
 import SearchableSelect from '@client/src/components/SearchableSelect';
+import { Textarea } from '@client/src/components/ui/textarea';
 
 export default function TransferPage() {
   const [inpatients, setInpatients] = useState<HisInpatient[]>([]);
@@ -475,9 +476,7 @@ export default function TransferPage() {
 
               <div>
                 <label className="block text-sm text-slate-600 mb-1">转科原因</label>
-                <textarea
-                  className="w-full border border-slate-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                  rows={2}
+                <Textarea
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
                   placeholder="请输入转科或转床原因"
@@ -486,9 +485,7 @@ export default function TransferPage() {
 
               <div>
                 <label className="block text-sm text-slate-600 mb-1">交接记录</label>
-                <textarea
-                  className="w-full border border-slate-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                  rows={3}
+                <Textarea
                   value={handoverRecord}
                   onChange={(e) => setHandoverRecord(e.target.value)}
                   placeholder="请输入交接记录（病情、用药、注意事项等）"

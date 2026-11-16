@@ -324,6 +324,7 @@ export const docRecords = pgTable("doc_records", {
   qcReviewedAt: customTimestamptz("qc_reviewed_at", { precision: 3 }),
   patientKey: varchar("patient_key", { length: 64 }),
   mrNo: varchar("mr_no", { length: 64 }).unique(),
+  richHtml: text("rich_html"),
   // System field: Creation time (auto-filled, do not modify)
   createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
   // System field: Creator (auto-filled, do not modify)

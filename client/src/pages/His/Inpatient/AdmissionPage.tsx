@@ -2496,9 +2496,7 @@ export default function AdmissionPage() {
                </div>
               <div className="col-span-2">
                 <label className="block text-sm text-slate-600 mb-1">住院原因</label>
-                <textarea
-                  className="w-full border border-slate-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                  rows={2}
+                <Textarea
                   value={admissionReason}
                   onChange={(e) => setAdmissionReason(e.target.value)}
                   placeholder="请输入住院原因"

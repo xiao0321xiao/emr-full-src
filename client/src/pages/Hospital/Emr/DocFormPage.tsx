@@ -46,7 +46,7 @@ import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
 import SignatureSelect from '@client/src/components/SignatureSelect';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import type { SignatureRole } from '@client/src/utils/signature-utils';
-import { printElement } from '@client/src/utils/print-iframe';
+import { printElement, printHtml } from '@client/src/utils/print-iframe';
 import SurgerySelect from '@client/src/components/SurgerySelect';
 import ExamItemSelect from '@client/src/components/selectors/ExamItemSelect';
 import DrugSelect from '@client/src/components/DrugSelect';
@@ -76,8 +76,16 @@ import {
   saveDocRecord,
   getDocHistory,
   type DocRecord,
+  isCloudId,
 } from '@client/src/utils/doc-storage';
 import { getBatchAssessmentResults } from '@client/src/utils/assessment-helper';
+import RichTextEditor from '@client/src/components/RichTextEditor';
+import '@client/src/components/rich-text-editor.css';
+import {
+  formDataToHtml,
+  getRichEditMode,
+  setRichEditMode,
+} from '@client/src/utils/rich-doc-utils';
 import {
   getScaleMappingsForTemplate,
   collectScaleKeys,
@@ -866,6 +874,19 @@ export default function DocFormPage() {
 
   const [record, setRecord] = useState<DocRecord | null>(null);
   const [recordLoading, setRecordLoading] = useState<boolean>(true);
+  const [editMode, setEditMode] = useState<'form' | 'rich'>('form');
+  const richEditorRef = useRef<{ getHtml: () => string } | null>(null);
+  const richHtmlRef = useRef<string>('');
+
+  useEffect(() => {
+    if (recordLoading || !template || !record) return;
+    const saved = getRichEditMode(String(template.id));
+    if (saved === 'rich' || record.richHtml) {
+      setEditMode('rich');
+      richHtmlRef.current = record.richHtml || formDataToHtml(template, record.formData);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recordLoading]);
   const [showHistory, setShowHistory] = useState(false);
   const [history, setHistory] = useState<DocRecord[]>([]);
   const [scaleFillCount, setScaleFillCount] = useState<number>(0);
@@ -1057,15 +1078,23 @@ export default function DocFormPage() {
 
   const handleSave = async (status: DocRecord['status'] = 'draft') => {
     if (!record) return;
-    // 只升级状态，不降级（draft < saved < pending_review < qc_pending < qc_done）
     const currentLevel = STATUS_LEVELS[record.status];
     const targetLevel = STATUS_LEVELS[status];
     const finalStatus = targetLevel > currentLevel ? status : record.status;
     const toSave = { ...record, status: finalStatus };
+    if (editMode === 'rich') {
+      toSave.richHtml = richHtmlRef.current || formDataToHtml(template, record.formData);
+    }
     try {
       const saved = await saveDocRecord(toSave);
       if (!isMountedRef.current) return;
       setRecord(saved);
+      if (!isCloudId(record.id) && isCloudId(saved.id)) {
+        const newPath = window.location.pathname.replace(/\/new$/, `/${saved.id}`);
+        if (newPath !== window.location.pathname) {
+          window.history.replaceState({}, '', newPath);
+        }
+      }
     } catch {
       if (!isMountedRef.current) return;
       setRecord(toSave);
@@ -1079,6 +1108,16 @@ export default function DocFormPage() {
       qc_done: '已质控',
     };
     toast.success(msgMap[finalStatus] || '已保存');
+  };
+
+  const handleModeSwitch = (mode: 'form' | 'rich') => {
+    if (!template || !record) return;
+    if (mode === editMode) return;
+    if (mode === 'rich') {
+      richHtmlRef.current = record.richHtml || formDataToHtml(template, record.formData);
+    }
+    setEditMode(mode);
+    setRichEditMode(String(template.id), mode);
   };
 
   const handleRevokeSubmit = async () => {
@@ -1203,13 +1242,77 @@ export default function DocFormPage() {
     setShowHistory(false);
   };
 
+  const renderViewContent = () => {
+    if (!record) return { __html: '' };
+    if (record.richHtml) {
+      return {
+        __html: buildRichViewHtml(
+          record.richHtml,
+          template.name,
+          template.desc,
+          record.doctorName || '',
+          record.doctorSigned || false,
+          hospitalName,
+          hospitalEnName,
+        ),
+      };
+    }
+    return {
+      __html: buildViewDocumentHtml(
+        template,
+        record.formData,
+        record.doctorName || '',
+        record.doctorSigned || false,
+        hospitalName,
+        hospitalEnName,
+        isStampEnabled && stamped,
+        isStampEnabled ? new URL(hospitalStampImg, window.location.href).href : '',
+      ),
+    };
+  };
+
   const handlePrint = () => {
     const hasPatient = !!(contextPatient || record?.patientId || record?.formData?.patientName);
     if (!hasPatient) {
       toast.info('请先选择患者');
       return;
     }
-    if (!printRef.current || !record) return;
+    if (!record) return;
+
+    if (editMode === 'rich' || record.richHtml) {
+      const html = buildRichViewHtml(
+        record.richHtml || richHtmlRef.current || formDataToHtml(template, record.formData),
+        template.name,
+        template.desc,
+        record.doctorName || '',
+        record.doctorSigned || false,
+        hospitalName,
+        hospitalEnName,
+      );
+      printHtml(html, {
+        title: template.name,
+        orientation: 'portrait',
+        pageMargin: '20mm',
+        extraCss: `
+          @page {
+            size: A4 portrait;
+            margin: 20mm !important;
+            @bottom-center {
+              content: "第 " counter(page) " 页 共 " counter(pages) " 页";
+              font-size: 9pt;
+              color: #666;
+            }
+          }
+          .rich-doc-body img { max-width: 100%; height: auto; }
+          .rich-doc-body table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+          .rich-doc-body th, .rich-doc-body td { border: 1px solid #cbd5e0; padding: 6px 8px; vertical-align: top; word-break: break-word; }
+          .rich-doc-body th { background: #f1f5f9; font-weight: bold; }
+        `,
+      });
+      return;
+    }
+
+    if (!printRef.current) return;
 
     printElement(printRef.current, {
       title: template?.name || '病历文书',
@@ -1331,16 +1434,26 @@ export default function DocFormPage() {
     const stampUrl = isStampEnabled && stamped
       ? new URL(hospitalStampImg, window.location.href).href
       : '';
-    const html = buildViewDocumentHtml(
-      template,
-      record.formData as Record<string, string | string[]>,
-      exportDoctorName,
-      !!exportDoctorName,
-      hospitalName,
-      hospitalEnName,
-      isStampEnabled && stamped,
-      stampUrl,
-    );
+    const html = (editMode === 'rich' || record.richHtml) && (record.richHtml || richHtmlRef.current)
+      ? buildRichViewHtml(
+          record.richHtml || richHtmlRef.current,
+          template.name,
+          template.desc,
+          record.doctorName || '',
+          record.doctorSigned || false,
+          hospitalName,
+          hospitalEnName,
+        )
+      : buildViewDocumentHtml(
+          template,
+          record.formData as Record<string, string[]>,
+          exportDoctorName,
+          !!exportDoctorName,
+          hospitalName,
+          hospitalEnName,
+          isStampEnabled && stamped,
+          stampUrl,
+        );
 
     import('@client/src/utils/export-a4-image')
       .then(({ exportHtmlAsA4Images }) => {
@@ -1637,6 +1750,30 @@ export default function DocFormPage() {
             <h1 className="text-lg font-semibold text-slate-800">{template.name}</h1>
             <p className="text-xs text-slate-500">{template.cat} · #{template.id}</p>
           </div>
+          <div className="flex items-center rounded-md border border-slate-200 overflow-hidden ml-2">
+            <button
+              type="button"
+              onClick={() => handleModeSwitch('form')}
+              className={`px-3 py-1 text-xs transition-colors ${
+                editMode === 'form'
+                  ? 'bg-blue-600 text-white'
+                  : 'bg-white text-slate-600 hover:bg-slate-50'
+              }`}
+            >
+              表单模式
+            </button>
+            <button
+              type="button"
+              onClick={() => handleModeSwitch('rich')}
+              className={`px-3 py-1 text-xs transition-colors ${
+                editMode === 'rich'
+                  ? 'bg-blue-600 text-white'
+                  : 'bg-white text-slate-600 hover:bg-slate-50'
+              }`}
+            >
+              富文本模式
+            </button>
+          </div>
         </div>
         <div className="flex items-center gap-2">
           <Button
@@ -1916,7 +2053,16 @@ export default function DocFormPage() {
 
 
 
-            <div style={{ fontSize: '14px', lineHeight: '1.8' }}>
+            {editMode === 'rich' ? (
+              <div className="rich-doc-edit-container" style={{ minHeight: '600px' }}>
+                <RichTextEditor
+                  value={richHtmlRef.current}
+                  onChange={(html) => { richHtmlRef.current = html; }}
+                  placeholder="开始书写病历..."
+                />
+              </div>
+            ) : (
+              <div style={{ fontSize: '14px', lineHeight: '1.8' }}>
               {template.id === 79
                 ? renderSurgerySafetyForm(template.fields, record.formData, updateField)
                 : renderFormSections(template.fields, record.formData, updateField, updateFieldArray, template.id, template.name,
@@ -1962,6 +2108,7 @@ export default function DocFormPage() {
                     ) : undefined
                   )}
             </div>
+            )}
 
             <div
               className="mt-8 pt-4 border-t border-slate-200 flex items-center justify-between print:hidden"
@@ -2101,20 +2248,7 @@ export default function DocFormPage() {
                   boxShadow: '0 4px 20px rgba(0,0,0,0.12)',
                   boxSizing: 'border-box',
                 }}
-              dangerouslySetInnerHTML={{
-                __html: record
-                  ? buildViewDocumentHtml(
-                      template,
-                      record.formData,
-                      record.doctorName || '',
-                      record.doctorSigned || false,
-                      hospitalName,
-                      hospitalEnName,
-                      isStampEnabled && stamped,
-                      isStampEnabled ? new URL(hospitalStampImg, window.location.href).href : '',
-                    )
-                  : '',
-              }}
+              dangerouslySetInnerHTML={renderViewContent()}
             />
           </div>
         </DialogContent>
@@ -3563,6 +3697,43 @@ function buildPatientInfoRowHtml(opts: PatientInfoRowOptions): string {
 }
 
 // 构建A4文档视图HTML（与打印同源，用于查看模式和导出图片）
+function buildRichViewHtml(
+  richHtml: string,
+  title: string,
+  subtitle: string,
+  doctorName: string,
+  doctorSigned: boolean,
+  hospitalName: string,
+  hospitalEnName: string,
+): string {
+  const headerHtml = buildPrintHeaderHtml(hospitalName, hospitalEnName);
+  const signatureImgUrl = doctorSigned && doctorName
+    ? getSignatureByName(doctorName, 'doctor')
+    : '';
+  const signHtml = signatureImgUrl
+    ? `<div style="text-align:right;margin-top:40px;">
+        <div style="display:inline-block;text-align:right;">
+          <img src="${signatureImgUrl}" style="height:48px;display:block;margin-left:auto;" alt="签名" />
+          <div style="font-size:12px;color:#333;margin-top:4px;">${doctorName}</div>
+        </div>
+      </div>`
+    : doctorName
+      ? `<div style="text-align:right;margin-top:40px;font-size:14px;">医师签名：${doctorName}</div>`
+      : '';
+
+  return `
+    <div style="width:100%;box-sizing:border-box;font-family:'SimSun','宋体',serif;font-size:14px;line-height:1.8;color:#000;">
+      ${headerHtml}
+      <h1 style="text-align:center;font-size:20px;font-weight:bold;margin:16px 0 8px;font-family:'SimHei','黑体',sans-serif;">${title}</h1>
+      <div style="text-align:center;color:#666;font-size:12px;margin-bottom:16px;">${subtitle || ''}</div>
+      <div class="rich-doc-body" style="word-break:break-word;">
+        ${richHtml}
+      </div>
+      ${signHtml}
+    </div>
+  `;
+}
+
 function buildViewDocumentHtml(
   template: DocTemplate,
   formData: Record<string, string | string[]>,
