@@ -564,7 +564,7 @@ function HospitalHeader({
               width: '100%',
               lineHeight: '1.8',
               display: 'grid',
-              gridTemplateColumns: 'repeat(5, 1fr)',
+              gridTemplateColumns: 'repeat(4, 1fr)',
               gap: '0 8px',
               rowGap: '2px',
             }}
@@ -573,12 +573,20 @@ function HospitalHeader({
             <PatientInfoItem label="性别" value={patientInfo.gender} />
             <PatientInfoItem label="年龄" value={formatAge(patientInfo.age)} />
             <PatientInfoItem label="科别" value={patientInfo.department} />
-            <div />
-            <PatientInfoItem label="入院日期" value={patientInfo.admissionDate} />
+            {/* 第2行第1列：病区+床号 */}
+            <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap', minWidth: 0, width: '100%' }}>
+              <span style={{ whiteSpace: 'nowrap', flexShrink: 0, fontSize: '11px', minWidth: '40px', textAlign: 'justify', textAlignLast: 'justify' }}>病区：</span>
+              <span style={{ flex: '0 1 auto', minWidth: 0, padding: '0 2px', lineHeight: '1.4', textAlign: 'left', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontSize: '11px', borderBottom: '1px solid #333', maxWidth: '70px' }}>
+                {patientInfo.ward || ''}
+              </span>
+              <span style={{ whiteSpace: 'nowrap', flexShrink: 0, fontSize: '11px', marginLeft: '4px' }}>床号：</span>
+              <span style={{ flex: '0 1 auto', minWidth: 0, padding: '0 2px', lineHeight: '1.4', textAlign: 'left', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontSize: '11px', borderBottom: '1px solid #333', maxWidth: '40px' }}>
+                {patientInfo.bedNo || ''}
+              </span>
+            </div>
+            <PatientInfoItem label="住院号" value={patientInfo.inpatientNo} noFlex />
             <PatientInfoItem label="出院日期" value={patientInfo.dischargeDate} />
-            <PatientInfoItem label="病区" value={patientInfo.ward} />
-            <PatientInfoItem label="床号" value={patientInfo.bedNo} bedWidth />
-            <PatientInfoItem label="住院号" value={patientInfo.inpatientNo} />
+            <PatientInfoItem label="入院日期" value={patientInfo.admissionDate} />
           </div>
         </div>
       )}
@@ -586,7 +594,7 @@ function HospitalHeader({
   );
 }
 
-function PatientInfoItem({ label, value, bedWidth = false }: { label: string; value?: string; bedWidth?: boolean }) {
+function PatientInfoItem({ label, value, bedWidth = false, noFlex = false }: { label: string; value?: string; bedWidth?: boolean; noFlex?: boolean }) {
   return (
     <div
       style={{
@@ -597,12 +605,13 @@ function PatientInfoItem({ label, value, bedWidth = false }: { label: string; va
         width: '100%',
       }}
     >
-      <span style={{ whiteSpace: 'nowrap', flexShrink: 0, fontSize: '11px', minWidth: '56px', textAlign: 'justify', textAlignLast: 'justify' }}>{label}：</span>
+      <span style={{ whiteSpace: 'nowrap', flexShrink: 0, fontSize: '11px', width: '5em', textAlign: 'justify', textAlignLast: 'justify', paddingRight: '4px' }}>{label}：</span>
       <span
         style={{
-          flex: 1,
+          flex: noFlex ? '0 1 auto' : 1,
           minWidth: 0,
           maxWidth: bedWidth ? '120px' : undefined,
+          width: noFlex ? 'auto' : undefined,
           padding: '0 2px',
           lineHeight: '1.4',
           textAlign: 'left',
@@ -3928,24 +3937,27 @@ function buildPatientInfoRowHtml(opts: PatientInfoRowOptions): string {
   const dischargeDisplay = patientDischargeDate ? formatChineseDateTime(patientDischargeDate) : dash;
   const assessmentDisplay = assessmentDate ? formatChineseDateTime(assessmentDate) : dash;
   const item = (label: string, value: string): string =>
-    `<div style="display:flex;align-items:baseline;white-space:nowrap;min-width:0;"><span style="white-space:nowrap;flex-shrink:0;">${label}：</span><span style="flex:1;min-width:0;padding:0 2px;line-height:1.6;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${value || dash}</span></div>`;
+    `<div style="display:flex;align-items:baseline;white-space:nowrap;min-width:0;"><span style="white-space:nowrap;flex-shrink:0;width:5em;text-align:justify;text-align-last:justify;padding-right:4px;">${label}：</span><span style="flex:1;min-width:0;padding:0 2px;line-height:1.6;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${value || dash}</span></div>`;
+  const itemNoFlex = (label: string, value: string): string =>
+    `<div style="display:flex;align-items:baseline;white-space:nowrap;min-width:0;"><span style="white-space:nowrap;flex-shrink:0;width:5em;text-align:justify;text-align-last:justify;padding-right:4px;">${label}：</span><span style="flex:0 1 auto;min-width:0;width:auto;padding:0 2px;line-height:1.6;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-bottom:1px solid #333;">${value || dash}</span></div>`;
+  const wardBedItem = (): string =>
+    `<div style="display:flex;align-items:baseline;white-space:nowrap;min-width:0;font-size:11px;">
+      <span style="white-space:nowrap;flex-shrink:0;width:5em;text-align:justify;text-align-last:justify;padding-right:4px;">病区：</span>
+      <span style="flex:0 1 auto;min-width:0;width:auto;padding:0 2px;line-height:1.6;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-bottom:1px solid #333;max-width:70px;">${patientWard || dash}</span>
+      <span style="white-space:nowrap;flex-shrink:0;margin-left:4px;">床号：</span>
+      <span style="flex:0 1 auto;min-width:0;width:auto;padding:0 2px;line-height:1.6;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-bottom:1px solid #333;max-width:40px;">${patientBedNo || dash}</span>
+    </div>`;
   return `
-    <div style="margin-top:8px;width:100%;box-sizing:border-box;font-family:SimSun,'Songti SC',serif;color:#000;line-height:1.6;font-size:11px;">
-      <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1.5fr 1.5fr 1fr;gap:0 12px;width:100%;margin-bottom:2px;">
+    <div style="margin-top:8px;width:100%;box-sizing:border-box;font-family:SimSun,'Songti SC',serif;color:#000;line-height:1.8;font-size:11px;">
+      <div style="display:grid;grid-template-columns:repeat(4, 1fr);gap:0 8px;width:100%;margin-bottom:2px;">
         ${item('姓名', patientName)}
         ${item('性别', patientGender)}
         ${item('年龄', patientAge)}
         ${item('科别', patientDepartment)}
-        ${item('病区', patientWard)}
-        ${item('床号', patientBedNo)}
-      </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1.5fr 1.5fr 1fr;gap:0 12px;width:100%;">
-        <div></div>
-        ${item('住院号', patientInpatientNo)}
+        ${wardBedItem()}
+        ${itemNoFlex('住院号', patientInpatientNo)}
         ${item('出院日期', dischargeDisplay)}
         ${item('入院日期', admissionDisplay)}
-        <div></div>
-        <div></div>
       </div>
     </div>
   `;
@@ -4052,11 +4064,6 @@ function buildViewDocumentHtml(
         assessmentDate: patientAssessmentDate,
       })
     : '';
-  const assessmentDisplay = patientAssessmentDate ? formatChineseDateTime(patientAssessmentDate) : '';
-  const assessmentDateHtml = patientAssessmentDate
-    ? `<div style="text-align:right;font-family:SimSun,'Songti SC',serif;font-size:12px;color:#000;line-height:1;margin-top:-14px;margin-bottom:4px;padding-right:0;">测评日期：${assessmentDisplay}</div>`
-    : '';
-
   const sections = buildPrintSections(template, formData, patientRowHtml);
   const viewStyles = `
     ${EMR_HEADER_CSS}
@@ -4393,6 +4400,14 @@ function buildViewDocumentHtml(
     );
   }
 
+  if (patientAssessmentDate) {
+    const assessmentHeaderHtml = `<div style="text-align:right;font-family:SimSun,'Songti SC',serif;font-size:12px;color:#000;line-height:1;margin-bottom:4px;">测评日期：${formatChineseDateTime(patientAssessmentDate)}</div>`;
+    headerHtml = headerHtml.replace(
+      '<div class="doc-header-divider"',
+      assessmentHeaderHtml + '<div class="doc-header-divider"'
+    );
+  }
+
   return `
     <style>
       ${viewStyles}
@@ -4402,7 +4417,6 @@ function buildViewDocumentHtml(
       ${stamped && stampUrl ? `<img src="${stampUrl}" alt="医院公章" style="position:absolute;right:40px;top:60px;width:110px;height:110px;z-index:10;opacity:0.85;pointer-events:none;object-fit:contain;transform:rotate(-15deg);" />` : ''}
       ${cornerBadge}
       ${headerHtml}
-      ${assessmentDateHtml}
       ${isConsent ? subtitleHtml : ''}
       ${sections}
       ${signatureAreaHtml}
