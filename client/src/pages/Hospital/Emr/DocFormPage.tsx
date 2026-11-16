@@ -564,7 +564,7 @@ function HospitalHeader({
               width: '100%',
               lineHeight: '1.8',
               display: 'grid',
-              gridTemplateColumns: 'repeat(5, 1fr)',
+              gridTemplateColumns: 'repeat(4, 1fr)',
               gap: '0 8px',
               rowGap: '2px',
             }}
@@ -573,12 +573,20 @@ function HospitalHeader({
             <PatientInfoItem label="性别" value={patientInfo.gender} />
             <PatientInfoItem label="年龄" value={formatAge(patientInfo.age)} />
             <PatientInfoItem label="科别" value={patientInfo.department} />
-            <div />
-            <PatientInfoItem label="入院日期" value={patientInfo.admissionDate} />
+            {/* 第2行第1列：病区+床号 */}
+            <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap', minWidth: 0, width: '100%' }}>
+              <span style={{ whiteSpace: 'nowrap', flexShrink: 0, fontSize: '11px', minWidth: '40px', textAlign: 'justify', textAlignLast: 'justify' }}>病区：</span>
+              <span style={{ flex: '0 1 auto', minWidth: 0, padding: '0 2px', lineHeight: '1.4', textAlign: 'left', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontSize: '11px', borderBottom: '1px solid #333', maxWidth: '70px' }}>
+                {patientInfo.ward || ''}
+              </span>
+              <span style={{ whiteSpace: 'nowrap', flexShrink: 0, fontSize: '11px', marginLeft: '4px' }}>床号：</span>
+              <span style={{ flex: '0 1 auto', minWidth: 0, padding: '0 2px', lineHeight: '1.4', textAlign: 'left', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontSize: '11px', borderBottom: '1px solid #333', maxWidth: '40px' }}>
+                {patientInfo.bedNo || ''}
+              </span>
+            </div>
+            <PatientInfoItem label="住院号" value={patientInfo.inpatientNo} noFlex />
             <PatientInfoItem label="出院日期" value={patientInfo.dischargeDate} />
-            <PatientInfoItem label="病区" value={patientInfo.ward} />
-            <PatientInfoItem label="床号" value={patientInfo.bedNo} bedWidth />
-            <PatientInfoItem label="住院号" value={patientInfo.inpatientNo} />
+            <PatientInfoItem label="入院日期" value={patientInfo.admissionDate} />
           </div>
         </div>
       )}
@@ -586,7 +594,7 @@ function HospitalHeader({
   );
 }
 
-function PatientInfoItem({ label, value, bedWidth = false }: { label: string; value?: string; bedWidth?: boolean }) {
+function PatientInfoItem({ label, value, bedWidth = false, noFlex = false }: { label: string; value?: string; bedWidth?: boolean; noFlex?: boolean }) {
   return (
     <div
       style={{
@@ -597,12 +605,13 @@ function PatientInfoItem({ label, value, bedWidth = false }: { label: string; va
         width: '100%',
       }}
     >
-      <span style={{ whiteSpace: 'nowrap', flexShrink: 0, fontSize: '11px', minWidth: '56px', textAlign: 'justify', textAlignLast: 'justify' }}>{label}：</span>
+      <span style={{ whiteSpace: 'nowrap', flexShrink: 0, fontSize: '11px', width: '5em', textAlign: 'justify', textAlignLast: 'justify', paddingRight: '4px' }}>{label}：</span>
       <span
         style={{
-          flex: 1,
+          flex: noFlex ? '0 1 auto' : 1,
           minWidth: 0,
           maxWidth: bedWidth ? '120px' : undefined,
+          width: noFlex ? 'auto' : undefined,
           padding: '0 2px',
           lineHeight: '1.4',
           textAlign: 'left',
