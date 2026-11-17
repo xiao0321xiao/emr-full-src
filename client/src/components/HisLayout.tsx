@@ -304,6 +304,7 @@ const menuItems: MenuItem[] = [
     icon: <Code size={18} />,
     children: [
       { key: 'integration-api', label: 'API接口文档', path: '/his/integration/api-doc' },
+      { key: 'integration-api-manage', label: 'API接口管理（线上端/本地部署端）', path: '/his/integration/api-manage' },
       { key: 'integration-insurance', label: '医保模拟结算', path: '/his/integration/insurance' },
       { key: 'integration-log', label: '接口运维日志', path: '/his/integration/operation-log' },
     ],

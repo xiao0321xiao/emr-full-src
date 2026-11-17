@@ -1,9 +1,33 @@
-import { useState, useMemo } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import type { ScaleConfig } from '@client/src/data/scales';
 import { Image } from '@client/src/components/ui/image';
-import { generateProceduralCover } from '@client/src/components/scale-illustrations';
+
+const CATEGORY_GRADIENTS: Record<string, string> = {
+  mood: 'from-[#dbeafe] to-[#93c5fd]',
+  psychotic: 'from-[#ede9fe] to-[#c4b5fd]',
+  personality: 'from-[#fce7f3] to-[#f9a8d4]',
+  stress: 'from-[#fed7aa] to-[#fdba74]',
+  cognitive: 'from-[#d1fae5] to-[#6ee7b7]',
+  social: 'from-[#e0e7ff] to-[#a5b4fc]',
+  marriage: 'from-[#ffe4e6] to-[#fda4af]',
+  interpersonal: 'from-[#cffafe] to-[#67e8f9]',
+  sexual: 'from-[#fae8ff] to-[#e879f9]',
+  career: 'from-[#fef3c7] to-[#fcd34d]',
+  parenting: 'from-[#dcfce7] to-[#86efac]',
+  children: 'from-[#fef9c3] to-[#fde047]',
+  symptom: 'from-[#fee2e2] to-[#fca5a5]',
+};
+
+function getScaleAbbreviation(key: string, name: string): string {
+  if (!name) return key.toUpperCase().slice(0, 4);
+  const parenMatch = name.match(/[（(]([A-Za-z0-9\-]+)[)）]/);
+  if (parenMatch) return parenMatch[1].toUpperCase();
+  const upperLetters = name.match(/[A-Z]/g);
+  if (upperLetters && upperLetters.length >= 2) return upperLetters.join('').slice(0, 5);
+  return key.toUpperCase().slice(0, 4);
+}
 
 export type ScaleCardDisplay = Pick<
   ScaleConfig,
@@ -17,11 +41,10 @@ interface ScaleCardProps {
 const ScaleCard = ({ scale }: ScaleCardProps) => {
   const hasCoverImage = !!scale.coverImage && scale.coverImage.trim() !== '';
   const [imgError, setImgError] = useState(false);
-  const ProceduralCover = useMemo(
-    () => generateProceduralCover(scale.key, scale.name, scale.category),
-    [scale.key, scale.name, scale.category],
-  );
   const showCoverImage = hasCoverImage && !imgError;
+  const gradientClass =
+    CATEGORY_GRADIENTS[scale.category] || CATEGORY_GRADIENTS.mood;
+  const abbr = getScaleAbbreviation(scale.key, scale.name);
 
   return (
     <div
@@ -30,16 +53,21 @@ const ScaleCard = ({ scale }: ScaleCardProps) => {
       onMouseEnter={(e) => { e.currentTarget.style.boxShadow = '0 8px 24px rgba(0,0,0,0.1)'; }}
       onMouseLeave={(e) => { e.currentTarget.style.boxShadow = '0 2px 8px rgba(0,0,0,0.06)'; }}
     >
-      <div className="relative w-full h-[160px] bg-gradient-to-br from-[#ebf4ff] to-[#c9deff] flex items-center justify-center overflow-hidden">
+      <div className={`relative w-full h-[160px] bg-gradient-to-br ${gradientClass} flex items-center justify-center overflow-hidden`}>
         {showCoverImage ? (
           <Image
             src={scale.coverImage}
             alt={scale.name}
             className="w-full h-full object-cover"
             onError={() => setImgError(true)}
+            placeholder="empty"
           />
         ) : (
-          <ProceduralCover />
+          <div className="absolute inset-0 flex items-center justify-center select-none pointer-events-none">
+            <span className="text-5xl md:text-6xl font-black text-white/30 tracking-wider">
+              {abbr}
+            </span>
+          </div>
         )}
         <div className="absolute inset-0 bg-gradient-to-b from-transparent to-black/5 pointer-events-none" />
       </div>

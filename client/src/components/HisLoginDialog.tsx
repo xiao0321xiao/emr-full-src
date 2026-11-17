@@ -1,5 +1,4 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { User, Lock, Eye, EyeOff, AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
@@ -26,12 +25,11 @@ interface HisLoginDialogProps {
 export default function HisLoginDialog({
   open,
   onOpenChange,
-  redirectTo = '/his/dashboard',
+  redirectTo = '/hospital',
   onSuccess,
   showCancel = false,
 }: HisLoginDialogProps) {
   const { login, isAuthenticated } = useHisAuth();
-  const navigate = useNavigate();
   const [employeeNo, setEmployeeNo] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -48,14 +46,14 @@ export default function HisLoginDialog({
     }
   }, [open]);
 
-  // 已登录时自动跳转
+  // 已登录时整页跳转，避免守卫弹回
   useEffect(() => {
     if (open && isAuthenticated) {
       onOpenChange(false);
-      navigate(redirectTo);
+      window.location.assign(redirectTo);
       onSuccess?.();
     }
-  }, [open, isAuthenticated, navigate, onOpenChange, redirectTo, onSuccess]);
+  }, [open, isAuthenticated, onOpenChange, redirectTo, onSuccess]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -75,7 +73,7 @@ export default function HisLoginDialog({
     if (success) {
       toast.success('登录成功');
       onOpenChange(false);
-      navigate(redirectTo);
+      window.location.assign(redirectTo);
       onSuccess?.();
     } else {
       setError('工号或密码错误');

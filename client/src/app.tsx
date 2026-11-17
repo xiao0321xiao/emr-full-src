@@ -131,6 +131,7 @@ const HisSecurityPage = React.lazy(() => import('./pages/His/Platform/SecurityPa
 const ApiDocPage = React.lazy(() => import('./pages/His/Integration/ApiDocPage'));
 const InsuranceSettlePage = React.lazy(() => import('./pages/His/Integration/InsuranceSettlePage'));
 const OperationLogPage = React.lazy(() => import('./pages/His/Integration/OperationLogPage'));
+const ApiManagePage = React.lazy(() => import('./pages/His/Integration/ApiManagePage'));
 const EmailTemplatesPage = React.lazy(() => import('./pages/His/Email/EmailTemplatesPage'));
 const EmailLogsPage = React.lazy(() => import('./pages/His/Email/EmailLogsPage'));
 const EmailPatientsPage = React.lazy(() => import('./pages/His/Email/EmailPatientsPage'));
@@ -468,6 +469,7 @@ const PAGE_TITLE_MAP: Array<{ pattern: RegExp; title: string }> = [
   { pattern: /^\/his\/integration\/api-doc$/, title: '接口文档' },
   { pattern: /^\/his\/integration\/insurance-settle$/, title: '医保结算' },
   { pattern: /^\/his\/integration\/operation-log$/, title: '操作日志' },
+  { pattern: /^\/his\/integration\/api-manage$/, title: 'API接口管理' },
   { pattern: /^\/his\/integration\//, title: '接口集成' },
   { pattern: /^\/his\/doctors$/, title: '医生管理' },
   { pattern: /^\/his\/nurses$/, title: '护士档案' },
@@ -719,6 +721,7 @@ const RoutesComponent = () => {
           <Route path="integration/api-doc" element={<ApiDocPage />} />
           <Route path="integration/insurance" element={<InsuranceSettlePage />} />
           <Route path="integration/operation-log" element={<OperationLogPage />} />
+          <Route path="integration/api-manage" element={<ApiManagePage />} />
         </Route>
         <Route path="hospital" element={<HisAuthGuard><Outlet /></HisAuthGuard>}>
           <Route index element={<HospitalNavPage />} />
