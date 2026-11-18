@@ -89,9 +89,18 @@ const ClinicRecordPage = () => {
     setLoading(true);
     setErrorType(null);
 
-    // 先查本地 localStorage
+    // 先查本地 localStorage；但缓存若是空壳（没有任何正文），仍要去后端取一次
     const local = getRecordById(id);
-    if (local) {
+    const localHasBody = !!(
+      local
+      && (
+        (local.chiefComplaint && local.chiefComplaint.trim())
+        || (local.presentIllness && local.presentIllness.trim())
+        || (local.physicalExam && (local.physicalExam.general || '').trim())
+        || (local.diagnoses && local.diagnoses.length > 0)
+      )
+    );
+    if (local && (localHasBody || !UUID_REGEX.test(id))) {
       setRecord(local);
       setLoading(false);
       return;
@@ -285,8 +294,29 @@ const ClinicRecordPage = () => {
   };
 
   // 后端 ClinicRecord → 本地 ClinicRecord 格式转换（全字段兜底，避免旧数据字段缺失导致白屏）
-  const convertApiToLocal = (apiRecord: import('@shared/api.interface').ClinicRecord): ClinicRecord => {
-    const safeExam = (apiRecord.physicalExam as unknown) as Record<string, unknown>;
+const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').ClinicRecord): ClinicRecord => {
+    /* 本地库直接返回 snake_case（chief_complaint / physical_exam …），
+       先统一成 camelCase，否则整篇病历取不到值、A4 打印只剩表头 */
+    const rawObj = (apiRecordInput || {}) as unknown as Record<string, unknown>;
+    const camelObj: Record<string, unknown> = {};
+    Object.keys(rawObj).forEach((k) => {
+      camelObj[k.replace(/_([a-z])/g, (_m, c) => c.toUpperCase())] = rawObj[k];
+    });
+    const apiRecord = camelObj as unknown as import('@shared/api.interface').ClinicRecord;
+/* 体格检查有时被存成一整段纯文本（旧数据/手写文书），这里统一成对象，
+       有结构的走结构，纯文本塞进 general，保证打印时正文不会整篇空白 */
+    let safeExam: Record<string, unknown> = {};
+    const rawExam = apiRecord.physicalExam as unknown;
+    if (rawExam && typeof rawExam === 'object') {
+      safeExam = rawExam as Record<string, unknown>;
+    } else if (typeof rawExam === 'string' && rawExam.trim()) {
+      try {
+        const parsed = JSON.parse(rawExam);
+        safeExam = (parsed && typeof parsed === 'object') ? parsed as Record<string, unknown> : { general: rawExam };
+      } catch {
+        safeExam = { general: rawExam };
+      }
+    }
     const safeDiagnoses = Array.isArray(apiRecord.diagnoses) ? apiRecord.diagnoses : [];
     const safePrescriptions = Array.isArray(apiRecord.prescriptions) ? apiRecord.prescriptions : [];
     const safeTreatmentPlan = Array.isArray(
@@ -333,7 +363,7 @@ const ClinicRecordPage = () => {
         cognitionNotes: typeof safeExam.cognitionNotes === 'string' ? safeExam.cognitionNotes : '',
         behavior: Array.isArray(safeExam.behavior) ? safeExam.behavior as string[] : [],
         behaviorNotes: typeof safeExam.behaviorNotes === 'string' ? safeExam.behaviorNotes : '',
-        general: typeof safeExam.general === 'string' ? safeExam.general : '',
+        general: typeof safeExam.general === 'string' ? safeExam.general.replace(/^[^：:]{0,6}[：:]\s*/,'') : '',
         notes: typeof safeExam.notes === 'string' ? safeExam.notes : '',
         customSpecialtyExams: Array.isArray(safeExam.customSpecialtyExams)
           ? (safeExam.customSpecialtyExams as { id?: string; category?: string; name?: string; result?: string; examSite?: string; examPurpose?: string; clinicalDiagnosis?: string }[])

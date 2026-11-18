@@ -22,6 +22,7 @@ import SiteGuard from './components/SiteGuard';
 import AdminAuthGuard from './components/AdminAuthGuard';
 import Layout from './components/Layout';
 import PageLoader from './components/PageLoader';
+import DisclaimerModal from './components/DisclaimerModal';
 import { HisAuthProvider, HisAuthGuard } from './contexts/HisAuthContext';
 import HomePage from './pages/Home/HomePage';
 import AssessmentPage from './pages/Assessment/AssessmentPage';
@@ -590,6 +591,7 @@ const RoutesComponent = () => {
 
   return (
     <ThemeProvider>
+      <DisclaimerModal />
     <HisAuthProvider>
       <SiteGuard>
         <ErrorBoundary key={location.pathname} fallback={errorFallback}>

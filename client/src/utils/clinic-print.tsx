@@ -721,8 +721,10 @@ export function buildPrintHtml(
         <div class="neuro-list">${neuroPsychListHtml}${supplementaryHtml}</div>`
     : '';
 
-  const vitalSigns = physExam?.general?.trim()
-    ? `一般状况：${physExam.general.trim()}`
+  /* 一般状况可能是一整段多行文本（含神经精神检查），换行要保留，否则挤成一行 */
+  const generalText = physExam?.general?.trim() ? physExam.general.trim() : '';
+  const vitalSigns = generalText
+    ? `一般状况：${generalText.replace(/\r\n|\r|\n/g, '<br>')}`
     : '';
 
   // 合并 auxiliaryExamSpecialtyExams（新字段）和 customSpecialtyExams（旧字段，兼容旧数据），按 name 去重，auxiliary 优先

@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useCallback } from 'react';
+import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   FileText,
@@ -67,6 +67,20 @@ export default function CategoryDocList({
 
   const [searchText, setSearchText] = useState('');
   const [historyCounts, setHistoryCounts] = useState<Record<number, number>>({});
+  /* 文书列表的滚动位置：点开一份文书再回来，列表不能弹回置顶 */
+  const gridRef = useRef<HTMLDivElement | null>(null);
+  const catRef = useRef<HTMLElement | null>(null);
+  const savedGridScroll = useRef(0);
+  const savedCatScroll = useRef(0);
+  const gridKey = `docListScroll:${basePath}`;
+  /* 首次挂载就取回上次的位置：页面被路由重挂时不至于从顶部开始 */
+  useEffect(() => {
+    try {
+      savedGridScroll.current = Number(sessionStorage.getItem(gridKey) || 0) || 0;
+    } catch { /* 忽略 */ }
+  }, [gridKey]);
+  /* 已建模板的文书编号（模板管理里保存过内容的） */
+  const [templateDocIds, setTemplateDocIds] = useState<Set<string>>(new Set());
 
   const visibleDocs = useMemo(() => {
     if (docIds && docIds.length > 0) {
@@ -75,6 +89,27 @@ export default function CategoryDocList({
     if (!categories || categories.length === 0) return docTemplates;
     return docTemplates.filter((d: DocTemplate) => categories.includes(d.cat));
   }, [categories, docIds]);
+  /* 读取模板库里已建过内容的文书编号，用于「已建模板」标记 */
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const res = await fetch('/api/his/emr-templates?page=1&pageSize=500');
+        const j = (await res.json()) as { items?: Array<Record<string, unknown>> };
+        const ids = new Set<string>();
+        (Array.isArray(j.items) ? j.items : []).forEach((r) => {
+          const docId = String(r.docId ?? r.doc_id ?? '');
+          const html = String(r.richHtml ?? r.rich_html ?? '');
+          if (docId && html) ids.add(docId);
+        });
+        if (alive) setTemplateDocIds(ids);
+      } catch {
+        if (alive) setTemplateDocIds(new Set());
+      }
+    })();
+    return () => { alive = false; };
+  }, []);
+
 
   // 异步加载所有文书的历史记录数（云端优先，本地兜底）
   useEffect(() => {
@@ -164,10 +199,22 @@ export default function CategoryDocList({
     );
   };
 
+  // 恢复上次滚动位置（返回列表、切分类、刷历史数都不能弹回顶部）
+  useEffect(() => {
+    const g = gridRef.current;
+    const c = catRef.current;
+    if (g && savedGridScroll.current > 0 && g.scrollTop !== savedGridScroll.current) g.scrollTop = savedGridScroll.current;
+    if (c && savedCatScroll.current > 0 && c.scrollTop !== savedCatScroll.current) c.scrollTop = savedCatScroll.current;
+  });
+
   return (
     <div className={`flex flex-col md:flex-row gap-4 h-full ${className}`}>
       {showCategoryTabs && visibleCats.length > 1 && (
-        <aside className="w-full md:w-52 flex-shrink-0 bg-white rounded-lg border border-slate-200 p-3 flex flex-col max-h-64 md:max-h-none overflow-y-auto">
+        <aside
+          ref={catRef}
+          onScroll={(e) => { savedCatScroll.current = e.currentTarget.scrollTop; }}
+          className="w-full md:w-52 flex-shrink-0 bg-white rounded-lg border border-slate-200 p-3 flex flex-col max-h-64 md:max-h-none overflow-y-auto"
+        >
           <div className="flex items-center gap-2 mb-3 px-2">
             <Folder size={18} className="text-blue-600" />
             <span className="font-semibold text-slate-800 text-sm">{title}</span>
@@ -227,7 +274,15 @@ export default function CategoryDocList({
           )}
         </div>
 
-        <div className="flex-1 overflow-y-auto -mx-1 px-1">
+        <div
+          ref={gridRef}
+          onScroll={(e) => {
+            const v = e.currentTarget.scrollTop;
+            savedGridScroll.current = v;
+            try { sessionStorage.setItem(gridKey, String(v)); } catch { /* 忽略 */ }
+          }}
+          className="flex-1 overflow-y-auto -mx-1 px-1"
+        >
           {filteredDocs.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-20 text-slate-400">
               <FileText size={40} className="mb-3 opacity-50" />
@@ -265,6 +320,18 @@ export default function CategoryDocList({
                           </div>
                           <div className="text-xs text-slate-400 mt-0.5">
                             {doc.cat} · #{doc.id}
+                          {templateDocIds.has(String(doc.id)) && (
+                            <button
+                              type="button"
+                              className="mt-1 text-[11px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-600 border border-emerald-200"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                navigate(`/hospital/emr/templates?doc=${doc.id}`);
+                              }}
+                            >
+                              已建模板 · 点此编辑
+                            </button>
+                          )}
                           </div>
                         </div>
                       </div>
