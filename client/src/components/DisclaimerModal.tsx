@@ -98,8 +98,8 @@ export default function DisclaimerModal() {
 
         <div style={{ padding: '22px 24px 8px', fontSize: '14px', lineHeight: 1.9, color: '#334155' }}>
           <p style={{ margin: 0 }}>
-            本网站心理测评结果<span style={{ color: '#b91c1c', fontWeight: 700 }}>仅供参考</span>，不具备诊断确诊效力；
-            院内系统为<span style={{ color: '#b91c1c', fontWeight: 700 }}>内部专用</span>，不对外开放，全部内容仅供娱乐使用。
+            本网站心理测评结果仅为针对您当下状态提供的<span style={{ color: '#b91c1c', fontWeight: 700 }}>参考建议</span>，不具备任何医学诊断与确诊效力；
+            站内模拟医院系统为<span style={{ color: '#b91c1c', fontWeight: 700 }}>娱乐体验工具</span>，仅供本站所有者内部使用，不对外开放。
           </p>
         </div>
 
@@ -126,7 +126,7 @@ export default function DisclaimerModal() {
               cursor: 'pointer',
             }}
           >
-            我已知晓
+            我已阅读并知晓
           </button>
         </div>
       </div>
