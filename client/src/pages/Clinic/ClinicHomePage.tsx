@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useMemo } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { Stethoscope, ArrowRight, X, FileText, Search, Shield, UserPlus, Check, ChevronDown, Plus } from 'lucide-react';
 import { logger } from '@lark-apaas/client-toolkit/logger';
@@ -39,6 +39,8 @@ const ClinicHomePage = () => {
   const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
   const [patientHighlightIdx, setPatientHighlightIdx] = useState(-1);
   const [patientSearchLoading, setPatientSearchLoading] = useState(false);
+  /* 患者列表分类：全部 / 住院 / 门诊（按患者类型过滤，默认全部） */
+  const [patientTab, setPatientTab] = useState<'all' | 'inpatient' | 'outpatient'>('all');
   const patientInputRef = useRef<HTMLInputElement>(null);
   const patientDropdownRef = useRef<HTMLDivElement>(null);
   const patientSearchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -130,6 +132,36 @@ const ClinicHomePage = () => {
       }
     }, 200);
   };
+
+  /** 无关键字时把患者库（门诊+住院）全部列出来，供挂号处直接点选 */
+  const loadAllPatients = async () => {
+    try {
+      setPatientSearchLoading(true);
+      const results = await searchPatients('');
+      setPatientResults(results.slice(0, 30));
+      setPatientHighlightIdx(-1);
+    } catch (err) {
+      logger.error('加载患者列表失败', err);
+      setPatientResults([]);
+    } finally {
+      setPatientSearchLoading(false);
+    }
+  };
+
+  /** 住院/门诊判定：patientType 为空的历史数据，按“有住院号/床号/入院日期”算住院，其余算门诊 */
+  const isInpatient = (p: Patient) =>
+    /住院|inpatient/i.test(String(p.patientType || '')) ||
+    Boolean((p as Patient & { inpatientNo?: string }).inpatientNo) ||
+    Boolean((p as Patient & { bedNo?: string }).bedNo) ||
+    Boolean((p as Patient & { admissionDate?: string }).admissionDate);
+
+  /** 按“全部 / 住院 / 门诊”过滤当前结果（只看类型，不改检索结果） */
+  const tabPatients = useMemo(() => {
+    if (patientTab === 'all') return patientResults;
+    return patientResults.filter((p) =>
+      patientTab === 'inpatient' ? isInpatient(p) : !isInpatient(p),
+    );
+  }, [patientResults, patientTab]);
 
   const selectPatient = (patient: Patient) => {
     setSelectedPatient(patient);
@@ -325,9 +357,11 @@ const ClinicHomePage = () => {
                     value={patientSearchQuery}
                     onChange={(e) => handlePatientNameChange(e.target.value)}
                     onFocus={() => {
-                      if (patientSearchQuery.trim() && patientResults.length > 0) {
-                        setShowPatientDropdown(true);
-                      }
+                      /* 点进姓名框就先弹出患者表格（没输入关键字时列出患者库全部患者），
+                         否则护士到挂号处根本看不到可选的人 */
+                      setShowPatientDropdown(true);
+                      if (!patientSearchQuery.trim()) void loadAllPatients();
+                      else if (patientResults.length > 0) setShowPatientDropdown(true);
                     }}
                     onKeyDown={handlePatientKeyDown}
                     placeholder="输入姓名搜索患者"
@@ -353,34 +387,78 @@ const ClinicHomePage = () => {
                     className="absolute left-0 right-0 top-full mt-1 z-20 bg-white border border-[#bee3f8] rounded-md shadow-lg overflow-hidden"
                   >
                     {patientResults.length > 0 ? (
+                      <div>
+                        {/* 分类：全部 / 住院 / 门诊 */}
+                        <div className="flex items-center gap-1 px-2 pt-2 pb-1 bg-white">
+                          {([
+                            { k: 'all', label: '全部', n: patientResults.length },
+                            {
+                              k: 'inpatient',
+                              label: '住院',
+                              n: patientResults.filter(isInpatient).length,
+                            },
+                            {
+                              k: 'outpatient',
+                              label: '门诊',
+                              n: patientResults.filter((p) => !isInpatient(p)).length,
+                            },
+                          ] as const).map((tab) => (
+                            <button
+                              key={tab.k}
+                              type="button"
+                              onClick={() => {
+                                setPatientTab(tab.k);
+                                setPatientHighlightIdx(-1);
+                              }}
+                              className={`px-3 py-1 text-xs rounded-[2px] border transition-colors ${
+                                patientTab === tab.k
+                                  ? 'bg-[#3182ce] text-white border-[#3182ce]'
+                                  : 'bg-white text-[#4a5568] border-[#cbd5e0] hover:bg-[#f7fafc]'
+                              }`}
+                              style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                            >
+                              {tab.label}
+                              <span className={patientTab === tab.k ? 'ml-1 text-white/80' : 'ml-1 text-[#a0aec0]'}>
+                                {tab.n}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                        {/* 表头：挂号处按表格选患者 */}
+                        <div className="grid grid-cols-[1.1fr_0.55fr_0.55fr_1fr] gap-2 px-3 py-1.5 bg-[#ebf8ff] text-xs font-medium text-[#2c5282] border-b border-[#bee3f8]">
+                          <span>姓名</span>
+                          <span>性别</span>
+                          <span>年龄</span>
+                          <span>科室</span>
+                        </div>
                       <ul className="max-h-80 overflow-y-auto">
-                        {patientResults.map((patient, idx) => (
-                          <li key={patient.id}>
+                        {tabPatients.length === 0 && (
+                          <li className="px-3 py-4 text-center text-sm text-[#a0aec0]">
+                            该分类下暂无患者
+                          </li>
+                        )}
+                        {tabPatients.map((patient, idx) => (
+                          <li key={patient.id} className="border-b border-[#f0f7ff] last:border-b-0">
                             <button
                               type="button"
                               onClick={() => selectPatient(patient)}
                               onMouseEnter={() => setPatientHighlightIdx(idx)}
-                              className={`w-full text-left px-3 py-2.5 transition-colors border-b border-[#f0f7ff] last:border-b-0 ${
+                              className={`w-full text-left px-3 py-2 transition-colors ${
                                 patientHighlightIdx === idx
                                   ? 'bg-[#ebf8ff]'
                                   : 'hover:bg-[#f7fafc]'
                               }`}
                             >
-                              <div className="flex items-center justify-between">
-                                <div className="flex items-center gap-2">
-                                  <span
-                                    className="font-medium text-[#2d3748] text-sm"
-                                    style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                                  >
-                                    {patient.name}
-                                  </span>
-                                  <span className="text-xs text-[#718096]">
-                                    {patient.gender} · {patient.age}岁
-                                  </span>
-                                </div>
-                                <span className="text-xs text-[#3182ce] font-medium">
-                                  {patient.department}
+                              <div className="grid grid-cols-[1.1fr_0.55fr_0.55fr_1fr] gap-2 items-center">
+                                <span
+                                  className="font-medium text-[#2d3748] text-sm truncate"
+                                  style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                                >
+                                  {patient.name}
                                 </span>
+                                <span className="text-xs text-[#4a5568]">{patient.gender || '-'}</span>
+                                <span className="text-xs text-[#4a5568]">{patient.age ? `${patient.age}岁` : '-'}</span>
+                                <span className="text-xs text-[#3182ce] font-medium truncate">{patient.department || '-'}</span>
                               </div>
                               <div className="text-xs text-[#718096] mt-0.5 truncate">
                                 {truncateDiagnosis(patient.diagnosis) || '暂无诊断记录'}
@@ -389,6 +467,7 @@ const ClinicHomePage = () => {
                           </li>
                         ))}
                       </ul>
+                      </div>
                     ) : null}
 
                     {patientSearchQuery.trim() && (

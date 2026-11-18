@@ -923,26 +923,26 @@ export default function ConsentSurgeryPage() {
 
         <Card className="overflow-hidden">
           <CardContent className="p-0">
-            <div className="bg-white p-8">
+            <div className="bg-white p-4 sm:p-8 max-w-full overflow-x-hidden">
                <div className="flex flex-col items-center mb-6">
-                 <div className="flex items-center gap-3">
+                 <div className="flex items-center gap-3 max-w-full">
                    <Image
                      src={nailongEmblem}
                      alt="院徽"
                      className="w-12 h-12 rounded-full object-cover flex-shrink-0"
                    />
-                   <div style={{ textAlign: 'center', minWidth: '340px' }}>
-                      <div className="text-3xl font-bold text-slate-800" style={{ letterSpacing: '3px', textAlign: 'center' }}>
+                   <div style={{ textAlign: 'center', minWidth: 0, flex: 1 }}>
+                      <div className="text-2xl sm:text-3xl font-bold text-slate-800 whitespace-nowrap" style={{ letterSpacing: '2px', textAlign: 'center' }}>
                         {hospitalName}
                       </div>
-                      <div className="text-slate-500" style={{ fontSize: '11px', letterSpacing: '2px', marginTop: '5px', textAlign: 'center', fontFamily: 'Georgia, "Times New Roman", serif' }}>
+                      <div className="text-slate-500 whitespace-nowrap" style={{ fontSize: '11px', letterSpacing: '1px', marginTop: '4px', textAlign: 'center', fontFamily: 'Georgia, "Times New Roman", serif' }}>
                         {hospitalEnName}
                       </div>
                     </div>
                   </div>
                 </div>
-               {/* 标题 */}
-               <h1 className="text-2xl font-bold text-center text-slate-800 mb-6">手术知情同意书</h1>
+               {/* 标题：弹窗标题已显示同一名称，屏幕上不再重复；打印时保留 */}
+               <h1 className="hidden print:block text-2xl font-bold text-center text-slate-800 mb-6">手术知情同意书</h1>
 
               {/* 患者信息 */}
               <div className="border border-slate-300 rounded-lg p-4 mb-6 bg-slate-50">
@@ -950,7 +950,7 @@ export default function ConsentSurgeryPage() {
                   <User className="w-4 h-4" />
                   患者基本信息
                 </h3>
-                <div className="grid grid-cols-2 md:grid-cols-3 gap-3 text-sm">
+                <div className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm [&>div]:min-w-0">
                   <div className="flex items-center gap-1">
                     <span className="text-slate-500 flex-shrink-0">姓名：</span>
                     <Input

@@ -71,7 +71,9 @@ export function A4DocumentDialog({
         >
           <div
             style={{
-              width: `${PAPER_WIDTH}px`,
+              width: '100%',
+              maxWidth: `${PAPER_WIDTH}px`,
+              minWidth: 0,
               minHeight: '1123px',
               height: 'auto',
               margin: '0 auto',

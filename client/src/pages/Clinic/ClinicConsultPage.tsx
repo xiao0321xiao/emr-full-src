@@ -181,6 +181,7 @@ import {
   type ScaleForExam,
 } from '@client/src/data/scales';
 import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
+import { resolveShareUrl } from '@client/src/utils/share-url';
 import { QRCodeSVG } from 'qrcode.react';
 import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
 import { getDiagnosisDisplayName, isCustomDiagnosisKey, resolveDiagnosisItemName } from '@client/src/utils/icd-diagnosis-map';
@@ -2670,10 +2671,15 @@ const ClinicConsultPage = () => {
     customNames: Record<string, string>,
   ) => {
     const parts: string[] = [];
+    /* 同一个检查项可能同时挂在“专科检查”和别的分类下，按名称去重，避免文书里出现两遍 */
+    const emitted = new Set<string>();
     for (const cat of AUXILIARY_EXAM_CATEGORIES) {
       for (const item of cat.items) {
         const state = checked[item.key];
         if (state?.checked) {
+          const dedupName = String(item.name || '').trim();
+          if (dedupName && emitted.has(dedupName)) continue;
+          if (dedupName) emitted.add(dedupName);
           const result = state.result.trim();
           let line: string;
           if (result) {
@@ -2688,7 +2694,8 @@ const ClinicConsultPage = () => {
             line += `\n[${appParts.join(' | ')}]`;
           }
           // 心理测评量表附加扫码测评提示
-          if (item.isScale) {
+          // 心理测评量表：只有还没出结果时才提示“扫码测评”，已查过的不要再挂这个字样
+          if (item.isScale && !result) {
             line += '（扫码测评）';
           }
           parts.push(line);
@@ -3972,6 +3979,10 @@ const ClinicConsultPage = () => {
                          {(() => {
                            const scaleKey = getScaleKeyFromAuxExamKey(item.key);
                            if (!scaleKey) return null;
+                           /* 报告已经出来（result 有内容）就不再显示“扫码测评”二维码，
+                              否则会出现“已查”却还挂着扫码入口的情况。 */
+                           const st0 = auxExamChecked[item.key];
+                           if (st0 && String(st0.result || '').trim()) return null;
                            const scaleParams = new URLSearchParams();
                            scaleParams.set('scales', scaleKey);
                            if (editId && UUID_REGEX.test(editId)) scaleParams.set('clinicRecordId', editId);
@@ -3979,7 +3990,7 @@ const ClinicConsultPage = () => {
                            if (record.gender) scaleParams.set('gender', record.gender);
                            if (record.age) scaleParams.set('age', String(record.age));
                            if (record.department) scaleParams.set('department', record.department);
-                           const scaleUrl = resolveAppUrl(`/clinic/assessment-task?${scaleParams.toString()}`);
+                           const scaleUrl = resolveShareUrl(`/clinic/assessment-task?${scaleParams.toString()}`);
                            return (
                              <div className="mt-2 pt-2 border-t border-[#bee3f8]/60 flex items-center gap-2">
                                <MemoizedQRCode value={scaleUrl} size={56} />
