@@ -675,6 +675,35 @@ export default function TemplateEditorPage() {
     }
   }, [templateId]);
 
+  // Preview mode: recursively strip contenteditable from all child elements
+  useEffect(() => {
+    if (!isPreview) return;
+    const editor = editorRef.current;
+    if (!editor) return;
+
+    const stripEditable = (root: HTMLElement): void => {
+      const all = root.querySelectorAll('[contenteditable]');
+      for (let i = 0; i < all.length; i++) {
+        const el = all[i] as HTMLElement;
+        el.setAttribute('contenteditable', 'false');
+      }
+    };
+
+    stripEditable(editor);
+
+    const observer = new MutationObserver(() => {
+      stripEditable(editor);
+    });
+    observer.observe(editor, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['contenteditable'],
+    });
+
+    return () => observer.disconnect();
+  }, [isPreview, templateId]);
+
   // Update word count
   const updateWordCount = useCallback(() => {
     if (editorRef.current) {
