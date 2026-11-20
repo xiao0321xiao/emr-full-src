@@ -1,5 +1,5 @@
 import { useRef, useState, useEffect, useCallback } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { emrDocs } from '@client/src/api';
 import {
@@ -608,6 +608,9 @@ function TableInsertPicker({ onInsert }: { onInsert: (rows: number, cols: number
 // ---------- Main Component ----------
 export default function TemplateEditorPage() {
   const { templateId } = useParams<{ templateId: string }>();
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const isPreview = searchParams.get('preview') === '1';
   const editorRef = useRef<HTMLDivElement>(null);
   const [activeMenu, setActiveMenu] = useState<string | null>(null);
   const [fontFamily, setFontFamily] = useState('宋体');
@@ -1081,7 +1084,71 @@ ${content}
         .template-editor-scroll::-webkit-scrollbar-thumb:hover { background: #aab4c1; }
         .template-editor-scroll { scrollbar-width: thin; scrollbar-color: #c7ced8 #f1f3f6; }
       `}</style>
-      {/* Title bar */}
+      {/* Preview header bar */}
+      {isPreview ? (
+        <div
+          style={{
+            height: 32,
+            backgroundColor: '#2b6cb0',
+            color: '#fff',
+            display: 'flex',
+            alignItems: 'center',
+            padding: '0 12px',
+            fontSize: 13,
+            gap: 12,
+          }}
+        >
+          <button
+            onClick={() => navigate('/hospital/emr/templates')}
+            style={{
+              background: 'rgba(255,255,255,0.2)',
+              border: 'none',
+              color: '#fff',
+              padding: '4px 10px',
+              borderRadius: 3,
+              cursor: 'pointer',
+              fontSize: 12,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 4,
+            }}
+          >
+            ← 返回模板列表
+          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 1 }}>
+            <FileText size={16} />
+            <span>{templateName} - 模板预览</span>
+            <span
+              style={{
+                fontSize: 11,
+                backgroundColor: 'rgba(255,255,255,0.2)',
+                padding: '1px 6px',
+                borderRadius: 3,
+              }}
+            >
+              只读
+            </span>
+          </div>
+          <button
+            onClick={handlePrintPreview}
+            style={{
+              background: 'rgba(255,255,255,0.2)',
+              border: 'none',
+              color: '#fff',
+              padding: '4px 10px',
+              borderRadius: 3,
+              cursor: 'pointer',
+              fontSize: 12,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 4,
+            }}
+          >
+            <Printer size={14} />
+            打印预览
+          </button>
+        </div>
+      ) : (
       <div
         style={{
           height: 32,
@@ -1137,8 +1204,10 @@ ${content}
           </button>
         </div>
       </div>
+      )}
 
       {/* Menu bar */}
+      {!isPreview && (
       <div
         id="menu-bar"
         style={{
@@ -1225,8 +1294,10 @@ ${content}
           );
         })}
       </div>
+      )}
 
       {/* Format toolbar */}
+      {!isPreview && (
       <div
         style={{
           height: 40,
@@ -1463,6 +1534,7 @@ ${content}
           </button>
         </div>
       </div>
+      )}
 
       {/* Main area: editor + field library */}
       <div
@@ -1518,7 +1590,7 @@ ${content}
               {/* A4 editor */}
               <div
                 ref={editorRef}
-                contentEditable
+                contentEditable={!isPreview}
                 suppressContentEditableWarning
                 onInput={updateWordCount}
                 onClick={() => setShowTablePicker(false)}
@@ -1526,6 +1598,8 @@ ${content}
                   width: A4_WIDTH,
                   height: A4_HEIGHT,
                   backgroundColor: '#fff',
+                  userSelect: isPreview ? 'text' : 'text',
+                  cursor: isPreview ? 'default' : 'text',
                   padding: `${marginCm.top * 96 / 2.54}px ${marginCm.right * 96 / 2.54}px ${marginCm.bottom * 96 / 2.54}px ${marginCm.left * 96 / 2.54}px`,
                   fontFamily: '"SimSun", "宋体", serif',
                   fontSize: 14,

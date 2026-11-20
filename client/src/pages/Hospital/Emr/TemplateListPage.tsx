@@ -200,7 +200,7 @@ export default function TemplateListPage() {
 
   const handlePreview = () => {
     if (!selectedTemplateId) return;
-    navigate(`/hospital/emr/templates/${selectedTemplateId}`);
+    navigate(`/hospital/emr/templates/${selectedTemplateId}?preview=1`);
   };
 
   const handleRefresh = () => {
