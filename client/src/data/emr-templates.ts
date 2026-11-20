@@ -1,3 +1,5 @@
+import { emrDocs } from '@client/src/api';
+
 export interface EmrTemplate {
   id: string;
   code: string;
@@ -727,6 +729,7 @@ export function getTemplateFields(templateId: string): TemplateField[] {
   return t?.fields ?? [];
 }
 
+
 export function getLeafCategories(): TemplateCategory[] {
   const leaves: TemplateCategory[] = [];
   for (const cat of MOCK_CATEGORIES) {
@@ -738,3 +741,25 @@ export function getLeafCategories(): TemplateCategory[] {
   }
   return leaves;
 }
+
+export async function syncHomepageTemplateContent(): Promise<boolean> {
+  if (typeof window === 'undefined') return false;
+  const templates = getTemplates();
+  const homepage = templates.find((t) => t.code === 'EMR-TPL-011');
+  if (!homepage) return false;
+  if (homepage.content && homepage.content.trim().length > 0) {
+    return true;
+  }
+  try {
+    const res = await emrDocs.listDocRecords({ docId: 11 });
+    const record = res?.items?.[0];
+    if (record?.richHtml) {
+      updateTemplate(homepage.id, { content: record.richHtml });
+      return true;
+    }
+    return false;
+  } catch (e) {
+    return false;
+  }
+}
+
