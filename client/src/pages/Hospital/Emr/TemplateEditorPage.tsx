@@ -1,6 +1,7 @@
 import { useRef, useState, useEffect, useCallback } from 'react';
 import { useParams } from 'react-router-dom';
 import { toast } from 'sonner';
+import { emrDocs } from '@client/src/api';
 import {
   getTemplateById,
   updateTemplate,
@@ -644,6 +645,17 @@ export default function TemplateEditorPage() {
       if (tmpl) {
         if (tmpl.content && tmpl.content.trim().length > 0) {
           editorRef.current.innerHTML = tmpl.content;
+        } else if (tmpl.code === 'EMR-TPL-011') {
+          const editor = editorRef.current;
+          editor.innerHTML = getInitialContent();
+          emrDocs.listDocRecords({ docId: 11 }).then((res) => {
+            const record = res?.items?.[0];
+            if (record?.richHtml && editorRef.current === editor) {
+              editorRef.current.innerHTML = record.richHtml;
+            }
+          }).catch(() => {
+            // 接口不可用时保留初始空模板，不报错不阻塞
+          });
         } else if (tmpl.fields && tmpl.fields.length > 0) {
           editorRef.current.innerHTML = generateContentFromFields(tmpl.fields, tmpl.name);
         } else {

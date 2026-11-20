@@ -506,18 +506,49 @@ const MOCK_TEMPLATES: EmrTemplate[] = [
   },
 ];
 
+const HOMEPAGE_TEMPLATE: EmrTemplate = {
+  id: 'tpl_homepage_011',
+  code: 'EMR-TPL-011',
+  name: '住院病案首页',
+  category: '病案首页',
+  categoryId: 'cat_homepage',
+  version: 'V1.0',
+  paperSize: 'A4',
+  fontFamily: '宋体',
+  fontSize: 14,
+  singleDoublePage: 'single',
+  showHeaderFooter: true,
+  content: '',
+  fields: MOCK_FIELDS.slice(0, 8),
+  createdAt: now - 30 * day,
+  createdBy: '系统',
+  updatedAt: now - 30 * day,
+  updatedBy: '系统',
+  audited: true,
+  auditor: '医务科',
+};
+
 function loadFromStorage(): EmrTemplate[] {
   if (typeof window === 'undefined') return MOCK_TEMPLATES;
+  let templates: EmrTemplate[];
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      return JSON.parse(raw) as EmrTemplate[];
-    }
+    templates = raw ? (JSON.parse(raw) as EmrTemplate[]) : MOCK_TEMPLATES;
   } catch (e) {
-    // ignore
+    templates = MOCK_TEMPLATES;
   }
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(MOCK_TEMPLATES));
-  return MOCK_TEMPLATES;
+
+  const hasHomepage = templates.some((t) => t.code === 'EMR-TPL-011');
+  if (!hasHomepage) {
+    templates = [...templates, HOMEPAGE_TEMPLATE];
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(templates));
+    } catch (e) {
+      // ignore
+    }
+  }
+
+  return templates;
 }
 
 function saveToStorage(templates: EmrTemplate[]): void {
@@ -526,6 +557,11 @@ function saveToStorage(templates: EmrTemplate[]): void {
 }
 
 export const MOCK_CATEGORIES: TemplateCategory[] = [
+  {
+    id: 'cat_homepage',
+    name: '病案首页',
+    count: 1,
+  },
   {
     id: 'cat_psychology',
     name: '精神心理科',
