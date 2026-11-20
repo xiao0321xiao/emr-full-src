@@ -21,6 +21,7 @@ import {
   getTemplatesByCategory,
   getTemplateVersions,
   deleteTemplate,
+  syncHomepageTemplateContent,
   type EmrTemplate,
   type TemplateCategory,
 } from '@client/src/data/emr-templates';
@@ -146,6 +147,15 @@ export default function TemplateListPage() {
     }
   }, [selectedTemplateId]);
 
+  useEffect(() => {
+    syncHomepageTemplateContent().then((synced) => {
+      if (synced) {
+        const list = getTemplatesByCategory(selectedCategoryId);
+        setTemplates(list);
+      }
+    });
+  }, []);
+
   const handleToggleExpand = (id: string) => {
     setExpanded((prev) => {
       const next = new Set(prev);
@@ -190,7 +200,7 @@ export default function TemplateListPage() {
 
   const handlePreview = () => {
     if (!selectedTemplateId) return;
-    toast.info('预览功能开发中');
+    navigate(`/hospital/emr/templates/${selectedTemplateId}`);
   };
 
   const handleRefresh = () => {
