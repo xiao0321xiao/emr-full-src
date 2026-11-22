@@ -1097,10 +1097,16 @@ export default function DocFormPage() {
     });
   };
 
-  // AI 按模板字段帮写文本框内容；失败抛出，由上层统一提示
-  const runAiField = async (field: DocField, instruction = '', scope: 'field' | 'all' = 'field') => {
-    const draft = String(record?.formData[field.key] ?? '');
-    const filledContext = Object.entries(record?.formData || {})
+  // AI 按模板字段帮写文本框内容；失败抛出，由上层统一提示；返回最终写入值
+  const runAiField = async (
+    field: DocField,
+    instruction = '',
+    scope: 'field' | 'all' = 'field',
+    baseFormData?: Record<string, string | string[]>,
+  ): Promise<string> => {
+    const source = baseFormData ?? record?.formData;
+    const draft = String(source?.[field.key] ?? '');
+    const filledContext = Object.entries(source || {})
       .filter(([k, v]) => k !== field.key && v != null && String(v).trim() !== '')
       .map(([k, v]) => {
         const f = template.fields.find((ff: DocField) => ff.key === k);
@@ -1138,6 +1144,7 @@ export default function DocFormPage() {
       if (hit) finalValue = hit;
     }
     commitAiFieldValue(field.key, finalValue);
+    return finalValue;
   };
 
   // AI 一键生成整份文书：逐字段自动回填（跳过已填、签名与身份类字段）
@@ -1155,9 +1162,14 @@ export default function DocFormPage() {
       return;
     }
     setAiLoading(true);
+    // 逐字段回填时维护本地累积表单，使后续字段能参考前序已生成内容作为上下文
+    const acc: Record<string, string | string[]> = { ...(record?.formData || {}) };
     let fail = 0;
     for (const f of targets) {
-      try { await runAiField(f, instruction, 'all'); } catch { fail += 1; }
+      try {
+        const v = await runAiField(f, instruction, 'all', acc);
+        acc[f.key] = v;
+      } catch { fail += 1; }
     }
     setAiLoading(false);
     if (fail === 0) toast.success(`AI 已一键生成整份文书（${targets.length} 项），请逐项核对`);
