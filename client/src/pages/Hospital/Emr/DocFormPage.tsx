@@ -1668,10 +1668,6 @@ export default function DocFormPage() {
     const abortToken = { cancelled: false };
     exportAbortRef.current = abortToken;
 
-    const doctorField = template.fields.find((f: DocField) => f.type === 'doctor');
-    const exportDoctorName = doctorField
-      ? (Array.isArray(record.formData[doctorField.key]) ? (record.formData[doctorField.key] as string[])[0] || '' : String(record.formData[doctorField.key] || ''))
-      : '';
     const stampUrl = isStampEnabled && stamped
       ? new URL(hospitalStampImg, window.location.href).href
       : '';
@@ -1689,8 +1685,8 @@ export default function DocFormPage() {
       : buildViewDocumentHtml(
           template,
           record.formData as Record<string, string[]>,
-          exportDoctorName,
-          !!exportDoctorName,
+          record.doctorName || '',
+          record.doctorSigned || false,
           hospitalName,
           hospitalEnName,
           isStampEnabled && stamped,
