@@ -27,7 +27,6 @@ import type {
   ClinicAssessmentResult,
   SearchAssessmentsResponse,
   AssessmentRecord,
-  GetAssessmentBatchResponse,
 } from '@shared/api.interface';
 
 @Injectable()
@@ -102,28 +101,59 @@ export class AssessmentService {
     if (appUserId) {
       values.appUserId = appUserId;
     }
-    const safeClinicRecordId = this.safeUuid(dto.clinicRecordId);
-    if (safeClinicRecordId) {
-      values.clinicRecordId = safeClinicRecordId;
-      const existing = await this.db
-        .select({ id: assessments.id })
-        .from(assessments)
-        .where(
-          and(
-            eq(assessments.clinicRecordId, safeClinicRecordId),
-            eq(assessments.scaleKey, dto.scaleKey),
-          ),
-        )
+    const requestedClinicRecordId = this.safeUuid(dto.clinicRecordId);
+    let safeClinicRecordId = requestedClinicRecordId;
+    if (requestedClinicRecordId) {
+      /* 扫码测评常带着本地 EMR 的病历号，这个病历在云端库里可能并不存在。
+         直接写 clinic_record_id 会撞外键，Postgres 抛 500，前端就一直卡在“正在提交”。
+         这里先确认病历存在，不存在就按“未关联病历”保存，测评本身不能因此失败。 */
+      const recordExists = await this.db
+        .select({ id: clinicRecords.id })
+        .from(clinicRecords)
+        .where(eq(clinicRecords.id, requestedClinicRecordId))
         .limit(1);
-      if (existing.length > 0) {
-        throw new ConflictException('该病历已完成此测评，请勿重复提交');
+      if (recordExists.length === 0) {
+        this.logger.warn(
+          `测评携带的病历不存在（${requestedClinicRecordId}），改为未关联保存`,
+        );
+        safeClinicRecordId = undefined;
+      } else {
+        values.clinicRecordId = requestedClinicRecordId;
+        const existing = await this.db
+          .select({ id: assessments.id })
+          .from(assessments)
+          .where(
+            and(
+              eq(assessments.clinicRecordId, requestedClinicRecordId),
+              eq(assessments.scaleKey, dto.scaleKey),
+            ),
+          )
+          .limit(1);
+        if (existing.length > 0) {
+          throw new ConflictException('该病历已完成此测评，请勿重复提交');
+        }
       }
     }
 
-    const [row] = await this.db
-      .insert(assessments)
-      .values(values as typeof assessments.$inferInsert)
-      .returning({ id: assessments.id });
+    let row: { id: string } | undefined;
+    try {
+      [row] = await this.db
+        .insert(assessments)
+        .values(values as typeof assessments.$inferInsert)
+        .returning({ id: assessments.id });
+    } catch (insertErr) {
+      if (!safeClinicRecordId) throw insertErr;
+      /* 外键兜底：即使前面查到存在，也可能存在并发删除/权限差异，重试一次不带病历号 */
+      this.logger.warn(
+        `测评写入带病历号失败，改为未关联保存：${insertErr instanceof Error ? insertErr.message : String(insertErr)}`,
+      );
+      delete (values as Record<string, unknown>).clinicRecordId;
+      safeClinicRecordId = undefined;
+      [row] = await this.db
+        .insert(assessments)
+        .values(values as typeof assessments.$inferInsert)
+        .returning({ id: assessments.id });
+    }
 
     if (!row) {
       throw new Error('创建测评记录失败');
@@ -207,51 +237,6 @@ export class AssessmentService {
       // assessment_codes 没有 clinic_record_id 字段，不从这里返回
       expiresAt: row.expiresAt ? row.expiresAt.toISOString() : undefined,
       usedAt: row.usedAt ? row.usedAt.toISOString() : undefined,
-    };
-  }
-
-  /**
-   * 按 batchId 获取该批次下所有测评码及状态
-   */
-  async getAssessmentBatch(batchId: string): Promise<GetAssessmentBatchResponse> {
-    const rows = await this.db
-      .select()
-      .from(assessmentCodes)
-      .where(eq(assessmentCodes.batchId, batchId))
-      .orderBy(assessmentCodes.scaleKey);
-
-    if (rows.length === 0) {
-      throw new NotFoundException('测评码批次不存在');
-    }
-
-    const now = Date.now();
-    const items = rows.map((row) => {
-      const isExpired = row.expiresAt && row.expiresAt.getTime() < now;
-      const isCompleted = row.status === 'completed' || row.status === 'used';
-      let status: 'active' | 'completed' | 'expired';
-      if (isCompleted) {
-        status = 'completed';
-      } else if (isExpired) {
-        status = 'expired';
-      } else {
-        status = 'active';
-      }
-      return {
-        code: row.code,
-        scaleKey: row.scaleKey,
-        scaleName: row.scaleName,
-        status,
-      };
-    });
-
-    const allCompleted = items.every((it) => it.status === 'completed');
-    const patientName = rows[0].patientName ?? undefined;
-
-    return {
-      batchId,
-      patientName,
-      items,
-      allCompleted,
     };
   }
 

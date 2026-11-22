@@ -32,8 +32,25 @@ import type {
   ForgotPasswordVerifyResponse,
   ForgotPasswordResetRequest,
   ForgotPasswordResetResponse,
-  GetAssessmentBatchResponse,
 } from '@shared/api.interface';
+
+/** 本地 API 的测评数据是 snake_case（scale_name/total_score/result_level…），
+ *  页面与缓存统一按 camelCase 使用，这里在入口处转一次，避免卡片标题、总分、
+ *  结果等级全部空白。 */
+function camelizeApiData(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(camelizeApiData);
+  if (value && typeof value === 'object') {
+    const source = value as Record<string, unknown>;
+    const out: Record<string, unknown> = {};
+    Object.keys(source).forEach((key) => {
+      const camelKey = key.replace(/^_+/, '').replace(/_([a-z])/g, (_m, c: string) => c.toUpperCase());
+      out[camelKey || key] = camelizeApiData(source[key]);
+    });
+    return out;
+  }
+  return value;
+}
+
 
 export async function createAssessment(
   data: CreateAssessmentRequest,
@@ -52,6 +69,23 @@ export async function createAssessment(
     });
     return response.data;
   } catch (error) {
+    /* 扫码测评的患者是未登录用户，浏览器里可能残留过期的 user_token；
+       带过期 token 请求会被网关 401/403，表现为一直转圈或提交失败。
+       这时去掉 token 再提交一次，匿名提交通道本身是允许的。 */
+    const status = (error as { response?: { status?: number } })?.response?.status;
+    if (userToken && (status === 401 || status === 403)) {
+      try {
+        const retry = await axiosForBackend({
+          url: '/api/assessments',
+          method: 'POST',
+          data,
+        });
+        return retry.data;
+      } catch (retryErr) {
+        logger.error('创建测评记录失败（去除 token 重试后仍失败）', retryErr);
+        throw retryErr;
+      }
+    }
     logger.error('创建测评记录失败', error);
     throw error;
   }
@@ -65,7 +99,7 @@ export async function getAssessment(
       url: `/api/assessments/${id}`,
       method: 'GET',
     });
-    return response.data;
+    return camelizeApiData(response.data) as unknown as GetAssessmentResponse;
   } catch (error) {
     logger.error('获取测评记录失败', error);
     throw error;
@@ -100,7 +134,9 @@ export async function getAssessmentsByClinicRecordId(
       url: `/api/assessments/by-clinic-record/${clinicRecordId}`,
       method: 'GET',
     });
-    return response.data;
+    return (Array.isArray(response.data)
+      ? response.data.map(camelizeApiData)
+      : camelizeApiData(response.data)) as unknown as ClinicAssessmentResult[];
   } catch (error) {
     logger.error('获取病历测评结果失败', error);
     throw error;
@@ -133,21 +169,6 @@ export async function getAssessmentCode(
     return response.data;
   } catch (error) {
     logger.error('获取测评码状态失败', error);
-    throw error;
-  }
-}
-
-export async function getAssessmentBatch(
-  batchId: string
-): Promise<GetAssessmentBatchResponse> {
-  try {
-    const response = await axiosForBackend({
-      url: `/api/assessments/codes/batch/${encodeURIComponent(batchId)}`,
-      method: 'GET',
-    });
-    return response.data;
-  } catch (error) {
-    logger.error('获取测评码批次失败', error);
     throw error;
   }
 }
@@ -216,7 +237,7 @@ export async function adminGetAssessment(
       method: 'GET',
       headers: token ? { Authorization: `Bearer ${token}` } : undefined,
     });
-    return response.data;
+    return camelizeApiData(response.data) as unknown as GetAssessmentResponse;
   } catch (error) {
     logger.error('获取测评详情失败', error);
     throw error;

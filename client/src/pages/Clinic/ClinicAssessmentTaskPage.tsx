@@ -618,6 +618,11 @@ const ClinicAssessmentTaskInner: React.FC = () => {
               onComplete={handleComplete}
               onBackHome={() => navigate('/')}
             />
+            {phase === 'quiz' && submitError && (
+              <div className="mt-3 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-600">
+                提交失败：{submitError}
+              </div>
+            )}
             {phase === 'submitting' && (
               <div className="fixed inset-0 bg-black/30 flex items-center justify-center z-50">
                 <div className="bg-white rounded-lg p-6 flex flex-col items-center gap-3">
