@@ -419,6 +419,9 @@ const ClinicAssessmentTaskInner: React.FC = () => {
         };
         const status = axiosErr.response?.status;
         const serverMsg = axiosErr.response?.data?.error?.message;
+        if (status === 409) {
+          setExclusiveUsed(true);
+        }
         const fallback =
           status === 404
             ? '提交接口不存在（404），请联系技术人员处理'
