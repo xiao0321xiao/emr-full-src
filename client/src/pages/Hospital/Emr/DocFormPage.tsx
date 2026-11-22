@@ -1164,6 +1164,7 @@ export default function DocFormPage() {
   };
 
   const openAiPrompt = (field?: DocField) => {
+    if (aiLoading) return;
     setAiTargetField(field ?? null);
     setAiPromptText('');
     setAiPromptOpen(true);
@@ -2372,7 +2373,8 @@ export default function DocFormPage() {
                       </div>
                     ) : undefined,
                     aiAvailable ? (f: DocField) => openAiPrompt(f) : undefined,
-                    aiTargetField?.key ?? null
+                    aiTargetField?.key ?? null,
+                    aiLoading
                   )}
             </div>
 
@@ -2825,7 +2827,8 @@ function renderFormSections(
   templateName?: string,
   patientInfoBar?: React.ReactNode,
   onAiField?: (field: DocField) => void,
-  aiTargetKey?: string | null
+  aiTargetKey?: string | null,
+  aiBusy?: boolean
 ) {
   const sections: { name: string; fields: DocField[] }[] = [];
   let currentSection = '';
@@ -2891,7 +2894,7 @@ function renderFormSections(
     const loading = aiTargetKey === f.key;
     return (
       <div className="mt-1 flex justify-end print:hidden">
-        <Button size="sm" variant="ghost" className="h-6 gap-1 text-xs text-slate-500 px-2" disabled={loading} onClick={() => onAiField?.(f)}>
+        <Button size="sm" variant="ghost" className="h-6 gap-1 text-xs text-slate-500 px-2" disabled={loading || !!aiBusy} onClick={() => onAiField?.(f)}>
           {loading ? <Loader2 size={12} className="animate-spin" /> : <Sparkles size={12} />}
           AI 生成本节
         </Button>
