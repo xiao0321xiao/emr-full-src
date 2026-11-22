@@ -1335,6 +1335,7 @@ export default function ConsentSurgeryPage() {
                            editable
                            variant="text"
                            onSelect={handleDoctorSelect}
+                           onChange={(names) => setSurgeonName(names[0] || '')}
                            onRevoke={() => setDoctorSigned(false)}
                            label="经治医师签名"
                            width={140}
@@ -1347,6 +1348,7 @@ export default function ConsentSurgeryPage() {
                            editable
                            variant="text"
                            onSelect={handleSeniorDoctorSelect}
+                           onChange={(names) => setSeniorDoctorName(names[0] || '')}
                            onRevoke={() => setSeniorDoctorSigned(false)}
                            label="上级医师签名"
                            width={140}

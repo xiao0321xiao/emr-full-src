@@ -704,6 +704,7 @@ export default function ConsentNarcoticsPage() {
                   editable
                   variant="text"
                   onSelect={handleDoctorSelect}
+                  onChange={(names) => updateField('doctorName', names[0] || '')}
                   onRevoke={() => updateField('doctorSigned', false)}
                   label="经治医师签名"
                   width={140}
