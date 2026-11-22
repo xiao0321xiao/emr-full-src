@@ -19,6 +19,8 @@ import {
   Microscope,
   Activity,
   Printer,
+  Eye,
+  X,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -274,6 +276,7 @@ export default function EmrOrdersPage() {
   const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
   const [searchDrug, setSearchDrug] = useState<string>('');
   const [selectedOrders, setSelectedOrders] = useState<string[]>([]);
+  const [viewMode, setViewMode] = useState(false);
   const [longTermOrders, setLongTermOrders] = useState<OrderItem[]>(INITIAL_LONG_TERM_ORDERS);
   const [tempOrders, setTempOrders] = useState<OrderItem[]>(INITIAL_TEMP_ORDERS);
 
@@ -682,6 +685,14 @@ export default function EmrOrdersPage() {
     printDocument(buildPrintHtml(), '医嘱单');
   };
 
+  const handlePreview = () => {
+    if (!selectedPatient) {
+      toast.info('请先选择患者');
+      return;
+    }
+    setViewMode(true);
+  };
+
   return (
     <div className="h-[calc(100vh-6rem)] flex flex-col lg:flex-row gap-4">
       {/* 左侧患者信息 + 医嘱分类 */}
@@ -783,6 +794,10 @@ export default function EmrOrdersPage() {
               <Button size="sm" variant="outline" onClick={handleBatchDelete}>
                 <Trash2 className="w-4 h-4 mr-1" />
                 批量删除
+              </Button>
+              <Button size="sm" variant="outline" onClick={handlePreview}>
+                <Eye className="w-4 h-4 mr-1" />
+                查看
               </Button>
               <Button size="sm" variant="outline" onClick={handlePrint}>
                 <Printer className="w-4 h-4 mr-1" />
@@ -1070,6 +1085,35 @@ export default function EmrOrdersPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* A4 查看预览 */}
+      {viewMode && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+          <div className="relative bg-white rounded-lg shadow-2xl max-w-4xl w-full max-h-[95vh] flex flex-col">
+            <div className="flex items-center justify-between px-4 py-3 border-b bg-slate-50 rounded-t-lg">
+              <div className="flex items-center gap-2">
+                <FileText className="w-4 h-4 text-slate-500" />
+                <span className="font-medium text-slate-700">医嘱单 - A4 预览</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button size="sm" variant="outline" onClick={handlePrint}>
+                  <Printer className="w-3.5 h-3.5 mr-1" />打印
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => setViewMode(false)} aria-label="关闭">
+                  <X className="w-4 h-4" />
+                </Button>
+              </div>
+            </div>
+            <div className="flex-1 overflow-auto p-6 bg-slate-100 flex justify-center">
+              <iframe
+                title="医嘱单预览"
+                srcDoc={buildPrintHtml()}
+                style={{ width: '794px', minHeight: '1123px', height: '1123px', border: '1px solid #cbd5e1', boxShadow: '0 4px 20px rgba(0,0,0,0.1)', background: '#fff' }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
