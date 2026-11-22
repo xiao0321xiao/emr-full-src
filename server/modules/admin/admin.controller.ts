@@ -716,7 +716,7 @@ export class AdminController {
   async toggleEmailTemplate(
     @Req() req: Request,
     @Param('id') id: string,
-  ): Promise<{ isDefault: boolean }> {
+  ): Promise<EmailTemplate> {
     await this.validateToken(req);
     return this.mailService.toggleTemplate(id);
   }

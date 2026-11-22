@@ -409,7 +409,7 @@ export default function ExamModulePage({
 
   const handleStartExam = async (item: HisExamRequest) => {
     try {
-      await hisApi.updateExamStatus(item.id, 'processing');
+      await hisApi.executeExam(item.id);
       await loadData();
       toast('已开始检查');
     } catch (err) {
