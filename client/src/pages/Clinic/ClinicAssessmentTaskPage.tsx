@@ -1,6 +1,7 @@
 import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
-import { Home, ChevronRight, CheckCircle2, Loader2, AlertTriangle } from 'lucide-react';
+import { ErrorBoundary } from 'react-error-boundary';
+import { Home, ChevronRight, CheckCircle2, Loader2, AlertTriangle, RotateCcw } from 'lucide-react';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { Button } from '@client/src/components/ui/button';
 import { scales, type ScaleConfig, SCALE_LIST_FOR_EXAM } from '@client/src/data/scales';
@@ -108,7 +109,7 @@ function findScaleByKey(rawKey: string): ScaleConfig | null {
   return null;
 }
 
-const ClinicAssessmentTaskPage: React.FC = () => {
+const ClinicAssessmentTaskInner: React.FC = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
 
@@ -120,10 +121,14 @@ const ClinicAssessmentTaskPage: React.FC = () => {
   const ageParam = searchParams.get('age') || '';
   const departmentParam = searchParams.get('department') || '';
   const educationParam = searchParams.get('education') || '';
-  const scaleKeyList = scaleKeysParam
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean);
+  const scaleKeyList = useMemo(
+    () =>
+      scaleKeysParam
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean),
+    [scaleKeysParam],
+  );
 
   const [exclusiveUsed, setExclusiveUsed] = useState<boolean>(false);
   const [codeInfo, setCodeInfo] = useState<import('@shared/api.interface').GetAssessmentCodeResponse | null>(null);
@@ -131,6 +136,22 @@ const ClinicAssessmentTaskPage: React.FC = () => {
   const [codeError, setCodeError] = useState<string | null>(null);
   const [completedScaleKeys, setCompletedScaleKeys] = useState<Set<string>>(new Set());
   const [completedScalesLoaded, setCompletedScalesLoaded] = useState<boolean>(false);
+
+  const [userInfo, setUserInfo] = useState<UserInfo>({
+    userName: nameParam,
+    gender: genderParam,
+    age: ageParam,
+    department: departmentParam,
+    education: educationParam || '初中',
+    maritalStatus: '未婚',
+    isAnonymous: false,
+    autoNext: true,
+    enableReliability: true,
+  });
+  const userInfoRef = useRef(userInfo);
+  useEffect(() => {
+    userInfoRef.current = userInfo;
+  }, [userInfo]);
 
   // 测评码一次性校验（后端校验，优先级高于 localStorage）
   useEffect(() => {
@@ -211,7 +232,7 @@ const ClinicAssessmentTaskPage: React.FC = () => {
       try {
         const res = await getCompletedScaleKeys(clinicRecordId);
         if (cancelled) return;
-        setCompletedScaleKeys(new Set(res.scaleKeys));
+        setCompletedScaleKeys(new Set(res?.scaleKeys ?? []));
       } catch (err: unknown) {
         logger.warn('获取已完成量表列表失败', err);
       } finally {
@@ -235,12 +256,24 @@ const ClinicAssessmentTaskPage: React.FC = () => {
     const result: TaskScaleItem[] = [];
     const seenKeys = new Set<string>();
     for (const key of scaleKeyList) {
-      const s = findScaleByKey(key);
+      let s: ScaleConfig | null = null;
+      try {
+        s = findScaleByKey(key);
+      } catch (e) {
+        logger.warn(`[ClinicAssessmentTask] 量表查找失败："${key}"`, e);
+        continue;
+      }
       if (s) {
         if (seenKeys.has(s.key)) continue;
         seenKeys.add(s.key);
-        // 用通用模板补全：确保每个量表都有题目和计分规则
-        const enhanced = ensureScaleWithQuestions(s);
+        let enhanced: ScaleConfig;
+        try {
+          // 用通用模板补全：确保每个量表都有题目和计分规则
+          enhanced = ensureScaleWithQuestions(s);
+        } catch (e) {
+          logger.warn(`[ClinicAssessmentTask] 量表补全失败："${key}"`, e);
+          continue;
+        }
         const completed = completedScaleKeys.has(s.key);
         result.push({ scale: enhanced, hasQuestions: true, completed });
       } else {
@@ -274,22 +307,6 @@ const ClinicAssessmentTaskPage: React.FC = () => {
   const [answers, setAnswers] = useState<number[]>([]);
   const [answerTimestamps, setAnswerTimestamps] = useState<number[]>([]);
 
-  const [userInfo, setUserInfo] = useState<UserInfo>({
-    userName: nameParam,
-    gender: genderParam,
-    age: ageParam,
-    department: departmentParam,
-    education: educationParam || '初中',
-    maritalStatus: '未婚',
-    isAnonymous: false,
-    autoNext: true,
-    enableReliability: true,
-  });
-  const userInfoRef = useRef(userInfo);
-  useEffect(() => {
-    userInfoRef.current = userInfo;
-  }, [userInfo]);
-
   const currentScale = validScales[currentIndex];
   const isLast = currentIndex === validScales.length - 1;
   const totalScales = pendingScaleItems.length;
@@ -317,7 +334,13 @@ const ClinicAssessmentTaskPage: React.FC = () => {
       const durationMs =
         timestamps.length > 1 ? timestamps[timestamps.length - 1] - timestamps[0] : 0;
 
-      const userToken = localStorage.getItem('user_token');
+      // localStorage 在部分嵌入/隐私模式下会抛 SecurityError，必须兜住
+      let userToken: string | null = null;
+      try {
+        userToken = localStorage.getItem('user_token');
+      } catch (_e) {
+        userToken = null;
+      }
       const response = await createAssessment(
         {
           scaleKey: scale.key,
@@ -380,9 +403,21 @@ const ClinicAssessmentTaskPage: React.FC = () => {
          }
       } catch (err) {
         logger.error('提交失败', err);
-        const axiosErr = err as { response?: { data?: { error?: { message?: string } } } };
+        const axiosErr = err as {
+          response?: { status?: number; data?: { error?: { message?: string } } };
+          message?: string;
+        };
+        const status = axiosErr.response?.status;
         const serverMsg = axiosErr.response?.data?.error?.message;
-        setSubmitError(serverMsg || '提交失败，请稍后重试');
+        const fallback =
+          status === 404
+            ? '提交接口不存在（404），请联系技术人员处理'
+            : status && status >= 500
+              ? '服务器异常，请稍后重试'
+              : !axiosErr.response
+                ? '网络异常，请检查网络后重试'
+                : '提交失败，请稍后重试';
+        setSubmitError(serverMsg || fallback);
         setPhase('quiz');
       }
     },
@@ -574,6 +609,7 @@ const ClinicAssessmentTaskPage: React.FC = () => {
               <span className="text-[#2c5282] font-medium">{currentScale.name}</span>
             </div>
             <QuizView
+              key={currentScale.key}
               scale={currentScale}
               autoNext={userInfo.autoNext}
               answers={answers}
@@ -670,5 +706,47 @@ const ClinicAssessmentTaskPage: React.FC = () => {
     </div>
   );
 };
+
+/**
+ * 测评任务页：内层再包一层错误兜底。
+ * 平台级 ErrorBoundary 的 fallback 是整屏"页面加载遇到问题"，
+ * 患者扫码遇到任何未预期异常就只能看到白屏、无法自助恢复。
+ */
+const ClinicAssessmentTaskPage: React.FC = () => (
+  <ErrorBoundary
+    fallbackRender={({ error, resetErrorBoundary }) => (
+      <div className="min-h-screen bg-[#f7fafc] flex items-center justify-center p-6">
+        <div className="w-full max-w-md rounded-lg bg-white p-6 text-center shadow-sm">
+          <AlertTriangle className="mx-auto mb-3 h-12 w-12 text-amber-500" />
+          <h2 className="mb-2 text-lg font-bold text-[#1a202c]">测评页面加载异常</h2>
+          <p className="mb-2 text-sm text-[#4a5568]">
+            页面初始化时出现异常，可点击下方按钮重试；多次失败请联系医生。
+          </p>
+          {(error as Error)?.message && (
+            <p className="mb-4 break-words rounded bg-slate-50 px-2 py-1 text-xs text-slate-500">
+              {(error as Error).message}
+            </p>
+          )}
+          <div className="flex flex-col gap-3">
+            <Button onClick={() => resetErrorBoundary()} className="w-full">
+              <RotateCcw className="mr-2 h-4 w-4" />
+              重试
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => window.location.reload()}
+              className="w-full"
+            >
+              <Home className="mr-2 h-4 w-4" />
+              刷新页面
+            </Button>
+          </div>
+        </div>
+      </div>
+    )}
+  >
+    <ClinicAssessmentTaskInner />
+  </ErrorBoundary>
+);
 
 export default ClinicAssessmentTaskPage;

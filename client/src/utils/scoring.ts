@@ -2,6 +2,8 @@ import type { ScaleConfig, ScoreLevel } from '@client/src/data/scales';
 
 export interface ScoringResult {
   totalScore: number;
+  /** 真实总粗分（未做标准分转换）；SDS/SAS 等量表与 totalScore（标准分）分离展示 */
+  rawScore: number;
   factorScores: Record<string, number>;
   resultLevel: string;
   resultDiagnosis: string;
@@ -35,6 +37,9 @@ export function calculateScore(
   // 1. 计算每题的得分（考虑反向计分、item 类型等）
   const itemScores: number[] = computeItemScores(scale, answers);
 
+  // 真实总粗分（不做标准分转换），供报告"总粗分"列展示
+  const rawScore = itemScores.reduce((sum, s) => sum + s, 0);
+
   // 2. 计算总分
   let totalScore: number;
   let mdqExtra: ScoringResult['mdqExtra'];
@@ -60,12 +65,11 @@ export function calculateScore(
   } else if (scale.specialReport === 'epq') {
     // EPQ 总分不用于等级判定，用各因子分
     totalScore = itemScores.reduce((sum, s) => sum + s, 0);
-  } else if (scale.scoreRule.toStandard) {
-    // SDS/SAS 等有标准分转换
-    const raw = itemScores.reduce((sum, s) => sum + s, 0);
-    totalScore = applyToStandard(raw, scale.scoreRule.toStandard);
+  } else if (scale.scoreRule?.toStandard) {
+    // SDS/SAS 等有标准分转换；MMPI 等转换函数第二参为题目数
+    totalScore = applyToStandard(rawScore, scale.scoreRule.toStandard, answers.length || scale.total);
   } else {
-    totalScore = itemScores.reduce((sum, s) => sum + s, 0);
+    totalScore = rawScore;
   }
 
   // 3. 计算各维度分数
@@ -84,9 +88,11 @@ export function calculateScore(
   // 4. SCL-90 额外指标
   let scl90Extra: ScoringResult['scl90Extra'];
   if (scale.specialReport === 'scl90') {
-    const positiveItems = itemScores.filter((s) => s >= 1).length;
+    /* 中国版 SCL-90 为 1-5 分，"阳性项目"指 ≥2 分（轻度及以上），
+       不能把"无(1分)"也算成阳性，否则阳性项目数恒为 90。 */
+    const positiveItems = itemScores.filter((s) => s >= 2).length;
     const positiveSum = itemScores
-      .filter((s) => s >= 1)
+      .filter((s) => s >= 2)
       .reduce((sum, s) => sum + s, 0);
     scl90Extra = {
       totalAvg: totalScore / 90,
@@ -111,11 +117,12 @@ export function calculateScore(
         '建议尽快前往正规医院精神科/心理科就诊，进行专业的临床评估和诊断。双相情感障碍是可治疗的疾病，早识别早干预有助于改善长期预后。请避免自行诊断或用药。',
     };
   } else {
-    level = findLevel(totalScore, scale.scoreRule.levels);
+    level = findLevel(totalScore, scale.scoreRule?.levels ?? []);
   }
 
   return {
     totalScore,
+    rawScore,
     factorScores,
     resultLevel: level.level,
     resultDiagnosis: level.diagnosis,
@@ -139,7 +146,7 @@ function computeItemScores(scale: ScaleConfig, answers: number[]): number[] {
 
     if (scale.optionType === 'item' && scale.items?.[i]) {
       // item 类型：每题独立选项和分值
-      const option = scale.items[i].options[answerIndex];
+      const option = scale.items[i].options?.[answerIndex];
       score = option?.score ?? 0;
     } else if (scale.optionType === 'yesno') {
       // yesno 类型：是=1分，否=0分
@@ -202,10 +209,24 @@ function isOneBasedScoring(scale: ScaleConfig): boolean {
     typeof scale.optionType === 'number' &&
     scale.reverse &&
     scale.reverse.length > 0 &&
-    scale.scoreRule.toStandard
+    scale.scoreRule?.toStandard
   ) {
     return true;
   }
+
+  /* 未显式声明时，用分档最高分反推分值基：
+     1-based 满分 = total × optionType；0-based 满分 = total × (optionType - 1)。
+     例：SCL-90 中国版为 1-5 分（90~450），SSRS 为 1-4 分（10~40），均由此纠正。 */
+  if (typeof scale.optionType === 'number' && scale.scoreRule?.levels?.length) {
+    const total = scale.total || 0;
+    const maxLevel = Math.max(...scale.scoreRule.levels.map((l) => l.max));
+    const oneBasedMax = total * scale.optionType;
+    const zeroBasedMax = total * (scale.optionType - 1);
+    const near = (a: number, b: number) => Math.abs(a - b) <= Math.max(2, Math.round(b * 0.03));
+    if (near(maxLevel, oneBasedMax) && !near(maxLevel, zeroBasedMax)) return true;
+    if (near(maxLevel, zeroBasedMax) && !near(maxLevel, oneBasedMax)) return false;
+  }
+
   return false;
 }
 
@@ -283,12 +304,13 @@ function computeFactorScores(
 /**
  * 标准分转换
  */
-function applyToStandard(raw: number, toStandard: string): number {
+function applyToStandard(raw: number, toStandard: string, count?: number): number {
   try {
     // eslint-disable-next-line no-new-func
     const fn = new Function(`return ${toStandard}`)();
     if (typeof fn === 'function') {
-      return fn(raw);
+      const out = fn(raw, count);
+      return Number.isFinite(out) ? out : raw;
     }
     return raw;
   } catch {

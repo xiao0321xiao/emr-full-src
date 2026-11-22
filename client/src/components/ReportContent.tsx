@@ -216,13 +216,6 @@ const ReportContent: React.FC<ReportContentProps> = ({
   containerId,
 }) => {
   // ===== 安全兜底：旧记录可能缺字段 =====
-  const safeTotalScore: number =
-    typeof record.totalScore === 'number' && !Number.isNaN(record.totalScore)
-      ? record.totalScore
-      : 0;
-  const safeResultLevel: string = record.resultLevel || '未评定';
-  const safeResultDiagnosis: string = record.resultDiagnosis || '暂无诊断信息';
-  const safeResultSuggestion: string = record.resultSuggestion || '暂无建议';
   const safeDurationMs: number =
     typeof record.durationMs === 'number' && record.durationMs >= 0
       ? record.durationMs
@@ -232,10 +225,8 @@ const ReportContent: React.FC<ReportContentProps> = ({
 
   const reportNo: string = React.useMemo(() => generateReportNo(), [safeId]);
 
-  const levelColor = getLevelColor(safeResultLevel);
-
-  // 基于答案重算因子分，作为权威数据源
-  // （数据库中 factorScores 可能为空、键名不匹配或版本不一致，一律以答案重算为准）
+  // 基于答案重算整份结果，一律以最新算法为准
+  // （数据库中总分/因子分/等级/诊断可能为空、键名不匹配或为旧版本结果）
   const safeAnswers: number[] = Array.isArray(record.answers) ? record.answers : [];
   const safeFactorScores: Record<string, number> =
     record.factorScores &&
@@ -244,15 +235,41 @@ const ReportContent: React.FC<ReportContentProps> = ({
       ? (record.factorScores as Record<string, number>)
       : {};
 
-  const recalculatedFactors = useMemo<Record<string, number>>(() => {
-    if (safeAnswers.length === 0) return safeFactorScores;
+  const recalculatedResult = useMemo(() => {
+    if (safeAnswers.length === 0) return null;
     try {
-      const result = calculateScore(scale, safeAnswers, record.gender);
-      return result.factorScores ?? safeFactorScores;
+      return calculateScore(scale, safeAnswers, record.gender);
     } catch {
-      return safeFactorScores;
+      return null;
     }
-  }, [scale, safeAnswers, record.gender, safeFactorScores]);
+  }, [scale, safeAnswers, record.gender]);
+
+  // 总分（有标准分转换时为标准分）：优先重算，回退库内旧值
+  const safeTotalScore: number =
+    recalculatedResult
+      ? recalculatedResult.totalScore
+      : typeof record.totalScore === 'number' && !Number.isNaN(record.totalScore)
+        ? record.totalScore
+        : 0;
+
+  // 真实总粗分（未做标准分转换）：重算优先，旧记录兜底用库内 rawScore，再退化为总分
+  const safeRawScore: number =
+    recalculatedResult
+      ? recalculatedResult.rawScore
+      : typeof record.rawScore === 'number' && !Number.isNaN(record.rawScore)
+        ? record.rawScore
+        : safeTotalScore;
+
+  const safeResultLevel: string =
+    recalculatedResult?.resultLevel || record.resultLevel || '未评定';
+  const safeResultDiagnosis: string =
+    recalculatedResult?.resultDiagnosis || record.resultDiagnosis || '暂无诊断信息';
+  const safeResultSuggestion: string =
+    recalculatedResult?.resultSuggestion || record.resultSuggestion || '暂无建议';
+
+  const levelColor = getLevelColor(safeResultLevel);
+
+  const recalculatedFactors = recalculatedResult?.factorScores ?? safeFactorScores;
 
   const factorScores = recalculatedFactors;
 
@@ -340,6 +357,13 @@ const ReportContent: React.FC<ReportContentProps> = ({
       rawScores[key] = score;
     }
 
+    // 答题数据是否完整可用（旧记录存在 answers 全 null 的情况）。
+    // 数据缺失时不展示"原始分 0"，避免与标准分/气质类型出现自相矛盾。
+    const answersValid =
+      Array.isArray(answers) &&
+      answers.length >= (scale.total ?? 0) &&
+      answers.every((a) => typeof a === 'number' && a >= 0);
+
     // 标准分 T 分：从 factorScores 读取（键名可能是 P/E/N/L 或中文）
     const tScores: Record<string, number> = {};
     for (const key of factorKeys) {
@@ -360,6 +384,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
     if (!hasData) {
       return {
         rawScores,
+        answersValid,
         tScores: {} as Record<string, number>,
         temperament: '',
         hasData: false,
@@ -435,7 +460,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
       interpretations[key] = getInterpretation(key, tScores[key]);
     }
 
-    return { rawScores, tScores, temperament, levels, interpretations, hasData: true };
+    return { rawScores, answersValid, tScores, temperament, levels, interpretations, hasData: true };
   }, [scale, safeAnswers, factorScores]);
 
   // 性取向（Kinsey）专用：计算两维度得分 + 金赛0-6连续谱位置
@@ -921,7 +946,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
           // eslint-disable-next-line no-new-func
           const fn = new Function(`return ${scale.scoreRule.toStandard}`)();
           if (typeof fn === 'function') {
-            const maxStandard = fn(rawMax);
+            const maxStandard = fn(rawMax, scale.total);
             if (
               typeof maxStandard === 'number' &&
               !Number.isNaN(maxStandard) &&
@@ -2191,7 +2216,9 @@ const ReportContent: React.FC<ReportContentProps> = ({
                       L: 'L 掩饰性',
                     };
                     const name = nameMap[key] || key;
-                    const raw = epqData.rawScores[key] ?? 0;
+                    const raw: number | string = epqData.answersValid
+                      ? epqData.rawScores[key] ?? 0
+                      : '—';
                     const t = epqData.tScores[key];
                     const level = epqData.levels?.[key] ?? '-';
                     const dimColor = getLevelColor(level);
@@ -2250,7 +2277,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
             )}
           </div>
 
-          {/* EPQ 结果解读（气质类型总述） */}
+          {/* EPQ 结果解读与维度解读：按需精简，默认不输出（只保留维度分析表+剖面图） */}
           {epqData.hasData && (
             <div className="report-section">
               <div style={sectionTitleStyle}>结果解读</div>
@@ -2396,7 +2423,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
                     fontWeight: 'bold',
                   }}
                 >
-                  {safeTotalScore}
+                  {safeRawScore}
                 </td>
                 <td
                   style={{
@@ -2580,8 +2607,8 @@ const ReportContent: React.FC<ReportContentProps> = ({
         </div>
       )}
 
-      {/* 6. 临床诊断提示（金赛有专用解读，跳过通用） */}
-      {!kinseyData && (
+      {/* 6. 临床诊断提示（金赛有专用解读，EPQ 只保留维度分析，均跳过通用） */}
+      {!kinseyData && !epqData && (
         <div>
           <div style={sectionTitleStyle}>临床诊断提示</div>
           <div
@@ -3304,7 +3331,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
             )}
             {/* 红色圆章：直径6cm，盖在心理咨询师签名处居中叠加 */}
             {!editable && (
-              <Image
+              <img
                 src={STAMP_DATA_URL}
                 alt="印章"
                 className="report-stamp"

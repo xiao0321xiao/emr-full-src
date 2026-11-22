@@ -10,7 +10,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@client/src/components/ui/select';
-import { useCurrentUserProfile } from '@lark-apaas/client-toolkit/hooks/useCurrentUserProfile';
 import type { ScaleConfig } from '@client/src/data/scales';
 
 export interface UserInfo {
@@ -42,7 +41,6 @@ interface InfoFormProps {
 export const InfoForm: React.FC<InfoFormProps> = ({ scale, userInfo, onStart, onBack, settings, readOnly }) => {
   const [formData, setFormData] = useState<UserInfo>(userInfo);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const userProfile = useCurrentUserProfile();
 
   const allowAnonymous = settings?.allowAnonymous ?? true;
   const enableReliabilitySetting = settings?.enableReliability ?? true;
@@ -59,16 +57,6 @@ export const InfoForm: React.FC<InfoFormProps> = ({ scale, userInfo, onStart, on
       maritalStatus: prev.maritalStatus || userInfo.maritalStatus,
     }));
   }, [userInfo, readOnly]);
-
-  // 登录用户自动填充姓名（仅在非只读且当前无值时）
-  useEffect(() => {
-    if (readOnly) return;
-    if (formData.isAnonymous) return;
-    const profileName = userProfile?.name;
-    if (profileName && !formData.userName) {
-      setFormData((prev) => ({ ...prev, userName: profileName }));
-    }
-  }, [userProfile?.name, readOnly, formData.isAnonymous, formData.userName]);
 
   // 当匿名勾选变化时，同步处理姓名
   useEffect(() => {

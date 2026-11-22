@@ -30,6 +30,18 @@ export function getPatientNoLabel(patientNo: string): string {
 }
 
 /**
+ * 解析患者用于展示的编号：住院文书优先住院号（ZY），无住院号再回退主编号（patientNo）。
+ * 标签由 getPatientNoLabel 按号段自动判定门诊号/住院号。
+ */
+export function resolvePatientDisplayNo(p: {
+  inpatientNo?: string;
+  inpatientNos?: string[];
+  patientNo?: string;
+} | undefined): string {
+  return p?.inpatientNo || p?.inpatientNos?.[0] || p?.patientNo || '';
+}
+
+/**
  * 根据科室名推导病区名
  * - 已有 ward 直接用
  * - 没有 ward 但有 department：

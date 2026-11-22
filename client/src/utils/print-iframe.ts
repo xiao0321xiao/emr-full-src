@@ -1,3 +1,63 @@
+/**
+ * 打印/导出统一表头对齐修正：
+ * 1) 本地 HM Editor 文书表头是 inline-block + vertical-align:middle，
+ *    打印 line-height 与屏幕不同时院徽会偏上，改为 flex 后按整块院名垂直居中。
+ * 2) 统一 DocumentPrintHeader 的院徽与“中文+英文”院名块也强制中心对齐。
+ */
+const PRINT_HEADER_ALIGN_FIX_CSS = `
+.emr-hosp-header {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+.emr-hosp-header > span {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  justify-content: center !important;
+  gap: 4px !important;
+}
+.emr-hosp-header > span > span {
+  display: block !important;
+  flex: none !important;
+  line-height: 1.1 !important;
+}
+.emr-hosp-header img {
+  align-self: center !important;
+  vertical-align: middle !important;
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+}
+.doc-print-header .doc-header-row {
+  display: flex !important;
+  align-items: center !important;
+  line-height: 1 !important;
+}
+.doc-print-header .doc-emblem-wrap,
+.doc-print-header .doc-hospital-names {
+  align-self: center !important;
+  display: flex !important;
+}
+.doc-print-header .doc-emblem-wrap {
+  align-items: center !important;
+  justify-content: center !important;
+  height: auto !important;
+  padding: 0 !important;
+  margin: 0 !important;
+}
+.doc-print-header .doc-hospital-names {
+  flex-direction: column !important;
+  justify-content: center !important;
+  gap: 4px !important;
+}
+.doc-print-header .doc-hospital-name-cn,
+.doc-print-header .doc-hospital-name-en {
+  line-height: 1.2 !important;
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+}
+`;
+
 export interface PrintOptions {
   title?: string;
   /** A4 纵向还是横向，默认 portrait */
@@ -74,6 +134,7 @@ html, body {
 img { max-width: 100%; }
 ${inputResetCss}
 ${extraCss}
+${PRINT_HEADER_ALIGN_FIX_CSS}
 </style>
 </head>
 <body>
@@ -230,6 +291,7 @@ ${inputResetCss}
 ${printOnlyCss}
 ${styleTexts.join('\n')}
 ${extraCss}
+${PRINT_HEADER_ALIGN_FIX_CSS}
 </style>
 </head>
 <body>
