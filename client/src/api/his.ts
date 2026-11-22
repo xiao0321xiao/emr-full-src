@@ -280,6 +280,11 @@ export async function stopOrder(id: string): Promise<void> {
   await axiosForBackend.post(`/api/his/orders/${id}/stop`, {});
 }
 
+export async function deleteOrder(id: string): Promise<{ ok: boolean }> {
+  const res = await axiosForBackend.delete(`/api/his/orders/${id}`);
+  return res.data;
+}
+
 export async function verifyOrder(id: string, nurseName: string): Promise<void> {
   await axiosForBackend.post(`/api/his/orders/${id}/verify`, { nurseName });
 }

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { formatAge } from '@shared/utils/age';
 import { toast } from 'sonner';
 import { showConfirm } from '@lark-apaas/client-toolkit';
@@ -49,9 +49,12 @@ import { printDocument } from './utils/print-utils';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
 import { deriveWardFromDept, resolvePatientDisplayNo, getPatientNoLabel } from '@client/src/utils/patient-info';
+import { listOrders, createOrder, stopOrder, deleteOrder } from '@client/src/api/his';
+import type { HisOrder, CreateHisOrderRequest } from '@shared/api.interface';
 
 interface OrderItem {
   id: string;
+  orderType?: 'long_term' | 'temporary';
   type: string;
   name: string;
   specification: string;
@@ -210,6 +213,61 @@ type TemplateCategoryKey = (typeof TEMPLATE_CATEGORIES)[number]['key'];
 const escapeHtml = (s?: string): string =>
   String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch] || ch));
 
+const formatBackendDateTime = (value?: string | Date): string => {
+  if (!value) return '';
+  const d = new Date(value as string);
+  if (isNaN(d.getTime())) return String(value);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
+
+const categoryLabel = (category?: string): string => {
+  switch (category) {
+    case 'drug': return '药品';
+    case 'nursing': return '护理';
+    case 'diet': return '饮食';
+    case 'monitor': return '监护';
+    case 'examination': return '检查';
+    case 'treatment': return '治疗';
+    default: return '治疗';
+  }
+};
+
+const categoryToBackend = (label: string): CreateHisOrderRequest['orderCategory'] => {
+  switch (label) {
+    case '药品': return 'drug';
+    case '护理': return 'nursing';
+    case '饮食': return 'diet';
+    case '监护': return 'monitor';
+    case '检查':
+    case '检验': return 'examination';
+    default: return 'treatment';
+  }
+};
+
+const normalizeOrderStatus = (status?: string): string => {
+  if (!status) return 'pending';
+  if (status === 'active' || status === 'verified') return 'ongoing';
+  if (status === 'executed') return 'completed';
+  return status;
+};
+
+const normalizeBackendOrder = (order: HisOrder): OrderItem => ({
+  id: order.id,
+  orderType: order.orderType,
+  type: categoryLabel(order.orderCategory),
+  name: order.content,
+  specification: order.dosage || '-',
+  dosage: order.dosage || '-',
+  frequency: order.frequency || '-',
+  route: order.route || '-',
+  startTime: formatBackendDateTime(order.startTime),
+  execTime: formatBackendDateTime(order.executedAt || order.startTime),
+  status: normalizeOrderStatus(order.status),
+  doctor: order.doctorName || '',
+  stopTime: formatBackendDateTime(order.stopTime),
+});
+
 export default function EmrOrdersPage() {
   const [activeTab, setActiveTab] = useState<'long-term' | 'temp'>('long-term');
   const [orderCategory, setOrderCategory] = useState<string>('drug');
@@ -228,12 +286,48 @@ export default function EmrOrdersPage() {
   const currentOrders = activeTab === 'long-term' ? longTermOrders : tempOrders;
   const setCurrentOrders = activeTab === 'long-term' ? setLongTermOrders : setTempOrders;
 
+  useEffect(() => {
+    let cancelled = false;
+    const patientId = selectedPatient?.id;
+    if (!patientId) {
+      setLongTermOrders([]);
+      setTempOrders([]);
+      setSelectedOrders([]);
+      return;
+    }
+    const loadOrders = async () => {
+      try {
+        const [longRows, tempRows] = await Promise.all([
+          listOrders({ inpatientId: patientId, orderType: 'long_term' }),
+          listOrders({ inpatientId: patientId, orderType: 'temporary' }),
+        ]);
+        if (cancelled) return;
+        setLongTermOrders(longRows.map(normalizeBackendOrder));
+        setTempOrders(tempRows.map(normalizeBackendOrder));
+        setSelectedOrders([]);
+      } catch (err) {
+        if (!cancelled) toast.error('医嘱加载失败，请稍后重试');
+      }
+    };
+    loadOrders();
+    return () => { cancelled = true; };
+  }, [selectedPatient?.id]);
+
   const handleVoidOrder = async (order: OrderItem) => {
     const isLongTerm = activeTab === 'long-term';
     const actionLabel = isLongTerm ? '停嘱' : '作废';
     if (!(await showConfirm(`确定要${actionLabel}「${order.name}」吗？`))) return;
 
     const newStatus = isLongTerm ? 'stopped' : 'cancelled';
+    const backendId = order.id.startsWith('tpl-') ? null : order.id;
+    if (backendId) {
+      try {
+        await stopOrder(backendId);
+      } catch (err) {
+        toast.error(`${actionLabel}失败，请稍后重试`);
+        return;
+      }
+    }
     setCurrentOrders((prev) =>
       prev.map((o) => (o.id === order.id ? { ...o, status: newStatus } : o))
     );
@@ -243,21 +337,22 @@ export default function EmrOrdersPage() {
 
   const handleBatchDelete = async () => {
     if (selectedOrders.length === 0) {
-      toast('请先选择要作废的医嘱');
+      toast('请先选择要删除的医嘱');
       return;
     }
-    if (!(await showConfirm(`确定要作废选中的 ${selectedOrders.length} 条医嘱吗？`))) return;
+    if (!(await showConfirm(`确定要删除选中的 ${selectedOrders.length} 条医嘱吗？`))) return;
 
-    const isLongTerm = activeTab === 'long-term';
-    const newStatus = isLongTerm ? 'stopped' : 'cancelled';
     const count = selectedOrders.length;
-    setCurrentOrders((prev) =>
-      prev.map((o) =>
-        selectedOrders.includes(o.id) ? { ...o, status: newStatus } : o
-      )
-    );
+    const backendIds = selectedOrders.filter((id) => !id.startsWith('tpl-'));
+    try {
+      await Promise.all(backendIds.map((id) => deleteOrder(id)));
+    } catch (err) {
+      toast.error('部分医嘱删除失败，请稍后重试');
+      return;
+    }
+    setCurrentOrders((prev) => prev.filter((o) => !selectedOrders.includes(o.id)));
     setSelectedOrders([]);
-    toast(`已批量作废 ${count} 条医嘱`);
+    toast(`已删除 ${count} 条医嘱`);
   };
 
   const toggleOrder = (id: string) => {
@@ -307,44 +402,67 @@ export default function EmrOrdersPage() {
     );
   };
 
-  // 把模板医嘱插入当前激活的 tab（按名称去重，已存在的同名医嘱不再重复添加）
-  const applyOrderTemplate = (tpl: OrderTemplate) => {
+  // 把模板医嘱插入当前激活的 tab（按名称去重，已存在的同名医嘱不再重复添加），并同步到云端 HIS
+  const applyOrderTemplate = async (tpl: OrderTemplate) => {
+    if (!selectedPatient) {
+      toast.info('请先选择患者');
+      return;
+    }
     const isLongTerm = activeTab === 'long-term';
     const now = new Date();
     const pad = (n: number) => String(n).padStart(2, '0');
     const dateStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
-    const baseTs = Date.now();
     const currentList = isLongTerm ? longTermOrders : tempOrders;
     const existingNames = new Set(currentList.map((o: OrderItem) => o.name));
-    const newItems: OrderItem[] = tpl.items
-      .filter((item: OrderTemplateItem) => !existingNames.has(item.name))
-      .map((item: OrderTemplateItem, idx: number) => ({
-        id: `tpl-${tpl.id}-${baseTs}-${idx}`,
-        type: item.type,
-        name: item.name,
-        specification: item.specification,
-        dosage: item.dosage,
-        frequency: item.frequency,
-        route: item.route,
-        startTime: isLongTerm ? dateStr : undefined,
-        execTime: isLongTerm ? undefined : dateStr,
-        status: 'pending',
-        doctor: '乐可',
-      }));
-    if (newItems.length === 0) {
+    const pendingItems = tpl.items.filter((item: OrderTemplateItem) => !existingNames.has(item.name));
+    if (pendingItems.length === 0) {
       toast.info(`模板「${tpl.name}」中的医嘱均已存在，无新增`);
       return;
     }
+
+    const newItems: OrderItem[] = [];
+    for (const item of pendingItems) {
+      try {
+        const created = await createOrder({
+          inpatientId: selectedPatient.id,
+          orderType: isLongTerm ? 'long_term' : 'temporary',
+          orderCategory: categoryToBackend(item.type),
+          content: item.name,
+          dosage: item.dosage === '-' ? undefined : item.dosage,
+          frequency: item.frequency === '-' ? undefined : item.frequency,
+          route: item.route === '-' ? undefined : item.route,
+          doctorName: '乐可',
+        });
+        newItems.push({
+          id: created.id,
+          orderType: isLongTerm ? 'long_term' : 'temporary',
+          type: item.type,
+          name: item.name,
+          specification: item.specification,
+          dosage: item.dosage,
+          frequency: item.frequency,
+          route: item.route,
+          startTime: isLongTerm ? dateStr : undefined,
+          execTime: isLongTerm ? undefined : dateStr,
+          status: isLongTerm ? 'ongoing' : 'pending',
+          doctor: '乐可',
+        });
+      } catch (err) {
+        toast.error(`医嘱「${item.name}」保存失败，请稍后重试`);
+        return;
+      }
+    }
+
     const setter = isLongTerm ? setLongTermOrders : setTempOrders;
     setter((prev) => [...prev, ...newItems]);
     toast.success(`已引用模板「${tpl.name}」，新增 ${newItems.length} 条医嘱`);
   };
 
   // 从弹窗插入
-  const handleInsertFromDialog = () => {
+  const handleInsertFromDialog = async () => {
     const tpl = ORDER_TEMPLATES.find((t) => t.id === selectedTemplateId);
     if (!tpl) return;
-    applyOrderTemplate(tpl);
+    await applyOrderTemplate(tpl);
     setTemplateDialogOpen(false);
     setSelectedTemplateId(null);
   };
