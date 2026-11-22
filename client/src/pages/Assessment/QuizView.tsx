@@ -27,12 +27,23 @@ export const QuizView: React.FC<QuizViewProps> = ({
     answers[0] ?? null,
   );
   const [answerTimestamps, setAnswerTimestamps] = useState<number[]>([]);
+  const [submitHint, setSubmitHint] = useState<string | null>(null);
   const questionStartTimeRef = useRef<number>(Date.now());
   const autoNextTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const totalQuestions = scale.total;
-  const progress = ((currentIndex + 1) / totalQuestions) * 100;
-  const isLastQuestion = currentIndex === totalQuestions - 1;
+  /* 题数以"实际有题干的条目数"为准，不能直接用 scale.total：
+     部分量表 total 大于实际题干/items 数量，用 total 会多出没有选项的空题，
+     导致用户永远走不到"最后一题"、无法提交。 */
+  const totalQuestions = (() => {
+    const itemCount = scale.items?.length ?? 0;
+    const qCount = scale.questions?.length ?? 0;
+    if (scale.optionType === 'item' && itemCount > 0) return itemCount;
+    if (qCount > 0) return qCount;
+    if (itemCount > 0) return itemCount;
+    return scale.total || 0;
+  })();
+  const progress = totalQuestions > 0 ? ((currentIndex + 1) / totalQuestions) * 100 : 0;
+  const isLastQuestion = totalQuestions > 0 && currentIndex === totalQuestions - 1;
 
   // 当前题是否为多选题
   const isCurrentMultiSelect =
@@ -58,6 +69,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
   // 当切换题目时，重置选中状态并记录开始时间
   useEffect(() => {
     setSelectedAnswer(answers[currentIndex] ?? null);
+    setSubmitHint(null);
     questionStartTimeRef.current = Date.now();
   }, [currentIndex, answers]);
 
@@ -150,29 +162,33 @@ export const QuizView: React.FC<QuizViewProps> = ({
   }, [currentIndex, totalQuestions]);
 
   const handleSubmit = useCallback(() => {
-    // 检查是否全部答完
-    const unanswered = answers.filter(
-      (a) => a === undefined || a === null,
-    ).length;
-    if (unanswered > 0) {
-      // 跳到第一题未答的
-      const firstUnanswered = answers.findIndex(
-        (a) => a === undefined || a === null,
-      );
-      if (firstUnanswered !== -1) {
-        setCurrentIndex(firstUnanswered);
+    // 严格逐题校验：以实际题数为准，answers 数组长度不足也算未答
+    const firstUnanswered = (() => {
+      for (let i = 0; i < totalQuestions; i += 1) {
+        const v = answers[i];
+        if (v === undefined || v === null || Number.isNaN(v)) return i;
       }
+      return -1;
+    })();
+
+    if (firstUnanswered !== -1) {
+      const unansweredCount = Array.from({ length: totalQuestions }).filter((_, i) => {
+        const v = answers[i];
+        return v === undefined || v === null || Number.isNaN(v);
+      }).length;
+      setSubmitHint(`还有 ${unansweredCount} 题未作答，已跳转到第 ${firstUnanswered + 1} 题`);
+      setCurrentIndex(firstUnanswered);
       return;
     }
 
     // 确保时间戳完整
     const finalTimestamps = [...answerTimestamps];
-    if (finalTimestamps[currentIndex] === undefined) {
-      finalTimestamps[currentIndex] = Date.now();
+    for (let i = 0; i < totalQuestions; i += 1) {
+      if (finalTimestamps[i] === undefined) finalTimestamps[i] = Date.now();
     }
     onTimestampsChange(finalTimestamps);
     onComplete(answers, finalTimestamps);
-  }, [answers, answerTimestamps, currentIndex, onComplete, onTimestampsChange]);
+  }, [answers, answerTimestamps, totalQuestions, onComplete, onTimestampsChange]);
 
   const isAnswered = selectedAnswer !== null && selectedAnswer !== undefined && (!isCurrentMultiSelect || selectedAnswer > 0);
 
@@ -254,6 +270,11 @@ export const QuizView: React.FC<QuizViewProps> = ({
 
       {/* 底部固定按钮栏：三栏布局 — 左：上一题 / 中：返回首页 / 右：下一题或提交 */}
       <div className="fixed bottom-0 left-0 right-0 z-20 border-t border-gray-200 bg-white/95 px-3 py-3 backdrop-blur sm:px-6">
+        {submitHint && (
+          <div className="mx-auto mb-2 max-w-[960px] rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-700">
+            {submitHint}
+          </div>
+        )}
         <div className="mx-auto grid max-w-[960px] grid-cols-3 items-center gap-2 sm:gap-3">
           {/* 左：上一题 */}
           <Button
@@ -281,7 +302,6 @@ export const QuizView: React.FC<QuizViewProps> = ({
           {isLastQuestion ? (
             <Button
               onClick={handleSubmit}
-              disabled={!isAnswered}
               className="h-12 w-full gap-1 bg-[#3182ce] px-1 text-sm font-medium hover:bg-[#2c5282] sm:px-4 sm:text-base"
             >
               <span className="hidden sm:inline">提交并生成报告</span>

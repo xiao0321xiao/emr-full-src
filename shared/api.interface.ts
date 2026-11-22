@@ -12,6 +12,8 @@ export interface AssessmentRecord {
   isAnonymous: boolean;
   answers: number[];
   totalScore: number;
+  /** 真实总粗分（未做标准分转换），旧记录可能缺失 */
+  rawScore?: number;
   factorScores: Record<string, number>;
   resultLevel: string;
   resultDiagnosis: string;
@@ -76,7 +78,6 @@ export interface AdminAssessmentCodeItem {
   id: string;
   code: string;
   type: string;
-  batchId?: string;
   scaleKey: string;
   scaleName: string;
   patientKey?: string;
@@ -91,42 +92,17 @@ export interface AdminAssessmentCodeItem {
 }
 
 export interface AdminCreateAssessmentCodeRequest {
-  /** @deprecated 兼容旧版，优先使用 scaleKeys */
-  scaleKey?: string;
-  /** @deprecated 兼容旧版，优先使用 scaleNames */
-  scaleName?: string;
-  scaleKeys?: string[];
-  scaleNames?: string[];
+  scaleKey: string;
+  scaleName: string;
   patientKey?: string;
   patientName?: string;
   expiresAt?: string;
   remark?: string;
 }
 
-export interface AdminCreateAssessmentCodeItem {
+export interface AdminCreateAssessmentCodeResponse {
   id: string;
   code: string;
-  scaleKey: string;
-  scaleName: string;
-}
-
-export interface AdminCreateAssessmentCodeResponse {
-  batchId: string;
-  codes: AdminCreateAssessmentCodeItem[];
-}
-
-export interface GetAssessmentBatchItem {
-  code: string;
-  scaleKey: string;
-  scaleName: string;
-  status: 'active' | 'completed' | 'expired';
-}
-
-export interface GetAssessmentBatchResponse {
-  batchId: string;
-  patientName?: string;
-  items: GetAssessmentBatchItem[];
-  allCompleted: boolean;
 }
 
 export interface AdminListAssessmentCodesResponse {
@@ -146,6 +122,8 @@ export interface GetAssessmentResponse {
   isAnonymous: boolean;
   answers: number[];
   totalScore: number;
+  /** 真实总粗分（未做标准分转换），旧记录可能缺失 */
+  rawScore?: number;
   factorScores: Record<string, number>;
   resultLevel: string;
   resultDiagnosis: string;
@@ -292,10 +270,6 @@ export interface AdminListUsersResponse {
   total: number;
   page: number;
   pageSize: number;
-}
-
-export interface GetPatientAssessedScalesResponse {
-  assessedScales: string[];
 }
 
 export interface AdminLoginRequest {
@@ -619,6 +593,14 @@ export interface ClinicPreliminaryImpressionItem {
   diseaseName: string;
   customName?: string;
   suspected: boolean;
+  episodeType?: string;
+  severity?: string;
+  subtype?: string;
+  course?: string;
+  specifiers?: string[];
+  icd10?: string;
+  icd11?: string;
+  customIcd10?: string;
 }
 
 export interface ClinicTreatmentItem {
@@ -657,6 +639,9 @@ export interface ClinicPrescriptionItem {
 export interface ClinicRecord {
   id: string;
   recordNo: string;
+  patientId?: string;
+  patientKey?: string;
+  outpatientNo?: string;
   patientName: string;
   gender: string;
   age: string;
@@ -696,6 +681,9 @@ export interface ClinicRecord {
 
 export interface CreateClinicRecordRequest {
   recordNo: string;
+  patientId?: string;
+  patientKey?: string;
+  outpatientNo?: string;
   patientName: string;
   gender: string;
   age: string;
@@ -988,6 +976,8 @@ export interface UpdateHisInpatientRequest {
 
 export interface CreateHisInpatientRequest {
   patientName: string;
+  patientId?: string;
+  patientKey?: string;
   gender?: string;
   age?: string | number;
   phone?: string;
@@ -1040,7 +1030,13 @@ export interface HisOrder {
   price?: number;
   doctorName?: string;
   nurseName?: string;
+  /** 护士签名图（护士档案 signature_url），用于医嘱单护士签名列 */
+  nurseSignatureUrl?: string;
+  nurseSignedAt?: string;
+  verifiedAt?: string;
   executedAt?: string;
+  createdAt?: string;
+  updatedAt?: string;
   remark?: string;
   patientName?: string;
   department?: string;
@@ -1867,9 +1863,27 @@ export interface SyncPatientResponse {
 export interface PatientItem {
   id: string;
   patientNo: string;
+  /** 全站患者主键，跨门诊/住院/病历统一绑定 */
+  patientKey?: string;
+  patient_key?: string;
   outpatientNo?: string;
+  /** 该患者全部门诊号（每次门诊可新增一个） */
+  outpatientNos?: string[];
+  outpatient_nos?: string[];
   inpatientNo?: string;
+  /** 该患者全部住院号（每次住院自动新增一个） */
+  inpatientNos?: string[];
+  inpatient_nos?: string[];
+  admissions?: Array<{
+    inpatientNo: string;
+    admissionDate?: string;
+    department?: string;
+    bedNo?: string;
+    status?: string;
+    inpatientId?: string;
+  }>;
   name: string;
+  patientName?: string;
   gender?: string;
   age?: string;
   birthDate?: string;
@@ -1894,8 +1908,13 @@ export interface PatientListResponse {
 
 export interface CreatePatientRequest {
   patientNo?: string;
+  patientKey?: string;
   outpatientNo?: string;
+  /** 可一次录入多个门诊号 */
+  outpatientNos?: string[];
   inpatientNo?: string;
+  /** 可一次录入多个住院号；新住院由服务端自动追加 */
+  inpatientNos?: string[];
   name: string;
   gender?: string;
   age?: string;
@@ -1913,8 +1932,11 @@ export interface CreatePatientRequest {
 
 export interface UpdatePatientRequest {
   patientNo?: string;
+  patientKey?: string;
   outpatientNo?: string;
+  outpatientNos?: string[];
   inpatientNo?: string;
+  inpatientNos?: string[];
   name?: string;
   gender?: string;
   age?: string;
@@ -3042,204 +3064,5 @@ export interface CreateCustomDiagnosisRequest {
 export interface UpdateCustomDiagnosisRequest {
   name?: string;
   department?: string;
-}
-
-export const SHARED_ENTITY_KINDS = [
-  'patient',
-  'clinic_record',
-  'assessment',
-  'emr_document',
-  'template',
-] as const;
-export type SharedEntityKind = (typeof SHARED_ENTITY_KINDS)[number];
-
-export interface SharedPatient {
-  id: string;
-  patientKey: string;
-  name: string;
-  gender?: string;
-  age?: string;
-  phone?: string;
-  email?: string;
-  idCard?: string;
-  outpatientNos: string[];
-  inpatientNos: string[];
-  extra?: Record<string, unknown> | null;
-  deletedAt?: string | null;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface SharedClinicRecord {
-  id: string;
-  recordNo: string;
-  patientName: string;
-  gender?: string;
-  age?: string;
-  phone?: string;
-  department?: string;
-  visitDate?: string;
-  chiefComplaint?: string;
-  presentIllness?: string;
-  pastHistory?: string;
-  personalHistory?: string;
-  familyHistory?: string;
-  physicalExam?: Record<string, unknown> | null;
-  auxiliaryExam?: string;
-  diagnoses?: Record<string, unknown>[] | null;
-  nonDrugTreatment?: string;
-  healthEducation?: string;
-  prescriptions?: Record<string, unknown>[] | null;
-  doctorName?: string;
-  treatmentPlan?: Record<string, unknown>[] | null;
-  visitMethod?: string;
-  cooperation?: string;
-  occupation?: string;
-  ethnicity?: string;
-  nativePlace?: string;
-  address?: string;
-  education?: string;
-  preliminaryImpressions?: Record<string, unknown>[] | null;
-  auxiliaryExamSpecialtyExams?: Record<string, unknown>[] | null;
-  qcStatus: string;
-  qcComment?: string;
-  patientId?: string | null;
-  deletedAt?: string | null;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface SharedAssessment {
-  id: string;
-  scaleKey: string;
-  scaleName: string;
-  userName: string;
-  gender: string;
-  age: string;
-  isAnonymous: boolean;
-  answers: Record<string, unknown>[];
-  totalScore?: number | null;
-  factorScores?: Record<string, unknown> | null;
-  resultLevel?: string | null;
-  resultDiagnosis?: string;
-  resultSuggestion?: string;
-  reliability?: Record<string, unknown> | null;
-  durationMs?: number | null;
-  education?: string;
-  maritalStatus?: string;
-  clinicRecordId?: string | null;
-  deletedAt?: string | null;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface SharedEmrDocument {
-  id: string;
-  docId: string;
-  docName: string;
-  patientId?: string | null;
-  patientName?: string | null;
-  formData?: Record<string, unknown> | null;
-  richHtml?: string | null;
-  doctorName?: string | null;
-  doctorSigned: boolean;
-  status: string;
-  qcStatus: string;
-  qcComment?: string | null;
-  qcReviewer?: string | null;
-  qcReviewedAt?: string | null;
-  patientKey?: string | null;
-  mrNo?: string | null;
-  deletedAt?: string | null;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface SharedTemplate {
-  id: string;
-  key: string;
-  name: string;
-  category: string;
-  type: string;
-  description?: string;
-}
-
-export interface SharedSnapshotResponse {
-  serverTime: string;
-  patients: SharedPatient[];
-  clinicRecords: SharedClinicRecord[];
-  assessments: SharedAssessment[];
-  emrDocuments: SharedEmrDocument[];
-  templates: SharedTemplate[];
-}
-
-export interface SharedPushBatchRequest {
-  entities: Array<{
-    kind: SharedEntityKind;
-    id: string;
-    updatedAt: string;
-    data: Record<string, unknown>;
-  }>;
-}
-
-export interface SharedPushBatchResult {
-  kind: SharedEntityKind;
-  id: string;
-  status: 'applied' | 'conflict' | 'error';
-  latest?: Record<string, unknown>;
-  message?: string;
-}
-
-export interface SharedPushBatchResponse {
-  results: SharedPushBatchResult[];
-  serverTime: string;
-}
-
-export interface SharedListPatientsResponse {
-  items: SharedPatient[];
-  total: number;
-  page: number;
-  pageSize: number;
-}
-
-export interface SharedListClinicRecordsResponse {
-  items: SharedClinicRecord[];
-}
-
-export interface SharedListAssessmentsResponse {
-  items: SharedAssessment[];
-}
-
-export interface SharedListEmrDocumentsResponse {
-  items: SharedEmrDocument[];
-}
-
-export interface SharedListTemplatesResponse {
-  items: SharedTemplate[];
-}
-
-export interface SharedHealthResponse {
-  ok: boolean;
-  version: string;
-}
-
-export interface SharedApiToken {
-  id: string;
-  name: string;
-  isActive: boolean;
-  lastUsedAt?: string | null;
-  createdAt: string;
-}
-
-export interface SharedCreateTokenRequest {
-  name: string;
-}
-
-export interface SharedCreateTokenResponse {
-  token: SharedApiToken & { tokenValue: string };
-}
-
-export interface SharedListTokensResponse {
-  items: SharedApiToken[];
 }
 

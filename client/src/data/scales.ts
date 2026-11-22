@@ -4368,7 +4368,7 @@ export const scales: Record<string, ScaleConfig> = {
         },
         {
           min: 20,
-          max: 25,
+          max: 30,
           level: '生活满意度较高',
           color: '#38a169',
           diagnosis: '您对生活的满意度较高，整体生活状态良好。',
@@ -6050,7 +6050,7 @@ export const scales: Record<string, ScaleConfig> = {
     coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk3wzt3deeo_ve_miaoda',
     briefIntro: '青少年行为与情绪问题自评，8个综合征因子全面评估',
     category: 'children',
-    total: 70,
+    total: 69,
     optionType: 3,
     intro: '指导语：以下是一些关于你的行为、情绪和想法的描述，请根据你最近半年的真实情况选择答案。没有对错，怎么想的就怎么选。',
     options: ['没有', '有时有', '经常有'],
@@ -6095,13 +6095,13 @@ export const scales: Record<string, ScaleConfig> = {
     factors: {
       退缩抑郁: { index: [0, 1, 2, 3, 5, 8, 11, 25, 28, 47], count: 10, desc: '反映社交回避、孤独、抑郁情绪和自我价值感低下。' },
       躯体主诉: { index: [4, 6, 7, 23, 33, 43, 48, 59], count: 8, desc: '反映不明原因的身体不适、疲劳和躯体化症状。' },
-      焦虑抑郁: { index: [9, 10, 20, 21, 26, 29, 37, 47, 49, 50, 69, 66], count: 12, desc: '反映焦虑、担心、紧张、抑郁等情绪问题的严重程度。' },
+      焦虑抑郁: { index: [9, 10, 20, 21, 26, 29, 37, 47, 49, 50, 68, 66], count: 12, desc: '反映焦虑、担心、紧张、抑郁等情绪问题的严重程度。' },
       社交问题: { index: [12, 13, 14, 15, 30, 31, 61, 62], count: 8, desc: '反映人际交往中的困难、同伴关系不良和社交适应问题。' },
       思维问题: { index: [16, 17, 18, 52, 56, 57], count: 6, desc: '反映幻觉、怪异想法、偏执等思维方面的异常表现。' },
       注意问题: { index: [19, 20, 21, 22, 32, 44, 54, 31, 45, 53], count: 10, desc: '反映注意力不集中、多动、冲动和学习困难等问题。' },
       违纪行为: { index: [23, 24, 25, 38, 55, 58, 65, 40], count: 8, desc: '反映说谎、偷窃、逃学、破坏物品等违反规则的行为。' },
       攻击行为: { index: [26, 27, 28, 29, 39, 64, 67, 34, 40, 41], count: 10, desc: '反映攻击性、敌意、争吵、打架和破坏性行为。' },
-      内向性问题: { index: [0, 1, 2, 3, 5, 8, 11, 25, 28, 47, 4, 6, 7, 23, 33, 43, 48, 59, 9, 10, 20, 21, 26, 29, 37, 69, 66], count: 27, desc: '内向性问题总分，包括退缩/抑郁、躯体主诉和焦虑抑郁三个因子。' },
+      内向性问题: { index: [0, 1, 2, 3, 5, 8, 11, 25, 28, 47, 4, 6, 7, 23, 33, 43, 48, 59, 9, 10, 20, 21, 26, 29, 37, 68, 66], count: 27, desc: '内向性问题总分，包括退缩/抑郁、躯体主诉和焦虑抑郁三个因子。' },
       外向性问题: { index: [23, 24, 25, 38, 55, 58, 65, 40, 26, 27, 28, 29, 39, 64, 67], count: 15, desc: '外向性问题总分，包括违纪行为和攻击行为两个因子。' },
     },
     questions: [
@@ -7852,7 +7852,7 @@ export const scales: Record<string, ScaleConfig> = {
             '建议寻求专业心理咨询帮助，深入了解攻击性的根源，学习有效的情绪管理和冲突解决方法。',
         },
         {
-          min: 116,
+          min: 89,
           max: 116,
           level: '高攻击性',
           color: 'red',
@@ -16166,7 +16166,7 @@ export const scales: Record<string, ScaleConfig> = {
     coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk3xgciaghs_ve_miaoda',
     briefIntro: '评估人格特征和心理病理症状，10个临床量表+4个效度量表',
     category: 'personality',
-    total: 56,
+    total: 61,
     optionType: 'yesno',
     intro: '指导语：以下列出了一些陈述，请根据您的实际情况判断每个陈述是否符合您本人。答案没有对错之分，请根据您的真实想法作答。',
     options: ['是', '否'],
@@ -18284,9 +18284,9 @@ export const scales: Record<string, ScaleConfig> = {
     name: '生活事件量表（LES）（自评）',
     coverImage:
       '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk4v8k3p7j9_ve_miaoda',
-    briefIntro: '评估近期生活事件应激强度，48项，杨德森修订版',
+    briefIntro: '评估近期生活事件应激强度，47项，杨德森修订版',
     category: 'stress',
-    total: 48,
+    total: 47,
     optionType: 'item',
     options: [],
     intro:
@@ -18391,7 +18391,7 @@ export const scales: Record<string, ScaleConfig> = {
     ],
     scoreRule: {
       cutOff: 20,
-      maxScore: 192,
+      maxScore: 188,
       levels: [
         {
           min: 0,
@@ -18419,7 +18419,7 @@ export const scales: Record<string, ScaleConfig> = {
         },
         {
           min: 100,
-          max: 192,
+          max: 188,
           level: '生活事件应激量重度',
           color: '#c53030',
           diagnosis: '生活事件量表得分很高，提示您近期经历了大量重大生活事件，应激负荷很重。高负荷的生活事件可能显著影响您的身心健康，增加心理问题和躯体疾病的风险。',
@@ -18428,13 +18428,13 @@ export const scales: Record<string, ScaleConfig> = {
       ],
     },
     factors: {
-      家庭相关: { index: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 47], count: 17, desc: '反映家庭生活、婚姻关系和家庭经济相关事件' },
+      家庭相关: { index: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], count: 16, desc: '反映家庭生活、婚姻关系和家庭经济相关事件' },
       工作学习: { index: [16, 17, 18, 19, 20, 21, 22, 23], count: 8, desc: '反映工作、学业和职业发展相关事件' },
       社交与人际: { index: [24, 25, 26, 27, 37, 38, 39, 40], count: 8, desc: '反映人际关系和社会交往相关事件' },
       健康与生活方式: { index: [28, 29, 30, 31, 32, 33, 34], count: 7, desc: '反映健康状况和生活习惯改变相关事件' },
       社会环境与其他: { index: [25, 41, 42, 43, 44, 45, 46], count: 7, desc: '反映社会环境、重大事件和其他生活事件' },
     },
-    remark: '注：生活事件量表（Life Events Scale, LES）由杨德森和张亚林等人编制，是评估生活事件应激强度的经典工具，涵盖家庭、工作、社交、健康等多个领域的48项生活事件。得分越高表示近期经历的应激性生活事件越多，心理压力越大。LES是应激相关研究和临床评估的重要工具。本测评结果仅供参考，不能替代专业诊断。',
+    remark: '注：生活事件量表（Life Events Scale, LES）由杨德森和张亚林等人编制，是评估生活事件应激强度的经典工具，涵盖家庭、工作、社交、健康等多个领域的47项生活事件。得分越高表示近期经历的应激性生活事件越多，心理压力越大。LES是应激相关研究和临床评估的重要工具。本测评结果仅供参考，不能替代专业诊断。',
     specialReport: 'default',
   },
   gwb: {
@@ -23012,8 +23012,20 @@ const SCALE_POPULARITY: Record<string, number> = {
 // 未在权重表中的量表默认常用度
 const DEFAULT_POPULARITY = 30;
 
+/**
+ * 题干/题量不完整的占位残缺量表，不下发到测评选择列表；
+ * 配置保留在 scales 中仅供历史报告兜底回显。完整版见同分类兄弟条目。
+ *  - csbs  → csbs_18（18 题完整版）
+ *  - spq  → sexual-preference-self-rating / sps（性偏好完整版）
+ *  - dsfi → dsfi_15（15 题完整版）
+ *  - gidyq → gidyq-aa / gidyq_20（27/20 题完整版）
+ */
+const EXCLUDED_FROM_EXAM = new Set<string>(['csbs', 'spq', 'dsfi', 'gidyq']);
+
 export const SCALE_LIST_FOR_EXAM: ScaleForExam[] = [
-  ...Object.values(scales).map((scale): ScaleForExam => {
+  ...Object.values(scales)
+    .filter((scale) => !EXCLUDED_FROM_EXAM.has(scale.key))
+    .map((scale): ScaleForExam => {
     const price = SCALE_PRICE_BY_CATEGORY[scale.category] ?? 50;
     const aliases = SCALE_ALIASES[scale.key];
     const popularity = SCALE_POPULARITY[scale.key] ?? DEFAULT_POPULARITY;
