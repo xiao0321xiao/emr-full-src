@@ -1071,6 +1071,7 @@ const RoutesComponent = () => {
             <Route path="docs/:docId/new" element={<DocFormPage />} />
             <Route path="docs/:docId/:recordId" element={<DocFormPage />} />
           </Route>
+          <Route path="physical" element={<Navigate to="/hospital/physical-exam/docs" replace />} />
           <Route path="physical-exam" element={<PhysicalExamLayout />}>
             <Route index element={<Navigate to="docs" replace />} />
             <Route path="docs" element={<PhysicalExamDocsPage />} />
