@@ -7,7 +7,7 @@ import { usePageLoadTimer } from '@client/src/hooks/usePageLoadTimer';
 import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
 import type {
   AdminAssessmentCodeItem,
-  AdminCreateAssessmentCodeItem,
+  AdminAssessmentCodeCreatedItem,
 } from '@shared/api.interface';
 import { scales } from '@client/src/data/scales';
 import {
@@ -93,7 +93,7 @@ const getCodeStatusInfo = (
 
 interface QrCodeBatchData {
   batchId: string;
-  codes: AdminCreateAssessmentCodeItem[];
+  codes: AdminAssessmentCodeCreatedItem[];
   patientName?: string;
 }
 
@@ -365,12 +365,12 @@ const AdminAssessmentCodesPage: React.FC = () => {
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
-  const getQrUrl = (item: AdminCreateAssessmentCodeItem): string => {
+  const getQrUrl = (item: AdminAssessmentCodeCreatedItem): string => {
     const url = resolveAppUrl(`/assessment/${item.scaleKey}?code=${item.code}`);
     return `https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=10&data=${encodeURIComponent(url)}`;
   };
 
-  const getAssessmentUrl = (item: AdminCreateAssessmentCodeItem): string => {
+  const getAssessmentUrl = (item: AdminAssessmentCodeCreatedItem): string => {
     return resolveAppUrl(`/assessment/${item.scaleKey}?code=${item.code}`);
   };
 
