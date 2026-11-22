@@ -1132,7 +1132,7 @@ export default function DocFormPage() {
       maxTokens: scope === 'all' ? 4096 : undefined,
     });
     if (!aiText) throw new Error('empty');
-    // 选择类字段：在可选范围内匹配 AI 给出的选项，命中则选中，未命中退回文本并提示手动选择
+    // 选择类字段：在可选范围内匹配 AI 给出的选项，命中则选中；未命中不把自由文本写入受限选择器，保持原值待手动选择
     let finalValue = aiText;
     const options = field.options || [];
     if ((field.type === 'select' || field.type === 'radio') && options.length > 0) {
@@ -1141,7 +1141,8 @@ export default function DocFormPage() {
       const hit =
         options.find((o) => norm(o) === aiNorm) ||
         options.find((o) => norm(o).includes(aiNorm) || aiNorm.includes(norm(o)));
-      if (hit) finalValue = hit;
+      if (!hit) return '';
+      finalValue = hit;
     }
     commitAiFieldValue(field.key, finalValue);
     return finalValue;
