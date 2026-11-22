@@ -267,40 +267,58 @@ export default function EmrTemporaryOrdersPage() {
       ? new URL(nailongEmblem, window.location.href).href
       : nailongEmblem;
 
+    const splitDateTime = (iso?: string): [string, string] => {
+      if (!iso) return ['', ''];
+      const raw = String(iso).trim();
+      if (raw.includes(' ')) {
+        const [d, t] = raw.split(/\s+/, 2);
+        return [d || '', t || ''];
+      }
+      const d = new Date(raw);
+      if (isNaN(d.getTime())) return [raw, ''];
+      const pad = (n: number) => String(n).padStart(2, '0');
+      return [
+        `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`,
+        `${pad(d.getHours())}:${pad(d.getMinutes())}`,
+      ];
+    };
+
     const rowsHtml = orders.length === 0
-      ? '<tr><td colspan="9" style="text-align:center;padding:40px;color:#94a3b8;">暂无医嘱记录</td></tr>'
-      : orders.map((order: TempOrder, idx: number) => {
-          const statusLabel = order.status === 'pending' ? '待执行' : '已执行';
+      ? '<tr><td colspan="8" style="text-align:center;padding:40px;color:#94a3b8;">暂无医嘱记录</td></tr>'
+      : orders.map((order: TempOrder) => {
+          const [orderDate, orderTime] = splitDateTime(order.orderDate);
+          const [execDate, execTime] = splitDateTime(order.executionTime);
           const isExecuted = order.status === 'executed';
           const rowStyle = isExecuted ? 'color:#64748b;' : '';
+          const detailParts: string[] = [];
+          if (order.dosage) detailParts.push(escapeHtml(order.dosage));
+          if (order.usage) detailParts.push(escapeHtml(order.usage));
+          if (order.frequency) detailParts.push(escapeHtml(order.frequency));
           const contentLines: string[] = [];
-          contentLines.push(`<div style="font-weight:bold;margin-bottom:2px;">${escapeHtml(order.content)}</div>`);
-          if (order.dosage) contentLines.push(`<div style="font-size:12px;color:#64748b;">剂量：${escapeHtml(order.dosage)}</div>`);
-          contentLines.push(`<div style="font-size:12px;color:#64748b;">类别：${escapeHtml(order.category)}</div>`);
-          if (order.remark) contentLines.push(`<div style="font-size:12px;color:#64748b;">备注：${escapeHtml(order.remark)}</div>`);
-          if (order.isRefused) contentLines.push(`<div style="font-size:12px;color:#dc2626;">患者拒绝${escapeHtml(order.refuseType)}${order.refuseReason ? `：${escapeHtml(order.refuseReason)}` : ''}</div>`);
+          contentLines.push(`<div style="font-weight:bold;">${escapeHtml(order.content)}</div>`);
+          if (detailParts.length > 0) contentLines.push(`<div style="font-size:12px;color:#475569;">${detailParts.join('　')}</div>`);
+          contentLines.push(`<div style="font-size:11px;color:#64748b;">${escapeHtml(order.category)}</div>`);
+          if (order.remark) contentLines.push(`<div style="font-size:11px;color:#64748b;">备注：${escapeHtml(order.remark)}</div>`);
+          if (order.isRefused) contentLines.push(`<div style="font-size:11px;color:#dc2626;">患者拒绝${escapeHtml(order.refuseType)}${order.refuseReason ? `：${escapeHtml(order.refuseReason)}` : ''}</div>`);
           const docSigUrl = order.doctorSigned && order.doctor ? getDoctorSignature(order.doctor) : '';
           return `
             <tr style="${rowStyle}">
-              <td style="text-align:center;">${idx + 1}</td>
+              <td class="nowrap" style="text-align:center;white-space:nowrap;">${orderDate || '-'}</td>
+              <td class="nowrap" style="text-align:center;white-space:nowrap;">${orderTime || '-'}</td>
               <td>${contentLines.join('')}</td>
-              <td>${escapeHtml(order.usage)}</td>
-              <td>${escapeHtml(order.frequency)}</td>
-              <td>${escapeHtml(order.orderDate)}</td>
-              <td>${escapeHtml(order.executionTime || '-')}</td>
               <td>
                 <div style="display:flex;align-items:flex-end;justify-content:center;min-height:30px;overflow:hidden;">
                   ${docSigUrl ? `<img src="${docSigUrl}" alt="签名" style="height:24px;width:auto;object-fit:contain;background:transparent;" />` : ''}
                 </div>
-                <div style="font-size:11px;color:#64748b;text-align:center;margin-top:2px;">${escapeHtml(order.doctor)}</div>
+                <div style="font-size:11px;color:#64748b;text-align:center;margin-top:2px;">${escapeHtml(order.doctor || '')}</div>
               </td>
-              <td style="text-align:center;">-</td>
-              <td style="text-align:center;">${escapeHtml(statusLabel)}</td>
+              <td style="text-align:center;"></td>
+              <td class="nowrap" style="text-align:center;white-space:nowrap;">${execDate || ''}</td>
+              <td class="nowrap" style="text-align:center;white-space:nowrap;">${execTime || ''}</td>
+              <td style="text-align:center;"></td>
             </tr>
           `;
         }).join('');
-
-    const docSigUrl = getDoctorSignature('乐可');
 
     return `
 <!DOCTYPE html>
@@ -317,13 +335,10 @@ export default function EmrTemporaryOrdersPage() {
   .print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
   .print-title { text-align: center; font-size: 20px; font-weight: bold; color: #1e293b; margin: 4px 0 16px 0; letter-spacing: 0.15em; }
   .print-patient-bar { font-size: 13px; padding: 8px 12px; border: 1px solid #94a3b8; background: #f8fafc; margin-bottom: 12px; white-space: nowrap; line-height: 2; }
-  .print-table { width: 100%; border-collapse: collapse; font-size: 12px; }
-  .print-table th, .print-table td { border: 1px solid #64748b; padding: 6px 8px; text-align: left; vertical-align: middle; }
-  .print-table th { background: #f1f5f9; font-weight: bold; text-align: center; color: #1e293b; }
-  .print-sign-row { display: flex; justify-content: space-between; margin-top: 30px; padding-top: 10px; }
-  .print-sign-item { text-align: center; flex: 1; }
-  .print-sign-label { font-size: 12px; color: #475569; margin-bottom: 4px; }
-  .print-sign-line { border-bottom: 1px solid #64748b; min-height: 32px; display: flex; align-items: flex-end; justify-content: center; margin: 0 8px; overflow: hidden; }
+  .print-table { width: 100%; border-collapse: collapse; font-size: 12px; table-layout: fixed; }
+  .print-table th, .print-table td { border: 1px solid #000; padding: 5px 4px; text-align: left; vertical-align: middle; }
+  .print-table th { font-weight: bold; text-align: center; color: #000; background: transparent; white-space: nowrap; font-size: 11.5px; }
+  .print-table .nowrap { white-space: nowrap; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   img { max-width: 100%; }
@@ -349,39 +364,20 @@ export default function EmrTemporaryOrdersPage() {
   <table class="print-table">
     <thead>
       <tr>
-        <th style="width:5%;">序号</th>
-        <th style="width:28%;">医嘱内容</th>
-        <th style="width:10%;">用法</th>
-        <th style="width:10%;">频次</th>
-        <th style="width:12%;">开嘱日期</th>
-        <th style="width:12%;">执行时间</th>
-        <th style="width:9%;">医师签名</th>
-        <th style="width:8%;">执行护士</th>
-        <th style="width:6%;">状态</th>
+        <th style="width:14%;">日期</th>
+        <th style="width:8%;">时间</th>
+        <th style="width:26%;">医嘱</th>
+        <th style="width:11%;">医生签名</th>
+        <th style="width:10%;">护士签名</th>
+        <th style="width:13%;">执行日期</th>
+        <th style="width:9%;">执行时间</th>
+        <th style="width:9%;">护士签名</th>
       </tr>
     </thead>
     <tbody>
       ${rowsHtml}
     </tbody>
   </table>
-  <div class="print-sign-row">
-    <div class="print-sign-item">
-      <div class="print-sign-label">医师签名</div>
-      <div class="print-sign-line"><img src="${docSigUrl}" alt="医师签名" style="height:28px;width:auto;object-fit:contain;background:transparent;" /></div>
-    </div>
-    <div class="print-sign-item">
-      <div class="print-sign-label">执行护士</div>
-      <div class="print-sign-line"></div>
-    </div>
-    <div class="print-sign-item">
-      <div class="print-sign-label">核对护士</div>
-      <div class="print-sign-line"></div>
-    </div>
-    <div class="print-sign-item">
-      <div class="print-sign-label">打印日期</div>
-      <div class="print-sign-line" style="font-size:12px;">${new Date().toLocaleDateString('zh-CN')}</div>
-    </div>
-  </div>
 </body></html>
     `;
   };
