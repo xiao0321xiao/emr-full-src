@@ -3094,3 +3094,207 @@ export interface UpdateCustomDiagnosisRequest {
   department?: string;
 }
 
+// ========== 双端同步（shared）实体类型 ==========
+
+export type SharedEntityKind =
+  | 'patient'
+  | 'clinic_record'
+  | 'assessment'
+  | 'emr_document'
+  | 'template';
+
+export const SHARED_ENTITY_KINDS: SharedEntityKind[] = [
+  'patient',
+  'clinic_record',
+  'assessment',
+  'emr_document',
+  'template',
+];
+
+export interface SharedPatient {
+  id: string;
+  patientKey: string;
+  name: string;
+  gender?: string;
+  age?: string;
+  phone?: string;
+  email?: string;
+  idCard?: string;
+  outpatientNos: string[];
+  inpatientNos: string[];
+  extra: Record<string, unknown> | null;
+  deletedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SharedClinicRecord {
+  id: string;
+  recordNo: string;
+  patientName: string;
+  gender?: string;
+  age?: string;
+  phone?: string;
+  department?: string;
+  visitDate?: string;
+  chiefComplaint?: string;
+  presentIllness?: string;
+  pastHistory?: string;
+  personalHistory?: string;
+  familyHistory?: string;
+  physicalExam: Record<string, unknown> | null;
+  auxiliaryExam?: string;
+  diagnoses: Record<string, unknown>[] | null;
+  nonDrugTreatment?: string;
+  healthEducation?: string;
+  prescriptions: Record<string, unknown>[] | null;
+  doctorName?: string;
+  treatmentPlan: Record<string, unknown>[] | null;
+  visitMethod?: string;
+  cooperation?: string;
+  occupation?: string;
+  ethnicity?: string;
+  nativePlace?: string;
+  address?: string;
+  education?: string;
+  preliminaryImpressions: Record<string, unknown>[] | null;
+  auxiliaryExamSpecialtyExams: Record<string, unknown>[] | null;
+  qcStatus: string;
+  qcComment?: string;
+  patientId: string | null;
+  deletedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SharedAssessment {
+  id: string;
+  scaleKey: string;
+  scaleName: string;
+  userName: string;
+  gender: string;
+  age: string;
+  isAnonymous: boolean;
+  answers: Record<string, unknown>[];
+  totalScore: number | null;
+  factorScores: Record<string, unknown> | null;
+  resultLevel: string | null;
+  resultDiagnosis?: string;
+  resultSuggestion?: string;
+  reliability: Record<string, unknown> | null;
+  durationMs: number | null;
+  education?: string;
+  maritalStatus?: string;
+  clinicRecordId: string | null;
+  deletedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SharedEmrDocument {
+  id: string;
+  docId: string;
+  docName: string;
+  patientId: string | null;
+  patientName: string | null;
+  formData: Record<string, unknown> | null;
+  richHtml: string | null;
+  doctorName: string | null;
+  doctorSigned: boolean;
+  status: string;
+  qcStatus: string;
+  qcComment: string | null;
+  qcReviewer: string | null;
+  qcReviewedAt: string | null;
+  patientKey: string | null;
+  mrNo: string | null;
+  deletedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SharedTemplate {
+  id: string;
+  key: string;
+  name: string;
+  category: string;
+  type: 'clinic' | 'emr';
+}
+
+export interface SharedHealthResponse {
+  ok: boolean;
+  version: string;
+}
+
+export interface SharedSnapshotResponse {
+  serverTime: string;
+  patients: SharedPatient[];
+  clinicRecords: SharedClinicRecord[];
+  assessments: SharedAssessment[];
+  emrDocuments: SharedEmrDocument[];
+  templates: SharedTemplate[];
+}
+
+export interface SharedListPatientsResponse {
+  items: SharedPatient[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface SharedListClinicRecordsResponse {
+  items: SharedClinicRecord[];
+}
+
+export interface SharedListAssessmentsResponse {
+  items: SharedAssessment[];
+}
+
+export interface SharedListEmrDocumentsResponse {
+  items: SharedEmrDocument[];
+}
+
+export interface SharedListTemplatesResponse {
+  items: SharedTemplate[];
+}
+
+export interface SharedPushBatchEntity {
+  kind: SharedEntityKind;
+  id: string;
+  updatedAt: string;
+  data: Record<string, unknown>;
+}
+
+export interface SharedPushBatchRequest {
+  entities: SharedPushBatchEntity[];
+}
+
+export interface SharedPushBatchResult {
+  kind: SharedEntityKind;
+  id: string;
+  status: 'applied' | 'conflict' | 'error';
+  message?: string;
+  latest?: Record<string, unknown>;
+}
+
+export interface SharedPushBatchResponse {
+  results: SharedPushBatchResult[];
+  serverTime: string;
+}
+
+export interface SharedApiToken {
+  id: string;
+  name: string;
+  isActive: boolean;
+  lastUsedAt: string | null;
+  createdAt: string;
+}
+
+export interface SharedCreateTokenResponse {
+  token: SharedApiToken & { tokenValue: string };
+}
+
+export interface SharedListTokensResponse {
+  items: SharedApiToken[];
+}
+
