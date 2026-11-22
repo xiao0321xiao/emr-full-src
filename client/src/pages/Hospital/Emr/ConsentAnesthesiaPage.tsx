@@ -807,8 +807,14 @@ export default function ConsentAnesthesiaPage() {
                     editable
                     variant="text"
                     onSelect={handleDoctorSelect}
-                    onChange={(names) => updateField('doctorName', names[0] || '')}
-                    onRevoke={() => updateField('doctorSigned', false)}
+                    onChange={(names) => {
+                      updateField('doctorName', names[0] || '');
+                      if (names.length === 0) updateField('signatureDate', '');
+                    }}
+                    onRevoke={() => {
+                      updateField('doctorSigned', false);
+                      updateField('signatureDate', '');
+                    }}
                     label="麻醉医师签名"
                     width={140}
                   />

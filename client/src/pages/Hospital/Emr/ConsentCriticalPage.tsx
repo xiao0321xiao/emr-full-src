@@ -655,8 +655,14 @@ export default function ConsentCriticalPage() {
                     editable
                     variant="text"
                     onSelect={handleDoctorSelect}
-                    onChange={(names) => updateField('doctorName', names[0] || '')}
-                    onRevoke={() => updateField('doctorSigned', false)}
+                    onChange={(names) => {
+                      updateField('doctorName', names[0] || '');
+                      if (names.length === 0) updateField('noticeTime', '');
+                    }}
+                    onRevoke={() => {
+                      updateField('doctorSigned', false);
+                      updateField('noticeTime', '');
+                    }}
                     label="经治医师签名"
                     width={140}
                   />
