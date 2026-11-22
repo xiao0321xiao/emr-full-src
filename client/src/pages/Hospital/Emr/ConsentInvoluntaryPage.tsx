@@ -791,6 +791,7 @@ export default function ConsentInvoluntaryPage() {
                          editable
                          variant="text"
                          onSelect={handleDoctorSelect}
+                         onChange={(names) => setDoctorName(names[0] || '')}
                          onRevoke={() => setDoctorSigned(false)}
                          label="经治医师签名"
                          width={140}
