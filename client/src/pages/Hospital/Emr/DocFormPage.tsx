@@ -2835,7 +2835,10 @@ function renderFormSections(
               mixedRoles={isAssessor ? ['doctor', 'therapist'] : ['doctor', 'nurse', 'technician', 'therapist']}
               label={field.label}
               values={names}
-              onChange={(vals) => updateFieldArray(field.key, vals)}
+              onChange={(vals) => {
+                updateFieldArray(field.key, vals);
+                if (vals.length === 0 && dateField) updateField(dateField.key, '');
+              }}
               editable
               multiple
               variant="text"
