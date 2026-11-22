@@ -341,6 +341,13 @@ export default function ConsentSpecialPage() {
       : d.consentOpinion === 'disagree'
       ? `我已详细阅读并理解以上内容，不同意进行本${typeText}。`
       : '拒绝治疗。';
+    const refusalStatementHtml = d.patientRefusesTreatment
+      ? `<div class="xy-section-title">患者拒绝治疗声明</div>
+        <div style="font-family:'SimSun','宋体',serif;line-height:1.9;">患者明确表示拒绝接受 ${d.itemName || '上述'}${typeText}。${d.refusedTreatmentDetail ? `拒绝原因/补充说明：${d.refusedTreatmentDetail}。` : ''}医师已充分告知拒绝治疗可能导致的病情加重、并发症甚至危及生命等不良后果，患者仍坚持拒绝，一切后果由患者本人/家属自行承担。</div>`
+      : '';
+    const refuseReasonHtml = d.consentOpinion === 'refuse' && d.refuseReason
+      ? `<div style="font-family:'SimSun','宋体',serif;line-height:1.9;margin-top:6px;">患者拒绝原因：${d.refuseReason}</div>`
+      : '';
 
     const showFamily = d.familyRelation && d.familyRelation !== '本人';
 
@@ -371,8 +378,11 @@ export default function ConsentSpecialPage() {
         ${otherRiskHtml}
       </ul>
 
+      ${refusalStatementHtml}
+
       <div class="xy-section-title">患者/家属意见</div>
       <div style="font-family:'SimSun','宋体',serif;line-height:1.9;">${opinionText}</div>
+      ${refuseReasonHtml}
 
       <div class="xy-signature-block print-signature-block">
         <div class="xy-signature-row print-signature-row">
