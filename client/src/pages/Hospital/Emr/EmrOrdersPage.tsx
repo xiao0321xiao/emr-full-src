@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { formatAge } from '@shared/utils/age';
 import { toast } from 'sonner';
 import { showConfirm } from '@lark-apaas/client-toolkit';
+import { logger } from '@lark-apaas/client-toolkit/logger';
 import {
   Pill,
   Plus,
@@ -20,6 +21,8 @@ import {
   Activity,
   Printer,
   Eye,
+  Wand2,
+  Loader2,
   X,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
@@ -46,6 +49,10 @@ import {
   DialogFooter,
   DialogDescription,
 } from '@client/src/components/ui/dialog';
+import { Textarea } from '@client/src/components/ui/textarea';
+import { getAiHealth } from '@client/src/api/ai';
+import { generateOrderSuggestionText } from '@client/src/utils/ai-order-writer';
+import { parseAiOrderSuggestions, type AiOrderSuggestion } from '@client/src/utils/ai-orders';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { printDocument } from './utils/print-utils';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
@@ -277,6 +284,12 @@ export default function EmrOrdersPage() {
   const [searchDrug, setSearchDrug] = useState<string>('');
   const [selectedOrders, setSelectedOrders] = useState<string[]>([]);
   const [viewMode, setViewMode] = useState(false);
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiPromptOpen, setAiPromptOpen] = useState(false);
+  const [aiPromptText, setAiPromptText] = useState('');
+  const [aiSuggestions, setAiSuggestions] = useState<AiOrderSuggestion[]>([]);
+  const [showAiOrderDialog, setShowAiOrderDialog] = useState(false);
+  const [aiAvailable, setAiAvailable] = useState(false);
   const [longTermOrders, setLongTermOrders] = useState<OrderItem[]>(INITIAL_LONG_TERM_ORDERS);
   const [tempOrders, setTempOrders] = useState<OrderItem[]>(INITIAL_TEMP_ORDERS);
 
@@ -286,6 +299,7 @@ export default function EmrOrdersPage() {
   const [templateCategory, setTemplateCategory] = useState<TemplateCategoryKey>('all');
   const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
 
+  const allOrders = [...longTermOrders, ...tempOrders];
   const currentOrders = activeTab === 'long-term' ? longTermOrders : tempOrders;
   const setCurrentOrders = activeTab === 'long-term' ? setLongTermOrders : setTempOrders;
 
@@ -315,6 +329,14 @@ export default function EmrOrdersPage() {
     loadOrders();
     return () => { cancelled = true; };
   }, [selectedPatient?.id]);
+
+  useEffect(() => {
+    let cancelled = false;
+    getAiHealth()
+      .then(({ enabled }) => { if (!cancelled) setAiAvailable(enabled); })
+      .catch(() => { if (!cancelled) setAiAvailable(false); });
+    return () => { cancelled = true; };
+  }, []);
 
   const handleVoidOrder = async (order: OrderItem) => {
     const isLongTerm = activeTab === 'long-term';
@@ -500,6 +522,149 @@ export default function EmrOrdersPage() {
 
   const handleModifyOrder = () => {
     toast('修改医嘱功能待实现');
+  };
+
+  /* ---------- AI 开医嘱 ---------- */
+  const AI_CATEGORY_TO_TYPE: Record<string, string> = {
+    '药物治疗': '药品',
+    '检查化验': '检查',
+    '护理常规': '护理',
+    '饮食': '饮食',
+    '手术相关': '手术',
+    '其他': '其他',
+  };
+
+  const detectTargetCategory = (prompt?: string): string => {
+    const t = String(prompt || '');
+    if (/检查|化验|检验|影像|心电|超声|B超|CT|核磁|MRI|胸片|X线|内镜|脑电|量表|测评/.test(t)) return '检查化验';
+    if (/护理|测血压|测体温|护理常规|护理级别/.test(t)) return '护理常规';
+    if (/饮食|膳食|营养|流质|半流质/.test(t)) return '饮食';
+    if (/手术|操作|处置/.test(t)) return '手术相关';
+    if (/用药|口服|注射|输液|肌注|静滴|静注|药片|胶囊|注射液/.test(t)) return '药物治疗';
+    return '';
+  };
+
+  const nowDateTime = (): string => {
+    const now = new Date();
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+  };
+
+  const handleAiSuggest = async (doctorPrompt?: string): Promise<void> => {
+    if (!selectedPatient) {
+      toast.error('请先选择患者');
+      return;
+    }
+    if (aiLoading) return;
+    setAiLoading(true);
+    try {
+      const existing = allOrders.map((o) => o.name).filter(Boolean).join('；');
+      const targetCategory = detectTargetCategory(doctorPrompt);
+      const categoryConstraint = targetCategory
+        ? `【类别硬性约束】本次医生明确要求只开具「${targetCategory}」类医嘱；严禁开具其他类别。每条医嘱类别必须标注为「${targetCategory}」。`
+        : '依据患者病情综合开具各类医嘱。';
+      const text = await generateOrderSuggestionText({
+        patient: selectedPatient,
+        existingOrders: existing,
+        instruction: [
+          categoryConstraint,
+          doctorPrompt?.trim() ? `医生补充要求：${doctorPrompt.trim()}` : '',
+        ].filter(Boolean).join('\n'),
+      });
+      let suggestions = parseAiOrderSuggestions(text);
+      if (targetCategory) {
+        suggestions = suggestions.filter((s) => s.category === targetCategory);
+      }
+      if (suggestions.length === 0) {
+        toast.warning(targetCategory ? `AI 未生成符合「${targetCategory}」类别的医嘱，请补充具体项目后重试` : 'AI 未解析出可开具的医嘱，请补充病情后重试');
+        return;
+      }
+      setAiSuggestions(suggestions);
+      setShowAiOrderDialog(true);
+    } catch (e) {
+      logger.error('AI 开医嘱失败', e);
+      toast.error('AI 生成医嘱建议失败');
+    } finally {
+      setAiLoading(false);
+    }
+  };
+
+  const openAiPrompt = (): void => {
+    if (!selectedPatient) {
+      toast.error('请先选择患者');
+      return;
+    }
+    setAiPromptText('');
+    setAiPromptOpen(true);
+  };
+
+  const confirmAiPrompt = (): void => {
+    const prompt = aiPromptText;
+    setAiPromptOpen(false);
+    void handleAiSuggest(prompt);
+  };
+
+  const toggleAiSuggestion = (idx: number): void => {
+    setAiSuggestions((prev) => prev.map((s, i) => (i === idx ? { ...s, selected: !s.selected } : s)));
+  };
+
+  const confirmAiOrders = async (): Promise<void> => {
+    const picked = aiSuggestions.filter((s) => s.selected);
+    if (picked.length === 0) {
+      toast.error('请至少勾选一条医嘱');
+      return;
+    }
+    if (!selectedPatient) {
+      toast.error('请先选择患者');
+      return;
+    }
+
+    const dateStr = nowDateTime();
+    const newItems: OrderItem[] = [];
+    for (const s of picked) {
+      const type = AI_CATEGORY_TO_TYPE[s.category] || '其他';
+      const orderType: 'long_term' | 'temporary' = ['检查化验', '手术相关', '其他'].includes(s.category)
+        ? 'temporary'
+        : 'long_term';
+      try {
+        const created = await createOrder({
+          inpatientId: selectedPatient.id,
+          orderType,
+          orderCategory: categoryToBackend(type),
+          content: s.content,
+          dosage: s.dosage && s.dosage !== '-' ? s.dosage : undefined,
+          frequency: s.frequency && s.frequency !== '-' ? s.frequency : undefined,
+          route: s.route && s.route !== '-' ? s.route : undefined,
+          doctorName: '乐可',
+        });
+        newItems.push({
+          id: created.id,
+          orderType,
+          type,
+          name: s.content,
+          specification: '-',
+          dosage: s.dosage || '-',
+          frequency: s.frequency || '-',
+          route: s.route || '-',
+          startTime: orderType === 'long_term' ? dateStr : undefined,
+          execTime: orderType === 'temporary' ? dateStr : undefined,
+          status: orderType === 'long_term' ? 'ongoing' : 'pending',
+          doctor: '乐可',
+        });
+      } catch (err) {
+        logger.error(`AI 医嘱「${s.content}」保存失败`, err);
+        toast.error(`医嘱「${s.content}」保存失败，请稍后重试`);
+        return;
+      }
+    }
+
+    const addedLong = newItems.filter((o) => o.orderType === 'long_term');
+    const addedTemp = newItems.filter((o) => o.orderType === 'temporary');
+    if (addedLong.length) setLongTermOrders((prev) => [...prev, ...addedLong]);
+    if (addedTemp.length) setTempOrders((prev) => [...prev, ...addedTemp]);
+    toast.success(`已开具 ${newItems.length} 条医嘱，请核对`);
+    setShowAiOrderDialog(false);
+    setAiSuggestions([]);
   };
 
   /* ---------- 查看 / 打印 ---------- */
@@ -787,6 +952,12 @@ export default function EmrOrdersPage() {
               医嘱录入
             </CardTitle>
             <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto justify-end">
+              {aiAvailable && (
+                <Button size="sm" variant="default" onClick={openAiPrompt} disabled={aiLoading}>
+                  {aiLoading ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Wand2 className="w-4 h-4 mr-1" />}
+                  AI 开医嘱
+                </Button>
+              )}
               <Button size="sm" variant="outline" onClick={openTemplateDialog}>
                 <FileText className="w-4 h-4 mr-1" />
                 模板引用
@@ -987,6 +1158,69 @@ export default function EmrOrdersPage() {
           </CardContent>
         </Card>
       </div>
+
+      {/* AI 提要求弹窗 */}
+      <Dialog open={aiPromptOpen} onOpenChange={setAiPromptOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>AI 开医嘱 — 请补充病情或用药要求</DialogTitle>
+          </DialogHeader>
+          <Textarea
+            value={aiPromptText}
+            onChange={(e) => setAiPromptText(e.target.value)}
+            rows={5}
+            placeholder="如：双相情感障碍躁狂发作，予心境稳定剂联合抗精神病药，辅助改善睡眠，避免重复已开药物……"
+            style={{ fontFamily: '"SimSun", "宋体", serif' }}
+          />
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setAiPromptOpen(false)}>取消</Button>
+            <Button onClick={confirmAiPrompt} disabled={aiLoading}>
+              {aiLoading ? '生成中...' : '确认生成'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* AI 医嘱建议勾选弹窗 */}
+      <Dialog open={showAiOrderDialog} onOpenChange={setShowAiOrderDialog}>
+        <DialogContent className="sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>AI 医嘱建议（请核对勾选）</DialogTitle>
+          </DialogHeader>
+          <div className="text-xs text-amber-600 mb-3">
+            AI 建议仅供参考，药品用法用量与检查项目需由医生核对后开具。
+          </div>
+          <div className="space-y-2 max-h-[50vh] overflow-y-auto">
+            {aiSuggestions.map((s, idx) => (
+              <div key={idx} className="flex items-start gap-2 border border-slate-200 rounded-md p-2.5">
+                <Checkbox
+                  checked={s.selected}
+                  onCheckedChange={() => toggleAiSuggestion(idx)}
+                  className="mt-1"
+                />
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <Badge variant="outline" className="text-xs">{s.category}</Badge>
+                    <span className="text-sm text-slate-800 break-all">{s.content}</span>
+                  </div>
+                  {(s.dosage || s.frequency || s.route) && (
+                    <div className="text-xs text-slate-500 mt-1">
+                      {[s.dosage && `剂量：${s.dosage}`, s.frequency && `频次：${s.frequency}`, s.route && `用法：${s.route}`]
+                        .filter(Boolean).join('　')}
+                    </div>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowAiOrderDialog(false)}>取消</Button>
+            <Button onClick={confirmAiOrders} disabled={aiSuggestions.filter((s) => s.selected).length === 0}>
+              确认开具（{aiSuggestions.filter((s) => s.selected).length}）
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* 模板引用弹窗 */}
       <Dialog open={templateDialogOpen} onOpenChange={setTemplateDialogOpen}>
