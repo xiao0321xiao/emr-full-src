@@ -254,6 +254,9 @@ export default function ConsentCriticalPage() {
           ${xiangyaSignatureLineHtml('与患者关系', undefined, d.familyRelation || undefined)}
           ${xiangyaSignatureLineHtml('日　　期', undefined, familyDateText)}
         </div>
+        <div class="xy-signature-row print-signature-row">
+          ${xiangyaSignatureLineHtml('联系电话', undefined, d.contactPhone || undefined)}
+        </div>
       </div>
 
       <div style="margin-top:20px;text-align:right;font-family:'SimSun','宋体',serif;font-size:13px;">
