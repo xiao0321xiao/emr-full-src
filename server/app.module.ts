@@ -17,6 +17,7 @@ import { EmrDocsModule } from './modules/emr-docs/emr-docs.module';
 import { SyncModule } from './modules/sync/sync.module';
 import { DbHealthModule } from './modules/db-health/db-health.module';
 import { SharedModule } from './modules/shared/shared.module';
+import { AiModule } from './modules/ai/ai.module';
 
 @Module({
   imports: [
@@ -47,6 +48,7 @@ import { SharedModule } from './modules/shared/shared.module';
     SyncModule,
     DbHealthModule,
     SharedModule,
+    AiModule,
     // ====== @route-section: business-modules END ======
 
     // ⚠️ @route-order: last
