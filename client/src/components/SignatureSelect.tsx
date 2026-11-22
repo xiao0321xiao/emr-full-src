@@ -380,8 +380,9 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
   const triggerContent = variant === 'button'
     ? (showSignature
         ? (
-          <span
-            className="inline-flex items-center gap-2 text-sm text-slate-700 hover:text-blue-600"
+          <button
+            type="button"
+            className="inline-flex items-center gap-2 text-sm text-slate-700 hover:text-blue-600 bg-transparent border-0 p-0 cursor-pointer"
             aria-label={`更换${defaultLabel}，当前为${displayName}`}
           >
             <span
@@ -390,7 +391,7 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
             >
               <SignatureGroup />
             </span>
-          </span>
+          </button>
         )
         : (
           <button
