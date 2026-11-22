@@ -3161,6 +3161,7 @@ function renderFormSections(
     if (isDiagnosisField(field)) {
       const val = getStr(field.key);
       return (
+        <>
         <Textarea
           value={val}
           onChange={(e) => {
@@ -3199,6 +3200,8 @@ function renderFormSections(
             }
           }}
         />
+        {renderAiFieldBtn(field)}
+        </>
       );
     }
     if (field.type === 'surgery') {
