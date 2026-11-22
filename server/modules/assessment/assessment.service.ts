@@ -677,20 +677,26 @@ export class AssessmentService {
   }): Promise<string[]> {
     const conditions = [];
     const recordId = this.safeUuid(query.clinicRecordId);
+    const identityName = query.userName?.trim();
+    const identityAge = String(query.age ?? '').trim();
+    const identityGender = this.normalizeGender(query.gender);
+    const identityReady = Boolean(identityName && identityGender && identityAge);
 
-    if (recordId) {
-      conditions.push(eq(assessments.clinicRecordId, recordId));
-    } else {
-      const identityName = query.userName?.trim();
-      const identityAge = String(query.age ?? '').trim();
-      const identityGender = this.normalizeGender(query.gender);
-      if (identityName && identityGender && identityAge) {
-        conditions.push(
+    const clinicCondition = recordId ? eq(assessments.clinicRecordId, recordId) : undefined;
+    const identityCondition = identityReady
+      ? and(
           eq(assessments.userName, identityName),
           or(eq(assessments.gender, query.gender), eq(assessments.gender, identityGender)),
           eq(assessments.age, identityAge),
-        );
-      }
+        )
+      : undefined;
+
+    if (clinicCondition && identityCondition) {
+      conditions.push(or(clinicCondition, identityCondition));
+    } else if (clinicCondition) {
+      conditions.push(clinicCondition);
+    } else if (identityCondition) {
+      conditions.push(identityCondition);
     }
 
     const requestedKeys = (query.scaleKeys ?? []).map((k) => k.trim()).filter(Boolean);
