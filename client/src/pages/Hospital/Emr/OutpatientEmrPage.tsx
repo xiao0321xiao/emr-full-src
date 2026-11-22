@@ -39,6 +39,7 @@ import {
 import * as clinicApi from '@client/src/api/clinic';
 import type { ClinicRecord } from '@shared/api.interface';
 import type { Patient } from '@client/src/data/patients';
+import { getDiagnosisDisplay, type DiagnosisItem } from '@client/src/data/clinic';
 import {
   searchGlobalPatients,
   upsertGlobalPatient,
@@ -190,24 +191,42 @@ const EMPTY_NEW_FORM: NewEmrFormData = {
   prescription: '',
 };
 
+type RawDiagnosis = Partial<DiagnosisItem> & {
+  diseaseKey: string;
+  displayName?: string;
+  diseaseName?: string;
+  suspected?: boolean;
+};
+
+function resolveDiagnosisName(raw: RawDiagnosis): string {
+  const fallback = raw.displayName || raw.diseaseName || '';
+  const item: DiagnosisItem = {
+    diseaseKey: raw.diseaseKey,
+    displayName: fallback || undefined,
+    customName: raw.customName,
+    customIcd10: raw.customIcd10,
+    episodeType: raw.episodeType,
+    severity: raw.severity,
+    subtype: raw.subtype,
+    course: raw.course,
+    specifiers: raw.specifiers,
+    isSuspected: raw.isSuspected ?? raw.suspected,
+  };
+  return getDiagnosisDisplay(item, fallback) || fallback || raw.diseaseKey;
+}
+
 // 将 ClinicRecord 转换为 EMR 列表展示用的精简格式
 function clinicRecordToEmrItem(record: ClinicRecord): OutpatientEmrRecord {
   const diagnosisText =
     record.diagnoses && record.diagnoses.length > 0
       ? record.diagnoses
-          .map((d) => {
-            const ext = d as { displayName?: string; diseaseName?: string };
-            return ext.displayName || ext.diseaseName || d.diseaseKey;
-          })
+          .map((d) => resolveDiagnosisName(d))
           .join('、')
       : '';
   const preliminaryText =
     record.preliminaryImpressions && record.preliminaryImpressions.length > 0
       ? record.preliminaryImpressions
-          .map((p) => {
-            const ext = p as { displayName?: string; diseaseName?: string };
-            return ext.displayName || ext.diseaseName || p.diseaseKey;
-          })
+          .map((p) => resolveDiagnosisName(p))
           .join('、')
       : '';
 
@@ -238,8 +257,8 @@ function fillFormFromRecord(record: ClinicRecord): EmrFormData {
     record.diagnoses && record.diagnoses.length > 0
       ? record.diagnoses
           .map((d, idx) => {
-            const ext = d as { displayName?: string; diseaseName?: string; icd10?: string };
-            const name = ext.displayName || ext.diseaseName || d.diseaseKey;
+            const ext = d as { icd10?: string };
+            const name = resolveDiagnosisName(d);
             const icd = ext.icd10 ? `（${ext.icd10}）` : '';
             return `${idx + 1}. ${name}${icd}`;
           })
@@ -250,8 +269,8 @@ function fillFormFromRecord(record: ClinicRecord): EmrFormData {
     record.preliminaryImpressions && record.preliminaryImpressions.length > 0
       ? record.preliminaryImpressions
           .map((p, idx) => {
-            const ext = p as { displayName?: string; diseaseName?: string; suspected?: boolean };
-            const name = ext.displayName || ext.diseaseName || p.diseaseKey;
+            const ext = p as { suspected?: boolean };
+            const name = resolveDiagnosisName(p);
             return `${idx + 1}. ${name}${ext.suspected ? '（疑似）' : ''}`;
           })
           .join('\n')

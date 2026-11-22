@@ -399,11 +399,12 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
       diagnoses: safeDiagnoses.map((d) => ({
         diseaseKey: d.diseaseKey ?? '',
         displayName: d.displayName ?? '',
+        episodeType: d.episodeType,
         severity: d.severity,
         subtype: d.subtype,
         course: d.course,
+        specifiers: Array.isArray(d.specifiers) ? d.specifiers : [],
         isSuspected: d.isSuspected ?? false,
-        specifiers: [],
         customName:
           (d.diseaseKey?.startsWith('cust:') || d.diseaseKey?.startsWith('custom-user-') || d.diseaseKey?.startsWith('icd10:') || d.diseaseKey?.startsWith('icd11:')) && d.displayName
             ? d.displayName
@@ -413,13 +414,14 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
       preliminaryDiagnoses: (() => {
         const raw = (apiRecord as { preliminaryDiagnoses?: unknown }).preliminaryDiagnoses;
         if (!Array.isArray(raw)) return [];
-        return raw.map((d: { diseaseKey?: string; displayName?: string; icd10?: string; isSuspected?: boolean; severity?: string; subtype?: string; course?: string }) => ({
+        return raw.map((d: { diseaseKey?: string; displayName?: string; icd10?: string; episodeType?: string; isSuspected?: boolean; severity?: string; subtype?: string; course?: string; specifiers?: string[] }) => ({
           diseaseKey: d.diseaseKey ?? '',
+          episodeType: d.episodeType,
           severity: d.severity,
           subtype: d.subtype,
           course: d.course,
+          specifiers: Array.isArray(d.specifiers) ? d.specifiers : [],
           isSuspected: d.isSuspected ?? false,
-          specifiers: [],
           customName:
             (d.diseaseKey?.startsWith('cust:') || d.diseaseKey?.startsWith('custom-user-') || d.diseaseKey?.startsWith('icd10:') || d.diseaseKey?.startsWith('icd11:')) && d.displayName
               ? d.displayName

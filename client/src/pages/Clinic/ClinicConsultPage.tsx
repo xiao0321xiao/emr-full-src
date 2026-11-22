@@ -1254,6 +1254,7 @@ const ClinicConsultPage = () => {
                   course: d.course,
                   specifiers: d.specifiers,
                   customName: d.customName || d.displayName,
+                  customIcd10: d.customIcd10 ?? d.icd10,
                   isSuspected: d.isSuspected,
                 })),
                 prescriptions: (serverRecord.prescriptions || []).map((p) => ({
