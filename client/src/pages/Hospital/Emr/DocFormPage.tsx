@@ -60,9 +60,9 @@ import { printElement, printHtml } from '@client/src/utils/print-iframe';
 import SurgerySelect from '@client/src/components/SurgerySelect';
 import ExamItemSelect from '@client/src/components/selectors/ExamItemSelect';
 import DrugSelect from '@client/src/components/DrugSelect';
-import type { SurgeryItem } from '@client/src/data/surgery-library';
+import { SURGERY_LIBRARY, type SurgeryItem } from '@client/src/data/surgery-library';
 import type { ExamItem } from '@client/src/data/exam-items';
-import type { DrugSpecItem } from '@client/src/data/drugs';
+import { DRUG_SPEC_LIST, type DrugSpecItem } from '@client/src/data/drugs';
 import type { Doctor } from '@client/src/data/doctors';
 import { EXTRA_DEPARTMENTS } from '@client/src/data/departments-extra';
 import { useDoctors } from '@client/src/hooks/useDoctors';
@@ -1135,6 +1135,7 @@ export default function DocFormPage() {
     // 选择类字段：在可选范围内匹配 AI 给出的选项，命中则选中；未命中不把自由文本写入受限选择器，保持原值待手动选择
     let finalValue = aiText;
     const options = field.options || [];
+    const cleanText = (s: string) => String(s || '').replace(/[。；;，,、\s]/g, '').trim();
     if ((field.type === 'select' || field.type === 'radio') && options.length > 0) {
       const norm = (s: string) => String(s || '').trim();
       const aiNorm = norm(aiText);
@@ -1143,6 +1144,26 @@ export default function DocFormPage() {
         options.find((o) => norm(o).includes(aiNorm) || aiNorm.includes(norm(o)));
       if (!hit) return '';
       finalValue = hit;
+    } else if (field.type === 'surgery') {
+      const aiClean = cleanText(String(aiText || '').replace(/[（(].*?[)）]/g, ''));
+      if (!aiClean) return '';
+      const hit =
+        SURGERY_LIBRARY.find((s) => cleanText(s.name) === aiClean) ||
+        SURGERY_LIBRARY.find((s) => cleanText(s.name).includes(aiClean) || aiClean.includes(cleanText(s.name))) ||
+        SURGERY_LIBRARY.find((s) => (s.aliases || []).some((a) => cleanText(a) === aiClean || cleanText(a).includes(aiClean)));
+      if (!hit) return '';
+      finalValue = hit.name;
+    } else if (field.type === 'drug') {
+      const combo = (d: DrugSpecItem) => `${d.genericName}（${d.brandName}）${d.spec}`;
+      const aiClean = cleanText(aiText);
+      if (!aiClean) return '';
+      const hit =
+        DRUG_SPEC_LIST.find((d) => cleanText(combo(d)) === aiClean) ||
+        DRUG_SPEC_LIST.find((d) => cleanText(d.genericName) === aiClean) ||
+        DRUG_SPEC_LIST.find((d) => cleanText(d.brandName) === aiClean) ||
+        DRUG_SPEC_LIST.find((d) => cleanText(d.genericName).includes(aiClean) || aiClean.includes(cleanText(d.genericName)));
+      if (!hit) return '';
+      finalValue = combo(hit);
     }
     commitAiFieldValue(field.key, finalValue);
     return finalValue;
@@ -1154,7 +1175,7 @@ export default function DocFormPage() {
     const skipKeys = ['patientName', 'patientNo', 'idCardNo', 'doctorName', 'signDate', 'signature', 'patientSignature', 'doctorSignature', 'ward', 'bedNo', 'department'];
     const targets = (template.fields || []).filter((f: DocField) => {
       const isSignTarget = f.type === 'doctor' || f.type === 'assessor' || /签名|签字|评估者/.test(f.label);
-      const aiTextType = f.type === 'textarea' || f.type === 'text';
+      const aiTextType = f.type === 'textarea' || f.type === 'text' || f.type === 'surgery' || f.type === 'drug';
       return !skipKeys.includes(f.key) && f.type !== 'signature' && !isSignTarget && aiTextType &&
         String(record?.formData[f.key] ?? '').trim() === '';
     });
@@ -2896,7 +2917,7 @@ function renderFormSections(
   const AI_SKIP_KEYS = ['patientName', 'patientNo', 'idCardNo', 'doctorName', 'signDate', 'signature', 'patientSignature', 'doctorSignature', 'ward', 'bedNo', 'department'];
   const aiFieldEligible = (f: DocField) =>
     !!onAiField &&
-    (f.type === 'textarea' || f.type === 'text') &&
+    (f.type === 'textarea' || f.type === 'text' || f.type === 'surgery' || f.type === 'drug') &&
     !AI_SKIP_KEYS.includes(f.key) &&
     !/签名|签字|评估者/.test(f.label);
   const renderAiFieldBtn = (f: DocField) => {
@@ -3207,6 +3228,7 @@ function renderFormSections(
     }
     if (field.type === 'surgery') {
       return (
+        <>
         <div className="flex-1 w-full doc-underline-field" style={{ borderBottom: '1px dashed #9aa3af', lineHeight: '1.8' }}>
           <SurgerySelect
             value={getStr(field.key)}
@@ -3216,6 +3238,8 @@ function renderFormSections(
             placeholder={field.placeholder || getFieldPlaceholder(field.label, field.section)}
           />
         </div>
+        {renderAiFieldBtn(field)}
+        </>
       );
     }
     if (field.type === 'exam') {
@@ -3234,6 +3258,7 @@ function renderFormSections(
     }
     if (field.type === 'drug') {
       return (
+        <>
         <div className="flex-1 w-full doc-underline-field" style={{ borderBottom: '1px dashed #9aa3af', lineHeight: '1.8' }}>
           <DrugSelect
             value={getStr(field.key)}
@@ -3243,6 +3268,8 @@ function renderFormSections(
             placeholder={field.placeholder || getFieldPlaceholder(field.label, field.section)}
           />
         </div>
+        {renderAiFieldBtn(field)}
+        </>
       );
     }
     if (field.type === 'select' || isRelationField(field)) {
