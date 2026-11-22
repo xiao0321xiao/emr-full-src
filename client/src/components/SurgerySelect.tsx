@@ -35,7 +35,10 @@ export default function SurgerySelect({
   }, [dept]);
 
   const selectedSurgery = useMemo(
-    () => sourceSurgeries.find((s) => s.id === value) ?? null,
+    () =>
+      sourceSurgeries.find((s) => s.id === value) ??
+      sourceSurgeries.find((s) => s.name === value) ??
+      null,
     [sourceSurgeries, value],
   );
 

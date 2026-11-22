@@ -36,7 +36,10 @@ export default function DrugSelect({
   }, [category]);
 
   const selectedDrug = useMemo(
-    () => sourceDrugs.find((d) => d.id === value) ?? null,
+    () =>
+      sourceDrugs.find((d) => d.id === value) ??
+      sourceDrugs.find((d) => `${d.genericName}（${d.brandName}）${d.spec}` === value) ??
+      null,
     [sourceDrugs, value],
   );
 
