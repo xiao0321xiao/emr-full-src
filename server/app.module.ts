@@ -25,7 +25,6 @@ import { SharedModule } from './modules/shared/shared.module';
       csrfRoutes: [
         '/api/admin/*',
         '/api/app-settings/*',
-        '/api/assessments/*',
         '/api/clinic/*',
         '/api/debug/*',
         '/api/emr-docs/*',
