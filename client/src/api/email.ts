@@ -74,14 +74,14 @@ export async function testSendEmailTemplate(
   return res.data;
 }
 
-/** 启用/停用邮件模板 */
+/** 启用/停用邮件模板（后端翻转默认标记，返回完整模板） */
 export async function toggleEmailTemplate(
   id: string,
-  enabled: boolean,
+  _enabled?: boolean,
 ): Promise<EmailTemplate> {
-  const res = await axiosForBackend.patch(
+  const res = await axiosForBackend.post(
     `${PREFIX}/templates/${id}/toggle`,
-    { enabled },
+    {},
     { headers: getHisHeaders() },
   );
   return res.data;

@@ -675,7 +675,7 @@ export class MailService implements OnModuleInit {
     return tpl;
   }
 
-  async toggleTemplate(id: string): Promise<{ isDefault: boolean }> {
+  async toggleTemplate(id: string): Promise<EmailTemplate> {
     const tpl = await this.getTemplate(id);
     if (!tpl) throw new NotFoundException('模板不存在');
 
@@ -684,7 +684,9 @@ export class MailService implements OnModuleInit {
       .set({ isDefault: !tpl.isDefault })
       .where(eq(emailTemplates.id, id));
 
-    return { isDefault: !tpl.isDefault };
+    const updated = await this.getTemplate(id);
+    if (!updated) throw new Error('模板不存在');
+    return updated;
   }
 
   /**

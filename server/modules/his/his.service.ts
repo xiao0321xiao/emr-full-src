@@ -2247,6 +2247,34 @@ export class HisService implements OnModuleInit {
     return { id: result.id };
   }
 
+  // 作废收费记录；住院费用同步回滚患者总费用
+  async deleteFeeRecord(id: string): Promise<void> {
+    const existing = await this.db
+      .select()
+      .from(hisFeeRecords)
+      .where(eq(hisFeeRecords.id, id))
+      .limit(1);
+    if (existing.length === 0) throw new NotFoundException('收费记录不存在');
+
+    const record = existing[0];
+    if (record.inpatientId && record.sourceType === 'inpatient') {
+      await this.db.execute(sql`
+        UPDATE his_inpatients
+        SET total_cost = GREATEST(0, COALESCE(total_cost, 0) - ${record.amount}::numeric)
+        WHERE id = ${record.inpatientId}
+      `);
+    }
+
+    await this.db.delete(hisFeeRecords).where(eq(hisFeeRecords.id, id));
+
+    this.addAuditLog({
+      action: 'delete_fee_record',
+      module: 'fee_record',
+      targetId: id,
+      detail: `作废收费记录 ${record.itemName}`,
+    });
+  }
+
   // 查询预交金记录（按患者，按时间倒序）
   async listDeposits(inpatientId: string): Promise<HisDeposit[]> {
     const rows = await this.db
@@ -3380,6 +3408,22 @@ export class HisService implements OnModuleInit {
       quantity: Number(row.quantity),
       lowStockThreshold: Number(row.lowStockThreshold),
     } as HisDrugInventory;
+  }
+
+  // 删除药品库存
+  async deleteDrug(id: string): Promise<void> {
+    const deleted = await this.db
+      .delete(hisDrugInventory)
+      .where(eq(hisDrugInventory.id, id))
+      .returning({ id: hisDrugInventory.id });
+    if (deleted.length === 0) throw new NotFoundException('药品不存在');
+
+    this.addAuditLog({
+      action: 'delete_drug',
+      module: 'drug_inventory',
+      targetId: id,
+      detail: '删除药品库存',
+    });
   }
 
   // 采购入库单

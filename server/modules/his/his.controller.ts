@@ -2574,6 +2574,13 @@ export class HisController {
     return this.hisService.createFeeRecord(dto);
   }
 
+  // 作废收费记录（住院费用同步回滚总费用）
+  @Delete('fee-records/:id')
+  async deleteFeeRecord(@Param('id') id: string): Promise<{ success: boolean }> {
+    await this.hisService.deleteFeeRecord(id);
+    return { success: true };
+  }
+
   // 查询预交金记录（按患者）
   @Get('deposits')
   async listDeposits(@Query('inpatientId') inpatientId: string) {
@@ -2775,6 +2782,13 @@ export class HisController {
     @Body() dto: HisAdjustStockRequest,
   ): Promise<HisDrugInventory> {
     return this.hisService.adjustStock(id, dto);
+  }
+
+  // 删除药品库存
+  @Delete('drug-inventory/:id')
+  async deleteDrug(@Param('id') id: string): Promise<{ success: boolean }> {
+    await this.hisService.deleteDrug(id);
+    return { success: true };
   }
 
   // ========== 库存单据（统一单据） ==========
@@ -4040,7 +4054,7 @@ export class HisController {
   async toggleEmailTemplate(
     @Req() req: Request,
     @Param('id') id: string,
-  ): Promise<{ isDefault: boolean }> {
+  ): Promise<EmailTemplate> {
     await this.validateHisToken(req);
     return this.mailService.toggleTemplate(id);
   }
