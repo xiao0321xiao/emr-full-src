@@ -109,6 +109,7 @@ export const scales: Record<string, ScaleConfig> = {
     category: 'psychotic',
     total: 90,
     optionType: 5,
+    oneBased: true,
     intro: '指导语：以下列出了有些人可能有的问题，请仔细阅读每一条，根据最近一星期内，这些问题使您感到苦恼的程度选择对应选项。',
     options: ['无', '轻度', '中度', '偏重', '严重'],
     scoreRule: {

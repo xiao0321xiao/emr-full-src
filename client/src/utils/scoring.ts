@@ -327,12 +327,15 @@ function findLevel(totalScore: number, levels: ScoreLevel[]): ScoreLevel {
       return level;
     }
   }
-  // 兜底：返回最后一个等级
-  return levels[levels.length - 1] ?? {
-    min: 0,
-    max: 0,
-    level: '',
-    diagnosis: '',
-    suggestion: '',
-  };
+  if (!levels.length) {
+    return { min: 0, max: 0, level: '', diagnosis: '', suggestion: '' };
+  }
+  /* 区间外兜底：先判断分档是“低分→高分”还是“高分→低分”排列，
+     避免低于最低档时被误判成最后一档（低分正常者被报成重度）。 */
+  const ascending = levels[0].min <= levels[levels.length - 1].min;
+  const allMin = Math.min(...levels.map((l) => l.min));
+  const allMax = Math.max(...levels.map((l) => l.max));
+  if (totalScore < allMin) return ascending ? levels[0] : levels[levels.length - 1];
+  if (totalScore > allMax) return ascending ? levels[levels.length - 1] : levels[0];
+  return levels[levels.length - 1];
 }
