@@ -2120,8 +2120,17 @@ export default function ClinicRecordsPage() {
     if (!details) return null;
     const scaleKeys = extractScaleKeysFromText(details);
     if (scaleKeys.length === 0) return null;
+    // 已出结果的量表不再展示扫码二维码；结果加载完成后按完成度过滤，加载中保留原渲染避免闪烁误隐藏
+    let pendingKeys = scaleKeys;
+    if (!detailAssessmentLoading) {
+      const doneKeys = new Set(
+        detailAssessmentResults.map((r) => (r.scaleKey || '').toLowerCase()).filter(Boolean),
+      );
+      pendingKeys = scaleKeys.filter((k) => !doneKeys.has(k.toLowerCase()));
+      if (pendingKeys.length === 0) return null;
+    }
     const qrUrl = resolveAppUrl(
-      `/clinic/assessment-task?scales=${scaleKeys.join(',')}&clinicRecordId=${detailRecord.id}`,
+      `/clinic/assessment-task?scales=${pendingKeys.join(',')}&clinicRecordId=${detailRecord.id}`,
     );
     return (
       <div className="flex flex-col items-center gap-1.5 mt-2">
