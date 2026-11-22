@@ -56,7 +56,7 @@ export class AiService {
           model: this.model,
           messages: msgs,
           temperature: options?.temperature ?? 0.3,
-          max_tokens: Math.min(Math.max(options?.maxTokens ?? 4096, 256), 8192),
+          max_tokens: Math.min(Math.max(options?.maxTokens ?? 4096, 256), 32768),
           stream: false,
         }),
         signal: controller.signal,

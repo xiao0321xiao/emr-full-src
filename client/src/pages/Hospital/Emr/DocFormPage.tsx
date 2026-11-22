@@ -2829,7 +2829,7 @@ function renderFormSections(
 
       return (
         <div className="flex-1 w-full">
-          <div className="flex items-center justify-between flex-wrap gap-2">
+          <div className="flex items-center justify-end flex-wrap gap-2">
             <SignatureSelect
               role="doctor"
               mixedRoles={isAssessor ? ['doctor', 'therapist'] : ['doctor', 'nurse', 'technician', 'therapist']}
