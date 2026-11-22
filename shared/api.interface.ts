@@ -578,6 +578,7 @@ export interface ClinicDiagnosisItem {
   diseaseKey: string;
   displayName: string;
   customName?: string;
+  customIcd10?: string;
   episodeType?: string;
   severity?: string;
   subtype?: string;
