@@ -304,20 +304,29 @@ export function ExamItemSelect({
   }, [baseItems, customItems, dropdownSearch, loincData, radLexData, typeFilter]);
 
   // 选中项（用于 onChange 回传时保持 LOINC/RadLex 项信息）
+  // 表单历史数据可能存项目名（换行拼接）而非 id，因此同时建立 id 与 name 双索引做兜底回显
   const allItemMap = useMemo(() => {
-    const map = new Map<string, ExamItem>();
-    for (const item of baseItems) map.set(item.id, item);
-    for (const item of customItems) map.set(item.id, item);
-    for (const item of dropdownItems) {
-      if (!map.has(item.id)) map.set(item.id, item);
-    }
-    return map;
+    const byId = new Map<string, ExamItem>();
+    const byName = new Map<string, ExamItem>();
+    const indexItem = (item: ExamItem) => {
+      if (!byId.has(item.id)) byId.set(item.id, item);
+      if (!byName.has(item.name)) byName.set(item.name, item);
+    };
+    for (const item of baseItems) indexItem(item);
+    for (const item of customItems) indexItem(item);
+    for (const item of dropdownItems) indexItem(item);
+    return { byId, byName };
   }, [baseItems, customItems, dropdownItems]);
 
+  const resolveItem = (v: string): ExamItem | undefined =>
+    allItemMap.byId.get(v) || allItemMap.byName.get(v);
+
+  const resolveValueToId = (v: string): string => resolveItem(v)?.id ?? v;
+
   const handleDropdownChange = (selected: ExamItem[]) => {
-    // 确保所有选中项都有完整信息（从 map 中查找）
+    // 确保所有选中项都有完整信息（从 map 中查找，id 未命中再按名称兜底）
     const enriched = value
-      .map((id) => allItemMap.get(id))
+      .map((v) => resolveItem(v))
       .filter((it): it is ExamItem => it != null);
     // 加入本次新选中的
     const enrichedIds = new Set(enriched.map((it) => it.id));
@@ -412,21 +421,18 @@ export function ExamItemSelect({
 
   // 打开弹窗时同步当前已选项
   const handleOpenModal = () => {
-    const allItems = [...baseItems, ...customItems];
-    const itemMap = new Map<string, ExamItem>();
-    for (const item of allItems) itemMap.set(item.id, item);
-    // value 里可能有 LOINC/RadLex 项，从已加载数据中补全
+    // value 里可能存项目名（历史数据）或 id，也可能是 LOINC/RadLex 项，分别兜底补全
     const selected: ExamItem[] = [];
-    for (const id of value) {
-      const existing = itemMap.get(id);
+    for (const v of value) {
+      const existing = allItemMap.byId.get(v) || allItemMap.byName.get(v);
       if (existing) {
         selected.push(existing);
-      } else if (isLoincItem(id) && loincData.length > 0) {
-        const code = id.slice('loinc:'.length);
+      } else if (isLoincItem(v) && loincData.length > 0) {
+        const code = v.slice('loinc:'.length);
         const found = loincData.find((it) => it.code === code);
         if (found) selected.push(loincToExamItem(found));
-      } else if (isRadLexItem(id) && radLexData.length > 0) {
-        const code = id.slice('radlex:'.length);
+      } else if (isRadLexItem(v) && radLexData.length > 0) {
+        const code = v.slice('radlex:'.length);
         const found = radLexData.find((it) => it.code === code);
         if (found) selected.push(radLexToExamItem(found));
       }
@@ -473,8 +479,22 @@ export function ExamItemSelect({
         unit: '项',
       };
       setCustomItems((prev) => [...prev, newItem]);
-      const currentItems = [...baseItems, ...customItems].filter((it) => value.includes(it.id));
-      onChange([...currentItems, newItem]);
+      const resolved = value
+        .map((v) => resolveItem(v))
+        .filter((it): it is ExamItem => it != null);
+      const resolvedIds = new Set(resolved.map((it) => it.id));
+      const unresolvedItems = value
+        .filter((v) => !resolveItem(v))
+        .map((v) => ({
+          id: `custom_exam_${v}`,
+          name: v,
+          code: 'CUSTOM',
+          category: '自定义',
+          type: typeFilter || 'lab',
+          price: 0,
+          unit: '项',
+        }));
+      onChange([...resolved, ...unresolvedItems.filter((it) => !resolvedIds.has(it.id)), newItem]);
     }
   };
 
@@ -485,7 +505,7 @@ export function ExamItemSelect({
       <div className="flex-1 min-w-0">
         <SearchableSelect<ExamItem>
           items={dropdownItems}
-          value={value}
+          value={value.map(resolveValueToId)}
           onChange={handleDropdownChange}
           searchKeys={['name', 'code', 'category', 'aliases']}
           labelKey="name"
