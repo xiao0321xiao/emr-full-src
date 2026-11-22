@@ -115,15 +115,6 @@ const BORDER_COLOR = '#000';
 const TABLE_HEAD_BG = '#f5f5f5';
 const DIAGNOSIS_BG = '#e6f0fa';
 
-const STAMP_DATA_URL = (() => {
-  const size = 170;
-  const cx = size / 2;
-  const cy = size / 2;
-  const r = size / 2 - 4;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}"><circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#dc2626" stroke-width="4"/><text x="${cx}" y="${cy - 8}" text-anchor="middle" font-size="14" font-family="SimHei, sans-serif" fill="#dc2626" font-weight="bold">奶龙国第一人民医院</text><text x="${cx}" y="${cy + 14}" text-anchor="middle" font-size="16" font-family="SimHei, sans-serif" fill="#dc2626" font-weight="bold">临床心理测评中心</text><text x="${cx}" y="${cy + 36}" text-anchor="middle" font-size="11" font-family="SimSun, serif" fill="#dc2626">★</text></svg>`;
-  return `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(svg)))}`;
-})();
-
 const computeStandardScore = (raw: number, toStandard?: string): number | null => {
   if (!toStandard) return null;
   try {
@@ -3328,25 +3319,6 @@ const ReportContent: React.FC<ReportContentProps> = ({
               <div style={{ minHeight: '44px', display: 'flex', alignItems: 'center' }}>
                 <Image src={getDoctorSignature(signDoctorName || '乐可')} alt="签名" style={{ maxHeight: '44px', maxWidth: '180px', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent', backgroundImage: 'none' }} />
               </div>
-            )}
-            {/* 红色圆章：直径6cm，盖在心理咨询师签名处居中叠加 */}
-            {!editable && (
-              <img
-                src={STAMP_DATA_URL}
-                alt="印章"
-                className="report-stamp"
-                style={{
-                  position: 'absolute',
-                  right: '-15mm',
-                  top: '50%',
-                  transform: 'translateY(-50%)',
-                  width: '60mm',
-                  height: '60mm',
-                  opacity: 0.85,
-                  pointerEvents: 'none',
-                  zIndex: 1,
-                }}
-              />
             )}
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
