@@ -2430,6 +2430,13 @@ export class HisController {
     return { success: true };
   }
 
+  // 删除医嘱
+  @Delete('orders/:id')
+  async deleteOrder(@Param('id') id: string) {
+    await this.hisService.deleteOrder(id);
+    return { success: true };
+  }
+
   // 查询病程记录列表（按患者）
   @Get('progress-notes')
   async listProgressNotes(@Query('inpatientId') inpatientId: string) {

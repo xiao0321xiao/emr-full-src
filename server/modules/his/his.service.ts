@@ -1919,6 +1919,19 @@ export class HisService implements OnModuleInit {
     if (result.length === 0) throw new NotFoundException('医嘱不存在');
   }
 
+  // 删除医嘱；先清理关联药房发药记录，避免外键残留
+  async deleteOrder(id: string): Promise<void> {
+    await this.db
+      .delete(hisPharmacyDispenses)
+      .where(eq(hisPharmacyDispenses.orderId, id));
+
+    const deleted = await this.db
+      .delete(hisOrders)
+      .where(eq(hisOrders.id, id))
+      .returning({ id: hisOrders.id });
+    if (deleted.length === 0) throw new NotFoundException('医嘱不存在');
+  }
+
   // 查询病程记录列表（按患者）
   async listProgressNotes(inpatientId: string): Promise<HisProgressNote[]> {
     const rows = await this.db
