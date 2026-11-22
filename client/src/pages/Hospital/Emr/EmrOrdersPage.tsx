@@ -18,6 +18,7 @@ import {
   Syringe,
   Microscope,
   Activity,
+  Printer,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -43,6 +44,11 @@ import {
   DialogFooter,
   DialogDescription,
 } from '@client/src/components/ui/dialog';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { printDocument } from './utils/print-utils';
+import { getDoctorSignature } from '@client/src/utils/doctor-signature';
+import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
+import { deriveWardFromDept, resolvePatientDisplayNo, getPatientNoLabel } from '@client/src/utils/patient-info';
 
 interface OrderItem {
   id: string;
@@ -77,71 +83,9 @@ interface OrderTemplate {
   items: OrderTemplateItem[];
 }
 
-const INITIAL_LONG_TERM_ORDERS: OrderItem[] = [
-  {
-    id: 'lt-1',
-    type: '药品',
-    name: '阿司匹林肠溶片',
-    specification: '100mg',
-    dosage: '100mg',
-    frequency: '每日一次',
-    route: '口服',
-    startTime: '2026-10-20 08:00',
-    status: 'ongoing',
-    doctor: '乐康',
-  },
-  {
-    id: 'lt-2',
-    type: '药品',
-    name: '硝苯地平控释片',
-    specification: '30mg',
-    dosage: '30mg',
-    frequency: '每日一次',
-    route: '口服',
-    startTime: '2026-10-20 08:00',
-    status: 'ongoing',
-    doctor: '乐清',
-  },
-  {
-    id: 'lt-3',
-    type: '护理',
-    name: '二级护理',
-    specification: '-',
-    dosage: '-',
-    frequency: '每日一次',
-    route: '-',
-    startTime: '2026-10-20 08:00',
-    status: 'ongoing',
-    doctor: '乐怡',
-  },
-];
+const INITIAL_LONG_TERM_ORDERS: OrderItem[] = [];
 
-const INITIAL_TEMP_ORDERS: OrderItem[] = [
-  {
-    id: 'tmp-1',
-    type: '检验',
-    name: '血常规',
-    specification: '-',
-    dosage: '-',
-    frequency: '一次',
-    route: '-',
-    execTime: '2026-10-22 09:00',
-    status: 'completed',
-    doctor: '乐意',
-  },
-  {
-    id: 'tmp-2',
-    type: '检查',
-    name: '心电图',
-    specification: '-',
-    dosage: '-',
-    frequency: '一次',
-    route: '-',
-    execTime: '2026-10-23 10:00',
-    status: 'pending',
-    doctor: '乐辉',
-  },
-];
+const INITIAL_TEMP_ORDERS: OrderItem[] = [];
 
 const ORDER_TEMPLATES: OrderTemplate[] = [
   {
@@ -262,6 +206,9 @@ const TEMPLATE_CATEGORIES = [
 ] as const;
 
 type TemplateCategoryKey = (typeof TEMPLATE_CATEGORIES)[number]['key'];
+
+const escapeHtml = (s?: string): string =>
+  String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch] || ch));
 
 export default function EmrOrdersPage() {
   const [activeTab, setActiveTab] = useState<'long-term' | 'temp'>('long-term');
@@ -434,6 +381,189 @@ export default function EmrOrdersPage() {
     toast('修改医嘱功能待实现');
   };
 
+  /* ---------- 查看 / 打印 ---------- */
+  const HOSPITAL_NAME = '奶龙国第一人民医院';
+  const HOSPITAL_EN = DEFAULT_HOSPITAL_EN;
+
+  const buildPrintHtml = (): string => {
+    const emblemUrl = typeof window !== 'undefined' ? new URL(nailongEmblem, window.location.href).href : nailongEmblem;
+    const ward = selectedPatient?.ward || deriveWardFromDept(selectedPatient?.department || '') || '';
+    const patientNo = resolvePatientDisplayNo(selectedPatient);
+    const noLabel = getPatientNoLabel(patientNo);
+    const printOrders = currentOrders;
+
+    const splitDateTime = (iso?: string): [string, string] => {
+      if (!iso) return ['', ''];
+      const raw = String(iso).trim();
+      if (raw.includes(' ')) {
+        const [d, t] = raw.split(/\s+/, 2);
+        return [d || '', t || ''];
+      }
+      const d = new Date(raw);
+      if (isNaN(d.getTime())) return [raw, ''];
+      const pad = (n: number) => String(n).padStart(2, '0');
+      return [
+        `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`,
+        `${pad(d.getHours())}:${pad(d.getMinutes())}`,
+      ];
+    };
+
+    const sigCell = (name?: string): string => {
+      const sigUrl = name ? getDoctorSignature(name) : '';
+      return `
+        <div style="display:flex;align-items:flex-end;justify-content:center;min-height:30px;overflow:hidden;">
+          ${sigUrl && name ? `<img src="${sigUrl}" alt="签名" style="height:24px;width:auto;object-fit:contain;background:transparent;" />` : ''}
+        </div>
+        <div style="font-size:11px;color:#000;text-align:center;margin-top:2px;">${name ? escapeHtml(name) : ''}</div>`;
+    };
+
+    const contentHtml = (order: OrderItem): string => {
+      const detailParts: string[] = [];
+      if (order.specification && order.specification !== '-') detailParts.push(escapeHtml(order.specification));
+      if (order.dosage && order.dosage !== '-') detailParts.push(escapeHtml(order.dosage));
+      if (order.route && order.route !== '-') detailParts.push(escapeHtml(order.route));
+      if (order.frequency && order.frequency !== '-') detailParts.push(escapeHtml(order.frequency));
+      const lines: string[] = [`<div style="font-weight:bold;">${escapeHtml(order.name)}</div>`];
+      if (detailParts.length > 0) lines.push(`<div style="font-size:12px;color:#000;">${detailParts.join('　')}</div>`);
+      if (order.type) lines.push(`<div style="font-size:11px;color:#000;">${escapeHtml(order.type)}</div>`);
+      return lines.join('');
+    };
+
+    const longTable = (rows: OrderItem[]): string => {
+      const body = rows.length === 0
+        ? '<tr><td colspan="9" style="text-align:center;padding:40px;color:#94a3b8;">暂无医嘱记录</td></tr>'
+        : rows.map((order) => {
+            const [startDate, startTime] = splitDateTime(order.startTime);
+            const [stopDate, stopTime] = splitDateTime(order.stopTime);
+            const stopped = order.status === 'stopped' || order.status === 'cancelled';
+            const rowStyle = stopped ? 'color:#94a3b8;' : '';
+            return `
+              <tr style="${rowStyle}">
+                <td style="text-align:center;white-space:nowrap;">${startDate || '-'}</td>
+                <td style="text-align:center;white-space:nowrap;">${startTime || '-'}</td>
+                <td>${contentHtml(order)}</td>
+                <td>${sigCell(order.doctor)}</td>
+                <td style="text-align:center;"></td>
+                <td style="text-align:center;white-space:nowrap;padding-left:2px;padding-right:2px;">${stopDate || ''}</td>
+                <td style="text-align:center;white-space:nowrap;padding-left:2px;padding-right:2px;">${stopTime || ''}</td>
+                <td></td>
+                <td></td>
+              </tr>`;
+          }).join('');
+      return `
+      <table class="print-table">
+        <thead>
+          <tr>
+            <th rowspan="2" style="width:14%;">日期</th>
+            <th rowspan="2" style="width:7%;">时间</th>
+            <th rowspan="2" style="width:19%;">医嘱</th>
+            <th rowspan="2" style="width:10%;">医生签名</th>
+            <th rowspan="2" style="width:9%;">护士签名</th>
+            <th colspan="2" style="width:22%;">停止</th>
+            <th rowspan="2" style="width:10%;">医生签名</th>
+            <th rowspan="2" style="width:9%;">护士签名</th>
+          </tr>
+          <tr>
+            <th style="width:11%;">日期</th>
+            <th style="width:11%;">时间</th>
+          </tr>
+        </thead>
+        <tbody>${body}</tbody>
+      </table>`;
+    };
+
+    const tempTable = (rows: OrderItem[]): string => {
+      const body = rows.length === 0
+        ? '<tr><td colspan="8" style="text-align:center;padding:40px;color:#94a3b8;">暂无医嘱记录</td></tr>'
+        : rows.map((order) => {
+            const [orderDate, orderTime] = splitDateTime(order.execTime || order.startTime);
+            const [execDate, execTime] = splitDateTime(order.execTime);
+            const cancelled = order.status === 'cancelled';
+            const rowStyle = cancelled ? 'color:#94a3b8;' : '';
+            return `
+              <tr style="${rowStyle}">
+                <td style="text-align:center;white-space:nowrap;">${orderDate || '-'}</td>
+                <td style="text-align:center;white-space:nowrap;">${orderTime || '-'}</td>
+                <td>${contentHtml(order)}</td>
+                <td>${sigCell(order.doctor)}</td>
+                <td style="text-align:center;"></td>
+                <td style="text-align:center;white-space:nowrap;">${execDate || ''}</td>
+                <td style="text-align:center;white-space:nowrap;">${execTime || ''}</td>
+                <td style="text-align:center;"></td>
+              </tr>`;
+          }).join('');
+      return `
+      <table class="print-table">
+        <thead>
+          <tr>
+            <th style="width:14%;">日期</th>
+            <th style="width:8%;">时间</th>
+            <th style="width:26%;">医嘱</th>
+            <th style="width:11%;">医生签名</th>
+            <th style="width:10%;">护士签名</th>
+            <th style="width:13%;">执行日期</th>
+            <th style="width:9%;">执行时间</th>
+            <th style="width:9%;">护士签名</th>
+          </tr>
+        </thead>
+        <tbody>${body}</tbody>
+      </table>`;
+    };
+
+    const tableHtml = activeTab === 'temp' ? tempTable(printOrders) : longTable(printOrders);
+
+    return `
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>医嘱单</title><style>
+  @page { size: A4 portrait; margin: 12mm 12mm; }
+  @page { @bottom-center { content: "第 " counter(page) " 页"; font-size: 9pt; color: #666; } }
+  body { font-family: "SimSun","宋体","SimHei",Georgia,serif; font-size:13px; line-height:1.6; color:#000; margin:0; padding:0; }
+  .hospital-head { display:flex; flex-direction:column; align-items:center; margin-bottom:6px; }
+  .logo-row { display:flex; align-items:center; gap:12px; }
+  .print-logo { width:60px; height:60px; border-radius:50%; object-fit:cover; }
+  .hospital-text { text-align:center; }
+  .print-hospital-name { display:block; margin:0 auto; font-size:23px; font-weight:bold; color:#000; line-height:1.2; letter-spacing:2px; white-space:nowrap; }
+  .print-hospital-en { display:block; margin:2px auto 0; font-size:11px; color:#000; letter-spacing:0.5px; white-space:nowrap; }
+  .print-title { text-align:center; font-size:20px; font-weight:bold; color:#000; margin:6px 0 10px 0; letter-spacing:0.2em; }
+  .info-row { display:flex; align-items:center; font-size:12.5px; color:#000; line-height:1.9; margin:2px 0 10px 0; }
+  .info-row .cell { display:flex; align-items:center; white-space:nowrap; flex:1; }
+  .info-row .cell.wide { flex:1.4; }
+  .info-row .val { display:inline-block; flex:1; min-width:3em; padding:0 2px; text-align:center; overflow:hidden; text-overflow:ellipsis; }
+  .print-table { width:100%; border-collapse:collapse; font-size:12px; table-layout:fixed; }
+  .print-table th,.print-table td { border:1px solid #000; padding:5px 4px; vertical-align:middle; }
+  .print-table th { font-weight:bold; text-align:center; color:#000; background:transparent; white-space:nowrap; font-size:11.5px; }
+  body { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  img { max-width:100%; }
+</style></head><body>
+  <div class="hospital-head">
+    <div class="logo-row">
+      <img src="${emblemUrl}" class="print-logo" alt="院徽" />
+      <div class="hospital-text">
+        <div class="print-hospital-name">${escapeHtml(HOSPITAL_NAME)}</div>
+        <div class="print-hospital-en">${escapeHtml(HOSPITAL_EN)}</div>
+      </div>
+    </div>
+  </div>
+  <h1 class="print-title">${activeTab === 'temp' ? '临时医嘱单' : '长期医嘱单'}</h1>
+  <div class="info-row">
+    <div class="cell">姓名：<span class="val">${escapeHtml(selectedPatient?.name || '')}</span></div>
+    <div class="cell">性别：<span class="val">${escapeHtml(selectedPatient?.gender || '')}</span></div>
+    <div class="cell">年龄：<span class="val">${selectedPatient?.age ? escapeHtml(formatAge(selectedPatient.age)) : ''}</span></div>
+    <div class="cell wide">病区：<span class="val">${escapeHtml(ward)}</span></div>
+    <div class="cell wide">${escapeHtml(noLabel)}：<span class="val">${escapeHtml(patientNo)}</span></div>
+  </div>
+  ${tableHtml}
+</body></html>`;
+  };
+
+  const handlePrint = () => {
+    if (!selectedPatient) {
+      toast.info('请先选择患者');
+      return;
+    }
+    printDocument(buildPrintHtml(), '医嘱单');
+  };
+
   return (
     <div className="h-[calc(100vh-6rem)] flex flex-col lg:flex-row gap-4">
       {/* 左侧患者信息 + 医嘱分类 */}
@@ -535,6 +665,10 @@ export default function EmrOrdersPage() {
               <Button size="sm" variant="outline" onClick={handleBatchDelete}>
                 <Trash2 className="w-4 h-4 mr-1" />
                 批量删除
+              </Button>
+              <Button size="sm" variant="outline" onClick={handlePrint}>
+                <Printer className="w-4 h-4 mr-1" />
+                打印医嘱单
               </Button>
               <Button size="sm" variant="outline" onClick={handleSaveDraft}>
                 <Save className="w-4 h-4 mr-1" />
