@@ -980,6 +980,7 @@ export default function DocFormPage() {
   const [aiAvailable, setAiAvailable] = useState(false);
   const [aiPromptOpen, setAiPromptOpen] = useState(false);
   const [aiPromptText, setAiPromptText] = useState('');
+  const [aiTargetField, setAiTargetField] = useState<DocField | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -1162,7 +1163,8 @@ export default function DocFormPage() {
     else toast.warning(`AI 一键生成完成，其中 ${fail} 项未生成，请手动补全`);
   };
 
-  const openAiPrompt = () => {
+  const openAiPrompt = (field?: DocField) => {
+    setAiTargetField(field ?? null);
     setAiPromptText('');
     setAiPromptOpen(true);
   };
@@ -1170,7 +1172,22 @@ export default function DocFormPage() {
   const confirmAiPrompt = () => {
     const prompt = aiPromptText;
     setAiPromptOpen(false);
-    void handleAiAllFields(prompt);
+    if (aiTargetField) {
+      const target = aiTargetField;
+      setAiLoading(true);
+      void (async () => {
+        try {
+          await runAiField(target, prompt, 'field');
+          toast.success(`AI 已生成「${target.label}」，请核对`);
+        } catch {
+          toast.warning(`AI 未生成「${target.label}」，请手动补全`);
+        } finally {
+          setAiLoading(false);
+        }
+      })();
+    } else {
+      void handleAiAllFields(prompt);
+    }
   };
 
   const handlePatientChange = (patient: Patient | null) => {
@@ -1977,7 +1994,7 @@ export default function DocFormPage() {
         </div>
         <div className="flex items-center gap-2">
           {aiAvailable && (
-            <Button size="sm" onClick={openAiPrompt} disabled={aiLoading} className="gap-1">
+            <Button size="sm" onClick={() => openAiPrompt()} disabled={aiLoading} className="gap-1">
               {aiLoading ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
               {aiLoading ? '生成中...' : 'AI 一键生成'}
             </Button>
@@ -2353,7 +2370,9 @@ export default function DocFormPage() {
                           </span>
                         </div>
                       </div>
-                    ) : undefined
+                    ) : undefined,
+                    aiAvailable ? (f: DocField) => openAiPrompt(f) : undefined,
+                    aiTargetField?.key ?? null
                   )}
             </div>
 
@@ -2505,12 +2524,12 @@ export default function DocFormPage() {
       <Dialog open={aiPromptOpen} onOpenChange={setAiPromptOpen}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>AI 生成整份病历 — 请补充写作要求</DialogTitle>
+            <DialogTitle>{aiTargetField ? `AI 生成：${aiTargetField.label}` : 'AI 生成整份病历 — 请补充写作要求'}</DialogTitle>
           </DialogHeader>
           <Textarea
             value={aiPromptText}
             onChange={(e) => setAiPromptText(e.target.value)}
-            placeholder="可选，如：分点列出、现病史充分展开、不少于5000字；避免重复表头信息"
+            placeholder={aiTargetField ? '可选，补充本节写作要求，如：分点列出、语言简练' : '可选，如：分点列出、现病史充分展开、不少于5000字；避免重复表头信息'}
             className="w-full text-sm bg-white resize-y"
             rows={5}
             disabled={aiLoading}
@@ -2804,7 +2823,9 @@ function renderFormSections(
   updateFieldArray: (key: string, values: string[]) => void,
   templateId?: number,
   templateName?: string,
-  patientInfoBar?: React.ReactNode
+  patientInfoBar?: React.ReactNode,
+  onAiField?: (field: DocField) => void,
+  aiTargetKey?: string | null
 ) {
   const sections: { name: string; fields: DocField[] }[] = [];
   let currentSection = '';
@@ -2857,6 +2878,25 @@ function renderFormSections(
       if (dateLabel && dateLabel.includes(signLabel)) return df;
     }
     return dateFields[0];
+  };
+
+  const AI_SKIP_KEYS = ['patientName', 'patientNo', 'idCardNo', 'doctorName', 'signDate', 'signature', 'patientSignature', 'doctorSignature', 'ward', 'bedNo', 'department'];
+  const aiFieldEligible = (f: DocField) =>
+    !!onAiField &&
+    (f.type === 'textarea' || f.type === 'text') &&
+    !AI_SKIP_KEYS.includes(f.key) &&
+    !/签名|签字|评估者/.test(f.label);
+  const renderAiFieldBtn = (f: DocField) => {
+    if (!aiFieldEligible(f)) return null;
+    const loading = aiTargetKey === f.key;
+    return (
+      <div className="mt-1 flex justify-end print:hidden">
+        <Button size="sm" variant="ghost" className="h-6 gap-1 text-xs text-slate-500 px-2" disabled={loading} onClick={() => onAiField?.(f)}>
+          {loading ? <Loader2 size={12} className="animate-spin" /> : <Sparkles size={12} />}
+          AI 生成本节
+        </Button>
+      </div>
+    );
   };
 
   const renderFieldInput = (field: DocField, sectionFields: DocField[]) => {
@@ -3310,6 +3350,7 @@ function renderFormSections(
     if (field.type === 'textarea') {
       const val = formData[field.key] || '';
       return (
+        <>
         <Textarea
           value={val}
           onChange={(e) => {
@@ -3348,11 +3389,14 @@ function renderFormSections(
             }
           }}
         />
+        {renderAiFieldBtn(field)}
+        </>
       );
     }
     const isScoreField = field.type === 'number' || /得分|总分|分数|得分.*MMSE|得分.*MoCA|校正/.test(field.label);
     const fieldClass = isScoreField ? 'doc-field-score' : 'doc-field-text';
     return (
+      <>
       <Textarea
         value={formData[field.key] || ''}
         onChange={(e) => {
@@ -3392,6 +3436,8 @@ function renderFormSections(
           }
         }}
       />
+      {renderAiFieldBtn(field)}
+      </>
     );
   };
 
