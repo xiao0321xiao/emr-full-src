@@ -21,11 +21,15 @@ import {
   CheckCircle,
   Edit3,
   Trash2,
+  Loader2,
+  Sparkles,
 } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
   DialogTitle,
+  DialogHeader,
+  DialogFooter,
 } from '@client/src/components/ui/dialog';
 import { toast } from 'sonner';
 import { Badge } from '@client/src/components/ui/badge';
@@ -48,6 +52,8 @@ import {
 import { Textarea } from '@client/src/components/ui/textarea';
 import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
 import SignatureSelect from '@client/src/components/SignatureSelect';
+import { getAiHealth } from '@client/src/api/ai';
+import { generateDocText } from '@client/src/utils/ai-doc-writer';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import type { SignatureRole } from '@client/src/utils/signature-utils';
 import { printElement, printHtml } from '@client/src/utils/print-iframe';
@@ -969,6 +975,20 @@ export default function DocFormPage() {
   const scaleFillTriggerRef = useRef<string>('');
   const [contextPatient, setContextPatient] = useEmrPatientSafe();
 
+  // AI 文书帮写状态
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiAvailable, setAiAvailable] = useState(false);
+  const [aiPromptOpen, setAiPromptOpen] = useState(false);
+  const [aiPromptText, setAiPromptText] = useState('');
+
+  useEffect(() => {
+    let cancelled = false;
+    getAiHealth()
+      .then(({ enabled }) => { if (!cancelled) setAiAvailable(enabled); })
+      .catch(() => { if (!cancelled) setAiAvailable(false); });
+    return () => { cancelled = true; };
+  }, []);
+
   useEffect(() => {
     if (!template) return;
     let cancelled = false;
@@ -1063,6 +1083,94 @@ export default function DocFormPage() {
         formData: { ...prev.formData, [key]: values },
       };
     });
+  };
+
+  // AI 回填：基于上一次记录合并写入字段，并放弃旧富文本（richHtml），让画布按最新表单数据重建
+  const commitAiFieldValue = (key: string, value: string) => {
+    setRecord((prev) => {
+      if (!prev) return prev;
+      const newFormData = { ...prev.formData, [key]: value };
+      richHtmlRef.current = formDataToHtml(template, newFormData);
+      const next: DocRecord = { ...prev, formData: newFormData, richHtml: '' };
+      return next;
+    });
+  };
+
+  // AI 按模板字段帮写文本框内容；失败抛出，由上层统一提示
+  const runAiField = async (field: DocField, instruction = '', scope: 'field' | 'all' = 'field') => {
+    const draft = String(record?.formData[field.key] ?? '');
+    const filledContext = Object.entries(record?.formData || {})
+      .filter(([k, v]) => k !== field.key && v != null && String(v).trim() !== '')
+      .map(([k, v]) => {
+        const f = template.fields.find((ff: DocField) => ff.key === k);
+        return `${f ? f.label : k}：${String(v).trim()}`;
+      })
+      .join('\n');
+    const sectionLabel = field.section ? `【${field.section}】` : '';
+    const baseInstruction = `请仅撰写${sectionLabel}${field.label}本分节内容；不要撰写其他分节或其他字段；信息不足处留占位横线，不得编造检查数值、既往病史或诊断。`;
+    // 整份生成时，“全文 N 字”是整篇文书要求，不能按每个字段重复执行；单字段生成时才把字数要求带入本字段。
+    const scopedInstruction = scope === 'all'
+      ? instruction.replace(/\d+(?:\.\d+)?\s*千?\s*(?:个|汉)*字[^；。\n]*/g, '').trim()
+      : instruction.trim();
+    const mergedInstruction = scopedInstruction
+      ? `${baseInstruction}\n医生补充要求：${scopedInstruction}`
+      : baseInstruction;
+    const aiText = await generateDocText({
+      docType: 'default',
+      docTitle: `${template.name || '病历文书'}${field.section ? `-${field.section}` : ''}-${field.label}`,
+      patient: contextPatient,
+      draft,
+      extraContext: filledContext,
+      instruction: mergedInstruction,
+      maxTokens: scope === 'all' ? 4096 : undefined,
+    });
+    if (!aiText) throw new Error('empty');
+    // 选择类字段：在可选范围内匹配 AI 给出的选项，命中则选中，未命中退回文本并提示手动选择
+    let finalValue = aiText;
+    const options = field.options || [];
+    if ((field.type === 'select' || field.type === 'radio') && options.length > 0) {
+      const norm = (s: string) => String(s || '').trim();
+      const aiNorm = norm(aiText);
+      const hit =
+        options.find((o) => norm(o) === aiNorm) ||
+        options.find((o) => norm(o).includes(aiNorm) || aiNorm.includes(norm(o)));
+      if (hit) finalValue = hit;
+    }
+    commitAiFieldValue(field.key, finalValue);
+  };
+
+  // AI 一键生成整份文书：逐字段自动回填（跳过已填、签名与身份类字段）
+  const handleAiAllFields = async (instruction = '') => {
+    if (aiLoading) return;
+    const skipKeys = ['patientName', 'patientNo', 'idCardNo', 'doctorName', 'signDate', 'signature', 'patientSignature', 'doctorSignature', 'ward', 'bedNo', 'department'];
+    const targets = (template.fields || []).filter((f: DocField) => {
+      const isSignTarget = f.type === 'doctor' || f.type === 'assessor' || /签名|签字|评估者/.test(f.label);
+      return !skipKeys.includes(f.key) && f.type !== 'signature' && !isSignTarget &&
+        String(record?.formData[f.key] ?? '').trim() === '';
+    });
+    if (targets.length === 0) {
+      toast.info('没有需要 AI 填写的空白字段');
+      return;
+    }
+    setAiLoading(true);
+    let fail = 0;
+    for (const f of targets) {
+      try { await runAiField(f, instruction, 'all'); } catch { fail += 1; }
+    }
+    setAiLoading(false);
+    if (fail === 0) toast.success(`AI 已一键生成整份文书（${targets.length} 项），请逐项核对`);
+    else toast.warning(`AI 一键生成完成，其中 ${fail} 项未生成，请手动补全`);
+  };
+
+  const openAiPrompt = () => {
+    setAiPromptText('');
+    setAiPromptOpen(true);
+  };
+
+  const confirmAiPrompt = () => {
+    const prompt = aiPromptText;
+    setAiPromptOpen(false);
+    void handleAiAllFields(prompt);
   };
 
   const handlePatientChange = (patient: Patient | null) => {
@@ -1868,6 +1976,12 @@ export default function DocFormPage() {
 
         </div>
         <div className="flex items-center gap-2">
+          {aiAvailable && (
+            <Button size="sm" onClick={openAiPrompt} disabled={aiLoading} className="gap-1">
+              {aiLoading ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
+              {aiLoading ? '生成中...' : 'AI 一键生成'}
+            </Button>
+          )}
           <Button
             variant="outline"
             size="sm"
@@ -2385,6 +2499,29 @@ export default function DocFormPage() {
               dangerouslySetInnerHTML={renderViewContent()}
             />
           </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={aiPromptOpen} onOpenChange={setAiPromptOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>AI 生成整份病历 — 请补充写作要求</DialogTitle>
+          </DialogHeader>
+          <Textarea
+            value={aiPromptText}
+            onChange={(e) => setAiPromptText(e.target.value)}
+            placeholder="可选，如：分点列出、现病史充分展开、不少于5000字；避免重复表头信息"
+            className="w-full text-sm bg-white resize-y"
+            rows={5}
+            disabled={aiLoading}
+          />
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setAiPromptOpen(false)} disabled={aiLoading}>取消</Button>
+            <Button onClick={confirmAiPrompt} disabled={aiLoading}>
+              {aiLoading ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
+              {aiLoading ? '生成中...' : '生成并填入'}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>
