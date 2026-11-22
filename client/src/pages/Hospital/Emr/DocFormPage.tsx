@@ -4619,6 +4619,7 @@ function buildViewDocumentHtml(
       }
     });
 
+    const hasSigned = groups.some((g) => g.names.length > 0);
     const groupsHtml = groups.map((g) => {
       const names = g.names;
       const namesHtml = names.length > 0
@@ -4637,10 +4638,10 @@ function buildViewDocumentHtml(
       </div>`;
     }).join('');
     signatureAreaHtml = `<div class="sign-block-single">${groupsHtml}</div>
-      <div class="sign-date-row">
+      ${hasSigned ? `<div class="sign-date-row">
         <span class="sign-date-label">日　　期：</span>
         <span class="sign-date-val">${signDateStr}</span>
-      </div>`;
+      </div>` : ''}`;
   } else {
     signatureAreaHtml = `<div class="sign-block-single">
         <div class="sign-group">
@@ -4655,10 +4656,10 @@ function buildViewDocumentHtml(
           </span>
         </div>
       </div>
-      <div class="sign-date-row">
+      ${doctorName ? `<div class="sign-date-row">
         <span class="sign-date-label">日　　期：</span>
         <span class="sign-date-val">${signDateStr}</span>
-      </div>`;
+      </div>` : ''}`;
   }
 
   const emblemUrl = NAILONG_EMBLEM_DATA_URL;
