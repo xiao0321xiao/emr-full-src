@@ -1146,7 +1146,8 @@ export default function DocFormPage() {
     const skipKeys = ['patientName', 'patientNo', 'idCardNo', 'doctorName', 'signDate', 'signature', 'patientSignature', 'doctorSignature', 'ward', 'bedNo', 'department'];
     const targets = (template.fields || []).filter((f: DocField) => {
       const isSignTarget = f.type === 'doctor' || f.type === 'assessor' || /签名|签字|评估者/.test(f.label);
-      return !skipKeys.includes(f.key) && f.type !== 'signature' && !isSignTarget &&
+      const aiTextType = f.type === 'textarea' || f.type === 'text';
+      return !skipKeys.includes(f.key) && f.type !== 'signature' && !isSignTarget && aiTextType &&
         String(record?.formData[f.key] ?? '').trim() === '';
     });
     if (targets.length === 0) {
