@@ -52,6 +52,20 @@ export async function createAssessment(
     });
     return response.data;
   } catch (error) {
+    const status = (error as { response?: { status?: number } })?.response?.status;
+    if (userToken && (status === 401 || status === 403)) {
+      try {
+        const retry = await axiosForBackend({
+          url: '/api/assessments',
+          method: 'POST',
+          data,
+        });
+        return retry.data;
+      } catch (retryErr) {
+        logger.error('创建测评记录失败（去除 token 重试后仍失败）', retryErr);
+        throw retryErr;
+      }
+    }
     logger.error('创建测评记录失败', error);
     throw error;
   }
