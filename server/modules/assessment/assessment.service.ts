@@ -27,6 +27,8 @@ import type {
   ClinicAssessmentResult,
   SearchAssessmentsResponse,
   AssessmentRecord,
+  GetAssessmentBatchResponse,
+  GetAssessmentBatchItem,
 } from '@shared/api.interface';
 
 @Injectable()
@@ -261,6 +263,37 @@ export class AssessmentService {
       expiresAt: row.expiresAt ? row.expiresAt.toISOString() : undefined,
       usedAt: row.usedAt ? row.usedAt.toISOString() : undefined,
     };
+  }
+
+  /**
+   * 按批次 ID 查询整组测评码（受测者进入批次页查看各量表完成状态）
+   */
+  async getAssessmentBatch(batchId: string): Promise<GetAssessmentBatchResponse> {
+    const rows = await this.db
+      .select()
+      .from(assessmentCodes)
+      .where(eq(assessmentCodes.batchId, batchId));
+
+    const now = Date.now();
+    const items: GetAssessmentBatchItem[] = rows.map((row) => {
+      const isCompleted = row.status === 'completed' || row.status === 'used';
+      const isExpired = !isCompleted && row.expiresAt && row.expiresAt.getTime() < now;
+      const status: GetAssessmentBatchItem['status'] = isCompleted
+        ? 'completed'
+        : isExpired
+          ? 'expired'
+          : 'active';
+      return {
+        code: row.code,
+        scaleKey: row.scaleKey,
+        scaleName: row.scaleName,
+        status,
+      };
+    });
+
+    const patientName = rows.map((r) => r.patientName).find((n) => n) ?? undefined;
+    const allCompleted = items.length > 0 && items.every((i) => i.status === 'completed');
+    return { items, patientName, allCompleted };
   }
 
   /**

@@ -78,6 +78,7 @@ export interface AdminAssessmentCodeItem {
   id: string;
   code: string;
   type: string;
+  batchId?: string;
   scaleKey: string;
   scaleName: string;
   patientKey?: string;
@@ -92,17 +93,43 @@ export interface AdminAssessmentCodeItem {
 }
 
 export interface AdminCreateAssessmentCodeRequest {
-  scaleKey: string;
-  scaleName: string;
+  scaleKey?: string;
+  scaleName?: string;
+  scaleKeys?: string[];
+  scaleNames?: string[];
   patientKey?: string;
   patientName?: string;
   expiresAt?: string;
   remark?: string;
 }
 
-export interface AdminCreateAssessmentCodeResponse {
+export interface AdminAssessmentCodeCreatedItem {
   id: string;
   code: string;
+  scaleKey: string;
+  scaleName: string;
+}
+
+export interface AdminCreateAssessmentCodeResponse {
+  batchId: string;
+  codes: AdminAssessmentCodeCreatedItem[];
+}
+
+export interface GetPatientAssessedScalesResponse {
+  assessedScales: string[];
+}
+
+export interface GetAssessmentBatchItem {
+  code: string;
+  scaleKey: string;
+  scaleName: string;
+  status: 'active' | 'completed' | 'expired';
+}
+
+export interface GetAssessmentBatchResponse {
+  items: GetAssessmentBatchItem[];
+  patientName?: string;
+  allCompleted: boolean;
 }
 
 export interface AdminListAssessmentCodesResponse {
