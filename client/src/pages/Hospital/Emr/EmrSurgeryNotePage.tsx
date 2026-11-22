@@ -645,6 +645,8 @@ img { max-width: 100%; }
               signLabel="术者签名"
               dateValue={getNowDateTimeString()}
               editable={!signingDoctor}
+              onSelectDoctor={(name: string) => setSigningDoctor(name)}
+              onRevoke={() => setSigningDoctor('')}
             />
           </div>
           )}

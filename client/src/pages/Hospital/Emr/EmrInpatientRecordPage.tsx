@@ -451,6 +451,11 @@ export default function EmrInpatientRecordPage() {
               }
               dateValue={getNowDateTimeString()}
               editable={!signingDoctor}
+              onSelectDoctor={(name: string) => {
+                setSigningDoctor(name);
+                toast.success('医师签名成功');
+              }}
+              onRevoke={() => setSigningDoctor('')}
             />
           </div>
         </CardContent>
