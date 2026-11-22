@@ -176,8 +176,13 @@ const ClinicAssessmentTaskInner: React.FC = () => {
         }
       } catch (err: unknown) {
         if (cancelled) return;
-        const axiosErr = err as { response?: { data?: { error?: { message?: string } } } };
-        setCodeError(axiosErr.response?.data?.error?.message || '测评码校验失败');
+        const axiosErr = err as { response?: { status?: number; data?: { error?: { message?: string } } } };
+        const status = axiosErr.response?.status;
+        const serverMsg = axiosErr.response?.data?.error?.message || '测评码校验失败';
+        setCodeError(serverMsg);
+        if (status === 409) {
+          setExclusiveUsed(true);
+        }
       } finally {
         if (!cancelled) setCodeLoading(false);
       }
@@ -227,10 +232,15 @@ const ClinicAssessmentTaskInner: React.FC = () => {
       }
     })();
 
-    // 拉取该病历下已完成的量表 key，用于过滤掉已测过的量表
+    // 拉取该病历下已完成的量表 key；云端无本地病历号时，按患者姓名/性别/年龄兜底匹配
     (async () => {
       try {
-        const res = await getCompletedScaleKeys(clinicRecordId);
+        const res = await getCompletedScaleKeys(clinicRecordId, {
+          userName: nameParam,
+          gender: genderParam,
+          age: ageParam,
+          scaleKeys: scaleKeyList,
+        });
         if (cancelled) return;
         setCompletedScaleKeys(new Set(res?.scaleKeys ?? []));
       } catch (err: unknown) {
@@ -243,7 +253,7 @@ const ClinicAssessmentTaskInner: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [clinicRecordId]);
+  }, [clinicRecordId, nameParam, genderParam, ageParam, scaleKeyList]);
 
   // 判断是否为只读模式：有病历ID或已传入个人信息时，信息表单只读
   const hasPrefilledInfo = Boolean(
@@ -445,7 +455,7 @@ const ClinicAssessmentTaskInner: React.FC = () => {
   }
 
   // 测评码校验错误
-  if (codeError && assessmentCode && !codeInfo) {
+  if (codeError && assessmentCode && !codeInfo && !exclusiveUsed) {
     return (
       <div className="min-h-screen bg-[#f7fafc] flex items-center justify-center p-6">
         <div className="bg-white rounded-lg shadow-sm p-8 max-w-md text-center">

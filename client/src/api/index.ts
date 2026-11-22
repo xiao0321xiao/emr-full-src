@@ -122,11 +122,19 @@ export async function getAssessmentsByClinicRecordId(
 }
 
 export async function getCompletedScaleKeys(
-  clinicRecordId: string
+  clinicRecordId: string,
+  identity?: { userName?: string; gender?: string; age?: string; scaleKeys?: string[] }
 ): Promise<GetCompletedScaleKeysResponse> {
   try {
+    const params = new URLSearchParams();
+    if (clinicRecordId) params.set('clinicRecordId', clinicRecordId);
+    if (identity?.userName) params.set('userName', identity.userName);
+    if (identity?.gender) params.set('gender', identity.gender);
+    if (identity?.age) params.set('age', identity.age);
+    if (identity?.scaleKeys?.length) params.set('scales', identity.scaleKeys.join(','));
+    const query = params.toString();
     const response = await axiosForBackend({
-      url: `/api/assessments/completed-scales?clinicRecordId=${encodeURIComponent(clinicRecordId)}`,
+      url: `/api/assessments/completed-scales${query ? `?${query}` : ''}`,
       method: 'GET',
     });
     return response.data;

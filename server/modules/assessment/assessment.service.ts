@@ -7,7 +7,7 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
-import { eq, desc, and, like, count } from 'drizzle-orm';
+import { eq, desc, and, like, count, inArray, or } from 'drizzle-orm';
 import {
   assessments,
   assessmentTasks,
@@ -117,6 +117,29 @@ export class AssessmentService {
           `测评携带的病历不存在（${requestedClinicRecordId}），改为未关联保存`,
         );
         safeClinicRecordId = undefined;
+
+        /* 云端病历缺失时，专属测评仍按“病历号 + 患者身份 + 量表”兜底防重：
+           同一患者在该任务下已提交过同一量表，不允许再次作答。 */
+        const identityName = dto.userName?.trim();
+        const identityAge = String(dto.age ?? '').trim();
+        const identityGender = this.normalizeGender(dto.gender);
+        if (identityName && identityGender && identityAge) {
+          const duplicate = await this.db
+            .select({ id: assessments.id })
+            .from(assessments)
+            .where(
+              and(
+                eq(assessments.userName, identityName),
+                or(eq(assessments.gender, dto.gender), eq(assessments.gender, identityGender)),
+                eq(assessments.age, identityAge),
+                eq(assessments.scaleKey, dto.scaleKey),
+              ),
+            )
+            .limit(1);
+          if (duplicate.length > 0) {
+            throw new ConflictException('该患者已完成此测评，请勿重复提交');
+          }
+        }
       } else {
         values.clinicRecordId = requestedClinicRecordId;
         const existing = await this.db
@@ -488,6 +511,13 @@ export class AssessmentService {
     return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
   }
 
+  private normalizeGender(gender: string | undefined | null): string {
+    const value = String(gender ?? '').trim().toLowerCase();
+    if (value === 'male' || value === 'm') return '男';
+    if (value === 'female' || value === 'f') return '女';
+    return String(gender ?? '').trim();
+  }
+
   private safeUuid(value: string | undefined | null): string | undefined {
     if (!value) return undefined;
     return this.isValidUuid(value) ? value : undefined;
@@ -638,16 +668,42 @@ export class AssessmentService {
     };
   }
 
-  async getCompletedScaleKeysByClinicRecordId(clinicRecordId: string): Promise<string[]> {
-    if (!this.isValidUuid(clinicRecordId)) {
-      return [];
+  async getCompletedScaleKeys(query: {
+    clinicRecordId?: string;
+    userName?: string;
+    gender?: string;
+    age?: string;
+    scaleKeys?: string[];
+  }): Promise<string[]> {
+    const conditions = [];
+    const recordId = this.safeUuid(query.clinicRecordId);
+
+    if (recordId) {
+      conditions.push(eq(assessments.clinicRecordId, recordId));
+    } else {
+      const identityName = query.userName?.trim();
+      const identityAge = String(query.age ?? '').trim();
+      const identityGender = this.normalizeGender(query.gender);
+      if (identityName && identityGender && identityAge) {
+        conditions.push(
+          eq(assessments.userName, identityName),
+          or(eq(assessments.gender, query.gender), eq(assessments.gender, identityGender)),
+          eq(assessments.age, identityAge),
+        );
+      }
     }
+
+    const requestedKeys = (query.scaleKeys ?? []).map((k) => k.trim()).filter(Boolean);
+    if (requestedKeys.length > 0) {
+      conditions.push(inArray(assessments.scaleKey, requestedKeys));
+    }
+
+    if (conditions.length === 0) return [];
+
     const rows = await this.db
-      .select({
-        scaleKey: assessments.scaleKey,
-      })
+      .select({ scaleKey: assessments.scaleKey })
       .from(assessments)
-      .where(eq(assessments.clinicRecordId, clinicRecordId));
+      .where(and(...conditions));
 
     const keys = new Set<string>();
     for (const row of rows) {

@@ -54,10 +54,21 @@ export class AssessmentController {
   @Get('completed-scales')
   async getCompletedScaleKeys(
     @Query('clinicRecordId') clinicRecordId?: string,
+    @Query('userName') userName?: string,
+    @Query('gender') gender?: string,
+    @Query('age') age?: string,
+    @Query('scales') scales?: string,
   ): Promise<GetCompletedScaleKeysResponse> {
-    const keys = clinicRecordId
-      ? await this.assessmentService.getCompletedScaleKeysByClinicRecordId(clinicRecordId)
+    const scaleKeys = scales
+      ? scales.split(',').map((s) => s.trim()).filter(Boolean)
       : [];
+    const keys = await this.assessmentService.getCompletedScaleKeys({
+      clinicRecordId,
+      userName,
+      gender,
+      age,
+      scaleKeys,
+    });
     return { scaleKeys: keys };
   }
 
