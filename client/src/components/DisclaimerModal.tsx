@@ -91,15 +91,14 @@ export default function DisclaimerModal() {
               免责声明
             </div>
             <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>
-              奶龙国第一人民医院 · 内部系统
+              心理测评助手 · 线上测评
             </div>
           </div>
         </div>
 
         <div style={{ padding: '22px 24px 8px', fontSize: '14px', lineHeight: 1.9, color: '#334155' }}>
           <p style={{ margin: 0 }}>
-            本网站心理测评结果仅为针对您当下状态提供的<span style={{ color: '#b91c1c', fontWeight: 700 }}>参考建议</span>，不具备任何医学诊断与确诊效力；
-            站内模拟医院系统为<span style={{ color: '#b91c1c', fontWeight: 700 }}>娱乐体验工具</span>，仅供本站所有者内部使用，不对外开放。
+            本网站心理测评结果仅为针对您当下状态提供的<span style={{ color: '#b91c1c', fontWeight: 700 }}>参考建议</span>，不具备任何医学诊断与确诊效力；作答数据通过线上测评接口保存并生成分析报告，如需明确诊断请前往正规医疗机构就诊。
           </p>
         </div>
 
