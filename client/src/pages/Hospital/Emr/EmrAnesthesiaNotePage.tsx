@@ -544,8 +544,11 @@ img { max-width: 100%; }
                   : undefined
               }
               signLabel="麻醉医师"
+              role="anesthesia"
               dateValue={getNowDateTimeString()}
               editable={!signingDoctor}
+              onSelectDoctor={(name: string) => setSigningDoctor(name)}
+              onRevoke={() => setSigningDoctor('')}
             />
           </div>
           )}

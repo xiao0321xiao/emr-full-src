@@ -5,6 +5,8 @@ import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { deriveWardFromDept, getPatientNoLabel } from '@client/src/utils/patient-info';
 import { formatCnDateTime, formatCnDate } from '@client/src/utils/format-cn-datetime';
 import type { Patient } from '@client/src/data/patients';
+import { SignatureSelect } from '@client/src/components/SignatureSelect';
+import type { SignatureRole } from '@client/src/utils/signature-utils';
 
 const DEFAULT_HOSPITAL_NAME = '奶龙国第一人民医院';
 const DEFAULT_HOSPITAL_EN = "NAILONGGUO FIRST PEOPLE'S HOSPITAL";
@@ -193,6 +195,7 @@ interface EmrSignatureBlockProps {
   showSeal?: boolean;
   sealImgSrc?: string;
   editable?: boolean;
+  role?: SignatureRole;
   onSelectDoctor?: (name: string) => void;
   onRevoke?: () => void;
 }
@@ -214,6 +217,7 @@ export function EmrSignatureBlock({
   showSeal = false,
   sealImgSrc,
   editable = false,
+  role = 'doctor',
   onSelectDoctor,
   onRevoke,
 }: EmrSignatureBlockProps) {
@@ -312,18 +316,15 @@ export function EmrSignatureBlock({
                   )}
                 </>
               ) : editable ? (
-                <span
-                  className="text-slate-400 cursor-pointer hover:text-blue-500"
-                  style={{
-                    lineHeight: '22px',
-                    textAlign: 'left',
-                    transition: 'color 0.2s',
-                    whiteSpace: 'nowrap',
-                  }}
-                  onClick={() => onSelectDoctor && onSelectDoctor('')}
-                >
-                  点击选择医生
-                </span>
+                <SignatureSelect
+                  role={role}
+                  value={signingDoctor || undefined}
+                  label="选择医师"
+                  editable
+                  variant="button"
+                  onSelect={(person) => onSelectDoctor && onSelectDoctor(person.name)}
+                  onRevoke={onRevoke}
+                />
               ) : (
                 <span style={{ color: '#94a3b8' }}>{dash}</span>
               )}

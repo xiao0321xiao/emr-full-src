@@ -328,6 +328,8 @@ export default function EmrDischargeSummaryPage() {
               }
               dateValue={getNowDateTimeString()}
               editable={!signingDoctor}
+              onSelectDoctor={(name: string) => setSigningDoctor(name)}
+              onRevoke={() => setSigningDoctor('')}
             />
           </div>
         </CardContent>
