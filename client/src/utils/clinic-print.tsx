@@ -588,18 +588,18 @@ export function buildPrintHtml(
   const auxExamPrintText = allAuxExamLines.join('\n');
 
   const allScaleKeys = Array.from(new Set([...auxExamScaleKeys, ...psychScaleKeys]));
-  const allScalesCompleted =
-    allScaleKeys.length > 0 &&
-    allScaleKeys.filter((k: string) =>
-      safeResults.some((r: ClinicAssessmentResult) =>
-        r.scaleKey?.toLowerCase() === k.toLowerCase(),
+  // 二维码只带尚未出结果的量表，已完成的量表不再让患者重复扫码测评
+  const pendingScaleKeys = allScaleKeys.filter(
+    (k: string) =>
+      !safeResults.some(
+        (r: ClinicAssessmentResult) => r.scaleKey?.toLowerCase() === k.toLowerCase(),
       ),
-    ).length === allScaleKeys.length;
+  );
   // 二维码：放到辅助检查区末尾
   let auxExamQrHtml = '';
-  if (allScaleKeys.length > 0 && !allScalesCompleted) {
+  if (pendingScaleKeys.length > 0) {
     const auxPatientParams = new URLSearchParams({
-      scales: allScaleKeys.join(','),
+      scales: pendingScaleKeys.join(','),
       clinicRecordId: record.id,
     });
     if (record.patientName) auxPatientParams.set('name', record.patientName);

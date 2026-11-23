@@ -62,9 +62,9 @@ const formatDateTime = (dateStr: string): string => {
 };
 
 const getMainDiagnosis = (record: ClinicRecord): string => {
-  if (!record.diagnoses || record.diagnoses.length === 0) return '-';
+  if (!record.diagnoses || record.diagnoses.length === 0) return '未诊断';
   const first = record.diagnoses[0];
-  return normalizeDiagnosisList([first])[0]?.name || '-';
+  return normalizeDiagnosisList([first])[0]?.name || '未诊断';
 };
 
 const AdminClinicRecordsPage: React.FC = () => {
@@ -440,7 +440,7 @@ const AdminClinicRecordsPage: React.FC = () => {
                         <td className="px-4 py-3 text-center text-gray-600">
                           {record.gender || '-'}
                         </td>
-                        <td className="px-4 py-3 text-center text-gray-600">
+                        <td className="px-4 py-3 text-center text-gray-600 whitespace-nowrap">
                            {record.age ? formatAge(record.age, '-') : '-'}
                         </td>
                         <td className="px-4 py-3 text-gray-700 min-w-[100px] max-w-[160px] break-words leading-snug">
@@ -449,8 +449,10 @@ const AdminClinicRecordsPage: React.FC = () => {
                         <td className="px-4 py-3 text-center text-gray-600 whitespace-nowrap">
                           {record.visitDate}
                         </td>
-                        <td className="px-4 py-3 text-gray-700 max-w-[200px] truncate">
-                          {getMainDiagnosis(record)}
+                        <td className="px-4 py-3 text-gray-700 max-w-[200px]">
+                          <div className="line-clamp-2 leading-snug" title={getMainDiagnosis(record)}>
+                            {getMainDiagnosis(record)}
+                          </div>
                         </td>
                         <td className="px-4 py-3">
                           <div className="flex items-center justify-center gap-3 flex-wrap">
