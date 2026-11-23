@@ -774,7 +774,7 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
             </h2>
             {assessmentResults.length >= 2 && (
               <Link
-                to={`/report/combined?ids=${assessmentResults.map((r) => r.id).join(',')}&from=clinic&clinicRecordId=${encodeURIComponent(id)}`}
+                to={`/report/combined?ids=${assessmentResults.map((r) => r.id).join(',')}&from=clinic&clinicRecordId=${encodeURIComponent(id)}&outpatientNo=${encodeURIComponent(record.outpatientNo || record.recordNo || '')}`}
                 className="flex items-center gap-1 px-3 py-1 text-[12px] bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors"
               >
                 合并综合报告
