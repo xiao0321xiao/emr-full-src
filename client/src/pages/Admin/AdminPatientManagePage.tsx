@@ -387,7 +387,7 @@ const AdminPatientManagePage: React.FC = () => {
                           {patient.department ? getDepartmentDisplayName(patient.department) : '-'}
                         </td>
                         <td className="px-4 py-3 text-gray-600 min-w-[160px] max-w-[200px]">
-                          <span className="block line-clamp-2" title={diagnosisText === '-' ? '' : diagnosisText}>
+                          <span className="line-clamp-2" title={diagnosisText === '-' ? '' : diagnosisText}>
                             {diagnosisText}
                           </span>
                         </td>
