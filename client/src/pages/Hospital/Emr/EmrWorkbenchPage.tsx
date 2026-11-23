@@ -42,6 +42,7 @@ import {
   type GlobalPatient,
 } from '@client/src/utils/patient-store';
 import { toast } from 'sonner';
+import { listDocumentRecords } from '@client/src/api/his';
 
 interface TemplateGroup {
   key: string;
@@ -135,40 +136,6 @@ const TEMPLATE_GROUPS: TemplateGroup[] = [
   },
 ];
 
-const MOCK_RECORDS: RecordItem[] = [
-  {
-    id: 'rec_001',
-    templateName: '入院记录',
-    templateKey: 'admission_note',
-    patientName: '李仁杰',
-    status: 'completed',
-    updatedAt: '2026-11-10 14:30',
-  },
-  {
-    id: 'rec_002',
-    templateName: '首次病程记录',
-    templateKey: 'course_first',
-    patientName: '李仁杰',
-    status: 'draft',
-    updatedAt: '2026-11-10 16:20',
-  },
-  {
-    id: 'rec_003',
-    templateName: '住院病案首页',
-    templateKey: 'ip_overview',
-    patientName: '雷琪媛',
-    status: 'draft',
-    updatedAt: '2026-11-12 09:15',
-  },
-  {
-    id: 'rec_004',
-    templateName: '出院记录',
-    templateKey: 'discharge_summary',
-    patientName: '风渐',
-    status: 'completed',
-    updatedAt: '2026-11-08 11:00',
-  },
-];
 
 export default function EmrWorkbenchPage() {
   const [leftCollapsed, setLeftCollapsed] = useState(false);
@@ -178,6 +145,7 @@ export default function EmrWorkbenchPage() {
   const [selectedGroupName, setSelectedGroupName] = useState<string>('入院记录');
   const [searchKeyword, setSearchKeyword] = useState('');
   const [selectedPatientId, setSelectedPatientId] = useState<string | null>(null);
+  const [records, setRecords] = useState<RecordItem[]>([]);
   const [selectedRecordIds, setSelectedRecordIds] = useState<Set<string>>(new Set());
   const [exportDialogOpen, setExportDialogOpen] = useState(false);
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(
@@ -195,6 +163,31 @@ export default function EmrWorkbenchPage() {
     if (pts.length > 0) {
       setSelectedPatientId(pts[0].id);
     }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    listDocumentRecords({ page: 1, pageSize: 200 })
+      .then((res) => {
+        if (!active) return;
+        const mapTemplateKey = (typeName: string) => {
+          if (typeName.includes('入院')) return 'admission_note';
+          if (typeName.includes('首次病程')) return 'course_first';
+          if (typeName.includes('病案首页')) return 'ip_overview';
+          if (typeName.includes('出院')) return 'discharge_summary';
+          return 'admission_note';
+        };
+        setRecords((res?.items ?? []).map((item) => ({
+          id: item.id,
+          templateName: item.typeName,
+          templateKey: mapTemplateKey(item.typeName),
+          patientName: item.patientName,
+          status: 'completed' as const,
+          updatedAt: item.createdAt ? item.createdAt.slice(0, 16).replace('T', ' ') : '—',
+        })));
+      })
+      .catch(() => { if (active) setRecords([]); });
+    return () => { active = false; };
   }, []);
 
   const currentTemplate = useMemo(() => {
@@ -220,7 +213,7 @@ export default function EmrWorkbenchPage() {
     if (!selectedPatientId) return [];
     const p = patients.find((pt) => pt.id === selectedPatientId);
     if (!p) return [];
-    return MOCK_RECORDS.filter((r) => r.patientName === p.name);
+    return records.filter((r) => r.patientName === p.name);
   }, [selectedPatientId, patients]);
 
   const toggleGroup = (key: string) => {
