@@ -258,19 +258,30 @@ export default function IcuOrdersPage() {
 
     const renderOrderRows = (list: Order[]): string => {
       if (list.length === 0) {
-        return '<tr><td colspan="7" class="print-empty">暂无医嘱</td></tr>';
+        return '<tr><td colspan="8" class="print-empty">暂无医嘱</td></tr>';
       }
-      return list.map((o) => `
+      return list.map((o) => {
+        const bedText = o.patientBed ? ` (${escapeHtml(o.patientBed)})` : '';
+        const statusText = STATUS_MAP[o.status]?.label || o.status;
+        const remarkLine = o.remark
+          ? `<div style="font-size:11px;color:#64748b;margin-top:2px;">备注：${escapeHtml(o.remark)}</div>`
+          : '';
+        const stopLine = o.stopReason
+          ? `<div style="font-size:11px;color:#dc2626;margin-top:2px;">停止原因：${escapeHtml(o.stopReason)}</div>`
+          : '';
+        return `
         <tr>
           <td class="text-center" style="width:40px;">${catLabel(o.category)}</td>
-          <td style="width:90px;">${escapeHtml(o.patientName)}</td>
-          <td>${escapeHtml(o.content)}</td>
+          <td style="width:90px;">${escapeHtml(o.patientName)}${bedText}</td>
+          <td>${escapeHtml(o.content)}${remarkLine}${stopLine}</td>
           <td style="width:70px;">${escapeHtml(o.dosage || '—')}</td>
           <td style="width:70px;">${escapeHtml(o.frequency || '—')}</td>
           <td style="width:90px;">${escapeHtml(o.startTime)}</td>
+          <td class="text-center" style="width:70px;">${escapeHtml(statusText)}</td>
           <td style="width:70px;">${escapeHtml(o.doctorName || '—')}</td>
         </tr>
-      `).join('');
+      `;
+      }).join('');
     };
 
     // 签名医生：取第一条长期医嘱的开嘱医生，没有则取第一条临时医嘱的
@@ -354,7 +365,7 @@ export default function IcuOrdersPage() {
   <table class="print-table">
     <thead>
       <tr>
-        <th>类别</th><th>患者</th><th>医嘱内容</th><th>用法</th><th>频次</th><th>开始时间</th><th>开嘱医生</th>
+        <th>类别</th><th>患者</th><th>医嘱内容</th><th>用法</th><th>频次</th><th>开始时间</th><th>状态</th><th>开嘱医生</th>
       </tr>
     </thead>
     <tbody>${renderOrderRows(longTermOrders)}</tbody>
@@ -363,7 +374,7 @@ export default function IcuOrdersPage() {
   <table class="print-table">
     <thead>
       <tr>
-        <th>类别</th><th>患者</th><th>医嘱内容</th><th>用法</th><th>频次</th><th>开嘱时间</th><th>开嘱医生</th>
+        <th>类别</th><th>患者</th><th>医嘱内容</th><th>用法</th><th>频次</th><th>开嘱时间</th><th>状态</th><th>开嘱医生</th>
       </tr>
     </thead>
     <tbody>${renderOrderRows(tempOrders)}</tbody>
