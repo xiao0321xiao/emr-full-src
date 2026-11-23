@@ -23,7 +23,7 @@ function resolveStatusDates(patientId?: string): { admissionDate: string; discha
     const patient = getAllGlobalPatients().find((item) => item.id === patientId);
     return {
       admissionDate: formatCnDate(patient?.admissionDate),
-      dischargeDate: formatCnDate(patient?.dischargeDate || patient?.admissionDate),
+      dischargeDate: formatCnDate(patient?.dischargeDate),
     };
   } catch {
     return { admissionDate: '', dischargeDate: '' };

@@ -148,7 +148,7 @@ export default function ConsentNarcoticsPage() {
     const ward = deriveWardFromDept(department);
     const bedNo = patientRecord?.bedNo || '';
     const admissionDate = formatCnDate(patientRecord?.admissionDate);
-    const dischargeDate = formatCnDate(patientRecord?.dischargeDate || patientRecord?.admissionDate);
+    const dischargeDate = formatCnDate(patientRecord?.dischargeDate);
     const signParts = splitDate(d.signDate);
     const guardianSignParts = d.guardianSignDate
       ? splitDate(d.guardianSignDate)
