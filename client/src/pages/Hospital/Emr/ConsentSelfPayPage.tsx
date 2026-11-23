@@ -81,7 +81,7 @@ export default function ConsentSelfPayPage() {
   const initialState: SelfPayData = {
     selectedPatientId: '',
     patientName: '',
-    patientGender: '男',
+    patientGender: '',
     patientAge: '',
     department: '',
     bedNo: '',

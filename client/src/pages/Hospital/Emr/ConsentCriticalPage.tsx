@@ -95,7 +95,7 @@ export default function ConsentCriticalPage() {
   const initialState: CriticalData = {
     selectedPatientId: '',
     patientName: '',
-    patientGender: '男',
+    patientGender: '',
     patientAge: '',
     department: '',
     bedNo: '',
@@ -148,7 +148,7 @@ export default function ConsentCriticalPage() {
         ...prev,
         selectedPatientId: '',
         patientName: '',
-        patientGender: '男',
+        patientGender: '',
         patientAge: '',
         department: '',
         bedNo: '',
@@ -337,20 +337,20 @@ export default function ConsentCriticalPage() {
 
   return (
     <div className="consent-critical-page space-y-4 pb-8">
-      <div className="flex items-center justify-between print:hidden">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-red-600 flex items-center justify-center animate-pulse">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 print:hidden">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-10 h-10 rounded-lg bg-red-600 flex items-center justify-center animate-pulse flex-shrink-0">
             <AlertOctagon className="w-5 h-5 text-white" />
           </div>
-          <div>
-            <h2 className="text-xl font-bold text-slate-800">病危/病重通知书</h2>
-            <p className="text-sm text-slate-500">患者：{form.patientName}</p>
+          <div className="min-w-0">
+            <h2 className="text-xl font-bold text-slate-800 whitespace-nowrap">病危/病重通知书</h2>
+            <p className="text-sm text-slate-500">患者：{form.patientName || '未选择'}</p>
+            <p className="text-[11px] leading-tight text-slate-400">
+              打印时请在浏览器打印设置中关闭「页眉和页脚」选项，以获得最佳打印效果
+            </p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <div className="text-xs text-slate-400 max-w-[200px] text-right leading-tight">
-            打印时请在浏览器打印设置中关闭「页眉和页脚」选项，以获得最佳打印效果
-          </div>
+        <div className="flex items-center gap-1.5 flex-wrap justify-end [&_button]:h-8 [&_button]:px-2.5 [&_button]:text-xs [&_svg]:w-3.5 [&_svg]:h-3.5">
           <Button variant="outline" onClick={handlePrint}>
              <Printer className="w-4 h-4 mr-1" />
              打印

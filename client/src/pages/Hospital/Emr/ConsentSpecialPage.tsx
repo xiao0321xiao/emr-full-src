@@ -191,7 +191,7 @@ export default function ConsentSpecialPage() {
   const initialState: SpecialData = {
     selectedPatientId: '',
     patientName: '',
-    patientGender: '男',
+    patientGender: '',
     patientAge: '',
     department: '',
     bedNo: '',
