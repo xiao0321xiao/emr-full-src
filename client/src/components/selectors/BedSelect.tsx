@@ -1,7 +1,6 @@
-import { useEffect, useState, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
-import { listBeds } from '@client/src/api/his';
-import type { BedItem } from '@client/src/data/beds';
+import { BED_LIST, type BedItem } from '@client/src/data/beds';
 
 /** 将床位号格式化为 XXX床（按病区相对编号 001-100） */
 function formatBedNo(bedNo: string): string {
@@ -57,48 +56,8 @@ export function BedSelect(props: BedSelectProps) {
 
   const multiple = props.multiple ?? false;
   const value = multiple ? props.value : props.value;
-  const [remoteItems, setRemoteItems] = useState<BedItem[]>([]);
+  const baseItems = itemsProp ?? BED_LIST;
   const [customItems, setCustomItems] = useState<BedItem[]>([]);
-
-  // 未显式传入床位列表时，从 HIS 后端按科室/病区实时加载，不再使用本地模拟床位
-  useEffect(() => {
-    if (itemsProp || (!department && !ward)) {
-      setRemoteItems([]);
-      return;
-    }
-    let cancelled = false;
-    listBeds({
-      page: 1,
-      pageSize: 500,
-      deptId: department || undefined,
-      ward: ward || undefined,
-      status: onlyEmpty ? 'empty' : undefined,
-    })
-      .then((res) => {
-        if (cancelled) return;
-        setRemoteItems(
-          (res.items || []).map((bed) => ({
-            id: bed.id,
-            bedNo: bed.bedNo,
-            department: bed.deptName || department || '',
-            ward: bed.ward || ward || '',
-            roomNo: bed.roomNo || '',
-            bedType: bed.bedType || 'general',
-            status: bed.status,
-            price: 0,
-            patientName: bed.patientName,
-          })),
-        );
-      })
-      .catch(() => {
-        if (!cancelled) setRemoteItems([]);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [itemsProp, department, ward, onlyEmpty]);
-
-  const baseItems = itemsProp ?? remoteItems;
   const allItems = useMemo(
     () => [...baseItems, ...customItems],
     [baseItems, customItems]

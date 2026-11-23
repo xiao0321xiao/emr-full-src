@@ -56,7 +56,7 @@ interface OutpatientEmrRecord {
   dept: string;
   diagnosis: string;
   preliminaryDiagnosis: string;
-  status: 'completed' | 'draft' | 'in-progress' | 'pending-review' | 'rejected';
+  status: 'completed' | 'draft' | 'in-progress' | 'pending-review';
   doctor: string;
 }
 
@@ -240,20 +240,7 @@ function clinicRecordToEmrItem(record: ClinicRecord): OutpatientEmrRecord {
     dept: record.department,
     diagnosis: diagnosisText,
     preliminaryDiagnosis: preliminaryText,
-    status: (() => {
-      switch (record.qcStatus) {
-        case 'approved':
-          return 'completed' as const;
-        case 'rejected':
-          return 'rejected' as const;
-        case 'draft':
-          return 'draft' as const;
-        case 'pending':
-          return 'pending-review' as const;
-        default:
-          return 'in-progress' as const;
-      }
-    })(),
+    status: 'completed',
     doctor: record.doctorName,
   };
 }
@@ -508,8 +495,6 @@ export default function OutpatientEmrPage() {
         return <Badge variant="outline" className="text-xs text-blue-600 border-blue-300">书写中</Badge>;
       case 'pending-review':
         return <Badge variant="default" className="text-xs bg-amber-500">待质控</Badge>;
-      case 'rejected':
-        return <Badge variant="destructive" className="text-xs">已驳回</Badge>;
       default:
         return null;
     }
@@ -519,42 +504,13 @@ export default function OutpatientEmrPage() {
     setFormData((prev) => ({ ...prev, [field]: value }));
   };
 
-  const [saving, setSaving] = useState(false);
-
-  const buildSavePayload = (qcStatus?: 'pending') => ({
-    chiefComplaint: formData.chiefComplaint,
-    presentIllness: formData.presentIllness,
-    pastHistory: formData.pastHistory,
-    personalHistory: formData.personalHistory,
-    familyHistory: formData.familyHistory,
-    ...(qcStatus ? { qcStatus } : {}),
-  });
-
-  const persistEmr = async (submit: boolean) => {
-    if (!selectedId) {
-      toast.error('请先在左侧选择一份病历');
-      return;
-    }
-    if (saving) return;
-    setSaving(true);
-    try {
-      await clinicApi.updateClinicRecord(selectedId, buildSavePayload(submit ? 'pending' : undefined));
-      await loadEmrList();
-      toast.success(submit ? '已提交至质控审核' : '病历内容已保存');
-    } catch (err) {
-      logger.error(submit ? '提交病历失败' : '保存病历失败', err);
-      toast.error(submit ? '提交失败，请重试' : '保存失败，请重试');
-    } finally {
-      setSaving(false);
-    }
-  };
-
   const handleSubmitReview = () => {
-    void persistEmr(true);
+    if (!selectedId) return;
+    toast.info('病历提交功能暂未开放');
   };
 
   const handleSaveDraft = () => {
-    void persistEmr(false);
+    toast.info('草稿保存功能暂未开放');
   };
 
   const toggleAuxCheck = (id: string) => {
@@ -748,7 +704,6 @@ export default function OutpatientEmrPage() {
               <SelectItem value="draft">草稿</SelectItem>
               <SelectItem value="in-progress">书写中</SelectItem>
               <SelectItem value="pending-review">待质控</SelectItem>
-              <SelectItem value="rejected">已驳回</SelectItem>
             </SelectContent>
           </Select>
         </CardHeader>
@@ -816,15 +771,15 @@ export default function OutpatientEmrPage() {
                 </div>
               </div>
               <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto justify-end">
-                <Button size="sm" variant="outline" onClick={handleSaveDraft} disabled={saving || !selectedId}>
+                <Button size="sm" variant="outline" onClick={handleSaveDraft}>
                   <Save className="w-4 h-4 mr-1" />
-                  {saving ? '保存中…' : '保存草稿'}
+                  保存草稿
                 </Button>
                 <Button
                   size="sm"
                   variant="default"
                   onClick={handleSubmitReview}
-                  disabled={saving || !selectedId || selectedPatient.status === 'completed' || selectedPatient.status === 'pending-review'}
+                  disabled={selectedPatient.status === 'completed' || selectedPatient.status === 'pending-review'}
                 >
                   <Check className="w-4 h-4 mr-1" />
                   提交审核

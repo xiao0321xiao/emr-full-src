@@ -99,22 +99,9 @@ export default function EmrDischargeSummaryPage() {
   };
 
   const handleSubmit = () => {
-    if (!patient) {
-      toast.error('请先选择患者');
-      return;
-    }
-    try {
-      const key = `${STORAGE_KEY}_${patient.id}`;
-      localStorage.setItem(
-        key,
-        JSON.stringify({ content, signingDoctor, status: 'pending-review' }),
-      );
-      setStatus('pending-review');
-      setIsEditing(false);
-      toast.success('出院小结已提交审核');
-    } catch {
-      toast.error('提交失败，请重试');
-    }
+    setStatus('pending-review');
+    setIsEditing(false);
+    toast.success('出院小结已提交审核');
   };
 
   const buildPrintHtml = (): string => {

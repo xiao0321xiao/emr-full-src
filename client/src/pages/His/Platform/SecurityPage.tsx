@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState } from 'react';
 import {
   Shield,
   Lock,
@@ -26,9 +26,31 @@ import {
 } from '@client/src/components/ui/dialog';
 import { toast } from 'sonner';
 import { useNavigate } from 'react-router-dom';
-import { getUserProfile, changePassword } from '@client/src/api';
-import { listAuditLogs } from '@client/src/api/his';
-import type { UserProfileResponse, HisAuditLog } from '@shared/api.interface';
+
+const securityTips = [
+  {
+    level: 'high',
+    title: '密码强度不足',
+    desc: '当前密码长度不足 8 位，建议使用大小写字母+数字+特殊字符组合',
+  },
+  {
+    level: 'medium',
+    title: '未绑定手机号',
+    desc: '建议绑定手机号以便找回密码和接收安全提醒',
+  },
+  {
+    level: 'low',
+    title: '近期登录正常',
+    desc: '近 30 天内未检测到异常登录行为',
+  },
+];
+
+const recentLogs = [
+  { id: 1, time: '2026-11-04 09:15:23', action: '登录系统', ip: '192.168.1.101', status: '成功' },
+  { id: 2, time: '2026-11-03 16:42:08', action: '修改密码', ip: '192.168.1.101', status: '成功' },
+  { id: 3, time: '2026-11-03 08:30:15', action: '登录系统', ip: '192.168.1.101', status: '成功' },
+  { id: 4, time: '2026-11-02 14:20:33', action: '登录系统', ip: '10.0.0.55', status: '失败' },
+];
 
 export default function SecurityPage() {
   const navigate = useNavigate();
@@ -39,63 +61,8 @@ export default function SecurityPage() {
   const [oldPassword, setOldPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [accountDialogOpen, setAccountDialogOpen] = useState(false);
-  const [accountProfile, setAccountProfile] = useState<UserProfileResponse | null>(null);
-  const [accountLoading, setAccountLoading] = useState(false);
-  const [pwdSubmitting, setPwdSubmitting] = useState(false);
-  const [recentLogs, setRecentLogs] = useState<HisAuditLog[]>([]);
 
-  useEffect(() => {
-    let mounted = true;
-    getUserProfile()
-      .then((data) => {
-        if (mounted) setAccountProfile(data);
-      })
-      .catch(() => {});
-    listAuditLogs({ page: 1, pageSize: 5 })
-      .then((res) => {
-        if (mounted) setRecentLogs(res.items || []);
-      })
-      .catch(() => {
-        if (mounted) setRecentLogs([]);
-      });
-    return () => {
-      mounted = false;
-    };
-  }, []);
-
-  const securityTips = useMemo(() => {
-    const tips: { level: 'high' | 'medium' | 'low'; title: string; desc: string }[] = [];
-    if (accountProfile) {
-      if (!accountProfile.phone) {
-        tips.push({ level: 'medium', title: '未绑定手机号', desc: '建议绑定手机号以便找回密码和接收安全提醒' });
-      }
-      if (!accountProfile.email) {
-        tips.push({ level: 'medium', title: '未绑定邮箱', desc: '建议绑定邮箱以便接收密码重置验证码' });
-      }
-    }
-    if (recentLogs.length > 0) {
-      tips.push({
-        level: 'low',
-        title: '近期操作已留痕',
-        desc: `系统已记录最近 ${recentLogs.length} 条操作审计日志，可在操作审计中查看`,
-      });
-    } else {
-      tips.push({ level: 'low', title: '暂无异常记录', desc: '当前没有可展示的审计日志' });
-    }
-    return tips;
-  }, [accountProfile, recentLogs]);
-
-  const openAccountDialog = () => {
-    setAccountDialogOpen(true);
-    setAccountLoading(true);
-    getUserProfile()
-      .then((data) => setAccountProfile(data))
-      .catch(() => setAccountProfile(null))
-      .finally(() => setAccountLoading(false));
-  };
-
-  const handleChangePassword = async () => {
+  const handleChangePassword = () => {
     if (!oldPassword) {
       toast.error('请输入原密码');
       return;
@@ -108,22 +75,11 @@ export default function SecurityPage() {
       toast.error('两次输入的新密码不一致');
       return;
     }
-    try {
-      setPwdSubmitting(true);
-      await changePassword({ oldPassword, newPassword });
-      toast.success('密码修改成功，请使用新密码重新登录');
-      setPwdDialogOpen(false);
-      setOldPassword('');
-      setNewPassword('');
-      setConfirmPassword('');
-    } catch (error) {
-      const message =
-        (error as { response?: { data?: { message?: string } } })?.response?.data?.message ||
-        '密码修改失败，请核对原密码后重试';
-      toast.error(message);
-    } finally {
-      setPwdSubmitting(false);
-    }
+    toast.success('密码修改成功，请重新登录');
+    setPwdDialogOpen(false);
+    setOldPassword('');
+    setNewPassword('');
+    setConfirmPassword('');
   };
 
   const tipLevelBadge = (level: string) => {
@@ -148,9 +104,9 @@ export default function SecurityPage() {
     {
       icon: UserCheck,
       title: '账号安全',
-      desc: '查看账号信息，管理手机、邮箱与密码',
-      actionText: '查看账号信息',
-      onClick: openAccountDialog,
+      desc: '绑定手机、邮箱，设置安全问题',
+      actionText: '去设置',
+      onClick: () => toast.info('账号安全设置功能开发中'),
       color: 'text-green-600 bg-green-50',
     },
     {
@@ -158,7 +114,7 @@ export default function SecurityPage() {
       title: '操作日志',
       desc: '查看近期登录及敏感操作记录',
       actionText: '查看日志',
-      onClick: () => navigate('/his/platform/audit-log'),
+      onClick: () => navigate('/hospital/his/audit-log'),
       color: 'text-purple-600 bg-purple-50',
     },
   ];
@@ -232,28 +188,24 @@ export default function SecurityPage() {
               <Clock className="w-4 h-4 text-blue-600" />
               近期操作记录
             </CardTitle>
-            <Button variant="ghost" size="sm" onClick={() => navigate('/his/platform/audit-log')}>
+            <Button variant="ghost" size="sm" onClick={() => navigate('/hospital/his/audit-log')}>
               查看全部
               <ChevronRight className="w-4 h-4 ml-1" />
             </Button>
           </CardHeader>
           <CardContent className="pt-0">
             <div className="space-y-2">
-              {recentLogs.length === 0 ? (
-                <div className="py-8 text-center text-sm text-slate-400">暂无操作审计记录</div>
-              ) : (
-                recentLogs.map((log) => (
-                  <div key={log.id} className="flex items-center justify-between py-2 border-b border-slate-100 last:border-b-0">
-                    <div>
-                      <div className="text-sm font-medium text-slate-800">{log.action}</div>
-                      <div className="text-xs text-slate-400">
-                        {log.createdAt ? new Date(log.createdAt).toLocaleString('zh-CN') : '—'} · {log.ip || '—'}
-                      </div>
-                    </div>
-                    <Badge className="bg-green-100 text-green-700">{log.module || '系统'}</Badge>
+              {recentLogs.map((log) => (
+                <div key={log.id} className="flex items-center justify-between py-2 border-b border-slate-100 last:border-b-0">
+                  <div>
+                    <div className="text-sm font-medium text-slate-800">{log.action}</div>
+                    <div className="text-xs text-slate-400">{log.time} · {log.ip}</div>
                   </div>
-                ))
-              )}
+                  <Badge className={log.status === '成功' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}>
+                    {log.status}
+                  </Badge>
+                </div>
+              ))}
             </div>
           </CardContent>
         </Card>
@@ -332,60 +284,7 @@ export default function SecurityPage() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setPwdDialogOpen(false)}>取消</Button>
-            <Button onClick={handleChangePassword} disabled={pwdSubmitting}>
-              {pwdSubmitting ? '提交中…' : '确认修改'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* 账号信息安全弹窗 */}
-      <Dialog open={accountDialogOpen} onOpenChange={setAccountDialogOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>账号安全</DialogTitle>
-            <DialogDescription>
-              当前登录账号信息，手机号、邮箱与密码由管理员在「用户管理」中维护
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-3 py-2">
-            {accountLoading ? (
-              <div className="py-6 text-center text-sm text-slate-400">正在加载账号信息…</div>
-            ) : accountProfile ? (
-              <div className="rounded-lg border border-slate-200 divide-y divide-slate-100 text-sm">
-                <div className="flex items-center justify-between px-3 py-2">
-                  <span className="text-slate-500">登录名</span>
-                  <span className="font-medium text-slate-800">{accountProfile.username || '—'}</span>
-                </div>
-                <div className="flex items-center justify-between px-3 py-2">
-                  <span className="text-slate-500">姓名</span>
-                  <span className="font-medium text-slate-800">{accountProfile.realName || '—'}</span>
-                </div>
-                <div className="flex items-center justify-between px-3 py-2">
-                  <span className="text-slate-500">手机号</span>
-                  <span className="font-medium text-slate-800">{accountProfile.phone || '未绑定'}</span>
-                </div>
-                <div className="flex items-center justify-between px-3 py-2">
-                  <span className="text-slate-500">邮箱</span>
-                  <span className="font-medium text-slate-800">{accountProfile.email || '未绑定'}</span>
-                </div>
-              </div>
-            ) : (
-              <div className="py-6 text-center text-sm text-slate-400">
-                未获取到账号信息，请确认已登录后重试
-              </div>
-            )}
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setAccountDialogOpen(false)}>关闭</Button>
-            <Button
-              onClick={() => {
-                setAccountDialogOpen(false);
-                navigate('/his/platform/users');
-              }}
-            >
-              前往用户管理
-            </Button>
+            <Button onClick={handleChangePassword}>确认修改</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

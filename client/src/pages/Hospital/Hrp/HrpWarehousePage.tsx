@@ -40,7 +40,7 @@ import {
 import { Label } from '@client/src/components/ui/label';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
-import { useHrpStorage, genId, purgeHrpSeedData } from './storage';
+import { useHrpStorage, genId, SEED_WAREHOUSE_RECORDS } from './storage';
 import type { InventoryItem, WarehouseRecord } from './storage';
 
 interface WarehouseInfo {
@@ -64,13 +64,11 @@ const DEFAULT_WAREHOUSES: WarehouseInfo[] = [
   { id: 'WH005', name: '总务库', code: 'ZWK', type: '后勤', manager: '', location: '后勤楼2层', status: '启用' },
 ];
 
-purgeHrpSeedData();
-
 export default function HrpWarehousePage() {
   // 仓库信息（初始有默认仓库，localStorage持久化）
   const [warehouses, setWarehouses] = useHrpStorage<WarehouseInfo[]>('warehouses', DEFAULT_WAREHOUSES);
   const [inventory] = useHrpStorage<InventoryItem[]>('inventory', []);
-  const [warehouseRecords] = useHrpStorage<WarehouseRecord[]>('warehouse_records', []);
+  const [warehouseRecords] = useHrpStorage<WarehouseRecord[]>('warehouse_records', SEED_WAREHOUSE_RECORDS);
 
   const [searchKeyword, setSearchKeyword] = useState('');
   const [showDialog, setShowDialog] = useState(false);

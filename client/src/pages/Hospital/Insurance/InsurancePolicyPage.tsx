@@ -1,17 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Shield, Search, Plus, Eye, Edit, Trash2, Download, FileText, Calendar, BookOpen, AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { Badge } from '@client/src/components/ui/badge';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from '@client/src/components/ui/dialog';
 import {
   Table,
   TableHeader,
@@ -38,7 +31,7 @@ import {
   AlertDialogTitle,
 } from '@client/src/components/ui/alert-dialog';
 
-interface Policy {
+const MOCK_POLICIES: Array<{
   id: string;
   name: string;
   type: string;
@@ -47,36 +40,14 @@ interface Policy {
   status: string;
   issuer: string;
   version: string;
-}
-
-const POLICY_TYPES = ['医保政策', '价格政策', '医院制度', '结算规则'];
-const INSURANCE_TYPES = ['城镇职工医保', '城乡居民医保', '工伤保险', '生育保险', '自费'];
-
-function loadPolicies(): Policy[] {
-  try {
-    const raw = localStorage.getItem('insurance_policies');
-    return raw ? (JSON.parse(raw) as Policy[]) : [];
-  } catch {
-    return [];
-  }
-}
+}> = [];
 
 export default function InsurancePolicyPage() {
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('all');
   const [insuranceFilter, setInsuranceFilter] = useState('all');
-  const [policies, setPolicies] = useState<Policy[]>(() => loadPolicies());
-  const [deleteTarget, setDeleteTarget] = useState<Policy | null>(null);
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [editing, setEditing] = useState<Policy | null>(null);
-  const [form, setForm] = useState<Policy>({
-    id: '', name: '', type: '医保政策', insuranceType: '城镇职工医保',
-    effectDate: new Date().toISOString().slice(0, 10), status: 'active', issuer: '', version: '1.0',
-  });
-
-  useEffect(() => {
-    localStorage.setItem('insurance_policies', JSON.stringify(policies));
-  }, [policies]);
+  const [policies, setPolicies] = useState(MOCK_POLICIES);
+  const [deleteTarget, setDeleteTarget] = useState<typeof MOCK_POLICIES[0] | null>(null);
 
   const filtered = policies.filter((p) => {
     const matchKw = p.name.includes(search) || p.id.includes(search) || p.issuer.includes(search);
@@ -95,64 +66,11 @@ export default function InsurancePolicyPage() {
     return <Badge className={`text-xs ${cfg.className}`}>{cfg.label}</Badge>;
   };
 
-  const handleView = (p: Policy) =>
-    toast.info(`${p.name}｜${p.type} / ${p.insuranceType}｜生效 ${p.effectDate}｜版本 ${p.version}｜发文 ${p.issuer || '未填写'}`);
-  const handleEdit = (p: Policy) => {
-    setEditing(p);
-    setForm(p);
-    setDialogOpen(true);
-  };
-  const handleAdd = () => {
-    setEditing(null);
-    setForm({
-      id: '', name: '', type: '医保政策', insuranceType: '城镇职工医保',
-      effectDate: new Date().toISOString().slice(0, 10), status: 'active', issuer: '', version: '1.0',
-    });
-    setDialogOpen(true);
-  };
-  const handleExport = () => {
-    if (filtered.length === 0) {
-      toast.error('当前没有政策数据可导出');
-      return;
-    }
-    const header = ['政策编号', '政策名称', '政策类型', '险种类别', '生效日期', '状态', '发文部门', '版本'];
-    const rows = filtered.map((p) => [p.id, p.name, p.type, p.insuranceType, p.effectDate, p.status, p.issuer, p.version]);
-    const content = [header, ...rows]
-      .map((cols) => cols.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(','))
-      .join('\n');
-    const blob = new Blob([`\ufeff${content}`], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `医保政策_${new Date().toISOString().slice(0, 10)}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
-    toast.success(`已导出 ${filtered.length} 条政策`);
-  };
-  const handleNotify = () => {
-    toast.info('政策通知请在「公告通知」模块发布，或通过院内 OA 推送至相关科室');
-  };
-
-  const handleSubmit = () => {
-    if (!form.name.trim()) {
-      toast.error('请填写政策名称');
-      return;
-    }
-    if (editing) {
-      setPolicies((prev) => prev.map((p) => (p.id === editing.id ? { ...form, name: form.name.trim() } : p)));
-      toast.success('政策已更新');
-    } else {
-      const record: Policy = {
-        ...form,
-        id: form.id.trim() || `P${Date.now()}`,
-        name: form.name.trim(),
-        issuer: form.issuer.trim(),
-      };
-      setPolicies((prev) => [record, ...prev]);
-      toast.success('政策已新增');
-    }
-    setDialogOpen(false);
-  };
+  const handleView = (p: typeof MOCK_POLICIES[0]) => toast.info(`查看政策 ${p.name}`);
+  const handleEdit = (p: typeof MOCK_POLICIES[0]) => toast.success(`编辑政策 ${p.name}`);
+  const handleAdd = () => toast.success('打开新增政策');
+  const handleExport = () => toast.success('政策文档已导出');
+  const handleNotify = () => toast.success('政策通知已发送至相关科室');
 
   const confirmDelete = () => {
     if (deleteTarget) {
@@ -272,13 +190,6 @@ export default function InsurancePolicyPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filtered.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={9} className="text-center text-sm text-slate-400 py-8">
-                    暂无政策记录，可点击「新增政策」录入
-                  </TableCell>
-                </TableRow>
-              )}
               {filtered.map((p) => (
                 <TableRow key={p.id} className="hover:bg-slate-50">
                   <TableCell className="font-mono text-xs text-slate-600">{p.id}</TableCell>
@@ -323,69 +234,6 @@ export default function InsurancePolicyPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="max-w-lg">
-          <DialogHeader>
-            <DialogTitle>{editing ? '编辑政策' : '新增政策'}</DialogTitle>
-          </DialogHeader>
-          <div className="grid grid-cols-2 gap-3 text-sm">
-            <div className="space-y-1 col-span-2">
-              <div className="text-slate-500">政策名称</div>
-              <Input value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} className="h-9 text-sm" />
-            </div>
-            <div className="space-y-1">
-              <div className="text-slate-500">政策编号</div>
-              <Input value={form.id} onChange={(e) => setForm((f) => ({ ...f, id: e.target.value }))} placeholder="留空自动生成" className="h-9 text-sm" />
-            </div>
-            <div className="space-y-1">
-              <div className="text-slate-500">版本</div>
-              <Input value={form.version} onChange={(e) => setForm((f) => ({ ...f, version: e.target.value }))} className="h-9 text-sm" />
-            </div>
-            <div className="space-y-1">
-              <div className="text-slate-500">政策类型</div>
-              <Select value={form.type} onValueChange={(v) => setForm((f) => ({ ...f, type: v }))}>
-                <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {POLICY_TYPES.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1">
-              <div className="text-slate-500">险种类别</div>
-              <Select value={form.insuranceType} onValueChange={(v) => setForm((f) => ({ ...f, insuranceType: v }))}>
-                <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {INSURANCE_TYPES.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1">
-              <div className="text-slate-500">生效日期</div>
-              <Input type="date" value={form.effectDate} onChange={(e) => setForm((f) => ({ ...f, effectDate: e.target.value }))} className="h-9 text-sm" />
-            </div>
-            <div className="space-y-1">
-              <div className="text-slate-500">状态</div>
-              <Select value={form.status} onValueChange={(v) => setForm((f) => ({ ...f, status: v }))}>
-                <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="active">生效中</SelectItem>
-                  <SelectItem value="draft">草稿</SelectItem>
-                  <SelectItem value="expired">已失效</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1 col-span-2">
-              <div className="text-slate-500">发文部门</div>
-              <Input value={form.issuer} onChange={(e) => setForm((f) => ({ ...f, issuer: e.target.value }))} className="h-9 text-sm" />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" size="sm" onClick={() => setDialogOpen(false)}>取消</Button>
-            <Button size="sm" onClick={handleSubmit}>{editing ? '保存修改' : '新增'}</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }

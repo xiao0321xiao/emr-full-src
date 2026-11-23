@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import {
   ShieldCheck,
   Search,
@@ -80,28 +80,6 @@ const HOSPITAL_NAME = '奶龙国第一人民医院';
 const HOSPITAL_EN = DEFAULT_HOSPITAL_EN;
 
 const INITIAL_QUALITY: QualityItem[] = [];
-const NIS_QC_STORAGE_KEY = 'nis_quality_items_v1';
-
-function readStoredQuality(): QualityItem[] {
-  try {
-    const raw = localStorage.getItem(NIS_QC_STORAGE_KEY);
-    if (!raw) return INITIAL_QUALITY;
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as QualityItem[]) : INITIAL_QUALITY;
-  } catch {
-    return INITIAL_QUALITY;
-  }
-}
-
-const EMPTY_NEW_CHECK = {
-  title: '',
-  category: '基础护理',
-  department: '',
-  checker: '',
-  checkDate: new Date().toISOString().slice(0, 10),
-  score: '100',
-  issues: '0',
-};
 
 export default function NisQualityPage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
@@ -109,17 +87,7 @@ export default function NisQualityPage() {
   const [statusFilter, setStatusFilter] = useState('all');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [search, setSearch] = useState('');
-  const [items, setItems] = useState<QualityItem[]>(readStoredQuality);
-  const [newOpen, setNewOpen] = useState(false);
-  const [newForm, setNewForm] = useState({ ...EMPTY_NEW_CHECK });
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(NIS_QC_STORAGE_KEY, JSON.stringify(items));
-    } catch {
-      // 忽略存储失败（隐私模式/超额）
-    }
-  }, [items]);
+  const [items, setItems] = useState<QualityItem[]>(INITIAL_QUALITY);
   const [viewItem, setViewItem] = useState<QualityItem | null>(null);
   const [viewOpen, setViewOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
@@ -247,33 +215,7 @@ export default function NisQualityPage() {
   };
 
   const handleNewCheck = () => {
-    setNewForm({ ...EMPTY_NEW_CHECK });
-    setNewOpen(true);
-  };
-
-  const confirmNewCheck = () => {
-    if (!newForm.title.trim()) {
-      toast.error('请填写检查标题');
-      return;
-    }
-    if (!newForm.department.trim()) {
-      toast.error('请填写检查科室');
-      return;
-    }
-    const newItem: QualityItem = {
-      id: `QC${Date.now().toString().slice(-8)}`,
-      title: newForm.title.trim(),
-      category: newForm.category,
-      department: newForm.department.trim(),
-      checker: newForm.checker.trim() || '未署名',
-      checkDate: newForm.checkDate || new Date().toISOString().slice(0, 10),
-      status: 'pending',
-      score: parseInt(newForm.score, 10) || 0,
-      issues: parseInt(newForm.issues, 10) || 0,
-    };
-    setItems((prev) => [newItem, ...prev]);
-    setNewOpen(false);
-    toast.success(`已新建质控检查：${newItem.title}`);
+    toast.info('新建质控检查功能开发中');
   };
 
   return (
@@ -592,94 +534,6 @@ export default function NisQualityPage() {
           </div>
         </div>
       )}
-
-      {/* 新建质控检查弹窗 */}
-      <Dialog open={newOpen} onOpenChange={setNewOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>新建质控检查</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-3">
-            <div className="space-y-1">
-              <Label className="text-xs">检查标题 <span className="text-red-500">*</span></Label>
-              <Input
-                className="h-9 text-sm"
-                placeholder="如 病区护理文书书写质控"
-                value={newForm.title}
-                onChange={(e) => setNewForm({ ...newForm, title: e.target.value })}
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <Label className="text-xs">检查类别</Label>
-                <Select value={newForm.category} onValueChange={(v) => setNewForm({ ...newForm, category: v })}>
-                  <SelectTrigger className="h-9 text-sm">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {['基础护理', '专科护理', '护理文书', '院感防控', '急救管理', '病区管理'].map((c) => (
-                      <SelectItem key={c} value={c}>{c}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1">
-                <Label className="text-xs">检查日期</Label>
-                <Input
-                  type="date"
-                  className="h-9 text-sm"
-                  value={newForm.checkDate}
-                  onChange={(e) => setNewForm({ ...newForm, checkDate: e.target.value })}
-                />
-              </div>
-              <div className="space-y-1">
-                <Label className="text-xs">检查科室 <span className="text-red-500">*</span></Label>
-                <Input
-                  className="h-9 text-sm"
-                  placeholder="如 心内科病区"
-                  value={newForm.department}
-                  onChange={(e) => setNewForm({ ...newForm, department: e.target.value })}
-                />
-              </div>
-              <div className="space-y-1">
-                <Label className="text-xs">检查人</Label>
-                <Input
-                  className="h-9 text-sm"
-                  placeholder="检查人姓名"
-                  value={newForm.checker}
-                  onChange={(e) => setNewForm({ ...newForm, checker: e.target.value })}
-                />
-              </div>
-              <div className="space-y-1">
-                <Label className="text-xs">初始得分</Label>
-                <Input
-                  className="h-9 text-sm"
-                  value={newForm.score}
-                  onChange={(e) => setNewForm({ ...newForm, score: e.target.value })}
-                />
-              </div>
-              <div className="space-y-1">
-                <Label className="text-xs">问题数</Label>
-                <Input
-                  className="h-9 text-sm"
-                  value={newForm.issues}
-                  onChange={(e) => setNewForm({ ...newForm, issues: e.target.value })}
-                />
-              </div>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setNewOpen(false)}>
-              <X className="w-4 h-4 mr-1" />
-              取消
-            </Button>
-            <Button onClick={confirmNewCheck}>
-              <Save className="w-4 h-4 mr-1" />
-              创建
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
 
       {/* 编辑弹窗 */}
       <Dialog open={editOpen} onOpenChange={setEditOpen}>

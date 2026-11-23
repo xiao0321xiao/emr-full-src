@@ -14,13 +14,10 @@ import {
   Eye,
   Image as ImageIcon,
   X,
-  Scissors,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Textarea } from '@client/src/components/ui/textarea';
-import { DatePicker } from '@client/src/components/ui/date-picker';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@client/src/components/ui/select';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { printDocument } from './utils/print-utils';
@@ -32,9 +29,7 @@ import { buildPrintHeaderHtml, EMR_HEADER_CSS } from '@client/src/utils/print-he
 import {
   EmrSignatureBlock,
   formatDateTime,
-  formatIsoDate,
   getNowDateTimeString,
-  getTodayDateString,
 } from './components/EmrDocumentHeader';
 import { useEmrPatient } from './EmrPatientContext';
 import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
@@ -131,7 +126,6 @@ export default function EmrInpatientRecordPage() {
   const [content, setContent] = useState('');
   const [status, setStatus] = useState<'draft' | 'pending-review' | 'completed'>('draft');
   const [signingDoctor, setSigningDoctor] = useState('');
-  const [signDate, setSignDate] = useState(getTodayDateString());
   const [patient, setPatient] = useEmrPatient();
   const [viewMode, setViewMode] = useState(false);
 
@@ -142,7 +136,6 @@ export default function EmrInpatientRecordPage() {
     if (!patient) {
       setContent('');
       setSigningDoctor('');
-      setSignDate(getTodayDateString());
       setIsEditing(false);
       return;
     }
@@ -153,19 +146,16 @@ export default function EmrInpatientRecordPage() {
         const data = JSON.parse(saved);
         setContent(data.content || BLANK_INPATIENT_RECORD_TEMPLATE);
         setSigningDoctor(data.signingDoctor || '');
-        setSignDate(data.signDate || getTodayDateString());
         setStatus(data.status || 'draft');
       } else {
         setContent(BLANK_INPATIENT_RECORD_TEMPLATE);
         setSigningDoctor('');
-        setSignDate(getTodayDateString());
         setStatus('draft');
       }
       setIsEditing(false);
     } catch {
       setContent(BLANK_INPATIENT_RECORD_TEMPLATE);
       setSigningDoctor('');
-      setSignDate(getTodayDateString());
       setStatus('draft');
     }
   }, [patient]);
@@ -177,7 +167,7 @@ export default function EmrInpatientRecordPage() {
     }
     try {
       const key = `${STORAGE_KEY}_${patient.id}`;
-      localStorage.setItem(key, JSON.stringify({ content, signingDoctor, signDate, status }));
+      localStorage.setItem(key, JSON.stringify({ content, signingDoctor, status }));
       setIsEditing(false);
       toast.success('住院病历已保存');
     } catch {
@@ -186,53 +176,9 @@ export default function EmrInpatientRecordPage() {
   };
 
   const handleSubmit = () => {
-    if (!patient) {
-      toast.error('请先选择患者');
-      return;
-    }
-    try {
-      const key = `${STORAGE_KEY}_${patient.id}`;
-      localStorage.setItem(
-        key,
-        JSON.stringify({ content, signingDoctor, signDate, status: 'pending-review' }),
-      );
-      setStatus('pending-review');
-      setIsEditing(false);
-      toast.success('住院病历已提交审核，状态：待质控');
-    } catch {
-      toast.error('提交失败，请重试');
-    }
-  };
-
-  const SECTION_OPTIONS = [
-    '一般情况',
-    '主诉',
-    '现病史',
-    '既往史',
-    '个人史',
-    '家族史',
-    '体格检查',
-    '专科情况',
-    '辅助检查',
-    '初步诊断',
-    '诊断依据',
-    '鉴别诊断',
-    '诊疗计划',
-  ];
-
-  const insertSection = (section: string) => {
-    const el = document.getElementById('inpatient-record-content') as HTMLTextAreaElement | null;
-    const snippet = `\n【${section}】\n`;
-    const start = el?.selectionStart ?? content.length;
-    const end = el?.selectionEnd ?? content.length;
-    const next = content.slice(0, start) + snippet + content.slice(end);
-    setContent(next.slice(0, 5000));
-    requestAnimationFrame(() => {
-      if (!el) return;
-      el.focus();
-      const caret = Math.min(start + snippet.length, 5000);
-      el.setSelectionRange(caret, caret);
-    });
+    setStatus('pending-review');
+    setIsEditing(false);
+    toast.success('住院病历已提交审核，状态：待质控');
   };
 
   const buildPrintHtml = (): string => {
@@ -244,7 +190,7 @@ export default function EmrInpatientRecordPage() {
     const sigUrl = signingDoctor
       ? getSignatureByName(signingDoctor, 'doctor')
       : '';
-    const signDateText = formatIsoDate(signDate || getTodayDateString());
+    const today = getNowDateTimeString();
     const bedNo = patient?.bedNo || '';
     const patientNo = patient?.patientNo || '';
     const patientNoLabel = getPatientNoLabel(patientNo);
@@ -310,7 +256,7 @@ export default function EmrInpatientRecordPage() {
     </div>
     <div class="print-sign-row">
       <span class="print-sign-label">日　　　期：</span>
-      <div class="print-sign-value">${signDateText}</div>
+      <div class="print-sign-value">${today}</div>
     </div>
   </div>
 </body></html>
@@ -365,7 +311,7 @@ export default function EmrInpatientRecordPage() {
     }, 1000);
   };
 
-  const printDateText = formatIsoDate(signDate || getTodayDateString());
+  const printDate = new Date().toLocaleDateString('zh-CN');
 
 
   return (
@@ -406,14 +352,6 @@ export default function EmrInpatientRecordPage() {
                     setSigningDoctor('');
                     toast.info('已撤销医师签名');
                   }}
-                />
-              </div>
-              <div className="w-40">
-                <DatePicker
-                  value={signDate}
-                  onChange={setSignDate}
-                  placeholder="签名日期"
-                  className="h-9 text-sm"
                 />
               </div>
               <div className="w-px h-5 bg-slate-200" />
@@ -494,42 +432,11 @@ export default function EmrInpatientRecordPage() {
             </div>
             <h2 className="text-2xl font-bold text-center text-slate-800 mb-6">住 院 病 历</h2>
             {isEditing ? (
-              <div>
-                <div className="flex flex-wrap items-center justify-between gap-2 mb-2 print:hidden">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs text-slate-500 flex items-center gap-1">
-                      <Scissors className="w-3.5 h-3.5" />
-                      分节插入
-                    </span>
-                    <Select onValueChange={insertSection}>
-                      <SelectTrigger className="h-8 w-40 text-xs">
-                        <SelectValue placeholder="选择要插入的章节" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {SECTION_OPTIONS.map((section) => (
-                          <SelectItem key={section} value={section} className="text-xs">
-                            {section}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <span
-                    className={`text-xs tabular-nums ${
-                      content.length >= 5000 ? 'text-red-500 font-medium' : 'text-slate-500'
-                    }`}
-                  >
-                    {content.length}/5000 字
-                  </span>
-                </div>
-                <Textarea
-                  id="inpatient-record-content"
-                  value={content}
-                  maxLength={5000}
-                  onChange={(e) => setContent(e.target.value)}
-                  className="min-h-[600px] text-sm whitespace-pre-wrap font-sans leading-relaxed"
-                />
-              </div>
+              <Textarea
+                value={content}
+                onChange={(e) => setContent(e.target.value)}
+                className="min-h-[600px] text-sm whitespace-pre-wrap font-sans leading-relaxed"
+              />
             ) : (
               <pre className="whitespace-pre-wrap text-sm text-slate-700 leading-relaxed font-sans">
                 {content}
@@ -542,7 +449,7 @@ export default function EmrInpatientRecordPage() {
                   ? getSignatureByName(signingDoctor, 'doctor')
                   : undefined
               }
-              dateValue={signDate}
+              dateValue={getNowDateTimeString()}
               editable={!signingDoctor}
               onSelectDoctor={(name: string) => {
                 setSigningDoctor(name);
@@ -597,7 +504,7 @@ export default function EmrInpatientRecordPage() {
             </div>
             <div className="print-sign-row">
               <span className="print-sign-label">日　　　期：</span>
-              <div className="print-sign-value">{printDateText}</div>
+              <div className="print-sign-value">{printDate}</div>
             </div>
           </div>
         </div>

@@ -1,5 +1,4 @@
 import { useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
 import {
   Syringe,
   Search,
@@ -61,7 +60,6 @@ import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-
 import {
   listOrders,
   listPatients,
-  listInpatients,
   listUsers,
   verifyOrder,
   executeOrder,
@@ -77,7 +75,7 @@ const EMBLEM_URL = typeof window !== 'undefined'
   ? new URL(nailongEmblem, window.location.href).href
   : nailongEmblem;
 
-type NurseOption = { name: string; signatureUrl?: string };
+type NurseOption = { name: string; dept?: string; signatureUrl?: string };
 
 /* 工作台本地草稿 id 前缀（与 EmrOrdersPage 一致）；其余视为后端 uuid */
 const LOCAL_DRAFT_PREFIX = /^(manual-|ai-|tpl-)/;
@@ -245,7 +243,6 @@ export default function OrderExecutePage() {
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [searchKeyword, setSearchKeyword] = useState('');
   /* 分页：一次最多渲染 50 行，全科几百条医嘱时不至于把护士站电脑拖卡 */
-  const navigate = useNavigate();
   const PAGE_SIZE = 50;
   const [page, setPage] = useState(1);
   const [showDetail, setShowDetail] = useState(false);
@@ -359,39 +356,7 @@ export default function OrderExecutePage() {
       });
       setPatientMap(m);
       setPatientItems(items);
-    } catch {
-      /* 患者主档接口不可用时退回住院患者列表，保证护士下拉里仍有可执行患者 */
-      try {
-        const r2 = await listInpatients({ page: 1, pageSize: 300 });
-        const rows = (r2 as any)?.items || [];
-        const m: Record<string, { patientName?: string; bedNo?: string; patientType?: '住院' | '门诊' }> = {};
-        const items: Patient[] = rows.map((p: any) => {
-          const name = p.patientName || p.name || '';
-          const inpatientNo = p.inpatientNo || '';
-          m[p.id] = { patientName: name, bedNo: p.bedNo, patientType: '住院' };
-          return {
-            id: p.id,
-            patientNo: inpatientNo,
-            inpatientNo,
-            outpatientNo: '',
-            name,
-            gender: p.gender || '',
-            age: p.age != null ? Number(p.age) || 0 : 0,
-            phone: p.phone || '',
-            idCard: p.idCard || '',
-            address: p.address || '',
-            department: p.currentDeptName || p.admittingDeptName || '',
-            bedNo: p.bedNo || '',
-            patientType: '住院',
-            diagnosis: p.diagnosis || '',
-          };
-        });
-        setPatientMap(m);
-        setPatientItems(items);
-      } catch {
-        /* 两种患者来源都不可用时不阻断医嘱列表 */
-      }
-    }
+    } catch { /* 患者映射失败不阻断医嘱列表 */ }
   };
 
   /* 拉取护士名单：签名落到具体护士（realName / signatureUrl 由后端档案提供） */
@@ -402,6 +367,7 @@ export default function OrderExecutePage() {
       const list: NurseOption[] = items
         .map((u: any) => ({
           name: String(u.realName || u.real_name || u.name || u.username || '').trim(),
+          dept: String(u.department || u.ward || u.deptName || '').trim(),
           signatureUrl: u.signatureUrl || u.signature_url || undefined,
         }))
         .filter((n: NurseOption) => n.name);
@@ -426,27 +392,13 @@ export default function OrderExecutePage() {
 
   /* 护士站常驻页面：每 60 秒静默刷新一次，新开医嘱不用手动点 */
   useEffect(() => {
-    let tick = 0;
-    const timer = window.setInterval(() => {
-      void fetchOrders(true);
-      /* 每 4 分钟同步一次患者映射，新入院/新转科患者也能被住院/门诊范围正确识别 */
-      tick += 1;
-      if (tick % 4 === 0) void fetchPatients();
-    }, 60_000);
+    const timer = window.setInterval(() => { void fetchOrders(true); }, 60_000);
     return () => window.clearInterval(timer);
   }, []);
 
   const activeNurseSignatureUrl = nurseOptions.find((n) => n.name === activeNurse)?.signatureUrl;
 
   /* 种子/历史医嘱可能缺 status、patientName、bedNo：状态缺省按待核对处理，患者信息按 inpatientId 回患者库补全 */
-  /* 患者类型解析：患者映射里没有该患者时用床号兜底，避免「全部住院/全部门诊」把未知类型医嘱整段过滤成空表 */
-  const resolveOrderPatientType = (o: HisOrder): '住院' | '门诊' | '' => {
-    const mapped = patientMap[o.inpatientId]?.patientType;
-    if (mapped) return mapped;
-    if (o.bedNo) return '住院';
-    return '';
-  };
-
   const normalizedOrders: HisOrder[] = orders.map((o) => ({
     ...o,
     status: (o.status || 'pending') as HisOrder['status'],
@@ -466,10 +418,10 @@ export default function OrderExecutePage() {
     if (activeTab === 'pending') matchTab = isTodoStatus(o.status);
     else if (activeTab === 'done') matchTab = isDoneTabStatus(o.status);
     const matchCategory = categoryFilter === 'all' || o.orderCategory === categoryFilter;
-    const orderType = resolveOrderPatientType(o);
+    const orderType = patientMap[o.inpatientId]?.patientType;
     const matchScope =
       scopeFilter === 'all'
-      || (scopeFilter === 'inpatient' && orderType !== '门诊')
+      || (scopeFilter === 'inpatient' && orderType === '住院')
       || (scopeFilter === 'outpatient' && orderType === '门诊');
     const matchPatient = !selectedPatientId || o.inpatientId === selectedPatientId;
     /* 关键词按去空格/忽略大小写匹配，含床号与医嘱内容，避免输入空格或大写英文搜不到 */
@@ -518,11 +470,12 @@ export default function OrderExecutePage() {
   const scopeOrders = normalizedOrders.filter((o) => {
     /* 选了具体患者时以患者为准，否则按住院/门诊范围统计，保证卡片数字与列表一致 */
     if (selectedPatientId) return o.inpatientId === selectedPatientId;
-    const type = resolveOrderPatientType(o);
-    if (scopeFilter === 'inpatient') return type !== '门诊';
+    const type = patientMap[o.inpatientId]?.patientType;
+    if (scopeFilter === 'inpatient') return type === '住院';
     if (scopeFilter === 'outpatient') return type === '门诊';
     return true;
   });
+  const pendingCount = scopeOrders.filter((o) => isPendingStatus(o.status)).length;
   const verifiedCount = scopeOrders.filter((o) => o.status === 'verified').length;
   const executedCount = scopeOrders.filter((o) => o.status === 'executed').length;
   const stoppedCount = scopeOrders.filter((o) => o.status === 'stopped').length;
@@ -947,7 +900,9 @@ ${headerHtml}
                     <SelectItem value={activeNurse}>{activeNurse}</SelectItem>
                   )}
                   {nurseOptions.map((n) => (
-                    <SelectItem key={n.name} value={n.name}>{n.name}</SelectItem>
+                    <SelectItem key={n.name} value={n.name}>
+                      {n.dept ? `${n.name} · ${n.dept}` : n.name}
+                    </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
@@ -1357,14 +1312,9 @@ ${headerHtml}
                             <FileCheck className="w-8 h-8 mx-auto mb-2 opacity-40" />
                             <div className="mb-1">暂无医嘱数据</div>
                             <div className="text-xs text-slate-400 mb-3">医师工作台开具医嘱后，这里会自动同步出现</div>
-                            <div className="flex items-center justify-center gap-2">
-                              <Button variant="outline" size="sm" onClick={() => void fetchOrders()}>
-                                <RefreshCw className="w-3.5 h-3.5 mr-1" /> 重新加载
-                              </Button>
-                              <Button size="sm" onClick={() => navigate('/hospital/emr/orders')}>
-                                <Stethoscope className="w-3.5 h-3.5 mr-1" /> 去医师工作台开嘱
-                              </Button>
-                            </div>
+                            <Button variant="outline" size="sm" onClick={() => void fetchOrders()}>
+                              <RefreshCw className="w-3.5 h-3.5 mr-1" /> 重新加载
+                            </Button>
                           </>
                         ) : (
                           <>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { formatAge } from '@shared/utils/age';
 import {
   FileText,
@@ -23,8 +23,7 @@ import {
   TableCell,
 } from '@client/src/components/ui/table';
 import { useNavigate } from 'react-router-dom';
-import { toast } from 'sonner';
-import { listInpatients } from '@client/src/api/his';
+import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
 
 interface EmrPatient {
   id: string;
@@ -39,53 +38,25 @@ interface EmrPatient {
   status: '在院' | '出院';
 }
 
+const mockPatients: EmrPatient[] = [
+  { id: '1', name: '张三', gender: '男', age: 45, patientNo: 'ZY20261101001', department: '内科', doctor: '李医生', admissionDate: '2026-11-01', diagnosis: '冠心病', status: '在院' },
+  { id: '2', name: '李四', gender: '女', age: 32, patientNo: 'ZY20261102003', department: '外科', doctor: '王医生', admissionDate: '2026-11-02', diagnosis: '急性阑尾炎', status: '在院' },
+  { id: '3', name: '王五', gender: '男', age: 58, patientNo: 'ZY20261028005', department: '心内科', doctor: '赵医生', admissionDate: '2026-10-28', diagnosis: '高血压心脏病', status: '在院' },
+  { id: '4', name: '赵六', gender: '女', age: 28, patientNo: 'ZY20261025008', department: '妇产科', doctor: '陈医生', admissionDate: '2026-10-25', diagnosis: '妊娠期糖尿病', status: '出院' },
+  { id: '5', name: '钱七', gender: '男', age: 65, patientNo: 'ZY20261030002', department: '呼吸内科', doctor: '孙医生', admissionDate: '2026-10-30', diagnosis: '慢性阻塞性肺疾病', status: '在院' },
+];
 
 export default function EmrEntryPage() {
   const navigate = useNavigate();
   const [searchText, setSearchText] = useState('');
-  const [patients, setPatients] = useState<EmrPatient[]>([]);
-  const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
-    listInpatients({ page: 1, pageSize: 300 })
-      .then((res) => {
-        if (cancelled) return;
-        const rows = (res as any)?.items || [];
-        const mapped: EmrPatient[] = rows
-          .filter((r: any) => !r.status || r.status === 'admitted' || r.status === 'transferred')
-          .map((r: any) => ({
-            id: String(r.id || r.inpatientNo || ''),
-            name: r.patientName || r.name || '',
-            gender: (r.gender === '女' ? '女' : '男') as '男' | '女',
-            age: r.age != null ? Number(r.age) || 0 : 0,
-            patientNo: String(r.inpatientNo || r.id || ''),
-            department: r.currentDeptName || r.admittingDeptName || '',
-            doctor: r.attendingDoctor || r.doctorName || '',
-            admissionDate: String(r.admissionDate || '').slice(0, 10),
-            diagnosis: r.diagnosis || '',
-            status: '在院' as const,
-          }));
-        setPatients(mapped);
-      })
-      .catch(() => {
-        if (!cancelled) toast.error('在院患者加载失败，请检查后端服务');
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const filtered = patients.filter((p) =>
+  const filtered = mockPatients.filter((p) =>
     !searchText || p.name.includes(searchText) || p.patientNo.includes(searchText)
   );
 
   const openEmr = (patientId?: string) => {
-    navigate(patientId ? `/hospital/emr?patientId=${encodeURIComponent(patientId)}` : '/hospital/emr');
+    const url = resolveAppUrl('/hospital/emr');
+    window.open(url, '_blank');
   };
 
   return (
@@ -124,7 +95,7 @@ export default function EmrEntryPage() {
                 </div>
                 <div className="flex items-center gap-1.5 text-sm text-slate-600">
                   <CalendarDays className="w-4 h-4 text-blue-500" />
-                  <span>在院患者 {loading ? '加载中' : `${patients.filter((p) => p.status === '在院').length} 人`}</span>
+                  <span>在院患者 {mockPatients.filter((p) => p.status === '在院').length} 人</span>
                 </div>
               </div>
             </div>

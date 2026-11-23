@@ -1,7 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { formatAge } from '@shared/utils/age';
 import { getPatientNoLabel } from '@client/src/utils/patient-info';
-import { getPatientStayInfo } from '@client/src/utils/patient-stay-info';
 import { toast } from 'sonner';
 import {
   Stethoscope,
@@ -40,7 +39,6 @@ import { Label } from '@client/src/components/ui/label';
 import SignatureSelect from '@client/src/components/SignatureSelect';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import PatientSelect from '@client/src/components/PatientSelect';
-import { ConsentPatientInfoBar } from './components/ConsentPatientInfoBar';
 import { type Patient } from '@client/src/data/patients';
 import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
@@ -353,7 +351,6 @@ export default function ConsentSpecialPage() {
 
     const showFamily = d.familyRelation && d.familyRelation !== '本人';
 
-    const stay = getPatientStayInfo(d.selectedPatientId);
     const body = `
       ${xiangyaHeaderHtml(hospitalName, hospitalEnName, title, titleEn)}
       ${xiangyaPatientInfoHtml({
@@ -363,10 +360,7 @@ export default function ConsentSpecialPage() {
         patientNo: d.patientNo,
         patientNoLabel: getPatientNoLabel(d.patientNo),
         department: d.department,
-        ward: stay.ward,
         bedNo: d.bedNo,
-        admissionDate: stay.admissionDate,
-        dischargeDate: stay.dischargeDate,
       })}
 
       <div style="margin:8px 0;font-family:'SimSun','宋体',serif;">
@@ -556,15 +550,7 @@ export default function ConsentSpecialPage() {
                </div>
             </div>
             <div className="text-right text-xs text-slate-500 mt-2 w-full">
-              <ConsentPatientInfoBar
-                patientId={form.selectedPatientId}
-                name={form.patientName}
-                gender={form.patientGender}
-                age={form.patientAge}
-                department={form.department}
-                bedNo={form.bedNo}
-                patientNo={form.patientNo}
-              />
+             <div>病案号：{form.patientNo}</div>
            </div>
          </div>
          <div className="hidden print:block h-[2px] w-full bg-[#1f2937] mb-4" style={{ printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }} />
@@ -575,7 +561,7 @@ export default function ConsentSpecialPage() {
               {typeText}知情同意书
             </h1>
 
-            <div className="border border-slate-300 rounded-lg p-4 mb-5 bg-slate-50 print:hidden">
+            <div className="border border-slate-300 rounded-lg p-4 mb-5 bg-slate-50">
               <h3 className="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">
                 <User className="w-4 h-4" />患者基本信息
               </h3>
@@ -1019,7 +1005,7 @@ export default function ConsentSpecialPage() {
           }
            @page {
              size: A4 portrait;
-             margin: 20mm;
+             margin: 15mm;
            }
         }
       `}</style>
@@ -1039,7 +1025,7 @@ export default function ConsentSpecialPage() {
           fontSize: '14px',
           lineHeight: 1.8,
           color: '#000',
-          padding: '20mm 18mm 18mm',
+          padding: '17mm 18mm 15mm',
           boxSizing: 'border-box',
         }}
       >
@@ -1066,15 +1052,25 @@ export default function ConsentSpecialPage() {
           <div style={{ borderBottom: '2px solid #000', margin: '10px 0 20px' }} />
         </div>
 
-        <ConsentPatientInfoBar
-          patientId={form.selectedPatientId}
-          name={form.patientName}
-          gender={form.patientGender}
-          age={form.patientAge}
-          department={form.department}
-          bedNo={form.bedNo}
-          patientNo={form.patientNo}
-        />
+        {/* 患者信息 */}
+        <div
+          style={{
+            border: '1px solid #ccc',
+            padding: '12px',
+            marginBottom: '16px',
+            background: '#fafafa',
+          }}
+        >
+          <div style={{ fontWeight: 'bold', marginBottom: '8px' }}>患者基本信息</div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px' }}>
+            <div>姓名：{form.patientName}</div>
+            <div>性别：{form.patientGender}</div>
+            <div>年龄：{formatAge(form.patientAge)}</div>
+            <div>科室：{form.department}</div>
+            <div>床号：{form.bedNo}</div>
+            <div>{getPatientNoLabel(form.patientNo)}：{form.patientNo}</div>
+          </div>
+        </div>
 
         {/* 临床诊断 */}
         <div style={{ margin: '6px 0' }}>
@@ -1281,5 +1277,3 @@ export default function ConsentSpecialPage() {
     </div>
   );
 }
-
-

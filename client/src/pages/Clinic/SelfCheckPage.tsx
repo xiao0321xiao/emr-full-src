@@ -11,10 +11,10 @@ interface CheckResult {
   detail?: string;
 }
 
-const SELF_CHECK_SAMPLE_DATA = {
+const mockSurgeryData = {
   id: 'self-check-001',
   requestNo: 'SSSQ2026110001',
-  patient: '版式自检样例',
+  patient: '测试患者',
   gender: '男',
   age: 35,
   phone: '13800138000',
@@ -405,7 +405,7 @@ const SelfCheckPage: React.FC = () => {
           }}
           aria-hidden="true"
         >
-          <SurgeryRequestPrint data={SELF_CHECK_SAMPLE_DATA as any} embedded />
+          <SurgeryRequestPrint data={mockSurgeryData as any} embedded />
         </div>
 
         {canvasRef.current && (

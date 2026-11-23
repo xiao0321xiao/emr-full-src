@@ -27,8 +27,6 @@ import type {
   ForgotPasswordVerifyResponse,
   ForgotPasswordResetRequest,
   ForgotPasswordResetResponse,
-  ChangePasswordRequest,
-  ChangePasswordResponse,
 } from '@shared/api.interface';
 
 const ITERATIONS = 100000;
@@ -366,46 +364,11 @@ export class UsersService {
      };
    }
 
-   async changePassword(
-    userId: string,
-    dto: ChangePasswordRequest,
-  ): Promise<ChangePasswordResponse> {
-    const [user] = await this.db
-      .select()
-      .from(appUsers)
-      .where(eq(appUsers.id, userId))
-      .limit(1);
-
-    if (!user) {
-      throw new NotFoundException('用户不存在');
-    }
-
-    if (!dto.oldPassword || !verifyPassword(dto.oldPassword, user.passwordHash)) {
-      throw new BadRequestException('原密码不正确');
-    }
-
-    if (!dto.newPassword || dto.newPassword.length < 6 || dto.newPassword.length > 32) {
-      throw new BadRequestException('密码长度为 6-32 个字符');
-    }
-
-    if (dto.oldPassword === dto.newPassword) {
-      throw new BadRequestException('新密码不能与原密码相同');
-    }
-
-    const passwordHash = hashPassword(dto.newPassword);
-    await this.db
-      .update(appUsers)
-      .set({ passwordHash, updatedAt: new Date() })
-      .where(eq(appUsers.id, userId));
-
-    this.logger.log(`用户修改密码成功: ${user.username}`);
-    return { message: '密码修改成功' };
-  }
-
    async updateProfile(
     userId: string,
     dto: UpdateUserProfileRequest,
-  ): Promise<UserProfileResponse> {    const patch: Partial<typeof appUsers.$inferInsert> = {};
+  ): Promise<UserProfileResponse> {
+    const patch: Partial<typeof appUsers.$inferInsert> = {};
     if (dto.realName !== undefined) patch.realName = dto.realName;
     if (dto.gender !== undefined) patch.gender = dto.gender;
     if (dto.age !== undefined) patch.age = dto.age;

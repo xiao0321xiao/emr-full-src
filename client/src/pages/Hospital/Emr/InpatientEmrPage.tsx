@@ -39,9 +39,7 @@ import {
 } from '@client/src/components/ui/table';
 import { showConfirm } from '@lark-apaas/client-toolkit';
 import { Image } from '@client/src/components/ui/image';
-import type { Patient } from '@client/src/data/patients';
-import { listInpatients } from '@client/src/api/his';
-import type { HisInpatient } from '@shared/api.interface';
+import { SAMPLE_PATIENTS, type Patient } from '@client/src/data/patients';
 import { useEmrPatientSafe } from './EmrPatientContext';
 import { printFullHtml, buildPrintInfoBar } from './utils/print-utils';
 import { buildPrintHeaderHtml, EMR_HEADER_CSS } from '@client/src/utils/print-header';
@@ -70,65 +68,69 @@ interface ProgressNote {
 }
 
 /**
- * 将后端住院患者转换为页面使用的 InpatientRecord
+ * 将共享 Patient 类型转换为页面使用的 InpatientRecord
  */
-function inpatientToRecord(p: HisInpatient): InpatientRecord {
-  const dept = p.currentDeptName || p.admittingDeptName || '';
+function patientToInpatientRecord(p: Patient): InpatientRecord {
   return {
     id: p.id,
-    name: p.patientName,
-    patientId: p.inpatientNo,
-    gender: p.gender || '',
+    name: p.name,
+    patientId: p.patientNo,
+    gender: p.gender,
     age: Number(p.age) || 0,
-    dept,
-    ward: p.ward || deriveWardFromDept(dept),
+    dept: p.department,
+    ward: p.department,
     bedNo: p.bedNo || '',
     admitDate: p.admissionDate || '',
-    diagnosis: p.diagnosis || '',
-    status: p.status === 'discharged' ? 'completed' : 'active',
-    doctor: '',
+    diagnosis: p.diagnosis,
+    status: (p.status === 'active' ? 'active' : 'draft') as 'active' | 'draft',
+    doctor: '乐可',
   };
 }
 
-const EMPTY_NOTE = '';
+function buildInitialInpatients(): InpatientRecord[] {
+  // 优先从 localStorage 加载 HIS 在院患者，兜底用 SAMPLE_PATIENTS
+  try {
+    const raw = localStorage.getItem('his_inpatient_list');
+    if (raw) {
+      const list = JSON.parse(raw);
+      if (Array.isArray(list) && list.length > 0) {
+        return list.map((p: Patient) => patientToInpatientRecord(p));
+      }
+    }
+  } catch {
+    // ignore
+  }
+  // 兜底：从 SAMPLE_PATIENTS 中筛选住院患者
+  const inpatients = SAMPLE_PATIENTS.filter(
+    (p) => p.patientType === '住院' || p.inpatientNo,
+  );
+  if (inpatients.length > 0) {
+    return inpatients.map(patientToInpatientRecord);
+  }
+  return [];
+}
 
-const EMPTY_PROGRESS_NOTES: ProgressNote[] = [];
+const INITIAL_INPATIENTS: InpatientRecord[] = buildInitialInpatients();
+
+const MOCK_ADMISSION_NOTE = '';
+const MOCK_OPERATION_NOTE = '';
+const MOCK_DISCHARGE_SUMMARY = '';
+
+const MOCK_PROGRESS_NOTES: ProgressNote[] = [];
 
 export default function InpatientEmrPage() {
   const [selectedId, setSelectedId] = useState('');
   const [activeTab, setActiveTab] = useState('admission');
   const [searchKeyword, setSearchKeyword] = useState('');
-  const [inpatients, setInpatients] = useState<InpatientRecord[]>([]);
-  const [inpatientsLoading, setInpatientsLoading] = useState(true);
+  const [inpatients, setInpatients] = useState<InpatientRecord[]>(INITIAL_INPATIENTS);
   const [admissionSigned, setAdmissionSigned] = useState(false);
   const [operationSigned, setOperationSigned] = useState(false);
   const [dischargeSigned, setDischargeSigned] = useState(false);
   const [isAdmissionEditing, setIsAdmissionEditing] = useState(false);
-  const [admissionNote, setAdmissionNote] = useState(EMPTY_NOTE);
+  const [admissionNote, setAdmissionNote] = useState(MOCK_ADMISSION_NOTE);
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [, setEmrPatient] = useEmrPatientSafe();
-
-  // 住院患者列表直接读取后端，不再使用本地示例患者
-  useEffect(() => {
-    let cancelled = false;
-    const load = async () => {
-      setInpatientsLoading(true);
-      try {
-        const data = await listInpatients({ page: 1, pageSize: 500 });
-        if (!cancelled) setInpatients((data.items || []).map(inpatientToRecord));
-      } catch (err) {
-        if (!cancelled) {
-          setInpatients([]);
-          toast.error(err instanceof Error ? err.message : '住院患者加载失败');
-        }
-      } finally {
-        if (!cancelled) setInpatientsLoading(false);
-      }
-    };
-    void load();
-    return () => { cancelled = true; };
-  }, []);
 
   // 初始加载：URL 有 patientId 则选中对应患者，否则默认选中第一个
   useEffect(() => {
@@ -156,9 +158,9 @@ export default function InpatientEmrPage() {
       // 同步加载入院记录内容
       try {
         const saved = localStorage.getItem(`emr_admission_note_${targetId}`);
-        setAdmissionNote(saved || EMPTY_NOTE);
+        setAdmissionNote(saved || MOCK_ADMISSION_NOTE);
       } catch {
-        setAdmissionNote(EMPTY_NOTE);
+        setAdmissionNote(MOCK_ADMISSION_NOTE);
       }
     }
   }, [inpatients, searchParams, selectedId]);
@@ -202,9 +204,9 @@ export default function InpatientEmrPage() {
       setSelectedId(found.id);
       try {
         const saved = localStorage.getItem(`emr_admission_note_${found.id}`);
-        setAdmissionNote(saved || EMPTY_NOTE);
+        setAdmissionNote(saved || MOCK_ADMISSION_NOTE);
       } catch {
-        setAdmissionNote(EMPTY_NOTE);
+        setAdmissionNote(MOCK_ADMISSION_NOTE);
       }
       setIsAdmissionEditing(false);
     }
@@ -302,7 +304,7 @@ export default function InpatientEmrPage() {
       `;
     } else if (activeTab === 'operation') {
       title = '手术记录';
-      const safeContent = (EMPTY_NOTE || '')
+      const safeContent = (MOCK_OPERATION_NOTE || '')
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;');
@@ -311,7 +313,7 @@ export default function InpatientEmrPage() {
       `;
     } else {
       title = '出院小结';
-      const safeContent = (EMPTY_NOTE || '')
+      const safeContent = (MOCK_DISCHARGE_SUMMARY || '')
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;');
@@ -415,13 +417,7 @@ export default function InpatientEmrPage() {
         </CardHeader>
         <CardContent className="flex-1 overflow-y-auto p-0">
           <div className="divide-y divide-slate-100">
-            {inpatientsLoading ? (
-              <div className="p-6 text-center text-sm text-slate-400">正在加载住院患者…</div>
-            ) : filteredPatients.length === 0 ? (
-              <div className="p-6 text-center text-sm text-slate-400">
-                {inpatients.length === 0 ? '后端暂无在院患者，请先在住院管理中办理入院' : '没有匹配的患者'}
-              </div>
-            ) : filteredPatients.map((patient) => (
+            {filteredPatients.map((patient) => (
               <div
                 key={patient.id}
                 onClick={() => {
@@ -431,9 +427,9 @@ export default function InpatientEmrPage() {
                   // 从 localStorage 加载入院记录
                   try {
                     const saved = localStorage.getItem(`emr_admission_note_${patient.id}`);
-                    setAdmissionNote(saved || EMPTY_NOTE);
+                    setAdmissionNote(saved || MOCK_ADMISSION_NOTE);
                   } catch {
-                    setAdmissionNote(EMPTY_NOTE);
+                    setAdmissionNote(MOCK_ADMISSION_NOTE);
                   }
                   setIsAdmissionEditing(false);
                 }}
@@ -565,9 +561,9 @@ export default function InpatientEmrPage() {
                               setIsAdmissionEditing(false);
                               try {
                                 const saved = localStorage.getItem(`emr_admission_note_${selectedPatient.id}`);
-                                setAdmissionNote(saved || EMPTY_NOTE);
+                                setAdmissionNote(saved || MOCK_ADMISSION_NOTE);
                               } catch {
-                                setAdmissionNote(EMPTY_NOTE);
+                                setAdmissionNote(MOCK_ADMISSION_NOTE);
                               }
                             }}
                           >
@@ -671,7 +667,7 @@ export default function InpatientEmrPage() {
               {activeTab === 'progress' && (
                 <div className="max-w-4xl mx-auto">
                   <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 mb-4">
-                    <h3 className="font-medium text-slate-700">病程记录（{EMPTY_PROGRESS_NOTES.length}条）</h3>
+                    <h3 className="font-medium text-slate-700">病程记录（{MOCK_PROGRESS_NOTES.length}条）</h3>
                     <div className="flex gap-2 flex-wrap">
                       <Button
                         size="sm"
@@ -702,7 +698,7 @@ export default function InpatientEmrPage() {
                   <div className="relative">
                     <div className="absolute left-4 top-2 bottom-2 w-0.5 bg-slate-200" />
                     <div className="space-y-4">
-                      {EMPTY_PROGRESS_NOTES.map((note, index) => (
+                      {MOCK_PROGRESS_NOTES.map((note, index) => (
                         <div key={index} className="relative pl-10">
                           <div className="absolute left-2 top-2 w-5 h-5 rounded-full bg-blue-500 border-2 border-white" />
                           <Card className="overflow-hidden">
@@ -734,7 +730,7 @@ export default function InpatientEmrPage() {
                   <div className="bg-white rounded-lg border border-slate-200 p-6">
                     <h2 className="text-lg font-bold text-center text-slate-800 mb-4">手 术 记 录</h2>
                     <pre className="whitespace-pre-wrap text-sm text-slate-700 leading-relaxed font-sans">
-                      {EMPTY_NOTE}
+                      {MOCK_OPERATION_NOTE}
                     </pre>
                     {/* 医师签名行 */}
                     <div className="flex justify-end mt-6 pt-2">
@@ -785,7 +781,7 @@ export default function InpatientEmrPage() {
                   <div className="bg-white rounded-lg border border-slate-200 p-6">
                     <h2 className="text-lg font-bold text-center text-slate-800 mb-4">出 院 小 结</h2>
                     <pre className="whitespace-pre-wrap text-sm text-slate-700 leading-relaxed font-sans">
-                      {EMPTY_NOTE}
+                      {MOCK_DISCHARGE_SUMMARY}
                     </pre>
                     {/* 医师签名行 */}
                     <div className="flex justify-end mt-6 pt-2">

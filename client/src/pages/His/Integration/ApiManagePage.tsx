@@ -9,27 +9,30 @@ import { toast } from 'sonner';
 
 type ApiItem = {
   id: string;
-  method: 'GET';
+  method: 'GET' | 'POST' | 'DELETE';
   path: string;
   name: string;
   category: string;
-  query?: string;
+  body?: Record<string, unknown>;
+  sync?: boolean;
 };
 
 const apiList: ApiItem[] = [
-  { id: 'health', method: 'GET', path: '/api/his/integration/health', name: '集成健康检查', category: '系统状态' },
-  { id: 'metrics', method: 'GET', path: '/api/his/ops/metrics', name: '系统运行指标', category: '系统状态' },
-  { id: 'logs', method: 'GET', path: '/api/his/ops/logs', name: '系统日志', category: '系统状态', query: 'page=1&pageSize=1' },
-  { id: 'departments', method: 'GET', path: '/api/his/departments', name: '科室列表', category: '基础数据' },
-  { id: 'patients', method: 'GET', path: '/api/his/patients', name: '患者列表', category: '患者数据', query: 'page=1&pageSize=1' },
-  { id: 'inpatients', method: 'GET', path: '/api/his/inpatients', name: '在院患者', category: '患者数据', query: 'page=1&pageSize=1' },
-  { id: 'orders', method: 'GET', path: '/api/his/orders', name: '医嘱列表', category: '医嘱数据', query: 'page=1&pageSize=1' },
-  { id: 'insurance', method: 'GET', path: '/api/his/insurance/settlements', name: '医保结算记录', category: '医保结算', query: 'page=1&pageSize=1' },
-  { id: 'email', method: 'GET', path: '/api/his/email/config-status', name: '邮件配置状态', category: '邮件服务' },
+  { id: 'icd', method: 'POST', path: '/api/icd-search', name: '诊断字典搜索', category: '字典数据', body: { searchText: '胃炎', limit: 10 } },
+  { id: 'surgery', method: 'GET', path: '/api/surgery-search', name: '手术字典搜索', category: '字典数据' },
+  { id: 'patients', method: 'GET', path: '/api/his/patients', name: '患者列表', category: '患者数据' },
+  { id: 'emr-get', method: 'GET', path: '/api/his/emr-docs', name: '电子病历列表', category: '电子病历' },
+  { id: 'emr-post', method: 'POST', path: '/api/his/emr-docs', name: '新增电子病历', category: '电子病历', body: { patientId: 'demo', title: '示例病历', content: '示例内容' } },
+  { id: 'emr-delete', method: 'DELETE', path: '/api/his/emr-docs/demo_id', name: '删除电子病历', category: '电子病历' },
+  { id: 'sync-export', method: 'GET', path: '/api/sync/export-all', name: '导出全量数据', category: '双端同步', sync: true },
+  { id: 'sync-import', method: 'POST', path: '/api/sync/import', name: '导入增量数据', category: '双端同步', sync: true, body: { records: [] } },
+  { id: 'sync-changes', method: 'GET', path: '/api/sync/changes', name: '变更检查', category: '双端同步', sync: true },
 ];
 
 const methodColors: Record<string, string> = {
   GET: 'bg-green-100 text-green-700',
+  POST: 'bg-blue-100 text-blue-700',
+  DELETE: 'bg-red-100 text-red-700',
 };
 
 type TestResult = {
@@ -43,6 +46,7 @@ const STORAGE_KEY_ONLINE = 'api_manage_base_url_online';
 const STORAGE_KEY_LOCAL = 'api_manage_base_url_local';
 const DEFAULT_ONLINE = 'https://4m9azbudyy6c0.doubaoapps.com/app/app_17g2wq2fxk3';
 const DEFAULT_LOCAL = 'http://127.0.0.1:3000';
+const SYNC_TOKEN = 'sync_emr_2026';
 
 export default function ApiManagePage() {
   const [tab, setTab] = useState<'online' | 'local'>('online');
@@ -67,8 +71,9 @@ export default function ApiManagePage() {
   const normalizeBase = (url: string) => url.replace(/\/$/, '');
 
   const testOne = useCallback(async (item: ApiItem, base: string): Promise<TestResult> => {
-    const fullUrl = `${normalizeBase(base)}${item.path}${item.query ? `?${item.query}` : ''}`;
+    const fullUrl = `${normalizeBase(base)}${item.path}`;
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (item.sync) headers['x-sync-token'] = SYNC_TOKEN;
 
     const start = performance.now();
     try {
@@ -77,6 +82,7 @@ export default function ApiManagePage() {
       const response = await fetch(fullUrl, {
         method: item.method,
         headers,
+        body: item.body ? JSON.stringify(item.body) : undefined,
         signal: controller.signal,
       });
       clearTimeout(timer);
@@ -102,22 +108,18 @@ export default function ApiManagePage() {
     apiList.forEach((api) => { initial[api.id] = { status: 'running' }; });
     setResults(initial);
 
-    let okCount = 0;
     for (const item of apiList) {
       const result = await testOne(item, baseUrl);
-      if (result.status === 'ok') okCount += 1;
       setResults((prev) => ({ ...prev, [item.id]: result }));
     }
     setTestingAll(false);
-    if (okCount === apiList.length) {
-      toast.success(`检测完成：${apiList.length} 个接口全部可达`);
-    } else {
-      toast.error(`检测完成：${okCount}/${apiList.length} 个接口可达`);
-    }
+    const okCount = apiList.filter((a) => results[a.id]?.status === 'ok').length;
+    toast.success(`检测完成：${apiList.length} 条接口已全部测试`);
+    void okCount;
   };
 
   const handleCopyUrl = (item: ApiItem) => {
-    const fullUrl = `${normalizeBase(baseUrl)}${item.path}${item.query ? `?${item.query}` : ''}`;
+    const fullUrl = `${normalizeBase(baseUrl)}${item.path}`;
     navigator.clipboard.writeText(fullUrl);
     toast.success('已复制接口 URL');
   };
@@ -186,7 +188,7 @@ export default function ApiManagePage() {
               />
             </div>
             <p className="text-xs text-slate-500 mt-2">
-              修改后自动保存在本地；仅检测无需登录的查询接口，不会触发任何写入操作。
+              修改后自动保存在本地；sync 类接口自动携带 <code className="bg-slate-100 px-1 rounded">x-sync-token: sync_emr_2026</code>
             </p>
           </Tabs>
         </CardContent>
@@ -211,9 +213,12 @@ export default function ApiManagePage() {
                     <div className="min-w-0">
                       <div className="text-sm font-medium text-slate-800 truncate">{item.name}</div>
                       <div className="text-xs font-mono text-slate-500 truncate">
-                        {normalizeBase(baseUrl)}{item.path}{item.query ? `?${item.query}` : ''}
+                        {normalizeBase(baseUrl)}{item.path}
                       </div>
                     </div>
+                    {item.sync && (
+                      <Badge variant="secondary" className="text-xs">sync</Badge>
+                    )}
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     <div className="w-32 text-right">

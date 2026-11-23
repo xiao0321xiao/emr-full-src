@@ -41,12 +41,6 @@ export class EmrDocsController {
     return { items, total };
   }
 
-  @Get('templates')
-  async templates(): Promise<{ items: Array<{ docId: string; richHtml: string }>; total: number }> {
-    const items = await this.emrDocsService.listTemplates();
-    return { items, total: items.length };
-  }
-
   @Get(':id')
   async findOne(@Param('id') id: string): Promise<DocRecord> {
     return this.emrDocsService.findOne(id);

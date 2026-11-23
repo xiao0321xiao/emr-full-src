@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import { formatAge } from '@shared/utils/age';
 import { getPatientNoLabel } from '@client/src/utils/patient-info';
-import { getPatientStayInfo } from '@client/src/utils/patient-stay-info';
 import { toast } from 'sonner';
 import {
   Wallet,
@@ -31,12 +30,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import SignatureSelect from '@client/src/components/SignatureSelect';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import PatientSelect from '@client/src/components/PatientSelect';
-import { ConsentPatientInfoBar } from './components/ConsentPatientInfoBar';
 import { type Patient } from '@client/src/data/patients';
 import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { printDocument } from './utils/print-utils';
-import { exportXiangyaImage } from '@client/src/utils/xiangya-print';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 
 const FULL_WIDTH_SPACES = '\u3000\u3000\u3000\u3000\u3000';
@@ -175,16 +172,56 @@ export default function ConsentSelfPayPage() {
   }, 0);
 
   const handleExportImage = () => {
-    exportXiangyaImage(buildPrintHtml(), '自费项目知情同意书')
-      .then(() => toast.success('导出图片成功'))
-      .catch(() => toast.error('导出图片失败'));
+    const container = document.createElement('div');
+    container.style.cssText = `
+      position: fixed;
+      left: -99999px;
+      top: 0;
+      width: 755px;
+      background: #fff;
+      padding: 50px 55px;
+      box-sizing: border-box;
+      font-family: "SimSun", "宋体", serif;
+      visibility: hidden;
+      pointer-events: none;
+    `;
+    const iframe = document.createElement('iframe');
+    iframe.style.cssText = 'width: 100%; border: none;';
+    container.appendChild(iframe);
+    document.body.appendChild(container);
+
+    const doc = iframe.contentDocument;
+    if (!doc) {
+      document.body.removeChild(container);
+      return;
+    }
+    doc.open();
+    doc.write(buildPrintHtml());
+    doc.close();
+
+    const doExport = () => {
+      if (!iframe.contentDocument || !iframe.contentDocument.body) return;
+      const body = iframe.contentDocument.body;
+      import('@client/src/utils/export-a4-image')
+        .then(({ exportA4PagedImages }) => {
+          return exportA4PagedImages(body, {
+            fileName: '自费知情同意书',
+          });
+        })
+        .then(() => { document.body.removeChild(container); })
+        .catch(() => { document.body.removeChild(container); });
+    };
+
+    iframe.onload = () => {
+      setTimeout(doExport, 300);
+    };
+    setTimeout(() => {
+      if (iframe.contentDocument?.body) doExport();
+    }, 1000);
   };
 
   const buildPrintHtml = (data?: SelfPayData): string => {
     const d = data ?? form;
-    const stay = getPatientStayInfo(d.selectedPatientId);
-    const admissionDate = stay.admissionDate;
-    const dischargeDate = stay.dischargeDate;
     const total = d.items.reduce((sum, it) => {
       const qty = Number(it.quantity) || 0;
       const price = Number(it.unitPrice) || 0;
@@ -202,7 +239,7 @@ export default function ConsentSelfPayPage() {
       <html><head><meta charset="utf-8">
       <title>自费项目知情同意书</title>
       <style>
-        @page { size: A4; margin: 20mm; }
+        @page { size: A4; margin: 15mm; }
         body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; }
         .print-header { text-align: center; margin-bottom: 20px; }
         .print-emblem { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; margin: 0 auto; display: block; }
@@ -315,19 +352,15 @@ export default function ConsentSelfPayPage() {
          <div class="print-title">自费项目知情同意书</div>
          <div class="print-divider"></div>
        </div>
-      <div class="patient-info" style="border:none;padding:0;margin-bottom:12px;">
-        <div style="display:flex;align-items:baseline;gap:8px;width:100%;line-height:1.8;">
-          <div style="display:flex;flex:1;min-width:0;"><span class="print-label">姓名：</span><span class="print-value">${d.patientName || ''}</span></div>
-          <div style="display:flex;flex:1;min-width:0;"><span class="print-label">性别：</span><span class="print-value">${d.patientGender || ''}</span></div>
-          <div style="display:flex;flex:1;min-width:0;"><span class="print-label">年龄：</span><span class="print-value">${formatAge(d.patientAge)}</span></div>
-          <div style="display:flex;flex:1;min-width:0;"><span class="print-label">科别：</span><span class="print-value">${d.department || ''}</span></div>
-          <div style="display:flex;flex:1;min-width:0;"><span class="print-label">病区：</span><span class="print-value">${d.department || ''}</span></div>
-          <div style="display:flex;flex:1;min-width:0;"><span class="print-label">床号：</span><span class="print-value">${d.bedNo || ''}</span></div>
-        </div>
-        <div style="display:flex;align-items:baseline;gap:8px;width:100%;line-height:1.8;">
-          <div style="display:flex;flex:1.2;min-width:0;"><span class="print-label">${getPatientNoLabel(d.patientNo)}：</span><span class="print-value">${d.patientNo || ''}</span></div>
-          <div style="display:flex;flex:1.2;min-width:0;"><span class="print-label">入院日期：</span><span class="print-value">${admissionDate}</span></div>
-          <div style="display:flex;flex:1.2;min-width:0;"><span class="print-label">出院日期：</span><span class="print-value">${dischargeDate}</span></div>
+      <div class="patient-info">
+        <div class="patient-info-title">患者基本信息</div>
+        <div class="patient-info-grid">
+          <div class="print-label-row"><span class="print-label">姓名：</span><span class="print-value">${d.patientName}</span></div>
+          <div class="print-label-row"><span class="print-label">性别：</span><span class="print-value">${d.patientGender}</span></div>
+          <div class="print-label-row"><span class="print-label">年龄：</span><span class="print-value">${formatAge(d.patientAge)}</span></div>
+          <div class="print-label-row"><span class="print-label">科室：</span><span class="print-value">${d.department}</span></div>
+          <div class="print-label-row"><span class="print-label">床号：</span><span class="print-value">${d.bedNo}</span></div>
+          <div class="print-label-row"><span class="print-label">${getPatientNoLabel(d.patientNo)}：</span><span class="print-value">${d.patientNo}</span></div>
         </div>
       </div>
       <div class="section-title">自费项目明细</div>
@@ -384,9 +417,48 @@ export default function ConsentSelfPayPage() {
       signatureDate: '',
       noticeContent: '',
     };
-    exportXiangyaImage(buildPrintHtml(emptyData), '自费项目知情同意书-模板')
-      .then(() => toast.success('模板导出成功'))
-      .catch(() => { /* 错误已由 exportA4PagedImages 统一 toast */ });
+    const container = document.createElement('div');
+    container.style.cssText = `
+      position: fixed;
+      left: -99999px;
+      top: 0;
+      width: 755px;
+      background: #fff;
+      padding: 50px 55px;
+      box-sizing: border-box;
+      font-family: "SimSun", "宋体", serif;
+      visibility: hidden;
+      pointer-events: none;
+    `;
+    const iframe = document.createElement('iframe');
+    iframe.style.cssText = 'width: 100%; border: none;';
+    container.appendChild(iframe);
+    document.body.appendChild(container);
+
+    const doc = iframe.contentDocument;
+    if (!doc) {
+      document.body.removeChild(container);
+      return;
+    }
+    doc.open();
+    doc.write(buildPrintHtml(emptyData));
+    doc.close();
+
+    const doExport = () => {
+      if (!iframe.contentDocument || !iframe.contentDocument.body) return;
+      const body = iframe.contentDocument.body;
+      import('@client/src/utils/export-a4-image')
+        .then(({ exportA4PagedImages }) => {
+          return exportA4PagedImages(body, { fileName: '自费项目知情同意书-模板' });
+        })
+        .then(() => { document.body.removeChild(container); })
+        .catch(() => { document.body.removeChild(container); });
+    };
+
+    iframe.onload = () => { setTimeout(doExport, 300); };
+    setTimeout(() => {
+      if (iframe.contentDocument?.body) doExport();
+    }, 1000);
   };
 
   const handlePrint = () => {
@@ -490,15 +562,7 @@ export default function ConsentSelfPayPage() {
               </div>
             </div>
             <div className="text-right text-xs text-slate-500 mt-2 w-full">
-              <ConsentPatientInfoBar
-                patientId={form.selectedPatientId}
-                name={form.patientName}
-                gender={form.patientGender}
-                age={form.patientAge}
-                department={form.department}
-                bedNo={form.bedNo}
-                patientNo={form.patientNo}
-              />
+             <div>病案号：{form.patientNo}</div>
            </div>
          </div>
          <div className="hidden print:block h-[2px] w-full bg-[#1f2937] mb-4" style={{ printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }} />
@@ -509,7 +573,7 @@ export default function ConsentSelfPayPage() {
               自费项目知情同意书
             </h1>
 
-            <div className="border border-slate-300 rounded-lg p-4 mb-5 bg-slate-50 print:hidden">
+            <div className="border border-slate-300 rounded-lg p-4 mb-5 bg-slate-50">
               <h3 className="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">
                 <User className="w-4 h-4" />患者基本信息
               </h3>
@@ -871,7 +935,7 @@ export default function ConsentSelfPayPage() {
           }
            @page {
              size: A4 portrait;
-             margin: 20mm;
+             margin: 15mm;
            }
         }
       `}</style>

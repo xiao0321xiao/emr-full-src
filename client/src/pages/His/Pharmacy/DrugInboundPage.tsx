@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo } from 'react';
 import {
   ArrowDownToLine,
   Plus,
@@ -54,6 +54,13 @@ interface InboundItem {
   operator: string;
 }
 
+const mockData: InboundItem[] = [
+  { id: '1', orderNo: 'RK20261104001', supplier: '国药集团', drugName: '阿莫西林胶囊 0.25g*24粒', quantity: 200, unit: '盒', amount: 2400.0, inboundDate: '2026-11-04 09:00', status: '已入库', operator: '张药师' },
+  { id: '2', orderNo: 'RK20261104002', supplier: '上药控股', drugName: '布洛芬缓释片 0.3g*20片', quantity: 150, unit: '盒', amount: 1800.0, inboundDate: '2026-11-04 10:30', status: '已入库', operator: '李药师' },
+  { id: '3', orderNo: 'RK20261104003', supplier: '华润医药', drugName: '胰岛素注射液 300U/3ml', quantity: 100, unit: '支', amount: 5600.0, inboundDate: '2026-11-04 11:00', status: '待入库', operator: '-' },
+  { id: '4', orderNo: 'RK20261103001', supplier: '国药集团', drugName: '维生素C片 0.1g*100片', quantity: 300, unit: '瓶', amount: 900.0, inboundDate: '2026-11-03 14:20', status: '已入库', operator: '张药师' },
+  { id: '5', orderNo: 'RK20261103002', supplier: '九州通医药', drugName: '氯雷他定片 10mg*6片', quantity: 500, unit: '盒', amount: 4500.0, inboundDate: '2026-11-03 15:45', status: '已取消', operator: '-' },
+];
 
 const suppliers = ['国药集团', '上药控股', '华润医药', '九州通医药', '广药集团'];
 const drugOptions = ['阿莫西林胶囊', '布洛芬缓释片', '胰岛素注射液', '维生素C片', '氯雷他定片', '奥美拉唑肠溶胶囊'];
@@ -65,18 +72,7 @@ const statusMap: Record<InboundStatus, { label: string; className: string }> = {
 };
 
 export default function DrugInboundPage() {
-  const [records, setRecords] = useState<InboundItem[]>(() => {
-    try {
-      const raw = localStorage.getItem('his_pharmacy_inbound');
-      return raw ? (JSON.parse(raw) as InboundItem[]) : [];
-    } catch {
-      return [];
-    }
-  });
-
-  useEffect(() => {
-    localStorage.setItem('his_pharmacy_inbound', JSON.stringify(records));
-  }, [records]);
+  const [records, setRecords] = useState<InboundItem[]>(mockData);
   const [searchText, setSearchText] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [supplierFilter, setSupplierFilter] = useState('');

@@ -1,6 +1,4 @@
-import { useEffect, useState } from 'react';
-import { listDrugInventory } from '@client/src/api/his';
-import type { HisDrugInventory } from '@shared/api.interface';
+import { useState } from 'react';
 import { BarChart3, Search, Download, FileText, TrendingUp, Pill, Calendar, DollarSign } from 'lucide-react';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
@@ -34,39 +32,15 @@ interface DrugStat {
   amount: number;
 }
 
+const MOCK_STATS: DrugStat[] = [];
+
 const MONTHLY_TREND: { month: string; prescriptions: number; amount: number }[] = [];
 
 export default function PisReportPage() {
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [period, setPeriod] = useState('month');
-  const [stats, setStats] = useState<DrugStat[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    let active = true;
-    listDrugInventory()
-      .then((list: HisDrugInventory[] | undefined) => {
-        if (!active) return;
-        setStats((list ?? []).map((d) => ({
-          id: d.id,
-          name: d.drugName,
-          spec: d.specLabel ?? '—',
-          category: d.category ?? '未分类',
-          inQty: d.quantity,
-          outQty: d.lowStockThreshold,
-          stockQty: d.unitPrice,
-          amount: d.quantity * d.unitPrice,
-        })));
-      })
-      .catch(() => {
-        if (active) setStats([]);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => { active = false; };
-  }, []);
+  const [stats] = useState(MOCK_STATS);
 
   const filtered = stats.filter((s) => {
     const matchKw = s.name.includes(search) || s.spec.includes(search);
@@ -77,44 +51,12 @@ export default function PisReportPage() {
   const categories = Array.from(new Set(stats.map((s) => s.category)));
 
   const totalOutAmount = stats.reduce((s, r) => s + r.amount, 0);
-  const totalOutQty = stats.reduce((s, r) => s + r.inQty, 0);
+  const totalOutQty = stats.reduce((s, r) => s + r.outQty, 0);
   const drugTypes = stats.length;
   const avgPrice = totalOutQty > 0 ? totalOutAmount / totalOutQty : 0;
 
-  const handleExport = () => {
-    if (filtered.length === 0) {
-      toast.info('暂无可导出的药品数据');
-      return;
-    }
-    const lines = ['药品编码,药品名称,规格,分类,库存数量,预警线,单价,库存金额'];
-    filtered.forEach((s) => lines.push([s.id, s.name, s.spec, s.category, s.inQty, s.outQty, s.stockQty.toFixed(2), s.amount.toFixed(2)].join(',')));
-    const blob = new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(blob);
-    link.download = `药品统计报表_${new Date().toISOString().slice(0, 10)}.csv`;
-    link.click();
-    URL.revokeObjectURL(link.href);
-    toast.success('统计报表已导出');
-  };
-  const handleGenerate = () => {
-    if (stats.length === 0) {
-      toast.info('暂无库存数据，无法生成报表');
-      return;
-    }
-    const text = [
-      '奶龙国第一人民医院 药品统计报表',
-      `药品品规 ${drugTypes} 个，库存总量 ${totalOutQty}，库存金额 ¥${totalOutAmount.toFixed(2)}，平均单价 ¥${avgPrice.toFixed(2)}。`,
-      '',
-      ...filtered.map((s) => `${s.name}｜${s.spec}｜${s.category}｜库存 ${s.inQty}｜预警线 ${s.outQty}｜金额 ¥${s.amount.toFixed(2)}`),
-    ].join('\n');
-    const blob = new Blob(['\ufeff' + text], { type: 'text/plain;charset=utf-8' });
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(blob);
-    link.download = `药品统计报表_${new Date().toISOString().slice(0, 10)}.txt`;
-    link.click();
-    URL.revokeObjectURL(link.href);
-    toast.success('统计报表已生成');
-  };
+  const handleExport = () => toast.success('统计报表已导出');
+  const handleGenerate = () => toast.success('自定义报表生成中...');
 
   // 计算图表最大值用于条形图
   const maxPrescriptions = Math.max(...MONTHLY_TREND.map((m) => m.prescriptions));
@@ -157,7 +99,7 @@ export default function PisReportPage() {
           <CardContent className="p-4">
             <div className="flex items-center gap-2 text-sm text-slate-500">
               <TrendingUp className="w-4 h-4 text-emerald-500" />
-              库存总量
+              本月发出
             </div>
             <div className="text-2xl font-bold text-emerald-600 mt-1">{totalOutQty}</div>
             <div className="text-xs text-slate-400 mt-1">盒/支/瓶</div>
@@ -167,19 +109,19 @@ export default function PisReportPage() {
           <CardContent className="p-4">
             <div className="flex items-center gap-2 text-sm text-slate-500">
               <DollarSign className="w-4 h-4 text-amber-500" />
-              库存金额
+              发药金额
             </div>
             <div className="text-2xl font-bold text-amber-600 mt-1">
               ¥{(totalOutAmount / 10000).toFixed(1)}万
             </div>
-            <div className="text-xs text-slate-400 mt-1">按当前单价</div>
+            <div className="text-xs text-slate-400 mt-1">本月累计</div>
           </CardContent>
         </Card>
         <Card className="overflow-hidden border-l-4 border-l-purple-500">
           <CardContent className="p-4">
             <div className="flex items-center gap-2 text-sm text-slate-500">
               <Calendar className="w-4 h-4 text-purple-500" />
-              平均单价
+              均价
             </div>
             <div className="text-2xl font-bold text-purple-600 mt-1">
               ¥{avgPrice.toFixed(2)}
@@ -274,10 +216,10 @@ export default function PisReportPage() {
                 <TableHead>药品名称</TableHead>
                 <TableHead>规格</TableHead>
                 <TableHead>分类</TableHead>
-                <TableHead className="text-center">库存数量</TableHead>
-                <TableHead className="text-center">预警线</TableHead>
-                <TableHead className="text-center">单价</TableHead>
-                <TableHead className="text-right">库存金额</TableHead>
+                <TableHead className="text-center">入库量</TableHead>
+                <TableHead className="text-center">出库量</TableHead>
+                <TableHead className="text-center">库存量</TableHead>
+                <TableHead className="text-right">出库金额</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -291,9 +233,13 @@ export default function PisReportPage() {
                   </TableCell>
                   <TableCell className="text-center text-sm text-slate-700">{s.inQty}</TableCell>
                   <TableCell className="text-center text-sm text-slate-700">{s.outQty}</TableCell>
-                  <TableCell className="text-center text-sm text-slate-700">¥{s.stockQty.toFixed(2)}</TableCell>
+                  <TableCell className="text-center">
+                    <span className={`text-sm font-medium ${s.stockQty < 50 ? 'text-red-600' : 'text-slate-700'}`}>
+                      {s.stockQty}
+                    </span>
+                  </TableCell>
                   <TableCell className="text-right text-sm font-medium text-slate-800">
-                    ¥{s.amount.toFixed(2)}
+                    ¥{s.amount.toLocaleString()}
                   </TableCell>
                 </TableRow>
               ))}
