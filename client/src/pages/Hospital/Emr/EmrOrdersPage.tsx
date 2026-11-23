@@ -1073,8 +1073,14 @@ export default function EmrOrdersPage() {
             </div>
             <div>
               <div className="font-medium text-slate-800">{selectedPatient?.name || '未选择'}</div>
-              <div className="text-xs text-slate-500">{selectedPatient?.gender || '-'} · {formatAge(selectedPatient?.age)} · {selectedPatient?.department || '-'}</div>
-              <div className="text-xs text-slate-400">{selectedPatient?.bedNo || '-'} 床</div>
+              <div className="text-xs text-slate-500">
+                {[selectedPatient?.gender, formatAge(selectedPatient?.age), selectedPatient?.department]
+                  .filter((v) => v && v !== '-')
+                  .join(' · ') || '-'}
+              </div>
+              <div className="text-xs text-slate-400">
+                {selectedPatient?.bedNo ? `${selectedPatient.bedNo} 床` : '床位未分配'}
+              </div>
             </div>
           </div>
           <div className="grid grid-cols-2 gap-2 text-xs">
