@@ -36,8 +36,8 @@ interface FeatureCard {
 
 const features: FeatureCard[] = [
   { name: '病案归档', description: '出院病历回收、整理、归档管理', icon: Archive, color: 'text-indigo-600', iconBg: 'bg-indigo-50', path: '/hospital/emr/quality/archive' },
-  { name: '病案借阅', description: '病历借阅申请、审批、归还登记', icon: BookMarked, color: 'text-blue-600', iconBg: 'bg-blue-50', path: '/his/records' },
-  { name: '病案查询', description: '多维度检索病历、调阅查看', icon: Search, color: 'text-slate-600', iconBg: 'bg-slate-100', path: '/his/records' },
+  { name: '病案借阅', description: '病历借阅申请、审批、归还登记', icon: BookMarked, color: 'text-blue-600', iconBg: 'bg-blue-50', path: '/hospital/records' },
+  { name: '病案查询', description: '多维度检索病历、调阅查看', icon: Search, color: 'text-slate-600', iconBg: 'bg-slate-100', path: '/hospital/records' },
   { name: '质量抽查', description: '病案质量检查、评分、缺陷管理', icon: Gauge, color: 'text-purple-600', iconBg: 'bg-purple-50', path: '/his/qc/clinic-records' },
   { name: '疾病编码', description: 'ICD-10/ICD-9-CM-3 编码管理', icon: FileText, color: 'text-emerald-600', iconBg: 'bg-emerald-50', path: '/hospital/emr/search/diagnosis' },
   { name: '统计报表', description: '病案统计、病种分析、报表导出', icon: BarChart3, color: 'text-rose-600', iconBg: 'bg-rose-50', path: '/hospital/emr/quality/final' },

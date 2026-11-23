@@ -78,7 +78,7 @@ export default function DocumentRecordsPage() {
   const [viewItem, setViewItem] = useState<DocumentRecordItem | null>(null);
   /* 各类文书对应的业务页：查看详情后可一键回到开具/办理页面继续操作 */
   const DOC_PAGE_BY_TYPE: Record<DocumentRecordType, string> = {
-    certificate: '/his/records',
+    certificate: '/his/record-home',
     examination: '/his/exam',
     surgery: '/hospital/or/surgery-request',
     blood: '/hospital/transfusion/blood-requests',
@@ -165,7 +165,7 @@ export default function DocumentRecordsPage() {
 
   const goDocPage = () => {
     if (!viewItem) return;
-    const target = DOC_PAGE_BY_TYPE[viewItem.type] || '/his/records';
+    const target = DOC_PAGE_BY_TYPE[viewItem.type] || '/his/record-home';
     setViewItem(null);
     navigate(target);
   };
