@@ -786,6 +786,7 @@ export interface UpdateClinicRecordRequest {
   doctorName?: string;
   signatureHidden?: string[];
   qcStatus?: QcStatus;
+  qcComment?: string;
 }
 
 export interface ClinicRecordListResponse {
