@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   ImageIcon,
   FileCheck,
@@ -91,6 +92,7 @@ const MODALITY_COLORS: Record<string, string> = {
 };
 
 export default function PacsDashboardPage() {
+  const navigate = useNavigate();
   const [patientSearch, setPatientSearch] = useState('');
   const [requests, setRequests] = useState<HisExamRequest[]>([]);
   const [loading, setLoading] = useState(true);
@@ -304,7 +306,7 @@ export default function PacsDashboardPage() {
                       </Badge>
                     </TableCell>
                     <TableCell className="text-right">
-                      <span className="text-sm text-slate-400">待报告生成</span>
+                      <button className="text-sm text-blue-600 hover:text-blue-700" onClick={() => navigate(`/hospital/pacs/viewer?examId=${item.id}`)}>查看影像</button>
                     </TableCell>
                   </TableRow>
                 ))
