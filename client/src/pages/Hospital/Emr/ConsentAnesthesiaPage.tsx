@@ -193,7 +193,7 @@ export default function ConsentAnesthesiaPage() {
     familySignDate: '',
     doctorName: '',
     doctorSigned: false,
-    signatureDate: new Date().toLocaleString('zh-CN', { hour12: false }),
+    signatureDate: '',
   };
 
   const [form, setForm] = useState<AnesthesiaData>(() => {

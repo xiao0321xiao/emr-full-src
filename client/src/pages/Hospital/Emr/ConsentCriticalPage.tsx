@@ -112,7 +112,7 @@ export default function ConsentCriticalPage() {
     known: '',
     doctorName: '乐可',
     doctorSigned: false,
-    noticeTime: new Date().toLocaleString('zh-CN', { hour12: false }),
+    noticeTime: '',
   };
 
   const [form, setForm] = useState<CriticalData>(() => {
