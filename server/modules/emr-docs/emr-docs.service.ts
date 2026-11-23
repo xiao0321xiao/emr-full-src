@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger, NotFoundException, BadRequestException } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
-import { eq, desc, and, isNull, count } from 'drizzle-orm';
+import { eq, desc, and, isNull, isNotNull, count } from 'drizzle-orm';
 import { docRecords } from '@server/database/schema';
 import type {
   DocRecord,
@@ -31,6 +31,23 @@ export class EmrDocsService {
       .orderBy(desc(docRecords.updatedAt));
 
     return rows.map((row) => this.toDocRecord(row));
+  }
+
+  /** 已保存过内容的文书模板（按文书编号取最新一条） */
+  async listTemplates(): Promise<Array<{ docId: string; richHtml: string }>> {
+    const rows = await this.db
+      .select({ docId: docRecords.docId, richHtml: docRecords.richHtml })
+      .from(docRecords)
+      .where(and(isNull(docRecords.deletedAt), isNotNull(docRecords.richHtml)))
+      .orderBy(desc(docRecords.updatedAt));
+    const latest = new Map<string, string>();
+    for (const row of rows) {
+      if (row.docId === null || row.docId === undefined) continue;
+      const html = row.richHtml ?? '';
+      if (!html.trim()) continue;
+      if (!latest.has(row.docId)) latest.set(row.docId, html);
+    }
+    return Array.from(latest.entries()).map(([docId, richHtml]) => ({ docId, richHtml }));
   }
 
   async count(params: ListDocRecordsParams): Promise<number> {
