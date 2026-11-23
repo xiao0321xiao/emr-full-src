@@ -83,7 +83,7 @@ export default function DocumentRecordsPage() {
     surgery: '/hospital/or/surgery-request',
     blood: '/hospital/transfusion/blood-requests',
     consultation: '/hospital/emr/consultation',
-    prescription: '/hospital/emr/prescription',
+    prescription: '/hospital/emr/outpatient-prescription',
     admission: '/hospital/emr/inpatient/admission',
   };
   const [items, setItems] = useState<DocumentRecordItem[]>([]);
