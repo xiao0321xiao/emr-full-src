@@ -31,7 +31,8 @@ import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { getAllRecords, saveRecord } from '@client/src/data/clinic';
 import type { ClinicRecord } from '@client/src/data/clinic';
-import { listDocRecords, updateDocRecord } from '@client/src/api/emr-docs';
+import { getDocRecord, listDocRecords, updateDocRecord } from '@client/src/api/emr-docs';
+import { useHisAuth } from '@client/src/hooks/useHisAuth';
 import { getAllGlobalPatients } from '@client/src/utils/patient-store';
 import type { DocRecord } from '@shared/api.interface';
 import { logger } from '@lark-apaas/client-toolkit/logger';
@@ -66,6 +67,22 @@ const QC_STORAGE_KEY = 'emr_quality_records';
 /** 电子病历文书（doc_records）转质控列表项，使提交后的文书进入待质控队列 */
 function docRecordToQuality(rec: DocRecord): QualityRecord {
   const form = rec.formData || {};
+  let qcMeta: Record<string, unknown> = {};
+  const rawQc = form['_qc'];
+  if (typeof rawQc === 'string' && rawQc.trim()) {
+    try {
+      const parsed = JSON.parse(rawQc) as unknown;
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        qcMeta = parsed as Record<string, unknown>;
+      }
+    } catch {
+      qcMeta = {};
+    }
+  }
+  const qcStatus = typeof qcMeta.status === 'string' ? qcMeta.status as QualityRecord['status'] : '待质控';
+  const qcLevel = qcMeta.qcLevel === '甲级' || qcMeta.qcLevel === '乙级' || qcMeta.qcLevel === '丙级'
+    ? qcMeta.qcLevel
+    : undefined;
   const pick = (names: string[]): string => {
     for (const name of names) {
       const value = form[name];
@@ -100,14 +117,48 @@ function docRecordToQuality(rec: DocRecord): QualityRecord {
     recordNo: rec.patientId || rec.id.slice(0, 8),
     patientName: rec.patientName || pick(['姓名', '患者姓名', '病人姓名']) || '未知患者',
     department: pick(['科室', '病区', '就诊科室']) || '电子病历',
-    score: 0,
+    score: typeof qcMeta.score === 'number' ? qcMeta.score : 0,
     doctor: rec.doctorName || pick(['医师', '医生签名', '记录医师']) || '',
     time: String(rec.updatedAt || rec.createdAt || '').slice(0, 10),
-    status: '待质控',
+    status: qcStatus,
     content: (richText || formLines.join('\n') || rec.docName || '电子病历文书').slice(0, 5000),
     diagnosis: pick(['诊断', '初步诊断', '入院诊断', '门诊诊断']),
     source: 'doc',
+    qcLevel,
+    qcOpinion: typeof qcMeta.qcOpinion === 'string' ? qcMeta.qcOpinion : undefined,
+    qcDoctor: typeof qcMeta.qcDoctor === 'string' ? qcMeta.qcDoctor : undefined,
+    qcTime: typeof qcMeta.qcTime === 'string' ? qcMeta.qcTime : undefined,
+    issues: typeof qcMeta.issues === 'string' ? qcMeta.issues : undefined,
+    suggestions: typeof qcMeta.suggestions === 'string' ? qcMeta.suggestions : undefined,
   };
+}
+
+/** 把质控结果写入文书 formData 的 _qc 字段，随文书落库跨端同步 */
+async function saveDocQc(
+  id: string,
+  patch: Record<string, unknown>,
+  docStatus: 'qc_done' | 'saved' | 'qc_pending',
+): Promise<void> {
+  const detail = await getDocRecord(id);
+  let meta: Record<string, unknown> = {};
+  const raw = detail.formData?.['_qc'];
+  if (typeof raw === 'string' && raw.trim()) {
+    try {
+      const parsed = JSON.parse(raw) as unknown;
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        meta = parsed as Record<string, unknown>;
+      }
+    } catch {
+      meta = {};
+    }
+  }
+  await updateDocRecord(id, {
+    status: docStatus,
+    formData: {
+      ...detail.formData,
+      _qc: JSON.stringify({ ...meta, ...patch }),
+    },
+  });
 }
 
 /** 本地保存的 8 类住院文书：提交后状态为 pending-review，需纳入质控队列 */
@@ -271,6 +322,8 @@ function scoreColor(score: number): string {
 
 export default function QualityListPage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
+  const { currentUser } = useHisAuth();
+  const qcDoctorName = currentUser?.realName || '未签名';
   const [records, setRecords] = useState<QualityRecord[]>([]);
   const [qcDialogOpen, setQcDialogOpen] = useState(false);
   const [currentQcId, setCurrentQcId] = useState<string | null>(null);
@@ -306,7 +359,10 @@ export default function QualityListPage() {
       .then((res) => {
         if (!alive) return;
         const pendingDocs = (res.items || []).filter(
-          (r) => r.status === 'pending_review' || r.status === 'qc_pending',
+          (r) =>
+            r.status === 'pending_review' ||
+            r.status === 'qc_pending' ||
+            (r.status === 'qc_done' && typeof r.formData?.['_qc'] === 'string'),
         );
         if (pendingDocs.length === 0) return;
         setRecords((prev) => {
@@ -328,13 +384,23 @@ export default function QualityListPage() {
 
   const handleApprove = (id: string) => {
     const target = records.find((r) => r.id === id);
+    const now = new Date().toISOString().slice(0, 10);
     setRecords((prev) => {
-      const updated = prev.map((r) => (r.id === id ? { ...r, status: '已完成' as const } : r));
+      const updated = prev.map((r) =>
+        r.id === id
+          ? { ...r, status: '已完成' as const, qcDoctor: qcDoctorName, qcTime: now }
+          : r
+      );
       saveQualityRecords(updated);
       return updated;
     });
     if (target?.source === 'doc') {
-      void updateDocRecord(id, { status: 'qc_done' }).catch((err: unknown) => {
+      void saveDocQc(id, {
+        status: '已完成',
+        score: target.score,
+        qcDoctor: qcDoctorName,
+        qcTime: now,
+      }, 'qc_done').catch((err: unknown) => {
         logger.error('更新电子病历文书质控状态失败', err);
         toast.error('质控结果已本地保存，但文书状态同步失败，请稍后重试');
       });
@@ -377,7 +443,7 @@ export default function QualityListPage() {
               status: '已完成' as const,
               qcLevel,
               qcOpinion,
-              qcDoctor: '质控医师',
+              qcDoctor: qcDoctorName,
               qcTime: now,
               score,
               suggestions: qcLevel === '甲级'
@@ -393,7 +459,19 @@ export default function QualityListPage() {
     });
 
     if (target?.source === 'doc') {
-      void updateDocRecord(currentQcId, { status: 'qc_done' }).catch((err: unknown) => {
+      void saveDocQc(currentQcId, {
+        status: '已完成',
+        score,
+        qcLevel,
+        qcOpinion,
+        qcDoctor: qcDoctorName,
+        qcTime: now,
+        suggestions: qcLevel === '甲级'
+          ? '病历书写规范，内容完整，诊断明确，诊疗方案合理。'
+          : qcLevel === '乙级'
+            ? '病历存在一定缺陷，建议补充完善相关内容。'
+            : '病历存在较严重缺陷，需重新书写并再次提交质控。',
+      }, 'qc_done').catch((err: unknown) => {
         logger.error('质控完成后同步文书状态失败', err);
         toast.error('质控评分已保存，但文书状态同步失败，请稍后重试');
       });
@@ -420,15 +498,23 @@ export default function QualityListPage() {
       return;
     }
     const target = records.find((r) => r.id === currentRejectId);
+    const now = new Date().toISOString().slice(0, 10);
     setRecords((prev) => {
       const updated = prev.map((r) =>
-        r.id === currentRejectId ? { ...r, status: '已退回' as const, issues: rejectReason } : r
+        r.id === currentRejectId
+          ? { ...r, status: '已退回' as const, issues: rejectReason, qcDoctor: qcDoctorName, qcTime: now }
+          : r
       );
       saveQualityRecords(updated);
       return updated;
     });
     if (target?.source === 'doc') {
-      void updateDocRecord(currentRejectId, { status: 'saved' }).catch((err: unknown) => {
+      void saveDocQc(currentRejectId, {
+        status: '已退回',
+        issues: rejectReason,
+        qcDoctor: qcDoctorName,
+        qcTime: now,
+      }, 'saved').catch((err: unknown) => {
         logger.error('退回后同步文书状态失败', err);
         toast.error('退回原因已保存，但文书状态同步失败，请稍后重试');
       });
