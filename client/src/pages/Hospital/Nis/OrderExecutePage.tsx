@@ -21,6 +21,7 @@ import {
   Microscope,
   AlertCircle,
   RefreshCw,
+  Download,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
@@ -252,6 +253,11 @@ export default function OrderExecutePage() {
   const [advUnsignedOnly, setAdvUnsignedOnly] = useState(false);
   /* 列表排序：默认开嘱时间倒序 */
   const [sortBy, setSortBy] = useState<'time_desc' | 'time_asc' | 'bed_asc'>('time_desc');
+  /* 记录上一次的医嘱集合，用于自动刷新时判断有没有新开医嘱 */
+  const ordersRef = useRef<HisOrder[]>([]);
+  const ordersInitedRef = useRef(false);
+  /* 最后一次拉取成功时间：让护士知道自动刷新在工作 */
+  const [lastRefreshAt, setLastRefreshAt] = useState<Date | null>(null);
   const [loading, setLoading] = useState(true);
   /* 批量勾选的医嘱 id 集合 */
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -285,6 +291,12 @@ export default function OrderExecutePage() {
         seen.add(key);
         merged.push(o);
       });
+      if (ordersInitedRef.current) {
+        const prevIds = new Set(ordersRef.current.map((o) => o.id));
+        const added = merged.filter((o) => !prevIds.has(o.id)).length;
+        if (added > 0) toast.info(`新增 ${added} 条医嘱，请核对`);
+      }
+      ordersInitedRef.current = true;
       setOrders(merged);
       setLoadError('');
     } catch (err: any) {
@@ -294,6 +306,7 @@ export default function OrderExecutePage() {
       toast.error(msg);
     } finally {
       if (!silent) setLoading(false);
+      setLastRefreshAt(new Date());
     }
   };
 
@@ -352,6 +365,17 @@ export default function OrderExecutePage() {
     fetchOrders();
     void fetchPatients();
     void fetchNurses();
+  }, []);
+
+  /* 医嘱集合变化时同步给 ref，供自动刷新比对新开医嘱 */
+  useEffect(() => {
+    ordersRef.current = orders;
+  }, [orders]);
+
+  /* 护士站常驻页面：每 60 秒静默刷新一次，新开医嘱不用手动点 */
+  useEffect(() => {
+    const timer = window.setInterval(() => { void fetchOrders(true); }, 60_000);
+    return () => window.clearInterval(timer);
   }, []);
 
   const activeNurseSignatureUrl = nurseOptions.find((n) => n.name === activeNurse)?.signatureUrl;
@@ -649,6 +673,36 @@ export default function OrderExecutePage() {
     setAdvOpen((v) => !v);
   };
 
+  /* 导出当前筛选结果为 CSV，护士长可直接拿去统计/交接班 */
+  const exportCsv = () => {
+    const headers = ['患者', '床号', '医嘱内容', '剂量', '频次', '途径', '类型', '状态', '开嘱时间', '执行护士', '执行时间'];
+    const rows = filtered.map((o) => [
+      o.patientName || '',
+      o.bedNo || '',
+      o.content || '',
+      o.dosage || '',
+      o.frequency || '',
+      o.route || '',
+      ORDER_TYPE_LABELS[o.orderType] || o.orderType,
+      STATUS_LABELS[o.status] || o.status,
+      formatDateTime(o.startTime || o.createdAt),
+      o.nurseName || '',
+      formatDateTime(o.executedAt),
+    ]);
+    const esc = (v: string) => `"${String(v).replace(/"/g, '""')}"`;
+    const csv = [headers, ...rows].map((r) => r.map(esc).join(',')).join('\r\n');
+    const blob = new Blob([`\ufeff${csv}`], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const stamp = new Date().toISOString().slice(0, 10);
+    const scopeLabel = scopeFilter === 'all' ? '全部患者' : scopeFilter === 'inpatient' ? '住院' : '门诊';
+    a.href = url;
+    a.download = `医嘱执行单_${scopeLabel}_${stamp}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success(`已导出 ${filtered.length} 条医嘱`);
+  };
+
   /* 详情里的护士签名：后端医嘱表暂无签名图字段，用当前护士档案里的签名图按姓名兜底 */
   const detailSignatureUrl = selectedOrder
     ? (selectedOrder.nurseSignatureUrl || nurseOptions.find((n) => n.name === (selectedOrder.nurseName || ''))?.signatureUrl)
@@ -840,9 +894,20 @@ export default function OrderExecutePage() {
             ))}
           </div>
           <Button
-            variant={advOpen || advRange !== 'all' || advUnsignedOnly ? 'default' : 'outline'}
+            variant="outline"
             size="sm"
             className="h-9 ml-auto"
+            disabled={filtered.length === 0}
+            onClick={exportCsv}
+            title="导出当前筛选结果为 CSV"
+          >
+            <Download className="w-4 h-4 mr-1" />
+            导出
+          </Button>
+          <Button
+            variant={advOpen || advRange !== 'all' || advUnsignedOnly ? 'default' : 'outline'}
+            size="sm"
+            className="h-9"
             onClick={handleAdvancedFilter}
           >
             <Filter className="w-4 h-4 mr-1" />
@@ -919,8 +984,13 @@ export default function OrderExecutePage() {
               </TabsTrigger>
               <TabsTrigger value="all" className="text-sm">全部</TabsTrigger>
             </TabsList>
-            <CardTitle className="text-sm text-slate-500 font-normal">
-              共 {filtered.length} 条
+            <CardTitle className="text-sm text-slate-500 font-normal flex items-center gap-2">
+              <span>共 {filtered.length} 条</span>
+              {lastRefreshAt && (
+                <span className="text-[11px] text-slate-400">
+                  更新 {lastRefreshAt.toLocaleTimeString('zh-CN', { hour12: false })}
+                </span>
+              )}
             </CardTitle>
           </CardHeader>
 
