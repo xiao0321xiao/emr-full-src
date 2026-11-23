@@ -369,8 +369,7 @@ export function buildPrintHtml(
     </div>`
     : '';
 
-  // 诊疗意见 HTML：按治疗计划分类展示
-  const treatmentItems: string[] = [];
+  // 诊疗意见 HTML：按治疗计划分类展示，旧数据 type=general 时按 key/name 归入对应小节
   const treatmentPlan = record.treatmentPlan ?? [];
   type TreatmentPlanType = 'drug' | 'surgery' | 'psychotherapy' | 'physical' | 'nursing' | 'assessment' | 'exam' | 'general';
 
@@ -387,6 +386,28 @@ export function buildPrintHtml(
     return 'general';
   };
 
+  const treatmentSections = new Map<string, string[]>();
+  const addTreatmentSection = (label: string, body: string) => {
+    const text = String(body || '').trim();
+    if (!text) return;
+    const list = treatmentSections.get(label) ?? [];
+    list.push(text);
+    treatmentSections.set(label, list);
+  };
+
+  const inferGeneralLabel = (t: ClinicTreatmentItem): string => {
+    const key = String((t as ClinicTreatmentItem & { key?: string }).key || '').toLowerCase();
+    const name = String(t.name || '');
+    if (key === 'exam' || name.includes('检查')) return '相关检查';
+    if (key === 'medication' || name.includes('药物')) return '药物治疗';
+    if (key === 'psychotherapy' || name.includes('心理治疗')) return '心理治疗';
+    if (key === 'nursing' || name.includes('护理')) return '护理与照护';
+    if (key === 'followup' || name.includes('复诊')) return '复诊安排';
+    if (key === 'rtms' || name.includes('经颅磁')) return '物理治疗';
+    if (key === 'mect' || name.includes('电休克')) return '物理治疗';
+    return '其他治疗';
+  };
+
   const drugs = treatmentPlan.filter((t) => normalizeType(t) === 'drug');
   const surgeries = treatmentPlan.filter((t) => normalizeType(t) === 'surgery');
   const psychotherapies = treatmentPlan.filter((t) => normalizeType(t) === 'psychotherapy');
@@ -398,102 +419,94 @@ export function buildPrintHtml(
   );
 
   if (drugs.length > 0) {
-    treatmentItems.push(
-      `<div>药物治疗：${drugs
-        .map((t: ClinicTreatmentItem) => {
-          const d = t as { dosage?: string; usage?: string; frequency?: string; specLabel?: string };
-          const spec = d.specLabel ? `（${d.specLabel}）` : '';
-          const usage = [d.dosage, d.usage, d.frequency].filter(Boolean).join('，');
-          return `${t.name}${spec}${usage ? `，${usage}` : ''}`;
-        })
-        .join('、')}</div>`,
-    );
+    addTreatmentSection('药物治疗', drugs
+      .map((t: ClinicTreatmentItem) => {
+        const d = t as { dosage?: string; usage?: string; frequency?: string; specLabel?: string };
+        const spec = d.specLabel ? `（${d.specLabel}）` : '';
+        const usage = [d.dosage, d.usage, d.frequency].filter(Boolean).join('，');
+        return `${t.name}${spec}${usage ? `，${usage}` : ''}`;
+      })
+      .join('、'));
   }
 
   if (surgeries.length > 0) {
-    treatmentItems.push(
-      `<div>手术：${surgeries
-        .map((s: ClinicTreatmentItem) => {
-          const parts: string[] = [];
-          const sd = s as {
-            surgeryDate?: string;
-            anesthesia?: string;
-            surgeon?: string;
-            refused?: boolean;
-            department?: string;
-            departments?: string[];
-          };
-          if (sd.surgeryDate) parts.push(sd.surgeryDate);
-          if (sd.anesthesia) parts.push(sd.anesthesia);
-          if (sd.surgeon) parts.push(`术者：${resolveSurgeonName(sd.surgeon)}`);
-          const depts = sd.departments && sd.departments.length > 0
-            ? sd.departments.join('、')
-            : sd.department;
-          if (depts) parts.push(`${depts}`);
-          const base = parts.length > 0
-            ? `${s.name}（${parts.join('，')}）`
-            : s.name;
-          const suffix = sd.refused ? '（患者拒绝）' : '';
-          return `${base}${suffix}`;
-        })
-        .join('、')}</div>`,
-    );
+    addTreatmentSection('手术', surgeries
+      .map((s: ClinicTreatmentItem) => {
+        const parts: string[] = [];
+        const sd = s as {
+          surgeryDate?: string;
+          anesthesia?: string;
+          surgeon?: string;
+          refused?: boolean;
+          department?: string;
+          departments?: string[];
+        };
+        if (sd.surgeryDate) parts.push(sd.surgeryDate);
+        if (sd.anesthesia) parts.push(sd.anesthesia);
+        if (sd.surgeon) parts.push(`术者：${resolveSurgeonName(sd.surgeon)}`);
+        const depts = sd.departments && sd.departments.length > 0
+          ? sd.departments.join('、')
+          : sd.department;
+        if (depts) parts.push(`${depts}`);
+        const base = parts.length > 0
+          ? `${s.name}（${parts.join('，')}）`
+          : s.name;
+        const suffix = sd.refused ? '（患者拒绝）' : '';
+        return `${base}${suffix}`;
+      })
+      .join('、'));
   }
 
   if (psychotherapies.length > 0) {
-    treatmentItems.push(
-      `<div>心理治疗：${psychotherapies
-        .map((t: ClinicTreatmentItem) => t.name)
-        .join('、')}</div>`,
-    );
+    addTreatmentSection('心理治疗', psychotherapies
+      .map((t: ClinicTreatmentItem) => t.name)
+      .join('、'));
   }
 
   if (physicals.length > 0) {
-    treatmentItems.push(
-      `<div>物理治疗：${physicals
-        .map((t: ClinicTreatmentItem) => t.name)
-        .join('、')}</div>`,
-    );
+    addTreatmentSection('物理治疗', physicals
+      .map((t: ClinicTreatmentItem) => t.name)
+      .join('、'));
   }
 
   if (nursings.length > 0) {
-    treatmentItems.push(
-      `<div>护理与照护：${nursings
-        .map((t: ClinicTreatmentItem) => t.name)
-        .join('、')}</div>`,
-    );
+    addTreatmentSection('护理与照护', nursings
+      .map((t: ClinicTreatmentItem) => t.name)
+      .join('、'));
   }
 
   if (exams.length > 0) {
-    treatmentItems.push(
-      `<div>相关检查：${exams
-        .map((t: ClinicTreatmentItem) => t.name)
-        .join('、')}</div>`,
-    );
+    addTreatmentSection('相关检查', exams
+      .map((t: ClinicTreatmentItem) => t.name)
+      .join('、'));
   }
 
-  if (generals.length > 0) {
-    treatmentItems.push(
-      `<div>其他治疗：${generals
-        .map((t: ClinicTreatmentItem) => {
-          const extra = t as { refused?: boolean };
-          const suffix = extra.refused ? '（患者拒绝）' : '';
-          return `${t.name}${suffix}`;
-        })
-        .join('、')}</div>`,
-    );
+  // 旧数据里大量 type=general 的治疗项，按 key/name 归入对应小节，避免全部堆成“其他治疗”
+  for (const t of generals) {
+    const extra = t as { details?: string; refused?: boolean };
+    const label = inferGeneralLabel(t);
+    const details = String(extra.details || '').trim();
+    const refused = extra.refused ? '（患者拒绝）' : '';
+    const body = details
+      ? `${details}${refused}`
+      : (String(t.name || '').trim() !== label ? `${t.name}${refused}` : '');
+    addTreatmentSection(label, body);
   }
 
+  const treatmentItems = Array.from(treatmentSections.entries())
+    .map(([label, parts]) => `<div><span class="treatment-label">${label}：</span>${parts.join('；')}</div>`);
+
+  // 非药物治疗/健康教育是独立叙述块，带标题输出，避免两个“1.”编号列表混在一起
   if (record.nonDrugTreatment) {
     const isHtml = /^\s*</.test(record.nonDrugTreatment);
     treatmentItems.push(
-      `<div class="${isHtml ? '' : 'whitespace-pre-wrap'}">${record.nonDrugTreatment}</div>`,
+      `<div><span class="treatment-label">非药物治疗：</span><span class="${isHtml ? '' : 'whitespace-pre-wrap'}">${record.nonDrugTreatment}</span></div>`,
     );
   }
   if (record.healthEducation) {
     const isHtml = /^\s*</.test(record.healthEducation);
     treatmentItems.push(
-      `<div class="${isHtml ? '' : 'whitespace-pre-wrap'}">${record.healthEducation}</div>`,
+      `<div><span class="treatment-label">健康教育：</span><span class="${isHtml ? '' : 'whitespace-pre-wrap'}">${record.healthEducation}</span></div>`,
     );
   }
 
@@ -660,8 +673,10 @@ export function buildPrintHtml(
            <div class="section-body prescription-list">
              ${record.prescriptions
                .map((p: ClinicPrescriptionItem, index: number) => {
-                 const drugName = getDrugDisplayName(p.drugKey, p.drugName);
                  const pAny = p as unknown as Record<string, unknown>;
+                 const rawKey = String(p.drugKey ?? pAny.drug_key ?? '').trim();
+                 const rawName = String(p.drugName ?? pAny.drug_name ?? pAny.customName ?? pAny.custom_name ?? pAny.name ?? '').trim();
+                 const drugName = getDrugDisplayName(rawKey, rawName);
                  const manufacturer = String(p.manufacturer ?? pAny.factory ?? pAny.producer ?? '').trim();
                  const spec = String(pAny.specification ?? pAny.spec ?? p.specLabel ?? '').trim();
                  const qtyUnit = p.quantityUnit || (p.quantity ? '盒' : '');
@@ -1004,6 +1019,9 @@ export function buildPrintHtml(
     }
     .indent-list {
       padding-left: 2em;
+    }
+    .treatment-label {
+      font-weight: 600;
     }
     .indent-list > div {
       padding: 1px 0;
