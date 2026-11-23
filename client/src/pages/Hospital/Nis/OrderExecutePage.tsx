@@ -451,6 +451,8 @@ export default function OrderExecutePage() {
 
   /* 统计卡与当前范围/患者筛选保持一致，避免顶部数字与列表条数对不上 */
   const scopeOrders = normalizedOrders.filter((o) => {
+    /* 选了具体患者时以患者为准，否则按住院/门诊范围统计，保证卡片数字与列表一致 */
+    if (selectedPatientId) return o.inpatientId === selectedPatientId;
     const type = patientMap[o.inpatientId]?.patientType;
     if (scopeFilter === 'inpatient') return type === '住院';
     if (scopeFilter === 'outpatient') return type === '门诊';
@@ -912,10 +914,14 @@ ${headerHtml}
 
       {/* 统计 */}
       <div className="grid grid-cols-4 gap-3" data-ai-section-type="card-stat">
-        <Card className="overflow-hidden">
+        <Card
+          className="overflow-hidden cursor-pointer hover:border-blue-300 transition-colors"
+          onClick={() => setActiveTab('pending')}
+          title="点击查看待处理医嘱（含已核对未执行）"
+        >
           <CardContent className="p-4 flex items-center justify-between">
             <div>
-              <div className="text-2xl font-bold text-slate-800">{pendingCount}</div>
+              <div className="text-2xl font-bold text-slate-800">{todoTabCount}</div>
               <div className="text-sm text-slate-500">待处理</div>
             </div>
             <div className="w-10 h-10 rounded-lg bg-amber-100 text-amber-600 flex items-center justify-center">
@@ -923,7 +929,11 @@ ${headerHtml}
             </div>
           </CardContent>
         </Card>
-        <Card className="overflow-hidden">
+        <Card
+          className="overflow-hidden cursor-pointer hover:border-blue-300 transition-colors"
+          onClick={() => setActiveTab('pending')}
+          title="点击查看已核对医嘱（在「待处理」里继续执行）"
+        >
           <CardContent className="p-4 flex items-center justify-between">
             <div>
               <div className="text-2xl font-bold text-slate-800">{verifiedCount}</div>
@@ -934,7 +944,11 @@ ${headerHtml}
             </div>
           </CardContent>
         </Card>
-        <Card className="overflow-hidden">
+        <Card
+          className="overflow-hidden cursor-pointer hover:border-blue-300 transition-colors"
+          onClick={() => setActiveTab('done')}
+          title="点击查看已执行医嘱"
+        >
           <CardContent className="p-4 flex items-center justify-between">
             <div>
               <div className="text-2xl font-bold text-emerald-600">{executedCount}</div>
@@ -945,7 +959,11 @@ ${headerHtml}
             </div>
           </CardContent>
         </Card>
-        <Card className="overflow-hidden">
+        <Card
+          className="overflow-hidden cursor-pointer hover:border-blue-300 transition-colors"
+          onClick={() => setActiveTab('done')}
+          title="点击查看已停止医嘱"
+        >
           <CardContent className="p-4 flex items-center justify-between">
             <div>
               <div className="text-2xl font-bold text-slate-600">{stoppedCount}</div>
