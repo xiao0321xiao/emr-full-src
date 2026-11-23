@@ -82,7 +82,7 @@ export default function ConsentNarcoticsPage() {
     guardianRelation: '',
     doctorName: '乐可',
     doctorSigned: false,
-    signDate: formatDate(new Date()),
+    signDate: '',
     guardianSignDate: '',
   };
 
@@ -129,6 +129,12 @@ export default function ConsentNarcoticsPage() {
         patientName: '',
         idCardNo: '',
         patientNo: '',
+        patientSignature: '',
+        guardianName: '',
+        guardianRelation: '',
+        guardianSignDate: '',
+        doctorSigned: false,
+        signDate: '',
       }));
       return;
     }
@@ -138,6 +144,12 @@ export default function ConsentNarcoticsPage() {
       patientName: patient.name,
       idCardNo: patient.idCard || '',
       patientNo: patient.patientNo || '',
+      patientSignature: '',
+      guardianName: '',
+      guardianRelation: '',
+      guardianSignDate: '',
+      doctorSigned: false,
+      signDate: formatDate(new Date()),
     }));
   };
 

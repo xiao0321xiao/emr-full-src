@@ -381,6 +381,9 @@ export default function ConsentSurgeryPage() {
   const handlePatientChange = (patient: Patient | null) => {
     if (!patient) {
       setSelectedPatientId('');
+      setSelectedDeptId('');
+      setSelectedBedId('');
+      setWardOptions([]);
       setPatientName('');
       setPatientGender('');
       setPatientAge('');
@@ -390,6 +393,25 @@ export default function ConsentSurgeryPage() {
       setPatientNo('');
       setPreDiagnosisItems([]);
       setCustomDiagnoses([]);
+      setSurgeries(['']);
+      setSurgeryGrade('');
+      setSurgeryIcd9('');
+      setAnesthesia('');
+      setSelectedRisks([]);
+      setOtherRisks('');
+      setAlternative('');
+      setConsentOpinion('');
+      setPatientSignature('');
+      setPatientSigUrl('');
+      setFamilySignature('');
+      setFamilySigUrl('');
+      setFamilyRelation('');
+      setFamilySignDate('');
+      setConsentDate('');
+      setSurgeonName('');
+      setDoctorSigned(false);
+      setSeniorDoctorName('');
+      setSeniorDoctorSigned(false);
       return;
     }
     setSelectedPatientId(patient.id);
@@ -445,6 +467,10 @@ export default function ConsentSurgeryPage() {
   };
 
   useEffect(() => {
+    if (!selectedPatientId) {
+      setConsentDate('');
+      return;
+    }
     const today = new Date();
     const dateStr = today.toISOString().split('T')[0];
     setConsentDate(dateStr);
