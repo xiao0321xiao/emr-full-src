@@ -31,6 +31,8 @@ import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { getAllRecords, saveRecord } from '@client/src/data/clinic';
 import type { ClinicRecord } from '@client/src/data/clinic';
+import { listDocRecords, updateDocRecord } from '@client/src/api/emr-docs';
+import type { DocRecord } from '@shared/api.interface';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
 
@@ -51,7 +53,7 @@ interface QualityRecord {
   qcOpinion?: string;
   qcDoctor?: string;
   qcTime?: string;
-  source?: 'clinic' | 'manual';
+  source?: 'clinic' | 'manual' | 'doc';
   gender?: string;
   age?: string | number;
   diagnosis?: string;
@@ -59,6 +61,35 @@ interface QualityRecord {
 }
 
 const QC_STORAGE_KEY = 'emr_quality_records';
+
+/** 电子病历文书（doc_records）转质控列表项，使提交后的文书进入待质控队列 */
+function docRecordToQuality(rec: DocRecord): QualityRecord {
+  const form = rec.formData || {};
+  const pick = (names: string[]): string => {
+    for (const name of names) {
+      const value = form[name];
+      if (typeof value === 'string' && value.trim()) return value.trim();
+      if (Array.isArray(value) && value.length > 0) {
+        const joined = value.filter(Boolean).join('、');
+        if (joined) return joined;
+      }
+    }
+    return '';
+  };
+  return {
+    id: rec.id,
+    recordNo: rec.docId,
+    patientName: rec.patientName || pick(['姓名', '患者姓名', '病人姓名']) || '未知患者',
+    department: pick(['科室', '病区', '就诊科室']) || '电子病历',
+    score: 0,
+    doctor: rec.doctorName || pick(['医师', '医生签名', '记录医师']) || '',
+    time: String(rec.updatedAt || rec.createdAt || '').slice(0, 10),
+    status: '待质控',
+    content: rec.docName || '电子病历文书',
+    diagnosis: pick(['诊断', '初步诊断', '入院诊断', '门诊诊断']),
+    source: 'doc',
+  };
+}
 
 function loadQualityRecords(): QualityRecord[] {
   const results: QualityRecord[] = [];
@@ -185,18 +216,49 @@ export default function QualityListPage() {
   const [editSuggestions, setEditSuggestions] = useState('');
   const [viewMode, setViewMode] = useState(false);
 
-  // 初始化加载质控记录
+  // 初始化加载质控记录：本地质控台账 + 门诊病历 + 已提交的电子病历文书
   useEffect(() => {
+    let alive = true;
     setRecords(loadQualityRecords());
+    void listDocRecords()
+      .then((res) => {
+        if (!alive) return;
+        const pendingDocs = (res.items || []).filter(
+          (r) => r.status === 'pending_review' || r.status === 'qc_pending',
+        );
+        if (pendingDocs.length === 0) return;
+        setRecords((prev) => {
+          const seen = new Set(prev.map((r) => r.id));
+          const added = pendingDocs
+            .filter((r) => !seen.has(r.id))
+            .map(docRecordToQuality);
+          if (added.length === 0) return prev;
+          return [...prev, ...added].sort((a, b) => (b.time || '').localeCompare(a.time || ''));
+        });
+      })
+      .catch((err: unknown) => {
+        logger.warn('读取电子病历文书待质控队列失败', err);
+      });
+    return () => {
+      alive = false;
+    };
   }, []);
 
   const handleApprove = (id: string) => {
+    const target = records.find((r) => r.id === id);
     setRecords((prev) => {
       const updated = prev.map((r) => (r.id === id ? { ...r, status: '已完成' as const } : r));
       saveQualityRecords(updated);
       return updated;
     });
-    setClinicQcStatus(id, 'approved');
+    if (target?.source === 'doc') {
+      void updateDocRecord(id, { status: 'qc_done' }).catch((err: unknown) => {
+        logger.error('更新电子病历文书质控状态失败', err);
+        toast.error('质控结果已本地保存，但文书状态同步失败，请稍后重试');
+      });
+    } else {
+      setClinicQcStatus(id, 'approved');
+    }
     toast.success('质控审核已通过');
   };
 
