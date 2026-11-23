@@ -68,6 +68,7 @@ import type { HisOrder, CreateHisOrderRequest } from '@shared/api.interface';
 interface OrderItem {
   id: string;
   orderType?: 'long_term' | 'temporary';
+  inpatientId?: string;
   type: string;
   name: string;
   specification: string;
@@ -281,6 +282,7 @@ const normalizeOrderStatus = (status?: string): string => {
 const normalizeBackendOrder = (order: HisOrder): OrderItem => ({
   id: order.id,
   orderType: order.orderType,
+  inpatientId: order.inpatientId,
   type: categoryLabel(order.orderCategory),
   name: order.content,
   specification: (order as { specification?: string }).specification || '-',
@@ -319,6 +321,8 @@ export default function EmrOrdersPage() {
   const [activeTab, setActiveTab] = useState<'all' | 'long-term' | 'temp'>('all');
   const [orderCategory, setOrderCategory] = useState<string>('all');
   const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
+  // EMR 当前患者可能是住院记录 id（IN_<患者主档id>_<序号>），医嘱表与草稿都按患者主档 id 存取
+  const patientMasterId = selectedPatient?.id?.match(/^IN_(.+)_\d+$/)?.[1] || selectedPatient?.id || '';
   /* 与全局患者上下文同步：选中患者后其它工作台页签保持一致，未手动选择时自动带出当前患者 */
   const [globalPatient] = useEmrPatientSafe();
   useEffect(() => {
@@ -370,7 +374,9 @@ export default function EmrOrdersPage() {
 
   useEffect(() => {
     let cancelled = false;
-    const patientId = selectedPatient?.id;
+    const rawPatientId = selectedPatient?.id;
+    // EMR 当前患者可能是住院记录 id（IN_<患者主档id>_<序号>），医嘱表存的是患者主档 id，这里统一还原
+    const patientId = rawPatientId?.match(/^IN_(.+)_\d+$/)?.[1] || rawPatientId;
     if (!patientId) {
       setLongTermOrders([]);
       setTempOrders([]);
@@ -384,13 +390,16 @@ export default function EmrOrdersPage() {
           listOrders({ inpatientId: patientId, orderType: 'temporary' }),
         ]);
         if (cancelled) return;
-        // 本地/云端接口可能忽略 orderType 过滤参数而返回全部医嘱，这里按 orderType 再兜底拆分，避免长期/临时页签重复计数
+        // 本地/云端接口可能忽略 inpatientId/orderType 过滤参数而返回全部医嘱，这里按患者主档 id 和 orderType 双重兜底，
+        // 避免其他住院患者的医嘱串到当前患者，也避免长期/临时页签重复计数
+        const belongsToPatient = (order: OrderItem) =>
+          !order.inpatientId || String(order.inpatientId) === String(patientId);
         const normalizedLong = longRows
           .map(normalizeBackendOrder)
-          .filter((order) => order.orderType !== 'temporary');
+          .filter((order) => belongsToPatient(order) && order.orderType !== 'temporary');
         const normalizedTemp = tempRows
           .map(normalizeBackendOrder)
-          .filter((order) => order.orderType === 'temporary');
+          .filter((order) => belongsToPatient(order) && order.orderType === 'temporary');
         setLongTermOrders(normalizedLong);
         setTempOrders(normalizedTemp);
         setSelectedOrders([]);
@@ -521,7 +530,7 @@ export default function EmrOrdersPage() {
     for (const item of pendingItems) {
       try {
         const created = await createOrder({
-          inpatientId: selectedPatient.id,
+          inpatientId: patientMasterId,
           orderType: isLongTerm ? 'long_term' : 'temporary',
           orderCategory: categoryToBackend(item.type),
           content: item.name,
@@ -585,7 +594,7 @@ export default function EmrOrdersPage() {
       toast.error('请先选择患者');
       return;
     }
-    persistWorkbenchDrafts(selectedPatient.id, longTermOrders, tempOrders);
+    persistWorkbenchDrafts(patientMasterId, longTermOrders, tempOrders);
     const count = [...longTermOrders, ...tempOrders].filter(isLocalDraftOrder).length;
     toast.success(count > 0
       ? `草稿已保存（${count} 条），护士站医嘱执行页可直接读取`
@@ -664,7 +673,7 @@ export default function EmrOrdersPage() {
     let item: OrderItem | null = null;
     try {
       const created = await createOrder({
-        inpatientId: selectedPatient.id,
+        inpatientId: patientMasterId,
         orderType,
         orderCategory: categoryToBackend(orderForm.type),
         content: name,
@@ -712,11 +721,11 @@ export default function EmrOrdersPage() {
     if (actingIsLongTerm) {
       const next = [...longTermOrders, item];
       setLongTermOrders(next);
-      persistWorkbenchDrafts(selectedPatient.id, next, tempOrders);
+      persistWorkbenchDrafts(patientMasterId, next, tempOrders);
     } else {
       const next = [...tempOrders, item];
       setTempOrders(next);
-      persistWorkbenchDrafts(selectedPatient.id, longTermOrders, next);
+      persistWorkbenchDrafts(patientMasterId, longTermOrders, next);
     }
     setOrderFormOpen(false);
   };
@@ -833,7 +842,7 @@ export default function EmrOrdersPage() {
         : 'long_term';
       try {
         const created = await createOrder({
-          inpatientId: selectedPatient.id,
+          inpatientId: patientMasterId,
           orderType,
           orderCategory: categoryToBackend(type),
           content: s.content,
@@ -1285,7 +1294,17 @@ export default function EmrOrdersPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {visibleOrders.map((order: OrderItem) => {
+                  {visibleOrders.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={6} className="h-48 text-center text-sm text-slate-400">
+                        <div className="flex flex-col items-center gap-2">
+                          <ListTodo className="w-8 h-8 text-slate-300" />
+                          <span>当前患者暂无{activeTab === 'long-term' ? '长期' : activeTab === 'temp' ? '临时' : ''}医嘱</span>
+                          <span className="text-xs text-slate-400">可在上方搜索添加，或切换左侧患者</span>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ) : visibleOrders.map((order: OrderItem) => {
                     const isTemp = order.orderType === 'temp' || order.orderType === 'temporary';
                     return (
                       <TableRow key={order.id} className="hover:bg-slate-50">

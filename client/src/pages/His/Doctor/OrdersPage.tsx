@@ -248,6 +248,8 @@ const BILLING_STATUS_MAP: Record<string, { label: string; className: string }> =
 export default function OrdersPage() {
   const [patients, setPatients] = useState<HisInpatient[]>([]);
   const [selectedPatient, setSelectedPatient] = useState<HisInpatient | null>(null);
+  // 医嘱表存患者主档 id；住院记录 id（IN_xxx_1）只用于住院床位/住院号展示
+  const orderPatientId = selectedPatient?.patientId || selectedPatient?.id || '';
   const [patientsLoading, setPatientsLoading] = useState(true);
   const [ordersLoading, setOrdersLoading] = useState(false);
   const [orders, setOrders] = useState<HisOrder[]>([]);
@@ -348,12 +350,15 @@ export default function OrdersPage() {
       try {
         // stat 医嘱作为 temporary 的子集，全部加载后再过滤
         const queryType = activeTab === 'stat' ? 'temporary' : activeTab;
+        const patientScope = selectedPatient.patientId || selectedPatient.id;
         const data = await api.his.listOrders({
-          inpatientId: selectedPatient.id,
+          inpatientId: patientScope,
           orderType: queryType as 'long_term' | 'temporary',
         });
         if (!cancelled) {
-          const enriched = enrichOrdersWithExtras(data);
+          // 本地接口可能忽略 inpatientId 过滤，这里按患者主档 id 再兜底收敛，避免把其他住院患者的医嘱串进来
+          const scoped = data.filter((order) => !order.inpatientId || String(order.inpatientId) === String(patientScope));
+          const enriched = enrichOrdersWithExtras(scoped);
           setOrders(enriched);
           syncOrdersToStorage(enriched);
         }
@@ -437,7 +442,7 @@ export default function OrdersPage() {
     if (!pendingSkinTestDrug || !selectedPatient) return;
     // 创建皮试医嘱（临时）
     api.his.createOrder({
-      inpatientId: selectedPatient.id,
+      inpatientId: orderPatientId,
       orderType: 'temporary',
       orderCategory: 'nursing',
       content: getSkinTestOrderContent(pendingSkinTestDrug),
@@ -455,7 +460,7 @@ export default function OrdersPage() {
       // 皮试医嘱开立后，刷新列表但不开主药
       if (selectedPatient) {
         api.his.listOrders({
-          inpatientId: selectedPatient.id,
+          inpatientId: orderPatientId,
           orderType: 'temporary',
         }).then((data) => {
           const enriched = enrichOrdersWithExtras(data);
@@ -606,7 +611,7 @@ export default function OrdersPage() {
         // 检查医嘱：每个项目生成一条
         for (const item of selectedExamItems) {
           const result = await api.his.createOrder({
-            inpatientId: selectedPatient.id,
+            inpatientId: orderPatientId,
             orderType: actualOrderType,
             orderCategory: 'examination',
             content: item.name,
@@ -643,7 +648,7 @@ export default function OrdersPage() {
            const itemRemark = [remark, item.note].filter(Boolean).join('；') || undefined;
            const orderDays = activeTab === 'long_term' ? item.days : undefined;
            const result = await api.his.createOrder({
-             inpatientId: selectedPatient.id,
+             inpatientId: orderPatientId,
              orderType: actualOrderType,
              orderCategory: 'drug',
              content,
@@ -664,7 +669,7 @@ export default function OrdersPage() {
         const gradePart = surgeryGrade ? `（${surgeryGrade}）` : '';
         const content = `${selectedSurgery.name}${gradePart}`;
         const result = await api.his.createOrder({
-          inpatientId: selectedPatient.id,
+          inpatientId: orderPatientId,
           orderType: actualOrderType,
           orderCategory: 'examination',
           content,
@@ -676,7 +681,7 @@ export default function OrdersPage() {
         allExtras[result.id] = { orderUrgency: urgency };
       } else if (orderCategory === 'treatment') {
         const result = await api.his.createOrder({
-          inpatientId: selectedPatient.id,
+          inpatientId: orderPatientId,
           orderType: actualOrderType,
           orderCategory: 'treatment',
           content: selectedTreatment,
@@ -692,7 +697,7 @@ export default function OrdersPage() {
           : '';
         const content = nursingLevel + nursingDetail;
         const result = await api.his.createOrder({
-          inpatientId: selectedPatient.id,
+          inpatientId: orderPatientId,
           orderType: actualOrderType,
           orderCategory: 'nursing',
           content,
@@ -709,7 +714,7 @@ export default function OrdersPage() {
       // 刷新列表
       const queryType = activeTab === 'stat' ? 'temporary' : actualOrderType;
       const data = await api.his.listOrders({
-        inpatientId: selectedPatient.id,
+        inpatientId: orderPatientId,
         orderType: queryType,
       });
       const enriched = enrichOrdersWithExtras(data);
@@ -728,7 +733,7 @@ export default function OrdersPage() {
               orders: newDrugOrders,
               patient: selectedPatient.patientName,
               patientNo: selectedPatient.inpatientNo,
-              patientId: selectedPatient.id,
+              patientId: orderPatientId,
               dept: selectedPatient.currentDeptName || '—',
               doctor: doctorName || '开方医生',
               diagnosis: selectedPatient.diagnosis || undefined,
@@ -761,7 +766,7 @@ export default function OrdersPage() {
       if (selectedPatient) {
         const queryType = activeTab === 'stat' ? 'temporary' : (activeTab as 'long_term' | 'temporary');
         const data = await api.his.listOrders({
-          inpatientId: selectedPatient.id,
+          inpatientId: orderPatientId,
           orderType: queryType,
         });
         const enriched = enrichOrdersWithExtras(data);
@@ -783,7 +788,7 @@ export default function OrdersPage() {
       if (selectedPatient) {
         const queryType = activeTab === 'stat' ? 'temporary' : (activeTab as 'long_term' | 'temporary');
         const data = await api.his.listOrders({
-          inpatientId: selectedPatient.id,
+          inpatientId: orderPatientId,
           orderType: queryType,
         });
         const enriched = enrichOrdersWithExtras(data);
@@ -1177,18 +1182,16 @@ export default function OrdersPage() {
                      暂无{activeTab === 'long_term' ? '长期' : activeTab === 'temporary' ? '临时' : '即刻'}医嘱
                    </div>
                  ) : (
-                   <table className="w-full text-sm">
+                   <table className="w-full min-w-[740px] table-fixed text-sm">
                      <thead className="bg-slate-50 sticky top-0">
                        <tr>
                          <th className="px-3 py-2 text-left font-medium text-slate-600 border-b border-slate-200 w-10">序号</th>
-                         <th className="px-3 py-2 text-left font-medium text-slate-600 border-b border-slate-200 w-40">开嘱时间</th>
-                         <th className="px-3 py-2 text-left font-medium text-slate-600 border-b border-slate-200">医嘱内容</th>
-                         <th className="px-3 py-2 text-left font-medium text-slate-600 border-b border-slate-200 w-28">剂量/频次</th>
-                         <th className="px-3 py-2 text-left font-medium text-slate-600 border-b border-slate-200 w-16">用法</th>
-                         <th className="px-3 py-2 text-left font-medium text-slate-600 border-b border-slate-200 w-16">医生</th>
-                         <th className="px-3 py-2 text-left font-medium text-slate-600 border-b border-slate-200 w-20">状态</th>
-                         <th className="px-3 py-2 text-left font-medium text-slate-600 border-b border-slate-200 w-20">计费</th>
-                         <th className="px-3 py-2 text-left font-medium text-slate-600 border-b border-slate-200 w-28">操作</th>
+                         <th className="px-3 py-2 text-left font-medium text-slate-600 border-b border-slate-200 w-24">开嘱时间</th>
+                         <th className="px-3 py-2 text-left font-medium text-slate-600 border-b border-slate-200 min-w-[220px]">医嘱内容</th>
+                         <th className="px-3 py-2 text-left font-medium text-slate-600 border-b border-slate-200 w-24">剂量/频次</th>
+                         <th className="px-3 py-2 text-left font-medium text-slate-600 border-b border-slate-200 w-20">用法</th>
+                         <th className="px-3 py-2 text-left font-medium text-slate-600 border-b border-slate-200 w-24">状态/计费</th>
+                         <th className="px-3 py-2 text-left font-medium text-slate-600 border-b border-slate-200 w-24">操作</th>
                        </tr>
                      </thead>
                      <tbody>
@@ -1225,31 +1228,32 @@ export default function OrdersPage() {
                                    {orderTypeTag.label}
                                  </span>
                                  <div className="flex-1 min-w-0">
-                                   <div className="font-medium">{order.content}</div>
+                                   <div className="font-medium break-words">{order.content}</div>
                                    {order.remark && (
                                      <div className="text-xs text-slate-400 mt-0.5">备注：{order.remark}</div>
+                                   )}
+                                   {order.doctorName && (
+                                     <div className="text-[11px] text-slate-400 mt-0.5">医师：{order.doctorName}</div>
                                    )}
                                  </div>
                                </div>
                              </td>
                              <td className="px-3 py-2 text-slate-600 text-xs">
-                               {order.dosage || '—'}
-                               {order.frequency ? ` / ${order.frequency}` : ''}
+                               {[order.dosage, order.frequency].filter(Boolean).join(' / ') || '—'}
                              </td>
                              <td className="px-3 py-2 text-slate-600 text-xs">{order.route || '—'}</td>
-                             <td className="px-3 py-2 text-slate-600 text-xs">{order.doctorName || '—'}</td>
                              <td className="px-3 py-2">
-                               <span className={`inline-block px-2 py-0.5 text-xs rounded-full font-medium ${statusInfo.className}`}>
-                                 {statusInfo.label}
-                               </span>
+                               <div className="flex flex-col items-start gap-1">
+                                 <span className={`inline-block px-2 py-0.5 text-xs rounded-full font-medium ${statusInfo.className}`}>
+                                   {statusInfo.label}
+                                 </span>
+                                 <span className={`inline-block px-2 py-0.5 text-[10px] rounded-full font-medium ${billingInfo.className}`}>
+                                   {billingInfo.label}
+                                 </span>
+                               </div>
                              </td>
-                             <td className="px-3 py-2">
-                               <span className={`inline-block px-2 py-0.5 text-xs rounded-full font-medium ${billingInfo.className}`}>
-                                 {billingInfo.label}
-                               </span>
-                             </td>
-                             <td className="px-3 py-2">
-                               <div className="flex items-center gap-1 flex-wrap">
+                             <td className="px-3 py-2 whitespace-nowrap">
+                               <div className="flex items-center gap-1 whitespace-nowrap">
                                  {canExecute && (
                                    <button
                                      onClick={() => handleExecuteOrder(order.id)}
