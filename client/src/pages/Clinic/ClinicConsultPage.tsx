@@ -770,6 +770,59 @@ const ClinicConsultPage = () => {
       }
     }
 
+    // 体格检查（与公共门诊病历打印口径一致：一般情况 + 神经精神检查 + 补充说明 + 专科检查）
+    const physExam = record.physicalExam;
+    const neuroFieldDefs = [
+      { label: '意识', items: physExam?.consciousness ?? [], notes: physExam?.consciousnessNotes ?? '' },
+      { label: '定向力', items: physExam?.orientation ?? [], notes: physExam?.orientationNotes ?? '' },
+      { label: '感知觉', items: physExam?.perception ?? [], notes: physExam?.perceptionNotes ?? '' },
+      { label: '思维', items: physExam?.thinking ?? [], notes: physExam?.thinkingNotes ?? '' },
+      { label: '情感', items: physExam?.emotion ?? [], notes: physExam?.emotionNotes ?? '' },
+      { label: '认知功能', items: physExam?.cognition ?? [], notes: physExam?.cognitionNotes ?? '' },
+      { label: '意志行为', items: physExam?.behavior ?? [], notes: physExam?.behaviorNotes ?? '' },
+    ];
+    const neuroRows: string[] = [];
+    neuroFieldDefs.forEach((f) => {
+      const validItems = (f.items || []).filter((s: string) => s && s.trim().length > 0);
+      const mainContent = validItems.join('、');
+      const noteText = (f.notes || '').trim();
+      const fullContent = noteText
+        ? (mainContent ? `${mainContent}，${noteText}` : noteText)
+        : mainContent;
+      if (fullContent) neuroRows.push(`<div>${f.label}：${escapeHtml(fullContent)}</div>`);
+    });
+    const physNotesText = (physExam?.notes || '').trim();
+    if (physNotesText) neuroRows.push(`<div>补充说明：${escapeHtml(physNotesText)}</div>`);
+    const generalText = (physExam?.general || '').trim();
+
+    const specialtyRows: string[] = [];
+    const seenSpecialtyNames = new Set<string>();
+    const auxSpecialtyList = record.auxiliaryExamSpecialtyExams ?? [];
+    const oldSpecialtyList = physExam?.customSpecialtyExams ?? [];
+    [...auxSpecialtyList, ...oldSpecialtyList].forEach((item) => {
+      if (!item || !item.name || seenSpecialtyNames.has(item.name)) return;
+      seenSpecialtyNames.add(item.name);
+      const subParts: string[] = [];
+      if (item.examSite) subParts.push(`部位：${escapeHtml(item.examSite)}`);
+      if (item.examPurpose) subParts.push(`目的：${escapeHtml(item.examPurpose)}`);
+      if (item.clinicalDiagnosis) subParts.push(`诊断：${escapeHtml(item.clinicalDiagnosis)}`);
+      const subInfo = subParts.length > 0 ? `（${subParts.join('；')}）` : '';
+      const categoryLabel = item.category ? `${escapeHtml(item.category)}：` : '';
+      specialtyRows.push(`<div>${categoryLabel}${escapeHtml(item.name)}：${escapeHtml(item.result || '待查')}${subInfo}</div>`);
+    });
+
+    const hasPhysicalExamContent = generalText || neuroRows.length > 0 || specialtyRows.length > 0;
+    const physicalExamHtml = hasPhysicalExamContent
+      ? `<div class="print-section">
+      <div class="print-section-title">体 格 检 查</div>
+      <div class="print-section-body">
+        ${generalText ? `<div class="print-rich">一般情况：${generalText.replace(/\r\n|\r|\n/g, '<br>')}</div>` : ''}
+        ${neuroRows.length > 0 ? `<div style="margin-top:4px;">神经精神检查：</div><div class="print-section-body">${neuroRows.join('')}</div>` : ''}
+        ${specialtyRows.length > 0 ? `<div style="margin-top:4px;">专科检查：</div><div class="print-section-body">${specialtyRows.join('')}</div>` : ''}
+      </div>
+    </div>`
+      : '';
+
     // 签名
     const doctorNames = (record.doctorName || '').split(/[,，、]/).filter((n: string) => n && n !== '未设置');
     const doctorsHtml = doctorNames.length > 0
@@ -890,6 +943,8 @@ const ClinicConsultPage = () => {
       <div><strong>家族史：</strong><span class="print-rich-inline">${record.familyHistory || '<span style="color:#94a3b8;">暂无</span>'}</span></div>
     </div>
   </div>
+
+  ${physicalExamHtml}
 
   <div class="print-section">
     <div class="print-section-title">辅助检查 / 评估结果</div>
