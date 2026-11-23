@@ -457,7 +457,7 @@ export default function EmrWorkbenchPage() {
             minHeight: 0,
           }}
         >
-          {/* 左侧模板树 */}
+          {/* 左侧模板树（本地源码版编辑器自带模板树，故本地环境隐藏避免重复） */}
           <div
             style={{
               width: leftWidth,
@@ -467,7 +467,7 @@ export default function EmrWorkbenchPage() {
               background: '#ffffff',
               borderRight: '1px solid #e4e7ed',
               overflow: 'hidden',
-              display: 'flex',
+              display: isLocalHost ? 'none' : 'flex',
               flexDirection: 'column',
             }}
           >
@@ -618,7 +618,7 @@ export default function EmrWorkbenchPage() {
               background: '#ffffff',
               borderRight: '1px solid #e4e7ed',
               cursor: 'pointer',
-              display: 'flex',
+              display: isLocalHost ? 'none' : 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               color: '#909399',
@@ -684,7 +684,7 @@ export default function EmrWorkbenchPage() {
               background: '#ffffff',
               borderLeft: '1px solid #e4e7ed',
               cursor: 'pointer',
-              display: 'flex',
+              display: isLocalHost ? 'none' : 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               color: '#909399',
@@ -694,7 +694,7 @@ export default function EmrWorkbenchPage() {
             {rightCollapsed ? <ChevronLeft size={12} /> : <ChevronRight size={12} />}
           </button>
 
-          {/* 右侧患者与记录面板 */}
+          {/* 右侧患者与记录面板（本地源码版编辑器自带关联患者，故本地环境隐藏避免重复） */}
           <div
             style={{
               width: rightWidth,
@@ -704,7 +704,7 @@ export default function EmrWorkbenchPage() {
               background: '#ffffff',
               borderLeft: '1px solid #e4e7ed',
               overflow: 'hidden',
-              display: 'flex',
+              display: isLocalHost ? 'none' : 'flex',
               flexDirection: 'column',
             }}
           >

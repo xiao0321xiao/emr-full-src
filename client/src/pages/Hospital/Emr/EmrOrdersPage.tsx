@@ -61,6 +61,7 @@ import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
 import { deriveWardFromDept, resolvePatientDisplayNo, getPatientNoLabel } from '@client/src/utils/patient-info';
 import { listOrders, createOrder, stopOrder, deleteOrder } from '@client/src/api/his';
 import { useHisAuth } from '@client/src/hooks/useHisAuth';
+import { useEmrPatientSafe } from '@client/src/pages/Hospital/Emr/EmrPatientContext';
 import type { HisOrder, CreateHisOrderRequest } from '@shared/api.interface';
 
 interface OrderItem {
@@ -315,6 +316,11 @@ export default function EmrOrdersPage() {
   const [activeTab, setActiveTab] = useState<'all' | 'long-term' | 'temp'>('all');
   const [orderCategory, setOrderCategory] = useState<string>('all');
   const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
+  /* 与全局患者上下文同步：选中患者后其它工作台页签保持一致，未手动选择时自动带出当前患者 */
+  const [globalPatient] = useEmrPatientSafe();
+  useEffect(() => {
+    if (!selectedPatient && globalPatient) setSelectedPatient(globalPatient);
+  }, [globalPatient, selectedPatient]);
   /* 开嘱人取当前登录医师实名，未登录时退回默认署名，避免医嘱开立人写死 */
   const { currentUser } = useHisAuth();
   const currentDoctorName = String(currentUser?.realName || currentUser?.username || '').trim() || '乐可';
@@ -1142,7 +1148,7 @@ export default function EmrOrdersPage() {
         {/* 顶部操作栏 */}
         <Card className="overflow-hidden">
           <CardHeader className="py-3 px-4 border-b border-slate-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
-            <CardTitle className="text-base font-medium flex items-center gap-2">
+            <CardTitle className="text-base font-medium flex items-center gap-2 shrink-0 whitespace-nowrap">
               <Pill className="w-4 h-4 text-blue-600" />
               医嘱录入
             </CardTitle>
