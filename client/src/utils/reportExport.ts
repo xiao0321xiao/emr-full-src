@@ -36,18 +36,32 @@ export async function preloadImagesToDataUrl(root: HTMLElement): Promise<void> {
 }
 
 /**
- * 生成报告编号：6位随机字母数字串 + 年月日时分秒
+ * 生成报告编号：6位由 seed 派生的字母数字串 + 测评日期时间
+ * 同一份记录在页面、打印、导出 Word 中必须保持一致，不能每次刷新都变化。
  * 格式示例：A3X9K2-20261020143025
  */
-export function generateReportNo(): string {
+export function generateReportNo(
+  seed?: string,
+  dateInput?: string | number | Date,
+): string {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  let randomPart = '';
-  for (let i = 0; i < 6; i++) {
-    randomPart += chars.charAt(Math.floor(Math.random() * chars.length));
+  const source = (seed || '').trim() || 'PSYCH-REPORT';
+  // FNV-1a 简易哈希，保证同一 seed 得到同一编号
+  let hash = 2166136261;
+  for (let i = 0; i < source.length; i++) {
+    hash ^= source.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
   }
-  const now = new Date();
+  let randomPart = '';
+  let h = hash >>> 0;
+  for (let i = 0; i < 6; i++) {
+    randomPart += chars.charAt(h % chars.length);
+    h = Math.floor(h / chars.length) + (i + 17);
+  }
+  let date = dateInput !== undefined ? new Date(dateInput) : new Date();
+  if (Number.isNaN(date.getTime())) date = new Date();
   const pad = (n: number): string => String(n).padStart(2, '0');
-  const timePart = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+  const timePart = `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`;
   return `${randomPart}-${timePart}`;
 }
 
@@ -546,7 +560,7 @@ function buildReportPrintHtml(
   <div style="display:flex;align-items:flex-end;justify-content:space-between;padding-bottom:12px;margin-bottom:24px;border-bottom:2px solid #2b6cb0;">
     <div style="font-size:22px;font-weight:700;color:#2b6cb0;letter-spacing:1px;">心理测评报告</div>
     <div style="text-align:right;font-size:13px;color:#4a5568;line-height:1.8;">
-      <div>报告编号：${generateReportNo()}</div>
+      <div>报告编号：${generateReportNo(record.id, record.createdAt)}</div>
       <div>测评日期：${testDate}</div>
     </div>
   </div>

@@ -215,7 +215,10 @@ const ReportContent: React.FC<ReportContentProps> = ({
   const safeId: string = record.id || 'unknown';
   const safeCreatedAt: string = record.createdAt || new Date().toISOString();
 
-  const reportNo: string = React.useMemo(() => generateReportNo(), [safeId]);
+  const reportNo: string = React.useMemo(
+    () => generateReportNo(safeId, safeCreatedAt),
+    [safeId, safeCreatedAt],
+  );
 
   // 基于答案重算整份结果，一律以最新算法为准
   // （数据库中总分/因子分/等级/诊断可能为空、键名不匹配或为旧版本结果）
