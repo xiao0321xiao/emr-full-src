@@ -767,13 +767,14 @@ function EditablePatientField({
         <span
           onClick={() => setEditing(true)}
           style={{
-            flex: noEllipsis ? '0 0 auto' : '0 1 auto',
+            flex: noEllipsis ? '0 0 auto' : '1 1 auto',
             minWidth: 0,
+            maxWidth: '100%',
             width: noEllipsis ? 'max-content' : 'auto',
             cursor: 'text',
             whiteSpace: 'nowrap',
-            overflow: 'visible',
-            textOverflow: 'clip',
+            overflow: noEllipsis ? 'visible' : 'hidden',
+            textOverflow: noEllipsis ? 'clip' : 'ellipsis',
             fontSize: autoShrink && value.length > 4 ? '12px' : '11px',
             letterSpacing: autoShrink && value.length > 4 ? '-0.2px' : 'normal',
             color: '#000',
@@ -4227,7 +4228,7 @@ function buildPatientInfoRowHtml(opts: PatientInfoRowOptions): string {
   const dischargeDisplay = patientDischargeDate ? formatChineseDateTime(patientDischargeDate) : dash;
   const assessmentDisplay = assessmentDate ? formatChineseDateTime(assessmentDate) : dash;
   const item = (label: string, value: string): string =>
-    `<div style="display:flex;align-items:baseline;white-space:nowrap;min-width:0;font-size:10px;"><span style="white-space:nowrap;flex-shrink:0;width:5em;text-align:justify;text-align-last:justify;padding-right:4px;font-size:10px;">${label}：</span><span style="flex:1;min-width:0;padding:0 2px;line-height:1.6;text-align:left;white-space:normal;overflow:visible;text-overflow:clip;font-size:10px;">${value || dash}</span></div>`;
+    `<div style="display:flex;align-items:baseline;white-space:nowrap;min-width:0;font-size:10px;"><span style="white-space:nowrap;flex-shrink:0;width:5em;text-align:justify;text-align-last:justify;padding-right:4px;font-size:10px;">${label}：</span><span style="flex:1 1 auto;min-width:0;max-width:100%;padding:0 2px;line-height:1.6;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:10px;">${value || dash}</span></div>`;
   const itemNoFlex = (label: string, value: string): string =>
     `<div style="display:flex;align-items:baseline;white-space:nowrap;min-width:0;"><span style="white-space:nowrap;flex-shrink:0;width:5em;text-align:justify;text-align-last:justify;padding-right:4px;font-size:10px;">${label}：</span><span style="flex:0 1 auto;min-width:0;width:auto;padding:0 2px;line-height:1.6;text-align:left;white-space:normal;overflow:visible;border-bottom:1px solid #333;font-size:10px;">${value || dash}</span></div>`;
   const itemNoEllipsis = (label: string, value: string): string =>
@@ -4240,7 +4241,7 @@ function buildPatientInfoRowHtml(opts: PatientInfoRowOptions): string {
         ${item('年 龄', patientAge)}
         ${item('科 别', patientDepartment)}
         ${item('床 号', patientBedNo)}
-        <div style="grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr 1.45fr 1.45fr;gap:0 12px;">
+        <div style="grid-column:1/-1;display:grid;grid-template-columns:1.35fr 1fr 1.45fr 1.45fr;gap:0 12px;">
           ${item('病 区', patientWard)}
           ${itemNoEllipsis('住院号', patientInpatientNo)}
           ${itemNoEllipsis('入院日期', admissionDisplay)}
@@ -4381,7 +4382,9 @@ function buildViewDocumentHtml(
       page-break-inside: auto;
       break-inside: auto;
     }
-    .form-row.full { margin: 8px 0; }
+    .form-row.full { margin: 8px 0; flex-direction: column; flex-wrap: wrap; align-items: stretch; gap: 4px 0; }
+    .form-row.full .form-label { width: 100%; }
+    .form-row.full .form-value { width: 100%; box-sizing: border-box; }
     .form-label {
       white-space: nowrap;
       flex-shrink: 0;
@@ -4733,6 +4736,7 @@ function buildViewDocumentHtml(
       ${cornerBadge}
       ${headerHtml}
       ${isConsent ? subtitleHtml : ''}
+      ${!isConsent && template.id !== 9 ? patientRowHtml : ''}
       ${sections}
       ${signatureAreaHtml}
     </div>
