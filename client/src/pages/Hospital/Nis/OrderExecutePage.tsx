@@ -423,7 +423,11 @@ export default function OrderExecutePage() {
       !kw
       || (o.patientName || '').toLowerCase().includes(kw)
       || (o.content || '').toLowerCase().includes(kw)
-      || (o.bedNo || '').toLowerCase().includes(kw);
+      || (o.bedNo || '').toLowerCase().includes(kw)
+      || (o.dosage || '').toLowerCase().includes(kw)
+      || (o.route || '').toLowerCase().includes(kw)
+      || (o.doctorName || '').toLowerCase().includes(kw)
+      || String(o.id || '').toLowerCase().includes(kw);
     /* 高级筛选：开嘱时间范围（无开嘱时间的按不匹配处理，避免误放进「今日」）+ 只看未签名 */
     const matchAdvRange = (() => {
       if (advRange === 'all') return true;
@@ -759,7 +763,7 @@ export default function OrderExecutePage() {
 
   /* 导出当前筛选结果为 CSV，护士长可直接拿去统计/交接班 */
   const exportCsv = () => {
-    const headers = ['患者', '床号', '医嘱内容', '剂量', '频次', '途径', '类型', '状态', '开嘱时间', '执行护士', '执行时间'];
+    const headers = ['患者', '床号', '医嘱内容', '剂量', '频次', '途径', '类型', '状态', '开嘱时间', '执行护士', '执行时间', '备注'];
     const rows = filtered.map((o) => [
       o.patientName || '',
       o.bedNo || '',
@@ -772,6 +776,7 @@ export default function OrderExecutePage() {
       formatDateTime(o.startTime || o.createdAt),
       o.nurseName || '',
       formatDateTime(o.executedAt),
+      o.remark || '',
     ]);
     const esc = (v: string) => `"${String(v).replace(/"/g, '""')}"`;
     const csv = [headers, ...rows].map((r) => r.map(esc).join(',')).join('\r\n');
@@ -808,6 +813,7 @@ export default function OrderExecutePage() {
         + `<td style="text-align:center">${formatDateTime(o.startTime || o.createdAt)}</td>`
         + `<td style="text-align:center">${formatDateTime(o.executedAt)}</td>`
         + `<td style="text-align:center">${o.nurseName || ''}</td>`
+        + `<td>${o.remark || ''}</td>`
         + '</tr>',
       );
     }
@@ -826,8 +832,8 @@ body { font-family: "SimSun","宋体",serif; font-size: 10pt; color: #1a1a1a; ma
 ${headerHtml}
 <div class="exec-meta"><span>范围：${scopeText}</span><span>共 ${filtered.length} 条 · 已执行 ${executedCount} 条</span></div>
 <table class="exec-table">
-<colgroup><col style="width:4%"/><col style="width:6%"/><col style="width:9%"/><col style="width:23%"/><col style="width:9%"/><col style="width:8%"/><col style="width:7%"/><col style="width:8%"/><col style="width:11%"/><col style="width:11%"/><col style="width:5%"/></colgroup>
-<thead><tr><th>序号</th><th>床号</th><th>患者</th><th>医嘱内容</th><th>剂量</th><th>频次</th><th>途径</th><th>状态</th><th>开嘱时间</th><th>执行时间</th><th>护士</th></tr></thead>
+<colgroup><col style="width:4%"/><col style="width:5%"/><col style="width:8%"/><col style="width:20%"/><col style="width:8%"/><col style="width:7%"/><col style="width:7%"/><col style="width:7%"/><col style="width:10%"/><col style="width:10%"/><col style="width:5%"/><col style="width:9%"/></colgroup>
+<thead><tr><th>序号</th><th>床号</th><th>患者</th><th>医嘱内容</th><th>剂量</th><th>频次</th><th>途径</th><th>状态</th><th>开嘱时间</th><th>执行时间</th><th>护士</th><th>备注</th></tr></thead>
 <tbody>${rows.join('')}</tbody>
 </table>
 <div class="exec-footer"><span>执行护士签名：____________</span><span>核对护士签名：____________</span><span>打印时间：${formatDateTime(new Date().toISOString())}</span></div>
@@ -982,7 +988,7 @@ ${headerHtml}
           <div className="relative flex-1 min-w-[200px] max-w-md">
             <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
             <Input
-              placeholder="搜索患者/床号/医嘱内容"
+              placeholder="搜索患者/床号/医嘱内容/剂量/用法"
               className="pl-8 text-sm h-9"
               value={searchKeyword}
               onChange={(e) => setSearchKeyword(e.target.value)}
