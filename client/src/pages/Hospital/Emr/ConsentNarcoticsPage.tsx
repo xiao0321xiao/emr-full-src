@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { toast } from 'sonner';
-import { Pill, Save, Printer, Send, Image as ImageIcon, FileText, Eye, Edit3 } from 'lucide-react';
+import { Pill, Save, Printer, Send, Image as ImageIcon, FileText, Eye, Edit3, Sparkles, Loader2, Trash2 } from 'lucide-react';
 import { Card, CardContent } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
@@ -21,6 +21,8 @@ import PatientSelect from '@client/src/components/PatientSelect';
 import { PatientSelect as PatientSelectV2 } from '@client/src/components/selectors/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
 import { Image } from '@client/src/components/ui/image';
+import { Textarea } from '@client/src/components/ui/textarea';
+import { getAiHealth, aiChat } from '@client/src/api/ai';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { printDocument } from './utils/print-utils';
 import { exportXiangyaImage } from '@client/src/utils/xiangya-print';
@@ -40,6 +42,7 @@ interface NarcoticsData {
   doctorName: string;
   doctorSigned: boolean;
   signDate: string;
+  aiNotes: string;
 }
 
 const formatDate = (d: Date): string => {
@@ -49,8 +52,14 @@ const formatDate = (d: Date): string => {
   return `${y}-${m}-${day}`;
 };
 
-const splitDate = (dateStr: string) => {
-  if (!dateStr) return { year: '____', month: '__', day: '__' };
+const escapeHtml = (s: string): string =>
+  String(s || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+
+const splitDate = (dateStr: string) => {  if (!dateStr) return { year: '____', month: '__', day: '__' };
   const parts = dateStr.split('-');
   return {
     year: parts[0] || '____',
@@ -84,6 +93,7 @@ export default function ConsentNarcoticsPage() {
     doctorSigned: false,
     signDate: '',
     guardianSignDate: '',
+    aiNotes: '',
   };
 
   const [form, setForm] = useState<NarcoticsData>(() => {
@@ -105,6 +115,54 @@ export default function ConsentNarcoticsPage() {
   });
   const [editOpen, setEditOpen] = useState(true);
   const [viewOpen, setViewOpen] = useState(false);
+  const [aiEnabled, setAiEnabled] = useState(false);
+  const [aiBusy, setAiBusy] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    getAiHealth()
+      .then((h) => {
+        if (!cancelled) setAiEnabled(Boolean(h?.enabled));
+      })
+      .catch(() => {
+        if (!cancelled) setAiEnabled(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleAiNotes = async () => {
+    if (aiBusy) return;
+    setAiBusy(true);
+    const t = toast.loading('AI 正在生成患者版告知要点…');
+    try {
+      const stay = getPatientStayInfo(form.selectedPatientId);
+      const ctx = [
+        `患者：${form.patientName || '（未选择）'}`,
+        `性别：${stay.gender || '—'}　年龄：${formatAge(stay.age) || '—'}`,
+        `科别：${stay.department || '—'}　病区：${stay.ward || '—'}`,
+      ].join('\n');
+      const res = await aiChat({
+        system:
+          '你是医院知情同意书助手。任务仅限把用户给出的固定条款改写成患者能听懂的口语。' +
+          '严禁新增条款中没有的药物名称、剂量、诊断、治疗方案、检查、手术、疗效或法律结论；严禁改变原意。' +
+          '只输出3条，每条不超过45个汉字，用1. 2. 3.编号，语言通俗、可直接口头告知患者。',
+        message: `${ctx}\n\n固定条款：\n${CLAUSES.map((c, i) => `${i + 1}. ${c}`).join('\n')}`,
+        temperature: 0.2,
+        maxTokens: 600,
+      });
+      const reply = String(res?.reply || '').trim();
+      if (!reply) throw new Error('empty');
+      setForm((prev) => ({ ...prev, aiNotes: reply }));
+      toast.success('已生成患者版告知要点，请医师核对后保存');
+    } catch {
+      toast.error('AI 生成失败，请检查本地模型服务后重试');
+    } finally {
+      toast.dismiss(t);
+      setAiBusy(false);
+    }
+  };
 
   useEffect(() => {
     try {
@@ -230,6 +288,9 @@ export default function ConsentNarcoticsPage() {
         }
         .clauses { margin: 16px 0; }
         .clause-item { margin-bottom: 8px; text-indent: 0; line-height: 2; }
+        .ai-notes { margin: 10mm 0 0; padding: 3mm 4mm; border: 1px dashed #94a3b8; page-break-inside: avoid; }
+        .ai-notes-title { font-weight: bold; margin-bottom: 2mm; }
+        .ai-notes p { margin: 0 0 1mm; line-height: 1.9; }
         /* 签名区：打印体名字在左 + 电子签名图在右 */
         .print-signature-block { margin-top: 30px; page-break-inside: avoid; }
         .print-signature-row { display: flex; justify-content: space-between; margin-bottom: 14px; gap: 20px; }
@@ -273,6 +334,16 @@ export default function ConsentNarcoticsPage() {
              `<div class="clause-item">${i + 1}.${c}</div>`
          ).join('')}
        </div>
+       ${d.aiNotes
+         ? `<div class="ai-notes">
+              <div class="ai-notes-title">个体化告知要点（患者版）</div>
+              ${String(d.aiNotes)
+                .split(/\r?\n/)
+                .filter((line) => line.trim())
+                .map((line) => `<p>${escapeHtml(line)}</p>`)
+                .join('')}
+            </div>`
+         : ''}
 
        <div class="print-signature-block">
          <div class="print-signature-row">
@@ -344,6 +415,7 @@ export default function ConsentNarcoticsPage() {
       doctorName: '',
       doctorSigned: false,
       signDate: '',
+      aiNotes: '',
     };
     exportXiangyaImage(buildPrintHtml(emptyData), '麻精药品院外使用知情同意书-模板')
       .then(() => toast.success('模板导出成功'))
@@ -560,6 +632,54 @@ export default function ConsentNarcoticsPage() {
                 </div>
               ))}
             </div>
+
+            {/* AI 患者版告知要点（可选，医师核对后随文书打印） */}
+            {(aiEnabled || form.aiNotes) && (
+              <div className="mb-6 rounded-md border border-dashed border-slate-300 bg-slate-50/60 px-3 py-2">
+                <div className="flex items-center justify-between gap-2 mb-1.5">
+                  <div className="flex items-center gap-1.5 text-xs font-medium text-slate-600">
+                    <Sparkles className="w-3.5 h-3.5 text-blue-500" />
+                    个体化告知要点（患者版，可选）
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    {form.aiNotes && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 px-2 text-xs"
+                        onClick={() => updateField('aiNotes', '')}
+                      >
+                        <Trash2 className="w-3 h-3 mr-1" /> 清空
+                      </Button>
+                    )}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-7 px-2 text-xs"
+                      disabled={aiBusy}
+                      onClick={handleAiNotes}
+                    >
+                      {aiBusy ? (
+                        <Loader2 className="w-3 h-3 mr-1 animate-spin" />
+                      ) : (
+                        <Sparkles className="w-3 h-3 mr-1" />
+                      )}
+                      AI 生成要点
+                    </Button>
+                  </div>
+                </div>
+                <Textarea
+                  value={form.aiNotes}
+                  onChange={(e) => updateField('aiNotes', e.target.value)}
+                  rows={3}
+                  placeholder="可点击「AI 生成要点」，仅依据上方 7 条固定条款生成患者能听懂的 3 条提醒；请医师核对后保存、打印。"
+                  className="text-xs leading-relaxed bg-white border-slate-300 resize-y min-h-[64px]"
+                  style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                />
+              </div>
+            )}
 
             {/* 签名区 */}
             <div
