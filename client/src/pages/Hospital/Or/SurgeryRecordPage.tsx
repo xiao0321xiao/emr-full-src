@@ -136,7 +136,7 @@ const emptySignatures: RecordSignatures = {
   circulatingNurse: { ...EMPTY_SIG },
 };
 
-const MOCK_RECORDS: SurgeryRecord[] = [];
+const EMPTY_RECORDS: SurgeryRecord[] = [];
 
 interface FormData {
   patient: string;
@@ -209,7 +209,7 @@ export default function SurgeryRecordPage() {
   const [statusFilter, setStatusFilter] = useState('all');
   // 使用共享 key，与 EMR 端共用同一份手术记录数据
   // TODO: 后续接入后端 his_surgery_requests API 实现真正跨系统共享
-  const [rawRecords, setRawRecords] = useLocalStorage<(SurgeryRecord & { surgery?: string; dept?: string; patientId?: string; ward?: string; bedNo?: string; patientNo?: string; gender?: string; age?: string | number; content?: string; signingDoctor?: string })[]>('shared_surgery_records', MOCK_RECORDS);
+  const [rawRecords, setRawRecords] = useLocalStorage<(SurgeryRecord & { surgery?: string; dept?: string; patientId?: string; ward?: string; bedNo?: string; patientNo?: string; gender?: string; age?: string | number; content?: string; signingDoctor?: string })[]>('shared_surgery_records', EMPTY_RECORDS);
   const records: SurgeryRecord[] = rawRecords.map((r) => ({
     ...r,
     surgeries: r.surgeries ?? (typeof r.surgery === 'string' && r.surgery ? [r.surgery] : []),

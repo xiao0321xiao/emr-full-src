@@ -53,6 +53,12 @@ import type {
     HisCreateDictItemRequest,
     HisUpdateDictItemRequest,
     HisSystemMetrics,
+    HisSystemLogListResponse,
+    HisNurseSchedule,
+    HisScheduleListResponse,
+    HisInsuranceSettlementListResponse,
+    HisInsuranceDrugDirectoryResponse,
+    HisInsurancePoliciesResponse,
     HisAdmissionRequest,
     CreateHisAdmissionRequestRequest,
     HisAdmissionRequestListResponse,
@@ -711,6 +717,95 @@ export async function deleteDictItem(id: string): Promise<{ success: boolean }> 
 
 export async function getSystemMetrics(): Promise<HisSystemMetrics> {
   const res = await axiosForBackend.get('/api/his/ops/metrics');
+  return res.data;
+}
+
+export async function listSystemLogs(params: {
+  page?: number;
+  pageSize?: number;
+  level?: string;
+  module?: string;
+} = {}): Promise<HisSystemLogListResponse> {
+  const res = await axiosForBackend.get('/api/his/ops/logs', { params });
+  return res.data;
+}
+
+export async function clearSystemLogs(): Promise<{ success: boolean; cleared: number }> {
+  const res = await axiosForBackend.delete('/api/his/ops/logs');
+  return res.data;
+}
+
+export type HisIntegrationRoute = {
+  method: string;
+  path: string;
+  handler: string;
+};
+
+export async function listIntegrationRoutes(): Promise<{
+  items: HisIntegrationRoute[];
+  total: number;
+  generatedAt: string;
+}> {
+  const res = await axiosForBackend.get('/api/his/integration/routes');
+  return res.data;
+}
+
+export async function getIntegrationHealth(): Promise<{
+  status: string;
+  service: string;
+  routeCount: number;
+  uptimeSeconds: number;
+  timestamp: string;
+}> {
+  const res = await axiosForBackend.get('/api/his/integration/health');
+  return res.data;
+}
+
+export async function listNurseSchedules(params: {
+  nurseId?: string;
+  departmentId?: string;
+  startDate?: string;
+  endDate?: string;
+  pageSize?: number;
+}): Promise<HisScheduleListResponse<HisNurseSchedule>> {
+  const res = await axiosForBackend.get('/api/his/schedules/nurse', { params });
+  return res.data;
+}
+
+export async function upsertNurseSchedule(data: {
+  nurseId: string;
+  scheduleDate: string;
+  shiftType: string;
+  departmentId?: string;
+}): Promise<{ success: boolean; id?: string; cleared?: boolean }> {
+  const res = await axiosForBackend.put('/api/his/schedules/nurse', data);
+  return res.data;
+}
+
+export async function listInsuranceSettlements(params: {
+  page?: number;
+  pageSize?: number;
+} = {}): Promise<HisInsuranceSettlementListResponse> {
+  const res = await axiosForBackend.get('/api/his/insurance/settlements', { params });
+  return res.data;
+}
+
+export async function deleteInsuranceSettlement(id: string): Promise<{ success: boolean }> {
+  const res = await axiosForBackend.delete(`/api/his/insurance/settlements/${id}`);
+  return res.data;
+}
+
+export async function listInsuranceDrugDirectory(params: {
+  page?: number;
+  pageSize?: number;
+  keyword?: string;
+} = {}): Promise<HisInsuranceDrugDirectoryResponse> {
+  const res = await axiosForBackend.get('/api/his/insurance/drug-directory', { params });
+  return res.data;
+}
+
+export async function listInsurancePolicies(): Promise<HisInsurancePoliciesResponse> {
+  const res = await axiosForBackend.get('/api/his/insurance/policies');
   return res.data;
 }
 

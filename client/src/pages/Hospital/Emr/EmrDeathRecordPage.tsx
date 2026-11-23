@@ -56,6 +56,7 @@ export default function EmrDeathRecordPage() {
   const [discussionContent, setDiscussionContent] = useState('');
   const [signingDoctor, setSigningDoctor] = useState('');
   const [hostDoctorName, setHostDoctorName] = useState('');
+  const [status, setStatus] = useState<'draft' | 'pending-review' | 'completed'>('draft');
 
   const STORAGE_KEY = 'emr_death_record';
 
@@ -74,6 +75,7 @@ export default function EmrDeathRecordPage() {
       setBedNo('');
       setPatientNo('');
       setIsEditing(false);
+      setStatus('draft');
       return;
     }
     // 同步患者基础信息到本地表单字段（Context 侧变更时也能刷新）
@@ -93,12 +95,14 @@ export default function EmrDeathRecordPage() {
         setSigningDoctor(data.signingDoctor || '');
         setHostDoctorName(data.hostDoctorName || '');
         setDeathTime(data.deathTime || '');
+        setStatus(data.status || 'draft');
       } else {
         setRecordContent('');
         setDiscussionContent('');
         setSigningDoctor('');
         setHostDoctorName('');
         setDeathTime('');
+        setStatus('draft');
       }
       setIsEditing(false);
     } catch {
@@ -107,6 +111,7 @@ export default function EmrDeathRecordPage() {
       setSigningDoctor('');
       setHostDoctorName('');
       setDeathTime('');
+      setStatus('draft');
     }
   }, [patient]);
 
@@ -146,6 +151,7 @@ export default function EmrDeathRecordPage() {
         signingDoctor,
         hostDoctorName,
         deathTime,
+        status,
       }));
       toast.success('记录已保存');
       setIsEditing(false);
@@ -291,7 +297,26 @@ export default function EmrDeathRecordPage() {
   };
 
   const handleSubmit = () => {
-    toast.success('已提交审核');
+    if (!patient) {
+      toast.error('请先选择患者');
+      return;
+    }
+    try {
+      const key = `${STORAGE_KEY}_${patient.id}`;
+      localStorage.setItem(key, JSON.stringify({
+        recordContent,
+        discussionContent,
+        signingDoctor,
+        hostDoctorName,
+        deathTime,
+        status: 'pending-review',
+      }));
+      setStatus('pending-review');
+      setIsEditing(false);
+      toast.success('死亡记录已提交审核，等待质控');
+    } catch {
+      toast.error('提交失败，请重试');
+    }
   };
 
   useEffect(() => {
@@ -419,9 +444,13 @@ export default function EmrDeathRecordPage() {
                   保存
                 </Button>
               )}
-              <Button variant="default" onClick={handleSubmit}>
+              <Button
+                variant="default"
+                onClick={handleSubmit}
+                disabled={status === 'pending-review' || status === 'completed'}
+              >
                 <CheckCircle className="w-4 h-4 mr-1" />
-                提交审核
+                {status === 'pending-review' ? '待质控中' : status === 'completed' ? '已审核' : '提交审核'}
               </Button>
             </div>
           </div>

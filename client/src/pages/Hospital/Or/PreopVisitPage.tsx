@@ -122,7 +122,7 @@ interface PreopVisit {
   bmi?: string;
 }
 
-const MOCK_VISITS: PreopVisit[] = [];
+const EMPTY_VISITS: PreopVisit[] = [];
 
 interface FormData {
   patient: string;
@@ -211,7 +211,7 @@ const emptyForm: FormData = {
 export default function PreopVisitPage() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
-  const [rawVisits, setRawVisits] = useLocalStorage<(PreopVisit & { surgery?: string })[]>('or_preop_visits', MOCK_VISITS);
+  const [rawVisits, setRawVisits] = useLocalStorage<(PreopVisit & { surgery?: string })[]>('or_preop_visits', EMPTY_VISITS);
   const visits: PreopVisit[] = rawVisits.map((v) => ({
     ...v,
     surgeries: v.surgeries ?? (typeof v.surgery === 'string' && v.surgery ? [v.surgery] : []),

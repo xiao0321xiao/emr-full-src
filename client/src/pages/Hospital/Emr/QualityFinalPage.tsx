@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { useHisAuth } from '@client/src/hooks/useHisAuth';
 import { toast } from 'sonner';
 import {
   Award,
@@ -34,6 +35,8 @@ import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { printDocument } from './utils/print-utils';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { getDocRecord, listDocRecords, updateDocRecord } from '@client/src/api/emr-docs';
+import type { DocRecord } from '@shared/api.interface';
 import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
 
 
@@ -51,14 +54,101 @@ interface FinalQualityRecord {
   status: '已评' | '待评';
 }
 
-const INITIAL_RECORDS: FinalQualityRecord[] = [];
+function gradeFrom(score: number, qcLevel?: string): FinalQualityRecord['grade'] {
+  if (qcLevel === '甲级' || qcLevel === '乙级' || qcLevel === '丙级') return qcLevel;
+  if (score >= 90) return '甲级';
+  if (score >= 80) return '乙级';
+  return '丙级';
+}
+
+function readMeta(rec: DocRecord, key: '_qc' | '_finalQc'): Record<string, unknown> {
+  const raw = rec.formData?.[key];
+  if (typeof raw !== 'string' || !raw.trim()) return {};
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? parsed as Record<string, unknown>
+      : {};
+  } catch {
+    return {};
+  }
+}
+
+function pickForm(rec: DocRecord, keys: string[]): string {
+  const form = rec.formData || {};
+  for (const key of keys) {
+    const value = form[key];
+    if (typeof value === 'string' && value.trim()) return value.trim();
+    if (Array.isArray(value)) {
+      const joined = value.filter(Boolean).join('、');
+      if (joined) return joined;
+    }
+  }
+  return '';
+}
+
+function countIssues(raw: unknown): number {
+  if (typeof raw !== 'string') return 0;
+  return raw.split(/[；;、\n]/).filter((s) => s.trim()).length;
+}
+
+async function loadFinalRecords(): Promise<FinalQualityRecord[]> {
+  const res = await listDocRecords();
+  const records: FinalQualityRecord[] = [];
+  for (const rec of res.items || []) {
+    const qc = readMeta(rec, '_qc');
+    const qcStatus = typeof qc.status === 'string' ? qc.status : '';
+    const qcScore = typeof qc.score === 'number' ? qc.score : 0;
+    const qcLevel = typeof qc.qcLevel === 'string' ? qc.qcLevel : '';
+    if (!qcLevel && qcScore <= 0 && qcStatus !== '已完成') continue;
+    const finalQc = readMeta(rec, '_finalQc');
+    const finalScore = typeof finalQc.score === 'number' ? finalQc.score : qcScore;
+    const finalGrade = finalQc.grade === '甲级' || finalQc.grade === '乙级' || finalQc.grade === '丙级'
+      ? finalQc.grade
+      : gradeFrom(finalScore, qcLevel);
+    const defects = typeof finalQc.defects === 'number' ? finalQc.defects : countIssues(qc.issues);
+    const updatedDate = String(rec.updatedAt || rec.createdAt || '').slice(0, 10);
+    records.push({
+      id: rec.id,
+      patientName: rec.patientName || pickForm(rec, ['姓名', '患者姓名']) || '未知患者',
+      mrn: pickForm(rec, ['住院号', '门诊号', '病历号']) || rec.patientId || rec.id.slice(0, 8),
+      department: pickForm(rec, ['科室', '病区', '就诊科室']) || '电子病历',
+      doctor: rec.doctorName || pickForm(rec, ['医师', '医生签名']) || '',
+      dischargeDate: typeof finalQc.reviewedAt === 'string' && finalQc.reviewedAt
+        ? finalQc.reviewedAt
+        : (typeof qc.qcTime === 'string' ? qc.qcTime : updatedDate),
+      score: finalScore,
+      grade: finalGrade,
+      defects,
+      reviewer: typeof finalQc.reviewer === 'string'
+        ? finalQc.reviewer
+        : (typeof qc.qcDoctor === 'string' ? qc.qcDoctor : ''),
+      status: finalQc.status === '已评' || finalQc.status === '待评'
+        ? finalQc.status
+        : (qcLevel || qcScore > 0 || qcStatus === '已完成' ? '已评' : '待评'),
+    });
+  }
+  return records.sort((a, b) => (b.dischargeDate || '').localeCompare(a.dischargeDate || ''));
+}
+
+async function saveDocFinalQc(id: string, patch: Record<string, unknown>): Promise<void> {
+  const detail = await getDocRecord(id);
+  const current = readMeta(detail, '_finalQc');
+  await updateDocRecord(id, {
+    formData: {
+      ...detail.formData,
+      _finalQc: JSON.stringify({ ...current, ...patch }),
+    },
+  });
+}
 
 const HOSPITAL_NAME = '奶龙国第一人民医院';
 const HOSPITAL_EN = DEFAULT_HOSPITAL_EN;
 
 export default function QualityFinalPage() {
+  const { currentUser } = useHisAuth();
   const { hospitalName, hospitalEnName } = useHospitalName();
-  const [records, setRecords] = useState<FinalQualityRecord[]>(INITIAL_RECORDS);
+  const [records, setRecords] = useState<FinalQualityRecord[]>([]);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | '已评' | '待评'>('all');
   const [deptFilter, setDeptFilter] = useState('all');
@@ -67,6 +157,14 @@ export default function QualityFinalPage() {
   const [score, setScore] = useState('');
   const [comment, setComment] = useState('');
   const [viewMode, setViewMode] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    void loadFinalRecords()
+      .then((list) => { if (alive) setRecords(list); })
+      .catch(() => { if (alive) setRecords([]); });
+    return () => { alive = false; };
+  }, []);
 
   const filtered = records.filter((r) => {
     if (search && !r.patientName.includes(search) && !r.mrn.includes(search)) return false;
@@ -101,14 +199,30 @@ export default function QualityFinalPage() {
     let grade: FinalQualityRecord['grade'] = '甲级';
     if (numScore < 80) grade = '丙级';
     else if (numScore < 90) grade = '乙级';
+    const reviewer = String(currentUser?.realName || currentUser?.username || '').trim() || '未签名';
+    const reviewedAt = new Date().toISOString().slice(0, 10);
+    const currentDefects = currentRecord?.defects ?? 0;
 
     setRecords((prev) =>
       prev.map((r) =>
         r.id === currentRecord?.id
-          ? { ...r, score: numScore, grade, defects: Math.max(0, Math.floor((100 - numScore) / 3)), reviewer: '乐可', status: '已评' as const }
+          ? { ...r, score: numScore, grade, reviewer, status: '已评' as const, dischargeDate: reviewedAt }
           : r
       )
     );
+    if (currentRecord?.id) {
+      void saveDocFinalQc(currentRecord.id, {
+        score: numScore,
+        grade,
+        defects: currentDefects,
+        reviewer,
+        status: '已评',
+        reviewedAt,
+        comment,
+      }).catch(() => {
+        toast.error('终末评分已本地显示，但写入文书失败，请稍后重试');
+      });
+    }
     setShowScore(false);
     toast.success(`评分完成：${numScore}分 · ${grade}病历`);
   };

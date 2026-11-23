@@ -1,3 +1,5 @@
+import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Gauge,
   ClipboardCheck,
@@ -11,6 +13,25 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Card, CardContent } from '@client/src/components/ui/card';
+import { Button } from '@client/src/components/ui/button';
+import { Input } from '@client/src/components/ui/input';
+import { Label } from '@client/src/components/ui/label';
+import { Textarea } from '@client/src/components/ui/textarea';
+import {
+  Select,
+  SelectTrigger,
+  SelectValue,
+  SelectContent,
+  SelectItem,
+} from '@client/src/components/ui/select';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+  DialogDescription,
+} from '@client/src/components/ui/dialog';
 
 interface StatCard {
   label: string;
@@ -28,6 +49,7 @@ interface FeatureCard {
   icon: React.ComponentType<{ size?: number; className?: string }>;
   color: string;
   iconBg: string;
+  path?: string;
 }
 
 const stats: StatCard[] = [
@@ -38,13 +60,26 @@ const stats: StatCard[] = [
 ];
 
 const features: FeatureCard[] = [
-  { name: '质控指标看板', description: '全院医疗质量核心指标监测与分析', icon: Gauge, color: 'text-purple-600', iconBg: 'bg-purple-50' },
-  { name: '病历质控抽查', description: '在架/终末病历质量检查与评分', icon: ClipboardCheck, color: 'text-blue-600', iconBg: 'bg-blue-50' },
+  { name: '质控指标看板', description: '全院医疗质量核心指标监测与分析', icon: Gauge, color: 'text-purple-600', iconBg: 'bg-purple-50', path: '/hospital/emr/quality/list' },
+  { name: '病历质控抽查', description: '在架/终末病历质量检查与评分', icon: ClipboardCheck, color: 'text-blue-600', iconBg: 'bg-blue-50', path: '/his/qc/clinic-records' },
   { name: '不良事件上报', description: '医疗不良事件上报、分析与追踪', icon: AlertTriangle, color: 'text-amber-600', iconBg: 'bg-amber-50' },
-  { name: '质量考核', description: '科室与个人医疗质量考核管理', icon: ShieldCheck, color: 'text-indigo-600', iconBg: 'bg-indigo-50' },
-  { name: '持续改进', description: 'PDCA 质量持续改进项目管理', icon: TrendingUp, color: 'text-emerald-600', iconBg: 'bg-emerald-50' },
-  { name: '质控报表', description: '质量统计报表、分析报告导出', icon: BarChart3, color: 'text-rose-600', iconBg: 'bg-rose-50' },
+  { name: '质量考核', description: '科室与个人医疗质量考核管理', icon: ShieldCheck, color: 'text-indigo-600', iconBg: 'bg-indigo-50', path: '/hospital/nis/quality' },
+  { name: '持续改进', description: 'PDCA 质量持续改进项目管理', icon: TrendingUp, color: 'text-emerald-600', iconBg: 'bg-emerald-50', path: '/hospital/emr/quality/defect' },
+  { name: '质控报表', description: '质量统计报表、分析报告导出', icon: BarChart3, color: 'text-rose-600', iconBg: 'bg-rose-50', path: '/hospital/emr/quality/archive' },
 ];
+
+interface AdverseEvent {
+  id: string;
+  type: string;
+  dept: string;
+  patientName: string;
+  severity: string;
+  detail: string;
+  reporter: string;
+  time: string;
+}
+
+const ADVERSE_STORAGE_KEY = 'qc_adverse_events_v1';
 
 interface QualityGoal {
   name: string;
@@ -62,8 +97,71 @@ const qualityGoals: QualityGoal[] = [
 ];
 
 export default function QualityControlPage() {
-  const handleFeatureClick = (name: string) => {
-    toast.info(`${name}功能开发中，敬请期待`);
+  const navigate = useNavigate();
+  const [adverseEvents, setAdverseEvents] = useState<AdverseEvent[]>(() => {
+    try {
+      const raw = localStorage.getItem(ADVERSE_STORAGE_KEY);
+      return raw ? (JSON.parse(raw) as AdverseEvent[]) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [adverseOpen, setAdverseOpen] = useState(false);
+  const [adverseForm, setAdverseForm] = useState({
+    type: '跌倒坠床',
+    dept: '',
+    patientName: '',
+    severity: '一般',
+    detail: '',
+    reporter: '',
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(ADVERSE_STORAGE_KEY, JSON.stringify(adverseEvents));
+    } catch {
+      // 忽略存储失败
+    }
+  }, [adverseEvents]);
+
+  const handleFeatureClick = (feature: FeatureCard) => {
+    if (feature.path) {
+      navigate(feature.path);
+      return;
+    }
+    setAdverseForm({
+      type: '跌倒坠床',
+      dept: '',
+      patientName: '',
+      severity: '一般',
+      detail: '',
+      reporter: '',
+    });
+    setAdverseOpen(true);
+  };
+
+  const submitAdverse = () => {
+    if (!adverseForm.dept.trim()) {
+      toast.error('请填写发生科室');
+      return;
+    }
+    if (!adverseForm.detail.trim()) {
+      toast.error('请填写事件经过');
+      return;
+    }
+    const record: AdverseEvent = {
+      id: `AE${Date.now().toString().slice(-8)}`,
+      type: adverseForm.type,
+      dept: adverseForm.dept.trim(),
+      patientName: adverseForm.patientName.trim(),
+      severity: adverseForm.severity,
+      detail: adverseForm.detail.trim(),
+      reporter: adverseForm.reporter.trim() || '未署名',
+      time: new Date().toLocaleString('zh-CN', { hour12: false }),
+    };
+    setAdverseEvents((prev) => [record, ...prev]);
+    setAdverseOpen(false);
+    toast.success('不良事件已上报并记录');
   };
 
   return (
@@ -91,7 +189,7 @@ export default function QualityControlPage() {
                   <div>
                     <p className="text-xs text-slate-500">{stat.label}</p>
                     <p className="text-2xl font-bold text-slate-800 mt-1">
-                      {stat.value}
+                      {stat.label === '不良事件数' ? adverseEvents.length : stat.value}
                       <span className="text-sm font-normal text-slate-500 ml-1">{stat.unit}</span>
                     </p>
                     {stat.trend && (
@@ -120,7 +218,7 @@ export default function QualityControlPage() {
               <Card
                 key={feature.name}
                 className="cursor-pointer hover:shadow-md transition-shadow border border-slate-200"
-                onClick={() => handleFeatureClick(feature.name)}
+                onClick={() => handleFeatureClick(feature)}
               >
                 <CardContent className="p-5">
                   <div className="flex items-start gap-4">
@@ -185,6 +283,84 @@ export default function QualityControlPage() {
           </div>
         </CardContent>
       </Card>
+
+      {/* 不良事件上报弹窗 */}
+      <Dialog open={adverseOpen} onOpenChange={setAdverseOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>医疗不良事件上报</DialogTitle>
+            <DialogDescription>上报后将记录在本机质控台账，并计入不良事件数。</DialogDescription>
+          </DialogHeader>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <Label className="text-xs">事件类型</Label>
+              <Select value={adverseForm.type} onValueChange={(v) => setAdverseForm({ ...adverseForm, type: v })}>
+                <SelectTrigger className="h-9 text-sm">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {['跌倒坠床', '给药差错', '输血反应', '管路滑脱', '压力性损伤', '院内感染', '其他'].map((t) => (
+                    <SelectItem key={t} value={t}>{t}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">严重程度</Label>
+              <Select value={adverseForm.severity} onValueChange={(v) => setAdverseForm({ ...adverseForm, severity: v })}>
+                <SelectTrigger className="h-9 text-sm">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {['一般', '严重', '警告事件', '隐患事件'].map((s) => (
+                    <SelectItem key={s} value={s}>{s}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">发生科室 <span className="text-red-500">*</span></Label>
+              <Input
+                className="h-9 text-sm"
+                value={adverseForm.dept}
+                onChange={(e) => setAdverseForm({ ...adverseForm, dept: e.target.value })}
+                placeholder="如 心内科病区"
+              />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">涉及患者</Label>
+              <Input
+                className="h-9 text-sm"
+                value={adverseForm.patientName}
+                onChange={(e) => setAdverseForm({ ...adverseForm, patientName: e.target.value })}
+                placeholder="患者姓名"
+              />
+            </div>
+            <div className="space-y-1 col-span-2">
+              <Label className="text-xs">事件经过 <span className="text-red-500">*</span></Label>
+              <Textarea
+                className="text-sm min-h-[90px]"
+                value={adverseForm.detail}
+                onChange={(e) => setAdverseForm({ ...adverseForm, detail: e.target.value })}
+                placeholder="时间、地点、经过、已采取措施"
+              />
+            </div>
+            <div className="space-y-1 col-span-2">
+              <Label className="text-xs">上报人</Label>
+              <Input
+                className="h-9 text-sm"
+                value={adverseForm.reporter}
+                onChange={(e) => setAdverseForm({ ...adverseForm, reporter: e.target.value })}
+                placeholder="上报人姓名"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setAdverseOpen(false)}>取消</Button>
+            <Button onClick={submitAdverse}>提交上报</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

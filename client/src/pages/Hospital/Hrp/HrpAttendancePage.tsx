@@ -21,20 +21,43 @@ import {
   SelectItem,
 } from '@client/src/components/ui/select';
 
-const MOCK_ATTENDANCE = [];
+interface AttendanceRecord {
+  id: string;
+  name: string;
+  dept: string;
+  date: string;
+  checkIn: string;
+  checkOut: string;
+  workHours: number;
+  lateMinutes: number;
+  status: string;
+}
+
+function loadAttendance(): AttendanceRecord[] {
+  try {
+    const raw = localStorage.getItem('hrp_attendance_records');
+    return raw ? (JSON.parse(raw) as AttendanceRecord[]) : [];
+  } catch {
+    return [];
+  }
+}
 
 export default function HrpAttendancePage() {
   const [search, setSearch] = useState('');
   const [deptFilter, setDeptFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
-  const [month, setMonth] = useState('2024-01');
-  const [records] = useState(MOCK_ATTENDANCE);
+  const [month, setMonth] = useState(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  });
+  const [records] = useState<AttendanceRecord[]>(() => loadAttendance());
 
   const filtered = records.filter((r) => {
     const matchKw = r.name.includes(search) || r.id.includes(search);
     const matchDept = deptFilter === 'all' || r.dept === deptFilter;
     const matchStatus = statusFilter === 'all' || r.status === statusFilter;
-    return matchKw && matchDept && matchStatus;
+    const matchMonth = !month || r.date.startsWith(month);
+    return matchKw && matchDept && matchStatus && matchMonth;
   });
 
   const getStatusBadge = (status: string) => {
@@ -50,10 +73,34 @@ export default function HrpAttendancePage() {
     return <Badge className={`text-xs ${cfg.className}`}>{cfg.label}</Badge>;
   };
 
-  const handleView = (r: typeof MOCK_ATTENDANCE[0]) => toast.info(`查看 ${r.name} 的考勤详情`);
-  const handleExport = () => toast.success('考勤数据已导出');
-  const handleApprove = () => toast.success('考勤异常已审批');
-  const handleReport = () => toast.success('考勤报表已生成');
+  const handleView = (r: AttendanceRecord) =>
+    toast.info(`${r.name}（${r.id}）${r.date}：上班 ${r.checkIn || '--'} / 下班 ${r.checkOut || '--'}，工时 ${r.workHours}h，迟到 ${r.lateMinutes} 分钟`);
+  const handleExport = () => {
+    if (filtered.length === 0) {
+      toast.error('当前没有考勤记录可导出');
+      return;
+    }
+    const header = ['工号', '姓名', '部门', '日期', '上班时间', '下班时间', '工时', '迟到(分)', '状态'];
+    const rows = filtered.map((r) => [r.id, r.name, r.dept, r.date, r.checkIn, r.checkOut, String(r.workHours), String(r.lateMinutes), r.status]);
+    const content = [header, ...rows].map((cols) => cols.join(',')).join('\n');
+    const blob = new Blob([`\ufeff${content}`], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `考勤记录_${month || '全部'}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+    toast.success(`已导出 ${filtered.length} 条考勤记录`);
+  };
+  const handleApprove = () => {
+    const abnormal = records.filter((r) => r.status === 'late' || r.status === 'absent').length;
+    toast.info(abnormal === 0 ? '当前没有待审批的考勤异常' : `当前有 ${abnormal} 条考勤异常待审批`);
+  };
+  const handleReport = () => {
+    const total = filtered.length;
+    const rate = total === 0 ? '0%' : `${Math.round((stats.normal / total) * 100)}%`;
+    toast.success(`${month || '全部月份'} 考勤报表：共 ${total} 条，正常出勤占比 ${rate}`);
+  };
 
   const depts = Array.from(new Set(records.map((r) => r.dept)));
   const stats = {
@@ -200,6 +247,13 @@ export default function HrpAttendancePage() {
               </TableRow>
             </TableHeader>
             <TableBody>
+              {filtered.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={10} className="text-center text-sm text-slate-400 py-8">
+                    当前月份暂无考勤记录
+                  </TableCell>
+                </TableRow>
+              )}
               {filtered.map((r) => (
                 <TableRow key={r.id} className="hover:bg-slate-50">
                   <TableCell className="font-mono text-xs text-slate-600">{r.id}</TableCell>

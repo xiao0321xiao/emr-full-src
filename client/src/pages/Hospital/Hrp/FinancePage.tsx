@@ -1,4 +1,6 @@
-import { useState, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import type { HisFeeRecord } from '@shared/api.interface';
+import { listFeeRecords } from '@client/src/api/his';
 import {
   Wallet,
   TrendingUp,
@@ -40,39 +42,73 @@ export default function FinancePage() {
   const [costs] = useHrpStorage<CostItem[]>('costs', []);
   const [purchaseOrders] = useHrpStorage<PurchaseOrder[]>('purchase_orders', []);
   const [period, setPeriod] = useState('本月');
+  const [feeRecords, setFeeRecords] = useState<HisFeeRecord[]>([]);
 
-  // 计算汇总
-  const totalIncome = useMemo(() => {
-    // 收入 = 医保结算金额示例，这里用成本数据的反向模拟
-    return costs.reduce((s, c) => s + c.budget, 0) * 1.5;
-  }, [costs]);
+  useEffect(() => {
+    let cancelled = false;
+    listFeeRecords()
+      .then((records) => {
+        if (!cancelled) setFeeRecords(records);
+      })
+      .catch(() => {
+        if (!cancelled) setFeeRecords([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
-  const totalExpense = useMemo(() => costs.reduce((s, c) => s + c.amount, 0), [costs]);
-  const profit = totalIncome - totalExpense;
-  const profitRate = totalIncome > 0 ? ((profit / totalIncome) * 100).toFixed(1) : '0';
-
-  // 月度数据
-  const monthlyData = useMemo(() => {
-    const months = ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'];
-    const now = new Date().getMonth();
-    const monthCount = period === '本月' ? 1 : period === '本季度' ? 3 : 12;
-
-    const result = [];
+  const monthCount = period === '本月' ? 1 : period === '本季度' ? 3 : 12;
+  const now = new Date();
+  const periodMonths = useMemo(() => {
+    const result: Array<{ key: string; label: string }> = [];
     for (let i = monthCount - 1; i >= 0; i -= 1) {
-      const idx = (now - i + 12) % 12;
-      // 基于成本数据生成趋势
-      const ratio = 0.7 + (Math.random() * 0.6);
-      const baseIncome = (totalIncome / monthCount) * ratio;
-      const baseExpense = (totalExpense / monthCount) * ratio;
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
       result.push({
-        month: months[idx],
-        income: Math.round(baseIncome),
-        expense: Math.round(baseExpense),
-        profit: Math.round(baseIncome - baseExpense),
+        key: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`,
+        label: `${d.getMonth() + 1}月`,
       });
     }
     return result;
-  }, [totalIncome, totalExpense, period]);
+  }, [monthCount, now.getFullYear(), now.getMonth()]);
+
+  const periodCosts = useMemo(
+    () => costs.filter((c) => periodMonths.some((m) => m.key === c.period)),
+    [costs, periodMonths],
+  );
+
+  const periodFeeRecords = useMemo(
+    () =>
+      feeRecords.filter((r) => {
+        if (r.status !== 'paid' || !r.paidAt) return false;
+        const key = String(r.paidAt).slice(0, 7);
+        return periodMonths.some((m) => m.key === key);
+      }),
+    [feeRecords, periodMonths],
+  );
+
+  // 收入取真实已收费记录，支出取 HRP 已录成本，不做任何推算或模拟
+  const totalIncome = useMemo(
+    () => periodFeeRecords.reduce((s, r) => s + (Number(r.amount) || 0), 0),
+    [periodFeeRecords],
+  );
+
+  const totalExpense = useMemo(() => periodCosts.reduce((s, c) => s + c.amount, 0), [periodCosts]);
+  const profit = totalIncome - totalExpense;
+  const profitRate = totalIncome > 0 ? ((profit / totalIncome) * 100).toFixed(1) : '0';
+
+  // 月度数据按真实收费时间与成本归属月份汇总
+  const monthlyData = useMemo(() => {
+    return periodMonths.map((m) => {
+      const income = periodFeeRecords
+        .filter((r) => String(r.paidAt).slice(0, 7) === m.key)
+        .reduce((s, r) => s + (Number(r.amount) || 0), 0);
+      const expense = periodCosts
+        .filter((c) => c.period === m.key)
+        .reduce((s, c) => s + c.amount, 0);
+      return { month: m.label, income, expense, profit: income - expense };
+    });
+  }, [periodMonths, periodFeeRecords, periodCosts]);
 
   // 成本分类
   const costByCategory = useMemo(() => {

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { formatAge } from '@shared/utils/age';
 import { formatPatientLine, getPatientNoLabel } from '@client/src/utils/patient-info';
+import { getPatientStayInfo } from '@client/src/utils/patient-stay-info';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
@@ -39,6 +40,7 @@ import {
 } from '@client/src/components/ui/radio-group';
 import SignatureSelect from '@client/src/components/SignatureSelect';
 import PatientSelect from '@client/src/components/PatientSelect';
+import { ConsentPatientInfoBar } from './components/ConsentPatientInfoBar';
 import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
@@ -263,6 +265,7 @@ export default function ConsentInvoluntaryPage() {
   };
 
   interface InvoluntaryPrintData {
+    selectedPatientId?: string;
     patientName: string;
     patientGender: string;
     patientAge: string;
@@ -283,6 +286,7 @@ export default function ConsentInvoluntaryPage() {
 
   const buildPrintHtml = (data?: InvoluntaryPrintData): string => {
     const d: InvoluntaryPrintData = data ?? {
+      selectedPatientId,
       patientName,
       patientGender,
       patientAge,
@@ -330,7 +334,7 @@ export default function ConsentInvoluntaryPage() {
         display: inline-block;
         min-width: 60mm;
         text-align: center;
-        padding: 8mm 4mm 6mm;
+        padding: 20mm 18mm 18mm;
         break-inside: avoid;
         page-break-inside: auto;
         overflow: visible;
@@ -355,6 +359,7 @@ export default function ConsentInvoluntaryPage() {
       }
     `;
 
+    const stay = getPatientStayInfo(d.selectedPatientId);
     const body = `
       ${xiangyaHeaderHtml(hospitalName, hospitalEnName, '非自愿住院治疗通知书', 'INVOLUNTARY HOSPITALIZATION NOTICE')}
       ${xiangyaPatientInfoHtml({
@@ -364,7 +369,10 @@ export default function ConsentInvoluntaryPage() {
         patientNo: d.patientNo,
         patientNoLabel: getPatientNoLabel(d.patientNo),
         department: d.department,
+        ward: stay.ward,
         bedNo: d.bedNo,
+        admissionDate: stay.admissionDate,
+        dischargeDate: stay.dischargeDate,
       })}
 
       <div class="xy-section-title">诊断</div>
@@ -518,8 +526,15 @@ export default function ConsentInvoluntaryPage() {
              </div>
            </div>
             <div className="text-right text-xs text-slate-600 mt-2 w-full">
-            <div>姓名：{patientName} &nbsp; 性别：{patientGender} &nbsp; 年龄：{formatAge(patientAge)}</div>
-            <div>{formatPatientLine({ department, bedNo, patientNo })}</div>
+              <ConsentPatientInfoBar
+                patientId={selectedPatientId}
+                name={patientName}
+                gender={patientGender}
+                age={patientAge}
+                department={department}
+                bedNo={bedNo}
+                patientNo={patientNo}
+              />
           </div>
         </div>
         <div className="hidden print:block h-[2px] w-full bg-[#1f2937] mb-4" style={{ printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }} />
@@ -545,8 +560,8 @@ export default function ConsentInvoluntaryPage() {
              </div>
 <h1 className="text-2xl font-bold text-center text-slate-800 mb-6">非自愿住院治疗通知书</h1>
 
-            {/* 患者基本信息 */}
-            <div className="border border-slate-300 rounded-lg p-4 mb-5 bg-slate-50">
+            {/* 患者基本信息（屏幕编辑用；打印由顶部图2信息栏输出） */}
+            <div className="border border-slate-300 rounded-lg p-4 mb-5 bg-slate-50 print:hidden">
               <h3 className="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">
                 <User className="w-4 h-4" />患者基本信息
               </h3>
@@ -811,7 +826,7 @@ export default function ConsentInvoluntaryPage() {
                             className="relative inline-block text-center"
                             style={{ 
                               minWidth: '60mm',
-                              padding: '8mm 4mm 6mm',
+                              padding: '20mm 18mm 18mm',
                               breakInside: 'avoid',
                               pageBreakInside: 'avoid',
                               overflow: 'visible',
@@ -908,7 +923,7 @@ export default function ConsentInvoluntaryPage() {
           }
             @page {
              size: A4 portrait;
-             margin: 15mm;
+             margin: 20mm;
            }
            .seal-date-wrap,
            [data-seal-area] {
@@ -970,3 +985,5 @@ export default function ConsentInvoluntaryPage() {
     </div>
   );
 }
+
+

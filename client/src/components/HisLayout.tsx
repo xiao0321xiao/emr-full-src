@@ -225,9 +225,22 @@ const menuItems: MenuItem[] = [
       { key: 'emr-inpatient', label: '住院病历', path: '/hospital/emr/inpatient' },
       { key: 'emr-discharge', label: '出院小结', path: '/hospital/emr/inpatient/discharge-summary' },
       { key: 'emr-prescription', label: '处方管理', path: '/hospital/emr/orders/prescription' },
+      { key: 'emr-order-execution', label: '医嘱执行', path: '/hospital/emr/orders/execution' },
       { key: 'emr-consent-surgery', label: '手术知情同意书', path: '/hospital/emr/consent/surgery' },
       { key: 'emr-consent-anesthesia', label: '麻醉知情同意书', path: '/hospital/emr/consent/anesthesia' },
-      { key: 'emr-qc', label: '病历质控管理', path: '/his/qc/clinic-records' },
+    ],
+  },
+  // 六A、病历质控（一级板块）
+  {
+    key: 'medical-qc',
+    label: '病历质控',
+    icon: <ShieldCheck size={18} />,
+    children: [
+      { key: 'qc-score', label: '质控评分', path: '/hospital/emr/quality/list' },
+      { key: 'qc-defect', label: '缺陷管理', path: '/hospital/emr/quality/defect' },
+      { key: 'qc-archive', label: '病历归档', path: '/hospital/emr/quality/archive' },
+      { key: 'qc-final', label: '终末质控', path: '/hospital/emr/quality/final' },
+      { key: 'qc-clinic', label: '门诊病历质控', path: '/his/qc/clinic-records' },
     ],
   },
   // 七、住院
