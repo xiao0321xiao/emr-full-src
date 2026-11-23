@@ -1492,7 +1492,34 @@ ${headerHtml}
               </div>
             </div>
           )}
-          <DialogFooter>
+          <DialogFooter className="gap-2">
+            {selectedOrder && canVerify(selectedOrder) && (
+              <Button
+                size="sm"
+                variant="default"
+                onClick={() => { setShowDetail(false); void handleVerify(selectedOrder); }}
+              >
+                <CheckCircle className="w-3.5 h-3.5 mr-1" /> 核对
+              </Button>
+            )}
+            {selectedOrder && canExecute(selectedOrder) && (
+              <Button
+                size="sm"
+                variant="default"
+                onClick={() => { setShowDetail(false); handleExecute(selectedOrder); }}
+              >
+                <Syringe className="w-3.5 h-3.5 mr-1" /> 执行
+              </Button>
+            )}
+            {selectedOrder && canSendToPharmacy(selectedOrder) && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => { setShowDetail(false); void handleSendToPharmacy(selectedOrder); }}
+              >
+                <Pill className="w-3.5 h-3.5 mr-1" /> 发送药房
+              </Button>
+            )}
             <Button variant="outline" onClick={() => setShowDetail(false)}>
               关闭
             </Button>
