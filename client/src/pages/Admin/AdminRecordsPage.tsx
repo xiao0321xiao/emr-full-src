@@ -169,17 +169,20 @@ const AdminRecordsPage: React.FC = () => {
   };
 
   const handleViewUserRecords = (user: AdminUserItem) => {
+    setSelectedRecordIds([]);
     setCurrentUser(user);
     setRecordsPage(1);
     setViewMode('records');
   };
 
   const handleBackToUsers = () => {
+    setSelectedRecordIds([]);
     setCurrentUser(null);
     setViewMode('users');
   };
 
   const handleViewAllRecords = () => {
+    setSelectedRecordIds([]);
     setCurrentUser(null);
     setRecordsPage(1);
     setViewMode('all');
