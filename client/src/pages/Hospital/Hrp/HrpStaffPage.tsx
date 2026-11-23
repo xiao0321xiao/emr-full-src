@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { formatAge } from '@shared/utils/age';
 import { Users, Search, Plus, Eye, Edit, Trash2, Download, UserPlus, UserMinus, Briefcase, Building } from 'lucide-react';
 import { toast } from 'sonner';
@@ -79,7 +79,14 @@ const NURSE_POSITIONS = ['护士长', '主管护师', '护师', '护士'] as con
 const TECH_POSITIONS = ['主任技师', '副主任技师', '主管技师', '技师'] as const;
 const ADMIN_POSITIONS = ['院长', '副院长', '科长', '科员', '主任', '副主任'] as const;
 
-const MOCK_STAFF: StaffMember[] = [];
+function loadStaff(): StaffMember[] {
+  try {
+    const raw = localStorage.getItem('hrp_staff_records');
+    return raw ? (JSON.parse(raw) as StaffMember[]) : [];
+  } catch {
+    return [];
+  }
+}
 
 export default function HrpStaffPage() {
   const [search, setSearch] = useState('');
@@ -88,8 +95,12 @@ export default function HrpStaffPage() {
   const [roleFilter, setRoleFilter] = useState('all');
   const [page, setPage] = useState(1);
   const pageSize = 20;
-  const [staff, setStaff] = useState(MOCK_STAFF);
+  const [staff, setStaff] = useState<StaffMember[]>(() => loadStaff());
   const [deleteTarget, setDeleteTarget] = useState<StaffMember | null>(null);
+
+  useEffect(() => {
+    localStorage.setItem('hrp_staff_records', JSON.stringify(staff));
+  }, [staff]);
 
   const filtered = staff.filter((s) => {
     const kw = search.trim().toLowerCase();
