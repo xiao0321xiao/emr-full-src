@@ -288,8 +288,8 @@ export default function ConsentNarcoticsPage() {
         }
         .clauses { margin: 16px 0; }
         .clause-item { margin-bottom: 8px; text-indent: 0; line-height: 2; }
-        .ai-notes { margin: 10mm 0 0; padding: 3mm 4mm; border: 1px dashed #94a3b8; page-break-inside: avoid; }
-        .ai-notes-title { font-weight: bold; margin-bottom: 2mm; }
+        .ai-notes { margin: 8mm 0 0; padding: 0; page-break-inside: avoid; }
+        .ai-notes-title { font-weight: bold; margin-bottom: 1mm; }
         .ai-notes p { margin: 0 0 1mm; line-height: 1.9; }
         /* 签名区：打印体名字在左 + 电子签名图在右 */
         .print-signature-block { margin-top: 30px; page-break-inside: avoid; }
@@ -634,12 +634,16 @@ export default function ConsentNarcoticsPage() {
             </div>
 
             {/* AI 患者版告知要点（可选，医师核对后随文书打印） */}
-            {(aiEnabled || form.aiNotes) && (
-              <div className="mb-6 rounded-md border border-dashed border-slate-300 bg-slate-50/60 px-3 py-2">
+            <div className="mb-6 rounded-md border border-dashed border-slate-300 bg-slate-50/60 px-3 py-2">
                 <div className="flex items-center justify-between gap-2 mb-1.5">
                   <div className="flex items-center gap-1.5 text-xs font-medium text-slate-600">
                     <Sparkles className="w-3.5 h-3.5 text-blue-500" />
                     个体化告知要点（患者版，可选）
+                    {!aiEnabled && (
+                      <span className="text-[11px] font-normal text-slate-400">
+                        线上未配置 AI 网关，本地部署可用
+                      </span>
+                    )}
                   </div>
                   <div className="flex items-center gap-1.5">
                     {form.aiNotes && (
@@ -658,7 +662,8 @@ export default function ConsentNarcoticsPage() {
                       variant="outline"
                       size="sm"
                       className="h-7 px-2 text-xs"
-                      disabled={aiBusy}
+                      disabled={aiBusy || !aiEnabled}
+                      title={!aiEnabled ? '线上未配置 AI 网关，本地部署可用' : '仅依据上方固定条款生成患者版要点'}
                       onClick={handleAiNotes}
                     >
                       {aiBusy ? (
@@ -679,7 +684,6 @@ export default function ConsentNarcoticsPage() {
                   style={{ fontFamily: '"SimSun", "宋体", serif' }}
                 />
               </div>
-            )}
 
             {/* 签名区 */}
             <div
