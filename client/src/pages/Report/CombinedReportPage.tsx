@@ -337,7 +337,7 @@ const CombinedReportPage: React.FC = () => {
   const [exporting, setExporting] = useState<'image' | 'word' | null>(null);
   const [selectedRecordIds, setSelectedRecordIds] = useState<string[]>([]);
 
-  const reportNo = useMemo(() => generateReportNo(), []);
+  const reportNo = useMemo(() => generateReportNo(ids.join(',')), [ids]);
   const reportDateStr = useMemo(() => formatDateTime(new Date().toISOString()), []);
 
   useEffect(() => {
