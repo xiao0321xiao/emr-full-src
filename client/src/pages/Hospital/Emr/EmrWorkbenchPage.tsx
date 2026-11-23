@@ -46,6 +46,7 @@ import { listDocumentRecords } from '@client/src/api/his';
 import { docTemplates } from '@client/src/data/doc-templates';
 import { generateFullDocumentHtml } from '@client/src/utils/doc-template-html';
 import { saveDocRecord, getDocRecord } from '@client/src/utils/doc-storage';
+import RichTextEditor from '@client/src/components/RichTextEditor';
 
 interface TemplateGroup {
   key: string;
@@ -158,6 +159,15 @@ export default function EmrWorkbenchPage() {
   const [patients, setPatients] = useState<GlobalPatient[]>([]);
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const currentDocRef = useRef<{ id: string | number; name: string } | null>(null);
+  /* 线上环境 HM 演示站没有桥接脚本：等待握手超时后自动切到内置富文本内核，
+     保证云端也能选本院 309 份文书、编辑、保存、打印，而不是一个空编辑器。 */
+  const [bridgeReady, setBridgeReady] = useState(false);
+  const [nativeMode, setNativeMode] = useState(
+    typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('native') === '1'
+  );
+  const [nativeHtml, setNativeHtml] = useState('');
+  const [nativeDocName, setNativeDocName] = useState('');
+  const nativeDocRef = useRef<{ id: string | number; name: string } | null>(null);
   const topBarHeight = 56;
   /* 本地端直接使用本机已下载的 HM Editor 源码（3071 本地演示页）；线上环境保留官方演示站兜底 */
   const isLocalHost = typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
@@ -236,6 +246,33 @@ export default function EmrWorkbenchPage() {
     };
   }, [currentPatient]);
 
+  /* 内置富文本内核（线上兜底）用：本院 309 份文书按分类分组 */
+  const nativeGroups = useMemo(() => {
+    const order: string[] = [];
+    const map = new Map<string, Array<{ id: number; name: string }>>();
+    for (const t of docTemplates) {
+      if (!map.has(t.cat)) {
+        map.set(t.cat, []);
+        order.push(t.cat);
+      }
+      map.get(t.cat)!.push({ id: t.id, name: t.name });
+    }
+    return order.map((cat) => ({ cat, items: map.get(cat) || [] }));
+  }, []);
+
+  useEffect(() => {
+    if (isLocalHost) return;
+    if (bridgeReady) return;
+    const timer = window.setTimeout(() => setNativeMode(true), 9000);
+    return () => window.clearTimeout(timer);
+  }, [isLocalHost, bridgeReady]);
+
+  /* 内置内核首次进入时把 309 份文书的分类全部展开，避免用户以为没加载 */
+  useEffect(() => {
+    if (!nativeMode) return;
+    setExpandedGroups(new Set(nativeGroups.map((g) => g.cat)));
+  }, [nativeMode, nativeGroups]);
+
   const filteredPatients = useMemo(() => {
     if (!searchKeyword.trim()) return patients;
     const kw = searchKeyword.toLowerCase();
@@ -254,8 +291,8 @@ export default function EmrWorkbenchPage() {
     return records.filter((r) => r.patientName === p.name);
   }, [selectedPatientId, patients]);
 
-  const saveBridgeHtml = async (html: string) => {
-    const doc = currentDocRef.current;
+  const saveDocHtml = async (html: string, docArg?: { id: string | number; name: string } | null) => {
+    const doc = docArg || currentDocRef.current;
     if (!doc) {
       toast.warning('请先在左侧文书树中选择文书');
       return;
@@ -312,6 +349,8 @@ export default function EmrWorkbenchPage() {
       const d = (e.data || {}) as Record<string, unknown>;
       const type = typeof d.type === 'string' ? d.type : '';
       if (type === 'emr:ready') {
+        setBridgeReady(true);
+        setNativeMode(false);
         sendBridgeMessage({ type: 'emr:templates', templates: bridgeTemplates });
         sendBridgeMessage({ type: 'emr:patient', patient: patientBridgeInfo });
         return;
@@ -343,12 +382,12 @@ export default function EmrWorkbenchPage() {
         return;
       }
       if (type === 'emr:html') {
-        void saveBridgeHtml(typeof d.html === 'string' ? d.html : '');
+        void saveDocHtml(typeof d.html === 'string' ? d.html : '');
       }
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [bridgeTemplates, patientBridgeInfo, saveBridgeHtml]);
+  }, [bridgeTemplates, patientBridgeInfo, saveDocHtml]);
 
   useEffect(() => {
     sendBridgeMessage({ type: 'emr:patient', patient: patientBridgeInfo });
@@ -369,6 +408,27 @@ export default function EmrWorkbenchPage() {
   const handleTemplateClick = (group: TemplateGroup, tpl: TemplateItem) => {
     setSelectedTemplateKey(tpl.key);
     setSelectedGroupName(group.name);
+  };
+
+  /* 内置富文本内核：点本院文书 → 用结构化模板生成整份文书 HTML 放进画布 */
+  const handleNativeTemplateClick = (tpl: { id: number; name: string }) => {
+    const full = docTemplates.find((t) => t.id === tpl.id);
+    if (!full) return;
+    nativeDocRef.current = { id: full.id, name: full.name };
+    setNativeDocName(full.name);
+    setNativeHtml(
+      generateFullDocumentHtml(full, {
+        name: patientBridgeInfo.name,
+        gender: patientBridgeInfo.gender,
+        age: patientBridgeInfo.age,
+        inpatientNo: patientBridgeInfo.inpatientNo,
+        dept: patientBridgeInfo.dept,
+        ward: patientBridgeInfo.ward,
+        bedNo: patientBridgeInfo.bedNo,
+        admissionDate: patientBridgeInfo.admissionDate,
+        dischargeDate: patientBridgeInfo.dischargeDate,
+      })
+    );
   };
 
   const handlePatientClick = (patient: GlobalPatient) => {
@@ -412,6 +472,16 @@ export default function EmrWorkbenchPage() {
         toast.warning('该记录没有可打开的编辑器内容');
         return;
       }
+      if (nativeMode) {
+        nativeDocRef.current = {
+          id: doc.docId || record?.docId || recordId,
+          name: doc.docName || record?.templateName || '已保存文书',
+        };
+        setNativeDocName(nativeDocRef.current.name);
+        setNativeHtml(doc.richHtml);
+        toast.success('已打开已保存文书');
+        return;
+      }
       currentDocRef.current = { id: doc.docId || record?.docId || recordId, name: doc.docName || record?.templateName || '已保存文书' };
       sendBridgeMessage({
         type: 'emr:loadHtml',
@@ -431,6 +501,14 @@ export default function EmrWorkbenchPage() {
       toast.warning('请先选择患者');
       return;
     }
+    if (nativeMode) {
+      if (!nativeDocRef.current) {
+        toast.warning('请先在左侧选择文书模板');
+        return;
+      }
+      void saveDocHtml(nativeHtml, nativeDocRef.current);
+      return;
+    }
     if (!currentDocRef.current) {
       toast.warning('请先在左侧文书树中选择文书');
       return;
@@ -439,6 +517,10 @@ export default function EmrWorkbenchPage() {
   };
 
   const handlePrint = () => {
+    if (nativeMode) {
+      window.print();
+      return;
+    }
     sendBridgeMessage({ type: 'emr:print', mode: 'print' });
   };
 
@@ -622,7 +704,7 @@ export default function EmrWorkbenchPage() {
               background: '#ffffff',
               borderRight: '1px solid #e4e7ed',
               overflow: 'hidden',
-              display: isLocalHost ? 'none' : 'flex',
+              display: isLocalHost && !nativeMode ? 'none' : 'flex',
               flexDirection: 'column',
             }}
           >
@@ -642,6 +724,79 @@ export default function EmrWorkbenchPage() {
                   病历模板
                 </div>
                 <ScrollArea style={{ flex: 1 }}>
+                  {nativeMode ? (
+                    <div style={{ padding: '6px 0' }}>
+                      {nativeGroups.map((group) => (
+                        <div key={group.cat}>
+                          <button
+                            onClick={() => toggleGroup(group.cat)}
+                            style={{
+                              width: '100%',
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: '6px',
+                              padding: '8px 14px',
+                              fontSize: '13px',
+                              fontWeight: 500,
+                              color: '#303133',
+                              background: 'transparent',
+                              border: 'none',
+                              cursor: 'pointer',
+                              textAlign: 'left',
+                            }}
+                          >
+                            {expandedGroups.has(group.cat) ? (
+                              <ChevronRight size={12} style={{ transform: 'rotate(90deg)', color: '#909399' }} />
+                            ) : (
+                              <ChevronRight size={12} style={{ color: '#909399' }} />
+                            )}
+                            <span>{group.cat}</span>
+                            <span
+                              style={{
+                                marginLeft: 'auto',
+                                fontSize: '11px',
+                                color: '#909399',
+                                background: '#f5f7fa',
+                                padding: '1px 6px',
+                                borderRadius: '8px',
+                              }}
+                            >
+                              {group.items.length}
+                            </span>
+                          </button>
+                          {expandedGroups.has(group.cat) && (
+                            <div style={{ paddingLeft: '22px' }}>
+                              {group.items.map((tpl) => (
+                                <button
+                                  key={tpl.id}
+                                  onClick={() => handleNativeTemplateClick(tpl)}
+                                  style={{
+                                    width: '100%',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: '6px',
+                                    padding: '6px 10px 6px 6px',
+                                    fontSize: '12.5px',
+                                    color: nativeDocName === tpl.name ? '#2b6cb0' : '#606266',
+                                    background: nativeDocName === tpl.name ? '#ecf5ff' : 'transparent',
+                                    border: 'none',
+                                    borderRadius: '4px',
+                                    cursor: 'pointer',
+                                    textAlign: 'left',
+                                  }}
+                                >
+                                  <FileText size={12} style={{ flexShrink: 0, color: '#a0aec0' }} />
+                                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                    {tpl.name}
+                                  </span>
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
                   <div style={{ padding: '6px 0' }}>
                     {TEMPLATE_GROUPS.map((group) => (
                       <div key={group.key}>
@@ -758,6 +913,7 @@ export default function EmrWorkbenchPage() {
                       </div>
                     ))}
                   </div>
+                  )}
                 </ScrollArea>
               </>
             )}
@@ -773,7 +929,7 @@ export default function EmrWorkbenchPage() {
               background: '#ffffff',
               borderRight: '1px solid #e4e7ed',
               cursor: 'pointer',
-              display: isLocalHost ? 'none' : 'flex',
+              display: isLocalHost && !nativeMode ? 'none' : 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               color: '#909399',
@@ -802,7 +958,44 @@ export default function EmrWorkbenchPage() {
                 overflow: 'hidden',
               }}
             >
-              {/* 本地源码编辑器（3071）整页嵌入；不再裁剪/遮盖页面 */}
+              {/* 本地源码编辑器（3071）整页嵌入；线上无桥接时改用内置富文本内核 */}
+              {nativeMode ? (
+                <div
+                  style={{
+                    position: 'absolute',
+                    inset: 0,
+                    overflow: 'auto',
+                    background: '#eceff3',
+                    padding: '16px 0',
+                  }}
+                >
+                  <div
+                    style={{
+                      width: '794px',
+                      margin: '0 auto',
+                      background: '#fff',
+                      boxShadow: '0 1px 4px rgba(0,0,0,0.12)',
+                      minHeight: '1123px',
+                    }}
+                    className="emr-native-canvas"
+                  >
+                    {nativeDocName && (
+                      <div
+                        style={{
+                          padding: '8px 12px 0',
+                          fontSize: '12px',
+                          color: '#909399',
+                          borderBottom: '1px dashed #e5e7eb',
+                          marginBottom: '6px',
+                        }}
+                      >
+                        正在编辑：{nativeDocName}
+                      </div>
+                    )}
+                    <RichTextEditor value={nativeHtml} onChange={setNativeHtml} />
+                  </div>
+                </div>
+              ) : (
               <div
                 style={{
                   position: 'absolute',
@@ -826,6 +1019,7 @@ export default function EmrWorkbenchPage() {
                   }}
                 />
               </div>
+              )}
             </div>
           </div>
 
@@ -839,7 +1033,7 @@ export default function EmrWorkbenchPage() {
               background: '#ffffff',
               borderLeft: '1px solid #e4e7ed',
               cursor: 'pointer',
-              display: isLocalHost ? 'none' : 'flex',
+              display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               color: '#909399',
@@ -859,7 +1053,7 @@ export default function EmrWorkbenchPage() {
               background: '#ffffff',
               borderLeft: '1px solid #e4e7ed',
               overflow: 'hidden',
-              display: isLocalHost ? 'none' : 'flex',
+              display: 'flex',
               flexDirection: 'column',
             }}
           >
