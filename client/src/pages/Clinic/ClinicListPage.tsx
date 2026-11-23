@@ -603,10 +603,10 @@ const ClinicListPage = () => {
 
   const getMainDiagnosis = (record: MergedRecord): string => {
     if (!record.diagnoses || record.diagnoses.length === 0) {
-      return '未填写诊断';
+      return '未诊断';
     }
     const first = record.diagnoses[0];
-    return normalizeDiagnosisList([first])[0]?.name || '';
+    return normalizeDiagnosisList([first])[0]?.name || '未诊断';
   };
 
   // 同步选中的本地病历到后台（一键上传选中）
