@@ -2052,6 +2052,17 @@ class VerifyOrderDto {
   nurseName!: string;
 }
 
+class SignOrderDto {
+  @IsString()
+  @IsNotEmpty({ message: '护士姓名不能为空' })
+  @MaxLength(50)
+  nurseName!: string;
+
+  @IsString()
+  @IsOptional()
+  nurseSignatureUrl?: string;
+}
+
 class DispenseOrderDto {
   @IsString()
   @IsOptional()
@@ -3914,6 +3925,16 @@ export class HisController {
     @Body() dto: VerifyOrderDto,
   ): Promise<{ success: boolean }> {
     await this.hisService.verifyOrder(id, dto.nurseName);
+    return { success: true };
+  }
+
+  // 仅补护士签名，不改动医嘱状态
+  @Post('orders/:id/sign')
+  async signOrder(
+    @Param('id') id: string,
+    @Body() dto: SignOrderDto,
+  ): Promise<{ success: boolean }> {
+    await this.hisService.signOrder(id, dto.nurseName);
     return { success: true };
   }
 

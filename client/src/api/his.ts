@@ -264,7 +264,10 @@ export async function listOrders(params?: {
   orderType?: string;
 }): Promise<HisOrder[]> {
   const res = await axiosForBackend.get('/api/his/orders', { params });
-  return res.data;
+  const data = res.data;
+  /* 后端无分页参数时返回裸数组；个别路径返回 {items} 分页对象，这里统一解包，避免对象被当数组遍历导致列表为空 */
+  if (Array.isArray(data)) return data;
+  return Array.isArray(data?.items) ? data.items : [];
 }
 
 export async function createOrder(data: CreateHisOrderRequest): Promise<{ id: string }> {
@@ -272,8 +275,12 @@ export async function createOrder(data: CreateHisOrderRequest): Promise<{ id: st
   return res.data;
 }
 
-export async function executeOrder(id: string, nurseName: string): Promise<void> {
-  await axiosForBackend.post(`/api/his/orders/${id}/execute`, { nurseName });
+export async function executeOrder(
+  id: string,
+  nurseName: string,
+  nurseSignatureUrl?: string,
+): Promise<void> {
+  await axiosForBackend.post(`/api/his/orders/${id}/execute`, { nurseName, nurseSignatureUrl });
 }
 
 export async function stopOrder(id: string): Promise<void> {
@@ -285,8 +292,24 @@ export async function deleteOrder(id: string): Promise<{ ok: boolean }> {
   return res.data;
 }
 
-export async function verifyOrder(id: string, nurseName: string): Promise<void> {
-  await axiosForBackend.post(`/api/his/orders/${id}/verify`, { nurseName });
+export async function verifyOrder(
+  id: string,
+  nurseName: string,
+  nurseSignatureUrl?: string,
+): Promise<void> {
+  await axiosForBackend.post(`/api/his/orders/${id}/verify`, { nurseName, nurseSignatureUrl });
+}
+
+/* 仅补护士签名，不改动医嘱状态（已执行/已核对的医嘱也能补签） */
+export async function signOrder(
+  id: string,
+  nurseName: string,
+  nurseSignatureUrl?: string,
+): Promise<void> {
+  await axiosForBackend.post(`/api/his/orders/${id}/sign`, {
+    nurseName,
+    nurseSignatureUrl,
+  });
 }
 
 export async function sendOrderToPharmacy(id: string): Promise<{ success: boolean }> {
@@ -495,7 +518,12 @@ export async function listUsers(params?: {
   departmentId?: string;
 }): Promise<HisUserListResponse> {
   const res = await axiosForBackend.get('/api/his/users', { params });
-  return res.data;
+  const data = res.data;
+  /* 后端（尤其本地版）有时直接返回裸数组，页面按 {items,total} 取值会崩，这里统一包一层 */
+  if (Array.isArray(data)) {
+    return { items: data, total: data.length, page: 1, pageSize: data.length } as HisUserListResponse;
+  }
+  return data;
 }
 
 export async function createUser(data: HisCreateUserRequest): Promise<HisUser> {
@@ -652,7 +680,10 @@ export async function exportAuditLogs(): Promise<Blob> {
 
 export async function listDictItems(category: string): Promise<{ items: HisDictItem[]; total: number }> {
   const res = await axiosForBackend.get(`/api/his/dict/${category}`);
-  return res.data;
+  const data = res.data;
+  /* 兼容后端返回裸数组 */
+  if (Array.isArray(data)) return { items: data as HisDictItem[], total: data.length };
+  return data;
 }
 
 export async function createDictItem(
@@ -795,7 +826,12 @@ export async function listPatients(params: {
     params,
     headers: { 'x-his-token': token },
   });
-  return res.data;
+  const data = res.data;
+  /* 本地后端有时直接返回裸数组，页面按 {items,total} 取值会崩，这里统一包一层 */
+  if (Array.isArray(data)) {
+    return { items: data, total: data.length, page: 1, pageSize: data.length } as PatientListResponse;
+  }
+  return data;
 }
 
 export async function getPatient(id: string): Promise<PatientItem> {

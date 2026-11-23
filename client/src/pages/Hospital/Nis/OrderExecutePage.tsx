@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   Syringe,
   Search,
@@ -38,17 +38,96 @@ import {
   DialogTitle,
   DialogFooter,
 } from '@client/src/components/ui/dialog';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@client/src/components/ui/select';
 import { Label } from '@client/src/components/ui/label';
 import { Textarea } from '@client/src/components/ui/textarea';
 import type { HisOrder } from '@shared/api.interface';
+import type { Patient } from '@client/src/data/patients';
+import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
 import {
   listOrders,
+  listPatients,
+  listUsers,
   verifyOrder,
   executeOrder,
+  signOrder,
   sendOrderToPharmacy,
+  createOrder,
 } from '@client/src/api/his';
 
 const NURSE_NAME = '当班护士';
+
+type NurseOption = { name: string; signatureUrl?: string };
+
+/* 工作台本地草稿 id 前缀（与 EmrOrdersPage 一致）；其余视为后端 uuid */
+const LOCAL_DRAFT_PREFIX = /^(manual-|ai-|tpl-)/;
+const isLocalDraftId = (id: string) => LOCAL_DRAFT_PREFIX.test(String(id));
+
+/* 内置样例医嘱指纹：不进入护士站兜底列表，避免残留演示数据 */
+const BUILTIN_SAMPLE_NAMES = ['阿司匹林肠溶片', '硝苯地平控释片', '二级护理', '血常规', '心电图'];
+
+/* 后端患者类型取值不统一（住院/门诊/inpatient/outpatient），下拉分组与徽标统一规范成中文 */
+const normalizePatientType = (t?: string): '住院' | '门诊' => {
+  const v = String(t || '').toLowerCase();
+  return v === 'inpatient' || v === '住院' ? '住院' : '门诊';
+};
+
+/* 工作台中文类型 -> 后端医嘱类别枚举（与工作台 TYPE_TO_BACKEND_CATEGORY 对齐） */
+const LOCAL_TYPE_TO_CATEGORY: Record<string, HisOrder['orderCategory']> = {
+  '药品': 'drug',
+  '检查': 'examination',
+  '检验': 'examination',
+  '治疗': 'treatment',
+  '手术': 'treatment',
+  '护理': 'nursing',
+  '饮食': 'diet',
+  '监护': 'monitor',
+  '其他': 'monitor',
+};
+
+/** 读取浏览器 localStorage 中工作台保存的医嘱草稿（后端未及时同步时的兜底，保证护士站可见） */
+function readLocalDraftOrders(): HisOrder[] {
+  const out: HisOrder[] = [];
+  try {
+    const PREFIX = 'emr_workbench_orders_';
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const key = localStorage.key(i);
+      if (!key || !key.startsWith(PREFIX)) continue;
+      const inpatientId = key.slice(PREFIX.length);
+      let parsed: { longTerm?: any[]; temp?: any[] } | null = null;
+      try { parsed = JSON.parse(localStorage.getItem(key) || ''); } catch { continue; }
+      if (!parsed) continue;
+      const rows = [
+        ...(parsed.longTerm || []).map((o) => ({ ...o, orderType: 'long-term' as const })),
+        ...(parsed.temp || []).map((o) => ({ ...o, orderType: 'temp' as const })),
+      ];
+      rows.forEach((o) => {
+        if (!o || !o.name) return;
+        if (BUILTIN_SAMPLE_NAMES.includes(o.name)) return;
+        out.push({
+          id: String(o.id || ''),
+          inpatientId,
+          orderType: o.orderType === 'long-term' ? 'long_term' : 'temporary',
+          orderCategory: LOCAL_TYPE_TO_CATEGORY[o.type] || 'monitor',
+          content: String(o.name || ''),
+          dosage: o.dosage && o.dosage !== '-' ? o.dosage : undefined,
+          frequency: o.frequency && o.frequency !== '-' ? o.frequency : undefined,
+          route: o.route && o.route !== '-' ? o.route : undefined,
+          startTime: o.startTime || undefined,
+          status: o.status || 'pending',
+          doctorName: o.doctor || '乐可',
+        });
+      });
+    }
+  } catch { /* 本地存储不可用时忽略兜底 */ }
+  return out;
+}
 
 const ORDER_TYPE_LABELS: Record<HisOrder['orderType'], string> = {
   long_term: '长期医嘱',
@@ -119,49 +198,159 @@ export default function OrderExecutePage() {
   const [selectedOrder, setSelectedOrder] = useState<HisOrder | null>(null);
   const [executeNote, setExecuteNote] = useState('');
   const [orders, setOrders] = useState<HisOrder[]>([]);
+  const [patientMap, setPatientMap] = useState<Record<string, { patientName?: string; bedNo?: string }>>({});
+  const [patientItems, setPatientItems] = useState<Patient[]>([]);
+  const [selectedPatientId, setSelectedPatientId] = useState<string>('');
   const [loading, setLoading] = useState(true);
+  /* 批量勾选的医嘱 id 集合 */
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  /* 护士名单 + 当前执行护士：医嘱单签名必须落到具体护士，不能用固定占位名 */
+  const [nurseOptions, setNurseOptions] = useState<NurseOption[]>([]);
+  const [activeNurse, setActiveNurse] = useState<string>(NURSE_NAME);
+  const listRef = useRef<HTMLDivElement>(null);
 
-  const fetchOrders = async () => {
-    setLoading(true);
+  /* 操作成功后把列表滚动回顶部：护士做完一条/一批，新结果直接出现在最上方，不用手动回滚 */
+  const scrollListTop = () => {
+    requestAnimationFrame(() => {
+      listRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    });
+  };
+
+  const fetchOrders = async (silent = false) => {
+    /* 静默刷新（核对/执行/发药后）不切换骨架屏，避免列表 DOM 重建导致滚动位置回到置顶 */
+    if (!silent) setLoading(true);
+    /* 本地工作台草稿作为兜底：后端成功时与后端合并，后端不可用时单独顶上，避免护士站整页空白 */
+    const localDrafts = readLocalDraftOrders();
     try {
-      const data = await listOrders();
-      setOrders(data);
+      const backend = await listOrders();
+      const seen = new Set<string>();
+      const merged: HisOrder[] = [];
+      [...backend, ...localDrafts].forEach((o) => {
+        const key = `${o.orderType}::${o.content}`;
+        if (seen.has(key)) return;
+        seen.add(key);
+        merged.push(o);
+      });
+      setOrders(merged);
     } catch (err: any) {
+      setOrders(localDrafts);
       const msg = err?.response?.data?.error?.message || '加载医嘱列表失败';
       toast.error(msg);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
+    }
+  };
+
+  const fetchPatients = async () => {
+    try {
+      const r = await listPatients({ pageSize: 500 });
+      const m: Record<string, { patientName?: string; bedNo?: string }> = {};
+      const items: Patient[] = (r.items || []).map((p: any) => {
+        const type = normalizePatientType(p.patientType);
+        const name = p.patientName || p.name || '';
+        const inpatientNo = p.inpatientNo || '';
+        const outpatientNo = p.outpatientNo || '';
+        m[p.id] = { patientName: name, bedNo: p.bedNo };
+        return {
+          id: p.id,
+          patientNo: inpatientNo || outpatientNo || p.patientNo || '',
+          inpatientNo,
+          outpatientNo,
+          name,
+          gender: p.gender || '',
+          age: p.age != null ? Number(p.age) || 0 : 0,
+          phone: p.phone || '',
+          idCard: p.idCard || '',
+          address: p.address || '',
+          department: p.department || '',
+          bedNo: p.bedNo || '',
+          patientType: type,
+          diagnosis: p.diagnosis || '',
+        };
+      });
+      setPatientMap(m);
+      setPatientItems(items);
+    } catch { /* 患者映射失败不阻断医嘱列表 */ }
+  };
+
+  /* 拉取护士名单：签名落到具体护士（realName / signatureUrl 由后端档案提供） */
+  const fetchNurses = async () => {
+    try {
+      const r = await listUsers({ role: 'nurse' });
+      const items = (r as any)?.items || [];
+      const list: NurseOption[] = items
+        .map((u: any) => ({
+          name: String(u.realName || u.real_name || u.name || u.username || '').trim(),
+          signatureUrl: u.signatureUrl || u.signature_url || undefined,
+        }))
+        .filter((n: NurseOption) => n.name);
+      const dedup = Array.from(new Map(list.map((n) => [n.name, n])).values());
+      dedup.sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'));
+      setNurseOptions(dedup);
+    } catch {
+      /* 护士档案不可用时不阻断执行，保留默认占位名 */
     }
   };
 
   useEffect(() => {
     fetchOrders();
+    void fetchPatients();
+    void fetchNurses();
   }, []);
 
-  const isPendingStatus = (status: string) => status === 'pending' || status === 'active';
-  const isDoneStatus = (status: string) => status === 'verified' || status === 'executed';
+  const activeNurseSignatureUrl = nurseOptions.find((n) => n.name === activeNurse)?.signatureUrl;
 
-  const filtered = orders.filter((o) => {
+  /* 种子/历史医嘱可能缺 status、patientName、bedNo：状态缺省按待核对处理，患者信息按 inpatientId 回患者库补全 */
+  const normalizedOrders: HisOrder[] = orders.map((o) => ({
+    ...o,
+    status: (o.status || 'pending') as HisOrder['status'],
+    patientName: o.patientName || patientMap[o.inpatientId]?.patientName || '',
+    bedNo: o.bedNo || patientMap[o.inpatientId]?.bedNo || '',
+  }));
+
+  const isPendingStatus = (status?: string) => !status || status === 'pending' || status === 'active';
+  const isDoneStatus = (status?: string) => status === 'verified' || status === 'executed';
+
+  const filtered = normalizedOrders.filter((o) => {
     let matchTab = true;
     if (activeTab === 'pending') matchTab = isPendingStatus(o.status);
     else if (activeTab === 'done') matchTab = isDoneStatus(o.status);
     const matchCategory = categoryFilter === 'all' || o.orderCategory === categoryFilter;
+    const matchPatient = !selectedPatientId || o.inpatientId === selectedPatientId;
     const matchKw =
       (o.patientName || '').includes(searchKeyword) ||
       o.content.includes(searchKeyword);
-    return matchTab && matchCategory && matchKw;
+    return matchTab && matchCategory && matchPatient && matchKw;
   });
 
-  const pendingCount = orders.filter((o) => isPendingStatus(o.status)).length;
-  const verifiedCount = orders.filter((o) => o.status === 'verified').length;
-  const executedCount = orders.filter((o) => o.status === 'executed').length;
-  const stoppedCount = orders.filter((o) => o.status === 'stopped').length;
+  const pendingCount = normalizedOrders.filter((o) => isPendingStatus(o.status)).length;
+  const verifiedCount = normalizedOrders.filter((o) => o.status === 'verified').length;
+  const executedCount = normalizedOrders.filter((o) => o.status === 'executed').length;
+  const stoppedCount = normalizedOrders.filter((o) => o.status === 'stopped').length;
+
+  /* 本地工作台草稿尚无后端 id：核对/执行前先补推后端落库，拿到后端 id 再走状态路由；已是后端记录则原样返回 */
+  const ensureBackendOrder = async (order: HisOrder): Promise<string> => {
+    if (!isLocalDraftId(order.id)) return order.id;
+    const res = await createOrder({
+      inpatientId: order.inpatientId,
+      orderType: order.orderType,
+      orderCategory: order.orderCategory,
+      content: order.content,
+      dosage: order.dosage,
+      frequency: order.frequency,
+      route: order.route,
+      doctorName: order.doctorName,
+    });
+    return res?.id || order.id;
+  };
 
   const handleVerify = async (order: HisOrder) => {
     try {
-      await verifyOrder(order.id, NURSE_NAME);
-      toast.success('医嘱已核对');
-      fetchOrders();
+      const backendId = await ensureBackendOrder(order);
+      await verifyOrder(backendId, activeNurse, activeNurseSignatureUrl);
+      toast.success(`已由 ${activeNurse} 核对`);
+      void fetchOrders(true);
+      scrollListTop();
     } catch (err: any) {
       const msg = err?.response?.data?.error?.message || '核对失败';
       toast.error(msg);
@@ -170,9 +359,11 @@ export default function OrderExecutePage() {
 
   const handleExecute = async (order: HisOrder) => {
     try {
-      await executeOrder(order.id, NURSE_NAME);
-      toast.success('医嘱已执行');
-      fetchOrders();
+      const backendId = await ensureBackendOrder(order);
+      await executeOrder(backendId, activeNurse, activeNurseSignatureUrl);
+      toast.success(`已由 ${activeNurse} 执行`);
+      void fetchOrders(true);
+      scrollListTop();
     } catch (err: any) {
       const msg = err?.response?.data?.error?.message || '执行失败';
       toast.error(msg);
@@ -183,12 +374,109 @@ export default function OrderExecutePage() {
     try {
       await sendOrderToPharmacy(order.id);
       toast.success('已发送至药房');
-      fetchOrders();
+      void fetchOrders(true);
+      scrollListTop();
     } catch (err: any) {
       const msg = err?.response?.data?.error?.message || '发送药房失败';
       toast.error(msg);
     }
   };
+
+  /* ===== 批量勾选 / 批量操作 ===== */
+  const toggleSelect = (id: string, checked: boolean) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (checked) next.add(id); else next.delete(id);
+      return next;
+    });
+  };
+
+  const clearSelection = () => setSelectedIds(new Set());
+
+  /* 当前列表中可被勾选的医嘱（存在可执行动作） */
+  const selectableOrders = filtered.filter(
+    (o) => canVerify(o) || canExecute(o) || canSendToPharmacy(o),
+  );
+  const selectableIds = selectableOrders.map((o) => o.id);
+  const allSelected =
+    selectableIds.length > 0 && selectableIds.every((id) => selectedIds.has(id));
+
+  const toggleSelectAll = (checked: boolean) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      selectableIds.forEach((id) => { if (checked) next.add(id); else next.delete(id); });
+      return next;
+    });
+  };
+
+  /* 批量执行一组同类动作，逐条调用现有单条接口；成功/失败分别汇总提示 */
+  const runBatch = async (
+    targets: HisOrder[],
+    action: (order: HisOrder) => Promise<void>,
+    successLabel: string,
+  ) => {
+    if (targets.length === 0) {
+      toast.info('当前勾选的医嘱无可执行操作');
+      return;
+    }
+    let ok = 0;
+    const failed: string[] = [];
+    for (const order of targets) {
+      try {
+        await action(order);
+        ok += 1;
+      } catch (err: any) {
+        const msg = err?.response?.data?.error?.message || err?.message || '失败';
+        failed.push(`${order.content}：${msg}`);
+      }
+    }
+    if (ok > 0) toast.success(`已${successLabel} ${ok} 条`);
+    if (failed.length > 0) toast.error(`${failed.length} 条失败：${failed.slice(0, 2).join('；')}`);
+    clearSelection();
+    void fetchOrders(true);
+    scrollListTop();
+  };
+
+  const batchVerify = () =>
+    runBatch(
+      filtered.filter((o) => selectedIds.has(o.id) && canVerify(o)),
+      async (o) => {
+        const backendId = await ensureBackendOrder(o);
+        await verifyOrder(backendId, activeNurse, activeNurseSignatureUrl);
+      },
+      '核对',
+    );
+
+  const batchExecute = () =>
+    runBatch(
+      filtered.filter((o) => selectedIds.has(o.id) && canExecute(o)),
+      async (o) => {
+        const backendId = await ensureBackendOrder(o);
+        await executeOrder(backendId, activeNurse, activeNurseSignatureUrl);
+      },
+      '执行',
+    );
+
+  /* 一键签名：给当前列表里所有缺护士签名的医嘱补签当前护士（不改动医嘱状态） */
+  const batchSign = () => {
+    const targets = filtered.filter((o) => !String(o.nurseName || '').trim());
+    return runBatch(
+      targets,
+      async (o) => {
+        const backendId = await ensureBackendOrder(o);
+        await signOrder(backendId, activeNurse, activeNurseSignatureUrl);
+      },
+      '签名',
+    );
+  };
+  const unsignedCount = filtered.filter((o) => !String(o.nurseName || '').trim()).length;
+
+  const batchSendToPharmacy = () =>
+    runBatch(
+      filtered.filter((o) => selectedIds.has(o.id) && canSendToPharmacy(o)),
+      async (o) => { await sendOrderToPharmacy(o.id); },
+      '发送药房',
+    );
 
   const handleView = (order: HisOrder) => {
     setSelectedOrder(order);
@@ -204,7 +492,7 @@ export default function OrderExecutePage() {
   };
 
   const canVerify = (order: HisOrder) =>
-    order.status === 'pending' || order.status === 'active';
+    !order.status || order.status === 'pending' || order.status === 'active';
 
   const canExecute = (order: HisOrder) =>
     order.status === 'verified';
@@ -228,7 +516,24 @@ export default function OrderExecutePage() {
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={fetchOrders}>
+          <div className="flex items-center gap-2 h-9 px-2 rounded-lg border border-slate-200 bg-white">
+            <User className="w-4 h-4 text-slate-400" />
+            <span className="text-xs text-slate-500 whitespace-nowrap">执行护士</span>
+            <Select value={activeNurse} onValueChange={setActiveNurse}>
+              <SelectTrigger className="h-7 w-[120px] border-0 shadow-none px-1 text-sm text-slate-700 focus:ring-0">
+                <SelectValue placeholder="选择护士" />
+              </SelectTrigger>
+              <SelectContent className="max-h-[320px]">
+                {!nurseOptions.some((n) => n.name === activeNurse) && (
+                  <SelectItem value={activeNurse}>{activeNurse}</SelectItem>
+                )}
+                {nurseOptions.map((n) => (
+                  <SelectItem key={n.name} value={n.name}>{n.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <Button variant="outline" size="sm" onClick={() => void fetchOrders()}>
             <Clock className="w-4 h-4 mr-1" />
             刷新
           </Button>
@@ -299,6 +604,27 @@ export default function OrderExecutePage() {
               onChange={(e) => setSearchKeyword(e.target.value)}
             />
           </div>
+          <div className="flex items-center gap-2 flex-1 min-w-[220px] max-w-md">
+            <PatientSelect
+              items={patientItems}
+              value={selectedPatientId}
+              onChange={(p) => setSelectedPatientId(p.id)}
+              placeholder="全部患者 / 选择患者"
+              patientType="all"
+              width="100%"
+            />
+            {selectedPatientId && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-9 px-2 shrink-0 text-slate-400 hover:text-red-500"
+                onClick={() => setSelectedPatientId('')}
+                title="清除患者筛选，查看全部"
+              >
+                <X className="w-4 h-4" />
+              </Button>
+            )}
+          </div>
           <div className="flex items-center gap-1 bg-slate-100 rounded-lg p-1">
             {[
               { key: 'all', label: '全部' },
@@ -328,7 +654,7 @@ export default function OrderExecutePage() {
       </Card>
 
       {/* 医嘱列表 */}
-      <Card className="overflow-hidden">
+      <Card ref={listRef} className="overflow-hidden">
         <Tabs value={activeTab} onValueChange={setActiveTab}>
           <CardHeader className="py-2 px-4 border-b border-slate-200 flex flex-row items-center justify-between">
             <TabsList className="w-auto">
@@ -349,11 +675,54 @@ export default function OrderExecutePage() {
             </CardTitle>
           </CardHeader>
 
+          {/* 批量操作条 */}
+          <div className="flex items-center gap-3 px-4 py-2 border-b border-slate-200 bg-slate-50/60 flex-wrap">
+            <label className="flex items-center gap-2 text-xs text-slate-600 select-none">
+              <input
+                type="checkbox"
+                className="w-4 h-4 accent-blue-600 rounded"
+                checked={allSelected}
+                onChange={(e) => toggleSelectAll(e.target.checked)}
+              />
+              全选本页可操作医嘱
+            </label>
+            <span className="text-xs text-slate-400">已选 {selectedIds.size} 条</span>
+            <div className="flex items-center gap-2 ml-auto">
+              <Button size="sm" variant="outline" className="h-7 text-xs" onClick={batchVerify} disabled={selectedIds.size === 0}>
+                一键核对
+              </Button>
+              <Button size="sm" variant="outline" className="h-7 text-xs" onClick={batchExecute} disabled={selectedIds.size === 0}>
+                一键执行
+              </Button>
+              <Button size="sm" variant="outline" className="h-7 text-xs" onClick={batchSendToPharmacy} disabled={selectedIds.size === 0}>
+                一键发送药房
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-7 text-xs border-emerald-300 text-emerald-700 hover:bg-emerald-50"
+                onClick={() => void batchSign()}
+                disabled={unsignedCount === 0}
+                title={`对当前列表 ${unsignedCount} 条未签名医嘱补签「${activeNurse}」`}
+              >
+                一键签名{unsignedCount > 0 ? `（${unsignedCount}）` : ''}
+              </Button>
+              {selectedIds.size > 0 && (
+                <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={clearSelection}>
+                  取消选择
+                </Button>
+              )}
+            </div>
+          </div>
+
           <TabsContent value={activeTab} className="mt-0">
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="bg-slate-50">
                   <tr>
+                    <th className="w-10 px-2 py-2.5 text-center text-xs font-medium text-slate-500">
+                      <span className="sr-only">选择</span>
+                    </th>
                     <th className="px-4 py-2.5 text-left text-xs font-medium text-slate-500">类别</th>
                     <th className="px-4 py-2.5 text-left text-xs font-medium text-slate-500">患者</th>
                     <th className="px-4 py-2.5 text-left text-xs font-medium text-slate-500">床号</th>
@@ -367,22 +736,44 @@ export default function OrderExecutePage() {
                 <tbody className="divide-y divide-slate-200">
                   {loading ? (
                     <tr>
-                      <td colSpan={8} className="text-center py-12 text-slate-400 text-sm">
+                      <td colSpan={9} className="text-center py-12 text-slate-400 text-sm">
                         <div className="animate-pulse">加载中...</div>
                       </td>
                     </tr>
                   ) : filtered.length === 0 ? (
                     <tr>
-                      <td colSpan={8} className="text-center py-12 text-slate-400 text-sm">
+                      <td colSpan={9} className="text-center py-12 text-slate-400 text-sm">
                         <FileCheck className="w-8 h-8 mx-auto mb-2 opacity-40" />
                         暂无医嘱数据
                       </td>
                     </tr>
                   ) : (
-                    filtered.map((order) => (
-                      <tr key={order.id} className="hover:bg-slate-50">
+                    filtered.map((order) => {
+                      const selectable = canVerify(order) || canExecute(order) || canSendToPharmacy(order);
+                      return (
+                      <tr
+                        key={order.id}
+                        className={`hover:bg-slate-50 ${selectedIds.has(order.id) ? 'bg-blue-50/60' : ''}`}
+                        onClick={(e) => {
+                          /* 点击行空白处也可勾选，方便连续多选；按钮/链接点击不触发 */
+                          const target = e.target as HTMLElement;
+                          if (target.closest('button') || target.closest('a') || target.closest('input')) return;
+                          if (!selectable) return;
+                          toggleSelect(order.id, !selectedIds.has(order.id));
+                        }}
+                      >
+                        <td className="px-2 py-3 text-center">
+                          {selectable && (
+                            <input
+                              type="checkbox"
+                              className="w-4 h-4 accent-blue-600 rounded align-middle"
+                              checked={selectedIds.has(order.id)}
+                              onChange={(e) => toggleSelect(order.id, e.target.checked)}
+                            />
+                          )}
+                        </td>
                         <td className="px-4 py-3">
-                          <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${getCategoryColor(order.orderCategory)}`}>
+                          <div className={`w-8 h-8 mx-auto rounded-lg flex items-center justify-center ${getCategoryColor(order.orderCategory)}`}>
                             {getCategoryIcon(order.orderCategory)}
                           </div>
                           <div className="text-xs text-slate-400 text-center mt-0.5">
@@ -466,7 +857,8 @@ export default function OrderExecutePage() {
                           </div>
                         </td>
                       </tr>
-                    ))
+                      );
+                    })
                   )}
                 </tbody>
               </table>
@@ -533,11 +925,20 @@ export default function OrderExecutePage() {
                 </div>
                 <div>
                   <Label className="text-xs text-slate-400">执行护士</Label>
-                  <div className="text-slate-700">{selectedOrder.nurseName || '-'}</div>
+                  <div className="text-slate-700 flex items-center gap-2">
+                    {selectedOrder.nurseSignatureUrl ? (
+                      <img
+                        src={selectedOrder.nurseSignatureUrl}
+                        alt={selectedOrder.nurseName || '护士签名'}
+                        className="h-7 w-auto object-contain"
+                      />
+                    ) : null}
+                    <span>{selectedOrder.nurseName || '-'}</span>
+                  </div>
                 </div>
                 <div>
                   <Label className="text-xs text-slate-400">开始时间</Label>
-                  <div className="text-slate-700">{selectedOrder.startTime || '-'}</div>
+                  <div className="text-slate-700">{selectedOrder.startTime || selectedOrder.createdAt || '-'}</div>
                 </div>
                 <div>
                   <Label className="text-xs text-slate-400">执行时间</Label>
