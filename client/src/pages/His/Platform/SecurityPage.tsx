@@ -26,6 +26,8 @@ import {
 } from '@client/src/components/ui/dialog';
 import { toast } from 'sonner';
 import { useNavigate } from 'react-router-dom';
+import { getUserProfile } from '@client/src/api';
+import type { UserProfileResponse } from '@shared/api.interface';
 
 const securityTips = [
   {
@@ -61,6 +63,18 @@ export default function SecurityPage() {
   const [oldPassword, setOldPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [accountDialogOpen, setAccountDialogOpen] = useState(false);
+  const [accountProfile, setAccountProfile] = useState<UserProfileResponse | null>(null);
+  const [accountLoading, setAccountLoading] = useState(false);
+
+  const openAccountDialog = () => {
+    setAccountDialogOpen(true);
+    setAccountLoading(true);
+    getUserProfile()
+      .then((data) => setAccountProfile(data))
+      .catch(() => setAccountProfile(null))
+      .finally(() => setAccountLoading(false));
+  };
 
   const handleChangePassword = () => {
     if (!oldPassword) {
@@ -104,9 +118,9 @@ export default function SecurityPage() {
     {
       icon: UserCheck,
       title: '账号安全',
-      desc: '绑定手机、邮箱，设置安全问题',
-      actionText: '去设置',
-      onClick: () => toast.info('账号安全设置功能开发中'),
+      desc: '查看账号信息，管理手机、邮箱与密码',
+      actionText: '查看账号信息',
+      onClick: openAccountDialog,
       color: 'text-green-600 bg-green-50',
     },
     {
@@ -114,7 +128,7 @@ export default function SecurityPage() {
       title: '操作日志',
       desc: '查看近期登录及敏感操作记录',
       actionText: '查看日志',
-      onClick: () => navigate('/hospital/his/audit-log'),
+      onClick: () => navigate('/his/platform/audit-log'),
       color: 'text-purple-600 bg-purple-50',
     },
   ];
@@ -188,7 +202,7 @@ export default function SecurityPage() {
               <Clock className="w-4 h-4 text-blue-600" />
               近期操作记录
             </CardTitle>
-            <Button variant="ghost" size="sm" onClick={() => navigate('/hospital/his/audit-log')}>
+            <Button variant="ghost" size="sm" onClick={() => navigate('/his/platform/audit-log')}>
               查看全部
               <ChevronRight className="w-4 h-4 ml-1" />
             </Button>
@@ -285,6 +299,57 @@ export default function SecurityPage() {
           <DialogFooter>
             <Button variant="outline" onClick={() => setPwdDialogOpen(false)}>取消</Button>
             <Button onClick={handleChangePassword}>确认修改</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 账号信息安全弹窗 */}
+      <Dialog open={accountDialogOpen} onOpenChange={setAccountDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>账号安全</DialogTitle>
+            <DialogDescription>
+              当前登录账号信息，手机号、邮箱与密码由管理员在「用户管理」中维护
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-2">
+            {accountLoading ? (
+              <div className="py-6 text-center text-sm text-slate-400">正在加载账号信息…</div>
+            ) : accountProfile ? (
+              <div className="rounded-lg border border-slate-200 divide-y divide-slate-100 text-sm">
+                <div className="flex items-center justify-between px-3 py-2">
+                  <span className="text-slate-500">登录名</span>
+                  <span className="font-medium text-slate-800">{accountProfile.username || '—'}</span>
+                </div>
+                <div className="flex items-center justify-between px-3 py-2">
+                  <span className="text-slate-500">姓名</span>
+                  <span className="font-medium text-slate-800">{accountProfile.realName || '—'}</span>
+                </div>
+                <div className="flex items-center justify-between px-3 py-2">
+                  <span className="text-slate-500">手机号</span>
+                  <span className="font-medium text-slate-800">{accountProfile.phone || '未绑定'}</span>
+                </div>
+                <div className="flex items-center justify-between px-3 py-2">
+                  <span className="text-slate-500">邮箱</span>
+                  <span className="font-medium text-slate-800">{accountProfile.email || '未绑定'}</span>
+                </div>
+              </div>
+            ) : (
+              <div className="py-6 text-center text-sm text-slate-400">
+                未获取到账号信息，请确认已登录后重试
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setAccountDialogOpen(false)}>关闭</Button>
+            <Button
+              onClick={() => {
+                setAccountDialogOpen(false);
+                navigate('/his/platform/users');
+              }}
+            >
+              前往用户管理
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

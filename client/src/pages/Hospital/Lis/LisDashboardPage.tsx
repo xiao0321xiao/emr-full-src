@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   FlaskConical,
   FileCheck,
@@ -12,7 +13,6 @@ import {
   XCircle,
   Search,
 } from 'lucide-react';
-import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Badge } from '@client/src/components/ui/badge';
 import { Input } from '@client/src/components/ui/input';
@@ -70,6 +70,7 @@ const MOCK_URGENT_SAMPLES: { id: string; patientName: string; patientId: string;
 const MOCK_QC_STATUS: { name: string; status: string; lastCheck: string; result: string }[] = [];
 
 export default function LisDashboardPage() {
+  const navigate = useNavigate();
   const [patientSearch, setPatientSearch] = useState('');
   const maxCount = Math.max(...MOCK_DEPT_STATS.map((d) => d.count), 1);
   const totalSamples = MOCK_DEPT_STATS.reduce((sum, d) => sum + d.count, 0);
@@ -84,7 +85,7 @@ export default function LisDashboardPage() {
   const urgentSamples = filteredSamples.length;
 
   const handleViewDetail = () => {
-    toast.info('功能开发中');
+    navigate('/hospital/lis/specimen');
   };
 
   return (
