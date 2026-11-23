@@ -630,6 +630,11 @@ export default function OrderExecutePage() {
     setAdvOpen((v) => !v);
   };
 
+  /* 详情里的护士签名：后端医嘱表暂无签名图字段，用当前护士档案里的签名图按姓名兜底 */
+  const detailSignatureUrl = selectedOrder
+    ? (selectedOrder.nurseSignatureUrl || nurseOptions.find((n) => n.name === (selectedOrder.nurseName || ''))?.signatureUrl)
+    : undefined;
+
   return (
     <div className="space-y-4">
       {/* 页面标题 */}
@@ -1176,9 +1181,9 @@ export default function OrderExecutePage() {
                 <div>
                   <Label className="text-xs text-slate-400">执行护士</Label>
                   <div className="text-slate-700 flex items-center gap-2">
-                    {selectedOrder.nurseSignatureUrl ? (
+                    {detailSignatureUrl ? (
                       <img
-                        src={selectedOrder.nurseSignatureUrl}
+                        src={detailSignatureUrl}
                         alt={selectedOrder.nurseName || '护士签名'}
                         className="h-7 w-auto object-contain"
                       />
@@ -1200,6 +1205,12 @@ export default function OrderExecutePage() {
                     {PHARMACY_STATUS_LABELS[selectedOrder.pharmacyStatus || ''] || '不适用'}
                   </div>
                 </div>
+                {selectedOrder.remark && (
+                  <div className="col-span-2">
+                    <Label className="text-xs text-slate-400">备注</Label>
+                    <div className="text-slate-700 whitespace-pre-wrap break-words">{selectedOrder.remark}</div>
+                  </div>
+                )}
               </div>
             </div>
           )}
