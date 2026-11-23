@@ -15,9 +15,8 @@ import {
 import SignatureSelect from '@client/src/components/SignatureSelect';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { formatAge } from '@shared/utils/age';
-import { deriveWardFromDept, getPatientNoLabel } from '@client/src/utils/patient-info';
-import { getAllGlobalPatients } from '@client/src/utils/patient-store';
-import { formatCnDate } from '@client/src/utils/format-cn-datetime';
+import { getPatientNoLabel } from '@client/src/utils/patient-info';
+import { getPatientStayInfo } from '@client/src/utils/patient-stay-info';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { PatientSelect as PatientSelectV2 } from '@client/src/components/selectors/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
@@ -139,16 +138,14 @@ export default function ConsentNarcoticsPage() {
 
   const buildPrintHtml = (data?: NarcoticsData): string => {
     const d = data ?? form;
-    const patientRecord = d.selectedPatientId
-      ? getAllGlobalPatients().find((item) => item.id === d.selectedPatientId)
-      : undefined;
-    const gender = patientRecord?.gender || '';
-    const age = formatAge(patientRecord?.age);
-    const department = patientRecord?.department || '';
-    const ward = deriveWardFromDept(department);
-    const bedNo = patientRecord?.bedNo || '';
-    const admissionDate = formatCnDate(patientRecord?.admissionDate);
-    const dischargeDate = formatCnDate(patientRecord?.dischargeDate);
+    const stay = getPatientStayInfo(d.selectedPatientId);
+    const gender = stay.gender;
+    const age = formatAge(stay.age);
+    const department = stay.department;
+    const ward = stay.ward;
+    const bedNo = stay.bedNo;
+    const admissionDate = stay.admissionDate;
+    const dischargeDate = stay.dischargeDate;
     const signParts = splitDate(d.signDate);
     const guardianSignParts = d.guardianSignDate
       ? splitDate(d.guardianSignDate)

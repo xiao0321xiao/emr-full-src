@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { formatAge } from '@shared/utils/age';
 import { getPatientNoLabel, formatPatientLine } from '@client/src/utils/patient-info';
+import { getPatientStayInfo } from '@client/src/utils/patient-stay-info';
 import { toast } from 'sonner';
 import {
   Syringe,
@@ -323,6 +324,7 @@ export default function ConsentAnesthesiaPage() {
         `
       : '';
 
+    const stay = getPatientStayInfo(d.selectedPatientId);
     const body = `
       ${xiangyaHeaderHtml(hospitalName, hospitalEnName, '麻醉知情同意书', 'ANESTHESIA CONSENT FORM')}
       ${xiangyaPatientInfoHtml({
@@ -332,7 +334,10 @@ export default function ConsentAnesthesiaPage() {
         patientNo: d.patientNo,
         patientNoLabel: getPatientNoLabel(d.patientNo),
         department: d.department,
+        ward: stay.ward,
         bedNo: d.bedNo,
+        admissionDate: stay.admissionDate,
+        dischargeDate: stay.dischargeDate,
       })}
 
       <div class="xy-section-title">术前诊断</div>

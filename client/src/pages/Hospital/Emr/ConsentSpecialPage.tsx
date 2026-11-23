@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { formatAge } from '@shared/utils/age';
 import { getPatientNoLabel } from '@client/src/utils/patient-info';
+import { getPatientStayInfo } from '@client/src/utils/patient-stay-info';
 import { toast } from 'sonner';
 import {
   Stethoscope,
@@ -352,6 +353,7 @@ export default function ConsentSpecialPage() {
 
     const showFamily = d.familyRelation && d.familyRelation !== '本人';
 
+    const stay = getPatientStayInfo(d.selectedPatientId);
     const body = `
       ${xiangyaHeaderHtml(hospitalName, hospitalEnName, title, titleEn)}
       ${xiangyaPatientInfoHtml({
@@ -361,7 +363,10 @@ export default function ConsentSpecialPage() {
         patientNo: d.patientNo,
         patientNoLabel: getPatientNoLabel(d.patientNo),
         department: d.department,
+        ward: stay.ward,
         bedNo: d.bedNo,
+        admissionDate: stay.admissionDate,
+        dischargeDate: stay.dischargeDate,
       })}
 
       <div style="margin:8px 0;font-family:'SimSun','宋体',serif;">
@@ -1276,3 +1281,5 @@ export default function ConsentSpecialPage() {
     </div>
   );
 }
+
+

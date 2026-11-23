@@ -7,6 +7,7 @@ import { formatAge } from '@shared/utils/age';
 //   4. 患者选择如未用 selectors/PatientSelect 也一并替换
 import { useState, useEffect, useMemo } from 'react';
 import { getPatientNoLabel, formatPatientLine } from '@client/src/utils/patient-info';
+import { getPatientStayInfo } from '@client/src/utils/patient-stay-info';
 import { toast } from 'sonner';
 import {
   FileCheck,
@@ -470,6 +471,7 @@ export default function ConsentSurgeryPage() {
   };
 
   interface SurgeryPrintData {
+    selectedPatientId?: string;
     patientName: string;
     patientGender: string;
     patientAge: string;
@@ -499,6 +501,7 @@ export default function ConsentSurgeryPage() {
 
   const buildPrintHtml = (data?: SurgeryPrintData): string => {
     const d: SurgeryPrintData = data ?? {
+      selectedPatientId,
       patientName,
       patientGender,
       patientAge,
@@ -599,6 +602,7 @@ export default function ConsentSurgeryPage() {
       }
     `;
 
+    const stay = getPatientStayInfo(d.selectedPatientId);
     const body = `
       ${xiangyaHeaderHtml(hospitalName, hospitalEnName, '手术知情同意书', 'SURGICAL CONSENT FORM')}
       ${xiangyaPatientInfoHtml({
@@ -608,7 +612,10 @@ export default function ConsentSurgeryPage() {
         patientNo: d.patientNo,
         patientNoLabel: getPatientNoLabel(d.patientNo),
         department: d.department,
+        ward: stay.ward,
         bedNo: d.bedNo,
+        admissionDate: stay.admissionDate,
+        dischargeDate: stay.dischargeDate,
       })}
 
       <div style="margin:6px 0;font-family:'SimSun','宋体',serif;">
@@ -1885,3 +1892,5 @@ export default function ConsentSurgeryPage() {
     </div>
   );
 }
+
+
