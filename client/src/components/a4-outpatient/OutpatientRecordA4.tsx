@@ -419,7 +419,7 @@ function renderPreliminaryImpression(
 ): ReactNode {
   const arr = content.preliminaryImpressions?.length
     ? content.preliminaryImpressions
-    : (content as { preliminaryDiagnoses?: Array<{ diseaseName?: string; displayName?: string; diseaseKey?: string; episodeType?: string; severity?: string; subtype?: string; course?: string; specifiers?: string[]; suspected?: boolean }> }).preliminaryDiagnoses;
+    : (content as { preliminaryDiagnoses?: Array<{ diseaseName?: string; displayName?: string; diseaseKey?: string; suspected?: boolean }> }).preliminaryDiagnoses;
   if (arr && arr.length > 0) {
     const normalized = normalizeDiagnosisList(
       arr.map((item) => ({
@@ -428,11 +428,6 @@ function renderPreliminaryImpression(
         displayName: item.displayName,
         customName: (item as { customName?: string }).customName,
         name: (item as { name?: string }).name,
-        episodeType: (item as { episodeType?: string }).episodeType,
-        severity: (item as { severity?: string }).severity,
-        subtype: (item as { subtype?: string }).subtype,
-        course: (item as { course?: string }).course,
-        specifiers: (item as { specifiers?: string[] }).specifiers,
         isSuspected: item.suspected ?? false,
       })),
       { customNameLookup },

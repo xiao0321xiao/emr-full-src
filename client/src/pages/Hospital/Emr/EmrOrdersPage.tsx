@@ -745,11 +745,7 @@ export default function EmrOrdersPage() {
       setShowAiOrderDialog(true);
     } catch (e) {
       logger.error('AI 开医嘱失败', e);
-      const err = e as { message?: string; response?: { status?: number; data?: { message?: string } } };
-      const reason = err?.response?.status === 503
-        ? '大模型服务未配置或不可用（需配置 LLM_API_URL）'
-        : String(err?.response?.data?.message || err?.message || '未知错误').slice(0, 120);
-      toast.error(`AI 生成医嘱建议失败：${reason}`);
+      toast.error('AI 生成医嘱建议失败');
     } finally {
       setAiLoading(false);
     }
@@ -758,10 +754,6 @@ export default function EmrOrdersPage() {
   const openAiPrompt = (): void => {
     if (!selectedPatient) {
       toast.error('请先选择患者');
-      return;
-    }
-    if (!aiAvailable) {
-      toast.error('AI 服务未配置或不可用（线上需配置 LLM_API_URL / LLM_MODEL），请联系管理员');
       return;
     }
     setAiPromptText('');
@@ -1122,10 +1114,12 @@ export default function EmrOrdersPage() {
               医嘱录入
             </CardTitle>
             <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto justify-end">
-              <Button size="sm" variant="default" onClick={openAiPrompt} disabled={aiLoading}>
-                {aiLoading ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Wand2 className="w-4 h-4 mr-1" />}
-                AI 开医嘱
-              </Button>
+              {aiAvailable && (
+                <Button size="sm" variant="default" onClick={openAiPrompt} disabled={aiLoading}>
+                  {aiLoading ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Wand2 className="w-4 h-4 mr-1" />}
+                  AI 开医嘱
+                </Button>
+              )}
               <Button size="sm" variant="outline" onClick={openTemplateDialog}>
                 <FileText className="w-4 h-4 mr-1" />
                 模板引用

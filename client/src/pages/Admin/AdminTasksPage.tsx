@@ -399,7 +399,7 @@ const AdminTasksPage: React.FC = () => {
               <ClipboardList className="w-5 h-5 text-white" />
             </div>
             <div>
-              <h1 className="text-xl md:text-2xl font-bold text-gray-800 whitespace-nowrap">
+              <h1 className="text-xl md:text-2xl font-bold text-gray-800">
                 {viewMode === 'list' ? '测评任务管理' : '任务详情'}
               </h1>
               <p className="text-[13px] text-gray-500">
@@ -416,7 +416,7 @@ const AdminTasksPage: React.FC = () => {
               className="h-9"
             >
               <BarChart3 className="w-4 h-4 mr-1" />
-              <span className="hidden md:inline whitespace-nowrap">数据看板</span>
+              <span className="hidden md:inline">数据看板</span>
             </Button>
             <Button
               onClick={() => navigate('/admin/records')}
@@ -424,7 +424,7 @@ const AdminTasksPage: React.FC = () => {
               className="h-9"
             >
               <FileText className="w-4 h-4 mr-1" />
-              <span className="hidden md:inline whitespace-nowrap">测评记录</span>
+              <span className="hidden md:inline">测评记录</span>
             </Button>
             <Button
               onClick={() => navigate('/admin/announcements')}
@@ -432,7 +432,7 @@ const AdminTasksPage: React.FC = () => {
               className="h-9"
             >
               <Megaphone className="w-4 h-4 mr-1" />
-              <span className="hidden md:inline whitespace-nowrap">公告管理</span>
+              <span className="hidden md:inline">公告管理</span>
             </Button>
             <Button
               onClick={() => navigate('/admin/assessment-codes')}
@@ -440,7 +440,7 @@ const AdminTasksPage: React.FC = () => {
               className="h-9"
             >
               <Ticket className="w-4 h-4 mr-1" />
-              <span className="hidden md:inline whitespace-nowrap">测评码管理</span>
+              <span className="hidden md:inline">测评码管理</span>
             </Button>
             {viewMode === 'list' && (
               <Button

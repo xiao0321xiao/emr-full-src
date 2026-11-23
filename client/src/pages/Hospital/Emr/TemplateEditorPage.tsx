@@ -6,10 +6,10 @@ import {
   getTemplateById,
   updateTemplate,
   createTemplate,
+  getTemplateFields,
   getTemplatesByCategory,
 } from '@client/src/data/emr-templates';
-import type { TemplateField, EmrTemplate } from '@client/src/data/emr-templates';
-import { useHisAuth } from '@client/src/hooks/useHisAuth';
+import type { TemplateField } from '@client/src/data/emr-templates';
 import {
   Bold,
   Italic,
@@ -608,8 +608,6 @@ function TableInsertPicker({ onInsert }: { onInsert: (rows: number, cols: number
 
 // ---------- Main Component ----------
 export default function TemplateEditorPage() {
-  const { currentUser } = useHisAuth();
-  const operatorName = currentUser?.realName || currentUser?.username || '';
   const { templateId } = useParams<{ templateId: string }>();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -635,8 +633,6 @@ export default function TemplateEditorPage() {
   const [showLineNo, setShowLineNo] = useState(true);
   const [wordCount, setWordCount] = useState(0);
   const [templateName, setTemplateName] = useState('新建模板');
-  const [templateMeta, setTemplateMeta] = useState<EmrTemplate | undefined>(undefined);
-  const [allTemplates, setAllTemplates] = useState<EmrTemplate[]>([]);
   const [showMarks, setShowMarks] = useState(false);
   const [editorDialog, setEditorDialog] = useState<
     | null
@@ -674,54 +670,36 @@ export default function TemplateEditorPage() {
 
   // Load template on mount
   useEffect(() => {
-    let cancelled = false;
-    const load = async (): Promise<void> => {
-      if (!editorRef.current) return;
-      if (!templateId) {
-        editorRef.current.innerHTML = getInitialContent();
-        return;
-      }
-      try {
-        const tmpl = await getTemplateById(templateId);
-        if (cancelled || !editorRef.current) return;
-        setTemplateMeta(tmpl);
-        if (tmpl) {
-          if (tmpl.content && tmpl.content.trim().length > 0) {
-            editorRef.current.innerHTML = tmpl.content;
-          } else if (tmpl.code === 'EMR-TPL-011') {
-            const editor = editorRef.current;
-            editor.innerHTML = getInitialContent();
-            emrDocs.listDocRecords({ docId: 11 }).then((res) => {
-              const record = res?.items?.[0];
-              if (record?.richHtml && editorRef.current === editor) {
-                editorRef.current.innerHTML = record.richHtml;
-              }
-            }).catch(() => {
-              // 接口不可用时保留初始空模板，不报错不阻塞
-            });
-          } else if (tmpl.fields && tmpl.fields.length > 0) {
-            editorRef.current.innerHTML = generateContentFromFields(tmpl.fields, tmpl.name);
-          } else {
-            editorRef.current.innerHTML = getInitialContent();
-          }
-          setTemplateName(tmpl.name || '新建模板');
-          setFontFamily(tmpl.fontFamily || '宋体');
-          setFontSize(String(tmpl.fontSize || 14));
+    if (templateId && editorRef.current) {
+      const tmpl = getTemplateById(templateId);
+      if (tmpl) {
+        if (tmpl.content && tmpl.content.trim().length > 0) {
+          editorRef.current.innerHTML = tmpl.content;
+        } else if (tmpl.code === 'EMR-TPL-011') {
+          const editor = editorRef.current;
+          editor.innerHTML = getInitialContent();
+          emrDocs.listDocRecords({ docId: 11 }).then((res) => {
+            const record = res?.items?.[0];
+            if (record?.richHtml && editorRef.current === editor) {
+              editorRef.current.innerHTML = record.richHtml;
+            }
+          }).catch(() => {
+            // 接口不可用时保留初始空模板，不报错不阻塞
+          });
+        } else if (tmpl.fields && tmpl.fields.length > 0) {
+          editorRef.current.innerHTML = generateContentFromFields(tmpl.fields, tmpl.name);
         } else {
           editorRef.current.innerHTML = getInitialContent();
         }
-      } catch {
-        if (!cancelled && editorRef.current) editorRef.current.innerHTML = getInitialContent();
+        setTemplateName(tmpl.name || '新建模板');
+        setFontFamily(tmpl.fontFamily || '宋体');
+        setFontSize(String(tmpl.fontSize || 14));
+      } else {
+        editorRef.current.innerHTML = getInitialContent();
       }
-      try {
-        const list = await getTemplatesByCategory();
-        if (!cancelled) setAllTemplates(list);
-      } catch {
-        if (!cancelled) setAllTemplates([]);
-      }
-    };
-    void load();
-    return () => { cancelled = true; };
+    } else if (editorRef.current) {
+      editorRef.current.innerHTML = getInitialContent();
+    }
   }, [templateId]);
 
   // Preview mode: recursively strip contenteditable from all child elements
@@ -912,22 +890,20 @@ export default function TemplateEditorPage() {
   };
 
   // Save template
-  const handleSave = useCallback(async () => {
+  const handleSave = useCallback(() => {
     if (!editorRef.current) return;
     const content = editorRef.current.innerHTML;
     try {
       if (templateId) {
-        const updated = await updateTemplate(templateId, {
+        updateTemplate(templateId, {
           name: templateName,
           content,
           updatedAt: Date.now(),
           fontFamily,
           fontSize: Number(fontSize),
         });
-        if (updated) setTemplateMeta(updated);
-        setAllTemplates(await getTemplatesByCategory());
       } else {
-        const newTmpl = await createTemplate({
+        const newTmpl = createTemplate({
           code: `TPL_${Date.now()}`,
           name: templateName,
           category: '自定义',
@@ -939,20 +915,21 @@ export default function TemplateEditorPage() {
           singleDoublePage: 'single',
           showHeaderFooter: Boolean(headerText || footerText),
           content,
-          fields: [],
-          createdBy: operatorName,
-          updatedBy: operatorName,
+          fields: getTemplateFields('default'),
+          createdBy: '当前用户',
+          updatedBy: '当前用户',
           audited: false,
         });
-        setTemplateMeta(newTmpl);
-        navigate(`/hospital/emr/templates/${newTmpl.id}`, { replace: true });
+        toast.success('模板保存成功');
+        setLastSavedAt(new Date());
+        return;
       }
       toast.success('模板保存成功');
       setLastSavedAt(new Date());
     } catch {
       toast.error('保存失败，请重试');
     }
-  }, [templateId, templateName, fontFamily, fontSize, paperSize, headerText, footerText, navigate, operatorName]);
+  }, [templateId, templateName, fontFamily, fontSize, paperSize]);
 
   // Print preview
   const handlePrintPreview = useCallback(() => {
@@ -1263,39 +1240,35 @@ ${footerText.trim() || showPageNumber ? `<div class="print-footer"><span>${foote
     }
   };
 
-  const confirmSaveAs = async () => {
+  const confirmSaveAs = () => {
     if (!editorRef.current) return;
     const name = saveAsName.trim();
     if (!name) {
       toast.error('请输入另存为的模板名称');
       return;
     }
-    try {
-      const created = await createTemplate({
-        code: `TPL_${Date.now()}`,
-        name,
-        category: '自定义',
-        categoryId: 'custom',
-        version: 'V1.0',
-        paperSize,
-        fontFamily,
-        fontSize: Number(fontSize),
-        singleDoublePage: 'single',
-        showHeaderFooter: Boolean(headerText || footerText),
-        content: editorRef.current.innerHTML,
-        fields: [],
-        createdBy: operatorName,
-        updatedBy: operatorName,
-        audited: false,
-      });
-      setLastSavedAt(new Date());
-      setTemplateName(name);
-      setEditorDialog(null);
-      toast.success(`已另存为：${name}`);
-      navigate(`/hospital/emr/templates/${created.id}`, { replace: true });
-    } catch {
-      toast.error('另存为失败，请稍后重试');
-    }
+    const created = createTemplate({
+      code: `TPL_${Date.now()}`,
+      name,
+      category: '自定义',
+      categoryId: 'custom',
+      version: 'V1.0',
+      paperSize,
+      fontFamily,
+      fontSize: Number(fontSize),
+      singleDoublePage: 'single',
+      showHeaderFooter: Boolean(headerText || footerText),
+      content: editorRef.current.innerHTML,
+      fields: getTemplateFields('default'),
+      createdBy: '当前用户',
+      updatedBy: '当前用户',
+      audited: false,
+    });
+    setLastSavedAt(new Date());
+    setTemplateName(name);
+    setEditorDialog(null);
+    toast.success(`已另存为：${name}`);
+    navigate(`/hospital/emr/templates/${created.id}`, { replace: true });
   };
 
   // Handle menu item click
@@ -2322,7 +2295,7 @@ ${footerText.trim() || showPageNumber ? `<div class="print-footer"><span>${foote
 
             {editorDialog === 'open' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                {allTemplates.slice(0, 60).map((t) => (
+                {getTemplatesByCategory().slice(0, 60).map((t) => (
                   <button
                     key={t.id}
                     onClick={() => {
@@ -2447,14 +2420,14 @@ ${footerText.trim() || showPageNumber ? `<div class="print-footer"><span>${foote
             {editorDialog === 'docStatus' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13, color: '#334155' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748b' }}>模板名称</span><span>{templateName}</span></div>
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748b' }}>模板编号</span><span>{templateId ? (templateMeta?.code || templateId) : '未保存'}</span></div>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748b' }}>模板编号</span><span>{templateId ? (getTemplateById(templateId)?.code || templateId) : '未保存'}</span></div>
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748b' }}>字数（不含空白）</span><span>{wordCount}</span></div>
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748b' }}>段落数</span><span>{editorRef.current?.querySelectorAll('p, div, h1, h2, h3, h4, li').length ?? 0}</span></div>
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748b' }}>字体 / 字号</span><span>{fontFamily} / {fontSize}px</span></div>
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748b' }}>纸张 / 方向</span><span>{paperSize} / {orientation === 'portrait' ? '纵向' : '横向'}</span></div>
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748b' }}>最后保存</span><span>{lastSavedAt ? lastSavedAt.toLocaleString('zh-CN', { hour12: false }) : '本次未保存'}</span></div>
                 <div style={{ fontSize: 11, color: '#94a3b8', marginTop: 4 }}>
-                  版本记录：{templateId ? (templateMeta?.version || 'V1.0') : '尚未生成版本'}
+                  版本记录：{templateId ? (getTemplateById(templateId)?.version || 'V1.0') : '尚未生成版本'}
                 </div>
               </div>
             )}

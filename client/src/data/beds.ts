@@ -1,6 +1,7 @@
-// 床位基础类型与病区结构
-// 床位数据统一由 HIS 后端提供；本文件只定义类型与科室→病区命名规则
+// 床位数据（mock）
+// 用于床位选择、床位分配等场景
 // 命名规则：科室 → 科室全名 + 中文数字 + 病区（如精神科 → 精神科一病区、精神科二病区...）
+// 每病区 100 张床位（001床-100床）
 
 export type BedStatus = 'empty' | 'occupied' | 'reserved' | 'cleaning' | 'maintenance';
 export type BedType = 'general' | 'icu' | 'vip' | 'isolation' | 'single' | 'double';
@@ -230,15 +231,66 @@ function numberToChinese(num: number): string {
   if (num > 0 && num < CN_NUMBERS.length) return CN_NUMBERS[num];
   return String(num);
 }
+
+// 每病区 100 张床位
+const BEDS_PER_WARD = 100;
+// 每间房 4 床（用于生成房间号）
+const BEDS_PER_ROOM = 4;
+
+function generateBeds(): BedItem[] {
+  const beds: BedItem[] = [];
+  let idCounter = 1;
+
+  for (const dept of INPATIENT_DEPARTMENTS) {
+    const isIcu = dept.name === 'ICU';
+    for (let wardIdx = 1; wardIdx <= dept.wards; wardIdx++) {
+      // ICU 不编号，其他用「科室全名+中文数字+病区」格式
+      // 如 精神科 → 精神科一病区、精神科二病区
+      let wardName: string;
+      if (isIcu) {
+        wardName = 'ICU';
+      } else {
+        wardName = `${dept.name}${numberToChinese(wardIdx)}病区`;
+      }
+
+      for (let bedNum = 1; bedNum <= BEDS_PER_WARD; bedNum++) {
+        const bedNo = String(bedNum).padStart(3, '0');
+        const roomNum = Math.ceil(bedNum / BEDS_PER_ROOM);
+        const roomNo = String(roomNum).padStart(2, '0');
+        const bedType: BedType = isIcu ? 'icu' : 'general';
+        const price = isIcu ? 800 : 80;
+
+        beds.push({
+          id: `bed_${idCounter.toString().padStart(6, '0')}`,
+          bedNo,
+          department: dept.name,
+          ward: wardName,
+          roomNo,
+          bedType,
+          status: 'empty' as BedStatus,
+          price,
+        });
+        idCounter += 1;
+      }
+    }
+  }
+
+  return beds;
+}
+
+export const BED_LIST: BedItem[] = generateBeds();
+
 /**
- * 获取某科室下的病区名称列表。
- * 仅生成病区结构，不再生成任何模拟床位；床位数据统一从 HIS 后端读取。
+ * 获取某科室下的所有病区列表
  */
 export function getWardsByDepartment(department: string): string[] {
-  const dept = INPATIENT_DEPARTMENTS.find((d) => d.name === department);
-  if (!dept || dept.wards <= 0) return [];
-  if (department === 'ICU') return ['ICU'];
-  return Array.from({ length: dept.wards }, (_, index) => `${department}${numberToChinese(index + 1)}病区`);
+  const wards = new Set<string>();
+  for (const bed of BED_LIST) {
+    if (bed.department === department) {
+      wards.add(bed.ward);
+    }
+  }
+  return sortByWardNumber(Array.from(wards));
 }
 
 /**
@@ -268,4 +320,77 @@ export function extractWardNumber(wardName: string): number {
   const match = wardName.match(/([一二三四五六七八九十]+)病区/);
   if (match) return chineseToNumber(match[1]);
   return 0;
+}
+
+/**
+ * 按病区中文数字从小到大排序
+ */
+function sortByWardNumber(wards: string[]): string[] {
+  return [...wards].sort((a, b) => extractWardNumber(a) - extractWardNumber(b));
+}
+
+/**
+ * 获取某科室下的病区统计（病区名 + 总床数 + 空床数）
+ */
+export function getWardStatsByDepartment(department: string): {
+  id: string;
+  name: string;
+  totalBeds: number;
+  availableBeds: number;
+}[] {
+  const wardMap = new Map<string, { total: number; available: number }>();
+  for (const bed of BED_LIST) {
+    if (bed.department !== department) continue;
+    const current = wardMap.get(bed.ward) ?? { total: 0, available: 0 };
+    current.total += 1;
+    if (bed.status === 'empty') current.available += 1;
+    wardMap.set(bed.ward, current);
+  }
+  return Array.from(wardMap.entries())
+    .sort(([a], [b]) => extractWardNumber(a) - extractWardNumber(b))
+    .map(([name, stats]) => ({
+      id: name,
+      name,
+      totalBeds: stats.total,
+      availableBeds: stats.available,
+    }));
+}
+
+/**
+ * 按科室筛选床位
+ */
+export function getBedsByDepartment(department: string): BedItem[] {
+  return BED_LIST.filter((bed) => bed.department === department);
+}
+
+/**
+ * 按病区筛选床位
+ */
+export function getBedsByWard(ward: string): BedItem[] {
+  return BED_LIST.filter((bed) => bed.ward === ward);
+}
+
+/**
+ * 按状态筛选
+ */
+export function getBedsByStatus(status: BedStatus): BedItem[] {
+  return BED_LIST.filter((bed) => bed.status === status);
+}
+
+/**
+ * 按科室+状态筛选（默认只返回空床）
+ */
+export function getAvailableBeds(department: string): BedItem[] {
+  return BED_LIST.filter(
+    (bed) => bed.department === department && bed.status === 'empty'
+  );
+}
+
+/**
+ * 按病区+状态筛选（默认只返回空床）
+ */
+export function getAvailableBedsByWard(ward: string): BedItem[] {
+  return BED_LIST.filter(
+    (bed) => bed.ward === ward && bed.status === 'empty'
+  );
 }

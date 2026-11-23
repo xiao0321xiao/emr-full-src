@@ -8,6 +8,8 @@ import {
   CalendarDays,
   X,
   User,
+  BedDouble,
+  Stethoscope,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -47,7 +49,7 @@ import {
 } from '@shared/api.interface';
 import ListLoader from '@client/src/components/ListLoader';
 import type { Patient } from '@client/src/data/patients';
-import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
+import { SAMPLE_PATIENTS } from '@client/src/data/patients';
 import { getPatientNoLabel } from '@client/src/utils/patient-info';
 
 const formatDate = (d: Date | undefined): string => {
@@ -92,6 +94,9 @@ export default function DocumentRecordsPage() {
 
   const [docType, setDocType] = useState<string>('');
   const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
+  const [searchType, setSearchType] = useState<'name' | 'inpatient' | 'outpatient'>('name');
+  const [searchKeyword, setSearchKeyword] = useState('');
+  const [showPatientList, setShowPatientList] = useState(false);
   const [startDate, setStartDate] = useState<Date | undefined>(undefined);
   const [endDate, setEndDate] = useState<Date | undefined>(undefined);
   const [startDateOpen, setStartDateOpen] = useState(false);
@@ -124,13 +129,29 @@ export default function DocumentRecordsPage() {
   }, [loadData]);
 
   const handleSearch = () => {
-    if (page === 1) void loadData();
-    else setPage(1);
+    setPage(1);
+    // 按搜索类型匹配示例患者（兜底），找到则自动选中
+    const kw = searchKeyword.trim();
+    if (kw) {
+      const matched = SAMPLE_PATIENTS.find((p) => {
+        if (searchType === 'name') return p.name.includes(kw);
+        if (searchType === 'inpatient')
+          return p.inpatientNo?.toLowerCase().includes(kw.toLowerCase());
+        if (searchType === 'outpatient')
+          return p.outpatientNo?.toLowerCase().includes(kw.toLowerCase());
+        return false;
+      });
+      if (matched) setSelectedPatient(matched);
+    }
+    void loadData();
   };
 
   const handleReset = () => {
     setDocType('');
     setSelectedPatient(null);
+    setSearchKeyword('');
+    setSearchType('name');
+    setShowPatientList(false);
     setStartDate(undefined);
     setEndDate(undefined);
     setPage(1);
@@ -186,31 +207,118 @@ export default function DocumentRecordsPage() {
             </div>
 
             <div className="flex-[2] min-w-[320px]">
-              <label className="text-sm text-slate-600 mb-1 block">患者</label>
-              <div className="flex items-center gap-2">
-                <div className="flex-1">
-                  <PatientSelect
-                    value={selectedPatient?.id || ''}
-                    onChange={(patient) => {
-                      setSelectedPatient(patient);
-                      setPage(1);
-                    }}
-                    placeholder="按姓名 / 住院号 / 门诊号搜索真实患者"
-                    width="100%"
-                  />
-                </div>
-                {selectedPatient && (
-                  <Button
-                    variant="outline"
-                    onClick={() => {
-                      setSelectedPatient(null);
-                      setPage(1);
-                    }}
+              <label className="text-sm text-slate-600 mb-1 block">患者检索</label>
+              <div className="flex gap-2">
+                <div className="w-24 flex-shrink-0">
+                  <Select
+                    value={searchType}
+                    onValueChange={(v) =>
+                      setSearchType(v as 'name' | 'inpatient' | 'outpatient')
+                    }
                   >
-                    清空
-                  </Button>
-                )}
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="name">患者姓名</SelectItem>
+                      <SelectItem value="inpatient">住院号</SelectItem>
+                      <SelectItem value="outpatient">门诊号</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="flex-1">
+                  <div className="relative">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                    <Input
+                      value={searchKeyword}
+                      onChange={(e) => setSearchKeyword(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') handleSearch();
+                      }}
+                      placeholder={
+                        searchType === 'name'
+                          ? '请输入患者姓名'
+                          : searchType === 'inpatient'
+                          ? '请输入住院号'
+                          : '请输入门诊号'
+                      }
+                      className="pl-9 pr-20 h-10"
+                    />
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="absolute right-1 top-1/2 -translate-y-1/2 h-8"
+                      onClick={() => setShowPatientList(!showPatientList)}
+                    >
+                      <User className="w-4 h-4 mr-1" />
+                      选患者
+                    </Button>
+                  </div>
+                </div>
               </div>
+              {/* 示例患者快捷选择 */}
+              {showPatientList && (
+                <div className="mt-2 border border-slate-200 rounded-lg bg-slate-50 p-2 max-h-[200px] overflow-y-auto">
+                  <div className="text-xs text-slate-500 px-2 pb-1">
+                    示例患者（点击选择）
+                  </div>
+                  {SAMPLE_PATIENTS.map((p) => {
+                    const isIp = p.patientType === '住院' || p.patientType === 'inpatient';
+                    return (
+                      <div
+                        key={p.id}
+                        className={cn(
+                          'px-2 py-2 rounded cursor-pointer hover:bg-white transition-colors flex items-center gap-2',
+                          selectedPatient?.id === p.id && 'bg-blue-50',
+                        )}
+                        onClick={() => {
+                          setSelectedPatient(p);
+                          setSearchKeyword(p.name);
+                          setSearchType('name');
+                          setShowPatientList(false);
+                        }}
+                      >
+                        <div
+                          className={cn(
+                            'w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0',
+                            isIp ? 'bg-blue-100' : 'bg-emerald-100',
+                          )}
+                        >
+                          {isIp ? (
+                            <BedDouble className={cn('w-4 h-4 text-blue-600')} />
+                          ) : (
+                            <Stethoscope className={cn('w-4 h-4 text-emerald-600')} />
+                          )}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="text-sm font-medium flex items-center gap-1.5">
+                            {p.name}
+                            <Badge
+                              className={`border-0 h-5 px-1.5 text-[10px] font-semibold shrink-0 ${
+                                isIp
+                                  ? 'bg-blue-600 text-white'
+                                  : 'bg-emerald-600 text-white'
+                              }`}
+                            >
+                              {isIp ? '住院' : '门诊'}
+                            </Badge>
+                            <span className="text-xs text-slate-500 font-normal">
+                              （{p.gender}，{formatAge(p.age)}）
+                            </span>
+                          </div>
+                          <div className="text-xs text-slate-500 flex items-center gap-2">
+                            <span className="font-mono">
+                              {getPatientNoLabel(p.inpatientNo || p.patientNo)}：
+                              {p.inpatientNo || p.patientNo}
+                            </span>
+                            {p.department && <span>· {p.department}</span>}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
             <div className="w-full md:w-44">

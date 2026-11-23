@@ -26,7 +26,6 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
-import { useHisAuth } from '@client/src/hooks/useHisAuth';
 import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -163,74 +162,18 @@ const INITIAL_TASKS: ReportTask[] = [];
 const HOSPITAL_NAME = '奶龙国第一人民医院';
 const HOSPITAL_EN = DEFAULT_HOSPITAL_EN;
 
-interface ReportTemplate {
-  id: number;
-  name: string;
-  category: string;
-  finding: string;
-  impression: string;
-}
-
-const REPORT_TEMPLATES: ReportTemplate[] = [
-  {
-    id: 1,
-    name: '胸部CT正常模板',
-    category: 'CT',
-    finding: '双肺纹理清晰，走行自然，肺野内未见明显实变、结节及肿块影。肺门及纵隔结构清晰，未见肿大淋巴结。心影大小形态正常，主动脉弓未见钙化。双侧胸腔未见积液，胸膜未见增厚。',
-    impression: '胸部CT平扫未见明显异常，建议结合临床。',
-  },
-  {
-    id: 2,
-    name: '头颅CT正常模板',
-    category: 'CT',
-    finding: '脑实质密度均匀，未见异常密度灶；脑沟、脑回清晰，中线结构居中；脑室系统大小、形态正常；颅骨未见骨折征象。',
-    impression: '头颅CT平扫未见明显异常。',
-  },
-  {
-    id: 3,
-    name: '腹部CT正常模板',
-    category: 'CT',
-    finding: '肝脏、胆囊、胰腺、脾脏、双肾大小、形态及密度未见明显异常。腹腔及腹膜后未见肿大淋巴结，未见腹腔积液。',
-    impression: '腹部CT平扫未见明显异常。',
-  },
-  {
-    id: 4,
-    name: '肺部结节模板',
-    category: 'CT',
-    finding: '右肺上叶见磨玻璃结节，直径约6mm，边界尚清，密度均匀；余肺野未见明显异常密度灶。纵隔未见肿大淋巴结。',
-    impression: '右肺上叶磨玻璃结节，建议3～6个月复查胸部CT。',
-  },
-  {
-    id: 5,
-    name: '头颅MRI正常模板',
-    category: 'MRI',
-    finding: '脑实质信号均匀，未见异常信号灶；脑沟、脑回清晰，中线结构居中；脑室系统未见扩张；双侧海马形态、信号未见异常。',
-    impression: '头颅MRI平扫未见明显异常。',
-  },
-  {
-    id: 6,
-    name: '腰椎MRI模板',
-    category: 'MRI',
-    finding: '腰椎生理曲度存在，L4/5椎间盘向后突出，硬膜囊受压，相应椎管狭窄；余椎间盘未见明显突出，脊髓信号未见异常。',
-    impression: 'L4/5椎间盘突出，相应椎管狭窄，请结合临床。',
-  },
-  {
-    id: 7,
-    name: '胸部DR正常模板',
-    category: 'DR',
-    finding: '胸廓对称，双肺纹理清晰，未见明显实质性病变；肺门影不大；心影大小、形态正常；双侧膈面光滑，肋膈角锐利。',
-    impression: '胸部正位片未见明显异常。',
-  },
-  {
-    id: 8,
-    name: '腹部超声模板',
-    category: 'US',
-    finding: '肝脏大小、形态正常，回声均匀，未见明显占位；胆囊大小正常，壁光滑，腔内未见异常回声；胰腺、脾脏、双肾未见明显异常。',
-    impression: '肝、胆、胰、脾、双肾超声未见明显异常。',
-  },
+const MOCK_REPORT_TEMPLATES = [
+  { id: 1, name: '胸部CT正常模板', category: 'CT' },
+  { id: 2, name: '头颅CT正常模板', category: 'CT' },
+  { id: 3, name: '腹部CT正常模板', category: 'CT' },
+  { id: 4, name: '肺部结节模板', category: 'CT' },
+  { id: 5, name: '头颅MRI正常模板', category: 'MRI' },
+  { id: 6, name: '腰椎MRI模板', category: 'MRI' },
+  { id: 7, name: '胸部DR正常模板', category: 'DR' },
+  { id: 8, name: '腹部超声模板', category: 'US' },
 ];
 
-const COMMON_PHRASES = [
+const MOCK_PHRASES = [
   '未见明显异常',
   '建议进一步检查',
   '建议定期复查',
@@ -243,7 +186,6 @@ const COMMON_PHRASES = [
 
 export default function RisReportPage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
-  const { currentUser } = useHisAuth();
   const [tasks, setTasks] = useState<ReportTask[]>(INITIAL_TASKS);
   const [activeTaskId, setActiveTaskId] = useState<string | null>(null);
   const [findingText, setFindingText] = useState('');
@@ -1388,17 +1330,11 @@ export default function RisReportPage() {
             <TabsTrigger value="phrase" className="flex-1 text-xs h-7">常用语</TabsTrigger>
           </TabsList>
           <TabsContent value="template" className="flex-1 overflow-y-auto p-2 mt-0 space-y-1">
-            {REPORT_TEMPLATES.map((tpl) => (
+            {MOCK_REPORT_TEMPLATES.map((tpl) => (
               <button
                 key={tpl.id}
                 className="w-full text-left px-2 py-1.5 text-sm text-slate-600 hover:bg-blue-50 hover:text-blue-600 rounded"
                 onClick={() => {
-                  if (!isEditing) {
-                    toast.warning('请先进入编辑状态');
-                    return;
-                  }
-                  setFindingText(tpl.finding);
-                  setImpressionText(tpl.impression);
                   toast.info(`已应用模板：${tpl.name}`);
                 }}
               >
@@ -1408,7 +1344,7 @@ export default function RisReportPage() {
             ))}
           </TabsContent>
           <TabsContent value="phrase" className="flex-1 overflow-y-auto p-2 mt-0 space-y-1">
-            {COMMON_PHRASES.map((phrase, idx) => (
+            {MOCK_PHRASES.map((phrase, idx) => (
               <button
                 key={idx}
                 className="w-full text-left px-2 py-1.5 text-sm text-slate-600 hover:bg-blue-50 hover:text-blue-600 rounded"
@@ -1425,8 +1361,8 @@ export default function RisReportPage() {
           </TabsContent>
         </Tabs>
           <div className="border-t border-slate-200 p-3 text-xs text-slate-400 space-y-1">
-          <div>报告医师：{currentUser?.realName || '未登录'}</div>
-          <div>所属科室：{currentUser?.department || '—'}</div>
+          <div>报告医师：王影像</div>
+          <div>所属科室：放射科</div>
           <div>今日已完成：<span className="text-emerald-600 font-medium">{examRequests.filter((e) => e.status === 'resulted').length + tasks.filter((t) => t.status === 'approved').length}</span> 份</div>
         </div>
       </Card>

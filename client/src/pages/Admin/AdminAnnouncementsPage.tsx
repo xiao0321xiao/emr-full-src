@@ -185,7 +185,7 @@ const AdminAnnouncementsPage: React.FC = () => {
               <Megaphone className="w-5 h-5 text-white" />
             </div>
             <div>
-              <h1 className="text-xl md:text-2xl font-bold text-gray-800 whitespace-nowrap">公告管理</h1>
+              <h1 className="text-xl md:text-2xl font-bold text-gray-800">公告管理</h1>
               <p className="text-[13px] text-gray-500">管理首页显示的公告信息</p>
             </div>
           </div>
@@ -196,7 +196,7 @@ const AdminAnnouncementsPage: React.FC = () => {
               className="h-9"
             >
               <BarChart3 className="w-4 h-4 mr-1" />
-              <span className="hidden md:inline whitespace-nowrap">数据看板</span>
+              <span className="hidden md:inline">数据看板</span>
             </Button>
             <Button
               onClick={() => navigate('/admin/records')}
@@ -204,7 +204,7 @@ const AdminAnnouncementsPage: React.FC = () => {
               className="h-9"
             >
               <FileText className="w-4 h-4 mr-1" />
-              <span className="hidden md:inline whitespace-nowrap">测评记录</span>
+              <span className="hidden md:inline">测评记录</span>
             </Button>
             <Button
               onClick={() => navigate('/admin/tasks')}
@@ -212,7 +212,7 @@ const AdminAnnouncementsPage: React.FC = () => {
               className="h-9"
             >
               <ListTodo className="w-4 h-4 mr-1" />
-              <span className="hidden md:inline whitespace-nowrap">测评任务</span>
+              <span className="hidden md:inline">测评任务</span>
             </Button>
             <Button
               onClick={handleOpenCreate}

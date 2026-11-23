@@ -471,8 +471,8 @@ export default function ConsentInvoluntaryPage() {
              <div className="text-xs text-slate-400 max-w-[200px] text-right leading-tight">
                 打印时请在浏览器打印设置中关闭「页眉和页脚」选项，以获得最佳打印效果
              </div>
-             <Button variant="outline" onClick={() => { setEditOpen(false); setViewOpen(true); }}><Eye className="w-4 h-4 mr-1" /> 预览</Button>
-             <Button variant="outline" onClick={() => { setViewOpen(false); setEditOpen(true); }}><Edit3 className="w-4 h-4 mr-1" /> 编辑</Button>
+             <Button variant="outline" onClick={() => setViewOpen(true)}><Eye className="w-4 h-4 mr-1" /> 预览</Button>
+             <Button variant="outline" onClick={() => setEditOpen(true)}><Edit3 className="w-4 h-4 mr-1" /> 编辑</Button>
              <Button variant="default" onClick={() => { handleSave(); setEditOpen(false); }}><Save className="w-4 h-4 mr-1" /> 保存</Button>
            </div>
          </div>
@@ -489,7 +489,7 @@ export default function ConsentInvoluntaryPage() {
       </div>
 
       {/* 编辑弹窗 */}
-      <A4DocumentDialog inline
+      <A4DocumentDialog
         open={editOpen}
         onOpenChange={setEditOpen}
         title="非自愿住院通知书"
@@ -935,7 +935,7 @@ export default function ConsentInvoluntaryPage() {
       `}</style>
 
       {/* 查看/预览弹窗 */}
-      <A4DocumentDialog inline
+      <A4DocumentDialog
         open={viewOpen}
         onOpenChange={setViewOpen}
         title="非自愿住院通知书"

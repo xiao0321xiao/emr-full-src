@@ -1033,9 +1033,6 @@ export class ClinicService {
     if (dto.qcStatus !== undefined) {
       patch.qcStatus = this.truncateVarchar(dto.qcStatus, 20);
     }
-    if (dto.qcComment !== undefined) {
-      patch.qcComment = dto.qcComment;
-    }
     return patch;
   }
 

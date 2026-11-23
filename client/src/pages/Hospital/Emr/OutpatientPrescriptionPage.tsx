@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo } from 'react';
 import { formatAge } from '@shared/utils/age';
 import ListLoader from '@client/src/components/ListLoader';
 import {
@@ -55,8 +55,6 @@ import { Textarea } from '@client/src/components/ui/textarea';
 import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
 import { Label } from '@client/src/components/ui/label';
 import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
-import { DrugSelect } from '@client/src/components/selectors/DrugSelect';
-import type { DrugSpecItem } from '@client/src/data/drugs';
 import type { Patient } from '@client/src/data/patients';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
@@ -184,36 +182,6 @@ export default function OutpatientPrescriptionPage() {
     enabled: !!selectedId && !isCreating,
   });
 
-  // 已有草稿处方的可编辑副本：明细与表头字段改动都先落在本地，点「保存草稿」再提交
-  const [detailItems, setDetailItems] = useState<DraftItem[]>([]);
-  const [detailForm, setDetailForm] = useState({
-    patientName: '',
-    patientGender: '男',
-    patientAge: '',
-    department: '',
-    diagnosis: '',
-  });
-
-  useEffect(() => {
-    if (!detail) {
-      setDetailItems([]);
-      return;
-    }
-    setDetailItems(
-      (detail.items ?? []).map((it, idx) => ({
-        ...it,
-        _key: `${detail.id}-${idx}`,
-      })),
-    );
-    setDetailForm({
-      patientName: detail.patientName || '',
-      patientGender: detail.patientGender || '男',
-      patientAge: detail.patientAge || '',
-      department: detail.department || '',
-      diagnosis: detail.diagnosis || '',
-    });
-  }, [detail]);
-
   const createMutation = useMutation({
     mutationFn: (data: CreateHisPrescriptionRequest) => createPrescription(data),
     retry: false,
@@ -299,106 +267,53 @@ export default function OutpatientPrescriptionPage() {
     setIsCreating(false);
   };
 
-  const buildEmptyItem = (sortOrder: number): DraftItem => ({
-    _key: crypto.randomUUID(),
-    drugName: '',
-    specLabel: '',
-    dosage: '',
-    frequency: '',
-    route: '口服',
-    quantity: 1,
-    unit: '盒',
-    unitPrice: 0,
-    subtotal: 0,
-    durationDays: 7,
-    sortOrder,
-  });
-
   const handleAddItem = () => {
-    if (isCreating) {
-      setDraft((d) => ({ ...d, items: [...d.items, buildEmptyItem(d.items.length + 1)] }));
-      return;
-    }
-    setDetailItems((list) => [...list, buildEmptyItem(list.length + 1)]);
+    setDraft((d) => ({
+      ...d,
+      items: [
+        ...d.items,
+        {
+          _key: crypto.randomUUID(),
+          drugName: '',
+          specLabel: '',
+          dosage: '',
+          frequency: '',
+          route: '口服',
+          quantity: 1,
+          unit: '盒',
+          unitPrice: 0,
+          subtotal: 0,
+          durationDays: 7,
+          sortOrder: d.items.length + 1,
+        },
+      ],
+    }));
   };
 
   const handleRemoveItem = (key: string) => {
-    if (isCreating) {
-      if (draft.items.length <= 1) return;
-      setDraft((d) => ({ ...d, items: d.items.filter((it) => it._key !== key) }));
-      return;
-    }
-    setDetailItems((list) => (list.length <= 1 ? list : list.filter((it) => it._key !== key)));
+    if (draft.items.length <= 1) return;
+    setDraft((d) => ({
+      ...d,
+      items: d.items.filter((it) => it._key !== key),
+    }));
   };
-
-  const patchItem = (
-    list: DraftItem[],
-    key: string,
-    field: keyof DraftItem,
-    value: string | number,
-  ) =>
-    list.map((it) => {
-      if (it._key !== key) return it;
-      const updated = { ...it, [field]: value };
-      if (field === 'quantity' || field === 'unitPrice') {
-        updated.subtotal = (Number(updated.quantity) || 0) * (Number(updated.unitPrice) || 0);
-      }
-      return updated;
-    });
 
   const handleItemChange = (key: string, field: keyof DraftItem, value: string | number) => {
-    if (isCreating) setDraft((d) => ({ ...d, items: patchItem(d.items, key, field, value) }));
-    else setDetailItems((list) => patchItem(list, key, field, value));
-  };
-
-  // 选中药品后联动回填规格/剂量/频次/用法/单位/单价
-  const patchDrug = (list: DraftItem[], key: string, drug: DrugSpecItem) =>
-    list.map((it) => {
-      if (it._key !== key) return it;
-      const qty = Number(it.quantity) || 1;
-      const price = Number(drug.price) || 0;
-      const displayName =
-        drug.brandName && drug.brandName !== drug.genericName
-          ? `${drug.genericName}（${drug.brandName}）`
-          : drug.genericName;
-      return {
-        ...it,
-        drugName: displayName,
-        specLabel: drug.spec || '',
-        dosage: drug.defaultDosage || it.dosage || '',
-        frequency: drug.defaultFrequency || it.frequency || '',
-        route: drug.defaultUsage || it.route || '口服',
-        unit: drug.unit || it.unit || '盒',
-        unitPrice: price,
-        subtotal: qty * price,
-      };
-    });
-
-  const handleDrugPick = (key: string, drug: DrugSpecItem) => {
-    if (isCreating) setDraft((d) => ({ ...d, items: patchDrug(d.items, key, drug) }));
-    else setDetailItems((list) => patchDrug(list, key, drug));
+    setDraft((d) => ({
+      ...d,
+      items: d.items.map((it) => {
+        if (it._key !== key) return it;
+        const updated = { ...it, [field]: value };
+        if (field === 'quantity' || field === 'unitPrice') {
+          updated.subtotal =
+            (Number(updated.quantity) || 0) * (Number(updated.unitPrice) || 0);
+        }
+        return updated;
+      }),
+    }));
   };
 
   const handleSaveDraft = () => {
-    if (!isCreating && detail) {
-      if (detailItems.length === 0 || !detailItems[0]?.drugName.trim()) {
-        toast.error('请至少添加一种药品');
-        return;
-      }
-      updateMutation.mutate({
-        id: detail.id,
-        data: {
-          diagnosis: detailForm.diagnosis,
-          prescribingDoctor: detail.prescribingDoctor,
-          remark: detail.remark,
-          items: detailItems.map(({ _key, ...rest }) => ({
-            ...rest,
-            subtotal: (Number(rest.quantity) || 0) * (Number(rest.unitPrice) || 0),
-          })),
-        },
-      });
-      return;
-    }
     if (!draft.patientName.trim()) {
       toast.error('请填写患者姓名');
       return;
@@ -480,7 +395,7 @@ export default function OutpatientPrescriptionPage() {
     const source = isCreating
       ? { patientName: draft.patientName, patientGender: draft.patientGender, patientAge: draft.patientAge, department: draft.department, diagnosis: draft.diagnosis, prescribingDoctor: draft.prescribingDoctor, items: draft.items, totalAmount, prescriptionNo: '—', createdAt: new Date().toISOString() }
       : detail
-        ? { patientName: detailForm.patientName || detail.patientName, patientGender: detailForm.patientGender || detail.patientGender, patientAge: detailForm.patientAge || detail.patientAge, department: detailForm.department || detail.department, diagnosis: detailForm.diagnosis || detail.diagnosis, prescribingDoctor: detail.prescribingDoctor, items: detailItems.length > 0 ? detailItems : detail.items ?? [], totalAmount: detail.totalAmount, prescriptionNo: detail.prescriptionNo, createdAt: detail.createdAt }
+        ? { patientName: detail.patientName, patientGender: detail.patientGender, patientAge: detail.patientAge, department: detail.department, diagnosis: detail.diagnosis, prescribingDoctor: detail.prescribingDoctor, items: detail.items ?? [], totalAmount: detail.totalAmount, prescriptionNo: detail.prescriptionNo, createdAt: detail.createdAt }
         : { patientName: '', patientGender: '', patientAge: '', department: '', diagnosis: '', prescribingDoctor: '', items: [], totalAmount: 0, prescriptionNo: '—', createdAt: new Date().toISOString() };
 
     const printDate = new Date(source.createdAt).toLocaleDateString('zh-CN');
@@ -818,11 +733,7 @@ export default function OutpatientPrescriptionPage() {
                     ) : (
                       <Input
                         size={14 as any}
-                        value={isDetailDraft ? detailForm.patientName : detail?.patientName || ''}
-                        onChange={(e) =>
-                          isDetailDraft &&
-                          setDetailForm((f) => ({ ...f, patientName: e.target.value }))
-                        }
+                        value={detail?.patientName || ''}
                         readOnly={!isDetailDraft}
                         className="h-9"
                       />
@@ -832,14 +743,10 @@ export default function OutpatientPrescriptionPage() {
                     <Label className="text-xs text-slate-500 mb-1 block">性别</Label>
                     {isCreating || isDetailDraft ? (
                       <Select
-                        value={
-                          isCreating ? draft.patientGender : detailForm.patientGender || '男'
+                        value={isCreating ? draft.patientGender : detail?.patientGender || '男'}
+                        onValueChange={(v) =>
+                          isCreating && setDraft((d) => ({ ...d, patientGender: v }))
                         }
-                        onValueChange={(v) => {
-                          if (isCreating) setDraft((d) => ({ ...d, patientGender: v }));
-                          else if (isDetailDraft)
-                            setDetailForm((f) => ({ ...f, patientGender: v }));
-                        }}
                       >
                         <SelectTrigger className="h-9 text-sm">
                           <SelectValue />
@@ -857,12 +764,10 @@ export default function OutpatientPrescriptionPage() {
                   <div>
                     <Label className="text-xs text-slate-500 mb-1 block">年龄</Label>
                     <Input
-                      value={isCreating ? draft.patientAge : detailForm.patientAge}
-                      onChange={(e) => {
-                        if (isCreating) setDraft((d) => ({ ...d, patientAge: e.target.value }));
-                        else if (isDetailDraft)
-                          setDetailForm((f) => ({ ...f, patientAge: e.target.value }));
-                      }}
+                      value={isCreating ? draft.patientAge : detail?.patientAge || ''}
+                      onChange={(e) =>
+                        isCreating && setDraft((d) => ({ ...d, patientAge: e.target.value }))
+                      }
                       readOnly={!isCreating && !isDetailDraft}
                       className="h-9"
                     />
@@ -870,12 +775,10 @@ export default function OutpatientPrescriptionPage() {
                   <div>
                     <Label className="text-xs text-slate-500 mb-1 block">科室</Label>
                     <Input
-                      value={isCreating ? draft.department : detailForm.department}
-                      onChange={(e) => {
-                        if (isCreating) setDraft((d) => ({ ...d, department: e.target.value }));
-                        else if (isDetailDraft)
-                          setDetailForm((f) => ({ ...f, department: e.target.value }));
-                      }}
+                      value={isCreating ? draft.department : detail?.department || ''}
+                      onChange={(e) =>
+                        isCreating && setDraft((d) => ({ ...d, department: e.target.value }))
+                      }
                       readOnly={!isCreating && !isDetailDraft}
                       className="h-9"
                     />
@@ -891,12 +794,10 @@ export default function OutpatientPrescriptionPage() {
                     </div>
                   ) : (
                     <IcdSearchInput
-                      value={isCreating ? draft.diagnosis : detailForm.diagnosis}
-                      onChange={(v) => {
-                        if (isCreating) setDraft((d) => ({ ...d, diagnosis: v }));
-                        else if (isDetailDraft)
-                          setDetailForm((f) => ({ ...f, diagnosis: v }));
-                      }}
+                      value={isCreating ? draft.diagnosis : detail?.diagnosis || ''}
+                      onChange={(v) =>
+                        isCreating && setDraft((d) => ({ ...d, diagnosis: v }))
+                      }
                       placeholder="搜索诊断名称或ICD编码"
                       rows={2}
                       enableNumbering
@@ -942,7 +843,7 @@ export default function OutpatientPrescriptionPage() {
                         <TableBody>
                           {(isCreating
                             ? draft.items
-                            : detailItems
+                            : detail?.items || []
                           ).map((it, idx) => {
                             const item = it as DraftItem;
                             const key = item._key || String(idx);
@@ -950,21 +851,15 @@ export default function OutpatientPrescriptionPage() {
                             return (
                               <TableRow key={key}>
                                 <TableCell className="p-1">
-                                  {editable ? (
-                                    <DrugSelect
-                                      value={item.drugName}
-                                      onChange={(drug: DrugSpecItem) => handleDrugPick(key, drug)}
-                                      placeholder="搜索药品名"
-                                      inputClassName="h-8 text-xs"
-                                      className="min-w-[140px]"
-                                    />
-                                  ) : (
-                                    <Input
-                                      value={item.drugName}
-                                      readOnly
-                                      className="h-8 text-xs"
-                                    />
-                                  )}
+                                  <Input
+                                    value={item.drugName}
+                                    onChange={(e) =>
+                                      editable && handleItemChange(key, 'drugName', e.target.value)
+                                    }
+                                    readOnly={!editable}
+                                    className="h-8 text-xs"
+                                    placeholder="药品名"
+                                  />
                                 </TableCell>
                                 <TableCell className="p-1">
                                   <Input
@@ -1049,7 +944,7 @@ export default function OutpatientPrescriptionPage() {
                                       className="h-7 w-7 p-0 text-red-500 hover:text-red-600 hover:bg-red-50"
                                       onClick={() => handleRemoveItem(key)}
                                       disabled={
-                                        (isCreating ? draft.items.length : detailItems.length) <= 1
+                                        (isCreating ? draft.items.length : detail?.items?.length ?? 1) <= 1
                                       }
                                       aria-label="删除药品"
                                     >
@@ -1069,15 +964,7 @@ export default function OutpatientPrescriptionPage() {
                     <div className="text-sm text-slate-600 flex items-center gap-3">
                       <span>合计：</span>
                       <span className="text-xl font-bold text-[#2b6cb0]">
-                        ¥{isCreating
-                          ? totalAmount.toFixed(2)
-                          : detailItems
-                              .reduce(
-                                (s, it) =>
-                                  s + (Number(it.quantity) || 0) * (Number(it.unitPrice) || 0),
-                                0,
-                              )
-                              .toFixed(2)}
+                        ¥{isCreating ? totalAmount.toFixed(2) : (detail?.totalAmount ?? 0).toFixed(2)}
                       </span>
                     </div>
                   </div>

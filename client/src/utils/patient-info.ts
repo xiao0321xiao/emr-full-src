@@ -42,19 +42,6 @@ export function resolvePatientDisplayNo(p: {
 }
 
 /**
- * 只取真正的住院号（ZY 开头）：
- * - 有 inpatientNo 且非门诊号段 → 用它
- * - 否则若主编号是 ZY 段 → 用它
- * - 门诊号（MZ…）一律不当作住院号返回，避免住院文书误显门诊号
- */
-export function pickInpatientNo(p: { inpatientNo?: string; patientNo?: string } | undefined): string {
-  const cand = (p?.inpatientNo || '').trim();
-  if (cand && !cand.toUpperCase().startsWith('MZ')) return cand;
-  const main = (p?.patientNo || '').trim();
-  return main.toUpperCase().startsWith('ZY') ? main : '';
-}
-
-/**
  * 根据科室名推导病区名
  * - 已有 ward 直接用
  * - 没有 ward 但有 department：
@@ -120,8 +107,6 @@ export function formatPatientLine(info: PatientInfoForFormat): string {
 
 export default {
   getPatientNoLabel,
-  resolvePatientDisplayNo,
-  pickInpatientNo,
   deriveWardFromDept,
   resolveWard,
   formatPatientLine,
