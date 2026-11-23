@@ -197,6 +197,9 @@ const STATUS_LABELS: Record<string, string> = {
   cancelled: '已作废',
 };
 
+/* 执行备注常用短语：护士点一下就填上，避免每次都手打，也统一了交班口径 */
+const EXEC_NOTE_PRESETS = ['患者拒服', '餐后服用', '静推 5 分钟', '穿刺一次成功', '患者外出未执行'];
+
 const STATUS_COLORS: Record<string, string> = {
   pending: 'bg-amber-100 text-amber-700 border-amber-200',
   active: 'bg-emerald-100 text-emerald-700 border-emerald-200',
@@ -1652,6 +1655,22 @@ ${headerHtml}
               </div>
               <div className="space-y-1.5">
                 <Label className="text-xs text-slate-600">执行备注（选填）</Label>
+                <div className="flex flex-wrap gap-1.5">
+                  {EXEC_NOTE_PRESETS.map((txt) => (
+                    <button
+                      key={txt}
+                      type="button"
+                      className="text-[11px] px-2 py-0.5 rounded-full border border-slate-200 text-slate-600 hover:border-blue-400 hover:text-blue-600 transition-colors"
+                      onClick={() => setExecuteNote((prev) => {
+                        const base = prev.trim();
+                        const next = base ? `${base}；${txt}` : txt;
+                        return next.slice(0, 200);
+                      })}
+                    >
+                      {txt}
+                    </button>
+                  ))}
+                </div>
                 <Textarea
                   value={executeNote}
                   onChange={(e) => setExecuteNote(e.target.value)}
