@@ -275,11 +275,11 @@ export default function EmrPrescriptionPage() {
           <td style="text-align:center;">${idx + 1}</td>
           <td>
             <div style="font-weight:bold;">${escapeHtml(drug.name)}</div>
-            <div style="font-size:11px;color:#64748b;">${escapeHtml(drug.brandName)} · ${escapeHtml(drug.manufacturer)}</div>
+            <div style="font-size:11px;color:#64748b;">${escapeHtml(drug.brandName)} · ${escapeHtml(drug.manufacturer)}${drug.dosageForm ? ` · ${escapeHtml(drug.dosageForm)}` : ''}</div>
           </td>
           <td>${escapeHtml(drug.spec)}</td>
           <td style="text-align:center;">${drug.quantity} ${escapeHtml(drug.unit)}</td>
-          <td>${escapeHtml(drug.usage)} ${escapeHtml(drug.frequency)}${drug.days ? `，共${drug.days}天` : ''}</td>
+          <td>${[drug.dosage, drug.usage, drug.frequency].filter(Boolean).map(escapeHtml).join(' ')}${drug.days ? `，共${drug.days}天` : ''}</td>
         </tr>
       `).join('');
 
