@@ -44,7 +44,7 @@ interface ArchiveRecord {
   admissionDate: string;
   dischargeDate: string;
   diagnosis: string;
-  pageCount: number;
+  pageCount: number | null;
   emrType: string;
   status: '待归档' | '已归档' | '归档中';
   archiveDate?: string;
@@ -106,7 +106,7 @@ async function loadArchiveRecords(): Promise<ArchiveRecord[]> {
         ? archive.archiveDate
         : (typeof qc.qcTime === 'string' ? qc.qcTime : updatedDate),
       diagnosis: pickForm(rec, ['诊断', '初步诊断', '入院诊断', '门诊诊断']),
-      pageCount: 0,
+      pageCount: typeof archive.pageCount === 'number' ? archive.pageCount : null,
       emrType: rec.docName || '电子病历',
       status,
       archiveDate: typeof archive.archiveDate === 'string' ? archive.archiveDate : undefined,
@@ -155,11 +155,11 @@ export default function QualityArchivePage() {
 
   const pendingCount = records.filter((r) => r.status === '待归档').length;
   const archivedCount = records.filter((r) => r.status === '已归档').length;
-  const totalPages = filtered.reduce((sum, r) => sum + r.pageCount, 0);
+  const totalPages = filtered.reduce((sum, r) => sum + (r.pageCount ?? 0), 0);
 
   const handleArchive = (id: string) => {
     const archDate = new Date().toISOString().split('T')[0];
-    const archivedBy = String(currentUser?.realName || currentUser?.username || '').trim() || '当前用户';
+    const archivedBy = String(currentUser?.realName || currentUser?.username || '').trim();
     setRecords((prev) =>
       prev.map((r) =>
         r.id === id
@@ -201,7 +201,7 @@ export default function QualityArchivePage() {
           <td>${esc(record.admissionDate)}</td>
           <td>${esc(record.dischargeDate)}</td>
           <td>${esc(record.diagnosis)}</td>
-          <td>${record.pageCount}页</td>
+          <td>${record.pageCount === null ? '—' : `${record.pageCount}页`}</td>
           <td>${esc(record.status)}${record.archivedBy ? ` / ${esc(record.archivedBy)}` : ''}</td>
         </tr>
       `).join('');
@@ -395,7 +395,7 @@ export default function QualityArchivePage() {
         <Card>
           <CardContent className="p-4">
             <div className="text-sm text-blue-600 flex items-center gap-1">
-              <BookOpen className="w-4 h-4" />筛选后页数
+              <BookOpen className="w-4 h-4" />已记录页数
             </div>
             <div className="text-2xl font-bold text-blue-600 mt-1">{totalPages}</div>
           </CardContent>
@@ -518,7 +518,7 @@ export default function QualityArchivePage() {
                           {record.dischargeDate}
                         </td>
                         <td className="py-2 px-3 text-slate-600">{record.diagnosis}</td>
-                        <td className="py-2 px-3 font-medium text-slate-700">{record.pageCount}页</td>
+                        <td className="py-2 px-3 font-medium text-slate-700">{record.pageCount === null ? '—' : `${record.pageCount}页`}</td>
                         <td className="py-2 px-3">
                           <Badge className={statusConfig[record.status].className}>
                             {record.status}

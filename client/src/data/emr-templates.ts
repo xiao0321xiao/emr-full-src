@@ -111,8 +111,11 @@ async function migrateLegacyTemplates(): Promise<EmrTemplate[]> {
     }
   }
   if (migrated.length > 0) {
+    const migratedCodes = new Set(migrated.map((t) => t.code));
+    const remaining = legacy.filter((t) => !migratedCodes.has(t.code));
     try {
-      window.localStorage.removeItem(LEGACY_STORAGE_KEY);
+      if (remaining.length === 0) window.localStorage.removeItem(LEGACY_STORAGE_KEY);
+      else window.localStorage.setItem(LEGACY_STORAGE_KEY, JSON.stringify(remaining));
     } catch {
       // ignore
     }
@@ -123,8 +126,8 @@ async function migrateLegacyTemplates(): Promise<EmrTemplate[]> {
 async function fetchTemplates(): Promise<EmrTemplate[]> {
   const res = await listEmrTemplates();
   const items = (res.items || []).map(normalizeApiTemplate);
-  if (items.length > 0) return items;
-  return migrateLegacyTemplates();
+  const migrated = await migrateLegacyTemplates();
+  return [...items, ...migrated];
 }
 
 function latestByCode(templates: EmrTemplate[]): EmrTemplate[] {
