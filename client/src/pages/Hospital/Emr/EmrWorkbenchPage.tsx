@@ -179,6 +179,7 @@ export default function EmrWorkbenchPage() {
   const [searchKeyword, setSearchKeyword] = useState('');
   const [selectedPatientId, setSelectedPatientId] = useState<string | null>(null);
   const [selectedRecordIds, setSelectedRecordIds] = useState<Set<string>>(new Set());
+  const [exportDialogOpen, setExportDialogOpen] = useState(false);
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(
     new Set(['inpatient', 'admission', 'course', 'surgery', 'discharge', 'nursing'])
   );
@@ -290,7 +291,7 @@ export default function EmrWorkbenchPage() {
   };
 
   const handleExportImage = () => {
-    toast.info('导出图片功能开发中');
+    setExportDialogOpen(true);
   };
 
   const handleToggleFullscreen = () => {
@@ -1061,6 +1062,56 @@ export default function EmrWorkbenchPage() {
           </div>
         </div>
       </div>
+      {exportDialogOpen && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(15,23,42,0.45)',
+            zIndex: 80,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+          onClick={() => setExportDialogOpen(false)}
+        >
+          <div
+            style={{
+              width: 460,
+              maxWidth: '92vw',
+              background: '#fff',
+              borderRadius: 12,
+              padding: 20,
+              boxShadow: '0 20px 45px rgba(15,23,42,0.25)',
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ fontSize: 16, fontWeight: 600, color: '#1e293b' }}>导出文书图片</div>
+            <div style={{ marginTop: 12, fontSize: 13, color: '#64748b', lineHeight: 1.7 }}>
+              工作台内嵌的富文本编辑器为第三方独立站点，受浏览器跨域安全策略限制，系统无法直接截取画布生成图片。
+              可通过以下任一方式导出：
+            </div>
+            <div style={{ marginTop: 10, fontSize: 13, color: '#334155', lineHeight: 1.9 }}>
+              1. 点击下方按钮，在独立窗口打开编辑器，使用编辑器自带的导出/打印功能保存为图片或 PDF；<br />
+              2. 如需整屏留档，可使用系统截图（Win + Shift + S）后保存。
+            </div>
+            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 18 }}>
+              <Button size="sm" variant="outline" onClick={() => setExportDialogOpen(false)}>
+                关闭
+              </Button>
+              <Button
+                size="sm"
+                onClick={() => {
+                  window.open('https://editor.huimei.com/#/demo', '_blank', 'noopener');
+                  setExportDialogOpen(false);
+                }}
+              >
+                打开独立编辑器
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </TooltipProvider>
   );
 }
