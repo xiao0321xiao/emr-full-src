@@ -292,6 +292,7 @@ export default function QualityListPage() {
 
   const handleQcSubmit = () => {
     if (!currentQcId) return;
+    const target = records.find((r) => r.id === currentQcId);
     const now = new Date().toISOString().slice(0, 10);
     const score = qcLevel === '甲级' ? (qcScore >= 90 ? qcScore : 92)
       : qcLevel === '乙级' ? (qcScore >= 75 && qcScore < 90 ? qcScore : 82)
@@ -321,7 +322,14 @@ export default function QualityListPage() {
       return updated;
     });
 
-    setClinicQcStatus(currentQcId, 'approved', qcOpinion);
+    if (target?.source === 'doc') {
+      void updateDocRecord(currentQcId, { status: 'qc_done' }).catch((err: unknown) => {
+        logger.error('质控完成后同步文书状态失败', err);
+        toast.error('质控评分已保存，但文书状态同步失败，请稍后重试');
+      });
+    } else {
+      setClinicQcStatus(currentQcId, 'approved', qcOpinion);
+    }
     setQcDialogOpen(false);
     setCurrentQcId(null);
     toast.success(`质控完成，评定为${qcLevel}`);
@@ -339,6 +347,7 @@ export default function QualityListPage() {
       toast.error('请填写退回原因');
       return;
     }
+    const target = records.find((r) => r.id === currentRejectId);
     setRecords((prev) => {
       const updated = prev.map((r) =>
         r.id === currentRejectId ? { ...r, status: '已退回' as const, issues: rejectReason } : r
@@ -346,7 +355,14 @@ export default function QualityListPage() {
       saveQualityRecords(updated);
       return updated;
     });
-    setClinicQcStatus(currentRejectId, 'rejected', rejectReason);
+    if (target?.source === 'doc') {
+      void updateDocRecord(currentRejectId, { status: 'saved' }).catch((err: unknown) => {
+        logger.error('退回后同步文书状态失败', err);
+        toast.error('退回原因已保存，但文书状态同步失败，请稍后重试');
+      });
+    } else {
+      setClinicQcStatus(currentRejectId, 'rejected', rejectReason);
+    }
     toast.success(`已退回，原因：${rejectReason}`);
     setRejectOpen(false);
     setRejectReason('');
@@ -596,7 +612,11 @@ export default function QualityListPage() {
 
   const handleDelete = () => {
     if (!currentDeleteId) return;
-    setRecords((prev) => prev.filter((r) => r.id !== currentDeleteId));
+    setRecords((prev) => {
+      const updated = prev.filter((r) => r.id !== currentDeleteId);
+      saveQualityRecords(updated);
+      return updated;
+    });
     toast.success('记录已删除');
     setDeleteOpen(false);
     setCurrentDeleteId(null);
@@ -718,15 +738,17 @@ export default function QualityListPage() {
                            提交质控
                          </Button>
                        )}
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="h-7 px-2 text-xs text-red-600 hover:text-red-700 hover:bg-red-50"
-                        onClick={() => openDeleteDialog(row.id)}
-                      >
-                        <Trash2 className="w-3.5 h-3.5 mr-1" />
-                        删除
-                      </Button>
+                      {row.source === 'manual' && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-7 px-2 text-xs text-red-600 hover:text-red-700 hover:bg-red-50"
+                          onClick={() => openDeleteDialog(row.id)}
+                        >
+                          <Trash2 className="w-3.5 h-3.5 mr-1" />
+                          删除
+                        </Button>
+                      )}
                     </div>
                   </TableCell>
                 </TableRow>
