@@ -489,7 +489,7 @@ export default function ConsentInvoluntaryPage() {
       </div>
 
       {/* 编辑弹窗 */}
-      <A4DocumentDialog
+      <A4DocumentDialog inline
         open={editOpen}
         onOpenChange={setEditOpen}
         title="非自愿住院通知书"
@@ -935,7 +935,7 @@ export default function ConsentInvoluntaryPage() {
       `}</style>
 
       {/* 查看/预览弹窗 */}
-      <A4DocumentDialog
+      <A4DocumentDialog inline
         open={viewOpen}
         onOpenChange={setViewOpen}
         title="非自愿住院通知书"

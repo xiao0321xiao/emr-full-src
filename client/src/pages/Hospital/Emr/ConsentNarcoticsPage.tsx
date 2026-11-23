@@ -428,7 +428,7 @@ export default function ConsentNarcoticsPage() {
       </div>
 
       {/* 编辑弹窗 */}
-      <A4DocumentDialog
+      <A4DocumentDialog inline
         open={editOpen}
         onOpenChange={setEditOpen}
         title="麻精药品院外使用知情同意书"
@@ -655,7 +655,7 @@ export default function ConsentNarcoticsPage() {
       </A4DocumentDialog>
 
       {/* 查看/预览弹窗 */}
-      <A4DocumentDialog
+      <A4DocumentDialog inline
         open={viewOpen}
         onOpenChange={setViewOpen}
         title="麻精药品院外使用知情同意书"

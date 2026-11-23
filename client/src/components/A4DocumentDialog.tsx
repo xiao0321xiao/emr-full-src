@@ -19,6 +19,8 @@ export interface A4DocumentDialogProps {
   footerActions?: React.ReactNode;
   paperPadding?: string;
   showCloseButton?: boolean;
+  /** 页内整页渲染：不弹模态框，直接在页面流中展示 A4 纸张 */
+  inline?: boolean;
 }
 
 const PAPER_WIDTH = 794;
@@ -32,7 +34,56 @@ export function A4DocumentDialog({
   footerActions,
   paperPadding = '15mm 18mm',
   showCloseButton = true,
+  inline = false,
 }: A4DocumentDialogProps) {
+  if (inline) {
+    if (!open) return null;
+    return (
+      <section className="space-y-4 consent-inline-document">
+        <div className="flex items-center gap-2 px-1">
+          <h2 className="text-base font-medium">{title}</h2>
+          {titleBadge && <span className="ml-2">{titleBadge}</span>}
+        </div>
+        <div
+          style={{
+            overflowX: 'hidden',
+            overscrollBehavior: 'contain',
+            backgroundColor: '#f1f5f9',
+            padding: '24px',
+            borderRadius: 8,
+          }}
+        >
+          <div
+            style={{
+              width: '100%',
+              maxWidth: `${PAPER_WIDTH}px`,
+              minWidth: 0,
+              minHeight: '1123px',
+              height: 'auto',
+              margin: '0 auto',
+              flexShrink: 0,
+              padding: paperPadding,
+              background: '#fff',
+              border: '1px solid #cbd5e1',
+              boxShadow: '0 2px 12px rgba(0, 0, 0, 0.08)',
+              boxSizing: 'border-box',
+              contain: 'layout paint',
+            }}
+          >
+            {children}
+          </div>
+        </div>
+        <div className="flex items-center gap-2 justify-end px-1">
+          {showCloseButton && (
+            <Button variant="outline" onClick={() => onOpenChange(false)}>
+              <X className="w-4 h-4 mr-1" /> 关闭
+            </Button>
+          )}
+          {footerActions}
+        </div>
+      </section>
+    );
+  }
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent

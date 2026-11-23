@@ -519,7 +519,7 @@ export default function ConsentSpecialPage() {
       </div>
 
       {/* 编辑弹窗 */}
-      <A4DocumentDialog
+      <A4DocumentDialog inline
         open={editOpen}
         onOpenChange={setEditOpen}
         title={`${typeText}知情同意书`}
@@ -1237,7 +1237,7 @@ export default function ConsentSpecialPage() {
       </div>
 
       {/* 查看/预览弹窗 */}
-      <A4DocumentDialog
+      <A4DocumentDialog inline
         open={viewOpen}
         onOpenChange={setViewOpen}
         title={`${typeText}知情同意书`}
