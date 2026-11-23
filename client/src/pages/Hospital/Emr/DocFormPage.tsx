@@ -579,7 +579,7 @@ function HospitalHeader({
               style={{
                 gridColumn: '1 / -1',
                 display: 'grid',
-                gridTemplateColumns: '1fr 1fr 1.45fr 1.45fr',
+                gridTemplateColumns: '1.35fr 1fr 1.45fr 1.45fr',
                 columnGap: '12px',
               }}
             >
@@ -617,8 +617,8 @@ function PatientInfoItem({ label, value, bedWidth = false, noFlex = false, noEll
           lineHeight: '1.4',
           textAlign: 'left',
           whiteSpace: 'normal',
-          overflow: 'visible',
-          textOverflow: 'clip',
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
           fontSize: '10px',
           borderBottom: '1px solid #333',
         }}
@@ -2302,7 +2302,7 @@ export default function DocFormPage() {
               <div style={{
                 gridColumn: '1 / -1',
                 display: 'grid',
-                gridTemplateColumns: '1fr 1fr 1.45fr 1.45fr',
+                gridTemplateColumns: '1.35fr 1fr 1.45fr 1.45fr',
                 columnGap: '12px',
               }}>
                 <EditablePatientField
@@ -2642,8 +2642,7 @@ function isDoctorField(field: DocField): boolean {
 // 仅 fullWidth 的 textarea 才垂直堆叠（标签在上，框在下）
 // span=2 的短字段 / select / number 均为行内布局（标签+框同一行，框拉满整行）
 function isStackedField(field: DocField): boolean {
-  if (field.fullWidth && field.type === 'textarea') return true;
-  return false;
+  return !!field.fullWidth;
 }
 
 // 内联科室下拉选择器（无边框、底部横线样式，与文本输入风格一致）

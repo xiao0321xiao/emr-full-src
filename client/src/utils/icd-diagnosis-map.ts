@@ -386,6 +386,11 @@ export function normalizeDiagnosisList(
     customName?: string;
     diseaseName?: string;
     icd10?: string;
+    episodeType?: string;
+    severity?: string;
+    subtype?: string;
+    course?: string;
+    specifiers?: string[];
     isSuspected?: boolean;
   }>,
   options?: { customNameLookup?: (key: string) => string | undefined },
@@ -413,10 +418,21 @@ export function normalizeDiagnosisList(
       name = savedName;
     }
 
-    // ② 预设字典：ICD map → 精神科 combo → 全科 general
+    // ② 预设字典：combo namePattern（带发作类型/严重程度/亚型/特征）→ ICD map → 全科 general
     //    无论 savedName 是否为空，只要 name 还是英文或空，就查预设字典
     if (!name || isPureEnglishOrCode(name)) {
-      const mapped = getDiagnosisDisplayName(key);
+      const combo = DIAGNOSIS_COMBO_OPTIONS[key];
+      const comboPattern =
+        combo && (item.episodeType || item.subtype || item.severity || (item.specifiers && item.specifiers.length > 0) || item.course)
+          ? combo.namePattern({
+              episodeType: item.episodeType,
+              severity: item.severity,
+              subtype: item.subtype,
+              specifiers: item.specifiers,
+              course: item.course,
+            })
+          : '';
+      const mapped = comboPattern || getDiagnosisDisplayName(key);
       if (mapped && mapped !== key && !isPureEnglishOrCode(mapped) && !isCustomDiagnosisKey(mapped)) {
         name = mapped;
       }
