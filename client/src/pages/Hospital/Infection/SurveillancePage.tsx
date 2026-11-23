@@ -280,7 +280,7 @@ export default function SurveillancePage() {
 
     // 病例列表
     const caseRows = filtered.length === 0
-      ? '<tr><td colspan="7" style="text-align:center;color:#94a3b8;padding:30px 0;">暂无感染病例</td></tr>'
+      ? '<tr><td colspan="10" style="text-align:center;color:#94a3b8;padding:30px 0;">暂无感染病例</td></tr>'
       : filtered.map((c: InfectionCase, i: number) => `
         <tr>
           <td style="text-align:center;">${i + 1}</td>
@@ -288,8 +288,11 @@ export default function SurveillancePage() {
           <td>${escapeHtml(c.patientName)}</td>
           <td>${escapeHtml(c.dept)}</td>
           <td>${escapeHtml(c.site)}</td>
+          <td>${escapeHtml(c.date || '—')}</td>
+          <td>${escapeHtml(c.pathogen || '—')}</td>
           <td>${escapeHtml(c.type)}</td>
           <td>${escapeHtml(c.reportStatus)}</td>
+          <td>${escapeHtml(c.reporterName || '—')}</td>
         </tr>
       `).join('');
 
@@ -410,8 +413,11 @@ export default function SurveillancePage() {
         <th style="width:90px">患者姓名</th>
         <th>科室</th>
         <th>感染部位</th>
+        <th style="width:100px">感染日期</th>
+        <th style="width:90px">病原体</th>
         <th style="width:90px">感染类型</th>
         <th style="width:90px">报告状态</th>
+        <th style="width:80px">报告人</th>
       </tr>
     </thead>
     <tbody>${caseRows}</tbody>
