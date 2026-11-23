@@ -28,6 +28,9 @@ interface PatientSelectBaseProps {
   patientType?: 'inpatient' | 'outpatient' | 'all';
   allowDelete?: boolean;
   onDeleted?: (patientId: string) => void;
+  /** 受控的住院/门诊筛选：传入时下拉内三档与外部（如护士站列表范围）联动 */
+  typeFilter?: 'all' | 'inpatient' | 'outpatient';
+  onTypeFilterChange?: (type: 'all' | 'inpatient' | 'outpatient') => void;
 }
 
 interface PatientSelectSingleProps extends PatientSelectBaseProps {
@@ -101,7 +104,12 @@ export function PatientSelect(props: PatientSelectProps) {
   const [searchResults, setSearchResults] = useState<Patient[]>([]);
   const [loading, setLoading] = useState(false);
   const [keyword, setKeyword] = useState('');
-  const [activeType, setActiveType] = useState<'inpatient' | 'outpatient' | 'all'>(patientType);
+  const [innerType, setInnerType] = useState<'inpatient' | 'outpatient' | 'all'>(patientType);
+  const activeType = props.typeFilter ?? innerType;
+  const changeType = (type: 'all' | 'inpatient' | 'outpatient') => {
+    if (props.onTypeFilterChange) props.onTypeFilterChange(type);
+    else setInnerType(type);
+  };
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [hasSearched, setHasSearched] = useState(false);
   const hasSearchedRef = useRef(false);
@@ -360,7 +368,7 @@ export function PatientSelect(props: PatientSelectProps) {
                   'flex-1 h-7 text-xs font-normal',
                   active ? 'bg-blue-600 hover:bg-blue-700 text-white' : 'text-slate-600',
                 )}
-                onClick={() => setActiveType(type)}
+                onClick={() => changeType(type)}
               >
                 {label}
               </Button>

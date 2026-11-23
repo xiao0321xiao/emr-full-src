@@ -1047,6 +1047,12 @@ ${headerHtml}
               }}
               placeholder="全部患者 / 选择患者"
               patientType="all"
+              typeFilter={scopeFilter}
+              onTypeFilterChange={(t) => {
+                /* 下拉内三档与列表范围联动，避免两套筛选互相打架 */
+                setScopeFilter(t);
+                setSelectedPatientId('');
+              }}
               width="100%"
             />
             {selectedPatientId && (
