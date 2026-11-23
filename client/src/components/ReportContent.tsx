@@ -1041,12 +1041,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
             show: false,
           },
           detail: {
-            valueAnimation: false,
-            formatter: () => `${score}分`,
-            fontSize: 30,
-            fontWeight: 'bold',
-            color: levelColor,
-            offsetCenter: [0, '10%'],
+            show: false,
           },
           title: { show: false },
           data: [{ value: score }],
@@ -2937,15 +2932,26 @@ const ReportContent: React.FC<ReportContentProps> = ({
               <ReactECharts
                 option={scoreGaugeOption}
                 style={{ height: '100%', width: '100%' }}
-                opts={{ renderer: 'canvas' }}
+                opts={{ renderer: 'canvas', devicePixelRatio: 2 }}
               />
+            </div>
+            <div
+              style={{
+                fontSize: '18px',
+                fontWeight: 'bold',
+                color: levelColor,
+                marginTop: '-8px',
+                marginBottom: '2px',
+              }}
+            >
+              {standardScore !== null ? `标准分 ${standardScore} 分` : `总分 ${safeTotalScore} 分`}
             </div>
             <div
               style={{
                 fontSize: '16px',
                 fontWeight: 'bold',
                 color: levelColor,
-                marginTop: '-10px',
+                marginTop: '0px',
                 marginBottom: '4px',
               }}
             >
