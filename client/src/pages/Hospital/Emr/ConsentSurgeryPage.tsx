@@ -232,8 +232,8 @@ export default function ConsentSurgeryPage() {
   const [surgeryIcd9, setSurgeryIcd9] = useState('');
   const [surgeryPickerOpen, setSurgeryPickerOpen] = useState(false);
   const [surgeryPickerTargetIndex, setSurgeryPickerTargetIndex] = useState<number>(0);
-  const [anesthesia, setAnesthesia] = useState('局部麻醉');
-  const [selectedRisks, setSelectedRisks] = useState<string[]>(['r1', 'r2', 'r5', 'r7', 'r12']);
+  const [anesthesia, setAnesthesia] = useState('');
+  const [selectedRisks, setSelectedRisks] = useState<string[]>([]);
   const [otherRisks, setOtherRisks] = useState('');
   const [alternative, setAlternative] = useState('');
   const [consentOpinion, setConsentOpinion] = useState<'agree' | 'disagree'>('agree');
@@ -384,8 +384,8 @@ export default function ConsentSurgeryPage() {
     setSurgeries(['']);
     setSurgeryGrade('');
     setSurgeryIcd9('');
-    setAnesthesia('局部麻醉');
-    setSelectedRisks(['r1', 'r2', 'r5', 'r7', 'r12']);
+    setAnesthesia('');
+    setSelectedRisks([]);
     setOtherRisks('');
     setAlternative('');
      setConsentOpinion('agree');
@@ -1180,7 +1180,7 @@ export default function ConsentSurgeryPage() {
                 </label>
                 <Select value={anesthesia} onValueChange={setAnesthesia}>
                   <SelectTrigger className="text-sm">
-                    <SelectValue />
+                    <SelectValue placeholder="请选择麻醉方式" />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="全身麻醉">全身麻醉</SelectItem>

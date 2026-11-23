@@ -106,7 +106,7 @@ export default function ConsentInvoluntaryPage() {
 
   const [selectedPatientId, setSelectedPatientId] = useState<string>('');
   const [patientName, setPatientName] = useState('');
-  const [patientGender, setPatientGender] = useState<'男' | '女' | '其他'>('男');
+  const [patientGender, setPatientGender] = useState<string>('');
   const [patientAge, setPatientAge] = useState('');
   const [department, setDepartment] = useState('');
   const [bedNo, setBedNo] = useState('');
@@ -115,7 +115,7 @@ export default function ConsentInvoluntaryPage() {
   const [diagnosisItems, setDiagnosisItems] = useState<DiagnosisOption[]>([]);
   const [diagnosisText, setDiagnosisText] = useState('');
 
-  const [selectedBases, setSelectedBases] = useState<string[]>(['other-danger']);
+  const [selectedBases, setSelectedBases] = useState<string[]>([]);
   const [customBasisDetail, setCustomBasisDetail] = useState('');
   const [medicalOpinion, setMedicalOpinion] = useState('');
 
