@@ -5,7 +5,7 @@ import { formatAge } from '@shared/utils/age';
 //   2. 床号 Input → BedSelect (selectors/)
 //   3. 主治医师选择 → DoctorSelect (selectors/) 联动职称
 //   4. 患者选择如未用 selectors/PatientSelect 也一并替换
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { getPatientNoLabel, formatPatientLine } from '@client/src/utils/patient-info';
 import { getPatientStayInfo } from '@client/src/utils/patient-stay-info';
 import { toast } from 'sonner';
@@ -241,13 +241,14 @@ export default function ConsentSurgeryPage() {
   const [patientSigUrl, setPatientSigUrl] = useState('');
   const [familySignature, setFamilySignature] = useState('');
   const [familySigUrl, setFamilySigUrl] = useState('');
-  const [familyRelation, setFamilyRelation] = useState('本人');
+  const [familyRelation, setFamilyRelation] = useState('');
   const [familySignDate, setFamilySignDate] = useState('');
   const [consentDate, setConsentDate] = useState('');
   const [surgeonName, setSurgeonName] = useState('乐可');
   const [doctorSigned, setDoctorSigned] = useState(false);
   const [seniorDoctorName, setSeniorDoctorName] = useState('');
   const [seniorDoctorSigned, setSeniorDoctorSigned] = useState(false);
+  const hydratedRef = useRef(false);
 
   const SIGNATURE_RELATIONS = [
     '本人', '配偶', '父母', '子女', '兄弟姐妹',
@@ -258,12 +259,48 @@ export default function ConsentSurgeryPage() {
   useEffect(() => {
     try {
       const saved = localStorage.getItem('consent_surgery_data');
-      if (saved) {
-        const data = JSON.parse(saved);
-        if (data.surgeries === undefined && data.surgeryName !== undefined) {
-          setSurgeries(data.surgeryName ? [data.surgeryName] : ['']);
-        }
+      if (!saved) return;
+      const data = JSON.parse(saved);
+      if (!data.selectedPatientId) {
+        localStorage.removeItem('consent_surgery_data');
+        return;
       }
+      setSelectedPatientId(data.selectedPatientId ?? '');
+      setSelectedDeptId(data.selectedDeptId ?? '');
+      setSelectedBedId(data.selectedBedId ?? '');
+      if (Array.isArray(data.wardOptions)) setWardOptions(data.wardOptions);
+      setPatientName(data.patientName ?? '');
+      setPatientGender(data.patientGender ?? '');
+      setPatientAge(data.patientAge ?? '');
+      setDepartment(data.department ?? '');
+      setWard(data.ward ?? '');
+      setBedNo(data.bedNo ?? '');
+      setPatientNo(data.patientNo ?? '');
+      if (Array.isArray(data.surgeries) && data.surgeries.length) {
+        setSurgeries(data.surgeries);
+      } else if (data.surgeryName) {
+        setSurgeries([data.surgeryName]);
+      }
+      setSurgeryGrade(data.surgeryGrade ?? '');
+      setSurgeryIcd9(data.surgeryIcd9 ?? '');
+      setAnesthesia(data.anesthesia ?? '');
+      if (Array.isArray(data.selectedRisks)) setSelectedRisks(data.selectedRisks);
+      setOtherRisks(data.otherRisks ?? '');
+      setAlternative(data.alternative ?? '');
+      setConsentOpinion(data.consentOpinion ?? '');
+      setPatientSignature(data.patientSignature ?? '');
+      setPatientSigUrl(data.patientSigUrl ?? '');
+      setFamilySignature(data.familySignature ?? '');
+      setFamilySigUrl(data.familySigUrl ?? '');
+      setFamilyRelation(data.familyRelation ?? '');
+      setFamilySignDate(data.familySignDate ?? '');
+      setConsentDate(data.consentDate ?? '');
+      setSurgeonName(data.surgeonName ?? '');
+      setDoctorSigned(Boolean(data.doctorSigned));
+      setSeniorDoctorName(data.seniorDoctorName ?? '');
+      setSeniorDoctorSigned(Boolean(data.seniorDoctorSigned));
+      if (Array.isArray(data.preDiagnosisItems)) setPreDiagnosisItems(data.preDiagnosisItems);
+      if (Array.isArray(data.customDiagnoses)) setCustomDiagnoses(data.customDiagnoses);
     } catch {
       // ignore
     }
@@ -271,8 +308,15 @@ export default function ConsentSurgeryPage() {
 
   // localStorage 持久化
   useEffect(() => {
+    if (!hydratedRef.current) {
+      hydratedRef.current = true;
+      return;
+    }
     const data = {
       selectedPatientId,
+      selectedDeptId,
+      selectedBedId,
+      wardOptions,
       patientName,
       patientGender,
       patientAge,
@@ -308,7 +352,7 @@ export default function ConsentSurgeryPage() {
       // ignore
     }
   }, [
-    selectedPatientId, patientName, patientGender, patientAge, department, ward, bedNo, patientNo,
+    selectedPatientId, selectedDeptId, selectedBedId, wardOptions, patientName, patientGender, patientAge, department, ward, bedNo, patientNo,
     surgeries, surgeryGrade, surgeryIcd9, anesthesia, selectedRisks, otherRisks,
     alternative, consentOpinion, patientSignature, familySignature, familyRelation,
     familySignDate, consentDate, surgeonName, doctorSigned, seniorDoctorName, seniorDoctorSigned,
@@ -338,7 +382,7 @@ export default function ConsentSurgeryPage() {
     if (!patient) {
       setSelectedPatientId('');
       setPatientName('');
-      setPatientGender('男');
+      setPatientGender('');
       setPatientAge('');
       setDepartment('');
       setWard('');

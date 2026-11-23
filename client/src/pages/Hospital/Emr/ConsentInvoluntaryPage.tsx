@@ -198,7 +198,7 @@ export default function ConsentInvoluntaryPage() {
     if (!patient) {
       setSelectedPatientId('');
       setPatientName('');
-      setPatientGender('男');
+      setPatientGender('');
       setPatientAge('');
       setDepartment('');
       setBedNo('');
@@ -209,14 +209,14 @@ export default function ConsentInvoluntaryPage() {
     }
     setSelectedPatientId(patient.id);
     setPatientName(patient.name);
-    setPatientGender((patient.gender as '男' | '女' | '其他') || '男');
+    setPatientGender(patient.gender || '');
     setPatientAge(String(patient.age));
     setDepartment(patient.department);
     setBedNo(patient.bedNo);
     setPatientNo(patient.patientNo);
     setDiagnosisText(patient.diagnosis);
     setDiagnosisItems(parseDiagnosisItems(patient.diagnosis));
-    setSelectedBases(['other-danger']);
+    setSelectedBases([]);
     setCustomBasisDetail('');
     setMedicalOpinion('');
     setGuardianName('');
