@@ -11,6 +11,7 @@ import { generateReportNo } from '@client/src/utils/reportExport';
 import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
 import { getDoctorSignature, preloadSignatures } from '@client/src/utils/doctor-signature';
 import { scales } from '@client/src/data/scales';
+import { calculateScore } from '@client/src/utils/scoring';
 import hospitalEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 
 const PAGE_PADDING_MM = 20;
@@ -172,7 +173,20 @@ interface Scl90FactorRow {
 function getScl90FactorRows(record: GetAssessmentResponse): Scl90FactorRow[] {
   const cfg = scales.scl90;
   if (!cfg?.factors) return [];
-  const factorScores = record.factorScores || {};
+  // 老记录可能没有 factorScores 或存的是旧算法结果：有答案时一律按最新算法重算，
+  // 避免出现总分已阳性、十因子却全部显示正常的矛盾。
+  let factorScores: Record<string, number> = (record.factorScores || {}) as Record<string, number>;
+  const answers = Array.isArray(record.answers) ? (record.answers as number[]) : [];
+  if (answers.length > 0) {
+    try {
+      const recalculated = calculateScore(cfg, answers, record.gender);
+      if (recalculated?.factorScores && Object.keys(recalculated.factorScores).length > 0) {
+        factorScores = recalculated.factorScores;
+      }
+    } catch {
+      // 重算失败时退回库内旧值
+    }
+  }
   const rows: Scl90FactorRow[] = [];
   for (const name of SCL90_FACTOR_ORDER) {
     const f = cfg.factors[name];
@@ -959,6 +973,14 @@ const CombinedReportPage: React.FC = () => {
                 const scoreRange = getScoreRange(record.scaleKey);
                 const judgeStandard = getScaleJudgeStandard(record.scaleKey);
                 const duration = formatDurationMs(record.durationMs);
+                // 本地完成时间 = 开始时间 + 用时，不能与“页码时间”重复使用 createdAt
+                const completedAtTime =
+                  record.createdAt && typeof record.durationMs === 'number' && record.durationMs > 0
+                    ? new Date(new Date(record.createdAt).getTime() + record.durationMs)
+                    : null;
+                const completedAtText = completedAtTime && !isNaN(completedAtTime.getTime())
+                  ? `${formatDate(completedAtTime.toISOString())} ${String(completedAtTime.getHours()).padStart(2, '0')}:${String(completedAtTime.getMinutes()).padStart(2, '0')}`
+                  : '-';
                 const scl90Conclusion = record.scaleKey === 'scl90' ? getScl90ClinicalConclusion(record) : null;
                 const clinicalConclusion = scl90Conclusion
                   ? scl90Conclusion.diagnosis
@@ -1032,7 +1054,7 @@ const CombinedReportPage: React.FC = () => {
                               background: '#fff',
                             }}
                           >
-                            医嘱时间：{record.createdAt ? formatDate(record.createdAt) : '-'}　　本地完成时间：{record.createdAt ? formatDate(record.createdAt) : '-'}　　用　　时：{duration}
+                            医嘱时间：{record.createdAt ? formatDate(record.createdAt) : '-'}　　本地完成时间：{completedAtText}　　用　　时：{duration}
                           </td>
                         </tr>
                       </tbody>
