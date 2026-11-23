@@ -4196,6 +4196,7 @@ const ClinicConsultPage = () => {
                              </div>
                           );
                         })()}
+                        {!item.isScale && (
                         <div className="mt-1.5 pt-1.5 border-t border-[#bee3f8]/60 grid grid-cols-3 gap-1.5">
                           <div>
                             <label className="text-[10px] text-[#718096] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
@@ -4237,6 +4238,7 @@ const ClinicConsultPage = () => {
                             />
                           </div>
                         </div>
+                        )}
                       </div>
                       );
                     })} 
