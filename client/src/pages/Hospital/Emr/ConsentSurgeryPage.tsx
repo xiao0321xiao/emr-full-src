@@ -236,7 +236,7 @@ export default function ConsentSurgeryPage() {
   const [selectedRisks, setSelectedRisks] = useState<string[]>([]);
   const [otherRisks, setOtherRisks] = useState('');
   const [alternative, setAlternative] = useState('');
-  const [consentOpinion, setConsentOpinion] = useState<'agree' | 'disagree'>('agree');
+  const [consentOpinion, setConsentOpinion] = useState<string>('');
   const [patientSignature, setPatientSignature] = useState('');
   const [patientSigUrl, setPatientSigUrl] = useState('');
   const [familySignature, setFamilySignature] = useState('');
@@ -246,7 +246,7 @@ export default function ConsentSurgeryPage() {
   const [consentDate, setConsentDate] = useState('');
   const [surgeonName, setSurgeonName] = useState('乐可');
   const [doctorSigned, setDoctorSigned] = useState(false);
-  const [seniorDoctorName, setSeniorDoctorName] = useState('乐清');
+  const [seniorDoctorName, setSeniorDoctorName] = useState('');
   const [seniorDoctorSigned, setSeniorDoctorSigned] = useState(false);
 
   const SIGNATURE_RELATIONS = [
@@ -388,7 +388,7 @@ export default function ConsentSurgeryPage() {
     setSelectedRisks([]);
     setOtherRisks('');
     setAlternative('');
-     setConsentOpinion('agree');
+     setConsentOpinion('');
      setPatientSignature('');
      setPatientSigUrl('');
      setFamilySignature('');
@@ -452,7 +452,7 @@ export default function ConsentSurgeryPage() {
       selectedRisks: [] as string[],
       otherRisks: '',
       alternative: '',
-      consentOpinion: 'agree' as const,
+      consentOpinion: '',
       patientSigUrl: '',
       patientSignature: '',
       familySigUrl: '',
@@ -485,7 +485,7 @@ export default function ConsentSurgeryPage() {
     selectedRisks: string[];
     otherRisks: string;
     alternative: string;
-    consentOpinion: 'agree' | 'disagree';
+    consentOpinion: string;
     patientSigUrl: string;
     patientSignature: string;
     familySigUrl: string;
@@ -641,12 +641,12 @@ export default function ConsentSurgeryPage() {
 
       <div class="xy-section-title">替代治疗方案</div>
       <div style="white-space:pre-wrap;font-family:'SimSun','宋体',serif;line-height:1.9;">
-        ${d.alternative || '药物保守治疗、介入治疗等，具体根据病情选择'}
+        ${d.alternative || '—'}
       </div>
 
       <div class="xy-section-title">患者/家属意见</div>
       <div style="font-family:'SimSun','宋体',serif;line-height:1.9;">
-        ${d.consentOpinion === 'agree' ? '我已详细阅读并理解以上内容，自愿同意手术。' : '我已详细阅读并理解以上内容，不同意手术。'}
+        ${d.consentOpinion === 'agree' ? '我已详细阅读并理解以上内容，自愿同意手术。' : d.consentOpinion === 'disagree' ? '我已详细阅读并理解以上内容，不同意手术。' : ''}
       </div>
 
       <div class="xy-signature-block print-signature-block">

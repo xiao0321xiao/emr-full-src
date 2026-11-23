@@ -126,8 +126,8 @@ export default function ConsentInvoluntaryPage() {
   const [referralUnit, setReferralUnit] = useState('');
   const [referralPerson, setReferralPerson] = useState('');
 
-  const [patientOpinion, setPatientOpinion] = useState<'agree' | 'disagree'>('disagree');
-  const [guardianOpinion, setGuardianOpinion] = useState<'agree' | 'disagree'>('agree');
+  const [patientOpinion, setPatientOpinion] = useState<string>('');
+  const [guardianOpinion, setGuardianOpinion] = useState<string>('');
   const [patientSignature, setPatientSignature] = useState('');
   const [patientSigUrl, setPatientSigUrl] = useState('');
   const [guardianSignature, setGuardianSignature] = useState('');
@@ -220,8 +220,8 @@ export default function ConsentInvoluntaryPage() {
     setGuardianPhone('');
     setReferralUnit('');
     setReferralPerson('');
-    setPatientOpinion('disagree');
-    setGuardianOpinion('agree');
+    setPatientOpinion('');
+    setGuardianOpinion('');
      setPatientSignature('');
      setPatientSigUrl('');
      setGuardianSignature('');
