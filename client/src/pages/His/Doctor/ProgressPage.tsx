@@ -876,6 +876,7 @@ export default function ProgressPage() {
         <span class="info-label">病区：</span><span class="info-value">${selectedPatient?.currentDeptName || '—'}</span>
         <span class="info-label" style="margin-left:2em;">床号：</span><span class="info-value">${selectedPatient?.bedNo || '—'}</span>
         <span class="info-label" style="margin-left:2em;">住院号：</span><span class="info-value">${selectedPatient?.inpatientNo || '—'}</span>
+        <span class="info-label" style="margin-left:2em;">入院日期：</span><span class="info-value">${admissionDate}</span>
       </div>
     </div>
     <div class="progress-header-right">
