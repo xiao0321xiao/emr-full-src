@@ -1176,3 +1176,12 @@ img[alt*="sig"] {
   word-break: break-word;
   text-align: left;
 }
+
+/* 门诊病历列表：压缩单元格左右内边距，避免操作列被挤出可视区 */
+.clinic-records-table th,
+.clinic-records-table td {
+  padding-left: 8px !important;
+  padding-right: 8px !important;
+}
+
+
