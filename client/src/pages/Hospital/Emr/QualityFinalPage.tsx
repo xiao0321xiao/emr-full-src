@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useCurrentUserProfile } from '@lark-apaas/client-toolkit';
+import { useHisAuth } from '@client/src/hooks/useHisAuth';
 import { toast } from 'sonner';
 import {
   Award,
@@ -149,7 +149,7 @@ const HOSPITAL_NAME = '奶龙国第一人民医院';
 const HOSPITAL_EN = DEFAULT_HOSPITAL_EN;
 
 export default function QualityFinalPage() {
-  const userProfile = useCurrentUserProfile();
+  const { currentUser } = useHisAuth();
   const { hospitalName, hospitalEnName } = useHospitalName();
   const [records, setRecords] = useState<FinalQualityRecord[]>([]);
   const [search, setSearch] = useState('');
@@ -198,7 +198,7 @@ export default function QualityFinalPage() {
     let grade: FinalQualityRecord['grade'] = '甲级';
     if (numScore < 80) grade = '丙级';
     else if (numScore < 90) grade = '乙级';
-    const reviewer = userProfile?.name || '当前用户';
+    const reviewer = String(currentUser?.realName || currentUser?.username || '').trim() || '当前用户';
 
     setRecords((prev) => {
       const updated = prev.map((r) =>
