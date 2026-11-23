@@ -76,16 +76,34 @@ function docRecordToQuality(rec: DocRecord): QualityRecord {
     }
     return '';
   };
+  const stripHtml = (html: string): string =>
+    html
+      .replace(/<br\s*\/?>/gi, '\n')
+      .replace(/<\/(?:p|div|li|tr)>/gi, '\n')
+      .replace(/<[^>]+>/g, '')
+      .replace(/&nbsp;/g, ' ')
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/&amp;/g, '&')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+  const formLines = Object.entries(form)
+    .filter(([, value]) => (Array.isArray(value) ? value.some(Boolean) : Boolean(String(value || '').trim())))
+    .map(([key, value]) => {
+      const text = Array.isArray(value) ? value.filter(Boolean).join('、') : String(value);
+      return `【${key}】${text}`;
+    });
+  const richText = rec.richHtml ? stripHtml(rec.richHtml) : '';
   return {
     id: rec.id,
-    recordNo: rec.docId,
+    recordNo: rec.patientId || rec.id.slice(0, 8),
     patientName: rec.patientName || pick(['姓名', '患者姓名', '病人姓名']) || '未知患者',
     department: pick(['科室', '病区', '就诊科室']) || '电子病历',
     score: 0,
     doctor: rec.doctorName || pick(['医师', '医生签名', '记录医师']) || '',
     time: String(rec.updatedAt || rec.createdAt || '').slice(0, 10),
     status: '待质控',
-    content: rec.docName || '电子病历文书',
+    content: (richText || formLines.join('\n') || rec.docName || '电子病历文书').slice(0, 5000),
     diagnosis: pick(['诊断', '初步诊断', '入院诊断', '门诊诊断']),
     source: 'doc',
   };
@@ -728,7 +746,7 @@ export default function QualityListPage() {
           {currentViewRecord && (
             <div className="space-y-4">
               <div className="grid grid-cols-2 gap-3 text-sm bg-slate-50 p-3 rounded-lg">
-                <div><span className="text-slate-400">病历号：</span><span className="font-mono">{currentViewRecord.id}</span></div>
+                <div><span className="text-slate-400">病历号：</span><span className="font-mono">{currentViewRecord.recordNo || currentViewRecord.id}</span></div>
                 <div><span className="text-slate-400">患者姓名：</span><span className="font-medium text-slate-800">{currentViewRecord.patientName}</span></div>
                 <div><span className="text-slate-400">科室：</span>{currentViewRecord.department}</div>
                 <div><span className="text-slate-400">质控医师：</span>{currentViewRecord.doctor}</div>
