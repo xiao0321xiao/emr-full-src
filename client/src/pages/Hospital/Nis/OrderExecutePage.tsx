@@ -415,6 +415,18 @@ export default function OrderExecutePage() {
 
   const clearSelection = () => setSelectedIds(new Set());
 
+  /* 医嘱状态判定（必须定义在使用处之前，否则列表非空时会触发 TDZ 报错） */
+  const canVerify = (order: HisOrder) =>
+    !order.status || order.status === 'pending' || order.status === 'active';
+
+  const canExecute = (order: HisOrder) =>
+    order.status === 'verified';
+
+  const canSendToPharmacy = (order: HisOrder) =>
+    order.orderCategory === 'drug' &&
+    (order.status === 'verified' || order.status === 'executed') &&
+    (!order.pharmacyStatus || order.pharmacyStatus === 'none' || order.pharmacyStatus === 'not_applicable');
+
   /* 当前列表中可被勾选的医嘱（存在可执行动作） */
   const selectableOrders = filtered.filter(
     (o) => canVerify(o) || canExecute(o) || canSendToPharmacy(o),
@@ -512,17 +524,6 @@ export default function OrderExecutePage() {
   const handleAdvancedFilter = () => {
     toast.info('高级筛选功能开发中');
   };
-
-  const canVerify = (order: HisOrder) =>
-    !order.status || order.status === 'pending' || order.status === 'active';
-
-  const canExecute = (order: HisOrder) =>
-    order.status === 'verified';
-
-  const canSendToPharmacy = (order: HisOrder) =>
-    order.orderCategory === 'drug' &&
-    (order.status === 'verified' || order.status === 'executed') &&
-    (!order.pharmacyStatus || order.pharmacyStatus === 'none' || order.pharmacyStatus === 'not_applicable');
 
   return (
     <div className="space-y-4">
