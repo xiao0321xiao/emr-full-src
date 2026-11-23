@@ -814,6 +814,14 @@ export default function OrderExecutePage() {
   const printExecutionSheet = () => {
     if (filtered.length === 0) return;
     const scopeText = scopeFilter === 'all' ? '全部患者' : scopeFilter === 'inpatient' ? '住院患者' : '门诊患者';
+    /* 选了具体患者时，执行单抬头直接写患者/床号/科室/住院号，便于按人打印装订 */
+    const selPatient = selectedPatientId ? patientItems.find((p) => p.id === selectedPatientId) : undefined;
+    const patientNo = selPatient ? (selPatient.inpatientNo || selPatient.patientNo || '') : '';
+    const patientLine = selPatient
+      ? [selPatient.name, selPatient.bedNo ? `${selPatient.bedNo} 床` : '', selPatient.department, patientNo ? `住院号 ${patientNo}` : '']
+        .filter(Boolean)
+        .join(' · ')
+      : '';
     const executedCount = filtered.filter((o) => o.status === 'executed').length;
     const rows: string[] = [];
     for (let i = 0; i < filtered.length; i += 1) {
@@ -848,7 +856,7 @@ body { font-family: "SimSun","宋体",serif; font-size: 10pt; color: #1a1a1a; ma
 .exec-footer { display: flex; justify-content: space-between; margin-top: 18px; font-size: 10pt; }
 </style></head><body>
 ${headerHtml}
-<div class="exec-meta"><span>范围：${scopeText}</span><span>共 ${filtered.length} 条 · 已执行 ${executedCount} 条</span></div>
+<div class="exec-meta"><span>${patientLine ? `患者：${patientLine}` : `范围：${scopeText}`}</span><span>共 ${filtered.length} 条 · 已执行 ${executedCount} 条</span></div>
 <table class="exec-table">
 <colgroup><col style="width:4%"/><col style="width:5%"/><col style="width:8%"/><col style="width:20%"/><col style="width:8%"/><col style="width:7%"/><col style="width:7%"/><col style="width:7%"/><col style="width:10%"/><col style="width:10%"/><col style="width:5%"/><col style="width:9%"/></colgroup>
 <thead><tr><th>序号</th><th>床号</th><th>患者</th><th>医嘱内容</th><th>剂量</th><th>频次</th><th>途径</th><th>状态</th><th>开嘱时间</th><th>执行时间</th><th>护士</th><th>备注</th></tr></thead>
