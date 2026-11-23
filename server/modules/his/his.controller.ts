@@ -2424,13 +2424,14 @@ export class HisController {
     return this.hisService.createOrder(dto);
   }
 
-  // 执行医嘱，记录执行护士和执行时间
+  // 执行医嘱，记录执行护士和执行时间，可选记录执行备注
   @Post('orders/:id/execute')
   async executeOrder(
     @Param('id') id: string,
     @Body('nurseName') nurseName: string,
+    @Body('remark') remark?: string,
   ) {
-    await this.hisService.executeOrder(id, nurseName || '护士');
+    await this.hisService.executeOrder(id, nurseName || '护士', remark);
     return { success: true };
   }
 

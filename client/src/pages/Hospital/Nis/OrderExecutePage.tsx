@@ -19,6 +19,8 @@ import {
   Stethoscope,
   Salad,
   Microscope,
+  AlertCircle,
+  RefreshCw,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
@@ -107,11 +109,13 @@ function readLocalDraftOrders(): HisOrder[] {
         ...(parsed.longTerm || []).map((o) => ({ ...o, orderType: 'long-term' as const })),
         ...(parsed.temp || []).map((o) => ({ ...o, orderType: 'temp' as const })),
       ];
-      rows.forEach((o) => {
+      rows.forEach((o, idx) => {
         if (!o || !o.name) return;
         if (BUILTIN_SAMPLE_NAMES.includes(o.name)) return;
         out.push({
-          id: String(o.id || ''),
+          /* 优先用补推后端后回写的 backendId；没有则给一个稳定的本地合成 id，
+             保证同一条草稿每次读出来 id 一致，不会每次操作都重新建一条后端医嘱 */
+          id: String(o.backendId || o.id || `manual-${inpatientId}-${o.orderType}-${idx}`),
           inpatientId,
           orderType: o.orderType === 'long-term' ? 'long_term' : 'temporary',
           orderCategory: LOCAL_TYPE_TO_CATEGORY[o.type] || 'monitor',
@@ -127,6 +131,28 @@ function readLocalDraftOrders(): HisOrder[] {
     }
   } catch { /* 本地存储不可用时忽略兜底 */ }
   return out;
+}
+
+/** 本地草稿补推后端成功后，把后端 id 回写到 localStorage，避免同一草稿被反复建单 */
+function writeBackDraftId(order: HisOrder, backendId: string) {
+  if (!backendId) return;
+  try {
+    const PREFIX = 'emr_workbench_orders_';
+    const targetKey = `${PREFIX}${order.inpatientId}`;
+    const raw = localStorage.getItem(targetKey);
+    if (!raw) return;
+    const parsed = JSON.parse(raw) as { longTerm?: any[]; temp?: any[] };
+    const list = (order.orderType === 'long_term' ? parsed.longTerm : parsed.temp) || [];
+    let hit = false;
+    list.forEach((o: any) => {
+      if (!o || o.backendId) return;
+      if (String(o.name || '') !== order.content) return;
+      if ((o.startTime || undefined) !== (order.startTime || undefined)) return;
+      o.backendId = backendId;
+      hit = true;
+    });
+    if (hit) localStorage.setItem(targetKey, JSON.stringify(parsed));
+  } catch { /* 本地存储不可用时忽略 */ }
 }
 
 const ORDER_TYPE_LABELS: Record<HisOrder['orderType'], string> = {
@@ -197,13 +223,24 @@ export default function OrderExecutePage() {
   const [showDetail, setShowDetail] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState<HisOrder | null>(null);
   const [executeNote, setExecuteNote] = useState('');
+  /* 单条执行确认弹窗：执行中的医嘱 + 提交中状态 */
+  const [execTarget, setExecTarget] = useState<HisOrder | null>(null);
+  const [execBusy, setExecBusy] = useState(false);
+  /* 扫码执行：扫码枪即键盘输入，回车即提交，识别床号/腕带号/患者姓名/医嘱内容 */
+  const [scanOpen, setScanOpen] = useState(false);
+  const [scanCode, setScanCode] = useState('');
   const [orders, setOrders] = useState<HisOrder[]>([]);
   const [patientMap, setPatientMap] = useState<Record<string, { patientName?: string; bedNo?: string; patientType?: '住院' | '门诊' }>>({});
   const [patientItems, setPatientItems] = useState<Patient[]>([]);
   const [selectedPatientId, setSelectedPatientId] = useState<string>('');
-  /* 患者范围：全部患者 / 全部住院 / 全部门诊，与具体患者选择互斥生效 */
+  /* 范围筛选：与全站一致提供「全部患者 / 全部住院 / 全部门诊」三档 */
   const [scopeFilter, setScopeFilter] = useState<'all' | 'inpatient' | 'outpatient'>('all');
-  const [loadError, setLoadError] = useState<string>('');
+  /* 加载失败单独记一句原因，空列表要能区分「后端挂了」和「本来就没有医嘱」 */
+  const [loadError, setLoadError] = useState('');
+  /* 高级筛选：开嘱时间范围 + 只看未签名，展开后才占位 */
+  const [advOpen, setAdvOpen] = useState(false);
+  const [advRange, setAdvRange] = useState<'all' | 'today' | '3d'>('all');
+  const [advUnsignedOnly, setAdvUnsignedOnly] = useState(false);
   const [loading, setLoading] = useState(true);
   /* 批量勾选的医嘱 id 集合 */
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -337,8 +374,17 @@ export default function OrderExecutePage() {
       || (o.patientName || '').toLowerCase().includes(kw)
       || (o.content || '').toLowerCase().includes(kw)
       || (o.bedNo || '').toLowerCase().includes(kw);
+    /* 高级筛选：开嘱时间范围（无开嘱时间的按不匹配处理，避免误放进「今日」）+ 只看未签名 */
+    const matchAdvRange = (() => {
+      if (advRange === 'all') return true;
+      const t = o.startTime ? new Date(o.startTime).getTime() : NaN;
+      if (!Number.isFinite(t)) return false;
+      const diff = Date.now() - t;
+      return advRange === 'today' ? diff < 24 * 3600 * 1000 : diff < 3 * 24 * 3600 * 1000;
+    })();
+    const matchAdvUnsigned = !advUnsignedOnly || !String(o.nurseName || '').trim();
     /* 选了具体患者时以患者为准，未选时按住院/门诊范围过滤 */
-    return matchTab && matchCategory && matchScope && matchPatient && matchKw;
+    return matchTab && matchCategory && matchScope && matchPatient && matchKw && matchAdvRange && matchAdvUnsigned;
   });
 
   /* 统计卡与当前范围/患者筛选保持一致，避免顶部数字与列表条数对不上 */
@@ -354,8 +400,11 @@ export default function OrderExecutePage() {
   const stoppedCount = scopeOrders.filter((o) => o.status === 'stopped').length;
 
   /* 本地工作台草稿尚无后端 id：核对/执行前先补推后端落库，拿到后端 id 再走状态路由；已是后端记录则原样返回 */
+  const backendIdCache = useRef<Map<string, string>>(new Map());
   const ensureBackendOrder = async (order: HisOrder): Promise<string> => {
     if (!isLocalDraftId(order.id)) return order.id;
+    const cached = backendIdCache.current.get(order.id);
+    if (cached) return cached;
     const res = await createOrder({
       inpatientId: order.inpatientId,
       orderType: order.orderType,
@@ -366,7 +415,13 @@ export default function OrderExecutePage() {
       route: order.route,
       doctorName: order.doctorName,
     });
-    return res?.id || order.id;
+    const backendId = res?.id || order.id;
+    /* 缓存 + 回写：同一条草稿只建一次后端记录，避免核对/执行/签名反复生成重复医嘱 */
+    if (res?.id) {
+      backendIdCache.current.set(order.id, res.id);
+      writeBackDraftId(order, res.id);
+    }
+    return backendId;
   };
 
   const handleVerify = async (order: HisOrder) => {
@@ -383,15 +438,29 @@ export default function OrderExecutePage() {
   };
 
   const handleExecute = async (order: HisOrder) => {
+    /* 执行前先弹确认框：可写执行备注（如患者拒服、静推时长），确认后才落库 */
+    setExecTarget(order);
+    setExecuteNote('');
+  };
+
+  const confirmExecute = async () => {
+    const order = execTarget;
+    if (!order) return;
+    setExecBusy(true);
     try {
       const backendId = await ensureBackendOrder(order);
-      await executeOrder(backendId, activeNurse, activeNurseSignatureUrl);
-      toast.success(`已由 ${activeNurse} 执行`);
+      const note = executeNote.trim();
+      await executeOrder(backendId, activeNurse, activeNurseSignatureUrl, note || undefined);
+      toast.success(note ? `已由 ${activeNurse} 执行，已记录备注` : `已由 ${activeNurse} 执行`);
+      setExecTarget(null);
+      setExecuteNote('');
       void fetchOrders(true);
       scrollListTop();
     } catch (err: any) {
       const msg = err?.response?.data?.error?.message || '执行失败';
       toast.error(msg);
+    } finally {
+      setExecBusy(false);
     }
   };
 
@@ -521,11 +590,44 @@ export default function OrderExecutePage() {
   };
 
   const handleScanCode = () => {
-    toast.info('扫码执行功能开发中');
+    setScanOpen(true);
+    setScanCode('');
+  };
+
+  /* 扫码/扫码枪录入后匹配医嘱：床号、患者姓名、医嘱内容、或医嘱 id（腕带码可直接绑 id） */
+  const submitScan = () => {
+    const code = scanCode.trim();
+    if (!code) return;
+    const lower = code.toLowerCase();
+    const hits = normalizedOrders.filter((o) =>
+      String(o.bedNo || '').toLowerCase() === lower
+      || String(o.patientName || '').toLowerCase() === lower
+      || String(o.id || '').toLowerCase() === lower
+      || String(o.content || '').toLowerCase().includes(lower),
+    );
+    if (hits.length === 0) {
+      toast.error(`未匹配到「${code}」的医嘱，请核对床号/腕带码`);
+      return;
+    }
+    const pending = hits.filter((o) => canExecute(o) || !o.status || o.status === 'pending' || o.status === 'active');
+    const targetOrder = pending[0] || hits[0];
+    setScanOpen(false);
+    setScanCode('');
+    /* 直接定位到该患者，再打开执行确认，护士少点两层 */
+    setScopeFilter('all');
+    setSelectedPatientId(targetOrder.inpatientId);
+    if (canExecute(targetOrder)) {
+      setExecTarget(targetOrder);
+      setExecuteNote('');
+    } else {
+      setSelectedOrder(targetOrder);
+      setShowDetail(true);
+      toast.info('该医嘱当前不可执行，已为你打开详情');
+    }
   };
 
   const handleAdvancedFilter = () => {
-    toast.info('高级筛选功能开发中');
+    setAdvOpen((v) => !v);
   };
 
   return (
@@ -621,56 +723,63 @@ export default function OrderExecutePage() {
       {/* 筛选栏 */}
       <Card className="overflow-hidden">
         <CardContent className="p-3 flex items-center gap-3 flex-wrap">
+          {/* 范围三档：与全站一致的全部患者 / 全部住院 / 全部门诊 */}
+          <div className="flex items-center rounded-lg border border-slate-200 bg-white p-0.5 shrink-0">
+            {([
+              { key: 'all', label: '全部患者' },
+              { key: 'inpatient', label: '全部住院' },
+              { key: 'outpatient', label: '全部门诊' },
+            ] as const).map((it) => (
+              <button
+                key={it.key}
+                type="button"
+                className={`h-8 px-3 text-xs rounded-md transition-colors ${
+                  scopeFilter === it.key
+                    ? 'bg-blue-600 text-white'
+                    : 'text-slate-600 hover:bg-slate-100'
+                }`}
+                onClick={() => {
+                  setScopeFilter(it.key);
+                  setSelectedPatientId('');
+                }}
+              >
+                {it.label}
+              </button>
+            ))}
+          </div>
           <div className="relative flex-1 min-w-[200px] max-w-md">
             <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
             <Input
-              placeholder="搜索患者/医嘱内容"
+              placeholder="搜索患者/床号/医嘱内容"
               className="pl-8 text-sm h-9"
               value={searchKeyword}
               onChange={(e) => setSearchKeyword(e.target.value)}
             />
           </div>
-          <div className="flex items-center gap-2 flex-1 min-w-[320px] max-w-2xl">
-            <div className="flex items-center gap-1 bg-slate-100 rounded-lg p-1 shrink-0">
-              {([
-                { key: 'all', label: '全部患者' },
-                { key: 'inpatient', label: '全部住院' },
-                { key: 'outpatient', label: '全部门诊' },
-              ] as const).map((item) => (
-                <button
-                  key={item.key}
-                  onClick={() => { setScopeFilter(item.key); setSelectedPatientId(''); }}
-                  className={`px-3 py-1.5 text-xs rounded-md whitespace-nowrap transition-colors ${
-                    scopeFilter === item.key && !selectedPatientId
-                      ? 'bg-white text-blue-600 shadow-sm font-medium'
-                      : 'text-slate-600 hover:text-slate-800'
-                  }`}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
-            <div className="flex items-center gap-1 flex-1 min-w-[200px]">
-              <PatientSelect
-                items={patientItems}
-                value={selectedPatientId}
-                onChange={(p) => setSelectedPatientId(p.id)}
-                placeholder="选择具体患者（可搜姓名/住院号/科室）"
-                patientType="all"
-                width="100%"
-              />
-              {selectedPatientId && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-9 px-2 shrink-0 text-slate-400 hover:text-red-500"
-                  onClick={() => setSelectedPatientId('')}
-                  title="清除患者筛选，回到范围筛选"
-                >
-                  <X className="w-4 h-4" />
-                </Button>
-              )}
-            </div>
+          <div className="flex items-center gap-2 flex-1 min-w-[220px] max-w-md">
+            <PatientSelect
+              items={patientItems}
+              value={selectedPatientId}
+              onChange={(p) => {
+                /* 选了具体患者就回到「全部患者」范围，避免患者与住院/门诊范围互相打架导致空列表 */
+                setSelectedPatientId(p.id);
+                setScopeFilter('all');
+              }}
+              placeholder="全部患者 / 选择患者"
+              patientType="all"
+              width="100%"
+            />
+            {selectedPatientId && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-9 px-2 shrink-0 text-slate-400 hover:text-red-500"
+                onClick={() => setSelectedPatientId('')}
+                title="清除患者筛选，查看全部"
+              >
+                <X className="w-4 h-4" />
+              </Button>
+            )}
           </div>
           <div className="flex items-center gap-1 bg-slate-100 rounded-lg p-1">
             {[
@@ -693,10 +802,66 @@ export default function OrderExecutePage() {
               </button>
             ))}
           </div>
-          <Button variant="outline" size="sm" className="h-9 ml-auto" onClick={handleAdvancedFilter}>
+          <Button
+            variant={advOpen || advRange !== 'all' || advUnsignedOnly ? 'default' : 'outline'}
+            size="sm"
+            className="h-9 ml-auto"
+            onClick={handleAdvancedFilter}
+          >
             <Filter className="w-4 h-4 mr-1" />
             高级筛选
+            {(advRange !== 'all' || advUnsignedOnly) && (
+              <span className="ml-1 text-xs">
+                {[advRange !== 'all' ? '时间' : '', advUnsignedOnly ? '未签名' : ''].filter(Boolean).join('/')}
+              </span>
+            )}
           </Button>
+          {advOpen && (
+            <div className="basis-full flex items-center gap-4 pt-2 mt-1 border-t border-slate-100 flex-wrap">
+              <div className="flex items-center gap-1 text-xs text-slate-500">
+                开嘱时间
+                <div className="flex items-center rounded-md border border-slate-200 bg-white p-0.5 ml-1">
+                  {([
+                    { key: 'all', label: '全部' },
+                    { key: 'today', label: '今日' },
+                    { key: '3d', label: '近3日' },
+                  ] as const).map((it) => (
+                    <button
+                      key={it.key}
+                      type="button"
+                      className={`h-7 px-2.5 text-xs rounded transition-colors ${
+                        advRange === it.key ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-100'
+                      }`}
+                      onClick={() => setAdvRange(it.key)}
+                    >
+                      {it.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <label className="flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  className="w-3.5 h-3.5 accent-blue-600"
+                  checked={advUnsignedOnly}
+                  onChange={(e) => setAdvUnsignedOnly(e.target.checked)}
+                />
+                只看未签名
+              </label>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-7 px-2 text-xs text-slate-500"
+                onClick={() => {
+                  setAdvRange('all');
+                  setAdvUnsignedOnly(false);
+                }}
+              >
+                重置条件
+              </Button>
+              <span className="text-xs text-slate-400 ml-auto">当前命中 {filtered.length} 条</span>
+            </div>
+          )}
         </CardContent>
       </Card>
 
@@ -790,41 +955,40 @@ export default function OrderExecutePage() {
                   ) : filtered.length === 0 ? (
                     <tr>
                       <td colSpan={9} className="text-center py-12 text-slate-400 text-sm">
-                        <FileCheck className="w-8 h-8 mx-auto mb-2 opacity-40" />
                         {loadError ? (
                           <>
-                            <div className="text-rose-600 mb-1">医嘱数据加载失败：{loadError}</div>
-                            <div className="text-xs text-slate-400 mb-3">当前展示本地工作台草稿（若有）</div>
-                            <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => void fetchOrders()}>
-                              重新加载
+                            <AlertCircle className="w-8 h-8 mx-auto mb-2 text-red-400" />
+                            <div className="text-red-500 mb-1">医嘱数据加载失败：{loadError}</div>
+                            <div className="text-xs text-slate-400 mb-3">后端暂时不可用，可稍后重试；本地工作台草稿仍会显示</div>
+                            <Button variant="outline" size="sm" onClick={() => void fetchOrders()}>
+                              <RefreshCw className="w-3.5 h-3.5 mr-1" /> 重新加载
                             </Button>
                           </>
                         ) : orders.length === 0 ? (
                           <>
+                            <FileCheck className="w-8 h-8 mx-auto mb-2 opacity-40" />
                             <div className="mb-1">暂无医嘱数据</div>
-                            <div className="text-xs text-slate-400 mb-3">
-                              医师工作台开具医嘱并保存后，这里会自动同步出现
-                            </div>
-                            <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => void fetchOrders()}>
-                              重新加载
+                            <div className="text-xs text-slate-400 mb-3">医师工作台开具医嘱后，这里会自动同步出现</div>
+                            <Button variant="outline" size="sm" onClick={() => void fetchOrders()}>
+                              <RefreshCw className="w-3.5 h-3.5 mr-1" /> 重新加载
                             </Button>
                           </>
                         ) : (
                           <>
+                            <FileCheck className="w-8 h-8 mx-auto mb-2 opacity-40" />
                             <div className="mb-1">当前筛选条件下没有医嘱</div>
-                            <div className="text-xs text-slate-400 mb-3">
-                              共 {orders.length} 条医嘱，试试切到「全部患者」或清空搜索/分类
-                            </div>
+                            <div className="text-xs text-slate-400 mb-3">共 {orders.length} 条医嘱，换个范围或患者再看</div>
                             <Button
-                              size="sm"
                               variant="outline"
-                              className="h-7 text-xs"
+                              size="sm"
                               onClick={() => {
                                 setScopeFilter('all');
                                 setSelectedPatientId('');
                                 setCategoryFilter('all');
                                 setSearchKeyword('');
-                                setActiveTab('all');
+                                setActiveTab('pending');
+                                setAdvRange('all');
+                                setAdvUnsignedOnly(false);
                               }}
                             >
                               清空筛选
@@ -1041,6 +1205,92 @@ export default function OrderExecutePage() {
           )}
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowDetail(false)}>
+              关闭
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 执行确认弹窗：核对护士与执行备注一起确认，备注写入后端 remark */}
+      <Dialog open={!!execTarget} onOpenChange={(open) => { if (!open && !execBusy) { setExecTarget(null); setExecuteNote(''); } }}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="text-base">确认执行医嘱</DialogTitle>
+          </DialogHeader>
+          {execTarget && (
+            <div className="space-y-3">
+              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm">
+                <div className="flex items-center gap-2 mb-1">
+                  <span className="font-medium text-slate-800">{execTarget.patientName || '未知患者'}</span>
+                  {execTarget.bedNo && <Badge variant="secondary" className="text-xs">{execTarget.bedNo} 床</Badge>}
+                  <Badge variant="outline" className="text-xs">{ORDER_TYPE_LABELS[execTarget.orderType]}</Badge>
+                </div>
+                <div className="text-slate-700">{execTarget.content}</div>
+                <div className="text-xs text-slate-500 mt-1">
+                  {[execTarget.dosage, execTarget.frequency, execTarget.route].filter(Boolean).join(' · ') || '—'}
+                </div>
+              </div>
+              <div className="flex items-center gap-2 text-sm text-slate-600">
+                <User className="w-4 h-4 text-slate-400" />
+                执行护士：<span className="font-medium text-slate-800">{activeNurse}</span>
+                {activeNurseSignatureUrl && <Badge variant="outline" className="text-xs">已带签名</Badge>}
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs text-slate-600">执行备注（选填）</Label>
+                <Textarea
+                  value={executeNote}
+                  onChange={(e) => setExecuteNote(e.target.value)}
+                  placeholder="如：患者拒服、静推 5 分钟、穿刺一次成功等"
+                  className="text-sm min-h-[72px]"
+                  maxLength={200}
+                />
+                <div className="text-right text-[11px] text-slate-400">{executeNote.length}/200</div>
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" disabled={execBusy} onClick={() => { setExecTarget(null); setExecuteNote(''); }}>
+              取消
+            </Button>
+            <Button disabled={execBusy} onClick={() => void confirmExecute()}>
+              {execBusy ? '执行中...' : '确认执行'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 扫码执行弹窗：扫码枪录入后回车定位患者与医嘱 */}
+      <Dialog open={scanOpen} onOpenChange={(open) => { setScanOpen(open); if (!open) setScanCode(''); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-base">扫码执行</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-2">
+            <Label className="text-xs text-slate-600">扫描腕带 / 床头码 / 医嘱条码</Label>
+            <div className="flex items-center gap-2">
+              <Input
+                autoFocus
+                value={scanCode}
+                onChange={(e) => setScanCode(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    submitScan();
+                  }
+                }}
+                placeholder="扫码枪录入，或手动输入床号 / 姓名 / 医嘱关键字"
+                className="text-sm h-9"
+              />
+              <Button size="sm" className="h-9 shrink-0" onClick={submitScan}>
+                定位
+              </Button>
+            </div>
+            <p className="text-[11px] leading-relaxed text-slate-400">
+              扫码枪等同键盘输入，扫完自动回车即可定位；匹配到可执行医嘱会直接打开执行确认，不可执行则打开医嘱详情。
+            </p>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setScanOpen(false)}>
               关闭
             </Button>
           </DialogFooter>
