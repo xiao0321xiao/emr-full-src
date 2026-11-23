@@ -323,7 +323,7 @@ const formatDate = (dateStr: string): string => {
 };
 
 const getDiagnosisDisplay = (record: ClinicRecord): string => {
-  if (!record.diagnoses || record.diagnoses.length === 0) return '-';
+  if (!record.diagnoses || record.diagnoses.length === 0) return '未诊断';
   return normalizeDiagnosisList(record.diagnoses)
     .map((d) => d.name)
     .join('、');
@@ -2525,8 +2525,8 @@ export default function ClinicRecordsPage() {
                       <td className="px-4 py-3 text-slate-600 whitespace-nowrap">
                         {formatDate(record.visitDate || record.createdAt)}
                       </td>
-      <td className="px-4 py-3 text-slate-600 max-w-[150px]">
-                         <div className="truncate" title={getDiagnosisDisplay(record)}>{getDiagnosisDisplay(record)}</div>
+      <td className="px-4 py-3 text-slate-600 max-w-[220px] min-w-[150px]">
+                         <div className="line-clamp-2" title={getDiagnosisDisplay(record)}>{getDiagnosisDisplay(record)}</div>
                          <div className="flex flex-wrap gap-1 mt-1">
                            {duplicateRecordIds.has(record.id) && (
                              <Badge
