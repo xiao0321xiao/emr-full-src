@@ -1738,10 +1738,32 @@ const AdminClinicDetailPage: React.FC = () => {
                    </button>
                  </div>
                ) : record.prescriptions && record.prescriptions.length > 0 ? (
-                 <div className="bg-gray-50 rounded-md p-4">
-                   <pre className="text-[13px] text-gray-700 whitespace-pre-wrap font-mono">
-                     {JSON.stringify(record.prescriptions, null, 2)}
-                   </pre>
+                 <div className="space-y-2">
+                   {record.prescriptions.map((p, idx) => {
+                     const title = p.drugName || '未命名药品';
+                     const spec = [p.form, p.specLabel].filter(Boolean).join(' · ');
+                     const details = [
+                       p.usage ? `用法：${p.usage}` : '',
+                       p.dosage ? `用量：${p.dosage}` : '',
+                       p.frequency ? `频次：${p.frequency}` : '',
+                       p.durationDays ? `疗程：${p.durationDays}天` : '',
+                       p.quantity !== undefined && p.quantity !== null
+                         ? `数量：${p.quantity}${p.quantityUnit || ''}`
+                         : '',
+                     ].filter(Boolean).join('；');
+                     return (
+                       <div key={p.drugKey || idx} className="rounded-md border border-gray-200 bg-white px-3 py-2">
+                         <div className="flex items-baseline justify-between gap-3">
+                           <span className="text-[14px] font-semibold text-gray-800">
+                             {idx + 1}. {title}
+                           </span>
+                           {spec && <span className="text-[12px] text-gray-500 shrink-0">{spec}</span>}
+                         </div>
+                         {details && <div className="mt-1 text-[12px] text-gray-600">{details}</div>}
+                         {p.remark && <div className="mt-1 text-[12px] text-gray-500">备注：{p.remark}</div>}
+                       </div>
+                     );
+                   })}
                  </div>
                ) : (
                  <p className="text-[14px] text-gray-400">暂无处方</p>
