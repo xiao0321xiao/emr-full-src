@@ -84,27 +84,156 @@ const STATUS_LABELS: Record<string, string> = {
   fault: '故障',
 };
 
-/** 清除旧版 ICU 设备演示台账，仅匹配预设 EQ001-EQ012，保留真实新增设备 */
-function purgeSeedIcuEquipment(): void {
-  try {
-    const raw = localStorage.getItem('icu_equipment');
-    if (!raw) return;
-    const list = JSON.parse(raw) as Array<{ id?: string }>;
-    if (!Array.isArray(list)) return;
-    const filtered = list.filter((item) => !/^EQ0(0[1-9]|1[0-2])$/.test(String(item?.id || '')));
-    if (filtered.length !== list.length) {
-      localStorage.setItem('icu_equipment', JSON.stringify(filtered));
-    }
-  } catch {
-    // ignore invalid local data
-  }
-}
-
-purgeSeedIcuEquipment();
+const SEED_EQUIPMENT: Equipment[] = [
+  {
+    id: 'EQ001',
+    code: 'ICU-V-001',
+    name: '有创呼吸机',
+    model: 'PB840',
+    category: '呼吸机',
+    status: 'in_use',
+    bed: 'ICU-01',
+    purchaseDate: '2022-03-15',
+    lastMaintenance: '2024-01-10',
+    remark: '功能正常',
+  },
+  {
+    id: 'EQ002',
+    code: 'ICU-V-002',
+    name: '有创呼吸机',
+    model: 'Draeger Savina 300',
+    category: '呼吸机',
+    status: 'in_use',
+    bed: 'ICU-03',
+    purchaseDate: '2023-05-20',
+    lastMaintenance: '2024-01-08',
+    remark: '功能正常',
+  },
+  {
+    id: 'EQ003',
+    code: 'ICU-V-003',
+    name: '有创呼吸机',
+    model: 'PB980',
+    category: '呼吸机',
+    status: 'in_use',
+    bed: 'ICU-05',
+    purchaseDate: '2022-08-10',
+    lastMaintenance: '2024-01-12',
+    remark: '功能正常',
+  },
+  {
+    id: 'EQ004',
+    code: 'ICU-M-001',
+    name: '多功能监护仪',
+    model: 'Philips IntelliVue MX750',
+    category: '监护仪',
+    status: 'in_use',
+    bed: 'ICU-01',
+    purchaseDate: '2022-06-01',
+    lastMaintenance: '2024-01-05',
+    remark: '12导联心电+有创压+心排',
+  },
+  {
+    id: 'EQ005',
+    code: 'ICU-M-002',
+    name: '多功能监护仪',
+    model: 'Mindray BeneVision N22',
+    category: '监护仪',
+    status: 'in_use',
+    bed: 'ICU-02',
+    purchaseDate: '2023-02-15',
+    lastMaintenance: '2024-01-15',
+    remark: '功能正常',
+  },
+  {
+    id: 'EQ006',
+    code: 'ICU-I-001',
+    name: '输液泵',
+    model: 'Fresenius Agilia',
+    category: '输液泵',
+    status: 'in_use',
+    bed: 'ICU-01',
+    purchaseDate: '2023-01-10',
+    lastMaintenance: '2024-01-03',
+    remark: '血管活性药物专用',
+  },
+  {
+    id: 'EQ007',
+    code: 'ICU-I-002',
+    name: '注射泵',
+    model: 'Mindray SP3',
+    category: '注射泵',
+    status: 'in_use',
+    bed: 'ICU-03',
+    purchaseDate: '2023-03-20',
+    lastMaintenance: '2024-01-07',
+    remark: '双通道',
+  },
+  {
+    id: 'EQ008',
+    code: 'ICU-C-001',
+    name: 'CRRT机',
+    model: 'Baxter Aquarius',
+    category: 'CRRT机',
+    status: 'in_use',
+    bed: 'ICU-03',
+    purchaseDate: '2022-11-05',
+    lastMaintenance: '2024-01-11',
+    remark: '持续使用中',
+  },
+  {
+    id: 'EQ009',
+    code: 'ICU-C-002',
+    name: 'CRRT机',
+    model: 'Fresenius multiFiltrate',
+    category: 'CRRT机',
+    status: 'standby',
+    bed: '备用',
+    purchaseDate: '2023-07-12',
+    lastMaintenance: '2024-01-09',
+    remark: '备用状态良好',
+  },
+  {
+    id: 'EQ010',
+    code: 'ICU-D-001',
+    name: '除颤监护仪',
+    model: 'Philips HeartStart XL+',
+    category: '除颤仪',
+    status: 'standby',
+    bed: '抢救车',
+    purchaseDate: '2022-04-20',
+    lastMaintenance: '2024-01-02',
+    remark: '双相波，电池充满',
+  },
+  {
+    id: 'EQ011',
+    code: 'ICU-V-004',
+    name: '有创呼吸机',
+    model: 'PB840',
+    category: '呼吸机',
+    status: 'maintenance',
+    bed: '维修中',
+    purchaseDate: '2021-09-10',
+    lastMaintenance: '2024-01-20',
+    remark: '流量传感器故障，已报修',
+  },
+  {
+    id: 'EQ012',
+    code: 'ICU-M-003',
+    name: '多功能监护仪',
+    model: 'Philips IntelliVue MX550',
+    category: '监护仪',
+    status: 'fault',
+    bed: '待修',
+    purchaseDate: '2021-06-15',
+    lastMaintenance: '2023-12-20',
+    remark: 'NIBP模块故障，等待配件',
+  },
+];
 
 export default function IcuEquipmentPage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
-  const [equipment, setEquipment] = useIcuStorage<Equipment[]>('icu_equipment', []);
+  const [equipment, setEquipment] = useIcuStorage<Equipment[]>('icu_equipment', SEED_EQUIPMENT);
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');

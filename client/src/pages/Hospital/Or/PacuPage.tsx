@@ -78,7 +78,7 @@ interface SurgeryRequestSource {
   status: string;
 }
 
-const EMPTY_RECORDS: PacuRecord[] = [];
+const MOCK_RECORDS: PacuRecord[] = [];
 
 interface FormData {
   patient: string;
@@ -115,7 +115,7 @@ const PACU_ROOMS = ['PACU-01', 'PACU-02', 'PACU-03', 'PACU-04', 'PACU-05', 'PACU
 export default function PacuPage() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
-  const [records, setRecords] = useLocalStorage<PacuRecord[]>('or_pacu_records', EMPTY_RECORDS);
+  const [records, setRecords] = useLocalStorage<PacuRecord[]>('or_pacu_records', MOCK_RECORDS);
   const [showEditDialog, setShowEditDialog] = useState(false);
   const [showViewA4Dialog, setShowViewA4Dialog] = useState(false);
   const [viewItem, setViewItem] = useState<PacuRecord | null>(null);

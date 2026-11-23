@@ -1,5 +1,6 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useLocalStorage } from './utils/useLocalStorage';
+import { INITIAL_CONSUMABLES } from './constants';
 import {
   Package,
   Plus,
@@ -89,27 +90,20 @@ interface MaterialNameOption {
   name: string;
 }
 
+// 默认耗材：35种手术麻醉常用耗材，每种库存10000
+const DEFAULT_CONSUMABLES: Consumable[] = INITIAL_CONSUMABLES.map((c) => ({
+  id: c.id,
+  code: c.code,
+  name: c.name,
+  spec: c.spec,
+  unit: c.unit,
+  stock: c.stock,
+  safety: c.safety,
+  price: c.price,
+  batchNo: 'INIT-2025',
+}));
+
 const PURCHASE_ORDERS: PurchaseOrder[] = [];
-
-/** 清除旧版 35 种手术耗材初始库存（每种 10000），仅匹配 init-c-*，保留真实入库耗材 */
-function purgeInitialOrConsumables(): void {
-  try {
-    const raw = window.localStorage.getItem('or_consumables');
-    if (!raw) return;
-    const parsed = JSON.parse(raw) as Consumable[];
-    if (!Array.isArray(parsed)) return;
-    const filtered = parsed.filter(
-      (item) => !/^init-c-\d+$/.test(String(item?.id || '')) && item?.batchNo !== 'INIT-2025',
-    );
-    if (filtered.length !== parsed.length) {
-      window.localStorage.setItem('or_consumables', JSON.stringify(filtered));
-    }
-  } catch {
-    // ignore invalid local data
-  }
-}
-
-purgeInitialOrConsumables();
 
 function getStatus(stock: number, safety: number): 'normal' | 'insufficient' | 'shortage' | 'critical' {
   if (stock === 0) return 'critical';
@@ -130,8 +124,32 @@ export default function ConsumablesPage() {
   const [searchText, setSearchText] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
 
-  const [consumables, setConsumables] = useLocalStorage<Consumable[]>('or_consumables', []);
+  const [consumables, setConsumables] = useLocalStorage<Consumable[]>('or_consumables', DEFAULT_CONSUMABLES);
 
+  // 一次性迁移：如果旧数据为空或种类太少，自动补充为完整35种初始耗材
+  useEffect(() => {
+    const raw = window.localStorage.getItem('or_consumables');
+    if (!raw) return;
+    try {
+      const parsed = JSON.parse(raw) as Consumable[];
+      // 如果现有数据少于20种，且没有初始化标记，补充完整初始耗材
+      const initKey = 'or_consumables_initialized_v1';
+      if (Array.isArray(parsed) && parsed.length < 20 && !window.localStorage.getItem(initKey)) {
+        // 合并：已有数据保留（按 name+spec 去重），缺失的补充进去
+        const existingKeys = new Set(parsed.map((c) => `${c.name}|${c.spec}`));
+        const toAdd = DEFAULT_CONSUMABLES.filter(
+          (c) => !existingKeys.has(`${c.name}|${c.spec}`),
+        );
+        if (toAdd.length > 0) {
+          setConsumables((prev) => [...prev, ...toAdd]);
+        }
+        window.localStorage.setItem(initKey, '1');
+      }
+    } catch {
+      // ignore
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [purchaseOrders, setPurchaseOrders] = useLocalStorage<PurchaseOrder[]>('or_purchase_orders', PURCHASE_ORDERS);
   const [outboundRecords, setOutboundRecords] = useLocalStorage<OutboundRecord[]>('or_outbound_records', []);
 

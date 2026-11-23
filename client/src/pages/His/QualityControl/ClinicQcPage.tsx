@@ -50,7 +50,6 @@ import type { ClinicRecord, QcStatus } from '@shared/api.interface';
 import { QC_STATUS_LABELS } from '@shared/api.interface';
 
 const statusVariant: Record<QcStatus, 'default' | 'outline' | 'destructive'> = {
-  draft: 'outline',
   pending: 'default',
   approved: 'outline',
   rejected: 'destructive',

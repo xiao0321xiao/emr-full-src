@@ -1,7 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { formatAge } from '@shared/utils/age';
 import { getPatientNoLabel, formatPatientLine } from '@client/src/utils/patient-info';
-import { getPatientStayInfo } from '@client/src/utils/patient-stay-info';
 import { toast } from 'sonner';
 import {
   Syringe,
@@ -39,7 +38,6 @@ import {
 import { Label } from '@client/src/components/ui/label';
 import SignatureSelect from '@client/src/components/SignatureSelect';
 import PatientSelect from '@client/src/components/PatientSelect';
-import { ConsentPatientInfoBar } from './components/ConsentPatientInfoBar';
 import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { type Patient } from '@client/src/data/patients';
@@ -324,7 +322,6 @@ export default function ConsentAnesthesiaPage() {
         `
       : '';
 
-    const stay = getPatientStayInfo(d.selectedPatientId);
     const body = `
       ${xiangyaHeaderHtml(hospitalName, hospitalEnName, '麻醉知情同意书', 'ANESTHESIA CONSENT FORM')}
       ${xiangyaPatientInfoHtml({
@@ -334,10 +331,7 @@ export default function ConsentAnesthesiaPage() {
         patientNo: d.patientNo,
         patientNoLabel: getPatientNoLabel(d.patientNo),
         department: d.department,
-        ward: stay.ward,
         bedNo: d.bedNo,
-        admissionDate: stay.admissionDate,
-        dischargeDate: stay.dischargeDate,
       })}
 
       <div class="xy-section-title">术前诊断</div>
@@ -515,15 +509,8 @@ export default function ConsentAnesthesiaPage() {
               </div>
             </div>
             <div className="text-right text-xs text-slate-600 mt-2 w-full">
-              <ConsentPatientInfoBar
-                patientId={form.selectedPatientId}
-                name={form.patientName}
-                gender={form.patientGender}
-                age={form.patientAge}
-                department={form.department}
-                bedNo={form.bedNo}
-                patientNo={form.patientNo}
-              />
+              <div>姓名：{form.patientName} &nbsp; 性别：{form.patientGender} &nbsp; 年龄：{formatAge(form.patientAge)}</div>
+              <div>{formatPatientLine({ department: form.department, bedNo: form.bedNo, patientNo: form.patientNo })}</div>
            </div>
          </div>
          <div className="hidden print:block h-[2px] w-full bg-[#1f2937] mb-4" style={{ printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }} />
@@ -531,7 +518,7 @@ export default function ConsentAnesthesiaPage() {
           <CardContent className="p-8">
             <h1 className="text-2xl font-bold text-center text-slate-800 mb-6">麻醉知情同意书</h1>
 
-             <div className="border border-slate-300 rounded-lg p-4 mb-5 bg-slate-50 print:hidden">
+             <div className="border border-slate-300 rounded-lg p-4 mb-5 bg-slate-50">
                <h3 className="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">
                  <User className="w-4 h-4" />患者基本信息
                </h3>
@@ -908,7 +895,7 @@ export default function ConsentAnesthesiaPage() {
           }
            @page {
              size: A4 portrait;
-             margin: 20mm;
+             margin: 15mm;
            }
         }
       `}</style>

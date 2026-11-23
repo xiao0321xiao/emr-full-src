@@ -197,59 +197,59 @@ const AdminDashboardPage: React.FC = () => {
               <Shield className="w-5 h-5 text-white" />
             </div>
             <div>
-              <h1 className="text-xl md:text-2xl font-bold text-gray-800 whitespace-nowrap">数据看板</h1>
+              <h1 className="text-xl md:text-2xl font-bold text-gray-800">数据看板</h1>
               <p className="text-[13px] text-gray-500">实时数据概览</p>
             </div>
           </div>
           <div className="flex items-center gap-2">
             <button
               onClick={() => navigate('/admin/records')}
-               className="flex items-center gap-2 px-4 py-2 whitespace-nowrap flex-shrink-0 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-xl hover:border-[#3182ce] transition-all"
+               className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-xl hover:border-[#3182ce] transition-all"
             >
               <FileText className="w-4 h-4" />
-              <span className="hidden md:inline whitespace-nowrap">测评记录</span>
+              <span className="hidden md:inline">测评记录</span>
             </button>
             <button
               onClick={() => navigate('/admin/announcements')}
-               className="flex items-center gap-2 px-4 py-2 whitespace-nowrap flex-shrink-0 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-xl hover:border-[#3182ce] transition-all"
+               className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-xl hover:border-[#3182ce] transition-all"
             >
               <Megaphone className="w-4 h-4" />
-              <span className="hidden md:inline whitespace-nowrap">公告管理</span>
+              <span className="hidden md:inline">公告管理</span>
             </button>
             <button
               onClick={() => navigate('/admin/tasks')}
-               className="flex items-center gap-2 px-4 py-2 whitespace-nowrap flex-shrink-0 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-xl hover:border-[#3182ce] transition-all"
+               className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-xl hover:border-[#3182ce] transition-all"
             >
               <ListTodo className="w-4 h-4" />
-              <span className="hidden md:inline whitespace-nowrap">测评任务</span>
+              <span className="hidden md:inline">测评任务</span>
             </button>
             <button
               onClick={() => navigate('/admin/assessment-codes')}
-               className="flex items-center gap-2 px-4 py-2 whitespace-nowrap flex-shrink-0 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-xl hover:border-[#3182ce] transition-all"
+               className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-xl hover:border-[#3182ce] transition-all"
             >
               <Ticket className="w-4 h-4" />
-              <span className="hidden md:inline whitespace-nowrap">测评码管理</span>
+              <span className="hidden md:inline">测评码管理</span>
             </button>
             <button
               onClick={() => navigate('/admin/patients')}
-               className="flex items-center gap-2 px-4 py-2 whitespace-nowrap flex-shrink-0 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-xl hover:border-[#3182ce] transition-all"
+               className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-xl hover:border-[#3182ce] transition-all"
             >
               <Users className="w-4 h-4" />
-              <span className="hidden md:inline whitespace-nowrap">患者管理</span>
+              <span className="hidden md:inline">患者管理</span>
             </button>
             <button
               onClick={() => navigate('/admin/settings')}
-               className="flex items-center gap-2 px-4 py-2 whitespace-nowrap flex-shrink-0 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-xl hover:border-[#3182ce] transition-all"
+               className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-xl hover:border-[#3182ce] transition-all"
             >
               <Settings className="w-4 h-4" />
-              <span className="hidden md:inline whitespace-nowrap">全局设置</span>
+              <span className="hidden md:inline">全局设置</span>
             </button>
             <button
               onClick={handleLogout}
-              className="flex items-center gap-2 px-4 py-2 whitespace-nowrap flex-shrink-0 text-[14px] text-gray-600 hover:text-[#c53030] border border-gray-300 rounded-xl hover:border-[#c53030] transition-all"
+              className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#c53030] border border-gray-300 rounded-xl hover:border-[#c53030] transition-all"
             >
               <LogOut className="w-4 h-4" />
-              <span className="hidden md:inline whitespace-nowrap">退出登录</span>
+              <span className="hidden md:inline">退出登录</span>
             </button>
           </div>
         </div>
@@ -279,7 +279,7 @@ const AdminDashboardPage: React.FC = () => {
           <button
             onClick={fetchDashboard}
             disabled={loading}
-             className="flex items-center gap-2 px-4 py-2 whitespace-nowrap flex-shrink-0 text-[14px] text-[#3182ce] border border-[#3182ce] rounded-xl hover:bg-[#ebf8ff] transition-all disabled:opacity-50"
+             className="flex items-center gap-2 px-4 py-2 text-[14px] text-[#3182ce] border border-[#3182ce] rounded-xl hover:bg-[#ebf8ff] transition-all disabled:opacity-50"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
             刷新数据

@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo } from 'react';
 import {
   Scissors,
   Plus,
@@ -60,14 +60,7 @@ interface SurgeryRequest {
   applyTime: string;
 }
 
-function loadSurgeryRequests(): SurgeryRequest[] {
-  try {
-    const raw = localStorage.getItem('his_surgery_requests');
-    return raw ? (JSON.parse(raw) as SurgeryRequest[]) : [];
-  } catch {
-    return [];
-  }
-}
+const mockData: SurgeryRequest[] = [];
 
 const departments = ['普外科', '骨科', '妇产科', '眼科', '心外科', '神经外科', '泌尿外科', '耳鼻喉科'];
 const surgeries = ['腹腔镜胆囊切除术', '阑尾切除术', '髋关节置换术', '剖宫产术', '白内障超声乳化术', '冠状动脉搭桥术'];
@@ -84,15 +77,11 @@ const statusMap: Record<SurgeryStatus, { label: string; className: string }> = {
 };
 
 export default function SurgeryManagementPage() {
-  const [records, setRecords] = useState<SurgeryRequest[]>(() => loadSurgeryRequests());
+  const [records, setRecords] = useState<SurgeryRequest[]>(mockData);
   const [searchText, setSearchText] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [deptFilter, setDeptFilter] = useState('');
   const [dialogOpen, setDialogOpen] = useState(false);
-
-  useEffect(() => {
-    localStorage.setItem('his_surgery_requests', JSON.stringify(records));
-  }, [records]);
 
   // 表单
   const [formPatient, setFormPatient] = useState('');
@@ -114,7 +103,7 @@ export default function SurgeryManagementPage() {
   }, [records, searchText, statusFilter, deptFilter]);
 
   const pendingCount = records.filter((r) => r.status === '待审批').length;
-  const todayCount = records.filter((r) => r.surgeryDate.startsWith(new Date().toISOString().slice(0, 10))).length;
+  const todayCount = records.filter((r) => r.surgeryDate.startsWith('2026-11-04')).length;
 
   const resetForm = () => {
     setFormPatient('');

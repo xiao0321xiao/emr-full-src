@@ -14,16 +14,12 @@ import {
 } from '@client/src/components/ui/select';
 import SignatureSelect from '@client/src/components/SignatureSelect';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
-import { formatAge } from '@shared/utils/age';
-import { getPatientNoLabel } from '@client/src/utils/patient-info';
-import { getPatientStayInfo } from '@client/src/utils/patient-stay-info';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { PatientSelect as PatientSelectV2 } from '@client/src/components/selectors/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
 import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { printDocument } from './utils/print-utils';
-import { exportXiangyaImage } from '@client/src/utils/xiangya-print';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 
 const STORAGE_KEY = 'consent_narcotics_data';
@@ -138,14 +134,6 @@ export default function ConsentNarcoticsPage() {
 
   const buildPrintHtml = (data?: NarcoticsData): string => {
     const d = data ?? form;
-    const stay = getPatientStayInfo(d.selectedPatientId);
-    const gender = stay.gender;
-    const age = formatAge(stay.age);
-    const department = stay.department;
-    const ward = stay.ward;
-    const bedNo = stay.bedNo;
-    const admissionDate = stay.admissionDate;
-    const dischargeDate = stay.dischargeDate;
     const signParts = splitDate(d.signDate);
     const guardianSignParts = d.guardianSignDate
       ? splitDate(d.guardianSignDate)
@@ -162,7 +150,7 @@ export default function ConsentNarcoticsPage() {
       <html><head><meta charset="utf-8">
       <title>麻醉药品和精神药品院外使用知情同意书</title>
       <style>
-        @page { size: A4 portrait; margin: 20mm; }
+        @page { size: A4 portrait; margin: 15mm; }
         body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 2; color: #000; margin: 0; padding: 0; }
         .print-header { text-align: center; margin-bottom: 20px; }
         .print-emblem-row { display: flex; align-items: center; justify-content: center; gap: 14px; margin-bottom: 4px; }
@@ -235,20 +223,22 @@ export default function ConsentNarcoticsPage() {
          <div class="print-title">麻醉药品和精神药品院外使用知情同意书</div>
        </div>
 
-       <div style="display:flex;align-items:baseline;gap:8px;width:100%;line-height:1.8;font-family:'SimSun','宋体',serif;font-size:13px;">
-         <div style="display:flex;flex:1;min-width:0;"><span class="print-label">姓名：</span><span class="print-value">${d.patientName || ''}</span></div>
-         <div style="display:flex;flex:1;min-width:0;"><span class="print-label">性别：</span><span class="print-value">${gender}</span></div>
-         <div style="display:flex;flex:1;min-width:0;"><span class="print-label">年龄：</span><span class="print-value">${age === '—' ? '' : age}</span></div>
-         <div style="display:flex;flex:1;min-width:0;"><span class="print-label">科别：</span><span class="print-value">${department}</span></div>
-         <div style="display:flex;flex:1;min-width:0;"><span class="print-label">病区：</span><span class="print-value">${ward}</span></div>
-         <div style="display:flex;flex:1;min-width:0;"><span class="print-label">床号：</span><span class="print-value">${bedNo}</span></div>
+       <div class="print-label-row">
+         <div style="display:flex;align-items:baseline;flex:1;">
+           <span class="print-label">患者姓名：</span>
+           <span class="print-value">${d.patientName || ''}</span>
+         </div>
+         <div style="display:flex;align-items:baseline;flex:1;">
+           <span class="print-label">身份证号：</span>
+           <span class="print-value">${d.idCardNo || ''}</span>
+         </div>
        </div>
-       <div style="display:flex;align-items:baseline;gap:8px;width:100%;line-height:1.8;font-family:'SimSun','宋体',serif;font-size:13px;">
-         <div style="display:flex;flex:1.2;min-width:0;"><span class="print-label">${getPatientNoLabel(d.patientNo)}：</span><span class="print-value">${d.patientNo || ''}</span></div>
-         <div style="display:flex;flex:1.2;min-width:0;"><span class="print-label">身份证号：</span><span class="print-value">${d.idCardNo || ''}</span></div>
-         <div style="display:flex;flex:1.2;min-width:0;"><span class="print-label">入院日期：</span><span class="print-value">${admissionDate}</span></div>
-         <div style="display:flex;flex:1.2;min-width:0;"><span class="print-label">出院日期：</span><span class="print-value">${dischargeDate}</span></div>
-       </div>
+       <div class="print-label-row">
+         <div style="display:flex;align-items:baseline;flex:1;">
+           <span class="print-label">专用病历编号：</span>
+           <span class="print-value">${d.patientNo || ''}</span>
+         </div>
+        </div>
 
        <div class="clauses">
          ${CLAUSES.map(
@@ -328,15 +318,98 @@ export default function ConsentNarcoticsPage() {
       doctorSigned: false,
       signDate: '',
     };
-    exportXiangyaImage(buildPrintHtml(emptyData), '麻精药品院外使用知情同意书-模板')
-      .then(() => toast.success('模板导出成功'))
-      .catch(() => { /* 错误已由 exportA4PagedImages 统一 toast */ });
+    const container = document.createElement('div');
+    container.style.cssText = `
+      position: fixed;
+      left: -99999px;
+      top: 0;
+      width: 755px;
+      background: #fff;
+      padding: 50px 55px;
+      box-sizing: border-box;
+      font-family: "SimSun", "宋体", serif;
+      visibility: hidden;
+      pointer-events: none;
+    `;
+    const iframe = document.createElement('iframe');
+    iframe.style.cssText = 'width: 100%; border: none;';
+    container.appendChild(iframe);
+    document.body.appendChild(container);
+
+    const doc = iframe.contentDocument;
+    if (!doc) {
+      document.body.removeChild(container);
+      return;
+    }
+    doc.open();
+    doc.write(buildPrintHtml(emptyData));
+    doc.close();
+
+    const doExport = () => {
+      if (!iframe.contentDocument || !iframe.contentDocument.body) return;
+      const body = iframe.contentDocument.body;
+      import('@client/src/utils/export-a4-image')
+        .then(({ exportA4PagedImages }) => {
+          return exportA4PagedImages(body, { fileName: '麻精药品院外使用知情同意书-模板' });
+        })
+        .then(() => { document.body.removeChild(container); })
+        .catch(() => { document.body.removeChild(container); });
+    };
+
+    iframe.onload = () => { setTimeout(doExport, 300); };
+    setTimeout(() => {
+      if (iframe.contentDocument?.body) doExport();
+    }, 1000);
   };
 
   const handleExportImage = () => {
-    exportXiangyaImage(buildPrintHtml(), '麻精药品院外使用知情同意书')
-      .then(() => toast.success('导出图片成功'))
-      .catch(() => toast.error('导出图片失败'));
+    const html = buildPrintHtml();
+    const container = document.createElement('div');
+    container.style.cssText = `
+      position: fixed;
+      left: -99999px;
+      top: 0;
+      width: 755px;
+      background: #fff;
+      padding: 50px 55px;
+      box-sizing: border-box;
+      font-family: "SimSun", "宋体", serif;
+      visibility: hidden;
+      pointer-events: none;
+    `;
+    const iframe = document.createElement('iframe');
+    iframe.style.cssText = 'width: 100%; border: none;';
+    container.appendChild(iframe);
+    document.body.appendChild(container);
+
+    const doc = iframe.contentDocument;
+    if (!doc) {
+      document.body.removeChild(container);
+      return;
+    }
+    doc.open();
+    doc.write(buildPrintHtml());
+    doc.close();
+
+    const doExport = () => {
+      if (!iframe.contentDocument || !iframe.contentDocument.body) return;
+      const body = iframe.contentDocument.body;
+      import('@client/src/utils/export-a4-image')
+        .then(({ exportA4PagedImages }) => {
+          return exportA4PagedImages(body, {
+            fileName: '麻精药品院外使用知情同意书',
+          });
+        })
+        .then(() => { document.body.removeChild(container); })
+        .catch(() => { document.body.removeChild(container); });
+    };
+
+    iframe.onload = () => {
+      setTimeout(doExport, 300);
+    };
+    setTimeout(() => {
+      if (iframe.contentDocument?.body) doExport();
+    }, 1000);
   };
 
   const handlePrint = () => {
@@ -749,7 +822,7 @@ export default function ConsentNarcoticsPage() {
           }
           @page {
             size: A4 portrait;
-            margin: 20mm;
+            margin: 15mm;
           }
         }
       `}</style>

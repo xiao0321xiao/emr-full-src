@@ -1,6 +1,4 @@
-import { useEffect, useState } from 'react';
-import { listDrugInventory } from '@client/src/api/his';
-import type { HisDrugInventory } from '@shared/api.interface';
+import { useState, useEffect } from 'react';
 import {
   ShieldAlert,
   Search,
@@ -67,27 +65,16 @@ const DRUGS_STORAGE_KEY = 'pis_special_drugs';
 const RECORDS_STORAGE_KEY = 'pis_special_records';
 const PATIENTS_STORAGE_KEY = 'pis_special_patients';
 
-const SPECIAL_NAME_KEYWORDS = ['吗啡', '芬太尼', '哌替啶', '地西泮', '艾司唑仑', '氯硝西泮', '三氧化二砷', '碘'];
-
-function toSpecialDrug(d: HisDrugInventory, index: number): SpecialDrug | null {
-  const name = d.drugName ?? '';
-  if (!SPECIAL_NAME_KEYWORDS.some((k) => name.includes(k))) return null;
-  let category: SpecialDrug['category'] = '精神药品';
-  if (name.includes('吗啡') || name.includes('芬太尼') || name.includes('哌替啶')) category = '麻醉药品';
-  else if (name.includes('砷')) category = '毒性药品';
-  else if (name.includes('碘')) category = '放射性药品';
-  const stock = d.quantity ?? 0;
-  return {
-    code: d.drugKey || d.id || `SP${index}`,
-    name,
-    spec: d.specLabel ?? '—',
-    category,
-    stock,
-    unit: d.unit ?? '支',
-    status: stock <= 0 ? '不足' : stock < (d.lowStockThreshold ?? 0) ? '预警' : '正常',
-    todayUsed: 0,
-  };
-}
+const MOCK_DRUGS: SpecialDrug[] = [
+  { code: 'MA001', name: '吗啡注射液', spec: '10mg/1ml', category: '麻醉药品', stock: 50, unit: '支', status: '正常', todayUsed: 5 },
+  { code: 'MA002', name: '芬太尼注射液', spec: '0.1mg/2ml', category: '麻醉药品', stock: 30, unit: '支', status: '正常', todayUsed: 8 },
+  { code: 'MA003', name: '哌替啶注射液', spec: '100mg/2ml', category: '麻醉药品', stock: 20, unit: '支', status: '预警', todayUsed: 3 },
+  { code: 'JS001', name: '地西泮片', spec: '2.5mg×100片', category: '精神药品', stock: 40, unit: '瓶', status: '正常', todayUsed: 2 },
+  { code: 'JS002', name: '艾司唑仑片', spec: '1mg×100片', category: '精神药品', stock: 35, unit: '瓶', status: '正常', todayUsed: 4 },
+  { code: 'JS003', name: '氯硝西泮片', spec: '2mg×100片', category: '精神药品', stock: 8, unit: '瓶', status: '不足', todayUsed: 1 },
+  { code: 'DX001', name: '三氧化二砷注射液', spec: '10mg/10ml', category: '毒性药品', stock: 15, unit: '支', status: '正常', todayUsed: 0 },
+  { code: 'FSX001', name: '碘131化钠口服溶液', spec: '100mCi', category: '放射性药品', stock: 5, unit: '瓶', status: '预警', todayUsed: 1 },
+];
 
 const categoryColors: Record<string, string> = {
   麻醉药品: 'bg-red-100 text-red-600',
@@ -109,37 +96,10 @@ export default function SpecialPage() {
   const [drugs, setDrugs] = useState<SpecialDrug[]>(() => {
     try {
       const raw = localStorage.getItem(DRUGS_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as SpecialDrug[];
-        const fakeCodes = ['MA001', 'MA002', 'MA003', 'JS001', 'JS002', 'JS003', 'DX001', 'FSX001'];
-        return parsed.filter((d) => !fakeCodes.includes(d.code));
-      }
+      if (raw) return JSON.parse(raw) as SpecialDrug[];
     } catch { /* ignore */ }
-    return [];
+    return MOCK_DRUGS;
   });
-
-  useEffect(() => {
-    let active = true;
-    const cached = localStorage.getItem(DRUGS_STORAGE_KEY);
-    if (cached) {
-      try {
-        const parsed = JSON.parse(cached) as SpecialDrug[];
-        const fakeCodes = ['MA001', 'MA002', 'MA003', 'JS001', 'JS002', 'JS003', 'DX001', 'FSX001'];
-        if (parsed.length > 0 && !parsed.some((d) => fakeCodes.includes(d.code))) {
-          return () => { active = false; };
-        }
-        localStorage.removeItem(DRUGS_STORAGE_KEY);
-      } catch { localStorage.removeItem(DRUGS_STORAGE_KEY); }
-    }
-    listDrugInventory()
-      .then((list: HisDrugInventory[] | undefined) => {
-        if (!active) return;
-        const mapped = (list ?? []).map((d, i) => toSpecialDrug(d, i)).filter((d): d is SpecialDrug => d !== null);
-        setDrugs(mapped);
-      })
-      .catch(() => { if (active) setDrugs([]); });
-    return () => { active = false; };
-  }, []);
   const [records, setRecords] = useState<UsageRecord[]>(() => {
     try {
       const raw = localStorage.getItem(RECORDS_STORAGE_KEY);

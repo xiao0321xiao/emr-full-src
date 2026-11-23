@@ -2,7 +2,6 @@ import {
   Controller,
   Get,
   Post,
-  Put,
   Patch,
   Delete,
   Param,
@@ -12,12 +11,10 @@ import {
   Res,
   HttpCode,
   HttpStatus,
-  RequestMethod,
   BadRequestException,
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
-import { PATH_METADATA, METHOD_METADATA } from '@nestjs/common/constants';
 import {
   IsString,
   IsNotEmpty,
@@ -2053,10 +2050,6 @@ class VerifyOrderDto {
   @IsNotEmpty({ message: '护士姓名不能为空' })
   @MaxLength(50)
   nurseName!: string;
-
-  @IsString()
-  @IsOptional()
-  nurseSignatureUrl?: string;
 }
 
 class SignOrderDto {
@@ -2250,46 +2243,6 @@ export class HisController {
     private readonly mailService: MailService,
   ) {}
 
-  // 获取 HIS 实际已注册的接口清单（由 Nest 运行时元数据生成，非硬编码）
-  @Get('integration/routes')
-  getIntegrationRoutes() {
-    const controllerPath = (Reflect.getMetadata(PATH_METADATA, HisController) as string) || '';
-    const proto = HisController.prototype as unknown as Record<string, unknown>;
-    const items: Array<{ method: string; path: string; handler: string }> = [];
-
-    for (const handler of Object.getOwnPropertyNames(proto)) {
-      if (handler === 'constructor') continue;
-      const fn = proto[handler];
-      if (typeof fn !== 'function') continue;
-      const paths = Reflect.getMetadata(PATH_METADATA, fn) as string | string[] | undefined;
-      const methodCode = Reflect.getMetadata(METHOD_METADATA, fn) as number | undefined;
-      if (!paths || methodCode === undefined) continue;
-      const method = RequestMethod[methodCode] || String(methodCode);
-      const routePaths = Array.isArray(paths) ? paths : [paths];
-      for (const routePath of routePaths) {
-        const suffix = String(routePath || '').replace(/^\/+/, '');
-        const fullPath = `/${controllerPath}${suffix ? `/${suffix}` : ''}`.replace(/\/+/g, '/');
-        items.push({ method, path: fullPath, handler });
-      }
-    }
-
-    items.sort((a, b) => a.path.localeCompare(b.path) || a.method.localeCompare(b.method));
-    return { items, total: items.length, generatedAt: new Date().toISOString() };
-  }
-
-  // HIS 集成健康检查：真实返回服务运行时长与实际注册接口数
-  @Get('integration/health')
-  getIntegrationHealth() {
-    const { total } = this.getIntegrationRoutes();
-    return {
-      status: 'ok',
-      service: 'HIS API',
-      routeCount: total,
-      uptimeSeconds: Math.round(process.uptime()),
-      timestamp: new Date().toISOString(),
-    };
-  }
-
   // 获取院区列表
   @Get('campuses')
   async listCampuses() {
@@ -2477,9 +2430,8 @@ export class HisController {
     @Param('id') id: string,
     @Body('nurseName') nurseName: string,
     @Body('remark') remark?: string,
-    @Body('nurseSignatureUrl') nurseSignatureUrl?: string,
   ) {
-    await this.hisService.executeOrder(id, nurseName || '护士', remark, nurseSignatureUrl);
+    await this.hisService.executeOrder(id, nurseName || '护士', remark);
     return { success: true };
   }
 
@@ -3103,12 +3055,6 @@ export class HisController {
     );
   }
 
-  // 清空内存中的系统日志
-  @Delete('ops/logs')
-  async clearSystemLogs(): Promise<{ success: boolean; cleared: number }> {
-    return this.hisService.clearSystemLogs();
-  }
-
   // 导出系统日志为 CSV 文件
   @Get('ops/logs/export')
   async exportSystemLogs(
@@ -3622,25 +3568,6 @@ export class HisController {
     });
   }
 
-  // 保存/更新护士某天排班，休息与休假会清除已落库班次
-  @Put('schedules/nurse')
-  async upsertNurseSchedule(
-    @Body() body: { nurseId?: string; scheduleDate?: string; shiftType?: string; departmentId?: string },
-  ): Promise<{ success: boolean; id?: string; cleared?: boolean }> {
-    if (!body?.nurseId || !body?.scheduleDate || !body?.shiftType) {
-      throw new BadRequestException('护士、排班日期与班次不能为空');
-    }
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(body.scheduleDate)) {
-      throw new BadRequestException('排班日期格式应为 YYYY-MM-DD');
-    }
-    return this.hisService.upsertNurseSchedule({
-      nurseId: body.nurseId,
-      scheduleDate: body.scheduleDate,
-      shiftType: body.shiftType,
-      departmentId: body.departmentId,
-    });
-  }
-
   // ========== 处方流转 ==========
 
   @Get('prescriptions')
@@ -3998,7 +3925,7 @@ export class HisController {
     @Param('id') id: string,
     @Body() dto: VerifyOrderDto,
   ): Promise<{ success: boolean }> {
-    await this.hisService.verifyOrder(id, dto.nurseName, dto.nurseSignatureUrl);
+    await this.hisService.verifyOrder(id, dto.nurseName);
     return { success: true };
   }
 
@@ -4008,7 +3935,7 @@ export class HisController {
     @Param('id') id: string,
     @Body() dto: SignOrderDto,
   ): Promise<{ success: boolean }> {
-    await this.hisService.signOrder(id, dto.nurseName, dto.nurseSignatureUrl);
+    await this.hisService.signOrder(id, dto.nurseName);
     return { success: true };
   }
 

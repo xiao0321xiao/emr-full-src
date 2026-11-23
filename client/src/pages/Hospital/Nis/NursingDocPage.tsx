@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import {
   FileText,
   Search,
@@ -72,16 +72,9 @@ interface TemplateItem {
 const HOSPITAL_NAME = '奶龙国第一人民医院';
 const HOSPITAL_EN = DEFAULT_HOSPITAL_EN;
 
-function loadNursingDocs(): DocItem[] {
-  try {
-    const raw = localStorage.getItem('nis_nursing_docs');
-    return raw ? (JSON.parse(raw) as DocItem[]) : [];
-  } catch {
-    return [];
-  }
-}
+const INITIAL_DOCS: DocItem[] = [];
 
-const NURSING_TEMPLATES: TemplateItem[] = [
+const MOCK_TEMPLATES: TemplateItem[] = [
   { id: 'T001', name: '一般护理记录单', category: '护理记录' },
   { id: 'T002', name: '特级护理记录单', category: '护理记录' },
   { id: 'T003', name: '一级护理记录单', category: '护理记录' },
@@ -102,11 +95,7 @@ export default function NursingDocPage() {
   const [docContent, setDocContent] = useState('');
   const [selectedPatient, setSelectedPatient] = useState('');
   const [searchKeyword, setSearchKeyword] = useState('');
-  const [docs, setDocs] = useState<DocItem[]>(() => loadNursingDocs());
-
-  useEffect(() => {
-    localStorage.setItem('nis_nursing_docs', JSON.stringify(docs));
-  }, [docs]);
+  const [docs, setDocs] = useState<DocItem[]>(INITIAL_DOCS);
   const [viewDoc, setViewDoc] = useState<DocItem | null>(null);
   const [editingDoc, setEditingDoc] = useState<DocItem | null>(null);
 
@@ -344,7 +333,7 @@ export default function NursingDocPage() {
             {['护理记录', '评估单', '健康教育'].map((category) => (
               <div key={category}>
                 <div className="text-xs text-slate-400 px-2 mb-1 font-medium">{category}</div>
-                {NURSING_TEMPLATES.filter((t) => t.category === category).map((tpl) => (
+                {MOCK_TEMPLATES.filter((t) => t.category === category).map((tpl) => (
                   <button
                     key={tpl.id}
                     onClick={() => openNewEditor(tpl.name)}
