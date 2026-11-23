@@ -380,7 +380,6 @@ export default function QualityListPage() {
               qcDoctor: '质控医师',
               qcTime: now,
               score,
-              content: qcOpinion || r.content,
               suggestions: qcLevel === '甲级'
                 ? '病历书写规范，内容完整，诊断明确，诊疗方案合理。'
                 : qcLevel === '乙级'
