@@ -113,10 +113,10 @@ export default function EmrDashboardPage() {
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm">
-            <Calendar className="w-4 h-4 mr-1" />
-            2024-01-15
-          </Button>
+          <Badge variant="outline" className="gap-1 text-slate-600">
+            <Calendar className="w-4 h-4" />
+             {new Date().toLocaleDateString('zh-CN')}
+          </Badge>
         </div>
       </div>
 

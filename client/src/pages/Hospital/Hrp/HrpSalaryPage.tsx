@@ -6,6 +6,12 @@ import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { Badge } from '@client/src/components/ui/badge';
 import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@client/src/components/ui/dialog';
+import {
   Table,
   TableHeader,
   TableBody,
@@ -37,20 +43,32 @@ interface SalaryItem {
   status: string;
 }
 
-const MOCK_SALARY: SalaryItem[] = [];
+function loadSalary(): SalaryItem[] {
+  try {
+    const raw = localStorage.getItem('hrp_salary_records');
+    return raw ? (JSON.parse(raw) as SalaryItem[]) : [];
+  } catch {
+    return [];
+  }
+}
 
 export default function HrpSalaryPage() {
   const [search, setSearch] = useState('');
   const [deptFilter, setDeptFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
-  const [month, setMonth] = useState('2024-01');
-  const [records] = useState(MOCK_SALARY);
+  const [month, setMonth] = useState(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  });
+  const [records, setRecords] = useState<SalaryItem[]>(() => loadSalary());
+  const [viewItem, setViewItem] = useState<SalaryItem | null>(null);
 
   const filtered = records.filter((r) => {
     const matchKw = r.name.includes(search) || r.empNo.includes(search);
     const matchDept = deptFilter === 'all' || r.dept === deptFilter;
     const matchStatus = statusFilter === 'all' || r.status === statusFilter;
-    return matchKw && matchDept && matchStatus;
+    const matchMonth = !month || r.month === month;
+    return matchKw && matchDept && matchStatus && matchMonth;
   });
 
   const getStatusBadge = (status: string) => {
@@ -63,10 +81,46 @@ export default function HrpSalaryPage() {
     return <Badge className={`text-xs ${cfg.className}`}>{cfg.label}</Badge>;
   };
 
-  const handleView = (r: SalaryItem) => toast.info(`查看 ${r.name} 的工资明细`);
-  const handleExport = () => toast.success('工资数据已导出');
-  const handlePay = () => toast.success('工资发放操作已执行');
-  const handlePrint = () => toast.success('工资条已生成，可打印');
+  const persist = (next: SalaryItem[]) => {
+    setRecords(next);
+    localStorage.setItem('hrp_salary_records', JSON.stringify(next));
+  };
+
+  const handleView = (r: SalaryItem) => setViewItem(r);
+  const downloadCsv = (list: SalaryItem[], filename: string) => {
+    if (list.length === 0) {
+      toast.error('当前没有工资数据可导出');
+      return;
+    }
+    const header = ['工号', '姓名', '部门', '岗位', '基本工资', '绩效', '奖金', '津贴', '扣款', '实发合计', '月份', '状态'];
+    const rows = list.map((r) => [r.empNo, r.name, r.dept, r.position, String(r.baseSalary), String(r.performance), String(r.bonus), String(r.allowance), String(r.deduction), String(r.total), r.month, r.status]);
+    const content = [header, ...rows].map((cols) => cols.join(',')).join('\n');
+    const blob = new Blob([`\ufeff${content}`], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+  const handleExport = () => {
+    downloadCsv(filtered, `工资数据_${month || '全部'}.csv`);
+    if (filtered.length > 0) toast.success(`已导出 ${filtered.length} 条工资记录`);
+  };
+  const handlePay = () => {
+    const targets = records.filter((r) => r.status !== 'paid');
+    if (targets.length === 0) {
+      toast.info('当前没有待发放的工资记录');
+      return;
+    }
+    const next = records.map((r) => (r.status !== 'paid' ? { ...r, status: 'paid' } : r));
+    persist(next);
+    toast.success(`已完成 ${targets.length} 条工资发放`);
+  };
+  const handlePrint = () => {
+    downloadCsv(filtered, `工资条_${month || '全部'}.csv`);
+    if (filtered.length > 0) toast.success(`已生成 ${filtered.length} 条工资条数据`);
+  };
 
   const depts = Array.from(new Set(records.map((r) => r.dept)));
   const totalSalary = records.reduce((s, r) => s + r.total, 0);
@@ -246,6 +300,28 @@ export default function HrpSalaryPage() {
           </Table>
         </div>
       </Card>
+
+      <Dialog open={!!viewItem} onOpenChange={(open) => !open && setViewItem(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>工资明细</DialogTitle>
+          </DialogHeader>
+          {viewItem && (
+            <div className="space-y-1.5 text-sm">
+              <div className="flex justify-between"><span className="text-slate-500">姓名 / 工号</span><span>{viewItem.name} / {viewItem.empNo}</span></div>
+              <div className="flex justify-between"><span className="text-slate-500">部门 / 岗位</span><span>{viewItem.dept} / {viewItem.position}</span></div>
+              <div className="flex justify-between"><span className="text-slate-500">工资月份</span><span>{viewItem.month}</span></div>
+              <div className="h-px bg-slate-200 my-1" />
+              <div className="flex justify-between"><span className="text-slate-500">基本工资</span><span>¥{viewItem.baseSalary.toLocaleString()}</span></div>
+              <div className="flex justify-between"><span className="text-slate-500">绩效工资</span><span>¥{viewItem.performance.toLocaleString()}</span></div>
+              <div className="flex justify-between"><span className="text-slate-500">奖金</span><span>¥{viewItem.bonus.toLocaleString()}</span></div>
+              <div className="flex justify-between"><span className="text-slate-500">津贴</span><span>¥{viewItem.allowance.toLocaleString()}</span></div>
+              <div className="flex justify-between"><span className="text-slate-500">扣款</span><span className="text-red-600">-¥{viewItem.deduction.toLocaleString()}</span></div>
+              <div className="flex justify-between font-semibold"><span>实发合计</span><span className="text-emerald-600">¥{viewItem.total.toLocaleString()}</span></div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
