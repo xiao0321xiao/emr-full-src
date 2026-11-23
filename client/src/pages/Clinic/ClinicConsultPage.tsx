@@ -186,6 +186,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
 import { getDiagnosisDisplayName, isCustomDiagnosisKey, resolveDiagnosisItemName } from '@client/src/utils/icd-diagnosis-map';
 import { numberToChinese } from '@client/src/utils/ward-name';
+import { getWardStatsByDepartment, getBedsByWard, type BedItem } from '@client/src/data/beds';
 import { exportHospitalCertificateToDocx } from '@client/src/utils/export-hospital-certificate-docx';
 import {
   syncPatientFromClinicRecord,
@@ -594,39 +595,6 @@ const ClinicConsultPage = () => {
       prescribingDoctorName: '',
       prescribingDoctorId: '',
     });
-
-  // 按科室从后端床位实时汇总病区床位，不再使用本地模拟床位
-  const loadWardOptions = async (departmentName: string) => {
-    if (!departmentName) {
-      setWardOptions([]);
-      return;
-    }
-    try {
-      const res = await listBeds({ page: 1, pageSize: 500, deptId: departmentName });
-      const wardMap = new Map<string, { total: number; available: number }>();
-      for (const bed of res.items || []) {
-        const ward = bed.ward || '';
-        if (!ward) continue;
-        const current = wardMap.get(ward) ?? { total: 0, available: 0 };
-        current.total += 1;
-        if (bed.status === 'empty') current.available += 1;
-        wardMap.set(ward, current);
-      }
-      setWardOptions(
-        Array.from(wardMap.entries())
-          .sort(([a], [b]) => a.localeCompare(b, 'zh-CN'))
-          .map(([name, stats]) => ({
-            id: name,
-            name,
-            totalBeds: stats.total,
-            availableBeds: stats.available,
-          })),
-      );
-    } catch (err) {
-      logger.warn('加载病区床位统计失败', err);
-      setWardOptions([]);
-    }
-  };
 
   // 住院证打印弹窗
   const [hospitalCertPrintOpen, setHospitalCertPrintOpen] = useState(false);
@@ -3248,9 +3216,10 @@ const ClinicConsultPage = () => {
     });
     setAppointmentDeptId('');
     setApplyDeptId('');
-    // 初始化病区选项：从后端床位实时汇总
+    // 初始化病区选项：从 beds.ts 获取该病室列表
     const initDept = record.department || '';
-    void loadWardOptions(initDept);
+    const initialWards = initDept ? getWardStatsByDepartment(initDept) : [];
+    setWardOptions(initialWards);
     setHospitalCertOpen(true);
 
     if (record?.id) {
@@ -6967,7 +6936,7 @@ const ClinicConsultPage = () => {
                        setAppointmentDeptId(deptId);
                        setHospitalCertForm((p) => ({ ...p, appointmentDepartment: deptName, appointmentWard: '' }));
                          if (deptName) {
-                           void loadWardOptions(deptName);
+                           setWardOptions(getWardStatsByDepartment(deptName));
                          } else {
                            setWardOptions([]);
                          }
@@ -7031,9 +7000,18 @@ const ClinicConsultPage = () => {
                          const res = await listBeds(params);
                          setWardBeds(res.items || []);
                        } catch (e) {
-                         logger.warn('加载床位列表失败', e);
-                         setWardBeds([]);
-                         toast.error('床位数据加载失败，请稍后重试');
+                         logger.warn('加载床位列表失败，使用本地床位数据', e);
+                         // 降级：使用 mock 数据
+                         const fallback = getBedsByWard(hospitalCertForm.appointmentWard).map((b) => ({
+                           id: b.id,
+                           deptId: '',
+                           bedNo: b.bedNo,
+                           ward: b.ward,
+                           roomNo: b.roomNo,
+                           bedType: b.bedType,
+                           status: b.status,
+                         })) as HisBed[];
+                         setWardBeds(fallback);
                        } finally {
                          setWardBedsLoading(false);
                        }

@@ -392,7 +392,7 @@ export default function ConsentNarcoticsPage() {
           <div className="text-xs text-slate-400 max-w-[200px] text-right leading-tight">
             打印时请在浏览器打印设置中关闭「页眉和页脚」选项，以获得最佳打印效果
           </div>
-          <Button variant="outline" onClick={() => { setEditOpen(false); setViewOpen(true); }}>
+          <Button variant="outline" onClick={() => setViewOpen(true)}>
             <Printer className="w-4 h-4 mr-1" />
             打印
           </Button>
@@ -404,7 +404,7 @@ export default function ConsentNarcoticsPage() {
             <FileText className="w-4 h-4 mr-1" />
             导出模板
           </Button>
-          <Button variant="outline" onClick={() => { setViewOpen(false); setEditOpen(true); }}>
+          <Button variant="outline" onClick={() => setEditOpen(true)}>
             <Edit3 className="w-4 h-4 mr-1" />
             编辑
           </Button>
@@ -428,7 +428,7 @@ export default function ConsentNarcoticsPage() {
       </div>
 
       {/* 编辑弹窗 */}
-      <A4DocumentDialog inline
+      <A4DocumentDialog
         open={editOpen}
         onOpenChange={setEditOpen}
         title="麻精药品院外使用知情同意书"
@@ -655,7 +655,7 @@ export default function ConsentNarcoticsPage() {
       </A4DocumentDialog>
 
       {/* 查看/预览弹窗 */}
-      <A4DocumentDialog inline
+      <A4DocumentDialog
         open={viewOpen}
         onOpenChange={setViewOpen}
         title="麻精药品院外使用知情同意书"

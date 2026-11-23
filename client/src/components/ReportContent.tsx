@@ -6,7 +6,6 @@ import type { GetAssessmentResponse } from '@shared/api.interface';
 import type { ScaleConfig, ScaleFactor, ScoreLevel } from '@client/src/data/scales';
 import { calculateScore } from '@client/src/utils/scoring';
 import { generateReportNo } from '@client/src/utils/reportExport';
-import hospitalEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 import { formatAge } from '@client/src/utils/format-age';
 import { Image } from '@client/src/components/ui/image';
@@ -1777,31 +1776,6 @@ const ReportContent: React.FC<ReportContentProps> = ({
         <div className="report-header">
         {/* 1. 右上角编号 */}
         <div style={reportIdStyle}>编号：{reportNo}</div>
-
-        {/* 1.5 院徽 + 医院名称（打印与屏幕一致） */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 10,
-            margin: '2px 0 6px',
-          }}
-        >
-          <img
-            src={hospitalEmblem}
-            alt="院徽"
-            style={{ width: 44, height: 44, objectFit: 'contain', flexShrink: 0 }}
-          />
-          <div style={{ textAlign: 'center', lineHeight: 1.15 }}>
-            <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: 2, color: '#111827' }}>
-              奶龙国第一人民医院
-            </div>
-            <div style={{ fontSize: 9.5, fontWeight: 500, letterSpacing: 0.6, color: '#6b7280', marginTop: 2 }}>
-              NAILONGGUO FIRST PEOPLE&apos;S HOSPITAL
-            </div>
-          </div>
-        </div>
 
         {/* 2. 主标题 */}
         <div style={mainTitleStyle}>心理测评报告单</div>

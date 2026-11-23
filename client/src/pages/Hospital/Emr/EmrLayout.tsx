@@ -86,7 +86,8 @@ const menuItems: MenuItem[] = [
     label: '医嘱处方',
     icon: <Pill size={18} />,
     children: [
-      { key: 'ord-workbench', label: '医嘱工作台', path: '/hospital/emr/orders' },
+      { key: 'ord-long', label: '长期医嘱', path: '/hospital/emr/orders/long-term' },
+      { key: 'ord-temp', label: '临时医嘱', path: '/hospital/emr/orders/temporary' },
       { key: 'ord-rx', label: '处方开具', path: '/hospital/emr/orders/prescription' },
       { key: 'ord-outpatient-rx', label: '门诊处方', path: '/hospital/emr/outpatient-prescription' },
       { key: 'ord-exec', label: '医嘱执行查询', path: '/hospital/emr/orders/execution' },

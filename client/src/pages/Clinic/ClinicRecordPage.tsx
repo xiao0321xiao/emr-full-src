@@ -12,7 +12,7 @@ import type { ClinicAssessmentResult } from '@shared/api.interface';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
 import { getClinicRecord } from '@client/src/api/clinic';
-import { getAssessmentsByClinicRecordId, searchAssessments } from '@client/src/api';
+import { getAssessmentsByClinicRecordId } from '@client/src/api';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { getDoctorSignature, hasDoctorSignature, getSignatureDataUrl, preloadSignatures } from '@client/src/utils/doctor-signature';
 import { buildPrintHtml as buildClinicPrintHtml, preloadSignatureDataUrls } from '@client/src/utils/clinic-print';
@@ -37,30 +37,6 @@ type ErrorType = 'notFound' | 'unauthorized' | 'serverError';
 
 
 
-
-async function fallbackAssessmentsByIdentity(record: ClinicRecord): Promise<ClinicAssessmentResult[]> {
-  if (!record.patientName?.trim()) return [];
-  const res = await searchAssessments({ userName: record.patientName.trim(), pageSize: 50 });
-  const visitDay = (record.visitDate || '').slice(0, 10);
-  return (res.items || [])
-    .filter((item) => {
-      if (record.gender && item.gender !== record.gender) return false;
-      if (record.age && String(item.age) !== String(record.age)) return false;
-      if (visitDay && new Date(item.createdAt).toISOString().slice(0, 10) !== visitDay) return false;
-      return true;
-    })
-    .map((item) => ({
-      id: item.id,
-      scaleKey: item.scaleKey,
-      scaleName: item.scaleName,
-      totalScore: item.totalScore,
-      resultLevel: item.resultLevel,
-      resultDiagnosis: item.resultDiagnosis,
-      resultSuggestion: item.resultSuggestion,
-      factorScores: item.factorScores,
-      createdAt: item.createdAt,
-    }));
-}
 
 const ClinicRecordPage = () => {
   const { id } = useParams<{ id: string }>();
@@ -197,18 +173,12 @@ const ClinicRecordPage = () => {
     if (!record?.id) return;
     // 非 uuid 格式的 id（本地临时 id）不打后端
     if (!UUID_REGEX.test(record.id)) return;
-    const currentRecord = record;
-    if (!currentRecord) return;
     let cancelled = false;
     setAssessmentsLoading(true);
     setAssessmentsError(null);
     (async () => {
       try {
-        let results = await getAssessmentsByClinicRecordId(currentRecord.id);
-        if ((!results || results.length === 0) && currentRecord.patientName) {
-          // 兼容先扫码测评、后保存病历导致 clinicRecordId 未回写的情况：按患者身份回捞同批次结果。
-          results = await fallbackAssessmentsByIdentity(currentRecord);
-        }
+        const results = await getAssessmentsByClinicRecordId(record.id);
         if (cancelled) return;
         setAssessmentResults(results || []);
       } catch (err: unknown) {
@@ -224,7 +194,7 @@ const ClinicRecordPage = () => {
     return () => {
       cancelled = true;
     };
-  }, [record?.id, record?.patientName, record?.gender, record?.age, record?.visitDate]);
+  }, [record?.id]);
 
   // 医生签名列表（支持多医生 MDT）
   const displayDoctors = useMemo<string[]>(() => {
@@ -444,11 +414,8 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
       preliminaryDiagnoses: (() => {
         const raw = (apiRecord as { preliminaryDiagnoses?: unknown }).preliminaryDiagnoses;
         if (!Array.isArray(raw)) return [];
-        return raw.map((d: { diseaseKey?: string; displayName?: string; diseaseName?: string; name?: string; customName?: string; icd10?: string; episodeType?: string; isSuspected?: boolean; severity?: string; subtype?: string; course?: string; specifiers?: string[] }) => ({
+        return raw.map((d: { diseaseKey?: string; displayName?: string; icd10?: string; episodeType?: string; isSuspected?: boolean; severity?: string; subtype?: string; course?: string; specifiers?: string[] }) => ({
           diseaseKey: d.diseaseKey ?? '',
-          displayName: d.displayName ?? '',
-          diseaseName: d.diseaseName ?? '',
-          name: d.name ?? '',
           episodeType: d.episodeType,
           severity: d.severity,
           subtype: d.subtype,
@@ -458,7 +425,7 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
           customName:
             (d.diseaseKey?.startsWith('cust:') || d.diseaseKey?.startsWith('custom-user-') || d.diseaseKey?.startsWith('icd10:') || d.diseaseKey?.startsWith('icd11:')) && d.displayName
               ? d.displayName
-              : d.customName || undefined,
+              : undefined,
           customIcd10: d.icd10,
         }));
       })(),

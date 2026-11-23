@@ -21,8 +21,23 @@ import {
   TableCell,
 } from '@client/src/components/ui/table';
 import { logger } from '@lark-apaas/client-toolkit/logger';
-import { listDocRecords } from '@client/src/api/emr-docs';
-import type { DocRecord } from '@shared/api.interface';
+
+interface QualityRecordLike {
+  id: string;
+  recordNo?: string;
+  patientName?: string;
+  department?: string;
+  score?: number;
+  time?: string;
+  status?: string;
+  content?: string;
+  issues?: string;
+  suggestions?: string;
+  qcLevel?: string;
+  qcOpinion?: string;
+  qcTime?: string;
+  diagnosis?: string;
+}
 
 interface DefectRecord {
   id: string;
@@ -35,6 +50,8 @@ interface DefectRecord {
   status: '待处理' | '处理中' | '已整改';
   detail: string;
 }
+
+const QC_STORAGE_KEY = 'emr_quality_records';
 
 const levelVariant: Record<DefectRecord['level'], 'destructive' | 'default' | 'secondary'> = {
   '重': 'destructive',
@@ -54,67 +71,38 @@ function levelFromScore(score: number): DefectRecord['level'] {
   return '轻';
 }
 
-function readDocQc(rec: DocRecord): Record<string, unknown> {
-  const raw = rec.formData?.['_qc'];
-  if (typeof raw !== 'string' || !raw.trim()) return {};
+function loadDefects(): DefectRecord[] {
   try {
-    const parsed = JSON.parse(raw) as unknown;
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
-      ? parsed as Record<string, unknown>
-      : {};
-  } catch {
-    return {};
-  }
-}
-
-function pickForm(rec: DocRecord, keys: string[]): string {
-  const form = rec.formData || {};
-  for (const key of keys) {
-    const value = form[key];
-    if (typeof value === 'string' && value.trim()) return value.trim();
-    if (Array.isArray(value)) {
-      const joined = value.filter(Boolean).join('、');
-      if (joined) return joined;
-    }
-  }
-  return '';
-}
-
-async function loadDefects(): Promise<DefectRecord[]> {
-  try {
-    const res = await listDocRecords();
-    const items = Array.isArray(res.items) ? res.items : [];
-    const list = items
-      .map((rec) => {
-        const qc = readDocQc(rec);
-        const issues = typeof qc.issues === 'string' ? qc.issues.trim() : '';
-        const qcStatus = typeof qc.status === 'string' ? qc.status : '';
-        if (!issues && qcStatus !== '已退回') return null;
-        const score = typeof qc.score === 'number' ? qc.score : 0;
+    const raw = localStorage.getItem(QC_STORAGE_KEY);
+    if (!raw) return [];
+    const list = JSON.parse(raw) as QualityRecordLike[];
+    if (!Array.isArray(list)) return [];
+    return list
+      .filter((r) => Boolean((r.issues || '').trim()) || r.status === '已退回')
+      .map((r) => {
+        const score = Number(r.score) || 0;
         const status: DefectRecord['status'] =
-          qcStatus === '已退回' ? '待处理'
-            : qcStatus === '已完成' ? '处理中'
+          r.status === '已退回' ? '待处理'
+            : r.status === '已完成' ? '处理中'
               : '待处理';
-        const recordNo = pickForm(rec, ['住院号', '门诊号', '病历号']) || rec.patientId || rec.id.slice(0, 8);
         return {
-          id: rec.id,
-          recordNo,
-          patientName: rec.patientName || pickForm(rec, ['姓名', '患者姓名']) || '未知患者',
-          department: pickForm(rec, ['科室', '病区', '就诊科室']) || '电子病历',
-          defectType: issues || (typeof qc.qcOpinion === 'string' && qc.qcOpinion.trim()) || '质控退回未填写原因',
+          id: r.id,
+          recordNo: r.recordNo || r.id,
+          patientName: r.patientName || '未知患者',
+          department: r.department || '电子病历',
+          defectType: (r.issues || '').trim() || (r.qcOpinion || '').trim() || '质控退回未填写原因',
           level: levelFromScore(score),
-          foundTime: typeof qc.qcTime === 'string' ? qc.qcTime : String(rec.updatedAt || '').slice(0, 10),
+          foundTime: r.qcTime || r.time || '',
           status,
           detail: [
-            rec.docName ? `文书：${rec.docName}` : '',
-            typeof qc.qcOpinion === 'string' && qc.qcOpinion.trim() ? `质控意见：${qc.qcOpinion}` : '',
-            typeof qc.suggestions === 'string' && qc.suggestions.trim() ? `整改建议：${qc.suggestions}` : '',
-            `文书状态：${rec.status}`,
+            r.content ? `病历内容：${r.content}` : '',
+            r.suggestions ? `整改建议：${r.suggestions}` : '',
+            r.qcOpinion ? `质控意见：${r.qcOpinion}` : '',
+            r.diagnosis ? `诊断：${r.diagnosis}` : '',
           ].filter(Boolean).join('\n\n'),
-        } satisfies DefectRecord;
+        };
       })
-      .filter((r) => r !== null) as DefectRecord[];
-    return list.sort((a, b) => (b.foundTime || '').localeCompare(a.foundTime || ''));
+      .sort((a, b) => (b.foundTime || '').localeCompare(a.foundTime || ''));
   } catch (e) {
     logger.error('读取质控缺陷记录失败', e);
     return [];
@@ -127,11 +115,7 @@ export default function QualityDefectPage() {
   const [viewRecord, setViewRecord] = useState<DefectRecord | null>(null);
 
   useEffect(() => {
-    let alive = true;
-    void loadDefects().then((list) => {
-      if (alive) setRecords(list);
-    });
-    return () => { alive = false; };
+    setRecords(loadDefects());
   }, []);
 
   const handleView = (row: DefectRecord) => {

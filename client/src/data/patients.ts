@@ -1,26 +1,11 @@
 export interface Patient {
   id: string;
-  /** 全站患者主键（跨门诊/住院统一绑定） */
-  patientKey?: string;
   /** 病案号（兼容字段，住院患者=住院号，门诊患者=门诊号） */
   patientNo: string;
   /** 住院号（住院患者有），格式：ZY + 8 位数字 */
   inpatientNo?: string;
-  /** 该患者全部住院号 */
-  inpatientNos?: string[];
   /** 门诊号（门诊患者有），格式：MZ + 8 位数字 */
   outpatientNo?: string;
-  /** 该患者全部门诊号 */
-  outpatientNos?: string[];
-  /** 住院就诊记录 */
-  admissions?: Array<{
-    inpatientNo: string;
-    admissionDate?: string;
-    department?: string;
-    bedNo?: string;
-    status?: string;
-    inpatientId?: string;
-  }>;
   name: string;
   /** 性别：'男' | '女' | '其他'（或后端字符串） */
   gender: string;
@@ -52,3 +37,25 @@ export interface Patient {
 export const GENDER_OPTIONS = ['男', '女', '其他'] as const;
 
 export type GenderOption = (typeof GENDER_OPTIONS)[number];
+
+/**
+ * 示例患者数据（全站共享）
+ * 用于离线演示、测试和兜底展示
+ * 当后端搜索不可用或搜索结果为空时作为 fallback
+ */
+export const SAMPLE_PATIENTS: Patient[] = [];
+
+/**
+ * 按关键词搜索示例患者（前端兜底用）
+ */
+export function searchSamplePatients(keyword: string): Patient[] {
+  const kw = keyword.trim().toLowerCase();
+  if (!kw) return SAMPLE_PATIENTS;
+  return SAMPLE_PATIENTS.filter((p) =>
+    p.name.toLowerCase().includes(kw) ||
+    p.patientNo.toLowerCase().includes(kw) ||
+    (p.inpatientNo && p.inpatientNo.toLowerCase().includes(kw)) ||
+    (p.outpatientNo && p.outpatientNo.toLowerCase().includes(kw)) ||
+    p.phone.includes(kw)
+  );
+}

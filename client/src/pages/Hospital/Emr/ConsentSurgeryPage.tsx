@@ -853,10 +853,10 @@ export default function ConsentSurgeryPage() {
              <FileText className="w-4 h-4 mr-1" />
              导出模板
            </Button>
-          <Button variant="outline" onClick={() => { setEditOpen(false); setViewOpen(true); }}>
+          <Button variant="outline" onClick={() => setViewOpen(true)}>
             <Eye className="w-4 h-4 mr-1" /> 预览
           </Button>
-          <Button variant="outline" onClick={() => { setViewOpen(false); setEditOpen(true); }}>
+          <Button variant="outline" onClick={() => setEditOpen(true)}>
             <Edit3 className="w-4 h-4 mr-1" /> 编辑
           </Button>
           <Button variant="outline" onClick={handleSave}>
@@ -883,7 +883,7 @@ export default function ConsentSurgeryPage() {
       </div>
 
       {/* 编辑弹窗 */}
-      <A4DocumentDialog inline
+      <A4DocumentDialog
         open={editOpen}
         onOpenChange={setEditOpen}
         title="手术知情同意书"
@@ -1405,7 +1405,7 @@ export default function ConsentSurgeryPage() {
       </A4DocumentDialog>
 
       {/* 查看/预览弹窗 */}
-      <A4DocumentDialog inline
+      <A4DocumentDialog
         open={viewOpen}
         onOpenChange={setViewOpen}
         title="手术知情同意书"

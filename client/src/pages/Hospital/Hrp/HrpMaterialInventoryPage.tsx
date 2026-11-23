@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Package, Search, AlertTriangle, Filter, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
@@ -30,10 +30,25 @@ import {
   TableHead,
   TableCell,
 } from '@client/src/components/ui/table';
-import { useHrpStorage, purgeHrpSeedData } from './storage';
+import { useHrpStorage } from './storage';
 import type { InventoryItem } from './storage';
 
 const CATEGORIES = ['药品类', '耗材类', '试剂类', '器械类', '办公用品', '后勤物资'];
+
+const SEED_INVENTORY: InventoryItem[] = [
+  { id: 'seed1', code: 'M001', name: '一次性医用口罩', spec: '17.5cm×9.5cm', unit: '个', category: '耗材类', warehouse: '耗材库', stock: 5000, safety: 1000, price: 0.85, supplier: '某医疗器械公司' },
+  { id: 'seed2', code: 'M002', name: '一次性注射器', spec: '5ml', unit: '支', category: '耗材类', warehouse: '耗材库', stock: 2800, safety: 500, price: 1.20, supplier: '某医疗器械公司' },
+  { id: 'seed3', code: 'M003', name: '一次性输液器', spec: '0.7mm', unit: '套', category: '耗材类', warehouse: '耗材库', stock: 1500, safety: 300, price: 3.50, supplier: '某医疗器械公司' },
+  { id: 'seed4', code: 'M004', name: '无菌纱布', spec: '8cm×10cm', unit: '包', category: '耗材类', warehouse: '耗材库', stock: 800, safety: 200, price: 5.80, supplier: '某医疗器械公司' },
+  { id: 'seed5', code: 'M005', name: '一次性手套', spec: 'M号 无粉', unit: '副', category: '耗材类', warehouse: '耗材库', stock: 3200, safety: 800, price: 0.65, supplier: '某医疗器械公司' },
+  { id: 'seed6', code: 'M006', name: '医用酒精', spec: '75% 500ml', unit: '瓶', category: '耗材类', warehouse: '耗材库', stock: 450, safety: 100, price: 8.50, supplier: '某医疗器械公司' },
+  { id: 'seed7', code: 'M007', name: '血常规试剂', spec: '100测试/盒', unit: '盒', category: '试剂类', warehouse: '试剂库', stock: 25, safety: 10, price: 1200.00, supplier: '某生物科技公司' },
+  { id: 'seed8', code: 'M008', name: '生化试剂', spec: '肝功能组合', unit: '盒', category: '试剂类', warehouse: '试剂库', stock: 15, safety: 5, price: 2800.00, supplier: '某生物科技公司' },
+  { id: 'seed9', code: 'M009', name: '一次性手术衣', spec: '标准型', unit: '件', category: '耗材类', warehouse: '耗材库', stock: 200, safety: 50, price: 25.00, supplier: '某医疗器械公司' },
+  { id: 'seed10', code: 'M010', name: '打印纸', spec: 'A4 70g', unit: '包', category: '办公用品', warehouse: '总务库', stock: 60, safety: 20, price: 22.00, supplier: '某办公用品公司' },
+  { id: 'seed11', code: 'M011', name: '医用棉签', spec: '10cm 50支/包', unit: '包', category: '耗材类', warehouse: '耗材库', stock: 1200, safety: 300, price: 2.50, supplier: '某医疗器械公司' },
+  { id: 'seed12', code: 'M012', name: '血压计袖带', spec: '成人标准', unit: '个', category: '器械类', warehouse: '耗材库', stock: 30, safety: 10, price: 85.00, supplier: '某医疗器械公司' },
+];
 
 const getStockStatus = (item: InventoryItem): { label: string; variant: string } => {
   if (item.stock < item.safety) {
@@ -45,14 +60,19 @@ const getStockStatus = (item: InventoryItem): { label: string; variant: string }
   return { label: '正常', variant: 'bg-emerald-100 text-emerald-700' };
 };
 
-purgeHrpSeedData();
-
 export default function HrpMaterialInventoryPage() {
   const [inventory, setInventory] = useHrpStorage<InventoryItem[]>('inventory', []);
   const [searchKeyword, setSearchKeyword] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('全部');
   const [statusFilter, setStatusFilter] = useState('全部');
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (inventory.length === 0) {
+      setInventory(SEED_INVENTORY);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleDelete = (id: string) => {
     setDeleteConfirm(id);

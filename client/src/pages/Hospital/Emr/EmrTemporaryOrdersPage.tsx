@@ -339,10 +339,6 @@ export default function EmrTemporaryOrdersPage() {
   .print-table { width: 100%; border-collapse: collapse; font-size: 12px; table-layout: fixed; }
   .print-table th, .print-table td { border: 1px solid #000; padding: 5px 4px; text-align: left; vertical-align: middle; }
   .print-table th { font-weight: bold; text-align: center; color: #000; background: transparent; white-space: nowrap; font-size: 11.5px; }
-  .print-table thead { display: table-header-group; }
-  .print-table tbody { display: table-row-group; }
-  .print-table tr { page-break-inside: avoid; break-inside: avoid; }
-  .print-table td { word-break: break-word; overflow-wrap: anywhere; }
   .print-table .nowrap { white-space: nowrap; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -382,14 +378,14 @@ export default function EmrTemporaryOrdersPage() {
   <table class="print-table">
     <thead>
       <tr>
-        <th style="width:10%;">日期</th>
-        <th style="width:7%;">时间</th>
-        <th style="width:34%;">医嘱</th>
-        <th style="width:10%;">医生签名</th>
-        <th style="width:9%;">护士签名</th>
-        <th style="width:11%;">执行日期</th>
-        <th style="width:9%;">执行时间</th>
+        <th style="width:14%;">日期</th>
+        <th style="width:8%;">时间</th>
+        <th style="width:26%;">医嘱</th>
+        <th style="width:11%;">医生签名</th>
         <th style="width:10%;">护士签名</th>
+        <th style="width:13%;">执行日期</th>
+        <th style="width:9%;">执行时间</th>
+        <th style="width:9%;">护士签名</th>
       </tr>
     </thead>
     <tbody>
