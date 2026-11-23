@@ -7,7 +7,7 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
-import { eq, desc, and, like, count, inArray, or } from 'drizzle-orm';
+import { eq, desc, and, like, count, inArray, or, isNull } from 'drizzle-orm';
 import {
   assessments,
   assessmentTasks,
@@ -755,32 +755,91 @@ export class AssessmentService {
     if (!this.isValidUuid(clinicRecordId)) {
       return [];
     }
-    const rows = await this.db
-      .select({
-        id: assessments.id,
-        scaleKey: assessments.scaleKey,
-        scaleName: assessments.scaleName,
-        totalScore: assessments.totalScore,
-        resultLevel: assessments.resultLevel,
-        resultDiagnosis: assessments.resultDiagnosis,
-        resultSuggestion: assessments.resultSuggestion,
-        factorScores: assessments.factorScores,
-        createdAt: assessments.createdAt,
-      })
+
+    const rowShape = {
+      id: assessments.id,
+      scaleKey: assessments.scaleKey,
+      scaleName: assessments.scaleName,
+      totalScore: assessments.totalScore,
+      resultLevel: assessments.resultLevel,
+      resultDiagnosis: assessments.resultDiagnosis,
+      resultSuggestion: assessments.resultSuggestion,
+      factorScores: assessments.factorScores,
+      createdAt: assessments.createdAt,
+    };
+
+    type ClinicAssessmentRow = {
+      id: string;
+      scaleKey: string;
+      scaleName: string;
+      totalScore: number | null;
+      resultLevel: string | null;
+      resultDiagnosis: string | null;
+      resultSuggestion: string | null;
+      factorScores: unknown;
+      createdAt: Date;
+    };
+
+    const mapRows = (rows: ClinicAssessmentRow[]): ClinicAssessmentResult[] =>
+      rows.map((row) => ({
+        id: row.id,
+        scaleKey: row.scaleKey,
+        scaleName: row.scaleName,
+        totalScore: row.totalScore ?? 0,
+        resultLevel: row.resultLevel ?? '',
+        resultDiagnosis: row.resultDiagnosis ?? '',
+        resultSuggestion: row.resultSuggestion ?? '',
+        factorScores: (row.factorScores ?? {}) as Record<string, number>,
+        createdAt: row.createdAt.toISOString(),
+      }));
+
+    const linked = await this.db
+      .select(rowShape)
       .from(assessments)
       .where(eq(assessments.clinicRecordId, clinicRecordId))
       .orderBy(desc(assessments.createdAt));
 
-    return rows.map((row) => ({
-      id: row.id,
-      scaleKey: row.scaleKey,
-      scaleName: row.scaleName,
-      totalScore: row.totalScore ?? 0,
-      resultLevel: row.resultLevel ?? '',
-      resultDiagnosis: row.resultDiagnosis ?? '',
-      resultSuggestion: row.resultSuggestion ?? '',
-      factorScores: (row.factorScores ?? {}) as Record<string, number>,
-      createdAt: row.createdAt.toISOString(),
-    }));
+    if (linked.length > 0) {
+      return mapRows(linked);
+    }
+
+    // 兼容先扫码测评、后保存门诊病历的场景：病历保存前提交的测评可能未写入 clinicRecordId。
+    // 按病历患者姓名、性别、年龄和就诊日期回捞同一批次未关联测评，避免病历详情读不到结果。
+    const clinicRows = await this.db
+      .select({
+        patientName: clinicRecords.patientName,
+        gender: clinicRecords.gender,
+        age: clinicRecords.age,
+        visitDate: clinicRecords.visitDate,
+      })
+      .from(clinicRecords)
+      .where(eq(clinicRecords.id, clinicRecordId))
+      .limit(1);
+
+    const clinic = clinicRows[0];
+    if (!clinic?.patientName) {
+      return [];
+    }
+
+    const conditions = [
+      eq(assessments.userName, clinic.patientName),
+      isNull(assessments.clinicRecordId),
+    ];
+    if (clinic.gender) conditions.push(eq(assessments.gender, clinic.gender));
+    if (clinic.age) conditions.push(eq(assessments.age, clinic.age));
+
+    const candidates = await this.db
+      .select(rowShape)
+      .from(assessments)
+      .where(and(...conditions))
+      .orderBy(desc(assessments.createdAt))
+      .limit(50);
+
+    const visitDay = (clinic.visitDate || '').slice(0, 10);
+    const matched = visitDay
+      ? candidates.filter((row) => row.createdAt.toISOString().slice(0, 10) === visitDay)
+      : candidates;
+
+    return mapRows(matched);
   }
 }

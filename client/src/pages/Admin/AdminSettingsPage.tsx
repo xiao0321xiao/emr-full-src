@@ -130,31 +130,31 @@ const AdminSettingsPage: React.FC = () => {
               <Settings className="w-5 h-5 text-white" />
             </div>
             <div>
-              <h1 className="text-xl md:text-2xl font-bold text-gray-800">全局设置</h1>
+              <h1 className="text-xl md:text-2xl font-bold text-gray-800 whitespace-nowrap">全局设置</h1>
               <p className="text-[13px] text-gray-500">管理测评功能开关</p>
             </div>
           </div>
           <div className="flex items-center gap-2">
             <button
               onClick={() => navigate('/admin/dashboard')}
-              className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-lg hover:border-[#3182ce] transition-all"
+              className="flex items-center gap-2 px-4 py-2 whitespace-nowrap flex-shrink-0 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-lg hover:border-[#3182ce] transition-all"
             >
               <BarChart3 className="w-4 h-4" />
-              <span className="hidden md:inline">数据看板</span>
+              <span className="hidden md:inline whitespace-nowrap">数据看板</span>
             </button>
             <button
               onClick={() => navigate('/admin/records')}
-              className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-lg hover:border-[#3182ce] transition-all"
+              className="flex items-center gap-2 px-4 py-2 whitespace-nowrap flex-shrink-0 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-lg hover:border-[#3182ce] transition-all"
             >
               <FileText className="w-4 h-4" />
-              <span className="hidden md:inline">测评记录</span>
+              <span className="hidden md:inline whitespace-nowrap">测评记录</span>
             </button>
             <button
               onClick={() => navigate('/admin/tasks')}
-              className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-lg hover:border-[#3182ce] transition-all"
+              className="flex items-center gap-2 px-4 py-2 whitespace-nowrap flex-shrink-0 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-lg hover:border-[#3182ce] transition-all"
             >
               <ListTodo className="w-4 h-4" />
-              <span className="hidden md:inline">测评任务</span>
+              <span className="hidden md:inline whitespace-nowrap">测评任务</span>
             </button>
           </div>
         </div>
