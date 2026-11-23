@@ -57,7 +57,7 @@ const AdminRecordsPage: React.FC = () => {
   const navigate = useNavigate();
   const { isAdmin, logout } = useAdminAuth();
 
-  type ViewMode = 'users' | 'records';
+  type ViewMode = 'users' | 'records' | 'all';
   const [viewMode, setViewMode] = useState<ViewMode>('users');
   const [currentUser, setCurrentUser] = useState<AdminUserItem | null>(null);
 
@@ -127,6 +127,28 @@ const AdminRecordsPage: React.FC = () => {
     }
   }, [isAdmin, currentUser, recordsPage, logout, navigate]);
 
+  const fetchAllRecords = useCallback(async () => {
+    if (!isAdmin) return;
+    setRecordsLoading(true);
+    setError('');
+    try {
+      const result = await admin.listAssessments(recordsPage, PAGE_SIZE);
+      setRecords(result.items);
+      setRecordsTotal(result.total);
+    } catch (err: unknown) {
+      logger.error('加载全部测评记录失败', err);
+      const axiosErr = err as { response?: { status?: number; data?: { error?: { message?: string } } } };
+      if (axiosErr.response?.status === 401) {
+        logout();
+        navigate('/admin/login', { replace: true });
+        return;
+      }
+      setError(axiosErr.response?.data?.error?.message || '加载失败，请稍后重试');
+    } finally {
+      setRecordsLoading(false);
+    }
+  }, [isAdmin, recordsPage, logout, navigate]);
+
   useEffect(() => {
     if (!isAdmin) {
       navigate('/admin/login', { replace: true });
@@ -136,8 +158,10 @@ const AdminRecordsPage: React.FC = () => {
       fetchUsers();
     } else if (viewMode === 'records') {
       fetchUserRecords();
+    } else if (viewMode === 'all') {
+      fetchAllRecords();
     }
-  }, [isAdmin, viewMode, navigate, fetchUsers, fetchUserRecords]);
+  }, [isAdmin, viewMode, navigate, fetchUsers, fetchUserRecords, fetchAllRecords]);
 
   const handleLogout = () => {
     logout();
@@ -155,6 +179,12 @@ const AdminRecordsPage: React.FC = () => {
     setViewMode('users');
   };
 
+  const handleViewAllRecords = () => {
+    setCurrentUser(null);
+    setRecordsPage(1);
+    setViewMode('all');
+  };
+
   const handleDelete = async (id: string) => {
     setDeleting(true);
     try {
@@ -162,6 +192,8 @@ const AdminRecordsPage: React.FC = () => {
       setDeleteConfirm(null);
       if (records.length === 1 && recordsPage > 1) {
         setRecordsPage(recordsPage - 1);
+      } else if (viewMode === 'all') {
+        fetchAllRecords();
       } else {
         fetchUserRecords();
       }
@@ -181,7 +213,7 @@ const AdminRecordsPage: React.FC = () => {
 
   return (
     <div className="min-h-screen py-6 px-4 md:px-6" style={{ backgroundColor: '#f7fafc' }}>
-      <div className="mx-auto" style={{ maxWidth: '960px' }}>
+      <div className="mx-auto" style={{ maxWidth: '1200px' }}>
         {/* 顶部标题栏 */}
         <div className="flex items-center justify-between mb-6">
           <div className="flex items-center gap-3">
@@ -193,7 +225,11 @@ const AdminRecordsPage: React.FC = () => {
             </div>
             <div>
               <h1 className="text-xl md:text-2xl font-bold text-gray-800 whitespace-nowrap">
-                {viewMode === 'users' ? '测评记录管理' : `${currentUser?.username} 的测评记录`}
+                {viewMode === 'users'
+                  ? '测评记录管理'
+                  : viewMode === 'all'
+                    ? '全部测评记录'
+                    : `${currentUser?.username} 的测评记录`}
               </h1>
               <p className="text-[13px] text-gray-500">
                 {viewMode === 'users'
@@ -256,7 +292,7 @@ const AdminRecordsPage: React.FC = () => {
         </div>
 
         {/* 返回按钮（记录列表视图显示） */}
-        {viewMode === 'records' && (
+        {viewMode !== 'users' && (
           <button
             onClick={handleBackToUsers}
             className="flex items-center gap-2 mb-4 text-[14px] text-gray-600 hover:text-[#3182ce] transition-colors"
@@ -287,6 +323,20 @@ const AdminRecordsPage: React.FC = () => {
         )}
 
         {/* 用户列表视图 */}
+        {viewMode === 'users' && (
+          <div className="mb-4 flex items-center justify-between">
+            <p className="text-[13px] text-gray-500">
+              系统内的测评记录不依赖用户注册，可直接查看全部记录。
+            </p>
+            <button
+              onClick={handleViewAllRecords}
+              className="flex items-center gap-1 px-3 py-2 text-[13px] text-[#3182ce] border border-[#3182ce] rounded-lg hover:bg-[#ebf8ff] transition-colors whitespace-nowrap flex-shrink-0"
+            >
+              <FileText className="w-4 h-4" />
+              查看全部测评记录
+            </button>
+          </div>
+        )}
         {viewMode === 'users' && (
           <div
             className="bg-white rounded-lg overflow-hidden"
@@ -380,7 +430,7 @@ const AdminRecordsPage: React.FC = () => {
         )}
 
         {/* 记录列表视图 */}
-        {viewMode === 'records' && (
+        {viewMode !== 'users' && (
           <div
             className="bg-white rounded-lg overflow-hidden"
             style={{ boxShadow: '0 1px 3px rgba(0,0,0,0.08)' }}
@@ -437,7 +487,7 @@ const AdminRecordsPage: React.FC = () => {
                 </div>
 
                 <div className="overflow-x-auto">
-                  <table className="w-full text-[14px]">
+                  <table className="w-full text-[14px]" style={{ minWidth: '1100px' }}>
                     <thead>
                       <tr style={{ backgroundColor: '#f7fafc', borderBottom: '1px solid #e2e8f0' }}>
                         <th className="px-4 py-3 text-center font-medium text-gray-600 whitespace-nowrap w-10">
@@ -486,25 +536,25 @@ const AdminRecordsPage: React.FC = () => {
                               className="w-4 h-4 accent-blue-600"
                             />
                           </td>
-                          <td className="px-4 py-3 text-gray-700">
+                          <td className="px-4 py-3 text-gray-700 whitespace-nowrap">
                             {record.isAnonymous ? '匿名' : record.userName}
                           </td>
-                          <td className="px-4 py-3 text-center text-gray-600">
+                          <td className="px-4 py-3 text-center text-gray-600 whitespace-nowrap">
                             {record.gender || '-'}
                           </td>
-                           <td className="px-4 py-3 text-center text-gray-600">
+                           <td className="px-4 py-3 text-center text-gray-600 whitespace-nowrap">
                              {record.age || '-'}
                            </td>
-                           <td className="px-4 py-3 text-center text-gray-600">
+                           <td className="px-4 py-3 text-center text-gray-600 whitespace-nowrap">
                              {record.education || '-'}
                            </td>
-                           <td className="px-4 py-3 text-center text-gray-600">
+                           <td className="px-4 py-3 text-center text-gray-600 whitespace-nowrap">
                              {record.maritalStatus || '-'}
                            </td>
                            <td className="px-4 py-3 text-gray-800 font-medium">
                             {record.scaleName}
                           </td>
-                          <td className="px-4 py-3 text-center text-gray-700 font-medium">
+                          <td className="px-4 py-3 text-center text-gray-700 font-medium whitespace-nowrap">
                             {record.totalScore}
                           </td>
                           <td className="px-4 py-3 text-center font-medium" style={{ color: getLevelColor(record.resultLevel) }}>
@@ -513,17 +563,17 @@ const AdminRecordsPage: React.FC = () => {
                           <td className="px-4 py-3 text-gray-600 whitespace-nowrap">
                             {formatDateTime(record.createdAt)}
                           </td>
-                          <td className="px-4 py-3">
-                            <div className="flex items-center justify-center gap-3">
+                          <td className="px-4 py-3 whitespace-nowrap">
+                            <div className="flex items-center justify-center gap-3 whitespace-nowrap">
                               <button
                                 onClick={() => navigate(`/admin/records/${record.id}`)}
-                                className="text-[#3182ce] hover:text-[#2c5282] text-[14px] font-medium transition-colors"
+                                className="text-[#3182ce] hover:text-[#2c5282] text-[14px] font-medium transition-colors whitespace-nowrap"
                               >
                                 查看详情
                               </button>
                               <button
                                 onClick={() => setDeleteConfirm(record.id)}
-                                className="text-[#c53030] hover:text-[#9b2c2c] text-[14px] font-medium transition-colors"
+                                className="text-[#c53030] hover:text-[#9b2c2c] text-[14px] font-medium transition-colors whitespace-nowrap"
                               >
                                 删除
                               </button>

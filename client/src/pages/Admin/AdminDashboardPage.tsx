@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import ReactECharts from 'echarts-for-react';
 import type { EChartsOption } from 'echarts';
-import { adminGetDashboard } from '@client/src/api';
+import { adminGetDashboard, adminListAssessments } from '@client/src/api';
 import { useAdminAuth } from '@client/src/hooks/useAdminAuth';
 import type {
   AdminDashboardResponse,
@@ -31,6 +31,103 @@ import {
   Ticket,
 } from 'lucide-react';
 
+const EMPTY_DASHBOARD_STATS: AdminDashboardStats = {
+  totalUsers: 0,
+  todayNewUsers: 0,
+  totalAssessments: 0,
+  todayAssessments: 0,
+  anonymousAssessments: 0,
+};
+
+const normalizeDashboardResponse = (raw: unknown): AdminDashboardResponse => {
+  const source =
+    raw && typeof raw === 'object' && !Array.isArray(raw)
+      ? (raw as Partial<AdminDashboardResponse>)
+      : {};
+  const stats =
+    source.stats && typeof source.stats === 'object' && !Array.isArray(source.stats)
+      ? source.stats
+      : {};
+  return {
+    stats: { ...EMPTY_DASHBOARD_STATS, ...stats },
+    trend: Array.isArray(source.trend) ? source.trend : [],
+    scaleRank: Array.isArray(source.scaleRank) ? source.scaleRank : [],
+    recentAssessments: Array.isArray(source.recentAssessments)
+      ? source.recentAssessments
+      : [],
+  };
+};
+
+const buildDashboardFromAssessments = async (): Promise<AdminDashboardResponse | null> => {
+  try {
+    const result = await adminListAssessments(1, 500);
+    const items = Array.isArray(result?.items) ? result.items : [];
+    if (items.length === 0) return null;
+
+    const todayKey = new Date().toLocaleDateString('sv-SE');
+    let todayAssessments = 0;
+    let anonymousAssessments = 0;
+    const dayCounts = new Map<string, number>();
+    const scaleCounts = new Map<string, { scaleKey: string; scaleName: string; count: number }>();
+
+    for (const item of items) {
+      const createdAt = String(item.createdAt || '');
+      const dayKey = createdAt.slice(0, 10);
+      if (dayKey) dayCounts.set(dayKey, (dayCounts.get(dayKey) || 0) + 1);
+      if (dayKey === todayKey) todayAssessments += 1;
+      if (item.isAnonymous) anonymousAssessments += 1;
+      const scaleKey = item.scaleKey || item.scaleName || '';
+      const scaleName = item.scaleName || scaleKey;
+      if (scaleKey) {
+        const entry = scaleCounts.get(scaleKey) || { scaleKey, scaleName, count: 0 };
+        entry.count += 1;
+        scaleCounts.set(scaleKey, entry);
+      }
+    }
+
+    const trend: AdminDashboardTrendItem[] = [];
+    for (let i = 6; i >= 0; i -= 1) {
+      const d = new Date();
+      d.setDate(d.getDate() - i);
+      const key = d.toLocaleDateString('sv-SE');
+      trend.push({ date: key, count: dayCounts.get(key) || 0 });
+    }
+
+    const scaleRank: AdminDashboardScaleRankItem[] = Array.from(scaleCounts.values())
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 10);
+
+    const recentAssessments: AdminDashboardRecentItem[] = [...items]
+      .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
+      .slice(0, 10)
+      .map((item) => ({
+        id: item.id,
+        scaleKey: item.scaleKey,
+        scaleName: item.scaleName,
+        userName: item.userName || (item.isAnonymous ? '匿名' : ''),
+        isAnonymous: item.isAnonymous,
+        resultLevel: item.resultLevel || '-',
+        createdAt: item.createdAt,
+      }));
+
+    return {
+      stats: {
+        totalUsers: 0,
+        todayNewUsers: 0,
+        totalAssessments: result?.total || items.length,
+        todayAssessments,
+        anonymousAssessments,
+      },
+      trend,
+      scaleRank,
+      recentAssessments,
+    };
+  } catch (fallbackError) {
+    logger.error('测评记录兜底统计失败', fallbackError);
+    return null;
+  }
+};
+
 const formatDateTime = (dateStr: string): string => {
   if (!dateStr) return '-';
   const d = new Date(dateStr);
@@ -54,7 +151,17 @@ const AdminDashboardPage: React.FC = () => {
     setError('');
     try {
       const result = await adminGetDashboard();
-      setData(result);
+      const normalized = normalizeDashboardResponse(result);
+      const hasData =
+        normalized.stats.totalAssessments > 0 ||
+        normalized.trend.length > 0 ||
+        normalized.recentAssessments.length > 0;
+      if (!hasData) {
+        const fallback = await buildDashboardFromAssessments();
+        setData(fallback ?? normalized);
+        return;
+      }
+      setData(normalized);
     } catch (err) {
       logger.error('加载看板数据失败', err);
       setError('加载看板数据失败，请稍后重试');
