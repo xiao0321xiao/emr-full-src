@@ -700,7 +700,7 @@ export interface ClinicRecord {
   prescriptions: ClinicPrescriptionItem[];
   doctorName: string;
   signatureHidden: string[];
-  qcStatus?: 'pending' | 'approved' | 'rejected';
+  qcStatus?: QcStatus;
   qcComment?: string;
   userId: string;
   createdAt: string;
@@ -776,6 +776,7 @@ export interface UpdateClinicRecordRequest {
   prescriptions?: ClinicPrescriptionItem[];
   doctorName?: string;
   signatureHidden?: string[];
+  qcStatus?: QcStatus;
 }
 
 export interface ClinicRecordListResponse {
@@ -839,11 +840,12 @@ export interface MergeDuplicateClinicRecordsResponse {
 
 // ========== 质控相关 ==========
 
-export const QC_STATUS_VALUES = ['pending', 'approved', 'rejected'] as const;
+export const QC_STATUS_VALUES = ['draft', 'pending', 'approved', 'rejected'] as const;
 export type QcStatus = (typeof QC_STATUS_VALUES)[number];
 export const isQcStatus = (v: string): v is QcStatus =>
   (QC_STATUS_VALUES as readonly string[]).includes(v);
 export const QC_STATUS_LABELS: Record<QcStatus, string> = {
+  draft: '书写中',
   pending: '待质控',
   approved: '已通过',
   rejected: '已驳回',
