@@ -123,6 +123,13 @@ const DOCTOR_LIST: DoctorItem[] = [
   { id: 'd028', name: '田梦琪', department: '口腔科', title: '主治医师' },
 ];
 
+const QC_UI_BY_STATUS: Record<'draft' | 'pending' | 'approved' | 'rejected', '草稿' | '待审核' | '已审核' | '已退回'> = {
+  draft: '草稿',
+  pending: '待审核',
+  approved: '已审核',
+  rejected: '已退回',
+};
+
 const AdminClinicDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -131,6 +138,7 @@ const AdminClinicDetailPage: React.FC = () => {
   const [record, setRecord] = useState<ClinicRecord | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [qcSaving, setQcSaving] = useState(false);
   const [error, setError] = useState('');
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [isEditing, setIsEditing] = useState(() => {
@@ -189,6 +197,8 @@ const AdminClinicDetailPage: React.FC = () => {
     try {
       const data = await adminGetClinicRecord(id);
       setRecord(data);
+      setRecordStatus(QC_UI_BY_STATUS[data.qcStatus || 'pending']);
+      setReturnReason(data.qcComment || '');
       // 初始化编辑表单
       setEditForm({
          patientName: data.patientName,
@@ -224,6 +234,36 @@ const AdminClinicDetailPage: React.FC = () => {
       );
     } finally {
       setLoading(false);
+    }
+  };
+
+  const updateQcStatus = async (
+    status: 'draft' | 'pending' | 'approved' | 'rejected',
+    comment?: string,
+  ) => {
+    if (!id || qcSaving) return;
+    setQcSaving(true);
+    try {
+      await adminUpdateClinicRecord(id, { qcStatus: status, qcComment: comment });
+      setRecordStatus(QC_UI_BY_STATUS[status]);
+      if (comment !== undefined) setReturnReason(comment);
+      setRecord((prev) => (prev ? { ...prev, qcStatus: status, qcComment: comment ?? prev.qcComment } : prev));
+      toast.success(
+        status === 'approved'
+          ? '病历已审核通过'
+          : status === 'pending'
+            ? '病历已提交审核'
+            : status === 'rejected'
+              ? `病历已退回${comment ? `，原因：${comment}` : ''}`
+              : '病历已保存为草稿',
+      );
+      return true;
+    } catch (err) {
+      logger.error('更新病历质控状态失败', err);
+      toast.error('质控状态保存失败，请稍后重试');
+      return false;
+    } finally {
+      setQcSaving(false);
     }
   };
 
@@ -717,10 +757,9 @@ const AdminClinicDetailPage: React.FC = () => {
                   取消
                 </button>
                 <button
-                  onClick={() => {
-                    setRecordStatus('已审核');
-                    setApproveDialogOpen(false);
-                    toast.success('病历已审核通过');
+                  onClick={async () => {
+                    const ok = await updateQcStatus('approved');
+                    if (ok) setApproveDialogOpen(false);
                   }}
                   className="px-4 py-2 text-[14px] text-white rounded-md transition-all hover:opacity-90"
                   style={{ backgroundColor: '#38a169' }}
@@ -757,10 +796,9 @@ const AdminClinicDetailPage: React.FC = () => {
                   取消
                 </button>
                 <button
-                  onClick={() => {
-                    setRecordStatus('待审核');
-                    setSubmitDialogOpen(false);
-                    toast.success('病历已提交审核');
+                  onClick={async () => {
+                    const ok = await updateQcStatus('pending');
+                    if (ok) setSubmitDialogOpen(false);
                   }}
                   className="px-4 py-2 text-[14px] text-white rounded-md transition-all hover:opacity-90"
                   style={{ backgroundColor: '#dd6b20' }}
@@ -806,10 +844,13 @@ const AdminClinicDetailPage: React.FC = () => {
                   取消
                 </button>
                 <button
-                  onClick={() => {
-                    setRecordStatus('已退回');
-                    setReturnDialogOpen(false);
-                    toast.success(`病历已退回，原因：${returnReason || '未填写'}`);
+                  onClick={async () => {
+                    if (!returnReason.trim()) {
+                      toast.error('请填写退回原因');
+                      return;
+                    }
+                    const ok = await updateQcStatus('rejected', returnReason.trim());
+                    if (ok) setReturnDialogOpen(false);
                   }}
                   className="px-4 py-2 text-[14px] text-white rounded-md transition-all hover:opacity-90"
                   style={{ backgroundColor: '#c53030' }}

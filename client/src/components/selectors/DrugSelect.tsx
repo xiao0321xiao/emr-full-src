@@ -81,6 +81,8 @@ interface DrugSelectBaseProps {
   /** 是否允许自定义添加（默认 true） */
   allowCustom?: boolean;
   className?: string;
+  /** 仅作用于输入框本身的额外样式（如表格内紧凑高度） */
+  inputClassName?: string;
 }
 
 interface DrugSelectSingleProps extends DrugSelectBaseProps {
@@ -156,6 +158,7 @@ export function DrugSelect(props: DrugSelectProps) {
     disabled = false,
     allowCustom = true,
     className = '',
+    inputClassName = '',
   } = props;
 
   const multiple = props.multiple ?? false;
@@ -700,7 +703,7 @@ export function DrugSelect(props: DrugSelectProps) {
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
         <Input
           ref={inputRef}
-          className={`pl-9 ${value ? '' : ''}`}
+          className={`pl-9 ${inputClassName}`}
           placeholder={displayPlaceholder}
           value={open ? keyword : displayText}
           onChange={(e) => handleSearch(e.target.value)}

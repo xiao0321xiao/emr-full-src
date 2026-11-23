@@ -363,10 +363,10 @@ export default function ConsentCriticalPage() {
              <FileText className="w-4 h-4 mr-1" />
              导出模板
            </Button>
-          <Button variant="outline" onClick={() => setViewOpen(true)}>
+          <Button variant="outline" onClick={() => { setEditOpen(false); setViewOpen(true); }}>
             <Eye className="w-4 h-4 mr-1" /> 预览
           </Button>
-          <Button variant="outline" onClick={() => setEditOpen(true)}>
+          <Button variant="outline" onClick={() => { setViewOpen(false); setEditOpen(true); }}>
             <Edit3 className="w-4 h-4 mr-1" /> 编辑
           </Button>
           <Button variant="default" onClick={() => { handleSave(); setEditOpen(false); }}>
@@ -388,7 +388,7 @@ export default function ConsentCriticalPage() {
       </div>
 
       {/* 编辑弹窗 */}
-      <A4DocumentDialog
+      <A4DocumentDialog inline
         open={editOpen}
         onOpenChange={setEditOpen}
         title={levelText}
@@ -772,7 +772,7 @@ export default function ConsentCriticalPage() {
       `}</style>
 
       {/* 查看/预览弹窗 */}
-      <A4DocumentDialog
+      <A4DocumentDialog inline
         open={viewOpen}
         onOpenChange={setViewOpen}
         title={levelText}

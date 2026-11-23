@@ -452,10 +452,10 @@ export default function ConsentAnesthesiaPage() {
            <div className="text-xs text-slate-400 max-w-[200px] text-right leading-tight">
              打印时请在浏览器打印设置中关闭「页眉和页脚」选项，以获得最佳打印效果
            </div>
-           <Button variant="outline" onClick={() => setViewOpen(true)}>
+           <Button variant="outline" onClick={() => { setEditOpen(false); setViewOpen(true); }}>
              <Eye className="w-4 h-4 mr-1" /> 预览
            </Button>
-           <Button variant="outline" onClick={() => setEditOpen(true)}>
+           <Button variant="outline" onClick={() => { setViewOpen(false); setEditOpen(true); }}>
              <Edit3 className="w-4 h-4 mr-1" /> 编辑
            </Button>
           <Button variant="default" onClick={() => { handleSave(); setEditOpen(false); }}>
@@ -477,7 +477,7 @@ export default function ConsentAnesthesiaPage() {
       </div>
 
       {/* 编辑弹窗 */}
-      <A4DocumentDialog
+      <A4DocumentDialog inline
         open={editOpen}
         onOpenChange={setEditOpen}
         title="麻醉知情同意书"
@@ -922,7 +922,7 @@ export default function ConsentAnesthesiaPage() {
       />
 
       {/* 查看/预览弹窗 */}
-      <A4DocumentDialog
+      <A4DocumentDialog inline
         open={viewOpen}
         onOpenChange={setViewOpen}
         title="麻醉知情同意书"
