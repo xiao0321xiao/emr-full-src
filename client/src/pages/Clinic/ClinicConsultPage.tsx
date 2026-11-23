@@ -4,6 +4,7 @@ import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
 
 import { createClinicRecord, updateClinicRecord, getClinicRecord, createHospitalCertificate, listHospitalCertificatesByClinic } from '@client/src/api/clinic';
+import { getAssessmentsByClinicRecordId } from '@client/src/api';
 import type { CreateClinicRecordRequest, ClinicDiagnosisItem, ClinicPrescriptionItem } from '@shared/api.interface';
 import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
@@ -379,6 +380,10 @@ const ClinicConsultPage = () => {
   // 辅助检查：已勾选项目 + 其他文本 + 开具检查弹窗 + 弹窗内草稿
   // 采用 draft 模式是为了支持"取消"操作不污染已保存数据
   const [auxExamChecked, setAuxExamChecked] = useState<AuxExamChecked>({});
+  // 已完成测评结果缓存：用于把分数回填到辅助检查的对应量表项
+  const assessmentBackfillRef = useRef<Array<{ scaleKey?: string; totalScore?: number; resultLevel?: string }>>([]);
+  // 已回填过的量表项：用户手动清除后不再自动覆盖
+  const assessmentFilledRef = useRef<Set<string>>(new Set());
   const [auxExamOther, setAuxExamOther] = useState('');
   // 自定义检查项名称映射（必须在回显 useEffect 之前声明）
   const [customExamNames, setCustomExamNames] = useState<Record<string, string>>({});
@@ -1240,22 +1245,9 @@ const ClinicConsultPage = () => {
 
     const init = async () => {
       if (editId) {
-        // 1. 先查本地缓存
         const existing = getRecordById(editId);
-        if (existing) {
-          // 从 auxiliaryExam 文本中解码心理测评量表（兼容旧本地记录）
-          if ((!existing.auxiliaryExamScales || existing.auxiliaryExamScales.length === 0) && existing.auxiliaryExam) {
-            const decoded = decodeAuxExamScalesFromText(existing.auxiliaryExam);
-            if (decoded.scaleKeys.length > 0) {
-              existing.auxiliaryExamScales = decoded.scaleKeys;
-              existing.auxiliaryExam = decoded.cleanedText;
-            }
-          }
-          if (!cancelled) setRecord(existing);
-          return;
-        }
 
-        // 2. UUID 格式的 id 尝试从服务端拉取
+        // 1. UUID 记录：优先以服务端为准，避免本地缓存滞后导致测评结果、辅助检查缺项
         if (UUID_REGEX.test(editId)) {
           try {
             const serverRecord = await getClinicRecord(editId);
@@ -1455,6 +1447,20 @@ const ClinicConsultPage = () => {
             logger.error('从服务端加载病历失败', err);
           }
         }
+
+        // 2. 服务端不可用或非 UUID：回落到本地缓存
+        if (existing) {
+          // 从 auxiliaryExam 文本中解码心理测评量表（兼容旧本地记录）
+          if ((!existing.auxiliaryExamScales || existing.auxiliaryExamScales.length === 0) && existing.auxiliaryExam) {
+            const decoded = decodeAuxExamScalesFromText(existing.auxiliaryExam);
+            if (decoded.scaleKeys.length > 0) {
+              existing.auxiliaryExamScales = decoded.scaleKeys;
+              existing.auxiliaryExam = decoded.cleanedText;
+            }
+          }
+          if (!cancelled) setRecord(existing);
+          return;
+        }
       }
 
       // 3. 没有可编辑记录，从待接诊信息创建新病历
@@ -1476,7 +1482,91 @@ const ClinicConsultPage = () => {
     };
   }, [navigate, editId]);
 
+  // 测评结果回填：编辑已有病历（UUID）时拉取已完成量表结果，写回辅助检查结果并隐藏扫码入口
+  useEffect(() => {
+    if (!editId || !UUID_REGEX.test(editId)) return;
+    let cancelled = false;
 
+    const fillResults = () => {
+      const results = assessmentBackfillRef.current;
+      if (cancelled || results.length === 0) return;
+      setAuxExamChecked((prev) => {
+        const next = { ...prev };
+        let changed = false;
+        for (const r of results) {
+          const sk = String(r.scaleKey || '').toLowerCase();
+          if (!sk) continue;
+          const itemKey = Object.keys(next).find((k) => k.toLowerCase() === `scale-${sk}`);
+          if (!itemKey) continue;
+          if (assessmentFilledRef.current.has(itemKey)) continue;
+          const cur = next[itemKey];
+          if (!cur?.checked) continue;
+          if (String(cur.result || '').trim()) continue;
+          const parts: string[] = [];
+          if (r.totalScore !== undefined && r.totalScore !== null) parts.push(`${r.totalScore}分`);
+          if (r.resultLevel) parts.push(r.resultLevel);
+          const text = parts.join(' ');
+          if (text) {
+            next[itemKey] = { ...cur, result: text };
+            assessmentFilledRef.current.add(itemKey);
+            changed = true;
+          }
+        }
+        return changed ? next : prev;
+      });
+    };
+
+    const load = () => {
+      getAssessmentsByClinicRecordId(editId)
+        .then((res) => {
+          if (cancelled) return;
+          assessmentBackfillRef.current = (res || []) as typeof assessmentBackfillRef.current;
+          fillResults();
+        })
+        .catch(() => undefined);
+    };
+
+    load();
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') load();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', load);
+    return () => {
+      cancelled = true;
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', load);
+    };
+  }, [editId]);
+
+  // 辅助检查项加载完成后，把已拉到的测评结果再回填一次（避免时序竞争）
+  useEffect(() => {
+    if (assessmentBackfillRef.current.length === 0) return;
+    setAuxExamChecked((prev) => {
+      const next = { ...prev };
+      let changed = false;
+      for (const r of assessmentBackfillRef.current) {
+        const sk = String(r.scaleKey || '').toLowerCase();
+        if (!sk) continue;
+        const itemKey = Object.keys(next).find((k) => k.toLowerCase() === `scale-${sk}`);
+        if (!itemKey) continue;
+        if (assessmentFilledRef.current.has(itemKey)) continue;
+        const cur = next[itemKey];
+        if (!cur?.checked) continue;
+        if (String(cur.result || '').trim()) continue;
+        const parts: string[] = [];
+        if (r.totalScore !== undefined && r.totalScore !== null) parts.push(`${r.totalScore}分`);
+        if (r.resultLevel) parts.push(r.resultLevel);
+        const text = parts.join(' ');
+        if (text) {
+          next[itemKey] = { ...cur, result: text };
+          assessmentFilledRef.current.add(itemKey);
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, [auxExamChecked]);
 
   const updateField = (field: FieldKey, value: string) => {
     setRecord((prev) => (prev ? { ...prev, [field]: value } : prev));

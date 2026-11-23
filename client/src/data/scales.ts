@@ -23038,6 +23038,12 @@ const DEFAULT_POPULARITY = 30;
  */
 const EXCLUDED_FROM_EXAM = new Set<string>(['csbs', 'spq', 'dsfi', 'gidyq']);
 
+/** 占位残缺量表（仅保留给历史报告回显），后台建码/建任务等下拉也必须过滤掉，避免选到只有 8 题的版本 */
+export const PLACEHOLDER_SCALE_KEYS: string[] = Array.from(EXCLUDED_FROM_EXAM);
+export function isPlaceholderScale(key: string | undefined | null): boolean {
+  return !!key && EXCLUDED_FROM_EXAM.has(String(key));
+}
+
 export const SCALE_LIST_FOR_EXAM: ScaleForExam[] = [
   ...Object.values(scales)
     .filter((scale) => !EXCLUDED_FROM_EXAM.has(scale.key))

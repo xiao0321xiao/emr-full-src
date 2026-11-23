@@ -9,7 +9,7 @@ import type {
   AdminAssessmentCodeItem,
   AdminAssessmentCodeCreatedItem,
 } from '@shared/api.interface';
-import { scales } from '@client/src/data/scales';
+import { scales, isPlaceholderScale } from '@client/src/data/scales';
 import {
   Shield,
   LogOut,
@@ -136,7 +136,9 @@ const AdminAssessmentCodesPage: React.FC = () => {
   const [deleting, setDeleting] = useState(false);
 
   const scaleOptions = useMemo(() => {
-    return Object.values(scales).map((s) => ({ key: s.key, name: s.name }));
+    return Object.values(scales)
+      .filter((s) => !isPlaceholderScale(s.key))
+      .map((s) => ({ key: s.key, name: s.name }));
   }, []);
 
   const filteredScales = useMemo(() => {

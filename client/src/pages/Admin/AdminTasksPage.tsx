@@ -40,7 +40,7 @@ import {
   QrCode,
   Ticket,
 } from 'lucide-react';
-import { scales, SCALE_CATEGORIES } from '@client/src/data/scales';
+import { scales, SCALE_CATEGORIES, isPlaceholderScale } from '@client/src/data/scales';
 import { QRCodeCanvas } from 'qrcode.react';
 import { listTaskParticipants, deleteTaskParticipant } from '@client/src/api/index';
 import type {
@@ -932,7 +932,7 @@ const AdminTasksPage: React.FC = () => {
                 <div className="border border-gray-200 rounded-md max-h-64 overflow-y-auto p-3 space-y-4">
                   {SCALE_CATEGORIES.map((cat) => {
                     const categoryScales = Object.values(scales).filter(
-                      (s) => s.category === cat.key
+                      (s) => s.category === cat.key && !isPlaceholderScale(s.key)
                     );
                     if (categoryScales.length === 0) return null;
                     const allChecked = categoryScales.every((s) =>

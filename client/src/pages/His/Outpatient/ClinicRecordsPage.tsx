@@ -2417,7 +2417,7 @@ export default function ClinicRecordsPage() {
       <Card>
         <CardContent className="p-0">
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="w-full text-sm clinic-records-table">
               <thead>
                  <tr className="border-b border-slate-200 bg-slate-50">
                    <th className="text-left px-4 py-3 w-10">
@@ -2442,13 +2442,13 @@ export default function ClinicRecordsPage() {
                    <th className="text-left px-4 py-3 font-medium text-slate-600">
                     病历号
                   </th>
-                  <th className="text-left px-4 py-3 font-medium text-slate-600">
+                  <th className="text-left px-4 py-3 font-medium text-slate-600 whitespace-nowrap">
                     患者姓名
                   </th>
-                  <th className="text-left px-4 py-3 font-medium text-slate-600">
+                  <th className="text-left px-4 py-3 font-medium text-slate-600 whitespace-nowrap">
                     性别
                   </th>
-                  <th className="text-left px-4 py-3 font-medium text-slate-600">
+                  <th className="text-left px-4 py-3 font-medium text-slate-600 whitespace-nowrap">
                     年龄
                   </th>
                   <th className="text-left px-4 py-3 font-medium text-slate-600">
@@ -2506,18 +2506,18 @@ export default function ClinicRecordsPage() {
                        <td className="px-4 py-3 font-mono text-xs text-slate-600">
                         {record.recordNo}
                       </td>
-                      <td className="px-4 py-3 font-medium text-slate-800">
-                        {record.patientName}
+                      <td className="px-4 py-3 font-medium text-slate-800 whitespace-nowrap min-w-[76px]">
+                        {record.patientName || '—'}
                       </td>
-                      <td className="px-4 py-3 text-slate-600">{record.gender || '-'}</td>
-                      <td className="px-4 py-3 text-slate-600">{record.age || '-'}</td>
-                       <td className="px-4 py-3 text-slate-600 w-32 min-w-0 break-words">
+                      <td className="px-4 py-3 text-slate-600 whitespace-nowrap">{record.gender || '-'}</td>
+                      <td className="px-4 py-3 text-slate-600 whitespace-nowrap">{record.age || '-'}</td>
+                       <td className="px-4 py-3 text-slate-600 w-[130px] min-w-[110px] break-words">
                          {getDepartmentDisplayName(record.department)}
                        </td>
-                      <td className="px-4 py-3 text-slate-600">
+                      <td className="px-4 py-3 text-slate-600 whitespace-nowrap">
                         {formatDate(record.visitDate)}
                       </td>
-      <td className="px-4 py-3 text-slate-600 max-w-[180px]">
+      <td className="px-4 py-3 text-slate-600 max-w-[150px]">
                          <div className="truncate">{getDiagnosisDisplay(record)}</div>
                          <div className="flex flex-wrap gap-1 mt-1">
                            {duplicateRecordIds.has(record.id) && (
@@ -2537,7 +2537,7 @@ export default function ClinicRecordsPage() {
                            )}
                          </div>
                        </td>
-                         <td className="px-4 py-3 text-slate-600">
+                         <td className="px-4 py-3 text-slate-600 whitespace-nowrap min-w-[64px]">
                            {(() => {
                              const names = record.doctorName
                                ? record.doctorName.split(/[,，、]/).filter(Boolean)
@@ -2670,7 +2670,7 @@ export default function ClinicRecordsPage() {
              </div>
             {detailRecord && !editing && (
               <div className="text-sm text-slate-500 mt-1">
-                病历号：{detailRecord.recordNo}
+                病历号：{detailRecord.recordNo || '—'}
               </div>
             )}
           </DialogHeader>
@@ -2750,7 +2750,7 @@ export default function ClinicRecordsPage() {
                         {renderEditField('性别', 'gender', editForm.gender || '')}
                         {renderEditField('年龄', 'age', editForm.age || '')}
                         {renderEditField('联系电话', 'phone', editForm.phone || '')}
-                        {renderEditField('科室', 'department', editForm.department || '')}
+                        {renderEditField('科室', 'department', editForm.department ? getDepartmentDisplayName(editForm.department) : '')}
                         {renderEditField('就诊日期', 'visitDate', editForm.visitDate || '')}
                          <div className="space-y-1.5 col-span-1">
                            <Label className="text-xs text-slate-500">医生（MDT多学科会诊）</Label>
@@ -3054,7 +3054,12 @@ export default function ClinicRecordsPage() {
                          {(editForm.preliminaryImpressions || []).length > 0 && (
                            (editForm.preliminaryImpressions || []).map((d: ClinicPreliminaryImpressionItem, i: number) => (
                              <Badge key={i} variant="secondary" className="gap-1">
-                               {d.diseaseName || getDiagnosisDisplayName(d.diseaseKey || '', d.diseaseName) || ''}
+                               {normalizeDiagnosisList([{
+                                 diseaseKey: d.diseaseKey || '',
+                                 diseaseName: d.diseaseName,
+                                 displayName: (d as { displayName?: string }).displayName,
+                                 isSuspected: d.suspected ?? false,
+                               }], { customNameLookup })[0]?.name || getDiagnosisDisplayName(d.diseaseKey || '', d.diseaseName) || d.diseaseName || ''}
                                {d.suspected && <span className="text-amber-600 text-xs">（疑似）</span>}
                                <button
                                  type="button"

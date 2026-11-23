@@ -24,6 +24,7 @@ import {
   Wand2,
   Loader2,
   X,
+  ListTodo,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -60,6 +61,7 @@ import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
 import { deriveWardFromDept, resolvePatientDisplayNo, getPatientNoLabel } from '@client/src/utils/patient-info';
 import { listOrders, createOrder, stopOrder, deleteOrder } from '@client/src/api/his';
 import { useHisAuth } from '@client/src/hooks/useHisAuth';
+import { useEmrPatientSafe } from '@client/src/pages/Hospital/Emr/EmrPatientContext';
 import type { HisOrder, CreateHisOrderRequest } from '@shared/api.interface';
 
 interface OrderItem {
@@ -202,6 +204,7 @@ const ORDER_TEMPLATES: OrderTemplate[] = [
 ];
 
 const ORDER_CATEGORIES = [
+  { key: 'all', label: '全部', icon: <ListTodo className="w-4 h-4" /> },
   { key: 'drug', label: '药品', icon: <Pill className="w-4 h-4" /> },
   { key: 'exam', label: '检查', icon: <Microscope className="w-4 h-4" /> },
   { key: 'lab', label: '检验', icon: <Activity className="w-4 h-4" /> },
@@ -209,6 +212,16 @@ const ORDER_CATEGORIES = [
   { key: 'nursing', label: '护理', icon: <BedDouble className="w-4 h-4" /> },
   { key: 'diet', label: '饮食', icon: <Stethoscope className="w-4 h-4" /> },
 ];
+
+/* 分类 key → 医嘱类型中文名（与 OrderItem.type 对齐） */
+const CATEGORY_KEY_TO_LABEL: Record<string, string> = {
+  drug: '药品',
+  exam: '检查',
+  lab: '检验',
+  treatment: '治疗',
+  nursing: '护理',
+  diet: '饮食',
+};
 
 const TEMPLATE_CATEGORIES = [
   { key: 'all', label: '全部' },
@@ -300,9 +313,14 @@ const nowMinuteText = (): string => {
 };
 
 export default function EmrOrdersPage() {
-  const [activeTab, setActiveTab] = useState<'long-term' | 'temp'>('long-term');
-  const [orderCategory, setOrderCategory] = useState<string>('drug');
+  const [activeTab, setActiveTab] = useState<'all' | 'long-term' | 'temp'>('all');
+  const [orderCategory, setOrderCategory] = useState<string>('all');
   const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
+  /* 与全局患者上下文同步：选中患者后其它工作台页签保持一致，未手动选择时自动带出当前患者 */
+  const [globalPatient] = useEmrPatientSafe();
+  useEffect(() => {
+    if (!selectedPatient && globalPatient) setSelectedPatient(globalPatient);
+  }, [globalPatient, selectedPatient]);
   /* 开嘱人取当前登录医师实名，未登录时退回默认署名，避免医嘱开立人写死 */
   const { currentUser } = useHisAuth();
   const currentDoctorName = String(currentUser?.realName || currentUser?.username || '').trim() || '乐可';
@@ -337,8 +355,15 @@ export default function EmrOrdersPage() {
   });
 
   const allOrders = [...longTermOrders, ...tempOrders];
-  const currentOrders = activeTab === 'long-term' ? longTermOrders : tempOrders;
-  const setCurrentOrders = activeTab === 'long-term' ? setLongTermOrders : setTempOrders;
+  const currentOrders = activeTab === 'temp' ? tempOrders : longTermOrders;
+  const setCurrentOrders = activeTab === 'temp' ? setTempOrders : setLongTermOrders;
+  /* 「全部医嘱」页签合并长期 + 临时；分类筛选在页签范围内过滤 */
+  const tabOrders = activeTab === 'temp' ? tempOrders : activeTab === 'long-term' ? longTermOrders : allOrders;
+  const visibleOrders = orderCategory === 'all'
+    ? tabOrders
+    : tabOrders.filter((o: OrderItem) => o.type === CATEGORY_KEY_TO_LABEL[orderCategory]);
+  /* 「全部医嘱」视图下新增/落库默认归入长期医嘱 */
+  const actingIsLongTerm = activeTab !== 'temp';
 
   useEffect(() => {
     let cancelled = false;
@@ -376,7 +401,7 @@ export default function EmrOrdersPage() {
   }, []);
 
   const handleVoidOrder = async (order: OrderItem) => {
-    const isLongTerm = activeTab === 'long-term';
+    const isLongTerm = actingIsLongTerm;
     const actionLabel = isLongTerm ? '停嘱' : '作废';
     if (!(await showConfirm(`确定要${actionLabel}「${order.name}」吗？`))) return;
 
@@ -424,10 +449,10 @@ export default function EmrOrdersPage() {
   };
 
   const toggleSelectAll = () => {
-    if (selectedOrders.length === currentOrders.length && currentOrders.length > 0) {
+    if (selectedOrders.length === visibleOrders.length && visibleOrders.length > 0) {
       setSelectedOrders([]);
     } else {
-      setSelectedOrders(currentOrders.map((o: OrderItem) => o.id));
+      setSelectedOrders(visibleOrders.map((o: OrderItem) => o.id));
     }
   };
 
@@ -470,7 +495,7 @@ export default function EmrOrdersPage() {
       toast.info('请先选择患者');
       return;
     }
-    const isLongTerm = activeTab === 'long-term';
+    const isLongTerm = actingIsLongTerm;
     const now = new Date();
     const pad = (n: number) => String(n).padStart(2, '0');
     const dateStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
@@ -623,7 +648,7 @@ export default function EmrOrdersPage() {
       toast.error('请填写医嘱内容');
       return;
     }
-    const orderType: 'long_term' | 'temporary' = activeTab === 'long-term' ? 'long_term' : 'temporary';
+    const orderType: 'long_term' | 'temporary' = actingIsLongTerm ? 'long_term' : 'temporary';
     const dash = (v: string) => (v.trim() ? v.trim() : '-');
     setOrderFormBusy(true);
     let item: OrderItem | null = null;
@@ -674,7 +699,7 @@ export default function EmrOrdersPage() {
         doctor: currentDoctorName,
       };
     }
-    if (activeTab === 'long-term') {
+    if (actingIsLongTerm) {
       const next = [...longTermOrders, item];
       setLongTermOrders(next);
       persistWorkbenchDrafts(selectedPatient.id, next, tempOrders);
@@ -846,7 +871,7 @@ export default function EmrOrdersPage() {
     const ward = selectedPatient?.ward || deriveWardFromDept(selectedPatient?.department || '') || '';
     const patientNo = resolvePatientDisplayNo(selectedPatient);
     const noLabel = getPatientNoLabel(patientNo);
-    const printOrders = currentOrders;
+    const printOrders = visibleOrders;
 
     const splitDateTime = (iso?: string): [string, string] => {
       if (!iso) return ['', ''];
@@ -1000,7 +1025,7 @@ export default function EmrOrdersPage() {
       </div>
     </div>
   </div>
-  <h1 class="print-title">${activeTab === 'temp' ? '临时医嘱单' : '长期医嘱单'}</h1>
+  <h1 class="print-title">${activeTab === 'temp' ? '临时医嘱单' : activeTab === 'long-term' ? '长期医嘱单' : '医嘱单'}</h1>
   <div class="info-row">
     <div class="cell">姓名：<span class="val">${escapeHtml(selectedPatient?.name || '')}</span></div>
     <div class="cell">性别：<span class="val">${escapeHtml(selectedPatient?.gender || '')}</span></div>
@@ -1048,14 +1073,20 @@ export default function EmrOrdersPage() {
             </div>
             <div>
               <div className="font-medium text-slate-800">{selectedPatient?.name || '未选择'}</div>
-              <div className="text-xs text-slate-500">{selectedPatient?.gender || '-'} · {formatAge(selectedPatient?.age)} · {selectedPatient?.department || '-'}</div>
-              <div className="text-xs text-slate-400">{selectedPatient?.bedNo || '-'} 床</div>
+              <div className="text-xs text-slate-500">
+                {[selectedPatient?.gender, formatAge(selectedPatient?.age), selectedPatient?.department]
+                  .filter((v) => v && v !== '-')
+                  .join(' · ') || '-'}
+              </div>
+              <div className="text-xs text-slate-400">
+                {selectedPatient?.bedNo ? `${selectedPatient.bedNo} 床` : '床位未分配'}
+              </div>
             </div>
           </div>
           <div className="grid grid-cols-2 gap-2 text-xs">
             <div className="bg-slate-50 rounded p-2">
               <div className="text-slate-400">住院号</div>
-              <div className="text-slate-700 font-medium">{selectedPatient?.patientNo || '-'}</div>
+              <div className="text-slate-700 font-medium">{selectedPatient?.inpatientNo || selectedPatient?.patientNo || '-'}</div>
             </div>
             <div className="bg-slate-50 rounded p-2">
               <div className="text-slate-400">入院日期</div>
@@ -1066,23 +1097,29 @@ export default function EmrOrdersPage() {
         <CardContent className="flex-1 overflow-y-auto p-3">
           <h4 className="text-sm font-medium text-slate-700 mb-2">医嘱分类</h4>
           <div className="space-y-1">
-            {ORDER_CATEGORIES.map((cat) => (
+            {ORDER_CATEGORIES.map((cat) => {
+              const catCount = cat.key === 'all'
+                ? tabOrders.length
+                : tabOrders.filter((o: OrderItem) => o.type === CATEGORY_KEY_TO_LABEL[cat.key]).length;
+              const active = orderCategory === cat.key;
+              return (
               <button
                 key={cat.key}
                 onClick={() => setOrderCategory(cat.key)}
-                className={`w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm transition-colors ${
-                  orderCategory === cat.key
-                    ? 'bg-blue-50 text-blue-600 font-medium'
+                className={`w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm transition-colors outline-none focus-visible:ring-0 ${
+                  active
+                    ? 'bg-blue-50 text-blue-600 font-medium shadow-none'
                     : 'text-slate-600 hover:bg-slate-50'
                 }`}
               >
                 {cat.icon}
                 {cat.label}
                 <Badge variant="secondary" className="ml-auto text-xs">
-                  {cat.key === 'drug' ? '12' : cat.key === 'exam' ? '5' : cat.key === 'lab' ? '6' : cat.key === 'treatment' ? '3' : cat.key === 'nursing' ? '4' : '2'}
+                  {catCount}
                 </Badge>
               </button>
-            ))}
+              );
+            })}
           </div>
 
           <div className="mt-6">
@@ -1117,7 +1154,7 @@ export default function EmrOrdersPage() {
         {/* 顶部操作栏 */}
         <Card className="overflow-hidden">
           <CardHeader className="py-3 px-4 border-b border-slate-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
-            <CardTitle className="text-base font-medium flex items-center gap-2">
+            <CardTitle className="text-base font-medium flex items-center gap-2 shrink-0 whitespace-nowrap">
               <Pill className="w-4 h-4 text-blue-600" />
               医嘱录入
             </CardTitle>
@@ -1157,11 +1194,19 @@ export default function EmrOrdersPage() {
         {/* 医嘱列表 */}
         <Card className="flex-1 flex flex-col overflow-hidden">
           <div className="border-b border-slate-200 bg-white px-4">
-            <Tabs value={activeTab} onValueChange={(val: string) => setActiveTab(val as 'long-term' | 'temp')}>
+            <Tabs value={activeTab} onValueChange={(val: string) => setActiveTab(val as 'all' | 'long-term' | 'temp')}>
               <TabsList className="gap-1 bg-transparent h-auto py-0">
                 <TabsTrigger
+                  value="all"
+                  className="outline-none focus-visible:ring-0 rounded-md h-9 px-3 data-[state=active]:bg-blue-50 data-[state=active]:text-blue-600 data-[state=active]:shadow-none data-[state=active]:border-transparent"
+                >
+                  <ListTodo className="w-4 h-4 mr-1" />
+                  全部医嘱
+                  <Badge variant="secondary" className="ml-1 text-xs">{allOrders.length}</Badge>
+                </TabsTrigger>
+                <TabsTrigger
                   value="long-term"
-                  className="data-[state=active]:bg-transparent data-[state=active]:text-blue-600 data-[state=active]:border-b-2 data-[state=active]:border-blue-600 data-[state=active]:shadow-none rounded-none h-10"
+                  className="outline-none focus-visible:ring-0 rounded-md h-9 px-3 data-[state=active]:bg-blue-50 data-[state=active]:text-blue-600 data-[state=active]:shadow-none data-[state=active]:border-transparent"
                 >
                   <Clock className="w-4 h-4 mr-1" />
                   长期医嘱
@@ -1169,7 +1214,7 @@ export default function EmrOrdersPage() {
                 </TabsTrigger>
                 <TabsTrigger
                   value="temp"
-                  className="data-[state=active]:bg-transparent data-[state=active]:text-blue-600 data-[state=active]:border-b-2 data-[state=active]:border-blue-600 data-[state=active]:shadow-none rounded-none h-10"
+                  className="outline-none focus-visible:ring-0 rounded-md h-9 px-3 data-[state=active]:bg-blue-50 data-[state=active]:text-blue-600 data-[state=active]:shadow-none data-[state=active]:border-transparent"
                 >
                   <AlertTriangle className="w-4 h-4 mr-1" />
                   临时医嘱
@@ -1200,31 +1245,33 @@ export default function EmrOrdersPage() {
           </div>
 
           <CardContent className="flex-1 overflow-y-auto p-0">
-            {activeTab === 'long-term' && (
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow className="bg-slate-50">
-                      <TableHead className="w-10">
-                        <Checkbox
-                          checked={selectedOrders.length === longTermOrders.length && longTermOrders.length > 0}
-                          onCheckedChange={toggleSelectAll}
-                        />
-                      </TableHead>
-                      <TableHead>类型</TableHead>
-                      <TableHead>医嘱名称</TableHead>
-                      <TableHead>规格</TableHead>
-                      <TableHead>剂量</TableHead>
-                      <TableHead>频次</TableHead>
-                      <TableHead>途径</TableHead>
-                      <TableHead>开始时间</TableHead>
-                      <TableHead>状态</TableHead>
-                      <TableHead>开具医生</TableHead>
-                      <TableHead className="text-right">操作</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {longTermOrders.map((order: OrderItem) => (
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-slate-50">
+                    <TableHead className="w-10">
+                      <Checkbox
+                        checked={selectedOrders.length === visibleOrders.length && visibleOrders.length > 0}
+                        onCheckedChange={toggleSelectAll}
+                      />
+                    </TableHead>
+                    {activeTab === 'all' && <TableHead>医嘱类别</TableHead>}
+                    <TableHead>类型</TableHead>
+                    <TableHead>医嘱名称</TableHead>
+                    <TableHead>规格</TableHead>
+                    <TableHead>剂量</TableHead>
+                    <TableHead>频次</TableHead>
+                    <TableHead>途径</TableHead>
+                    <TableHead>{activeTab === 'temp' ? '执行时间' : '开始时间'}</TableHead>
+                    <TableHead>状态</TableHead>
+                    <TableHead>开具医生</TableHead>
+                    <TableHead className="text-right">操作</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {visibleOrders.map((order: OrderItem) => {
+                    const isTemp = order.orderType === 'temp' || order.orderType === 'temporary';
+                    return (
                       <TableRow key={order.id} className="hover:bg-slate-50">
                         <TableCell>
                           <Checkbox
@@ -1232,97 +1279,59 @@ export default function EmrOrdersPage() {
                             onCheckedChange={() => toggleOrder(order.id)}
                           />
                         </TableCell>
+                        {activeTab === 'all' && (
+                          <TableCell>
+                            <Badge variant="outline" className="text-xs border-0 bg-slate-100 text-slate-700">
+                              {isTemp ? '临时' : '长期'}
+                            </Badge>
+                          </TableCell>
+                        )}
                         <TableCell>{getTypeBadge(order.type)}</TableCell>
                         <TableCell className="font-medium text-slate-800">{order.name}</TableCell>
                         <TableCell className="text-sm text-slate-600">{order.specification}</TableCell>
                         <TableCell className="text-sm text-slate-600">{order.dosage}</TableCell>
                         <TableCell className="text-sm text-slate-600">{order.frequency}</TableCell>
                         <TableCell className="text-sm text-slate-600">{order.route}</TableCell>
-                        <TableCell className="text-sm text-slate-600">{order.startTime}</TableCell>
+                        <TableCell className="text-sm text-slate-600">{order.startTime || order.execTime}</TableCell>
                         <TableCell>{getStatusBadge(order.status)}</TableCell>
                         <TableCell className="text-sm text-slate-600">{order.doctor}</TableCell>
                         <TableCell className="text-right">
                           <div className="flex justify-end gap-1">
-                            <Button size="sm" variant="ghost" className="text-xs h-7 px-2" onClick={handleModifyOrder}>修改</Button>
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              className="text-xs h-7 px-2 text-red-500"
-                              onClick={() => handleVoidOrder(order)}
-                              disabled={order.status === 'stopped'}
-                            >
-                              停嘱
-                            </Button>
+                            {isTemp ? (
+                              <>
+                                <Button size="sm" variant="ghost" className="text-xs h-7 px-2">查看</Button>
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  className="text-xs h-7 px-2 text-red-500"
+                                  onClick={() => handleVoidOrder(order)}
+                                  disabled={order.status === 'cancelled' || order.status === 'stopped'}
+                                >
+                                  作废
+                                </Button>
+                              </>
+                            ) : (
+                              <>
+                                <Button size="sm" variant="ghost" className="text-xs h-7 px-2" onClick={handleModifyOrder}>修改</Button>
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  className="text-xs h-7 px-2 text-red-500"
+                                  onClick={() => handleVoidOrder(order)}
+                                  disabled={order.status === 'stopped'}
+                                >
+                                  停嘱
+                                </Button>
+                              </>
+                            )}
                           </div>
                         </TableCell>
                       </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            )}
-
-            {activeTab === 'temp' && (
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow className="bg-slate-50">
-                      <TableHead className="w-10">
-                        <Checkbox
-                          checked={selectedOrders.length === tempOrders.length && tempOrders.length > 0}
-                          onCheckedChange={toggleSelectAll}
-                        />
-                      </TableHead>
-                      <TableHead>类型</TableHead>
-                      <TableHead>医嘱名称</TableHead>
-                      <TableHead>规格</TableHead>
-                      <TableHead>剂量</TableHead>
-                      <TableHead>频次</TableHead>
-                      <TableHead>途径</TableHead>
-                      <TableHead>执行时间</TableHead>
-                      <TableHead>状态</TableHead>
-                      <TableHead>开具医生</TableHead>
-                      <TableHead className="text-right">操作</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {tempOrders.map((order: OrderItem) => (
-                      <TableRow key={order.id} className="hover:bg-slate-50">
-                        <TableCell>
-                          <Checkbox
-                            checked={selectedOrders.includes(order.id)}
-                            onCheckedChange={() => toggleOrder(order.id)}
-                          />
-                        </TableCell>
-                        <TableCell>{getTypeBadge(order.type)}</TableCell>
-                        <TableCell className="font-medium text-slate-800">{order.name}</TableCell>
-                        <TableCell className="text-sm text-slate-600">{order.specification}</TableCell>
-                        <TableCell className="text-sm text-slate-600">{order.dosage}</TableCell>
-                        <TableCell className="text-sm text-slate-600">{order.frequency}</TableCell>
-                        <TableCell className="text-sm text-slate-600">{order.route}</TableCell>
-                        <TableCell className="text-sm text-slate-600">{order.execTime}</TableCell>
-                        <TableCell>{getStatusBadge(order.status)}</TableCell>
-                        <TableCell className="text-sm text-slate-600">{order.doctor}</TableCell>
-                        <TableCell className="text-right">
-                          <div className="flex justify-end gap-1">
-                            <Button size="sm" variant="ghost" className="text-xs h-7 px-2">查看</Button>
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              className="text-xs h-7 px-2 text-red-500"
-                              onClick={() => handleVoidOrder(order)}
-                              disabled={order.status === 'cancelled' || order.status === 'stopped'}
-                            >
-                              作废
-                            </Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            )}
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </div>
           </CardContent>
         </Card>
       </div>
@@ -1497,7 +1506,7 @@ export default function EmrOrdersPage() {
               开具医嘱
             </DialogTitle>
             <DialogDescription>
-              {activeTab === 'long-term' ? '长期医嘱' : '临时医嘱'} · {selectedPatient?.name || '未选择患者'}
+              {activeTab === 'long-term' ? '长期医嘱' : activeTab === 'temp' ? '临时医嘱' : '全部医嘱'} · {selectedPatient?.name || '未选择患者'}
             </DialogDescription>
           </DialogHeader>
 

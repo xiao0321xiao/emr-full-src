@@ -1011,16 +1011,43 @@ textarea.print-input {
   box-sizing: border-box !important;
 }
 
-/* --- 所有下拉选择器：与文本输入框高度、边框一致 --- */
+/* --- 所有下拉选择器：与文本输入框高度、字号一致（屏幕态去边框，仅保留下划线样式） --- */
 [data-print-content] [data-radix-select-trigger],
 [data-print-content] [role="combobox"] {
-  border: 1px solid #d5dbe5 !important;
-  border-radius: 4px !important;
+  border: none !important;
+  border-radius: 0 !important;
   min-height: auto !important;
   font-size: 14px !important;
-  padding: 6px 8px !important;
   line-height: 1.6 !important;
   box-sizing: border-box !important;
+}
+
+/* --- 下划线字段内的按钮（药品/检查/手术/日期/科室等选择器）：屏幕态也去方框底色，只留下划线 --- */
+[data-print-content] .doc-underline-field button {
+  border: none !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
+  height: auto !important;
+  min-height: 1.8em !important;
+  padding: 2px 0 !important;
+}
+[data-print-content] .doc-underline-field button > span {
+  justify-content: flex-start !important;
+}
+
+/* --- 日期字段内的时间输入：屏幕态也去方框，只保留外层虚线下划线 --- */
+[data-print-content] .doc-date-field input,
+[data-print-content] .doc-date-field input[type="text"],
+[data-print-content] .doc-date-field input[type="time"] {
+  border: none !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
+  padding: 2px 0 !important;
+  height: auto !important;
 }
 
 /* --- 标签文字：基线与框内首行文字对齐，不上飘 --- */
@@ -1149,3 +1176,12 @@ img[alt*="sig"] {
   word-break: break-word;
   text-align: left;
 }
+
+/* 门诊病历列表：压缩单元格左右内边距，避免操作列被挤出可视区 */
+.clinic-records-table th,
+.clinic-records-table td {
+  padding-left: 8px !important;
+  padding-right: 8px !important;
+}
+
+
