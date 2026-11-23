@@ -7,6 +7,7 @@ import {
   Loader2,
   Power,
   PowerOff,
+  AlertTriangle,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -38,9 +39,10 @@ import {
   testSendEmailTemplate,
   toggleEmailTemplate,
   listPatientEmails,
+  getSmtpConfigStatus,
 } from '@client/src/api/email';
 import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
-import type { EmailTemplate, PatientEmailItem } from '@shared/api.interface';
+import type { EmailTemplate, PatientEmailItem, SmtpConfigStatus } from '@shared/api.interface';
 import type { Patient } from '@client/src/data/patients';
 
 const formatDateTime = (dateStr: string): string => {
@@ -57,6 +59,13 @@ const formatDateTime = (dateStr: string): string => {
 export default function EmailTemplatesPage() {
   const [templates, setTemplates] = useState<EmailTemplate[]>([]);
   const [loading, setLoading] = useState(false);
+  const [smtpStatus, setSmtpStatus] = useState<SmtpConfigStatus | null>(null);
+
+  useEffect(() => {
+    void getSmtpConfigStatus()
+      .then(setSmtpStatus)
+      .catch((err: unknown) => logger.warn('读取 SMTP 配置状态失败', err));
+  }, []);
 
   // 预览弹窗
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -315,6 +324,16 @@ export default function EmailTemplatesPage() {
           管理各类邮件通知模板，支持预览、编辑和测试发送
         </p>
       </div>
+
+      {smtpStatus && !smtpStatus.configured && (
+        <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+          <AlertTriangle className="mt-0.5 w-4 h-4 flex-none" />
+          <div>
+            <span className="font-medium">SMTP 邮件服务未配置。</span>
+            <span className="ml-1">模板可以编辑，但测试发送与患者通知邮件会失败，请先在后台完成邮件服务器配置。</span>
+          </div>
+        </div>
+      )}
 
       <Card>
         <CardHeader className="flex flex-row items-center justify-between py-4">
