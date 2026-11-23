@@ -1275,10 +1275,10 @@ export function buildPrintHtml(
     <span>姓名：${record.patientName || '____________'}</span>
     <span>年龄：${record.age ? formatAge(record.age, '') : '________'}</span>
     <span style="white-space: nowrap;">性别：${record.gender || '____'}</span>
-    <span>登记号：${record.recordNo}</span>
+    <span>登记号：${record.recordNo || '—'}</span>
   </div>
      <div class="patient-row second">
-       <span class="dept-cell">就诊科室：${deptDisplay}门诊</span>
+       <span class="dept-cell">就诊科室：${deptDisplay}${deptDisplay.endsWith('门诊') || deptDisplay === '-' ? '' : '门诊'}</span>
        <span>就诊日期：${visitDateStr}</span>
      </div>
 

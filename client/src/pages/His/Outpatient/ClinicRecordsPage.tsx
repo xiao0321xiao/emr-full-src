@@ -2670,7 +2670,7 @@ export default function ClinicRecordsPage() {
              </div>
             {detailRecord && !editing && (
               <div className="text-sm text-slate-500 mt-1">
-                病历号：{detailRecord.recordNo}
+                病历号：{detailRecord.recordNo || '—'}
               </div>
             )}
           </DialogHeader>
