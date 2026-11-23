@@ -280,12 +280,12 @@ const normalizeBackendOrder = (order: HisOrder): OrderItem => ({
   orderType: order.orderType,
   type: categoryLabel(order.orderCategory),
   name: order.content,
-  specification: order.dosage || '-',
+  specification: (order as { specification?: string }).specification || '-',
   dosage: order.dosage || '-',
   frequency: order.frequency || '-',
   route: order.route || '-',
-  startTime: formatBackendDateTime(order.startTime),
-  execTime: formatBackendDateTime(order.executedAt || order.startTime),
+  startTime: formatBackendDateTime(order.startTime || order.createdAt),
+  execTime: formatBackendDateTime(order.executedAt || order.startTime || order.createdAt),
   status: normalizeOrderStatus(order.status),
   doctor: order.doctorName || '',
   stopTime: formatBackendDateTime(order.stopTime),
@@ -900,8 +900,11 @@ export default function EmrOrdersPage() {
 
     const contentHtml = (order: OrderItem): string => {
       const detailParts: string[] = [];
-      if (order.specification && order.specification !== '-') detailParts.push(escapeHtml(order.specification));
-      if (order.dosage && order.dosage !== '-') detailParts.push(escapeHtml(order.dosage));
+      const spec = order.specification && order.specification !== '-' ? order.specification : '';
+      const dose = order.dosage && order.dosage !== '-' ? order.dosage : '';
+      // 规格与剂量一致时只保留一次，避免「5mg qn 5mg qn」重复
+      if (spec && spec !== dose) detailParts.push(escapeHtml(spec));
+      if (dose) detailParts.push(escapeHtml(dose));
       if (order.route && order.route !== '-') detailParts.push(escapeHtml(order.route));
       if (order.frequency && order.frequency !== '-') detailParts.push(escapeHtml(order.frequency));
       const lines: string[] = [`<div style="font-weight:bold;">${escapeHtml(order.name)}</div>`];
