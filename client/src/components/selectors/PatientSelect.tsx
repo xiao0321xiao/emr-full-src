@@ -161,7 +161,12 @@ export function PatientSelect(props: PatientSelectProps) {
           page: 1,
           pageSize: 20,
         });
-        for (const item of res.items) {
+        // 兼容两种返回：裸数组 / { items: [...] }
+        const raw = res as unknown;
+        const list = (Array.isArray(raw)
+          ? raw
+          : (raw as { items?: unknown[] })?.items ?? []) as PatientSearchItem[];
+        for (const item of list) {
           const p = searchItemToPatient(item);
           if (!seenIds.has(p.id)) {
             seenIds.add(p.id);
