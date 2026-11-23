@@ -228,7 +228,12 @@ export default function ConsentSpecialPage() {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
-        return { ...initialState, ...JSON.parse(saved) };
+        const parsed = JSON.parse(saved);
+        if (!parsed.selectedPatientId) {
+          localStorage.removeItem(STORAGE_KEY);
+          return initialState;
+        }
+        return { ...initialState, ...parsed };
       }
     } catch {
       // ignore

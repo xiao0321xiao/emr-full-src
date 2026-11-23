@@ -99,7 +99,7 @@ interface AnesthesiaData {
   anesthesia: string;
   selectedRisks: string[];
   otherRisks: string;
-  consentOpinion: 'agree' | 'disagree';
+  consentOpinion: string;
   patientSignature: string;
   patientSigUrl: string;
   familySignature: string;
@@ -181,10 +181,10 @@ export default function ConsentAnesthesiaPage() {
     preDiagnosisItems: [],
     surgeries: [''],
     surgeryCode: '',
-    anesthesia: '全身麻醉',
-    selectedRisks: ['a1', 'a4', 'a5', 'a12'],
+    anesthesia: '',
+    selectedRisks: [],
     otherRisks: '',
-    consentOpinion: 'agree',
+    consentOpinion: '',
      patientSignature: '',
      patientSigUrl: '',
      familySignature: '',
@@ -202,6 +202,10 @@ export default function ConsentAnesthesiaPage() {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
         const parsed = JSON.parse(saved);
+        if (!parsed.selectedPatientId) {
+          localStorage.removeItem(STORAGE_KEY);
+          return initialState;
+        }
         if (parsed.surgeries === undefined && parsed.surgeryName !== undefined) {
           parsed.surgeries = parsed.surgeryName ? [parsed.surgeryName] : [''];
           delete parsed.surgeryName;
@@ -360,7 +364,9 @@ export default function ConsentAnesthesiaPage() {
       <div style="font-family:'SimSun','宋体',serif;line-height:1.9;">
         ${d.consentOpinion === 'agree'
           ? '我已详细阅读并理解以上内容，自愿同意麻醉。'
-          : '我已详细阅读并理解以上内容，不同意麻醉。'}
+          : d.consentOpinion === 'disagree'
+            ? '我已详细阅读并理解以上内容，不同意麻醉。'
+            : ''}
       </div>
 
       <div class="xy-signature-block print-signature-block">
@@ -398,7 +404,7 @@ export default function ConsentAnesthesiaPage() {
       anesthesia: '',
       selectedRisks: [],
       otherRisks: '',
-      consentOpinion: 'agree',
+      consentOpinion: '',
       patientSignature: '',
       patientSigUrl: '',
       familySignature: '',

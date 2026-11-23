@@ -155,6 +155,10 @@ export default function ConsentInvoluntaryPage() {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
         const data = JSON.parse(saved);
+        if (!data.selectedPatientId) {
+          localStorage.removeItem(STORAGE_KEY);
+          return;
+        }
         if (data.selectedPatientId) setSelectedPatientId(data.selectedPatientId);
         if (data.patientName) setPatientName(data.patientName);
         if (data.patientGender) setPatientGender(data.patientGender);
