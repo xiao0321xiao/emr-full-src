@@ -337,15 +337,25 @@ export default function EmrLongTermOrdersPage() {
       ? new URL(nailongEmblem, window.location.href).href
       : nailongEmblem;
 
-    const splitDateTime = (iso?: string): [string, string] => {
-      if (!iso) return ['', ''];
-      const raw = String(iso).trim();
-      if (raw.includes(' ')) {
-        const [d, t] = raw.split(/\s+/, 2);
-        return [d || '', t || ''];
+    const splitDateTime = (iso?: string | number): [string, string] => {
+      if (iso === null || iso === undefined || iso === '') return ['', ''];
+      let raw: string;
+      if (typeof iso === 'number') {
+        // 兼容毫秒/秒级时间戳
+        const d = new Date(iso < 1e12 ? iso * 1000 : iso);
+        if (isNaN(d.getTime())) return ['', ''];
+        raw = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+      } else {
+        raw = String(iso).trim();
       }
+      // 已是 "YYYY-MM-DD HH:mm[:ss]" 文本直接拆分
+      const plain = raw.match(/^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})/);
+      if (plain) return [plain[1], plain[2]];
       const d = new Date(raw);
-      if (isNaN(d.getTime())) return ['', ''];
+      if (isNaN(d.getTime())) {
+        // 兜底：把原始串当日期，时间留空，至少不打印成 "-"
+        return [raw, ''];
+      }
       const pad = (n: number) => String(n).padStart(2, '0');
       return [
         `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`,
@@ -356,7 +366,9 @@ export default function EmrLongTermOrdersPage() {
     const rowsHtml = orders.length === 0
       ? '<tr><td colspan="9" style="text-align:center;padding:40px;color:#94a3b8;">暂无医嘱记录</td></tr>'
       : orders.map((order: HisOrder) => {
-          const [startDate, startTime] = splitDateTime(order.startTime || order.createdAt);
+          const [startDate, startTime] = splitDateTime(
+            order.startTime || order.createdAt || (order as unknown as { updatedAt?: string }).updatedAt,
+          );
           const [stopDate, stopTime] = splitDateTime(order.stopTime);
           const categoryCn = ORDER_CATEGORY_TO_CN[order.orderCategory] || '其他';
           const isStopped = order.status === 'stopped' || order.status === 'cancelled';
@@ -416,6 +428,10 @@ export default function EmrLongTermOrdersPage() {
   .print-table { width: 100%; border-collapse: collapse; font-size: 12px; table-layout: fixed; }
   .print-table th, .print-table td { border: 1px solid #000; padding: 5px 4px; text-align: left; vertical-align: middle; }
   .print-table th { background: transparent; font-weight: bold; text-align: center; color: #000; white-space: nowrap; font-size: 11.5px; }
+  .print-table thead { display: table-header-group; }
+  .print-table tbody { display: table-row-group; }
+  .print-table tr { page-break-inside: avoid; break-inside: avoid; }
+  .print-table td { word-break: break-word; overflow-wrap: anywhere; }
   .print-footer { margin-top: 16px; display: flex; justify-content: space-between; font-size: 12px; color: #64748b; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -455,18 +471,18 @@ export default function EmrLongTermOrdersPage() {
   <table class="print-table">
     <thead>
       <tr>
-        <th rowspan="2" style="width:14%;">日期</th>
+        <th rowspan="2" style="width:10%;">日期</th>
         <th rowspan="2" style="width:6%;">时间</th>
-        <th rowspan="2" style="width:20%;">医嘱</th>
-        <th rowspan="2" style="width:10%;">医生签名</th>
+        <th rowspan="2" style="width:32%;">医嘱</th>
+        <th rowspan="2" style="width:11%;">医生签名</th>
         <th rowspan="2" style="width:9%;">护士签名</th>
-        <th colspan="2" style="width:22%;">停止</th>
-        <th rowspan="2" style="width:10%;">医生签名</th>
-        <th rowspan="2" style="width:9%;">护士签名</th>
+        <th colspan="2" style="width:16%;">停止</th>
+        <th rowspan="2" style="width:8%;">医生签名</th>
+        <th rowspan="2" style="width:8%;">护士签名</th>
       </tr>
       <tr>
-        <th style="width:11%;">日期</th>
-        <th style="width:11%;">时间</th>
+        <th style="width:9%;">日期</th>
+        <th style="width:7%;">时间</th>
       </tr>
     </thead>
     <tbody>
@@ -633,8 +649,11 @@ export default function EmrLongTermOrdersPage() {
                         order.orderCategory === 'drug' &&
                         displayStatus === 'verified' &&
                         (order.pharmacyStatus === 'none' || order.pharmacyStatus === 'not_applicable' || !order.pharmacyStatus);
-                      const startDateStr = order.startTime
-                        ? new Date(order.startTime).toLocaleDateString('zh-CN')
+                      // 兼容后端只返回 createdAt（历史/垫片数据无 startTime）的情况，避免日期显示成 "-"
+                      const startRaw = order.startTime || order.createdAt
+                        || (order as unknown as { updatedAt?: string }).updatedAt;
+                      const startDateStr = startRaw
+                        ? new Date(startRaw).toLocaleDateString('zh-CN')
                         : '';
                       const stopDateStr = order.stopTime
                         ? new Date(order.stopTime).toLocaleDateString('zh-CN')
