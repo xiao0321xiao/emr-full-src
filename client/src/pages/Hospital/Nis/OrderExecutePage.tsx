@@ -609,6 +609,39 @@ export default function OrderExecutePage() {
     scrollListTop();
   };
 
+  /* 批量操作先弹确认：一次动多名患者的医嘱，必须让护士看清条数再落库 */
+  const [batchConfirm, setBatchConfirm] = useState<{ action: 'verify' | 'execute' | 'pharmacy' | 'sign'; count: number } | null>(null);
+  const BATCH_ACTION_TEXT: Record<'verify' | 'execute' | 'pharmacy' | 'sign', { title: string; desc: string; ok: string }> = {
+    verify: { title: '批量核对医嘱', desc: '将把勾选的医嘱标记为「已核对」，核对人记为你当前选择的护士。', ok: '确认核对' },
+    execute: { title: '批量执行医嘱', desc: '将对勾选的医嘱登记执行时间与执行护士，执行后不可撤销。', ok: '确认执行' },
+    pharmacy: { title: '批量发送药房', desc: '将把勾选的药品医嘱推送至住院药房备药。', ok: '确认发送' },
+    sign: { title: '批量补签名', desc: '将为当前列表所有未签名医嘱补签当前护士签名（不改动医嘱状态）。', ok: '确认签名' },
+  };
+
+  const askBatch = (action: 'verify' | 'execute' | 'pharmacy' | 'sign', count: number) => {
+    if (count === 0) {
+      toast.info('没有符合条件的医嘱');
+      return;
+    }
+    if (action !== 'pharmacy' && !requireNamedNurse()) return;
+    setBatchConfirm({ action, count });
+  };
+
+  const runConfirmedBatch = () => {
+    const action = batchConfirm?.action;
+    setBatchConfirm(null);
+    if (!action) return;
+    if (action === 'verify') void batchVerify();
+    else if (action === 'execute') void batchExecute();
+    else if (action === 'pharmacy') void batchSendToPharmacy();
+    else void batchSign();
+  };
+
+  const askBatchVerify = () => askBatch('verify', filtered.filter((o) => selectedIds.has(o.id) && canVerify(o)).length);
+  const askBatchExecute = () => askBatch('execute', filtered.filter((o) => selectedIds.has(o.id) && canExecute(o)).length);
+  const askBatchPharmacy = () => askBatch('pharmacy', filtered.filter((o) => selectedIds.has(o.id) && canSendToPharmacy(o)).length);
+  const askBatchSign = () => askBatch('sign', unsignedCount);
+
   const batchVerify = () => {
     if (!requireNamedNurse()) return;
     return runBatch(
@@ -736,6 +769,7 @@ export default function OrderExecutePage() {
 
   /* 打印 A4 医嘱执行单：沿用全站统一院徽表头，护士可直接打印签字核对 */
   const printExecutionSheet = () => {
+    if (filtered.length === 0) return;
     const scopeText = scopeFilter === 'all' ? '全部患者' : scopeFilter === 'inpatient' ? '住院患者' : '门诊患者';
     const executedCount = filtered.filter((o) => o.status === 'executed').length;
     const rows: string[] = [];
@@ -1105,20 +1139,20 @@ ${headerHtml}
             </label>
             <span className="text-xs text-slate-400">已选 {selectedIds.size} 条</span>
             <div className="flex items-center gap-2 ml-auto">
-              <Button size="sm" variant="outline" className="h-7 text-xs" onClick={batchVerify} disabled={selectedIds.size === 0}>
+              <Button size="sm" variant="outline" className="h-7 text-xs" onClick={askBatchVerify} disabled={selectedIds.size === 0}>
                 一键核对
               </Button>
-              <Button size="sm" variant="outline" className="h-7 text-xs" onClick={batchExecute} disabled={selectedIds.size === 0}>
+              <Button size="sm" variant="outline" className="h-7 text-xs" onClick={askBatchExecute} disabled={selectedIds.size === 0}>
                 一键执行
               </Button>
-              <Button size="sm" variant="outline" className="h-7 text-xs" onClick={batchSendToPharmacy} disabled={selectedIds.size === 0}>
+              <Button size="sm" variant="outline" className="h-7 text-xs" onClick={askBatchPharmacy} disabled={selectedIds.size === 0}>
                 一键发送药房
               </Button>
               <Button
                 size="sm"
                 variant="outline"
                 className="h-7 text-xs border-emerald-300 text-emerald-700 hover:bg-emerald-50"
-                onClick={() => void batchSign()}
+                onClick={askBatchSign}
                 disabled={unsignedCount === 0}
                 title={`对当前列表 ${unsignedCount} 条未签名医嘱补签「${activeNurse}」`}
               >
@@ -1455,6 +1489,32 @@ ${headerHtml}
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowDetail(false)}>
               关闭
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 批量操作确认弹窗 */}
+      <Dialog open={!!batchConfirm} onOpenChange={(open) => { if (!open) setBatchConfirm(null); }}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="text-base">
+              {batchConfirm ? BATCH_ACTION_TEXT[batchConfirm.action].title : ''}
+            </DialogTitle>
+          </DialogHeader>
+          {batchConfirm && (
+            <div className="space-y-2 text-sm">
+              <div className="text-slate-600">{BATCH_ACTION_TEXT[batchConfirm.action].desc}</div>
+              <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-slate-700">
+                本次共 <span className="font-semibold text-blue-700">{batchConfirm.count}</span> 条医嘱
+              </div>
+              <div className="text-xs text-slate-500">操作人：{activeNurse}</div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setBatchConfirm(null)}>取消</Button>
+            <Button onClick={runConfirmedBatch}>
+              {batchConfirm ? BATCH_ACTION_TEXT[batchConfirm.action].ok : '确认'}
             </Button>
           </DialogFooter>
         </DialogContent>
