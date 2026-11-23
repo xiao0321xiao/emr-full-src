@@ -677,6 +677,19 @@ export default function OrderExecutePage() {
         </div>
       </div>
 
+      {/* 后端不可用提示：此时列表是本地工作台草稿，必须让护士知道数据来源 */}
+      {loadError && orders.length > 0 && (
+        <div className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <span className="flex-1">
+            医嘱后端暂时不可用（{loadError}），当前列表显示本地工作台草稿 {orders.length} 条，核对/执行时会自动补推落库；恢复后点「重新加载」同步后端数据。
+          </span>
+          <Button variant="outline" size="sm" className="h-7 text-xs shrink-0" onClick={() => void fetchOrders()}>
+            <RefreshCw className="w-3.5 h-3.5 mr-1" /> 重新加载
+          </Button>
+        </div>
+      )}
+
       {/* 统计 */}
       <div className="grid grid-cols-4 gap-3" data-ai-section-type="card-stat">
         <Card className="overflow-hidden">
@@ -1043,6 +1056,11 @@ export default function OrderExecutePage() {
                             <div className="font-medium text-slate-800">{order.patientName || '-'}</div>
                             {order.orderUrgency === 'stat' && (
                               <Badge variant="destructive" className="text-xs">急</Badge>
+                            )}
+                            {isLocalDraftId(order.id) && (
+                              <Badge variant="secondary" className="text-[10px] text-amber-700 bg-amber-100" title="来自医师工作台本地草稿，核对/执行时会自动落库">
+                                本地
+                              </Badge>
                             )}
                           </div>
                         </td>
