@@ -445,7 +445,11 @@ export default function ConsentAnesthesiaPage() {
           </div>
           <div>
             <h2 className="text-xl font-bold text-slate-800">麻醉知情同意书</h2>
-            <p className="text-sm text-slate-500">患者：{form.patientName} · {form.patientGender} · {formatAge(form.patientAge)}</p>
+            <p className="text-sm text-slate-500">
+              患者：{form.patientName || '未选择'}
+              {form.patientGender && form.patientGender !== '-' && form.patientGender !== '—' ? ` · ${form.patientGender}` : ''}
+              {formatAge(form.patientAge) && formatAge(form.patientAge) !== '-' && formatAge(form.patientAge) !== '—' ? ` · ${formatAge(form.patientAge)}` : ''}
+            </p>
           </div>
         </div>
          <div className="flex items-center gap-2">

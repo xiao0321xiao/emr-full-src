@@ -464,7 +464,11 @@ export default function ConsentInvoluntaryPage() {
              </div>
              <div>
                <h2 className="text-xl font-bold text-slate-800">非自愿住院通知书</h2>
-               <p className="text-sm text-slate-500">患者：{patientName} · {patientGender} · {formatAge(patientAge)}</p>
+               <p className="text-sm text-slate-500">
+                 患者：{patientName || '未选择'}
+                 {patientGender && patientGender !== '-' && patientGender !== '—' ? ` · ${patientGender}` : ''}
+                 {formatAge(patientAge) && formatAge(patientAge) !== '-' && formatAge(patientAge) !== '—' ? ` · ${formatAge(patientAge)}` : ''}
+               </p>
              </div>
            </div>
            <div className="flex items-center gap-2">
