@@ -315,7 +315,7 @@ export default function CategoryDocList({
                           <FileText size={20} className="text-blue-600" />
                         </div>
                         <div className="min-w-0 flex-1">
-                          <div className="font-medium text-slate-800 truncate">
+                          <div className="font-medium text-slate-800 leading-snug line-clamp-2" title={doc.name}>
                             {doc.name}
                           </div>
                           <div className="text-xs text-slate-400 mt-0.5">
