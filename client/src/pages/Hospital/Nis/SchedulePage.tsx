@@ -28,7 +28,6 @@ import {
   DialogFooter,
 } from '@client/src/components/ui/dialog';
 import { Label } from '@client/src/components/ui/label';
-import { Input } from '@client/src/components/ui/input';
 import {
   Select,
   SelectTrigger,
@@ -38,6 +37,7 @@ import {
 } from '@client/src/components/ui/select';
 import { NurseSelect } from '@client/src/components/selectors';
 import { useRoleUsers } from '@client/src/hooks/useRoleUsers';
+import { listNurseSchedules, upsertNurseSchedule } from '@client/src/api/his';
 
 interface Nurse {
   id: string;
@@ -70,6 +70,31 @@ function generateDates(baseDate: Date): string[] {
   return result;
 }
 
+function toIsoDate(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+function buildWeekInfo(weekOffset: number) {
+  const monday = new Date();
+  monday.setDate(monday.getDate() + weekOffset * 7);
+  const dayOfWeek = monday.getDay();
+  monday.setDate(monday.getDate() + (dayOfWeek === 0 ? -6 : 1 - dayOfWeek));
+  const isoDates = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(monday);
+    d.setDate(monday.getDate() + i);
+    return toIsoDate(d);
+  });
+  const nextMonday = new Date(monday);
+  nextMonday.setDate(monday.getDate() + 7);
+  return {
+    baseDate: monday,
+    dates: generateDates(monday),
+    isoDates,
+    startDate: isoDates[0],
+    endDate: toIsoDate(nextMonday),
+  };
+}
+
 export default function SchedulePage() {
   const { users: roleNurses, loading } = useRoleUsers({ role: 'nurse' });
   const nurses = useMemo<Nurse[]>(
@@ -83,50 +108,56 @@ export default function SchedulePage() {
   const [selectedDay, setSelectedDay] = useState('0');
   const [selectedShift, setSelectedShift] = useState('白班');
   const [schedule, setSchedule] = useState<Record<string, string[]>>({});
+  const [scheduleLoading, setScheduleLoading] = useState(false);
+  const weekInfo = useMemo(() => buildWeekInfo(currentWeek), [currentWeek]);
+  const { baseDate, dates: DATES, isoDates, startDate, endDate } = weekInfo;
 
   useEffect(() => {
-    if (nurses.length === 0) return;
-    setSchedule((prev) => {
-      let changed = false;
-      const next = { ...prev };
-      for (const nurse of nurses) {
-        if (!next[nurse.id]) {
-          next[nurse.id] = [...EMPTY_WEEK];
-          changed = true;
-        }
-      }
-      return changed ? next : prev;
-    });
+    if (nurses.length === 0) {
+      setSchedule({});
+      return;
+    }
     setSelectedNurse((prev) => (prev && nurses.some((n) => n.id === prev) ? prev : nurses[0].id));
   }, [nurses]);
 
-  const baseDate = new Date();
-  baseDate.setDate(baseDate.getDate() + currentWeek * 7);
-  const dayOfWeek = baseDate.getDay();
-  const mondayOffset = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
-  baseDate.setDate(baseDate.getDate() + mondayOffset);
-  const DATES = generateDates(baseDate);
-
-  // 统计各班次人数
-  const shiftStats = WEEK_DAYS.map((_, dayIdx) => {
-    const stats: Record<string, number> = {};
-    nurses.forEach((nurse) => {
-      const shift = schedule[nurse.id][dayIdx];
-      stats[shift] = (stats[shift] || 0) + 1;
-    });
-    return stats;
-  });
+  useEffect(() => {
+    let cancelled = false;
+    const loadSchedule = async () => {
+      if (nurses.length === 0) return;
+      setScheduleLoading(true);
+      const next: Record<string, string[]> = {};
+      for (const nurse of nurses) next[nurse.id] = [...EMPTY_WEEK];
+      try {
+        const data = await listNurseSchedules({ startDate, endDate, pageSize: 1000 });
+        for (const item of data.items) {
+          const dayIdx = isoDates.indexOf(item.scheduleDate);
+          if (dayIdx < 0 || !next[item.nurseId]) continue;
+          next[item.nurseId][dayIdx] = item.shiftType;
+        }
+        if (!cancelled) setSchedule(next);
+      } catch (err) {
+        if (!cancelled) {
+          toast.error(err instanceof Error ? err.message : '排班加载失败');
+          setSchedule(next);
+        }
+      } finally {
+        if (!cancelled) setScheduleLoading(false);
+      }
+    };
+    void loadSchedule();
+    return () => { cancelled = true; };
+  }, [nurses, startDate, endDate, isoDates]);
 
   const totalOnDuty = (dayIdx: number) => {
     return nurses.filter((n) => {
-      const s = schedule[n.id][dayIdx];
+      const s = schedule[n.id]?.[dayIdx] ?? '休息';
       return s !== '休息' && s !== '休假';
     }).length;
   };
 
   const handleExport = () => {
     const headers = ['护士', ...WEEK_DAYS.map((d, i) => `${d}(${DATES[i]})`)];
-    const rows = nurses.map((nurse) => [nurse.name, ...schedule[nurse.id]]);
+    const rows = nurses.map((nurse) => [nurse.name, ...(schedule[nurse.id] || EMPTY_WEEK)]);
     const csvContent = [headers, ...rows].map((row) => row.join(',')).join('\n');
     const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
@@ -138,27 +169,36 @@ export default function SchedulePage() {
     toast.success('排班表已导出');
   };
 
-  const confirmAdjust = () => {
+  const confirmAdjust = async () => {
     if (!selectedNurse) {
       toast.error('请选择护士');
       return;
     }
     const dayIdx = parseInt(selectedDay, 10);
     if (isNaN(dayIdx) || dayIdx < 0 || dayIdx > 6) return;
-    setSchedule((prev) => {
-      const nurseSchedule = [...(prev[selectedNurse] || [])];
-      nurseSchedule[dayIdx] = selectedShift;
-      return { ...prev, [selectedNurse]: nurseSchedule };
-    });
-    const nurse = nurses.find((n) => n.id === selectedNurse);
-    toast.success(`已调整 ${nurse?.name || ''} ${WEEK_DAYS[dayIdx]} 的班次为：${selectedShift}`);
-    setShowAddDialog(false);
+    try {
+      await upsertNurseSchedule({
+        nurseId: selectedNurse,
+        scheduleDate: isoDates[dayIdx],
+        shiftType: selectedShift,
+      });
+      setSchedule((prev) => {
+        const nurseSchedule = [...(prev[selectedNurse] || EMPTY_WEEK)];
+        nurseSchedule[dayIdx] = selectedShift;
+        return { ...prev, [selectedNurse]: nurseSchedule };
+      });
+      const nurse = nurses.find((n) => n.id === selectedNurse);
+      toast.success(`已保存 ${nurse?.name || ''} ${WEEK_DAYS[dayIdx]} 的班次：${selectedShift}`);
+      setShowAddDialog(false);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '排班保存失败');
+    }
   };
 
   const openAdjustDialog = (nurseId: string, dayIdx: number) => {
     setSelectedNurse(nurseId);
     setSelectedDay(String(dayIdx));
-    setSelectedShift(schedule[nurseId][dayIdx] || '休息');
+    setSelectedShift(schedule[nurseId]?.[dayIdx] || '休息');
     setShowAddDialog(true);
   };
 
@@ -253,6 +293,12 @@ export default function SchedulePage() {
                 <tr>
                   <td colSpan={8} className="px-3 py-10 text-center text-sm text-slate-400">
                     {loading ? '正在加载护士账号…' : '暂无护士账号，请先在用户管理中维护护士角色'}
+                  </td>
+                </tr>
+              ) : scheduleLoading ? (
+                <tr>
+                  <td colSpan={8} className="px-3 py-10 text-center text-sm text-slate-400">
+                    正在加载本周排班…
                   </td>
                 </tr>
               ) : nurses.map((nurse) => (
@@ -426,9 +472,8 @@ export default function SchedulePage() {
                 </SelectContent>
               </Select>
             </div>
-            <div className="space-y-1">
-              <Label className="text-xs">调整原因</Label>
-              <Input className="h-9 text-sm" placeholder="请输入调整原因..." />
+            <div className="rounded-md bg-blue-50 text-blue-700 text-xs p-3 leading-relaxed">
+              班次将按护士账号与日期写入后端排班表；选择“休息”或“休假”会清除该日已保存班次。
             </div>
           </div>
           <DialogFooter>

@@ -2,6 +2,7 @@ import {
   Controller,
   Get,
   Post,
+  Put,
   Patch,
   Delete,
   Param,
@@ -3618,6 +3619,25 @@ export class HisController {
       startDate,
       endDate,
       pageSize: pageSize ? parseInt(pageSize, 10) : undefined,
+    });
+  }
+
+  // 保存/更新护士某天排班，休息与休假会清除已落库班次
+  @Put('schedules/nurse')
+  async upsertNurseSchedule(
+    @Body() body: { nurseId?: string; scheduleDate?: string; shiftType?: string; departmentId?: string },
+  ): Promise<{ success: boolean; id?: string; cleared?: boolean }> {
+    if (!body?.nurseId || !body?.scheduleDate || !body?.shiftType) {
+      throw new BadRequestException('护士、排班日期与班次不能为空');
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(body.scheduleDate)) {
+      throw new BadRequestException('排班日期格式应为 YYYY-MM-DD');
+    }
+    return this.hisService.upsertNurseSchedule({
+      nurseId: body.nurseId,
+      scheduleDate: body.scheduleDate,
+      shiftType: body.shiftType,
+      departmentId: body.departmentId,
     });
   }
 
