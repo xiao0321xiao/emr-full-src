@@ -29,12 +29,15 @@ import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { printDocument } from './utils/print-utils';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
-import { getAllRecords, saveRecord } from '@client/src/data/clinic';
-import type { ClinicRecord } from '@client/src/data/clinic';
+import {
+  listQcClinicRecords,
+  approveClinicRecordQc,
+  rejectClinicRecordQc,
+  updateClinicRecord,
+} from '@client/src/api/his/clinic-records';
 import { getDocRecord, listDocRecords, updateDocRecord } from '@client/src/api/emr-docs';
 import { useHisAuth } from '@client/src/hooks/useHisAuth';
-import { getAllGlobalPatients } from '@client/src/utils/patient-store';
-import type { DocRecord } from '@shared/api.interface';
+import type { ClinicRecord, DocRecord } from '@shared/api.interface';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
 
@@ -61,8 +64,6 @@ interface QualityRecord {
   diagnosis?: string;
   visitDate?: string;
 }
-
-const QC_STORAGE_KEY = 'emr_quality_records';
 
 /** 电子病历文书（doc_records）转质控列表项，使提交后的文书进入待质控队列 */
 function docRecordToQuality(rec: DocRecord): QualityRecord {
@@ -133,6 +134,31 @@ function docRecordToQuality(rec: DocRecord): QualityRecord {
   };
 }
 
+/** 门诊病历转质控列表项，数据来自 /api/his/qc/clinic-records */
+function clinicRecordToQuality(rec: ClinicRecord): QualityRecord {
+  const diagnosis = (rec.diagnoses || [])
+    .map((d) => d.displayName || d.diseaseKey || '')
+    .filter(Boolean)
+    .join('、');
+  return {
+    id: rec.id,
+    recordNo: rec.recordNo || rec.id.slice(0, 8),
+    patientName: rec.patientName || '未知患者',
+    department: rec.departments?.[0] || rec.department || '未填科室',
+    score: 0,
+    doctor: rec.doctorName || '',
+    time: rec.visitDate || String(rec.createdAt || '').slice(0, 10),
+    status: rec.qcStatus === 'rejected' ? '已退回' : '待质控',
+    content: rec.chiefComplaint || '',
+    source: 'clinic',
+    gender: rec.gender,
+    age: rec.age,
+    diagnosis,
+    visitDate: rec.visitDate,
+    issues: rec.qcStatus === 'rejected' ? rec.qcComment : undefined,
+  };
+}
+
 /** 把质控结果写入文书 formData 的 _qc 字段，随文书落库跨端同步 */
 async function saveDocQc(
   id: string,
@@ -159,148 +185,6 @@ async function saveDocQc(
       _qc: JSON.stringify({ ...meta, ...patch }),
     },
   });
-}
-
-/** 本地保存的 8 类住院文书：提交后状态为 pending-review，需纳入质控队列 */
-const LOCAL_EMR_DOCS: Array<{ key: string; label: string }> = [
-  { key: 'emr_inpatient_record', label: '住院病人病历' },
-  { key: 'emr_admission_note', label: '入院记录' },
-  { key: 'emr_first_course', label: '首次病程记录' },
-  { key: 'emr_discharge_summary', label: '出院小结' },
-  { key: 'emr_postop_course', label: '术后首次病程记录' },
-  { key: 'emr_preop_summary', label: '术前小结' },
-  { key: 'emr_readmission_note', label: '再入院记录' },
-  { key: 'emr_death_record', label: '死亡记录' },
-];
-
-function setLocalDocStatus(key: string, status: 'draft' | 'pending-review' | 'completed'): void {
-  try {
-    const raw = localStorage.getItem(key);
-    if (!raw) return;
-    const data = JSON.parse(raw) as Record<string, unknown>;
-    localStorage.setItem(key, JSON.stringify({ ...data, status }));
-  } catch (e) {
-    logger.error('同步本地文书质控状态失败', e);
-  }
-}
-
-function loadLocalPendingDocs(): QualityRecord[] {
-  const patients = getAllGlobalPatients();
-  const patientMap = new Map(patients.map((p) => [p.id, p]));
-  const result: QualityRecord[] = [];
-  for (let i = 0; i < localStorage.length; i += 1) {
-    const key = localStorage.key(i);
-    if (!key) continue;
-    const def = LOCAL_EMR_DOCS.find((d) => key.startsWith(`${d.key}_`));
-    if (!def) continue;
-    try {
-      const data = JSON.parse(localStorage.getItem(key) || '{}') as Record<string, unknown>;
-      if (data.status !== 'pending-review') continue;
-      const patientId = key.slice(def.key.length + 1);
-      const patient = patientMap.get(patientId);
-      result.push({
-        id: key,
-        recordNo: patient?.inpatientNo || patient?.patientNo || patientId,
-        patientName: patient?.name || String(data.patientName || '') || '未知患者',
-        department: patient?.department || '电子病历',
-        score: 0,
-        doctor: String(data.signingDoctor || data.doctorName || ''),
-        time: String(data.savedAt || data.submitTime || data.updatedAt || '').slice(0, 10),
-        status: '待质控',
-        content: String(data.content || data.richHtml || def.label).slice(0, 5000),
-        diagnosis: patient?.diagnosis || '',
-        source: 'local',
-      });
-    } catch {
-      // 单个损坏的本地记录不影响其余质控队列
-    }
-  }
-  return result;
-}
-
-function loadQualityRecords(): QualityRecord[] {
-  const results: QualityRecord[] = [];
-  const seen = new Set<string>();
-
-  // 1. 从 localStorage 质控记录读取
-  try {
-    const raw = localStorage.getItem(QC_STORAGE_KEY);
-    if (raw) {
-      const saved = JSON.parse(raw) as QualityRecord[];
-      if (Array.isArray(saved)) {
-        for (const r of saved) {
-          seen.add(r.id);
-          results.push(r);
-        }
-      }
-    }
-  } catch (e) {
-    logger.warn('读取质控记录失败', e);
-  }
-
-  // 2. 从 clinic_records 读取待质控病历
-  try {
-    const clinicRecords = getAllRecords();
-    for (const rec of clinicRecords) {
-      if (seen.has(rec.id)) continue;
-      // 状态为待质控 或 qcStatus 为 pending
-      const isPending = rec.status === '待质控' || rec.qcStatus === 'pending';
-      const isRejected = rec.qcStatus === 'rejected';
-      if (!isPending && !isRejected) continue;
-      const diagnosisText = rec.diagnoses?.[0]?.displayName
-        || rec.diagnoses?.[0]?.diseaseKey
-        || '';
-      results.push({
-        id: rec.id,
-        recordNo: rec.recordNo,
-        patientName: rec.patientName || '未知患者',
-        department: rec.departments?.[0] || rec.department || '未填科室',
-        score: 0,
-        doctor: rec.doctorName || '',
-        time: rec.visitDate || String(rec.createdAt ?? '').slice(0, 10) || '',
-        status: isRejected ? '已退回' : '待质控',
-        content: rec.chiefComplaint || '',
-        source: 'clinic',
-        gender: rec.gender,
-        age: rec.age,
-        diagnosis: diagnosisText,
-        visitDate: rec.visitDate,
-      });
-      seen.add(rec.id);
-    }
-  } catch (e) {
-    logger.warn('从门诊病历加载待质控记录失败', e);
-  }
-
-  // 按时间倒序
-  results.sort((a, b) => (b.time || '').localeCompare(a.time || ''));
-  return results;
-}
-
-function saveQualityRecords(records: QualityRecord[]): void {
-  try {
-    // 只保存手动质控/有结果的记录到独立存储
-    const toSave = records.filter((r) => r.qcLevel || r.score > 0 || r.qcOpinion);
-    localStorage.setItem(QC_STORAGE_KEY, JSON.stringify(toSave));
-  } catch (e) {
-    logger.error('保存质控记录失败', e);
-  }
-}
-
-function setClinicQcStatus(id: string, status: 'pending' | 'approved' | 'rejected', opinion?: string): void {
-  try {
-    const rec = getAllRecords().find((r) => r.id === id);
-    if (rec) {
-      const updated: ClinicRecord = {
-        ...rec,
-        qcStatus: status,
-        qcComment: opinion || rec.qcComment || '',
-      };
-      saveRecord(updated);
-    }
-  } catch (e) {
-    logger.warn('更新病历质控状态失败', e);
-  }
 }
 
 const HOSPITAL_NAME = '奶龙国第一人民医院';
@@ -345,38 +229,38 @@ export default function QualityListPage() {
   const [editSuggestions, setEditSuggestions] = useState('');
   const [viewMode, setViewMode] = useState(false);
 
-  // 初始化加载质控记录：本地质控台账 + 门诊病历 + 已提交的电子病历文书
+  // 初始化加载质控队列：门诊病历走 /api/his/qc/clinic-records，住院文书走 doc_records
   useEffect(() => {
     let alive = true;
-    const base = loadQualityRecords();
-    const localDocs = loadLocalPendingDocs();
-    const baseIds = new Set(base.map((r) => r.id));
-    setRecords([
-      ...base,
-      ...localDocs.filter((r) => !baseIds.has(r.id)),
-    ].sort((a, b) => (b.time || '').localeCompare(a.time || '')));
-    void listDocRecords()
-      .then((res) => {
-        if (!alive) return;
-        const pendingDocs = (res.items || []).filter(
-          (r) =>
-            r.status === 'pending_review' ||
-            r.status === 'qc_pending' ||
-            (r.status === 'qc_done' && typeof r.formData?.['_qc'] === 'string'),
-        );
-        if (pendingDocs.length === 0) return;
-        setRecords((prev) => {
-          const seen = new Set(prev.map((r) => r.id));
-          const added = pendingDocs
-            .filter((r) => !seen.has(r.id))
-            .map(docRecordToQuality);
-          if (added.length === 0) return prev;
-          return [...prev, ...added].sort((a, b) => (b.time || '').localeCompare(a.time || ''));
-        });
-      })
-      .catch((err: unknown) => {
-        logger.warn('读取电子病历文书待质控队列失败', err);
-      });
+    const loadAll = async (): Promise<void> => {
+      const [pendingRes, rejectedRes, docRes] = await Promise.all([
+        listQcClinicRecords({ page: 1, pageSize: 100, status: 'pending' }),
+        listQcClinicRecords({ page: 1, pageSize: 100, status: 'rejected' }),
+        listDocRecords(),
+      ]);
+      if (!alive) return;
+      const clinicSeen = new Set<string>();
+      const clinicItems: QualityRecord[] = [];
+      for (const rec of [...(pendingRes.items || []), ...(rejectedRes.items || [])]) {
+        if (clinicSeen.has(rec.id)) continue;
+        clinicSeen.add(rec.id);
+        clinicItems.push(clinicRecordToQuality(rec));
+      }
+      const pendingDocs = (docRes.items || []).filter(
+        (r) =>
+          r.status === 'pending_review' ||
+          r.status === 'qc_pending' ||
+          typeof r.formData?.['_qc'] === 'string',
+      );
+      setRecords(
+        [...clinicItems, ...pendingDocs.map(docRecordToQuality)]
+          .sort((a, b) => (b.time || '').localeCompare(a.time || '')),
+      );
+    };
+    void loadAll().catch((err: unknown) => {
+      logger.warn('加载质控队列失败', err);
+      toast.error('加载质控队列失败，请稍后重试');
+    });
     return () => {
       alive = false;
     };
@@ -385,15 +269,13 @@ export default function QualityListPage() {
   const handleApprove = (id: string) => {
     const target = records.find((r) => r.id === id);
     const now = new Date().toISOString().slice(0, 10);
-    setRecords((prev) => {
-      const updated = prev.map((r) =>
+    setRecords((prev) =>
+      prev.map((r) =>
         r.id === id
           ? { ...r, status: '已完成' as const, qcDoctor: qcDoctorName, qcTime: now }
           : r
-      );
-      saveQualityRecords(updated);
-      return updated;
-    });
+      )
+    );
     if (target?.source === 'doc') {
       void saveDocQc(id, {
         status: '已完成',
@@ -402,12 +284,13 @@ export default function QualityListPage() {
         qcTime: now,
       }, 'qc_done').catch((err: unknown) => {
         logger.error('更新电子病历文书质控状态失败', err);
-        toast.error('质控结果已本地保存，但文书状态同步失败，请稍后重试');
+        toast.error('质控结果已本地显示，但文书状态同步失败，请稍后重试');
       });
-    } else if (target?.source === 'local') {
-      setLocalDocStatus(id, 'completed');
-    } else {
-      setClinicQcStatus(id, 'approved');
+    } else if (target?.source === 'clinic') {
+      void approveClinicRecordQc(id).catch((err: unknown) => {
+        logger.error('门诊病历质控通过失败', err);
+        toast.error('门诊病历质控状态同步失败，请稍后重试');
+      });
     }
     toast.success('质控审核已通过');
   };
@@ -435,8 +318,8 @@ export default function QualityListPage() {
       : qcLevel === '乙级' ? (qcScore >= 75 && qcScore < 90 ? qcScore : 82)
       : (qcScore < 75 ? qcScore : 70);
 
-    setRecords((prev) => {
-      const updated = prev.map((r) =>
+    setRecords((prev) =>
+      prev.map((r) =>
         r.id === currentQcId
           ? {
               ...r,
@@ -446,17 +329,11 @@ export default function QualityListPage() {
               qcDoctor: qcDoctorName,
               qcTime: now,
               score,
-              suggestions: qcLevel === '甲级'
-                ? '病历书写规范，内容完整，诊断明确，诊疗方案合理。'
-                : qcLevel === '乙级'
-                  ? '病历存在一定缺陷，建议补充完善相关内容。'
-                  : '病历存在较严重缺陷，需重新书写并再次提交质控。',
+              suggestions: qcOpinion,
             }
           : r
-      );
-      saveQualityRecords(updated);
-      return updated;
-    });
+      )
+    );
 
     if (target?.source === 'doc') {
       void saveDocQc(currentQcId, {
@@ -466,19 +343,16 @@ export default function QualityListPage() {
         qcOpinion,
         qcDoctor: qcDoctorName,
         qcTime: now,
-        suggestions: qcLevel === '甲级'
-          ? '病历书写规范，内容完整，诊断明确，诊疗方案合理。'
-          : qcLevel === '乙级'
-            ? '病历存在一定缺陷，建议补充完善相关内容。'
-            : '病历存在较严重缺陷，需重新书写并再次提交质控。',
+        suggestions: qcOpinion,
       }, 'qc_done').catch((err: unknown) => {
         logger.error('质控完成后同步文书状态失败', err);
-        toast.error('质控评分已保存，但文书状态同步失败，请稍后重试');
+        toast.error('质控评分已本地显示，但文书状态同步失败，请稍后重试');
       });
-    } else if (target?.source === 'local') {
-      setLocalDocStatus(currentQcId, 'completed');
-    } else {
-      setClinicQcStatus(currentQcId, 'approved', qcOpinion);
+    } else if (target?.source === 'clinic') {
+      void approveClinicRecordQc(currentQcId, qcOpinion).catch((err: unknown) => {
+        logger.error('门诊病历质控完成状态同步失败', err);
+        toast.error('门诊病历质控状态同步失败，请稍后重试');
+      });
     }
     setQcDialogOpen(false);
     setCurrentQcId(null);
@@ -486,9 +360,21 @@ export default function QualityListPage() {
   };
 
   const handleSubmitReview = (id: string) => {
+    const target = records.find((r) => r.id === id);
     setRecords((prev) =>
       prev.map((r) => (r.id === id ? { ...r, status: '质控中' as const } : r))
     );
+    if (target?.source === 'doc') {
+      void saveDocQc(id, { status: '待质控' }, 'qc_pending').catch((err: unknown) => {
+        logger.error('重新提交文书质控失败', err);
+        toast.error('重新提交质控失败，请稍后重试');
+      });
+    } else if (target?.source === 'clinic') {
+      void updateClinicRecord(id, { qcStatus: 'pending' }).catch((err: unknown) => {
+        logger.error('重新提交门诊病历质控失败', err);
+        toast.error('重新提交质控失败，请稍后重试');
+      });
+    }
     toast.success('已提交质控审核');
   };
 
@@ -499,15 +385,13 @@ export default function QualityListPage() {
     }
     const target = records.find((r) => r.id === currentRejectId);
     const now = new Date().toISOString().slice(0, 10);
-    setRecords((prev) => {
-      const updated = prev.map((r) =>
+    setRecords((prev) =>
+      prev.map((r) =>
         r.id === currentRejectId
           ? { ...r, status: '已退回' as const, issues: rejectReason, qcDoctor: qcDoctorName, qcTime: now }
           : r
-      );
-      saveQualityRecords(updated);
-      return updated;
-    });
+      )
+    );
     if (target?.source === 'doc') {
       void saveDocQc(currentRejectId, {
         status: '已退回',
@@ -516,12 +400,13 @@ export default function QualityListPage() {
         qcTime: now,
       }, 'saved').catch((err: unknown) => {
         logger.error('退回后同步文书状态失败', err);
-        toast.error('退回原因已保存，但文书状态同步失败，请稍后重试');
+        toast.error('退回原因已本地显示，但文书状态同步失败，请稍后重试');
       });
-    } else if (target?.source === 'local') {
-      setLocalDocStatus(currentRejectId, 'draft');
-    } else {
-      setClinicQcStatus(currentRejectId, 'rejected', rejectReason);
+    } else if (target?.source === 'clinic') {
+      void rejectClinicRecordQc(currentRejectId, rejectReason).catch((err: unknown) => {
+        logger.error('门诊病历质控退回失败', err);
+        toast.error('门诊病历退回状态同步失败，请稍后重试');
+      });
     }
     toast.success(`已退回，原因：${rejectReason}`);
     setRejectOpen(false);
@@ -751,15 +636,25 @@ export default function QualityListPage() {
 
   const handleSaveEdit = () => {
     if (!currentEditId) return;
-    setRecords((prev) => {
-      const updated = prev.map((r) =>
+    const target = records.find((r) => r.id === currentEditId);
+    setRecords((prev) =>
+      prev.map((r) =>
         r.id === currentEditId
-          ? { ...r, score: editScore, content: editContent, issues: editIssues, suggestions: editSuggestions }
+          ? { ...r, score: editScore, qcOpinion: editContent, issues: editIssues, suggestions: editSuggestions }
           : r
-      );
-      saveQualityRecords(updated);
-      return updated;
-    });
+      )
+    );
+    if (target?.source === 'doc') {
+      void saveDocQc(currentEditId, {
+        score: editScore,
+        qcOpinion: editContent,
+        issues: editIssues,
+        suggestions: editSuggestions,
+      }, 'qc_done').catch((err: unknown) => {
+        logger.error('保存质控编辑失败', err);
+        toast.error('质控评分已本地显示，但文书同步失败，请稍后重试');
+      });
+    }
     setEditOpen(false);
     setCurrentEditId(null);
     toast.success('质控评分已保存');
@@ -774,11 +669,7 @@ export default function QualityListPage() {
 
   const handleDelete = () => {
     if (!currentDeleteId) return;
-    setRecords((prev) => {
-      const updated = prev.filter((r) => r.id !== currentDeleteId);
-      saveQualityRecords(updated);
-      return updated;
-    });
+    setRecords((prev) => prev.filter((r) => r.id !== currentDeleteId));
     toast.success('记录已删除');
     setDeleteOpen(false);
     setCurrentDeleteId(null);
@@ -815,7 +706,7 @@ export default function QualityListPage() {
                   <TableCell className="font-mono text-sm">{row.recordNo || row.id}</TableCell>
                   <TableCell>{row.patientName}</TableCell>
                   <TableCell>{row.department}</TableCell>
-                  <TableCell className={scoreColor(row.score)}>{row.score} 分</TableCell>
+                  <TableCell className={scoreColor(row.score)}>{row.source === 'clinic' && row.score === 0 ? '—' : `${row.score} 分`}</TableCell>
                   <TableCell>{row.doctor}</TableCell>
                   <TableCell className="text-slate-500 text-sm">{row.time}</TableCell>
                   <TableCell>
@@ -832,7 +723,7 @@ export default function QualityListPage() {
                         <Eye className="w-3.5 h-3.5 mr-1" />
                         查看
                       </Button>
-                      {(row.status === '待质控' || row.status === '已退回' || row.status === '质控中') && (
+                      {row.source === 'doc' && (row.status === '待质控' || row.status === '已退回' || row.status === '质控中') && (
                         <Button
                           size="sm"
                           variant="ghost"
@@ -871,15 +762,17 @@ export default function QualityListPage() {
                         <Printer className="w-3.5 h-3.5 mr-1" />
                         打印
                       </Button>
-                       <Button
-                         size="sm"
-                         variant="ghost"
-                         className="h-7 px-2 text-xs text-indigo-600 hover:text-indigo-700 hover:bg-indigo-50"
-                         onClick={() => handleEdit(row.id)}
-                       >
-                         <Pencil className="w-3.5 h-3.5 mr-1" />
-                         编辑
-                       </Button>
+                       {row.source === 'doc' && (
+                         <Button
+                           size="sm"
+                           variant="ghost"
+                           className="h-7 px-2 text-xs text-indigo-600 hover:text-indigo-700 hover:bg-indigo-50"
+                           onClick={() => handleEdit(row.id)}
+                         >
+                           <Pencil className="w-3.5 h-3.5 mr-1" />
+                           编辑
+                         </Button>
+                       )}
                        <Button
                          size="sm"
                          variant="ghost"
@@ -939,7 +832,7 @@ export default function QualityListPage() {
               </div>
               <div className="text-center py-2">
                 <div className="text-slate-400 text-sm">质控评分</div>
-                <div className={`text-4xl font-bold ${scoreColor(currentViewRecord.score)}`}>{currentViewRecord.score}<span className="text-lg"> 分</span></div>
+                <div className={`text-4xl font-bold ${scoreColor(currentViewRecord.score)}`}>{currentViewRecord.source === 'clinic' && currentViewRecord.score === 0 ? '—' : currentViewRecord.score}<span className="text-lg">{currentViewRecord.source === 'clinic' && currentViewRecord.score === 0 ? '' : ' 分'}</span></div>
               </div>
               <div>
                 <h4 className="text-sm font-semibold text-slate-700 mb-1">质控内容</h4>
@@ -990,7 +883,7 @@ export default function QualityListPage() {
               <Input id="edit-score" type="number" value={editScore} onChange={(e) => setEditScore(Number(e.target.value))} min={0} max={100} />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="edit-content">质控内容</Label>
+              <Label htmlFor="edit-content">质控意见</Label>
               <Textarea id="edit-content" value={editContent} onChange={(e) => setEditContent(e.target.value)} className="min-h-[80px] text-sm" />
             </div>
             <div className="space-y-1.5">
