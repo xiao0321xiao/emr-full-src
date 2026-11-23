@@ -19,6 +19,7 @@ import {
   Syringe,
   Microscope,
   Activity,
+  Monitor,
   Printer,
   Eye,
   Wand2,
@@ -210,6 +211,7 @@ const ORDER_CATEGORIES = [
   { key: 'lab', label: '检验', icon: <Activity className="w-4 h-4" /> },
   { key: 'treatment', label: '治疗', icon: <Syringe className="w-4 h-4" /> },
   { key: 'nursing', label: '护理', icon: <BedDouble className="w-4 h-4" /> },
+  { key: 'monitor', label: '监护', icon: <Monitor className="w-4 h-4" /> },
   { key: 'diet', label: '饮食', icon: <Stethoscope className="w-4 h-4" /> },
 ];
 
@@ -220,6 +222,7 @@ const CATEGORY_KEY_TO_LABEL: Record<string, string> = {
   lab: '检验',
   treatment: '治疗',
   nursing: '护理',
+  monitor: '监护',
   diet: '饮食',
 };
 
@@ -381,8 +384,15 @@ export default function EmrOrdersPage() {
           listOrders({ inpatientId: patientId, orderType: 'temporary' }),
         ]);
         if (cancelled) return;
-        setLongTermOrders(longRows.map(normalizeBackendOrder));
-        setTempOrders(tempRows.map(normalizeBackendOrder));
+        // 本地/云端接口可能忽略 orderType 过滤参数而返回全部医嘱，这里按 orderType 再兜底拆分，避免长期/临时页签重复计数
+        const normalizedLong = longRows
+          .map(normalizeBackendOrder)
+          .filter((order) => order.orderType !== 'temporary');
+        const normalizedTemp = tempRows
+          .map(normalizeBackendOrder)
+          .filter((order) => order.orderType === 'temporary');
+        setLongTermOrders(normalizedLong);
+        setTempOrders(normalizedTemp);
         setSelectedOrders([]);
       } catch (err) {
         if (!cancelled) toast.error('医嘱加载失败，请稍后重试');
@@ -1267,17 +1277,11 @@ export default function EmrOrdersPage() {
                         onCheckedChange={toggleSelectAll}
                       />
                     </TableHead>
-                    {activeTab === 'all' && <TableHead>医嘱类别</TableHead>}
-                    <TableHead>类型</TableHead>
-                    <TableHead>医嘱名称</TableHead>
-                    <TableHead>规格</TableHead>
-                    <TableHead>剂量</TableHead>
-                    <TableHead>频次</TableHead>
-                    <TableHead>途径</TableHead>
-                    <TableHead>{activeTab === 'temp' ? '执行时间' : '开始时间'}</TableHead>
-                    <TableHead>状态</TableHead>
-                    <TableHead>开具医生</TableHead>
-                    <TableHead className="text-right">操作</TableHead>
+                    <TableHead className="whitespace-nowrap text-left">医嘱名称</TableHead>
+                    <TableHead className="whitespace-nowrap text-left">用法</TableHead>
+                    <TableHead className="whitespace-nowrap text-left">{activeTab === 'temp' ? '执行时间' : '开始时间'}</TableHead>
+                    <TableHead className="whitespace-nowrap">状态</TableHead>
+                    <TableHead className="text-right whitespace-nowrap">操作</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -1291,31 +1295,46 @@ export default function EmrOrdersPage() {
                             onCheckedChange={() => toggleOrder(order.id)}
                           />
                         </TableCell>
-                        {activeTab === 'all' && (
-                          <TableCell>
-                            <Badge variant="outline" className="text-xs border-0 bg-slate-100 text-slate-700">
-                              {isTemp ? '临时' : '长期'}
-                            </Badge>
-                          </TableCell>
-                        )}
-                        <TableCell>{getTypeBadge(order.type)}</TableCell>
-                        <TableCell className="font-medium text-slate-800">{order.name}</TableCell>
-                        <TableCell className="text-sm text-slate-600">{order.specification}</TableCell>
-                        <TableCell className="text-sm text-slate-600">{order.dosage}</TableCell>
-                        <TableCell className="text-sm text-slate-600">{order.frequency}</TableCell>
-                        <TableCell className="text-sm text-slate-600">{order.route}</TableCell>
-                        <TableCell className="text-sm text-slate-600">{order.startTime || order.execTime}</TableCell>
-                        <TableCell>{getStatusBadge(order.status)}</TableCell>
-                        <TableCell className="text-sm text-slate-600">{order.doctor}</TableCell>
-                        <TableCell className="text-right">
-                          <div className="flex justify-end gap-1">
+                        <TableCell className="font-medium text-slate-800 max-w-[210px] text-left">
+                          <div className="flex items-center gap-1 min-w-0">
+                            {activeTab === 'all' && (
+                              <Badge variant="outline" className="text-[10px] border-0 bg-slate-100 text-slate-700 px-1.5 py-0 shrink-0">
+                                {isTemp ? '临时' : '长期'}
+                              </Badge>
+                            )}
+                            <span className="truncate" title={order.name}>{order.name}</span>
+                            {!(order.name && order.type && order.name.includes(order.type)) && (
+                              <span className="shrink-0">{getTypeBadge(order.type)}</span>
+                            )}
+                          </div>
+                          {order.specification && order.specification !== '-' && (
+                            <div className="text-[11px] text-slate-400 truncate" title={order.specification}>{order.specification}</div>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-sm text-slate-600 whitespace-nowrap">
+                          {[order.dosage, order.frequency, order.route]
+                            .map((value) => String(value ?? '').trim())
+                            .filter((value) => value && value !== '-' && value !== '—')
+                            .filter((value, index, values) => {
+                              // 剂量里已带 qd/bid/tid/qn 等频次缩写时，不再重复显示中文频次
+                              if (index === 1 && /\b(qd|bid|tid|qid|qn|hs|qw|qod|prn|st)\b/i.test(values[0])) {
+                                return false;
+                              }
+                              return true;
+                            })
+                            .join(' · ') || '-'}
+                        </TableCell>
+                        <TableCell className="text-[12px] text-slate-600 whitespace-nowrap">{order.startTime || order.execTime || '-'}</TableCell>
+                        <TableCell className="whitespace-nowrap">{getStatusBadge(order.status)}</TableCell>
+                        <TableCell className="text-right whitespace-nowrap">
+                          <div className="flex justify-end gap-0.5">
                             {isTemp ? (
                               <>
-                                <Button size="sm" variant="ghost" className="text-xs h-7 px-2">查看</Button>
+                                <Button size="sm" variant="ghost" className="text-[11px] h-6 px-1.5">查看</Button>
                                 <Button
                                   size="sm"
                                   variant="ghost"
-                                  className="text-xs h-7 px-2 text-red-500"
+                                  className="text-[11px] h-6 px-1.5 text-red-500"
                                   onClick={() => handleVoidOrder(order)}
                                   disabled={order.status === 'cancelled' || order.status === 'stopped'}
                                 >
@@ -1324,11 +1343,11 @@ export default function EmrOrdersPage() {
                               </>
                             ) : (
                               <>
-                                <Button size="sm" variant="ghost" className="text-xs h-7 px-2" onClick={handleModifyOrder}>修改</Button>
+                                <Button size="sm" variant="ghost" className="text-[11px] h-6 px-1.5" onClick={handleModifyOrder}>修改</Button>
                                 <Button
                                   size="sm"
                                   variant="ghost"
-                                  className="text-xs h-7 px-2 text-red-500"
+                                  className="text-[11px] h-6 px-1.5 text-red-500"
                                   onClick={() => handleVoidOrder(order)}
                                   disabled={order.status === 'stopped'}
                                 >
