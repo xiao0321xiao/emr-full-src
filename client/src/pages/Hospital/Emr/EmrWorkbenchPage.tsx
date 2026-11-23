@@ -273,6 +273,34 @@ export default function EmrWorkbenchPage() {
     setExpandedGroups(new Set(nativeGroups.map((g) => g.cat)));
   }, [nativeMode, nativeGroups]);
 
+  /* 内置内核打印：只输出 A4 画布，隐藏工具栏、文书树、患者面板，避免打印到工作台外壳 */
+  useEffect(() => {
+    if (!nativeMode) return;
+    const style = document.createElement('style');
+    style.id = 'emr-native-print-style';
+    style.textContent = `
+      @media print {
+        body * { visibility: hidden !important; }
+        .emr-native-canvas, .emr-native-canvas * { visibility: visible !important; }
+        .emr-native-canvas {
+          position: absolute !important;
+          left: 0 !important;
+          top: 0 !important;
+          width: 100% !important;
+          min-height: 0 !important;
+          box-shadow: none !important;
+          padding: 0 !important;
+        }
+        .emr-native-docname { display: none !important; }
+        @page { size: A4 portrait; margin: 10mm; }
+      }
+    `;
+    document.head.appendChild(style);
+    return () => {
+      style.remove();
+    };
+  }, [nativeMode]);
+
   const filteredPatients = useMemo(() => {
     if (!searchKeyword.trim()) return patients;
     const kw = searchKeyword.toLowerCase();
@@ -983,6 +1011,7 @@ export default function EmrWorkbenchPage() {
                   >
                     {nativeDocName && (
                       <div
+                        className="emr-native-docname"
                         style={{
                           padding: '8px 12px 0',
                           fontSize: '12px',
