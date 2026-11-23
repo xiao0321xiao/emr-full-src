@@ -181,7 +181,7 @@ export default function EmrPreopSummaryPage() {
     </div>
     <div class="print-patient-info">
       <div>姓名：${patient?.name || ''} &nbsp; 性别：${patient?.gender || ''} &nbsp; 年龄：${formatAge(patient?.age)}</div>
-      <div>${formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo })}</div>
+      <div>${formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo })} &nbsp; 入院：${formatDateTime(patient?.admissionDate)}</div>
     </div>
   </div>
   <div style="width:100%;height:2px;background:#1f2937;margin:12px 0 20px;display:block;-webkit-print-color-adjust:exact;print-color-adjust:exact;"></div>

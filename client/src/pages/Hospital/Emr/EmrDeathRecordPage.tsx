@@ -235,7 +235,7 @@ export default function EmrDeathRecordPage() {
   ${buildDocumentHeaderHtml({ title: '死亡记录', titleEn: 'DEATH RECORD', emblemUrl })}
   <div class="print-patient-info">
     <div>姓名：${patientName || ''} &nbsp; 性别：${patientGender || ''} &nbsp; 年龄：${formatAge(patientAge)}</div>
-    <div>${formatPatientLine({ department, bedNo, patientNo })}</div>
+    <div>${formatPatientLine({ department, bedNo, patientNo })} &nbsp; 入院：${formatDateTime(patient?.admissionDate)}</div>
   </div>
   <div class="print-body">${bodyHtml}</div>
 </body></html>

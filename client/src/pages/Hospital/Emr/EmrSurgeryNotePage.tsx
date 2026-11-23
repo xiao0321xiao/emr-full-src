@@ -374,7 +374,7 @@ img { max-width: 100%; }
       </div>
       <div class="print-patient-info">
         <div>姓名：${patient?.name || ''} &nbsp; 性别：${patient?.gender || ''} &nbsp; 年龄：${formatAge(patient?.age)} &nbsp;</div>
-        <div>科室：${patient?.department || ''} &nbsp; 手术：${escapeHtml(surgeryDisplayText || '-')} &nbsp; ${getPatientNoLabel(patient?.patientNo || '')}：${patient?.patientNo || ''}</div>
+        <div>科室：${patient?.department || ''} &nbsp; 手术：${escapeHtml(surgeryDisplayText || '-')} &nbsp; ${getPatientNoLabel(patient?.patientNo || '')}：${patient?.patientNo || ''} &nbsp; 入院：${formatDateTime(patient?.admissionDate)}</div>
       </div>
     </div>
     <div class="print-title">手 术 记 录</div>
