@@ -1,5 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { listExamRequests } from '@client/src/api/his';
+import type { HisExamRequest } from '@shared/api.interface';
 import {
   FlaskConical,
   FileCheck,
@@ -63,26 +65,105 @@ function StatCard({ icon, value, label, change, iconBg, iconColor }: StatCardPro
   );
 }
 
-const MOCK_DEPT_STATS: { dept: string; count: number; percent: number; color: string }[] = [];
+interface DeptStat { dept: string; count: number; percent: number; color: string }
+interface LabSample {
+  id: string;
+  patientName: string;
+  item: string;
+  dept: string;
+  doctor: string;
+  receivedAt: string;
+  status: string;
+}
+interface QcStatusItem { name: string; status: 'normal' | 'abnormal'; lastCheck: string; result: string }
 
-const MOCK_URGENT_SAMPLES: { id: string; patientName: string; patientId: string; item: string; dept: string; priority: string; receivedAt: string; status: string }[] = [];
+const DEPT_COLORS = ['bg-blue-500', 'bg-emerald-500', 'bg-amber-500', 'bg-purple-500', 'bg-rose-500', 'bg-cyan-500'];
 
-const MOCK_QC_STATUS: { name: string; status: string; lastCheck: string; result: string }[] = [];
+function loadQcRecords(): { instrument: string; date: string; status: string }[] {
+  try {
+    const raw = localStorage.getItem('lis_qc_records');
+    return raw ? (JSON.parse(raw) as { instrument: string; date: string; status: string }[]) : [];
+  } catch {
+    return [];
+  }
+}
 
 export default function LisDashboardPage() {
   const navigate = useNavigate();
   const [patientSearch, setPatientSearch] = useState('');
-  const maxCount = Math.max(...MOCK_DEPT_STATS.map((d) => d.count), 1);
-  const totalSamples = MOCK_DEPT_STATS.reduce((sum, d) => sum + d.count, 0);
-  const completedRate = 0;
-  const pendingReviews = 0;
-  const qcAbnormalCount = 0;
-  const qcTotalCount = 0;
+  const [labRequests, setLabRequests] = useState<HisExamRequest[]>([]);
+  const [qcRecords] = useState(() => loadQcRecords());
 
-  const filteredSamples = MOCK_URGENT_SAMPLES.filter((s) =>
+  useEffect(() => {
+    let cancelled = false;
+    listExamRequests()
+      .then((list) => {
+        if (cancelled) return;
+        setLabRequests((Array.isArray(list) ? list : []).filter((r) => r.requestType === 'lab'));
+      })
+      .catch(() => {
+        if (!cancelled) setLabRequests([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const totalSamples = labRequests.length;
+  const resulted = labRequests.filter((r) => r.status === 'resulted').length;
+  const completedRate = totalSamples > 0 ? Math.round((resulted / totalSamples) * 100) : 0;
+  const pendingReviews = labRequests.filter(
+    (r) => r.status === 'pending' || r.status === 'sampling' || r.status === 'processing',
+  ).length;
+
+  const qcAbnormalCount = qcRecords.filter((r) => r.status !== 'in-control').length;
+  const qcTotalCount = qcRecords.length;
+
+  const deptStats: DeptStat[] = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const r of labRequests) {
+      const dept = r.departmentTo || r.department || '未指定科室';
+      map.set(dept, (map.get(dept) || 0) + 1);
+    }
+    const total = labRequests.length;
+    return Array.from(map.entries())
+      .sort((a, b) => b[1] - a[1])
+      .map(([dept, count], i) => ({
+        dept,
+        count,
+        percent: total > 0 ? Math.round((count / total) * 100) : 0,
+        color: DEPT_COLORS[i % DEPT_COLORS.length],
+      }));
+  }, [labRequests]);
+  const maxCount = Math.max(...deptStats.map((d) => d.count), 1);
+
+  const qcStatuses: QcStatusItem[] = useMemo(() => {
+    const latest = new Map<string, { instrument: string; date: string; status: string }>();
+    for (const r of qcRecords) {
+      const prev = latest.get(r.instrument);
+      if (!prev || r.date >= prev.date) latest.set(r.instrument, r);
+    }
+    return Array.from(latest.values()).map((r) => ({
+      name: r.instrument,
+      status: r.status === 'in-control' ? 'normal' : 'abnormal',
+      lastCheck: r.date,
+      result: r.status === 'in-control' ? '在控' : r.status === 'warning' ? '警告' : '失控',
+    }));
+  }, [qcRecords]);
+
+  const samples: LabSample[] = labRequests.map((r) => ({
+    id: r.id,
+    patientName: r.patientName || '未填写',
+    item: r.examItem,
+    dept: r.department || r.departmentTo || '未指定',
+    doctor: r.orderingDoctor || '--',
+    receivedAt: r.resultTime ? String(r.resultTime).slice(0, 16).replace('T', ' ') : '--',
+    status: r.status,
+  }));
+
+  const filteredSamples = samples.filter((s) =>
     patientSearch.trim() === '' || s.patientName.includes(patientSearch.trim())
   );
-  const urgentSamples = filteredSamples.length;
 
   const handleViewDetail = () => {
     navigate('/hospital/lis/specimen');
@@ -128,9 +209,9 @@ export default function LisDashboardPage() {
           iconColor="text-amber-600"
         />
         <StatCard
-          icon={<AlertTriangle className="w-5 h-5" />}
-          value={urgentSamples}
-          label="急诊标本"
+          icon={<CheckCircle className="w-5 h-5" />}
+          value={resulted}
+          label="已出报告"
           change={0}
           iconBg="bg-red-100"
           iconColor="text-red-600"
@@ -156,11 +237,11 @@ export default function LisDashboardPage() {
             </CardTitle>
           </CardHeader>
           <CardContent className="p-4">
-            {MOCK_DEPT_STATS.length === 0 ? (
+            {deptStats.length === 0 ? (
               <div className="py-8 text-center text-sm text-slate-400">暂无数据</div>
             ) : (
               <div className="space-y-4">
-                {MOCK_DEPT_STATS.map((item) => (
+                {deptStats.map((item) => (
                   <div key={item.dept} className="flex items-center gap-3">
                     <div className="w-24 text-sm text-slate-600">{item.dept}</div>
                     <div className="flex-1 h-7 bg-slate-100 rounded overflow-hidden relative">
@@ -193,10 +274,10 @@ export default function LisDashboardPage() {
             </CardTitle>
           </CardHeader>
           <CardContent className="p-3 space-y-2">
-            {MOCK_QC_STATUS.length === 0 ? (
+            {qcStatuses.length === 0 ? (
               <div className="py-6 text-center text-sm text-slate-400">暂无质控数据</div>
             ) : (
-              MOCK_QC_STATUS.map((item) => (
+              qcStatuses.map((item) => (
                 <div
                   key={item.name}
                   className="flex items-center justify-between p-2.5 rounded-lg border border-slate-200 hover:bg-slate-50"
@@ -232,7 +313,7 @@ export default function LisDashboardPage() {
          <CardHeader className="py-3 px-4 border-b border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-3">
            <CardTitle className="text-base font-medium flex items-center gap-2">
              <AlertTriangle className="w-4 h-4 text-red-500" />
-             急诊/危急标本
+             检验申请与标本队列
            </CardTitle>
            <div className="flex flex-col sm:flex-row sm:items-center gap-3 w-full md:w-auto">
              <div className="relative flex-1 sm:w-44">
@@ -257,8 +338,8 @@ export default function LisDashboardPage() {
                 <TableHead>患者姓名</TableHead>
                 <TableHead>检验项目</TableHead>
                 <TableHead>申请科室</TableHead>
-                <TableHead>优先级</TableHead>
-                <TableHead>接收时间</TableHead>
+                <TableHead>申请医生</TableHead>
+                <TableHead>结果时间</TableHead>
                 <TableHead>状态</TableHead>
                 <TableHead className="text-right">操作</TableHead>
               </TableRow>
@@ -267,7 +348,7 @@ export default function LisDashboardPage() {
               {filteredSamples.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={8} className="text-center py-8 text-sm text-slate-400">
-                    {patientSearch ? '未找到匹配患者的标本' : '暂无急诊/危急标本'}
+                    {patientSearch ? '未找到匹配患者的标本' : '暂无检验申请记录'}
                   </TableCell>
                 </TableRow>
               ) : (
@@ -277,27 +358,24 @@ export default function LisDashboardPage() {
                     <TableCell className="font-medium text-slate-800">{sample.patientName}</TableCell>
                     <TableCell className="text-sm text-slate-600">{sample.item}</TableCell>
                     <TableCell className="text-sm text-slate-600">{sample.dept}</TableCell>
-                    <TableCell>
-                      <Badge
-                        variant="destructive"
-                        className={`text-xs ${sample.priority === 'emergency' ? '' : 'bg-amber-500'}`}
-                      >
-                        {sample.priority === 'emergency' ? '急诊' : '急查'}
-                      </Badge>
-                    </TableCell>
+                    <TableCell className="text-sm text-slate-600">{sample.doctor}</TableCell>
                     <TableCell className="text-sm text-slate-600">{sample.receivedAt}</TableCell>
                     <TableCell>
-                      {sample.status === 'completed' ? (
+                      {sample.status === 'resulted' ? (
                         <Badge variant="default" className="text-xs bg-emerald-500">
-                          <CheckCircle className="w-3 h-3 mr-1" />已完成
+                          <CheckCircle className="w-3 h-3 mr-1" />已出报告
                         </Badge>
-                      ) : sample.status === 'testing' ? (
+                      ) : sample.status === 'processing' || sample.status === 'sampling' ? (
                         <Badge variant="secondary" className="text-xs">
                           <Activity className="w-3 h-3 mr-1" />检测中
                         </Badge>
+                      ) : sample.status === 'cancelled' ? (
+                        <Badge variant="outline" className="text-xs text-slate-500">
+                          <XCircle className="w-3 h-3 mr-1" />已取消
+                        </Badge>
                       ) : (
                         <Badge variant="outline" className="text-xs text-amber-600 border-amber-300">
-                          <Clock className="w-3 h-3 mr-1" />待检测
+                          <Clock className="w-3 h-3 mr-1" />待采样
                         </Badge>
                       )}
                     </TableCell>

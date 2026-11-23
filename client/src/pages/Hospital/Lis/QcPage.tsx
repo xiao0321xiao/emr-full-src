@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -61,7 +61,14 @@ interface QcRule {
   enabled: boolean;
 }
 
-const MOCK_QC_DATA: QcDataItem[] = [];
+function loadQcData(): QcDataItem[] {
+  try {
+    const raw = localStorage.getItem('lis_qc_records');
+    return raw ? (JSON.parse(raw) as QcDataItem[]) : [];
+  } catch {
+    return [];
+  }
+}
 
 const INITIAL_QC_RULES: QcRule[] = [
   { id: 'R1', name: '1_2S', description: '一个质控结果超过±2SD，警告规则', level: 'warning', enabled: true },
@@ -72,25 +79,16 @@ const INITIAL_QC_RULES: QcRule[] = [
   { id: 'R6', name: '10_X', description: '10个连续的质控结果落在均值的一侧', level: 'warning', enabled: false },
 ];
 
-// 仪器-项目配置：不同仪器项目有不同的均值和SD
-const INSTRUMENT_ITEM_CONFIG: Record<string, Record<string, { mean: number; sd: number }>> = {
-  bio1: {
-    glucose: { mean: 5.5, sd: 0.2 },
-    cholesterol: { mean: 5.2, sd: 0.3 },
-    alt: { mean: 35, sd: 3 },
-  },
-  blood: {
-    glucose: { mean: 7.5, sd: 0.5 },
-    cholesterol: { mean: 4.8, sd: 0.4 },
-    alt: { mean: 28, sd: 2.5 },
-  },
-  immune: {
-    glucose: { mean: 2.5, sd: 0.3 },
-    cholesterol: { mean: 3.0, sd: 0.25 },
-    alt: { mean: 20, sd: 2 },
-  },
-};
+function loadQcRules(): QcRule[] {
+  try {
+    const raw = localStorage.getItem('lis_qc_rules');
+    return raw ? (JSON.parse(raw) as QcRule[]) : INITIAL_QC_RULES;
+  } catch {
+    return INITIAL_QC_RULES;
+  }
+}
 
+// 仪器-项目显示名映射（真实记录按显示名存储与筛选）
 const INSTRUMENT_NAMES: Record<string, string> = {
   bio1: '生化分析仪1号',
   blood: '血液分析仪',
@@ -108,31 +106,14 @@ interface QcChartPoint {
   value: number;
 }
 
-function generateQcChartData(mean: number, sd: number): QcChartPoint[] {
-  const points: QcChartPoint[] = [];
-  const today = new Date();
-  for (let i = 19; i >= 0; i--) {
-    const d = new Date(today);
-    d.setDate(d.getDate() - i);
-    // 正态分布模拟：大部分在±2SD内，偶尔超出
-    const rand = Math.random();
-    let deviation: number;
-    if (rand < 0.68) {
-      deviation = (Math.random() - 0.5) * 2 * sd; // ±1SD
-    } else if (rand < 0.95) {
-      deviation = (Math.random() - 0.5) * 4 * sd; // ±2SD
-    } else if (rand < 0.99) {
-      deviation = (Math.random() - 0.5) * 6 * sd; // ±3SD
-    } else {
-      deviation = (Math.random() > 0.5 ? 1 : -1) * (3 + Math.random()) * sd; // 失控
-    }
-    const value = Number((mean + deviation).toFixed(2));
-    points.push({
-      day: `${d.getMonth() + 1}月${d.getDate()}日`,
-      value,
-    });
-  }
-  return points;
+function toChartPoints(records: QcDataItem[]): QcChartPoint[] {
+  const sorted = [...records].sort((a, b) => a.date.localeCompare(b.date));
+  const recent = sorted.slice(-20);
+  return recent.map((r) => {
+    const parts = r.date.split('-');
+    const day = parts.length === 3 ? `${Number(parts[1])}月${Number(parts[2])}日` : r.date;
+    return { day, value: r.result };
+  });
 }
 
 function exportQcToCsv(data: QcDataItem[], filename: string) {
@@ -182,17 +163,38 @@ export default function QcPage() {
   const [statusFilter, setStatusFilter] = useState('all');
   const [searchKw, setSearchKw] = useState('');
 
-  // 质控图仪器/项目选择器（初始为空，切换后才生成模拟数据）
+  // 质控图仪器/项目选择器（初始为空，选后按真实记录生成）
   const [chartInstrument, setChartInstrument] = useState('');
   const [chartItem, setChartItem] = useState('');
 
+  // 质控记录（本地持久化）
+  const [qcData, setQcData] = useState<QcDataItem[]>(() => loadQcData());
+  const [showDataDialog, setShowDataDialog] = useState(false);
+  const [dataForm, setDataForm] = useState({
+    date: new Date().toISOString().slice(0, 10),
+    instrument: INSTRUMENT_NAMES.bio1,
+    item: ITEM_NAMES.glucose,
+    level: '中水平',
+    mean: '',
+    sd: '',
+    result: '',
+  });
+
+  useEffect(() => {
+    localStorage.setItem('lis_qc_records', JSON.stringify(qcData));
+  }, [qcData]);
+
   // 规则列表（可新增）
-  const [qcRules, setQcRules] = useState<QcRule[]>(INITIAL_QC_RULES);
+  const [qcRules, setQcRules] = useState<QcRule[]>(() => loadQcRules());
   const [newRuleName, setNewRuleName] = useState('');
   const [newRuleLevel, setNewRuleLevel] = useState<'warning' | 'critical'>('warning');
   const [newRuleDesc, setNewRuleDesc] = useState('');
 
-  const filteredData = MOCK_QC_DATA.filter((item) => {
+  useEffect(() => {
+    localStorage.setItem('lis_qc_rules', JSON.stringify(qcRules));
+  }, [qcRules]);
+
+  const filteredData = qcData.filter((item) => {
     const matchInst = instrumentFilter === 'all' || item.instrument.includes(instrumentFilter);
     const matchStatus = statusFilter === 'all' || item.status === statusFilter;
     const matchKw = !searchKw || item.item.includes(searchKw) || item.instrument.includes(searchKw);
@@ -200,10 +202,10 @@ export default function QcPage() {
   });
 
   const stats = {
-    total: MOCK_QC_DATA.length,
-    inControl: MOCK_QC_DATA.filter((d) => d.status === 'in-control').length,
-    warning: MOCK_QC_DATA.filter((d) => d.status === 'warning').length,
-    outOfControl: MOCK_QC_DATA.filter((d) => d.status === 'out-of-control').length,
+    total: qcData.length,
+    inControl: qcData.filter((d) => d.status === 'in-control').length,
+    warning: qcData.filter((d) => d.status === 'warning').length,
+    outOfControl: qcData.filter((d) => d.status === 'out-of-control').length,
   };
 
   const getStatusBadge = (status: string) => {
@@ -219,34 +221,72 @@ export default function QcPage() {
     }
   };
 
-  // 基于当前仪器和项目生成质控图数据（初始未选择时为空）
+  // 基于当前仪器和项目的真实质控记录生成质控图
   const { qcChartData, mean, sd } = useMemo(() => {
     if (!chartInstrument || !chartItem) {
       return { qcChartData: [] as QcChartPoint[], mean: 0, sd: 0 };
     }
-    const config = INSTRUMENT_ITEM_CONFIG[chartInstrument]?.[chartItem];
-    if (!config) {
+    const instrumentName = INSTRUMENT_NAMES[chartInstrument];
+    const itemName = ITEM_NAMES[chartItem];
+    const matched = qcData
+      .filter((r) => r.instrument === instrumentName && r.item === itemName)
+      .sort((a, b) => a.date.localeCompare(b.date));
+    if (matched.length === 0) {
       return { qcChartData: [] as QcChartPoint[], mean: 0, sd: 0 };
     }
+    const latest = matched[matched.length - 1];
     return {
-      qcChartData: generateQcChartData(config.mean, config.sd),
-      mean: config.mean,
-      sd: config.sd,
+      qcChartData: toChartPoints(matched),
+      mean: latest.mean,
+      sd: latest.sd,
     };
-  }, [chartInstrument, chartItem]);
+  }, [chartInstrument, chartItem, qcData]);
 
-  // 趋势图数据（查看趋势按钮）
+  // 趋势图数据（查看趋势按钮），同一仪器+项目的历史记录
   const trendChartData = useMemo(() => {
     if (!trendItem) return { data: [] as QcChartPoint[], mean: 0, sd: 0 };
+    const matched = qcData
+      .filter((r) => r.instrument === trendItem.instrument && r.item === trendItem.item && r.level === trendItem.level)
+      .sort((a, b) => a.date.localeCompare(b.date));
     return {
-      data: generateQcChartData(trendItem.mean, trendItem.sd),
+      data: toChartPoints(matched),
       mean: trendItem.mean,
       sd: trendItem.sd,
     };
-  }, [trendItem]);
+  }, [trendItem, qcData]);
 
   const handleRefresh = () => {
-    toast.success('已刷新质控数据');
+    setQcData(loadQcData());
+    toast.success('已重新读取质控记录');
+  };
+
+  const handleAddData = () => {
+    const meanVal = Number(dataForm.mean);
+    const sdVal = Number(dataForm.sd);
+    const resultVal = Number(dataForm.result);
+    if (!Number.isFinite(meanVal) || meanVal === 0 || !Number.isFinite(sdVal) || sdVal <= 0 || !Number.isFinite(resultVal)) {
+      toast.error('请填写正确的靶值、SD 与测定值');
+      return;
+    }
+    const deviation = (resultVal - meanVal) / sdVal;
+    const status: QcDataItem['status'] = Math.abs(deviation) > 3 ? 'out-of-control' : Math.abs(deviation) > 2 ? 'warning' : 'in-control';
+    const record: QcDataItem = {
+      id: `QC${Date.now()}`,
+      date: dataForm.date,
+      instrument: dataForm.instrument,
+      item: dataForm.item,
+      level: dataForm.level,
+      mean: meanVal,
+      sd: sdVal,
+      cv: `${((sdVal / Math.abs(meanVal)) * 100).toFixed(1)}%`,
+      result: resultVal,
+      status,
+      shift: `${deviation >= 0 ? '+' : ''}${deviation.toFixed(2)}SD`,
+    };
+    setQcData((prev) => [record, ...prev]);
+    setShowDataDialog(false);
+    setDataForm((f) => ({ ...f, mean: '', sd: '', result: '' }));
+    toast.success('质控数据已录入');
   };
 
   const handleExport = () => {
@@ -367,9 +407,17 @@ export default function QcPage() {
           </div>
         </div>
         <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" onClick={handleRefresh}>
+            <RefreshCw className="w-4 h-4 mr-1" />
+            刷新
+          </Button>
           <Button variant="outline" size="sm" onClick={handleExport}>
             <Download className="w-4 h-4 mr-1" />
             导出质控报表
+          </Button>
+          <Button size="sm" onClick={() => setShowDataDialog(true)}>
+            <Plus className="w-4 h-4 mr-1" />
+            录入质控数据
           </Button>
         </div>
       </div>
@@ -716,6 +764,68 @@ export default function QcPage() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowTrendDialog(false)}>关闭</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 录入质控数据 Dialog */}
+      <Dialog open={showDataDialog} onOpenChange={setShowDataDialog}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>录入质控数据</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 text-sm">
+            <div className="space-y-1">
+              <Label className="text-slate-500">质控日期</Label>
+              <Input type="date" value={dataForm.date} onChange={(e) => setDataForm((f) => ({ ...f, date: e.target.value }))} className="h-9 text-sm" />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-slate-500">仪器</Label>
+              <Select value={dataForm.instrument} onValueChange={(v) => setDataForm((f) => ({ ...f, instrument: v }))}>
+                <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {Object.values(INSTRUMENT_NAMES).map((name) => <SelectItem key={name} value={name}>{name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1">
+              <Label className="text-slate-500">检验项目</Label>
+              <Select value={dataForm.item} onValueChange={(v) => setDataForm((f) => ({ ...f, item: v }))}>
+                <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {Object.values(ITEM_NAMES).map((name) => <SelectItem key={name} value={name}>{name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1">
+              <Label className="text-slate-500">质控水平</Label>
+              <Select value={dataForm.level} onValueChange={(v) => setDataForm((f) => ({ ...f, level: v }))}>
+                <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="低水平">低水平</SelectItem>
+                  <SelectItem value="中水平">中水平</SelectItem>
+                  <SelectItem value="高水平">高水平</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="grid grid-cols-3 gap-3">
+              <div className="space-y-1">
+                <Label className="text-slate-500">靶值</Label>
+                <Input type="number" value={dataForm.mean} onChange={(e) => setDataForm((f) => ({ ...f, mean: e.target.value }))} className="h-9 text-sm" />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-slate-500">SD</Label>
+                <Input type="number" value={dataForm.sd} onChange={(e) => setDataForm((f) => ({ ...f, sd: e.target.value }))} className="h-9 text-sm" />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-slate-500">测定值</Label>
+                <Input type="number" value={dataForm.result} onChange={(e) => setDataForm((f) => ({ ...f, result: e.target.value }))} className="h-9 text-sm" />
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" size="sm" onClick={() => setShowDataDialog(false)}>取消</Button>
+            <Button size="sm" onClick={handleAddData}>保存</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

@@ -22,6 +22,13 @@ import {
   SelectItem,
 } from '@client/src/components/ui/select';
 import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '@client/src/components/ui/dialog';
+import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -88,6 +95,30 @@ function loadStaff(): StaffMember[] {
   }
 }
 
+function parseCsvLine(line: string): string[] {
+  const cells: string[] = [];
+  let cur = '';
+  let quoted = false;
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (quoted && line[i + 1] === '"') {
+        cur += '"';
+        i += 1;
+      } else {
+        quoted = !quoted;
+      }
+    } else if (ch === ',' && !quoted) {
+      cells.push(cur.trim());
+      cur = '';
+    } else {
+      cur += ch;
+    }
+  }
+  cells.push(cur.trim());
+  return cells;
+}
+
 export default function HrpStaffPage() {
   const [search, setSearch] = useState('');
   const [deptFilter, setDeptFilter] = useState('all');
@@ -97,6 +128,13 @@ export default function HrpStaffPage() {
   const pageSize = 20;
   const [staff, setStaff] = useState<StaffMember[]>(() => loadStaff());
   const [deleteTarget, setDeleteTarget] = useState<StaffMember | null>(null);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [editing, setEditing] = useState<StaffMember | null>(null);
+  const [form, setForm] = useState<StaffMember>({
+    id: '', name: '', gender: '男', age: 0, dept: '', position: '', level: '初级',
+    phone: '', status: 'active', hireDate: new Date().toISOString().slice(0, 10),
+    role: 'doctor', education: '本科',
+  });
 
   useEffect(() => {
     localStorage.setItem('hrp_staff_records', JSON.stringify(staff));
@@ -141,9 +179,49 @@ export default function HrpStaffPage() {
     return <Badge className={`text-xs ${map[level] || 'bg-slate-100 text-slate-700'}`}>{level}</Badge>;
   };
 
-  const handleView = (s: StaffMember) => toast.info(`查看 ${s.name} 的档案详情`);
-  const handleEdit = (s: StaffMember) => toast.success(`编辑 ${s.name} 的档案信息`);
-  const handleAdd = () => toast.success('打开新增员工');
+  const handleView = (s: StaffMember) =>
+    toast.info(`${s.name}（${s.id}）｜${roleLabel(s.role)} / ${s.dept} / ${s.position}｜${s.level}｜${s.education}｜${s.phone}｜入职 ${s.hireDate}｜${statusLabel(s.status)}`);
+  const handleEdit = (s: StaffMember) => {
+    setEditing(s);
+    setForm(s);
+    setDialogOpen(true);
+  };
+  const handleAdd = () => {
+    setEditing(null);
+    setForm({
+      id: '', name: '', gender: '男', age: 0, dept: '', position: '', level: '初级',
+      phone: '', status: 'active', hireDate: new Date().toISOString().slice(0, 10),
+      role: 'doctor', education: '本科',
+    });
+    setDialogOpen(true);
+  };
+  const handleSubmit = () => {
+    if (!form.name.trim()) {
+      toast.error('请填写员工姓名');
+      return;
+    }
+    if (!form.dept.trim()) {
+      toast.error('请填写所属科室/部门');
+      return;
+    }
+    const record: StaffMember = {
+      ...form,
+      id: form.id.trim() || `EMP${Date.now()}`,
+      name: form.name.trim(),
+      dept: form.dept.trim(),
+      position: form.position.trim(),
+      phone: form.phone.trim(),
+      age: Number(form.age) || 0,
+    };
+    if (editing) {
+      setStaff((prev) => prev.map((s) => (s.id === editing.id ? record : s)));
+      toast.success(`已更新 ${record.name} 的档案`);
+    } else {
+      setStaff((prev) => [record, ...prev]);
+      toast.success(`已新增员工 ${record.name}`);
+    }
+    setDialogOpen(false);
+  };
   const statusLabel = (s: string) => {
     const m: Record<string, string> = { active: '在职', leave: '休假', resigned: '离职' };
     return m[s] || s;
@@ -179,7 +257,84 @@ export default function HrpStaffPage() {
     URL.revokeObjectURL(url);
     toast.success(`已导出 ${filtered.length} 条人员档案`);
   };
-  const handleImport = () => toast.success('人员批量导入已启动');
+  const handleImport = () => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.csv,text/csv';
+    input.onchange = () => {
+      const file = input.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const lines = String(reader.result || '')
+            .replace(/^\uFEFF/, '')
+            .split(/\r?\n/)
+            .filter((line) => line.trim().length > 0);
+          if (lines.length < 2) {
+            toast.error('CSV 文件没有数据行');
+            return;
+          }
+          const header = parseCsvLine(lines[0]);
+          const findIdx = (names: string[]) => header.findIndex((h) => names.some((n) => h.includes(n)));
+          const iId = findIdx(['工号']);
+          const iName = findIdx(['姓名']);
+          const iGender = findIdx(['性别']);
+          const iAge = findIdx(['年龄']);
+          const iDept = findIdx(['科室', '部门']);
+          const iPosition = findIdx(['职位']);
+          const iLevel = findIdx(['职称']);
+          const iEducation = findIdx(['学历']);
+          const iPhone = findIdx(['电话']);
+          const iHire = findIdx(['入职']);
+          const iStatus = findIdx(['状态']);
+          const iRole = findIdx(['角色']);
+          if (iName < 0 || iDept < 0) {
+            toast.error('CSV 表头缺少「姓名」或「科室」列');
+            return;
+          }
+          const roleMap: Record<string, StaffMember['role']> = {
+            医生: 'doctor', 护士: 'nurse', 医技: 'technician', 行政: 'admin',
+          };
+          const statusMap: Record<string, string> = { 在职: 'active', 休假: 'leave', 离职: 'resigned' };
+          const levelMap: Record<string, string> = { 正高: '正高', 副高: '副高', 中级: '中级', 初级: '初级' };
+          const imported: StaffMember[] = [];
+          for (const line of lines.slice(1)) {
+            const cells = parseCsvLine(line);
+            const name = cells[iName] || '';
+            if (!name) continue;
+            const roleText = iRole >= 0 ? cells[iRole] || '' : '';
+            const statusText = iStatus >= 0 ? cells[iStatus] || '' : '';
+            const levelText = iLevel >= 0 ? cells[iLevel] || '' : '';
+            imported.push({
+              id: (iId >= 0 && cells[iId]) || `EMP${Date.now()}${imported.length}`,
+              name,
+              gender: (iGender >= 0 && cells[iGender] === '女' ? '女' : '男'),
+              age: iAge >= 0 ? Number(cells[iAge]) || 0 : 0,
+              dept: cells[iDept] || '',
+              position: iPosition >= 0 ? cells[iPosition] || '' : '',
+              level: levelMap[levelText] || levelText || '初级',
+              phone: iPhone >= 0 ? cells[iPhone] || '' : '',
+              status: statusMap[statusText] || 'active',
+              hireDate: iHire >= 0 && cells[iHire] ? cells[iHire] : new Date().toISOString().slice(0, 10),
+              role: roleMap[roleText] || 'doctor',
+              education: iEducation >= 0 ? cells[iEducation] || '本科' : '本科',
+            });
+          }
+          if (imported.length === 0) {
+            toast.error('未解析到有效员工数据');
+            return;
+          }
+          setStaff((prev) => [...imported, ...prev]);
+          toast.success(`已导入 ${imported.length} 名员工`);
+        } catch {
+          toast.error('导入失败，请检查 CSV 文件格式');
+        }
+      };
+      reader.readAsText(file, 'utf-8');
+    };
+    input.click();
+  };
 
   const confirmDelete = () => {
     if (deleteTarget) {
@@ -367,6 +522,99 @@ export default function HrpStaffPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>{editing ? '编辑员工档案' : '新增员工'}</DialogTitle>
+          </DialogHeader>
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-3 text-sm">
+            <div className="space-y-1">
+              <div className="text-slate-500">工号</div>
+              <Input value={form.id} onChange={(e) => setForm((f) => ({ ...f, id: e.target.value }))} placeholder="留空自动生成" className="h-9 text-sm" />
+            </div>
+            <div className="space-y-1">
+              <div className="text-slate-500">姓名</div>
+              <Input value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} className="h-9 text-sm" />
+            </div>
+            <div className="space-y-1">
+              <div className="text-slate-500">性别</div>
+              <Select value={form.gender} onValueChange={(v) => setForm((f) => ({ ...f, gender: v }))}>
+                <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="男">男</SelectItem>
+                  <SelectItem value="女">女</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1">
+              <div className="text-slate-500">年龄</div>
+              <Input type="number" min={18} max={80} value={form.age || ''} onChange={(e) => setForm((f) => ({ ...f, age: Number(e.target.value) || 0 }))} className="h-9 text-sm" />
+            </div>
+            <div className="space-y-1">
+              <div className="text-slate-500">科室/部门</div>
+              <Input value={form.dept} onChange={(e) => setForm((f) => ({ ...f, dept: e.target.value }))} placeholder="如：心内科" className="h-9 text-sm" />
+            </div>
+            <div className="space-y-1">
+              <div className="text-slate-500">职位</div>
+              <Input value={form.position} onChange={(e) => setForm((f) => ({ ...f, position: e.target.value }))} className="h-9 text-sm" />
+            </div>
+            <div className="space-y-1">
+              <div className="text-slate-500">职称级别</div>
+              <Select value={form.level} onValueChange={(v) => setForm((f) => ({ ...f, level: v }))}>
+                <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {['正高', '副高', '中级', '初级'].map((l) => <SelectItem key={l} value={l}>{l}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1">
+              <div className="text-slate-500">学历</div>
+              <Select value={form.education} onValueChange={(v) => setForm((f) => ({ ...f, education: v }))}>
+                <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {['博士', '硕士', '本科', '大专', '中专'].map((l) => <SelectItem key={l} value={l}>{l}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1">
+              <div className="text-slate-500">联系电话</div>
+              <Input value={form.phone} onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))} className="h-9 text-sm" />
+            </div>
+            <div className="space-y-1">
+              <div className="text-slate-500">入职日期</div>
+              <Input type="date" value={form.hireDate} onChange={(e) => setForm((f) => ({ ...f, hireDate: e.target.value }))} className="h-9 text-sm" />
+            </div>
+            <div className="space-y-1">
+              <div className="text-slate-500">状态</div>
+              <Select value={form.status} onValueChange={(v) => setForm((f) => ({ ...f, status: v }))}>
+                <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="active">在职</SelectItem>
+                  <SelectItem value="leave">休假</SelectItem>
+                  <SelectItem value="resigned">离职</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1">
+              <div className="text-slate-500">角色</div>
+              <Select value={form.role} onValueChange={(v) => setForm((f) => ({ ...f, role: v as StaffMember['role'] }))}>
+                <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="doctor">医生</SelectItem>
+                  <SelectItem value="nurse">护士</SelectItem>
+                  <SelectItem value="technician">医技</SelectItem>
+                  <SelectItem value="admin">行政</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" size="sm" onClick={() => setDialogOpen(false)}>取消</Button>
+            <Button size="sm" onClick={handleSubmit}>{editing ? '保存修改' : '新增'}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {totalPages > 1 && (
         <div className="flex items-center justify-between text-sm text-slate-500">
