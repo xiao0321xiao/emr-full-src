@@ -14,7 +14,6 @@ import {
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Badge } from '@client/src/components/ui/badge';
-import { toast } from 'sonner';
 import { loadOaData, type OaDocument, type OaApproval, type OaNotice } from './utils/storage';
 
 const quickEntries = [
@@ -23,9 +22,9 @@ const quickEntries = [
   { icon: Bell, label: '通知公告', color: 'bg-amber-500', path: '/hospital/oa/notice' },
   { icon: CalendarClock, label: '考勤打卡', color: 'bg-purple-500', path: '/hospital/oa/attendance' },
   { icon: Users, label: '通讯录', color: 'bg-pink-500', path: '/hospital/oa/contacts' },
-  { icon: CalendarDays, label: '日程安排', color: 'bg-cyan-500', path: '' },
-  { icon: Building, label: '会议室预订', color: 'bg-orange-500', path: '' },
-  { icon: Car, label: '用车申请', color: 'bg-teal-500', path: '' },
+  { icon: CalendarDays, label: '日程安排', color: 'bg-cyan-500', path: '/hospital/oa/attendance' },
+  { icon: Building, label: '会议室预订', color: 'bg-orange-500', path: '/hospital/oa/approval' },
+  { icon: Car, label: '用车申请', color: 'bg-teal-500', path: '/hospital/oa/approval' },
 ];
 
 export default function OaDashboardPage() {
@@ -83,12 +82,8 @@ export default function OaDashboardPage() {
     { label: '公告数', count: noticeCount, icon: Bell, color: 'bg-red-500' },
   ];
 
-  const handleQuickEntryClick = (path: string, label: string) => {
-    if (path) {
-      navigate(path);
-    } else {
-      toast.info(`${label}功能开发中`);
-    }
+  const handleQuickEntryClick = (path: string) => {
+    if (path) navigate(path);
   };
 
   const getTypeBadge = (type: string) => {
@@ -167,7 +162,7 @@ export default function OaDashboardPage() {
                     <button
                       key={entry.label}
                       className="flex flex-col items-center gap-2 p-3 rounded-lg hover:bg-slate-50 transition-colors"
-                      onClick={() => handleQuickEntryClick(entry.path, entry.label)}
+                      onClick={() => handleQuickEntryClick(entry.path)}
                     >
                       <div className={`w-12 h-12 rounded-xl ${entry.color} flex items-center justify-center`}>
                         <Icon className="w-6 h-6 text-white" />
