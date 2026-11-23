@@ -1,8 +1,7 @@
 import { useMemo } from 'react';
 import { formatAge } from '@shared/utils/age';
 import { deriveWardFromDept, getPatientNoLabel } from '@client/src/utils/patient-info';
-import { formatCnDate } from '@client/src/utils/format-cn-datetime';
-import { getAllGlobalPatients } from '@client/src/utils/patient-store';
+import { getPatientStayInfo } from '@client/src/utils/patient-stay-info';
 
 export interface ConsentPatientInfoBarProps {
   patientId?: string;
@@ -15,19 +14,6 @@ export interface ConsentPatientInfoBarProps {
   patientNo?: string;
   admissionDate?: string;
   dischargeDate?: string;
-}
-
-function resolveStatusDates(patientId?: string): { admissionDate: string; dischargeDate: string } {
-  if (!patientId) return { admissionDate: '', dischargeDate: '' };
-  try {
-    const patient = getAllGlobalPatients().find((item) => item.id === patientId);
-    return {
-      admissionDate: formatCnDate(patient?.admissionDate),
-      dischargeDate: formatCnDate(patient?.dischargeDate),
-    };
-  } catch {
-    return { admissionDate: '', dischargeDate: '' };
-  }
 }
 
 /**
@@ -47,12 +33,12 @@ export function ConsentPatientInfoBar({
   admissionDate,
   dischargeDate,
 }: ConsentPatientInfoBarProps) {
-  const dates = useMemo(() => resolveStatusDates(patientId), [patientId]);
-  const wardText = ward || deriveWardFromDept(department);
+  const stay = useMemo(() => getPatientStayInfo(patientId), [patientId]);
+  const wardText = ward || stay.ward || deriveWardFromDept(department);
   const ageText = age === undefined || age === '' ? '' : formatAge(age);
   const noLabel = getPatientNoLabel(patientNo);
-  const admit = admissionDate || dates.admissionDate;
-  const discharge = dischargeDate || dates.dischargeDate;
+  const admit = admissionDate || stay.admissionDate;
+  const discharge = dischargeDate || stay.dischargeDate;
 
   const itemStyle: React.CSSProperties = {
     display: 'flex',

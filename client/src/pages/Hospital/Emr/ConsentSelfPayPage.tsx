@@ -1,8 +1,7 @@
 import { useState, useEffect } from 'react';
 import { formatAge } from '@shared/utils/age';
 import { getPatientNoLabel } from '@client/src/utils/patient-info';
-import { getAllGlobalPatients } from '@client/src/utils/patient-store';
-import { formatCnDate } from '@client/src/utils/format-cn-datetime';
+import { getPatientStayInfo } from '@client/src/utils/patient-stay-info';
 import { toast } from 'sonner';
 import {
   Wallet,
@@ -183,11 +182,9 @@ export default function ConsentSelfPayPage() {
 
   const buildPrintHtml = (data?: SelfPayData): string => {
     const d = data ?? form;
-    const patientRecord = d.selectedPatientId
-      ? getAllGlobalPatients().find((item) => item.id === d.selectedPatientId)
-      : undefined;
-    const admissionDate = formatCnDate(patientRecord?.admissionDate);
-    const dischargeDate = formatCnDate(patientRecord?.dischargeDate);
+    const stay = getPatientStayInfo(d.selectedPatientId);
+    const admissionDate = stay.admissionDate;
+    const dischargeDate = stay.dischargeDate;
     const total = d.items.reduce((sum, it) => {
       const qty = Number(it.quantity) || 0;
       const price = Number(it.unitPrice) || 0;

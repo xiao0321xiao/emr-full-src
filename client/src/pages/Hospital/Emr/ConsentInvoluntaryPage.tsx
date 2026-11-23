@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { formatAge } from '@shared/utils/age';
 import { formatPatientLine, getPatientNoLabel } from '@client/src/utils/patient-info';
+import { getPatientStayInfo } from '@client/src/utils/patient-stay-info';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
@@ -264,6 +265,7 @@ export default function ConsentInvoluntaryPage() {
   };
 
   interface InvoluntaryPrintData {
+    selectedPatientId?: string;
     patientName: string;
     patientGender: string;
     patientAge: string;
@@ -284,6 +286,7 @@ export default function ConsentInvoluntaryPage() {
 
   const buildPrintHtml = (data?: InvoluntaryPrintData): string => {
     const d: InvoluntaryPrintData = data ?? {
+      selectedPatientId,
       patientName,
       patientGender,
       patientAge,
@@ -356,6 +359,7 @@ export default function ConsentInvoluntaryPage() {
       }
     `;
 
+    const stay = getPatientStayInfo(d.selectedPatientId);
     const body = `
       ${xiangyaHeaderHtml(hospitalName, hospitalEnName, '非自愿住院治疗通知书', 'INVOLUNTARY HOSPITALIZATION NOTICE')}
       ${xiangyaPatientInfoHtml({
@@ -365,7 +369,10 @@ export default function ConsentInvoluntaryPage() {
         patientNo: d.patientNo,
         patientNoLabel: getPatientNoLabel(d.patientNo),
         department: d.department,
+        ward: stay.ward,
         bedNo: d.bedNo,
+        admissionDate: stay.admissionDate,
+        dischargeDate: stay.dischargeDate,
       })}
 
       <div class="xy-section-title">诊断</div>
@@ -978,3 +985,5 @@ export default function ConsentInvoluntaryPage() {
     </div>
   );
 }
+
+

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { getPatientNoLabel } from '@client/src/utils/patient-info';
+import { getPatientStayInfo } from '@client/src/utils/patient-stay-info';
 import { toast } from 'sonner';
 import {
   AlertOctagon,
@@ -212,6 +213,7 @@ export default function ConsentCriticalPage() {
       ? '拒绝治疗，后果自负。'
       : '';
 
+    const stay = getPatientStayInfo(d.selectedPatientId);
     const body = `
       ${xiangyaHeaderHtml(hospitalName, hospitalEnName, title, titleEn)}
       ${xiangyaPatientInfoHtml({
@@ -221,7 +223,10 @@ export default function ConsentCriticalPage() {
         patientNo: d.patientNo,
         patientNoLabel: getPatientNoLabel(d.patientNo),
         department: d.department,
+        ward: stay.ward,
         bedNo: d.bedNo,
+        admissionDate: stay.admissionDate,
+        dischargeDate: stay.dischargeDate,
       })}
 
       <div style="margin:8px 0;font-family:'SimSun','宋体',serif;">
@@ -816,3 +821,5 @@ export default function ConsentCriticalPage() {
     </div>
   );
 }
+
+
