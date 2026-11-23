@@ -745,7 +745,11 @@ export default function EmrOrdersPage() {
       setShowAiOrderDialog(true);
     } catch (e) {
       logger.error('AI 开医嘱失败', e);
-      toast.error('AI 生成医嘱建议失败');
+      const err = e as { message?: string; response?: { status?: number; data?: { message?: string } } };
+      const reason = err?.response?.status === 503
+        ? '大模型服务未配置或不可用（需配置 LLM_API_URL）'
+        : String(err?.response?.data?.message || err?.message || '未知错误').slice(0, 120);
+      toast.error(`AI 生成医嘱建议失败：${reason}`);
     } finally {
       setAiLoading(false);
     }
