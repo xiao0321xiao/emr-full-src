@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import * as hisApi from '@client/src/api/his';
 import { useAdminAuth } from '@client/src/hooks/useAdminAuth';
 import type { PatientItem } from '@shared/api.interface';
+import { getDepartmentDisplayName } from '@client/src/utils/department-map';
 import {
   Shield,
   LogOut,
@@ -25,17 +26,6 @@ import {
 } from 'lucide-react';
 
 const PAGE_SIZE = 20;
-
-const formatDateTime = (dateStr: string): string => {
-  if (!dateStr) return '-';
-  const d = new Date(dateStr);
-  const year = d.getFullYear();
-  const month = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  const hour = String(d.getHours()).padStart(2, '0');
-  const min = String(d.getMinutes()).padStart(2, '0');
-  return `${year}-${month}-${day} ${hour}:${min}`;
-};
 
 const getPatientTypeLabel = (type: string): string => {
   if (type === 'outpatient') return '门诊';
@@ -316,7 +306,7 @@ const AdminPatientManagePage: React.FC = () => {
           ) : (
             <>
               <div className="overflow-x-auto">
-                <table className="w-full text-[14px]">
+                <table className="w-full text-[14px]" style={{ minWidth: '1050px' }}>
                   <thead>
                     <tr style={{ backgroundColor: '#f7fafc', borderBottom: '1px solid #e2e8f0' }}>
                       <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">病历号</th>
@@ -324,12 +314,10 @@ const AdminPatientManagePage: React.FC = () => {
                       <th className="px-4 py-3 text-center font-medium text-gray-600 whitespace-nowrap">性别</th>
                       <th className="px-4 py-3 text-center font-medium text-gray-600 whitespace-nowrap">年龄</th>
                       <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">电话</th>
-                      <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">身份证号</th>
                       <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">科室</th>
                       <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">诊断</th>
                       <th className="px-4 py-3 text-center font-medium text-gray-600 whitespace-nowrap">患者类型</th>
                       <th className="px-4 py-3 text-center font-medium text-gray-600 whitespace-nowrap">状态</th>
-                      <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">创建时间</th>
                       <th className="px-4 py-3 text-center font-medium text-gray-600 whitespace-nowrap">操作</th>
                     </tr>
                   </thead>
@@ -342,32 +330,29 @@ const AdminPatientManagePage: React.FC = () => {
                         <td className="px-4 py-3 text-gray-800 font-medium whitespace-nowrap">
                           {patient.patientNo}
                         </td>
-                        <td className="px-4 py-3 text-gray-800">
+                        <td className="px-4 py-3 text-gray-800 whitespace-nowrap">
                           {patient.name}
                         </td>
-                        <td className="px-4 py-3 text-center text-gray-600">
+                        <td className="px-4 py-3 text-center text-gray-600 whitespace-nowrap">
                           {patient.gender || '-'}
                         </td>
-                        <td className="px-4 py-3 text-center text-gray-600">
+                        <td className="px-4 py-3 text-center text-gray-600 whitespace-nowrap">
                           {patient.age || '-'}
                         </td>
                         <td className="px-4 py-3 text-gray-600 whitespace-nowrap">
                           {patient.phone || '-'}
                         </td>
                         <td className="px-4 py-3 text-gray-600 whitespace-nowrap">
-                          {patient.idCard || '-'}
+                          {patient.department ? getDepartmentDisplayName(patient.department) : '-'}
                         </td>
-                        <td className="px-4 py-3 text-gray-600">
-                          {patient.department || '-'}
-                        </td>
-                        <td className="px-4 py-3 text-gray-600 max-w-[160px]">
-                          <span className="block truncate" title={patient.diagnosis}>
+                        <td className="px-4 py-3 text-gray-600 min-w-[160px] max-w-[200px]">
+                          <span className="block line-clamp-2" title={patient.diagnosis}>
                             {patient.diagnosis || '-'}
                           </span>
                         </td>
-                        <td className="px-4 py-3 text-center">
+                        <td className="px-4 py-3 text-center whitespace-nowrap">
                           <span
-                            className="inline-block px-2 py-0.5 text-[12px] rounded-full"
+                            className="inline-block px-2 py-0.5 text-[12px] rounded-full whitespace-nowrap"
                             style={{
                               backgroundColor: patient.patientType === 'inpatient' ? '#ebf8ff' : '#f0fff4',
                               color: patient.patientType === 'inpatient' ? '#2b6cb0' : '#2f855a',
@@ -378,7 +363,7 @@ const AdminPatientManagePage: React.FC = () => {
                         </td>
                         <td className="px-4 py-3 text-center">
                           <span
-                            className="inline-block px-2 py-0.5 text-[12px] rounded-full"
+                            className="inline-block px-2 py-0.5 text-[12px] rounded-full whitespace-nowrap"
                             style={{
                               backgroundColor: patient.status === 'active' ? '#f0fff4' : '#fed7d7',
                               color: patient.status === 'active' ? '#2f855a' : '#c53030',
@@ -387,14 +372,11 @@ const AdminPatientManagePage: React.FC = () => {
                             {getStatusLabel(patient.status || '')}
                           </span>
                         </td>
-                        <td className="px-4 py-3 text-gray-600 whitespace-nowrap">
-                          {formatDateTime(patient.createdAt || '')}
-                        </td>
-                        <td className="px-4 py-3">
-                          <div className="flex items-center justify-center">
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          <div className="flex items-center justify-center whitespace-nowrap">
                             <button
                               onClick={() => setDeleteConfirm(patient.id)}
-                              className="flex items-center gap-1 text-[#c53030] hover:text-[#9b2c2c] text-[14px] font-medium transition-colors"
+                              className="flex items-center gap-1 text-[#c53030] hover:text-[#9b2c2c] text-[14px] font-medium transition-colors whitespace-nowrap"
                             >
                               <Trash2 className="w-4 h-4" />
                               删除
