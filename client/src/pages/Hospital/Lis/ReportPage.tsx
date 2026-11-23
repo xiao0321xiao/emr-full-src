@@ -308,6 +308,7 @@ export default function ReportPage() {
         <div><span class="label">标本编号：</span>${selectedReport.sampleNo}</div>
         <div><span class="label">标本类型：</span>${selectedReport.sampleType}</div>
         <div><span class="label">采集时间：</span>${selectedReport.collectTime}</div>
+        <div><span class="label">接收时间：</span>${selectedReport.receivedTime}</div>
         <div><span class="label">报告时间：</span>${selectedReport.reportTime}</div>
         <div><span class="label">检验项目：</span>${selectedReport.item}</div>
         <div><span class="label">临床诊断：</span>${selectedReport.diagnosis || '—'}</div>
