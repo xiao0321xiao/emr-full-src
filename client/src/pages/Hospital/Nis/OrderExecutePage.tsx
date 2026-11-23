@@ -22,6 +22,7 @@ import {
   AlertCircle,
   RefreshCw,
   Download,
+  Printer,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
@@ -53,6 +54,9 @@ import { Textarea } from '@client/src/components/ui/textarea';
 import type { HisOrder } from '@shared/api.interface';
 import type { Patient } from '@client/src/data/patients';
 import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { printFullHtml } from '@client/src/pages/Hospital/Emr/utils/print-utils';
+import { buildPrintHeaderHtml, PRINT_HEADER_CSS } from '@client/src/utils/print-header';
 import {
   listOrders,
   listPatients,
@@ -65,6 +69,11 @@ import {
 } from '@client/src/api/his';
 
 const NURSE_NAME = '当班护士';
+
+/* 全站统一院徽地址，打印执行单表头复用 */
+const EMBLEM_URL = typeof window !== 'undefined'
+  ? new URL(nailongEmblem, window.location.href).href
+  : nailongEmblem;
 
 type NurseOption = { name: string; signatureUrl?: string };
 
@@ -442,6 +451,16 @@ export default function OrderExecutePage() {
   const executedCount = scopeOrders.filter((o) => o.status === 'executed').length;
   const stoppedCount = scopeOrders.filter((o) => o.status === 'stopped').length;
 
+  /* 护理记录须实名：仍是占位「当班护士」或空姓名时，禁止核对/执行/签名 */
+  const requireNamedNurse = () => {
+    const name = String(activeNurse || '').trim();
+    if (!name || name === NURSE_NAME) {
+      toast.error('请先在右上角选择或填写执行护士姓名：护理记录需实名');
+      return false;
+    }
+    return true;
+  };
+
   /* 本地工作台草稿尚无后端 id：核对/执行前先补推后端落库，拿到后端 id 再走状态路由；已是后端记录则原样返回 */
   const backendIdCache = useRef<Map<string, string>>(new Map());
   const ensureBackendOrder = async (order: HisOrder): Promise<string> => {
@@ -468,6 +487,7 @@ export default function OrderExecutePage() {
   };
 
   const handleVerify = async (order: HisOrder) => {
+    if (!requireNamedNurse()) return;
     try {
       const backendId = await ensureBackendOrder(order);
       await verifyOrder(backendId, activeNurse, activeNurseSignatureUrl);
@@ -489,6 +509,7 @@ export default function OrderExecutePage() {
   const confirmExecute = async () => {
     const order = execTarget;
     if (!order) return;
+    if (!requireNamedNurse()) return;
     setExecBusy(true);
     try {
       const backendId = await ensureBackendOrder(order);
@@ -509,7 +530,9 @@ export default function OrderExecutePage() {
 
   const handleSendToPharmacy = async (order: HisOrder) => {
     try {
-      await sendOrderToPharmacy(order.id);
+      /* 本地草稿无后端 id：先补推落库，否则发药接口必然失败 */
+      const backendId = await ensureBackendOrder(order);
+      await sendOrderToPharmacy(backendId);
       toast.success('已发送至药房');
       void fetchOrders(true);
       scrollListTop();
@@ -586,8 +609,9 @@ export default function OrderExecutePage() {
     scrollListTop();
   };
 
-  const batchVerify = () =>
-    runBatch(
+  const batchVerify = () => {
+    if (!requireNamedNurse()) return;
+    return runBatch(
       filtered.filter((o) => selectedIds.has(o.id) && canVerify(o)),
       async (o) => {
         const backendId = await ensureBackendOrder(o);
@@ -595,9 +619,11 @@ export default function OrderExecutePage() {
       },
       '核对',
     );
+  };
 
-  const batchExecute = () =>
-    runBatch(
+  const batchExecute = () => {
+    if (!requireNamedNurse()) return;
+    return runBatch(
       filtered.filter((o) => selectedIds.has(o.id) && canExecute(o)),
       async (o) => {
         const backendId = await ensureBackendOrder(o);
@@ -605,9 +631,11 @@ export default function OrderExecutePage() {
       },
       '执行',
     );
+  };
 
   /* 一键签名：给当前列表里所有缺护士签名的医嘱补签当前护士（不改动医嘱状态） */
   const batchSign = () => {
+    if (!requireNamedNurse()) return;
     const targets = filtered.filter((o) => !String(o.nurseName || '').trim());
     return runBatch(
       targets,
@@ -623,7 +651,10 @@ export default function OrderExecutePage() {
   const batchSendToPharmacy = () =>
     runBatch(
       filtered.filter((o) => selectedIds.has(o.id) && canSendToPharmacy(o)),
-      async (o) => { await sendOrderToPharmacy(o.id); },
+      async (o) => {
+        const backendId = await ensureBackendOrder(o);
+        await sendOrderToPharmacy(backendId);
+      },
       '发送药房',
     );
 
@@ -703,6 +734,53 @@ export default function OrderExecutePage() {
     toast.success(`已导出 ${filtered.length} 条医嘱`);
   };
 
+  /* 打印 A4 医嘱执行单：沿用全站统一院徽表头，护士可直接打印签字核对 */
+  const printExecutionSheet = () => {
+    const scopeText = scopeFilter === 'all' ? '全部患者' : scopeFilter === 'inpatient' ? '住院患者' : '门诊患者';
+    const executedCount = filtered.filter((o) => o.status === 'executed').length;
+    const rows: string[] = [];
+    for (let i = 0; i < filtered.length; i += 1) {
+      const o = filtered[i];
+      rows.push(
+        '<tr>'
+        + `<td style="text-align:center">${i + 1}</td>`
+        + `<td style="text-align:center">${o.bedNo || '-'}</td>`
+        + `<td>${o.patientName || '-'}</td>`
+        + `<td>${o.content || '-'}</td>`
+        + `<td style="text-align:center">${o.dosage || '-'}</td>`
+        + `<td style="text-align:center">${o.frequency || '-'}</td>`
+        + `<td style="text-align:center">${o.route || '-'}</td>`
+        + `<td style="text-align:center">${STATUS_LABELS[o.status] || o.status}</td>`
+        + `<td style="text-align:center">${formatDateTime(o.startTime || o.createdAt)}</td>`
+        + `<td style="text-align:center">${formatDateTime(o.executedAt)}</td>`
+        + `<td style="text-align:center">${o.nurseName || ''}</td>`
+        + '</tr>',
+      );
+    }
+    const headerHtml = buildPrintHeaderHtml({ emblemUrl: EMBLEM_URL, title: '医 嘱 执 行 单' });
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>医嘱执行单</title><style>
+@page { size: A4 portrait; margin: 14mm 10mm 14mm 10mm; }
+${PRINT_HEADER_CSS}
+body { font-family: "SimSun","宋体",serif; font-size: 10pt; color: #1a1a1a; margin: 0; }
+.exec-meta { display: flex; justify-content: space-between; font-size: 9pt; color: #334155; margin: 6px 0 8px 0; }
+.exec-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 9pt; }
+.exec-table th, .exec-table td { border: 1px solid #333; padding: 4px 4px; vertical-align: middle; }
+.exec-table th { text-align: center; font-weight: bold; }
+.exec-table td { word-break: break-all; line-height: 1.35; }
+.exec-footer { display: flex; justify-content: space-between; margin-top: 18px; font-size: 10pt; }
+</style></head><body>
+${headerHtml}
+<div class="exec-meta"><span>范围：${scopeText}</span><span>共 ${filtered.length} 条 · 已执行 ${executedCount} 条</span></div>
+<table class="exec-table">
+<colgroup><col style="width:4%"/><col style="width:6%"/><col style="width:9%"/><col style="width:23%"/><col style="width:9%"/><col style="width:8%"/><col style="width:7%"/><col style="width:8%"/><col style="width:11%"/><col style="width:11%"/><col style="width:5%"/></colgroup>
+<thead><tr><th>序号</th><th>床号</th><th>患者</th><th>医嘱内容</th><th>剂量</th><th>频次</th><th>途径</th><th>状态</th><th>开嘱时间</th><th>执行时间</th><th>护士</th></tr></thead>
+<tbody>${rows.join('')}</tbody>
+</table>
+<div class="exec-footer"><span>执行护士签名：____________</span><span>核对护士签名：____________</span><span>打印时间：${formatDateTime(new Date().toISOString())}</span></div>
+</body></html>`;
+    printFullHtml(html, '医嘱执行单');
+  };
+
   /* 详情里的护士签名：后端医嘱表暂无签名图字段，用当前护士档案里的签名图按姓名兜底 */
   const detailSignatureUrl = selectedOrder
     ? (selectedOrder.nurseSignatureUrl || nurseOptions.find((n) => n.name === (selectedOrder.nurseName || ''))?.signatureUrl)
@@ -725,19 +803,28 @@ export default function OrderExecutePage() {
           <div className="flex items-center gap-2 h-9 px-2 rounded-lg border border-slate-200 bg-white">
             <User className="w-4 h-4 text-slate-400" />
             <span className="text-xs text-slate-500 whitespace-nowrap">执行护士</span>
-            <Select value={activeNurse} onValueChange={setActiveNurse}>
-              <SelectTrigger className="h-7 w-[120px] border-0 shadow-none px-1 text-sm text-slate-700 focus:ring-0">
-                <SelectValue placeholder="选择护士" />
-              </SelectTrigger>
-              <SelectContent className="max-h-[320px]">
-                {!nurseOptions.some((n) => n.name === activeNurse) && (
-                  <SelectItem value={activeNurse}>{activeNurse}</SelectItem>
-                )}
-                {nurseOptions.map((n) => (
-                  <SelectItem key={n.name} value={n.name}>{n.name}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            {nurseOptions.length > 0 ? (
+              <Select value={activeNurse} onValueChange={setActiveNurse}>
+                <SelectTrigger className="h-7 w-[120px] border-0 shadow-none px-1 text-sm text-slate-700 focus:ring-0">
+                  <SelectValue placeholder="选择护士" />
+                </SelectTrigger>
+                <SelectContent className="max-h-[320px]">
+                  {!nurseOptions.some((n) => n.name === activeNurse) && (
+                    <SelectItem value={activeNurse}>{activeNurse}</SelectItem>
+                  )}
+                  {nurseOptions.map((n) => (
+                    <SelectItem key={n.name} value={n.name}>{n.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : (
+              <Input
+                value={activeNurse === NURSE_NAME ? '' : activeNurse}
+                onChange={(e) => setActiveNurse(e.target.value)}
+                placeholder="输入护士姓名"
+                className="h-7 w-[120px] border-0 shadow-none px-1 text-sm text-slate-700"
+              />
+            )}
           </div>
           <Button variant="outline" size="sm" onClick={() => void fetchOrders()}>
             <Clock className="w-4 h-4 mr-1" />
@@ -897,6 +984,17 @@ export default function OrderExecutePage() {
             variant="outline"
             size="sm"
             className="h-9 ml-auto"
+            disabled={filtered.length === 0}
+            onClick={printExecutionSheet}
+            title="打印当前筛选结果为 A4 医嘱执行单"
+          >
+            <Printer className="w-4 h-4 mr-1" />
+            打印
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-9"
             disabled={filtered.length === 0}
             onClick={exportCsv}
             title="导出当前筛选结果为 CSV"
