@@ -94,7 +94,7 @@ export default function CategoryDocList({
     let alive = true;
     (async () => {
       try {
-        const res = await fetch('/api/his/emr-templates?page=1&pageSize=500');
+        const res = await fetch('/api/emr-docs/templates');
         const j = (await res.json()) as { items?: Array<Record<string, unknown>> };
         const ids = new Set<string>();
         (Array.isArray(j.items) ? j.items : []).forEach((r) => {
