@@ -488,7 +488,7 @@ export default function ConsentSpecialPage() {
           </div>
           <div>
             <h2 className="text-xl font-bold text-slate-800">{typeText}知情同意书</h2>
-            <p className="text-sm text-slate-500">患者：{form.patientName}</p>
+            <p className="text-sm text-slate-500">患者：{form.patientName || '未选择'}</p>
           </div>
         </div>
         <div className="flex items-center gap-2">

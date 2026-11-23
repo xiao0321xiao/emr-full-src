@@ -825,22 +825,24 @@ export default function ConsentSurgeryPage() {
         }
       `}</style>
 
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 md:gap-0 print:hidden">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-red-600 flex items-center justify-center">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 print:hidden">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-10 h-10 rounded-lg bg-red-600 flex items-center justify-center flex-shrink-0">
             <FileCheck className="w-5 h-5 text-white" />
           </div>
-          <div>
-            <h2 className="text-xl font-bold text-slate-800">手术知情同意书</h2>
-            <p className="text-sm text-slate-500">
-              患者：{patientName} · {patientGender} · {formatAge(patientAge)}
+          <div className="min-w-0">
+            <h2 className="text-xl font-bold text-slate-800 whitespace-nowrap">手术知情同意书</h2>
+            <p className="text-sm text-slate-500 truncate">
+              患者：{patientName || '未选择'}
+              {patientGender && patientGender !== '-' && patientGender !== '—' ? ` · ${patientGender}` : ''}
+              {formatAge(patientAge) && formatAge(patientAge) !== '-' && formatAge(patientAge) !== '—' ? ` · ${formatAge(patientAge)}` : ''}
+            </p>
+            <p className="text-[11px] leading-tight text-slate-400">
+              打印时请在浏览器打印设置中关闭「页眉和页脚」选项，以获得最佳打印效果
             </p>
           </div>
         </div>
-         <div className="flex items-center gap-2 flex-wrap justify-end">
-           <div className="text-xs text-slate-400 max-w-[200px] text-right leading-tight w-full md:w-auto md:max-w-[200px]">
-              打印时请在浏览器打印设置中关闭「页眉和页脚」选项，以获得最佳打印效果
-           </div>
+         <div className="flex items-center gap-1.5 flex-wrap justify-end [&_button]:h-8 [&_button]:px-2.5 [&_button]:text-xs [&_svg]:w-3.5 [&_svg]:h-3.5">
            <Button variant="outline" onClick={handlePrint}>
               <Printer className="w-4 h-4 mr-1" />
               打印
