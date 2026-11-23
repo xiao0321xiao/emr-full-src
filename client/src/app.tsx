@@ -381,7 +381,6 @@ const GynecologyLayout = React.lazy(() => import('./pages/Hospital/Gynecology/Gy
 const GynecologyDocsPage = React.lazy(() => import('./pages/Hospital/Gynecology/GynecologyDocsPage'));
 const HisLoginPage = React.lazy(() => import('./pages/His/LoginPage'));
 const HisUserManagementPage = React.lazy(() => import('./pages/His/Platform/UserManagementPage'));
-const UnderConstructionPage = React.lazy(() => import('./pages/His/UnderConstructionPage'));
 
 const PAGE_TITLE_MAP: Array<{ pattern: RegExp; title: string }> = [
   { pattern: /^\/$/, title: '心理测评助手' },
