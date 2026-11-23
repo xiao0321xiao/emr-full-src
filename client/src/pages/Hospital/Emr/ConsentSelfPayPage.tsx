@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
 import { formatAge } from '@shared/utils/age';
 import { getPatientNoLabel } from '@client/src/utils/patient-info';
+import { getAllGlobalPatients } from '@client/src/utils/patient-store';
+import { formatCnDate } from '@client/src/utils/format-cn-datetime';
 import { toast } from 'sonner';
 import {
   Wallet,
@@ -30,6 +32,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import SignatureSelect from '@client/src/components/SignatureSelect';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import PatientSelect from '@client/src/components/PatientSelect';
+import { ConsentPatientInfoBar } from './components/ConsentPatientInfoBar';
 import { type Patient } from '@client/src/data/patients';
 import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
@@ -180,6 +183,11 @@ export default function ConsentSelfPayPage() {
 
   const buildPrintHtml = (data?: SelfPayData): string => {
     const d = data ?? form;
+    const patientRecord = d.selectedPatientId
+      ? getAllGlobalPatients().find((item) => item.id === d.selectedPatientId)
+      : undefined;
+    const admissionDate = formatCnDate(patientRecord?.admissionDate);
+    const dischargeDate = formatCnDate(patientRecord?.dischargeDate || patientRecord?.admissionDate);
     const total = d.items.reduce((sum, it) => {
       const qty = Number(it.quantity) || 0;
       const price = Number(it.unitPrice) || 0;
@@ -310,15 +318,19 @@ export default function ConsentSelfPayPage() {
          <div class="print-title">自费项目知情同意书</div>
          <div class="print-divider"></div>
        </div>
-      <div class="patient-info">
-        <div class="patient-info-title">患者基本信息</div>
-        <div class="patient-info-grid">
-          <div class="print-label-row"><span class="print-label">姓名：</span><span class="print-value">${d.patientName}</span></div>
-          <div class="print-label-row"><span class="print-label">性别：</span><span class="print-value">${d.patientGender}</span></div>
-          <div class="print-label-row"><span class="print-label">年龄：</span><span class="print-value">${formatAge(d.patientAge)}</span></div>
-          <div class="print-label-row"><span class="print-label">科室：</span><span class="print-value">${d.department}</span></div>
-          <div class="print-label-row"><span class="print-label">床号：</span><span class="print-value">${d.bedNo}</span></div>
-          <div class="print-label-row"><span class="print-label">${getPatientNoLabel(d.patientNo)}：</span><span class="print-value">${d.patientNo}</span></div>
+      <div class="patient-info" style="border:none;padding:0;margin-bottom:12px;">
+        <div style="display:flex;align-items:baseline;gap:8px;width:100%;line-height:1.8;">
+          <div style="display:flex;flex:1;min-width:0;"><span class="print-label">姓名：</span><span class="print-value">${d.patientName || ''}</span></div>
+          <div style="display:flex;flex:1;min-width:0;"><span class="print-label">性别：</span><span class="print-value">${d.patientGender || ''}</span></div>
+          <div style="display:flex;flex:1;min-width:0;"><span class="print-label">年龄：</span><span class="print-value">${formatAge(d.patientAge)}</span></div>
+          <div style="display:flex;flex:1;min-width:0;"><span class="print-label">科别：</span><span class="print-value">${d.department || ''}</span></div>
+          <div style="display:flex;flex:1;min-width:0;"><span class="print-label">病区：</span><span class="print-value">${d.department || ''}</span></div>
+          <div style="display:flex;flex:1;min-width:0;"><span class="print-label">床号：</span><span class="print-value">${d.bedNo || ''}</span></div>
+        </div>
+        <div style="display:flex;align-items:baseline;gap:8px;width:100%;line-height:1.8;">
+          <div style="display:flex;flex:1.2;min-width:0;"><span class="print-label">${getPatientNoLabel(d.patientNo)}：</span><span class="print-value">${d.patientNo || ''}</span></div>
+          <div style="display:flex;flex:1.2;min-width:0;"><span class="print-label">入院日期：</span><span class="print-value">${admissionDate}</span></div>
+          <div style="display:flex;flex:1.2;min-width:0;"><span class="print-label">出院日期：</span><span class="print-value">${dischargeDate}</span></div>
         </div>
       </div>
       <div class="section-title">自费项目明细</div>
@@ -481,7 +493,15 @@ export default function ConsentSelfPayPage() {
               </div>
             </div>
             <div className="text-right text-xs text-slate-500 mt-2 w-full">
-             <div>病案号：{form.patientNo}</div>
+              <ConsentPatientInfoBar
+                patientId={form.selectedPatientId}
+                name={form.patientName}
+                gender={form.patientGender}
+                age={form.patientAge}
+                department={form.department}
+                bedNo={form.bedNo}
+                patientNo={form.patientNo}
+              />
            </div>
          </div>
          <div className="hidden print:block h-[2px] w-full bg-[#1f2937] mb-4" style={{ printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }} />
@@ -492,7 +512,7 @@ export default function ConsentSelfPayPage() {
               自费项目知情同意书
             </h1>
 
-            <div className="border border-slate-300 rounded-lg p-4 mb-5 bg-slate-50">
+            <div className="border border-slate-300 rounded-lg p-4 mb-5 bg-slate-50 print:hidden">
               <h3 className="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">
                 <User className="w-4 h-4" />患者基本信息
               </h3>
