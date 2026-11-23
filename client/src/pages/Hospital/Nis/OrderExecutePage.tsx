@@ -239,6 +239,9 @@ export default function OrderExecutePage() {
   const [activeTab, setActiveTab] = useState('pending');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [searchKeyword, setSearchKeyword] = useState('');
+  /* 分页：一次最多渲染 50 行，全科几百条医嘱时不至于把护士站电脑拖卡 */
+  const PAGE_SIZE = 50;
+  const [page, setPage] = useState(1);
   const [showDetail, setShowDetail] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState<HisOrder | null>(null);
   const [executeNote, setExecuteNote] = useState('');
@@ -449,6 +452,16 @@ export default function OrderExecutePage() {
     return sortBy === 'time_asc' ? ta - tb : tb - ta;
   });
 
+  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const safePage = Math.min(page, pageCount);
+  const pagedOrders = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+
+  /* 筛选条件一变就回到第一页并清空勾选，避免上一屏选中的医嘱被误批量执行 */
+  useEffect(() => {
+    setPage(1);
+    setSelectedIds(new Set());
+  }, [activeTab, scopeFilter, selectedPatientId, categoryFilter, searchKeyword, advRange, advUnsignedOnly, sortBy]);
+
   /* 统计卡与当前范围/患者筛选保持一致，避免顶部数字与列表条数对不上 */
   const scopeOrders = normalizedOrders.filter((o) => {
     /* 选了具体患者时以患者为准，否则按住院/门诊范围统计，保证卡片数字与列表一致 */
@@ -579,8 +592,8 @@ export default function OrderExecutePage() {
     (order.status === 'verified' || order.status === 'executed') &&
     (!order.pharmacyStatus || order.pharmacyStatus === 'none' || order.pharmacyStatus === 'not_applicable');
 
-  /* 当前列表中可被勾选的医嘱（存在可执行动作） */
-  const selectableOrders = filtered.filter(
+  /* 当前页可被勾选的医嘱（存在可执行动作） */
+  const selectableOrders = pagedOrders.filter(
     (o) => canVerify(o) || canExecute(o) || canSendToPharmacy(o),
   );
   const selectableIds = selectableOrders.map((o) => o.id);
@@ -1308,7 +1321,7 @@ ${headerHtml}
                       </td>
                     </tr>
                   ) : (
-                    filtered.map((order) => {
+                    pagedOrders.map((order) => {
                       const selectable = canVerify(order) || canExecute(order) || canSendToPharmacy(order);
                       return (
                       <tr
@@ -1434,6 +1447,28 @@ ${headerHtml}
                 </tbody>
               </table>
             </div>
+            {/* 分页：只在超过一页时出现，避免空列表还占一行 */}
+            {filtered.length > PAGE_SIZE && (
+              <div className="flex items-center justify-between px-4 py-2 border-t border-slate-200 bg-slate-50/60 text-xs text-slate-600">
+                <span>
+                  第 {safePage}/{pageCount} 页 · 本页 {pagedOrders.length} 条 · 共 {filtered.length} 条
+                </span>
+                <div className="flex items-center gap-1">
+                  <Button size="sm" variant="outline" className="h-7 text-xs" disabled={safePage <= 1} onClick={() => setPage(1)}>
+                    首页
+                  </Button>
+                  <Button size="sm" variant="outline" className="h-7 text-xs" disabled={safePage <= 1} onClick={() => setPage(safePage - 1)}>
+                    上一页
+                  </Button>
+                  <Button size="sm" variant="outline" className="h-7 text-xs" disabled={safePage >= pageCount} onClick={() => setPage(safePage + 1)}>
+                    下一页
+                  </Button>
+                  <Button size="sm" variant="outline" className="h-7 text-xs" disabled={safePage >= pageCount} onClick={() => setPage(pageCount)}>
+                    末页
+                  </Button>
+                </div>
+              </div>
+            )}
           </TabsContent>
         </Tabs>
       </Card>
