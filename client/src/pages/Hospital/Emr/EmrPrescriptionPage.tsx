@@ -270,18 +270,25 @@ export default function EmrPrescriptionPage() {
 
     const rowsHtml = drugs.length === 0
       ? '<tr><td colspan="5" style="text-align:center;padding:30px;color:#94a3b8;">暂无药品</td></tr>'
-      : drugs.map((drug: PrescriptionDrug, idx: number) => `
+      : drugs.map((drug: PrescriptionDrug, idx: number) => {
+          const usageParts: string[] = [];
+          if (drug.dosage) usageParts.push(escapeHtml(drug.dosage));
+          if (drug.usage) usageParts.push(escapeHtml(drug.usage));
+          if (drug.frequency) usageParts.push(escapeHtml(drug.frequency));
+          const usageText = usageParts.join(' ');
+          return `
         <tr>
           <td style="text-align:center;">${idx + 1}</td>
           <td>
             <div style="font-weight:bold;">${escapeHtml(drug.name)}</div>
-            <div style="font-size:11px;color:#64748b;">${escapeHtml(drug.brandName)} · ${escapeHtml(drug.manufacturer)}</div>
+            <div style="font-size:11px;color:#64748b;">${escapeHtml(drug.brandName)} · ${escapeHtml(drug.manufacturer)}${drug.dosageForm ? ` · ${escapeHtml(drug.dosageForm)}` : ''}</div>
           </td>
           <td>${escapeHtml(drug.spec)}</td>
           <td style="text-align:center;">${drug.quantity} ${escapeHtml(drug.unit)}</td>
-          <td>${escapeHtml(drug.usage)} ${escapeHtml(drug.frequency)}${drug.days ? `，共${drug.days}天` : ''}</td>
+          <td>${usageText}${drug.days ? `，共${drug.days}天` : ''}</td>
         </tr>
-      `).join('');
+          `;
+        }).join('');
 
     return `
 <!DOCTYPE html>
