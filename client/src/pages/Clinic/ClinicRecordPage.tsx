@@ -444,8 +444,11 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
       preliminaryDiagnoses: (() => {
         const raw = (apiRecord as { preliminaryDiagnoses?: unknown }).preliminaryDiagnoses;
         if (!Array.isArray(raw)) return [];
-        return raw.map((d: { diseaseKey?: string; displayName?: string; icd10?: string; episodeType?: string; isSuspected?: boolean; severity?: string; subtype?: string; course?: string; specifiers?: string[] }) => ({
+        return raw.map((d: { diseaseKey?: string; displayName?: string; diseaseName?: string; name?: string; customName?: string; icd10?: string; episodeType?: string; isSuspected?: boolean; severity?: string; subtype?: string; course?: string; specifiers?: string[] }) => ({
           diseaseKey: d.diseaseKey ?? '',
+          displayName: d.displayName ?? '',
+          diseaseName: d.diseaseName ?? '',
+          name: d.name ?? '',
           episodeType: d.episodeType,
           severity: d.severity,
           subtype: d.subtype,
@@ -455,7 +458,7 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
           customName:
             (d.diseaseKey?.startsWith('cust:') || d.diseaseKey?.startsWith('custom-user-') || d.diseaseKey?.startsWith('icd10:') || d.diseaseKey?.startsWith('icd11:')) && d.displayName
               ? d.displayName
-              : undefined,
+              : d.customName || undefined,
           customIcd10: d.icd10,
         }));
       })(),
