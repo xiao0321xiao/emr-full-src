@@ -4838,7 +4838,6 @@ export const scales: Record<string, ScaleConfig> = {
     scoreRule: {
       cutOff: 80,
       maxScore: 160,
-      toStandard: 'sten',
       levels: [
         {
           min: 0,
@@ -5149,8 +5148,8 @@ export const scales: Record<string, ScaleConfig> = {
       ],
     },
     factors: {
-      TH时间紧迫感: { index: [2, 3, 4, 5, 10, 11, 15, 16, 20, 26, 33, 34, 40, 47, 50, 55, 57], count: 25, desc: '反映时间紧迫感、做事速度快、缺乏耐心等特点。' },
-      CH竞争敌意: { index: [0, 1, 6, 7, 8, 9, 12, 13, 14, 17, 18, 19, 21, 22, 23], count: 25, desc: '反映竞争性、敌对态度、追求成就和完美主义倾向。' },
+      TH时间紧迫感: { index: [2, 3, 4, 5, 10, 11, 15, 16, 20, 26, 33, 34, 40, 47, 50, 55, 57], count: 17, desc: '反映时间紧迫感、做事速度快、缺乏耐心等特点。' },
+      CH竞争敌意: { index: [0, 1, 6, 7, 8, 9, 12, 13, 14, 17, 18, 19, 21, 22, 23], count: 15, desc: '反映竞争性、敌对态度、追求成就和完美主义倾向。' },
       L测谎: { index: [24, 25, 27, 28, 29, 30, 31, 32, 35, 36], count: 10, desc: '反映回答的真实性和社会赞许性倾向。' },
     },
     remark: '注：A型行为类型问卷评估时间紧迫感（TH）和竞争敌意（CH）两个维度，A型行为与心血管疾病风险相关。本版本为简化改编版，仅作自我了解参考。',
@@ -5207,7 +5206,7 @@ export const scales: Record<string, ScaleConfig> = {
       ],
     },
     factors: {
-      成熟防御: { index: [0, 1, 2, 3, 4, 14, 15, 16, 17, 18, 19], count: 8, desc: '反映成熟的心理防御机制，如升华、幽默、利他、压制等。' },
+      成熟防御: { index: [0, 1, 2, 3, 4, 14, 15, 16, 17, 18, 19], count: 11, desc: '反映成熟的心理防御机制，如升华、幽默、利他、压制等。' },
       中间型防御: { index: [5, 6, 7, 10, 12, 13], count: 6, desc: '反映中间型防御机制，如合理化、回避、幻想、压抑等。' },
       不成熟防御: { index: [8, 9, 11, 20, 21, 22, 23], count: 7, desc: '反映不成熟的防御机制，如投射、发泄、转移、否认等。' },
       掩饰度: { index: [5, 10, 20, 22], count: 4, desc: '反映回答的掩饰程度和社会赞许性。' },
@@ -10641,7 +10640,7 @@ export const scales: Record<string, ScaleConfig> = {
      name: '强迫性性行为量表（CSBI）（自评）',
      category: 'sexual',
      total: 20,
-     optionType: 'item',
+     optionType: 5,
      options: ['完全不符合', '不太符合', '一般', '比较符合', '完全符合'],
      coverImage: '',
      briefIntro: '评估强迫性性行为障碍的严重程度，包括失控感、社交影响、情绪应对等维度',
@@ -10713,7 +10712,7 @@ export const scales: Record<string, ScaleConfig> = {
      name: '色情内容使用量表（PCS）（自评）',
      category: 'sexual',
      total: 18,
-     optionType: 'item',
+     optionType: 5,
      options: ['从不', '偶尔', '有时', '经常', '总是'],
      coverImage: '',
      briefIntro: '评估色情内容使用的频率、冲动性及其对日常生活的影响程度',
@@ -10783,7 +10782,7 @@ export const scales: Record<string, ScaleConfig> = {
      name: '性偏好自评量表（自评）',
      category: 'sexual',
      total: 20,
-     optionType: 'item',
+     optionType: 5,
      options: ['完全不符合', '不太符合', '一般', '比较符合', '完全符合'],
      coverImage: '',
      briefIntro: '自我评估性偏好倾向及性偏好相关困扰程度，帮助了解自身性心理状态',
@@ -10855,7 +10854,7 @@ export const scales: Record<string, ScaleConfig> = {
      name: '性别认同问卷（简化版）（GIDYQ-Short）（自评）',
      category: 'sexual',
      total: 15,
-     optionType: 'item',
+     optionType: 5,
      options: ['完全不同意', '不太同意', '一般', '比较同意', '完全同意'],
      coverImage: '',
      briefIntro: '评估性别认同与性别焦虑程度，帮助了解自身性别身份的体验和感受',
