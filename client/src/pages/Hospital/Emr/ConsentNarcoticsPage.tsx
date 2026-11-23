@@ -375,23 +375,23 @@ export default function ConsentNarcoticsPage() {
     <div className="consent-narcotics-page space-y-4 pb-8">
       {/* 顶栏 */}
       <div className="flex items-center justify-between print:hidden">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-blue-600 flex items-center justify-center">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-10 h-10 rounded-lg bg-blue-600 flex items-center justify-center shrink-0">
             <Pill className="w-5 h-5 text-white" />
           </div>
-          <div>
-            <h2 className="text-xl font-bold text-slate-800">
+          <div className="min-w-0">
+            <h2 className="text-xl font-bold text-slate-800 whitespace-nowrap">
               麻精药品院外使用知情同意书
             </h2>
             <p className="text-sm text-slate-500">
               患者：{form.patientName || '未选择'}
             </p>
+            <div className="text-xs text-slate-400 leading-tight">
+              打印时请在浏览器打印设置中关闭「页眉和页脚」选项，以获得最佳打印效果
+            </div>
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <div className="text-xs text-slate-400 max-w-[200px] text-right leading-tight">
-            打印时请在浏览器打印设置中关闭「页眉和页脚」选项，以获得最佳打印效果
-          </div>
+        <div className="flex items-center gap-1.5 flex-wrap justify-end shrink-0 [&_button]:h-8 [&_button]:px-2.5 [&_button]:text-xs [&_svg]:w-3.5 [&_svg]:h-3.5">
           <Button variant="outline" onClick={() => { setEditOpen(false); setViewOpen(true); }}>
             <Printer className="w-4 h-4 mr-1" />
             打印
