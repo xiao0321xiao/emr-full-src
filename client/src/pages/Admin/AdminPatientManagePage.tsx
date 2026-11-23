@@ -3,8 +3,9 @@ import { useNavigate } from 'react-router-dom';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
 import * as hisApi from '@client/src/api/his';
+import { adminListClinicRecords } from '@client/src/api/clinic';
 import { useAdminAuth } from '@client/src/hooks/useAdminAuth';
-import type { PatientItem } from '@shared/api.interface';
+import type { PatientItem, ClinicRecord } from '@shared/api.interface';
 import { getDepartmentDisplayName } from '@client/src/utils/department-map';
 import {
   Shield,
@@ -51,6 +52,8 @@ const AdminPatientManagePage: React.FC = () => {
 
   // 列表状态
   const [patients, setPatients] = useState<PatientItem[]>([]);
+  // 患者主档没有诊断时，用最近一次门诊病历的诊断兜底
+  const [diagnosisFallback, setDiagnosisFallback] = useState<Record<string, string>>({});
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(false);
@@ -95,6 +98,38 @@ const AdminPatientManagePage: React.FC = () => {
     }
     fetchPatients();
   }, [isAdmin, navigate, fetchPatients]);
+
+  // 患者主档的 diagnosis 多为空，拉取门诊病历用最近一次诊断兜底（不改库，只影响展示）
+  useEffect(() => {
+    if (!isAdmin) return;
+    let cancelled = false;
+    adminListClinicRecords({ page: 1, pageSize: 100 })
+      .then((result) => {
+        if (cancelled) return;
+        const items = [...(result.items || [])].sort((a, b) =>
+          String(b.visitDate || '').localeCompare(String(a.visitDate || '')),
+        );
+        const map: Record<string, string> = {};
+        const put = (key: string, value: string) => {
+          if (!key || !value) return;
+          map[key] = map[key] || value;
+        };
+        for (const record of items as ClinicRecord[]) {
+          const text = (record.diagnoses || [])
+            .map((d) => d.displayName || d.customName || '')
+            .filter(Boolean)
+            .join('、');
+          if (!text) continue;
+          put(`id:${record.patientId || ''}`, text);
+          put(`name:${record.patientName || ''}`, text);
+        }
+        setDiagnosisFallback(map);
+      })
+      .catch(() => {
+        // 诊断兜底失败不影响患者列表主流程
+      });
+    return () => { cancelled = true; };
+  }, [isAdmin]);
 
   const handleLogout = () => {
     logout();
@@ -322,7 +357,13 @@ const AdminPatientManagePage: React.FC = () => {
                     </tr>
                   </thead>
                   <tbody>
-                    {patients.map((patient: PatientItem) => (
+                    {patients.map((patient: PatientItem) => {
+                      const fallback = diagnosisFallback[`id:${patient.id}`]
+                        || diagnosisFallback[`name:${patient.name}`]
+                        || diagnosisFallback[`name:${patient.patientName || ''}`]
+                        || '';
+                      const diagnosisText = patient.diagnosis || fallback || '-';
+                      return (
                       <tr
                         key={patient.id}
                         className="border-b border-gray-100 hover:bg-gray-50 transition-colors"
@@ -346,8 +387,8 @@ const AdminPatientManagePage: React.FC = () => {
                           {patient.department ? getDepartmentDisplayName(patient.department) : '-'}
                         </td>
                         <td className="px-4 py-3 text-gray-600 min-w-[160px] max-w-[200px]">
-                          <span className="block line-clamp-2" title={patient.diagnosis}>
-                            {patient.diagnosis || '-'}
+                          <span className="block line-clamp-2" title={diagnosisText === '-' ? '' : diagnosisText}>
+                            {diagnosisText}
                           </span>
                         </td>
                         <td className="px-4 py-3 text-center whitespace-nowrap">
@@ -384,7 +425,8 @@ const AdminPatientManagePage: React.FC = () => {
                           </div>
                         </td>
                       </tr>
-                    ))}
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
