@@ -334,6 +334,14 @@ export default function EmrWorkbenchPage() {
         sendBridgeMessage({ type: 'emr:template', id: tpl.id, name: tpl.name, html });
         return;
       }
+      if (type === 'emr:loaded') {
+        const loadedName = typeof d.name === 'string' ? d.name.trim() : '';
+        if (loadedName) {
+          const loadedCode = typeof d.tpl === 'string' && d.tpl.trim() ? d.tpl.trim() : loadedName;
+          currentDocRef.current = { id: loadedCode, name: loadedName };
+        }
+        return;
+      }
       if (type === 'emr:html') {
         void saveBridgeHtml(typeof d.html === 'string' ? d.html : '');
       }
