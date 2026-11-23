@@ -155,6 +155,15 @@ function writeBackDraftId(order: HisOrder, backendId: string) {
   } catch { /* 本地存储不可用时忽略 */ }
 }
 
+/* 时间统一成本地 yyyy-MM-dd HH:mm，避免直接抛 ISO 字符串给护士看 */
+const formatDateTime = (v?: string) => {
+  if (!v) return '-';
+  const d = new Date(v);
+  if (!Number.isFinite(d.getTime())) return String(v);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+};
+
 const ORDER_TYPE_LABELS: Record<HisOrder['orderType'], string> = {
   long_term: '长期医嘱',
   temporary: '临时医嘱',
@@ -241,6 +250,8 @@ export default function OrderExecutePage() {
   const [advOpen, setAdvOpen] = useState(false);
   const [advRange, setAdvRange] = useState<'all' | 'today' | '3d'>('all');
   const [advUnsignedOnly, setAdvUnsignedOnly] = useState(false);
+  /* 列表排序：默认开嘱时间倒序 */
+  const [sortBy, setSortBy] = useState<'time_desc' | 'time_asc' | 'bed_asc'>('time_desc');
   const [loading, setLoading] = useState(true);
   /* 批量勾选的医嘱 id 集合 */
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -385,6 +396,14 @@ export default function OrderExecutePage() {
     const matchAdvUnsigned = !advUnsignedOnly || !String(o.nurseName || '').trim();
     /* 选了具体患者时以患者为准，未选时按住院/门诊范围过滤 */
     return matchTab && matchCategory && matchScope && matchPatient && matchKw && matchAdvRange && matchAdvUnsigned;
+  }).sort((a, b) => {
+    /* 默认按开嘱时间倒序（最新在前），也可切床号升序，避免护士在几十条里自己找 */
+    if (sortBy === 'bed_asc') {
+      return String(a.bedNo || '').localeCompare(String(b.bedNo || ''), 'zh-CN', { numeric: true });
+    }
+    const ta = a.startTime ? new Date(a.startTime).getTime() : 0;
+    const tb = b.startTime ? new Date(b.startTime).getTime() : 0;
+    return sortBy === 'time_asc' ? ta - tb : tb - ta;
   });
 
   /* 统计卡与当前范围/患者筛选保持一致，避免顶部数字与列表条数对不上 */
@@ -951,7 +970,14 @@ export default function OrderExecutePage() {
                 <thead className="bg-slate-50">
                   <tr>
                     <th className="w-10 px-2 py-2.5 text-center text-xs font-medium text-slate-500">
-                      <span className="sr-only">选择</span>
+                      <input
+                        type="checkbox"
+                        className="w-4 h-4 accent-blue-600 rounded align-middle"
+                        checked={allSelected}
+                        disabled={selectableIds.length === 0}
+                        onChange={(e) => toggleSelectAll(e.target.checked)}
+                        title="全选当前可操作医嘱"
+                      />
                     </th>
                     <th className="px-4 py-2.5 text-left text-xs font-medium text-slate-500">类别</th>
                     <th className="px-4 py-2.5 text-left text-xs font-medium text-slate-500">患者</th>
@@ -959,20 +985,40 @@ export default function OrderExecutePage() {
                     <th className="px-4 py-2.5 text-left text-xs font-medium text-slate-500">医嘱内容</th>
                     <th className="px-4 py-2.5 text-left text-xs font-medium text-slate-500">类型</th>
                     <th className="px-4 py-2.5 text-left text-xs font-medium text-slate-500">频次</th>
-                    <th className="px-4 py-2.5 text-left text-xs font-medium text-slate-500">状态</th>
+                    <th className="px-4 py-2.5 text-left text-xs font-medium text-slate-500">
+                      <button
+                        type="button"
+                        className="inline-flex items-center gap-1 hover:text-slate-700"
+                        onClick={() => setSortBy((v) => (v === 'time_desc' ? 'time_asc' : 'time_desc'))}
+                        title="点击切换开嘱时间排序"
+                      >
+                        开嘱时间
+                        <span className="text-[10px] text-slate-400">{sortBy === 'time_asc' ? '↑' : '↓'}</span>
+                      </button>
+                    </th>
+                    <th className="px-4 py-2.5 text-left text-xs font-medium text-slate-500">
+                      <button
+                        type="button"
+                        className="inline-flex items-center gap-1 hover:text-slate-700"
+                        onClick={() => setSortBy('bed_asc')}
+                        title="按床号升序"
+                      >
+                        状态{sortBy === 'bed_asc' ? <span className="text-[10px] text-slate-400">床↑</span> : null}
+                      </button>
+                    </th>
                     <th className="px-4 py-2.5 text-right text-xs font-medium text-slate-500">操作</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200">
                   {loading ? (
                     <tr>
-                      <td colSpan={9} className="text-center py-12 text-slate-400 text-sm">
+                      <td colSpan={10} className="text-center py-12 text-slate-400 text-sm">
                         <div className="animate-pulse">加载中...</div>
                       </td>
                     </tr>
                   ) : filtered.length === 0 ? (
                     <tr>
-                      <td colSpan={9} className="text-center py-12 text-slate-400 text-sm">
+                      <td colSpan={10} className="text-center py-12 text-slate-400 text-sm">
                         {loadError ? (
                           <>
                             <AlertCircle className="w-8 h-8 mx-auto mb-2 text-red-400" />
@@ -1077,6 +1123,9 @@ export default function OrderExecutePage() {
                           </Badge>
                         </td>
                         <td className="px-4 py-3 text-slate-600 text-xs">{order.frequency || '-'}</td>
+                        <td className="px-4 py-3 text-xs text-slate-500 whitespace-nowrap">
+                          {formatDateTime(order.startTime || order.createdAt)}
+                        </td>
                         <td className="px-4 py-3">
                           <Badge
                             variant="outline"
@@ -1084,6 +1133,9 @@ export default function OrderExecutePage() {
                           >
                             {STATUS_LABELS[order.status] || order.status}
                           </Badge>
+                          {order.nurseName && (
+                            <div className="text-[10px] text-slate-400 mt-0.5">{order.nurseName}</div>
+                          )}
                         </td>
                         <td className="px-4 py-3 text-right">
                           <div className="flex items-center justify-end gap-2">
@@ -1211,11 +1263,11 @@ export default function OrderExecutePage() {
                 </div>
                 <div>
                   <Label className="text-xs text-slate-400">开始时间</Label>
-                  <div className="text-slate-700">{selectedOrder.startTime || selectedOrder.createdAt || '-'}</div>
+                  <div className="text-slate-700">{formatDateTime(selectedOrder.startTime || selectedOrder.createdAt)}</div>
                 </div>
                 <div>
                   <Label className="text-xs text-slate-400">执行时间</Label>
-                  <div className="text-slate-700">{selectedOrder.executedAt || '-'}</div>
+                  <div className="text-slate-700">{formatDateTime(selectedOrder.executedAt)}</div>
                 </div>
                 <div>
                   <Label className="text-xs text-slate-400">药房状态</Label>
