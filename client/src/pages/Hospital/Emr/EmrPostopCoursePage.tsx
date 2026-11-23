@@ -140,9 +140,22 @@ export default function EmrPostopCoursePage() {
   };
 
   const handleSubmit = () => {
-    setStatus('pending-review');
-    setIsEditing(false);
-    toast.success('术后首次病程记录已提交审核，状态：待质控');
+    if (!patient) {
+      toast.error('请先选择患者');
+      return;
+    }
+    try {
+      const key = `${STORAGE_KEY}_${patient.id}`;
+      localStorage.setItem(
+        key,
+        JSON.stringify({ content, signingDoctor, status: 'pending-review' }),
+      );
+      setStatus('pending-review');
+      setIsEditing(false);
+      toast.success('术后首次病程记录已提交审核，状态：待质控');
+    } catch {
+      toast.error('提交失败，请重试');
+    }
   };
 
   const buildPrintHtml = (): string => {
