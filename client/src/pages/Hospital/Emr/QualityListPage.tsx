@@ -450,7 +450,7 @@ export default function QualityListPage() {
       </div>
     </div>
     <div class="print-patient-info">
-      <div>病历号：${record.id}</div>
+      <div>病历号：${record.recordNo || record.id}</div>
       <div>质控时间：${record.time}</div>
     </div>
   </div>
@@ -545,7 +545,7 @@ export default function QualityListPage() {
     lines.push('病历质控评分报告');
     lines.push('='.repeat(50));
     lines.push('');
-    lines.push(`病历号：${record.id}`);
+    lines.push(`病历号：${record.recordNo || record.id}`);
     lines.push(`患者姓名：${record.patientName}`);
     lines.push(`科室：${record.department}`);
     lines.push(`质控分数：${record.score} 分`);
@@ -565,7 +565,7 @@ export default function QualityListPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `质控报告_${record.patientName}_${record.id}.txt`;
+    a.download = `质控报告_${record.patientName}_${record.recordNo || record.id}.txt`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -591,13 +591,15 @@ export default function QualityListPage() {
 
   const handleSaveEdit = () => {
     if (!currentEditId) return;
-    setRecords((prev) =>
-      prev.map((r) =>
+    setRecords((prev) => {
+      const updated = prev.map((r) =>
         r.id === currentEditId
           ? { ...r, score: editScore, content: editContent, issues: editIssues, suggestions: editSuggestions }
           : r
-      )
-    );
+      );
+      saveQualityRecords(updated);
+      return updated;
+    });
     setEditOpen(false);
     setCurrentEditId(null);
     toast.success('质控评分已保存');
@@ -650,7 +652,7 @@ export default function QualityListPage() {
             <TableBody>
               {records.map((row: QualityRecord) => (
                 <TableRow key={row.id}>
-                  <TableCell className="font-mono text-sm">{row.id}</TableCell>
+                  <TableCell className="font-mono text-sm">{row.recordNo || row.id}</TableCell>
                   <TableCell>{row.patientName}</TableCell>
                   <TableCell>{row.department}</TableCell>
                   <TableCell className={scoreColor(row.score)}>{row.score} 分</TableCell>
