@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import {
   CalendarDays,
   ChevronLeft,
@@ -37,24 +37,16 @@ import {
   SelectItem,
 } from '@client/src/components/ui/select';
 import { NurseSelect } from '@client/src/components/selectors';
+import { useRoleUsers } from '@client/src/hooks/useRoleUsers';
 
 interface Nurse {
   id: string;
   name: string;
   title: string;
-  level: string;
+  department?: string;
 }
 
-const INITIAL_NURSES: Nurse[] = [
-  { id: 'N001', name: '张护士长', title: '护士长', level: 'N4' },
-  { id: 'N002', name: '李护士', title: '主管护师', level: 'N3' },
-  { id: 'N003', name: '王护士', title: '护师', level: 'N2' },
-  { id: 'N004', name: '赵护士', title: '护师', level: 'N2' },
-  { id: 'N005', name: '钱护士', title: '护士', level: 'N1' },
-  { id: 'N006', name: '孙护士', title: '护士', level: 'N1' },
-  { id: 'N007', name: '周护士', title: '护士', level: 'N1' },
-  { id: 'N008', name: '吴护士', title: '见习护士', level: 'N0' },
-];
+const EMPTY_WEEK = ['休息', '休息', '休息', '休息', '休息', '休息', '休息'];
 
 const shiftColors: Record<string, string> = {
   '白班': 'bg-blue-100 text-blue-700 border-blue-200',
@@ -79,18 +71,34 @@ function generateDates(baseDate: Date): string[] {
 }
 
 export default function SchedulePage() {
+  const { users: roleNurses, loading } = useRoleUsers({ role: 'nurse' });
+  const nurses = useMemo<Nurse[]>(
+    () => roleNurses.map((u) => ({ id: u.id, name: u.name, title: u.title || '护士', department: u.department })),
+    [roleNurses],
+  );
+
   const [currentWeek, setCurrentWeek] = useState(0);
   const [showAddDialog, setShowAddDialog] = useState(false);
-  const [selectedNurse, setSelectedNurse] = useState(INITIAL_NURSES[0].id);
+  const [selectedNurse, setSelectedNurse] = useState('');
   const [selectedDay, setSelectedDay] = useState('0');
   const [selectedShift, setSelectedShift] = useState('白班');
-  const [schedule, setSchedule] = useState<Record<string, string[]>>(() => {
-    const s: Record<string, string[]> = {};
-    INITIAL_NURSES.forEach((n) => {
-      s[n.id] = ['休息', '休息', '休息', '休息', '休息', '休息', '休息'];
+  const [schedule, setSchedule] = useState<Record<string, string[]>>({});
+
+  useEffect(() => {
+    if (nurses.length === 0) return;
+    setSchedule((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      for (const nurse of nurses) {
+        if (!next[nurse.id]) {
+          next[nurse.id] = [...EMPTY_WEEK];
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
     });
-    return s;
-  });
+    setSelectedNurse((prev) => (prev && nurses.some((n) => n.id === prev) ? prev : nurses[0].id));
+  }, [nurses]);
 
   const baseDate = new Date();
   baseDate.setDate(baseDate.getDate() + currentWeek * 7);
@@ -102,7 +110,7 @@ export default function SchedulePage() {
   // 统计各班次人数
   const shiftStats = WEEK_DAYS.map((_, dayIdx) => {
     const stats: Record<string, number> = {};
-    INITIAL_NURSES.forEach((nurse) => {
+    nurses.forEach((nurse) => {
       const shift = schedule[nurse.id][dayIdx];
       stats[shift] = (stats[shift] || 0) + 1;
     });
@@ -110,7 +118,7 @@ export default function SchedulePage() {
   });
 
   const totalOnDuty = (dayIdx: number) => {
-    return INITIAL_NURSES.filter((n) => {
+    return nurses.filter((n) => {
       const s = schedule[n.id][dayIdx];
       return s !== '休息' && s !== '休假';
     }).length;
@@ -118,7 +126,7 @@ export default function SchedulePage() {
 
   const handleExport = () => {
     const headers = ['护士', ...WEEK_DAYS.map((d, i) => `${d}(${DATES[i]})`)];
-    const rows = INITIAL_NURSES.map((nurse) => [nurse.name, ...schedule[nurse.id]]);
+    const rows = nurses.map((nurse) => [nurse.name, ...schedule[nurse.id]]);
     const csvContent = [headers, ...rows].map((row) => row.join(',')).join('\n');
     const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
@@ -131,6 +139,10 @@ export default function SchedulePage() {
   };
 
   const confirmAdjust = () => {
+    if (!selectedNurse) {
+      toast.error('请选择护士');
+      return;
+    }
     const dayIdx = parseInt(selectedDay, 10);
     if (isNaN(dayIdx) || dayIdx < 0 || dayIdx > 6) return;
     setSchedule((prev) => {
@@ -138,7 +150,7 @@ export default function SchedulePage() {
       nurseSchedule[dayIdx] = selectedShift;
       return { ...prev, [selectedNurse]: nurseSchedule };
     });
-    const nurse = INITIAL_NURSES.find((n) => n.id === selectedNurse);
+    const nurse = nurses.find((n) => n.id === selectedNurse);
     toast.success(`已调整 ${nurse?.name || ''} ${WEEK_DAYS[dayIdx]} 的班次为：${selectedShift}`);
     setShowAddDialog(false);
   };
@@ -237,7 +249,13 @@ export default function SchedulePage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200">
-              {INITIAL_NURSES.map((nurse) => (
+              {nurses.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="px-3 py-10 text-center text-sm text-slate-400">
+                    {loading ? '正在加载护士账号…' : '暂无护士账号，请先在用户管理中维护护士角色'}
+                  </td>
+                </tr>
+              ) : nurses.map((nurse) => (
                 <tr key={nurse.id} className="hover:bg-slate-50">
                   <td className="px-3 py-3 sticky left-0 bg-white z-10 hover:bg-slate-50">
                     <div className="flex items-center gap-2">
@@ -246,7 +264,7 @@ export default function SchedulePage() {
                       </div>
                       <div>
                         <div className="font-medium text-slate-800 text-sm">{nurse.name}</div>
-                        <div className="text-xs text-slate-400">{nurse.title} · N{nurse.level.slice(1)}</div>
+                        <div className="text-xs text-slate-400">{nurse.title}{nurse.department ? ` · ${nurse.department}` : ''}</div>
                       </div>
                     </div>
                   </td>
@@ -295,7 +313,7 @@ export default function SchedulePage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200">
-                  {INITIAL_NURSES.map((nurse) => {
+                  {nurses.map((nurse) => {
                     const week = schedule[nurse.id] || [];
                     const day = week.filter((s) => s === '白班' || s === '办公班' || s === '治疗班').length;
                     const evening = week.filter((s) => s === '小夜').length;
@@ -428,3 +446,4 @@ export default function SchedulePage() {
     </div>
   );
 }
+
