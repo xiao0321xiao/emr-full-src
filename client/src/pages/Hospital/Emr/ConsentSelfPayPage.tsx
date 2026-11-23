@@ -187,7 +187,7 @@ export default function ConsentSelfPayPage() {
       ? getAllGlobalPatients().find((item) => item.id === d.selectedPatientId)
       : undefined;
     const admissionDate = formatCnDate(patientRecord?.admissionDate);
-    const dischargeDate = formatCnDate(patientRecord?.dischargeDate || patientRecord?.admissionDate);
+    const dischargeDate = formatCnDate(patientRecord?.dischargeDate);
     const total = d.items.reduce((sum, it) => {
       const qty = Number(it.quantity) || 0;
       const price = Number(it.unitPrice) || 0;
