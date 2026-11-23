@@ -263,7 +263,7 @@ export default function EmrWorkbenchPage() {
   useEffect(() => {
     if (isLocalHost) return;
     if (bridgeReady) return;
-    const timer = window.setTimeout(() => setNativeMode(true), 9000);
+    const timer = window.setTimeout(() => setNativeMode(true), 6000);
     return () => window.clearTimeout(timer);
   }, [isLocalHost, bridgeReady]);
 
@@ -628,6 +628,7 @@ export default function EmrWorkbenchPage() {
               </TooltipTrigger>
               <TooltipContent>打印文书</TooltipContent>
             </Tooltip>
+            {!nativeMode && (
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
@@ -642,6 +643,7 @@ export default function EmrWorkbenchPage() {
               </TooltipTrigger>
               <TooltipContent>导出为图片</TooltipContent>
             </Tooltip>
+            )}
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
