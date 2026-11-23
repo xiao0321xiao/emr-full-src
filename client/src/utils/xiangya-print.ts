@@ -15,6 +15,7 @@
 
 import { NAILONG_EMBLEM_DATA_URL } from '@client/src/utils/emblem-data-url';
 import { PRINT_HEADER_CSS, buildPrintHeaderHtml } from '@client/src/utils/print-header';
+import { getPatientNoLabel } from '@client/src/utils/patient-info';
 
 /** 构建湘雅版式的全局 CSS（A4 打印规范） */
 export function xiangyaBaseStyles(): string {
@@ -51,6 +52,11 @@ ${PRINT_HEADER_CSS}
       display: flex;
       align-items: baseline;
       flex: 1 1 120px;
+      min-width: 0;
+    }
+    .xy-patient-row-6 .xy-patient-item,
+    .xy-patient-row-3 .xy-patient-item {
+      flex: 1 1 0%;
       min-width: 0;
     }
     .xy-patient-label,
@@ -347,9 +353,9 @@ export function xiangyaHeaderHtml(
 }
 
 /**
- * 构建两行式患者信息区 HTML
- * 第一行：姓名 / 性别 / 年龄
- * 第二行：住院号 / 病区 / 床号
+ * 构建两行式患者信息区 HTML（图 2 版式）
+ * 第一行：姓名 / 性别 / 年龄 / 科别 / 病区 / 床号
+ * 第二行：门诊号或住院号 / 入院日期 / 出院日期
  */
 export function xiangyaPatientInfoHtml(params: {
   name: string;
@@ -358,19 +364,27 @@ export function xiangyaPatientInfoHtml(params: {
   patientNo: string;
   patientNoLabel?: string;
   department: string;
+  ward?: string;
   bedNo: string;
+  admissionDate?: string;
+  dischargeDate?: string;
 }): string {
   const {
     name,
     gender,
     age,
     patientNo,
-    patientNoLabel = '住院号',
+    patientNoLabel,
     department,
+    ward,
     bedNo,
+    admissionDate,
+    dischargeDate,
   } = params;
+  const noLabel = patientNoLabel || getPatientNoLabel(patientNo);
+  const wardText = ward || department || '';
   return `
-    <div class="xy-patient-row print-label-row">
+    <div class="xy-patient-row xy-patient-row-6 print-label-row">
       <div class="xy-patient-item print-item">
         <span class="xy-patient-label print-label">姓名：</span>
         <span class="xy-patient-value print-value">${name || ''}</span>
@@ -383,19 +397,31 @@ export function xiangyaPatientInfoHtml(params: {
         <span class="xy-patient-label print-label">年龄：</span>
         <span class="xy-patient-value print-value">${age ? age + '岁' : ''}</span>
       </div>
-    </div>
-    <div class="xy-patient-row print-label-row">
       <div class="xy-patient-item print-item">
-        <span class="xy-patient-label print-label">${patientNoLabel}：</span>
-        <span class="xy-patient-value print-value">${patientNo || ''}</span>
+        <span class="xy-patient-label print-label">科别：</span>
+        <span class="xy-patient-value print-value">${department || ''}</span>
       </div>
       <div class="xy-patient-item print-item">
         <span class="xy-patient-label print-label">病区：</span>
-        <span class="xy-patient-value print-value">${department || ''}</span>
+        <span class="xy-patient-value print-value">${wardText}</span>
       </div>
       <div class="xy-patient-item print-item">
         <span class="xy-patient-label print-label">床号：</span>
         <span class="xy-patient-value print-value">${bedNo || ''}</span>
+      </div>
+    </div>
+    <div class="xy-patient-row xy-patient-row-3 print-label-row">
+      <div class="xy-patient-item print-item">
+        <span class="xy-patient-label print-label">${noLabel}：</span>
+        <span class="xy-patient-value print-value">${patientNo || ''}</span>
+      </div>
+      <div class="xy-patient-item print-item">
+        <span class="xy-patient-label print-label">入院日期：</span>
+        <span class="xy-patient-value print-value">${admissionDate || ''}</span>
+      </div>
+      <div class="xy-patient-item print-item">
+        <span class="xy-patient-label print-label">出院日期：</span>
+        <span class="xy-patient-value print-value">${dischargeDate || ''}</span>
       </div>
     </div>
   `;

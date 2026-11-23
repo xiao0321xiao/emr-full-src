@@ -14,6 +14,10 @@ import {
 } from '@client/src/components/ui/select';
 import SignatureSelect from '@client/src/components/SignatureSelect';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
+import { formatAge } from '@shared/utils/age';
+import { deriveWardFromDept, getPatientNoLabel } from '@client/src/utils/patient-info';
+import { getAllGlobalPatients } from '@client/src/utils/patient-store';
+import { formatCnDate } from '@client/src/utils/format-cn-datetime';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { PatientSelect as PatientSelectV2 } from '@client/src/components/selectors/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
@@ -135,6 +139,16 @@ export default function ConsentNarcoticsPage() {
 
   const buildPrintHtml = (data?: NarcoticsData): string => {
     const d = data ?? form;
+    const patientRecord = d.selectedPatientId
+      ? getAllGlobalPatients().find((item) => item.id === d.selectedPatientId)
+      : undefined;
+    const gender = patientRecord?.gender || '';
+    const age = formatAge(patientRecord?.age);
+    const department = patientRecord?.department || '';
+    const ward = deriveWardFromDept(department);
+    const bedNo = patientRecord?.bedNo || '';
+    const admissionDate = formatCnDate(patientRecord?.admissionDate);
+    const dischargeDate = formatCnDate(patientRecord?.dischargeDate || patientRecord?.admissionDate);
     const signParts = splitDate(d.signDate);
     const guardianSignParts = d.guardianSignDate
       ? splitDate(d.guardianSignDate)
@@ -224,22 +238,20 @@ export default function ConsentNarcoticsPage() {
          <div class="print-title">麻醉药品和精神药品院外使用知情同意书</div>
        </div>
 
-       <div class="print-label-row">
-         <div style="display:flex;align-items:baseline;flex:1;">
-           <span class="print-label">患者姓名：</span>
-           <span class="print-value">${d.patientName || ''}</span>
-         </div>
-         <div style="display:flex;align-items:baseline;flex:1;">
-           <span class="print-label">身份证号：</span>
-           <span class="print-value">${d.idCardNo || ''}</span>
-         </div>
+       <div style="display:flex;align-items:baseline;gap:8px;width:100%;line-height:1.8;font-family:'SimSun','宋体',serif;font-size:13px;">
+         <div style="display:flex;flex:1;min-width:0;"><span class="print-label">姓名：</span><span class="print-value">${d.patientName || ''}</span></div>
+         <div style="display:flex;flex:1;min-width:0;"><span class="print-label">性别：</span><span class="print-value">${gender}</span></div>
+         <div style="display:flex;flex:1;min-width:0;"><span class="print-label">年龄：</span><span class="print-value">${age === '—' ? '' : age}</span></div>
+         <div style="display:flex;flex:1;min-width:0;"><span class="print-label">科别：</span><span class="print-value">${department}</span></div>
+         <div style="display:flex;flex:1;min-width:0;"><span class="print-label">病区：</span><span class="print-value">${ward}</span></div>
+         <div style="display:flex;flex:1;min-width:0;"><span class="print-label">床号：</span><span class="print-value">${bedNo}</span></div>
        </div>
-       <div class="print-label-row">
-         <div style="display:flex;align-items:baseline;flex:1;">
-           <span class="print-label">专用病历编号：</span>
-           <span class="print-value">${d.patientNo || ''}</span>
-         </div>
-        </div>
+       <div style="display:flex;align-items:baseline;gap:8px;width:100%;line-height:1.8;font-family:'SimSun','宋体',serif;font-size:13px;">
+         <div style="display:flex;flex:1.2;min-width:0;"><span class="print-label">${getPatientNoLabel(d.patientNo)}：</span><span class="print-value">${d.patientNo || ''}</span></div>
+         <div style="display:flex;flex:1.2;min-width:0;"><span class="print-label">身份证号：</span><span class="print-value">${d.idCardNo || ''}</span></div>
+         <div style="display:flex;flex:1.2;min-width:0;"><span class="print-label">入院日期：</span><span class="print-value">${admissionDate}</span></div>
+         <div style="display:flex;flex:1.2;min-width:0;"><span class="print-label">出院日期：</span><span class="print-value">${dischargeDate}</span></div>
+       </div>
 
        <div class="clauses">
          ${CLAUSES.map(
