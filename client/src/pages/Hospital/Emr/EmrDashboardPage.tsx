@@ -15,8 +15,8 @@ import {
   Stethoscope,
   Pill,
 } from 'lucide-react';
-import type { DocRecord } from '@shared/api.interface';
-import { emrDocs } from '@client/src/api';
+import type { DocRecord, HisNurseSchedule } from '@shared/api.interface';
+import { emrDocs, his } from '@client/src/api';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Badge } from '@client/src/components/ui/badge';
 import { Button } from '@client/src/components/ui/button';
@@ -69,6 +69,13 @@ function StatCard({ icon, value, label, change, iconBg, iconColor }: StatCardPro
 
 const OVERDUE_HOURS = 72;
 
+function toLocalDateString(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
 function formatDateTime(value?: string): string {
   if (!value) return '—';
   const d = new Date(value);
@@ -98,19 +105,29 @@ export default function EmrDashboardPage() {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<'pending' | 'quality' | 'reminder'>('pending');
   const [records, setRecords] = useState<DocRecord[]>([]);
+  const [schedules, setSchedules] = useState<HisNurseSchedule[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let alive = true;
     (async () => {
-      try {
-        const res = await emrDocs.listDocRecords();
-        if (alive) setRecords(Array.isArray(res.items) ? res.items : []);
-      } catch {
-        if (alive) setRecords([]);
-      } finally {
-        if (alive) setLoading(false);
+      const today = toLocalDateString(new Date());
+      const [docResult, scheduleResult] = await Promise.allSettled([
+        emrDocs.listDocRecords(),
+        his.listNurseSchedules({ startDate: today, endDate: today, pageSize: 200 }),
+      ]);
+      if (!alive) return;
+      if (docResult.status === 'fulfilled') {
+        setRecords(Array.isArray(docResult.value.items) ? docResult.value.items : []);
+      } else {
+        setRecords([]);
       }
+      if (scheduleResult.status === 'fulfilled') {
+        setSchedules(Array.isArray(scheduleResult.value.items) ? scheduleResult.value.items : []);
+      } else {
+        setSchedules([]);
+      }
+      setLoading(false);
     })();
     return () => { alive = false; };
   }, []);
@@ -422,10 +439,38 @@ export default function EmrDashboardPage() {
               </CardTitle>
             </CardHeader>
             <CardContent className="p-4 space-y-3">
-              <div className="py-8 text-center text-sm text-slate-400">
-                <User className="w-10 h-10 mx-auto mb-2 text-slate-300" />
-                暂无排班
-              </div>
+              {loading ? (
+                <div className="py-8 text-center text-sm text-slate-400">正在读取排班…</div>
+              ) : schedules.length > 0 ? (
+                <div className="space-y-2">
+                  {schedules.map((item) => (
+                    <div
+                      key={item.id}
+                      className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-sm font-medium text-slate-800 truncate">
+                          {item.nurseName || '未命名护士'}
+                        </div>
+                        <div className="text-xs text-slate-400 truncate">
+                          {item.departmentName || '—'}
+                        </div>
+                      </div>
+                      <Badge
+                        variant={item.isActive ? 'default' : 'secondary'}
+                        className="text-xs flex-shrink-0"
+                      >
+                        {item.isActive ? item.shiftType : '休息'}
+                      </Badge>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="py-8 text-center text-sm text-slate-400">
+                  <User className="w-10 h-10 mx-auto mb-2 text-slate-300" />
+                  今日暂无排班
+                </div>
+              )}
             </CardContent>
           </Card>
         </div>
