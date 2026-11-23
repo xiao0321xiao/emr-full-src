@@ -1227,6 +1227,11 @@ export default function DocFormPage() {
 
   const openAiPrompt = (field?: DocField) => {
     if (aiLoading) return;
+    // AI 入口始终保留：线上未配置大模型时给明确提示，而不是把按钮整体隐藏
+    if (!aiAvailable) {
+      toast.error('AI 服务未配置或不可用（线上需配置 LLM_API_URL / LLM_MODEL），请联系管理员');
+      return;
+    }
     setAiTargetField(field ?? null);
     setAiPromptText('');
     setAiPromptOpen(true);
@@ -2125,12 +2130,10 @@ export default function DocFormPage() {
 
         </div>
         <div className="flex items-center gap-2">
-          {aiAvailable && (
-            <Button size="sm" onClick={() => openAiPrompt()} disabled={aiLoading} className="gap-1">
-              {aiLoading ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
-              {aiLoading ? '生成中...' : 'AI 一键生成'}
-            </Button>
-          )}
+          <Button size="sm" onClick={() => openAiPrompt()} disabled={aiLoading} className="gap-1">
+            {aiLoading ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
+            {aiLoading ? '生成中...' : 'AI 一键生成'}
+          </Button>
           <Button
             variant="outline"
             size="sm"
@@ -2506,7 +2509,7 @@ export default function DocFormPage() {
                         </div>
                       </div>
                     ) : undefined,
-                    aiAvailable ? (f: DocField) => openAiPrompt(f) : undefined,
+                    (f: DocField) => openAiPrompt(f),
                     aiTargetField?.key ?? null,
                     aiLoading
                   )}

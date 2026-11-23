@@ -760,6 +760,10 @@ export default function EmrOrdersPage() {
       toast.error('请先选择患者');
       return;
     }
+    if (!aiAvailable) {
+      toast.error('AI 服务未配置或不可用（线上需配置 LLM_API_URL / LLM_MODEL），请联系管理员');
+      return;
+    }
     setAiPromptText('');
     setAiPromptOpen(true);
   };
@@ -1118,12 +1122,10 @@ export default function EmrOrdersPage() {
               医嘱录入
             </CardTitle>
             <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto justify-end">
-              {aiAvailable && (
-                <Button size="sm" variant="default" onClick={openAiPrompt} disabled={aiLoading}>
-                  {aiLoading ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Wand2 className="w-4 h-4 mr-1" />}
-                  AI 开医嘱
-                </Button>
-              )}
+              <Button size="sm" variant="default" onClick={openAiPrompt} disabled={aiLoading}>
+                {aiLoading ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Wand2 className="w-4 h-4 mr-1" />}
+                AI 开医嘱
+              </Button>
               <Button size="sm" variant="outline" onClick={openTemplateDialog}>
                 <FileText className="w-4 h-4 mr-1" />
                 模板引用
