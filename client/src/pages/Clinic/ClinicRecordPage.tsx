@@ -817,7 +817,7 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
                       {result.scaleName}
                     </div>
                     <div className="text-xs text-[#718096] mt-0.5 flex items-center gap-3">
-                      <span>总分：{result.totalScore}</span>
+                      <span>标准分：{result.totalScore ?? '-'}</span>
                       <span style={{ color: result.resultLevel?.includes('重度') || result.resultLevel?.includes('明显') ? '#c53030' : result.resultLevel?.includes('中度') ? '#dd6b20' : '#38a169' }}>
                         {result.resultLevel || '-'}
                       </span>

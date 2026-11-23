@@ -1004,7 +1004,7 @@ const CombinedReportPage: React.FC = () => {
                         marginBottom: '10px',
                       }}
                     >
-                      {idx + 1}. {record.scaleName} .
+                      {idx + 1}. {record.scaleName}
                     </div>
 
                     {/* 三行表格 */}
