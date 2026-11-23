@@ -3372,17 +3372,17 @@ export default function ClinicWorkstationPage() {
            </CardHeader>
           <CardContent className="p-0">
             <div className="max-h-[calc(100vh-280px)] overflow-auto">
-              <div className="overflow-x-auto min-w-max">
-              <Table>
+              <div className="overflow-x-auto">
+              <Table className="text-xs">
                  <TableHeader className="sticky top-0 bg-slate-50">
                    <TableRow>
-                     <TableHead className="w-12">序号</TableHead>
-                     <TableHead>姓名</TableHead>
-                     <TableHead className="w-16">性别</TableHead>
-                     <TableHead className="w-16">年龄</TableHead>
-                     <TableHead>挂号科室</TableHead>
-                     <TableHead className="w-20">状态</TableHead>
-                     <TableHead className="w-20">操作</TableHead>
+                     <TableHead className="w-8 px-1.5">序号</TableHead>
+                     <TableHead className="px-1.5">姓名</TableHead>
+                     <TableHead className="w-11 px-1.5">性别</TableHead>
+                     <TableHead className="w-11 px-1.5">年龄</TableHead>
+                     <TableHead className="px-1.5">挂号科室</TableHead>
+                     <TableHead className="w-16 px-1.5">状态</TableHead>
+                     <TableHead className="w-[92px] px-1.5">操作</TableHead>
                    </TableRow>
                  </TableHeader>
                  <TableBody>
@@ -3406,22 +3406,22 @@ export default function ClinicWorkstationPage() {
                             loadLatestRecordDetail(patient.id);
                           }}
                         >
-                         <TableCell className="text-slate-500">{idx + 1}</TableCell>
-                         <TableCell className="font-medium text-slate-800">
+                         <TableCell className="px-1.5 text-slate-500">{idx + 1}</TableCell>
+                         <TableCell className="px-1.5 font-medium text-slate-800 whitespace-nowrap max-w-[76px] truncate">
                            {patient.name}
                          </TableCell>
-                         <TableCell className="text-slate-600">{patient.gender}</TableCell>
-                         <TableCell className="text-slate-600">{formatAge(patient.age)}</TableCell>
-                         <TableCell className="text-slate-600">{patient.department}</TableCell>
-                          <TableCell>
+                         <TableCell className="px-1.5 text-slate-600 whitespace-nowrap">{patient.gender}</TableCell>
+                         <TableCell className="px-1.5 text-slate-600 whitespace-nowrap">{formatAge(patient.age)}</TableCell>
+                         <TableCell className="px-1.5 text-slate-600 max-w-[80px] truncate" title={patient.department}>{patient.department}</TableCell>
+                          <TableCell className="px-1.5 whitespace-nowrap">
                             <StatusBadge status={patient.status} />
                           </TableCell>
-                          <TableCell>
-                             <div className="flex gap-1">
+                          <TableCell className="px-1.5 whitespace-nowrap">
+                             <div className="flex gap-0.5">
                                <Button
                                  size="sm"
                                  variant="ghost"
-                                 className="h-6 px-2 text-xs text-blue-600 hover:text-blue-700 hover:bg-blue-50"
+                                 className="h-6 px-1.5 text-xs text-blue-600 hover:text-blue-700 hover:bg-blue-50"
                                  onClick={(e) => {
                                    e.stopPropagation();
                                    setSelectedPatient(patient);
@@ -3433,7 +3433,7 @@ export default function ClinicWorkstationPage() {
                                <Button
                                  size="sm"
                                  variant="ghost"
-                                 className="h-6 px-2 text-xs text-red-500 hover:text-red-600 hover:bg-red-50"
+                                 className="h-6 px-1.5 text-xs text-red-500 hover:text-red-600 hover:bg-red-50"
                                  onClick={async (e) => {
                                    e.stopPropagation();
                                    if (await showConfirm(`确定删除患者 ${patient.name}？此操作不可恢复。`)) {

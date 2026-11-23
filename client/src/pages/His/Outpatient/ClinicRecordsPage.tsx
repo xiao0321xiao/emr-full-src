@@ -311,7 +311,15 @@ const ASSESSMENT_EXAM_ITEMS: ExamItem[] = [
 
 const formatDate = (dateStr: string): string => {
   if (!dateStr) return '-';
-  return dateStr.split('T')[0] || dateStr.slice(0, 10) || dateStr;
+  const s = String(dateStr).trim();
+  const ymd = s.match(/^\d{4}-[01]\d-[0-3]\d/);
+  if (ymd) return ymd[0];
+  const d = new Date(s.replace(' ', 'T'));
+  if (!Number.isNaN(d.getTime())) {
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  }
+  return s;
 };
 
 const getDiagnosisDisplay = (record: ClinicRecord): string => {
@@ -2515,10 +2523,10 @@ export default function ClinicRecordsPage() {
                          {getDepartmentDisplayName(record.department)}
                        </td>
                       <td className="px-4 py-3 text-slate-600 whitespace-nowrap">
-                        {formatDate(record.visitDate)}
+                        {formatDate(record.visitDate || record.createdAt)}
                       </td>
       <td className="px-4 py-3 text-slate-600 max-w-[150px]">
-                         <div className="truncate">{getDiagnosisDisplay(record)}</div>
+                         <div className="truncate" title={getDiagnosisDisplay(record)}>{getDiagnosisDisplay(record)}</div>
                          <div className="flex flex-wrap gap-1 mt-1">
                            {duplicateRecordIds.has(record.id) && (
                              <Badge
