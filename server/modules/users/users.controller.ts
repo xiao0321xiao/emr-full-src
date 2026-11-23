@@ -24,6 +24,8 @@ import type {
   ForgotPasswordVerifyResponse,
   ForgotPasswordResetRequest,
   ForgotPasswordResetResponse,
+  ChangePasswordRequest,
+  ChangePasswordResponse,
 } from '@shared/api.interface';
 
 @Controller('api/users')
@@ -59,6 +61,15 @@ export class UsersController {
     @Body() dto: ForgotPasswordResetRequest,
   ): Promise<ForgotPasswordResetResponse> {
     return this.usersService.resetPassword(dto);
+  }
+
+  @Put('password')
+  async changePassword(
+    @Req() req: Request,
+    @Body() dto: ChangePasswordRequest,
+  ): Promise<ChangePasswordResponse> {
+    const userId = await this.validateToken(req);
+    return this.usersService.changePassword(userId, dto);
   }
 
   @Get('me')

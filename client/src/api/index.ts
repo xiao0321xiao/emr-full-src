@@ -14,6 +14,8 @@ import type {
   UserLoginResponse,
   UserProfileResponse,
   UpdateUserProfileRequest,
+  ChangePasswordRequest,
+  ChangePasswordResponse,
   UserAssessmentsResponse,
   PublicSettingsResponse,
   AdminUpdateSettingsRequest,
@@ -364,6 +366,19 @@ export async function updateUserProfile(
     logger.error('更新用户资料失败', error);
     throw error;
   }
+}
+
+export async function changePassword(
+  data: ChangePasswordRequest
+): Promise<ChangePasswordResponse> {
+  const token = localStorage.getItem('user_token');
+  const response = await axiosForBackend({
+    url: '/api/users/password',
+    method: 'PUT',
+    data,
+    headers: token ? { 'X-App-User-Token': token } : undefined,
+  });
+  return response.data;
 }
 
 export async function getUserAssessments(
