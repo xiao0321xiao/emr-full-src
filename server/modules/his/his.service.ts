@@ -1919,7 +1919,7 @@ export class HisService implements OnModuleInit {
     if (result.length === 0) throw new NotFoundException('医嘱不存在');
   }
 
-  // 删除医嘱；先清理关联药房发药记录，避免外键残留
+  // 删除医嘱，连带清理关联发药单
   async deleteOrder(id: string): Promise<void> {
     await this.db
       .delete(hisPharmacyDispenses)
@@ -9113,6 +9113,19 @@ export class HisService implements OnModuleInit {
         nurseName,
         executedAt: new Date(),
       })
+      .where(eq(hisOrders.id, id));
+  }
+
+  // 仅补护士签名，不改动医嘱状态（已执行/已核对的医嘱也能补签）
+  async signOrder(id: string, nurseName: string): Promise<void> {
+    const existing = await this.db
+      .select()
+      .from(hisOrders)
+      .where(eq(hisOrders.id, id));
+    if (existing.length === 0) throw new NotFoundException('医嘱不存在');
+    await this.db
+      .update(hisOrders)
+      .set({ nurseName })
       .where(eq(hisOrders.id, id));
   }
 
