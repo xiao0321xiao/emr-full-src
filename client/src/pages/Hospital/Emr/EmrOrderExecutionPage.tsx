@@ -1,6 +1,9 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { toast } from 'sonner';
+import { logger } from '@lark-apaas/client-toolkit/logger';
+import { listInpatients, listOrders } from '@client/src/api/his';
+import type { HisOrder } from '@shared/api.interface';
 import {
   ClipboardCheck,
   Search,
@@ -48,12 +51,64 @@ interface ExecutionRecord {
 const HOSPITAL_NAME = '奶龙国第一人民医院';
 const HOSPITAL_EN = DEFAULT_HOSPITAL_EN;
 
-const INITIAL_RECORDS: ExecutionRecord[] = [];
+const EXECUTION_STATUS: Record<HisOrder['status'], ExecutionRecord['status']> = {
+  executed: '已执行',
+  pending: '待执行',
+  active: '待执行',
+  verified: '待执行',
+  stopped: '已作废',
+  cancelled: '已作废',
+};
 
 export default function EmrOrderExecutionPage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
   const [viewMode, setViewMode] = useState(false);
-  const [records] = useState<ExecutionRecord[]>(INITIAL_RECORDS);
+  const [records, setRecords] = useState<ExecutionRecord[]>([]);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      setLoading(true);
+      try {
+        const [orders, inpatients] = await Promise.all([
+          listOrders(),
+          listInpatients({ page: 1, pageSize: 500 }),
+        ]);
+        if (cancelled) return;
+        const patientMap = new Map(inpatients.items.map((p) => [p.id, p]));
+        setRecords(
+          orders.map((order) => {
+            const patient = patientMap.get(order.inpatientId);
+            return {
+              id: order.id,
+              patientName: patient?.patientName || '未知患者',
+              patientNo: patient?.inpatientNo || order.inpatientId,
+              orderContent: order.content,
+              orderType: order.orderType === 'long_term' ? '长期' as const : '临时' as const,
+              doctor: order.doctorName || '',
+              orderedAt: order.startTime || '',
+              executedBy: order.nurseName || '',
+              executedAt: order.nurseSignedAt || '',
+              status: EXECUTION_STATUS[order.status] || '待执行',
+              ward: patient?.currentDeptId || '住院部',
+              dosage: order.dosage || '',
+              usage: [order.frequency, order.route].filter(Boolean).join(' / '),
+            };
+          }),
+        );
+      } catch (err: unknown) {
+        logger.error('加载医嘱执行数据失败', err);
+        if (!cancelled) toast.error('加载医嘱执行数据失败');
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | '已执行' | '待执行' | '已作废'>('all');
   const [typeFilter, setTypeFilter] = useState<'all' | '长期' | '临时'>('all');
@@ -283,7 +338,7 @@ export default function EmrOrderExecutionPage() {
           <CardHeader className="py-3 px-4 border-b bg-slate-50 print:bg-white print:hidden">
             <CardTitle className="text-base">
               <ClipboardCheck className="w-4 h-4 inline mr-2" />
-              执行记录（筛选后 {filtered.length} 条）
+              {loading ? '正在加载医嘱…' : `执行记录（筛选后 ${filtered.length} 条）`}
             </CardTitle>
           </CardHeader>
           <CardContent className="p-0">
