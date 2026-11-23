@@ -411,7 +411,7 @@ const AdminClinicRecordsPage: React.FC = () => {
                       <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">
                         诊断
                       </th>
-                      <th className="px-4 py-3 text-center font-medium text-gray-600 whitespace-nowrap">
+                      <th className="px-4 py-3 text-center font-medium text-gray-600 whitespace-nowrap w-[230px]">
                         操作
                       </th>
                     </tr>
@@ -454,8 +454,8 @@ const AdminClinicRecordsPage: React.FC = () => {
                             {getMainDiagnosis(record)}
                           </div>
                         </td>
-                        <td className="px-4 py-3">
-                          <div className="flex items-center justify-center gap-3 flex-wrap">
+                        <td className="px-4 py-3 text-center whitespace-nowrap">
+                          <div className="flex items-center justify-center gap-2 whitespace-nowrap">
                             <button
                               onClick={() =>
                                 navigate(`/admin/clinic/records/${record.id}`)
