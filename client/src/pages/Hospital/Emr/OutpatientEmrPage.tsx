@@ -40,6 +40,7 @@ import * as clinicApi from '@client/src/api/clinic';
 import type { ClinicRecord } from '@shared/api.interface';
 import type { Patient } from '@client/src/data/patients';
 import { getDiagnosisDisplay, type DiagnosisItem } from '@client/src/data/clinic';
+import { getDepartmentDisplayName } from '@client/src/utils/department-map';
 import {
   searchGlobalPatients,
   upsertGlobalPatient,
@@ -237,8 +238,8 @@ function clinicRecordToEmrItem(record: ClinicRecord): OutpatientEmrRecord {
     gender: record.gender,
     age: Number.parseInt(record.age, 10) || 0,
     visitDate: record.visitDate ? record.visitDate.slice(0, 10) : '',
-    dept: record.department,
-    diagnosis: diagnosisText,
+    dept: getDepartmentDisplayName(record.department || record.departments?.[0] || '') || '未填科室',
+    diagnosis: diagnosisText || '未诊断',
     preliminaryDiagnosis: preliminaryText,
     status: (() => {
       switch (record.qcStatus) {
@@ -258,13 +259,55 @@ function clinicRecordToEmrItem(record: ClinicRecord): OutpatientEmrRecord {
   };
 }
 
+// 将结构化的体格检查对象转成可编辑文本，避免把 JSON 原样塞进输入框
+function formatPhysicalExamText(physicalExam: unknown): string {
+  if (physicalExam === null || physicalExam === undefined) return '';
+  if (typeof physicalExam === 'string') return physicalExam;
+  if (typeof physicalExam !== 'object') return String(physicalExam);
+
+  const obj = physicalExam as Record<string, unknown>;
+  const lines: string[] = [];
+  const general = obj.general ?? obj.notes;
+  if (typeof general === 'string' && general.trim()) {
+    lines.push(`一般情况：${general.trim()}`);
+  }
+
+  const neuroFields: Array<{ label: string; items: unknown; notes: unknown }> = [
+    { label: '意识', items: obj.consciousness, notes: obj.consciousnessNotes },
+    { label: '定向力', items: obj.orientation, notes: obj.orientationNotes },
+    { label: '感知觉', items: obj.perception, notes: obj.perceptionNotes },
+    { label: '思维', items: obj.thinking, notes: obj.thinkingNotes },
+    { label: '情感', items: obj.emotion, notes: obj.emotionNotes },
+    { label: '行为', items: obj.behavior, notes: obj.behaviorNotes },
+    { label: '认知', items: obj.cognition, notes: obj.cognitionNotes },
+  ];
+  for (const field of neuroFields) {
+    const itemsText = Array.isArray(field.items)
+      ? field.items.filter((v): v is string => typeof v === 'string' && v.trim() !== '').join('、')
+      : '';
+    const notesText = typeof field.notes === 'string' ? field.notes.trim() : '';
+    const text = [itemsText, notesText].filter(Boolean).join('；');
+    if (text) lines.push(`${field.label}：${text}`);
+  }
+
+  const specialty = obj.customSpecialtyExams;
+  if (Array.isArray(specialty)) {
+    for (const item of specialty) {
+      if (!item || typeof item !== 'object') continue;
+      const row = item as Record<string, unknown>;
+      const name = typeof row.name === 'string' ? row.name : '';
+      const result = typeof row.result === 'string' ? row.result : '';
+      if (!name && !result) continue;
+      lines.push(`${typeof row.category === 'string' ? `${row.category}：` : ''}${name || '专科检查'}：${result || '待查'}`);
+    }
+  }
+
+  return lines.join('\n');
+}
+
 // 从 ClinicRecord 填充详情表单
 function fillFormFromRecord(record: ClinicRecord): EmrFormData {
-  const physicalExam = record.physicalExam;
-  const physicalExamStr =
-    typeof physicalExam === 'string'
-      ? physicalExam
-      : JSON.stringify(physicalExam);
+  const physicalExamStr = formatPhysicalExamText(record.physicalExam);
 
   const diagnosisText =
     record.diagnoses && record.diagnoses.length > 0
