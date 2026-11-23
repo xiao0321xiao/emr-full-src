@@ -178,7 +178,7 @@ interface NewEmrFormData {
 const EMPTY_NEW_FORM: NewEmrFormData = {
   patientId: '',
   patientName: '',
-  gender: '男',
+  gender: '',
   age: '',
   dept: '全科医学科',
   visitDate: new Date().toISOString().slice(0, 10),

@@ -1024,7 +1024,7 @@ export default function DocFormPage() {
                 id: existing.patientId,
                 name: existing.patientName || '',
                 patientNo: String(existing.formData.patientNo || ''),
-                gender: (String(existing.formData.gender || '') as '男' | '女' | '其他') || '男',
+                gender: String(existing.formData.gender || ''),
                 age: existing.formData.age ? Number(existing.formData.age) : 0,
                 phone: String(existing.formData.phone || ''),
                 idCard: String(existing.formData.idCard || ''),

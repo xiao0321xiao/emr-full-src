@@ -57,6 +57,7 @@ import { buildPrintHtml, exportClinicRecordImage } from '@client/src/utils/clini
 import { printHtml } from '@client/src/utils/print-iframe';
 import type { ClinicRecord } from '@shared/api.interface';
 import { logger } from '@lark-apaas/client-toolkit/logger';
+import { getDepartmentDisplayName } from '@client/src/utils/department-map';
 import {
   upsertGlobalPatient,
   type GlobalPatient,
@@ -98,7 +99,9 @@ function clinicRecordToEmr(record: ClinicRecord): EmrRecord {
     patientName: record.patientName || '未命名患者',
     gender: record.gender || '未填',
     age: Number.isFinite(ageNum) ? ageNum : 0,
-    department: record.departments?.[0] || record.department || '未填科室',
+    department: getDepartmentDisplayName(
+      record.department || record.departments?.[0] || '',
+    ) || '未填科室',
     diagnosis: diagnosisText || '未诊断',
     visitDate: record.visitDate || new Date().toISOString().slice(0, 10),
     status: mapQcStatus(record.qcStatus),
@@ -167,7 +170,7 @@ export default function EmrOutpatientListPage() {
             outpatientNo: cr.recordNo || '',
             inpatientNo: '',
             name: cr.patientName,
-            gender: cr.gender || '男',
+            gender: cr.gender || '',
             age: Number(cr.age) || 0,
             phone: cr.phone || '',
             idCard: '',

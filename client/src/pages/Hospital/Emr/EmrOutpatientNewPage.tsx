@@ -100,7 +100,7 @@ export default function EmrOutpatientNewPage() {
   const [patientEditOpen, setPatientEditOpen] = useState(false);
   const [patientEditForm, setPatientEditForm] = useState({
     name: '',
-    gender: '男',
+    gender: '',
     age: '',
     birthDate: '',
     address: '',
@@ -109,7 +109,7 @@ export default function EmrOutpatientNewPage() {
     idCard: '',
     contactPerson: '',
     contactPhone: '',
-    maritalStatus: '未婚',
+    maritalStatus: '',
   });
   const [formData, setFormData] = useState<EmrFormData>({
     chiefComplaint: '',
@@ -697,7 +697,7 @@ export default function EmrOutpatientNewPage() {
     const p = selectedPatient as unknown as Record<string, unknown>;
     setPatientEditForm({
       name: selectedPatient.name,
-      gender: selectedPatient.gender || '男',
+      gender: selectedPatient.gender || '',
       age: String(selectedPatient.age || ''),
       birthDate: (p.birthDate as string) || '',
       address: selectedPatient.address || '',
@@ -706,7 +706,7 @@ export default function EmrOutpatientNewPage() {
       idCard: selectedPatient.idCard || '',
       contactPerson: (p.contactPerson as string) || '',
       contactPhone: (p.contactPhone as string) || '',
-      maritalStatus: (p.maritalStatus as string) || '未婚',
+      maritalStatus: (p.maritalStatus as string) || '',
     });
     setPatientEditOpen(true);
   };
