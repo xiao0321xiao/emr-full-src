@@ -11,9 +11,7 @@ import { generateReportNo } from '@client/src/utils/reportExport';
 import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
 import { getDoctorSignature, preloadSignatures } from '@client/src/utils/doctor-signature';
 import { scales } from '@client/src/data/scales';
-import { Image as UIImage } from '@client/src/components/ui/image';
 import hospitalEmblem from '@client/src/assets/hospital/nailong-emblem.png';
-import { Image as _UIImage } from '@client/src/components/ui/image';
 
 const PAGE_PADDING_MM = 20;
 
@@ -45,14 +43,14 @@ function formatDateTime(iso: string): string {
   return `${y}年${m}月${day}日 ${hh}:${mm}:${ss}`;
 }
 
-function calcDuration(createdAt: string, totalQuestions: number): string {
-  const baseMinutes = Math.max(3, Math.round(totalQuestions * 0.4));
-  const variance = Math.floor(Math.random() * 5);
-  const mins = baseMinutes + variance;
-  if (mins < 60) return `${mins} 分钟`;
-  const h = Math.floor(mins / 60);
-  const m = mins % 60;
-  return `${h}小时${m}分钟`;
+function formatDurationMs(durationMs?: number | null): string {
+  if (!durationMs || !Number.isFinite(durationMs) || durationMs <= 0) return '—';
+  const totalSeconds = Math.round(durationMs / 1000);
+  if (totalSeconds < 60) return `${totalSeconds} 秒`;
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  if (seconds === 0) return `${minutes} 分钟`;
+  return `${minutes} 分 ${seconds} 秒`;
 }
 
 function getScoreRange(scaleKey: string): string {
@@ -180,7 +178,8 @@ function getScl90FactorRows(record: GetAssessmentResponse): Scl90FactorRow[] {
     const f = cfg.factors[name];
     if (!f) continue;
     const raw = typeof factorScores[name] === 'number' ? factorScores[name] : 0;
-    const avg = f.count > 0 ? raw / f.count : 0;
+    // SCL-90 带常模的因子在计分端保存的已是因子均分；未带常模的因子保存的是因子合计分，需要再除以题数。
+    const avg = f.norm !== undefined ? raw : f.count > 0 ? raw / f.count : 0;
     rows.push({
       name,
       avg: Math.round(avg * 100) / 100,
@@ -218,6 +217,16 @@ function getScl90PositiveSummary(record: GetAssessmentResponse): { positiveItems
     positiveItems,
     positiveAvg: Math.round(positiveAvg * 100) / 100,
     isPositive,
+  };
+}
+
+function getScl90ClinicalConclusion(record: GetAssessmentResponse): { level: string; diagnosis: string } {
+  const total = record.totalScore ?? 0;
+  const levels = scales.scl90?.scoreRule?.levels ?? [];
+  const hit = levels.find((level) => total >= level.min && total <= level.max) ?? levels[levels.length - 1];
+  return {
+    level: hit?.level || record.resultLevel || '-',
+    diagnosis: hit?.diagnosis || record.resultDiagnosis || '-',
   };
 }
 
@@ -554,16 +563,6 @@ const CombinedReportPage: React.FC = () => {
     try {
       await exportA4PagedImages(reportRef.current, {
         fileName: `心理测评综合报告_${patientName}_${reportDateStr}`,
-        overlayImages: [
-          {
-            dataUrl: hospitalEmblem,
-            x: 151,
-            y: 151,
-            width: 128,
-            height: 128,
-            circular: true,
-          },
-        ],
       });
       toast.success('导出图片成功');
     } catch (err: unknown) {
@@ -735,48 +734,56 @@ const CombinedReportPage: React.FC = () => {
               textAlign: 'center',
               marginBottom: '20px',
               boxSizing: 'border-box',
-              position: 'relative',
-              minHeight: '64px',
             }}
           >
-            <_UIImage
-              src={hospitalEmblem}
-              alt="院徽"
-              style={{
-                position: 'absolute',
-                left: 0,
-                top: 0,
-                width: '64px',
-                height: '64px',
-                borderRadius: '50%',
-                objectFit: 'contain',
-                pointerEvents: 'none',
-              }}
-            />
             <div
               style={{
-                fontFamily: '"SimHei", "黑体", "STHeiti", sans-serif',
-                fontSize: '22pt',
-                fontWeight: 'bold',
-                color: '#000',
-                letterSpacing: '4px',
-                lineHeight: 1.2,
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '16px',
+                minHeight: '64px',
               }}
             >
-              {HOSPITAL_NAME}
-            </div>
-            <div
-              style={{
-                fontFamily: 'Georgia, serif',
-                fontSize: '10pt',
-                color: '#000',
-                letterSpacing: '2px',
-                marginTop: '4px',
-                textTransform: 'uppercase',
-                lineHeight: 1.2,
-              }}
-            >
-              {HOSPITAL_EN_NAME}
+              <img
+                src={hospitalEmblem}
+                alt="院徽"
+                style={{
+                  width: '58px',
+                  height: '58px',
+                  borderRadius: '50%',
+                  objectFit: 'contain',
+                  pointerEvents: 'none',
+                  flexShrink: 0,
+                }}
+              />
+              <div style={{ textAlign: 'center' }}>
+                <div
+                  style={{
+                    fontFamily: '"SimHei", "黑体", "STHeiti", sans-serif',
+                    fontSize: '22pt',
+                    fontWeight: 'bold',
+                    color: '#000',
+                    letterSpacing: '4px',
+                    lineHeight: 1.2,
+                  }}
+                >
+                  {HOSPITAL_NAME}
+                </div>
+                <div
+                  style={{
+                    fontFamily: 'Georgia, serif',
+                    fontSize: '10pt',
+                    color: '#000',
+                    letterSpacing: '2px',
+                    marginTop: '4px',
+                    textTransform: 'uppercase',
+                    lineHeight: 1.2,
+                  }}
+                >
+                  {HOSPITAL_EN_NAME}
+                </div>
+              </div>
             </div>
             <div
               style={{
@@ -951,8 +958,11 @@ const CombinedReportPage: React.FC = () => {
                 const cfg = scales[record.scaleKey];
                 const scoreRange = getScoreRange(record.scaleKey);
                 const judgeStandard = getScaleJudgeStandard(record.scaleKey);
-                const duration = cfg ? calcDuration(record.createdAt, cfg.total) : '-';
-                const clinicalConclusion = record.resultDiagnosis || record.resultLevel || '-';
+                const duration = formatDurationMs(record.durationMs);
+                const scl90Conclusion = record.scaleKey === 'scl90' ? getScl90ClinicalConclusion(record) : null;
+                const clinicalConclusion = scl90Conclusion
+                  ? scl90Conclusion.diagnosis
+                  : record.resultDiagnosis || record.resultLevel || '-';
 
                 return (
                   <div
@@ -1243,7 +1253,7 @@ const CombinedReportPage: React.FC = () => {
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                   {doctorName}
                   {signatureUrl && (
-                    <UIImage
+                    <img
                       src={signatureUrl}
                       alt="主试人签名"
                       style={{
