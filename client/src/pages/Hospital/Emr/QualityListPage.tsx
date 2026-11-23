@@ -32,6 +32,7 @@ import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { getAllRecords, saveRecord } from '@client/src/data/clinic';
 import type { ClinicRecord } from '@client/src/data/clinic';
 import { listDocRecords, updateDocRecord } from '@client/src/api/emr-docs';
+import { getAllGlobalPatients } from '@client/src/utils/patient-store';
 import type { DocRecord } from '@shared/api.interface';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
@@ -53,7 +54,7 @@ interface QualityRecord {
   qcOpinion?: string;
   qcDoctor?: string;
   qcTime?: string;
-  source?: 'clinic' | 'manual' | 'doc';
+  source?: 'clinic' | 'manual' | 'doc' | 'local';
   gender?: string;
   age?: string | number;
   diagnosis?: string;
@@ -107,6 +108,63 @@ function docRecordToQuality(rec: DocRecord): QualityRecord {
     diagnosis: pick(['诊断', '初步诊断', '入院诊断', '门诊诊断']),
     source: 'doc',
   };
+}
+
+/** 本地保存的 8 类住院文书：提交后状态为 pending-review，需纳入质控队列 */
+const LOCAL_EMR_DOCS: Array<{ key: string; label: string }> = [
+  { key: 'emr_inpatient_record', label: '住院病人病历' },
+  { key: 'emr_admission_note', label: '入院记录' },
+  { key: 'emr_first_course', label: '首次病程记录' },
+  { key: 'emr_discharge_summary', label: '出院小结' },
+  { key: 'emr_postop_course', label: '术后首次病程记录' },
+  { key: 'emr_preop_summary', label: '术前小结' },
+  { key: 'emr_readmission_note', label: '再入院记录' },
+  { key: 'emr_death_record', label: '死亡记录' },
+];
+
+function setLocalDocStatus(key: string, status: 'draft' | 'pending-review' | 'completed'): void {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return;
+    const data = JSON.parse(raw) as Record<string, unknown>;
+    localStorage.setItem(key, JSON.stringify({ ...data, status }));
+  } catch (e) {
+    logger.error('同步本地文书质控状态失败', e);
+  }
+}
+
+function loadLocalPendingDocs(): QualityRecord[] {
+  const patients = getAllGlobalPatients();
+  const patientMap = new Map(patients.map((p) => [p.id, p]));
+  const result: QualityRecord[] = [];
+  for (let i = 0; i < localStorage.length; i += 1) {
+    const key = localStorage.key(i);
+    if (!key) continue;
+    const def = LOCAL_EMR_DOCS.find((d) => key.startsWith(`${d.key}_`));
+    if (!def) continue;
+    try {
+      const data = JSON.parse(localStorage.getItem(key) || '{}') as Record<string, unknown>;
+      if (data.status !== 'pending-review') continue;
+      const patientId = key.slice(def.key.length + 1);
+      const patient = patientMap.get(patientId);
+      result.push({
+        id: key,
+        recordNo: patient?.inpatientNo || patient?.patientNo || patientId,
+        patientName: patient?.name || String(data.patientName || '') || '未知患者',
+        department: patient?.department || '电子病历',
+        score: 0,
+        doctor: String(data.signingDoctor || data.doctorName || ''),
+        time: String(data.savedAt || data.submitTime || data.updatedAt || '').slice(0, 10),
+        status: '待质控',
+        content: String(data.content || data.richHtml || def.label).slice(0, 5000),
+        diagnosis: patient?.diagnosis || '',
+        source: 'local',
+      });
+    } catch {
+      // 单个损坏的本地记录不影响其余质控队列
+    }
+  }
+  return result;
 }
 
 function loadQualityRecords(): QualityRecord[] {
@@ -237,7 +295,13 @@ export default function QualityListPage() {
   // 初始化加载质控记录：本地质控台账 + 门诊病历 + 已提交的电子病历文书
   useEffect(() => {
     let alive = true;
-    setRecords(loadQualityRecords());
+    const base = loadQualityRecords();
+    const localDocs = loadLocalPendingDocs();
+    const baseIds = new Set(base.map((r) => r.id));
+    setRecords([
+      ...base,
+      ...localDocs.filter((r) => !baseIds.has(r.id)),
+    ].sort((a, b) => (b.time || '').localeCompare(a.time || '')));
     void listDocRecords()
       .then((res) => {
         if (!alive) return;
@@ -274,6 +338,8 @@ export default function QualityListPage() {
         logger.error('更新电子病历文书质控状态失败', err);
         toast.error('质控结果已本地保存，但文书状态同步失败，请稍后重试');
       });
+    } else if (target?.source === 'local') {
+      setLocalDocStatus(id, 'completed');
     } else {
       setClinicQcStatus(id, 'approved');
     }
@@ -288,6 +354,11 @@ export default function QualityListPage() {
     setQcOpinion('');
     setQcScore(record.score > 0 ? record.score : 95);
     setQcDialogOpen(true);
+    if (record.source === 'doc') {
+      void updateDocRecord(id, { status: 'qc_pending' }).catch((err: unknown) => {
+        logger.warn('标记文书质控中失败', err);
+      });
+    }
   };
 
   const handleQcSubmit = () => {
@@ -327,6 +398,8 @@ export default function QualityListPage() {
         logger.error('质控完成后同步文书状态失败', err);
         toast.error('质控评分已保存，但文书状态同步失败，请稍后重试');
       });
+    } else if (target?.source === 'local') {
+      setLocalDocStatus(currentQcId, 'completed');
     } else {
       setClinicQcStatus(currentQcId, 'approved', qcOpinion);
     }
@@ -360,6 +433,8 @@ export default function QualityListPage() {
         logger.error('退回后同步文书状态失败', err);
         toast.error('退回原因已保存，但文书状态同步失败，请稍后重试');
       });
+    } else if (target?.source === 'local') {
+      setLocalDocStatus(currentRejectId, 'draft');
     } else {
       setClinicQcStatus(currentRejectId, 'rejected', rejectReason);
     }
