@@ -11,10 +11,12 @@ import {
   Res,
   HttpCode,
   HttpStatus,
+  RequestMethod,
   BadRequestException,
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
+import { PATH_METADATA, METHOD_METADATA } from '@nestjs/common/constants';
 import {
   IsString,
   IsNotEmpty,
@@ -2247,6 +2249,46 @@ export class HisController {
     private readonly mailService: MailService,
   ) {}
 
+  // 获取 HIS 实际已注册的接口清单（由 Nest 运行时元数据生成，非硬编码）
+  @Get('integration/routes')
+  getIntegrationRoutes() {
+    const controllerPath = (Reflect.getMetadata(PATH_METADATA, HisController) as string) || '';
+    const proto = HisController.prototype as unknown as Record<string, unknown>;
+    const items: Array<{ method: string; path: string; handler: string }> = [];
+
+    for (const handler of Object.getOwnPropertyNames(proto)) {
+      if (handler === 'constructor') continue;
+      const fn = proto[handler];
+      if (typeof fn !== 'function') continue;
+      const paths = Reflect.getMetadata(PATH_METADATA, fn) as string | string[] | undefined;
+      const methodCode = Reflect.getMetadata(METHOD_METADATA, fn) as number | undefined;
+      if (!paths || methodCode === undefined) continue;
+      const method = RequestMethod[methodCode] || String(methodCode);
+      const routePaths = Array.isArray(paths) ? paths : [paths];
+      for (const routePath of routePaths) {
+        const suffix = String(routePath || '').replace(/^\/+/, '');
+        const fullPath = `/${controllerPath}${suffix ? `/${suffix}` : ''}`.replace(/\/+/g, '/');
+        items.push({ method, path: fullPath, handler });
+      }
+    }
+
+    items.sort((a, b) => a.path.localeCompare(b.path) || a.method.localeCompare(b.method));
+    return { items, total: items.length, generatedAt: new Date().toISOString() };
+  }
+
+  // HIS 集成健康检查：真实返回服务运行时长与实际注册接口数
+  @Get('integration/health')
+  getIntegrationHealth() {
+    const { total } = this.getIntegrationRoutes();
+    return {
+      status: 'ok',
+      service: 'HIS API',
+      routeCount: total,
+      uptimeSeconds: Math.round(process.uptime()),
+      timestamp: new Date().toISOString(),
+    };
+  }
+
   // 获取院区列表
   @Get('campuses')
   async listCampuses() {
@@ -3058,6 +3100,12 @@ export class HisController {
       level,
       module,
     );
+  }
+
+  // 清空内存中的系统日志
+  @Delete('ops/logs')
+  async clearSystemLogs(): Promise<{ success: boolean; cleared: number }> {
+    return this.hisService.clearSystemLogs();
   }
 
   // 导出系统日志为 CSV 文件

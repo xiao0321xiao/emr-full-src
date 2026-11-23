@@ -3876,6 +3876,13 @@ export class HisService implements OnModuleInit {
     return { items: paginated, total, page, pageSize };
   }
 
+  // 清空内存中的系统日志，返回清空条数
+  async clearSystemLogs(): Promise<{ success: boolean; cleared: number }> {
+    const cleared = this.store.systemLogs.length;
+    this.store.systemLogs.length = 0;
+    return { success: true, cleared };
+  }
+
   // 导出系统日志为 CSV 字符串，带 BOM 头兼容 Excel
   async exportSystemLogs(level?: string, module?: string): Promise<string> {
     let items = this.store.systemLogs;

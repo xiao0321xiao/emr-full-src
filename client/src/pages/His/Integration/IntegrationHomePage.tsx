@@ -1,3 +1,4 @@
+import { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   FileText,
@@ -5,79 +6,136 @@ import {
   ShieldCheck,
   ChevronRight,
   AlertCircle,
-  CheckCircle2,
-  XCircle,
   Clock,
+  RefreshCw,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
 import { useNavigate } from 'react-router-dom';
+import { getIntegrationHealth, getSystemMetrics, listIntegrationRoutes, type HisIntegrationRoute } from '@client/src/api/his';
+import type { HisSystemMetrics } from '@shared/api.interface';
 
 const integrationModules = [
   {
     icon: Activity,
-    title: '接口状态监控',
-    desc: '实时监控各第三方系统接口运行状态',
+    title: '接口文档',
+    desc: '后端真实注册路由清单与健康检查',
     path: '/his/integration/api-doc',
     color: 'text-blue-600 bg-blue-50',
   },
   {
     icon: FileText,
     title: '操作日志',
-    desc: '接口调用日志、异常日志、审计追踪',
+    desc: '读取后端系统日志与运行监控',
     path: '/his/integration/operation-log',
     color: 'text-purple-600 bg-purple-50',
   },
   {
     icon: CreditCard,
     title: '医保结算',
-    desc: '医保接口配置、医保结算记录管理',
+    desc: '医保结算记录与药品目录查询',
     path: '/his/integration/insurance',
     color: 'text-green-600 bg-green-50',
   },
 ];
 
-const interfaceStatus = [
-  { name: '医保结算接口', status: '正常', latency: '120ms', calls: 1256, errors: 0 },
-  { name: 'HIS 数据同步接口', status: '正常', latency: '85ms', calls: 3420, errors: 0 },
-  { name: 'LIS 检验接口', status: '正常', latency: '200ms', calls: 568, errors: 2 },
-  { name: 'PACS 影像接口', status: '正常', latency: '350ms', calls: 234, errors: 1 },
-  { name: 'EMR 电子病历接口', status: '告警', latency: '800ms', calls: 890, errors: 5 },
-  { name: '体检系统接口', status: '正常', latency: '150ms', calls: 120, errors: 0 },
-];
-
-const statusMap: Record<string, { label: string; className: string; icon: typeof CheckCircle2 }> = {
-  '正常': { label: '正常', className: 'bg-green-100 text-green-700', icon: CheckCircle2 },
-  '告警': { label: '告警', className: 'bg-amber-100 text-amber-700', icon: AlertCircle },
-  '异常': { label: '异常', className: 'bg-red-100 text-red-700', icon: XCircle },
+const groupLabels: Record<string, string> = {
+  inpatients: '住院管理',
+  patients: '患者档案',
+  orders: '医嘱管理',
+  'vital-signs': '生命体征',
+  'nursing-records': '护理记录',
+  'progress-notes': '病程记录',
+  dispenses: '发药记录',
+  'drug-inventory': '药品库存',
+  'exam-items': '检查项目',
+  'exam-requests': '检查申请',
+  'fee-records': '收费记录',
+  deposits: '预交金',
+  insurance: '医保结算',
+  'clinic-records': '门诊病历',
+  schedules: '排班管理',
+  prescriptions: '处方管理',
+  'surgery-requests': '手术申请',
+  'blood-requests': '用血申请',
+  consultations: '会诊管理',
+  'document-records': '文书记录',
+  email: '邮件服务',
+  ops: '运维监控',
+  statistics: '统计报表',
+  integration: '集成运维',
+  users: '用户管理',
+  auth: '身份认证',
+  dict: '数据字典',
+  qc: '质控管理',
+  admin: '系统管理',
 };
+
+function groupOf(route: HisIntegrationRoute) {
+  return route.path.split('/').filter(Boolean)[2] || 'root';
+}
 
 export default function IntegrationHomePage() {
   const navigate = useNavigate();
+  const [routes, setRoutes] = useState<HisIntegrationRoute[]>([]);
+  const [metrics, setMetrics] = useState<HisSystemMetrics | null>(null);
+  const [health, setHealth] = useState<{ ok: boolean; latency: number } | null>(null);
+  const [loading, setLoading] = useState(true);
 
-  const totalInterfaces = interfaceStatus.length;
-  const normalCount = interfaceStatus.filter((i) => i.status === '正常').length;
-  const warningCount = interfaceStatus.filter((i) => i.status === '告警').length;
-  const totalCalls = interfaceStatus.reduce((sum, i) => sum + i.calls, 0);
+  const load = async () => {
+    setLoading(true);
+    const start = performance.now();
+    const results = await Promise.allSettled([listIntegrationRoutes(), getSystemMetrics(), getIntegrationHealth()]);
+    if (results[0].status === 'fulfilled') setRoutes(results[0].value.items || []);
+    if (results[1].status === 'fulfilled') setMetrics(results[1].value);
+    if (results[2].status === 'fulfilled') {
+      setHealth({ ok: results[2].value.status === 'ok', latency: Math.round(performance.now() - start) });
+    } else {
+      setHealth({ ok: false, latency: Math.round(performance.now() - start) });
+    }
+    setLoading(false);
+  };
+
+  useEffect(() => {
+    void load();
+  }, []);
+
+  const groups = useMemo(() => {
+    const map = new Map<string, { total: number; get: number; write: number }>();
+    for (const route of routes) {
+      const group = groupOf(route);
+      const item = map.get(group) || { total: 0, get: 0, write: 0 };
+      item.total += 1;
+      if (route.method === 'GET') item.get += 1;
+      else item.write += 1;
+      map.set(group, item);
+    }
+    return Array.from(map.entries()).sort((a, b) => b[1].total - a[1].total);
+  }, [routes]);
+
+  const getCount = routes.filter((route) => route.method === 'GET').length;
 
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-800">接口运维</h1>
-        <p className="text-sm text-slate-500 mt-1">
-          系统接口状态监控、日志管理与第三方集成
-        </p>
+      <div className="flex items-center justify-between flex-wrap gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-800">接口运维</h1>
+          <p className="text-sm text-slate-500 mt-1">后端实际注册接口、系统指标与集成入口</p>
+        </div>
+        <Button variant="outline" onClick={() => void load()} disabled={loading}>
+          <RefreshCw className={`w-4 h-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
+          刷新
+        </Button>
       </div>
 
-      {/* 概览统计 */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Card>
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <div className="text-2xl font-bold text-slate-800">{totalInterfaces}</div>
-                <div className="text-xs text-slate-500 mt-0.5">接口总数</div>
+                <div className="text-2xl font-bold text-slate-800">{routes.length}</div>
+                <div className="text-xs text-slate-500 mt-0.5">实际注册接口</div>
               </div>
               <div className="w-10 h-10 rounded-lg bg-blue-50 flex items-center justify-center">
                 <Activity className="w-5 h-5 text-blue-600" />
@@ -89,8 +147,8 @@ export default function IntegrationHomePage() {
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <div className="text-2xl font-bold text-green-600">{normalCount}</div>
-                <div className="text-xs text-slate-500 mt-0.5">正常运行</div>
+                <div className="text-2xl font-bold text-green-600">{getCount}</div>
+                <div className="text-xs text-slate-500 mt-0.5">查询接口</div>
               </div>
               <div className="w-10 h-10 rounded-lg bg-green-50 flex items-center justify-center">
                 <ShieldCheck className="w-5 h-5 text-green-600" />
@@ -102,11 +160,19 @@ export default function IntegrationHomePage() {
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <div className="text-2xl font-bold text-amber-600">{warningCount}</div>
-                <div className="text-xs text-slate-500 mt-0.5">告警接口</div>
+                <div className={`text-2xl font-bold ${health?.ok ? 'text-green-600' : 'text-red-500'}`}>
+                  {health === null ? '—' : health.ok ? '正常' : '异常'}
+                </div>
+                <div className="text-xs text-slate-500 mt-0.5">
+                  后端健康检查{health ? ` · ${health.latency}ms` : ''}
+                </div>
               </div>
-              <div className="w-10 h-10 rounded-lg bg-amber-50 flex items-center justify-center">
-                <AlertCircle className="w-5 h-5 text-amber-600" />
+              <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${health?.ok ? 'bg-green-50' : 'bg-amber-50'}`}>
+                {health?.ok ? (
+                  <ShieldCheck className="w-5 h-5 text-green-600" />
+                ) : (
+                  <AlertCircle className="w-5 h-5 text-amber-600" />
+                )}
               </div>
             </div>
           </CardContent>
@@ -115,8 +181,10 @@ export default function IntegrationHomePage() {
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <div className="text-2xl font-bold text-slate-800">{totalCalls.toLocaleString()}</div>
-                <div className="text-xs text-slate-500 mt-0.5">今日调用次数</div>
+                <div className="text-2xl font-bold text-slate-800">{metrics ? metrics.totalRequests.toLocaleString() : '—'}</div>
+                <div className="text-xs text-slate-500 mt-0.5">
+                  累计请求 · 错误率 {metrics ? `${metrics.errorRate.toFixed(2)}%` : '—'}
+                </div>
               </div>
               <div className="w-10 h-10 rounded-lg bg-purple-50 flex items-center justify-center">
                 <Clock className="w-5 h-5 text-purple-600" />
@@ -126,7 +194,6 @@ export default function IntegrationHomePage() {
         </Card>
       </div>
 
-      {/* 功能入口 */}
       <Card>
         <CardHeader className="pb-3">
           <CardTitle className="text-base font-medium flex items-center gap-2">
@@ -162,59 +229,48 @@ export default function IntegrationHomePage() {
         </CardContent>
       </Card>
 
-      {/* 接口状态列表 */}
       <Card>
         <CardHeader className="pb-3 flex flex-row items-center justify-between">
           <CardTitle className="text-base font-medium flex items-center gap-2">
             <Activity className="w-4 h-4 text-blue-600" />
-            接口实时状态
+            接口模块分布
           </CardTitle>
           <Button variant="ghost" size="sm" onClick={() => navigate('/his/integration/api-doc')}>
-            查看详情
+            查看接口文档
             <ChevronRight className="w-4 h-4 ml-1" />
           </Button>
         </CardHeader>
         <CardContent className="pt-0">
-          <div className="space-y-2">
-            {interfaceStatus.map((item, idx) => {
-              const info = statusMap[item.status];
-              const Icon = info.icon;
-              return (
+          {loading ? (
+            <div className="py-10 text-center text-sm text-slate-400">正在读取后端接口注册信息…</div>
+          ) : groups.length === 0 ? (
+            <div className="py-10 text-center text-sm text-slate-400">后端暂未返回接口清单</div>
+          ) : (
+            <div className="space-y-2">
+              {groups.slice(0, 12).map(([group, stat]) => (
                 <div
-                  key={idx}
+                  key={group}
                   className="flex items-center justify-between p-3 rounded-lg border border-slate-100 hover:border-slate-200 transition-colors"
                 >
-                  <div className="flex items-center gap-3">
-                    <div className={`w-9 h-9 rounded-lg flex items-center justify-center ${info.className.replace('text-', 'bg-').replace('-700', '-100')}`}>
-                      <Icon className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <div className="font-medium text-sm text-slate-800">{item.name}</div>
-                      <div className="text-xs text-slate-500">今日调用 {item.calls} 次 · 平均延迟 {item.latency}</div>
-                    </div>
+                  <div>
+                    <div className="font-medium text-sm text-slate-800">{groupLabels[group] || group}</div>
+                    <div className="text-xs text-slate-500 font-mono mt-0.5">/api/his/{group}</div>
                   </div>
                   <div className="flex items-center gap-3">
-                    {item.errors > 0 && (
-                      <Badge className="bg-red-50 text-red-600">
-                        错误 {item.errors} 次
-                      </Badge>
-                    )}
-                    <Badge className={info.className}>
-                      {info.label}
-                    </Badge>
+                    <span className="text-xs text-slate-500">查询 {stat.get} · 写入 {stat.write}</span>
+                    <Badge className="bg-slate-100 text-slate-600">已注册 {stat.total} 条</Badge>
                   </div>
                 </div>
-              );
-            })}
-          </div>
+              ))}
+            </div>
+          )}
         </CardContent>
       </Card>
 
-      {/* 快速操作 */}
       <div className="flex flex-wrap gap-2">
         <Button onClick={() => navigate('/his/integration/api-doc')}>
           <Activity className="w-4 h-4 mr-2" />
-          接口监控
+          接口文档
         </Button>
         <Button variant="outline" onClick={() => navigate('/his/integration/operation-log')}>
           <FileText className="w-4 h-4 mr-2" />
