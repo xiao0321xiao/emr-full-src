@@ -2157,13 +2157,26 @@ export default function ClinicWorkstationPage() {
     });
 
     // 诊疗意见（按行去重）
+    const surgeryDetails = surgeryOrders.length > 0
+      ? surgeryOrders.map((s) => s.surgeryName).join('、')
+      : treatSurgery;
+    const psychologyDetails = psychotherapyList.length > 0
+      ? psychotherapyList.map((p) => `${p.method}（${p.frequency || ''}，${p.course || ''}）`).join('；')
+      : treatPsychology;
+    const rehabDetails = rehabList.length > 0
+      ? rehabList.map((r) => `${r.project}（${r.frequency || ''}，${r.course || ''}）`).join('；')
+      : treatRehab;
+    const otherDetails = otherTreatmentList.length > 0
+      ? otherTreatmentList.map((t) => `${t.project}（${t.frequency || ''}，${t.course || ''}）`).join('；')
+      : treatOther;
+
     const treatRaw: string[] = [];
     if (treatmentOpinion) treatRaw.push(treatmentOpinion);
     if (treatDrug) treatRaw.push(`药物治疗：${treatDrug}`);
-    if (treatSurgery) treatRaw.push(`手术治疗：${treatSurgery}`);
-    if (treatPsychology) treatRaw.push(`心理治疗：${treatPsychology}`);
-    if (treatRehab) treatRaw.push(`康复治疗：${treatRehab}`);
-    if (treatOther) treatRaw.push(`其他治疗：${treatOther}`);
+    if (surgeryDetails) treatRaw.push(`手术治疗：${surgeryDetails}`);
+    if (psychologyDetails) treatRaw.push(`心理治疗：${psychologyDetails}`);
+    if (rehabDetails) treatRaw.push(`康复治疗：${rehabDetails}`);
+    if (otherDetails) treatRaw.push(`其他治疗：${otherDetails}`);
     const seenTreat = new Set<string>();
     const treatItems: string[] = [];
     for (const item of treatRaw) {
