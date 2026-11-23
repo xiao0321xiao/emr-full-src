@@ -118,7 +118,6 @@ const DrugOutboundPage = React.lazy(() => import('./pages/His/Pharmacy/DrugOutbo
 const EmergencyTriagePage = React.lazy(() => import('./pages/His/Emergency/TriagePage'));
 const FinanceDashboardPage = React.lazy(() => import('./pages/His/Finance/DashboardPage'));
 const FinanceHomePage = React.lazy(() => import('./pages/His/Finance/FinanceHomePage'));
-const ChargeManagementPage = React.lazy(() => import('./pages/His/Cashier/ChargeManagementPage'));
 const HisRegistrationPage = React.lazy(() => import('./pages/His/Cashier/RegistrationPage'));
 const IntegrationHomePage = React.lazy(() => import('./pages/His/Integration/IntegrationHomePage'));
 const BasicDataHomePage = React.lazy(() => import('./pages/His/BasicData/BasicDataHomePage'));
@@ -704,8 +703,6 @@ const RoutesComponent = () => {
           {/* 财务管理 */}
           <Route path="finance" element={<FinanceHomePage />} />
           <Route path="finance/dashboard" element={<FinanceDashboardPage />} />
-          {/* 收费管理 */}
-          <Route path="charge-management" element={<ChargeManagementPage />} />
           {/* 床位管理 */}
           <Route path="bed-management" element={<BedManagementPage />} />
           {/* HIS内电子病历入口 */}
