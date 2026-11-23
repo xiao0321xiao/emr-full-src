@@ -2050,6 +2050,10 @@ class VerifyOrderDto {
   @IsNotEmpty({ message: '护士姓名不能为空' })
   @MaxLength(50)
   nurseName!: string;
+
+  @IsString()
+  @IsOptional()
+  nurseSignatureUrl?: string;
 }
 
 class SignOrderDto {
@@ -2430,8 +2434,9 @@ export class HisController {
     @Param('id') id: string,
     @Body('nurseName') nurseName: string,
     @Body('remark') remark?: string,
+    @Body('nurseSignatureUrl') nurseSignatureUrl?: string,
   ) {
-    await this.hisService.executeOrder(id, nurseName || '护士', remark);
+    await this.hisService.executeOrder(id, nurseName || '护士', remark, nurseSignatureUrl);
     return { success: true };
   }
 
@@ -3925,7 +3930,7 @@ export class HisController {
     @Param('id') id: string,
     @Body() dto: VerifyOrderDto,
   ): Promise<{ success: boolean }> {
-    await this.hisService.verifyOrder(id, dto.nurseName);
+    await this.hisService.verifyOrder(id, dto.nurseName, dto.nurseSignatureUrl);
     return { success: true };
   }
 
@@ -3935,7 +3940,7 @@ export class HisController {
     @Param('id') id: string,
     @Body() dto: SignOrderDto,
   ): Promise<{ success: boolean }> {
-    await this.hisService.signOrder(id, dto.nurseName);
+    await this.hisService.signOrder(id, dto.nurseName, dto.nurseSignatureUrl);
     return { success: true };
   }
 
