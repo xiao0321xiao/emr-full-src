@@ -994,7 +994,16 @@ export default function EmrOrdersPage() {
       </table>`;
     };
 
-    const tableHtml = activeTab === 'temp' ? tempTable(printOrders) : longTable(printOrders);
+    const tableHtml = activeTab === 'temp'
+      ? tempTable(printOrders)
+      : activeTab === 'long-term'
+        ? longTable(printOrders)
+        : `
+          <div style="font-size:15px;font-weight:bold;margin:14px 0 6px;">长期医嘱</div>
+          ${longTable(printOrders.filter((o) => o.orderType !== 'temporary'))}
+          <div style="font-size:15px;font-weight:bold;margin:22px 0 6px;">临时医嘱</div>
+          ${tempTable(printOrders.filter((o) => o.orderType === 'temporary'))}
+        `;
 
     return `
 <!DOCTYPE html><html><head><meta charset="utf-8"><title>医嘱单</title><style>
