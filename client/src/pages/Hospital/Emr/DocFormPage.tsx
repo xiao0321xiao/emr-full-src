@@ -905,7 +905,6 @@ export default function DocFormPage() {
       if (path.includes('/specialty-docs/')) return '/hospital/emr/specialty-docs';
       if (path.includes('/consent-docs/')) return '/hospital/emr/consent-docs';
       if (path.includes('/orders-docs/')) return '/hospital/emr/orders-docs';
-      if (path.includes('/workbench/')) return '/hospital/emr/workbench';
       return '/hospital/emr/center';
     }
     if (path.startsWith('/hospital/nis/')) return '/hospital/nis/nursing-docs';

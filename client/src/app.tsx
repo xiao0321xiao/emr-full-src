@@ -790,9 +790,6 @@ const RoutesComponent = () => {
             <Route path="center/:docId/new" element={<DocFormPage />} />
             <Route path="center/:docId/:recordId" element={<DocFormPage />} />
             <Route path="workbench" element={<EmrWorkbenchPage />} />
-            <Route path="workbench/:docId" element={<DocFormPage />} />
-            <Route path="workbench/:docId/new" element={<DocFormPage />} />
-            <Route path="workbench/:docId/:recordId" element={<DocFormPage />} />
             <Route path="quality/list" element={<QualityListPage />} />
             <Route path="quality/defect" element={<QualityDefectPage />} />
             <Route path="quality/archive" element={<QualityArchivePage />} />
