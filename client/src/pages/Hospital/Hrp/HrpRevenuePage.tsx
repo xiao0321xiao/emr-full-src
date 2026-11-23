@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { TrendingUp, Search, Download, FileText, DollarSign, Calendar, BarChart3, ArrowUpRight } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { TrendingUp, Search, Download, FileText, DollarSign, Calendar, Building2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -13,48 +13,86 @@ import {
   TableHead,
   TableCell,
 } from '@client/src/components/ui/table';
-import {
-  Select,
-  SelectTrigger,
-  SelectValue,
-  SelectContent,
-  SelectItem,
-} from '@client/src/components/ui/select';
+import { getStatisticsOverview } from '@client/src/api/his';
+import type { HisStatisticsOverview } from '@shared/api.interface';
 
-const MOCK_REVENUE = [];
+interface RevenueRow {
+  id: string;
+  dept: string;
+  amount: number;
+  ratio: string;
+  date: string;
+}
 
 export default function HrpRevenuePage() {
   const [search, setSearch] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState('all');
-  const [dateRange, setDateRange] = useState('month');
-  const [records] = useState(MOCK_REVENUE);
+  const [records, setRecords] = useState<RevenueRow[]>([]);
+  const [overview, setOverview] = useState<HisStatisticsOverview | null>(null);
+  const [loading, setLoading] = useState(true);
 
-  const filtered = records.filter((r) => {
-    const matchKw = r.category.includes(search) || r.dept.includes(search) || r.id.includes(search);
-    const matchCategory = categoryFilter === 'all' || r.category === categoryFilter;
-    return matchKw && matchCategory;
-  });
-
-  const categories = Array.from(new Set(records.map((r) => r.category)));
-  const totalRevenue = records.reduce((s, r) => s + r.amount, 0);
-  const medicalRevenue = records.filter((r) => r.type === 'medical').reduce((s, r) => s + r.amount, 0);
-  const drugRevenue = records.filter((r) => r.type === 'drug').reduce((s, r) => s + r.amount, 0);
-  const examRevenue = records.filter((r) => r.type === 'exam').reduce((s, r) => s + r.amount, 0);
-
-  const handleView = (r: typeof MOCK_REVENUE[0]) => toast.info(`查看 ${r.category}-${r.dept} 收入明细`);
-  const handleExport = () => toast.success('收入数据已导出');
-  const handleReport = () => toast.success('收入报表已生成');
-
-  const getCategoryBadge = (category: string) => {
-    const map: Record<string, string> = {
-      '门诊收入': 'bg-blue-100 text-blue-700',
-      '住院收入': 'bg-green-100 text-green-700',
-      '检查检验': 'bg-purple-100 text-purple-700',
-      '药品收入': 'bg-amber-100 text-amber-700',
-      '手术收入': 'bg-red-100 text-red-700',
-      '其他收入': 'bg-slate-100 text-slate-700',
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    getStatisticsOverview()
+      .then((data) => {
+        if (cancelled) return;
+        setOverview(data);
+        const today = new Date().toLocaleDateString('zh-CN');
+        const total = data.deptRevenueRanking.reduce((s, d) => s + d.revenue, 0);
+        setRecords(
+          data.deptRevenueRanking.map((d) => ({
+            id: d.deptName,
+            dept: d.deptName,
+            amount: d.revenue,
+            ratio: total > 0 ? `${((d.revenue / total) * 100).toFixed(1)}%` : '0%',
+            date: today,
+          })),
+        );
+      })
+      .catch(() => {
+        if (!cancelled) toast.error('收入数据加载失败，请稍后重试');
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
     };
-    return <Badge className={`text-xs ${map[category] || 'bg-slate-100'}`}>{category}</Badge>;
+  }, []);
+
+  const filtered = records.filter(
+    (r) => r.dept.includes(search) || r.id.includes(search),
+  );
+
+  const totalRevenue = overview?.todayRevenue ?? records.reduce((s, r) => s + r.amount, 0);
+  const top = records.length > 0 ? records.reduce((a, b) => (a.amount >= b.amount ? a : b)) : null;
+  const percent = (v: number) => (totalRevenue > 0 ? `${((v / totalRevenue) * 100).toFixed(1)}%` : '0%');
+
+  const handleView = (r: RevenueRow) =>
+    toast.info(`${r.dept}：今日收入 ¥${r.amount.toLocaleString()}，占今日总收入 ${r.ratio}`);
+  const handleExport = () => {
+    if (filtered.length === 0) {
+      toast.error('当前没有收入数据可导出');
+      return;
+    }
+    const header = ['科室', '今日收入', '占比', '统计日期'];
+    const rows = filtered.map((r) => [r.dept, String(r.amount), r.ratio, r.date]);
+    const content = [header, ...rows].map((cols) => cols.join(',')).join('\n');
+    const blob = new Blob([`\ufeff${content}`], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `科室收入_${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+    toast.success(`已导出 ${filtered.length} 条科室收入`);
+  };
+  const handleReport = () => {
+    if (records.length === 0) {
+      toast.info('今日暂无收入记录');
+      return;
+    }
+    toast.success(`今日总收入 ¥${totalRevenue.toLocaleString()}，共 ${records.length} 个科室产生收入`);
   };
 
   return (
@@ -66,7 +104,7 @@ export default function HrpRevenuePage() {
           </div>
           <div>
             <h1 className="text-xl font-bold text-slate-800">收入管理</h1>
-            <p className="text-sm text-slate-500">医院收入统计与分析</p>
+            <p className="text-sm text-slate-500">按科室统计今日收入（实时接口数据）</p>
           </div>
         </div>
         <div className="flex gap-2">
@@ -79,105 +117,76 @@ export default function HrpRevenuePage() {
         </div>
       </div>
 
-      {/* 统计卡片 */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Card className="overflow-hidden border-l-4 border-l-emerald-500">
           <CardContent className="p-4">
             <div className="flex items-center gap-2 text-sm text-slate-500">
               <DollarSign className="w-4 h-4 text-emerald-500" />
-              总收入
+              今日总收入
             </div>
             <div className="text-2xl font-bold text-emerald-600 mt-1">
               ¥{(totalRevenue / 10000).toFixed(1)}万
             </div>
-            <div className="text-xs text-emerald-500 mt-1 flex items-center gap-1">
-              <ArrowUpRight className="w-3 h-3" /> 同比 +12.5%
-            </div>
+            <div className="text-xs text-slate-400 mt-1">数据来源：统计概览接口</div>
           </CardContent>
         </Card>
         <Card className="overflow-hidden border-l-4 border-l-blue-500">
           <CardContent className="p-4">
             <div className="flex items-center gap-2 text-sm text-slate-500">
-              <BarChart3 className="w-4 h-4 text-blue-500" />
-              医疗收入
+              <Building2 className="w-4 h-4 text-blue-500" />
+              产生收入科室
             </div>
-            <div className="text-xl font-bold text-blue-600 mt-1">
-              ¥{(medicalRevenue / 10000).toFixed(1)}万
-            </div>
-            <div className="text-xs text-slate-400 mt-1">
-              占比 {((medicalRevenue / totalRevenue) * 100).toFixed(1)}%
-            </div>
+            <div className="text-xl font-bold text-blue-600 mt-1">{records.length} 个</div>
+            <div className="text-xs text-slate-400 mt-1">按科室排行统计</div>
           </CardContent>
         </Card>
         <Card className="overflow-hidden border-l-4 border-l-amber-500">
           <CardContent className="p-4">
             <div className="flex items-center gap-2 text-sm text-slate-500">
-              <BarChart3 className="w-4 h-4 text-amber-500" />
-              药品收入
+              <TrendingUp className="w-4 h-4 text-amber-500" />
+              收入最高科室
             </div>
-            <div className="text-xl font-bold text-amber-600 mt-1">
-              ¥{(drugRevenue / 10000).toFixed(1)}万
+            <div className="text-lg font-bold text-amber-600 mt-1 truncate">
+              {top ? top.dept : '暂无'}
             </div>
             <div className="text-xs text-slate-400 mt-1">
-              占比 {((drugRevenue / totalRevenue) * 100).toFixed(1)}%
+              {top ? `¥${top.amount.toLocaleString()}（${percent(top.amount)}）` : '今日暂无收入记录'}
             </div>
           </CardContent>
         </Card>
         <Card className="overflow-hidden border-l-4 border-l-purple-500">
           <CardContent className="p-4">
             <div className="flex items-center gap-2 text-sm text-slate-500">
-              <BarChart3 className="w-4 h-4 text-purple-500" />
-              检查检验
+              <Calendar className="w-4 h-4 text-purple-500" />
+              统计日期
             </div>
             <div className="text-xl font-bold text-purple-600 mt-1">
-              ¥{(examRevenue / 10000).toFixed(1)}万
+              {new Date().toLocaleDateString('zh-CN')}
             </div>
-            <div className="text-xs text-slate-400 mt-1">
-              占比 {((examRevenue / totalRevenue) * 100).toFixed(1)}%
-            </div>
+            <div className="text-xs text-slate-400 mt-1">今日实时数据</div>
           </CardContent>
         </Card>
       </div>
 
-      {/* 筛选栏 */}
       <Card className="overflow-hidden">
         <CardContent className="p-3 flex items-center gap-3 flex-wrap">
           <div className="relative flex-1 min-w-[200px] max-w-md">
             <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
             <Input
-              placeholder="搜索类别/部门"
+              placeholder="搜索科室"
               className="pl-8 text-sm h-9"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
-          <Select value={dateRange} onValueChange={setDateRange}>
-            <SelectTrigger className="w-32 h-9 text-sm"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="today">今日</SelectItem>
-              <SelectItem value="week">本周</SelectItem>
-              <SelectItem value="month">本月</SelectItem>
-              <SelectItem value="quarter">本季度</SelectItem>
-              <SelectItem value="year">本年</SelectItem>
-            </SelectContent>
-          </Select>
-          <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-            <SelectTrigger className="w-28 h-9 text-sm"><SelectValue placeholder="类别" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">全部类别</SelectItem>
-              {categories.map((c) => (
-                <SelectItem key={c} value={c}>{c}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <Badge variant="secondary" className="text-xs">今日实时数据</Badge>
         </CardContent>
       </Card>
 
-      {/* 收入明细列表 */}
       <Card className="overflow-hidden">
         <CardHeader className="py-3 px-4 border-b border-slate-200">
           <CardTitle className="text-base font-medium">
-            收入明细
+            科室收入明细
             <Badge variant="secondary" className="ml-2 text-xs">共 {filtered.length} 条</Badge>
           </CardTitle>
         </CardHeader>
@@ -185,21 +194,24 @@ export default function HrpRevenuePage() {
           <Table>
             <TableHeader>
               <TableRow className="bg-slate-50">
-                <TableHead>收入类别</TableHead>
-                <TableHead>来源科室</TableHead>
-                <TableHead className="text-center">业务量</TableHead>
-                <TableHead className="text-right">收入金额</TableHead>
-                <TableHead className="text-center">占比</TableHead>
-                <TableHead>日期</TableHead>
+                <TableHead>科室</TableHead>
+                <TableHead className="text-right">今日收入</TableHead>
+                <TableHead className="text-center">占今日总收入</TableHead>
+                <TableHead>统计日期</TableHead>
                 <TableHead className="text-right">操作</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
+              {!loading && filtered.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={5} className="text-center text-sm text-slate-400 py-8">
+                    {records.length === 0 ? '今日暂无科室收入记录' : '没有匹配的科室'}
+                  </TableCell>
+                </TableRow>
+              )}
               {filtered.map((r) => (
                 <TableRow key={r.id} className="hover:bg-slate-50">
-                  <TableCell>{getCategoryBadge(r.category)}</TableCell>
                   <TableCell className="text-sm text-slate-700">{r.dept}</TableCell>
-                  <TableCell className="text-center text-sm text-slate-700">{r.count.toLocaleString()}</TableCell>
                   <TableCell className="text-right text-sm font-medium text-emerald-600">
                     ¥{r.amount.toLocaleString()}
                   </TableCell>

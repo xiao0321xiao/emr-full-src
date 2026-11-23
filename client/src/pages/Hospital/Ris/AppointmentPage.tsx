@@ -147,6 +147,20 @@ export default function AppointmentPage() {
   const [showEditDialog, setShowEditDialog] = useState(false);
   const [showCancelDialog, setShowCancelDialog] = useState(false);
   const [currentAppt, setCurrentAppt] = useState<RisAppointment | null>(null);
+  const [showDateDialog, setShowDateDialog] = useState(false);
+  const [showAdvDialog, setShowAdvDialog] = useState(false);
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+  const [dateFromDraft, setDateFromDraft] = useState('');
+  const [dateToDraft, setDateToDraft] = useState('');
+  const [advDept, setAdvDept] = useState('');
+  const [advDoctor, setAdvDoctor] = useState('');
+  const [timeFrom, setTimeFrom] = useState('');
+  const [timeTo, setTimeTo] = useState('');
+  const [advDeptDraft, setAdvDeptDraft] = useState('');
+  const [advDoctorDraft, setAdvDoctorDraft] = useState('');
+  const [timeFromDraft, setTimeFromDraft] = useState('');
+  const [timeToDraft, setTimeToDraft] = useState('');
   const [formData, setFormData] = useState({
     patientName: '',
     patientId: '',
@@ -170,8 +184,32 @@ export default function AppointmentPage() {
     const matchKw = a.patientName.includes(searchKeyword) || a.patientId.includes(searchKeyword);
     const matchType = typeFilter === 'all' || a.type === typeFilter;
     const matchStatus = statusFilter === 'all' || a.status === statusFilter;
-    return matchKw && matchType && matchStatus;
+    const matchDateFrom = !dateFrom || a.date >= dateFrom;
+    const matchDateTo = !dateTo || a.date <= dateTo;
+    const matchDept = !advDept.trim() || a.dept.includes(advDept.trim());
+    const matchDoctor = !advDoctor.trim() || a.doctor.includes(advDoctor.trim());
+    const matchTimeFrom = !timeFrom || a.time >= timeFrom;
+    const matchTimeTo = !timeTo || a.time <= timeTo;
+    return (
+      matchKw &&
+      matchType &&
+      matchStatus &&
+      matchDateFrom &&
+      matchDateTo &&
+      matchDept &&
+      matchDoctor &&
+      matchTimeFrom &&
+      matchTimeTo
+    );
   });
+
+  const activeFilterCount =
+    (dateFrom ? 1 : 0) +
+    (dateTo ? 1 : 0) +
+    (advDept.trim() ? 1 : 0) +
+    (advDoctor.trim() ? 1 : 0) +
+    (timeFrom ? 1 : 0) +
+    (timeTo ? 1 : 0);
 
   const getStatusBadge = (status: string) => {
     switch (status) {
@@ -386,14 +424,37 @@ export default function AppointmentPage() {
               <SelectItem value="cancelled">已取消</SelectItem>
             </SelectContent>
           </Select>
-           <Button variant="outline" size="sm" className="h-9" onClick={() => toast.info('日期选择功能开发中')}>
+           <Button variant="outline" size="sm" className="h-9" onClick={() => { setDateFromDraft(dateFrom); setDateToDraft(dateTo); setShowDateDialog(true); }}>
              <Calendar className="w-4 h-4 mr-1" />
-             选择日期
+             {dateFrom || dateTo ? `${dateFrom || '不限'} ~ ${dateTo || '不限'}` : '选择日期'}
            </Button>
-           <Button variant="outline" size="sm" className="h-9 ml-auto" onClick={() => toast.info('高级筛选功能开发中')}>
+           <Button variant="outline" size="sm" className="h-9 ml-auto" onClick={() => {
+             setAdvDeptDraft(advDept);
+             setAdvDoctorDraft(advDoctor);
+             setTimeFromDraft(timeFrom);
+             setTimeToDraft(timeTo);
+             setShowAdvDialog(true);
+           }}>
              <Filter className="w-4 h-4 mr-1" />
-             高级筛选
+             高级筛选{activeFilterCount > 0 ? `（${activeFilterCount}）` : ''}
            </Button>
+           {activeFilterCount > 0 && (
+             <Button
+               variant="ghost"
+               size="sm"
+               className="h-9 text-slate-500"
+               onClick={() => {
+                 setDateFrom('');
+                 setDateTo('');
+                 setAdvDept('');
+                 setAdvDoctor('');
+                 setTimeFrom('');
+                 setTimeTo('');
+               }}
+             >
+               清空筛选
+             </Button>
+           )}
         </CardContent>
       </Card>
 
@@ -692,6 +753,91 @@ export default function AppointmentPage() {
             <Button variant="destructive" onClick={confirmCancel}>
               <XCircle className="w-4 h-4 mr-1" />
               确认取消
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      {/* 日期筛选弹窗 */}
+      <Dialog open={showDateDialog} onOpenChange={setShowDateDialog}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>按预约日期筛选</DialogTitle>
+            <DialogDescription>留空表示不限该端日期。</DialogDescription>
+          </DialogHeader>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <Label className="text-xs">起始日期</Label>
+              <Input type="date" className="h-9 text-sm" value={dateFromDraft} onChange={(e) => setDateFromDraft(e.target.value)} />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">截止日期</Label>
+              <Input type="date" className="h-9 text-sm" value={dateToDraft} onChange={(e) => setDateToDraft(e.target.value)} />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => { setDateFromDraft(''); setDateToDraft(''); setDateFrom(''); setDateTo(''); setShowDateDialog(false); }}>
+              清除
+            </Button>
+            <Button
+              onClick={() => {
+                if (dateFromDraft && dateToDraft && dateFromDraft > dateToDraft) {
+                  toast.error('起始日期不能晚于截止日期');
+                  return;
+                }
+                setDateFrom(dateFromDraft);
+                setDateTo(dateToDraft);
+                setShowDateDialog(false);
+                toast.success('日期筛选已应用');
+              }}
+            >
+              应用
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 高级筛选弹窗 */}
+      <Dialog open={showAdvDialog} onOpenChange={setShowAdvDialog}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>高级筛选</DialogTitle>
+            <DialogDescription>按申请科室、申请医师与预约时段组合筛选。</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-1">
+              <Label className="text-xs">申请科室</Label>
+              <Input className="h-9 text-sm" placeholder="输入科室关键词，如 放射科" value={advDeptDraft} onChange={(e) => setAdvDeptDraft(e.target.value)} />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">申请医师</Label>
+              <Input className="h-9 text-sm" placeholder="输入医师姓名关键词" value={advDoctorDraft} onChange={(e) => setAdvDoctorDraft(e.target.value)} />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label className="text-xs">时段起</Label>
+                <Input type="time" className="h-9 text-sm" value={timeFromDraft} onChange={(e) => setTimeFromDraft(e.target.value)} />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">时段止</Label>
+                <Input type="time" className="h-9 text-sm" value={timeToDraft} onChange={(e) => setTimeToDraft(e.target.value)} />
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => { setAdvDeptDraft(''); setAdvDoctorDraft(''); setTimeFromDraft(''); setTimeToDraft(''); setAdvDept(''); setAdvDoctor(''); setTimeFrom(''); setTimeTo(''); setShowAdvDialog(false); }}>
+              清除
+            </Button>
+            <Button
+              onClick={() => {
+                setAdvDept(advDeptDraft);
+                setAdvDoctor(advDoctorDraft);
+                setTimeFrom(timeFromDraft);
+                setTimeTo(timeToDraft);
+                setShowAdvDialog(false);
+                toast.success('已应用高级筛选');
+              }}
+            >
+              应用
             </Button>
           </DialogFooter>
         </DialogContent>

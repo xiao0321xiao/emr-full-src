@@ -21,7 +21,6 @@ import {
   getTemplatesByCategory,
   getTemplateVersions,
   deleteTemplate,
-  syncHomepageTemplateContent,
   type EmrTemplate,
   type TemplateCategory,
 } from '@client/src/data/emr-templates';
@@ -118,43 +117,58 @@ function CategoryNode({
 
 export default function TemplateListPage() {
   const navigate = useNavigate();
-  const categories = getTemplateCategories();
-  const [expanded, setExpanded] = useState<Set<string>>(() => {
-    const ids = new Set<string>();
-    categories.forEach((c) => ids.add(c.id));
-    return ids;
-  });
-  const [selectedCategoryId, setSelectedCategoryId] = useState<string>(
-    categories[0]?.id ?? ''
-  );
+  const [categories, setCategories] = useState<TemplateCategory[]>([]);
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string>('');
   const [templates, setTemplates] = useState<EmrTemplate[]>([]);
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>('');
   const [versions, setVersions] = useState<EmrTemplate[]>([]);
   const [showCreateDialog, setShowCreateDialog] = useState(false);
+  const [loading, setLoading] = useState(true);
+
+  const loadCategories = async () => {
+    try {
+      const cats = await getTemplateCategories();
+      setCategories(cats);
+      setExpanded((prev) => (prev.size > 0 ? prev : new Set(cats.map((c) => c.id))));
+      setSelectedCategoryId((prev) => prev || cats[0]?.id || '');
+    } catch (e) {
+      toast.error('加载模板分类失败，请稍后重试');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    const list = getTemplatesByCategory(selectedCategoryId);
-    setTemplates(list);
-    setSelectedTemplateId('');
-    setVersions([]);
+    void loadCategories();
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    void getTemplatesByCategory(selectedCategoryId || undefined)
+      .then((list) => {
+        if (!alive) return;
+        setTemplates(list);
+        setSelectedTemplateId('');
+        setVersions([]);
+      })
+      .catch(() => {
+        if (alive) toast.error('加载模板列表失败，请稍后重试');
+      });
+    return () => { alive = false; };
   }, [selectedCategoryId]);
 
   useEffect(() => {
+    let alive = true;
     if (selectedTemplateId) {
-      setVersions(getTemplateVersions(selectedTemplateId));
+      void getTemplateVersions(selectedTemplateId)
+        .then((list) => { if (alive) setVersions(list); })
+        .catch(() => { if (alive) setVersions([]); });
     } else {
       setVersions([]);
     }
+    return () => { alive = false; };
   }, [selectedTemplateId]);
-
-  useEffect(() => {
-    syncHomepageTemplateContent().then((synced) => {
-      if (synced) {
-        const list = getTemplatesByCategory(selectedCategoryId);
-        setTemplates(list);
-      }
-    });
-  }, []);
 
   const handleToggleExpand = (id: string) => {
     setExpanded((prev) => {
@@ -188,13 +202,16 @@ export default function TemplateListPage() {
   const handleDelete = async () => {
     if (!selectedTemplateId) return;
     if (!await showConfirm('确定要删除该模板及其所有版本吗？')) return;
-    const ok = deleteTemplate(selectedTemplateId);
+    const ok = await deleteTemplate(selectedTemplateId);
     if (ok) {
       toast.success('模板已删除');
-      const list = getTemplatesByCategory(selectedCategoryId);
+      const list = await getTemplatesByCategory(selectedCategoryId);
       setTemplates(list);
       setSelectedTemplateId('');
       setVersions([]);
+      void loadCategories();
+    } else {
+      toast.error('删除模板失败，请稍后重试');
     }
   };
 
@@ -203,18 +220,19 @@ export default function TemplateListPage() {
     navigate(`/hospital/emr/templates/${selectedTemplateId}?preview=1`);
   };
 
-  const handleRefresh = () => {
-    const list = getTemplatesByCategory(selectedCategoryId);
+  const handleRefresh = async () => {
+    const list = await getTemplatesByCategory(selectedCategoryId);
     setTemplates(list);
     if (selectedTemplateId) {
-      setVersions(getTemplateVersions(selectedTemplateId));
+      setVersions(await getTemplateVersions(selectedTemplateId));
     }
+    void loadCategories();
     toast.success('已刷新');
   };
 
-  const handleCreated = (templateId: string) => {
+  const handleCreated = async (templateId: string) => {
     setShowCreateDialog(false);
-    const list = getTemplatesByCategory(selectedCategoryId);
+    const list = await getTemplatesByCategory(selectedCategoryId);
     setTemplates(list);
     navigate(`/hospital/emr/templates/${templateId}`);
   };
@@ -229,6 +247,12 @@ export default function TemplateListPage() {
           <h3 className="font-semibold text-slate-800 text-sm">模板分类</h3>
         </div>
         <div className="flex-1 overflow-y-auto p-2">
+          {loading && (
+            <div className="px-2 py-3 text-xs text-slate-400">正在加载模板分类…</div>
+          )}
+          {!loading && categories.length === 0 && (
+            <div className="px-2 py-3 text-xs text-slate-400">暂无模板分类，请先新建模板</div>
+          )}
           {categories.map((cat) => (
             <CategoryNode
               key={cat.id}

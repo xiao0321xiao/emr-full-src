@@ -339,11 +339,12 @@ export class HisService implements OnModuleInit {
 
   // 系统初始化：建表、创建初始管理员、预置字典和医保政策
   async onModuleInit(): Promise<void> {
-    // 确保数据库 schema 完整（用户扩展列 + 库存单据表 + 质控列）
+    // 确保数据库 schema 完整（用户扩展列 + 库存单据表 + 质控列 + 医嘱签名列）
     try {
       await this.ensureUserSchema();
       await this.ensureInventoryOrdersTable();
       await this.ensureQcSchema();
+      await this.ensureOrdersSchema();
     } catch (err) {
       this.logger.warn('HIS schema 初始化失败，跳过: ' + (err as Error).message);
     }
@@ -566,6 +567,25 @@ export class HisService implements OnModuleInit {
       }
     } catch (err) {
       this.logger.warn('质控列初始化失败: ' + (err as Error).message);
+    }
+  }
+
+  // 确保 his_orders 表有护士签名列（幂等，列已存在时跳过）
+  private async ensureOrdersSchema(): Promise<void> {
+    try {
+      const colResult = await this.db.execute(sql`
+        SELECT column_name FROM information_schema.columns
+        WHERE table_name = 'his_orders' AND column_name = 'nurse_signature_url'
+      `);
+      const colRows = (colResult as unknown as { rows: { column_name: string }[] }).rows ?? [];
+      if (colRows.length === 0) {
+        await this.db.execute(sql`
+          ALTER TABLE his_orders ADD COLUMN nurse_signature_url VARCHAR(500)
+        `);
+        this.logger.log('已添加 his_orders.nurse_signature_url 列');
+      }
+    } catch (err) {
+      this.logger.warn('医嘱签名列初始化失败: ' + (err as Error).message);
     }
   }
 
@@ -1900,8 +1920,10 @@ export class HisService implements OnModuleInit {
   }
 
   // 执行医嘱，记录执行护士和执行时间
-  async executeOrder(id: string, nurseName: string, remark?: string): Promise<void> {
+  async executeOrder(id: string, nurseName: string, remark?: string, nurseSignatureUrl?: string): Promise<void> {
     const patch: Record<string, unknown> = { status: 'executed', nurseName, executedAt: new Date() };
+    const signature = String(nurseSignatureUrl || '').trim();
+    if (signature) patch.nurseSignatureUrl = signature;
     const note = String(remark || '').trim();
     if (note) {
       /* 执行备注追加到 remark，不覆盖医生开嘱时写的备注 */
@@ -2633,6 +2655,52 @@ export class HisService implements OnModuleInit {
     }));
 
     return { items, total };
+  }
+
+  // 保存/更新护士某天排班；休息与休假写入停用状态，避免脏班次
+  async upsertNurseSchedule(data: {
+    nurseId: string;
+    scheduleDate: string;
+    shiftType: string;
+    departmentId?: string;
+  }): Promise<{ success: boolean; id?: string; cleared?: boolean }> {
+    const [existing] = await this.db
+      .select({ id: hisNurseSchedules.id })
+      .from(hisNurseSchedules)
+      .where(and(
+        eq(hisNurseSchedules.nurseId, data.nurseId),
+        eq(hisNurseSchedules.scheduleDate, data.scheduleDate),
+      ))
+      .limit(1);
+
+    const inactive = data.shiftType === '休息' || data.shiftType === '休假';
+    if (existing) {
+      const patch: {
+        shiftType: string;
+        isActive: boolean;
+        departmentId?: string;
+      } = { shiftType: data.shiftType, isActive: !inactive };
+      if (data.departmentId) patch.departmentId = data.departmentId;
+      await this.db
+        .update(hisNurseSchedules)
+        .set(patch)
+        .where(eq(hisNurseSchedules.id, existing.id));
+      return { success: true, id: existing.id, cleared: inactive };
+    }
+
+    if (inactive) return { success: true, cleared: true };
+
+    const [created] = await this.db
+      .insert(hisNurseSchedules)
+      .values({
+        nurseId: data.nurseId,
+        scheduleDate: data.scheduleDate,
+        shiftType: data.shiftType,
+        departmentId: data.departmentId ?? null,
+        isActive: true,
+      })
+      .returning({ id: hisNurseSchedules.id });
+    return { success: true, id: created?.id, cleared: false };
   }
 
   // 护士排班列表，支持按科室、护士、日期范围过滤
@@ -3852,6 +3920,13 @@ export class HisService implements OnModuleInit {
     const total = items.length;
     const paginated = items.slice((page - 1) * pageSize, page * pageSize);
     return { items: paginated, total, page, pageSize };
+  }
+
+  // 清空内存中的系统日志，返回清空条数
+  async clearSystemLogs(): Promise<{ success: boolean; cleared: number }> {
+    const cleared = this.store.systemLogs.length;
+    this.store.systemLogs.length = 0;
+    return { success: true, cleared };
   }
 
   // 导出系统日志为 CSV 字符串，带 BOM 头兼容 Excel
@@ -9109,7 +9184,7 @@ export class HisService implements OnModuleInit {
   // ========== 住院医嘱流转扩展 ==========
 
   // 护士核对医嘱（临时医嘱：pending → verified → 可执行；长期医嘱：active 保持，加核对标记）
-  async verifyOrder(id: string, nurseName: string): Promise<void> {
+  async verifyOrder(id: string, nurseName: string, nurseSignatureUrl?: string): Promise<void> {
     const existing = await this.db
       .select()
       .from(hisOrders)
@@ -9120,26 +9195,32 @@ export class HisService implements OnModuleInit {
       throw new BadRequestException('只有待核对或有效中的医嘱才能核对');
     }
     const newStatus = order.orderType === 'temporary' ? 'verified' : order.status;
+    const patch: Record<string, unknown> = {
+      status: newStatus,
+      nurseName,
+      executedAt: new Date(),
+    };
+    const signature = String(nurseSignatureUrl || '').trim();
+    if (signature) patch.nurseSignatureUrl = signature;
     await this.db
       .update(hisOrders)
-      .set({
-        status: newStatus,
-        nurseName,
-        executedAt: new Date(),
-      })
+      .set(patch)
       .where(eq(hisOrders.id, id));
   }
 
   // 仅补护士签名，不改动医嘱状态（已执行/已核对的医嘱也能补签）
-  async signOrder(id: string, nurseName: string): Promise<void> {
+  async signOrder(id: string, nurseName: string, nurseSignatureUrl?: string): Promise<void> {
     const existing = await this.db
       .select()
       .from(hisOrders)
       .where(eq(hisOrders.id, id));
     if (existing.length === 0) throw new NotFoundException('医嘱不存在');
+    const patch: Record<string, unknown> = { nurseName };
+    const signature = String(nurseSignatureUrl || '').trim();
+    if (signature) patch.nurseSignatureUrl = signature;
     await this.db
       .update(hisOrders)
-      .set({ nurseName })
+      .set(patch)
       .where(eq(hisOrders.id, id));
   }
 

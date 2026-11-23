@@ -59,6 +59,7 @@ import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
 import { deriveWardFromDept, resolvePatientDisplayNo, getPatientNoLabel } from '@client/src/utils/patient-info';
 import { listOrders, createOrder, stopOrder, deleteOrder } from '@client/src/api/his';
+import { useHisAuth } from '@client/src/hooks/useHisAuth';
 import type { HisOrder, CreateHisOrderRequest } from '@shared/api.interface';
 
 interface OrderItem {
@@ -302,6 +303,9 @@ export default function EmrOrdersPage() {
   const [activeTab, setActiveTab] = useState<'long-term' | 'temp'>('long-term');
   const [orderCategory, setOrderCategory] = useState<string>('drug');
   const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
+  /* 开嘱人取当前登录医师实名，未登录时退回默认署名，避免医嘱开立人写死 */
+  const { currentUser } = useHisAuth();
+  const currentDoctorName = String(currentUser?.realName || currentUser?.username || '').trim() || '乐可';
   const [searchDrug, setSearchDrug] = useState<string>('');
   const [selectedOrders, setSelectedOrders] = useState<string[]>([]);
   const [viewMode, setViewMode] = useState(false);
@@ -489,7 +493,7 @@ export default function EmrOrdersPage() {
           dosage: item.dosage === '-' ? undefined : item.dosage,
           frequency: item.frequency === '-' ? undefined : item.frequency,
           route: item.route === '-' ? undefined : item.route,
-          doctorName: '乐可',
+          doctorName: currentDoctorName,
         });
         newItems.push({
           id: created.id,
@@ -503,7 +507,7 @@ export default function EmrOrdersPage() {
           startTime: isLongTerm ? dateStr : undefined,
           execTime: isLongTerm ? undefined : dateStr,
           status: isLongTerm ? 'ongoing' : 'pending',
-          doctor: '乐可',
+          doctor: currentDoctorName,
         });
       } catch (err) {
         toast.error(`医嘱「${item.name}」保存失败，请稍后重试`);
@@ -632,7 +636,7 @@ export default function EmrOrdersPage() {
         dosage: orderForm.dosage.trim() || undefined,
         frequency: orderForm.frequency.trim() || undefined,
         route: orderForm.route.trim() || undefined,
-        doctorName: '乐可',
+        doctorName: currentDoctorName,
       });
       if (created?.id) {
         item = {
@@ -646,7 +650,7 @@ export default function EmrOrdersPage() {
           route: dash(orderForm.route),
           startTime: nowMinuteText(),
           status: 'pending',
-          doctor: '乐可',
+          doctor: currentDoctorName,
         };
         toast.success('已开具医嘱，护士站医嘱执行页同步可见');
       }
@@ -667,7 +671,7 @@ export default function EmrOrdersPage() {
         route: dash(orderForm.route),
         startTime: nowMinuteText(),
         status: 'pending',
-        doctor: '乐可',
+        doctor: currentDoctorName,
       };
     }
     if (activeTab === 'long-term') {
@@ -793,7 +797,7 @@ export default function EmrOrdersPage() {
           dosage: s.dosage && s.dosage !== '-' ? s.dosage : undefined,
           frequency: s.frequency && s.frequency !== '-' ? s.frequency : undefined,
           route: s.route && s.route !== '-' ? s.route : undefined,
-          doctorName: '乐可',
+          doctorName: currentDoctorName,
         });
         newItems.push({
           id: created.id,
@@ -807,7 +811,7 @@ export default function EmrOrdersPage() {
           startTime: orderType === 'long_term' ? dateStr : undefined,
           execTime: orderType === 'temporary' ? dateStr : undefined,
           status: orderType === 'long_term' ? 'ongoing' : 'pending',
-          doctor: '乐可',
+          doctor: currentDoctorName,
         });
       } catch (err) {
         logger.error(`AI 医嘱「${s.content}」保存失败`, err);

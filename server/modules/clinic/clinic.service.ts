@@ -265,6 +265,7 @@ export class ClinicService {
           prescriptions: JSON.stringify(dto.prescriptions ?? []),
           doctorName,
           signatureHidden: dto.signatureHidden ?? [],
+          qcStatus: 'draft',
           userId,
         } as typeof clinicRecords.$inferInsert)
         .returning({ id: clinicRecords.id });
@@ -1029,6 +1030,12 @@ export class ClinicService {
     if (dto.signatureHidden !== undefined) {
       patch.signatureHidden = dto.signatureHidden;
     }
+    if (dto.qcStatus !== undefined) {
+      patch.qcStatus = this.truncateVarchar(dto.qcStatus, 20);
+    }
+    if (dto.qcComment !== undefined) {
+      patch.qcComment = dto.qcComment;
+    }
     return patch;
   }
 
@@ -1158,7 +1165,10 @@ export class ClinicService {
         : [],
       doctorName: row.doctorName ?? '',
       signatureHidden: row.signatureHidden ?? [],
-      qcStatus: (row.qcStatus === 'approved' || row.qcStatus === 'rejected') ? row.qcStatus : 'pending',
+      qcStatus: (() => {
+        const v = (row as { qcStatus?: string }).qcStatus ?? '';
+        return v === 'approved' || v === 'rejected' || v === 'draft' ? v : 'pending';
+      })() as 'draft' | 'pending' | 'approved' | 'rejected',
       qcComment: row.qcComment ?? '',
       userId: row.userId ?? '',
       createdAt: row.createdAt ? row.createdAt.toISOString() : '',

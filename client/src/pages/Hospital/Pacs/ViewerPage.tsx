@@ -1,4 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { listExamRequests } from '@client/src/api/his';
+import type { HisExamRequest } from '@shared/api.interface';
 import { formatAge } from '@shared/utils/age';
 import {
   Eye,
@@ -31,7 +34,7 @@ import { Badge } from '@client/src/components/ui/badge';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@client/src/components/ui/tabs';
 
-const MOCK_PATIENT_INFO = {
+const patientInfo = {
   name: '',
   patientId: '',
   gender: '',
@@ -42,7 +45,7 @@ const MOCK_PATIENT_INFO = {
   doctor: '',
 };
 
-const MOCK_STUDY_INFO = {
+const studyInfo = {
   accessionNo: '',
   modality: 'CT',
   bodyPart: '',
@@ -56,7 +59,7 @@ const MOCK_STUDY_INFO = {
   scanner: '',
 };
 
-const MOCK_SERIES: { id: number; name: string; images: number; description: string }[] = [];
+const EMPTY_SERIES: { id: number; name: string; images: number; description: string }[] = [];
 
 const REPORT_TEMPLATES: Record<string, string> = {
   '胸部CT模板': '【影像所见】\n双肺纹理清晰，走行自然，肺野透光度良好。双肺未见明显异常密度影。纵隔居中，心影大小形态正常。纵隔内未见明显肿大淋巴结。双侧胸膜无增厚，胸腔未见积液。所见肋骨骨质未见明显异常。\n\n【印象】\n胸部CT平扫未见明显异常。',
@@ -101,6 +104,51 @@ export default function ViewerPage() {
   const [contrast, setContrast] = useState(100);
   const [reportText, setReportText] = useState('【影像所见】\n\n【印象】\n');
   const [activeTool, setActiveTool] = useState('zoom');
+  const [searchParams] = useSearchParams();
+  const [exam, setExam] = useState<HisExamRequest | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    listExamRequests({ requestType: 'radiology' })
+      .then((list) => {
+        if (!active) return;
+        const examId = searchParams.get('examId') || searchParams.get('id') || '';
+        setExam((list ?? []).find((e) => e.id === examId) ?? null);
+      })
+      .catch(() => { if (active) setExam(null); });
+    return () => { active = false; };
+  }, [searchParams]);
+
+  const patientInfo = {
+    name: exam?.patientName ?? '',
+    patientId: exam?.id ?? '',
+    gender: '—',
+    age: 0,
+    dept: exam?.department || exam?.departmentTo || '',
+    bedNo: '',
+    diagnosis: exam?.examItem ?? '',
+    doctor: exam?.orderingDoctor ?? '',
+  };
+  const studyInfo = {
+    accessionNo: exam?.id ?? '',
+    modality: (() => {
+      const text = `${exam?.examItem ?? ''}`.toUpperCase();
+      if (text.includes('MRI') || text.includes('磁共振')) return 'MR';
+      if (text.includes('CT')) return 'CT';
+      if (text.includes('超声') || text.includes('B超')) return 'US';
+      if (text.includes('X') || text.includes('DR') || text.includes('胸片')) return 'DR';
+      return exam ? 'RAD' : '—';
+    })(),
+    bodyPart: exam?.examItem ?? '',
+    studyType: exam?.examCategory ?? exam?.examItem ?? '',
+    examDate: exam?.resultTime ?? '',
+    seriesCount: 0,
+    imageCount: 0,
+    thickness: '—',
+    kvp: '—',
+    mas: '—',
+    scanner: '',
+  };
 
   // 测量相关状态
   const [measureLines, setMeasureLines] = useState<MeasureLine[]>([]);
@@ -116,7 +164,7 @@ export default function ViewerPage() {
   const windowStart = useRef({ brightness: 100, contrast: 100 });
   const imageContainerRef = useRef<HTMLDivElement>(null);
 
-  const currentSeriesData = MOCK_SERIES.find((s) => s.id === activeSeries);
+  const currentSeriesData = EMPTY_SERIES.find((s) => s.id === activeSeries);
 
   const tools = [
     { key: 'zoom', icon: <ZoomIn className="w-4 h-4" />, label: '缩放' },
@@ -339,12 +387,12 @@ export default function ViewerPage() {
           </div>
         </CardHeader>
         <CardContent className="flex-1 overflow-y-auto p-2 space-y-1">
-          {MOCK_SERIES.length === 0 ? (
+          {EMPTY_SERIES.length === 0 ? (
             <div className="py-8 text-center text-slate-500 text-xs">
               暂无序列数据
             </div>
           ) : (
-            MOCK_SERIES.map((series) => (
+            EMPTY_SERIES.map((series) => (
               <div
                 key={series.id}
                 onClick={() => {
@@ -380,19 +428,19 @@ export default function ViewerPage() {
             <div className="flex items-center gap-4 text-slate-200">
               <div className="flex items-center gap-2">
                 <User className="w-4 h-4 text-blue-400" />
-                <span className="font-medium">{MOCK_PATIENT_INFO.name || '未选择患者'}</span>
-                {MOCK_PATIENT_INFO.name && (
+                <span className="font-medium">{patientInfo.name || '未选择患者'}</span>
+                {patientInfo.name && (
                   <span className="text-slate-400 text-xs">
-                    {MOCK_PATIENT_INFO.gender} · {formatAge(MOCK_PATIENT_INFO.age)} · {MOCK_PATIENT_INFO.patientId}
+                    {patientInfo.gender} · {patientInfo.patientId}
                   </span>
                 )}
               </div>
               <div className="text-slate-400">|</div>
               <Badge variant="outline" className="border-blue-400 text-blue-400 text-xs">
-                {MOCK_STUDY_INFO.modality}
+                {studyInfo.modality}
               </Badge>
-              <span className="text-slate-300">{MOCK_STUDY_INFO.studyType || '未加载检查'}</span>
-              <span className="text-slate-400">{MOCK_STUDY_INFO.examDate}</span>
+              <span className="text-slate-300">{studyInfo.studyType || '未加载检查'}</span>
+              <span className="text-slate-400">{studyInfo.examDate}</span>
             </div>
             <div className="flex items-center gap-2">
               <Button size="sm" variant="ghost" className="h-7 text-slate-400 hover:text-white text-xs" onClick={handleResetView}>
@@ -583,19 +631,19 @@ export default function ViewerPage() {
             {/* 图像信息叠加 */}
             <div className="absolute top-3 left-3 text-xs text-slate-400 space-y-1 z-10">
               <div>序列：{currentSeriesData?.name || '-'}</div>
-              <div>层厚：{MOCK_STUDY_INFO.thickness}</div>
+              <div>层厚：{studyInfo.thickness}</div>
               <div>窗宽/窗位：{contrast.toFixed(0)}/{brightness.toFixed(0)}</div>
             </div>
             <div className="absolute top-3 right-3 text-xs text-slate-400 text-right space-y-1 z-10">
-              <div>{MOCK_STUDY_INFO.modality} · {MOCK_STUDY_INFO.bodyPart || '-'}</div>
+              <div>{studyInfo.modality} · {studyInfo.bodyPart || '-'}</div>
               <div>Image {currentImage}/{currentSeriesData?.images || 1}</div>
               <div className="text-blue-400">W {zoom}%</div>
             </div>
             <div className="absolute bottom-3 left-3 text-xs text-slate-400 z-10">
-              {MOCK_STUDY_INFO.scanner || '-'}
+              {studyInfo.scanner || '-'}
             </div>
             <div className="absolute bottom-3 right-3 text-xs text-slate-400 z-10">
-              {MOCK_STUDY_INFO.kvp} / {MOCK_STUDY_INFO.mas}
+              {studyInfo.kvp} / {studyInfo.mas}
             </div>
 
             {/* 工具提示 */}
@@ -671,19 +719,19 @@ export default function ViewerPage() {
           <div className="bg-slate-50 rounded-lg p-3 text-xs space-y-1">
             <div className="flex justify-between">
               <span className="text-slate-400">检查号</span>
-              <span className="text-slate-700 font-mono">{MOCK_STUDY_INFO.accessionNo || '-'}</span>
+              <span className="text-slate-700 font-mono">{studyInfo.accessionNo || '-'}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-slate-400">检查类型</span>
-              <span className="text-slate-700">{MOCK_STUDY_INFO.studyType || '-'}</span>
+              <span className="text-slate-700">{studyInfo.studyType || '-'}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-slate-400">申请科室</span>
-              <span className="text-slate-700">{MOCK_PATIENT_INFO.dept || '-'}</span>
+              <span className="text-slate-700">{patientInfo.dept || '-'}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-slate-400">临床诊断</span>
-              <span className="text-slate-700">{MOCK_PATIENT_INFO.diagnosis || '-'}</span>
+              <span className="text-slate-700">{patientInfo.diagnosis || '-'}</span>
             </div>
           </div>
 

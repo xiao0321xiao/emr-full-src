@@ -6,9 +6,10 @@ import {
   getTemplateById,
   updateTemplate,
   createTemplate,
-  getTemplateFields,
+  getTemplatesByCategory,
 } from '@client/src/data/emr-templates';
-import type { TemplateField } from '@client/src/data/emr-templates';
+import type { TemplateField, EmrTemplate } from '@client/src/data/emr-templates';
+import { useHisAuth } from '@client/src/hooks/useHisAuth';
 import {
   Bold,
   Italic,
@@ -607,6 +608,8 @@ function TableInsertPicker({ onInsert }: { onInsert: (rows: number, cols: number
 
 // ---------- Main Component ----------
 export default function TemplateEditorPage() {
+  const { currentUser } = useHisAuth();
+  const operatorName = currentUser?.realName || currentUser?.username || '';
   const { templateId } = useParams<{ templateId: string }>();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -632,10 +635,38 @@ export default function TemplateEditorPage() {
   const [showLineNo, setShowLineNo] = useState(true);
   const [wordCount, setWordCount] = useState(0);
   const [templateName, setTemplateName] = useState('新建模板');
+  const [templateMeta, setTemplateMeta] = useState<EmrTemplate | undefined>(undefined);
+  const [allTemplates, setAllTemplates] = useState<EmrTemplate[]>([]);
+  const [showMarks, setShowMarks] = useState(false);
+  const [editorDialog, setEditorDialog] = useState<
+    | null
+    | 'saveAs'
+    | 'open'
+    | 'find'
+    | 'pageSetup'
+    | 'docStatus'
+    | 'headerFooter'
+    | 'tableOps'
+    | 'paragraph'
+  >(null);
+  const [saveAsName, setSaveAsName] = useState('');
+  const [findText, setFindText] = useState('');
+  const [replaceText, setReplaceText] = useState('');
+  const [findCursor, setFindCursor] = useState(0);
+  const [paperSize, setPaperSize] = useState<'A4' | 'A5'>('A4');
+  const [orientation, setOrientation] = useState<'portrait' | 'landscape'>('portrait');
+  const [headerText, setHeaderText] = useState('');
+  const [footerText, setFooterText] = useState('');
+  const [showPageNumber, setShowPageNumber] = useState(false);
+  const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null);
 
   // A4 dimensions in px (96dpi)
   const A4_WIDTH = 794;
   const A4_HEIGHT = 1123;
+  const paperW = paperSize === 'A5' ? 559 : A4_WIDTH;
+  const paperH = paperSize === 'A5' ? 794 : A4_HEIGHT;
+  const pageWidth = orientation === 'landscape' ? paperH : paperW;
+  const pageHeight = orientation === 'landscape' ? paperW : paperH;
 
   const marginCm = MARGIN_PRESETS.find((m) => m.label === marginPreset) || MARGIN_PRESETS[0];
   const contentWidth = A4_WIDTH - (marginCm.left + marginCm.right) * 96 / 2.54;
@@ -643,36 +674,54 @@ export default function TemplateEditorPage() {
 
   // Load template on mount
   useEffect(() => {
-    if (templateId && editorRef.current) {
-      const tmpl = getTemplateById(templateId);
-      if (tmpl) {
-        if (tmpl.content && tmpl.content.trim().length > 0) {
-          editorRef.current.innerHTML = tmpl.content;
-        } else if (tmpl.code === 'EMR-TPL-011') {
-          const editor = editorRef.current;
-          editor.innerHTML = getInitialContent();
-          emrDocs.listDocRecords({ docId: 11 }).then((res) => {
-            const record = res?.items?.[0];
-            if (record?.richHtml && editorRef.current === editor) {
-              editorRef.current.innerHTML = record.richHtml;
-            }
-          }).catch(() => {
-            // 接口不可用时保留初始空模板，不报错不阻塞
-          });
-        } else if (tmpl.fields && tmpl.fields.length > 0) {
-          editorRef.current.innerHTML = generateContentFromFields(tmpl.fields, tmpl.name);
+    let cancelled = false;
+    const load = async (): Promise<void> => {
+      if (!editorRef.current) return;
+      if (!templateId) {
+        editorRef.current.innerHTML = getInitialContent();
+        return;
+      }
+      try {
+        const tmpl = await getTemplateById(templateId);
+        if (cancelled || !editorRef.current) return;
+        setTemplateMeta(tmpl);
+        if (tmpl) {
+          if (tmpl.content && tmpl.content.trim().length > 0) {
+            editorRef.current.innerHTML = tmpl.content;
+          } else if (tmpl.code === 'EMR-TPL-011') {
+            const editor = editorRef.current;
+            editor.innerHTML = getInitialContent();
+            emrDocs.listDocRecords({ docId: 11 }).then((res) => {
+              const record = res?.items?.[0];
+              if (record?.richHtml && editorRef.current === editor) {
+                editorRef.current.innerHTML = record.richHtml;
+              }
+            }).catch(() => {
+              // 接口不可用时保留初始空模板，不报错不阻塞
+            });
+          } else if (tmpl.fields && tmpl.fields.length > 0) {
+            editorRef.current.innerHTML = generateContentFromFields(tmpl.fields, tmpl.name);
+          } else {
+            editorRef.current.innerHTML = getInitialContent();
+          }
+          setTemplateName(tmpl.name || '新建模板');
+          setFontFamily(tmpl.fontFamily || '宋体');
+          setFontSize(String(tmpl.fontSize || 14));
         } else {
           editorRef.current.innerHTML = getInitialContent();
         }
-        setTemplateName(tmpl.name || '新建模板');
-        setFontFamily(tmpl.fontFamily || '宋体');
-        setFontSize(String(tmpl.fontSize || 14));
-      } else {
-        editorRef.current.innerHTML = getInitialContent();
+      } catch {
+        if (!cancelled && editorRef.current) editorRef.current.innerHTML = getInitialContent();
       }
-    } else if (editorRef.current) {
-      editorRef.current.innerHTML = getInitialContent();
-    }
+      try {
+        const list = await getTemplatesByCategory();
+        if (!cancelled) setAllTemplates(list);
+      } catch {
+        if (!cancelled) setAllTemplates([]);
+      }
+    };
+    void load();
+    return () => { cancelled = true; };
   }, [templateId]);
 
   // Preview mode: recursively strip contenteditable from all child elements
@@ -863,44 +912,47 @@ export default function TemplateEditorPage() {
   };
 
   // Save template
-  const handleSave = useCallback(() => {
+  const handleSave = useCallback(async () => {
     if (!editorRef.current) return;
     const content = editorRef.current.innerHTML;
     try {
       if (templateId) {
-        updateTemplate(templateId, {
+        const updated = await updateTemplate(templateId, {
           name: templateName,
           content,
           updatedAt: Date.now(),
           fontFamily,
           fontSize: Number(fontSize),
         });
+        if (updated) setTemplateMeta(updated);
+        setAllTemplates(await getTemplatesByCategory());
       } else {
-        const newTmpl = createTemplate({
+        const newTmpl = await createTemplate({
           code: `TPL_${Date.now()}`,
           name: templateName,
           category: '自定义',
           categoryId: 'custom',
           version: 'V1.0',
-          paperSize: 'A4',
+          paperSize,
           fontFamily,
           fontSize: Number(fontSize),
           singleDoublePage: 'single',
-          showHeaderFooter: true,
+          showHeaderFooter: Boolean(headerText || footerText),
           content,
-          fields: getTemplateFields('default'),
-          createdBy: '当前用户',
-          updatedBy: '当前用户',
+          fields: [],
+          createdBy: operatorName,
+          updatedBy: operatorName,
           audited: false,
         });
-        toast.success('模板保存成功');
-        return;
+        setTemplateMeta(newTmpl);
+        navigate(`/hospital/emr/templates/${newTmpl.id}`, { replace: true });
       }
       toast.success('模板保存成功');
+      setLastSavedAt(new Date());
     } catch {
       toast.error('保存失败，请重试');
     }
-  }, [templateId, templateName, fontFamily, fontSize]);
+  }, [templateId, templateName, fontFamily, fontSize, paperSize, headerText, footerText, navigate, operatorName]);
 
   // Print preview
   const handlePrintPreview = useCallback(() => {
@@ -917,8 +969,10 @@ export default function TemplateEditorPage() {
 <head>
   <title>打印预览 - ${templateName}</title>
   <style>
-    @page { size: A4; margin: ${marginCm.top}cm ${marginCm.right}cm ${marginCm.bottom}cm ${marginCm.left}cm; }
+    @page { size: ${paperSize} ${orientation}; margin: ${marginCm.top}cm ${marginCm.right}cm ${marginCm.bottom}cm ${marginCm.left}cm; }
     body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.7; margin: 0; }
+    .print-header { font-size: 11px; color: #475569; text-align: center; border-bottom: 1px solid #cbd5e1; padding-bottom: 2px; margin-bottom: 8px; }
+    .print-footer { font-size: 11px; color: #475569; border-top: 1px solid #cbd5e1; padding-top: 2px; margin-top: 12px; display: flex; justify-content: space-between; }
     .field-placeholder {
       background: #fef3c7;
       border: 1px dashed #f59e0b;
@@ -932,13 +986,317 @@ export default function TemplateEditorPage() {
   </style>
 </head>
 <body>
+${headerText.trim() ? `<div class="print-header">${headerText}</div>` : ''}
 ${content}
+${footerText.trim() || showPageNumber ? `<div class="print-footer"><span>${footerText}</span>${showPageNumber ? '<span>第 1 页</span>' : ''}</div>` : ''}
 </body>
 </html>`;
     win.document.write(printHtml);
     win.document.close();
     toast.success('打印预览已打开');
-  }, [templateName, marginCm]);
+  }, [templateName, marginCm, paperSize, orientation, headerText, footerText, showPageNumber]);
+
+  // ---------- 编辑器实用功能 ----------
+  const collectTextNodes = (root: HTMLElement): Text[] => {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode: (n) =>
+        n.nodeValue && n.nodeValue.trim().length > 0
+          ? NodeFilter.FILTER_ACCEPT
+          : NodeFilter.FILTER_REJECT,
+    });
+    const out: Text[] = [];
+    let cur = walker.nextNode();
+    while (cur) {
+      out.push(cur as Text);
+      cur = walker.nextNode();
+    }
+    return out;
+  };
+
+  const handleFindNext = () => {
+    const editor = editorRef.current;
+    const needle = findText;
+    if (!editor) return;
+    if (!needle) {
+      toast.error('请输入要查找的内容');
+      return;
+    }
+    focusEditor();
+    const nodes = collectTextNodes(editor);
+    let count = 0;
+    let matched = false;
+    for (const node of nodes) {
+      const text = node.textContent || '';
+      let from = 0;
+      while (true) {
+        const pos = text.indexOf(needle, from);
+        if (pos === -1) break;
+        if (count === findCursor) {
+          const range = document.createRange();
+          range.setStart(node, pos);
+          range.setEnd(node, pos + needle.length);
+          const sel = window.getSelection();
+          sel?.removeAllRanges();
+          sel?.addRange(range);
+          node.parentElement?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+          matched = true;
+          break;
+        }
+        count += 1;
+        from = pos + needle.length;
+      }
+      if (matched) break;
+    }
+    if (!matched) {
+      if (findCursor > 0) {
+        setFindCursor(0);
+        toast.info('已到文末，重新从头查找');
+      } else {
+        toast.info('未找到匹配内容');
+      }
+      return;
+    }
+    setFindCursor(findCursor + 1);
+  };
+
+  const handleReplaceAllText = () => {
+    const editor = editorRef.current;
+    if (!editor) return;
+    if (!findText) {
+      toast.error('请输入要查找的内容');
+      return;
+    }
+    const nodes = collectTextNodes(editor);
+    let replaced = 0;
+    for (const node of nodes) {
+      const text = node.textContent || '';
+      if (!text.includes(findText)) continue;
+      const parts = text.split(findText);
+      replaced += parts.length - 1;
+      node.textContent = parts.join(replaceText);
+    }
+    updateWordCount();
+    setFindCursor(0);
+    if (replaced === 0) {
+      toast.info('未找到匹配内容');
+    } else {
+      toast.success(`已替换 ${replaced} 处`);
+    }
+  };
+
+  const getCurrentCell = (): HTMLTableCellElement | null => {
+    const sel = window.getSelection();
+    const node = sel?.anchorNode;
+    const el = node instanceof Element ? node : node?.parentElement;
+    const cell = el?.closest('td, th');
+    return (cell as HTMLTableCellElement) || null;
+  };
+
+  const handleTableOp = (op: string) => {
+    const cell = getCurrentCell();
+    const table = cell?.closest('table') as HTMLTableElement | null;
+    if (!table || !cell) {
+      toast.error('请先把光标放在表格单元格内');
+      return;
+    }
+    const row = cell.parentElement as HTMLTableRowElement;
+    const colIndex = cell.cellIndex;
+    switch (op) {
+      case 'deleteTable':
+        table.remove();
+        toast.success('表格已删除');
+        break;
+      case 'insertRow': {
+        const newRow = table.insertRow(row.rowIndex + 1);
+        for (let i = 0; i < row.cells.length; i += 1) {
+          const newCell = newRow.insertCell(-1);
+          newCell.innerHTML = '&nbsp;';
+          newCell.style.border = '1px solid #000';
+          newCell.style.padding = '6px 8px';
+        }
+        toast.success('已插入一行');
+        break;
+      }
+      case 'deleteRow':
+        if (table.rows.length <= 1) {
+          table.remove();
+          toast.success('表格已删除');
+        } else {
+          row.remove();
+          toast.success('已删除一行');
+        }
+        break;
+      case 'insertCol': {
+        for (let r = 0; r < table.rows.length; r += 1) {
+          const targetRow = table.rows[r];
+          const ref = targetRow.cells[Math.min(colIndex + 1, targetRow.cells.length)];
+          const newCell = targetRow.insertCell(colIndex + 1);
+          newCell.innerHTML = '&nbsp;';
+          newCell.style.border = '1px solid #000';
+          newCell.style.padding = '6px 8px';
+          if (!ref) targetRow.appendChild(newCell);
+        }
+        toast.success('已插入一列');
+        break;
+      }
+      case 'deleteCol': {
+        if (row.cells.length <= 1) {
+          toast.error('表格只剩一列，无法删除');
+          return;
+        }
+        for (let r = 0; r < table.rows.length; r += 1) {
+          const targetRow = table.rows[r];
+          if (targetRow.cells[colIndex]) targetRow.deleteCell(colIndex);
+        }
+        toast.success('已删除一列');
+        break;
+      }
+      case 'mergeCell': {
+        const next = cell.nextElementSibling as HTMLTableCellElement | null;
+        if (!next) {
+          toast.error('右侧没有可合并的单元格');
+          return;
+        }
+        const span = (cell.colSpan || 1) + (next.colSpan || 1);
+        cell.colSpan = span;
+        next.remove();
+        toast.success('已向右合并单元格');
+        break;
+      }
+      case 'splitCell':
+        cell.colSpan = 1;
+        cell.rowSpan = 1;
+        toast.success('已拆分为单个单元格');
+        break;
+      case 'tableProps':
+        table.style.width = '100%';
+        table.style.borderCollapse = 'collapse';
+        for (let r = 0; r < table.rows.length; r += 1) {
+          for (let c = 0; c < table.rows[r].cells.length; c += 1) {
+            const cur = table.rows[r].cells[c];
+            cur.style.border = '1px solid #000';
+            cur.style.padding = '6px 8px';
+          }
+        }
+        toast.success('表格已统一为全宽实线边框');
+        break;
+      default:
+        break;
+    }
+    updateWordCount();
+    setEditorDialog(null);
+  };
+
+  const getCurrentBlock = (): HTMLElement | null => {
+    const editor = editorRef.current;
+    const sel = window.getSelection();
+    let node: Node | null = sel?.anchorNode ?? null;
+    while (node && node !== editor) {
+      if (node.nodeType === Node.ELEMENT_NODE) {
+        const el = node as HTMLElement;
+        if (/^(P|DIV|H1|H2|H3|H4|H5|H6|LI|TD|TH)$/.test(el.tagName)) return el;
+      }
+      node = node.parentNode;
+    }
+    return null;
+  };
+
+  const applyParagraphStyle = (key: 'indent' | 'outdent' | 'spaceBefore' | 'spaceAfter' | 'lineHeight', value?: string) => {
+    focusEditor();
+    if (key === 'indent' || key === 'outdent') {
+      document.execCommand(key === 'indent' ? 'indent' : 'outdent', false);
+      updateWordCount();
+      toast.success(key === 'indent' ? '已增加缩进' : '已减少缩进');
+      return;
+    }
+    const block = getCurrentBlock();
+    if (!block) {
+      toast.error('请先把光标放到要设置的段落内');
+      return;
+    }
+    if (key === 'lineHeight') {
+      block.style.lineHeight = value || lineHeight;
+      toast.success('行距已应用');
+    } else if (key === 'spaceBefore') {
+      block.style.marginTop = `${value ?? spaceBefore}px`;
+      toast.success('段前距已应用');
+    } else {
+      block.style.marginBottom = `${value ?? spaceAfter}px`;
+      toast.success('段后距已应用');
+    }
+    setEditorDialog(null);
+  };
+
+  const handleAutoCorrect = () => {
+    const editor = editorRef.current;
+    if (!editor) return;
+    const rules: [RegExp, string][] = [
+      [/,/g, '，'],
+      [/;/g, '；'],
+      [/:/g, '：'],
+      [/\?/g, '？'],
+      [/!/g, '！'],
+      [/\(/g, '（'],
+      [/\)/g, '）'],
+    ];
+    const nodes = collectTextNodes(editor);
+    let fixed = 0;
+    for (const node of nodes) {
+      const before = node.textContent || '';
+      let after = before;
+      for (const [re, to] of rules) {
+        re.lastIndex = 0;
+        after = after.replace(re, to);
+      }
+      after = after.replace(/ {2,}/g, ' ');
+      after = after.replace(/[ \t]+\n/g, '\n');
+      if (after !== before) {
+        node.textContent = after;
+        fixed += 1;
+      }
+    }
+    updateWordCount();
+    if (fixed === 0) {
+      toast.info('未发现需要纠正的标点或空格');
+    } else {
+      toast.success(`已纠正 ${fixed} 处标点/空格`);
+    }
+  };
+
+  const confirmSaveAs = async () => {
+    if (!editorRef.current) return;
+    const name = saveAsName.trim();
+    if (!name) {
+      toast.error('请输入另存为的模板名称');
+      return;
+    }
+    try {
+      const created = await createTemplate({
+        code: `TPL_${Date.now()}`,
+        name,
+        category: '自定义',
+        categoryId: 'custom',
+        version: 'V1.0',
+        paperSize,
+        fontFamily,
+        fontSize: Number(fontSize),
+        singleDoublePage: 'single',
+        showHeaderFooter: Boolean(headerText || footerText),
+        content: editorRef.current.innerHTML,
+        fields: [],
+        createdBy: operatorName,
+        updatedBy: operatorName,
+        audited: false,
+      });
+      setLastSavedAt(new Date());
+      setTemplateName(name);
+      setEditorDialog(null);
+      toast.success(`已另存为：${name}`);
+      navigate(`/hospital/emr/templates/${created.id}`, { replace: true });
+    } catch {
+      toast.error('另存为失败，请稍后重试');
+    }
+  };
 
   // Handle menu item click
   const handleMenuAction = (menuKey: string, itemKey: string) => {
@@ -948,8 +1306,8 @@ ${content}
         handleSave();
         break;
       case 'saveAs':
-        handleSave();
-        toast.info('另存为功能开发中');
+        setSaveAsName(`${templateName} - 副本`);
+        setEditorDialog('saveAs');
         break;
       case 'new':
         if (editorRef.current) {
@@ -958,13 +1316,13 @@ ${content}
         }
         break;
       case 'open':
-        toast.info('打开模板功能开发中');
+        setEditorDialog('open');
         break;
       case 'printPreview':
         handlePrintPreview();
         break;
       case 'close':
-        toast.info('关闭功能开发中');
+        navigate('/hospital/emr/templates');
         break;
       case 'undo':
         execCmd('undo');
@@ -986,21 +1344,22 @@ ${content}
         break;
       case 'find':
       case 'replace':
-        toast.info('查找/替换功能开发中');
+        setFindCursor(0);
+        setEditorDialog('find');
         break;
       case 'paperSize':
       case 'margin':
       case 'orientation':
-        toast.info('页面设置功能开发中');
+        setEditorDialog('pageSetup');
         break;
       case 'docProps':
       case 'versionHistory':
-        toast.info('文档状态功能开发中');
+        setEditorDialog('docStatus');
         break;
       case 'editHeader':
       case 'editFooter':
       case 'pageNumber':
-        toast.info('页眉页脚功能开发中');
+        setEditorDialog('headerFooter');
         break;
       case 'insertTable':
         // Trigger table insert from toolbar
@@ -1014,13 +1373,13 @@ ${content}
       case 'mergeCell':
       case 'splitCell':
       case 'tableProps':
-        toast.info('表格操作功能开发中');
+        handleTableOp(itemKey);
         break;
       case 'align':
       case 'lineHeight':
       case 'spacing':
       case 'indent':
-        toast.info('段落设置功能开发中');
+        setEditorDialog('paragraph');
         break;
       case 'bullet':
         handleUnorderedList();
@@ -1033,7 +1392,7 @@ ${content}
         toast.info(`当前字数：${wordCount}`);
         break;
       case 'autoCorrect':
-        toast.info('自动纠错功能开发中');
+        handleAutoCorrect();
         break;
       case 'insertField':
         toast.info('请从右侧字段库选择要插入的字段');
@@ -1057,13 +1416,16 @@ ${content}
         setShowLineNo((v) => !v);
         break;
       case 'toggleMarks':
-        toast.info('编辑标记功能开发中');
+        setShowMarks((v) => {
+          toast.success(v ? '已隐藏编辑标记' : '已显示编辑标记（¶ 段落符、· 空格）');
+          return !v;
+        });
         break;
       case 'zoom':
-        toast.info('缩放请使用工具栏缩放按钮');
+        setEditorDialog(null);
         break;
       default:
-        toast.info('该功能开发中');
+        break;
     }
   };
 
@@ -1080,7 +1442,7 @@ ${content}
   };
 
   // Compute scaled editor dimensions
-  const scaledWidth = A4_WIDTH * (zoom / 100);
+  const scaledWidth = pageWidth * (zoom / 100);
 
   const menuIconMap: Record<string, typeof FileText> = {
     '文件(F)': FileText,
@@ -1609,37 +1971,88 @@ ${content}
                   flexShrink: 0,
                 }}
               />
-              {showRuler && <HorizontalRuler width={A4_WIDTH} />}
+              {showRuler && <HorizontalRuler width={pageWidth} />}
             </div>
 
             <div style={{ display: 'flex' }}>
               {/* Vertical ruler with line numbers */}
-              {showLineNo && <VerticalRuler height={A4_HEIGHT} />}
+              {showLineNo && <VerticalRuler height={pageHeight} />}
 
               {/* A4 editor */}
               <div
-                ref={editorRef}
-                contentEditable={!isPreview}
-                suppressContentEditableWarning
-                onInput={updateWordCount}
-                onClick={() => setShowTablePicker(false)}
                 style={{
-                  width: A4_WIDTH,
-                  height: A4_HEIGHT,
-                  backgroundColor: '#fff',
-                  userSelect: isPreview ? 'text' : 'text',
-                  cursor: isPreview ? 'default' : 'text',
-                  padding: `${marginCm.top * 96 / 2.54}px ${marginCm.right * 96 / 2.54}px ${marginCm.bottom * 96 / 2.54}px ${marginCm.left * 96 / 2.54}px`,
-                  fontFamily: '"SimSun", "宋体", serif',
-                  fontSize: 14,
-                  lineHeight: 1.7,
-                  color: '#1a202c',
-                  outline: 'none',
-                  overflow: 'auto',
-                  wordWrap: 'break-word',
-                  boxSizing: 'border-box',
+                  position: 'relative',
+                  width: pageWidth,
+                  height: pageHeight,
+                  flexShrink: 0,
                 }}
-              />
+              >
+                {headerText.trim() && (
+                  <div
+                    style={{
+                      position: 'absolute',
+                      top: Math.max(4, (marginCm.top * 96) / 2.54 / 3),
+                      left: (marginCm.left * 96) / 2.54,
+                      right: (marginCm.right * 96) / 2.54,
+                      fontSize: 11,
+                      color: '#475569',
+                      textAlign: 'center',
+                      borderBottom: '1px solid #cbd5e1',
+                      paddingBottom: 2,
+                      pointerEvents: 'none',
+                      zIndex: 2,
+                    }}
+                  >
+                    {headerText}
+                  </div>
+                )}
+                <div
+                  ref={editorRef}
+                  contentEditable={!isPreview}
+                  suppressContentEditableWarning
+                  onInput={updateWordCount}
+                  onClick={() => setShowTablePicker(false)}
+                  className={showMarks ? 'editor-show-marks' : undefined}
+                  style={{
+                    width: '100%',
+                    height: '100%',
+                    backgroundColor: '#fff',
+                    userSelect: isPreview ? 'text' : 'text',
+                    cursor: isPreview ? 'default' : 'text',
+                    padding: `${marginCm.top * 96 / 2.54}px ${marginCm.right * 96 / 2.54}px ${marginCm.bottom * 96 / 2.54}px ${marginCm.left * 96 / 2.54}px`,
+                    fontFamily: '"SimSun", "宋体", serif',
+                    fontSize: 14,
+                    lineHeight: 1.7,
+                    color: '#1a202c',
+                    outline: 'none',
+                    overflow: 'auto',
+                    wordWrap: 'break-word',
+                    boxSizing: 'border-box',
+                  }}
+                />
+                {(footerText.trim() || showPageNumber) && (
+                  <div
+                    style={{
+                      position: 'absolute',
+                      bottom: Math.max(4, (marginCm.bottom * 96) / 2.54 / 3),
+                      left: (marginCm.left * 96) / 2.54,
+                      right: (marginCm.right * 96) / 2.54,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: footerText.trim() && showPageNumber ? 'space-between' : 'center',
+                      fontSize: 11,
+                      color: '#475569',
+                      borderTop: '1px solid #cbd5e1',
+                      paddingTop: 2,
+                      pointerEvents: 'none',
+                      zIndex: 2,
+                    }}
+                  >
+                    <span>{footerText}</span>
+                    {showPageNumber && <span>第 1 页</span>}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         </div>
@@ -1828,7 +2241,355 @@ ${content}
           border-top: 1px solid #9ca3af;
           margin: 12px 0;
         }
+        .editor-show-marks p::after {
+          content: '¶';
+          color: #cbd5e1;
+          font-size: 11px;
+          margin-left: 2px;
+        }
+        .editor-show-marks a,
+        .editor-show-marks .field-placeholder,
+        .editor-show-marks .input-field,
+        .editor-show-marks .diagnosis-field,
+        .editor-show-marks .surgery-field,
+        .editor-show-marks .date-field {
+          outline: 1px dashed #93c5fd;
+        }
       `}</style>
+
+      {editorDialog && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(15,23,42,0.35)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 1000,
+          }}
+          onMouseDown={() => setEditorDialog(null)}
+        >
+          <div
+            onMouseDown={(e) => e.stopPropagation()}
+            style={{
+              width: editorDialog === 'open' ? 560 : 460,
+              maxHeight: '80vh',
+              overflow: 'auto',
+              backgroundColor: '#fff',
+              borderRadius: 6,
+              boxShadow: '0 18px 45px rgba(15,23,42,0.25)',
+              padding: '16px 18px',
+              fontFamily: '"Microsoft YaHei", sans-serif',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+              <div style={{ fontSize: 15, fontWeight: 600, color: '#1a202c' }}>
+                {editorDialog === 'saveAs' && '另存为'}
+                {editorDialog === 'open' && '打开模板'}
+                {editorDialog === 'find' && '查找 / 替换'}
+                {editorDialog === 'pageSetup' && '页面设置'}
+                {editorDialog === 'docStatus' && '文档状态'}
+                {editorDialog === 'headerFooter' && '页眉页脚'}
+                {editorDialog === 'tableOps' && '表格操作'}
+                {editorDialog === 'paragraph' && '段落设置'}
+              </div>
+              <button
+                onClick={() => setEditorDialog(null)}
+                style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: '#64748b', display: 'flex' }}
+                title="关闭"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            {editorDialog === 'saveAs' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <label style={{ fontSize: 12, color: '#475569' }}>新模板名称</label>
+                <input
+                  value={saveAsName}
+                  onChange={(e) => setSaveAsName(e.target.value)}
+                  style={{ height: 32, border: '1px solid #cbd5e1', borderRadius: 4, padding: '0 8px', fontSize: 13 }}
+                  placeholder="请输入模板名称"
+                />
+                <div style={{ fontSize: 11, color: '#94a3b8' }}>将以当前内容另存为一个新模板，不覆盖原模板。</div>
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 6 }}>
+                  <button onClick={() => setEditorDialog(null)} style={{ height: 30, padding: '0 14px', border: '1px solid #cbd5e1', background: '#fff', borderRadius: 4, cursor: 'pointer', fontSize: 13 }}>取消</button>
+                  <button onClick={confirmSaveAs} style={{ height: 30, padding: '0 14px', border: 'none', background: '#2b6cb0', color: '#fff', borderRadius: 4, cursor: 'pointer', fontSize: 13 }}>保存</button>
+                </div>
+              </div>
+            )}
+
+            {editorDialog === 'open' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                {allTemplates.slice(0, 60).map((t) => (
+                  <button
+                    key={t.id}
+                    onClick={() => {
+                      setEditorDialog(null);
+                      navigate(`/hospital/emr/templates/${t.id}`);
+                    }}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 10,
+                      textAlign: 'left',
+                      padding: '8px 10px',
+                      border: '1px solid #e2e8f0',
+                      borderRadius: 4,
+                      background: t.id === templateId ? '#eff6ff' : '#fff',
+                      cursor: 'pointer',
+                      fontSize: 13,
+                      color: '#1e293b',
+                    }}
+                  >
+                    <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                      <span style={{ fontWeight: 500 }}>{t.name}</span>
+                      <span style={{ fontSize: 11, color: '#94a3b8' }}>{t.code} · {t.category} · {t.version}</span>
+                    </span>
+                    <span style={{ fontSize: 11, color: '#64748b' }}>
+                      {new Date(t.updatedAt).toLocaleDateString('zh-CN')}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {editorDialog === 'find' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <label style={{ fontSize: 12, color: '#475569' }}>查找内容</label>
+                <input
+                  value={findText}
+                  onChange={(e) => { setFindText(e.target.value); setFindCursor(0); }}
+                  style={{ height: 32, border: '1px solid #cbd5e1', borderRadius: 4, padding: '0 8px', fontSize: 13 }}
+                  placeholder="输入要查找的文字"
+                />
+                <label style={{ fontSize: 12, color: '#475569' }}>替换为</label>
+                <input
+                  value={replaceText}
+                  onChange={(e) => setReplaceText(e.target.value)}
+                  style={{ height: 32, border: '1px solid #cbd5e1', borderRadius: 4, padding: '0 8px', fontSize: 13 }}
+                  placeholder="输入替换后的文字"
+                />
+                <div style={{ display: 'flex', gap: 8, marginTop: 6 }}>
+                  <button onClick={handleFindNext} style={{ height: 30, padding: '0 12px', border: '1px solid #cbd5e1', background: '#fff', borderRadius: 4, cursor: 'pointer', fontSize: 13 }}>查找下一个</button>
+                  <button onClick={handleReplaceAllText} style={{ height: 30, padding: '0 12px', border: 'none', background: '#2b6cb0', color: '#fff', borderRadius: 4, cursor: 'pointer', fontSize: 13 }}>全部替换</button>
+                </div>
+              </div>
+            )}
+
+            {editorDialog === 'pageSetup' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <div>
+                  <div style={{ fontSize: 12, color: '#475569', marginBottom: 4 }}>纸张</div>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    {(['A4', 'A5'] as const).map((p) => (
+                      <button
+                        key={p}
+                        onClick={() => setPaperSize(p)}
+                        style={{
+                          height: 30,
+                          padding: '0 14px',
+                          borderRadius: 4,
+                          border: paperSize === p ? '1px solid #2b6cb0' : '1px solid #cbd5e1',
+                          background: paperSize === p ? '#eff6ff' : '#fff',
+                          color: paperSize === p ? '#2b6cb0' : '#334155',
+                          cursor: 'pointer',
+                          fontSize: 13,
+                        }}
+                      >
+                        {p}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <div style={{ fontSize: 12, color: '#475569', marginBottom: 4 }}>方向</div>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <button
+                      onClick={() => setOrientation('portrait')}
+                      style={{ height: 30, padding: '0 14px', borderRadius: 4, border: orientation === 'portrait' ? '1px solid #2b6cb0' : '1px solid #cbd5e1', background: orientation === 'portrait' ? '#eff6ff' : '#fff', cursor: 'pointer', fontSize: 13 }}
+                    >
+                      纵向
+                    </button>
+                    <button
+                      onClick={() => setOrientation('landscape')}
+                      style={{ height: 30, padding: '0 14px', borderRadius: 4, border: orientation === 'landscape' ? '1px solid #2b6cb0' : '1px solid #cbd5e1', background: orientation === 'landscape' ? '#eff6ff' : '#fff', cursor: 'pointer', fontSize: 13 }}
+                    >
+                      横向
+                    </button>
+                  </div>
+                </div>
+                <div>
+                  <div style={{ fontSize: 12, color: '#475569', marginBottom: 4 }}>页边距</div>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    {MARGIN_PRESETS.map((m) => (
+                      <button
+                        key={m.label}
+                        onClick={() => setMarginPreset(m.label)}
+                        style={{ height: 30, padding: '0 12px', borderRadius: 4, border: marginPreset === m.label ? '1px solid #2b6cb0' : '1px solid #cbd5e1', background: marginPreset === m.label ? '#eff6ff' : '#fff', cursor: 'pointer', fontSize: 13 }}
+                      >
+                        {m.label}（{m.top}/{m.bottom}cm）
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div style={{ fontSize: 11, color: '#94a3b8' }}>
+                  当前版面：{paperSize} · {orientation === 'portrait' ? '纵向' : '横向'} · 页边距 {marginPreset}
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                  <button onClick={() => { setEditorDialog(null); toast.success('页面设置已应用'); }} style={{ height: 30, padding: '0 14px', border: 'none', background: '#2b6cb0', color: '#fff', borderRadius: 4, cursor: 'pointer', fontSize: 13 }}>完成</button>
+                </div>
+              </div>
+            )}
+
+            {editorDialog === 'docStatus' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13, color: '#334155' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748b' }}>模板名称</span><span>{templateName}</span></div>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748b' }}>模板编号</span><span>{templateId ? (templateMeta?.code || templateId) : '未保存'}</span></div>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748b' }}>字数（不含空白）</span><span>{wordCount}</span></div>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748b' }}>段落数</span><span>{editorRef.current?.querySelectorAll('p, div, h1, h2, h3, h4, li').length ?? 0}</span></div>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748b' }}>字体 / 字号</span><span>{fontFamily} / {fontSize}px</span></div>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748b' }}>纸张 / 方向</span><span>{paperSize} / {orientation === 'portrait' ? '纵向' : '横向'}</span></div>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ color: '#64748b' }}>最后保存</span><span>{lastSavedAt ? lastSavedAt.toLocaleString('zh-CN', { hour12: false }) : '本次未保存'}</span></div>
+                <div style={{ fontSize: 11, color: '#94a3b8', marginTop: 4 }}>
+                  版本记录：{templateId ? (templateMeta?.version || 'V1.0') : '尚未生成版本'}
+                </div>
+              </div>
+            )}
+
+            {editorDialog === 'headerFooter' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <label style={{ fontSize: 12, color: '#475569' }}>页眉文字</label>
+                <input
+                  value={headerText}
+                  onChange={(e) => setHeaderText(e.target.value)}
+                  style={{ height: 32, border: '1px solid #cbd5e1', borderRadius: 4, padding: '0 8px', fontSize: 13 }}
+                  placeholder="如：奶龙国第一人民医院"
+                />
+                <label style={{ fontSize: 12, color: '#475569' }}>页脚文字</label>
+                <input
+                  value={footerText}
+                  onChange={(e) => setFooterText(e.target.value)}
+                  style={{ height: 32, border: '1px solid #cbd5e1', borderRadius: 4, padding: '0 8px', fontSize: 13 }}
+                  placeholder="如：病历文书专用纸"
+                />
+                <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: '#475569' }}>
+                  <input type="checkbox" checked={showPageNumber} onChange={(e) => setShowPageNumber(e.target.checked)} />
+                  页脚显示页码
+                </label>
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+                  <button
+                    onClick={() => { setHeaderText(''); setFooterText(''); setShowPageNumber(false); setEditorDialog(null); }}
+                    style={{ height: 30, padding: '0 14px', border: '1px solid #cbd5e1', background: '#fff', borderRadius: 4, cursor: 'pointer', fontSize: 13 }}
+                  >
+                    清除
+                  </button>
+                  <button
+                    onClick={() => { setEditorDialog(null); toast.success('页眉页脚已应用'); }}
+                    style={{ height: 30, padding: '0 14px', border: 'none', background: '#2b6cb0', color: '#fff', borderRadius: 4, cursor: 'pointer', fontSize: 13 }}
+                  >
+                    应用
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {editorDialog === 'tableOps' && (
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                {[
+                  ['insertRow', '插入行'],
+                  ['deleteRow', '删除行'],
+                  ['insertCol', '插入列'],
+                  ['deleteCol', '删除列'],
+                  ['mergeCell', '向右合并'],
+                  ['splitCell', '拆分单元格'],
+                  ['tableProps', '统一边框'],
+                  ['deleteTable', '删除表格'],
+                ].map(([op, label]) => (
+                  <button
+                    key={op}
+                    onClick={() => handleTableOp(op)}
+                    style={{ height: 32, border: '1px solid #cbd5e1', background: '#fff', borderRadius: 4, cursor: 'pointer', fontSize: 13, color: '#334155' }}
+                  >
+                    {label}
+                  </button>
+                ))}
+                <div style={{ gridColumn: '1 / -1', fontSize: 11, color: '#94a3b8' }}>
+                  操作前请先把光标放到要处理的表格单元格内。
+                </div>
+              </div>
+            )}
+
+            {editorDialog === 'paragraph' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <div>
+                  <div style={{ fontSize: 12, color: '#475569', marginBottom: 4 }}>对齐</div>
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    {([
+                      ['justifyLeft', '左对齐'],
+                      ['justifyCenter', '居中'],
+                      ['justifyRight', '右对齐'],
+                      ['justifyFull', '两端对齐'],
+                    ] as const).map(([cmd, label]) => (
+                      <button
+                        key={cmd}
+                        onClick={() => { execCmd(cmd); toast.success(`已设置${label}`); }}
+                        style={{ height: 30, padding: '0 10px', border: '1px solid #cbd5e1', background: '#fff', borderRadius: 4, cursor: 'pointer', fontSize: 12 }}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <div style={{ fontSize: 12, color: '#475569', marginBottom: 4 }}>行距</div>
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    {['1', '1.25', '1.5', '1.75', '2'].map((v) => (
+                      <button
+                        key={v}
+                        onClick={() => { setLineHeight(v); handleLineHeight(v); toast.success(`行距 ${v}`); }}
+                        style={{ height: 30, padding: '0 10px', border: lineHeight === v ? '1px solid #2b6cb0' : '1px solid #cbd5e1', background: lineHeight === v ? '#eff6ff' : '#fff', borderRadius: 4, cursor: 'pointer', fontSize: 12 }}
+                      >
+                        {v}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <div style={{ flex: 1 }}>
+                    <div style={{ fontSize: 12, color: '#475569', marginBottom: 4 }}>段前距（px）</div>
+                    <input
+                      type="number"
+                      value={spaceBefore}
+                      onChange={(e) => setSpaceBefore(Number(e.target.value) || 0)}
+                      style={{ height: 30, width: '100%', border: '1px solid #cbd5e1', borderRadius: 4, padding: '0 8px', fontSize: 13 }}
+                    />
+                  </div>
+                  <div style={{ flex: 1 }}>
+                    <div style={{ fontSize: 12, color: '#475569', marginBottom: 4 }}>段后距（px）</div>
+                    <input
+                      type="number"
+                      value={spaceAfter}
+                      onChange={(e) => setSpaceAfter(Number(e.target.value) || 0)}
+                      style={{ height: 30, width: '100%', border: '1px solid #cbd5e1', borderRadius: 4, padding: '0 8px', fontSize: 13 }}
+                    />
+                  </div>
+                </div>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button onClick={() => applyParagraphStyle('spaceBefore')} style={{ flex: 1, height: 30, border: '1px solid #cbd5e1', background: '#fff', borderRadius: 4, cursor: 'pointer', fontSize: 12 }}>应用段前距</button>
+                  <button onClick={() => applyParagraphStyle('spaceAfter')} style={{ flex: 1, height: 30, border: '1px solid #cbd5e1', background: '#fff', borderRadius: 4, cursor: 'pointer', fontSize: 12 }}>应用段后距</button>
+                </div>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button onClick={() => applyParagraphStyle('indent')} style={{ flex: 1, height: 30, border: '1px solid #cbd5e1', background: '#fff', borderRadius: 4, cursor: 'pointer', fontSize: 12 }}>增加缩进</button>
+                  <button onClick={() => applyParagraphStyle('outdent')} style={{ flex: 1, height: 30, border: '1px solid #cbd5e1', background: '#fff', borderRadius: 4, cursor: 'pointer', fontSize: 12 }}>减少缩进</button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

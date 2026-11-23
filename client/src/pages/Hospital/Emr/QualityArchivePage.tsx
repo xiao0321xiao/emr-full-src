@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { useHisAuth } from '@client/src/hooks/useHisAuth';
 import { toast } from 'sonner';
 import {
   Archive,
@@ -28,6 +29,8 @@ import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { printDocument } from './utils/print-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { getDocRecord, listDocRecords, updateDocRecord } from '@client/src/api/emr-docs';
+import type { DocRecord } from '@shared/api.interface';
 import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
 
 
@@ -41,7 +44,7 @@ interface ArchiveRecord {
   admissionDate: string;
   dischargeDate: string;
   diagnosis: string;
-  pageCount: number;
+  pageCount: number | null;
   emrType: string;
   status: '待归档' | '已归档' | '归档中';
   archiveDate?: string;
@@ -51,13 +54,95 @@ interface ArchiveRecord {
 const HOSPITAL_NAME = '奶龙国第一人民医院';
 const HOSPITAL_EN = DEFAULT_HOSPITAL_EN;
 
+function readMeta(rec: DocRecord, key: '_qc' | '_archive'): Record<string, unknown> {
+  const raw = rec.formData?.[key];
+  if (typeof raw !== 'string' || !raw.trim()) return {};
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? parsed as Record<string, unknown>
+      : {};
+  } catch {
+    return {};
+  }
+}
+
+function pickForm(rec: DocRecord, keys: string[]): string {
+  const form = rec.formData || {};
+  for (const key of keys) {
+    const value = form[key];
+    if (typeof value === 'string' && value.trim()) return value.trim();
+    if (Array.isArray(value)) {
+      const joined = value.filter(Boolean).join('、');
+      if (joined) return joined;
+    }
+  }
+  return '';
+}
+
+async function loadArchiveRecords(): Promise<ArchiveRecord[]> {
+  const res = await listDocRecords();
+  const records: ArchiveRecord[] = [];
+  for (const rec of res.items || []) {
+    const qc = readMeta(rec, '_qc');
+    const qcStatus = typeof qc.status === 'string' ? qc.status : '';
+    const qcLevel = typeof qc.qcLevel === 'string' ? qc.qcLevel : '';
+    const score = typeof qc.score === 'number' ? qc.score : 0;
+    if (qcStatus !== '已完成' && !qcLevel && score <= 0) continue;
+    const archive = readMeta(rec, '_archive');
+    const status = archive.status === '已归档' || archive.status === '归档中' || archive.status === '待归档'
+      ? archive.status
+      : '待归档';
+    const updatedDate = String(rec.updatedAt || rec.createdAt || '').slice(0, 10);
+    records.push({
+      id: rec.id,
+      patientName: rec.patientName || pickForm(rec, ['姓名', '患者姓名']) || '未知患者',
+      mrn: pickForm(rec, ['住院号', '门诊号', '病历号']) || rec.patientId || rec.id.slice(0, 8),
+      gender: pickForm(rec, ['性别']) || '未知',
+      age: Number(pickForm(rec, ['年龄'])) || 0,
+      department: pickForm(rec, ['科室', '病区', '就诊科室']) || '电子病历',
+      admissionDate: pickForm(rec, ['入院日期', '就诊日期']) || updatedDate,
+      dischargeDate: typeof archive.archiveDate === 'string' && archive.archiveDate
+        ? archive.archiveDate
+        : (typeof qc.qcTime === 'string' ? qc.qcTime : updatedDate),
+      diagnosis: pickForm(rec, ['诊断', '初步诊断', '入院诊断', '门诊诊断']),
+      pageCount: typeof archive.pageCount === 'number' ? archive.pageCount : null,
+      emrType: rec.docName || '电子病历',
+      status,
+      archiveDate: typeof archive.archiveDate === 'string' ? archive.archiveDate : undefined,
+      archivedBy: typeof archive.archivedBy === 'string' ? archive.archivedBy : undefined,
+    });
+  }
+  return records.sort((a, b) => (b.dischargeDate || '').localeCompare(a.dischargeDate || ''));
+}
+
+async function saveDocArchive(id: string, patch: Record<string, unknown>): Promise<void> {
+  const detail = await getDocRecord(id);
+  const current = readMeta(detail, '_archive');
+  await updateDocRecord(id, {
+    formData: {
+      ...detail.formData,
+      _archive: JSON.stringify({ ...current, ...patch }),
+    },
+  });
+}
+
 export default function QualityArchivePage() {
+  const { currentUser } = useHisAuth();
   const { hospitalName, hospitalEnName } = useHospitalName();
   const [records, setRecords] = useState<ArchiveRecord[]>([]);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | '待归档' | '已归档' | '归档中'>('all');
   const [deptFilter, setDeptFilter] = useState('all');
   const [viewMode, setViewMode] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    void loadArchiveRecords()
+      .then((list) => { if (alive) setRecords(list); })
+      .catch(() => { if (alive) setRecords([]); });
+    return () => { alive = false; };
+  }, []);
 
   const departments = Array.from(new Set(records.map((r) => r.department)));
 
@@ -70,20 +155,27 @@ export default function QualityArchivePage() {
 
   const pendingCount = records.filter((r) => r.status === '待归档').length;
   const archivedCount = records.filter((r) => r.status === '已归档').length;
-  const totalPages = filtered.reduce((sum, r) => sum + r.pageCount, 0);
+  const totalPages = filtered.reduce((sum, r) => sum + (r.pageCount ?? 0), 0);
 
   const handleArchive = (id: string) => {
+    const archDate = new Date().toISOString().split('T')[0];
+    const archivedBy = String(currentUser?.realName || currentUser?.username || '').trim();
     setRecords((prev) =>
       prev.map((r) =>
-        r.id === id ? {
-          ...r,
-          status: '已归档' as const,
-          archiveDate: new Date().toISOString().split('T')[0],
-          archivedBy: '当前用户',
-        } : r
+        r.id === id
+          ? { ...r, status: '已归档' as const, archiveDate: archDate, archivedBy }
+          : r
       )
     );
-    toast.success('病历已归档');
+    void saveDocArchive(id, {
+      status: '已归档',
+      archiveDate: archDate,
+      archivedBy,
+    }).then(() => {
+      toast.success('病历已归档');
+    }).catch(() => {
+      toast.error('归档状态已本地显示，但写入文书失败，请稍后重试');
+    });
   };
 
   const buildPrintHtml = (): string => {
@@ -109,8 +201,8 @@ export default function QualityArchivePage() {
           <td>${esc(record.admissionDate)}</td>
           <td>${esc(record.dischargeDate)}</td>
           <td>${esc(record.diagnosis)}</td>
-          <td>${record.pageCount}页</td>
-          <td>${esc(record.status)}</td>
+          <td>${record.pageCount === null ? '—' : `${record.pageCount}页`}</td>
+          <td>${esc(record.status)}${record.archivedBy ? ` / ${esc(record.archivedBy)}` : ''}</td>
         </tr>
       `).join('');
 
@@ -303,7 +395,7 @@ export default function QualityArchivePage() {
         <Card>
           <CardContent className="p-4">
             <div className="text-sm text-blue-600 flex items-center gap-1">
-              <BookOpen className="w-4 h-4" />筛选后页数
+              <BookOpen className="w-4 h-4" />已记录页数
             </div>
             <div className="text-2xl font-bold text-blue-600 mt-1">{totalPages}</div>
           </CardContent>
@@ -426,11 +518,16 @@ export default function QualityArchivePage() {
                           {record.dischargeDate}
                         </td>
                         <td className="py-2 px-3 text-slate-600">{record.diagnosis}</td>
-                        <td className="py-2 px-3 font-medium text-slate-700">{record.pageCount}页</td>
+                        <td className="py-2 px-3 font-medium text-slate-700">{record.pageCount === null ? '—' : `${record.pageCount}页`}</td>
                         <td className="py-2 px-3">
                           <Badge className={statusConfig[record.status].className}>
                             {record.status}
                           </Badge>
+                          {record.status === '已归档' && record.archivedBy && (
+                            <div className="mt-1 text-[10px] leading-tight text-slate-400">
+                              {record.archivedBy}
+                            </div>
+                          )}
                         </td>
                         <td className="py-2 px-3 print:hidden">
                           {record.status === '待归档' && (

@@ -87,7 +87,7 @@ import {
   deleteSurgeryRequest,
   getInpatientEmail,
 } from '@client/src/api/his';
-import { getWardsByDepartment, BED_LIST } from '@client/src/data/beds';
+import { getWardsByDepartment } from '@client/src/data/beds';
 import { searchSurgeries } from '@client/src/data/surgery-search';
 import { SURGERY_SITES } from '@client/src/data/surgery-sites';
 import type {
@@ -1076,12 +1076,8 @@ export default function SurgeryRequestPage() {
     }));
     const diagIds = diagItems.map((d) => d.id);
 
-    // 床位匹配（BedSelect 用 id 作 valueKey）
-    let matchedBedId = '';
-    if (record.bedNo) {
-      const bed = BED_LIST.find((b) => b.bedNo === record.bedNo);
-      matchedBedId = bed?.id || '';
-    }
+    // 床位回显：直接沿用记录床号，真实床位列表由 BedSelect 从后端加载
+    let matchedBedId = record.bedNo || '';
 
     // 解析手术名称为多行（支持顿号分隔的多手术）
     const surgeryNamesFromRecord: string[] = record.surgeryName

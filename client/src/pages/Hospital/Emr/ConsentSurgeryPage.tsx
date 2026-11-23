@@ -7,6 +7,7 @@ import { formatAge } from '@shared/utils/age';
 //   4. 患者选择如未用 selectors/PatientSelect 也一并替换
 import { useState, useEffect, useMemo } from 'react';
 import { getPatientNoLabel, formatPatientLine } from '@client/src/utils/patient-info';
+import { getPatientStayInfo } from '@client/src/utils/patient-stay-info';
 import { toast } from 'sonner';
 import {
   FileCheck,
@@ -46,6 +47,7 @@ import {
 import { Label } from '@client/src/components/ui/label';
 import SignatureSelect from '@client/src/components/SignatureSelect';
 import PatientSelect from '@client/src/components/PatientSelect';
+import { ConsentPatientInfoBar } from './components/ConsentPatientInfoBar';
 import { type Patient } from '@client/src/data/patients';
 import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
@@ -469,6 +471,7 @@ export default function ConsentSurgeryPage() {
   };
 
   interface SurgeryPrintData {
+    selectedPatientId?: string;
     patientName: string;
     patientGender: string;
     patientAge: string;
@@ -498,6 +501,7 @@ export default function ConsentSurgeryPage() {
 
   const buildPrintHtml = (data?: SurgeryPrintData): string => {
     const d: SurgeryPrintData = data ?? {
+      selectedPatientId,
       patientName,
       patientGender,
       patientAge,
@@ -573,7 +577,7 @@ export default function ConsentSurgeryPage() {
         display: inline-block;
         min-width: 60mm;
         text-align: center;
-        padding: 8mm 4mm 6mm;
+        padding: 20mm 18mm 18mm;
         break-inside: avoid;
         page-break-inside: auto;
         overflow: visible;
@@ -598,6 +602,7 @@ export default function ConsentSurgeryPage() {
       }
     `;
 
+    const stay = getPatientStayInfo(d.selectedPatientId);
     const body = `
       ${xiangyaHeaderHtml(hospitalName, hospitalEnName, '手术知情同意书', 'SURGICAL CONSENT FORM')}
       ${xiangyaPatientInfoHtml({
@@ -607,7 +612,10 @@ export default function ConsentSurgeryPage() {
         patientNo: d.patientNo,
         patientNoLabel: getPatientNoLabel(d.patientNo),
         department: d.department,
+        ward: stay.ward,
         bedNo: d.bedNo,
+        admissionDate: stay.admissionDate,
+        dischargeDate: stay.dischargeDate,
       })}
 
       <div style="margin:6px 0;font-family:'SimSun','宋体',serif;">
@@ -774,7 +782,7 @@ export default function ConsentSurgeryPage() {
           }
            @page {
              size: A4 portrait;
-             margin: 15mm;
+             margin: 20mm;
            }
            [data-seal-area],
            .seal-area,
@@ -912,8 +920,16 @@ export default function ConsentSurgeryPage() {
                </div>
              </div>
              <div className="text-right text-xs text-slate-600 mt-2 w-full">
-               <div>姓名：{patientName} &nbsp; 性别：{patientGender} &nbsp; 年龄：{formatAge(patientAge)}</div>
-               <div>{formatPatientLine({ department, bedNo, patientNo })}</div>
+               <ConsentPatientInfoBar
+                 patientId={selectedPatientId}
+                 name={patientName}
+                 gender={patientGender}
+                 age={patientAge}
+                 department={department}
+                 ward={ward}
+                 bedNo={bedNo}
+                 patientNo={patientNo}
+               />
              </div>
             <div className="print-header-qr-text text-[8px] text-slate-400 mt-1">
               扫码查看病历
@@ -944,8 +960,8 @@ export default function ConsentSurgeryPage() {
                {/* 标题：弹窗标题已显示同一名称，屏幕上不再重复；打印时保留 */}
                <h1 className="hidden print:block text-2xl font-bold text-center text-slate-800 mb-6">手术知情同意书</h1>
 
-              {/* 患者信息 */}
-              <div className="border border-slate-300 rounded-lg p-4 mb-6 bg-slate-50">
+              {/* 患者信息（屏幕编辑用；打印由顶部图2信息栏输出） */}
+              <div className="border border-slate-300 rounded-lg p-4 mb-6 bg-slate-50 print:hidden">
                 <h3 className="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">
                   <User className="w-4 h-4" />
                   患者基本信息
@@ -1496,7 +1512,7 @@ export default function ConsentSurgeryPage() {
           fontSize: '14px',
           lineHeight: 1.8,
           color: '#000',
-          padding: '17mm 18mm 15mm',
+          padding: '20mm 18mm 18mm',
           boxSizing: 'border-box',
         }}
       >
@@ -1509,8 +1525,20 @@ export default function ConsentSurgeryPage() {
           showDivider={true}
         />
 
-        {/* 患者信息 */}
+        <ConsentPatientInfoBar
+          patientId={selectedPatientId}
+          name={patientName}
+          gender={patientGender}
+          age={patientAge}
+          department={department}
+          ward={ward}
+          bedNo={bedNo}
+          patientNo={patientNo}
+        />
+
+        {/* 患者信息（屏幕编辑用；打印由上方图2信息栏输出） */}
         <div
+          className="print:hidden"
           style={{
             border: '1px solid #ccc',
             padding: '12px',
@@ -1833,7 +1861,7 @@ export default function ConsentSurgeryPage() {
               display: 'inline-block',
               minWidth: '60mm',
               textAlign: 'center',
-              padding: '8mm 4mm 6mm',
+              padding: '20mm 18mm 18mm',
               breakInside: 'avoid',
               pageBreakInside: 'avoid',
               overflow: 'visible',
@@ -1864,3 +1892,5 @@ export default function ConsentSurgeryPage() {
     </div>
   );
 }
+
+

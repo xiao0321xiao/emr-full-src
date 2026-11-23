@@ -1,5 +1,6 @@
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import type { Patient } from '@client/src/data/patients';
+import { listPatients } from '@client/src/api/his';
 
 const PATIENT_STORE_KEY = 'global_patients_v1';
 const DISPENSE_QUEUE_KEY = 'dispense_queue_v1';
@@ -39,401 +40,6 @@ function writePatients(patients: GlobalPatient[]): void {
   }
 }
 
-/** 预设测试患者（20位，10位住院 + 10位门诊，用于演示和兜底） */
-const PRESET_PATIENTS: GlobalPatient[] = [
-  // ===== 住院患者 =====
-  {
-    id: 'preset_ip_001',
-    patientNo: 'ZY20261101',
-    inpatientNo: 'ZY20261101',
-    outpatientNo: '',
-    name: '李仁杰',
-    gender: '男',
-    age: 58,
-    phone: '13800001234',
-    idCard: '310101196801151234',
-    address: '上海市黄浦区南京东路100号',
-    department: '普外科',
-    ward: '普外一病区',
-    bedNo: '12',
-    patientType: '住院',
-    diagnosis: '胆囊结石伴慢性胆囊炎',
-    source: 'preset',
-    visitDate: '2026-11-10',
-    doctor: '张伟',
-  },
-  {
-    id: 'preset_ip_002',
-    patientNo: 'ZY20261102',
-    inpatientNo: 'ZY20261102',
-    outpatientNo: '',
-    name: '王秀兰',
-    gender: '女',
-    age: 65,
-    phone: '13900002345',
-    idCard: '310102196003205678',
-    address: '上海市徐汇区衡山路200号',
-    department: '骨科',
-    ward: '骨一病区',
-    bedNo: '08',
-    patientType: '住院',
-    diagnosis: '腰椎间盘突出症',
-    source: 'preset',
-    visitDate: '2026-11-12',
-    doctor: '李明',
-  },
-  {
-    id: 'preset_ip_003',
-    patientNo: 'ZY20261103',
-    inpatientNo: 'ZY20261103',
-    outpatientNo: '',
-    name: '张建国',
-    gender: '男',
-    age: 72,
-    phone: '13700003456',
-    idCard: '310103195405109012',
-    address: '上海市静安区延安中路300号',
-    department: '心血管内科',
-    ward: '心内一病区',
-    bedNo: '15',
-    patientType: '住院',
-    diagnosis: '冠状动脉粥样硬化性心脏病',
-    source: 'preset',
-    visitDate: '2026-11-09',
-    doctor: '陈志强',
-  },
-  {
-    id: 'preset_ip_004',
-    patientNo: 'ZY20261104',
-    inpatientNo: 'ZY20261104',
-    outpatientNo: '',
-    name: '刘美华',
-    gender: '女',
-    age: 45,
-    phone: '13600004567',
-    idCard: '310104198108253456',
-    address: '上海市长宁区新华路400号',
-    department: '妇产科',
-    ward: '妇产病区',
-    bedNo: '03',
-    patientType: '住院',
-    diagnosis: '子宫肌瘤',
-    source: 'preset',
-    visitDate: '2026-11-13',
-    doctor: '赵雪梅',
-  },
-  {
-    id: 'preset_ip_005',
-    patientNo: 'ZY20261105',
-    inpatientNo: 'ZY20261105',
-    outpatientNo: '',
-    name: '陈海涛',
-    gender: '男',
-    age: 52,
-    phone: '13500005678',
-    idCard: '310105197402157890',
-    address: '上海市普陀区长寿路500号',
-    department: '神经外科',
-    ward: '神外病区',
-    bedNo: '20',
-    patientType: '住院',
-    diagnosis: '颅内动脉瘤',
-    source: 'preset',
-    visitDate: '2026-11-11',
-    doctor: '周伟',
-  },
-  {
-    id: 'preset_ip_006',
-    patientNo: 'ZY20261106',
-    inpatientNo: 'ZY20261106',
-    outpatientNo: '',
-    name: '赵丽娟',
-    gender: '女',
-    age: 38,
-    phone: '13400006789',
-    idCard: '310106198806301234',
-    address: '上海市虹口区四川北路600号',
-    department: '消化内科',
-    ward: '消化病区',
-    bedNo: '07',
-    patientType: '住院',
-    diagnosis: '胃溃疡',
-    source: 'preset',
-    visitDate: '2026-11-14',
-    doctor: '吴涛',
-  },
-  {
-    id: 'preset_ip_007',
-    patientNo: 'ZY20261107',
-    inpatientNo: 'ZY20261107',
-    outpatientNo: '',
-    name: '孙明远',
-    gender: '男',
-    age: 67,
-    phone: '13300007890',
-    idCard: '310107195911205678',
-    address: '上海市杨浦区控江路700号',
-    department: '呼吸内科',
-    ward: '呼吸病区',
-    bedNo: '18',
-    patientType: '住院',
-    diagnosis: '慢性阻塞性肺疾病',
-    source: 'preset',
-    visitDate: '2026-11-08',
-    doctor: '黄建平',
-  },
-  {
-    id: 'preset_ip_008',
-    patientNo: 'ZY20261108',
-    inpatientNo: 'ZY20261108',
-    outpatientNo: '',
-    name: '周雅芳',
-    gender: '女',
-    age: 70,
-    phone: '13200008901',
-    idCard: '310108195607149012',
-    address: '上海市宝山区友谊路800号',
-    department: '内分泌科',
-    ward: '内分泌病区',
-    bedNo: '05',
-    patientType: '住院',
-    diagnosis: '2型糖尿病伴并发症',
-    source: 'preset',
-    visitDate: '2026-11-10',
-    doctor: '林静',
-  },
-  {
-    id: 'preset_ip_009',
-    patientNo: 'ZY20261109',
-    inpatientNo: 'ZY20261109',
-    outpatientNo: '',
-    name: '吴志强',
-    gender: '男',
-    age: 48,
-    phone: '13100009012',
-    idCard: '310109197803253456',
-    address: '上海市闵行区莘庄路900号',
-    department: '泌尿外科',
-    ward: '泌尿病区',
-    bedNo: '11',
-    patientType: '住院',
-    diagnosis: '肾结石',
-    source: 'preset',
-    visitDate: '2026-11-12',
-    doctor: '郑刚',
-  },
-  {
-    id: 'preset_ip_010',
-    patientNo: 'ZY20261110',
-    inpatientNo: 'ZY20261110',
-    outpatientNo: '',
-    name: '郑雪梅',
-    gender: '女',
-    age: 55,
-    phone: '13000000123',
-    idCard: '310110197109107890',
-    address: '上海市嘉定区城中路1000号',
-    department: '甲乳外科',
-    ward: '甲乳病区',
-    bedNo: '09',
-    patientType: '住院',
-    diagnosis: '乳腺结节',
-    source: 'preset',
-    visitDate: '2026-11-13',
-    doctor: '冯丽',
-  },
-  // ===== 门诊患者 =====
-  {
-    id: 'preset_op_001',
-    patientNo: 'MZ20261101',
-    inpatientNo: '',
-    outpatientNo: 'MZ20261101',
-    name: '李明辉',
-    gender: '男',
-    age: 35,
-    phone: '13811112222',
-    idCard: '310111199104201234',
-    address: '上海市浦东新区张杨路100号',
-    department: '皮肤科',
-    bedNo: '',
-    patientType: '门诊',
-    diagnosis: '湿疹',
-    source: 'preset',
-    visitDate: '2026-11-14',
-    doctor: '徐红',
-  },
-  {
-    id: 'preset_op_002',
-    patientNo: 'MZ20261102',
-    inpatientNo: '',
-    outpatientNo: 'MZ20261102',
-    name: '黄晓燕',
-    gender: '女',
-    age: 28,
-    phone: '13822223333',
-    idCard: '310112199805155678',
-    address: '上海市松江区大学城200号',
-    department: '眼科',
-    bedNo: '',
-    patientType: '门诊',
-    diagnosis: '干眼症',
-    source: 'preset',
-    visitDate: '2026-11-14',
-    doctor: '钱明',
-  },
-  {
-    id: 'preset_op_003',
-    patientNo: 'MZ20261103',
-    inpatientNo: '',
-    outpatientNo: 'MZ20261103',
-    name: '徐大伟',
-    gender: '男',
-    age: 42,
-    phone: '13833334444',
-    idCard: '310113198402289012',
-    address: '上海市金山区石化路300号',
-    department: '耳鼻喉科',
-    bedNo: '',
-    patientType: '门诊',
-    diagnosis: '慢性鼻炎',
-    source: 'preset',
-    visitDate: '2026-11-13',
-    doctor: '韩磊',
-  },
-  {
-    id: 'preset_op_004',
-    patientNo: 'MZ20261104',
-    inpatientNo: '',
-    outpatientNo: 'MZ20261104',
-    name: '沈小玲',
-    gender: '女',
-    age: 31,
-    phone: '13844445555',
-    idCard: '310114199507103456',
-    address: '上海市青浦区公园路400号',
-    department: '口腔科',
-    bedNo: '',
-    patientType: '门诊',
-    diagnosis: '龋齿',
-    source: 'preset',
-    visitDate: '2026-11-13',
-    doctor: '杨帆',
-  },
-  {
-    id: 'preset_op_005',
-    patientNo: 'MZ20261105',
-    inpatientNo: '',
-    outpatientNo: 'MZ20261105',
-    name: '何志刚',
-    gender: '男',
-    age: 50,
-    phone: '13855556666',
-    idCard: '310115197609057890',
-    address: '上海市奉贤区南桥镇500号',
-    department: '肛肠科',
-    bedNo: '',
-    patientType: '门诊',
-    diagnosis: '痔疮',
-    source: 'preset',
-    visitDate: '2026-11-12',
-    doctor: '卢军',
-  },
-  {
-    id: 'preset_op_006',
-    patientNo: 'MZ20261106',
-    inpatientNo: '',
-    outpatientNo: 'MZ20261106',
-    name: '吕文婷',
-    gender: '女',
-    age: 24,
-    phone: '13866667777',
-    idCard: '310116200203201234',
-    address: '上海市崇明区城桥镇600号',
-    department: '妇科',
-    bedNo: '',
-    patientType: '门诊',
-    diagnosis: '月经不调',
-    source: 'preset',
-    visitDate: '2026-11-12',
-    doctor: '叶婷',
-  },
-  {
-    id: 'preset_op_007',
-    patientNo: 'MZ20261107',
-    inpatientNo: '',
-    outpatientNo: 'MZ20261107',
-    name: '曹明远',
-    gender: '男',
-    age: 60,
-    phone: '13877778888',
-    idCard: '310117196612015678',
-    address: '上海市浦东新区张江路700号',
-    department: '神经内科',
-    bedNo: '',
-    patientType: '门诊',
-    diagnosis: '偏头痛',
-    source: 'preset',
-    visitDate: '2026-11-11',
-    doctor: '潘宇',
-  },
-  {
-    id: 'preset_op_008',
-    patientNo: 'MZ20261108',
-    inpatientNo: '',
-    outpatientNo: 'MZ20261108',
-    name: '彭丽华',
-    gender: '女',
-    age: 46,
-    phone: '13888889999',
-    idCard: '310118198004109012',
-    address: '上海市徐汇区漕宝路800号',
-    department: '风湿免疫科',
-    bedNo: '',
-    patientType: '门诊',
-    diagnosis: '类风湿性关节炎',
-    source: 'preset',
-    visitDate: '2026-11-11',
-    doctor: '蒋琳',
-  },
-  {
-    id: 'preset_op_009',
-    patientNo: 'MZ20261109',
-    inpatientNo: '',
-    outpatientNo: 'MZ20261109',
-    name: '范志远',
-    gender: '男',
-    age: 33,
-    phone: '13899990000',
-    idCard: '310119199308153456',
-    address: '上海市静安区共和新路900号',
-    department: '骨科',
-    bedNo: '',
-    patientType: '门诊',
-    diagnosis: '膝关节扭伤',
-    source: 'preset',
-    visitDate: '2026-11-10',
-    doctor: '高峰',
-  },
-  {
-    id: 'preset_op_010',
-    patientNo: 'MZ20261110',
-    inpatientNo: '',
-    outpatientNo: 'MZ20261110',
-    name: '俞美琪',
-    gender: '女',
-    age: 29,
-    phone: '13800001111',
-    idCard: '310120199701207890',
-    address: '上海市长宁区古北路1000号',
-    department: '皮肤科',
-    bedNo: '',
-    patientType: '门诊',
-    diagnosis: '痤疮',
-    source: 'preset',
-    visitDate: '2026-11-10',
-    doctor: '徐红',
-  },
-];
 
 /** 从已有 LEKE 门诊病历中提取患者并迁移到全局存储（首次初始化时执行） */
 function migrateFromClinicRecords(): number {
@@ -515,29 +121,45 @@ function migrateFromClinicRecords(): number {
 
 let initialized = false;
 
-/** 初始化全局患者存储：如果空就用预设数据填充 */
-function ensureInitialized(): void {
-  if (initialized) return;
-  const existing = readPatients();
-  if (existing.length === 0) {
-    writePatients(PRESET_PATIENTS);
-    logger.info('全局患者存储已初始化，写入预设患者', PRESET_PATIENTS.length);
-  } else {
-    // 确保预设患者都在（合并，已有的保留最新数据）
-    const byId = new Map<string, GlobalPatient>();
-    for (const p of existing) byId.set(p.id, p);
-    let added = 0;
-    for (const preset of PRESET_PATIENTS) {
-      if (!byId.has(preset.id)) {
-        byId.set(preset.id, preset);
-        added++;
+/**
+ * 清除历史遗留的预设/演示患者及其关联队列数据。
+ * 只按 preset_* 患者 ID 精确匹配，绝不按姓名删除，避免误删真实患者记录。
+ */
+function purgePresetPatients(): void {
+  try {
+    const existing = readPatients();
+    const presetIds = new Set(
+      existing
+        .filter((p) => p.source === 'preset' || p.id.startsWith('preset_'))
+        .map((p) => p.id),
+    );
+    if (presetIds.size === 0) return;
+
+    writePatients(existing.filter((p) => !presetIds.has(p.id)));
+
+    for (const key of [CLINIC_RECORDS_KEY, DISPENSE_QUEUE_KEY, EXAM_QUEUE_KEY]) {
+      const raw = localStorage.getItem(key);
+      if (!raw) continue;
+      const list = JSON.parse(raw);
+      if (!Array.isArray(list)) continue;
+      const filtered = list.filter((item: { patientId?: string } | null) =>
+        !item || !item.patientId || !presetIds.has(item.patientId),
+      );
+      if (filtered.length !== list.length) {
+        localStorage.setItem(key, JSON.stringify(filtered));
       }
     }
-    if (added > 0) {
-      writePatients(Array.from(byId.values()));
-      logger.info('全局患者存储补齐预设患者', added);
-    }
+
+    logger.info('已清除预设/演示患者及关联队列数据', presetIds.size);
+  } catch (e) {
+    logger.warn('清除预设患者失败', e);
   }
+}
+
+/** 初始化全局患者存储：清除预设患者，并迁移已有门诊记录中的真实患者 */
+function ensureInitialized(): void {
+  if (initialized) return;
+  purgePresetPatients();
   // 从 LEKE 门诊记录迁移患者（只迁移一次）
   try {
     const hasMigrated = localStorage.getItem(MIGRATION_FLAG_KEY);
@@ -555,6 +177,54 @@ function ensureInitialized(): void {
 export function getAllGlobalPatients(): GlobalPatient[] {
   ensureInitialized();
   return readPatients();
+}
+
+/**
+ * 从 HIS 患者主索引同步患者到全局存储。
+ * 仅同步真实后端患者，跳过预设/演示 ID，返回新增数量。
+ */
+export async function syncGlobalPatientsFromApi(): Promise<number> {
+  const res = await listPatients({ page: 1, pageSize: 500 });
+  const items = res?.items ?? [];
+  const existing = readPatients();
+  const byId = new Map(existing.map((p) => [p.id, p]));
+  let added = 0;
+
+  for (const item of items) {
+    if (!item?.id || String(item.id).startsWith('preset_')) continue;
+    const inclusive = item.patientType === '住院' || item.patientType === 'inpatient';
+    const mapped: GlobalPatient = {
+      id: item.id,
+      patientNo: item.patientNo || '',
+      inpatientNo: item.inpatientNo || '',
+      outpatientNo: item.outpatientNo || '',
+      name: item.name || item.patientName || '',
+      gender: item.gender || '',
+      age: item.age ?? '',
+      phone: item.phone || '',
+      idCard: item.idCard || '',
+      address: item.address || '',
+      department: item.department || '',
+      bedNo: item.bedNo || '',
+      patientType: inclusive ? '住院' : '门诊',
+      diagnosis: item.diagnosis || '',
+      status: item.status,
+      admissionDate: item.admissionDate,
+      source: 'his',
+    };
+    const previous = byId.get(item.id);
+    if (previous) {
+      byId.set(item.id, { ...previous, ...mapped, source: previous.source || 'his' });
+    } else {
+      byId.set(item.id, mapped);
+      added += 1;
+    }
+  }
+
+  if (added > 0 || items.length > 0) {
+    writePatients(Array.from(byId.values()));
+  }
+  return added;
 }
 
 /** 按关键词搜索全局患者 */

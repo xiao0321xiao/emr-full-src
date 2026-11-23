@@ -71,52 +71,45 @@ interface MonitorRecord {
   recorderName: string;
 }
 
-// 种子患者数据
-const SEED_PATIENTS: IcuPatient[] = [
-  { id: 'seed_p1', no: 'ICU-01', name: '王建国', age: 65, gender: '男', level: 'critical', diagnosis: '重症肺炎 呼吸衰竭' },
-  { id: 'seed_p2', no: 'ICU-02', name: '李秀英', age: 58, gender: '女', level: 'serious', diagnosis: '急性心肌梗死 术后' },
-  { id: 'seed_p3', no: 'ICU-03', name: '张志明', age: 72, gender: '男', level: 'critical', diagnosis: '脑出血 术后监护' },
-  { id: 'seed_p4', no: 'ICU-04', name: '刘桂芳', age: 60, gender: '女', level: 'serious', diagnosis: '感染性休克' },
-  { id: 'seed_p5', no: 'ICU-05', name: '陈大海', age: 55, gender: '男', level: 'stable', diagnosis: '腹部大手术后 复苏期' },
-];
+// 清除历史演示患者与模拟监护记录，只按 seed_* ID 精确匹配，保留真实录入数据
+const ICU_PATIENT_KEY = 'icu_monitor_patients';
+const ICU_RECORD_KEY = 'icu_monitor_records';
 
-// 种子监护记录（为每位患者生成一组近期记录）
-const SEED_RECORDS: MonitorRecord[] = (() => {
-  const records: MonitorRecord[] = [];
-  const patients = SEED_PATIENTS;
-  const now = new Date();
-  for (const p of patients) {
-    const baseHr = p.level === 'critical' ? 110 : p.level === 'serious' ? 95 : 80;
-    const baseSbp = p.level === 'critical' ? 160 : p.level === 'serious' ? 140 : 125;
-    const baseDbp = p.level === 'critical' ? 95 : p.level === 'serious' ? 85 : 75;
-    const baseSpo2 = p.level === 'critical' ? 92 : p.level === 'serious' ? 95 : 98;
-    const baseRr = p.level === 'critical' ? 28 : p.level === 'serious' ? 22 : 18;
-    const baseTemp = p.level === 'critical' ? 38.5 : p.level === 'serious' ? 37.5 : 36.8;
-    for (let i = 0; i < 12; i++) {
-      const t = new Date(now.getTime() - i * 30 * 60 * 1000);
-      const timeStr = `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
-      records.push({
-        id: `seed_r_${p.id}_${i}`,
-        patientId: p.id,
-        time: timeStr,
-        hr: baseHr + Math.floor(Math.random() * 15) - 7,
-        sbp: baseSbp + Math.floor(Math.random() * 20) - 10,
-        dbp: baseDbp + Math.floor(Math.random() * 10) - 5,
-        spo2: baseSpo2 + Math.floor(Math.random() * 4) - 2,
-        rr: baseRr + Math.floor(Math.random() * 6) - 3,
-        temp: Number((baseTemp + Math.random() * 0.6 - 0.3).toFixed(1)),
-        consciousness: p.level === 'stable' ? '清醒' : p.level === 'serious' ? '嗜睡' : '昏睡',
-        recorderId: 'nurse_seed',
-        recorderName: 'ICU护士',
-      });
+function purgeSeedMonitorData(): void {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    const rawPatients = localStorage.getItem(ICU_PATIENT_KEY);
+    if (rawPatients) {
+      const parsed = JSON.parse(rawPatients) as IcuPatient[];
+      if (Array.isArray(parsed)) {
+        const filtered = parsed.filter((p) => !String(p?.id || '').startsWith('seed_'));
+        if (filtered.length !== parsed.length) {
+          localStorage.setItem(ICU_PATIENT_KEY, JSON.stringify(filtered));
+        }
+      }
     }
+    const rawRecords = localStorage.getItem(ICU_RECORD_KEY);
+    if (rawRecords) {
+      const parsed = JSON.parse(rawRecords) as MonitorRecord[];
+      if (Array.isArray(parsed)) {
+        const filtered = parsed.filter(
+          (r) => !String(r?.id || '').startsWith('seed_') && !String(r?.patientId || '').startsWith('seed_'),
+        );
+        if (filtered.length !== parsed.length) {
+          localStorage.setItem(ICU_RECORD_KEY, JSON.stringify(filtered));
+        }
+      }
+    }
+  } catch {
+    // ignore invalid local data
   }
-  return records;
-})();
+}
+
+purgeSeedMonitorData();
 
 export default function MonitorPage() {
-  const [patients, setPatients] = useIcuStorage<IcuPatient[]>('icu_monitor_patients', SEED_PATIENTS);
-  const [records, setRecords] = useIcuStorage<MonitorRecord[]>('icu_monitor_records', SEED_RECORDS);
+  const [patients, setPatients] = useIcuStorage<IcuPatient[]>('icu_monitor_patients', []);
+  const [records, setRecords] = useIcuStorage<MonitorRecord[]>('icu_monitor_records', []);
   const [selectedPatient, setSelectedPatient] = useState<string>('');
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [showAddPatientDialog, setShowAddPatientDialog] = useState(false);

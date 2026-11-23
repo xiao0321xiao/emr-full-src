@@ -1,6 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import ListLoader from '@client/src/components/ListLoader';
-import { FileText, Search, Clock, UserRound, Monitor, Download, Trash2, Server, Cpu, HardDrive, Users, Activity, Database, Timer } from 'lucide-react';
+import { FileText, Search, Clock, Download, Trash2, Server, Cpu, HardDrive, Users, Activity, Database, Timer, AlertTriangle } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
@@ -28,126 +28,103 @@ import {
 } from '@client/src/components/ui/table';
 import { Badge } from '@client/src/components/ui/badge';
 import { toast } from 'sonner';
-import { getSystemMetrics } from '@client/src/api/his';
-import type { HisSystemMetrics } from '@shared/api.interface';
+import { clearSystemLogs, getSystemMetrics, listSystemLogs } from '@client/src/api/his';
+import type { HisSystemLog, HisSystemMetrics } from '@shared/api.interface';
 
-interface OperationLog {
-  id: string;
-  time: string;
-  user: string;
-  module: string;
-  action: string;
-  ip: string;
-  method: string;
-  path: string;
-  duration: number;
-  status: 'success' | 'failed';
-}
-
-const STORAGE_KEY = 'his_operation_logs';
-
-function loadLogs(): OperationLog[] {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) {
-      const parsed = JSON.parse(saved) as OperationLog[];
-      if (Array.isArray(parsed)) return parsed;
-    }
-  } catch {
-    // ignore
-  }
-  return [];
-}
-
-const methodColors: Record<string, string> = {
-  GET: 'bg-green-100 text-green-700',
-  POST: 'bg-blue-100 text-blue-700',
-  PUT: 'bg-amber-100 text-amber-700',
-  DELETE: 'bg-red-100 text-red-700',
-  '-': 'bg-slate-100 text-slate-500',
+const levelStyles: Record<HisSystemLog['level'], { label: string; className: string }> = {
+  info: { label: '信息', className: 'bg-blue-100 text-blue-700' },
+  warn: { label: '警告', className: 'bg-amber-100 text-amber-700' },
+  error: { label: '错误', className: 'bg-red-100 text-red-700' },
+  debug: { label: '调试', className: 'bg-slate-100 text-slate-600' },
 };
 
+function formatTime(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleString('zh-CN', { hour12: false });
+}
+
 export default function OperationLogPage() {
-  const [logs, setLogs] = useState<OperationLog[]>([]);
+  const [logs, setLogs] = useState<HisSystemLog[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [searchText, setSearchText] = useState('');
   const [moduleFilter, setModuleFilter] = useState('');
-  const [statusFilter, setStatusFilter] = useState('');
+  const [levelFilter, setLevelFilter] = useState('');
   const [clearOpen, setClearOpen] = useState(false);
+  const [clearing, setClearing] = useState(false);
   const [monitorOpen, setMonitorOpen] = useState(false);
   const [metrics, setMetrics] = useState<HisSystemMetrics | null>(null);
   const [metricsLoading, setMetricsLoading] = useState(false);
 
-  useEffect(() => {
-    setLogs(loadLogs());
-  }, []);
-
-  const saveLogs = (items: OperationLog[]) => {
-    setLogs(items);
+  const loadLogs = async () => {
+    setLoading(true);
+    setLoadError('');
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
-    } catch {
-      // ignore
+      const data = await listSystemLogs({ page: 1, pageSize: 2000 });
+      setLogs(data.items || []);
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : '系统日志加载失败');
+      setLogs([]);
+    } finally {
+      setLoading(false);
     }
   };
 
-  const modules = Array.from(new Set(logs.map((l) => l.module)));
+  useEffect(() => {
+    void loadLogs();
+  }, []);
 
-  const filtered = logs.filter((log) => {
-    if (searchText && !log.user.includes(searchText) && !log.action.includes(searchText) && !log.path.includes(searchText)) return false;
-    if (moduleFilter && log.module !== moduleFilter) return false;
-    if (statusFilter && log.status !== statusFilter) return false;
-    return true;
-  });
+  const modules = useMemo(() => Array.from(new Set(logs.map((log) => log.module))), [logs]);
 
-  const successCount = logs.filter((l) => l.status === 'success').length;
-  const failedCount = logs.filter((l) => l.status === 'failed').length;
-  const avgDuration = logs.length > 0
-    ? Math.round(logs.reduce((sum, l) => sum + l.duration, 0) / logs.length)
-    : 0;
-  const successRate = logs.length > 0
-    ? ((successCount / logs.length) * 100).toFixed(1)
-    : '0.0';
+  const filtered = useMemo(() => {
+    const keyword = searchText.trim().toLowerCase();
+    return logs.filter((log) => {
+      if (moduleFilter && log.module !== moduleFilter) return false;
+      if (levelFilter && log.level !== levelFilter) return false;
+      if (!keyword) return true;
+      return (
+        log.module.toLowerCase().includes(keyword) ||
+        log.message.toLowerCase().includes(keyword) ||
+        (log.detail || '').toLowerCase().includes(keyword)
+      );
+    });
+  }, [logs, searchText, moduleFilter, levelFilter]);
+
+  const todayStart = new Date();
+  todayStart.setHours(0, 0, 0, 0);
+  const todayCount = logs.filter((log) => new Date(log.createdAt).getTime() >= todayStart.getTime()).length;
+  const errorCount = logs.filter((log) => log.level === 'error').length;
 
   const handleExport = () => {
-    try {
-      const headers = ['时间', '用户', '模块', '操作', '方法', '接口路径', 'IP地址', '耗时(ms)', '状态'];
-      const rows = filtered.map((log) => [
-        log.time,
-        log.user,
-        log.module,
-        log.action,
-        log.method,
-        log.path,
-        log.ip,
-        String(log.duration),
-        log.status === 'success' ? '成功' : '失败',
-      ]);
-      const csvContent = [headers, ...rows]
-        .map((row) => row.map((cell) => `"${cell.replace(/"/g, '""')}"`).join(','))
-        .join('\n');
-      const BOM = '\uFEFF';
-      const blob = new Blob([BOM + csvContent], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      const timestamp = new Date().toISOString().slice(0, 10);
-      a.download = `operation-logs-${timestamp}.csv`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-      toast.success(`已导出 ${filtered.length} 条日志`);
-    } catch {
-      // 错误已由 exportA4PagedImages 统一 toast
-    }
+    const headers = ['时间', '级别', '模块', '消息', '详情'];
+    const rows = filtered.map((log) => [
+      formatTime(log.createdAt),
+      levelStyles[log.level]?.label || log.level,
+      log.module,
+      log.message,
+      log.detail || '',
+    ]);
+    const csvContent = [headers, ...rows]
+      .map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(','))
+      .join('\n');
+    const blob = new Blob([`\uFEFF${csvContent}`], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `system-logs-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    toast.success(`已导出 ${filtered.length} 条日志`);
   };
 
   const openMonitor = async () => {
     setMonitorOpen(true);
     setMetricsLoading(true);
     try {
-      const data = await getSystemMetrics();
-      setMetrics(data);
+      setMetrics(await getSystemMetrics());
     } catch {
       toast.error('获取监控数据失败');
     } finally {
@@ -155,32 +132,38 @@ export default function OperationLogPage() {
     }
   };
 
-  const handleClear = () => {
-    saveLogs([]);
-    toast.success('日志已清空');
-    setClearOpen(false);
+  const handleClear = async () => {
+    if (clearing) return;
+    setClearing(true);
+    try {
+      const result = await clearSystemLogs();
+      toast.success(`已清空 ${result.cleared} 条系统日志`);
+      setClearOpen(false);
+      await loadLogs();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '清空日志失败');
+    } finally {
+      setClearing(false);
+    }
   };
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
           <h1 className="text-2xl font-bold text-slate-800">接口运维日志</h1>
-          <p className="text-sm text-slate-500 mt-1">系统接口调用日志与运行监控</p>
+          <p className="text-sm text-slate-500 mt-1">读取后端运行日志与系统监控指标</p>
         </div>
         <div className="flex gap-2">
           <Button variant="outline" onClick={openMonitor}>
-             <Monitor className="w-4 h-4 mr-2" />
-             系统监控
-           </Button>
-          <Button variant="outline" onClick={handleExport}>
+            <Server className="w-4 h-4 mr-2" />
+            系统监控
+          </Button>
+          <Button variant="outline" onClick={handleExport} disabled={filtered.length === 0}>
             <Download className="w-4 h-4 mr-2" />
             导出日志
           </Button>
-          <Button
-            variant="destructive"
-            onClick={() => setClearOpen(true)}
-          >
+          <Button variant="destructive" onClick={() => setClearOpen(true)} disabled={logs.length === 0}>
             <Trash2 className="w-4 h-4 mr-2" />
             清空日志
           </Button>
@@ -190,28 +173,26 @@ export default function OperationLogPage() {
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Card>
           <CardContent className="p-4">
-            <div className="text-sm text-slate-500">今日调用量</div>
+            <div className="text-sm text-slate-500">今日日志</div>
+            <div className="text-2xl font-bold text-slate-800 mt-1">{todayCount}</div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4">
+            <div className="text-sm text-slate-500">错误日志</div>
+            <div className="text-2xl font-bold text-red-500 mt-1">{errorCount}</div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4">
+            <div className="text-sm text-slate-500">涉及模块</div>
+            <div className="text-2xl font-bold text-blue-600 mt-1">{modules.length}</div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4">
+            <div className="text-sm text-slate-500">日志总数</div>
             <div className="text-2xl font-bold text-slate-800 mt-1">{logs.length}</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <div className="text-sm text-slate-500">成功率</div>
-            <div className="text-2xl font-bold text-green-600 mt-1">{successRate}%</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <div className="text-sm text-slate-500">失败数</div>
-            <div className="text-2xl font-bold text-red-500 mt-1">{failedCount}</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <div className="text-sm text-slate-500">平均响应时间</div>
-            <div className="text-2xl font-bold text-blue-600 mt-1">
-              {avgDuration < 1000 ? `${avgDuration}ms` : `${(avgDuration / 1000).toFixed(1)}s`}
-            </div>
           </CardContent>
         </Card>
       </div>
@@ -223,7 +204,7 @@ export default function OperationLogPage() {
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
               <Input
                 className="pl-9"
-                placeholder="搜索用户/操作/接口路径..."
+                placeholder="搜索模块 / 消息 / 详情..."
                 value={searchText}
                 onChange={(e) => setSearchText(e.target.value)}
               />
@@ -235,21 +216,23 @@ export default function OperationLogPage() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="">全部模块</SelectItem>
-                  {modules.map((m) => (
-                    <SelectItem key={m} value={m}>{m}</SelectItem>
+                  {modules.map((module) => (
+                    <SelectItem key={module} value={module}>{module}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
             <div className="w-32">
-              <Select value={statusFilter} onValueChange={setStatusFilter}>
+              <Select value={levelFilter} onValueChange={setLevelFilter}>
                 <SelectTrigger>
-                  <SelectValue placeholder="全部状态" />
+                  <SelectValue placeholder="全部级别" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="">全部状态</SelectItem>
-                  <SelectItem value="success">成功</SelectItem>
-                  <SelectItem value="failed">失败</SelectItem>
+                  <SelectItem value="">全部级别</SelectItem>
+                  <SelectItem value="info">信息</SelectItem>
+                  <SelectItem value="warn">警告</SelectItem>
+                  <SelectItem value="error">错误</SelectItem>
+                  <SelectItem value="debug">调试</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -261,94 +244,84 @@ export default function OperationLogPage() {
         <CardHeader className="pb-3">
           <CardTitle className="text-base font-medium flex items-center gap-2">
             <Clock className="w-4 h-4 text-blue-600" />
-            调用日志
+            系统运行日志
           </CardTitle>
         </CardHeader>
         <CardContent className="pt-0">
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>时间</TableHead>
-                  <TableHead>用户</TableHead>
-                  <TableHead>模块</TableHead>
-                  <TableHead>操作</TableHead>
-                  <TableHead>方法</TableHead>
-                  <TableHead>接口路径</TableHead>
-                  <TableHead>IP地址</TableHead>
-                  <TableHead>耗时</TableHead>
-                  <TableHead>状态</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filtered.length === 0 ? (
+          {loading ? (
+            <ListLoader />
+          ) : loadError ? (
+            <div className="py-12 text-center text-sm text-red-500">
+              {loadError}
+              <Button variant="outline" size="sm" className="ml-3" onClick={() => void loadLogs()}>
+                重试
+              </Button>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
                   <TableRow>
-                    <TableCell colSpan={9} className="text-center text-slate-400 py-12 text-sm">
-                      <FileText className="w-10 h-10 mx-auto mb-2 opacity-30" />
-                      暂无接口调用日志
-                    </TableCell>
+                    <TableHead>时间</TableHead>
+                    <TableHead>级别</TableHead>
+                    <TableHead>模块</TableHead>
+                    <TableHead>消息</TableHead>
+                    <TableHead>详情</TableHead>
                   </TableRow>
-                ) : (
-                  filtered.map((log) => (
-                    <TableRow key={log.id}>
-                      <TableCell className="text-slate-600 text-xs whitespace-nowrap">{log.time}</TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-1.5">
-                          <UserRound className="w-3.5 h-3.5 text-slate-400" />
-                          <span className="text-slate-700">{log.user}</span>
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-slate-600">{log.module}</TableCell>
-                      <TableCell className="text-slate-600">{log.action}</TableCell>
-                      <TableCell>
-                        <Badge className={`${methodColors[log.method] || 'bg-slate-100 text-slate-500'} text-xs`}>
-                          {log.method}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        <code className="text-xs text-blue-600 bg-blue-50 px-2 py-0.5 rounded">
-                          {log.path}
-                        </code>
-                      </TableCell>
-                      <TableCell className="text-slate-500 font-mono text-xs">{log.ip}</TableCell>
-                      <TableCell className="text-slate-600 text-xs">
-                        {log.duration < 1000 ? `${log.duration}ms` : `${(log.duration / 1000).toFixed(1)}s`}
-                      </TableCell>
-                      <TableCell>
-                        <Badge className={log.status === 'success' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}>
-                          {log.status === 'success' ? '成功' : '失败'}
-                        </Badge>
+                </TableHeader>
+                <TableBody>
+                  {filtered.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={5} className="text-center text-slate-400 py-12 text-sm">
+                        <FileText className="w-10 h-10 mx-auto mb-2 opacity-30" />
+                        暂无系统日志
                       </TableCell>
                     </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
-          </div>
+                  ) : (
+                    filtered.map((log) => {
+                      const style = levelStyles[log.level] || levelStyles.info;
+                      return (
+                        <TableRow key={log.id}>
+                          <TableCell className="text-slate-600 text-xs whitespace-nowrap">{formatTime(log.createdAt)}</TableCell>
+                          <TableCell>
+                            <Badge className={`${style.className} text-xs`}>{style.label}</Badge>
+                          </TableCell>
+                          <TableCell className="text-slate-600">{log.module}</TableCell>
+                          <TableCell className="text-slate-700 max-w-[320px] break-words">{log.message}</TableCell>
+                          <TableCell className="text-slate-500 text-xs max-w-[360px] break-words">{log.detail || '—'}</TableCell>
+                        </TableRow>
+                      );
+                    })
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+          )}
         </CardContent>
       </Card>
 
-      {/* 清空确认对话框 */}
       <Dialog open={clearOpen} onOpenChange={setClearOpen}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle>确认清空</DialogTitle>
+            <DialogTitle className="flex items-center gap-2">
+              <AlertTriangle className="w-5 h-5 text-amber-600" />
+              确认清空系统日志
+            </DialogTitle>
           </DialogHeader>
           <div className="py-2 text-sm text-slate-600">
-            确定要清空所有接口运维日志吗？此操作不可恢复。
+            将清空后端内存中的 {logs.length} 条系统日志，此操作不可恢复。
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setClearOpen(false)}>
               取消
             </Button>
-            <Button variant="destructive" onClick={handleClear}>
-              确认清空
+            <Button variant="destructive" onClick={() => void handleClear()} disabled={clearing}>
+              {clearing ? '清空中…' : '确认清空'}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      {/* 系统监控弹窗 */}
       <Dialog open={monitorOpen} onOpenChange={setMonitorOpen}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
