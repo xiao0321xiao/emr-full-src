@@ -297,19 +297,6 @@ const AdminClinicDetailPage: React.FC = () => {
     };
   }, [id]);
 
-  // 格式化就诊日期为"YYYY年MM月DD日 HH时MM分"
-  const formatVisitDate = (dateStr: string): string => {
-    const now = new Date();
-    const date = new Date(dateStr);
-    const baseDate = isNaN(date.getTime()) ? now : date;
-    const y = baseDate.getFullYear();
-    const m = String(baseDate.getMonth() + 1).padStart(2, '0');
-    const d = String(baseDate.getDate()).padStart(2, '0');
-    const h = String(now.getHours()).padStart(2, '0');
-    const min = String(now.getMinutes()).padStart(2, '0');
-    return `${y}年${m}月${d}日 ${h}时${min}分`;
-  };
-
   // 查看模式 iframe HTML（预加载签名 dataUrl + 默认盖章）
   const [viewHtml, setViewHtml] = useState<string>('');
 
