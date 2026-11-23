@@ -1900,10 +1900,24 @@ export class HisService implements OnModuleInit {
   }
 
   // 执行医嘱，记录执行护士和执行时间
-  async executeOrder(id: string, nurseName: string): Promise<void> {
+  async executeOrder(id: string, nurseName: string, remark?: string): Promise<void> {
+    const patch: Record<string, unknown> = { status: 'executed', nurseName, executedAt: new Date() };
+    const note = String(remark || '').trim();
+    if (note) {
+      /* 执行备注追加到 remark，不覆盖医生开嘱时写的备注 */
+      const current = await this.db
+        .select({ remark: hisOrders.remark })
+        .from(hisOrders)
+        .where(eq(hisOrders.id, id))
+        .limit(1);
+      if (current.length === 0) throw new NotFoundException('医嘱不存在');
+      const prev = String(current[0]?.remark || '').trim();
+      const tag = `执行备注：${note}`;
+      patch.remark = prev ? `${prev}；${tag}` : tag;
+    }
     const result = await this.db
       .update(hisOrders)
-      .set({ status: 'executed', nurseName, executedAt: new Date() })
+      .set(patch)
       .where(eq(hisOrders.id, id))
       .returning({ id: hisOrders.id });
     if (result.length === 0) throw new NotFoundException('医嘱不存在');

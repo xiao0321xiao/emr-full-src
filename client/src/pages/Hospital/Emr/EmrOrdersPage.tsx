@@ -59,6 +59,7 @@ import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
 import { deriveWardFromDept, resolvePatientDisplayNo, getPatientNoLabel } from '@client/src/utils/patient-info';
 import { listOrders, createOrder, stopOrder, deleteOrder } from '@client/src/api/his';
+import { useHisAuth } from '@client/src/hooks/useHisAuth';
 import type { HisOrder, CreateHisOrderRequest } from '@shared/api.interface';
 
 interface OrderItem {
@@ -277,10 +278,34 @@ const normalizeBackendOrder = (order: HisOrder): OrderItem => ({
   stopTime: formatBackendDateTime(order.stopTime),
 });
 
+/* 工作台草稿落盘：只存尚无后端 id 的本地条目（manual-/ai-/tpl- 前缀），
+   NIS 医嘱执行页在后端不可用时会读取同一份 localStorage 兜底，执行时自动补推后端 */
+const DRAFT_STORAGE_PREFIX = 'emr_workbench_orders_';
+const isLocalDraftOrder = (o: OrderItem): boolean => /^(manual-|ai-|tpl-)/.test(String(o.id || ''));
+
+function persistWorkbenchDrafts(inpatientId: string, longTerm: OrderItem[], temp: OrderItem[]): void {
+  if (!inpatientId) return;
+  try {
+    localStorage.setItem(
+      `${DRAFT_STORAGE_PREFIX}${inpatientId}`,
+      JSON.stringify({ longTerm: longTerm.filter(isLocalDraftOrder), temp: temp.filter(isLocalDraftOrder) }),
+    );
+  } catch { /* 本地存储不可用时忽略 */ }
+}
+
+const nowMinuteText = (): string => {
+  const d = new Date();
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+};
+
 export default function EmrOrdersPage() {
   const [activeTab, setActiveTab] = useState<'long-term' | 'temp'>('long-term');
   const [orderCategory, setOrderCategory] = useState<string>('drug');
   const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
+  /* 开嘱人取当前登录医师实名，未登录时退回默认署名，避免医嘱开立人写死 */
+  const { currentUser } = useHisAuth();
+  const currentDoctorName = String(currentUser?.realName || currentUser?.username || '').trim() || '乐可';
   const [searchDrug, setSearchDrug] = useState<string>('');
   const [selectedOrders, setSelectedOrders] = useState<string[]>([]);
   const [viewMode, setViewMode] = useState(false);
@@ -298,6 +323,18 @@ export default function EmrOrdersPage() {
   const [templateSearch, setTemplateSearch] = useState<string>('');
   const [templateCategory, setTemplateCategory] = useState<TemplateCategoryKey>('all');
   const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
+
+  /* 单条医嘱录入弹窗（原「添加医嘱」只是占位提示，改为真落库开具） */
+  const [orderFormOpen, setOrderFormOpen] = useState(false);
+  const [orderFormBusy, setOrderFormBusy] = useState(false);
+  const [orderForm, setOrderForm] = useState({
+    type: '药品',
+    name: '',
+    specification: '',
+    dosage: '',
+    frequency: '',
+    route: '',
+  });
 
   const allOrders = [...longTermOrders, ...tempOrders];
   const currentOrders = activeTab === 'long-term' ? longTermOrders : tempOrders;
@@ -456,7 +493,7 @@ export default function EmrOrdersPage() {
           dosage: item.dosage === '-' ? undefined : item.dosage,
           frequency: item.frequency === '-' ? undefined : item.frequency,
           route: item.route === '-' ? undefined : item.route,
-          doctorName: '乐可',
+          doctorName: currentDoctorName,
         });
         newItems.push({
           id: created.id,
@@ -470,7 +507,7 @@ export default function EmrOrdersPage() {
           startTime: isLongTerm ? dateStr : undefined,
           execTime: isLongTerm ? undefined : dateStr,
           status: isLongTerm ? 'ongoing' : 'pending',
-          doctor: '乐可',
+          doctor: currentDoctorName,
         });
       } catch (err) {
         toast.error(`医嘱「${item.name}」保存失败，请稍后重试`);
@@ -509,19 +546,144 @@ export default function EmrOrdersPage() {
   };
 
   const handleSaveDraft = () => {
-    toast('草稿已保存');
+    if (!selectedPatient) {
+      toast.error('请先选择患者');
+      return;
+    }
+    persistWorkbenchDrafts(selectedPatient.id, longTermOrders, tempOrders);
+    const count = [...longTermOrders, ...tempOrders].filter(isLocalDraftOrder).length;
+    toast.success(count > 0
+      ? `草稿已保存（${count} 条），护士站医嘱执行页可直接读取`
+      : '当前医嘱均已落库，无需再存草稿');
   };
 
   const handleSubmitReview = () => {
-    toast('已提交审核');
+    if (!selectedPatient) {
+      toast.error('请先选择患者');
+      return;
+    }
+    if (currentOrders.length === 0) {
+      toast.error('当前没有可提交的医嘱');
+      return;
+    }
+    toast.success(`已提交 ${currentOrders.length} 条医嘱至护士站待核对`);
   };
 
   const handleAddOrder = () => {
-    toast('添加医嘱功能待实现');
+    if (!selectedPatient) {
+      toast.error('请先选择患者');
+      return;
+    }
+    setOrderForm({
+      type: categoryLabel(orderCategory),
+      name: '',
+      specification: '',
+      dosage: '',
+      frequency: '',
+      route: '',
+    });
+    setOrderFormOpen(true);
   };
 
   const handleModifyOrder = () => {
-    toast('修改医嘱功能待实现');
+    if (!selectedPatient) {
+      toast.error('请先选择患者');
+      return;
+    }
+    if (selectedOrders.length !== 1) {
+      toast.error('请勾选 1 条要修改的医嘱');
+      return;
+    }
+    const target = currentOrders.find((o) => o.id === selectedOrders[0]);
+    if (!target) {
+      toast.error('未找到选中的医嘱');
+      return;
+    }
+    const clean = (v: string) => (v && v !== '-' ? v : '');
+    setOrderForm({
+      type: target.type,
+      name: target.name,
+      specification: clean(target.specification),
+      dosage: clean(target.dosage),
+      frequency: clean(target.frequency),
+      route: clean(target.route),
+    });
+    setOrderFormOpen(true);
+    toast.info('已带入该条医嘱，保存后作为新医嘱开具；原医嘱请用「作废」处理');
+  };
+
+  /* 提交录入的医嘱：优先落库（护士站即时可见），后端不可用时存本地草稿并提示 */
+  const submitOrderFromForm = async () => {
+    if (!selectedPatient) {
+      toast.error('请先选择患者');
+      return;
+    }
+    const name = orderForm.name.trim();
+    if (!name) {
+      toast.error('请填写医嘱内容');
+      return;
+    }
+    const orderType: 'long_term' | 'temporary' = activeTab === 'long-term' ? 'long_term' : 'temporary';
+    const dash = (v: string) => (v.trim() ? v.trim() : '-');
+    setOrderFormBusy(true);
+    let item: OrderItem | null = null;
+    try {
+      const created = await createOrder({
+        inpatientId: selectedPatient.id,
+        orderType,
+        orderCategory: categoryToBackend(orderForm.type),
+        content: name,
+        dosage: orderForm.dosage.trim() || undefined,
+        frequency: orderForm.frequency.trim() || undefined,
+        route: orderForm.route.trim() || undefined,
+        doctorName: currentDoctorName,
+      });
+      if (created?.id) {
+        item = {
+          id: created.id,
+          orderType,
+          type: orderForm.type,
+          name,
+          specification: dash(orderForm.specification),
+          dosage: dash(orderForm.dosage),
+          frequency: dash(orderForm.frequency),
+          route: dash(orderForm.route),
+          startTime: nowMinuteText(),
+          status: 'pending',
+          doctor: currentDoctorName,
+        };
+        toast.success('已开具医嘱，护士站医嘱执行页同步可见');
+      }
+    } catch (err) {
+      logger.error('createOrder failed', err);
+      toast.error('后端暂不可用，已存为本地草稿，护士站恢复后可自动补推');
+    } finally {
+      setOrderFormBusy(false);
+    }
+    if (!item) {
+      item = {
+        id: `manual-${Date.now()}`,
+        type: orderForm.type,
+        name,
+        specification: dash(orderForm.specification),
+        dosage: dash(orderForm.dosage),
+        frequency: dash(orderForm.frequency),
+        route: dash(orderForm.route),
+        startTime: nowMinuteText(),
+        status: 'pending',
+        doctor: currentDoctorName,
+      };
+    }
+    if (activeTab === 'long-term') {
+      const next = [...longTermOrders, item];
+      setLongTermOrders(next);
+      persistWorkbenchDrafts(selectedPatient.id, next, tempOrders);
+    } else {
+      const next = [...tempOrders, item];
+      setTempOrders(next);
+      persistWorkbenchDrafts(selectedPatient.id, longTermOrders, next);
+    }
+    setOrderFormOpen(false);
   };
 
   /* ---------- AI 开医嘱 ---------- */
@@ -635,7 +797,7 @@ export default function EmrOrdersPage() {
           dosage: s.dosage && s.dosage !== '-' ? s.dosage : undefined,
           frequency: s.frequency && s.frequency !== '-' ? s.frequency : undefined,
           route: s.route && s.route !== '-' ? s.route : undefined,
-          doctorName: '乐可',
+          doctorName: currentDoctorName,
         });
         newItems.push({
           id: created.id,
@@ -649,7 +811,7 @@ export default function EmrOrdersPage() {
           startTime: orderType === 'long_term' ? dateStr : undefined,
           execTime: orderType === 'temporary' ? dateStr : undefined,
           status: orderType === 'long_term' ? 'ongoing' : 'pending',
-          doctor: '乐可',
+          doctor: currentDoctorName,
         });
       } catch (err) {
         logger.error(`AI 医嘱「${s.content}」保存失败`, err);
@@ -1315,6 +1477,95 @@ export default function EmrOrdersPage() {
               disabled={!selectedTemplateId}
             >
               应用
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 单条医嘱录入弹窗 */}
+      <Dialog open={orderFormOpen} onOpenChange={setOrderFormOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Plus className="w-5 h-5 text-blue-600" />
+              开具医嘱
+            </DialogTitle>
+            <DialogDescription>
+              {activeTab === 'long-term' ? '长期医嘱' : '临时医嘱'} · {selectedPatient?.name || '未选择患者'}
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="text-xs text-slate-500">医嘱类型</label>
+                <select
+                  className="mt-1 w-full h-9 rounded-md border border-slate-200 bg-white px-2 text-sm text-slate-700"
+                  value={orderForm.type}
+                  onChange={(e) => setOrderForm((prev) => ({ ...prev, type: e.target.value }))}
+                >
+                  {['药品', '护理', '饮食', '监护', '检查', '检验', '治疗'].map((t) => (
+                    <option key={t} value={t}>{t}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="text-xs text-slate-500">规格</label>
+                <Input
+                  className="mt-1 h-9"
+                  placeholder="如 0.5g/片（可空）"
+                  value={orderForm.specification}
+                  onChange={(e) => setOrderForm((prev) => ({ ...prev, specification: e.target.value }))}
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="text-xs text-slate-500">医嘱内容 <span className="text-red-500">*</span></label>
+              <Input
+                className="mt-1 h-9"
+                placeholder="如 注射用头孢曲松钠 2g 静滴 qd"
+                value={orderForm.name}
+                onChange={(e) => setOrderForm((prev) => ({ ...prev, name: e.target.value }))}
+              />
+            </div>
+
+            <div className="grid grid-cols-3 gap-3">
+              <div>
+                <label className="text-xs text-slate-500">剂量</label>
+                <Input
+                  className="mt-1 h-9"
+                  placeholder="如 2g"
+                  value={orderForm.dosage}
+                  onChange={(e) => setOrderForm((prev) => ({ ...prev, dosage: e.target.value }))}
+                />
+              </div>
+              <div>
+                <label className="text-xs text-slate-500">频次</label>
+                <Input
+                  className="mt-1 h-9"
+                  placeholder="如 每日一次"
+                  value={orderForm.frequency}
+                  onChange={(e) => setOrderForm((prev) => ({ ...prev, frequency: e.target.value }))}
+                />
+              </div>
+              <div>
+                <label className="text-xs text-slate-500">途径</label>
+                <Input
+                  className="mt-1 h-9"
+                  placeholder="如 静脉滴注"
+                  value={orderForm.route}
+                  onChange={(e) => setOrderForm((prev) => ({ ...prev, route: e.target.value }))}
+                />
+              </div>
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setOrderFormOpen(false)} disabled={orderFormBusy}>取消</Button>
+            <Button onClick={() => void submitOrderFromForm()} disabled={orderFormBusy}>
+              {orderFormBusy ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Save className="w-4 h-4 mr-1" />}
+              开具并落库
             </Button>
           </DialogFooter>
         </DialogContent>

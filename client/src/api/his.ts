@@ -279,8 +279,9 @@ export async function executeOrder(
   id: string,
   nurseName: string,
   nurseSignatureUrl?: string,
+  remark?: string,
 ): Promise<void> {
-  await axiosForBackend.post(`/api/his/orders/${id}/execute`, { nurseName, nurseSignatureUrl });
+  await axiosForBackend.post(`/api/his/orders/${id}/execute`, { nurseName, nurseSignatureUrl, remark });
 }
 
 export async function stopOrder(id: string): Promise<void> {
