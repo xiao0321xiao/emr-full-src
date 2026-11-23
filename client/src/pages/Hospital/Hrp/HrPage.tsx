@@ -9,7 +9,6 @@ import {
   Download,
   Plus,
   X,
-  FileText,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
@@ -61,6 +60,17 @@ export default function HrPage() {
   const [deptFilter, setDeptFilter] = useState('all');
   const [titleFilter, setTitleFilter] = useState('all');
   const [showDetail, setShowDetail] = useState<HrpUser | null>(null);
+
+  type AttendanceStatus = '出勤' | '事假' | '病假' | '出差' | '缺勤';
+  interface AttendanceRec {
+    status: AttendanceStatus;
+    days: number;
+    remark: string;
+  }
+  const [attendanceMonth, setAttendanceMonth] = useState(new Date().toISOString().slice(0, 7));
+  const [attendance, setAttendance] = useHrpStorage<Record<string, Record<string, AttendanceRec>>>('attendance', {});
+  const [salaryBase, setSalaryBase] = useHrpStorage<Record<string, number>>('salary_base', {});
+
 
   // 从 /api/his/users 加载员工数据
   useEffect(() => {
@@ -134,6 +144,90 @@ export default function HrPage() {
   };
 
   const activeCount = allEmployees.filter((e) => e.status !== '离职').length;
+
+  const monthDays = useMemo(() => {
+    const [y, m] = attendanceMonth.split('-').map(Number);
+    return new Date(y, m, 0).getDate();
+  }, [attendanceMonth]);
+
+  const monthRecords = attendance[attendanceMonth] || {};
+  const getAttend = (empId: string): AttendanceRec =>
+    monthRecords[empId] || { status: '出勤', days: monthDays, remark: '' };
+
+  const updateAttend = (empId: string, patch: Partial<AttendanceRec>) => {
+    setAttendance((prev) => {
+      const current = prev[attendanceMonth]?.[empId] || { status: '出勤' as AttendanceStatus, days: monthDays, remark: '' };
+      return {
+        ...prev,
+        [attendanceMonth]: {
+          ...(prev[attendanceMonth] || {}),
+          [empId]: { ...current, ...patch },
+        },
+      };
+    });
+  };
+
+  const attendSummary = useMemo(() => {
+    const counts: Record<string, number> = { 出勤: 0, 事假: 0, 病假: 0, 出差: 0, 缺勤: 0 };
+    for (const emp of allEmployees) {
+      if (emp.status === '离职') continue;
+      const rec = monthRecords[emp.id] || { status: '出勤', days: monthDays, remark: '' };
+      counts[rec.status] = (counts[rec.status] || 0) + 1;
+    }
+    return counts;
+  }, [allEmployees, monthRecords, monthDays]);
+
+  const handleExportAttendance = () => {
+    const list = allEmployees.filter((e) => e.status !== '离职');
+    if (list.length === 0) {
+      toast.warning('暂无员工可导出');
+      return;
+    }
+    const rows = list.map((e) => {
+      const rec = getAttend(e.id);
+      return [e.id, e.name, e.department, rec.status, rec.days, monthDays - rec.days, rec.remark || '-'];
+    });
+    exportToCSV(`考勤记录_${attendanceMonth}.csv`, ['工号', '姓名', '科室', '考勤状态', '计薪天数', '缺勤天数', '备注'], rows);
+    toast.success('考勤记录已导出');
+  };
+
+  const salaryRows = useMemo(() => {
+    return allEmployees
+      .filter((e) => e.status !== '离职')
+      .map((e) => {
+        const rec = getAttend(e.id);
+        const base = salaryBase[e.id] ?? e.salary ?? 0;
+        const dailyWage = base > 0 ? base / 21.75 : 0;
+        const absenceDays = Math.max(0, 21.75 - rec.days);
+        const deduction = Math.round(dailyWage * absenceDays * 100) / 100;
+        const net = Math.round((base - deduction) * 100) / 100;
+        return { emp: e, base, rec, dailyWage, deduction, net };
+      });
+  }, [allEmployees, salaryBase, monthRecords, monthDays]);
+
+  const handleExportSalary = () => {
+    if (salaryRows.length === 0) {
+      toast.warning('暂无员工可导出');
+      return;
+    }
+    const rows = salaryRows.map((r) => [
+      r.emp.id,
+      r.emp.name,
+      r.emp.department,
+      r.emp.title,
+      r.base,
+      r.rec.days,
+      r.dailyWage.toFixed(2),
+      r.deduction.toFixed(2),
+      r.net.toFixed(2),
+    ]);
+    exportToCSV(
+      `薪酬表_${attendanceMonth}.csv`,
+      ['工号', '姓名', '科室', '职位', '基本工资', '计薪天数', '日薪', '缺勤扣款', '实发工资'],
+      rows
+    );
+    toast.success('薪酬表已导出');
+  };
 
   return (
     <div className="space-y-4">
@@ -288,16 +382,188 @@ export default function HrPage() {
             </TabsContent>
 
             <TabsContent value="attendance" className="p-0 pt-0">
-              <div className="p-12 text-center text-slate-400 text-sm">
-                <FileText className="w-12 h-12 mx-auto mb-3 text-slate-300" />
-                考勤管理模块开发中
+              <div className="px-4 py-3 flex items-center gap-3 flex-wrap border-b border-slate-100">
+                <span className="text-sm text-slate-600">考勤月份</span>
+                <Input
+                  type="month"
+                  value={attendanceMonth}
+                  onChange={(e) => setAttendanceMonth(e.target.value || new Date().toISOString().slice(0, 7))}
+                  className="h-9 w-40 text-sm"
+                />
+                <div className="flex items-center gap-2 flex-wrap text-xs">
+                  {(['出勤', '事假', '病假', '出差', '缺勤'] as AttendanceStatus[]).map((s) => (
+                    <Badge
+                      key={s}
+                      variant="outline"
+                      className={
+                        s === '出勤'
+                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                          : s === '缺勤'
+                            ? 'bg-red-50 text-red-700 border-red-200'
+                            : 'bg-amber-50 text-amber-700 border-amber-200'
+                      }
+                    >
+                      {s} {attendSummary[s] || 0}
+                    </Badge>
+                  ))}
+                </div>
+                <div className="ml-auto flex items-center gap-2">
+                  <span className="text-xs text-slate-400">当月 {monthDays} 天 · 计薪基准 21.75 天</span>
+                  <Button variant="outline" size="sm" onClick={handleExportAttendance}>
+                    <Download className="w-4 h-4 mr-1" />
+                    导出考勤
+                  </Button>
+                </div>
+              </div>
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>工号</TableHead>
+                      <TableHead>姓名</TableHead>
+                      <TableHead>科室</TableHead>
+                      <TableHead>考勤状态</TableHead>
+                      <TableHead className="w-28">计薪天数</TableHead>
+                      <TableHead className="w-32">缺勤天数</TableHead>
+                      <TableHead>备注</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {loading ? (
+                      <TableRow>
+                        <TableCell colSpan={7} className="text-center py-10 text-slate-400">
+                          <Spinner className="w-5 h-5 mx-auto" />
+                        </TableCell>
+                      </TableRow>
+                    ) : allEmployees.filter((e) => e.status !== '离职').length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={7} className="text-center py-10 text-slate-400 text-sm">
+                          暂无在职员工，请先在员工列表新增或同步人员
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      allEmployees.filter((e) => e.status !== '离职').map((emp) => {
+                        const rec = getAttend(emp.id);
+                        return (
+                          <TableRow key={emp.id}>
+                            <TableCell className="text-xs text-slate-500">{emp.id}</TableCell>
+                            <TableCell className="text-sm text-slate-800">{emp.name}</TableCell>
+                            <TableCell className="text-sm text-slate-600">{emp.department}</TableCell>
+                            <TableCell>
+                              <Select
+                                value={rec.status}
+                                onValueChange={(v) => updateAttend(emp.id, { status: v as AttendanceStatus })}
+                              >
+                                <SelectTrigger className="h-8 w-24 text-sm">
+                                  <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {(['出勤', '事假', '病假', '出差', '缺勤'] as AttendanceStatus[]).map((s) => (
+                                    <SelectItem key={s} value={s}>{s}</SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            </TableCell>
+                            <TableCell>
+                              <Input
+                                type="number"
+                                min={0}
+                                max={monthDays}
+                                value={rec.days}
+                                onChange={(e) => updateAttend(emp.id, { days: Math.max(0, Math.min(monthDays, Number(e.target.value) || 0)) })}
+                                className="h-8 w-20 text-sm"
+                              />
+                            </TableCell>
+                            <TableCell className="text-sm text-slate-600">{Math.max(0, monthDays - rec.days)}</TableCell>
+                            <TableCell>
+                              <Input
+                                value={rec.remark}
+                                onChange={(e) => updateAttend(emp.id, { remark: e.target.value })}
+                                placeholder="如：外出进修"
+                                className="h-8 text-sm"
+                              />
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })
+                    )}
+                  </TableBody>
+                </Table>
               </div>
             </TabsContent>
 
             <TabsContent value="salary" className="p-0 pt-0">
-              <div className="p-12 text-center text-slate-400 text-sm">
-                <FileText className="w-12 h-12 mx-auto mb-3 text-slate-300" />
-                薪酬管理模块开发中
+              <div className="px-4 py-3 flex items-center gap-3 flex-wrap border-b border-slate-100">
+                <span className="text-sm text-slate-600">薪酬月份</span>
+                <Input
+                  type="month"
+                  value={attendanceMonth}
+                  onChange={(e) => setAttendanceMonth(e.target.value || new Date().toISOString().slice(0, 7))}
+                  className="h-9 w-40 text-sm"
+                />
+                <span className="text-xs text-slate-400">
+                  基本工资可直接修改并保存；实发工资 = 基本工资 − 缺勤扣款（日薪 = 基本工资/21.75）
+                </span>
+                <Button variant="outline" size="sm" className="ml-auto" onClick={handleExportSalary}>
+                  <Download className="w-4 h-4 mr-1" />
+                  导出薪酬表
+                </Button>
+              </div>
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>工号</TableHead>
+                      <TableHead>姓名</TableHead>
+                      <TableHead>科室</TableHead>
+                      <TableHead>职位</TableHead>
+                      <TableHead className="w-32">基本工资(元)</TableHead>
+                      <TableHead className="w-24">计薪天数</TableHead>
+                      <TableHead className="w-24">日薪(元)</TableHead>
+                      <TableHead className="w-28">缺勤扣款(元)</TableHead>
+                      <TableHead className="w-28">实发工资(元)</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {loading ? (
+                      <TableRow>
+                        <TableCell colSpan={9} className="text-center py-10 text-slate-400">
+                          <Spinner className="w-5 h-5 mx-auto" />
+                        </TableCell>
+                      </TableRow>
+                    ) : salaryRows.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={9} className="text-center py-10 text-slate-400 text-sm">
+                          暂无在职员工，请先在员工列表新增或同步人员
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      salaryRows.map((r) => (
+                        <TableRow key={r.emp.id}>
+                          <TableCell className="text-xs text-slate-500">{r.emp.id}</TableCell>
+                          <TableCell className="text-sm text-slate-800">{r.emp.name}</TableCell>
+                          <TableCell className="text-sm text-slate-600">{r.emp.department}</TableCell>
+                          <TableCell className="text-sm text-slate-600">{r.emp.title}</TableCell>
+                          <TableCell>
+                            <Input
+                              type="number"
+                              min={0}
+                              value={r.base}
+                              onChange={(e) =>
+                                setSalaryBase((prev) => ({ ...prev, [r.emp.id]: Math.max(0, Number(e.target.value) || 0) }))
+                              }
+                              className="h-8 w-24 text-sm"
+                            />
+                          </TableCell>
+                          <TableCell className="text-sm text-slate-600">{r.rec.days}</TableCell>
+                          <TableCell className="text-sm text-slate-600">{r.dailyWage.toFixed(2)}</TableCell>
+                          <TableCell className="text-sm text-red-600">{r.deduction.toFixed(2)}</TableCell>
+                          <TableCell className="text-sm font-medium text-slate-800">{r.net.toFixed(2)}</TableCell>
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
               </div>
             </TabsContent>
           </Tabs>
