@@ -38,15 +38,33 @@ import {
 import type { OverlayImage } from './export-a4-image';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 
+const parseVisitDateParts = (
+  value?: string,
+): { y: number; mo: number; d: number; h: number | null; mi: number | null } | null => {
+  if (!value) return null;
+  const match = value.match(
+    /(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?/,
+  );
+  if (!match) return null;
+  return {
+    y: Number(match[1]),
+    mo: Number(match[2]),
+    d: Number(match[3]),
+    h: match[4] !== undefined ? Number(match[4]) : null,
+    mi: match[5] !== undefined ? Number(match[5]) : null,
+  };
+};
+
 const formatVisitDate = (dateStr: string): string => {
-  const now = new Date();
-  const date = new Date(dateStr);
-  const baseDate = isNaN(date.getTime()) ? now : date;
-  const y = baseDate.getFullYear();
-  const m = String(baseDate.getMonth() + 1).padStart(2, '0');
-  const d = String(baseDate.getDate()).padStart(2, '0');
-  const h = String(now.getHours()).padStart(2, '0');
-  const min = String(now.getMinutes()).padStart(2, '0');
+  const visit = parseVisitDateParts(dateStr);
+  if (!visit) return dateStr || '—';
+  const y = visit.y;
+  const m = String(visit.mo).padStart(2, '0');
+  const d = String(visit.d).padStart(2, '0');
+  // 只有就诊日期本身带时间时才显示时分，绝不用当前时钟补时间
+  if (visit.h === null || visit.mi === null) return `${y}年${m}月${d}日`;
+  const h = String(visit.h).padStart(2, '0');
+  const min = String(visit.mi).padStart(2, '0');
   return `${y}年${m}月${d}日 ${h}时${min}分`;
 };
 
@@ -140,18 +158,33 @@ const appendResultsToScaleNames = (
 const dedupAuxExam = (text: string): string => {
   if (!text) return text;
   const lines = text.split('\n').filter((l) => l.trim());
-  const seen = new Map<string, { name: string; line: string; nameLen: number }>();
+  const seen = new Map<
+    string,
+    { name: string; line: string; nameLen: number; hasResult: boolean }
+  >();
   for (const line of lines) {
     const idx = line.indexOf('：');
-    if (idx === -1) {
-      seen.set(line, { name: line, line, nameLen: line.length });
-      continue;
-    }
-    const name = line.slice(0, idx).trim();
-    const shortKey = name.replace(/（.*?）/g, '').trim().toLowerCase();
+    const rawName = (idx === -1 ? line : line.slice(0, idx)).trim();
+    // 先剥掉【待查】/【已查】等状态前缀，避免同一检查项因状态不同被当成两条
+    const cleanName = rawName
+      .replace(/^【待查】|^\[待查\]|^【已查】|^\[已查\]/g, '')
+      .replace(/（扫码测评）/g, '')
+      .trim();
+    if (!cleanName) continue;
+    const shortKey = cleanName.replace(/（.*?）/g, '').trim().toLowerCase();
+    const hasResult = idx !== -1 && line.slice(idx + 1).trim().length > 0;
     const existing = seen.get(shortKey);
-    if (!existing || name.length > existing.nameLen) {
-      seen.set(shortKey, { name, line, nameLen: name.length });
+    if (
+      !existing ||
+      cleanName.length > existing.nameLen ||
+      (hasResult && !existing.hasResult)
+    ) {
+      seen.set(shortKey, {
+        name: cleanName,
+        line,
+        nameLen: cleanName.length,
+        hasResult,
+      });
     }
   }
   return Array.from(seen.values()).map((v) => v.line).join('\n');
