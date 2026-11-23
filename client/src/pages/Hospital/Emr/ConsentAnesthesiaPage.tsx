@@ -895,7 +895,7 @@ export default function ConsentAnesthesiaPage() {
           }
            @page {
              size: A4 portrait;
-             margin: 15mm;
+             margin: 20mm;
            }
         }
       `}</style>

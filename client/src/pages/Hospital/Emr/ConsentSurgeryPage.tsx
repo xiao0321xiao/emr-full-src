@@ -573,7 +573,7 @@ export default function ConsentSurgeryPage() {
         display: inline-block;
         min-width: 60mm;
         text-align: center;
-        padding: 8mm 4mm 6mm;
+        padding: 20mm 18mm 18mm;
         break-inside: avoid;
         page-break-inside: auto;
         overflow: visible;
@@ -774,7 +774,7 @@ export default function ConsentSurgeryPage() {
           }
            @page {
              size: A4 portrait;
-             margin: 15mm;
+             margin: 20mm;
            }
            [data-seal-area],
            .seal-area,
@@ -1496,7 +1496,7 @@ export default function ConsentSurgeryPage() {
           fontSize: '14px',
           lineHeight: 1.8,
           color: '#000',
-          padding: '17mm 18mm 15mm',
+          padding: '20mm 18mm 18mm',
           boxSizing: 'border-box',
         }}
       >
@@ -1833,7 +1833,7 @@ export default function ConsentSurgeryPage() {
               display: 'inline-block',
               minWidth: '60mm',
               textAlign: 'center',
-              padding: '8mm 4mm 6mm',
+              padding: '20mm 18mm 18mm',
               breakInside: 'avoid',
               pageBreakInside: 'avoid',
               overflow: 'visible',

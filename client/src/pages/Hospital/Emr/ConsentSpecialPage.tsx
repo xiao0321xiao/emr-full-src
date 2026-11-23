@@ -1005,7 +1005,7 @@ export default function ConsentSpecialPage() {
           }
            @page {
              size: A4 portrait;
-             margin: 15mm;
+             margin: 20mm;
            }
         }
       `}</style>
@@ -1025,7 +1025,7 @@ export default function ConsentSpecialPage() {
           fontSize: '14px',
           lineHeight: 1.8,
           color: '#000',
-          padding: '17mm 18mm 15mm',
+          padding: '20mm 18mm 18mm',
           boxSizing: 'border-box',
         }}
       >
