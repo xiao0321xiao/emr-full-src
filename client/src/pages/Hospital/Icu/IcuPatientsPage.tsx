@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { listInpatients } from '@client/src/api/his';
+import type { HisInpatient } from '@shared/api.interface';
 import { formatAge } from '@shared/utils/age';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -47,15 +49,43 @@ interface IcuPatient {
   status: 'critical' | 'serious' | 'stable' | 'improving';
 }
 
-const MOCK_PATIENTS: IcuPatient[] = [];
-
 export default function IcuPatientsPage() {
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [ventFilter, setVentFilter] = useState('all');
+  const [patients, setPatients] = useState<IcuPatient[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const filtered = MOCK_PATIENTS.filter((p) => {
+  useEffect(() => {
+    let active = true;
+    listInpatients({ page: 1, pageSize: 300 })
+      .then((res) => {
+        if (!active) return;
+        const icuWards = (res?.items ?? []).filter((p: HisInpatient) => {
+          const dept = `${p.currentDeptName ?? ''}${p.admittingDeptName ?? ''}`;
+          return dept.includes('ICU') || dept.includes('重症');
+        });
+        setPatients(icuWards.map((p: HisInpatient) => ({
+          id: p.id,
+          bedNo: p.bedNo ?? '—',
+          name: p.patientName,
+          gender: (p as unknown as { gender?: string }).gender ?? '—',
+          age: (p as unknown as { age?: number }).age ?? 0,
+          diagnosis: p.diagnosis ?? '—',
+          admitTime: p.admissionDate ?? '—',
+          apacheScore: 0,
+          ventilator: false,
+          ventDays: 0,
+          status: 'stable' as const,
+        })));
+      })
+      .catch(() => { if (active) setPatients([]); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, []);
+
+  const filtered = patients.filter((p) => {
     const matchKw = p.name.includes(search) || p.bedNo.includes(search) || p.diagnosis.includes(search);
     const matchStatus = statusFilter === 'all' || p.status === statusFilter;
     const matchVent = ventFilter === 'all' || (ventFilter === 'yes' ? p.ventilator : !p.ventilator);
@@ -81,10 +111,26 @@ export default function IcuPatientsPage() {
   };
 
   const stats = {
-    total: MOCK_PATIENTS.length,
-    critical: MOCK_PATIENTS.filter((p) => p.status === 'critical').length,
-    ventilator: MOCK_PATIENTS.filter((p) => p.ventilator).length,
-    improving: MOCK_PATIENTS.filter((p) => p.status === 'improving').length,
+    total: patients.length,
+    critical: patients.filter((p) => p.status === 'critical').length,
+    ventilator: patients.filter((p) => p.ventilator).length,
+    improving: patients.filter((p) => p.status === 'improving').length,
+  };
+
+  const handleExport = () => {
+    if (filtered.length === 0) {
+      toast.info('暂无可导出的ICU患者');
+      return;
+    }
+    const lines = ['床号,姓名,性别,年龄,诊断,入院日期'];
+    filtered.forEach((p) => lines.push([p.bedNo, p.name, p.gender, p.age, p.diagnosis, p.admitTime].join(',')));
+    const blob = new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = `ICU患者名单_${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    URL.revokeObjectURL(link.href);
+    toast.success('已导出ICU患者名单');
   };
 
   return (
@@ -103,7 +149,7 @@ export default function IcuPatientsPage() {
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="outline" onClick={() => toast.success('已导出患者名单')}>
+          <Button variant="outline" onClick={handleExport}>
             <Download className="w-4 h-4 mr-1" />
             导出
           </Button>
