@@ -34,6 +34,7 @@ import { type Patient } from '@client/src/data/patients';
 import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { printDocument } from './utils/print-utils';
+import { exportXiangyaImage } from '@client/src/utils/xiangya-print';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 
 const FULL_WIDTH_SPACES = '\u3000\u3000\u3000\u3000\u3000';
@@ -172,52 +173,9 @@ export default function ConsentSelfPayPage() {
   }, 0);
 
   const handleExportImage = () => {
-    const container = document.createElement('div');
-    container.style.cssText = `
-      position: fixed;
-      left: -99999px;
-      top: 0;
-      width: 755px;
-      background: #fff;
-      padding: 20mm 18mm 18mm;
-      box-sizing: border-box;
-      font-family: "SimSun", "宋体", serif;
-      visibility: hidden;
-      pointer-events: none;
-    `;
-    const iframe = document.createElement('iframe');
-    iframe.style.cssText = 'width: 100%; border: none;';
-    container.appendChild(iframe);
-    document.body.appendChild(container);
-
-    const doc = iframe.contentDocument;
-    if (!doc) {
-      document.body.removeChild(container);
-      return;
-    }
-    doc.open();
-    doc.write(buildPrintHtml());
-    doc.close();
-
-    const doExport = () => {
-      if (!iframe.contentDocument || !iframe.contentDocument.body) return;
-      const body = iframe.contentDocument.body;
-      import('@client/src/utils/export-a4-image')
-        .then(({ exportA4PagedImages }) => {
-          return exportA4PagedImages(body, {
-            fileName: '自费知情同意书',
-          });
-        })
-        .then(() => { document.body.removeChild(container); })
-        .catch(() => { document.body.removeChild(container); });
-    };
-
-    iframe.onload = () => {
-      setTimeout(doExport, 300);
-    };
-    setTimeout(() => {
-      if (iframe.contentDocument?.body) doExport();
-    }, 1000);
+    exportXiangyaImage(buildPrintHtml(), '自费项目知情同意书')
+      .then(() => toast.success('导出图片成功'))
+      .catch(() => toast.error('导出图片失败'));
   };
 
   const buildPrintHtml = (data?: SelfPayData): string => {
@@ -417,48 +375,9 @@ export default function ConsentSelfPayPage() {
       signatureDate: '',
       noticeContent: '',
     };
-    const container = document.createElement('div');
-    container.style.cssText = `
-      position: fixed;
-      left: -99999px;
-      top: 0;
-      width: 755px;
-      background: #fff;
-      padding: 20mm 18mm 18mm;
-      box-sizing: border-box;
-      font-family: "SimSun", "宋体", serif;
-      visibility: hidden;
-      pointer-events: none;
-    `;
-    const iframe = document.createElement('iframe');
-    iframe.style.cssText = 'width: 100%; border: none;';
-    container.appendChild(iframe);
-    document.body.appendChild(container);
-
-    const doc = iframe.contentDocument;
-    if (!doc) {
-      document.body.removeChild(container);
-      return;
-    }
-    doc.open();
-    doc.write(buildPrintHtml(emptyData));
-    doc.close();
-
-    const doExport = () => {
-      if (!iframe.contentDocument || !iframe.contentDocument.body) return;
-      const body = iframe.contentDocument.body;
-      import('@client/src/utils/export-a4-image')
-        .then(({ exportA4PagedImages }) => {
-          return exportA4PagedImages(body, { fileName: '自费项目知情同意书-模板' });
-        })
-        .then(() => { document.body.removeChild(container); })
-        .catch(() => { document.body.removeChild(container); });
-    };
-
-    iframe.onload = () => { setTimeout(doExport, 300); };
-    setTimeout(() => {
-      if (iframe.contentDocument?.body) doExport();
-    }, 1000);
+    exportXiangyaImage(buildPrintHtml(emptyData), '自费项目知情同意书-模板')
+      .then(() => toast.success('模板导出成功'))
+      .catch(() => { /* 错误已由 exportA4PagedImages 统一 toast */ });
   };
 
   const handlePrint = () => {
