@@ -172,7 +172,7 @@ export default function ConsentAnesthesiaPage() {
   const initialState: AnesthesiaData = {
     selectedPatientId: '',
     patientName: '',
-    patientGender: '男',
+    patientGender: '',
     patientAge: '',
     department: '',
     bedNo: '',

@@ -239,7 +239,7 @@ export default function ConsentInvoluntaryPage() {
   const handleExportTemplate = () => {
     const emptyData: InvoluntaryPrintData = {
       patientName: '',
-      patientGender: '男',
+      patientGender: '',
       patientAge: '',
       department: '',
       bedNo: '',
