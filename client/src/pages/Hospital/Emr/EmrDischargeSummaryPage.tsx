@@ -134,7 +134,7 @@ export default function EmrDischargeSummaryPage() {
   ${buildDocumentHeaderHtml({ title: '出院记录', titleEn: 'DISCHARGE SUMMARY', emblemUrl })}
   <div class="print-patient-info">
     <div>姓名：${patient?.name || ''} &nbsp; 性别：${patient?.gender || ''} &nbsp; 年龄：${formatAge(patient?.age)}</div>
-    <div>${formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo })}</div>
+    <div>${formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo })} &nbsp; 入院：${formatDateTime(patient?.admissionDate)}</div>
   </div>
   <div class="print-body">
     <pre class="print-pre">${content.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>

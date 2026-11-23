@@ -83,7 +83,7 @@ export default function EmrOrderExecutionPage() {
       : nailongEmblem;
 
     const rowsHtml = filtered.length === 0
-      ? '<tr><td colspan="11" style="text-align:center;padding:40px;color:#94a3b8;">暂无执行记录</td></tr>'
+      ? '<tr><td colspan="12" style="text-align:center;padding:40px;color:#94a3b8;">暂无执行记录</td></tr>'
       : filtered.map((record: ExecutionRecord, idx: number) => `
         <tr>
           <td style="text-align:center;">${idx + 1}</td>
@@ -97,6 +97,7 @@ export default function EmrOrderExecutionPage() {
           <td>${escapeHtml(record.executedBy || '-')}</td>
           <td>${escapeHtml(record.executedAt || '-')}</td>
           <td>${escapeHtml(record.ward)}</td>
+          <td style="text-align:center;">${escapeHtml(record.status)}</td>
         </tr>
       `).join('');
 
@@ -153,6 +154,7 @@ export default function EmrOrderExecutionPage() {
         <th style="width:8%;">执行人</th>
         <th style="width:11%;">执行时间</th>
         <th style="width:5%;">科室</th>
+        <th style="width:8%;">状态</th>
       </tr>
     </thead>
     <tbody>
