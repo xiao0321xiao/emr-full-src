@@ -199,7 +199,7 @@ export default function QualityFinalPage() {
     let grade: FinalQualityRecord['grade'] = '甲级';
     if (numScore < 80) grade = '丙级';
     else if (numScore < 90) grade = '乙级';
-    const reviewer = String(currentUser?.realName || currentUser?.username || '').trim() || '当前用户';
+    const reviewer = String(currentUser?.realName || currentUser?.username || '').trim() || '未签名';
     const reviewedAt = new Date().toISOString().slice(0, 10);
     const currentDefects = currentRecord?.defects ?? 0;
 

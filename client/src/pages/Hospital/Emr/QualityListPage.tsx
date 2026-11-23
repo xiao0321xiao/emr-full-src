@@ -207,7 +207,7 @@ function scoreColor(score: number): string {
 export default function QualityListPage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
   const { currentUser } = useHisAuth();
-  const qcDoctorName = currentUser?.realName || '未签名';
+  const qcDoctorName = currentUser?.realName || currentUser?.username || '未签名';
   const [records, setRecords] = useState<QualityRecord[]>([]);
   const [qcDialogOpen, setQcDialogOpen] = useState(false);
   const [currentQcId, setCurrentQcId] = useState<string | null>(null);
