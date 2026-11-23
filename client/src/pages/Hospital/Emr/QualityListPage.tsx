@@ -32,6 +32,7 @@ import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { getAllRecords, saveRecord } from '@client/src/data/clinic';
 import type { ClinicRecord } from '@client/src/data/clinic';
 import { listDocRecords, updateDocRecord } from '@client/src/api/emr-docs';
+import { getAllGlobalPatients } from '@client/src/utils/patient-store';
 import type { DocRecord } from '@shared/api.interface';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
@@ -53,7 +54,7 @@ interface QualityRecord {
   qcOpinion?: string;
   qcDoctor?: string;
   qcTime?: string;
-  source?: 'clinic' | 'manual' | 'doc';
+  source?: 'clinic' | 'manual' | 'doc' | 'local';
   gender?: string;
   age?: string | number;
   diagnosis?: string;
@@ -76,19 +77,94 @@ function docRecordToQuality(rec: DocRecord): QualityRecord {
     }
     return '';
   };
+  const stripHtml = (html: string): string =>
+    html
+      .replace(/<br\s*\/?>/gi, '\n')
+      .replace(/<\/(?:p|div|li|tr)>/gi, '\n')
+      .replace(/<[^>]+>/g, '')
+      .replace(/&nbsp;/g, ' ')
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/&amp;/g, '&')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+  const formLines = Object.entries(form)
+    .filter(([, value]) => (Array.isArray(value) ? value.some(Boolean) : Boolean(String(value || '').trim())))
+    .map(([key, value]) => {
+      const text = Array.isArray(value) ? value.filter(Boolean).join('、') : String(value);
+      return `【${key}】${text}`;
+    });
+  const richText = rec.richHtml ? stripHtml(rec.richHtml) : '';
   return {
     id: rec.id,
-    recordNo: rec.docId,
+    recordNo: rec.patientId || rec.id.slice(0, 8),
     patientName: rec.patientName || pick(['姓名', '患者姓名', '病人姓名']) || '未知患者',
     department: pick(['科室', '病区', '就诊科室']) || '电子病历',
     score: 0,
     doctor: rec.doctorName || pick(['医师', '医生签名', '记录医师']) || '',
     time: String(rec.updatedAt || rec.createdAt || '').slice(0, 10),
     status: '待质控',
-    content: rec.docName || '电子病历文书',
+    content: (richText || formLines.join('\n') || rec.docName || '电子病历文书').slice(0, 5000),
     diagnosis: pick(['诊断', '初步诊断', '入院诊断', '门诊诊断']),
     source: 'doc',
   };
+}
+
+/** 本地保存的 8 类住院文书：提交后状态为 pending-review，需纳入质控队列 */
+const LOCAL_EMR_DOCS: Array<{ key: string; label: string }> = [
+  { key: 'emr_inpatient_record', label: '住院病人病历' },
+  { key: 'emr_admission_note', label: '入院记录' },
+  { key: 'emr_first_course', label: '首次病程记录' },
+  { key: 'emr_discharge_summary', label: '出院小结' },
+  { key: 'emr_postop_course', label: '术后首次病程记录' },
+  { key: 'emr_preop_summary', label: '术前小结' },
+  { key: 'emr_readmission_note', label: '再入院记录' },
+  { key: 'emr_death_record', label: '死亡记录' },
+];
+
+function setLocalDocStatus(key: string, status: 'draft' | 'pending-review' | 'completed'): void {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return;
+    const data = JSON.parse(raw) as Record<string, unknown>;
+    localStorage.setItem(key, JSON.stringify({ ...data, status }));
+  } catch (e) {
+    logger.error('同步本地文书质控状态失败', e);
+  }
+}
+
+function loadLocalPendingDocs(): QualityRecord[] {
+  const patients = getAllGlobalPatients();
+  const patientMap = new Map(patients.map((p) => [p.id, p]));
+  const result: QualityRecord[] = [];
+  for (let i = 0; i < localStorage.length; i += 1) {
+    const key = localStorage.key(i);
+    if (!key) continue;
+    const def = LOCAL_EMR_DOCS.find((d) => key.startsWith(`${d.key}_`));
+    if (!def) continue;
+    try {
+      const data = JSON.parse(localStorage.getItem(key) || '{}') as Record<string, unknown>;
+      if (data.status !== 'pending-review') continue;
+      const patientId = key.slice(def.key.length + 1);
+      const patient = patientMap.get(patientId);
+      result.push({
+        id: key,
+        recordNo: patient?.inpatientNo || patient?.patientNo || patientId,
+        patientName: patient?.name || String(data.patientName || '') || '未知患者',
+        department: patient?.department || '电子病历',
+        score: 0,
+        doctor: String(data.signingDoctor || data.doctorName || ''),
+        time: String(data.savedAt || data.submitTime || data.updatedAt || '').slice(0, 10),
+        status: '待质控',
+        content: String(data.content || data.richHtml || def.label).slice(0, 5000),
+        diagnosis: patient?.diagnosis || '',
+        source: 'local',
+      });
+    } catch {
+      // 单个损坏的本地记录不影响其余质控队列
+    }
+  }
+  return result;
 }
 
 function loadQualityRecords(): QualityRecord[] {
@@ -219,7 +295,13 @@ export default function QualityListPage() {
   // 初始化加载质控记录：本地质控台账 + 门诊病历 + 已提交的电子病历文书
   useEffect(() => {
     let alive = true;
-    setRecords(loadQualityRecords());
+    const base = loadQualityRecords();
+    const localDocs = loadLocalPendingDocs();
+    const baseIds = new Set(base.map((r) => r.id));
+    setRecords([
+      ...base,
+      ...localDocs.filter((r) => !baseIds.has(r.id)),
+    ].sort((a, b) => (b.time || '').localeCompare(a.time || '')));
     void listDocRecords()
       .then((res) => {
         if (!alive) return;
@@ -256,6 +338,8 @@ export default function QualityListPage() {
         logger.error('更新电子病历文书质控状态失败', err);
         toast.error('质控结果已本地保存，但文书状态同步失败，请稍后重试');
       });
+    } else if (target?.source === 'local') {
+      setLocalDocStatus(id, 'completed');
     } else {
       setClinicQcStatus(id, 'approved');
     }
@@ -270,10 +354,16 @@ export default function QualityListPage() {
     setQcOpinion('');
     setQcScore(record.score > 0 ? record.score : 95);
     setQcDialogOpen(true);
+    if (record.source === 'doc') {
+      void updateDocRecord(id, { status: 'qc_pending' }).catch((err: unknown) => {
+        logger.warn('标记文书质控中失败', err);
+      });
+    }
   };
 
   const handleQcSubmit = () => {
     if (!currentQcId) return;
+    const target = records.find((r) => r.id === currentQcId);
     const now = new Date().toISOString().slice(0, 10);
     const score = qcLevel === '甲级' ? (qcScore >= 90 ? qcScore : 92)
       : qcLevel === '乙级' ? (qcScore >= 75 && qcScore < 90 ? qcScore : 82)
@@ -303,7 +393,16 @@ export default function QualityListPage() {
       return updated;
     });
 
-    setClinicQcStatus(currentQcId, 'approved', qcOpinion);
+    if (target?.source === 'doc') {
+      void updateDocRecord(currentQcId, { status: 'qc_done' }).catch((err: unknown) => {
+        logger.error('质控完成后同步文书状态失败', err);
+        toast.error('质控评分已保存，但文书状态同步失败，请稍后重试');
+      });
+    } else if (target?.source === 'local') {
+      setLocalDocStatus(currentQcId, 'completed');
+    } else {
+      setClinicQcStatus(currentQcId, 'approved', qcOpinion);
+    }
     setQcDialogOpen(false);
     setCurrentQcId(null);
     toast.success(`质控完成，评定为${qcLevel}`);
@@ -321,6 +420,7 @@ export default function QualityListPage() {
       toast.error('请填写退回原因');
       return;
     }
+    const target = records.find((r) => r.id === currentRejectId);
     setRecords((prev) => {
       const updated = prev.map((r) =>
         r.id === currentRejectId ? { ...r, status: '已退回' as const, issues: rejectReason } : r
@@ -328,7 +428,16 @@ export default function QualityListPage() {
       saveQualityRecords(updated);
       return updated;
     });
-    setClinicQcStatus(currentRejectId, 'rejected', rejectReason);
+    if (target?.source === 'doc') {
+      void updateDocRecord(currentRejectId, { status: 'saved' }).catch((err: unknown) => {
+        logger.error('退回后同步文书状态失败', err);
+        toast.error('退回原因已保存，但文书状态同步失败，请稍后重试');
+      });
+    } else if (target?.source === 'local') {
+      setLocalDocStatus(currentRejectId, 'draft');
+    } else {
+      setClinicQcStatus(currentRejectId, 'rejected', rejectReason);
+    }
     toast.success(`已退回，原因：${rejectReason}`);
     setRejectOpen(false);
     setRejectReason('');
@@ -416,7 +525,7 @@ export default function QualityListPage() {
       </div>
     </div>
     <div class="print-patient-info">
-      <div>病历号：${record.id}</div>
+      <div>病历号：${record.recordNo || record.id}</div>
       <div>质控时间：${record.time}</div>
     </div>
   </div>
@@ -511,7 +620,7 @@ export default function QualityListPage() {
     lines.push('病历质控评分报告');
     lines.push('='.repeat(50));
     lines.push('');
-    lines.push(`病历号：${record.id}`);
+    lines.push(`病历号：${record.recordNo || record.id}`);
     lines.push(`患者姓名：${record.patientName}`);
     lines.push(`科室：${record.department}`);
     lines.push(`质控分数：${record.score} 分`);
@@ -531,7 +640,7 @@ export default function QualityListPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `质控报告_${record.patientName}_${record.id}.txt`;
+    a.download = `质控报告_${record.patientName}_${record.recordNo || record.id}.txt`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -557,13 +666,15 @@ export default function QualityListPage() {
 
   const handleSaveEdit = () => {
     if (!currentEditId) return;
-    setRecords((prev) =>
-      prev.map((r) =>
+    setRecords((prev) => {
+      const updated = prev.map((r) =>
         r.id === currentEditId
           ? { ...r, score: editScore, content: editContent, issues: editIssues, suggestions: editSuggestions }
           : r
-      )
-    );
+      );
+      saveQualityRecords(updated);
+      return updated;
+    });
     setEditOpen(false);
     setCurrentEditId(null);
     toast.success('质控评分已保存');
@@ -578,7 +689,11 @@ export default function QualityListPage() {
 
   const handleDelete = () => {
     if (!currentDeleteId) return;
-    setRecords((prev) => prev.filter((r) => r.id !== currentDeleteId));
+    setRecords((prev) => {
+      const updated = prev.filter((r) => r.id !== currentDeleteId);
+      saveQualityRecords(updated);
+      return updated;
+    });
     toast.success('记录已删除');
     setDeleteOpen(false);
     setCurrentDeleteId(null);
@@ -612,7 +727,7 @@ export default function QualityListPage() {
             <TableBody>
               {records.map((row: QualityRecord) => (
                 <TableRow key={row.id}>
-                  <TableCell className="font-mono text-sm">{row.id}</TableCell>
+                  <TableCell className="font-mono text-sm">{row.recordNo || row.id}</TableCell>
                   <TableCell>{row.patientName}</TableCell>
                   <TableCell>{row.department}</TableCell>
                   <TableCell className={scoreColor(row.score)}>{row.score} 分</TableCell>
@@ -700,15 +815,17 @@ export default function QualityListPage() {
                            提交质控
                          </Button>
                        )}
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="h-7 px-2 text-xs text-red-600 hover:text-red-700 hover:bg-red-50"
-                        onClick={() => openDeleteDialog(row.id)}
-                      >
-                        <Trash2 className="w-3.5 h-3.5 mr-1" />
-                        删除
-                      </Button>
+                      {row.source === 'manual' && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-7 px-2 text-xs text-red-600 hover:text-red-700 hover:bg-red-50"
+                          onClick={() => openDeleteDialog(row.id)}
+                        >
+                          <Trash2 className="w-3.5 h-3.5 mr-1" />
+                          删除
+                        </Button>
+                      )}
                     </div>
                   </TableCell>
                 </TableRow>
@@ -728,7 +845,7 @@ export default function QualityListPage() {
           {currentViewRecord && (
             <div className="space-y-4">
               <div className="grid grid-cols-2 gap-3 text-sm bg-slate-50 p-3 rounded-lg">
-                <div><span className="text-slate-400">病历号：</span><span className="font-mono">{currentViewRecord.id}</span></div>
+                <div><span className="text-slate-400">病历号：</span><span className="font-mono">{currentViewRecord.recordNo || currentViewRecord.id}</span></div>
                 <div><span className="text-slate-400">患者姓名：</span><span className="font-medium text-slate-800">{currentViewRecord.patientName}</span></div>
                 <div><span className="text-slate-400">科室：</span>{currentViewRecord.department}</div>
                 <div><span className="text-slate-400">质控医师：</span>{currentViewRecord.doctor}</div>

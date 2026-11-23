@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { toast } from 'sonner';
 import {
   Archive,
@@ -51,6 +51,74 @@ interface ArchiveRecord {
 const HOSPITAL_NAME = '奶龙国第一人民医院';
 const HOSPITAL_EN = DEFAULT_HOSPITAL_EN;
 
+const QC_STORAGE_KEY = 'emr_quality_records';
+const ARCHIVE_STORAGE_KEY = 'emr_archive_records';
+
+interface QualityRecordLike {
+  id: string;
+  recordNo?: string;
+  patientName?: string;
+  gender?: string;
+  age?: number;
+  department?: string;
+  time?: string;
+  qcTime?: string;
+  diagnosis?: string;
+  qcLevel?: string;
+  score?: number;
+  status?: string;
+}
+
+function readArchiveRecords(): ArchiveRecord[] {
+  try {
+    const raw = localStorage.getItem(ARCHIVE_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? (parsed as ArchiveRecord[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveArchiveRecords(records: ArchiveRecord[]): void {
+  try {
+    localStorage.setItem(ARCHIVE_STORAGE_KEY, JSON.stringify(records));
+  } catch {
+    // 存储容量不足时保留内存态
+  }
+}
+
+function loadArchiveRecords(): ArchiveRecord[] {
+  const savedMap = new Map(readArchiveRecords().map((r) => [r.id, r]));
+  let qcRecords: QualityRecordLike[] = [];
+  try {
+    const raw = localStorage.getItem(QC_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    if (Array.isArray(parsed)) qcRecords = parsed as QualityRecordLike[];
+  } catch {
+    qcRecords = [];
+  }
+  const merged = new Map<string, ArchiveRecord>();
+  for (const q of qcRecords) {
+    if (q.status !== '已完成' && !q.qcLevel && !(Number(q.score) > 0)) continue;
+    merged.set(q.id, {
+      id: q.id,
+      patientName: q.patientName || '未知患者',
+      mrn: q.recordNo || q.id,
+      gender: q.gender || '未知',
+      age: Number(q.age) || 0,
+      department: q.department || '电子病历',
+      admissionDate: q.time || '',
+      dischargeDate: q.qcTime || q.time || '',
+      diagnosis: q.diagnosis || '',
+      pageCount: 0,
+      emrType: '电子病历',
+      status: '待归档',
+    });
+  }
+  for (const [id, rec] of savedMap) merged.set(id, rec);
+  return Array.from(merged.values()).sort((a, b) => (b.dischargeDate || '').localeCompare(a.dischargeDate || ''));
+}
+
 export default function QualityArchivePage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
   const [records, setRecords] = useState<ArchiveRecord[]>([]);
@@ -58,6 +126,10 @@ export default function QualityArchivePage() {
   const [statusFilter, setStatusFilter] = useState<'all' | '待归档' | '已归档' | '归档中'>('all');
   const [deptFilter, setDeptFilter] = useState('all');
   const [viewMode, setViewMode] = useState(false);
+
+  useEffect(() => {
+    setRecords(loadArchiveRecords());
+  }, []);
 
   const departments = Array.from(new Set(records.map((r) => r.department)));
 
@@ -73,16 +145,18 @@ export default function QualityArchivePage() {
   const totalPages = filtered.reduce((sum, r) => sum + r.pageCount, 0);
 
   const handleArchive = (id: string) => {
-    setRecords((prev) =>
-      prev.map((r) =>
+    setRecords((prev) => {
+      const updated = prev.map((r) =>
         r.id === id ? {
           ...r,
           status: '已归档' as const,
           archiveDate: new Date().toISOString().split('T')[0],
           archivedBy: '当前用户',
         } : r
-      )
-    );
+      );
+      saveArchiveRecords(updated);
+      return updated;
+    });
     toast.success('病历已归档');
   };
 
