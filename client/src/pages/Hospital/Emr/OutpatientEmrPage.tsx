@@ -252,7 +252,7 @@ function clinicRecordToEmrItem(record: ClinicRecord): OutpatientEmrRecord {
         case 'pending':
           return 'pending-review' as const;
         default:
-          return 'in-progress' as const;
+          return 'completed' as const;
       }
     })(),
     doctor: record.doctorName,
