@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useCurrentUserProfile } from '@lark-apaas/client-toolkit';
 import { toast } from 'sonner';
 import {
   Award,
@@ -123,10 +124,32 @@ function saveFinalRecords(records: FinalQualityRecord[]): void {
   }
 }
 
+function syncMainQualityRecord(id: string, score: number, grade: string, reviewer: string): void {
+  try {
+    const qcRecords = readJsonArray<QualityRecordLike>(QC_STORAGE_KEY);
+    const next = qcRecords.map((q) =>
+      q.id === id
+        ? {
+            ...q,
+            score,
+            qcLevel: grade,
+            status: '已完成',
+            qcDoctor: reviewer,
+            qcTime: new Date().toISOString().split('T')[0],
+          }
+        : q
+    );
+    localStorage.setItem(QC_STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    // 主质控表不可写时不影响终末评分保存
+  }
+}
+
 const HOSPITAL_NAME = '奶龙国第一人民医院';
 const HOSPITAL_EN = DEFAULT_HOSPITAL_EN;
 
 export default function QualityFinalPage() {
+  const userProfile = useCurrentUserProfile();
   const { hospitalName, hospitalEnName } = useHospitalName();
   const [records, setRecords] = useState<FinalQualityRecord[]>([]);
   const [search, setSearch] = useState('');
@@ -175,16 +198,18 @@ export default function QualityFinalPage() {
     let grade: FinalQualityRecord['grade'] = '甲级';
     if (numScore < 80) grade = '丙级';
     else if (numScore < 90) grade = '乙级';
+    const reviewer = userProfile?.name || '当前用户';
 
     setRecords((prev) => {
       const updated = prev.map((r) =>
         r.id === currentRecord?.id
-          ? { ...r, score: numScore, grade, defects: Math.max(0, Math.floor((100 - numScore) / 3)), reviewer: '乐可', status: '已评' as const }
+          ? { ...r, score: numScore, grade, defects: Math.max(0, Math.floor((100 - numScore) / 3)), reviewer, status: '已评' as const }
           : r
       );
       saveFinalRecords(updated);
       return updated;
     });
+    if (currentRecord?.id) syncMainQualityRecord(currentRecord.id, numScore, grade, reviewer);
     setShowScore(false);
     toast.success(`评分完成：${numScore}分 · ${grade}病历`);
   };

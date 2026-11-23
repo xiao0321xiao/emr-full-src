@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useCurrentUserProfile } from '@lark-apaas/client-toolkit';
 import { toast } from 'sonner';
 import {
   Archive,
@@ -120,6 +121,7 @@ function loadArchiveRecords(): ArchiveRecord[] {
 }
 
 export default function QualityArchivePage() {
+  const userProfile = useCurrentUserProfile();
   const { hospitalName, hospitalEnName } = useHospitalName();
   const [records, setRecords] = useState<ArchiveRecord[]>([]);
   const [search, setSearch] = useState('');
@@ -151,7 +153,7 @@ export default function QualityArchivePage() {
           ...r,
           status: '已归档' as const,
           archiveDate: new Date().toISOString().split('T')[0],
-          archivedBy: '当前用户',
+          archivedBy: userProfile?.name || '当前用户',
         } : r
       );
       saveArchiveRecords(updated);
