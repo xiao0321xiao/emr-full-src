@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useCurrentUserProfile } from '@lark-apaas/client-toolkit';
+import { useHisAuth } from '@client/src/hooks/useHisAuth';
 import { toast } from 'sonner';
 import {
   Archive,
@@ -121,7 +121,7 @@ function loadArchiveRecords(): ArchiveRecord[] {
 }
 
 export default function QualityArchivePage() {
-  const userProfile = useCurrentUserProfile();
+  const { currentUser } = useHisAuth();
   const { hospitalName, hospitalEnName } = useHospitalName();
   const [records, setRecords] = useState<ArchiveRecord[]>([]);
   const [search, setSearch] = useState('');
@@ -153,7 +153,7 @@ export default function QualityArchivePage() {
           ...r,
           status: '已归档' as const,
           archiveDate: new Date().toISOString().split('T')[0],
-          archivedBy: userProfile?.name || '当前用户',
+          archivedBy: String(currentUser?.realName || currentUser?.username || '').trim() || '当前用户',
         } : r
       );
       saveArchiveRecords(updated);
@@ -186,7 +186,7 @@ export default function QualityArchivePage() {
           <td>${esc(record.dischargeDate)}</td>
           <td>${esc(record.diagnosis)}</td>
           <td>${record.pageCount}页</td>
-          <td>${esc(record.status)}</td>
+          <td>${esc(record.status)}${record.archivedBy ? ` / ${esc(record.archivedBy)}` : ''}</td>
         </tr>
       `).join('');
 
@@ -507,6 +507,11 @@ export default function QualityArchivePage() {
                           <Badge className={statusConfig[record.status].className}>
                             {record.status}
                           </Badge>
+                          {record.status === '已归档' && record.archivedBy && (
+                            <div className="mt-1 text-[10px] leading-tight text-slate-400">
+                              {record.archivedBy}
+                            </div>
+                          )}
                         </td>
                         <td className="py-2 px-3 print:hidden">
                           {record.status === '待归档' && (
