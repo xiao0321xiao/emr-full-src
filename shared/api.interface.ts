@@ -957,6 +957,8 @@ export interface HisUpdateInpatientBedRequest {
 
 export interface HisInpatient {
   id: string;
+  /** 患者主档 id（门诊/住院共用），医嘱 inpatientId 与之对应 */
+  patientId?: string;
   inpatientNo: string;
   clinicRecordId?: string;
   patientName: string;
