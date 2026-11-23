@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import {
   Dialog,
@@ -18,11 +18,13 @@ import {
   SelectItem,
 } from '@client/src/components/ui/select';
 import { Switch } from '@client/src/components/ui/switch';
+import { useHisAuth } from '@client/src/hooks/useHisAuth';
 import { RadioGroup, RadioGroupItem } from '@client/src/components/ui/radio-group';
 import {
   createTemplate,
   getLeafCategories,
   type EmrTemplate,
+  type TemplateCategory,
 } from '@client/src/data/emr-templates';
 
 interface TemplateCreateDialogProps {
@@ -41,16 +43,14 @@ export default function TemplateCreateDialog({
   onCreated,
   defaultCategoryId,
 }: TemplateCreateDialogProps) {
-  const leafCategories = getLeafCategories();
-  const initialCategoryId = defaultCategoryId &&
-    leafCategories.some((c) => c.id === defaultCategoryId)
-    ? defaultCategoryId
-    : leafCategories[0]?.id ?? '';
+  const { currentUser } = useHisAuth();
+  const operatorName = currentUser?.realName || currentUser?.username || '';
+  const [leafCategories, setLeafCategories] = useState<TemplateCategory[]>([]);
 
   const [form, setForm] = useState({
     code: '',
     name: '',
-    categoryId: initialCategoryId,
+    categoryId: '',
     paperSize: 'A4' as EmrTemplate['paperSize'],
     fontFamily: '宋体',
     fontSize: 14,
@@ -59,11 +59,31 @@ export default function TemplateCreateDialog({
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
 
+  useEffect(() => {
+    if (!open) return;
+    let alive = true;
+    void getLeafCategories()
+      .then((cats) => {
+        if (!alive) return;
+        setLeafCategories(cats);
+        const preferred = defaultCategoryId && cats.some((c) => c.id === defaultCategoryId)
+          ? defaultCategoryId
+          : cats[0]?.id ?? '';
+        setForm((prev) => (prev.categoryId ? prev : { ...prev, categoryId: preferred }));
+      })
+      .catch(() => {
+        if (alive) toast.error('加载模板分类失败');
+      });
+    return () => { alive = false; };
+  }, [open, defaultCategoryId]);
+
   const resetForm = () => {
     setForm({
       code: '',
       name: '',
-      categoryId: initialCategoryId,
+      categoryId: defaultCategoryId && leafCategories.some((c) => c.id === defaultCategoryId)
+        ? defaultCategoryId
+        : leafCategories[0]?.id ?? '',
       paperSize: 'A4',
       fontFamily: '宋体',
       fontSize: 14,
@@ -98,7 +118,7 @@ export default function TemplateCreateDialog({
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleConfirm = () => {
+  const handleConfirm = async () => {
     if (!validate()) return;
 
     const category = leafCategories.find((c) => c.id === form.categoryId);
@@ -107,7 +127,8 @@ export default function TemplateCreateDialog({
       return;
     }
 
-    const newTemplate = createTemplate({
+    try {
+      const newTemplate = await createTemplate({
       code: form.code.trim(),
       name: form.name.trim(),
       category: category.name,
@@ -120,13 +141,16 @@ export default function TemplateCreateDialog({
       showHeaderFooter: form.showHeaderFooter,
       content: '',
       fields: [],
-      createdBy: '当前用户',
-      updatedBy: '当前用户',
+      createdBy: operatorName,
+      updatedBy: operatorName,
       audited: false,
     });
 
-    toast.success('模板创建成功');
-    onCreated(newTemplate.id);
+      toast.success('模板创建成功');
+      onCreated(newTemplate.id);
+    } catch {
+      toast.error('模板创建失败，请稍后重试');
+    }
   };
 
   return (

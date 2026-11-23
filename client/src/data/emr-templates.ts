@@ -1,4 +1,9 @@
-import { emrDocs } from '@client/src/api';
+import {
+  listEmrTemplates,
+  createEmrTemplate,
+  updateEmrTemplate,
+  deleteEmrTemplate,
+} from '@client/src/api/emr-templates';
 
 export interface EmrTemplate {
   id: string;
@@ -38,204 +43,158 @@ export interface TemplateCategory {
   children?: TemplateCategory[];
 }
 
-const STORAGE_KEY = 'emr_templates';
+const LEGACY_STORAGE_KEY = 'emr_templates';
 
-const MOCK_FIELDS: TemplateField[] = [
-  { id: 'f1', name: '患者姓名', key: 'patientName', type: 'text', category: '患者信息' },
-  { id: 'f2', name: '性别', key: 'gender', type: 'select', category: '患者信息', options: ['男', '女'] },
-  { id: 'f3', name: '年龄', key: 'age', type: 'number', category: '患者信息' },
-  { id: 'f4', name: '住院号', key: 'inpatientNo', type: 'text', category: '住院信息' },
-  { id: 'f5', name: '入院日期', key: 'admissionDate', type: 'date', category: '住院信息' },
-  { id: 'f6', name: '出院日期', key: 'dischargeDate', type: 'date', category: '住院信息' },
-  { id: 'f7', name: '诊断', key: 'diagnosis', type: 'textarea', category: '诊断信息' },
-  { id: 'f8', name: '科室', key: 'department', type: 'select', category: '住院信息', options: ['精神心理科', '内科', '外科', '妇产科', '儿科', '急诊科'] },
-  { id: 'f9', name: '床位号', key: 'bedNo', type: 'text', category: '住院信息' },
-  { id: 'f10', name: '主诉', key: 'chiefComplaint', type: 'textarea', category: '诊断信息' },
-];
+function normalizeApiTemplate(raw: Record<string, unknown>): EmrTemplate {
+  const content = String(raw.content || '');
+  return {
+    id: String(raw.id || ''),
+    code: String(raw.code || ''),
+    name: String(raw.name || '未命名模板'),
+    category: String(raw.category || '未分类'),
+    categoryId: String(raw.categoryId || 'uncategorized'),
+    version: String(raw.version || 'V1.0'),
+    paperSize: raw.paperSize === 'A5' || raw.paperSize === 'B5' ? raw.paperSize : 'A4',
+    fontFamily: String(raw.fontFamily || '宋体'),
+    fontSize: Number(raw.fontSize) || 14,
+    singleDoublePage: raw.singleDoublePage === 'double' ? 'double' : 'single',
+    showHeaderFooter: Boolean(raw.showHeaderFooter),
+    content,
+    fields: Array.isArray(raw.fields) ? raw.fields as TemplateField[] : [],
+    createdAt: Number(raw.createdAt) || Date.now(),
+    createdBy: String(raw.createdBy || ''),
+    updatedAt: Number(raw.updatedAt) || Date.now(),
+    updatedBy: String(raw.updatedBy || ''),
+    audited: Boolean(raw.audited),
+    auditor: raw.auditor ? String(raw.auditor) : undefined,
+  };
+}
 
-const now = Date.now();
-const day = 24 * 60 * 60 * 1000;
-
-const MOCK_TEMPLATES: EmrTemplate[] = [];
-
-const HOMEPAGE_TEMPLATE: EmrTemplate = {
-  id: 'tpl_homepage_011',
-  code: 'EMR-TPL-011',
-  name: '住院病案首页',
-  category: '病案首页',
-  categoryId: 'cat_homepage',
-  version: 'V1.0',
-  paperSize: 'A4',
-  fontFamily: '宋体',
-  fontSize: 14,
-  singleDoublePage: 'single',
-  showHeaderFooter: true,
-  content: '',
-  fields: MOCK_FIELDS.slice(0, 8),
-  createdAt: now - 30 * day,
-  createdBy: '系统',
-  updatedAt: now - 30 * day,
-  updatedBy: '系统',
-  audited: true,
-  auditor: '医务科',
-};
-
-function loadFromStorage(): EmrTemplate[] {
-  if (typeof window === 'undefined') return MOCK_TEMPLATES;
-  let templates: EmrTemplate[];
+/** 首次接入后端时，把旧 localStorage 中真正有正文的模板迁移上云，避免历史数据丢失 */
+async function migrateLegacyTemplates(): Promise<EmrTemplate[]> {
+  if (typeof window === 'undefined') return [];
+  let legacy: EmrTemplate[] = [];
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    templates = raw ? (JSON.parse(raw) as EmrTemplate[]) : MOCK_TEMPLATES;
-    // 清除历史空模板（含旧版演示模板），只保留有正文的模板与病案首页
-    templates = templates.filter((t) => t.code === 'EMR-TPL-011' || (t.content && t.content.trim().length > 0));
-  } catch (e) {
-    templates = MOCK_TEMPLATES;
+    const raw = window.localStorage.getItem(LEGACY_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as EmrTemplate[];
+    if (!Array.isArray(parsed)) return [];
+    legacy = parsed.filter((t) => String(t?.content || '').trim().length > 0);
+  } catch {
+    return [];
   }
-
-  const hasHomepage = templates.some((t) => t.code === 'EMR-TPL-011');
-  if (!hasHomepage) {
-    templates = [...templates, HOMEPAGE_TEMPLATE];
+  if (legacy.length === 0) return [];
+  const migrated: EmrTemplate[] = [];
+  for (const t of legacy) {
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(templates));
-    } catch (e) {
+      const created = await createTemplate({
+        code: t.code,
+        name: t.name,
+        category: t.category,
+        categoryId: t.categoryId,
+        version: t.version,
+        paperSize: t.paperSize,
+        fontFamily: t.fontFamily,
+        fontSize: t.fontSize,
+        singleDoublePage: t.singleDoublePage,
+        showHeaderFooter: t.showHeaderFooter,
+        content: t.content,
+        fields: t.fields || [],
+        createdBy: t.createdBy || '',
+        updatedBy: t.updatedBy || '',
+        audited: Boolean(t.audited),
+        auditor: t.auditor,
+      });
+      migrated.push(created);
+    } catch {
+      // 单条迁移失败不影响其他模板
+    }
+  }
+  if (migrated.length > 0) {
+    try {
+      window.localStorage.removeItem(LEGACY_STORAGE_KEY);
+    } catch {
       // ignore
     }
   }
-
-  return templates;
+  return migrated;
 }
 
-function saveToStorage(templates: EmrTemplate[]): void {
-  if (typeof window === 'undefined') return;
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(templates));
+async function fetchTemplates(): Promise<EmrTemplate[]> {
+  const res = await listEmrTemplates();
+  const items = (res.items || []).map(normalizeApiTemplate);
+  if (items.length > 0) return items;
+  return migrateLegacyTemplates();
 }
 
-let templatesCache: EmrTemplate[] | null = null;
-
-function getTemplates(): EmrTemplate[] {
-  if (!templatesCache) {
-    templatesCache = loadFromStorage();
-  }
-  return templatesCache;
-}
-
-function persist(templates: EmrTemplate[]): void {
-  templatesCache = templates;
-  saveToStorage(templates);
-}
-
-// 获取最新版本的模板（每个 code 只保留最新版本）
-function getLatestTemplates(): EmrTemplate[] {
-  const all = getTemplates();
+function latestByCode(templates: EmrTemplate[]): EmrTemplate[] {
   const map = new Map<string, EmrTemplate>();
-  for (const t of all) {
+  for (const t of templates) {
     const existing = map.get(t.code);
-    if (!existing || t.updatedAt > existing.updatedAt) {
-      map.set(t.code, t);
-    }
+    if (!existing || t.updatedAt > existing.updatedAt) map.set(t.code, t);
   }
   return Array.from(map.values());
 }
 
-export function getTemplateCategories(): TemplateCategory[] {
-  const latest = getLatestTemplates();
+export async function getTemplateCategories(): Promise<TemplateCategory[]> {
+  const latest = latestByCode(await fetchTemplates());
   const map = new Map<string, TemplateCategory>();
   for (const t of latest) {
     const existing = map.get(t.categoryId);
-    if (existing) {
-      existing.count += 1;
-    } else {
-      map.set(t.categoryId, { id: t.categoryId, name: t.category, count: 1 });
-    }
+    if (existing) existing.count += 1;
+    else map.set(t.categoryId, { id: t.categoryId, name: t.category, count: 1 });
   }
   return Array.from(map.values());
 }
 
-export function getTemplatesByCategory(categoryId?: string): EmrTemplate[] {
-  const latest = getLatestTemplates();
+export async function getTemplatesByCategory(categoryId?: string): Promise<EmrTemplate[]> {
+  const latest = latestByCode(await fetchTemplates());
   if (!categoryId) return latest;
   return latest.filter((t) => t.categoryId === categoryId);
 }
 
-export function getTemplateVersions(templateId: string): EmrTemplate[] {
-  const t = getTemplateById(templateId);
-  if (!t) return [];
-  const all = getTemplates();
+export async function getTemplateVersions(templateId: string): Promise<EmrTemplate[]> {
+  const all = await fetchTemplates();
+  const current = all.find((t) => t.id === templateId);
+  if (!current) return [];
   return all
-    .filter((item) => item.code === t.code)
+    .filter((item) => item.code === current.code)
     .sort((a, b) => b.updatedAt - a.updatedAt);
 }
 
-export function getTemplateById(id: string): EmrTemplate | undefined {
-  return getTemplates().find((t) => t.id === id);
+export async function getTemplateById(id: string): Promise<EmrTemplate | undefined> {
+  return (await fetchTemplates()).find((t) => t.id === id);
 }
 
-export function createTemplate(
-  template: Omit<EmrTemplate, 'id' | 'createdAt' | 'updatedAt'>
-): EmrTemplate {
-  const now = Date.now();
-  const newTemplate: EmrTemplate = {
-    ...template,
-    id: `tpl_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-    createdAt: now,
-    updatedAt: now,
-  };
-  const all = [...getTemplates(), newTemplate];
-  persist(all);
-  return newTemplate;
+export async function createTemplate(
+  template: Omit<EmrTemplate, 'id' | 'createdAt' | 'updatedAt'>,
+): Promise<EmrTemplate> {
+  const created = await createEmrTemplate(template as unknown as Record<string, unknown>);
+  return normalizeApiTemplate(created);
 }
 
-export function updateTemplate(
+export async function updateTemplate(
   id: string,
-  patch: Partial<EmrTemplate>
-): EmrTemplate | undefined {
-  const all = getTemplates();
-  const idx = all.findIndex((t) => t.id === id);
-  if (idx === -1) return undefined;
-  const updated: EmrTemplate = { ...all[idx], ...patch, updatedAt: Date.now() };
-  all[idx] = updated;
-  persist(all);
-  return updated;
+  patch: Partial<EmrTemplate>,
+): Promise<EmrTemplate | undefined> {
+  const updated = await updateEmrTemplate(id, patch as unknown as Record<string, unknown>);
+  return normalizeApiTemplate(updated);
 }
 
-export function deleteTemplate(id: string): boolean {
-  const t = getTemplateById(id);
-  if (!t) return false;
-  // 删除该 code 的所有版本
-  const all = getTemplates().filter((item) => item.code !== t.code);
-  persist(all);
-  return true;
+export async function deleteTemplate(id: string): Promise<boolean> {
+  try {
+    await deleteEmrTemplate(id);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
-export function getTemplateFields(templateId: string): TemplateField[] {
-  const t = getTemplateById(templateId);
+export async function getTemplateFields(templateId: string): Promise<TemplateField[]> {
+  const t = await getTemplateById(templateId);
   return t?.fields ?? [];
 }
 
-
-export function getLeafCategories(): TemplateCategory[] {
+export async function getLeafCategories(): Promise<TemplateCategory[]> {
   return getTemplateCategories();
 }
-
-export async function syncHomepageTemplateContent(): Promise<boolean> {
-  if (typeof window === 'undefined') return false;
-  const templates = getTemplates();
-  const homepage = templates.find((t) => t.code === 'EMR-TPL-011');
-  if (!homepage) return false;
-  if (homepage.content && homepage.content.trim().length > 0) {
-    return true;
-  }
-  try {
-    const res = await emrDocs.listDocRecords({ docId: 11 });
-    const record = res?.items?.[0];
-    if (record?.richHtml) {
-      updateTemplate(homepage.id, { content: record.richHtml });
-      return true;
-    }
-    return false;
-  } catch (e) {
-    return false;
-  }
-}
-
-
