@@ -1,10 +1,17 @@
-import { useState } from 'react';
-import { TrendingDown, Search, Download, FileText, DollarSign, Calendar, BarChart3, ArrowDownRight } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { TrendingDown, Search, Download, FileText, DollarSign, BarChart3, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { Badge } from '@client/src/components/ui/badge';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '@client/src/components/ui/dialog';
 import {
   Table,
   TableHeader,
@@ -21,30 +28,131 @@ import {
   SelectItem,
 } from '@client/src/components/ui/select';
 
-const MOCK_EXPENSES = [];
+interface ExpenseRecord {
+  id: string;
+  category: string;
+  dept: string;
+  amount: number;
+  date: string;
+  note: string;
+}
+
+const EXPENSE_CATEGORIES = ['药品采购', '人员薪酬', '医用耗材', '设备维修', '水电能耗', '办公费用', '消毒供应', '培训费用', '保洁服务'];
+
+function loadExpenses(): ExpenseRecord[] {
+  try {
+    const raw = localStorage.getItem('hrp_expense_records');
+    return raw ? (JSON.parse(raw) as ExpenseRecord[]) : [];
+  } catch {
+    return [];
+  }
+}
 
 export default function HrpExpensePage() {
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [dateRange, setDateRange] = useState('month');
-  const [records] = useState(MOCK_EXPENSES);
+  const [records, setRecords] = useState<ExpenseRecord[]>(() => loadExpenses());
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [form, setForm] = useState({
+    category: '药品采购',
+    dept: '',
+    amount: '',
+    date: new Date().toISOString().slice(0, 10),
+    note: '',
+  });
+
+  useEffect(() => {
+    localStorage.setItem('hrp_expense_records', JSON.stringify(records));
+  }, [records]);
+
+  const inRange = (dateStr: string) => {
+    const d = new Date(dateStr);
+    if (Number.isNaN(d.getTime())) return true;
+    const now = new Date();
+    const start = new Date(now);
+    if (dateRange === 'today') {
+      start.setHours(0, 0, 0, 0);
+    } else if (dateRange === 'week') {
+      start.setDate(now.getDate() - ((now.getDay() + 6) % 7));
+      start.setHours(0, 0, 0, 0);
+    } else if (dateRange === 'month') {
+      start.setDate(1);
+      start.setHours(0, 0, 0, 0);
+    } else if (dateRange === 'quarter') {
+      start.setMonth(Math.floor(now.getMonth() / 3) * 3, 1);
+      start.setHours(0, 0, 0, 0);
+    } else if (dateRange === 'year') {
+      start.setMonth(0, 1);
+      start.setHours(0, 0, 0, 0);
+    }
+    return d >= start;
+  };
 
   const filtered = records.filter((r) => {
     const matchKw = r.category.includes(search) || r.dept.includes(search) || r.note.includes(search);
     const matchCategory = categoryFilter === 'all' || r.category === categoryFilter;
-    return matchKw && matchCategory;
+    return matchKw && matchCategory && inRange(r.date);
   });
 
   const categories = Array.from(new Set(records.map((r) => r.category)));
   const totalExpense = records.reduce((s, r) => s + r.amount, 0);
-  const drugExpense = records.filter((r) => r.type === 'drug').reduce((s, r) => s + r.amount, 0);
-  const materialExpense = records.filter((r) => r.type === 'material').reduce((s, r) => s + r.amount, 0);
-  const personnelExpense = records.filter((r) => r.type === 'personnel').reduce((s, r) => s + r.amount, 0);
+  const drugExpense = records.filter((r) => r.category === '药品采购').reduce((s, r) => s + r.amount, 0);
+  const materialExpense = records.filter((r) => r.category === '医用耗材').reduce((s, r) => s + r.amount, 0);
+  const personnelExpense = records.filter((r) => r.category === '人员薪酬').reduce((s, r) => s + r.amount, 0);
+  const percent = (v: number) => (totalExpense > 0 ? `${((v / totalExpense) * 100).toFixed(1)}%` : '0%');
 
-  const handleView = (r: typeof MOCK_EXPENSES[0]) => toast.info(`查看 ${r.category}-${r.dept} 支出明细`);
-  const handleExport = () => toast.success('支出数据已导出');
-  const handleReport = () => toast.success('支出报表已生成');
-  const handleApprove = () => toast.success('支出审批完成');
+  const handleView = (r: ExpenseRecord) =>
+    toast.info(`${r.category} / ${r.dept}：¥${r.amount.toLocaleString()}，${r.date}${r.note ? `，备注：${r.note}` : ''}`);
+  const handleExport = () => {
+    if (filtered.length === 0) {
+      toast.error('当前没有支出数据可导出');
+      return;
+    }
+    const header = ['支出类别', '支出部门', '支出金额', '支出日期', '备注'];
+    const rows = filtered.map((r) => [r.category, r.dept, String(r.amount), r.date, r.note]);
+    const content = [header, ...rows]
+      .map((cols) => cols.map((c) => `"${c.replace(/"/g, '""')}"`).join(','))
+      .join('\n');
+    const blob = new Blob([`\ufeff${content}`], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `支出明细_${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+    toast.success(`已导出 ${filtered.length} 条支出记录`);
+  };
+  const handleReport = () => {
+    if (records.length === 0) {
+      toast.info('暂无支出记录');
+      return;
+    }
+    toast.success(`共 ${records.length} 条支出记录，合计 ¥${totalExpense.toLocaleString()}`);
+  };
+  const handleSubmit = () => {
+    const amount = Number(form.amount);
+    if (!form.dept.trim()) {
+      toast.error('请填写支出部门');
+      return;
+    }
+    if (!Number.isFinite(amount) || amount <= 0) {
+      toast.error('请填写正确的支出金额');
+      return;
+    }
+    const record: ExpenseRecord = {
+      id: `${Date.now()}`,
+      category: form.category,
+      dept: form.dept.trim(),
+      amount,
+      date: form.date,
+      note: form.note.trim(),
+    };
+    setRecords((prev) => [record, ...prev]);
+    setDialogOpen(false);
+    setForm({ category: '药品采购', dept: '', amount: '', date: new Date().toISOString().slice(0, 10), note: '' });
+    toast.success('已登记支出记录');
+  };
 
   const getCategoryBadge = (category: string) => {
     const map: Record<string, string> = {
@@ -80,8 +188,8 @@ export default function HrpExpensePage() {
           <Button variant="outline" size="sm" onClick={handleExport}>
             <Download className="w-4 h-4 mr-1" /> 导出
           </Button>
-          <Button size="sm" onClick={handleApprove}>
-            支出审批
+          <Button size="sm" onClick={() => setDialogOpen(true)}>
+            <Plus className="w-4 h-4 mr-1" /> 新增支出
           </Button>
         </div>
       </div>
@@ -97,8 +205,8 @@ export default function HrpExpensePage() {
             <div className="text-2xl font-bold text-rose-600 mt-1">
               ¥{(totalExpense / 10000).toFixed(1)}万
             </div>
-            <div className="text-xs text-rose-500 mt-1 flex items-center gap-1">
-              <ArrowDownRight className="w-3 h-3 rotate-180" /> 同比 +5.2%
+            <div className="text-xs text-slate-400 mt-1">
+              {records.length} 条支出记录
             </div>
           </CardContent>
         </Card>
@@ -112,7 +220,7 @@ export default function HrpExpensePage() {
               ¥{(drugExpense / 10000).toFixed(1)}万
             </div>
             <div className="text-xs text-slate-400 mt-1">
-              占比 {((drugExpense / totalExpense) * 100).toFixed(1)}%
+              占比 {percent(drugExpense)}
             </div>
           </CardContent>
         </Card>
@@ -126,7 +234,7 @@ export default function HrpExpensePage() {
               ¥{(personnelExpense / 10000).toFixed(1)}万
             </div>
             <div className="text-xs text-slate-400 mt-1">
-              占比 {((personnelExpense / totalExpense) * 100).toFixed(1)}%
+              占比 {percent(personnelExpense)}
             </div>
           </CardContent>
         </Card>
@@ -140,7 +248,7 @@ export default function HrpExpensePage() {
               ¥{(materialExpense / 10000).toFixed(1)}万
             </div>
             <div className="text-xs text-slate-400 mt-1">
-              占比 {((materialExpense / totalExpense) * 100).toFixed(1)}%
+              占比 {percent(materialExpense)}
             </div>
           </CardContent>
         </Card>
@@ -202,6 +310,13 @@ export default function HrpExpensePage() {
               </TableRow>
             </TableHeader>
             <TableBody>
+              {filtered.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={7} className="text-center text-sm text-slate-400 py-8">
+                    暂无支出记录，可点击「新增支出」登记
+                  </TableCell>
+                </TableRow>
+              )}
               {filtered.map((r) => (
                 <TableRow key={r.id} className="hover:bg-slate-50">
                   <TableCell>{getCategoryBadge(r.category)}</TableCell>
@@ -209,7 +324,7 @@ export default function HrpExpensePage() {
                   <TableCell className="text-right text-sm font-medium text-rose-600">
                     ¥{r.amount.toLocaleString()}
                   </TableCell>
-                  <TableCell className="text-center text-sm text-slate-600">{r.ratio}</TableCell>
+                  <TableCell className="text-center text-sm text-slate-600">{percent(r.amount)}</TableCell>
                   <TableCell className="text-sm text-slate-500">{r.date}</TableCell>
                   <TableCell className="text-sm text-slate-600 max-w-[200px] truncate">{r.note}</TableCell>
                   <TableCell className="text-right">
@@ -228,6 +343,69 @@ export default function HrpExpensePage() {
           </Table>
         </div>
       </Card>
+
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>新增支出</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 text-sm">
+            <div className="space-y-1">
+              <div className="text-slate-500">支出类别</div>
+              <Select value={form.category} onValueChange={(v) => setForm((f) => ({ ...f, category: v }))}>
+                <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {EXPENSE_CATEGORIES.map((c) => (
+                    <SelectItem key={c} value={c}>{c}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1">
+              <div className="text-slate-500">支出部门</div>
+              <Input
+                value={form.dept}
+                onChange={(e) => setForm((f) => ({ ...f, dept: e.target.value }))}
+                placeholder="如：药剂科"
+                className="h-9 text-sm"
+              />
+            </div>
+            <div className="space-y-1">
+              <div className="text-slate-500">支出金额（元）</div>
+              <Input
+                type="number"
+                min={0}
+                value={form.amount}
+                onChange={(e) => setForm((f) => ({ ...f, amount: e.target.value }))}
+                placeholder="请输入金额"
+                className="h-9 text-sm"
+              />
+            </div>
+            <div className="space-y-1">
+              <div className="text-slate-500">支出日期</div>
+              <Input
+                type="date"
+                value={form.date}
+                onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))}
+                className="h-9 text-sm"
+              />
+            </div>
+            <div className="space-y-1">
+              <div className="text-slate-500">备注</div>
+              <Input
+                value={form.note}
+                onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))}
+                placeholder="选填"
+                className="h-9 text-sm"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" size="sm" onClick={() => setDialogOpen(false)}>取消</Button>
+            <Button size="sm" onClick={handleSubmit}>保存</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
