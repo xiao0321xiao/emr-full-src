@@ -1,3 +1,4 @@
+import { useEffect, useMemo, useState } from 'react';
 import {
   Microscope,
   ScanLine,
@@ -8,6 +9,8 @@ import {
   ChevronRight,
   Activity,
 } from 'lucide-react';
+import { listExamRequests } from '@client/src/api/his';
+import type { HisExamRequest } from '@shared/api.interface';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
@@ -18,56 +21,76 @@ const examModules = [
     icon: FlaskConical,
     title: '检验',
     desc: '临床检验、生化检验、免疫检验、微生物检验',
-    path: '/hospital/his/exam/lab',
+    path: '/his/exam/lab',
     color: 'text-blue-600 bg-blue-50',
-    count: 128,
+    type: 'lab',
   },
   {
     icon: ScanLine,
     title: '放射',
     desc: 'X线、CT、MRI、DR 等放射影像检查',
-    path: '/hospital/his/exam/radiology',
+    path: '/his/exam/radiology',
     color: 'text-purple-600 bg-purple-50',
-    count: 56,
+    type: 'radiology',
   },
   {
     icon: Waves,
     title: '超声',
     desc: '腹部超声、心脏彩超、血管彩超等',
-    path: '/hospital/his/exam/ultrasound',
+    path: '/his/exam/ultrasound',
     color: 'text-green-600 bg-green-50',
-    count: 89,
+    type: 'ultrasound',
   },
   {
     icon: HeartPulse,
     title: '心电',
     desc: '常规心电图、动态心电图、运动平板等',
-    path: '/hospital/his/exam/ecg',
+    path: '/his/exam/ecg',
     color: 'text-red-600 bg-red-50',
-    count: 45,
+    type: 'ecg',
   },
   {
     icon: Stethoscope,
     title: '内镜',
     desc: '胃镜、肠镜、支气管镜等内镜检查',
-    path: '/hospital/his/exam/endoscopy',
+    path: '/his/exam/endoscopy',
     color: 'text-amber-600 bg-amber-50',
-    count: 23,
+    type: 'endoscopy',
   },
   {
     icon: Microscope,
     title: '病理',
     desc: '组织病理、细胞病理、分子病理等',
-    path: '/hospital/his/exam/pathology',
+    path: '/his/exam/pathology',
     color: 'text-pink-600 bg-pink-50',
-    count: 34,
+    type: 'pathology',
   },
 ];
 
 export default function ExamHomePage() {
   const navigate = useNavigate();
+  const [requests, setRequests] = useState<HisExamRequest[]>([]);
 
-  const todayTotal = examModules.reduce((sum, m) => sum + m.count, 0);
+  useEffect(() => {
+    listExamRequests()
+      .then((list) => setRequests(Array.isArray(list) ? list : []))
+      .catch(() => setRequests([]));
+  }, []);
+
+  const countByType = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const req of requests) {
+      map[req.requestType] = (map[req.requestType] || 0) + 1;
+    }
+    return map;
+  }, [requests]);
+
+  const totalRequests = requests.length;
+  const resulted = requests.filter((r) => r.status === 'resulted').length;
+  const completionRate = totalRequests > 0 ? Math.round((resulted / totalRequests) * 100) : 0;
+  const pendingReports = requests.filter(
+    (r) => r.status === 'pending' || r.status === 'sampling' || r.status === 'processing'
+  ).length;
 
   return (
     <div className="space-y-4">
@@ -78,14 +101,14 @@ export default function ExamHomePage() {
         </p>
       </div>
 
-      {/* 今日概览 */}
+      {/* 检查概览 */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Card>
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <div className="text-2xl font-bold text-slate-800">{todayTotal}</div>
-                <div className="text-xs text-slate-500 mt-0.5">今日检查总数</div>
+                <div className="text-2xl font-bold text-slate-800">{totalRequests}</div>
+                <div className="text-xs text-slate-500 mt-0.5">检查申请总数</div>
               </div>
               <div className="w-10 h-10 rounded-lg bg-blue-50 flex items-center justify-center">
                 <Activity className="w-5 h-5 text-blue-600" />
@@ -97,7 +120,7 @@ export default function ExamHomePage() {
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <div className="text-2xl font-bold text-slate-800">6</div>
+                <div className="text-2xl font-bold text-slate-800">{examModules.length}</div>
                 <div className="text-xs text-slate-500 mt-0.5">检查科室</div>
               </div>
               <div className="w-10 h-10 rounded-lg bg-green-50 flex items-center justify-center">
@@ -110,8 +133,8 @@ export default function ExamHomePage() {
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <div className="text-2xl font-bold text-slate-800">87%</div>
-                <div className="text-xs text-slate-500 mt-0.5">当日完成率</div>
+                <div className="text-2xl font-bold text-slate-800">{completionRate}%</div>
+                <div className="text-xs text-slate-500 mt-0.5">报告完成率</div>
               </div>
               <div className="w-10 h-10 rounded-lg bg-amber-50 flex items-center justify-center">
                 <HeartPulse className="w-5 h-5 text-amber-600" />
@@ -123,7 +146,7 @@ export default function ExamHomePage() {
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <div className="text-2xl font-bold text-slate-800">24</div>
+                <div className="text-2xl font-bold text-slate-800">{pendingReports}</div>
                 <div className="text-xs text-slate-500 mt-0.5">待报告</div>
               </div>
               <div className="w-10 h-10 rounded-lg bg-purple-50 flex items-center justify-center">
@@ -159,7 +182,7 @@ export default function ExamHomePage() {
                       <div className="flex items-center justify-between">
                         <h3 className="font-semibold text-slate-800">{mod.title}</h3>
                         <Badge variant="outline" className="text-xs">
-                          {mod.count} 项
+                          {countByType[mod.type] || 0} 条
                         </Badge>
                       </div>
                       <p className="text-sm text-slate-500 mt-1 line-clamp-2">{mod.desc}</p>
@@ -183,19 +206,19 @@ export default function ExamHomePage() {
         </CardHeader>
         <CardContent className="pt-0">
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" onClick={() => navigate('/hospital/his/exam/lab')}>
+            <Button variant="outline" onClick={() => navigate('/his/exam/lab')}>
               <FlaskConical className="w-4 h-4 mr-2" />
               检验报告单
             </Button>
-            <Button variant="outline" onClick={() => navigate('/hospital/his/exam/radiology')}>
+            <Button variant="outline" onClick={() => navigate('/his/exam/radiology')}>
               <ScanLine className="w-4 h-4 mr-2" />
               影像阅片
             </Button>
-            <Button variant="outline" onClick={() => navigate('/hospital/his/exam/ultrasound')}>
+            <Button variant="outline" onClick={() => navigate('/his/exam/ultrasound')}>
               <Waves className="w-4 h-4 mr-2" />
               超声检查
             </Button>
-            <Button variant="outline" onClick={() => navigate('/hospital/his/exam/ecg')}>
+            <Button variant="outline" onClick={() => navigate('/his/exam/ecg')}>
               <HeartPulse className="w-4 h-4 mr-2" />
               心电图
             </Button>

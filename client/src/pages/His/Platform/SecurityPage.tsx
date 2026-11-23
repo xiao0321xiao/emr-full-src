@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import {
   Shield,
   Lock,
@@ -27,32 +27,8 @@ import {
 import { toast } from 'sonner';
 import { useNavigate } from 'react-router-dom';
 import { getUserProfile, changePassword } from '@client/src/api';
-import type { UserProfileResponse } from '@shared/api.interface';
-
-const securityTips = [
-  {
-    level: 'high',
-    title: '密码强度不足',
-    desc: '当前密码长度不足 8 位，建议使用大小写字母+数字+特殊字符组合',
-  },
-  {
-    level: 'medium',
-    title: '未绑定手机号',
-    desc: '建议绑定手机号以便找回密码和接收安全提醒',
-  },
-  {
-    level: 'low',
-    title: '近期登录正常',
-    desc: '近 30 天内未检测到异常登录行为',
-  },
-];
-
-const recentLogs = [
-  { id: 1, time: '2026-11-04 09:15:23', action: '登录系统', ip: '192.168.1.101', status: '成功' },
-  { id: 2, time: '2026-11-03 16:42:08', action: '修改密码', ip: '192.168.1.101', status: '成功' },
-  { id: 3, time: '2026-11-03 08:30:15', action: '登录系统', ip: '192.168.1.101', status: '成功' },
-  { id: 4, time: '2026-11-02 14:20:33', action: '登录系统', ip: '10.0.0.55', status: '失败' },
-];
+import { listAuditLogs } from '@client/src/api/his';
+import type { UserProfileResponse, HisAuditLog } from '@shared/api.interface';
 
 export default function SecurityPage() {
   const navigate = useNavigate();
@@ -67,6 +43,48 @@ export default function SecurityPage() {
   const [accountProfile, setAccountProfile] = useState<UserProfileResponse | null>(null);
   const [accountLoading, setAccountLoading] = useState(false);
   const [pwdSubmitting, setPwdSubmitting] = useState(false);
+  const [recentLogs, setRecentLogs] = useState<HisAuditLog[]>([]);
+
+  useEffect(() => {
+    let mounted = true;
+    getUserProfile()
+      .then((data) => {
+        if (mounted) setAccountProfile(data);
+      })
+      .catch(() => {});
+    listAuditLogs({ page: 1, pageSize: 5 })
+      .then((res) => {
+        if (mounted) setRecentLogs(res.items || []);
+      })
+      .catch(() => {
+        if (mounted) setRecentLogs([]);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const securityTips = useMemo(() => {
+    const tips: { level: 'high' | 'medium' | 'low'; title: string; desc: string }[] = [];
+    if (accountProfile) {
+      if (!accountProfile.phone) {
+        tips.push({ level: 'medium', title: '未绑定手机号', desc: '建议绑定手机号以便找回密码和接收安全提醒' });
+      }
+      if (!accountProfile.email) {
+        tips.push({ level: 'medium', title: '未绑定邮箱', desc: '建议绑定邮箱以便接收密码重置验证码' });
+      }
+    }
+    if (recentLogs.length > 0) {
+      tips.push({
+        level: 'low',
+        title: '近期操作已留痕',
+        desc: `系统已记录最近 ${recentLogs.length} 条操作审计日志，可在操作审计中查看`,
+      });
+    } else {
+      tips.push({ level: 'low', title: '暂无异常记录', desc: '当前没有可展示的审计日志' });
+    }
+    return tips;
+  }, [accountProfile, recentLogs]);
 
   const openAccountDialog = () => {
     setAccountDialogOpen(true);
@@ -221,17 +239,21 @@ export default function SecurityPage() {
           </CardHeader>
           <CardContent className="pt-0">
             <div className="space-y-2">
-              {recentLogs.map((log) => (
-                <div key={log.id} className="flex items-center justify-between py-2 border-b border-slate-100 last:border-b-0">
-                  <div>
-                    <div className="text-sm font-medium text-slate-800">{log.action}</div>
-                    <div className="text-xs text-slate-400">{log.time} · {log.ip}</div>
+              {recentLogs.length === 0 ? (
+                <div className="py-8 text-center text-sm text-slate-400">暂无操作审计记录</div>
+              ) : (
+                recentLogs.map((log) => (
+                  <div key={log.id} className="flex items-center justify-between py-2 border-b border-slate-100 last:border-b-0">
+                    <div>
+                      <div className="text-sm font-medium text-slate-800">{log.action}</div>
+                      <div className="text-xs text-slate-400">
+                        {log.createdAt ? new Date(log.createdAt).toLocaleString('zh-CN') : '—'} · {log.ip || '—'}
+                      </div>
+                    </div>
+                    <Badge className="bg-green-100 text-green-700">{log.module || '系统'}</Badge>
                   </div>
-                  <Badge className={log.status === '成功' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}>
-                    {log.status}
-                  </Badge>
-                </div>
-              ))}
+                ))
+              )}
             </div>
           </CardContent>
         </Card>
