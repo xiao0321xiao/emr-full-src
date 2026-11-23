@@ -205,6 +205,21 @@ export default function ConsentInvoluntaryPage() {
       setPatientNo('');
       setDiagnosisText('');
       setDiagnosisItems([]);
+      setSelectedBases([]);
+      setCustomBasisDetail('');
+      setMedicalOpinion('');
+      setGuardianName('');
+      setGuardianRelation('');
+      setGuardianPhone('');
+      setReferralUnit('');
+      setReferralPerson('');
+      setPatientOpinion('');
+      setGuardianOpinion('');
+      setPatientSignature('');
+      setPatientSigUrl('');
+      setGuardianSignature('');
+      setGuardianSigUrl('');
+      setDoctorSigned(false);
       return;
     }
     setSelectedPatientId(patient.id);

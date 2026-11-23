@@ -176,7 +176,7 @@ interface SpecialData {
   itemType: string;
   selectedRisks: string[];
   otherRisks: string;
-  consentOpinion: 'agree' | 'disagree' | 'refuse';
+  consentOpinion: string;
   refuseReason: string;
   patientRefusesTreatment: boolean;
   refusedTreatmentDetail: string;
@@ -202,19 +202,19 @@ export default function ConsentSpecialPage() {
     patientSigUrl: '',
     familySignature: '',
     familySigUrl: '',
-    familyRelation: '本人',
+    familyRelation: '',
     familySignDate: '',
     itemName: '',
     itemType: '检查',
-    selectedRisks: ['s1', 's2', 's9'],
+    selectedRisks: [],
     otherRisks: '',
-    consentOpinion: 'agree',
+    consentOpinion: '',
     refuseReason: '',
     patientRefusesTreatment: false,
     refusedTreatmentDetail: '',
     doctorName: '乐可',
     doctorSigned: false,
-    signatureDate: new Date().toLocaleDateString('zh-CN'),
+    signatureDate: '',
   };
 
   const SIGNATURE_RELATIONS = [
@@ -279,7 +279,7 @@ export default function ConsentSpecialPage() {
       ...prev,
       selectedPatientId: patient?.id ?? '',
       patientName: patient?.name ?? '',
-      patientGender: patient?.gender ?? '男',
+      patientGender: patient?.gender ?? '',
       patientAge: patient ? String(patient.age) : '',
       department: patient?.department ?? '',
       bedNo: patient?.bedNo ?? '',
@@ -290,8 +290,17 @@ export default function ConsentSpecialPage() {
       patientSigUrl: '',
       familySignature: '',
       familySigUrl: '',
-      familyRelation: '本人',
+      familyRelation: '',
       familySignDate: '',
+      itemName: '',
+      selectedRisks: [],
+      otherRisks: '',
+      consentOpinion: '',
+      refuseReason: '',
+      patientRefusesTreatment: false,
+      refusedTreatmentDetail: '',
+      doctorSigned: false,
+      signatureDate: '',
     }));
     setCustomDiagnoses(diagItems);
   };

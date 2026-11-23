@@ -109,7 +109,7 @@ export default function ConsentCriticalPage() {
     familyRelation: '',
     familySignDate: '',
     contactPhone: '',
-    known: 'yes',
+    known: '',
     doctorName: '乐可',
     doctorSigned: false,
     noticeTime: new Date().toLocaleString('zh-CN', { hour12: false }),
@@ -163,8 +163,8 @@ export default function ConsentCriticalPage() {
       setDiagnosisItems([]);
       return;
     }
-    setForm({
-      ...form,
+    setForm((prev) => ({
+      ...prev,
       selectedPatientId: patient.id,
       patientName: patient.name,
       patientGender: patient.gender,
@@ -173,7 +173,17 @@ export default function ConsentCriticalPage() {
       bedNo: patient.bedNo,
       patientNo: patient.patientNo,
       diagnosis: patient.diagnosis,
-    });
+      condition: '',
+      measures: '',
+      familySignature: '',
+      familySigUrl: '',
+      familyRelation: '',
+      familySignDate: '',
+      contactPhone: '',
+      known: '',
+      doctorSigned: false,
+      noticeTime: new Date().toLocaleString('zh-CN', { hour12: false }),
+    }));
     setDiagnosisItems(parseDiagnosisItems(patient.diagnosis));
   };
 

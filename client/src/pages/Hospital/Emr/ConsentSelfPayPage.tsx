@@ -60,7 +60,7 @@ interface SelfPayData {
   bedNo: string;
   patientNo: string;
   items: SelfPayItem[];
-  consentOpinion: 'agree' | 'disagree';
+  consentOpinion: string;
   patientSignature: string;
   patientSigUrl: string;
   patientRelation: string;
@@ -70,10 +70,7 @@ interface SelfPayData {
   noticeContent: string;
 }
 
-const DEFAULT_ITEMS: SelfPayItem[] = [
-  { id: '1', name: '进口药物（不在医保目录内）', spec: '', unitPrice: '2000', quantity: '1', amount: '2000' },
-  { id: '2', name: '一次性特殊耗材', spec: '', unitPrice: '3500', quantity: '1', amount: '3500' },
-];
+const DEFAULT_ITEMS: SelfPayItem[] = [];
 
 export default function ConsentSelfPayPage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
@@ -87,13 +84,13 @@ export default function ConsentSelfPayPage() {
     bedNo: '',
     patientNo: '',
     items: DEFAULT_ITEMS,
-    consentOpinion: 'agree',
+    consentOpinion: '',
      patientSignature: '',
      patientSigUrl: '',
-    patientRelation: '本人',
+    patientRelation: '',
     doctorName: '乐可',
     doctorSigned: false,
-    signatureDate: new Date().toLocaleDateString('zh-CN'),
+    signatureDate: '',
     noticeContent:
       '根据患者病情诊治需要，以下项目属于医保支付范围外的自费项目，需由患者个人承担全部费用。医师已向我详细告知各项目的必要性、费用及医保政策，我已充分理解并自愿选择是否使用。我了解这些项目不在医保报销范围内，不因此向医院提出任何异议。',
   };
@@ -135,11 +132,18 @@ export default function ConsentSelfPayPage() {
       ...prev,
       selectedPatientId: patient?.id ?? '',
       patientName: patient?.name ?? '',
-      patientGender: patient?.gender ?? '男',
+      patientGender: patient?.gender ?? '',
       patientAge: patient ? String(patient.age) : '',
       department: patient?.department ?? '',
       bedNo: patient?.bedNo ?? '',
       patientNo: patient?.patientNo ?? '',
+      items: [],
+      consentOpinion: '',
+      patientSignature: '',
+      patientSigUrl: '',
+      patientRelation: '',
+      doctorSigned: false,
+      signatureDate: '',
     }));
   };
 
@@ -343,7 +347,7 @@ export default function ConsentSelfPayPage() {
       <div class="section-title">告知内容</div>
       <div class="print-input">${d.noticeContent || '根据患者病情诊治需要，以下项目属于医保支付范围外的自费项目，需由患者个人承担全部费用。'}</div>
       <div class="section-title">患者/家属意见</div>
-      <div>${d.consentOpinion === 'agree' ? '我已详细阅读并理解以上内容，自愿使用上述自费项目，费用自行承担。' : '我已详细阅读并理解以上内容，不同意使用自费项目。'}</div>
+      <div>${d.consentOpinion === 'agree' ? '我已详细阅读并理解以上内容，自愿使用上述自费项目，费用自行承担。' : d.consentOpinion === 'disagree' ? '我已详细阅读并理解以上内容，不同意使用自费项目。' : ''}</div>
        <div class="print-signature-block">
           <div class="print-signature-col">
            <div class="print-signature-line-wrap">
