@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import {
   ArrowUpFromLine,
   Plus,
@@ -54,13 +54,6 @@ interface OutboundItem {
   purpose: string;
 }
 
-const mockData: OutboundItem[] = [
-  { id: '1', orderNo: 'CK20261104001', department: '内科药房', drugName: '阿莫西林胶囊 0.25g*24粒', quantity: 50, unit: '盒', outboundDate: '2026-11-04 08:30', status: '已出库', operator: '张药师', purpose: '科室调拨' },
-  { id: '2', orderNo: 'CK20261104002', department: '外科药房', drugName: '布洛芬缓释片 0.3g*20片', quantity: 30, unit: '盒', outboundDate: '2026-11-04 09:15', status: '已出库', operator: '李药师', purpose: '科室调拨' },
-  { id: '3', orderNo: 'CK20261104003', department: '儿科药房', drugName: '小儿氨酚黄那敏颗粒', quantity: 80, unit: '盒', outboundDate: '2026-11-04 10:00', status: '待出库', operator: '-', purpose: '科室调拨' },
-  { id: '4', orderNo: 'CK20261103001', department: '急诊科', drugName: '肾上腺素注射液 1mg', quantity: 20, unit: '支', outboundDate: '2026-11-03 14:30', status: '已出库', operator: '张药师', purpose: '急诊领用' },
-  { id: '5', orderNo: 'CK20261103002', department: '手术室', drugName: '麻醉药品套装', quantity: 10, unit: '套', outboundDate: '2026-11-03 16:00', status: '已取消', operator: '-', purpose: '手术使用' },
-];
 
 const departments = ['内科药房', '外科药房', '儿科药房', '妇产科药房', '急诊科', '手术室', 'ICU药房', '门诊药房'];
 const drugOptions = ['阿莫西林胶囊', '布洛芬缓释片', '小儿氨酚黄那敏颗粒', '胰岛素注射液', '肾上腺素注射液', '氯雷他定片', '维生素C片'];
@@ -73,7 +66,20 @@ const statusMap: Record<OutboundStatus, { label: string; className: string }> = 
 };
 
 export default function DrugOutboundPage() {
-  const [records, setRecords] = useState<OutboundItem[]>(mockData);
+  const [records, setRecords] = useState<OutboundItem[]>(() => {
+    try {
+      const raw = localStorage.getItem('his_pharmacy_outbound');
+      return raw ? (JSON.parse(raw) as OutboundItem[]) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  useEffect(() => {
+    localStorage.setItem('his_pharmacy_outbound', JSON.stringify(records));
+  }, [records]);
+
+  const deptCount = useMemo(() => new Set(records.map((r) => r.department).filter(Boolean)).size, [records]);
   const [searchText, setSearchText] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [deptFilter, setDeptFilter] = useState('');
@@ -203,7 +209,7 @@ export default function DrugOutboundPage() {
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <div className="text-2xl font-bold text-slate-800">8</div>
+                <div className="text-2xl font-bold text-slate-800">{deptCount}</div>
                 <div className="text-xs text-slate-500 mt-0.5">领用科室</div>
               </div>
               <div className="w-10 h-10 rounded-lg bg-purple-50 flex items-center justify-center">

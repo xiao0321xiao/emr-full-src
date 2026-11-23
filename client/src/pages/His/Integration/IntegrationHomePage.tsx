@@ -19,21 +19,21 @@ const integrationModules = [
     icon: Activity,
     title: '接口状态监控',
     desc: '实时监控各第三方系统接口运行状态',
-    path: '/hospital/his/integration/api-doc',
+    path: '/his/integration/api-doc',
     color: 'text-blue-600 bg-blue-50',
   },
   {
     icon: FileText,
     title: '操作日志',
     desc: '接口调用日志、异常日志、审计追踪',
-    path: '/hospital/his/integration/operation-log',
+    path: '/his/integration/operation-log',
     color: 'text-purple-600 bg-purple-50',
   },
   {
     icon: CreditCard,
     title: '医保结算',
     desc: '医保接口配置、医保结算记录管理',
-    path: '/hospital/his/integration/insurance-settle',
+    path: '/his/integration/insurance',
     color: 'text-green-600 bg-green-50',
   },
 ];
@@ -169,7 +169,7 @@ export default function IntegrationHomePage() {
             <Activity className="w-4 h-4 text-blue-600" />
             接口实时状态
           </CardTitle>
-          <Button variant="ghost" size="sm" onClick={() => navigate('/hospital/his/integration/api-doc')}>
+          <Button variant="ghost" size="sm" onClick={() => navigate('/his/integration/api-doc')}>
             查看详情
             <ChevronRight className="w-4 h-4 ml-1" />
           </Button>
@@ -212,15 +212,15 @@ export default function IntegrationHomePage() {
 
       {/* 快速操作 */}
       <div className="flex flex-wrap gap-2">
-        <Button onClick={() => navigate('/hospital/his/integration/api-doc')}>
+        <Button onClick={() => navigate('/his/integration/api-doc')}>
           <Activity className="w-4 h-4 mr-2" />
           接口监控
         </Button>
-        <Button variant="outline" onClick={() => navigate('/hospital/his/integration/operation-log')}>
+        <Button variant="outline" onClick={() => navigate('/his/integration/operation-log')}>
           <FileText className="w-4 h-4 mr-2" />
           操作日志
         </Button>
-        <Button variant="outline" onClick={() => navigate('/hospital/his/integration/insurance-settle')}>
+        <Button variant="outline" onClick={() => navigate('/his/integration/insurance')}>
           <CreditCard className="w-4 h-4 mr-2" />
           医保结算
         </Button>
