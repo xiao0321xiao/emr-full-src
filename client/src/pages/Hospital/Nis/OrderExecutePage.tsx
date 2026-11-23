@@ -399,11 +399,15 @@ export default function OrderExecutePage() {
 
   const isPendingStatus = (status?: string) => !status || status === 'pending' || status === 'active';
   const isDoneStatus = (status?: string) => status === 'verified' || status === 'executed';
+  /* Tab 口径与统计卡不同：核对后还没执行的医嘱仍属「待处理」，护士需要在列表里继续执行；
+     已执行/已停止/已作废归入「已完成」，避免停在两个 Tab 之外看不见 */
+  const isTodoStatus = (status?: string) => !status || status === 'pending' || status === 'active' || status === 'verified';
+  const isDoneTabStatus = (status?: string) => status === 'executed' || status === 'stopped' || status === 'cancelled';
 
   const filtered = normalizedOrders.filter((o) => {
     let matchTab = true;
-    if (activeTab === 'pending') matchTab = isPendingStatus(o.status);
-    else if (activeTab === 'done') matchTab = isDoneStatus(o.status);
+    if (activeTab === 'pending') matchTab = isTodoStatus(o.status);
+    else if (activeTab === 'done') matchTab = isDoneTabStatus(o.status);
     const matchCategory = categoryFilter === 'all' || o.orderCategory === categoryFilter;
     const orderType = patientMap[o.inpatientId]?.patientType;
     const matchScope =
@@ -450,6 +454,8 @@ export default function OrderExecutePage() {
   const verifiedCount = scopeOrders.filter((o) => o.status === 'verified').length;
   const executedCount = scopeOrders.filter((o) => o.status === 'executed').length;
   const stoppedCount = scopeOrders.filter((o) => o.status === 'stopped').length;
+  const todoTabCount = scopeOrders.filter((o) => isTodoStatus(o.status)).length;
+  const doneTabCount = scopeOrders.filter((o) => isDoneTabStatus(o.status)).length;
 
   /* 护理记录须实名：仍是占位「当班护士」或空姓名时，禁止核对/执行/签名 */
   const requireNamedNurse = () => {
@@ -1106,12 +1112,12 @@ ${headerHtml}
             <TabsList className="w-auto">
               <TabsTrigger value="pending" className="text-sm">
                 待处理
-                <Badge variant="secondary" className="ml-1.5 text-xs">{pendingCount}</Badge>
+                <Badge variant="secondary" className="ml-1.5 text-xs">{todoTabCount}</Badge>
               </TabsTrigger>
               <TabsTrigger value="done" className="text-sm">
                 已完成
                 <Badge variant="secondary" className="ml-1.5 text-xs">
-                  {verifiedCount + executedCount}
+                  {doneTabCount}
                 </Badge>
               </TabsTrigger>
               <TabsTrigger value="all" className="text-sm">全部</TabsTrigger>
