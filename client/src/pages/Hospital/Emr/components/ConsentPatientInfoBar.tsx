@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { formatAge } from '@shared/utils/age';
 import { deriveWardFromDept, getPatientNoLabel } from '@client/src/utils/patient-info';
 import { formatCnDate } from '@client/src/utils/format-cn-datetime';
@@ -46,7 +47,7 @@ export function ConsentPatientInfoBar({
   admissionDate,
   dischargeDate,
 }: ConsentPatientInfoBarProps) {
-  const dates = resolveStatusDates(patientId);
+  const dates = useMemo(() => resolveStatusDates(patientId), [patientId]);
   const wardText = ward || deriveWardFromDept(department);
   const ageText = age === undefined || age === '' ? '' : formatAge(age);
   const noLabel = getPatientNoLabel(patientNo);
