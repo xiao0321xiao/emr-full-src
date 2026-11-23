@@ -1,4 +1,5 @@
 import { useState, useCallback, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { formatAge } from '@shared/utils/age';
 import {
   Search,
@@ -28,6 +29,13 @@ import {
 import { Calendar } from '@client/src/components/ui/calendar';
 import { Badge } from '@client/src/components/ui/badge';
 import { cn } from '@client/src/lib/utils';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '@client/src/components/ui/dialog';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import {
   listDocumentRecords,
@@ -66,6 +74,18 @@ const getTypeBadgeClass = (type: DocumentRecordType): string => {
 };
 
 export default function DocumentRecordsPage() {
+  const navigate = useNavigate();
+  const [viewItem, setViewItem] = useState<DocumentRecordItem | null>(null);
+  /* 各类文书对应的业务页：查看详情后可一键回到开具/办理页面继续操作 */
+  const DOC_PAGE_BY_TYPE: Record<DocumentRecordType, string> = {
+    certificate: '/his/records',
+    examination: '/his/exam',
+    surgery: '/hospital/or/surgery-request',
+    blood: '/hospital/transfusion/blood-requests',
+    consultation: '/hospital/emr/consultation',
+    prescription: '/hospital/emr/prescription',
+    admission: '/hospital/emr/inpatient/admission',
+  };
   const [items, setItems] = useState<DocumentRecordItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
@@ -138,8 +158,16 @@ export default function DocumentRecordsPage() {
   };
 
   const handleView = (item: DocumentRecordItem) => {
-    // TODO: 根据类型跳转到对应详情页
     logger.info('查看文书', item.id, item.type);
+    /* 先展示本条记录完整字段，再按类型给出对应业务页入口，避免「查看」点了没反应 */
+    setViewItem(item);
+  };
+
+  const goDocPage = () => {
+    if (!viewItem) return;
+    const target = DOC_PAGE_BY_TYPE[viewItem.type] || '/his/records';
+    setViewItem(null);
+    navigate(target);
   };
 
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
@@ -515,6 +543,43 @@ export default function DocumentRecordsPage() {
           )}
         </CardContent>
       </Card>
+
+      {/* 文书详情：字段完整展示 + 按类型跳转对应业务页 */}
+      <Dialog open={!!viewItem} onOpenChange={(v) => { if (!v) setViewItem(null); }}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <FileText className="w-4 h-4 text-blue-600" />
+              {viewItem?.typeName || '文书'}详情
+            </DialogTitle>
+          </DialogHeader>
+          {viewItem && (
+            <div className="space-y-2.5 text-sm">
+              {[
+                { k: '患者姓名', v: viewItem.patientName },
+                { k: '科室', v: viewItem.department },
+                { k: '开具医师', v: viewItem.doctorName },
+                { k: '登记号', v: viewItem.registrationNo },
+                { k: '诊断', v: viewItem.diagnosis },
+                { k: '开具时间', v: viewItem.createdAt ? new Date(viewItem.createdAt).toLocaleString('zh-CN') : '' },
+              ].map((row) => (
+                <div key={row.k} className="flex items-start gap-3">
+                  <span className="w-20 shrink-0 text-slate-500">{row.k}</span>
+                  <span className="flex-1 text-slate-800 break-words whitespace-normal">{row.v || '—'}</span>
+                </div>
+              ))}
+            </div>
+          )}
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setViewItem(null)}>
+              关闭
+            </Button>
+            <Button onClick={goDocPage}>
+              前往{viewItem?.typeName || '业务'}页
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

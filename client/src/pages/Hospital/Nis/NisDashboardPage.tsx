@@ -37,6 +37,12 @@ import {
   TableHead,
   TableCell,
 } from '@client/src/components/ui/table';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@client/src/components/ui/dialog';
 
 interface BedItem {
   no: string;
@@ -155,6 +161,8 @@ export default function NisDashboardPage() {
   const [currentDept, setCurrentDept] = useState(NIS_DEPARTMENTS[0].name);
   const deptData = generateDeptData(currentDept);
   const [tasks, setTasks] = useState<TaskItem[]>(deptData.tasks);
+  const [bedDetail, setBedDetail] = useState<BedItem | null>(null);
+  const [taskDetail, setTaskDetail] = useState<TaskItem | null>(null);
   const beds = deptData.beds;
   const workload = deptData.workload;
   const TOTAL_BEDS = deptData.totalBeds;
@@ -197,8 +205,8 @@ export default function NisDashboardPage() {
     }
   };
 
-  const handleViewDetail = () => {
-    toast.info('功能开发中');
+  const handleViewDetail = (bed: BedItem) => {
+    setBedDetail(bed);
   };
 
   const handleExecuteTask = (task: TaskItem) => {
@@ -209,7 +217,7 @@ export default function NisDashboardPage() {
   };
 
   const handleViewTask = (task: TaskItem) => {
-    toast.info(`任务详情：${task.content}`);
+    setTaskDetail(task);
   };
 
   return (
@@ -318,7 +326,7 @@ export default function NisDashboardPage() {
                         ? 'border-amber-300 bg-amber-50'
                         : 'border-slate-200 bg-white'
                     }`}
-                    onClick={handleViewDetail}
+                    onClick={() => handleViewDetail(bed)}
                   >
                     <div className="flex justify-between items-center mb-1">
                       <span className="text-xs font-mono text-slate-500">{bed.no}</span>
@@ -479,6 +487,59 @@ export default function NisDashboardPage() {
           </Table>
         </div>
       </Card>
+
+      {/* 床位/患者详情 */}
+      <Dialog open={!!bedDetail} onOpenChange={(o) => !o && setBedDetail(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>床位详情 · {bedDetail?.no}</DialogTitle>
+          </DialogHeader>
+          {bedDetail && (
+            <div className="space-y-2.5 text-sm">
+              {[
+                { k: '床号', v: bedDetail.no },
+                { k: '患者姓名', v: bedDetail.name },
+                { k: '年龄', v: formatAge(bedDetail.age) },
+                { k: '诊断', v: bedDetail.diagnosis },
+                { k: '护理级别', v: bedDetail.level },
+                { k: '病情状态', v: bedDetail.status === 'critical' ? '危重' : bedDetail.status === 'serious' ? '较重' : '平稳' },
+                { k: '责任护士', v: bedDetail.nurse || '未指定' },
+              ].map((row) => (
+                <div key={row.k} className="flex items-start gap-3">
+                  <span className="w-20 shrink-0 text-slate-500">{row.k}</span>
+                  <span className="flex-1 text-slate-800 break-words whitespace-normal">{row.v || '—'}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* 护理任务详情 */}
+      <Dialog open={!!taskDetail} onOpenChange={(o) => !o && setTaskDetail(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>任务详情</DialogTitle>
+          </DialogHeader>
+          {taskDetail && (
+            <div className="space-y-2.5 text-sm">
+              {[
+                { k: '患者', v: taskDetail.patient },
+                { k: '床号', v: taskDetail.bed },
+                { k: '任务内容', v: taskDetail.content },
+                { k: '计划时间', v: taskDetail.time },
+                { k: '优先级', v: taskDetail.level === 'must' ? '必须执行' : '常规' },
+                { k: '执行状态', v: taskDetail.status === 'done' ? '已完成' : '待执行' },
+              ].map((row) => (
+                <div key={row.k} className="flex items-start gap-3">
+                  <span className="w-20 shrink-0 text-slate-500">{row.k}</span>
+                  <span className="flex-1 text-slate-800 break-words whitespace-normal">{row.v || '—'}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
