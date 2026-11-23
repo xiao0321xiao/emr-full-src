@@ -930,10 +930,16 @@ export default function PreopVisitPage() {
           <td class="value-col">${escapeHtml(data.bloodType || '—')}</td>
         </tr>
         <tr>
+          <td class="label-col">身高（cm）</td>
+          <td class="value-col">${escapeHtml(data.height || '—')}</td>
           <td class="label-col">体重（kg）</td>
           <td class="value-col">${escapeHtml(data.weight || '—')}</td>
+        </tr>
+        <tr>
           <td class="label-col">BMI</td>
           <td class="value-col">${data.bmi ? escapeHtml(data.bmi) : (data.weight && data.height && Number(data.height) > 0 ? (Number(data.weight) / Math.pow(Number(data.height) / 100, 2)).toFixed(1) : '—')}</td>
+          <td class="label-col">&nbsp;</td>
+          <td class="value-col">&nbsp;</td>
         </tr>
         <tr>
           <td class="label-col">心功能</td>
