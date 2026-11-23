@@ -26,7 +26,7 @@ import {
 } from '@client/src/components/ui/dialog';
 import { toast } from 'sonner';
 import { useNavigate } from 'react-router-dom';
-import { getUserProfile } from '@client/src/api';
+import { getUserProfile, changePassword } from '@client/src/api';
 import type { UserProfileResponse } from '@shared/api.interface';
 
 const securityTips = [
@@ -66,6 +66,7 @@ export default function SecurityPage() {
   const [accountDialogOpen, setAccountDialogOpen] = useState(false);
   const [accountProfile, setAccountProfile] = useState<UserProfileResponse | null>(null);
   const [accountLoading, setAccountLoading] = useState(false);
+  const [pwdSubmitting, setPwdSubmitting] = useState(false);
 
   const openAccountDialog = () => {
     setAccountDialogOpen(true);
@@ -76,7 +77,7 @@ export default function SecurityPage() {
       .finally(() => setAccountLoading(false));
   };
 
-  const handleChangePassword = () => {
+  const handleChangePassword = async () => {
     if (!oldPassword) {
       toast.error('请输入原密码');
       return;
@@ -89,11 +90,22 @@ export default function SecurityPage() {
       toast.error('两次输入的新密码不一致');
       return;
     }
-    toast.success('密码修改成功，请重新登录');
-    setPwdDialogOpen(false);
-    setOldPassword('');
-    setNewPassword('');
-    setConfirmPassword('');
+    try {
+      setPwdSubmitting(true);
+      await changePassword({ oldPassword, newPassword });
+      toast.success('密码修改成功，请使用新密码重新登录');
+      setPwdDialogOpen(false);
+      setOldPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+    } catch (error) {
+      const message =
+        (error as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+        '密码修改失败，请核对原密码后重试';
+      toast.error(message);
+    } finally {
+      setPwdSubmitting(false);
+    }
   };
 
   const tipLevelBadge = (level: string) => {
@@ -298,7 +310,9 @@ export default function SecurityPage() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setPwdDialogOpen(false)}>取消</Button>
-            <Button onClick={handleChangePassword}>确认修改</Button>
+            <Button onClick={handleChangePassword} disabled={pwdSubmitting}>
+              {pwdSubmitting ? '提交中…' : '确认修改'}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

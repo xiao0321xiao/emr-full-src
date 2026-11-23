@@ -423,6 +423,15 @@ export interface UpdateUserProfileRequest {
   avatarUrl?: string;
 }
 
+export interface ChangePasswordRequest {
+  oldPassword: string;
+  newPassword: string;
+}
+
+export interface ChangePasswordResponse {
+  message: string;
+}
+
 export interface UserProfileResponse {
    userId: string;
    username: string;
