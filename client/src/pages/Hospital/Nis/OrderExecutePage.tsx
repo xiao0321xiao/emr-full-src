@@ -198,9 +198,12 @@ export default function OrderExecutePage() {
   const [selectedOrder, setSelectedOrder] = useState<HisOrder | null>(null);
   const [executeNote, setExecuteNote] = useState('');
   const [orders, setOrders] = useState<HisOrder[]>([]);
-  const [patientMap, setPatientMap] = useState<Record<string, { patientName?: string; bedNo?: string }>>({});
+  const [patientMap, setPatientMap] = useState<Record<string, { patientName?: string; bedNo?: string; patientType?: '住院' | '门诊' }>>({});
   const [patientItems, setPatientItems] = useState<Patient[]>([]);
   const [selectedPatientId, setSelectedPatientId] = useState<string>('');
+  /* 患者范围：全部患者 / 全部住院 / 全部门诊，与具体患者选择互斥生效 */
+  const [scopeFilter, setScopeFilter] = useState<'all' | 'inpatient' | 'outpatient'>('all');
+  const [loadError, setLoadError] = useState<string>('');
   const [loading, setLoading] = useState(true);
   /* 批量勾选的医嘱 id 集合 */
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -232,9 +235,11 @@ export default function OrderExecutePage() {
         merged.push(o);
       });
       setOrders(merged);
+      setLoadError('');
     } catch (err: any) {
       setOrders(localDrafts);
       const msg = err?.response?.data?.error?.message || '加载医嘱列表失败';
+      setLoadError(msg);
       toast.error(msg);
     } finally {
       if (!silent) setLoading(false);
@@ -244,13 +249,13 @@ export default function OrderExecutePage() {
   const fetchPatients = async () => {
     try {
       const r = await listPatients({ pageSize: 500 });
-      const m: Record<string, { patientName?: string; bedNo?: string }> = {};
+      const m: Record<string, { patientName?: string; bedNo?: string; patientType?: '住院' | '门诊' }> = {};
       const items: Patient[] = (r.items || []).map((p: any) => {
         const type = normalizePatientType(p.patientType);
         const name = p.patientName || p.name || '';
         const inpatientNo = p.inpatientNo || '';
         const outpatientNo = p.outpatientNo || '';
-        m[p.id] = { patientName: name, bedNo: p.bedNo };
+        m[p.id] = { patientName: name, bedNo: p.bedNo, patientType: type };
         return {
           id: p.id,
           patientNo: inpatientNo || outpatientNo || p.patientNo || '',
@@ -316,17 +321,34 @@ export default function OrderExecutePage() {
     if (activeTab === 'pending') matchTab = isPendingStatus(o.status);
     else if (activeTab === 'done') matchTab = isDoneStatus(o.status);
     const matchCategory = categoryFilter === 'all' || o.orderCategory === categoryFilter;
+    const orderType = patientMap[o.inpatientId]?.patientType;
+    const matchScope =
+      scopeFilter === 'all'
+      || (scopeFilter === 'inpatient' && orderType === '住院')
+      || (scopeFilter === 'outpatient' && orderType === '门诊');
     const matchPatient = !selectedPatientId || o.inpatientId === selectedPatientId;
+    /* 关键词按去空格/忽略大小写匹配，含床号与医嘱内容，避免输入空格或大写英文搜不到 */
+    const kw = searchKeyword.trim().toLowerCase();
     const matchKw =
-      (o.patientName || '').includes(searchKeyword) ||
-      o.content.includes(searchKeyword);
-    return matchTab && matchCategory && matchPatient && matchKw;
+      !kw
+      || (o.patientName || '').toLowerCase().includes(kw)
+      || (o.content || '').toLowerCase().includes(kw)
+      || (o.bedNo || '').toLowerCase().includes(kw);
+    /* 选了具体患者时以患者为准，未选时按住院/门诊范围过滤 */
+    return matchTab && matchCategory && matchScope && matchPatient && matchKw;
   });
 
-  const pendingCount = normalizedOrders.filter((o) => isPendingStatus(o.status)).length;
-  const verifiedCount = normalizedOrders.filter((o) => o.status === 'verified').length;
-  const executedCount = normalizedOrders.filter((o) => o.status === 'executed').length;
-  const stoppedCount = normalizedOrders.filter((o) => o.status === 'stopped').length;
+  /* 统计卡与当前范围/患者筛选保持一致，避免顶部数字与列表条数对不上 */
+  const scopeOrders = normalizedOrders.filter((o) => {
+    const type = patientMap[o.inpatientId]?.patientType;
+    if (scopeFilter === 'inpatient') return type === '住院';
+    if (scopeFilter === 'outpatient') return type === '门诊';
+    return true;
+  });
+  const pendingCount = scopeOrders.filter((o) => isPendingStatus(o.status)).length;
+  const verifiedCount = scopeOrders.filter((o) => o.status === 'verified').length;
+  const executedCount = scopeOrders.filter((o) => o.status === 'executed').length;
+  const stoppedCount = scopeOrders.filter((o) => o.status === 'stopped').length;
 
   /* 本地工作台草稿尚无后端 id：核对/执行前先补推后端落库，拿到后端 id 再走状态路由；已是后端记录则原样返回 */
   const ensureBackendOrder = async (order: HisOrder): Promise<string> => {
@@ -604,26 +626,47 @@ export default function OrderExecutePage() {
               onChange={(e) => setSearchKeyword(e.target.value)}
             />
           </div>
-          <div className="flex items-center gap-2 flex-1 min-w-[220px] max-w-md">
-            <PatientSelect
-              items={patientItems}
-              value={selectedPatientId}
-              onChange={(p) => setSelectedPatientId(p.id)}
-              placeholder="全部患者 / 选择患者"
-              patientType="all"
-              width="100%"
-            />
-            {selectedPatientId && (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-9 px-2 shrink-0 text-slate-400 hover:text-red-500"
-                onClick={() => setSelectedPatientId('')}
-                title="清除患者筛选，查看全部"
-              >
-                <X className="w-4 h-4" />
-              </Button>
-            )}
+          <div className="flex items-center gap-2 flex-1 min-w-[320px] max-w-2xl">
+            <div className="flex items-center gap-1 bg-slate-100 rounded-lg p-1 shrink-0">
+              {([
+                { key: 'all', label: '全部患者' },
+                { key: 'inpatient', label: '全部住院' },
+                { key: 'outpatient', label: '全部门诊' },
+              ] as const).map((item) => (
+                <button
+                  key={item.key}
+                  onClick={() => { setScopeFilter(item.key); setSelectedPatientId(''); }}
+                  className={`px-3 py-1.5 text-xs rounded-md whitespace-nowrap transition-colors ${
+                    scopeFilter === item.key && !selectedPatientId
+                      ? 'bg-white text-blue-600 shadow-sm font-medium'
+                      : 'text-slate-600 hover:text-slate-800'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+            <div className="flex items-center gap-1 flex-1 min-w-[200px]">
+              <PatientSelect
+                items={patientItems}
+                value={selectedPatientId}
+                onChange={(p) => setSelectedPatientId(p.id)}
+                placeholder="选择具体患者（可搜姓名/住院号/科室）"
+                patientType="all"
+                width="100%"
+              />
+              {selectedPatientId && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-9 px-2 shrink-0 text-slate-400 hover:text-red-500"
+                  onClick={() => setSelectedPatientId('')}
+                  title="清除患者筛选，回到范围筛选"
+                >
+                  <X className="w-4 h-4" />
+                </Button>
+              )}
+            </div>
           </div>
           <div className="flex items-center gap-1 bg-slate-100 rounded-lg p-1">
             {[
@@ -744,7 +787,46 @@ export default function OrderExecutePage() {
                     <tr>
                       <td colSpan={9} className="text-center py-12 text-slate-400 text-sm">
                         <FileCheck className="w-8 h-8 mx-auto mb-2 opacity-40" />
-                        暂无医嘱数据
+                        {loadError ? (
+                          <>
+                            <div className="text-rose-600 mb-1">医嘱数据加载失败：{loadError}</div>
+                            <div className="text-xs text-slate-400 mb-3">当前展示本地工作台草稿（若有）</div>
+                            <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => void fetchOrders()}>
+                              重新加载
+                            </Button>
+                          </>
+                        ) : orders.length === 0 ? (
+                          <>
+                            <div className="mb-1">暂无医嘱数据</div>
+                            <div className="text-xs text-slate-400 mb-3">
+                              医师工作台开具医嘱并保存后，这里会自动同步出现
+                            </div>
+                            <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => void fetchOrders()}>
+                              重新加载
+                            </Button>
+                          </>
+                        ) : (
+                          <>
+                            <div className="mb-1">当前筛选条件下没有医嘱</div>
+                            <div className="text-xs text-slate-400 mb-3">
+                              共 {orders.length} 条医嘱，试试切到「全部患者」或清空搜索/分类
+                            </div>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-7 text-xs"
+                              onClick={() => {
+                                setScopeFilter('all');
+                                setSelectedPatientId('');
+                                setCategoryFilter('all');
+                                setSearchKeyword('');
+                                setActiveTab('all');
+                              }}
+                            >
+                              清空筛选
+                            </Button>
+                          </>
+                        )}
                       </td>
                     </tr>
                   ) : (
