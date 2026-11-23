@@ -3463,6 +3463,11 @@ const ClinicConsultPage = () => {
   const handleGenerate = async () => {
     if (!record || isSubmitting) return;
 
+    if (!String(record.patientName || '').trim()) {
+      toast.error('请先填写患者姓名后再保存病历');
+      return;
+    }
+
     const isEditMode = !!editId;
 
     setIsSubmitting(true);
