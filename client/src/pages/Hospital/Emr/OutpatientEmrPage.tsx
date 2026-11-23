@@ -827,7 +827,7 @@ export default function OutpatientEmrPage() {
                     <span>·</span>
                     <span>{item.dept}</span>
                   </div>
-                  <div className="text-xs text-slate-400 truncate">诊断：{item.diagnosis}</div>
+                  <div className="text-xs text-slate-400 line-clamp-2" title={`诊断：${item.diagnosis}`}>诊断：{item.diagnosis}</div>
                   <div className="text-xs text-slate-400 mt-1">{item.visitDate}</div>
                 </div>
               ))}
