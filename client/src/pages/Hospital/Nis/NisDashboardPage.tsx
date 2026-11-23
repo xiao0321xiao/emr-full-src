@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { formatAge } from '@shared/utils/age';
 import {
   LayoutDashboard,
@@ -43,6 +43,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@client/src/components/ui/dialog';
+import { listInpatients, listOrders } from '@client/src/api/his';
 
 interface BedItem {
   no: string;
@@ -52,10 +53,11 @@ interface BedItem {
   level: string;
   status: string;
   nurse: string;
+  dept: string;
 }
 
 interface TaskItem {
-  id: number;
+  id: string;
   type: string;
   patient: string;
   bed: string;
@@ -116,71 +118,137 @@ const NIS_DEPARTMENTS = EXTRA_DEPARTMENTS.map((d, i) => ({
   beds: 20 + ((i * 7) % 40),
 }));
 
-// 按科室生成模拟数据
-function generateDeptData(deptName: string): {
-  beds: BedItem[];
-  tasks: TaskItem[];
-  workload: WorkloadItem[];
-  totalBeds: number;
-} {
-  const totalBeds = 40;
-  const beds: BedItem[] = [
-    { no: '01-01', name: '王建国', age: 65, diagnosis: '冠心病 心绞痛', level: '特级护理', status: 'critical', nurse: '张护士' },
-    { no: '01-02', name: '李秀英', age: 58, diagnosis: '高血压3级', level: '一级护理', status: 'serious', nurse: '李护士' },
-    { no: '01-03', name: '张志明', age: 72, diagnosis: '脑梗塞恢复期', level: '一级护理', status: 'stable', nurse: '王护士' },
-    { no: '01-04', name: '刘桂芳', age: 60, diagnosis: '2型糖尿病', level: '二级护理', status: 'stable', nurse: '张护士' },
-    { no: '01-05', name: '陈大海', age: 55, diagnosis: '慢性支气管炎', level: '二级护理', status: 'stable', nurse: '李护士' },
-    { no: '02-01', name: '赵晓红', age: 48, diagnosis: '心律失常', level: '一级护理', status: 'serious', nurse: '王护士' },
-    { no: '02-02', name: '孙志强', age: 68, diagnosis: '心力衰竭', level: '特级护理', status: 'critical', nurse: '张护士' },
-    { no: '02-03', name: '周美玲', age: 70, diagnosis: '肺炎', level: '一级护理', status: 'stable', nurse: '李护士' },
-    { no: '02-04', name: '吴建军', age: 52, diagnosis: '胃溃疡', level: '二级护理', status: 'stable', nurse: '王护士' },
-    { no: '02-05', name: '郑丽华', age: 63, diagnosis: '肾功能不全', level: '一级护理', status: 'stable', nurse: '张护士' },
-  ];
-  const tasks: TaskItem[] = [
-    { id: 1, type: 'vital', patient: '王建国', bed: '01-01', content: '测量生命体征 q4h', time: '08:00', level: 'must', status: 'done' },
-    { id: 2, type: 'medication', patient: '李秀英', bed: '01-02', content: '口服降压药 硝苯地平缓释片', time: '08:30', level: 'must', status: 'pending' },
-    { id: 3, type: 'infusion', patient: '张志明', bed: '01-03', content: '静脉输液 血栓通', time: '09:00', level: 'must', status: 'pending' },
-    { id: 4, type: 'treatment', patient: '孙志强', bed: '02-02', content: '雾化吸入 布地奈德', time: '09:30', level: 'normal', status: 'pending' },
-    { id: 5, type: 'vital', patient: '赵晓红', bed: '02-01', content: '心电监护 持续监测', time: '10:00', level: 'must', status: 'done' },
-    { id: 6, type: 'blood', patient: '周美玲', bed: '02-03', content: '采集血标本 血常规+生化', time: '06:00', level: 'normal', status: 'done' },
-    { id: 7, type: 'skin', patient: '刘桂芳', bed: '01-04', content: '压疮护理 翻身 q2h', time: '10:30', level: 'normal', status: 'pending' },
-    { id: 8, type: 'medication', patient: '陈大海', bed: '01-05', content: '口服抗生素 阿莫西林', time: '11:00', level: 'must', status: 'pending' },
-  ];
-  const workload: WorkloadItem[] = [
-    { name: '张护士', tasks: 12, patients: 8, score: 85 },
-    { name: '李护士', tasks: 10, patients: 7, score: 72 },
-    { name: '王护士', tasks: 8, patients: 6, score: 58 },
-    { name: '赵护士', tasks: 14, patients: 9, score: 92 },
-  ];
-  // 使用科室名作为种子，保证不同科室有差异化但稳定的数据
-  void deptName;
-  return { beds, tasks, workload, totalBeds };
-}
+const ORDER_TYPE_MAP: Record<string, string> = {
+  drug: 'medication',
+  medication: 'medication',
+  exam: 'treatment',
+  laboratory: 'blood',
+  treatment: 'treatment',
+  nursing: 'vital',
+  operation: 'treatment',
+  other: 'treatment',
+};
+
+const isTodoOrderStatus = (status?: string) =>
+  !status || status === 'pending' || status === 'active' || status === 'verified';
+
+const formatOrderTime = (startTime?: string): string => {
+  if (!startTime) return '';
+  const d = new Date(startTime);
+  if (Number.isNaN(d.getTime())) return '';
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+};
 
 export default function NisDashboardPage() {
-  const [currentDept, setCurrentDept] = useState(NIS_DEPARTMENTS[0].name);
-  const deptData = generateDeptData(currentDept);
-  const [tasks, setTasks] = useState<TaskItem[]>(deptData.tasks);
+  /* 科室：默认「全部科室」，避免选中科室把真实病区数据筛成空 */
+  const [currentDept, setCurrentDept] = useState('all');
+  const [allBeds, setAllBeds] = useState<BedItem[]>([]);
+  const [allTasks, setAllTasks] = useState<TaskItem[]>([]);
+  const [executedCount, setExecutedCount] = useState(0);
+  const [workloadData, setWorkloadData] = useState<WorkloadItem[]>([]);
+  const [loading, setLoading] = useState(false);
   const [bedDetail, setBedDetail] = useState<BedItem | null>(null);
   const [taskDetail, setTaskDetail] = useState<TaskItem | null>(null);
-  const beds = deptData.beds;
-  const workload = deptData.workload;
-  const TOTAL_BEDS = deptData.totalBeds;
 
-  // 切换科室时重置任务状态
+  /* 病区概览接真实数据：住院患者库出床位卡，医嘱库出待执行任务 */
+  const fetchDashboard = async (silent = false) => {
+    if (!silent) setLoading(true);
+    try {
+      const [ipRes, orderRes] = await Promise.all([
+        listInpatients({ page: 1, pageSize: 200 }),
+        listOrders().catch(() => []),
+      ]);
+      const rows = (ipRes as any)?.items || [];
+      const bedItems: BedItem[] = rows.map((r: any) => {
+        const level = r.nursingGrade || '二级护理';
+        return {
+          no: r.bedNo || '—',
+          name: r.patientName || r.name || '',
+          age: r.age != null ? Number(r.age) || 0 : 0,
+          diagnosis: r.diagnosis || '',
+          level,
+          status: level === '特级护理' || level === '一级护理' ? 'critical' : 'stable',
+          nurse: '',
+          dept: r.currentDeptName || r.admittingDeptName || '',
+        };
+      });
+      setAllBeds(bedItems);
+
+      const orders = Array.isArray(orderRes) ? orderRes : [];
+      setExecutedCount(orders.filter((o) => o.status === 'executed').length);
+      const todo = orders
+        .filter((o) => isTodoOrderStatus(o.status))
+        .slice(0, 12)
+        .map<TaskItem>((o) => ({
+          id: String(o.id),
+          type: ORDER_TYPE_MAP[String(o.orderCategory || '')] || 'treatment',
+          patient: o.patientName || '',
+          bed: o.bedNo || '',
+          content: o.content || '',
+          time: formatOrderTime(o.startTime),
+          level: o.orderType === 'temporary' ? 'must' : 'normal',
+          status: 'pending',
+        }));
+      setAllTasks(todo);
+
+      /* 执行护士工作量：按已执行医嘱的执行人聚合任务数与管床数 */
+      const byNurse = new Map<string, { tasks: number; patients: Set<string> }>();
+      orders.forEach((o) => {
+        const nurse = String(o.nurseName || '').trim();
+        if (!nurse) return;
+        const stat = byNurse.get(nurse) || { tasks: 0, patients: new Set<string>() };
+        stat.tasks += 1;
+        if (o.inpatientId) stat.patients.add(o.inpatientId);
+        byNurse.set(nurse, stat);
+      });
+      setWorkloadData(
+        Array.from(byNurse.entries()).map(([name, stat]) => ({
+          name,
+          tasks: stat.tasks,
+          patients: stat.patients.size,
+          score: Math.min(100, stat.tasks * 5),
+        })),
+      );
+    } catch {
+      toast.error('病区数据加载失败，请检查后端服务');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void fetchDashboard();
+  }, []);
+
+  /* 切科室只做筛选；选中科室没有在院患者时回退展示全部，避免整页空白 */
   const handleDeptChange = (dept: string) => {
     setCurrentDept(dept);
-    const newData = generateDeptData(dept);
-    setTasks(newData.tasks);
   };
+
+  const matchedBeds = currentDept === 'all'
+    ? allBeds
+    : allBeds.filter(
+        (b) => b.dept === currentDept || b.dept.includes(currentDept) || currentDept.includes(b.dept),
+      );
+  const deptFallback = currentDept !== 'all' && matchedBeds.length === 0 && allBeds.length > 0;
+  const beds = deptFallback ? allBeds : matchedBeds;
+
+  const matchedTasks = currentDept === 'all'
+    ? allTasks
+    : allTasks.filter(
+        (t) => beds.some((b) => (b.name && b.name === t.patient) || (b.no !== '—' && b.no === t.bed)),
+      );
+  const tasks = deptFallback ? allTasks : matchedTasks;
 
   const occupiedBeds = beds.length;
   const myPatients = beds.length;
   const criticalCount = beds.filter((b) => b.status === 'critical').length;
   const pendingTasks = tasks.filter((t) => t.status === 'pending').length;
-  const doneTasks = tasks.filter((t) => t.status === 'done').length;
+  const doneTasks = executedCount;
   const pendingDocs = 0;
+  const workload = workloadData;
   const maxScore = workload.length > 0 ? Math.max(...workload.map((w) => w.score)) : 0;
+
 
   const getTypeIcon = (type: string) => {
     switch (type) {
@@ -209,10 +277,8 @@ export default function NisDashboardPage() {
     setBedDetail(bed);
   };
 
-  const handleExecuteTask = (task: TaskItem) => {
-    setTasks((prev) =>
-      prev.map((t) => (t.id === task.id ? { ...t, status: 'done' } : t))
-    );
+  const executeTask = (task: TaskItem) => {
+    setAllTasks((prev) => prev.map((t) => (t.id === task.id ? { ...t, status: 'done' } : t)));
     toast.success(`已执行：${task.content}`);
   };
 
@@ -240,9 +306,10 @@ export default function NisDashboardPage() {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
+              <SelectItem value="all">全部科室</SelectItem>
               {NIS_DEPARTMENTS.map((dept) => (
                 <SelectItem key={dept.name} value={dept.name}>
-                  {dept.name} · {dept.floor}
+                  {dept.name}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -254,8 +321,8 @@ export default function NisDashboardPage() {
       <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
         <StatCard
           icon={<BedDouble className="w-5 h-5" />}
-          value={`${occupiedBeds}/${TOTAL_BEDS}`}
-          label="在院床位数"
+          value={occupiedBeds}
+          label="在院患者数"
           iconBg="bg-blue-100"
           iconColor="text-blue-600"
         />
@@ -305,7 +372,11 @@ export default function NisDashboardPage() {
             <CardTitle className="text-base font-medium flex items-center gap-2">
               <BedDouble className="w-4 h-4 text-blue-600" />
               病区床位一览
-              <Badge variant="secondary" className="text-xs ml-auto">{currentDept} · {NIS_DEPARTMENTS.find((d) => d.name === currentDept)?.floor ?? ''}</Badge>
+              <Badge variant="secondary" className="text-xs ml-auto">
+                {currentDept === 'all' ? '全部科室' : currentDept}
+                {deptFallback ? '（本科室暂无在院，显示全部）' : ''}
+              </Badge>
+              {loading && <span className="text-xs text-slate-400 animate-pulse">同步中</span>}
             </CardTitle>
           </CardHeader>
           <CardContent className="p-3">
@@ -466,7 +537,7 @@ export default function NisDashboardPage() {
                       {task.status === 'pending' && (
                         <button
                           className="text-sm text-blue-600 hover:text-blue-700"
-                          onClick={() => handleExecuteTask(task)}
+                          onClick={() => executeTask(task)}
                         >
                           执行确认
                         </button>
