@@ -95,6 +95,7 @@ import '@client/src/components/rich-text-editor.css';
 import { GENERAL_DIAGNOSES } from '@client/src/data/general-diagnoses';
 import { useCustomDiagnoses } from '@client/src/hooks/use-custom-diagnoses';
 import { getDoctorSignature, hasDoctorSignature } from '@client/src/utils/doctor-signature';
+import { pickInpatientNo } from '@client/src/utils/patient-info';
 import { NAILONG_EMBLEM_DATA_URL } from '@client/src/utils/emblem-data-url';
 import {
   formDataToHtml,
@@ -194,6 +195,19 @@ function getSignatureByAnyRole(name: string): string {
     if (url) return url;
   }
   return '';
+}
+
+/** AI 失败原因归一化：把 axios/后端/内部错误转成一句可读提示，避免只弹“完成”却无输出 */
+function aiErrorMessage(err: unknown): string {
+  const e = err as {
+    message?: string;
+    response?: { status?: number; data?: { message?: string; error?: string } };
+  };
+  if (e?.response?.status === 503) return '大模型服务未配置或不可用（需配置 LLM_API_URL）';
+  const raw = e?.response?.data?.message || e?.response?.data?.error || e?.message || '';
+  if (!raw) return '未知错误';
+  if (/empty|no-match/.test(raw)) return '模型未返回可用内容';
+  return String(raw).slice(0, 120);
 }
 
 const splitDate = (dateStr: string) => {
@@ -579,7 +593,7 @@ function HospitalHeader({
               style={{
                 gridColumn: '1 / -1',
                 display: 'grid',
-                gridTemplateColumns: '1fr 1fr 1.45fr 1.45fr',
+                gridTemplateColumns: '1.35fr 1fr 1.45fr 1.45fr',
                 columnGap: '12px',
               }}
             >
@@ -617,8 +631,8 @@ function PatientInfoItem({ label, value, bedWidth = false, noFlex = false, noEll
           lineHeight: '1.4',
           textAlign: 'left',
           whiteSpace: 'normal',
-          overflow: 'visible',
-          textOverflow: 'clip',
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
           fontSize: '10px',
           borderBottom: '1px solid #333',
         }}
@@ -683,6 +697,7 @@ function EditablePatientField({
 
   return (
     <div
+      data-doc-field="patient"
       style={{
         display: 'flex',
         alignItems: 'center',
@@ -767,13 +782,14 @@ function EditablePatientField({
         <span
           onClick={() => setEditing(true)}
           style={{
-            flex: noEllipsis ? '0 0 auto' : '0 1 auto',
+            flex: noEllipsis ? '0 0 auto' : '1 1 auto',
             minWidth: 0,
+            maxWidth: '100%',
             width: noEllipsis ? 'max-content' : 'auto',
             cursor: 'text',
             whiteSpace: 'nowrap',
-            overflow: 'visible',
-            textOverflow: 'clip',
+            overflow: noEllipsis ? 'visible' : 'hidden',
+            textOverflow: noEllipsis ? 'clip' : 'ellipsis',
             fontSize: autoShrink && value.length > 4 ? '12px' : '11px',
             letterSpacing: autoShrink && value.length > 4 ? '-0.2px' : 'normal',
             color: '#000',
@@ -815,7 +831,7 @@ function EditableDateInline({ value, onChange }: { value: string; onChange: (v: 
     }
   };
 
-  const displayDate = formatChineseDate(splitDateTime(value).date) || '__________';
+  const displayDate = formatChineseDate(splitDateTime(value).date) || '';
 
   return editing ? (
     <input
@@ -847,6 +863,7 @@ function EditableDateInline({ value, onChange }: { value: string; onChange: (v: 
     />
   ) : (
     <span
+      data-doc-field="date"
       onClick={() => setEditing(true)}
       style={{
         cursor: 'text',
@@ -1053,7 +1070,7 @@ export default function DocFormPage() {
           department: contextPatient.department || '',
           bedNo: contextPatient.bedNo || '',
           ward: (contextPatient as { ward?: string })?.ward || '',
-          inpatientNo: (contextPatient as { inpatientNo?: string })?.inpatientNo || '',
+          inpatientNo: pickInpatientNo(contextPatient as { inpatientNo?: string; patientNo?: string }),
         };
       }
       setRecord(newRec);
@@ -1142,27 +1159,27 @@ export default function DocFormPage() {
       const hit =
         options.find((o) => norm(o) === aiNorm) ||
         options.find((o) => norm(o).includes(aiNorm) || aiNorm.includes(norm(o)));
-      if (!hit) return '';
+      if (!hit) throw new Error('no-match');
       finalValue = hit;
     } else if (field.type === 'surgery') {
       const aiClean = cleanText(String(aiText || '').replace(/[（(].*?[)）]/g, ''));
-      if (!aiClean) return '';
+      if (!aiClean) throw new Error('no-match');
       const hit =
         SURGERY_LIBRARY.find((s) => cleanText(s.name) === aiClean) ||
         SURGERY_LIBRARY.find((s) => cleanText(s.name).includes(aiClean) || aiClean.includes(cleanText(s.name))) ||
         SURGERY_LIBRARY.find((s) => (s.aliases || []).some((a) => cleanText(a) === aiClean || cleanText(a).includes(aiClean)));
-      if (!hit) return '';
+      if (!hit) throw new Error('no-match');
       finalValue = hit.name;
     } else if (field.type === 'drug') {
       const combo = (d: DrugSpecItem) => `${d.genericName}（${d.brandName}）${d.spec}`;
       const aiClean = cleanText(aiText);
-      if (!aiClean) return '';
+      if (!aiClean) throw new Error('no-match');
       const hit =
         DRUG_SPEC_LIST.find((d) => cleanText(combo(d)) === aiClean) ||
         DRUG_SPEC_LIST.find((d) => cleanText(d.genericName) === aiClean) ||
         DRUG_SPEC_LIST.find((d) => cleanText(d.brandName) === aiClean) ||
         DRUG_SPEC_LIST.find((d) => cleanText(d.genericName).includes(aiClean) || aiClean.includes(cleanText(d.genericName)));
-      if (!hit) return '';
+      if (!hit) throw new Error('no-match');
       finalValue = combo(hit);
     }
     commitAiFieldValue(field.key, finalValue);
@@ -1187,19 +1204,34 @@ export default function DocFormPage() {
     // 逐字段回填时维护本地累积表单，使后续字段能参考前序已生成内容作为上下文
     const acc: Record<string, string | string[]> = { ...(record?.formData || {}) };
     let fail = 0;
+    let lastError = '';
     for (const f of targets) {
       try {
         const v = await runAiField(f, instruction, 'all', acc);
         acc[f.key] = v;
-      } catch { fail += 1; }
+      } catch (err) {
+        fail += 1;
+        lastError = aiErrorMessage(err);
+      }
     }
     setAiLoading(false);
-    if (fail === 0) toast.success(`AI 已一键生成整份文书（${targets.length} 项），请逐项核对`);
-    else toast.warning(`AI 一键生成完成，其中 ${fail} 项未生成，请手动补全`);
+    if (fail === 0) {
+      toast.success(`AI 已一键生成整份文书（${targets.length} 项），请逐项核对`);
+    } else if (fail >= targets.length) {
+      // 全部失败不能再报“完成”，否则会出现“提示完成但正文空白”
+      toast.error(`AI 生成失败：${lastError || '模型未返回内容'}，请检查大模型服务配置后重试`);
+    } else {
+      toast.warning(`AI 一键生成完成 ${targets.length - fail}/${targets.length} 项，其中 ${fail} 项未生成，请手动补全`);
+    }
   };
 
   const openAiPrompt = (field?: DocField) => {
     if (aiLoading) return;
+    // AI 入口始终保留：线上未配置大模型时给明确提示，而不是把按钮整体隐藏
+    if (!aiAvailable) {
+      toast.error('AI 服务未配置或不可用（线上需配置 LLM_API_URL / LLM_MODEL），请联系管理员');
+      return;
+    }
     setAiTargetField(field ?? null);
     setAiPromptText('');
     setAiPromptOpen(true);
@@ -1215,8 +1247,8 @@ export default function DocFormPage() {
         try {
           await runAiField(target, prompt, 'field');
           toast.success(`AI 已生成「${target.label}」，请核对`);
-        } catch {
-          toast.warning(`AI 未生成「${target.label}」，请手动补全`);
+        } catch (err) {
+          toast.error(`AI 未生成「${target.label}」：${aiErrorMessage(err)}`);
         } finally {
           setAiLoading(false);
         }
@@ -1250,7 +1282,7 @@ export default function DocFormPage() {
         department: patient.department || '',
         bedNo: patient.bedNo || '',
         ward: (patient as { ward?: string })?.ward || '',
-        inpatientNo: (patient as { inpatientNo?: string })?.inpatientNo || '',
+        inpatientNo: pickInpatientNo(patient),
         admissionDate: (patient as { admissionDate?: string })?.admissionDate || '',
         dischargeDate: (patient as { dischargeDate?: string })?.dischargeDate || '',
       };
@@ -1846,6 +1878,69 @@ export default function DocFormPage() {
     return <PageLoader />;
   }
 
+  /* 查看态改为页内整页显示（不再用弹窗遮罩），需要时点“重新编辑/关闭”返回编辑页 */
+  if (showViewDialog) {
+    return (
+      <div className="min-h-screen bg-slate-100 flex flex-col">
+        <style>{`
+          @media print {
+            @page { size: A4 portrait; margin: 0; }
+            .preview-only-toolbar { display: none !important; }
+            .preview-only-stage { padding: 0 !important; background: #fff !important; }
+            .preview-only-sheet { box-shadow: none !important; }
+          }
+        `}</style>
+        <div className="preview-only-toolbar flex items-center justify-between px-4 py-2 bg-white border-b border-slate-200">
+          <span className="text-sm font-medium text-slate-700">{template.name}</span>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="default"
+              size="sm"
+              onClick={() => setShowViewDialog(false)}
+              className="gap-1 h-7 text-xs"
+              style={{ backgroundColor: '#475569' }}
+            >
+              <Pencil size={12} />
+              重新编辑
+            </Button>
+            <Button variant="outline" size="sm" onClick={handlePrint} className="gap-1 h-7 text-xs">
+              <Printer size={12} />
+              打印
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setShowViewDialog(false)}
+              className="gap-1 h-7 text-xs"
+              aria-label="关闭预览"
+            >
+              关闭
+            </Button>
+          </div>
+        </div>
+        <div
+          className="preview-only-stage flex-1 flex justify-center overflow-auto"
+          style={{ padding: '24px', background: '#f0f2f5' }}
+        >
+          <div
+            ref={a4ContentRef}
+            className="preview-only-sheet"
+            style={{
+              width: '794px',
+              minHeight: '1123px',
+              flexShrink: 0,
+              background: '#fff',
+              padding: '48px 52px',
+              boxShadow: '0 4px 20px rgba(0,0,0,0.12)',
+              boxSizing: 'border-box',
+            }}
+            dangerouslySetInnerHTML={renderViewContent()}
+          />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4 pb-8">
       {/* 打印样式：与屏幕同源，确保打印效果与屏幕 A4 纸张一致 */}
@@ -1972,6 +2067,16 @@ export default function DocFormPage() {
             -webkit-print-color-adjust: exact !important;
             print-color-adjust: exact !important;
           }
+          /* 打印态：填报下划线与空字段小方框一律不打印，只保留文字 */
+          [data-print-content] .doc-underline-field,
+          [data-print-content] .doc-underline-field > *,
+          [data-print-content] [data-doc-field],
+          [data-print-content] [data-doc-field] > * {
+            border: none !important;
+            border-bottom: none !important;
+            box-shadow: none !important;
+            background: transparent !important;
+          }
           /* patient info bar 打印时保持样式 */
           [data-print-content] .patient-info-bar * {
             visibility: visible;
@@ -2025,12 +2130,10 @@ export default function DocFormPage() {
 
         </div>
         <div className="flex items-center gap-2">
-          {aiAvailable && (
-            <Button size="sm" onClick={() => openAiPrompt()} disabled={aiLoading} className="gap-1">
-              {aiLoading ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
-              {aiLoading ? '生成中...' : 'AI 一键生成'}
-            </Button>
-          )}
+          <Button size="sm" onClick={() => openAiPrompt()} disabled={aiLoading} className="gap-1">
+            {aiLoading ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
+            {aiLoading ? '生成中...' : 'AI 一键生成'}
+          </Button>
           <Button
             variant="outline"
             size="sm"
@@ -2302,7 +2405,7 @@ export default function DocFormPage() {
               <div style={{
                 gridColumn: '1 / -1',
                 display: 'grid',
-                gridTemplateColumns: '1fr 1fr 1.45fr 1.45fr',
+                gridTemplateColumns: '1.35fr 1fr 1.45fr 1.45fr',
                 columnGap: '12px',
               }}>
                 <EditablePatientField
@@ -2313,7 +2416,10 @@ export default function DocFormPage() {
                 />
                 <EditablePatientField
                   label="住院号"
-                  value={String(record.formData.inpatientNo || record.formData.patientNo || '')}
+                  value={pickInpatientNo({
+                    inpatientNo: String(record.formData.inpatientNo || ''),
+                    patientNo: String(record.formData.patientNo || ''),
+                  })}
                   onChange={(v) => {
                     updateField('inpatientNo', v);
                     updateField('patientNo', v);
@@ -2398,12 +2504,12 @@ export default function DocFormPage() {
                           <span style={{ flex: '0 0 1em' }}>　</span>
                           <span style={{ display: 'flex', alignItems: 'center', flex: 2, minWidth: 0 }}>
                             <span style={{ whiteSpace: 'nowrap', flex: '0 0 auto' }}>住院号：</span>
-                            <span style={{ flex: '0 0 auto', width: 'max-content', padding: '0 2px', textAlign: 'left', whiteSpace: 'nowrap' }}>{String(record.formData.inpatientNo || record.formData.patientNo || '')}</span>
+                            <span style={{ flex: '0 0 auto', width: 'max-content', padding: '0 2px', textAlign: 'left', whiteSpace: 'nowrap' }}>{pickInpatientNo({ inpatientNo: String(record.formData.inpatientNo || ''), patientNo: String(record.formData.patientNo || '') })}</span>
                           </span>
                         </div>
                       </div>
                     ) : undefined,
-                    aiAvailable ? (f: DocField) => openAiPrompt(f) : undefined,
+                    (f: DocField) => openAiPrompt(f),
                     aiTargetField?.key ?? null,
                     aiLoading
                   )}
@@ -2481,78 +2587,6 @@ export default function DocFormPage() {
           </div>
         </div>
       </div>
-
-      {/* A4 查看弹窗 */}
-      <Dialog open={showViewDialog} onOpenChange={setShowViewDialog}>
-        <DialogContent
-          className="p-0 overflow-hidden bg-slate-100"
-          style={{
-            maxHeight: 'calc(100vh - 80px)',
-            maxWidth: 'none',
-            width: 'auto',
-            border: 'none',
-          }}
-          showCloseButton={false}
-        >
-          <DialogTitle className="sr-only">{template.name} - A4 预览</DialogTitle>
-          {/* 工具栏 */}
-          <div className="flex items-center justify-between px-4 py-2 bg-white border-b border-slate-200">
-            <span className="text-sm font-medium text-slate-700">{template.name}</span>
-            <div className="flex items-center gap-2">
-              <Button
-                variant="default"
-                size="sm"
-                onClick={() => setShowViewDialog(false)}
-                className="gap-1 h-7 text-xs"
-                style={{ backgroundColor: '#475569' }}
-              >
-                <Pencil size={12} />
-                重新编辑
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handlePrint}
-                className="gap-1 h-7 text-xs"
-              >
-                <Printer size={12} />
-                打印
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setShowViewDialog(false)}
-                className="gap-1 h-7 text-xs"
-                aria-label="关闭预览"
-              >
-                关闭
-              </Button>
-            </div>
-          </div>
-            <div
-              className="flex justify-center overflow-auto"
-              style={{
-                height: 'calc(100vh - 130px)',
-                padding: '24px',
-                background: '#f0f2f5',
-              }}
-            >
-              <div
-                ref={a4ContentRef}
-                style={{
-                  width: '794px',
-                  minHeight: '1123px',
-                  flexShrink: 0,
-                  background: '#fff',
-                  padding: '48px 52px',
-                  boxShadow: '0 4px 20px rgba(0,0,0,0.12)',
-                  boxSizing: 'border-box',
-                }}
-              dangerouslySetInnerHTML={renderViewContent()}
-            />
-          </div>
-        </DialogContent>
-      </Dialog>
 
       <Dialog open={aiPromptOpen} onOpenChange={setAiPromptOpen}>
         <DialogContent className="sm:max-w-lg">
@@ -2639,11 +2673,19 @@ function isDoctorField(field: DocField): boolean {
 }
 
 // 判断字段是否需要换行布局（标签独占一行，输入框通栏）
-// 仅 fullWidth 的 textarea 才垂直堆叠（标签在上，框在下）
-// span=2 的短字段 / select / number 均为行内布局（标签+框同一行，框拉满整行）
+// 1) fullWidth 的 textarea 垂直堆叠（标签在上，框在下）
+// 2) 长标签（≥8 字，如受试者声明整句）也独占一行，避免标签把输入框压成右侧窄竖条
+// 3) 分数字段（number）、日期/选择类保持行内布局
+function isLongLabelField(field: DocField): boolean {
+  if (field.type === 'number') return false;
+  if (field.type === 'date' || field.type === 'select') return false;
+  if (field.type === 'surgery') return false;
+  const label = (field.label || '').replace(/[：:\s]/g, '');
+  return label.length >= 8;
+}
+
 function isStackedField(field: DocField): boolean {
-  if (field.fullWidth && field.type === 'textarea') return true;
-  return false;
+  return !!field.fullWidth || isLongLabelField(field);
 }
 
 // 内联科室下拉选择器（无边框、底部横线样式，与文本输入风格一致）
@@ -2798,7 +2840,27 @@ function InlineDoctorSelect({
           style={{ fontFamily: '"SimSun", "宋体", serif' }}
         >
           {value ? (
-            <span className="text-slate-800">{value}</span>
+            <span className="inline-flex items-center gap-1 min-w-0">
+              <span className="text-slate-800">{value}</span>
+              {(() => {
+                const sig = getSignatureByAnyRole(value);
+                return sig ? (
+                  <img
+                    src={sig}
+                    alt={`${value}签名`}
+                    style={{
+                      maxWidth: '72px',
+                      maxHeight: '30px',
+                      width: 'auto',
+                      height: 'auto',
+                      objectFit: 'contain',
+                      opacity: 0.85,
+                      flexShrink: 0,
+                    }}
+                  />
+                ) : null;
+              })()}
+            </span>
           ) : (
             <span className="text-slate-400">{placeholder}</span>
           )}
@@ -3511,7 +3573,7 @@ function renderFormSections(
 
   const renderFieldRow = (field: DocField, sectionFields: DocField[]): React.ReactNode => {
     const stacked = isStackedField(field);
-    const isFullRow = field.fullWidth || (field.span || 1) === 2 || field.type === 'textarea';
+    const isFullRow = field.fullWidth || (field.span || 1) === 2 || field.type === 'textarea' || isLongLabelField(field);
     const isSelectorField =
       field.type === 'surgery' ||
       field.type === 'date' ||
@@ -3593,7 +3655,8 @@ function renderFormSections(
     while (i < fields.length) {
       const field = fields[i];
       const span = field.span || 1;
-      const isFullRow = field.fullWidth || span === 2 || field.type === 'textarea';
+      // 长标签字段整行独占（标签一行、方框下一行通栏），不再挤在双列网格里
+      const isFullRow = field.fullWidth || span === 2 || field.type === 'textarea' || isLongLabelField(field);
       const stacked = isStackedField(field);
 
       if (isFullRow) {
@@ -4228,7 +4291,7 @@ function buildPatientInfoRowHtml(opts: PatientInfoRowOptions): string {
   const dischargeDisplay = patientDischargeDate ? formatChineseDateTime(patientDischargeDate) : dash;
   const assessmentDisplay = assessmentDate ? formatChineseDateTime(assessmentDate) : dash;
   const item = (label: string, value: string): string =>
-    `<div style="display:flex;align-items:baseline;white-space:nowrap;min-width:0;font-size:10px;"><span style="white-space:nowrap;flex-shrink:0;width:5em;text-align:justify;text-align-last:justify;padding-right:4px;font-size:10px;">${label}：</span><span style="flex:1;min-width:0;padding:0 2px;line-height:1.6;text-align:left;white-space:normal;overflow:visible;text-overflow:clip;font-size:10px;">${value || dash}</span></div>`;
+    `<div style="display:flex;align-items:baseline;white-space:nowrap;min-width:0;font-size:10px;"><span style="white-space:nowrap;flex-shrink:0;width:5em;text-align:justify;text-align-last:justify;padding-right:4px;font-size:10px;">${label}：</span><span style="flex:1 1 auto;min-width:0;max-width:100%;padding:0 2px;line-height:1.6;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:10px;">${value || dash}</span></div>`;
   const itemNoFlex = (label: string, value: string): string =>
     `<div style="display:flex;align-items:baseline;white-space:nowrap;min-width:0;"><span style="white-space:nowrap;flex-shrink:0;width:5em;text-align:justify;text-align-last:justify;padding-right:4px;font-size:10px;">${label}：</span><span style="flex:0 1 auto;min-width:0;width:auto;padding:0 2px;line-height:1.6;text-align:left;white-space:normal;overflow:visible;border-bottom:1px solid #333;font-size:10px;">${value || dash}</span></div>`;
   const itemNoEllipsis = (label: string, value: string): string =>
@@ -4241,7 +4304,7 @@ function buildPatientInfoRowHtml(opts: PatientInfoRowOptions): string {
         ${item('年 龄', patientAge)}
         ${item('科 别', patientDepartment)}
         ${item('床 号', patientBedNo)}
-        <div style="grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr 1.45fr 1.45fr;gap:0 12px;">
+        <div style="grid-column:1/-1;display:grid;grid-template-columns:1.35fr 1fr 1.45fr 1.45fr;gap:0 12px;">
           ${item('病 区', patientWard)}
           ${itemNoEllipsis('住院号', patientInpatientNo)}
           ${itemNoEllipsis('入院日期', admissionDisplay)}
@@ -4334,7 +4397,10 @@ function buildViewDocumentHtml(
   const patientDepartment = String(formData.department || formData.dept || '');
   const patientWard = String(formData.ward || '');
   const patientBedNo = String(formData.bedNo || '');
-  const patientInpatientNo = String(formData.inpatientNo || formData.patientNo || '');
+  const patientInpatientNo = pickInpatientNo({
+    inpatientNo: String(formData.inpatientNo || ''),
+    patientNo: String(formData.patientNo || ''),
+  });
   const patientAdmissionDate = String(formData.admissionDate || '');
   const patientDischargeDate = String(formData.dischargeDate || '');
   const patientAssessmentDate = String(formData.assessmentDate || '');
@@ -4382,7 +4448,9 @@ function buildViewDocumentHtml(
       page-break-inside: auto;
       break-inside: auto;
     }
-    .form-row.full { margin: 8px 0; }
+    .form-row.full { margin: 8px 0; flex-direction: column; flex-wrap: wrap; align-items: stretch; gap: 4px 0; }
+    .form-row.full .form-label { width: 100%; }
+    .form-row.full .form-value { width: 100%; box-sizing: border-box; }
     .form-label {
       white-space: nowrap;
       flex-shrink: 0;
@@ -4734,6 +4802,7 @@ function buildViewDocumentHtml(
       ${cornerBadge}
       ${headerHtml}
       ${isConsent ? subtitleHtml : ''}
+      ${!isConsent && template.id !== 9 ? patientRowHtml : ''}
       ${sections}
       ${signatureAreaHtml}
     </div>

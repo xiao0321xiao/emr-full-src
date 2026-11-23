@@ -86,8 +86,7 @@ const menuItems: MenuItem[] = [
     label: '医嘱处方',
     icon: <Pill size={18} />,
     children: [
-      { key: 'ord-long', label: '长期医嘱', path: '/hospital/emr/orders/long-term' },
-      { key: 'ord-temp', label: '临时医嘱', path: '/hospital/emr/orders/temporary' },
+      { key: 'ord-workbench', label: '医嘱工作台', path: '/hospital/emr/orders' },
       { key: 'ord-rx', label: '处方开具', path: '/hospital/emr/orders/prescription' },
       { key: 'ord-outpatient-rx', label: '门诊处方', path: '/hospital/emr/outpatient-prescription' },
       { key: 'ord-exec', label: '医嘱执行查询', path: '/hospital/emr/orders/execution' },
@@ -156,7 +155,10 @@ const menuItems: MenuItem[] = [
     key: 'doc-center',
     label: '全部文书',
     icon: <BookOpen size={18} />,
-    path: '/hospital/emr/center',
+    children: [
+      { key: 'doc-form', label: '填空式编辑器', path: '/hospital/emr/center' },
+      { key: 'doc-rich', label: '富文本编辑器', path: '/hospital/emr/workbench' },
+    ],
   },
 ];
 

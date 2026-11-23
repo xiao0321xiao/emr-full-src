@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { usePageLoadTimer } from '@client/src/hooks/usePageLoadTimer';
 import {
@@ -15,6 +15,8 @@ import {
   Stethoscope,
   Pill,
 } from 'lucide-react';
+import type { DocRecord, HisNurseSchedule } from '@shared/api.interface';
+import { emrDocs, his } from '@client/src/api';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Badge } from '@client/src/components/ui/badge';
 import { Button } from '@client/src/components/ui/button';
@@ -65,31 +67,116 @@ function StatCard({ icon, value, label, change, iconBg, iconColor }: StatCardPro
   );
 }
 
-const MOCK_PENDING_EMR: {
-  id: string;
-  patientName: string;
-  patientId: string;
-  dept: string;
-  type: string;
-  deadline: string;
-  status: string;
-  ward: string;
-}[] = [];
+const OVERDUE_HOURS = 72;
 
-const MOCK_QUALITY_STATS: { category: string; count: number; percent: number; color: string }[] = [];
+function toLocalDateString(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
 
-const MOCK_REMINDERS: {
-  id: number;
-  type: string;
-  title: string;
-  time: string;
-  desc: string;
-}[] = [];
+function formatDateTime(value?: string): string {
+  if (!value) return '—';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return '—';
+  return d.toLocaleString('zh-CN', {
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+function getDepartment(record: DocRecord): string {
+  const dept = record.formData?.department;
+  if (typeof dept === 'string' && dept.trim()) return dept;
+  return record.doctorName?.trim() || '—';
+}
+
+function getAgeHours(record: DocRecord): number {
+  const t = new Date(record.updatedAt || record.createdAt).getTime();
+  if (Number.isNaN(t)) return 0;
+  return (Date.now() - t) / 36e5;
+}
 
 export default function EmrDashboardPage() {
   usePageLoadTimer('emr/dashboard');
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<'pending' | 'quality' | 'reminder'>('pending');
+  const [records, setRecords] = useState<DocRecord[]>([]);
+  const [schedules, setSchedules] = useState<HisNurseSchedule[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const today = toLocalDateString(new Date());
+      const [docResult, scheduleResult] = await Promise.allSettled([
+        emrDocs.listDocRecords(),
+        his.listNurseSchedules({ startDate: today, endDate: today, pageSize: 200 }),
+      ]);
+      if (!alive) return;
+      if (docResult.status === 'fulfilled') {
+        setRecords(Array.isArray(docResult.value.items) ? docResult.value.items : []);
+      } else {
+        setRecords([]);
+      }
+      if (scheduleResult.status === 'fulfilled') {
+        setSchedules(Array.isArray(scheduleResult.value.items) ? scheduleResult.value.items : []);
+      } else {
+        setSchedules([]);
+      }
+      setLoading(false);
+    })();
+    return () => { alive = false; };
+  }, []);
+
+  const stats = useMemo(() => {
+    const pending = records.filter((r) => r.status !== 'qc_done');
+    const now = new Date();
+    const completedThisMonth = records.filter((r) => {
+      if (r.status !== 'qc_done') return false;
+      const d = new Date(r.updatedAt || r.createdAt);
+      return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
+    });
+    const overdue = pending.filter((r) => getAgeHours(r) > OVERDUE_HOURS);
+    const total = records.length;
+    const qcDone = records.filter((r) => r.status === 'qc_done').length;
+    const qcRate = total > 0 ? ((qcDone / total) * 100).toFixed(1) : '0';
+    return { pending, completedThisMonth, overdue, total, qcDone, qcRate };
+  }, [records]);
+
+  const pendingList = useMemo(
+    () =>
+      [...stats.pending].sort(
+        (a, b) => new Date(a.updatedAt || a.createdAt).getTime() - new Date(b.updatedAt || b.createdAt).getTime()
+      ),
+    [stats.pending]
+  );
+
+  const qualityStats = useMemo(() => {
+    const total = records.length || 1;
+    return [
+      { category: '草稿', count: records.filter((r) => r.status === 'draft').length, color: 'bg-slate-400' },
+      { category: '已保存', count: records.filter((r) => r.status === 'saved').length, color: 'bg-blue-500' },
+      { category: '待审核', count: records.filter((r) => r.status === 'pending_review').length, color: 'bg-amber-500' },
+      { category: '待质控', count: records.filter((r) => r.status === 'qc_pending').length, color: 'bg-purple-500' },
+      { category: '已质控', count: records.filter((r) => r.status === 'qc_done').length, color: 'bg-emerald-500' },
+    ].map((item) => ({ ...item, percent: Math.round((item.count / total) * 100) }));
+  }, [records]);
+
+  const reminders = useMemo(
+    () =>
+      stats.overdue.slice(0, 6).map((r) => ({
+        id: r.id,
+        type: 'warning' as const,
+        title: `${r.patientName || '未填写患者'} · ${r.docName}`,
+        time: formatDateTime(r.updatedAt || r.createdAt),
+        desc: `已超过 ${OVERDUE_HOURS} 小时未完成，请尽快书写并提交。`,
+      })),
+    [stats.overdue]
+  );
 
   const handleWriteEmr = (type: string) => {
     if (type.includes('住院')) {
@@ -124,29 +211,29 @@ export default function EmrDashboardPage() {
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
         <StatCard
           icon={<FileText className="w-5 h-5" />}
-          value={0}
+          value={loading ? '—' : stats.pending.length}
           label="待完成病历"
           iconBg="bg-blue-100"
           iconColor="text-blue-600"
         />
         <StatCard
           icon={<CheckCircle className="w-5 h-5" />}
-          value={0}
+          value={loading ? '—' : stats.completedThisMonth.length}
           label="本月已完成"
           iconBg="bg-emerald-100"
           iconColor="text-emerald-600"
         />
         <StatCard
           icon={<AlertTriangle className="w-5 h-5" />}
-          value={0}
-          label="超期预警"
+          value={loading ? '—' : stats.overdue.length}
+          label={`超 ${OVERDUE_HOURS} 小时未完成`}
           iconBg="bg-amber-100"
           iconColor="text-amber-600"
         />
         <StatCard
           icon={<BarChart3 className="w-5 h-5" />}
-          value="0%"
-          label="质控合格率"
+          value={loading ? '—' : `${stats.qcRate}%`}
+          label="质控完成率"
           iconBg="bg-purple-100"
           iconColor="text-purple-600"
         />
@@ -168,7 +255,7 @@ export default function EmrDashboardPage() {
                 onClick={() => setActiveTab('pending')}
                 className="text-xs"
               >
-                 待完成 (0)
+                 待完成 ({stats.pending.length})
               </Button>
               <Button
                 variant={activeTab === 'quality' ? 'default' : 'ghost'}
@@ -190,41 +277,45 @@ export default function EmrDashboardPage() {
           </CardHeader>
           <CardContent className="p-0">
             {activeTab === 'pending' && (
-              MOCK_PENDING_EMR.length > 0 ? (
+              loading ? (
+                <div className="py-12 text-center text-sm text-slate-400">正在读取病历数据…</div>
+              ) : pendingList.length > 0 ? (
                 <div className="overflow-x-auto">
                   <Table>
                     <TableHeader>
                       <TableRow className="bg-slate-50">
-                        <TableHead>病历号</TableHead>
+                        <TableHead>文书编号</TableHead>
                         <TableHead>患者姓名</TableHead>
-                        <TableHead>科室/病区</TableHead>
+                        <TableHead>科室/医师</TableHead>
                         <TableHead>病历类型</TableHead>
-                        <TableHead>截止时间</TableHead>
+                        <TableHead>最后更新</TableHead>
                         <TableHead>状态</TableHead>
                         <TableHead className="text-right">操作</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {MOCK_PENDING_EMR.map((item) => (
+                      {pendingList.map((item) => (
                         <TableRow key={item.id} className="hover:bg-slate-50">
-                          <TableCell className="font-mono text-sm text-slate-600">{item.id}</TableCell>
+                          <TableCell className="font-mono text-sm text-slate-600">{item.docId}</TableCell>
                           <TableCell className="font-medium text-slate-800">
                             <div className="flex items-center gap-2">
                               <div className="w-7 h-7 rounded-full bg-blue-100 flex items-center justify-center">
                                 <User className="w-4 h-4 text-blue-600" />
                               </div>
-                              {item.patientName}
+                              {item.patientName || '未填写患者'}
                             </div>
                           </TableCell>
                           <TableCell className="text-sm text-slate-600">
-                            <div>{item.dept}</div>
-                            <div className="text-xs text-slate-400">{item.ward}</div>
+                            <div>{getDepartment(item)}</div>
+                            <div className="text-xs text-slate-400">{item.doctorName || '未签名'}</div>
                           </TableCell>
-                          <TableCell className="text-sm text-slate-600">{item.type}</TableCell>
-                          <TableCell className="text-sm text-slate-600">{item.deadline}</TableCell>
+                          <TableCell className="text-sm text-slate-600">{item.docName}</TableCell>
+                          <TableCell className="text-sm text-slate-600">
+                            {formatDateTime(item.updatedAt || item.createdAt)}
+                          </TableCell>
                           <TableCell>
-                            {item.status === 'urgent' ? (
-                              <Badge variant="destructive" className="text-xs">紧急</Badge>
+                            {getAgeHours(item) > OVERDUE_HOURS ? (
+                              <Badge variant="destructive" className="text-xs">超期</Badge>
                             ) : (
                               <Badge variant="secondary" className="text-xs">待完成</Badge>
                             )}
@@ -234,7 +325,7 @@ export default function EmrDashboardPage() {
                               size="sm"
                               variant="default"
                               className="text-xs"
-                              onClick={() => handleWriteEmr(item.type)}
+                              onClick={() => handleWriteEmr(item.docName)}
                             >
                               立即书写
                             </Button>
@@ -253,10 +344,10 @@ export default function EmrDashboardPage() {
             )}
 
             {activeTab === 'quality' && (
-              MOCK_QUALITY_STATS.length > 0 ? (
+              records.length > 0 ? (
                 <div className="p-6">
                   <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 mb-6">
-                    {MOCK_QUALITY_STATS.map((item) => (
+                    {qualityStats.map((item) => (
                       <div key={item.category} className="text-center p-4 bg-slate-50 rounded-lg">
                         <div className="text-3xl font-bold text-slate-800">{item.count}</div>
                         <div className="text-sm text-slate-500 mt-1">{item.category}</div>
@@ -270,6 +361,9 @@ export default function EmrDashboardPage() {
                       </div>
                     ))}
                   </div>
+                  <div className="text-xs text-slate-400 text-center">
+                    共 {records.length} 份文书记录，已质控 {stats.qcDone} 份
+                  </div>
                 </div>
               ) : (
                 <div className="py-12 text-center text-sm text-slate-400">
@@ -280,22 +374,14 @@ export default function EmrDashboardPage() {
             )}
 
             {activeTab === 'reminder' && (
-              MOCK_REMINDERS.length > 0 ? (
+              reminders.length > 0 ? (
                 <div className="p-4 space-y-3">
-                  {MOCK_REMINDERS.map((reminder) => (
+                  {reminders.map((reminder) => (
                     <div
                       key={reminder.id}
                       className="flex gap-3 p-3 rounded-lg border border-slate-200 hover:bg-slate-50 transition-colors"
                     >
-                      <div
-                        className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${
-                          reminder.type === 'warning'
-                            ? 'bg-amber-100 text-amber-600'
-                            : reminder.type === 'success'
-                            ? 'bg-emerald-100 text-emerald-600'
-                            : 'bg-blue-100 text-blue-600'
-                        }`}
-                      >
+                      <div className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 bg-amber-100 text-amber-600">
                         <Bell className="w-4 h-4" />
                       </div>
                       <div className="flex-1 min-w-0">
@@ -311,7 +397,7 @@ export default function EmrDashboardPage() {
               ) : (
                 <div className="py-12 text-center text-sm text-slate-400">
                   <Bell className="w-10 h-10 mx-auto mb-2 text-slate-300" />
-                  暂无今日提醒
+                  暂无超期提醒
                 </div>
               )
             )}
@@ -353,10 +439,38 @@ export default function EmrDashboardPage() {
               </CardTitle>
             </CardHeader>
             <CardContent className="p-4 space-y-3">
-              <div className="py-8 text-center text-sm text-slate-400">
-                <User className="w-10 h-10 mx-auto mb-2 text-slate-300" />
-                暂无排班
-              </div>
+              {loading ? (
+                <div className="py-8 text-center text-sm text-slate-400">正在读取排班…</div>
+              ) : schedules.length > 0 ? (
+                <div className="space-y-2">
+                  {schedules.map((item) => (
+                    <div
+                      key={item.id}
+                      className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-sm font-medium text-slate-800 truncate">
+                          {item.nurseName || '未命名护士'}
+                        </div>
+                        <div className="text-xs text-slate-400 truncate">
+                          {item.departmentName || '—'}
+                        </div>
+                      </div>
+                      <Badge
+                        variant={item.isActive ? 'default' : 'secondary'}
+                        className="text-xs flex-shrink-0"
+                      >
+                        {item.isActive ? item.shiftType : '休息'}
+                      </Badge>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="py-8 text-center text-sm text-slate-400">
+                  <User className="w-10 h-10 mx-auto mb-2 text-slate-300" />
+                  今日暂无排班
+                </div>
+              )}
             </CardContent>
           </Card>
         </div>

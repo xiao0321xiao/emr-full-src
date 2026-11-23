@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect } from 'react';
+import { listDrugInventory } from '@client/src/api/his';
 import { Pill, Plus, Search, Package, X } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -66,7 +67,7 @@ function buildInitialDrugs(): DrugRow[] {
     category: d.defaultUsage ? '处方药' : '常用药',
     manufacturer: d.manufacturer,
     price: d.price,
-    stock: Math.floor(Math.random() * 2000) + 100,
+    stock: -1,
     status: 'on' as const,
     dosageForm: d.defaultUsage,
   }));
@@ -78,6 +79,32 @@ export default function DrugDictPage() {
   const [searchText, setSearchText] = useState('');
   const [category, setCategory] = useState('');
   const [drugs, setDrugs] = useState<DrugRow[]>(() => buildInitialDrugs());
+
+  // 库存数取真实药品库存表，字典中未入库的药品显示“未维护”
+  useEffect(() => {
+    let cancelled = false;
+    listDrugInventory()
+      .then((items) => {
+        if (cancelled || items.length === 0) return;
+        const stockMap = new Map<string, number>();
+        for (const item of items) {
+          const key = `${item.drugName || ''}|${item.specLabel || ''}`;
+          stockMap.set(key, (stockMap.get(key) || 0) + (Number(item.quantity) || 0));
+        }
+        setDrugs((prev) =>
+          prev.map((drug) => {
+            const quantity = stockMap.get(`${drug.name}|${drug.spec}`);
+            return quantity === undefined ? drug : { ...drug, stock: quantity };
+          }),
+        );
+      })
+      .catch(() => {
+        // 库存接口失败时保持“未维护”，不再生成随机库存
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // 新增弹窗
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -128,7 +155,7 @@ export default function DrugDictPage() {
       category: form.dosageForm.trim() || '其他',
       manufacturer: form.manufacturer.trim() || '-',
       price: priceNum,
-      stock: 0,
+      stock: -1,
       status: 'on',
     };
     setDrugs((prev) => [newDrug, ...prev]);
@@ -239,12 +266,12 @@ export default function DrugDictPage() {
                         <Package className="w-3.5 h-3.5 text-slate-400" />
                         <span
                           className={
-                            drug.stock < 100
+                            drug.stock >= 0 && drug.stock < 100
                               ? 'text-red-600 font-medium'
                               : 'text-slate-600'
                           }
                         >
-                          {drug.stock}
+                          {drug.stock < 0 ? '未维护' : drug.stock}
                         </span>
                       </div>
                     </TableCell>

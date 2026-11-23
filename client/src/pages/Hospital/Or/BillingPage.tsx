@@ -414,6 +414,39 @@ interface SurgeryRequestLite {
   status?: string;
 }
 
+/** 清除旧版手术收费演示账单与费用明细，只按演示标记精确匹配，保留真实记录 */
+function purgeOrBillingDemo(): void {
+  try {
+    window.localStorage.removeItem('or_billing_demo_initialized_v1');
+    const billsRaw = window.localStorage.getItem('or_surgery_bills');
+    if (billsRaw) {
+      const bills = JSON.parse(billsRaw) as Array<{ id?: string; cashier?: string }>;
+      if (Array.isArray(bills)) {
+        const filtered = bills.filter(
+          (bill) => bill?.id !== 'BILL_DEMO_001' && bill?.cashier !== '系统演示',
+        );
+        if (filtered.length !== bills.length) {
+          window.localStorage.setItem('or_surgery_bills', JSON.stringify(filtered));
+        }
+      }
+    }
+    const itemsRaw = window.localStorage.getItem('or_billing_items');
+    if (itemsRaw) {
+      const items = JSON.parse(itemsRaw) as Array<{ operator?: string }>;
+      if (Array.isArray(items)) {
+        const filtered = items.filter((item) => item?.operator !== '系统演示');
+        if (filtered.length !== items.length) {
+          window.localStorage.setItem('or_billing_items', JSON.stringify(filtered));
+        }
+      }
+    }
+  } catch {
+    // ignore invalid local data
+  }
+}
+
+purgeOrBillingDemo();
+
 export default function BillingPage() {
   const [items, setItems] = useLocalStorage<BillingItem[]>('or_billing_items', []);
   const [bills, setBills] = useLocalStorage<SurgeryBillData[]>('or_surgery_bills', []);
@@ -440,62 +473,6 @@ export default function BillingPage() {
     price: '',
     time: new Date().toISOString().slice(0, 16),
   });
-
-  // 初始化示例费用数据（仅在 bills 和 items 都为空时执行一次）
-  useEffect(() => {
-    const initKey = 'or_billing_demo_initialized_v1';
-    if (window.localStorage.getItem(initKey)) return;
-
-    const billsRaw = window.localStorage.getItem('or_surgery_bills');
-    const itemsRaw = window.localStorage.getItem('or_billing_items');
-    const hasBills = billsRaw && JSON.parse(billsRaw)?.length > 0;
-    const hasItems = itemsRaw && JSON.parse(itemsRaw)?.length > 0;
-    if (hasBills || hasItems) {
-      window.localStorage.setItem(initKey, '1');
-      return;
-    }
-
-    // 生成一笔示例手术费用账单
-    const demoLevel = '三级';
-    const demoAnesthesia = '全身麻醉（气管插管全麻）';
-    const demoItems = calculateBillItems({
-      level: demoLevel,
-      anesthesiaType: demoAnesthesia,
-      duration: 3.5,
-      examItems: ['血常规', '凝血功能', '心电图', '胸部CT', '肝功能', '肾功能'],
-    });
-    const demoTotal = demoItems.reduce((s, it) => s + it.amount, 0);
-
-    const demoBill: SurgeryBillData = {
-      id: 'BILL_DEMO_001',
-      billNo: 'SF20251115001',
-      patient: '张大山',
-      gender: '男',
-      age: 56,
-      dept: '普通外科',
-      bedNo: '03-15',
-      patientNo: 'ZY20251115001',
-      surgeryName: '腹腔镜胆囊切除术',
-      surgeryDate: '2025-11-15',
-      surgeryLevel: demoLevel,
-      anesthesiaType: demoAnesthesia,
-      items: demoItems,
-      total: Number(demoTotal.toFixed(2)),
-      status: 'pending',
-      cashier: '系统演示',
-      createdAt: new Date().toISOString(),
-    };
-
-    setBills([demoBill]);
-    const demoBillingItems: BillingItem[] = demoItems.map((bi) => ({
-      ...bi,
-      time: '2025-11-15T09:00',
-      operator: '系统演示',
-    }));
-    setItems(demoBillingItems);
-    window.localStorage.setItem(initKey, '1');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   const CATEGORIES = ['手术费', '麻醉费', '药品费', '耗材费', '检查费', '化验费', '床位费', '护理费', '监测费', '其他'];
   const UNITS = ['次', '项', '个', '支', '瓶', '盒', '小时', '日', '份'];

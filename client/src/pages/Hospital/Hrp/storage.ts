@@ -18,6 +18,38 @@ function writeLS<T>(key: string, value: T): void {
   }
 }
 
+/** 清理旧版 HRP 演示物资与出入库流水，只按 seed* 精确匹配，保留真实录入 */
+export function purgeHrpSeedData(): void {
+  try {
+    const inventoryKey = 'his_hrp_inventory';
+    const rawInventory = localStorage.getItem(inventoryKey);
+    if (rawInventory) {
+      const inventory = JSON.parse(rawInventory) as Array<{ id?: string }>;
+      if (Array.isArray(inventory)) {
+        const filtered = inventory.filter((item) => !String(item?.id || '').startsWith('seed'));
+        if (filtered.length !== inventory.length) {
+          localStorage.setItem(inventoryKey, JSON.stringify(filtered));
+        }
+      }
+    }
+    const recordKey = 'his_hrp_warehouse_records';
+    const rawRecords = localStorage.getItem(recordKey);
+    if (rawRecords) {
+      const records = JSON.parse(rawRecords) as Array<{ id?: string; personId?: string }>;
+      if (Array.isArray(records)) {
+        const filtered = records.filter(
+          (record) => !String(record?.id || '').startsWith('seed') && !String(record?.personId || '').startsWith('seed_'),
+        );
+        if (filtered.length !== records.length) {
+          localStorage.setItem(recordKey, JSON.stringify(filtered));
+        }
+      }
+    }
+  } catch {
+    // ignore invalid local data
+  }
+}
+
 export function useHrpStorage<T>(key: string, initial: T): [T, (v: T | ((prev: T) => T)) => void] {
   const prefixedKey = `his_hrp_${key}`;
   const [state, setState] = useState<T>(() => readLS(prefixedKey, initial));
@@ -161,15 +193,3 @@ export interface CostItem {
   period: string;
 }
 
-// ==================== 种子数据 ====================
-
-export const SEED_WAREHOUSE_RECORDS: WarehouseRecord[] = [
-  { id: 'seed_in1', code: 'RK20261101001', type: 'in', name: '一次性医用口罩', spec: '17.5cm×9.5cm', qty: 2000, unit: '个', batchNo: 'B202610001', warehouse: '耗材库', person: '张管理员', personId: 'seed_m1', date: '2026-11-01', remark: '常规补货入库' },
-  { id: 'seed_in2', code: 'RK20261102001', type: 'in', name: '一次性注射器', spec: '5ml', qty: 1000, unit: '支', batchNo: 'B202610015', warehouse: '耗材库', person: '张管理员', personId: 'seed_m1', date: '2026-11-02', remark: '新进批次' },
-  { id: 'seed_in3', code: 'RK20261103001', type: 'in', name: '血常规试剂', spec: '100测试/盒', qty: 10, unit: '盒', batchNo: 'R202610008', warehouse: '试剂库', person: '李管理员', personId: 'seed_m2', date: '2026-11-03', remark: '试剂库存补充' },
-  { id: 'seed_out1', code: 'CK20261101001', type: 'out', name: '一次性医用口罩', spec: '17.5cm×9.5cm', qty: 500, unit: '个', batchNo: 'B202610001', warehouse: '耗材库', person: '王护士', personId: 'seed_n1', date: '2026-11-02', remark: '内科门诊领用' },
-  { id: 'seed_out2', code: 'CK20261102001', type: 'out', name: '一次性手套', spec: 'M号 无粉', qty: 200, unit: '副', batchNo: 'B202610003', warehouse: '耗材库', person: '李护士', personId: 'seed_n2', date: '2026-11-03', remark: '手术室领用' },
-  { id: 'seed_out3', code: 'CK20261103001', type: 'out', name: '医用酒精', spec: '75% 500ml', qty: 50, unit: '瓶', batchNo: 'B202609012', warehouse: '耗材库', person: '赵护士', personId: 'seed_n3', date: '2026-11-03', remark: '全院消毒领用' },
-  { id: 'seed_tr1', code: 'DB20261101001', type: 'transfer', name: '一次性输液器', spec: '0.7mm', qty: 200, unit: '套', batchNo: 'B202610020', warehouse: '耗材库', targetWarehouse: '总务库', person: '张管理员', personId: 'seed_m1', date: '2026-11-01', remark: '科室调拨' },
-  { id: 'seed_tr2', code: 'DB20261102001', type: 'transfer', name: '无菌纱布', spec: '8cm×10cm', qty: 100, unit: '包', batchNo: 'B202610010', warehouse: '耗材库', targetWarehouse: '试剂库', person: '李管理员', personId: 'seed_m2', date: '2026-11-02', remark: '检验科申请调拨' },
-];

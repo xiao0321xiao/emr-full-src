@@ -174,6 +174,7 @@ const EmrDeathDiscussionPage = React.lazy(() => import('./pages/Hospital/Emr/Emr
 const ConsentInvoluntaryPage = React.lazy(() => import('./pages/Hospital/Emr/ConsentInvoluntaryPage'));
 const ConsentNarcoticsPage = React.lazy(() => import('./pages/Hospital/Emr/ConsentNarcoticsPage'));
 const DocCenterPage = React.lazy(() => import('./pages/Hospital/Emr/DocCenterPage'));
+const EmrWorkbenchPage = React.lazy(() => import('./pages/Hospital/Emr/EmrWorkbenchPage'));
 const DocFormPage = React.lazy(() => import('./pages/Hospital/Emr/DocFormPage'));
 const EmrOutpatientDocsPage = React.lazy(() => import('./pages/Hospital/Emr/EmrOutpatientDocsPage'));
 const EmrInpatientDocsPage = React.lazy(() => import('./pages/Hospital/Emr/EmrInpatientDocsPage'));
@@ -486,7 +487,8 @@ const PAGE_TITLE_MAP: Array<{ pattern: RegExp; title: string }> = [
   { pattern: /^\/hospital\/emr\/dashboard$/, title: 'EMR电子病历 - 工作台' },
   { pattern: /^\/hospital\/emr\/outpatient$/, title: '门诊病历' },
   { pattern: /^\/hospital\/emr\/inpatient$/, title: '住院病历' },
-  { pattern: /^\/hospital\/emr\/orders$/, title: 'EMR - 医嘱查询' },
+  { pattern: /^\/hospital\/emr\/orders$/, title: 'EMR - 医嘱工作台' },
+  { pattern: /^\/hospital\/emr\/workbench$/, title: 'EMR - 富文本编辑器' },
   { pattern: /^\/hospital\/emr\/quality-list$/, title: '病历质控' },
   { pattern: /^\/hospital\/emr\/quality-defect$/, title: '质控缺陷' },
   { pattern: /^\/hospital\/emr\/shift$/, title: '交班记录' },
@@ -785,6 +787,7 @@ const RoutesComponent = () => {
             <Route path="center/:docId" element={<DocFormPage />} />
             <Route path="center/:docId/new" element={<DocFormPage />} />
             <Route path="center/:docId/:recordId" element={<DocFormPage />} />
+            <Route path="workbench" element={<EmrWorkbenchPage />} />
             <Route path="quality/list" element={<QualityListPage />} />
             <Route path="quality/defect" element={<QualityDefectPage />} />
             <Route path="quality/archive" element={<QualityArchivePage />} />

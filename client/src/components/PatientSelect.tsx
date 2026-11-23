@@ -164,7 +164,12 @@ export default function PatientSelect({
           page: 1,
           pageSize: 50,
         });
-        results.push(...res.items.map(searchItemToPatient));
+        // 兼容两种返回：裸数组 / { items: [...] }
+        const raw = res as unknown;
+        const list = (Array.isArray(raw)
+          ? raw
+          : (raw as { items?: unknown[] })?.items ?? []) as PatientSearchItem[];
+        results.push(...list.map(searchItemToPatient));
       } catch (err) {
         logger.warn('搜索门诊患者失败', err);
       }
@@ -174,7 +179,12 @@ export default function PatientSelect({
           pageSize: 50,
           keyword: kw,
         });
-        results.push(...res.items.map(inpatientToPatient));
+        // 兼容两种返回：裸数组 / { items: [...] }
+        const rawIp = res as unknown;
+        const listIp = (Array.isArray(rawIp)
+          ? rawIp
+          : (rawIp as { items?: unknown[] })?.items ?? []) as HisInpatient[];
+        results.push(...listIp.map(inpatientToPatient));
       } catch (err) {
         logger.warn('搜索住院患者失败', err);
       }

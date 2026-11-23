@@ -56,6 +56,9 @@ import type {
     HisSystemLogListResponse,
     HisNurseSchedule,
     HisScheduleListResponse,
+    HisInsuranceSettlementListResponse,
+    HisInsuranceDrugDirectoryResponse,
+    HisInsurancePoliciesResponse,
     HisAdmissionRequest,
     CreateHisAdmissionRequestRequest,
     HisAdmissionRequestListResponse,
@@ -776,6 +779,33 @@ export async function upsertNurseSchedule(data: {
   departmentId?: string;
 }): Promise<{ success: boolean; id?: string; cleared?: boolean }> {
   const res = await axiosForBackend.put('/api/his/schedules/nurse', data);
+  return res.data;
+}
+
+export async function listInsuranceSettlements(params: {
+  page?: number;
+  pageSize?: number;
+} = {}): Promise<HisInsuranceSettlementListResponse> {
+  const res = await axiosForBackend.get('/api/his/insurance/settlements', { params });
+  return res.data;
+}
+
+export async function deleteInsuranceSettlement(id: string): Promise<{ success: boolean }> {
+  const res = await axiosForBackend.delete(`/api/his/insurance/settlements/${id}`);
+  return res.data;
+}
+
+export async function listInsuranceDrugDirectory(params: {
+  page?: number;
+  pageSize?: number;
+  keyword?: string;
+} = {}): Promise<HisInsuranceDrugDirectoryResponse> {
+  const res = await axiosForBackend.get('/api/his/insurance/drug-directory', { params });
+  return res.data;
+}
+
+export async function listInsurancePolicies(): Promise<HisInsurancePoliciesResponse> {
+  const res = await axiosForBackend.get('/api/his/insurance/policies');
   return res.data;
 }
 

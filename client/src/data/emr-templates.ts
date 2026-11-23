@@ -1,4 +1,9 @@
-import { emrDocs } from '@client/src/api';
+import {
+  listEmrTemplates,
+  createEmrTemplate,
+  updateEmrTemplate,
+  deleteEmrTemplate,
+} from '@client/src/api/emr-templates';
 
 export interface EmrTemplate {
   id: string;
@@ -38,728 +43,161 @@ export interface TemplateCategory {
   children?: TemplateCategory[];
 }
 
-const STORAGE_KEY = 'emr_templates';
+const LEGACY_STORAGE_KEY = 'emr_templates';
 
-const MOCK_FIELDS: TemplateField[] = [
-  { id: 'f1', name: '患者姓名', key: 'patientName', type: 'text', category: '患者信息' },
-  { id: 'f2', name: '性别', key: 'gender', type: 'select', category: '患者信息', options: ['男', '女'] },
-  { id: 'f3', name: '年龄', key: 'age', type: 'number', category: '患者信息' },
-  { id: 'f4', name: '住院号', key: 'inpatientNo', type: 'text', category: '住院信息' },
-  { id: 'f5', name: '入院日期', key: 'admissionDate', type: 'date', category: '住院信息' },
-  { id: 'f6', name: '出院日期', key: 'dischargeDate', type: 'date', category: '住院信息' },
-  { id: 'f7', name: '诊断', key: 'diagnosis', type: 'textarea', category: '诊断信息' },
-  { id: 'f8', name: '科室', key: 'department', type: 'select', category: '住院信息', options: ['精神心理科', '内科', '外科', '妇产科', '儿科', '急诊科'] },
-  { id: 'f9', name: '床位号', key: 'bedNo', type: 'text', category: '住院信息' },
-  { id: 'f10', name: '主诉', key: 'chiefComplaint', type: 'textarea', category: '诊断信息' },
-];
+function normalizeApiTemplate(raw: Record<string, unknown>): EmrTemplate {
+  const content = String(raw.content || '');
+  return {
+    id: String(raw.id || ''),
+    code: String(raw.code || ''),
+    name: String(raw.name || '未命名模板'),
+    category: String(raw.category || '未分类'),
+    categoryId: String(raw.categoryId || 'uncategorized'),
+    version: String(raw.version || 'V1.0'),
+    paperSize: raw.paperSize === 'A5' || raw.paperSize === 'B5' ? raw.paperSize : 'A4',
+    fontFamily: String(raw.fontFamily || '宋体'),
+    fontSize: Number(raw.fontSize) || 14,
+    singleDoublePage: raw.singleDoublePage === 'double' ? 'double' : 'single',
+    showHeaderFooter: Boolean(raw.showHeaderFooter),
+    content,
+    fields: Array.isArray(raw.fields) ? raw.fields as TemplateField[] : [],
+    createdAt: Number(raw.createdAt) || Date.now(),
+    createdBy: String(raw.createdBy || ''),
+    updatedAt: Number(raw.updatedAt) || Date.now(),
+    updatedBy: String(raw.updatedBy || ''),
+    audited: Boolean(raw.audited),
+    auditor: raw.auditor ? String(raw.auditor) : undefined,
+  };
+}
 
-const now = Date.now();
-const day = 24 * 60 * 60 * 1000;
-
-const MOCK_TEMPLATES: EmrTemplate[] = [
-  // 精神心理科 - 入院记录
-  {
-    id: 'tpl_001',
-    code: 'EMR-PSY-001',
-    name: '入院记录',
-    category: '入院记录',
-    categoryId: 'cat_psy_admission',
-    version: 'V2.1',
-    paperSize: 'A4',
-    fontFamily: '宋体',
-    fontSize: 14,
-    singleDoublePage: 'single',
-    showHeaderFooter: true,
-    content: '',
-    fields: MOCK_FIELDS.slice(0, 8),
-    createdAt: now - 60 * day,
-    createdBy: '张医生',
-    updatedAt: now - 10 * day,
-    updatedBy: '李医生',
-    audited: true,
-    auditor: '王主任',
-  },
-  {
-    id: 'tpl_001_v2',
-    code: 'EMR-PSY-001',
-    name: '入院记录',
-    category: '入院记录',
-    categoryId: 'cat_psy_admission',
-    version: 'V2.0',
-    paperSize: 'A4',
-    fontFamily: '宋体',
-    fontSize: 14,
-    singleDoublePage: 'single',
-    showHeaderFooter: true,
-    content: '',
-    fields: MOCK_FIELDS.slice(0, 6),
-    createdAt: now - 120 * day,
-    createdBy: '张医生',
-    updatedAt: now - 65 * day,
-    updatedBy: '张医生',
-    audited: true,
-    auditor: '王主任',
-  },
-  {
-    id: 'tpl_001_v1',
-    code: 'EMR-PSY-001',
-    name: '入院记录',
-    category: '入院记录',
-    categoryId: 'cat_psy_admission',
-    version: 'V1.0',
-    paperSize: 'A4',
-    fontFamily: '宋体',
-    fontSize: 14,
-    singleDoublePage: 'single',
-    showHeaderFooter: false,
-    content: '',
-    fields: MOCK_FIELDS.slice(0, 4),
-    createdAt: now - 200 * day,
-    createdBy: '张医生',
-    updatedAt: now - 180 * day,
-    updatedBy: '张医生',
-    audited: true,
-    auditor: '王主任',
-  },
-  // 首次病程记录
-  {
-    id: 'tpl_002',
-    code: 'EMR-PSY-002',
-    name: '首次病程记录',
-    category: '病程记录',
-    categoryId: 'cat_psy_course',
-    version: 'V1.5',
-    paperSize: 'A4',
-    fontFamily: '宋体',
-    fontSize: 14,
-    singleDoublePage: 'single',
-    showHeaderFooter: true,
-    content: '',
-    fields: MOCK_FIELDS.slice(0, 5),
-    createdAt: now - 90 * day,
-    createdBy: '李医生',
-    updatedAt: now - 20 * day,
-    updatedBy: '李医生',
-    audited: true,
-    auditor: '王主任',
-  },
-  {
-    id: 'tpl_002_v1',
-    code: 'EMR-PSY-002',
-    name: '首次病程记录',
-    category: '病程记录',
-    categoryId: 'cat_psy_course',
-    version: 'V1.0',
-    paperSize: 'A4',
-    fontFamily: '宋体',
-    fontSize: 14,
-    singleDoublePage: 'single',
-    showHeaderFooter: true,
-    content: '',
-    fields: MOCK_FIELDS.slice(0, 3),
-    createdAt: now - 150 * day,
-    createdBy: '李医生',
-    updatedAt: now - 100 * day,
-    updatedBy: '李医生',
-    audited: false,
-  },
-  // 日常病程记录
-  {
-    id: 'tpl_003',
-    code: 'EMR-PSY-003',
-    name: '日常病程记录',
-    category: '病程记录',
-    categoryId: 'cat_psy_course',
-    version: 'V1.2',
-    paperSize: 'A4',
-    fontFamily: '仿宋',
-    fontSize: 14,
-    singleDoublePage: 'single',
-    showHeaderFooter: true,
-    content: '',
-    fields: MOCK_FIELDS.slice(0, 4),
-    createdAt: now - 70 * day,
-    createdBy: '王医生',
-    updatedAt: now - 15 * day,
-    updatedBy: '王医生',
-    audited: true,
-    auditor: '王主任',
-  },
-  // 出院记录
-  {
-    id: 'tpl_004',
-    code: 'EMR-PSY-004',
-    name: '出院记录',
-    category: '出院记录',
-    categoryId: 'cat_psy_discharge',
-    version: 'V2.0',
-    paperSize: 'A4',
-    fontFamily: '宋体',
-    fontSize: 14,
-    singleDoublePage: 'double',
-    showHeaderFooter: true,
-    content: '',
-    fields: MOCK_FIELDS,
-    createdAt: now - 100 * day,
-    createdBy: '张医生',
-    updatedAt: now - 30 * day,
-    updatedBy: '李医生',
-    audited: true,
-    auditor: '王主任',
-  },
-  {
-    id: 'tpl_004_v1',
-    code: 'EMR-PSY-004',
-    name: '出院记录',
-    category: '出院记录',
-    categoryId: 'cat_psy_discharge',
-    version: 'V1.0',
-    paperSize: 'A4',
-    fontFamily: '宋体',
-    fontSize: 14,
-    singleDoublePage: 'single',
-    showHeaderFooter: false,
-    content: '',
-    fields: MOCK_FIELDS.slice(0, 8),
-    createdAt: now - 180 * day,
-    createdBy: '张医生',
-    updatedAt: now - 120 * day,
-    updatedBy: '张医生',
-    audited: true,
-    auditor: '王主任',
-  },
-  // 会诊记录
-  {
-    id: 'tpl_005',
-    code: 'EMR-PSY-005',
-    name: '会诊记录',
-    category: '会诊记录',
-    categoryId: 'cat_psy_consult',
-    version: 'V1.0',
-    paperSize: 'A4',
-    fontFamily: '宋体',
-    fontSize: 14,
-    singleDoublePage: 'single',
-    showHeaderFooter: true,
-    content: '',
-    fields: MOCK_FIELDS.slice(0, 6),
-    createdAt: now - 45 * day,
-    createdBy: '赵医生',
-    updatedAt: now - 45 * day,
-    updatedBy: '赵医生',
-    audited: false,
-  },
-  // 手术同意书
-  {
-    id: 'tpl_006',
-    code: 'EMR-PSY-006',
-    name: '手术同意书',
-    category: '知情同意书',
-    categoryId: 'cat_psy_consent',
-    version: 'V1.3',
-    paperSize: 'A4',
-    fontFamily: '宋体',
-    fontSize: 14,
-    singleDoublePage: 'single',
-    showHeaderFooter: true,
-    content: '',
-    fields: MOCK_FIELDS.slice(0, 5),
-    createdAt: now - 80 * day,
-    createdBy: '王主任',
-    updatedAt: now - 5 * day,
-    updatedBy: '王主任',
-    audited: true,
-    auditor: '王主任',
-  },
-  // 麻醉同意书
-  {
-    id: 'tpl_007',
-    code: 'EMR-PSY-007',
-    name: '麻醉同意书',
-    category: '知情同意书',
-    categoryId: 'cat_psy_consent',
-    version: 'V1.1',
-    paperSize: 'A4',
-    fontFamily: '宋体',
-    fontSize: 14,
-    singleDoublePage: 'single',
-    showHeaderFooter: true,
-    content: '',
-    fields: MOCK_FIELDS.slice(0, 5),
-    createdAt: now - 65 * day,
-    createdBy: '王主任',
-    updatedAt: now - 25 * day,
-    updatedBy: '王主任',
-    audited: true,
-    auditor: '王主任',
-  },
-  // 特殊检查同意书
-  {
-    id: 'tpl_008',
-    code: 'EMR-PSY-008',
-    name: '特殊检查同意书',
-    category: '知情同意书',
-    categoryId: 'cat_psy_consent',
-    version: 'V1.0',
-    paperSize: 'A4',
-    fontFamily: '宋体',
-    fontSize: 14,
-    singleDoublePage: 'single',
-    showHeaderFooter: true,
-    content: '',
-    fields: MOCK_FIELDS.slice(0, 5),
-    createdAt: now - 55 * day,
-    createdBy: '李医生',
-    updatedAt: now - 55 * day,
-    updatedBy: '李医生',
-    audited: false,
-  },
-  // 内科模板
-  {
-    id: 'tpl_009',
-    code: 'EMR-INT-001',
-    name: '内科入院记录',
-    category: '入院记录',
-    categoryId: 'cat_int_admission',
-    version: 'V1.0',
-    paperSize: 'A4',
-    fontFamily: '宋体',
-    fontSize: 14,
-    singleDoublePage: 'single',
-    showHeaderFooter: true,
-    content: '',
-    fields: MOCK_FIELDS.slice(0, 7),
-    createdAt: now - 100 * day,
-    createdBy: '陈医生',
-    updatedAt: now - 40 * day,
-    updatedBy: '陈医生',
-    audited: true,
-    auditor: '刘主任',
-  },
-  {
-    id: 'tpl_010',
-    code: 'EMR-INT-002',
-    name: '内科病程记录',
-    category: '病程记录',
-    categoryId: 'cat_int_course',
-    version: 'V1.0',
-    paperSize: 'A4',
-    fontFamily: '宋体',
-    fontSize: 14,
-    singleDoublePage: 'single',
-    showHeaderFooter: true,
-    content: '',
-    fields: MOCK_FIELDS.slice(0, 5),
-    createdAt: now - 85 * day,
-    createdBy: '陈医生',
-    updatedAt: now - 35 * day,
-    updatedBy: '陈医生',
-    audited: false,
-  },
-  // 外科模板
-  {
-    id: 'tpl_011',
-    code: 'EMR-SUR-001',
-    name: '外科入院记录',
-    category: '入院记录',
-    categoryId: 'cat_sur_admission',
-    version: 'V1.2',
-    paperSize: 'A4',
-    fontFamily: '宋体',
-    fontSize: 14,
-    singleDoublePage: 'single',
-    showHeaderFooter: true,
-    content: '',
-    fields: MOCK_FIELDS.slice(0, 8),
-    createdAt: now - 110 * day,
-    createdBy: '周医生',
-    updatedAt: now - 28 * day,
-    updatedBy: '周医生',
-    audited: true,
-    auditor: '杨主任',
-  },
-  {
-    id: 'tpl_012',
-    code: 'EMR-SUR-002',
-    name: '手术记录',
-    category: '手术记录',
-    categoryId: 'cat_sur_surgery',
-    version: 'V2.0',
-    paperSize: 'A4',
-    fontFamily: '宋体',
-    fontSize: 14,
-    singleDoublePage: 'double',
-    showHeaderFooter: true,
-    content: '',
-    fields: MOCK_FIELDS,
-    createdAt: now - 95 * day,
-    createdBy: '杨主任',
-    updatedAt: now - 18 * day,
-    updatedBy: '杨主任',
-    audited: true,
-    auditor: '杨主任',
-  },
-  // 妇产科
-  {
-    id: 'tpl_013',
-    code: 'EMR-OBG-001',
-    name: '产科入院记录',
-    category: '入院记录',
-    categoryId: 'cat_obg_admission',
-    version: 'V1.0',
-    paperSize: 'A4',
-    fontFamily: '宋体',
-    fontSize: 14,
-    singleDoublePage: 'single',
-    showHeaderFooter: true,
-    content: '',
-    fields: MOCK_FIELDS.slice(0, 7),
-    createdAt: now - 75 * day,
-    createdBy: '吴医生',
-    updatedAt: now - 22 * day,
-    updatedBy: '吴医生',
-    audited: true,
-    auditor: '郑主任',
-  },
-  // 儿科
-  {
-    id: 'tpl_014',
-    code: 'EMR-PED-001',
-    name: '儿科入院记录',
-    category: '入院记录',
-    categoryId: 'cat_ped_admission',
-    version: 'V1.1',
-    paperSize: 'A4',
-    fontFamily: '宋体',
-    fontSize: 14,
-    singleDoublePage: 'single',
-    showHeaderFooter: true,
-    content: '',
-    fields: MOCK_FIELDS.slice(0, 7),
-    createdAt: now - 60 * day,
-    createdBy: '孙医生',
-    updatedAt: now - 12 * day,
-    updatedBy: '孙医生',
-    audited: false,
-  },
-  // 急诊科
-  {
-    id: 'tpl_015',
-    code: 'EMR-EMG-001',
-    name: '急诊病历',
-    category: '急诊记录',
-    categoryId: 'cat_emg_record',
-    version: 'V1.0',
-    paperSize: 'A5',
-    fontFamily: '宋体',
-    fontSize: 14,
-    singleDoublePage: 'single',
-    showHeaderFooter: false,
-    content: '',
-    fields: MOCK_FIELDS.slice(0, 6),
-    createdAt: now - 50 * day,
-    createdBy: '钱医生',
-    updatedAt: now - 8 * day,
-    updatedBy: '钱医生',
-    audited: true,
-    auditor: '冯主任',
-  },
-  // 医技科室
-  {
-    id: 'tpl_016',
-    code: 'EMR-MED-001',
-    name: '检验报告模板',
-    category: '医技报告',
-    categoryId: 'cat_med_lab',
-    version: 'V1.0',
-    paperSize: 'A4',
-    fontFamily: '宋体',
-    fontSize: 14,
-    singleDoublePage: 'single',
-    showHeaderFooter: true,
-    content: '',
-    fields: MOCK_FIELDS.slice(0, 5),
-    createdAt: now - 40 * day,
-    createdBy: '韩医生',
-    updatedAt: now - 40 * day,
-    updatedBy: '韩医生',
-    audited: false,
-  },
-  {
-    id: 'tpl_017',
-    code: 'EMR-MED-002',
-    name: '影像报告模板',
-    category: '医技报告',
-    categoryId: 'cat_med_rad',
-    version: 'V1.0',
-    paperSize: 'A4',
-    fontFamily: '宋体',
-    fontSize: 14,
-    singleDoublePage: 'single',
-    showHeaderFooter: true,
-    content: '',
-    fields: MOCK_FIELDS.slice(0, 5),
-    createdAt: now - 35 * day,
-    createdBy: '韩医生',
-    updatedAt: now - 20 * day,
-    updatedBy: '韩医生',
-    audited: true,
-    auditor: '冯主任',
-  },
-];
-
-const HOMEPAGE_TEMPLATE: EmrTemplate = {
-  id: 'tpl_homepage_011',
-  code: 'EMR-TPL-011',
-  name: '住院病案首页',
-  category: '病案首页',
-  categoryId: 'cat_homepage',
-  version: 'V1.0',
-  paperSize: 'A4',
-  fontFamily: '宋体',
-  fontSize: 14,
-  singleDoublePage: 'single',
-  showHeaderFooter: true,
-  content: '',
-  fields: MOCK_FIELDS.slice(0, 8),
-  createdAt: now - 30 * day,
-  createdBy: '系统',
-  updatedAt: now - 30 * day,
-  updatedBy: '系统',
-  audited: true,
-  auditor: '医务科',
-};
-
-function loadFromStorage(): EmrTemplate[] {
-  if (typeof window === 'undefined') return MOCK_TEMPLATES;
-  let templates: EmrTemplate[];
+/** 首次接入后端时，把旧 localStorage 中真正有正文的模板迁移上云，避免历史数据丢失 */
+async function migrateLegacyTemplates(): Promise<EmrTemplate[]> {
+  if (typeof window === 'undefined') return [];
+  let legacy: EmrTemplate[] = [];
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    templates = raw ? (JSON.parse(raw) as EmrTemplate[]) : MOCK_TEMPLATES;
-  } catch (e) {
-    templates = MOCK_TEMPLATES;
+    const raw = window.localStorage.getItem(LEGACY_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as EmrTemplate[];
+    if (!Array.isArray(parsed)) return [];
+    legacy = parsed.filter((t) => String(t?.content || '').trim().length > 0);
+  } catch {
+    return [];
   }
-
-  const hasHomepage = templates.some((t) => t.code === 'EMR-TPL-011');
-  if (!hasHomepage) {
-    templates = [...templates, HOMEPAGE_TEMPLATE];
+  if (legacy.length === 0) return [];
+  const migrated: EmrTemplate[] = [];
+  for (const t of legacy) {
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(templates));
-    } catch (e) {
+      const created = await createTemplate({
+        code: t.code,
+        name: t.name,
+        category: t.category,
+        categoryId: t.categoryId,
+        version: t.version,
+        paperSize: t.paperSize,
+        fontFamily: t.fontFamily,
+        fontSize: t.fontSize,
+        singleDoublePage: t.singleDoublePage,
+        showHeaderFooter: t.showHeaderFooter,
+        content: t.content,
+        fields: t.fields || [],
+        createdBy: t.createdBy || '',
+        updatedBy: t.updatedBy || '',
+        audited: Boolean(t.audited),
+        auditor: t.auditor,
+      });
+      migrated.push(created);
+    } catch {
+      // 单条迁移失败不影响其他模板
+    }
+  }
+  if (migrated.length > 0) {
+    const migratedCodes = new Set(migrated.map((t) => t.code));
+    const remaining = legacy.filter((t) => !migratedCodes.has(t.code));
+    try {
+      if (remaining.length === 0) window.localStorage.removeItem(LEGACY_STORAGE_KEY);
+      else window.localStorage.setItem(LEGACY_STORAGE_KEY, JSON.stringify(remaining));
+    } catch {
       // ignore
     }
   }
-
-  return templates;
+  return migrated;
 }
 
-function saveToStorage(templates: EmrTemplate[]): void {
-  if (typeof window === 'undefined') return;
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(templates));
+async function fetchTemplates(): Promise<EmrTemplate[]> {
+  const res = await listEmrTemplates();
+  const items = (res.items || []).map(normalizeApiTemplate);
+  const migrated = await migrateLegacyTemplates();
+  return [...items, ...migrated];
 }
 
-export const MOCK_CATEGORIES: TemplateCategory[] = [
-  {
-    id: 'cat_homepage',
-    name: '病案首页',
-    count: 1,
-  },
-  {
-    id: 'cat_psychology',
-    name: '精神心理科',
-    count: 8,
-    children: [
-      { id: 'cat_psy_admission', name: '入院记录', count: 1 },
-      { id: 'cat_psy_course', name: '病程记录', count: 2 },
-      { id: 'cat_psy_discharge', name: '出院记录', count: 1 },
-      { id: 'cat_psy_consult', name: '会诊记录', count: 1 },
-      { id: 'cat_psy_consent', name: '知情同意书', count: 3 },
-    ],
-  },
-  {
-    id: 'cat_internal',
-    name: '内科',
-    count: 2,
-    children: [
-      { id: 'cat_int_admission', name: '入院记录', count: 1 },
-      { id: 'cat_int_course', name: '病程记录', count: 1 },
-    ],
-  },
-  {
-    id: 'cat_surgery',
-    name: '外科',
-    count: 2,
-    children: [
-      { id: 'cat_sur_admission', name: '入院记录', count: 1 },
-      { id: 'cat_sur_surgery', name: '手术记录', count: 1 },
-    ],
-  },
-  {
-    id: 'cat_obstetrics',
-    name: '妇产科',
-    count: 1,
-    children: [
-      { id: 'cat_obg_admission', name: '入院记录', count: 1 },
-    ],
-  },
-  {
-    id: 'cat_pediatrics',
-    name: '儿科',
-    count: 1,
-    children: [
-      { id: 'cat_ped_admission', name: '入院记录', count: 1 },
-    ],
-  },
-  {
-    id: 'cat_emergency',
-    name: '急诊科',
-    count: 1,
-    children: [
-      { id: 'cat_emg_record', name: '急诊记录', count: 1 },
-    ],
-  },
-  {
-    id: 'cat_medical',
-    name: '医技科室',
-    count: 2,
-    children: [
-      { id: 'cat_med_lab', name: '检验报告', count: 1 },
-      { id: 'cat_med_rad', name: '影像报告', count: 1 },
-    ],
-  },
-];
-
-let templatesCache: EmrTemplate[] | null = null;
-
-function getTemplates(): EmrTemplate[] {
-  if (!templatesCache) {
-    templatesCache = loadFromStorage();
-  }
-  return templatesCache;
-}
-
-function persist(templates: EmrTemplate[]): void {
-  templatesCache = templates;
-  saveToStorage(templates);
-}
-
-// 获取最新版本的模板（每个 code 只保留最新版本）
-function getLatestTemplates(): EmrTemplate[] {
-  const all = getTemplates();
+function latestByCode(templates: EmrTemplate[]): EmrTemplate[] {
   const map = new Map<string, EmrTemplate>();
-  for (const t of all) {
+  for (const t of templates) {
     const existing = map.get(t.code);
-    if (!existing || t.updatedAt > existing.updatedAt) {
-      map.set(t.code, t);
-    }
+    if (!existing || t.updatedAt > existing.updatedAt) map.set(t.code, t);
   }
   return Array.from(map.values());
 }
 
-export function getTemplateCategories(): TemplateCategory[] {
-  return MOCK_CATEGORIES;
+export async function getTemplateCategories(): Promise<TemplateCategory[]> {
+  const latest = latestByCode(await fetchTemplates());
+  const map = new Map<string, TemplateCategory>();
+  for (const t of latest) {
+    const existing = map.get(t.categoryId);
+    if (existing) existing.count += 1;
+    else map.set(t.categoryId, { id: t.categoryId, name: t.category, count: 1 });
+  }
+  return Array.from(map.values());
 }
 
-export function getTemplatesByCategory(categoryId?: string): EmrTemplate[] {
-  const latest = getLatestTemplates();
+export async function getTemplatesByCategory(categoryId?: string): Promise<EmrTemplate[]> {
+  const latest = latestByCode(await fetchTemplates());
   if (!categoryId) return latest;
-
-  // 检查 categoryId 是否是父分类
-  const parentCat = MOCK_CATEGORIES.find((c) => c.id === categoryId);
-  if (parentCat && parentCat.children) {
-    const childIds = parentCat.children.map((c) => c.id);
-    return latest.filter((t) => childIds.includes(t.categoryId));
-  }
-
   return latest.filter((t) => t.categoryId === categoryId);
 }
 
-export function getTemplateVersions(templateId: string): EmrTemplate[] {
-  const t = getTemplateById(templateId);
-  if (!t) return [];
-  const all = getTemplates();
+export async function getTemplateVersions(templateId: string): Promise<EmrTemplate[]> {
+  const all = await fetchTemplates();
+  const current = all.find((t) => t.id === templateId);
+  if (!current) return [];
   return all
-    .filter((item) => item.code === t.code)
+    .filter((item) => item.code === current.code)
     .sort((a, b) => b.updatedAt - a.updatedAt);
 }
 
-export function getTemplateById(id: string): EmrTemplate | undefined {
-  return getTemplates().find((t) => t.id === id);
+export async function getTemplateById(id: string): Promise<EmrTemplate | undefined> {
+  return (await fetchTemplates()).find((t) => t.id === id);
 }
 
-export function createTemplate(
-  template: Omit<EmrTemplate, 'id' | 'createdAt' | 'updatedAt'>
-): EmrTemplate {
-  const now = Date.now();
-  const newTemplate: EmrTemplate = {
-    ...template,
-    id: `tpl_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-    createdAt: now,
-    updatedAt: now,
-  };
-  const all = [...getTemplates(), newTemplate];
-  persist(all);
-  return newTemplate;
+export async function createTemplate(
+  template: Omit<EmrTemplate, 'id' | 'createdAt' | 'updatedAt'>,
+): Promise<EmrTemplate> {
+  const created = await createEmrTemplate(template as unknown as Record<string, unknown>);
+  return normalizeApiTemplate(created);
 }
 
-export function updateTemplate(
+export async function updateTemplate(
   id: string,
-  patch: Partial<EmrTemplate>
-): EmrTemplate | undefined {
-  const all = getTemplates();
-  const idx = all.findIndex((t) => t.id === id);
-  if (idx === -1) return undefined;
-  const updated: EmrTemplate = { ...all[idx], ...patch, updatedAt: Date.now() };
-  all[idx] = updated;
-  persist(all);
-  return updated;
+  patch: Partial<EmrTemplate>,
+): Promise<EmrTemplate | undefined> {
+  const updated = await updateEmrTemplate(id, patch as unknown as Record<string, unknown>);
+  return normalizeApiTemplate(updated);
 }
 
-export function deleteTemplate(id: string): boolean {
-  const t = getTemplateById(id);
-  if (!t) return false;
-  // 删除该 code 的所有版本
-  const all = getTemplates().filter((item) => item.code !== t.code);
-  persist(all);
-  return true;
+export async function deleteTemplate(id: string): Promise<boolean> {
+  try {
+    await deleteEmrTemplate(id);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
-export function getTemplateFields(templateId: string): TemplateField[] {
-  const t = getTemplateById(templateId);
+export async function getTemplateFields(templateId: string): Promise<TemplateField[]> {
+  const t = await getTemplateById(templateId);
   return t?.fields ?? [];
 }
 
-
-export function getLeafCategories(): TemplateCategory[] {
-  const leaves: TemplateCategory[] = [];
-  for (const cat of MOCK_CATEGORIES) {
-    if (cat.children && cat.children.length > 0) {
-      leaves.push(...cat.children);
-    } else {
-      leaves.push(cat);
-    }
-  }
-  return leaves;
+export async function getLeafCategories(): Promise<TemplateCategory[]> {
+  return getTemplateCategories();
 }
-
-export async function syncHomepageTemplateContent(): Promise<boolean> {
-  if (typeof window === 'undefined') return false;
-  const templates = getTemplates();
-  const homepage = templates.find((t) => t.code === 'EMR-TPL-011');
-  if (!homepage) return false;
-  if (homepage.content && homepage.content.trim().length > 0) {
-    return true;
-  }
-  try {
-    const res = await emrDocs.listDocRecords({ docId: 11 });
-    const record = res?.items?.[0];
-    if (record?.richHtml) {
-      updateTemplate(homepage.id, { content: record.richHtml });
-      return true;
-    }
-    return false;
-  } catch (e) {
-    return false;
-  }
-}
-
