@@ -580,7 +580,7 @@ export function buildPrintHtml(
       <QRCodeSVG
         value={auxBatchUrl}
         size={200}
-        level="Q"
+        level="M"
         includeMargin={false}
       />,
     );
@@ -1238,8 +1238,8 @@ export function buildPrintHtml(
       margin-bottom: 2px;
     }
      .treatment-qr svg {
-       width: 100px;
-       height: 100px;
+       width: 140px;
+       height: 140px;
        display: block;
      }
      /* 患者拒绝项目 — 普通文字显示，不加红不加删除线 */

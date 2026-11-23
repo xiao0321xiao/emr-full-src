@@ -2750,7 +2750,7 @@ export default function ClinicRecordsPage() {
                         {renderEditField('性别', 'gender', editForm.gender || '')}
                         {renderEditField('年龄', 'age', editForm.age || '')}
                         {renderEditField('联系电话', 'phone', editForm.phone || '')}
-                        {renderEditField('科室', 'department', editForm.department || '')}
+                        {renderEditField('科室', 'department', editForm.department ? getDepartmentDisplayName(editForm.department) : '')}
                         {renderEditField('就诊日期', 'visitDate', editForm.visitDate || '')}
                          <div className="space-y-1.5 col-span-1">
                            <Label className="text-xs text-slate-500">医生（MDT多学科会诊）</Label>
@@ -3054,7 +3054,12 @@ export default function ClinicRecordsPage() {
                          {(editForm.preliminaryImpressions || []).length > 0 && (
                            (editForm.preliminaryImpressions || []).map((d: ClinicPreliminaryImpressionItem, i: number) => (
                              <Badge key={i} variant="secondary" className="gap-1">
-                               {d.diseaseName || getDiagnosisDisplayName(d.diseaseKey || '', d.diseaseName) || ''}
+                               {normalizeDiagnosisList([{
+                                 diseaseKey: d.diseaseKey || '',
+                                 diseaseName: d.diseaseName,
+                                 displayName: (d as { displayName?: string }).displayName,
+                                 isSuspected: d.suspected ?? false,
+                               }], { customNameLookup })[0]?.name || getDiagnosisDisplayName(d.diseaseKey || '', d.diseaseName) || d.diseaseName || ''}
                                {d.suspected && <span className="text-amber-600 text-xs">（疑似）</span>}
                                <button
                                  type="button"
