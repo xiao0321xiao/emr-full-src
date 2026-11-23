@@ -150,7 +150,7 @@ export default function ConsentNarcoticsPage() {
       <html><head><meta charset="utf-8">
       <title>麻醉药品和精神药品院外使用知情同意书</title>
       <style>
-        @page { size: A4 portrait; margin: 15mm; }
+        @page { size: A4 portrait; margin: 20mm; }
         body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 2; color: #000; margin: 0; padding: 0; }
         .print-header { text-align: center; margin-bottom: 20px; }
         .print-emblem-row { display: flex; align-items: center; justify-content: center; gap: 14px; margin-bottom: 4px; }
@@ -325,7 +325,7 @@ export default function ConsentNarcoticsPage() {
       top: 0;
       width: 755px;
       background: #fff;
-      padding: 50px 55px;
+      padding: 20mm 18mm 18mm;
       box-sizing: border-box;
       font-family: "SimSun", "宋体", serif;
       visibility: hidden;
@@ -371,7 +371,7 @@ export default function ConsentNarcoticsPage() {
       top: 0;
       width: 755px;
       background: #fff;
-      padding: 50px 55px;
+      padding: 20mm 18mm 18mm;
       box-sizing: border-box;
       font-family: "SimSun", "宋体", serif;
       visibility: hidden;
@@ -822,7 +822,7 @@ export default function ConsentNarcoticsPage() {
           }
           @page {
             size: A4 portrait;
-            margin: 15mm;
+            margin: 20mm;
           }
         }
       `}</style>

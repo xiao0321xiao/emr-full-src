@@ -330,7 +330,7 @@ export default function ConsentInvoluntaryPage() {
         display: inline-block;
         min-width: 60mm;
         text-align: center;
-        padding: 8mm 4mm 6mm;
+        padding: 20mm 18mm 18mm;
         break-inside: avoid;
         page-break-inside: auto;
         overflow: visible;
@@ -811,7 +811,7 @@ export default function ConsentInvoluntaryPage() {
                             className="relative inline-block text-center"
                             style={{ 
                               minWidth: '60mm',
-                              padding: '8mm 4mm 6mm',
+                              padding: '20mm 18mm 18mm',
                               breakInside: 'avoid',
                               pageBreakInside: 'avoid',
                               overflow: 'visible',
@@ -908,7 +908,7 @@ export default function ConsentInvoluntaryPage() {
           }
             @page {
              size: A4 portrait;
-             margin: 15mm;
+             margin: 20mm;
            }
            .seal-date-wrap,
            [data-seal-area] {
