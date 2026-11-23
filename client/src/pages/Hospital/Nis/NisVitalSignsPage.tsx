@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Thermometer, Plus, Search, Download, Save, Printer, Edit, X, CheckCircle, Image as ImageIcon, Eye } from 'lucide-react';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
@@ -42,6 +42,7 @@ interface VitalRecord {
 }
 
 const INITIAL_RECORDS: VitalRecord[] = [];
+const VITAL_SIGNS_STORAGE_KEY = 'nis_vital_signs';
 
 const HOSPITAL_NAME = '奶龙国第一人民医院';
 const HOSPITAL_EN = DEFAULT_HOSPITAL_EN;
@@ -51,6 +52,27 @@ export default function NisVitalSignsPage() {
   const [search, setSearch] = useState('');
   const [patientFilter, setPatientFilter] = useState('all');
   const [records, setRecords] = useState<VitalRecord[]>(INITIAL_RECORDS);
+  const [storageLoaded, setStorageLoaded] = useState(false);
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(VITAL_SIGNS_STORAGE_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      if (Array.isArray(parsed)) setRecords(parsed as VitalRecord[]);
+    } catch {
+      // 存储损坏时从空列表开始，避免影响新录入
+    }
+    setStorageLoaded(true);
+  }, []);
+
+  useEffect(() => {
+    if (!storageLoaded) return;
+    try {
+      localStorage.setItem(VITAL_SIGNS_STORAGE_KEY, JSON.stringify(records));
+    } catch {
+      // 存储容量不足时保留内存态
+    }
+  }, [records, storageLoaded]);
   const [newRecord, setNewRecord] = useState({
     patient: '',
     bed: '',
