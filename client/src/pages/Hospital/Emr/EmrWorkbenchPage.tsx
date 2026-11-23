@@ -154,7 +154,11 @@ export default function EmrWorkbenchPage() {
   const [patients, setPatients] = useState<GlobalPatient[]>([]);
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const topBarHeight = 56;
-  const bannerOffset = 130;
+  /* 本地端直接使用本机已下载的 HM Editor 源码（3071 本地演示页）；线上环境保留官方演示站兜底 */
+  const isLocalHost = typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+  const editorSrc = isLocalHost
+    ? 'http://127.0.0.1:3071/hmEditor/demo/index.html'
+    : 'https://editor.huimei.com/#/demo';
 
   useEffect(() => {
     const pts = readPatients();
@@ -643,7 +647,7 @@ export default function EmrWorkbenchPage() {
                 overflow: 'hidden',
               }}
             >
-              {/* iframe 容器，通过负margin裁掉官网顶部横幅 */}
+              {/* 本地源码编辑器（3071）整页嵌入；不再裁剪/遮盖页面 */}
               <div
                 style={{
                   position: 'absolute',
@@ -656,54 +660,16 @@ export default function EmrWorkbenchPage() {
               >
                 <iframe
                   ref={iframeRef}
-                  src="https://editor.huimei.com/#/demo"
+                  src={editorSrc}
                   title="电子病历编辑器"
                   allow="clipboard-read; clipboard-write; fullscreen"
-                  referrerPolicy="no-referrer"
                   style={{
                     width: '100%',
-                    height: `calc(100% + ${bannerOffset}px)`,
+                    height: '100%',
                     border: 'none',
                     display: 'block',
-                    marginTop: `-${bannerOffset}px`,
-                    position: 'relative',
                   }}
                 />
-                {/* 顶部遮罩：覆盖官网顶部导航横幅区域 */}
-                <div
-                  style={{
-                    position: 'absolute',
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    height: `${bannerOffset}px`,
-                    background: '#f3f5f7',
-                    pointerEvents: 'none',
-                    zIndex: 2,
-                  }}
-                />
-                {/* 名称替换遮罩：左树可能显示"AI病例演示"的位置覆盖 */}
-                <div
-                  style={{
-                    position: 'absolute',
-                    top: `${bannerOffset - 48}px`,
-                    left: '0',
-                    width: '200px',
-                    height: '36px',
-                    background: '#ffffff',
-                    pointerEvents: 'none',
-                    zIndex: 3,
-                    display: 'flex',
-                    alignItems: 'center',
-                    paddingLeft: '20px',
-                    fontSize: '13px',
-                    fontWeight: 600,
-                    color: '#2b6cb0',
-                  }}
-                >
-                  <Home size={14} style={{ marginRight: '6px' }} />
-                  住院病人病历
-                </div>
               </div>
             </div>
           </div>
@@ -1095,7 +1061,7 @@ export default function EmrWorkbenchPage() {
               <Button
                 size="sm"
                 onClick={() => {
-                  window.open('https://editor.huimei.com/#/demo', '_blank', 'noopener');
+                  window.open(editorSrc, '_blank', 'noopener');
                   setExportDialogOpen(false);
                 }}
               >

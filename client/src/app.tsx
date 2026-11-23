@@ -7,7 +7,7 @@ import { Button } from '@client/src/components/ui/button';
 
 import { ThemeProvider } from './contexts/ThemeContext';
 import { checkAndClearOldData } from './utils/clear-stale-data';
-import { getAllGlobalPatients } from './utils/patient-store';
+import { getAllGlobalPatients, syncGlobalPatientsFromApi } from './utils/patient-store';
 
 // 首屏加载耗时打点起点
 if (typeof window !== 'undefined' && window.performance) {
@@ -17,6 +17,8 @@ if (typeof window !== 'undefined' && window.performance) {
 checkAndClearOldData();
 // 初始化全局患者存储（预设患者 + 从LEKE门诊迁移）
 void getAllGlobalPatients();
+// 从 HIS 患者主档补齐全局患者（住院号/床号/入院日期来自 admissions），否则医嘱工作台等信息栏全是「-」
+void syncGlobalPatientsFromApi().catch(() => {});
 
 import SiteGuard from './components/SiteGuard';
 import AdminAuthGuard from './components/AdminAuthGuard';

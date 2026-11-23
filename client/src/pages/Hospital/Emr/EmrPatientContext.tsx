@@ -1,7 +1,39 @@
 import { createContext, useContext, useState, useEffect, type ReactNode } from 'react';
 import type { Patient } from '@client/src/data/patients';
+import { getAllGlobalPatients } from '@client/src/utils/patient-store';
 
 const STORAGE_KEY = 'emr_selected_patient';
+
+/** 用全局患者主档补齐住院号/床号/入院日期：localStorage 里的旧选中患者只有姓名性别年龄，
+ *  不补的话医嘱工作台等信息栏一直显示「住院号 -、床 -、入院日期 -」。 */
+function enrichPatientFromStore(p: Patient | null): Patient | null {
+  if (!p || !p.id) return p;
+  try {
+    const hit = getAllGlobalPatients().find((x) => x.id === p.id);
+    if (!hit) return p;
+    const merged: Patient = {
+      ...p,
+      patientKey: p.patientKey || hit.patientKey,
+      patientNo: p.patientNo || hit.patientNo,
+      inpatientNo: p.inpatientNo || hit.inpatientNo,
+      inpatientNos: p.inpatientNos?.length ? p.inpatientNos : hit.inpatientNos,
+      outpatientNo: p.outpatientNo || hit.outpatientNo,
+      outpatientNos: p.outpatientNos?.length ? p.outpatientNos : hit.outpatientNos,
+      admissions: p.admissions?.length ? p.admissions : hit.admissions,
+      bedNo: p.bedNo || hit.bedNo,
+      ward: p.ward || hit.ward,
+      department: p.department || hit.department,
+      admissionDate: p.admissionDate || hit.admissionDate,
+      dischargeDate: p.dischargeDate || hit.dischargeDate,
+      diagnosis: p.diagnosis || hit.diagnosis,
+      patientType: p.patientType || hit.patientType,
+    };
+    const changed = (Object.keys(merged) as Array<keyof Patient>).some((k) => merged[k] !== p[k]);
+    return changed ? merged : p;
+  } catch {
+    return p;
+  }
+}
 
 interface EmrPatientContextValue {
   patient: Patient | null;
@@ -16,13 +48,21 @@ export function EmrPatientProvider({ children }: { children: ReactNode }) {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (parsed && parsed.id) return parsed as Patient;
+        if (parsed && parsed.id) return enrichPatientFromStore(parsed as Patient);
       }
     } catch {
       // ignore
     }
     return null;
   });
+
+  useEffect(() => {
+    // 全局患者主档是异步从后端拉回的：拉回后再补一次住院号/床号/入院日期
+    const timer = setTimeout(() => {
+      setPatientState((prev) => enrichPatientFromStore(prev));
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     try {

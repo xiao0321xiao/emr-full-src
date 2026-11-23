@@ -193,23 +193,31 @@ export async function syncGlobalPatientsFromApi(): Promise<number> {
   for (const item of items) {
     if (!item?.id || String(item.id).startsWith('preset_')) continue;
     const inclusive = item.patientType === '住院' || item.patientType === 'inpatient';
+    /* 住院号/床号/入院日期在患者主档的 admissions 里，主档顶层可能为空：
+       之前只取顶层字段，全局患者上下文里的住院患者就是「住院号 -、床 -、入院日期 -」。 */
+    const admissions = Array.isArray(item.admissions) ? item.admissions : [];
+    const latestAdmission = admissions[0];
+    const inpatientNo = item.inpatientNo || latestAdmission?.inpatientNo || '';
     const mapped: GlobalPatient = {
       id: item.id,
       patientNo: item.patientNo || '',
-      inpatientNo: item.inpatientNo || '',
+      inpatientNo,
+      inpatientNos: item.inpatientNos || item.inpatient_nos || (inpatientNo ? [inpatientNo] : []),
       outpatientNo: item.outpatientNo || '',
+      outpatientNos: item.outpatientNos || item.outpatient_nos || [],
+      admissions,
       name: item.name || item.patientName || '',
       gender: item.gender || '',
       age: item.age ?? '',
       phone: item.phone || '',
       idCard: item.idCard || '',
       address: item.address || '',
-      department: item.department || '',
-      bedNo: item.bedNo || '',
+      department: item.department || latestAdmission?.department || '',
+      bedNo: item.bedNo || latestAdmission?.bedNo || '',
       patientType: inclusive ? '住院' : '门诊',
       diagnosis: item.diagnosis || '',
       status: item.status,
-      admissionDate: item.admissionDate,
+      admissionDate: item.admissionDate || latestAdmission?.admissionDate,
       source: 'his',
     };
     const previous = byId.get(item.id);

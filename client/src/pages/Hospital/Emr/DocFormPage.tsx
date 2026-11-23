@@ -1707,6 +1707,45 @@ export default function DocFormPage() {
         [data-print-content] [class*="border-blue"] {
           border-color: #000 !important;
         }
+        /* 打印态：日期/填空下划线字段去掉虚线下划线，仅保留文字 */
+        [data-print-content] .doc-underline-field,
+        [data-print-content] .doc-underline-field > *,
+        [data-print-content] .doc-date-field,
+        [data-print-content] .doc-date-field > *,
+        [data-print-content] [data-doc-field],
+        [data-print-content] [data-doc-field] > * {
+          border: none !important;
+          border-bottom: none !important;
+          box-shadow: none !important;
+          background: transparent !important;
+        }
+        /* 药品/检查/手术/签名/医师/科室等选择器触发器：去边框去背景，只留值文本 */
+        [data-print-content] [data-slot="select-trigger"],
+        [data-print-content] [role="combobox"],
+        [data-print-content] .signature-select-trigger,
+        [data-print-content] .inline-doctor-select-trigger,
+        [data-print-content] .inline-department-select-trigger,
+        [data-print-content] .inline-surgery-select-trigger,
+        [data-print-content] .inline-exam-select-trigger,
+        [data-print-content] .inline-drug-select-trigger,
+        [data-print-content] .doc-underline-field button,
+        [data-print-content] button {
+          border: none !important;
+          background: transparent !important;
+          padding: 0 !important;
+          box-shadow: none !important;
+          outline: none !important;
+          min-width: 0 !important;
+          height: auto !important;
+          color: #000 !important;
+        }
+        /* 选择器内下拉箭头/搜索/清除/图标一律不打印 */
+        [data-print-content] [data-slot="select-trigger"] svg,
+        [data-print-content] button svg,
+        [data-print-content] .inline-search-icon,
+        [data-print-content] .print-calendar-icon {
+          display: none !important;
+        }
       `,
     });
   };
@@ -2986,7 +3025,7 @@ function renderFormSections(
     if (!aiFieldEligible(f)) return null;
     const loading = aiTargetKey === f.key;
     return (
-      <div className="mt-1 flex justify-end print:hidden">
+      <div className="mt-1 flex justify-end print:hidden" data-edit-only>
         <Button size="sm" variant="ghost" className="h-6 gap-1 text-xs text-slate-500 px-2" disabled={loading || !!aiBusy} onClick={() => onAiField?.(f)}>
           {loading ? <Loader2 size={12} className="animate-spin" /> : <Sparkles size={12} />}
           AI 生成本节
@@ -3350,6 +3389,12 @@ function renderFormSections(
               padding: '2px 28px 2px 4px',
               lineHeight: '1.8',
               boxSizing: 'border-box',
+              borderTop: 'none',
+              borderLeft: 'none',
+              borderRight: 'none',
+              borderTopWidth: 0,
+              borderLeftWidth: 0,
+              borderRightWidth: 0,
               borderBottom: '1px dashed #9aa3af',
               borderBottomWidth: '1px',
               borderBottomStyle: 'dashed',
@@ -3607,8 +3652,11 @@ function renderFormSections(
             className={`text-slate-700 ${isSelectorField ? 'doc-selector-label' : ''}`}
             contentEditable={false}
             style={{
-              flex: '0 0 auto',
+              flex: '0 0 84px',
+              width: '84px',
+              minWidth: 0,
               whiteSpace: 'nowrap',
+              textAlign: 'left',
               userSelect: 'none',
               paddingTop: 0,
               lineHeight: isSelectorField ? '1.35' : '1',
@@ -3630,8 +3678,8 @@ function renderFormSections(
         )}
         <div
           style={{
-            flex: stacked ? '0 0 auto' : (isShortField ? '0 0 auto' : '1 1 auto'),
-            width: stacked ? '100%' : (isShortField ? 'auto' : undefined),
+            flex: stacked ? '0 0 auto' : '1 1 auto',
+            width: stacked ? '100%' : undefined,
             minWidth: 0,
             maxWidth: '100%',
             overflow: 'hidden',
@@ -4073,7 +4121,7 @@ function renderSurgerySafetyForm(
                     >
                       <SelectTrigger
                         className="flex-1 ml-2 h-7 text-sm border-0 rounded-none px-1 bg-transparent focus:ring-0"
-                        style={{ fontFamily: '"SimSun", "宋体", serif', paddingRight: '28px' }}
+                        style={{ fontFamily: '"SimSun", "宋体", serif', paddingRight: '28px', borderTop: 'none', borderLeft: 'none', borderRight: 'none', borderBottom: 'none', borderTopWidth: 0, borderLeftWidth: 0, borderRightWidth: 0, borderBottomWidth: 0 }}
                       >
                         <SelectValue placeholder="请选择" />
                       </SelectTrigger>
