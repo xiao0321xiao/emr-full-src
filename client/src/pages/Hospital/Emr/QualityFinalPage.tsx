@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { toast } from 'sonner';
 import {
   Award,
@@ -51,14 +51,84 @@ interface FinalQualityRecord {
   status: '已评' | '待评';
 }
 
-const INITIAL_RECORDS: FinalQualityRecord[] = [];
+const QC_STORAGE_KEY = 'emr_quality_records';
+const FINAL_STORAGE_KEY = 'emr_final_quality_records';
+
+interface QualityRecordLike {
+  id: string;
+  recordNo?: string;
+  patientName?: string;
+  department?: string;
+  doctor?: string;
+  time?: string;
+  score?: number;
+  issues?: string;
+  suggestions?: string;
+  qcLevel?: string;
+  qcDoctor?: string;
+  qcTime?: string;
+  status?: string;
+}
+
+function gradeFrom(score: number, qcLevel?: string): FinalQualityRecord['grade'] {
+  if (qcLevel === '甲级' || qcLevel === '乙级' || qcLevel === '丙级') return qcLevel;
+  if (score >= 90) return '甲级';
+  if (score >= 80) return '乙级';
+  return '丙级';
+}
+
+function readJsonArray<T>(key: string): T[] {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as T[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function loadFinalRecords(): FinalQualityRecord[] {
+  const saved = readJsonArray<FinalQualityRecord>(FINAL_STORAGE_KEY);
+  const savedMap = new Map(saved.map((r) => [r.id, r]));
+  const qcRecords = readJsonArray<QualityRecordLike>(QC_STORAGE_KEY);
+  const merged = new Map<string, FinalQualityRecord>();
+  for (const q of qcRecords) {
+    const score = Number(q.score) || 0;
+    const hasResult = Boolean(q.qcLevel) || score > 0;
+    if (!hasResult && q.status !== '已完成') continue;
+    merged.set(q.id, {
+      id: q.id,
+      patientName: q.patientName || '未知患者',
+      mrn: q.recordNo || q.id,
+      department: q.department || '电子病历',
+      doctor: q.doctor || '',
+      dischargeDate: q.qcTime || q.time || '',
+      score,
+      grade: gradeFrom(score, q.qcLevel),
+      defects: (q.issues || '').split(/[；;、\n]/).filter((s) => s.trim()).length,
+      reviewer: q.qcDoctor || '',
+      status: hasResult ? '已评' : '待评',
+    });
+  }
+  for (const [id, rec] of savedMap) merged.set(id, rec);
+  return Array.from(merged.values()).sort((a, b) => (b.dischargeDate || '').localeCompare(a.dischargeDate || ''));
+}
+
+function saveFinalRecords(records: FinalQualityRecord[]): void {
+  try {
+    localStorage.setItem(FINAL_STORAGE_KEY, JSON.stringify(records));
+  } catch {
+    // 本地存储容量不足时保留页面内存态
+  }
+}
 
 const HOSPITAL_NAME = '奶龙国第一人民医院';
 const HOSPITAL_EN = DEFAULT_HOSPITAL_EN;
 
 export default function QualityFinalPage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
-  const [records, setRecords] = useState<FinalQualityRecord[]>(INITIAL_RECORDS);
+  const [records, setRecords] = useState<FinalQualityRecord[]>([]);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | '已评' | '待评'>('all');
   const [deptFilter, setDeptFilter] = useState('all');
@@ -67,6 +137,10 @@ export default function QualityFinalPage() {
   const [score, setScore] = useState('');
   const [comment, setComment] = useState('');
   const [viewMode, setViewMode] = useState(false);
+
+  useEffect(() => {
+    setRecords(loadFinalRecords());
+  }, []);
 
   const filtered = records.filter((r) => {
     if (search && !r.patientName.includes(search) && !r.mrn.includes(search)) return false;
@@ -102,13 +176,15 @@ export default function QualityFinalPage() {
     if (numScore < 80) grade = '丙级';
     else if (numScore < 90) grade = '乙级';
 
-    setRecords((prev) =>
-      prev.map((r) =>
+    setRecords((prev) => {
+      const updated = prev.map((r) =>
         r.id === currentRecord?.id
           ? { ...r, score: numScore, grade, defects: Math.max(0, Math.floor((100 - numScore) / 3)), reviewer: '乐可', status: '已评' as const }
           : r
-      )
-    );
+      );
+      saveFinalRecords(updated);
+      return updated;
+    });
     setShowScore(false);
     toast.success(`评分完成：${numScore}分 · ${grade}病历`);
   };
