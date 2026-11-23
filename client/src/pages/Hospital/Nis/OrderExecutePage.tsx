@@ -229,7 +229,10 @@ export default function OrderExecutePage() {
       const seen = new Set<string>();
       const merged: HisOrder[] = [];
       [...backend, ...localDrafts].forEach((o) => {
-        const key = `${o.orderType}::${o.content}`;
+        /* 去重带上患者与开嘱时间：不同患者的同名医嘱、同患者的重复给药医嘱都不能被错误合并 */
+        const key = o.id
+          ? `id:${o.id}`
+          : `${o.inpatientId || ''}::${o.orderType}::${o.content}::${o.startTime || ''}`;
         if (seen.has(key)) return;
         seen.add(key);
         merged.push(o);
