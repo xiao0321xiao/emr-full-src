@@ -530,6 +530,16 @@ export default function InpatientPharmacyPage() {
     const bedNo = (viewDetail.bedNo || '—').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const dept = (viewDetail.department || '—').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const inpatientId = (viewDetail.inpatientId || '—').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const orderTypeText = viewDetail.orderType === 'long_term' ? '长期' : '临时';
+    const urgencyText = viewDetail.orderUrgency === 'stat' ? '急'
+      : viewDetail.orderUrgency ? '常规' : '—';
+    const statusMap: Record<string, string> = { pending_dispense: '待发药', dispensed: '已发药' };
+    const statusText = viewDetail.pharmacyStatus
+      ? (statusMap[viewDetail.pharmacyStatus] || viewDetail.pharmacyStatus)
+      : '—';
+    const remarkText = viewDetail.remark
+      ? viewDetail.remark.replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      : '';
 
     return `
 <!DOCTYPE html>
@@ -595,6 +605,9 @@ export default function InpatientPharmacyPage() {
         <div><span class="label">床号：</span><span class="value">${bedNo}</span></div>
         <div><span class="label">住院号：</span><span class="value">${inpatientId}</span></div>
         <div><span class="label">科室：</span><span class="value">${dept}</span></div>
+        <div><span class="label">医嘱类型：</span><span class="value">${orderTypeText}</span></div>
+        <div><span class="label">紧急程度：</span><span class="value">${urgencyText}</span></div>
+        <div><span class="label">发药状态：</span><span class="value">${statusText}</span></div>
       </div>
     </div>
     <div class="print-section">
@@ -622,6 +635,12 @@ export default function InpatientPharmacyPage() {
         </tbody>
       </table>
     </div>
+    ${remarkText ? `<div class="print-section">
+      <div class="print-section-title">备注</div>
+      <div class="print-info-grid">
+        <div style="grid-column:1/-1;"><span class="value">${remarkText}</span></div>
+      </div>
+    </div>` : ''}
     <div class="print-section">
       <div class="print-section-title">发药信息</div>
       <div class="print-info-grid">
