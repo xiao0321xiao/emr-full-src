@@ -883,7 +883,7 @@ export default function ConsentSurgeryPage() {
       </div>
 
       {/* 编辑弹窗 */}
-      <A4DocumentDialog
+      <A4DocumentDialog inline
         open={editOpen}
         onOpenChange={setEditOpen}
         title="手术知情同意书"
@@ -1405,7 +1405,7 @@ export default function ConsentSurgeryPage() {
       </A4DocumentDialog>
 
       {/* 查看/预览弹窗 */}
-      <A4DocumentDialog
+      <A4DocumentDialog inline
         open={viewOpen}
         onOpenChange={setViewOpen}
         title="手术知情同意书"
