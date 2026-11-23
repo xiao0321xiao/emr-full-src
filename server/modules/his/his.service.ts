@@ -2657,6 +2657,52 @@ export class HisService implements OnModuleInit {
     return { items, total };
   }
 
+  // 保存/更新护士某天排班；休息与休假写入停用状态，避免脏班次
+  async upsertNurseSchedule(data: {
+    nurseId: string;
+    scheduleDate: string;
+    shiftType: string;
+    departmentId?: string;
+  }): Promise<{ success: boolean; id?: string; cleared?: boolean }> {
+    const [existing] = await this.db
+      .select({ id: hisNurseSchedules.id })
+      .from(hisNurseSchedules)
+      .where(and(
+        eq(hisNurseSchedules.nurseId, data.nurseId),
+        eq(hisNurseSchedules.scheduleDate, data.scheduleDate),
+      ))
+      .limit(1);
+
+    const inactive = data.shiftType === '休息' || data.shiftType === '休假';
+    if (existing) {
+      const patch: {
+        shiftType: string;
+        isActive: boolean;
+        departmentId?: string;
+      } = { shiftType: data.shiftType, isActive: !inactive };
+      if (data.departmentId) patch.departmentId = data.departmentId;
+      await this.db
+        .update(hisNurseSchedules)
+        .set(patch)
+        .where(eq(hisNurseSchedules.id, existing.id));
+      return { success: true, id: existing.id, cleared: inactive };
+    }
+
+    if (inactive) return { success: true, cleared: true };
+
+    const [created] = await this.db
+      .insert(hisNurseSchedules)
+      .values({
+        nurseId: data.nurseId,
+        scheduleDate: data.scheduleDate,
+        shiftType: data.shiftType,
+        departmentId: data.departmentId ?? null,
+        isActive: true,
+      })
+      .returning({ id: hisNurseSchedules.id });
+    return { success: true, id: created?.id, cleared: false };
+  }
+
   // 护士排班列表，支持按科室、护士、日期范围过滤
   async listNurseSchedules(params: {
     departmentId?: string;

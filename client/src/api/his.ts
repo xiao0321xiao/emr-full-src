@@ -54,6 +54,8 @@ import type {
     HisUpdateDictItemRequest,
     HisSystemMetrics,
     HisSystemLogListResponse,
+    HisNurseSchedule,
+    HisScheduleListResponse,
     HisAdmissionRequest,
     CreateHisAdmissionRequestRequest,
     HisAdmissionRequestListResponse,
@@ -753,6 +755,27 @@ export async function getIntegrationHealth(): Promise<{
   timestamp: string;
 }> {
   const res = await axiosForBackend.get('/api/his/integration/health');
+  return res.data;
+}
+
+export async function listNurseSchedules(params: {
+  nurseId?: string;
+  departmentId?: string;
+  startDate?: string;
+  endDate?: string;
+  pageSize?: number;
+}): Promise<HisScheduleListResponse<HisNurseSchedule>> {
+  const res = await axiosForBackend.get('/api/his/schedules/nurse', { params });
+  return res.data;
+}
+
+export async function upsertNurseSchedule(data: {
+  nurseId: string;
+  scheduleDate: string;
+  shiftType: string;
+  departmentId?: string;
+}): Promise<{ success: boolean; id?: string; cleared?: boolean }> {
+  const res = await axiosForBackend.put('/api/his/schedules/nurse', data);
   return res.data;
 }
 
