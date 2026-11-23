@@ -1873,6 +1873,69 @@ export default function DocFormPage() {
     return <PageLoader />;
   }
 
+  /* 查看态改为页内整页显示（不再用弹窗遮罩），需要时点“重新编辑/关闭”返回编辑页 */
+  if (showViewDialog) {
+    return (
+      <div className="min-h-screen bg-slate-100 flex flex-col">
+        <style>{`
+          @media print {
+            @page { size: A4 portrait; margin: 0; }
+            .preview-only-toolbar { display: none !important; }
+            .preview-only-stage { padding: 0 !important; background: #fff !important; }
+            .preview-only-sheet { box-shadow: none !important; }
+          }
+        `}</style>
+        <div className="preview-only-toolbar flex items-center justify-between px-4 py-2 bg-white border-b border-slate-200">
+          <span className="text-sm font-medium text-slate-700">{template.name}</span>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="default"
+              size="sm"
+              onClick={() => setShowViewDialog(false)}
+              className="gap-1 h-7 text-xs"
+              style={{ backgroundColor: '#475569' }}
+            >
+              <Pencil size={12} />
+              重新编辑
+            </Button>
+            <Button variant="outline" size="sm" onClick={handlePrint} className="gap-1 h-7 text-xs">
+              <Printer size={12} />
+              打印
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setShowViewDialog(false)}
+              className="gap-1 h-7 text-xs"
+              aria-label="关闭预览"
+            >
+              关闭
+            </Button>
+          </div>
+        </div>
+        <div
+          className="preview-only-stage flex-1 flex justify-center overflow-auto"
+          style={{ padding: '24px', background: '#f0f2f5' }}
+        >
+          <div
+            ref={a4ContentRef}
+            className="preview-only-sheet"
+            style={{
+              width: '794px',
+              minHeight: '1123px',
+              flexShrink: 0,
+              background: '#fff',
+              padding: '48px 52px',
+              boxShadow: '0 4px 20px rgba(0,0,0,0.12)',
+              boxSizing: 'border-box',
+            }}
+            dangerouslySetInnerHTML={renderViewContent()}
+          />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4 pb-8">
       {/* 打印样式：与屏幕同源，确保打印效果与屏幕 A4 纸张一致 */}
@@ -2521,78 +2584,6 @@ export default function DocFormPage() {
           </div>
         </div>
       </div>
-
-      {/* A4 查看弹窗 */}
-      <Dialog open={showViewDialog} onOpenChange={setShowViewDialog}>
-        <DialogContent
-          className="p-0 overflow-hidden bg-slate-100"
-          style={{
-            maxHeight: 'calc(100vh - 80px)',
-            maxWidth: 'none',
-            width: 'auto',
-            border: 'none',
-          }}
-          showCloseButton={false}
-        >
-          <DialogTitle className="sr-only">{template.name} - A4 预览</DialogTitle>
-          {/* 工具栏 */}
-          <div className="flex items-center justify-between px-4 py-2 bg-white border-b border-slate-200">
-            <span className="text-sm font-medium text-slate-700">{template.name}</span>
-            <div className="flex items-center gap-2">
-              <Button
-                variant="default"
-                size="sm"
-                onClick={() => setShowViewDialog(false)}
-                className="gap-1 h-7 text-xs"
-                style={{ backgroundColor: '#475569' }}
-              >
-                <Pencil size={12} />
-                重新编辑
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handlePrint}
-                className="gap-1 h-7 text-xs"
-              >
-                <Printer size={12} />
-                打印
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setShowViewDialog(false)}
-                className="gap-1 h-7 text-xs"
-                aria-label="关闭预览"
-              >
-                关闭
-              </Button>
-            </div>
-          </div>
-            <div
-              className="flex justify-center overflow-auto"
-              style={{
-                height: 'calc(100vh - 130px)',
-                padding: '24px',
-                background: '#f0f2f5',
-              }}
-            >
-              <div
-                ref={a4ContentRef}
-                style={{
-                  width: '794px',
-                  minHeight: '1123px',
-                  flexShrink: 0,
-                  background: '#fff',
-                  padding: '48px 52px',
-                  boxShadow: '0 4px 20px rgba(0,0,0,0.12)',
-                  boxSizing: 'border-box',
-                }}
-              dangerouslySetInnerHTML={renderViewContent()}
-            />
-          </div>
-        </DialogContent>
-      </Dialog>
 
       <Dialog open={aiPromptOpen} onOpenChange={setAiPromptOpen}>
         <DialogContent className="sm:max-w-lg">
