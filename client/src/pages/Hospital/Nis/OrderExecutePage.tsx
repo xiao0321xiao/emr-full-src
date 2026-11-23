@@ -247,6 +247,8 @@ export default function OrderExecutePage() {
   const [execBusy, setExecBusy] = useState(false);
   /* 扫码执行：扫码枪即键盘输入，回车即提交，识别床号/腕带号/患者姓名/医嘱内容 */
   const [scanOpen, setScanOpen] = useState(false);
+  /* 扫码一次命中多条时必须让护士自己挑，不能默认取第一条——同床多条待执行极易张冠李戴 */
+  const [scanHits, setScanHits] = useState<HisOrder[]>([]);
   const [scanCode, setScanCode] = useState('');
   const [orders, setOrders] = useState<HisOrder[]>([]);
   const [patientMap, setPatientMap] = useState<Record<string, { patientName?: string; bedNo?: string; patientType?: '住院' | '门诊' }>>({});
@@ -705,6 +707,7 @@ export default function OrderExecutePage() {
   const handleScanCode = () => {
     setScanOpen(true);
     setScanCode('');
+    setScanHits([]);
   };
 
   /* 扫码/扫码枪录入后匹配医嘱：床号、患者姓名、医嘱内容、或医嘱 id（腕带码可直接绑 id） */
@@ -723,10 +726,21 @@ export default function OrderExecutePage() {
       return;
     }
     const pending = hits.filter((o) => canExecute(o) || !o.status || o.status === 'pending' || o.status === 'active');
-    const targetOrder = pending[0] || hits[0];
+    const ordered = [...pending, ...hits.filter((o) => !pending.includes(o))];
+    /* 命中多条先列候选，让护士按床号+医嘱内容自己确认，避免默认取第一条点错人 */
+    if (ordered.length > 1) {
+      setScanHits(ordered.slice(0, 10));
+      toast.info(`匹配到 ${ordered.length} 条医嘱，请选择要处理的一条`);
+      return;
+    }
+    applyScanTarget(ordered[0]);
+  };
+
+  /* 选中某条扫码结果后的统一动作：定位患者并打开执行确认或详情 */
+  const applyScanTarget = (targetOrder: HisOrder) => {
     setScanOpen(false);
     setScanCode('');
-    /* 直接定位到该患者，再打开执行确认，护士少点两层 */
+    setScanHits([]);
     setScopeFilter('all');
     setSelectedPatientId(targetOrder.inpatientId);
     if (canExecute(targetOrder)) {
@@ -1631,6 +1645,31 @@ ${headerHtml}
               扫码枪等同键盘输入，扫完自动回车即可定位；匹配到可执行医嘱会直接打开执行确认，不可执行则打开医嘱详情。
             </p>
           </div>
+          {scanHits.length > 0 && (
+            <div className="space-y-1.5 max-h-[260px] overflow-y-auto">
+              <div className="text-xs text-slate-500">匹配到 {scanHits.length} 条，点选要处理的一条：</div>
+              {scanHits.map((o) => (
+                <button
+                  key={o.id}
+                  type="button"
+                  onClick={() => applyScanTarget(o)}
+                  className="w-full text-left rounded-lg border border-slate-200 hover:border-blue-400 hover:bg-blue-50/60 px-3 py-2 transition-colors"
+                >
+                  <div className="flex items-center gap-2 text-sm text-slate-800">
+                    {o.bedNo && <Badge variant="secondary" className="text-xs">{o.bedNo} 床</Badge>}
+                    <span className="font-medium">{o.patientName || '未知患者'}</span>
+                    <Badge variant="outline" className={`text-xs border ${STATUS_COLORS[o.status] || ''}`}>
+                      {STATUS_LABELS[o.status] || o.status}
+                    </Badge>
+                  </div>
+                  <div className="text-xs text-slate-600 mt-0.5">{o.content}</div>
+                  <div className="text-[11px] text-slate-400">
+                    {[o.dosage, o.frequency, o.route].filter(Boolean).join(' · ') || '—'}
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
           <DialogFooter>
             <Button variant="outline" onClick={() => setScanOpen(false)}>
               关闭
