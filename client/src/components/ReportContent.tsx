@@ -1905,7 +1905,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
               <div style={{ textAlign: 'center', margin: '10px 0' }}>
                 <svg
                   viewBox="0 0 320 320"
-                  style={{ width: '100%', maxWidth: '320px', height: 'auto', display: 'block', margin: '0 auto' }}
+                  style={{ width: '100%', maxWidth: '290px', height: 'auto', display: 'block', margin: '0 auto' }}
                   preserveAspectRatio="xMidYMid meet"
                 >
                   {/* 绘图区：左上角 (40, 20)，大小 260×260，坐标 0-100 映射到 0-260px */}
@@ -2299,7 +2299,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
 
           {/* EPQ 结果解读与维度解读：按需精简，默认不输出（只保留维度分析表+剖面图） */}
           {epqData.hasData && (
-            <div className="report-section">
+            <div className="report-section report-keep-together">
               <div style={sectionTitleStyle}>结果解读</div>
               <div
                 style={{
