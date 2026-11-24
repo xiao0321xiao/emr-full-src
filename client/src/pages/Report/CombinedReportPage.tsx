@@ -11,6 +11,7 @@ import { generateReportNo } from '@client/src/utils/reportExport';
 import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
 import { getDoctorSignature, preloadSignatures } from '@client/src/utils/doctor-signature';
 import { scales } from '@client/src/data/scales';
+import { DEFAULT_DOCTORS } from '@client/src/data/doctors';
 import { calculateScore } from '@client/src/utils/scoring';
 import hospitalEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 
@@ -388,7 +389,7 @@ const CombinedReportPage: React.FC = () => {
   const gender = genderParam || firstRecord?.gender || '-';
   const age = ageParam || (firstRecord?.age ? `${firstRecord.age} 岁` : '-');
   const outpatientNoDisplay = outpatientNo || '-';
-  const doctorName = applyDoctor || profile.name.trim() || '';
+  const doctorName = applyDoctor || profile.name.trim() || DEFAULT_DOCTORS[0]?.name || '';
   const testSite = '线上测试';
   const testDate = firstRecord?.createdAt ? formatDate(firstRecord.createdAt) : '-';
   const testItemCount = displayRecords.length;

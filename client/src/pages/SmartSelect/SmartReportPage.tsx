@@ -19,6 +19,7 @@ import type { GetAssessmentResponse } from '@shared/api.interface';
 import type { SmartScaleResult } from './SmartAssessPage';
 import { Image } from '@client/src/components/ui/image';
 import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
+import { DEFAULT_DOCTORS } from '@client/src/data/doctors';
 
 const RESULTS_KEY = 'smart_assessment_results';
 
@@ -95,7 +96,7 @@ const formatDuration = (ms: number): string => {
 const SmartReportPage: React.FC = () => {
   const navigate = useNavigate();
   const { profile } = useDoctorProfile();
-  const signDoctorName = profile.name.trim();
+  const signDoctorName = profile.name.trim() || DEFAULT_DOCTORS[0]?.name || '';
   const reportRef = useRef<HTMLDivElement>(null);
 
   const [loading, setLoading] = useState(true);
@@ -904,6 +905,7 @@ const SmartReportPage: React.FC = () => {
                       scale={scale}
                       record={record}
                       showReliability={false}
+                      signDoctorName={signDoctorName}
                     />
                   </div>
                 </div>

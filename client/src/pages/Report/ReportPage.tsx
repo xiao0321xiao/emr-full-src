@@ -14,6 +14,7 @@ import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
 import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
 import { ensureScaleWithQuestions } from '@client/src/utils/scale-generic-template';
+import { DEFAULT_DOCTORS } from '@client/src/data/doctors';
 
 const ReportPage: React.FC = () => {
   const { recordId } = useParams<{ recordId: string }>();
@@ -31,7 +32,7 @@ const ReportPage: React.FC = () => {
     : '';
 
   // 签名医生：优先当前登录医生档案，其次取关联门诊记录的接诊医生，均无则留空
-  const signDoctorName = profile.name.trim() || clinicDoctorName;
+  const signDoctorName = profile.name.trim() || clinicDoctorName || DEFAULT_DOCTORS[0]?.name || '';
 
   useEffect(() => {
     if (!clinicRecordId) {
