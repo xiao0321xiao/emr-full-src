@@ -1549,6 +1549,9 @@ const ReportContent: React.FC<ReportContentProps> = ({
   // SCL-90 专用：10 因子柱状图高度加大
   const scl90ChartHeight = displayFactorEntries.length >= 9 ? 300 : chartHeight;
 
+  // HAMA/HAMD 的得分梯度+图例偏高，压缩后可在第 1 页完整容纳，避免图例单独落到第 2 页
+  const compactGaugeLegend = scale.key === 'hama' || scale.key === 'hrsd';
+
   const reportStyles: React.CSSProperties = {
     fontFamily: '"SimSun", "宋体", "Microsoft YaHei", sans-serif',
     fontSize: '14px',
@@ -2949,7 +2952,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
           <div className="report-keep-together">
             <div style={sectionTitleStyle}>得分梯度</div>
             <div className="chart-block chart-gauge" style={{ margin: '2px auto 2px', textAlign: 'center' }}>
-            <div style={{ maxWidth: '260px', margin: '0 auto', aspectRatio: '2 / 1.3', width: '100%' }}>
+            <div style={{ maxWidth: compactGaugeLegend ? '215px' : '260px', margin: '0 auto', aspectRatio: '2 / 1.3', width: '100%' }}>
               <ReactECharts
                 option={scoreGaugeOption}
                 style={{ height: '100%', width: '100%' }}
@@ -2983,12 +2986,12 @@ const ReportContent: React.FC<ReportContentProps> = ({
           <div
             className="report-keep-together"
             style={{
-              fontSize: '12px',
+              fontSize: compactGaugeLegend ? '11px' : '12px',
               color: '#666',
-              marginTop: '2px',
-              lineHeight: '1.5',
+              marginTop: compactGaugeLegend ? '1px' : '2px',
+              lineHeight: compactGaugeLegend ? '1.3' : '1.5',
               textAlign: 'left',
-              padding: '0 10px',
+              padding: compactGaugeLegend ? '0 6px' : '0 10px',
             }}
           >
               <span style={{ fontWeight: 'bold' }}>临床分界值参考：</span>
@@ -2996,8 +2999,8 @@ const ReportContent: React.FC<ReportContentProps> = ({
                 style={{
                   display: 'flex',
                   flexWrap: 'wrap',
-                  gap: '4px 12px',
-                  marginTop: '2px',
+                  gap: compactGaugeLegend ? '3px 6px' : '4px 12px',
+                  marginTop: compactGaugeLegend ? '1px' : '2px',
                   justifyContent: 'flex-start',
                 }}
               >
@@ -3007,7 +3010,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
                     style={{
                       display: 'inline-flex',
                       alignItems: 'center',
-                      fontSize: '12px',
+                      fontSize: compactGaugeLegend ? '11px' : '12px',
                       whiteSpace: 'nowrap',
                       minWidth: 'auto',
                     }}
@@ -3015,8 +3018,8 @@ const ReportContent: React.FC<ReportContentProps> = ({
                     <span
                       style={{
                         display: 'inline-block',
-                        width: '10px',
-                        height: '10px',
+                        width: compactGaugeLegend ? '9px' : '10px',
+                        height: compactGaugeLegend ? '9px' : '10px',
                         borderRadius: '50%',
                         backgroundColor: l.color,
                         marginRight: '5px',
