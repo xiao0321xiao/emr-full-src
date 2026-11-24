@@ -635,9 +635,10 @@ function buildReportPrintHtml(
         ? record.rawScore
         : totalScore;
   const isStandardized = Boolean(scale.scoreRule.toStandard);
-  const resultLevel = record.resultLevel || '-';
-  const resultDiagnosis = record.resultDiagnosis || '';
-  const resultSuggestion = record.resultSuggestion || '';
+  // Word 与页面报告统一使用重算后的等级/诊断，避免旧记录的 result_level 与当前计分口径不一致
+  const resultLevel = recalculatedResult?.resultLevel || record.resultLevel || '-';
+  const resultDiagnosis = recalculatedResult?.resultDiagnosis || record.resultDiagnosis || '';
+  const resultSuggestion = recalculatedResult?.resultSuggestion || record.resultSuggestion || '';
   const levelColor = resultLevel.includes('重度') || resultLevel.includes('阳性') || resultLevel.includes('严重')
     ? '#c53030'
     : resultLevel.includes('轻度') || resultLevel.includes('中度') || resultLevel.includes('临界')
