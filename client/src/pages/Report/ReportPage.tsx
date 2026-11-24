@@ -3,6 +3,7 @@ import { formatAge } from '@shared/utils/age';
 import { useParams, useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { ErrorBoundary } from 'react-error-boundary';
 import { getAssessment, getPublicSettings } from '@client/src/api';
+import { getClinicRecord } from '@client/src/api/clinic';
 import { scales, SCALE_LIST_FOR_EXAM } from '@client/src/data/scales';
 import type { GetAssessmentResponse } from '@shared/api.interface';
 import ReportContent from '@client/src/components/ReportContent';
@@ -19,6 +20,7 @@ const ReportPage: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { profile } = useDoctorProfile();
+  const [clinicDoctorName, setClinicDoctorName] = useState('');
 
   const from = searchParams.get('from') || '';
   const clinicRecordId = searchParams.get('clinicRecordId') || '';
@@ -27,6 +29,28 @@ const ReportPage: React.FC = () => {
     : from === 'admin' ? '管理后台'
     : from === 'assistant' ? '心理测评助手'
     : '';
+
+  // 签名医生：优先当前登录医生档案，其次取关联门诊记录的接诊医生，均无则留空
+  const signDoctorName = profile.name.trim() || clinicDoctorName;
+
+  useEffect(() => {
+    if (!clinicRecordId) {
+      setClinicDoctorName('');
+      return;
+    }
+    let cancelled = false;
+    getClinicRecord(clinicRecordId)
+      .then((clinicRecord) => {
+        if (!cancelled) setClinicDoctorName((clinicRecord?.doctorName || '').trim());
+      })
+      .catch((err: unknown) => {
+        logger.warn('读取门诊记录医生失败', err);
+        if (!cancelled) setClinicDoctorName('');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [clinicRecordId]);
 
   const handleGoBack = () => {
     if (from === 'clinic' || from === 'his') {
@@ -190,7 +214,7 @@ const ReportPage: React.FC = () => {
     if (!record || !scale) return;
     setExporting('word');
     try {
-      await exportWord(scale, record, profile.name);
+      await exportWord(scale, record, signDoctorName);
       toast.success('Word文档已导出');
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
@@ -319,6 +343,7 @@ const ReportPage: React.FC = () => {
               scale={scale}
               record={record}
               showReliability={showReliability}
+              signDoctorName={signDoctorName}
             />
           </ErrorBoundary>
         )}
@@ -412,6 +437,7 @@ const ReportPage: React.FC = () => {
                     scale={scale}
                     record={record}
                     showReliability={showReliability}
+                    signDoctorName={signDoctorName}
                   />
                 </ErrorBoundary>
               )}

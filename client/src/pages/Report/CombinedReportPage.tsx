@@ -388,7 +388,7 @@ const CombinedReportPage: React.FC = () => {
   const gender = genderParam || firstRecord?.gender || '-';
   const age = ageParam || (firstRecord?.age ? `${firstRecord.age} 岁` : '-');
   const outpatientNoDisplay = outpatientNo || '-';
-  const doctorName = applyDoctor || profile.name || '乐可';
+  const doctorName = applyDoctor || profile.name.trim() || '';
   const testSite = '线上测试';
   const testDate = firstRecord?.createdAt ? formatDate(firstRecord.createdAt) : '-';
   const testItemCount = displayRecords.length;
@@ -1273,7 +1273,7 @@ const CombinedReportPage: React.FC = () => {
               <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap' }}>
                 <span style={{ display: 'inline-block', width: '4.6em', textAlign: 'justify', textAlignLast: 'justify', fontSize: '14px' }}>主 试 人：</span>
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                  {doctorName}
+                  {doctorName || '未签'}
                   {signatureUrl && (
                     <img
                       src={signatureUrl}

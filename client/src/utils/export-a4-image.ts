@@ -492,6 +492,45 @@ interface SliceResult {
   longHeight: number;
 }
 
+interface KeepTogetherRange {
+  start: number;
+  end: number;
+}
+
+/** 收集“整块不跨页”的纵向范围（像素坐标，2x） */
+const collectKeepTogetherRanges = (
+  node: HTMLElement,
+  pixelRatio: number,
+): KeepTogetherRange[] => {
+  const nodeRect = node.getBoundingClientRect();
+  const scrollTop = node.scrollTop || 0;
+  const ranges = Array.from(
+    node.querySelectorAll<HTMLElement>(
+      '.chart-block, .report-keep-together, .report-footer, .report-header, [data-export-keep-together]',
+    ),
+  )
+    .map((el) => {
+      const rect = el.getBoundingClientRect();
+      const start = Math.round((rect.top - nodeRect.top + scrollTop) * pixelRatio);
+      const end = Math.round((rect.bottom - nodeRect.top + scrollTop) * pixelRatio);
+      return { start, end };
+    })
+    .filter((range) => range.end - range.start > 20)
+    .sort((a, b) => a.start - b.start);
+
+  // 合并重叠范围：例如 chart-block 套在 report-keep-together 里时，取外层整段
+  const merged: KeepTogetherRange[] = [];
+  for (const range of ranges) {
+    const last = merged[merged.length - 1];
+    if (last && range.start <= last.end) {
+      last.end = Math.max(last.end, range.end);
+    } else {
+      merged.push({ ...range });
+    }
+  }
+  return merged;
+};
+
 const collectSafeCutLines = (
   node: HTMLElement,
   pixelRatio: number,
@@ -519,7 +558,19 @@ const collectSafeCutLines = (
 
   const blockSelector = 'p, div, section, article, h1, h2, h3, h4, h5, h6, ul, ol, li, blockquote, pre';
   const blocks = node.querySelectorAll<HTMLElement>(blockSelector);
+
+  // 这些块内部不允许切页：图表、得分梯度整段、签名区、报告头部。
+  // 否则会把“标准分/严重程度/图例”拆到下一页，出现页首孤立文字。
+  const keepTogetherBlocks = Array.from(
+    node.querySelectorAll<HTMLElement>(
+      '.chart-block, .report-keep-together, .report-footer, .report-header, [data-export-keep-together]',
+    ),
+  );
+  const isInsideKeepTogether = (el: HTMLElement): boolean =>
+    keepTogetherBlocks.some((keeper) => keeper !== el && keeper.contains(el));
+
   blocks.forEach((el: HTMLElement) => {
+    if (isInsideKeepTogether(el)) return;
     const rect = el.getBoundingClientRect();
     const h = rect.bottom - rect.top;
     if (h < 8) return;
@@ -554,6 +605,7 @@ const sliceLongImageByBlankRows = (
   blankThreshold: number,
   safeCutLines: number[] = [],
   originY = 0,
+  keepRanges: KeepTogetherRange[] = [],
 ): SliceResult => {
   const canvas = document.createElement('canvas');
   canvas.width = img.naturalWidth;
@@ -592,7 +644,20 @@ const sliceLongImageByBlankRows = (
     const backtrackLimit = Math.max(currentStart + 10, idealEnd - maxBacktrackPx);
     let foundCut = false;
 
-    if (safeCutLines.length > 0) {
+    // 先处理“整块不跨页”：如果理想切点落在图表/签名/得分梯度段内部，
+    // 把整段整体推到下一页，避免页首出现孤立文字或半个图例。
+    const coveringKeep = keepRanges.find(
+      (range) =>
+        range.start > currentStart + 20 &&
+        range.start < idealEnd &&
+        range.end > idealEnd,
+    );
+    if (coveringKeep) {
+      cutY = coveringKeep.start;
+      foundCut = true;
+    }
+
+    if (!foundCut && safeCutLines.length > 0) {
       const safeCut = findBestSafeCut(safeCutLines, idealEnd, maxBacktrackPx);
       if (safeCut !== null && safeCut > currentStart + 20 && safeCut <= idealEnd) {
         cutY = safeCut;
@@ -989,6 +1054,7 @@ export async function exportA4PagedImages(
     await waitForLayoutStable();
 
     const safeCutLines = collectSafeCutLines(node, PIXEL_RATIO);
+    const keepRanges = collectKeepTogetherRanges(node, PIXEL_RATIO);
 
     const pngOptions = {
       backgroundColor: '#ffffff',
@@ -1025,6 +1091,7 @@ export async function exportA4PagedImages(
       BLANK_ROW_BRIGHTNESS,
       safeCutLines,
       originY,
+      keepRanges,
     );
 
     if (sliceResult.pages.length === 0) {
@@ -1188,6 +1255,7 @@ export async function exportHtmlAsA4Images(
 
     setProgress('正在生成长图...');
     const safeCutLines = collectSafeCutLines(container, PIXEL_RATIO);
+    const keepRanges = collectKeepTogetherRanges(container, PIXEL_RATIO);
     const containerScrollW = Math.ceil(container.scrollWidth);
     const containerScrollH = Math.ceil(container.scrollHeight);
     const pixelW = Math.ceil(containerScrollW * PIXEL_RATIO);
@@ -1210,6 +1278,7 @@ export async function exportHtmlAsA4Images(
       BLANK_ROW_BRIGHTNESS,
       safeCutLines,
       originY,
+      keepRanges,
     );
 
     if (sliceResult.pages.length === 0) {

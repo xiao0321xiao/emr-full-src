@@ -30,7 +30,7 @@ const AdminReportPage: React.FC = () => {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [viewMode, setViewMode] = useState(false);
-  const [signDoctorName, setSignDoctorName] = useState<string | null>('乐可');
+  const [signDoctorName, setSignDoctorName] = useState<string | null>(null);
   const [signDate, setSignDate] = useState<string>('');
 
   useEffect(() => {

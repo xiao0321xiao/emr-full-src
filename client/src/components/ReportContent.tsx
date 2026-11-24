@@ -20,7 +20,7 @@ export interface ReportContentProps {
   showReliability?: boolean;
   /** 是否允许编辑签名（可撤销、可更换医生） */
   editable?: boolean;
-  /** 当前签名医生姓名，editable 模式下使用，不传则默认为"乐可" */
+  /** 当前签名医生姓名；为空时显示“未签” */
   signDoctorName?: string;
   /** 签名医生变更回调（含撤销） */
   onSignChange?: (doctorName: string | null) => void;
@@ -214,6 +214,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
       : 0;
   const safeId: string = record.id || 'unknown';
   const safeCreatedAt: string = record.createdAt || new Date().toISOString();
+  const effectiveSignName = (signDoctorName || '').trim();
 
   const reportNo: string = React.useMemo(
     () => generateReportNo(safeId, safeCreatedAt),
@@ -1709,6 +1710,10 @@ const ReportContent: React.FC<ReportContentProps> = ({
              display: block !important;
              text-align: center !important;
            }
+           .report-content .report-keep-together {
+             page-break-inside: avoid !important;
+             break-inside: avoid !important;
+           }
            .report-content canvas,
            .report-content img,
            .report-content svg {
@@ -2928,10 +2933,11 @@ const ReportContent: React.FC<ReportContentProps> = ({
 
       {/* 6.5 得分梯度图（EPQ 为人格量表，不展示严重程度梯度；Kinsey/VIA 有专用可视化） */}
       {scoreGaugeOption && !epqData && !kinseyData && !viaData && (
-        <div className="report-section" style={{ marginBottom: '8px' }}>
-          <div style={sectionTitleStyle}>得分梯度</div>
-          <div className="chart-block chart-gauge" style={{ margin: '6px auto 4px', textAlign: 'center' }}>
-            <div style={{ maxWidth: '360px', margin: '0 auto', aspectRatio: '2 / 1.3', width: '100%' }}>
+        <div className="report-section" style={{ marginBottom: '4px' }}>
+          <div className="report-keep-together">
+            <div style={sectionTitleStyle}>得分梯度</div>
+            <div className="chart-block chart-gauge" style={{ margin: '2px auto 2px', textAlign: 'center' }}>
+            <div style={{ maxWidth: '320px', margin: '0 auto', aspectRatio: '2 / 1.3', width: '100%' }}>
               <ReactECharts
                 option={scoreGaugeOption}
                 style={{ height: '100%', width: '100%' }}
@@ -2960,16 +2966,19 @@ const ReportContent: React.FC<ReportContentProps> = ({
             >
               {safeResultLevel}
             </div>
-            <div
-              style={{
-                fontSize: '12px',
-                color: '#666',
-                marginTop: '8px',
-                lineHeight: '2',
-                textAlign: 'left',
-                padding: '0 12px',
-              }}
-            >
+            </div>
+          </div>
+          <div
+            className="report-keep-together"
+            style={{
+              fontSize: '12px',
+              color: '#666',
+              marginTop: '4px',
+              lineHeight: '1.7',
+              textAlign: 'left',
+              padding: '0 12px',
+            }}
+          >
               <span style={{ fontWeight: 'bold' }}>临床分界值参考：</span>
               <div
                 style={{
@@ -3008,7 +3017,6 @@ const ReportContent: React.FC<ReportContentProps> = ({
               </div>
             </div>
           </div>
-        </div>
       )}
 
       {/* 7. 维度分析：表格 + 柱状图（EPQ/Kinsey/VIA 有专用报告，跳过通用维度分析） */}
@@ -3337,8 +3345,8 @@ const ReportContent: React.FC<ReportContentProps> = ({
             {editable ? (
               <div style={{ minHeight: '48px', minWidth: '120px', display: 'flex', alignItems: 'center' }}>
                 <DoctorSignature
-                  doctorName={signDoctorName || '乐可'}
-                  showImage={!!signDoctorName}
+                  doctorName={effectiveSignName}
+                  showImage={!!effectiveSignName}
                   editable
                   buttonMode
                   label="选择心理咨询师"
@@ -3352,7 +3360,11 @@ const ReportContent: React.FC<ReportContentProps> = ({
               </div>
             ) : (
               <div style={{ minHeight: '44px', display: 'flex', alignItems: 'center' }}>
-                <Image src={getDoctorSignature(signDoctorName || '乐可')} alt="签名" style={{ maxHeight: '44px', maxWidth: '180px', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent', backgroundImage: 'none' }} />
+                {effectiveSignName ? (
+                  <Image src={getDoctorSignature(effectiveSignName)} alt="签名" style={{ maxHeight: '44px', maxWidth: '180px', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent', backgroundImage: 'none' }} />
+                ) : (
+                  <span style={{ fontSize: '12px', color: '#999' }}>未签</span>
+                )}
               </div>
             )}
           </div>
@@ -3361,8 +3373,8 @@ const ReportContent: React.FC<ReportContentProps> = ({
             {editable ? (
               <div style={{ minHeight: '48px', minWidth: '120px', display: 'flex', alignItems: 'center' }}>
                 <DoctorSignature
-                  doctorName={signDoctorName || '乐可'}
-                  showImage={!!signDoctorName}
+                  doctorName={effectiveSignName}
+                  showImage={!!effectiveSignName}
                   editable
                   buttonMode
                   label="选择评定者"
@@ -3376,7 +3388,11 @@ const ReportContent: React.FC<ReportContentProps> = ({
               </div>
             ) : (
               <div style={{ minHeight: '44px', display: 'flex', alignItems: 'center' }}>
-                <Image src={getDoctorSignature(signDoctorName || '乐可')} alt="签名" style={{ maxHeight: '44px', maxWidth: '180px', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent', backgroundImage: 'none' }} />
+                {effectiveSignName ? (
+                  <Image src={getDoctorSignature(effectiveSignName)} alt="签名" style={{ maxHeight: '44px', maxWidth: '180px', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent', backgroundImage: 'none' }} />
+                ) : (
+                  <span style={{ fontSize: '12px', color: '#999' }}>未签</span>
+                )}
               </div>
             )}
           </div>
