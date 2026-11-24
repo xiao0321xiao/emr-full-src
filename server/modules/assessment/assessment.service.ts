@@ -14,6 +14,7 @@ import {
   assessmentTaskRecords,
   userSessions,
   assessmentCodes,
+  appSettings,
   hisExaminationRequests,
   clinicRecords,
 } from '@server/database/schema';
@@ -37,28 +38,80 @@ export class AssessmentService {
 
   constructor(@Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase) {}
 
+  /** 本地同步的专属码影子数据（assessment_codes 直写被平台库拒绝时落在 app_settings）。 */
+  private async loadSyncedCode(
+    code: string,
+  ): Promise<{ settingId: string; data: Record<string, any> } | null> {
+    const rows = await this.db
+      .select({ id: appSettings.id, value: appSettings.settingValue })
+      .from(appSettings)
+      .where(eq(appSettings.settingKey, `__emr_code__:${code}`))
+      .limit(1);
+    if (rows.length === 0) return null;
+    try {
+      return { settingId: rows[0].id, data: JSON.parse(rows[0].value) as Record<string, any> };
+    } catch {
+      return null;
+    }
+  }
+
+  private async loadSyncedCodes(): Promise<Array<{ settingId: string; data: Record<string, any> }>> {
+    const rows = await this.db
+      .select({ id: appSettings.id, value: appSettings.settingValue })
+      .from(appSettings)
+      .where(like(appSettings.settingKey, '__emr_code__:%'));
+    const out: Array<{ settingId: string; data: Record<string, any> }> = [];
+    for (const row of rows) {
+      try {
+        out.push({ settingId: row.id, data: JSON.parse(row.value) as Record<string, any> });
+      } catch {
+        // 跳过损坏的 JSON
+      }
+    }
+    return out;
+  }
+
   async create(dto: CreateAssessmentRequest, appUserToken?: string): Promise<string> {
     // 校验测评码（如果提供）：必须为 active 状态
     let codeId: string | undefined;
+    let syncedCodeSettingId: string | undefined;
+    let syncedCodeData: Record<string, any> | undefined;
+    let codeRow: Record<string, any> | undefined;
     if (dto.assessmentCode) {
-      const codeRow = await this.db
+      const rows = await this.db
         .select()
         .from(assessmentCodes)
         .where(eq(assessmentCodes.code, dto.assessmentCode))
         .limit(1);
-      if (codeRow.length === 0) {
+      codeRow = rows[0] as Record<string, any> | undefined;
+      if (!codeRow) {
+        const synced = await this.loadSyncedCode(dto.assessmentCode);
+        if (synced) {
+          syncedCodeSettingId = synced.settingId;
+          syncedCodeData = synced.data;
+          codeRow = {
+            code: synced.data.code,
+            status: synced.data.status,
+            expiresAt: synced.data.expires_at ? new Date(synced.data.expires_at) : undefined,
+            scaleKey: synced.data.scale_key,
+            scaleName: synced.data.scale_name,
+            patientName: synced.data.patient_name,
+            patientKey: synced.data.patient_key,
+          };
+        }
+      }
+      if (!codeRow) {
         throw new BadRequestException('测评码不存在');
       }
-      const code = codeRow[0];
-      codeId = codeRow[0].id;
-      if (code.status === 'completed' || code.status === 'used') {
+      codeId = codeRow.id;
+      if (codeRow.status === 'completed' || codeRow.status === 'used') {
         throw new ConflictException('该测评码已完成测评，不可重复作答');
       }
-      if (code.status !== 'active') {
+      if (codeRow.status !== 'active') {
         throw new ConflictException('该测评码已失效');
       }
       // 检查是否过期
-      if (code.expiresAt && code.expiresAt.getTime() < Date.now()) {
+      if (codeRow.expiresAt && codeRow.expiresAt.getTime() < Date.now()) {
         throw new ConflictException('该测评码已过期');
       }
     }
@@ -185,8 +238,24 @@ export class AssessmentService {
     }
 
     // 标记测评码为已使用
-    let codeRow: typeof assessmentCodes.$inferSelect | undefined;
-    if (codeId) {
+    if (syncedCodeSettingId) {
+      const updatedData = {
+        ...(syncedCodeData || {}),
+        status: 'completed',
+        used_at: new Date().toISOString(),
+        assessment_id: row.id,
+      };
+      await this.db
+        .update(appSettings)
+        .set({ settingValue: JSON.stringify(updatedData) })
+        .where(eq(appSettings.id, syncedCodeSettingId));
+      codeRow = {
+        ...(codeRow || {}),
+        status: 'completed',
+        usedAt: new Date(),
+        assessmentId: row.id,
+      };
+    } else if (codeId) {
       const [updated] = await this.db
         .update(assessmentCodes)
         .set({
@@ -196,7 +265,7 @@ export class AssessmentService {
         })
         .where(eq(assessmentCodes.id, codeId))
         .returning();
-      codeRow = updated;
+      codeRow = updated as Record<string, any> | undefined;
     }
 
     // 回写病历辅助检查（his_examination_requests）
@@ -232,11 +301,25 @@ export class AssessmentService {
       .where(eq(assessmentCodes.code, code))
       .limit(1);
 
-    if (rows.length === 0) {
-      throw new NotFoundException('测评码不存在');
+    let row = rows[0] as Record<string, any> | undefined;
+    if (!row) {
+      const synced = await this.loadSyncedCode(code);
+      if (!synced) {
+        throw new NotFoundException('测评码不存在');
+      }
+      const data = synced.data;
+      row = {
+        code: data.code,
+        status: data.status,
+        expiresAt: data.expires_at ? new Date(data.expires_at) : undefined,
+        usedAt: data.used_at ? new Date(data.used_at) : undefined,
+        assessmentId: data.assessment_id,
+        scaleKey: data.scale_key,
+        scaleName: data.scale_name,
+        patientName: data.patient_name,
+        patientKey: data.patient_key,
+      };
     }
-
-    const row = rows[0];
     const isExpired = row.expiresAt && row.expiresAt.getTime() < Date.now();
     const isUsed = row.status === 'completed' || row.status === 'used';
 
@@ -275,23 +358,51 @@ export class AssessmentService {
       .where(eq(assessmentCodes.batchId, batchId));
 
     const now = Date.now();
-    const items: GetAssessmentBatchItem[] = rows.map((row) => {
-      const isCompleted = row.status === 'completed' || row.status === 'used';
-      const isExpired = !isCompleted && row.expiresAt && row.expiresAt.getTime() < now;
-      const status: GetAssessmentBatchItem['status'] = isCompleted
-        ? 'completed'
-        : isExpired
-          ? 'expired'
-          : 'active';
-      return {
-        code: row.code,
-        scaleKey: row.scaleKey,
-        scaleName: row.scaleName,
-        status,
-      };
-    });
+    const items: GetAssessmentBatchItem[] = [];
+    let patientName: string | undefined;
 
-    const patientName = rows.map((r) => r.patientName).find((n) => n) ?? undefined;
+    if (rows.length > 0) {
+      for (const row of rows) {
+        const isCompleted = row.status === 'completed' || row.status === 'used';
+        const isExpired = !isCompleted && row.expiresAt && row.expiresAt.getTime() < now;
+        const status: GetAssessmentBatchItem['status'] = isCompleted
+          ? 'completed'
+          : isExpired
+            ? 'expired'
+            : 'active';
+        items.push({
+          code: row.code,
+          scaleKey: row.scaleKey,
+          scaleName: row.scaleName,
+          status,
+        });
+        if (!patientName && row.patientName) patientName = row.patientName;
+      }
+    } else {
+      /* 本地同步码影子表回退 */
+      const syncedRows = (await this.loadSyncedCodes()).filter(
+        (entry) => entry.data.batch_id === batchId,
+      );
+      for (const entry of syncedRows) {
+        const data = entry.data;
+        const isCompleted = data.status === 'completed' || data.status === 'used';
+        const expiresAt = data.expires_at ? new Date(data.expires_at).getTime() : 0;
+        const isExpired = !isCompleted && expiresAt > 0 && expiresAt < now;
+        const status: GetAssessmentBatchItem['status'] = isCompleted
+          ? 'completed'
+          : isExpired
+            ? 'expired'
+            : 'active';
+        items.push({
+          code: data.code,
+          scaleKey: data.scale_key,
+          scaleName: data.scale_name,
+          status,
+        });
+        if (!patientName && data.patient_name) patientName = data.patient_name;
+      }
+    }
+
     const allCompleted = items.length > 0 && items.every((i) => i.status === 'completed');
     return { items, patientName, allCompleted };
   }
