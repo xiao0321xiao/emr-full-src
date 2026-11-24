@@ -37,8 +37,12 @@ export function calculateScore(
   // 1. 计算每题的得分（考虑反向计分、item 类型等）
   const itemScores: number[] = computeItemScores(scale, answers);
 
-  // 真实总粗分（不做标准分转换），供报告"总粗分"列展示
-  const rawScore = itemScores.reduce((sum, s) => sum + s, 0);
+  // 真实总粗分（不做标准分转换），供报告"总粗分"列展示。
+  // MDQ 前 13 题为症状计数，第 14/15 题为同时发生与功能影响，不计入总分；
+  // 否则会出现报告总分 16、结果解读 13 的口径冲突。
+  const rawScore = scale.key === 'mdq'
+    ? itemScores.slice(0, 13).reduce((sum, s) => sum + s, 0)
+    : itemScores.reduce((sum, s) => sum + s, 0);
 
   // 2. 计算总分
   let totalScore: number;
