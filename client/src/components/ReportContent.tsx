@@ -190,7 +190,9 @@ const getScoreGradientLevels = (scale: ScaleConfig): Array<{ min: number; max: n
   return levels.map((l) => ({
     min: l.min ?? 0,
     max: l.max ?? 100,
-    label: l.level,
+    label: scale.key === 'mdq' && l.level === '筛查临界'
+      ? '筛查临界/阳性（需结合症状同时发生与功能影响）'
+      : l.level,
     color: l.color || getLevelColor(l.level),
   }));
 };
