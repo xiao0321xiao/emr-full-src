@@ -3101,7 +3101,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
                     width: '18%',
                   }}
                 >
-                  均分/标准分
+                  均分
                 </th>
                 <th
                   style={{
