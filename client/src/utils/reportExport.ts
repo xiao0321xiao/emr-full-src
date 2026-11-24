@@ -642,7 +642,7 @@ const buildResultInterpretation = (
  * 从 scale + record 动态构建报告打印 HTML（与 ReportPage 的 buildPrintHtml 结构对齐）
  * 当调用方未传入 printHtml 时作为兜底。
  */
-function buildReportPrintHtml(
+export function buildReportPrintHtml(
   scale: ScaleConfig,
   record: GetAssessmentResponse,
   doctorName: string,
@@ -651,6 +651,11 @@ function buildReportPrintHtml(
   const factorEntries = scale.factors ? Object.entries(scale.factors) : [];
   const isScl90 = scale.specialReport === 'scl90';
   const isEpq = scale.specialReport === 'epq';
+  const isSds = scale.key === 'sds';
+  const isHama = scale.key === 'hama';
+  const compactHeader = isSds || isHama;
+  const forceAdviceBreak = scale.key === 'gad7';
+  const keepDimensionTogether = ['scl90', 'sas', 'gad7', 'mdq', 'hrsd', 'hamd_24'].includes(scale.key);
   const userName = record.isAnonymous ? '匿名' : record.userName;
   const testDate = formatDate(record.createdAt);
   const recalculatedResult = calculateScore(scale, record.answers || [], record.gender);
@@ -665,7 +670,9 @@ function buildReportPrintHtml(
   // Word 与页面报告统一使用重算后的等级/诊断，避免旧记录的 result_level 与当前计分口径不一致
   const resultLevel = recalculatedResult?.resultLevel || record.resultLevel || '-';
   const resultDiagnosis = recalculatedResult?.resultDiagnosis || record.resultDiagnosis || '';
-  const resultSuggestion = recalculatedResult?.resultSuggestion || record.resultSuggestion || '';
+  const resultSuggestion = isEpq
+    ? (record.resultSuggestion || recalculatedResult?.resultSuggestion || '')
+    : (recalculatedResult?.resultSuggestion || record.resultSuggestion || '');
   const levelColor = resultLevel.includes('重度') || resultLevel.includes('阳性') || resultLevel.includes('严重')
     ? '#c53030'
     : resultLevel.includes('轻度') || resultLevel.includes('中度') || resultLevel.includes('临界')
@@ -681,6 +688,52 @@ function buildReportPrintHtml(
   );
   const scoreLevels = scale.scoreRule.levels ?? [];
 
+  // EPQ 的因子表需要“原始分 + 标准分(T)”，通用 factorScores 对 EPQ 会给 0
+  const epqRawScores: Record<string, number> = {};
+  const epqTScores: Record<string, number> = {};
+  if (isEpq) {
+    const epqScoring = scale.scoring as unknown as
+      | Record<string, { positive: number[]; reverse: number[] }>
+      | undefined;
+    if (epqScoring) {
+      for (const key of ['P', 'E', 'N', 'L']) {
+        const sf = epqScoring[key];
+        if (!sf) continue;
+        let raw = 0;
+        for (const idx of sf.positive) if (Number(record.answers?.[idx]) === 1) raw += 1;
+        for (const idx of sf.reverse) if (Number(record.answers?.[idx]) === 0) raw += 1;
+        epqRawScores[key] = raw;
+      }
+    }
+    const tScores = recalculatedResult?.factorScores ?? {};
+    for (const key of ['P', 'E', 'N', 'L']) {
+      const direct = tScores[key];
+      const matched = Object.entries(tScores).find(([name]) => name.startsWith(key));
+      const value = typeof direct === 'number' ? direct : matched?.[1];
+      if (typeof value === 'number') epqTScores[key] = value;
+    }
+  }
+  const getEpqLevel = (t: number, key: string): string => {
+    if (t >= 61.5) {
+      if (key === 'P') return '偏高';
+      if (key === 'E') return '偏外向';
+      if (key === 'N') return '情绪不稳定';
+      if (key === 'L') return '掩饰性高';
+    }
+    if (t <= 38.5) {
+      if (key === 'P') return '偏低';
+      if (key === 'E') return '偏内向';
+      if (key === 'N') return '情绪稳定';
+      if (key === 'L') return '掩饰性低';
+    }
+    return '中间型';
+  };
+  const epqFactorEntries = isEpq
+    ? [...factorEntries].sort(
+        ([a], [b]) => ['P', 'E', 'N', 'L'].indexOf(a.trim().charAt(0)) - ['P', 'E', 'N', 'L'].indexOf(b.trim().charAt(0)),
+      )
+    : factorEntries;
+
   const sigName = (doctorName || '').trim() || '未签';
   const sigUrl = sigName === '未签' ? '' : getDoctorSignature(sigName);
   const sigHtml = sigUrl
@@ -688,35 +741,49 @@ function buildReportPrintHtml(
     : sigName;
 
   // 因子表格行
-  const factorRows = factorEntries.length > 0
-    ? factorEntries.map(([name, factor]: [string, ScaleFactor]) => {
-        const raw = factorScores[name] ?? 0;
+  const factorRows = epqFactorEntries.length > 0
+    ? epqFactorEntries.map(([name, factor]: [string, ScaleFactor]) => {
+        const epqKey = name.trim().charAt(0).toUpperCase();
+        const raw = isEpq ? (epqRawScores[epqKey] ?? 0) : (factorScores[name] ?? 0);
         const count = factor.count || 1;
         const avg = count > 0 ? raw / count : raw;
-        const norm = factor.normText || (factor.norm !== undefined ? String(factor.norm) : '-');
-        const severity = getFactorSeverity(
-          name,
-          raw,
-          scale.factors,
-          scale.scoreRule.factorCutOff,
-          scale.optionType,
-        );
+        const tScore = isEpq ? epqTScores[epqKey] : undefined;
+        const severity = isEpq && typeof tScore === 'number'
+          ? {
+              level: getEpqLevel(tScore, epqKey),
+              color: getEpqLevel(tScore, epqKey) === '中间型' ? '#38a169' : '#dd6b20',
+            }
+          : getFactorSeverity(
+              name,
+              raw,
+              scale.factors,
+              scale.scoreRule.factorCutOff,
+              scale.optionType,
+            );
         const level = severity.level;
         const lvlColor = severity.color;
         const scoreDisplay = isScl90
           ? `${Math.round(raw * count)} <span style="color:#888;font-size:12px;">/ ${avg.toFixed(2)}</span>`
           : Number.isInteger(raw) ? String(raw) : avg.toFixed(2);
+        if (isEpq) {
+          return `<tr>
+          <td style="border:1px solid #a0aec0;padding:${isEpq ? '4px 8px' : isSds ? '1px 4px' : '2px 6px'};text-align:center;">${name}</td>
+          <td style="border:1px solid #a0aec0;padding:${isEpq ? '4px 8px' : isSds ? '1px 4px' : '2px 6px'};text-align:center;">${raw}</td>
+          <td style="border:1px solid #a0aec0;padding:${isEpq ? '4px 8px' : isSds ? '1px 4px' : '2px 6px'};text-align:center;">${typeof tScore === 'number' ? tScore.toFixed(1) : '-'}</td>
+          <td style="border:1px solid #a0aec0;padding:${isEpq ? '4px 8px' : isSds ? '1px 4px' : '2px 6px'};text-align:center;color:${lvlColor};">${level}</td>
+        </tr>`;
+        }
         return `<tr>
-          <td style="border:1px solid #a0aec0;padding:4px 8px;text-align:center;">${name}</td>
-          <td style="border:1px solid #a0aec0;padding:4px 8px;text-align:center;">${scoreDisplay}</td>
-          <td style="border:1px solid #a0aec0;padding:4px 8px;text-align:center;color:${lvlColor};">${level}</td>
-          <td style="border:1px solid #a0aec0;padding:4px 8px;text-align:left;font-size:12px;color:#555;">${factor.desc || '-'}</td>
+          <td style="border:1px solid #a0aec0;padding:${isEpq ? '4px 8px' : isSds ? '1px 4px' : '2px 6px'};text-align:center;">${name}</td>
+          <td style="border:1px solid #a0aec0;padding:${isEpq ? '4px 8px' : isSds ? '1px 4px' : '2px 6px'};text-align:center;">${scoreDisplay}</td>
+          <td style="border:1px solid #a0aec0;padding:${isEpq ? '4px 8px' : isSds ? '1px 4px' : '2px 6px'};text-align:center;color:${lvlColor};">${level}</td>
+          <td style="border:1px solid #a0aec0;padding:${isEpq ? '4px 8px' : isSds ? '1px 4px' : '2px 6px'};text-align:left;font-size:${isSds ? '10.5px' : '12px'};color:#555;">${factor.desc || '-'}</td>
         </tr>`;
       }).join('')
     : '';
 
   return `
-<div class="rpt-page" style="font-family:'SimSun','宋体',serif;font-size:13.5px;line-height:1.65;color:#1a202c;background:#fff;">
+<div class="rpt-page" style="font-family:'SimSun','宋体',serif;font-size:${isSds ? '12.5px' : '13.5px'};line-height:${isSds ? '1.5' : '1.65'};color:#1a202c;background:#fff;">
   <div style="text-align:right;font-size:13px;color:#4a5568;line-height:1.8;margin-bottom:6px;">
     <div>报告编号：${generateReportNo(record.id, record.createdAt)}</div>
   </div>
@@ -734,7 +801,7 @@ function buildReportPrintHtml(
   <div style="text-align:center;font-family:'SimHei','黑体','STHeiti',sans-serif;font-size:16pt;font-weight:700;letter-spacing:0.4em;text-indent:0.4em;line-height:1.2;color:#000;margin:2mm 0 4px 0;">心理测评报告单</div>
   <div style="text-align:right;font-size:13px;color:#4a5568;line-height:1.8;">测评日期：${testDate}</div>
 
-  <div style="text-align:center;font-size:24px;font-weight:700;margin:10px 0 24px;letter-spacing:4px;">${scale.name}</div>
+  <div style="text-align:center;font-size:24px;font-weight:700;margin:10px 0 ${compactHeader ? '18px' : '24px'};letter-spacing:4px;">${scale.name}</div>
 
   <table border="0" style="width:100%;border-collapse:collapse;font-size:13px;margin:0;">
     <tr>
@@ -759,7 +826,7 @@ function buildReportPrintHtml(
     </tr>
   </table>
 
-  <div style="margin-bottom:6px;margin-top:20px;">
+  <div style="margin-bottom:6px;margin-top:${compactHeader ? '12px' : '20px'};">
     <div style="font-size:15px;font-weight:700;color:#2b6cb0;margin-bottom:6px;padding-left:8px;border-left:4px solid #2b6cb0;">测验结果</div>
     <div style="padding:10px 14px;background:#f7fafc;border:1px solid #e2e8f0;border-radius:4px;font-size:14px;line-height:1.6;">
       ${isStandardized
@@ -772,7 +839,7 @@ function buildReportPrintHtml(
 
   <div style="margin-bottom:6px;">
     <div style="font-size:15px;font-weight:700;color:#2b6cb0;margin-bottom:6px;padding-left:8px;border-left:4px solid #2b6cb0;">结果解读</div>
-    <div style="border-left:5px solid ${levelColor};background:#f7fafc;padding:8px 12px;font-size:13px;line-height:1.55;color:#2d3748;">
+    <div style="border-left:5px solid ${levelColor};background:#f7fafc;padding:8px 12px;font-size:${isSds ? '12.5px' : '13px'};line-height:${compactHeader ? '1.45' : '1.55'};color:#2d3748;">
       <p style="margin:0;text-indent:2em;">${resultInterpretation}</p>
     </div>
   </div>
@@ -786,26 +853,36 @@ function buildReportPrintHtml(
     </div>
   </div>` : ''}
 
-  ${factorEntries.length > 0 ? `
+  ${epqFactorEntries.length > 0 ? `
+  ${keepDimensionTogether ? '<table border="0" style="width:100%;border:none;border-collapse:collapse;page-break-inside:avoid;"><tr><td style="border:none;padding:0;">' : ''}
   <div style="margin-bottom:6px;">
     <div style="font-size:15px;font-weight:700;color:#2b6cb0;margin-bottom:6px;padding-left:8px;border-left:4px solid #2b6cb0;">维度分析</div>
-    <table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px;">
+    <table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:${isEpq ? '13px' : isSds ? '11px' : '12px'};line-height:1.3;">
+      <colgroup>
+        <col style="width:${isEpq ? '26%' : '25%'}" />
+        <col style="width:${isEpq ? '13%' : '12%'}" />
+        <col style="width:${isEpq ? '15%' : '12%'}" />
+        <col style="width:${isEpq ? '46%' : '51%'}" />
+      </colgroup>
       <thead>
         <tr>
-          <th style="border:1px solid #a0aec0;padding:4px 8px;background:#edf2f7;font-weight:600;text-align:center;">因子名称</th>
-          <th style="border:1px solid #a0aec0;padding:4px 8px;background:#edf2f7;font-weight:600;text-align:center;">得分</th>
-          <th style="border:1px solid #a0aec0;padding:4px 8px;background:#edf2f7;font-weight:600;text-align:center;">结果</th>
-          <th style="border:1px solid #a0aec0;padding:4px 8px;background:#edf2f7;font-weight:600;text-align:center;">说明</th>
+          <th style="border:1px solid #a0aec0;padding:${isEpq ? '4px 8px' : isSds ? '1px 4px' : '2px 6px'};background:#edf2f7;font-weight:600;text-align:center;">因子名称</th>
+          <th style="border:1px solid #a0aec0;padding:${isEpq ? '4px 8px' : isSds ? '1px 4px' : '2px 6px'};background:#edf2f7;font-weight:600;text-align:center;">${isEpq ? '原始分' : '得分'}</th>
+          <th style="border:1px solid #a0aec0;padding:${isEpq ? '4px 8px' : isSds ? '1px 4px' : '2px 6px'};background:#edf2f7;font-weight:600;text-align:center;">${isEpq ? '标准分(T)' : '结果'}</th>
+          <th style="border:1px solid #a0aec0;padding:${isEpq ? '4px 8px' : isSds ? '1px 4px' : '2px 6px'};background:#edf2f7;font-weight:600;text-align:center;">${isEpq ? '结果说明' : '说明'}</th>
         </tr>
       </thead>
       <tbody>${factorRows}</tbody>
     </table>
-  </div>` : ''}
+  </div>
+  ${keepDimensionTogether ? '</td></tr></table>' : ''}` : ''}
 
+  <table border="0" style="width:100%;border:none;border-collapse:collapse;page-break-inside:avoid;${forceAdviceBreak ? 'page-break-before:always;' : ''}"><tr><td style="border:none;padding:0;">
   <div style="margin-bottom:6px;">
     <div style="font-size:15px;font-weight:700;color:#2b6cb0;margin-bottom:6px;padding-left:8px;border-left:4px solid #2b6cb0;">专业建议</div>
-    <div style="padding:12px 16px;background:#f0fff4;border:1px solid #c6f6d5;border-radius:4px;font-size:14px;line-height:1.8;text-indent:2em;color:#22543d;">${resultSuggestion}</div>
+    <div style="padding:${isSds ? '8px 12px' : '12px 16px'};background:#f0fff4;border:1px solid #c6f6d5;border-radius:4px;font-size:14px;line-height:1.8;text-indent:2em;color:#22543d;">${resultSuggestion}</div>
   </div>
+  </td></tr></table>
 
   <table border="0" style="width:100%;border:none;border-collapse:collapse;page-break-inside:avoid;"><tr><td style="border:none;padding:0;">
   ${record.reliability ? `
