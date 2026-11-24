@@ -172,9 +172,12 @@ const getOverallMaxScore = (scale: ScaleConfig): number => {
   if (scale.scoreRule.maxScore !== undefined) return scale.scoreRule.maxScore;
   const optionCount = typeof scale.optionType === 'number' ? scale.optionType : 0;
   const qCount = scale.questions?.length ?? 0;
-  // 金赛等"单题索引即总分"量表：满分 = 选项数 - 1（索引最大值）
-  // 判断依据：levels 最高级别的 max 远小于题目数 × 选项最大值
-  const derivedMax = qCount * Math.max(optionCount - 1, 1);
+  // 1-based 量表（如 SCL-90）选项索引 0-4 对应分值 1-5，
+  // 单题满分是 optionCount；非 1-based 量表单题满分是 optionCount-1。
+  const perItemMax = scale.oneBased === true
+    ? optionCount
+    : Math.max(optionCount - 1, 1);
+  const derivedMax = qCount * Math.max(perItemMax, 1);
   const levels = scale.scoreRule.levels ?? [];
   if (levels.length > 0) {
     const levelMax = Math.max(...levels.map((l) => l.max ?? 0));
