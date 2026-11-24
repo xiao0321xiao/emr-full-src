@@ -769,6 +769,7 @@ function buildReportPrintHtml(
     <div style="padding:12px 16px;background:#f0fff4;border:1px solid #c6f6d5;border-radius:4px;font-size:14px;line-height:1.8;text-indent:2em;color:#22543d;">${resultSuggestion}</div>
   </div>
 
+  <table border="0" style="width:100%;border:none;border-collapse:collapse;page-break-inside:avoid;"><tr><td style="border:none;padding:0;">
   ${record.reliability ? `
   <div style="margin-bottom:6px;">
     <div style="font-size:15px;font-weight:700;color:#2b6cb0;margin-bottom:6px;padding-left:8px;border-left:4px solid #2b6cb0;">作答可靠性评估</div>
@@ -789,6 +790,7 @@ function buildReportPrintHtml(
 
   ${scale.remark ? `
   <div style="margin-top:24px;padding-top:12px;border-top:1px dashed #cbd5e0;font-size:12px;color:#a0aec0;text-align:center;line-height:1.6;">${scale.remark}</div>` : ''}
+  </td></tr></table>
 </div>`;
 }
 
