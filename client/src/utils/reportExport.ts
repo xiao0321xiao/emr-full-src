@@ -642,13 +642,13 @@ function buildReportPrintHtml(
   </table>
 
   <div style="margin-bottom:20px;margin-top:20px;">
-    <div style="font-size:15px;font-weight:700;color:#2b6cb0;margin-bottom:8px;padding-left:8px;border-left:4px solid #2b6cb0;">诊断结果</div>
+    <div style="font-size:15px;font-weight:700;color:#2b6cb0;margin-bottom:8px;padding-left:8px;border-left:4px solid #2b6cb0;">测验结果</div>
     <div style="padding:10px 14px;background:#f7fafc;border:1px solid #e2e8f0;border-radius:4px;font-size:14px;line-height:1.8;">
       ${isStandardized
         ? `<div><span style="font-weight:600;">总粗分：</span><span style="font-weight:700;font-size:18px;">${rawTotalScore}</span><span style="font-weight:600;margin-left:24px;">标准分：</span><span style="font-weight:700;font-size:18px;">${totalScore}</span></div>`
         : `<div><span style="font-weight:600;">总分：</span><span style="font-weight:700;font-size:18px;">${totalScore}</span></div>`}
-      <div><span style="font-weight:600;">结果等级：</span><span style="font-weight:700;color:${levelColor};">${resultLevel}</span></div>
-      <div><span style="font-weight:600;">诊断说明：</span>${resultDiagnosis}</div>
+      <div><span style="font-weight:600;">严重程度：</span><span style="font-weight:700;color:${levelColor};">${resultLevel}</span></div>
+      <div><span style="font-weight:600;">临床诊断提示：</span>${resultDiagnosis}</div>
     </div>
   </div>
 
