@@ -2937,7 +2937,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
           <div className="report-keep-together">
             <div style={sectionTitleStyle}>得分梯度</div>
             <div className="chart-block chart-gauge" style={{ margin: '2px auto 2px', textAlign: 'center' }}>
-            <div style={{ maxWidth: '320px', margin: '0 auto', aspectRatio: '2 / 1.3', width: '100%' }}>
+            <div style={{ maxWidth: '260px', margin: '0 auto', aspectRatio: '2 / 1.3', width: '100%' }}>
               <ReactECharts
                 option={scoreGaugeOption}
                 style={{ height: '100%', width: '100%' }}
@@ -2946,22 +2946,22 @@ const ReportContent: React.FC<ReportContentProps> = ({
             </div>
             <div
               style={{
-                fontSize: '18px',
+                fontSize: '17px',
                 fontWeight: 'bold',
                 color: levelColor,
-                marginTop: '-8px',
-                marginBottom: '2px',
+                marginTop: '-10px',
+                marginBottom: '0px',
               }}
             >
               {standardScore !== null ? `标准分 ${standardScore} 分` : `总分 ${safeTotalScore} 分`}
             </div>
             <div
               style={{
-                fontSize: '16px',
+                fontSize: '15px',
                 fontWeight: 'bold',
                 color: levelColor,
                 marginTop: '0px',
-                marginBottom: '4px',
+                marginBottom: '2px',
               }}
             >
               {safeResultLevel}
@@ -2973,10 +2973,10 @@ const ReportContent: React.FC<ReportContentProps> = ({
             style={{
               fontSize: '12px',
               color: '#666',
-              marginTop: '4px',
-              lineHeight: '1.7',
+              marginTop: '2px',
+              lineHeight: '1.5',
               textAlign: 'left',
-              padding: '0 12px',
+              padding: '0 10px',
             }}
           >
               <span style={{ fontWeight: 'bold' }}>临床分界值参考：</span>
@@ -2984,7 +2984,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
                 style={{
                   display: 'flex',
                   flexWrap: 'wrap',
-                  gap: '6px 18px',
+                  gap: '4px 12px',
                   marginTop: '2px',
                   justifyContent: 'flex-start',
                 }}
