@@ -875,7 +875,7 @@ export function buildReportPrintHtml(
       <thead>
         <tr>
           <th width="${isEpq ? '24%' : '26%'}" style="border:1px solid #a0aec0;padding:${isEpq ? '4px 8px' : isSds ? '1px 4px' : '2px 6px'};background:#edf2f7;font-weight:600;text-align:center;">因子名称</th>
-          <th width="${isEpq ? '12%' : '11%'}" style="border:1px solid #a0aec0;padding:${isEpq ? '4px 8px' : isSds ? '1px 4px' : '2px 6px'};background:#edf2f7;font-weight:600;text-align:center;white-space:nowrap;">${isEpq ? '原始分' : '得分'}</th>
+          <th width="${isEpq ? '12%' : '11%'}" style="border:1px solid #a0aec0;padding:${isEpq ? '4px 8px' : isSds ? '1px 4px' : '2px 6px'};background:#edf2f7;font-weight:600;text-align:center;white-space:nowrap;">${isEpq ? '原始分' : isScl90 ? '原始分/均分' : '得分'}</th>
           <th width="${isEpq ? '15%' : '11%'}" style="border:1px solid #a0aec0;padding:${isEpq ? '4px 8px' : isSds ? '1px 4px' : '2px 6px'};background:#edf2f7;font-weight:600;text-align:center;white-space:nowrap;">${isEpq ? '标准分(T)' : '结果'}</th>
           <th width="${isEpq ? '49%' : '52%'}" style="border:1px solid #a0aec0;padding:${isEpq ? '4px 8px' : isSds ? '1px 4px' : '2px 6px'};background:#edf2f7;font-weight:600;text-align:center;">${isEpq ? '结果说明' : '说明'}</th>
         </tr>
