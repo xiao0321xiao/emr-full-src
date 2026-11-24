@@ -527,7 +527,7 @@ function buildReportPrintHtml(
     ? '#dd6b20'
     : '#38a169';
 
-  const sigName = doctorName || '乐可';
+  const sigName = (doctorName || '').trim() || '未签';
 
   // 因子表格行
   const factorRows = factorEntries.length > 0

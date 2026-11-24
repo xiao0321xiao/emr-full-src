@@ -18,6 +18,7 @@ import ReportContent from '@client/src/components/ReportContent';
 import type { GetAssessmentResponse } from '@shared/api.interface';
 import type { SmartScaleResult } from './SmartAssessPage';
 import { Image } from '@client/src/components/ui/image';
+import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
 
 const RESULTS_KEY = 'smart_assessment_results';
 
@@ -93,6 +94,8 @@ const formatDuration = (ms: number): string => {
 
 const SmartReportPage: React.FC = () => {
   const navigate = useNavigate();
+  const { profile } = useDoctorProfile();
+  const signDoctorName = profile.name.trim();
   const reportRef = useRef<HTMLDivElement>(null);
 
   const [loading, setLoading] = useState(true);
@@ -162,7 +165,10 @@ const SmartReportPage: React.FC = () => {
   };
 
   const buildPrintHtml = (): string => {
-    const sigUrl = getSignatureByName('乐可', 'doctor');
+    const sigUrl = signDoctorName ? getSignatureByName(signDoctorName, 'doctor') : '';
+    const sigHtml = sigUrl
+      ? `<img src="${sigUrl}" class="rpt-sign-img" alt="签名" />`
+      : '<span style="font-size:12px;color:#999;">未签</span>';
 
     const scaleCardsHtml = sortedResults.map((result: SmartScaleResult, index: number) => {
       const levelColor = getLevelColor(result.resultLevel);
@@ -419,7 +425,7 @@ const SmartReportPage: React.FC = () => {
       <div class="rpt-sign-line">
         <span class="rpt-sign-label">心理咨询师：</span>
         <span style="flex:1;"></span>
-        <img src="${sigUrl}" class="rpt-sign-img" alt="签名" />
+        ${sigHtml}
       </div>
       <div class="rpt-date">报告日期：${escapeHtml(reportDate)}</div>
     </div>
@@ -989,7 +995,11 @@ const SmartReportPage: React.FC = () => {
               <span style={{ lineHeight: 1.2, marginBottom: '4px', whiteSpace: 'nowrap' }}>心理咨询师：</span>
               <span style={{ flex: 1, minHeight: '40px' }} />
                <div style={{ height: '40px', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', overflow: 'hidden' }}>
-                 <Image src={getDoctorSignature('乐可')} alt="签名" style={{ maxHeight: '40px', maxWidth: '160px', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent' }} />
+                 {signDoctorName ? (
+                   <Image src={getDoctorSignature(signDoctorName)} alt="签名" style={{ maxHeight: '40px', maxWidth: '160px', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent' }} />
+                 ) : (
+                   <span style={{ fontSize: '12px', color: '#999' }}>未签</span>
+                 )}
                </div>
              </span>
            </p>
@@ -1006,7 +1016,11 @@ const SmartReportPage: React.FC = () => {
               <span style={{ lineHeight: 1.2, marginBottom: '4px', whiteSpace: 'nowrap' }}>评定者：</span>
               <span style={{ flex: 1, minHeight: '40px' }} />
                <div style={{ height: '40px', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', overflow: 'hidden' }}>
-                 <Image src={getDoctorSignature('乐可')} alt="签名" style={{ maxHeight: '40px', maxWidth: '160px', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent' }} />
+                 {signDoctorName ? (
+                   <Image src={getDoctorSignature(signDoctorName)} alt="签名" style={{ maxHeight: '40px', maxWidth: '160px', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent' }} />
+                 ) : (
+                   <span style={{ fontSize: '12px', color: '#999' }}>未签</span>
+                 )}
                 </div>
              </span>
            </p>
