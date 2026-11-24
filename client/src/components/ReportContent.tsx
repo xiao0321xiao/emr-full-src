@@ -3124,6 +3124,12 @@ const ReportContent: React.FC<ReportContentProps> = ({
               {displayFactorEntries.map(([name, factor], idx: number) => {
                 const rawScore = factorScores[name] ?? 0;
                 const count = factor?.count || 1;
+                // SCL-90 的 factorScores 存的是各因子均分（原始分/题目数），
+                // 表格“原始分”列需还原为因子原始总分，否则会显示成 5 而不是 50。
+                const displayRawScore =
+                  scale.specialReport === 'scl90'
+                    ? Math.round(rawScore * count)
+                    : rawScore;
                 const avgScore =
                   factor?.norm !== undefined ||
                   scale.scoreRule.factorCutOff !== undefined
@@ -3166,7 +3172,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
                         fontWeight: 'bold',
                       }}
                     >
-                      {Number.isInteger(rawScore) ? rawScore : rawScore.toFixed(1)}
+                      {Number.isInteger(displayRawScore) ? displayRawScore : displayRawScore.toFixed(1)}
                     </td>
                     <td
                       style={{
