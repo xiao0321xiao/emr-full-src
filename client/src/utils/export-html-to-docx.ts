@@ -39,6 +39,25 @@ function downloadBlob(blob: Blob, fileName: string): void {
   URL.revokeObjectURL(url);
 }
 
+/** html-docx-js 固定输出 Letter，这里在下载前把 sectPr 页尺寸改为 A4。 */
+async function patchDocxPageSize(docxBlob: Blob, orientation: 'portrait' | 'landscape'): Promise<Blob> {
+  const mod = await import('jszip');
+  const JSZip = (mod as any).default || mod;
+  const zip = await JSZip.loadAsync(await docxBlob.arrayBuffer());
+  const docFile = zip.file('word/document.xml');
+  if (!docFile) return docxBlob;
+  const xml = await docFile.async('string');
+  const width = orientation === 'landscape' ? 16838 : 11906;
+  const height = orientation === 'landscape' ? 11906 : 16838;
+  const patched = xml.replace(
+    /<w:pgSz[^>]*\/>/,
+    `<w:pgSz w:w="${width}" w:h="${height}" w:orient="${orientation}" />`,
+  );
+  zip.file('word/document.xml', patched);
+  const out = await zip.generateAsync({ type: 'arraybuffer' });
+  return new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+}
+
 /**
  * 将 DOM 节点导出为 Word docx 文档。
  * 通过克隆节点 + 内联样式收集 + html-docx-js 转换，
@@ -103,7 +122,8 @@ export async function exportNodeToDocx(
       });
 
       const finalFileName = fileName.endsWith('.docx') ? fileName : `${fileName}.docx`;
-      downloadBlob(docxBlob as Blob, finalFileName);
+      const a4DocxBlob = await patchDocxPageSize(docxBlob as Blob, orientation);
+      downloadBlob(a4DocxBlob, finalFileName);
       toast.success('导出 Word 成功');
     } finally {
       if (wrapper.parentNode) {

@@ -768,15 +768,15 @@ export function buildReportPrintHtml(
         if (isEpq) {
           return `<tr>
           <td style="border:1px solid #a0aec0;padding:${isEpq ? '4px 8px' : isSds ? '1px 4px' : '2px 6px'};text-align:center;">${name}</td>
-          <td style="border:1px solid #a0aec0;padding:${isEpq ? '4px 8px' : isSds ? '1px 4px' : '2px 6px'};text-align:center;">${raw}</td>
-          <td style="border:1px solid #a0aec0;padding:${isEpq ? '4px 8px' : isSds ? '1px 4px' : '2px 6px'};text-align:center;">${typeof tScore === 'number' ? tScore.toFixed(1) : '-'}</td>
-          <td style="border:1px solid #a0aec0;padding:${isEpq ? '4px 8px' : isSds ? '1px 4px' : '2px 6px'};text-align:center;color:${lvlColor};">${level}</td>
+          <td style="border:1px solid #a0aec0;padding:${isEpq ? '4px 8px' : isSds ? '1px 4px' : '2px 6px'};text-align:center;white-space:nowrap;">${raw}</td>
+          <td style="border:1px solid #a0aec0;padding:${isEpq ? '4px 8px' : isSds ? '1px 4px' : '2px 6px'};text-align:center;white-space:nowrap;">${typeof tScore === 'number' ? tScore.toFixed(1) : '-'}</td>
+          <td style="border:1px solid #a0aec0;padding:${isEpq ? '4px 8px' : isSds ? '1px 4px' : '2px 6px'};text-align:center;color:${lvlColor};white-space:nowrap;">${level}</td>
         </tr>`;
         }
         return `<tr>
           <td style="border:1px solid #a0aec0;padding:${isEpq ? '4px 8px' : isSds ? '1px 4px' : '2px 6px'};text-align:center;">${name}</td>
-          <td style="border:1px solid #a0aec0;padding:${isEpq ? '4px 8px' : isSds ? '1px 4px' : '2px 6px'};text-align:center;">${scoreDisplay}</td>
-          <td style="border:1px solid #a0aec0;padding:${isEpq ? '4px 8px' : isSds ? '1px 4px' : '2px 6px'};text-align:center;color:${lvlColor};">${level}</td>
+          <td style="border:1px solid #a0aec0;padding:${isEpq ? '4px 8px' : isSds ? '1px 4px' : '2px 6px'};text-align:center;white-space:nowrap;">${scoreDisplay}</td>
+          <td style="border:1px solid #a0aec0;padding:${isEpq ? '4px 8px' : isSds ? '1px 4px' : '2px 6px'};text-align:center;color:${lvlColor};white-space:nowrap;">${level}</td>
           <td style="border:1px solid #a0aec0;padding:${isEpq ? '4px 8px' : isSds ? '1px 4px' : '2px 6px'};text-align:left;font-size:${isSds ? '10.5px' : '12px'};color:#555;">${factor.desc || '-'}</td>
         </tr>`;
       }).join('')
@@ -859,17 +859,17 @@ export function buildReportPrintHtml(
     <div style="font-size:15px;font-weight:700;color:#2b6cb0;margin-bottom:6px;padding-left:8px;border-left:4px solid #2b6cb0;">维度分析</div>
     <table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:${isEpq ? '13px' : isSds ? '11px' : '12px'};line-height:1.3;">
       <colgroup>
-        <col style="width:${isEpq ? '26%' : '25%'}" />
-        <col style="width:${isEpq ? '13%' : '12%'}" />
-        <col style="width:${isEpq ? '15%' : '12%'}" />
-        <col style="width:${isEpq ? '46%' : '51%'}" />
+        <col style="width:${isEpq ? '24%' : '26%'}" />
+        <col style="width:${isEpq ? '12%' : '11%'}" />
+        <col style="width:${isEpq ? '15%' : '11%'}" />
+        <col style="width:${isEpq ? '49%' : '52%'}" />
       </colgroup>
       <thead>
         <tr>
-          <th style="border:1px solid #a0aec0;padding:${isEpq ? '4px 8px' : isSds ? '1px 4px' : '2px 6px'};background:#edf2f7;font-weight:600;text-align:center;">因子名称</th>
-          <th style="border:1px solid #a0aec0;padding:${isEpq ? '4px 8px' : isSds ? '1px 4px' : '2px 6px'};background:#edf2f7;font-weight:600;text-align:center;">${isEpq ? '原始分' : '得分'}</th>
-          <th style="border:1px solid #a0aec0;padding:${isEpq ? '4px 8px' : isSds ? '1px 4px' : '2px 6px'};background:#edf2f7;font-weight:600;text-align:center;">${isEpq ? '标准分(T)' : '结果'}</th>
-          <th style="border:1px solid #a0aec0;padding:${isEpq ? '4px 8px' : isSds ? '1px 4px' : '2px 6px'};background:#edf2f7;font-weight:600;text-align:center;">${isEpq ? '结果说明' : '说明'}</th>
+          <th width="${isEpq ? '24%' : '26%'}" style="border:1px solid #a0aec0;padding:${isEpq ? '4px 8px' : isSds ? '1px 4px' : '2px 6px'};background:#edf2f7;font-weight:600;text-align:center;">因子名称</th>
+          <th width="${isEpq ? '12%' : '11%'}" style="border:1px solid #a0aec0;padding:${isEpq ? '4px 8px' : isSds ? '1px 4px' : '2px 6px'};background:#edf2f7;font-weight:600;text-align:center;white-space:nowrap;">${isEpq ? '原始分' : '得分'}</th>
+          <th width="${isEpq ? '15%' : '11%'}" style="border:1px solid #a0aec0;padding:${isEpq ? '4px 8px' : isSds ? '1px 4px' : '2px 6px'};background:#edf2f7;font-weight:600;text-align:center;white-space:nowrap;">${isEpq ? '标准分(T)' : '结果'}</th>
+          <th width="${isEpq ? '49%' : '52%'}" style="border:1px solid #a0aec0;padding:${isEpq ? '4px 8px' : isSds ? '1px 4px' : '2px 6px'};background:#edf2f7;font-weight:600;text-align:center;">${isEpq ? '结果说明' : '说明'}</th>
         </tr>
       </thead>
       <tbody>${factorRows}</tbody>
@@ -897,9 +897,11 @@ export function buildReportPrintHtml(
 
   <table border="0" style="width:100%;margin-top:2px;font-size:14px;line-height:1.6;border:none;border-collapse:collapse;">
     <tr>
-      <td style="width:38%;border:none;padding:0;text-align:left;">心理咨询师：<span style="display:inline-block;min-width:120px;border-bottom:1px solid #4a5568;padding-bottom:2px;margin-left:6px;">${sigHtml}</span></td>
-      <td style="width:38%;border:none;padding:0;text-align:left;">评定者：<span style="display:inline-block;min-width:120px;border-bottom:1px solid #4a5568;padding-bottom:2px;margin-left:6px;">${sigHtml}</span></td>
-      <td style="width:24%;border:none;padding:0;text-align:right;color:#4a5568;">日期：${testDate}</td>
+      <td style="width:12%;border:none;padding:0;text-align:left;white-space:nowrap;vertical-align:bottom;">心理咨询师：</td>
+      <td style="width:22%;height:34px;border:none;border-bottom:1px solid #4a5568;padding:0 0 2px 0;text-align:left;vertical-align:bottom;">${sigHtml}</td>
+      <td style="width:9%;border:none;padding:0 0 0 6px;text-align:left;white-space:nowrap;vertical-align:bottom;">评定者：</td>
+      <td style="width:22%;height:34px;border:none;border-bottom:1px solid #4a5568;padding:0 0 2px 0;text-align:left;vertical-align:bottom;">${sigHtml}</td>
+      <td style="width:35%;border:none;padding:0;text-align:right;white-space:nowrap;vertical-align:bottom;color:#4a5568;">日期：${testDate}</td>
     </tr>
   </table>
 
