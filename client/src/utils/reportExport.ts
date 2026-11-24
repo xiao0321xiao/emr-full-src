@@ -591,7 +591,7 @@ function buildReportPrintHtml(
   return `
 <div class="rpt-page" style="font-family:'SimSun','宋体',serif;font-size:14px;line-height:1.7;color:#1a202c;background:#fff;">
   <div style="display:flex;align-items:flex-end;justify-content:space-between;padding-bottom:12px;margin-bottom:24px;border-bottom:2px solid #2b6cb0;">
-    <div style="font-size:22px;font-weight:700;color:#2b6cb0;letter-spacing:1px;">心理测评报告</div>
+    <div style="font-size:22px;font-weight:700;color:#2b6cb0;letter-spacing:1px;">心理测评报告单</div>
     <div style="text-align:right;font-size:13px;color:#4a5568;line-height:1.8;">
       <div>报告编号：${generateReportNo(record.id, record.createdAt)}</div>
       <div>测评日期：${testDate}</div>
@@ -602,12 +602,24 @@ function buildReportPrintHtml(
 
   <table border="0" style="width:100%;border-collapse:collapse;font-size:13px;margin:0;">
     <tr>
-      <td style="width:11%;border:1px solid #cbd5e0;padding:6px 8px;background:#f7fafc;font-weight:600;text-align:center;">姓名</td>
-      <td style="width:22%;border:1px solid #cbd5e0;padding:6px 8px;text-align:center;">${userName}</td>
-      <td style="width:11%;border:1px solid #cbd5e0;padding:6px 8px;background:#f7fafc;font-weight:600;text-align:center;">性别</td>
-      <td style="width:22%;border:1px solid #cbd5e0;padding:6px 8px;text-align:center;">${record.gender || '-'}</td>
-      <td style="width:11%;border:1px solid #cbd5e0;padding:6px 8px;background:#f7fafc;font-weight:600;text-align:center;">年龄</td>
-      <td style="width:23%;border:1px solid #cbd5e0;padding:6px 8px;text-align:center;">${formatAge(record.age, '-')}</td>
+      <td style="width:10%;border:1px solid #cbd5e0;padding:5px 6px;background:#f7fafc;font-weight:600;text-align:center;">姓名</td>
+      <td style="width:15%;border:1px solid #cbd5e0;padding:5px 6px;text-align:center;">${userName}</td>
+      <td style="width:10%;border:1px solid #cbd5e0;padding:5px 6px;background:#f7fafc;font-weight:600;text-align:center;">性别</td>
+      <td style="width:15%;border:1px solid #cbd5e0;padding:5px 6px;text-align:center;">${record.gender || '-'}</td>
+      <td style="width:10%;border:1px solid #cbd5e0;padding:5px 6px;background:#f7fafc;font-weight:600;text-align:center;">年龄</td>
+      <td style="width:15%;border:1px solid #cbd5e0;padding:5px 6px;text-align:center;">${formatAge(record.age, '-')}</td>
+      <td style="width:10%;border:1px solid #cbd5e0;padding:5px 6px;background:#f7fafc;font-weight:600;text-align:center;">文化程度</td>
+      <td style="width:15%;border:1px solid #cbd5e0;padding:5px 6px;text-align:center;">${record.education || '-'}</td>
+    </tr>
+    <tr>
+      <td style="width:10%;border:1px solid #cbd5e0;padding:5px 6px;background:#f7fafc;font-weight:600;text-align:center;">婚姻状况</td>
+      <td style="width:15%;border:1px solid #cbd5e0;padding:5px 6px;text-align:center;">${record.maritalStatus || '-'}</td>
+      <td style="width:10%;border:1px solid #cbd5e0;padding:5px 6px;background:#f7fafc;font-weight:600;text-align:center;">住院号</td>
+      <td style="width:15%;border:1px solid #cbd5e0;padding:5px 6px;text-align:center;">${record.inpatientNo || '-'}</td>
+      <td style="width:10%;border:1px solid #cbd5e0;padding:5px 6px;background:#f7fafc;font-weight:600;text-align:center;">出院日期</td>
+      <td style="width:15%;border:1px solid #cbd5e0;padding:5px 6px;text-align:center;">${record.dischargeDate ? formatDate(record.dischargeDate) : '-'}</td>
+      <td style="width:10%;border:1px solid #cbd5e0;padding:5px 6px;background:#f7fafc;font-weight:600;text-align:center;">入院日期</td>
+      <td style="width:15%;border:1px solid #cbd5e0;padding:5px 6px;text-align:center;">${record.admissionDate ? formatDate(record.admissionDate) : '-'}</td>
     </tr>
   </table>
 
