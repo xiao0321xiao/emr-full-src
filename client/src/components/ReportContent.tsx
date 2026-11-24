@@ -1075,12 +1075,14 @@ const ReportContent: React.FC<ReportContentProps> = ({
           splitLine: { show: false },
           axisLabel: {
             show: true,
-            color: '#444',
+            color: scale.key === 'hama' ? '#fff' : '#444',
             distance: 0,
             fontSize: 13,
             fontWeight: 600,
             hideOverlap: false,
             overflow: 'none',
+            textShadowColor: scale.key === 'hama' ? '#000' : 'transparent',
+            textShadowBlur: scale.key === 'hama' ? 1 : 0,
             formatter: (val: number) => {
               const rounded = Math.round(val * 100) / 100;
               return Number.isInteger(rounded) ? String(rounded) : val.toFixed(1);
