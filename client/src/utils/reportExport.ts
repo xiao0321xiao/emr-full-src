@@ -736,8 +736,9 @@ export function buildReportPrintHtml(
 
   const sigName = (doctorName || '').trim() || '未签';
   const sigUrl = sigName === '未签' ? '' : getDoctorSignature(sigName);
+  const sigHeight = isScl90 ? 30 : 34;
   const sigHtml = sigUrl
-    ? `<img src="${sigUrl}" alt="签名" height="34" style="display:inline-block;height:34px;width:auto;max-height:34px;max-width:180px;object-fit:contain;vertical-align:middle;" />`
+    ? `<img src="${sigUrl}" alt="签名" height="${sigHeight}" style="display:inline-block;height:${sigHeight}px;width:auto;max-height:${sigHeight}px;max-width:180px;object-fit:contain;vertical-align:middle;" />`
     : sigName;
 
   // 因子表格行
@@ -886,21 +887,21 @@ export function buildReportPrintHtml(
 
   <table border="0" style="width:100%;border:none;border-collapse:collapse;page-break-inside:avoid;"><tr><td style="border:none;padding:0;">
   ${record.reliability ? `
-  <div style="margin-bottom:6px;">
-    <div style="font-size:15px;font-weight:700;color:#2b6cb0;margin-bottom:6px;padding-left:8px;border-left:4px solid #2b6cb0;">作答可靠性评估</div>
-    <div style="font-size:14px;line-height:1.8;">
+  <div style="margin-bottom:${isScl90 ? '2px' : '6px'};">
+    <div style="font-size:${isScl90 ? '14px' : '15px'};font-weight:700;color:#2b6cb0;margin-bottom:${isScl90 ? '3px' : '6px'};padding-left:8px;border-left:4px solid #2b6cb0;">作答可靠性评估</div>
+    <div style="font-size:${isScl90 ? '13px' : '14px'};line-height:${isScl90 ? '1.45' : '1.8'};">
       <div>可靠性等级：<span style="font-weight:700;color:#38a169;">${record.reliability.level === 'high' ? '高' : record.reliability.level === 'medium' ? '中' : '低'}</span></div>
       ${(record.reliability.details || '').includes('平均答题时间') ? '' : `<div>平均答题时间：${((record.reliability.avgTimePerQuestion || 0) / 1000).toFixed(1)} 秒/题</div>`}
-      <div style="margin-top:4px;">${record.reliability.details || ''}</div>
+      <div style="margin-top:${isScl90 ? '1px' : '4px'};">${record.reliability.details || ''}</div>
     </div>
   </div>` : ''}
 
-  <table border="0" style="width:100%;margin-top:2px;font-size:14px;line-height:1.6;border:none;border-collapse:collapse;">
+  <table border="0" style="width:100%;margin-top:${isScl90 ? '0' : '2px'};font-size:${isScl90 ? '13px' : '14px'};line-height:${isScl90 ? '1.35' : '1.6'};border:none;border-collapse:collapse;">
     <tr>
       <td style="width:12%;border:none;padding:0;text-align:left;white-space:nowrap;vertical-align:bottom;">心理咨询师：</td>
-      <td style="width:22%;height:34px;border:none;border-bottom:1px solid #4a5568;padding:0 0 2px 0;text-align:left;vertical-align:bottom;">${sigHtml}</td>
+      <td style="width:22%;height:${sigHeight}px;border:none;border-bottom:1px solid #4a5568;padding:0 0 2px 0;text-align:left;vertical-align:bottom;">${sigHtml}</td>
       <td style="width:9%;border:none;padding:0 0 0 6px;text-align:left;white-space:nowrap;vertical-align:bottom;">评定者：</td>
-      <td style="width:22%;height:34px;border:none;border-bottom:1px solid #4a5568;padding:0 0 2px 0;text-align:left;vertical-align:bottom;">${sigHtml}</td>
+      <td style="width:22%;height:${sigHeight}px;border:none;border-bottom:1px solid #4a5568;padding:0 0 2px 0;text-align:left;vertical-align:bottom;">${sigHtml}</td>
       <td style="width:35%;border:none;padding:0;text-align:right;white-space:nowrap;vertical-align:bottom;color:#4a5568;">日期：${testDate}</td>
     </tr>
   </table>
