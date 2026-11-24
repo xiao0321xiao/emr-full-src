@@ -495,9 +495,52 @@ export class AdminService {
       createdAt: row.createdAt.toISOString(),
     }));
 
+    /* 本地端创建、因平台权限落到 app_settings 影子表的码，也要在云端后台列表可见。 */
+    if (total > 0) {
+      return { items, total, page, pageSize };
+    }
+    const shadowRows = await this.db
+      .select()
+      .from(appSettings)
+      .where(sql`${appSettings.settingKey} LIKE ${'__emr_code__:%'}`)
+      .orderBy(desc(appSettings.createdAt))
+      .limit(5000);
+    const directCodes = new Set(items.map((x) => x.code));
+    const shadowItems: AdminAssessmentCodeItem[] = [];
+    for (const shadow of shadowRows) {
+      try {
+        const r = JSON.parse(shadow.settingValue) as Record<string, unknown>;
+        const code = String(r.code ?? '');
+        if (!code || directCodes.has(code)) continue;
+        const item: AdminAssessmentCodeItem = {
+          id: String(r.id ?? shadow.id),
+          code,
+          type: String(r.type ?? 'single'),
+          batchId: r.batch_id ? String(r.batch_id) : undefined,
+          scaleKey: String(r.scale_key ?? ''),
+          scaleName: String(r.scale_name ?? ''),
+          patientKey: r.patient_key ? String(r.patient_key) : undefined,
+          patientName: r.patient_name ? String(r.patient_name) : undefined,
+          status: String(r.status ?? 'active') as 'active' | 'used' | 'completed',
+          expiresAt: String(r.expires_at ?? shadow.createdAt.toISOString()),
+          usedAt: r.used_at ? String(r.used_at) : undefined,
+          assessmentId: r.assessment_id ? String(r.assessment_id) : undefined,
+          createdByName: r.created_by_name ? String(r.created_by_name) : undefined,
+          remark: r.remark ? String(r.remark) : undefined,
+          createdAt: String(r.created_at ?? shadow.createdAt.toISOString()),
+        };
+        if (scaleKey && item.scaleKey !== scaleKey) continue;
+        if (status && item.status !== status) continue;
+        shadowItems.push(item);
+      } catch {
+        // 影子数据损坏时跳过，不影响其他码
+      }
+    }
+
+    const merged = [...items, ...shadowItems].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     return {
-      items,
-      total,
+      items: merged.slice(offset, offset + pageSize),
+      total: merged.length,
       page,
       pageSize,
     };
@@ -508,8 +551,12 @@ export class AdminService {
       .delete(assessmentCodes)
       .where(eq(assessmentCodes.id, id))
       .returning({ id: assessmentCodes.id });
+    const shadowDeleted = await this.db
+      .delete(appSettings)
+      .where(eq(appSettings.id, id))
+      .returning({ id: appSettings.id });
 
-    if (deleted.length === 0) {
+    if (deleted.length === 0 && shadowDeleted.length === 0) {
       throw new NotFoundException('测评码不存在');
     }
 
