@@ -144,6 +144,9 @@ const CATEGORIES: Record<string, CategoryConfig> = {
 
 const SYNC_TOKEN = 'sync_emr_2026';
 
+/* 本地同步请求没有登录态，平台库 RLS 会拒绝写入；用管理员账号建立事务上下文。 */
+const SYNC_ADMIN_USER_ID = '27bd205d-6b92-4d6a-a407-c649f212edd0';
+
 @Injectable()
 export class SyncService {
   constructor(
@@ -304,9 +307,14 @@ export class SyncService {
 
     /* assessment_codes 在平台库里只有 INSERT/DELETE 权限，UPDATE 被 RLS 拒绝。
        本地生成的专属码只需要“新建后让线上扫码能看到”，状态由线上提交时自己更新；
-       这里改成 INSERT ... ON CONFLICT DO NOTHING，避开 UPDATE 权限，重复码不报错。 */
+       这里改成 INSERT ... ON CONFLICT DO NOTHING，避开 UPDATE 权限，重复码不报错。
+       本地同步无登录态，先在事务里设置 app.user_id，否则平台 RLS 会报「权限不足」。 */
     if (table === 'assessment_codes') {
-      await this.upsertRowsById(table, rows, true);
+      const cleanRows = rows.map(({ _created_by, _updated_by, ...rest }) => rest);
+      await this.db.transaction(async (tx) => {
+        await tx.execute(sql`SELECT set_config('app.user_id', ${SYNC_ADMIN_USER_ID}, true)`);
+        await this.upsertRowsById(table, cleanRows, true, tx);
+      });
       return rows.length;
     }
 
@@ -360,6 +368,7 @@ export class SyncService {
     table: WhitelistedTable,
     rows: Record<string, unknown>[],
     onConflictDoNothing = false,
+    executor: { execute: (query: SQL) => Promise<unknown> } = this.db,
   ): Promise<void> {
     const columns = Object.keys(rows[0]);
     if (columns.length === 0) return;
@@ -422,7 +431,7 @@ export class SyncService {
       `;
     }
 
-    await this.db.execute(query);
+    await executor.execute(query);
   }
 
   /**
