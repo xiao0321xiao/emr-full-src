@@ -504,6 +504,32 @@ export async function exportWord(
   });
 }
 
+const getFactorSeverity = (
+  name: string,
+  score: number,
+  factors: Record<string, ScaleFactor> | undefined,
+  factorCutOff: number | undefined,
+  optionCount: number | 'yesno' | 'item' | undefined,
+): { level: string; color: string } => {
+  const factor = factors?.[name];
+  const count = factor?.count ?? 1;
+  const options = typeof optionCount === 'number' ? optionCount : 0;
+  const maxScore = count * Math.max(options - 1, 1);
+
+  if (factorCutOff !== undefined && factorCutOff > 0) {
+    if (score < factorCutOff) return { level: '正常', color: '#28a745' };
+    if (score < factorCutOff * 1.5) return { level: '轻度', color: '#f0a020' };
+    if (score < factorCutOff * 2) return { level: '中度', color: '#dd6b20' };
+    return { level: '重度', color: '#dc3545' };
+  }
+
+  const ratio = maxScore > 0 ? score / maxScore : 0;
+  if (ratio <= 0.25) return { level: '正常', color: '#28a745' };
+  if (ratio <= 0.5) return { level: '轻度', color: '#f0a020' };
+  if (ratio <= 0.75) return { level: '中度', color: '#dd6b20' };
+  return { level: '重度', color: '#dc3545' };
+};
+
 /**
  * 从 scale + record 动态构建报告打印 HTML（与 ReportPage 的 buildPrintHtml 结构对齐）
  * 当调用方未传入 printHtml 时作为兜底。
@@ -531,7 +557,7 @@ function buildReportPrintHtml(
   const sigName = (doctorName || '').trim() || '未签';
   const sigUrl = sigName === '未签' ? '' : getDoctorSignature(sigName);
   const sigHtml = sigUrl
-    ? `<img src="${sigUrl}" alt="签名" style="display:inline-block;max-height:44px;max-width:180px;width:auto;height:auto;object-fit:contain;vertical-align:middle;" />`
+    ? `<img src="${sigUrl}" alt="签名" height="44" style="display:inline-block;height:44px;width:auto;max-height:44px;max-width:180px;object-fit:contain;vertical-align:middle;" />`
     : sigName;
 
   // 因子表格行
@@ -541,13 +567,15 @@ function buildReportPrintHtml(
         const count = factor.count || 1;
         const avg = count > 0 ? raw / count : raw;
         const norm = factor.normText || (factor.norm !== undefined ? String(factor.norm) : '-');
-        let level = '正常范围';
-        let lvlColor = '#38a169';
-        if (factor.norm !== undefined) {
-          const val = avg;
-          if (val > factor.norm * 1.5) { level = '显著高于常模'; lvlColor = '#c53030'; }
-          else if (val > factor.norm) { level = '高于常模'; lvlColor = '#dd6b20'; }
-        }
+        const severity = getFactorSeverity(
+          name,
+          raw,
+          scale.factors,
+          scale.scoreRule.factorCutOff,
+          scale.optionType,
+        );
+        const level = severity.level;
+        const lvlColor = severity.color;
         const scoreDisplay = isScl90
           ? `${Math.round(raw * count)} <span style="color:#888;font-size:12px;">/ ${avg.toFixed(2)}</span>`
           : Number.isInteger(raw) ? String(raw) : avg.toFixed(2);
@@ -572,11 +600,16 @@ function buildReportPrintHtml(
 
   <div style="text-align:center;font-size:24px;font-weight:700;margin:10px 0 24px;letter-spacing:4px;">${scale.name}</div>
 
-  <div style="display:grid;grid-template-columns:1fr 1fr 1fr;border:1px solid #cbd5e0;border-bottom:none;font-size:13px;">
-    <div style="display:flex;border-bottom:1px solid #cbd5e0;"><div style="width:80px;padding:6px 10px;background:#f7fafc;font-weight:600;text-align:center;border-right:1px solid #cbd5e0;">姓名</div><div style="flex:1;padding:6px 10px;text-align:center;border-right:1px solid #cbd5e0;">${userName}</div></div>
-    <div style="display:flex;border-bottom:1px solid #cbd5e0;"><div style="width:80px;padding:6px 10px;background:#f7fafc;font-weight:600;text-align:center;border-right:1px solid #cbd5e0;">性别</div><div style="flex:1;padding:6px 10px;text-align:center;border-right:1px solid #cbd5e0;">${record.gender || '-'}</div></div>
-    <div style="display:flex;border-bottom:1px solid #cbd5e0;"><div style="width:80px;padding:6px 10px;background:#f7fafc;font-weight:600;text-align:center;">年龄</div><div style="flex:1;padding:6px 10px;text-align:center;">${formatAge(record.age, '-')}</div></div>
-  </div>
+  <table border="0" style="width:100%;border-collapse:collapse;font-size:13px;margin:0;">
+    <tr>
+      <td style="width:11%;border:1px solid #cbd5e0;padding:6px 8px;background:#f7fafc;font-weight:600;text-align:center;">姓名</td>
+      <td style="width:22%;border:1px solid #cbd5e0;padding:6px 8px;text-align:center;">${userName}</td>
+      <td style="width:11%;border:1px solid #cbd5e0;padding:6px 8px;background:#f7fafc;font-weight:600;text-align:center;">性别</td>
+      <td style="width:22%;border:1px solid #cbd5e0;padding:6px 8px;text-align:center;">${record.gender || '-'}</td>
+      <td style="width:11%;border:1px solid #cbd5e0;padding:6px 8px;background:#f7fafc;font-weight:600;text-align:center;">年龄</td>
+      <td style="width:23%;border:1px solid #cbd5e0;padding:6px 8px;text-align:center;">${formatAge(record.age, '-')}</td>
+    </tr>
+  </table>
 
   <div style="margin-bottom:20px;margin-top:20px;">
     <div style="font-size:15px;font-weight:700;color:#2b6cb0;margin-bottom:8px;padding-left:8px;border-left:4px solid #2b6cb0;">诊断结果</div>
@@ -613,16 +646,18 @@ function buildReportPrintHtml(
     <div style="font-size:15px;font-weight:700;color:#2b6cb0;margin-bottom:8px;padding-left:8px;border-left:4px solid #2b6cb0;">作答可靠性评估</div>
     <div style="font-size:14px;line-height:1.8;">
       <div>可靠性等级：<span style="font-weight:700;color:#38a169;">${record.reliability.level === 'high' ? '高' : record.reliability.level === 'medium' ? '中' : '低'}</span></div>
-      <div>平均答题时间：${((record.reliability.avgTimePerQuestion || 0) / 1000).toFixed(1)} 秒/题</div>
+      ${(record.reliability.details || '').includes('平均答题时间') ? '' : `<div>平均答题时间：${((record.reliability.avgTimePerQuestion || 0) / 1000).toFixed(1)} 秒/题</div>`}
       <div style="margin-top:4px;">${record.reliability.details || ''}</div>
     </div>
   </div>` : ''}
 
-  <div style="margin-top:48px;text-align:right;font-size:14px;line-height:2.4;">
-    <div>心理咨询师：<span style="display:inline-block;min-width:140px;border-bottom:1px solid #4a5568;padding-bottom:2px;margin-left:6px;">${sigHtml}</span></div>
-    <div>评定者：<span style="display:inline-block;min-width:140px;border-bottom:1px solid #4a5568;padding-bottom:2px;margin-left:6px;">${sigHtml}</span></div>
-    <div style="margin-top:8px;color:#4a5568;">日期：${testDate}</div>
-  </div>
+  <table border="0" style="width:100%;margin-top:40px;font-size:14px;line-height:1.8;border:none;border-collapse:collapse;">
+    <tr>
+      <td style="width:38%;border:none;padding:0;text-align:left;">心理咨询师：<span style="display:inline-block;min-width:120px;border-bottom:1px solid #4a5568;padding-bottom:2px;margin-left:6px;">${sigHtml}</span></td>
+      <td style="width:38%;border:none;padding:0;text-align:left;">评定者：<span style="display:inline-block;min-width:120px;border-bottom:1px solid #4a5568;padding-bottom:2px;margin-left:6px;">${sigHtml}</span></td>
+      <td style="width:24%;border:none;padding:0;text-align:right;color:#4a5568;">日期：${testDate}</td>
+    </tr>
+  </table>
 
   ${scale.remark ? `
   <div style="margin-top:24px;padding-top:12px;border-top:1px dashed #cbd5e0;font-size:12px;color:#a0aec0;text-align:center;line-height:1.6;">${scale.remark}</div>` : ''}
