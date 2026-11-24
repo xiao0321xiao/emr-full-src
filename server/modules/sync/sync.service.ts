@@ -224,7 +224,17 @@ export class SyncService {
         applied += n;
       } else {
         // delete
-        await this.deleteRows(realTable, rows as Record<string, unknown>[]);
+        if (realTable === 'assessment_codes') {
+          /* 直写被平台库拒绝时，码存在 app_settings 影子表；两份都要删。 */
+          try {
+            await this.deleteRows(realTable, rows as Record<string, unknown>[]);
+          } catch {
+            // assessment_codes 可能本就没有该行
+          }
+          await this.deleteRows('app_settings', rows as Record<string, unknown>[]);
+        } else {
+          await this.deleteRows(realTable, rows as Record<string, unknown>[]);
+        }
         applied += rows.length;
       }
     }
