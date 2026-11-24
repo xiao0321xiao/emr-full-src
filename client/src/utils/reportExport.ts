@@ -4,6 +4,7 @@ import { calculateScore } from '@client/src/utils/scoring';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { formatAge } from './format-age';
 import { exportA4PagedImages } from './export-a4-image';
+import { getDoctorSignature } from './doctor-signature';
 
 /**
  * 将节点内所有 img 的 src 预加载为 data URL
@@ -528,6 +529,10 @@ function buildReportPrintHtml(
     : '#38a169';
 
   const sigName = (doctorName || '').trim() || '未签';
+  const sigUrl = sigName === '未签' ? '' : getDoctorSignature(sigName);
+  const sigHtml = sigUrl
+    ? `<img src="${sigUrl}" alt="签名" style="display:inline-block;max-height:44px;max-width:180px;width:auto;height:auto;object-fit:contain;vertical-align:middle;" />`
+    : sigName;
 
   // 因子表格行
   const factorRows = factorEntries.length > 0
@@ -614,8 +619,8 @@ function buildReportPrintHtml(
   </div>` : ''}
 
   <div style="margin-top:48px;text-align:right;font-size:14px;line-height:2.4;">
-    <div>心理咨询师：<span style="display:inline-block;min-width:140px;border-bottom:1px solid #4a5568;padding-bottom:2px;margin-left:6px;">${sigName}</span></div>
-    <div>评定者：<span style="display:inline-block;min-width:140px;border-bottom:1px solid #4a5568;padding-bottom:2px;margin-left:6px;">${sigName}</span></div>
+    <div>心理咨询师：<span style="display:inline-block;min-width:140px;border-bottom:1px solid #4a5568;padding-bottom:2px;margin-left:6px;">${sigHtml}</span></div>
+    <div>评定者：<span style="display:inline-block;min-width:140px;border-bottom:1px solid #4a5568;padding-bottom:2px;margin-left:6px;">${sigHtml}</span></div>
     <div style="margin-top:8px;color:#4a5568;">日期：${testDate}</div>
   </div>
 
