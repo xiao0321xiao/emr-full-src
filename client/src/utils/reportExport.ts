@@ -601,7 +601,7 @@ const buildResultInterpretation = (
 
   if (topFactors.length >= 1) {
     const topNames = topFactors.map((f) => `「${f.name}」`).join('和');
-    const desc = topFactors[0].desc;
+    const desc = topFactors[0].desc.replace(/[。．.；;，,、\s]+$/u, '');
     if (desc) {
       parts.push(`从各维度来看，${topNames}维度得分相对突出，主要表现为${desc}。`);
     } else {
