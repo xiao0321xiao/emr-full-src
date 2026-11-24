@@ -531,6 +531,78 @@ const getFactorSeverity = (
   return { level: '重度', color: '#dc3545' };
 };
 
+const buildResultInterpretation = (
+  scale: ScaleConfig,
+  totalScore: number,
+  resultLevel: string,
+  factorScores: Record<string, number>,
+  factorEntries: Array<[string, ScaleFactor]>,
+): string => {
+  const parts: string[] = [];
+
+  if (scale.scoreRule.toStandard) {
+    parts.push(
+      `本次测评标准分为 ${Number.isInteger(totalScore) ? totalScore : totalScore.toFixed(1)} 分。`,
+    );
+  } else {
+    parts.push(`本次测评总分为 ${totalScore} 分。`);
+  }
+
+  if (resultLevel && resultLevel !== '未评定') {
+    parts.push(`测评结果属于【${resultLevel}】水平。`);
+  }
+
+  const levels = scale.scoreRule.levels ?? [];
+  const levelInfo =
+    levels.find((l) => l.level === resultLevel) ||
+    levels.find((l) => totalScore >= l.min && totalScore <= l.max) ||
+    levels[0] ||
+    null;
+
+  const interpretation = levelInfo?.interpretation?.trim();
+  const diagnosis = levelInfo?.diagnosis?.trim();
+  if (interpretation) {
+    parts.push(interpretation);
+  } else if (diagnosis) {
+    parts.push(diagnosis);
+  } else {
+    const lv = resultLevel || '未评定';
+    if (lv.includes('阴性') || lv.includes('无') || lv.includes('正常') || lv.includes('良好')) {
+      parts.push('整体心理状态较为平稳，未发现明显的症状表现，社会功能基本完好。');
+    } else if (lv.includes('轻度') || lv.includes('可能') || lv.includes('中等')) {
+      parts.push('存在一定程度的症状表现，对日常生活和情绪状态有轻度影响，但尚未严重损害社会功能。');
+    } else if (lv.includes('中度')) {
+      parts.push('症状表现较为明显，已经对日常功能和情绪状态造成中等程度的影响，需要引起重视。');
+    } else if (lv.includes('重度') || lv.includes('严重') || lv.includes('极重') || lv.includes('阳性')) {
+      parts.push('症状表现突出且严重，已对日常生活、工作学习和社会功能造成明显损害。');
+    } else {
+      parts.push('建议结合临床访谈和进一步评估以明确当前心理状态。');
+    }
+  }
+
+  const topFactors = factorEntries
+    .map(([name, factor]) => ({
+      name,
+      score: factorScores[name] ?? 0,
+      desc: factor?.desc ?? '',
+    }))
+    .filter((f) => f.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 2);
+
+  if (topFactors.length >= 1) {
+    const topNames = topFactors.map((f) => `「${f.name}」`).join('和');
+    const desc = topFactors[0].desc;
+    if (desc) {
+      parts.push(`从各维度来看，${topNames}维度得分相对突出，主要表现为${desc}。`);
+    } else {
+      parts.push(`从各维度来看，${topNames}维度得分相对较高，建议重点关注。`);
+    }
+  }
+
+  return parts.join('');
+};
+
 /**
  * 从 scale + record 动态构建报告打印 HTML（与 ReportPage 的 buildPrintHtml 结构对齐）
  * 当调用方未传入 printHtml 时作为兜底。
@@ -562,11 +634,19 @@ function buildReportPrintHtml(
     : resultLevel.includes('轻度') || resultLevel.includes('中度') || resultLevel.includes('临界')
     ? '#dd6b20'
     : '#38a169';
+  const resultInterpretation = buildResultInterpretation(
+    scale,
+    totalScore,
+    resultLevel,
+    factorScores,
+    factorEntries,
+  );
+  const scoreLevels = scale.scoreRule.levels ?? [];
 
   const sigName = (doctorName || '').trim() || '未签';
   const sigUrl = sigName === '未签' ? '' : getDoctorSignature(sigName);
   const sigHtml = sigUrl
-    ? `<img src="${sigUrl}" alt="签名" height="44" style="display:inline-block;height:44px;width:auto;max-height:44px;max-width:180px;object-fit:contain;vertical-align:middle;" />`
+    ? `<img src="${sigUrl}" alt="签名" height="34" style="display:inline-block;height:34px;width:auto;max-height:34px;max-width:180px;object-fit:contain;vertical-align:middle;" />`
     : sigName;
 
   // 因子表格行
@@ -589,16 +669,16 @@ function buildReportPrintHtml(
           ? `${Math.round(raw * count)} <span style="color:#888;font-size:12px;">/ ${avg.toFixed(2)}</span>`
           : Number.isInteger(raw) ? String(raw) : avg.toFixed(2);
         return `<tr>
-          <td style="border:1px solid #a0aec0;padding:6px 10px;text-align:center;">${name}</td>
-          <td style="border:1px solid #a0aec0;padding:6px 10px;text-align:center;">${scoreDisplay}</td>
-          <td style="border:1px solid #a0aec0;padding:6px 10px;text-align:center;color:${lvlColor};">${level}</td>
-          <td style="border:1px solid #a0aec0;padding:6px 10px;text-align:left;font-size:12px;color:#555;">${factor.desc || '-'}</td>
+          <td style="border:1px solid #a0aec0;padding:4px 8px;text-align:center;">${name}</td>
+          <td style="border:1px solid #a0aec0;padding:4px 8px;text-align:center;">${scoreDisplay}</td>
+          <td style="border:1px solid #a0aec0;padding:4px 8px;text-align:center;color:${lvlColor};">${level}</td>
+          <td style="border:1px solid #a0aec0;padding:4px 8px;text-align:left;font-size:12px;color:#555;">${factor.desc || '-'}</td>
         </tr>`;
       }).join('')
     : '';
 
   return `
-<div class="rpt-page" style="font-family:'SimSun','宋体',serif;font-size:14px;line-height:1.7;color:#1a202c;background:#fff;">
+<div class="rpt-page" style="font-family:'SimSun','宋体',serif;font-size:13.5px;line-height:1.65;color:#1a202c;background:#fff;">
   <div style="text-align:right;font-size:13px;color:#4a5568;line-height:1.8;margin-bottom:6px;">
     <div>报告编号：${generateReportNo(record.id, record.createdAt)}</div>
   </div>
@@ -620,30 +700,30 @@ function buildReportPrintHtml(
 
   <table border="0" style="width:100%;border-collapse:collapse;font-size:13px;margin:0;">
     <tr>
-      <td style="width:10%;border:1px solid #cbd5e0;padding:5px 6px;background:#f7fafc;font-weight:600;text-align:center;">姓名</td>
-      <td style="width:15%;border:1px solid #cbd5e0;padding:5px 6px;text-align:center;">${userName}</td>
-      <td style="width:10%;border:1px solid #cbd5e0;padding:5px 6px;background:#f7fafc;font-weight:600;text-align:center;">性别</td>
-      <td style="width:15%;border:1px solid #cbd5e0;padding:5px 6px;text-align:center;">${record.gender || '-'}</td>
-      <td style="width:10%;border:1px solid #cbd5e0;padding:5px 6px;background:#f7fafc;font-weight:600;text-align:center;">年龄</td>
-      <td style="width:15%;border:1px solid #cbd5e0;padding:5px 6px;text-align:center;">${formatAge(record.age, '-')}</td>
-      <td style="width:10%;border:1px solid #cbd5e0;padding:5px 6px;background:#f7fafc;font-weight:600;text-align:center;">文化程度</td>
-      <td style="width:15%;border:1px solid #cbd5e0;padding:5px 6px;text-align:center;">${record.education || '-'}</td>
+      <td style="width:10%;border:1px solid #cbd5e0;padding:4px 6px;background:#f7fafc;font-weight:600;text-align:center;">姓名</td>
+      <td style="width:15%;border:1px solid #cbd5e0;padding:4px 6px;text-align:center;">${userName}</td>
+      <td style="width:10%;border:1px solid #cbd5e0;padding:4px 6px;background:#f7fafc;font-weight:600;text-align:center;">性别</td>
+      <td style="width:15%;border:1px solid #cbd5e0;padding:4px 6px;text-align:center;">${record.gender || '-'}</td>
+      <td style="width:10%;border:1px solid #cbd5e0;padding:4px 6px;background:#f7fafc;font-weight:600;text-align:center;">年龄</td>
+      <td style="width:15%;border:1px solid #cbd5e0;padding:4px 6px;text-align:center;">${formatAge(record.age, '-')}</td>
+      <td style="width:10%;border:1px solid #cbd5e0;padding:4px 6px;background:#f7fafc;font-weight:600;text-align:center;">文化程度</td>
+      <td style="width:15%;border:1px solid #cbd5e0;padding:4px 6px;text-align:center;">${record.education || '-'}</td>
     </tr>
     <tr>
-      <td style="width:10%;border:1px solid #cbd5e0;padding:5px 6px;background:#f7fafc;font-weight:600;text-align:center;">婚姻状况</td>
-      <td style="width:15%;border:1px solid #cbd5e0;padding:5px 6px;text-align:center;">${record.maritalStatus || '-'}</td>
-      <td style="width:10%;border:1px solid #cbd5e0;padding:5px 6px;background:#f7fafc;font-weight:600;text-align:center;">住院号</td>
-      <td style="width:15%;border:1px solid #cbd5e0;padding:5px 6px;text-align:center;">${record.inpatientNo || '-'}</td>
-      <td style="width:10%;border:1px solid #cbd5e0;padding:5px 6px;background:#f7fafc;font-weight:600;text-align:center;">出院日期</td>
-      <td style="width:15%;border:1px solid #cbd5e0;padding:5px 6px;text-align:center;">${record.dischargeDate ? formatDate(record.dischargeDate) : '-'}</td>
-      <td style="width:10%;border:1px solid #cbd5e0;padding:5px 6px;background:#f7fafc;font-weight:600;text-align:center;">入院日期</td>
-      <td style="width:15%;border:1px solid #cbd5e0;padding:5px 6px;text-align:center;">${record.admissionDate ? formatDate(record.admissionDate) : '-'}</td>
+      <td style="width:10%;border:1px solid #cbd5e0;padding:4px 6px;background:#f7fafc;font-weight:600;text-align:center;">婚姻状况</td>
+      <td style="width:15%;border:1px solid #cbd5e0;padding:4px 6px;text-align:center;">${record.maritalStatus || '-'}</td>
+      <td style="width:10%;border:1px solid #cbd5e0;padding:4px 6px;background:#f7fafc;font-weight:600;text-align:center;">住院号</td>
+      <td style="width:15%;border:1px solid #cbd5e0;padding:4px 6px;text-align:center;">${record.inpatientNo || '-'}</td>
+      <td style="width:10%;border:1px solid #cbd5e0;padding:4px 6px;background:#f7fafc;font-weight:600;text-align:center;">出院日期</td>
+      <td style="width:15%;border:1px solid #cbd5e0;padding:4px 6px;text-align:center;">${record.dischargeDate ? formatDate(record.dischargeDate) : '-'}</td>
+      <td style="width:10%;border:1px solid #cbd5e0;padding:4px 6px;background:#f7fafc;font-weight:600;text-align:center;">入院日期</td>
+      <td style="width:15%;border:1px solid #cbd5e0;padding:4px 6px;text-align:center;">${record.admissionDate ? formatDate(record.admissionDate) : '-'}</td>
     </tr>
   </table>
 
-  <div style="margin-bottom:20px;margin-top:20px;">
-    <div style="font-size:15px;font-weight:700;color:#2b6cb0;margin-bottom:8px;padding-left:8px;border-left:4px solid #2b6cb0;">测验结果</div>
-    <div style="padding:10px 14px;background:#f7fafc;border:1px solid #e2e8f0;border-radius:4px;font-size:14px;line-height:1.8;">
+  <div style="margin-bottom:6px;margin-top:20px;">
+    <div style="font-size:15px;font-weight:700;color:#2b6cb0;margin-bottom:6px;padding-left:8px;border-left:4px solid #2b6cb0;">测验结果</div>
+    <div style="padding:10px 14px;background:#f7fafc;border:1px solid #e2e8f0;border-radius:4px;font-size:14px;line-height:1.6;">
       ${isStandardized
         ? `<div><span style="font-weight:600;">总粗分：</span><span style="font-weight:700;font-size:18px;">${rawTotalScore}</span><span style="font-weight:600;margin-left:24px;">标准分：</span><span style="font-weight:700;font-size:18px;">${totalScore}</span></div>`
         : `<div><span style="font-weight:600;">总分：</span><span style="font-weight:700;font-size:18px;">${totalScore}</span></div>`}
@@ -652,30 +732,46 @@ function buildReportPrintHtml(
     </div>
   </div>
 
+  <div style="margin-bottom:6px;">
+    <div style="font-size:15px;font-weight:700;color:#2b6cb0;margin-bottom:6px;padding-left:8px;border-left:4px solid #2b6cb0;">结果解读</div>
+    <div style="border-left:5px solid ${levelColor};background:#f7fafc;padding:8px 12px;font-size:13px;line-height:1.55;color:#2d3748;">
+      <p style="margin:0;text-indent:2em;">${resultInterpretation}</p>
+    </div>
+  </div>
+
+  ${scoreLevels.length > 0 ? `
+  <div style="margin-bottom:6px;">
+    <div style="font-size:15px;font-weight:700;color:#2b6cb0;margin-bottom:6px;padding-left:8px;border-left:4px solid #2b6cb0;">得分梯度</div>
+    <div style="font-size:14px;line-height:1.9;">
+      <div><span style="font-weight:700;">总分 ${totalScore} 分</span><span style="margin-left:12px;color:${levelColor};font-weight:700;">${resultLevel}</span></div>
+      <div style="margin-top:6px;font-size:12px;color:#4a5568;">临床分界值参考：${scoreLevels.map((l) => `${l.level}（${l.min}-${l.max}分）`).join('；')}</div>
+    </div>
+  </div>` : ''}
+
   ${factorEntries.length > 0 ? `
-  <div style="margin-bottom:20px;">
-    <div style="font-size:15px;font-weight:700;color:#2b6cb0;margin-bottom:8px;padding-left:8px;border-left:4px solid #2b6cb0;">维度分析</div>
+  <div style="margin-bottom:6px;">
+    <div style="font-size:15px;font-weight:700;color:#2b6cb0;margin-bottom:6px;padding-left:8px;border-left:4px solid #2b6cb0;">维度分析</div>
     <table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px;">
       <thead>
         <tr>
-          <th style="border:1px solid #a0aec0;padding:6px 10px;background:#edf2f7;font-weight:600;text-align:center;">因子名称</th>
-          <th style="border:1px solid #a0aec0;padding:6px 10px;background:#edf2f7;font-weight:600;text-align:center;">得分</th>
-          <th style="border:1px solid #a0aec0;padding:6px 10px;background:#edf2f7;font-weight:600;text-align:center;">结果</th>
-          <th style="border:1px solid #a0aec0;padding:6px 10px;background:#edf2f7;font-weight:600;text-align:center;">说明</th>
+          <th style="border:1px solid #a0aec0;padding:4px 8px;background:#edf2f7;font-weight:600;text-align:center;">因子名称</th>
+          <th style="border:1px solid #a0aec0;padding:4px 8px;background:#edf2f7;font-weight:600;text-align:center;">得分</th>
+          <th style="border:1px solid #a0aec0;padding:4px 8px;background:#edf2f7;font-weight:600;text-align:center;">结果</th>
+          <th style="border:1px solid #a0aec0;padding:4px 8px;background:#edf2f7;font-weight:600;text-align:center;">说明</th>
         </tr>
       </thead>
       <tbody>${factorRows}</tbody>
     </table>
   </div>` : ''}
 
-  <div style="margin-bottom:20px;">
-    <div style="font-size:15px;font-weight:700;color:#2b6cb0;margin-bottom:8px;padding-left:8px;border-left:4px solid #2b6cb0;">专业建议</div>
+  <div style="margin-bottom:6px;">
+    <div style="font-size:15px;font-weight:700;color:#2b6cb0;margin-bottom:6px;padding-left:8px;border-left:4px solid #2b6cb0;">专业建议</div>
     <div style="padding:12px 16px;background:#f0fff4;border:1px solid #c6f6d5;border-radius:4px;font-size:14px;line-height:1.8;text-indent:2em;color:#22543d;">${resultSuggestion}</div>
   </div>
 
   ${record.reliability ? `
-  <div style="margin-bottom:20px;">
-    <div style="font-size:15px;font-weight:700;color:#2b6cb0;margin-bottom:8px;padding-left:8px;border-left:4px solid #2b6cb0;">作答可靠性评估</div>
+  <div style="margin-bottom:6px;">
+    <div style="font-size:15px;font-weight:700;color:#2b6cb0;margin-bottom:6px;padding-left:8px;border-left:4px solid #2b6cb0;">作答可靠性评估</div>
     <div style="font-size:14px;line-height:1.8;">
       <div>可靠性等级：<span style="font-weight:700;color:#38a169;">${record.reliability.level === 'high' ? '高' : record.reliability.level === 'medium' ? '中' : '低'}</span></div>
       ${(record.reliability.details || '').includes('平均答题时间') ? '' : `<div>平均答题时间：${((record.reliability.avgTimePerQuestion || 0) / 1000).toFixed(1)} 秒/题</div>`}
@@ -683,7 +779,7 @@ function buildReportPrintHtml(
     </div>
   </div>` : ''}
 
-  <table border="0" style="width:100%;margin-top:40px;font-size:14px;line-height:1.8;border:none;border-collapse:collapse;">
+  <table border="0" style="width:100%;margin-top:2px;font-size:14px;line-height:1.6;border:none;border-collapse:collapse;">
     <tr>
       <td style="width:38%;border:none;padding:0;text-align:left;">心理咨询师：<span style="display:inline-block;min-width:120px;border-bottom:1px solid #4a5568;padding-bottom:2px;margin-left:6px;">${sigHtml}</span></td>
       <td style="width:38%;border:none;padding:0;text-align:left;">评定者：<span style="display:inline-block;min-width:120px;border-bottom:1px solid #4a5568;padding-bottom:2px;margin-left:6px;">${sigHtml}</span></td>
@@ -695,5 +791,9 @@ function buildReportPrintHtml(
   <div style="margin-top:24px;padding-top:12px;border-top:1px dashed #cbd5e0;font-size:12px;color:#a0aec0;text-align:center;line-height:1.6;">${scale.remark}</div>` : ''}
 </div>`;
 }
+
+
+
+
 
 
