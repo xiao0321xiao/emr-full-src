@@ -310,7 +310,11 @@ export class SyncService {
        这里改成 INSERT ... ON CONFLICT DO NOTHING，避开 UPDATE 权限，重复码不报错。
        本地同步无登录态，先在事务里设置 app.user_id，否则平台 RLS 会报「权限不足」。 */
     if (table === 'assessment_codes') {
-      const cleanRows = rows.map(({ _created_by, _updated_by, ...rest }) => rest);
+      const cleanRows = rows.map((row) => ({
+        ...row,
+        _created_by: SYNC_ADMIN_USER_ID,
+        _updated_by: SYNC_ADMIN_USER_ID,
+      }));
       await this.db.transaction(async (tx) => {
         await tx.execute(sql`SELECT set_config('app.user_id', ${SYNC_ADMIN_USER_ID}, true)`);
         await this.upsertRowsById(table, cleanRows, true, tx);
@@ -381,6 +385,11 @@ export class SyncService {
         const val = row[col];
         // 将 undefined 转为 null
         if (val === undefined) return sql`NULL`;
+        if (col === '_created_by' || col === '_updated_by') {
+          const profileId = String(val).replace(/[()]/g, '').trim();
+          // user_profile 是平台自定义复合类型，必须 ROW(id)::user_profile
+          return sql`ROW(${profileId})::user_profile`;
+        }
         return sql`${val}`;
       });
       rowSqls.push(sql`(${sql.join(valuesSqls, sql`, `)})`);
@@ -389,7 +398,7 @@ export class SyncService {
     // 列名来自白名单表，但具体列名是从 rows[0] 取的。
     // 为防止列名注入，我们用一个严格的正则校验列名（字母、数字、下划线）
     for (const col of columns) {
-      if (!/^[a-z][a-z0-9_]{0,63}$/i.test(col)) {
+      if (!/^_?[a-z][a-z0-9_]{0,63}$/i.test(col)) {
         throw new BadRequestException(`invalid column name: ${col}`);
       }
     }
