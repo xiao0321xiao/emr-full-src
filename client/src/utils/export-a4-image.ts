@@ -628,6 +628,27 @@ const sliceLongImageByBlankRows = (
 
 const FOOTER_FONT_SIZE = 20;
 const FOOTER_BOTTOM = 80;
+const MAX_STITCH_PAGES = 8;
+
+/**
+ * 把多张 A4 页面纵向拼成一张长图。
+ * 浏览器对“一次用户操作触发多个下载”会弹 multiple_downloads 权限提示，
+ * 未授权时只会落第 1 页；报告类导出改为单张长图，避免丢页。
+ */
+const stitchA4PagesToLongImage = async (pageDataUrls: string[]): Promise<string> => {
+  const canvas = document.createElement('canvas');
+  canvas.width = A4_WIDTH_PX_AT_2X;
+  canvas.height = A4_HEIGHT_PX_AT_2X * pageDataUrls.length;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('无法创建长图拼接画布');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  for (let i = 0; i < pageDataUrls.length; i += 1) {
+    const img = await loadImageFromDataUrl(pageDataUrls[i]);
+    ctx.drawImage(img, 0, i * A4_HEIGHT_PX_AT_2X);
+  }
+  return canvas.toDataURL('image/png');
+};
 
 const composeA4Pages = async (
   longImg: HTMLImageElement,
@@ -1014,22 +1035,30 @@ export async function exportA4PagedImages(
     const pageDataUrls = await composeA4Pages(longImg, sliceResult.pages, sliceResult.longWidth, options.overlayImages);
 
     const totalPages = pageDataUrls.length;
-    for (let pageIdx = 0; pageIdx < totalPages; pageIdx += 1) {
-      setProgress(`正在下载第 ${pageIdx + 1} / ${totalPages} 页...`);
+    if (totalPages > 1 && totalPages <= MAX_STITCH_PAGES) {
+      setProgress(`正在合并 ${totalPages} 页长图...`);
+      const longDataUrl = await stitchA4PagesToLongImage(pageDataUrls);
+      downloadDataUrl(longDataUrl, `${fileName}_共${totalPages}页.png`);
+    } else {
+      for (let pageIdx = 0; pageIdx < totalPages; pageIdx += 1) {
+        setProgress(`正在下载第 ${pageIdx + 1} / ${totalPages} 页...`);
 
-      const pageNum = pageIdx + 1;
-      const pageFileName = totalPages > 1
-        ? `${fileName}_第${pageNum}页.png`
-        : `${fileName}.png`;
-      downloadDataUrl(pageDataUrls[pageIdx], pageFileName);
+        const pageNum = pageIdx + 1;
+        const pageFileName = totalPages > 1
+          ? `${fileName}_第${pageNum}页.png`
+          : `${fileName}.png`;
+        downloadDataUrl(pageDataUrls[pageIdx], pageFileName);
 
-      if (pageIdx < totalPages - 1) {
-        await new Promise<void>((resolve) => setTimeout(resolve, 100));
+        if (pageIdx < totalPages - 1) {
+          await new Promise<void>((resolve) => setTimeout(resolve, 100));
+        }
       }
     }
 
     setProgress('导出完成');
-    toast.success(`导出图片成功（共 ${totalPages} 页）`);
+    toast.success(totalPages > 1 && totalPages <= MAX_STITCH_PAGES
+      ? `导出图片成功（共 ${totalPages} 页，已合并为一张长图）`
+      : `导出图片成功（共 ${totalPages} 页）`);
     await new Promise<void>((resolve) => setTimeout(resolve, 300));
   } catch (err: unknown) {
     logger.error('导出图片失败', err);
@@ -1191,22 +1220,30 @@ export async function exportHtmlAsA4Images(
     const pageDataUrls = await composeA4Pages(longImg, sliceResult.pages, sliceResult.longWidth, options.overlayImages);
 
     const totalPages = pageDataUrls.length;
-    for (let pageIdx = 0; pageIdx < totalPages; pageIdx += 1) {
-      setProgress(`正在下载第 ${pageIdx + 1} / ${totalPages} 页...`);
+    if (totalPages > 1 && totalPages <= MAX_STITCH_PAGES) {
+      setProgress(`正在合并 ${totalPages} 页长图...`);
+      const longDataUrl = await stitchA4PagesToLongImage(pageDataUrls);
+      downloadDataUrl(longDataUrl, `${fileName}_共${totalPages}页.png`);
+    } else {
+      for (let pageIdx = 0; pageIdx < totalPages; pageIdx += 1) {
+        setProgress(`正在下载第 ${pageIdx + 1} / ${totalPages} 页...`);
 
-      const pageNum = pageIdx + 1;
-      const pageFileName = totalPages > 1
-        ? `${fileName}_第${pageNum}页.png`
-        : `${fileName}.png`;
-      downloadDataUrl(pageDataUrls[pageIdx], pageFileName);
+        const pageNum = pageIdx + 1;
+        const pageFileName = totalPages > 1
+          ? `${fileName}_第${pageNum}页.png`
+          : `${fileName}.png`;
+        downloadDataUrl(pageDataUrls[pageIdx], pageFileName);
 
-      if (pageIdx < totalPages - 1) {
-        await new Promise<void>((resolve) => setTimeout(resolve, 100));
+        if (pageIdx < totalPages - 1) {
+          await new Promise<void>((resolve) => setTimeout(resolve, 100));
+        }
       }
     }
 
     setProgress('导出完成');
-    toast.success(`导出图片成功（共 ${totalPages} 页）`);
+    toast.success(totalPages > 1 && totalPages <= MAX_STITCH_PAGES
+      ? `导出图片成功（共 ${totalPages} 页，已合并为一张长图）`
+      : `导出图片成功（共 ${totalPages} 页）`);
     await new Promise<void>((resolve) => setTimeout(resolve, 300));
   } catch (err: unknown) {
     logger.error('导出图片失败', err);
