@@ -736,7 +736,7 @@ export function buildReportPrintHtml(
 
   const sigName = (doctorName || '').trim() || '未签';
   const sigUrl = sigName === '未签' ? '' : getDoctorSignature(sigName);
-  const sigHeight = isScl90 ? 34 : 40;
+  const sigHeight = isScl90 ? 38 : 44;
   const sigHtml = sigUrl
     ? `<img src="${sigUrl}" alt="签名" height="${sigHeight}" style="display:inline-block;height:${sigHeight}px;width:auto;max-height:${sigHeight}px;max-width:180px;object-fit:contain;vertical-align:middle;" />`
     : sigName;
