@@ -1130,9 +1130,18 @@ const ReportContent: React.FC<ReportContentProps> = ({
       parts.push(`测评结果属于【${safeResultLevel}】水平。`);
     }
 
-    // 3. 核心解读：优先用 interpretation，其次用 diagnosis，再其次根据 level 文案生成
-    const interpretation = currentLevelInfo?.interpretation?.trim();
-    const diagnosis = currentLevelInfo?.diagnosis?.trim();
+    // 3. 核心解读：优先用 interpretation，其次用 diagnosis。
+    // 若 resultLevel 是记录里的阳性判定、但量表 levels 里没有同名档位（如 MDQ 筛查阳性），
+    // 不能回退到区间档位的“临界”解读，必须使用记录自身诊断，避免“阳性+临界”自相矛盾。
+    const levelInfoMatchesLevel = currentLevelInfo?.level === safeResultLevel;
+    const interpretation = levelInfoMatchesLevel
+      ? currentLevelInfo?.interpretation?.trim()
+      : '';
+    const diagnosis = levelInfoMatchesLevel
+      ? currentLevelInfo?.diagnosis?.trim()
+      : (safeResultDiagnosis && safeResultDiagnosis !== '暂无诊断信息'
+        ? safeResultDiagnosis
+        : currentLevelInfo?.diagnosis?.trim());
     if (interpretation) {
       parts.push(interpretation);
     } else if (diagnosis) {
@@ -1186,6 +1195,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
     safeTotalScore,
     standardScore,
     safeResultLevel,
+    safeResultDiagnosis,
     currentLevelInfo,
     scale.scoreRule.toStandard,
     scale.key,

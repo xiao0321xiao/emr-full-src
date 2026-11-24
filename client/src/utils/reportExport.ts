@@ -537,6 +537,7 @@ const buildResultInterpretation = (
   resultLevel: string,
   factorScores: Record<string, number>,
   factorEntries: Array<[string, ScaleFactor]>,
+  recordDiagnosis = '',
 ): string => {
   const parts: string[] = [];
 
@@ -553,14 +554,22 @@ const buildResultInterpretation = (
   }
 
   const levels = scale.scoreRule.levels ?? [];
+  const byName = levels.find((l) => l.level === resultLevel);
   const levelInfo =
-    levels.find((l) => l.level === resultLevel) ||
+    byName ||
     levels.find((l) => totalScore >= l.min && totalScore <= l.max) ||
     levels[0] ||
     null;
+  const levelInfoMatchesLevel = byName?.level === resultLevel;
 
-  const interpretation = levelInfo?.interpretation?.trim();
-  const diagnosis = levelInfo?.diagnosis?.trim();
+  const interpretation = levelInfoMatchesLevel
+    ? levelInfo?.interpretation?.trim()
+    : '';
+  const diagnosis = levelInfoMatchesLevel
+    ? levelInfo?.diagnosis?.trim()
+    : (recordDiagnosis && recordDiagnosis !== '暂无诊断信息'
+      ? recordDiagnosis
+      : levelInfo?.diagnosis?.trim());
   if (interpretation) {
     parts.push(interpretation);
   } else if (diagnosis) {
@@ -640,6 +649,7 @@ function buildReportPrintHtml(
     resultLevel,
     factorScores,
     factorEntries,
+    resultDiagnosis,
   );
   const scoreLevels = scale.scoreRule.levels ?? [];
 
