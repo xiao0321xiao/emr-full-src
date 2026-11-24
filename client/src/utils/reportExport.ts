@@ -549,43 +549,69 @@ const buildResultInterpretation = (
     parts.push(`本次测评总分为 ${totalScore} 分。`);
   }
 
-  if (resultLevel && resultLevel !== '未评定') {
-    parts.push(`测评结果属于【${resultLevel}】水平。`);
-  }
-
-  const levels = scale.scoreRule.levels ?? [];
-  const byName = levels.find((l) => l.level === resultLevel);
-  const levelInfo =
-    byName ||
-    levels.find((l) => totalScore >= l.min && totalScore <= l.max) ||
-    levels[0] ||
-    null;
-  const levelInfoMatchesLevel = byName?.level === resultLevel;
-
-  const interpretation = levelInfoMatchesLevel
-    ? levelInfo?.interpretation?.trim()
-    : '';
-  const diagnosis = levelInfoMatchesLevel
-    ? levelInfo?.diagnosis?.trim()
-    : (recordDiagnosis && recordDiagnosis !== '暂无诊断信息'
-      ? recordDiagnosis
-      : levelInfo?.diagnosis?.trim());
-  if (interpretation) {
-    parts.push(interpretation);
-  } else if (diagnosis) {
-    parts.push(diagnosis);
-  } else {
-    const lv = resultLevel || '未评定';
-    if (lv.includes('阴性') || lv.includes('无') || lv.includes('正常') || lv.includes('良好')) {
-      parts.push('整体心理状态较为平稳，未发现明显的症状表现，社会功能基本完好。');
-    } else if (lv.includes('轻度') || lv.includes('可能') || lv.includes('中等')) {
-      parts.push('存在一定程度的症状表现，对日常生活和情绪状态有轻度影响，但尚未严重损害社会功能。');
-    } else if (lv.includes('中度')) {
-      parts.push('症状表现较为明显，已经对日常功能和情绪状态造成中等程度的影响，需要引起重视。');
-    } else if (lv.includes('重度') || lv.includes('严重') || lv.includes('极重') || lv.includes('阳性')) {
-      parts.push('症状表现突出且严重，已对日常生活、工作学习和社会功能造成明显损害。');
+  if (scale.specialReport === 'epq') {
+    const readT = (key: string): number | null => {
+      const direct = factorScores[key];
+      if (typeof direct === 'number') return direct;
+      const matched = Object.entries(factorScores).find(([name]) => name.startsWith(key));
+      return matched && typeof matched[1] === 'number' ? matched[1] : null;
+    };
+    const eT = readT('E');
+    const nT = readT('N');
+    if (eT !== null && nT !== null) {
+      const temperament =
+        eT > 50 && nT > 50
+          ? '胆汁质（外向、不稳定）'
+          : eT > 50
+            ? '多血质（外向、稳定）'
+            : nT > 50
+              ? '抑郁质（内向、不稳定）'
+              : '粘液质（内向、稳定）';
+      parts.push(
+        `根据 EPQ 艾森克人格问卷测评结果，您的气质类型为${temperament}（E=${eT.toFixed(1)}，N=${nT.toFixed(1)}）。`,
+      );
     } else {
-      parts.push('建议结合临床访谈和进一步评估以明确当前心理状态。');
+      parts.push('EPQ 为人格测验，结果按各维度分析解释，不评定严重程度等级。');
+    }
+  } else {
+    if (resultLevel && resultLevel !== '未评定') {
+      parts.push(`测评结果属于【${resultLevel}】水平。`);
+    }
+
+    const levels = scale.scoreRule.levels ?? [];
+    const byName = levels.find((l) => l.level === resultLevel);
+    const levelInfo =
+      byName ||
+      levels.find((l) => totalScore >= l.min && totalScore <= l.max) ||
+      levels[0] ||
+      null;
+    const levelInfoMatchesLevel = byName?.level === resultLevel;
+
+    const interpretation = levelInfoMatchesLevel
+      ? levelInfo?.interpretation?.trim()
+      : '';
+    const diagnosis = levelInfoMatchesLevel
+      ? levelInfo?.diagnosis?.trim()
+      : (recordDiagnosis && recordDiagnosis !== '暂无诊断信息'
+        ? recordDiagnosis
+        : levelInfo?.diagnosis?.trim());
+    if (interpretation) {
+      parts.push(interpretation);
+    } else if (diagnosis) {
+      parts.push(diagnosis);
+    } else {
+      const lv = resultLevel || '未评定';
+      if (lv.includes('阴性') || lv.includes('无') || lv.includes('正常') || lv.includes('良好')) {
+        parts.push('整体心理状态较为平稳，未发现明显的症状表现，社会功能基本完好。');
+      } else if (lv.includes('轻度') || lv.includes('可能') || lv.includes('中等')) {
+        parts.push('存在一定程度的症状表现，对日常生活和情绪状态有轻度影响，但尚未严重损害社会功能。');
+      } else if (lv.includes('中度')) {
+        parts.push('症状表现较为明显，已经对日常功能和情绪状态造成中等程度的影响，需要引起重视。');
+      } else if (lv.includes('重度') || lv.includes('严重') || lv.includes('极重') || lv.includes('阳性')) {
+        parts.push('症状表现突出且严重，已对日常生活、工作学习和社会功能造成明显损害。');
+      } else {
+        parts.push('建议结合临床访谈和进一步评估以明确当前心理状态。');
+      }
     }
   }
 
@@ -624,6 +650,7 @@ function buildReportPrintHtml(
   const factorScores = recalcFactorScores(scale, record);
   const factorEntries = scale.factors ? Object.entries(scale.factors) : [];
   const isScl90 = scale.specialReport === 'scl90';
+  const isEpq = scale.specialReport === 'epq';
   const userName = record.isAnonymous ? '匿名' : record.userName;
   const testDate = formatDate(record.createdAt);
   const recalculatedResult = calculateScore(scale, record.answers || [], record.gender);
@@ -738,8 +765,8 @@ function buildReportPrintHtml(
       ${isStandardized
         ? `<div><span style="font-weight:600;">总粗分：</span><span style="font-weight:700;font-size:18px;">${rawTotalScore}</span><span style="font-weight:600;margin-left:24px;">标准分：</span><span style="font-weight:700;font-size:18px;">${totalScore}</span></div>`
         : `<div><span style="font-weight:600;">总分：</span><span style="font-weight:700;font-size:18px;">${totalScore}</span></div>`}
-      <div><span style="font-weight:600;">严重程度：</span><span style="font-weight:700;color:${levelColor};">${resultLevel}</span></div>
-      <div><span style="font-weight:600;">临床诊断提示：</span>${resultDiagnosis}</div>
+      ${isEpq ? '' : `<div><span style="font-weight:600;">严重程度：</span><span style="font-weight:700;color:${levelColor};">${resultLevel}</span></div>`}
+      ${isEpq ? '' : `<div><span style="font-weight:600;">临床诊断提示：</span>${resultDiagnosis}</div>`}
     </div>
   </div>
 
@@ -750,7 +777,7 @@ function buildReportPrintHtml(
     </div>
   </div>
 
-  ${scoreLevels.length > 0 ? `
+  ${!isEpq && scoreLevels.length > 0 ? `
   <div style="margin-bottom:6px;">
     <div style="font-size:15px;font-weight:700;color:#2b6cb0;margin-bottom:6px;padding-left:8px;border-left:4px solid #2b6cb0;">得分梯度</div>
     <div style="font-size:14px;line-height:1.9;">
