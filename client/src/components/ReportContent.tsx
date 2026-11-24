@@ -1535,7 +1535,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
   const chartHeight = Math.max(200, displayFactorEntries.length * 36 + 60);
 
   // SCL-90 专用：10 因子柱状图高度加大
-  const scl90ChartHeight = displayFactorEntries.length >= 9 ? 340 : chartHeight;
+  const scl90ChartHeight = displayFactorEntries.length >= 9 ? 300 : chartHeight;
 
   const reportStyles: React.CSSProperties = {
     fontFamily: '"SimSun", "宋体", "Microsoft YaHei", sans-serif',
@@ -3022,6 +3022,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
       {/* 7. 维度分析：表格 + 柱状图（EPQ/Kinsey/VIA 有专用报告，跳过通用维度分析） */}
       {hasValidFactors && !epqData && !kinseyData && !viaData && (
         <div className="report-section report-section-factors">
+          <div className="report-keep-together">
           <div style={sectionTitleStyle}>维度分析</div>
           <table
             style={{
@@ -3130,7 +3131,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
                     <td
                       style={{
                         border: `1px solid ${BORDER_COLOR}`,
-                        padding: '5px 4px',
+                        padding: '4px 4px',
                         textAlign: 'center',
                       }}
                     >
@@ -3139,7 +3140,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
                     <td
                       style={{
                         border: `1px solid ${BORDER_COLOR}`,
-                        padding: '5px 6px',
+                        padding: '4px 6px',
                         textAlign: 'left',
                       }}
                     >
@@ -3148,7 +3149,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
                     <td
                       style={{
                         border: `1px solid ${BORDER_COLOR}`,
-                        padding: '5px 4px',
+                        padding: '4px 4px',
                         textAlign: 'center',
                         fontWeight: 'bold',
                       }}
@@ -3158,7 +3159,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
                     <td
                       style={{
                         border: `1px solid ${BORDER_COLOR}`,
-                        padding: '5px 4px',
+                        padding: '4px 4px',
                         textAlign: 'center',
                         fontWeight: 'bold',
                       }}
@@ -3171,7 +3172,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
                     <td
                       style={{
                         border: `1px solid ${BORDER_COLOR}`,
-                        padding: '5px 4px',
+                        padding: '4px 4px',
                         textAlign: 'center',
                         color: '#666',
                       }}
@@ -3181,7 +3182,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
                     <td
                       style={{
                         border: `1px solid ${BORDER_COLOR}`,
-                        padding: '5px 4px',
+                        padding: '4px 4px',
                         textAlign: 'center',
                         color: sev.color,
                         fontWeight: 'bold',
@@ -3194,10 +3195,11 @@ const ReportContent: React.FC<ReportContentProps> = ({
               })}
             </tbody>
           </table>
+          </div>
 
           {/* 维度分析柱状图 */}
           {chartOption && (
-            <div className="chart-block chart-bar-factors" style={{ margin: '8px 0 12px', textAlign: 'center' }}>
+            <div className="chart-block chart-bar-factors" style={{ margin: '4px 0 8px', textAlign: 'center' }}>
               <ReactECharts
                 option={chartOption}
                 style={{ height: scl90ChartHeight, width: '100%' }}
