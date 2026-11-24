@@ -302,6 +302,14 @@ export class SyncService {
       return this.upsertDiagnoses(rows);
     }
 
+    /* assessment_codes 在平台库里只有 INSERT/DELETE 权限，UPDATE 被 RLS 拒绝。
+       本地生成的专属码只需要“新建后让线上扫码能看到”，状态由线上提交时自己更新；
+       这里改成 INSERT ... ON CONFLICT DO NOTHING，避开 UPDATE 权限，重复码不报错。 */
+    if (table === 'assessment_codes') {
+      await this.upsertRowsById(table, rows, true);
+      return rows.length;
+    }
+
     await this.upsertRowsById(table, rows);
     return rows.length;
   }
@@ -348,7 +356,11 @@ export class SyncService {
    * 按 id 主键批量 upsert（通用逻辑）。动态取第一行的 keys 作为列名，使用 ON CONFLICT (id) DO UPDATE。
    * 所有值通过参数化传入。
    */
-  private async upsertRowsById(table: WhitelistedTable, rows: Record<string, unknown>[]): Promise<void> {
+  private async upsertRowsById(
+    table: WhitelistedTable,
+    rows: Record<string, unknown>[],
+    onConflictDoNothing = false,
+  ): Promise<void> {
     const columns = Object.keys(rows[0]);
     if (columns.length === 0) return;
 
@@ -384,7 +396,14 @@ export class SyncService {
     const updateColumns = columns.filter((c: string) => c !== 'id');
 
     let query: SQL;
-    if (updateColumns.length === 0) {
+    if (onConflictDoNothing) {
+      /* 只插入、不更新：用于 assessment_codes 这类 UPDATE 被库权限拒绝的表。 */
+      query = sql`
+        INSERT INTO ${sql.identifier(table)} (${columnsSql})
+        VALUES ${valuesSql}
+        ON CONFLICT DO NOTHING
+      `;
+    } else if (updateColumns.length === 0) {
       // 只有 id 列，ON CONFLICT DO NOTHING
       query = sql`
         INSERT INTO ${sql.identifier(table)} (${columnsSql})
