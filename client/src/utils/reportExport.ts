@@ -747,7 +747,14 @@ export function buildReportPrintHtml(
         const epqKey = name.trim().charAt(0).toUpperCase();
         const raw = isEpq ? (epqRawScores[epqKey] ?? 0) : (factorScores[name] ?? 0);
         const count = factor.count || 1;
-        const avg = count > 0 ? raw / count : raw;
+        // SCL-90 等带 norm 的因子，recalcFactorScores 返回的已经是均分，
+        // 不能再除一次题目数，否则 Word 会显示“60 / 0.42”，与页面“60 / 5.00”不一致。
+        const avg =
+          factor.norm !== undefined || scale.scoreRule.factorCutOff !== undefined
+            ? raw
+            : count > 0
+              ? raw / count
+              : raw;
         const tScore = isEpq ? epqTScores[epqKey] : undefined;
         const severity = isEpq && typeof tScore === 'number'
           ? {
