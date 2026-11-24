@@ -5,6 +5,7 @@ import { logger } from '@lark-apaas/client-toolkit/logger';
 import { formatAge } from './format-age';
 import { exportA4PagedImages } from './export-a4-image';
 import { getDoctorSignature } from './doctor-signature';
+import hospitalEmblem from '@client/src/assets/hospital/nailong-emblem.png?inline';
 
 /**
  * 将节点内所有 img 的 src 预加载为 data URL
@@ -590,13 +591,22 @@ function buildReportPrintHtml(
 
   return `
 <div class="rpt-page" style="font-family:'SimSun','宋体',serif;font-size:14px;line-height:1.7;color:#1a202c;background:#fff;">
-  <div style="display:flex;align-items:flex-end;justify-content:space-between;padding-bottom:12px;margin-bottom:24px;border-bottom:2px solid #2b6cb0;">
-    <div style="font-size:22px;font-weight:700;color:#2b6cb0;letter-spacing:1px;">心理测评报告单</div>
-    <div style="text-align:right;font-size:13px;color:#4a5568;line-height:1.8;">
-      <div>报告编号：${generateReportNo(record.id, record.createdAt)}</div>
-      <div>测评日期：${testDate}</div>
-    </div>
+  <div style="text-align:right;font-size:13px;color:#4a5568;line-height:1.8;margin-bottom:6px;">
+    <div>报告编号：${generateReportNo(record.id, record.createdAt)}</div>
   </div>
+
+  <table border="0" align="center" style="border:none;border-collapse:collapse;margin:0 auto 6px auto;">
+    <tr>
+      <td style="border:none;padding:0;vertical-align:middle;"><img src="${hospitalEmblem}" alt="医院院徽" width="53" height="53" style="width:53px;height:53px;border-radius:50%;object-fit:cover;display:block;" /></td>
+      <td style="border:none;padding:0 0 0 12px;vertical-align:middle;text-align:left;">
+        <div style="font-family:'SimHei','黑体','STHeiti',sans-serif;font-size:18pt;font-weight:700;line-height:1.2;letter-spacing:2px;color:#000;white-space:nowrap;">奶龙国第一人民医院</div>
+        <div style="font-family:'Palatino','Palatino Linotype',Georgia,'Times New Roman',serif;font-style:italic;font-size:9pt;color:#4a5568;line-height:1.2;margin-top:2px;letter-spacing:1.5px;white-space:nowrap;">NAILONGGUO FIRST PEOPLE'S HOSPITAL</div>
+      </td>
+    </tr>
+  </table>
+
+  <div style="text-align:center;font-family:'SimHei','黑体','STHeiti',sans-serif;font-size:16pt;font-weight:700;letter-spacing:0.4em;text-indent:0.4em;line-height:1.2;color:#000;margin:2mm 0 4px 0;">心理测评报告单</div>
+  <div style="text-align:right;font-size:13px;color:#4a5568;line-height:1.8;">测评日期：${testDate}</div>
 
   <div style="text-align:center;font-size:24px;font-weight:700;margin:10px 0 24px;letter-spacing:4px;">${scale.name}</div>
 
