@@ -316,7 +316,11 @@ const ReportContent: React.FC<ReportContentProps> = ({
   const scl90Summary = useMemo(() => {
     if (scale.specialReport !== 'scl90') return null;
     if (safeAnswers.length === 0) return null;
-    const answers = safeAnswers;
+    // SCL-90 选项按 0-4 索引存储，计分口径为 1-5；
+    // 汇总指标必须先还原为 1-5，否则总均分/阳性症状均分会比总分低 1 分。
+    const answers = scale.oneBased === true
+      ? safeAnswers.map((v: number) => v + 1)
+      : safeAnswers;
     const total = answers.reduce((s: number, v: number) => s + v, 0);
     const totalAvg = total / 90;
     const positiveItems = answers.filter((s: number) => s >= 2).length;
