@@ -13,6 +13,8 @@ export interface AiOrderSuggestion {
   frequency?: string;
   route?: string;
   selected: boolean;
+  /** 剂量/频次经药品规格库校正的说明，医生勾选时核对 */
+  normalized?: string[];
 }
 
 const CATEGORY_KEYWORDS: Array<{ label: string; keys: string[] }> = [
