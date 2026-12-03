@@ -1,6 +1,6 @@
 import React, { useState, useCallback, useEffect, useRef, useMemo } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Home, Loader2, AlertCircle } from 'lucide-react';
+import { Home, Loader2, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { Button } from '@client/src/components/ui/button';
 import {
@@ -28,7 +28,7 @@ import {
   type BatchState,
 } from '@client/src/utils/batch-assessment';
 
-type AssessmentPhase = 'info' | 'quiz' | 'submitting';
+type AssessmentPhase = 'info' | 'quiz' | 'submitting' | 'done';
 
 export const AssessmentPage: React.FC = () => {
   usePageLoadTimer('assessment');
@@ -38,6 +38,8 @@ export const AssessmentPage: React.FC = () => {
   const clinicRecordId = searchParams.get('clinicRecordId');
   const assessmentCode = searchParams.get('code');
   const taskId = searchParams.get('taskId');
+  // 医生开具（专属码/门诊开单）与患者自助分流：前者答完不出报告，由医师出 AI 综合报告单
+  const isDoctorOrdered = Boolean(clinicRecordId || assessmentCode);
 
   const scale = useMemo(() => {
     if (!scaleKey) return undefined;
@@ -357,14 +359,25 @@ export const AssessmentPage: React.FC = () => {
             return;
           }
 
-          // 最后一个量表：清空队列，跳转到第一个量表的报告页并带 batchDone=1
+          // 最后一个量表：清空队列
           clearBatchState();
           setBatchState(null);
+          if (isDoctorOrdered) {
+            // 医生开具：不跳报告页，只提示由医师出具综合报告单
+            setPhase('done');
+            return;
+          }
           const firstRecordId = nextState.recordIds[0] ?? response.id;
           const reportUrl = clinicRecordId
             ? `/report/${firstRecordId}?from=clinic&clinicRecordId=${encodeURIComponent(clinicRecordId)}&batchDone=1`
             : `/report/${firstRecordId}?from=assistant&batchDone=1`;
           navigate(reportUrl);
+          return;
+        }
+
+        // 医生开具的单量表：同样不展示报告
+        if (isDoctorOrdered) {
+          setPhase('done');
           return;
         }
 
@@ -379,7 +392,7 @@ export const AssessmentPage: React.FC = () => {
         setPhase('quiz');
       }
     },
-     [scale, navigate, clinicRecordId, batchState, assessmentCode],
+     [scale, navigate, clinicRecordId, batchState, assessmentCode, isDoctorOrdered],
   );
 
   const handleBackHome = useCallback(() => {
@@ -586,6 +599,12 @@ export const AssessmentPage: React.FC = () => {
           批量测评 第 {batchState.currentIndex + 1}/{batchState.scales.length} 个：{scale?.name ?? ''}
         </div>
       )}
+      {isDoctorOrdered && phase === 'info' && (
+        <div className="mb-3 rounded-lg border border-[#d69e2e]/40 bg-[#fffaf0] px-4 py-3 text-sm leading-6 text-[#975a16]">
+          本次为医师开具的检查，作答完成后结果将提交医师，由医师出具 AI 综合报告单，本页面不展示得分与解读。
+        </div>
+      )}
+
       {phase === 'info' && (
         <InfoForm
           scale={scale}
@@ -616,6 +635,23 @@ export const AssessmentPage: React.FC = () => {
           {submitError && (
             <p className="mt-2 text-sm text-red-500">{submitError}</p>
           )}
+        </div>
+      )}
+
+      {phase === 'done' && (
+        <div className="rounded-lg bg-white p-10 text-center shadow-sm">
+          <CheckCircle2 className="mx-auto mb-4 h-12 w-12 text-[#38a169]" />
+          <h2 className="text-xl font-semibold text-slate-800">本次检查已完成</h2>
+          <p className="mt-3 text-sm leading-7 text-slate-600">
+            您的作答记录与评分已提交，结果不在此页面展示。<br />
+            检查结果需经 AI 综合分析，请联系医师打印或导出综合报告单。
+          </p>
+          <div className="mt-6 flex justify-center gap-3">
+            <Button variant="outline" onClick={() => navigate('/')}>
+              <Home className="mr-1 h-4 w-4" />
+              返回首页
+            </Button>
+          </div>
         </div>
       )}
 
