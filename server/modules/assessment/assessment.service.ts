@@ -850,21 +850,23 @@ export class AssessmentService {
   async linkToClinicRecord(assessmentId: string, clinicRecordId: string): Promise<boolean> {
     const safeAssessmentId = this.safeUuid(assessmentId);
     const safeRecordId = this.safeUuid(clinicRecordId);
-    if (!safeAssessmentId || !safeRecordId) return false;
+    if (!safeAssessmentId || !safeRecordId) {
+      throw new BadRequestException('测评 id 或病历 id 格式不正确');
+    }
     const [record] = await this.db
       .select({ patientName: clinicRecords.patientName })
       .from(clinicRecords)
       .where(eq(clinicRecords.id, safeRecordId))
       .limit(1);
-    if (!record) return false;
+    if (!record) throw new NotFoundException('病历不存在');
     const [row] = await this.db
       .select({ userName: assessments.userName })
       .from(assessments)
-      .where(eq(assessments.id, safeAssessmentId))
+      .where(and(eq(assessments.id, safeAssessmentId), isNull(assessments.deletedAt)))
       .limit(1);
-    if (!row) return false;
+    if (!row) throw new NotFoundException('测评记录不存在');
     if (String(row.userName ?? '').trim() !== String(record.patientName ?? '').trim()) {
-      return false;
+      throw new ConflictException('测评姓名与病历患者姓名不一致，已拒绝关联');
     }
     await this.db
       .update(assessments)
