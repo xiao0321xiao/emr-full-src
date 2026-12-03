@@ -37,6 +37,8 @@ export interface ReliabilityResult {
   patternConsistency: number;
   straightLineDetected: boolean;
   details: string;
+  /** 历史记录缺失时按答案与总答题时长补算，非原始实时采集 */
+  backfilled?: boolean;
 }
 
 export interface CreateAssessmentRequest {

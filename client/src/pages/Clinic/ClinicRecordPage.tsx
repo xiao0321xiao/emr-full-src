@@ -1568,6 +1568,11 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
                           可靠性未评估
                         </span>
                       ) : null}
+                      {candidate.reliability?.backfilled ? (
+                        <span className="px-1.5 py-0.5 rounded bg-[#ebf8ff] text-[#2b6cb0] text-[10px] font-medium" title="根据历史答题记录与总答题时长补算，非原始实时采集">
+                          补算
+                        </span>
+                      ) : null}
                       {candidate.createdAt ? (
                         <span>{new Date(candidate.createdAt).toLocaleString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>
                       ) : null}

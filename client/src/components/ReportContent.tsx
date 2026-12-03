@@ -2044,6 +2044,22 @@ const ReportContent: React.FC<ReportContentProps> = ({
               >
                 整体可靠性：
                 {getReliabilityText(record.reliability?.level || 'unknown')}
+                {record.reliability.backfilled ? (
+                  <span
+                    style={{
+                      marginLeft: '8px',
+                      padding: '1px 6px',
+                      borderRadius: '4px',
+                      backgroundColor: '#ebf8ff',
+                      color: '#2b6cb0',
+                      fontSize: '11px',
+                      fontWeight: 'normal',
+                    }}
+                    title="根据历史答题记录与总答题时长补算，非原始实时采集"
+                  >
+                    历史补算
+                  </span>
+                ) : null}
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                 <span style={{ color: '#555' }}>答题速度</span>
