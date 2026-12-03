@@ -514,8 +514,9 @@ export class SyncService {
         const val = row[col];
         // 将 undefined 转为 null
         if (val === undefined) return sql`NULL`;
-        if (col === '_created_by' || col === '_updated_by') {
-          const profileId = String(val).replace(/[()]/g, '').trim();
+        if (col === '_created_by' || col === '_updated_by' || col === 'user_id') {
+          const profileId = String(val == null ? '' : val).replace(/[()]/g, '').trim();
+          if (!profileId) return sql`NULL`;
           // user_profile 是平台自定义复合类型，必须 ROW(id)::user_profile
           return sql`ROW(${profileId})::user_profile`;
         }
