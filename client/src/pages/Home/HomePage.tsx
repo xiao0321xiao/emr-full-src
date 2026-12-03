@@ -80,8 +80,8 @@ const HomePage = () => {
   const displayScales = useMemo(() => {
     return SCALE_LIST_FOR_EXAM.filter((s) => {
       const assessor = s.assessor ?? getScaleAssessor(s.name);
-      // 患者自助端不展示医师/护士他评；无题本挂名条目不可作答，一并隐藏
-      return (assessor === 'self' || assessor === 'informant') && !s.noQuestions;
+      // 患者自助端只展示自评量表；医师/护士/知情者他评与无题本挂名条目一并隐藏
+      return assessor === 'self' && !s.noQuestions;
     }).map((s) => {
       const fullScale = scales[s.key];
       const assessor = s.assessor ?? getScaleAssessor(s.name);
