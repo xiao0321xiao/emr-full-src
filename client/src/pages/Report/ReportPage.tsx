@@ -25,6 +25,9 @@ const ReportPage: React.FC = () => {
 
   const from = searchParams.get('from') || '';
   const clinicRecordId = searchParams.get('clinicRecordId') || '';
+  /* 医生在病历页“候选报告”里预览时强制显示作答可靠性，避免低质量作答被当成可信结论；
+     患者端仍按后台 enable_reliability 设置决定是否展示。 */
+  const clinicalPreview = searchParams.get('preview') === '1';
   const fromLabel = from === 'clinic' ? '模拟门诊'
     : from === 'his' ? '模拟门诊'
     : from === 'admin' ? '管理后台'
@@ -104,7 +107,7 @@ const ReportPage: React.FC = () => {
       .then(([data, settings]) => {
         if (cancelled) return;
         setRecord(data);
-        setShowReliability(settings.enableReliability);
+        setShowReliability(Boolean(settings.enableReliability) || clinicalPreview);
       })
       .catch((err: unknown) => {
         if (cancelled) return;
@@ -117,7 +120,7 @@ const ReportPage: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [recordId]);
+  }, [recordId, clinicalPreview]);
 
   const scale = useMemo(() => {
     if (!record) return null;
