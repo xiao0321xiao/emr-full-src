@@ -1,0 +1,65 @@
+/**
+ * 导出 Word 前把内联 SVG 图表栅格化为 PNG。
+ * html-docx-js 只能内嵌 <img>，SVG 会被丢弃；这里按 viewBox 尺寸 2 倍渲染成白底 PNG，
+ * 保证条形图、雷达图在 Word 里同样可见。转换失败的 SVG 保留原样，不影响其余内容。
+ */
+export async function replaceSvgWithPng(root: HTMLElement): Promise<void> {
+  const svgs = Array.from(root.querySelectorAll('svg'));
+  for (const svg of svgs) {
+    try {
+      let w = 0;
+      let h = 0;
+      const vb = svg.getAttribute('viewBox');
+      if (vb) {
+        const parts = vb.trim().split(/[\s,]+/).map(Number);
+        if (parts.length === 4 && parts[2] > 0 && parts[3] > 0) {
+          w = parts[2];
+          h = parts[3];
+        }
+      }
+      if (!w || !h) {
+        w = Number(svg.getAttribute('width')) || 600;
+        h = Number(svg.getAttribute('height')) || 200;
+      }
+
+      const clone = svg.cloneNode(true) as SVGSVGElement;
+      clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+      clone.setAttribute('width', String(w));
+      clone.setAttribute('height', String(h));
+
+      // 白底，避免 Word 里透明背景叠加灰底
+      const bg = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+      bg.setAttribute('x', '0');
+      bg.setAttribute('y', '0');
+      bg.setAttribute('width', String(w));
+      bg.setAttribute('height', String(h));
+      bg.setAttribute('fill', '#ffffff');
+      clone.insertBefore(bg, clone.firstChild);
+
+      const xml = new XMLSerializer().serializeToString(clone);
+      const img = new Image();
+      await new Promise<void>((resolve, reject) => {
+        img.onload = () => resolve();
+        img.onerror = () => reject(new Error('SVG 渲染失败'));
+        img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(xml)}`;
+      });
+
+      const scale = 2;
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(w * scale);
+      canvas.height = Math.round(h * scale);
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('canvas 不可用');
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+      const out = document.createElement('img');
+      out.src = canvas.toDataURL('image/png');
+      out.style.width = `${w}px`;
+      out.style.height = `${h}px`;
+      out.style.display = 'block';
+      svg.parentNode?.replaceChild(out, svg);
+    } catch {
+      // 单个图表转换失败时保留 SVG，不阻断导出
+    }
+  }
+}
