@@ -8,9 +8,9 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
-import { eq, or, and, isNull, desc, count, gt, lt } from 'drizzle-orm';
+import { eq, or, and, isNull, desc, count, gt, lt, notExists } from 'drizzle-orm';
 import { pbkdf2Sync, randomBytes } from 'crypto';
-import { appUsers, userSessions, assessments, passwordResetCodes } from '@server/database/schema';
+import { appUsers, userSessions, assessments, assessmentCodes, passwordResetCodes } from '@server/database/schema';
  import { MailService } from '../mail/mail.service';
 import type {
   UserRegisterRequest,
@@ -474,9 +474,16 @@ export class UsersService {
      }
 
      // 已绑定的记录 + 匿名但姓名匹配的历史记录；
-     // 医生开具（关联门诊病历）的测评不进患者自助列表，结果只由医师在综合报告单出具
+     // 医生开具的测评（关联门诊病历 / 经专属测评码提交）不进患者自助列表，
+     // 结果只由医师在综合报告单出具。
      const whereClause = and(
        isNull(assessments.clinicRecordId),
+       notExists(
+         this.db
+           .select({ id: assessmentCodes.id })
+           .from(assessmentCodes)
+           .where(eq(assessmentCodes.assessmentId, assessments.id)),
+       ),
        or(
          eq(assessments.appUserId, userId),
          and(isNull(assessments.appUserId), or(...nameMatchConditions)),
