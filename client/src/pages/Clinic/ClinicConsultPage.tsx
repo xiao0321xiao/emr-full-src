@@ -127,7 +127,7 @@ import { loadSurgeryData, searchSurgeries } from '@client/src/data/surgery-loade
 import { useDoctors } from '@client/src/hooks/useDoctors';
 import { updateUser, listBeds } from '@client/src/api/his';
 import type { HisBed } from '@shared/api.interface';
-import { USAGE_OPTIONS } from '@client/src/data/drug-database';
+import { USAGE_OPTIONS, DRUG_LIST } from '@client/src/data/drug-database';
 import { EXTRA_DEPARTMENTS, getDeptIconName } from '@client/src/data/departments-extra';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import { DeptIcon } from '@client/src/components/ui/dept-icon';
@@ -389,10 +389,9 @@ const parseAiDose = (raw?: string): { amount?: string; unit?: string } => {
 };
 
 // 由疗程+频次+规格估算领用数量（仅片/粒/袋/支等可数剂型，拿不准就返回 undefined）
-const aiComputeQuantity = (days: string | undefined, frequency: string | undefined, specLabel?: string): string | undefined => {
-  const dayNum = Number(String(days || '').replace(/[^\d.]/g, ''));
+const aiComputeQuantity = (days: string | undefined, frequency: string | undefined, specLabel?: string): string | undefined => {  const dayNum = Number(String(days || '').replace(/[^\d.]/g, ''));
   if (!dayNum || dayNum <= 0) return undefined;
-  const pack = String(specLabel || '').match(/(\d+)\s*(片|粒|袋|支|瓶|贴|枚)/);
+  const pack = String(specLabel || '').match(/(\d+)\s*(片|粒|袋|支|贴|枚)/);
   if (!pack) return undefined;
   const perPack = Number(pack[1]);
   if (!perPack) return undefined;
@@ -404,6 +403,27 @@ const aiComputeQuantity = (days: string | undefined, frequency: string | undefin
   else if (/每\s*6\s*小时/.test(String(frequency))) perDay = 4;
   const packs = Math.ceil((dayNum * perDay) / perPack);
   return packs > 0 ? String(packs) : undefined;
+};
+
+// 本地药品库的默认用法/频次/剂量：AI 只给药名或漏项时兜底
+const DRUG_DEFAULT_INDEX = DRUG_LIST.map((d) => ({
+  key: `${d.genericName}`.toLowerCase().replace(/[\s\-_/（）()、:：]/g, ''),
+  brand: `${d.brandName}`.toLowerCase().replace(/[\s\-_/（）()、:：]/g, ''),
+  usage: d.defaultUsage,
+  frequency: d.defaultFrequency,
+  dosage: d.defaultDosage,
+}));
+const findDrugDefaults = (
+  names: Array<string | undefined>,
+): { usage?: string; frequency?: string; dosage?: string } | null => {
+  for (const n of names) {
+    const key = `${n || ''}`.toLowerCase().replace(/[\s\-_/（）()、:：]/g, '');
+    if (key.length < 2) continue;
+    const hit = DRUG_DEFAULT_INDEX.find((d) => d.key === key || d.brand === key)
+      || DRUG_DEFAULT_INDEX.find((d) => key.length >= 3 && (d.key.startsWith(key) || key.startsWith(d.key)));
+    if (hit) return { usage: hit.usage, frequency: hit.frequency, dosage: hit.dosage };
+  }
+  return null;
 };
 
 // 注入量表 AI 面板的本地候选清单：精简名 + 首缩写，约束模型只能从库内挑选、减少复述与编造
@@ -2385,7 +2405,8 @@ const ClinicConsultPage = () => {
       nextDose[label] = draft;
       nextDose[k] = draft;
       const spec = m?.specList?.[0] || m?.specifications?.[0] || m?.brandNames?.[0] || (g?.aliases || [])[0] || '';
-      const usageBits = [draft.dose, draft.frequency, draft.usage, draft.days ? `${draft.days}天` : '']
+      const libDef = findDrugDefaults([label, k]);
+      const usageBits = [draft.dose || libDef?.dosage, draft.frequency || libDef?.frequency, draft.usage || libDef?.usage, draft.days ? `${draft.days}天` : '']
         .filter(Boolean)
         .join(' · ');
       return {
@@ -3857,20 +3878,26 @@ const ClinicConsultPage = () => {
     setManufacturerSelectOpen(true);
   };
 
-  // 把 AI 处方草稿（剂量/频次/用法/疗程/数量）回填到新建的处方行
+  // 把 AI 处方草稿（剂量/频次/用法/疗程/数量）回填到新建的处方行；AI 漏给时用本地药品库默认用法用量兜底
   const applyAiDrugDose = (item: PrescriptionItem): void => {
-    const draft = aiDrugDoseRef.current[item.drugName || ''] || aiDrugDoseRef.current[item.drugKey];
-    if (!draft) return;
-    const dose = parseAiDose(draft.dose);
+    const draft = aiDrugDoseRef.current[item.drugName || ''] || aiDrugDoseRef.current[item.drugKey] || {};
+    const libDefaults = findDrugDefaults([
+      item.drugName,
+      item.customName,
+      medications[item.drugKey]?.genericName,
+      item.drugKey,
+    ]);
+    if (!draft.dose && !draft.frequency && !draft.usage && !libDefaults) return;
+    const dose = parseAiDose(draft.dose || libDefaults?.dosage);
     if (dose.amount) {
       item.dosageAmount = dose.unit ? `${dose.amount}${dose.unit}` : dose.amount;
       if (dose.unit) item.dosageUnit = dose.unit;
     }
-    const freq = normalizeAiFrequency(draft.frequency);
+    const freq = normalizeAiFrequency(draft.frequency || libDefaults?.frequency);
     if (freq.frequency) item.frequency = freq.frequency;
     if (freq.preset) item.frequencyPreset = freq.preset;
     if (freq.timing) item.timing = freq.timing;
-    const usage = normalizeAiUsage(draft.usage);
+    const usage = normalizeAiUsage(draft.usage || libDefaults?.usage);
     if (usage) {
       item.usage = usage;
       item.route = usage;
