@@ -743,7 +743,7 @@ export class AssessmentService {
     page: number = 1,
     pageSize: number = 20,
   ): Promise<SearchAssessmentsResponse> {
-    const conditions = [];
+    const conditions = [isNull(assessments.deletedAt)];
     if (userName) {
       conditions.push(like(assessments.userName, `%${userName}%`));
     }
