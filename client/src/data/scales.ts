@@ -106,6 +106,8 @@ export interface ScaleConfig {
   norms?: EpqNorms;
   /** 历史旧键记录无完整量表配置时的只读兜底标记，禁止按通用算法重算 */
   legacyRecord?: boolean;
+  /** 本地无题本/无常模的量表：禁止生成通用题本，也不参与在线作答与自动计分 */
+  noItemBank?: boolean;
   /** 评定角色；缺省时按名称由 getScaleAssessor 判定 */
   assessor?: ScaleAssessor;
 }
