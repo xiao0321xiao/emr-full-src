@@ -6125,10 +6125,10 @@ export const scales: Record<string, ScaleConfig> = {
       ],
     },
     factors: {
-      生理领域: { index: [2, 3, 4, 5, 6, 7], count: 6, desc: '评估身体功能、疼痛、精力、睡眠、行动能力和对药物的依赖。' },
-      心理领域: { index: [8, 9, 10, 11, 12, 13], count: 6, desc: '评估积极感受、思维记忆、自尊、身体意象、消极感受和精神信仰。' },
-      社会关系领域: { index: [14, 15, 16], count: 3, desc: '评估个人关系、社会支持和性生活满意度。' },
-      环境领域: { index: [17, 18, 19, 20, 21, 22], count: 6, desc: '评估财务、安全、居住环境、交通、休闲和医疗条件。' },
+      生理领域: { index: [2, 3, 4, 5, 6, 7], count: 6, maxScore: 30, positive: true, desc: '评估身体功能、疼痛、精力、睡眠、行动能力和对药物的依赖。' },
+      心理领域: { index: [8, 9, 10, 11, 12, 13], count: 6, maxScore: 30, positive: true, desc: '评估积极感受、思维记忆、自尊、身体意象、消极感受和精神信仰。' },
+      社会关系领域: { index: [14, 15, 16], count: 3, maxScore: 15, positive: true, desc: '评估个人关系、社会支持和性生活满意度。' },
+      环境领域: { index: [17, 18, 19, 20, 21, 22], count: 6, maxScore: 30, positive: true, desc: '评估财务、安全、居住环境、交通、休闲和医疗条件。' },
     },
     questions: [
       '您怎样评价您的生活质量？',
@@ -18751,9 +18751,9 @@ export const scales: Record<string, ScaleConfig> = {
       ],
     },
     factors: {
-      客观支持: { index: [1, 2, 3, 7], count: 4, desc: '反映从家人、朋友、同事等获得的实际支持资源' },
-      主观支持: { index: [0, 6, 8], count: 3, desc: '反映对社会支持的主观感受和满意程度' },
-      对支持的利用度: { index: [4, 5, 9], count: 3, desc: '反映对社会支持资源的利用和求助意愿' },
+      客观支持: { index: [1, 2, 3, 7], count: 4, maxScore: 16, positive: true, desc: '反映从家人、朋友、同事等获得的实际支持资源' },
+      主观支持: { index: [0, 6, 8], count: 3, maxScore: 12, positive: true, desc: '反映对社会支持的主观感受和满意程度' },
+      对支持的利用度: { index: [4, 5, 9], count: 3, maxScore: 12, positive: true, desc: '反映对社会支持资源的利用和求助意愿' },
     },
     remark: '注：社会支持评定量表（Social Support Rating Scale, SSRS）由肖水源编制，是评估社会支持水平的经典工具，包括客观支持、主观支持和对支持的利用度三个维度，共10个项目。得分越高表示社会支持水平越高。良好的社会支持是心理健康的重要保护因素。本测评结果仅供参考，不能替代专业诊断。',
     specialReport: 'default',
