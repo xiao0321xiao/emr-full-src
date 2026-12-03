@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
@@ -8,7 +8,12 @@ import {
   adminGetClinicRecord,
   adminUpdateClinicRecord,
  } from '@client/src/api/clinic';
-import { getAssessmentsByClinicRecordId } from '@client/src/api';
+import {
+  getAssessmentsByClinicRecordId,
+  listUnlinkedAssessments,
+  linkAssessmentToClinicRecord,
+  unlinkAssessmentFromClinicRecord,
+} from '@client/src/api';
 import { buildPrintHtml, printClinicRecord } from '@client/src/utils/clinic-print';
 import type {
   ClinicRecord,
@@ -33,6 +38,7 @@ import {
   Search,
   Plus,
   Trash2,
+  Link2,
 } from 'lucide-react';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import { getDepartmentDisplayName } from '@client/src/utils/department-map';
@@ -73,6 +79,18 @@ const DEPARTMENT_OPTIONS = [
   { value: '耳鼻喉科', label: '耳鼻喉科' },
   { value: '口腔科', label: '口腔科' },
 ];
+
+function normalizeGenderLabel_(value?: string): string {
+  const s = String(value || '').trim();
+  if (/男/.test(s)) return '男';
+  if (/女/.test(s)) return '女';
+  return '';
+}
+
+function parseAgeNumber_(value?: number | string): number | null {
+  const n = Number(String(value == null ? '' : value).replace(/[^\d.]/g, ''));
+  return Number.isFinite(n) ? Math.round(n) : null;
+}
 
 interface DoctorItem {
   id: string;
@@ -179,6 +197,12 @@ const AdminClinicDetailPage: React.FC = () => {
   const [assessmentResults, setAssessmentResults] = useState<ClinicAssessmentResult[]>([]);
   const [assessmentsLoading, setAssessmentsLoading] = useState(false);
   const [assessmentsError, setAssessmentsError] = useState('');
+  const [linkOpen, setLinkOpen] = useState(false);
+  const [linkLoading, setLinkLoading] = useState(false);
+  const [linkCandidates, setLinkCandidates] = useState<ClinicAssessmentResult[]>([]);
+  const [linkingId, setLinkingId] = useState<string | null>(null);
+  const [unlinkingId, setUnlinkingId] = useState<string | null>(null);
+  const [selectedLinkIds, setSelectedLinkIds] = useState<string[]>([]);
 
   useEffect(() => {
     if (!isAdmin) {
@@ -266,35 +290,177 @@ const AdminClinicDetailPage: React.FC = () => {
     }
   };
 
+  // 关联历史测评候选：按就诊日期接近度排序，并核对性别、年龄与作答可靠性
+  const visitDay = useMemo(() => {
+    const raw = record?.visitDate || record?.createdAt;
+    if (!raw) return null;
+    const d = new Date(raw);
+    if (!Number.isFinite(d.getTime())) return null;
+    return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000;
+  }, [record?.visitDate, record?.createdAt]);
+
+  const candidateDayGap = (createdAt?: string): number | null => {
+    if (visitDay === null || !createdAt) return null;
+    const d = new Date(createdAt);
+    if (!Number.isFinite(d.getTime())) return null;
+    const day = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000;
+    return Math.round(Math.abs(day - visitDay));
+  };
+
+  const candidateProfileIssues = (candidate: ClinicAssessmentResult): string[] => {
+    const issues: string[] = [];
+    const recordGender = normalizeGenderLabel_(record?.gender);
+    const candidateGender = normalizeGenderLabel_(candidate.gender);
+    if (recordGender && candidateGender && recordGender !== candidateGender) issues.push('性别不一致');
+    const recordAge = parseAgeNumber_(record?.age);
+    const candidateAge = parseAgeNumber_(candidate.age);
+    if (recordAge !== null && candidateAge !== null && recordAge !== candidateAge) {
+      issues.push(`年龄不一致（病历${recordAge}岁/报告${candidateAge}岁）`);
+    }
+    return issues;
+  };
+
+  const candidateReliabilityIssue = (candidate: ClinicAssessmentResult): string => {
+    const reliability = candidate.reliability;
+    if (!reliability) return '';
+    if (reliability.straightLineDetected) return '作答可靠性低：检测到连续相同选项';
+    if (reliability.level === 'low') return '作答可靠性低';
+    return '';
+  };
+
+  const isHighConfidenceCandidate = (candidate: ClinicAssessmentResult): boolean => {
+    const gap = candidateDayGap(candidate.createdAt);
+    return gap !== null
+      && gap <= 1
+      && candidateProfileIssues(candidate).length === 0
+      && !candidateReliabilityIssue(candidate);
+  };
+
+  const sortedLinkCandidates = useMemo(() => (
+    [...linkCandidates].sort((a, b) => {
+      const da = candidateDayGap(a.createdAt);
+      const db = candidateDayGap(b.createdAt);
+      if (da !== null && db !== null && da !== db) return da - db;
+      if (da === null && db !== null) return 1;
+      if (db === null && da !== null) return -1;
+      return (Date.parse(b.createdAt || '') || 0) - (Date.parse(a.createdAt || '') || 0);
+    })
+  ), [linkCandidates, visitDay]);
+
+  const highConfidenceCandidateIds = useMemo(() => (
+    sortedLinkCandidates.filter((candidate) => isHighConfidenceCandidate(candidate)).map((candidate) => candidate.id)
+  ), [sortedLinkCandidates, visitDay, record?.gender, record?.age]);
+
+  const loadAssessments = async (silent = false): Promise<void> => {
+    if (!id) return;
+    if (!silent) setAssessmentsLoading(true);
+    setAssessmentsError('');
+    try {
+      const results = await getAssessmentsByClinicRecordId(id);
+      setAssessmentResults(results || []);
+    } catch (err: unknown) {
+      logger.error('获取测评记录失败', err);
+      const axiosErr = err as {
+        response?: { data?: { error?: { message?: string } } };
+      };
+      setAssessmentsError(
+        axiosErr.response?.data?.error?.message || '加载测评记录失败',
+      );
+      setAssessmentResults([]);
+    } finally {
+      if (!silent) setAssessmentsLoading(false);
+    }
+  };
+
   // 加载测评记录
   useEffect(() => {
     if (!id) return;
-    let cancelled = false;
-    setAssessmentsLoading(true);
-    setAssessmentsError('');
-    (async () => {
-      try {
-        const results = await getAssessmentsByClinicRecordId(id);
-        if (cancelled) return;
-        setAssessmentResults(results || []);
-      } catch (err: unknown) {
-        if (cancelled) return;
-        logger.error('获取测评记录失败', err);
-        const axiosErr = err as {
-          response?: { data?: { error?: { message?: string } } };
-        };
-        setAssessmentsError(
-          axiosErr.response?.data?.error?.message || '加载测评记录失败',
-        );
-        setAssessmentResults([]);
-      } finally {
-        if (!cancelled) setAssessmentsLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
+    void loadAssessments();
   }, [id]);
+
+  const openLinkDialog = async (): Promise<void> => {
+    if (!record?.patientName?.trim()) {
+      toast.error('病历缺少患者姓名，无法筛选历史报告');
+      return;
+    }
+    setLinkOpen(true);
+    setLinkLoading(true);
+    setLinkCandidates([]);
+    setSelectedLinkIds([]);
+    try {
+      const rows = await listUnlinkedAssessments(record.patientName.trim());
+      setLinkCandidates(rows || []);
+    } catch (err) {
+      logger.warn('加载未关联历史测评失败', err);
+      toast.error('加载历史报告失败，请稍后重试');
+    } finally {
+      setLinkLoading(false);
+    }
+  };
+
+  const toggleLinkCandidate = (assessmentId: string): void => {
+    setSelectedLinkIds((prev) => (
+      prev.includes(assessmentId) ? prev.filter((item) => item !== assessmentId) : [...prev, assessmentId]
+    ));
+  };
+
+  const toggleAllLinkCandidates = (): void => {
+    setSelectedLinkIds((prev) => (
+      prev.length === sortedLinkCandidates.length ? [] : sortedLinkCandidates.map((item) => item.id)
+    ));
+  };
+
+  const selectHighConfidenceCandidates = (): void => {
+    setSelectedLinkIds(highConfidenceCandidateIds);
+  };
+
+  const handleLinkSelected = async (): Promise<void> => {
+    if (!id || selectedLinkIds.length === 0) return;
+    setLinkingId('__batch__');
+    let okCount = 0;
+    let failMsg = '';
+    try {
+      for (const assessmentId of selectedLinkIds) {
+        try {
+          const ok = await linkAssessmentToClinicRecord(assessmentId, id);
+          if (!ok) throw new Error('关联失败');
+          okCount += 1;
+        } catch (err) {
+          logger.warn('批量关联历史测评失败', err);
+          const data = (err as { response?: { data?: { message?: string; error?: { message?: string } } } })?.response?.data;
+          failMsg = data?.message || data?.error?.message || '关联失败，请核对姓名后重试';
+          break;
+        }
+      }
+      if (okCount > 0) toast.success(`已关联 ${okCount} 份历史报告`);
+      if (failMsg) {
+        toast.error(okCount > 0 ? `已关联 ${okCount} 份，剩余失败：${failMsg}` : failMsg);
+      }
+      setLinkOpen(false);
+      setSelectedLinkIds([]);
+      await loadAssessments(true);
+    } finally {
+      setLinkingId(null);
+    }
+  };
+
+  const handleUnlinkAssessment = async (assessmentId: string): Promise<void> => {
+    if (!id) return;
+    setUnlinkingId(assessmentId);
+    try {
+      const ok = await unlinkAssessmentFromClinicRecord(assessmentId, id);
+      if (!ok) throw new Error('取消关联失败');
+      toast.success('已取消关联，报告已回到未关联列表');
+      await loadAssessments(true);
+    } catch (err) {
+      logger.warn('取消关联历史测评失败', err);
+      const data = (err as { response?: { data?: { message?: string; error?: { message?: string } } } })?.response?.data;
+      const msg = data?.message || data?.error?.message;
+      toast.error(msg || '取消关联失败，请重试');
+    } finally {
+      setUnlinkingId(null);
+    }
+  };
 
   // 查看模式 iframe HTML（预加载签名 dataUrl + 默认盖章）
   const [viewHtml, setViewHtml] = useState<string>('');
@@ -635,6 +801,15 @@ const AdminClinicDetailPage: React.FC = () => {
             )}
             {!isEditing && (
               <>
+                <button
+                  onClick={() => void openLinkDialog()}
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-[13px] text-[#2b6cb0] border border-[#bee3f8] bg-[#ebf8ff] rounded-md hover:bg-[#bee3f8] transition-all"
+                  title="关联同名的未关联历史测评报告"
+                >
+                  <Link2 className="w-4 h-4" />
+                  关联历史报告
+                </button>
+                <div className="h-5 w-px bg-gray-200"></div>
                 <button
                   onClick={handlePrint}
                   className="flex items-center gap-1.5 px-3 py-1.5 text-[13px] text-gray-600 border border-gray-300 rounded-md hover:bg-gray-50 transition-all"
@@ -1434,13 +1609,23 @@ const AdminClinicDetailPage: React.FC = () => {
 
             {/* 心理测评记录 */}
             <div className="p-5 border-b border-gray-100">
-              <h3 className="text-[16px] font-bold text-gray-800 mb-3 flex items-center gap-2">
-                <span
-                  className="w-1 h-4 rounded-full"
-                  style={{ backgroundColor: '#3182ce' }}
-                ></span>
-                心理测评记录 ({assessmentResults.length})
-              </h3>
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="text-[16px] font-bold text-gray-800 flex items-center gap-2">
+                  <span
+                    className="w-1 h-4 rounded-full"
+                    style={{ backgroundColor: '#3182ce' }}
+                  ></span>
+                  心理测评记录 ({assessmentResults.length})
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => void openLinkDialog()}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 text-[13px] rounded-md border border-[#bee3f8] bg-[#ebf8ff] text-[#2b6cb0] hover:bg-[#bee3f8] transition-colors"
+                >
+                  <Link2 className="w-3.5 h-3.5" />
+                  关联历史报告
+                </button>
+              </div>
               {assessmentsLoading ? (
                 <div className="space-y-2">
                   {[0, 1].map((i) => (
@@ -1502,14 +1687,33 @@ const AdminClinicDetailPage: React.FC = () => {
                                 })
                               : ''}
                           </span>
+                          {candidateReliabilityIssue(result) ? (
+                            <span
+                              className="inline-flex items-center rounded px-1.5 py-0.5 text-[11px] font-medium bg-[#fff5f5] text-[#c53030] border border-[#feb2b2]"
+                              title={result.reliability?.details || candidateReliabilityIssue(result)}
+                            >
+                              可靠性低
+                            </span>
+                          ) : null}
                         </div>
                       </div>
-                      <UniversalLink
-                        to={`/report/${result.id}?from=admin&clinicRecordId=${encodeURIComponent(id || '')}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-center gap-1 text-[13px] text-[#3182ce] hover:text-[#2c5282] font-medium flex-shrink-0 ml-3"
-                      >
+                      <div className="flex items-center gap-2 flex-shrink-0 ml-3">
+                        {result.linkedManually ? (
+                          <button
+                            type="button"
+                            onClick={() => void handleUnlinkAssessment(result.id)}
+                            disabled={unlinkingId === result.id}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 text-[12px] border border-[#feb2b2] text-[#c53030] rounded-md hover:bg-[#fff5f5] disabled:opacity-60"
+                          >
+                            {unlinkingId === result.id ? '处理中…' : '取消关联'}
+                          </button>
+                        ) : null}
+                        <UniversalLink
+                          to={`/report/${result.id}?from=admin&clinicRecordId=${encodeURIComponent(id || '')}&preview=1`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex items-center gap-1 text-[13px] text-[#3182ce] hover:text-[#2c5282] font-medium flex-shrink-0"
+                        >
                         查看报告
                         <svg
                           className="w-3.5 h-3.5"
@@ -1525,6 +1729,7 @@ const AdminClinicDetailPage: React.FC = () => {
                           />
                         </svg>
                       </UniversalLink>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -2054,6 +2259,146 @@ const AdminClinicDetailPage: React.FC = () => {
           </DialogContent>
         </Dialog>
       </div>
+
+      <Dialog open={linkOpen} onOpenChange={setLinkOpen}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>关联历史测评报告</DialogTitle>
+            <div className="text-xs leading-5 text-[#4a5568]">
+              仅列出与本病历患者同名、且尚未关联任何病历的测评，按与就诊日期的接近程度排序。请核对性别、年龄、量表、日期与作答可靠性后手动选择，系统不会按姓名自动绑定。
+            </div>
+          </DialogHeader>
+          {(() => {
+            const lowCount = sortedLinkCandidates.filter((candidate) => candidateReliabilityIssue(candidate)).length;
+            if (lowCount === 0) return null;
+            return (
+              <div className="rounded-md border border-[#feb2b2] bg-[#fff5f5] px-3 py-2 text-xs leading-5 text-[#9b2c2c]">
+                已检测到 {lowCount} 条候选作答可靠性低，建议先点“报告”核对原始答卷，再决定是否关联。
+              </div>
+            );
+          })()}
+          <div className="flex items-center gap-3 text-xs text-[#4a5568]">
+            <label className="inline-flex items-center gap-1.5 cursor-pointer">
+              <Checkbox
+                checked={sortedLinkCandidates.length > 0 && selectedLinkIds.length === sortedLinkCandidates.length}
+                onCheckedChange={toggleAllLinkCandidates}
+                disabled={Boolean(linkingId) || sortedLinkCandidates.length === 0}
+              />
+              全选候选
+            </label>
+            {highConfidenceCandidateIds.length > 0 ? (
+              <button
+                type="button"
+                onClick={selectHighConfidenceCandidates}
+                disabled={Boolean(linkingId)}
+                className="text-[#2b6cb0] hover:underline disabled:opacity-60"
+              >
+                勾选高置信 ({highConfidenceCandidateIds.length})
+              </button>
+            ) : null}
+            <span className="ml-auto">已选 {selectedLinkIds.length} / {sortedLinkCandidates.length}</span>
+          </div>
+          <div className="max-h-[420px] overflow-y-auto space-y-2 pr-1">
+            {linkLoading ? (
+              <div className="py-8 text-center text-sm text-[#718096]">正在查询历史报告…</div>
+            ) : linkCandidates.length === 0 ? (
+              <div className="py-8 text-center text-sm text-[#a0aec0]">没有找到同名且未关联的历史报告</div>
+            ) : (
+              sortedLinkCandidates.map((candidate) => {
+                const gap = candidateDayGap(candidate.createdAt);
+                const profileIssues = candidateProfileIssues(candidate);
+                const reliabilityIssue = candidateReliabilityIssue(candidate);
+                return (
+                  <div key={candidate.id} className="flex items-center gap-2 p-3 bg-[#f7fafc] rounded-md">
+                    <Checkbox
+                      checked={selectedLinkIds.includes(candidate.id)}
+                      onCheckedChange={() => toggleLinkCandidate(candidate.id)}
+                      disabled={Boolean(linkingId)}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="text-sm font-medium text-[#1a202c] truncate">{candidate.scaleName}</div>
+                      <div className="text-xs text-[#718096] mt-0.5 flex flex-wrap items-center gap-3">
+                        <span>标准分：{candidate.totalScore ?? '-'}</span>
+                        <span>{candidate.resultLevel || '-'}</span>
+                        <span>性别：{normalizeGenderLabel_(candidate.gender) || '-'} · 年龄：{parseAgeNumber_(candidate.age) !== null ? `${parseAgeNumber_(candidate.age)}岁` : '-'}</span>
+                        {isHighConfidenceCandidate(candidate) ? (
+                          <span className="px-1.5 py-0.5 rounded bg-[#e6fffa] text-[#2c7a7b] text-[10px] font-medium">高置信</span>
+                        ) : null}
+                        {reliabilityIssue ? (
+                          <span
+                            className="px-1.5 py-0.5 rounded bg-[#fff5f5] text-[#c53030] text-[10px] font-medium"
+                            title={candidate.reliability?.details || reliabilityIssue}
+                          >
+                            可靠性低
+                          </span>
+                        ) : null}
+                        {candidate.createdAt ? (
+                          <span>{new Date(candidate.createdAt).toLocaleString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>
+                        ) : null}
+                        {gap !== null ? (
+                          <span className={gap <= 1 ? 'text-[#2f855a] font-medium' : gap <= 7 ? 'text-[#718096]' : 'text-[#b7791f]'}>
+                            {gap === 0 ? '同日' : gap === 1 ? '相差1天' : `相差${gap}天`}
+                          </span>
+                        ) : null}
+                        {profileIssues.length > 0 ? (
+                          <span className="text-[#c53030] font-medium">{profileIssues.join('；')}</span>
+                        ) : null}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <UniversalLink
+                        to={`/report/${candidate.id}?from=admin&clinicRecordId=${encodeURIComponent(id || '')}&preview=1`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center gap-1 px-2.5 py-1.5 text-[12px] border border-[#cbd5e0] text-[#475569] rounded-md hover:bg-white whitespace-nowrap"
+                        title="在新窗口查看完整报告"
+                      >
+                        报告
+                      </UniversalLink>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (!id) return;
+                          setLinkingId(candidate.id);
+                          try {
+                            const ok = await linkAssessmentToClinicRecord(candidate.id, id);
+                            if (!ok) throw new Error('关联失败');
+                            toast.success('历史报告已关联到本病历');
+                            setLinkCandidates((prev) => prev.filter((item) => item.id !== candidate.id));
+                            setSelectedLinkIds((prev) => prev.filter((item) => item !== candidate.id));
+                            await loadAssessments(true);
+                          } catch (err) {
+                            const data = (err as { response?: { data?: { message?: string; error?: { message?: string } } } })?.response?.data;
+                            toast.error(data?.message || data?.error?.message || '关联失败，请核对姓名后重试');
+                          } finally {
+                            setLinkingId(null);
+                          }
+                        }}
+                        disabled={Boolean(linkingId)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[12px] rounded-md bg-[#3182ce] text-white hover:bg-[#2b6cb0] disabled:opacity-60 whitespace-nowrap"
+                      >
+                        {linkingId === candidate.id ? '处理中…' : '关联'}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+          <DialogFooter className="pt-3 border-t border-gray-100" style={{ display: 'flex', flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
+            <Button variant="outline" onClick={() => setLinkOpen(false)}>
+              关闭
+            </Button>
+            <Button
+              onClick={() => void handleLinkSelected()}
+              disabled={selectedLinkIds.length === 0 || Boolean(linkingId)}
+              style={{ backgroundColor: '#3182ce' }}
+            >
+              {linkingId === '__batch__' ? '关联中…' : `关联选中 (${selectedLinkIds.length})`}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
