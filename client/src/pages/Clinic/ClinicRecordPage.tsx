@@ -111,6 +111,7 @@ const ClinicRecordPage = () => {
   const [signatureDataUrls, setSignatureDataUrls] = useState<Record<string, string>>({});
   const [externalEntry, setExternalEntry] = useState<{ key: string; name: string; maxScore: number | null } | null>(null);
   const [externalScore, setExternalScore] = useState('');
+  const [externalLevel, setExternalLevel] = useState('');
   const [externalSaving, setExternalSaving] = useState(false);
 
   // 本单开具的医师/护士他评量表：仅这类量表从这里进入评定，患者扫码页不再显示
@@ -318,6 +319,7 @@ const ClinicRecordPage = () => {
       maxScore: Number.isFinite(ruleMax) && ruleMax > 0 ? ruleMax : itemMax,
     });
     setExternalScore('');
+    setExternalLevel('');
   };
 
   const handleSaveExternalResult = async (): Promise<void> => {
@@ -333,7 +335,13 @@ const ClinicRecordPage = () => {
       return;
     }
     const scale = scales[externalEntry.key];
-    const level = scale?.scoreRule?.levels?.find((item) => score >= item.min && score <= item.max);
+    const levels = scale?.scoreRule?.levels || [];
+    const level = levels.find((item) => score >= item.min && score <= item.max);
+    if (levels.length === 0 && !externalLevel) {
+      toast.error('该量表未配置内置分级，请选择评定结论');
+      return;
+    }
+    const chosenLevel = level?.level || externalLevel;
     setExternalSaving(true);
     try {
       const patientShape = record as ClinicRecord & { education?: string; maritalStatus?: string };
@@ -349,8 +357,10 @@ const ClinicRecordPage = () => {
         answers: [],
         totalScore: score,
         factorScores: {},
-        resultLevel: level?.level || '外部施测',
-        resultDiagnosis: level?.diagnosis || `外部施测原始分 ${score} 分，请结合外部施测原始报告判断。`,
+        resultLevel: chosenLevel || '外部施测',
+        resultDiagnosis:
+          level?.diagnosis ||
+          `外部施测原始分 ${score} 分${chosenLevel ? `，评定结论：${chosenLevel}` : ''}，请结合外部施测原始报告判断。`,
         resultSuggestion: level?.suggestion || '建议结合外部施测原始报告与临床面谈综合判断。',
         symptomDescription: '外部施测结果录入',
         reliability: null,
@@ -1436,9 +1446,10 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
       <Dialog open={Boolean(externalEntry)} onOpenChange={(open) => { if (!open && !externalSaving) setExternalEntry(null); }}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>{externalEntry?.name || ''} 外部施测录入</DialogTitle>
+            <DialogTitle>外部施测结果录入</DialogTitle>
             <DialogDescription>
-              该量表暂无电子题本。请先按标准流程完成外部施测，再录入原始总分；有内置分级时会自动匹配，无内置分级时按“外部施测”记录。
+              <span className="font-medium text-slate-700">{externalEntry?.name}</span>
+              {' '}暂无电子题本。请先按标准流程完成外部施测，再录入原始总分；有内置分级时会自动匹配，无内置分级时按“外部施测”记录。
             </DialogDescription>
           </DialogHeader>
           {externalEntry && (
@@ -1456,10 +1467,30 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
                   autoFocus
                 />
               </label>
+              {!scales[externalEntry.key]?.scoreRule?.levels?.length && (
+                <label className="block text-sm text-slate-700">
+                  评定结论
+                  <select
+                    value={externalLevel}
+                    onChange={(event) => setExternalLevel(event.target.value)}
+                    className="mt-1 w-full px-3 py-2 border border-slate-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-blue-400"
+                  >
+                    <option value="">请选择</option>
+                    <option value="未见明显异常">未见明显异常</option>
+                    <option value="轻度">轻度</option>
+                    <option value="中度">中度</option>
+                    <option value="重度">重度</option>
+                    <option value="需进一步评估">需进一步评估</option>
+                  </select>
+                  <span className="mt-1 block text-xs text-slate-500">
+                    该量表无内置分级，由医师根据外部报告选择，写入报告结论。
+                  </span>
+                </label>
+              )}
               <div className="text-xs text-slate-500">
                 {externalEntry.maxScore !== null
                   ? `可录入范围 0～${externalEntry.maxScore} 分`
-                  : '该量表未配置内置分级，录入后按“外部施测”记录'}
+                  : '该量表未配置内置分级，录入后按所选评定结论记录'}
                 {Number.isFinite(Number(externalScore)) && externalScore !== '' && (() => {
                   const matched = scales[externalEntry.key]?.scoreRule?.levels?.find(
                     (item) => Number(externalScore) >= item.min && Number(externalScore) <= item.max,

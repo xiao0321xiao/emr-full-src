@@ -114,6 +114,10 @@ export class AssessmentService {
     }
     const requestedClinicRecordId = this.safeUuid(dto.clinicRecordId);
     let safeClinicRecordId = requestedClinicRecordId;
+    /* 扫码测评码本身是一次性凭证：一张新码代表一次新的评测任务，
+       同一患者既往做过同名量表不应再被历史记录拦住。
+       只有未带测评码的手工发起的测评，才按病历/患者身份做兜底防重。 */
+    const issuedByCode = Boolean(dto.assessmentCode);
     if (requestedClinicRecordId) {
       /* 扫码测评常带着本地 EMR 的病历号，这个病历在云端库里可能并不存在。
          直接写 clinic_record_id 会撞外键，Postgres 抛 500，前端就一直卡在“正在提交”。
@@ -129,42 +133,46 @@ export class AssessmentService {
         );
         safeClinicRecordId = undefined;
 
-        /* 云端病历缺失时，专属测评仍按“病历号 + 患者身份 + 量表”兜底防重：
-           同一患者在该任务下已提交过同一量表，不允许再次作答。 */
-        const identityName = dto.userName?.trim();
-        const identityAge = String(dto.age ?? '').trim();
-        const identityGender = this.normalizeGender(dto.gender);
-        if (identityName && identityGender && identityAge) {
-          const duplicate = await this.db
-            .select({ id: assessments.id })
-            .from(assessments)
-            .where(
-              and(
-                eq(assessments.userName, identityName),
-                or(eq(assessments.gender, dto.gender), eq(assessments.gender, identityGender)),
-                eq(assessments.age, identityAge),
-                eq(assessments.scaleKey, dto.scaleKey),
-              ),
-            )
-            .limit(1);
-          if (duplicate.length > 0) {
-            throw new ConflictException('该患者已完成此测评，请勿重复提交');
+        if (!issuedByCode) {
+          /* 云端病历缺失时，手工发起的测评仍按“患者身份 + 量表”兜底防重：
+             同一患者在该任务下已提交过同一量表，不允许再次作答。 */
+          const identityName = dto.userName?.trim();
+          const identityAge = String(dto.age ?? '').trim();
+          const identityGender = this.normalizeGender(dto.gender);
+          if (identityName && identityGender && identityAge) {
+            const duplicate = await this.db
+              .select({ id: assessments.id })
+              .from(assessments)
+              .where(
+                and(
+                  eq(assessments.userName, identityName),
+                  or(eq(assessments.gender, dto.gender), eq(assessments.gender, identityGender)),
+                  eq(assessments.age, identityAge),
+                  eq(assessments.scaleKey, dto.scaleKey),
+                ),
+              )
+              .limit(1);
+            if (duplicate.length > 0) {
+              throw new ConflictException('该患者已完成此测评，请勿重复提交');
+            }
           }
         }
       } else {
         values.clinicRecordId = requestedClinicRecordId;
-        const existing = await this.db
-          .select({ id: assessments.id })
-          .from(assessments)
-          .where(
-            and(
-              eq(assessments.clinicRecordId, requestedClinicRecordId),
-              eq(assessments.scaleKey, dto.scaleKey),
-            ),
-          )
-          .limit(1);
-        if (existing.length > 0) {
-          throw new ConflictException('该病历已完成此测评，请勿重复提交');
+        if (!issuedByCode) {
+          const existing = await this.db
+            .select({ id: assessments.id })
+            .from(assessments)
+            .where(
+              and(
+                eq(assessments.clinicRecordId, requestedClinicRecordId),
+                eq(assessments.scaleKey, dto.scaleKey),
+              ),
+            )
+            .limit(1);
+          if (existing.length > 0) {
+            throw new ConflictException('该病历已完成此测评，请勿重复提交');
+          }
         }
       }
     }
