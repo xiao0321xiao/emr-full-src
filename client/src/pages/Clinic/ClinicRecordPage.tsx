@@ -159,10 +159,21 @@ const ClinicRecordPage = () => {
     return issues;
   }, [record?.gender, record?.age]);
 
+  const candidateReliabilityIssue = useCallback((candidate: ClinicAssessmentResult): string => {
+    const reliability = candidate.reliability;
+    if (!reliability) return '';
+    if (reliability.straightLineDetected) return '作答可靠性低：检测到连续相同选项';
+    if (reliability.level === 'low') return '作答可靠性低';
+    return '';
+  }, []);
+
   const isHighConfidenceCandidate = useCallback((candidate: ClinicAssessmentResult): boolean => {
     const gap = candidateDayGap(candidate.createdAt);
-    return gap !== null && gap <= 1 && candidateProfileIssues(candidate).length === 0;
-  }, [candidateDayGap, candidateProfileIssues]);
+    return gap !== null
+      && gap <= 1
+      && candidateProfileIssues(candidate).length === 0
+      && !candidateReliabilityIssue(candidate);
+  }, [candidateDayGap, candidateProfileIssues, candidateReliabilityIssue]);
 
   const sortedLinkCandidates = useMemo(() => {
     return [...linkCandidates].sort((a, b) => {
@@ -1458,7 +1469,7 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
           <DialogHeader>
             <DialogTitle>关联历史测评报告</DialogTitle>
             <DialogDescription>
-              仅列出与本病历患者同名、且尚未关联任何病历的测评，按与就诊日期的接近程度排序并标注相差天数。请核对性别、年龄、量表与日期后手动选择，系统不会按姓名自动绑定。
+              仅列出与本病历患者同名、且尚未关联任何病历的测评，按与就诊日期的接近程度排序并标注相差天数。请核对性别、年龄、量表、日期与作答可靠性后手动选择，系统不会按姓名自动绑定。
             </DialogDescription>
           </DialogHeader>
           <div className="flex items-center gap-3 text-xs text-[#4a5568]">
@@ -1493,6 +1504,7 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
               sortedLinkCandidates.map((candidate) => {
                 const gap = candidateDayGap(candidate.createdAt);
                 const profileIssues = candidateProfileIssues(candidate);
+                const reliabilityIssue = candidateReliabilityIssue(candidate);
                 return (
                 <div key={candidate.id} className="flex items-center gap-2 p-3 bg-[#f7fafc] rounded-md">
                   <input
@@ -1510,6 +1522,14 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
                       <span>性别：{normalizeGenderLabel_(candidate.gender) || '-'} · 年龄：{parseAgeNumber_(candidate.age) !== null ? `${parseAgeNumber_(candidate.age)}岁` : '-'}</span>
                       {isHighConfidenceCandidate(candidate) ? (
                         <span className="px-1.5 py-0.5 rounded bg-[#e6fffa] text-[#2c7a7b] text-[10px] font-medium">高置信</span>
+                      ) : null}
+                      {reliabilityIssue ? (
+                        <span
+                          className="px-1.5 py-0.5 rounded bg-[#fff5f5] text-[#c53030] text-[10px] font-medium"
+                          title={candidate.reliability?.details || reliabilityIssue}
+                        >
+                          可靠性低
+                        </span>
                       ) : null}
                       {candidate.createdAt ? (
                         <span>{new Date(candidate.createdAt).toLocaleString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>

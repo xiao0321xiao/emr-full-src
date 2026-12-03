@@ -280,6 +280,8 @@ export interface ClinicAssessmentResult {
   factorScores: Record<string, number>;
   gender?: string;
   age?: number | string;
+  /** 作答可靠性；低可靠或检测到连续相同选项时不参与“高置信”勾选 */
+  reliability?: ReliabilityResult | null;
   createdAt: string;
   /** 是否由医生在病历页手动关联；仅这类报告允许取消关联 */
   linkedManually?: boolean;
