@@ -109,7 +109,7 @@ const ClinicRecordPage = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const location = useLocation();
-  const locationState = location.state as { serverSaved?: boolean; localId?: string; isEdit?: boolean; stamped?: boolean } | null;
+  const locationState = location.state as { serverSaved?: boolean; localId?: string; isEdit?: boolean; stamped?: boolean; fromPendingLink?: boolean } | null;
   const [record, setRecord] = useState<ClinicRecord | null>(null);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
@@ -1200,6 +1200,15 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
                  <ArrowLeft className="w-4 h-4" />
                  返回医院导航
                </Link>
+              {locationState?.fromPendingLink && (
+                <a
+                  href={`${window.location.pathname.split('/clinic/')[0]}/admin/clinic/pending-assessments`}
+                  className="text-white/80 hover:text-white inline-flex items-center gap-1 text-sm whitespace-nowrap flex-shrink-0 transition-colors"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                  返回待关联报告
+                </a>
+              )}
               <span className="text-sm text-white/70 whitespace-nowrap flex-shrink-0">
                病历号：{record.recordNo}
              </span>
