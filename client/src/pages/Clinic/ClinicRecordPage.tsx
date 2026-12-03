@@ -159,6 +159,11 @@ const ClinicRecordPage = () => {
     return issues;
   }, [record?.gender, record?.age]);
 
+  const isHighConfidenceCandidate = useCallback((candidate: ClinicAssessmentResult): boolean => {
+    const gap = candidateDayGap(candidate.createdAt);
+    return gap !== null && gap <= 1 && candidateProfileIssues(candidate).length === 0;
+  }, [candidateDayGap, candidateProfileIssues]);
+
   const sortedLinkCandidates = useMemo(() => {
     return [...linkCandidates].sort((a, b) => {
       const da = candidateDayGap(a.createdAt);
@@ -169,6 +174,10 @@ const ClinicRecordPage = () => {
       return (Date.parse(b.createdAt || '') || 0) - (Date.parse(a.createdAt || '') || 0);
     });
   }, [linkCandidates, candidateDayGap]);
+
+  const highConfidenceCandidateIds = useMemo(() => (
+    sortedLinkCandidates.filter((candidate) => isHighConfidenceCandidate(candidate)).map((candidate) => candidate.id)
+  ), [sortedLinkCandidates, isHighConfidenceCandidate]);
 
   // 本单开具的医师/护士他评量表：仅这类量表从这里进入评定，患者扫码页不再显示
   const clinicianScaleRows = useMemo(() => {
@@ -415,6 +424,10 @@ const ClinicRecordPage = () => {
     setSelectedLinkIds((prev) => (
       prev.length === sortedLinkCandidates.length ? [] : sortedLinkCandidates.map((item) => item.id)
     ));
+  };
+
+  const selectHighConfidenceCandidates = (): void => {
+    setSelectedLinkIds(highConfidenceCandidateIds);
   };
 
   const handleLinkSelected = async (): Promise<void> => {
@@ -1448,7 +1461,7 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
               仅列出与本病历患者同名、且尚未关联任何病历的测评，按与就诊日期的接近程度排序并标注相差天数。请核对性别、年龄、量表与日期后手动选择，系统不会按姓名自动绑定。
             </DialogDescription>
           </DialogHeader>
-          <div className="flex items-center justify-between text-xs text-[#4a5568]">
+          <div className="flex items-center gap-3 text-xs text-[#4a5568]">
             <label className="inline-flex items-center gap-1.5 cursor-pointer">
               <input
                 type="checkbox"
@@ -1459,7 +1472,17 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
               />
               全选候选
             </label>
-            <span>已选 {selectedLinkIds.length} / {sortedLinkCandidates.length}</span>
+            {highConfidenceCandidateIds.length > 0 ? (
+              <button
+                type="button"
+                onClick={selectHighConfidenceCandidates}
+                disabled={Boolean(linkingId)}
+                className="text-[#2b6cb0] hover:underline disabled:opacity-60"
+              >
+                勾选高置信 ({highConfidenceCandidateIds.length})
+              </button>
+            ) : null}
+            <span className="ml-auto">已选 {selectedLinkIds.length} / {sortedLinkCandidates.length}</span>
           </div>
           <div className="max-h-[420px] overflow-y-auto space-y-2 pr-1">
             {linkLoading ? (
@@ -1485,6 +1508,9 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
                       <span>标准分：{candidate.totalScore ?? '-'}</span>
                       <span>{candidate.resultLevel || '-'}</span>
                       <span>性别：{normalizeGenderLabel_(candidate.gender) || '-'} · 年龄：{parseAgeNumber_(candidate.age) !== null ? `${parseAgeNumber_(candidate.age)}岁` : '-'}</span>
+                      {isHighConfidenceCandidate(candidate) ? (
+                        <span className="px-1.5 py-0.5 rounded bg-[#e6fffa] text-[#2c7a7b] text-[10px] font-medium">高置信</span>
+                      ) : null}
                       {candidate.createdAt ? (
                         <span>{new Date(candidate.createdAt).toLocaleString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>
                       ) : null}
