@@ -370,9 +370,9 @@ const mspss: ScaleConfig = {
   questions: MSPSS_QUESTIONS,
   items: choiceItems(MSPSS_QUESTIONS, MSPSS_1_7),
   factors: {
-    重要他人: { index: [0, 1, 4, 9], count: 4, desc: '来自伴侣、亲友等特定他人的支持感' },
-    家庭: { index: [2, 3, 7, 10], count: 4, desc: '来自家庭成员的情感与实际支持' },
-    朋友: { index: [5, 6, 8, 11], count: 4, desc: '来自朋友群体的支持与陪伴' },
+    重要他人: { index: [0, 1, 4, 9], count: 4, maxScore: 28, positive: true, desc: '来自伴侣、亲友等特定他人的支持感' },
+    家庭: { index: [2, 3, 7, 10], count: 4, maxScore: 28, positive: true, desc: '来自家庭成员的情感与实际支持' },
+    朋友: { index: [5, 6, 8, 11], count: 4, maxScore: 28, positive: true, desc: '来自朋友群体的支持与陪伴' },
   },
   scoreRule: {
     maxScore: 84,
@@ -461,10 +461,10 @@ const iri: ScaleConfig = {
   questions: IRI_QUESTIONS,
   items: agreeItems(IRI_QUESTIONS, [2, 3, 6, 11, 12, 13, 14, 17, 18]),
   factors: {
-    观点采择: { index: [2, 7, 10, 14, 20, 24, 27], count: 7, desc: '自发采用他人视角理解处境的倾向' },
-    幻想: { index: [0, 4, 6, 11, 15, 22, 25], count: 7, desc: '将自己代入小说、影视等虚构情境的倾向' },
-    共情关注: { index: [1, 3, 8, 13, 17, 19, 21], count: 7, desc: '对不幸者产生同情与关切的他人取向情感' },
-    个人痛苦: { index: [5, 9, 12, 16, 18, 23, 26], count: 7, desc: '面对他人负性情绪时自身的焦虑与不适' },
+    观点采择: { index: [2, 7, 10, 14, 20, 24, 27], count: 7, maxScore: 28, positive: true, desc: '自发采用他人视角理解处境的倾向' },
+    幻想: { index: [0, 4, 6, 11, 15, 22, 25], count: 7, maxScore: 28, positive: true, desc: '将自己代入小说、影视等虚构情境的倾向' },
+    共情关注: { index: [1, 3, 8, 13, 17, 19, 21], count: 7, maxScore: 28, positive: true, desc: '对不幸者产生同情与关切的他人取向情感' },
+    个人痛苦: { index: [5, 9, 12, 16, 18, 23, 26], count: 7, maxScore: 28, desc: '面对他人负性情绪时自身的焦虑与不适' },
   },
   scoreRule: {
     maxScore: 112,

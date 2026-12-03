@@ -516,9 +516,23 @@ const getFactorSeverity = (
   optionCount: number | 'yesno' | 'item' | undefined,
 ): { level: string; color: string } => {
   const factor = factors?.[name];
+
+  // 正向因子（社会支持、共情能力等）：分数越高越好，按高低水平描述，避免出现“重度”这类症状词
+  if (factor?.positive) {
+    const positiveMax = factor.maxScore && factor.maxScore > 0
+      ? factor.maxScore
+      : (factor.count ?? 1);
+    const ratio = positiveMax > 0 ? score / positiveMax : 0;
+    if (ratio < 0.45) return { level: '偏低', color: '#dc3545' };
+    if (ratio < 0.7) return { level: '中等', color: '#f0a020' };
+    return { level: '良好', color: '#28a745' };
+  }
+
   const count = factor?.count ?? 1;
   const options = typeof optionCount === 'number' ? optionCount : 0;
-  const maxScore = count * Math.max(options - 1, 1);
+  const maxScore = factor?.maxScore && factor.maxScore > 0
+    ? factor.maxScore
+    : count * Math.max(options - 1, 1);
 
   if (factorCutOff !== undefined && factorCutOff > 0) {
     if (score < factorCutOff) return { level: '正常', color: '#28a745' };
@@ -621,14 +635,21 @@ const buildResultInterpretation = (
     }
   }
 
+  // 各因子条目数可能不同，item 型量表按每因子条目均分比较
+  const perItemMetric = scale.optionType === 'item';
   const topFactors = factorEntries
-    .map(([name, factor]) => ({
-      name,
-      score: factorScores[name] ?? 0,
-      desc: factor?.desc ?? '',
-    }))
+    .map(([name, factor]) => {
+      const score = factorScores[name] ?? 0;
+      const count = factor?.count && factor.count > 0 ? factor.count : 1;
+      return {
+        name,
+        score,
+        desc: factor?.desc ?? '',
+        metric: perItemMetric ? score / count : score,
+      };
+    })
     .filter((f) => f.score > 0)
-    .sort((a, b) => b.score - a.score)
+    .sort((a, b) => b.metric - a.metric)
     .slice(0, 2);
 
   if (topFactors.length >= 1) {
@@ -636,8 +657,8 @@ const buildResultInterpretation = (
     const desc = topFactors[0].desc.replace(/[。．.；;，,、\s]+$/u, '');
     // 与报告页同口径：各因子得分接近时不虚指“相对突出”
     const scoresGap =
-      topFactors.length >= 2 ? topFactors[0].score - topFactors[1].score : Infinity;
-    const tieThreshold = Math.max(0.5, topFactors[0].score * 0.1);
+      topFactors.length >= 2 ? topFactors[0].metric - topFactors[1].metric : Infinity;
+    const tieThreshold = Math.max(0.5, topFactors[0].metric * 0.1);
     if (scoresGap <= tieThreshold) {
       parts.push('从各维度来看，各维度得分较为接近，未见某一维度明显突出。');
     } else if (desc) {
