@@ -136,6 +136,28 @@ export async function getAssessmentsByClinicRecordId(
   }
 }
 
+/** 同名但尚未关联病历的测评；只返回候选，由医生在病历页手动确认关联 */
+export async function listUnlinkedAssessments(userName: string): Promise<ClinicAssessmentResult[]> {
+  const response = await axiosForBackend({
+    url: `/api/assessments/unlinked?userName=${encodeURIComponent(userName)}`,
+    method: 'GET',
+  });
+  return response.data;
+}
+
+/** 手动把一条历史测评关联到病历；不做姓名/日期自动绑定 */
+export async function linkAssessmentToClinicRecord(
+  assessmentId: string,
+  clinicRecordId: string,
+): Promise<boolean> {
+  const response = await axiosForBackend({
+    url: `/api/assessments/${encodeURIComponent(assessmentId)}/link`,
+    method: 'POST',
+    data: { clinicRecordId },
+  });
+  return Boolean((response.data as { linked?: boolean })?.linked);
+}
+
 export async function getCompletedScaleKeys(
   clinicRecordId: string,
   identity?: { userName?: string; gender?: string; age?: string; scaleKeys?: string[]; code?: string }

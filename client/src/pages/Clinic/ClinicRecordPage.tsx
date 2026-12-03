@@ -5,7 +5,7 @@ import {
   useCallback,
 } from 'react';
 import { useParams, useNavigate, Link, useLocation } from 'react-router-dom';
-import { ArrowLeft, Printer, Download, AlertCircle, AlertTriangle, LogIn, Edit3, Stamp, Search, UserPen, FileText, RefreshCw } from 'lucide-react';
+import { ArrowLeft, Printer, Download, AlertCircle, AlertTriangle, LogIn, Edit3, Stamp, Search, UserPen, FileText, RefreshCw, Link2 } from 'lucide-react';
 
 import { getRecordById, saveRecord, deleteRecord, type ClinicRecord, type TreatmentPlanItem, migrateSpecialtyExamsToAuxiliary, decodeAuxExamScalesFromText, extractScaleKeysFromText } from '@client/src/data/clinic';
 import { scales, SCALE_LIST_FOR_EXAM, getScaleAssessor, SCALE_ASSESSOR_LABEL } from '@client/src/data/scales';
@@ -14,7 +14,7 @@ import type { ClinicAssessmentResult } from '@shared/api.interface';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
 import { getClinicRecord } from '@client/src/api/clinic';
-import { createAssessment, getAssessmentsByClinicRecordId, searchAssessments, deleteClinicAssessmentForRedo } from '@client/src/api';
+import { createAssessment, getAssessmentsByClinicRecordId, searchAssessments, deleteClinicAssessmentForRedo, listUnlinkedAssessments, linkAssessmentToClinicRecord } from '@client/src/api';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { getDoctorSignature, hasDoctorSignature, getSignatureDataUrl, preloadSignatures } from '@client/src/utils/doctor-signature';
 import { buildPrintHtml as buildClinicPrintHtml, preloadSignatureDataUrls } from '@client/src/utils/clinic-print';
@@ -113,6 +113,10 @@ const ClinicRecordPage = () => {
   const [externalScore, setExternalScore] = useState('');
   const [externalLevel, setExternalLevel] = useState('');
   const [externalSaving, setExternalSaving] = useState(false);
+  const [linkOpen, setLinkOpen] = useState(false);
+  const [linkLoading, setLinkLoading] = useState(false);
+  const [linkCandidates, setLinkCandidates] = useState<ClinicAssessmentResult[]>([]);
+  const [linkingId, setLinkingId] = useState<string | null>(null);
 
   // 本单开具的医师/护士他评量表：仅这类量表从这里进入评定，患者扫码页不再显示
   const clinicianScaleRows = useMemo(() => {
@@ -308,6 +312,42 @@ const ClinicRecordPage = () => {
     if (!record?.id) return;
     void loadAssessments(record, false);
   }, [record, loadAssessments]);
+
+  const openHistoryLink = useCallback(async (): Promise<void> => {
+    if (!record?.patientName) {
+      toast.error('病历缺少患者姓名，无法筛选历史报告');
+      return;
+    }
+    setLinkOpen(true);
+    setLinkLoading(true);
+    setLinkCandidates([]);
+    try {
+      const rows = await listUnlinkedAssessments(record.patientName.trim());
+      setLinkCandidates(rows || []);
+    } catch (err) {
+      logger.warn('加载未关联历史测评失败', err);
+      toast.error('加载历史报告失败，请稍后重试');
+    } finally {
+      setLinkLoading(false);
+    }
+  }, [record]);
+
+  const handleLinkAssessment = async (assessmentId: string): Promise<void> => {
+    if (!record) return;
+    setLinkingId(assessmentId);
+    try {
+      const ok = await linkAssessmentToClinicRecord(assessmentId, record.id);
+      if (!ok) throw new Error('关联失败');
+      toast.success('历史报告已关联到本病历');
+      setLinkOpen(false);
+      await loadAssessments(record, true);
+    } catch (err) {
+      logger.warn('关联历史测评失败', err);
+      toast.error('关联失败，请核对姓名后重试');
+    } finally {
+      setLinkingId(null);
+    }
+  };
 
   const openExternalEntry = (row: { key: string; name: string }): void => {
     const scale = scales[row.key];
@@ -1163,6 +1203,15 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
                 <RefreshCw className={`w-3.5 h-3.5 ${refreshingAssessments ? 'animate-spin' : ''}`} />
                 {refreshingAssessments ? '刷新中…' : '刷新'}
               </button>
+              <button
+                onClick={() => void openHistoryLink()}
+                disabled={linkLoading || !record?.patientName}
+                title="只列出同名且尚未关联本病历的历史测评，由医生核对后手动关联"
+                className="flex items-center gap-1 px-3 py-1 text-[12px] border border-[#3182ce] text-[#3182ce] rounded-md hover:bg-[#ebf8ff] transition-colors disabled:opacity-60 whitespace-nowrap"
+              >
+                <Link2 className="w-3.5 h-3.5" />
+                关联历史报告
+              </button>
               {assessmentResults.length > 0 && (
                 <>
                   <button
@@ -1264,6 +1313,57 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
           </div>
         </div>
       </section>
+
+      <Dialog open={linkOpen} onOpenChange={setLinkOpen}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>关联历史测评报告</DialogTitle>
+            <DialogDescription>
+              仅列出与本病历患者同名、且尚未关联任何病历的测评。请核对量表与日期后手动选择，系统不会按姓名自动绑定。
+            </DialogDescription>
+          </DialogHeader>
+          <div className="max-h-[420px] overflow-y-auto space-y-2 pr-1">
+            {linkLoading ? (
+              <div className="py-8 text-center text-sm text-[#718096]">正在查询历史报告…</div>
+            ) : linkCandidates.length === 0 ? (
+              <div className="py-8 text-center text-sm text-[#a0aec0]">没有找到同名且未关联的历史报告</div>
+            ) : (
+              linkCandidates.map((candidate) => (
+                <div key={candidate.id} className="flex items-center justify-between gap-3 p-3 bg-[#f7fafc] rounded-md">
+                  <div className="min-w-0">
+                    <div className="text-sm font-medium text-[#1a202c] truncate">{candidate.scaleName}</div>
+                    <div className="text-xs text-[#718096] mt-0.5 flex flex-wrap items-center gap-3">
+                      <span>标准分：{candidate.totalScore ?? '-'}</span>
+                      <span>{candidate.resultLevel || '-'}</span>
+                      {candidate.createdAt ? (
+                        <span>{new Date(candidate.createdAt).toLocaleString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>
+                      ) : null}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void handleLinkAssessment(candidate.id)}
+                    disabled={linkingId === candidate.id}
+                    className="flex items-center gap-1 px-3 py-1.5 text-[12px] bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-60 whitespace-nowrap"
+                  >
+                    <Link2 className="w-3.5 h-3.5" />
+                    {linkingId === candidate.id ? '关联中…' : '关联'}
+                  </button>
+                </div>
+              ))
+            )}
+          </div>
+          <DialogFooter>
+            <button
+              type="button"
+              onClick={() => setLinkOpen(false)}
+              className="px-4 py-2 text-sm border border-[#cbd5e0] text-[#475569] rounded-md hover:bg-[#f7fafc]"
+            >
+              关闭
+            </button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* A4 病历单 - iframe 渲染 buildPrintHtml，与后台查看弹窗同源 */}
         <main className="py-6 md:py-8 px-4 print:hidden">
