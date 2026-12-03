@@ -1,3 +1,4 @@
+// 526-527: 新建同名病历保存时由门诊页自动关联本报告。
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { logger } from '@lark-apaas/client-toolkit/logger';
