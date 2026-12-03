@@ -16,6 +16,7 @@ import {
   Eye,
   Search,
   ArrowDown,
+  Shield,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
@@ -76,6 +77,14 @@ const formatVisitDate = (value?: string): string => {
 
 const ClinicListPage = () => {
   const navigate = useNavigate();
+  const isAdminUser = useMemo(() => {
+    try {
+      const user = JSON.parse(localStorage.getItem('his_user') || 'null') as { roles?: string[] } | null;
+      return Boolean(user?.roles?.includes('admin'));
+    } catch {
+      return false;
+    }
+  }, []);
   const { data: customDiagnoses } = useCustomDiagnoses();
   const customNameLookup = buildCustomNameLookup(customDiagnoses);
   const [allRecords, setAllRecords] = useState<MergedRecord[]>([]);
@@ -1192,8 +1201,20 @@ const ClinicListPage = () => {
               请先登录以查看云端病历
             </p>
             <p className="text-[#a0aec0] text-sm mb-4">
-              登录后您的病历数据将安全保存在云端
+              {isAdminUser
+                ? '当前为管理员账号，患者端病历需要患者本人登录；管理员可进入管理端查看全部病历。'
+                : '登录后您的病历数据将安全保存在云端'}
             </p>
+            {isAdminUser ? (
+              <button
+                onClick={() => navigate('/admin/clinic/records')}
+                className="mr-2 inline-flex items-center gap-1.5 px-5 py-2 bg-[#2f855a] text-white text-sm rounded-[2px] hover:bg-[#276749] transition-colors"
+                style={{ fontFamily: '"SimSun", "宋体", serif' }}
+              >
+                <Shield className="w-4 h-4" />
+                进入管理端病历
+              </button>
+            ) : null}
             <button
               onClick={() => navigate('/user/login')}
               className="inline-flex items-center gap-1.5 px-5 py-2 bg-[#3182ce] text-white text-sm rounded-[2px] hover:bg-[#2c5282] transition-colors"
