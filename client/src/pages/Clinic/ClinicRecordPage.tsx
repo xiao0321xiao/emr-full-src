@@ -1480,6 +1480,15 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
               仅列出与本病历患者同名、且尚未关联任何病历的测评，按与就诊日期的接近程度排序并标注相差天数。请核对性别、年龄、量表、日期与作答可靠性后手动选择，系统不会按姓名自动绑定。
             </DialogDescription>
           </DialogHeader>
+          {(() => {
+            const lowCount = sortedLinkCandidates.filter((candidate) => candidateReliabilityIssue(candidate)).length;
+            if (lowCount === 0) return null;
+            return (
+              <div className="rounded-md border border-[#feb2b2] bg-[#fff5f5] px-3 py-2 text-xs leading-5 text-[#9b2c2c]">
+                已检测到 {lowCount} 条候选作答可靠性低，建议先点“报告”核对原始答卷，再决定是否关联。
+              </div>
+            );
+          })()}
           <div className="flex items-center gap-3 text-xs text-[#4a5568]">
             <label className="inline-flex items-center gap-1.5 cursor-pointer">
               <input
