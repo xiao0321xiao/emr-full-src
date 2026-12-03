@@ -473,7 +473,7 @@ export function ExamRequestModal({
       // 从 scale_xxx 格式还原 scale key
       const scaleKey = si.item.id.replace(/^scale_/, '');
       const taskId = `exam_scale_${Date.now()}_${scaleKey}_${Math.random().toString(36).slice(2, 7)}`;
-      const taskPath = `/assessment/${scaleKey}?taskId=${taskId}`;
+      const taskPath = `/assessment/${scaleKey}?taskId=${taskId}${patientName ? `&patientName=${encodeURIComponent(patientName)}` : ''}`;
       const fullUrl = resolveShareUrl(taskPath);
       return {
         id: taskId,

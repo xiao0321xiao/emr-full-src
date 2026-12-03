@@ -114,10 +114,10 @@ export class AssessmentService {
     }
     const requestedClinicRecordId = this.safeUuid(dto.clinicRecordId);
     let safeClinicRecordId = requestedClinicRecordId;
-    /* 扫码测评码本身是一次性凭证：一张新码代表一次新的评测任务，
-       同一患者既往做过同名量表不应再被历史记录拦住。
-       只有未带测评码的手工发起的测评，才按病历/患者身份做兜底防重。 */
-    const issuedByCode = Boolean(dto.assessmentCode);
+    /* 测评码/门诊一次性任务本身就是一次新的评测指令：
+       同一患者既往做过同名量表，不应再被历史记录拦住。
+       只有既没带测评码、也没带任务号的手工发起测评，才按病历/患者身份做兜底防重。 */
+    const issuedByCode = Boolean(dto.assessmentCode || dto.taskId);
     if (requestedClinicRecordId) {
       /* 扫码测评常带着本地 EMR 的病历号，这个病历在云端库里可能并不存在。
          直接写 clinic_record_id 会撞外键，Postgres 抛 500，前端就一直卡在“正在提交”。
