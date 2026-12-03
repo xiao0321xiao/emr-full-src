@@ -1,4 +1,5 @@
 import { RECOVERED_SCALE_BANKS } from './scales-recovered';
+import { PUBLIC_SCALE_BANKS } from './scales-public-banks';
 
 export interface ScaleFactor {
   index?: number[];
@@ -114,6 +115,8 @@ export interface ScaleConfig {
   assessor?: ScaleAssessor;
   /** 题本来源与计分口径标注（仅对外部公开版补录量表显示，报告页「题本来源」段展示） */
   sourceNote?: string;
+  /** 目录展示价（元），缺省按分类默认价 */
+  price?: number;
 }
 
 export const SCALE_CATEGORIES = [
@@ -18754,6 +18757,7 @@ export const scales: Record<string, ScaleConfig> = {
 
   // ===== 按公开版逐条补齐题本（原目录条目无题本）=====
   ...RECOVERED_SCALE_BANKS,
+  ...PUBLIC_SCALE_BANKS,
 };
 const SCALE_PRICE_BY_CATEGORY: Record<string, number> = {
   mood: 80,
@@ -23161,7 +23165,7 @@ export const SCALE_LIST_FOR_EXAM: ScaleForExam[] = [
   ...Object.values(scales)
     .filter((scale) => !EXCLUDED_FROM_EXAM.has(scale.key))
     .map((scale): ScaleForExam => {
-    const price = SCALE_PRICE_BY_CATEGORY[scale.category] ?? 50;
+    const price = scale.price ?? SCALE_PRICE_BY_CATEGORY[scale.category] ?? 50;
     const aliases = SCALE_ALIASES[scale.key];
     const popularity = SCALE_POPULARITY[scale.key] ?? DEFAULT_POPULARITY;
     return {
