@@ -407,7 +407,20 @@ export const AssessmentPage: React.FC = () => {
         navigate(reportUrl);
       } catch (error) {
         logger.error('提交测评失败', error);
-        setSubmitError('提交失败，请稍后重试');
+        const axiosErr = error as {
+          response?: { status?: number; data?: { error?: { message?: string } } };
+        };
+        const status = axiosErr.response?.status;
+        const serverMsg = axiosErr.response?.data?.error?.message;
+        const fallback =
+          status === 409
+            ? '该测评已有提交记录，请返回病历查看报告'
+            : status && status >= 500
+              ? '服务器异常，请稍后重试'
+              : !axiosErr.response
+                ? '网络异常，请检查网络后重试'
+                : '提交失败，请稍后重试';
+        setSubmitError(serverMsg || fallback);
         setPhase('quiz');
       }
     },
