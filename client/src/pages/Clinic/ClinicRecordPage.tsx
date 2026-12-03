@@ -1525,8 +1525,8 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
                     </div>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
-                    <a
-                      href={`/report/${candidate.id}?from=clinic&clinicRecordId=${encodeURIComponent(record?.id || '')}`}
+                    <Link
+                      to={`/report/${candidate.id}?from=clinic&clinicRecordId=${encodeURIComponent(record?.id || '')}`}
                       target="_blank"
                       rel="noreferrer"
                       className="flex items-center gap-1 px-2.5 py-1.5 text-[12px] border border-[#cbd5e0] text-[#475569] rounded-md hover:bg-white whitespace-nowrap"
@@ -1534,7 +1534,7 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
                     >
                       <FileText className="w-3.5 h-3.5" />
                       报告
-                    </a>
+                    </Link>
                     <button
                       type="button"
                       onClick={() => void handleLinkAssessment(candidate.id)}
