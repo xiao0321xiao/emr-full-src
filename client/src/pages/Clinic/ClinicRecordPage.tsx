@@ -359,7 +359,7 @@ const ClinicRecordPage = () => {
       const ok = await unlinkAssessmentFromClinicRecord(assessmentId, record.id);
       if (!ok) throw new Error('取消关联失败');
       toast.success('已取消关联，报告已回到未关联列表');
-      await loadAssessments(record, true);
+      await loadAssessments(record, false);
     } catch (err) {
       logger.warn('取消关联历史测评失败', err);
       const data = (err as { response?: { data?: { message?: string; error?: { message?: string } } } })?.response?.data;
