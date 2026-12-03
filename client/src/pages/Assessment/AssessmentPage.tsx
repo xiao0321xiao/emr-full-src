@@ -41,6 +41,7 @@ export const AssessmentPage: React.FC = () => {
   const taskPatientName = searchParams.get('patientName')?.trim() ?? '';
   const taskPatientGender = searchParams.get('gender')?.trim() ?? '';
   const taskPatientAge = searchParams.get('age')?.trim() ?? '';
+  const clinicRecordNoParam = searchParams.get('clinicRecordNo')?.trim() ?? '';
   const staffMode = searchParams.get('staff') === '1' && Boolean(clinicRecordId);
   // 医生开具（专属码/门诊开单）与患者自助分流：前者答完不出报告，由医师出 AI 综合报告单
   const isDoctorOrdered = Boolean(clinicRecordId || assessmentCode);
@@ -96,7 +97,7 @@ export const AssessmentPage: React.FC = () => {
   const [settingsLoading, setSettingsLoading] = useState(true);
   const [profileLoaded, setProfileLoaded] = useState(false);
   const [clinicRecordLoaded, setClinicRecordLoaded] = useState(!clinicRecordId);
-  const [clinicRecordNo, setClinicRecordNo] = useState('');
+  const [clinicRecordNo, setClinicRecordNo] = useState(clinicRecordNoParam);
   const [infoReadOnly, setInfoReadOnly] = useState(false);
   const [batchState, setBatchState] = useState<BatchState | null>(null);
 
