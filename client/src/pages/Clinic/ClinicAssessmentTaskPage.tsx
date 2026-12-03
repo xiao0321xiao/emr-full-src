@@ -412,6 +412,7 @@ const ClinicAssessmentTaskInner: React.FC = () => {
           durationMs,
           ...(clinicRecordId ? { clinicRecordId } : {}),
           ...(assessmentCode ? { assessmentCode } : {}),
+          issuedFromClinicTask: true,
         },
         userToken ?? undefined,
       );

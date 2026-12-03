@@ -61,6 +61,8 @@ export interface CreateAssessmentRequest {
   assessmentCode?: string;
   /** 门诊/检查单生成的一次性量表任务号，用于区分医师新开的测评任务 */
   taskId?: string;
+  /** 门诊量表任务页提交：医师已开单，本次作答是新任务，不按历史记录拦截 */
+  issuedFromClinicTask?: boolean;
   /** 测试人签名人（可选，医护他评落库） */
   testerName?: string;
   /** 复核人签名人（可选，医护他评落库） */
