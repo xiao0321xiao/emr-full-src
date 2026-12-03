@@ -1,7 +1,7 @@
 import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { ErrorBoundary } from 'react-error-boundary';
-import { Home, ChevronRight, CheckCircle2, Loader2, AlertTriangle, RotateCcw } from 'lucide-react';
+import { Home, ChevronRight, CheckCircle2, Loader2, AlertTriangle, AlertCircle, RotateCcw } from 'lucide-react';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { Button } from '@client/src/components/ui/button';
 import { scales, type ScaleConfig, SCALE_LIST_FOR_EXAM } from '@client/src/data/scales';
@@ -70,6 +70,8 @@ function findScaleByKey(rawKey: string): ScaleConfig | null {
       questions: [],
       scoreRule: { levels: [] },
       legacyRecord: true,
+      // 检查清单里没题本的标准量表：不生成通用题本，按需外部施测处理
+      noItemBank: true,
     };
   }
 
@@ -263,7 +265,7 @@ const ClinicAssessmentTaskInner: React.FC = () => {
     clinicRecordId || nameParam || genderParam || ageParam || departmentParam || educationParam,
   );
 
-  type TaskScaleItem = { scale: ScaleConfig; hasQuestions: boolean; completed: boolean };
+  type TaskScaleItem = { scale: ScaleConfig; hasQuestions: boolean; completed: boolean; noItemBank: boolean };
 
   const scaleItems: TaskScaleItem[] = useMemo(() => {
     const result: TaskScaleItem[] = [];
@@ -288,7 +290,8 @@ const ClinicAssessmentTaskInner: React.FC = () => {
           continue;
         }
         const completed = completedScaleKeys.has(s.key);
-        result.push({ scale: enhanced, hasQuestions: true, completed });
+        const noItemBank = Boolean(enhanced.noItemBank) || (enhanced.questions?.length ?? 0) === 0;
+        result.push({ scale: enhanced, hasQuestions: !noItemBank, completed, noItemBank });
       } else {
         logger.warn(`[ClinicAssessmentTask] 未找到量表："${key}"`);
       }
@@ -296,9 +299,18 @@ const ClinicAssessmentTaskInner: React.FC = () => {
     return result;
   }, [scaleKeyList, completedScaleKeys]);
 
-  const pendingScaleItems = useMemo(
-    () => scaleItems.filter((it) => !it.completed),
+  // 无本地题本的标准量表：不参与在线作答，只提示需外部施测/医师录入
+  const blockedScaleItems = useMemo(
+    () => scaleItems.filter((it) => it.noItemBank),
     [scaleItems],
+  );
+  const answerableScaleItems = useMemo(
+    () => scaleItems.filter((it) => !it.noItemBank),
+    [scaleItems],
+  );
+  const pendingScaleItems = useMemo(
+    () => answerableScaleItems.filter((it) => !it.completed),
+    [answerableScaleItems],
   );
   const completedScaleItems = useMemo(
     () => scaleItems.filter((it) => it.completed),
@@ -306,7 +318,7 @@ const ClinicAssessmentTaskInner: React.FC = () => {
   );
   // 全部量表都已完成（需要等已完成列表加载完毕再判断）
   const allCompleted = clinicRecordId && completedScalesLoaded
-    ? scaleItems.length > 0 && pendingScaleItems.length === 0
+    ? answerableScaleItems.length > 0 && pendingScaleItems.length === 0
     : false;
 
   const validScales = pendingScaleItems.map((it) => it.scale);
@@ -523,7 +535,29 @@ const ClinicAssessmentTaskInner: React.FC = () => {
           <CheckCircle2 className="w-12 h-12 text-emerald-500 mx-auto mb-3" />
           <h2 className="text-lg font-bold text-[#1a202c] mb-2">该患者已完成全部量表</h2>
           <p className="text-sm text-[#4a5568] mb-6">
-            本次开具的 {scaleItems.length} 个量表均已完成测评。如需重新测评，请联系医生开具新的测评单。
+            本次开具的 {answerableScaleItems.length} 个量表均已完成测评。如需重新测评，请联系医生开具新的测评单。
+          </p>
+          <Button onClick={() => navigate('/')}>
+            <Home className="w-4 h-4 mr-2" />
+            返回首页
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  // 本次开具的量表全部没有本地题本：不做在线作答，提示外部施测后由医师录入
+  if (answerableScaleItems.length === 0 && blockedScaleItems.length > 0) {
+    return (
+      <div className="min-h-screen bg-[#f7fafc] flex items-center justify-center p-6">
+        <div className="bg-white rounded-lg shadow-sm p-8 max-w-md text-center">
+          <AlertCircle className="w-12 h-12 text-amber-500 mx-auto mb-3" />
+          <h2 className="text-lg font-bold text-[#1a202c] mb-2">该量表暂无本地题本</h2>
+          <p className="text-sm text-[#4a5568] mb-3">
+            本次开具的 {blockedScaleItems.length} 个量表（{blockedScaleItems.map((it) => it.scale.name).join('、')}）尚未录入标准题本，不能在线作答，也不做自动计分。
+          </p>
+          <p className="text-sm text-[#4a5568] mb-6">
+            请在纸质或外部系统完成施测后，由医师在门诊病历中录入总分与结论。
           </p>
           <Button onClick={() => navigate('/')}>
             <Home className="w-4 h-4 mr-2" />
@@ -594,6 +628,22 @@ const ClinicAssessmentTaskInner: React.FC = () => {
                      >
                        <CheckCircle2 className="w-5 h-5 text-emerald-500 flex-shrink-0" />
                        <div className="flex-1 min-w-0 text-emerald-700">
+                         {item.scale.name}
+                       </div>
+                     </div>
+                   ))}
+                 </div>
+               )}
+               {blockedScaleItems.length > 0 && (
+                 <div className="pt-2 mt-2 border-t border-slate-200">
+                   <div className="text-xs text-amber-600 mb-2">以下量表暂无本地题本，需外部施测后由医师录入</div>
+                   {blockedScaleItems.map((item) => (
+                     <div
+                       key={item.scale.key}
+                       className="flex items-center gap-3 p-2 bg-amber-50 rounded text-sm"
+                     >
+                       <AlertCircle className="w-5 h-5 text-amber-500 flex-shrink-0" />
+                       <div className="flex-1 min-w-0 text-amber-700">
                          {item.scale.name}
                        </div>
                      </div>
