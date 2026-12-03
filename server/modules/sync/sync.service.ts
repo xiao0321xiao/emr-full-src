@@ -147,6 +147,19 @@ const SYNC_TOKEN = 'sync_emr_2026';
 /* 本地同步请求没有登录态，平台库 RLS 会拒绝写入；用管理员账号建立事务上下文。 */
 const SYNC_ADMIN_USER_ID = '27bd205d-6b92-4d6a-a407-c649f212edd0';
 
+/* 虽姓名含“测试”，但绑定唯一真实完成码 GNH2F4MV，服务端导入不得拦截。 */
+const REAL_KEEP_ASSESSMENT_ID = 'e55c8e81-a7ba-40af-832a-c25b535ade57';
+const DEMO_DOC_RECORD_IDS = new Set([
+  'faeb84e3-22ba-4c1f-8823-87658efb9db3',
+  'a58f440f-e204-440d-b3a1-2829bdb556ee',
+  '636443e1-f023-48de-b105-ed0813b57631',
+  '8fd0de83-1c2b-4589-858b-415064615ac9',
+]);
+const TEST_USERNAME_PATTERN = /^(?:e2etest|yaoshi\d+|test)[-_]?/i;
+const TEST_EMAIL_PATTERN = /@test\.com$/i;
+const TEST_PHONES = new Set(['13800000001', '13800138001']);
+const DEMO_HTML_PATTERN = /加粗测试内容|复测加粗段落文字|列表项甲/;
+
 @Injectable()
 export class SyncService {
   constructor(
@@ -220,7 +233,10 @@ export class SyncService {
       if (rows.length === 0) continue;
 
       if (action === 'upsert') {
-        const n = await this.upsertRows(realTable, rows as Record<string, unknown>[]);
+        const cleanRows = (rows as Record<string, unknown>[]).filter(
+          (row) => !this.isTestUpsertRow(realTable, row),
+        );
+        const n = await this.upsertRows(realTable, cleanRows);
         applied += n;
       } else {
         // delete
@@ -303,6 +319,82 @@ export class SyncService {
     return [];
   }
 
+  private rowText(row: Record<string, unknown>, keys: string[]): string {
+    for (const key of keys) {
+      const value = row[key];
+      if (value !== undefined && value !== null) return String(value).trim();
+    }
+    return '';
+  }
+
+  /** 导入 upsert 前的服务端兜底过滤；delete 仍允许按 id 清理历史残留测试行。 */
+  private isTestUpsertRow(table: WhitelistedTable, row: Record<string, unknown>): boolean {
+    const raw = JSON.stringify(row ?? {});
+    if (/API_TEST|__TEST|TEST_DELETE_ME/i.test(raw)) return true;
+
+    const id = this.rowText(row, ['id']);
+    const name = this.rowText(row, ['user_name', 'patient_name', 'patientName', 'real_name', 'realName', 'name']);
+    const code = this.rowText(row, ['code']);
+    const patientId = this.rowText(row, ['patient_id', 'patientId']);
+
+    if (table === 'assessments') {
+      if (id === REAL_KEEP_ASSESSMENT_ID) return false;
+      const scaleKey = this.rowText(row, ['scale_key', 'scaleKey']);
+      if (scaleKey.startsWith('__TEST') || code.startsWith('TEST')) return true;
+      if (name === '测试' || name.startsWith('测试') || /^test[_-]?/i.test(patientId)) return true;
+      return false;
+    }
+
+    if (table === 'app_users') {
+      const username = this.rowText(row, ['username']);
+      const realName = this.rowText(row, ['real_name', 'realName']);
+      const email = this.rowText(row, ['email']);
+      const phone = this.rowText(row, ['phone']);
+      if (TEST_USERNAME_PATTERN.test(username) || TEST_EMAIL_PATTERN.test(email) || TEST_PHONES.has(phone)) return true;
+      if (realName === '测试医生' || realName.startsWith('测试')) return true;
+      return false;
+    }
+
+    if (table === 'patient_master' || table === 'his_inpatients') {
+      return name === '测试患者' || name === '测试医生' || name.startsWith('测试') || /^test[_-]?/i.test(patientId);
+    }
+
+    if (table === 'assessment_codes') {
+      return code.startsWith('TEST') || name === '测试' || name.startsWith('测试');
+    }
+
+    if (table === 'doc_records') {
+      const docName = this.rowText(row, ['doc_name', 'docName']);
+      const doctorName = this.rowText(row, ['doctor_name', 'doctorName', 'prescribing_doctor', 'prescribingDoctor', 'nurse_name', 'nurseName', 'pharmacist_name', 'pharmacistName']);
+      const html = this.rowText(row, ['rich_html', 'richHtml']);
+      if (DEMO_DOC_RECORD_IDS.has(id)) return true;
+      if (name === '测试患者' || name === '测试医生' || name.startsWith('测试') || doctorName === '测试医生' || doctorName.startsWith('测试') || docName.startsWith('测试')) return true;
+      if (/^test[_-]?/i.test(patientId) || DEMO_HTML_PATTERN.test(html)) return true;
+      return false;
+    }
+
+    if (table === 'clinic_records') {
+      const doctorName = this.rowText(row, ['doctor_name', 'doctorName', 'prescribing_doctor', 'prescribingDoctor', 'nurse_name', 'nurseName', 'pharmacist_name', 'pharmacistName']);
+      return name === '测试患者' || name === '测试医生' || name.startsWith('测试') || doctorName === '测试医生' || doctorName.startsWith('测试');
+    }
+
+    if (table === 'app_settings') {
+      const settingKey = this.rowText(row, ['setting_key', 'key']);
+      return settingKey === 'sync_test' || settingKey.includes('LGEM6U2K');
+    }
+
+    if (table === 'custom_diagnoses' || table === 'his_departments' || table === 'his_drug_inventory' || table === 'his_nurse_schedules') {
+      const dictName = this.rowText(row, [
+        'name', 'diagnosis_name', 'diagnosisName', 'department_name', 'departmentName',
+        'drug_name', 'drugName', 'schedule_name', 'scheduleName', 'nurse_name', 'nurseName',
+        'staff_name', 'staffName',
+      ]);
+      return dictName.startsWith('测试');
+    }
+
+    return false;
+  }
+
   /**
    * 批量 upsert。返回实际写入的行数。
    * - custom_diagnoses（icd）：按 name 去重，只取 name 列，多余字段忽略
@@ -341,6 +433,21 @@ export class SyncService {
         }));
         await this.upsertRowsById('app_settings', shadowRows, false);
       }
+      return rows.length;
+    }
+
+    /* doc_records 受平台 RLS 保护；本地同步无登录态，先在事务里设置管理员上下文，
+       并补审计人字段，避免 anon 身份被拒绝写入。 */
+    if (table === 'doc_records') {
+      const cleanRows = rows.map((row) => ({
+        ...row,
+        _created_by: SYNC_ADMIN_USER_ID,
+        _updated_by: SYNC_ADMIN_USER_ID,
+      }));
+      await this.db.transaction(async (tx) => {
+        await tx.execute(sql`SELECT set_config('app.user_id', ${SYNC_ADMIN_USER_ID}, true)`);
+        await this.upsertRowsById(table, cleanRows, false, tx);
+      });
       return rows.length;
     }
 
@@ -477,9 +584,13 @@ export class SyncService {
     // 用逐个参数化的 ARRAY
     const idElements = ids.map((id: string) => sql`${id}`);
     const idArraySql = sql`ARRAY[${sql.join(idElements, sql`, `)}]::uuid[]`;
+    const query = sql`DELETE FROM ${sql.identifier(table)} WHERE id = ANY(${idArraySql})`;
 
-    await this.db.execute(
-      sql`DELETE FROM ${sql.identifier(table)} WHERE id = ANY(${idArraySql})`,
-    );
+    /* 受平台 RLS 保护的表（doc_records、app_users 等）在 anon 身份下 DELETE 不会报错，
+       但实际不命中行；同步删除必须先进入管理员事务上下文，避免接口成功而记录残留。 */
+    await this.db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT set_config('app.user_id', ${SYNC_ADMIN_USER_ID}, true)`);
+      await tx.execute(query);
+    });
   }
 }
