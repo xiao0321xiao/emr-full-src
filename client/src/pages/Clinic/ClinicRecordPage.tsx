@@ -119,6 +119,33 @@ const ClinicRecordPage = () => {
   const [linkingId, setLinkingId] = useState<string | null>(null);
   const [unlinkingId, setUnlinkingId] = useState<string | null>(null);
 
+  const visitDay = useMemo(() => {
+    const raw = record?.visitDate || record?.createdAt;
+    if (!raw) return null;
+    const d = new Date(raw);
+    if (!Number.isFinite(d.getTime())) return null;
+    return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000;
+  }, [record?.visitDate, record?.createdAt]);
+
+  const candidateDayGap = useCallback((createdAt?: string): number | null => {
+    if (visitDay === null || !createdAt) return null;
+    const d = new Date(createdAt);
+    if (!Number.isFinite(d.getTime())) return null;
+    const day = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000;
+    return Math.round(Math.abs(day - visitDay));
+  }, [visitDay]);
+
+  const sortedLinkCandidates = useMemo(() => {
+    return [...linkCandidates].sort((a, b) => {
+      const da = candidateDayGap(a.createdAt);
+      const db = candidateDayGap(b.createdAt);
+      if (da !== null && db !== null && da !== db) return da - db;
+      if (da === null && db !== null) return 1;
+      if (db === null && da !== null) return -1;
+      return (Date.parse(b.createdAt || '') || 0) - (Date.parse(a.createdAt || '') || 0);
+    });
+  }, [linkCandidates, candidateDayGap]);
+
   // 本单开具的医师/护士他评量表：仅这类量表从这里进入评定，患者扫码页不再显示
   const clinicianScaleRows = useMemo(() => {
     if (!record) return [];
@@ -1350,7 +1377,7 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
           <DialogHeader>
             <DialogTitle>关联历史测评报告</DialogTitle>
             <DialogDescription>
-              仅列出与本病历患者同名、且尚未关联任何病历的测评。请核对量表与日期后手动选择，系统不会按姓名自动绑定。
+              仅列出与本病历患者同名、且尚未关联任何病历的测评，按与就诊日期的接近程度排序并标注相差天数。请核对量表与日期后手动选择，系统不会按姓名自动绑定。
             </DialogDescription>
           </DialogHeader>
           <div className="max-h-[420px] overflow-y-auto space-y-2 pr-1">
@@ -1359,7 +1386,9 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
             ) : linkCandidates.length === 0 ? (
               <div className="py-8 text-center text-sm text-[#a0aec0]">没有找到同名且未关联的历史报告</div>
             ) : (
-              linkCandidates.map((candidate) => (
+              sortedLinkCandidates.map((candidate) => {
+                const gap = candidateDayGap(candidate.createdAt);
+                return (
                 <div key={candidate.id} className="flex items-center justify-between gap-3 p-3 bg-[#f7fafc] rounded-md">
                   <div className="min-w-0">
                     <div className="text-sm font-medium text-[#1a202c] truncate">{candidate.scaleName}</div>
@@ -1368,6 +1397,11 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
                       <span>{candidate.resultLevel || '-'}</span>
                       {candidate.createdAt ? (
                         <span>{new Date(candidate.createdAt).toLocaleString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>
+                      ) : null}
+                      {gap !== null ? (
+                        <span className={gap <= 1 ? 'text-[#2f855a] font-medium' : gap <= 7 ? 'text-[#718096]' : 'text-[#b7791f]'}>
+                          {gap === 0 ? '同日' : gap === 1 ? '相差1天' : `相差${gap}天`}
+                        </span>
                       ) : null}
                     </div>
                   </div>
@@ -1381,7 +1415,8 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
                     {linkingId === candidate.id ? '关联中…' : '关联'}
                   </button>
                 </div>
-              ))
+                );
+              })
             )}
           </div>
           <DialogFooter>
