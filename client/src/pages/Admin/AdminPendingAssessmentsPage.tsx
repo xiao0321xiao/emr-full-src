@@ -2,7 +2,11 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
-import { admin, linkAssessmentToClinicRecord } from '@client/src/api';
+import {
+  getAssessmentsByClinicRecordId,
+  linkAssessmentToClinicRecord,
+  searchAssessments,
+} from '@client/src/api';
 import { adminListClinicRecords } from '@client/src/api/clinic';
 import { useAdminAuth } from '@client/src/hooks/useAdminAuth';
 import type { AssessmentRecord, ClinicRecord } from '@shared/api.interface';
@@ -69,10 +73,16 @@ const AdminPendingAssessmentsPage: React.FC = () => {
     setError('');
     try {
       const [assessmentResult, recordResult] = await Promise.all([
-        admin.listAssessments(1, 200),
+        searchAssessments({ page: 1, pageSize: 200 }),
         adminListClinicRecords({ page: 1, pageSize: 200 }),
       ]);
-      setAssessments(assessmentResult.items);
+      const linkedLists = await Promise.all(
+        recordResult.items.map((record) =>
+          getAssessmentsByClinicRecordId(record.id).catch(() => []),
+        ),
+      );
+      const linkedIds = new Set(linkedLists.flat().map((item) => item.id));
+      setAssessments(assessmentResult.items.filter((item) => !linkedIds.has(item.id)));
       setRecords(recordResult.items);
     } catch (err: unknown) {
       logger.error('加载待关联报告失败', err);
@@ -103,8 +113,16 @@ const AdminPendingAssessmentsPage: React.FC = () => {
   }, [keyword, filter]);
 
   const pending = useMemo(
-    () => assessments.filter((item) => !item.clinicRecordId),
-    [assessments],
+    () =>
+      assessments
+        .filter((item) => !item.clinicRecordId)
+        .sort((a, b) => {
+          const aMatched = records.some((record) => record.patientName === a.userName) ? 1 : 0;
+          const bMatched = records.some((record) => record.patientName === b.userName) ? 1 : 0;
+          if (aMatched !== bMatched) return bMatched - aMatched;
+          return String(b.createdAt || '').localeCompare(String(a.createdAt || ''));
+        }),
+    [assessments, records],
   );
 
   const sameNameRecords = useCallback(
