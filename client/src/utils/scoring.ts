@@ -55,6 +55,13 @@ export function calculateScore(
     ? itemScores.slice(0, 13).reduce((sum, s) => sum + s, 0)
     : itemScores.reduce((sum, s) => sum + s, 0);
 
+  // SDQ：总分只计 4 个困难维度（20 题，0-40），亲社会行为 5 题单列不并入总分，
+  // 否则 25 题满分 50 会超出 0-40 的分级区间。
+  if (scale.key === 'sdq') {
+    const SDQ_PROSOCIAL = [0, 3, 8, 16, 20];
+    rawScore = itemScores.reduce((sum, s, i) => (SDQ_PROSOCIAL.includes(i) ? sum : sum + s), 0);
+  }
+
   // 均分制量表（如 GIDYQ-AA）：等级按题目均分判定，因子表仍保留因子总分供页面换算均分。
   const scoreCount = answers.length || scale.total || 1;
   if (scale.averageScore) {

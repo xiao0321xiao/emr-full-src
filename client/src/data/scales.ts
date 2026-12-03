@@ -16829,7 +16829,7 @@ export const scales: Record<string, ScaleConfig> = {
       maxScore: 66,
       levels: [
         {
-          min: 22,
+          min: 0,
           max: 32,
           level: '共情能力偏低',
           color: '#dc3545',
