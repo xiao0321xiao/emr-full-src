@@ -120,6 +120,8 @@ const ClinicAssessmentTaskInner: React.FC = () => {
   const scaleKeysParam = searchParams.get('scales') || '';
   const clinicRecordId = searchParams.get('clinicRecordId') || '';
   const assessmentCode = searchParams.get('code') || '';
+  // 医生开具（模拟门诊开单/专属码）与患者自助两条链路：前者答完不向患者展示结果，由医师出 AI 综合报告
+  const isDoctorOrdered = Boolean(clinicRecordId || assessmentCode);
   const nameParam = searchParams.get('name') || '';
   const genderParam = searchParams.get('gender') || '';
   const ageParam = searchParams.get('age') || '';
@@ -505,7 +507,7 @@ const ClinicAssessmentTaskInner: React.FC = () => {
             每份病历的专属测评码只能使用一次。如需重新测评，请联系医生开具新的测评单。
           </p>
           <div className="flex flex-col gap-3">
-            {codeInfo?.assessmentId && (
+            {!isDoctorOrdered && codeInfo?.assessmentId && (
               <Button
                 onClick={() => navigate(`/report/${codeInfo.assessmentId}?from=clinic&clinicRecordId=${encodeURIComponent(clinicRecordId)}`)}
                 className="w-full"
@@ -536,6 +538,7 @@ const ClinicAssessmentTaskInner: React.FC = () => {
           <h2 className="text-lg font-bold text-[#1a202c] mb-2">该患者已完成全部量表</h2>
           <p className="text-sm text-[#4a5568] mb-6">
             本次开具的 {answerableScaleItems.length} 个量表均已完成测评。如需重新测评，请联系医生开具新的测评单。
+            {isDoctorOrdered && '检查结果需经 AI 综合分析，请联系医师打印或导出综合报告单。'}
           </p>
           <Button onClick={() => navigate('/')}>
             <Home className="w-4 h-4 mr-2" />
@@ -652,7 +655,9 @@ const ClinicAssessmentTaskInner: React.FC = () => {
                )}
              </div>
             <p className="text-xs text-[#718096] mb-5">
-              请在安静环境下完成，所有题目均为必答。测评完成后将生成综合报告。
+              {isDoctorOrdered
+                ? '请在安静环境下完成，所有题目均为必答。完成后结果将提交医师，由医师出具 AI 综合报告单。'
+                : '请在安静环境下完成，所有题目均为必答。测评完成后将生成综合报告。'}
             </p>
             <Button className="w-full" onClick={handleStart}>
               开始测评
@@ -728,42 +733,58 @@ const ClinicAssessmentTaskInner: React.FC = () => {
           <div className="bg-white rounded-lg shadow-sm p-6">
             <div className="text-center mb-6">
               <CheckCircle2 className="w-12 h-12 text-[#38a169] mx-auto mb-3" />
-              <h2 className="text-lg font-bold text-[#1a202c] mb-2">全部测评已完成</h2>
-              <p className="text-sm text-[#4a5568]">共完成 {completedIds.length} 个量表，点击下方查看各自报告</p>
+              <h2 className="text-lg font-bold text-[#1a202c] mb-2">
+                {isDoctorOrdered ? '本次检查已完成' : '全部测评已完成'}
+              </h2>
+              <p className="text-sm text-[#4a5568]">
+                {isDoctorOrdered
+                  ? `已提交 ${completedIds.length} 个量表的作答记录`
+                  : `共完成 ${completedIds.length} 个量表，点击下方查看各自报告`}
+              </p>
             </div>
-            <div className="space-y-2 mb-6">
-              {completedIds.map((id, idx) => {
-                const scale = pendingScaleItems[idx]?.scale;
-                return (
-                  <div
-                    key={id}
-                    className="flex items-center justify-between p-3 bg-[#f7fafc] rounded-md hover:bg-[#ebf8ff] transition-colors"
-                  >
-                    <div className="flex items-center gap-3 flex-1 min-w-0">
-                      <span className="w-6 h-6 rounded-full bg-[#38a169] text-white text-xs flex items-center justify-center flex-shrink-0">
-                        {idx + 1}
-                      </span>
-                      <span className="text-sm font-medium text-[#1a202c] truncate">
-                        {scale?.name || `量表 ${idx + 1}`}
-                      </span>
-                    </div>
-                    <Link
-                      to={`/report/${id}?from=clinic&clinicRecordId=${encodeURIComponent(clinicRecordId)}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center gap-1 text-[13px] text-[#3182ce] hover:text-[#2c5282] font-medium flex-shrink-0 ml-3"
+            {isDoctorOrdered ? (
+              <div className="rounded-md border border-amber-200 bg-amber-50 px-4 py-4 mb-6 text-left">
+                <p className="text-sm font-medium text-amber-800 mb-1">检查结果需经 AI 综合分析</p>
+                <p className="text-sm leading-6 text-amber-700">
+                  您的作答记录与评分已提交，结果不在此页面展示。
+                  请联系医师打印或导出综合报告单，报告中会给出 AI 综合分析解读。
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-2 mb-6">
+                {completedIds.map((id, idx) => {
+                  const scale = pendingScaleItems[idx]?.scale;
+                  return (
+                    <div
+                      key={id}
+                      className="flex items-center justify-between p-3 bg-[#f7fafc] rounded-md hover:bg-[#ebf8ff] transition-colors"
                     >
-                      查看报告
-                      <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                      </svg>
-                    </Link>
-                  </div>
-                );
-              })}
-            </div>
+                      <div className="flex items-center gap-3 flex-1 min-w-0">
+                        <span className="w-6 h-6 rounded-full bg-[#38a169] text-white text-xs flex items-center justify-center flex-shrink-0">
+                          {idx + 1}
+                        </span>
+                        <span className="text-sm font-medium text-[#1a202c] truncate">
+                          {scale?.name || `量表 ${idx + 1}`}
+                        </span>
+                      </div>
+                      <Link
+                        to={`/report/${id}?from=clinic&clinicRecordId=${encodeURIComponent(clinicRecordId)}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center gap-1 text-[13px] text-[#3182ce] hover:text-[#2c5282] font-medium flex-shrink-0 ml-3"
+                      >
+                        查看报告
+                        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                        </svg>
+                      </Link>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
             <div className="flex flex-col sm:flex-row gap-3 justify-center">
-              {clinicRecordId && (
+              {clinicRecordId && !isDoctorOrdered && (
                 <Button
                   variant="outline"
                   onClick={() => navigate(`/clinic/record/${clinicRecordId}`)}
