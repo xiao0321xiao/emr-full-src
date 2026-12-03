@@ -109,7 +109,7 @@ const ClinicRecordPage = () => {
   const [assessmentsLoading, setAssessmentsLoading] = useState(false);
   const [assessmentsError, setAssessmentsError] = useState<string | null>(null);
   const [signatureDataUrls, setSignatureDataUrls] = useState<Record<string, string>>({});
-  const [externalEntry, setExternalEntry] = useState<{ key: string; name: string; maxScore: number } | null>(null);
+  const [externalEntry, setExternalEntry] = useState<{ key: string; name: string; maxScore: number | null } | null>(null);
   const [externalScore, setExternalScore] = useState('');
   const [externalSaving, setExternalSaving] = useState(false);
 
@@ -311,11 +311,11 @@ const ClinicRecordPage = () => {
   const openExternalEntry = (row: { key: string; name: string }): void => {
     const scale = scales[row.key];
     const ruleMax = Number(scale?.scoreRule?.maxScore);
-    const fallbackMax = Number(scale?.total) > 0 ? Number(scale?.total) * 3 : 100;
+    const itemMax = Number(scale?.total) > 0 ? Number(scale?.total) * 3 : null;
     setExternalEntry({
       key: row.key,
       name: row.name,
-      maxScore: Number.isFinite(ruleMax) && ruleMax > 0 ? ruleMax : fallbackMax,
+      maxScore: Number.isFinite(ruleMax) && ruleMax > 0 ? ruleMax : itemMax,
     });
     setExternalScore('');
   };
@@ -323,8 +323,13 @@ const ClinicRecordPage = () => {
   const handleSaveExternalResult = async (): Promise<void> => {
     if (!record || !externalEntry) return;
     const score = Number(externalScore);
-    if (!Number.isFinite(score) || score < 0 || score > externalEntry.maxScore) {
-      toast.error(`请输入 0～${externalEntry.maxScore} 之间的原始分`);
+    const outOfRange = externalEntry.maxScore !== null && score > externalEntry.maxScore;
+    if (!Number.isFinite(score) || score < 0 || outOfRange) {
+      toast.error(
+        externalEntry.maxScore !== null
+          ? `请输入 0～${externalEntry.maxScore} 之间的原始分`
+          : '请输入不小于 0 的原始分',
+      );
       return;
     }
     const scale = scales[externalEntry.key];
@@ -1433,7 +1438,7 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
           <DialogHeader>
             <DialogTitle>{externalEntry?.name || ''} 外部施测录入</DialogTitle>
             <DialogDescription>
-              该量表暂无电子题本。请先按标准流程完成外部施测，再录入原始总分；系统会按已有分级标准自动生成评定结果。
+              该量表暂无电子题本。请先按标准流程完成外部施测，再录入原始总分；有内置分级时会自动匹配，无内置分级时按“外部施测”记录。
             </DialogDescription>
           </DialogHeader>
           {externalEntry && (
@@ -1443,16 +1448,18 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
                 <input
                   type="number"
                   min={0}
-                  max={externalEntry.maxScore}
+                  max={externalEntry.maxScore ?? undefined}
                   value={externalScore}
                   onChange={(event) => setExternalScore(event.target.value)}
                   className="mt-1 w-full px-3 py-2 border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-400"
-                  placeholder={`0～${externalEntry.maxScore}`}
+                  placeholder={externalEntry.maxScore !== null ? `0～${externalEntry.maxScore}` : '按外部报告填写原始总分'}
                   autoFocus
                 />
               </label>
               <div className="text-xs text-slate-500">
-                可录入范围 0～{externalEntry.maxScore} 分
+                {externalEntry.maxScore !== null
+                  ? `可录入范围 0～${externalEntry.maxScore} 分`
+                  : '该量表未配置内置分级，录入后按“外部施测”记录'}
                 {Number.isFinite(Number(externalScore)) && externalScore !== '' && (() => {
                   const matched = scales[externalEntry.key]?.scoreRule?.levels?.find(
                     (item) => Number(externalScore) >= item.min && Number(externalScore) <= item.max,
