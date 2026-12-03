@@ -38,6 +38,9 @@ export const AssessmentPage: React.FC = () => {
   const clinicRecordId = searchParams.get('clinicRecordId');
   const assessmentCode = searchParams.get('code');
   const taskId = searchParams.get('taskId');
+  const taskPatientName = searchParams.get('patientName')?.trim() ?? '';
+  const taskPatientGender = searchParams.get('gender')?.trim() ?? '';
+  const taskPatientAge = searchParams.get('age')?.trim() ?? '';
   const staffMode = searchParams.get('staff') === '1' && Boolean(clinicRecordId);
   // 医生开具（专属码/门诊开单）与患者自助分流：前者答完不出报告，由医师出 AI 综合报告单
   const isDoctorOrdered = Boolean(clinicRecordId || assessmentCode);
@@ -148,6 +151,19 @@ export const AssessmentPage: React.FC = () => {
       cancelled = true;
     };
   }, [clinicRecordId]);
+
+  // 门诊任务二维码自带患者信息：扫码后直接锁定，避免患者重复填写或写错身份
+  useEffect(() => {
+    if (!taskPatientName && !taskPatientGender && !taskPatientAge) return;
+    setUserInfo((prev) => ({
+      ...prev,
+      userName: taskPatientName || prev.userName,
+      gender: taskPatientGender || prev.gender,
+      age: taskPatientAge || prev.age,
+      isAnonymous: false,
+    }));
+    setInfoReadOnly(true);
+  }, [taskPatientName, taskPatientGender, taskPatientAge]);
 
   // 加载用户资料（登录用户自动填充）— 病历信息已填充时跳过姓名性别年龄
   useEffect(() => {
@@ -341,6 +357,7 @@ export const AssessmentPage: React.FC = () => {
              durationMs,
              ...(clinicRecordId ? { clinicRecordId } : {}),
              ...(assessmentCode ? { assessmentCode } : {}),
+             ...(taskId ? { taskId } : {}),
            },
            userToken ?? undefined,
          );
