@@ -197,7 +197,7 @@ const AdminPendingAssessmentsPage: React.FC = () => {
     try {
       sessionStorage.setItem(
         'emr_pending_assessment_link',
-        JSON.stringify({ id: item.id, userName: item.userName }),
+        JSON.stringify({ id: item.id, userName: item.userName, requestedAt: Date.now() }),
       );
     } catch {
       // ignore
