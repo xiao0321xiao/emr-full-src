@@ -14,7 +14,7 @@ import type { ClinicAssessmentResult } from '@shared/api.interface';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
 import { getClinicRecord } from '@client/src/api/clinic';
-import { getAssessmentsByClinicRecordId, searchAssessments, deleteClinicAssessmentForRedo } from '@client/src/api';
+import { createAssessment, getAssessmentsByClinicRecordId, searchAssessments, deleteClinicAssessmentForRedo } from '@client/src/api';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { getDoctorSignature, hasDoctorSignature, getSignatureDataUrl, preloadSignatures } from '@client/src/utils/doctor-signature';
 import { buildPrintHtml as buildClinicPrintHtml, preloadSignatureDataUrls } from '@client/src/utils/clinic-print';
@@ -109,6 +109,9 @@ const ClinicRecordPage = () => {
   const [assessmentsLoading, setAssessmentsLoading] = useState(false);
   const [assessmentsError, setAssessmentsError] = useState<string | null>(null);
   const [signatureDataUrls, setSignatureDataUrls] = useState<Record<string, string>>({});
+  const [externalEntry, setExternalEntry] = useState<{ key: string; name: string; maxScore: number } | null>(null);
+  const [externalScore, setExternalScore] = useState('');
+  const [externalSaving, setExternalSaving] = useState(false);
 
   // 本单开具的医师/护士他评量表：仅这类量表从这里进入评定，患者扫码页不再显示
   const clinicianScaleRows = useMemo(() => {
@@ -131,8 +134,8 @@ const ClinicRecordPage = () => {
       const assessor = getScaleAssessor(scale.name);
       // 只有自评量表走患者扫码作答；医师/护士/知情者他评一律在病历页专门入口完成
       if (assessor === 'self') continue;
-      const hasBank = Boolean((scale as { questions?: unknown[] }).questions?.length)
-        && !(scale as { noQuestions?: boolean }).noQuestions;
+      const bankShape = scale as { questions?: unknown[]; items?: unknown[]; noQuestions?: boolean };
+      const hasBank = Boolean((bankShape.questions?.length || bankShape.items?.length) && !bankShape.noQuestions);
       rows.push({
         key,
         name: scale.name,
@@ -304,6 +307,61 @@ const ClinicRecordPage = () => {
     if (!record?.id) return;
     void loadAssessments(record, false);
   }, [record, loadAssessments]);
+
+  const openExternalEntry = (row: { key: string; name: string }): void => {
+    const scale = scales[row.key];
+    const ruleMax = Number(scale?.scoreRule?.maxScore);
+    const fallbackMax = Number(scale?.total) > 0 ? Number(scale?.total) * 3 : 100;
+    setExternalEntry({
+      key: row.key,
+      name: row.name,
+      maxScore: Number.isFinite(ruleMax) && ruleMax > 0 ? ruleMax : fallbackMax,
+    });
+    setExternalScore('');
+  };
+
+  const handleSaveExternalResult = async (): Promise<void> => {
+    if (!record || !externalEntry) return;
+    const score = Number(externalScore);
+    if (!Number.isFinite(score) || score < 0 || score > externalEntry.maxScore) {
+      toast.error(`请输入 0～${externalEntry.maxScore} 之间的原始分`);
+      return;
+    }
+    const scale = scales[externalEntry.key];
+    const level = scale?.scoreRule?.levels?.find((item) => score >= item.min && score <= item.max);
+    setExternalSaving(true);
+    try {
+      const patientShape = record as ClinicRecord & { education?: string; maritalStatus?: string };
+      await createAssessment({
+        scaleKey: externalEntry.key,
+        scaleName: externalEntry.name,
+        userName: record.patientName || '',
+        gender: record.gender || '',
+        age: record.age || '',
+        education: patientShape.education || '',
+        maritalStatus: patientShape.maritalStatus || '',
+        isAnonymous: false,
+        answers: [],
+        totalScore: score,
+        factorScores: {},
+        resultLevel: level?.level || '外部施测',
+        resultDiagnosis: level?.diagnosis || `外部施测原始分 ${score} 分，请结合外部施测原始报告判断。`,
+        resultSuggestion: level?.suggestion || '建议结合外部施测原始报告与临床面谈综合判断。',
+        symptomDescription: '外部施测结果录入',
+        reliability: null,
+        durationMs: 0,
+        clinicRecordId: record.id,
+      });
+      toast.success(`已录入 ${externalEntry.name} 外部施测结果`);
+      setExternalEntry(null);
+      await loadAssessments(record, true);
+    } catch (err: unknown) {
+      const axiosErr = err as { response?: { data?: { error?: { message?: string } } } };
+      toast.error(axiosErr.response?.data?.error?.message || '外部施测结果录入失败');
+    } finally {
+      setExternalSaving(false);
+    }
+  };
 
   // 重新测量：先删除本病历下旧作答，再进入同一量表重新作答（患者自评/医师他评均适用）
   const [redoingId, setRedoingId] = useState<string | null>(null);
@@ -1050,7 +1108,13 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
                       )}
                     </div>
                   ) : !row.hasBank ? (
-                    <span className="text-xs text-amber-600 whitespace-nowrap">暂无题本，需外部施测</span>
+                    <button
+                      type="button"
+                      onClick={() => openExternalEntry(row)}
+                      className="px-2.5 py-1 text-[12px] border border-amber-400 text-amber-700 rounded-md hover:bg-amber-50 whitespace-nowrap"
+                    >
+                      外部施测录入
+                    </button>
                   ) : (
                     <Link
                       to={`/assessment/${encodeURIComponent(row.key)}?clinicRecordId=${encodeURIComponent(id || '')}&from=clinic&staff=1`}
@@ -1359,6 +1423,61 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
               className="px-4 py-2 text-sm bg-amber-500 text-white rounded-md hover:bg-amber-600"
             >
               删除并重新测量
+            </button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(externalEntry)} onOpenChange={(open) => { if (!open && !externalSaving) setExternalEntry(null); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>{externalEntry?.name || ''} 外部施测录入</DialogTitle>
+            <DialogDescription>
+              该量表暂无电子题本。请先按标准流程完成外部施测，再录入原始总分；系统会按已有分级标准自动生成评定结果。
+            </DialogDescription>
+          </DialogHeader>
+          {externalEntry && (
+            <div className="space-y-3 py-2">
+              <label className="block text-sm text-slate-700">
+                外部施测原始分
+                <input
+                  type="number"
+                  min={0}
+                  max={externalEntry.maxScore}
+                  value={externalScore}
+                  onChange={(event) => setExternalScore(event.target.value)}
+                  className="mt-1 w-full px-3 py-2 border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-400"
+                  placeholder={`0～${externalEntry.maxScore}`}
+                  autoFocus
+                />
+              </label>
+              <div className="text-xs text-slate-500">
+                可录入范围 0～{externalEntry.maxScore} 分
+                {Number.isFinite(Number(externalScore)) && externalScore !== '' && (() => {
+                  const matched = scales[externalEntry.key]?.scoreRule?.levels?.find(
+                    (item) => Number(externalScore) >= item.min && Number(externalScore) <= item.max,
+                  );
+                  return matched ? `；对应分级：${matched.level}` : '；未匹配到内置分级，将按“外部施测”记录';
+                })()}
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <button
+              type="button"
+              onClick={() => setExternalEntry(null)}
+              disabled={externalSaving}
+              className="px-4 py-2 text-sm border border-gray-300 text-gray-700 rounded-md hover:bg-gray-50 disabled:opacity-60"
+            >
+              取消
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleSaveExternalResult()}
+              disabled={externalSaving}
+              className="px-4 py-2 text-sm bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-60"
+            >
+              {externalSaving ? '保存中…' : '保存结果'}
             </button>
           </DialogFooter>
         </DialogContent>

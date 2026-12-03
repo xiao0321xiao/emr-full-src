@@ -837,9 +837,22 @@ export class AssessmentService {
     if (!this.isValidUuid(id) || !this.isValidUuid(clinicRecordId)) {
       throw new BadRequestException('测评记录或病历标识无效');
     }
+    /* 云端病历缺失时，测评会按未关联病历保存（clinicRecordId 为空），
+       此时旧逻辑按 clinicRecordId 精确匹配会删不掉这条作答，
+       重新作答又会被“患者已完成此测评”的兜底防重拦住。
+       重测针对的是用户点中的那一条记录，按 id 删除即可；
+       clinicRecordId 仅用于校验归属，为空时同样允许删除。 */
     const deleted = await this.db
       .delete(assessments)
-      .where(and(eq(assessments.id, id), eq(assessments.clinicRecordId, clinicRecordId)))
+      .where(
+        and(
+          eq(assessments.id, id),
+          or(
+            eq(assessments.clinicRecordId, clinicRecordId),
+            isNull(assessments.clinicRecordId),
+          ),
+        ),
+      )
       .returning({ id: assessments.id });
     return deleted.length > 0;
   }
