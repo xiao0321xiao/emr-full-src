@@ -644,6 +644,13 @@ export class SyncService {
     const ids = rows.map((r: Record<string, unknown>) => String(r.id)).filter(Boolean);
     if (ids.length === 0) return;
 
+    /* clinic_records 有大量无 ON DELETE CASCADE 的外键；本地删除同步上来时，
+       必须按云端管理端同样的顺序清理关联表，否则硬删会触发外键约束。 */
+    if (table === 'clinic_records') {
+      await this.deleteClinicRecordsCascading(ids);
+      return;
+    }
+
     // 用逐个参数化的 ARRAY
     const idElements = ids.map((id: string) => sql`${id}`);
     const idArraySql = sql`ARRAY[${sql.join(idElements, sql`, `)}]::uuid[]`;
@@ -703,5 +710,30 @@ export class SyncService {
       await tx.execute(sql`SELECT set_config('app.user_id', ${SYNC_ADMIN_USER_ID}, true)`);
       await tx.execute(query);
     });
+  }
+
+  /**
+   * 同步删除门诊病历时，按管理端相同的依赖顺序清理关联数据。
+   * assessments 只解除关联，不删除患者报告。
+   */
+  private async deleteClinicRecordsCascading(ids: string[]): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT set_config('app.user_id', ${SYNC_ADMIN_USER_ID}, true)`);
+      for (const id of ids) {
+        await tx.execute(sql`DELETE FROM his_consultations WHERE clinic_record_id = ${id}::uuid`);
+        await tx.execute(sql`DELETE FROM his_blood_requests WHERE clinic_record_id = ${id}::uuid`);
+        await tx.execute(sql`DELETE FROM his_admission_requests WHERE clinic_record_id = ${id}`);
+        await tx.execute(sql`DELETE FROM his_surgery_requests WHERE clinic_record_id = ${id}::uuid`);
+        await tx.execute(sql`DELETE FROM his_examination_requests WHERE clinic_record_id = ${id}::uuid`);
+        await tx.execute(sql`DELETE FROM his_prescriptions WHERE clinic_record_id = ${id}::uuid`);
+        await tx.execute(sql`DELETE FROM his_pharmacy_dispenses WHERE clinic_record_id = ${id}::uuid`);
+        await tx.execute(sql`DELETE FROM his_fee_records WHERE clinic_record_id = ${id}::uuid`);
+        await tx.execute(sql`DELETE FROM hospital_certificates WHERE clinic_record_id = ${id}::uuid`);
+        await tx.execute(sql`UPDATE assessments SET clinic_record_id = NULL WHERE clinic_record_id = ${id}::uuid`);
+        await tx.execute(sql`UPDATE his_inpatients SET clinic_record_id = NULL WHERE clinic_record_id = ${id}::uuid`);
+        await tx.execute(sql`DELETE FROM clinic_records WHERE id = ${id}::uuid`);
+      }
+    });
+    this.logger.log(`[sync] clinic_records cascade delete requested=${ids.length}`);
   }
 }
