@@ -4160,6 +4160,8 @@ export default function ClinicWorkstationPage() {
         }}
         patientName={selectedPatient?.name}
         patientId={selectedPatient?.id}
+        clinicRecordId={selectedPatient?.clinicRecordId}
+        clinicRecordNo={selectedPatient?.visitNo}
         doctorName={currentDoctorName}
         department={currentDept}
         initialRecordId={editingExamRecordId}
