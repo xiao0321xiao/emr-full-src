@@ -85,6 +85,10 @@ const ClinicListPage = () => {
       return false;
     }
   }, []);
+  const adminRecordsHref = useMemo(() => {
+    const prefix = typeof window === 'undefined' ? '' : window.location.pathname.split('/clinic/')[0];
+    return `${prefix}/admin/clinic/records`;
+  }, []);
   const { data: customDiagnoses } = useCustomDiagnoses();
   const customNameLookup = buildCustomNameLookup(customDiagnoses);
   const [allRecords, setAllRecords] = useState<MergedRecord[]>([]);
@@ -1206,14 +1210,14 @@ const ClinicListPage = () => {
                 : '登录后您的病历数据将安全保存在云端'}
             </p>
             {isAdminUser ? (
-              <button
-                onClick={() => navigate('/admin/clinic/records')}
+              <a
+                href={adminRecordsHref}
                 className="mr-2 inline-flex items-center gap-1.5 px-5 py-2 bg-[#2f855a] text-white text-sm rounded-[2px] hover:bg-[#276749] transition-colors"
                 style={{ fontFamily: '"SimSun", "宋体", serif' }}
               >
                 <Shield className="w-4 h-4" />
                 进入管理端病历
-              </button>
+              </a>
             ) : null}
             <button
               onClick={() => navigate('/user/login')}
