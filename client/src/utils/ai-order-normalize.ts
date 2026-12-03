@@ -46,11 +46,15 @@ function parseAmount(text?: string): Amount | null {
   return { value: Number(m[1]) * unit.factor, base: unit.base, raw: m[0] };
 }
 
-function specAmount(drug: DrugSpecItem): Amount | null {
+function textAmount(spec: string): Amount | null {
   // 规格可能形如 "100ml:0.2g"，取冒号后的有效成分量
-  const spec = String(drug.spec || '');
-  const after = spec.includes(':') ? spec.split(':').pop() || '' : spec;
-  return parseAmount(after) || parseAmount(spec);
+  const raw = String(spec || '');
+  const after = raw.includes(':') ? raw.split(':').pop() || '' : raw;
+  return parseAmount(after) || parseAmount(raw);
+}
+
+function specAmount(drug: DrugSpecItem): Amount | null {
+  return textAmount(String(drug.spec || ''));
 }
 
 function fmt(value: number, base: string): string {
@@ -92,6 +96,74 @@ function findDrug(content: string): DrugSpecItem | null {
 function sameGeneric(drug: DrugSpecItem): DrugSpecItem[] {
   const list = DRUG_SPEC_LIST.filter((d) => d.genericName === drug.genericName);
   return list.length ? list : [drug];
+}
+
+/**
+ * 按最终剂量挑选最贴合的规格/厂家：
+ * 剂量恰好等于规格量 > 剂量为规格整数倍 > 与规格差值最小；无剂量时取库内默认规格。
+ */
+function pickSpec(specs: DrugSpecItem[], dosageText: string): DrugSpecItem {
+  const withAmount = specs
+    .map((drug) => ({ drug, amount: specAmount(drug) }))
+    .filter((x): x is { drug: DrugSpecItem; amount: Amount } => Boolean(x.amount));
+  if (withAmount.length === 0) return specs[0];
+
+  const ai = parseAmount(dosageText);
+  if (!ai) {
+    const byDefault = withAmount.find((x) => x.drug.defaultDosage === dosageText);
+    return (byDefault || withAmount[0]).drug;
+  }
+
+  const sameBase = withAmount.filter((x) => x.amount.base === ai.base);
+  if (sameBase.length === 0) return withAmount[0].drug;
+
+  const exact = sameBase.find((x) => Math.abs(x.amount.value - ai.value) < 1e-6);
+  if (exact) return exact.drug;
+
+  const multiples = sameBase.filter((x) => {
+    const ratio = ai.value / x.amount.value;
+    return ratio >= 1 && Math.abs(ratio - Math.round(ratio)) < 1e-6;
+  });
+  if (multiples.length > 0) {
+    return multiples.sort((a, b) => b.amount.value - a.amount.value)[0].drug;
+  }
+
+  return sameBase.sort(
+    (a, b) => Math.abs(a.amount.value - ai.value) - Math.abs(b.amount.value - ai.value),
+  )[0].drug;
+}
+
+/**
+ * 按剂量在任意「强度 + 厂家」规格表里选最贴合的规格（门诊处方规格表复用）。
+ * 规则与 pickSpec 相同：剂量恰等 > 整数倍 > 差值最小；无剂量取第一条。
+ */
+export function pickSpecByDose<T extends { strength: string }>(items: T[], dosageText?: string): T | undefined {
+  if (!items.length) return undefined;
+  const withAmount = items
+    .map((item) => ({ item, amount: textAmount(item.strength) }))
+    .filter((x): x is { item: T; amount: Amount } => Boolean(x.amount));
+  if (withAmount.length === 0) return items[0];
+
+  const ai = parseAmount(dosageText);
+  if (!ai) return withAmount[0].item;
+
+  const sameBase = withAmount.filter((x) => x.amount.base === ai.base);
+  if (sameBase.length === 0) return withAmount[0].item;
+
+  const exact = sameBase.find((x) => Math.abs(x.amount.value - ai.value) < 1e-6);
+  if (exact) return exact.item;
+
+  const multiples = sameBase.filter((x) => {
+    const ratio = ai.value / x.amount.value;
+    return ratio >= 1 && Math.abs(ratio - Math.round(ratio)) < 1e-6;
+  });
+  if (multiples.length > 0) {
+    return multiples.sort((a, b) => b.amount.value - a.amount.value)[0].item;
+  }
+
+  return sameBase.sort(
+    (a, b) => Math.abs(a.amount.value - ai.value) - Math.abs(b.amount.value - ai.value),
+  )[0].item;
 }
 
 export function normalizeAiDrugSuggestion(s: AiOrderSuggestion): AiOrderSuggestion {
@@ -159,7 +231,27 @@ export function normalizeAiDrugSuggestion(s: AiOrderSuggestion): AiOrderSuggesti
     route = drug.defaultUsage || '';
   }
 
-  return { ...s, dosage, frequency, route, normalized: notes.length ? notes : undefined };
+  // 按最终剂量选出规格与厂家，勾选后直接带出，避免落库时规格为空
+  const picked = pickSpec(specs, dosage);
+  const pickedAmount = specAmount(picked);
+  // 剂量与在库片剂强度既不相等、也不是整数片/半片关系时，按最近规格校正，
+  // 否则会出现「规格 25mg」却开「50mg」这类无法拆分的片剂剂量。
+  const aiDose = parseAmount(dosage);
+  if (aiDose && pickedAmount && aiDose.base === pickedAmount.base) {
+    const ratio = aiDose.value / pickedAmount.value;
+    const fitsTablet =
+      Math.abs(ratio - Math.round(ratio)) < 1e-6 ||
+      (ratio > 0 && ratio < 1 && Math.abs(ratio * 4 - Math.round(ratio * 4)) < 1e-6);
+    if (!fitsTablet) {
+      const snapped = `${Math.round(pickedAmount.value * 1000) / 1000}${pickedAmount.base}`;
+      notes.push(`剂量 ${aiDose.raw} 无法由在库规格拆分，已按最近规格 ${snapped} 校正`);
+      dosage = snapped;
+    }
+  }
+  const specification = String(picked.spec || '').trim() || undefined;
+  const manufacturer = String(picked.manufacturer || '').trim() || undefined;
+
+  return { ...s, dosage, frequency, route, specification, manufacturer, normalized: notes.length ? notes : undefined };
 }
 
 export function normalizeAiOrderSuggestions(list: AiOrderSuggestion[]): AiOrderSuggestion[] {

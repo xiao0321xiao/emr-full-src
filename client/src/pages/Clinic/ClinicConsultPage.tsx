@@ -166,6 +166,7 @@ import {
   DOSAGE_UNIT_OPTIONS,
   extractDoseUnitFromStrength,
 } from '@client/src/data/prescription-meta';
+import { pickSpecByDose } from '@client/src/utils/ai-order-normalize';
 import {
   useCustomDiagnoses,
   useCustomDiagnosisActions,
@@ -336,6 +337,10 @@ type AiDrugDoseDraft = {
   usage?: string;
   days?: string;
   quantity?: string;
+  /** AI 按剂量匹配出的在库规格（勾选加入时直接带出，不再弹窗问厂家） */
+  specification?: string;
+  /** 与上述规格对应的厂家 */
+  manufacturer?: string;
 };
 
 // 把 AI 给的频次文本（每日2次 / BID / qn / 必要时…）归一到本地频次选项
@@ -2403,23 +2408,32 @@ const ClinicConsultPage = () => {
       return;
     }
 
-    // 3) 记下每味药的用法草稿，待勾选加入处方时回填
+    // 3) 记下每味药的用法草稿，待勾选加入处方时回填；同时按剂量选好规格与厂家
     const nextDose: Record<string, AiDrugDoseDraft> = {};
     const items = resolved.map(({ key: k, draft }) => {
       const m = medMap.get(k);
       const g = genMap.get(k);
       const label = m?.genericName || g?.name || k;
+      const libDef = findDrugDefaults([label, k]);
+      const specChoices = getMedicationForms(k).flatMap((form) => getMedicationSpecs(k, form));
+      const doseText = draft.dose || libDef?.dosage || '';
+      const chosen = pickSpecByDose(specChoices, doseText);
+      if (chosen) {
+        draft.specification = chosen.label;
+        draft.manufacturer = chosen.manufacturers[0] || '';
+      }
       nextDose[label] = draft;
       nextDose[k] = draft;
-      const spec = m?.specList?.[0] || m?.specifications?.[0] || m?.brandNames?.[0] || (g?.aliases || [])[0] || '';
-      const libDef = findDrugDefaults([label, k]);
       const usageBits = [draft.dose || libDef?.dosage, draft.frequency || libDef?.frequency, draft.usage || libDef?.usage, draft.days ? `${draft.days}天` : '']
         .filter(Boolean)
         .join(' · ');
+      const specBits = [chosen?.label ? `规格：${chosen.label}` : '', chosen?.manufacturers[0] ? `厂家：${chosen.manufacturers[0]}` : '']
+        .filter(Boolean)
+        .join(' ｜ ');
       return {
         key: k,
         label,
-        meta: [spec, usageBits].filter(Boolean).join(' ｜ ') || undefined,
+        meta: [specBits, usageBits].filter(Boolean).join(' ｜ ') || undefined,
       };
     });
     aiDrugDoseRef.current = nextDose;
@@ -3894,7 +3908,19 @@ const ClinicConsultPage = () => {
       medications[item.drugKey]?.genericName,
       item.drugKey,
     ]);
-    if (!draft.dose && !draft.frequency && !draft.usage && !libDefaults) return;
+    if (!draft.dose && !draft.frequency && !draft.usage && !libDefaults && !draft.specification) return;
+    // AI 已按剂量选好规格与厂家：直接落到处方行，避免再弹一次厂家规格窗
+    if (draft.specification) {
+      const allSpecs = getMedicationForms(item.drugKey).flatMap((form) => getMedicationSpecs(item.drugKey, form));
+      const found = allSpecs.find((sp) => sp.label === draft.specification);
+      item.specLabel = draft.specification;
+      if (found) {
+        item.form = found.form;
+        item.dosageAmount = found.strength;
+        item.dosageUnit = extractDoseUnitFromStrength(found.strength);
+      }
+      if (draft.manufacturer) item.manufacturer = draft.manufacturer;
+    }
     const dose = parseAiDose(draft.dose || libDefaults?.dosage);
     if (dose.amount) {
       item.dosageAmount = dose.unit ? `${dose.amount}${dose.unit}` : dose.amount;
@@ -3984,18 +4010,23 @@ const ClinicConsultPage = () => {
     setDrugQuery('');
   };
 
-  // 直接添加处方（保留内部用：自定义药物、无规格数据的药物）
-  const addPrescriptionImmediate = (drugKey: string) => {
+  // 直接添加处方（保留内部用：自定义药物、无规格数据的药物、AI 已选好规格的药物）
+  const addPrescriptionWithSpec = (drugKey: string, specOverride?: string, manufacturerOverride?: string) => {
     if (!record) return;
     if (record.prescriptions.some((p: PrescriptionItem) => p.drugKey === drugKey)) {
       return;
     }
-    // 读取默认剂型/规格/厂家，以及对应规格的剂量强度
-    const defaultForm = getDefaultForm(drugKey);
-    const defaultSpecLabel = getDefaultSpecLabel(drugKey);
-    const defaultManufacturer = getDefaultManufacturer(drugKey);
+    // 读取默认剂型/规格/厂家，以及对应规格的剂量强度；AI 指定规格时以其为准
+    const found = specOverride
+      ? getMedicationForms(drugKey)
+          .flatMap((form) => getMedicationSpecs(drugKey, form))
+          .find((sp) => sp.label === specOverride)
+      : undefined;
+    const defaultForm = found?.form || getDefaultForm(drugKey);
+    const defaultSpecLabel = specOverride || getDefaultSpecLabel(drugKey);
+    const defaultManufacturer = manufacturerOverride || found?.manufacturers[0] || getDefaultManufacturer(drugKey);
     const specs = getMedicationSpecs(drugKey, defaultForm);
-    const defaultStrength = specs[0]?.strength || '';
+    const defaultStrength = found?.strength || specs[0]?.strength || '';
     const dosageUnit = extractDoseUnitFromStrength(defaultStrength);
     const item: PrescriptionItem = {
       drugKey,
@@ -4029,6 +4060,8 @@ const ClinicConsultPage = () => {
     setDrugQuery('');
   };
 
+  const addPrescriptionImmediate = (drugKey: string) => addPrescriptionWithSpec(drugKey);
+
   // 关闭厂家规格弹窗并重置
   const closeManufacturerSelect = () => {
     setManufacturerSelectOpen(false);
@@ -4058,7 +4091,9 @@ const ClinicConsultPage = () => {
     const pending: string[] = [];
     for (const k of keys) {
       if (record.prescriptions.some((x: PrescriptionItem) => x.drugKey === k)) continue;
+      const draft = aiDrugDoseRef.current[k] || {};
       if (getMedicationByManufacturer(k).length === 0) addPrescriptionImmediate(k);
+      else if (draft.specification) addPrescriptionWithSpec(k, draft.specification, draft.manufacturer);
       else pending.push(k);
     }
     if (pending.length === 0) return;
