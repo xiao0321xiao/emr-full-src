@@ -7,6 +7,10 @@ export interface ScaleFactor {
   norm?: number;
   normText?: string;
   desc?: string;
+  /** 正向因子（得分越高越好，如社会支持、共情能力）：报告维度严重程度按高低水平给出，而非症状轻重 */
+  positive?: boolean;
+  /** 正向因子的满分上限，用于按比例判定偏低/中等/良好 */
+  maxScore?: number;
 }
 
 export interface ScoreLevel {
