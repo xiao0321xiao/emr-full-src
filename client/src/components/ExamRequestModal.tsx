@@ -28,7 +28,7 @@ import { Input } from '@client/src/components/ui/input';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { Badge } from '@client/src/components/ui/badge';
 import { QRCodeCanvas } from 'qrcode.react';
-import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
+import { resolveShareUrl } from '@client/src/utils/share-url';
 import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
 import { toast } from 'sonner';
 import {
@@ -145,7 +145,7 @@ const REFERENCE_RANGES: Record<string, string> = {
 
 // 将量表转换为 ExamItem（基于全量 SCALE_LIST_FOR_EXAM，252 个）
 function buildScaleExamItems(): ExamItem[] {
-  return SCALE_LIST_FOR_EXAM.map((scale) => ({
+  return SCALE_LIST_FOR_EXAM.filter((scale) => !scale.noQuestions).map((scale) => ({
     id: `scale_${scale.key}`,
     name: scale.name,
     code: scale.key.toUpperCase(),
@@ -303,7 +303,7 @@ export function ExamRequestModal({
   }, [searchQuery, groupedItems]);
 
   const totalPrice = useMemo(() => {
-    return selectedItems.reduce((sum, reqItem) => sum + reqItem.item.price, 0);
+    return selectedItems.reduce((sum, reqItem) => sum + (reqItem.item.price ?? 0), 0);
   }, [selectedItems]);
 
   const isItemSelected = (id: string) => {
@@ -474,7 +474,7 @@ export function ExamRequestModal({
       const scaleKey = si.item.id.replace(/^scale_/, '');
       const taskId = `exam_scale_${Date.now()}_${scaleKey}_${Math.random().toString(36).slice(2, 7)}`;
       const taskPath = `/assessment/${scaleKey}?taskId=${taskId}`;
-      const fullUrl = resolveAppUrl(taskPath);
+      const fullUrl = resolveShareUrl(taskPath);
       return {
         id: taskId,
         scaleKey,

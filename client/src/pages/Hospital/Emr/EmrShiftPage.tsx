@@ -21,10 +21,11 @@ import { Textarea } from '@client/src/components/ui/textarea';
 import { Input } from '@client/src/components/ui/input';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
 import PatientSelect from '@client/src/components/PatientSelect';
+import AiDocWriterPanel from '@client/src/components/emr/AiDocWriterPanel';
 import { type Patient } from '@client/src/data/patients';
 import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
-import { printDocument } from './utils/print-utils';
+import { printDocument, escapePrintHtml } from './utils/print-utils';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { useEmrPatientSafe } from './EmrPatientContext';
@@ -163,28 +164,28 @@ export default function EmrShiftPage() {
                 <div>班次：${record.shiftType}</div>
                 <div>日期：${record.date}</div>
                 <div></div>
-                <div>交班医师：${record.outgoingDoctor.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>
-                <div>接班医师：${record.incomingDoctor.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>
+                <div>交班医师：${escapePrintHtml(record.outgoingDoctor)}</div>
+                <div>接班医师：${escapePrintHtml(record.incomingDoctor)}</div>
               </div>
               ${record.admissionDiagnosis ? `
                 <div class="print-section">
                   <div style="font-weight:bold;margin-bottom:4px;">入院诊断：</div>
-                  <div>${record.admissionDiagnosis.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>
+                  <div>${escapePrintHtml(record.admissionDiagnosis)}</div>
                 </div>
               ` : ''}
               <div class="print-section">
                 <div style="font-weight:bold;margin-bottom:6px;">病情摘要</div>
-                <pre class="print-pre">${record.conditionSummary.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>
+                <pre class="print-pre">${escapePrintHtml(record.conditionSummary)}</pre>
               </div>
               ${record.notes ? `
                 <div class="print-section">
                   <div style="font-weight:bold;margin-bottom:6px;">交班注意事项</div>
-                  <pre class="print-pre">${record.notes.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>
+                  <pre class="print-pre">${escapePrintHtml(record.notes)}</pre>
                 </div>
               ` : ''}
               <div style="display:flex;justify-content:space-between;margin-top:14px;">
-                <div style="font-size:13px;color:#64748b;">交班医师：${record.outgoingDoctor.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>
-                <div style="font-size:13px;color:#64748b;">接班医师：${record.incomingDoctor.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>
+                <div style="font-size:13px;color:#64748b;">交班医师：${escapePrintHtml(record.outgoingDoctor)}</div>
+                <div style="font-size:13px;color:#64748b;">接班医师：${escapePrintHtml(record.incomingDoctor)}</div>
               </div>
             </div>
           `;
@@ -228,8 +229,8 @@ export default function EmrShiftPage() {
       </div>
     </div>
     <div class="print-patient-info">
-      <div>姓名：${patient?.name || ''} &nbsp; 性别：${patient?.gender || ''} &nbsp; 年龄：${formatAge(patient?.age)} &nbsp;</div>
-      <div>${formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo })}</div>
+      <div>姓名：${escapePrintHtml(patient?.name || '')} &nbsp; 性别：${escapePrintHtml(patient?.gender || '')} &nbsp; 年龄：${formatAge(patient?.age)} &nbsp;</div>
+      <div>${formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo }, { escape: true })}</div>
     </div>
   </div>
   <div style="width:100%;height:2px;background:#1f2937;margin:12px 0 20px;display:block;-webkit-print-color-adjust:exact;print-color-adjust:exact;"></div>
@@ -559,6 +560,14 @@ export default function EmrShiftPage() {
           </div>
         </div>
       )}
+
+      <AiDocWriterPanel
+        docKey="shift"
+        docTitle="交接班记录"
+        patient={patient}
+        currentText={[conditionSummary, notes].filter(Boolean).join('\n')}
+        onApply={setConditionSummary}
+      />
     </div>
   );
 }

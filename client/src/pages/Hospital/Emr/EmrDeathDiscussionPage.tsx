@@ -25,8 +25,9 @@ import { SignatureSelect } from '@client/src/components/SignatureSelect';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
-import { EmrSignatureBlock, formatDateTime, getNowDateTimeString } from './components/EmrDocumentHeader';
+import { EmrSignatureBlock, formatDateTime, getTodayDateString } from './components/EmrDocumentHeader';
 import { printDocument } from './utils/print-utils';
+import AiDocWriterPanel from '@client/src/components/emr/AiDocWriterPanel';
 import { Image } from '@client/src/components/ui/image';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
@@ -204,7 +205,7 @@ export default function EmrDeathDiscussionPage() {
   };
 
   const buildPrintHtml = (): string => {
-    const dateStr = getNowDateTimeString();
+    const dateStr = getTodayDateString();
     const emblemUrl = new URL(nailongEmblem, window.location.href).href;
     const signImg = signingDoctor
       ? getSignatureByName(signingDoctor, 'doctor')
@@ -554,7 +555,7 @@ img { max-width: 100%; }
               signingDoctor={signingDoctor}
               signatureImgSrc={signingDoctor ? getSignatureByName(signingDoctor, 'doctor') : undefined}
               dateValue={new Date().toISOString()}
-              editable={!signingDoctor}
+              editable
               signLabel="主持人签名"
               onSelectDoctor={(name: string) => {
                 setSigningDoctor(name);
@@ -637,7 +638,7 @@ img { max-width: 100%; }
             </div>
             <div className="print-sign-row">
               <span className="print-sign-label">日　　　期：</span>
-              <div className="print-sign-value">{getNowDateTimeString()}</div>
+              <div className="print-sign-value">{getTodayDateString()}</div>
             </div>
           </div>
         </div>
@@ -731,6 +732,13 @@ img { max-width: 100%; }
           img { max-width: 100% !important; }
         }
       `}</style>
+      <AiDocWriterPanel
+        docKey="death_discussion"
+        docTitle="死亡病例讨论"
+        patient={patient}
+        currentText={[caseSummary, opinions, deathCause, conclusion].filter(Boolean).join('\n')}
+        onApply={setOpinions}
+      />
     </div>
   );
 }

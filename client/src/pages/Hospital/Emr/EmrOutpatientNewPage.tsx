@@ -4,6 +4,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
+import { resolveShareUrl } from '@client/src/utils/share-url';
 import { QRCodeSVG } from 'qrcode.react';
 import {
   addPatient,
@@ -579,7 +580,6 @@ export default function EmrOutpatientNewPage() {
     } catch {
       // ignore
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const toggleDraftAuxExamItem = (itemKey: string) => {
@@ -807,7 +807,7 @@ export default function EmrOutpatientNewPage() {
     if (selectedPatient.gender) params.set('gender', selectedPatient.gender);
     if (selectedPatient.age) params.set('age', formatAge(selectedPatient.age));
     if (dept) params.set('department', getClinicDepartmentName(dept));
-    return resolveAppUrl(`/clinic/assessment-task?${params.toString()}`);
+    return resolveShareUrl(`/clinic/assessment-task?${params.toString()}`);
   }, [selectedPatient, dept]);
 
   // ===== 科室选项 =====

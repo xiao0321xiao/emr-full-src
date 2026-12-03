@@ -27,6 +27,7 @@ import { printDocument } from './utils/print-utils';
 import { showConfirm } from '@lark-apaas/client-toolkit';
 import { Image } from '@client/src/components/ui/image';
 import PatientSelect from '@client/src/components/PatientSelect';
+import AiDocWriterPanel from '@client/src/components/emr/AiDocWriterPanel';
 import { SurgeryPicker } from '@client/src/components/SurgeryPicker';
 import type { SurgeryEntry } from '@client/src/data/surgery-loader';
 import { type Patient } from '@client/src/data/patients';
@@ -37,6 +38,7 @@ import {
   EmrSignatureBlock,
   formatDateTime,
   getNowDateTimeString,
+  getTodayDateString,
 } from './components/EmrDocumentHeader';
 
 const escapeHtml = (s: string): string =>
@@ -239,7 +241,7 @@ export default function EmrAnesthesiaNotePage() {
   };
 
   const buildPrintHtml = (): string => {
-    const dateStr = getNowDateTimeString();
+    const dateStr = getTodayDateString();
     const emblemUrl = new URL(nailongEmblem, window.location.href).href;
     const signImg = signingDoctor
       ? getSignatureByName(signingDoctor, 'anesthesia')
@@ -279,8 +281,8 @@ img { max-width: 100%; }
       </div>
     </div>
     <div class="print-patient-info">
-      <div>姓名：${patient?.name || ''} &nbsp; 性别：${patient?.gender || ''} &nbsp; 年龄：${formatAge(patient?.age)}</div>
-      <div>科室：${patient?.department || ''} &nbsp; 手术：${escapeHtml(surgeryDisplayText || '-')} &nbsp; ${getPatientNoLabel(patient?.patientNo || '')}：${patient?.patientNo || ''}</div>
+      <div>姓名：${escapeHtml(patient?.name || '')} &nbsp; 性别：${escapeHtml(patient?.gender || '')} &nbsp; 年龄：${formatAge(patient?.age)}</div>
+      <div>科室：${escapeHtml(patient?.department || '')} &nbsp; 手术：${escapeHtml(surgeryDisplayText || '-')} &nbsp; ${getPatientNoLabel(patient?.patientNo || '')}：${escapeHtml(patient?.patientNo || '')}</div>
     </div>
   </div>
   <div style="width:100%;height:2px;background:#1f2937;margin:12px 0 20px;display:block;-webkit-print-color-adjust:exact;print-color-adjust:exact;"></div>
@@ -348,7 +350,7 @@ img { max-width: 100%; }
     document.body.appendChild(iframe);
   };
 
-  const printDate = getNowDateTimeString();
+  const printDate = getTodayDateString();
 
 
 
@@ -546,7 +548,7 @@ img { max-width: 100%; }
               signLabel="麻醉医师"
               role="anesthesia"
               dateValue={getNowDateTimeString()}
-              editable={!signingDoctor}
+              editable
               onSelectDoctor={(name: string) => setSigningDoctor(name)}
               onRevoke={() => setSigningDoctor('')}
             />
@@ -756,6 +758,14 @@ img { max-width: 100%; }
         title="选择手术"
         mode="multiple"
         defaultSystem="icd9cm3"
+      />
+
+      <AiDocWriterPanel
+        docKey="anesthesia_note"
+        docTitle="麻醉记录"
+        patient={patient}
+        currentText={content}
+        onApply={setContent}
       />
     </>
   );

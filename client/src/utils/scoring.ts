@@ -23,6 +23,17 @@ export interface ScoringResult {
 }
 
 /**
+ * 判断答卷是否已答满：长度不足、含 null/undefined 均视为未完成。
+ * 未完成历史答卷不再按通用算法补算，避免把空答案当成首选项而生成误导性等级。
+ */
+export function isAnswerSetComplete(scale: ScaleConfig, answers: unknown): boolean {
+  if (!Array.isArray(answers)) return false;
+  const expected = scale.total || answers.length;
+  if (expected > 0 && answers.length < expected) return false;
+  return answers.every((v) => v !== null && v !== undefined && typeof v === 'number');
+}
+
+/**
  * 通用计分函数
  * @param scale 量表配置
  * @param answers 答案数组（选项索引）
@@ -40,9 +51,15 @@ export function calculateScore(
   // 真实总粗分（不做标准分转换），供报告"总粗分"列展示。
   // MDQ 前 13 题为症状计数，第 14/15 题为同时发生与功能影响，不计入总分；
   // 否则会出现报告总分 16、结果解读 13 的口径冲突。
-  const rawScore = scale.key === 'mdq'
+  let rawScore = scale.key === 'mdq'
     ? itemScores.slice(0, 13).reduce((sum, s) => sum + s, 0)
     : itemScores.reduce((sum, s) => sum + s, 0);
+
+  // 均分制量表（如 GIDYQ-AA）：等级按题目均分判定，因子表仍保留因子总分供页面换算均分。
+  const scoreCount = answers.length || scale.total || 1;
+  if (scale.averageScore) {
+    rawScore = rawScore / scoreCount;
+  }
 
   // 2. 计算总分
   let totalScore: number;
@@ -124,6 +141,33 @@ export function calculateScore(
     level = findLevel(totalScore, scale.scoreRule?.levels ?? []);
   }
 
+  // SCL-90 就高对齐：总分落在阴性档，但任一因子均分≥factorCutOff 或阳性项目数≥positiveCutOff 时，
+  // 不得判为"筛查阴性"，至少提升到最低阳性档，并在结论中点名阳性因子，避免总分口径掩盖因子阳性。
+  if (scale.specialReport === 'scl90') {
+    const factorCut = scale.scoreRule?.factorCutOff ?? 2;
+    const positiveFactorNames = Object.entries(factorScores)
+      .filter(([, v]) => typeof v === 'number' && v >= factorCut)
+      .map(([k]) => k);
+    const positiveItems = itemScores.filter((s) => s >= 2).length;
+    const posCut = scale.scoreRule?.positiveCutOff ?? 43;
+    const totalCut = scale.scoreRule?.cutOff ?? 160;
+    const sclPositive =
+      totalScore >= totalCut || positiveItems >= posCut || positiveFactorNames.length > 0;
+    if (sclPositive && level.level === '筛查阴性') {
+      const mild = (scale.scoreRule?.levels ?? []).find((l) => l.level.includes('轻度'));
+      if (mild) {
+        const facText =
+          positiveFactorNames.length > 0
+            ? `；阳性因子：${positiveFactorNames.join('、')}（因子分≥2）`
+            : '';
+        level = {
+          ...mild,
+          diagnosis: `本次测评存在阳性表现${facText}，提示相应维度可能存在症状困扰。总分分级只反映整体症状负荷，各维度严重程度请以下方因子分分析为准；SCL-90 为筛查工具而非诊断工具，若症状持续或加重建议进一步专业评估。`,
+        };
+      }
+    }
+  }
+
   return {
     totalScore,
     rawScore,
@@ -145,7 +189,9 @@ function computeItemScores(scale: ScaleConfig, answers: number[]): number[] {
   const reverseSet = new Set(scale.reverse ?? []);
 
   for (let i = 0; i < answers.length; i++) {
-    const answerIndex = answers[i];
+    const rawIdx = answers[i];
+    // 残缺作答（null/undefined/非数字）按未答 0 分处理，避免 NaN 污染总分与因子分
+    const answerIndex = typeof rawIdx === 'number' && Number.isFinite(rawIdx) ? rawIdx : 0;
     let score: number;
 
     if (scale.optionType === 'item' && scale.items?.[i]) {
@@ -153,23 +199,15 @@ function computeItemScores(scale: ScaleConfig, answers: number[]): number[] {
       const option = scale.items[i].options?.[answerIndex];
       score = option?.score ?? 0;
     } else if (scale.optionType === 'yesno') {
-      // yesno 类型：是=1分，否=0分
+      // yesno 类型：是=1分，否=0分；反向题（正向措辞）反之：否=1分，是=0分
       score = answerIndex === 1 ? 1 : 0;
+      if (reverseSet.has(i)) score = 1 - score;
     } else if (typeof scale.optionType === 'number') {
-      // 标准 Likert 量表
-      // 判断是 0-based 还是 1-based 计分
-      // SCL-90(5选项) 是 0-4 分；SDS/SAS(4选项) 是 1-4 分
-      // 通过 reverse 数组和 maxScore 推断：
-      // - 如果有 toStandard，说明是 1-based（原始分需要转换）
-      // - SCL-90 是 0-based（cutOff 160，90题*0~4 = 0~360，符合）
-      // - BRMS/SAPS 等 5 选项量表如果是他评量表通常 0-4
-      // 简化规则：有 reverse 且 optionType=4 时是 1-based（SDS/SAS）
-      // SCL-90 optionType=5 是 0-based
-      // 更通用的判断：如果 maxScore > questions.length * optionType / 2，
-      // 且有 toStandard 或有 maxScore 约等于 total*optionType...
-      // 实际上：
-      // - 0-based: score = answerIndex
-      // - 1-based: score = answerIndex + 1
+      // 标准 Likert 量表，判断 0-based 还是 1-based 计分：
+      // - 1-based: score = answerIndex + 1（如 SCL-90 中国版 1-5、SDS/SAS 1-4）
+      // - 0-based: score = answerIndex（如 PHQ-9/GAD-7 0-3、部分他评 0-4）
+      // 优先看显式 oneBased；其次有 reverse + toStandard 判 1-based；
+      // 最后用分档最高分反推：1-based 满分=total×optionType，0-based 满分=total×(optionType-1)。
       const isOneBased = isOneBasedScoring(scale);
       score = isOneBased ? answerIndex + 1 : answerIndex;
 
@@ -194,17 +232,11 @@ function computeItemScores(scale: ScaleConfig, answers: number[]): number[] {
 
 /**
  * 判断是否为 1-based 计分
- * - SDS/SAS 等 4 选项量表（有 reverse + toStandard/maxScore=100）是 1-based
- * - SCL-90 等 5 选项量表是 0-based
- * - 有 reverse 但没有 toStandard 的 4 选项量表：需要看具体量表
+ * - 显式 oneBased 优先；其次 optionType=4 且有 reverse + toStandard → 1-based（SDS/SAS 等）
+ * - 再用分档最高分反推满分落在 1-based 还是 0-based 区间
  *
- * 简化规则：
- * - optionType=4 且有 reverse → 1-based（SDS/SAS/PHQ-9/GAD-7/EPDS 等）
- * - optionType=5 且 reverse 为空 → 0-based
- * - 其他情况按 0-based
- *
- * 但 PHQ-9/GAD-7/EPDS 是 4 选项 0-based（0-3分），没有 reverse
- * HCL-32 是 2 选项（是/否），0/1 计分
+ * 注意：PHQ-9/GAD-7/EPDS 虽是 4 选项但为 0-based（0-3 分），无 reverse；
+ * HCL-32 是 2 选项（是/否），0/1 计分。
  */
 function isOneBasedScoring(scale: ScaleConfig): boolean {
   if (scale.oneBased === true) return true;
@@ -292,10 +324,11 @@ function computeFactorScores(
         factorItemScores.push(typeof score === 'number' && Number.isFinite(score) ? score : 0);
       }
       const sum = factorItemScores.reduce((s, v) => s + v, 0);
+      const factorCount = factor.count || factorItemScores.length || 1;
 
-      // 有 norm 字段的用均分（如 SCL-90 各因子）
-      if (factor.norm !== undefined && factor.count && factor.count > 0) {
-        result[factorName] = Math.round((sum / factor.count) * 100) / 100;
+      // 有 norm 字段的用均分（如 SCL-90 各因子）；均分制量表因子同样按均分展示。
+      if (scale.averageScore || factor.norm !== undefined) {
+        result[factorName] = Math.round((sum / factorCount) * 100) / 100;
       } else {
         result[factorName] = sum;
       }
@@ -310,7 +343,6 @@ function computeFactorScores(
  */
 function applyToStandard(raw: number, toStandard: string, count?: number): number {
   try {
-    // eslint-disable-next-line no-new-func
     const fn = new Function(`return ${toStandard}`)();
     if (typeof fn === 'function') {
       const out = fn(raw, count);
@@ -325,7 +357,7 @@ function applyToStandard(raw: number, toStandard: string, count?: number): numbe
 /**
  * 根据总分查找等级
  */
-function findLevel(totalScore: number, levels: ScoreLevel[]): ScoreLevel {
+export function findLevel(totalScore: number, levels: ScoreLevel[]): ScoreLevel {
   for (const level of levels) {
     if (totalScore >= level.min && totalScore <= level.max) {
       return level;

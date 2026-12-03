@@ -30,7 +30,7 @@ import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
     Stamp,
   } from 'lucide-react';
 import { QRCodeCanvas } from 'qrcode.react';
-import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
+import { resolveShareUrl } from '@client/src/utils/share-url';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import {
   Table,
@@ -860,7 +860,6 @@ export default function ClinicWorkstationPage() {
       return { key: `init-custom-${i}-${name}`, name, code: '' };
     });
     setDiagnosisOptions(mergeDiagnosisSubcategories(opts));
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [consultDiagnosis, icd10Loaded]);
 
   // 诊疗意见
@@ -1033,6 +1032,7 @@ export default function ClinicWorkstationPage() {
     const all = SCALE_LIST_FOR_EXAM;
     const keyword = scaleSearchText.trim().toLowerCase();
     return all
+      .filter((s) => !s.noQuestions)
       .filter((s) => scaleCategoryFilter === 'all' || s.category === scaleCategoryFilter)
       .filter((s) => {
         if (!keyword) return true;
@@ -1434,13 +1434,14 @@ export default function ClinicWorkstationPage() {
     }
     const tasks: ScaleTask[] = selectedScaleKeys.map((key) => {
       const scale = scales[key];
+      const meta = availableScales.find((a) => a.key === key);
       const taskId = `scale_${Date.now()}_${key}_${Math.random().toString(36).slice(2, 7)}`;
       const taskPath = `/assessment/${key}?taskId=${taskId}`;
-      const fullUrl = resolveAppUrl(taskPath);
+      const fullUrl = resolveShareUrl(taskPath);
       return {
         id: taskId,
         scaleKey: key,
-        scaleName: scale.name,
+        scaleName: scale?.name ?? meta?.name ?? key,
         patientName: scalePatientName.trim(),
         patientId: scalePatientId || undefined,
         createdAt: new Date().toISOString(),

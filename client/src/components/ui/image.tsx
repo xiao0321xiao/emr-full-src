@@ -131,7 +131,6 @@ export const Image = React.forwardRef<HTMLImageElement, ImageProps>(
         setErrored(false);
         rest.onLoad?.(e);
       },
-      // eslint-disable-next-line react-hooks/exhaustive-deps
       [rest.onLoad],
     );
 
@@ -141,7 +140,6 @@ export const Image = React.forwardRef<HTMLImageElement, ImageProps>(
         setLoaded(false);
         rest.onError?.(e);
       },
-      // eslint-disable-next-line react-hooks/exhaustive-deps
       [rest.onError],
     );
 

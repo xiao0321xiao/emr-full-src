@@ -764,3 +764,29 @@ export function ensureScaleWithQuestions(scale: ScaleConfig): ScaleConfig {
     ...(items !== undefined ? { items } : {}),
   };
 }
+
+/**
+ * 旧版本量表键在当前配置中已不存在时，构造只读兜底配置。
+ * 仅用于展示历史记录已保存的总分/等级/诊断，不参与通用重算。
+ */
+export function legacyScaleFromRecord(record: {
+  scaleKey: string;
+  scaleName?: string;
+  answers?: number[];
+}): ScaleConfig {
+  const key = record.scaleKey || 'legacy';
+  return {
+    key,
+    name: record.scaleName || key,
+    category: '',
+    total: Array.isArray(record.answers) ? record.answers.length : 0,
+    optionType: 4,
+    options: [],
+    coverImage: '',
+    briefIntro: '',
+    intro: '',
+    questions: [],
+    scoreRule: { levels: [] },
+    legacyRecord: true,
+  };
+}

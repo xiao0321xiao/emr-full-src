@@ -205,7 +205,7 @@ export const DOCUMENT_HEADER_CSS = `
 .doc-print-header .doc-header-divider { display: block; height: 2px; background: #1f2937; margin: 12px 0 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .doc-print-header .doc-header-row-wrap { width: 100%; display: flex; justify-content: center; overflow: visible; visibility: visible; opacity: 1; transition: none !important; }
 .doc-print-header .doc-header-row { display: flex; align-items: center; justify-content: center; gap: ${EMBLEM_GAP_PX}px; margin-bottom: 4px; transition: none !important; }
-.doc-print-header .doc-emblem-wrap { flex-shrink: 0; display: flex; align-items: center; overflow: visible; visibility: visible; opacity: 1; transition: none !important; filter: none; content-visibility: auto; }
+.doc-print-header .doc-emblem-wrap { flex-shrink: 0; display: flex; align-items: center; overflow: visible; visibility: visible; opacity: 1; transition: none !important; filter: none; }
 .doc-print-header .doc-hospital-emblem { width: ${EMBLEM_DEFAULT_PX}px; height: ${EMBLEM_DEFAULT_PX}px; border-radius: 50%; object-fit: contain; flex-shrink: 0; display: block; background: transparent; transition: none !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .doc-print-header .print-emblem-visible { display: block !important; visibility: visible !important; opacity: 1 !important; }
 @media print {

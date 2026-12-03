@@ -19,6 +19,7 @@ import { Badge } from '@client/src/components/ui/badge';
 import { Input } from '@client/src/components/ui/input';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
 import PatientSelect from '@client/src/components/PatientSelect';
+import AiDocWriterPanel from '@client/src/components/emr/AiDocWriterPanel';
 import {
   Dialog,
   DialogContent,
@@ -43,13 +44,14 @@ import {
   getPrintSignBlockCss,
   buildPrintSignatureBlock,
   buildPrintInfoBar,
+  escapePrintHtml,
 } from './utils/print-utils';
 import {
   EmrDocumentHeader,
   EmrSignatureBlock,
   EmrA4Container,
   formatDateTime,
-  formatIsoDateTime,
+  formatIsoDate,
 } from './components/EmrDocumentHeader';
 import * as hisApi from '@client/src/api/his';
 import { logger } from '@lark-apaas/client-toolkit/logger';
@@ -404,7 +406,7 @@ export default function EmrRoundsPage() {
       : sortedRecords.map((record: RoundsRecord, idx: number) => {
           const sigUrl = getSignatureByName(record.doctor, 'doctor');
           const sigDate = record.signatureTime || record.date;
-          const sigDateFormatted = formatIsoDateTime(sigDate);
+          const sigDateFormatted = formatIsoDate(sigDate);
           return `
             <div class="print-note-item">
               <div class="print-note-meta">
@@ -412,7 +414,7 @@ export default function EmrRoundsPage() {
                 <span>${record.level}查房</span>
                 <span>${formatDateTime(record.date)}</span>
               </div>
-              <div class="print-content">${record.content}</div>
+              <div class="print-content">${escapePrintHtml(record.content)}</div>
               ${buildPrintSignatureBlock(record.doctor, sigUrl, sigDateFormatted)}
             </div>
           `;
@@ -426,11 +428,10 @@ export default function EmrRoundsPage() {
   @page { size: A4 portrait; margin: 12mm 15mm 15mm 18mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
   ${EMR_HEADER_CSS}
-  .print-letterhead { position: relative; padding-bottom: 4px; margin-bottom: 14px; border-bottom: 1.5px solid #334155; }
+  .print-letterhead { position: relative; padding-bottom: 4px; margin-bottom: 14px; }
   .print-title { color: #1e293b; }
-  .print-patient-bar { display: flex; justify-content: space-between; align-items: stretch; font-size: 11.5px; color: #1a202c; padding: 4px 0; line-height: 1.5; font-family: "SimSun", "宋体", serif; gap: 0; border-bottom: 1.5px solid #334155; }
-  .print-patient-bar .print-info-item { flex: 1 1 0; border: 1px solid #334155; border-right: none; padding: 2px 6px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11.5px; line-height: 1.5; box-sizing: border-box; display: flex; align-items: center; justify-content: center; }
-  .print-patient-bar .print-info-item:first-child { border-left: 1px solid #334155; }
+  .print-patient-bar { display: block; font-size: 13px; color: #000; padding: 4px 0; line-height: 1.8; font-family: "SimSun", "宋体", serif; }
+  .print-patient-bar .print-info-item { display: inline-flex; align-items: center; white-space: nowrap; margin-right: 16px; font-size: 13px; line-height: 1.8; box-sizing: border-box; }
   .print-patient-bar .print-info-label { font-weight: 700; margin-right: 2px; }
   .print-patient-bar .print-info-value { flex: none; }
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
@@ -818,6 +819,13 @@ export default function EmrRoundsPage() {
         </DialogContent>
       </Dialog>
 
+      <AiDocWriterPanel
+        docKey="rounds"
+        docTitle="上级医师查房记录"
+        patient={patient}
+        currentText={editorContent}
+        onApply={setEditorContent}
+      />
     </div>
   );
 }

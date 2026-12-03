@@ -166,7 +166,6 @@ export default function PatientManagementPage() {
       setLoading(false);
     };
     void init();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // 状态徽章

@@ -1,6 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { formatAge } from '@shared/utils/age';
-import { formatPatientLine, getPatientNoLabel } from '@client/src/utils/patient-info';
+import { formatPatientLine, getPatientNoLabel, resolvePatientDisplayNo } from '@client/src/utils/patient-info';
 import { getPatientStayInfo } from '@client/src/utils/patient-stay-info';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -47,7 +47,7 @@ import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { type Patient } from '@client/src/data/patients';
 import SearchableSelect from '@client/src/components/SearchableSelect';
-import { getIcd10Entries, type IcdEntry } from '@client/src/data/icd-search';
+import { getIcd10Entries, loadIcd10, type IcdEntry } from '@client/src/data/icd-search';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import {
   xiangyaWrapHtml,
@@ -136,10 +136,18 @@ export default function ConsentInvoluntaryPage() {
   const [doctorName, setDoctorName] = useState('乐可');
   const [doctorSigned, setDoctorSigned] = useState(false);
   const [noticeDate, setNoticeDate] = useState('');
+  const [icd10Loaded, setIcd10Loaded] = useState(false);
 
-  const allDiagnosisOptions: DiagnosisOption[] = getIcd10Entries().map(
+  // ICD-10 为懒加载：mount 时预加载，完成后重算诊断选项，否则下拉库为空
+  useEffect(() => {
+    loadIcd10()
+      .then(() => setIcd10Loaded(true))
+      .catch(() => setIcd10Loaded(true));
+  }, []);
+
+  const allDiagnosisOptions = useMemo<DiagnosisOption[]>(() => getIcd10Entries().map(
     (entry: IcdEntry) => ({ key: entry.key, name: entry.name, code: entry.code })
-  );
+  ), [icd10Loaded]);
   const [editOpen, setEditOpen] = useState(true);
   const [viewOpen, setViewOpen] = useState(false);
 
@@ -191,7 +199,6 @@ export default function ConsentInvoluntaryPage() {
     } catch {
       // ignore
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handlePatientChange = (patient: Patient | null) => {
@@ -228,7 +235,7 @@ export default function ConsentInvoluntaryPage() {
     setPatientAge(String(patient.age));
     setDepartment(patient.department);
     setBedNo(patient.bedNo);
-    setPatientNo(patient.patientNo);
+    setPatientNo(resolvePatientDisplayNo(patient));
     setDiagnosisText(patient.diagnosis);
     setDiagnosisItems(parseDiagnosisItems(patient.diagnosis));
     setSelectedBases([]);
@@ -631,7 +638,7 @@ export default function ConsentInvoluntaryPage() {
               </label>
               <div className="print:hidden">
                 <SearchableSelect<DiagnosisOption>
-                  items={allDiagnosisOptions}
+                  items={[...allDiagnosisOptions, ...diagnosisItems]}
                   value={diagnosisItems.map((it: DiagnosisOption) => it.key)}
                   onChange={(items) => {
                     const arr = Array.isArray(items) ? items : [items];

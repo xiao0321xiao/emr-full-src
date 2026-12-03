@@ -15,7 +15,7 @@ import {
 import SignatureSelect from '@client/src/components/SignatureSelect';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { formatAge } from '@shared/utils/age';
-import { getPatientNoLabel } from '@client/src/utils/patient-info';
+import { getPatientNoLabel, resolvePatientDisplayNo } from '@client/src/utils/patient-info';
 import { getPatientStayInfo } from '@client/src/utils/patient-stay-info';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { PatientSelect as PatientSelectV2 } from '@client/src/components/selectors/PatientSelect';
@@ -23,6 +23,7 @@ import { type Patient } from '@client/src/data/patients';
 import { Image } from '@client/src/components/ui/image';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { getAiHealth, aiChat } from '@client/src/api/ai';
+import { stripThink, cleanDocMarkdown } from '@client/src/utils/ai-parse';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { printDocument } from './utils/print-utils';
 import { exportXiangyaImage } from '@client/src/utils/xiangya-print';
@@ -152,7 +153,7 @@ export default function ConsentNarcoticsPage() {
         temperature: 0.2,
         maxTokens: 600,
       });
-      const reply = String(res?.reply || '').trim();
+      const reply = cleanDocMarkdown(stripThink(String(res?.reply || '')));
       if (!reply) throw new Error('empty');
       setForm((prev) => ({ ...prev, aiNotes: reply }));
       toast.success('已生成患者版告知要点，请医师核对后保存');
@@ -201,7 +202,7 @@ export default function ConsentNarcoticsPage() {
       selectedPatientId: patient.id,
       patientName: patient.name,
       idCardNo: patient.idCard || '',
-      patientNo: patient.patientNo || '',
+      patientNo: resolvePatientDisplayNo(patient),
       patientSignature: '',
       guardianName: '',
       guardianRelation: '',
@@ -577,15 +578,7 @@ export default function ConsentNarcoticsPage() {
                   <span className="whitespace-nowrap">患者姓名：</span>
                   <PatientSelectV2
                     value={form.selectedPatientId || ''}
-                    onChange={(p: Patient) => {
-                      setForm((prev) => ({
-                        ...prev,
-                        selectedPatientId: p.id,
-                        patientName: p.name,
-                        idCardNo: p.idCard || prev.idCardNo,
-                        patientNo: p.patientNo || prev.patientNo,
-                      }));
-                    }}
+                    onChange={(p: Patient) => handlePatientChange(p)}
                     allowCreate
                     placeholder="搜索或输入患者姓名"
                     patientType="all"

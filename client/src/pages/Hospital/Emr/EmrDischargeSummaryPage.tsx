@@ -24,10 +24,12 @@ import {
   printDocument,
   getPrintSignBlockCss,
   buildPrintSignatureBlock,
+  escapePrintHtml,
 } from './utils/print-utils';
 import { showConfirm } from '@lark-apaas/client-toolkit';
 import { Image } from '@client/src/components/ui/image';
 import PatientSelect from '@client/src/components/PatientSelect';
+import AiDocWriterPanel from '@client/src/components/emr/AiDocWriterPanel';
 import { type Patient } from '@client/src/data/patients';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
@@ -38,6 +40,7 @@ import {
   EmrSignatureBlock,
   formatDateTime,
   getNowDateTimeString,
+  getTodayDateString,
 } from './components/EmrDocumentHeader';
 
 const HOSPITAL_NAME = '奶龙国第一人民医院';
@@ -118,7 +121,7 @@ export default function EmrDischargeSummaryPage() {
   };
 
   const buildPrintHtml = (): string => {
-    const today = getNowDateTimeString();
+    const today = getTodayDateString();
     const hName = hospitalName || HOSPITAL_NAME;
     const hEn = hospitalEnName || HOSPITAL_EN;
     const emblemUrl = typeof window !== 'undefined'
@@ -146,11 +149,11 @@ export default function EmrDischargeSummaryPage() {
 </style></head><body>
   ${buildDocumentHeaderHtml({ title: '出院记录', titleEn: 'DISCHARGE SUMMARY', emblemUrl })}
   <div class="print-patient-info">
-    <div>姓名：${patient?.name || ''} &nbsp; 性别：${patient?.gender || ''} &nbsp; 年龄：${formatAge(patient?.age)}</div>
-    <div>${formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo })} &nbsp; 入院：${formatDateTime(patient?.admissionDate)}</div>
+    <div>姓名：${escapePrintHtml(patient?.name || '')} &nbsp; 性别：${escapePrintHtml(patient?.gender || '')} &nbsp; 年龄：${formatAge(patient?.age)}</div>
+    <div>${formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo }, { escape: true })} &nbsp; 入院：${formatDateTime(patient?.admissionDate)}</div>
   </div>
   <div class="print-body">
-    <pre class="print-pre">${content.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>
+    <pre class="print-pre">${escapePrintHtml(content)}</pre>
   </div>
   ${buildPrintSignatureBlock(signingDoctor, signImgUrl, today)}
 </body></html>
@@ -340,7 +343,7 @@ export default function EmrDischargeSummaryPage() {
                   : undefined
               }
               dateValue={getNowDateTimeString()}
-              editable={!signingDoctor}
+              editable
               onSelectDoctor={(name: string) => setSigningDoctor(name)}
               onRevoke={() => setSigningDoctor('')}
             />
@@ -348,6 +351,14 @@ export default function EmrDischargeSummaryPage() {
         </CardContent>
       </Card>
 
+      <AiDocWriterPanel
+        docKey="discharge_summary"
+        docType="discharge-summary"
+        docTitle="出院小结"
+        patient={patient}
+        currentText={content}
+        onApply={setContent}
+      />
     </div>
   );
 }

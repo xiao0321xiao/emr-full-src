@@ -357,25 +357,25 @@ export default function EmrTemporaryOrdersPage() {
       </div>
     </div>
     <div class="print-patient-info">
-      <div>姓名：${patient?.name || ''}　性别：${patient?.gender || ''}　年龄：${formatAge(patient?.age)}</div>
-      <div>${formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo })}</div>
+      <div>姓名：${escapeHtml(patient?.name || '')}　性别：${escapeHtml(patient?.gender || '')}　年龄：${formatAge(patient?.age)}</div>
+      <div>${formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo }, { escape: true })}</div>
     </div>
   </div>
   <div style="width:100%;height:2px;background:#1f2937;margin:10px 0 16px;display:block;-webkit-print-color-adjust:exact;print-color-adjust:exact;"></div>
   <h1 class="print-title">临时医嘱单</h1>
   <div class="print-patient-bar">
     <div>
-      <span>姓名：${patient?.name || '-'}</span>
-      <span>性别：${patient?.gender || '-'}</span>
+      <span>姓名：${escapeHtml(patient?.name || '-')}</span>
+      <span>性别：${escapeHtml(patient?.gender || '-')}</span>
       <span>年龄：${formatAge(patient?.age)}</span>
-      <span>科别：${patient?.department || '-'}</span>
-      <span>病区：${deriveWardFromDept(patient?.department || '') || '-'}</span>
-      <span>床号：${patient?.bedNo || '-'}</span>
+      <span>科别：${escapeHtml(patient?.department || '-')}</span>
+      <span>病区：${escapeHtml(deriveWardFromDept(patient?.department || '') || '-')}</span>
+      <span>床号：${escapeHtml(patient?.bedNo || '-')}</span>
     </div>
     <div>
-      <span>住院号：${patient?.patientNo || '-'}</span>
-      <span>入院日期：${patient?.admissionDate || '-'}</span>
-      <span>诊断：${patient?.diagnosis || '-'}</span>
+      <span>住院号：${escapeHtml(patient?.patientNo || '-')}</span>
+      <span>入院日期：${escapeHtml(patient?.admissionDate || '-')}</span>
+      <span>诊断：${escapeHtml(patient?.diagnosis || '-')}</span>
       <span>共 ${orders.length} 条</span>
     </div>
   </div>

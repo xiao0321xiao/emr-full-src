@@ -2736,6 +2736,24 @@ export const DRUG_SPEC_LIST: DrugSpecItem[] = [
 
 ];
 
+// 兜底：保证药品 id 全局唯一。部分分组历史编号撞号，重复 id 会导致按 id 判重串项、
+// React key 重复；此处仅追加后缀，不改动药品名称/规格/价格等任何业务内容。
+(function normalizeDrugSpecIds() {
+  const seen = new Set<string>();
+  for (const drug of DRUG_SPEC_LIST) {
+    if (seen.has(drug.id)) {
+      let suffix = 2;
+      let candidate = `${drug.id}-b`;
+      while (seen.has(candidate)) {
+        candidate = `${drug.id}-${suffix}`;
+        suffix += 1;
+      }
+      drug.id = candidate;
+    }
+    seen.add(drug.id);
+  }
+})();
+
 // 获取药品总数
 export const DRUG_SPEC_COUNT = DRUG_SPEC_LIST.length;
 

@@ -71,6 +71,7 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
   const { users: nurseUsers } = useRoleUsers({ role: 'nurse' });
   const { users: medtechUsers } = useRoleUsers({ role: 'medtech' });
   const { users: therapistUsers } = useRoleUsers({ role: 'therapist' });
+  const { users: pharmacistUsers } = useRoleUsers({ role: 'pharmacist' });
   const [open, setOpen] = useState(false);
   const [searchKeyword, setSearchKeyword] = useState('');
   const [debouncedKeyword, setDebouncedKeyword] = useState('');
@@ -89,7 +90,7 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
   const isSigned = selectedNames.length > 0;
 
   const defaultLabel = useMemo(() => {
-    if (label) return label;
+    if (label !== undefined) return label;
     if (role === 'doctor') return '医师签名';
     if (role === 'nurse') return '护士签名';
     if (role === 'anesthesia') return '麻醉医师签名';
@@ -126,6 +127,10 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
         } else if (r === 'therapist') {
           for (const u of therapistUsers) {
             list.push({ ...u, role: 'therapist' });
+          }
+        } else if (r === 'pharmacist') {
+          for (const u of pharmacistUsers) {
+            list.push({ ...u, role: 'pharmacist' });
           }
         } else if (r === 'technician') {
           for (const u of medtechUsers) {
@@ -164,8 +169,11 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
           role: 'anesthesia' as SignatureRole,
         }));
     }
+    if (role === 'pharmacist') {
+      return pharmacistUsers.map((u) => ({ ...u, role: 'pharmacist' as SignatureRole }));
+    }
     return medtechUsers.map((u) => ({ ...u, role: 'technician' as SignatureRole }));
-  }, [role, doctors, nurseUsers, medtechUsers, therapistUsers, mixedRoles]);
+  }, [role, doctors, nurseUsers, medtechUsers, therapistUsers, pharmacistUsers, mixedRoles]);
 
   const displayName = selectedNames.join('、');
   const showSignature = editable ? isSigned : isSigned;
@@ -194,6 +202,7 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
     if (r === 'nurse') return '护士';
     if (r === 'technician') return '医技';
     if (r === 'therapist') return '治疗师';
+    if (r === 'pharmacist') return '药师';
     return '全部';
   };
 
@@ -366,7 +375,7 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
   if (!editable && variant === 'text') {
     return (
       <span className={`text-sm text-slate-700 inline-flex items-center gap-2 ${className}`} style={{ whiteSpace: 'nowrap', flex: '0 0 auto' }}>
-        <span style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>{defaultLabel}：</span>
+        {defaultLabel && <span style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>{defaultLabel}：</span>}
         <span
           className="inline-flex items-center justify-center h-9 overflow-visible"
           style={{ width: width || 120, minWidth: 120 }}
@@ -410,7 +419,7 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
         className={`text-sm text-slate-700 inline-flex items-center gap-2 cursor-pointer hover:text-blue-600 bg-transparent border-0 p-0 ${className}`}
         style={{ whiteSpace: 'nowrap', flex: '0 0 auto' }}
       >
-        <span style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>{defaultLabel}：</span>
+        {defaultLabel && <span style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>{defaultLabel}：</span>}
         <span
           className="inline-flex items-center justify-center h-9 overflow-visible"
           style={{ width }}

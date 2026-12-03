@@ -11,9 +11,9 @@ export interface AssessmentRecord {
   maritalStatus: string;
   isAnonymous: boolean;
   answers: number[];
-  totalScore: number;
+  totalScore: number | null;
   /** 真实总粗分（未做标准分转换），旧记录可能缺失 */
-  rawScore?: number;
+  rawScore?: number | null;
   factorScores: Record<string, number>;
   resultLevel: string;
   resultDiagnosis: string;
@@ -21,6 +21,10 @@ export interface AssessmentRecord {
   symptomDescription?: string;
   reliability: ReliabilityResult | null;
   durationMs: number;
+  /** 测试人签名人（医师/护士他评），旧记录可能缺失 */
+  testerName?: string;
+  /** 复核人签名人，旧记录可能缺失 */
+  reviewerName?: string;
   createdAt: string;
 }
 
@@ -53,6 +57,10 @@ export interface CreateAssessmentRequest {
   durationMs: number;
   clinicRecordId?: string;
   assessmentCode?: string;
+  /** 测试人签名人（可选，医护他评落库） */
+  testerName?: string;
+  /** 复核人签名人（可选，医护他评落库） */
+  reviewerName?: string;
 }
 
 export interface CreateAssessmentResponse {
@@ -113,6 +121,8 @@ export interface AdminAssessmentCodeCreatedItem {
 export interface AdminCreateAssessmentCodeResponse {
   batchId: string;
   codes: AdminAssessmentCodeCreatedItem[];
+  /* 本地部署版专用：云端 assessment_codes 写入失败时的提示，线上不返回 */
+  syncWarning?: string;
 }
 
 export interface GetPatientAssessedScalesResponse {
@@ -148,9 +158,9 @@ export interface GetAssessmentResponse {
   age: string;
   isAnonymous: boolean;
   answers: number[];
-  totalScore: number;
+  totalScore: number | null;
   /** 真实总粗分（未做标准分转换），旧记录可能缺失 */
-  rawScore?: number;
+  rawScore?: number | null;
   factorScores: Record<string, number>;
   resultLevel: string;
   resultDiagnosis: string;
@@ -164,6 +174,10 @@ export interface GetAssessmentResponse {
   inpatientNo?: string;
   admissionDate?: string;
   dischargeDate?: string;
+  /** 测试人签名人，旧记录可能缺失 */
+  testerName?: string;
+  /** 复核人签名人，旧记录可能缺失 */
+  reviewerName?: string;
   createdAt: string;
 }
 
@@ -1208,6 +1222,9 @@ export interface HisPharmacyDispense {
   status: 'pending' | 'dispensed' | 'cancelled';
   dispensedAt?: string;
   patientName?: string;
+  patientNo?: string;
+  inpatientNo?: string;
+  outpatientNo?: string;
   department?: string;
   bedNo?: string;
   orderingDoctor?: string;
@@ -1224,6 +1241,9 @@ export interface CreatePharmacyDispenseRequest {
   quantity: number;
   unit?: string;
   patientName?: string;
+  patientNo?: string;
+  inpatientNo?: string;
+  outpatientNo?: string;
   department?: string;
   bedNo?: string;
   orderingDoctor?: string;
@@ -1866,6 +1886,7 @@ export interface PatientSearchItem {
   address: string;
   department?: string;
   diagnosis?: string;
+  bedNo?: string;
   patientType: string;
   status: string;
 }
@@ -2280,8 +2301,12 @@ export interface HisPrescription {
   patientName: string;
   patientGender?: string;
   patientAge?: string;
+  patientNo?: string;
+  inpatientNo?: string;
+  outpatientNo?: string;
   department?: string;
   diagnosis?: string;
+  bedNo?: string;
   prescribingDoctor?: string;
   totalAmount: number;
   status: HisPrescriptionStatus;
@@ -2304,8 +2329,12 @@ export interface CreateHisPrescriptionRequest {
   patientName: string;
   patientGender?: string;
   patientAge?: string;
+  patientNo?: string;
+  inpatientNo?: string;
+  outpatientNo?: string;
   department?: string;
   diagnosis?: string;
+  bedNo?: string;
   prescribingDoctor?: string;
   items: Omit<HisPrescriptionItem, 'id' | 'prescriptionId'>[];
   remark?: string;

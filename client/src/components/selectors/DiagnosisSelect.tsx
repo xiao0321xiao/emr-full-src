@@ -2,6 +2,7 @@ import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { X, Search, ChevronDown } from 'lucide-react';
 import { searchIcd, loadIcd10, loadIcd11 } from '@client/src/data/icd-search';
 import type { IcdEntry } from '@client/src/data/icd-search';
+import { listCustomDiagnoses, createCustomDiagnosis } from '@client/src/api/clinic-custom-diagnoses';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 
 export interface DiagnosisItem {
@@ -67,6 +68,7 @@ export function DiagnosisSelect(props: DiagnosisSelectProps) {
   const [isSearching, setIsSearching] = useState(false);
   const [icdLoaded, setIcdLoaded] = useState(false);
   const [customItems, setCustomItems] = useState<DiagnosisItem[]>([]);
+  const [dbItems, setDbItems] = useState<DiagnosisItem[]>([]);
 
   useEffect(() => {
     Promise.all([loadIcd10(), loadIcd11()])
@@ -75,6 +77,26 @@ export function DiagnosisSelect(props: DiagnosisSelectProps) {
         logger.error('ICD数据加载失败', err);
         setIcdLoaded(true);
       });
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    listCustomDiagnoses()
+      .then((items) => {
+        if (cancelled) return;
+        setDbItems(
+          items.map((item) => ({
+            id: `cust:${item.id}`,
+            name: item.name,
+            code: (item as { icd10?: string }).icd10 || 'CUSTOM',
+            icdType: 'ICD-10' as const,
+          })),
+        );
+      })
+      .catch((err) => logger.warn('加载数据库自定义诊断失败', err));
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const doSearch = useCallback((kw: string) => {
@@ -108,13 +130,16 @@ export function DiagnosisSelect(props: DiagnosisSelectProps) {
     : [];
 
   const allItems = useMemo(() => {
+    const kw = keyword.trim().toLowerCase();
+    const matchDb = dbItems.filter((d) => !kw || d.name.toLowerCase().includes(kw) || d.code.toLowerCase().includes(kw));
+    const matchCustom = customItems.filter((d) => !kw || d.name.toLowerCase().includes(kw) || d.code.toLowerCase().includes(kw));
     const resultIds = new Set(results.map((d) => d.id));
-    const customIds = new Set(customItems.map((d) => d.id));
+    const customIds = new Set([...matchCustom, ...matchDb].map((d) => d.id));
     const extra = selectedProp.filter(
       (d) => !resultIds.has(d.id) && !customIds.has(d.id)
     );
-    return [...results, ...customItems, ...extra];
-  }, [results, customItems, selectedProp]);
+    return [...results, ...matchDb, ...matchCustom, ...extra];
+  }, [results, customItems, dbItems, selectedProp, keyword]);
 
   const valueArr = useMemo(() => {
     if (!multiple) return (props as DiagnosisSelectSingleProps).value
@@ -132,7 +157,7 @@ export function DiagnosisSelect(props: DiagnosisSelectProps) {
 
   const selectedItems = useMemo(() => {
     const allMap = new Map<string, DiagnosisItem>();
-    [...allItems, ...customItems, ...selectedProp].forEach((d) => {
+    [...allItems, ...dbItems, ...customItems, ...selectedProp].forEach((d) => {
       allMap.set(d.id, d);
     });
     return valueArr
@@ -161,7 +186,7 @@ export function DiagnosisSelect(props: DiagnosisSelectProps) {
         ? valueArr.filter((v) => v !== item.id)
         : [...valueArr, item.id];
       const allMap = new Map<string, DiagnosisItem>();
-      [...allItems, ...customItems, ...selectedProp].forEach((d) => {
+      [...allItems, ...dbItems, ...customItems, ...selectedProp].forEach((d) => {
         allMap.set(d.id, d);
       });
       const items = ids
@@ -181,7 +206,7 @@ export function DiagnosisSelect(props: DiagnosisSelectProps) {
     if (multiple) {
       const ids = valueArr.filter((v) => v !== id);
       const allMap = new Map<string, DiagnosisItem>();
-      [...allItems, ...customItems, ...selectedProp].forEach((d) => {
+      [...allItems, ...dbItems, ...customItems, ...selectedProp].forEach((d) => {
         allMap.set(d.id, d);
       });
       const items = ids
@@ -198,7 +223,7 @@ export function DiagnosisSelect(props: DiagnosisSelectProps) {
     }
   };
 
-  const handleCreate = () => {
+  const handleCreate = async () => {
     const trimmed = keyword.trim();
     if (!trimmed || !allowCreate) return;
     const customDiag: DiagnosisItem = {
@@ -208,21 +233,44 @@ export function DiagnosisSelect(props: DiagnosisSelectProps) {
       icdType: 'ICD-10',
     };
     setCustomItems((prev) => [...prev, customDiag]);
+
+    let currentItems: DiagnosisItem[];
     if (multiple) {
       const ids = [...valueArr, customDiag.id];
       const allMap = new Map<string, DiagnosisItem>();
       [...allItems, ...customItems, customDiag, ...selectedProp].forEach((d) => {
         allMap.set(d.id, d);
       });
-      const items = ids
+      currentItems = ids
         .map((id) => allMap.get(id))
         .filter(Boolean) as DiagnosisItem[];
-      (props as DiagnosisSelectMultiProps).onChange(items);
+      (props as DiagnosisSelectMultiProps).onChange(currentItems);
       setKeyword('');
       setTimeout(() => searchInputRef.current?.focus(), 0);
     } else {
+      currentItems = [customDiag];
       (props as DiagnosisSelectSingleProps).onChange(customDiag);
       handleClose();
+    }
+
+    try {
+      const saved = await createCustomDiagnosis({ name: trimmed });
+      const persisted: DiagnosisItem = {
+        id: `cust:${saved.id}`,
+        name: saved.name,
+        code: 'CUSTOM',
+        icdType: 'ICD-10',
+      };
+      setDbItems((prev) => [...prev, persisted]);
+      setCustomItems((prev) => prev.filter((d) => d.id !== customDiag.id));
+      const nextItems = currentItems.map((d) => (d.id === customDiag.id ? persisted : d));
+      if (multiple) {
+        (props as DiagnosisSelectMultiProps).onChange(nextItems);
+      } else {
+        (props as DiagnosisSelectSingleProps).onChange(persisted);
+      }
+    } catch (err) {
+      logger.warn('保存自定义诊断到数据库失败', err);
     }
   };
 

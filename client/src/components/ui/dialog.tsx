@@ -9,7 +9,8 @@ import { cn } from "@/lib/utils"
 function Dialog({
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Root>) {
-  return <DialogPrimitive.Root data-slot="dialog" {...props} />
+  // 默认非 modal：不锁定焦点、不隐藏背景，避免弹窗上层的悬浮 AI 面板/下拉无法聚焦
+  return <DialogPrimitive.Root modal={false} {...props} />
 }
 
 function DialogTrigger({
@@ -50,19 +51,54 @@ function DialogContent({
   className,
   children,
   showCloseButton = true,
+  onInteractOutside,
+  onFocusOutside,
+  onPointerDownOutside,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
 }) {
+  // AI 悬浮对话面板、以及嵌套在本弹窗之上的兄弟弹窗（portal 到 body 的
+  // DialogContent），其内部点击/聚焦不应判定为当前弹窗的外部交互而关闭弹窗。
+  const fromNestedLayer = (target: EventTarget | null) =>
+    target instanceof HTMLElement &&
+    (!!target.closest('[data-ai-floating-panel]') ||
+      !!target.closest('[data-slot="dialog-content"]'));
+  const handleInteractOutside = (event: Parameters<NonNullable<typeof onInteractOutside>>[0]) => {
+    if (fromNestedLayer(event.target)) {
+      event.preventDefault();
+      return;
+    }
+    onInteractOutside?.(event);
+  };
+  const handleFocusOutside = (event: Parameters<NonNullable<typeof onFocusOutside>>[0]) => {
+    if (fromNestedLayer(event.target)) {
+      event.preventDefault();
+      return;
+    }
+    onFocusOutside?.(event);
+  };
+  const handlePointerDownOutside = (
+    event: Parameters<NonNullable<typeof onPointerDownOutside>>[0],
+  ) => {
+    if (fromNestedLayer(event.target)) {
+      event.preventDefault();
+      return;
+    }
+    onPointerDownOutside?.(event);
+  };
   return (
     <DialogPortal data-slot="dialog-portal">
       <DialogOverlay />
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(
-          "bg-background data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 fixed top-[50%] left-[50%] z-50 grid w-full max-sm:max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border p-6 shadow-lg duration-200 max-w-lg",
+          "bg-background data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-in-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 fixed top-[50%] left-[50%] z-50 grid w-full max-sm:max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border p-6 shadow-lg duration-200 max-w-lg",
           className
         )}
+        onInteractOutside={handleInteractOutside}
+        onFocusOutside={handleFocusOutside}
+        onPointerDownOutside={handlePointerDownOutside}
         {...props}
       >
         {children}

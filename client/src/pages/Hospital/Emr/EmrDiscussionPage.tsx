@@ -21,10 +21,12 @@ import { Input } from '@client/src/components/ui/input';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
 import PatientSelect from '@client/src/components/PatientSelect';
+import AiDocWriterPanel from '@client/src/components/emr/AiDocWriterPanel';
+import { splitNarrativeSections } from '@client/src/utils/ai-doc-writer';
 import { type Patient } from '@client/src/data/patients';
 import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
-import { printDocument } from './utils/print-utils';
+import { printDocument, escapePrintHtml } from './utils/print-utils';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { Image } from '@client/src/components/ui/image';
@@ -182,30 +184,30 @@ export default function EmrDiscussionPage() {
           return `
             <div class="print-note-item">
               <div style="font-weight:bold;margin-bottom:8px;font-size:15px;color:#1e293b;">
-                第 ${idx + 1} 次讨论：${record.topic.replace(/</g, '&lt;').replace(/>/g, '&gt;')}
+                第 ${idx + 1} 次讨论：${escapePrintHtml(record.topic)}
               </div>
               <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 20px;font-size:13px;color:#475569;margin-bottom:12px;">
                 <div>讨论时间：${record.date}</div>
-                <div>讨论地点：${record.location.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>
-                <div>主持人：${record.chairman.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>
-                <div>参加人员：${record.attendees.map((a: string) => a.replace(/</g, '&lt;').replace(/>/g, '&gt;')).join('、')}</div>
+                <div>讨论地点：${escapePrintHtml(record.location)}</div>
+                <div>主持人：${escapePrintHtml(record.chairman)}</div>
+                <div>参加人员：${record.attendees.map((a: string) => escapePrintHtml(a)).join('、')}</div>
               </div>
               <div class="print-section">
                 <div style="font-weight:bold;margin-bottom:6px;">病例摘要</div>
-                <pre class="print-pre">${record.caseSummary.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>
+                <pre class="print-pre">${escapePrintHtml(record.caseSummary)}</pre>
               </div>
               <div class="print-section">
                 <div style="font-weight:bold;margin-bottom:6px;">讨论意见</div>
-                <pre class="print-pre">${record.opinions.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>
+                <pre class="print-pre">${escapePrintHtml(record.opinions)}</pre>
               </div>
               <div class="print-section">
                 <div style="font-weight:bold;margin-bottom:6px;">总结意见</div>
-                <pre class="print-pre">${record.conclusion.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>
+                <pre class="print-pre">${escapePrintHtml(record.conclusion)}</pre>
               </div>
               <div class="print-note-sign">
                 <span style="font-size:12px;color:#64748b;margin-right:12px;">${record.signatureTime || record.date}</span>
                 <div class="print-note-sign-row">
-                  <span style="font-size:13px;color:#334155;margin-right:8px;">主持人：${record.chairman.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</span>
+                  <span style="font-size:13px;color:#334155;margin-right:8px;">主持人：${escapePrintHtml(record.chairman)}</span>
                   <span class="print-note-sign-img"><img src="${sigUrl}" alt="签名" /></span>
                 </div>
               </div>
@@ -249,8 +251,8 @@ export default function EmrDiscussionPage() {
       </div>
     </div>
     <div class="print-patient-info">
-      <div>姓名：${patient?.name || ''} &nbsp; 性别：${patient?.gender || ''} &nbsp; 年龄：${formatAge(patient?.age)}</div>
-      <div>${formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo })}</div>
+      <div>姓名：${escapePrintHtml(patient?.name || '')} &nbsp; 性别：${escapePrintHtml(patient?.gender || '')} &nbsp; 年龄：${formatAge(patient?.age)}</div>
+      <div>${formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo }, { escape: true })}</div>
     </div>
   </div>
   <div style="width:100%;height:2px;background:#1f2937;margin:12px 0 20px;display:block;-webkit-print-color-adjust:exact;print-color-adjust:exact;"></div>
@@ -599,6 +601,20 @@ export default function EmrDiscussionPage() {
           </div>
         </div>
       )}
+
+      <AiDocWriterPanel
+        docKey="discussion"
+        docTitle="疑难病例讨论"
+        patient={patient}
+        currentText={[caseSummary, opinions, conclusion].filter(Boolean).join('\n')}
+        onApply={(text) => {
+          const parts = splitNarrativeSections(text, ['病史摘要', '讨论意见', '诊断结论']);
+          if (parts['病史摘要']) setCaseSummary(parts['病史摘要']);
+          if (parts['诊断结论']) setConclusion(parts['诊断结论']);
+          // 意见节优先回填；未识别出意见节时整份落意见，保持原兜底行为
+          setOpinions(parts['讨论意见'] || text);
+        }}
+      />
     </div>
   );
 }

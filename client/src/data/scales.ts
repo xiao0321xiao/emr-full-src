@@ -53,6 +53,34 @@ export interface EpqNorms {
   female: Record<string, EpqNormFactor>;
 }
 
+/** 量表评定角色：患者自评 / 医师他评 / 护士他评 / 知情者（家长·教师·家属）他评 */
+export type ScaleAssessor = 'self' | 'doctor' | 'nurse' | 'informant';
+
+export const SCALE_ASSESSOR_LABEL: Record<ScaleAssessor, string> = {
+  self: '自评',
+  doctor: '医师评定',
+  nurse: '护士评定',
+  informant: '知情者评定',
+};
+
+/**
+ * 按量表名称判定评定角色。
+ * 顺序：护士专用 → 知情者（家长/教师/家属）→ 双模式自评/他评归患者可答 → 其余他评归医师 → 默认自评。
+ */
+export function getScaleAssessor(name: string | null | undefined): ScaleAssessor {
+  const n = String(name || '');
+  if (/护士|NGASR/i.test(n)) return 'nurse';
+  if (/家长|父母|教师|知情者|家属|照料者|照护者/.test(n)) return 'informant';
+  if (/自评\/他评|他评\/自评/.test(n)) return 'self';
+  if (/他评/.test(n)) return 'doctor';
+  return 'self';
+}
+
+/** 患者自助端是否可由患者本人作答（知情者版保留可见但需标注由第三方填写） */
+export function isPatientFacingScale(assessor: ScaleAssessor): boolean {
+  return assessor === 'self' || assessor === 'informant';
+}
+
 export interface ScaleConfig {
   key: string;
   name: string;
@@ -67,6 +95,8 @@ export interface ScaleConfig {
   reverse?: number[];
   scoreRule: ScoreRule;
   oneBased?: boolean;
+  /** 等级判定按题目均分而非总分，例如 GIDYQ-AA 1-5 分均分 */
+  averageScore?: boolean;
   factors?: Record<string, ScaleFactor>;
   remark?: string;
   specialReport?: 'scl90' | 'epq' | 'iq' | 'kinsey' | 'via' | 'default';
@@ -74,6 +104,10 @@ export interface ScaleConfig {
   multiSelect?: number[];
   scoring?: Record<string, EpqScoringFactor>;
   norms?: EpqNorms;
+  /** 历史旧键记录无完整量表配置时的只读兜底标记，禁止按通用算法重算 */
+  legacyRecord?: boolean;
+  /** 评定角色；缺省时按名称由 getScaleAssessor 判定 */
+  assessor?: ScaleAssessor;
 }
 
 export const SCALE_CATEGORIES = [
@@ -123,7 +157,7 @@ export const scales: Record<string, ScaleConfig> = {
           level: '筛查阴性',
           diagnosis: '本次测评未发现明显心理问题，心理状态整体良好',
           suggestion: '建议保持规律作息，维持良好的心态，定期关注自身心理状态。',
-          interpretation: '您在躯体化、强迫、人际敏感、抑郁、焦虑等十个维度上的自评均处于正常范围，阳性项目数较少，说明近期心理状态较为平稳，应对压力的能力尚可。建议继续保持规律的生活节奏和良好的社会支持，心理健康是一个持续维护的过程。',
+          interpretation: '总分处于筛查阴性范围，整体症状负荷较低，阳性项目数较少，近期心理状态总体较为平稳。个别维度若因子分偏高，请以下方因子分分析为准。建议继续保持规律的生活节奏和良好的社会支持，心理健康是一个持续维护的过程。',
         },
         {
           min: 160,
@@ -131,7 +165,7 @@ export const scales: Record<string, ScaleConfig> = {
           level: '轻度症状',
           diagnosis: '本次测评提示存在轻度心理症状，可能存在一定心理困扰',
           suggestion: '建议规律作息、适度运动并关注情绪变化，必要时寻求心理咨询或心理科评估。',
-          interpretation: '您的总分已达到筛查阳性范围，但症状强度相对较轻，可能对日常生活造成轻微影响。SCL-90是筛查工具而非诊断工具，若症状持续或加重，建议进行更深入的专业评估。',
+          interpretation: '您的总分已达到筛查阳性范围。各心理维度的具体严重程度，请以下方因子分分析为准；总分分级只反映整体症状负荷，不代表各因子均为轻度。SCL-90是筛查工具而非诊断工具，若症状持续或加重，建议进行更深入的专业评估。',
         },
         {
           min: 226,
@@ -1168,13 +1202,13 @@ export const scales: Record<string, ScaleConfig> = {
     },
     factors: {
       精神性焦虑: {
-        index: [0, 1, 2, 3, 4, 5, 6],
-        count: 7,
+        index: [0, 1, 2, 3, 4, 5],
+        count: 6,
         desc: '反映精神层面的焦虑症状。',
       },
       躯体性焦虑: {
-        index: [7, 8, 9, 10, 11, 12, 13],
-        count: 7,
+        index: [6, 7, 8, 9, 10, 11, 12, 13],
+        count: 8,
         desc: '反映躯体层面的焦虑症状。',
       },
     },
@@ -4178,7 +4212,7 @@ export const scales: Record<string, ScaleConfig> = {
       思维问题: { index: [8, 11, 52, 56, 57, 68], count: 6, desc: '反映强迫思维、怪异行为和想法等思维方面的异常表现。' },
       注意问题: { index: [4, 13, 25, 30, 44, 54, 14, 20, 31, 45], count: 10, desc: '反映注意力不集中、多动、分心和学习困难等问题。' },
       违纪行为: { index: [2, 35, 38, 55, 58, 65, 40, 37], count: 8, desc: '反映说谎、偷窃、逃学、破坏物品等违反规则的行为。' },
-      攻击性行为: { index: [10, 36, 39, 41, 64, 66, 34, 37, 40, 41], count: 10, desc: '反映攻击性、敌意、争吵、打架和破坏性行为。' },
+      攻击性行为: { index: [10, 36, 39, 41, 64, 66, 34, 37, 40, 42], count: 10, desc: '反映攻击性、敌意、争吵、打架和破坏性行为。' },
       内向性问题: { index: [6, 22, 63, 67, 5, 19, 15, 1, 3, 23, 24, 43, 48, 59, 9, 13, 18, 21, 26, 28, 37, 47, 49, 50, 51, 69], count: 26, desc: '内向性问题总分，包括退缩、躯体主诉和焦虑抑郁三个因子。' },
       外向性问题: { index: [2, 35, 38, 55, 58, 65, 40, 37, 10, 36, 39, 41, 64, 66, 34], count: 15, desc: '外向性问题总分，包括违纪行为和攻击性行为两个因子。' },
     },
@@ -4365,7 +4399,7 @@ export const scales: Record<string, ScaleConfig> = {
     ],
     scoreRule: {
       cutOff: 15,
-      maxScore: 30,
+      maxScore: 35,
       levels: [
         {
           min: 0,
@@ -4462,7 +4496,7 @@ export const scales: Record<string, ScaleConfig> = {
       ],
     },
     factors: {
-      无助感: { index: [0, 5, 9, 10, 12, 8], count: 6, desc: '反映面对压力时的无助感和失控感。' },
+      无助感: { index: [0, 1, 5, 8, 9, 10, 12], count: 7, desc: '反映面对压力时的无助感和失控感。' },
       自我效能感: { index: [2, 3, 4, 6, 7, 11, 13], count: 7, desc: '反映应对压力的自我效能感和掌控感（反向计分）。' },
     },
     remark: '注：PSS-14是评估主观压力感知的常用工具，仅作自我评估参考。长期处于高压状态可能影响身心健康，建议及时调节。',
@@ -4835,6 +4869,12 @@ export const scales: Record<string, ScaleConfig> = {
       '我常常感到时间紧迫',
       '我的心情大多时候平静放松',
     ],
+    reverse: [
+      0, 1, 2, 4, 5, 6, 7, 8, 10, 11, 12, 14, 15, 16, 17,
+      20, 21, 22, 24, 25, 26, 27, 29, 30, 31, 32, 34, 35, 36, 37,
+      39, 40, 41, 42, 45, 46, 47, 49, 50, 51, 52, 54, 55, 56, 57,
+      59, 60, 61, 62, 64, 65, 66, 67, 69, 70, 71, 72, 74, 75, 77, 78,
+    ],
     scoreRule: {
       cutOff: 80,
       maxScore: 160,
@@ -4849,22 +4889,22 @@ export const scales: Record<string, ScaleConfig> = {
       ],
     },
     factors: {
-      A乐群性: { count: 5, desc: '高分者外向、热情、乐群、随和、喜社交；低分者缄默、孤独、内向、冷漠。' },
-      B聪慧性: { count: 5, desc: '高分者聪明、富有才识、善于抽象思考、学习力强；低分者思想迟钝、学识浅薄、抽象思考能力弱。' },
-      C稳定性: { count: 5, desc: '高分者情绪稳定、成熟、能面对现实、有韧性；低分者情绪激动、易生烦恼、易受环境影响。' },
-      E恃强性: { count: 5, desc: '高分者好强、固执、独立积极、有支配欲；低分者谦逊、顺从、通融、易迎合他人。' },
-      F兴奋性: { count: 5, desc: '高分者轻松兴奋、随遇而安、活泼热情；低分者严肃、审慎、冷静、寡言。' },
-      G有恒性: { count: 5, desc: '高分者有恒负责、做事尽职、有始有终、讲良心；低分者敷衍、缺乏原则、做事权宜敷衍。' },
-      H敢为性: { count: 5, desc: '高分者冒险敢为、少有顾忌、不畏缩；低分者畏怯退缩、缺乏自信、害怕社交。' },
-      I敏感性: { count: 5, desc: '高分者敏感、感情用事、富想象力、软心肠；低分者理智、着重现实、自食其力、硬心肠。' },
-      L怀疑性: { count: 5, desc: '高分者怀疑、刚愎、固执己见、不信任他人；低分者信赖、随和、易与人相处、不猜忌。' },
-      M幻想性: { count: 5, desc: '高分者幻想、狂放不羁、富想象力、不切实际；低分者现实、合乎成规、力求妥善合理。' },
-      N世故性: { count: 5, desc: '高分者精明能干、世故、处事老练、行为得体；低分者坦白、直率、天真、不加掩饰。' },
-      O忧虑性: { count: 5, desc: '高分者忧虑抑郁、烦恼自扰、悲观自责；低分者安详、沉着、有信心、乐观。' },
-      Q1实验性: { count: 5, desc: '高分者自由、批评激进、不拘泥于现实、喜革新；低分者保守、尊重传统观念与道德准则。' },
-      Q2独立性: { count: 5, desc: '高分者自立自强、当机立断、自有主张；低分者依赖、随群附和、依赖他人决策。' },
-      Q3自律性: { count: 5, desc: '高分者知己知彼、自律严谨、言行一致、有克制力；低分者矛盾冲突、不顾大体、自制力差。' },
-      Q4紧张性: { count: 5, desc: '高分者紧张困扰、激动挣扎、缺乏耐心；低分者心平气和、闲散宁静、知足常乐。' },
+      A乐群性: { index: [0, 1, 2, 3, 4], count: 5, desc: '高分者外向、热情、乐群、随和、喜社交；低分者缄默、孤独、内向、冷漠。' },
+      B聪慧性: { index: [5, 6, 7, 8, 9], count: 5, desc: '高分者聪明、富有才识、善于抽象思考、学习力强；低分者思想迟钝、学识浅薄、抽象思考能力弱。' },
+      C稳定性: { index: [10, 11, 12, 13, 14], count: 5, desc: '高分者情绪稳定、成熟、能面对现实、有韧性；低分者情绪激动、易生烦恼、易受环境影响。' },
+      E恃强性: { index: [15, 16, 17, 18, 19], count: 5, desc: '高分者好强、固执、独立积极、有支配欲；低分者谦逊、顺从、通融、易迎合他人。' },
+      F兴奋性: { index: [20, 21, 22, 23, 24], count: 5, desc: '高分者轻松兴奋、随遇而安、活泼热情；低分者严肃、审慎、冷静、寡言。' },
+      G有恒性: { index: [25, 26, 27, 28, 29], count: 5, desc: '高分者有恒负责、做事尽职、有始有终、讲良心；低分者敷衍、缺乏原则、做事权宜敷衍。' },
+      H敢为性: { index: [30, 31, 32, 33, 34], count: 5, desc: '高分者冒险敢为、少有顾忌、不畏缩；低分者畏怯退缩、缺乏自信、害怕社交。' },
+      I敏感性: { index: [35, 36, 37, 38, 39], count: 5, desc: '高分者敏感、感情用事、富想象力、软心肠；低分者理智、着重现实、自食其力、硬心肠。' },
+      L怀疑性: { index: [40, 41, 42, 43, 44], count: 5, desc: '高分者怀疑、刚愎、固执己见、不信任他人；低分者信赖、随和、易与人相处、不猜忌。' },
+      M幻想性: { index: [45, 46, 47, 48, 49], count: 5, desc: '高分者幻想、狂放不羁、富想象力、不切实际；低分者现实、合乎成规、力求妥善合理。' },
+      N世故性: { index: [50, 51, 52, 53, 54], count: 5, desc: '高分者精明能干、世故、处事老练、行为得体；低分者坦白、直率、天真、不加掩饰。' },
+      O忧虑性: { index: [55, 56, 57, 58, 59], count: 5, desc: '高分者忧虑抑郁、烦恼自扰、悲观自责；低分者安详、沉着、有信心、乐观。' },
+      Q1实验性: { index: [60, 61, 62, 63, 64], count: 5, desc: '高分者自由、批评激进、不拘泥于现实、喜革新；低分者保守、尊重传统观念与道德准则。' },
+      Q2独立性: { index: [65, 66, 67, 68, 69], count: 5, desc: '高分者自立自强、当机立断、自有主张；低分者依赖、随群附和、依赖他人决策。' },
+      Q3自律性: { index: [70, 71, 72, 73, 74], count: 5, desc: '高分者知己知彼、自律严谨、言行一致、有克制力；低分者矛盾冲突、不顾大体、自制力差。' },
+      Q4紧张性: { index: [75, 76, 77, 78, 79], count: 5, desc: '高分者紧张困扰、激动挣扎、缺乏耐心；低分者心平气和、闲散宁静、知足常乐。' },
     },
     scoring: {
       A乐群性: {
@@ -5438,7 +5478,7 @@ export const scales: Record<string, ScaleConfig> = {
     },
     factors: {
       信任: { index: [0, 2, 5, 6, 9, 11, 1, 8], count: 8, desc: '反映对父母的信任程度和安全感。' },
-      沟通: { index: [1, 3, 7, 10, 4, 7, 8, 3], count: 8, desc: '反映与父母之间的沟通质量和开放程度。' },
+      沟通: { index: [1, 3, 7, 10, 4, 8], count: 6, desc: '反映与父母之间的沟通质量和开放程度。' },
       疏离: { index: [12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23], count: 12, desc: '反映与父母之间的情感疏离和隔阂程度。' },
     },
     remark: '注：亲子依恋量表（IPPA）由Armsden和Greenberg编制，用于评估青少年与父母的依恋关系，包含信任、沟通和疏离三个维度，仅作初步评估参考。',
@@ -5699,6 +5739,7 @@ export const scales: Record<string, ScaleConfig> = {
     category: 'social',
     total: 18,
     optionType: 'item',
+    averageScore: true,
     intro: '指导语：以下问题是关于您的健康状况和日常活动能力的，请根据您最近4周的实际情况选择最符合的答案。',
     options: [],
     scoreRule: {
@@ -6072,7 +6113,7 @@ export const scales: Record<string, ScaleConfig> = {
     options: ['没有', '有时有', '经常有'],
     scoreRule: {
       cutOff: 30,
-      maxScore: 140,
+      maxScore: 138,
       levels: [
         {
           min: 0,
@@ -6100,7 +6141,7 @@ export const scales: Record<string, ScaleConfig> = {
         },
         {
           min: 75,
-          max: 140,
+          max: 138,
           level: '临床范围（重度）',
           color: '#dc3545',
           diagnosis: '测评结果提示存在较严重的行为和情绪问题，多个维度均受到明显影响，日常生活和学习功能受损。',
@@ -7860,7 +7901,7 @@ export const scales: Record<string, ScaleConfig> = {
         },
         {
           min: 88,
-          max: 116,
+          max: 101,
           level: '中等偏高',
           color: 'orange',
           diagnosis: '攻击性水平中等偏高，容易出现愤怒和攻击性反应，建议学习情绪调节。',
@@ -7868,7 +7909,7 @@ export const scales: Record<string, ScaleConfig> = {
             '建议寻求专业心理咨询帮助，深入了解攻击性的根源，学习有效的情绪管理和冲突解决方法。',
         },
         {
-          min: 89,
+          min: 102,
           max: 116,
           level: '高攻击性',
           color: 'red',
@@ -8036,7 +8077,7 @@ export const scales: Record<string, ScaleConfig> = {
       levels: [
         {
           min: 1,
-          max: 2,
+          max: 1.99,
           level: '低',
           color: 'red',
           diagnosis: '正念觉知水平较低，经常处于自动导航或分心状态，容易被念头和情绪带走。',
@@ -8045,7 +8086,7 @@ export const scales: Record<string, ScaleConfig> = {
         },
         {
           min: 2,
-          max: 3.5,
+          max: 3.49,
           level: '中等偏低',
           color: 'orange',
           diagnosis: '正念觉知水平中等偏低，有时能觉察自己的状态，但容易陷入思维反刍。',
@@ -8054,7 +8095,7 @@ export const scales: Record<string, ScaleConfig> = {
         },
         {
           min: 3.5,
-          max: 4.5,
+          max: 4.49,
           level: '中等',
           color: 'yellow',
           diagnosis: '正念觉知水平中等，对当下体验有一定的觉察能力。',
@@ -8301,7 +8342,7 @@ export const scales: Record<string, ScaleConfig> = {
       levels: [
         {
           min: 1,
-          max: 2,
+          max: 1.99,
           level: '低自我同情',
           color: 'red',
           diagnosis: '自我同情水平较低，对自己过于严苛，建议学习自我关怀练习。',
@@ -8310,7 +8351,7 @@ export const scales: Record<string, ScaleConfig> = {
         },
         {
           min: 2,
-          max: 3,
+          max: 2.99,
           level: '中等偏低',
           color: 'orange',
           diagnosis: '自我同情水平中等偏低，经常自我批评，需要更多的自我接纳。',
@@ -8319,7 +8360,7 @@ export const scales: Record<string, ScaleConfig> = {
         },
         {
           min: 3,
-          max: 4,
+          max: 3.99,
           level: '中等',
           color: 'yellow',
           diagnosis: '自我同情水平中等，在大多数时候能够善待自己。',
@@ -10336,6 +10377,8 @@ export const scales: Record<string, ScaleConfig> = {
      category: 'sexual',
      total: 27,
      optionType: 5,
+     oneBased: true,
+     averageScore: true,
      intro:
        '指导语：以下描述了一些关于您对自身性别身份、身体感受和社交体验的陈述，请根据您过去12个月的真实感受选择最符合的选项。',
      options: ['完全不同意', '不同意', '中立/不确定', '同意', '完全同意'],
@@ -10513,11 +10556,11 @@ export const scales: Record<string, ScaleConfig> = {
        '指导语：以下描述了一些人格特质，请判断这些特质在多大程度上符合您自己的情况。答案没有对错，按照您的真实情况作答即可。',
      options: ['完全不符合', '不太符合', '一般', '比较符合', '完全符合'],
      scoreRule: {
-       maxScore: 100,
+       maxScore: 96,
        levels: [
          {
            min: 0,
-           max: 100,
+           max: 96,
            level: '性别角色认同评估完成',
            diagnosis: '您的性别角色认同评估已完成，请参考下方维度分析了解您在男性化和女性化特质上的得分。',
            suggestion: '性别角色认同是多元的，没有绝对的"标准"模式。建议以开放、接纳的态度看待自身性别角色特质。',
@@ -11998,37 +12041,45 @@ export const scales: Record<string, ScaleConfig> = {
       briefIntro: '评估创伤后应激障碍（PTSD）症状严重程度，Foa编制',
      category: 'stress',
      total: 17,
-     optionType: 5,
+     optionType: 4,
      intro:
        '指导语：以下描述了一些可能出现在经历创伤事件后的感受和反应，请根据您在过去一个月内的情况选择最符合的答案。',
-     options: ['完全没有', '很少/一周1次以下', '有时/一周1-2次', '经常/一周3-4次', '非常频繁/每周5次以上'],
+     options: ['完全没有', '很少/一周1次以下', '有时/一周1-2次', '经常及以上/每周3次以上'],
      scoreRule: {
-       cutOff: 24,
+       cutOff: 21,
        maxScore: 51,
        levels: [
          {
            min: 0,
-           max: 15,
+           max: 0,
            level: '无明显PTSD症状',
            color: '#38a169',
            diagnosis: '您没有明显的创伤后应激症状，创伤事件对您的心理影响较小或已经基本恢复。',
            suggestion: '创伤后心理恢复良好，建议继续保持健康的生活方式和积极的心态。',
          },
          {
-           min: 16,
-           max: 23,
+           min: 1,
+           max: 10,
            level: '轻度PTSD症状',
            color: '#dd6b20',
            diagnosis: '您存在轻度的创伤后应激症状，创伤事件仍对您有一定影响，但社会功能基本保持。',
            suggestion: '建议关注自身情绪变化，与信任的人谈论创伤经历可能有所帮助。如症状持续或加重，建议寻求专业帮助。',
          },
          {
-           min: 24,
-           max: 35,
+           min: 11,
+           max: 20,
            level: '中度PTSD症状',
            color: '#fd7e14',
            diagnosis: '您存在中度创伤后应激障碍症状，创伤记忆和回避行为已经对您的生活造成明显影响。',
            suggestion: '建议尽快寻求创伤心理学专业人员的帮助，进行系统评估和针对性的心理治疗。',
+         },
+         {
+           min: 21,
+           max: 35,
+           level: '中重度PTSD症状',
+           color: '#e53e3e',
+           diagnosis: '您存在中重度创伤后应激障碍症状，闯入性回忆、回避与警觉性增高等表现已较明显地影响您的情绪与日常功能。',
+           suggestion: '建议尽快到精神科或创伤心理专科就诊，进行系统评估，接受规范的心理治疗，必要时配合药物治疗。',
          },
          {
            min: 36,
@@ -13002,21 +13053,21 @@ export const scales: Record<string, ScaleConfig> = {
       '感到紧张或焦虑不安',
       '感到情绪低落或沮丧',
       '感到愤怒或容易被激怒',
-      '感到精力充沛、充满活力',
+      '感到无精打采、缺乏活力',
       '感到疲劳或乏力',
-      '感到心情平静、放松',
+      '感到心神不宁、难以平静',
       '感到困惑或思维混乱',
-      '感到愉快或高兴',
+      '感到闷闷不乐、难以高兴',
       '感到孤独或被孤立',
       '感到烦躁或坐立不安',
       '感到灰心丧气或失去希望',
-      '感到充满干劲和动力',
+      '感到缺乏干劲和动力',
       '感到害怕或恐惧',
-      '感到轻松自在',
+      '感到拘束紧绷、难以放松',
       '感到悲伤或难过',
-      '感到兴奋或热情高涨',
+      '感到冷淡消沉、提不起热情',
       '感到焦虑或担忧',
-      '感到满足或有成就感',
+      '感到挫败或没有成就感',
       '感到情绪波动大、不稳定',
       '感到麻木或对什么都提不起劲',
     ],
@@ -15982,10 +16033,10 @@ export const scales: Record<string, ScaleConfig> = {
     options: [],
     scoreRule: {
       cutOff: 30.5,
-      maxScore: 32.5,
+      maxScore: 30.5,
       levels: [
-        { min: 31, max: 32.5, level: '认知正常', color: '#38a169', diagnosis: '认知功能正常，未发现明显认知障碍', suggestion: '您的认知功能良好。建议保持健康的生活方式，适度锻炼，坚持用脑，定期体检。' },
-        { min: 22, max: 30.5, level: '轻度认知障碍', color: '#ffc107', diagnosis: '存在轻度认知功能下降，可能为轻度认知障碍（MCI）', suggestion: '建议密切关注认知变化，进行记忆力训练，保持社交活动，控制高血压、糖尿病等基础疾病。定期复查认知功能。' },
+        { min: 30.5, max: 30.5, level: '认知正常', color: '#38a169', diagnosis: '认知功能正常，未发现明显认知障碍', suggestion: '您的认知功能良好。建议保持健康的生活方式，适度锻炼，坚持用脑，定期体检。' },
+        { min: 22, max: 30, level: '轻度认知障碍', color: '#ffc107', diagnosis: '存在轻度认知功能下降，可能为轻度认知障碍（MCI）', suggestion: '建议密切关注认知变化，进行记忆力训练，保持社交活动，控制高血压、糖尿病等基础疾病。定期复查认知功能。' },
         { min: 10.5, max: 21.5, level: '可疑痴呆', color: '#fd7e14', diagnosis: '认知功能受损明显，可疑痴呆状态，需进一步检查', suggestion: '建议尽快前往神经内科或记忆门诊进行详细检查，包括认知评估、影像学检查等，以明确诊断并及时干预。' },
         { min: 0, max: 10, level: '痴呆', color: '#dc3545', diagnosis: '认知功能严重受损，高度提示痴呆状态', suggestion: '请立即前往正规医院神经内科或老年科就诊，进行全面检查和专业诊断。确诊后应尽早开始规范治疗和照护。' },
       ],
@@ -16023,7 +16074,7 @@ export const scales: Record<string, ScaleConfig> = {
       { name: '即刻识记', desc: '复述三样物品：钟、笔、手表', options: [{ score: 0, desc: '1样也记不住' }, { score: 1, desc: '记住1样' }, { score: 2, desc: '记住2样' }, { score: 3.5, desc: '全部记住' }] },
       { name: '延迟回忆', desc: '回忆刚才的三样物品', options: [{ score: 0, desc: '一样也回忆不出' }, { score: 1, desc: '回忆1样' }, { score: 2, desc: '回忆2样' }, { score: 3.5, desc: '全部回忆出' }] },
     ],
-    remark: '注：长谷川痴呆量表（HDS）是简易认知筛查工具，满分32.5分，仅用于痴呆的初步筛查，不能作为确诊依据。筛查结果异常者必须前往正规医院神经内科或记忆门诊进行进一步检查（如MMSE、MoCA、影像学检查等）以明确诊断。',
+    remark: '注：长谷川痴呆量表（HDS）是简易认知筛查工具，当前适配条目满分30.5分，仅用于痴呆的初步筛查，不能作为确诊依据。筛查结果异常者必须前往正规医院神经内科或记忆门诊进行进一步检查（如MMSE、MoCA、影像学检查等）以明确诊断。',
     specialReport: 'default',
   },
   dsrsc: {
@@ -16157,6 +16208,7 @@ export const scales: Record<string, ScaleConfig> = {
       '您是否曾经因喝酒问题自杀未遂或有过自杀念头？',
       '您是否曾经因为喝酒的问题而想要过改变？',
     ],
+    reverse: [0],
     scoreRule: {
       cutOff: 6,
       maxScore: 25,
@@ -17412,31 +17464,31 @@ export const scales: Record<string, ScaleConfig> = {
       '缺乏社交性微笑',
     ],
     scoreRule: {
-      cutOff: 31,
-      maxScore: 57,
+      cutOff: 24,
+      maxScore: 30,
       levels: [
         {
           min: 0,
-          max: 25,
+          max: 15,
           level: '无明显孤独症行为',
           color: '#28a745',
           diagnosis: '您孩子的测评结果处于正常范围，未发现明显的孤独症行为特征。',
           suggestion: '孩子的发展状况良好，建议继续关注孩子的成长发育，提供丰富的社交互动和语言刺激环境。定期进行儿童健康检查。',
         },
         {
-          min: 26,
-          max: 37,
+          min: 16,
+          max: 23,
           level: '孤独症行为可疑',
           color: '#ffc107',
           diagnosis: '您孩子的得分接近筛查分界值，存在一些孤独症行为特征，建议密切关注。孩子可能在社交、语言或行为方面有一些异常表现。',
           suggestion: '建议带孩子前往正规医院儿童精神科或发育行为儿科进行进一步评估。早期发现和早期干预对儿童的发展非常重要。即使最终确诊不是孤独症，早期干预也能帮助孩子更好地发展。',
         },
         {
-          min: 38,
-          max: 57,
+          min: 24,
+          max: 30,
           level: '孤独症行为筛查阳性',
           color: '#dc3545',
-          diagnosis: '您孩子的得分显著高于筛查分界值（≥31分），孤独症行为筛查呈阳性，提示存在较高的孤独症谱系障碍可能性。',
+          diagnosis: '您孩子的得分高于筛查分界值，孤独症行为筛查呈阳性，提示存在较高的孤独症谱系障碍可能性。',
           suggestion: '强烈建议您尽快带孩子前往正规儿童精神专科医院进行专业的诊断评估。孤独症的早期干预效果较好，请务必重视，不要因为观望而错过最佳干预时机。请寻求专业的诊断和康复指导。',
         },
       ],
@@ -17448,7 +17500,7 @@ export const scales: Record<string, ScaleConfig> = {
       语言: { index: [10, 11, 12, 13, 14, 20], count: 6, desc: '语言发展与沟通障碍' },
       生活自理: { index: [17, 21, 23, 24, 28], count: 5, desc: '生活自理能力相关' },
     },
-    remark: '注：孤独症行为量表（ABC）由Krug等人编制，是广泛使用的儿童孤独症筛查工具，包括感觉、交往、躯体运动、语言和生活自理五个因子。本版本为30题家长评定精简版，采用是/否评分，符合得1分，不符合得0分。筛查分界值为≥31分（全量表57题的分界值为53分，精简版按比例调整为31分）。本测评结果仅供初步筛查参考，不能替代专业诊断。',
+    remark: '注：孤独症行为量表（ABC）由Krug等人编制，是广泛使用的儿童孤独症筛查工具，包括感觉、交往、躯体运动、语言和生活自理五个因子。本版本为30题家长评定精简版，采用是/否评分，符合得1分，不符合得0分，满分30分；分界值≥24分为筛查阳性。原表57题按条目1-4加权计分、≥53分阳性，精简版未实现加权，现有分档为等权简化参考，正式临床使用需对照 Krug 手册与常模复核。本测评结果仅供初步筛查参考，不能替代专业诊断。',
     specialReport: 'default',
   },
   ngasr: {
@@ -17987,7 +18039,7 @@ export const scales: Record<string, ScaleConfig> = {
       '您当前的自杀风险总体评估',
     ],
     scoreRule: {
-      maxScore: 11,
+      maxScore: 10,
       levels: [
         {
           min: 0,
@@ -18015,7 +18067,7 @@ export const scales: Record<string, ScaleConfig> = {
         },
         {
           min: 7,
-          max: 11,
+          max: 10,
           level: '高自杀风险',
           color: '#c53030',
           diagnosis: '哥伦比亚自杀严重度评定量表结果提示存在高自杀风险。可能有明确的自杀计划、准备行为或既往自杀未遂史，需要高度重视。',
@@ -18678,6 +18730,10 @@ export interface ScaleForExam {
   popularity?: number;
   coverImage?: string;
   aliases?: string[];
+  /** 评定角色；缺省时按名称由 getScaleAssessor 判定 */
+  assessor?: ScaleAssessor;
+  /** 无题本挂名条目：主库无完整配置，仅占位，不可开具作答/不出计分报告 */
+  noQuestions?: boolean;
 }
 
 /**
@@ -23057,6 +23113,7 @@ export const SCALE_LIST_FOR_EXAM: ScaleForExam[] = [
       category: scale.category,
       price,
       popularity,
+      assessor: scale.assessor ?? getScaleAssessor(scale.name),
       ...(scale.coverImage ? { coverImage: scale.coverImage } : {}),
       ...(aliases ? { aliases } : {}),
     };
@@ -23070,6 +23127,8 @@ export const SCALE_LIST_FOR_EXAM: ScaleForExam[] = [
       category: s.category,
       price,
       popularity,
+      assessor: getScaleAssessor(s.name),
+      noQuestions: true,
       ...(s.coverImage ? { coverImage: s.coverImage } : {}),
       ...(s.aliases ? { aliases: s.aliases } : {}),
     };

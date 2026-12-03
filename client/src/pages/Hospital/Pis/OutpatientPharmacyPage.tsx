@@ -54,9 +54,11 @@ import {
   cancelPrescription,
 } from '@client/src/api/his';
 import type { HisPrescription, HisPrescriptionStatus } from '@shared/api.interface';
+import { getPatientNoLabel } from '@client/src/utils/patient-info';
 import {
   getDispenseQueue,
   updateDispenseStatus,
+  syncDispenseStatusByFeeRecord,
   subscribePatientStore,
   type DispenseQueueItem,
 } from '@client/src/utils/patient-store';
@@ -86,7 +88,6 @@ export default function OutpatientPharmacyPage() {
         pageSize: 100,
         status: statusFilter === 'all' ? undefined : (statusFilter as HisPrescriptionStatus),
         keyword: search || undefined,
-        prescriptionType: 'outpatient',
       }),
   });
 
@@ -96,12 +97,16 @@ export default function OutpatientPharmacyPage() {
   const queueToPrescription = (item: DispenseQueueItem): HisPrescription => ({
     id: item.id,
     prescriptionNo: item.feeRecordId || item.id,
-    prescriptionType: 'outpatient',
+    prescriptionType: item.patientType === '住院' ? 'inpatient' : 'outpatient',
     patientName: item.patientName,
     patientGender: item.gender || '',
     patientAge: String(item.age || ''),
+    patientNo: item.patientNo || '',
+    inpatientNo: item.inpatientNo || '',
+    outpatientNo: item.outpatientNo || '',
     department: item.department,
-    diagnosis: '',
+    diagnosis: item.diagnosis || '',
+    bedNo: item.bedNo || undefined,
     prescribingDoctor: item.doctor || '',
     totalAmount: item.drugs.reduce((sum, d) => sum + (d.price || 0) * d.quantity, 0),
     status: item.status === 'pending' ? 'pending_dispense' : 'dispensed',
@@ -128,13 +133,17 @@ export default function OutpatientPharmacyPage() {
   // 订阅发药队列变化（收费页面开单后实时刷新）
   const [queueVersion, setQueueVersion] = useState(0);
 
-  // 合并 API 处方 + 发药队列出方
+  // 合并 API 处方 + 发药队列出方；API 处方 id/处方号与本地队列 feeRecordId 任一命中即视为同单
   const allOrders = useMemo(() => {
     const apiOrders = data?.items ?? [];
+    const apiKeys = new Set(
+      apiOrders.flatMap((o: HisPrescription) =>
+        [o.id, o.prescriptionNo].filter(Boolean).map((v) => String(v)),
+      ),
+    );
     const queue = getDispenseQueue('all');
-    const existingIds = new Set(apiOrders.map((o: HisPrescription) => o.id));
     const queueOrders = queue
-      .filter((item) => !existingIds.has(item.id))
+      .filter((item) => !apiKeys.has(item.id) && !apiKeys.has(item.feeRecordId))
       .map(queueToPrescription);
     return [...queueOrders, ...apiOrders];
   }, [data, queueVersion]);
@@ -143,6 +152,7 @@ export default function OutpatientPharmacyPage() {
     mutationFn: (id: string) => dispensePrescription(id, '药房药师'),
     retry: false,
     onSuccess: (p) => {
+      syncDispenseStatusByFeeRecord(p.prescriptionNo || p.id, 'dispensed', p.pharmacistName || '药房药师');
       queryClient.invalidateQueries({ queryKey: ['pharmacy-prescriptions'] });
       toast.success(`已发药：${p.patientName} - ${p.prescriptionNo}`);
       setDispenseId(null);
@@ -159,6 +169,7 @@ export default function OutpatientPharmacyPage() {
     mutationFn: (id: string) => cancelPrescription(id),
     retry: false,
     onSuccess: (p) => {
+      syncDispenseStatusByFeeRecord(p.prescriptionNo || p.id, 'cancelled');
       queryClient.invalidateQueries({ queryKey: ['pharmacy-prescriptions'] });
       toast.success(`已退药：${p.prescriptionNo}`);
     },
@@ -215,6 +226,9 @@ export default function OutpatientPharmacyPage() {
     toast.success(`已搜索患者：${patient.name}`);
   };
 
+  const getDisplayNo = (o: HisPrescription): string => o.inpatientNo || o.outpatientNo || o.patientNo || '';
+  const detailNo = detail ? getDisplayNo(detail) : '';
+
   // 过滤后的最终列表
   const filteredOrders = useMemo(() => {
     let list = allOrders;
@@ -226,6 +240,7 @@ export default function OutpatientPharmacyPage() {
       list = list.filter((o) =>
         o.patientName.toLowerCase().includes(kw) ||
         o.prescriptionNo?.toLowerCase().includes(kw) ||
+        getDisplayNo(o).toLowerCase().includes(kw) ||
         o.items?.some((d) => d.drugName.toLowerCase().includes(kw))
       );
     }
@@ -399,6 +414,14 @@ export default function OutpatientPharmacyPage() {
                       <User className="w-3.5 h-3.5 text-slate-400" />
                       {o.patientName}
                     </div>
+                    {(() => {
+                      const no = getDisplayNo(o);
+                      return no ? (
+                        <div className="text-xs text-slate-500 mt-0.5">
+                          {getPatientNoLabel(no)}：{no}
+                        </div>
+                      ) : null;
+                    })()}
                   </TableCell>
                   <TableCell className="text-sm text-slate-600">{o.department || '-'}</TableCell>
                   <TableCell className="text-sm text-slate-600">{o.prescribingDoctor || '-'}</TableCell>
@@ -481,6 +504,10 @@ export default function OutpatientPharmacyPage() {
                   <div>
                     <span className="text-slate-500">年龄：</span>
                     <span className="text-slate-800">{detail.patientAge || '-'}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">编号：</span>
+                    <span className="text-slate-800">{detailNo ? `${getPatientNoLabel(detailNo)}：${detailNo}` : '-'}</span>
                   </div>
                   <div>
                     <span className="text-slate-500">科室：</span>

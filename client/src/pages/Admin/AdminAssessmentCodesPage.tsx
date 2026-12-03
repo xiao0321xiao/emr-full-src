@@ -4,7 +4,7 @@ import { logger } from '@lark-apaas/client-toolkit/logger';
 import { admin } from '@client/src/api';
 import { useAdminAuth } from '@client/src/hooks/useAdminAuth';
 import { usePageLoadTimer } from '@client/src/hooks/usePageLoadTimer';
-import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
+import { resolveShareUrl } from '@client/src/utils/share-url';
 import type {
   AdminAssessmentCodeItem,
   AdminAssessmentCodeCreatedItem,
@@ -95,6 +95,7 @@ interface QrCodeBatchData {
   batchId: string;
   codes: AdminAssessmentCodeCreatedItem[];
   patientName?: string;
+  syncWarning?: string;
 }
 
 const AdminAssessmentCodesPage: React.FC = () => {
@@ -130,6 +131,12 @@ const AdminAssessmentCodesPage: React.FC = () => {
   const [qrDialogData, setQrDialogData] = useState<QrCodeBatchData | null>(null);
   const [copied, setCopied] = useState(false);
   const [copiedLink, setCopiedLink] = useState('');
+
+  /* 专属码是发给患者在手机上扫码作答的，本地回环/局域网地址手机打不开，
+     一律指向线上网页版基线（resolveShareUrl 本地部署时拼线上域名）。 */
+  const resolveScanUrl = useCallback((path: string) => {
+    return resolveShareUrl(path);
+  }, []);
 
   // 删除确认
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
@@ -288,6 +295,7 @@ const AdminAssessmentCodesPage: React.FC = () => {
         batchId: result.batchId,
         codes: result.codes,
         patientName: createForm.patientName || undefined,
+        syncWarning: result.syncWarning,
       });
       // 刷新列表
       if (page === 1) {
@@ -368,18 +376,18 @@ const AdminAssessmentCodesPage: React.FC = () => {
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   const getQrUrl = (item: AdminAssessmentCodeCreatedItem): string => {
-    const url = resolveAppUrl(`/assessment/${item.scaleKey}?code=${item.code}`);
+    const url = resolveScanUrl(`/assessment/${item.scaleKey}?code=${item.code}`);
     return `https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=10&data=${encodeURIComponent(url)}`;
   };
 
   const getAssessmentUrl = (item: AdminAssessmentCodeCreatedItem): string => {
-    return resolveAppUrl(`/assessment/${item.scaleKey}?code=${item.code}`);
+    return resolveScanUrl(`/assessment/${item.scaleKey}?code=${item.code}`);
   };
 
   const batchEntryUrl = useMemo(() => {
     if (!qrDialogData?.batchId) return '';
-    return resolveAppUrl(`/assessment-batch/${qrDialogData.batchId}`);
-  }, [qrDialogData]);
+    return resolveScanUrl(`/assessment-batch/${qrDialogData.batchId}`);
+  }, [qrDialogData, resolveScanUrl]);
 
   if (!isAdmin) return null;
 
@@ -869,6 +877,16 @@ const AdminAssessmentCodesPage: React.FC = () => {
               扫描二维码即可进入测评页面
             </DialogDescription>
           </DialogHeader>
+
+          {qrDialogData?.syncWarning && (
+            <div
+              className="mx-6 mb-3 p-3 rounded-lg border flex items-start gap-2"
+              style={{ backgroundColor: '#fffaf0', borderColor: '#fbd38d', color: '#9c4221' }}
+            >
+              <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
+              <span className="text-[12px] leading-5">{qrDialogData.syncWarning}</span>
+            </div>
+          )}
 
           <div className="flex-1 overflow-y-auto py-4">
             {/* 批量入口链接 */}

@@ -42,6 +42,7 @@ import { openPrintWindow } from '@client/src/utils/print-window';
     GripVertical,
     Brain,
     Stamp,
+    ClipboardList,
   } from 'lucide-react';
 import { medications, medicationCategories, type MedicationInfo } from '@client/src/data/medications';
 import {
@@ -102,6 +103,9 @@ import {
 import { searchIcdGrouped, formatDiagnosisDualCode } from '@client/src/data/icd-search';
 import { getDrugDisplayName as getDrugDisplayNameMap } from '@client/src/utils/drug-name-map';
 import { formatAge } from '@client/src/utils/format-age';
+import { getAiHealth, aiChat } from '@client/src/api/ai';
+import { generateDocText, sanitizeNarrativeIdentity } from '@client/src/utils/ai-doc-writer';
+import { stripThink } from '@client/src/utils/ai-parse';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 import {
@@ -119,6 +123,7 @@ import {
 } from '@client/src/data/surgery-library';
 import { SurgeryPicker } from '@client/src/components/SurgeryPicker';
 import type { SurgeryEntry } from '@client/src/data/surgery-loader';
+import { loadSurgeryData, searchSurgeries } from '@client/src/data/surgery-loader';
 import { useDoctors } from '@client/src/hooks/useDoctors';
 import { updateUser, listBeds } from '@client/src/api/his';
 import type { HisBed } from '@shared/api.interface';
@@ -129,6 +134,7 @@ import { DeptIcon } from '@client/src/components/ui/dept-icon';
 import { DoctorSelect } from '@client/src/components/selectors';
 import { SearchableDeptSelect } from '@client/src/components/SearchableDeptSelect';
 import DCWriter from '@client/src/components/DCWriter';
+import AiFloatingPanel from '@client/src/components/AiFloatingPanel';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
 import HospitalCertificatePrint from '@client/src/components/HospitalCertificatePrint';
 import type { HospitalCertificate } from '@shared/api.interface';
@@ -179,8 +185,10 @@ import {
 import {
   SCALE_LIST_FOR_EXAM,
   SCALE_CATEGORIES,
+  getScaleAssessor,
   type ScaleForExam,
 } from '@client/src/data/scales';
+import { getWardsByDepartment } from '@client/src/data/beds';
 import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
 import { resolveShareUrl } from '@client/src/utils/share-url';
 import { QRCodeSVG } from 'qrcode.react';
@@ -281,6 +289,30 @@ const AUX_EXAM_RESULT_PRESETS = [
   { value: '符合XX表现', label: '符合XX表现' },
 ];
 
+// 门诊病历内置常用模板：一键填充主诉/现病史/体格检查/初步印象，不落库、可再编辑
+const BUILTIN_CONSULT_TEMPLATES: Array<{
+  key: string;
+  name: string;
+  description: string;
+  fill: {
+    chiefComplaint: string;
+    presentIllness: string;
+    preliminaryDiagnosisName: string;
+  };
+}> = [
+  {
+    key: 'psych-assessment-visit',
+    name: '心理测评门诊病历',
+    description: '需行心理量表检查时套用：主诉/现病史已按规范润色，体格检查整段待查，初步印象“心理检查”。',
+    fill: {
+      chiefComplaint: '需行心理量表检查',
+      presentIllness:
+        '患者因需行心理量表检查来诊，为评估其心理状态，拟完善相关心理测评量表检查；病程中患者无其他特殊不适主诉。',
+      preliminaryDiagnosisName: '心理检查',
+    },
+  },
+];
+
 type FieldKey =
   | 'chiefComplaint'
   | 'presentIllness'
@@ -291,12 +323,145 @@ type FieldKey =
   | 'nonDrugTreatment'
   | 'healthEducation';
 
+type AiWriteTarget =
+  | { kind: 'field'; key: FieldKey }
+  | { kind: 'physical'; key: string };
+
+// 注入量表 AI 面板的本地候选清单：精简名 + 首缩写，约束模型只能从库内挑选、减少复述与编造
+const SCALE_CANDIDATE_NAMES = SCALE_LIST_FOR_EXAM.filter((s) => !s.noQuestions).map((s) => {
+  const clean = s.name.replace(/[（(].*$/, '').trim();
+  const abbr = (s.aliases || [])[0];
+  return abbr ? `${clean}（${abbr}）` : clean;
+}).join('、');
+
+// 本地量表库展示用索引：key → 中文名 / 归一化别名集合
+const SCALE_DISPLAY_LIBRARY = SCALE_LIST_FOR_EXAM.filter((sc) => !sc.noQuestions).map((sc) => ({
+  key: sc.key,
+  label: sc.name,
+  names: [sc.name, ...(sc.aliases || [])]
+    .filter(Boolean)
+    .map((n) => String(n).toLowerCase().replace(/[\s\-_/（）().、:：]/g, '')),
+}));
+
+const SCALE_ROLE_TAG: Record<string, string> = { doctor: '医师', nurse: '护士', informant: '知情者' };
+function scaleRoleTag(scale: ScaleForExam): string {
+  const assessor = scale.assessor ?? getScaleAssessor(scale.name);
+  return SCALE_ROLE_TAG[assessor] ?? '';
+}
+
+const normScaleText = (s: string) =>
+  String(s || '').toLowerCase().replace(/[\s\-_/（）().、:：]/g, '');
+
+const scaleNameHit = (names: string[], w: string): boolean => {
+  if (/^\d+$/.test(w)) return false;
+  const hasCn = /[\u4e00-\u9fa5]/.test(w);
+  return names.some((n) => {
+    if (n === w) return true;
+    if (hasCn) return false;
+    if (!n.includes(w)) return false;
+    const i = n.indexOf(w);
+    const after = n[i + w.length];
+    return after === undefined || !/[a-z0-9]/.test(after);
+  });
+};
+
+// 统一匹配：AI 回复词元 + 整段兜底，命中本地量表库的 key 列表。
+// 气泡展示与候选弹窗共用本函数，保证两边命中集严格一致。
+const matchScaleKeysCore = (tokens: string[], haystack?: string): string[] => {
+  const cleanToken = (raw: string) =>
+    normScaleText(
+      raw
+        .replace(/[（(].*$/, '')
+        .trim()
+        .replace(/^\s*\d+\s*[.、)）]\s*/, '')
+        .replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ''),
+    );
+  const out: string[] = [];
+  for (const sc of SCALE_DISPLAY_LIBRARY) {
+    let hit = false;
+    for (const raw of tokens) {
+      const tok = cleanToken(raw);
+      if (tok.length < 2 || /^\d+$/.test(tok)) continue;
+      const words = [tok];
+      const m = tok.match(/^[a-z0-9]+/);
+      if (m && m[0].length >= 2 && m[0] !== tok) words.push(m[0]);
+      if (words.some((w) => scaleNameHit(sc.names, w))) { hit = true; break; }
+    }
+    if (!hit && haystack) {
+      const hay = normScaleText(haystack);
+      const formal = sc.names[0];
+      if (formal) {
+        if (/^[a-z0-9]+$/.test(formal)) {
+          const i = hay.indexOf(formal);
+          hit = i >= 0 && (hay[i + formal.length] === undefined || !/[a-z0-9]/.test(hay[i + formal.length]));
+        } else {
+          hit = formal.length >= 3 && hay.includes(formal);
+        }
+      }
+    }
+    if (hit) out.push(sc.key);
+  }
+  return [...new Set(out)];
+};
+
+// 解析 AI 回复为候选词元（JSON scales 数组优先，否则按分隔符拆分；括号缩写补充）
+const parseScaleTokens = (raw: string): string[] => {
+  const cleaned = stripThink(raw).replace(/```json|```/g, '').trim();
+  let tokens: string[] = [];
+  try {
+    const obj = JSON.parse(cleaned) as { scales?: unknown };
+    tokens = Array.isArray(obj?.scales) ? obj.scales.map(String) : [];
+  } catch {
+    tokens = cleaned
+      .split(/[,，、;；\n]|\s+/)
+      .map((s) => s.replace(/["“”\[\]{}\s]/g, '').trim())
+      .filter((s) => s.length >= 2 && s.length <= 20);
+  }
+  for (const m of cleaned.matchAll(/[（(]([A-Za-z0-9][A-Za-z0-9\-/ ]{1,20})[）)]/g)) {
+    if (m[1]) tokens.push(m[1]);
+  }
+  return tokens;
+};
+
+const SCALE_LABEL_BY_KEY = new Map(SCALE_DISPLAY_LIBRARY.map((s) => [s.key, s.label]));
+
+// 量表面板气泡展示归一化（仅展示，不影响回填）：命中库内量表按编号一行一个换行列出，
+// 库外编造项不上气泡；命中集与候选勾选弹窗共用 matchScaleKeysCore，数量一致。
+const normalizeScaleReply = (raw: string): string => {
+  if (!raw || !raw.trim()) return raw;
+  const tokens = parseScaleTokens(raw);
+  const keys = matchScaleKeysCore(tokens, raw);
+  if (keys.length === 0) return raw; // 无库内命中时保留原始叙述，不破坏正常文本
+  const lines = keys.map((k, i) => `${i + 1}. ${SCALE_LABEL_BY_KEY.get(k)}`);
+  return `推荐量表：\n${lines.join('\n')}`;
+};
+
 const ClinicConsultPage = () => {
   const { doctors, refresh: refreshDoctors } = useDoctors();
   const navigate = useNavigate();
   const { profile } = useDoctorProfile();
   // 当前病历主数据：从挂号信息初始化，包含主诉/诊断/处方等全部字段
   const [record, setRecord] = useState<ClinicRecord | null>(null);
+
+  // AI 撰写：网关未配置时隐藏入口；aiBusyField 标记正在生成的字段，避免重复点击
+  const [aiEnabled, setAiEnabled] = useState(false);
+  const [aiBusyField, setAiBusyField] = useState<string | null>(null);
+  // 悬浮 AI 对话面板：当前写回目标字段
+  const [aiPanel, setAiPanel] = useState<{ open: boolean; target: AiWriteTarget; label: string }>({
+    open: false,
+    target: { kind: 'field', key: 'chiefComplaint' },
+    label: '主诉',
+  });
+  // 常用模板面板展开状态
+  const [templatePanelOpen, setTemplatePanelOpen] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    getAiHealth()
+      .then((h) => { if (alive) setAiEnabled(Boolean(h?.enabled)); })
+      .catch(() => { if (alive) setAiEnabled(false); });
+    return () => { alive = false; };
+  }, []);
 
   // 文本框自动撑高：内容有多少框就多高，不出现滚动条；同时允许用户手动垂直拖拽拉大
   const pageRef = useRef<HTMLDivElement>(null);
@@ -484,6 +649,8 @@ const ClinicConsultPage = () => {
   const [manufacturerSelectDrugKey, setManufacturerSelectDrugKey] = useState<string | null>(null);
   const [selectedManufacturer, setSelectedManufacturer] = useState<string>('');
   const [manufacturerSelectEditIndex, setManufacturerSelectEditIndex] = useState<number | null>(null);
+  // AI 批量推荐时待选厂家规格的药品队列：逐个弹窗确认，避免后药覆盖先药
+  const [prescriptionQueue, setPrescriptionQueue] = useState<string[]>([]);
 
   // 自定义诊断：后端 API 存储
   const { data: customDiagnosisList } = useCustomDiagnoses();
@@ -510,7 +677,42 @@ const ClinicConsultPage = () => {
 
   // 心理测评二级弹窗
   const [assessmentDialogOpen, setAssessmentDialogOpen] = useState(false);
+  const [scaleAiPanelOpen, setScaleAiPanelOpen] = useState(false);
+  const [drugAiPanelOpen, setDrugAiPanelOpen] = useState(false);
+  const [diagnosisAiPanelOpen, setDiagnosisAiPanelOpen] = useState(false);
+  const [examAiPanelOpen, setExamAiPanelOpen] = useState(false);
+  const [neuroAiPanelOpen, setNeuroAiPanelOpen] = useState(false);
+  const [historyGroupAiPanelOpen, setHistoryGroupAiPanelOpen] = useState(false);
+  const [physicalGroupAiPanelOpen, setPhysicalGroupAiPanelOpen] = useState(false);
   const [assessmentDraft, setAssessmentDraft] = useState<string[]>([]);
+  // AI 选项目候选确认层：先在本地库命中候选项，医生勾选确认后再插入，避免直加/纯文字
+  const [aiCandidates, setAiCandidates] = useState<{
+    kind: 'scale' | 'drug' | 'diagnosis' | 'surgery' | 'exam';
+    title: string;
+    items: { key: string; label: string; meta?: string; payload?: unknown }[];
+    checked: Record<string, boolean>;
+  } | null>(null);
+  const openAiCandidates = (
+    kind: NonNullable<typeof aiCandidates>['kind'],
+    title: string,
+    items: { key: string; label: string; meta?: string; payload?: unknown }[],
+  ) => {
+    if (items.length === 0) return;
+    const checked: Record<string, boolean> = {};
+    for (const it of items) checked[it.key] = true;
+    setAiCandidates({ kind, title, items, checked });
+  };
+  const toggleAiCandidate = (key: string) =>
+    setAiCandidates((prev) =>
+      prev ? { ...prev, checked: { ...prev.checked, [key]: !prev.checked[key] } } : prev,
+    );
+  const toggleAllAiCandidates = (on: boolean) =>
+    setAiCandidates((prev) => {
+      if (!prev) return prev;
+      const checked: Record<string, boolean> = {};
+      for (const it of prev.items) checked[it.key] = on;
+      return { ...prev, checked };
+    });
   const [assessmentSearch, setAssessmentSearch] = useState('');
   const [debouncedAssessmentSearch, setDebouncedAssessmentSearch] = useState('');
   const [assessmentCategory, setAssessmentCategory] = useState<string>('all');
@@ -539,6 +741,7 @@ const ClinicConsultPage = () => {
   // 手术选择弹窗
   const [surgeryDialogOpen, setSurgeryDialogOpen] = useState(false);
   const [surgeryPickerOpen, setSurgeryPickerOpen] = useState(false);
+  const [surgeryAiPanelOpen, setSurgeryAiPanelOpen] = useState(false);
   const [surgeryDraft, setSurgeryDraft] = useState<{
     name: string;
     code: string;
@@ -600,37 +803,47 @@ const ClinicConsultPage = () => {
       prescribingDoctorId: '',
     });
 
-  // 按科室从后端床位实时汇总病区床位，不再使用本地模拟床位
+  // 按科室从后端床位实时汇总病区床位；后端无床位数据时回退到静态病区结构派生，保证病区可选
   const loadWardOptions = async (departmentName: string) => {
     if (!departmentName) {
       setWardOptions([]);
       return;
     }
+    let bedItems: Array<{ ward?: string; status?: string }> = [];
     try {
       const res = await listBeds({ page: 1, pageSize: 500, deptId: departmentName });
-      const wardMap = new Map<string, { total: number; available: number }>();
-      for (const bed of res.items || []) {
-        const ward = bed.ward || '';
-        if (!ward) continue;
-        const current = wardMap.get(ward) ?? { total: 0, available: 0 };
-        current.total += 1;
-        if (bed.status === 'empty') current.available += 1;
-        wardMap.set(ward, current);
-      }
-      setWardOptions(
-        Array.from(wardMap.entries())
-          .sort(([a], [b]) => a.localeCompare(b, 'zh-CN'))
-          .map(([name, stats]) => ({
-            id: name,
-            name,
-            totalBeds: stats.total,
-            availableBeds: stats.available,
-          })),
-      );
+      bedItems = res.items || [];
     } catch (err) {
       logger.warn('加载病区床位统计失败', err);
-      setWardOptions([]);
+      bedItems = [];
     }
+    const wardMap = new Map<string, { total: number; available: number }>();
+    for (const bed of bedItems) {
+      const ward = bed.ward || '';
+      if (!ward) continue;
+      const current = wardMap.get(ward) ?? { total: 0, available: 0 };
+      current.total += 1;
+      if (bed.status === 'empty') current.available += 1;
+      wardMap.set(ward, current);
+    }
+    let options = Array.from(wardMap.entries())
+      .sort(([a], [b]) => a.localeCompare(b, 'zh-CN'))
+      .map(([name, stats]) => ({
+        id: name,
+        name,
+        totalBeds: stats.total,
+        availableBeds: stats.available,
+      }));
+    // 后端床位汇总为空：按科室静态派生病区名称兜底，床位统计记 0，避免下拉“无匹配结果”
+    if (options.length === 0) {
+      options = getWardsByDepartment(departmentName).map((name) => ({
+        id: name,
+        name,
+        totalBeds: 0,
+        availableBeds: 0,
+      }));
+    }
+    setWardOptions(options);
   };
 
   // 住院证打印弹窗
@@ -715,6 +928,10 @@ const ClinicConsultPage = () => {
   const [viewMode, setViewMode] = useState(false);
   const viewIframeRef = useRef<HTMLIFrameElement>(null);
 
+  // 心理量表检查单预览弹窗
+  const [scaleOrderOpen, setScaleOrderOpen] = useState(false);
+  const [scaleOrderHtml, setScaleOrderHtml] = useState('');
+
   const { hospitalName, hospitalEnName } = useHospitalName();
   const HOSPITAL_NAME = hospitalName;
   const HOSPITAL_EN = hospitalEnName;
@@ -797,7 +1014,23 @@ const ClinicConsultPage = () => {
       : '<div style="color:#94a3b8;">暂无处方</div>';
 
     // 辅助检查（心理测评量表等）
-    let auxExamContent = record.auxiliaryExam || '';
+    // 已结构化到体格检查「专科检查」的条目从辅助检查文本中剔除，避免同一条目两处重复显示。
+    const specialtyNameSet = new Set<string>(
+      [...(record.auxiliaryExamSpecialtyExams ?? []), ...(record.physicalExam?.customSpecialtyExams ?? [])]
+        .map((e) => e?.name)
+        .filter((n): n is string => Boolean(n)),
+    );
+    let auxExamContent = (record.auxiliaryExam || '')
+      .split(/\n+/)
+      .filter((line) => {
+        const t = line.trim();
+        if (!t) return false;
+        const idx = t.indexOf('：');
+        const name = idx > 0 ? t.slice(0, idx).trim() : t;
+        return !specialtyNameSet.has(name);
+      })
+      .join('\n')
+      .trim();
     if (record.auxiliaryExamScales && record.auxiliaryExamScales.length > 0) {
       const scalesText = record.auxiliaryExamScales.join('、');
       if (auxExamContent) {
@@ -866,8 +1099,8 @@ const ClinicConsultPage = () => {
       ? doctorNames.map((name: string) => {
           const sigUrl = getSignatureByName(name, 'doctor');
           return `<div class="print-sign-doctor">
-            <img src="${sigUrl}" alt="${escapeHtml(name)}签名" onerror="var fb='${escapeHtml(getDoctorSignature('乐可'))}';if(this.src!==fb&&!this.dataset.fb){this.dataset.fb='1';this.src=fb;}" />
             <span>${escapeHtml(name)}</span>
+            <img src="${sigUrl}" alt="${escapeHtml(name)}签名" onerror="var fb='${escapeHtml(getDoctorSignature('乐可'))}';if(this.src!==fb&&!this.dataset.fb){this.dataset.fb='1';this.src=fb;}" />
           </div>`;
         }).join('')
       : '';
@@ -880,14 +1113,13 @@ const ClinicConsultPage = () => {
 <title>${docTitle}</title>
 <style>
   @page { size: A4 portrait; margin: 15mm; }
-  body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
-  .print-header { display: flex; align-items: center; justify-content: space-between; }
-  .print-logo-wrap { display: flex; align-items: center; justify-content: center; width: 80%; margin: 0 auto; gap: 10px; flex-shrink: 0; }
+  body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 16mm 15mm; }
+  .print-header { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .print-logo-wrap { display: flex; align-items: center; justify-content: center; gap: 10px; }
   .print-logo { width: 64px; height: 64px; flex: 0 0 auto; border-radius: 50%; object-fit: cover; }
-  .print-hospital-text { flex: 0 0 auto; width: calc(100% - 74px); display: flex; flex-direction: column; justify-content: center; }
-  .print-hospital-name { font-size: 24px; font-weight: bold; color: #1a365d; line-height: 1.2; display: flex; justify-content: space-between; width: 100%; white-space: nowrap; }
-  .print-hospital-en { font-size: 10px; color: #64748b; margin-top: 2px; font-family: Georgia, serif; display: flex; justify-content: space-between; width: 100%; white-space: nowrap; }
-  .print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
+  .print-hospital-text { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 360px; min-width: 0; }
+  .print-hospital-name { font-size: 24px; font-weight: bold; color: #1a365d; line-height: 1.2; white-space: nowrap; text-align: center; letter-spacing: 1px; }
+  .print-hospital-en { font-size: 10px; color: #64748b; margin-top: 2px; font-family: Georgia, serif; white-space: nowrap; text-align: center; letter-spacing: 0.12em; width: 100%; }
   .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 10px 0 24px 0; letter-spacing: 0.2em; }
   .print-section { margin-bottom: 16px; }
   .print-section-title { font-weight: bold; color: #1e293b; margin-bottom: 6px; font-size: 15px; border-left: 3px solid #2b6cb0; padding-left: 8px; }
@@ -904,15 +1136,15 @@ const ClinicConsultPage = () => {
   .print-info-item { display: flex; }
   .print-info-label { color: #64748b; flex-shrink: 0; }
   .print-info-value { color: #1a202c; flex: 1; }
-  .print-sign-area { margin-top: 32px; padding-top: 16px; border-top: 1px solid #e2e8f0; position: relative; overflow: visible; }
-  .print-sign-label { font-size: 14px; color: #1a202c; flex: 0 0 auto; margin-right: 12px; padding-top: 8px; }
-  .print-sign-block { display: flex; align-items: flex-start; position: relative; }
-  .print-sign-doctors { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; flex: 1 1 auto; min-height: 60px; }
-  .print-sign-doctor { display: inline-flex; flex-direction: column; align-items: center; }
+  .print-sign-area { margin-top: 36px; position: relative; }
+  .print-sign-label { font-size: 14px; color: #1a202c; flex: 0 0 auto; margin-right: 12px; }
+  .print-sign-block { display: flex; align-items: center; position: relative; }
+  .print-sign-doctors { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 18px; flex: 1 1 auto; min-height: 60px; }
+  .print-sign-doctor { display: inline-flex; flex-direction: row; align-items: center; gap: 8px; }
+  .print-sign-doctor span { font-size: 13px; color: #1a202c; }
   .print-sign-doctor img { height: 42px; width: auto; object-fit: contain; background: transparent; image-rendering: auto; filter: contrast(1.15) brightness(0.95); }
-  .print-sign-doctor span { font-size: 12px; color: #475569; margin-top: 2px; }
   .print-stamp { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 454px; height: 454px; max-width: none !important; z-index: 0; opacity: 0.85; pointer-events: none; object-fit: contain; }
-  .print-date { text-align: right; font-size: 13px; color: #475569; margin-top: 8px; padding-right: 11px; }
+  .print-date { text-align: right; font-size: 13px; color: #475569; margin-top: 8px; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
   img { max-width: 100%; }
@@ -925,11 +1157,6 @@ const ClinicConsultPage = () => {
         <div class="print-hospital-name">${hName.split('').map((c: string) => `<span>${escapeHtml(c)}</span>`).join('')}</div>
         <div class="print-hospital-en">${hEn.split('').map((c: string) => c === ' ' ? '<span>&nbsp;</span>' : `<span>${escapeHtml(c)}</span>`).join('')}</div>
       </div>
-    </div>
-    <div class="print-patient-info">
-      <div>姓名：${escapeHtml(record.patientName || '')} &nbsp; 性别：${escapeHtml(record.gender || '')} &nbsp; 年龄：${escapeHtml(record.age || '')}岁</div>
-      <div>科室：${escapeHtml(deptName)} &nbsp; 病历号：${escapeHtml(record.recordNo || '')}</div>
-      <div>就诊日期：${escapeHtml(visitDateStr)}</div>
     </div>
   </div>
   <div style="width:100%;height:2px;background:#1f2937;margin:12px 0 20px;display:block;print-color-adjust:exact;-webkit-print-color-adjust:exact;"></div>
@@ -947,7 +1174,7 @@ const ClinicConsultPage = () => {
         <div class="print-info-item"><span class="print-info-label">职&#12288;&#12288;业：</span><span class="print-info-value">${escapeHtml(record.occupation || '-')}</span></div>
         <div class="print-info-item"><span class="print-info-label">就诊方式：</span><span class="print-info-value">${escapeHtml(record.visitMethod || '-')}</span></div>
         <div class="print-info-item"><span class="print-info-label">科&#12288;&#12288;室：</span><span class="print-info-value">${escapeHtml(deptName)}</span></div>
-        <div class="print-info-item"><span class="print-info-label">病历号：</span><span class="print-info-value">${escapeHtml(record.recordNo || '')}</span></div>
+        <div class="print-info-item"><span class="print-info-label">病&#12288;历&#12288;号：</span><span class="print-info-value">${escapeHtml(record.recordNo || '')}</span></div>
       </div>
     </div>
   </div>
@@ -1001,7 +1228,7 @@ const ClinicConsultPage = () => {
     <div class="print-section-title">建议方案</div>
     <div class="print-section-body">
       ${planHtml}
-      ${record.nonDrugTreatment ? `<div style="margin-top:8px;"><strong>非药物治疗：</strong><span class="print-rich-inline">${record.nonDrugTreatment}</span></div>` : ''}
+      ${record.nonDrugTreatment ? `<div style="margin-top:8px;"><span class="print-rich-inline">${record.nonDrugTreatment}</span></div>` : ''}
       ${record.healthEducation ? `<div style="margin-top:6px;"><strong>健康教育：</strong><span class="print-rich-inline">${record.healthEducation}</span></div>` : ''}
     </div>
   </div>
@@ -1067,6 +1294,199 @@ const ClinicConsultPage = () => {
     setTimeout(() => {
       if (iframe.contentDocument?.body) doExport();
     }, 1000);
+  };
+
+  // ===== 心理量表检查单：单独打印 / 导出图片 =====
+  const scaleNameMap = React.useMemo(() => {
+    const m = new Map<string, string>();
+    for (const s of SCALE_LIST_FOR_EXAM) m.set(s.key, s.name);
+    return m;
+  }, []);
+
+  const collectScaleOrderItems = () => {
+    const items: Array<{ key: string; name: string; done: boolean }> = [];
+    for (const [key, state] of Object.entries(auxExamChecked)) {
+      if (!key.startsWith('scale-')) continue;
+      if (!state?.checked) continue;
+      const scaleKey = key.slice('scale-'.length);
+      const done = Boolean(String(state.result || '').trim());
+      items.push({ key: scaleKey, name: scaleNameMap.get(scaleKey) || scaleKey, done });
+    }
+    return items;
+  };
+
+  const buildScaleOrderHtml = async (): Promise<string> => {
+    if (!record) return '';
+    const items = collectScaleOrderItems();
+    const pending = items.filter((i) => !i.done).map((i) => i.key);
+    const hName = hospitalName || HOSPITAL_NAME;
+    const hEn = hospitalEnName || HOSPITAL_EN;
+    const emblemUrl = NAILONG_EMBLEM_DATA_URL;
+    const deptName = getDepartmentDisplay(record.department, record.departments);
+    const visitDateStr = record.visitDate || new Date().toLocaleDateString('zh-CN');
+
+    // 专属码：待查量表合并到线上网页版测评页（本地部署也指线上域名，手机扫码可作答）
+    let qrSvg = '';
+    let qrText = '';
+    if (pending.length > 0) {
+      const params = new URLSearchParams();
+      params.set('scales', pending.join(','));
+      if (editId && UUID_REGEX.test(editId)) params.set('clinicRecordId', editId);
+      if (record.patientName) params.set('name', record.patientName);
+      if (record.gender) params.set('gender', record.gender);
+      if (record.age) params.set('age', String(record.age));
+      if (record.department) params.set('department', record.department);
+      const scaleUrl = resolveShareUrl(`/clinic/assessment-task?${params.toString()}`);
+      const { renderToStaticMarkup } = await import('react-dom/server');
+      qrSvg = renderToStaticMarkup(
+        <QRCodeSVG value={scaleUrl} size={150} level="M" includeMargin={false} />,
+      );
+      qrText = '扫码完成下列待测评量表';
+    }
+
+    const rows = items.length > 0
+      ? items.map((it, idx) => `
+        <tr>
+          <td style="text-align:center;width:3em;">${idx + 1}</td>
+          <td>${escapeHtml(it.name)}</td>
+          <td style="text-align:center;width:5.5em;color:${it.done ? '#2f855a' : '#1a202c'};">${it.done ? '已完成' : '待测评'}</td>
+        </tr>`).join('')
+      : '<tr><td colspan="3" style="text-align:center;color:#94a3b8;padding:16px 0;">暂未选择心理量表</td></tr>';
+
+    const doctorNames = (record.doctorName || '').split(/[,，、]/).filter((n: string) => n && n !== '未设置');
+    const doctorsHtml = doctorNames.length > 0
+      ? doctorNames.map((name: string) => {
+          const sigUrl = getSignatureByName(name, 'doctor');
+          return `<div class="print-sign-doctor">
+            <span>${escapeHtml(name)}</span>
+            <img src="${sigUrl}" alt="${escapeHtml(name)}签名" onerror="var fb='${escapeHtml(getDoctorSignature('乐可'))}';if(this.src!==fb&&!this.dataset.fb){this.dataset.fb='1';this.src=fb;}" />
+          </div>`;
+        }).join('')
+      : '';
+
+    return `<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<title>心理量表检查单</title>
+<style>
+  @page { size: A4 portrait; margin: 15mm; }
+  body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 16mm 15mm; }
+  .print-header { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .print-logo-wrap { display: flex; align-items: center; justify-content: center; gap: 10px; }
+  .print-logo { width: 64px; height: 64px; flex: 0 0 auto; border-radius: 50%; object-fit: cover; }
+  .print-hospital-text { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 360px; min-width: 0; }
+  .print-hospital-name { font-size: 24px; font-weight: bold; color: #1a365d; line-height: 1.2; white-space: nowrap; text-align: center; letter-spacing: 1px; }
+  .print-hospital-en { font-size: 10px; color: #64748b; margin-top: 2px; font-family: Georgia, serif; white-space: nowrap; text-align: center; letter-spacing: 0.12em; width: 100%; }
+  .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 12px 0 18px 0; letter-spacing: 0.2em; }
+  .print-info-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px 16px; font-size: 13px; margin-bottom: 16px; }
+  .print-info-item { display: flex; }
+  .print-info-label { color: #64748b; flex-shrink: 0; }
+  .print-info-value { color: #1a202c; flex: 1; }
+  .scale-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .scale-table th, .scale-table td { border: 1px solid #cbd5e0; padding: 8px 10px; }
+  .scale-table th { background: #edf2f7; font-weight: bold; color: #1e293b; }
+  .order-body { display: flex; gap: 20px; align-items: flex-start; }
+  .order-table-wrap { flex: 1 1 auto; min-width: 0; }
+  .order-qr { flex: 0 0 170px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .order-qr .qr-box { border: 1px solid #e2e8f0; padding: 8px; background: #fff; }
+  .order-qr .qr-text { font-size: 12px; color: #2c5282; text-align: center; }
+  .print-sign-area { margin-top: 36px; position: relative; }
+  .print-sign-block { display: flex; align-items: center; justify-content: flex-end; }
+  .print-sign-label { font-size: 14px; color: #1a202c; flex: 0 0 auto; margin-right: 12px; }
+  .print-sign-doctors { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 18px; flex: 0 0 auto; min-height: 60px; }
+  .print-sign-doctor { display: inline-flex; flex-direction: row; align-items: center; gap: 8px; }
+  .print-sign-doctor span { font-size: 13px; color: #1a202c; }
+  .print-sign-doctor img { height: 42px; width: auto; object-fit: contain; background: transparent; image-rendering: auto; filter: contrast(1.15) brightness(0.95); }
+  .print-date { text-align: right; font-size: 13px; color: #475569; margin-top: 12px; }
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
+  img { max-width: 100%; }
+</style></head><body>
+  <div class="print-header">
+    <div class="print-logo-wrap">
+      <img src="${emblemUrl}" class="print-logo" alt="院徽" />
+      <div class="print-hospital-text">
+        <div class="print-hospital-name">${hName.split('').map((c: string) => `<span>${escapeHtml(c)}</span>`).join('')}</div>
+        <div class="print-hospital-en">${hEn.split('').map((c: string) => c === ' ' ? '<span>&nbsp;</span>' : `<span>${escapeHtml(c)}</span>`).join('')}</div>
+      </div>
+    </div>
+  </div>
+  <h1 class="print-title">心理量表检查单</h1>
+  <div class="print-info-grid">
+    <div class="print-info-item"><span class="print-info-label">姓&#12288;&#12288;名：</span><span class="print-info-value">${escapeHtml(record.patientName || '')}</span></div>
+    <div class="print-info-item"><span class="print-info-label">性&#12288;&#12288;别：</span><span class="print-info-value">${escapeHtml(record.gender || '')}</span></div>
+    <div class="print-info-item"><span class="print-info-label">年&#12288;&#12288;龄：</span><span class="print-info-value">${escapeHtml(record.age || '')}岁</span></div>
+    <div class="print-info-item"><span class="print-info-label">科&#12288;&#12288;室：</span><span class="print-info-value">${escapeHtml(deptName)}</span></div>
+    <div class="print-info-item"><span class="print-info-label">病&#12288;历&#12288;号：</span><span class="print-info-value">${escapeHtml(record.recordNo || '')}</span></div>
+    <div class="print-info-item"><span class="print-info-label">就诊日期：</span><span class="print-info-value">${escapeHtml(visitDateStr)}</span></div>
+  </div>
+  <div class="order-body">
+    <div class="order-table-wrap">
+      <table class="scale-table">
+        <thead><tr><th>序号</th><th>量表名称</th><th>状态</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+    ${qrSvg ? `<div class="order-qr"><div class="qr-box">${qrSvg}</div><div class="qr-text">${escapeHtml(qrText)}</div></div>` : ''}
+  </div>
+  <div class="print-sign-area">
+    <div class="print-sign-block">
+      <div class="print-sign-label">医师签名：</div>
+      <div class="print-sign-doctors">${doctorsHtml}</div>
+    </div>
+    <div class="print-date">就诊日期：${escapeHtml(visitDateStr)}</div>
+  </div>
+</body></html>`;
+  };
+
+  // 打印量表检查单
+  const handlePrintScaleOrder = async (): Promise<void> => {
+    try {
+      const html = await buildScaleOrderHtml();
+      if (!html) return;
+      openPrintWindow(html, '心理量表检查单');
+    } catch (err: unknown) {
+      logger.error('打印量表检查单失败', err);
+      toast.error('打印量表检查单失败');
+    }
+  };
+
+  // 导出量表检查单图片
+  const handleExportScaleOrderImage = (): void => {
+    let iframe: HTMLIFrameElement | null = null;
+    const doExport = (html: string) => {
+      iframe = document.createElement('iframe');
+      iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
+      document.body.appendChild(iframe);
+      const doc = iframe.contentDocument;
+      if (!doc) { if (iframe) document.body.removeChild(iframe); return; }
+      doc.open();
+      doc.write(html);
+      doc.close();
+      const run = () => {
+        if (!iframe || !iframe.contentDocument?.body) return;
+        import('@client/src/utils/export-a4-image')
+          .then(({ exportA4PagedImages }) => exportA4PagedImages(iframe!.contentDocument!.body, { fileName: '心理量表检查单' }))
+          .then(() => { if (iframe) document.body.removeChild(iframe); })
+          .catch(() => { if (iframe) document.body.removeChild(iframe); });
+      };
+      iframe.onload = () => setTimeout(run, 300);
+      setTimeout(() => { if (iframe?.contentDocument?.body) run(); }, 1000);
+    };
+    buildScaleOrderHtml()
+      .then((html) => { if (html) doExport(html); })
+      .catch((err: unknown) => { logger.error('导出量表检查单失败', err); toast.error('导出图片失败，请稍后重试'); });
+  };
+
+  const openScaleOrderDialog = async (): Promise<void> => {
+    try {
+      const html = await buildScaleOrderHtml();
+      if (!html) { toast.error('暂无可打印的量表检查单'); return; }
+      setScaleOrderHtml(html);
+      setScaleOrderOpen(true);
+    } catch (err: unknown) {
+      logger.error('打开量表检查单失败', err);
+      toast.error('打开量表检查单失败');
+    }
   };
 
   // 查看模式切换
@@ -1390,6 +1810,12 @@ const ClinicConsultPage = () => {
                     diseaseKey: dKey,
                     customName: custom ? (p.diseaseName || '') : undefined,
                     displayName: custom ? undefined : (p.diseaseName && p.diseaseName !== dKey ? p.diseaseName : undefined),
+                    episodeType: p.episodeType,
+                    severity: p.severity,
+                    subtype: p.subtype,
+                    course: p.course,
+                    specifiers: Array.isArray(p.specifiers) ? p.specifiers : undefined,
+                    customIcd10: p.customIcd10 ?? p.icd10,
                     isSuspected: p.suspected ?? false,
                   };
                 }),
@@ -1572,6 +1998,780 @@ const ClinicConsultPage = () => {
     setRecord((prev) => (prev ? { ...prev, [field]: value } : prev));
   };
 
+  // 字段级 AI 撰写按钮：网关未配置时不渲染；点击打开悬浮对话面板
+  const aiFillButton = (field: FieldKey, label: string) => {
+    if (!aiEnabled) return null;
+    return (
+      <button
+        type="button"
+        onClick={() => openAiPanel({ kind: 'field', key: field }, label)}
+        title={`AI 对话撰写「${label}」`}
+        className="flex-shrink-0 mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 text-xs text-[#2563eb] border border-[#bee3f8] rounded-[2px] hover:bg-[#ebf8ff]"
+      >
+        <Brain size={12} />
+        AI
+      </button>
+    );
+  };
+
+  // 体格检查嵌套字段的 AI 撰写按钮
+  const physicalAiButton = (key: PhysicalExamStringField, label: string) => {
+    if (!aiEnabled) return null;
+    return (
+      <button
+        type="button"
+        onClick={() => openAiPanel({ kind: 'physical', key }, label)}
+        title={`AI 对话撰写「${label}」`}
+        className="flex-shrink-0 mt-0.5 inline-flex items-center gap-1 px-1.5 py-0.5 text-xs text-[#2563eb] border border-[#bee3f8] rounded-[2px] hover:bg-[#ebf8ff]"
+      >
+        <Brain size={12} />
+        AI
+      </button>
+    );
+  };
+
+  const openAiPanel = (target: AiWriteTarget, label: string) => {
+    setAiPanel({ open: true, target, label });
+  };
+
+  // 悬浮面板病情上下文（仅供理解背景，禁止复述进正文）
+  const aiPanelContext = (): string => {
+    if (!record) return '';
+    const lines = [
+      `患者：${record.patientName || ''} ${record.gender || ''}${record.age != null ? ` ${record.age}岁` : ''} 科别：${record.department || ''}`,
+      `主诉：${record.chiefComplaint || ''}`,
+      `现病史：${record.presentIllness || ''}`,
+      `既往史：${record.pastHistory || ''}`,
+      `个人史：${record.personalHistory || ''}`,
+      `家族史：${record.familyHistory || ''}`,
+    ];
+    return lines.filter((l) => !/：\s*$/.test(l)).join('\n');
+  };
+
+  // 各病历字段的定向撰写口径：避免 AI 把某字段写成其他章节或测评评估说明
+  const FIELD_GUIDE: Record<string, string> = {
+    chiefComplaint:
+      '本字段为「主诉」：用一两句简明写出患者本次就诊最主要的症状或问题及其持续时间，不展开病史经过。',
+    presentIllness:
+      '本字段为「现病史」：按起病时间、诱因、主要症状及演变、伴随症状、既往诊治经过、发病以来一般情况的顺序叙述。',
+    pastHistory:
+      '本字段为「既往史」：记录既往躯体疾病、手术外伤、药物/食物过敏、传染病史及烟酒嗜好等；无相关情况写"否认"。',
+    personalHistory:
+      '本字段为「个人史」：记录生活作息、学习/工作、人际交往、性格特征、烟酒嗜好及月经史等。',
+    familyHistory:
+      '本字段为「家族史」：记录直系亲属有无精神疾病、重大躯体疾病或遗传病史；无相关情况写"否认"。',
+    auxiliaryExam:
+      '本字段为「辅助检查」：只记录已完成的化验、影像、量表等检查结果；尚未完成的检查不得编造结果或结论。',
+    nonDrugTreatment:
+      '本字段为「非药物治疗/其他建议」：只写非药物干预措施，如心理治疗/心理咨询、认知行为治疗、放松训练、规律作息、运动、生活方式调整、家庭与社会支持等；不要写成心理测评的评估流程、环境安排、家长沟通步骤或评估注意事项。',
+    healthEducation:
+      '本字段为「健康宣教」：只写面向患者及家属的健康指导，如用药注意事项、情绪与压力管理、作息饮食、复诊指征与随访安排；不要复述诊断结论或检查结果。',
+  };
+
+  const currentFieldKey =
+    aiPanel.target.kind === 'field' ? aiPanel.target.key : '';
+  const fieldGuide = currentFieldKey ? FIELD_GUIDE[currentFieldKey] ?? '' : '';
+  const aiPanelSystem =
+    '你是精神科门诊病历书写助理。只围绕当前指定的那一个字段撰写病历正文，不要分节，不要输出“会诊意见、病情摘要、会诊目的、会诊所见、建议与处理意见”等其他章节或字段标题；用规范、简洁的病历书面语，信息不足处留简短占位，不得编造具体检查数值、既往病史或诊断；叙事只用“患者”指代，不要写出姓名、性别、年龄、床号、科室、编号或诊断全称。生成依据仅限本轮对话内容与系统提供的历史病历；患者未主动提及的检查项目（如心理量表检查）、用药、诊断或检查结论，一律不得自行添加。' +
+    (fieldGuide ? `\n${fieldGuide}` : '') +
+    `\n当前只撰写「${aiPanel.label}」这一字段，不要涉及其他字段内容。`;
+
+  const insertAiPanelReply = (text: string) => {
+    if (!record) return;
+    const masked = sanitizeNarrativeIdentity(text, {
+      name: record.patientName,
+      gender: record.gender,
+      age: record.age,
+      department: record.department,
+    });
+    if (aiPanel.target.kind === 'physical') {
+      updatePhysicalExam(aiPanel.target.key as PhysicalExamStringField, masked);
+    } else {
+      updateField(aiPanel.target.key, masked);
+    }
+  };
+  const handleAiFill = async (field: FieldKey, label: string) => {
+    if (!record || aiBusyField) return;
+    setAiBusyField(field);
+    try {
+      const draft = String(record[field] ?? '');
+      const text = await generateDocText({
+        docType: 'clinic-field',
+        docTitle: '门诊病历',
+        patient: {
+          name: record.patientName,
+          gender: record.gender,
+          age: record.age,
+          department: record.department,
+        } as never,
+        draft,
+        fieldLabel: label,
+        instruction: `请只撰写「${label}」这一字段的门诊病历内容，不要撰写主诉/现病史/既往史等其他字段，不要输出章节标题或会诊意见式结构。`,
+      });
+      if (text && text.trim()) {
+        updateField(field, text);
+      } else {
+        toast.error('AI 未返回内容');
+      }
+    } catch (err) {
+      logger.error('AI 撰写失败', err);
+      toast.error(err instanceof Error ? err.message : 'AI 生成失败，请检查本地模型是否启动');
+    } finally {
+      setAiBusyField(null);
+    }
+  };
+
+  // 本地量表库按中文名/别名/缩写匹配 key：AI 只返名称，命中才勾选，未命中不写入。
+  // 与气泡展示共用 matchScaleKeysCore，保证候选弹窗与气泡命中集一致。
+  const matchScaleKeys = (tokens: string[], haystack?: string): string[] =>
+    matchScaleKeysCore(tokens, haystack);
+
+  // 把匹配到的量表 key 合并进已勾选清单（保留既有结果/用途填写）
+  const applyMatchedScales = (keys: string[]) => {
+    const existing = Object.entries(auxExamChecked)
+      .filter(([k, v]) => k.startsWith('scale-') && v?.checked)
+      .map(([k]) => k.slice('scale-'.length));
+    const merged = [...new Set([...existing, ...keys])];
+    const nextChecked = { ...auxExamChecked };
+    for (const k of Object.keys(nextChecked)) {
+      if (k.startsWith('scale-')) delete nextChecked[k];
+    }
+    for (const scaleKey of merged) {
+      const old = auxExamChecked[`scale-${scaleKey}`];
+      nextChecked[`scale-${scaleKey}`] = {
+        checked: true,
+        result: old?.result || '',
+        examSite: old?.examSite || '',
+        clinicalPurpose: old?.clinicalPurpose || '',
+        clinicalDiagnosis: old?.clinicalDiagnosis || '',
+      };
+    }
+    setAuxExamChecked(nextChecked);
+    debouncedSyncAuxToRecord(nextChecked, auxExamOther, customExamNames);
+    setAssessmentDraft(merged);
+  };
+
+  // 量表 AI 对话面板：把 AI 回复解析为量表并加入已选清单
+  const handleScaleAiInsert = (text: string) => {
+    const cleaned = stripThink(text).replace(/```json|```/g, '').trim();
+    let tokens: string[] = [];
+    try {
+      const obj = JSON.parse(cleaned) as { scales?: unknown };
+      tokens = Array.isArray(obj?.scales) ? obj.scales.map(String) : [];
+    } catch {
+      tokens = cleaned
+        .split(/[,，、;；\n]|\s+/)
+        .map((s) => s.replace(/["“”\[\]{}\s]/g, '').trim())
+        .filter((s) => s.length >= 2 && s.length <= 20);
+    }
+    // 括号内的拉丁缩写（如 "（WISC-V）"）作为补充 token，避免被括号剥离规则丢掉
+    for (const m of cleaned.matchAll(/[（(]([A-Za-z0-9][A-Za-z0-9\-/ ]{1,20})[）)]/g)) {
+      if (m[1]) tokens.push(m[1]);
+    }
+    const keys = matchScaleKeys(tokens, cleaned);
+    if (keys.length === 0) {
+      toast.info('AI 回复未在本地量表库匹配到量表，请在列表中勾选');
+      openAssessmentDialog();
+      return;
+    }
+    const items = keys.map((k) => {
+      const sc = SCALE_LIST_FOR_EXAM.find((s) => s.key === k);
+      return { key: k, label: sc?.name || k, meta: (sc?.aliases || [])[0] };
+    });
+    // 统计未能在本地库命中的推荐项，明确提示已忽略，避免与弹窗勾选数量产生误解
+    const normT = (s: string) => String(s || '').toLowerCase().replace(/[\s\-_/（）().、:：]/g, '');
+    const matchedNames = new Set(
+      keys.flatMap((k) => {
+        const sc = SCALE_LIST_FOR_EXAM.find((x) => x.key === k);
+        return [sc?.name, ...(sc?.aliases || [])].filter(Boolean).map(normT);
+      }),
+    );
+    const unmatchedCount = [...new Set(tokens.map(normT).filter(Boolean))].filter((t) => !matchedNames.has(t)).length;
+    if (unmatchedCount > 0) toast.info(`已忽略 ${unmatchedCount} 个不在本地量表库的推荐项`);
+    openAiCandidates('scale', 'AI 推荐量表（勾选后插入）', items);
+  };
+
+  // 药物 AI 对话：把回复中的药物名匹配到本地药物库 key（在整段文本上做药名子串包含）
+  const matchDrugKeys = (text: string): string[] => {
+    const hay = text.toLowerCase();
+    if (!hay) return [];
+    const keys: string[] = [];
+    for (const m of Object.values(medications)) {
+      const names = [m.genericName, m.englishName, ...m.brandNames].map((s) =>
+        String(s || '').toLowerCase(),
+      );
+      if (names.some((n) => n && hay.includes(n))) keys.push(m.key);
+    }
+    for (const g of GENERAL_MEDICATIONS) {
+      const names = [g.name, ...(g.aliases ?? [])].map((s) => String(s || '').toLowerCase());
+      if (names.some((n) => n && hay.includes(n))) keys.push(g.key);
+    }
+    return [...new Set(keys)];
+  };
+
+  // 药物 AI 对话面板：把 AI 回复解析为药物并加入处方（走既有规格确认/直加链路）
+  const handleDrugAiInsert = (text: string) => {
+    const cleaned = stripThink(text).replace(/```json|```/g, '').trim();
+    let keys = matchDrugKeys(cleaned);
+    // JSON 数组兜底：若结构化给出 drugs 字段，再按名称补匹配
+    if (keys.length === 0) {
+      try {
+        const obj = JSON.parse(cleaned) as { drugs?: unknown };
+        const tokens = Array.isArray(obj?.drugs) ? obj.drugs.map(String) : [];
+        keys = matchDrugKeys(tokens.join(' '));
+      } catch {
+        /* 非 JSON 忽略 */
+      }
+    }
+    if (keys.length === 0) {
+      toast.info('AI 回复未在本地药物库匹配到药物');
+      return;
+    }
+    const medMap = new Map(Object.entries(medications));
+    const genMap = new Map(GENERAL_MEDICATIONS.map((g) => [g.key, g]));
+    const items = keys.map((k) => {
+      const m = medMap.get(k);
+      if (m) {
+        return {
+          key: k,
+          label: m.genericName,
+          meta: m.specList?.[0] || m.specifications?.[0] || m.brandNames?.[0],
+        };
+      }
+      const g = genMap.get(k);
+      return { key: k, label: g?.name || k, meta: (g?.aliases || [])[0] };
+    });
+    openAiCandidates('drug', 'AI 推荐药物（勾选后加入处方）', items);
+  };
+
+  // 诊断 AI 对话：从回复中提取诊断短语，匹配本地诊断库（精神科组合 + 全科 + ICD 编码库）
+  const extractDiagTokens = (text: string): string[] => {
+    let raw: string[] = [];
+    try {
+      const o = JSON.parse(text) as { diagnoses?: unknown };
+      if (Array.isArray(o?.diagnoses)) raw = o.diagnoses.map(String);
+    } catch {
+      /* 非 JSON 忽略 */
+    }
+    if (raw.length === 0) {
+      raw = text
+        .split(/[,，、;；\n（）()]/)
+        .map((s) => s.replace(/["“”\[\]{}\s。，、；;：:？?！!·]/g, '').trim());
+    }
+    // 去掉括号内中文注释（如"PHQ-9（抑郁筛查）"→"PHQ-9"）
+    raw = raw.map((s) =>
+      s
+        .replace(/[（(][^）)]*[）)]/g, '')
+        .replace(/^\s*\d+\s*[.、)）]\s*/, '') // 去掉列表编号，如 "1. 抑郁发作"
+        .trim(),
+    );
+    return raw.map((s) => s.toLowerCase()).filter((s) => s.length >= 2 && s.length <= 15);
+  };
+
+  const matchDiagnosisEntries = (text: string) => {
+    const tokens = extractDiagTokens(text);
+    type Hit = { kind: 'combo' | 'icd'; key: string; name: string; icd10?: string; icd11?: string };
+    const exact: Hit[] = [];
+    const loose: Hit[] = [];
+    const seen = new Set<string>();
+    const push = (bucket: Hit[], kind: Hit['kind'], key: string, name: string, icd10?: string, icd11?: string) => {
+      if (seen.has(key)) return;
+      seen.add(key);
+      bucket.push({ kind, key, name, icd10, icd11 });
+    };
+    // 归一化：小写并去除空格/标点/括号/横杠等，避免“双相 I 型障碍”与“双相I型障碍”因空格漏匹配
+    const norm = (s: string) =>
+      s.toLowerCase().replace(/[\s\-_/()（）\[\]{}.,，、;；:：?？!！·'"“”]/g, '');
+    const normTokens = tokens.map(norm).filter(Boolean);
+    const normHay = norm(text);
+    for (const d of allSearchableDiagnoses) {
+      const names = [d.name, ...(d.aliases ?? [])].map((s) => norm(String(s || '')));
+      let score = 0;
+      for (const t of normTokens) {
+        if (!t) continue;
+        const shortCn = /^[\u4e00-\u9fa5]{1,2}$/.test(t);
+        for (const n of names) {
+          if (!n) continue;
+          if (n === t) score = Math.max(score, 3);
+          // 短中文碎片（如"男性"）只做精确匹配，避免被诊断名宽泛包含而误命中
+          else if (!shortCn && (n.includes(t) || t.includes(n))) score = Math.max(score, 1);
+        }
+      }
+      // 整段叙述兜底：AI 回复未按标点拆成独立诊断短语时，长中文诊断名在整段文本中出现即纳入候选；
+      // 短名/纯拉丁名仍只走 token 精确路径，防止宽泛误命中。候选先经弹窗勾选，不直接回填。
+      if (score === 0) {
+        for (const n of names) {
+          if (!n || n.length < 3 || !/[\u4e00-\u9fa5]/.test(n)) continue;
+          if (normHay.includes(n)) {
+            score = Math.max(score, 1);
+            break;
+          }
+        }
+      }
+      if (score === 3) push(exact, 'combo', d.key, d.name, d.icd10, d.icd11);
+      else if (score === 1) push(loose, 'combo', d.key, d.name, d.icd10, d.icd11);
+    }
+    const comboHits = exact.length > 0 ? exact : loose;
+    const icdHits = searchIcdGrouped(text.trim(), { limit: 20, version: 'all' });
+    for (const e of icdHits) {
+      const dup = comboHits.some(
+        (h) => h.name === e.name || (e.icd10Code && h.icd10 === e.icd10Code),
+      );
+      if (dup) continue;
+      push(comboHits, 'icd', e.key, e.name, e.icd10Code, e.icd11Code);
+    }
+    return comboHits.slice(0, 3);
+  };
+
+  // 诊断 AI 对话面板：把 AI 回复解析为诊断并加入（combo 走分型弹窗，ICD 走双码直加）
+  const handleDiagnosisAiInsert = (text: string) => {
+    const cleaned = stripThink(text).replace(/```json|```/g, '').trim();
+    let hits = matchDiagnosisEntries(cleaned);
+    if (hits.length === 0) {
+      try {
+        const obj = JSON.parse(cleaned) as { diagnoses?: unknown };
+        const tokens = Array.isArray(obj?.diagnoses) ? obj.diagnoses.map(String) : [];
+        hits = matchDiagnosisEntries(tokens.join(' '));
+      } catch {
+        /* 非 JSON 忽略 */
+      }
+    }
+    if (hits.length === 0) {
+      toast.info('AI 回复未在本地诊断库匹配到诊断');
+      return;
+    }
+    const items = hits.map((h) => ({
+      key: h.key,
+      label: h.name,
+      meta: h.icd10 || h.icd11 || (h.kind === 'icd' ? 'ICD' : '组合诊断'),
+      payload: h,
+    }));
+    openAiCandidates('diagnosis', 'AI 推荐诊断（勾选后加入）', items);
+  };
+
+  // 手术/操作 AI 对话面板：解析回复中的手术项目，匹配本地手术库后加入治疗计划
+  const handleSurgeryAiInsert = async (text: string) => {
+    const cleaned = stripThink(text).replace(/```json|```/g, '').trim();
+    let tokens = extractDiagTokens(cleaned);
+    if (tokens.length === 0) {
+      try {
+        const obj = JSON.parse(cleaned) as { surgeries?: unknown };
+        if (Array.isArray(obj?.surgeries)) tokens = obj.surgeries.map(String);
+      } catch {
+        /* 非 JSON 忽略 */
+      }
+    }
+    if (tokens.length === 0 || !record) return;
+    try {
+      const data = await loadSurgeryData('icd9cm3');
+      const hits: SurgeryEntry[] = [];
+      const seen = new Set<string>();
+      for (const t of tokens) {
+        const found = searchSurgeries(data, t, 5);
+        for (const f of found) {
+          if (seen.has(f.code)) continue;
+          seen.add(f.code);
+          hits.push(f);
+          if (hits.length >= 3) break;
+        }
+        if (hits.length >= 3) break;
+      }
+      // 兜底：回复为整段叙述时，按库名是否出现在文本中匹配
+      if (hits.length === 0) {
+        const hay = cleaned.toLowerCase();
+        for (const item of data) {
+          if (item.name && hay.includes(item.name.toLowerCase())) {
+            hits.push(item);
+            if (hits.length >= 3) break;
+          }
+        }
+      }
+      // 剔除 ICD 兜底类目（名称为“其他/未特指”等泛称），避免短 token 宽泛带出无关残项
+      const GENERIC_SURGERY = /^(其他|其他部位|其他的|未特指|其他手术|其他操作|其他内镜|其他诊断性)/;
+      const filtered = hits.filter((h) => {
+        const n = (h.name || '').trim();
+        if (n.length <= 4 && GENERIC_SURGERY.test(n)) return false;
+        return true;
+      });
+      if (filtered.length === 0) {
+        toast.info('AI 回复未在本地手术库匹配到具体手术项目');
+        return;
+      }
+      const items = filtered.map((h) => ({
+        key: h.code,
+        label: h.name,
+        meta: h.code,
+        payload: h,
+      }));
+      openAiCandidates('surgery', 'AI 推荐手术/操作（勾选后加入）', items);
+    } catch (err) {
+      logger.warn('AI 手术推荐回填失败', err);
+      toast.error('手术项目加载失败，请稍后再试');
+    }
+  };
+
+  // 辅助检查 AI 对话：把回复中的检验/检查项目匹配到本地项目库（跳过心理量表，量表走量表面板）
+  const matchExamKeys = (tokens: string[], haystack?: string): string[] => {
+    const norm = (s: string) =>
+      String(s || '')
+        .toLowerCase()
+        .replace(/[\s\-_/（）().、:：+]/g, '');
+    // token 命中名称/别名：精确相等优先；拉丁缩写 ≥3 字母按词边界；中文不做子串包含，交给整段兜底
+    const nameHitByToken = (names: string[], w: string): boolean => {
+      if (!w) return false;
+      if (names.includes(w)) return true;
+      if (/^[a-z0-9]+$/.test(w)) {
+        // 2 字母拉丁只精确匹配，避免 tp/ph/ast 之类子串误中别名或库名
+        if (w.length < 3) return false;
+        return names.some((n) => {
+          const i = n.indexOf(w);
+          if (i < 0) return false;
+          const after = n[i + w.length];
+          return after === undefined || !/[a-z0-9]/.test(after);
+        });
+      }
+      return false;
+    };
+    const keys: string[] = [];
+    for (const cat of AUXILIARY_EXAM_CATEGORIES) {
+      for (const item of cat.items) {
+        if (item.isScale) continue;
+        const names = [item.name, ...(item.aliases ?? [])].map(norm).filter(Boolean);
+        let hit = false;
+        for (const raw of tokens) {
+          const tok = norm(raw);
+          if (tok.length < 2) continue;
+          const words = [tok];
+          const m = tok.match(/^[a-z0-9]+/);
+          if (m && m[0].length >= 2 && m[0] !== tok) words.push(m[0]);
+          if (words.some((w) => nameHitByToken(names, w))) {
+            hit = true;
+            break;
+          }
+        }
+        // 整段叙述兜底：库名在整段回复中出现；拉丁 ≥3 词边界；正式名 ≥3 字、别名 ≥4 字才允许包含
+        if (!hit && haystack) {
+          const hay = norm(haystack);
+          hit = names.some((n, idx) => {
+            if (!n) return false;
+            if (/^[a-z0-9]+$/.test(n)) {
+              if (n.length < 3) return false;
+              const i = hay.indexOf(n);
+              if (i < 0) return false;
+              const after = hay[i + n.length];
+              return after === undefined || !/[a-z0-9]/.test(after);
+            }
+            return n.length >= (idx === 0 ? 3 : 4) && hay.includes(n);
+          });
+        }
+        if (hit) keys.push(item.key);
+      }
+    }
+    return [...new Set(keys)];
+  };
+
+  // 把勾选的检查 key 写入弹窗草稿（候选确认层确认后调用；确认开具时才落 auxExamChecked）
+  const applyExamKeys = (keys: string[]) => {
+    setAuxExamDraft((prev) => {
+      const next = { ...prev };
+      for (const k of keys) {
+        const old = prev[k];
+        next[k] = {
+          checked: true,
+          result: old?.result || '',
+          examSite: old?.examSite || '',
+          clinicalPurpose: old?.clinicalPurpose || '',
+          clinicalDiagnosis: old?.clinicalDiagnosis || '',
+        };
+      }
+      return next;
+    });
+  };
+
+  // 候选确认层：医生勾选确认后，按类别走既有写入链路
+  const confirmAiCandidates = () => {
+    if (!aiCandidates) return;
+    const picked = aiCandidates.items.filter((it) => aiCandidates.checked[it.key]);
+    if (picked.length === 0) {
+      toast.info('未勾选任何项目');
+      return;
+    }
+    const { kind } = aiCandidates;
+    if (kind === 'scale') {
+      applyMatchedScales(picked.map((p) => p.key));
+    } else if (kind === 'exam') {
+      applyExamKeys(picked.map((p) => p.key));
+    } else if (kind === 'drug') {
+      if (!record) return;
+      enqueuePrescriptions(picked.map((p) => p.key));
+    } else if (kind === 'diagnosis') {
+      if (!record) return;
+      for (const p of picked) {
+        const h = p.payload as {
+          kind: string;
+          key: string;
+          name: string;
+          icd10?: string;
+          icd11?: string;
+        };
+        const target =
+          diagnosisTarget === 'preliminary' ? record.preliminaryDiagnoses : record.diagnoses;
+        const exists = target.some(
+          (d: DiagnosisItem) => d.diseaseKey === h.key || d.customName === h.name,
+        );
+        if (exists) continue;
+        if (h.kind === 'icd') {
+          addIcdDiagnosis({ key: h.key, name: h.name, icd10Code: h.icd10, icd11Code: h.icd11 });
+        } else {
+          addDiagnosis(h.key);
+        }
+      }
+    } else if (kind === 'surgery') {
+      if (!record) return;
+      const today = new Date().toISOString().slice(0, 10);
+      const existing = new Set(record.treatmentPlan.map((tp) => tp.key));
+      const newItems: TreatmentPlanItem[] = picked.map((p) => {
+        const h = p.payload as SurgeryEntry;
+        return {
+          key: `surgery-${h.code}`,
+          name: h.name,
+          type: 'surgery',
+          surgeryDate: today,
+          departments: [],
+          surgeryCode: h.code,
+        };
+      });
+      const toAdd = newItems.filter((i) => !existing.has(i.key));
+      setRecord({ ...record, treatmentPlan: [...record.treatmentPlan, ...toAdd] });
+    }
+    toast.success(`已加入 ${picked.length} 项`);
+    setAiCandidates(null);
+  };
+
+  // 辅助检查 AI 对话面板：把回复解析为检验/检查项目，先弹本地库候选供勾选
+  const handleExamAiInsert = (text: string) => {
+    const cleaned = stripThink(text).replace(/```json|```/g, '').trim();
+    let tokens: string[] = [];
+    try {
+      const obj = JSON.parse(cleaned) as { exams?: unknown };
+      tokens = Array.isArray(obj?.exams) ? obj.exams.map(String) : [];
+    } catch {
+      /* 非 JSON 忽略 */
+    }
+    if (tokens.length === 0) tokens = extractDiagTokens(cleaned);
+    const keys = matchExamKeys(tokens, cleaned);
+    if (keys.length === 0) {
+      toast.info('AI 回复未在本地检查项目库匹配到项目');
+      return;
+    }
+    const examByName = new Map<string, { name: string; aliases?: string[] }>();
+    for (const cat of AUXILIARY_EXAM_CATEGORIES) {
+      for (const item of cat.items) examByName.set(item.key, item);
+    }
+    const items = keys.map((k) => {
+      const it = examByName.get(k);
+      return { key: k, label: it?.name || k, meta: (it?.aliases || [])[0] };
+    });
+    openAiCandidates('exam', 'AI 推荐检查项目（勾选后插入）', items);
+  };
+
+  // 神经精神检查 AI 对话：按回复勾选 7 组固定选项（意识/定向/感知/思维/情感/认知/行为）
+  const NEURO_GROUPS: { field: NeuroPsychField; label: string; options: string[] }[] = [
+    { field: 'consciousness', label: '意识', options: CONSCIOUSNESS_OPTIONS },
+    { field: 'orientation', label: '定向力', options: ORIENTATION_OPTIONS },
+    { field: 'perception', label: '感知觉', options: PERCEPTION_OPTIONS },
+    { field: 'thinking', label: '思维', options: THINKING_OPTIONS },
+    { field: 'emotion', label: '情感', options: EMOTION_OPTIONS },
+    { field: 'cognition', label: '认知功能', options: COGNITION_OPTIONS },
+    { field: 'behavior', label: '意志行为', options: BEHAVIOR_OPTIONS },
+  ];
+
+  // 口语/近义表述 → 规范选项原文（AI 常用词与固定选项名不一致时映射）
+  const NEURO_ALIAS: Record<string, string> = {
+    '情绪低落': '情感低落',
+    '情绪高涨': '情感高涨',
+    '情绪不稳': '情感不稳',
+    '注意不集中': '注意涣散',
+    '注意力不集中': '注意涣散',
+    '注意力涣散': '注意涣散',
+  };
+  const NEURO_NEG = ['无', '未', '没', '否'];
+  // 选项每次出现的前 4 字窗口内是否被否定词修饰；全部出现均被否定才算否定
+  const negatedNearby = (text: string, opt: string): boolean => {
+    let idx = text.indexOf(opt);
+    while (idx >= 0) {
+      const win = text.slice(Math.max(0, idx - 4), idx);
+      if (!NEURO_NEG.some((n) => win.includes(n))) return false;
+      idx = text.indexOf(opt, idx + 1);
+    }
+    return true;
+  };
+
+  const handleNeuroAiInsert = (text: string) => {
+    const cleaned = stripThink(text).replace(/```json|```/g, '').trim();
+    let json: Record<string, unknown> = {};
+    try {
+      const parsed = JSON.parse(cleaned) as Record<string, unknown>;
+      json = parsed && typeof parsed === 'object' ? parsed : {};
+    } catch {
+      /* 非 JSON 忽略 */
+    }
+    if (!record) return;
+    const nextExam = { ...record.physicalExam };
+    const jsonOk = Object.keys(json).length > 0;
+    const flatTokens: string[] = [];
+    Object.values(json).forEach((v) => {
+      if (Array.isArray(v)) v.forEach((x) => flatTokens.push(String(x)));
+    });
+    let matched = 0;
+    for (const g of NEURO_GROUPS) {
+      const picked = new Set(nextExam[g.field]);
+      const jarr = [...(Array.isArray(json[g.field]) ? (json[g.field] as unknown[]) : []), ...flatTokens].map(String);
+      for (const v of jarr) {
+        if (g.options.includes(v)) picked.add(v);
+      }
+      // JSON 解析成功时不对整段文本做关键词扫描，避免 JSON 键名被误判；仅自由文本才走文本兜底
+      if (!jsonOk) {
+        for (const opt of g.options) {
+          if (opt === '正常') continue;
+          if (cleaned.includes(opt) && !negatedNearby(cleaned, opt)) picked.add(opt);
+        }
+        for (const [alias, canonical] of Object.entries(NEURO_ALIAS)) {
+          if (g.options.includes(canonical) && cleaned.includes(alias)) picked.add(canonical);
+        }
+      }
+      nextExam[g.field] = [...picked];
+      if (nextExam[g.field].length > 0) matched += 1;
+    }
+    setRecord((prev) => (prev ? { ...prev, physicalExam: nextExam } : prev));
+    toast.success(`已勾选 ${matched} 组神经精神检查项`);
+  };
+
+  // 病史整块 AI：一次回填既往史/个人史/家族史，JSON 优先、标题分段兜底；空字段不覆盖已有内容
+  const handleHistoryGroupInsert = (text: string) => {
+    if (!record) return;
+    const cleaned = stripThink(text).replace(/```json|```/g, '').trim();
+    let parsed: Record<string, unknown> = {};
+    try {
+      const obj = JSON.parse(cleaned) as Record<string, unknown>;
+      parsed = obj && typeof obj === 'object' ? obj : {};
+    } catch {
+      /* 非 JSON 走分段兜底 */
+    }
+    const fromJson = (...keys: string[]) => {
+      for (const k of keys) if (typeof parsed[k] === 'string') return String(parsed[k]);
+      return '';
+    };
+    const cleanJsonVal = (v: string) =>
+      v.trim().replace(/^["'：:，,{[:space:]]+/, '').replace(/["'，,}[:space:]]+$/, '').trim();
+    // 非 JSON 时按“主诉/现病史/既往史/个人史/家族史”标题切分段落
+    const splitSection = (labels: string[]): string => {
+      for (const lab of labels) {
+        const re = new RegExp(`${lab}\\s*[:：]?([\\s\\S]*?)(?=(主诉|现病史|既往史|既往病史|个人史|家族史)\\s*[:：]|$)`);
+        const m = cleaned.match(re);
+        if (m) return m[1].trim();
+      }
+      return '';
+    };
+    let chief = cleanJsonVal(fromJson('chiefComplaint', '主诉') || splitSection(['主诉']));
+    let present = cleanJsonVal(fromJson('presentIllness', '现病史') || splitSection(['现病史']));
+    let past = cleanJsonVal(fromJson('pastHistory', '既往史', '既往病史') || splitSection(['既往史', '既往病史']));
+    let personal = cleanJsonVal(fromJson('personalHistory', '个人史') || splitSection(['个人史']));
+    let family = cleanJsonVal(fromJson('familyHistory', '家族史') || splitSection(['家族史']));
+    const mask = (v: string) =>
+      sanitizeNarrativeIdentity(v, {
+        name: record.patientName,
+        gender: record.gender,
+        age: record.age,
+        department: record.department,
+      });
+    setRecord((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        chiefComplaint: mask(chief) || prev.chiefComplaint,
+        presentIllness: mask(present) || prev.presentIllness,
+        pastHistory: mask(past) || prev.pastHistory,
+        personalHistory: mask(personal) || prev.personalHistory,
+        familyHistory: mask(family) || prev.familyHistory,
+      };
+    });
+    const filled = [chief, present, past, personal, family].filter((v) => v.trim()).length;
+    toast.success(`已回填 ${filled}/5 项病史（主诉/现病史/既往史/个人史/家族史）`);
+  };
+
+  // 体格检查整块 AI：一次勾选神经精神分组并回填一般情况/补充说明；空文本不覆盖已有内容
+  const handlePhysicalGroupInsert = (text: string) => {
+    if (!record) return;
+    const cleaned = stripThink(text).replace(/```json|```/g, '').trim();
+    let parsed: Record<string, unknown> = {};
+    try {
+      const obj = JSON.parse(cleaned) as Record<string, unknown>;
+      parsed = obj && typeof obj === 'object' ? obj : {};
+    } catch {
+      /* 非 JSON 走文本兜底 */
+    }
+    const nextExam = { ...record.physicalExam };
+    // 扁平化所有 JSON 数组 token，兼容模型把多组合并到一个数组、或使用非英文字段名的情形
+    const flatTokens: string[] = [];
+    Object.values(parsed).forEach((v) => {
+      if (Array.isArray(v)) v.forEach((x) => flatTokens.push(String(x)));
+    });
+    let matched = 0;
+    const jsonOk = Object.keys(parsed).length > 0;
+    for (const g of NEURO_GROUPS) {
+      const picked = new Set(nextExam[g.field]);
+      const jarr = [...(Array.isArray(parsed[g.field]) ? (parsed[g.field] as unknown[]) : []), ...flatTokens].map(String);
+      for (const v of jarr) {
+        if (g.options.includes(v)) picked.add(v);
+      }
+      // JSON 解析成功时不再对整段文本做关键词扫描，避免 JSON 键名（如“焦虑”）被误判为勾选；仅自由文本才走文本兜底
+      if (!jsonOk) {
+        for (const opt of g.options) {
+          if (opt === '正常') continue;
+          if (cleaned.includes(opt) && !negatedNearby(cleaned, opt)) picked.add(opt);
+        }
+        for (const [alias, canonical] of Object.entries(NEURO_ALIAS)) {
+          if (g.options.includes(canonical) && cleaned.includes(alias)) picked.add(canonical);
+        }
+      }
+      nextExam[g.field] = [...picked];
+      if (nextExam[g.field].length > 0) matched += 1;
+    }
+    const splitSection = (labels: string[]): string => {
+      for (const lab of labels) {
+        const re = new RegExp(`${lab}\\s*[:：]?([\\s\\S]*?)(?=(一般情况|补充说明|神经精神检查)\\s*[:：]|$)`);
+        const m = cleaned.match(re);
+        if (m) return m[1].trim();
+      }
+      return '';
+    };
+    const cleanJsonVal = (v: string) =>
+      v.trim().replace(/^["'：:，,{[:space:]]+/, '').replace(/["'，,}[:space:]]+$/, '').trim();
+    const rawGeneral =
+      typeof parsed.general === 'string' ? String(parsed.general)
+        : typeof parsed['一般情况'] === 'string' ? String(parsed['一般情况'])
+        : splitSection(['一般情况']);
+    const rawNotes =
+      typeof parsed.notes === 'string' ? String(parsed.notes)
+        : typeof parsed['补充说明'] === 'string' ? String(parsed['补充说明'])
+        : splitSection(['补充说明', '体格检查补充说明']);
+    const general = cleanJsonVal(rawGeneral);
+    const notes = cleanJsonVal(rawNotes);
+    const mask = (v: string) =>
+      sanitizeNarrativeIdentity(v, {
+        name: record.patientName,
+        gender: record.gender,
+        age: record.age,
+        department: record.department,
+      });
+    if (general.trim()) nextExam.general = mask(general);
+    if (notes.trim()) nextExam.notes = mask(notes);
+    setRecord((prev) => (prev ? { ...prev, physicalExam: nextExam } : prev));
+    toast.success(`已回填体格检查：${matched} 组神经精神项 + 一般情况/补充说明`);
+  };
+
+  // AI 依据病情推荐心理量表：复用既有辅助检查勾选链路，不弹窗、不自造版式
   const updatePatientField = (
     field:
       | 'patientName'
@@ -1596,6 +2796,48 @@ const ClinicConsultPage = () => {
       ...record,
       physicalExam: { ...record.physicalExam, [field]: value },
     });
+  };
+
+  // 套用内置常用模板：填充主诉/现病史/体格检查（整段待查）/初步印象，不覆盖患者身份与处方
+  const applyBuiltinTemplate = (tplKey: string) => {
+    const tpl = BUILTIN_CONSULT_TEMPLATES.find((t) => t.key === tplKey);
+    if (!tpl || !record) return;
+    setRecord((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        chiefComplaint: tpl.fill.chiefComplaint,
+        presentIllness: tpl.fill.presentIllness,
+        physicalExam: {
+          ...prev.physicalExam,
+          general: '待查',
+          notes: '待查',
+          consciousness: [],
+          orientation: [],
+          perception: [],
+          thinking: [],
+          emotion: [],
+          cognition: [],
+          behavior: [],
+          consciousnessNotes: '待查',
+          orientationNotes: '待查',
+          perceptionNotes: '待查',
+          thinkingNotes: '待查',
+          emotionNotes: '待查',
+          cognitionNotes: '待查',
+          behaviorNotes: '待查',
+        },
+        preliminaryDiagnoses: [
+          {
+            diseaseKey: `cust:${tpl.key}`,
+            customName: tpl.fill.preliminaryDiagnosisName,
+            isSuspected: false,
+          },
+        ],
+      };
+    });
+    setTemplatePanelOpen(false);
+    toast.success(`已套用模板：${tpl.name}`);
   };
 
   type NeuroPsychField =
@@ -2374,6 +3616,8 @@ const ClinicConsultPage = () => {
   // 处方添加：选药后打开厂家规格选择弹窗（不再直接添加）
   const addPrescription = (drugKey: string) => {
     if (!record) return;
+    // 手动单药入口不属于 AI 批量队列，清空可能残留的待确认队列
+    setPrescriptionQueue([]);
     // 去重：已存在则不添加
     if (record.prescriptions.some((p: PrescriptionItem) => p.drugKey === drugKey)) {
       return;
@@ -2427,6 +3671,7 @@ const ClinicConsultPage = () => {
       recomputePrescriptionLegacy(item);
       newPrescriptions[manufacturerSelectEditIndex] = item;
       setRecord({ ...record, prescriptions: newPrescriptions });
+      closeManufacturerSelect();
     } else {
       // 新增模式
       const item: PrescriptionItem = {
@@ -2457,12 +3702,13 @@ const ClinicConsultPage = () => {
         ...record,
         prescriptions: [...record.prescriptions, item],
       });
+      // 出队当前项，继续弹出下一个待选规格药品；队列空则关窗
+      const rest = prescriptionQueue.slice(1);
+      setPrescriptionQueue(rest);
+      if (rest.length === 0) closeManufacturerSelect();
+      else openQueuedPrescription(rest);
     }
 
-    setManufacturerSelectOpen(false);
-    setManufacturerSelectDrugKey(null);
-    setSelectedManufacturer('');
-    setManufacturerSelectEditIndex(null);
     setDrugQuery('');
   };
 
@@ -2508,6 +3754,44 @@ const ClinicConsultPage = () => {
       prescriptions: [...record.prescriptions, item],
     });
     setDrugQuery('');
+  };
+
+  // 关闭厂家规格弹窗并重置
+  const closeManufacturerSelect = () => {
+    setManufacturerSelectOpen(false);
+    setManufacturerSelectDrugKey(null);
+    setSelectedManufacturer('');
+    setManufacturerSelectEditIndex(null);
+  };
+
+  // 弹出队列队首药品；队列空则关窗
+  const openQueuedPrescription = (queue: string[]) => {
+    const next = queue[0];
+    if (!next) {
+      closeManufacturerSelect();
+      return;
+    }
+    const by = getMedicationByManufacturer(next);
+    setManufacturerSelectDrugKey(next);
+    setSelectedManufacturer(by[0]?.manufacturer || '');
+    setManufacturerSelectEditIndex(null);
+    setManufacturerSelectOpen(true);
+    setDrugDialogOpen(false);
+  };
+
+  // AI 批量推荐：无规格药直接加入，有规格药入队逐个弹窗确认，避免后药覆盖先药
+  const enqueuePrescriptions = (keys: string[]) => {
+    if (!record) return;
+    const pending: string[] = [];
+    for (const k of keys) {
+      if (record.prescriptions.some((x: PrescriptionItem) => x.drugKey === k)) continue;
+      if (getMedicationByManufacturer(k).length === 0) addPrescriptionImmediate(k);
+      else pending.push(k);
+    }
+    if (pending.length === 0) return;
+    const merged = [...prescriptionQueue, ...pending];
+    setPrescriptionQueue(merged);
+    if (!manufacturerSelectOpen) openQueuedPrescription(merged);
   };
 
    const recomputePrescriptionLegacy = (item: PrescriptionItem): void => {
@@ -3291,7 +4575,14 @@ const ClinicConsultPage = () => {
           customName: d.customName,
         }) || d.customName || '',
         customName: d.customName,
+        episodeType: d.episodeType,
+        severity: d.severity,
+        subtype: d.subtype,
+        course: d.course,
+        specifiers: d.specifiers,
+        customIcd10: d.customIcd10,
         suspected: d.isSuspected ?? false,
+        isSuspected: d.isSuspected ?? false,
       })),
       diagnoses: apiDiagnoses,
       treatmentPlan: record.treatmentPlan,
@@ -3405,7 +4696,10 @@ const ClinicConsultPage = () => {
         prescribingDoctorId: hospitalCertForm.prescribingDoctorId || undefined,
         doctorSignature: sigUrl || undefined,
       });
-      toast.success(`住院证已开具成功\n登记号：${result.registrationNo}`);
+      // 后端未返回登记号时，用记录 id 后 8 位派生兜底（与入院登记页口径一致），保证住院证登记号不空
+      const regNo = result.registrationNo || `ZZ${(result.id || '').slice(-8).toUpperCase()}`;
+      const displayCert: typeof result = { ...result, registrationNo: regNo };
+      toast.success(`住院证已开具成功\n登记号：${regNo}`);
 
       // 将住院证写入 localStorage，供入院登记页面读取
       try {
@@ -3433,7 +4727,7 @@ const ClinicConsultPage = () => {
         logger.error('写入住院证本地存储失败', e);
       }
 
-      setLastHospitalCert(result);
+      setLastHospitalCert(displayCert);
       setHospitalCertOpen(false);
       setIsHistoryCertView(false);
       setHospitalCertPrintOpen(true);
@@ -3759,12 +5053,62 @@ const ClinicConsultPage = () => {
              fontSize: '14px',
            }}
          >
+          {/* 常用模板 */}
+          <div className="flex items-center justify-end gap-2 mb-2 relative">
+            <button
+              type="button"
+              onClick={() => setTemplatePanelOpen((v) => !v)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm border border-[#805ad5] text-[#805ad5] bg-white rounded-[2px] hover:bg-[#faf5ff] transition-colors"
+              style={{ fontFamily: '"SimSun", "宋体", serif' }}
+            >
+              <ClipboardList className="w-3.5 h-3.5" />
+              常用模板
+              <ChevronDown className="w-3 h-3" />
+            </button>
+            {templatePanelOpen && (
+              <div className="absolute right-0 top-full z-30 mt-1 w-80 bg-white border border-[#bee3f8] rounded-[2px] shadow-lg p-3">
+                {BUILTIN_CONSULT_TEMPLATES.map((tpl) => (
+                  <button
+                    key={tpl.key}
+                    type="button"
+                    onClick={() => applyBuiltinTemplate(tpl.key)}
+                    className="w-full text-left rounded-[2px] px-3 py-2 hover:bg-[#f7fafc] transition-colors"
+                  >
+                    <div className="text-sm font-medium text-[#2c5282]">{tpl.name}</div>
+                    <div className="text-xs text-[#718096] mt-0.5 leading-relaxed">{tpl.description}</div>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* 病史整块 AI 填录入口：一次回填主诉/现病史/既往史/个人史/家族史 */}
+          <div className="mt-1 mb-2 -mx-4 md:-mx-5 px-4 md:px-5 py-1 bg-[#ebf8ff] border-y border-[#bee3f8]">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-bold text-[#2c5282] pl-2 border-l-2 border-[#3182ce]" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                病史
+              </h3>
+              {aiEnabled && (
+                <button
+                  type="button"
+                  onClick={() => setHistoryGroupAiPanelOpen(true)}
+                  title="AI 对话一次性填写主诉、现病史、既往史、个人史、家族史"
+                  className="flex-shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 text-xs text-[#2563eb] border border-[#bee3f8] rounded-[2px] hover:bg-[#ebf8ff]"
+                >
+                  <Brain size={12} />
+                  AI 整块填写病史
+                </button>
+              )}
+            </div>
+          </div>
+
           {/* 主诉 */}
            <div className="mb-2">
              <div className="flex items-start gap-2">
                <span className="flex-shrink-0 pt-1" style={labelStyle}>
                  主&#12288;&#12288;诉：
                 </span>
+               {aiFillButton('chiefComplaint', '主诉')}
                <DCWriter
                  value={record.chiefComplaint}
                  onChange={(v) => updateField('chiefComplaint', v)}
@@ -3781,6 +5125,7 @@ const ClinicConsultPage = () => {
              <p className="mb-1" style={labelStyle}>
                现&#12288;病&#12288;史：
              </p>
+             {aiFillButton('presentIllness', '现病史')}
              <div className="pl-10">
                <DCWriter
                  value={record.presentIllness}
@@ -3803,6 +5148,7 @@ const ClinicConsultPage = () => {
                <span className="flex-shrink-0 pt-1" style={labelStyle}>
                  既&#12288;往&#12288;史：
                </span>
+               {aiFillButton('pastHistory', '既往史')}
                <DCWriter
                  value={record.pastHistory}
                  onChange={(v) => updateField('pastHistory', v)}
@@ -3820,6 +5166,7 @@ const ClinicConsultPage = () => {
                <span className="flex-shrink-0 pt-1" style={labelStyle}>
                  个&#12288;人&#12288;史：
                </span>
+               {aiFillButton('personalHistory', '个人史')}
                <DCWriter
                  value={record.personalHistory}
                  onChange={(v) => updateField('personalHistory', v)}
@@ -3837,6 +5184,7 @@ const ClinicConsultPage = () => {
                <span className="flex-shrink-0 pt-1" style={labelStyle}>
                  家&#12288;族&#12288;史：
                </span>
+               {aiFillButton('familyHistory', '家族史')}
                <DCWriter
                  value={record.familyHistory}
                  onChange={(v) => updateField('familyHistory', v)}
@@ -3850,9 +5198,22 @@ const ClinicConsultPage = () => {
 
           {/* 体格检查 */}
            <div className="mt-1 mb-2 -mx-4 md:-mx-5 px-4 md:px-5 py-1 bg-[#ebf8ff] border-y border-[#bee3f8]">
-             <h3 className="text-sm font-bold text-[#2c5282] pl-2 border-l-2 border-[#3182ce]" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-               体格检查
-             </h3>
+             <div className="flex items-center justify-between gap-2">
+               <h3 className="text-sm font-bold text-[#2c5282] pl-2 border-l-2 border-[#3182ce]" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                 体格检查
+               </h3>
+               {aiEnabled && (
+                 <button
+                   type="button"
+                   onClick={() => setPhysicalGroupAiPanelOpen(true)}
+                   title="AI 对话一次性回填一般情况、神经精神检查与补充说明"
+                   className="flex-shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 text-xs text-[#2563eb] border border-[#bee3f8] rounded-[2px] hover:bg-[#ebf8ff]"
+                 >
+                   <Brain size={12} />
+                   AI 整块填写体格检查
+                 </button>
+               )}
+             </div>
            </div>
            <div className="mb-2">
             <p className="mb-1" style={labelStyle}>
@@ -3863,6 +5224,7 @@ const ClinicConsultPage = () => {
                  <span className="flex-shrink-0 pt-0.5 text-sm" style={labelStyle}>
                    一般情况：
                  </span>
+                 {physicalAiButton('general', '一般情况')}
                  <DCWriter
                    value={record.physicalExam.general}
                    onChange={(v) => updatePhysicalExam('general', v)}
@@ -3874,8 +5236,19 @@ const ClinicConsultPage = () => {
                </div>
 
                <div>
-                 <p className="text-sm mb-1" style={labelStyle}>
+                 <p className="text-sm mb-1 flex items-center gap-2" style={labelStyle}>
                    神经精神检查：
+                   {aiEnabled && (
+                     <button
+                       type="button"
+                       onClick={() => setNeuroAiPanelOpen(true)}
+                       title="AI 对话勾选神经精神检查"
+                       className="flex-shrink-0 mt-0.5 inline-flex items-center gap-1 px-1.5 py-0.5 text-xs text-[#2563eb] border border-[#bee3f8] rounded-[2px] hover:bg-[#ebf8ff]"
+                     >
+                       <Brain size={12} />
+                       AI
+                     </button>
+                   )}
                  </p>
                  <div className="space-y-1">
                   {[
@@ -3962,6 +5335,7 @@ const ClinicConsultPage = () => {
                      <label className="text-xs text-[#4a5568] w-16 flex-shrink-0 pt-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
                        补充说明：
                      </label>
+                     {physicalAiButton('notes', '体格检查补充说明')}
                      <DCWriter
                        value={record.physicalExam.notes}
                        onChange={(v) => updatePhysicalExam('notes', v)}
@@ -4109,6 +5483,18 @@ const ClinicConsultPage = () => {
                    <Brain className="w-3.5 h-3.5" />
                    选择心理测评
                  </button>
+                 {aiEnabled && (
+                   <button
+                     type="button"
+                     onClick={() => setScaleAiPanelOpen(true)}
+                     title="与 AI 对话，按病情和要求推荐心理量表"
+                     className="px-3 py-1.5 text-sm border border-[#3182ce] text-[#3182ce] bg-white rounded-[2px] hover:bg-[#ebf4ff] transition-colors inline-flex items-center gap-1 disabled:opacity-50"
+                     style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                   >
+                     <Brain className="w-3.5 h-3.5" />
+                     AI 对话选量表
+                   </button>
+                 )}
                </div>
 
                {(selectedAuxExamItemsWithCustom.length > 0 || auxExamOther.trim()) && (
@@ -4274,13 +5660,22 @@ const ClinicConsultPage = () => {
                className="max-w-3xl max-h-[88vh] flex flex-col p-0 overflow-hidden overflow-x-hidden"
                showCloseButton={false}
              >
-                <DialogHeader className="px-5 py-2.5 border-b border-[#bee3f8] bg-[#3182ce] text-white">
+                <DialogHeader className="px-5 py-2.5 border-b border-[#bee3f8] bg-[#3182ce] text-white flex items-center justify-between">
                   <DialogTitle
                     className="text-base text-white"
                     style={{ fontFamily: '"SimSun", "宋体", serif' }}
                   >
                     开具辅助检查
                   </DialogTitle>
+                  <button
+                    type="button"
+                    onClick={() => setExamAiPanelOpen(true)}
+                    title="与 AI 对话，按病情和要求推荐检验/检查项目"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm bg-white/15 text-white rounded-[2px] hover:bg-white/25 transition-colors"
+                  >
+                    <Brain size={13} />
+                    AI 对话选检查
+                  </button>
                 </DialogHeader>
                 <div className="flex-1 overflow-y-auto px-5 py-3 flex flex-col">
                   {/* 搜索框 */}
@@ -4748,13 +6143,22 @@ const ClinicConsultPage = () => {
               className="max-w-2xl max-h-[88vh] flex flex-col p-0 overflow-hidden overflow-x-hidden"
               showCloseButton={false}
             >
-              <DialogHeader className="px-5 py-2.5 border-b border-[#bee3f8] bg-[#3182ce] text-white">
+              <DialogHeader className="px-5 py-2.5 border-b border-[#bee3f8] bg-[#3182ce] text-white flex items-center justify-between">
                 <DialogTitle
                   className="text-base text-white"
                   style={{ fontFamily: '"SimSun", "宋体", serif' }}
                 >
                   选择诊断
                 </DialogTitle>
+                <button
+                  type="button"
+                  onClick={() => setDiagnosisAiPanelOpen(true)}
+                  title="与 AI 对话，按病情和要求推荐诊断"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm bg-white/15 text-white rounded-[2px] hover:bg-white/25 transition-colors"
+                >
+                  <Brain size={13} />
+                  AI 对话选诊断
+                </button>
               </DialogHeader>
               <div className="flex-1 overflow-y-auto px-5 py-3 space-y-3">
                 <input
@@ -5091,13 +6495,22 @@ const ClinicConsultPage = () => {
               className="max-w-2xl max-h-[88vh] flex flex-col p-0 overflow-hidden overflow-x-hidden"
               showCloseButton={false}
             >
-              <DialogHeader className="px-5 py-2.5 border-b border-[#bee3f8] bg-[#3182ce] text-white">
+              <DialogHeader className="px-5 py-2.5 border-b border-[#bee3f8] bg-[#3182ce] text-white flex items-center justify-between">
                 <DialogTitle
                   className="text-base text-white"
                   style={{ fontFamily: '"SimSun", "宋体", serif' }}
                 >
                   选择药物
                 </DialogTitle>
+                <button
+                  type="button"
+                  onClick={() => setDrugAiPanelOpen(true)}
+                  title="与 AI 对话，按病情和要求推荐处方药物"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm bg-white/15 text-white rounded-[2px] hover:bg-white/25 transition-colors"
+                >
+                  <Brain size={13} />
+                  AI 对话选药
+                </button>
               </DialogHeader>
               <div className="flex-1 overflow-y-auto px-5 py-3 space-y-3">
                 <input
@@ -6128,9 +7541,12 @@ const ClinicConsultPage = () => {
 
                {/* 非药物治疗 */}
                <div>
-                 <label className="block text-xs text-[#4a5568] mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-                   非药物治疗/其他建议
-                 </label>
+                 <div className="flex items-center justify-between mb-0.5">
+                   <label className="block text-xs text-[#4a5568]" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                     非药物治疗/其他建议
+                   </label>
+                   {aiFillButton('nonDrugTreatment', '非药物治疗')}
+                 </div>
                  <DCWriter
                    value={record.nonDrugTreatment}
                    onChange={(v) => updateField('nonDrugTreatment', v)}
@@ -6154,6 +7570,7 @@ const ClinicConsultPage = () => {
               <span className="flex-shrink-0 pt-1" style={labelStyle}>
                 健康宣教：
               </span>
+               {aiFillButton('healthEducation', '健康宣教')}
                <DCWriter
                  value={record.healthEducation}
                  onChange={(v) => updateField('healthEducation', v)}
@@ -6172,10 +7589,15 @@ const ClinicConsultPage = () => {
         open={manufacturerSelectOpen && !!manufacturerSelectDrugKey}
         onOpenChange={(open) => {
           if (!open) {
-            setManufacturerSelectOpen(false);
-            setManufacturerSelectDrugKey(null);
-            setSelectedManufacturer('');
-            setManufacturerSelectEditIndex(null);
+            if (manufacturerSelectEditIndex === null) {
+              // 新增/AI 队列：丢弃当前待确认项，推进下一个；队列空则关窗
+              const rest = prescriptionQueue.slice(1);
+              setPrescriptionQueue(rest);
+              if (rest.length === 0) closeManufacturerSelect();
+              else openQueuedPrescription(rest);
+            } else {
+              closeManufacturerSelect();
+            }
           }
         }}
       >
@@ -6472,13 +7894,22 @@ const ClinicConsultPage = () => {
           className="max-w-lg max-h-[70vh] flex flex-col p-0 overflow-hidden overflow-x-hidden"
           showCloseButton={false}
         >
-          <DialogHeader className="px-5 py-2.5 border-b border-[#bee3f8] bg-[#3182ce] text-white">
+          <DialogHeader className="px-5 py-2.5 border-b border-[#bee3f8] bg-[#3182ce] text-white flex items-center justify-between">
             <DialogTitle
               className="text-base text-white"
               style={{ fontFamily: '"SimSun", "宋体", serif' }}
             >
               选择心理测评量表
             </DialogTitle>
+            <button
+              type="button"
+              onClick={() => setScaleAiPanelOpen(true)}
+              title="根据病情与对话推荐心理量表"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm bg-white/15 text-white rounded-[2px] hover:bg-white/25 transition-colors"
+            >
+              <Brain size={13} />
+              AI 对话推荐
+            </button>
           </DialogHeader>
           {/* 搜索框 */}
           <div className="px-5 py-3 border-b border-[#e2e8f0] bg-[#f7fafc] flex-shrink-0">
@@ -6518,6 +7949,9 @@ const ClinicConsultPage = () => {
                   const keyLower = s.key.toLowerCase();
                   const catName = categoryKeyMap.get(s.category) ?? '';
                   const catLower = catName.toLowerCase();
+                  const aliasHit = (s.aliases || []).some((a) =>
+                    String(a || '').toLowerCase().includes(q),
+                  );
 
                   const nameHit = nameLower.includes(q);
                   const keyHit = keyLower.includes(q);
@@ -6530,18 +7964,21 @@ const ClinicConsultPage = () => {
                     if (bracketMatch && bracketMatch[1].toLowerCase() === q) {
                       return true; // 括号内缩写精确匹配，命中
                     }
-                    // 缩写搜索时，name/key 中的匹配需要是独立缩写
-                    if (nameHit || keyHit) return true;
+                    // 缩写搜索时，name/key/别名中的匹配需要是独立缩写
+                    if (nameHit || keyHit || aliasHit) return true;
                     return false;
                   }
 
-                  return nameHit || keyHit || catHit;
+                  return nameHit || keyHit || catHit || aliasHit;
                 });
               } else if (assessmentCategory !== 'all') {
                 filtered = SCALE_LIST_FOR_EXAM.filter(
                   (s) => s.category === assessmentCategory,
                 );
               }
+
+              // 无题本挂名条目不可开具作答，从候选中排除
+              filtered = filtered.filter((s) => !s.noQuestions);
 
               if (filtered.length === 0) {
                 return (
@@ -6581,6 +8018,7 @@ const ClinicConsultPage = () => {
                         <div className="flex flex-wrap gap-1.5">
                           {items.map((scale) => {
                             const active = assessmentDraft.includes(scale.key);
+                            const roleTag = scaleRoleTag(scale);
                             return (
                               <button
                                 key={scale.key}
@@ -6591,6 +8029,9 @@ const ClinicConsultPage = () => {
                                 title={scale.name}
                               >
                                 {scale.name}
+                                {roleTag && (
+                                  <span className="ml-1 text-[10px] opacity-70">{roleTag}</span>
+                                )}
                               </button>
                             );
                           })}
@@ -6631,11 +8072,11 @@ const ClinicConsultPage = () => {
                       }`}
                       style={{ fontFamily: '"SimSun", "宋体", serif' }}
                     >
-                      全部（{SCALE_LIST_FOR_EXAM.length}）
+                      全部（{SCALE_LIST_FOR_EXAM.filter((s) => !s.noQuestions).length}）
                     </button>
                     {SCALE_CATEGORIES.map((cat) => {
                       const count = SCALE_LIST_FOR_EXAM.filter(
-                        (s) => s.category === cat.key,
+                        (s) => s.category === cat.key && !s.noQuestions,
                       ).length;
                       if (count === 0) return null;
                       const active = assessmentCategory === cat.key;
@@ -6678,6 +8119,7 @@ const ClinicConsultPage = () => {
                           >
                             {row.scales.map((scale) => {
                               const active = assessmentDraft.includes(scale.key);
+                              const roleTag = scaleRoleTag(scale);
                               return (
                                 <button
                                   key={scale.key}
@@ -6688,6 +8130,9 @@ const ClinicConsultPage = () => {
                                   title={scale.name}
                                 >
                                   {scale.name}
+                                  {roleTag && (
+                                    <span className="ml-1 text-[10px] opacity-70">{roleTag}</span>
+                                  )}
                                 </button>
                               );
                             })}
@@ -6727,13 +8172,22 @@ const ClinicConsultPage = () => {
            className="max-w-lg max-h-[80vh] flex flex-col p-0 overflow-hidden overflow-x-hidden"
            showCloseButton={false}
          >
-           <DialogHeader className="px-5 py-2.5 border-b border-[#bee3f8] bg-[#3182ce] text-white flex-shrink-0">
+           <DialogHeader className="px-5 py-2.5 border-b border-[#bee3f8] bg-[#3182ce] text-white flex items-center justify-between flex-shrink-0">
              <DialogTitle
                className="text-base text-white"
                style={{ fontFamily: '"SimSun", "宋体", serif' }}
              >
                添加手术/操作项目
              </DialogTitle>
+             <button
+               type="button"
+               onClick={() => setSurgeryAiPanelOpen(true)}
+               title="与 AI 对话，按病情和要求推荐手术/操作项目"
+               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm bg-white/15 text-white rounded-[2px] hover:bg-white/25 transition-colors"
+             >
+               <Brain size={13} />
+               AI 对话选手术
+             </button>
            </DialogHeader>
 
            {/* 表单内容 */}
@@ -6887,6 +8341,81 @@ const ClinicConsultPage = () => {
           defaultSystem="icd9cm3"
         />
 
+        {/* AI 推荐候选确认层：仅列本地库命中项，勾选后再插入 */}
+        {aiCandidates && (
+        <Dialog open onOpenChange={(o) => { if (!o) setAiCandidates(null); }}>
+          <DialogContent className="max-w-lg max-h-[80vh] flex flex-col p-0 overflow-hidden">
+            <DialogHeader className="px-5 py-2.5 border-b border-[#bee3f8] bg-[#3182ce] text-white flex-shrink-0">
+              <DialogTitle
+                className="text-base text-white"
+                style={{ fontFamily: '"SimSun", "宋体", serif' }}
+              >
+                {aiCandidates?.title || 'AI 推荐候选'}
+              </DialogTitle>
+            </DialogHeader>
+            <div className="flex items-center gap-3 px-5 py-2 border-b border-[#bee3f8] flex-shrink-0">
+              <button
+                type="button"
+                onClick={() => toggleAllAiCandidates(true)}
+                className="text-xs text-[#3182ce] hover:text-[#2c5282]"
+              >
+                全选
+              </button>
+              <button
+                type="button"
+                onClick={() => toggleAllAiCandidates(false)}
+                className="text-xs text-[#3182ce] hover:text-[#2c5282]"
+              >
+                全不选
+              </button>
+              <span className="text-xs text-[#4a5568] ml-auto">
+                已选 {aiCandidates ? aiCandidates.items.filter((i) => aiCandidates.checked[i.key]).length : 0}
+                / {aiCandidates?.items.length ?? 0}
+              </span>
+            </div>
+            <div className="flex-1 overflow-y-auto px-5 py-1">
+              {aiCandidates?.items.map((it) => (
+                <label
+                  key={it.key}
+                  className="flex items-start gap-2 py-2.5 border-b border-[#edf2f7] cursor-pointer"
+                >
+                  <input
+                    type="checkbox"
+                    checked={!!aiCandidates.checked[it.key]}
+                    onChange={() => toggleAiCandidate(it.key)}
+                    className="mt-1"
+                  />
+                  <span className="flex-1 text-sm" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                    {it.label}
+                  </span>
+                  {it.meta && (
+                    <span className="text-xs text-[#718096] flex-shrink-0 bg-[#f7fafc] px-1.5 py-0.5 rounded">
+                      {it.meta}
+                    </span>
+                  )}
+                </label>
+              ))}
+            </div>
+            <DialogFooter className="px-5 py-2.5 border-t border-[#bee3f8] bg-[#f7fafc] flex-shrink-0">
+              <button
+                type="button"
+                onClick={() => setAiCandidates(null)}
+                className="px-4 py-1.5 text-sm border border-[#cbd5e0] text-[#4a5568] bg-white rounded-[2px] hover:bg-[#f7fafc]"
+              >
+                取消
+              </button>
+              <button
+                type="button"
+                onClick={confirmAiCandidates}
+                className="px-4 py-1.5 text-sm bg-[#3182ce] text-white rounded-[2px] hover:bg-[#2c5282]"
+              >
+                插入已选
+              </button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+        )}
+
         {/* 住院证弹窗 */}
         <Dialog open={hospitalCertOpen} onOpenChange={setHospitalCertOpen}>
           <DialogContent className="sm:max-w-4xl max-h-[95vh] overflow-y-auto">
@@ -6920,7 +8449,7 @@ const ClinicConsultPage = () => {
                         >
                           <div className="flex-1 min-w-0">
                             <div className="text-slate-900 font-medium truncate">
-                              登记号：{cert.registrationNo || '—'}
+                              登记号：{cert.registrationNo || `ZZ${(cert.id || '').slice(-8).toUpperCase()}`}
                             </div>
                             <div className="text-slate-500 text-xs mt-0.5">
                               {cert.patientName || '—'} · {cert.appointmentDepartment || '—'}
@@ -7486,9 +9015,9 @@ const ClinicConsultPage = () => {
 
         {/* 底部固定操作栏 */}
        <div className="fixed bottom-0 left-0 right-0 bg-[#2c5282] border-t border-[#234570] z-20">
-         <div className="max-w-[960px] mx-auto px-4 md:px-6 py-2.5 flex items-center justify-between gap-4">
+         <div className="max-w-[1280px] mx-auto px-4 md:px-6 py-2.5 flex flex-nowrap items-center justify-center gap-x-2 gap-y-0 overflow-x-auto">
            {/* 签名预览/切换区 */}
-            <div className="flex items-center gap-2 overflow-x-auto flex-1 min-w-0">
+            <div className="flex items-center gap-2 overflow-x-auto flex-shrink-0">
               <span className="text-white/60 text-xs flex-shrink-0" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
                  签名：
               </span>
@@ -7699,6 +9228,14 @@ const ClinicConsultPage = () => {
               导出图片
             </button>
             <button
+              onClick={openScaleOrderDialog}
+              className="px-4 py-2 text-white rounded-[2px] transition-colors flex items-center gap-1.5 text-sm border border-white/20 bg-white/5 hover:bg-white/10 flex-shrink-0"
+              style={{ fontFamily: '"SimSun", "宋体", serif' }}
+            >
+              <ClipboardList className="w-4 h-4" />
+              量表检查单
+            </button>
+            <button
               onClick={() => setRecordStamped(!recordStamped)}
               className={`px-4 py-2 text-white rounded-[2px] transition-colors flex items-center gap-1.5 text-sm border border-white/20 flex-shrink-0 ${
                 recordStamped
@@ -7836,6 +9373,13 @@ const ClinicConsultPage = () => {
                   导出图片
                 </button>
                 <button
+                  onClick={() => void openScaleOrderDialog()}
+                  className="px-3 py-1.5 text-sm bg-[#3182ce] text-white rounded hover:bg-[#2c5282] transition-colors flex items-center gap-1.5"
+                >
+                  <ClipboardList className="w-4 h-4" />
+                  量表检查单
+                </button>
+                <button
                   onClick={toggleViewMode}
                   className="px-3 py-1.5 text-sm border border-slate-300 text-slate-700 rounded hover:bg-slate-50 transition-colors flex items-center gap-1.5"
                 >
@@ -7880,6 +9424,198 @@ const ClinicConsultPage = () => {
             </div>
           </div>
         )}
+
+        {/* 心理量表检查单预览弹窗 */}
+        <Dialog open={scaleOrderOpen} onOpenChange={setScaleOrderOpen}>
+          <DialogContent className="w-[95vw] max-w-[900px] max-h-[98vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>心理量表检查单</DialogTitle>
+            </DialogHeader>
+            <div className="flex items-center gap-2 mb-3">
+              <button
+                onClick={handlePrintScaleOrder}
+                className="px-3 py-1.5 text-sm bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors flex items-center gap-1.5"
+              >
+                <Printer className="w-4 h-4" />
+                打印
+              </button>
+              <button
+                onClick={handleExportScaleOrderImage}
+                className="px-3 py-1.5 text-sm bg-emerald-600 text-white rounded hover:bg-emerald-700 transition-colors flex items-center gap-1.5"
+              >
+                <Download className="w-4 h-4" />
+                导出图片
+              </button>
+            </div>
+            <div className="flex justify-center bg-slate-100 py-4">
+              <div style={{ width: '794px', minHeight: '1123px', background: '#fff', boxShadow: '0 4px 24px rgba(0,0,0,0.12)' }}>
+                <iframe
+                  title="心理量表检查单预览"
+                  srcDoc={scaleOrderHtml}
+                  onLoad={(e) => {
+                    const iframe = e.currentTarget;
+                    try {
+                      const doc = iframe.contentDocument || iframe.contentWindow?.document;
+                      if (doc?.body) iframe.style.height = `${doc.body.scrollHeight}px`;
+                    } catch (_err) { /* same-origin srcDoc */ }
+                  }}
+                  style={{ width: '100%', minHeight: '1123px', border: 'none', display: 'block' }}
+                />
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
+
+        <AiFloatingPanel
+          key={`${aiPanel.target.kind}-${aiPanel.target.key}`}
+          open={aiPanel.open}
+          title={`AI · ${aiPanel.label}`}
+          system={aiPanelSystem}
+          context={aiPanelContext()}
+          onInsert={insertAiPanelReply}
+          onClose={() => setAiPanel((p) => ({ ...p, open: false }))}
+          storageKey="clinic-ai-panel"
+          fieldLabel={aiPanel.label}
+        />
+
+        <AiFloatingPanel
+          open={scaleAiPanelOpen}
+          title="AI · 量表推荐"
+          system={`你是精神心理科测评医师。根据患者病情与医生对话，仅从下方本地量表清单中挑选最相关的 2~5 个量表，禁止选用清单外名称，禁止编造。
+推荐时须兼顾两类：患者自评量表，以及由医师/护士评定的他评量表（含家长/教师/知情者评定版）；按病情需要选择，不要只推荐自评量表。
+只输出一个 JSON 对象：{"scales":["量表中文名或缩写", ...]}。不要输出适配理由、病历复述、患者姓名/性别/年龄、主诉/现病史、表格或任何 JSON 以外的文字；患者未陈述的症状、检查结果或诊断一律不得编造。
+本地量表清单：${SCALE_CANDIDATE_NAMES}`}
+          context={aiPanelContext()}
+          onInsert={handleScaleAiInsert}
+          onClose={() => setScaleAiPanelOpen(false)}
+          storageKey="clinic-scale-ai-panel"
+          insertLabel="勾选插入量表"
+          normalizeDisplay={normalizeScaleReply}
+          emptyPrompt={`请根据病情从本地量表清单中挑选 2~5 个最相关量表，直接输出 JSON：{"scales":["量表名"]}，不要复述病历。`}
+          emptyHint="描述病情后发送；AI 推荐结果将匹配本地量表库，勾选后插入，不会把推荐文字写进病历。"
+        />
+
+        <AiFloatingPanel
+          open={drugAiPanelOpen}
+          title="AI · 处方推荐"
+          system={`你是精神科处方医师。根据患者病情与对话，仅从本地药物库挑选最相关的 1~3 个处方药物，禁止编造库外药品。只输出 JSON：{"drugs":["药物通用名或商品名", ...]}；不要输出选药理由、剂量疗程、病历复述、患者身份信息或任何 JSON 以外文字；最终用法用量须由接诊医师核对。`}
+          context={aiPanelContext()}
+          onInsert={handleDrugAiInsert}
+          onClose={() => setDrugAiPanelOpen(false)}
+          storageKey="clinic-drug-ai-panel"
+          insertLabel="勾选插入药品"
+          emptyPrompt={`请根据病情从本地药物库挑选 1~3 个相关药物，直接输出 JSON：{"drugs":["药名"]}，不要复述病历。`}
+        />
+
+        <AiFloatingPanel
+          open={diagnosisAiPanelOpen}
+          title="AI · 诊断推荐"
+          system={`你是精神科门诊医师。根据患者病情与对话，仅从本地诊断库挑选最相关的 1~3 个诊断，禁止编造库外诊断。只输出 JSON：{"diagnoses":["诊断中文名称", ...]}；不要输出诊断依据、病历复述、患者身份信息或任何 JSON 以外文字；最终诊断须由接诊医师核对确认。`}
+          context={aiPanelContext()}
+          onInsert={handleDiagnosisAiInsert}
+          onClose={() => setDiagnosisAiPanelOpen(false)}
+          storageKey="clinic-diagnosis-ai-panel"
+          insertLabel="勾选插入诊断"
+          emptyPrompt={`请根据病情从本地诊断库挑选 1~3 个相关诊断，直接输出 JSON：{"diagnoses":["诊断名"]}，不要复述病历。`}
+        />
+
+        <AiFloatingPanel
+          open={surgeryAiPanelOpen}
+          title="AI · 手术/操作推荐"
+          system={`你是外科门诊医师。根据患者病情与对话，仅从本地手术编码库挑选最相关的 1~3 个手术或操作项目，禁止编造库外项目。只输出 JSON：{"surgeries":["手术中文名称", ...]}；不要输出适应证、病历复述、患者体征/影像信息或任何 JSON 以外文字；最终术式、麻醉与术者须由接诊医师核对确认。`}
+          context={aiPanelContext()}
+          onInsert={handleSurgeryAiInsert}
+          onClose={() => setSurgeryAiPanelOpen(false)}
+          storageKey="clinic-surgery-ai-panel"
+          insertLabel="勾选插入手术"
+          emptyPrompt={`请根据病情从本地手术库挑选 1~3 个相关手术/操作，直接输出 JSON：{"surgeries":["手术名"]}，不要复述病历。`}
+        />
+
+        <AiFloatingPanel
+          open={examAiPanelOpen}
+          title="AI · 检查项目推荐"
+          system={`你是精神科门诊医师。根据患者病情与对话，仅从本地检查项目库挑选最相关的 1~3 个化验或辅助检查项目（如血常规、心电图、头颅MRI、甲状腺功能等），禁止编造库外项目。只输出 JSON：{"exams":["检查项目中文名称", ...]}；不要输出检查目的、病历复述、检查结果或既往史、患者身份信息或任何 JSON 以外文字；最终检查项目与结果判读须由接诊医师核对确认。`}
+          context={aiPanelContext()}
+          onInsert={handleExamAiInsert}
+          onClose={() => setExamAiPanelOpen(false)}
+          storageKey="clinic-exam-ai-panel"
+          insertLabel="勾选插入检查"
+          emptyPrompt={`请根据病情从本地检查库挑选 1~3 个相关检查项目，直接输出 JSON：{"exams":["检查名"]}，不要复述病历。`}
+        />
+        <AiFloatingPanel
+          open={neuroAiPanelOpen}
+          title="AI · 神经精神检查勾选"
+          system={`你是精神科门诊医师。根据患者精神状态，从下列固定选项中勾选异常或相关表现，用 JSON 回复，字段名固定，取值必须是选项原文：
+- consciousness 意识：${CONSCIOUSNESS_OPTIONS.join('、')}
+- orientation 定向力：${ORIENTATION_OPTIONS.join('、')}
+- perception 感知觉：${PERCEPTION_OPTIONS.join('、')}
+- thinking 思维：${THINKING_OPTIONS.join('、')}
+- emotion 情感：${EMOTION_OPTIONS.join('、')}
+- cognition 认知功能：${COGNITION_OPTIONS.join('、')}
+- behavior 意志行为：${BEHAVIOR_OPTIONS.join('、')}
+示例：{"consciousness":["清醒"],"emotion":["情感低落","焦虑"],"thinking":["思维迟缓"]}。若某一组表现正常或未提供依据，该组留空数组；不要编造选项外的症状，最终勾选须由接诊医师核对确认。`}
+          context={aiPanelContext()}
+          onInsert={handleNeuroAiInsert}
+          onClose={() => setNeuroAiPanelOpen(false)}
+          storageKey="clinic-neuro-ai-panel"
+          insertLabel="勾选插入条目"
+          emptyPrompt={`请根据当前病历上下文，只输出神经精神分组 JSON：各分组为选项原文数组，未提供依据的组留空数组；不要输出建议段落、诊疗建议或任何 JSON 外文字。`}
+        />
+
+        <AiFloatingPanel
+          open={historyGroupAiPanelOpen}
+          title="AI · 主诉/现病史/既往史/个人史/家族史整块填写"
+          system={`你是精神科门诊病历书写助理。根据对话与历史病历，一次性撰写主诉、现病史、既往史、个人史、家族史五部分，只输出一个 JSON 对象，字段名固定：
+{"chiefComplaint":"主诉：一两句写出本次就诊最主要症状或问题及持续时间。","presentIllness":"现病史：起病时间、诱因、主要症状及演变、伴随症状、既往诊治经过、发病以来一般情况。","pastHistory":"既往史：既往躯体疾病、手术外伤史、药物/食物过敏史、传染病史、烟酒嗜好；无相关情况写“否认”。","personalHistory":"个人史：生活作息、学习/工作、人际交往、性格特征、烟酒嗜好及月经史等；信息不足写简短占位。","familyHistory":"家族史：直系亲属有无精神疾病、重大躯体疾病或遗传病史；无相关情况写“否认”。"}
+要求：信息不足处写“否认”或简短占位，不得编造具体病史、检查数值或诊断；叙事只用“患者”指代，不要出现姓名、性别、年龄、科室、编号或诊断全称；除 JSON 外不要输出任何说明文字、markdown 标题或表格；最终内容须由接诊医师核对确认。`}
+          emptyPrompt={`请根据当前病历上下文，只输出一个 JSON 对象，字段 chiefComplaint/presentIllness/pastHistory/personalHistory/familyHistory；信息不足写“否认”或简短占位；不要输出建议段落、量表推荐、诊疗建议或任何 JSON 外文字。`}
+          context={aiPanelContext()}
+          onInsert={handleHistoryGroupInsert}
+          onClose={() => setHistoryGroupAiPanelOpen(false)}
+          storageKey="clinic-history-group-ai-panel"
+          insertLabel="回填病史整块"
+          replyLabels={{
+            chiefComplaint: '主诉',
+            presentIllness: '现病史',
+            pastHistory: '既往史',
+            personalHistory: '个人史',
+            familyHistory: '家族史',
+          }}
+        />
+
+        <AiFloatingPanel
+          open={physicalGroupAiPanelOpen}
+          title="AI · 体格检查整块填写"
+          system={`你是精神科门诊医师。根据患者情况一次性回填体格检查：神经精神分组勾选（取值必须是选项原文数组）+ 一般情况文本 + 补充说明文本，只输出一个 JSON 对象，字段名固定：
+{"general":"体温、脉搏、呼吸、血压、神志等一般情况；未测量写“待查”。",
+"consciousness":${CONSCIOUSNESS_OPTIONS.join('、')} 中的原文数组,
+"orientation":${ORIENTATION_OPTIONS.join('、')} 中的原文数组,
+"perception":${PERCEPTION_OPTIONS.join('、')} 中的原文数组,
+"thinking":${THINKING_OPTIONS.join('、')} 中的原文数组,
+"emotion":${EMOTION_OPTIONS.join('、')} 中的原文数组,
+"cognition":${COGNITION_OPTIONS.join('、')} 中的原文数组,
+"behavior":${BEHAVIOR_OPTIONS.join('、')} 中的原文数组,
+"notes":"其他体格检查发现或补充说明；无则留空字符串。"}
+某一组正常或未提供依据时该组留空数组；选项外症状不得编造；体温/血压等数值未实测不得填写；最终勾选与记录须由接诊医师核对确认。`}
+          emptyPrompt={`请根据当前病历上下文，只输出一个 JSON 对象：各神经精神分组为选项原文数组，一般情况与补充说明为文本；未提供依据的组留空数组，未实测数值写“待查”；不要输出建议段落、诊疗建议或任何 JSON 外文字。`}
+          context={aiPanelContext()}
+          onInsert={handlePhysicalGroupInsert}
+          onClose={() => setPhysicalGroupAiPanelOpen(false)}
+          storageKey="clinic-physical-group-ai-panel"
+          insertLabel="回填体格检查整块"
+          replyLabels={{
+            general: '一般情况',
+            notes: '补充说明',
+            consciousness: '意识',
+            orientation: '定向力',
+            perception: '感知觉',
+            thinking: '思维',
+            emotion: '情感',
+            cognition: '认知功能',
+            behavior: '意志行为',
+          }}
+        />
+
     </div>
   );
 };

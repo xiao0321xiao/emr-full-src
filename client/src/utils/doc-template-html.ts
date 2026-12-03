@@ -1,15 +1,28 @@
 import type { DocTemplate, DocField } from '@client/src/data/doc-templates';
+import { DEFAULT_HOSPITAL_NAME, DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
 
 export interface PatientInfo {
   name?: string;
   gender?: string;
   age?: string;
   inpatientNo?: string;
+  inpatientNos?: string[];
+  outpatientNo?: string;
+  outpatientNos?: string[];
+  patientNo?: string;
+  patientType?: string;
   dept?: string;
+  department?: string;
   ward?: string;
   bedNo?: string;
   admissionDate?: string;
   dischargeDate?: string;
+  visitDate?: string;
+  idCard?: string;
+  phone?: string;
+  address?: string;
+  diagnosis?: string;
+  doctorName?: string;
 }
 
 /* ========================================================================
@@ -27,6 +40,126 @@ const escapeHtml = (str: string | undefined): string => {
     .replace(/'/g, '&#39;');
 };
 
+/* 纯日期字段：标签/键名不含时间语义，回填值只保留日期部分，不显示 00:00:00。 */
+function isPureDateField(field: DocField): boolean {
+  if (field.type !== 'date') return false;
+  const label = field.label || '';
+  const key = field.key || '';
+  if (/时间/.test(label)) return false;
+  if (/time/i.test(key) && !/date/i.test(key)) return false;
+  return true;
+}
+
+function datePartOf(v: string): string {
+  const m = String(v || '').trim().match(/^(\d{4}[-/]\d{1,2}[-/]\d{1,2})/);
+  return m ? m[1].replace(/\//g, '-') : String(v || '');
+}
+
+function resolvePatientFieldValue(fieldKey: string, info?: PatientInfo, fieldLabel?: string): string {
+  if (!info) return '';
+  const labelText = String(fieldLabel || '');
+  const diagnosisKey = /diagnosis|impression/i.test(fieldKey);
+  const diagnosisLabel = /诊断|印象/.test(labelText);
+  const diagnosisNoInherit = /出院|术后|死亡|病理|次要|其他|并发症|转归|诊断依据|鉴别|前次|转科前|产后|术后/.test(labelText)
+    || /discharge|postop|postoperative|death|pathology|secondary|otherDiagnosis|complication|previous|transferBefore|postpartum|intraop|ecg|nutrition|rehab/i.test(fieldKey);
+  if (diagnosisKey || diagnosisLabel) {
+    if (diagnosisNoInherit) return '';
+  }
+  const fallbackInpatientNo = info.inpatientNo || info.inpatientNos?.[0] || '';
+  const fallbackOutpatientNo = info.outpatientNo || info.outpatientNos?.[0] || '';
+  const primaryNo = info.patientType === '门诊'
+    ? (fallbackOutpatientNo || info.patientNo || '')
+    : (fallbackInpatientNo || fallbackOutpatientNo || info.patientNo || '');
+  const department = info.department || info.dept || '';
+  const valueMap: Record<string, string | undefined> = {
+    patientName: info.name,
+    name: info.name,
+    deceasedName: info.name,
+    gender: info.gender,
+    sex: info.gender,
+    age: info.age,
+    idCard: info.idCard,
+    patientNo: primaryNo,
+    outpatientNo: fallbackOutpatientNo || info.patientNo,
+    inpatientNo: fallbackInpatientNo,
+    medicalRecordNo: fallbackInpatientNo || info.patientNo,
+    phone: info.phone,
+    address: info.address,
+    visitDate: info.visitDate || info.admissionDate,
+    department,
+    dept: department,
+    admissionDept: department,
+    dischargeDept: department,
+    applyDepartment: department,
+    applyDept: department,
+    requestDept: department,
+    consultationDept: department,
+    consultDept: department,
+    checkDepartment: department,
+    reportDept: department,
+    reportingDept: department,
+    doctorName: info.doctorName,
+    doctor: info.doctorName,
+    attendingDoctor: info.doctorName,
+    wardDoctor: info.doctorName,
+    doctorInCharge: info.doctorName,
+    refDoctor: info.doctorName,
+    doctorSignature: info.doctorName,
+    doctorSign: info.doctorName,
+    prescribingDoctor: info.doctorName,
+    treatingDoctorSignature: info.doctorName,
+    applyDoctorSignature: info.doctorName,
+    reportDoctor: info.doctorName,
+    reporterName: info.doctorName,
+    reporterSignature: info.doctorName,
+    recordDoctor: info.doctorName,
+    recorder: info.doctorName,
+    roundsDoctorName: info.doctorName,
+    followUpDoctor: info.doctorName,
+    followupDoctor: info.doctorName,
+    reportingDoctor: info.doctorName,
+    reporterDoctor: info.doctorName,
+    examDoctor: info.doctorName,
+    examiner: info.doctorName,
+    examiningDoctor: info.doctorName,
+    reviewDoctor: info.doctorName,
+    consultingDoctor: info.doctorName,
+    consultationDoctor: info.doctorName,
+    leadDoctor: info.doctorName,
+    leadAssessor: info.doctorName,
+    reassessingDoctor: info.doctorName,
+    secondOpinionDoctor: info.doctorName,
+    informingDoctor: info.doctorName,
+    originalAuthor: info.doctorName,
+    ward: info.ward,
+    wardName: info.ward,
+    bedNo: info.bedNo,
+    wardBed: info.bedNo,
+    bed: info.bedNo,
+    bedNumber: info.bedNo,
+    admissionDate: info.admissionDate,
+    admitDate: info.admissionDate,
+    admissionDateTime: info.admissionDate,
+    dischargeDate: info.dischargeDate,
+    diagnosis: info.diagnosis,
+    mainDiagnosis: info.diagnosis,
+    primaryDiagnosis: info.diagnosis,
+    admissionDiagnosis: info.diagnosis,
+    currentDiagnosis: info.diagnosis,
+    clinicalDiagnosis: info.diagnosis,
+    preliminaryDiagnosis: info.diagnosis,
+    preopDiagnosis: info.diagnosis,
+    preoperativeDiagnosis: info.diagnosis,
+    impression: info.diagnosis,
+    principalDiagnosis: info.diagnosis,
+    disease: info.diagnosis,
+    psychiatricDiagnosis: info.diagnosis,
+    westernDiagnosis: info.diagnosis,
+    sourceDiagnosis: info.diagnosis,
+  };
+  return String(valueMap[fieldKey] ?? '').trim();
+}
+
 /* ---------- 字段占位 HTML 生成 ---------- */
 
 /**
@@ -34,12 +167,30 @@ const escapeHtml = (str: string | undefined): string => {
  *  - 标签部分：contenteditable="false" 锁定
  *  - 值占位域：span.doc-field doc-field-placeholder，data-key 标记字段 key
  */
-function renderField(field: DocField): string {
+function renderField(field: DocField, info?: PatientInfo): string {
   const key = escapeHtml(field.key);
   const label = escapeHtml(field.label);
-  const placeholder = escapeHtml(field.placeholder || '[请填写]');
+  // 仅死亡时间按纯时分 HH:mm 处理；其余“时间”字段多为日期时间，保留自由文本/日期时间填写。
+  const isPureTimeField = /^deathTime$/i.test(field.key || '');
+  const placeholder = escapeHtml(field.placeholder || (isPureTimeField ? 'HH:mm' : '[请填写]'));
   const type = field.type || 'text';
   const span = field.span || 1;
+  const longLabel = String(field.label || '').length > 18;
+  const longLabelLayout = longLabel && type !== 'number';
+  let filledValue = resolvePatientFieldValue(field.key, info, field.label);
+  if (isPureTimeField && filledValue) {
+    const tm = filledValue.match(/(\d{1,2}):(\d{1,2})/);
+    filledValue = tm ? `${tm[1].padStart(2, '0')}:${tm[2].padStart(2, '0')}` : filledValue;
+  }
+  if (isPureDateField(field) && filledValue) {
+    filledValue = datePartOf(filledValue);
+  }
+  const filledInner = filledValue ? escapeHtml(filledValue) : '<br>';
+  const filledClass = filledValue ? ' doc-field-filled' : '';
+  const signatureLike = type === 'signature'
+    || /signature$/i.test(key)
+    || /sign$/i.test(key)
+    || String(field.label || '').includes('签名');
 
   // 标签
   const labelHtml =
@@ -50,35 +201,31 @@ function renderField(field: DocField): string {
 
   switch (type) {
     case 'textarea': {
-      // 多行：3 行高度的可编辑区，底部下划线
+      // 多行：3 行高度的可编辑区，底部下划线；已知患者标量诊断/病史类字段可预填
       valueHtml =
-        `<span class="doc-field doc-field-textarea doc-field-placeholder" ` +
+        `<span class="doc-field doc-field-textarea doc-field-placeholder${filledClass}" ` +
         `data-key="${key}" data-type="textarea" ` +
         `contenteditable="true" data-placeholder="${placeholder}">` +
-        `<br></span>`;
+        filledInner + `</span>`;
       break;
     }
     case 'date': {
       valueHtml =
-        `<span class="doc-field doc-field-date doc-field-placeholder" ` +
+        `<span class="doc-field doc-field-date doc-field-placeholder${filledClass}" ` +
         `data-key="${key}" data-type="date" ` +
         `contenteditable="true" data-placeholder="${placeholder || '____年__月__日'}">` +
-        `</span>`;
+        filledInner + `</span>`;
       break;
     }
     case 'select':
     case 'radio': {
       const opts = field.options || [];
-      const optionsText = opts.join('  ');
       valueHtml =
-        `<span class="doc-field doc-field-select doc-field-placeholder" ` +
+        `<span class="doc-field doc-field-select doc-field-placeholder${filledClass}" ` +
         `data-key="${key}" data-type="${type}" ` +
         `contenteditable="true" data-placeholder="${placeholder || '[请选择]'}" ` +
         `data-options="${escapeHtml(opts.join(','))}">` +
-        `</span>`;
-      // 不显示 options 文本，保持为下划线占位；选项在编辑器里通过下拉交互提供
-      // 但为了视觉上能看出是选择项，展示第一个占位选项
-      // 这里保持为空下划线，与 text 一致
+        filledInner + `</span>`;
       break;
     }
     case 'checkbox': {
@@ -89,20 +236,20 @@ function renderField(field: DocField): string {
       break;
     }
     case 'signature': {
-      // 签名：右对齐下划线
+      // 签名：右对齐下划线；已有值班医师时先回填姓名，签名图仍由编辑器/签章链路替换。
       valueHtml =
-        `<span class="doc-field doc-field-signature doc-field-placeholder" ` +
+        `<span class="doc-field doc-field-signature doc-field-placeholder${filledClass}" ` +
         `data-key="${key}" data-type="signature" ` +
         `contenteditable="true" data-placeholder="签名">` +
-        `</span>`;
+        filledInner + `</span>`;
       break;
     }
     case 'diagnosis': {
       valueHtml =
-        `<span class="doc-field doc-field-diagnosis doc-field-placeholder" ` +
+        `<span class="doc-field doc-field-diagnosis doc-field-placeholder${filledClass}" ` +
         `data-key="${key}" data-type="diagnosis" ` +
         `contenteditable="true" data-placeholder="${placeholder || '[请填写诊断]'}">` +
-        `</span>`;
+        filledInner + `</span>`;
       break;
     }
     case 'number':
@@ -116,12 +263,21 @@ function renderField(field: DocField): string {
     default: {
       // 单行文本类
       valueHtml =
-        `<span class="doc-field doc-field-text doc-field-placeholder" ` +
+        `<span class="doc-field doc-field-text doc-field-placeholder${filledClass}" ` +
         `data-key="${key}" data-type="${type}" ` +
         `contenteditable="true" data-placeholder="${placeholder}">` +
-        `</span>`;
+        filledInner + `</span>`;
       break;
     }
+  }
+
+  if (signatureLike && !/doc-field-textarea/.test(valueHtml)) {
+    valueHtml = valueHtml.replace('doc-field-placeholder', 'doc-field-placeholder doc-field-signature');
+  }
+
+  // CKEditor 会过滤掉空的内联占位 span；单行字段保留一个 <br>，占位框/下划线才不会被编辑器清掉。
+  if (!filledValue && type !== 'checkbox' && type !== 'textarea') {
+    valueHtml = valueHtml.replace(/<\/span>\s*$/, '<br></span>');
   }
 
   // fullWidth：标签独占一行 + 通栏输入框
@@ -134,8 +290,10 @@ function renderField(field: DocField): string {
     );
   }
 
+  const rowClass = longLabelLayout ? 'doc-field-row doc-field-row-long-label' : 'doc-field-row';
+
   return (
-    `<div class="doc-field-row" data-span="${span}">` +
+    `<div class="${rowClass}" data-span="${span}">` +
     labelHtml +
     valueHtml +
     `</div>`
@@ -169,17 +327,18 @@ function groupBySection(fields: DocField[]): SectionGroup[] {
 
 /* ---------- 正文章节 HTML ---------- */
 
-function renderBodySections(template: DocTemplate): string {
+function renderBodySections(template: DocTemplate, info?: PatientInfo): string {
   const sections = groupBySection(template.fields);
   const parts: string[] = [];
+  const seenKeys = new Set<string>();
 
   sections.forEach((section, idx) => {
     const sectionTitle = escapeHtml(section.name);
-    const rowsHtml = renderFieldRows(section.fields);
+    const rowsHtml = renderFieldRows(section.fields, info, seenKeys);
 
     parts.push(
       `<div class="doc-section" data-section-index="${idx}">` +
-      `<h3 class="doc-section-title">${sectionTitle}</h3>` +
+      `<h3 class="doc-section-title" style="background:#f1f5f9;border-left:4px solid #2b6cb0;padding:4px 8px 4px 10px;text-align:left;justify-content:flex-start;">${sectionTitle}</h3>` +
       `<div class="doc-section-body">${rowsHtml}</div>` +
       `</div>`,
     );
@@ -198,15 +357,24 @@ function renderBodySections(template: DocTemplate): string {
  * 字段按 row 排列：span=1 一行两个，span=2 占一整行
  * 用 CSS grid 布局实现
  */
-function renderFieldRows(fields: DocField[]): string {
+function renderFieldRows(fields: DocField[], info?: PatientInfo, seenKeys?: Set<string>): string {
   // 直接输出所有 field row，由 CSS grid 控制两列布局
   // span=1 → grid-column: span 1；span=2 → grid-column: span 2
-  const items = fields.map((field) => {
-    const span = field.span || 1;
-    const fieldHtml = renderField(field);
-    // 给外层加 span 类
-    return `<div class="doc-field-item doc-field-span-${span}">${fieldHtml}</div>`;
-  });
+  const items: string[] = [];
+  const keySet = seenKeys || new Set<string>();
+  for (const field of fields) {
+    const longLabel = String(field.label || '').length > 18;
+    const span = field.type === 'textarea' || longLabel || field.fullWidth ? 2 : field.span || 1;
+    let uniqueKey = field.key;
+    let keySeq = 2;
+    while (keySet.has(uniqueKey)) {
+      uniqueKey = `${field.key}_${keySeq}`;
+      keySeq += 1;
+    }
+    keySet.add(uniqueKey);
+    const fieldHtml = renderField({ ...field, key: uniqueKey }, info);
+    items.push(`<div class="doc-field-item doc-field-span-${span}">${fieldHtml}</div>`);
+  }
 
   return `<div class="doc-fields-grid">${items.join('\n')}</div>`;
 }
@@ -215,34 +383,45 @@ function renderFieldRows(fields: DocField[]): string {
 
 function renderPatientInfo(patientInfo?: PatientInfo): string {
   const info = patientInfo || {};
+  const isOutpatient = info.patientType === '门诊';
+  const primaryInpatientNo = info.inpatientNo || info.inpatientNos?.[0] || '';
+  const primaryOutpatientNo = info.outpatientNo || info.outpatientNos?.[0] || '';
+  const primaryNo = isOutpatient
+    ? (primaryOutpatientNo || info.patientNo || '')
+    : (primaryInpatientNo || primaryOutpatientNo || info.patientNo || '');
+  const visitLabel = isOutpatient ? '就诊日期' : '入院日期';
+  const visitValue = info.visitDate || info.admissionDate;
+  const noLabel = isOutpatient ? '门诊号' : '住院号';
+  const department = info.department || info.dept || '';
 
   const rows: Array<[string, string | undefined]> = [
     ['姓名', info.name],
     ['性别', info.gender],
     ['年龄', info.age],
-    ['入院日期', info.admissionDate],
-    ['科别', info.dept],
-    ['出院日期', info.dischargeDate],
+    ['科别', department],
     ['病区', info.ward],
     ['床号', info.bedNo],
-    ['住院号', info.inpatientNo],
+    [noLabel, primaryNo],
+    [visitLabel, visitValue],
+    ['出院日期', info.dischargeDate],
   ];
 
   // 两列布局，每行 2 个字段，共 5 行
   const cells: string[] = [];
   for (const [label, value] of rows) {
+    const patientValue = value && String(value).trim() ? escapeHtml(value) : '<br>';
     cells.push(
       `<div class="doc-patient-cell">` +
       `<span class="doc-patient-label" contenteditable="false">${label}：</span>` +
       `<span class="doc-patient-value doc-field doc-field-placeholder" ` +
       `contenteditable="true" data-key="patient_${label}" ` +
-      `data-placeholder="[请填写]">${escapeHtml(value || '')}</span>` +
+      `data-placeholder="[请填写]">${patientValue}</span>` +
       `</div>`,
     );
   }
 
   return (
-    `<div class="doc-patient-info">` +
+    `<div class="doc-patient-info" style="border:1px solid #cbd5e1;background:#fff;padding:12px 16px;">` +
     `<div class="doc-patient-grid">${cells.join('\n')}</div>` +
     `</div>`
   );
@@ -256,12 +435,11 @@ function renderHeader(template: DocTemplate): string {
   return (
     `<div class="doc-header">` +
     `<div class="doc-header-top">` +
-    `<div class="doc-header-emblem" contenteditable="false">[院徽]</div>` +
+    `<div class="doc-header-emblem" contenteditable="false"><img src="/hmEditor/demo/img/emblem.png" alt="院徽" width="52" height="52" style="width:52px;height:52px;object-fit:contain;display:block;" /></div>` +
     `<div class="doc-header-titles">` +
-    `<div class="doc-hospital-name" contenteditable="false">医院名称</div>` +
-    `<div class="doc-hospital-en" contenteditable="false">HOSPITAL NAME</div>` +
+    `<div class="doc-hospital-name" contenteditable="false">${escapeHtml(DEFAULT_HOSPITAL_NAME)}</div>` +
+    `<div class="doc-hospital-en" contenteditable="false">${escapeHtml(DEFAULT_HOSPITAL_EN)}</div>` +
     `</div>` +
-    `<div class="doc-header-emblem doc-header-emblem-right" contenteditable="false"></div>` +
     `</div>` +
     `<div class="doc-title">${docName}</div>` +
     `<div class="doc-divider"></div>` +
@@ -281,7 +459,7 @@ export function generateTemplateHtml(
   template: DocTemplate,
   patientInfo?: PatientInfo,
 ): string {
-  const body = renderBodySections(template);
+  const body = renderBodySections(template, patientInfo);
   // 包一层最小容器，附带必要样式 class
   return `<div class="doc-template-body">${body}</div>`;
 }
@@ -295,11 +473,11 @@ export function generateFullDocumentHtml(
   patientInfo?: PatientInfo,
 ): string {
   const header = renderHeader(template);
-  const patientInfoHtml = renderPatientInfo(patientInfo);
-  const body = renderBodySections(template);
+  const patientInfoHtml = template.id === 10 ? '' : renderPatientInfo(patientInfo);
+  const body = renderBodySections(template, patientInfo);
 
   return (
-    `<div class="doc-full-document" style="width: 794px; margin: 0 auto; background: #fff; padding: 48px 52px; box-sizing: border-box; font-family: 'SimSun', 'Songti SC', serif; font-size: 14px; color: #1a202c; line-height: 1.8;">` +
+    `<div class="doc-full-document" data-emr-gen="1" style="width: 794px; margin: 0 auto; background: #fff; padding: 48px 52px; box-sizing: border-box; font-family: 'SimSun', 'Songti SC', serif; font-size: 14px; color: #1a202c; line-height: 1.8;">` +
     `<style>${DOC_STYLES}</style>` +
     header +
     patientInfoHtml +
@@ -314,7 +492,7 @@ export function generateFullDocumentHtml(
  *  - 打印时也能正确分页
  * ====================================================================== */
 
-const DOC_STYLES = `
+export const DOC_STYLES = `
 /* ---------- 整体 A4 页面 ---------- */
 .doc-full-document {
   width: 794px;
@@ -336,39 +514,52 @@ const DOC_STYLES = `
 .doc-header-top {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
+  gap: 12px;
   margin-bottom: 8px;
 }
 .doc-header-emblem {
-  width: 60px;
-  height: 60px;
+  width: 52px;
+  height: 52px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 12px;
-  color: #94a3b8;
-  border: 1px dashed #cbd5e1;
-  border-radius: 50%;
+  flex: 0 0 auto;
+  background: transparent;
+  border: 0 none;
+  border-radius: 0;
+}
+.doc-header-emblem img {
+  display: block;
+  width: 52px;
+  height: 52px;
+  object-fit: contain;
 }
 .doc-header-emblem-right {
   border-color: transparent;
 }
 .doc-header-titles {
-  flex: 1;
+  flex: 0 1 auto;
   text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
 }
 .doc-hospital-name {
   font-size: 24pt;
   font-weight: bold;
   font-family: "SimSun", "Songti SC", serif;
   letter-spacing: 4px;
+  line-height: 1.15;
   color: #1a202c;
 }
 .doc-hospital-en {
   font-size: 11pt;
   color: #64748b;
   letter-spacing: 2px;
-  margin-top: 2px;
+  margin-top: 0;
+  line-height: 1.1;
 }
 .doc-title {
   font-size: 16pt;
@@ -395,20 +586,27 @@ const DOC_STYLES = `
 }
 .doc-patient-cell {
   display: flex;
-  align-items: center;
-  font-size: 14px;
+  align-items: flex-start;
+  font-size: 13px;
 }
 .doc-patient-label {
-  width: 60px;
+  width: 76px;
   flex-shrink: 0;
   color: #334155;
+  white-space: nowrap;
+  font-size: 12px;
 }
 .doc-patient-value {
   flex: 1;
+  min-width: 0;
   border-bottom: 1px solid #cbd5e1;
   min-height: 22px;
   display: inline-block;
   padding: 0 4px;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  white-space: normal;
 }
 
 /* ---------- 章节 ---------- */
@@ -423,6 +621,8 @@ const DOC_STYLES = `
   padding: 4px 8px 4px 10px;
   border-left: 4px solid #2b6cb0;
   background: #f1f5f9;
+  text-align: left;
+  justify-content: flex-start;
 }
 .doc-section-body {
   padding: 0 4px;
@@ -440,22 +640,61 @@ const DOC_STYLES = `
 .doc-field-span-2 {
   grid-column: span 2;
 }
+.doc-field-row-long-label,
+.doc-field-full-width {
+  flex-direction: column;
+  align-items: stretch;
+  align-self: stretch;
+}
+.doc-field-row-long-label .doc-field-label,
+.doc-field-full-width .doc-field-label {
+  align-self: flex-start;
+  text-align: left;
+  margin-right: 0;
+  margin-bottom: 4px;
+}
 
 /* ---------- 字段行 ---------- */
 .doc-field-row {
   display: flex;
-  align-items: baseline;
+  align-items: flex-start;
   gap: 0;
   font-size: 14px;
   line-height: 1.8;
 }
 .doc-field-label {
-  flex: 0 0 auto;
+  flex: 0 1 auto;
+  min-width: 0;
   color: #334155;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: break-word;
+  word-break: normal;
   margin-right: 4px;
   user-select: none;
   line-height: 1.8;
+  text-align: left;
+  align-self: flex-start;
+}
+.doc-field-row:has(.doc-field-textarea) {
+  flex-direction: column;
+  align-items: stretch;
+}
+.doc-field-row:has(.doc-field-textarea) .doc-field-label {
+  margin-right: 0;
+  margin-bottom: 4px;
+}
+.doc-field-row-long-label {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+.doc-field-row-long-label .doc-field-label {
+  margin-right: 0;
+  margin-bottom: 4px;
+}
+.doc-field-row-long-label .doc-field {
+  display: block;
+  width: 100%;
 }
 .doc-field {
   flex: 1 1 auto;
@@ -541,6 +780,9 @@ const DOC_STYLES = `
 .doc-field-placeholder:focus {
   border-bottom-color: #2b6cb0;
 }
+.doc-field-filled {
+  color: #1a202c;
+}
 .doc-field-textarea:focus {
   border-color: #2b6cb0;
 }
@@ -556,6 +798,10 @@ const DOC_STYLES = `
   padding-top: 0;
 }
 .doc-field-full-value {
+  width: 100%;
+}
+.doc-field-full-value .doc-field {
+  display: block;
   width: 100%;
 }
 
@@ -576,6 +822,8 @@ const DOC_STYLES = `
 
 /* ---------- 签名字段右对齐 ---------- */
 .doc-field-signature {
+  display: block;
+  width: 100%;
   text-align: right;
   min-width: 120px;
 }

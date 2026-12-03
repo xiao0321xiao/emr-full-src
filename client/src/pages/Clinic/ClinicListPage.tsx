@@ -352,7 +352,6 @@ const ClinicListPage = () => {
 
   useEffect(() => {
     loadRecords();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page]);
 
   // 导出病历为 Word 文档（复用打印 DOM，保证 Word 与打印一致）

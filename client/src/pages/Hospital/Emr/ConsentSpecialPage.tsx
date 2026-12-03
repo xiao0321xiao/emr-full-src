@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { formatAge } from '@shared/utils/age';
-import { getPatientNoLabel } from '@client/src/utils/patient-info';
+import { getPatientNoLabel, resolvePatientDisplayNo } from '@client/src/utils/patient-info';
 import { getPatientStayInfo } from '@client/src/utils/patient-stay-info';
 import { toast } from 'sonner';
 import {
@@ -17,7 +17,7 @@ import {
   Edit3,
 } from 'lucide-react';
 import SearchableSelect from '@client/src/components/SearchableSelect';
-import { getIcd10Entries, type IcdEntry, formatDiagnosisDualCode, lookupIcd11ByName } from '@client/src/data/icd-search';
+import { getIcd10Entries, loadIcd10, type IcdEntry, formatDiagnosisDualCode, lookupIcd11ByName } from '@client/src/data/icd-search';
 import { Card, CardContent } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
@@ -246,6 +246,13 @@ export default function ConsentSpecialPage() {
   const [treatmentSearch, setTreatmentSearch] = useState('');
   const [showTreatmentDropdown, setShowTreatmentDropdown] = useState(false);
   const [customDiagnoses, setCustomDiagnoses] = useState<DiagnosisOption[]>([]);
+  const [icd10Loaded, setIcd10Loaded] = useState(false);
+
+  useEffect(() => {
+    loadIcd10()
+      .then(() => setIcd10Loaded(true))
+      .catch(() => setIcd10Loaded(true));
+  }, []);
 
   const allDiagnosisOptions = useMemo(() => {
     const icdItems: DiagnosisOption[] = getIcd10Entries().map((entry: IcdEntry) => ({
@@ -259,7 +266,7 @@ export default function ConsentSpecialPage() {
       if (!customMap.has(it.key)) customMap.set(it.key, it);
     }
     return Array.from(customMap.values());
-  }, [customDiagnoses]);
+  }, [customDiagnoses, icd10Loaded]);
 
   useEffect(() => {
     try {
@@ -283,7 +290,7 @@ export default function ConsentSpecialPage() {
       patientAge: patient ? String(patient.age) : '',
       department: patient?.department ?? '',
       bedNo: patient?.bedNo ?? '',
-      patientNo: patient?.patientNo ?? '',
+      patientNo: resolvePatientDisplayNo(patient),
       diagnosis: formatDiagnosisString(diagItems),
       diagnosisItems: diagItems,
       patientSignature: '',
@@ -650,7 +657,7 @@ export default function ConsentSpecialPage() {
               <label className="text-sm font-bold text-slate-700 mb-2 block">临床诊断</label>
               <div className="print:hidden">
                 <SearchableSelect<DiagnosisOption>
-                  items={allDiagnosisOptions}
+                  items={[...allDiagnosisOptions, ...form.diagnosisItems]}
                   value={form.diagnosisItems.map((it: DiagnosisOption) => it.key)}
                   onChange={(items) => {
                     const arr = Array.isArray(items) ? items : [items];

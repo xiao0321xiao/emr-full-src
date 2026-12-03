@@ -69,6 +69,7 @@ function findScaleByKey(rawKey: string): ScaleConfig | null {
       intro: `本量表为${examMatch.name}，用于评估相关心理状态。请根据您最近一周的实际情况，如实回答以下问题。`,
       questions: [],
       scoreRule: { levels: [] },
+      legacyRecord: true,
     };
   }
 
@@ -103,6 +104,7 @@ function findScaleByKey(rawKey: string): ScaleConfig | null {
       intro: `本量表为${legacyMatch.name}，用于评估相关心理状态。请根据您最近一周的实际情况，如实回答以下问题。`,
       questions: [],
       scoreRule: { levels: [] },
+      legacyRecord: true,
     };
   }
 
@@ -176,12 +178,13 @@ const ClinicAssessmentTaskInner: React.FC = () => {
         }
       } catch (err: unknown) {
         if (cancelled) return;
-        const axiosErr = err as { response?: { status?: number; data?: { error?: { message?: string } } } };
+        const axiosErr = err as { response?: { status?: number; data?: { error?: { message?: string } } }; message?: string };
         const status = axiosErr.response?.status;
         const serverMsg = axiosErr.response?.data?.error?.message || '测评码校验失败';
-        setCodeError(serverMsg);
-        if (status === 409) {
-          setExclusiveUsed(true);
+        // 409（码曾完成/过期/失效）不再硬拦截：是否可作答由“是否仍有未完成量表”决定，
+        // 补开量表后允许续答并跳过已答项；其余校验错误才记入 codeError。
+        if (status !== 409) {
+          setCodeError(serverMsg);
         }
       } finally {
         if (!cancelled) setCodeLoading(false);
@@ -196,14 +199,14 @@ const ClinicAssessmentTaskInner: React.FC = () => {
   useEffect(() => {
     if (!clinicRecordId) return;
 
-    // 先检查 localStorage 是否已使用
+    // 先检查 localStorage 是否已使用（仅作记录，不再作为整码拦截依据；
+    // 是否可作答以"是否还有未完成量表"为准，补开量表后可续答并跳过已答项）
     try {
       const raw = localStorage.getItem('clinic_exclusive_used');
       if (raw) {
         const usedMap = JSON.parse(raw) as Record<string, { used: boolean; scaleKey: string; submittedAt: string }>;
         if (usedMap[clinicRecordId]?.used) {
-          setExclusiveUsed(true);
-          return;
+          // 标记曾完成过，但不拦截进入；由 completedScaleKeys 跳过已答量表
         }
       }
     } catch (_e) {
@@ -474,8 +477,13 @@ const ClinicAssessmentTaskInner: React.FC = () => {
     );
   }
 
-  // 专属码已使用
-  if (exclusiveUsed) {
+  // 专属码已使用：仅当确无待答量表时才拦截；若补开了新量表（仍有待答项），
+  // 放行进入续答，已完成量表由 completedScaleKeys 自动跳过。
+  const shouldBlockUsed =
+    exclusiveUsed &&
+    pendingScaleItems.length === 0 &&
+    (!clinicRecordId || completedScalesLoaded);
+  if (shouldBlockUsed) {
     return (
       <div className="min-h-screen bg-[#f7fafc] flex items-center justify-center p-6">
         <div className="bg-white rounded-lg shadow-sm p-8 max-w-md text-center">

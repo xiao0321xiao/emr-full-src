@@ -363,7 +363,6 @@ export default function AdmissionPage() {
       return { key: `init-custom-${i}-${name}`, name, code: '' };
     });
     setDiagnosisOptions(mergeDiagnosisSubcategories(opts));
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [diagnosis, icd10Loaded]);
 
   const [loading, setLoading] = useState(true);
@@ -2363,7 +2362,7 @@ export default function AdmissionPage() {
                   value={selectedDeptId}
                   onChange={(deptId) => setSelectedDeptId(deptId)}
                   placeholder="请选择科室"
-                  source={departments}
+                  source="clinical"
                   allowCreate
                 />
               </div>

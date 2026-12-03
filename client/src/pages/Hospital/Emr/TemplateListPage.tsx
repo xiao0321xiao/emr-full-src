@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
@@ -24,16 +24,23 @@ import {
   type EmrTemplate,
   type TemplateCategory,
 } from '@client/src/data/emr-templates';
+import { docTemplates } from '@client/src/data/doc-templates';
 import TemplateCreateDialog from './TemplateCreateDialog';
 import { showConfirm } from '@lark-apaas/client-toolkit';
 
 function formatDate(ts: number): string {
+  if (!ts) return '—';
   const d = new Date(ts);
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
   return `${y}-${m}-${day}`;
 }
+
+type ManagerRow = EmrTemplate & {
+  builtIn?: boolean;
+  docId?: number;
+};
 
 interface CategoryNodeProps {
   category: TemplateCategory;
@@ -126,12 +133,57 @@ export default function TemplateListPage() {
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [loading, setLoading] = useState(true);
 
+  const builtInRows = useMemo<ManagerRow[]>(() => docTemplates.map((t) => ({
+    id: `builtin-${t.id}`,
+    code: `DOC-${t.id}`,
+    name: t.name,
+    category: t.cat,
+    categoryId: t.cat,
+    version: '内置',
+    paperSize: 'A4',
+    fontFamily: '宋体',
+    fontSize: 14,
+    singleDoublePage: 'single',
+    showHeaderFooter: true,
+    content: '',
+    fields: [],
+    createdAt: 0,
+    createdBy: '系统内置',
+    updatedAt: 0,
+    updatedBy: '系统内置',
+    audited: true,
+    auditor: '系统',
+    builtIn: true,
+    docId: t.id,
+  })), []);
+
+  const allTemplates = useMemo<ManagerRow[]>(() => [...templates, ...builtInRows], [templates, builtInRows]);
+  const visibleTemplates = useMemo<ManagerRow[]>(
+    () => allTemplates.filter((t) => !selectedCategoryId || t.categoryId === selectedCategoryId),
+    [allTemplates, selectedCategoryId]
+  );
+  const rootCategories: TemplateCategory[] = [
+    { id: '', name: '全部文书', count: allTemplates.length },
+    ...categories,
+  ];
+
   const loadCategories = async () => {
     try {
       const cats = await getTemplateCategories();
-      setCategories(cats);
-      setExpanded((prev) => (prev.size > 0 ? prev : new Set(cats.map((c) => c.id))));
-      setSelectedCategoryId((prev) => prev || cats[0]?.id || '');
+      const staticCatMap = new Map<string, number>();
+      builtInRows.forEach((row) => staticCatMap.set(row.categoryId, (staticCatMap.get(row.categoryId) || 0) + 1));
+      const merged: TemplateCategory[] = cats.map((cat) => ({
+        ...cat,
+        count: cat.count + (staticCatMap.get(cat.id) || 0),
+      }));
+      staticCatMap.forEach((count, id) => {
+        if (!merged.some((cat) => cat.id === id)) {
+          merged.push({ id, name: builtInRows.find((row) => row.categoryId === id)?.category || id, count });
+        }
+      });
+      setCategories(merged);
+      setExpanded((prev) => (prev.size > 0 ? prev : new Set(merged.map((c) => c.id))));
+      setSelectedCategoryId((prev) => prev || merged[0]?.id || '');
     } catch (e) {
       toast.error('加载模板分类失败，请稍后重试');
     } finally {
@@ -160,7 +212,8 @@ export default function TemplateListPage() {
 
   useEffect(() => {
     let alive = true;
-    if (selectedTemplateId) {
+    const selectedBuiltInRow = allTemplates.find((t) => t.id === selectedTemplateId)?.builtIn;
+    if (selectedTemplateId && !selectedBuiltInRow) {
       void getTemplateVersions(selectedTemplateId)
         .then((list) => { if (alive) setVersions(list); })
         .catch(() => { if (alive) setVersions([]); });
@@ -168,7 +221,7 @@ export default function TemplateListPage() {
       setVersions([]);
     }
     return () => { alive = false; };
-  }, [selectedTemplateId]);
+  }, [selectedTemplateId, allTemplates]);
 
   const handleToggleExpand = (id: string) => {
     setExpanded((prev) => {
@@ -186,23 +239,39 @@ export default function TemplateListPage() {
     setSelectedTemplateId(id);
   };
 
+  const openRowInRichEditor = (row: ManagerRow) => {
+    if (row.builtIn && row.docId != null) {
+      navigate(`/hospital/emr/workbench?doc=${row.docId}`);
+      return;
+    }
+    navigate(`/hospital/emr/templates/${row.id}`);
+  };
+
   const handleDoubleClick = (id: string) => {
-    navigate(`/hospital/emr/templates/${id}`);
+    const row = allTemplates.find((item) => item.id === id);
+    if (row) openRowInRichEditor(row);
   };
 
   const handleNewTemplate = () => {
     setShowCreateDialog(true);
   };
 
+  const selectedRow = allTemplates.find((t) => t.id === selectedTemplateId);
+  const selectedBuiltIn = Boolean(selectedRow?.builtIn);
+
   const handleEdit = () => {
-    if (!selectedTemplateId) return;
-    navigate(`/hospital/emr/templates/${selectedTemplateId}`);
+    if (!selectedRow) return;
+    if (selectedBuiltIn) {
+      navigate(`/hospital/emr/templates/new?builtin=${selectedRow.docId}`);
+      return;
+    }
+    navigate(`/hospital/emr/templates/${selectedRow.id}`);
   };
 
   const handleDelete = async () => {
-    if (!selectedTemplateId) return;
+    if (!selectedRow || selectedBuiltIn) return;
     if (!await showConfirm('确定要删除该模板及其所有版本吗？')) return;
-    const ok = await deleteTemplate(selectedTemplateId);
+    const ok = await deleteTemplate(selectedRow.id);
     if (ok) {
       toast.success('模板已删除');
       const list = await getTemplatesByCategory(selectedCategoryId);
@@ -216,14 +285,14 @@ export default function TemplateListPage() {
   };
 
   const handlePreview = () => {
-    if (!selectedTemplateId) return;
-    navigate(`/hospital/emr/templates/${selectedTemplateId}?preview=1`);
+    if (!selectedRow) return;
+    openRowInRichEditor(selectedRow);
   };
 
   const handleRefresh = async () => {
     const list = await getTemplatesByCategory(selectedCategoryId);
     setTemplates(list);
-    if (selectedTemplateId) {
+    if (selectedTemplateId && !selectedBuiltIn) {
       setVersions(await getTemplateVersions(selectedTemplateId));
     }
     void loadCategories();
@@ -253,9 +322,9 @@ export default function TemplateListPage() {
           {!loading && categories.length === 0 && (
             <div className="px-2 py-3 text-xs text-slate-400">暂无模板分类，请先新建模板</div>
           )}
-          {categories.map((cat) => (
+          {rootCategories.map((cat) => (
             <CategoryNode
-              key={cat.id}
+              key={cat.id || 'all'}
               category={cat}
               level={0}
               selectedId={selectedCategoryId}
@@ -284,12 +353,12 @@ export default function TemplateListPage() {
               onClick={handleEdit}
             >
               <Edit3 className="w-4 h-4" />
-              修改模板
+              {selectedBuiltIn ? '编辑副本' : '修改模板'}
             </Button>
             <Button
               size="sm"
               variant="outline"
-              disabled={!hasSelection}
+              disabled={!hasSelection || selectedBuiltIn}
               onClick={handleDelete}
               className="text-red-600 border-red-200 hover:bg-red-50"
             >
@@ -324,7 +393,7 @@ export default function TemplateListPage() {
                 </tr>
               </thead>
               <tbody>
-                {templates.map((t) => (
+                {visibleTemplates.map((t) => (
                   <tr
                     key={t.id}
                     className={`border-t border-slate-100 cursor-pointer transition-colors ${
@@ -342,6 +411,11 @@ export default function TemplateListPage() {
                       <div className="flex items-center gap-2">
                         <FileText className="w-4 h-4 text-blue-500" />
                         <span className="font-medium text-slate-800">{t.name}</span>
+                        {t.builtIn && (
+                          <Badge variant="outline" className="bg-slate-100 text-slate-600 border-0 text-xs">
+                            内置
+                          </Badge>
+                        )}
                       </div>
                     </td>
                     <td className="py-2.5 px-4">
@@ -354,7 +428,7 @@ export default function TemplateListPage() {
                 ))}
               </tbody>
             </table>
-            {templates.length === 0 && (
+            {visibleTemplates.length === 0 && (
               <div className="py-16 text-center text-slate-400 text-sm">
                 <FileText className="w-10 h-10 mx-auto mb-2 text-slate-300" />
                 该分类下暂无模板

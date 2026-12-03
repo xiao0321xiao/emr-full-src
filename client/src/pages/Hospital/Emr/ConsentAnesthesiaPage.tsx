@@ -1,6 +1,6 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect } from 'react';
 import { formatAge } from '@shared/utils/age';
-import { getPatientNoLabel, formatPatientLine } from '@client/src/utils/patient-info';
+import { getPatientNoLabel, formatPatientLine, resolvePatientDisplayNo } from '@client/src/utils/patient-info';
 import { getPatientStayInfo } from '@client/src/utils/patient-stay-info';
 import { toast } from 'sonner';
 import {
@@ -43,8 +43,8 @@ import { ConsentPatientInfoBar } from './components/ConsentPatientInfoBar';
 import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { type Patient } from '@client/src/data/patients';
-import SearchableSelect from '@client/src/components/SearchableSelect';
-import { getIcd10Entries, type IcdEntry, formatDiagnosisDualCode, lookupIcd11ByName } from '@client/src/data/icd-search';
+import { DiagnosisSelect } from '@client/src/components/selectors/DiagnosisSelect';
+import { formatDiagnosisDualCode, lookupIcd11ByName } from '@client/src/data/icd-search';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { formatSurgeriesList } from '@client/src/utils/surgery-code';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
@@ -223,22 +223,6 @@ export default function ConsentAnesthesiaPage() {
   const [surgeryPickerOpen, setSurgeryPickerOpen] = useState(false);
   const [surgeryPickerTargetIndex, setSurgeryPickerTargetIndex] = useState<number>(0);
 
-  const [customDiagnoses, setCustomDiagnoses] = useState<DiagnosisOption[]>([]);
-
-  const allDiagnosisOptions = useMemo(() => {
-    const icdItems: DiagnosisOption[] = getIcd10Entries().map((entry: IcdEntry) => ({
-      key: entry.key,
-      name: entry.name,
-      code: entry.code,
-    }));
-    const customMap = new Map<string, DiagnosisOption>();
-    for (const c of customDiagnoses) customMap.set(c.key, c);
-    for (const it of icdItems) {
-      if (!customMap.has(it.key)) customMap.set(it.key, it);
-    }
-    return Array.from(customMap.values());
-  }, [customDiagnoses]);
-
   const handleSelectSurgery = (items: SurgeryEntry[]) => {
     if (items.length > 0) {
       const item = items[0];
@@ -273,7 +257,7 @@ export default function ConsentAnesthesiaPage() {
       patientAge: patient ? String(patient.age) : '',
       department: patient?.department ?? '',
       bedNo: patient?.bedNo ?? '',
-      patientNo: patient?.patientNo ?? '',
+      patientNo: resolvePatientDisplayNo(patient),
       preDiagnosis: formatDiagnosisString(diagItems),
       preDiagnosisItems: diagItems,
       surgeries: [''],
@@ -291,7 +275,6 @@ export default function ConsentAnesthesiaPage() {
       doctorSigned: false,
       doctorName: '',
     }));
-    setCustomDiagnoses(diagItems);
   };
 
   const toggleRisk = (riskId: string) => {
@@ -597,46 +580,25 @@ export default function ConsentAnesthesiaPage() {
               <div className="mb-4">
                 <label className="text-sm font-bold text-slate-700 mb-2 block">术前诊断</label>
                 <div className="print:hidden">
-                  <SearchableSelect<DiagnosisOption>
-                    items={allDiagnosisOptions}
+                  <DiagnosisSelect
+                    multiple
+                    placeholder="搜索诊断名称或ICD编码，如：高血压、糖尿病、I10、E11"
                     value={form.preDiagnosisItems.map((it: DiagnosisOption) => it.key)}
+                    selected={form.preDiagnosisItems.map((it: DiagnosisOption) => ({
+                      id: it.key,
+                      name: it.name,
+                      code: it.code,
+                      icdType: 'ICD-10',
+                    }))}
                     onChange={(items) => {
                       const arr = Array.isArray(items) ? items : [items];
+                      const next = arr.map((it) => ({ key: it.id, name: it.name, code: it.code }));
                       setForm((prev) => ({
                         ...prev,
-                        preDiagnosisItems: arr,
-                        preDiagnosis: formatDiagnosisString(arr),
+                        preDiagnosisItems: next,
+                        preDiagnosis: formatDiagnosisString(next),
                       }));
                     }}
-                    searchKeys={['name', 'code']}
-                    labelKey="name"
-                    valueKey="key"
-                    subLabelKey="code"
-                    placeholder="搜索诊断名称或ICD编码，如：高血压、糖尿病、I10、E11"
-                    multiple
-                    showChips
-                    allowCreate
-                    onCreate={(kw: string) => {
-                      const newItem: DiagnosisOption = {
-                        key: `custom-${Date.now()}-${kw}`,
-                        name: kw,
-                        code: '',
-                      };
-                      setCustomDiagnoses((prev: DiagnosisOption[]) => [...prev, newItem]);
-                      setForm((prev) => {
-                        const newItems = [...prev.preDiagnosisItems, newItem];
-                        return {
-                          ...prev,
-                          preDiagnosisItems: newItems,
-                          preDiagnosis: formatDiagnosisString(newItems),
-                        };
-                      });
-                    }}
-                    renderItem={(item: DiagnosisOption, _selected: boolean) => (
-                      <span className="text-sm font-medium text-slate-800 truncate">
-                        {item.name}
-                      </span>
-                    )}
                   />
                 </div>
                 <div className="hidden print:block text-sm text-slate-800 min-h-[24px] leading-relaxed p-2 border-b border-slate-200">
@@ -652,6 +614,7 @@ export default function ConsentAnesthesiaPage() {
                     '__________'
                   )}
                 </div>
+              </div>
 
               <div className="mb-4">
                 <label className="text-sm font-bold text-slate-700 mb-2 block">拟行手术</label>
@@ -836,7 +799,6 @@ export default function ConsentAnesthesiaPage() {
                   </div>
                   )}
                  </div>
-               </div>
                <div className="flex items-end justify-between pt-3 border-t border-dashed border-slate-300 flex-wrap gap-2">
                   <SignatureSelect
                     role="doctor"

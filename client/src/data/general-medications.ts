@@ -12906,11 +12906,30 @@ export const GENERAL_MED_CATEGORIES: string[] = [
   '中成药',
 ];
 
-// 按 key 快速查找
+// 按 key 快速查找；同一 key 存在重复录入时，合并剂型/规格/别名去重，避免覆盖丢失
 export const GENERAL_MEDS_BY_KEY: Record<string, GeneralMedication> =
   GENERAL_MEDICATIONS.reduce(
     (acc: Record<string, GeneralMedication>, med: GeneralMedication) => {
-      acc[med.key] = med;
+      const existing = acc[med.key];
+      if (!existing) {
+        acc[med.key] = med;
+        return acc;
+      }
+      const mergedSpecs = [...existing.specs];
+      for (const s of med.specs) {
+        const hit = mergedSpecs.find((x) => x.form === s.form && x.spec === s.spec);
+        if (hit) {
+          hit.manufacturers = [...new Set([...hit.manufacturers, ...s.manufacturers])];
+        } else {
+          mergedSpecs.push({ ...s, manufacturers: [...s.manufacturers] });
+        }
+      }
+      acc[med.key] = {
+        ...existing,
+        commonForms: [...new Set([...existing.commonForms, ...med.commonForms])],
+        specs: mergedSpecs,
+        aliases: [...new Set([...(existing.aliases || []), ...(med.aliases || [])])],
+      };
       return acc;
     },
     {},

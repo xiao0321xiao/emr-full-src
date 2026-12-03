@@ -1,6 +1,7 @@
 import type { GetAssessmentResponse } from '@shared/api.interface';
-import type { ScaleConfig, ScaleFactor } from '@client/src/data/scales';
-import { calculateScore } from '@client/src/utils/scoring';
+import { getScaleAssessor, type ScaleConfig, type ScaleFactor } from '@client/src/data/scales';
+import { calculateScore, findLevel, isAnswerSetComplete } from '@client/src/utils/scoring';
+import type { ScoringResult } from '@client/src/utils/scoring';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { formatAge } from './format-age';
 import { exportA4PagedImages } from './export-a4-image';
@@ -178,7 +179,7 @@ const getFileName = (scale: ScaleConfig, record: GetAssessmentResponse, ext: str
 };
 
 const recalcFactorScores = (scale: ScaleConfig, record: GetAssessmentResponse): Record<string, number> => {
-  if (!record.answers || record.answers.length === 0) return record.factorScores ?? {};
+  if (scale.legacyRecord || !record.answers || record.answers.length === 0 || !isAnswerSetComplete(scale, record.answers)) return record.factorScores ?? {};
   try {
     return calculateScore(scale, record.answers, record.gender).factorScores ?? {};
   } catch {
@@ -193,7 +194,9 @@ function isSignatureBlock(el: HTMLElement): boolean {
     if (el.classList.contains('signature-block')) return true;
     if (el.querySelector('.signature-block')) return true;
     const text = el.textContent || '';
-    return /心理咨询师[：:]/.test(text) && /评定者[：:]/.test(text) && el.children.length <= 6;
+    const hasLeft = /心理咨询师[：:]|测试人（?医师|护士|知情者*）?[：:]|评定者（?知情者*）?[：:]/.test(text);
+    const hasRight = /评定者[：:]|复核人（?医师|护士|知情者*）?[：:]|评定者（?知情者*）?[：:]/.test(text);
+    return hasLeft && hasRight && el.children.length <= 6;
   }
 
   function processChildren(
@@ -533,17 +536,20 @@ const getFactorSeverity = (
 
 const buildResultInterpretation = (
   scale: ScaleConfig,
-  totalScore: number,
+  totalScore: number | string,
   resultLevel: string,
   factorScores: Record<string, number>,
-  factorEntries: Array<[string, ScaleFactor]>,
+  factorEntries: Array<[string, ScaleFactor | null]>,
   recordDiagnosis = '',
+  missingSavedScore = false,
 ): string => {
   const parts: string[] = [];
 
-  if (scale.scoreRule.toStandard) {
+  if (missingSavedScore) {
+    parts.push('该答卷未答完整，历史等级与诊断仅供参考。');
+  } else if (scale.scoreRule.toStandard) {
     parts.push(
-      `本次测评标准分为 ${Number.isInteger(totalScore) ? totalScore : totalScore.toFixed(1)} 分。`,
+      `本次测评标准分为 ${Number.isInteger(totalScore) ? totalScore : Number(totalScore).toFixed(1)} 分。`,
     );
   } else {
     parts.push(`本次测评总分为 ${totalScore} 分。`);
@@ -582,7 +588,7 @@ const buildResultInterpretation = (
     const byName = levels.find((l) => l.level === resultLevel);
     const levelInfo =
       byName ||
-      levels.find((l) => totalScore >= l.min && totalScore <= l.max) ||
+      levels.find((l) => Number(totalScore) >= l.min && Number(totalScore) <= l.max) ||
       levels[0] ||
       null;
     const levelInfoMatchesLevel = byName?.level === resultLevel;
@@ -647,8 +653,16 @@ export function buildReportPrintHtml(
   record: GetAssessmentResponse,
   doctorName: string,
 ): string {
+  const scaleLegacyRecord = Boolean(scale.legacyRecord);
+  const answersComplete = isAnswerSetComplete(scale, record.answers || []);
+  const legacyRecord = scaleLegacyRecord || !answersComplete;
+  const incompleteAnswerWarning = !scaleLegacyRecord && !answersComplete;
   const factorScores = recalcFactorScores(scale, record);
-  const factorEntries = scale.factors ? Object.entries(scale.factors) : [];
+  const factorEntries: Array<[string, ScaleFactor | null]> = legacyRecord
+    ? Object.keys(factorScores).map((name) => [name, null])
+    : scale.factors
+      ? Object.entries(scale.factors)
+      : [];
   const isScl90 = scale.specialReport === 'scl90';
   const isEpq = scale.specialReport === 'epq';
   const isSds = scale.key === 'sds';
@@ -658,15 +672,32 @@ export function buildReportPrintHtml(
   const keepDimensionTogether = ['scl90', 'sas', 'gad7', 'mdq', 'hrsd', 'hamd_24'].includes(scale.key);
   const userName = record.isAnonymous ? '匿名' : record.userName;
   const testDate = formatDate(record.createdAt);
-  const recalculatedResult = calculateScore(scale, record.answers || [], record.gender);
-  const totalScore = recalculatedResult.totalScore ?? record.totalScore ?? 0;
+  let recalculatedResult: ScoringResult | null = null;
+  if (!legacyRecord) {
+    try {
+      recalculatedResult = calculateScore(scale, record.answers || [], record.gender);
+    } catch {
+      // 计分异常时回退库内旧值，避免打断导出
+      recalculatedResult = null;
+    }
+  }
+  const savedTotalScore: number | null =
+    typeof record.totalScore === 'number' && !Number.isNaN(record.totalScore) ? record.totalScore : null;
+  const savedRawScore: number | null =
+    typeof record.rawScore === 'number' && !Number.isNaN(record.rawScore) ? record.rawScore : null;
+  const missingSavedScore = incompleteAnswerWarning && savedTotalScore === null;
+  const totalScore = legacyRecord
+    ? savedTotalScore ?? 0
+    : recalculatedResult?.totalScore ?? savedTotalScore ?? 0;
   const rawTotalScore =
-    typeof recalculatedResult.rawScore === 'number'
+    typeof recalculatedResult?.rawScore === 'number'
       ? recalculatedResult.rawScore
-      : typeof record.rawScore === 'number'
-        ? record.rawScore
-        : totalScore;
+      : savedRawScore ?? totalScore;
+  const displayTotalScore: number | string = missingSavedScore ? '-' : totalScore;
+  const displayRawTotalScore: number | string = missingSavedScore ? '-' : rawTotalScore;
   const isStandardized = Boolean(scale.scoreRule.toStandard);
+  const standardScore = isStandardized ? totalScore : rawTotalScore;
+  const displayStandardScore: number | string = missingSavedScore ? '-' : standardScore;
   // Word 与页面报告统一使用重算后的等级/诊断，避免旧记录的 result_level 与当前计分口径不一致
   const resultLevel = recalculatedResult?.resultLevel || record.resultLevel || '-';
   const resultDiagnosis = recalculatedResult?.resultDiagnosis || record.resultDiagnosis || '';
@@ -685,6 +716,7 @@ export function buildReportPrintHtml(
     factorScores,
     factorEntries,
     resultDiagnosis,
+    missingSavedScore,
   );
   const scoreLevels = scale.scoreRule.levels ?? [];
 
@@ -734,40 +766,65 @@ export function buildReportPrintHtml(
       )
     : factorEntries;
 
-  const sigName = (doctorName || '').trim() || '未签';
-  const sigUrl = sigName === '未签' ? '' : getDoctorSignature(sigName);
   const sigHeight = 44;
-  const sigHtml = sigUrl
-    ? `<img src="${sigUrl}" alt="签名" height="${sigHeight}" style="display:inline-block;height:${sigHeight}px;width:auto;max-height:${sigHeight}px;max-width:180px;object-fit:contain;vertical-align:middle;" />`
-    : sigName;
+  const sigHtmlFor = (raw: string) => {
+    const name = (raw || '').trim() || '未签';
+    if (name === '未签') return name;
+    const url = getDoctorSignature(name);
+    return `<img src="${url}" alt="签名" height="${sigHeight}" style="display:inline-block;height:${sigHeight}px;width:auto;max-height:${sigHeight}px;max-width:180px;object-fit:contain;vertical-align:middle;" />`;
+  };
+  // 双签：优先记录已保存的测试人/复核人，缺失回退传入医生名
+  const testerSigHtml = sigHtmlFor(record.testerName || doctorName);
+  const reviewerSigHtml = sigHtmlFor(record.reviewerName || doctorName);
+  const assessor = scale.assessor ?? getScaleAssessor(scale.name);
+  const signLabels: [string, string] =
+    assessor === 'doctor'
+      ? ['测试人（医师）', '复核人（医师）']
+      : assessor === 'nurse'
+        ? ['测试人（护士）', '复核人（护士）']
+        : assessor === 'informant'
+          ? ['评定者（知情者）', '评定者（知情者）']
+          : ['心理咨询师', '评定者'];
 
   // 因子表格行
   const factorRows = epqFactorEntries.length > 0
-    ? epqFactorEntries.map(([name, factor]: [string, ScaleFactor]) => {
+    ? epqFactorEntries.map(([name, factor]: [string, ScaleFactor | null]) => {
         const epqKey = name.trim().charAt(0).toUpperCase();
         const raw = isEpq ? (epqRawScores[epqKey] ?? 0) : (factorScores[name] ?? 0);
-        const count = factor.count || 1;
+        const count = factor?.count || 1;
         // SCL-90 等带 norm 的因子，recalcFactorScores 返回的已经是均分，
         // 不能再除一次题目数，否则 Word 会显示“60 / 0.42”，与页面“60 / 5.00”不一致。
         const avg =
-          factor.norm !== undefined || scale.scoreRule.factorCutOff !== undefined
+          factor?.norm !== undefined ||
+          scale.averageScore ||
+          scale.scoreRule.factorCutOff !== undefined
             ? raw
             : count > 0
               ? raw / count
               : raw;
         const tScore = isEpq ? epqTScores[epqKey] : undefined;
-        const severity = isEpq && typeof tScore === 'number'
+        const severity = scale.key === 'mdq'
+          ? {
+              level: raw > 0 ? '阳性' : '阴性',
+              color: raw > 0 ? '#dc3545' : '#28a745',
+            }
+          : isEpq && typeof tScore === 'number'
           ? {
               level: getEpqLevel(tScore, epqKey),
               color: getEpqLevel(tScore, epqKey) === '中间型' ? '#38a169' : '#dd6b20',
             }
-          : getFactorSeverity(
-              name,
-              raw,
-              scale.factors,
-              scale.scoreRule.factorCutOff,
-              scale.optionType,
-            );
+          : scale.averageScore
+            ? (() => {
+                const level = findLevel(raw, scale.scoreRule.levels ?? []);
+                return { level: level.level, color: level.color || '#333' };
+              })()
+            : getFactorSeverity(
+                name,
+                raw,
+                scale.factors,
+                scale.scoreRule.factorCutOff,
+                scale.optionType,
+              );
         const level = severity.level;
         const lvlColor = severity.color;
         const scoreDisplay = isScl90
@@ -787,7 +844,7 @@ export function buildReportPrintHtml(
           <td style="border:1px solid #a0aec0;padding:${isEpq ? '4px 8px' : isSds ? '1px 4px' : '2px 6px'};text-align:center;">${name}</td>
           <td style="border:1px solid #a0aec0;padding:${isEpq ? '4px 8px' : isSds ? '1px 4px' : '2px 6px'};text-align:center;white-space:nowrap;">${scoreDisplay}</td>
           <td style="border:1px solid #a0aec0;padding:${isEpq ? '4px 8px' : isSds ? '1px 4px' : '2px 6px'};text-align:center;color:${lvlColor};white-space:nowrap;">${level}</td>
-          <td style="border:1px solid #a0aec0;padding:${isEpq ? '4px 8px' : isSds ? '1px 4px' : '2px 6px'};text-align:left;font-size:${isSds ? '10.5px' : '12px'};color:#555;">${factor.desc || '-'}</td>
+          <td style="border:1px solid #a0aec0;padding:${isEpq ? '4px 8px' : isSds ? '1px 4px' : '2px 6px'};text-align:left;font-size:${isSds ? '10.5px' : '12px'};color:#555;">${factor?.desc || '-'}</td>
         </tr>`;
       }).join('')
     : '';
@@ -836,12 +893,14 @@ export function buildReportPrintHtml(
     </tr>
   </table>
 
+  ${incompleteAnswerWarning ? `<div style="margin:8px 0;padding:10px 12px;border:1px solid #f6ad55;border-radius:8px;background:#fffaf0;color:#9c4221;font-size:13px;line-height:1.6;">该答卷存在未答题目，以下分数与等级按历史保存结果展示，不作为完整临床评定依据。</div>` : ''}
+
   <div style="margin-bottom:6px;margin-top:${compactHeader ? '12px' : '20px'};">
     <div style="font-size:15px;font-weight:700;color:#2b6cb0;margin-bottom:6px;padding-left:8px;border-left:4px solid #2b6cb0;">测验结果</div>
     <div style="padding:10px 14px;background:#f7fafc;border:1px solid #e2e8f0;border-radius:4px;font-size:14px;line-height:1.6;">
       ${isStandardized
-        ? `<div><span style="font-weight:600;">总粗分：</span><span style="font-weight:700;font-size:18px;">${rawTotalScore}</span><span style="font-weight:600;margin-left:24px;">标准分：</span><span style="font-weight:700;font-size:18px;">${totalScore}</span></div>`
-        : `<div><span style="font-weight:600;">总分：</span><span style="font-weight:700;font-size:18px;">${totalScore}</span></div>`}
+        ? `<div><span style="font-weight:600;">总粗分：</span><span style="font-weight:700;font-size:18px;">${displayRawTotalScore}</span><span style="font-weight:600;margin-left:24px;">标准分：</span><span style="font-weight:700;font-size:18px;">${displayTotalScore}</span></div>`
+        : `<div><span style="font-weight:600;">总粗分：</span><span style="font-weight:700;font-size:18px;">${displayRawTotalScore}</span><span style="font-weight:600;margin-left:24px;">标准分：</span><span style="font-weight:700;font-size:18px;">${displayStandardScore}</span></div>`}
       ${isEpq ? '' : `<div><span style="font-weight:600;">严重程度：</span><span style="font-weight:700;color:${levelColor};">${resultLevel}</span></div>`}
       ${isEpq ? '' : `<div><span style="font-weight:600;">临床诊断提示：</span>${resultDiagnosis}</div>`}
     </div>
@@ -858,7 +917,7 @@ export function buildReportPrintHtml(
   <div style="margin-bottom:6px;">
     <div style="font-size:15px;font-weight:700;color:#2b6cb0;margin-bottom:6px;padding-left:8px;border-left:4px solid #2b6cb0;">得分梯度</div>
     <div style="font-size:14px;line-height:1.9;">
-      <div><span style="font-weight:700;">总分 ${totalScore} 分</span><span style="margin-left:12px;color:${levelColor};font-weight:700;">${resultLevel}</span></div>
+      <div><span style="font-weight:700;">总分 ${displayTotalScore} 分</span><span style="margin-left:12px;color:${levelColor};font-weight:700;">${resultLevel}</span></div>
       <div style="margin-top:6px;font-size:12px;color:#4a5568;">临床分界值参考：${scoreLevels.map((l) => `${l.level}（${l.min}-${l.max}分）`).join('；')}</div>
     </div>
   </div>` : ''}
@@ -907,10 +966,10 @@ export function buildReportPrintHtml(
 
   <table border="0" style="width:100%;margin-top:${isScl90 ? '0' : '2px'};font-size:${isScl90 ? '13px' : '14px'};line-height:${isScl90 ? '1.35' : '1.6'};border:none;border-collapse:collapse;">
     <tr>
-      <td style="width:12%;border:none;padding:0;text-align:left;white-space:nowrap;vertical-align:bottom;">心理咨询师：</td>
-      <td style="width:22%;height:${sigHeight}px;border:none;border-bottom:1px solid #4a5568;padding:0 0 2px 0;text-align:left;vertical-align:bottom;">${sigHtml}</td>
-      <td style="width:9%;border:none;padding:0 0 0 6px;text-align:left;white-space:nowrap;vertical-align:bottom;">评定者：</td>
-      <td style="width:22%;height:${sigHeight}px;border:none;border-bottom:1px solid #4a5568;padding:0 0 2px 0;text-align:left;vertical-align:bottom;">${sigHtml}</td>
+      <td style="width:12%;border:none;padding:0;text-align:left;white-space:nowrap;vertical-align:bottom;">${signLabels[0]}：</td>
+      <td style="width:22%;height:${sigHeight}px;border:none;border-bottom:1px solid #4a5568;padding:0 0 2px 0;text-align:left;vertical-align:bottom;">${testerSigHtml}</td>
+      <td style="width:9%;border:none;padding:0 0 0 6px;text-align:left;white-space:nowrap;vertical-align:bottom;">${signLabels[1]}：</td>
+      <td style="width:22%;height:${sigHeight}px;border:none;border-bottom:1px solid #4a5568;padding:0 0 2px 0;text-align:left;vertical-align:bottom;">${reviewerSigHtml}</td>
       <td style="width:35%;border:none;padding:0;text-align:right;white-space:nowrap;vertical-align:bottom;color:#4a5568;">日期：${testDate}</td>
     </tr>
   </table>

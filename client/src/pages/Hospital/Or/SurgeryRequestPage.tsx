@@ -533,7 +533,6 @@ export default function SurgeryRequestPage() {
         .map((d) => d.name)
         .filter(Boolean)
         .join('、');
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
       const { diagnosis: _diagIds, diagnosisItems, surgeonTitle: _st, assistantTitle: _at, surgeryCode: _sc, ...rest } = form;
       const primary = primarySurgery;
       // 保存前过滤 UUID 格式的编号（住院号/门诊号/病历号）
@@ -2375,7 +2374,7 @@ export default function SurgeryRequestPage() {
         open={createOpen}
         onOpenChange={setCreateOpen}
         title="新建手术申请"
-        paperPadding="15mm 18mm"
+        paperPadding="20mm"
         footerActions={
           <>
             <Button variant="outline" onClick={() => { setCreateOpen(false); resetForm(); }}>
@@ -3079,7 +3078,7 @@ export default function SurgeryRequestPage() {
         open={editOpen}
         onOpenChange={(o) => { if (!o) { setEditOpen(false); resetForm(); } }}
         title="编辑手术申请"
-        paperPadding="15mm 18mm"
+        paperPadding="20mm"
         footerActions={
           <>
             <Button variant="outline" onClick={() => { setEditOpen(false); resetForm(); }}>

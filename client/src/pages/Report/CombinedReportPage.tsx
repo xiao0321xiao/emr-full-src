@@ -171,6 +171,18 @@ interface Scl90FactorRow {
   desc: string;
 }
 
+// 与单报告闸门一致：非 legacy、有答案时按最新算法重算；重算失败/无答案返回 null，调用方回退库内旧值
+function recalcAssessment(record: GetAssessmentResponse) {
+  const answers = Array.isArray(record.answers) ? (record.answers as number[]) : [];
+  const cfg = (scales as Record<string, { legacyRecord?: boolean } | undefined>)[record.scaleKey];
+  if (!cfg || cfg.legacyRecord || answers.length === 0) return null;
+  try {
+    return calculateScore(cfg as never, answers, record.gender);
+  } catch {
+    return null;
+  }
+}
+
 function getScl90FactorRows(record: GetAssessmentResponse): Scl90FactorRow[] {
   const cfg = scales.scl90;
   if (!cfg?.factors) return [];
@@ -227,7 +239,9 @@ function getScl90PositiveSummary(record: GetAssessmentResponse): { positiveItems
     positiveSum = Math.max(0, total - 90);
   }
   const positiveAvg = positiveItems > 0 ? positiveSum / positiveItems : 0;
-  const isPositive = (record.totalScore ?? 0) >= 160 || positiveItems >= 43;
+  const recalc = recalcAssessment(record);
+  const totalForPositive = typeof recalc?.totalScore === 'number' ? recalc.totalScore : (record.totalScore ?? 0);
+  const isPositive = totalForPositive >= 160 || positiveItems >= 43;
   return {
     positiveItems,
     positiveAvg: Math.round(positiveAvg * 100) / 100,
@@ -236,12 +250,13 @@ function getScl90PositiveSummary(record: GetAssessmentResponse): { positiveItems
 }
 
 function getScl90ClinicalConclusion(record: GetAssessmentResponse): { level: string; diagnosis: string } {
-  const total = record.totalScore ?? 0;
+  const recalc = recalcAssessment(record);
+  const total = typeof recalc?.totalScore === 'number' ? recalc.totalScore : record.totalScore ?? 0;
   const levels = scales.scl90?.scoreRule?.levels ?? [];
   const hit = levels.find((level) => total >= level.min && total <= level.max) ?? levels[levels.length - 1];
   return {
-    level: hit?.level || record.resultLevel || '-',
-    diagnosis: hit?.diagnosis || record.resultDiagnosis || '-',
+    level: recalc?.resultLevel || hit?.level || record.resultLevel || '-',
+    diagnosis: recalc?.resultDiagnosis || hit?.diagnosis || record.resultDiagnosis || '-',
   };
 }
 
@@ -390,6 +405,8 @@ const CombinedReportPage: React.FC = () => {
   const age = ageParam || (firstRecord?.age ? `${firstRecord.age} 岁` : '-');
   const outpatientNoDisplay = outpatientNo || '-';
   const doctorName = applyDoctor || profile.name.trim() || DEFAULT_DOCTORS[0]?.name || '';
+  const testerName = firstRecord?.testerName?.trim() || doctorName;
+  const reviewerName = firstRecord?.reviewerName?.trim() || '';
   const testSite = '线上测试';
   const testDate = firstRecord?.createdAt ? formatDate(firstRecord.createdAt) : '-';
   const testItemCount = displayRecords.length;
@@ -415,7 +432,8 @@ const CombinedReportPage: React.FC = () => {
     return `${y}年${m}月${day}日 ${h}:${min}:${s}`;
   })();
 
-  const signatureUrl = getDoctorSignature(doctorName);
+  const signatureUrl = getDoctorSignature(testerName);
+  const reviewerSignatureUrl = reviewerName ? getDoctorSignature(reviewerName) : '';
 
   const toggleRecord = (id: string) => {
     setSelectedRecordIds((prev) => {
@@ -442,7 +460,7 @@ const CombinedReportPage: React.FC = () => {
   };
 
   const handlePrint = async () => {
-    await preloadSignatures([doctorName]);
+    await preloadSignatures([testerName, reviewerName].filter(Boolean));
     if (!reportRef.current) return;
 
     const srcNode = reportRef.current;
@@ -983,9 +1001,21 @@ const CombinedReportPage: React.FC = () => {
                   ? `${formatDate(completedAtTime.toISOString())} ${String(completedAtTime.getHours()).padStart(2, '0')}:${String(completedAtTime.getMinutes()).padStart(2, '0')}`
                   : '-';
                 const scl90Conclusion = record.scaleKey === 'scl90' ? getScl90ClinicalConclusion(record) : null;
-                const clinicalConclusion = scl90Conclusion
-                  ? scl90Conclusion.diagnosis
-                  : record.resultDiagnosis || record.resultLevel || '-';
+                const epqResult = record.scaleKey === 'epq' ? calcEpqResult(record) : null;
+                const recalcRecord = recalcAssessment(record);
+                const displayTotal = typeof recalcRecord?.totalScore === 'number' ? recalcRecord.totalScore : record.totalScore;
+                const clinicalConclusion =
+                  recalcRecord?.resultDiagnosis ||
+                  scl90Conclusion?.diagnosis ||
+                  record.resultDiagnosis ||
+                  record.resultLevel ||
+                  '-';
+                // 解读正文：分级解读优先，其次重算诊断，最后库内旧值；显隐与内容同一闸门，避免旧值为空时漏掉重算/分级解读
+                const diagnosisText =
+                  getLevelInterpretation(record.scaleKey, displayTotal ?? 0) ||
+                  recalcRecord?.resultDiagnosis ||
+                  record.resultDiagnosis ||
+                  '';
 
                 return (
                   <div
@@ -1019,17 +1049,19 @@ const CombinedReportPage: React.FC = () => {
                     >
                       <thead>
                         <tr>
-                          <th style={tableThStyle}>总分</th>
-                          <th style={tableThStyle}>得分范围</th>
-                          <th style={tableThStyle}>临床判断</th>
+                          <th style={tableThStyle}>{epqResult?.hasData ? '人格类型' : '总分'}</th>
+                          <th style={tableThStyle}>{epqResult?.hasData ? '维度' : '得分范围'}</th>
+                          <th style={tableThStyle}>{epqResult?.hasData ? '倾向' : '临床判断'}</th>
                         </tr>
                       </thead>
                       <tbody>
                         <tr>
-                          <td style={tableTdCenter}>{record.totalScore}</td>
-                          <td style={tableTdCenter}>{scoreRange}</td>
+                          <td style={tableTdCenter}>{epqResult?.hasData ? (epqResult.temperament || '—') : displayTotal}</td>
+                          <td style={tableTdCenter}>{epqResult?.hasData ? '—' : scoreRange}</td>
                           <td style={{ ...tableTdLeft, color: getLevelColor(clinicalConclusion), fontWeight: 600 }}>
-                            {clinicalConclusion}
+                            {epqResult?.hasData
+                              ? `E：${epqResult.levels.E || '-'}；N：${epqResult.levels.N || '-'}`
+                              : clinicalConclusion}
                           </td>
                         </tr>
                         <tr>
@@ -1236,7 +1268,7 @@ const CombinedReportPage: React.FC = () => {
                     >
                       结果解读
                     </div>
-                    {record.resultDiagnosis && (
+                    {diagnosisText && (
                       <div
                         style={{
                           fontSize: '13px',
@@ -1246,10 +1278,10 @@ const CombinedReportPage: React.FC = () => {
                           marginTop: '4px',
                         }}
                       >
-                        {getLevelInterpretation(record.scaleKey, record.totalScore ?? 0) || record.resultDiagnosis}
+                        {diagnosisText}
                       </div>
                     )}
-                    {record.resultSuggestion && (
+                    {(recalcRecord?.resultSuggestion || record.resultSuggestion) && (
                       <div
                         style={{
                           fontSize: '13px',
@@ -1259,7 +1291,7 @@ const CombinedReportPage: React.FC = () => {
                           marginTop: '4px',
                         }}
                       >
-                        建议：{record.resultSuggestion}
+                        建议：{recalcRecord?.resultSuggestion || record.resultSuggestion}
                       </div>
                     )}
                   </div>
@@ -1274,7 +1306,7 @@ const CombinedReportPage: React.FC = () => {
               <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap' }}>
                 <span style={{ display: 'inline-block', width: '4.6em', textAlign: 'justify', textAlignLast: 'justify', fontSize: '14px' }}>主 试 人：</span>
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                  {doctorName || '未签'}
+                  {testerName || '未签'}
                   {signatureUrl && (
                     <img
                       src={signatureUrl}
@@ -1292,6 +1324,29 @@ const CombinedReportPage: React.FC = () => {
                   )}
                 </span>
               </div>
+              {reviewerName && (
+                <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap' }}>
+                  <span style={{ display: 'inline-block', width: '4.6em', textAlign: 'justify', textAlignLast: 'justify', fontSize: '14px' }}>复 核 人：</span>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                    {reviewerName}
+                    {reviewerSignatureUrl && (
+                      <img
+                        src={reviewerSignatureUrl}
+                        alt="复核人签名"
+                        style={{
+                          height: '28px',
+                          maxWidth: '120px',
+                          objectFit: 'contain',
+                          pointerEvents: 'none',
+                        }}
+                        onError={(e) => {
+                          (e.target as HTMLImageElement).style.display = 'none';
+                        }}
+                      />
+                    )}
+                  </span>
+                </div>
+              )}
               <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap', fontSize: '13px' }}>
                 <span style={{ display: 'inline-block', width: '4.6em', textAlign: 'justify', textAlignLast: 'justify', fontSize: '13px' }}>报告日期：</span>
                 <span>{reportDateText}</span>

@@ -3,9 +3,10 @@ import { formatAge } from '@shared/utils/age';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import { ErrorBoundary } from 'react-error-boundary';
 import { logger } from '@lark-apaas/client-toolkit/logger';
-import { adminGetAssessment, adminDeleteAssessment } from '@client/src/api';
+import { adminGetAssessment, adminDeleteAssessment, saveAssessmentSignatures } from '@client/src/api';
 import { useAdminAuth } from '@client/src/hooks/useAdminAuth';
 import { scales } from '@client/src/data/scales';
+import { ensureScaleWithQuestions, legacyScaleFromRecord } from '@client/src/utils/scale-generic-template';
 import ReportContent from '@client/src/components/ReportContent';
 import type { GetAssessmentResponse } from '@shared/api.interface';
 import { toast } from 'sonner';
@@ -30,8 +31,18 @@ const AdminReportPage: React.FC = () => {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [viewMode, setViewMode] = useState(false);
-  const [signDoctorName, setSignDoctorName] = useState<string | null>(null);
+  const [testerName, setTesterName] = useState<string | null>(null);
+  const [reviewerName, setReviewerName] = useState<string | null>(null);
   const [signDate, setSignDate] = useState<string>('');
+
+  /* 双签名回写测评记录（测试人/复核人独立保存）；失败仅记日志，不阻断预览 */
+  const persistSignatures = (tester: string | null, reviewer: string | null) => {
+    if (!id) return;
+    void saveAssessmentSignatures(id, {
+      testerName: tester ?? undefined,
+      reviewerName: reviewer ?? undefined,
+    }).catch((e) => logger.error('回写双签名失败', e));
+  };
 
   useEffect(() => {
     if (!isAdmin) {
@@ -46,6 +57,8 @@ const AdminReportPage: React.FC = () => {
       try {
         const result = await adminGetAssessment(id);
         setRecord(result);
+        setTesterName(result.testerName || null);
+        setReviewerName(result.reviewerName || null);
       } catch (err: unknown) {
         logger.error('加载报告详情失败', err);
         const axiosErr = err as { response?: { status?: number; data?: { error?: { message?: string } } } };
@@ -83,13 +96,16 @@ const AdminReportPage: React.FC = () => {
     }
   };
 
-  // 基本字段校验：仅当连总分都没有时才判定为不完整
-  // resultLevel / resultDiagnosis 为空时仍可展示基础报告（部分量表或早期记录）
-  const isRecordIncomplete = record && (
-    typeof record.totalScore !== 'number'
-  );
+  // 未完成历史答卷允许 totalScore/rawScore 为 null；
+  // 仅在缺少等级结果时回退基础信息页，诊断/建议缺失由报告层兜底。
+  const isRecordIncomplete = record && !record.resultLevel;
 
-  const scale = record ? scales[record.scaleKey] : null;
+  const answersCount = Array.isArray(record?.answers) ? record.answers!.length : 0;
+  const scale = record
+    ? record.scaleKey === 'dast' && scales.dast_full && answersCount === scales.dast_full.total
+      ? ensureScaleWithQuestions(scales.dast_full)
+      : scales[record.scaleKey] ?? legacyScaleFromRecord(record)
+    : null;
 
   // 报告渲染错误的兜底 UI
   const reportErrorFallback = (params: { error: unknown }) => {
@@ -205,15 +221,21 @@ const AdminReportPage: React.FC = () => {
                   record={record}
                   showReliability={true}
                   editable
-                  signDoctorName={signDoctorName || undefined}
+                  testerName={testerName || undefined}
+                  reviewerName={reviewerName || undefined}
                   signDate={signDate}
-                  onSignChange={(doctorName) => {
-                    setSignDoctorName(doctorName);
-                    if (doctorName) {
+                  onTesterChange={(name) => {
+                    setTesterName(name);
+                    if (name) {
                       setSignDate(new Date().toISOString());
                     } else {
                       setSignDate('');
                     }
+                    persistSignatures(name, reviewerName);
+                  }}
+                  onReviewerChange={(name) => {
+                    setReviewerName(name);
+                    persistSignatures(testerName, name);
                   }}
                 />
               </ErrorBoundary>
@@ -348,15 +370,21 @@ const AdminReportPage: React.FC = () => {
                     record={record}
                     showReliability={true}
                     editable
-                    signDoctorName={signDoctorName || undefined}
+                    testerName={testerName || undefined}
+                    reviewerName={reviewerName || undefined}
                     signDate={signDate}
-                    onSignChange={(doctorName) => {
-                      setSignDoctorName(doctorName);
-                      if (doctorName) {
+                    onTesterChange={(name) => {
+                      setTesterName(name);
+                      if (name) {
                         setSignDate(new Date().toISOString());
                       } else {
                         setSignDate('');
                       }
+                      persistSignatures(name, reviewerName);
+                    }}
+                    onReviewerChange={(name) => {
+                      setReviewerName(name);
+                      persistSignatures(testerName, name);
                     }}
                   />
                 </ErrorBoundary>

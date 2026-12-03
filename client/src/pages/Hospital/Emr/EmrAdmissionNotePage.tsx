@@ -20,9 +20,10 @@ import { Switch } from '@client/src/components/ui/switch';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
-import { printDocument, buildPrintInfoBar } from './utils/print-utils';
+import { printDocument, buildPrintInfoBar, escapePrintHtml } from './utils/print-utils';
 import { showConfirm } from '@lark-apaas/client-toolkit';
 import PatientSelect from '@client/src/components/PatientSelect';
+import AiDocWriterPanel from '@client/src/components/emr/AiDocWriterPanel';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { buildPrintHeaderHtml, EMR_HEADER_CSS } from '@client/src/utils/print-header';
@@ -33,7 +34,7 @@ import {
   EmrSignatureBlock,
   formatDateTime,
   formatDate,
-  getNowDateTimeString,
+  getTodayDateString,
 } from './components/EmrDocumentHeader';
 import * as hisApi from '@client/src/api/his';
 import { logger } from '@lark-apaas/client-toolkit/logger';
@@ -184,7 +185,7 @@ export default function EmrAdmissionNotePage() {
   };
 
   const buildPrintHtml = (): string => {
-    const today = getNowDateTimeString();
+    const today = getTodayDateString();
     const hName = hospitalName || HOSPITAL_NAME;
     const hEn = hospitalEnName || HOSPITAL_EN;
     const emblemUrl = typeof window !== 'undefined'
@@ -207,11 +208,12 @@ export default function EmrAdmissionNotePage() {
   @page { size: A4 portrait; margin: 20mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
   ${EMR_HEADER_CSS}
-  .print-letterhead { position: relative; padding-bottom: 4px; margin-bottom: 12px; border-bottom: 1.5px solid #334155; }
+  .print-letterhead { position: relative; padding-bottom: 4px; margin-bottom: 12px; }
   .print-title { color: #1e293b; }
-  .print-patient-bar { display: flex; justify-content: space-between; align-items: stretch; font-size: 11.5px; color: #1a202c; padding: 4px 0; line-height: 1.5; font-family: "SimSun", "宋体", serif; gap: 0; border-bottom: 1.5px solid #334155; }
-  .print-patient-bar .print-info-item { flex: 1 1 0; border: 1px solid #334155; border-right: none; padding: 2px 6px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11.5px; line-height: 1.5; box-sizing: border-box; display: flex; align-items: center; justify-content: center; }
-  .print-patient-bar .print-info-item:first-child { border-left: 1px solid #334155; }
+  .print-patient-bar { display: block; font-size: 13px; color: #000; padding: 4px 0; line-height: 1.8; font-family: "SimSun", "宋体", serif; }
+  .print-info-row { display: flex; flex-wrap: wrap; align-items: center; }
+  .print-info-row + .print-info-row { margin-top: 2px; }
+  .print-patient-bar .print-info-item { display: inline-flex; align-items: center; white-space: nowrap; margin-right: 16px; font-size: 13px; line-height: 1.8; box-sizing: border-box; }
   .print-patient-bar .print-info-label { font-weight: 700; margin-right: 2px; }
   .print-patient-bar .print-info-value { flex: none; }
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; margin-top: 0; padding-top: 0; }
@@ -250,10 +252,11 @@ export default function EmrAdmissionNotePage() {
       { label: '床号', value: bedNo || '' },
       { label: patientNoLabel, value: patientNo || '' },
       { label: '入院日期', value: admitDateStr || '' },
+      { label: '出院日期', value: formatDate(patient?.dischargeDate) || '' },
     ])}
   </div>
   <div class="print-body">
-    <pre class="print-pre">${content.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>
+    <pre class="print-pre">${escapePrintHtml(content)}</pre>
   </div>
   <div class="print-sign-block">
     <div class="print-sign-row">
@@ -411,7 +414,7 @@ export default function EmrAdmissionNotePage() {
                 signingDoctor={signingDoctor}
                 signatureImgSrc={signingDoctor ? getSignatureByName(signingDoctor, 'doctor') : undefined}
                 dateValue={formatDate(new Date().toISOString())}
-                editable={!signingDoctor}
+                editable
                 onSelectDoctor={(name) => {
                   setSigningDoctor(name);
                   toast.success('医师签名成功');
@@ -426,7 +429,13 @@ export default function EmrAdmissionNotePage() {
         </CardContent>
       </Card>
 
-
+      <AiDocWriterPanel
+        docKey="admission"
+        docTitle="入院记录"
+        patient={patient}
+        currentText={content}
+        onApply={setContent}
+      />
     </div>
   );
 }

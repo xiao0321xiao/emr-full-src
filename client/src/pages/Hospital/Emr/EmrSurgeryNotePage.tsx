@@ -29,6 +29,7 @@ import { printDocument } from './utils/print-utils';
 import { showConfirm } from '@lark-apaas/client-toolkit';
 import { Image } from '@client/src/components/ui/image';
 import PatientSelect from '@client/src/components/PatientSelect';
+import AiDocWriterPanel from '@client/src/components/emr/AiDocWriterPanel';
 import { SurgeryPicker } from '@client/src/components/SurgeryPicker';
 import type { SurgeryEntry } from '@client/src/data/surgery-loader';
 import { type Patient } from '@client/src/data/patients';
@@ -373,8 +374,8 @@ img { max-width: 100%; }
         <div class="hospital-en">${hospitalEnName}</div>
       </div>
       <div class="print-patient-info">
-        <div>姓名：${patient?.name || ''} &nbsp; 性别：${patient?.gender || ''} &nbsp; 年龄：${formatAge(patient?.age)} &nbsp;</div>
-        <div>科室：${patient?.department || ''} &nbsp; 手术：${escapeHtml(surgeryDisplayText || '-')} &nbsp; ${getPatientNoLabel(patient?.patientNo || '')}：${patient?.patientNo || ''} &nbsp; 入院：${formatDateTime(patient?.admissionDate)}</div>
+        <div>姓名：${escapeHtml(patient?.name || '')} &nbsp; 性别：${escapeHtml(patient?.gender || '')} &nbsp; 年龄：${formatAge(patient?.age)} &nbsp;</div>
+        <div>科室：${escapeHtml(patient?.department || '')} &nbsp; 手术：${escapeHtml(surgeryDisplayText || '-')} &nbsp; ${getPatientNoLabel(patient?.patientNo || '')}：${escapeHtml(patient?.patientNo || '')} &nbsp; 入院：${formatDateTime(patient?.admissionDate)}</div>
       </div>
     </div>
     <div class="print-title">手 术 记 录</div>
@@ -644,7 +645,7 @@ img { max-width: 100%; }
               }
               signLabel="术者签名"
               dateValue={getNowDateTimeString()}
-              editable={!signingDoctor}
+              editable
               onSelectDoctor={(name: string) => setSigningDoctor(name)}
               onRevoke={() => setSigningDoctor('')}
             />
@@ -949,6 +950,14 @@ img { max-width: 100%; }
         title="选择手术"
         mode="multiple"
         defaultSystem="icd9cm3"
+      />
+
+      <AiDocWriterPanel
+        docKey="surgery_note"
+        docTitle="手术记录"
+        patient={patient}
+        currentText={content}
+        onApply={setContent}
       />
     </>
   );

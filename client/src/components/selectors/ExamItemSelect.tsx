@@ -416,7 +416,6 @@ export function ExamItemSelect({
       if (!typeFilter || typeFilter === 'lab') triggerLoincLoad();
       if (!typeFilter || typeFilter === 'imaging') triggerRadLexLoad();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [modalSearch, modalOpen]);
 
   // 打开弹窗时同步当前已选项

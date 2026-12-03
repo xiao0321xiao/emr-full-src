@@ -85,7 +85,7 @@ export function EmrDocumentHeader({
         titleFontSize={21}
         titleLetterSpacing="0.1em"
         nameBlockWidthRatio={0.8}
-        showDivider={true}
+        showDivider={false}
         dividerWidth="2px"
         rightContent={showPageNo ? <div className="text-xs text-slate-500">第 1 页</div> : undefined}
       />
@@ -287,14 +287,24 @@ export function EmrSignatureBlock({
               {signLabel}：
             </span>
             <div style={valueStyle}>
-              {signingDoctor ? (
+              {editable ? (
+                <SignatureSelect
+                  role={role}
+                  value={signingDoctor || undefined}
+                  label="选择医师"
+                  editable
+                  variant="button"
+                  onSelect={(person) => onSelectDoctor && onSelectDoctor(person.name)}
+                  onRevoke={onRevoke}
+                />
+              ) : signingDoctor ? (
                 <>
                   <span
                     style={{
                       whiteSpace: 'nowrap',
                       color: '#000',
                       fontWeight: 400,
-                  fontSize: 14,
+                      fontSize: 14,
                       lineHeight: '28px',
                     }}
                   >
@@ -315,16 +325,6 @@ export function EmrSignatureBlock({
                     />
                   )}
                 </>
-              ) : editable ? (
-                <SignatureSelect
-                  role={role}
-                  value={signingDoctor || undefined}
-                  label="选择医师"
-                  editable
-                  variant="button"
-                  onSelect={(person) => onSelectDoctor && onSelectDoctor(person.name)}
-                  onRevoke={onRevoke}
-                />
               ) : (
                 <span style={{ color: '#94a3b8' }}>{dash}</span>
               )}

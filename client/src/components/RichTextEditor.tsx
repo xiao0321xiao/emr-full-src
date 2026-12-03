@@ -55,7 +55,11 @@ import {
   Split,
   X,
   ChevronDown,
+  Sparkles,
 } from 'lucide-react';
+import { aiChat } from '@client/src/api/ai';
+import { stripThink, cleanDocMarkdown } from '@client/src/utils/ai-parse';
+import { toast } from 'sonner';
 import {
   Dialog,
   DialogContent,
@@ -85,6 +89,10 @@ export interface RichTextEditorProps {
   signatureLabel?: string;
   emblemImage?: string;
   onNoSignature?: () => void;
+  /** 是否显示 AI 写作入口（由页面根据 /api/ai/health 控制） */
+  enableAi?: boolean;
+  aiDocName?: string;
+  aiPatient?: { name?: string; gender?: string; age?: string };
 }
 
 const FONT_SIZES = ['12px', '14px', '16px', '18px', '20px', '24px', '28px', '32px'];
@@ -313,6 +321,9 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
   signatureLabel,
   emblemImage,
   onNoSignature,
+  enableAi = false,
+  aiDocName = '',
+  aiPatient,
 }) => {
   const editor = useEditor({
     extensions: [
@@ -366,6 +377,11 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
   const [tableCols, setTableCols] = useState('3');
 
   const [symbolOpen, setSymbolOpen] = useState(false);
+
+  const [aiOpen, setAiOpen] = useState(false);
+  const [aiPrompt, setAiPrompt] = useState('');
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiResult, setAiResult] = useState('');
 
   const [marginOpen, setMarginOpen] = useState(false);
   const [pageMargin, setPageMargin] = useState('0');
@@ -583,6 +599,50 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
     editor.chain().focus().insertContent(sym).run();
   };
 
+  const handleAiGenerate = async () => {
+    const p = aiPrompt.trim();
+    if (!p || aiLoading) return;
+    setAiLoading(true);
+    setAiResult('');
+    try {
+      const { from, to } = editor.state.selection;
+      const selected = editor.state.doc.textBetween(from, to, '\n').trim();
+      const docText = editor.getText().slice(0, 5000);
+      const patientLine = aiPatient
+        ? `患者：${aiPatient.name || '未填写'}，${aiPatient.gender || ''}，${aiPatient.age || ''}`.trim()
+        : '';
+      const system = [
+        '你是医院电子病历写作助手。只输出可直接写入病历正文的中文内容，不要输出解释、前言、Markdown 代码围栏或“以下是”之类的话。',
+        '保持病历书写的客观、简洁、规范；不得编造未提供的检查结果、诊断或用药；不确定的内容用“待补充”。',
+      ].join('\n');
+      const user = [
+        aiDocName ? `当前文书：${aiDocName}` : '',
+        patientLine,
+        selected ? `选中内容：\n${selected}` : '',
+        `现有正文（供上下文参考）：\n${docText}`,
+        `写作要求：${p}`,
+      ].filter(Boolean).join('\n\n');
+      const res = await aiChat({ system, messages: [{ role: 'user', content: user }], temperature: 0.25, maxTokens: 2000 });
+      const reply = cleanDocMarkdown(stripThink(res.reply || ''));
+      if (!reply) throw new Error('AI 未返回内容');
+      setAiResult(reply);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'AI 生成失败，请检查本地模型是否启动');
+    } finally {
+      setAiLoading(false);
+    }
+  };
+
+  const insertAiResult = () => {
+    const text = aiResult.trim();
+    if (!text) return;
+    const html = text.split(/\n+/).map((line) => `<p>${line.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</p>`).join('');
+    editor.chain().focus().insertContent(html).run();
+    setAiOpen(false);
+    setAiPrompt('');
+    setAiResult('');
+  };
+
   const handlePrint = () => {
     window.print();
   };
@@ -738,6 +798,15 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
             >
               <Search className="w-4 h-4" />
             </ToolbarButton>
+
+            {enableAi && (
+              <ToolbarButton
+                title="AI 写作"
+                onClick={() => { setAiResult(''); setAiOpen(true); }}
+              >
+                <Sparkles className="w-4 h-4" />
+              </ToolbarButton>
+            )}
           </div>
 
           {/* Row 2 */}
@@ -1081,6 +1150,56 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
           ))}
         </div>
       </DraggableModal>
+
+      {/* AI 写作对话框 */}
+      {enableAi && (
+        <DraggableModal
+          open={aiOpen}
+          onClose={() => { if (!aiLoading) setAiOpen(false); }}
+          title="AI 写作"
+          width={560}
+          footer={
+            <div className="flex items-center justify-between">
+              <span className="text-xs text-slate-500">生成结果只会插入当前光标处，不会自动保存</span>
+              <div className="flex gap-2">
+                <Button variant="outline" size="sm" onClick={() => setAiOpen(false)} disabled={aiLoading}>
+                  取消
+                </Button>
+                <Button size="sm" onClick={handleAiGenerate} disabled={aiLoading || !aiPrompt.trim()}>
+                  {aiLoading ? '生成中…' : aiResult ? '重新生成' : '生成'}
+                </Button>
+                {aiResult && (
+                  <Button size="sm" onClick={insertAiResult}>插入正文</Button>
+                )}
+              </div>
+            </div>
+          }
+        >
+          <div className="space-y-3">
+            <div>
+              <label className="block text-xs text-slate-500 mb-1">写作要求</label>
+              <textarea
+                className="w-full h-24 text-sm px-2.5 py-2 border border-slate-200 rounded focus:outline-none focus:border-blue-400 resize-none"
+                placeholder="例如：根据现有病史补写今天的日常病程记录，包含主观感受、查体、处理意见"
+                value={aiPrompt}
+                onChange={(e) => setAiPrompt(e.target.value)}
+                autoFocus
+              />
+            </div>
+            {aiResult && (
+              <div>
+                <label className="block text-xs text-slate-500 mb-1">生成预览</label>
+                <div className="max-h-64 overflow-auto border border-slate-200 rounded p-3 text-sm text-slate-700 whitespace-pre-wrap bg-slate-50">
+                  {aiResult}
+                </div>
+              </div>
+            )}
+            <p className="text-xs text-slate-400">
+              AI 内容为辅助草稿，插入后请医师核对修改再保存。
+            </p>
+          </div>
+        </DraggableModal>
+      )}
 
       {/* Page Margin Dialog */}
       <DraggableModal

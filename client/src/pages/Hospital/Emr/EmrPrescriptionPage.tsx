@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect } from 'react';
 import { formatAge } from '@shared/utils/age';
-import { getPatientNoLabel, formatPatientLine, deriveWardFromDept } from '@client/src/utils/patient-info';
+import { getPatientNoLabel, formatPatientLine, deriveWardFromDept, resolvePatientDisplayNo } from '@client/src/utils/patient-info';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { toast } from 'sonner';
 import {
@@ -52,6 +52,9 @@ import { getSignatureByName } from '@client/src/utils/signature-utils';
 import DoctorSignature from '@client/src/components/DoctorSignature';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
+import { createPrescription } from '@client/src/api/his';
+import { addDispenseOrder } from '@client/src/utils/patient-store';
+import { logger } from '@lark-apaas/client-toolkit/logger';
 
 
 interface PrescriptionDrug {
@@ -86,6 +89,13 @@ export default function EmrPrescriptionPage() {
   const [signingDoctor, setSigningDoctor] = useState('');
   const [doctorSigned, setDoctorSigned] = useState(false);
   const [patient, setPatient] = useState<Patient | null>(null);
+  const isInpatientPatient = patient?.patientType === '住院'
+    || patient?.patientType === 'inpatient'
+    || /^ZY/.test(patient?.patientNo || '');
+  const patientTypeLabel = isInpatientPatient ? '住院' : '门诊';
+  const displayPatientNo = resolvePatientDisplayNo(patient);
+  const inpatientNo = patient?.inpatientNo || patient?.inpatientNos?.[0] || '';
+  const outpatientNo = patient?.outpatientNo || patient?.outpatientNos?.[0] || '';
 
   const STORAGE_KEY = 'emr_prescription';
 
@@ -244,12 +254,75 @@ export default function EmrPrescriptionPage() {
     );
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
+    if (!patient) {
+      toast.info('请先选择患者');
+      return;
+    }
     if (drugs.length === 0) {
       toast.error('请先添加药品');
       return;
     }
-    toast.success('处方已开具并发送到药房');
+    const items = drugs.map((drug, index) => ({
+      drugKey: drug.id,
+      drugName: drug.name,
+      specLabel: drug.spec,
+      dosage: drug.dosage,
+      frequency: drug.frequency,
+      route: drug.usage,
+      quantity: drug.quantity,
+      unit: drug.unit,
+      unitPrice: drug.price,
+      subtotal: Number((drug.price * drug.quantity).toFixed(2)),
+      durationDays: drug.days,
+      remark: [drug.brandName, drug.manufacturer, drug.dosageForm].filter(Boolean).join(' / '),
+      sortOrder: index + 1,
+    }));
+    try {
+      const prescription = await createPrescription({
+        prescriptionType: patient.patientType === '住院' ? 'inpatient' : 'outpatient',
+        patientName: patient.name,
+        patientGender: patient.gender,
+        patientAge: String(patient.age || ''),
+        patientNo: displayPatientNo,
+        inpatientNo,
+        outpatientNo,
+        department: patient.department || '',
+        diagnosis: patient.diagnosis || '',
+        bedNo: patient.bedNo || '',
+        prescribingDoctor: signingDoctor || '乐可',
+        autoSendToPayment: true,
+        items,
+      });
+      addDispenseOrder({
+        patientId: patient.id,
+        feeRecordId: prescription?.prescriptionNo || prescription?.id || '',
+        patientName: patient.name,
+        gender: patient.gender,
+        age: String(patient.age || ''),
+        patientNo: displayPatientNo,
+        inpatientNo,
+        outpatientNo,
+        department: patient.department || '',
+        bedNo: patient.bedNo || '',
+        diagnosis: patient.diagnosis || '',
+        patientType: patient.patientType === '住院' ? '住院' : '门诊',
+        drugs: drugs.map((drug) => ({
+          id: drug.id,
+          name: drug.name,
+          spec: drug.spec,
+          quantity: drug.quantity,
+          unit: drug.unit,
+          usage: [drug.dosage, drug.usage, drug.frequency].filter(Boolean).join(' '),
+          price: drug.price,
+        })),
+        doctor: signingDoctor || '乐可',
+      });
+      toast.success('处方已开具并发送到药房');
+    } catch (err) {
+      logger.error('处方发送药房失败', err);
+      toast.error('处方发送药房失败，请稍后重试');
+    }
   };
 
   const printDate = new Date().toLocaleDateString('zh-CN');
@@ -263,20 +336,25 @@ export default function EmrPrescriptionPage() {
     const emblemUrl = typeof window !== 'undefined'
       ? new URL(nailongEmblem, window.location.href).href
       : nailongEmblem;
-    const patientNoLabel = getPatientNoLabel(patient?.patientNo || '');
+    const displayPatientNo = resolvePatientDisplayNo(patient);
+    const patientNoLabel = getPatientNoLabel(displayPatientNo);
+    const typeLabel = patientTypeLabel;
     const prescriptionNo = `RX${new Date().getFullYear()}${String(new Date().getMonth() + 1).padStart(2, '0')}${String(new Date().getDate()).padStart(2, '0')}0001`;
-    const docSigUrl = getDoctorSignature('乐可');
+    const doctorName = signingDoctor || '乐可';
+    const docSigUrl = getDoctorSignature(doctorName);
     const pharmacistSigUrl = getDoctorSignature('张药师');
 
-    const rowsHtml = drugs.length === 0
-      ? '<tr><td colspan="5" style="text-align:center;padding:30px;color:#94a3b8;">暂无药品</td></tr>'
-      : drugs.map((drug: PrescriptionDrug, idx: number) => {
-          const usageParts: string[] = [];
-          if (drug.dosage) usageParts.push(escapeHtml(drug.dosage));
-          if (drug.usage) usageParts.push(escapeHtml(drug.usage));
-          if (drug.frequency) usageParts.push(escapeHtml(drug.frequency));
-          const usageText = usageParts.join(' ');
-          return `
+    const rowParts: string[] = [];
+    if (drugs.length === 0) {
+      rowParts.push('<tr><td colspan="5" style="text-align:center;padding:30px;color:#94a3b8;">暂无药品</td></tr>');
+    } else {
+      drugs.forEach((drug: PrescriptionDrug, idx: number) => {
+        const usageParts: string[] = [];
+        if (drug.dosage) usageParts.push(escapeHtml(drug.dosage));
+        if (drug.usage) usageParts.push(escapeHtml(drug.usage));
+        if (drug.frequency) usageParts.push(escapeHtml(drug.frequency));
+        const usageText = usageParts.join(' ');
+        rowParts.push(`
         <tr>
           <td style="text-align:center;">${idx + 1}</td>
           <td>
@@ -287,13 +365,21 @@ export default function EmrPrescriptionPage() {
           <td style="text-align:center;">${drug.quantity} ${escapeHtml(drug.unit)}</td>
           <td>${usageText}${drug.days ? `，共${drug.days}天` : ''}</td>
         </tr>
-          `;
-        }).join('');
+          `);
+      });
+    }
+    const rowsHtml = rowParts.join('');
+    const doctorSigHtml = docSigUrl
+      ? `<img src="${docSigUrl}" alt="医师签名" style="height:28px;width:auto;object-fit:contain;background:transparent;" />`
+      : `<span style="font-size:13px;color:#1a202c;">${escapeHtml(doctorName)}</span>`;
+    const pharmacistSigHtml = pharmacistSigUrl
+      ? `<img src="${pharmacistSigUrl}" alt="药师签名" style="height:28px;width:auto;object-fit:contain;background:transparent;" />`
+      : `<span style="color:#94a3b8;font-size:12px;">（药师）</span>`;
 
     return `
 <!DOCTYPE html>
 <html><head><meta charset="utf-8">
-<title>门诊处方笺</title>
+<title>${typeLabel}处方笺</title>
 <style>
   @page { size: A4 portrait; margin: 15mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
@@ -328,13 +414,13 @@ export default function EmrPrescriptionPage() {
     </div>
     <div class="print-prescription-no">
       <div>处方编号：${prescriptionNo}</div>
-      <div>处方类型：${patient?.patientType || '门诊'}处方</div>
+      <div>处方类型：${typeLabel}处方</div>
     </div>
   </div>
   <div style="width:100%;height:2px;background:#1f2937;margin:10px 0 16px;display:block;-webkit-print-color-adjust:exact;print-color-adjust:exact;"></div>
-  <h1 class="print-title">处方笺</h1>
+  <h1 class="print-title">${typeLabel}处方笺</h1>
   <div class="print-patient-bar">
-    <span>姓名：${patient?.name || '-'}　性别：${patient?.gender || '-'}　年龄：${formatAge(patient?.age)}　科别：${patient?.department || '-'}${patient?.patientType === '住院' || (patient?.patientNo || '').startsWith('ZY') ? `　病区：${deriveWardFromDept(patient?.department || '') || '-'}` : ''}　${patientNoLabel}：${patient?.patientNo || '-'}　诊断：${patient?.diagnosis || '-'}　开具日期：${printDate}</span>
+    <span>姓名：${escapeHtml(patient?.name || '-')}　性别：${escapeHtml(patient?.gender || '-')}　年龄：${formatAge(patient?.age)}　科别：${escapeHtml(patient?.department || '-')}${isInpatientPatient ? `　病区：${escapeHtml(deriveWardFromDept(patient?.department || '') || '-')}` : ''}　${patientNoLabel}：${escapeHtml(displayPatientNo || '-')}　诊断：${escapeHtml(patient?.diagnosis || '-')}　开具日期：${printDate}</span>
   </div>
   <table class="print-table">
     <thead>
@@ -359,11 +445,11 @@ export default function EmrPrescriptionPage() {
   <div class="print-sign-row">
     <div class="print-sign-item">
       <div class="print-sign-label">医师签名</div>
-      <div class="print-sign-line"><img src="${docSigUrl}" alt="医师签名" style="height:28px;width:auto;object-fit:contain;background:transparent;" /></div>
+      <div class="print-sign-line">${doctorSigHtml}</div>
     </div>
     <div class="print-sign-item">
       <div class="print-sign-label">药师审核</div>
-      <div class="print-sign-line"><img src="${pharmacistSigUrl}" alt="药师签名" style="height:28px;width:auto;object-fit:contain;background:transparent;" /></div>
+      <div class="print-sign-line">${pharmacistSigHtml}</div>
     </div>
     <div class="print-sign-item">
       <div class="print-sign-label">调配</div>
@@ -387,7 +473,12 @@ export default function EmrPrescriptionPage() {
       toast.info('请先选择患者');
       return;
     }
-    printDocument(buildPrintHtml(), '处方笺');
+    try {
+      printDocument(buildPrintHtml(), '处方笺');
+    } catch (err) {
+      logger.error('处方打印失败', err);
+      toast.error('处方打印失败，请重试');
+    }
   };
 
   const handleDoctorSign = async () => {
@@ -414,7 +505,7 @@ export default function EmrPrescriptionPage() {
           <div className="min-w-0 flex-1">
             <h2 className="text-xl font-bold text-slate-800">处方开具</h2>
             <p className="text-sm text-slate-500">
-              {patient?.name || '未选择'} · {patient?.gender || '-'} · {formatAge(patient?.age)} · {patient?.department || '-'} · {patient?.patientType || '门诊'}处方
+              {patient?.name || '未选择'} · {patient?.gender || '-'} · {formatAge(patient?.age)} · {patient?.department || '-'} · {patientTypeLabel}处方
             </p>
           </div>
         </div>
@@ -798,7 +889,7 @@ export default function EmrPrescriptionPage() {
             <CardContent className="space-y-2 text-sm">
               <div className="flex justify-between">
                 <span className="text-slate-500">处方类型</span>
-                <span className="text-slate-800">门诊处方</span>
+                <span className="text-slate-800">{patientTypeLabel}处方</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-500">处方编号</span>
@@ -887,7 +978,7 @@ export default function EmrPrescriptionPage() {
           </div>
 
           {/* 处方标题 */}
-          <h1 className="print-title">门 诊 处 方 笺</h1>
+          <h1 className="print-title">{patientTypeLabel}处方笺</h1>
 
           {/* 患者信息 */}
           <div className="print-patient-row">
@@ -944,21 +1035,29 @@ export default function EmrPrescriptionPage() {
             <div className="print-sig-item">
               <div className="print-sig-label">医师签名</div>
               <div className="print-sig-line">
-                 <Image
-                   src={getDoctorSignature('乐可')}
-                   alt="医师签名"
-                   style={{ maxWidth: '100%', maxHeight: '32px', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent' }}
-                 />
+                {getDoctorSignature(signingDoctor || '乐可') ? (
+                  <Image
+                    src={getDoctorSignature(signingDoctor || '乐可')}
+                    alt="医师签名"
+                    style={{ maxWidth: '100%', maxHeight: '32px', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent' }}
+                  />
+                ) : (
+                  <span style={{ fontSize: '13px', color: '#1a202c' }}>{signingDoctor || '乐可'}</span>
+                )}
               </div>
             </div>
             <div className="print-sig-item">
               <div className="print-sig-label">药师审核</div>
               <div className="print-sig-line">
-                 <Image
-                   src={getDoctorSignature('张药师')}
-                   alt="药师签名"
-                   style={{ maxWidth: '100%', maxHeight: '32px', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent' }}
-                 />
+                {getDoctorSignature('张药师') ? (
+                  <Image
+                    src={getDoctorSignature('张药师')}
+                    alt="药师签名"
+                    style={{ maxWidth: '100%', maxHeight: '32px', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent' }}
+                  />
+                ) : (
+                  <span style={{ color: '#94a3b8', fontSize: '12px' }}>（药师）</span>
+                )}
               </div>
             </div>
             <div className="print-sig-item">

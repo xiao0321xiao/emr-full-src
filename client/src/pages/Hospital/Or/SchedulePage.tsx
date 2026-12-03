@@ -172,7 +172,6 @@ export default function SchedulePage() {
     } catch {
       // 迁移失败不影响主流程
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const [showAddDialog, setShowAddDialog] = useState(false);

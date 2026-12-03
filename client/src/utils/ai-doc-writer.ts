@@ -25,6 +25,101 @@ export function patientContextLine(p: Patient | null | undefined): string {
   return parts.join('，') || '（患者信息为空）';
 }
 
+function escapeRegExp(text: string): string {
+  return String(text || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function stripLeadingFieldHeading(text: string, label?: string): string {
+  const lines = String(text || '').split(/\n+/);
+  const headingRe = label
+    ? new RegExp(`^【?\\s*${escapeRegExp(label)}\\s*】?\\s*[：: ]?\\s*`)
+    : /^【[^】]{1,20}】\s*[：:]?\s*/;
+  const out: string[] = [];
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    if (line.length > 24) {
+      out.push(rawLine);
+      continue;
+    }
+    if (headingRe.test(line)) {
+      const stripped = line.replace(headingRe, '').trim();
+      if (stripped) out.push(stripped);
+      continue;
+    }
+    out.push(rawLine);
+  }
+  return out.join('\n').trim();
+}
+
+export interface NarrativeIdentityPatient {
+  name?: string;
+  gender?: string;
+  age?: string | number;
+  department?: string;
+  ward?: string;
+  bedNo?: string;
+  inpatientNo?: string;
+  outpatientNo?: string;
+  patientNo?: string;
+  idCard?: string;
+  phone?: string;
+  address?: string;
+  diagnosis?: string;
+}
+
+export function sanitizeNarrativeIdentity(text: string, patient: NarrativeIdentityPatient | null | undefined): string {
+  let s = String(text || '');
+  if (!patient) return s;
+  if (patient.name) s = s.split(patient.name).join('患者');
+
+  const exactReplacements: Array<[string, string]> = [
+    [patient.department || '', '相关科室'],
+    [patient.ward || '', '所在病区'],
+    [patient.bedNo || '', ''],
+    [patient.inpatientNo || '', ''],
+    [patient.outpatientNo || '', ''],
+    [patient.patientNo || '', ''],
+    [patient.idCard || '', ''],
+    [patient.phone || '', ''],
+    [patient.address || '', ''],
+    [patient.diagnosis || '', '本次诊断'],
+  ];
+  for (const [raw, replacement] of exactReplacements) {
+    const value = String(raw || '').trim();
+    if (value) s = s.split(value).join(replacement);
+  }
+
+  const genderText = String(patient.gender || '').trim();
+  const ageText = patient.age != null ? String(patient.age).trim() : '';
+  if (genderText || ageText) {
+    const genderAlt = genderText === '男' ? '男性' : genderText === '女' ? '女性' : genderText;
+    const genderPart = [genderText, genderAlt].filter(Boolean).map(escapeRegExp).join('|');
+    const agePart = ageText ? `\\s*[，,、]?\\s*${escapeRegExp(ageText)}\\s*岁` : '';
+    if (genderPart || agePart) {
+      const re = new RegExp(`(?:${genderPart})?${agePart}`, 'g');
+      s = s.replace(re, '患者');
+    }
+  }
+  return s
+    .replace(/患者[，,、\s]*患者/g, '患者')
+    .replace(/相关科室\s*所在病区/g, '相关科室及所在病区')
+    .trim();
+}
+
+export function dedupeNarrativeBlocks(text: string): string {
+  const blocks = String(text || '').split(/\n+/).map((b) => b.trim()).filter(Boolean);
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const block of blocks) {
+    const key = block.replace(/\s+/g, '');
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    out.push(block);
+  }
+  return out.join('\n');
+}
+
 /** 各文书类型的写作角色与要点 */
 const DOC_SYSTEM: Record<string, string> = {
   'inpatient-record':
@@ -39,8 +134,35 @@ const DOC_SYSTEM: Record<string, string> = {
     '你是会诊记录书写助理。请撰写会诊意见：病情摘要、会诊目的、会诊所见、建议与处理意见。信息不足处留占位。',
   'discussion':
     '你是病例讨论记录书写助理。请整理病例讨论要点：病史摘要、讨论意见、诊断与治疗结论。信息不足处留占位。',
+  'surgery-note':
+    '你是外科手术记录书写助理。请撰写手术记录：术前诊断、手术名称、麻醉方式、手术体位与切口、手术经过、术中所见、术中出血量与输血情况、术后处理。信息不足处留占位横线，不得编造术中出血量、生命体征、切除组织等具体数值与结果。使用规范手术记录书面语。',
+  'anesthesia-note':
+    '你是麻醉记录书写助理。请撰写麻醉记录：麻醉前评估、麻醉方式、麻醉诱导与维持、术中生命体征与用药、苏醒情况、术后注意事项。信息不足处留占位横线，不得编造血压、心率、血氧、用药剂量等具体数值。',
+  'shift':
+    '你是交接班记录书写助理。请撰写交接班记录：当前病情摘要、待完成诊疗事项、需重点观察的病情变化与注意事项、交班与接班衔接要点。信息不足处留占位，不得编造检查结果。',
+  'transfer':
+    '你是转科记录书写助理。请撰写转科记录：转科原因、入院以来诊疗经过、当前病情与查体要点、转入科室需继续关注的事项。信息不足处留占位，不得编造检查数值与诊断。',
+  'death-record':
+    '你是死亡记录书写助理。请撰写死亡记录：入院情况、主要诊疗经过、病情恶化与抢救经过、死亡原因、死亡时间。信息不足处留占位横线，不得编造抢救用药、检查数值与死因诊断依据。',
+  'clinic-field':
+    '你是精神科门诊病历书写助理。只撰写当前指定的那一个病历字段正文：不要分节，不要输出“会诊意见、病情摘要、会诊目的、会诊所见、建议与处理意见、主诉、现病史、既往史”等其他章节或字段标题；用规范、简洁的病历书面语，信息不足处留简短占位，不得编造具体检查数值、既往病史或诊断。',
   default:
     '你是电子病历书写助理。请依据患者信息与现有草稿，撰写规范、条理清晰的病历文书内容；信息不足处用占位横线标注，不得编造检查数值、既往病史或诊断。',
+};
+
+/** docKey / 文书类型 → 既有写作角色的别名归并：未显式指定角色的页面先归到最贴近的专用角色 */
+const DOC_ALIAS: Record<string, string> = {
+  admission: 'inpatient-record',
+  readmission: 'inpatient-record',
+  rounds: 'daily-course',
+  preop_summary: 'daily-course',
+  postop_course: 'daily-course',
+  death_discussion: 'discussion',
+  surgery_note: 'surgery-note',
+  anesthesia_note: 'anesthesia-note',
+  shift: 'shift',
+  transfer: 'transfer',
+  death_record: 'death-record',
 };
 
 export interface GenerateDocParams {
@@ -57,6 +179,12 @@ export interface GenerateDocParams {
   extraContext?: string;
   /** 输出最大 token 数；缺省后端兜底 16384 */
   maxTokens?: number;
+  /** 短身份/编号类字段：不携带患者身份上下文，避免模型把整份患者信息复制进当前字段 */
+  excludePatientContext?: boolean;
+  /** 本字段最少字数要求；超过 0 时作为硬性篇幅要求 */
+  minimumWords?: number;
+  /** 当前字段标题；用于去掉模型回吐的字段名/章节名前缀 */
+  fieldLabel?: string;
 }
 
 /**
@@ -64,38 +192,118 @@ export interface GenerateDocParams {
  * 返回剥离思考块后的纯文本；失败时由调用方捕获。
  */
 export async function generateDocText(params: GenerateDocParams): Promise<string> {
-  const { docType = 'default', docTitle, patient, draft = '', instruction = '', extraContext = '', maxTokens } = params;
+  const {
+    docType = 'default',
+    docTitle,
+    patient,
+    draft = '',
+    instruction = '',
+    extraContext = '',
+    maxTokens,
+    excludePatientContext = false,
+    minimumWords = 0,
+    fieldLabel = '',
+  } = params;
 
-  const system = DOC_SYSTEM[docType] || DOC_SYSTEM.default;
+  const system = DOC_SYSTEM[DOC_ALIAS[docType] || docType] || DOC_SYSTEM.default;
 
   // 从写作要求中提取字数目标（兼容“5000字 / 5千字 / 5000汉字 / 5000个字 / 5000个汉字”）
   const wordMatch = instruction ? instruction.match(/(\d+(?:\.\d+)?)\s*(千?)\s*(?:个|汉)*字/) : null;
-  const targetWords = wordMatch ? Math.round(Number(wordMatch[1]) * (wordMatch[2] === '千' ? 1000 : 1)) : 0;
+  const explicitTargetWords = wordMatch ? Math.round(Number(wordMatch[1]) * (wordMatch[2] === '千' ? 1000 : 1)) : 0;
+  const targetWords = Math.max(explicitTargetWords, minimumWords);
 
   // 输出额度：显式传入优先；否则按目标字数预留中文正文与模型推理额度，封顶 32768，默认 16384
   const resolvedMaxTokens = maxTokens
     ?? (targetWords > 0 ? Math.min(Math.ceil(targetWords * 2.5), 32768) : 16384);
 
   const userLines: string[] = [`请撰写《${docTitle}》。`];
-  userLines.push(`患者信息：${patientContextLine(patient)}`);
+  if (!excludePatientContext) {
+    userLines.push(`患者信息（仅供理解病情背景，禁止原样复述到当前字段）：${patientContextLine(patient)}`);
+  }
   if (extraContext) userLines.push(`补充资料：${extraContext}`);
   if (draft && draft.trim()) {
     userLines.push(`现有草稿（请保留其中已填写的有效信息，在此基础上补全润色，不要删除已填内容）：\n${draft}`);
   }
   if (instruction && instruction.trim()) {
     userLines.push(`本次写作要求：${instruction.trim()}`);
-    if (targetWords > 0) {
-      userLines.push(`篇幅硬性要求：全文总字数必须达到 ${targetWords} 字左右（允许上下浮动 10%），各段落充分展开、内容充实，逐条写明；严禁过早收尾、严禁大量留空或只写提纲；信息不足处按病历规范合理展开表述，但不得编造具体检查数值与既往病史。`);
-    }
   }
-  userLines.push('不要复述患者姓名、性别、年龄、科室、病区、床号、门诊号、住院号、病案号、日期等表头已列出的身份信息；不要输出患者签名、医生签名、见证人签名等签名区；不要输出文书标题或书名号标题行。');
+  if (targetWords > 0) {
+    userLines.push(`篇幅硬性要求：本字段正文不少于 ${targetWords} 个汉字；各段落充分展开、内容充实，逐条写明；严禁过早收尾、严禁大量留空或只写提纲；信息不足处按病历规范合理展开表述，但不得编造具体检查数值与既往病史。`);
+  }
+  userLines.push('严格限制输出范围：只填写当前题目/当前字段所要求的内容；不要撰写其他分节、其他字段，不要复述患者姓名、性别、年龄、科室、病区、床号、门诊号、住院号、病案号、日期、诊断等表头或其他字段已列出的信息；叙事正文只用“患者”指代，不要写出姓名、性别、年龄、床号、住院号、科室、病区或诊断全称；不要输出患者签名、医生签名、见证人签名等签名区；不要输出文书标题、章节标题或书名号标题行。');
   userLines.push('请直接输出本字段/文书所需的正文内容，不要输出解释性开场白，不要使用 Markdown 代码围栏。');
 
-  const res = await aiChat({
-    system,
-    messages: [{ role: 'user', content: userLines.join('\n') }],
-    temperature: 0.5,
-    maxTokens: resolvedMaxTokens,
-  });
-  return cleanDocMarkdown(stripThink(res.reply || ''));
+  const countHan = (text: string) => (text.match(/[\u4e00-\u9fff]/g) || []).length;
+  const messages: Array<{ role: 'user' | 'assistant'; content: string }> = [
+    { role: 'user', content: userLines.join('\n') },
+  ];
+  let cleaned = '';
+
+  for (let round = 0; round < 4; round += 1) {
+    const res = await aiChat({
+      system,
+      messages,
+      temperature: 0.5,
+      maxTokens: resolvedMaxTokens,
+    });
+    let part = cleanDocMarkdown(stripThink(res.reply || ''));
+    part = stripLeadingFieldHeading(part, fieldLabel);
+    if (!excludePatientContext) part = sanitizeNarrativeIdentity(part, patient);
+    cleaned = round === 0 ? part : `${cleaned}\n${part}`;
+    cleaned = dedupeNarrativeBlocks(cleaned);
+    // 首轮即空回复（模型拒答/上游异常空包）时直接返回，避免空转续写凑字数
+    if (round === 0 && !part.trim()) return '';
+    // 回灌清洗后的正文，避免把 R1 推理链原样塞回上下文导致多轮续写时上下文膨胀/重复输出
+    messages.push({ role: 'assistant', content: part });
+
+    const han = countHan(cleaned);
+    if (targetWords <= 0 || han >= targetWords || round === 3) break;
+    messages.push({
+      role: 'user',
+      content: `继续围绕当前字段续写：当前正文约 ${han} 个汉字，需补足到不少于 ${targetWords} 个汉字；请换用尚未展开的角度补充，不要重复上文已写段落，不要新增其他分节、其他字段，不要复述表头身份信息，不要输出标题或签名区。`,
+    });
+  }
+  return dedupeNarrativeBlocks(cleaned);
+}
+
+/**
+ * 按【节名】或"节名："前缀拆分 AI 正文，返回各节文本；识别前的杂项归入 `__fallback__`。
+ * 供多字段文书把整份生成结果分发到对应字段；拆分失败（无任何标签命中）时，调用方应保留整份兜底写入主字段。
+ */
+export function splitNarrativeSections(
+  text: string,
+  labels: string[],
+): Record<string, string> {
+  const lines = String(text || '').split(/\n+/);
+  const buf: Record<string, string[]> = { __fallback__: [] };
+  let current = '__fallback__';
+
+  const headRe = (label: string) =>
+    new RegExp(`^【\\s*${label}\\s*】\\s*[：:]?\\s*|^${label}\\s*[：:]\\s*`);
+
+  for (const raw of lines) {
+    const line = raw.trim();
+    let matched = '';
+    for (const label of labels) {
+      if (headRe(label).test(line)) {
+        matched = label;
+        break;
+      }
+    }
+    if (matched) {
+      current = matched;
+      if (!buf[current]) buf[current] = [];
+      const rest = line.replace(headRe(matched), '').trim();
+      if (rest) buf[current].push(rest);
+    } else {
+      buf[current].push(line);
+    }
+  }
+
+  const result: Record<string, string> = {};
+  for (const [key, arr] of Object.entries(buf)) {
+    const value = arr.map((s) => s.trim()).filter(Boolean).join('\n').trim();
+    if (value) result[key] = value;
+  }
+  return result;
 }

@@ -150,6 +150,12 @@ export interface ExportA4ImageOptions {
   fileName?: string;
   onProgress?: (text: string) => void;
   overlayImages?: OverlayImage[];
+  /**
+   * 多页时是否把所有 A4 页合并为一张长图下载。
+   * 默认 false：按 A4 逐页拆分为多张 PNG 下载（每页一张）。
+   * 仅当调用方显式传 true 时才合并长图。
+   */
+  mergeToLongImage?: boolean;
 }
 
 const renderNodeToPng = async (
@@ -299,9 +305,31 @@ export function walkAndInlineStyles(root: HTMLElement): void {
     let inline = '';
     const isImg = el.tagName === 'IMG';
     const props = [
-      'font-size', 'font-weight', 'font-family', 'line-height',
-      'color', 'background-color', 'text-align',
-      'margin', 'padding', 'border',
+      // 文字
+      'font-size', 'font-weight', 'font-family', 'font-style', 'line-height',
+      'color', 'text-align', 'text-indent', 'text-decoration', 'text-transform',
+      'text-align-last',
+      'letter-spacing', 'white-space', 'word-break', 'word-wrap', 'overflow-wrap', 'text-overflow',
+      'list-style', 'list-style-type', 'list-style-position',
+      // 布局 / 定位
+      'display', 'position', 'top', 'right', 'bottom', 'left', 'z-index', 'float', 'clear',
+      'flex', 'flex-direction', 'flex-wrap', 'flex-grow', 'flex-shrink', 'flex-basis',
+      'justify-content', 'align-items', 'align-self', 'align-content',
+      'gap', 'row-gap', 'column-gap', 'order',
+      'grid-template-columns', 'grid-column', 'grid-row',
+      // 盒模型
+      'margin', 'padding', 'box-sizing', 'overflow', 'overflow-x', 'overflow-y',
+      'margin-top', 'margin-right', 'margin-bottom', 'margin-left',
+      'padding-top', 'padding-right', 'padding-bottom', 'padding-left',
+      'border-top-width', 'border-right-width', 'border-bottom-width', 'border-left-width',
+      'border-top-style', 'border-right-style', 'border-bottom-style', 'border-left-style',
+      'border-top-color', 'border-right-color', 'border-bottom-color', 'border-left-color',
+      'border-radius', 'max-width', 'min-width', 'max-height', 'min-height',
+      'border-collapse', 'border-spacing',
+      // 视觉
+      'background-color', 'background-image', 'background-size', 'background-repeat', 'background-position',
+      'object-fit', 'vertical-align', 'opacity', 'box-shadow',
+      'border',
     ];
     if (!isImg) {
       props.push('width', 'height');
@@ -319,6 +347,36 @@ export function walkAndInlineStyles(root: HTMLElement): void {
     walk(root.children[i]);
   }
 }
+
+/**
+ * 把源文档（通常是隐藏 iframe）里的 <style>/<link> 样式表复制到主文档 head。
+ * 病程页导出时先把完整 HTML 写入 iframe，再取出 body 交给截图链路；body 一旦脱离
+ * iframe，iframe 内的样式表不再作用于主文档，会导致小节标题、字段分区、签名块等
+ * class 样式在导出图中丢失。复制过来供克隆截图读取，用完由调用方移除。
+ */
+const adoptSourceStyles = (srcDoc: Document): HTMLElement[] => {
+  const adopted: HTMLElement[] = [];
+  const styleEls = srcDoc.querySelectorAll('style');
+  for (let i = 0; i < styleEls.length; i += 1) {
+    const text = (styleEls[i] as HTMLStyleElement).textContent;
+    if (!text || !text.trim()) continue;
+    const el = document.createElement('style');
+    el.textContent = text;
+    document.head.appendChild(el);
+    adopted.push(el);
+  }
+  const linkEls = srcDoc.querySelectorAll('link[rel="stylesheet"]');
+  for (let i = 0; i < linkEls.length; i += 1) {
+    const href = linkEls[i].getAttribute('href');
+    if (!href) continue;
+    const el = document.createElement('link');
+    el.rel = 'stylesheet';
+    el.href = href;
+    document.head.appendChild(el);
+    adopted.push(el);
+  }
+  return adopted;
+};
 
 export function resetScroll(): void {
   const all = document.querySelectorAll('*');
@@ -653,7 +711,7 @@ const sliceLongImageByBlankRows = (
         range.end > idealEnd,
     );
     if (coveringKeep) {
-      cutY = coveringKeep.start;
+      cutY = Math.max(currentStart + 20, coveringKeep.start - 20);
       foundCut = true;
     }
 
@@ -841,6 +899,59 @@ const composeA4Pages = async (
   return results;
 };
 
+interface CanvasSwap {
+  canvas: HTMLCanvasElement;
+  img: HTMLImageElement;
+  parent: Node;
+  nextSibling: Node | null;
+}
+
+/**
+ * html-to-image 克隆 DOM 时不会自动捕获 canvas 位图，导出图片里图表会空白。
+ * 导出前把源节点内的 canvas 用其 toDataURL 位图替换成 <img>，导出后再换回 canvas。
+ * 仅处理同源、可正常序列化的 canvas；失败的 canvas 保留不动。
+ */
+const replaceCanvasesInNode = (root: HTMLElement): CanvasSwap[] => {
+  const swaps: CanvasSwap[] = [];
+  root.querySelectorAll('canvas').forEach((cvs) => {
+    const canvas = cvs as HTMLCanvasElement;
+    const w = canvas.width;
+    const h = canvas.height;
+    let dataUrl = '';
+    try {
+      if (w > 0 && h > 0) dataUrl = canvas.toDataURL('image/png');
+    } catch {
+      dataUrl = '';
+    }
+    if (!dataUrl || dataUrl === 'data:,') return;
+    const parent = canvas.parentNode;
+    if (!parent) return;
+    const img = document.createElement('img');
+    img.src = dataUrl;
+    img.alt = '';
+    img.style.width = `${canvas.clientWidth || w}px`;
+    img.style.height = `${canvas.clientHeight || h}px`;
+    img.style.display = 'block';
+    img.style.maxWidth = 'none';
+    img.style.maxHeight = 'none';
+    img.style.verticalAlign = 'top';
+    img.style.objectFit = 'fill';
+    swaps.push({ canvas, img, parent, nextSibling: canvas.nextSibling });
+    parent.replaceChild(img, canvas);
+  });
+  return swaps;
+};
+
+const restoreCanvases = (swaps: CanvasSwap[]): void => {
+  swaps.forEach((swap) => {
+    try {
+      swap.parent.replaceChild(swap.canvas, swap.img);
+    } catch {
+      // 节点已被移除时忽略
+    }
+  });
+};
+
 const hidePrintOnlyElements = (node: HTMLElement): {
   underlineEls: HTMLElement[];
   iconEls: HTMLElement[];
@@ -952,6 +1063,8 @@ export async function exportA4PagedImages(
   const parentNode = node.parentNode;
   const nextSibling = node.nextSibling;
   const prevStyle = node.getAttribute('style') || '';
+  // 截图前快照后代元素原始内联样式，导出后还原，避免内联计算样式残留在受控页面上
+  const styleSnap: Array<[HTMLElement, string | null]> = [];
 
   const overlay = document.createElement('div');
   overlay.style.cssText = 'position:fixed;left:-20000px;top:0;width:auto;height:auto;max-height:none;overflow:visible;background:#fff;z-index:99999;';
@@ -979,29 +1092,52 @@ export async function exportA4PagedImages(
     } else {
       node.removeAttribute('style');
     }
+    for (let i = 0; i < styleSnap.length; i += 1) {
+      const snap = styleSnap[i];
+      const snapEl = snap[0];
+      const snapOrig = snap[1];
+      if (snapOrig === null) {
+        snapEl.removeAttribute('style');
+      } else {
+        snapEl.setAttribute('style', snapOrig);
+      }
+    }
     if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
     if (loadingText.parentNode) loadingText.parentNode.removeChild(loadingText);
   };
 
   let hiddenInfo: ReturnType<typeof hidePrintOnlyElements> | null = null;
+  let canvasSwaps: CanvasSwap[] = [];
+  let adoptedStyles: HTMLElement[] = [];
 
   try {
+    // 移动前先记录源文档：节点被 appendChild 到主文档 overlay 后，ownerDocument
+    // 会变为当前主文档，必须在此之前抓取，否则 iframe 内 <style>/<link> 无法迁移
+    const sourceDoc = node.ownerDocument || document;
+    const ownerWin = sourceDoc.defaultView || window;
+
     overlay.appendChild(node);
 
-    const ownerDoc = node.ownerDocument || document;
-    const ownerWin = ownerDoc.defaultView || window;
-
-    if (ownerDoc.documentElement) {
-      ownerDoc.documentElement.style.setProperty('height', 'auto', 'important');
-      ownerDoc.documentElement.style.setProperty('overflow', 'visible', 'important');
-      ownerDoc.documentElement.style.setProperty('max-height', 'none', 'important');
+    // 若节点来自隐藏 iframe，把 iframe 内样式表复制到主文档，避免脱离后 class 样式丢失
+    if (sourceDoc !== document) {
+      try {
+        adoptedStyles = adoptSourceStyles(sourceDoc);
+      } catch (styleErr: unknown) {
+        logger.warn('复制源文档样式表失败，继续导出', styleErr);
+      }
     }
-    if (ownerDoc.body) {
-      ownerDoc.body.style.setProperty('height', 'auto', 'important');
-      ownerDoc.body.style.setProperty('overflow', 'visible', 'important');
-      ownerDoc.body.style.setProperty('max-height', 'none', 'important');
-      ownerDoc.body.style.setProperty('margin', '0', 'important');
-      ownerDoc.body.style.setProperty('padding', '0', 'important');
+
+    if (sourceDoc.documentElement) {
+      sourceDoc.documentElement.style.setProperty('height', 'auto', 'important');
+      sourceDoc.documentElement.style.setProperty('overflow', 'visible', 'important');
+      sourceDoc.documentElement.style.setProperty('max-height', 'none', 'important');
+    }
+    if (sourceDoc.body) {
+      sourceDoc.body.style.setProperty('height', 'auto', 'important');
+      sourceDoc.body.style.setProperty('overflow', 'visible', 'important');
+      sourceDoc.body.style.setProperty('max-height', 'none', 'important');
+      sourceDoc.body.style.setProperty('margin', '0', 'important');
+      sourceDoc.body.style.setProperty('padding', '0', 'important');
     }
 
     const contentWidthMm = PAGE_WIDTH_MM - PAGE_PADDING_MM * 2;
@@ -1050,6 +1186,23 @@ export async function exportA4PagedImages(
     }
 
     hiddenInfo = hidePrintOnlyElements(node);
+
+    // canvas 图表先序列化成位图 <img>，避免导出图片里图表空白
+    canvasSwaps = replaceCanvasesInNode(node);
+
+    // 先快照后代原始内联样式，再把计算样式内联到元素，避免 html-to-image
+    // 克隆脱离文档后自定义 class/小节标题、字段分区样式丢失；导出后由 restore 还原
+    const snapWalker = (el: Element): void => {
+      if (!(el instanceof HTMLElement)) return;
+      styleSnap.push([el, el.getAttribute('style')]);
+      for (let i = 0; i < el.children.length; i += 1) {
+        snapWalker(el.children[i]);
+      }
+    };
+    for (let i = 0; i < node.children.length; i += 1) {
+      snapWalker(node.children[i]);
+    }
+    walkAndInlineStyles(node);
 
     await waitForLayoutStable();
 
@@ -1102,7 +1255,10 @@ export async function exportA4PagedImages(
     const pageDataUrls = await composeA4Pages(longImg, sliceResult.pages, sliceResult.longWidth, options.overlayImages);
 
     const totalPages = pageDataUrls.length;
-    if (totalPages > 1 && totalPages <= MAX_STITCH_PAGES) {
+    const shouldMerge = options.mergeToLongImage === true
+      && totalPages > 1
+      && totalPages <= MAX_STITCH_PAGES;
+    if (shouldMerge) {
       setProgress(`正在合并 ${totalPages} 页长图...`);
       const longDataUrl = await stitchA4PagesToLongImage(pageDataUrls);
       downloadDataUrl(longDataUrl, `${fileName}_共${totalPages}页.png`);
@@ -1123,7 +1279,7 @@ export async function exportA4PagedImages(
     }
 
     setProgress('导出完成');
-    toast.success(totalPages > 1 && totalPages <= MAX_STITCH_PAGES
+    toast.success(shouldMerge
       ? `导出图片成功（共 ${totalPages} 页，已合并为一张长图）`
       : `导出图片成功（共 ${totalPages} 页）`);
     await new Promise<void>((resolve) => setTimeout(resolve, 300));
@@ -1133,10 +1289,15 @@ export async function exportA4PagedImages(
     toast.error(`导出图片失败：${msg}`);
     throw err;
   } finally {
+    restoreCanvases(canvasSwaps);
     if (hiddenInfo) {
       restorePrintOnlyElements(hiddenInfo);
     }
     restore();
+    for (let i = 0; i < adoptedStyles.length; i += 1) {
+      const el = adoptedStyles[i];
+      if (el.parentNode) el.parentNode.removeChild(el);
+    }
   }
 }
 
@@ -1178,7 +1339,9 @@ export async function exportHtmlAsA4Images(
     if (onProgress) onProgress(text);
   };
 
+  let htmlCanvasSwaps: CanvasSwap[] = [];
   const cleanup = (): void => {
+    restoreCanvases(htmlCanvasSwaps);
     if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
     if (loadingText.parentNode) loadingText.parentNode.removeChild(loadingText);
   };
@@ -1227,6 +1390,8 @@ export async function exportHtmlAsA4Images(
     try {
       await preloadImagesToDataUrl(container);
     } catch (_e) { /* noop */ }
+
+    htmlCanvasSwaps = replaceCanvasesInNode(container);
 
     walkAndInlineStyles(container);
 
@@ -1289,7 +1454,10 @@ export async function exportHtmlAsA4Images(
     const pageDataUrls = await composeA4Pages(longImg, sliceResult.pages, sliceResult.longWidth, options.overlayImages);
 
     const totalPages = pageDataUrls.length;
-    if (totalPages > 1 && totalPages <= MAX_STITCH_PAGES) {
+    const shouldMerge = options.mergeToLongImage === true
+      && totalPages > 1
+      && totalPages <= MAX_STITCH_PAGES;
+    if (shouldMerge) {
       setProgress(`正在合并 ${totalPages} 页长图...`);
       const longDataUrl = await stitchA4PagesToLongImage(pageDataUrls);
       downloadDataUrl(longDataUrl, `${fileName}_共${totalPages}页.png`);
@@ -1310,7 +1478,7 @@ export async function exportHtmlAsA4Images(
     }
 
     setProgress('导出完成');
-    toast.success(totalPages > 1 && totalPages <= MAX_STITCH_PAGES
+    toast.success(shouldMerge
       ? `导出图片成功（共 ${totalPages} 页，已合并为一张长图）`
       : `导出图片成功（共 ${totalPages} 页）`);
     await new Promise<void>((resolve) => setTimeout(resolve, 300));

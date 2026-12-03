@@ -54,6 +54,7 @@ import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
 import SignatureSelect from '@client/src/components/SignatureSelect';
 import { getAiHealth } from '@client/src/api/ai';
 import { generateDocText } from '@client/src/utils/ai-doc-writer';
+import { DOC_STYLES } from '@client/src/utils/doc-template-html';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import type { SignatureRole } from '@client/src/utils/signature-utils';
 import { printElement, printHtml } from '@client/src/utils/print-iframe';
@@ -73,6 +74,7 @@ import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import { buildPrintHeaderHtml, EMR_HEADER_CSS } from '@client/src/utils/print-header';
+import { escapePrintHtml } from './utils/print-utils';
 import { DocumentPrintHeader } from '@client/src/components/print/DocumentPrintHeader';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import {
@@ -96,6 +98,7 @@ import { GENERAL_DIAGNOSES } from '@client/src/data/general-diagnoses';
 import { useCustomDiagnoses } from '@client/src/hooks/use-custom-diagnoses';
 import { getDoctorSignature, hasDoctorSignature } from '@client/src/utils/doctor-signature';
 import { pickInpatientNo } from '@client/src/utils/patient-info';
+import { searchPatients } from '@client/src/api/his';
 import { NAILONG_EMBLEM_DATA_URL } from '@client/src/utils/emblem-data-url';
 import {
   formDataToHtml,
@@ -187,7 +190,7 @@ const splitDateTime = (dtStr: string): { date: string; time: string } => {
   };
 };
 
-const SIGNATURE_ROLES: SignatureRole[] = ['doctor', 'nurse', 'technician', 'therapist'];
+const SIGNATURE_ROLES: SignatureRole[] = ['doctor', 'nurse', 'technician', 'therapist', 'pharmacist'];
 
 function getSignatureByAnyRole(name: string): string {
   for (const role of SIGNATURE_ROLES) {
@@ -371,6 +374,8 @@ const PLACEHOLDER_MAP: Record<string, string> = {
 };
 
 const KEYWORD_PLACEHOLDERS: [string, string][] = [
+  ['死亡原因', '直接死因：\n主要死因：\n辅助死因：'],
+  ['促进死亡', '与死亡相关的其他疾病或情况，如有请填写'],
   ['手术具体名称', '搜索并选择手术名称，可多选'],
   ['手术名称', '搜索并选择手术名称，可多选'],
   ['拟行手术', '搜索并选择手术名称，可多选'],
@@ -588,20 +593,11 @@ function HospitalHeader({
             <PatientInfoItem label="年 龄" value={formatAge(patientInfo.age)} />
             <PatientInfoItem label="科 别" value={patientInfo.department} />
             <PatientInfoItem label="床 号" value={patientInfo.bedNo} />
-            {/* 第2行：病区 + 住院号 + 入院日期 + 出院日期（比例 1:1:1.45:1.45） */}
-            <div
-              style={{
-                gridColumn: '1 / -1',
-                display: 'grid',
-                gridTemplateColumns: '1.35fr 1fr 1.45fr 1.45fr',
-                columnGap: '12px',
-              }}
-            >
-              <PatientInfoItem label="病 区" value={patientInfo.ward} />
-              <PatientInfoItem label="住院号" value={patientInfo.inpatientNo} noEllipsis />
-              <PatientInfoItem label="入院日期" value={patientInfo.admissionDate} noEllipsis />
-              <PatientInfoItem label="出院日期" value={patientInfo.dischargeDate} noEllipsis />
-            </div>
+            {/* 第2行：病区对齐姓名列，住院号对齐性别列，入院日期/出院日期依次对齐年龄/科别列 */}
+            <PatientInfoItem label="病 区" value={patientInfo.ward} gridColumn="1" />
+            <PatientInfoItem label="住院号" value={patientInfo.inpatientNo} noEllipsis gridColumn="2" />
+            <PatientInfoItem label="入院日期" value={patientInfo.admissionDate} noEllipsis gridColumn="3" />
+            <PatientInfoItem label="出院日期" value={patientInfo.dischargeDate} noEllipsis gridColumn="4" />
           </div>
         </div>
       )}
@@ -609,7 +605,7 @@ function HospitalHeader({
   );
 }
 
-function PatientInfoItem({ label, value, bedWidth = false, noFlex = false, noEllipsis = false }: { label: string; value?: string; bedWidth?: boolean; noFlex?: boolean; noEllipsis?: boolean }) {
+function PatientInfoItem({ label, value, bedWidth = false, noFlex = false, noEllipsis = false, gridColumn }: { label: string; value?: string; bedWidth?: boolean; noFlex?: boolean; noEllipsis?: boolean; gridColumn?: string }) {
   return (
     <div
       style={{
@@ -618,22 +614,24 @@ function PatientInfoItem({ label, value, bedWidth = false, noFlex = false, noEll
         whiteSpace: 'nowrap',
         minWidth: 0,
         width: '100%',
+        gridColumn,
       }}
     >
-      <span style={{ whiteSpace: 'nowrap', flexShrink: 0, fontSize: '10px', width: '5em', textAlign: 'justify', textAlignLast: 'justify', paddingRight: '4px' }}>{label}：</span>
+      <span style={{ whiteSpace: 'nowrap', flexShrink: 0, fontSize: '10px', width: noEllipsis ? 'auto' : '5em', textAlign: 'justify', textAlignLast: 'justify', paddingRight: '3px' }}>{label}：</span>
       <span
         style={{
-          flex: noEllipsis ? '0 0 auto' : noFlex ? '0 1 auto' : 1,
+          flex: noEllipsis ? '1 1 auto' : noFlex ? '0 1 auto' : 1,
           minWidth: 0,
           maxWidth: bedWidth ? '120px' : undefined,
-          width: noEllipsis ? 'max-content' : noFlex ? 'auto' : undefined,
+          width: noEllipsis ? 'auto' : noFlex ? 'auto' : undefined,
           padding: '0 2px',
           lineHeight: '1.4',
           textAlign: 'left',
-          whiteSpace: 'normal',
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
-          fontSize: '10px',
+          whiteSpace: 'nowrap',
+          overflow: noEllipsis ? 'visible' : 'hidden',
+          textOverflow: noEllipsis ? 'clip' : 'ellipsis',
+          letterSpacing: 0,
+          fontSize: '9px',
           borderBottom: '1px solid #333',
         }}
       >
@@ -663,6 +661,7 @@ function EditablePatientField({
   noEllipsis = false,
   autoShrink = false,
   hideEmptyBorder = false,
+  gridColumn,
 }: {
   label: string;
   value: string;
@@ -672,6 +671,7 @@ function EditablePatientField({
   noEllipsis?: boolean;
   autoShrink?: boolean;
   hideEmptyBorder?: boolean;
+  gridColumn?: string;
 }) {
   const [editing, setEditing] = useState(false);
   const [editVal, setEditVal] = useState(value);
@@ -704,17 +704,18 @@ function EditablePatientField({
         minWidth: 0,
         gap: '2px',
         width: '100%',
+        gridColumn,
       }}
     >
       <span
         style={{
           display: 'inline-block',
-          width: '5em',
+          width: noEllipsis ? 'auto' : '5em',
           textAlign: 'justify',
           textAlignLast: 'justify',
           whiteSpace: 'nowrap',
           flex: '0 0 auto',
-          paddingRight: '4px',
+          paddingRight: noEllipsis ? '3px' : '4px',
           fontSize: '13px',
         }}
       >
@@ -734,7 +735,7 @@ function EditablePatientField({
             flex: '0 1 auto',
             minWidth: 0,
             width: 'auto',
-            fontSize: '13px',
+            fontSize: '10px',
             fontFamily: '"SimSun", "宋体", serif',
             border: 'none',
             borderBottom: '1px solid #64748b',
@@ -768,7 +769,7 @@ function EditablePatientField({
             flex: '0 1 auto',
             minWidth: 0,
             width: 'auto',
-            fontSize: '13px',
+            fontSize: '10px',
             fontFamily: '"SimSun", "宋体", serif',
             border: 'none',
             borderBottom: '1px solid #64748b',
@@ -782,16 +783,16 @@ function EditablePatientField({
         <span
           onClick={() => setEditing(true)}
           style={{
-            flex: noEllipsis ? '0 0 auto' : '1 1 auto',
+            flex: noEllipsis ? '1 1 auto' : '1 1 auto',
             minWidth: 0,
             maxWidth: '100%',
-            width: noEllipsis ? 'max-content' : 'auto',
+            width: 'auto',
             cursor: 'text',
             whiteSpace: 'nowrap',
             overflow: noEllipsis ? 'visible' : 'hidden',
-            textOverflow: noEllipsis ? 'clip' : 'ellipsis',
-            fontSize: autoShrink && value.length > 4 ? '12px' : '11px',
-            letterSpacing: autoShrink && value.length > 4 ? '-0.2px' : 'normal',
+            textOverflow: 'clip',
+            fontSize: '9px',
+            letterSpacing: 0,
             color: '#000',
             padding: '1px 0',
             borderBottom: hideEmptyBorder
@@ -939,6 +940,7 @@ export default function DocFormPage() {
   const [record, setRecord] = useState<DocRecord | null>(null);
   const [recordLoading, setRecordLoading] = useState<boolean>(true);
   const richHtmlRef = useRef<string>('');
+  const patientDetailEnrichRef = useRef<string>('');
 
   const { data: customDiags = [] } = useCustomDiagnoses();
   const diagnosisOptions: DiagnosisOption[] = useMemo(() => {
@@ -965,7 +967,6 @@ export default function DocFormPage() {
   useEffect(() => {
     if (recordLoading || !template || !record) return;
     richHtmlRef.current = record.richHtml || formDataToHtml(template, record.formData);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recordLoading]);
   const [showHistory, setShowHistory] = useState(false);
   const [history, setHistory] = useState<DocRecord[]>([]);
@@ -1020,19 +1021,33 @@ export default function DocFormPage() {
             setRecord(existing);
             // 如果记录有关联患者，同步到 context（确保 PatientSelect 能正确展示，校验状态与记录一致）
             if (existing.patientId && contextPatient?.id !== existing.patientId) {
+              const inpatientNos = Array.isArray(existing.formData.inpatientNos) ? existing.formData.inpatientNos : [];
+              const outpatientNos = Array.isArray(existing.formData.outpatientNos) ? existing.formData.outpatientNos : [];
+              const inpatientNo = pickInpatientNo({
+                inpatientNo: String(existing.formData.inpatientNo || ''),
+                inpatientNos,
+                patientNo: String(existing.formData.patientNo || ''),
+              });
+              const outpatientNo = String(existing.formData.outpatientNo || outpatientNos[0] || '');
+              const patientNo = String(existing.formData.patientNo || inpatientNo || outpatientNo || '');
               setContextPatient({
                 id: existing.patientId,
                 name: existing.patientName || '',
-                patientNo: String(existing.formData.patientNo || ''),
+                patientNo,
+                inpatientNo,
+                inpatientNos,
+                outpatientNo,
+                outpatientNos,
                 gender: String(existing.formData.gender || ''),
                 age: existing.formData.age ? Number(existing.formData.age) : 0,
                 phone: String(existing.formData.phone || ''),
                 idCard: String(existing.formData.idCard || ''),
                 address: String(existing.formData.address || ''),
                 department: String(existing.formData.department || ''),
+                ward: String(existing.formData.ward || ''),
                 bedNo: String(existing.formData.bedNo || ''),
-                patientType: '',
-                diagnosis: '',
+                patientType: String(existing.formData.patientType || ''),
+                diagnosis: String(existing.formData.diagnosis || existing.formData.admissionDiagnosis || existing.formData.dischargeDiagnosis || ''),
               });
             }
             setRecordLoading(false);
@@ -1046,9 +1061,10 @@ export default function DocFormPage() {
       const newRec = createNewRecord(template.id, template.name);
       const now = new Date();
       const dateTimeNow = formatDateTime(now);
+      const eventDateKeys = new Set(['deathDate', 'deathDateTime', 'injuryDate']);
       template.fields.forEach((f: DocField) => {
-        if (f.type === 'date' && !newRec.formData[f.key]) {
-          newRec.formData[f.key] = dateTimeNow;
+        if (f.type === 'date' && !newRec.formData[f.key] && !eventDateKeys.has(f.key)) {
+          newRec.formData[f.key] = isPureDateField(f) ? formatDate(now) : dateTimeNow;
         }
         // 入院次数默认为第1次
         if (f.key === 'admissionCount' && !newRec.formData[f.key]) {
@@ -1070,8 +1086,18 @@ export default function DocFormPage() {
           department: contextPatient.department || '',
           bedNo: contextPatient.bedNo || '',
           ward: (contextPatient as { ward?: string })?.ward || '',
-          inpatientNo: pickInpatientNo(contextPatient as { inpatientNo?: string; patientNo?: string }),
+          inpatientNo: pickInpatientNo(contextPatient as { inpatientNo?: string; inpatientNos?: string[]; patientNo?: string }),
+          inpatientNos: contextPatient.inpatientNos || [],
+          outpatientNo: contextPatient.outpatientNo || '',
+          outpatientNos: contextPatient.outpatientNos || [],
+          patientType: contextPatient.patientType || '',
+          diagnosis: contextPatient.diagnosis || '',
+          admissionDate: (contextPatient as { admissionDate?: string })?.admissionDate || '',
+          dischargeDate: (contextPatient as { dischargeDate?: string })?.dischargeDate || '',
         };
+        if (template.id === 10) {
+          newRec.formData.deceasedName = contextPatient.name || '';
+        }
       }
       setRecord(newRec);
       setRecordLoading(false);
@@ -1081,7 +1107,150 @@ export default function DocFormPage() {
     return () => { cancelled = true; };
   }, [template, recordId]);
 
+  // 全局患者主档是异步补齐的：新建草稿初始化早于患者主档刷新时，这里只回填空白头部字段，
+  // 不覆盖已填写的临床正文；历史记录不跟随当前上下文改写。
+  useEffect(() => {
+    if (recordId && recordId !== 'new') return;
+    if (!template || recordLoading || !record || !contextPatient) return;
+    if (record.patientId && record.patientId !== contextPatient.id) return;
 
+    setRecord((prev) => {
+      if (!prev) return prev;
+      const oldForm = prev.formData || {};
+      const nextForm: Record<string, string | string[]> = { ...oldForm };
+      const setIfBlank = (key: string, value: string) => {
+        if (!String(nextForm[key] ?? '').trim()) nextForm[key] = value;
+      };
+      const setArrayIfBlank = (key: string, value: string[]) => {
+        const arr = Array.isArray(nextForm[key]) ? nextForm[key] : [];
+        if (arr.length === 0 && value.length > 0) nextForm[key] = value;
+      };
+
+      setIfBlank('patientName', contextPatient.name || '');
+      if (template.id === 10) setIfBlank('deceasedName', contextPatient.name || '');
+      setIfBlank('idCard', contextPatient.idCard || '');
+      setIfBlank('patientNo', contextPatient.patientNo || '');
+      setIfBlank('gender', contextPatient.gender || '');
+      setIfBlank('age', contextPatient.age ? String(contextPatient.age) : '');
+      setIfBlank('phone', contextPatient.phone || '');
+      setIfBlank('address', contextPatient.address || '');
+      setIfBlank('department', contextPatient.department || '');
+      setIfBlank('bedNo', contextPatient.bedNo || '');
+      setIfBlank('ward', (contextPatient as { ward?: string })?.ward || '');
+      setIfBlank(
+        'inpatientNo',
+        pickInpatientNo(contextPatient as { inpatientNo?: string; inpatientNos?: string[]; patientNo?: string }),
+      );
+      setArrayIfBlank('inpatientNos', contextPatient.inpatientNos || []);
+      setIfBlank('outpatientNo', contextPatient.outpatientNo || '');
+      setArrayIfBlank('outpatientNos', contextPatient.outpatientNos || []);
+      setIfBlank('patientType', contextPatient.patientType || '');
+      setIfBlank('diagnosis', contextPatient.diagnosis || '');
+      setIfBlank('admissionDate', (contextPatient as { admissionDate?: string })?.admissionDate || '');
+      setIfBlank('dischargeDate', (contextPatient as { dischargeDate?: string })?.dischargeDate || '');
+
+      const changed = Object.keys(nextForm).some((k) => nextForm[k] !== oldForm[k])
+        || (!prev.patientId && !!contextPatient.id);
+      if (!changed) return prev;
+
+      richHtmlRef.current = formDataToHtml(template, nextForm);
+      return {
+        ...prev,
+        patientId: prev.patientId || contextPatient.id,
+        patientName: String(nextForm.patientName || prev.patientName || ''),
+        formData: nextForm,
+      };
+    });
+  }, [template, recordId, recordLoading, record, contextPatient]);
+
+  // 本地旧选中患者可能未带 extra.ward/diagnosis；新建草稿按姓名再查一次后端主档，补齐空白头部字段。
+  useEffect(() => {
+    if (recordId && recordId !== 'new') return;
+    if (recordLoading || !record || !contextPatient?.name) return;
+    if (record.patientId && contextPatient.id && record.patientId !== contextPatient.id) return;
+    const enrichKey = `${contextPatient.id || contextPatient.name}:${contextPatient.name}`;
+    if (patientDetailEnrichRef.current === enrichKey) return;
+    patientDetailEnrichRef.current = enrichKey;
+
+    let alive = true;
+    void (async () => {
+      try {
+        const res = await searchPatients({ keyword: contextPatient.name, page: 1, pageSize: 20 });
+        const rows = (Array.isArray(res) ? res : res?.items || []) as unknown as Array<Record<string, unknown>>;
+        const hit = rows.find((r) => String(r.name || r.patientName || '') === contextPatient.name) || rows[0];
+        if (!alive || !hit) return;
+        const extra = (hit.extra || {}) as Record<string, unknown>;
+        const ward = String(hit.ward || extra.ward || '');
+        const department = String(hit.department || extra.department || '');
+        const bedNo = String(hit.bedNo || extra.bedNo || '');
+        const diagnosis = String(hit.diagnosis || extra.diagnosis || '');
+        const admissionDate = String(hit.admissionDate || extra.admissionDate || '');
+        const inpatientNos = Array.isArray(hit.inpatientNos) ? hit.inpatientNos : Array.isArray(hit.inpatient_nos) ? hit.inpatient_nos : [];
+        const outpatientNos = Array.isArray(hit.outpatientNos) ? hit.outpatientNos : Array.isArray(hit.outpatient_nos) ? hit.outpatient_nos : [];
+        const inpatientNo = String(hit.inpatientNo || inpatientNos[0] || '');
+        const outpatientNo = String(hit.outpatientNo || outpatientNos[0] || '');
+
+        setContextPatient({
+          ...(contextPatient as Patient),
+          id: String(hit.id || contextPatient.id || ''),
+          name: contextPatient.name,
+          gender: String(hit.gender || contextPatient.gender || ''),
+          age: hit.age != null ? Number(hit.age) : contextPatient.age,
+          phone: String(hit.phone || contextPatient.phone || ''),
+          address: String(hit.address || contextPatient.address || ''),
+          department,
+          ward,
+          bedNo,
+          inpatientNo,
+          inpatientNos,
+          outpatientNo,
+          outpatientNos,
+          patientType: String(hit.patientType || contextPatient.patientType || ''),
+          diagnosis,
+          admissionDate,
+        });
+
+        setRecord((prevRecord) => {
+          if (!prevRecord) return prevRecord;
+          const oldForm = prevRecord.formData || {};
+          const nextForm: Record<string, string | string[]> = { ...oldForm };
+          const setIfBlank = (key: string, value: string) => {
+            if (!String(nextForm[key] ?? '').trim()) nextForm[key] = value;
+          };
+          const setArrayIfBlank = (key: string, value: string[]) => {
+            const arr = Array.isArray(nextForm[key]) ? nextForm[key] : [];
+            if (arr.length === 0 && value.length > 0) nextForm[key] = value;
+          };
+          setIfBlank('department', department);
+          setIfBlank('bedNo', bedNo);
+          setIfBlank('ward', ward);
+          setIfBlank('inpatientNo', inpatientNo);
+          setArrayIfBlank('inpatientNos', inpatientNos);
+          setIfBlank('outpatientNo', outpatientNo);
+          setArrayIfBlank('outpatientNos', outpatientNos);
+          setIfBlank('patientType', String(hit.patientType || ''));
+          setIfBlank('diagnosis', diagnosis);
+          setIfBlank('admissionDate', admissionDate);
+          if (template.id === 10) setIfBlank('deceasedName', String(hit.name || hit.patientName || ''));
+
+          const changed = Object.keys(nextForm).some((k) => nextForm[k] !== oldForm[k]);
+          if (!changed) return prevRecord;
+          richHtmlRef.current = formDataToHtml(template, nextForm);
+          return {
+            ...prevRecord,
+            patientId: String(hit.id || prevRecord.patientId || ''),
+            formData: nextForm,
+          };
+        });
+      } catch {
+        // 主档详情补齐失败不阻塞手工填写
+      }
+    })();
+
+    return () => {
+      alive = false;
+    };
+  }, [template, recordId, recordLoading, record, contextPatient, setContextPatient]);
 
   const updateField = (key: string, value: string) => {
     setRecord((prev) => {
@@ -1123,15 +1292,22 @@ export default function DocFormPage() {
   ): Promise<string> => {
     const source = baseFormData ?? record?.formData;
     const draft = String(source?.[field.key] ?? '');
+    const narrative = isNarrativeAiField(field);
     const filledContext = Object.entries(source || {})
-      .filter(([k, v]) => k !== field.key && v != null && String(v).trim() !== '')
+      .filter(([k, v]) => {
+        if (k === field.key || v == null || String(v).trim() === '') return false;
+        const relatedField = template.fields.find((ff: DocField) => ff.key === k);
+        return relatedField ? !isIdentityAiField(relatedField) : true;
+      })
       .map(([k, v]) => {
         const f = template.fields.find((ff: DocField) => ff.key === k);
         return `${f ? f.label : k}：${String(v).trim()}`;
       })
       .join('\n');
     const sectionLabel = field.section ? `【${field.section}】` : '';
-    const baseInstruction = `请仅撰写${sectionLabel}${field.label}本分节内容；不要撰写其他分节或其他字段；信息不足处留占位横线，不得编造检查数值、既往病史或诊断。`;
+    const baseInstruction = narrative
+      ? `请仅撰写${sectionLabel}${field.label}本分节正文；只围绕本题标题所要求的病史/病情/原因/经过/意见展开，不要撰写其他分节或其他字段；信息不足处按病历规范留占位横线，不得编造检查数值、既往病史或诊断。`
+      : `请仅填写${sectionLabel}${field.label}这一个短字段的最终答案；不要撰写其他分节、其他字段，不要罗列患者身份信息，不要输出解释或提纲。`;
     // 整份生成时，“全文 N 字”是整篇文书要求，不能按每个字段重复执行；单字段生成时才把字数要求带入本字段。
     const scopedInstruction = scope === 'all'
       ? instruction.replace(/\d+(?:\.\d+)?\s*千?\s*(?:个|汉)*字[^；。\n]*/g, '').trim()
@@ -1139,18 +1315,26 @@ export default function DocFormPage() {
     const mergedInstruction = scopedInstruction
       ? `${baseInstruction}\n医生补充要求：${scopedInstruction}`
       : baseInstruction;
+    const explicitWordTarget = /\d+(?:\.\d+)?\s*千?\s*(?:个|汉)*字/.test(scopedInstruction);
     const aiText = await generateDocText({
       docType: 'default',
       docTitle: `${template.name || '病历文书'}${field.section ? `-${field.section}` : ''}-${field.label}`,
       patient: contextPatient,
       draft,
-      extraContext: filledContext,
+      extraContext: scope === 'all' ? filledContext : '',
       instruction: mergedInstruction,
-      maxTokens: scope === 'all' ? 4096 : undefined,
+      maxTokens: scope === 'all' && !narrative ? 4096 : undefined,
+      excludePatientContext: !narrative,
+      minimumWords: narrative && scope === 'field' && !explicitWordTarget ? 5300 : 0,
+      fieldLabel: field.label,
     });
     if (!aiText) throw new Error('empty');
     // 选择类字段：在可选范围内匹配 AI 给出的选项，命中则选中；未命中不把自由文本写入受限选择器，保持原值待手动选择
     let finalValue = aiText;
+    if (!narrative) {
+      const firstLine = aiText.split(/\n+/).map((line) => line.trim()).filter(Boolean)[0] || '';
+      finalValue = firstLine.replace(/^[^：:]{1,20}[：:]\s*/, '').trim() || firstLine;
+    }
     const options = field.options || [];
     const cleanText = (s: string) => String(s || '').replace(/[。；;，,、\s]/g, '').trim();
     if ((field.type === 'select' || field.type === 'radio') && options.length > 0) {
@@ -1194,6 +1378,9 @@ export default function DocFormPage() {
       const isSignTarget = f.type === 'doctor' || f.type === 'assessor' || /签名|签字|评估者/.test(f.label);
       const aiTextType = f.type === 'textarea' || f.type === 'text' || f.type === 'surgery' || f.type === 'drug';
       return !skipKeys.includes(f.key) && f.type !== 'signature' && !isSignTarget && aiTextType &&
+        !isDateField(f) && !/time$/i.test(f.key || '') &&
+        !isIdentityAiField(f) &&
+        !/(人|签名|签字|编号|电话|联系方式|关系|住址|地址|地点|职业|民族|婚姻|文化程度|身份证号|证件号)$/.test(f.label || '') &&
         String(record?.formData[f.key] ?? '').trim() === '';
     });
     if (targets.length === 0) {
@@ -1270,7 +1457,7 @@ export default function DocFormPage() {
           formData: { ...prev.formData, patientName: '', idCard: '', patientNo: '' },
         };
       }
-      const baseFormData: Record<string, string> = {
+      const baseFormData: Record<string, string | string[]> = {
         ...prev.formData,
         patientName: patient.name,
         idCard: patient.idCard || '',
@@ -1283,6 +1470,11 @@ export default function DocFormPage() {
         bedNo: patient.bedNo || '',
         ward: (patient as { ward?: string })?.ward || '',
         inpatientNo: pickInpatientNo(patient),
+        inpatientNos: patient.inpatientNos || [],
+        outpatientNo: patient.outpatientNo || '',
+        outpatientNos: patient.outpatientNos || [],
+        patientType: patient.patientType || '',
+        diagnosis: patient.diagnosis || '',
         admissionDate: (patient as { admissionDate?: string })?.admissionDate || '',
         dischargeDate: (patient as { dischargeDate?: string })?.dischargeDate || '',
       };
@@ -1548,6 +1740,7 @@ export default function DocFormPage() {
           hospitalName,
           hospitalEnName,
           NAILONG_EMBLEM_DATA_URL,
+          contextPatient?.inpatientNos || [],
         ),
       };
     }
@@ -1561,6 +1754,7 @@ export default function DocFormPage() {
         hospitalEnName,
         isStampEnabled && stamped,
         isStampEnabled ? new URL(hospitalStampImg, window.location.href).href : '',
+        contextPatient?.inpatientNos || [],
       ),
     };
   };
@@ -1573,9 +1767,26 @@ export default function DocFormPage() {
     }
     if (!record) return;
 
-    if (record.richHtml) {
+    const signatureFields = template.fields.filter(
+      (f) =>
+        f.type === 'doctor' ||
+        f.type === 'assessor' ||
+        f.type === 'signature' ||
+        (f.type === 'text' && /签名|签字/.test(f.label))
+    );
+    const signatureLabels = record.richHtml ? extractLabelsFromHtml(record.richHtml) : [];
+    const missingSignatureLabel = signatureFields.some(
+      (f) => !signatureLabels.some((label) => label.includes(f.label))
+    );
+    // 只有已有可打印的富文本 HTML 才走 HTML 字符串打印；无 richHtml 的表单记录必须克隆屏幕 DOM 打印，
+    // 否则 formDataToHtml 生成的裸 <p>/<h2> 在隐藏 iframe 中缺少页面样式，纸面会塌成无格式文本。
+    const richHtmlToPrint = record.richHtml && !missingSignatureLabel
+      ? record.richHtml
+      : '';
+
+    if (richHtmlToPrint) {
       const html = buildRichViewHtml(
-        record.richHtml,
+        richHtmlToPrint,
         template.name,
         '',
         record.doctorName || '',
@@ -1583,6 +1794,7 @@ export default function DocFormPage() {
         hospitalName,
         hospitalEnName,
         NAILONG_EMBLEM_DATA_URL,
+        contextPatient?.inpatientNos || [],
       );
       printHtml(html, {
         title: template.name,
@@ -1774,6 +1986,7 @@ export default function DocFormPage() {
           hospitalName,
           hospitalEnName,
           NAILONG_EMBLEM_DATA_URL,
+          contextPatient?.inpatientNos || [],
         )
       : buildViewDocumentHtml(
           template,
@@ -1784,6 +1997,7 @@ export default function DocFormPage() {
           hospitalEnName,
           isStampEnabled && stamped,
           stampUrl,
+          contextPatient?.inpatientNos || [],
         );
 
     import('@client/src/utils/export-a4-image')
@@ -2120,8 +2334,8 @@ export default function DocFormPage() {
           [data-print-content] .patient-info-bar * {
             visibility: visible;
           }
-          /* 小标题去蓝化：黑字加粗无背景无边框 */
-          [data-print-content] .doc-selector-label {
+          /* 小标题去蓝化：黑字加粗无背景无边框；签名字段标题打印保留 */
+          [data-print-content] .doc-selector-label:not(.doc-signature-label) {
             display: none !important;
           }
           [data-print-content] .doc-section-title,
@@ -2169,7 +2383,7 @@ export default function DocFormPage() {
 
         </div>
         <div className="flex items-center gap-2">
-          <Button size="sm" onClick={() => openAiPrompt()} disabled={aiLoading} className="gap-1">
+          <Button size="sm" onClick={() => openAiPrompt()} disabled={aiLoading || !aiAvailable} className="gap-1">
             {aiLoading ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
             {aiLoading ? '生成中...' : 'AI 一键生成'}
           </Button>
@@ -2389,8 +2603,8 @@ export default function DocFormPage() {
               }}
             />
           </div>
-          {/* 患者信息行（表头下方） */}
-          {template.id !== 9 && (
+          {/* 患者信息行（表头下方）；死亡证明书使用“死者信息”专区，不重复展示住院患者通用表头 */}
+          {template.id !== 9 && template.id !== 10 && (
             <div style={{
               width: '100%',
               marginBottom: '8px',
@@ -2440,44 +2654,42 @@ export default function DocFormPage() {
                 value={String(record.formData.bedNo || '')}
                 onChange={(v) => updateField('bedNo', v)}
               />
-              {/* 第2行：病区 + 住院号 + 入院日期 + 出院日期（比例 1:1:1.45:1.45） */}
-              <div style={{
-                gridColumn: '1 / -1',
-                display: 'grid',
-                gridTemplateColumns: '1.35fr 1fr 1.45fr 1.45fr',
-                columnGap: '12px',
-              }}>
-                <EditablePatientField
-                  label="病 区"
-                  value={String(record.formData.ward || '')}
-                  onChange={(v) => updateField('ward', v)}
-                  hideEmptyBorder
-                />
-                <EditablePatientField
-                  label="住院号"
-                  value={pickInpatientNo({
-                    inpatientNo: String(record.formData.inpatientNo || ''),
-                    patientNo: String(record.formData.patientNo || ''),
-                  })}
-                  onChange={(v) => {
-                    updateField('inpatientNo', v);
-                    updateField('patientNo', v);
-                  }}
-                  noEllipsis
-                />
-                <EditablePatientField
-                  label="入院日期"
-                  value={String(record.formData.admissionDate || '')}
-                  onChange={(v) => updateField('admissionDate', v)}
-                  noEllipsis
-                />
-                <EditablePatientField
-                  label="出院日期"
-                  value={String(record.formData.dischargeDate || '')}
-                  onChange={(v) => updateField('dischargeDate', v)}
-                  noEllipsis
-                />
-              </div>
+              {/* 第2行：病区对齐姓名列，住院号对齐性别列，入院日期/出院日期依次对齐年龄/科别列 */}
+              <EditablePatientField
+                label="病 区"
+                value={String(record.formData.ward || '')}
+                onChange={(v) => updateField('ward', v)}
+                hideEmptyBorder
+                gridColumn="1"
+              />
+              <EditablePatientField
+                label="住院号"
+                value={pickInpatientNo({
+                  inpatientNo: String(record.formData.inpatientNo || ''),
+                  inpatientNos: contextPatient?.inpatientNos,
+                  patientNo: String(record.formData.patientNo || ''),
+                })}
+                onChange={(v) => {
+                  updateField('inpatientNo', v);
+                  updateField('patientNo', v);
+                }}
+                noEllipsis
+                gridColumn="2"
+              />
+              <EditablePatientField
+                label="入院日期"
+                value={String(record.formData.admissionDate || '')}
+                onChange={(v) => updateField('admissionDate', v)}
+                noEllipsis
+                gridColumn="3"
+              />
+              <EditablePatientField
+                label="出院日期"
+                value={String(record.formData.dischargeDate || '')}
+                onChange={(v) => updateField('dischargeDate', v)}
+                noEllipsis
+                gridColumn="4"
+              />
             </div>
           )}
               {template.id === 54 && (
@@ -2543,12 +2755,12 @@ export default function DocFormPage() {
                           <span style={{ flex: '0 0 1em' }}>　</span>
                           <span style={{ display: 'flex', alignItems: 'center', flex: 2, minWidth: 0 }}>
                             <span style={{ whiteSpace: 'nowrap', flex: '0 0 auto' }}>住院号：</span>
-                            <span style={{ flex: '0 0 auto', width: 'max-content', padding: '0 2px', textAlign: 'left', whiteSpace: 'nowrap' }}>{pickInpatientNo({ inpatientNo: String(record.formData.inpatientNo || ''), patientNo: String(record.formData.patientNo || '') })}</span>
+                            <span style={{ flex: '0 0 auto', width: 'max-content', padding: '0 2px', textAlign: 'left', whiteSpace: 'nowrap' }}>{pickInpatientNo({ inpatientNo: String(record.formData.inpatientNo || ''), inpatientNos: contextPatient?.inpatientNos, patientNo: String(record.formData.patientNo || '') })}</span>
                           </span>
                         </div>
                       </div>
                     ) : undefined,
-                    (f: DocField) => openAiPrompt(f),
+                    aiAvailable ? (f: DocField) => openAiPrompt(f) : undefined,
                     aiTargetField?.key ?? null,
                     aiLoading
                   )}
@@ -2655,9 +2867,10 @@ export default function DocFormPage() {
 
 // 判断字段是否为诊断类字段（用ICD搜索下拉替代普通文本输入）
 function isDiagnosisField(field: DocField): boolean {
+  if (field.type === 'diagnosis') return true;
   if (field.type !== 'textarea' && field.type !== 'text') return false;
-  if (field.label === '诊断依据') return false;
-  return /诊断|初步印象|鉴别诊断/.test(field.label);
+  if (/依据|相关因素|分析|护理问题|护理诊断|ICD|编码|修订|目的|机制|科研|教学|不一致|严重程度|延误|焦点|差异|原因/.test(field.label)) return false;
+  return /诊断|初步印象|鉴别诊断|疾病名称|病名/.test(field.label);
 }
 
 // 判断字段是否为关系类字段（自动渲染为下拉选择）
@@ -2687,6 +2900,29 @@ function isDepartmentField(field: DocField): boolean {
   return false;
 }
 
+// 判断字段是否为独立日期/时间字段（排除病程时间线、用药明细等长文本）
+function isDateField(field: DocField): boolean {
+  if (field.type === 'date') return true;
+  if (field.type !== 'text') return false;
+  const label = field.label || '';
+  const pureTimeKey = /time$/i.test(field.key || '') && !/date/i.test(field.key || '');
+  const exclusions = /经过|明细|表格|时间线|方案|用药|药名|剂量|途径|备注|持续时间|时间范围|时长|次数|效果|不良反应|来源|停用|停止|起始|计划|建议|等待|作用|达到|阶段/;
+  if (exclusions.test(label)) return false;
+  if (pureTimeKey) return false;
+  if (/(日期|时间|时刻)$/.test(label)) return true;
+  return /(date|datetime)$/i.test(field.key || '');
+}
+
+// 纯日期字段：语义为“哪一天”，不渲染 HH:mm 时分框；仅标签/键名明确含时间的日期时间字段保留时分。
+function isPureDateField(field: DocField): boolean {
+  if (!isDateField(field)) return false;
+  const label = field.label || '';
+  const key = field.key || '';
+  if (/时间/.test(label)) return false;
+  if (/time/i.test(key) && !/date/i.test(key)) return false;
+  return true;
+}
+
 // 判断字段是否为评估者字段（混合医师+治疗师）
 function isAssessorField(field: DocField): boolean {
   if (field.type === 'assessor') return true;
@@ -2696,10 +2932,41 @@ function isAssessorField(field: DocField): boolean {
   return false;
 }
 
+// 患者/家属/监护人等外部人员签名不进入内部职工选择器，保留文本填写
+function isExternalPersonField(field: DocField): boolean {
+  return /患者|家属|本人|关系人|监护人|代理人|保证人|联系人/.test(field.label || '');
+}
+
+// 判断字段是否为药师类字段（自动渲染为药师选择器）
+function isPharmacistField(field: DocField): boolean {
+  if (/药师|药剂|调配|发药|核对药/.test(field.label || '')) return true;
+  return /^pharmacist|pharmacist$|pharmacy/i.test(field.key || '');
+}
+
+// 判断字段是否为护士类字段（自动渲染为护士选择器）
+function isNurseField(field: DocField): boolean {
+  if (/护士|护师|护士长|巡回/.test(field.label || '')) return true;
+  return /^nurse|nurse$|^headNurse/i.test(field.key || '');
+}
+
+// 判断字段是否为治疗师/技师类字段（自动渲染为医技选择器）
+function isTherapistField(field: DocField): boolean {
+  if (/治疗师|康复师|心理师|咨询师/.test(field.label || '')) return true;
+  return /^therapist|therapist$|^counselor/i.test(field.key || '');
+}
+
+function isTechnicianField(field: DocField): boolean {
+  if (/技师|检验师|检查师|登记员|记录者|审核人|经办人/.test(field.label || '')) return true;
+  return /^technician|^medtech|technician$|medtech$/i.test(field.key || '');
+}
+
 // 判断字段是否为医师类字段（自动渲染为医生下拉选择）
 function isDoctorField(field: DocField): boolean {
   if (field.type === 'doctor') return true;
   if (field.type !== 'text') return false;
+  if (isExternalPersonField(field) || isNurseField(field) || isPharmacistField(field) || isTherapistField(field) || isTechnicianField(field)) return false;
+  if (/职称|执业证|证书编号|资格证|编号/.test(field.label)) return false;
+  if (/(日期|时间|时刻)$/.test(field.label)) return false;
   // label 关键词匹配（含职称类前缀的医师字段）
   const doctorLabelKws = [
     '医师', '医生', '主任', '经治', '主治', '上级', '值班', '术者',
@@ -2709,6 +2976,13 @@ function isDoctorField(field: DocField): boolean {
   // key 匹配
   if (/(^doctor|^physician|^surgeon|doctor$|physician$|surgeon$)/i.test(field.key)) return true;
   return false;
+}
+
+function isStaffSignatureField(field: DocField): boolean {
+  if (field.type === 'signature' || field.type === 'doctor' || field.type === 'assessor') return true;
+  if (field.type !== 'text') return false;
+  if (isExternalPersonField(field)) return false;
+  return /签名|签字/.test(field.label || '');
 }
 
 // 判断字段是否需要换行布局（标签独占一行，输入框通栏）
@@ -2725,6 +2999,38 @@ function isLongLabelField(field: DocField): boolean {
 
 function isStackedField(field: DocField): boolean {
   return !!field.fullWidth || isLongLabelField(field);
+}
+
+const AI_IDENTITY_FIELD_KEYS = new Set([
+  'patientName', 'deceasedName', 'gender', 'age', 'idCard', 'idCardNo',
+  'nationality', 'maritalStatus', 'occupation', 'education', 'birthPlace',
+  'address', 'ward', 'bedNo', 'department', 'dept', 'inpatientNo',
+  'outpatientNo', 'patientNo', 'phone', 'contactPhone', 'informant', 'informantRelation', 'informantPhone',
+]);
+const AI_IDENTITY_FIELD_PATTERN = /姓名|性别|年龄|身份证|民族|婚姻|职业|文化程度|出生地点|住址|地址|床号|病区|科别|科室|住院号|门诊号|编号|电话|联系方式|联系人|家属|关系/;
+
+function isIdentityAiField(field: DocField): boolean {
+  return AI_IDENTITY_FIELD_KEYS.has(field.key) || AI_IDENTITY_FIELD_PATTERN.test(field.label || '');
+}
+
+function isNarrativeAiField(field: DocField): boolean {
+  if (field.type === 'textarea') return true;
+  // 身份、人员签名、日期时间、职工/家属选择器不是叙事长文字段，避免误触发 5300 字续写。
+  if (isDateField(field)) return false;
+  if (isIdentityAiField(field)) return false;
+  if (
+    isStaffSignatureField(field) ||
+    isAssessorField(field) ||
+    isDoctorField(field) ||
+    isNurseField(field) ||
+    isPharmacistField(field) ||
+    isTherapistField(field) ||
+    isTechnicianField(field) ||
+    isExternalPersonField(field)
+  ) return false;
+  const label = field.label || '';
+  if (/(人|签名|签字|日期|时间|时刻|编号|电话|联系方式|关系|住址|地址|职业|民族|婚姻|文化程度)$/.test(label)) return false;
+  return /现病史|既往史|个人史|家族史|主诉|病史|经过|病程|讨论|会诊|意见|总结|摘要|原因|情况|体征|计划|告知|同意|说明|状况|抢救|备注|补充|检查所见|查体|诊断依据|鉴别诊断/.test(label);
 }
 
 // 内联科室下拉选择器（无边框、底部横线样式，与文本输入风格一致）
@@ -3001,7 +3307,7 @@ function renderFormSections(
   // 找同 section 的签名字段关联日期字段
   const findSignDateField = (sectionFields: DocField[], signField: DocField): DocField | undefined => {
     // 优先找同 section 中的日期字段，且 label 含 '日期' 且未被其他签名字段独占
-    const dateFields = sectionFields.filter((f) => f.type === 'date' && f.key !== signField.key);
+    const dateFields = sectionFields.filter((f) => isDateField(f) && f.key !== signField.key);
     if (dateFields.length === 0) return undefined;
     // 如果只有一个日期字段，直接配对
     if (dateFields.length === 1) return dateFields[0];
@@ -3020,12 +3326,16 @@ function renderFormSections(
     !!onAiField &&
     (f.type === 'textarea' || f.type === 'text' || f.type === 'surgery' || f.type === 'drug') &&
     !AI_SKIP_KEYS.includes(f.key) &&
-    !/签名|签字|评估者/.test(f.label);
-  const renderAiFieldBtn = (f: DocField) => {
+    !isDateField(f) &&
+    !/time$/i.test(f.key || '') &&
+    !isIdentityAiField(f) &&
+    !/签名|签字|评估者/.test(f.label) &&
+    !/(人|签名|签字|编号|电话|联系方式|关系|住址|地址|地点|职业|民族|婚姻|文化程度|身份证号|证件号)$/.test(f.label || '');
+  const renderAiFieldBtn = (f: DocField, inline = false) => {
     if (!aiFieldEligible(f)) return null;
     const loading = aiTargetKey === f.key;
     return (
-      <div className="mt-1 flex justify-end print:hidden" data-edit-only>
+      <div className={`${inline ? 'inline-flex items-center' : 'mt-1 flex justify-end'} print:hidden`} data-edit-only>
         <Button size="sm" variant="ghost" className="h-6 gap-1 text-xs text-slate-500 px-2" disabled={loading || !!aiBusy} onClick={() => onAiField?.(f)}>
           {loading ? <Loader2 size={12} className="animate-spin" /> : <Sparkles size={12} />}
           AI 生成本节
@@ -3045,13 +3355,80 @@ function renderFormSections(
         />
       );
     }
+    // 药师/护士/治疗师/技师等非签名人员字段，先按内部职工角色打开对应选择器
+    if (isPharmacistField(field)) {
+      return (
+        <SignatureSelect
+          role="pharmacist"
+          label={field.label}
+          values={getArr(field.key)}
+          onChange={(vals) => updateFieldArray(field.key, vals)}
+          editable
+          variant="text"
+          width={180}
+        />
+      );
+    }
+    if (isNurseField(field)) {
+      return (
+        <SignatureSelect
+          role="nurse"
+          label={field.label}
+          values={getArr(field.key)}
+          onChange={(vals) => updateFieldArray(field.key, vals)}
+          editable
+          variant="text"
+          width={180}
+        />
+      );
+    }
+    if (isTherapistField(field)) {
+      return (
+        <SignatureSelect
+          role="therapist"
+          mixedRoles={['doctor', 'therapist']}
+          label={field.label}
+          values={getArr(field.key)}
+          onChange={(vals) => updateFieldArray(field.key, vals)}
+          editable
+          variant="text"
+          width={200}
+        />
+      );
+    }
+    if (isTechnicianField(field)) {
+      return (
+        <SignatureSelect
+          role="technician"
+          label={field.label}
+          values={getArr(field.key)}
+          onChange={(vals) => updateFieldArray(field.key, vals)}
+          editable
+          variant="text"
+          width={180}
+        />
+      );
+    }
     // type='doctor'、评估者字段、或label含"签名"的text字段：签名样式（多选 + 姓名+签名图并排 + 日期在下方）
     const isSignatureField =
-      field.type === 'doctor' || isAssessorField(field) ||
-      (field.type === 'text' && /签名|签字/.test(field.label));
+      field.type === 'doctor' || field.type === 'signature' || isAssessorField(field) || isStaffSignatureField(field);
     if (isSignatureField) {
       const names = getArr(field.key);
       const isAssessor = isAssessorField(field);
+      const sigRole: SignatureRole = isPharmacistField(field)
+        ? 'pharmacist'
+        : isNurseField(field)
+          ? 'nurse'
+          : isTherapistField(field)
+            ? 'therapist'
+            : isTechnicianField(field)
+              ? 'technician'
+              : 'doctor';
+      const sigMixedRoles: SignatureRole[] = isAssessor
+        ? ['doctor', 'therapist']
+        : sigRole === 'doctor'
+          ? ['doctor', 'nurse', 'technician', 'therapist', 'pharmacist']
+          : [sigRole];
       // 找同 section 的签名字段配对日期
       const dateField = findSignDateField(sectionFields, field);
       const dateVal = dateField ? getStr(dateField.key) : '';
@@ -3143,9 +3520,9 @@ function renderFormSections(
         <div className="flex-1 w-full">
           <div className="flex items-center justify-end flex-wrap gap-2">
             <SignatureSelect
-              role="doctor"
-              mixedRoles={isAssessor ? ['doctor', 'therapist'] : ['doctor', 'nurse', 'technician', 'therapist']}
-              label={field.label}
+              role={sigRole}
+              mixedRoles={sigMixedRoles}
+              label=""
               values={names}
               onChange={(vals) => {
                 updateFieldArray(field.key, vals);
@@ -3197,56 +3574,13 @@ function renderFormSections(
                         selected={dateVal ? new Date(splitDateTime(dateVal).date) : undefined}
                         onSelect={(d) => {
                           if (d) {
-                            const { time } = splitDateTime(dateVal);
-                            updateField(dateField.key, `${formatDate(d)} ${time || '00:00'}`);
+                            updateField(dateField.key, formatDate(d));
                           }
                         }}
                         initialFocus
                       />
                     </PopoverContent>
                   </Popover>
-                  <span style={{ color: '#0f172a', fontSize: '12px', fontFamily: '"SimSun", "宋体", serif', padding: '0 2px', flexShrink: 0 }}>　</span>
-                  <input
-                    type="text"
-                    value={(() => {
-                      const t = splitDateTime(dateVal).time || '';
-                      return t && t.length >= 5 ? t.substring(0, 5) : '';
-                    })()}
-                    onChange={(e) => {
-                      const { date } = splitDateTime(dateVal);
-                      const d = date || formatDate(new Date());
-                      updateField(dateField.key, `${d} ${e.target.value}`);
-                    }}
-                    onFocus={(e) => {
-                      const t = splitDateTime(dateVal).time || '00:00:00';
-                      const full = t && t.length >= 5 ? (t.length === 5 ? t + ':00' : t) : '00:00:00';
-                      e.target.value = full;
-                      e.target.style.width = '84px';
-                    }}
-                    onBlur={(e) => {
-                      let v = e.target.value.trim();
-                      if (!v) v = '00:00:00';
-                      if (/^\d{1,2}:\d{1,2}$/.test(v)) v = v + ':00';
-                      if (/^\d{1,2}:\d{1,2}:\d{1,2}$/.test(v)) {
-                        const parts = v.split(':');
-                        const hh = String(Number(parts[0])).padStart(2, '0');
-                        const mm = String(Number(parts[1])).padStart(2, '0');
-                        const ss = String(Number(parts[2])).padStart(2, '0');
-                        const normalized = `${hh}:${mm}:${ss}`;
-                        const { date } = splitDateTime(dateVal);
-                        const d = date || formatDate(new Date());
-                        const oldFull = splitDateTime(dateVal).time || '00:00:00';
-                        if (normalized !== oldFull) {
-                          updateField(dateField.key, `${d} ${normalized}`);
-                        }
-                      }
-                      e.target.value = v.substring(0, 5);
-                      e.target.style.width = '64px';
-                    }}
-                    className="text-xs px-1 bg-transparent border-0 focus:outline-none focus:border-slate-500 hover:border-slate-400 transition-colors text-slate-700"
-                    style={{ fontFamily: '"SimSun", "宋体", serif', width: '64px' }}
-                    placeholder="HH:mm"
-                  />
                 </div>
               </div>
             </div>
@@ -3285,45 +3619,15 @@ function renderFormSections(
       const val = getStr(field.key);
       return (
         <>
-        <Textarea
+        <IcdSearchInput
           value={val}
-          onChange={(e) => {
-            updateField(field.key, e.target.value);
-            const ta = e.target as HTMLTextAreaElement;
-            ta.style.height = 'auto';
-            ta.style.height = ta.scrollHeight + 'px';
-          }}
-          onInput={(e) => {
-            const ta = e.currentTarget as HTMLTextAreaElement;
-            ta.style.height = 'auto';
-            ta.style.height = ta.scrollHeight + 'px';
-          }}
+          onChange={(v) => updateField(field.key, v)}
           placeholder={field.placeholder || getFieldPlaceholder(field.label, field.section)}
-          rows={1}
-          className="w-full text-sm focus-visible:ring-0 focus-visible:outline-none resize-y doc-field-textarea doc-diagnosis-textarea"
-          style={{
-            fontFamily: '"SimSun", "宋体", serif',
-            lineHeight: '1.35',
-            minHeight: '1.35em',
-            height: 'auto',
-            padding: '0 6px 0',
-            boxSizing: 'border-box',
-            resize: 'vertical',
-            overflow: 'auto',
-            border: '1px solid #cbd5e1',
-            borderRadius: '4px',
-            background: '#fff',
-            outline: 'none',
-          }}
-          ref={(el) => {
-            if (el) {
-              el.style.height = 'auto';
-              const oneLineH = Math.ceil(parseFloat(getComputedStyle(el).fontSize || '14') * 1.35);
-              el.style.height = Math.max(oneLineH, el.scrollHeight) + 'px';
-            }
-          }}
+          rows={field.type === 'textarea' ? 2 : 2}
+          compact={false}
+          enableNumbering
         />
-        {renderAiFieldBtn(field)}
+        {renderAiFieldBtn(field, true)}
         </>
       );
     }
@@ -3420,12 +3724,13 @@ function renderFormSections(
         </Select>
       );
     }
-    if (field.type === 'date') {
+    if (isDateField(field)) {
       const val = getStr(field.key);
       const { date: datePart, time: timePart } = splitDateTime(val);
       const dateObj = datePart ? new Date(datePart) : undefined;
       const cnDate = formatChineseDate(datePart);
       const fullTime = timePart && timePart.length >= 5 ? timePart + (timePart.length === 5 ? ':00' : '') : '00:00:00';
+      const dateOnly = isPureDateField(field);
       return (
         <div className="flex-1 min-w-0">
           <div className="inline-flex items-center gap-0 doc-date-field doc-underline-field" style={{ whiteSpace: 'nowrap', borderBottom: '1px dashed #9aa3af', lineHeight: '1.8' }}>
@@ -3446,53 +3751,57 @@ function renderFormSections(
                   onSelect={(d) => {
                     if (d) {
                       const newDate = formatDate(d);
-                      updateField(field.key, `${newDate} ${fullTime}`);
+                      updateField(field.key, dateOnly ? newDate : `${newDate} ${fullTime}`);
                     }
                   }}
                   initialFocus
                 />
               </PopoverContent>
             </Popover>
-            <span style={{ color: '#0f172a', fontSize: '14px', fontFamily: '"SimSun", "宋体", serif', padding: '0 1px' }}>　</span>
-            <input
-              type="text"
-              value={timePart && timePart.length >= 5 ? timePart.substring(0, 5) : ''}
-              onChange={(e) => {
-                // 编辑时允许 HH:mm 或 HH:mm:ss，失焦时统一处理
-                const newTime = e.target.value;
-                const existingDate = datePart || formatDate(new Date());
-                // 如果已经是 HH:mm:ss 格式，直接保存；否则先存 HH:mm
-                updateField(field.key, `${existingDate} ${newTime}`);
-              }}
-              onFocus={(e) => {
-                // 聚焦时显示完整时分秒，方便编辑秒
-                e.target.value = fullTime;
-                e.target.style.width = '84px';
-              }}
-              onBlur={(e) => {
-                let v = e.target.value.trim();
-                if (!v) v = '00:00:00';
-                if (/^\d{1,2}:\d{1,2}$/.test(v)) v = v + ':00';
-                let normalized = v;
-                if (/^\d{1,2}:\d{1,2}:\d{1,2}$/.test(v)) {
-                  const parts = v.split(':');
-                  const hh = String(Number(parts[0])).padStart(2, '0');
-                  const mm = String(Number(parts[1])).padStart(2, '0');
-                  const ss = String(Number(parts[2])).padStart(2, '0');
-                  normalized = `${hh}:${mm}:${ss}`;
-                  const existingDate = datePart || formatDate(new Date());
-                  if (normalized !== fullTime) {
-                    updateField(field.key, `${existingDate} ${normalized}`);
-                  }
-                }
-                // 失焦时显示只到分
-                e.target.value = normalized.substring(0, 5);
-                e.target.style.width = '72px';
-              }}
-              className="h-7 text-sm bg-transparent border-0 focus:outline-none focus:border-slate-500 hover:border-slate-500 transition-colors text-slate-800"
-              style={{ fontFamily: '"SimSun", "宋体", serif', width: '72px', padding: '2px 0', textAlign: 'left' }}
-              placeholder="HH:mm"
-            />
+            {!dateOnly && (
+              <>
+                <span style={{ color: '#0f172a', fontSize: '14px', fontFamily: '"SimSun", "宋体", serif', padding: '0 1px' }}>　</span>
+                <input
+                  type="text"
+                  value={timePart && timePart.length >= 5 ? timePart.substring(0, 5) : ''}
+                  onChange={(e) => {
+                    // 编辑时允许 HH:mm 或 HH:mm:ss，失焦时统一处理
+                    const newTime = e.target.value;
+                    const existingDate = datePart || formatDate(new Date());
+                    // 如果已经是 HH:mm:ss 格式，直接保存；否则先存 HH:mm
+                    updateField(field.key, `${existingDate} ${newTime}`);
+                  }}
+                  onFocus={(e) => {
+                    // 聚焦时显示完整时分秒，方便编辑秒
+                    e.target.value = fullTime;
+                    e.target.style.width = '84px';
+                  }}
+                  onBlur={(e) => {
+                    let v = e.target.value.trim();
+                    if (!v) v = '00:00:00';
+                    if (/^\d{1,2}:\d{1,2}$/.test(v)) v = v + ':00';
+                    let normalized = v;
+                    if (/^\d{1,2}:\d{1,2}:\d{1,2}$/.test(v)) {
+                      const parts = v.split(':');
+                      const hh = String(Number(parts[0])).padStart(2, '0');
+                      const mm = String(Number(parts[1])).padStart(2, '0');
+                      const ss = String(Number(parts[2])).padStart(2, '0');
+                      normalized = `${hh}:${mm}:${ss}`;
+                      const existingDate = datePart || formatDate(new Date());
+                      if (normalized !== fullTime) {
+                        updateField(field.key, `${existingDate} ${normalized}`);
+                      }
+                    }
+                    // 失焦时显示只到分
+                    e.target.value = normalized.substring(0, 5);
+                    e.target.style.width = '72px';
+                  }}
+                  className="h-7 text-sm bg-transparent border-0 focus:outline-none focus:border-slate-500 hover:border-slate-500 transition-colors text-slate-800"
+                  style={{ fontFamily: '"SimSun", "宋体", serif', width: '72px', padding: '2px 0', textAlign: 'left' }}
+                  placeholder="HH:mm"
+                />
+              </>
+            )}
           </div>
         </div>
       );
@@ -3519,10 +3828,15 @@ function renderFormSections(
           className="w-full text-sm focus-visible:ring-0 focus-visible:outline-none resize-y doc-field-textarea"
           style={{
             fontFamily: '"SimSun", "宋体", serif',
-            lineHeight: '1.35',
-            minHeight: '1.35em',
+            lineHeight: '1.6',
+            minHeight: '1.6em',
             height: 'auto',
-            padding: '0 6px 0',
+            paddingTop: 0,
+            paddingBottom: 0,
+            paddingLeft: 0,
+            paddingRight: 6,
+            paddingInlineStart: 0,
+            paddingInlineEnd: 6,
             boxSizing: 'border-box',
             resize: 'vertical',
             overflow: 'auto',
@@ -3534,7 +3848,7 @@ function renderFormSections(
           ref={(el) => {
             if (el) {
               el.style.height = 'auto';
-              const oneLineH = Math.ceil(parseFloat(getComputedStyle(el).fontSize || '14') * 1.35);
+              const oneLineH = Math.ceil(parseFloat(getComputedStyle(el).fontSize || '14') * 1.6);
               el.style.height = Math.max(oneLineH, el.scrollHeight) + 'px';
             }
           }}
@@ -3545,29 +3859,52 @@ function renderFormSections(
     }
     const isScoreField = field.type === 'number' || /得分|总分|分数|得分.*MMSE|得分.*MoCA|校正/.test(field.label);
     const fieldClass = isScoreField ? 'doc-field-score' : 'doc-field-text';
+    // 仅死亡时间按纯时分 HH:mm 处理；其余“时间”字段多为日期时间，保留自由文本/日期时间填写。
+    const isPureTimeField = /^deathTime$/i.test(field.key || '');
+    const genericPlaceholder = field.placeholder || (isPureTimeField ? 'HH:mm' : '请输入');
+    const normalizePureTime = (raw: string): string => {
+      const v = raw.trim();
+      if (!v) return '';
+      const m = v.match(/^(\d{1,2}):(\d{1,2})/);
+      if (!m) return v;
+      return `${m[1].padStart(2, '0')}:${m[2].padStart(2, '0')}`;
+    };
     return (
       <>
       <Textarea
         value={formData[field.key] || ''}
         onChange={(e) => {
-          updateField(field.key, e.target.value);
+          let v = e.target.value;
+          if (isPureTimeField) v = v.replace(/[^\d:]/g, '').slice(0, 5);
+          updateField(field.key, v);
           const ta = e.target as HTMLTextAreaElement;
           ta.style.height = 'auto';
           ta.style.height = ta.scrollHeight + 'px';
+        }}
+        onBlur={(e) => {
+          if (isPureTimeField) {
+            const normalized = normalizePureTime(e.target.value);
+            if (normalized !== String(formData[field.key] || '')) updateField(field.key, normalized);
+          }
         }}
         onInput={(e) => {
           const ta = e.currentTarget as HTMLTextAreaElement;
           ta.style.height = 'auto';
           ta.style.height = ta.scrollHeight + 'px';
         }}
-        placeholder={field.placeholder || '请输入'}
+        placeholder={genericPlaceholder}
         rows={1}
         className={`doc-field-input ${fieldClass} w-full text-sm focus-visible:ring-0 focus-visible:outline-none`}
           style={{
             fontFamily: '"SimSun", "宋体", serif',
             minHeight: '1.35em',
             height: 'auto',
-            padding: '0 6px 0',
+            paddingTop: 0,
+            paddingBottom: 0,
+            paddingLeft: 0,
+            paddingRight: 6,
+            paddingInlineStart: 0,
+            paddingInlineEnd: 6,
             lineHeight: '1.35',
             boxSizing: 'border-box',
             resize: 'vertical',
@@ -3586,7 +3923,7 @@ function renderFormSections(
           }
         }}
       />
-      {renderAiFieldBtn(field)}
+      {renderAiFieldBtn(field, true)}
       </>
     );
   };
@@ -3617,13 +3954,21 @@ function renderFormSections(
   const sideBySidePair = hasCertInfo && hasPatientSupplement;
 
   const renderFieldRow = (field: DocField, sectionFields: DocField[]): React.ReactNode => {
-    const stacked = isStackedField(field);
+    const stacked = isStackedField(field) || field.type === 'textarea';
     const isFullRow = field.fullWidth || (field.span || 1) === 2 || field.type === 'textarea' || isLongLabelField(field);
     const isSelectorField =
       field.type === 'surgery' ||
-      field.type === 'date' ||
+      isDateField(field) ||
       field.type === 'select' ||
-      isDiagnosisField(field);
+      isDiagnosisField(field) ||
+      isDepartmentField(field) ||
+      isDoctorField(field) ||
+      isPharmacistField(field) ||
+      isNurseField(field) ||
+      isTherapistField(field) ||
+      isTechnicianField(field) ||
+      isStaffSignatureField(field);
+    const signatureField = field.type === 'signature' || field.type === 'doctor' || isStaffSignatureField(field);
     const isShortField = !isFullRow && !stacked &&
       field.type !== 'textarea' &&
       (field.span || 1) === 1 &&
@@ -3634,6 +3979,7 @@ function renderFormSections(
     return (
       <div
         key={field.key}
+        className={stacked ? 'doc-stacked-field' : undefined}
         style={{
           display: 'flex',
           flexWrap: stacked ? 'wrap' : 'nowrap',
@@ -3642,24 +3988,25 @@ function renderFormSections(
           gap: stacked ? '2px' : '4px',
           width: '100%',
           minWidth: 0,
-          overflow: 'hidden',
+          overflow: isDiagnosisField(field) ? 'visible' : 'hidden',
           boxSizing: 'border-box',
           lineHeight: '1.8',
         }}
       >
         {!stacked && (
           <span
-            className={`text-slate-700 ${isSelectorField ? 'doc-selector-label' : ''}`}
+            className={`text-slate-700 ${isSelectorField ? 'doc-selector-label' : ''} ${signatureField ? 'doc-signature-label' : ''}`}
             contentEditable={false}
             style={{
               flex: '0 0 84px',
               width: '84px',
               minWidth: 0,
+              alignSelf: 'flex-start',
               whiteSpace: 'nowrap',
               textAlign: 'left',
               userSelect: 'none',
               paddingTop: 0,
-              lineHeight: isSelectorField ? '1.35' : '1',
+              lineHeight: stacked || field.type === 'textarea' ? '1.6' : isSelectorField ? '1.35' : '1',
               fontSize: isSelectorField ? '13px' : '14px',
               color: isSelectorField ? '#2563eb' : undefined,
             }}
@@ -3682,9 +4029,13 @@ function renderFormSections(
             width: stacked ? '100%' : undefined,
             minWidth: 0,
             maxWidth: '100%',
-            overflow: 'hidden',
+            overflow: isDiagnosisField(field) ? 'visible' : 'hidden',
             boxSizing: 'border-box',
             background: 'transparent',
+            display: 'flex',
+            flexDirection: stacked ? 'column' : 'row',
+            alignItems: 'flex-start',
+            gap: '4px',
           }}
         >
           {renderFieldInput(field, sectionFields)}
@@ -3696,10 +4047,7 @@ function renderFormSections(
   const renderSectionBody = (section: { name: string; fields: DocField[] }) => {
     const rows: React.ReactNode[] = [];
     let i = 0;
-    const isSignField = (f: DocField): boolean =>
-      f.type === 'doctor' || f.type === 'assessor' ||
-      f.label.includes('签名') || f.label === '评估者';
-    const fields = section.fields.filter((f) => !isSignField(f));
+    const fields = section.fields;
     while (i < fields.length) {
       const field = fields[i];
       const span = field.span || 1;
@@ -3814,7 +4162,7 @@ function renderFormSections(
               <div
                 className={`font-bold doc-section-title ${titleClass}`}
                 contentEditable={false}
-                style={{ fontSize: '14px', marginTop: '12px', marginBottom: '6px' }}
+                style={{ fontSize: '14px', marginTop: '12px', marginBottom: '6px', textAlign: 'left', justifyContent: 'flex-start' }}
               >
                 {section.name}
               </div>
@@ -3826,7 +4174,7 @@ function renderFormSections(
               <div
                 className={`font-bold doc-section-title ${titleClass}`}
                 contentEditable={false}
-                style={{ fontSize: '14px', marginTop: '12px', marginBottom: '6px' }}
+                style={{ fontSize: '14px', marginTop: '12px', marginBottom: '6px', textAlign: 'left', justifyContent: 'flex-start' }}
               >
                 {patientSec.name}
               </div>
@@ -3844,7 +4192,7 @@ function renderFormSections(
           <div
             className={`font-bold doc-section-title ${titleClass}`}
             contentEditable={false}
-            style={{ fontSize: '14px', marginTop: '12px', marginBottom: '6px' }}
+            style={{ fontSize: '14px', marginTop: '12px', marginBottom: '6px', textAlign: 'left', justifyContent: 'flex-start' }}
           >
             {section.name}
           </div>
@@ -3859,11 +4207,8 @@ function renderFormSections(
     );
   }
 
-  // SignatureBlock: 统一在底部渲染签名区
-  const isSignFieldGlobal = (f: DocField): boolean =>
-    f.type === 'doctor' || f.type === 'assessor' ||
-    f.label.includes('签名') || f.label === '评估者';
-  const allSignFields = fields.filter(isSignFieldGlobal);
+  // 签名/人员字段已在对应小节行内渲染可点击选择器；底部不再重复汇总姓名与签名图
+  const allSignFields: DocField[] = [];
 
   if (allSignFields.length > 0) {
     let assessorNames: string[] = [];
@@ -4136,7 +4481,7 @@ function renderSurgerySafetyForm(
                   ) : field.type === 'date' ? (
                     <div className="flex-1 ml-2 flex items-center gap-0 min-w-0 flex-nowrap">
                       <Popover>
-                        <PopoverTrigger asChild>
+                      <PopoverTrigger asChild>
                           <button
                             type="button"
                             className={`flex-1 h-7 text-sm text-left px-1 bg-transparent border-0 focus:outline-none focus:border-slate-500 hover:border-slate-500 transition-colors ${!formData[field.key] ? 'text-slate-400' : 'text-slate-800'}`}
@@ -4151,15 +4496,17 @@ function renderSurgerySafetyForm(
                             selected={formData[field.key] ? new Date(splitDateTime(String(formData[field.key])).date) : undefined}
                             onSelect={(d) => {
                               if (d) {
+                                const pure = isPureDateField(field);
                                 const { time } = splitDateTime(String(formData[field.key] || ''));
                                 const fullTime = time && time.length >= 5 ? time + (time.length === 5 ? ':00' : '') : '00:00:00';
-                                updateField(field.key, `${formatDate(d)} ${fullTime}`);
+                                updateField(field.key, pure ? formatDate(d) : `${formatDate(d)} ${fullTime}`);
                               }
                             }}
                             initialFocus
                           />
                         </PopoverContent>
                       </Popover>
+                      {!isPureDateField(field) && (<>
                       <span style={{ color: '#0f172a', fontSize: '14px', flexShrink: 0, padding: '0 1px' }}>　</span>
                       <input
                         type="text"
@@ -4203,6 +4550,7 @@ function renderSurgerySafetyForm(
                         style={{ fontFamily: '"SimSun", "宋体", serif', width: '72px', padding: '2px 4px', textAlign: 'left' }}
                         placeholder="HH:mm"
                       />
+                      </>)}
                     </div>
                   ) : (
                     <Textarea
@@ -4339,11 +4687,11 @@ function buildPatientInfoRowHtml(opts: PatientInfoRowOptions): string {
   const dischargeDisplay = patientDischargeDate ? formatChineseDateTime(patientDischargeDate) : dash;
   const assessmentDisplay = assessmentDate ? formatChineseDateTime(assessmentDate) : dash;
   const item = (label: string, value: string): string =>
-    `<div style="display:flex;align-items:baseline;white-space:nowrap;min-width:0;font-size:10px;"><span style="white-space:nowrap;flex-shrink:0;width:5em;text-align:justify;text-align-last:justify;padding-right:4px;font-size:10px;">${label}：</span><span style="flex:1 1 auto;min-width:0;max-width:100%;padding:0 2px;line-height:1.6;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:10px;">${value || dash}</span></div>`;
+    `<div style="display:flex;align-items:baseline;white-space:nowrap;min-width:0;font-size:10px;"><span style="white-space:nowrap;flex-shrink:0;width:5em;text-align:justify;text-align-last:justify;padding-right:4px;font-size:10px;">${label}：</span><span style="flex:1 1 auto;min-width:0;max-width:100%;padding:0 2px;line-height:1.6;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:9px;">${escapePrintHtml(value || dash)}</span></div>`;
   const itemNoFlex = (label: string, value: string): string =>
-    `<div style="display:flex;align-items:baseline;white-space:nowrap;min-width:0;"><span style="white-space:nowrap;flex-shrink:0;width:5em;text-align:justify;text-align-last:justify;padding-right:4px;font-size:10px;">${label}：</span><span style="flex:0 1 auto;min-width:0;width:auto;padding:0 2px;line-height:1.6;text-align:left;white-space:normal;overflow:visible;border-bottom:1px solid #333;font-size:10px;">${value || dash}</span></div>`;
+    `<div style="display:flex;align-items:baseline;white-space:nowrap;min-width:0;"><span style="white-space:nowrap;flex-shrink:0;width:5em;text-align:justify;text-align-last:justify;padding-right:4px;font-size:10px;">${label}：</span><span style="flex:0 1 auto;min-width:0;width:auto;padding:0 2px;line-height:1.6;text-align:left;white-space:normal;overflow:visible;border-bottom:1px solid #333;font-size:9px;">${escapePrintHtml(value || dash)}</span></div>`;
   const itemNoEllipsis = (label: string, value: string): string =>
-    `<div style="display:flex;align-items:baseline;white-space:nowrap;min-width:0;"><span style="white-space:nowrap;flex-shrink:0;width:5em;text-align:justify;text-align-last:justify;padding-right:4px;font-size:10px;">${label}：</span><span style="flex:0 0 auto;min-width:0;width:max-content;padding:0 2px;line-height:1.6;text-align:left;white-space:normal;border-bottom:1px solid #333;font-size:10px;">${value || dash}</span></div>`;
+    `<div style="display:flex;align-items:baseline;white-space:nowrap;min-width:0;"><span style="white-space:nowrap;flex-shrink:0;width:5em;text-align:justify;text-align-last:justify;padding-right:4px;font-size:10px;">${label}：</span><span style="flex:0 0 auto;min-width:0;width:max-content;padding:0 2px;line-height:1.6;text-align:left;white-space:normal;border-bottom:1px solid #333;font-size:9px;">${escapePrintHtml(value || dash)}</span></div>`;
   return `
       <div style="margin-top:8px;width:100%;box-sizing:border-box;font-family:SimSun,'Songti SC',serif;color:#000;line-height:1.8;font-size:10px;">
       <div style="display:grid;grid-template-columns:repeat(5, 1fr);gap:4px 12px;width:100%;margin-bottom:2px;">
@@ -4373,21 +4721,33 @@ function buildRichViewHtml(
   hospitalName: string,
   hospitalEnName: string,
   emblemUrl: string,
+  inpatientNos: string[] = [],
 ): string {
-  const headerHtml = buildPrintHeaderHtml({
-    emblemUrl,
-    hospitalName,
-    hospitalEn: hospitalEnName,
-    title,
-    showDivider: true,
-  });
+  const hasExistingHeader = /<(?:div|header)[^>]*class="[^"]*doc-print-header|<(?:div|header)[^>]*class="[^"]*doc-record-title/.test(richHtml);
+  const headerHtml = hasExistingHeader
+    ? ''
+    : buildPrintHeaderHtml({
+        emblemUrl,
+        hospitalName,
+        hospitalEn: hospitalEnName,
+        title,
+        showDivider: true,
+      });
+
+  const normalizedRichHtml = richHtml.replace(
+    /<span class="form-value">[\s　]*—[\s　]*<\/span>/g,
+    '<span class="form-value"></span>'
+  );
+
+  const usesGeneratedDocLayout = /doc-full-document|doc-patient-info|doc-fields-grid|doc-section-title|doc-field-/.test(normalizedRichHtml);
+  const layoutStyle = usesGeneratedDocLayout ? `<style>${DOC_STYLES}</style>` : '';
 
   return `
     <div style="width:100%;box-sizing:border-box;font-family:'SimSun','宋体',serif;font-size:14px;line-height:1.8;color:#000;">
+      ${layoutStyle}
       ${headerHtml}
-      <h1 style="text-align:center;font-size:20px;font-weight:bold;margin:16px 0 8px;font-family:'SimHei','黑体',sans-serif;">${title}</h1>
       <div class="rich-doc-body" style="word-break:break-word;">
-        ${richHtml}
+        ${normalizedRichHtml}
       </div>
     </div>
   `;
@@ -4402,6 +4762,7 @@ function buildViewDocumentHtml(
   hospitalEnName: string,
   stamped = false,
   stampUrl = '',
+  inpatientNos: string[] = [],
 ): string {
   const dateField = template.fields.find(
     (f) => f.key === 'issueDate' || f.key === 'visitDate' || f.key === 'admissionDate' || f.key === 'startTime' || f.key === 'noticeDateTime'
@@ -4415,15 +4776,15 @@ function buildViewDocumentHtml(
   const titleColor = isNarcotic ? '#b91c1c' : isPsychotropic ? '#be185d' : '#000';
 
   const subtitleHtml = isNarcotic
-    ? `<div style="text-align:center;color:#dc2626;font-size:13px;font-weight:bold;margin-top:4px;">麻醉药品专用处方 处方编号：${formData.prescriptionNo || '____________'}</div>`
+    ? `<div style="text-align:center;color:#dc2626 !important;font-size:13px;font-weight:bold;margin-top:4px;">麻醉药品专用处方 处方编号：${escapePrintHtml(String(formData.prescriptionNo || ''))}</div>`
     : isPsychotropic
-    ? `<div style="text-align:center;color:#db2777;font-size:13px;font-weight:bold;margin-top:4px;">${formData.psychotropicCategory || '精神药品'}专用处方 处方编号：${formData.prescriptionNo || '____________'}</div>`
+    ? `<div style="text-align:center;color:#db2777 !important;font-size:13px;font-weight:bold;margin-top:4px;">${escapePrintHtml(String(formData.psychotropicCategory || '精神药品'))}专用处方 处方编号：${escapePrintHtml(String(formData.prescriptionNo || ''))}</div>`
     : '';
 
   const cornerBadge = isNarcotic
-    ? '<div style="position:absolute;top:20px;right:20px;width:48px;height:48px;border:3px solid #dc2626;color:#dc2626;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:bold;font-family:SimSun,serif;">麻</div>'
+    ? '<div style="position:absolute;top:20px;right:20px;min-width:48px;height:48px;border:3px solid #dc2626;color:#dc2626 !important;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:bold;font-family:SimSun,serif;">麻</div>'
     : isPsychotropic
-    ? `<div style="position:absolute;top:20px;right:20px;min-width:48px;height:48px;border:3px solid ${formData.psychotropicCategory?.includes('第一类') ? '#db2777' : '#f472b6'};color:${formData.psychotropicCategory?.includes('第一类') ? '#db2777' : '#ec4899'};display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:bold;padding:0 8px;font-family:SimSun,serif;">${formData.psychotropicCategory?.includes('第一类') ? '精一' : '精二'}</div>`
+    ? `<div style="position:absolute;top:20px;right:20px;min-width:48px;height:48px;border:3px solid ${formData.psychotropicCategory?.includes('第一类') ? '#db2777' : '#f472b6'};color:${formData.psychotropicCategory?.includes('第一类') ? '#db2777' : '#ec4899'} !important;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:bold;padding:0 8px;font-family:SimSun,serif;">${formData.psychotropicCategory?.includes('第一类') ? '精一' : '精二'}</div>`
     : '';
 
   const signatureImgUrl = doctorSigned && doctorName
@@ -4445,14 +4806,21 @@ function buildViewDocumentHtml(
   const patientDepartment = String(formData.department || formData.dept || '');
   const patientWard = String(formData.ward || '');
   const patientBedNo = String(formData.bedNo || '');
+  const rawInpatientNos = inpatientNos.length > 0 ? inpatientNos : formData.inpatientNos;
+  const inpatientNoList = Array.isArray(rawInpatientNos)
+    ? rawInpatientNos.map((s) => String(s || '').trim()).filter(Boolean)
+    : typeof rawInpatientNos === 'string' && rawInpatientNos.trim()
+      ? rawInpatientNos.split(',').map((s) => s.trim()).filter(Boolean)
+      : [];
   const patientInpatientNo = pickInpatientNo({
     inpatientNo: String(formData.inpatientNo || ''),
+    inpatientNos: inpatientNoList,
     patientNo: String(formData.patientNo || ''),
   });
   const patientAdmissionDate = String(formData.admissionDate || '');
   const patientDischargeDate = String(formData.dischargeDate || '');
   const patientAssessmentDate = String(formData.assessmentDate || '');
-  const hasPatientInfo = !!(patientName || patientWard || patientInpatientNo);
+  const hasPatientInfo = template.id !== 10 && !!(patientName || patientWard || patientInpatientNo);
   const patientRowHtml = hasPatientInfo
     ? buildPatientInfoRowHtml({
         patientName,
@@ -4481,6 +4849,7 @@ function buildViewDocumentHtml(
       color: #000;
       letter-spacing: 0;
       background: transparent;
+      text-align: left;
     }
     .print-section-narcotic .section-title { color: #000; }
     .print-section-psychotropic .section-title { color: #000; }
@@ -4497,7 +4866,7 @@ function buildViewDocumentHtml(
       break-inside: auto;
     }
     .form-row.full { margin: 8px 0; flex-direction: column; flex-wrap: wrap; align-items: stretch; gap: 4px 0; }
-    .form-row.full .form-label { width: 100%; }
+    .form-row.full .form-label { width: 100%; white-space: normal; margin-bottom: 4px; }
     .form-row.full .form-value { width: 100%; box-sizing: border-box; }
     .form-label {
       white-space: nowrap;
@@ -4532,10 +4901,10 @@ function buildViewDocumentHtml(
       white-space: pre-wrap;
       display: block;
       text-indent: 2em;
-      border: 1px solid #111;
-      border-radius: 4px;
-      font-size: 14px;
+      border: none;
       border-bottom: 1px solid #111;
+      border-radius: 0;
+      font-size: 14px;
     }
     .grid-row { display: grid; gap: 16px 24px; }
     .grid-2 { grid-template-columns: 1fr 1fr; }
@@ -4720,7 +5089,13 @@ function buildViewDocumentHtml(
   `;
 
   const signFields = template.fields.filter(
-    (f: DocField) => f.type === 'doctor' || f.type === 'assessor' || f.label.includes('签名') || f.label === '评估者'
+    (f: DocField) =>
+      f.type === 'doctor' ||
+      f.type === 'assessor' ||
+      f.type === 'signature' ||
+      f.label.includes('签名') ||
+      f.label.includes('签字') ||
+      f.label === '评估者'
   );
 
   let signatureAreaHtml: string;
@@ -4737,7 +5112,9 @@ function buildViewDocumentHtml(
       const isAssessor = f.type === 'assessor' || f.label.includes('评估者') || f.label.includes('评定人');
       const isDoctor = f.type === 'doctor' || (!isAssessor && (f.label.includes('医师') || f.label.includes('医生') || f.label.includes('签名')));
 
-      if (isAssessor) {
+      if (f.type === 'signature') {
+        groups.push({ label: f.label, names: fieldNames.filter(Boolean) });
+      } else if (isAssessor) {
         if (!assessorGroup) {
           assessorGroup = { label: '评估者签名', names: [] };
           groups.push(assessorGroup);
@@ -4766,12 +5143,12 @@ function buildViewDocumentHtml(
     const groupsHtml = groups.map((g) => {
       const names = g.names;
       const namesHtml = names.length > 0
-        ? names.map((n, i) => i > 0 ? `<span class="sign-sep">/</span><span class="sign-name">${n}</span>` : `<span class="sign-name">${n}</span>`).join('')
+        ? names.map((n, i) => i > 0 ? `<span class="sign-sep">/</span><span class="sign-name">${escapePrintHtml(n)}</span>` : `<span class="sign-name">${escapePrintHtml(n)}</span>`).join('')
         : '';
       const sigsHtml = names.length > 0
         ? names.map((name) => {
             const imgUrl = getSignatureByAnyRole(name);
-            return `<span class="sign-img-wrap">${imgUrl ? `<img src="${imgUrl}" alt="${name}签名" class="sign-img" onerror="this.style.display='none';var fb=this.nextElementSibling;if(fb){fb.style.display='inline';}"/><span class="sign-img-fallback" style="display:none;font-family:'Ma Shan Zheng',KaiTi,'楷体',cursive;font-weight:bold;font-size:14px;color:#000;">${name}</span>` : `<span class="sign-text">${name}</span>`}</span>`;
+            return `<span class="sign-img-wrap">${imgUrl ? `<img src="${imgUrl}" alt="${escapePrintHtml(name)}签名" class="sign-img" onerror="this.style.display='none';var fb=this.nextElementSibling;if(fb){fb.style.display='inline';}"/><span class="sign-img-fallback" style="display:none;font-family:'Ma Shan Zheng',KaiTi,'楷体',cursive;font-weight:bold;font-size:14px;color:#000;">${escapePrintHtml(name)}</span>` : `<span class="sign-text">${escapePrintHtml(name)}</span>`}</span>`;
           }).join('')
         : '';
       return `<div class="sign-group">
@@ -4790,11 +5167,11 @@ function buildViewDocumentHtml(
         <div class="sign-group">
           <span class="sign-label">医师签名：</span>
           <span class="sign-names">
-            <span class="sign-name">${doctorName || ''}</span>
+            <span class="sign-name">${escapePrintHtml(doctorName || '')}</span>
           </span>
           <span class="sign-img-wrap">
             ${signatureImgUrl
-              ? `<img src="${signatureImgUrl}" alt="医师签名" class="sign-img" onerror="this.style.display='none';var fb=this.nextElementSibling;if(fb){fb.style.display='inline';}"/><span class="sign-img-fallback" style="display:none;font-family:'Ma Shan Zheng',KaiTi,'楷体',cursive;font-weight:bold;font-size:14px;color:#000;">${doctorName || ''}</span>`
+              ? `<img src="${signatureImgUrl}" alt="医师签名" class="sign-img" onerror="this.style.display='none';var fb=this.nextElementSibling;if(fb){fb.style.display='inline';}"/><span class="sign-img-fallback" style="display:none;font-family:'Ma Shan Zheng',KaiTi,'楷体',cursive;font-weight:bold;font-size:14px;color:#000;">${escapePrintHtml(doctorName || '')}</span>`
               : ''}
           </span>
         </div>
@@ -4822,8 +5199,8 @@ function buildViewDocumentHtml(
   // 麻醉/精神药品处方标题上色
   if (titleColor !== '#000') {
     headerHtml = headerHtml.replace(
-      'class="print-title"',
-      `class="print-title" style="color:${titleColor};"`
+      'class="doc-record-title"',
+      `class="doc-record-title" style="color:${titleColor} !important;"`
     );
   }
 
@@ -4847,9 +5224,9 @@ function buildViewDocumentHtml(
     </style>
     <div style="position:relative;padding:0;box-sizing:border-box;min-height:100%;background:#fff !important;font-family:SimSun,'Songti SC',serif;color:#000 !important;">
       ${stamped && stampUrl ? `<img src="${stampUrl}" alt="医院公章" style="position:absolute;right:40px;top:60px;width:110px;height:110px;z-index:10;opacity:0.85;pointer-events:none;object-fit:contain;transform:rotate(-15deg);" />` : ''}
-      ${cornerBadge}
       ${headerHtml}
-      ${isConsent ? subtitleHtml : ''}
+      ${cornerBadge}
+      ${subtitleHtml}
       ${!isConsent && template.id !== 9 ? patientRowHtml : ''}
       ${sections}
       ${signatureAreaHtml}
@@ -4885,18 +5262,23 @@ function buildPrintSections(
     ? 'print-section-psychotropic'
     : '';
 
-  // 获取打印值：日期字段格式化为 yyyy年MM月dd日　HH:mm
+  // 获取打印值：日期字段格式化为 yyyy年MM月dd日　HH:mm；仅死亡时间只保留 HH:mm
+  const isPureTimePrintField = (f: DocField): boolean => /^deathTime$/i.test(f.key || '');
   const getPrintValue = (field: DocField): string => {
     const raw = formData[field.key];
     const val = Array.isArray(raw) ? raw.join('、') : (raw || '');
     if (field.type === 'date' && val) {
-      return formatChineseDateTime(val);
+      return isPureDateField(field) ? formatChineseDate(splitDateTime(val).date) : formatChineseDateTime(val);
     }
-    return val;
+    if (isPureTimePrintField(field) && val) {
+      const tm = val.match(/(\d{1,2}):(\d{1,2})/);
+      if (tm) return `${tm[1].padStart(2, '0')}:${tm[2].padStart(2, '0')}`;
+    }
+    return escapePrintHtml(val);
   };
 
   const isSignField = (f: DocField): boolean =>
-    f.type === 'doctor' || f.type === 'assessor' || f.label.includes('签名') || f.label === '评估者';
+    f.type === 'doctor' || f.type === 'assessor' || f.type === 'signature' || f.label.includes('签名') || f.label.includes('签字') || f.label === '评估者';
 
   const numToCn = (n: number): string => {
     const digits = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
@@ -4926,23 +5308,22 @@ function buildPrintSections(
 
   const renderPrintSectionBody = (section: { name: string; fields: DocField[] }): string => {
     const fields = section.fields.filter((f) => !isSignField(f));
-    const longRows = fields
-      .map((field) => {
-        const span = field.span || 1;
-        const value = getPrintValue(field);
-        const displayValue = value || '—';
-        const isLong = field.type === 'textarea' || span === 2 || field.fullWidth;
-        if (isLong) {
-          return `<div class="form-row full">
+    const longRows: string[] = [];
+    for (const field of fields) {
+      const span = field.span || 1;
+      const value = getPrintValue(field);
+      const displayValue = value || '';
+      const isLong = field.type === 'textarea' || span === 2 || field.fullWidth || isLongLabelField(field);
+      if (isLong) {
+        longRows.push(`<div class="form-row full">
             <span class="form-label">${field.label}：</span>
             <span class="form-value">${displayValue}</span>
-          </div>`;
-        }
-        return null;
-      }).filter(Boolean);
+          </div>`);
+      }
+    }
 
     const shortFields = fields.filter(
-      (f) => f.type !== 'textarea' && (f.span || 1) === 1 && !f.fullWidth
+      (f) => f.type !== 'textarea' && (f.span || 1) === 1 && !f.fullWidth && !isLongLabelField(f)
     );
     const shortRows: string[] = [];
     for (let i = 0; i < shortFields.length; i += 2) {
@@ -5034,51 +5415,60 @@ function buildSurgerySafetyPrint(
   let basicHtml = '';
   if (basicSection) {
     const shortFields = basicSection.fields.filter(
-      (f) => f.type !== 'textarea' && (f.span || 1) === 1
+      (f) => f.type !== 'textarea' && (f.span || 1) === 1 && !f.fullWidth && !isLongLabelField(f)
     );
     const longFields = basicSection.fields.filter(
-      (f) => f.type === 'textarea' || (f.span || 1) === 2
+      (f) => f.type === 'textarea' || (f.span || 1) === 2 || f.fullWidth || isLongLabelField(f)
     );
     const shortRows: string[] = [];
     for (let i = 0; i < shortFields.length; i += 2) {
       const a = shortFields[i];
       const b = shortFields[i + 1];
       if (!b) {
-        shortRows.push(`<div class="form-row"><span class="form-label">${a.label}：</span><span class="form-value">${String(formData[a.key] || '')}</span></div>`);
+        shortRows.push(`<div class="form-row"><span class="form-label">${a.label}：</span><span class="form-value">${escapePrintHtml(String(formData[a.key] || ''))}</span></div>`);
       } else {
-        shortRows.push(`<div class="grid-row grid-2"><div class="form-row"><span class="form-label">${a.label}：</span><span class="form-value">${String(formData[a.key] || '')}</span></div><div class="form-row"><span class="form-label">${b.label}：</span><span class="form-value">${String(formData[b.key] || '')}</span></div></div>`);
+        shortRows.push(`<div class="grid-row grid-2"><div class="form-row"><span class="form-label">${a.label}：</span><span class="form-value">${escapePrintHtml(String(formData[a.key] || ''))}</span></div><div class="form-row"><span class="form-label">${b.label}：</span><span class="form-value">${escapePrintHtml(String(formData[b.key] || ''))}</span></div></div>`);
       }
     }
-    const longRows = longFields.map((f) =>
-      `<div class="form-row full"><span class="form-label">${f.label}：</span><span class="form-value">${String(formData[f.key] || '')}</span></div>`
-    ).join('');
-    basicHtml = `<div class="section-title">基本信息</div>${shortRows.join('')}${longRows}`;
+    const longRows: string[] = [];
+    for (const f of longFields) {
+      longRows.push(`<div class="form-row full"><span class="form-label">${f.label}：</span><span class="form-value">${escapePrintHtml(String(formData[f.key] || ''))}</span></div>`);
+    }
+    basicHtml = `<div class="section-title">基本信息</div>${shortRows.join('')}${longRows.join('')}`;
   }
 
   const renderPhaseCol = (phase: { name: string; fields: DocField[] } | undefined, headerBg: string): string => {
     if (!phase) return '<div></div>';
-    const rows = phase.fields.map((f) => {
-      const val = String(formData[f.key] || '');
-      const isGood = val && val !== '有误' && val !== '未执行' && val !== '未签署' && val !== '未完成' && val !== '不合格' && val !== '不齐全' && val !== '未建立';
-      return `<div style="display:flex;justify-content:space-between;align-items:flex-start;padding:4px 0;border-bottom:1px solid #000;font-size:12px;">
+    const rows: string[] = [];
+    for (const f of phase.fields) {
+      const val = escapePrintHtml(String(formData[f.key] || ''));
+      rows.push(`<div style="display:flex;justify-content:space-between;align-items:flex-start;padding:4px 0;border-bottom:1px solid #000;font-size:12px;">
         <span style="flex:1;color:#000;">${f.label}</span>
-        <span style="flex-shrink:0;margin-left:8px;text-align:right;max-width:45%;word-break:break-all;color:#000;">${val || '—'}</span>
-      </div>`;
-    }).join('');
+        <span style="flex-shrink:0;margin-left:8px;text-align:right;max-width:45%;word-break:break-all;color:#000;">${val || ''}</span>
+      </div>`);
+    }
     return `<div style="background:#fafafa;display:flex;flex-direction:column;page-break-inside:auto;break-inside:auto;">
       <div style="color:#000;text-align:center;padding:6px 8px;font-weight:bold;font-size:13px;border-bottom:2px solid #000;">${phase.name}</div>
       <div style="padding:6px 8px;">${rows}</div>
     </div>`;
   };
 
-  const signRows = [
+  const signDefs = [
     { label: '手术医师', keys: ['preanesthSurgeonSign', 'preincisionSurgeonSign', 'leaveroomSurgeonSign'] },
     { label: '麻醉医师', keys: ['preanesthAnesthSign', 'preincisionAnesthSign', 'leaveroomAnesthSign'] },
     { label: '巡回护士', keys: ['preanesthNurseSign', 'preincisionNurseSign', 'leaveroomNurseSign'] },
-  ].map((row) => `<tr style="border-bottom:1px solid #000;">
+  ];
+  const signRows: string[] = [];
+  for (const row of signDefs) {
+    const cells: string[] = [];
+    for (const key of row.keys) {
+      cells.push(`<td style="padding:8px;height:40px;font-size:13px;text-align:center;">${escapePrintHtml(String(formData[key] || ''))}</td>`);
+    }
+    signRows.push(`<tr style="border-bottom:1px solid #000;">
     <td style="padding:8px;text-align:center;font-size:13px;font-weight:bold;width:18%;">${row.label}</td>
-    ${row.keys.map((key) => `<td style="padding:8px;height:40px;font-size:13px;text-align:center;">${String(formData[key] || '')}</td>`).join('')}
-  </tr>`).join('');
+    ${cells.join('')}
+  </tr>`);
+  }
 
   const signTable = `<div class="section-title">三方签名</div>
   <table style="width:100%;border-collapse:collapse;margin-top:6px;">
