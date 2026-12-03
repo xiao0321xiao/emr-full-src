@@ -6,7 +6,8 @@ import {
 import { useParams, useNavigate, Link, useLocation } from 'react-router-dom';
 import { ArrowLeft, Printer, Download, AlertCircle, AlertTriangle, LogIn, Edit3, Stamp, Search, UserPen, FileText } from 'lucide-react';
 
-import { getRecordById, saveRecord, deleteRecord, type ClinicRecord, type TreatmentPlanItem, migrateSpecialtyExamsToAuxiliary } from '@client/src/data/clinic';
+import { getRecordById, saveRecord, deleteRecord, type ClinicRecord, type TreatmentPlanItem, migrateSpecialtyExamsToAuxiliary, decodeAuxExamScalesFromText, extractScaleKeysFromText } from '@client/src/data/clinic';
+import { scales, SCALE_LIST_FOR_EXAM, getScaleAssessor, SCALE_ASSESSOR_LABEL } from '@client/src/data/scales';
 import { useCustomDiagnoses } from '@client/src/hooks/use-custom-diagnoses';
 import type { ClinicAssessmentResult } from '@shared/api.interface';
 import { logger } from '@lark-apaas/client-toolkit/logger';
@@ -105,6 +106,39 @@ const ClinicRecordPage = () => {
   const [assessmentsLoading, setAssessmentsLoading] = useState(false);
   const [assessmentsError, setAssessmentsError] = useState<string | null>(null);
   const [signatureDataUrls, setSignatureDataUrls] = useState<Record<string, string>>({});
+
+  // 本单开具的医师/护士他评量表：仅这类量表从这里进入评定，患者扫码页不再显示
+  const clinicianScaleRows = useMemo(() => {
+    if (!record) return [];
+    const withScales = record as ClinicRecord & { auxiliaryExamScales?: string[] };
+    const rawText = record.auxiliaryExam || '';
+    const decoded = decodeAuxExamScalesFromText(rawText).scaleKeys;
+    const keys = withScales.auxiliaryExamScales?.length
+      ? withScales.auxiliaryExamScales
+      : (decoded.length ? decoded : extractScaleKeysFromText(rawText));
+    const doneKeys = new Set(assessmentResults.map((r) => r.scaleKey).filter(Boolean));
+    const seen = new Set<string>();
+    const rows: Array<{ key: string; name: string; assessor: 'doctor' | 'nurse' | 'informant'; completed: boolean; hasBank: boolean }> = [];
+    for (const key of keys) {
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      const scale = scales[key] ?? SCALE_LIST_FOR_EXAM.find((s) => s.key === key);
+      if (!scale) continue;
+      const assessor = getScaleAssessor(scale.name);
+      // 只有自评量表走患者扫码作答；医师/护士/知情者他评一律在病历页专门入口完成
+      if (assessor === 'self') continue;
+      const hasBank = Boolean((scale as { questions?: unknown[] }).questions?.length)
+        && !(scale as { noQuestions?: boolean }).noQuestions;
+      rows.push({
+        key,
+        name: scale.name,
+        assessor,
+        completed: doneKeys.has(key),
+        hasBank,
+      });
+    }
+    return rows;
+  }, [record, assessmentResults]);
 
   const { doctors: doctorList } = useDoctors();
   const { hospitalName, hospitalEnName } = useHospitalName();
@@ -927,6 +961,48 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
           </div>
         </div>
       </div>
+
+      {/* 医师/护士他评入口（他评量表不进入患者扫码清单） */}
+      {clinicianScaleRows.length > 0 && (
+        <section id="clinician-assessments" className="max-w-[960px] mx-auto px-4 md:px-6 pt-6 print:hidden">
+          <div className="bg-white rounded-lg border border-amber-200 shadow-sm">
+            <div className="px-5 py-3 border-b border-amber-200 bg-amber-50 flex items-center justify-between">
+              <h2 className="text-base font-bold text-[#1a202c] flex items-center gap-2">
+                <span className="inline-block w-1 h-4 bg-amber-500 rounded-sm" />
+                医师/护士评定
+                <span className="text-xs font-normal text-amber-700">
+                  待完成 {clinicianScaleRows.filter((r) => !r.completed).length} / {clinicianScaleRows.length}
+                </span>
+              </h2>
+            </div>
+            <div className="p-4 space-y-2">
+              {clinicianScaleRows.map((row) => (
+                <div key={row.key} className="flex items-center justify-between gap-3 p-3 bg-[#f7fafc] rounded-md">
+                  <div className="flex-1 min-w-0">
+                    <div className="text-sm font-medium text-[#1a202c] truncate">{row.name}</div>
+                    <div className="text-xs text-[#718096] mt-0.5">{SCALE_ASSESSOR_LABEL[row.assessor]}</div>
+                  </div>
+                  {row.completed ? (
+                    <span className="text-xs text-emerald-600 flex items-center gap-1 whitespace-nowrap">
+                      <span className="w-4 h-4 rounded-full bg-emerald-500 text-white text-[10px] flex items-center justify-center">✓</span>
+                      已完成
+                    </span>
+                  ) : !row.hasBank ? (
+                    <span className="text-xs text-amber-600 whitespace-nowrap">暂无题本，需外部施测</span>
+                  ) : (
+                    <Link
+                      to={`/assessment/${encodeURIComponent(row.key)}?clinicRecordId=${encodeURIComponent(id || '')}&from=clinic`}
+                      className="px-3 py-1.5 text-[12px] bg-amber-500 text-white rounded-md hover:bg-amber-600 transition-colors whitespace-nowrap"
+                    >
+                      {row.assessor === 'doctor' ? '医师开始评定' : row.assessor === 'nurse' ? '护士开始评定' : '知情者开始作答'}
+                    </Link>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* 测评结果入口 */}
       <section id="assessments" className="max-w-[960px] mx-auto px-4 md:px-6 pt-6 print:hidden">

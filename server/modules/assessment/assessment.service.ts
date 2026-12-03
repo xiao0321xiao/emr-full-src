@@ -7,7 +7,7 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
-import { eq, desc, and, like, count, inArray, or, isNull } from 'drizzle-orm';
+import { eq, desc, and, like, count, inArray, or, isNull, gte } from 'drizzle-orm';
 import {
   assessments,
   assessmentTasks,
@@ -777,6 +777,7 @@ export class AssessmentService {
     gender?: string;
     age?: string;
     scaleKeys?: string[];
+    code?: string;
   }): Promise<string[]> {
     const conditions = [];
     const recordId = this.safeUuid(query.clinicRecordId);
@@ -785,21 +786,31 @@ export class AssessmentService {
     const identityGender = this.normalizeGender(query.gender);
     const identityReady = Boolean(identityName && identityGender && identityAge);
 
-    const clinicCondition = recordId ? eq(assessments.clinicRecordId, recordId) : undefined;
-    const identityCondition = identityReady
-      ? and(
+    // 有病历号时只认直接关联该病历的作答；姓名/性别/年龄兜底只能在无病历号时使用，
+    // 否则同名患者的既往自评（SDS/SAS 等）会被误判为本单“已完成”。
+    if (recordId) {
+      conditions.push(eq(assessments.clinicRecordId, recordId));
+    } else if (identityReady) {
+      conditions.push(
+        and(
           eq(assessments.userName, identityName),
           or(eq(assessments.gender, query.gender), eq(assessments.gender, identityGender)),
           eq(assessments.age, identityAge),
-        )
-      : undefined;
+        ),
+      );
+    }
 
-    if (clinicCondition && identityCondition) {
-      conditions.push(or(clinicCondition, identityCondition));
-    } else if (clinicCondition) {
-      conditions.push(clinicCondition);
-    } else if (identityCondition) {
-      conditions.push(identityCondition);
+    // 专属码批次：只统计本码生成之后的作答，避免历史同名记录/旧数据被计入。
+    const codeText = String(query.code ?? '').trim();
+    if (codeText) {
+      const [codeRow] = await this.db
+        .select({ createdAt: assessmentCodes.createdAt })
+        .from(assessmentCodes)
+        .where(eq(assessmentCodes.code, codeText))
+        .limit(1);
+      if (codeRow?.createdAt) {
+        conditions.push(gte(assessments.createdAt, codeRow.createdAt));
+      }
     }
 
     const requestedKeys = (query.scaleKeys ?? []).map((k) => k.trim()).filter(Boolean);

@@ -1430,7 +1430,11 @@ const ClinicConsultPage = () => {
   const buildScaleOrderHtml = async (): Promise<string> => {
     if (!record) return '';
     const items = collectScaleOrderItems();
-    const pending = items.filter((i) => !i.done && !i.external).map((i) => i.key);
+    // 患者扫码页只放自评量表；医师/护士/知情者他评量表走病历页专门入口
+    const pending = items
+      .filter((i) => !i.done && !i.external)
+      .filter((i) => getScaleAssessor(i.name) === 'self')
+      .map((i) => i.key);
     const hName = hospitalName || HOSPITAL_NAME;
     const hEn = hospitalEnName || HOSPITAL_EN;
     const emblemUrl = NAILONG_EMBLEM_DATA_URL;
@@ -5857,6 +5861,15 @@ const ClinicConsultPage = () => {
                          {(() => {
                            const scaleKey = getScaleKeyFromAuxExamKey(item.key);
                            if (!scaleKey) return null;
+                           // 他评量表不出患者扫码入口，由医师/护士在病历页评定
+                           const scaleName = SCALE_LIST_FOR_EXAM.find((s) => s.key === scaleKey)?.name || item.name;
+                           if (getScaleAssessor(scaleName) !== 'self') {
+                             return (
+                               <div className="mt-2 pt-2 border-t border-[#bee3f8]/60 text-[11px] text-amber-700" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                                 医师/护士评定量表，保存病历后在记录页「医师/护士评定」入口完成
+                               </div>
+                             );
+                           }
                            /* 报告已经出来（result 有内容）就不再显示“扫码测评”二维码，
                               否则会出现“已查”却还挂着扫码入口的情况。 */
                            const st0 = auxExamChecked[item.key];
