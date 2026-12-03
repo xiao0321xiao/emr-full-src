@@ -129,8 +129,17 @@ function getAdminToken(): string {
   return localStorage.getItem('admin_token') || localStorage.getItem('his_token') || '';
 }
 
-export async function adminListClinicRecords(params: {
-  page: number;
+export async function adminCreateClinicRecord(
+  data: CreateClinicRecordRequest,
+): Promise<{ id: string }> {
+  const token = getAdminToken();
+  const res = await axiosForBackend.post('/api/admin/clinic/records', data, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return res.data;
+}
+
+export async function adminListClinicRecords(params: {  page: number;
   pageSize: number;
   patientName?: string;
   department?: string;
