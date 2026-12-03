@@ -1970,6 +1970,31 @@ const ReportContent: React.FC<ReportContentProps> = ({
         </div>
       )}
 
+      {/* 作答可靠性提示：详细评估区被后台关闭时，仍对“连续相同选项”这类明显异常作答给出简洁警示 */}
+      {showReliability !== true &&
+        record.reliability &&
+        typeof record.reliability === 'object' &&
+        !Array.isArray(record.reliability) &&
+        record.reliability.straightLineDetected === true && (
+          <div className="report-section">
+            <div style={sectionTitleStyle}>作答可靠性提示</div>
+            <div
+              style={{
+                border: '1px solid #feb2b2',
+                borderLeft: '4px solid #c53030',
+                borderRadius: '6px',
+                backgroundColor: '#fff5f5',
+                padding: '10px 14px',
+                color: '#9b2c2c',
+                fontSize: '13px',
+                lineHeight: 1.8,
+              }}
+            >
+              本次作答检测到连续相同选项的作答模式，结果可靠性较低，请结合临床访谈谨慎解释，不建议单独作为诊断依据。
+            </div>
+          </div>
+        )}
+
       {/* 作答可靠性评估 */}
       {showReliability === true &&
         record.reliability &&
