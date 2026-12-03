@@ -8,6 +8,7 @@ import {
   adminDeleteClinicRecord,
   adminBatchDeleteClinicRecords,
 } from '@client/src/api/clinic';
+import { listUnlinkedAssessments } from '@client/src/api';
 import type { ClinicRecord } from '@shared/api.interface';
 import { normalizeDiagnosisList } from '@client/src/utils/icd-diagnosis-map';
 import { getDepartmentDisplayName } from '@client/src/utils/department-map';
@@ -31,6 +32,7 @@ import {
   BarChart3,
   ListTodo,
   Search,
+  Link2,
 } from 'lucide-react';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 
@@ -72,6 +74,7 @@ const AdminClinicRecordsPage: React.FC = () => {
   const { isAdmin, logout } = useAdminAuth();
 
   const [records, setRecords] = useState<ClinicRecord[]>([]);
+  const [unlinkedCounts, setUnlinkedCounts] = useState<Record<string, number>>({});
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(false);
@@ -84,6 +87,21 @@ const AdminClinicRecordsPage: React.FC = () => {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [batchDeleteOpen, setBatchDeleteOpen] = useState(false);
   const [batchDeleting, setBatchDeleting] = useState(false);
+
+  // 按患者姓名统计待关联历史报告，供列表直接显示
+  const loadUnlinkedCounts = useCallback(async (items: ClinicRecord[]) => {
+    const names = Array.from(new Set(items.map((r) => r.patientName).filter(Boolean)));
+    const counts: Record<string, number> = {};
+    await Promise.all(names.map(async (name) => {
+      try {
+        const list = await listUnlinkedAssessments(name);
+        counts[name] = list.length;
+      } catch {
+        counts[name] = 0;
+      }
+    }));
+    setUnlinkedCounts(counts);
+  }, []);
 
   // 加载病历列表：按患者姓名模糊匹配 + 科室精确筛选 + 分页
   const fetchRecords = useCallback(async () => {
@@ -99,6 +117,7 @@ const AdminClinicRecordsPage: React.FC = () => {
       });
       setRecords(result.items);
       setTotal(result.total);
+      void loadUnlinkedCounts(result.items);
     } catch (err: unknown) {
       logger.error('加载病历列表失败', err);
       const axiosErr = err as {
@@ -115,7 +134,7 @@ const AdminClinicRecordsPage: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [isAdmin, page, patientName, department, logout, navigate]);
+  }, [isAdmin, page, patientName, department, logout, navigate, loadUnlinkedCounts]);
 
   useEffect(() => {
     if (!isAdmin) {
@@ -411,6 +430,9 @@ const AdminClinicRecordsPage: React.FC = () => {
                       <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">
                         诊断
                       </th>
+                      <th className="px-4 py-3 text-center font-medium text-gray-600 whitespace-nowrap w-[110px]">
+                        历史报告
+                      </th>
                       <th className="px-4 py-3 text-center font-medium text-gray-600 whitespace-nowrap w-[230px]">
                         操作
                       </th>
@@ -453,6 +475,20 @@ const AdminClinicRecordsPage: React.FC = () => {
                           <div className="line-clamp-2 leading-snug" title={getMainDiagnosis(record)}>
                             {getMainDiagnosis(record)}
                           </div>
+                        </td>
+                        <td className="px-4 py-3 text-center whitespace-nowrap">
+                          {(unlinkedCounts[record.patientName] || 0) > 0 ? (
+                            <button
+                              onClick={() => navigate(`/admin/clinic/records/${record.id}`)}
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded bg-[#ebf8ff] text-[#2b6cb0] text-[12px] font-medium hover:bg-[#bee3f8] transition-colors"
+                              title="打开病历后可关联同名历史报告"
+                            >
+                              <Link2 className="w-3.5 h-3.5" />
+                              {unlinkedCounts[record.patientName]} 份待关联
+                            </button>
+                          ) : (
+                            <span className="text-gray-300">-</span>
+                          )}
                         </td>
                         <td className="px-4 py-3 text-center whitespace-nowrap">
                           <div className="flex items-center justify-center gap-2 whitespace-nowrap">
