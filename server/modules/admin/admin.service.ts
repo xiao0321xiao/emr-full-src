@@ -203,7 +203,7 @@ export class AdminService {
     pageSize: number,
     scaleKey?: string,
   ): Promise<AdminListAssessmentsResponse> {
-    const whereConditions = [];
+    const whereConditions = [isNull(assessments.deletedAt)];
     if (scaleKey) {
       whereConditions.push(eq(assessments.scaleKey, scaleKey));
     }
