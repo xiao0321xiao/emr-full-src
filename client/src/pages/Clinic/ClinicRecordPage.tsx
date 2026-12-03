@@ -1373,7 +1373,7 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
               )}
               {assessmentResults.length >= 1 && (
                 <Link
-                  to={`/report/combined?ids=${assessmentResults.map((r) => r.id).join(',')}&from=clinic&clinicRecordId=${encodeURIComponent(id)}&outpatientNo=${encodeURIComponent(record.outpatientNo || record.recordNo || '')}`}
+                  to={`/report/combined?ids=${assessmentResults.map((r) => r.id).join(',')}&from=clinic&clinicRecordId=${encodeURIComponent(id)}&outpatientNo=${encodeURIComponent(record.outpatientNo || record.recordNo || '')}&preview=1`}
                   className="flex items-center gap-1 px-3 py-1 text-[12px] bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors whitespace-nowrap"
                 >
                   {assessmentResults.length >= 2 ? '合并综合报告' : '综合报告单'}
@@ -1424,6 +1424,14 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
                       <span>
                         {result.createdAt ? new Date(result.createdAt).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : ''}
                       </span>
+                      {candidateReliabilityIssue(result) ? (
+                        <span
+                          className="inline-flex items-center rounded px-1.5 py-0.5 text-[11px] font-medium bg-[#fff5f5] text-[#c53030] border border-[#feb2b2]"
+                          title={result.reliability?.details || candidateReliabilityIssue(result)}
+                        >
+                          可靠性低
+                        </span>
+                      ) : null}
                     </div>
                   </div>
                   <div className="flex items-center gap-2 flex-shrink-0 ml-3">
@@ -1447,7 +1455,7 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
                       </button>
                     ) : null}
                     <Link
-                      to={`/report/${result.id}?from=clinic&clinicRecordId=${encodeURIComponent(id)}`}
+                      to={`/report/${result.id}?from=clinic&clinicRecordId=${encodeURIComponent(id)}&preview=1`}
                       className="flex items-center gap-1 text-[13px] text-[#3182ce] hover:text-[#2c5282] font-medium"
                     >
                       查看报告
