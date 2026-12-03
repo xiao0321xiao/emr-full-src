@@ -358,6 +358,7 @@ export const AssessmentPage: React.FC = () => {
              ...(clinicRecordId ? { clinicRecordId } : {}),
              ...(assessmentCode ? { assessmentCode } : {}),
              ...(taskId ? { taskId } : {}),
+             ...(clinicRecordId ? { issuedFromClinicTask: true } : {}),
            },
            userToken ?? undefined,
          );
