@@ -60,6 +60,15 @@ export class AssessmentController {
     return { linked };
   }
 
+  @Post(':id/unlink')
+  async unlinkFromClinicRecord(
+    @Param('id') id: string,
+    @Body() body: { clinicRecordId?: string },
+  ): Promise<{ unlinked: boolean }> {
+    const unlinked = await this.assessmentService.unlinkFromClinicRecord(id, body.clinicRecordId || '');
+    return { unlinked };
+  }
+
   @Delete(':id/redo')
   async deleteForRedo(
     @Param('id') id: string,

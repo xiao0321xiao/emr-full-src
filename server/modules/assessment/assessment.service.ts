@@ -860,7 +860,7 @@ export class AssessmentService {
       .limit(1);
     if (!record) throw new NotFoundException('病历不存在');
     const [row] = await this.db
-      .select({ userName: assessments.userName })
+      .select({ userName: assessments.userName, reliability: assessments.reliability })
       .from(assessments)
       .where(and(eq(assessments.id, safeAssessmentId), isNull(assessments.deletedAt)))
       .limit(1);
@@ -870,9 +870,55 @@ export class AssessmentService {
     if (!assessmentName || !recordName || assessmentName !== recordName) {
       throw new ConflictException('测评姓名与病历患者姓名不一致，已拒绝关联');
     }
+    const reliability =
+      row.reliability && typeof row.reliability === 'object' && !Array.isArray(row.reliability)
+        ? (() => {
+          const next = { ...(row.reliability as Record<string, unknown>) };
+          delete next.manualUnlinked;
+          next.manualLink = true;
+          return next;
+        })()
+        : { manualLink: true };
     await this.db
       .update(assessments)
-      .set({ clinicRecordId: safeRecordId, updatedAt: new Date() })
+      .set({ clinicRecordId: safeRecordId, reliability, updatedAt: new Date() })
+      .where(eq(assessments.id, safeAssessmentId));
+    return true;
+  }
+
+  /** 取消医生手动关联；自动回挂或身份兜底展示的报告不允许取消，避免误删真实归属 */
+  async unlinkFromClinicRecord(assessmentId: string, clinicRecordId: string): Promise<boolean> {
+    const safeAssessmentId = this.safeUuid(assessmentId);
+    const safeRecordId = this.safeUuid(clinicRecordId);
+    if (!safeAssessmentId || !safeRecordId) {
+      throw new BadRequestException('测评 id 或病历 id 格式不正确');
+    }
+    const [row] = await this.db
+      .select({
+        clinicRecordId: assessments.clinicRecordId,
+        reliability: assessments.reliability,
+      })
+      .from(assessments)
+      .where(and(eq(assessments.id, safeAssessmentId), isNull(assessments.deletedAt)))
+      .limit(1);
+    if (!row) throw new NotFoundException('测评记录不存在');
+    if (String(row.clinicRecordId ?? '') !== safeRecordId) {
+      throw new ConflictException('该测评当前未关联到本病历，无法取消');
+    }
+    const manual =
+      row.reliability && typeof row.reliability === 'object' && !Array.isArray(row.reliability)
+        ? (row.reliability as Record<string, unknown>).manualLink === true
+        : false;
+    if (!manual) {
+      throw new ConflictException('仅支持取消医生手动关联的报告');
+    }
+    const reliability =
+      row.reliability && typeof row.reliability === 'object' && !Array.isArray(row.reliability)
+        ? { ...(row.reliability as Record<string, unknown>), manualLink: false, manualUnlinked: true }
+        : { manualLink: false, manualUnlinked: true };
+    await this.db
+      .update(assessments)
+      .set({ clinicRecordId: null, reliability, updatedAt: new Date() })
       .where(eq(assessments.id, safeAssessmentId));
     return true;
   }
@@ -986,6 +1032,7 @@ export class AssessmentService {
       resultSuggestion: assessments.resultSuggestion,
       factorScores: assessments.factorScores,
       createdAt: assessments.createdAt,
+      reliability: assessments.reliability,
     };
 
     type ClinicAssessmentRow = {
@@ -998,6 +1045,7 @@ export class AssessmentService {
       resultSuggestion: string | null;
       factorScores: unknown;
       createdAt: Date;
+      reliability: unknown;
     };
 
     const mapRows = (rows: ClinicAssessmentRow[]): ClinicAssessmentResult[] =>
@@ -1011,6 +1059,10 @@ export class AssessmentService {
         resultSuggestion: row.resultSuggestion ?? '',
         factorScores: (row.factorScores ?? {}) as Record<string, number>,
         createdAt: row.createdAt.toISOString(),
+        linkedManually: Boolean(
+          row.reliability && typeof row.reliability === 'object' && !Array.isArray(row.reliability)
+            && (row.reliability as Record<string, unknown>).manualLink === true,
+        ),
       }));
 
     const linked = await this.db
@@ -1056,9 +1108,12 @@ export class AssessmentService {
       .limit(50);
 
     const visitDay = (clinic.visitDate || '').slice(0, 10);
-    const matched = visitDay
+    const matched = (visitDay
       ? candidates.filter((row) => row.createdAt.toISOString().slice(0, 10) === visitDay)
-      : candidates;
+      : candidates).filter((row) => !(
+      row.reliability && typeof row.reliability === 'object' && !Array.isArray(row.reliability)
+      && (row.reliability as Record<string, unknown>).manualUnlinked === true
+    ));
 
     return mapRows(matched);
   }

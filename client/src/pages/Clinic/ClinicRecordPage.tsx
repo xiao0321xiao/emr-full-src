@@ -14,7 +14,7 @@ import type { ClinicAssessmentResult } from '@shared/api.interface';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
 import { getClinicRecord } from '@client/src/api/clinic';
-import { createAssessment, getAssessmentsByClinicRecordId, searchAssessments, deleteClinicAssessmentForRedo, listUnlinkedAssessments, linkAssessmentToClinicRecord } from '@client/src/api';
+import { createAssessment, getAssessmentsByClinicRecordId, searchAssessments, deleteClinicAssessmentForRedo, listUnlinkedAssessments, linkAssessmentToClinicRecord, unlinkAssessmentFromClinicRecord } from '@client/src/api';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { getDoctorSignature, hasDoctorSignature, getSignatureDataUrl, preloadSignatures } from '@client/src/utils/doctor-signature';
 import { buildPrintHtml as buildClinicPrintHtml, preloadSignatureDataUrls } from '@client/src/utils/clinic-print';
@@ -117,6 +117,7 @@ const ClinicRecordPage = () => {
   const [linkLoading, setLinkLoading] = useState(false);
   const [linkCandidates, setLinkCandidates] = useState<ClinicAssessmentResult[]>([]);
   const [linkingId, setLinkingId] = useState<string | null>(null);
+  const [unlinkingId, setUnlinkingId] = useState<string | null>(null);
 
   // 本单开具的医师/护士他评量表：仅这类量表从这里进入评定，患者扫码页不再显示
   const clinicianScaleRows = useMemo(() => {
@@ -348,6 +349,24 @@ const ClinicRecordPage = () => {
       toast.error(msg || '关联失败，请核对姓名后重试');
     } finally {
       setLinkingId(null);
+    }
+  };
+
+  const handleUnlinkAssessment = async (assessmentId: string): Promise<void> => {
+    if (!record) return;
+    setUnlinkingId(assessmentId);
+    try {
+      const ok = await unlinkAssessmentFromClinicRecord(assessmentId, record.id);
+      if (!ok) throw new Error('取消关联失败');
+      toast.success('已取消关联，报告已回到未关联列表');
+      await loadAssessments(record, true);
+    } catch (err) {
+      logger.warn('取消关联历史测评失败', err);
+      const data = (err as { response?: { data?: { message?: string; error?: { message?: string } } } })?.response?.data;
+      const msg = data?.message || data?.error?.message;
+      toast.error(msg || '取消关联失败，请重试');
+    } finally {
+      setUnlinkingId(null);
     }
   };
 
@@ -1298,6 +1317,16 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
                       <RefreshCw className="w-3.5 h-3.5" />
                       {redoingId === result.id ? '处理中…' : '重新测量'}
                     </button>
+                    {result.linkedManually ? (
+                      <button
+                        type="button"
+                        onClick={() => void handleUnlinkAssessment(result.id)}
+                        disabled={unlinkingId === result.id}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 text-[12px] border border-[#feb2b2] text-[#c53030] rounded-md hover:bg-[#fff5f5] disabled:opacity-60"
+                      >
+                        {unlinkingId === result.id ? '处理中…' : '取消关联'}
+                      </button>
+                    ) : null}
                     <Link
                       to={`/report/${result.id}?from=clinic&clinicRecordId=${encodeURIComponent(id)}`}
                       className="flex items-center gap-1 text-[13px] text-[#3182ce] hover:text-[#2c5282] font-medium"

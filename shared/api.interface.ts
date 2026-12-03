@@ -279,6 +279,8 @@ export interface ClinicAssessmentResult {
   resultSuggestion: string;
   factorScores: Record<string, number>;
   createdAt: string;
+  /** 是否由医生在病历页手动关联；仅这类报告允许取消关联 */
+  linkedManually?: boolean;
 }
 
 export interface SearchAssessmentsParams {

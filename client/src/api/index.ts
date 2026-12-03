@@ -158,6 +158,19 @@ export async function linkAssessmentToClinicRecord(
   return Boolean((response.data as { linked?: boolean })?.linked);
 }
 
+/** 取消医生手动关联；仅手动关联的报告可取消 */
+export async function unlinkAssessmentFromClinicRecord(
+  assessmentId: string,
+  clinicRecordId: string,
+): Promise<boolean> {
+  const response = await axiosForBackend({
+    url: `/api/assessments/${encodeURIComponent(assessmentId)}/unlink`,
+    method: 'POST',
+    data: { clinicRecordId },
+  });
+  return Boolean((response.data as { unlinked?: boolean })?.unlinked);
+}
+
 export async function getCompletedScaleKeys(
   clinicRecordId: string,
   identity?: { userName?: string; gender?: string; age?: string; scaleKeys?: string[]; code?: string }
