@@ -193,6 +193,14 @@ const AdminPendingAssessmentsPage: React.FC = () => {
   }, [records, recordKeyword, linkTarget]);
 
   const handleCreateRecord = (item: AssessmentRecord) => {
+    try {
+      sessionStorage.setItem(
+        'emr_pending_assessment_link',
+        JSON.stringify({ id: item.id, userName: item.userName }),
+      );
+    } catch {
+      // ignore
+    }
     savePendingRegistration({
       patientName: item.userName,
       gender: item.gender || '',
