@@ -38,6 +38,7 @@ export const AssessmentPage: React.FC = () => {
   const clinicRecordId = searchParams.get('clinicRecordId');
   const assessmentCode = searchParams.get('code');
   const taskId = searchParams.get('taskId');
+  const staffMode = searchParams.get('staff') === '1' && Boolean(clinicRecordId);
   // 医生开具（专属码/门诊开单）与患者自助分流：前者答完不出报告，由医师出 AI 综合报告单
   const isDoctorOrdered = Boolean(clinicRecordId || assessmentCode);
 
@@ -433,9 +434,9 @@ export const AssessmentPage: React.FC = () => {
     );
   }
 
-  // 医护专用他评（医师/护士）：患者自助直链/扫码不开放，须由医护在任务端代评定
+  // 医护专用他评（医师/护士）：患者自助直链/扫码不开放；从病历页 staff=1 入口进入时放行
   const assessor = scale.assessor ?? getScaleAssessor(scale.name);
-  const staffOnlyBlocked = (assessor === 'doctor' || assessor === 'nurse') && !taskId;
+  const staffOnlyBlocked = (assessor === 'doctor' || assessor === 'nurse') && !taskId && !staffMode;
   // 无题本挂名条目：主库无完整题本与计分规则，误入时拦截，不出空报告
   const examEntry = SCALE_LIST_FOR_EXAM.find((s) => s.key === scaleKey);
   const noQuestionsBlocked = Boolean(examEntry?.noQuestions);
@@ -599,7 +600,13 @@ export const AssessmentPage: React.FC = () => {
           批量测评 第 {batchState.currentIndex + 1}/{batchState.scales.length} 个：{scale?.name ?? ''}
         </div>
       )}
-      {isDoctorOrdered && phase === 'info' && (
+      {staffMode && phase !== 'done' && (
+        <div className="mb-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-800">
+          <span className="font-medium">{assessor === 'nurse' ? '护士' : assessor === 'informant' ? '知情者' : '医师'}评定模式：</span>
+          请依据临床观察、交谈与病史资料评定，不要按患者自评口径作答。评定结果将计入本病历。
+        </div>
+      )}
+      {isDoctorOrdered && !staffMode && phase === 'info' && (
         <div className="mb-3 rounded-lg border border-[#d69e2e]/40 bg-[#fffaf0] px-4 py-3 text-sm leading-6 text-[#975a16]">
           本次为医师开具的检查，作答完成后结果将提交医师，由医师出具 AI 综合报告单，本页面不展示得分与解读。
         </div>
@@ -613,6 +620,7 @@ export const AssessmentPage: React.FC = () => {
           onBack={handleBackHome}
           settings={settings ?? undefined}
           readOnly={infoReadOnly}
+          startLabel={staffMode ? '开始评定' : '开始答题'}
         />
       )}
 
@@ -641,12 +649,20 @@ export const AssessmentPage: React.FC = () => {
       {phase === 'done' && (
         <div className="rounded-lg bg-white p-10 text-center shadow-sm">
           <CheckCircle2 className="mx-auto mb-4 h-12 w-12 text-[#38a169]" />
-          <h2 className="text-xl font-semibold text-slate-800">本次检查已完成</h2>
+          <h2 className="text-xl font-semibold text-slate-800">{staffMode ? '本次评定已完成' : '本次检查已完成'}</h2>
           <p className="mt-3 text-sm leading-7 text-slate-600">
-            您的作答记录与评分已提交，结果不在此页面展示。<br />
-            检查结果需经 AI 综合分析，请联系医师打印或导出综合报告单。
+            {staffMode ? (
+              <>评定记录与评分已提交并计入本病历。<br />可在病历页「测评报告」查看结果，或继续评定下一项。</>
+            ) : (
+              <>您的作答记录与评分已提交，结果不在此页面展示。<br />检查结果需经 AI 综合分析，请联系医师打印或导出综合报告单。</>
+            )}
           </p>
           <div className="mt-6 flex justify-center gap-3">
+            {staffMode && clinicRecordId && (
+              <Button variant="default" onClick={() => navigate(`/clinic/record/${clinicRecordId}`)}>
+                返回病历
+              </Button>
+            )}
             <Button variant="outline" onClick={() => navigate('/')}>
               <Home className="mr-1 h-4 w-4" />
               返回首页

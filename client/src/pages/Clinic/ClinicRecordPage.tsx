@@ -991,7 +991,7 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
                     <span className="text-xs text-amber-600 whitespace-nowrap">暂无题本，需外部施测</span>
                   ) : (
                     <Link
-                      to={`/assessment/${encodeURIComponent(row.key)}?clinicRecordId=${encodeURIComponent(id || '')}&from=clinic`}
+                      to={`/assessment/${encodeURIComponent(row.key)}?clinicRecordId=${encodeURIComponent(id || '')}&from=clinic&staff=1`}
                       className="px-3 py-1.5 text-[12px] bg-amber-500 text-white rounded-md hover:bg-amber-600 transition-colors whitespace-nowrap"
                     >
                       {row.assessor === 'doctor' ? '医师开始评定' : row.assessor === 'nurse' ? '护士开始评定' : '知情者开始作答'}
