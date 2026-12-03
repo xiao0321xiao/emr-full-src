@@ -887,7 +887,15 @@ export class AssessmentService {
         ),
       )
       .returning({ id: assessments.id });
-    return deleted.length > 0;
+    if (deleted.length > 0) return true;
+    /* 平台库对 RETURNING 偶发不返回受影响行，但删除已生效；
+       再查一次 id 是否仍存在，避免“删除成功却提示未找到”阻断重新测量。 */
+    const remain = await this.db
+      .select({ id: assessments.id })
+      .from(assessments)
+      .where(eq(assessments.id, id))
+      .limit(1);
+    return remain.length === 0;
   }
 
   async findByClinicRecordId(clinicRecordId: string): Promise<ClinicAssessmentResult[]> {
