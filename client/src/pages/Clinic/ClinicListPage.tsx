@@ -24,6 +24,8 @@ import {
   listMyClinicRecords,
   deleteClinicRecord,
   batchDeleteClinicRecords,
+  adminDeleteClinicRecord,
+  adminBatchDeleteClinicRecords,
   createClinicRecord,
 } from '@client/src/api/clinic';
 import type { ClinicRecord, CreateClinicRecordRequest } from '@shared/api.interface';
@@ -43,7 +45,7 @@ import { useCustomDiagnoses, buildCustomNameLookup } from '@client/src/hooks/use
 import { formatAge } from '@client/src/utils/format-age';
 import { getDrugDisplayName } from '@client/src/utils/drug-name-map';
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 50;
 const PAGE_SIZE_OPTIONS = [20, 50, 100];
 /** 拉取服务端记录时的页尺寸（匹配后端 pageSize 上限 50） */
 const SERVER_FETCH_PAGE_SIZE = 50;
@@ -523,7 +525,11 @@ const ClinicListPage = () => {
       if (isLocal) {
         deleteLocalRecord(id);
       } else {
-        await deleteClinicRecord(id);
+        if (isAdminUser) {
+          await adminDeleteClinicRecord(id);
+        } else {
+          await deleteClinicRecord(id);
+        }
         deleteLocalRecord(id);
       }
       setDeleteConfirmId(null);
@@ -585,7 +591,11 @@ const ClinicListPage = () => {
       // 本地记录（含手动上传记录）统一从两个 localStorage key 中删除
       batchDeleteLocalRecords(localIds);
       if (serverIds.length > 0) {
-        await batchDeleteClinicRecords(serverIds);
+        if (isAdminUser) {
+          await adminBatchDeleteClinicRecords(serverIds);
+        } else {
+          await batchDeleteClinicRecords(serverIds);
+        }
         // 云端记录删除后，同步清理本地缓存中的同名副本（如有）
         batchDeleteLocalRecords(serverIds);
       }

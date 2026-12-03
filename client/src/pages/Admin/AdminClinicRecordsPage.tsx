@@ -36,7 +36,7 @@ import {
 } from 'lucide-react';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 50;
 
 const DEPARTMENT_OPTIONS = [
   { value: '', label: '全部科室' },

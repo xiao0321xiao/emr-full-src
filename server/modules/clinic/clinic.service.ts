@@ -876,10 +876,11 @@ export class ClinicService {
         // 表不存在或无权限时静默跳过
       }
 
-      // 心理测评记录
+      // 心理测评记录：删除病历不能连带删除患者报告，改为解除关联，
+      // 报告回到“待关联”由医生重新归属，避免误删真实测评数据。
       try {
         await tx.execute(sql`
-          DELETE FROM assessments WHERE clinic_record_id = ${id}::uuid
+          UPDATE assessments SET clinic_record_id = NULL WHERE clinic_record_id = ${id}::uuid
         `);
       } catch {
         // 表不存在或无权限时静默跳过
