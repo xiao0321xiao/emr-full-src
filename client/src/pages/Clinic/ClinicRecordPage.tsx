@@ -343,7 +343,8 @@ const ClinicRecordPage = () => {
       await loadAssessments(record, true);
     } catch (err) {
       logger.warn('关联历史测评失败', err);
-      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      const data = (err as { response?: { data?: { message?: string; error?: { message?: string } } } })?.response?.data;
+      const msg = data?.message || data?.error?.message;
       toast.error(msg || '关联失败，请核对姓名后重试');
     } finally {
       setLinkingId(null);

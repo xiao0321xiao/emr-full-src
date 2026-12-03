@@ -865,7 +865,9 @@ export class AssessmentService {
       .where(and(eq(assessments.id, safeAssessmentId), isNull(assessments.deletedAt)))
       .limit(1);
     if (!row) throw new NotFoundException('测评记录不存在');
-    if (String(row.userName ?? '').trim() !== String(record.patientName ?? '').trim()) {
+    const assessmentName = String(row.userName ?? '').trim();
+    const recordName = String(record.patientName ?? '').trim();
+    if (!assessmentName || !recordName || assessmentName !== recordName) {
       throw new ConflictException('测评姓名与病历患者姓名不一致，已拒绝关联');
     }
     await this.db
