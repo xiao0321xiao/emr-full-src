@@ -1405,13 +1405,19 @@ const ClinicConsultPage = () => {
   }, []);
 
   const collectScaleOrderItems = () => {
-    const items: Array<{ key: string; name: string; done: boolean }> = [];
+    const items: Array<{ key: string; name: string; done: boolean; external: boolean }> = [];
     for (const [key, state] of Object.entries(auxExamChecked)) {
       if (!key.startsWith('scale-')) continue;
       if (!state?.checked) continue;
       const scaleKey = key.slice('scale-'.length);
       const done = Boolean(String(state.result || '').trim());
-      items.push({ key: scaleKey, name: scaleNameMap.get(scaleKey) || scaleKey, done });
+      const meta = SCALE_LIST_FOR_EXAM.find((s) => s.key === scaleKey);
+      items.push({
+        key: scaleKey,
+        name: meta?.name || scaleNameMap.get(scaleKey) || scaleKey,
+        done,
+        external: Boolean(meta?.noQuestions),
+      });
     }
     return items;
   };
@@ -1419,7 +1425,7 @@ const ClinicConsultPage = () => {
   const buildScaleOrderHtml = async (): Promise<string> => {
     if (!record) return '';
     const items = collectScaleOrderItems();
-    const pending = items.filter((i) => !i.done).map((i) => i.key);
+    const pending = items.filter((i) => !i.done && !i.external).map((i) => i.key);
     const hName = hospitalName || HOSPITAL_NAME;
     const hEn = hospitalEnName || HOSPITAL_EN;
     const emblemUrl = NAILONG_EMBLEM_DATA_URL;
@@ -1450,7 +1456,7 @@ const ClinicConsultPage = () => {
         <tr>
           <td style="text-align:center;width:3em;">${idx + 1}</td>
           <td>${escapeHtml(it.name)}</td>
-          <td style="text-align:center;width:5.5em;color:${it.done ? '#2f855a' : '#1a202c'};">${it.done ? '已完成' : '待测评'}</td>
+          <td style="text-align:center;width:8em;color:${it.done ? '#2f855a' : it.external ? '#b7791f' : '#1a202c'};">${it.done ? '已完成' : it.external ? '需外部施测' : '待测评'}</td>
         </tr>`).join('')
       : '<tr><td colspan="3" style="text-align:center;color:#94a3b8;padding:16px 0;">暂未选择心理量表</td></tr>';
 
@@ -1527,6 +1533,7 @@ const ClinicConsultPage = () => {
         <tbody>${rows}</tbody>
       </table>
     </div>
+    ${items.some((i) => i.external) ? '<div style="margin-top:8px;font-size:12px;line-height:1.6;color:#b7791f;">备注：标注「需外部施测」的量表暂无本地题本，请在纸质或外部系统完成后由医师录入结果。</div>' : ''}
     ${qrSvg ? `<div class="order-qr"><div class="qr-box">${qrSvg}</div><div class="qr-text">${escapeHtml(qrText)}</div></div>` : ''}
   </div>
   <div class="print-sign-area">

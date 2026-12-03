@@ -23164,6 +23164,7 @@ export const SCALE_LIST_FOR_EXAM: ScaleForExam[] = [
       price,
       popularity,
       assessor: scale.assessor ?? getScaleAssessor(scale.name),
+      ...(scale.questions && scale.questions.length > 0 ? {} : { noQuestions: true as const }),
       ...(scale.coverImage ? { coverImage: scale.coverImage } : {}),
       ...(aliases ? { aliases } : {}),
     };
