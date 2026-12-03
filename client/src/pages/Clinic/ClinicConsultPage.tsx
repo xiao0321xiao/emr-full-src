@@ -4,7 +4,7 @@ import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
 
 import { createClinicRecord, updateClinicRecord, getClinicRecord, createHospitalCertificate, listHospitalCertificatesByClinic } from '@client/src/api/clinic';
-import { getAssessmentsByClinicRecordId } from '@client/src/api';
+import { getAssessmentsByClinicRecordId, linkAssessmentToClinicRecord } from '@client/src/api';
 import type { CreateClinicRecordRequest, ClinicDiagnosisItem, ClinicPrescriptionItem } from '@shared/api.interface';
 import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
@@ -108,6 +108,7 @@ import { generateDocText, sanitizeNarrativeIdentity } from '@client/src/utils/ai
 import { stripThink } from '@client/src/utils/ai-parse';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const PENDING_ASSESSMENT_LINK_KEY = 'emr_pending_assessment_link';
 import {
   DIAGNOSIS_CATEGORIES,
   type DiagnosisCombo,
@@ -5111,6 +5112,22 @@ const ClinicConsultPage = () => {
           deleteRecord(oldLocalId);
         }
         logger.info('病历已保存到后端', result.id);
+        try {
+          const raw = sessionStorage.getItem(PENDING_ASSESSMENT_LINK_KEY);
+          if (raw) {
+            const pending = JSON.parse(raw) as { id?: string; userName?: string };
+            sessionStorage.removeItem(PENDING_ASSESSMENT_LINK_KEY);
+            if (
+              pending.id &&
+              String(pending.userName || '').trim() === String(updatedRecord.patientName || '').trim()
+            ) {
+              const linked = await linkAssessmentToClinicRecord(pending.id, result.id);
+              if (linked) toast.success('历史测评报告已关联到本病历');
+            }
+          }
+        } catch (linkErr) {
+          logger.warn('新建病历后自动关联历史报告失败', linkErr);
+        }
         toast.success('保存成功（已同步）');
         setRecord(updatedRecord);
         navigate(`/clinic/record/${result.id}`, {
