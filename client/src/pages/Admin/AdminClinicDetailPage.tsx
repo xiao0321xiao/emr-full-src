@@ -328,11 +328,18 @@ const AdminClinicDetailPage: React.FC = () => {
     return '';
   };
 
+  const candidateReliabilityUnassessed = (candidate: ClinicAssessmentResult): boolean => {
+    const reliability = candidate.reliability;
+    if (!reliability) return true;
+    return !reliability.level;
+  };
+
   const isHighConfidenceCandidate = (candidate: ClinicAssessmentResult): boolean => {
     const gap = candidateDayGap(candidate.createdAt);
     return gap !== null
       && gap <= 1
       && candidateProfileIssues(candidate).length === 0
+      && !candidateReliabilityUnassessed(candidate)
       && !candidateReliabilityIssue(candidate);
   };
 
@@ -932,6 +939,10 @@ const AdminClinicDetailPage: React.FC = () => {
                           title={result.reliability?.details || reliabilityIssue}
                         >
                           可靠性低
+                        </span>
+                      ) : candidateReliabilityUnassessed(result) ? (
+                        <span className="shrink-0 px-1.5 py-0.5 rounded bg-[#edf2f7] text-[#718096] text-[10px] font-medium" title="该报告未记录可靠性评估">
+                          可靠性未评估
                         </span>
                       ) : null}
                     </div>
@@ -1767,6 +1778,10 @@ const AdminClinicDetailPage: React.FC = () => {
                             >
                               可靠性低
                             </span>
+                          ) : candidateReliabilityUnassessed(result) ? (
+                            <span className="inline-flex items-center rounded px-1.5 py-0.5 text-[11px] font-medium bg-[#edf2f7] text-[#718096] border border-[#cbd5e0]" title="该报告未记录可靠性评估">
+                              可靠性未评估
+                            </span>
                           ) : null}
                         </div>
                       </div>
@@ -2343,10 +2358,14 @@ const AdminClinicDetailPage: React.FC = () => {
           </DialogHeader>
           {(() => {
             const lowCount = sortedLinkCandidates.filter((candidate) => candidateReliabilityIssue(candidate)).length;
-            if (lowCount === 0) return null;
+            const unassessedCount = sortedLinkCandidates.filter((candidate) => candidateReliabilityUnassessed(candidate)).length;
+            if (lowCount === 0 && unassessedCount === 0) return null;
+            const parts: string[] = [];
+            if (lowCount > 0) parts.push(`${lowCount} 条候选作答可靠性低`);
+            if (unassessedCount > 0) parts.push(`${unassessedCount} 条候选未记录可靠性评估`);
             return (
               <div className="rounded-md border border-[#feb2b2] bg-[#fff5f5] px-3 py-2 text-xs leading-5 text-[#9b2c2c]">
-                已检测到 {lowCount} 条候选作答可靠性低，建议先点“报告”核对原始答卷，再决定是否关联。
+                已检测到 {parts.join('、')}，建议先点“报告”核对原始答卷，再决定是否关联。
               </div>
             );
           })()}
@@ -2403,6 +2422,10 @@ const AdminClinicDetailPage: React.FC = () => {
                             title={candidate.reliability?.details || reliabilityIssue}
                           >
                             可靠性低
+                          </span>
+                        ) : candidateReliabilityUnassessed(candidate) ? (
+                          <span className="px-1.5 py-0.5 rounded bg-[#edf2f7] text-[#718096] text-[10px] font-medium" title="该报告未记录作答可靠性评估，不能据此判定为高置信">
+                            可靠性未评估
                           </span>
                         ) : null}
                         {candidate.createdAt ? (
