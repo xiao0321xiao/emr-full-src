@@ -44,6 +44,22 @@ export class AssessmentController {
     );
   }
 
+  @Get('unlinked')
+  async listUnlinked(
+    @Query('userName') userName?: string,
+  ): Promise<ClinicAssessmentResult[]> {
+    return this.assessmentService.listUnlinkedByUserName(userName || '');
+  }
+
+  @Post(':id/link')
+  async linkToClinicRecord(
+    @Param('id') id: string,
+    @Body() body: { clinicRecordId?: string },
+  ): Promise<{ linked: boolean }> {
+    const linked = await this.assessmentService.linkToClinicRecord(id, body.clinicRecordId || '');
+    return { linked };
+  }
+
   @Delete(':id/redo')
   async deleteForRedo(
     @Param('id') id: string,

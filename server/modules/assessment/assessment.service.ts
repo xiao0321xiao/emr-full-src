@@ -804,6 +804,75 @@ export class AssessmentService {
     };
   }
 
+  /** 同名但尚未关联病历的测评；仅作医生手动关联候选，不做自动绑定 */
+  async listUnlinkedByUserName(userName: string): Promise<AssessmentRecord[]> {
+    const name = String(userName ?? '').trim();
+    if (!name) return [];
+    const rows = await this.db
+      .select()
+      .from(assessments)
+      .where(and(
+        eq(assessments.userName, name),
+        isNull(assessments.clinicRecordId),
+        isNull(assessments.deletedAt),
+      ))
+      .orderBy(desc(assessments.createdAt))
+      .limit(200);
+    return rows.map((row) => {
+      const signatures = this.readSignatures(row.reliability);
+      return {
+        id: row.id,
+        scaleKey: row.scaleKey,
+        scaleName: row.scaleName,
+        userName: row.userName,
+        gender: row.gender,
+        age: row.age ?? '',
+        education: row.education ?? '',
+        maritalStatus: row.maritalStatus ?? '',
+        isAnonymous: row.isAnonymous,
+        answers: (row.answers ?? []) as number[],
+        totalScore: row.totalScore ?? 0,
+        factorScores: (row.factorScores ?? {}) as Record<string, number>,
+        resultLevel: row.resultLevel ?? '',
+        resultDiagnosis: row.resultDiagnosis ?? '',
+        resultSuggestion: row.resultSuggestion ?? '',
+        symptomDescription: '',
+        reliability: (row.reliability ?? null) as ReliabilityResult | null,
+        durationMs: row.durationMs ?? 0,
+        createdAt: row.createdAt.toISOString(),
+        ...(signatures.testerName ? { testerName: signatures.testerName } : {}),
+        ...(signatures.reviewerName ? { reviewerName: signatures.reviewerName } : {}),
+      };
+    });
+  }
+
+  /** 医生确认后把单条历史测评挂到病历；姓名必须一致，避免跨患者误绑 */
+  async linkToClinicRecord(assessmentId: string, clinicRecordId: string): Promise<boolean> {
+    const safeAssessmentId = this.safeUuid(assessmentId);
+    const safeRecordId = this.safeUuid(clinicRecordId);
+    if (!safeAssessmentId || !safeRecordId) return false;
+    const [record] = await this.db
+      .select({ patientName: clinicRecords.patientName })
+      .from(clinicRecords)
+      .where(eq(clinicRecords.id, safeRecordId))
+      .limit(1);
+    if (!record) return false;
+    const [row] = await this.db
+      .select({ userName: assessments.userName })
+      .from(assessments)
+      .where(eq(assessments.id, safeAssessmentId))
+      .limit(1);
+    if (!row) return false;
+    if (String(row.userName ?? '').trim() !== String(record.patientName ?? '').trim()) {
+      return false;
+    }
+    await this.db
+      .update(assessments)
+      .set({ clinicRecordId: safeRecordId, updatedAt: new Date() })
+      .where(eq(assessments.id, safeAssessmentId));
+    return true;
+  }
+
   async getCompletedScaleKeys(query: {
     clinicRecordId?: string;
     userName?: string;
