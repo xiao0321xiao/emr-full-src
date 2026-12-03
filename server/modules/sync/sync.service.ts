@@ -30,6 +30,32 @@ const TABLE_ALIAS_MAP: Record<string, WhitelistedTable> = {
 export type WhitelistedTable = (typeof TABLE_WHITELIST)[number];
 
 /**
+ * 同步表里的 jsonb 列。PostgreSQL 驱动不会自动把 JS 对象/数组编码成 jsonb 参数，
+ * 必须显式 JSON.stringify(... )::jsonb，否则批量导入会 500。
+ */
+const JSONB_COLUMNS: Partial<Record<WhitelistedTable, readonly string[]>> = {
+  assessments: ['answers', 'factor_scores', 'reliability'],
+  clinic_records: [
+    'physical_exam',
+    'diagnoses',
+    'prescriptions',
+    'treatment_plan',
+    'preliminary_impressions',
+    'auxiliary_exam_specialty_exams',
+  ],
+  doc_records: ['form_data'],
+  patient_master: ['extra'],
+  assessment_codes: ['scale_keys'],
+};
+
+/** 同步表里的 PostgreSQL text[] 列，需要显式构造 ARRAY[...]::text[]。 */
+const TEXT_ARRAY_COLUMNS: Partial<Record<WhitelistedTable, readonly string[]>> = {
+  clinic_records: ['signature_hidden'],
+  patient_master: ['outpatient_nos', 'inpatient_nos'],
+  app_users: ['role'],
+};
+
+/**
  * 13 个业务分类 key 到真实表 / 查询 SQL 的映射配置。
  * - sql: 完整查询 SQL（带 ORDER BY），用于导出和变更查询
  * - tableLabel: 返回给前端的 table 展示名
@@ -530,11 +556,20 @@ export class SyncService {
           // user_profile 是平台自定义复合类型，必须 ROW(id)::user_profile
           return sql`ROW(${profileId})::user_profile`;
         }
-        /* PostgreSQL 驱动不会自动把 JS 对象/数组编码成 jsonb 参数；
-           assessments 的 answers / factor_scores / reliability 需要显式序列化。 */
-        if (table === 'assessments' && (col === 'answers' || col === 'factor_scores' || col === 'reliability')) {
+        /* PostgreSQL 驱动不会自动把 JS 对象/数组编码成 jsonb/text[] 参数；
+           按表内列类型显式序列化，避免 clinic_records/doc_records 等同步 500。 */
+        const jsonbColumns = JSONB_COLUMNS[table] ?? [];
+        if (jsonbColumns.includes(col)) {
           if (val === null || val === undefined) return sql`NULL`;
+          if (typeof val === 'string') return sql`${val}::jsonb`;
           return sql`${JSON.stringify(val)}::jsonb`;
+        }
+        const textArrayColumns = TEXT_ARRAY_COLUMNS[table] ?? [];
+        if (textArrayColumns.includes(col)) {
+          if (val === null || val === undefined) return sql`NULL`;
+          if (!Array.isArray(val)) return sql`${val}`;
+          if (val.length === 0) return sql`ARRAY[]::text[]`;
+          return sql`ARRAY[${sql.join(val.map((item) => sql`${String(item ?? '')}`), sql`, `)}]::text[]`;
         }
         return sql`${val}`;
       });
