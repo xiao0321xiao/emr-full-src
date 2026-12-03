@@ -139,8 +139,8 @@ const CATEGORIES: Record<string, CategoryConfig> = {
     importTableName: 'doc_records',
     buildQuery: (sinceIso) =>
       sinceIso
-        ? sql`SELECT * FROM doc_records WHERE _updated_at > ${sinceIso} ORDER BY _created_at`
-        : sql`SELECT * FROM doc_records ORDER BY _created_at`,
+        ? sql`SELECT * FROM doc_records WHERE doc_id LIKE 'EMRTPL_%' AND deleted_at IS NULL AND _updated_at > ${sinceIso} ORDER BY _created_at`
+        : sql`SELECT * FROM doc_records WHERE doc_id LIKE 'EMRTPL_%' AND deleted_at IS NULL ORDER BY _created_at`,
   },
   departments: {
     tableLabel: 'his_departments',
