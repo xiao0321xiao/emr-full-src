@@ -1388,7 +1388,8 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
             <button
               type="button"
               onClick={() => setLinkOpen(false)}
-              className="px-4 py-2 text-sm border border-[#cbd5e0] text-[#475569] rounded-md hover:bg-[#f7fafc]"
+              style={{ alignSelf: 'flex-end', width: 'auto' }}
+              className="inline-flex items-center justify-center px-4 py-2 text-sm border border-[#cbd5e0] bg-white text-[#475569] rounded-md hover:bg-[#f7fafc]"
             >
               关闭
             </button>
