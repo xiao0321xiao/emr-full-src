@@ -88,6 +88,12 @@ export class AssessmentService {
       }
     }
 
+    const clinicRecordNo = dto.clinicRecordNo?.trim();
+    /* 云端病历 UUID 与本地不一致时，病历号兜底可能查不到；
+       把病历号随 reliability 一并落库，本地同步拉取后可按病历号把报告挂回本地病历。 */
+    const reliabilityPayload = dto.reliability
+      ? { ...(dto.reliability as unknown as Record<string, unknown>), ...(clinicRecordNo ? { clinicRecordNo } : {}) }
+      : dto.reliability;
     const values: Record<string, unknown> = {
       scaleKey: dto.scaleKey,
       scaleName: dto.scaleName,
@@ -104,8 +110,8 @@ export class AssessmentService {
       resultDiagnosis: dto.resultDiagnosis,
       resultSuggestion: dto.resultSuggestion,
       symptomDescription: dto.symptomDescription ?? '',
-      reliability: dto.reliability !== null
-        ? (dto.reliability as unknown as Record<string, unknown>)
+      reliability: reliabilityPayload !== null
+        ? (reliabilityPayload as unknown as Record<string, unknown>)
         : null,
       durationMs: dto.durationMs,
     };
@@ -113,7 +119,6 @@ export class AssessmentService {
       values.appUserId = appUserId;
     }
     const requestedClinicRecordId = this.safeUuid(dto.clinicRecordId);
-    const clinicRecordNo = dto.clinicRecordNo?.trim();
     let safeClinicRecordId = requestedClinicRecordId;
     let linkedClinicRecordId = requestedClinicRecordId;
     /* 测评码/门诊一次性任务本身就是一次新的评测指令：

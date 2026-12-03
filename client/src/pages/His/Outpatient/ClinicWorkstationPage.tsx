@@ -1440,6 +1440,8 @@ export default function ClinicWorkstationPage() {
       if (scalePatientName.trim()) params.set('patientName', scalePatientName.trim());
       if (selectedPatient?.gender) params.set('gender', selectedPatient.gender);
       if (selectedPatient?.age) params.set('age', String(selectedPatient.age));
+      if (selectedPatient?.clinicRecordId) params.set('clinicRecordId', selectedPatient.clinicRecordId);
+      if (selectedPatient?.visitNo) params.set('clinicRecordNo', selectedPatient.visitNo);
       const taskPath = `/assessment/${key}?${params.toString()}`;
       const fullUrl = resolveShareUrl(taskPath);
       return {
