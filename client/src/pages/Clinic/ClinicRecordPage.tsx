@@ -179,7 +179,8 @@ const ClinicRecordPage = () => {
       && gap <= 1
       && candidateProfileIssues(candidate).length === 0
       && !candidateReliabilityUnassessed(candidate)
-      && !candidateReliabilityIssue(candidate);
+      && !candidateReliabilityIssue(candidate)
+      && candidate.reliability?.level === 'high';
   }, [candidateDayGap, candidateProfileIssues, candidateReliabilityIssue, candidateReliabilityUnassessed]);
 
   const sortedLinkCandidates = useMemo(() => {

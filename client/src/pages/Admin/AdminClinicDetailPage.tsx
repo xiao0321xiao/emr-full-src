@@ -340,7 +340,8 @@ const AdminClinicDetailPage: React.FC = () => {
       && gap <= 1
       && candidateProfileIssues(candidate).length === 0
       && !candidateReliabilityUnassessed(candidate)
-      && !candidateReliabilityIssue(candidate);
+      && !candidateReliabilityIssue(candidate)
+      && candidate.reliability?.level === 'high';
   };
 
   const sortedLinkCandidates = useMemo(() => (
