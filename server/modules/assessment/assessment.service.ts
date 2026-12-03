@@ -792,6 +792,7 @@ export class AssessmentService {
       createdAt: row.createdAt.toISOString(),
       ...(signatures.testerName ? { testerName: signatures.testerName } : {}),
       ...(signatures.reviewerName ? { reviewerName: signatures.reviewerName } : {}),
+      ...(row.clinicRecordId ? { clinicRecordId: row.clinicRecordId } : {}),
       };
     });
 
