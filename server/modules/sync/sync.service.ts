@@ -1,4 +1,4 @@
-import { Inject, Injectable, BadRequestException } from '@nestjs/common';
+import { Inject, Injectable, BadRequestException, Logger } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { sql, type SQL } from 'drizzle-orm';
 
@@ -188,6 +188,8 @@ const DEMO_HTML_PATTERN = /加粗测试内容|复测加粗段落文字|列表项
 
 @Injectable()
 export class SyncService {
+  private readonly logger = new Logger(SyncService.name);
+
   constructor(
     @Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase,
   ) {}
@@ -638,7 +640,54 @@ export class SyncService {
     const idArraySql = sql`ARRAY[${sql.join(idElements, sql`, `)}]::uuid[]`;
     const query = sql`DELETE FROM ${sql.identifier(table)} WHERE id = ANY(${idArraySql})`;
 
-    /* 受平台 RLS 保护的表（doc_records、app_users 等）在 anon 身份下 DELETE 不会报错，
+    /* doc_records 的 RLS 按创建人鉴权；同步删除若统一用管理员上下文，会被静默拦截。
+       先读取目标行的 _created_by，再按创建人上下文删除；仍删不掉时退化为软删除。 */
+    if (table === 'doc_records') {
+      await this.db.transaction(async (tx) => {
+        const ownerResult = await tx.execute(
+          sql`SELECT id, (_created_by).user_id::text AS owner_id FROM doc_records WHERE id = ANY(${idArraySql})`,
+        );
+        const ownerRows = this.extractRows(ownerResult) as Array<{ id?: string; owner_id?: string }>;
+        const groups = new Map<string, string[]>();
+        for (const row of ownerRows) {
+          const id = String(row.id || '');
+          if (!id) continue;
+          const owner = String(row.owner_id || '').trim() || SYNC_ADMIN_USER_ID;
+          if (!groups.has(owner)) groups.set(owner, []);
+          groups.get(owner)!.push(id);
+        }
+        if (groups.size === 0) groups.set(SYNC_ADMIN_USER_ID, ids);
+
+        for (const [owner, groupIds] of groups) {
+          await tx.execute(sql`SELECT set_config('app.user_id', ${owner}, true)`);
+          const groupElements = groupIds.map((id) => sql`${id}`);
+          const groupArraySql = sql`ARRAY[${sql.join(groupElements, sql`, `)}]::uuid[]`;
+          const deleteResult = await tx.execute(
+            sql`DELETE FROM doc_records WHERE id = ANY(${groupArraySql})`,
+          );
+          const deletedCount = Number(
+            (deleteResult as { count?: number } | null)?.count ?? this.extractRows(deleteResult).length,
+          );
+          this.logger.log(
+            `[sync] doc_records delete owner=${owner} requested=${groupIds.length} deleted=${deletedCount}`,
+          );
+          if (deletedCount === 0) {
+            const updateResult = await tx.execute(
+              sql`UPDATE doc_records SET deleted_at = CURRENT_TIMESTAMP WHERE id = ANY(${groupArraySql})`,
+            );
+            const updatedCount = Number(
+              (updateResult as { count?: number } | null)?.count ?? this.extractRows(updateResult).length,
+            );
+            this.logger.log(
+              `[sync] doc_records soft-delete owner=${owner} requested=${groupIds.length} updated=${updatedCount}`,
+            );
+          }
+        }
+      });
+      return;
+    }
+
+    /* 受平台 RLS 保护的表（app_users 等）在 anon 身份下 DELETE 不会报错，
        但实际不命中行；同步删除必须先进入管理员事务上下文，避免接口成功而记录残留。 */
     await this.db.transaction(async (tx) => {
       await tx.execute(sql`SELECT set_config('app.user_id', ${SYNC_ADMIN_USER_ID}, true)`);
