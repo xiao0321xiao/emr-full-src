@@ -5115,18 +5115,23 @@ const ClinicConsultPage = () => {
         try {
           const raw = sessionStorage.getItem(PENDING_ASSESSMENT_LINK_KEY);
           if (raw) {
-            const pending = JSON.parse(raw) as { id?: string; userName?: string };
+            const pending = JSON.parse(raw) as { id?: string; userName?: string; requestedAt?: number };
             sessionStorage.removeItem(PENDING_ASSESSMENT_LINK_KEY);
+            const requestedAt = Number(pending.requestedAt || 0);
+            const fresh = requestedAt > 0 && Date.now() - requestedAt < 30 * 60 * 1000;
             if (
               pending.id &&
+              fresh &&
               String(pending.userName || '').trim() === String(updatedRecord.patientName || '').trim()
             ) {
               const linked = await linkAssessmentToClinicRecord(pending.id, result.id);
               if (linked) toast.success('历史测评报告已关联到本病历');
+              else toast.warning('病历已保存，但历史报告未能自动关联，请到待关联页手动处理');
             }
           }
         } catch (linkErr) {
           logger.warn('新建病历后自动关联历史报告失败', linkErr);
+          toast.warning('病历已保存，但历史报告自动关联失败，请到待关联页手动处理');
         }
         toast.success('保存成功（已同步）');
         setRecord(updatedRecord);
