@@ -4,6 +4,7 @@ import { getAssessment, adminGetAssessment } from '@client/src/api';
 import type { GetAssessmentResponse } from '@shared/api.interface';
 import { exportA4PagedImages } from '@client/src/utils/export-a4-image';
 import { exportNodeToDocx } from '@client/src/utils/export-html-to-docx';
+import { replaceSvgWithPng } from '@client/src/utils/svg-to-png';
 import { Printer, Image, FileText, ArrowLeft, Loader2, Sparkles } from 'lucide-react';
 import { aiChat } from '@client/src/api/ai';
 import { stripThink, cleanDocMarkdown } from '@client/src/utils/ai-parse';
@@ -507,6 +508,18 @@ const CombinedReportPage: React.FC = () => {
     }
   };
 
+  // 医生开具的综合报告：首次打开且无缓存时自动生成一次，医师员无需手动点击；失败可点按钮重试
+  const autoAiTriedRef = useRef(false);
+  useEffect(() => {
+    if (autoAiTriedRef.current) return;
+    if (loading || !displayRecords.length) return;
+    if (from !== 'clinic' || !clinicRecordId) return;
+    if (aiText) return;
+    autoAiTriedRef.current = true;
+    void generateAiAnalysis();
+    // 仅在首屏数据就绪时触发一次，generateAiAnalysis 内部已处理并发与错误
+  }, [loading, from, clinicRecordId, displayRecords.length, aiText]);
+
   const patientName = patientNameParam || firstRecord?.userName || '患者';
   const gender = genderParam || firstRecord?.gender || '-';
   const age = ageParam || (firstRecord?.age ? `${firstRecord.age} 岁` : '-');
@@ -719,6 +732,7 @@ const CombinedReportPage: React.FC = () => {
     try {
       await exportNodeToDocx(reportRef.current, {
         fileName: `心理测评综合报告_${patientName}_${reportDateStr}.docx`,
+        transformClone: replaceSvgWithPng,
       });
       toast.success('导出 Word 成功');
     } catch (err: unknown) {
@@ -1434,11 +1448,7 @@ const CombinedReportPage: React.FC = () => {
                 >
                   {aiText}
                 </div>
-              ) : (
-                <div className="print-hide" style={{ fontSize: '12.5px', color: '#a0aec0', lineHeight: 1.8 }}>
-                  {aiGenerating ? 'AI 正在综合分析本次测评结果…' : '尚未生成：点击右上角「AI 综合分析」，生成后写入本报告，随打印、导出图片/Word 一并保留。'}
-                </div>
-              )}
+              ) : null}
 
               {/* 各量表得分概览 */}
               {scoreBars.length > 0 && (
@@ -1459,7 +1469,7 @@ const CombinedReportPage: React.FC = () => {
                       return (
                         <g key={`${b.name}-${i}`} transform={`translate(0, ${i * 26 + 4})`}>
                           <text x={0} y={12} fontSize="12" fill="#2d3748">
-                            {b.name.length > 16 ? `${b.name.slice(0, 16)}…` : b.name}
+                            {b.name.length > 22 ? `${b.name.slice(0, 22)}…` : b.name}
                           </text>
                           <rect x={barX} y={2} width={barW} height={13} rx={2} fill="#edf2f7" />
                           <rect x={barX} y={2} width={Math.max(2, barW * ratio)} height={13} rx={2} fill={b.color} />

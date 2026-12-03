@@ -26,6 +26,8 @@ export interface ExportHtmlToDocxOptions {
   };
   /** 传入原始 HTML 字符串时使用（可选，优先使用 node） */
   htmlString?: string;
+  /** 克隆节点转换钩子：用于把内联 SVG 等 Word 不支持的内容替换为图片 */
+  transformClone?: (root: HTMLElement) => void | Promise<void>;
 }
 
 function downloadBlob(blob: Blob, fileName: string): void {
@@ -84,6 +86,14 @@ export async function exportNodeToDocx(
       sourceNode = (tmp.firstElementChild as HTMLElement) || tmp;
     } else {
       sourceNode = node.cloneNode(true) as HTMLElement;
+    }
+
+    if (options.transformClone) {
+      try {
+        await options.transformClone(sourceNode);
+      } catch (transformErr) {
+        logger.warn('导出前节点转换失败，按原样继续', transformErr);
+      }
     }
 
     const wrapper = document.createElement('div');
