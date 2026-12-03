@@ -5112,9 +5112,11 @@ const ClinicConsultPage = () => {
           deleteRecord(oldLocalId);
         }
         logger.info('病历已保存到后端', result.id);
+        let fromPendingLink = false;
         try {
           const raw = sessionStorage.getItem(PENDING_ASSESSMENT_LINK_KEY);
           if (raw) {
+            fromPendingLink = true;
             const pending = JSON.parse(raw) as { id?: string; userName?: string; requestedAt?: number };
             sessionStorage.removeItem(PENDING_ASSESSMENT_LINK_KEY);
             const requestedAt = Number(pending.requestedAt || 0);
@@ -5136,7 +5138,7 @@ const ClinicConsultPage = () => {
         toast.success('保存成功（已同步）');
         setRecord(updatedRecord);
         navigate(`/clinic/record/${result.id}`, {
-          state: { serverSaved: true, localId: oldLocalId, isEdit: isEditMode, stamped: recordStamped },
+          state: { serverSaved: true, localId: oldLocalId, isEdit: isEditMode, stamped: recordStamped, fromPendingLink },
         });
       }
     } catch (err: unknown) {
