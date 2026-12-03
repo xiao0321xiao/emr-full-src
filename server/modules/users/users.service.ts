@@ -473,10 +473,14 @@ export class UsersService {
        nameMatchConditions.push(eq(assessments.userName, user.realName));
      }
 
-     // 已绑定的记录 + 匿名但姓名匹配的历史记录
-     const whereClause = or(
-       eq(assessments.appUserId, userId),
-       and(isNull(assessments.appUserId), or(...nameMatchConditions)),
+     // 已绑定的记录 + 匿名但姓名匹配的历史记录；
+     // 医生开具（关联门诊病历）的测评不进患者自助列表，结果只由医师在综合报告单出具
+     const whereClause = and(
+       isNull(assessments.clinicRecordId),
+       or(
+         eq(assessments.appUserId, userId),
+         and(isNull(assessments.appUserId), or(...nameMatchConditions)),
+       ),
      );
 
      const [items, countResult] = await Promise.all([
