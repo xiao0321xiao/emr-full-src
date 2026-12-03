@@ -9,6 +9,7 @@ import {
 } from '@client/src/api';
 import { adminListClinicRecords } from '@client/src/api/clinic';
 import { useAdminAuth } from '@client/src/hooks/useAdminAuth';
+import { savePendingRegistration } from '@client/src/data/clinic';
 import type { AssessmentRecord, ClinicRecord } from '@shared/api.interface';
 import {
   LogOut,
@@ -19,6 +20,7 @@ import {
   X,
   Search,
   Link2,
+  UserPlus,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -190,6 +192,21 @@ const AdminPendingAssessmentsPage: React.FC = () => {
     });
   }, [records, recordKeyword, linkTarget]);
 
+  const handleCreateRecord = (item: AssessmentRecord) => {
+    savePendingRegistration({
+      patientName: item.userName,
+      gender: item.gender || '',
+      age: item.age || '',
+      phone: '',
+      idCard: '',
+      address: '',
+      department: 'psychiatry',
+      departments: ['psychiatry'],
+      chiefComplaint: '',
+    });
+    navigate('/clinic/consult');
+  };
+
   const handleLink = async () => {
     if (!linkTarget || !selectedRecordId) return;
     setLinking(true);
@@ -261,7 +278,7 @@ const AdminPendingAssessmentsPage: React.FC = () => {
         >
           <AlertTriangle className="w-4 h-4 mt-0.5 flex-shrink-0" />
           <span>
-            关联只改变报告的归属病历，不修改报告分数和解读。系统只允许关联到同名门诊病历；无同名病历的报告需先在门诊建立病历，避免把他人报告归入当前就诊。
+            关联只改变报告的归属病历，不修改报告分数和解读。系统只允许关联到同名门诊病历；无同名病历时可点“建同名病历”补录门诊病历后再关联，避免把他人报告归入当前就诊。
           </span>
         </div>
 
@@ -376,13 +393,15 @@ const AdminPendingAssessmentsPage: React.FC = () => {
                                   关联病历
                                 </button>
                               ) : (
-                                <span
-                                  className="text-[12px] whitespace-nowrap"
+                                <button
+                                  onClick={() => handleCreateRecord(item)}
+                                  className="flex items-center gap-1 text-[13px] font-medium transition-colors"
                                   style={{ color: '#b7791f' }}
-                                  title="报告姓名在本系统没有同名门诊病历，需先建立同名病历后才能关联"
+                                  title="以该报告姓名新建门诊病历，补录后即可关联"
                                 >
-                                  需先建同名病历
-                                </span>
+                                  <UserPlus className="w-3.5 h-3.5" />
+                                  建同名病历
+                                </button>
                               )}
                             </div>
                           </td>
