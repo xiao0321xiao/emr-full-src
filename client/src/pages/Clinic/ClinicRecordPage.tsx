@@ -130,6 +130,7 @@ const ClinicRecordPage = () => {
   const [linkCandidates, setLinkCandidates] = useState<ClinicAssessmentResult[]>([]);
   const [linkingId, setLinkingId] = useState<string | null>(null);
   const [unlinkingId, setUnlinkingId] = useState<string | null>(null);
+  const [selectedLinkIds, setSelectedLinkIds] = useState<string[]>([]);
 
   const visitDay = useMemo(() => {
     const raw = record?.visitDate || record?.createdAt;
@@ -372,6 +373,7 @@ const ClinicRecordPage = () => {
     setLinkOpen(true);
     setLinkLoading(true);
     setLinkCandidates([]);
+    setSelectedLinkIds([]);
     try {
       const rows = await listUnlinkedAssessments(record.patientName.trim());
       setLinkCandidates(rows || []);
@@ -391,12 +393,55 @@ const ClinicRecordPage = () => {
       if (!ok) throw new Error('关联失败');
       toast.success('历史报告已关联到本病历');
       setLinkOpen(false);
+      setSelectedLinkIds([]);
       await loadAssessments(record, true);
     } catch (err) {
       logger.warn('关联历史测评失败', err);
       const data = (err as { response?: { data?: { message?: string; error?: { message?: string } } } })?.response?.data;
       const msg = data?.message || data?.error?.message;
       toast.error(msg || '关联失败，请核对姓名后重试');
+    } finally {
+      setLinkingId(null);
+    }
+  };
+
+  const toggleLinkCandidate = (assessmentId: string): void => {
+    setSelectedLinkIds((prev) => (
+      prev.includes(assessmentId) ? prev.filter((id) => id !== assessmentId) : [...prev, assessmentId]
+    ));
+  };
+
+  const toggleAllLinkCandidates = (): void => {
+    setSelectedLinkIds((prev) => (
+      prev.length === sortedLinkCandidates.length ? [] : sortedLinkCandidates.map((item) => item.id)
+    ));
+  };
+
+  const handleLinkSelected = async (): Promise<void> => {
+    if (!record || selectedLinkIds.length === 0) return;
+    setLinkingId('__batch__');
+    let okCount = 0;
+    let failMsg = '';
+    try {
+      for (const assessmentId of selectedLinkIds) {
+        try {
+          const ok = await linkAssessmentToClinicRecord(assessmentId, record.id);
+          if (!ok) throw new Error('关联失败');
+          okCount += 1;
+        } catch (err) {
+          logger.warn('批量关联历史测评失败', err);
+          const data = (err as { response?: { data?: { message?: string; error?: { message?: string } } } })?.response?.data;
+          failMsg = data?.message || data?.error?.message || '关联失败，请核对姓名后重试';
+          break;
+        }
+      }
+      if (okCount > 0) toast.success(`已关联 ${okCount} 份历史报告`);
+      if (failMsg) {
+        toast.error(okCount > 0 ? `已关联 ${okCount} 份，剩余失败：${failMsg}` : failMsg);
+      }
+      setLinkOpen(false);
+      setSelectedLinkIds([]);
+      await loadAssessments(record, true);
     } finally {
       setLinkingId(null);
     }
@@ -1403,6 +1448,19 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
               仅列出与本病历患者同名、且尚未关联任何病历的测评，按与就诊日期的接近程度排序并标注相差天数。请核对性别、年龄、量表与日期后手动选择，系统不会按姓名自动绑定。
             </DialogDescription>
           </DialogHeader>
+          <div className="flex items-center justify-between text-xs text-[#4a5568]">
+            <label className="inline-flex items-center gap-1.5 cursor-pointer">
+              <input
+                type="checkbox"
+                className="h-4 w-4 accent-[#3182ce]"
+                checked={sortedLinkCandidates.length > 0 && selectedLinkIds.length === sortedLinkCandidates.length}
+                onChange={toggleAllLinkCandidates}
+                disabled={Boolean(linkingId) || sortedLinkCandidates.length === 0}
+              />
+              全选候选
+            </label>
+            <span>已选 {selectedLinkIds.length} / {sortedLinkCandidates.length}</span>
+          </div>
           <div className="max-h-[420px] overflow-y-auto space-y-2 pr-1">
             {linkLoading ? (
               <div className="py-8 text-center text-sm text-[#718096]">正在查询历史报告…</div>
@@ -1413,8 +1471,15 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
                 const gap = candidateDayGap(candidate.createdAt);
                 const profileIssues = candidateProfileIssues(candidate);
                 return (
-                <div key={candidate.id} className="flex items-center justify-between gap-3 p-3 bg-[#f7fafc] rounded-md">
-                  <div className="min-w-0">
+                <div key={candidate.id} className="flex items-center gap-2 p-3 bg-[#f7fafc] rounded-md">
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4 shrink-0 accent-[#3182ce]"
+                    checked={selectedLinkIds.includes(candidate.id)}
+                    onChange={() => toggleLinkCandidate(candidate.id)}
+                    disabled={Boolean(linkingId)}
+                  />
+                  <div className="min-w-0 flex-1">
                     <div className="text-sm font-medium text-[#1a202c] truncate">{candidate.scaleName}</div>
                     <div className="text-xs text-[#718096] mt-0.5 flex flex-wrap items-center gap-3">
                       <span>标准分：{candidate.totalScore ?? '-'}</span>
@@ -1447,7 +1512,15 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
               })
             )}
           </div>
-          <DialogFooter>
+          <DialogFooter className="flex items-center justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => void handleLinkSelected()}
+              disabled={selectedLinkIds.length === 0 || Boolean(linkingId)}
+              className="inline-flex items-center justify-center px-4 py-2 text-sm bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-60"
+            >
+              {linkingId === '__batch__' ? '关联中…' : `关联选中 (${selectedLinkIds.length})`}
+            </button>
             <button
               type="button"
               onClick={() => setLinkOpen(false)}
