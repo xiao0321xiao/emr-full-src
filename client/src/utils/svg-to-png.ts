@@ -54,8 +54,11 @@ export async function replaceSvgWithPng(root: HTMLElement): Promise<void> {
 
       const out = document.createElement('img');
       out.src = canvas.toDataURL('image/png');
-      out.style.width = `${w}px`;
-      out.style.height = `${h}px`;
+      // Word 正文宽度约 170mm（A4 减 20mm 页边距），按 620px 收口避免图表溢出页面
+      const targetW = Math.min(w, 620);
+      const targetH = Math.round((h * targetW) / w);
+      out.style.width = `${targetW}px`;
+      out.style.height = `${targetH}px`;
       out.style.display = 'block';
       svg.parentNode?.replaceChild(out, svg);
     } catch {
