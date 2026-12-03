@@ -2073,6 +2073,7 @@ const ClinicConsultPage = () => {
   const fieldGuide = currentFieldKey ? FIELD_GUIDE[currentFieldKey] ?? '' : '';
   const aiPanelSystem =
     '你是精神科门诊病历书写助理。只围绕当前指定的那一个字段撰写病历正文，不要分节，不要输出“会诊意见、病情摘要、会诊目的、会诊所见、建议与处理意见”等其他章节或字段标题；用规范、简洁的病历书面语，信息不足处留简短占位，不得编造具体检查数值、既往病史或诊断；叙事只用“患者”指代，不要写出姓名、性别、年龄、床号、科室、编号或诊断全称。生成依据仅限本轮对话内容与系统提供的历史病历；患者未主动提及的检查项目（如心理量表检查）、用药、诊断或检查结论，一律不得自行添加。' +
+    '排版用纯文本分行：不要使用 Markdown（#、**、`、表格），每行开头不要加“-”“*”“•”“·”等列表符号，需要分条时用“1. 2. 3.”或“目标：/措施：”这类中文小标题另起一行。' +
     (fieldGuide ? `\n${fieldGuide}` : '') +
     `\n当前只撰写「${aiPanel.label}」这一字段，不要涉及其他字段内容。`;
 
@@ -2596,6 +2597,45 @@ const ClinicConsultPage = () => {
     '注意力涣散': '注意涣散',
   };
   const NEURO_NEG = ['无', '未', '没', '否'];
+  // 分组英文键 → 模型可能写出的中文字段名
+  const NEURO_LABEL: Record<NeuroPsychField, string[]> = {
+    consciousness: ['意识', '意识状态', '神志'],
+    orientation: ['定向力', '定向'],
+    perception: ['感知觉', '感知'],
+    thinking: ['思维'],
+    emotion: ['情感', '情绪'],
+    cognition: ['认知功能', '认知'],
+    behavior: ['意志行为', '行为'],
+  };
+  const NEURO_NEG_PREFIX = /^(无|未|否认|不|没有)/;
+
+  // 模型输出归一：数组 / 字符串（含顿号、逗号、分号分隔）/ 嵌套对象 都摊平成选项候选词
+  const toTokens = (v: unknown): string[] => {
+    if (v === null || v === undefined) return [];
+    if (Array.isArray(v)) return v.flatMap((x) => toTokens(x));
+    if (typeof v === 'string') {
+      const t = v.trim();
+      if (!t) return [];
+      return t.split(/[、，,；;\/\n]+/).map((s) => s.trim()).filter(Boolean);
+    }
+    if (typeof v === 'object') return Object.values(v as Record<string, unknown>).flatMap((x) => toTokens(x));
+    return [];
+  };
+
+  // 候选词 → 组内规范选项（精确或包含匹配，否定表述跳过）
+  const pickNeuroOptions = (options: string[], tokens: string[]): string[] => {
+    const picked = new Set<string>();
+    for (const token of tokens) {
+      const t = String(token).replace(/^[（(【\[]+|[）)】\]]+$/g, '').trim();
+      if (!t || NEURO_NEG_PREFIX.test(t)) continue;
+      for (const opt of options) {
+        if (opt === '正常') continue;
+        if (t === opt || t.includes(opt)) picked.add(opt);
+      }
+    }
+    return [...picked];
+  };
+
   // 选项每次出现的前 4 字窗口内是否被否定词修饰；全部出现均被否定才算否定
   const negatedNearby = (text: string, opt: string): boolean => {
     let idx = text.indexOf(opt);
@@ -2605,6 +2645,58 @@ const ClinicConsultPage = () => {
       idx = text.indexOf(opt, idx + 1);
     }
     return true;
+  };
+
+  // JSON 已解析时按字段取值勾选；字段名中英文都认，未解析时才退回全文关键词扫描
+  const resolveNeuroPicks = (
+    cleaned: string,
+    parsed: Record<string, unknown>,
+  ): Partial<Record<NeuroPsychField, string[]>> => {
+    const jsonOk = Object.keys(parsed).length > 0;
+    // 扁平兜底只取数组型取值，避免把 general/notes 这类自由文本里的“嗜睡”等词误当勾选依据
+    const flatTokens = jsonOk
+      ? Object.values(parsed)
+          .filter((v) => Array.isArray(v))
+          .flatMap((v) => toTokens(v))
+      : [];
+    const result: Partial<Record<NeuroPsychField, string[]>> = {};
+    // 意识组显式给出的候选词（用于判断模型是否已明确意识状态）
+    const consciousnessTokens = jsonOk
+      ? [
+          ...toTokens(parsed.consciousness),
+          ...NEURO_LABEL.consciousness.flatMap((lab) => toTokens(parsed[lab])),
+        ]
+      : [];
+    for (const g of NEURO_GROUPS) {
+      if (jsonOk) {
+        const groupTokens = [
+          ...toTokens(parsed[g.field]),
+          ...NEURO_LABEL[g.field].flatMap((lab) => toTokens(parsed[lab])),
+        ];
+        const picked = new Set(pickNeuroOptions(g.options, groupTokens));
+        // 模型把多组合并进一个数组时，用扁平候选词补齐（仍限定在本组选项内）
+        pickNeuroOptions(g.options, flatTokens).forEach((o) => picked.add(o));
+        result[g.field] = [...picked];
+      } else {
+        const picked = new Set<string>();
+        for (const opt of g.options) {
+          if (opt === '正常') continue;
+          if (cleaned.includes(opt) && !negatedNearby(cleaned, opt)) picked.add(opt);
+        }
+        for (const [alias, canonical] of Object.entries(NEURO_ALIAS)) {
+          if (g.options.includes(canonical) && cleaned.includes(alias)) picked.add(canonical);
+        }
+        result[g.field] = [...picked];
+      }
+    }
+    // 意识默认清醒：模型没给意识项、也没明确写出异常意识（嗜睡/昏睡/昏迷/谵妄）时，按惯例勾选“清醒”
+    if ((result.consciousness ?? []).length === 0) {
+      const abnormal = CONSCIOUSNESS_OPTIONS.filter(
+        (o) => o !== '清醒' && consciousnessTokens.some((t) => t.includes(o)),
+      );
+      if (abnormal.length === 0) result.consciousness = ['清醒'];
+    }
+    return result;
   };
 
   const handleNeuroAiInsert = (text: string) => {
@@ -2618,28 +2710,11 @@ const ClinicConsultPage = () => {
     }
     if (!record) return;
     const nextExam = { ...record.physicalExam };
-    const jsonOk = Object.keys(json).length > 0;
-    const flatTokens: string[] = [];
-    Object.values(json).forEach((v) => {
-      if (Array.isArray(v)) v.forEach((x) => flatTokens.push(String(x)));
-    });
+    const picks = resolveNeuroPicks(cleaned, json);
     let matched = 0;
     for (const g of NEURO_GROUPS) {
       const picked = new Set(nextExam[g.field]);
-      const jarr = [...(Array.isArray(json[g.field]) ? (json[g.field] as unknown[]) : []), ...flatTokens].map(String);
-      for (const v of jarr) {
-        if (g.options.includes(v)) picked.add(v);
-      }
-      // JSON 解析成功时不对整段文本做关键词扫描，避免 JSON 键名被误判；仅自由文本才走文本兜底
-      if (!jsonOk) {
-        for (const opt of g.options) {
-          if (opt === '正常') continue;
-          if (cleaned.includes(opt) && !negatedNearby(cleaned, opt)) picked.add(opt);
-        }
-        for (const [alias, canonical] of Object.entries(NEURO_ALIAS)) {
-          if (g.options.includes(canonical) && cleaned.includes(alias)) picked.add(canonical);
-        }
-      }
+      (picks[g.field] ?? []).forEach((o) => picked.add(o));
       nextExam[g.field] = [...picked];
       if (nextExam[g.field].length > 0) matched += 1;
     }
@@ -2712,29 +2787,11 @@ const ClinicConsultPage = () => {
       /* 非 JSON 走文本兜底 */
     }
     const nextExam = { ...record.physicalExam };
-    // 扁平化所有 JSON 数组 token，兼容模型把多组合并到一个数组、或使用非英文字段名的情形
-    const flatTokens: string[] = [];
-    Object.values(parsed).forEach((v) => {
-      if (Array.isArray(v)) v.forEach((x) => flatTokens.push(String(x)));
-    });
+    const picks = resolveNeuroPicks(cleaned, parsed);
     let matched = 0;
-    const jsonOk = Object.keys(parsed).length > 0;
     for (const g of NEURO_GROUPS) {
       const picked = new Set(nextExam[g.field]);
-      const jarr = [...(Array.isArray(parsed[g.field]) ? (parsed[g.field] as unknown[]) : []), ...flatTokens].map(String);
-      for (const v of jarr) {
-        if (g.options.includes(v)) picked.add(v);
-      }
-      // JSON 解析成功时不再对整段文本做关键词扫描，避免 JSON 键名（如“焦虑”）被误判为勾选；仅自由文本才走文本兜底
-      if (!jsonOk) {
-        for (const opt of g.options) {
-          if (opt === '正常') continue;
-          if (cleaned.includes(opt) && !negatedNearby(cleaned, opt)) picked.add(opt);
-        }
-        for (const [alias, canonical] of Object.entries(NEURO_ALIAS)) {
-          if (g.options.includes(canonical) && cleaned.includes(alias)) picked.add(canonical);
-        }
-      }
+      (picks[g.field] ?? []).forEach((o) => picked.add(o));
       nextExam[g.field] = [...picked];
       if (nextExam[g.field].length > 0) matched += 1;
     }
@@ -2748,14 +2805,13 @@ const ClinicConsultPage = () => {
     };
     const cleanJsonVal = (v: string) =>
       v.trim().replace(/^["'：:，,{[:space:]]+/, '').replace(/["'，,}[:space:]]+$/, '').trim();
+    // 一般情况/补充说明：兼容模型给字符串或字符串数组
+    const asText = (v: unknown): string =>
+      Array.isArray(v) ? v.map((x) => String(x).trim()).filter(Boolean).join('；') : typeof v === 'string' ? v : '';
     const rawGeneral =
-      typeof parsed.general === 'string' ? String(parsed.general)
-        : typeof parsed['一般情况'] === 'string' ? String(parsed['一般情况'])
-        : splitSection(['一般情况']);
+      asText(parsed.general) || asText(parsed['一般情况']) || splitSection(['一般情况']);
     const rawNotes =
-      typeof parsed.notes === 'string' ? String(parsed.notes)
-        : typeof parsed['补充说明'] === 'string' ? String(parsed['补充说明'])
-        : splitSection(['补充说明', '体格检查补充说明']);
+      asText(parsed.notes) || asText(parsed['补充说明']) || splitSection(['补充说明', '体格检查补充说明']);
     const general = cleanJsonVal(rawGeneral);
     const notes = cleanJsonVal(rawNotes);
     const mask = (v: string) =>
@@ -9553,7 +9609,7 @@ const ClinicConsultPage = () => {
 - emotion 情感：${EMOTION_OPTIONS.join('、')}
 - cognition 认知功能：${COGNITION_OPTIONS.join('、')}
 - behavior 意志行为：${BEHAVIOR_OPTIONS.join('、')}
-示例：{"consciousness":["清醒"],"emotion":["情感低落","焦虑"],"thinking":["思维迟缓"]}。若某一组表现正常或未提供依据，该组留空数组；不要编造选项外的症状，最终勾选须由接诊医师核对确认。`}
+示例：{"consciousness":["清醒"],"emotion":["情感低落","焦虑"],"thinking":["思维迟缓"]}。每个字段的值必须是 JSON 数组（哪怕只有一个选项也写成数组），不得写成字符串；若某一组表现正常或未提供依据，该组留空数组；不要编造选项外的症状，最终勾选须由接诊医师核对确认。`}
           context={aiPanelContext()}
           onInsert={handleNeuroAiInsert}
           onClose={() => setNeuroAiPanelOpen(false)}
@@ -9596,7 +9652,7 @@ const ClinicConsultPage = () => {
 "cognition":${COGNITION_OPTIONS.join('、')} 中的原文数组,
 "behavior":${BEHAVIOR_OPTIONS.join('、')} 中的原文数组,
 "notes":"其他体格检查发现或补充说明；无则留空字符串。"}
-某一组正常或未提供依据时该组留空数组；选项外症状不得编造；体温/血压等数值未实测不得填写；最终勾选与记录须由接诊医师核对确认。`}
+某一组正常或未提供依据时该组留空数组（各分组字段必须是数组，哪怕只有一个选项也写成数组）；选项外症状不得编造；体温/血压等数值未实测不得填写；最终勾选与记录须由接诊医师核对确认。`}
           emptyPrompt={`请根据当前病历上下文，只输出一个 JSON 对象：各神经精神分组为选项原文数组，一般情况与补充说明为文本；未提供依据的组留空数组，未实测数值写“待查”；不要输出建议段落、诊疗建议或任何 JSON 外文字。`}
           context={aiPanelContext()}
           onInsert={handlePhysicalGroupInsert}

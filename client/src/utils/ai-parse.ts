@@ -17,6 +17,9 @@ export function cleanDocMarkdown(text: string): string {
   s = s.replace(/__([^_]+)__/g, '$1');
   s = s.replace(/`([^`]+)`/g, '$1');
   s = s.replace(/\*([^*\n]{1,40})\*/g, '$1');
+  // 行首项目符号（- – — • · * + ▪ 等）：正文不要“-”开头，去掉符号连同其后空白，保留原有缩进
+  s = s.replace(/^[ \t\u3000]*[-–—•·*+▪]+\s*/gm, '');
+  s = s.replace(/^[ \t\u3000]+$/gm, '');
   s = s.replace(/\n{3,}/g, '\n\n').trim();
   return s;
 }
