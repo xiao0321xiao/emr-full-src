@@ -4,6 +4,8 @@
  * 逻辑与 ClinicRecordPage.tsx 中的 handlePrint 保持一致
  */
 import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
+import { resolveShareUrl } from '@client/src/utils/share-url';
+import { getClinicDepartmentDisplay } from '@client/src/data/departments-extra';
 import { QRCodeSVG } from 'qrcode.react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type {
@@ -102,7 +104,8 @@ const formatScaleResult = (
     ? result.createdAt.slice(0, 10)
     : '';
   const dateSuffix = dateStr ? `（${dateStr}）` : '';
-  return `【已查】${cleanName}：${result.totalScore}分 ${result.resultLevel}${dateSuffix}`;
+  const scoreText = typeof result.totalScore === 'number' ? `${result.totalScore}分` : '-';
+  return `【已查】${cleanName}：${scoreText} ${result.resultLevel}${dateSuffix}`;
 };
 
 /**
@@ -496,11 +499,11 @@ export function buildPrintHtml(
   const treatmentItems = Array.from(treatmentSections.entries())
     .map(([label, parts]) => `<div><span class="treatment-label">${label}：</span>${parts.join('；')}</div>`);
 
-  // 非药物治疗/健康教育是独立叙述块，带标题输出，避免两个“1.”编号列表混在一起
+  // 非药物治疗/健康教育是独立叙述块；按要求不再输出“非药物治疗”内联标题，仅保留正文
   if (record.nonDrugTreatment) {
     const isHtml = /^\s*</.test(record.nonDrugTreatment);
     treatmentItems.push(
-      `<div><span class="treatment-label">非药物治疗：</span><span class="${isHtml ? '' : 'whitespace-pre-wrap'}">${record.nonDrugTreatment}</span></div>`,
+      `<div><span class="${isHtml ? '' : 'whitespace-pre-wrap'}">${record.nonDrugTreatment}</span></div>`,
     );
   }
   if (record.healthEducation) {
@@ -544,10 +547,23 @@ export function buildPrintHtml(
   }
 
   // 辅助检查 + 心理测评量表 + 二维码
+  // 已迁移到体格检查「专科检查」结构化项的内容，不再在辅助检查文本里重复出现，避免同一条目两遍显示。
+  const specialtyNameSet = new Set<string>(
+    [...(effectiveRecord.auxiliaryExamSpecialtyExams ?? []), ...((effectiveRecord.physicalExam?.customSpecialtyExams ?? []))]
+      .map((e) => e?.name)
+      .filter((n): n is string => Boolean(n)),
+  );
   const auxExamRawBase = normalizeAuxExamText(dedupAuxExam(effectiveRecord.auxiliaryExam) || '');
   const auxExamRaw = auxExamRawBase
     .split('\n')
-    .filter((l) => l.trim() && !l.startsWith('【心理测评】'))
+    .filter((l) => {
+      const t = l.trim();
+      if (!t || t.startsWith('【心理测评】')) return false;
+      const idx = t.indexOf('：');
+      const name = idx > 0 ? t.slice(0, idx).trim() : t;
+      if (specialtyNameSet.has(name)) return false;
+      return true;
+    })
     .join('\n');
   const auxExamLines = auxExamRaw
     .split('\n')
@@ -619,7 +635,7 @@ export function buildPrintHtml(
     if (record.gender) auxPatientParams.set('gender', record.gender);
     if (record.age) auxPatientParams.set('age', String(record.age));
     if (record.department) auxPatientParams.set('department', record.department);
-    const auxBatchUrl = resolveAppUrl(
+    const auxBatchUrl = resolveShareUrl(
       `/clinic/assessment-task?${auxPatientParams.toString()}`,
     );
     const auxQrSvg = renderToStaticMarkup(
@@ -895,8 +911,8 @@ export function buildPrintHtml(
 
   </div>`;
 
-   // 科室显示
-   const deptDisplay = getDepartmentDisplayName(record.department);
+   // 科室显示：优先多选 departments，回退单选 department；统一走中文映射
+   const deptDisplay = getClinicDepartmentDisplay(record.department, record.departments);
 
    return `
 <!DOCTYPE html>
@@ -1199,7 +1215,8 @@ export function buildPrintHtml(
        .print-paper {
          padding: 20mm;
          box-sizing: border-box;
-         width: 794px;
+         width: 100%;
+         max-width: 794px;
          margin: 0 auto;
          background: #fff;
        }

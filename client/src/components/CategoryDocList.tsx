@@ -17,6 +17,7 @@ import {
   type DocTemplate,
 } from '@client/src/data/doc-templates';
 import { getDocHistory } from '@client/src/utils/doc-storage';
+import { listDocRecords } from '@client/src/api/emr-docs';
 import type { DocRecord } from '@shared/api.interface';
 import { toast } from 'sonner';
 
@@ -94,12 +95,11 @@ export default function CategoryDocList({
     let alive = true;
     (async () => {
       try {
-        const res = await fetch('/api/emr-docs/templates');
-        const j = (await res.json()) as { items?: Array<Record<string, unknown>> };
+        const res = await listDocRecords();
         const ids = new Set<string>();
-        (Array.isArray(j.items) ? j.items : []).forEach((r) => {
-          const docId = String(r.docId ?? r.doc_id ?? '');
-          const html = String(r.richHtml ?? r.rich_html ?? '');
+        (res.items || []).forEach((r) => {
+          const docId = String(r.docId ?? '');
+          const html = String(r.richHtml ?? '');
           if (docId && html) ids.add(docId);
         });
         if (alive) setTemplateDocIds(ids);

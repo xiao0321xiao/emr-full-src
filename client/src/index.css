@@ -943,6 +943,7 @@ textarea.print-input {
   background: none;
   border: none;
   border-bottom: none;
+  text-align: left;
 }
 
 /* --- 字段行（非 stacked）：标签与框基线对齐，框顶不高于标签 --- */
@@ -993,6 +994,27 @@ textarea.print-input {
   white-space: normal !important;
   overflow: hidden !important;
   resize: none !important;
+}
+
+/* 单行/短文本域：去掉上下内边距，保证首行与标签基线对齐 */
+[data-print-content] textarea.doc-field-input {
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+}
+
+/* 多行文本域：首行文字与左侧标题顶线对齐，左侧文字与标题左边线对齐 */
+textarea.doc-field-textarea {
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  padding-inline-start: 0 !important;
+  padding-inline-end: 6px !important;
+  line-height: 1.6 !important;
+}
+
+[data-print-content] textarea.doc-field-textarea {
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  line-height: 1.6 !important;
 }
 
 /* 分数/数字类输入框：拉满列宽 */
@@ -1058,6 +1080,12 @@ textarea.print-input {
   font-size: 14px;
   color: #334155 !important;
   flex-shrink: 0;
+}
+
+/* 上下堆叠字段：标签独占一行，不再额外下压 7px，保证与下方方框首行顶线对齐 */
+[data-print-content] .doc-stacked-field > span:first-child {
+  padding-top: 0 !important;
+  line-height: 1.6 !important;
 }
 
 /* --- 同类 textarea 等高：同一 section 内的 textarea 强制相同高度 --- */

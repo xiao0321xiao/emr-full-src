@@ -274,7 +274,6 @@ export default function SurgeryRecordPage() {
       logger.warn('手术记录数据加载失败', e);
     }
     // 只在组件挂载时执行一次加载
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // 读取已批准手术申请（从后端API）

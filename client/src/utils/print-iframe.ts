@@ -89,8 +89,8 @@ export function printHtml(html: string, options: PrintOptions = {}): void {
   iframe.style.top = '0';
   iframe.style.width = '210mm';
   iframe.style.height = '297mm';
-  iframe.style.zIndex = '-1';
-  iframe.style.opacity = '0';
+  iframe.style.zIndex = '0';
+  iframe.style.opacity = '1';
   iframe.style.pointerEvents = 'none';
   document.body.appendChild(iframe);
 
@@ -186,12 +186,12 @@ ${html}
       });
     });
 
-    Promise.all([fontsReady, ...imgPromises])
+    const ready = Promise.all([fontsReady, ...imgPromises])
+      .catch(() => undefined);
+
+    Promise.race([ready, new Promise((resolve) => setTimeout(resolve, 1200))])
       .then(() => {
-        setTimeout(doPrint, 200);
-      })
-      .catch(() => {
-        setTimeout(doPrint, 300);
+        setTimeout(doPrint, 100);
       });
   };
 
@@ -305,8 +305,8 @@ ${clone.outerHTML}
   iframe.style.top = '0';
   iframe.style.width = '210mm';
   iframe.style.height = '297mm';
-  iframe.style.zIndex = '-1';
-  iframe.style.opacity = '0';
+  iframe.style.zIndex = '0';
+  iframe.style.opacity = '1';
   iframe.style.pointerEvents = 'none';
   document.body.appendChild(iframe);
 

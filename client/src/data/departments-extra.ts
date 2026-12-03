@@ -1,6 +1,7 @@
 // 全站统一科室数据源
 // 所有科室下拉均应从本文件读取 EXTRA_DEPARTMENTS，保持全站一致
 import type { HisDepartment } from '@shared/api.interface';
+import { getDepartmentDisplayName } from '@client/src/utils/department-map';
 
 export const EXTRA_DEPARTMENTS: HisDepartment[] = [
   // ===== 精神心理科系 =====
@@ -498,8 +499,12 @@ export const CLINIC_DEPARTMENTS: ClinicDepartmentOption[] = EXTRA_DEPARTMENTS.ma
 );
 
 export function getClinicDepartmentName(key: string): string {
+  if (!key) return '';
   const found = CLINIC_DEPARTMENTS.find((d) => d.key === key);
-  return found?.name ?? key;
+  if (found?.name) return found.name;
+  // 兜底：老英文科室代码再经 department-map 转中文；仍识别不出才回退原 key
+  const mapped = getDepartmentDisplayName(key);
+  return mapped && mapped !== '-' ? mapped : key;
 }
 
 export function getClinicDepartmentDisplay(

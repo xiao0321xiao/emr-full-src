@@ -128,12 +128,13 @@ export function PrintDocumentHeader({
         const cnWidth0 = cnEl.offsetWidth;
         const enWidth0 = enEl.offsetWidth;
 
-        const cnScale = cnWidth0 > 0 ? nameBlockTarget / cnWidth0 : 1;
-        const newCnFontSize = Math.max(14, Math.min(60, cnFontSize * cnScale));
+        // 仅在文本溢出目标宽度时缩小；文本欠宽时保持原始字号，绝不向上放大，避免表头瞬时放大跳变
+        const cnScale = cnWidth0 > 0 ? Math.min(1, nameBlockTarget / cnWidth0) : 1;
+        const newCnFontSize = Math.max(14, Math.min(cnFontSize, cnFontSize * cnScale));
         const roundedCnFontSize = Math.round(newCnFontSize * 10) / 10;
 
-        const enScale = enWidth0 > 0 ? nameBlockTarget / enWidth0 : 1;
-        const newEnFontSize = Math.max(9, Math.min(40, enFontSize * enScale));
+        const enScale = enWidth0 > 0 ? Math.min(1, nameBlockTarget / enWidth0) : 1;
+        const newEnFontSize = Math.max(9, Math.min(enFontSize, enFontSize * enScale));
         const roundedEnFontSize = Math.round(newEnFontSize * 10) / 10;
 
         if (Math.abs(roundedCnFontSize - scaledCnFontSize) < 0.5 && Math.abs(roundedEnFontSize - scaledEnFontSize) < 0.5) {

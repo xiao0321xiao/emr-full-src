@@ -2,8 +2,9 @@ import { useState, useMemo, useEffect, useRef, useCallback, useTransition, useDe
 import { Link, useNavigate } from 'react-router-dom';
 import { Sparkles, Building2, QrCode, Search, ChevronDown, ListChecks } from 'lucide-react';
 import { QRCodeCanvas } from 'qrcode.react';
-import { SCALE_CATEGORIES, SCALE_LIST_FOR_EXAM, scales, type ScaleForExam } from '@client/src/data/scales';
+import { SCALE_CATEGORIES, SCALE_LIST_FOR_EXAM, scales, getScaleAssessor, type ScaleForExam } from '@client/src/data/scales';
 import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
+import { resolveShareUrl } from '@client/src/utils/share-url';
 import CategoryTabs from '@client/src/components/CategoryTabs';
 import CategoryTabsSkeleton from '@client/src/components/CategoryTabsSkeleton';
 import ScaleCard from '@client/src/components/ScaleCard';
@@ -77,8 +78,13 @@ const HomePage = () => {
   // 将 ScaleForExam 转为卡片展示所需的轻量对象
   // 对于 scales 中已有的量表，保留原 total 和 briefIntro；EXTRA 量表构造最小展示对象
   const displayScales = useMemo(() => {
-    return SCALE_LIST_FOR_EXAM.map((s) => {
+    return SCALE_LIST_FOR_EXAM.filter((s) => {
+      const assessor = s.assessor ?? getScaleAssessor(s.name);
+      // 患者自助端不展示医师/护士他评；无题本挂名条目不可作答，一并隐藏
+      return (assessor === 'self' || assessor === 'informant') && !s.noQuestions;
+    }).map((s) => {
       const fullScale = scales[s.key];
+      const assessor = s.assessor ?? getScaleAssessor(s.name);
       if (fullScale) {
         return {
           key: fullScale.key,
@@ -87,6 +93,7 @@ const HomePage = () => {
           total: fullScale.total,
           briefIntro: fullScale.briefIntro,
           coverImage: fullScale.coverImage,
+          assessor,
         };
       }
       return {
@@ -96,6 +103,7 @@ const HomePage = () => {
         total: 20,
         briefIntro: buildBriefIntro(s),
         coverImage: s.coverImage ?? '',
+        assessor,
       };
     });
   }, []);
@@ -320,7 +328,7 @@ const HomePage = () => {
   };
 
   const batchQrUrl = selectedScales.length > 0
-    ? resolveAppUrl(`/clinic/assessment-task?scales=${encodeURIComponent(selectedScales.join(','))}`)
+    ? resolveShareUrl(`/clinic/assessment-task?scales=${encodeURIComponent(selectedScales.join(','))}`)
     : '';
 
   const handleOpenQr = () => {

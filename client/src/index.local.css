@@ -1,0 +1,2 @@
+/* 本地救急样式入口：实际 Tailwind 预编译样式由 vite.local.config.ts 以静态 link 注入，
+   不经过开发期 Tailwind 扫描，避免 Vite 请求卡死。 */

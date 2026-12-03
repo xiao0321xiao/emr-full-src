@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { formatAge } from '@shared/utils/age';
-import { getPatientNoLabel } from '@client/src/utils/patient-info';
+import { getPatientNoLabel, resolvePatientDisplayNo } from '@client/src/utils/patient-info';
 import { getPatientStayInfo } from '@client/src/utils/patient-stay-info';
 import { toast } from 'sonner';
 import {
@@ -136,7 +136,7 @@ export default function ConsentSelfPayPage() {
       patientAge: patient ? String(patient.age) : '',
       department: patient?.department ?? '',
       bedNo: patient?.bedNo ?? '',
-      patientNo: patient?.patientNo ?? '',
+      patientNo: resolvePatientDisplayNo(patient),
       items: [],
       consentOpinion: '',
       patientSignature: '',

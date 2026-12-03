@@ -13,6 +13,7 @@ import { toast } from 'sonner';
 import {
   getRecentPatients,
   searchGlobalPatients,
+  getAllGlobalPatients,
   removeGlobalPatient,
 } from '@client/src/utils/patient-store';
 import { showConfirm } from '@lark-apaas/client-toolkit';
@@ -48,29 +49,55 @@ interface PatientSelectMultiProps extends PatientSelectBaseProps {
 type PatientSelectProps = PatientSelectSingleProps | PatientSelectMultiProps;
 
 function searchItemToPatient(item: PatientSearchItem): Patient {
+  const raw = item as PatientSearchItem & {
+    inpatientNos?: string[];
+    outpatientNos?: string[];
+    inpatient_no?: string;
+    extra?: Record<string, unknown> | null;
+    _created_at?: string;
+    visitDate?: string;
+    admissions?: Array<{ inpatientNo?: string; admissionDate?: string; department?: string; bedNo?: string }>;
+  };
+  const inpatientNo = raw.inpatientNo || raw.inpatientNos?.[0] || raw.inpatient_no || raw.admissions?.[0]?.inpatientNo || '';
+  const outpatientNo = raw.outpatientNo || raw.outpatientNos?.[0] || '';
+  const extra = (raw.extra || {}) as Record<string, unknown>;
+  const firstAdm = raw.admissions?.[0];
+  const department = item.department
+    || (extra.department as string)
+    || firstAdm?.department
+    || '';
+  const admissionDate = firstAdm?.admissionDate
+    || (extra.admissionDate as string)
+    || raw._created_at
+    || raw.visitDate
+    || '';
   return {
     id: item.id,
     patientNo: item.patientNo,
-    inpatientNo: item.inpatientNo,
-    outpatientNo: item.outpatientNo,
+    inpatientNo,
+    inpatientNos: raw.inpatientNos,
+    outpatientNo,
+    outpatientNos: raw.outpatientNos,
     name: item.name,
     gender: (item.gender as '男' | '女' | '其他') || '男',
     age: item.age ? Number(item.age) || 0 : 0,
     phone: item.phone || '',
     idCard: item.idCard || '',
     address: item.address || '',
-    department: '',
-    bedNo: '',
-    patientType: item.patientType === 'inpatient' ? '住院' : '门诊',
-    diagnosis: '',
+    department,
+    bedNo: item.bedNo || (extra.bedNo as string) || firstAdm?.bedNo || '',
+    patientType: item.patientType === 'inpatient' || item.patientType === '住院' ? '住院' : '门诊',
+    admissionDate,
+    diagnosis: item.diagnosis || (extra.diagnosis as string) || '',
   };
 }
 
 function inpatientToPatient(ip: HisInpatient): Patient {
   return {
-    id: ip.id,
+    id: ip.patientId || ip.id,
     patientNo: ip.inpatientNo,
     inpatientNo: ip.inpatientNo,
+    admissions: [{ inpatientNo: ip.inpatientNo, admissionDate: ip.admissionDate, department: ip.currentDeptName || ip.admittingDeptName, bedNo: ip.bedNo, inpatientId: ip.id }],
     name: ip.patientName,
     gender: (ip.gender as '男' | '女' | '其他') || '男',
     age: ip.age ? Number(ip.age) || 0 : 0,
@@ -138,7 +165,10 @@ export function PatientSelect(props: PatientSelectProps) {
       const fromSearch = searchResults.find((p) => p.id === val);
       if (fromSearch) {
         setSelectedPatient(fromSearch);
+        return;
       }
+      const fromGlobal = getAllGlobalPatients().find((p) => p.id === val);
+      if (fromGlobal) setSelectedPatient(fromGlobal);
     }
   }, [valueArr, useStaticItems, items, searchResults, multiple, props]);
 

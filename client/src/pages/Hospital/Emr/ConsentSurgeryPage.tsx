@@ -6,7 +6,7 @@ import { formatAge } from '@shared/utils/age';
 //   3. 主治医师选择 → DoctorSelect (selectors/) 联动职称
 //   4. 患者选择如未用 selectors/PatientSelect 也一并替换
 import { useState, useEffect, useMemo, useRef } from 'react';
-import { getPatientNoLabel, formatPatientLine } from '@client/src/utils/patient-info';
+import { getPatientNoLabel, formatPatientLine, resolvePatientDisplayNo } from '@client/src/utils/patient-info';
 import { getPatientStayInfo } from '@client/src/utils/patient-stay-info';
 import { toast } from 'sonner';
 import {
@@ -68,7 +68,7 @@ import { EXTRA_DEPARTMENTS } from '@client/src/data/departments-extra';
 import SearchableSelect from '@client/src/components/SearchableSelect';
 import SurgeryPicker from '@client/src/components/SurgeryPicker';
 import { generateWardName } from '@client/src/utils/ward-name';
-import { getIcd10Entries, type IcdEntry, formatDiagnosisDualCode, lookupIcd11ByName } from '@client/src/data/icd-search';
+import { getIcd10Entries, loadIcd10, type IcdEntry, formatDiagnosisDualCode, lookupIcd11ByName } from '@client/src/data/icd-search';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { formatSurgeriesList } from '@client/src/utils/surgery-code';
 
@@ -212,6 +212,14 @@ export default function ConsentSurgeryPage() {
 
   const [preDiagnosisItems, setPreDiagnosisItems] = useState<DiagnosisOption[]>([]);
   const [customDiagnoses, setCustomDiagnoses] = useState<DiagnosisOption[]>([]);
+  // ICD-10 为懒加载：mount 时预加载，完成后重算诊断选项，否则下拉库为空
+  const [icd10Loaded, setIcd10Loaded] = useState(false);
+
+  useEffect(() => {
+    loadIcd10()
+      .then(() => setIcd10Loaded(true))
+      .catch(() => setIcd10Loaded(true));
+  }, []);
 
   const allDiagnosisOptions = useMemo(() => {
     const icdItems: DiagnosisOption[] = getIcd10Entries().map((entry: IcdEntry) => ({
@@ -226,7 +234,7 @@ export default function ConsentSurgeryPage() {
       if (!customMap.has(it.key)) customMap.set(it.key, it);
     }
     return Array.from(customMap.values());
-  }, [customDiagnoses]);
+  }, [customDiagnoses, icd10Loaded]);
   const [surgeries, setSurgeries] = useState<string[]>(['']);
   const [surgeryGrade, setSurgeryGrade] = useState('');
   const [surgeryIcd9, setSurgeryIcd9] = useState('');
@@ -421,7 +429,7 @@ export default function ConsentSurgeryPage() {
     setDepartment(patient.department);
     setWard('');
     setBedNo(patient.bedNo);
-    setPatientNo(patient.patientNo);
+    setPatientNo(resolvePatientDisplayNo(patient));
     // 尝试匹配科室 ID（用于 DepartmentSelect 回显）
     const matchedDept = patient.department
       ? EXTRA_DEPARTMENTS.find(
@@ -1128,7 +1136,7 @@ export default function ConsentSurgeryPage() {
                 </label>
                 <div className="print:hidden">
                   <SearchableSelect<DiagnosisOption>
-                    items={allDiagnosisOptions}
+                    items={[...allDiagnosisOptions, ...preDiagnosisItems]}
                     value={preDiagnosisItems.map((it: DiagnosisOption) => it.key)}
                     onChange={(items: DiagnosisOption | DiagnosisOption[]) => {
                       setPreDiagnosisItems(Array.isArray(items) ? items : [items]);

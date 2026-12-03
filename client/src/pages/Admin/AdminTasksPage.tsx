@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { logger } from '@lark-apaas/client-toolkit/logger';
-import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
+import { resolveShareUrl } from '@client/src/utils/share-url';
 import { toast } from 'sonner';
 import {
   listTasks,
@@ -358,7 +358,7 @@ const AdminTasksPage: React.FC = () => {
 
   const handleCopyLink = () => {
     if (!taskDetail) return;
-    const shareUrl = resolveAppUrl(`/task/${taskDetail.id}`);
+    const shareUrl = resolveShareUrl(`/task/${taskDetail.id}`);
     void navigator.clipboard.writeText(shareUrl).then(() => {
       toast.success('链接已复制');
     }).catch(() => {
@@ -383,7 +383,7 @@ const AdminTasksPage: React.FC = () => {
 
   const getShareUrl = (): string => {
     if (!taskDetail) return '';
-    return resolveAppUrl(`/task/${taskDetail.id}`);
+    return resolveShareUrl(`/task/${taskDetail.id}`);
   };
 
   return (

@@ -1959,7 +1959,7 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         aliases: ['肛周彩超', '肛门周围彩超', '肛周超声'],
       },
       {
-        key: 'transrectal-us',
+        key: 'endorectal-us',
         name: '直肠腔内超声',
         defaultResult: '直肠壁各层结构清晰，未见明显异常',
         presetResults: [
@@ -2440,7 +2440,7 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         presetResults: ['', '未见明显异常', '慢性浅表性胃炎', '慢性萎缩性胃炎', '胃息肉', '胃溃疡', '反流性食管炎'],
       },
       {
-        key: 'gastroscopy',
+        key: 'electronic-gastroscopy',
         name: '电子胃镜',
         defaultResult: '未见明显异常',
         presetResults: ['', '未见明显异常', '慢性浅表性胃炎', '慢性萎缩性胃炎', '胃溃疡', '十二指肠球部溃疡', '胃息肉', '反流性食管炎', '占位性病变'],
@@ -2504,7 +2504,7 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         presetResults: ['', '未见明显异常', '结肠息肉', '慢性结肠炎'],
       },
       {
-        key: 'enteroscopy',
+        key: 'small-bowel-enteroscopy',
         name: '小肠镜',
         defaultResult: '未见明显异常',
         presetResults: ['', '未见明显异常', '小肠溃疡', '小肠息肉', '小肠血管畸形', '占位性病变'],
@@ -2883,7 +2883,7 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
       },
       // 男科专项检查
       {
-        key: 'npt-monitor',
+        key: 'npt-test',
         name: 'NPT监测（夜间阴茎勃起监测）',
         defaultResult: '夜间勃起功能正常',
         presetResults: ['', '夜间勃起功能正常', '夜间勃起次数减少', '夜间勃起硬度不足', '未见有效夜间勃起（器质性ED可能）'],
@@ -3405,7 +3405,7 @@ import { SCALE_LIST_FOR_EXAM } from './scales';
   const psychCat = AUXILIARY_EXAM_CATEGORIES.find((c) => c.key === 'psych-assessment');
   if (psychCat) {
     // 用全量量表库替换原有 ~40 个量表，保持其他分类不变
-    psychCat.items = SCALE_LIST_FOR_EXAM.map((s) => ({
+    psychCat.items = SCALE_LIST_FOR_EXAM.filter((s) => !s.noQuestions).map((s) => ({
       key: `scale-${s.key}`,
       name: s.name,
       defaultResult: '待测评',

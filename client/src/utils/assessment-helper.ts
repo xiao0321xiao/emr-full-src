@@ -30,7 +30,7 @@ export async function getLatestAssessmentByPatientAndScale(
 export interface AssessmentResultForDoc {
   scaleKey: string;
   scaleName: string;
-  totalScore: number;
+  totalScore: number | null;
   resultLevel: string;
   resultDiagnosis: string;
   resultSuggestion: string;

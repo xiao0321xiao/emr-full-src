@@ -223,6 +223,7 @@ const menuItems: MenuItem[] = [
     icon: <FileText size={18} />,
     children: [
       { key: 'emr-inpatient', label: '住院病历', path: '/hospital/emr/inpatient' },
+      { key: 'emr-ai-workbench', label: 'AI 病历工作台', path: '/hospital/emr/workbench' },
       { key: 'emr-discharge', label: '出院小结', path: '/hospital/emr/inpatient/discharge-summary' },
       { key: 'emr-prescription', label: '处方管理', path: '/hospital/emr/orders/prescription' },
       { key: 'emr-order-execution', label: '医嘱执行', path: '/hospital/emr/orders/execution' },

@@ -11,7 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@client/src/components/ui/dialog';
-import { scales, SCALE_LIST_FOR_EXAM } from '@client/src/data/scales';
+import { scales, SCALE_LIST_FOR_EXAM, getScaleAssessor } from '@client/src/data/scales';
 import { ensureScaleWithQuestions } from '@client/src/utils/scale-generic-template';
 import { createAssessment, getPublicSettings, getUserProfile, getAssessmentCode } from '@client/src/api/index';
 import { getClinicRecord } from '@client/src/api/clinic';
@@ -37,6 +37,7 @@ export const AssessmentPage: React.FC = () => {
   const [searchParams] = useSearchParams();
   const clinicRecordId = searchParams.get('clinicRecordId');
   const assessmentCode = searchParams.get('code');
+  const taskId = searchParams.get('taskId');
 
   const scale = useMemo(() => {
     if (!scaleKey) return undefined;
@@ -61,6 +62,7 @@ export const AssessmentPage: React.FC = () => {
         intro: `本量表为${examMatch.name}，用于评估相关心理状态。请根据您最近一周的实际情况，如实回答以下问题。`,
         questions: [],
         scoreRule: { levels: [] },
+        legacyRecord: true,
       };
       return ensureScaleWithQuestions(minimal);
     }
@@ -403,6 +405,63 @@ export const AssessmentPage: React.FC = () => {
           <h2 className="text-lg font-semibold text-gray-900">量表不存在</h2>
           <p className="mt-2 text-sm text-gray-500">
             未找到该量表，可能链接有误或量表已下线
+          </p>
+          <Button
+            variant="default"
+            className="mt-6"
+            onClick={() => navigate('/')}
+            style={{ backgroundColor: '#2b6cb0' }}
+          >
+            <Home className="mr-2 h-4 w-4" />
+            返回首页
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  // 医护专用他评（医师/护士）：患者自助直链/扫码不开放，须由医护在任务端代评定
+  const assessor = scale.assessor ?? getScaleAssessor(scale.name);
+  const staffOnlyBlocked = (assessor === 'doctor' || assessor === 'nurse') && !taskId;
+  // 无题本挂名条目：主库无完整题本与计分规则，误入时拦截，不出空报告
+  const examEntry = SCALE_LIST_FOR_EXAM.find((s) => s.key === scaleKey);
+  const noQuestionsBlocked = Boolean(examEntry?.noQuestions);
+  if (staffOnlyBlocked) {
+    const staffLabel = assessor === 'nurse' ? '护士' : '医师';
+    return (
+      <div className="mx-auto max-w-[960px] px-4 py-8">
+        <div className="rounded-lg bg-white p-8 text-center shadow-sm">
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-amber-50">
+            <AlertCircle className="h-7 w-7" style={{ color: '#dd6b20' }} />
+          </div>
+          <h2 className="text-lg font-semibold text-gray-900">本量表需由医护人员评定</h2>
+          <p className="mt-2 text-sm text-gray-500">
+            「{scale.name}」为{staffLabel}专用他评量表，不对患者开放自助作答。请由接诊医师或责任护士依据临床观察与交谈进行评定。
+          </p>
+          <Button
+            variant="default"
+            className="mt-6"
+            onClick={() => navigate('/')}
+            style={{ backgroundColor: '#2b6cb0' }}
+          >
+            <Home className="mr-2 h-4 w-4" />
+            返回首页
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  if (noQuestionsBlocked) {
+    return (
+      <div className="mx-auto max-w-[960px] px-4 py-8">
+        <div className="rounded-lg bg-white p-8 text-center shadow-sm">
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-amber-50">
+            <AlertCircle className="h-7 w-7" style={{ color: '#dd6b20' }} />
+          </div>
+          <h2 className="text-lg font-semibold text-gray-900">该量表暂未开放作答</h2>
+          <p className="mt-2 text-sm text-gray-500">
+            「{scale.name}」题库与计分规则尚未配置完成，暂不支持在线作答与生成测评报告。
           </p>
           <Button
             variant="default"

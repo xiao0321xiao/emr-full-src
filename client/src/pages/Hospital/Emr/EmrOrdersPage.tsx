@@ -67,7 +67,7 @@ import type { HisOrder, CreateHisOrderRequest } from '@shared/api.interface';
 
 interface OrderItem {
   id: string;
-  orderType?: 'long_term' | 'temporary';
+  orderType?: 'long_term' | 'temporary' | 'long-term' | 'temp';
   inpatientId?: string;
   type: string;
   name: string;
@@ -1018,9 +1018,9 @@ export default function EmrOrdersPage() {
       : activeTab === 'long-term'
         ? longTable(printOrders)
         : `
-          <div style="font-size:15px;font-weight:bold;margin:14px 0 6px;">长期医嘱</div>
+          <div style="font-size:15px;font-weight:bold;text-align:center;margin:14px 0 6px;">长期医嘱</div>
           ${longTable(printOrders.filter((o) => o.orderType !== 'temporary'))}
-          <div style="font-size:15px;font-weight:bold;margin:22px 0 6px;">临时医嘱</div>
+          <div style="font-size:15px;font-weight:bold;text-align:center;margin:22px 0 6px;">临时医嘱</div>
           ${tempTable(printOrders.filter((o) => o.orderType === 'temporary'))}
         `;
 
@@ -1040,9 +1040,11 @@ export default function EmrOrdersPage() {
   .info-row .cell { display:flex; align-items:center; white-space:nowrap; flex:1; }
   .info-row .cell.wide { flex:1.4; }
   .info-row .val { display:inline-block; flex:1; min-width:3em; padding:0 2px; text-align:center; overflow:hidden; text-overflow:ellipsis; }
-  .print-table { width:100%; border-collapse:collapse; font-size:12px; table-layout:fixed; }
-  .print-table th,.print-table td { border:1px solid #000; padding:5px 4px; vertical-align:middle; }
+  .print-table { width:100%; border-collapse:collapse; font-size:12px; table-layout:fixed; border:1px solid #000; border-bottom:1px solid #000; }
+  .print-table th,.print-table td { border:1px solid #000; border-width:1px; border-style:solid; padding:5px 4px; vertical-align:middle; }
   .print-table th { font-weight:bold; text-align:center; color:#000; background:transparent; white-space:nowrap; font-size:11.5px; }
+  .print-table tbody tr { break-inside:avoid; page-break-inside:avoid; }
+  .print-table tbody tr:last-child td { border-bottom:1px solid #000 !important; }
   body { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
   * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
   img { max-width:100%; }

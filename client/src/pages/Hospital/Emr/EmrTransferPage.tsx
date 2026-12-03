@@ -20,13 +20,14 @@ import { Badge } from '@client/src/components/ui/badge';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
 import PatientSelect from '@client/src/components/PatientSelect';
+import AiDocWriterPanel from '@client/src/components/emr/AiDocWriterPanel';
 import { type Patient } from '@client/src/data/patients';
 import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
 import { DepartmentSelect } from '@client/src/components/selectors/DepartmentSelect';
 import { DiagnosisSelect } from '@client/src/components/selectors/DiagnosisSelect';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
-import { EmrSignatureBlock, formatDateTime, getNowDateTimeString } from './components/EmrDocumentHeader';
-import { printDocument } from './utils/print-utils';
+import { EmrSignatureBlock, formatDateTime, getTodayDateString } from './components/EmrDocumentHeader';
+import { printDocument, escapePrintHtml } from './utils/print-utils';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { useEmrPatientSafe } from './EmrPatientContext';
@@ -161,7 +162,7 @@ export default function EmrTransferPage() {
     const emblemUrl = typeof window !== 'undefined'
       ? new URL(nailongEmblem, window.location.href).href
       : nailongEmblem;
-    const printDate = getNowDateTimeString();
+    const printDate = getTodayDateString();
     const fromSigUrl = getSignatureByName(signingFromDoctor, 'doctor');
     const toSigUrl = getSignatureByName(signingToDoctor, 'doctor');
 
@@ -173,30 +174,30 @@ export default function EmrTransferPage() {
               <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 20px;font-size:13px;color:#475569;margin-bottom:12px;">
                 <div>第 ${idx + 1} 次转科</div>
                 <div>日期：${record.date}</div>
-                <div>转出科室：${record.fromDept.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>
-                <div>转入科室：${record.toDept.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>
-                <div>转出医师：${record.fromDoctor.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>
-                <div>转入医师：${record.toDoctor.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>
+                <div>转出科室：${escapePrintHtml(record.fromDept)}</div>
+                <div>转入科室：${escapePrintHtml(record.toDept)}</div>
+                <div>转出医师：${escapePrintHtml(record.fromDoctor)}</div>
+                <div>转入医师：${escapePrintHtml(record.toDoctor)}</div>
               </div>
               ${record.admissionDiagnosis ? `
                 <div class="print-section">
                   <div style="font-weight:bold;margin-bottom:4px;">入院诊断：</div>
-                  <div>${record.admissionDiagnosis.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>
+                  <div>${escapePrintHtml(record.admissionDiagnosis)}</div>
                 </div>
               ` : ''}
               ${record.reason ? `
                 <div class="print-section">
                   <div style="font-weight:bold;margin-bottom:6px;">转科原因</div>
-                  <pre class="print-pre">${record.reason.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>
+                  <pre class="print-pre">${escapePrintHtml(record.reason)}</pre>
                 </div>
               ` : ''}
               <div class="print-section">
                 <div style="font-weight:bold;margin-bottom:6px;">病情摘要</div>
-                <pre class="print-pre">${record.conditionSummary.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>
+                <pre class="print-pre">${escapePrintHtml(record.conditionSummary)}</pre>
               </div>
               <div style="display:flex;justify-content:space-between;margin-top:14px;">
-                <div style="font-size:13px;color:#64748b;">转出医师：${record.fromDoctor.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>
-                <div style="font-size:13px;color:#64748b;">转入医师：${record.toDoctor.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>
+                <div style="font-size:13px;color:#64748b;">转出医师：${escapePrintHtml(record.fromDoctor)}</div>
+                <div style="font-size:13px;color:#64748b;">转入医师：${escapePrintHtml(record.toDoctor)}</div>
               </div>
             </div>
           `;
@@ -231,8 +232,8 @@ export default function EmrTransferPage() {
 </style></head><body>
   ${buildDocumentHeaderHtml({ title: '转科记录', titleEn: 'TRANSFER RECORD', emblemUrl })}
   <div class="print-patient-info">
-    <div>姓名：${patient?.name || ''}　性别：${patient?.gender || ''}　年龄：${formatAge(patient?.age)}　科别：${patient?.department || ''}　病区：${resolveWard(patient?.ward, patient?.department)}　床号：${patient?.bedNo || ''}</div>
-    <div>${formatPatientLine({ patientNo: patient?.patientNo })}</div>
+    <div>姓名：${escapePrintHtml(patient?.name || '')}　性别：${escapePrintHtml(patient?.gender || '')}　年龄：${formatAge(patient?.age)}　科别：${escapePrintHtml(patient?.department || '')}　病区：${escapePrintHtml(resolveWard(patient?.ward, patient?.department))}　床号：${escapePrintHtml(patient?.bedNo || '')}</div>
+    <div>${formatPatientLine({ patientNo: patient?.patientNo }, { escape: true })}</div>
   </div>
   <div class="print-body">${recordsHtml}</div>
   <div class="print-signature-block">
@@ -495,7 +496,7 @@ export default function EmrTransferPage() {
                 signingDoctor={signingFromDoctor}
                 signatureImgSrc={signingFromDoctor ? getSignatureByName(signingFromDoctor, 'doctor') : undefined}
                 dateValue={new Date().toISOString()}
-                editable={!signingFromDoctor}
+                editable
                 signLabel="转出医师签名"
                 onSelectDoctor={(name: string) => {
                   setSigningFromDoctor(name);
@@ -512,7 +513,7 @@ export default function EmrTransferPage() {
                 signingDoctor={signingToDoctor}
                 signatureImgSrc={signingToDoctor ? getSignatureByName(signingToDoctor, 'doctor') : undefined}
                 dateValue={new Date().toISOString()}
-                editable={!signingToDoctor}
+                editable
                 signLabel="转入医师签名"
                 onSelectDoctor={(name: string) => {
                   setSigningToDoctor(name);
@@ -563,6 +564,14 @@ export default function EmrTransferPage() {
           </div>
         </div>
       )}
+
+      <AiDocWriterPanel
+        docKey="transfer"
+        docTitle="转科记录"
+        patient={patient}
+        currentText={[reason, conditionSummary].filter(Boolean).join('\n')}
+        onApply={setConditionSummary}
+      />
     </div>
   );
 }

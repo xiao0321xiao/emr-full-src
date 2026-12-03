@@ -70,7 +70,9 @@ export default function ExecutePage() {
         const list = await api.his.listDepartments();
         if (mounted) {
           setDepartments(list);
-          if (list.length > 0) setDeptId(list[0].id);
+          // 优先默认首个临床科室，避免落到药剂科/医技等科室
+          const firstClinical = list.find((d) => d.deptType === 'clinical') || list[0];
+          if (firstClinical) setDeptId(firstClinical.id);
         }
       } catch (error) {
         logger.error('获取科室列表失败', error);

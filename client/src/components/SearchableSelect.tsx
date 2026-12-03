@@ -485,7 +485,7 @@ export function SearchableSelect<T extends object>({
         <div
           ref={panelRef}
           data-dropdown-panel
-          className="absolute left-0 top-full mt-1 w-full bg-white shadow-lg border border-slate-200 rounded-md flex flex-col overflow-hidden z-[60]"
+          className="absolute left-0 top-full mt-1 w-full min-w-[200px] bg-white shadow-lg border border-slate-200 rounded-md flex flex-col overflow-hidden z-[60]"
 
         >
           <div className="flex items-center border-b border-slate-200 pb-2 mb-2 mx-2 mt-2 flex-shrink-0">
@@ -571,7 +571,7 @@ export function SearchableSelect<T extends object>({
                       {renderItem ? (
                         renderItem(item, selected)
                       ) : (
-                        <div className="flex flex-col gap-0.5">
+                        <div className="flex flex-col gap-0.5 whitespace-nowrap">
                           <div className="text-sm font-medium">
                             {String(getVal(item, labelKey))}
                           </div>

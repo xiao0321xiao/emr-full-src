@@ -164,7 +164,6 @@ export default function InpatientListPage() {
 
   useEffect(() => {
     loadData();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, deptId, status]);
 
   // 切换行选中

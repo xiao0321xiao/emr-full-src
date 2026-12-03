@@ -26,6 +26,7 @@ import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { printDocument } from './utils/print-utils';
 import { Image } from '@client/src/components/ui/image';
 import PatientSelect from '@client/src/components/PatientSelect';
+import AiDocWriterPanel from '@client/src/components/emr/AiDocWriterPanel';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { buildPrintHeaderHtml, EMR_HEADER_CSS } from '@client/src/utils/print-header';
@@ -33,7 +34,6 @@ import {
   EmrSignatureBlock,
   formatDateTime,
   formatIsoDate,
-  getNowDateTimeString,
   getTodayDateString,
 } from './components/EmrDocumentHeader';
 import { useEmrPatient } from './EmrPatientContext';
@@ -265,7 +265,7 @@ export default function EmrInpatientRecordPage() {
   @page { size: A4 portrait; margin: 12mm 15mm 15mm 18mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
   ${EMR_HEADER_CSS}
-  .print-letterhead { position: relative; padding-bottom: 4px; margin-bottom: 14px; border-bottom: 1.5px solid #334155; }
+  .print-letterhead { position: relative; padding-bottom: 4px; margin-bottom: 14px; }
   .print-title { color: #1e293b; }
   .print-patient-bar { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; color: #1e293b; padding: 2px 0; line-height: 1.6; }
   .print-patient-bar span { white-space: nowrap; font-size: 12px; }
@@ -298,15 +298,15 @@ export default function EmrInpatientRecordPage() {
       nameBlockWidthRatio: 0.8,
     })}
     <div class="print-patient-bar">
-      <span>姓名：${patient?.name || ''}　性别：${patient?.gender || ''}　年龄：${formatAge(patient?.age)}　科别：${patient?.department || ''}　病区：${ward || ''}　床号：${bedNo || ''}</span>
-      <span>${patientNoLabel}：${patientNo || ''}　入院日期：${admitDateStr || ''}</span>
+      <span>姓名：${esc(patient?.name || '')}　性别：${esc(patient?.gender || '')}　年龄：${formatAge(patient?.age)}　科别：${esc(patient?.department || '')}　病区：${esc(ward || '')}　床号：${esc(bedNo)}</span>
+      <span>${patientNoLabel}：${esc(patientNo)}　入院日期：${esc(admitDateStr)}</span>
     </div>
   </div>
   <div class="print-body">${contentHtml}</div>
   <div class="print-sign-block">
     <div class="print-sign-row">
       <span class="print-sign-label">医师签名：</span>
-      <div class="print-sign-value">${signingDoctor || ''}${sigUrl ? `<img src="${sigUrl}" alt="医师签名" />` : ''}</div>
+      <div class="print-sign-value">${esc(signingDoctor || '')}${sigUrl ? `<img src="${sigUrl}" alt="医师签名" />` : ''}</div>
     </div>
     <div class="print-sign-row">
       <span class="print-sign-label">日　　　期：</span>
@@ -543,7 +543,7 @@ export default function EmrInpatientRecordPage() {
                   : undefined
               }
               dateValue={signDate}
-              editable={!signingDoctor}
+              editable
               onSelectDoctor={(name: string) => {
                 setSigningDoctor(name);
                 toast.success('医师签名成功');
@@ -647,6 +647,15 @@ export default function EmrInpatientRecordPage() {
           </div>
         </div>
       )}
+
+      <AiDocWriterPanel
+        docKey="inpatient_record"
+        docType="inpatient-record"
+        docTitle="住院病历（大病历）"
+        patient={patient}
+        currentText={content}
+        onApply={setContent}
+      />
     </div>
   );
 }

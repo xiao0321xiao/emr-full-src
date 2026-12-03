@@ -1,15 +1,20 @@
 import { createContext, useContext, useState, useEffect, type ReactNode } from 'react';
 import type { Patient } from '@client/src/data/patients';
-import { getAllGlobalPatients } from '@client/src/utils/patient-store';
+import { getAllGlobalPatients, syncGlobalPatientsFromApi } from '@client/src/utils/patient-store';
 
 const STORAGE_KEY = 'emr_selected_patient';
 
 /** 用全局患者主档补齐住院号/床号/入院日期：localStorage 里的旧选中患者只有姓名性别年龄，
  *  不补的话医嘱工作台等信息栏一直显示「住院号 -、床 -、入院日期 -」。 */
 function enrichPatientFromStore(p: Patient | null): Patient | null {
-  if (!p || !p.id) return p;
+  if (!p) return p;
   try {
-    const hit = getAllGlobalPatients().find((x) => x.id === p.id);
+    const all = getAllGlobalPatients();
+    let hit = p.id ? all.find((x) => x.id === p.id) : undefined;
+    // 旧本地迁移患者可能保留 leke_ 前缀 ID，后端同步后 ID 不一致；按姓名+电话兜底匹配，补回病区/诊断/编号。
+    if (!hit && p.name) {
+      hit = all.find((x) => x.name === p.name && (!p.phone || x.phone === p.phone));
+    }
     if (!hit) return p;
     const merged: Patient = {
       ...p,
@@ -57,11 +62,16 @@ export function EmrPatientProvider({ children }: { children: ReactNode }) {
   });
 
   useEffect(() => {
-    // 全局患者主档是异步从后端拉回的：拉回后再补一次住院号/床号/入院日期
-    const timer = setTimeout(() => {
-      setPatientState((prev) => enrichPatientFromStore(prev));
+    let alive = true;
+    // 全局患者主档是异步从后端拉回的：拉回后再补一次住院号/床号/入院日期/病区/诊断
+    const timer = setTimeout(async () => {
+      await syncGlobalPatientsFromApi().catch(() => undefined);
+      if (alive) setPatientState((prev) => enrichPatientFromStore(prev));
     }, 1500);
-    return () => clearTimeout(timer);
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
   }, []);
 
   useEffect(() => {

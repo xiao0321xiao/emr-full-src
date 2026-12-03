@@ -21,6 +21,17 @@ import { useDoctors } from '@client/src/hooks/useDoctors';
 import { ErrorBoundary } from '@client/src/components/ErrorBoundary';
 import { openPrintWindow } from '@client/src/utils/print-window';
 import { exportHtmlAsA4Images } from '@client/src/utils/export-a4-image';
+import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { getClinicDepartmentDisplay } from '@client/src/data/departments-extra';
+import { NAILONG_EMBLEM_DATA_URL } from '@client/src/utils/emblem-data-url';
+
+const escapeHtml = (str: unknown): string =>
+  String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 import {
   Dialog,
   DialogContent,
@@ -42,24 +53,40 @@ async function fallbackAssessmentsByIdentity(record: ClinicRecord): Promise<Clin
   if (!record.patientName?.trim()) return [];
   const res = await searchAssessments({ userName: record.patientName.trim(), pageSize: 50 });
   const visitDay = (record.visitDate || '').slice(0, 10);
+  // 列表接口可能返回下划线字段（scale_key/total_score/_created_at），这里两套命名都兼容读取。
+  const pick = (item: Record<string, unknown>, camel: string, snake: string) =>
+    (item[camel] ?? item[snake] ?? '') as unknown;
+  const localDay = (raw: unknown): string => {
+    if (!raw) return '';
+    const d = new Date(String(raw));
+    if (isNaN(d.getTime())) return '';
+    return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  };
   return (res.items || [])
-    .filter((item) => {
-      if (record.gender && item.gender !== record.gender) return false;
-      if (record.age && String(item.age) !== String(record.age)) return false;
-      if (visitDay && new Date(item.createdAt).toISOString().slice(0, 10) !== visitDay) return false;
+    .filter((rawItem) => {
+      const item = rawItem as unknown as Record<string, unknown>;
+      if (record.gender && String(item.gender || '') !== record.gender) return false;
+      if (record.age && String(item.age ?? '') !== String(record.age)) return false;
+      if (visitDay) {
+        const itemDay = localDay(pick(item, 'createdAt', '_created_at') || item.created_at);
+        if (itemDay && itemDay !== visitDay) return false;
+      }
       return true;
     })
-    .map((item) => ({
-      id: item.id,
-      scaleKey: item.scaleKey,
-      scaleName: item.scaleName,
-      totalScore: item.totalScore,
-      resultLevel: item.resultLevel,
-      resultDiagnosis: item.resultDiagnosis,
-      resultSuggestion: item.resultSuggestion,
-      factorScores: item.factorScores,
-      createdAt: item.createdAt,
-    }));
+    .map((rawItem) => {
+      const item = rawItem as unknown as Record<string, unknown>;
+      return {
+        id: String(item.id || ''),
+        scaleKey: String(pick(item, 'scaleKey', 'scale_key') || ''),
+        scaleName: String(pick(item, 'scaleName', 'scale_name') || ''),
+        totalScore: (pick(item, 'totalScore', 'total_score') ?? null) as number,
+        resultLevel: String(pick(item, 'resultLevel', 'result_level') || ''),
+        resultDiagnosis: String(pick(item, 'resultDiagnosis', 'result_diagnosis') || ''),
+        resultSuggestion: String(pick(item, 'resultSuggestion', 'result_suggestion') || ''),
+        factorScores: (pick(item, 'factorScores', 'factor_scores') || {}) as Record<string, number>,
+        createdAt: String(pick(item, 'createdAt', '_created_at') || item.created_at || ''),
+      };
+    });
 }
 
 const ClinicRecordPage = () => {
@@ -80,6 +107,7 @@ const ClinicRecordPage = () => {
   const [signatureDataUrls, setSignatureDataUrls] = useState<Record<string, string>>({});
 
   const { doctors: doctorList } = useDoctors();
+  const { hospitalName, hospitalEnName } = useHospitalName();
   const { data: customDiagnoses } = useCustomDiagnoses();
   const [loading, setLoading] = useState(true);
   const [errorType, setErrorType] = useState<ErrorType | null>(null);
@@ -207,7 +235,13 @@ const ClinicRecordPage = () => {
         let results = await getAssessmentsByClinicRecordId(currentRecord.id);
         if ((!results || results.length === 0) && currentRecord.patientName) {
           // 兼容先扫码测评、后保存病历导致 clinicRecordId 未回写的情况：按患者身份回捞同批次结果。
-          results = await fallbackAssessmentsByIdentity(currentRecord);
+          // 身份回捞只是兜底，失败/空结果不应阻断病历页，静默按空处理。
+          try {
+            results = await fallbackAssessmentsByIdentity(currentRecord);
+          } catch (fallbackErr) {
+            logger.warn('身份回捞测评结果失败，按空处理', fallbackErr);
+            results = [];
+          }
         }
         if (cancelled) return;
         setAssessmentResults(results || []);
@@ -586,6 +620,136 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
     }
   };
 
+  // 构建心理测评报告单 HTML：汇总本患者已完成的各量表结果
+  const buildAssessmentReportHtml = (): string => {
+    if (!record) return '<!DOCTYPE html><html><body></body></html>';
+    const hName = hospitalName || '奶龙国第一人民医院';
+    const hEn = hospitalEnName || "NAILONGGUO FIRST PEOPLE'S HOSPITAL";
+    const deptName = getClinicDepartmentDisplay(record.department, record.departments);
+    const visitDateStr = record.visitDate || new Date().toLocaleDateString('zh-CN');
+
+    const rowParts: string[] = [];
+    assessmentResults.forEach((r, idx) => {
+      const time = r.createdAt
+        ? new Date(r.createdAt).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+        : '-';
+      rowParts.push(
+        `<tr>
+          <td style="text-align:center;width:3em;">${idx + 1}</td>
+          <td>${escapeHtml(r.scaleName)}</td>
+          <td style="text-align:center;width:6em;">${escapeHtml(r.totalScore ?? '-')}</td>
+          <td style="text-align:center;width:7em;">${escapeHtml(r.resultLevel || '-')}</td>
+          <td style="text-align:center;width:7em;">${escapeHtml(time)}</td>
+        </tr>`,
+      );
+    });
+    const bodyRows = rowParts.length > 0
+      ? rowParts.join('')
+      : '<tr><td colspan="5" style="text-align:center;color:#94a3b8;padding:16px 0;">暂无可打印的测评结果</td></tr>';
+
+    const doctorNames = (record.doctorName || '')
+      .split(/[,，、]/)
+      .filter((n) => n && n !== '未设置');
+    const doctorsText = doctorNames.length > 0 ? escapeHtml(doctorNames.join('、')) : '-';
+
+    return `<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<title>心理测评报告单</title>
+<style>
+  @page { size: A4 portrait; margin: 15mm; }
+  body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
+  .print-header { display: flex; align-items: center; justify-content: space-between; }
+  .print-logo-wrap { display: flex; align-items: center; justify-content: center; width: 80%; margin: 0 auto; gap: 10px; flex-shrink: 0; }
+  .print-logo { width: 64px; height: 64px; flex: 0 0 auto; border-radius: 50%; object-fit: cover; }
+  .print-hospital-text { flex: 0 0 auto; width: calc(100% - 74px); display: flex; flex-direction: column; justify-content: center; }
+  .print-hospital-name { font-size: 24px; font-weight: bold; color: #1a365d; line-height: 1.2; display: flex; justify-content: space-between; width: 100%; white-space: nowrap; }
+  .print-hospital-en { font-size: 10px; color: #64748b; margin-top: 2px; font-family: Georgia, serif; display: flex; justify-content: space-between; width: 100%; white-space: nowrap; }
+  .print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
+  .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 10px 0 24px 0; letter-spacing: 0.2em; }
+  .print-info-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px 16px; font-size: 13px; margin-bottom: 16px; }
+  .print-info-item { display: flex; }
+  .print-info-label { color: #64748b; flex-shrink: 0; }
+  .print-info-value { color: #1a202c; flex: 1; }
+  .scale-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .scale-table th, .scale-table td { border: 1px solid #cbd5e0; padding: 8px 10px; }
+  .scale-table th { background: #edf2f7; font-weight: bold; color: #1e293b; }
+  .print-sign-area { margin-top: 32px; padding-top: 16px; position: relative; overflow: visible; }
+  .print-sign-block { display: flex; align-items: flex-start; }
+  .print-sign-label { font-size: 14px; color: #1a202c; flex: 0 0 auto; margin-right: 12px; padding-top: 8px; }
+  .print-sign-doctors { flex: 1 1 auto; min-height: 30px; }
+  .print-date { text-align: right; font-size: 13px; color: #475569; margin-top: 8px; padding-right: 11px; }
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
+  img { max-width: 100%; }
+</style></head><body>
+  <div class="print-header">
+    <div class="print-logo-wrap">
+      <img src="${NAILONG_EMBLEM_DATA_URL}" class="print-logo" alt="院徽" />
+      <div class="print-hospital-text">
+        <div class="print-hospital-name">${escapeHtml(hName)}</div>
+        <div class="print-hospital-en">${escapeHtml(hEn)}</div>
+      </div>
+    </div>
+    <div class="print-patient-info">
+      <div>姓名：${escapeHtml(record.patientName || '')} &nbsp; 性别：${escapeHtml(record.gender || '')} &nbsp; 年龄：${escapeHtml(record.age || '')}岁</div>
+      <div>科室：${escapeHtml(deptName)} &nbsp; 病历号：${escapeHtml(record.recordNo || '')}</div>
+      <div>就诊日期：${escapeHtml(visitDateStr)}</div>
+    </div>
+  </div>
+  <h1 class="print-title">心理测评报告单</h1>
+  <div class="print-info-grid">
+    <div class="print-info-item"><span class="print-info-label">姓&#12288;&#12288;名：</span><span class="print-info-value">${escapeHtml(record.patientName || '')}</span></div>
+    <div class="print-info-item"><span class="print-info-label">性&#12288;&#12288;别：</span><span class="print-info-value">${escapeHtml(record.gender || '')}</span></div>
+    <div class="print-info-item"><span class="print-info-label">年&#12288;&#12288;龄：</span><span class="print-info-value">${escapeHtml(record.age || '')}岁</span></div>
+    <div class="print-info-item"><span class="print-info-label">科&#12288;&#12288;室：</span><span class="print-info-value">${escapeHtml(deptName)}</span></div>
+    <div class="print-info-item"><span class="print-info-label">病历号：</span><span class="print-info-value">${escapeHtml(record.recordNo || '')}</span></div>
+    <div class="print-info-item"><span class="print-info-label">就诊日期：</span><span class="print-info-value">${escapeHtml(visitDateStr)}</span></div>
+  </div>
+  <table class="scale-table">
+    <thead><tr><th>序号</th><th>量表名称</th><th>标准分</th><th>评定结果</th><th>测评时间</th></tr></thead>
+    <tbody>${bodyRows}</tbody>
+  </table>
+  <div class="print-sign-area">
+    <div class="print-sign-block">
+      <div class="print-sign-label">医师签名：</div>
+      <div class="print-sign-doctors">${doctorsText}</div>
+    </div>
+    <div class="print-date">就诊日期：${escapeHtml(visitDateStr)}</div>
+  </div>
+</body></html>`;
+  };
+
+  // 打印心理测评报告单
+  const handlePrintAssessmentReport = (): void => {
+    if (!record || assessmentResults.length === 0) {
+      toast.error('暂无可打印的测评单');
+      return;
+    }
+    openPrintWindow(buildAssessmentReportHtml(), `心理测评报告单 - ${record.patientName || ''}`);
+  };
+
+  // 导出心理测评报告单图片
+  const handleExportAssessmentReportImage = async (): Promise<void> => {
+    if (!record || assessmentResults.length === 0) {
+      toast.error('暂无可导出的测评单');
+      return;
+    }
+    setExporting(true);
+    setExportError(null);
+    try {
+      await exportHtmlAsA4Images(buildAssessmentReportHtml(), {
+        fileName: `心理测评报告单_${record.patientName || '患者'}`,
+      });
+    } catch (e: unknown) {
+      logger.error('导出测评单图片失败', e);
+      const msg = e instanceof Error ? e.message : '导出图片失败，请稍后重试';
+      setExportError(msg);
+      toast.error(msg);
+    } finally {
+      setExporting(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="min-h-screen bg-[#fafbfc]">
@@ -772,14 +936,35 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
               <span className="inline-block w-1 h-4 bg-[#3182ce] rounded-sm" />
               测评报告 ({assessmentResults.length})
             </h2>
-            {assessmentResults.length >= 2 && (
-              <Link
-                to={`/report/combined?ids=${assessmentResults.map((r) => r.id).join(',')}&from=clinic&clinicRecordId=${encodeURIComponent(id)}&outpatientNo=${encodeURIComponent(record.outpatientNo || record.recordNo || '')}`}
-                className="flex items-center gap-1 px-3 py-1 text-[12px] bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors"
-              >
-                合并综合报告
-              </Link>
-            )}
+            <div className="flex items-center gap-2">
+              {assessmentResults.length > 0 && (
+                <>
+                  <button
+                    onClick={handlePrintAssessmentReport}
+                    className="flex items-center gap-1 px-3 py-1 text-[12px] border border-[#3182ce] text-[#3182ce] rounded-md hover:bg-[#ebf8ff] transition-colors whitespace-nowrap"
+                  >
+                    <Printer className="w-3.5 h-3.5" />
+                    打印测评单
+                  </button>
+                  <button
+                    onClick={handleExportAssessmentReportImage}
+                    disabled={exporting}
+                    className="flex items-center gap-1 px-3 py-1 text-[12px] bg-[#3182ce] text-white rounded-md hover:bg-[#2a6bb0] transition-colors disabled:opacity-60 whitespace-nowrap"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    导出测评单图片
+                  </button>
+                </>
+              )}
+              {assessmentResults.length >= 2 && (
+                <Link
+                  to={`/report/combined?ids=${assessmentResults.map((r) => r.id).join(',')}&from=clinic&clinicRecordId=${encodeURIComponent(id)}&outpatientNo=${encodeURIComponent(record.outpatientNo || record.recordNo || '')}`}
+                  className="flex items-center gap-1 px-3 py-1 text-[12px] bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors whitespace-nowrap"
+                >
+                  合并综合报告
+                </Link>
+              )}
+            </div>
           </div>
           <div className="p-4">
             {assessmentsLoading ? (
@@ -915,7 +1100,19 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
               ) : (() => {
                 const q = sigSearchQuery.trim().toLowerCase();
                 const filtered = q
-                  ? doctorList.filter((d) => d.name.toLowerCase().includes(q))
+                  ? doctorList.filter((d) => {
+                      const haystack = [
+                        d.name,
+                        d.title,
+                        d.department,
+                        ...(d.departments ?? []),
+                        d.specialty,
+                      ]
+                        .filter(Boolean)
+                        .join(' ')
+                        .toLowerCase();
+                      return haystack.includes(q);
+                    })
                   : doctorList;
                 if (filtered.length === 0) {
                   return (
@@ -953,6 +1150,11 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
                         {doc.title && (
                           <span className="text-xs text-slate-500 flex-shrink-0">
                             {doc.title}
+                          </span>
+                        )}
+                        {doc.department && (
+                          <span className="text-xs text-blue-600 flex-shrink-0">
+                            {doc.department}
                           </span>
                         )}
                       </div>

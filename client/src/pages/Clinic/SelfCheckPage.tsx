@@ -70,7 +70,6 @@ const SelfCheckPage: React.FC = () => {
       hasRunRef.current = true;
       void runAllChecks();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoRun]);
 
   const runAllChecks = async () => {

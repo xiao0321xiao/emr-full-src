@@ -187,7 +187,6 @@ const AdminClinicDetailPage: React.FC = () => {
     }
     if (!id) return;
     fetchRecord();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAdmin, id]);
 
   const fetchRecord = async () => {
@@ -390,6 +389,17 @@ const AdminClinicDetailPage: React.FC = () => {
   ) => {
     setEditForm((prev) => ({ ...prev, [field]: value }));
   };
+
+  // 科室下拉：历史记录可能存英文科室代码，选项表以中文为 value；
+  // 补入当前值项并用映射表回显中文，避免编辑态直显英文 key。
+  const departmentSelectOptions = (() => {
+    const opts = DEPARTMENT_OPTIONS.map((o) => ({ value: o.value, label: o.label }));
+    const cur = editForm.department || '';
+    if (cur && !opts.some((o) => o.value === cur)) {
+      opts.unshift({ value: cur, label: getDepartmentDisplayName(cur) });
+    }
+    return opts;
+  })();
 
   // ===== 辅助检查编辑器 =====
   const GENERAL_PRESET_RESULTS = [
@@ -1125,7 +1135,7 @@ const AdminClinicDetailPage: React.FC = () => {
                     <ComboboxSelect
                       value={editForm.department || ''}
                       onChange={(val) => updateField('department', val)}
-                      options={DEPARTMENT_OPTIONS}
+                      options={departmentSelectOptions}
                       placeholder="请选择"
                       searchPlaceholder="搜索科室..."
                       allowCustom={true}

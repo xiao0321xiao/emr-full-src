@@ -1,17 +1,16 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import ReactECharts from 'echarts-for-react';
 import type { EChartsOption } from 'echarts';
 import type { CallbackDataParams } from 'echarts/types/dist/shared';
 import type { GetAssessmentResponse } from '@shared/api.interface';
-import type { ScaleConfig, ScaleFactor, ScoreLevel } from '@client/src/data/scales';
-import { calculateScore } from '@client/src/utils/scoring';
+import { getScaleAssessor, type ScaleConfig, type ScaleAssessor, type ScaleFactor, type ScoreLevel } from '@client/src/data/scales';
+import { calculateScore, findLevel, isAnswerSetComplete } from '@client/src/utils/scoring';
 import { generateReportNo } from '@client/src/utils/reportExport';
 import hospitalEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 import { formatAge } from '@client/src/utils/format-age';
 import { Image } from '@client/src/components/ui/image';
 import DoctorSignature from './DoctorSignature';
-import type { Doctor } from '@client/src/data/doctors';
 
 export interface ReportContentProps {
   scaleKey: string;
@@ -20,10 +19,18 @@ export interface ReportContentProps {
   showReliability?: boolean;
   /** 是否允许编辑签名（可撤销、可更换医生） */
   editable?: boolean;
-  /** 当前签名医生姓名；为空时显示“未签” */
+  /** 当前签名医生姓名；为空时显示“未签”（旧版单签名兼容，双签未传时左右栏共用） */
   signDoctorName?: string;
-  /** 签名医生变更回调（含撤销） */
+  /** 签名医生变更回调（含撤销，旧版单签名兼容） */
   onSignChange?: (doctorName: string | null) => void;
+  /** 左栏测试人签名姓名（双签独立） */
+  testerName?: string;
+  /** 右栏复核人签名姓名（双签独立） */
+  reviewerName?: string;
+  /** 测试人变更回调（含撤销） */
+  onTesterChange?: (name: string | null) => void;
+  /** 复核人变更回调（含撤销） */
+  onReviewerChange?: (name: string | null) => void;
   /** 签名日期，editable 有签名时显示 */
   signDate?: string;
   /** 隐藏报告头部（标题+患者信息），用于综合报告多量表拼接 */
@@ -119,7 +126,6 @@ const DIAGNOSIS_BG = '#e6f0fa';
 const computeStandardScore = (raw: number, toStandard?: string): number | null => {
   if (!toStandard) return null;
   try {
-    // eslint-disable-next-line no-new-func
     const fn = new Function(`return ${toStandard}`)();
     if (typeof fn === 'function') {
       const result = fn(raw);
@@ -207,6 +213,10 @@ const ReportContent: React.FC<ReportContentProps> = ({
   editable = false,
   signDoctorName,
   onSignChange,
+  testerName: testerNameProp,
+  reviewerName: reviewerNameProp,
+  onTesterChange,
+  onReviewerChange,
   signDate,
   hideHeader = false,
   hideFooter = false,
@@ -219,7 +229,53 @@ const ReportContent: React.FC<ReportContentProps> = ({
       : 0;
   const safeId: string = record.id || 'unknown';
   const safeCreatedAt: string = record.createdAt || new Date().toISOString();
-  const effectiveSignName = (signDoctorName || '').trim();
+  const testerSignName = (testerNameProp ?? signDoctorName ?? '').trim();
+  const reviewerSignName = (reviewerNameProp ?? signDoctorName ?? '').trim();
+  const assessor: ScaleAssessor = scale.assessor ?? getScaleAssessor(scale.name);
+  const footerLabels = useMemo(() => {
+    switch (assessor) {
+      case 'doctor':
+        return { left: '测试人（医师）', right: '复核人（医师）', leftPicker: '选择医师', rightPicker: '选择医师' };
+      case 'nurse':
+        return { left: '测试人（护士）', right: '复核人（护士）', leftPicker: '选择护士', rightPicker: '选择护士' };
+      case 'informant':
+        return { left: '评定者（知情者）', right: '评定者（知情者）', leftPicker: '选择知情者', rightPicker: '选择知情者' };
+      default:
+        return { left: '心理咨询师', right: '评定者', leftPicker: '选择心理咨询师', rightPicker: '选择评定者' };
+    }
+  }, [assessor]);
+  const chartInstancesRef = useRef<any[]>([]);
+
+  const registerChartInstance = useMemo(
+    () => (instance: any) => {
+      if (instance && !chartInstancesRef.current.includes(instance)) {
+        chartInstancesRef.current.push(instance);
+      }
+    },
+    [],
+  );
+
+  useEffect(() => {
+    const resizeAll = () => {
+      chartInstancesRef.current.forEach((instance) => {
+        try {
+          const dom = instance?.getDom?.();
+          const width = dom?.clientWidth || dom?.offsetWidth || undefined;
+          const height = dom?.clientHeight || dom?.offsetHeight || undefined;
+          instance?.resize?.({ width, height });
+        } catch {
+          // 忽略单图尺寸恢复失败
+        }
+      });
+    };
+    const timers = [80, 220, 480].map((delay) => window.setTimeout(resizeAll, delay));
+    const handleResize = resizeAll;
+    window.addEventListener('resize', handleResize);
+    return () => {
+      timers.forEach((timer) => window.clearTimeout(timer));
+      window.removeEventListener('resize', handleResize);
+    };
+  }, []);
 
   const reportNo: string = React.useMemo(
     () => generateReportNo(safeId, safeCreatedAt),
@@ -229,6 +285,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
   // 基于答案重算整份结果，一律以最新算法为准
   // （数据库中总分/因子分/等级/诊断可能为空、键名不匹配或为旧版本结果）
   const safeAnswers: number[] = Array.isArray(record.answers) ? record.answers : [];
+  const answersIncomplete = !scale.legacyRecord && !isAnswerSetComplete(scale, safeAnswers);
   const safeFactorScores: Record<string, number> =
     record.factorScores &&
     typeof record.factorScores === 'object' &&
@@ -237,29 +294,33 @@ const ReportContent: React.FC<ReportContentProps> = ({
       : {};
 
   const recalculatedResult = useMemo(() => {
-    if (safeAnswers.length === 0) return null;
+    if (scale.legacyRecord || answersIncomplete || safeAnswers.length === 0) return null;
     try {
       return calculateScore(scale, safeAnswers, record.gender);
     } catch {
       return null;
     }
-  }, [scale, safeAnswers, record.gender]);
+  }, [scale, answersIncomplete, safeAnswers, record.gender]);
+
+  const savedTotalScore: number | null =
+    typeof record.totalScore === 'number' && !Number.isNaN(record.totalScore) ? record.totalScore : null;
+  const savedRawScore: number | null =
+    typeof record.rawScore === 'number' && !Number.isNaN(record.rawScore) ? record.rawScore : null;
 
   // 总分（有标准分转换时为标准分）：优先重算，回退库内旧值
   const safeTotalScore: number =
     recalculatedResult
       ? recalculatedResult.totalScore
-      : typeof record.totalScore === 'number' && !Number.isNaN(record.totalScore)
-        ? record.totalScore
-        : 0;
+      : savedTotalScore ?? 0;
 
   // 真实总粗分（未做标准分转换）：重算优先，旧记录兜底用库内 rawScore，再退化为总分
   const safeRawScore: number =
     recalculatedResult
       ? recalculatedResult.rawScore
-      : typeof record.rawScore === 'number' && !Number.isNaN(record.rawScore)
-        ? record.rawScore
-        : safeTotalScore;
+      : savedRawScore ?? safeTotalScore;
+
+  const missingSavedScore = answersIncomplete && savedTotalScore === null;
+  const displayRawScore: number | string = missingSavedScore ? '-' : safeRawScore;
 
   const safeResultLevel: string =
     recalculatedResult?.resultLevel || record.resultLevel || '未评定';
@@ -274,8 +335,9 @@ const ReportContent: React.FC<ReportContentProps> = ({
 
   const factorScores = recalculatedFactors;
 
-  // 标准分：有 toStandard 时 totalScore 本身就是标准分，无需二次转换
-  const standardScore: number | null = scale.scoreRule.toStandard ? safeTotalScore : null;
+  // 标准分：有 toStandard 时 totalScore 本身就是标准分；无标准化转换时，报告列按总分回显，避免纸面出现空“-”。
+  const standardScore: number = scale.scoreRule.toStandard ? safeTotalScore : safeRawScore;
+  const displayStandardScore: number | string = missingSavedScore ? '-' : standardScore;
 
   // 维度列表（按 scale.factors 顺序），仅保留有 index 且能实际计分的因子
   const factorEntries = scale.factors
@@ -318,7 +380,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
   // SCL-90 专用：在前端计算额外汇总指标（0-based 计分，≥2 为阳性）
   const scl90Summary = useMemo(() => {
     if (scale.specialReport !== 'scl90') return null;
-    if (safeAnswers.length === 0) return null;
+    if (safeAnswers.length === 0 || answersIncomplete) return null;
     // SCL-90 选项按 0-4 索引存储，计分口径为 1-5；
     // 汇总指标必须先还原为 1-5，否则总均分/阳性症状均分会比总分低 1 分。
     const answers = scale.oneBased === true
@@ -331,9 +393,14 @@ const ReportContent: React.FC<ReportContentProps> = ({
       .filter((s: number) => s >= 2)
       .reduce((s: number, v: number) => s + v, 0);
     const positiveSymptomAvg = positiveItems > 0 ? positiveSum / positiveItems : 0;
-    const isPositive = total >= 160 || positiveItems >= 43;
+    // 阳性三标准：总分≥160、阳性项目≥43、任一因子均分≥2（factorCutOff）
+    const factorCut = scale.scoreRule?.factorCutOff ?? 2;
+    const factorPositive = Object.values(factorScores || {}).some(
+      (v) => typeof v === 'number' && v >= factorCut,
+    );
+    const isPositive = total >= 160 || positiveItems >= 43 || factorPositive;
     return { totalAvg, positiveItems, positiveSymptomAvg, isPositive };
-  }, [safeAnswers, scale.specialReport]);
+  }, [safeAnswers, answersIncomplete, scale.specialReport, factorScores, scale.scoreRule?.factorCutOff]);
 
   // EPQ 专用：计算原始分 + 气质类型 + 各维度水平
   const epqData = useMemo(() => {
@@ -948,7 +1015,6 @@ const ReportContent: React.FC<ReportContentProps> = ({
         finalMax = scale.scoreRule.maxScore;
       } else {
         try {
-          // eslint-disable-next-line no-new-func
           const fn = new Function(`return ${scale.scoreRule.toStandard}`)();
           if (typeof fn === 'function') {
             const maxStandard = fn(rawMax, scale.total);
@@ -1123,7 +1189,9 @@ const ReportContent: React.FC<ReportContentProps> = ({
     const parts: string[] = [];
 
     // 1. 分数说明
-    if (standardScore !== null && scale.scoreRule.toStandard) {
+    if (missingSavedScore) {
+      parts.push('该答卷未答完整，历史等级与诊断仅供参考。');
+    } else if (standardScore !== null && scale.scoreRule.toStandard) {
       const isSdsLike =
         scale.scoreRule.toStandard.includes('1.25') ||
         scale.key === 'sds' ||
@@ -1205,6 +1273,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
   }, [
     safeTotalScore,
     standardScore,
+    missingSavedScore,
     safeResultLevel,
     safeResultDiagnosis,
     currentLevelInfo,
@@ -1601,7 +1670,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
     fontWeight: 'bold',
     margin: '16px 0 8px',
     color: '#000',
-    textAlign: 'center',
+    textAlign: 'left',
   };
 
   const headerDividerStyle: React.CSSProperties = {
@@ -1796,6 +1865,23 @@ const ReportContent: React.FC<ReportContentProps> = ({
           .screen-only { display: inline !important; }
         }
       `}</style>
+
+      {answersIncomplete && (
+        <div
+          style={{
+            margin: '0 0 12px',
+            padding: '10px 12px',
+            border: '1px solid #f6ad55',
+            borderRadius: '8px',
+            backgroundColor: '#fffaf0',
+            color: '#9c4221',
+            fontSize: '13px',
+            lineHeight: 1.6,
+          }}
+        >
+          该答卷存在未答题目，以下分数与等级按历史保存结果展示，不作为完整临床评定依据。
+        </div>
+      )}
 
       {!hideHeader && (
         <div className="report-header">
@@ -2354,7 +2440,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
 
           {/* 各维度详细解读 */}
           {epqData.hasData && epqData.interpretations && (
-            <div className="report-section">
+            <div className="report-section report-keep-together">
               <div style={sectionTitleStyle}>维度分析与解读</div>
               <div style={{ fontSize: '14px', lineHeight: '1.8', color: '#333' }}>
                 {[
@@ -2464,7 +2550,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
                     fontWeight: 'bold',
                   }}
                 >
-                  {safeRawScore}
+                  {displayRawScore}
                 </td>
                 <td
                   style={{
@@ -2474,7 +2560,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
                     fontWeight: 'bold',
                   }}
                 >
-                  {standardScore !== null ? standardScore : '-'}
+                  {displayStandardScore}
                 </td>
                 <td
                   style={{
@@ -2675,6 +2761,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
           <div className="chart-block" style={{ margin: '12px auto 8px', textAlign: 'center' }}>
             <div style={{ maxWidth: '520px', margin: '0 auto', width: '100%', height: '200px' }}>
               <ReactECharts
+                onChartReady={registerChartInstance}
                 option={kinseyData.spectrumOption}
                 style={{ height: '100%', width: '100%' }}
                 opts={{ renderer: 'canvas' }}
@@ -2709,6 +2796,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
           <div className="chart-block" style={{ margin: '8px auto 4px', textAlign: 'center' }}>
             <div style={{ maxWidth: '420px', margin: '0 auto', width: '100%', height: '140px' }}>
               <ReactECharts
+                onChartReady={registerChartInstance}
                 option={kinseyData.dualBarOption}
                 style={{ height: '100%', width: '100%' }}
                 opts={{ renderer: 'canvas' }}
@@ -2802,6 +2890,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
           <div className="chart-block" style={{ margin: '8px auto 4px', textAlign: 'center' }}>
             <div style={{ maxWidth: '640px', margin: '0 auto', width: '100%', height: '640px' }}>
               <ReactECharts
+                onChartReady={registerChartInstance}
                 option={viaData.barChartOption}
                 style={{ height: '100%', width: '100%' }}
                 opts={{ renderer: 'canvas' }}
@@ -2824,6 +2913,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
           <div className="chart-block" style={{ margin: '8px auto 4px', textAlign: 'center' }}>
             <div style={{ maxWidth: '500px', margin: '0 auto', width: '100%', height: '220px' }}>
               <ReactECharts
+                onChartReady={registerChartInstance}
                 option={viaData.top5Option}
                 style={{ height: '100%', width: '100%' }}
                 opts={{ renderer: 'canvas' }}
@@ -2859,6 +2949,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
           <div className="chart-block" style={{ margin: '8px auto 4px', textAlign: 'center' }}>
             <div style={{ maxWidth: '420px', margin: '0 auto', width: '100%', height: '320px' }}>
               <ReactECharts
+                onChartReady={registerChartInstance}
                 option={viaData.radarOption}
                 style={{ height: '100%', width: '100%' }}
                 opts={{ renderer: 'canvas' }}
@@ -2958,11 +3049,12 @@ const ReportContent: React.FC<ReportContentProps> = ({
           <div className="report-keep-together">
             <div style={sectionTitleStyle}>得分梯度</div>
             <div className="chart-block chart-gauge" style={{ margin: '2px auto 2px', textAlign: 'center' }}>
-            <div style={{ maxWidth: '260px', margin: '0 auto', aspectRatio: '2 / 1.3', width: '100%' }}>
+            <div style={{ maxWidth: '260px', margin: '0 auto', width: '100%', height: '169px' }}>
               <ReactECharts
+                onChartReady={registerChartInstance}
                 option={scoreGaugeOption}
                 style={{ height: '100%', width: '100%' }}
-                opts={{ renderer: 'canvas', devicePixelRatio: 2 }}
+                opts={{ renderer: 'canvas' }}
               />
             </div>
             <div
@@ -3125,7 +3217,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
                     width: '16%',
                   }}
                 >
-                  严重程度
+                  {scale.key === 'mdq' ? '筛查结果' : '严重程度'}
                 </th>
               </tr>
             </thead>
@@ -3141,18 +3233,29 @@ const ReportContent: React.FC<ReportContentProps> = ({
                     : rawScore;
                 const avgScore =
                   factor?.norm !== undefined ||
+                  scale.averageScore ||
                   scale.scoreRule.factorCutOff !== undefined
                     ? rawScore
                     : rawScore / count;
                 const sd = factor ? extractNormSd(factor) : '';
                 const normText = factor?.normText || '-';
-                const sev = getFactorSeverity(
-                  name,
-                  rawScore,
-                  scale.factors,
-                  scale.scoreRule.factorCutOff,
-                  scale.optionType,
-                );
+                const sev = scale.key === 'mdq'
+                  ? {
+                      level: rawScore > 0 ? '阳性' : '阴性',
+                      color: rawScore > 0 ? '#dc3545' : '#28a745',
+                    }
+                  : scale.averageScore
+                    ? (() => {
+                        const level = findLevel(rawScore, scale.scoreRule.levels ?? []);
+                        return { level: level.level, color: level.color || getLevelColor(level.level) };
+                      })()
+                    : getFactorSeverity(
+                        name,
+                        rawScore,
+                        scale.factors,
+                        scale.scoreRule.factorCutOff,
+                        scale.optionType,
+                      );
                 return (
                   <tr key={name}>
                     <td
@@ -3228,6 +3331,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
           {chartOption && (
             <div className="chart-block chart-bar-factors" style={{ margin: '4px 0 8px', textAlign: 'center' }}>
               <ReactECharts
+                onChartReady={registerChartInstance}
                 option={chartOption}
                 style={{ height: scl90ChartHeight, width: '100%' }}
                 opts={{ renderer: 'canvas' }}
@@ -3239,7 +3343,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
 
       {/* 各条目得分分布（小题量量表） */}
       {itemScoreOption && (
-        <div className="report-section">
+        <div className="report-section report-keep-together">
           <div style={sectionTitleStyle}>条目得分分布</div>
           <div
             style={{
@@ -3255,6 +3359,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
               style={{ flex: '2 1 320px', minWidth: 0, textAlign: 'center' }}
             >
               <ReactECharts
+                 onChartReady={registerChartInstance}
                  option={itemScoreOption}
                  style={{ height: itemScoreChartHeight, width: '100%' }}
                  opts={{ renderer: 'canvas' }}
@@ -3370,27 +3475,30 @@ const ReportContent: React.FC<ReportContentProps> = ({
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', position: 'relative' }}>
-            <span style={{ fontSize: '13px', lineHeight: 1.2, whiteSpace: 'nowrap' }}>心理咨询师：</span>
+            <span style={{ fontSize: '13px', lineHeight: 1.2, whiteSpace: 'nowrap' }}>{footerLabels.left}：</span>
             {editable ? (
               <div style={{ minHeight: '48px', minWidth: '120px', display: 'flex', alignItems: 'center' }}>
                 <DoctorSignature
-                  doctorName={effectiveSignName}
-                  showImage={!!effectiveSignName}
+                  doctorName={testerSignName}
+                  showImage={!!testerSignName}
                   editable
                   buttonMode
-                  label="选择心理咨询师"
-                  onSelect={(doc: Doctor) => {
-                    onSignChange?.(doc.name);
+                  label={footerLabels.leftPicker}
+                  personKind={assessor === 'nurse' ? 'nurse' : 'doctor'}
+                  onSelect={(doc) => {
+                    if (onTesterChange) onTesterChange(doc.name);
+                    else onSignChange?.(doc.name);
                   }}
                   onRevoke={() => {
-                    onSignChange?.(null);
+                    if (onTesterChange) onTesterChange(null);
+                    else onSignChange?.(null);
                   }}
                 />
               </div>
             ) : (
               <div style={{ minHeight: '44px', display: 'flex', alignItems: 'center' }}>
-                {effectiveSignName ? (
-                  <Image src={getDoctorSignature(effectiveSignName)} alt="签名" style={{ maxHeight: '44px', maxWidth: '180px', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent', backgroundImage: 'none' }} />
+                {testerSignName ? (
+                  <Image src={getDoctorSignature(testerSignName)} alt="签名" style={{ maxHeight: '44px', maxWidth: '180px', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent', backgroundImage: 'none' }} />
                 ) : (
                   <span style={{ fontSize: '12px', color: '#999' }}>未签</span>
                 )}
@@ -3398,27 +3506,30 @@ const ReportContent: React.FC<ReportContentProps> = ({
             )}
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ fontSize: '13px', lineHeight: 1.2, whiteSpace: 'nowrap' }}>评定者：</span>
+            <span style={{ fontSize: '13px', lineHeight: 1.2, whiteSpace: 'nowrap' }}>{footerLabels.right}：</span>
             {editable ? (
               <div style={{ minHeight: '48px', minWidth: '120px', display: 'flex', alignItems: 'center' }}>
                 <DoctorSignature
-                  doctorName={effectiveSignName}
-                  showImage={!!effectiveSignName}
+                  doctorName={reviewerSignName}
+                  showImage={!!reviewerSignName}
                   editable
                   buttonMode
-                  label="选择评定者"
-                  onSelect={(doc: Doctor) => {
-                    onSignChange?.(doc.name);
+                  label={footerLabels.rightPicker}
+                  personKind={assessor === 'nurse' ? 'nurse' : 'doctor'}
+                  onSelect={(doc) => {
+                    if (onReviewerChange) onReviewerChange(doc.name);
+                    else onSignChange?.(doc.name);
                   }}
                   onRevoke={() => {
-                    onSignChange?.(null);
+                    if (onReviewerChange) onReviewerChange(null);
+                    else onSignChange?.(null);
                   }}
                 />
               </div>
             ) : (
               <div style={{ minHeight: '44px', display: 'flex', alignItems: 'center' }}>
-                {effectiveSignName ? (
-                  <Image src={getDoctorSignature(effectiveSignName)} alt="签名" style={{ maxHeight: '44px', maxWidth: '180px', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent', backgroundImage: 'none' }} />
+                {reviewerSignName ? (
+                  <Image src={getDoctorSignature(reviewerSignName)} alt="签名" style={{ maxHeight: '44px', maxWidth: '180px', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent', backgroundImage: 'none' }} />
                 ) : (
                   <span style={{ fontSize: '12px', color: '#999' }}>未签</span>
                 )}
@@ -3441,7 +3552,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
             lineHeight: '1.4',
           }}
         >
-          注：本报告仅为自评筛查参考，不构成最终临床诊断，异常请立即前往正规精神科/心理科就诊
+          注：本报告仅为心理测评参考，不构成最终临床诊断，异常请立即前往正规精神科/心理科就诊
         </div>
         </div>
       )}

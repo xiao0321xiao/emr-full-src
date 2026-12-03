@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { Search, X, ChevronUp, ChevronDown, Star, Trash2, Edit3, Check } from 'lucide-react';
-import { searchIcd, loadIcd10, getIcd10Entries, getIcd11Entries, type IcdEntry } from '@client/src/data/icd-search';
+import { searchIcd, loadIcd10, loadIcd11, getIcd10Entries, getIcd11Entries, type IcdEntry } from '@client/src/data/icd-search';
 
 // ICD-10/11 编码搜索选择器组件
 // 用途：在诊断录入时，通过疾病名或 ICD 编码快速检索并选择诊断条目
@@ -14,6 +15,7 @@ interface IcdSearchInputProps {
   icdVersion?: 'ICD-10' | 'ICD-11' | 'all';
   className?: string;
   enableNumbering?: boolean;
+  compact?: boolean;
 }
 
 interface DiagnosisItem {
@@ -71,6 +73,7 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
   icdVersion = 'all',
   className = '',
   enableNumbering = true,
+  compact = false,
 }) => {
   const [query, setQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
@@ -80,8 +83,13 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
   const [debouncedEditQuery, setDebouncedEditQuery] = useState('');
   const [editSuspected, setEditSuspected] = useState(false);
   const [editFocused, setEditFocused] = useState(false);
+  const [icdReady, setIcdReady] = useState(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+  const editDropdownRef = useRef<HTMLDivElement>(null);
   const editInputRef = useRef<HTMLInputElement>(null);
+  const [dropdownPos, setDropdownPos] = useState<{ left: number; width: number; top?: number; bottom?: number } | null>(null);
+  const [editDropdownPos, setEditDropdownPos] = useState<{ left: number; width: number; top?: number; bottom?: number } | null>(null);
 
   // 搜索防抖 200ms，避免快速输入时每次都全量过滤 ICD 数据
   useEffect(() => {
@@ -95,6 +103,17 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
     return () => clearTimeout(timer);
   }, [editQuery]);
 
+  // ICD 字典懒加载完成后重算搜索结果，避免首次查询时字典尚未缓存而一直返回空
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([loadIcd10(), loadIcd11()]).then(() => {
+      if (!cancelled) setIcdReady(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   // 解析当前 value 为诊断条目数组（用于编号管理）
   const items = useMemo(() => parseDiagnosisText(value), [value]);
 
@@ -102,8 +121,10 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
   // 设计：使用 useMemo 缓存搜索结果，只在关键词或版本变化时重新计算，避免每次渲染都全量过滤
   const results = useMemo(() => {
     if (!debouncedQuery.trim()) return [];
+    void loadIcd10();
+    void loadIcd11();
     return searchIcd(debouncedQuery.trim(), { limit: 20, version: icdVersion });
-  }, [debouncedQuery, icdVersion]);
+  }, [debouncedQuery, icdVersion, icdReady]);
 
   // 将搜索结果按诊断名分组，合并 ICD-10 和 ICD-11 双码显示
   interface GroupedDiagnosis {
@@ -172,13 +193,44 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
-      if (wrapperRef.current && !wrapperRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      const insideWrapper = wrapperRef.current?.contains(target);
+      const insideDropdown = dropdownRef.current?.contains(target);
+      if (!insideWrapper && !insideDropdown) {
         setFocused(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
+
+  useEffect(() => {
+    if (!showDropdown) {
+      setDropdownPos(null);
+      return;
+    }
+    const updatePosition = () => {
+      const wrap = wrapperRef.current;
+      if (!wrap) return;
+      const rect = wrap.getBoundingClientRect();
+      const spaceBelow = window.innerHeight - rect.bottom;
+      const spaceAbove = rect.top;
+      const openUpward = spaceBelow < 256 && spaceAbove > spaceBelow;
+      setDropdownPos({
+        left: rect.left,
+        width: rect.width,
+        top: openUpward ? Math.max(8, rect.top - 260) : rect.bottom + 4,
+        bottom: undefined,
+      });
+    };
+    updatePosition();
+    window.addEventListener('resize', updatePosition);
+    window.addEventListener('scroll', updatePosition, true);
+    return () => {
+      window.removeEventListener('resize', updatePosition);
+      window.removeEventListener('scroll', updatePosition, true);
+    };
+  }, [showDropdown, debouncedQuery]);
 
   // 将条目数组写回 value
   const commitItems = (newItems: DiagnosisItem[]) => {
@@ -320,8 +372,10 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
   // 编辑模式下的 ICD 搜索结果（也做分组双码显示）
   const editResults = useMemo(() => {
     if (!debouncedEditQuery.trim()) return [];
+    void loadIcd10();
+    void loadIcd11();
     return searchIcd(debouncedEditQuery.trim(), { limit: 15, version: icdVersion });
-  }, [debouncedEditQuery, icdVersion]);
+  }, [debouncedEditQuery, icdVersion, icdReady]);
 
   const editGroupedResults = useMemo<GroupedDiagnosis[]>(() => {
     if (editResults.length === 0) return [];
@@ -353,6 +407,34 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
 
   const showEditDropdown = editFocused && debouncedEditQuery.trim() && editGroupedResults.length > 0 && editingIndex !== null;
 
+  useEffect(() => {
+    if (!showEditDropdown) {
+      setEditDropdownPos(null);
+      return;
+    }
+    const updatePosition = () => {
+      const el = editInputRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      const spaceBelow = window.innerHeight - rect.bottom;
+      const spaceAbove = rect.top;
+      const openUpward = spaceBelow < 208 && spaceAbove > spaceBelow;
+      setEditDropdownPos({
+        left: rect.left,
+        width: rect.width,
+        top: openUpward ? Math.max(8, rect.top - 212) : rect.bottom + 4,
+        bottom: undefined,
+      });
+    };
+    updatePosition();
+    window.addEventListener('resize', updatePosition);
+    window.addEventListener('scroll', updatePosition, true);
+    return () => {
+      window.removeEventListener('resize', updatePosition);
+      window.removeEventListener('scroll', updatePosition, true);
+    };
+  }, [showEditDropdown, debouncedEditQuery]);
+
   return (
     <div className={`relative ${className}`} ref={wrapperRef}>
       {label && (
@@ -362,9 +444,16 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
         <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
         <input
           type="text"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onFocus={() => setFocused(true)}
+          value={compact ? (query || value) : query}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setDebouncedQuery(e.target.value);
+            if (compact) onChange(e.target.value);
+          }}
+          onFocus={() => {
+            setFocused(true);
+            wrapperRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+          }}
           placeholder={placeholder}
           className="w-full border border-slate-300 rounded-md pl-7 pr-9 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
           style={{ paddingLeft: '30px', paddingRight: '32px' }}
@@ -380,8 +469,17 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
           </button>
         )}
       </div>
-      {showDropdown && (
-        <div className="absolute top-full left-0 right-0 mt-1 max-h-64 overflow-y-auto bg-white border border-slate-300 rounded-md shadow-lg z-50">
+      {showDropdown && dropdownPos && createPortal(
+        <div
+          ref={dropdownRef}
+          className="fixed max-h-64 overflow-y-auto bg-white border border-slate-300 rounded-md shadow-lg z-50"
+          style={{
+            left: dropdownPos.left,
+            width: dropdownPos.width,
+            top: dropdownPos.top,
+            bottom: dropdownPos.bottom,
+          }}
+        >
           {groupedResults.map((group) => (
             <button
               key={group.primaryEntry.key}
@@ -405,11 +503,12 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
               </span>
             </button>
           ))}
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* 诊断条目列表（带操作按钮）— 编辑专用，打印时剔除 */}
-      {enableNumbering && items.length > 0 && (
+      {!compact && enableNumbering && items.length > 0 && (
         <div className="mt-2 border border-slate-300 rounded-md overflow-hidden" data-edit-only>
           {items.map((item, index) => (
             <div
@@ -433,7 +532,10 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
                         ref={editInputRef}
                         type="text"
                         value={editQuery}
-                        onChange={(e) => setEditQuery(e.target.value)}
+                        onChange={(e) => {
+                          setEditQuery(e.target.value);
+                          setDebouncedEditQuery(e.target.value);
+                        }}
                         onFocus={() => setEditFocused(true)}
                         onBlur={() => setTimeout(() => setEditFocused(false), 150)}
                         onKeyDown={(e) => {
@@ -446,8 +548,17 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
                         }}
                         className="w-full border border-blue-400 rounded-md px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                       />
-                      {showEditDropdown && (
-                        <div className="absolute top-full left-0 right-0 mt-1 max-h-52 overflow-y-auto bg-white border border-slate-300 rounded-md shadow-lg z-50">
+                      {showEditDropdown && editDropdownPos && createPortal(
+                        <div
+                          ref={editDropdownRef}
+                          className="fixed max-h-52 overflow-y-auto bg-white border border-slate-300 rounded-md shadow-lg z-50"
+                          style={{
+                            left: editDropdownPos.left,
+                            width: editDropdownPos.width,
+                            top: editDropdownPos.top,
+                            bottom: editDropdownPos.bottom,
+                          }}
+                        >
                           {editGroupedResults.map((group) => (
                             <button
                               key={group.primaryEntry.key}
@@ -474,7 +585,8 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
                               </span>
                             </button>
                           ))}
-                        </div>
+                        </div>,
+                        document.body
                       )}
                     </div>
                     <button
@@ -589,6 +701,7 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
         </div>
       )}
 
+      {!compact && (
       <textarea
         value={value}
         onChange={(e) => {
@@ -616,14 +729,15 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
           onChange(deduped.join('\n'));
         }}
         rows={rows}
-        className="w-full mt-2 border border-slate-300 rounded-md px-1 py-0.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-y"
+        className="doc-field-textarea w-full mt-2 border border-slate-300 rounded-md px-1 py-0.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-y"
         style={{
-          minHeight: '1.6em',
+          minHeight: '3.2em',
           lineHeight: '1.6',
           boxSizing: 'border-box',
         }}
         placeholder="已选诊断（可手动编辑）"
       />
+      )}
     </div>
   );
 };

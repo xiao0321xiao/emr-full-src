@@ -73,6 +73,18 @@ export async function createAssessment(
   }
 }
 
+/** 回写测评记录的测试人/复核人双签名（覆盖合并，不影响其余字段） */
+export async function saveAssessmentSignatures(
+  id: string,
+  patch: { testerName?: string; reviewerName?: string }
+): Promise<void> {
+  await axiosForBackend({
+    url: '/api/assessments',
+    method: 'POST',
+    data: { id, ...patch },
+  });
+}
+
 export async function getAssessment(
   id: string
 ): Promise<GetAssessmentResponse> {

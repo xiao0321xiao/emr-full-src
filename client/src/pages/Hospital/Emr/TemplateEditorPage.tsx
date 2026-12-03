@@ -9,6 +9,8 @@ import {
   getTemplatesByCategory,
 } from '@client/src/data/emr-templates';
 import type { TemplateField, EmrTemplate } from '@client/src/data/emr-templates';
+import { docTemplates, type DocTemplate } from '@client/src/data/doc-templates';
+import { generateFullDocumentHtml } from '@client/src/utils/doc-template-html';
 import { useHisAuth } from '@client/src/hooks/useHisAuth';
 import {
   Bold,
@@ -272,6 +274,27 @@ function generateContentFromFields(fields: TemplateField[], title: string): stri
   html += `<p style="margin-top:32px; text-align:right; line-height:2;">医师签名：____________</p>`;
   html += `<p style="text-align:right; line-height:2;">日期：____________</p>`;
   return html;
+}
+
+function mapBuiltinField(field: DocTemplate['fields'][number]): TemplateField {
+  const selectTypes = new Set(['select', 'radio', 'checkbox', 'diagnosis', 'surgery', 'exam', 'drug', 'doctor', 'department', 'assessor']);
+  const type: TemplateField['type'] = field.type === 'textarea'
+    ? 'textarea'
+    : field.type === 'date'
+      ? 'date'
+      : field.type === 'number'
+        ? 'number'
+        : selectTypes.has(field.type)
+          ? 'select'
+          : 'text';
+  return {
+    id: field.key,
+    name: field.label,
+    key: field.key,
+    type,
+    category: field.section || '其他',
+    options: field.options,
+  };
 }
 
 const getInitialContent = (): string => `
@@ -636,6 +659,9 @@ export default function TemplateEditorPage() {
   const [wordCount, setWordCount] = useState(0);
   const [templateName, setTemplateName] = useState('新建模板');
   const [templateMeta, setTemplateMeta] = useState<EmrTemplate | undefined>(undefined);
+  const [sourceBuiltin, setSourceBuiltin] = useState<DocTemplate | null>(null);
+  const [templateCategory, setTemplateCategory] = useState('自定义');
+  const [templateCategoryId, setTemplateCategoryId] = useState('custom');
   const [allTemplates, setAllTemplates] = useState<EmrTemplate[]>([]);
   const [showMarks, setShowMarks] = useState(false);
   const [editorDialog, setEditorDialog] = useState<
@@ -675,43 +701,60 @@ export default function TemplateEditorPage() {
   // Load template on mount
   useEffect(() => {
     let cancelled = false;
+    const builtinParam = searchParams.get('builtin');
     const load = async (): Promise<void> => {
       if (!editorRef.current) return;
-      if (!templateId) {
-        editorRef.current.innerHTML = getInitialContent();
-        return;
-      }
-      try {
-        const tmpl = await getTemplateById(templateId);
+      if (builtinParam) {
+        const builtinTpl = docTemplates.find((t) => String(t.id) === String(builtinParam));
         if (cancelled || !editorRef.current) return;
-        setTemplateMeta(tmpl);
-        if (tmpl) {
-          if (tmpl.content && tmpl.content.trim().length > 0) {
-            editorRef.current.innerHTML = tmpl.content;
-          } else if (tmpl.code === 'EMR-TPL-011') {
-            const editor = editorRef.current;
-            editor.innerHTML = getInitialContent();
-            emrDocs.listDocRecords({ docId: 11 }).then((res) => {
-              const record = res?.items?.[0];
-              if (record?.richHtml && editorRef.current === editor) {
-                editorRef.current.innerHTML = record.richHtml;
-              }
-            }).catch(() => {
-              // 接口不可用时保留初始空模板，不报错不阻塞
-            });
-          } else if (tmpl.fields && tmpl.fields.length > 0) {
-            editorRef.current.innerHTML = generateContentFromFields(tmpl.fields, tmpl.name);
+        if (builtinTpl) {
+          setSourceBuiltin(builtinTpl);
+          setTemplateMeta(undefined);
+          setTemplateName(builtinTpl.name);
+          setTemplateCategory(builtinTpl.cat);
+          setTemplateCategoryId(builtinTpl.cat);
+          editorRef.current.innerHTML = generateFullDocumentHtml(builtinTpl);
+        } else {
+          setSourceBuiltin(null);
+          editorRef.current.innerHTML = getInitialContent();
+        }
+      } else if (!templateId) {
+        editorRef.current.innerHTML = getInitialContent();
+      } else {
+        try {
+          const tmpl = await getTemplateById(templateId);
+          if (cancelled || !editorRef.current) return;
+          setTemplateMeta(tmpl);
+          if (tmpl) {
+            setTemplateCategory(tmpl.category || '自定义');
+            setTemplateCategoryId(tmpl.categoryId || 'custom');
+            if (tmpl.content && tmpl.content.trim().length > 0) {
+              editorRef.current.innerHTML = tmpl.content;
+            } else if (tmpl.code === 'EMR-TPL-011') {
+              const editor = editorRef.current;
+              editor.innerHTML = getInitialContent();
+              emrDocs.listDocRecords({ docId: 11 }).then((res) => {
+                const record = res?.items?.[0];
+                if (record?.richHtml && editorRef.current === editor) {
+                  editorRef.current.innerHTML = record.richHtml;
+                }
+              }).catch(() => {
+                // 接口不可用时保留初始空模板，不报错不阻塞
+              });
+            } else if (tmpl.fields && tmpl.fields.length > 0) {
+              editorRef.current.innerHTML = generateContentFromFields(tmpl.fields, tmpl.name);
+            } else {
+              editorRef.current.innerHTML = getInitialContent();
+            }
+            setTemplateName(tmpl.name || '新建模板');
+            setFontFamily(tmpl.fontFamily || '宋体');
+            setFontSize(String(tmpl.fontSize || 14));
           } else {
             editorRef.current.innerHTML = getInitialContent();
           }
-          setTemplateName(tmpl.name || '新建模板');
-          setFontFamily(tmpl.fontFamily || '宋体');
-          setFontSize(String(tmpl.fontSize || 14));
-        } else {
-          editorRef.current.innerHTML = getInitialContent();
+        } catch {
+          if (!cancelled && editorRef.current) editorRef.current.innerHTML = getInitialContent();
         }
-      } catch {
-        if (!cancelled && editorRef.current) editorRef.current.innerHTML = getInitialContent();
       }
       try {
         const list = await getTemplatesByCategory();
@@ -722,7 +765,7 @@ export default function TemplateEditorPage() {
     };
     void load();
     return () => { cancelled = true; };
-  }, [templateId]);
+  }, [templateId, searchParams]);
 
   // Preview mode: recursively strip contenteditable from all child elements
   useEffect(() => {
@@ -928,10 +971,10 @@ export default function TemplateEditorPage() {
         setAllTemplates(await getTemplatesByCategory());
       } else {
         const newTmpl = await createTemplate({
-          code: `TPL_${Date.now()}`,
+          code: sourceBuiltin ? `DOC-${sourceBuiltin.id}-COPY` : `TPL_${Date.now()}`,
           name: templateName,
-          category: '自定义',
-          categoryId: 'custom',
+          category: templateCategory,
+          categoryId: templateCategoryId,
           version: 'V1.0',
           paperSize,
           fontFamily,
@@ -939,7 +982,7 @@ export default function TemplateEditorPage() {
           singleDoublePage: 'single',
           showHeaderFooter: Boolean(headerText || footerText),
           content,
-          fields: [],
+          fields: sourceBuiltin ? sourceBuiltin.fields.map(mapBuiltinField) : [],
           createdBy: operatorName,
           updatedBy: operatorName,
           audited: false,
@@ -1272,10 +1315,10 @@ ${footerText.trim() || showPageNumber ? `<div class="print-footer"><span>${foote
     }
     try {
       const created = await createTemplate({
-        code: `TPL_${Date.now()}`,
+        code: sourceBuiltin ? `DOC-${sourceBuiltin.id}-COPY` : `TPL_${Date.now()}`,
         name,
-        category: '自定义',
-        categoryId: 'custom',
+        category: templateCategory,
+        categoryId: templateCategoryId,
         version: 'V1.0',
         paperSize,
         fontFamily,
@@ -1283,7 +1326,7 @@ ${footerText.trim() || showPageNumber ? `<div class="print-footer"><span>${foote
         singleDoublePage: 'single',
         showHeaderFooter: Boolean(headerText || footerText),
         content: editorRef.current.innerHTML,
-        fields: [],
+        fields: sourceBuiltin ? sourceBuiltin.fields.map(mapBuiltinField) : [],
         createdBy: operatorName,
         updatedBy: operatorName,
         audited: false,

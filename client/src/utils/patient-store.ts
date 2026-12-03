@@ -8,6 +8,27 @@ const EXAM_QUEUE_KEY = 'exam_queue_v1';
 const CLINIC_RECORDS_KEY = 'clinic_records';
 const MIGRATION_FLAG_KEY = 'global_patients_migrated_v1';
 
+/* 患者维度测试数据隔离：与本地后端 sync.js 口径对齐。
+   患者面板只列患者、不列医师，因此“乐可”在患者维度按姓名过滤是安全的；
+   医师字典/署名/药商不走本存储。 */
+const TEST_PATIENT_IDS = new Set([
+  '676427aa-f662-4cf7-afcd-9cade385afc2', // 小乖
+  'd3389dba-b418-4978-9aa8-644f89345b13', // 乐可(患者)
+  '51b1f38e-66ee-4679-9ce3-338053fa684c', // 猫猫头
+]);
+const TEST_PATIENT_NAMES = new Set(['猫猫头', '小乖', '乐可', '乐乐可可', 'LEKE', '李依晗', '啊文']);
+
+function isTestPatient(p: GlobalPatient): boolean {
+  if (!p) return false;
+  const id = String(p.id || '');
+  const name = String(p.name || '').trim();
+  if (TEST_PATIENT_IDS.has(id)) return true;
+  if (/^(?:preset_|test_|e2etest)/i.test(id)) return true;
+  if (TEST_PATIENT_NAMES.has(name)) return true;
+  if (name.startsWith('测试') || name === 't' || /^用户\d+$/.test(name)) return true;
+  return false;
+}
+
 // ==================== 全局患者存储 ====================
 
 export interface GlobalPatient extends Patient {
@@ -25,7 +46,7 @@ function readPatients(): GlobalPatient[] {
     if (!raw) return [];
     const arr = JSON.parse(raw);
     if (!Array.isArray(arr)) return [];
-    return arr;
+    return arr.filter((p) => !isTestPatient(p));
   } catch (e) {
     logger.error('读取全局患者存储失败', e);
     return [];
@@ -156,10 +177,41 @@ function purgePresetPatients(): void {
   }
 }
 
+/** 物理清除 localStorage 中已删测试患者的缓存（readPatients 出口已过滤，这里把存量残留一并写回清理）。 */
+function purgeTestPatients(): void {
+  try {
+    const raw = localStorage.getItem(PATIENT_STORE_KEY);
+    if (!raw) return;
+    const arr = JSON.parse(raw);
+    if (!Array.isArray(arr)) return;
+    const testIds = new Set(arr.filter(isTestPatient).map((p) => p.id));
+    if (testIds.size === 0) return;
+
+    writePatients(arr.filter((p) => !isTestPatient(p)));
+
+    for (const key of [CLINIC_RECORDS_KEY, DISPENSE_QUEUE_KEY, EXAM_QUEUE_KEY]) {
+      const qraw = localStorage.getItem(key);
+      if (!qraw) continue;
+      const list = JSON.parse(qraw);
+      if (!Array.isArray(list)) continue;
+      const filtered = list.filter((item: { patientId?: string } | null) =>
+        !item || !item.patientId || !testIds.has(item.patientId),
+      );
+      if (filtered.length !== list.length) {
+        localStorage.setItem(key, JSON.stringify(filtered));
+      }
+    }
+    logger.info('已清除测试患者缓存及关联队列数据', Array.from(testIds));
+  } catch (e) {
+    logger.warn('清除测试患者失败', e);
+  }
+}
+
 /** 初始化全局患者存储：清除预设患者，并迁移已有门诊记录中的真实患者 */
 function ensureInitialized(): void {
   if (initialized) return;
   purgePresetPatients();
+  purgeTestPatients();
   // 从 LEKE 门诊记录迁移患者（只迁移一次）
   try {
     const hasMigrated = localStorage.getItem(MIGRATION_FLAG_KEY);
@@ -185,39 +237,51 @@ export function getAllGlobalPatients(): GlobalPatient[] {
  */
 export async function syncGlobalPatientsFromApi(): Promise<number> {
   const res = await listPatients({ page: 1, pageSize: 500 });
-  const items = res?.items ?? [];
+  const rawItems = res?.items ?? res;
+  const items = Array.isArray(rawItems) ? rawItems : [];
   const existing = readPatients();
   const byId = new Map(existing.map((p) => [p.id, p]));
   let added = 0;
 
   for (const item of items) {
     if (!item?.id || String(item.id).startsWith('preset_')) continue;
+    const probeName = item.name || item.patientName || '';
+    if (isTestPatient({ id: item.id, name: probeName } as GlobalPatient)) continue;
     const inclusive = item.patientType === '住院' || item.patientType === 'inpatient';
     /* 住院号/床号/入院日期在患者主档的 admissions 里，主档顶层可能为空：
        之前只取顶层字段，全局患者上下文里的住院患者就是「住院号 -、床 -、入院日期 -」。 */
     const admissions = Array.isArray(item.admissions) ? item.admissions : [];
     const latestAdmission = admissions[0];
-    const inpatientNo = item.inpatientNo || latestAdmission?.inpatientNo || '';
+    const extra = (item as { extra?: Record<string, unknown> }).extra || {};
+    const inpatientNos = item.inpatientNos || item.inpatient_nos || [];
+    const outpatientNos = item.outpatientNos || item.outpatient_nos || [];
+    const inpatientNo = item.inpatientNo || latestAdmission?.inpatientNo || inpatientNos[0] || String(extra.inpatientNo || '');
+    const outpatientNo = item.outpatientNo || outpatientNos[0] || '';
+    const department = item.department || latestAdmission?.department || String(extra.department || '');
+    const bedNo = item.bedNo || latestAdmission?.bedNo || String(extra.bedNo || '');
+    const diagnosis = item.diagnosis || String(extra.diagnosis || '');
+    const admissionDate = item.admissionDate || latestAdmission?.admissionDate || String(extra.admissionDate || '');
     const mapped: GlobalPatient = {
       id: item.id,
       patientNo: item.patientNo || '',
       inpatientNo,
-      inpatientNos: item.inpatientNos || item.inpatient_nos || (inpatientNo ? [inpatientNo] : []),
-      outpatientNo: item.outpatientNo || '',
-      outpatientNos: item.outpatientNos || item.outpatient_nos || [],
+      inpatientNos,
+      outpatientNo,
+      outpatientNos,
       admissions,
       name: item.name || item.patientName || '',
       gender: item.gender || '',
       age: item.age ?? '',
       phone: item.phone || '',
-      idCard: item.idCard || '',
+      idCard: item.idCard || (item as { id_card?: string }).id_card || '',
       address: item.address || '',
-      department: item.department || latestAdmission?.department || '',
-      bedNo: item.bedNo || latestAdmission?.bedNo || '',
+      department,
+      ward: (item as { ward?: string }).ward || (latestAdmission as { ward?: string } | undefined)?.ward || String(extra.ward || ''),
+      bedNo,
       patientType: inclusive ? '住院' : '门诊',
-      diagnosis: item.diagnosis || '',
+      diagnosis,
       status: item.status,
-      admissionDate: item.admissionDate || latestAdmission?.admissionDate,
+      admissionDate,
       source: 'his',
     };
     const previous = byId.get(item.id);
@@ -230,7 +294,7 @@ export async function syncGlobalPatientsFromApi(): Promise<number> {
   }
 
   if (added > 0 || items.length > 0) {
-    writePatients(Array.from(byId.values()));
+    writePatients(Array.from(byId.values()).filter((p) => !isTestPatient(p)));
   }
   return added;
 }
@@ -279,6 +343,7 @@ export function getRecentPatients(limit = 20, patientType: 'all' | 'inpatient' |
 /** 添加或更新一个患者到全局存储（按 id 去重） */
 export function upsertGlobalPatient(patient: GlobalPatient): void {
   ensureInitialized();
+  if (isTestPatient(patient)) return;
   const all = readPatients();
   const idx = all.findIndex((p) => p.id === patient.id);
   if (idx >= 0) {
@@ -387,8 +452,12 @@ export interface DispenseQueueItem {
   patientName: string;
   gender?: string;
   age?: string | number;
+  patientNo?: string;
+  inpatientNo?: string;
+  outpatientNo?: string;
   department: string;
   bedNo?: string;
+  diagnosis?: string;
   patientType: '门诊' | '住院';
   /** 药品明细 */
   drugs: Array<{
@@ -468,6 +537,27 @@ export function updateDispenseStatus(id: string, status: DispenseQueueItem['stat
     if (pharmacistName) all[idx].pharmacistName = pharmacistName;
   }
   writeDispenseQueue(all);
+}
+
+/** 按收费单号/处方号同步本地发药队列状态，避免 API 处方已发药/退药而本地队列仍滞留待发药。 */
+export function syncDispenseStatusByFeeRecord(
+  feeRecordId: string,
+  status: DispenseQueueItem['status'],
+  pharmacistName?: string,
+): void {
+  if (!feeRecordId) return;
+  const all = readDispenseQueue();
+  let changed = false;
+  all.forEach((item) => {
+    if (item.feeRecordId !== feeRecordId && item.id !== feeRecordId) return;
+    item.status = status;
+    if (status === 'dispensed') {
+      item.dispensedAt = new Date().toISOString();
+      if (pharmacistName) item.pharmacistName = pharmacistName;
+    }
+    changed = true;
+  });
+  if (changed) writeDispenseQueue(all);
 }
 
 // ==================== 检查申请队列 ====================

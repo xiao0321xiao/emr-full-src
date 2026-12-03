@@ -23,13 +23,14 @@ import { Textarea } from '@client/src/components/ui/textarea';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@client/src/components/ui/tabs';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
 import PatientSelect from '@client/src/components/PatientSelect';
+import AiDocWriterPanel from '@client/src/components/emr/AiDocWriterPanel';
 import { type Patient } from '@client/src/data/patients';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { useEmrPatientSafe } from './EmrPatientContext';
 import { formatDateTime } from './components/EmrDocumentHeader';
-import { printDocument } from './utils/print-utils';
+import { printDocument, escapePrintHtml } from './utils/print-utils';
 import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
 import { buildDocumentHeaderHtml, DOCUMENT_HEADER_CSS } from '@client/src/components/print/DocumentPrintHeader';
 
@@ -181,7 +182,7 @@ export default function EmrDeathRecordPage() {
           <div class="print-meta-line">
             <span>死亡时间：${deathTime || ''}</span>
           </div>
-          <pre class="print-pre">${recordContent.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>
+          <pre class="print-pre">${escapePrintHtml(recordContent)}</pre>
           <div class="print-note-sign">
             <span style="font-size:13px;color:#64748b;margin-right:12px;">${printDate}</span>
             <div class="print-note-sign-row">
@@ -198,7 +199,7 @@ export default function EmrDeathRecordPage() {
       bodyHtml += `
         <div class="print-section-block">
           <h2 class="print-section-title">死亡病例讨论记录</h2>
-          <pre class="print-pre">${discussionContent.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>
+          <pre class="print-pre">${escapePrintHtml(discussionContent)}</pre>
           <div class="print-note-sign">
             <span style="font-size:13px;color:#64748b;margin-right:12px;">${printDate}</span>
             <div class="print-note-sign-row">
@@ -604,6 +605,17 @@ export default function EmrDeathRecordPage() {
           </div>
         </div>
       )}
+
+      <AiDocWriterPanel
+        docKey="death_record"
+        docTitle="死亡记录/死亡讨论"
+        patient={patient}
+        currentText={[recordContent, discussionContent].filter(Boolean).join('\n')}
+        onApply={(text) => {
+          if (activeTab === 'discussion') setDiscussionContent(text);
+          else setRecordContent(text);
+        }}
+      />
     </div>
   );
 }

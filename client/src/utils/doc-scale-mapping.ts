@@ -12,26 +12,26 @@ interface TemplateMapping {
 }
 
 const mmseMappings: ScaleFieldMapping[] = [
-  { fieldKey: 'mmseScore', scaleKey: 'mmse', extract: (r) => String(r.totalScore) },
-  { fieldKey: 'mmseTotalScore', scaleKey: 'mmse', extract: (r) => String(r.totalScore) },
+  { fieldKey: 'mmseScore', scaleKey: 'mmse', extract: (r) => String(r.totalScore ?? '-') },
+  { fieldKey: 'mmseTotalScore', scaleKey: 'mmse', extract: (r) => String(r.totalScore ?? '-') },
 ];
 
 const mocaMappings: ScaleFieldMapping[] = [
-  { fieldKey: 'mocaScore', scaleKey: 'moca', extract: (r) => String(r.totalScore) },
-  { fieldKey: 'mocaTotalScore', scaleKey: 'moca', extract: (r) => String(r.totalScore) },
+  { fieldKey: 'mocaScore', scaleKey: 'moca', extract: (r) => String(r.totalScore ?? '-') },
+  { fieldKey: 'mocaTotalScore', scaleKey: 'moca', extract: (r) => String(r.totalScore ?? '-') },
 ];
 
 const barthelMappings: ScaleFieldMapping[] = [
-  { fieldKey: 'barthelIndex', scaleKey: 'barthel-index', extract: (r) => String(r.totalScore) },
-  { fieldKey: 'barthelScore', scaleKey: 'barthel-index', extract: (r) => String(r.totalScore) },
+  { fieldKey: 'barthelIndex', scaleKey: 'barthel-index', extract: (r) => String(r.totalScore ?? '-') },
+  { fieldKey: 'barthelScore', scaleKey: 'barthel-index', extract: (r) => String(r.totalScore ?? '-') },
 ];
 
 const sdsMappings: ScaleFieldMapping[] = [
-  { fieldKey: 'depressionScale', scaleKey: 'sds', extract: (r) => String(r.totalScore) },
+  { fieldKey: 'depressionScale', scaleKey: 'sds', extract: (r) => String(r.totalScore ?? '-') },
 ];
 
 const sasMappings: ScaleFieldMapping[] = [
-  { fieldKey: 'anxietyScale', scaleKey: 'sas', extract: (r) => String(r.totalScore) },
+  { fieldKey: 'anxietyScale', scaleKey: 'sas', extract: (r) => String(r.totalScore ?? '-') },
 ];
 
 const attentionMappings: ScaleFieldMapping[] = [

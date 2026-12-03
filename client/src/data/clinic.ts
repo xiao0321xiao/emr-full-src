@@ -879,8 +879,8 @@ export function getScaleUrlKey(clinicalKey: string): string {
     'GAD-7': 'gad7',
     'gad-7': 'gad7',
     'HRSD': 'hrsd',
-    'HAMD': 'hamd',
-    'hamd': 'hamd',
+    'HAMD': 'hamd_24',
+    'hamd': 'hamd_24',
     'HAMA': 'hama',
     'hama': 'hama',
   };
@@ -1191,6 +1191,7 @@ function migrateDiagnoses(raw: unknown): DiagnosisItem[] {
 export interface ClinicRecord {
   id: string;
   recordNo: string;
+  outpatientNo?: string;
   visitDate: string;
   department: string;
   departments: string[];
@@ -1589,6 +1590,24 @@ const STORAGE_KEY = 'clinic_records';
 const UPLOADED_STORAGE_KEY = 'clinic_uploaded_records';
 const PENDING_KEY = 'clinic_pending_registration';
 
+/* 门诊病历测试记录隔离：只按患者姓名/患者记录 ID 过滤；doctorName 等署名字段不在此列。 */
+const TEST_CLINIC_PATIENT_NAMES = new Set(['猫猫头', '小乖', '乐可', '乐乐可可', 'LEKE', '李依晗', '啊文']);
+const TEST_CLINIC_PATIENT_IDS = new Set([
+  '676427aa-f662-4cf7-afcd-9cade385afc2',
+  'd3389dba-b418-4978-9aa8-644f89345b13',
+  '51b1f38e-66ee-4679-9ce3-338053fa684c',
+]);
+
+function isTestClinicRecord(r: ClinicRecord | undefined | null): boolean {
+  if (!r) return false;
+  const name = String(r.patientName || '').trim();
+  const id = String(r.id || '');
+  if (TEST_CLINIC_PATIENT_IDS.has(id)) return true;
+  if (TEST_CLINIC_PATIENT_NAMES.has(name)) return true;
+  if (name.startsWith('测试') || name === 't' || /^用户\d+$/.test(name)) return true;
+  return false;
+}
+
 export function generateRecordNo(): string {
   const now = new Date();
   const y = now.getFullYear();
@@ -1623,6 +1642,10 @@ export function getAllRecords(): ClinicRecord[] {
     if (!raw) return [];
     const data = JSON.parse(raw) as ClinicRecord[];
     if (!Array.isArray(data)) return [];
+    const testCount = data.filter(isTestClinicRecord).length;
+    if (testCount > 0) {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data.filter((r) => !isTestClinicRecord(r)))); } catch { /* ignore */ }
+    }
     return data.map((r) => {
       const departments = r.departments && r.departments.length > 0
         ? r.departments
@@ -1643,7 +1666,7 @@ export function getAllRecords(): ClinicRecord[] {
         auxiliaryExam: migrated.auxiliaryExam,
         auxiliaryExamSpecialtyExams: migrated.auxiliaryExamSpecialtyExams,
       };
-    });
+    }).filter((r) => !isTestClinicRecord(r));
   } catch (e) {
     return [];
   }

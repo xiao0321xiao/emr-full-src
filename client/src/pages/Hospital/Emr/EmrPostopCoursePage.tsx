@@ -26,11 +26,12 @@ import {
 } from './utils/print-utils';
 import { Image } from '@client/src/components/ui/image';
 import PatientSelect from '@client/src/components/PatientSelect';
+import AiDocWriterPanel from '@client/src/components/emr/AiDocWriterPanel';
 import { type Patient } from '@client/src/data/patients';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { useEmrPatientSafe } from './EmrPatientContext';
-import { EmrSignatureBlock, formatDateTime, getNowDateTimeString } from './components/EmrDocumentHeader';
+import { EmrSignatureBlock, formatDateTime, getTodayDateString } from './components/EmrDocumentHeader';
 import { buildDocumentHeaderHtml, DOCUMENT_HEADER_CSS } from '@client/src/components/print/DocumentPrintHeader';
 
 const BLANK_POSTOP_COURSE_TEMPLATE = `【一般项目】
@@ -159,7 +160,7 @@ export default function EmrPostopCoursePage() {
   };
 
   const buildPrintHtml = (): string => {
-    const dateStr = getNowDateTimeString();
+    const dateStr = getTodayDateString();
     const emblemUrl = new URL(nailongEmblem, window.location.href).href;
     const signImg = signingDoctor
       ? getSignatureByName(signingDoctor, 'doctor')
@@ -182,8 +183,8 @@ img { max-width: 100%; }
 <div class="a4-page">
   ${buildDocumentHeaderHtml({ title: '术后首次病程记录', emblemUrl })}
   <div class="print-patient-info">
-    <div>姓名：${patient?.name || ''} &nbsp; 性别：${patient?.gender || ''} &nbsp; 年龄：${formatAge(patient?.age)}</div>
-    <div>${formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo })} &nbsp; 入院：${formatDateTime(patient?.admissionDate)}</div>
+    <div>姓名：${escapeHtml(patient?.name || '')} &nbsp; 性别：${escapeHtml(patient?.gender || '')} &nbsp; 年龄：${formatAge(patient?.age)}</div>
+    <div>${formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo }, { escape: true })} &nbsp; 入院：${formatDateTime(patient?.admissionDate)}</div>
   </div>
   <div class="print-body">
     <pre class="print-pre">${contentHtml}</pre>
@@ -230,7 +231,7 @@ img { max-width: 100%; }
     document.body.appendChild(iframe);
   };
 
-  const printDate = getNowDateTimeString();
+  const printDate = getTodayDateString();
 
   return (
     <div className="space-y-4">
@@ -351,7 +352,7 @@ img { max-width: 100%; }
               signingDoctor={signingDoctor}
               signatureImgSrc={signingDoctor ? getSignatureByName(signingDoctor, 'doctor') : undefined}
               dateValue={printDate}
-              editable={!signingDoctor}
+              editable
               onSelectDoctor={(name: string) => {
                 setSigningDoctor(name);
                 toast.success('医师签名成功');
@@ -586,6 +587,14 @@ img { max-width: 100%; }
           }
         }
       `}</style>
+
+      <AiDocWriterPanel
+        docKey="postop_course"
+        docTitle="术后首次病程"
+        patient={patient}
+        currentText={content}
+        onApply={setContent}
+      />
     </div>
   );
 }

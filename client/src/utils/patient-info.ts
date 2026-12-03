@@ -47,9 +47,11 @@ export function resolvePatientDisplayNo(p: {
  * - 否则若主编号是 ZY 段 → 用它
  * - 门诊号（MZ…）一律不当作住院号返回，避免住院文书误显门诊号
  */
-export function pickInpatientNo(p: { inpatientNo?: string; patientNo?: string } | undefined): string {
+export function pickInpatientNo(p: { inpatientNo?: string; inpatientNos?: string[]; patientNo?: string } | undefined): string {
   const cand = (p?.inpatientNo || '').trim();
   if (cand && !cand.toUpperCase().startsWith('MZ')) return cand;
+  const arrayNo = (p?.inpatientNos || []).map((s) => String(s || '').trim()).find((s) => s.toUpperCase().startsWith('ZY'));
+  if (arrayNo) return arrayNo;
   const main = (p?.patientNo || '').trim();
   return main.toUpperCase().startsWith('ZY') ? main : '';
 }
@@ -94,25 +96,27 @@ export function resolveWard(ward: string | undefined, department: string | undef
  * 输出示例："科室：精神科 病区：精神科一病区 床号：001 住院号：ZY20250001"
  * 空字段跳过，字段间用空格分隔
  */
-export function formatPatientLine(info: PatientInfoForFormat): string {
+export function formatPatientLine(info: PatientInfoForFormat, opts?: { escape?: boolean }): string {
   const parts: string[] = [];
+  const esc = (v: string): string =>
+    opts?.escape ? v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') : v;
 
   if (info.department) {
-    parts.push(`科别：${info.department}`);
+    parts.push(`科别：${esc(info.department)}`);
   }
 
   const ward = resolveWard(info.ward, info.department);
   if (ward) {
-    parts.push(`病区：${ward}`);
+    parts.push(`病区：${esc(ward)}`);
   }
 
   if (info.bedNo) {
-    parts.push(`床号：${info.bedNo}`);
+    parts.push(`床号：${esc(info.bedNo)}`);
   }
 
   if (info.patientNo) {
     const label = getPatientNoLabel(info.patientNo);
-    parts.push(`${label}：${info.patientNo}`);
+    parts.push(`${label}：${esc(info.patientNo)}`);
   }
 
   return parts.join('　');

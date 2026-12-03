@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react';
-import { getPatientNoLabel } from '@client/src/utils/patient-info';
+import { useState, useEffect, useMemo } from 'react';
+import { getPatientNoLabel, resolvePatientDisplayNo } from '@client/src/utils/patient-info';
 import { getPatientStayInfo } from '@client/src/utils/patient-stay-info';
 import { toast } from 'sonner';
 import {
@@ -44,7 +44,7 @@ import {
 } from '@client/src/utils/xiangya-print';
 import { printDocument } from './utils/print-utils';
 import SearchableSelect from '@client/src/components/SearchableSelect';
-import { getIcd10Entries, type IcdEntry } from '@client/src/data/icd-search';
+import { getIcd10Entries, loadIcd10, type IcdEntry } from '@client/src/data/icd-search';
 import {
   Select,
   SelectTrigger,
@@ -171,7 +171,7 @@ export default function ConsentCriticalPage() {
       patientAge: String(patient.age),
       department: patient.department,
       bedNo: patient.bedNo,
-      patientNo: patient.patientNo,
+      patientNo: resolvePatientDisplayNo(patient),
       diagnosis: patient.diagnosis,
       condition: '',
       measures: '',
@@ -211,10 +211,25 @@ export default function ConsentCriticalPage() {
   const [diagnosisItems, setDiagnosisItems] = useState<DiagnosisOption[]>(() =>
     parseDiagnosisItems('')
   );
+  const [icd10Loaded, setIcd10Loaded] = useState(false);
 
-  const allDiagnosisOptions: DiagnosisOption[] = getIcd10Entries().map(
+  useEffect(() => {
+    if (!diagnosisItems.length && form.diagnosis) {
+      setDiagnosisItems(parseDiagnosisItems(form.diagnosis));
+    }
+    // 仅在草稿恢复时回填一次
+  }, []);
+
+  // ICD-10 为懒加载：mount 时预加载，完成后重算诊断选项，否则下拉库为空
+  useEffect(() => {
+    loadIcd10()
+      .then(() => setIcd10Loaded(true))
+      .catch(() => setIcd10Loaded(true));
+  }, []);
+
+  const allDiagnosisOptions = useMemo<DiagnosisOption[]>(() => getIcd10Entries().map(
     (entry: IcdEntry) => ({ key: entry.key, name: entry.name, code: entry.code })
-  );
+  ), [icd10Loaded]);
 
   const buildPrintHtml = (data?: CriticalData): string => {
     const d = data ?? form;
@@ -545,7 +560,7 @@ export default function ConsentCriticalPage() {
                </label>
                <div className="print:hidden">
                  <SearchableSelect<DiagnosisOption>
-                   items={allDiagnosisOptions}
+                   items={[...allDiagnosisOptions, ...diagnosisItems]}
                    value={diagnosisItems.map((it: DiagnosisOption) => it.key)}
                    onChange={(items) => {
                      const arr = Array.isArray(items) ? items : [items];

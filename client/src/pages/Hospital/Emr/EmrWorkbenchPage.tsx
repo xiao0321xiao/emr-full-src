@@ -1,4 +1,5 @@
 import { useState, useMemo, useRef, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   FileText,
   ChevronLeft,
@@ -24,6 +25,7 @@ import {
   HeartPulse,
   UserCheck,
   ScrollText,
+  Sparkles,
 } from 'lucide-react';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
@@ -39,11 +41,16 @@ import { Separator } from '@client/src/components/ui/separator';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import {
   getAllGlobalPatients as readPatients,
+  syncGlobalPatientsFromApi,
   type GlobalPatient,
 } from '@client/src/utils/patient-store';
 import { toast } from 'sonner';
 import { listDocumentRecords } from '@client/src/api/his';
+import { aiChat, getAiHealth, type AiMessage } from '@client/src/api/ai';
+import { sanitizeNarrativeIdentity, dedupeNarrativeBlocks } from '@client/src/utils/ai-doc-writer';
+import { stripThink, cleanDocMarkdown } from '@client/src/utils/ai-parse';
 import { docTemplates } from '@client/src/data/doc-templates';
+import { DEFAULT_DOCTORS } from '@client/src/data/doctors';
 import { generateFullDocumentHtml } from '@client/src/utils/doc-template-html';
 import { saveDocRecord, getDocRecord } from '@client/src/utils/doc-storage';
 import RichTextEditor from '@client/src/components/RichTextEditor';
@@ -143,8 +150,9 @@ const TEMPLATE_GROUPS: TemplateGroup[] = [
 
 
 export default function EmrWorkbenchPage() {
+  const navigate = useNavigate();
   const [leftCollapsed, setLeftCollapsed] = useState(false);
-  const [rightCollapsed, setRightCollapsed] = useState(false);
+  const [rightCollapsed, setRightCollapsed] = useState(() => typeof window !== 'undefined' && window.innerWidth < 900);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [selectedTemplateKey, setSelectedTemplateKey] = useState<string>('admission_note');
   const [selectedGroupName, setSelectedGroupName] = useState<string>('入院记录');
@@ -167,6 +175,14 @@ export default function EmrWorkbenchPage() {
   );
   const [nativeHtml, setNativeHtml] = useState('');
   const [nativeDocName, setNativeDocName] = useState('');
+  const autoDocId = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('doc') || '' : '';
+  const [aiEnabled, setAiEnabled] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
+  const [aiMessages, setAiMessages] = useState<AiMessage[]>([]);
+  const [aiInput, setAiInput] = useState('');
+  const [aiLoading, setAiLoading] = useState(false);
+  const aiContextHtmlRef = useRef('');
+  const aiCtxRidRef = useRef('');
   const nativeDocRef = useRef<{ id: string | number; name: string } | null>(null);
   const topBarHeight = 56;
   /* 本地端直接使用本机已下载的 HM Editor 源码（3071 本地演示页）；线上环境保留官方演示站兜底 */
@@ -176,12 +192,34 @@ export default function EmrWorkbenchPage() {
     : 'https://editor.huimei.com/#/demo';
 
   useEffect(() => {
-    const pts = readPatients();
-    const ipPts = pts.filter((p) => p.patientType === '住院');
-    setPatients(ipPts.length > 0 ? ipPts : pts.slice(0, 8));
-    if (pts.length > 0) {
-      setSelectedPatientId(pts[0].id);
-    }
+    const applyPatients = () => {
+      const pts = readPatients();
+      const ipPts = pts.filter((p) => p.patientType === '住院');
+      const opPts = pts.filter((p) => p.patientType !== '住院');
+      const patientKey = (p: GlobalPatient) => `${p.name || ''}|${p.gender || ''}|${p.age ?? ''}`;
+      const inpatientKeys = new Set(ipPts.map(patientKey));
+      const seenIds = new Set<string>();
+      const deduped = [...ipPts, ...opPts].filter((p) => {
+        if (!p.id || seenIds.has(p.id)) return false;
+        if (!ipPts.includes(p) && inpatientKeys.has(patientKey(p))) return false;
+        seenIds.add(p.id);
+        return true;
+      });
+      setPatients(deduped.slice(0, 20));
+      if (deduped.length > 0) {
+        setSelectedPatientId((ipPts[0] || deduped[0]).id);
+      }
+    };
+    applyPatients();
+    void syncGlobalPatientsFromApi().catch(() => undefined).then(applyPatients);
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    getAiHealth()
+      .then((h) => { if (alive) setAiEnabled(Boolean(h?.enabled)); })
+      .catch(() => { if (alive) setAiEnabled(false); });
+    return () => { alive = false; };
   }, []);
 
   useEffect(() => {
@@ -189,7 +227,8 @@ export default function EmrWorkbenchPage() {
     listDocumentRecords({ page: 1, pageSize: 200 })
       .then((res) => {
         if (!active) return;
-        const mapTemplateKey = (typeName: string) => {
+        const mapTemplateKey = (typeNameRaw: unknown) => {
+          const typeName = typeof typeNameRaw === 'string' ? typeNameRaw : '';
           if (typeName.includes('入院')) return 'admission_note';
           if (typeName.includes('首次病程')) return 'course_first';
           if (typeName.includes('病案首页')) return 'ip_overview';
@@ -198,7 +237,7 @@ export default function EmrWorkbenchPage() {
         };
         setRecords((res?.items ?? []).map((item) => ({
           id: item.id,
-          templateName: item.typeName,
+          templateName: item.typeName || '未命名文书',
           templateKey: mapTemplateKey(item.typeName),
           patientName: item.patientName,
           status: 'completed' as const,
@@ -227,8 +266,25 @@ export default function EmrWorkbenchPage() {
     [patients, selectedPatientId]
   );
 
+  const dutyDoctorName = useMemo(() => {
+    try {
+      const raw = window.localStorage.getItem('his_duty_doctor');
+      if (raw) {
+        const saved = JSON.parse(raw) as { name?: string };
+        if (saved?.name?.trim()) return saved.name.trim();
+      }
+    } catch {
+      // 值班医生缓存不可用时使用默认医生
+    }
+    return DEFAULT_DOCTORS[0]?.name || '乐可';
+  }, []);
+
   const patientBridgeInfo = useMemo(() => {
     if (!currentPatient) return {};
+    const outpatientNo = currentPatient.outpatientNo || currentPatient.outpatientNos?.[0] || '';
+    const primaryNo = currentPatient.patientType === '门诊'
+      ? (outpatientNo || currentPatient.patientNo)
+      : (currentPatient.inpatientNo || outpatientNo || currentPatient.patientNo);
     return {
       name: currentPatient.name,
       gender: currentPatient.gender,
@@ -237,14 +293,54 @@ export default function EmrWorkbenchPage() {
       dept: currentPatient.department,
       ward: currentPatient.ward,
       bedNo: currentPatient.bedNo,
-      inpatientNo: currentPatient.inpatientNo || currentPatient.patientNo,
-      patientNo: currentPatient.patientNo,
+      inpatientNo: currentPatient.inpatientNo || primaryNo,
+      outpatientNo,
+      patientNo: primaryNo,
+      patientType: currentPatient.patientType,
+      diagnosis: currentPatient.diagnosis,
       admissionDate: currentPatient.admissionDate,
       dischargeDate: currentPatient.dischargeDate,
+      visitDate: currentPatient.admissionDate,
       idCard: currentPatient.idCard,
+      phone: currentPatient.phone,
       address: currentPatient.address,
+      doctorName: (currentPatient as { doctor?: string }).doctor || dutyDoctorName,
     };
-  }, [currentPatient]);
+  }, [currentPatient, dutyDoctorName]);
+
+  const openTemplateInRichEditor = (tpl: { id: number; name: string }) => {
+    const full = docTemplates.find((item) => item.id === tpl.id);
+    if (!full) return;
+    currentDocRef.current = { id: full.id, name: full.name };
+    const richPatient = {
+      name: patientBridgeInfo.name,
+      gender: patientBridgeInfo.gender,
+      age: patientBridgeInfo.age,
+      dept: patientBridgeInfo.dept || patientBridgeInfo.department,
+      department: patientBridgeInfo.department || patientBridgeInfo.dept,
+      ward: patientBridgeInfo.ward,
+      bedNo: patientBridgeInfo.bedNo,
+      inpatientNo: patientBridgeInfo.inpatientNo,
+      inpatientNos: currentPatient?.inpatientNos || [],
+      outpatientNo: patientBridgeInfo.outpatientNo,
+      outpatientNos: currentPatient?.outpatientNos || [],
+      patientNo: patientBridgeInfo.patientNo,
+      patientType: patientBridgeInfo.patientType,
+      diagnosis: patientBridgeInfo.diagnosis,
+      admissionDate: patientBridgeInfo.admissionDate,
+      dischargeDate: patientBridgeInfo.dischargeDate,
+      visitDate: patientBridgeInfo.visitDate,
+      idCard: patientBridgeInfo.idCard,
+      phone: patientBridgeInfo.phone,
+      address: patientBridgeInfo.address,
+      doctorName: patientBridgeInfo.doctorName,
+    };
+    const html = generateFullDocumentHtml(full, richPatient);
+    nativeDocRef.current = { id: full.id, name: full.name };
+    setNativeDocName(full.name);
+    setNativeHtml(html);
+    sendBridgeMessage({ type: 'emr:template', id: full.id, name: full.name, html });
+  };
 
   /* 内置富文本内核（线上兜底）用：本院 309 份文书按分类分组 */
   const nativeGroups = useMemo(() => {
@@ -272,6 +368,13 @@ export default function EmrWorkbenchPage() {
     if (!nativeMode) return;
     setExpandedGroups(new Set(nativeGroups.map((g) => g.cat)));
   }, [nativeMode, nativeGroups]);
+
+  /* 从模板管理器/文书列表带 doc=id 进入时，内置内核也直接在富文本画布打开，不跳填空表单 */
+  useEffect(() => {
+    if (!nativeMode || !autoDocId) return;
+    const tpl = docTemplates.find((t) => String(t.id) === String(autoDocId));
+    if (tpl) openTemplateInRichEditor(tpl);
+  }, [nativeMode, autoDocId, openTemplateInRichEditor]);
 
   /* 内置内核打印：只输出 A4 画布，隐藏工具栏、文书树、患者面板，避免打印到工作台外壳 */
   useEffect(() => {
@@ -308,7 +411,8 @@ export default function EmrWorkbenchPage() {
       (p) =>
         p.name.toLowerCase().includes(kw) ||
         (p.patientNo || '').toLowerCase().includes(kw) ||
-        (p.inpatientNo || '').toLowerCase().includes(kw)
+        (p.inpatientNo || '').toLowerCase().includes(kw) ||
+        (p.outpatientNo || '').toLowerCase().includes(kw)
     );
   }, [patients, searchKeyword]);
 
@@ -343,7 +447,7 @@ export default function EmrWorkbenchPage() {
         patientName: currentPatient.name,
         formData: {},
         richHtml: html,
-        doctorName: currentPatient.doctor || '',
+        doctorName: currentPatient.doctor || dutyDoctorName,
         doctorSigned: false,
         status: 'saved',
         createdAt: now,
@@ -372,6 +476,147 @@ export default function EmrWorkbenchPage() {
     iframeRef.current?.contentWindow?.postMessage(message, '*');
   };
 
+  const stripAiHtml = (html: string) => String(html || '')
+    .replace(/<style[\s\S]*?<\/style>/gi, '')
+    .replace(/<[^>]+>/g, '\n')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .split(/\n+/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .slice(0, 300)
+    .join('\n');
+
+  const aiStorageKey = () => `emr_ai_chat_${String(currentDocRef.current?.id || 'current')}`;
+
+  const loadAiHistory = () => {
+    try {
+      const raw = window.localStorage.getItem(aiStorageKey());
+      const parsed = raw ? (JSON.parse(raw) as AiMessage[]) : [];
+      setAiMessages(parsed.filter((m) => m.role === 'user' || m.role === 'assistant'));
+    } catch {
+      setAiMessages([]);
+    }
+  };
+
+  const persistAiHistory = (messages: AiMessage[]) => {
+    try {
+      window.localStorage.setItem(aiStorageKey(), JSON.stringify(messages));
+    } catch {
+      // 历史记录仅作本地草稿缓存，写入失败不影响对话
+    }
+  };
+
+  const clearAiHistory = () => {
+    setAiMessages([]);
+    persistAiHistory([]);
+  };
+
+  const requestAiContext = () => {
+    if (nativeMode) {
+      aiContextHtmlRef.current = nativeHtml;
+      return;
+    }
+    const rid = `aiCtx_${Date.now()}`;
+    aiCtxRidRef.current = rid;
+    sendBridgeMessage({ type: 'emr:getHtml', rid });
+  };
+
+  const openAiDialog = () => {
+    loadAiHistory();
+    requestAiContext();
+    setAiOpen(true);
+  };
+
+  const buildAiUserPrompt = (input: string) => {
+    const docName = currentDocRef.current?.name || nativeDocName || '当前文书';
+    const patientLine = [
+      `患者：${patientBridgeInfo.name || '未填写'}，${patientBridgeInfo.gender || ''}，${patientBridgeInfo.age || ''}`,
+      patientBridgeInfo.department || patientBridgeInfo.dept ? `科室：${patientBridgeInfo.department || patientBridgeInfo.dept}` : '',
+      patientBridgeInfo.ward ? `病区：${patientBridgeInfo.ward}` : '',
+      patientBridgeInfo.bedNo ? `床号：${patientBridgeInfo.bedNo}` : '',
+      patientBridgeInfo.diagnosis ? `诊断：${patientBridgeInfo.diagnosis}` : '',
+      patientBridgeInfo.doctorName ? `医师：${patientBridgeInfo.doctorName}` : '',
+    ].filter(Boolean).join('；');
+    const existingText = stripAiHtml(aiContextHtmlRef.current || nativeHtml).slice(0, 5000);
+    return [
+      `当前文书：${docName}`,
+      patientLine,
+      existingText ? `现有正文（仅供理解上下文，不要整段照抄，更不要复述其中身份表头）：\n${existingText}` : '',
+      `本次只处理用户要求的题目/分节/字段；不要补写其他未要求的分节。写作要求：${input}`,
+    ].filter(Boolean).join('\n\n');
+  };
+
+  const handleAiSend = async () => {
+    const input = aiInput.trim();
+    if (!input || aiLoading) return;
+    setAiLoading(true);
+    const nextUser: AiMessage = { role: 'user', content: input };
+    const nextMessages = [...aiMessages, nextUser];
+    setAiMessages(nextMessages);
+    setAiInput('');
+    try {
+      const system = [
+        '你是医院电子病历写作助手。只输出可直接写入当前文书的中文病历内容；只处理用户本次指定的题目/分节/字段，不撰写其他分节或其他字段，不复述表头身份信息，不输出标题、签名区、Markdown 代码围栏或“以下是”之类的解释。',
+        '身份、编号、日期、签名等短字段只输出该字段所需值；病史、经过、记录、意见等叙事/正文类内容应完整、具体，默认不少于 5300 汉字，分段落充分展开；叙事正文只用“患者”指代，不要复述姓名、性别、年龄、床号、住院号、科室、病区或诊断全称。',
+        '保持病历客观、规范；不得编造未提供的检查结果、诊断或用药；不确定的内容用“待补充”。',
+      ].join('\n');
+      const messages: AiMessage[] = [
+        ...nextMessages.slice(0, -1),
+        { role: 'user', content: buildAiUserPrompt(input) },
+      ];
+      const countHan = (text: string) => (text.match(/[\u4e00-\u9fff]/g) || []).length;
+      const narrative = /病史|现病史|既往史|个人史|家族史|经过|病程|讨论|会诊|意见|小结|护理|评估|检查所见|查体|诊断依据|鉴别诊断|备注|补充/.test(input);
+      const workingMessages = [...messages];
+      let reply = '';
+      for (let round = 0; round < 4; round += 1) {
+        const res = await aiChat({ system, messages: workingMessages, temperature: 0.25, maxTokens: 16000 });
+        const rawReply = cleanDocMarkdown(stripThink(res.reply || ''));
+        const part = sanitizeNarrativeIdentity(rawReply, currentPatient);
+        reply = round === 0 ? part : `${reply}\n${part}`;
+        workingMessages.push({ role: 'assistant', content: part });
+        const han = countHan(reply);
+        if (!narrative || han >= 5300 || round === 3) break;
+        workingMessages.push({
+          role: 'user',
+          content: `继续围绕当前题目续写：当前正文约 ${han} 个汉字，需补足到不少于 5300 个汉字；请换用尚未展开的角度补充，不要重复上文已写段落，不要新增其他分节，不要复述表头身份信息，不要输出标题或签名区。`,
+        });
+      }
+      reply = dedupeNarrativeBlocks(reply);
+      if (!reply) throw new Error('AI 未返回内容');
+      const nextAll = [...nextMessages, { role: 'assistant' as const, content: reply }];
+      setAiMessages(nextAll);
+      persistAiHistory(nextAll);
+    } catch (err) {
+      console.error('AI 对话失败', err);
+      toast.error(err instanceof Error ? err.message : 'AI 生成失败，请检查本地模型是否启动');
+    } finally {
+      setAiLoading(false);
+    }
+  };
+
+  const escapeAiHtml = (text: string) => text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+
+  const insertAiReply = (text: string) => {
+    const content = text.trim();
+    if (!content) return;
+    if (nativeMode) {
+      const paragraphs = content.split(/\n+/).filter(Boolean)
+        .map((line) => `<p>${escapeAiHtml(line)}</p>`)
+        .join('');
+      setNativeHtml((prev) => `${prev}${paragraphs}`);
+    } else {
+      sendBridgeMessage({ type: 'emr:aiInsert', text: content });
+    }
+    toast.success('AI 内容已追加到当前文书');
+  };
+
   useEffect(() => {
     const onMessage = (e: MessageEvent) => {
       const d = (e.data || {}) as Record<string, unknown>;
@@ -381,24 +626,23 @@ export default function EmrWorkbenchPage() {
         setNativeMode(false);
         sendBridgeMessage({ type: 'emr:templates', templates: bridgeTemplates });
         sendBridgeMessage({ type: 'emr:patient', patient: patientBridgeInfo });
+        const autoTpl = autoDocId ? docTemplates.find((t) => String(t.id) === String(autoDocId)) : undefined;
+        if (autoTpl) openTemplateInRichEditor(autoTpl);
         return;
       }
       if (type === 'emr:needTemplate') {
-        const tpl = docTemplates.find((t) => String(t.id) === String(d.id || ''));
-        if (!tpl) return;
-        currentDocRef.current = { id: tpl.id, name: tpl.name };
-        const html = generateFullDocumentHtml(tpl, {
-          name: patientBridgeInfo.name,
-          gender: patientBridgeInfo.gender,
-          age: patientBridgeInfo.age,
-          inpatientNo: patientBridgeInfo.inpatientNo,
-          dept: patientBridgeInfo.dept,
-          ward: patientBridgeInfo.ward,
-          bedNo: patientBridgeInfo.bedNo,
-          admissionDate: patientBridgeInfo.admissionDate,
-          dischargeDate: patientBridgeInfo.dischargeDate,
-        });
-        sendBridgeMessage({ type: 'emr:template', id: tpl.id, name: tpl.name, html });
+        const requestedId = String(d.id || '');
+        const requestedName = String(d.name || '').trim();
+        const tpl =
+          docTemplates.find((t) => String(t.id) === requestedId) ||
+          (requestedName ? docTemplates.find((t) => t.name === requestedName) : undefined) ||
+          (requestedName ? docTemplates.find((t) => t.name.includes(requestedName) || requestedName.includes(t.name)) : undefined);
+        if (!tpl) {
+          logger.warn('[EMR] 未匹配到文书模板', { requestedId, requestedName });
+          toast.error(`未找到文书：${requestedName || requestedId}`);
+          return;
+        }
+        openTemplateInRichEditor(tpl);
         return;
       }
       if (type === 'emr:loaded') {
@@ -410,12 +654,17 @@ export default function EmrWorkbenchPage() {
         return;
       }
       if (type === 'emr:html') {
+        const rid = typeof d.rid === 'string' ? d.rid : '';
+        if (rid.startsWith('aiCtx_') && rid === aiCtxRidRef.current) {
+          aiContextHtmlRef.current = typeof d.html === 'string' ? d.html : '';
+          return;
+        }
         void saveDocHtml(typeof d.html === 'string' ? d.html : '');
       }
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [bridgeTemplates, patientBridgeInfo, saveDocHtml]);
+  }, [bridgeTemplates, patientBridgeInfo, saveDocHtml, openTemplateInRichEditor, autoDocId]);
 
   useEffect(() => {
     sendBridgeMessage({ type: 'emr:patient', patient: patientBridgeInfo });
@@ -438,25 +687,9 @@ export default function EmrWorkbenchPage() {
     setSelectedGroupName(group.name);
   };
 
-  /* 内置富文本内核：点本院文书 → 用结构化模板生成整份文书 HTML 放进画布 */
+  /* 内置富文本内核：点本院文书 → 在当前富文本画布打开模板 HTML，不再跳转填空式表单 */
   const handleNativeTemplateClick = (tpl: { id: number; name: string }) => {
-    const full = docTemplates.find((t) => t.id === tpl.id);
-    if (!full) return;
-    nativeDocRef.current = { id: full.id, name: full.name };
-    setNativeDocName(full.name);
-    setNativeHtml(
-      generateFullDocumentHtml(full, {
-        name: patientBridgeInfo.name,
-        gender: patientBridgeInfo.gender,
-        age: patientBridgeInfo.age,
-        inpatientNo: patientBridgeInfo.inpatientNo,
-        dept: patientBridgeInfo.dept,
-        ward: patientBridgeInfo.ward,
-        bedNo: patientBridgeInfo.bedNo,
-        admissionDate: patientBridgeInfo.admissionDate,
-        dischargeDate: patientBridgeInfo.dischargeDate,
-      })
-    );
+    openTemplateInRichEditor(tpl);
   };
 
   const handlePatientClick = (patient: GlobalPatient) => {
@@ -500,22 +733,23 @@ export default function EmrWorkbenchPage() {
         toast.warning('该记录没有可打开的编辑器内容');
         return;
       }
-      if (nativeMode) {
-        nativeDocRef.current = {
-          id: doc.docId || record?.docId || recordId,
-          name: doc.docName || record?.templateName || '已保存文书',
-        };
-        setNativeDocName(nativeDocRef.current.name);
-        setNativeHtml(doc.richHtml);
+      const recordDocId = doc.docId || record?.docId || recordId;
+      const recordName = doc.docName || record?.templateName || '已保存文书';
+      const richHtml = doc.richHtml || (doc as { rich_html?: string }).rich_html || '';
+      if (!richHtml) {
+        navigate(`/hospital/emr/center/${recordDocId}/${recordId}`);
         toast.success('已打开已保存文书');
         return;
       }
-      currentDocRef.current = { id: doc.docId || record?.docId || recordId, name: doc.docName || record?.templateName || '已保存文书' };
+      currentDocRef.current = { id: recordDocId, name: recordName };
+      nativeDocRef.current = { id: recordDocId, name: recordName };
+      setNativeDocName(recordName);
+      setNativeHtml(richHtml);
       sendBridgeMessage({
         type: 'emr:loadHtml',
-        html: doc.richHtml,
-        code: doc.docId,
-        name: currentDocRef.current.name,
+        html: richHtml,
+        code: `DOC_${recordDocId}`,
+        name: recordName,
       });
       toast.success('已打开已保存文书');
     } catch (err) {
@@ -565,18 +799,21 @@ export default function EmrWorkbenchPage() {
   };
 
   const leftWidth = leftCollapsed ? 0 : 220;
-  const rightWidth = rightCollapsed ? 0 : 320;
+  const embeddedHm = isLocalHost && !nativeMode;
+  const rightPanelWidth = embeddedHm ? 260 : 320;
+  const rightWidth = rightCollapsed ? 0 : rightPanelWidth;
 
   return (
     <TooltipProvider delayDuration={200}>
       <div
         style={{
-          position: 'fixed',
-          inset: 0,
-          width: '100vw',
-          height: '100vh',
+          position: 'relative',
+          inset: 'auto',
+          width: '100%',
+          height: '100%',
+          minHeight: '100%',
           background: '#f3f5f7',
-          zIndex: 50,
+          zIndex: 1,
           display: 'flex',
           flexDirection: 'column',
           overflow: 'hidden',
@@ -628,6 +865,22 @@ export default function EmrWorkbenchPage() {
             )}
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            {aiEnabled && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={openAiDialog}
+                    className="gap-1.5 h-8"
+                  >
+                    <Sparkles size={14} />
+                    AI 对话
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>打开 AI 病历写作对话，保留本次文书历史对话</TooltipContent>
+              </Tooltip>
+            )}
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
@@ -1023,7 +1276,13 @@ export default function EmrWorkbenchPage() {
                         正在编辑：{nativeDocName}
                       </div>
                     )}
-                    <RichTextEditor value={nativeHtml} onChange={setNativeHtml} />
+                    <RichTextEditor
+                      value={nativeHtml}
+                      onChange={setNativeHtml}
+                      enableAi={aiEnabled}
+                      aiDocName={nativeDocName}
+                      aiPatient={patientBridgeInfo}
+                    />
                   </div>
                 </div>
               ) : (
@@ -1078,8 +1337,8 @@ export default function EmrWorkbenchPage() {
           <div
             style={{
               width: rightWidth,
-              minWidth: rightCollapsed ? 0 : 320,
-              maxWidth: rightCollapsed ? 0 : 320,
+              minWidth: rightCollapsed ? 0 : rightPanelWidth,
+              maxWidth: rightCollapsed ? 0 : rightPanelWidth,
               transition: 'width 0.2s ease, min-width 0.2s ease',
               background: '#ffffff',
               borderLeft: '1px solid #e4e7ed',
@@ -1447,6 +1706,143 @@ export default function EmrWorkbenchPage() {
               >
                 打开独立编辑器
               </Button>
+            </div>
+          </div>
+        </div>
+      )}
+      {aiOpen && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(15,23,42,0.45)',
+            zIndex: 90,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+          onClick={() => { if (!aiLoading) setAiOpen(false); }}
+        >
+          <div
+            style={{
+              width: 640,
+              maxWidth: '92vw',
+              height: '78vh',
+              background: '#fff',
+              borderRadius: 12,
+              display: 'flex',
+              flexDirection: 'column',
+              boxShadow: '0 20px 45px rgba(15,23,42,0.25)',
+              overflow: 'hidden',
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                padding: '14px 18px',
+                borderBottom: '1px solid #e4e7ed',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 16, fontWeight: 600, color: '#1e293b' }}>
+                <Sparkles size={16} />
+                AI 病历对话
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <Button variant="outline" size="sm" onClick={clearAiHistory} disabled={aiLoading || aiMessages.length === 0}>
+                  清空记录
+                </Button>
+                <Button variant="ghost" size="sm" onClick={() => { if (!aiLoading) setAiOpen(false); }}>
+                  <X size={14} />
+                </Button>
+              </div>
+            </div>
+
+            <div
+              style={{
+                flex: 1,
+                overflow: 'auto',
+                padding: '16px 18px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 14,
+                background: '#f8fafc',
+              }}
+            >
+              {aiMessages.length === 0 && (
+                <div style={{ textAlign: 'center', color: '#94a3b8', fontSize: 13, marginTop: 36 }}>
+                  可直接描述需要补写的章节，例如：根据患者现有病史补写今天的日常病程记录，包含主诉、查体、处理意见。
+                </div>
+              )}
+              {aiMessages.map((msg, idx) => (
+                <div
+                  key={`${msg.role}-${idx}`}
+                  style={{
+                    alignSelf: msg.role === 'user' ? 'flex-end' : 'flex-start',
+                    maxWidth: '82%',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 6,
+                  }}
+                >
+                  <div
+                    style={{
+                      padding: '10px 12px',
+                      borderRadius: 10,
+                      fontSize: 13,
+                      lineHeight: 1.7,
+                      whiteSpace: 'pre-wrap',
+                      color: msg.role === 'user' ? '#fff' : '#1e293b',
+                      background: msg.role === 'user' ? '#2563eb' : '#fff',
+                      border: msg.role === 'user' ? 'none' : '1px solid #e2e8f0',
+                    }}
+                  >
+                    {msg.content}
+                  </div>
+                  {msg.role === 'assistant' && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => insertAiReply(msg.content)}
+                      style={{ alignSelf: 'flex-start' }}
+                    >
+                      插入到当前文书
+                    </Button>
+                  )}
+                </div>
+              ))}
+              {aiLoading && (
+                <div style={{ alignSelf: 'flex-start', color: '#64748b', fontSize: 13 }}>AI 正在撰写…</div>
+              )}
+            </div>
+
+            <div style={{ padding: '12px 18px 14px', borderTop: '1px solid #e4e7ed', background: '#fff' }}>
+              <textarea
+                value={aiInput}
+                onChange={(e) => setAiInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) void handleAiSend();
+                }}
+                placeholder="输入写作要求，Ctrl/⌘ + Enter 发送；历史对话会保留在本文书中"
+                style={{
+                  width: '100%',
+                  minHeight: 72,
+                  resize: 'none',
+                  borderRadius: 10,
+                  border: '1px solid #cbd5e1',
+                  padding: '10px 12px',
+                  fontSize: 13,
+                  outline: 'none',
+                }}
+              />
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 10 }}>
+                <span style={{ fontSize: 11, color: '#94a3b8' }}>AI 内容为辅助草稿，插入后请医师核对修改再保存。</span>
+                <Button size="sm" onClick={() => void handleAiSend()} disabled={aiLoading || !aiInput.trim()}>
+                  {aiLoading ? '生成中…' : '发送'}
+                </Button>
+              </div>
             </div>
           </div>
         </div>

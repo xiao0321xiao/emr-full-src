@@ -12,6 +12,9 @@ export interface AiChatOptions {
   system?: string;
   temperature?: number;
   maxTokens?: number;
+  /** 联网检索关键词；传入后后端先检索公开资料并拼入上下文 */
+  searchQuery?: string;
+  searchCount?: number;
 }
 
 export interface AiChatResult {
@@ -36,6 +39,14 @@ export async function aiChat(options: AiChatOptions): Promise<AiChatResult> {
     return response.data as AiChatResult;
   } catch (error) {
     logger.error('调用云端大模型失败', error);
-    throw error;
+    const data = (error as { response?: { data?: unknown } })?.response?.data as
+      | { error?: unknown; detail?: unknown }
+      | undefined;
+    const upstream = data?.error ?? data?.detail;
+    const message =
+      typeof upstream === 'string' && upstream.trim()
+        ? upstream
+        : (error as { message?: string })?.message || '调用大模型失败';
+    throw new Error(message);
   }
 }

@@ -13,7 +13,7 @@ import { Home, Printer, Image, FileText, Loader2, ArrowLeft, AlertTriangle, X, E
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
 import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
-import { ensureScaleWithQuestions } from '@client/src/utils/scale-generic-template';
+import { ensureScaleWithQuestions, legacyScaleFromRecord } from '@client/src/utils/scale-generic-template';
 import { DEFAULT_DOCTORS } from '@client/src/data/doctors';
 
 const ReportPage: React.FC = () => {
@@ -122,6 +122,13 @@ const ReportPage: React.FC = () => {
   const scale = useMemo(() => {
     if (!record) return null;
 
+    const answersCount = Array.isArray(record.answers) ? record.answers.length : 0;
+
+    // 旧记录曾把 DAST-20 答案存到 dast 键；答案长度为 20 时按 DAST-20 配置展示与计分。
+    if (record.scaleKey === 'dast' && scales.dast_full && answersCount === scales.dast_full.total) {
+      return ensureScaleWithQuestions(scales.dast_full);
+    }
+
     // 1. 先在完整量表中查找
     if (scales[record.scaleKey]) {
       return ensureScaleWithQuestions(scales[record.scaleKey]);
@@ -142,19 +149,20 @@ const ReportPage: React.FC = () => {
         intro: `本量表为${examMatch.name}，用于评估相关心理状态。`,
         questions: [],
         scoreRule: { levels: [] },
+        legacyRecord: true,
       };
       return ensureScaleWithQuestions(minimal);
     }
 
-    return null;
+    return legacyScaleFromRecord(record);
   }, [record]);
 
-  // 基本字段校验：旧记录可能缺关键字段
-  const isRecordIncomplete = record && (
-    typeof record.totalScore !== 'number' ||
-    !record.resultLevel ||
-    !record.resultDiagnosis
-  );
+  // 基本字段校验：未完成历史答卷允许 totalScore/rawScore 为 null，
+  // 只要保留等级就进入完整报告页，由报告层展示缺失分数横线与历史结果兜底。
+  const isRecordIncomplete = record && !record.resultLevel;
+  // 双签只读回显：优先记录已保存的测试人/复核人，缺失回退当前登录医生
+  const testerName = record?.testerName || signDoctorName;
+  const reviewerName = record?.reviewerName || signDoctorName;
 
   // 报告渲染错误的兜底 UI
   const reportErrorFallback = (params: { error: unknown }) => {
@@ -344,7 +352,8 @@ const ReportPage: React.FC = () => {
               scale={scale}
               record={record}
               showReliability={showReliability}
-              signDoctorName={signDoctorName}
+              testerName={testerName}
+              reviewerName={reviewerName}
             />
           </ErrorBoundary>
         )}
@@ -438,7 +447,8 @@ const ReportPage: React.FC = () => {
                     scale={scale}
                     record={record}
                     showReliability={showReliability}
-                    signDoctorName={signDoctorName}
+                    testerName={testerName}
+                    reviewerName={reviewerName}
                   />
                 </ErrorBoundary>
               )}

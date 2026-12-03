@@ -71,7 +71,7 @@ const emptyItem = (): SettlementItem => ({
 
 export default function SettlementPage() {
   const [settlements, setSettlements] = useInsuranceStorage<Settlement[]>('settlements', []);
-  const [audits, setAudits] = useInsuranceStorage<any[]>('audits', []); // eslint-disable-line
+  const [audits, setAudits] = useInsuranceStorage<any[]>('audits', []);
 
   const [searchKeyword, setSearchKeyword] = useState('');
   const [visitTypeFilter, setVisitTypeFilter] = useState('all');

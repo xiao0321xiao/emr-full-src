@@ -11,8 +11,9 @@ const BASE = '/api/clinic/custom-diagnoses';
 export async function listCustomDiagnoses(department?: string): Promise<CustomDiagnosis[]> {
   const params: Record<string, string> = {};
   if (department) params.department = department;
-  const res = await axiosForBackend.get<ListCustomDiagnosesResponse>(BASE, { params });
-  return res.data.items;
+  const res = await axiosForBackend.get<ListCustomDiagnosesResponse | CustomDiagnosis[]>('/api/clinic/custom-diagnoses', { params });
+  const raw = res.data;
+  return Array.isArray(raw) ? raw : raw.items;
 }
 
 export async function createCustomDiagnosis(data: CreateCustomDiagnosisRequest): Promise<CustomDiagnosis> {

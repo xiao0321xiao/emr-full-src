@@ -24,6 +24,7 @@ export function formDataToHtml(
   const isSignatureField = (field: DocField): boolean => {
     if (field.type === 'doctor') return true;
     if (field.type === 'assessor') return true;
+    if (field.type === 'signature') return true;
     if (field.type === 'text' && /签名|签字/.test(field.label)) return true;
     return false;
   };

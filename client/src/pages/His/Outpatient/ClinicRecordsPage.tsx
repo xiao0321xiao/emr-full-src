@@ -22,6 +22,7 @@ import {
   } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
+import { resolveShareUrl } from '@client/src/utils/share-url';
 import { toast } from 'sonner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
@@ -296,7 +297,7 @@ const ASSESSMENT_EXAM_ITEMS: ExamItem[] = [
     subCategory: '',
     aliases: [],
   },
-  ...SCALE_LIST_FOR_EXAM.map((s) => ({
+  ...SCALE_LIST_FOR_EXAM.filter((s) => !s.noQuestions).map((s) => ({
     id: `scale:${s.key}`,
     name: s.name,
     code: s.key.toUpperCase(),
@@ -2137,7 +2138,7 @@ export default function ClinicRecordsPage() {
       pendingKeys = scaleKeys.filter((k) => !doneKeys.has(k.toLowerCase()));
       if (pendingKeys.length === 0) return null;
     }
-    const qrUrl = resolveAppUrl(
+    const qrUrl = resolveShareUrl(
       `/clinic/assessment-task?scales=${pendingKeys.join(',')}&clinicRecordId=${detailRecord.id}`,
     );
     return (
@@ -4418,7 +4419,7 @@ export default function ClinicRecordsPage() {
                      >
                        <div className="flex-1 min-w-0">
                          <div className="text-sm font-medium text-slate-800 truncate">
-                           登记号：{cert.registrationNo || '-'}
+                           登记号：{cert.registrationNo || `ZZ${(cert.id || '').slice(-8).toUpperCase()}`}
                          </div>
                          <div className="text-xs text-slate-500 mt-1">
                            开具时间：{cert.createdAt ? formatDate(cert.createdAt) : '-'}
@@ -4750,6 +4751,7 @@ export default function ClinicRecordsPage() {
            <div className="flex-1 overflow-y-auto border border-slate-200 rounded-lg">
              {(() => {
                const filtered = SCALE_LIST_FOR_EXAM.filter((s) => {
+                 if (s.noQuestions) return false;
                  if (scaleDialogCategory !== 'all' && s.category !== scaleDialogCategory) return false;
                  if (!scaleDialogKeyword.trim()) return true;
                  const kw = scaleDialogKeyword.toLowerCase();

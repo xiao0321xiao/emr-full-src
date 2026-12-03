@@ -55,7 +55,6 @@
   opacity: 1;
   transition: none !important;
   filter: none;
-  content-visibility: auto;
 }
 
 .doc-print-header .doc-hospital-emblem {

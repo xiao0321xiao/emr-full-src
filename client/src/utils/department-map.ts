@@ -6,6 +6,7 @@
 const DEPARTMENT_MAP: Record<string, string> = {
   // 精神心理相关
   psychiatry: '精神科',
+  'psycho-psychology': '精神心理科',
   psychopharmacology: '精神药理学',
   psychopharma: '精神药理学',
   psychology: '心理科',

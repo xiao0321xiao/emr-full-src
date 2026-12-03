@@ -23,8 +23,8 @@ export function printFullHtml(fullHtml: string, title = '打印'): void {
   iframe.style.top = '0';
   iframe.style.width = '210mm';
   iframe.style.height = '297mm';
-  iframe.style.zIndex = '-1';
-  iframe.style.opacity = '0';
+  iframe.style.zIndex = '0';
+  iframe.style.opacity = '1';
   iframe.style.pointerEvents = 'none';
   document.body.appendChild(iframe);
 
@@ -39,7 +39,10 @@ export function printFullHtml(fullHtml: string, title = '打印'): void {
   doc.write(fullHtml);
   doc.close();
 
+  let printed = false;
   const doPrint = (): void => {
+    if (printed) return;
+    printed = true;
     try {
       win.focus();
       win.print();
@@ -65,13 +68,14 @@ export function printFullHtml(fullHtml: string, title = '打印'): void {
       });
     });
 
-    Promise.all([fontsReady, ...imgPromises])
+    const ready = Promise.all([fontsReady, ...imgPromises])
+      .catch(() => undefined);
+
+    Promise.race([ready, new Promise((resolve) => setTimeout(resolve, 1200))])
       .then(() => {
-        setTimeout(doPrint, 200);
-      })
-      .catch(() => {
-        setTimeout(doPrint, 300);
+        setTimeout(doPrint, 100);
       });
+    setTimeout(doPrint, 1500);
   };
 
   if (doc.readyState === 'complete') {
@@ -115,26 +119,20 @@ export function getPrintHeaderCss(): string {
     font-weight: 500;
     padding-left: 2px;
   }
-  .print-patient-bar { display: flex; justify-content: space-between; align-items: stretch; font-size: 11.5px; color: #1a202c; padding: 4px 0; line-height: 1.5; font-family: "SimSun", "宋体", serif; gap: 0; border-bottom: 1.5px solid #334155; }
-  .print-patient-bar .print-info-item {
-    flex: 1 1 0;
-    border: 1px solid #334155;
-    border-right: none;
-    padding: 2px 6px;
-    text-align: center;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    font-size: 11.5px;
-    line-height: 1.5;
-    box-sizing: border-box;
-    display: flex;
+  .print-patient-bar { display: block; font-size: 13px; color: #000; padding: 4px 0; line-height: 1.8; font-family: "SimSun", "宋体", serif; }
+  .print-info-row { display: flex; flex-wrap: wrap; align-items: center; }
+  .print-info-row + .print-info-row { margin-top: 2px; }
+  .print-info-item {
+    display: inline-flex;
     align-items: center;
-    justify-content: center;
+    white-space: nowrap;
+    margin-right: 16px;
+    font-size: 13px;
+    line-height: 1.8;
+    box-sizing: border-box;
   }
-  .print-patient-bar .print-info-item:first-child { border-left: 1px solid #334155; }
-  .print-patient-bar .print-info-label { font-weight: 700; margin-right: 2px; }
-  .print-patient-bar .print-info-value { flex: none; }
+  .print-info-label { font-weight: 700; margin-right: 2px; }
+  .print-info-value { flex: none; }
   `;
 }
 
@@ -242,16 +240,29 @@ export function buildPrintSignatureBlock(
       <div class="print-sign-row">
         <span class="print-sign-label">${signLabel}：</span>
         <span class="print-sign-value">
-          <span class="print-sign-name">${doctorName || ''}</span>
+          <span class="print-sign-name">${escapePrintHtml(doctorName)}</span>
           ${signImgUrl ? `<img class="print-sign-img" src="${signImgUrl}" alt="医师签名" />` : ''}
         </span>
       </div>
       <div class="print-sign-row">
         <span class="print-sign-label">${dateLabel}：</span>
-        <span class="print-sign-value">${dateValue || ''}</span>
+        <span class="print-sign-value">${escapePrintHtml(dateValue)}</span>
       </div>
     </div>
   `;
+}
+
+/**
+ * 打印/导出 HTML 字符串前的通用转义：先转义 &，再转 < > 与引号，
+ * 避免正文里的特殊字符破坏打印 HTML 结构或被当成标签解析。
+ */
+export function escapePrintHtml(str: string | number | undefined | null): string {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 export interface PrintInfoItem {
@@ -259,13 +270,27 @@ export interface PrintInfoItem {
   value: string | number;
 }
 
-export function buildPrintInfoBar(items: PrintInfoItem[]): string {
-  if (!items || items.length === 0) return '';
-  const cells = items.map((item: PrintInfoItem): string => `
-    <div class="print-info-item">
-      <span class="print-info-label">${item.label}：</span>
-      <span class="print-info-value">${item.value ?? ''}</span>
+function renderPrintInfoItem(item: PrintInfoItem): string {
+  return `
+    <div class="print-info-item" style="display:inline-flex;align-items:center;white-space:nowrap;margin-right:16px;font-size:13px;line-height:1.8;box-sizing:border-box;">
+      <span class="print-info-label" style="font-weight:700;flex:none;">${item.label}：</span>
+      <span class="print-info-value" style="flex:none;">${escapePrintHtml(item.value)}</span>
     </div>
-  `).join('');
-  return `<div class="print-patient-bar">${cells}</div>`;
+  `;
+}
+
+const INFO_ROW_STYLE = 'display:flex;flex-wrap:wrap;align-items:center;row-gap:2px;';
+
+/**
+ * 构建打印版患者信息栏。
+ * 默认前 splitIndex 项排第一行，其余项排第二行，复刻屏幕表头的两行宽松排版（无边框、不截断）。
+ */
+export function buildPrintInfoBar(items: PrintInfoItem[], splitIndex = 6): string {
+  if (!items || items.length === 0) return '';
+  const first = items.slice(0, splitIndex);
+  const rest = items.slice(splitIndex);
+  const rows: string[] = [];
+  if (first.length) rows.push(`<div class="print-info-row" style="${INFO_ROW_STYLE}">${first.map(renderPrintInfoItem).join('')}</div>`);
+  if (rest.length) rows.push(`<div class="print-info-row" style="${INFO_ROW_STYLE}margin-top:2px;">${rest.map(renderPrintInfoItem).join('')}</div>`);
+  return `<div class="print-patient-bar" style="display:block;font-size:13px;color:#000;padding:4px 0;line-height:1.8;font-family:'SimSun','宋体',serif;">${rows.join('')}</div>`;
 }

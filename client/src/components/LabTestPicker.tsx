@@ -154,7 +154,6 @@ export function LabTestPicker({
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, activeTab, retryKey]);
 
   const loincClassList = useMemo(

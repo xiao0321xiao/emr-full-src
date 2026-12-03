@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
-import type { ScaleConfig } from '@client/src/data/scales';
+import type { ScaleConfig, ScaleAssessor } from '@client/src/data/scales';
 import { Image } from '@client/src/components/ui/image';
 
 const CATEGORY_GRADIENTS: Record<string, string> = {
@@ -32,7 +32,9 @@ function getScaleAbbreviation(key: string, name: string): string {
 export type ScaleCardDisplay = Pick<
   ScaleConfig,
   'key' | 'name' | 'category' | 'total' | 'briefIntro' | 'coverImage'
->;
+> & {
+  assessor?: ScaleAssessor;
+};
 
 interface ScaleCardProps {
   scale: ScaleCardDisplay;
@@ -80,6 +82,11 @@ const ScaleCard = ({ scale }: ScaleCardProps) => {
             {scale.total}题
           </span>
         </div>
+        {scale.assessor === 'informant' && (
+          <span className="self-start mb-2 text-xs px-2 py-0.5 rounded-lg bg-[#fffaf0] text-[#dd6b20] font-medium">
+            由家长/教师/家属填写
+          </span>
+        )}
         <p className="text-sm text-[#4a5568] leading-relaxed mb-4 line-clamp-3 flex-1">
           {scale.briefIntro}
         </p>

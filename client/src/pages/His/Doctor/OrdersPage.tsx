@@ -4,7 +4,8 @@ import ListLoader from '@client/src/components/ListLoader';
 import { toast } from 'sonner';
 import * as api from '@client/src/api';
 import { logger } from '@lark-apaas/client-toolkit/logger';
-import type { HisInpatient, HisOrder } from '@shared/api.interface';
+import type { HisInpatient, HisOrder, CreateHisOrderRequest } from '@shared/api.interface';
+import type { Patient } from '@client/src/data/patients';
 import { showConfirm } from '@lark-apaas/client-toolkit';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
@@ -25,7 +26,10 @@ import {
 } from '@client/src/data/drugs';
 import type { ExamItem } from '@client/src/data/exam-items';
 import { enrichDiagnosisText } from '@client/src/data/icd-search';
-import { Pill, Stethoscope, Heart, Sparkles, X, Syringe, AlertTriangle, CheckCircle2, Clock, DollarSign, Zap, ClipboardList, Printer, Eye, FileText, X as XIcon } from 'lucide-react';
+import { getAiHealth } from '@client/src/api/ai';
+import { generateOrderSuggestionText } from '@client/src/utils/ai-order-writer';
+import { parseAiOrderSuggestions, type AiOrderSuggestion } from '@client/src/utils/ai-orders';
+import { Pill, Stethoscope, Heart, Sparkles, X, Syringe, AlertTriangle, CheckCircle2, Clock, DollarSign, Zap, ClipboardList, Printer, Eye, FileText, X as XIcon, Loader2 } from 'lucide-react';
 import { SurgeryPicker } from '@client/src/components/SurgeryPicker';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { MedicationEditor, type MedicationItem } from '@client/src/components/medication/MedicationEditor';
@@ -308,6 +312,15 @@ export default function OrdersPage() {
   // 执行医嘱相关
   const [executingId, setExecutingId] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState(false);
+
+  // AI 开医嘱相关
+  const [aiAvailable, setAiAvailable] = useState(false);
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiPromptOpen, setAiPromptOpen] = useState(false);
+  const [aiPromptText, setAiPromptText] = useState('');
+  const [aiSuggestions, setAiSuggestions] = useState<AiOrderSuggestion[]>([]);
+  const [showAiOrderDialog, setShowAiOrderDialog] = useState(false);
+
   const { hospitalName, hospitalEnName } = useHospitalName();
 
   const HOSPITAL_NAME = '奶龙国第一人民医院';
@@ -339,6 +352,15 @@ export default function OrdersPage() {
     return () => {
       cancelled = true;
     };
+  }, []);
+
+  // 探测 AI 服务是否可用，不可用则隐藏 AI 入口
+  useEffect(() => {
+    let cancelled = false;
+    getAiHealth()
+      .then((h) => { if (!cancelled) setAiAvailable(Boolean(h?.enabled)); })
+      .catch(() => { if (!cancelled) setAiAvailable(false); });
+    return () => { cancelled = true; };
   }, []);
 
   // 加载医嘱列表
@@ -567,6 +589,164 @@ export default function OrdersPage() {
         ? prev.filter((i) => i !== item)
         : [...prev, item]
     );
+  };
+
+  /* ---------- AI 开医嘱 ---------- */
+  const AI_CATEGORY_TO_BACKEND: Record<string, CreateHisOrderRequest['orderCategory']> = {
+    '药物治疗': 'drug',
+    '检查化验': 'examination',
+    '护理常规': 'nursing',
+    '饮食': 'diet',
+    '手术相关': 'treatment',
+    '其他': 'treatment',
+  };
+
+  const detectTargetCategory = (prompt?: string): string => {
+    const t = String(prompt || '');
+    if (/检查|化验|检验|影像|心电|超声|B超|CT|核磁|MRI|胸片|X线|内镜|脑电|量表|测评/.test(t)) return '检查化验';
+    if (/护理|测血压|测体温|护理常规|护理级别/.test(t)) return '护理常规';
+    if (/饮食|膳食|营养|流质|半流质/.test(t)) return '饮食';
+    if (/手术|操作|处置/.test(t)) return '手术相关';
+    if (/用药|口服|注射|输液|肌注|静滴|静注|药片|胶囊|注射液/.test(t)) return '药物治疗';
+    return '';
+  };
+
+  const aiPatientContext = (): Patient | null => {
+    if (!selectedPatient) return null;
+    return {
+      id: selectedPatient.id,
+      patientNo: selectedPatient.inpatientNo,
+      inpatientNo: selectedPatient.inpatientNo,
+      name: selectedPatient.patientName,
+      gender: selectedPatient.gender || '',
+      age: selectedPatient.age || '',
+      phone: selectedPatient.phone || '',
+      idCard: selectedPatient.idCard || '',
+      address: selectedPatient.address || '',
+      department: selectedPatient.currentDeptName || '',
+      ward: selectedPatient.ward,
+      bedNo: selectedPatient.bedNo,
+      patientType: 'inpatient',
+      diagnosis: selectedPatient.diagnosis || '',
+    };
+  };
+
+  const reloadAiOrders = async () => {
+    if (!selectedPatient) return;
+    const queryType = activeTab === 'stat' ? 'temporary' : activeTab;
+    const data = await api.his.listOrders({
+      inpatientId: orderPatientId,
+      orderType: queryType as 'long_term' | 'temporary',
+    });
+    const enriched = enrichOrdersWithExtras(data);
+    setOrders(enriched);
+    syncOrdersToStorage(enriched);
+  };
+
+  const handleAiSuggest = async (doctorPrompt?: string): Promise<void> => {
+    if (!selectedPatient) {
+      toast.error('请先选择患者');
+      return;
+    }
+    if (aiLoading) return;
+    setAiLoading(true);
+    try {
+      const existing = orders.map((o) => o.content || '').filter(Boolean).join('；');
+      const targetCategory = detectTargetCategory(doctorPrompt);
+      const categoryConstraint = targetCategory
+        ? `【类别硬性约束】本次医生明确要求只开具「${targetCategory}」类医嘱；严禁开具其他类别。每条医嘱类别必须标注为「${targetCategory}」。`
+        : '依据患者病情综合开具各类医嘱。';
+      const text = await generateOrderSuggestionText({
+        patient: aiPatientContext(),
+        existingOrders: existing,
+        instruction: [
+          categoryConstraint,
+          doctorPrompt?.trim() ? `医生补充要求：${doctorPrompt.trim()}` : '',
+        ].filter(Boolean).join('\n'),
+      });
+      let suggestions = parseAiOrderSuggestions(text);
+      if (targetCategory) {
+        suggestions = suggestions.filter((s) => s.category === targetCategory);
+      }
+      if (suggestions.length === 0) {
+        toast.warning(targetCategory ? `AI 未生成符合「${targetCategory}」类别的医嘱，请补充具体项目后重试` : 'AI 未解析出可开具的医嘱，请补充病情后重试');
+        return;
+      }
+      setAiSuggestions(suggestions);
+      setShowAiOrderDialog(true);
+    } catch (e) {
+      logger.error('AI 开医嘱失败', e);
+      const err = e as { message?: string; response?: { status?: number; data?: { message?: string } } };
+      const reason = err?.response?.status === 503
+        ? '大模型服务未配置或不可用（需配置 LLM_API_URL）'
+        : String(err?.response?.data?.message || err?.message || '未知错误').slice(0, 120);
+      toast.error(`AI 生成医嘱建议失败：${reason}`);
+    } finally {
+      setAiLoading(false);
+    }
+  };
+
+  const openAiPrompt = (): void => {
+    if (!selectedPatient) {
+      toast.error('请先选择患者');
+      return;
+    }
+    if (!aiAvailable) {
+      toast.error('AI 服务未配置或不可用（线上需配置 LLM_API_URL / LLM_MODEL），请联系管理员');
+      return;
+    }
+    setAiPromptText('');
+    setAiPromptOpen(true);
+  };
+
+  const confirmAiPrompt = (): void => {
+    const prompt = aiPromptText;
+    setAiPromptOpen(false);
+    void handleAiSuggest(prompt);
+  };
+
+  const toggleAiSuggestion = (idx: number): void => {
+    setAiSuggestions((prev) => prev.map((s, i) => (i === idx ? { ...s, selected: !s.selected } : s)));
+  };
+
+  const confirmAiOrders = async (): Promise<void> => {
+    const picked = aiSuggestions.filter((s) => s.selected);
+    if (picked.length === 0) {
+      toast.error('请至少勾选一条医嘱');
+      return;
+    }
+    if (!selectedPatient) {
+      toast.error('请先选择患者');
+      return;
+    }
+    for (const s of picked) {
+      const orderCategory = AI_CATEGORY_TO_BACKEND[s.category] || 'treatment';
+      const orderType: 'long_term' | 'temporary' = ['检查化验', '手术相关', '其他'].includes(s.category)
+        ? 'temporary'
+        : 'long_term';
+      try {
+        await api.his.createOrder({
+          inpatientId: orderPatientId,
+          orderType,
+          orderCategory,
+          content: s.content,
+          dosage: s.dosage && s.dosage !== '-' ? s.dosage : undefined,
+          frequency: s.frequency && s.frequency !== '-' ? s.frequency : undefined,
+          route: s.route && s.route !== '-' ? s.route : undefined,
+          doctorName: doctorName || undefined,
+        });
+      } catch (err) {
+        logger.error(`AI 医嘱「${s.content}」保存失败`, err);
+      }
+    }
+    try {
+      await reloadAiOrders();
+    } catch (err) {
+      logger.error('刷新 AI 医嘱列表失败', err);
+    }
+    setShowAiOrderDialog(false);
+    setAiSuggestions([]);
+    toast.success('AI 建议医嘱已开具，请核对');
   };
 
   const handleSubmit = async () => {
@@ -1681,6 +1861,16 @@ export default function OrdersPage() {
 
                 {/* 提交按钮 */}
                 <div className="mt-4 flex justify-end gap-2">
+                  {aiAvailable && (
+                    <button
+                      type="button"
+                      onClick={openAiPrompt}
+                      className="mr-auto inline-flex items-center gap-1.5 px-4 py-2 border border-blue-200 text-blue-600 text-sm font-medium rounded-md hover:bg-blue-50 transition-colors"
+                    >
+                      <Sparkles size={14} />
+                      AI 开医嘱
+                    </button>
+                  )}
                   <button
                     onClick={resetForm}
                     className="px-4 py-2 border border-slate-200 text-slate-600 text-sm font-medium rounded-md hover:bg-slate-50 transition-colors"
@@ -1743,6 +1933,103 @@ export default function OrdersPage() {
                   background: '#fff',
                 }}
               />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* AI 提要求弹窗 */}
+      {aiPromptOpen && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg shadow-xl w-[480px] overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-100 flex items-center gap-2">
+              <Sparkles size={16} className="text-blue-600" />
+              <span className="font-bold text-slate-900">AI 开医嘱 — 请补充病情或用药要求</span>
+            </div>
+            <div className="px-5 py-4">
+              <Textarea
+                value={aiPromptText}
+                onChange={(e) => setAiPromptText(e.target.value)}
+                rows={5}
+                placeholder="如：双相情感障碍躁狂发作，予心境稳定剂联合抗精神病药，辅助改善睡眠，避免重复已开药物……"
+                style={{ fontFamily: '"SimSun", "宋体", serif' }}
+              />
+            </div>
+            <div className="px-5 py-3 bg-slate-50 border-t border-slate-100 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setAiPromptOpen(false)}
+                className="px-4 py-2 border border-slate-200 text-slate-600 text-sm font-medium rounded-md hover:bg-slate-100 transition-colors"
+              >
+                取消
+              </button>
+              <button
+                type="button"
+                onClick={confirmAiPrompt}
+                disabled={aiLoading}
+                className="px-4 py-2 bg-[#3182ce] hover:bg-[#2c72b0] disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-sm font-medium rounded-md transition-colors inline-flex items-center gap-1.5"
+              >
+                {aiLoading && <Loader2 size={14} className="animate-spin" />}
+                {aiLoading ? '生成中...' : '确认生成'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* AI 医嘱建议勾选弹窗 */}
+      {showAiOrderDialog && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg shadow-xl w-[720px] max-w-[92vw] overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-100 flex items-center gap-2">
+              <Sparkles size={16} className="text-blue-600" />
+              <span className="font-bold text-slate-900">AI 医嘱建议（请核对勾选）</span>
+            </div>
+            <div className="px-5 py-3">
+              <div className="text-xs text-amber-600 mb-3">
+                AI 建议仅供参考，药品用法用量与检查项目需由医生核对后开具。
+              </div>
+              <div className="space-y-2 max-h-[50vh] overflow-y-auto">
+                {aiSuggestions.map((s, idx) => (
+                  <div key={idx} className="flex items-start gap-2 border border-slate-200 rounded-md p-2.5">
+                    <input
+                      type="checkbox"
+                      checked={s.selected}
+                      onChange={() => toggleAiSuggestion(idx)}
+                      className="mt-1"
+                    />
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-xs border border-slate-200 rounded px-1.5 py-0.5 text-slate-600">{s.category}</span>
+                        <span className="text-sm text-slate-800 break-all">{s.content}</span>
+                      </div>
+                      {(s.dosage || s.frequency || s.route) && (
+                        <div className="text-xs text-slate-500 mt-1">
+                          {[s.dosage && `剂量：${s.dosage}`, s.frequency && `频次：${s.frequency}`, s.route && `用法：${s.route}`]
+                            .filter(Boolean).join('　')}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="px-5 py-3 bg-slate-50 border-t border-slate-100 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowAiOrderDialog(false)}
+                className="px-4 py-2 border border-slate-200 text-slate-600 text-sm font-medium rounded-md hover:bg-slate-100 transition-colors"
+              >
+                取消
+              </button>
+              <button
+                type="button"
+                onClick={confirmAiOrders}
+                disabled={aiSuggestions.filter((s) => s.selected).length === 0}
+                className="px-4 py-2 bg-[#3182ce] hover:bg-[#2c72b0] disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-sm font-medium rounded-md transition-colors"
+              >
+                确认开具（{aiSuggestions.filter((s) => s.selected).length}）
+              </button>
             </div>
           </div>
         </div>

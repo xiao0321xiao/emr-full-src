@@ -23,6 +23,7 @@ export default function TransferPage() {
 
   const [selectedInpatient, setSelectedInpatient] = useState<HisInpatient | null>(null);
   const [toDeptId, setToDeptId] = useState('');
+  const [selectedDeptName, setSelectedDeptName] = useState('');
   const [toWard, setToWard] = useState('');
   const [wardOptions, setWardOptions] = useState<{ id: string; name: string }[]>([]);
   const [toBedId, setToBedId] = useState('');
@@ -64,6 +65,7 @@ export default function TransferPage() {
           api.his.listDepartments(),
         ]);
         setInpatients(inpatientRes.items);
+        // departments 仅用于解析科室名称；下拉由组件 source="clinical" 自行过滤
         setDepartments(depts);
       } catch (e: unknown) {
         logger.error('加载数据失败', e);
@@ -142,15 +144,16 @@ export default function TransferPage() {
   }, [targetBeds]);
 
   const targetDeptName = useMemo(() => {
-    return departments.find((d) => d.id === toDeptId)?.name || '';
-  }, [departments, toDeptId]);
+    return selectedDeptName || departments.find((d) => d.id === toDeptId)?.name || '';
+  }, [departments, toDeptId, selectedDeptName]);
 
   const handleBedChange = (bed: BedItem) => {
     setToBedId(bed.id);
   };
 
-  const handleDeptChange = (deptId: string, _deptName?: string) => {
+  const handleDeptChange = (deptId: string, deptName?: string) => {
     setToDeptId(deptId);
+    setSelectedDeptName(deptName || '');
     setToWard('');
     setToBedId('');
     if (selectedInpatient && deptId === selectedInpatient.currentDeptId) {
@@ -162,7 +165,7 @@ export default function TransferPage() {
 
   // 科室变化时生成对应病区列表（每临床科室 5 个病区）
   useEffect(() => {
-    const deptName = departments.find((d) => d.id === toDeptId)?.name;
+    const deptName = selectedDeptName || departments.find((d) => d.id === toDeptId)?.name;
     if (deptName) {
       // 先尝试从 beds.ts 的静态数据获取病区列表
       const staticWards = getWardsByDepartment(deptName);
@@ -181,7 +184,7 @@ export default function TransferPage() {
       setWardOptions([]);
       setToWard('');
     }
-  }, [toDeptId, departments]);
+  }, [toDeptId, departments, selectedDeptName]);
 
   const handleSubmit = async () => {
     if (!selectedInpatient) {
@@ -406,7 +409,7 @@ export default function TransferPage() {
                     value={toDeptId}
                     onChange={handleDeptChange}
                     placeholder="请选择科室"
-                    source={departments}
+                    source="clinical"
                   />
                 </div>
                 <div>

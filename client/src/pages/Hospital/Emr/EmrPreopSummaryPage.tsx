@@ -23,14 +23,16 @@ import {
   printDocument,
   getPrintSignBlockCss,
   buildPrintSignatureBlock,
+  escapePrintHtml,
 } from './utils/print-utils';
 import { Image } from '@client/src/components/ui/image';
 import PatientSelect from '@client/src/components/PatientSelect';
+import AiDocWriterPanel from '@client/src/components/emr/AiDocWriterPanel';
 import { type Patient } from '@client/src/data/patients';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { useEmrPatientSafe } from './EmrPatientContext';
-import { EmrSignatureBlock, formatDateTime, getNowDateTimeString } from './components/EmrDocumentHeader';
+import { EmrSignatureBlock, formatDateTime, getNowDateTimeString, getTodayDateString } from './components/EmrDocumentHeader';
 import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
 
 
@@ -153,7 +155,7 @@ export default function EmrPreopSummaryPage() {
   };
 
   const buildPrintHtml = (): string => {
-    const today = getNowDateTimeString();
+    const today = getTodayDateString();
     const hName = hospitalName || HOSPITAL_NAME;
     const hEn = hospitalEnName || HOSPITAL_EN;
     const emblemUrl = typeof window !== 'undefined'
@@ -193,14 +195,14 @@ export default function EmrPreopSummaryPage() {
       </div>
     </div>
     <div class="print-patient-info">
-      <div>姓名：${patient?.name || ''} &nbsp; 性别：${patient?.gender || ''} &nbsp; 年龄：${formatAge(patient?.age)}</div>
-      <div>${formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo })} &nbsp; 入院：${formatDateTime(patient?.admissionDate)}</div>
+      <div>姓名：${escapePrintHtml(patient?.name || '')} &nbsp; 性别：${escapePrintHtml(patient?.gender || '')} &nbsp; 年龄：${formatAge(patient?.age)}</div>
+      <div>${formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo }, { escape: true })} &nbsp; 入院：${formatDateTime(patient?.admissionDate)}</div>
     </div>
   </div>
   <div style="width:100%;height:2px;background:#1f2937;margin:12px 0 20px;display:block;-webkit-print-color-adjust:exact;print-color-adjust:exact;"></div>
   <h1 class="print-title">术 前 小 结</h1>
   <div class="print-body">
-    <pre class="print-pre">${content.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>
+    <pre class="print-pre">${escapePrintHtml(content)}</pre>
   </div>
   ${buildPrintSignatureBlock(signingDoctor, signImgUrl, today)}
 </body></html>
@@ -366,7 +368,7 @@ export default function EmrPreopSummaryPage() {
               signingDoctor={signingDoctor}
               signatureImgSrc={signingDoctor ? getSignatureByName(signingDoctor, 'doctor') : undefined}
               dateValue={getNowDateTimeString()}
-              editable={!signingDoctor}
+              editable
               onSelectDoctor={(name: string) => {
                 setSigningDoctor(name);
                 toast.success('医师签名成功');
@@ -380,7 +382,13 @@ export default function EmrPreopSummaryPage() {
         </CardContent>
       </Card>
 
-
+      <AiDocWriterPanel
+        docKey="preop_summary"
+        docTitle="术前小结"
+        patient={patient}
+        currentText={content}
+        onApply={setContent}
+      />
     </div>
   );
 }
