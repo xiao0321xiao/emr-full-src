@@ -1999,6 +1999,28 @@ const ReportContent: React.FC<ReportContentProps> = ({
 
       {/* 作答可靠性评估 */}
       {showReliability === true &&
+        (!record.reliability ||
+          typeof record.reliability !== 'object' ||
+          Array.isArray(record.reliability)) && (
+          <div className="report-section">
+            <div style={sectionTitleStyle}>作答可靠性评估</div>
+            <div
+              style={{
+                border: '1px solid #cbd5e0',
+                borderLeft: '4px solid #a0aec0',
+                borderRadius: '6px',
+                backgroundColor: '#f7fafc',
+                padding: '10px 14px',
+                color: '#4a5568',
+                fontSize: '13px',
+                lineHeight: 1.8,
+              }}
+            >
+              本报告未记录作答可靠性评估，无法判断答题速度与作答模式，请结合临床访谈谨慎解释，不建议单独作为诊断依据。
+            </div>
+          </div>
+        )}
+      {showReliability === true &&
         record.reliability &&
         typeof record.reliability === 'object' &&
         !Array.isArray(record.reliability) && (
