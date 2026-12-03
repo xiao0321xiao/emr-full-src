@@ -530,6 +530,12 @@ export class SyncService {
           // user_profile 是平台自定义复合类型，必须 ROW(id)::user_profile
           return sql`ROW(${profileId})::user_profile`;
         }
+        /* PostgreSQL 驱动不会自动把 JS 对象/数组编码成 jsonb 参数；
+           assessments 的 answers / factor_scores / reliability 需要显式序列化。 */
+        if (table === 'assessments' && (col === 'answers' || col === 'factor_scores' || col === 'reliability')) {
+          if (val === null || val === undefined) return sql`NULL`;
+          return sql`${JSON.stringify(val)}::jsonb`;
+        }
         return sql`${val}`;
       });
       rowSqls.push(sql`(${sql.join(valuesSqls, sql`, `)})`);
