@@ -208,12 +208,16 @@ export class ClinicService {
     return value.slice(0, max);
   }
 
+  /** 管理端补建空病历：管理员没有 HIS 医生 userId，用空作者写入，仍进入全量病历列表。 */
+  async createForAdmin(dto: CreateClinicRecordRequest): Promise<{ id: string }> {
+    return this.create({ userId: '', dto });
+  }
+
   async create(params: {
     userId: string;
     dto: CreateClinicRecordRequest;
   }): Promise<{ id: string }> {
-    const { userId, dto } = params;
-    const patientName = this.truncateVarchar(dto.patientName, 100) ?? '';
+    const { userId, dto } = params;    const patientName = this.truncateVarchar(dto.patientName, 100) ?? '';
     const gender = this.truncateVarchar(dto.gender ?? '', 10);
     const age = this.truncateVarchar(dto.age ?? '', 20);
     const phone = this.truncateVarchar(dto.phone ?? '', 20);

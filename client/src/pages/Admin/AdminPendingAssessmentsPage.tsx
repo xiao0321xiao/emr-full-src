@@ -8,7 +8,7 @@ import {
   linkAssessmentToClinicRecord,
   searchAssessments,
 } from '@client/src/api';
-import { adminListClinicRecords, createClinicRecord } from '@client/src/api/clinic';
+import { adminCreateClinicRecord, adminListClinicRecords } from '@client/src/api/clinic';
 import { useAdminAuth } from '@client/src/hooks/useAdminAuth';
 import { generateRecordNo, savePendingRegistration } from '@client/src/data/clinic';
 import type { AssessmentRecord, ClinicPhysicalExam, ClinicRecord } from '@shared/api.interface';
@@ -291,7 +291,7 @@ const AdminPendingAssessmentsPage: React.FC = () => {
         const first = group.items[0];
         let recordId = '';
         try {
-          const result = await createClinicRecord({
+          const result = await adminCreateClinicRecord({
             recordNo: nextRecordNo(),
             patientName: group.name,
             gender: first.gender || '',
