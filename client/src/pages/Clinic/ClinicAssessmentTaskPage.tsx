@@ -460,9 +460,8 @@ const ClinicAssessmentTaskInner: React.FC = () => {
         };
         const status = axiosErr.response?.status;
         const serverMsg = axiosErr.response?.data?.error?.message;
-        if (status === 409) {
-          setExclusiveUsed(true);
-        }
+        /* 409 不一定是测评码已被使用：也可能是历史作答/并发提交。
+           这里不能直接把 exclusiveUsed 置真，否则患者会被“测评码已使用”页挡住，连重试都做不了。 */
         const fallback =
           status === 404
             ? '提交接口不存在（404），请联系技术人员处理'

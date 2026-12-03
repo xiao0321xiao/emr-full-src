@@ -43,6 +43,7 @@ import { formatAge } from '@client/src/utils/format-age';
 import { getDrugDisplayName } from '@client/src/utils/drug-name-map';
 
 const PAGE_SIZE = 20;
+const PAGE_SIZE_OPTIONS = [20, 50, 100];
 /** 拉取服务端记录时的页尺寸（匹配后端 pageSize 上限 50） */
 const SERVER_FETCH_PAGE_SIZE = 50;
 
@@ -80,6 +81,7 @@ const ClinicListPage = () => {
   const [allRecords, setAllRecords] = useState<MergedRecord[]>([]);
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(PAGE_SIZE);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isUnauthorized, setIsUnauthorized] = useState(false);
@@ -1095,16 +1097,16 @@ const ClinicListPage = () => {
   }, [allRecords, query]);
 
   const total = filteredRecords.length;
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const records = useMemo(
-    () => filteredRecords.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
-    [filteredRecords, page],
+    () => filteredRecords.slice((page - 1) * pageSize, page * pageSize),
+    [filteredRecords, page, pageSize],
   );
 
   useEffect(() => {
     setPage(1);
     setSelectedIds(new Set());
-  }, [query]);
+  }, [query, pageSize]);
 
   useEffect(() => {
     if (page > totalPages) setPage(totalPages);
@@ -1516,10 +1518,25 @@ const ClinicListPage = () => {
             {total > 0 && (
               <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
                 <span className="text-[11.5px] text-[#718096]">
-                  第 {page} / {totalPages} 页 · 当前显示 {(page - 1) * PAGE_SIZE + 1}-
-                  {Math.min(page * PAGE_SIZE, total)} 条，共 {total} 条
+                  第 {page} / {totalPages} 页 · 当前显示 {(page - 1) * pageSize + 1}-
+                  {Math.min(page * pageSize, total)} 条，共 {total} 条
                 </span>
                 <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1 text-[11.5px] text-[#718096]">
+                    <span>每页</span>
+                    <select
+                      value={pageSize}
+                      onChange={(e) => setPageSize(Number(e.target.value))}
+                      aria-label="每页显示条数"
+                      className="h-7 border border-[#cbd5e0] rounded-[3px] bg-white px-1.5 text-xs text-[#4a5568] outline-none focus:border-[#2b6cb0]"
+                    >
+                      {PAGE_SIZE_OPTIONS.map((size) => (
+                        <option key={size} value={size}>
+                          {size} 条
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                   <button
                     onClick={() => setPage(Math.max(1, page - 1))}
                     disabled={page <= 1 || loading}
