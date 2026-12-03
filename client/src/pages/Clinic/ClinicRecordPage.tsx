@@ -1524,15 +1524,27 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
                       ) : null}
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => void handleLinkAssessment(candidate.id)}
-                    disabled={Boolean(linkingId)}
-                    className="flex items-center gap-1 px-3 py-1.5 text-[12px] bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-60 whitespace-nowrap"
-                  >
-                    <Link2 className="w-3.5 h-3.5" />
-                    {linkingId === candidate.id ? '关联中…' : '关联'}
-                  </button>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <a
+                      href={`/report/${candidate.id}?from=clinic&clinicRecordId=${encodeURIComponent(record?.id || '')}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="flex items-center gap-1 px-2.5 py-1.5 text-[12px] border border-[#cbd5e0] text-[#475569] rounded-md hover:bg-white whitespace-nowrap"
+                      title="在新窗口查看完整报告"
+                    >
+                      <FileText className="w-3.5 h-3.5" />
+                      报告
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => void handleLinkAssessment(candidate.id)}
+                      disabled={Boolean(linkingId)}
+                      className="flex items-center gap-1 px-3 py-1.5 text-[12px] bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-60 whitespace-nowrap"
+                    >
+                      <Link2 className="w-3.5 h-3.5" />
+                      {linkingId === candidate.id ? '关联中…' : '关联'}
+                    </button>
+                  </div>
                 </div>
                 );
               })
