@@ -944,7 +944,7 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
                     className="flex items-center gap-1 px-3 py-1 text-[12px] border border-[#3182ce] text-[#3182ce] rounded-md hover:bg-[#ebf8ff] transition-colors whitespace-nowrap"
                   >
                     <Printer className="w-3.5 h-3.5" />
-                    打印测评单
+                    打印结果汇总
                   </button>
                   <button
                     onClick={handleExportAssessmentReportImage}
@@ -952,16 +952,16 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
                     className="flex items-center gap-1 px-3 py-1 text-[12px] bg-[#3182ce] text-white rounded-md hover:bg-[#2a6bb0] transition-colors disabled:opacity-60 whitespace-nowrap"
                   >
                     <Download className="w-3.5 h-3.5" />
-                    导出测评单图片
+                    导出结果汇总图片
                   </button>
                 </>
               )}
-              {assessmentResults.length >= 2 && (
+              {assessmentResults.length >= 1 && (
                 <Link
                   to={`/report/combined?ids=${assessmentResults.map((r) => r.id).join(',')}&from=clinic&clinicRecordId=${encodeURIComponent(id)}&outpatientNo=${encodeURIComponent(record.outpatientNo || record.recordNo || '')}`}
                   className="flex items-center gap-1 px-3 py-1 text-[12px] bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors whitespace-nowrap"
                 >
-                  合并综合报告
+                  {assessmentResults.length >= 2 ? '合并综合报告' : '综合报告单'}
                 </Link>
               )}
             </div>
