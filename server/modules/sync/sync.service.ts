@@ -451,6 +451,16 @@ export class SyncService {
       return rows.length;
     }
 
+    /* assessments 也受平台 RLS 保护；本地回灌可靠性/同步记录时，
+       需要先设置管理员上下文，否则写操作会被静默拒绝或返回 500。 */
+    if (table === 'assessments') {
+      await this.db.transaction(async (tx) => {
+        await tx.execute(sql`SELECT set_config('app.user_id', ${SYNC_ADMIN_USER_ID}, true)`);
+        await this.upsertRowsById(table, rows, false, tx);
+      });
+      return rows.length;
+    }
+
     await this.upsertRowsById(table, rows);
     return rows.length;
   }
