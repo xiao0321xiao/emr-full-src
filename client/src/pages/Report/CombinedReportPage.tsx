@@ -1463,13 +1463,13 @@ const CombinedReportPage: React.FC = () => {
                     xmlns="http://www.w3.org/2000/svg"
                   >
                     {scoreBars.map((b, i) => {
-                      const barX = 210;
-                      const barW = 360;
+                      const barX = 250;
+                      const barW = 330;
                       const ratio = b.max > 0 ? Math.max(0, Math.min(1, b.total / b.max)) : 0;
                       return (
                         <g key={`${b.name}-${i}`} transform={`translate(0, ${i * 26 + 4})`}>
                           <text x={0} y={12} fontSize="12" fill="#2d3748">
-                            {b.name.length > 22 ? `${b.name.slice(0, 22)}…` : b.name}
+                            {b.name.length > 26 ? `${b.name.slice(0, 26)}…` : b.name}
                           </text>
                           <rect x={barX} y={2} width={barW} height={13} rx={2} fill="#edf2f7" />
                           <rect x={barX} y={2} width={Math.max(2, barW * ratio)} height={13} rx={2} fill={b.color} />
@@ -1487,10 +1487,10 @@ const CombinedReportPage: React.FC = () => {
 
               {/* 因子雷达图 */}
               {radarData && radarData.items.length >= 3 && (() => {
-                const size = 340;
+                const size = 460;
                 const cx = size / 2;
-                const cy = size / 2 + 6;
-                const radius = 108;
+                const cy = size / 2 + 4;
+                const radius = 150;
                 const n = radarData.items.length;
                 const maxV = Math.max(...radarData.items.map((it) => Math.abs(it.value))) || 1;
                 const pt = (i: number, r: number) => {
@@ -1510,8 +1510,8 @@ const CombinedReportPage: React.FC = () => {
                     </div>
                     <svg
                       width={size}
-                      height={size + 34}
-                      viewBox={`0 0 ${size} ${size + 34}`}
+                      height={size + 44}
+                      viewBox={`0 0 ${size} ${size + 44}`}
                       style={{ display: 'block', maxWidth: '100%' }}
                       xmlns="http://www.w3.org/2000/svg"
                     >
@@ -1530,8 +1530,8 @@ const CombinedReportPage: React.FC = () => {
                       })}
                       <polygon points={polygon} fill="rgba(49,130,206,0.22)" stroke="#3182ce" strokeWidth={1.5} />
                       {radarData.items.map((it, i) => {
-                        const [lx, ly] = pt(i, radius + 22);
-                        const label = it.key.length > 8 ? `${it.key.slice(0, 8)}…` : it.key;
+                        const [lx, ly] = pt(i, radius + 28);
+                        const label = it.key.length > 7 ? `${it.key.slice(0, 7)}…` : it.key;
                         return (
                           <text
                             key={`label-${i}`}
