@@ -1059,6 +1059,7 @@ export class AssessmentService {
         resultSuggestion: row.resultSuggestion ?? '',
         factorScores: (row.factorScores ?? {}) as Record<string, number>,
         createdAt: row.createdAt.toISOString(),
+        reliability: (row.reliability ?? null) as ReliabilityResult | null,
         linkedManually: Boolean(
           row.reliability && typeof row.reliability === 'object' && !Array.isArray(row.reliability)
             && (row.reliability as Record<string, unknown>).manualLink === true,
