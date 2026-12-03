@@ -644,6 +644,7 @@ export class SyncService {
        先读取目标行的 _created_by，再按创建人上下文删除；仍删不掉时退化为软删除。 */
     if (table === 'doc_records') {
       await this.db.transaction(async (tx) => {
+        await tx.execute(sql`SELECT set_config('app.user_id', ${SYNC_ADMIN_USER_ID}, true)`);
         const ownerResult = await tx.execute(
           sql`SELECT id, (_created_by).user_id::text AS owner_id FROM doc_records WHERE id = ANY(${idArraySql})`,
         );
