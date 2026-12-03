@@ -96,6 +96,7 @@ export const AssessmentPage: React.FC = () => {
   const [settingsLoading, setSettingsLoading] = useState(true);
   const [profileLoaded, setProfileLoaded] = useState(false);
   const [clinicRecordLoaded, setClinicRecordLoaded] = useState(!clinicRecordId);
+  const [clinicRecordNo, setClinicRecordNo] = useState('');
   const [infoReadOnly, setInfoReadOnly] = useState(false);
   const [batchState, setBatchState] = useState<BatchState | null>(null);
 
@@ -127,6 +128,7 @@ export const AssessmentPage: React.FC = () => {
       .then((record) => {
         if (cancelled) return;
         if (record) {
+          setClinicRecordNo(record.recordNo || '');
           setUserInfo((prev) => ({
             ...prev,
             userName: record.patientName || prev.userName,
@@ -356,6 +358,7 @@ export const AssessmentPage: React.FC = () => {
              reliability,
              durationMs,
              ...(clinicRecordId ? { clinicRecordId } : {}),
+             ...(clinicRecordNo ? { clinicRecordNo } : {}),
              ...(assessmentCode ? { assessmentCode } : {}),
              ...(taskId ? { taskId } : {}),
              ...(clinicRecordId ? { issuedFromClinicTask: true } : {}),
@@ -424,7 +427,7 @@ export const AssessmentPage: React.FC = () => {
         setPhase('quiz');
       }
     },
-     [scale, navigate, clinicRecordId, batchState, assessmentCode, isDoctorOrdered],
+     [scale, navigate, clinicRecordId, clinicRecordNo, batchState, assessmentCode, isDoctorOrdered],
   );
 
   const staffExitUrl = staffMode && clinicRecordId ? `/clinic/record/${clinicRecordId}` : '/';

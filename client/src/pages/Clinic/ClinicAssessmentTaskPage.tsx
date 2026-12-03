@@ -142,6 +142,7 @@ const ClinicAssessmentTaskInner: React.FC = () => {
   const [codeError, setCodeError] = useState<string | null>(null);
   const [completedScaleKeys, setCompletedScaleKeys] = useState<Set<string>>(new Set());
   const [completedScalesLoaded, setCompletedScalesLoaded] = useState<boolean>(false);
+  const [clinicRecordNo, setClinicRecordNo] = useState<string>('');
 
   const [userInfo, setUserInfo] = useState<UserInfo>({
     userName: nameParam,
@@ -225,6 +226,7 @@ const ClinicAssessmentTaskInner: React.FC = () => {
         const rec = await getClinicRecord(clinicRecordId);
         if (cancelled) return;
         if (rec) {
+          setClinicRecordNo(rec.recordNo || '');
           setUserInfo((prev) => ({
             ...prev,
             userName: prev.userName || rec.patientName || '',
@@ -411,6 +413,7 @@ const ClinicAssessmentTaskInner: React.FC = () => {
           reliability,
           durationMs,
           ...(clinicRecordId ? { clinicRecordId } : {}),
+          ...(clinicRecordNo ? { clinicRecordNo } : {}),
           ...(assessmentCode ? { assessmentCode } : {}),
           issuedFromClinicTask: true,
         },
@@ -418,7 +421,7 @@ const ClinicAssessmentTaskInner: React.FC = () => {
       );
       return response.id;
     },
-    [],
+    [clinicRecordId, clinicRecordNo, assessmentCode],
   );
 
   const handleComplete = useCallback(

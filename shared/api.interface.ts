@@ -58,6 +58,8 @@ export interface CreateAssessmentRequest {
   reliability: ReliabilityResult | null;
   durationMs: number;
   clinicRecordId?: string;
+  /** 门诊病历号：本地/云端记录 ID 不一致时，用病历号找回云端同一条病历并挂接报告 */
+  clinicRecordNo?: string;
   assessmentCode?: string;
   /** 门诊/检查单生成的一次性量表任务号，用于区分医师新开的测评任务 */
   taskId?: string;
