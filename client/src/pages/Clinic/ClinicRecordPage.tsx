@@ -2,9 +2,10 @@ import {
   useState,
   useEffect,
   useMemo,
+  useCallback,
 } from 'react';
 import { useParams, useNavigate, Link, useLocation } from 'react-router-dom';
-import { ArrowLeft, Printer, Download, AlertCircle, AlertTriangle, LogIn, Edit3, Stamp, Search, UserPen, FileText } from 'lucide-react';
+import { ArrowLeft, Printer, Download, AlertCircle, AlertTriangle, LogIn, Edit3, Stamp, Search, UserPen, FileText, RefreshCw } from 'lucide-react';
 
 import { getRecordById, saveRecord, deleteRecord, type ClinicRecord, type TreatmentPlanItem, migrateSpecialtyExamsToAuxiliary, decodeAuxExamScalesFromText, extractScaleKeysFromText } from '@client/src/data/clinic';
 import { scales, SCALE_LIST_FOR_EXAM, getScaleAssessor, SCALE_ASSESSOR_LABEL } from '@client/src/data/scales';
@@ -13,7 +14,7 @@ import type { ClinicAssessmentResult } from '@shared/api.interface';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
 import { getClinicRecord } from '@client/src/api/clinic';
-import { getAssessmentsByClinicRecordId, searchAssessments } from '@client/src/api';
+import { getAssessmentsByClinicRecordId, searchAssessments, deleteClinicAssessmentForRedo } from '@client/src/api';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { getDoctorSignature, hasDoctorSignature, getSignatureDataUrl, preloadSignatures } from '@client/src/utils/doctor-signature';
 import { buildPrintHtml as buildClinicPrintHtml, preloadSignatureDataUrls } from '@client/src/utils/clinic-print';
@@ -38,6 +39,8 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
+  DialogDescription,
+  DialogFooter,
 } from '@client/src/components/ui/dialog';
 import { Input } from '@client/src/components/ui/input';
 
@@ -117,8 +120,9 @@ const ClinicRecordPage = () => {
       ? withScales.auxiliaryExamScales
       : (decoded.length ? decoded : extractScaleKeysFromText(rawText));
     const doneKeys = new Set(assessmentResults.map((r) => r.scaleKey).filter(Boolean));
+    const doneById = new Map(assessmentResults.map((r) => [r.scaleKey, r.id] as const));
     const seen = new Set<string>();
-    const rows: Array<{ key: string; name: string; assessor: 'doctor' | 'nurse' | 'informant'; completed: boolean; hasBank: boolean }> = [];
+    const rows: Array<{ key: string; name: string; assessor: 'doctor' | 'nurse' | 'informant'; completed: boolean; hasBank: boolean; assessmentId?: string }> = [];
     for (const key of keys) {
       if (!key || seen.has(key)) continue;
       seen.add(key);
@@ -134,6 +138,7 @@ const ClinicRecordPage = () => {
         name: scale.name,
         assessor,
         completed: doneKeys.has(key),
+        assessmentId: doneById.get(key),
         hasBank,
       });
     }
@@ -254,45 +259,82 @@ const ClinicRecordPage = () => {
     };
   }, [id]);
 
-  // 获取测评结果
-  useEffect(() => {
-    if (!record?.id) return;
+  // 获取测评结果（force=true 时强制回源，用于患者完成后手动刷新）
+  const [refreshingAssessments, setRefreshingAssessments] = useState(false);
+  const loadAssessments = useCallback(async (targetRecord: ClinicRecord, force = false) => {
     // 非 uuid 格式的 id（本地临时 id）不打后端
-    if (!UUID_REGEX.test(record.id)) return;
-    const currentRecord = record;
-    if (!currentRecord) return;
-    let cancelled = false;
+    if (!UUID_REGEX.test(targetRecord.id)) return;
     setAssessmentsLoading(true);
     setAssessmentsError(null);
-    (async () => {
-      try {
-        let results = await getAssessmentsByClinicRecordId(currentRecord.id);
-        if ((!results || results.length === 0) && currentRecord.patientName) {
-          // 兼容先扫码测评、后保存病历导致 clinicRecordId 未回写的情况：按患者身份回捞同批次结果。
-          // 身份回捞只是兜底，失败/空结果不应阻断病历页，静默按空处理。
-          try {
-            results = await fallbackAssessmentsByIdentity(currentRecord);
-          } catch (fallbackErr) {
-            logger.warn('身份回捞测评结果失败，按空处理', fallbackErr);
-            results = [];
-          }
+    if (force) setRefreshingAssessments(true);
+    try {
+      let results = await getAssessmentsByClinicRecordId(targetRecord.id, force);
+      if ((!results || results.length === 0) && targetRecord.patientName) {
+        // 兼容先扫码测评、后保存病历导致 clinicRecordId 未回写的情况：按患者身份回捞同批次结果。
+        // 身份回捞只是兜底，失败/空结果不应阻断病历页，静默按空处理。
+        try {
+          results = await fallbackAssessmentsByIdentity(targetRecord);
+        } catch (fallbackErr) {
+          logger.warn('身份回捞测评结果失败，按空处理', fallbackErr);
+          results = [];
         }
-        if (cancelled) return;
-        setAssessmentResults(results || []);
-      } catch (err: unknown) {
-        if (cancelled) return;
-        logger.warn('获取病历测评结果失败', err);
-        const axiosErr = err as { response?: { data?: { error?: { message?: string } } } };
-        setAssessmentsError(axiosErr.response?.data?.error?.message || '加载测评结果失败');
-        setAssessmentResults([]);
-      } finally {
-        if (!cancelled) setAssessmentsLoading(false);
       }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [record?.id, record?.patientName, record?.gender, record?.age, record?.visitDate]);
+      // 首次进入若仍为空，自动强制回源一次：患者刚答完题时云端记录可能尚未回写病历外键，
+      // 不能等到医生手动点刷新才看得到报告。
+      if ((!results || results.length === 0) && !force) {
+        try {
+          results = await getAssessmentsByClinicRecordId(targetRecord.id, true);
+        } catch (forceErr) {
+          logger.warn('自动强制回源测评结果失败，按空处理', forceErr);
+        }
+      }
+      setAssessmentResults(results || []);
+    } catch (err: unknown) {
+      logger.warn('获取病历测评结果失败', err);
+      const axiosErr = err as { response?: { data?: { error?: { message?: string } } } };
+      setAssessmentsError(axiosErr.response?.data?.error?.message || '加载测评结果失败');
+      setAssessmentResults([]);
+    } finally {
+      setAssessmentsLoading(false);
+      if (force) setRefreshingAssessments(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!record?.id) return;
+    void loadAssessments(record, false);
+  }, [record, loadAssessments]);
+
+  // 重新测量：先删除本病历下旧作答，再进入同一量表重新作答（患者自评/医师他评均适用）
+  const [redoingId, setRedoingId] = useState<string | null>(null);
+  const [redoConfirm, setRedoConfirm] = useState<{ id: string; scaleKey: string; staff: boolean } | null>(null);
+  const handleRedoAssessment = (resultId: string, scaleKey: string, staff: boolean) => {
+    if (!record?.id && !id) return;
+    setRedoConfirm({ id: resultId, scaleKey, staff });
+  };
+  const confirmRedoAssessment = async () => {
+    if (!redoConfirm) return;
+    const recordId = id || record?.id;
+    if (!recordId) return;
+    const { id: resultId, scaleKey, staff } = redoConfirm;
+    setRedoConfirm(null);
+    setRedoingId(resultId);
+    try {
+      const deleted = await deleteClinicAssessmentForRedo(resultId, recordId);
+      if (!deleted) {
+        toast.error('未找到本病历下的该测评记录，可能已被删除');
+        return;
+      }
+      setAssessmentResults((prev) => prev.filter((r) => r.id !== resultId));
+      toast.success('旧测评记录已删除，开始重新测量');
+      navigate(`/assessment/${encodeURIComponent(scaleKey)}?clinicRecordId=${encodeURIComponent(recordId)}&from=clinic${staff ? '&staff=1' : ''}`);
+    } catch (err) {
+      logger.error('重新测量删除旧记录失败', err);
+      toast.error('删除旧测评记录失败，请稍后重试');
+    } finally {
+      setRedoingId(null);
+    }
+  };
 
   // 医生签名列表（支持多医生 MDT）
   const displayDoctors = useMemo<string[]>(() => {
@@ -684,7 +726,12 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
     const doctorNames = (record.doctorName || '')
       .split(/[,，、]/)
       .filter((n) => n && n !== '未设置');
-    const doctorsText = doctorNames.length > 0 ? escapeHtml(doctorNames.join('、')) : '-';
+    const doctorSigHtml = doctorNames.length > 0
+      ? doctorNames.map((name) => {
+          const sigUrl = getSignatureDataUrl(name);
+          return `<span class="print-sign-person" style="display:inline-flex;align-items:flex-end;gap:3px;flex-wrap:nowrap;"><span class="print-sign-name" style="font-size:14px;color:#1a202c;padding-bottom:2px;display:inline-block;white-space:nowrap;">${escapeHtml(name)}</span>${sigUrl ? `<img src="${escapeHtml(sigUrl)}" class="print-sign-img" alt="${escapeHtml(name)} 签名" style="height:38px;width:auto;max-width:150px;object-fit:contain;vertical-align:bottom;" />` : ''}</span>`;
+        }).join('')
+      : '-';
 
     return `<!DOCTYPE html>
 <html><head><meta charset="utf-8">
@@ -692,14 +739,14 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
 <style>
   @page { size: A4 portrait; margin: 15mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
-  .print-header { display: flex; align-items: center; justify-content: space-between; }
-  .print-logo-wrap { display: flex; align-items: center; justify-content: center; width: 80%; margin: 0 auto; gap: 10px; flex-shrink: 0; }
-  .print-logo { width: 64px; height: 64px; flex: 0 0 auto; border-radius: 50%; object-fit: cover; }
-  .print-hospital-text { flex: 0 0 auto; width: calc(100% - 74px); display: flex; flex-direction: column; justify-content: center; }
-  .print-hospital-name { font-size: 24px; font-weight: bold; color: #1a365d; line-height: 1.2; display: flex; justify-content: space-between; width: 100%; white-space: nowrap; }
-  .print-hospital-en { font-size: 10px; color: #64748b; margin-top: 2px; font-family: Georgia, serif; display: flex; justify-content: space-between; width: 100%; white-space: nowrap; }
-  .print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
-  .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 10px 0 24px 0; letter-spacing: 0.2em; }
+  /* 院徽与医院名整体水平居中，院徽与中英文名称组合垂直十字对齐 */
+  .print-header { display: flex; align-items: center; justify-content: center; width: 100%; }
+  .print-logo-wrap { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; }
+  .print-logo { width: 62px; height: 62px; flex: 0 0 auto; border-radius: 50%; object-fit: contain; }
+  .print-hospital-text { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .print-hospital-name { font-size: 24px; font-weight: bold; color: #1a365d; line-height: 1.2; text-align: center; white-space: nowrap; }
+  .print-hospital-en { font-size: 10px; color: #64748b; margin-top: 2px; font-family: Georgia, serif; text-align: center; white-space: nowrap; }
+  .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 14px 0 24px 0; letter-spacing: 0.2em; }
   .print-info-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px 16px; font-size: 13px; margin-bottom: 16px; }
   .print-info-item { display: flex; }
   .print-info-label { color: #64748b; flex-shrink: 0; }
@@ -708,9 +755,12 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
   .scale-table th, .scale-table td { border: 1px solid #cbd5e0; padding: 8px 10px; }
   .scale-table th { background: #edf2f7; font-weight: bold; color: #1e293b; }
   .print-sign-area { margin-top: 32px; padding-top: 16px; position: relative; overflow: visible; }
-  .print-sign-block { display: flex; align-items: flex-start; }
-  .print-sign-label { font-size: 14px; color: #1a202c; flex: 0 0 auto; margin-right: 12px; padding-top: 8px; }
-  .print-sign-doctors { flex: 1 1 auto; min-height: 30px; }
+  .print-sign-block { display: flex; align-items: flex-end; }
+  .print-sign-label { font-size: 14px; color: #1a202c; flex: 0 0 auto; margin-right: 8px; padding-bottom: 4px; }
+  .print-sign-doctors { flex: 1 1 auto; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: flex-end; gap: 6px; min-height: 42px; }
+  .print-sign-person { display: inline-flex; align-items: flex-end; gap: 3px; }
+  .print-sign-img { height: 38px; max-width: 150px; object-fit: contain; vertical-align: bottom; }
+  .print-sign-name { font-size: 14px; color: #1a202c; padding-bottom: 2px; }
   .print-date { text-align: right; font-size: 13px; color: #475569; margin-top: 8px; padding-right: 11px; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
@@ -723,11 +773,6 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
         <div class="print-hospital-name">${escapeHtml(hName)}</div>
         <div class="print-hospital-en">${escapeHtml(hEn)}</div>
       </div>
-    </div>
-    <div class="print-patient-info">
-      <div>姓名：${escapeHtml(record.patientName || '')} &nbsp; 性别：${escapeHtml(record.gender || '')} &nbsp; 年龄：${escapeHtml(record.age || '')}岁</div>
-      <div>科室：${escapeHtml(deptName)} &nbsp; 病历号：${escapeHtml(record.recordNo || '')}</div>
-      <div>就诊日期：${escapeHtml(visitDateStr)}</div>
     </div>
   </div>
   <h1 class="print-title">心理测评报告单</h1>
@@ -746,7 +791,7 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
   <div class="print-sign-area">
     <div class="print-sign-block">
       <div class="print-sign-label">医师签名：</div>
-      <div class="print-sign-doctors">${doctorsText}</div>
+      <div class="print-sign-doctors">${doctorSigHtml}</div>
     </div>
     <div class="print-date">就诊日期：${escapeHtml(visitDateStr)}</div>
   </div>
@@ -754,11 +799,13 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
   };
 
   // 打印心理测评报告单
-  const handlePrintAssessmentReport = (): void => {
+  const handlePrintAssessmentReport = async (): Promise<void> => {
     if (!record || assessmentResults.length === 0) {
       toast.error('暂无可打印的测评单');
       return;
     }
+    const doctorNames = (record.doctorName || '').split(/[,，、]/).filter((n) => n && n !== '未设置');
+    await preloadSignatures(doctorNames);
     openPrintWindow(buildAssessmentReportHtml(), `心理测评报告单 - ${record.patientName || ''}`);
   };
 
@@ -771,6 +818,8 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
     setExporting(true);
     setExportError(null);
     try {
+      const doctorNames = (record.doctorName || '').split(/[,，、]/).filter((n) => n && n !== '未设置');
+      await preloadSignatures(doctorNames);
       await exportHtmlAsA4Images(buildAssessmentReportHtml(), {
         fileName: `心理测评报告单_${record.patientName || '患者'}`,
       });
@@ -983,10 +1032,23 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
                     <div className="text-xs text-[#718096] mt-0.5">{SCALE_ASSESSOR_LABEL[row.assessor]}</div>
                   </div>
                   {row.completed ? (
-                    <span className="text-xs text-emerald-600 flex items-center gap-1 whitespace-nowrap">
-                      <span className="w-4 h-4 rounded-full bg-emerald-500 text-white text-[10px] flex items-center justify-center">✓</span>
-                      已完成
-                    </span>
+                    <div className="flex items-center gap-2 whitespace-nowrap">
+                      <span className="text-xs text-emerald-600 flex items-center gap-1">
+                        <span className="w-4 h-4 rounded-full bg-emerald-500 text-white text-[10px] flex items-center justify-center">✓</span>
+                        已完成
+                      </span>
+                      {row.assessmentId && (
+                        <button
+                          type="button"
+                          onClick={() => void handleRedoAssessment(row.assessmentId as string, row.key, true)}
+                          disabled={redoingId === row.assessmentId}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 text-[12px] border border-amber-400 text-amber-700 rounded-md hover:bg-amber-50 disabled:opacity-60"
+                        >
+                          <RefreshCw className="w-3.5 h-3.5" />
+                          {redoingId === row.assessmentId ? '处理中…' : '重新评定'}
+                        </button>
+                      )}
+                    </div>
                   ) : !row.hasBank ? (
                     <span className="text-xs text-amber-600 whitespace-nowrap">暂无题本，需外部施测</span>
                   ) : (
@@ -1013,6 +1075,15 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
               测评报告 ({assessmentResults.length})
             </h2>
             <div className="flex items-center gap-2">
+              <button
+                onClick={() => { if (record) void loadAssessments(record, true); }}
+                disabled={assessmentsLoading || refreshingAssessments}
+                title="强制从云端重新拉取本病历的测评记录"
+                className="flex items-center gap-1 px-3 py-1 text-[12px] border border-[#3182ce] text-[#3182ce] rounded-md hover:bg-[#ebf8ff] transition-colors disabled:opacity-60 whitespace-nowrap"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${refreshingAssessments ? 'animate-spin' : ''}`} />
+                {refreshingAssessments ? '刷新中…' : '刷新'}
+              </button>
               {assessmentResults.length > 0 && (
                 <>
                   <button
@@ -1087,15 +1158,26 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
                       </span>
                     </div>
                   </div>
-                  <Link
-                    to={`/report/${result.id}?from=clinic&clinicRecordId=${encodeURIComponent(id)}`}
-                    className="flex items-center gap-1 text-[13px] text-[#3182ce] hover:text-[#2c5282] font-medium flex-shrink-0 ml-3"
-                  >
-                    查看报告
-                    <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                    </svg>
-                  </Link>
+                  <div className="flex items-center gap-2 flex-shrink-0 ml-3">
+                    <button
+                      type="button"
+                      onClick={() => void handleRedoAssessment(result.id, result.scaleKey, getScaleAssessor(result.scaleName || '') !== 'self')}
+                      disabled={redoingId === result.id}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 text-[12px] border border-[#cbd5e0] text-[#475569] rounded-md hover:bg-white disabled:opacity-60"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" />
+                      {redoingId === result.id ? '处理中…' : '重新测量'}
+                    </button>
+                    <Link
+                      to={`/report/${result.id}?from=clinic&clinicRecordId=${encodeURIComponent(id)}`}
+                      className="flex items-center gap-1 text-[13px] text-[#3182ce] hover:text-[#2c5282] font-medium"
+                    >
+                      查看报告
+                      <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                      </svg>
+                    </Link>
+                  </div>
                 </div>
               ))}
              </div>
@@ -1252,6 +1334,33 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
               })()}
             </div>
           </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(redoConfirm)} onOpenChange={(open) => { if (!open) setRedoConfirm(null); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>重新测量</DialogTitle>
+            <DialogDescription>
+              将删除该量表本次测评记录并重新开始作答，原报告不再保留。确定继续吗？
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <button
+              type="button"
+              onClick={() => setRedoConfirm(null)}
+              className="px-4 py-2 text-sm border border-gray-300 text-gray-700 rounded-md hover:bg-gray-50"
+            >
+              取消
+            </button>
+            <button
+              type="button"
+              onClick={() => void confirmRedoAssessment()}
+              className="px-4 py-2 text-sm bg-amber-500 text-white rounded-md hover:bg-amber-600"
+            >
+              删除并重新测量
+            </button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </ErrorBoundary>
